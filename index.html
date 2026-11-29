@@ -1670,10 +1670,10 @@
                 <label for="labScriptDuration">8. Calibração de Duração</label>
                 <select id="labScriptDuration">
                   <option value="auto" selected>🤖 Automático (Duração exata do vídeo)</option>
-                  <option value="10">⚡ Vídeo 10s (~135–155 chars)</option>
-                  <option value="15">🔥 Vídeo 15s (~210–245 chars)</option>
-                  <option value="20">💎 Vídeo 20s (~285–330 chars)</option>
-                  <option value="30">🎬 Vídeo 30s (~430–485 chars)</option>
+                  <option value="10">⚡ Vídeo 10s (~195–215 chars • Alvo 205)</option>
+                  <option value="15">🔥 Vídeo 15s (~295–320 chars • Alvo 308)</option>
+                  <option value="20">💎 Vídeo 20s (~395–425 chars • Alvo 410)</option>
+                  <option value="30">🎬 Vídeo 30s (~595–635 chars • Alvo 615)</option>
                 </select>
               </div>
             </div>
@@ -1738,10 +1738,10 @@
               <div>
                 <label for="studioVoiceDuration">2. Duração do Vídeo Alvo</label>
                 <select id="studioVoiceDuration">
-                  <option value="10" selected>Vídeo 10s (~135–155 chars)</option>
-                  <option value="15">Vídeo 15s (~210–245 chars)</option>
-                  <option value="20">Vídeo 20s (~285–330 chars)</option>
-                  <option value="30">Vídeo 30s (~430–485 chars)</option>
+                  <option value="10" selected>Vídeo 10s (~195–215 chars • Alvo 205)</option>
+                  <option value="15">Vídeo 15s (~295–320 chars • Alvo 308)</option>
+                  <option value="20">Vídeo 20s (~395–425 chars • Alvo 410)</option>
+                  <option value="30">Vídeo 30s (~595–635 chars • Alvo 615)</option>
                 </select>
               </div>
               <div>
@@ -1770,7 +1770,7 @@
               <label for="studioVoiceScript">Roteiro em Português (PT-BR)</label>
               <textarea id="studioVoiceScript" rows="4" placeholder="Digite o texto da sua narração aqui ou gere uma persuasiva acima..."></textarea>
               <div class="char-meta">
-                <span id="studioCharInfo">0 caracteres • Ideal para 10s: 128 a 158 caracteres</span>
+                <span id="studioCharInfo">0 caracteres • Ideal para 10s: 195 a 215 caracteres (alvo 205)</span>
                 <span style="color:#7dd3fc;">ElevenLabs Multilingual v2 + MiniMax Speech-02 HD</span>
               </div>
             </div>
@@ -2480,12 +2480,12 @@
       } catch {}
     }
 
-    // Calibração Dinâmica TikTok Shop: vídeo de 10s recebe roteiro de ~13–14s (~165–205 chars) falado em ritmo dinâmico (1.20x)
+    // Calibração Dinâmica Ritmo Anúncio Profissional (~20,5 chars/seg • 10s = ~205 chars | 15s = ~308 | 20s = ~410 | 30s = ~615)
     const DURATION_CHAR_GUIDE = {
-      10: { min: 128, max: 158 },
-      15: { min: 205, max: 245 },
-      20: { min: 280, max: 330 },
-      30: { min: 425, max: 485 }
+      10: { min: 195, max: 215, target: 205 },
+      15: { min: 295, max: 320, target: 308 },
+      20: { min: 395, max: 425, target: 410 },
+      30: { min: 595, max: 635, target: 615 }
     };
 
     // =========================================================================
@@ -2758,64 +2758,118 @@
         .trim();
     }
 
+    function getUrgencyPlatformCtaVariants(activePlat, meta) {
+      const pools = {
+        tiktok: [
+          `Toque no carrinho aqui embaixo e garanta ${meta.poss} antes que acabe o estoque!`,
+          `Toque no carrinho aqui embaixo agora e garanta ${meta.poss} antes de esgotar!`,
+          `Clique no carrinho aqui embaixo e garanta ${meta.poss} enquanto ainda tem estoque!`,
+          `Toque na sacolinha aqui embaixo hoje e leve ${meta.poss} antes que acabe!`
+        ],
+        whatsapp: [
+          `Chama no WhatsApp agora e garanta ${meta.poss} antes que acabe o estoque!`,
+          `Chama no WhatsApp aqui embaixo agora e reserve ${meta.poss} antes de esgotar!`,
+          `Envie mensagem no WhatsApp hoje e garanta ${meta.poss} enquanto tem estoque!`
+        ],
+        instagram: [
+          `Toque em Saiba Mais agora e garanta ${meta.poss} antes que acabe o estoque!`,
+          `Toque em Saiba Mais aqui embaixo e garanta ${meta.poss} antes de esgotar!`,
+          `Clique em Saiba Mais hoje e leve ${meta.poss} enquanto ainda está disponível!`
+        ],
+        facebook: [
+          `Clique em Saiba Mais aqui embaixo e garanta ${meta.poss} antes que acabe o estoque!`,
+          `Toque em Saiba Mais agora e garanta ${meta.poss} antes de esgotar o lote!`,
+          `Clique em Saiba Mais aqui embaixo e leve ${meta.poss} enquanto ainda tem estoque!`
+        ],
+        universal: [
+          `Clique no botão aqui embaixo e garanta ${meta.poss} antes que acabe o estoque!`,
+          `Toque no botão aqui embaixo agora e garanta ${meta.poss} antes de esgotar!`,
+          `Clique aqui embaixo hoje e garanta ${meta.poss} enquanto ainda está disponível!`
+        ]
+      };
+      return pools[activePlat] || pools.tiktok;
+    }
+
     function buildAidaScript(prodName, sec) {
-      const cleanProd = String(prodName || "").trim();
+      const cleanProd = String(prodName || "").replace(/\s+/g, " ").trim();
       if (!cleanProd) return "";
       const meta = inferPtMeta(cleanProd);
       const catKey = detectProductCategory(cleanProd);
       const catPool = CATEGORY_BENEFITS[catKey] || CATEGORY_BENEFITS.universal;
       const univPool = CATEGORY_BENEFITS.universal;
       const dur = Number(sec) || 10;
+      const targetLen = dur <= 12 ? 205 : dur <= 17 ? 308 : dur <= 24 ? 410 : 615;
       const hist = loadScriptHistory();
+      const activePlat = document.getElementById("selAdPlatformInline")?.value || document.getElementById("selAdPlatform")?.value || "tiktok";
+      const ctaList = getUrgencyPlatformCtaVariants(activePlat, meta);
+
+      const extraDesirePool = [
+        `Acabamento refinado que destaca a qualidade real em qualquer ângulo.`,
+        `Sofisticação, resistência e presença marcante para elevar o seu dia a dia.`,
+        `Visual imponente de vitrine que impressiona logo no primeiro olhar.`,
+        `Conforto, durabilidade e padrão superior que fazem toda a diferença.`
+      ];
+      const extraProofPool = [
+        `É aquele upgrade certeiro que chama atenção de perto e supera qualquer expectativa.`,
+        `Pensado nos mínimos detalhes para entregar estilo, confiança e praticidade de verdade.`,
+        `Quem garante ${meta.dem} ${meta.name} vê na hora por que virou desejo absoluto no momento.`
+      ];
 
       let bestText = "";
+      let bestScore = Infinity;
       let chosenSig = "";
       let hIdx = 0, bIdx = 0, pIdx = -1, brIdx = -1, cIdx = 0;
 
-      for (let attempt = 0; attempt < 25; attempt++) {
-        hIdx = pickDifferentIndex(PERSUASIVE_POOLS.hooksDynamic.length, hist.lastHook);
-        bIdx = pickDifferentIndex(catPool.short.length, hist.lastBen);
-        cIdx = pickDifferentIndex(PERSUASIVE_POOLS.ctasDynamic.length, hist.lastCta);
+      for (let attempt = 0; attempt < 36; attempt++) {
+        const th = pickDifferentIndex(PERSUASIVE_POOLS.hooksDynamic.length, hist.lastHook);
+        const tb = pickDifferentIndex(catPool.short.length, hist.lastBen);
+        const tc = pickDifferentIndex(ctaList.length, hist.lastCta);
+        const tp = pickDifferentIndex(catPool.proof.length, hist.lastProof);
+        const tbr = pickDifferentIndex(PERSUASIVE_POOLS.bridges.length, hist.lastBridge);
+        const tb2 = pickDifferentIndex(catPool.short.length, tb);
+        const te1 = extraDesirePool[attempt % extraDesirePool.length];
+        const te2 = extraProofPool[attempt % extraProofPool.length];
+        const hook = PERSUASIVE_POOLS.hooksDynamic[th](meta);
+        const ben1 = catPool.short[tb](meta);
+        const ben2 = catPool.short.length > 1 ? catPool.short[tb2](meta) : univPool.short[0](meta);
+        const proof = catPool.proof[tp](meta);
+        const bridge = PERSUASIVE_POOLS.bridges[tbr](meta);
+        const cta = ctaList[tc];
 
-        if (dur <= 11) {
-          // 10s video -> ~13–14s dynamic script (~175–205 chars)
-          chosenSig = `10-${catKey}-${hIdx}-${bIdx}-${cIdx}`;
-          bestText = `${PERSUASIVE_POOLS.hooksDynamic[hIdx](meta)} ${catPool.short[bIdx](meta)} ${PERSUASIVE_POOLS.ctasDynamic[cIdx](meta)}`;
-        } else if (dur <= 16) {
-          // 15s video -> ~19–21s dynamic script (~255–295 chars)
-          pIdx = pickDifferentIndex(catPool.proof.length, hist.lastProof);
-          chosenSig = `15-${catKey}-${hIdx}-${bIdx}-${pIdx}-${cIdx}`;
-          bestText = `${PERSUASIVE_POOLS.hooksDynamic[hIdx](meta)} ${catPool.short[bIdx](meta)} ${catPool.proof[pIdx](meta)} ${PERSUASIVE_POOLS.ctasDynamic[cIdx](meta)}`;
-        } else if (dur <= 22) {
-          // 20s video -> ~26–28s dynamic script (~340–390 chars)
-          brIdx = pickDifferentIndex(PERSUASIVE_POOLS.bridges.length, hist.lastBridge);
-          pIdx = pickDifferentIndex(catPool.proof.length, hist.lastProof);
-          chosenSig = `20-${catKey}-${hIdx}-${brIdx}-${bIdx}-${pIdx}-${cIdx}`;
-          bestText = `${PERSUASIVE_POOLS.hooksDynamic[hIdx](meta)} ${PERSUASIVE_POOLS.bridges[brIdx](meta)} ${catPool.short[bIdx](meta)} ${catPool.proof[pIdx](meta)} ${PERSUASIVE_POOLS.ctasDynamic[cIdx](meta)}`;
+        let candidate = "";
+        let sig = "";
+        if (dur <= 12) {
+          // 10s alvo ~205 chars (faixa 195–215): Gancho + Benefício encorpado + CTA urgência
+          const raw10 = `${hook} ${ben1} ${cta}`;
+          candidate = raw10.length < 188 ? `${hook} ${ben1} Sofisticação e presença real. ${cta}` : raw10;
+          sig = `10-${catKey}-${th}-${tb}-${tc}`;
+        } else if (dur <= 17) {
+          // 15s alvo ~308 chars (faixa 295–320)
+          const raw15 = `${hook} ${ben1} ${proof} ${cta}`;
+          candidate = raw15.length < 285 ? `${hook} ${ben1} ${proof} ${te1} ${cta}` : raw15;
+          sig = `15-${catKey}-${th}-${tb}-${tp}-${tc}`;
+        } else if (dur <= 24) {
+          // 20s alvo ~410 chars (faixa 395–425)
+          const raw20 = `${hook} ${bridge} ${ben1} ${proof} ${cta}`;
+          candidate = raw20.length < 385 ? `${hook} ${bridge} ${ben1} ${proof} ${te1} ${cta}` : raw20;
+          sig = `20-${catKey}-${th}-${tbr}-${tb}-${tp}-${tc}`;
         } else {
-          // 30s video -> ~39–42s dynamic script (~490–560 chars)
-          brIdx = pickDifferentIndex(PERSUASIVE_POOLS.bridges.length, hist.lastBridge);
-          pIdx = pickDifferentIndex(catPool.proof.length, hist.lastProof);
-          const b2Idx = pickDifferentIndex(catPool.short.length, bIdx);
-          const extraLine = catPool.short.length > 1 ? catPool.short[b2Idx](meta) : univPool.short[0](meta);
-          chosenSig = `30-${catKey}-${hIdx}-${brIdx}-${bIdx}-${b2Idx}-${pIdx}-${cIdx}`;
-          bestText = `${PERSUASIVE_POOLS.hooksDynamic[hIdx](meta)} ${PERSUASIVE_POOLS.bridges[brIdx](meta)} ${catPool.short[bIdx](meta)} ${extraLine} ${catPool.proof[pIdx](meta)} ${PERSUASIVE_POOLS.ctasDynamic[cIdx](meta)}`;
+          // 30s alvo ~615 chars (faixa 595–635)
+          const raw30 = `${hook} ${bridge} ${ben1} ${ben2} ${proof} ${te1} ${te2} ${cta}`;
+          candidate = raw30.length > 650 ? `${hook} ${bridge} ${ben1} ${ben2} ${proof} ${te1} ${cta}` : raw30;
+          sig = `30-${catKey}-${th}-${tbr}-${tb}-${tb2}-${tp}-${tc}`;
         }
-        if (!hist.sigs.includes(chosenSig)) break;
-      }
 
-      // Amarra a CTA final à plataforma selecionada (TikTok Shop / WhatsApp / Instagram / Facebook)
-      const activePlat = document.getElementById("selAdPlatformInline")?.value || document.getElementById("selAdPlatform")?.value || "tiktok";
-      const platCtaMap = {
-        tiktok: `Toque no carrinho aqui embaixo e garanta ${meta.poss}!`,
-        whatsapp: `Chama no WhatsApp agora e garanta ${meta.poss}!`,
-        instagram: `Toque em Saiba Mais agora e garanta ${meta.poss}!`,
-        facebook: `Clique em Saiba Mais aqui embaixo e garanta ${meta.poss}!`,
-        universal: `Clique no botão aqui embaixo e garanta ${meta.poss} agora!`
-      };
-      const origCtaStr = PERSUASIVE_POOLS.ctasDynamic[cIdx](meta);
-      if (bestText.endsWith(origCtaStr) && platCtaMap[activePlat]) {
-        bestText = bestText.slice(0, bestText.length - origCtaStr.length) + platCtaMap[activePlat];
+        const cleanCand = fixPtBrContractions(candidate);
+        const usedPenalty = hist.sigs.includes(sig) ? 120 : 0;
+        const score = Math.abs(cleanCand.length - targetLen) + usedPenalty;
+        if (score < bestScore) {
+          bestScore = score;
+          bestText = cleanCand;
+          chosenSig = sig;
+          hIdx = th; bIdx = tb; pIdx = tp; brIdx = tbr; cIdx = tc;
+        }
+        if (score <= 6) break;
       }
 
       hist.sigs.push(chosenSig);
@@ -2825,7 +2879,7 @@
       if (brIdx >= 0) hist.lastBridge = brIdx;
       hist.lastCta = cIdx;
       saveScriptHistory(hist);
-      return fixPtBrContractions(bestText);
+      return bestText;
     }
 
     function requireProductNameForScript(inputEl, boxId, errId) {
@@ -3685,7 +3739,8 @@
         try {
           const initLabel = (engIdx === 0 && customVoiceId) ? "MiniMax Clone Exato..." : (engIdx === 0 ? "ElevenLabs PT-BR..." : `fallback voz ${engIdx + 1}...`);
           if (onStatus) onStatus(initLabel);
-          const qv = await callApi({ task: "submit_tts", engineIndex: engIdx, text, gender, voiceId, customVoiceId, speed }, 26000, signal);
+          const cleanTtsText = String(text || "").replace(/\s+/g, " ").trim();
+          const qv = await callApi({ task: "submit_tts", engineIndex: engIdx, text: cleanTtsText, gender, voiceId, customVoiceId, speed }, 26000, signal);
           const engName = qv.engine || `Voz ${engIdx + 1}`;
           if (onStatus) onStatus(`${engName}: gerando...`);
           const rv = await pollFalJob(qv, (st) => { if (onStatus) onStatus(`${engName}: ${st}`); }, signal);
@@ -5494,13 +5549,13 @@
               if (altSeg && loaded[altSeg.clipIdx]?.el) {
                 mAlt = await measureCenterZoneMotion(loaded[altSeg.clipIdx].el, [0.08, 0.34, 0.62]);
               }
-              if (m1 < 7.0 && m2 < 9.0 && altSeg && mAlt > Math.max(m1, m2) * 1.25) {
+              if (m1 < 6.5 && m2 < 8.5 && altSeg && mAlt > Math.max(m1, m2) * 1.25) {
                 seg.clipIdx = altSeg.clipIdx;
-                seg.sliceStart = 0.58;
-                seg.sliceEnd = 0.06;
-                seg.reversedHero = true;
-              } else if (seg.sliceEnd > seg.sliceStart && (m2 < 10.5 || m1 > m2 * 1.15)) {
-                seg.sliceStart = 0.62;
+                seg.sliceStart = 0.48;
+                seg.sliceEnd = 0.90;
+                seg.reversedHero = false;
+              } else if (seg.sliceEnd > seg.sliceStart && m2 < 9.0 && m1 > m2 * 1.25) {
+                seg.sliceStart = 0.54;
                 seg.sliceEnd = 0.04;
                 seg.reversedHero = true;
               }
@@ -6496,11 +6551,11 @@
           // Cena 1 (2.10s): Produto em ação 3D no cenário principal (0.00->0.54) -> ZOOM
           // Cena 2 (2.70s): Personagem em velocidade REAL 1.00x (0.03->0.72 de 4s = ~2.65s reais, ZERO acelerado!) -> ZOOM
           // Cena 3 (2.80s): 2º Cenário Cinético Vivo (0.00->0.88 evita deriva no final) -> ZOOM
-          // Cena 4 (2.40s): Fechamento Hero Vivo (abre no perfil lateral 0.62 e gira suavemente de volta para a FRENTE centralizada 0.04 no CTA!)
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.54, cutStyle: "hero_open" });
+          // Cena 4 (2.40s): Fechamento Hero Vivo PARA FRENTE (Clipe 1 pendular: 0.00->0.50 gira 0°->45° e 0.50->0.96 retorna suave para FRENTE com faíscas subindo!)
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.03, sliceEnd: 0.72, cutStyle: "person_walk" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.88, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.62, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.50, sliceEnd: 0.96, cutStyle: "hero_close", reversedHero: false });
         } else if (allBaseVideos && baseGenerated.length === 3) {
           // 15s (3 clipes de 6s = 6 cortes reais): A1 -> B1 -> C1 -> B2 -> C2 -> A2
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
@@ -6652,8 +6707,8 @@
 
     function updateLabCharUI() {
       const dur = getEffectiveLabDuration();
-      const idealMin = Math.round(dur * 12.8);
-      const idealMax = Math.round(dur * 15.8);
+      const idealMin = Math.round(dur * 19.5);
+      const idealMax = Math.round(dur * 21.5);
       const len = labVoiceScript.value.trim().length;
       labCharInfo.textContent = `${len} caracteres • Vídeo ${dur}s (roteiro dinâmico ideal: ${idealMin} a ${idealMax} chars)`;
     }
@@ -8274,15 +8329,18 @@
       // E) GERADOR DE ROTEIRO COMERCIAL DENSO (100% FIEL AO PRODUTO • ZERO CORTE)
       // -----------------------------------------------------------------------
       function buildSuperCommercialScript(vidSec) {
-        const prodRaw = String(document.getElementById("inlineProductName")?.value || "").trim();
-        const descRaw = String(document.getElementById("productDetailHint")?.value || "").trim();
-        const macroRaw = String(document.getElementById("macroTarget")?.value || "").trim();
+        const prodRaw = String(document.getElementById("inlineProductName")?.value || "").replace(/\s+/g, " ").trim();
+        const descRaw = String(document.getElementById("productDetailHint")?.value || "").replace(/\s+/g, " ").trim();
+        const macroRaw = String(document.getElementById("macroTarget")?.value || "").replace(/\s+/g, " ").trim();
         const cat = detectRealProductCategory(prodRaw, descRaw);
+        const dur = Number(vidSec) || 10;
+        const targetLen = dur <= 12 ? 205 : dur <= 17 ? 308 : dur <= 24 ? 410 : 615;
+
         // Encurta automaticamente o nome falado no gancho (em 10s mantém até 2-3 palavras limpas p/ "no pulso!" casar exatamente na Cena 2!)
         const shortProd = (() => {
           if (!prodRaw) return "esse lançamento";
           let clean = prodRaw.split(/[,;/|•()]/)[0].trim();
-          if (vidSec <= 12) {
+          if (dur <= 12) {
             clean = clean
               .replace(/\b(digital\s+e?\s*anal[oó]gico|anal[oó]gico\s+e?\s*digital|digital|anal[oó]gico|a\s+prova\s+d['’]?[aá]gua|resistente\s+[aà]\s+[aá]gua|unissex|masculino|feminino|original|profissional|premium|luxo)\b/gi, "")
               .replace(/\s+/g, " ")
@@ -8296,6 +8354,7 @@
           if (words.length <= 4 && words.join(" ").length <= 30) return words.join(" ");
           return words.slice(0, 3).join(" ").replace(/\b(de|da|do|com|e|para|em)$/i, "").trim() || prodRaw.slice(0, 26);
         })();
+
         const prodName = shortProd;
         const meta = inferPtMeta(prodName);
         const normWords = (str) => String(str || "")
@@ -8309,153 +8368,293 @@
           const mWords = firstPart.split(/\s+/).filter(Boolean).slice(0, 4).join(" ");
           const mNorm = normWords(mWords);
           const overlapCount = mNorm.filter((w) => prodWordSet.has(w)).length;
-          // Elimina 100% repetições como "relógio digital analógico" + "tela digital e analógica"!
           if (overlapCount >= 1 && mNorm.length > 0 && (overlapCount / mNorm.length) >= 0.4) {
             macroClean = "";
-          } else if (vidSec <= 12 && mWords.length > 26) {
+          } else if (dur <= 12 && mWords.length > 26) {
             macroClean = "";
           } else {
             macroClean = mWords;
           }
         }
-        const macroTxt = macroClean || (vidSec <= 12 ? "acabamento impecável" : "acabamento impecável em cada detalhe");
+        const macroTxt = macroClean || "acabamento impecável";
 
         const BANK = {
           women_fashion: {
-            hook: `Olha o caimento maravilhoso ${meta.prepCom} ${prodName}!`,
-            b1Short: `Tecido leve, ${macroTxt} e elegância natural o dia todo.`,
-            b1: `Tecido leve de toque macio, ${macroTxt} e modelagem que valoriza o corpo com elegância natural.`,
-            b2: `Veste super bem do dia até a noite, sem apertar, com acabamento de boutique que chama atenção.`,
-            b3: `É aquela peça coringa feminina que levanta o visual em segundos e rende elogios em todo lugar.`,
-            cta: `Toque no carrinho aqui embaixo e garanta ${meta.poss}!`
+            hooks: [
+              `Olha o caimento maravilhoso ${meta.prepCom} ${prodName} no corpo!`,
+              `Para tudo e olha o charme ${meta.prepCom} ${prodName}!`,
+              `Impossível não se apaixonar ${meta.prepEm} ${prodName}!`
+            ],
+            b10: [
+              `Tecido leve, ${macroTxt}, toque sofisticado e elegância natural o dia todo.`,
+              `Modelagem perfeita, ${macroTxt}, conforto real e visual de boutique de luxo.`,
+              `Caimento impecável, ${macroTxt}, leveza absurda e estilo que valoriza o look.`
+            ],
+            b1: `Tecido leve de toque macio, ${macroTxt} e modelagem que valoriza o corpo com elegância natural o dia inteiro.`,
+            b2: `Veste super bem do trabalho até a noite, sem apertar nada, com acabamento fino de boutique que chama atenção por onde você passa.`,
+            b3: `É aquela peça coringa feminina que levanta qualquer produção em segundos e faz todo mundo perguntar onde você comprou.`,
+            b4: `Costura reforçada, caimento alinhado e conforto real que transforma a sua presença já no primeiro uso.`
           },
           toys: {
-            hook: `A diversão vai começar! Olha ${meta.dem} ${prodName}!`,
-            b1Short: `Cores vibrantes, ${macroTxt} e diversão segura garantida.`,
-            b1: `Cores vibrantes, ${macroTxt} e material seguro feito para estimular a criatividade longe das telas.`,
-            b2: `Fácil de brincar, super resistente e perfeito para arrancar sorrisos e criar momentos incríveis em família.`,
-            b3: `As crianças se apaixonam logo no primeiro minuto — é o presente inesquecível que todo mundo elogia.`,
-            cta: `Toque no carrinho aqui embaixo e garanta ${meta.poss}!`
+            hooks: [
+              `A diversão vai começar! Olha ${meta.dem} ${prodName}!`,
+              `Para tudo e olha a alegria ${meta.prepCom} ${prodName}!`,
+              `Olha o presente inesquecível que é ${meta.dem} ${prodName}!`
+            ],
+            b10: [
+              `Cores vibrantes, ${macroTxt}, material super seguro e diversão garantida.`,
+              `Design criativo, ${macroTxt}, resistência real e alegria longe das telas.`,
+              `Acabamento seguro, ${macroTxt}, brilho vivo e diversão para a família toda.`
+            ],
+            b1: `Cores vibrantes, ${macroTxt} e material super seguro feito para estimular a criatividade das crianças longe das telas.`,
+            b2: `Fácil de brincar, muito resistente no dia a dia e perfeito para arrancar sorrisos e criar momentos incríveis em família.`,
+            b3: `As crianças se apaixonam logo no primeiro minuto — é aquele presente inesquecível que todo mundo elogia assim que vê.`,
+            b4: `Qualidade pensada em cada detalhe para garantir horas de brincadeira ativa com total segurança e durabilidade.`
           },
           pet: {
-            hook: `Seu pet merece esse carinho! Olha ${meta.dem} ${prodName}!`,
-            b1Short: `Toque macio, ${macroTxt} e conforto real para seu bichinho.`,
+            hooks: [
+              `Seu pet merece esse carinho! Olha ${meta.dem} ${prodName}!`,
+              `Olha o conforto absurdo ${meta.prepCom} ${prodName} para seu pet!`,
+              `Quem ama seu bichinho vai amar ${meta.dem} ${prodName}!`
+            ],
+            b10: [
+              `Toque super macio, ${macroTxt}, proteção e conforto real para seu bichinho.`,
+              `Material seguro, ${macroTxt}, fácil de limpar e bem-estar o dia inteiro.`,
+              `Conforto premium, ${macroTxt}, resistência firme e carinho em cada detalhe.`
+            ],
             b1: `Material macio e seguro, ${macroTxt} e conforto pensado para o bem-estar do seu melhor amigo todos os dias.`,
-            b2: `Super prático de limpar, resistente no uso diário e feito com cuidado especial para deixar seu pet ainda mais feliz.`,
-            b3: `Quem ama o seu bichinho vê a diferença na hora — carinho, proteção e alegria em cada detalhe.`,
-            cta: `Toque no carrinho aqui embaixo e garanta ${meta.poss}!`
+            b2: `Super prático de limpar, resistente no uso diário e feito com cuidado especial para deixar seu pet ainda mais feliz e tranquilo.`,
+            b3: `Quem ama o seu bichinho vê a diferença logo na primeira vez — carinho, proteção e alegria que duram muito mais.`,
+            b4: `Acabamento reforçado e toque acolhedor que transformam a rotina do seu pet com muito mais praticidade para você.`
           },
           vr: {
-            hook: `Para tudo e olha ${meta.dem} ${prodName}!`,
-            b1Short: `Imersão absurda em alta definição e encaixe super confortável.`,
-            b1: `Imersão absurda em alta definição, ${macroTxt} e encaixe ultra confortável sem cabos te atrapalhando.`,
-            b2: `Resposta instantânea nos controles, imagem cristalina e experiência de cinema particular pronta em segundos.`,
-            b3: `Seja para jogar, explorar novos mundos ou curtir como nunca, quem testa fica viciado no primeiro minuto.`,
-            cta: `Estoque voando — toque no carrinho aqui embaixo agora e garanta ${meta.poss}!`
+            hooks: [
+              `Para tudo e olha a potência ${meta.prepCom} ${prodName}!`,
+              `Entre em outro mundo agora com ${meta.dem} ${prodName}!`,
+              `Olha a imersão absurda ${meta.prepCom} ${prodName}!`
+            ],
+            b10: [
+              `Imersão em alta definição, ${macroTxt}, resposta rápida e encaixe confortável.`,
+              `Imagem cristalina, ${macroTxt}, design moderno e liberdade total sem cabos.`,
+              `Tecnologia de cinema, ${macroTxt}, conforto leve e realismo impressionante.`
+            ],
+            b1: `Imersão absurda em alta definição, ${macroTxt} e encaixe ultra confortável para jogar ou assistir sem cabos te atrapalhando.`,
+            b2: `Resposta instantânea nos controles, imagem cristalina e experiência de cinema particular pronta em poucos segundos.`,
+            b3: `Seja para jogar, explorar novos mundos ou curtir como nunca, quem testa fica impressionado já no primeiro minuto.`,
+            b4: `Construção sólida, visual futurista e desempenho fluido que entregam o verdadeiro padrão de entretenimento premium.`
           },
           watch: {
-            hook: /pulso/i.test(prodName)
-              ? `Olha a presença marcante ${meta.prepCom} ${prodName}!`
-              : `Olha a presença ${meta.prepCom} ${prodName} no pulso!`,
-            b1Short: `Design marcante, ${macroTxt} e brilho de luxo real.`,
-            b1: `Design marcante, ${macroTxt} e construção robusta que impõe respeito no trabalho ou no rolê.`,
-            b2: `Brilho de alta joalheria, conforto o dia inteiro e visual luxuoso que faz todo mundo perguntar onde você comprou.`,
-            b3: `Cada relevo mostra a qualidade real de perto — é o toque final que transforma completamente o seu estilo.`,
-            cta: `Unidades acabando rápido — toque no carrinho aqui embaixo agora e garanta ${meta.poss}!`
+            hooks: [
+              /pulso/i.test(prodName) ? `Olha a presença marcante ${meta.prepCom} ${prodName}!` : `Olha a presença ${meta.prepCom} ${prodName} no pulso!`,
+              /pulso/i.test(prodName) ? `Impossível não reparar ${meta.prepEm} ${prodName}!` : `Impossível não notar ${meta.dem} ${prodName} no pulso!`,
+              /pulso/i.test(prodName) ? `Para tudo e olha o brilho ${meta.prepCom} ${prodName}!` : `Para tudo e olha ${meta.dem} ${prodName} no pulso!`
+            ],
+            b10: [
+              `Design marcante, ${macroTxt}, sofisticado e brilho de luxo real.`,
+              `Visual imponente, ${macroTxt}, peso premium e brilho de alta joalheria.`,
+              `Caixa marcante, ${macroTxt}, estilo refinado e presença que impõe respeito.`
+            ],
+            b1: `Design marcante, ${macroTxt}, estilo sofisticado e construção robusta que impõe respeito no trabalho ou no rolê.`,
+            b2: `Brilho de alta joalheria, conforto o dia inteiro no pulso e visual luxuoso que faz todo mundo perguntar onde você comprou.`,
+            b3: `Cada relevo mostra a qualidade real de perto — é o toque final que valoriza o look inteiro e transforma o seu estilo.`,
+            b4: `Combina com roupa social ou casual com a mesma facilidade, entregando precisão, peso gostoso e presença inconfundível.`
           },
           sunglasses: {
-            hook: `Quer subir o nível do visual? Olha ${meta.dem} ${prodName}!`,
-            b1Short: `Lentes nítidas com proteção solar e leveza total no rosto.`,
-            b1: `Lentes cristalinas com proteção solar real, ${macroTxt} e armação levíssima que não aperta o rosto.`,
-            b2: `Bloqueia o reflexo na hora e entrega caimento de grife que combina com qualquer look o dia inteiro.`,
-            b3: `É aquele acessório impossível de passar despercebido, feito para durar e destacar sua presença.`,
-            cta: `Não deixa acabar — toque no carrinho aqui embaixo agora e garanta ${meta.poss}!`
+            hooks: [
+              `Quer subir o nível do visual? Olha ${meta.dem} ${prodName}!`,
+              `Para tudo e olha o estilo ${meta.prepCom} ${prodName} no rosto!`,
+              `Olha a nitidez e a presença ${meta.prepCom} ${prodName}!`
+            ],
+            b10: [
+              `Lentes nítidas, proteção solar real, ${macroTxt} e leveza total no rosto.`,
+              `Bloqueia reflexo na hora, ${macroTxt}, conforto leve e visual de grife.`,
+              `Armação firme, lentes cristalinas, ${macroTxt} e caimento impecável.`
+            ],
+            b1: `Lentes cristalinas com proteção solar real, ${macroTxt} e armação levíssima que não aperta e traz conforto o dia inteiro.`,
+            b2: `Bloqueia o reflexo na hora sob sol forte e entrega caimento de grife que combina com roupa casual ou social sem esforço.`,
+            b3: `É aquele acessório impossível de passar despercebido, feito com hastes firmes para durar muito mais e destacar sua presença.`,
+            b4: `Quem veste pela primeira vez sente a leveza imediata no rosto e vê o visual subir de patamar no primeiro olhar.`
           },
           audio: {
-            hook: `Som limpo e grave potente! Olha ${meta.dem} ${prodName}!`,
-            b1Short: `Conexão instantânea, ${macroTxt} e clareza absurda em cada batida.`,
-            b1: `Com ${macroTxt}, conexão instantânea e encaixe super confortável, você sente cada batida com clareza absurda.`,
-            b2: `Perfeito para treinar, trabalhar, gravar ou curtir o dia inteiro com autonomia de sobra e zero ruído.`,
-            b3: `Chega de áudio abafado — é qualidade de estúdio no seu dia a dia com design moderno impecável.`,
-            cta: `Últimas peças — toque no carrinho aqui embaixo agora e garanta ${meta.poss}!`
+            hooks: [
+              `Som limpo e grave potente! Olha ${meta.dem} ${prodName}!`,
+              `Para tudo e sente a potência ${meta.prepCom} ${prodName}!`,
+              `Quer áudio de estúdio todo dia? Olha ${meta.dem} ${prodName}!`
+            ],
+            b10: [
+              `Conexão instantânea, ${macroTxt}, grave limpo e clareza em cada batida.`,
+              `Áudio cristalino, ${macroTxt}, encaixe confortável e bateria para o dia todo.`,
+              `Design moderno, ${macroTxt}, grave forte e qualidade real sem ruído.`
+            ],
+            b1: `Com ${macroTxt}, conexão instantânea e encaixe super confortável, você sente cada batida com clareza e grave limpo.`,
+            b2: `Perfeito para treinar, trabalhar, gravar ou curtir o dia inteiro com autonomia de sobra e isolamento que faz diferença.`,
+            b3: `Chega de áudio abafado — aqui você tem qualidade de estúdio na sua rotina com visual moderno e construção sólida.`,
+            b4: `Você conecta uma única vez e já percebe o salto imediato de conforto, nitidez e potência em qualquer lugar.`
           },
           footwear: {
-            hook: `Conforto absurdo no primeiro passo! Olha ${meta.dem} ${prodName}!`,
-            b1Short: `Amortecimento macio, ${macroTxt} e leveza o dia inteiro.`,
-            b1: `Amortecimento macio, ${macroTxt} e estrutura leve e respirável que abraça o pé o dia inteiro.`,
-            b2: `Acabamento reforçado, pisada firme e visual moderno que combina com treino ou rotina corrida.`,
-            b3: `Quem calça pela primeira vez não quer mais tirar do pé — durabilidade real que impressiona de perto.`,
-            cta: `Corre antes que sua numeração acabe — toque no carrinho aqui embaixo agora!`
+            hooks: [
+              `Conforto absurdo no primeiro passo! Olha ${meta.dem} ${prodName}!`,
+              `Para tudo e olha o visual ${meta.prepCom} ${prodName} no pé!`,
+              `Chega de pé cansado — olha o nível ${meta.prepCom} ${prodName}!`
+            ],
+            b10: [
+              `Amortecimento macio, ${macroTxt}, solado firme e leveza o dia inteiro.`,
+              `Pisada super macia, ${macroTxt}, costura reforçada e estilo esportivo top.`,
+              `Encaixe anatômico, ${macroTxt}, conforto real e visual que chama atenção.`
+            ],
+            b1: `Amortecimento macio que absorve impacto, ${macroTxt} e estrutura leve e respirável que abraça o pé o dia inteiro.`,
+            b2: `Acabamento reforçado, solado firme e visual moderno que combina perfeitamente com treino intenso ou rotina corrida.`,
+            b3: `Quem calça pela primeira vez não quer mais tirar do pé — entrega estabilidade, maciez real e durabilidade que impressiona.`,
+            b4: `Fica sensacional em qualquer ângulo e acompanha o seu ritmo do começo ao fim do dia sem cansar os pés.`
           },
           beauty: {
-            hook: `Olha o poder ${meta.prepCom} ${prodName} já no primeiro uso!`,
-            b1Short: `Textura sofisticada, ${macroTxt} e resultado visível na hora.`,
-            b1: `Textura sofisticada, ${macroTxt} e resultado visível que transforma a sua rotina todos os dias.`,
-            b2: `Toque leve sem pesar, projeção marcante e padrão importado que rende elogios por onde você passa.`,
-            b3: `Virou o favorito de quem exige cuidado de alto nível sem complicação no dia a dia.`,
-            cta: `Estoque limitado — toque no carrinho aqui embaixo agora e garanta ${meta.poss}!`
+            hooks: [
+              `Olha o poder ${meta.prepCom} ${prodName} já no primeiro uso!`,
+              `Para tudo e olha o luxo ${meta.prepCom} ${prodName}!`,
+              `É por isso que todos estão falando ${meta.prepCom} ${prodName}!`
+            ],
+            b10: [
+              `Textura sofisticada, ${macroTxt}, toque leve e resultado visível na hora.`,
+              `Presença marcante, ${macroTxt}, padrão importado e cuidado de alto nível.`,
+              `Acabamento natural, ${macroTxt}, fixação real e elogios o dia inteiro.`
+            ],
+            b1: `Textura sofisticada, ${macroTxt} e resultado visível desde o primeiro uso que transforma a sua rotina todos os dias.`,
+            b2: `Toque leve sem pesar, projeção marcante e padrão importado que deixa rastro elegante e rende elogios por onde você passa.`,
+            b3: `Virou o favorito absoluto de quem exige cuidado de alto nível, praticidade imediata e qualidade real sem complicação.`,
+            b4: `Cada detalhe entrega uma experiência sensorial luxuosa que eleva sua autoestima do trabalho até a noite.`
           },
           tech: {
-            hook: `Velocidade e design de outro nível! Olha ${meta.dem} ${prodName}!`,
-            b1Short: `Resposta instantânea, ${macroTxt} e desempenho firme no dia a dia.`,
-            b1: `Resposta instantânea, ${macroTxt} e construção robusta feita para turbinar o seu setup sem travamentos.`,
-            b2: `Compacto, moderno e ergonômico, entrega desempenho firme e visual limpo logo no primeiro toque.`,
-            b3: `Esqueça modelos comuns lentos — aqui você tem tecnologia atual e praticidade real todo dia.`,
-            cta: `Oferta rodando agora — toque no carrinho aqui embaixo e garanta ${meta.poss}!`
+            hooks: [
+              `Velocidade e design de outro nível! Olha ${meta.dem} ${prodName}!`,
+              `Para tudo e olha o nível ${meta.prepCom} ${prodName} no setup!`,
+              `Quer performance real todo dia? Olha ${meta.dem} ${prodName}!`
+            ],
+            b10: [
+              `Resposta instantânea, ${macroTxt}, ergonomia firme e desempenho de ponta.`,
+              `Visual clean pro, ${macroTxt}, precisão total e praticidade no dia a dia.`,
+              `Construção sólida, ${macroTxt}, velocidade real e zero travamentos.`
+            ],
+            b1: `Resposta instantânea, ${macroTxt} e construção robusta feita para turbinar o seu setup com velocidade e zero travamentos.`,
+            b2: `Compacto, moderno e ergonômico, entrega desempenho firme, precisão cirúrgica e visual limpo logo no primeiro toque.`,
+            b3: `Esqueça modelos comuns lentos — aqui você tem tecnologia atual, conforto prolongado e praticidade real todo dia.`,
+            b4: `Você conecta uma vez e já sente o salto imediato de produtividade e qualidade em cada detalhe do acabamento.`
           },
           fashion: {
-            hook: `Um detalhe que transforma o visual! Olha ${meta.dem} ${prodName}!`,
-            b1Short: `Caimento impecável, ${macroTxt} e estilo que combina com tudo.`,
-            b1: `Caimento impecável, ${macroTxt} e material resistente que une elegância e praticidade todo dia.`,
-            b2: `Perfeita para looks casuais ou sofisticados, destacando bom gosto em cada costura e relevo.`,
-            b3: `É aquela peça coringa de alto padrão que todo mundo elogia assim que você chega.`,
-            cta: `Estoque voando — toque no carrinho aqui embaixo agora e garanta ${meta.poss}!`
+            hooks: [
+              `Um detalhe que transforma o visual! Olha ${meta.dem} ${prodName}!`,
+              `Para tudo e olha o caimento ${meta.prepCom} ${prodName}!`,
+              `Olha a presença alinhada ${meta.prepCom} ${prodName}!`
+            ],
+            b10: [
+              `Caimento impecável, ${macroTxt}, toque macio e estilo que combina com tudo.`,
+              `Corte moderno, ${macroTxt}, costura reforçada e elegância no primeiro olhar.`,
+              `Conforto o dia todo, ${macroTxt}, visual sofisticado e presença marcante.`
+            ],
+            b1: `Caimento impecável no corpo, ${macroTxt} e material resistente que une conforto real, elegância e praticidade todo dia.`,
+            b2: `Perfeita para looks casuais ou sofisticados, destacando bom gosto e acabamento refinado em cada costura e relevo.`,
+            b3: `É aquela peça coringa de alto padrão que veste super bem o dia inteiro e todo mundo elogia assim que você chega.`,
+            b4: `Você veste uma única vez e já sente a diferença no conforto, no corte alinhado e na durabilidade superior.`
           },
           home: {
-            hook: `Praticidade real todo dia! Olha ${meta.dem} ${prodName}!`,
-            b1Short: `Material resistente, ${macroTxt} e uso simples em segundos.`,
-            b1: `Material super resistente, ${macroTxt} e uso simples que resolve tudo em segundos.`,
-            b2: `Design moderno, fácil de limpar e feito para aguentar o ritmo intenso da sua rotina.`,
-            b3: `Depois que você usa pela primeira vez, não entende como viveu tanto tempo sem ter um desses.`,
-            cta: `Aproveite agora — toque no carrinho aqui embaixo e garanta ${meta.poss}!`
+            hooks: [
+              `Praticidade real todo dia! Olha ${meta.dem} ${prodName}!`,
+              `Para tudo e olha como ${meta.dem} ${prodName} facilita seu dia!`,
+              `Olha a inteligência e qualidade ${meta.prepCom} ${prodName}!`
+            ],
+            b10: [
+              `Material resistente, ${macroTxt}, design moderno e uso simples em segundos.`,
+              `Alta durabilidade, ${macroTxt}, praticidade imediata e economia de tempo.`,
+              `Acabamento firme, ${macroTxt}, fácil de limpar e feito para durar muito.`
+            ],
+            b1: `Material super resistente, ${macroTxt} e uso simples e inteligente que resolve tudo na sua rotina em poucos segundos.`,
+            b2: `Design moderno, fácil de limpar e feito com acabamento firme para aguentar o ritmo intenso do seu dia a dia.`,
+            b3: `Depois que você testa pela primeira vez, não entende como viveu tanto tempo sem essa praticidade em casa.`,
+            b4: `Une beleza, resistência real e economia de tempo todos os dias — um upgrade inteligente que vale cada centavo.`
           },
           universal: {
-            hook: `Para tudo e olha o nível ${meta.prepCom} ${prodName}!`,
-            b1Short: `Design de vitrine, ${macroTxt} e qualidade que impressiona de perto.`,
-            b1: `Com ${macroTxt}, construção firme e design de vitrine, entrega padrão superior logo no primeiro segundo.`,
-            b2: `Visual sofisticado de perto, praticidade imediata e durabilidade de verdade para superar qualquer expectativa.`,
-            b3: `Quem recebe em casa se surpreende com a qualidade — é o upgrade inteligente que faz toda a diferença.`,
-            cta: `Unidades saindo rápido — toque no carrinho aqui embaixo agora e garanta ${meta.poss}!`
+            hooks: [
+              `Para tudo e olha o nível real ${meta.prepCom} ${prodName}!`,
+              `Quem vê ${meta.dem} ${prodName} de perto não acredita!`,
+              `Olha a presença e perfeição ${meta.prepCom} ${prodName}!`
+            ],
+            b10: [
+              `Design de vitrine, ${macroTxt}, sofisticado e qualidade que impressiona.`,
+              `Acabamento premium, ${macroTxt}, construção firme e brilho inconfundível.`,
+              `Visual marcante, ${macroTxt}, durabilidade real e estilo de alto padrão.`
+            ],
+            b1: `Com ${macroTxt}, construção firme e design de vitrine, entrega padrão superior e presença marcante logo no primeiro segundo.`,
+            b2: `Visual sofisticado de perto, praticidade imediata e durabilidade de verdade para superar qualquer expectativa no dia a dia.`,
+            b3: `Quem recebe em casa se surpreende com cada detalhe — é o upgrade inteligente que faz toda a diferença desde o primeiro uso.`,
+            b4: `Lado a lado com modelos comuns, o brilho, o cuidado no acabamento e a qualidade real saltam aos olhos na hora.`
           }
         };
 
         const b = BANK[cat] || BANK.universal;
         const adPlatform = document.getElementById("selAdPlatformInline")?.value || document.getElementById("selAdPlatform")?.value || "tiktok";
-        let platformCta = `Toque no carrinho aqui embaixo e garanta ${meta.poss}!`;
-        if (adPlatform === "whatsapp") {
-          platformCta = `Chama no WhatsApp agora e garanta ${meta.poss}!`;
-        } else if (adPlatform === "instagram") {
-          platformCta = `Toque em Saiba Mais agora e garanta ${meta.poss}!`;
-        } else if (adPlatform === "facebook") {
-          platformCta = `Clique em Saiba Mais aqui embaixo e garanta ${meta.poss}!`;
-        } else if (adPlatform === "universal") {
-          platformCta = `Clique no botão aqui embaixo e garanta ${meta.poss} agora!`;
+        const ctaList = getUrgencyPlatformCtaVariants(adPlatform, meta);
+        const hist = loadScriptHistory();
+
+        let bestOut = "";
+        let bestScore = Infinity;
+        let chosenSig = "";
+        let bestH = 0, bestB = 0, bestC = 0;
+
+        for (let attempt = 0; attempt < 24; attempt++) {
+          const hi = pickDifferentIndex(b.hooks.length, hist.lastHook);
+          const bi = pickDifferentIndex(b.b10.length, hist.lastBen);
+          const ci = pickDifferentIndex(ctaList.length, hist.lastCta);
+          const hook = b.hooks[hi];
+          const b10 = b.b10[bi];
+          const cta = ctaList[ci];
+
+          let raw = "";
+          if (dur <= 12) {
+            // 10s -> alvo ~205 caracteres (faixa 195–215 chars • ritmo comercial acelerado!)
+            raw = `${hook} ${b10} ${cta}`;
+            if (raw.length < 190) {
+              raw = `${hook} ${b10} Qualidade real em cada detalhe. ${cta}`;
+            } else if (raw.length > 220) {
+              raw = `${hook} ${b10} ${cta.replace(/\s+antes que acabe o estoque!/i, " antes que acabe!")}`;
+            }
+          } else if (dur <= 17) {
+            // 15s -> alvo ~308 caracteres (faixa 295–320 chars)
+            raw = `${hook} ${b.b1} ${b10} ${cta}`;
+            if (raw.length < 292) {
+              raw = `${hook} ${b.b1} ${b.b2} ${cta}`;
+            }
+          } else if (dur <= 24) {
+            // 20s -> alvo ~410 caracteres (faixa 395–425 chars)
+            raw = `${hook} ${b.b1} ${b.b2} ${b10} ${cta}`;
+            if (raw.length < 392) {
+              raw = `${hook} ${b.b1} ${b.b2} ${b.b3} ${cta}`;
+            }
+          } else {
+            // 30s -> alvo ~615 caracteres (faixa 595–635 chars)
+            raw = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${cta}`;
+            if (raw.length < 585) {
+              raw = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${b10} ${cta}`;
+            }
+          }
+
+          const cleanCand = fixPtAccents(fixPtBrContractions(raw));
+          const sig = `sup-${dur}-${cat}-${hi}-${bi}-${ci}`;
+          const penalty = hist.sigs.includes(sig) ? 100 : 0;
+          const score = Math.abs(cleanCand.length - targetLen) + penalty;
+          if (score < bestScore) {
+            bestScore = score;
+            bestOut = cleanCand;
+            chosenSig = sig;
+            bestH = hi; bestB = bi; bestC = ci;
+          }
+          if (score <= 6) break;
         }
-        let out = "";
-        if (vidSec <= 12) {
-          // 10s: frases 100% completas, sem cortes pela metade e sem repetições!
-          out = `${b.hook} ${b.b1Short || b.b1} ${platformCta}`;
-        } else if (vidSec <= 17) {
-          // 15s: frases completas (~210–255 chars)
-          out = `${b.hook} ${b.b1} ${b.b2} ${platformCta}`;
-        } else if (vidSec <= 24) {
-          // 20s: frases completas (~290–345 chars)
-          out = `${b.hook} ${b.b1} ${b.b2} ${b.b3} ${platformCta}`;
-        } else {
-          // 30s: frases completas (~430–490 chars)
-          out = `${b.hook} ${b.b1} ${b.b2} ${b.b3} Acabamento premium que impressiona em cada ângulo e eleva seu nível desde o primeiro uso. ${platformCta}`;
-        }
-        return fixPtAccents(fixPtBrContractions(out));
+
+        hist.sigs.push(chosenSig);
+        hist.lastHook = bestH;
+        hist.lastBen = bestB;
+        hist.lastCta = bestC;
+        saveScriptHistory(hist);
+        return bestOut;
       }
 
       // -----------------------------------------------------------------------
@@ -8463,7 +8662,7 @@
       // -----------------------------------------------------------------------
       function getLifestyleScenePrompt(cat, prodDesc, variant = 1) {
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
-        const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic calm expression, natural five-finger hand, soft even ambient lighting, ONLY the single clean assembled product worn naturally with zero loose parts around it, rendered large, crisp and 100% faithful to reference photo in exact original elongated silhouette, proportions, deep jet-black dial/face and authentic colors";
+        const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic calm expression, natural five-finger hand, soft even ambient lighting, ONLY the single clean assembled product worn naturally with zero loose parts around it, rendered LARGE, crisp and 100% faithful to reference photo in exact original tall elongated silhouette, true proportions, deep matte obsidian-black dial/face and completely smooth blank unengraved bezel bands with authentic colors";
         const sameMaleHero = "charismatic 32-year-old Brazilian man with short dark hair, neatly trimmed short beard, wearing a sharp tailored dark charcoal blazer over a fitted black crew-neck shirt";
         const sameFemaleHero = "charismatic 28-year-old Brazilian woman with warm natural makeup and flowing dark-brown hair";
         const mapV1 = {
@@ -8471,7 +8670,7 @@
           toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE FRAME): Happy family scene at a bright sunlit living-room play table with one natural hand lifting and turning ${refItem} smoothly, colorful soft bokeh behind, ${cleanHumanGuard}.`,
           pet: `SCENE 2 — COZY LIVING ROOM (MEDIUM-CLOSE FRAME): Warm sunlit home living room where a smiling owner gently presents ${refItem} in foreground with bright morning window light behind, ${cleanHumanGuard}.`,
           vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM-CLOSE FRAME): ${sameMaleHero} standing comfortably in a sleek illuminated modern living room wearing ${refItem} with relaxed posture and glowing ambient bokeh behind, ${cleanHumanGuard}.`,
-          watch: `SCENE 2 — NATURAL EVENING AVENUE WALK (TIGHT MEDIUM-CLOSE FRAME — FOREGROUND LEFT WRIST LARGE & PROMINENT): ${sameMaleHero}, walking naturally at a calm everyday pace along an upscale illuminated evening city avenue with warm softly blurred evening street lights and distant traffic bokeh behind. His right hand rests casually tucked inside his jacket pocket. His left forearm starts comfortably angled in three-quarter side profile near chest height in the close foreground so ${refItem} on his left wrist is LARGE, crisp and 100% faithful in its elongated rectangular silhouette and deep jet-black dial, ready to turn smoothly toward the camera as he gazes calmly down toward his watch under soft even ambient street lighting, ${cleanHumanGuard}.`,
+          watch: `SCENE 2 — NATURAL EVENING AVENUE WALK (TIGHT CHEST-UP CLOSE-UP — FOREGROUND LEFT WRIST LARGE & 100% UNOBSTRUCTED): ${sameMaleHero}, framed tight from chest-up so his raised left forearm sits ~25% closer in the foreground making ${refItem} LARGE, commanding and razor-sharp in its exact tall elongated rectangular case silhouette, deep matte pitch-black dial and completely clean smooth unengraved bezel edges. Walking naturally at a calm everyday pace along an upscale illuminated evening city avenue with warm softly blurred street lights behind. His right arm hangs relaxed with his right hand tucked deep inside his blazer pocket far away from the watch (zero touching or adjusting with the other hand — the entire watch face stays 100% unobstructed and open toward the lens) as he gazes calmly down toward his watch under soft even ambient street lighting, ${cleanHumanGuard}.`,
           sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally at a relaxed pace outdoors along a sunlit avenue wearing ${refItem}, calm confident gaze and warm city bokeh behind, ${cleanHumanGuard}.`,
           audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally through a modern city plaza wearing ${refItem}, relaxed posture with lively evening city bokeh behind, ${cleanHumanGuard}.`,
           footwear: `SCENE 2 — URBAN WALK (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person walking naturally at a steady confident pace across a sleek sunlit urban stone avenue wearing ${refItem}, lively city depth behind, ${cleanHumanGuard}.`,
@@ -8499,8 +8698,8 @@
         if (nicheId === "beleza" || cat === "beauty" || nicheId === "casa" || cat === "home") {
           return `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE SIDE PROFILE OVER CRYSTAL WATER): ${refItem}${macroClause} levitating gracefully in mid-air at ~50% scale strictly honoring the OPPOSITE SIDE PROFILE of the reference photo above calm shimmering crystal water ripples and polished Carrara stone, surrounded by rising sunlit water droplets and luminous golden bokeh with ample open air around it, centered in the upper-center safe zone.`;
         }
-        // Relógios, tênis, perfumes, tech, óculos, universal -> PERFIL ESQUERDO OPOSTO REAL + VISOR LCD PRETO FOSCO ANTI-REFLEXO + MOLDURA LISA SEM MICROTEXTOS!
-        return `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE LEFT-FACING 45-DEGREE PROFILE FLOATING OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale (ample open dark air all around it), explicitly oriented angled 45 degrees toward the LEFT edge of the frame so its opposite RIGHT lateral flank, side buttons and metallic band depth face the viewer (mirror opposite direction from Scene 1), preserving its exact elongated silhouette, deep matte obsidian-black anti-reflective digital LCD screen with crisp high-contrast numerals (strictly dark black display, never pale grey or silver) and clean smooth unengraved metallic bezel edges, suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh behind.`;
+        // Relógios, tênis, perfumes, tech, óculos, universal -> PERFIL ESQUERDO OPOSTO REAL + VISOR LCD PRETO FOSCO + MOLDURA 100% LISA SEM MICROTEXTOS!
+        return `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE LEFT-FACING 45-DEGREE PROFILE FLOATING OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale (ample open dark air all around it), explicitly turned 45 degrees pointing toward the LEFT edge of the frame (opposite orientation from Scene 1, clearly exposing its opposite lateral side contour and sleek metallic band depth while keeping the front face visible in three-quarter view), preserving its exact tall elongated silhouette, deep matte obsidian-black anti-reflective digital LCD screen with crisp high-contrast numerals (strictly deep black screen, never pale grey or silver) and completely smooth blank solid matte bezel bands with ZERO micro-text or tiny lettering anywhere on the frame, suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh behind.`;
       }
 
       function buildAdaptiveClipMotionPrompt(role, cat, descRaw, macroRaw, nProf) {
@@ -8508,12 +8707,12 @@
         // MOVIMENTOS GIRATÓRIOS SUTIS E CONTÍNUOS EM TODAS AS CENAS, MOSTRANDO TODOS OS ÂNGULOS COM ILUMINAÇÃO ESTÁVEL!
         const refItem = descRaw ? `"${descRaw}"` : "the exact product";
         const fidelity = descRaw
-          ? `Keep ONLY the single clean assembled product centered in frame with its exact original tall elongated silhouette, deep matte pitch-black anti-reflective digital screen/dial face (high-contrast dark black display throughout), clean smooth unmarked metallic bezel edges and authentic colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} completely faithful and sharp in every frame.`
-          : `Keep ONLY the single clean assembled product centered in frame with its exact original silhouette, deep matte pitch-black anti-reflective face, clean smooth unmarked edges and authentic colors completely faithful and sharp in every frame.`;
+          ? `Keep ONLY the single clean assembled product centered in frame with its exact original tall elongated silhouette, deep matte pitch-black anti-reflective digital screen/dial face (high-contrast dark black display throughout), completely blank smooth solid bezel surfaces and authentic colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} completely faithful and sharp in every frame.`
+          : `Keep ONLY the single clean assembled product centered in frame with its exact original silhouette, deep matte pitch-black anti-reflective face, completely blank smooth solid edges and authentic colors completely faithful and sharp in every frame.`;
 
         if (role === "person_action_1" || role === "person_action") {
           const walkMotionByCat = {
-            watch: `Smooth real-time 4-second luxury commercial lifestyle film: the charismatic Brazilian man walks naturally at a calm unhurried everyday pace along the illuminated evening city avenue with his right hand resting casually inside his blazer pocket while he smoothly raises his left forearm closer to the foreground lens and executes a clear, deliberate, graceful wrist rotation — steadily turning his left wrist across an 80-degree arc from side profile through full front view to the opposite three-quarter tilt so the tall elongated rectangular case and deep matte black dial of ${refItem} are showcased clearly from multiple angles as he glances calmly down at the watch; a steady cinema camera glides smoothly alongside matching his natural walking speed while warm evening street lights and soft city bokeh drift steadily behind under soft even ambient lighting.`,
+            watch: `Smooth real-time 4-second luxury commercial lifestyle film in tight chest-up foreground framing: the charismatic Brazilian man walks naturally at a calm unhurried everyday pace along the illuminated evening city avenue keeping his right arm relaxed with his right hand resting deep inside his blazer pocket throughout all 4 seconds while ONLY his left forearm stays raised prominently in the close foreground and executes a smooth, continuous, graceful 70-degree wrist turn toward the camera — keeping the entire tall elongated rectangular case, deep matte pitch-black dial and clean smooth blank bezel of ${refItem} 100% unobstructed and crystal-clear from side three-quarter through full front angle as he glances calmly down at the watch; a steady cinema camera glides smoothly alongside matching his natural walking speed while warm evening street lights and soft city bokeh drift steadily behind under soft even ambient lighting.`,
             women_fashion: `Smooth real-time 4-second fashion editorial tracking film: the Brazilian model walks naturally at a graceful everyday pace along the sunlit boutique avenue and turns gently across three-quarter angles so the fabric of ${refItem} flows naturally with her steps while a steady cinema camera glides smoothly around her and golden avenue bokeh drifts steadily behind.`,
             fashion: `Smooth real-time 4-second editorial lifestyle tracking film: the stylish person walks naturally at an unhurried confident pace along the sunlit architectural street turning gently to show front and side angles of ${refItem} while a steady cinema camera tracks smoothly alongside.`,
             footwear: `Smooth real-time 4-second sportswear tracking film: a smooth low-angle cinema camera orbits gently alongside the person walking at a natural confident pace across the sunlit stone walkway wearing ${refItem}, clearly showing front, side and heel profiles in motion.`,
@@ -8540,8 +8739,8 @@
           if (isGentleCat) {
             return `Silky 4-second luxury studio turntable film: starting suspended mid-air in the opposite side profile matching the reference image, ${refItem} performs a slow, graceful continuous 3D rotation around its vertical axis — turning smoothly from its opposite side profile through crisp full front view toward the other three-quarter profile while floating gently upward — as a smooth cinema camera arcs steadily around it; calm shimmering water ripples expand below and sunlit droplets drift upward steadily. ${fidelity} Continuous smooth subtle 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
-          // Relógios, tênis, perfumes, tech, óculos, universal -> ROTAÇÃO ANTI-HORÁRIA SUTIL PARTINDO DO PERFIL ESQUERDO OPOSTO COM VISOR LCD PRETO FOSCO ANTI-REFLEXO SOBRE ÁGUA NEGRA!
-          return `Silky 4-second luxury studio 3D turntable commercial film: starting suspended cleanly centered in mid-air above glossy black mirror water angled 45 degrees toward the left edge of the frame, ${refItem} performs a smooth, continuous, subtle counter-clockwise 3D rotation on its vertical axis across all 4 seconds — turning gracefully from its left-facing opposite profile through commanding upright front view (maintaining a deep matte obsidian-black anti-reflective digital LCD screen with crisp bright numerals and clean smooth unmarked bezel edges) and continuing smoothly into a sleek opposite three-quarter profile — while a steady cinema camera orbits gently around it; below and behind, concentric golden water ripples expand smoothly, delicate water splashes and glistening droplets rise gracefully around the lower band and warm golden ambient bokeh drifts steadily across the dark mirror horizon. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          // Relógios, tênis, perfumes, tech, óculos, universal -> ROTAÇÃO ANTI-HORÁRIA SUTIL PARTINDO DO PERFIL ESQUERDO OPOSTO COM VISOR LCD PRETO FOSCO + MOLDURA LISA SOBRE ÁGUA NEGRA!
+          return `Silky 4-second luxury studio 3D turntable commercial film: starting suspended cleanly centered in mid-air above glossy black mirror water angled 45 degrees toward the left edge of the frame, ${refItem} performs a smooth, continuous, subtle counter-clockwise 3D rotation on its vertical axis across all 4 seconds — turning gracefully from its left-facing opposite profile through commanding upright front view (maintaining a deep matte obsidian-black anti-reflective digital LCD screen with crisp bright numerals and completely blank smooth solid bezel surfaces) and continuing smoothly into a sleek opposite three-quarter angle — while a steady cinema camera orbits gently around it; below and behind, concentric golden water ripples expand smoothly, delicate water splashes and glistening droplets rise gracefully around the lower band and warm golden ambient bokeh drifts steadily across the dark mirror horizon. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         // role === "product_hero" or "product_showcase" -> ROTAÇÃO GIRATÓRIA SUTIL E CONTÍNUA (FRENTE LIMPA -> PERFIL DIREITO -> PERFIL ESQUERDO 3/4) DO 1º AO ÚLTIMO QUADRO!
@@ -8554,8 +8753,8 @@
         if (isGentleCat) {
           return `Silky 4-second luxury commercial turntable film: suspended gracefully mid-air at ~50% scale, ${refItem} performs one smooth continuous subtle 3D turntable rotation on its vertical axis across all 4 seconds — turning steadily from crisp front view into a sleek right-side 55-degree profile and gliding smoothly back through three-quarter front — while a steady 3D cinema camera orbits gently around it and luminous sunlit bokeh drifts smoothly behind. ${fidelity} Continuous silky 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
-        // Relógios, tênis, perfumes, eletrônicos, óculos, acessórios, universal -> GIRO SUTIL CONTROLADO NO CENTRO (0° FRENTE -> 55° PERFIL DIREITO -> RETORNO SUAVE, SEM SAIR DO CENTRO NEM PASSAR DE 65°)!
-        return `Silky 4-second flagship luxury 3D turntable commercial film: suspended weightlessly and kept centered at ~50% scale in open dark space, ${refItem} performs a smooth, continuous, subtle 3D rotation on its vertical axis from the very first frame to the final frame — starting cleanly from upright front view (0 degrees), turning steadily clockwise through a controlled 55-degree right three-quarter profile to showcase its sculpted side thickness, metallic links and side buttons while keeping the tall elongated case, deep matte pitch-black anti-reflective dial and clean smooth unmarked bezel edges centered and clearly visible throughout — as a steady cinema camera glides in a gentle curved orbit around it; across the deep dark background behind, warm golden sparks rise smoothly upward and soft eclipse rim light glows steadily with smooth 3D parallax throughout all 4 seconds. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        // Relógios, tênis, perfumes, eletrônicos, óculos, acessórios, universal -> ARCO PENDULAR CONTROLADO 4s (0° FRENTE -> 45° PERFIL DIREITO EM 2s -> RETORNO SUAVE À FRENTE CENTRALIZADA EM 4s • FAÍSCAS SEMPRE SUBINDO!)
+        return `Silky 4-second flagship luxury 3D pendular turntable commercial film: suspended weightlessly and kept centered at ~50% scale in open dark space, ${refItem} performs a smooth, continuous, controlled pendular 3D rotation on its vertical axis across all 4 seconds — starting cleanly from upright centered front view (0 degrees), turning steadily clockwise during the first 2 seconds to a sleek 45-degree right three-quarter profile revealing its sculpted side thickness, metallic links and side buttons, then gliding smoothly back counter-clockwise during the final 2 seconds to finish cleanly facing upright centered front view while keeping its tall elongated case, deep matte pitch-black anti-reflective dial and completely blank smooth solid bezel surfaces razor-sharp throughout — as a steady cinema camera glides in a gentle curved orbit around it; across the deep dark background behind, warm golden sparks rise continuously upward and soft eclipse rim light glows steadily with smooth 3D parallax from the first frame to the final frame. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
       }
 
       function buildMultiWorldScenePrompt(cutIdx, selectedModelBase, cat, prodDesc, macroHint, anglesCount, sceneRole = "") {
@@ -8564,7 +8763,7 @@
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
         const isClothing = cat === "women_fashion" || cat === "fashion" || nicheId === "moda_feminina";
         const refLock =
-          `PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to the reference photo (strictly clean air around the product, remove any stray loose pieces or floating debris) — preserve exact tall elongated/original silhouette, true aspect ratio, clean smooth unengraved metallic bezel edges without garbled micro-text, deep matte pitch-black anti-reflective LCD/dial face (never pale grey or silver), authentic finish and colors. Clean standalone presentation without plastic stands, camera clips, or invented brand logos.`;
+          `PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to the reference photo (strictly clean air around the product, remove any stray loose pieces or floating debris) — preserve exact tall elongated/original silhouette, true aspect ratio, completely blank smooth solid matte/metallic bezel bands with ZERO micro-text, ZERO tiny letters or engraved inscriptions on the top/bottom frame borders, deep matte pitch-black anti-reflective LCD/dial face (strictly deep black, never pale grey or silver), authentic finish and colors. Clean standalone presentation without plastic stands, camera clips, or invented brand logos.`;
         const isFloatingCut = !isClothing && (sceneRole === "product_hero" || sceneRole === "product_kinetic_2" || sceneRole === "product_showcase");
         const multiAngleNote = isFloatingCut
           ? "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~48% frame scale centered cleanly with generous open dark/ambient space all around and beneath it (strictly honor the exact orientation and profile of the reference image provided for this cut!) while preserving 100% exact colors, deep black dial/face and materials. "
