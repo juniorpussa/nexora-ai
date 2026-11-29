@@ -931,9 +931,9 @@ export async function onRequestPost(context) {
           Number.isInteger(body.cutIndex) ||
           /continuous|realistic|lifestyle|fpv|orbit|crash-zoom|whip-pan|top-down|180/i.test(rawCutMotion));
 
-      // Reforço universal de movimento real (produto + personagem + cenário vivos do 1º ao último frame, sem forçar faíscas em moda/jantar)
+      // Reforço universal 100% AFIRMATIVO de movimento real (Veo 3.1 Lite lê tudo como prompt positivo — SEM palavras "static" ou "frozen"!)
       const DYNAMIC_3D_MOTION_BOOST =
-        "Nonstop realistic cinematic motion across the product, any visible person, and the entire living environment from frame 1 through the final frame, with natural camera movement, realistic light reflections and authentic atmosphere adapted to the product category, zero static moments, zero frozen frames, strictly silent 9:16 commercial footage, zero text, zero subtitles, zero voiceover.";
+        "Continuous energetic fluid cinematic motion across the foreground product, subject, and living background atmosphere from the first frame through the final frame, with active sweeping camera movement, traveling light reflections, drifting particles and deep 3D parallax. Silent vertical 9:16 commercial footage.";
 
       let finalClipPrompt = promptText;
       let finalNegativePrompt = String(body.negativePrompt || NEGATIVE_PROMPT_PADRAO).slice(0, 520);
@@ -956,8 +956,8 @@ export async function onRequestPost(context) {
         };
 
         if (hasMultiCutChoreo) {
-          // Modo Superprodução Multi-Cortes: preserva a coreografia 3D FPV exclusiva do corte + injeta estilo/modelo do banco
-          finalClipPrompt = `${rawCutMotion} Visual commercial style: ${selecao.estiloVisual} (${selecao.modeloNome}). ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200);
+          // Modo Superprodução Multi-Cortes: preserva integralmente a coreografia cinética do corte (sem diluir o movimento!)
+          finalClipPrompt = `${rawCutMotion} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200);
         } else {
           // Modo Clipe Único Veo 3.1 / Kling: usa roteiro completo de 4 cortes calibrado do banco + reforço 3D vivo
           finalClipPrompt = `${selecao.promptFinal} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200);
