@@ -4960,20 +4960,59 @@
     }
 
     function computeSpeedRampClipTime(progress, clipDur, editMode, sliceStart = 0, sliceEnd = 1) {
-      const dur = Number.isFinite(clipDur) && clipDur > 0.8 ? clipDur : 6.0;
+      const dur = Number.isFinite(clipDur) && clipDur > 0.8 ? clipDur : 4.0;
       const fullStart = dur > 2.2 ? 0.08 : 0.04;
       const fullEnd = Math.max(fullStart + 0.8, dur - 0.08);
-      const s0 = Math.max(0, Math.min(0.92, Number(sliceStart) || 0));
-      const s1 = Math.max(s0 + 0.08, Math.min(1, Number(sliceEnd) || 1));
+      const s0 = Math.max(0, Math.min(1, Number(sliceStart) || 0));
+      let s1 = Math.max(0, Math.min(1, Number(sliceEnd) || 1));
+      if (Math.abs(s1 - s0) < 0.08) {
+        s1 = s0 < 0.5 ? Math.min(1, s0 + 0.5) : Math.max(0, s0 - 0.5);
+      }
       const startT = fullStart + s0 * (fullEnd - fullStart);
       const endT = fullStart + s1 * (fullEnd - fullStart);
       const p = Math.min(1, Math.max(0, progress));
-      // Percorre a fatia inteira do vídeo real em movimento fluido contínuo (zero congelamento!)
+      // Suporta reprodução normal (s0 < s1) E reversa cinematográfica (s0 > s1) sem nunca congelar o produto!
       if (editMode === "cinema_clean") {
         return startT + p * (endT - startT);
       }
-      const ramp = 0.84 * p + 0.16 * (0.5 - 0.5 * Math.cos(Math.PI * p));
+      const ramp = 0.86 * p + 0.14 * (0.5 - 0.5 * Math.cos(Math.PI * p));
       return startT + ramp * (endT - startT);
+    }
+
+    async function measureCenterZoneMotion(vid, ratios) {
+      try {
+        const dur = Number.isFinite(vid.duration) && vid.duration > 0.5 ? vid.duration : 4.0;
+        const c = document.createElement("canvas");
+        c.width = 64;
+        c.height = 112;
+        const cx = c.getContext("2d", { willReadFrequently: true });
+        const samples = [];
+        for (const r of ratios) {
+          const t = Math.max(0.05, Math.min(dur - 0.06, r * dur));
+          const ok = await seekVideoExact(vid, t);
+          if (!ok || vid.readyState < 2) continue;
+          cx.drawImage(vid, 0, 0, 64, 112);
+          // Mede a zona central onde fica o produto (ignora faíscas nas bordas para detectar produto parado!)
+          samples.push(cx.getImageData(14, 22, 36, 56).data);
+        }
+        if (samples.length < 2) return 99;
+        let totalDiff = 0;
+        let pairs = 0;
+        for (let k = 1; k < samples.length; k++) {
+          const a = samples[k - 1];
+          const b = samples[k];
+          let sum = 0;
+          const pixels = a.length / 4;
+          for (let i = 0; i < a.length; i += 4) {
+            sum += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+          }
+          totalDiff += sum / (pixels * 3);
+          pairs++;
+        }
+        return pairs > 0 ? totalDiff / pairs : 99;
+      } catch {
+        return 99;
+      }
     }
 
     async function mixMasterAudioOffline({ totalSec, segments, voiceDecodedForSubs, voiceTrimForSubs, voiceEnvelope, voiceEnvStepSec, voiceMixedOk, soundtrackDecoded, soundtrackPreTrimmed, withSfx, fxOn }) {
@@ -5329,10 +5368,11 @@
             panY = 0;
             angle = 0;
           } else if (seg.cutStyle === "hero_close" || isLastCut) {
-            scale = 1.07 - linearP * 0.05;
-            panX = dir * (0.5 - linearP) * 12;
-            panY = (linearP - 0.5) * 8;
-            angle = 0;
+            // Fecho final sempre vivo: leve aproximação/afastamento cinematográfico somado ao giro 3D real (ou reverso anti-estático)
+            scale = seg.reversedHero ? (1.13 - linearP * 0.09) : (1.09 - linearP * 0.07);
+            panX = dir * (0.5 - linearP) * 16;
+            panY = (linearP - 0.5) * 10;
+            angle = seg.reversedHero ? (dir * (0.5 - linearP) * 0.012) : 0;
           } else {
             scale = 1.01 + linearP * 0.05;
             panX = dir * (linearP - 0.5) * 10;
@@ -5461,6 +5501,26 @@
         }
       });
       document.body.appendChild(hiddenVidBox);
+
+      // TRAVA ANTI-CONGELAMENTO NA CENA FINAL (Custo R$ 0,00):
+      // Se o motor de vídeo estacionou o produto na 2ª metade do Clipe 1, troca automaticamente a Cena 4
+      // para o trecho de maior giro 3D em movimento reverso cinematográfico (produto NUNCA fica parado no CTA!)
+      for (const seg of segments) {
+        if ((seg.cutStyle === "hero_close" || seg === segments[segments.length - 1]) && seg.sliceStart >= 0.45) {
+          const it = loaded[seg.clipIdx];
+          if (it && it.type === "video" && it.el) {
+            try {
+              const m2 = await measureCenterZoneMotion(it.el, [0.54, 0.74, 0.94]);
+              const m1 = await measureCenterZoneMotion(it.el, [0.08, 0.30, 0.54]);
+              if (m2 < 6.8 && m1 > m2 * 1.22) {
+                seg.sliceStart = 0.58;
+                seg.sliceEnd = 0.05;
+                seg.reversedHero = true;
+              }
+            } catch {}
+          }
+        }
+      }
 
       const cleanupLoaded = () => {
         try { hiddenVidBox.remove(); } catch {}
@@ -5801,7 +5861,8 @@
             currentSegIdx = sIdx;
             if (nextIt.type === "video") {
               const vDur = Number.isFinite(nextIt.el.duration) && nextIt.el.duration > 0.8 ? nextIt.el.duration : 6.0;
-              const startSeek = Math.max(0.08, (nextSeg.sliceStart || 0) * (vDur - 0.12));
+              const safeStartFrac = Math.min(nextSeg.sliceStart || 0, nextSeg.sliceEnd || 1);
+              const startSeek = Math.max(0.08, safeStartFrac * (vDur - 0.12));
               try { nextIt.el.currentTime = startSeek; nextIt.el.play().catch(() => {}); } catch {}
             }
           }
@@ -8224,13 +8285,23 @@
         const descRaw = String(document.getElementById("productDetailHint")?.value || "").trim();
         const macroRaw = String(document.getElementById("macroTarget")?.value || "").trim();
         const cat = detectRealProductCategory(prodRaw, descRaw);
-        // Encurta automaticamente se o usuário colou descrição técnica longa no nome do produto (garante fala perfeita em 10s!)
+        // Encurta automaticamente o nome falado no gancho (em 10s mantém até 2-3 palavras limpas p/ "no pulso!" casar exatamente na Cena 2!)
         const shortProd = (() => {
           if (!prodRaw) return "esse lançamento";
-          const beforeSep = prodRaw.split(/[,;/|•()]/)[0].trim();
-          const words = beforeSep.split(/\s+/).filter(Boolean);
-          if (beforeSep.length <= 34 && words.length <= 5) return beforeSep;
-          return words.slice(0, 4).join(" ").replace(/\b(de|da|do|com|e|para|em)$/i, "").trim() || beforeSep.slice(0, 32);
+          let clean = prodRaw.split(/[,;/|•()]/)[0].trim();
+          if (vidSec <= 12) {
+            clean = clean
+              .replace(/\b(digital\s+e?\s*anal[oó]gico|anal[oó]gico\s+e?\s*digital|digital|anal[oó]gico|a\s+prova\s+d['’]?[aá]gua|resistente\s+[aà]\s+[aá]gua|unissex|masculino|feminino|original|profissional|premium|luxo)\b/gi, "")
+              .replace(/\s+/g, " ")
+              .trim();
+            const w10 = clean.split(/\s+/).filter(Boolean);
+            if (w10.length > 3) clean = w10.slice(0, 3).join(" ");
+            clean = clean.replace(/\b(de|da|do|com|e|para|em)$/i, "").trim();
+            if (clean.length >= 4) return clean;
+          }
+          const words = prodRaw.split(/[,;/|•()]/)[0].trim().split(/\s+/).filter(Boolean);
+          if (words.length <= 4 && words.join(" ").length <= 30) return words.join(" ");
+          return words.slice(0, 3).join(" ").replace(/\b(de|da|do|com|e|para|em)$/i, "").trim() || prodRaw.slice(0, 26);
         })();
         const prodName = shortProd;
         const meta = inferPtMeta(prodName);
@@ -8399,36 +8470,39 @@
       // -----------------------------------------------------------------------
       function getLifestyleScenePrompt(cat, prodDesc, variant = 1) {
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
-        const cleanHumanGuard = "natural human anatomy, realistic face and five-finger hands, zero extra accessories, zero camera mounts, zero floating straps or clips, product 100% identical in shape, proportions and color to reference";
+        const cleanHumanGuard = "natural human anatomy, realistic expressive face and five-finger hands, zero extra accessories, zero camera mounts, zero floating straps or clips, strictly realistic lighting (zero glowing magic beams or artificial light bursts), product 100% identical in elongated/original shape, proportions and color to reference";
+        // MESMO PERSONAGEM CONSISTENTE entre Cena 2 e Cena 3 (só muda o cenário e a ação!)
+        const sameMaleHero = "charismatic 32-year-old Brazilian man with short dark hair, neatly trimmed short beard, wearing a sharp tailored dark charcoal blazer over a fitted black crew-neck shirt";
+        const sameFemaleHero = "charismatic 28-year-old Brazilian woman with warm natural makeup and flowing dark-brown hair";
         const mapV1 = {
-          women_fashion: `SCENE 2 — OUTDOOR WALKING EDITORIAL (MEDIUM THREE-QUARTER FRAME): Confident stylish Brazilian woman walking naturally along a bright sunlit Parisian-style boutique avenue wearing ${refItem}, flowing fabric drape and warm golden daylight, ${cleanHumanGuard}.`,
+          women_fashion: `SCENE 2 — OUTDOOR WALKING EDITORIAL (MEDIUM-CLOSE THREE-QUARTER FRAME): ${sameFemaleHero} walking gracefully along a bright sunlit Parisian-style boutique avenue wearing ${refItem}, natural joyful glance, flowing fabric drape and warm golden daylight, ${cleanHumanGuard}.`,
           toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM FRAME): Happy family scene at a bright sunlit living-room play table with natural hands actively playing with ${refItem}, colorful soft bokeh behind, ${cleanHumanGuard}.`,
           pet: `SCENE 2 — COZY LIVING ROOM (MEDIUM FRAME): Warm sunlit home living room where a smiling owner stands/kneels happily presenting ${refItem} with cozy morning window light behind, ${cleanHumanGuard}.`,
-          vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM FRAME): Stylish young Brazilian adult standing in a sleek illuminated modern living room wearing and adjusting ${refItem} with expressive posture and soft cyan-gold bokeh behind, ${cleanHumanGuard}.`,
-          watch: `SCENE 2 — STANDING & WALKING OUTDOOR EVENING AVENUE (MEDIUM THREE-QUARTER FRAME, NO DINING TABLE): Charismatic 32-year-old Brazilian man dressed in a tailored midnight-navy blazer over a dark shirt, walking confidently past modern illuminated glass architecture and warm city street lights at dusk, wearing ${refItem} visibly on his left wrist while adjusting his jacket lapel in stride (exact original rectangular/case silhouette, dial and metallic finish preserved 100%), ${cleanHumanGuard}.`,
-          sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM FRAME): Confident stylish Brazilian person walking outdoors along a sunlit avenue wearing ${refItem}, warm golden-hour rim light and city bokeh behind, ${cleanHumanGuard}.`,
-          audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM FRAME): Stylish Brazilian creator walking outdoors through a modern city plaza wearing ${refItem} with lively golden-hour city bokeh behind, ${cleanHumanGuard}.`,
+          vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM FRAME): ${sameMaleHero} standing in a sleek illuminated modern living room wearing and adjusting ${refItem} with expressive posture and soft cyan-gold bokeh behind, ${cleanHumanGuard}.`,
+          watch: `SCENE 2 — WALKING EVENING AVENUE (MEDIUM-CLOSE CHEST-UP FRAME — WATCH LARGE & CLEAR IN FOREGROUND, NO DINING TABLE): ${sameMaleHero}, walking confidently along an upscale illuminated evening city avenue with warm architectural bokeh behind, left forearm raised naturally near chest level so ${refItem} on his left wrist is LARGE, SHARP and prominent in the foreground while his right hand lightly adjusts the blazer cuff and he glances warmly toward the watch with a natural expression (preserve exact original elongated/rectangular case silhouette, clean dial and metallic finish 100%), ${cleanHumanGuard}.`,
+          sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking outdoors along a sunlit avenue wearing ${refItem}, natural confident glance, warm golden-hour rim light and city bokeh behind, ${cleanHumanGuard}.`,
+          audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking outdoors through a modern city plaza wearing ${refItem} with lively golden-hour city bokeh behind, ${cleanHumanGuard}.`,
           footwear: `SCENE 2 — URBAN STRIDE (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person striding confidently across a sleek sunlit urban stone avenue wearing ${refItem}, captured mid-step with lively city depth behind, ${cleanHumanGuard}.`,
-          beauty: `SCENE 2 — MORNING VANITY MIRROR (MEDIUM-CLOSE FRAME): Elegant Brazilian woman standing beside a sunlit white Carrara marble mirror holding ${refItem} near her neck/cheek with luminous airy bokeh behind, ${cleanHumanGuard}.`,
-          tech: `SCENE 2 — MODERN PRO DESK WIDE (MEDIUM FRAME): Stylish creator seated at a sleek illuminated creator desk actively holding and setting up ${refItem} with warm-cool studio depth behind, ${cleanHumanGuard}.`,
-          fashion: `SCENE 2 — URBAN STREET WALK (MEDIUM THREE-QUARTER FRAME): Confident stylish Brazilian person walking naturally along a sunlit architectural street wearing ${refItem}, natural fabric movement and warm daylight, ${cleanHumanGuard}.`,
+          beauty: `SCENE 2 — MORNING VANITY MIRROR (MEDIUM-CLOSE FRAME): ${sameFemaleHero} standing beside a sunlit white Carrara marble mirror holding ${refItem} near her neck/cheek with luminous airy bokeh behind, ${cleanHumanGuard}.`,
+          tech: `SCENE 2 — MODERN PRO DESK WIDE (MEDIUM FRAME): ${sameMaleHero} seated at a sleek illuminated creator desk actively holding and setting up ${refItem} with warm-cool studio depth behind, ${cleanHumanGuard}.`,
+          fashion: `SCENE 2 — URBAN STREET WALK (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally along a sunlit architectural street wearing ${refItem}, natural fabric movement and warm daylight, ${cleanHumanGuard}.`,
           home: `SCENE 2 — BRIGHT SUNLIT KITCHEN (MEDIUM FRAME): Real person standing at a bright sunlit modern kitchen counter holding and activating ${refItem} in crisp practical action, ${cleanHumanGuard}.`,
-          universal: `SCENE 2 — MODERN LIFESTYLE WIDE (MEDIUM FRAME): Stylish charismatic Brazilian person standing in a sleek sunlit architectural space holding and showcasing ${refItem} naturally toward the camera, ${cleanHumanGuard}.`
+          universal: `SCENE 2 — MODERN LIFESTYLE MEDIUM-CLOSE (MEDIUM-CLOSE FRAME): ${sameMaleHero} standing in a sleek sunlit architectural space holding and showcasing ${refItem} prominently in foreground toward the camera, ${cleanHumanGuard}.`
         };
         const mapV2 = {
-          women_fashion: `SCENE 3 — CAFE TERRACE CLOSE DETAIL (COMPLETELY DIFFERENT SETTING FROM WALKING): Stylish Brazilian woman seated at a sunlit boutique terrace cafe turning smoothly to show the refined fabric texture and tailored fit of ${refItem} in warm golden sunlight, ${cleanHumanGuard}.`,
+          women_fashion: `SCENE 3 — CAFE TERRACE CLOSE DETAIL (SAME WOMAN, COMPLETELY DIFFERENT SETTING FROM WALKING): ${sameFemaleHero} seated at a sunlit boutique terrace cafe turning smoothly to show the refined fabric texture and tailored fit of ${refItem} in warm golden sunlight, ${cleanHumanGuard}.`,
           toys: `SCENE 3 — EXCITED HANDS-ON CLOSE-UP (COMPLETELY DIFFERENT ANGLE): Bright close-up of enthusiastic hands demonstrating the interactive feature and vibrant colors of ${refItem} in sunlit room bokeh, ${cleanHumanGuard}.`,
           pet: `SCENE 3 — OUTDOOR SUNLIT PATIO INTERACTION (COMPLETELY DIFFERENT SETTING): Warm bright sunlit backyard patio where caring hands gently demonstrate the comfort and texture of ${refItem} in natural golden light, ${cleanHumanGuard}.`,
-          vr: `SCENE 3 — SEATED IMMERSIVE ACTION CLOSE-UP (COMPLETELY DIFFERENT SETTING): Dynamic closer three-quarter angle of the stylish adult seated in a dark-accented futuristic gaming lounge actively interacting with ${refItem} under glowing ambient reflections, ${cleanHumanGuard}.`,
-          watch: `SCENE 3 — UPSCALE EVENING RESTAURANT DINNER TABLE (100% DIFFERENT SETTING FROM WALKING): Charismatic 32-year-old Brazilian man in a sharp tailored charcoal suit and crisp shirt seated comfortably at an upscale fine-dining restaurant table with crystal wine glasses, warm candlelight and golden rooftop city bokeh behind, raising his left wrist cleanly toward the foreground to check the time on ${refItem} (exact original case silhouette, dial and metallic finish preserved 100%), ${cleanHumanGuard}.`,
-          sunglasses: `SCENE 3 — CONVERTIBLE / ROOFTOP CAFE CLOSE-UP (COMPLETELY DIFFERENT SETTING): Stylish person seated at a sunny rooftop lounge terrace gently lowering and adjusting ${refItem} with crisp golden reflections in the lenses, ${cleanHumanGuard}.`,
-          audio: `SCENE 3 — COZY NIGHT STUDIO CLOSE-UP (COMPLETELY DIFFERENT SETTING): Stylish creator seated in a moody warm-lit music studio tapping and enjoying ${refItem} with rich amber bokeh behind, ${cleanHumanGuard}.`,
+          vr: `SCENE 3 — SEATED IMMERSIVE ACTION CLOSE-UP (SAME MAN, DIFFERENT SETTING): Dynamic closer three-quarter angle of ${sameMaleHero} seated in a dark-accented futuristic gaming lounge actively interacting with ${refItem} under realistic ambient reflections, ${cleanHumanGuard}.`,
+          watch: `SCENE 3 — UPSCALE EVENING RESTAURANT DINNER TABLE (EXACT SAME MAN AS SCENE 2, 100% DIFFERENT SETTING FROM WALKING): The exact same ${sameMaleHero}, now seated comfortably at an upscale fine-dining restaurant table with crystal wine glasses, warm candlelight and golden city skyline bokeh behind — BOTH hands ALREADY positioned naturally near the foreground (left wrist raised cleanly in foreground showing ${refItem} LARGE and sharp in its EXACT elongated rectangular/original proportions, right hand resting casually on the crystal glass on the table so no hand needs to jump across frame) as he looks down with calm confidence at the watch, strictly realistic warm restaurant lighting with zero glowing flashes, ${cleanHumanGuard}.`,
+          sunglasses: `SCENE 3 — ROOFTOP CAFE CLOSE-UP (SAME MAN, DIFFERENT SETTING): ${sameMaleHero} seated at a sunny rooftop lounge terrace gently lowering and adjusting ${refItem} with crisp natural reflections in the lenses, ${cleanHumanGuard}.`,
+          audio: `SCENE 3 — COZY NIGHT STUDIO CLOSE-UP (SAME MAN, DIFFERENT SETTING): ${sameMaleHero} seated in a moody warm-lit music studio tapping and enjoying ${refItem} with rich amber bokeh behind, ${cleanHumanGuard}.`,
           footwear: `SCENE 3 — STAIRS / ATHLETIC CLOSE-UP ACTION (COMPLETELY DIFFERENT SETTING): Crisp close-up low-angle shot of the person stepping boldly up architectural dark stone stairs wearing ${refItem}, highlighting sole cushioning and detail in golden rim light, ${cleanHumanGuard}.`,
-          beauty: `SCENE 3 — SENSORY APPLICATION CLOSE-UP (COMPLETELY DIFFERENT SETTING): High-fashion close-up of an elegant hand spraying/applying ${refItem} beside sunlit shimmering water reflections and golden hour glow, ${cleanHumanGuard}.`,
-          tech: `SCENE 3 — HANDS-ON CLOSE-UP OPERATION (COMPLETELY DIFFERENT ANGLE): Crisp close-up over-the-shoulder commercial shot of clean hands actively operating and testing ${refItem} with glowing highlights on a dark walnut desk, ${cleanHumanGuard}.`,
-          fashion: `SCENE 3 — ROOFTOP LOUNGE CLOSE-UP (COMPLETELY DIFFERENT SETTING): Stylish person relaxing on a sunlit modern rooftop terrace turning naturally to showcase the collar, stitching and drape of ${refItem}, ${cleanHumanGuard}.`,
+          beauty: `SCENE 3 — SENSORY APPLICATION CLOSE-UP (SAME WOMAN, DIFFERENT SETTING): High-fashion close-up of ${sameFemaleHero}'s hand spraying/applying ${refItem} beside sunlit shimmering water reflections and golden hour glow, ${cleanHumanGuard}.`,
+          tech: `SCENE 3 — HANDS-ON CLOSE-UP OPERATION (SAME MAN, DIFFERENT ANGLE): Crisp close-up over-the-shoulder commercial shot of clean hands actively operating and testing ${refItem} with subtle realistic highlights on a dark walnut desk, ${cleanHumanGuard}.`,
+          fashion: `SCENE 3 — ROOFTOP LOUNGE CLOSE-UP (SAME MAN, DIFFERENT SETTING): ${sameMaleHero} relaxing on a sunlit modern rooftop terrace turning naturally to showcase the collar, stitching and drape of ${refItem}, ${cleanHumanGuard}.`,
           home: `SCENE 3 — HANDS-ON RESULT CLOSE-UP (COMPLETELY DIFFERENT ANGLE): Crisp close-up of clean hands demonstrating the instant practical result of ${refItem} on a warm oak dining table bathed in natural sunlight, ${cleanHumanGuard}.`,
-          universal: `SCENE 3 — INTIMATE HANDS-ON CLOSE-UP (COMPLETELY DIFFERENT SETTING): Stylish hands seated at a refined dark marble lounge table rotating and inspecting ${refItem} under warm golden rim light with rich evening bokeh behind, ${cleanHumanGuard}.`
+          universal: `SCENE 3 — INTIMATE HANDS-ON CLOSE-UP (SAME MAN, DIFFERENT SETTING): ${sameMaleHero} seated at a refined dark marble lounge table holding and rotating ${refItem} gently in foreground under subtle realistic golden rim light with rich evening bokeh behind, ${cleanHumanGuard}.`
         };
         const chosenMap = variant === 2 ? mapV2 : mapV1;
         return chosenMap[cat] || chosenMap.universal;
@@ -8437,24 +8511,24 @@
       function buildAdaptiveClipMotionPrompt(role, cat, descRaw, macroRaw, nProf) {
         const refItem = descRaw ? `"${descRaw}"` : "the exact product";
         const fidelity = descRaw
-          ? `ABSOLUTE PRODUCT FIDELITY LOCK: keep the exact original silhouette, geometry, face/details, finish and colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} 100% unchanged. Never turn rectangular into round or square, zero invented text or brand logos, zero morphing, zero added stands or clips.`
-          : `ABSOLUTE PRODUCT FIDELITY LOCK: keep the exact original product shape, face/details, materials and colors 100% unchanged. Never morph geometry, zero invented brand text, zero added stands or clips.`;
+          ? `ABSOLUTE PRODUCT FIDELITY LOCK: keep the exact original silhouette, elongated/true geometry, clean face/details, finish and colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} 100% unchanged. Strictly preserve exact aspect ratio (never turn rectangular into round or square), zero garbled microtext, zero invented brand logos, zero morphing, zero added stands or clips.`
+          : `ABSOLUTE PRODUCT FIDELITY LOCK: keep the exact original product shape, aspect ratio, face/details, materials and colors 100% unchanged. Never morph geometry, zero garbled text, zero added stands or clips.`;
 
         if (role === "person_action_1" || role === "person_action") {
           const walkMotionByCat = {
-            watch: `Continuous realistic 4-second luxury commercial film from frame 1 to final frame: the charismatic Brazilian man walks smoothly and confidently forward along the illuminated evening city avenue, naturally adjusting his tailored blazer sleeve with his right hand so ${refItem} on his left wrist catches moving golden city reflections. Background street lights, glass reflections and camera tracking move fluidly throughout.`,
-            women_fashion: `Continuous realistic 4-second fashion editorial film from frame 1 to final frame: the Brazilian model walks gracefully forward along the sunlit boutique avenue with lifelike flowing fabric drape and gentle hair movement while warm golden sunlight and avenue bokeh glide past behind.`,
-            fashion: `Continuous realistic 4-second editorial lifestyle film from frame 1 to final frame: the stylish person strides smoothly forward along the sunlit urban street showing natural garment drape and crisp movement of ${refItem} while camera tracks dynamically.`,
+            watch: `Continuous realistic 4-second luxury commercial film from frame 1 to final frame: the Brazilian man walks smoothly forward along the illuminated evening avenue with natural relaxed head movement, blinking and a subtle confident glance down toward ${refItem} on his raised left wrist (NEVER a stiff frozen stare) while his right fingertips lightly adjust his blazer cuff and subtle realistic golden street reflections glide softly across the watch. Background city lights and camera tracking move fluidly throughout. Strictly realistic optical lighting — zero magic light beams, zero glowing bursts.`,
+            women_fashion: `Continuous realistic 4-second fashion editorial film from frame 1 to final frame: the Brazilian model walks gracefully forward along the sunlit boutique avenue with natural expressive glance, lifelike flowing fabric drape and gentle hair movement while warm golden sunlight and avenue bokeh glide past behind.`,
+            fashion: `Continuous realistic 4-second editorial lifestyle film from frame 1 to final frame: the stylish person strides smoothly forward along the sunlit urban street with natural head turn and confident expression, showing lifelike garment drape and movement of ${refItem} while camera tracks dynamically.`,
             footwear: `Continuous realistic 4-second sportswear commercial film from frame 1 to final frame: dynamic low tracking camera glides alongside the person striding energetically forward across the sunlit urban walkway wearing ${refItem}, capturing natural sole flex and brisk movement.`,
-            sunglasses: `Continuous realistic 4-second lifestyle film from frame 1 to final frame: the stylish person walks confidently along the sunlit avenue wearing ${refItem}, turning their head smoothly with charisma as golden sunlight glides across the lenses.`,
-            beauty: `Continuous realistic 4-second luxury beauty film from frame 1 to final frame: the elegant woman stands by the sunlit mirror, smoothly lifting ${refItem} with graceful poise as soft morning sunbeams shimmer across the glass and marble.`,
-            vr: `Continuous realistic 4-second tech lifestyle film from frame 1 to final frame: the stylish creator stands in the illuminated modern lounge, smoothly raising and adjusting ${refItem} with lively posture and shifting ambient room bokeh.`,
+            sunglasses: `Continuous realistic 4-second lifestyle film from frame 1 to final frame: the stylish person walks confidently along the sunlit avenue wearing ${refItem}, turning their head smoothly with natural smile and charisma as golden sunlight glides across the lenses.`,
+            beauty: `Continuous realistic 4-second luxury beauty film from frame 1 to final frame: the elegant woman stands by the sunlit mirror, smoothly lifting ${refItem} with natural expressive poise as soft morning sunbeams shimmer across the glass and marble.`,
+            vr: `Continuous realistic 4-second tech lifestyle film from frame 1 to final frame: the stylish creator stands in the illuminated modern lounge, smoothly raising and adjusting ${refItem} with lively natural posture and shifting ambient room bokeh.`,
             audio: `Continuous realistic 4-second lifestyle film from frame 1 to final frame: the stylish creator walks smoothly through the golden-hour city plaza putting on ${refItem} and nodding naturally to the beat.`,
             tech: `Continuous realistic 4-second hands-on commercial film from frame 1 to final frame: the creator smoothly picks up and positions ${refItem} on the modern desk with natural fluid gestures and moving studio highlights.`,
             toys: `Continuous realistic 4-second joyful commercial film from frame 1 to final frame: natural hands actively play with and move ${refItem} across the bright sunlit table with lively cheerful energy.`,
             pet: `Continuous realistic 4-second heartwarming commercial film from frame 1 to final frame: the smiling owner smoothly presents and moves ${refItem} in warm morning window light with gentle lively home motion.`,
             home: `Continuous realistic 4-second practical commercial film from frame 1 to final frame: the person actively picks up and starts using ${refItem} at the bright sunlit kitchen counter with fluid natural movement.`,
-            universal: `Continuous realistic 4-second commercial lifestyle film from frame 1 to final frame: the charismatic person stands in the sunlit space walking slightly forward while lifting and turning ${refItem} smoothly toward the camera.`
+            universal: `Continuous realistic 4-second commercial lifestyle film from frame 1 to final frame: the charismatic person stands in the sunlit space walking slightly forward with natural expression while lifting and turning ${refItem} smoothly toward the camera.`
           };
           const chosen = walkMotionByCat[cat] || walkMotionByCat.universal;
           return `${chosen} ${fidelity} Natural human physics, zero pauses, zero frozen frames, strictly silent 9:16 video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
@@ -8462,19 +8536,19 @@
 
         if (role === "person_action_2") {
           const secondActionByCat = {
-            watch: `Continuous realistic 4-second fine-dining luxury commercial film from frame 1 to final frame: seated comfortably at the upscale evening restaurant table with crystal glasses and warm candlelight bokeh, the Brazilian man smoothly raises his left forearm toward the camera, gently turns his wrist and glances down at ${refItem} with quiet confidence as warm golden restaurant highlights sweep across the dial and bezel. Background candlelight and city bokeh stay alive.`,
-            women_fashion: `Continuous realistic 4-second boutique lifestyle film from frame 1 to final frame: seated at the sunlit cafe terrace, the stylish woman leans and turns gracefully while running her hand lightly over the refined fabric of ${refItem} as warm sunbeams shimmer behind.`,
+            watch: `Continuous realistic 4-second fine-dining luxury commercial film from frame 1 to final frame: seated comfortably at the upscale evening restaurant table with crystal glasses and warm candlelight bokeh, the Brazilian man smoothly tilts his raised left wrist slightly toward the camera (keeping his right hand naturally resting near the glass on the table so there are zero awkward hand jumps), glancing calmly down at ${refItem} with a natural subtle nod as gentle realistic warm restaurant reflections glide across the metal bezel. STRICTLY REALISTIC LIGHTING ONLY — ZERO glowing magic beams, ZERO golden light bursts, ZERO lens flare explosions from the watch, strictly keep the exact elongated rectangular watch proportions unchanged.`,
+            women_fashion: `Continuous realistic 4-second boutique lifestyle film from frame 1 to final frame: seated at the sunlit cafe terrace, the stylish woman leans and turns gracefully with a warm natural expression while running her hand lightly over the refined fabric of ${refItem} as warm sunbeams shimmer behind.`,
             fashion: `Continuous realistic 4-second editorial lifestyle film from frame 1 to final frame: on the sunlit rooftop terrace, the stylish person turns smoothly adjusting the collar/fit of ${refItem} while a gentle breeze moves the fabric and warm sky bokeh shifts behind.`,
             footwear: `Continuous realistic 4-second athletic close-up film from frame 1 to final frame: close tracking camera pushes in as the person steps boldly up the architectural stone stairs wearing ${refItem}, showing crisp material texture and dynamic stride.`,
             sunglasses: `Continuous realistic 4-second lifestyle close-up film from frame 1 to final frame: seated at the sunny rooftop lounge, the person smoothly adjusts the temple of ${refItem} and smiles slightly while warm sky reflections sweep across the lenses.`,
             beauty: `Continuous realistic 4-second sensory beauty film from frame 1 to final frame: smooth graceful close-up of the woman spraying/applying ${refItem} gently as delicate mist/shimmer and warm sunlit water reflections dance across the background.`,
-            vr: `Continuous realistic 4-second immersive tech film from frame 1 to final frame: seated in the dark-accented futuristic lounge, the creator actively moves their head and hands interacting with ${refItem} while glowing ambient light reflections shift dynamically.`,
+            vr: `Continuous realistic 4-second immersive tech film from frame 1 to final frame: seated in the dark-accented futuristic lounge, the creator actively moves their head and hands interacting with ${refItem} while realistic ambient room reflections shift dynamically.`,
             audio: `Continuous realistic 4-second studio close-up film from frame 1 to final frame: seated in the warm-lit music studio, the creator taps ${refItem} with their fingertips and moves smoothly to the rhythm under rich amber bokeh.`,
-            tech: `Continuous realistic 4-second hands-on close-up film from frame 1 to final frame: crisp close-up of clean hands actively operating, tapping and turning ${refItem} on the walnut desk as specular reflections glide across its finish.`,
+            tech: `Continuous realistic 4-second hands-on close-up film from frame 1 to final frame: crisp close-up of clean hands actively operating, tapping and turning ${refItem} on the walnut desk as subtle realistic specular reflections glide across its finish.`,
             toys: `Continuous realistic 4-second joyful close-up film from frame 1 to final frame: close-up of enthusiastic hands activating and showing off the fun motion of ${refItem} with shimmering bright bokeh behind.`,
             pet: `Continuous realistic 4-second cozy close-up film from frame 1 to final frame: on the sunlit patio, caring hands smoothly showcase the soft durable texture of ${refItem} in warm golden daylight.`,
             home: `Continuous realistic 4-second practical close-up film from frame 1 to final frame: crisp close-up of clean hands demonstrating the instant effortless result of ${refItem} on the sunlit oak dining table.`,
-            universal: `Continuous realistic 4-second close-up lifestyle film from frame 1 to final frame: seated at the dark marble lounge table, clean hands smoothly rotate and present ${refItem} catching warm golden rim light with rich moving evening bokeh behind.`
+            universal: `Continuous realistic 4-second close-up lifestyle film from frame 1 to final frame: seated at the dark marble lounge table, clean hands smoothly rotate and present ${refItem} catching subtle realistic golden rim light with rich moving evening bokeh behind (zero artificial light bursts).`
           };
           const chosen = secondActionByCat[cat] || secondActionByCat.universal;
           return `${chosen} ${fidelity} Natural human physics, zero pauses, zero frozen frames, strictly silent 9:16 video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
@@ -8485,13 +8559,13 @@
         const isGentleCat = cat === "toys" || cat === "pet" || cat === "home" || cat === "beauty" || (nProf && nProf.pacing === "gentle");
 
         if (isClothing) {
-          return `Continuous 4-second high-fashion commercial product film from frame 1 to final frame (NO stiff unnatural 180-degree spin): silky fluid cinema camera glides smoothly in a sweeping 3D arc around ${refItem} while a gentle natural breeze creates subtle lifelike fabric sway and warm sunlit rays and airy bokeh shimmer continuously across the scene. ${fidelity} Zero static moments, strictly silent 9:16 commercial footage.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `Continuous 4-second high-fashion commercial product film at CONSTANT UNINTERRUPTED SPEED from frame 1 through the very last frame (NO stiff 180-degree spin, NO slowing down or stopping): silky fluid cinema camera glides continuously in a sweeping 3D arc around ${refItem} while a gentle natural breeze creates nonstop lifelike fabric sway and warm sunlit rays and airy bokeh shimmer continuously across the scene. ${fidelity} Zero static moments, strictly silent 9:16 commercial footage.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
         if (isGentleCat) {
-          return `Continuous 4-second luxury commercial product film from frame 1 to final frame: silky dynamic 3D cinema camera glides smoothly around and closer toward ${refItem} as traveling specular highlights sweep across its authentic texture and the bright sunlit environment (floating light bokeh, water/sunbeam shimmer and subtle natural atmosphere) moves vividly without stopping. ${fidelity} Zero static moments, strictly silent 9:16 commercial footage.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `Continuous 4-second luxury commercial product film at CONSTANT UNINTERRUPTED SPEED from frame 1 through the very last frame (NEVER slowing down or stopping before frame 120): silky dynamic 3D cinema camera glides continuously around and closer toward ${refItem} as traveling specular highlights sweep across its authentic texture and the bright sunlit environment moves vividly without stopping. ${fidelity} Zero static moments, strictly silent 9:16 commercial footage.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
-        // Watches, sneakers, perfumes, electronics, sunglasses, accessories, universal -> smooth continuous 3D orbit & living scene!
-        return `Continuous high-impact 4-second flagship 3D commercial product film from frame 1 through the final frame: ${refItem} performs a sleek smooth controlled 3D orbital showcase rotation (gliding cleanly from front face to sculpted side profile and back to commanding hero front without fast motion blur, with sweeping metallic/material specular glints) while the entire background environment stays intensely alive with dynamic lighting beams, drifting atmospheric haze/sparks/reflections matching the scene and strong 3D camera parallax throughout. ${fidelity} Zero pauses, zero frozen frames, strictly silent 9:16 commercial footage.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        // Watches, sneakers, perfumes, electronics, sunglasses, accessories, universal -> CONSTANT-SPEED nonstop 3D orbit from 0.0s to 4.0s!
+        return `Continuous high-impact 4-second flagship 3D commercial product film at CONSTANT STEADY SPEED from 0.0s through the very last frame at 4.0s (CRITICAL: NEVER brake, NEVER settle, NEVER stop rotating at 2 seconds — keep rotating continuously all the way to the final frame!): ${refItem} floats and performs one uninterrupted smooth steady 3D orbital turntable rotation across all 4 full seconds with sweeping realistic specular glints (clean minimalist finish, zero garbled microtext or distorted dial lettering) while the entire background environment stays intensely alive with dynamic lighting beams, drifting atmospheric haze/sparks/reflections matching the scene and strong 3D camera parallax throughout every single frame. ${fidelity} Zero pauses, zero frozen frames, strictly silent 9:16 commercial footage.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
       }
 
       function buildMultiWorldScenePrompt(cutIdx, selectedModelBase, cat, prodDesc, macroHint, anglesCount, sceneRole = "") {
@@ -8610,7 +8684,7 @@
       ];
 
       const SUPER_NEGATIVE =
-        "morphing product, changing watch shape, rectangular turning round, rectangular turning square, invented brand logo, fake text on product, garbled text, transparent plastic stand, clear C-stand, watch holder ring, floating camera mount, black clip, object on head, extra fingers, deformed hands, anime speed lines, radial motion lines, comic speed lines, white border streaks, harsh white glow halo, blinding white flash covering frame 1, static background, black and white, monochrome, blurry, pixelation, color change, recolored product, watermark, studio light stand, camera rig";
+        "morphing product, changing watch shape, rectangular turning round, rectangular turning square, squaring rectangular watch, invented brand logo, fake text on product, garbled text, distorted dial lettering, magic light beam, glowing light explosion, lens flare burst, glowing watch dial, light rays shooting from product, frozen stare, stiff blank face, transparent plastic stand, clear C-stand, watch holder ring, floating camera mount, black clip, object on head, extra fingers, deformed hands, anime speed lines, radial motion lines, comic speed lines, white border streaks, harsh white glow halo, blinding white flash covering frame 1, static product, stopping rotation early, static background, black and white, monochrome, blurry, pixelation, color change, recolored product, watermark, studio light stand, camera rig";
 
       // -----------------------------------------------------------------------
       // G) INTERFACE UNIFICADA E LIMPA
