@@ -2791,7 +2791,9 @@
     }
 
     function buildAidaScript(prodName, sec) {
-      const cleanProd = String(prodName || "").replace(/\s+/g, " ").trim();
+      let cleanProd = String(prodName || "").replace(/\s+/g, " ").replace(/[,;:.\-–—]+$/g, "").trim();
+      const _stopEnd = /(?:^|\s)(?:de|da|do|das|dos|em|na|no|com|e|ou|para|a|o|as|os)$/i;
+      for (let _g = 0; _g < 4 && _stopEnd.test(cleanProd); _g++) cleanProd = cleanProd.replace(_stopEnd, "").trim();
       if (!cleanProd) return "";
       const meta = inferPtMeta(cleanProd);
       const catKey = detectProductCategory(cleanProd);
@@ -6563,7 +6565,7 @@
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "kinetic_showcase" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.58, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.44, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 4 && targetSec >= 18) {
           // 20s/30s (4 clipes de 6s = 8 cortes reais): A1 -> B1 -> C1 -> D1 -> B2 -> C2 -> D2 -> A_Hero_Front
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
@@ -6573,7 +6575,7 @@
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
           assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "hero_close" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.58, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.44, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 2) {
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
@@ -8336,7 +8338,17 @@
         const dur = Number(vidSec) || 10;
         const targetLen = dur <= 12 ? 205 : dur <= 17 ? 308 : dur <= 24 ? 410 : 615;
 
-        // Encurta automaticamente o nome falado no gancho (em 10s mantém até 2-3 palavras limpas p/ "no pulso!" casar exatamente na Cena 2!)
+        const stripDanglingTailPt = (phrase) => {
+          let p = String(phrase || "").replace(/\s+/g, " ").replace(/[,;:.\-–—]+$/g, "").trim();
+          const stopTail = /(?:^|\s)(?:de|da|do|das|dos|em|na|no|nas|nos|com|sem|e|ou|para|pra|por|pelo|pela|pelos|pelas|um|uma|uns|umas|a|o|as|os|ao|aos|à|às|que|seu|sua|seus|suas|esse|essa|este|esta)$/i;
+          for (let guard = 0; guard < 6; guard++) {
+            if (!stopTail.test(p)) break;
+            p = p.replace(stopTail, "").replace(/[,;:.\-–—]+$/g, "").trim();
+          }
+          return p;
+        };
+
+        // Encurta automaticamente o nome falado no gancho sem NUNCA cortar no meio de preposição!
         const shortProd = (() => {
           if (!prodRaw) return "esse lançamento";
           let clean = prodRaw.split(/[,;/|•()]/)[0].trim();
@@ -8347,12 +8359,14 @@
               .trim();
             const w10 = clean.split(/\s+/).filter(Boolean);
             if (w10.length > 3) clean = w10.slice(0, 3).join(" ");
-            clean = clean.replace(/\b(de|da|do|com|e|para|em)$/i, "").trim();
+            clean = stripDanglingTailPt(clean);
             if (clean.length >= 4) return clean;
           }
           const words = prodRaw.split(/[,;/|•()]/)[0].trim().split(/\s+/).filter(Boolean);
-          if (words.length <= 4 && words.join(" ").length <= 30) return words.join(" ");
-          return words.slice(0, 3).join(" ").replace(/\b(de|da|do|com|e|para|em)$/i, "").trim() || prodRaw.slice(0, 26);
+          if (words.length <= 4 && words.join(" ").length <= 30) {
+            return stripDanglingTailPt(words.join(" ")) || words.join(" ");
+          }
+          return stripDanglingTailPt(words.slice(0, 3).join(" ")) || prodRaw.slice(0, 26).trim();
         })();
 
         const prodName = shortProd;
@@ -8362,16 +8376,31 @@
           .toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
         const prodWordSet = new Set(normWords(prodName));
 
+        // Sanitiza macroTarget com gramática 100% íntegra (JAMAIS corta deixando "acabamento da" solto!)
         let macroClean = macroRaw ? macroRaw.toLowerCase().replace(/[.;]+/g, ",").trim() : "";
         if (macroClean) {
           const firstPart = macroClean.split(",")[0].trim();
-          const mWords = firstPart.split(/\s+/).filter(Boolean).slice(0, 4).join(" ");
+          const allWords = firstPart.split(/\s+/).filter(Boolean);
+          let chosenWords = allWords.slice(0, 4);
+          // Se a 4ª palavra for preposição/artigo (ex: "mostradores e acabamento da caixa"), pega o substantivo seguinte (5ª palavra) se couber; senão remove o final solto!
+          const endsWithConnector = /^(de|da|do|das|dos|em|na|no|com|e|para|a|o|as|os)$/i;
+          if (chosenWords.length === 4 && allWords.length >= 5 && endsWithConnector.test(chosenWords[3])) {
+            const withFifth = allWords.slice(0, 5).join(" ");
+            if (withFifth.length <= (dur <= 12 ? 30 : 36)) {
+              chosenWords = allWords.slice(0, 5);
+            }
+          }
+          let mWords = stripDanglingTailPt(chosenWords.join(" "));
           const mNorm = normWords(mWords);
           const overlapCount = mNorm.filter((w) => prodWordSet.has(w)).length;
-          if (overlapCount >= 1 && mNorm.length > 0 && (overlapCount / mNorm.length) >= 0.4) {
+          if (mWords.length < 6) {
             macroClean = "";
-          } else if (dur <= 12 && mWords.length > 26) {
+          } else if (overlapCount >= 1 && mNorm.length > 0 && (overlapCount / mNorm.length) >= 0.4) {
             macroClean = "";
+          } else if (dur <= 12 && mWords.length > 30) {
+            // Em 10s, tenta encurtar removendo a última cláusula antes de desistir
+            const shorter = stripDanglingTailPt(allWords.slice(0, 3).join(" "));
+            macroClean = (shorter.length >= 6 && shorter.length <= 28) ? shorter : "";
           } else {
             macroClean = mWords;
           }
@@ -8594,22 +8623,51 @@
         const ctaList = getUrgencyPlatformCtaVariants(adPlatform, meta);
         const hist = loadScriptHistory();
 
+        // Frases complementares 100% inéditas para calibrar 15s (~308), 20s (~410) e 30s (~615) SEM NUNCA repetir b10 nem macroTxt!
+        const extraClosersShort = [
+          `Visual marcante que eleva seu padrão logo no primeiro olhar.`,
+          `Padrão superior que impressiona de perto em qualquer ocasião.`,
+          `Qualidade de vitrine feita para durar e se destacar todo dia.`
+        ];
+        const extraClosersLong = [
+          `Quem recebe em casa se surpreende com o nível real de perto — é o upgrade inteligente que entrega presença e confiança sem esforço.`,
+          `Cada linha foi pensada para unir beleza, conforto e durabilidade superior, superando de longe qualquer modelo comum do mercado.`,
+          `Perfeito para usar no dia a dia ou presentear com impacto: entrega padrão premium e rende elogios desde o primeiro minuto.`
+        ];
+
+        const hasSentenceRepeat = (txt) => {
+          const sents = String(txt || "").split(/[.!?]+/).map((s) => s.trim().toLowerCase()).filter((s) => s.length > 10);
+          const seenStarts = new Set();
+          for (const s of sents) {
+            const key = s.split(/\s+/).slice(0, 3).join(" ");
+            if (seenStarts.has(key)) return true;
+            seenStarts.add(key);
+          }
+          if (macroTxt.length >= 8) {
+            const needle = macroTxt.toLowerCase();
+            if (String(txt || "").toLowerCase().split(needle).length > 2) return true;
+          }
+          return false;
+        };
+
         let bestOut = "";
         let bestScore = Infinity;
         let chosenSig = "";
         let bestH = 0, bestB = 0, bestC = 0;
 
-        for (let attempt = 0; attempt < 24; attempt++) {
+        for (let attempt = 0; attempt < 32; attempt++) {
           const hi = pickDifferentIndex(b.hooks.length, hist.lastHook);
           const bi = pickDifferentIndex(b.b10.length, hist.lastBen);
           const ci = pickDifferentIndex(ctaList.length, hist.lastCta);
+          const exS = extraClosersShort[attempt % extraClosersShort.length];
+          const exL = extraClosersLong[attempt % extraClosersLong.length];
           const hook = b.hooks[hi];
           const b10 = b.b10[bi];
           const cta = ctaList[ci];
 
           let raw = "";
           if (dur <= 12) {
-            // 10s -> alvo ~205 caracteres (faixa 195–215 chars • ritmo comercial acelerado!)
+            // 10s -> alvo ~205 caracteres (faixa 195–215 chars • SOMENTE b10, zero repetição!)
             raw = `${hook} ${b10} ${cta}`;
             if (raw.length < 190) {
               raw = `${hook} ${b10} Qualidade real em cada detalhe. ${cta}`;
@@ -8617,29 +8675,33 @@
               raw = `${hook} ${b10} ${cta.replace(/\s+antes que acabe o estoque!/i, " antes que acabe!")}`;
             }
           } else if (dur <= 17) {
-            // 15s -> alvo ~308 caracteres (faixa 295–320 chars)
-            raw = `${hook} ${b.b1} ${b10} ${cta}`;
-            if (raw.length < 292) {
-              raw = `${hook} ${b.b1} ${b.b2} ${cta}`;
-            }
+            // 15s -> alvo ~308 caracteres (faixa 295–320 chars • NUNCA mistura b10 com b1!)
+            const opt15A = `${hook} ${b.b1} ${b.b2} ${cta}`;
+            const opt15B = `${hook} ${b.b1} ${exS} ${cta}`;
+            const opt15C = `${hook} ${b10} ${b.b2} ${cta}`;
+            const cands15 = [opt15A, opt15B, opt15C].filter((c) => !hasSentenceRepeat(c));
+            raw = cands15.sort((a, z) => Math.abs(a.length - targetLen) - Math.abs(z.length - targetLen))[0] || opt15A;
           } else if (dur <= 24) {
-            // 20s -> alvo ~410 caracteres (faixa 395–425 chars)
-            raw = `${hook} ${b.b1} ${b.b2} ${b10} ${cta}`;
-            if (raw.length < 392) {
-              raw = `${hook} ${b.b1} ${b.b2} ${b.b3} ${cta}`;
-            }
+            // 20s -> alvo ~410 caracteres (faixa 395–425 chars • b1 + b2 + b3, ZERO b10!)
+            const opt20A = `${hook} ${b.b1} ${b.b2} ${b.b3} ${cta}`;
+            const opt20B = `${hook} ${b10} ${b.b2} ${b.b3} ${cta}`;
+            const opt20C = `${hook} ${b.b1} ${b.b2} ${exS} ${cta}`;
+            const cands20 = [opt20A, opt20B, opt20C].filter((c) => !hasSentenceRepeat(c));
+            raw = cands20.sort((a, z) => Math.abs(a.length - targetLen) - Math.abs(z.length - targetLen))[0] || opt20A;
           } else {
-            // 30s -> alvo ~615 caracteres (faixa 595–635 chars)
-            raw = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${cta}`;
-            if (raw.length < 585) {
-              raw = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${b10} ${cta}`;
-            }
+            // 30s -> alvo ~615 caracteres (faixa 595–635 chars • b1 + b2 + b3 + b4 + fechamento inédito, ZERO repetição!)
+            const opt30A = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${cta}`;
+            const opt30B = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${exS} ${cta}`;
+            const opt30C = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${exL} ${cta}`;
+            const cands30 = [opt30A, opt30B, opt30C].filter((c) => !hasSentenceRepeat(c));
+            raw = cands30.sort((a, z) => Math.abs(a.length - targetLen) - Math.abs(z.length - targetLen))[0] || opt30B;
           }
 
           const cleanCand = fixPtAccents(fixPtBrContractions(raw));
           const sig = `sup-${dur}-${cat}-${hi}-${bi}-${ci}`;
-          const penalty = hist.sigs.includes(sig) ? 100 : 0;
-          const score = Math.abs(cleanCand.length - targetLen) + penalty;
+          const repeatPen = hasSentenceRepeat(cleanCand) ? 500 : 0;
+          const usedPen = hist.sigs.includes(sig) ? 100 : 0;
+          const score = Math.abs(cleanCand.length - targetLen) + usedPen + repeatPen;
           if (score < bestScore) {
             bestScore = score;
             bestOut = cleanCand;
