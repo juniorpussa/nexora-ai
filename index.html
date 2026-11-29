@@ -1383,8 +1383,9 @@
                 <div>
                   <label for="videoEngine">Motor de Vídeo 3D</label>
                   <select id="videoEngine">
-                    <option value="kling" selected>Kling v2.6 Pro (Ultra-Fiel • Padrão)</option>
-                    <option value="veo">Veo 3.1 Fast (Fallback Kling)</option>
+                    <option value="veo_lite" selected>⚡ Veo 3.1 Lite 4s (Econômico Cinema • Padrão)</option>
+                    <option value="kling">🎬 Kling v2.6 Pro 5s (Ultra-Fiel)</option>
+                    <option value="veo">🏆 Veo 3.1 Fast 4s (Premium)</option>
                   </select>
                 </div>
                 <div>
@@ -2269,15 +2270,25 @@
     }
 
     function selectGpuCutIndices(total) {
-      const all3dOn = !document.getElementById("chkAll3DGpu100") || document.getElementById("chkAll3DGpu100").checked;
+      const all3dOn = Boolean(document.getElementById("chkAll3DGpu100") && document.getElementById("chkAll3DGpu100").checked);
       const count = Math.max(1, Number(total) || 1);
       if (all3dOn) {
         return Array.from({ length: count }, (_, i) => i);
       }
-      const maxGpu = Math.min(count, 8);
-      const wave1 = [0, 1, Math.floor(count / 2), count - 1].filter((v, idx, a) => v >= 0 && v < count && a.indexOf(v) === idx);
-      const rest = Array.from({ length: count }, (_, i) => i).filter((i) => !wave1.includes(i));
-      return [...wave1, ...rest].slice(0, maxGpu);
+      // MODO HÍBRIDO INTELIGENTE 3+3 (Qualidade Cinema + Economia Máxima):
+      // GPU 3D nos cortes de impacto (Abertura 0, Uso Real 2, Giro 3D 3); Macro (1), Topo (4) e Hero Final 0° em 4K óptico nítido!
+      if (count <= 6) {
+        return [0, 2, 3].filter((i) => i < count);
+      }
+      const targetGpu = Math.max(3, Math.floor(count / 2));
+      const picked = [0, 2, 3];
+      for (let i = 5; i < count - 1 && picked.length < targetGpu; i += 2) {
+        picked.push(i);
+      }
+      for (let i = 4; i < count - 1 && picked.length < targetGpu; i++) {
+        if (!picked.includes(i)) picked.push(i);
+      }
+      return picked.slice(0, targetGpu).sort((a, b) => a - b);
     }
 
     function buildCinemaCutDurations(totalSec, mediaItems) {
@@ -3586,7 +3597,7 @@
     async function generateMusicWithTripleFallback(mKey, dna, durationSec, onStatus, signal) {
       const prompt = buildUniqueMusicPrompt(mKey, dna);
       let lastErr = "Falha na trilha.";
-      const modeSel = document.getElementById("nexoraMusicEngine2000")?.value || "lyria2";
+      const modeSel = document.getElementById("nexoraMusicEngine2000")?.value || "tracks";
       // Lyria 2 leva ~35-55s na fila GPU e roda 100% em paralelo com os 7 cortes 3D (= 0s extras de espera!)
       // NUNCA abortar Lyria 2 em 30s para não deixar o vídeo final sem trilha sonora!
       const engineTimeoutMs = (idx) => {
@@ -5963,7 +5974,7 @@
       // Mantém 04:30 (270s) como padrão para 10s, e garante fôlego automático para 15s/20s/30s não cortarem antes dos últimos clipes 3D
       const minHeadroom = targetSec >= 30 ? 540 : targetSec >= 20 ? 420 : targetSec >= 15 ? 330 : 270;
       const limitSec = rawLimitSec === 270 ? Math.max(rawLimitSec, minHeadroom) : rawLimitSec;
-      const chosenEngine = videoEngine.value === "veo" ? "veo" : "kling";
+      const chosenEngine = videoEngine.value || "veo_lite";
       const mKey = musicPreset.value;
       const wantsVoice = enableVideoVoiceover.checked;
       const voiceScriptText = inlineVoiceScript.value.trim();
@@ -5995,7 +6006,7 @@
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = chosenEngine === "veo" ? "Veo 3.1 Fast" : "Kling v2.6 Pro";
+      let engineUsed = chosenEngine === "veo_lite" ? "Veo 3.1 Lite 4s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro");
       let fatalErrorMsg = "";
       let lastClipErrorMsg = "";
 
@@ -6199,7 +6210,7 @@
                     cutIndex: i,
                     engine: chosenEngine,
                     imageUrl: kfUrl,
-                    duration: "5",
+                    duration: chosenEngine === "kling" ? "5" : "4",
                     generateAudio: false,
                     motionPrompt: buildActMotionPrompt(selectedVidModel, act, dna),
                     negativePrompt: buildNegative(act.isHuman, isBox, isBrightOrDaytimeModel(selectedVidModel), NEON_CYAN_MODEL_IDS.has(selectedVidModel.id), hasModelSmoke(selectedVidModel))
@@ -7990,7 +8001,7 @@
       }
 
       function getSelectedMusicSourceMode() {
-        return document.getElementById("nexoraMusicEngine2000")?.value || "lyria2";
+        return document.getElementById("nexoraMusicEngine2000")?.value || "tracks";
       }
 
       // -----------------------------------------------------------------------
@@ -8597,9 +8608,9 @@
             '<div class="nx-music-row">' +
             `  <select id="nexoraTrackSelect2000">${optsHtml}</select>` +
             '  <select id="nexoraMusicEngine2000">' +
-            '    <option value="lyria2" selected>🏆 Google Lyria 2 Pro (Máxima Qualidade • Paralelo no Vídeo)</option>' +
+            '    <option value="tracks" selected>💿 Biblioteca MP3 Pronta (Pasta tracks/ • 0s • 0 Créditos • Fallback Lyria 2)</option>' +
+            '    <option value="lyria2">🏆 Google Lyria 2 Pro (IA Exclusiva • Paralelo no Vídeo)</option>' +
             '    <option value="fast">⚡ IA Rápida Estúdio (Stable Audio • ~12s • Batida Pesada)</option>' +
-            '    <option value="tracks">💿 Biblioteca MP3 Pronta (Pasta tracks/ • 0s • 0 Créditos)</option>' +
             '  </select>' +
             '</div>' +
             '<div class="nx-music-actions">' +
@@ -8810,7 +8821,7 @@
             '  <span style="font-size:11px;color:#7dd3fc;">Sync 0,00s • Whooshes Reais • Zooms Dinâmicos</span>' +
             '</div>' +
             '<div class="nx-super-checks">' +
-            '  <label><input type="checkbox" id="chkAll3DGpu100" checked> <span>🚀 100% Cortes 3D GPU + Troca Real de Cenários (Hero + Macro Dark + Uso Real + Ondas Neon + Luxo)</span></label>' +
+            '  <label><input type="checkbox" id="chkAll3DGpu100"> <span>🚀 Forçar 100% Cortes 3D GPU (desmarcado = Modo Híbrido 3+3 Econômico: 3 cortes 3D + 3 cortes 4K Cinema)</span></label>' +
             '  <label><input type="checkbox" id="chkBroadcastVoice" checked> <span>🎙️ Voz Comercial TV (Corte de Silêncios + EQ/Compressor + Sync 0,0s + Trilha Audível com Ducking)</span></label>' +
             '  <label><input type="checkbox" id="chkNota1000Fx" checked> <span>🎬 Edição Agência Full-Screen (Punch + Flash Limpo + Boom/Whoosh/Riser • Sem Tela Dividida)</span></label>' +
             '</div>' +
@@ -8964,7 +8975,6 @@
             }
 
             if (act === "submit_scene" || act === "generate_image" || act === "scene") {
-              const all3dOn = !document.getElementById("chkAll3DGpu100") || document.getElementById("chkAll3DGpu100").checked;
               const isStandaloneImg = activeMode === "image";
               const now = Date.now();
               if (now - lastSceneTime > 120000) sceneCutCounter = 0;
@@ -8985,7 +8995,7 @@
                 delete payload.image_base64;
               }
 
-              if (all3dOn && !isStandaloneImg) {
+              if (!isStandaloneImg) {
                 const promptKey = typeof payload.prompt === "string" && payload.prompt.trim() ? "prompt" : "imagePrompt";
                 const basePrompt = String(payload[promptKey] || "");
                 const prodRaw = String(document.getElementById("inlineProductName")?.value || "").trim();
