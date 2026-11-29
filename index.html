@@ -3316,7 +3316,7 @@
           : `${dna.light.text}.`;
       const prompt = [
         leadMotion,
-        `High-budget 9:16 flagship commercial cinema ${m.genre} commercial film, ultra-realistic physical optics, mute video.${smokeGuard}`,
+        `Full 180-degree rotation and nonstop kinetic motion across product and environment from the very first frame to the last frame, zero static pause, zero still background. High-budget 9:16 flagship commercial cinema ${m.genre} commercial film, ultra-realistic physical optics, mute video.${smokeGuard}`,
         productAnchor,
         `Lighting: ${lightClause} ${getColorPaletteLock(m)}`
       ].join(" ");
@@ -5064,67 +5064,70 @@
 
 
     function drawLivingBackdropFX(c2d, cw, ch, clockSec, segP, isLightTheme, is4KCut) {
-      // Camada viva 30fps (custo R$ 0,00 no navegador): brasas/faíscas subindo, névoa em deriva e feixes de luz contínua!
-      const intensity = is4KCut ? 1.0 : 0.42;
+      // Camada viva 30fps contínua (custo R$ 0,00): garante movimento visível de partículas, névoa e feixes de luz em 100% do vídeo!
+      const intensity = is4KCut ? 1.28 : 0.85;
       c2d.save();
 
-      // 1) Névoa/atmosfera volumétrica suave se deslocando continuamente atrás/nas bordas
-      if (!isLightTheme) {
-        c2d.globalCompositeOperation = "screen";
-        for (let m = 0; m < 3; m++) {
-          const phase = clockSec * (0.28 + m * 0.11) + m * 2.1;
-          const mx = cw * (0.5 + Math.sin(phase) * 0.42);
-          const my = ch * (0.25 + m * 0.26 + Math.cos(phase * 0.7) * 0.08);
-          const rad = cw * (0.42 + m * 0.12);
-          const gMist = c2d.createRadialGradient(mx, my, 8, mx, my, rad);
-          gMist.addColorStop(0, `rgba(255, 196, 110, ${(0.085 * intensity).toFixed(3)})`);
-          gMist.addColorStop(0.5, `rgba(255, 145, 55, ${(0.035 * intensity).toFixed(3)})`);
+      // 1) Névoa / ondas volumétricas em movimento contínuo (evita cenário estático sobre mármore ou fundo escuro)
+      c2d.globalCompositeOperation = "screen";
+      for (let m = 0; m < 4; m++) {
+        const phase = clockSec * (0.52 + m * 0.16) + m * 1.75;
+        const mx = cw * (0.5 + Math.sin(phase) * 0.46);
+        const my = ch * (0.20 + m * 0.22 + Math.cos(phase * 0.85) * 0.10);
+        const rad = cw * (0.45 + m * 0.11);
+        const gMist = c2d.createRadialGradient(mx, my, 10, mx, my, rad);
+        if (isLightTheme) {
+          gMist.addColorStop(0, `rgba(255, 255, 255, ${(0.14 * intensity).toFixed(3)})`);
+          gMist.addColorStop(1, "rgba(255, 255, 255, 0)");
+        } else {
+          gMist.addColorStop(0, `rgba(255, 200, 105, ${(0.13 * intensity).toFixed(3)})`);
+          gMist.addColorStop(0.55, `rgba(255, 140, 45, ${(0.055 * intensity).toFixed(3)})`);
           gMist.addColorStop(1, "rgba(0, 0, 0, 0)");
-          c2d.fillStyle = gMist;
-          c2d.fillRect(0, 0, cw, ch);
         }
+        c2d.fillStyle = gMist;
+        c2d.fillRect(0, 0, cw, ch);
       }
 
-      // 2) Partículas & faíscas douradas/luminosas subindo com paralaxe real em 30fps
+      // 2) Partículas e faíscas subindo e derivando em tempo real a 30fps em todo o quadro
       c2d.globalCompositeOperation = isLightTheme ? "lighter" : "screen";
-      const pCount = is4KCut ? 28 : 14;
+      const pCount = is4KCut ? 42 : 26;
       for (let i = 0; i < pCount; i++) {
         const seed = (i + 1) * 137.508;
-        const speedY = 0.09 + ((i * 29) % 17) * 0.014;
-        const yNorm = 1.08 - (((clockSec * speedY) + ((seed % 100) / 100)) % 1.16);
-        const drift = Math.sin(clockSec * (1.4 + (i % 5) * 0.35) + seed) * (18 + (i % 4) * 10);
+        const speedY = 0.18 + ((i * 29) % 19) * 0.022;
+        const yNorm = 1.10 - (((clockSec * speedY) + ((seed % 100) / 100)) % 1.20);
+        const drift = Math.sin(clockSec * (2.2 + (i % 5) * 0.45) + seed) * (28 + (i % 4) * 12);
         const xBase = ((seed * 3.7) % 100) / 100;
         const px = xBase * cw + drift;
         const py = yNorm * ch;
-        const twinkle = 0.45 + 0.55 * Math.sin(clockSec * (3.2 + (i % 4)) + seed);
-        const radius = (1.6 + (i % 4) * 1.15) * (is4KCut ? 1.1 : 0.85);
-        const alpha = (isLightTheme ? 0.22 : 0.68) * twinkle * intensity;
+        const twinkle = 0.55 + 0.45 * Math.sin(clockSec * (4.2 + (i % 4)) + seed);
+        const radius = (2.0 + (i % 4) * 1.35) * (is4KCut ? 1.15 : 0.95);
+        const alpha = (isLightTheme ? 0.30 : 0.82) * twinkle * intensity;
 
-        const gSpark = c2d.createRadialGradient(px, py, 0.2, px, py, radius * 3.2);
+        const gSpark = c2d.createRadialGradient(px, py, 0.2, px, py, radius * 3.4);
         if (isLightTheme) {
           gSpark.addColorStop(0, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
           gSpark.addColorStop(1, "rgba(255, 255, 255, 0)");
         } else {
-          gSpark.addColorStop(0, `rgba(255, 248, 220, ${alpha.toFixed(3)})`);
-          gSpark.addColorStop(0.45, `rgba(255, 195, 75, ${(alpha * 0.65).toFixed(3)})`);
-          gSpark.addColorStop(1, "rgba(255, 120, 20, 0)");
+          gSpark.addColorStop(0, `rgba(255, 250, 225, ${alpha.toFixed(3)})`);
+          gSpark.addColorStop(0.45, `rgba(255, 195, 70, ${(alpha * 0.72).toFixed(3)})`);
+          gSpark.addColorStop(1, "rgba(255, 115, 15, 0)");
         }
         c2d.fillStyle = gSpark;
         c2d.beginPath();
-        c2d.arc(px, py, radius * 3.2, 0, Math.PI * 2);
+        c2d.arc(px, py, radius * 3.4, 0, Math.PI * 2);
         c2d.fill();
       }
 
-      // 3) Reflexo especular diagonal contínuo varrendo o produto (sensação de luz viva se movendo)
-      const sweepPos = (segP * 1.25 - 0.12);
-      drawOpticalLightSweep(c2d, cw, ch, sweepPos, (is4KCut ? 0.17 : 0.08), (Math.floor(clockSec) % 2 === 0 ? 1 : -1));
+      // 3) Feixes de luz especular contínuos varrendo o produto e o cenário sem parar
+      const sweepPhase = ((clockSec * 0.55 + segP * 0.65) % 1.4) - 0.2;
+      drawOpticalLightSweep(c2d, cw, ch, sweepPhase, (is4KCut ? 0.24 : 0.14), (Math.floor(clockSec * 0.7) % 2 === 0 ? 1 : -1));
 
-      // 4) Brilho estrela sutil deslizando sobre o destaque do produto
-      if (is4KCut && !isLightTheme) {
-        const gx = cw * (0.34 + segP * 0.32);
-        const gy = ch * (0.38 - Math.sin(segP * Math.PI) * 0.05);
-        const gAlpha = Math.sin(segP * Math.PI) * 0.52;
-        drawOpticalStarGlint(c2d, gx, gy, 34, gAlpha, clockSec * 1.1);
+      // 4) Brilho estrela contínuo percorrendo o produto
+      if (!isLightTheme) {
+        const gx = cw * (0.28 + ((clockSec * 0.22 + segP * 0.45) % 0.46));
+        const gy = ch * (0.36 + Math.sin(clockSec * 2.1 + segP * Math.PI) * 0.08);
+        const gAlpha = (0.35 + 0.35 * Math.sin(clockSec * 4.5)) * intensity;
+        drawOpticalStarGlint(c2d, gx, gy, 38, gAlpha, clockSec * 1.6);
       }
 
       c2d.restore();
@@ -5253,54 +5256,58 @@
         let scale = 1.02, panX = 0, panY = 0, angle = 0;
 
         const is4KLiveCut = Boolean(seg.isImg || activeDrawable === item.fallbackImg);
+        // Movimento contínuo garantido em TODO o vídeo (incluindo pulso, mármore e últimos segundos até 00:10.0)
+        const wave = Math.sin(p * Math.PI);
+        const linearP = Math.min(1, Math.max(0, p));
         if (isCleanMode || isGentleNiche) {
           if (isLastCut) {
-            scale = 1.04 + smoothCurve * 0.11;
-            panX = dir * (smoothCurve - 0.5) * 24;
-            panY = (0.5 - smoothCurve) * 12;
-            angle = dir * 0.011 * Math.sin(p * Math.PI);
+            scale = 1.04 + linearP * 0.12;
+            panX = dir * (linearP - 0.5) * 30;
+            panY = (0.5 - linearP) * 16;
+            angle = dir * (0.014 * Math.sin(clockSec * 1.4) + 0.008 * (linearP - 0.5));
           } else if (sIdx % 2 === 0) {
-            scale = 1.04 + smoothCurve * 0.15 * optBoost;
-            panX = dir * (smoothCurve - 0.5) * 32;
-            panY = (0.5 - smoothCurve) * 14;
-            angle = dir * 0.012 * Math.sin(p * Math.PI);
+            scale = 1.04 + linearP * 0.16 * optBoost;
+            panX = dir * (linearP - 0.5) * 36;
+            panY = (0.5 - linearP) * 16;
+            angle = dir * 0.014 * wave;
           } else {
-            scale = 1.18 - smoothCurve * 0.13 * optBoost;
-            panX = -dir * (smoothCurve - 0.5) * 32;
-            panY = (smoothCurve - 0.5) * 14;
-            angle = -dir * 0.012 * Math.sin(p * Math.PI);
+            scale = 1.19 - linearP * 0.14 * optBoost;
+            panX = -dir * (linearP - 0.5) * 36;
+            panY = (linearP - 0.5) * 16;
+            angle = -dir * 0.014 * wave;
           }
         } else {
           if (isLastCut) {
-            // Fecho Hero VIVO: movimento contínuo cinematográfico (zoom-out + pan orbital suave + leve tilt)
-            scale = 1.16 - smoothCurve * 0.11;
-            panX = dir * (0.5 - smoothCurve) * 28;
-            panY = (smoothCurve - 0.5) * 14;
-            angle = -dir * 0.012 * Math.sin(p * Math.PI);
+            // Fecho final (00:07.5–00:10.0): movimento contínuo de afastamento + pan + giro sutil até o último quadro
+            scale = 1.18 - linearP * 0.13;
+            panX = dir * (0.5 - linearP) * 36;
+            panY = (linearP - 0.5) * 18;
+            angle = -dir * (0.016 * Math.sin(clockSec * 1.5) + 0.010 * (linearP - 0.5));
           } else if (sIdx === 0 && !is4KLiveCut) {
-            // Corte 1 (3D GPU Órbita 180°): acompanha o giro real com push-in fluido
-            scale = 1.02 + smoothCurve * 0.10;
-            panX = dir * Math.sin(p * Math.PI) * 10;
-            panY = (0.45 - smoothCurve) * 8;
+            // Corte 1 (3D GPU Órbita 180°): push-in contínuo acompanhando o giro de 180°
+            scale = 1.02 + linearP * 0.12;
+            panX = dir * Math.sin(linearP * Math.PI * 0.85) * 18;
+            panY = (0.45 - linearP) * 12;
+            angle = dir * 0.010 * (linearP - 0.5);
           } else {
             const mv = sIdx % 4;
             if (mv === 1) {
-              // Corte 4K Vivo (Lado Esquerdo / Macro): aproximação dinâmica + varredura lateral contínua
-              scale = 1.05 + fastIn * 0.16 * optBoost;
-              panX = (smoothCurve - 0.5) * 38;
-              panY = (0.55 - smoothCurve) * 20;
-              angle = 0.014 * (smoothCurve - 0.5);
+              // Corte 4K Vivo: aproximação contínua + varredura lateral + leve balanço de câmara
+              scale = 1.05 + linearP * 0.17 * optBoost;
+              panX = (linearP - 0.5) * 44;
+              panY = (0.55 - linearP) * 22;
+              angle = 0.016 * (linearP - 0.5) + 0.006 * Math.sin(clockSec * 2.2);
             } else if (mv === 2) {
-              // Corte 4K Vivo (Lado Direito / 180°): câmera deslizando em arco reverso
-              scale = 1.19 - smoothCurve * 0.14 * optBoost;
-              panX = (0.5 - smoothCurve) * 38;
-              panY = (smoothCurve - 0.5) * 18;
-              angle = -0.015 * (smoothCurve - 0.5);
+              // Corte 4K Vivo: arco reverso contínuo em zoom-out/pan (evita cena parada no pulso/mármore)
+              scale = 1.21 - linearP * 0.15 * optBoost;
+              panX = (0.5 - linearP) * 44;
+              panY = (linearP - 0.5) * 20;
+              angle = -0.016 * (linearP - 0.5) - 0.006 * Math.sin(clockSec * 2.2);
             } else {
-              scale = 1.05 + Math.sin(p * Math.PI) * 0.14 * optBoost;
-              panX = dir * (smoothCurve - 0.5) * 34;
-              panY = (0.5 - smoothCurve) * 16;
-              angle = dir * 0.013 * Math.sin(p * Math.PI);
+              scale = 1.06 + wave * 0.15 * optBoost + (linearP - 0.5) * 0.06;
+              panX = dir * (linearP - 0.5) * 40;
+              panY = (0.5 - linearP) * 18;
+              angle = dir * 0.015 * wave;
             }
           }
 
@@ -5308,8 +5315,8 @@
             const cp = 1 - easeOutQuart(cEl / 0.12);
             scale += cp * 0.06;
           }
-          const maxPanX = canvas.width * 0.062;
-          const maxPanY = canvas.height * 0.048;
+          const maxPanX = canvas.width * 0.066;
+          const maxPanY = canvas.height * 0.052;
           panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
           panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
         }
@@ -8369,7 +8376,7 @@
       }
 
       const SUPER_CLIP_CHOREO_DYNAMIC = [
-        "Crisp immediate commercial opening from frame 1 (zero blinding white flash): continuous sweeping 180-degree orbital 3D cinema camera revolving smoothly around the exact product from its left side profile, gliding across its front hero face, and continuing smoothly around its right side and rear three-quarter contour so the viewer sees a full dynamic 180-degree showcase, keeping the exact original product geometry, dial/face and colors 100% rigid and faithful while vivid golden sparks rise, atmospheric mist swirls and specular light beams sweep continuously across the living background.",
+        "Crisp immediate commercial opening from frame 1 (zero blinding white flash): full 180-degree orbital 3D rotation sweeping smoothly around the exact product from the front hero view across the side profile all the way around to the opposite 180-degree back/reverse view in nonstop motion, keeping the exact product geometry, dial/face and colors 100% faithful while vivid golden sparks stream upward, atmospheric mist swirls rapidly and specular light beams sweep nonstop across the living background.",
         "Silky 100mm cinema macro tracking camera gliding smoothly across the exact product's authentic surface grain, bevels and craftsmanship details while a bright specular reflection travels cleanly across the real material, keeping every marking and shape 100% rigid as soft luminous dust and volumetric light beams drift continuously behind.",
         "Fluid natural commercial lifestyle shot: subtle realistic human presentation keeping the exact product 100% faithful in shape, proportion and finish (never warping or morphing, zero floating objects or camera clips), as the camera tracks gently with rich lively background bokeh and moving ambient light.",
         "Energetic 3D parallax cinema camera sweeping smoothly in a 25-degree front arc around the exact product while keeping its true front geometry and details 100% locked and unwarped, as vivid luminous light waves, glowing bokeh trails and fine atmospheric sparks surge continuously across the living background.",
@@ -8997,12 +9004,12 @@
         const frontalRef = byKey.get("frontal") || resolveRef(kit[0]);
         if (!frontalRef) return [];
         // KIT 6 ÂNGULOS 3D REAL (GIRO 180° COMPLETO):
-        // Cada corte usa o ângulo real correspondente em 1º lugar + âncora frontal p/ fidelidade total sem ficar só de lado!
+        // Garante transição completa de 0° (frontal) -> lateral -> 180° (traseira/oposto) -> retorno hero vivo!
         const cutPlan = [
-          ["frontal", "left_60", "right_45"],   // Corte 0 (3D Órbita 180°): frontal + laterais p/ giro real de 180°
-          ["left_60", "bottom_up", "frontal"],  // Corte 1 (4K Vivo): perfil esquerdo / contra-plongée + âncora frontal
-          ["right_45", "back_180", "frontal"],  // Corte 2 (4K Vivo): perfil direito / giro 180° + âncora frontal
-          ["frontal", "top_down"]               // Corte 3 (4K Vivo Hero Final): frontal hero nítido + topo 3D
+          ["frontal", "right_45", "back_180"],  // Corte 0 (3D Órbita 180°): frente -> lateral -> giro 180° traseiro
+          ["back_180", "left_60", "frontal"],   // Corte 1 (4K Vivo): ângulo 180° oposto / lateral esquerda
+          ["left_60", "bottom_up", "frontal"],  // Corte 2 (4K Vivo): contra-plongée / lateral em movimento
+          ["frontal", "right_45", "top_down"]   // Corte 3 (4K Vivo Hero Final): fechamento dinâmico vivo
         ];
         const wantedList = cutPlan[cutNum % cutPlan.length];
         const refs = [];
