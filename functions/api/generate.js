@@ -19,6 +19,7 @@ const ALLOWED_SCENE_MODELS = new Set([
 
 const CLIP_MODEL_TIERS = {
   "fal-ai/veo3.1/lite/image-to-video": 3,
+  "fal-ai/bytedance/seedance/v1/lite/image-to-video": 3,
   "fal-ai/veo3.1/fast/image-to-video": 5,
   "fal-ai/kling-video/v2.6/pro/image-to-video": 4,
   "fal-ai/kling-video/v2.1/pro/image-to-video": 4,
@@ -33,8 +34,8 @@ const CLIP_MODEL_TIERS = {
 
 const DEFAULT_SCENE_MODEL_EDIT = "fal-ai/nano-banana/edit";
 const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
-// PADRÃO TETO R$ 2,77: Kling 2.1 Standard 5s (US$ 0,25/clipe • Órbita 180° • fallback apenas econômico)
-const DEFAULT_CLIP_MODEL = "fal-ai/kling-video/v2.1/standard/image-to-video";
+// PADRÃO TETO R$ 2,77 (100% VÍDEO REAL): Veo 3.1 Lite 6s 720p mudo (US$ 0,18/clipe • fallback estritamente econômico)
+const DEFAULT_CLIP_MODEL = "fal-ai/veo3.1/lite/image-to-video";
 
 const ACTION_CREDIT_COSTS = {
   get_options: 0,
@@ -380,11 +381,14 @@ function resolveAllowedSceneModel(body, hasInputImage) {
 
 function resolveAllowedClipModel(body) {
   const cleaned = resolveModelCandidate(body).toLowerCase();
-  if (!cleaned || cleaned === "auto" || cleaned === "melhor_opcao" || cleaned === "kling_std" || cleaned === "kling-std" || cleaned === "kling_standard" || cleaned === "eco_277") {
-    return "fal-ai/kling-video/v2.1/standard/image-to-video";
-  }
-  if (cleaned === "veo_lite" || cleaned === "veo-lite" || cleaned === "veo3.1-lite" || cleaned === "veo3_lite") {
+  if (!cleaned || cleaned === "auto" || cleaned === "melhor_opcao" || cleaned === "veo_lite" || cleaned === "veo-lite" || cleaned === "veo3.1-lite" || cleaned === "veo3_lite" || cleaned === "eco_277") {
     return "fal-ai/veo3.1/lite/image-to-video";
+  }
+  if (cleaned === "seedance_lite" || cleaned === "seedance-lite" || cleaned === "seedance") {
+    return "fal-ai/bytedance/seedance/v1/lite/image-to-video";
+  }
+  if (cleaned === "kling_std" || cleaned === "kling-std" || cleaned === "kling_standard") {
+    return "fal-ai/kling-video/v2.1/standard/image-to-video";
   }
   if (cleaned === "veo" || cleaned === "veo3" || cleaned === "veo3.1" || cleaned === "veo_fast") {
     return "fal-ai/veo3.1/fast/image-to-video";
@@ -812,8 +816,9 @@ export async function onRequestPost(context) {
     const promptText = resolvePromptCandidate(body);
 
     const isVeoLite = resolvedClipModel.includes("veo3.1/lite");
-    const requestedClipSeconds = Number(body.duration || (isVeoClip ? 4 : 5));
-    // OTIMIZAÇÃO DE CUSTO SEM PERDA DE QUALIDADE: cortes de 1,6s-2,0s usam 4s no Veo 3.1 Lite/Fast
+    const isSeedanceClip = resolvedClipModel.includes("seedance");
+    const requestedClipSeconds = Number(body.duration || (isVeoLite ? 6 : (isVeoClip ? 4 : 5)));
+    // PADRÃO 100% VÍDEO REAL (TETO R$ 2,77): Veo 3.1 Lite 720p mudo em 6s (US$ 0,18/clipe)
     const veoDurationStr = requestedClipSeconds >= 8 ? "8s" : (requestedClipSeconds >= 6 ? "6s" : "4s");
     const klingDurationStr = requestedClipSeconds > 5 ? "10" : "5";
     const effectiveClipSeconds = isVeoClip
@@ -829,7 +834,7 @@ export async function onRequestPost(context) {
       const baseClipCost = CLIP_MODEL_TIERS[resolvedClipModel] || 3;
       const isExtended = isVeoClip ? requestedClipSeconds >= 8 : klingDurationStr === "10";
       creditCost = isExtended ? baseClipCost * 2 : baseClipCost;
-      const tierLabel = isVeoLite ? "Veo 3.1 Lite" : (isVeoClip ? "Veo 3.1 Fast" : (baseClipCost <= 3 ? "Econômico" : "Cinema Pro"));
+      const tierLabel = isVeoLite ? "Veo 3.1 Lite 720p" : (isSeedanceClip ? "Seedance Lite 720p" : (isVeoClip ? "Veo 3.1 Fast" : (baseClipCost <= 3 ? "Econômico" : "Cinema Pro")));
       actionDesc = `${ACTION_DESCRIPTIONS.submit_clip} (${tierLabel} ${effectiveClipSeconds}s)`;
     }
 
@@ -922,12 +927,13 @@ export async function onRequestPost(context) {
       const rawCutMotion = String(body.motionPrompt || body.prompt || "").trim();
       const hasMultiCutChoreo =
         rawCutMotion.length > 35 &&
-        (Number.isInteger(body.cutIndex) ||
-          /continuous high-energy 3d|fpv|orbit|crash-zoom|whip-pan|top-down|180/i.test(rawCutMotion));
+        (Boolean(body.sceneRole) ||
+          Number.isInteger(body.cutIndex) ||
+          /continuous|realistic|lifestyle|fpv|orbit|crash-zoom|whip-pan|top-down|180/i.test(rawCutMotion));
 
-      // Reforço de movimento 3D real (câmera FPV rápida, rotação de paralaxe e cenário vivo do 1º ao último frame)
+      // Reforço universal de movimento real (produto + personagem + cenário vivos do 1º ao último frame, sem forçar faíscas em moda/jantar)
       const DYNAMIC_3D_MOTION_BOOST =
-        "Nonstop kinetic motion across both the product and the full scene from frame 1 through the final frame, with dynamic camera parallax, swirling volumetric atmosphere, rising sparks and sweeping specular light reflections adapted naturally to the product category, zero static moments, zero frozen frames, strictly silent 9:16 commercial footage, zero text, zero subtitles, zero voiceover.";
+        "Nonstop realistic cinematic motion across the product, any visible person, and the entire living environment from frame 1 through the final frame, with natural camera movement, realistic light reflections and authentic atmosphere adapted to the product category, zero static moments, zero frozen frames, strictly silent 9:16 commercial footage, zero text, zero subtitles, zero voiceover.";
 
       let finalClipPrompt = promptText;
       let finalNegativePrompt = String(body.negativePrompt || NEGATIVE_PROMPT_PADRAO).slice(0, 520);
@@ -973,68 +979,76 @@ export async function onRequestPost(context) {
             aspect_ratio: "9:16",
             duration: veoDurationStr,
             generate_audio: false,
+            ...(isVeoLite ? { resolution: "720p" } : {}),
           }
-        : {
-            prompt: finalClipPrompt,
-            image_url: resolvedImageUrl,
-            duration: klingDurationStr,
-            aspect_ratio: "9:16",
-            cfg_scale: klingCfgScale,
-            generate_audio: false,
-            ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
-          };
+        : isSeedanceClip
+          ? {
+              prompt: finalClipPrompt,
+              image_url: resolvedImageUrl,
+              aspect_ratio: "9:16",
+              resolution: "720p",
+              duration: "5",
+            }
+          : {
+              prompt: finalClipPrompt,
+              image_url: resolvedImageUrl,
+              duration: klingDurationStr,
+              aspect_ratio: "9:16",
+              cfg_scale: klingCfgScale,
+              generate_audio: false,
+              ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
+            };
       upstream = await falFetch(usedEndpoint, falKey, "POST", inputPayload);
 
-      // Segurança anti-falha 1: se o Veo rejeitar "4s" (400/422), tenta "6s" no mesmo motor
-      if (isVeoClip && veoDurationStr === "4s" && (!upstream || !upstream.ok) && (upstream?.status === 400 || upstream?.status === 422)) {
-        upstream = await falFetch(usedEndpoint, falKey, "POST", { ...inputPayload, duration: "6s" });
+      // Segurança anti-falha 1: se o Veo rejeitar a duração solicitada (400/422), tenta a outra duração válida no mesmo motor
+      if (isVeoClip && (!upstream || !upstream.ok) && (upstream?.status === 400 || upstream?.status === 422)) {
+        const altDur = veoDurationStr === "6s" ? "4s" : "6s";
+        upstream = await falFetch(usedEndpoint, falKey, "POST", { ...inputPayload, duration: altDur });
       }
 
-      // Segurança anti-falha ECONÔMICA (Teto R$ 2,77): nunca faz upgrade secreto para motor caro!
-      const isKlingStd = usedEndpoint === "fal-ai/kling-video/v2.1/standard/image-to-video";
-      if (isKlingStd && (!upstream || !upstream.ok)) {
+      // Segurança anti-falha ESTRITAMENTE ECONÔMICA (Teto R$ 2,77): NUNCA faz upgrade secreto para motor caro!
+      const isEcoEngine =
+        isVeoLite ||
+        isSeedanceClip ||
+        usedEndpoint === "fal-ai/kling-video/v2.1/standard/image-to-video";
+      if (isEcoEngine && (!upstream || !upstream.ok)) {
         const ecoFallbacks = [
+          "fal-ai/bytedance/seedance/v1/lite/image-to-video",
+          "fal-ai/kling-video/v2.1/standard/image-to-video",
           "fal-ai/kling-video/v1.6/standard/image-to-video",
           "fal-ai/wan-2.1/image-to-video",
-        ];
+        ].filter((ep) => ep !== usedEndpoint);
         for (const ecoEp of ecoFallbacks) {
-          const ecoPayload = ecoEp.includes("wan")
+          const ecoPayload = ecoEp.includes("seedance")
             ? {
                 prompt: finalClipPrompt,
                 image_url: resolvedImageUrl,
                 aspect_ratio: "9:16",
-                ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
-              }
-            : {
-                prompt: finalClipPrompt,
-                image_url: resolvedImageUrl,
+                resolution: "720p",
                 duration: "5",
-                aspect_ratio: "9:16",
-                cfg_scale: klingCfgScale,
-                generate_audio: false,
-                ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
-              };
+              }
+            : ecoEp.includes("wan")
+              ? {
+                  prompt: finalClipPrompt,
+                  image_url: resolvedImageUrl,
+                  aspect_ratio: "9:16",
+                  ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
+                }
+              : {
+                  prompt: finalClipPrompt,
+                  image_url: resolvedImageUrl,
+                  duration: "5",
+                  aspect_ratio: "9:16",
+                  cfg_scale: klingCfgScale,
+                  generate_audio: false,
+                  ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
+                };
           const ecoUp = await falFetch(ecoEp, falKey, "POST", ecoPayload);
           if (ecoUp && ecoUp.ok) {
             usedEndpoint = ecoEp;
             upstream = ecoUp;
             break;
           }
-        }
-      } else if (isVeoLite && (!upstream || !upstream.ok)) {
-        const ecoEp = "fal-ai/kling-video/v2.1/standard/image-to-video";
-        const ecoUp = await falFetch(ecoEp, falKey, "POST", {
-          prompt: finalClipPrompt,
-          image_url: resolvedImageUrl,
-          duration: "5",
-          aspect_ratio: "9:16",
-          cfg_scale: klingCfgScale,
-          generate_audio: false,
-          ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
-        });
-        if (ecoUp && ecoUp.ok) {
-          usedEndpoint = ecoEp;
-          upstream = ecoUp;
         }
       }
     } else if (action === "submit_music") {
