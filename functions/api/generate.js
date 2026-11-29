@@ -932,11 +932,12 @@ export async function onRequestPost(context) {
           /continuous|realistic|lifestyle|fpv|orbit|crash-zoom|whip-pan|top-down|180/i.test(rawCutMotion));
 
       // Reforço universal 100% AFIRMATIVO de movimento real (Veo 3.1 Lite lê tudo como prompt positivo!)
-      // Em cenas com personagem, evita "traveling light reflections" para nunca estourar clarão branco sobre o produto.
+      // Cena com personagem: ritmo humano real 1.0x natural (sem acelerar o passo e sem reflexo branco estourado).
+      // Cena de produto: voo 3D intenso com mudança de perfis mantendo a face/visor original sempre visível e fiel.
       const isPersonSceneRole = String(body.sceneRole || "").toLowerCase().startsWith("person_action");
       const DYNAMIC_3D_MOTION_BOOST = isPersonSceneRole
-        ? "Continuous energetic realistic commercial motion across both the person and the lively moving background environment from the first frame through the final frame, with brisk dynamic camera tracking, smooth natural body movement, and soft even ambient lighting. Silent vertical 9:16 commercial footage."
-        : "Continuous high-energy fluid 3D cinematic motion across both the levitating foreground product and the intense living background atmosphere from the first frame through the final frame, with bold sweeping camera arcs, dynamic profile changes, swirling particles and deep 3D parallax. Silent vertical 9:16 commercial footage.";
+        ? "Natural real-time human motion across both the person and the smoothly moving ambient background from the first frame through the final frame, with calm unhurried walking speed, natural lifelike gestures, smooth steady camera tracking, and soft even ambient lighting. Silent vertical 9:16 commercial footage."
+        : "Continuous high-energy fluid 3D cinematic motion across both the levitating foreground product and the intense living background atmosphere from the first frame through the final frame, with bold sweeping camera arcs, dynamic three-quarter profile shifts keeping the front face clearly recognizable, swirling particles and deep 3D parallax. Silent vertical 9:16 commercial footage.";
 
       let finalClipPrompt = promptText;
       let finalNegativePrompt = String(body.negativePrompt || NEGATIVE_PROMPT_PADRAO).slice(0, 520);
