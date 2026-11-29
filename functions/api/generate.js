@@ -18,34 +18,35 @@ const ALLOWED_SCENE_MODELS = new Set([
 ]);
 
 const CLIP_MODEL_TIERS = {
-  "fal-ai/veo3.1/fast/image-to-video": 12,
-  "fal-ai/kling-video/v2.6/pro/image-to-video": 12,
-  "fal-ai/kling-video/v2.1/pro/image-to-video": 12,
-  "fal-ai/kling-video/v1.6/pro/image-to-video": 12,
-  "fal-ai/kling-video/v2.1/standard/image-to-video": 6,
-  "fal-ai/kling-video/v1.6/standard/image-to-video": 6,
-  "fal-ai/wan-i2v": 6,
-  "fal-ai/wan/v2.1/1.3b/image-to-video": 6,
-  "fal-ai/wan-2.1/image-to-video": 6,
-  "fal-ai/wan-2.2/image-to-video": 6,
+  "fal-ai/veo3.1/lite/image-to-video": 3,
+  "fal-ai/veo3.1/fast/image-to-video": 5,
+  "fal-ai/kling-video/v2.6/pro/image-to-video": 4,
+  "fal-ai/kling-video/v2.1/pro/image-to-video": 4,
+  "fal-ai/kling-video/v1.6/pro/image-to-video": 4,
+  "fal-ai/kling-video/v2.1/standard/image-to-video": 3,
+  "fal-ai/kling-video/v1.6/standard/image-to-video": 3,
+  "fal-ai/wan-i2v": 3,
+  "fal-ai/wan/v2.1/1.3b/image-to-video": 3,
+  "fal-ai/wan-2.1/image-to-video": 3,
+  "fal-ai/wan-2.2/image-to-video": 3,
 };
 
 const DEFAULT_SCENE_MODEL_EDIT = "fal-ai/nano-banana/edit";
 const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
-// PADRÃO CINEMA: Google Veo 3.1 (mesmo motor dos vídeos de referência do Gemini)
-const DEFAULT_CLIP_MODEL = "fal-ai/veo3.1/fast/image-to-video";
+// PADRÃO ECONÔMICO CINEMA: Google Veo 3.1 Lite 4s (50% mais barato + fallback automático para Fast/Kling)
+const DEFAULT_CLIP_MODEL = "fal-ai/veo3.1/lite/image-to-video";
 
 const ACTION_CREDIT_COSTS = {
   get_options: 0,
   select_prompt: 0,
-  submit_scene: 2,
+  submit_scene: 1,
   generate_angle: 1,
   describe_product: 0,
-  submit_clip: 12,
-  submit_music: 3,
+  submit_clip: 3,
+  submit_music: 1,
   clone_voice: 3,
-  submit_tts: 2,
-  transcribe_words: 1,
+  submit_tts: 1,
+  transcribe_words: 0,
   remove_bg: 1,
 };
 
@@ -379,7 +380,10 @@ function resolveAllowedSceneModel(body, hasInputImage) {
 
 function resolveAllowedClipModel(body) {
   const cleaned = resolveModelCandidate(body).toLowerCase();
-  if (!cleaned || cleaned === "auto" || cleaned === "melhor_opcao" || cleaned === "veo" || cleaned === "veo3" || cleaned === "veo3.1") {
+  if (!cleaned || cleaned === "auto" || cleaned === "melhor_opcao" || cleaned === "veo_lite" || cleaned === "veo-lite" || cleaned === "veo3.1-lite" || cleaned === "veo3_lite") {
+    return "fal-ai/veo3.1/lite/image-to-video";
+  }
+  if (cleaned === "veo" || cleaned === "veo3" || cleaned === "veo3.1" || cleaned === "veo_fast") {
     return "fal-ai/veo3.1/fast/image-to-video";
   }
   if (cleaned === "kling") return "fal-ai/kling-video/v2.6/pro/image-to-video";
@@ -804,21 +808,25 @@ export async function onRequestPost(context) {
     const isVeoClip = resolvedClipModel.includes("veo");
     const promptText = resolvePromptCandidate(body);
 
-    const requestedClipSeconds = Number(body.duration || (isVeoClip ? 6 : 5));
-    const veoDurationStr = requestedClipSeconds >= 8 ? "8s" : "6s";
+    const isVeoLite = resolvedClipModel.includes("veo3.1/lite");
+    const requestedClipSeconds = Number(body.duration || (isVeoClip ? 4 : 5));
+    // OTIMIZAÇÃO DE CUSTO SEM PERDA DE QUALIDADE: cortes de 1,6s-2,0s usam 4s no Veo 3.1 Lite/Fast
+    const veoDurationStr = requestedClipSeconds >= 8 ? "8s" : (requestedClipSeconds >= 6 ? "6s" : "4s");
     const klingDurationStr = requestedClipSeconds > 5 ? "10" : "5";
-    const effectiveClipSeconds = isVeoClip ? (requestedClipSeconds >= 8 ? 8 : 6) : (requestedClipSeconds > 5 ? 10 : 5);
+    const effectiveClipSeconds = isVeoClip
+      ? (requestedClipSeconds >= 8 ? 8 : (requestedClipSeconds >= 6 ? 6 : 4))
+      : (requestedClipSeconds > 5 ? 10 : 5);
 
     let creditCost = Object.prototype.hasOwnProperty.call(ACTION_CREDIT_COSTS, action)
       ? ACTION_CREDIT_COSTS[action]
-      : 2;
+      : 1;
     let actionDesc = ACTION_DESCRIPTIONS[action] || "Geração no estúdio";
 
     if (action === "submit_clip") {
-      const baseClipCost = CLIP_MODEL_TIERS[resolvedClipModel] || 12;
+      const baseClipCost = CLIP_MODEL_TIERS[resolvedClipModel] || 3;
       const isExtended = isVeoClip ? requestedClipSeconds >= 8 : klingDurationStr === "10";
       creditCost = isExtended ? baseClipCost * 2 : baseClipCost;
-      const tierLabel = isVeoClip ? "Veo 3.1 Cinema" : (baseClipCost <= 6 ? "Econômico" : "Cinema Pro");
+      const tierLabel = isVeoLite ? "Veo 3.1 Lite" : (isVeoClip ? "Veo 3.1 Fast" : (baseClipCost <= 3 ? "Econômico" : "Cinema Pro"));
       actionDesc = `${ACTION_DESCRIPTIONS.submit_clip} (${tierLabel} ${effectiveClipSeconds}s)`;
     }
 
@@ -973,6 +981,39 @@ export async function onRequestPost(context) {
             ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
           };
       upstream = await falFetch(usedEndpoint, falKey, "POST", inputPayload);
+
+      // Segurança anti-falha 1: se o Veo rejeitar "4s" (400/422), tenta "6s" no mesmo motor
+      if (isVeoClip && veoDurationStr === "4s" && (!upstream || !upstream.ok) && (upstream?.status === 400 || upstream?.status === 422)) {
+        upstream = await falFetch(usedEndpoint, falKey, "POST", { ...inputPayload, duration: "6s" });
+      }
+
+      // Segurança anti-falha 2: se Veo 3.1 Lite oscilar ou não aceitar o payload, faz fallback automático para Veo 3.1 Fast 4s -> 6s -> Kling 2.6 Pro
+      if (isVeoLite && (!upstream || !upstream.ok)) {
+        const fastEp = "fal-ai/veo3.1/fast/image-to-video";
+        let fbUp = await falFetch(fastEp, falKey, "POST", { ...inputPayload, duration: veoDurationStr });
+        if ((!fbUp || !fbUp.ok) && veoDurationStr === "4s" && (fbUp?.status === 400 || fbUp?.status === 422)) {
+          fbUp = await falFetch(fastEp, falKey, "POST", { ...inputPayload, duration: "6s" });
+        }
+        if (fbUp && fbUp.ok) {
+          usedEndpoint = fastEp;
+          upstream = fbUp;
+        } else {
+          const klingEp = "fal-ai/kling-video/v2.6/pro/image-to-video";
+          const klingFb = await falFetch(klingEp, falKey, "POST", {
+            prompt: finalClipPrompt,
+            image_url: resolvedImageUrl,
+            duration: "5",
+            aspect_ratio: "9:16",
+            cfg_scale: klingCfgScale,
+            generate_audio: false,
+            ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
+          });
+          if (klingFb && klingFb.ok) {
+            usedEndpoint = klingEp;
+            upstream = klingFb;
+          }
+        }
+      }
     } else if (action === "submit_music") {
       // MODO HÍBRIDO (OPÇÃO IA EXCLUSIVA): Google Lyria 2 como motor principal de cinema + prompts pesados do banco
       const engIdx = Number(body.engineIndex || 0);
