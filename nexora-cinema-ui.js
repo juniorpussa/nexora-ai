@@ -327,7 +327,7 @@
     modoCenario: "melhor_opcao", // NOVO: Melhor Opção também para o Cenário (105 Universos)!
     cenarioAutoTravadoId: 101,
     cenarioManualObj: null,
-    fonteTrilha: "lyria2",
+    fonteTrilha: "instant",
     ultimaCategoria: "universal",
     userTouchedVoice: false,
     previewAudioEl: null,
@@ -1267,10 +1267,10 @@
   function forceVeoDefault() {
     const ve = document.getElementById("videoEngine");
     if (!ve) return;
-    const veoOpt = Array.from(ve.options).find((o) => o.value === "veo");
-    if (veoOpt) {
-      veoOpt.textContent = "⭐ Google Veo 3.1 Cinema (Padrão)";
-      ve.value = "veo";
+    const liteOpt = Array.from(ve.options).find((o) => o.value === "veo_lite");
+    if (liteOpt) {
+      liteOpt.textContent = "⭐ Veo 3.1 Lite 6s 720p (100% Vídeo Real • Teto R$ 2,77 • Padrão)";
+      ve.value = "veo_lite";
     }
   }
 
@@ -1315,9 +1315,9 @@
             <select id="nxSelectTrilhaManual" style="display:none;"></select>
             <div class="nx-audio-bar">
               <select id="nxSelectFonteTrilha" style="flex:1;min-height:36px;padding:6px 10px;font-size:11.5px;">
-                <option value="lyria2" selected>🏆 Trilha Exclusiva IA (Google Lyria 2 • Padrão)</option>
+                <option value="instant" selected>💿 Trilha Local Grátis (tracks/trap-pesado.mp3 • R$ 0,00 • Padrão)</option>
+                <option value="lyria2">🏆 Trilha Exclusiva IA (Google Lyria 2 • Pago)</option>
                 <option value="fast">⚡ Trilha IA Rápida (Stable Audio • ~12s)</option>
-                <option value="instant">💿 Biblioteca MP3 Pronta (0 cr • Fallback Lyria 2)</option>
                 <option value="mute">🔇 Sem Música (Somente Voz / Efeitos)</option>
               </select>
             </div>
@@ -1397,21 +1397,21 @@
   }
 
   function updateDurationPillsForNiche(profile) {
-    const cutsMap = (profile && profile.cutsMap) || { 10: 6, 15: 9, 20: 13, 30: 19 };
-    const paceLbl = profile && profile.pacing === "gentle" ? "Suaves" : "Cinema";
+    const realCutsMap = { 10: 4, 15: 6, 20: 8, 30: 8 };
+    const paceLbl = profile && profile.pacing === "gentle" ? "100% Real Suave" : "100% Vídeo Real";
     document.querySelectorAll(".nx-dur-pill").forEach((pill) => {
       const d = Number(pill.dataset.dur);
       const span = pill.querySelector("span");
-      if (span && cutsMap[d]) {
-        span.textContent = `${cutsMap[d]} cortes • ${paceLbl}`;
+      if (span && realCutsMap[d]) {
+        span.textContent = `${realCutsMap[d]} cortes • ${paceLbl}`;
       }
     });
     const minDurSel = document.getElementById("minDuration");
     if (minDurSel) {
       Array.from(minDurSel.options).forEach((opt) => {
         const d = Number(opt.value);
-        if (cutsMap[d]) {
-          opt.textContent = `${d}s — ${cutsMap[d]} Cortes ${paceLbl}`;
+        if (realCutsMap[d]) {
+          opt.textContent = `${d}s — ${realCutsMap[d]} Cortes (${paceLbl})`;
         }
       });
     }
@@ -1550,7 +1550,7 @@
         state.fonteTrilha === "mute"
           ? "Sem música"
           : state.fonteTrilha === "instant"
-            ? "MP3 Pronta (ou Lyria 2 automático)"
+            ? "MP3 Local Grátis (R$ 0,00)"
             : state.fonteTrilha === "fast"
               ? "IA Rápida (~12s)"
               : "Google Lyria 2 Pro";
@@ -1744,10 +1744,10 @@
 
       const activeId = getActiveTrilhaPreferida();
       const trkObj = state.trilhas.find((t) => t.id === activeId) || state.trilhas[0];
-      const mp3 = trkObj?.arquivoPreviewMp3 || "";
-      if (mp3) {
+      const mp3Candidates = [trkObj?.arquivoPreviewMp3 || "", "tracks/trap-pesado.mp3"].filter(Boolean);
+      for (const relMp3 of mp3Candidates) {
         try {
-          const check = await fetch(`./${mp3.replace(/^\/+/, "")}`);
+          const check = await fetch(`./${relMp3.replace(/^\/+/, "")}`);
           const ct = String(check.headers.get("content-type") || "").toLowerCase();
           if (check.ok && !ct.includes("text/html")) {
             const blobUrl = URL.createObjectURL(await check.blob());
@@ -1755,7 +1755,7 @@
             state.previewAudioEl = audio;
             btnOuvir.textContent = "⏹️ Parar Trilha";
             btnOuvir.classList.add("nx-playing-now");
-            if (hintT) hintT.textContent = `🔊 Ouvindo MP3 pronto: ${trkObj.nome} (0 créditos)`;
+            if (hintT) hintT.textContent = `🔊 Ouvindo MP3 local grátis (${relMp3} • R$ 0,00)`;
             audio.onended = () => stopAnyTrackPreview();
             audio.play().catch(() => stopAnyTrackPreview());
             return;
@@ -1798,7 +1798,7 @@
           if (act === "submit_clip" || act === "generate_video" || act === "video" || act === "clip") {
             const prod = getProductInfoFromDOM();
             parsed.usePromptDatabase = true;
-            parsed.engine = document.getElementById("videoEngine")?.value || "veo";
+            parsed.engine = document.getElementById("videoEngine")?.value || "veo_lite";
             parsed.nomeProduto = parsed.nomeProduto || prod.nome || "premium commercial product";
             parsed.detalhesProduto = parsed.detalhesProduto || prod.detalhes;
             parsed.detalheMacro = parsed.detalheMacro || prod.macro;
@@ -1814,21 +1814,25 @@
 
             if (effectiveMusicMode === "instant" && !parsed.__isMusicPreviewDirect) {
               const candMp3 = state.trilhas.find((t) => t.id === activeTrkId)?.arquivoPreviewMp3 || "";
+              const localCandidates = [candMp3, "tracks/trap-pesado.mp3"].filter(Boolean);
               let mp3OkUrl = "";
-              if (candMp3) {
+              let usedRelPath = "tracks/trap-pesado.mp3";
+              for (const relPath of localCandidates) {
                 try {
-                  const testRes = await origFetch(`./${candMp3.replace(/^\/+/, "")}`);
+                  const testRes = await origFetch(`./${relPath.replace(/^\/+/, "")}`);
                   const ct = String(testRes.headers.get("content-type") || "").toLowerCase();
                   if (testRes.ok && !ct.includes("text/html")) {
                     mp3OkUrl = URL.createObjectURL(await testRes.blob());
+                    usedRelPath = relPath;
+                    break;
                   }
                 } catch {}
               }
               if (mp3OkUrl) {
-                pushUsedItem(STORAGE_USED_TRACKS, candMp3);
+                pushUsedItem(STORAGE_USED_TRACKS, usedRelPath);
                 return new Response(JSON.stringify({
                   status: "COMPLETED",
-                  engine: "Biblioteca MP3 Pronta (0 créditos)",
+                  engine: `Trilha Local Grátis (${usedRelPath} • R$ 0,00)`,
                   audioUrl: mp3OkUrl,
                   audio_url: mp3OkUrl,
                   url: mp3OkUrl,
