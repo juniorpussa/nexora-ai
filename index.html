@@ -5428,9 +5428,9 @@
             angle = dir * Math.sin(linearP * Math.PI) * 0.010;
           } else if (seg.cutStyle === "hero_close" || isLastCut) {
             scale = 1.12 - smoothCurve * 0.09;
-            panX = dir * (0.5 - linearP) * 20;
-            panY = (linearP - 0.5) * 10;
-            angle = dir * (0.5 - linearP) * 0.008;
+            panX = dir * (1 - smoothCurve) * 14;
+            panY = (1 - smoothCurve) * 8;
+            angle = dir * (1 - smoothCurve) * 0.008;
           } else {
             scale = 1.02 + smoothCurve * 0.10;
             panX = dir * (linearP - 0.5) * 20;
@@ -6551,21 +6551,21 @@
           // Cena 1 (2.10s): Produto em ação 3D no cenário principal (0.00->0.54) -> ZOOM
           // Cena 2 (2.70s): Personagem em velocidade REAL 1.00x (0.03->0.72 de 4s = ~2.65s reais, ZERO acelerado!) -> ZOOM
           // Cena 3 (2.80s): 2º Cenário Cinético Vivo (0.00->0.88 evita deriva no final) -> ZOOM
-          // Cena 4 (2.40s): Fechamento Hero Vivo PARA FRENTE (Clipe 1 pendular: 0.00->0.50 gira 0°->45° e 0.50->0.96 retorna suave para FRENTE com faíscas subindo!)
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
+          // Cena 4 (2.40s): Trava Matemática Hero (abre no perfil esculpido 0.58 e gira suavemente de volta cravando de FRENTE centralizada em 0.04 no CTA — nunca vira de costas!)
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.54, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.03, sliceEnd: 0.72, cutStyle: "person_walk" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.88, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.50, sliceEnd: 0.96, cutStyle: "hero_close", reversedHero: false });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.58, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 3) {
-          // 15s (3 clipes de 6s = 6 cortes reais): A1 -> B1 -> C1 -> B2 -> C2 -> A2
+          // 15s (3 clipes de 6s = 6 cortes reais): A1 -> B1 -> C1 -> B2 -> C2 -> A_Hero_Front
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "kinetic_showcase" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "hero_close" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.58, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 4 && targetSec >= 18) {
-          // 20s/30s (4 clipes de 6s = 8 cortes reais): A1 -> B1 -> C1 -> D1 -> B2 -> C2 -> D2 -> A2
+          // 20s/30s (4 clipes de 6s = 8 cortes reais): A1 -> B1 -> C1 -> D1 -> B2 -> C2 -> D2 -> A_Hero_Front
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "kinetic_showcase" });
@@ -6573,12 +6573,12 @@
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
           assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "hero_close" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "hero_close" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.58, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 2) {
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "hero_close" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.58, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
         } else {
           for (const item of baseGenerated) {
             const r = item.act?.role || "";
