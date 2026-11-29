@@ -2263,7 +2263,7 @@
       const actProdHero = {
         ...seq[0],
         role: "product_hero",
-        shortLabel: `Clipe 1 • Produto & Cenário 3D (${durLbl})`
+        shortLabel: `Clipe 1 • Produto em Ação 3D (${durLbl})`
       };
       const actPerson1 = {
         ...seq[2],
@@ -2273,13 +2273,13 @@
         isMacro: false,
         shortLabel: `Clipe 2 • Personagem em Movimento (${durLbl})`
       };
-      const actPerson2 = {
+      const actKinetic2 = {
         ...seq[3],
-        key: "person_action_2",
-        role: "person_action_2",
-        isHuman: true,
+        key: "product_kinetic_2",
+        role: "product_kinetic_2",
+        isHuman: false,
         isMacro: false,
-        shortLabel: `Clipe 3 • 2ª Cena Real Interagindo (${durLbl})`
+        shortLabel: `Clipe 3 • 2º Cenário Cinético Vivo (${durLbl})`
       };
       const actHeroFinale = {
         ...seq[seq.length - 1],
@@ -2292,13 +2292,13 @@
         return [actProdHero, actPerson1];
       }
       if (uniqueCount === 3) {
-        return [actProdHero, actPerson1, actPerson2];
+        return [actProdHero, actPerson1, actKinetic2];
       }
       if (uniqueCount === 4) {
-        return [actProdHero, actPerson1, actPerson2, actHeroFinale];
+        return [actProdHero, actPerson1, actKinetic2, actHeroFinale];
       }
       // Fallback para modo manual 100% cortes individuais
-      const plan = [actProdHero, actPerson1, actPerson2];
+      const plan = [actProdHero, actPerson1, actKinetic2];
       const midCycle = [seq[1], seq[3], seq[4], seq[5]];
       let idx = 0;
       while (plan.length < uniqueCount - 1) {
@@ -5356,28 +5356,31 @@
         let zoomBlurIntensity = 0;
 
         if (!is4KLiveCut) {
-          // VÍDEO IA REAL (100% GPU): preserva a física real do produto, cenário e personagem com enquadramento limpo!
-          if (seg.cutStyle === "person_dinner" || seg.cutStyle === "person_close") {
-            scale = 1.04 + linearP * 0.06;
-            panX = dir * (linearP - 0.5) * 12;
-            panY = (0.45 - linearP) * 8;
-            angle = 0;
+          // VÍDEO IA REAL (100% GPU): câmera cinética viva em TODAS as 4 cenas somada ao movimento real do produto + cenário!
+          if (seg.cutStyle === "kinetic_showcase" || seg.cutStyle === "person_dinner" || seg.cutStyle === "person_close") {
+            // Cena 3: mergulho cinematográfico contínuo + arco diagonal + leve inclinação FPV
+            scale = 1.03 + smoothCurve * 0.14;
+            panX = dir * (linearP - 0.5) * 30;
+            panY = (0.45 - linearP) * 18;
+            angle = dir * (linearP - 0.5) * 0.022;
           } else if (seg.cutStyle === "person_walk" || seg.cutStyle === "person_wide") {
-            scale = 1.01 + linearP * 0.05;
-            panX = -dir * (linearP - 0.5) * 10;
-            panY = 0;
-            angle = 0;
+            // Cena 2: tracking dinâmico contínuo acompanhando a ação do personagem
+            scale = 1.02 + linearP * 0.12;
+            panX = -dir * (linearP - 0.5) * 26;
+            panY = (0.5 - linearP) * 12;
+            angle = -dir * (linearP - 0.5) * 0.010;
           } else if (seg.cutStyle === "hero_close" || isLastCut) {
-            // Fecho final sempre vivo: leve aproximação/afastamento cinematográfico somado ao giro 3D real (ou reverso anti-estático)
-            scale = seg.reversedHero ? (1.13 - linearP * 0.09) : (1.09 - linearP * 0.07);
-            panX = dir * (0.5 - linearP) * 16;
-            panY = (linearP - 0.5) * 10;
-            angle = seg.reversedHero ? (dir * (0.5 - linearP) * 0.012) : 0;
+            // Cena 4: fechamento vivo com recuo cinematográfico amplo + arco lateral + movimento reverso anti-estático
+            scale = seg.reversedHero ? (1.18 - smoothCurve * 0.14) : (1.16 - smoothCurve * 0.12);
+            panX = dir * (0.5 - linearP) * 28;
+            panY = (linearP - 0.5) * 16;
+            angle = dir * (0.5 - linearP) * 0.020;
           } else {
-            scale = 1.01 + linearP * 0.05;
-            panX = dir * (linearP - 0.5) * 10;
-            panY = (0.45 - linearP) * 8;
-            angle = 0;
+            // Cena 1: abertura explosiva com aproximação contínua e leve inclinação cinética
+            scale = 1.02 + smoothCurve * 0.13;
+            panX = dir * (linearP - 0.5) * 24;
+            panY = (0.45 - linearP) * 14;
+            angle = dir * (linearP - 0.5) * 0.014;
           }
         } else if (isCleanMode || isGentleNiche) {
           if (isLastCut) {
@@ -5512,9 +5515,9 @@
             try {
               const m2 = await measureCenterZoneMotion(it.el, [0.54, 0.74, 0.94]);
               const m1 = await measureCenterZoneMotion(it.el, [0.08, 0.30, 0.54]);
-              if (m2 < 6.8 && m1 > m2 * 1.22) {
-                seg.sliceStart = 0.58;
-                seg.sliceEnd = 0.05;
+              if (m2 < 14.0 && m1 > m2 * 1.08) {
+                seg.sliceStart = 0.64;
+                seg.sliceEnd = 0.04;
                 seg.reversedHero = true;
               }
             } catch {}
@@ -6502,25 +6505,25 @@
         const assembledPlan = [];
         const allBaseVideos = baseGenerated.length >= 2 && baseGenerated.every((x) => x.type === "video");
         if (allBaseVideos && baseGenerated.length === 3 && targetSec <= 12) {
-          // 10s (3 clipes de 4s = 4 cortes 100% diferentes):
-          // Corte 1: Produto 3D (1ª metade) -> ZOOM -> Corte 2: Personagem andando/em pé (4s) -> ZOOM -> Corte 3: Personagem jantando/2ª ação (4s) -> ZOOM -> Corte 4: Produto Hero (2ª metade)
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
+          // 10s (3 clipes de 4s = 4 cenas 100% vivas com Zoom em todas as trocas):
+          // Cena 1: Produto em ação 3D no cenário principal (1ª metade) -> ZOOM -> Cena 2: Personagem em movimento (4s) -> ZOOM -> Cena 3: 2º Cenário Cinético Vivo (4s) -> ZOOM -> Cena 4: Produto em ação 3D fechamento (2ª metade / reverso anti-estático)
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.52, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 1.0, cutStyle: "person_walk" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 1.0, cutStyle: "person_dinner" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 1.0, cutStyle: "kinetic_showcase" });
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "hero_close" });
         } else if (allBaseVideos && baseGenerated.length === 3) {
           // 15s (3 clipes de 6s = 6 cortes reais): A1 -> B1 -> C1 -> B2 -> C2 -> A2
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_dinner" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "kinetic_showcase" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "kinetic_showcase" });
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "hero_close" });
         } else if (allBaseVideos && baseGenerated.length === 4 && targetSec >= 18) {
           // 20s/30s (4 clipes de 6s = 8 cortes reais): A1 -> B1 -> C1 -> D1 -> B2 -> C2 -> D2 -> A2
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_dinner" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "kinetic_showcase" });
           assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
@@ -8470,196 +8473,197 @@
       // -----------------------------------------------------------------------
       function getLifestyleScenePrompt(cat, prodDesc, variant = 1) {
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
-        const cleanHumanGuard = "natural human anatomy, realistic expressive face, clean natural five-finger hand, NEVER crossing arms, NEVER one hand grabbing the other wrist, strictly flat natural ambient lighting (zero diagonal light streaks, zero lens flares, zero glowing light bursts), product 100% identical to reference photo in exact elongated/original proportions, dial/face and colors";
-        // MESMO PERSONAGEM CONSISTENTE entre Cena 2 e Cena 3 (só muda o cenário e o enquadramento!)
+        const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic expressive face, natural five-finger hand, soft balanced ambient lighting, product rendered 100% faithful to reference photo in exact original silhouette, proportions, clean dial and authentic colors";
         const sameMaleHero = "charismatic 32-year-old Brazilian man with short dark hair, neatly trimmed short beard, wearing a sharp tailored dark charcoal blazer over a fitted black crew-neck shirt";
         const sameFemaleHero = "charismatic 28-year-old Brazilian woman with warm natural makeup and flowing dark-brown hair";
         const mapV1 = {
-          women_fashion: `SCENE 2 — OUTDOOR WALKING EDITORIAL (MEDIUM-CLOSE THREE-QUARTER FRAME): ${sameFemaleHero} walking gracefully along a bright sunlit Parisian-style boutique avenue wearing ${refItem}, arms swinging naturally at her sides, natural joyful glance, flowing fabric drape and soft natural daylight, ${cleanHumanGuard}.`,
-          toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE FRAME): Happy family scene at a bright sunlit living-room play table with ONE clean natural hand holding and showing ${refItem} prominently in foreground, colorful soft bokeh behind, ${cleanHumanGuard}.`,
-          pet: `SCENE 2 — COZY LIVING ROOM (MEDIUM-CLOSE FRAME): Warm sunlit home living room where a smiling owner presents ${refItem} cleanly in foreground with natural relaxed posture and morning window light behind, ${cleanHumanGuard}.`,
-          vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM-CLOSE FRAME): ${sameMaleHero} standing in a sleek illuminated modern living room wearing ${refItem} with relaxed natural posture (no crossed hands) and soft architectural bokeh behind, ${cleanHumanGuard}.`,
-          watch: `SCENE 2 — WALKING EVENING AVENUE (MEDIUM-CLOSE CHEST-UP FRAME — WATCH STRICTLY ON LEFT WRIST, RIGHT ARM DOWN AT SIDE): ${sameMaleHero}, walking confidently forward along an upscale illuminated evening city avenue with warm softly blurred street bokeh behind. His RIGHT arm hangs relaxed down at his side out of the way (STRICTLY FORBIDDEN for his right hand to touch or grab his left wrist or sleeve). ONLY his LEFT forearm is raised naturally in front of his chest displaying ${refItem} clearly on his LEFT wrist in its exact elongated rectangular silhouette and original dark dial as he glances down toward the watch with a natural relaxed expression, soft realistic evening ambient street lighting with ZERO light flares, ${cleanHumanGuard}.`,
-          sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking outdoors along a sunlit avenue wearing ${refItem}, arms relaxed at his sides, natural confident glance and soft city bokeh behind, ${cleanHumanGuard}.`,
-          audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking outdoors through a modern city plaza wearing ${refItem}, relaxed posture with lively evening city bokeh behind, ${cleanHumanGuard}.`,
-          footwear: `SCENE 2 — URBAN STRIDE (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person striding confidently across a sleek sunlit urban stone avenue wearing ${refItem}, captured mid-step with lively city depth behind, ${cleanHumanGuard}.`,
-          beauty: `SCENE 2 — MORNING VANITY MIRROR (MEDIUM-CLOSE FRAME): ${sameFemaleHero} standing beside a sunlit white Carrara marble mirror holding ${refItem} cleanly in ONE hand near her shoulder with soft natural daylight bokeh behind, ${cleanHumanGuard}.`,
-          tech: `SCENE 2 — MODERN PRO DESK WIDE (MEDIUM-CLOSE FRAME): ${sameMaleHero} seated at a sleek illuminated creator desk holding ${refItem} cleanly in ONE hand with modern studio depth behind, ${cleanHumanGuard}.`,
-          fashion: `SCENE 2 — URBAN STREET WALK (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally along a sunlit architectural street wearing ${refItem}, arms relaxed at his sides, natural fabric movement and soft daylight, ${cleanHumanGuard}.`,
-          home: `SCENE 2 — BRIGHT SUNLIT KITCHEN (MEDIUM-CLOSE FRAME): Real person standing at a bright sunlit modern kitchen counter holding and demonstrating ${refItem} cleanly with natural daylight, ${cleanHumanGuard}.`,
-          universal: `SCENE 2 — MODERN LIFESTYLE MEDIUM-CLOSE (MEDIUM-CLOSE FRAME): ${sameMaleHero} standing in a sleek sunlit architectural space holding ${refItem} prominently in ONE hand toward the camera, ${cleanHumanGuard}.`
+          women_fashion: `SCENE 2 — OUTDOOR WALKING EDITORIAL (MEDIUM-CLOSE THREE-QUARTER FRAME): ${sameFemaleHero} striding briskly along a bright sunlit Parisian-style boutique avenue wearing ${refItem}, arms swinging naturally in motion, warm joyful glance, flowing fabric drape in mid-step and warm golden daylight, ${cleanHumanGuard}.`,
+          toys: `SCENE 2 — LIVING ROOM PLAYTIME IN MOTION (MEDIUM-CLOSE FRAME): Happy family scene at a bright sunlit living-room play table with one natural hand lifting and moving ${refItem} dynamically in mid-action, colorful soft bokeh behind, ${cleanHumanGuard}.`,
+          pet: `SCENE 2 — COZY LIVING ROOM IN MOTION (MEDIUM-CLOSE FRAME): Warm sunlit home living room where a smiling owner moves actively presenting ${refItem} in foreground with bright morning window light behind, ${cleanHumanGuard}.`,
+          vr: `SCENE 2 — STANDING MODERN LOUNGE IN ACTION (MEDIUM-CLOSE FRAME): ${sameMaleHero} standing in a sleek illuminated modern living room wearing ${refItem} mid-turn with dynamic posture and glowing cyan-gold bokeh behind, ${cleanHumanGuard}.`,
+          watch: `SCENE 2 — WALKING EVENING AVENUE IN ACTION (MEDIUM-CLOSE CHEST-UP FRAME): ${sameMaleHero}, striding briskly forward along an upscale illuminated evening city avenue with warm softly blurred moving street bokeh behind. His right hand rests casually tucked inside his jacket pocket. His left forearm is raised naturally in front of his chest wearing ${refItem} clearly on his left wrist as he glances down toward the watch mid-stride, soft realistic evening city lighting, ${cleanHumanGuard}.`,
+          sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE IN ACTION (MEDIUM-CLOSE FRAME): ${sameMaleHero} striding briskly outdoors along a sunlit avenue wearing ${refItem}, mid-turn confident glance and warm city bokeh behind, ${cleanHumanGuard}.`,
+          audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking energetically through a modern city plaza wearing ${refItem}, dynamic posture with lively evening city bokeh behind, ${cleanHumanGuard}.`,
+          footwear: `SCENE 2 — URBAN STRIDE MID-STEP (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person striding powerfully across a sleek sunlit urban stone avenue wearing ${refItem}, captured mid-step in active motion with lively city depth behind, ${cleanHumanGuard}.`,
+          beauty: `SCENE 2 — MORNING VANITY IN MOTION (MEDIUM-CLOSE FRAME): ${sameFemaleHero} beside a sunlit white Carrara marble mirror lifting ${refItem} gracefully in one hand mid-motion with luminous daylight bokeh behind, ${cleanHumanGuard}.`,
+          tech: `SCENE 2 — MODERN PRO DESK IN ACTION (MEDIUM-CLOSE FRAME): ${sameMaleHero} at a sleek illuminated creator desk lifting and angling ${refItem} dynamically in one hand with modern studio depth behind, ${cleanHumanGuard}.`,
+          fashion: `SCENE 2 — URBAN STREET WALK IN ACTION (MEDIUM-CLOSE FRAME): ${sameMaleHero} striding briskly along a sunlit architectural street wearing ${refItem}, dynamic stride, flowing fabric movement and warm daylight, ${cleanHumanGuard}.`,
+          home: `SCENE 2 — BRIGHT SUNLIT KITCHEN IN ACTION (MEDIUM-CLOSE FRAME): Real person at a bright sunlit modern kitchen counter actively lifting and demonstrating ${refItem} in practical motion, ${cleanHumanGuard}.`,
+          universal: `SCENE 2 — MODERN LIFESTYLE IN ACTION (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking forward in a sleek sunlit architectural space lifting and presenting ${refItem} prominently in one hand toward the camera, ${cleanHumanGuard}.`
         };
-        const mapV2 = {
-          women_fashion: `SCENE 3 — CLOSE-UP FABRIC & FIT DETAIL AT CAFE TERRACE (PRODUCT LARGE ~30% OF FRAME, SAME WOMAN): Tight editorial close-up of ${sameFemaleHero} seated at a sunlit boutique terrace cafe showing the exact fabric drape, texture and tailored cut of ${refItem} large and sharp in soft natural daylight (no crossed hands), ${cleanHumanGuard}.`,
-          toys: `SCENE 3 — TIGHT HANDS-ON CLOSE-UP (PRODUCT LARGE ~35% OF FRAME): Crisp tight close-up of ONE clean natural hand demonstrating ${refItem} large and sharp on a sunlit wooden table with cheerful soft bokeh behind, ${cleanHumanGuard}.`,
-          pet: `SCENE 3 — TIGHT PATIO TEXTURE CLOSE-UP (PRODUCT LARGE ~35% OF FRAME): Crisp close-up of ONE clean hand showcasing the soft durable texture of ${refItem} large and sharp on a sunlit backyard patio, ${cleanHumanGuard}.`,
-          vr: `SCENE 3 — TIGHT CLOSE-UP IN MODERN LOUNGE (PRODUCT LARGE ~35% OF FRAME): Tight commercial close-up of ${sameMaleHero} wearing ${refItem} large and sharp in foreground inside a sleek dark evening lounge with soft architectural bokeh behind, ${cleanHumanGuard}.`,
-          watch: `SCENE 3 — TIGHT CINEMATIC CLOSE-UP OF LEFT WRIST IN CANDLELIT EVENING LOUNGE (PRODUCT FILLING ~30% OF FRAME, ONLY ONE ARM VISIBLE — ZERO SECOND HAND, ZERO WINE GLASSES): Tight luxury commercial close-up focused strictly on the exact same man's LEFT forearm and LEFT wrist wearing a tailored dark charcoal blazer sleeve and black cuff inside an upscale dimly-lit fine-dining lounge with warm softly blurred candlelight bokeh behind. ONLY his LEFT wrist and relaxed open left hand appear in frame (STRICTLY ZERO second hand, ZERO hands grabbing wrists, ZERO wine glasses). ${refItem} sits LARGE, RAZOR-SHARP and dominant (~30% of the vertical frame) on his LEFT wrist, preserving 100% of its exact elongated rectangular case shape, side buttons, metallic links and clean dark dial (strictly NEVER square, NEVER round, NEVER red/yellow invented dial, zero light beams or flares), ${cleanHumanGuard}.`,
-          sunglasses: `SCENE 3 — TIGHT CLOSE-UP AT ROOFTOP LOUNGE (PRODUCT LARGE ~30% OF FRAME, SAME MAN): Tight commercial close-up of ${sameMaleHero} wearing ${refItem} large and sharp in soft natural golden-hour daylight on a rooftop terrace (no hands blocking face), ${cleanHumanGuard}.`,
-          audio: `SCENE 3 — TIGHT STUDIO CLOSE-UP (PRODUCT LARGE ~30% OF FRAME, SAME MAN): Tight close-up of ${sameMaleHero} in a warm-lit studio wearing ${refItem} large and sharp with soft amber bokeh behind (no crossed hands), ${cleanHumanGuard}.`,
-          footwear: `SCENE 3 — TIGHT LOW-ANGLE FOOTWEAR CLOSE-UP (PRODUCT LARGE ~35% OF FRAME): Crisp tight low-angle commercial close-up of ${refItem} worn on foot stepping onto architectural dark stone stairs, large and razor-sharp in natural light, ${cleanHumanGuard}.`,
-          beauty: `SCENE 3 — TIGHT APPLICATION CLOSE-UP (PRODUCT LARGE ~35% OF FRAME, SAME WOMAN): Tight commercial close-up of ONE elegant hand holding ${refItem} large and razor-sharp beside bright Carrara marble and calm water bokeh, ${cleanHumanGuard}.`,
-          tech: `SCENE 3 — TIGHT HANDS-ON DESK CLOSE-UP (PRODUCT LARGE ~35% OF FRAME): Tight commercial close-up of ONE clean hand operating ${refItem} large and sharp on a dark walnut desk with soft natural studio bokeh behind, ${cleanHumanGuard}.`,
-          fashion: `SCENE 3 — TIGHT EDITORIAL DETAIL CLOSE-UP (PRODUCT LARGE ~30% OF FRAME, SAME MAN): Tight editorial close-up of ${sameMaleHero} on a sunlit modern terrace showcasing the exact collar, stitching and fabric of ${refItem} large and sharp, ${cleanHumanGuard}.`,
-          home: `SCENE 3 — TIGHT PRACTICAL CLOSE-UP (PRODUCT LARGE ~35% OF FRAME): Crisp tight close-up of ONE clean hand using ${refItem} large and sharp on a warm sunlit oak tabletop, ${cleanHumanGuard}.`,
-          universal: `SCENE 3 — TIGHT HAND-HELD CLOSE-UP IN LOUNGE (PRODUCT LARGE ~35% OF FRAME, ONLY ONE HAND): Tight luxury close-up of ONE clean natural hand holding ${refItem} large and razor-sharp in foreground over dark marble with warm softly blurred candlelit lounge bokeh behind, ${cleanHumanGuard}.`
-        };
-        const chosenMap = variant === 2 ? mapV2 : mapV1;
-        return chosenMap[cat] || chosenMap.universal;
+        return mapV1[cat] || mapV1.universal;
+      }
+
+      function getKineticSecondWorldPrompt(cat, prodDesc, macroHint, nicheId) {
+        const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
+        const macroClause = macroHint ? ` showcasing crisp ${macroHint}` : "";
+        if (cat === "women_fashion" || cat === "fashion" || nicheId === "moda_feminina") {
+          return `SCENE 3 — SECOND CINEMATIC WORLD (LUMINOUS SUNLIT ARCHITECTURE IN MOTION): Editorial high-fashion hero showcase of ${refItem}${macroClause} displayed prominently in dynamic three-quarter perspective inside a sunlit travertine-and-glass gallery with drifting golden sunbeams, airy wind-swept fabric motion and luminous floating bokeh spheres behind, centered cleanly in the upper-center safe zone.`;
+        }
+        if (nicheId === "brinquedos" || cat === "toys") {
+          return `SCENE 3 — SECOND CINEMATIC WORLD (FLOATING PLAYFUL ENERGY STAGE): ${refItem}${macroClause} floating weightlessly in mid-air at a lively diagonal 3D tilt inside a vibrant sunlit pastel studio burst with floating colorful bokeh spheres, sparkling light ribbons and dynamic energy depth behind, centered in the upper-center safe zone.`;
+        }
+        if (nicheId === "pet" || cat === "pet") {
+          return `SCENE 3 — SECOND CINEMATIC WORLD (BRIGHT SUNLIT GARDEN PATIO): ${refItem}${macroClause} showcased dynamically in a bright golden-hour garden terrace with dancing sunlight rays, drifting warm bokeh and lively airy depth behind, centered in the upper-center safe zone.`;
+        }
+        if (nicheId === "beleza" || cat === "beauty" || nicheId === "casa" || cat === "home") {
+          return `SCENE 3 — SECOND CINEMATIC WORLD (FLOATING CRYSTAL WATER & SUNBEAMS): ${refItem}${macroClause} levitating weightlessly in mid-air at a graceful dynamic diagonal angle above shimmering crystal water ripples and polished Carrara stone, surrounded by rising sunlit water droplets, caustics and luminous golden bokeh behind, centered in the upper-center safe zone.`;
+        }
+        // Relógios, tênis, perfumes, tech, óculos, universal -> 2º UNIVERSO 100% DIFERENTE (ESPELHO DE ÁGUA NEGRA + FITAS DE LUZ + LEVITAÇÃO LIVRE!)
+        return `SCENE 3 — SECOND CINEMATIC WORLD (FLOATING OVER BLACK MIRROR WATER & GOLDEN LIGHT RIBBONS — COMPLETELY DIFFERENT FROM VOLCANIC ROCK): ${refItem}${macroClause} LEVITATING WEIGHTLESSLY IN MID-AIR at a bold dynamic 30-degree diagonal tilt above glossy black mirror water with glowing concentric water ripples, suspended shimmering droplets, swirling golden-amber volumetric light ribbons and deep f/1.4 luxury bokeh rushing behind, product large (~55% of frame) and razor-sharp in the upper-center safe zone.`;
       }
 
       function buildAdaptiveClipMotionPrompt(role, cat, descRaw, macroRaw, nProf) {
+        // IMPORTANTE: 100% AFIRMATIVO (Veo 3.1 Lite lê tudo como comando positivo).
+        // MOVIMENTO LIVRE E INTENSO EM TODAS AS CENAS — TANTO NO PRODUTO QUANTO NO CENÁRIO!
         const refItem = descRaw ? `"${descRaw}"` : "the exact product";
         const fidelity = descRaw
-          ? `ABSOLUTE PRODUCT FIDELITY LOCK: keep the exact original silhouette, elongated/true geometry, clean bezel and clean dial/face, finish and colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} 100% unchanged. Strictly preserve exact rectangular/original aspect ratio (NEVER turn rectangular into square or round), NEVER hallucinate scrambled microtext or gibberish lettering on top/bottom bezel, zero invented brand logos, zero morphing, zero added stands or clips.`
-          : `ABSOLUTE PRODUCT FIDELITY LOCK: keep the exact original product shape, aspect ratio, clean bezel/face, materials and colors 100% unchanged. Never morph geometry, NEVER invent scrambled microtext or distorted lettering, zero added stands or clips.`;
+          ? `Keep the exact original silhouette, proportions, clean surface/dial and authentic colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} completely faithful in every frame.`
+          : `Keep the exact original silhouette, proportions, clean details and authentic colors completely faithful in every frame.`;
 
         if (role === "person_action_1" || role === "person_action") {
           const walkMotionByCat = {
-            watch: `Continuous realistic 4-second commercial lifestyle film from frame 1 to final frame: the Brazilian man walks smoothly forward along the evening avenue with his RIGHT arm staying completely relaxed down at his side (STRICTLY NEVER crossing arms, NEVER raising the right hand to touch the left wrist). Only his raised LEFT forearm moves naturally with his stride while wearing ${refItem} strictly on his LEFT wrist; he blinks naturally and glances calmly down at his watch with a confident relaxed expression as the illuminated avenue bokeh moves smoothly behind. STRICTLY FLAT NATURAL AMBIENT LIGHTING ONLY — ZERO diagonal light streaks, ZERO golden flash beams, ZERO lens flares, ZERO glowing watch screen.`,
-            women_fashion: `Continuous realistic 4-second fashion editorial film from frame 1 to final frame: the Brazilian model walks gracefully forward along the sunlit boutique avenue with arms relaxed naturally, lifelike flowing fabric drape, gentle hair movement and warm natural glance while soft daylight avenue bokeh glides behind. Natural realistic lighting, zero artificial flashes.`,
-            fashion: `Continuous realistic 4-second editorial lifestyle film from frame 1 to final frame: the stylish person strides smoothly forward along the sunlit urban street with arms relaxed naturally and confident expression, showing lifelike garment drape and movement of ${refItem} while camera tracks smoothly. Natural realistic lighting, zero artificial flares.`,
-            footwear: `Continuous realistic 4-second sportswear commercial film from frame 1 to final frame: dynamic low tracking camera glides alongside the person striding energetically forward across the sunlit urban walkway wearing ${refItem}, capturing natural sole flex and brisk movement. Natural daylight, zero artificial flares.`,
-            sunglasses: `Continuous realistic 4-second lifestyle film from frame 1 to final frame: the stylish person walks confidently along the sunlit avenue wearing ${refItem} with arms relaxed at their sides, turning their head smoothly with natural smile as the city avenue bokeh moves behind. Natural daylight only, zero lens flare bursts.`,
-            beauty: `Continuous realistic 4-second luxury beauty film from frame 1 to final frame: the elegant woman stands by the sunlit mirror, smoothly lifting ${refItem} in ONE clean hand with natural expressive poise while soft daylight bokeh moves gently behind. Natural lighting only, zero artificial light streaks.`,
-            vr: `Continuous realistic 4-second tech lifestyle film from frame 1 to final frame: the stylish creator stands in the modern lounge wearing ${refItem}, turning their head smoothly with relaxed posture as soft room bokeh shifts behind. Natural lighting only.`,
-            audio: `Continuous realistic 4-second lifestyle film from frame 1 to final frame: the stylish creator walks smoothly through the city plaza wearing ${refItem}, nodding naturally to the rhythm with relaxed shoulders. Natural lighting only.`,
-            tech: `Continuous realistic 4-second hands-on commercial film from frame 1 to final frame: the creator smoothly lifts and angles ${refItem} in ONE clean hand over the modern desk with natural posture. Natural studio lighting only, zero light bursts.`,
-            toys: `Continuous realistic 4-second joyful commercial film from frame 1 to final frame: ONE clean natural hand smoothly moves and showcases ${refItem} on the bright sunlit table with cheerful lively energy. Natural lighting only.`,
-            pet: `Continuous realistic 4-second heartwarming commercial film from frame 1 to final frame: the smiling owner smoothly presents ${refItem} in warm natural morning light with gentle home depth movement. Natural lighting only.`,
-            home: `Continuous realistic 4-second practical commercial film from frame 1 to final frame: the person smoothly operates ${refItem} at the bright sunlit kitchen counter with fluid natural movement. Natural lighting only.`,
-            universal: `Continuous realistic 4-second commercial lifestyle film from frame 1 to final frame: the charismatic person walks gently forward holding ${refItem} cleanly in ONE hand with natural relaxed expression while the modern architectural background moves smoothly. Natural ambient lighting only, zero light bursts.`
+            watch: `High-energy 4-second commercial tracking film: the charismatic Brazilian man strides briskly forward along the glowing evening avenue with his right hand tucked casually in his blazer pocket while he swings and lifts his left forearm smoothly upward across frame, turning his left wrist dynamically toward the camera to display ${refItem} as he glances down with confident energy; meanwhile the cinema camera dollies rapidly backward ahead of his stride as glowing city street lights, car bokeh and reflections stream swiftly past behind.`,
+            women_fashion: `High-energy 4-second fashion editorial tracking film: the Brazilian model strides briskly forward along the sunlit boutique avenue and turns gracefully mid-walk so the fabric of ${refItem} billows and flows vividly with every step while her hair sways and the camera glides dynamically alongside as sunlit avenue bokeh streams past behind.`,
+            fashion: `High-energy 4-second editorial lifestyle tracking film: the stylish person strides forward along the sunlit architectural street turning smoothly mid-stride to showcase the lively drape and movement of ${refItem} while the camera tracks swiftly alongside and urban daylight bokeh rushes past behind.`,
+            footwear: `High-energy 4-second sportswear tracking film: a fast low-angle cinema camera rushes alongside the person striding powerfully forward across the sunlit stone walkway wearing ${refItem}, capturing dynamic foot lift, energetic sole flex and swift street parallax streaming behind.`,
+            sunglasses: `High-energy 4-second lifestyle tracking film: the stylish person strides briskly along the sunlit avenue wearing ${refItem}, turning their head smoothly with confident charisma as the camera tracks dynamically and golden-hour city bokeh rushes behind.`,
+            beauty: `High-energy 4-second sensory beauty film: the elegant woman lifts and glides ${refItem} smoothly upward in one graceful hand while turning slightly toward the golden window light as shimmering light bokeh and sparkling air particles dance rapidly behind.`,
+            vr: `High-energy 4-second tech lifestyle film: the stylish creator turns energetically in the illuminated modern lounge wearing ${refItem} while the cinema camera sweeps rapidly in a curved arc and glowing room lights streak dynamically behind.`,
+            audio: `High-energy 4-second creator lifestyle tracking film: the stylish creator strides forward through the evening city plaza wearing ${refItem}, grooving actively to the beat while the camera glides swiftly ahead and city lights stream past behind.`,
+            tech: `High-energy 4-second hands-on commercial film: the creator lifts, tilts and flips ${refItem} smoothly in one hand above the modern desk while the camera sweeps rapidly around it and crisp studio highlights glide across the desk behind.`,
+            toys: `High-energy 4-second joyful commercial film: one energetic hand lifts, tilts and plays dynamically with ${refItem} across the sunlit play table while the camera pushes briskly closer and colorful bokeh sparkles actively behind.`,
+            pet: `High-energy 4-second heartwarming commercial film: the smiling owner moves cheerfully presenting and tilting ${refItem} in bright morning sunbeams while the camera tracks smoothly forward through the lively sunlit room.`,
+            home: `High-energy 4-second practical commercial film: the person moves smoothly across the bright sunlit kitchen counter actively lifting and operating ${refItem} while the camera glides briskly sideways with clean depth parallax.`,
+            universal: `High-energy 4-second commercial lifestyle tracking film: the charismatic person strides forward lifting, tilting and turning ${refItem} smoothly in one hand toward the camera while the camera tracks dynamically and the modern architectural bokeh streams past behind.`
           };
           const chosen = walkMotionByCat[cat] || walkMotionByCat.universal;
-          return `${chosen} ${fidelity} Natural human physics, zero crossed arms, zero pauses, zero frozen frames, strictly silent 9:16 video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `${chosen} ${fidelity} Continuous lively 30fps commercial cinematography, active motion in both subject and background, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
-        if (role === "person_action_2") {
-          const secondActionByCat = {
-            watch: `Continuous realistic 4-second tight wrist close-up film from frame 1 to final frame: tight macro-lifestyle close-up showing ONLY the man's LEFT forearm and LEFT wrist (tailored dark charcoal blazer sleeve) inside the warm candlelit evening lounge — STRICTLY NO second hand entering frame, NO fingers touching the watch, NO wine glasses. With relaxed natural fingers (never clenched claw), he smoothly rotates his LEFT wrist 25 degrees toward the camera so ${refItem} stays LARGE, RAZOR-SHARP and 100% true to its elongated rectangular case shape and original dark dial while warm candlelit bokeh drifts softly behind. STRICTLY SUBTLE NATURAL AMBIENT ROOM LIGHTING ONLY — ZERO diagonal light streaks, ZERO golden light bursts, ZERO glowing watch face, ZERO anamorphic flares.`,
-            women_fashion: `Continuous realistic 4-second boutique close-up film from frame 1 to final frame: tight editorial close-up of the woman seated at the sunlit cafe terrace gently turning her shoulders so the natural fabric texture and tailored fit of ${refItem} move gracefully in soft daylight (zero crossed hands, zero artificial flares).`,
-            fashion: `Continuous realistic 4-second editorial close-up film from frame 1 to final frame: tight close-up on the sunlit rooftop terrace as the stylish person turns gently and a soft natural breeze moves the fabric of ${refItem} while warm sky bokeh shifts smoothly behind (zero artificial flares).`,
-            footwear: `Continuous realistic 4-second athletic close-up film from frame 1 to final frame: tight low tracking close-up as the foot wearing ${refItem} steps smoothly onto the architectural stone stair, showcasing exact sole and upper material fidelity in natural lighting.`,
-            sunglasses: `Continuous realistic 4-second lifestyle close-up film from frame 1 to final frame: tight close-up at the sunny rooftop lounge as the stylish person gently turns their head wearing ${refItem} with natural relaxed expression (no hands blocking frame, zero lens flare bursts).`,
-            beauty: `Continuous realistic 4-second sensory beauty close-up film from frame 1 to final frame: tight close-up of ONE clean hand smoothly tilting ${refItem} beside sunlit Carrara marble as soft natural water bokeh shifts gently behind (zero artificial light bursts).`,
-            vr: `Continuous realistic 4-second immersive tech close-up film from frame 1 to final frame: tight close-up in the modern dark lounge as the creator smoothly turns their head wearing ${refItem} while soft ambient room bokeh moves behind.`,
-            audio: `Continuous realistic 4-second studio close-up film from frame 1 to final frame: tight close-up in the warm-lit studio as the creator wears ${refItem} and nods subtly to the beat with soft amber bokeh behind (no hands blocking product).`,
-            tech: `Continuous realistic 4-second hands-on close-up film from frame 1 to final frame: tight close-up of ONE clean hand smoothly tilting and operating ${refItem} on the dark walnut desk in soft realistic studio light (zero light bursts).`,
-            toys: `Continuous realistic 4-second joyful close-up film from frame 1 to final frame: tight close-up of ONE clean hand actively demonstrating ${refItem} on the bright sunlit table with soft colorful bokeh moving behind.`,
-            pet: `Continuous realistic 4-second cozy close-up film from frame 1 to final frame: tight close-up of ONE clean hand smoothly showing the soft durable texture of ${refItem} in warm natural patio daylight.`,
-            home: `Continuous realistic 4-second practical close-up film from frame 1 to final frame: tight close-up of ONE clean hand smoothly demonstrating ${refItem} on the sunlit oak table in natural daylight.`,
-            universal: `Continuous realistic 4-second close-up lifestyle film from frame 1 to final frame: tight close-up of ONE clean natural hand smoothly rotating ${refItem} toward the camera over dark marble with warm candlelit lounge bokeh drifting softly behind (strictly natural lighting, zero light bursts).`
-          };
-          const chosen = secondActionByCat[cat] || secondActionByCat.universal;
-          return `${chosen} ${fidelity} Natural human physics, single-hand clean framing, zero pauses, zero frozen frames, strictly silent 9:16 video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        if (role === "product_kinetic_2" || role === "person_action_2") {
+          const isClothing = cat === "women_fashion" || cat === "fashion";
+          const isGentleCat = cat === "toys" || cat === "pet" || cat === "home" || cat === "beauty" || (nProf && nProf.pacing === "gentle");
+          if (isClothing) {
+            return `High-energy 4-second dynamic fashion film: a sweeping FPV cinema camera curves swiftly around ${refItem} from low angle to close hero view while a brisk breeze sends graceful rippling waves through the fabric and golden sunbeams, floating dust motes and architectural bokeh sweep vividly across the entire background. ${fidelity} Continuous lively 30fps motion across both garment and environment, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          }
+          if (isGentleCat) {
+            return `High-energy 4-second kinetic luxury product film: ${refItem} levitates smoothly upward in mid-air, tilting and gliding diagonally forward with a playful graceful twist while a sweeping cinema camera dives in a curved arc around it; shimmering water ripples expand below, sparkling sunlit droplets rise rapidly upward, and glowing bokeh streams across the entire scene. ${fidelity} Continuous lively 30fps motion across both product and background, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          }
+          // Relógios, tênis, perfumes, tech, óculos, universal -> MOVIMENTO LIVRE E OUSADO (LEVITAÇÃO + INCLINAÇÃO + VIRADA + MERGULHO FPV + ÁGUA/LUZ VIVA!)
+          return `High-energy 4-second blockbuster kinetic product film: ${refItem} levitates boldly in mid-air above the glossy black mirror water, gliding smoothly forward while banking, tilting diagonally and turning fluidly from sculpted side angle to commanding hero front as a fast FPV cinema camera swoops in a sweeping curved dive around it; below and behind, glowing concentric water ripples surge outward, sparkling droplets rise upward and golden volumetric light ribbons sweep dynamically across the entire background. ${fidelity} Continuous lively 30fps motion across both product and environment, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
-        // role === "product_hero" or "product_showcase" -> adapted to product category!
+        // role === "product_hero" or "product_showcase" -> MOVIMENTO LIVRE NO PRODUTO + CENÁRIO DESDE O 1º QUADRO!
         const isClothing = cat === "women_fashion" || cat === "fashion";
         const isGentleCat = cat === "toys" || cat === "pet" || cat === "home" || cat === "beauty" || (nProf && nProf.pacing === "gentle");
 
         if (isClothing) {
-          return `Continuous 4-second high-fashion commercial product film at CONSTANT UNINTERRUPTED SPEED from frame 1 through the very last frame (NO stiff 180-degree spin, NO slowing down or stopping): silky fluid cinema camera glides continuously in a sweeping 3D arc around ${refItem} while a gentle natural breeze creates nonstop lifelike fabric sway and warm sunlit rays and airy bokeh shimmer continuously across the scene. ${fidelity} Zero static moments, strictly silent 9:16 commercial footage.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `High-energy 4-second editorial commercial product film: a smooth dynamic cinema camera glides swiftly in a sweeping curved arc around ${refItem} while a lively natural breeze creates continuous flowing waves across the fabric and warm golden sunbeams, drifting bokeh and atmospheric shimmer stream vividly across the background throughout all 4 seconds. ${fidelity} Continuous lively 30fps motion across both garment and background, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
         if (isGentleCat) {
-          return `Continuous 4-second luxury commercial product film at CONSTANT UNINTERRUPTED SPEED from frame 1 through the very last frame (NEVER slowing down or stopping before frame 120): silky dynamic 3D cinema camera glides continuously around and closer toward ${refItem} as traveling specular highlights sweep across its authentic texture and the bright sunlit environment moves vividly without stopping. ${fidelity} Zero static moments, strictly silent 9:16 commercial footage.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `High-energy 4-second dynamic commercial product film: ${refItem} floats gently upward and tilts gracefully through the air while a sweeping 3D cinema camera orbits and dives smoothly closer; traveling sunlight glints race across its surface while luminous floating bokeh, sparkling light beams and airy atmosphere surge continuously across the background throughout all 4 seconds. ${fidelity} Continuous lively 30fps motion across both product and background, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
-        // Watches, sneakers, perfumes, electronics, sunglasses, accessories, universal -> CONSTANT-SPEED nonstop 3D orbit from 0.0s to 4.0s!
-        return `Continuous high-impact 4-second flagship 3D commercial product film at CONSTANT STEADY SPEED from 0.0s through the very last frame at 4.0s (CRITICAL: NEVER brake, NEVER settle, NEVER stop rotating at 2 seconds — keep rotating continuously all the way to the final frame!): ${refItem} floats and performs one uninterrupted smooth steady 3D orbital turntable rotation across all 4 full seconds with subtle realistic metallic sheen (keep top/bottom bezel edges and dial face ultra-clean exactly like the reference photo, NEVER hallucinate scrambled microtext or distorted lettering) while the entire background environment stays intensely alive with dynamic lighting beams, drifting atmospheric haze/sparks/reflections matching the scene and strong 3D camera parallax throughout every single frame. ${fidelity} Zero pauses, zero frozen frames, strictly silent 9:16 commercial footage.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        // Relógios, tênis, perfumes, eletrônicos, óculos, acessórios, universal -> LEVITAÇÃO + INCLINAÇÃO + VIRADA + VOO DE CÂMERA + CENÁRIO EXPLODINDO EM MOVIMENTO!
+        return `High-energy 4-second blockbuster kinetic 3D commercial film: ${refItem} levitates dynamically in mid-air — rising smoothly, tilting at a heroic diagonal angle, turning fluidly across its sculpted profile and gliding toward the camera in continuous weightless motion — while an energetic FPV cinema camera sweeps in a dramatic curved 3D orbit around it; across the entire living background, glowing golden sparks stream upward, dramatic light beams sweep rapidly and deep atmospheric haze swirls with strong 3D parallax throughout all 4 seconds. ${fidelity} Continuous lively 30fps motion across both product and environment, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
       }
 
       function buildMultiWorldScenePrompt(cutIdx, selectedModelBase, cat, prodDesc, macroHint, anglesCount, sceneRole = "") {
         const nicheProf = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
         const nicheId = nicheProf ? nicheProf.id : "universal";
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
+        const isClothing = cat === "women_fashion" || cat === "fashion" || nicheId === "moda_feminina";
         const refLock =
-          `ABSOLUTE PRODUCT FIDELITY LOCK (ZERO HALLUCINATIONS): Render ${refItem} 100% IDENTICAL to the reference photo — preserve exact elongated/original case silhouette, exact aspect ratio (STRICTLY NEVER turn rectangular into square or round), exact clean dark dial/face, exact finish and colors. Keep top and bottom bezel edges crisp and clean with ZERO scrambled microtext, ZERO distorted lettering, ZERO invented brand names, ZERO transparent plastic display stands, ZERO floating camera clips or rigs, and ZERO diagonal light streaks or glowing bursts.`;
-        const multiAngleNote = anglesCount >= 2
-          ? "Honor the exact camera perspective of the FIRST reference image for this cut (rotating cleanly across front, left side, right/180-degree side and top views across cuts) while preserving 100% exact colors, dial/face and materials from the companion frontal reference — grounded natural contact shadow, never pasted-on or flat. "
-          : "Keep the exact product from the reference image clearly recognizable in dynamic 3D perspective with grounded contact shadow. ";
+          `PRODUCT FIDELITY LOCK: Render ${refItem} 100% faithful to the reference photo — preserve exact original silhouette, true aspect ratio, crisp clean edges, exact clean dial/face, authentic finish and colors. Clean standalone presentation without plastic stands, camera clips, or invented brand logos.`;
+        const isFloatingCut = !isClothing && (sceneRole === "product_hero" || sceneRole === "product_kinetic_2" || sceneRole === "product_showcase");
+        const multiAngleNote = isFloatingCut
+          ? "Render the exact product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at a dynamic 3D tilt (with generous open air space beneath it so it is visibly levitating, NOT touching or glued to any pedestal) while preserving 100% exact colors, dial/face and materials from the reference images. "
+          : (anglesCount >= 2
+            ? "Honor the exact camera perspective of the FIRST reference image for this cut while preserving 100% exact colors, dial/face and materials from the companion frontal reference in natural 3D depth. "
+            : "Keep the exact product from the reference image clearly recognizable in dynamic 3D perspective. ");
         const macroClause = macroHint ? ` Highlight real craftsmanship detail: ${macroHint}.` : "";
-        const fullBleed = "Vertical 9:16 edge-to-edge full-bleed flagship commercial photograph (strictly 9:16 vertical, zero white bars, zero black bars, zero borders, zero text, zero watermarks, zero filming gear), crystal-clear sharp focus and true-to-life colors.";
+        const fullBleed = "Vertical 9:16 edge-to-edge full-bleed flagship commercial photograph (strictly 9:16 vertical, crystal-clear sharp focus and true-to-life colors).";
         const lifeShot = getLifestyleScenePrompt(cat, prodDesc, 1);
-        const lifeShot2 = getLifestyleScenePrompt(cat, prodDesc, 2);
+        const kineticWorld2 = getKineticSecondWorldPrompt(cat, prodDesc, macroHint, nicheId);
 
         const isManualScen = typeof window.NEXORA_IS_MANUAL_SCENARIO === "function" && window.NEXORA_IS_MANUAL_SCENARIO();
         const scenMeta = typeof window.__NEXORA_GET_SELECTED_VIDEO_MODEL__ === "function" ? window.__NEXORA_GET_SELECTED_VIDEO_MODEL__() : null;
         let worlds;
         if (isManualScen && scenMeta) {
-          const sSurf = scenMeta.surface || "a refined commercial display pedestal";
+          const sSurf = scenMeta.surface || "a dramatic commercial stage";
           const sLight = scenMeta.lighting || "balanced commercial studio lighting";
           const sGenre = scenMeta.genre || "flagship commercial";
           worlds = [
-            `Ultra-sharp vertical 9:16 ${sGenre} hero shot of ${refItem} clearly recognizable in front-right 25-degree three-quarter view resting naturally on ${sSurf} (${sLight}), crisp grounded shadow, zero plastic stand, generous clean framing in the upper-center safe zone.`,
+            isClothing
+              ? `Ultra-sharp vertical 9:16 ${sGenre} hero shot of ${refItem} in dynamic front-right three-quarter view framed by ${sSurf} (${sLight}), flowing fabric ready for motion, generous clean framing in the upper-center safe zone.`
+              : `Ultra-sharp vertical 9:16 ${sGenre} kinetic hero shot of ${refItem} LEVITATING WEIGHTLESSLY IN MID-AIR at a heroic front-right 25-degree diagonal 3D tilt floating cleanly above ${sSurf} (${sLight}), with open atmospheric space and swirling glowing particles/light beams beneath and behind, generous clean framing in the upper-center safe zone.`,
             `Extreme 100mm cinema macro photograph focusing closely on the authentic front texture, precision edges and ${macroHint || "real craftsmanship"} of ${refItem} matching the exact same universe (${sSurf}, ${sLight}) with clean gliding reflections and shallow bokeh.`,
             `${lifeShot}`,
-            `High-impact ${sGenre} commercial showcase of ${refItem} positioned clearly in front-left 30-degree three-quarter view (front face and exact geometry 100% faithful) on ${sSurf} under ${sLight} with rich living depth behind.`,
-            `Dramatic elevated 40-degree commercial photograph looking down onto ${refItem} resting directly on ${sSurf} (zero clear plastic support or display ring), clearly preserving its exact original proportions and markings under ${sLight}.`,
-            `Iconic symmetrical dead-center FRONT-FACING (0 degrees) ${sGenre} finale with ${refItem} facing straight at the camera on ${sSurf} with generous clean breathing margin around all edges, positioned in the upper 62% safe zone (clean space below for captions), subtle balanced rim light without harsh white glow.`
+            `${kineticWorld2}`,
+            `Dramatic elevated 40-degree commercial photograph of ${refItem} floating dynamically above ${sSurf}, clearly preserving its exact original proportions and markings under ${sLight}.`,
+            `Iconic symmetrical dead-center FRONT-FACING ${sGenre} finale with ${refItem} levitating cleanly in the upper 62% safe zone above ${sSurf} with generous breathing margin and balanced rim light.`
           ];
         } else if (nicheId === "moda_feminina") {
           worlds = [
-            `Bright airy high-fashion boutique commercial hero shot showcasing ${refItem} facing front three-quarter in a sunlit minimalist Parisian cream-and-travertine studio with soft golden window sunbeams and delicate floating light bokeh, centered cleanly in the upper-center safe zone.`,
+            `Bright airy high-fashion boutique commercial hero shot showcasing ${refItem} facing front three-quarter in a sunlit minimalist Parisian cream-and-travertine studio with soft golden window sunbeams, airy breeze-ready fabric drape and delicate floating light bokeh, centered cleanly in the upper-center safe zone.`,
             `Ultra-clean 100mm editorial macro photograph focusing closely on the authentic fabric weave, stitching, drape and ${macroHint || "fine boutique craftsmanship"} of ${refItem} bathed in soft warm natural daylight with bright creamy bokeh behind.`,
             `${lifeShot}`,
-            `Luminous minimalist architectural gallery showcase presenting ${refItem} in natural golden afternoon light beside soft sculpted travertine stone and subtle warm mirror depth, graceful feminine boutique atmosphere.`,
+            `${kineticWorld2}`,
             `Elevated 40-degree sunlit editorial overview of ${refItem} neatly styled on a bright warm cream linen surface with dappled window leaf shadows and gentle daylight shimmer.`,
-            `Iconic symmetrical FRONT-FACING (0 degrees) editorial boutique finale with ${refItem} centered cleanly in the upper 60% safe zone (ample clean space below for captions), softly backlit by warm golden sunlit studio glow.`
+            `Iconic symmetrical FRONT-FACING editorial boutique finale with ${refItem} centered cleanly in the upper 60% safe zone, softly backlit by warm golden sunlit studio glow.`
           ];
         } else if (nicheId === "brinquedos") {
           worlds = [
-            `Vibrant cheerful sunlit commercial hero shot of ${refItem} facing front three-quarter on a bright clean modern playroom table bathed in happy natural daylight with colorful soft pastel bokeh spheres and joyful floating sparkle highlights behind, centered in the upper-center safe zone.`,
+            `Vibrant cheerful sunlit commercial hero shot of ${refItem} LEVITATING IN MID-AIR at a lively playful diagonal 3D tilt inside a bright modern playroom bathed in happy natural daylight with colorful floating pastel bokeh spheres and joyful sparkling highlights around and below it, centered in the upper-center safe zone.`,
             `Crisp bright 100mm macro close-up highlighting the playful colors, smooth safe edges and ${macroHint || "fun tactile details"} of ${refItem} under bright cheerful daylight with colorful soft background bokeh.`,
             `${lifeShot}`,
-            `Fun vibrant commercial studio showcase of ${refItem} angled boldly front three-quarter on a clean light pastel-and-wood stage surrounded by cheerful sunlit color bokeh and lively joyful energy (zero dark or scary tones).`,
-            `Elevated 40-degree cheerful overhead commercial view of ${refItem} on a bright sunlit wooden play tabletop with clean colorful out-of-focus playroom depth behind.`,
-            `Iconic symmetrical FRONT-FACING (0 degrees) cheerful hero finale of ${refItem} centered cleanly in the upper 60% safe zone against a bright sunny vibrant commercial backdrop with joyful glowing bokeh.`
+            `${kineticWorld2}`,
+            `Elevated 40-degree cheerful overhead commercial view of ${refItem} floating brightly above a sunlit wooden play stage with colorful bokeh behind.`,
+            `Iconic symmetrical FRONT-FACING cheerful hero finale of ${refItem} floating cleanly in the upper 60% safe zone against a bright sunny vibrant commercial backdrop.`
           ];
         } else if (nicheId === "pet") {
           worlds = [
-            `Warm heartwarming sunlit home commercial hero shot of ${refItem} facing front three-quarter on a cozy light natural wood floor beside a soft cream rug with gentle golden morning window sunlight and soft living-room bokeh behind, centered in the upper-center safe zone.`,
+            `Warm heartwarming sunlit home commercial hero shot of ${refItem} presented dynamically in front three-quarter angle inside a cozy bright sunlit living room with golden morning sunbeams and airy floating bokeh behind, centered in the upper-center safe zone.`,
             `Soft clean 100mm macro close-up showcasing the gentle pet-safe texture, soft materials and ${macroHint || "cozy durable stitching"} of ${refItem} in warm natural morning daylight with airy soft home bokeh.`,
             `${lifeShot}`,
-            `Bright cozy sunlit patio and garden-view commercial shot presenting ${refItem} in natural front three-quarter perspective surrounded by warm sunny daylight and soft green backyard bokeh (zero dark or harsh industrial tones).`,
-            `Elevated 40-degree welcoming home tabletop view of ${refItem} resting naturally on warm light oak wood with gentle window sunbeams and cozy soft shadows.`,
-            `Iconic symmetrical FRONT-FACING (0 degrees) heartwarming finale with ${refItem} centered cleanly in the upper 60% safe zone, bathed in soft golden sunlit home warmth and gentle inviting bokeh.`
+            `${kineticWorld2}`,
+            `Elevated 40-degree welcoming home view of ${refItem} bathed in warm morning sunbeams and cozy soft depth.`,
+            `Iconic symmetrical FRONT-FACING heartwarming finale with ${refItem} centered cleanly in the upper 60% safe zone, bathed in soft golden sunlit home warmth.`
           ];
         } else if (nicheId === "beleza" || nicheId === "perfumes") {
           const isDarkPerfume = nicheId === "perfumes";
           worlds = [
             isDarkPerfume
-              ? `Sensual luxury commercial hero shot of ${refItem} facing front three-quarter on dark reflective smoked glass bathed in warm golden amber rim light, silky atmospheric mist and delicate shimmering gold dust in deep bokeh, upper-center safe zone.`
-              : `Radiant luxury beauty commercial hero shot of ${refItem} facing front three-quarter on bright polished white Carrara marble bathed in warm sunlit water caustics and soft luminous bokeh, upper-center safe zone.`,
+              ? `Sensual luxury commercial hero shot of ${refItem} LEVITATING WEIGHTLESSLY IN MID-AIR at a dramatic diagonal 3D tilt above dark reflective smoked glass bathed in warm golden amber rim light, silky rising mist and shimmering gold sparks floating below and behind, upper-center safe zone.`
+              : `Radiant luxury beauty commercial hero shot of ${refItem} LEVITATING WEIGHTLESSLY IN MID-AIR at a graceful diagonal 3D tilt above polished white Carrara marble and calm crystal water bathed in warm sunlit water caustics and luminous bokeh, upper-center safe zone.`,
             `Ultra-sharp 100mm sensory macro photograph focusing tightly on the authentic texture, glass/material sheen and ${macroHint || "refined finish"} of ${refItem} with gliding specular reflections and silky shallow bokeh.`,
             `${lifeShot}`,
-            isDarkPerfume
-              ? `Opulent boutique showcase of ${refItem} in front-left three-quarter angle surrounded by soft glowing champagne-gold bokeh spheres and graceful curling volumetric light beams on obsidian marble.`
-              : `Fresh luminous spa-luxury studio showcase of ${refItem} in front-left three-quarter angle over calm crystal water ripples with soft sunlit reflections and airy clean bokeh.`,
-            `Elevated 40-degree editorial vanity view looking down onto ${refItem} resting cleanly on honed stone with gentle morning light rays and crisp natural contact shadows (zero extra stands).`,
-            `Iconic symmetrical FRONT-FACING (0 degrees) flagship beauty finale with ${refItem} centered cleanly in the upper 60% safe zone, glowing with soft flattering halo rim light and pristine elegance.`
+            `${kineticWorld2}`,
+            `Elevated 40-degree editorial vanity view of ${refItem} suspended gracefully above honed stone with gentle morning light rays.`,
+            `Iconic symmetrical FRONT-FACING flagship beauty finale with ${refItem} floating cleanly in the upper 60% safe zone, glowing with flattering halo rim light.`
           ];
         } else if (nicheId === "casa") {
           worlds = [
-            `Bright clean modern architectural home hero shot of ${refItem} facing front three-quarter on a sunlit light quartz kitchen/home counter with warm natural morning sunlight beams and tidy modern home bokeh behind, upper-center safe zone.`,
+            `Bright clean modern architectural home hero shot of ${refItem} LEVITATING DYNAMICALLY IN MID-AIR at a sleek three-quarter 3D angle above a sunlit light quartz modern counter with warm morning sunbeams and airy modern home bokeh behind, upper-center safe zone.`,
             `Crisp 100mm daylight macro close-up showing the solid build quality, clean finish and ${macroHint || "practical precision details"} of ${refItem} under clear bright natural light.`,
             `${lifeShot}`,
-            `Clean modern bright studio showcase of ${refItem} angled front-left three-quarter on a natural light oak tabletop with soft sculpted daylight shadows and inviting modern home depth.`,
-            `Elevated 40-degree organized tabletop view of ${refItem} resting firmly on a clean modern counter with crisp sunlit reflections and zero clutter.`,
-            `Iconic symmetrical FRONT-FACING (0 degrees) high-trust commercial finale with ${refItem} centered cleanly in the upper 60% safe zone on a bright clean architectural stage.`
+            `${kineticWorld2}`,
+            `Elevated 40-degree modern view of ${refItem} floating cleanly above a bright architectural counter with sunlit reflections.`,
+            `Iconic symmetrical FRONT-FACING high-trust commercial finale with ${refItem} centered cleanly in the upper 60% safe zone on a bright architectural stage.`
           ];
         } else {
           worlds = [
-            `Ultra-sharp vertical 9:16 commercial hero shot with ${refItem} clearly recognizable in commanding front-right 25-degree three-quarter view inside the chosen living universe (${selectedModelBase.slice(0, 260)}), resting naturally with grounded shadow (zero plastic stand, zero display holder), crisp directional rim highlights and rich atmospheric bokeh behind, upper-center safe zone.`,
+            `Ultra-sharp vertical 9:16 blockbuster commercial hero shot with ${refItem} LEVITATING WEIGHTLESSLY IN MID-AIR at a heroic front-right 25-degree diagonal 3D tilt floating cleanly above the dramatic volcanic-eclipse universe (${selectedModelBase.slice(0, 220)}), with visible open air space beneath the floating product, blazing golden solar eclipse corona, swirling fiery embers and sweeping rim light beams surging behind, product large and sharp in the upper-center safe zone.`,
             `Extreme 100mm cinema macro photograph focusing closely on the authentic front surface, precision edges and ${macroHint || "real material craftsmanship"} of ${refItem} on a dark honed obsidian luxury surface bathed in clean gliding specular highlights and delicate floating golden dust in deep bokeh.`,
             `${lifeShot}`,
-            `High-impact flagship commercial showcase of ${refItem} positioned clearly in front-left 30-degree three-quarter view (front face and exact geometry 100% visible and faithful) on dark reflective Nero Marquina marble framed by dynamic glowing golden-and-amber volumetric light ribbons and deep f/1.4 bokeh trails.`,
-            `Dramatic elevated 40-degree commercial photograph looking down onto ${refItem} resting naturally and directly on dark reflective honed stone (zero clear plastic support or display ring), clearly preserving its exact original proportions and markings, surrounded by gentle curling mist and subtle golden sparks.`,
-            `Iconic symmetrical dead-center FRONT-FACING (0 degrees) flagship commercial finale with ${refItem} facing STRAIGHT AT THE CAMERA in clean commanding view with generous breathing margin around all four edges (never cropped), positioned in the upper 62% safe zone (rich clean space below for captions), framed with subtle balanced studio rim lighting (zero harsh blown-out white halo around edges) and delicate floating golden embers behind.`
+            `${kineticWorld2}`,
+            `Dramatic elevated 40-degree commercial photograph of ${refItem} floating dynamically above dark reflective honed stone, clearly preserving its exact original proportions and markings, surrounded by curling mist and golden sparks.`,
+            `Iconic symmetrical dead-center FRONT-FACING flagship commercial finale with ${refItem} levitating cleanly in the upper 62% safe zone with generous breathing margin, subtle balanced studio rim lighting and glowing embers behind.`
           ];
         }
 
-        const worldDirective = sceneRole === "person_action_2"
-          ? lifeShot2
+        const worldDirective = sceneRole === "product_kinetic_2"
+          ? kineticWorld2
           : (sceneRole === "person_action_1" || sceneRole === "person_action")
             ? lifeShot
             : (sceneRole === "product_hero" ? worlds[0] : worlds[cutIdx % worlds.length]);
@@ -9361,8 +9365,8 @@
               payload.aspectRatio = "9:16";
               payload.aspect_ratio = "9:16";
 
-              const rawAngles = getOrdered3Angles(sceneRole.startsWith("person_action") ? 0 : cutIdx);
-              const angles = sceneRole.startsWith("person_action") ? rawAngles.slice(0, 2) : rawAngles;
+              const rawAngles = getOrdered3Angles(sceneRole.startsWith("person_action") || sceneRole === "product_kinetic_2" ? 0 : cutIdx);
+              const angles = (sceneRole.startsWith("person_action") || sceneRole === "product_kinetic_2") ? rawAngles.slice(0, 2) : rawAngles;
               if (angles.length > 0) {
                 payload.referenceImages = angles;
                 payload.imageUrl = angles[0];
@@ -9400,7 +9404,7 @@
               const macroRaw = String(document.getElementById("macroTarget")?.value || "").trim();
               const cat = detectRealProductCategory(prodRaw, descRaw);
               const nProf = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
-              const sceneRole = String(payload.sceneRole || (cutIdx === 1 ? "person_action_1" : (cutIdx === 2 ? "person_action_2" : "product_hero")));
+              const sceneRole = String(payload.sceneRole || (cutIdx === 1 ? "person_action_1" : (cutIdx === 2 ? "product_kinetic_2" : "product_hero")));
               payload.sceneRole = sceneRole;
               payload.cfgScale = (nProf && nProf.pacing === "gentle") ? 0.50 : 0.42;
               payload[promptKey] = buildAdaptiveClipMotionPrompt(sceneRole, cat, descRaw || prodRaw, macroRaw, nProf);
