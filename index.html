@@ -9856,6 +9856,322 @@
   </script>
   <script src="./nexora-saas.js"></script>
   <script src="./nexora-cinema-ui.js?v=5"></script>
+<script id="nexoraAdaptiveMotionV4">
+(function() {
+  if (window.__NEXORA_ADAPTIVE_V4__) return;
+  window.__NEXORA_ADAPTIVE_V4__ = true;
+
+  function detectAdaptiveProductStyle() {
+    const prodName = String(document.getElementById("inlineProductName")?.value || "").toLowerCase();
+    const prodDesc = String(document.getElementById("productDetailHint")?.value || "").toLowerCase();
+    const dirProf = String(document.getElementById("directorProfile")?.value || "cinema_universal");
+    const combined = `${prodName} ${prodDesc}`;
+
+    const isFashion = /(camiseta|camisa|blusa|vestido|jaqueta|moletom|calca|calça|saia|short|bermuda|roupa|moda|malha|linho|alfaiataria|shirt|dress|jacket|hoodie|apparel|fashion)/.test(combined);
+    const isWearableOrUgc = isFashion || dirProf !== "cinema_universal";
+    const isWatchOrMetal = /(relogio|relógio|watch|cronografo|cronógrafo|joia|anel|colar|pulseira|metal|aco|aço|ouro|prata|titanio|titânio)/.test(combined);
+    const isTechOrTool = /(fone|headset|mouse|teclado|camera|câmera|drone|gadget|eletronico|eletrônico|led|lanterna|ferramenta|carro|moto|automotivo)/.test(combined);
+    const isBeautyOrPerfume = /(perfume|splash|colonia|colônia|fragrancia|fragrância|serum|sérum|creme|skincare|cosmetico|cosmético|batom|base)/.test(combined);
+    const isFootwearOrBag = /(tenis|tênis|sapato|bota|sandalia|sandália|bolsa|mochila|carteira|oculos|óculos)/.test(combined);
+
+    if (isFashion) {
+      return {
+        kind: "fashion",
+        allow180: false,
+        prodAmpX: 18,
+        prodAmpY: 14,
+        prodRot: 0.018,
+        prodScaleBase: 1.06,
+        prodScaleSwing: 0.06,
+        bgAmpX: 28,
+        bgAmpY: 18,
+        speed: 1.95,
+        sparkCount: 22,
+        choreoOverride: "Smooth editorial commercial camera motion with fluid fabric-like breathing glide, gentle lateral tracking and lively background atmosphere moving continuously from frame 1 through the final frame, avoiding stiff unnatural 180-degree studio spins on clothing."
+      };
+    }
+    if (isWatchOrMetal) {
+      return {
+        kind: "watch_metal",
+        allow180: true,
+        prodAmpX: 24,
+        prodAmpY: 15,
+        prodRot: 0.028,
+        prodScaleBase: 1.09,
+        prodScaleSwing: 0.08,
+        bgAmpX: 36,
+        bgAmpY: 22,
+        speed: 2.45,
+        sparkCount: 34,
+        choreoOverride: "Full continuous 180-degree orbital 3D cinema camera rotation sweeping around the exact timepiece/product from front hero face across side profile to the opposite 180-degree side, with fast specular light reflections, rising sparks and active background motion from frame 1 to the final frame."
+      };
+    }
+    if (isTechOrTool) {
+      return {
+        kind: "tech_action",
+        allow180: true,
+        prodAmpX: 26,
+        prodAmpY: 16,
+        prodRot: 0.024,
+        prodScaleBase: 1.09,
+        prodScaleSwing: 0.09,
+        bgAmpX: 40,
+        bgAmpY: 24,
+        speed: 2.65,
+        sparkCount: 32
+      };
+    }
+    if (isBeautyOrPerfume) {
+      return {
+        kind: "beauty_sensorial",
+        allow180: true,
+        prodAmpX: 20,
+        prodAmpY: 16,
+        prodRot: 0.022,
+        prodScaleBase: 1.07,
+        prodScaleSwing: 0.07,
+        bgAmpX: 32,
+        bgAmpY: 20,
+        speed: 2.15,
+        sparkCount: 28
+      };
+    }
+    if (isFootwearOrBag) {
+      return {
+        kind: "footwear_gear",
+        allow180: true,
+        prodAmpX: 25,
+        prodAmpY: 15,
+        prodRot: 0.025,
+        prodScaleBase: 1.08,
+        prodScaleSwing: 0.08,
+        bgAmpX: 36,
+        bgAmpY: 22,
+        speed: 2.35,
+        sparkCount: 30
+      };
+    }
+    return {
+      kind: isWearableOrUgc ? "wearable_ugc" : "universal_3d",
+      allow180: !isFashion,
+      prodAmpX: 22,
+      prodAmpY: 14,
+      prodRot: 0.024,
+      prodScaleBase: 1.08,
+      prodScaleSwing: 0.08,
+      bgAmpX: 34,
+      bgAmpY: 20,
+      speed: 2.35,
+      sparkCount: 32
+    };
+  }
+
+  // Intercept clip payloads so fashion avoids forced 180° spin while 180°-suited products keep full 180° motion
+  if (typeof window.fetch === "function" && !window.__nxAdaptiveFetchPatched) {
+    window.__nxAdaptiveFetchPatched = true;
+    const rawFetch = window.fetch.bind(window);
+    window.fetch = async function(input, init) {
+      try {
+        const urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
+        if (urlStr.includes("/api/generate") && init && typeof init.body === "string") {
+          const parsed = JSON.parse(init.body);
+          const act = String(parsed.action || parsed.task || "").toLowerCase();
+          if (act === "submit_clip" || act === "video" || act === "clip") {
+            const prof = detectAdaptiveProductStyle();
+            if (prof.choreoOverride) {
+              const key = typeof parsed.motionPrompt === "string" && parsed.motionPrompt.trim() ? "motionPrompt" : "prompt";
+              const baseP = String(parsed[key] || "").replace(/180-degree/gi, "smooth 3D");
+              parsed[key] = `${prof.choreoOverride} ${baseP}`.slice(0, 2200);
+              init = { ...init, body: JSON.stringify(parsed) };
+            }
+          }
+        }
+      } catch {}
+      return rawFetch(input, init);
+    };
+  }
+
+  function patchRenderLoop() {
+    if (typeof window.renderHollywoodMaster !== "function" || window.renderHollywoodMaster.__nxV4Patched) {
+      return false;
+    }
+    const origRender = window.renderHollywoodMaster;
+    const canvasEl = document.getElementById("renderCanvas");
+    if (!canvasEl) return false;
+
+    const origGetContext = canvasEl.getContext.bind(canvasEl);
+    window.renderHollywoodMaster = async function(mediaItems, totalSec, dna, editMode, withSfx, audioCtx, soundtrackArrayBuf, voiceoverArrayBuf, allowLightBg, captionCfg) {
+      const styleProf = detectAdaptiveProductStyle();
+      let activeClockSec = 0;
+      let activeSceneIdx = 0;
+      let activeSceneP = 0;
+
+      const wrapCtx = (realCtx) => {
+        if (!realCtx || realCtx.__nxWrappedV4) return realCtx;
+        const handler = {
+          get(target, prop, receiver) {
+            if (prop === "drawImage") {
+              return function(...args) {
+                const src = args[0];
+                const isMainSceneDraw =
+                  src &&
+                  src !== canvasEl &&
+                  src.id !== "nxLiveEncodePreview" &&
+                  (src.tagName === "IMG" || src.tagName === "VIDEO") &&
+                  (args.length === 5 || (args.length === 9 && (args[7] > 400 || args[8] > 600)));
+
+                if (isMainSceneDraw) {
+                  const cw = target.canvas.width;
+                  const ch = target.canvas.height;
+                  const t = activeClockSec;
+                  const sIdx = activeSceneIdx;
+                  const p = Math.min(1, Math.max(0, activeSceneP));
+                  const dir = (sIdx % 2 === 0 ? 1 : -1);
+
+                  // Keep scene 0's 180° orbit clip (when enabled for the product) natural, and ensure
+                  // EVERY scene (including all subsequent cuts & ending) has continuous motion on
+                  // BOTH the product and the background/environment.
+                  if (sIdx >= 1 || !styleProf.allow180) {
+                    const phase = t * styleProf.speed + sIdx * 1.45;
+                    const prodDx = Math.sin(phase) * styleProf.prodAmpX * dir + (p - 0.5) * 22 * dir;
+                    const prodDy = Math.cos(phase * 1.15) * styleProf.prodAmpY + (0.5 - p) * 12;
+                    const prodAngle = Math.sin(phase * 0.9) * styleProf.prodRot * dir;
+                    const prodScale = styleProf.prodScaleBase + Math.sin(p * Math.PI) * styleProf.prodScaleSwing + Math.cos(phase) * 0.022;
+
+                    const bgDx = -Math.sin(phase * 0.85) * styleProf.bgAmpX * dir;
+                    const bgDy = Math.cos(phase * 0.72) * styleProf.bgAmpY;
+
+                    target.save();
+                    // 1) Background / environment layer in continuous counter-motion
+                    target.save();
+                    target.translate(cw / 2 + bgDx, ch / 2 + bgDy);
+                    target.scale(1.14, 1.14);
+                    target.rotate(-prodAngle * 0.45);
+                    if (args.length === 9) {
+                      target.drawImage(src, args[1], args[2], args[3], args[4], -cw * 0.52, -ch * 0.52, cw * 1.04, ch * 1.04);
+                    } else {
+                      target.drawImage(src, -cw * 0.52, -ch * 0.52, cw * 1.04, ch * 1.04);
+                    }
+                    target.restore();
+
+                    // 2) Product showcase band in continuous motion (tilt + glide + zoom)
+                    target.save();
+                    target.beginPath();
+                    target.rect(0, Math.round(ch * 0.14), cw, Math.round(ch * 0.66));
+                    target.clip();
+                    target.translate(cw / 2 + prodDx, ch * 0.44 + prodDy);
+                    target.rotate(prodAngle);
+                    target.scale(prodScale, prodScale);
+                    if (args.length === 9) {
+                      target.drawImage(src, args[1], args[2], args[3], args[4], -cw * 0.52, -ch * 0.46, cw * 1.04, ch * 1.04);
+                    } else {
+                      target.drawImage(src, -cw * 0.52, -ch * 0.46, cw * 1.04, ch * 1.04);
+                    }
+                    target.restore();
+
+                    // 3) Sweeping light beam & continuous moving particles across the scene
+                    target.save();
+                    target.globalCompositeOperation = "screen";
+                    const sweepX = ((t * 410 + sIdx * 230) % (cw * 1.8)) - cw * 0.4;
+                    const gSweep = target.createLinearGradient(sweepX - 110, 0, sweepX + 110, ch);
+                    gSweep.addColorStop(0, "rgba(255, 225, 150, 0)");
+                    gSweep.addColorStop(0.5, "rgba(255, 235, 185, 0.20)");
+                    gSweep.addColorStop(1, "rgba(255, 225, 150, 0)");
+                    target.fillStyle = gSweep;
+                    target.fillRect(0, 0, cw, ch);
+
+                    for (let k = 0; k < styleProf.sparkCount; k++) {
+                      const kSeed = (k + 1) * 97.31;
+                      const yProg = 1.06 - (((t * (0.22 + (k % 7) * 0.03) + kSeed * 0.013) % 1.14));
+                      const xPos = (((kSeed * 7.13) % 100) / 100) * cw + Math.sin(t * 2.6 + kSeed) * 24;
+                      const yPos = yProg * ch;
+                      const rDot = 1.7 + (k % 3) * 1.15;
+                      const gDot = target.createRadialGradient(xPos, yPos, 0.2, xPos, yPos, rDot * 3.2);
+                      gDot.addColorStop(0, "rgba(255, 248, 215, 0.80)");
+                      gDot.addColorStop(0.5, "rgba(255, 185, 55, 0.40)");
+                      gDot.addColorStop(1, "rgba(255, 120, 15, 0)");
+                      target.fillStyle = gDot;
+                      target.beginPath();
+                      target.arc(xPos, yPos, rDot * 3.2, 0, Math.PI * 2);
+                      target.fill();
+                    }
+                    target.restore();
+
+                    target.restore();
+                    return;
+                  }
+                }
+                return target.drawImage(...args);
+              };
+            }
+            const val = Reflect.get(target, prop, receiver);
+            return typeof val === "function" ? val.bind(target) : val;
+          }
+        };
+        const prox = new Proxy(realCtx, handler);
+        prox.__nxWrappedV4 = true;
+        return prox;
+      };
+
+      const secEl = document.getElementById("renderProgressSec");
+      const nCuts = Array.isArray(mediaItems) ? mediaItems.length : 4;
+      const durs = Array.isArray(mediaItems) && mediaItems.length > 0
+        ? mediaItems.map((_, idx) => {
+            if (idx === 0 && nCuts <= 5) return (totalSec * 1.55) / (nCuts + 0.55);
+            return totalSec / nCuts;
+          })
+        : new Array(nCuts).fill(totalSec / Math.max(1, nCuts));
+
+      const syncClockFromDOM = () => {
+        const txt = secEl ? secEl.textContent || "" : "";
+        const m = txt.match(/(\d+(?:\.\d+)?)s\s*\//);
+        if (m) {
+          activeClockSec = parseFloat(m[1]) || 0;
+          let acc = 0;
+          activeSceneIdx = 0;
+          for (let i = 0; i < durs.length; i++) {
+            if (activeClockSec >= acc && activeClockSec < acc + durs[i]) {
+              activeSceneIdx = i;
+              activeSceneP = (activeClockSec - acc) / Math.max(0.05, durs[i]);
+              break;
+            }
+            acc += durs[i];
+          }
+        } else {
+          activeClockSec += 1 / 30;
+          activeSceneIdx = Math.min(nCuts - 1, Math.floor((activeClockSec / Math.max(1, totalSec)) * nCuts));
+          activeSceneP = ((activeClockSec / Math.max(1, totalSec)) * nCuts) % 1;
+        }
+      };
+
+      const clockObs = secEl ? new MutationObserver(syncClockFromDOM) : null;
+      if (clockObs && secEl) clockObs.observe(secEl, { childList: true, characterData: true, subtree: true });
+      const clockInt = setInterval(syncClockFromDOM, 33);
+
+      canvasEl.getContext = function(type, opts) {
+        const c = origGetContext(type, opts);
+        return type === "2d" ? wrapCtx(c) : c;
+      };
+
+      try {
+        return await origRender.call(this, mediaItems, totalSec, dna, editMode, withSfx, audioCtx, soundtrackArrayBuf, voiceoverArrayBuf, allowLightBg, captionCfg);
+      } finally {
+        clearInterval(clockInt);
+        if (clockObs) clockObs.disconnect();
+        canvasEl.getContext = origGetContext;
+      }
+    };
+    window.renderHollywoodMaster.__nxV4Patched = true;
+    return true;
+  }
+
+  if (!patchRenderLoop()) {
+    const iv = setInterval(() => {
+      if (patchRenderLoop()) clearInterval(iv);
+    }, 120);
+    setTimeout(() => clearInterval(iv), 15000);
+  }
+})();
+</script>
 </body>
 </html>
-
