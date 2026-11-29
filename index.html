@@ -1221,7 +1221,7 @@
               <div id="durFieldWrap">
                 <label for="minDuration">Duração do Vídeo (Toque para escolher)</label>
                 <div class="nx-dur-pills" id="nxDurationPills" role="group" aria-label="Duração do Vídeo">
-                  <button type="button" class="nx-dur-pill active" data-dur="10"><strong>10s</strong><span>7 cortes • Viral</span></button>
+                  <button type="button" class="nx-dur-pill active" data-dur="10"><strong>10s</strong><span>4 cortes • Híbrido 1+3</span></button>
                   <button type="button" class="nx-dur-pill" data-dur="15"><strong>15s</strong><span>10 cortes • Retenção</span></button>
                   <button type="button" class="nx-dur-pill" data-dur="20"><strong>20s</strong><span>15 cortes • Completo</span></button>
                   <button type="button" class="nx-dur-pill" data-dur="30"><strong>30s</strong><span>20 cortes • História</span></button>
@@ -1383,9 +1383,10 @@
                 <div>
                   <label for="videoEngine">Motor de Vídeo 3D</label>
                   <select id="videoEngine">
-                    <option value="veo_lite" selected>⚡ Veo 3.1 Lite 4s (Econômico Cinema • Padrão)</option>
-                    <option value="kling">🎬 Kling v2.6 Pro 5s (Ultra-Fiel)</option>
-                    <option value="veo">🏆 Veo 3.1 Fast 4s (Premium)</option>
+                    <option value="kling_std" selected>⚡ Kling 2.1 Standard 5s (Teto R$ 2,77 • Giro 180° • Padrão)</option>
+                    <option value="veo_lite">🎬 Veo 3.1 Lite 4s (Econômico Alternativo)</option>
+                    <option value="kling">🏆 Kling v2.6 Pro 5s (Pro)</option>
+                    <option value="veo">💎 Veo 3.1 Fast 4s (Premium)</option>
                   </select>
                 </div>
                 <div>
@@ -2237,13 +2238,11 @@
     }
 
     function getCutCountForDuration(sec) {
-      const prof = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
-      const isGentle = prof && prof.pacing === "gentle";
-      // Ritmo calibrado: 1.5s–2.0s por cena (Moda/Pet/Beleza mais suaves; Luxo/Tech/Brinquedos cadenciados)
-      if (sec <= 10) return isGentle ? 5 : 6;
-      if (sec <= 15) return isGentle ? 8 : 9;
-      if (sec <= 20) return isGentle ? 11 : 13;
-      return isGentle ? 16 : 19;
+      // MODO 1+3 (TETO R$ 2,77): 4 cortes em 10s (1 clipe 3D 180° de 5s + 3 cortes 4K vivos em ângulos distintos)
+      if (sec <= 10) return 4;
+      if (sec <= 15) return 6;
+      if (sec <= 20) return 8;
+      return 12;
     }
 
     function buildCinematographyPlan(m, targetSec) {
@@ -2275,31 +2274,23 @@
       if (all3dOn) {
         return Array.from({ length: count }, (_, i) => i);
       }
-      // MODO HÍBRIDO INTELIGENTE 3+3 (Qualidade Cinema + Economia Máxima):
-      // GPU 3D nos cortes de impacto (Abertura 0, Uso Real 2, Giro 3D 3); Macro (1), Topo (4) e Hero Final 0° em 4K óptico nítido!
-      if (count <= 6) {
-        return [0, 2, 3].filter((i) => i < count);
+      // MODO HÍBRIDO 1+3 (TETO R$ 2,77):
+      // 1 clipe 3D GPU (Corte 0 — Órbita 180° de 5s) + 3 cortes 4K vivos com ângulos diferentes e cenário em movimento 30fps!
+      if (count <= 4) {
+        return [0];
       }
-      const targetGpu = Math.max(3, Math.floor(count / 2));
-      const picked = [0, 2, 3];
-      for (let i = 5; i < count - 1 && picked.length < targetGpu; i += 2) {
-        picked.push(i);
-      }
-      for (let i = 4; i < count - 1 && picked.length < targetGpu; i++) {
-        if (!picked.includes(i)) picked.push(i);
-      }
-      return picked.slice(0, targetGpu).sort((a, b) => a - b);
+      return [0, Math.min(count - 2, Math.floor(count / 2))];
     }
 
     function buildCinemaCutDurations(totalSec, mediaItems) {
       const count = mediaItems.length;
       if (count <= 1) return [totalSec];
-      // Cadência equilibrada (~1,5s a ~2,0s por corte — zero corte corrido de 0,9s!)
+      // Cadência Modo 1+3: dá destaque de ~3,4s ao clipe 3D (Giro 180° completo) e ~2,2s dinâmicos a cada corte 4K vivo!
       const weights = mediaItems.map((item, idx) => {
-        if (idx === 0) return 0.96;
-        if (idx === count - 1) return 1.22;
-        if (item.act && item.act.isMacro) return 0.96;
-        return item.type === "video" ? 1.00 : 0.90;
+        if (item.type === "video" && idx === 0 && count <= 5) return 1.55;
+        if (idx === count - 1) return 1.05;
+        if (item.type === "video") return 1.25;
+        return 0.95;
       });
       const sumW = weights.reduce((a, b) => a + b, 0);
       const durs = weights.map((w) => Number(((w / sumW) * totalSec).toFixed(2)));
@@ -3201,7 +3192,7 @@
 
     function buildNegative(allowPeople, isBox = false, allowLightBg = false, allowCyan = false, allowSmoke = false) {
       const parts = [
-        "static camera", "frozen frame", "slideshow", "orbiting", "banking", "full 360 spin", "180 turn", "rear view",
+        "static camera", "frozen frame", "slideshow", "still image", "no motion", "paused background",
         "camera rig", "crane arm", "robotic arm", "studio equipment", "lighting stand", "softbox", "overhead light bar", "lamp fixture", "tripod", "table legs", "studio ceiling",
         "movie theater seats", "auditorium", "plastic CGI", "3D render look",
         "purple smoke", "pink smoke", "magenta fog", "violet mist",
@@ -4931,15 +4922,14 @@
 
     function computeSpeedRampClipTime(progress, clipDur, editMode) {
       const dur = Number.isFinite(clipDur) && clipDur > 0.8 ? clipDur : 5.0;
-      const startT = dur > 2.2 ? 0.32 : 0.05;
-      const endT = Math.max(startT + 0.8, dur - 0.24);
+      const startT = dur > 2.2 ? 0.10 : 0.04;
+      const endT = Math.max(startT + 0.8, dur - 0.12);
       const p = Math.min(1, Math.max(0, progress));
+      // Percorre 100% do giro de 180° do clipe de forma contínua e fluida sem congelar!
       if (editMode === "cinema_clean") {
-        // Movimento contínuo suave atravessando 100% da ação do clipe
         return startT + p * (endT - startT);
       }
-      // Speed-Ramp real de agência: entra rápido -> mostra giro 3D completo do produto no meio -> acelera no corte!
-      const ramp = 0.56 * p + 0.44 * (0.5 - 0.5 * Math.cos(Math.PI * Math.pow(p, 0.86)));
+      const ramp = 0.72 * p + 0.28 * (0.5 - 0.5 * Math.cos(Math.PI * p));
       return startT + ramp * (endT - startT);
     }
 
@@ -5072,6 +5062,74 @@
       return null;
     }
 
+
+    function drawLivingBackdropFX(c2d, cw, ch, clockSec, segP, isLightTheme, is4KCut) {
+      // Camada viva 30fps (custo R$ 0,00 no navegador): brasas/faíscas subindo, névoa em deriva e feixes de luz contínua!
+      const intensity = is4KCut ? 1.0 : 0.42;
+      c2d.save();
+
+      // 1) Névoa/atmosfera volumétrica suave se deslocando continuamente atrás/nas bordas
+      if (!isLightTheme) {
+        c2d.globalCompositeOperation = "screen";
+        for (let m = 0; m < 3; m++) {
+          const phase = clockSec * (0.28 + m * 0.11) + m * 2.1;
+          const mx = cw * (0.5 + Math.sin(phase) * 0.42);
+          const my = ch * (0.25 + m * 0.26 + Math.cos(phase * 0.7) * 0.08);
+          const rad = cw * (0.42 + m * 0.12);
+          const gMist = c2d.createRadialGradient(mx, my, 8, mx, my, rad);
+          gMist.addColorStop(0, `rgba(255, 196, 110, ${(0.085 * intensity).toFixed(3)})`);
+          gMist.addColorStop(0.5, `rgba(255, 145, 55, ${(0.035 * intensity).toFixed(3)})`);
+          gMist.addColorStop(1, "rgba(0, 0, 0, 0)");
+          c2d.fillStyle = gMist;
+          c2d.fillRect(0, 0, cw, ch);
+        }
+      }
+
+      // 2) Partículas & faíscas douradas/luminosas subindo com paralaxe real em 30fps
+      c2d.globalCompositeOperation = isLightTheme ? "lighter" : "screen";
+      const pCount = is4KCut ? 28 : 14;
+      for (let i = 0; i < pCount; i++) {
+        const seed = (i + 1) * 137.508;
+        const speedY = 0.09 + ((i * 29) % 17) * 0.014;
+        const yNorm = 1.08 - (((clockSec * speedY) + ((seed % 100) / 100)) % 1.16);
+        const drift = Math.sin(clockSec * (1.4 + (i % 5) * 0.35) + seed) * (18 + (i % 4) * 10);
+        const xBase = ((seed * 3.7) % 100) / 100;
+        const px = xBase * cw + drift;
+        const py = yNorm * ch;
+        const twinkle = 0.45 + 0.55 * Math.sin(clockSec * (3.2 + (i % 4)) + seed);
+        const radius = (1.6 + (i % 4) * 1.15) * (is4KCut ? 1.1 : 0.85);
+        const alpha = (isLightTheme ? 0.22 : 0.68) * twinkle * intensity;
+
+        const gSpark = c2d.createRadialGradient(px, py, 0.2, px, py, radius * 3.2);
+        if (isLightTheme) {
+          gSpark.addColorStop(0, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
+          gSpark.addColorStop(1, "rgba(255, 255, 255, 0)");
+        } else {
+          gSpark.addColorStop(0, `rgba(255, 248, 220, ${alpha.toFixed(3)})`);
+          gSpark.addColorStop(0.45, `rgba(255, 195, 75, ${(alpha * 0.65).toFixed(3)})`);
+          gSpark.addColorStop(1, "rgba(255, 120, 20, 0)");
+        }
+        c2d.fillStyle = gSpark;
+        c2d.beginPath();
+        c2d.arc(px, py, radius * 3.2, 0, Math.PI * 2);
+        c2d.fill();
+      }
+
+      // 3) Reflexo especular diagonal contínuo varrendo o produto (sensação de luz viva se movendo)
+      const sweepPos = (segP * 1.25 - 0.12);
+      drawOpticalLightSweep(c2d, cw, ch, sweepPos, (is4KCut ? 0.17 : 0.08), (Math.floor(clockSec) % 2 === 0 ? 1 : -1));
+
+      // 4) Brilho estrela sutil deslizando sobre o destaque do produto
+      if (is4KCut && !isLightTheme) {
+        const gx = cw * (0.34 + segP * 0.32);
+        const gy = ch * (0.38 - Math.sin(segP * Math.PI) * 0.05);
+        const gAlpha = Math.sin(segP * Math.PI) * 0.52;
+        drawOpticalStarGlint(c2d, gx, gy, 34, gAlpha, clockSec * 1.1);
+      }
+
+      c2d.restore();
+    }
+
     async function renderHollywoodMaster(mediaItems, totalSec, dna, editMode, withSfx, audioCtx, soundtrackArrayBuf, voiceoverArrayBuf = null, allowLightBg = false, captionCfg = null) {
       await ensureCaptionFontsLoaded();
       if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
@@ -5194,63 +5252,70 @@
         const isLastCut = sIdx === segments.length - 1;
         let scale = 1.02, panX = 0, panY = 0, angle = 0;
 
+        const is4KLiveCut = Boolean(seg.isImg || activeDrawable === item.fallbackImg);
         if (isCleanMode || isGentleNiche) {
           if (isLastCut) {
-            // Zoom final bem suave (1.00 -> 1.05) p/ nunca encostar ou cortar o produto nas bordas!
-            scale = 1.00 + smoothCurve * 0.06 * optBoost;
-            panX = dir * (1 - smoothCurve) * 4;
-            panY = (0.5 - smoothCurve) * 4;
+            scale = 1.04 + smoothCurve * 0.11;
+            panX = dir * (smoothCurve - 0.5) * 24;
+            panY = (0.5 - smoothCurve) * 12;
+            angle = dir * 0.011 * Math.sin(p * Math.PI);
           } else if (sIdx % 2 === 0) {
-            scale = 1.01 + smoothCurve * (0.16 * zoomMult) * optBoost;
-            panX = dir * Math.sin(p * Math.PI) * 14;
-            panY = (0.5 - smoothCurve) * 8;
+            scale = 1.04 + smoothCurve * 0.15 * optBoost;
+            panX = dir * (smoothCurve - 0.5) * 32;
+            panY = (0.5 - smoothCurve) * 14;
+            angle = dir * 0.012 * Math.sin(p * Math.PI);
           } else {
-            scale = 1.02 + (1 - smoothCurve) * (0.14 * zoomMult) * optBoost;
-            panX = -dir * Math.sin(p * Math.PI) * 14;
-            panY = (smoothCurve - 0.5) * 8;
+            scale = 1.18 - smoothCurve * 0.13 * optBoost;
+            panX = -dir * (smoothCurve - 0.5) * 32;
+            panY = (smoothCurve - 0.5) * 14;
+            angle = -dir * 0.012 * Math.sin(p * Math.PI);
           }
         } else {
           if (isLastCut) {
-            // Zoom final reduzido e controlado (1.00 -> 1.05) — enquadramento limpo de estúdio!
-            scale = 1.00 + fastIn * 0.06 * optBoost;
-            panX = dir * (1 - smoothCurve) * 4;
-            panY = (0.5 - smoothCurve) * 4;
+            // Fecho Hero VIVO: movimento contínuo cinematográfico (zoom-out + pan orbital suave + leve tilt)
+            scale = 1.16 - smoothCurve * 0.11;
+            panX = dir * (0.5 - smoothCurve) * 28;
+            panY = (smoothCurve - 0.5) * 14;
+            angle = -dir * 0.012 * Math.sin(p * Math.PI);
+          } else if (sIdx === 0 && !is4KLiveCut) {
+            // Corte 1 (3D GPU Órbita 180°): acompanha o giro real com push-in fluido
+            scale = 1.02 + smoothCurve * 0.10;
+            panX = dir * Math.sin(p * Math.PI) * 10;
+            panY = (0.45 - smoothCurve) * 8;
           } else {
-            const mv = sIdx % 5;
-            if (mv === 0) {
-              scale = 1.00 + rushIn * (0.28 * zoomMult) * optBoost;
-              panX = -14 * Math.sin(p * Math.PI);
-              panY = (0.42 - smoothCurve) * 10;
-            } else if (mv === 1) {
-              scale = 1.02 + fastIn * (0.24 * zoomMult) * optBoost;
-              panX = (smoothCurve - 0.5) * 26;
-              panY = (0.54 - smoothCurve) * 18;
+            const mv = sIdx % 4;
+            if (mv === 1) {
+              // Corte 4K Vivo (Lado Esquerdo / Macro): aproximação dinâmica + varredura lateral contínua
+              scale = 1.05 + fastIn * 0.16 * optBoost;
+              panX = (smoothCurve - 0.5) * 38;
+              panY = (0.55 - smoothCurve) * 20;
+              angle = 0.014 * (smoothCurve - 0.5);
             } else if (mv === 2) {
-              scale = 1.02 + smoothCurve * (0.20 * zoomMult) * optBoost;
-              panX = (0.5 - smoothCurve) * 22;
-              panY = (smoothCurve - 0.5) * 10;
-            } else if (mv === 3) {
-              scale = 1.02 + Math.sin(p * Math.PI) * (0.24 * zoomMult) * optBoost;
-              panX = (smoothCurve - 0.5) * 28;
-              angle = -0.009 * Math.sin(p * Math.PI);
+              // Corte 4K Vivo (Lado Direito / 180°): câmera deslizando em arco reverso
+              scale = 1.19 - smoothCurve * 0.14 * optBoost;
+              panX = (0.5 - smoothCurve) * 38;
+              panY = (smoothCurve - 0.5) * 18;
+              angle = -0.015 * (smoothCurve - 0.5);
             } else {
-              scale = 1.02 + (1 - rushIn) * (0.24 * zoomMult) * optBoost;
-              panX = (smoothCurve - 0.5) * 26;
-              angle = 0.008 * Math.sin(p * Math.PI);
+              scale = 1.05 + Math.sin(p * Math.PI) * 0.14 * optBoost;
+              panX = dir * (smoothCurve - 0.5) * 34;
+              panY = (0.5 - smoothCurve) * 16;
+              angle = dir * 0.013 * Math.sin(p * Math.PI);
             }
           }
 
-          if (fxOn && sIdx > 0 && !isLastCut && cEl < 0.12) {
+          if (fxOn && sIdx > 0 && cEl < 0.12) {
             const cp = 1 - easeOutQuart(cEl / 0.12);
-            scale += cp * 0.055;
+            scale += cp * 0.06;
           }
-          const maxPanX = canvas.width * 0.052;
-          const maxPanY = canvas.height * 0.042;
+          const maxPanX = canvas.width * 0.062;
+          const maxPanY = canvas.height * 0.048;
           panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
           panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
         }
 
         drawCroppedCover(ctx, activeDrawable, activeCrop, scale, panX, panY, angle, 1, renderFilter);
+        drawLivingBackdropFX(ctx, canvas.width, canvas.height, clockSec, p, isLightNiche, is4KLiveCut);
 
         if (fxOn && sIdx > 0 && cEl < 0.10) {
           const fp = 1 - cEl / 0.10;
@@ -5974,7 +6039,7 @@
       // Mantém 04:30 (270s) como padrão para 10s, e garante fôlego automático para 15s/20s/30s não cortarem antes dos últimos clipes 3D
       const minHeadroom = targetSec >= 30 ? 540 : targetSec >= 20 ? 420 : targetSec >= 15 ? 330 : 270;
       const limitSec = rawLimitSec === 270 ? Math.max(rawLimitSec, minHeadroom) : rawLimitSec;
-      const chosenEngine = videoEngine.value || "veo_lite";
+      const chosenEngine = videoEngine.value || "kling_std";
       const mKey = musicPreset.value;
       const wantsVoice = enableVideoVoiceover.checked;
       const voiceScriptText = inlineVoiceScript.value.trim();
@@ -6006,7 +6071,7 @@
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = chosenEngine === "veo_lite" ? "Veo 3.1 Lite 4s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro");
+      let engineUsed = chosenEngine === "kling_std" ? "Kling 2.1 Std 5s (Teto R$ 2,77)" : (chosenEngine === "veo_lite" ? "Veo 3.1 Lite 4s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"));
       let fatalErrorMsg = "";
       let lastClipErrorMsg = "";
 
@@ -6168,7 +6233,11 @@
                 } catch (eTry) {
                   if (eTry.message === "ABORTED_RUN" || eTry.status === 402 || eTry.status === 403) throw eTry;
                   imgErr = eTry;
-                  if (pIdx === 0) await sleep(600);
+                  if (pIdx === 0 && (eTry.status === 400 || eTry.status === 422)) {
+                    await sleep(600);
+                  } else {
+                    break;
+                  }
                 }
               }
               if (!kfUrl && imgErr) throw imgErr;
@@ -6210,7 +6279,7 @@
                     cutIndex: i,
                     engine: chosenEngine,
                     imageUrl: kfUrl,
-                    duration: chosenEngine === "kling" ? "5" : "4",
+                    duration: (chosenEngine === "veo" || chosenEngine === "veo_lite") ? "4" : "5",
                     generateAudio: false,
                     motionPrompt: buildActMotionPrompt(selectedVidModel, act, dna),
                     negativePrompt: buildNegative(act.isHuman, isBox, isBrightOrDaytimeModel(selectedVidModel), NEON_CYAN_MODEL_IDS.has(selectedVidModel.id), hasModelSmoke(selectedVidModel))
@@ -8213,8 +8282,8 @@
         const refLock =
           `ABSOLUTE PRODUCT FIDELITY LOCK (ZERO HALLUCINATIONS): Render ${refItem} 100% IDENTICAL to the reference photo — preserve exact case/body silhouette, exact geometry (never turn rectangular into round or square), exact dial/face/details, exact colors and materials. ZERO invented brand names, ZERO printed text on the product, ZERO transparent plastic display stands, ZERO floating camera clips or rigs.`;
         const multiAngleNote = anglesCount >= 2
-          ? "Match the exact 3D shape, front face and original colors from the PRIMARY frontal reference image first, using the secondary angle only for authentic 3D depth — grounded natural contact shadow, never pasted-on or flat. "
-          : "Keep the exact product from the reference image clearly recognizable from front or front three-quarter view with grounded contact shadow. ";
+          ? "Honor the exact camera perspective of the FIRST reference image for this cut (rotating cleanly across front, left side, right/180-degree side and top views across cuts) while preserving 100% exact colors, dial/face and materials from the companion frontal reference — grounded natural contact shadow, never pasted-on or flat. "
+          : "Keep the exact product from the reference image clearly recognizable in dynamic 3D perspective with grounded contact shadow. ";
         const macroClause = macroHint ? ` Highlight real craftsmanship detail: ${macroHint}.` : "";
         const fullBleed = "Vertical 9:16 edge-to-edge full-bleed flagship commercial photograph (strictly 9:16 vertical, zero white bars, zero black bars, zero borders, zero text, zero watermarks, zero filming gear), crystal-clear sharp focus and true-to-life colors.";
         const lifeShot = getLifestyleScenePrompt(cat, prodDesc);
@@ -8300,7 +8369,7 @@
       }
 
       const SUPER_CLIP_CHOREO_DYNAMIC = [
-        "Crisp immediate commercial opening from frame 1 (zero blinding white flash): smooth kinetic cinema camera pushing steadily forward while arcing 20 degrees around the front three-quarter view of the exact product, keeping its exact original shape, face and details 100% locked and rigid while vivid specular light sweeps continuously across its finish and lively sparks, mist and light streaks flow nonstop across the background.",
+        "Crisp immediate commercial opening from frame 1 (zero blinding white flash): continuous sweeping 180-degree orbital 3D cinema camera revolving smoothly around the exact product from its left side profile, gliding across its front hero face, and continuing smoothly around its right side and rear three-quarter contour so the viewer sees a full dynamic 180-degree showcase, keeping the exact original product geometry, dial/face and colors 100% rigid and faithful while vivid golden sparks rise, atmospheric mist swirls and specular light beams sweep continuously across the living background.",
         "Silky 100mm cinema macro tracking camera gliding smoothly across the exact product's authentic surface grain, bevels and craftsmanship details while a bright specular reflection travels cleanly across the real material, keeping every marking and shape 100% rigid as soft luminous dust and volumetric light beams drift continuously behind.",
         "Fluid natural commercial lifestyle shot: subtle realistic human presentation keeping the exact product 100% faithful in shape, proportion and finish (never warping or morphing, zero floating objects or camera clips), as the camera tracks gently with rich lively background bokeh and moving ambient light.",
         "Energetic 3D parallax cinema camera sweeping smoothly in a 25-degree front arc around the exact product while keeping its true front geometry and details 100% locked and unwarped, as vivid luminous light waves, glowing bokeh trails and fine atmospheric sparks surge continuously across the living background.",
@@ -8608,7 +8677,7 @@
             '<div class="nx-music-row">' +
             `  <select id="nexoraTrackSelect2000">${optsHtml}</select>` +
             '  <select id="nexoraMusicEngine2000">' +
-            '    <option value="tracks" selected>💿 Biblioteca MP3 Pronta (Pasta tracks/ • 0s • 0 Créditos • Fallback Lyria 2)</option>' +
+            '    <option value="tracks" selected>💿 Biblioteca MP3 Grátis (Pasta tracks/ • R$ 0,00 • Sem Lyria 2)</option>' +
             '    <option value="lyria2">🏆 Google Lyria 2 Pro (IA Exclusiva • Paralelo no Vídeo)</option>' +
             '    <option value="fast">⚡ IA Rápida Estúdio (Stable Audio • ~12s • Batida Pesada)</option>' +
             '  </select>' +
@@ -8927,18 +8996,23 @@
         }
         const frontalRef = byKey.get("frontal") || resolveRef(kit[0]);
         if (!frontalRef) return [];
-        // KIT 6 ÂNGULOS 3D COMPLETO + TRAVA DE FIDELIDADE 100% TIKTOK SHOP:
-        // Usa bottom_up no super macro (Corte 2), right_45 no Corte 4 e top_down no Corte 5 mantendo a Âncora Frontal 0° em 1º lugar!
-        const secKeys = ["frontal", "bottom_up", "frontal", "right_45", "top_down", "frontal"];
-        const wantedSec = secKeys[cutNum % secKeys.length];
-        if (wantedSec === "frontal") {
-          return [frontalRef];
+        // KIT 6 ÂNGULOS 3D REAL (GIRO 180° COMPLETO):
+        // Cada corte usa o ângulo real correspondente em 1º lugar + âncora frontal p/ fidelidade total sem ficar só de lado!
+        const cutPlan = [
+          ["frontal", "left_60", "right_45"],   // Corte 0 (3D Órbita 180°): frontal + laterais p/ giro real de 180°
+          ["left_60", "bottom_up", "frontal"],  // Corte 1 (4K Vivo): perfil esquerdo / contra-plongée + âncora frontal
+          ["right_45", "back_180", "frontal"],  // Corte 2 (4K Vivo): perfil direito / giro 180° + âncora frontal
+          ["frontal", "top_down"]               // Corte 3 (4K Vivo Hero Final): frontal hero nítido + topo 3D
+        ];
+        const wantedList = cutPlan[cutNum % cutPlan.length];
+        const refs = [];
+        for (const k of wantedList) {
+          const r = byKey.get(k);
+          if (r && !refs.includes(r)) refs.push(r);
         }
-        const secRef = byKey.get(wantedSec);
-        if (secRef && secRef !== frontalRef) {
-          return [frontalRef, secRef];
-        }
-        return [frontalRef];
+        if (!refs.length) refs.push(frontalRef);
+        else if (!refs.includes(frontalRef) && refs.length < 3) refs.push(frontalRef);
+        return refs.slice(0, 3);
       }
 
       window.fetch = async function (input, init) {
@@ -9069,22 +9143,31 @@
 
                 if (mode === "tracks") {
                   let localUrl = musicTrackCache.get(`tracks_${tr.id}`) || "";
+                  let usedTrackLabel = tr.id;
                   if (!localUrl) {
-                    try {
-                      const rMp3 = await rawFetch(tr.mp3File);
-                      const ct = String(rMp3.headers.get("content-type") || "").toLowerCase();
-                      if (rMp3.ok && !ct.includes("text/html")) {
-                        localUrl = URL.createObjectURL(await rMp3.blob());
-                        musicTrackCache.set(`tracks_${tr.id}`, localUrl);
-                      }
-                    } catch {}
+                    const candidates = [
+                      { id: tr.id, file: tr.mp3File },
+                      { id: "trap_pesado", file: "./tracks/trap-pesado.mp3" }
+                    ];
+                    for (const cand of candidates) {
+                      try {
+                        const rMp3 = await rawFetch(cand.file);
+                        const ct = String(rMp3.headers.get("content-type") || "").toLowerCase();
+                        if (rMp3.ok && !ct.includes("text/html")) {
+                          localUrl = URL.createObjectURL(await rMp3.blob());
+                          usedTrackLabel = cand.id;
+                          musicTrackCache.set(`tracks_${tr.id}`, localUrl);
+                          break;
+                        }
+                      } catch {}
+                    }
                   }
                   if (localUrl) {
                     const jobId = `mp3_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
                     virtualMusicJobs.set(jobId, localUrl);
                     return new Response(JSON.stringify({
                       status: "COMPLETED",
-                      engine: `MP3 Agência (${tr.id})`,
+                      engine: `MP3 Grátis (${usedTrackLabel})`,
                       statusUrl: `https://queue.fal.run/nexora-v14-music/${jobId}/status`,
                       responseUrl: `https://queue.fal.run/nexora-v14-music/${jobId}`,
                       audioUrl: localUrl,
