@@ -931,13 +931,13 @@ export async function onRequestPost(context) {
           Number.isInteger(body.cutIndex) ||
           /continuous|realistic|lifestyle|fpv|orbit|crash-zoom|whip-pan|top-down|180/i.test(rawCutMotion));
 
-      // Reforço universal 100% AFIRMATIVO de movimento real (Veo 3.1 Lite lê tudo como prompt positivo!)
-      // Cena com personagem: ritmo humano real 1.0x natural (sem acelerar o passo e sem reflexo branco estourado).
-      // Cena de produto: voo 3D intenso com mudança de perfis mantendo a face/visor original sempre visível e fiel.
+      // Reforço universal 100% AFIRMATIVO de movimento giratório contínuo e sutil (Veo 3.1 Lite lê tudo como prompt positivo!)
+      // Cena com personagem: caminhada natural 1.0x + giro suave do pulso/mão revelando diferentes ângulos do produto.
+      // Cena de produto: rotação giratória 3D contínua, sutil e fluida (turntable de estúdio) mostrando todos os perfis com iluminação estável (sem piscar).
       const isPersonSceneRole = String(body.sceneRole || "").toLowerCase().startsWith("person_action");
       const DYNAMIC_3D_MOTION_BOOST = isPersonSceneRole
-        ? "Natural real-time human motion across both the person and the smoothly moving ambient background from the first frame through the final frame, with calm unhurried walking speed, natural lifelike gestures, smooth steady camera tracking, and soft even ambient lighting. Silent vertical 9:16 commercial footage."
-        : "Continuous high-energy fluid 3D cinematic motion across both the levitating foreground product and the intense living background atmosphere from the first frame through the final frame, with bold sweeping camera arcs, dynamic three-quarter profile shifts keeping the front face clearly recognizable, swirling particles and deep 3D parallax. Silent vertical 9:16 commercial footage.";
+        ? "Smooth natural real-time human motion from the first frame through the final frame: calm unhurried walking pace, fluid natural wrist and arm turn revealing multiple angles of the product clearly, steady cinema tracking camera, smoothly moving ambient background bokeh, and consistent even lighting. Silent vertical 9:16 commercial footage."
+        : "Smooth continuous subtle 3D turntable rotation across the entire clip from the first frame through the final frame: the product turns steadily on its vertical axis revealing front face, left profile, and right profile in silky uninterrupted motion while the cinema camera glides smoothly around it with consistent steady lighting and gently moving background atmosphere. Silent vertical 9:16 commercial footage.";
 
       let finalClipPrompt = promptText;
       let finalNegativePrompt = String(body.negativePrompt || NEGATIVE_PROMPT_PADRAO).slice(0, 520);
