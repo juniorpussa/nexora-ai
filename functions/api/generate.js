@@ -781,9 +781,9 @@ export async function onRequestPost(context) {
       if (!rawText.trim()) {
         return jsonResponse({ error: "Digite o texto da narração antes de gerar." }, 400);
       }
-      if (rawText.length > 700) {
+      if (rawText.length > 800) {
         return jsonResponse({
-          error: `O texto excede o limite de 700 caracteres (${rawText.length}/700). Reduza um pouco o roteiro.`,
+          error: `O texto excede o limite de 800 caracteres (${rawText.length}/800). Reduza um pouco o roteiro.`,
         }, 400);
       }
     }
@@ -936,8 +936,8 @@ export async function onRequestPost(context) {
       // Cena de produto: rotação giratória 3D contínua, sutil e fluida (turntable de estúdio) mostrando todos os perfis com iluminação estável (sem piscar).
       const isPersonSceneRole = String(body.sceneRole || "").toLowerCase().startsWith("person_action");
       const DYNAMIC_3D_MOTION_BOOST = isPersonSceneRole
-        ? "Smooth natural real-time human motion from the first frame through the final frame: calm unhurried walking pace, clear graceful forearm and wrist rotation turning the product smoothly toward the lens to showcase its exact elongated proportions and deep dark display, steady cinema tracking camera, smoothly moving ambient background bokeh, and consistent even lighting. Silent vertical 9:16 commercial footage."
-        : "Smooth continuous subtle 3D turntable rotation across the entire clip from the first frame through the final frame: the centered product turns steadily within a controlled 55-degree front-to-three-quarter arc revealing sculpted side depth and front face in silky uninterrupted motion, keeping dark display screens deep matte pitch-black with anti-reflective clarity and clean smooth unmarked bezel edges, while the cinema camera glides smoothly around it with consistent steady lighting and gently moving background atmosphere. Silent vertical 9:16 commercial footage.";
+        ? "Smooth natural real-time human motion from the first frame through the final frame: calm unhurried walking pace in tight foreground framing, right hand resting relaxed inside the jacket pocket while ONLY the left forearm and wrist turn gracefully toward the lens keeping the entire elongated product face 100% unobstructed and crystal-clear with deep matte pitch-black display and clean blank smooth bezel bands, steady cinema tracking camera, smoothly moving ambient background bokeh, and consistent even lighting. Silent vertical 9:16 commercial footage."
+        : "Smooth continuous subtle 3D turntable rotation across the entire clip from the first frame through the final frame: the centered product glides smoothly through a controlled 45-degree arc showcasing sculpted side depth and returning cleanly toward upright centered front view in silky uninterrupted motion, keeping dark display screens deep matte pitch-black with anti-reflective clarity and completely smooth blank unengraved bezel bands, while the cinema camera glides smoothly around it with consistent steady lighting and naturally rising ambient atmosphere. Silent vertical 9:16 commercial footage.";
 
       let finalClipPrompt = promptText;
       let finalNegativePrompt = String(body.negativePrompt || NEGATIVE_PROMPT_PADRAO).slice(0, 520);
@@ -1110,7 +1110,7 @@ export async function onRequestPost(context) {
         need_volume_normalization: true,
       });
     } else if (action === "submit_tts") {
-      const textClean = String(body.text || "").trim().slice(0, 700);
+      const textClean = String(body.text || "").replace(/\s+/g, " ").trim().slice(0, 800);
       const voiceIdRaw = String(body.voiceId || body.voice || "").trim();
       const customVoiceId = String(body.customVoiceId || "").trim();
       const gender = String(body.gender || "male").toLowerCase();
