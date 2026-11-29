@@ -5255,7 +5255,8 @@
           isImg: loaded[idx].type === "image",
           sliceStart: typeof mediaItems[idx].sliceStart === "number" ? mediaItems[idx].sliceStart : 0,
           sliceEnd: typeof mediaItems[idx].sliceEnd === "number" ? mediaItems[idx].sliceEnd : 1,
-          cutStyle: mediaItems[idx].cutStyle || ""
+          cutStyle: mediaItems[idx].cutStyle || "",
+          reversedHero: Boolean(mediaItems[idx].reversedHero)
         };
         acc += dur;
         return seg;
@@ -5480,28 +5481,26 @@
       document.body.appendChild(hiddenVidBox);
 
       // TRAVA DUPLA ANTI-CONGELAMENTO E ANTI-ALUCINAÇÃO NA CENA FINAL (Custo R$ 0,00):
-      // Garante movimento real contínuo E mostrador 100% fiel até 00:10.0!
-      // 1) Se o Clipe 1 inteiro mexeu pouco no miolo e o Clipe 3 mexeu forte, usa a janela inicial fiel do Clipe 3 em reverso (0.58 -> 0.04).
-      // 2) Se a 2ª metade do Clipe 1 desacelerou ou perdeu movimento relativo (m2 <= m1 * 1.12 ou m2 < 18), usa a 1ª metade mais cinética e nítida em reverso fluido (0.56 -> 0.04) fechando no Hero impecável!
+      // Garante movimento real contínuo E fechamento centralizado de frente/3/4 no CTA (sem virar >100° de lado)!
       for (const seg of segments) {
         if ((seg.cutStyle === "hero_close" || seg === segments[segments.length - 1]) && seg.sliceStart >= 0.45) {
           const it = loaded[seg.clipIdx];
           if (it && it.type === "video" && it.el) {
             try {
-              const m2 = await measureCenterZoneMotion(it.el, [0.54, 0.74, 0.92]);
-              const m1 = await measureCenterZoneMotion(it.el, [0.06, 0.26, 0.48]);
+              const m1 = await measureCenterZoneMotion(it.el, [0.06, 0.30, 0.58]);
+              const m2 = await measureCenterZoneMotion(it.el, [0.54, 0.74, 0.90]);
               const altSeg = segments.find((s) => s.cutStyle === "kinetic_showcase" && loaded[s.clipIdx]?.type === "video");
               let mAlt = 0;
               if (altSeg && loaded[altSeg.clipIdx]?.el) {
-                mAlt = await measureCenterZoneMotion(loaded[altSeg.clipIdx].el, [0.08, 0.30, 0.56]);
+                mAlt = await measureCenterZoneMotion(loaded[altSeg.clipIdx].el, [0.08, 0.34, 0.62]);
               }
-              if (m1 < 7.5 && m2 < 9.5 && altSeg && mAlt > Math.max(m1, m2) * 1.25) {
+              if (m1 < 7.0 && m2 < 9.0 && altSeg && mAlt > Math.max(m1, m2) * 1.25) {
                 seg.clipIdx = altSeg.clipIdx;
-                seg.sliceStart = 0.52;
-                seg.sliceEnd = 0.92;
-                seg.reversedHero = false;
-              } else if (m2 < 10.5 && m1 > m2 * 1.15) {
-                seg.sliceStart = 0.56;
+                seg.sliceStart = 0.58;
+                seg.sliceEnd = 0.06;
+                seg.reversedHero = true;
+              } else if (seg.sliceEnd > seg.sliceStart && (m2 < 10.5 || m1 > m2 * 1.15)) {
+                seg.sliceStart = 0.62;
                 seg.sliceEnd = 0.04;
                 seg.reversedHero = true;
               }
@@ -6497,11 +6496,11 @@
           // Cena 1 (2.10s): Produto em ação 3D no cenário principal (0.00->0.54) -> ZOOM
           // Cena 2 (2.70s): Personagem em velocidade REAL 1.00x (0.03->0.72 de 4s = ~2.65s reais, ZERO acelerado!) -> ZOOM
           // Cena 3 (2.80s): 2º Cenário Cinético Vivo (0.00->0.88 evita deriva no final) -> ZOOM
-          // Cena 4 (2.40s): Fechamento Hero Vivo (Trava Dupla garante movimento real + mostrador fiel até 00:10.0)
+          // Cena 4 (2.40s): Fechamento Hero Vivo (abre no perfil lateral 0.62 e gira suavemente de volta para a FRENTE centralizada 0.04 no CTA!)
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.54, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.03, sliceEnd: 0.72, cutStyle: "person_walk" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.88, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.48, sliceEnd: 0.96, cutStyle: "hero_close" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.62, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 3) {
           // 15s (3 clipes de 6s = 6 cortes reais): A1 -> B1 -> C1 -> B2 -> C2 -> A2
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
@@ -8500,8 +8499,8 @@
         if (nicheId === "beleza" || cat === "beauty" || nicheId === "casa" || cat === "home") {
           return `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE SIDE PROFILE OVER CRYSTAL WATER): ${refItem}${macroClause} levitating gracefully in mid-air at ~50% scale strictly honoring the OPPOSITE SIDE PROFILE of the reference photo above calm shimmering crystal water ripples and polished Carrara stone, surrounded by rising sunlit water droplets and luminous golden bokeh with ample open air around it, centered in the upper-center safe zone.`;
         }
-        // Relógios, tênis, perfumes, tech, óculos, universal -> PERFIL OPOSTO (EXATAMENTE COMO NO SLOT 3) FLUTUANDO SOBRE ÁGUA NEGRA!
-        return `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE SIDE PROFILE FLOATING OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY IN MID-AIR at ~50% frame scale (ample open air all around it) STRICTLY PRESERVING THE OPPOSITE SIDE-PROFILE ORIENTATION OF THE REFERENCE PHOTO (facing opposite from Scene 1, cleanly showing the lateral contour, metallic band depth, side buttons and authentic deep jet-black front dial face with smooth clean bezel edges), suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh behind.`;
+        // Relógios, tênis, perfumes, tech, óculos, universal -> PERFIL ESQUERDO OPOSTO REAL + VISOR LCD PRETO FOSCO ANTI-REFLEXO + MOLDURA LISA SEM MICROTEXTOS!
+        return `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE LEFT-FACING 45-DEGREE PROFILE FLOATING OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale (ample open dark air all around it), explicitly oriented angled 45 degrees toward the LEFT edge of the frame so its opposite RIGHT lateral flank, side buttons and metallic band depth face the viewer (mirror opposite direction from Scene 1), preserving its exact elongated silhouette, deep matte obsidian-black anti-reflective digital LCD screen with crisp high-contrast numerals (strictly dark black display, never pale grey or silver) and clean smooth unengraved metallic bezel edges, suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh behind.`;
       }
 
       function buildAdaptiveClipMotionPrompt(role, cat, descRaw, macroRaw, nProf) {
@@ -8509,12 +8508,12 @@
         // MOVIMENTOS GIRATÓRIOS SUTIS E CONTÍNUOS EM TODAS AS CENAS, MOSTRANDO TODOS OS ÂNGULOS COM ILUMINAÇÃO ESTÁVEL!
         const refItem = descRaw ? `"${descRaw}"` : "the exact product";
         const fidelity = descRaw
-          ? `Keep ONLY the single clean assembled product with its exact original elongated silhouette, deep jet-black dial/face, smooth metallic bezel edges and authentic colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} completely faithful and sharp in every frame.`
-          : `Keep ONLY the single clean assembled product with its exact original silhouette, clean face, smooth edges and authentic colors completely faithful and sharp in every frame.`;
+          ? `Keep ONLY the single clean assembled product centered in frame with its exact original tall elongated silhouette, deep matte pitch-black anti-reflective digital screen/dial face (high-contrast dark black display throughout), clean smooth unmarked metallic bezel edges and authentic colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} completely faithful and sharp in every frame.`
+          : `Keep ONLY the single clean assembled product centered in frame with its exact original silhouette, deep matte pitch-black anti-reflective face, clean smooth unmarked edges and authentic colors completely faithful and sharp in every frame.`;
 
         if (role === "person_action_1" || role === "person_action") {
           const walkMotionByCat = {
-            watch: `Smooth real-time 4-second luxury commercial lifestyle film: the charismatic Brazilian man walks naturally at a calm unhurried everyday pace along the illuminated evening city avenue with his right hand resting casually inside his blazer pocket while he smoothly raises his left forearm and executes a slow, fluid wrist rotation — gently turning his left wrist across a broad 75-degree arc from sculpted side profile through full front view to the opposite three-quarter angle so every angle of ${refItem} is clearly showcased as he glances calmly down at the watch; a steady cinema camera glides smoothly alongside matching his natural pace while warm evening street lights and soft city bokeh drift steadily behind under soft even ambient lighting.`,
+            watch: `Smooth real-time 4-second luxury commercial lifestyle film: the charismatic Brazilian man walks naturally at a calm unhurried everyday pace along the illuminated evening city avenue with his right hand resting casually inside his blazer pocket while he smoothly raises his left forearm closer to the foreground lens and executes a clear, deliberate, graceful wrist rotation — steadily turning his left wrist across an 80-degree arc from side profile through full front view to the opposite three-quarter tilt so the tall elongated rectangular case and deep matte black dial of ${refItem} are showcased clearly from multiple angles as he glances calmly down at the watch; a steady cinema camera glides smoothly alongside matching his natural walking speed while warm evening street lights and soft city bokeh drift steadily behind under soft even ambient lighting.`,
             women_fashion: `Smooth real-time 4-second fashion editorial tracking film: the Brazilian model walks naturally at a graceful everyday pace along the sunlit boutique avenue and turns gently across three-quarter angles so the fabric of ${refItem} flows naturally with her steps while a steady cinema camera glides smoothly around her and golden avenue bokeh drifts steadily behind.`,
             fashion: `Smooth real-time 4-second editorial lifestyle tracking film: the stylish person walks naturally at an unhurried confident pace along the sunlit architectural street turning gently to show front and side angles of ${refItem} while a steady cinema camera tracks smoothly alongside.`,
             footwear: `Smooth real-time 4-second sportswear tracking film: a smooth low-angle cinema camera orbits gently alongside the person walking at a natural confident pace across the sunlit stone walkway wearing ${refItem}, clearly showing front, side and heel profiles in motion.`,
@@ -8541,8 +8540,8 @@
           if (isGentleCat) {
             return `Silky 4-second luxury studio turntable film: starting suspended mid-air in the opposite side profile matching the reference image, ${refItem} performs a slow, graceful continuous 3D rotation around its vertical axis — turning smoothly from its opposite side profile through crisp full front view toward the other three-quarter profile while floating gently upward — as a smooth cinema camera arcs steadily around it; calm shimmering water ripples expand below and sunlit droplets drift upward steadily. ${fidelity} Continuous smooth subtle 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
-          // Relógios, tênis, perfumes, tech, óculos, universal -> ROTAÇÃO GIRATÓRIA SUTIL E CONTÍNUA PARTINDO DO PERFIL OPOSTO (SLOT 3) ATÉ A FRENTE E LADO OPOSTO SOBRE ÁGUA NEGRA!
-          return `Silky 4-second luxury studio 3D turntable commercial film: starting suspended cleanly mid-air above glossy black mirror water in the exact opposite side profile shown in the reference image, ${refItem} performs a smooth, continuous, subtle 3D rotation on its vertical axis across all 4 seconds — gliding gracefully from its left-side profile through commanding full front view (clearly displaying its deep jet-black dial) and continuing smoothly into a sleek right three-quarter profile showing its opposite metallic contour — while a steady cinema camera orbits gently around it; below and behind, concentric golden water ripples expand smoothly, glistening droplets rise gracefully and warm golden ambient bokeh drifts steadily across the dark mirror horizon. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          // Relógios, tênis, perfumes, tech, óculos, universal -> ROTAÇÃO ANTI-HORÁRIA SUTIL PARTINDO DO PERFIL ESQUERDO OPOSTO COM VISOR LCD PRETO FOSCO ANTI-REFLEXO SOBRE ÁGUA NEGRA!
+          return `Silky 4-second luxury studio 3D turntable commercial film: starting suspended cleanly centered in mid-air above glossy black mirror water angled 45 degrees toward the left edge of the frame, ${refItem} performs a smooth, continuous, subtle counter-clockwise 3D rotation on its vertical axis across all 4 seconds — turning gracefully from its left-facing opposite profile through commanding upright front view (maintaining a deep matte obsidian-black anti-reflective digital LCD screen with crisp bright numerals and clean smooth unmarked bezel edges) and continuing smoothly into a sleek opposite three-quarter profile — while a steady cinema camera orbits gently around it; below and behind, concentric golden water ripples expand smoothly, delicate water splashes and glistening droplets rise gracefully around the lower band and warm golden ambient bokeh drifts steadily across the dark mirror horizon. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         // role === "product_hero" or "product_showcase" -> ROTAÇÃO GIRATÓRIA SUTIL E CONTÍNUA (FRENTE LIMPA -> PERFIL DIREITO -> PERFIL ESQUERDO 3/4) DO 1º AO ÚLTIMO QUADRO!
@@ -8555,8 +8554,8 @@
         if (isGentleCat) {
           return `Silky 4-second luxury commercial turntable film: suspended gracefully mid-air at ~50% scale, ${refItem} performs one smooth continuous subtle 3D turntable rotation on its vertical axis across all 4 seconds — turning steadily from crisp front view into a sleek right-side 55-degree profile and gliding smoothly back through three-quarter front — while a steady 3D cinema camera orbits gently around it and luminous sunlit bokeh drifts smoothly behind. ${fidelity} Continuous silky 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
-        // Relógios, tênis, perfumes, eletrônicos, óculos, acessórios, universal -> GIRO SUTIL CONTÍNUO DE ESTÚDIO (FRENTE -> PERFIL DIREITO 60° -> INCLINAÇÃO OPOSTA) COM CENÁRIO VIVO!
-        return `Silky 4-second flagship luxury 3D turntable commercial film: suspended weightlessly mid-air at ~50% scale centered in open space, ${refItem} performs a smooth, continuous, subtle 3D rotation around its vertical axis from the very first frame to the final frame — starting cleanly from upright front view, rotating steadily clockwise to reveal its full right-side 60-degree profile, sculpted side thickness and metallic links, then smoothly pivoting into an opposite three-quarter angle while keeping its elongated rectangular case and deep jet-black dial razor-sharp and clearly recognizable — as a steady cinema camera glides in a gentle curved orbit around it; across the deep dark background behind, warm golden sparks rise smoothly upward and soft eclipse rim light glows steadily with smooth 3D parallax throughout all 4 seconds. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        // Relógios, tênis, perfumes, eletrônicos, óculos, acessórios, universal -> GIRO SUTIL CONTROLADO NO CENTRO (0° FRENTE -> 55° PERFIL DIREITO -> RETORNO SUAVE, SEM SAIR DO CENTRO NEM PASSAR DE 65°)!
+        return `Silky 4-second flagship luxury 3D turntable commercial film: suspended weightlessly and kept centered at ~50% scale in open dark space, ${refItem} performs a smooth, continuous, subtle 3D rotation on its vertical axis from the very first frame to the final frame — starting cleanly from upright front view (0 degrees), turning steadily clockwise through a controlled 55-degree right three-quarter profile to showcase its sculpted side thickness, metallic links and side buttons while keeping the tall elongated case, deep matte pitch-black anti-reflective dial and clean smooth unmarked bezel edges centered and clearly visible throughout — as a steady cinema camera glides in a gentle curved orbit around it; across the deep dark background behind, warm golden sparks rise smoothly upward and soft eclipse rim light glows steadily with smooth 3D parallax throughout all 4 seconds. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
       }
 
       function buildMultiWorldScenePrompt(cutIdx, selectedModelBase, cat, prodDesc, macroHint, anglesCount, sceneRole = "") {
@@ -8565,7 +8564,7 @@
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
         const isClothing = cat === "women_fashion" || cat === "fashion" || nicheId === "moda_feminina";
         const refLock =
-          `PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to the reference photo (strictly clean air around the product, remove any stray loose pieces or floating debris) — preserve exact elongated/original silhouette, true aspect ratio, crisp clean smooth metallic bezel edges, deep jet-black dial/face, authentic finish and colors. Clean standalone presentation without plastic stands, camera clips, or invented brand logos.`;
+          `PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to the reference photo (strictly clean air around the product, remove any stray loose pieces or floating debris) — preserve exact tall elongated/original silhouette, true aspect ratio, clean smooth unengraved metallic bezel edges without garbled micro-text, deep matte pitch-black anti-reflective LCD/dial face (never pale grey or silver), authentic finish and colors. Clean standalone presentation without plastic stands, camera clips, or invented brand logos.`;
         const isFloatingCut = !isClothing && (sceneRole === "product_hero" || sceneRole === "product_kinetic_2" || sceneRole === "product_showcase");
         const multiAngleNote = isFloatingCut
           ? "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~48% frame scale centered cleanly with generous open dark/ambient space all around and beneath it (strictly honor the exact orientation and profile of the reference image provided for this cut!) while preserving 100% exact colors, deep black dial/face and materials. "
