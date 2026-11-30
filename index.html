@@ -5143,7 +5143,7 @@
       return new Promise((resolve) => {
         const dur = Number.isFinite(vid.duration) && vid.duration > 0.2 ? vid.duration : 5.0;
         const clamped = Math.max(0.02, Math.min(dur - 0.05, targetTime));
-        if (Math.abs((vid.currentTime || 0) - clamped) < 0.006 && vid.readyState >= 2 && !vid.seeking) {
+        if (Math.abs((vid.currentTime || 0) - clamped) < 0.008 && vid.readyState >= 2 && !vid.seeking) {
           resolve(true);
           return;
         }
@@ -5152,12 +5152,17 @@
           if (done) return;
           done = true;
           vid.removeEventListener("seeked", onSeeked);
+          vid.removeEventListener("canplay", onCanPlay);
           clearTimeout(timer);
           resolve(ok);
         };
         const onSeeked = () => finish(true);
-        const timer = setTimeout(() => finish(false), 420);
+        const onCanPlay = () => {
+          if (!vid.seeking && vid.readyState >= 2) finish(true);
+        };
+        const timer = setTimeout(() => finish(vid.readyState >= 2 && vid.videoWidth > 0), 1800);
         vid.addEventListener("seeked", onSeeked, { once: true });
+        vid.addEventListener("canplay", onCanPlay, { once: true });
         try {
           vid.currentTime = clamped;
         } catch {
@@ -5426,19 +5431,27 @@
       await ensureCaptionFontsLoaded();
       if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
 
+      // REUTILIZA O MESMO <video> POR CLIPE ÚNICO (3–4 decoders no Chrome em vez de 8 -> elimina 100% travamento/congelamento de cena!)
       const loaded = [];
+      const loadedVideoPool = new Map();
       for (const item of mediaItems) {
         if (item.type === "video") {
-          const vObj = await loadVideoElement(item.blob, allowLightBg);
-          if (item.fallbackBlob) {
-            try {
-              const fbObj = await loadImageElement(item.fallbackBlob, allowLightBg);
-              vObj.fallbackImg = fbObj.el;
-              vObj.fallbackCrop = fbObj.crop;
-              vObj.fallbackBlobUrl = fbObj.blobUrl;
-            } catch {}
+          const poolKey = item.url || `cut_${item.cutIdx}`;
+          if (loadedVideoPool.has(poolKey)) {
+            loaded.push({ ...loadedVideoPool.get(poolKey), sharedRef: true });
+          } else {
+            const vObj = await loadVideoElement(item.blob, allowLightBg);
+            if (item.fallbackBlob) {
+              try {
+                const fbObj = await loadImageElement(item.fallbackBlob, allowLightBg);
+                vObj.fallbackImg = fbObj.el;
+                vObj.fallbackCrop = fbObj.crop;
+                vObj.fallbackBlobUrl = fbObj.blobUrl;
+              } catch {}
+            }
+            loadedVideoPool.set(poolKey, vObj);
+            loaded.push(vObj);
           }
-          loaded.push(vObj);
         } else {
           loaded.push(await loadImageElement(item.blob, allowLightBg));
         }
@@ -5645,8 +5658,9 @@
         }
 
         drawCroppedCover(ctx, activeDrawable, activeCrop, scale, panX, panY, angle, 1, renderFilter);
-        // Só aplica partículas 2D extras se algum corte cair em fallback de foto estática (NUNCA polui nem pisca vídeo IA real!)
-        if (is4KLiveCut) {
+        // Só aplica partículas 2D extras se algum corte de PRODUTO cair em fallback de foto estática (NUNCA em vídeo real nem sobre rosto humano!)
+        const isHumanSegNow = seg.cutStyle === "person_walk" || seg.cutStyle === "person_wide" || seg.cutStyle === "person_close" || seg.cutStyle === "person_dinner";
+        if (is4KLiveCut && !isHumanSegNow) {
           drawLivingBackdropFX(ctx, canvas.width, canvas.height, clockSec, p, isLightNiche, true);
         }
         if (!isLightNiche) {
@@ -5672,9 +5686,11 @@
 
       // Monta os <video> no DOM (invisíveis atrás do layout) para o navegador decodificar quadros com precisão
       const hiddenVidBox = document.createElement("div");
-      hiddenVidBox.style.cssText = "position:fixed;left:0;top:0;width:90px;height:160px;opacity:0.01;z-index:-1;overflow:hidden;pointer-events:none;";
+      hiddenVidBox.style.cssText = "position:fixed;left:0;top:0;width:90px;height:160px;opacity:0.02;z-index:-1;overflow:hidden;pointer-events:none;";
+      const mountedVids = new Set();
       loaded.forEach((x) => {
-        if (x.type === "video") {
+        if (x.type === "video" && !mountedVids.has(x.el)) {
+          mountedVids.add(x.el);
           x.el.loop = false;
           x.el.muted = true;
           x.el.defaultMuted = true;
@@ -5685,6 +5701,15 @@
         }
       });
       document.body.appendChild(hiddenVidBox);
+      // Warm-up inicial rápido de todos os decoders únicos antes do frame 0 (garante 0 quadros congelados no Corte 2!)
+      for (const vEl of mountedVids) {
+        try {
+          await vEl.play().catch(() => {});
+          await sleep(40);
+          vEl.pause();
+          await seekVideoExact(vEl, 0.08);
+        } catch {}
+      }
 
       // TRAVA DUPLA ANTI-CONGELAMENTO E ANTI-ALUCINAÇÃO NA CENA FINAL (Custo R$ 0,00):
       // Garante movimento real contínuo E fechamento centralizado de frente/3/4 no CTA (sem virar >100° de lado)!
@@ -5717,10 +5742,11 @@
 
       const cleanupLoaded = () => {
         try { hiddenVidBox.remove(); } catch {}
+        const revoked = new Set();
         loaded.forEach((x) => {
           if (x.type === "video") { try { x.el.pause(); } catch {} }
-          try { URL.revokeObjectURL(x.blobUrl); } catch {}
-          if (x.fallbackBlobUrl) { try { URL.revokeObjectURL(x.fallbackBlobUrl); } catch {} }
+          if (x.blobUrl && !revoked.has(x.blobUrl)) { revoked.add(x.blobUrl); try { URL.revokeObjectURL(x.blobUrl); } catch {} }
+          if (x.fallbackBlobUrl && !revoked.has(x.fallbackBlobUrl)) { revoked.add(x.fallbackBlobUrl); try { URL.revokeObjectURL(x.fallbackBlobUrl); } catch {} }
         });
         if (!audioCtx && decodeCtx) { try { decodeCtx.close(); } catch {} }
       };
@@ -5843,8 +5869,12 @@
               const isPersonCut = seg.cutStyle === "person_walk" || seg.cutStyle === "person_wide" || seg.cutStyle === "person_close" || seg.cutStyle === "person_dinner";
               const useZoomHold = !isPersonCut && fxOn && !isGentleNiche && segments.length > 1;
               const clipT = computeSpeedRampClipTime(p, mediaEl.duration || 4, editMode, seg.sliceStart, seg.sliceEnd, seg.dur, useZoomHold, isPersonCut);
-              const seekOk = await seekVideoExact(mediaEl, clipT);
-              const readyNow = seekOk && mediaEl.readyState >= 2 && mediaEl.videoWidth > 0;
+              let seekOk = await seekVideoExact(mediaEl, clipT);
+              if (!seekOk && mediaEl.readyState < 2) {
+                await sleep(120);
+                seekOk = await seekVideoExact(mediaEl, clipT);
+              }
+              const readyNow = mediaEl.readyState >= 2 && mediaEl.videoWidth > 0;
               if (!readyNow && item.fallbackImg) {
                 activeDrawable = item.fallbackImg;
                 activeCrop = item.fallbackCrop || item.crop;
@@ -6717,14 +6747,14 @@
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.36, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 4 && targetSec >= 18) {
           // 20s/30s (4 clipes de 6s = 8 cortes reais em 4 mundos distintos): A1 -> B1 -> C1 -> D1 -> B2 -> C2 -> D_ReturnFront -> A_Hero_Front
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.36, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.48, cutStyle: "person_walk" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.34, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.48, cutStyle: "person_walk" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.48, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.0, sliceEnd: 0.38, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.0, sliceEnd: 0.28, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.48, sliceEnd: 0.94, cutStyle: "person_close" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.48, sliceEnd: 0.86, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.38, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.36, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.28, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.34, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 2) {
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
@@ -8877,7 +8907,7 @@
       // -----------------------------------------------------------------------
       function getLifestyleScenePrompt(cat, prodDesc, variant = 1) {
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
-        const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic calm expression, natural five-finger hand, soft even ambient lighting, ONLY the single clean assembled product worn or held naturally with zero loose parts around it, rendered LARGE, crisp and 100% identical to Reference Image 1 preserving every authentic real-world detail, exact original silhouette, true aspect ratio, original surface colors, genuine markings and textures — STRICTLY ZERO invented LED colors, ZERO altered screens, ZERO color shifts and ZERO fabricated logos";
+        const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic confident expression, natural five-finger hand, soft even ambient lighting, ONLY the single clean assembled product worn or held naturally in pure clean air, rendered crisp and 100% faithful to Reference Image 1 preserving every authentic real-world detail, exact original silhouette, true aspect ratio, true original surface colors, genuine markings and textures";
         const sameMaleHero = "charismatic 32-year-old Brazilian man with short dark hair, neatly trimmed short beard, wearing a sharp tailored dark charcoal blazer over a fitted black crew-neck shirt";
         const sameFemaleHero = "charismatic 28-year-old Brazilian woman with warm natural makeup and flowing dark-brown hair";
         const mapV1 = {
@@ -8885,7 +8915,7 @@
           toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE FRAME): Happy family scene at a bright sunlit living-room play table with one natural hand lifting and turning ${refItem} smoothly, colorful soft bokeh behind, ${cleanHumanGuard}.`,
           pet: `SCENE 2 — COZY LIVING ROOM (MEDIUM-CLOSE FRAME): Warm sunlit home living room where a smiling owner gently presents ${refItem} in foreground with bright morning window light behind, ${cleanHumanGuard}.`,
           vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM-CLOSE FRAME): ${sameMaleHero} standing comfortably in a sleek illuminated modern living room wearing ${refItem} with relaxed posture and glowing ambient bokeh behind, ${cleanHumanGuard}.`,
-          watch: `SCENE 2 — LUXURY EVENING AVENUE EDITORIAL REACTION PORTRAIT (TIGHT UPPER-CHEST AND SHOULDERS-UP CLOSE-UP — ZERO WATCH, ZERO WRIST, ZERO HANDS IN FRAME): ${sameMaleHero}, framed tightly from upper chest and shoulders up (head, face, collar, dark charcoal blazer lapels and shoulders filling the upper-center 9:16 frame) as he walks naturally at a calm unhurried everyday pace along an upscale illuminated European evening avenue with warm golden softly blurred city street lights and architectural bokeh behind. He gazes calmly downward toward below the bottom edge of the frame with a subtle, genuine, confident smile of quiet admiration — arms, hands, wrists, and any timepiece remain completely outside and below the bottom border of the frame (strictly an editorial human reaction portrait with NO watch and NO hands visible anywhere in frame). Photorealistic luxury commercial cinematography, 85mm f/1.4 shallow optical bokeh, authentic natural skin texture, soft even ambient evening lighting.`,
+          watch: `SCENE 2 — DYNAMIC EVENING AVENUE WALK CHECKING THE WATCH ON WRIST (MEDIUM WAIST-UP THREE-QUARTER LIFESTYLE SHOT — WATCH CLEARLY WORN ON WRIST & TILTED INWARD TOWARD HIS EYES): ${sameMaleHero}, framed from mid-torso/waist up in active natural mid-stride walking along an upscale illuminated European evening avenue with warm golden street lights and architectural city bokeh behind. His left forearm is raised naturally in front of his lower chest as he checks the time on ${refItem} worn prominently on his left wrist — the exact tall elongated rectangular metallic case and matching metallic link bracelet from Reference Image 1 are clearly visible on his left wrist in a sleek natural side-three-quarter angle tilted inward toward his own eyes (so he looks directly down at the watch on his wrist while the camera clearly showcases the unmistakable sculpted case profile, metallic sheen and bracelet links worn on his wrist rather than aiming the dial straight into the lens). His right arm hangs relaxed at his side while walking, calm confident gaze focused down at his watch with a subtle approving smile. Photorealistic luxury commercial cinematography, natural human five-finger anatomy, 50mm f/1.8 shallow bokeh, soft even evening ambient lighting.`,
           sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally at a relaxed pace outdoors along a sunlit avenue wearing ${refItem}, calm confident gaze and warm city bokeh behind, ${cleanHumanGuard}.`,
           audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally through a modern city plaza wearing ${refItem}, relaxed posture with lively evening city bokeh behind, ${cleanHumanGuard}.`,
           footwear: `SCENE 2 — URBAN WALK (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person walking naturally at a steady confident pace across a sleek sunlit urban stone avenue wearing ${refItem}, lively city depth behind, ${cleanHumanGuard}.`,
@@ -8915,7 +8945,7 @@
         }
         // Relógios, tênis, perfumes, tech, óculos, universal -> PERFIL ESQUERDO OPOSTO REAL SOBRE ÁGUA NEGRA (ADAPTADO AO PRODUTO)!
         const watchWaterDetail = cat === "watch"
-          ? "preserving its exact tall elongated rectangular silhouette, full detailed dual-display watch face with visible crisp digital numerals and classic analog hands on a deep matte obsidian-black anti-reflective dial (never pale grey or blank), clean smooth bezel borders, and completely hollow empty open air inside the bracelet (ZERO clear acrylic C-clip or stand)"
+          ? "preserving its exact tall elongated rectangular silhouette, authentic pale silver-white digital time numerals and classic analog hands over a deep matte obsidian-black anti-reflective dial faithfully matching Reference Image 1, clean brushed bezel borders, and a completely hollow open metallic bracelet loop with uninterrupted dark background air visible cleanly right through the center of the closed metal strap"
           : "preserving its exact original silhouette, authentic front details, true colors and materials completely faithful to the reference image";
         return `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE LEFT-FACING 45-DEGREE PROFILE FLOATING OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale (ample open dark air all around it), explicitly turned 45 degrees pointing toward the LEFT edge of the frame (opposite orientation from Scene 1, clearly exposing its opposite lateral side contour and 3D depth while keeping the front face visible in three-quarter view), ${watchWaterDetail}, suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh behind.`;
       }
@@ -8932,8 +8962,8 @@
           ? `Keep ONLY the single clean assembled product centered in frame preserving its ${watchFaceClause} and authentic colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} completely faithful and sharp in every frame.`
           : `Keep ONLY the single clean assembled product centered in frame preserving its ${watchFaceClause} and authentic colors completely faithful and sharp in every frame.`;
 
-        if (role === "person_reaction" || (cat === "watch" && (role === "person_action_1" || role === "person_action"))) {
-          return `Smooth real-time luxury commercial editorial reaction film in tight upper-chest-and-shoulders-up portrait framing: the charismatic Brazilian man walks naturally at a calm unhurried everyday pace along the upscale illuminated evening city avenue with his shoulders relaxed and arms resting below the bottom frame edge; he gazes calmly downward toward below the bottom border with a subtle confident smile of quiet admiration, then lifts his eyes smoothly forward with natural charismatic poise; a steady cinema tracking camera glides smoothly alongside matching his natural walking speed while warm golden evening street lights and soft city bokeh drift steadily behind under soft even ambient lighting. Continuous real-time 30fps human motion, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        if (role === "person_watch_check" || role === "person_reaction" || (cat === "watch" && (role === "person_action_1" || role === "person_action"))) {
+          return `Active continuous real-time luxury commercial lifestyle film in medium waist-up framing: the charismatic Brazilian man walks briskly and naturally forward along the upscale illuminated evening city avenue with realistic body stride, moving shoulders and blazer sway; as he walks, he smoothly raises his left forearm to check the exact metallic rectangular watch worn on his left wrist — keeping the watch naturally tilted inward toward his own eyes so the sculpted rectangular case profile and metallic link bracelet shine clearly on his wrist from a sleek natural side angle — while he glances down at the watch with a genuine confident nod and subtle approving smile before continuing his walk forward; his right arm swings naturally at his side; a steady cinema tracking camera glides continuously alongside matching his walking pace while warm golden street lights and evening city bokeh stream steadily past behind under soft even ambient lighting. Continuous real-time 30fps human walking motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         if (role === "person_action_1" || role === "person_action") {
@@ -9002,17 +9032,17 @@
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
         const isClothing = cat === "women_fashion" || cat === "fashion" || nicheId === "moda_feminina";
         const isWatchScene = cat === "watch";
-        if (isWatchScene && (sceneRole === "person_action_1" || sceneRole === "person_action" || sceneRole === "person_reaction")) {
-          const reactionShot = getLifestyleScenePrompt("watch", prodDesc, 1);
-          const fullBleedPortrait = "Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial portrait photograph (strictly 9:16 vertical, crystal-clear sharp focus, natural skin tones, zero text, zero watermarks, zero watches or hands in frame).";
-          return `${reactionShot} ${fullBleedPortrait}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
+        if (isWatchScene && (sceneRole === "person_action_1" || sceneRole === "person_action" || sceneRole === "person_watch_check" || sceneRole === "person_reaction")) {
+          const watchCheckShot = getLifestyleScenePrompt("watch", prodDesc, 1);
+          const watchWearFidelity = "PRODUCT FIDELITY ON WRIST: Match the exact metallic finish, tall elongated rectangular watch case shape and matching metallic link bracelet from Reference Image 1 worn naturally on his left wrist tilted inward toward his eyes (camera sees the sleek sculpted case profile and metallic links clearly on his wrist). Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial lifestyle photograph, sharp focus, authentic natural colors.";
+          return `${watchCheckShot} ${watchWearFidelity}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
         }
         const dualRefLock = anglesCount >= 2
-          ? "DUAL-REFERENCE STRICT FIDELITY RULE: Copy 100% of the exact physical product design, true colors, material finish, front face/dial/label/markings and exact original proportions STRICTLY from Reference Image 1 (the true product photo), adopting ONLY the 3D three-quarter side camera angle from Reference Image 2 (never invent new dial layouts, never add red/blue/green LEDs, never alter text or logos into gibberish, never morph the shape). "
-          : "SINGLE-REFERENCE STRICT FIDELITY RULE: Reproduce the exact physical product from Reference Image 1 with 100% pixel-faithful accuracy in colors, silhouette, proportions, front face/label/markings and materials (zero invented LED colors, zero altered screens, zero fabricated brand text or gibberish lettering). ";
+          ? "DUAL-REFERENCE STRICT FIDELITY RULE: Reproduce 100% of the exact physical product design, true original colors, material finish, authentic front markings and exact proportions STRICTLY from Reference Image 1 (the real product photo), adopting ONLY the 3D three-quarter side orientation from Reference Image 2. "
+          : "SINGLE-REFERENCE STRICT FIDELITY RULE: Reproduce 100% of the exact physical product from Reference Image 1 with pixel-faithful accuracy in original colors, silhouette, proportions, authentic front details and materials. ";
         const watchSpecificLock = isWatchScene
-          ? "preserve exact tall elongated rectangular watch case, exact original dial layout and authentic original numeral/hand colors from Reference Image 1 over a deep matte obsidian-black anti-reflective dial (STRICTLY NEVER turn into grey/green retro LCD, red/blue LED smartwatch, or blank empty screen!), keep bezel borders crisp without invented gibberish words, and keep completely HOLLOW EMPTY OPEN AIR inside the bracelet loop (STRICTLY ZERO clear acrylic C-clip, ZERO transparent plastic holder, ZERO display stand inside the watch strap)"
-          : "preserve exact original silhouette, true aspect ratio, every authentic front texture, finish, surface detail, genuine label/markings and true-to-life colors directly from Reference Image 1 (strictly ZERO transparent plastic stands, acrylic holders, camera clips, color shifts, or invented brand logos)";
+          ? "preserve the exact tall elongated rectangular watch case, authentic pale silver-white digital numerals and classic analog hands over a deep matte obsidian-black anti-reflective dial identically matching Reference Image 1, clean brushed metallic bezel borders, and a completely hollow open metallic bracelet loop with uninterrupted dark background air visible cleanly right through the center of the closed metal strap"
+          : "preserve exact original silhouette, true aspect ratio, every authentic front texture, finish, surface detail, genuine markings and true-to-life colors directly from Reference Image 1 in clean standalone presentation floating freely in pure open air";
         const refLock =
           `${dualRefLock}PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to Reference Image 1 (strictly clean air around the product, remove any stray loose pieces or floating debris) — ${watchSpecificLock}.`;
         const isFloatingCut = !isClothing && (sceneRole === "product_hero" || sceneRole === "product_kinetic_2" || sceneRole === "product_showcase");
@@ -9038,7 +9068,7 @@
             `Extreme 100mm cinema macro photograph focusing closely on the authentic front texture, precision edges and ${macroHint || "real craftsmanship"} of ${refItem} matching the exact same universe (${sSurf}, ${sLight}) with clean gliding reflections and shallow bokeh.`,
             `${lifeShot}`,
             `${kineticWorld2}`,
-            `Monumental luxury commercial shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward (upright 0-15 degree hero pose with wide open dark air beneath and completely hollow empty open air inside any strap or loop, zero plastic stand or acrylic holder) high above ${sSurf}, bathed in ${sLight} with slow curling ambient mist behind.`,
+            `Monumental luxury commercial shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward (upright 0-12 degree hero pose suspended freely with wide open dark air beneath and uninterrupted empty dark background visible cleanly right through the center of any hollow strap or loop) high above ${sSurf}, bathed in ${sLight} with slow curling ambient mist behind.`,
             `Iconic symmetrical dead-center FRONT-FACING ${sGenre} finale with ${refItem} levitating cleanly in the upper 62% safe zone above ${sSurf} with generous breathing margin and balanced rim light.`
           ];
         } else if (nicheId === "moda_feminina") {
@@ -9095,7 +9125,7 @@
             `Extreme 100mm cinema macro photograph focusing closely on the authentic front surface, precision edges and ${macroHint || "real material craftsmanship"} of ${refItem} on a dark honed obsidian luxury surface bathed in clean gliding specular highlights and delicate floating golden dust in deep bokeh.`,
             `${lifeShot}`,
             `${kineticWorld2}`,
-            `Monumental dark-architecture luxury commercial shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward (upright 0-15 degree hero pose with wide open dark air all around and completely hollow empty open air inside any strap or loop, zero clear acrylic C-clip or stand) high above wet dark honed basalt stone with slow golden-lit studio mist, subtle architectural light shafts and glowing micro-embers drifting far behind, centered cleanly in the upper-center safe zone.`,
+            `Monumental dark-architecture luxury commercial shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward (upright 0-12 degree hero pose suspended freely with wide open dark air all around and uninterrupted dark background air visible cleanly right through the center of any hollow strap or loop) high above wet dark honed basalt stone with slow golden-lit studio mist, subtle architectural light shafts and glowing micro-embers drifting far behind, centered cleanly in the upper-center safe zone.`,
             `Iconic symmetrical dead-center FRONT-FACING flagship commercial finale with ${refItem} levitating cleanly in the upper 62% safe zone with generous breathing margin, subtle balanced studio rim lighting and glowing embers behind.`
           ];
         }
@@ -9810,9 +9840,9 @@
               const descRawScene = String(document.getElementById("productDetailHint")?.value || "").trim();
               const macroRawScene = String(document.getElementById("macroTarget")?.value || "").trim();
               const catScene = detectRealProductCategory(prodRawScene, descRawScene);
-              const isWatchReactionScene = !isStandaloneImg && catScene === "watch" && (sceneRole.startsWith("person_action") || sceneRole === "person_reaction");
+              const isWatchWearCheckScene = !isStandaloneImg && catScene === "watch" && (sceneRole.startsWith("person_action") || sceneRole === "person_watch_check" || sceneRole === "person_reaction");
 
-              // Roteia cada papel de cena para seu perfil 3D EXCLUSIVO (e para Relógios na Cena 2 usa retrato puro Kuleshov sem relógio no pulso!)
+              // Roteia cada papel de cena para seu perfil 3D EXCLUSIVO (sempre ancorado na Foto Real Original!)
               const roleAngleIdx = sceneRole === "product_hero"
                 ? 0
                 : sceneRole.startsWith("person_action")
@@ -9820,15 +9850,9 @@
                   : sceneRole === "product_kinetic_2"
                     ? 2
                     : (cutIdx % 4);
-              const rawAngles = isWatchReactionScene ? [] : getOrdered3Angles(roleAngleIdx);
+              const rawAngles = getOrdered3Angles(roleAngleIdx);
               const angles = rawAngles.slice(0, 2);
-              if (isWatchReactionScene) {
-                delete payload.referenceImages;
-                delete payload.imageUrl;
-                delete payload.image_url;
-                delete payload.imageBase64;
-                delete payload.image_base64;
-              } else if (angles.length > 0) {
+              if (angles.length > 0) {
                 payload.referenceImages = angles;
                 payload.imageUrl = angles[0];
                 delete payload.imageBase64;
@@ -9838,7 +9862,7 @@
               if (!isStandaloneImg) {
                 const promptKey = typeof payload.prompt === "string" && payload.prompt.trim() ? "prompt" : "imagePrompt";
                 const basePrompt = String(payload[promptKey] || "");
-                payload[promptKey] = buildMultiWorldScenePrompt(cutIdx, basePrompt, catScene, descRawScene || prodRawScene, macroRawScene, angles.length, isWatchReactionScene ? "person_reaction" : sceneRole);
+                payload[promptKey] = buildMultiWorldScenePrompt(cutIdx, basePrompt, catScene, descRawScene || prodRawScene, macroRawScene, angles.length, isWatchWearCheckScene ? "person_watch_check" : sceneRole);
               }
               payload.action = "image";
               delete payload.task;
@@ -9862,7 +9886,7 @@
               const cat = detectRealProductCategory(prodRaw, descRaw);
               const nProf = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
               const rawSceneRole = String(payload.sceneRole || (cutIdx === 1 ? "person_action_1" : (cutIdx === 2 ? "product_kinetic_2" : "product_hero")));
-              const effectiveSceneRole = (cat === "watch" && rawSceneRole.startsWith("person_action")) ? "person_reaction" : rawSceneRole;
+              const effectiveSceneRole = (cat === "watch" && rawSceneRole.startsWith("person_action")) ? "person_watch_check" : rawSceneRole;
               payload.sceneRole = effectiveSceneRole;
               payload.cfgScale = (nProf && nProf.pacing === "gentle") ? 0.50 : 0.42;
               payload[promptKey] = buildAdaptiveClipMotionPrompt(effectiveSceneRole, cat, descRaw || prodRaw, macroRaw, nProf);
