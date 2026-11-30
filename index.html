@@ -958,7 +958,7 @@
             <path d="M27.5 16.5L34.5 22L27.5 27.5V16.5Z" fill="url(#nexoraGrad)" />
           </svg>
           <div class="brand-text">
-            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v27</span></div>
+            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v28</span></div>
             <div class="brand-sub">Estúdio Cinema IA para E-commerce &amp; TikTok Shop</div>
           </div>
         </div>
@@ -1221,10 +1221,10 @@
               <div id="durFieldWrap">
                 <label for="minDuration">Duração do Vídeo (Toque para escolher)</label>
                 <div class="nx-dur-pills" id="nxDurationPills" role="group" aria-label="Duração do Vídeo">
-                  <button type="button" class="nx-dur-pill active" data-dur="10"><strong>10s</strong><span>5 cortes • 100% Vídeo Real</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="15"><strong>15s</strong><span>6 cortes • Retenção</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="20"><strong>20s</strong><span>8 cortes • Completo</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="30"><strong>30s</strong><span>8 cortes • História</span></button>
+                  <button type="button" class="nx-dur-pill active" data-dur="10"><strong>10s</strong><span>4 cortes • 100% Vídeo Real</span></button>
+                  <button type="button" class="nx-dur-pill" data-dur="15"><strong>15s</strong><span>10 cortes • Retenção</span></button>
+                  <button type="button" class="nx-dur-pill" data-dur="20"><strong>20s</strong><span>15 cortes • Completo</span></button>
+                  <button type="button" class="nx-dur-pill" data-dur="30"><strong>30s</strong><span>20 cortes • História</span></button>
                 </div>
                 <select id="minDuration" class="nx-sr-hidden" aria-hidden="true" tabindex="-1">
                   <option value="10" selected>⚡ 10s — 7 Cortes Cinema (Padrão Viral)</option>
@@ -2245,9 +2245,14 @@
       };
     }
 
+    function isCurrentProductWatch() {
+      const txt = `${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.trim();
+      return detectProductCategory(txt) === "watch";
+    }
+
     function getCutCountForDuration(sec) {
-      // MODO 100% VÍDEO REAL (TETO R$ 2,77): 10s=5 cortes (4×4s), 15s=6 cortes (4×4s), 20s/30s=8 cortes (4×6s)
-      if (sec <= 10) return 5;
+      // MODO 100% VÍDEO REAL (TETO R$ 2,77): 10s = 5 cortes (4 clipes 4s) | 15s = 6 cortes | 20s/30s = 8 cortes
+      if (sec <= 10) return isCurrentProductWatch() ? 4 : 5;
       if (sec <= 15) return 6;
       return 8;
     }
@@ -2255,24 +2260,28 @@
     function getUniqueGpuClipsForDuration(sec) {
       const all3dOn = Boolean(document.getElementById("chkAll3DGpu100") && document.getElementById("chkAll3DGpu100").checked);
       if (all3dOn) return getCutCountForDuration(sec);
-      // 10s e 15s: 4 clipes reais de 4s (= 16s GPU = $0,48 ~ R$ 2,60 < teto R$ 2,77!) | 20s e 30s: 4 clipes reais de 6s
+      // Relógio (watch) preserva 100% do fluxo aprovado (3 clipes em 10s/15s, 4 em 20s/30s).
+      // Demais nichos (sérum/skincare, beleza, perfume, etc.): 4 clipes 100% distintos em 10s, 15s, 20s e 30s
+      // (4×4s = 16s em 10s/15s dentro do teto R$ 2,77 | 4×6s em 20s/30s) garantindo 2 cenas humanas distintas!
+      if (isCurrentProductWatch()) {
+        if (sec <= 15) return 3;
+        return 4;
+      }
       return 4;
     }
 
     function buildCinematographyPlan(m, targetSec) {
       const profile = getEffectiveDirectorProfile(m);
       const tpl = getActTemplates(m, profile);
+      const isWatch = isCurrentProductWatch();
       const uniqueCount = getUniqueGpuClipsForDuration(targetSec);
-      const isShortEco = targetSec <= 16;
-      const durLbl = isShortEco ? "4s" : "6s";
+      const isShortClip = isWatch ? (targetSec <= 12) : (targetSec <= 16);
+      const durLbl = isShortClip ? "4s" : "6s";
       const seq = tpl.base;
-      const _prodTxtPlan = `${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`;
-      const _isWatchPlan = detectProductCategory(_prodTxtPlan) === "watch";
-
       const actProdHero = {
         ...seq[0],
         role: "product_hero",
-        shortLabel: `Clipe 1 • Produto +14° Dir • Giro 180° (${durLbl})`
+        shortLabel: `Clipe 1 • Produto +14° Dir. 3D (${durLbl})`
       };
       const actPerson1 = {
         ...seq[2],
@@ -2280,9 +2289,7 @@
         role: "person_action_1",
         isHuman: true,
         isMacro: false,
-        shortLabel: _isWatchPlan
-          ? `Clipe 2 • Personagem Relógio no Pulso (${durLbl})`
-          : `Clipe 2 • Espelho & Aplicação Perfil A (${durLbl})`
+        shortLabel: isWatch ? `Clipe 2 • Personagem Pulso (${durLbl})` : `Clipe 2 • Humana 1 Espelho (${durLbl})`
       };
       const actKinetic2 = {
         ...seq[3],
@@ -2290,9 +2297,9 @@
         role: "product_kinetic_2",
         isHuman: false,
         isMacro: false,
-        shortLabel: `Clipe 3 • 2º Cenário -14° Esq • Giro 180° (${durLbl})`
+        shortLabel: `Clipe 3 • Produto -14° Esq. 3D (${durLbl})`
       };
-      const actClip4 = _isWatchPlan
+      const actClip4 = isWatch
         ? {
             ...seq[seq.length - 1],
             role: "product_showcase",
@@ -2301,11 +2308,11 @@
           }
         : {
             ...seq[seq.length - 1],
-            key: "person_after_result",
-            role: "person_after_result",
+            key: "person_action_2",
+            role: "person_action_2",
             isHuman: true,
             isMacro: false,
-            shortLabel: `Clipe 4 • DEPOIS Resultado • Perfil Oposto (${durLbl})`
+            shortLabel: `Clipe 4 • Humana 2 Depois Perfil Oposto (${durLbl})`
           };
 
       if (uniqueCount <= 2) {
@@ -2318,14 +2325,13 @@
         return [actProdHero, actPerson1, actKinetic2, actClip4];
       }
       // Fallback para modo manual 100% cortes individuais
-      const plan = [actProdHero, actPerson1, actKinetic2];
+      const plan = [actProdHero, actPerson1, actKinetic2, actClip4];
       const midCycle = [seq[1], seq[3], seq[4], seq[5]];
       let idx = 0;
-      while (plan.length < uniqueCount - 1) {
+      while (plan.length < uniqueCount) {
         plan.push({ ...midCycle[idx % midCycle.length], role: "product_showcase" });
         idx++;
       }
-      plan.push(actClip4);
       return plan.slice(0, uniqueCount);
     }
 
@@ -2341,18 +2347,13 @@
       // Cadência 100% Vídeo Real + Microvariação Anti-Hash por vídeo (preserva duração exata!)
       const allRealVideo = mediaItems.every((item) => item.type === "video");
       const seeds = Array.isArray(dna?.cutJitterSeeds) ? dna.cutJitterSeeds : null;
-      const jitterAmp = totalSec <= 12 ? 0.04 : 0.055;
+      const jitterAmp = totalSec <= 12 ? 0.045 : 0.06;
       const weights = mediaItems.map((item, idx) => {
         let baseW;
-        if (allRealVideo && count === 5) {
-          // 10s (5 cortes): Hero + Espelho Aplicando + 2º Cenário Esq + DEPOIS Perfil Oposto Zoom Rosto + Hero Final Afastamento Lento
-          baseW = [0.90, 1.06, 1.02, 1.08, 0.94][idx] || 1.0;
-        } else if (allRealVideo && count === 4) {
+        if (allRealVideo && count === 4) {
           baseW = [0.84, 1.08, 1.12, 0.96][idx] || 1.0;
-        } else if (allRealVideo && count === 6) {
-          baseW = [0.94, 1.08, 1.02, 1.08, 0.96, 0.92][idx] || 1.0;
         } else if (allRealVideo) {
-          baseW = idx === 0 ? 1.04 : (idx === count - 1 ? 0.96 : 1.0);
+          baseW = idx === 0 ? 1.08 : (idx === count - 1 ? 0.96 : 1.0);
         } else if (item.type === "video" && idx === 0 && count <= 5) {
           baseW = 1.45;
         } else if (item.type === "video") {
@@ -3583,18 +3584,18 @@
         : `Dynamic smooth Hollywood commercial perspective movement with strong 3D parallax and crisp traveling rim highlights while ${worldMotion}.`;
       const productAnchor = isBox
         ? "Keep the exact product and wide-open display box solidly grounded with authentic materials and crisp details."
-        : "Keep the exact product solidly grounded on its base with 100% original silhouette, authentic markings and unlit finish — ONLY the perspective angle, reflections and background environment move dynamically (never lifting the product off its base, never showing filming equipment or light stands).";
+        : "Keep the exact product comfortably centered in the safe middle frame with 100% original silhouette, authentic front markings, crisp readable typography and balanced studio finish while the 3D perspective angle, smooth rim reflections and background environment move fluidly.";
       const smokeGuard = allowSmoke ? "" : " Crystal-clear transparent air with crisp optical clarity.";
       const lightClause = isLightStudio
         ? "Clean bright diffused architectural illumination."
         : isBright
-          ? `Consistent bright natural lighting (${m.lighting}), never dark black backdrop.`
+          ? `Consistent bright natural lighting (${m.lighting}) with airy luminous depth behind.`
           : `${dna.light.text}.`;
       const prompt = [
         leadMotion,
-        `Full 180-degree rotation and nonstop kinetic motion across product and environment from the very first frame to the last frame, zero static pause, zero still background. High-budget 9:16 flagship commercial cinema ${m.genre} commercial film, ultra-realistic physical optics, mute video.${smokeGuard}`,
+        `Wide fluid 150-to-180-degree orbital 3D rotation and continuous lively kinetic motion across both product and environment from the very first frame to the final frame. High-budget 9:16 flagship commercial cinema ${m.genre} commercial film, ultra-realistic physical optics, silent video.${smokeGuard}`,
         productAnchor,
-        `Lighting: ${lightClause} ${getColorPaletteLock(m)}`
+        `Lighting: ${lightClause}`
       ].join(" ");
       return clampPrompt(prompt, 1150);
     }
@@ -4362,9 +4363,11 @@
 
       const cosA = Math.abs(Math.cos(angleRad));
       const sinA = Math.abs(Math.sin(angleRad));
-      const reqScaleX = ((cw + Math.abs(panX) * 2) * cosA + (ch + Math.abs(panY) * 2) * sinA) / Math.max(1, baseW);
-      const reqScaleY = ((cw + Math.abs(panX) * 2) * sinA + (ch + Math.abs(panY) * 2) * cosA) / Math.max(1, baseH);
-      const minSafe = Math.max(1.06, reqScaleX, reqScaleY) * 1.02;
+      const needW = cw + Math.abs(panX) * 2;
+      const needH = ch + Math.abs(panY) * 2;
+      const reqScaleX = (needW * cosA + needH * sinA) / Math.max(1, baseW);
+      const reqScaleY = (needW * sinA + needH * cosA) / Math.max(1, baseH);
+      const minSafe = Math.max(1.06, reqScaleX, reqScaleY) * 1.025;
       const sc = Math.max(scale, minSafe);
       const dw = baseW * sc, dh = baseH * sc;
 
@@ -4615,10 +4618,11 @@
     // MOTOR DE LEGENDAS DINÂMICAS PADRÃO TIKTOK SHOP (CANVAS PRO 720x1280)
     // =========================================================================
     const TIKTOK_CTA_WORDS = new Set([
-      "CARRINHO", "SACOLINHA", "GARANTA", "AGORA", "OFERTA", "LINK", "CLIQUE",
-      "HOJE", "IMPERDIVEL", "LIMITADO", "APROVEITE", "DESCONTO", "PROMOCAO",
+      "CARRINHO", "SACOLINHA", "GARANTA", "AGORA", "OFERTA", "LINK", "CLIQUE", "CLICA",
+      "HOJE", "IMPERDIVEL", "LIMITADO", "APROVEITE", "APROVEITA", "DESCONTO", "PROMOCAO",
       "COMPRE", "TOQUE", "CONFERE", "CONFIRA", "EXCLUSIVO", "ACABE", "EMBAIXO",
-      "ULTIMAS", "UNIDADES", "CORRE", "PERFEITO", "INCRIVEL", "PREMIUM"
+      "ULTIMAS", "UNIDADES", "CORRE", "PERFEITO", "INCRIVEL", "PREMIUM",
+      "ESTOQUE", "DISPONIVEL", "SAIBA", "WHATSAPP", "BOTAO", "ESGOTAR", "RESERVE", "LOTE", "CHAMA", "LEVE"
     ]);
 
     function stripAccentsUpper(str) {
@@ -5737,76 +5741,66 @@
         const cRem = Math.max(0, seg.dur - cEl);
         let zoomBlurIntensity = 0;
 
-        if (!is4KLiveCut) {
-          // VÍDEO IA REAL (100% GPU): ALTERNÂNCIA REAL DE INCLINAÇÃO (+DIR vs -ESQ) + ZOOM ROSTO DEPOIS + AFASTAMENTO LENTO NO MOVIMENTO!
-          const camDyn = isElegantZoomNiche ? 1.32 : (isPerfumeZoomNiche ? 1.38 : 1.46);
-          const isPersonCut =
-            seg.cutStyle === "person_walk" ||
-            seg.cutStyle === "person_wide" ||
-            seg.cutStyle === "person_close" ||
-            seg.cutStyle === "person_dinner" ||
-            seg.cutStyle === "person_mirror" ||
-            seg.cutStyle === "person_after_zoom" ||
-            seg.cutStyle === "person_after_close";
-          const breatheWave = Math.sin(linearP * Math.PI);
-          // Curva ultra-contínua para afastamento lento sentido ao longo de 100% do movimento 3D
-          const slowPullCurve = 0.78 * linearP + 0.22 * smoothCurve;
+        const isPersonCutStyle = (cs) => typeof cs === "string" && cs.startsWith("person_");
+        const isPullBackCut = !is4KLiveCut && (
+          Boolean(seg.reversedHero) ||
+          seg.cutStyle === "hero_close" ||
+          (isLastCut && !isPersonCutStyle(seg.cutStyle))
+        );
 
-          if (seg.cutStyle === "person_after_zoom") {
-            // CENA DEPOIS (RESULTADO POSITIVO • PERFIL CONTRÁRIO): zoom progressivo direto no rosto radiante!
-            scale = 1.05 + smoothCurve * 0.36;
-            panX = -(linearP - 0.5) * 28;
-            panY = Math.max(0, (scale - 1.0) * 195);
-            angle = -0.012 * breatheWave;
-          } else if (seg.cutStyle === "person_after_close") {
-            // CENA DEPOIS CLOSE (20s/30s): foco ainda mais próximo no rosto sorrindo e na pele luminosa!
-            scale = 1.18 + smoothCurve * 0.34;
-            panX = -(linearP - 0.5) * 22;
-            panY = Math.max(0, (scale - 1.0) * 205);
-            angle = -0.010 * (1 - linearP);
-          } else if (seg.cutStyle === "person_mirror") {
-            // CENA 2 ESPELHO & APLICAÇÃO (PERFIL A): acompanha suavemente a aplicação olhando para o espelho!
-            scale = 1.03 + smoothCurve * 0.24;
-            panX = (linearP - 0.5) * 26;
-            panY = Math.max(0, (scale - 1.0) * 145);
-            angle = 0.010 * breatheWave;
-          } else if (isPersonCut) {
-            const isSecondPerson = seg.cutStyle === "person_close";
-            scale = isSecondPerson
-              ? (1.26 - slowPullCurve * 0.21)
-              : (1.03 + smoothCurve * 0.22);
-            panX = (isSecondPerson ? 1 : -1) * dir * (linearP - 0.5) * 24;
-            panY = (isSecondPerson ? (linearP - 0.5) : (0.5 - linearP)) * 10;
-            angle = (isSecondPerson ? -dir : dir) * breatheWave * 0.008;
+        if (!is4KLiveCut) {
+          // VÍDEO IA REAL (100% GPU):
+          // - Inclinação oposta travada (+direita no Hero / -esquerda no Cinético 2) SEM cancelamento por flipDir
+          // - Zoom intenso de aproximação nos cortes de avanço (com trava panY protegendo topo/conta-gotas)
+          // - Afastamento bem lento e contínuo ao longo de todo o movimento nos cortes de recuo (zero estalo seco!)
+          // - Zoom suave focado no rosto na Cena Humana 2 (DEPOIS no perfil contrário)
+          const camDyn = isElegantZoomNiche ? 1.32 : (isPerfumeZoomNiche ? 1.38 : 1.46);
+          const isPersonCut = isPersonCutStyle(seg.cutStyle);
+          const breatheWave = Math.sin(linearP * Math.PI);
+          const ultraSlowPull = 0.78 * linearP + 0.22 * smoothCurve;
+          if (isPersonCut) {
+            if (seg.cutStyle === "person_after") {
+              // Cena Humana 2 (DEPOIS — perfil contrário): zoom suave e contínuo no rosto mostrando pele luminosa e sorriso
+              scale = 1.05 + smoothCurve * 0.29;
+              panX = (0.5 - linearP) * 18;
+              panY = (scale - 1.05) * 32;
+              angle = 0;
+            } else if (seg.cutStyle === "person_close") {
+              // 2ª aparição em fluxo de Relógio (watch): afastamento suave sem cortar rosto nem pulso
+              scale = 1.24 - ultraSlowPull * 0.19;
+              panX = dir * (linearP - 0.5) * 20;
+              panY = (linearP - 0.5) * 8;
+              angle = 0;
+            } else {
+              // Cena Humana 1 (espelho / caminhada): aproximação suave e fluida mantendo rosto e produto nítidos
+              scale = 1.04 + smoothCurve * 0.20;
+              panX = (linearP - 0.5) * 16;
+              panY = (0.5 - linearP) * 8;
+              angle = 0;
+            }
           } else if (seg.cutStyle === "kinetic_showcase") {
             const isRevKin = Boolean(seg.reversedHero);
-            // INCLINAÇÃO EXPLÍCITA PARA A ESQUERDA (-0.095 rad reforçando os -14° 3D) + afastamento bem lento na volta!
+            // Clipe 3 (-14° ESQUERDA): inclinação oposta negativa garantida (flipDir NUNCA inverte o sinal!)
             scale = isRevKin
-              ? (1.68 - slowPullCurve * 0.62)
-              : (1.04 + smoothCurve * 0.56);
-            panX = -(linearP - 0.5) * Math.round(30 * camDyn);
-            panY = Math.max(0, (scale - 1.04) * 86);
+              ? (1.72 - ultraSlowPull * 0.64)
+              : (1.05 + smoothCurve * 0.61);
+            panX = -(linearP - 0.5) * Math.round(24 * camDyn);
+            panY = Math.max(0, (scale - 1.04) * 46);
             angle = isRevKin
-              ? (-0.102 * (1 - 0.35 * slowPullCurve))
-              : (-0.088 - Math.sin(linearP * Math.PI) * 0.024);
-          } else if (seg.cutStyle === "hero_orbit") {
-            // Giro amplo 180° no meio (20s/30s): inclinação para a DIREITA + afastamento suave no movimento!
-            scale = 1.56 - slowPullCurve * 0.46;
-            panX = (linearP - 0.5) * Math.round(28 * camDyn);
-            panY = Math.max(0, (scale - 1.04) * 84);
-            angle = 0.092 - linearP * 0.042;
+              ? -(0.048 * (1 - ultraSlowPull * 0.45))
+              : -(0.036 + breatheWave * 0.022);
           } else if (seg.cutStyle === "hero_close" || isLastCut) {
-            // Fechamento: abre bem próximo no detalhe do produto (+direita) e afasta bem devagar até nivelar vertical limpo!
-            scale = 1.72 - slowPullCurve * 0.66;
-            panX = (1 - slowPullCurve) * Math.round(24 * camDyn);
-            panY = Math.max(0, (scale - 1.04) * 86);
-            angle = 0.085 * (1 - slowPullCurve);
+            // Fechamento (+14° DIREITA): abre bem próximo no detalhe e afasta BEM devagar acompanhando o giro 3D
+            scale = 1.74 - ultraSlowPull * 0.66;
+            panX = (1 - ultraSlowPull) * Math.round(20 * camDyn);
+            panY = Math.max(0, (scale - 1.04) * 46);
+            angle = 0.044 * (1 - ultraSlowPull * 0.55);
           } else {
-            // Abertura / Hero: INCLINAÇÃO EXPLÍCITA PARA A DIREITA (+0.088 rad reforçando os +14° 3D) + aproximação intensa!
-            scale = 1.04 + smoothCurve * 0.58;
-            panX = (linearP - 0.5) * Math.round(30 * camDyn);
-            panY = Math.max(0, (scale - 1.04) * 86);
-            angle = 0.088 + Math.sin(linearP * Math.PI) * 0.024;
+            // Abertura / Hero (+14° DIREITA): aproximação intensa progressiva trazendo o produto bem para perto
+            scale = 1.05 + smoothCurve * 0.62;
+            panX = (linearP - 0.5) * Math.round(24 * camDyn);
+            panY = Math.max(0, (scale - 1.04) * 46);
+            angle = 0.036 + breatheWave * 0.022;
           }
         } else if (isCleanMode || isGentleNiche) {
           if (isLastCut) {
@@ -5849,53 +5843,45 @@
           panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
         }
 
-        const isHumanSegNow =
-          seg.cutStyle === "person_walk" ||
-          seg.cutStyle === "person_wide" ||
-          seg.cutStyle === "person_close" ||
-          seg.cutStyle === "person_dinner" ||
-          seg.cutStyle === "person_mirror" ||
-          seg.cutStyle === "person_after_zoom" ||
-          seg.cutStyle === "person_after_close";
-        const isSlowPullCut = Boolean(seg.reversedHero) || seg.cutStyle === "hero_close" || seg.cutStyle === "hero_orbit";
+        const isHumanSegNow = isPersonCutStyle(seg.cutStyle);
 
-        // ZOOMS DE IMPACTO CALIBRADOS + AFASTAMENTO LENTO CONTÍNUO NO MOVIMENTO (ZERO ESTALO SECO!)
+        // ZOOMS CINEMATOGRÁFICOS NOS CORTES — APROXIMAÇÃO INTENSA NA SAÍDA + AFASTAMENTO LENTO E CONTÍNUO NA ENTRADA (SEM ESTALO SECO!)
         // Sincronizados com o Whoosh • Zero flash branco • Legendas 100% estáveis na zona segura!
         if (fxOn && segments.length > 1) {
-          const humanZoomDamp = isHumanSegNow ? 0.52 : 1.0;
-          const humanBlurDamp = isHumanSegNow ? 0.42 : 1.0;
+          const humanZoomDamp = isHumanSegNow ? 0.38 : 1.0;
+          const humanBlurDamp = isHumanSegNow ? 0.32 : 1.0;
           const zoomOutStrength = baseCutZoomOut * humanZoomDamp;
-          const zoomInStrength = (isSlowPullCut ? 0.08 : baseCutZoomIn) * humanZoomDamp;
+          const zoomInStrength = (isPullBackCut ? baseCutZoomIn * 0.28 : baseCutZoomIn * 0.72) * humanZoomDamp;
           const blurPeak = baseCutBlur * humanBlurDamp;
-          const outWindow = isElegantZoomNiche ? 0.28 : 0.30;
-          const inWindow = isSlowPullCut ? 0.85 : (isElegantZoomNiche ? 0.72 : 0.68);
+          const outWindow = isElegantZoomNiche ? 0.34 : 0.36;
+          const inWindow = isPullBackCut ? 0.92 : (isElegantZoomNiche ? 0.76 : 0.80);
 
-          // Impacto suave de abertura no frame 0 (puxa o produto para foco imediato sem piscar)
-          if (sIdx === 0 && cEl < 0.36) {
-            const openP = Math.min(1, Math.max(0, cEl / 0.36));
-            const openCurve = 1 - easeOutCubic(openP);
-            scale += openCurve * (baseCutZoomIn * 0.42);
-            zoomBlurIntensity = Math.max(zoomBlurIntensity, openCurve * blurPeak * 0.34);
+          // Abertura fluida no frame 0 (sem estalo)
+          if (sIdx === 0 && cEl < 0.42) {
+            const openP = Math.min(1, Math.max(0, cEl / 0.42));
+            const openCurve = 1 - easeInOutQuad(openP);
+            scale += openCurve * (zoomInStrength * 0.35);
+            zoomBlurIntensity = Math.max(zoomBlurIntensity, openCurve * blurPeak * 0.28);
           }
 
-          // Saída do corte: aproximação intensa acelerada (push-in profundo no produto/rosto antes do corte)
+          // Saída do corte: aproximação intensa acelerada (push-in profundo antes do corte)
           if (!isLastCut && cRem < outWindow) {
             const outP = Math.min(1, Math.max(0, 1 - cRem / outWindow));
-            const outCurve = Math.pow(outP, 2.15);
+            const outCurve = Math.pow(outP, 2.0);
             scale += outCurve * zoomOutStrength;
             zoomBlurIntensity = Math.max(zoomBlurIntensity, outCurve * blurPeak);
           }
 
-          // Entrada do corte seguinte: abre próximo e afasta devagar e suave acompanhando o movimento 3D
+          // Entrada do corte seguinte: afastamento bem lento e contínuo ao longo do movimento (zero estalo seco!)
           if (sIdx > 0 && cEl < inWindow) {
             const inP = Math.min(1, Math.max(0, cEl / inWindow));
             const inCurve = 1 - easeInOutQuad(inP);
             scale += inCurve * zoomInStrength;
             const blurFade = Math.max(0, 1 - (cEl / 0.26));
-            zoomBlurIntensity = Math.max(zoomBlurIntensity, blurFade * blurPeak * 0.80);
+            zoomBlurIntensity = Math.max(zoomBlurIntensity, blurFade * blurPeak * 0.65);
           }
           if (!isHumanSegNow && scale > 1.05) {
-            panY = Math.max(panY, (scale - 1.05) * 88);
+            panY = Math.max(panY, (scale - 1.05) * 46);
           }
         }
 
@@ -6111,7 +6097,7 @@
             let activeCrop = item.crop;
 
             if (item.type === "video") {
-              const isPersonCut = seg.cutStyle === "person_walk" || seg.cutStyle === "person_wide" || seg.cutStyle === "person_close" || seg.cutStyle === "person_dinner" || seg.cutStyle === "person_mirror" || seg.cutStyle === "person_after_zoom" || seg.cutStyle === "person_after_close";
+              const isPersonCut = typeof seg.cutStyle === "string" && seg.cutStyle.startsWith("person_");
               const useZoomHold = !isPersonCut && fxOn && !isGentleNiche && segments.length > 1;
               const clipT = computeSpeedRampClipTime(p, mediaEl.duration || 4, editMode, seg.sliceStart, seg.sliceEnd, seg.dur, useZoomHold, isPersonCut);
               let seekOk = await seekVideoExact(mediaEl, clipT);
@@ -6332,7 +6318,7 @@
             if (nextIt.type === "video") {
               const vDur = Number.isFinite(nextIt.el.duration) && nextIt.el.duration > 0.8 ? nextIt.el.duration : 6.0;
               const safeStartFrac = Math.min(nextSeg.sliceStart || 0, nextSeg.sliceEnd || 1);
-              const isNextPerson = nextSeg.cutStyle === "person_walk" || nextSeg.cutStyle === "person_wide" || nextSeg.cutStyle === "person_close" || nextSeg.cutStyle === "person_mirror" || nextSeg.cutStyle === "person_after_zoom" || nextSeg.cutStyle === "person_after_close";
+              const isNextPerson = typeof nextSeg.cutStyle === "string" && nextSeg.cutStyle.startsWith("person_");
               const startSeek = Math.max(0.08, safeStartFrac * (vDur - 0.12));
               try { nextIt.el.playbackRate = isNextPerson ? 1.0 : smoothPlaybackRate; nextIt.el.currentTime = startSeek; nextIt.el.play().catch(() => {}); } catch {}
             }
@@ -6716,8 +6702,9 @@
 
       const targetSec = Number(minDuration.value) || 10;
       const rawLimitSec = Number(maxWaitLimit.value) || 270;
-      // Mantém 04:30 (270s) como padrão para 10s, e garante fôlego automático para 15s/20s/30s não cortarem antes dos últimos clipes 3D
-      const minHeadroom = targetSec >= 30 ? 540 : targetSec >= 20 ? 420 : targetSec >= 15 ? 330 : 270;
+      const isWatchBuild = isCurrentProductWatch();
+      // Fôlego seguro para fila controlada (máx 2 simultâneos = 2 ondas sem estourar 429/502 na fal.ai)
+      const minHeadroom = targetSec >= 30 ? 540 : targetSec >= 20 ? 480 : targetSec >= 15 ? 360 : 330;
       const limitSec = rawLimitSec === 270 ? Math.max(rawLimitSec, minHeadroom) : rawLimitSec;
       const chosenEngine = videoEngine.value || "veo_lite";
       const mKey = musicPreset.value;
@@ -6733,17 +6720,32 @@
         return;
       }
 
-      const dna = generateUniqueDNA();
-      if (typeof window.__NEXORA_ROLL_UNIQUE_RUN__ === "function") {
+      const isTransientErr = (err) => {
+        if (!err) return true;
+        if (err.transient) return true;
+        const st = Number(err.status || 0);
+        if ([0, 408, 429, 500, 502, 503, 504].includes(st)) return true;
+        const msg = String(err.message || "").toLowerCase();
+        return /timeout|rate.?limit|429|500|502|503|504|bad gateway|instabilidade|failed to fetch|network|temporar|overloaded|busy/.test(msg);
+      };
+
+      const retryState = window.__NEXORA_PARTIAL_BUILD__ && window.__NEXORA_PARTIAL_BUILD__.useNow
+        ? window.__NEXORA_PARTIAL_BUILD__
+        : null;
+      if (retryState) retryState.useNow = false;
+
+      const dna = retryState ? retryState.dna : generateUniqueDNA();
+      if (!retryState && typeof window.__NEXORA_ROLL_UNIQUE_RUN__ === "function") {
         window.__NEXORA_ROLL_UNIQUE_RUN__(dna.id);
       }
-      const actPlan = buildCinematographyPlan(selectedVidModel, targetSec);
+      const actPlan = retryState ? retryState.actPlan : buildCinematographyPlan(selectedVidModel, targetSec);
       const totalUnique = actPlan.length;
       const gpuPriorityList = selectGpuCutIndices(totalUnique);
       const gpuSet = new Set(gpuPriorityList);
       const opticalOnlyList = Array.from({ length: totalUnique }, (_, i) => i).filter((i) => !gpuSet.has(i));
       const executionOrder = [...gpuPriorityList, ...opticalOnlyList];
       const isBox = isContainerModel(selectedVidModel);
+      const veoClipDurStr = isWatchBuild ? (targetSec <= 12 ? "4" : "6") : (targetSec <= 16 ? "4" : "6");
 
       let audioCtx = null;
       try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { audioCtx = new AC(); if (audioCtx.state === "suspended") await audioCtx.resume(); } } catch {}
@@ -6754,7 +6756,9 @@
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = chosenEngine === "veo_lite" ? (targetSec <= 16 ? "Veo 3.1 Lite 4×4s 720p (100% Vídeo Real)" : "Veo 3.1 Lite 4×6s 720p (100% Vídeo Real)") : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro")));
+      let engineUsed = retryState?.engineUsed || (chosenEngine === "veo_lite"
+        ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
+        : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
       let lastClipErrorMsg = "";
 
@@ -6764,20 +6768,25 @@
         activeRunController?.abort();
       }, limitSec * 1000);
 
-      const keyframeUrls = new Array(totalUnique).fill(null);
-      const readyClipUrls = new Array(totalUnique).fill(null);
-      const preloadedMediaBlobs = new Array(totalUnique).fill(null);
-      let aiMusicUrl = null, aiMusicEngine = "", aiVoiceUrl = null, aiVoiceEngine = "", noteMsg = "";
-      let preloadedMusicBuf = null, preloadedVoiceBuf = null;
-      let parallelWhisperChunks = savedWhisperChunks || null;
+      const keyframeUrls = retryState ? [...retryState.keyframeUrls] : new Array(totalUnique).fill(null);
+      const readyClipUrls = retryState ? [...retryState.readyClipUrls] : new Array(totalUnique).fill(null);
+      const preloadedMediaBlobs = retryState ? [...retryState.preloadedMediaBlobs] : new Array(totalUnique).fill(null);
+      const cutErrors = new Array(totalUnique).fill("");
+      let aiMusicUrl = retryState?.aiMusicUrl || null;
+      let aiMusicEngine = retryState?.aiMusicEngine || "";
+      let aiVoiceUrl = retryState?.aiVoiceUrl || null;
+      let aiVoiceEngine = retryState?.aiVoiceEngine || "";
+      let noteMsg = "";
+      let preloadedMusicBuf = retryState?.preloadedMusicBuf || null;
+      let preloadedVoiceBuf = retryState?.preloadedVoiceBuf || null;
+      let parallelWhisperChunks = retryState?.parallelWhisperChunks || savedWhisperChunks || null;
       const wantsCaptionsEarly = wantsVoice && inlineSubtitleStyle.value !== "none" && Boolean(voiceScriptText);
-      let aiMusicStatus = mKey === "mute" ? "mudo" : (mKey === "custom" ? `MP3: ${customAudioName}` : "iniciando...");
-      let aiVoiceStatus = !wantsVoice ? "desativada" : (savedVoiceBuf ? `pronta ✓ (${savedVoiceMeta})` : "iniciando...");
+      let aiMusicStatus = preloadedMusicBuf || aiMusicUrl ? `pronta ✓ (reaproveitada 0 cr)` : (mKey === "mute" ? "mudo" : (mKey === "custom" ? `MP3: ${customAudioName}` : "iniciando..."));
+      let aiVoiceStatus = preloadedVoiceBuf || aiVoiceUrl ? `pronta ✓ (reaproveitada 0 cr)` : (!wantsVoice ? "desativada" : (savedVoiceBuf ? `pronta ✓ (${savedVoiceMeta})` : "iniciando..."));
 
-      let musicPromise = Promise.resolve(null);
-      if (mKey !== "mute" && mKey !== "custom" && MUSIC_PROMPTS[mKey]) {
+      let musicPromise = Promise.resolve(aiMusicUrl);
+      if (!preloadedMusicBuf && !aiMusicUrl && mKey !== "mute" && mKey !== "custom" && MUSIC_PROMPTS[mKey]) {
         musicPromise = (async () => {
-          // Cobre 10s, 15s, 20s e 30s inteiros sem cortes nem reinício brusco da música
           const res = await generateMusicWithTripleFallback(mKey, dna, Math.min(36, Math.max(14, targetSec + 4)), (st) => { aiMusicStatus = st; }, runSignal);
           if (res && res.audioUrl) {
             aiMusicUrl = res.audioUrl;
@@ -6788,8 +6797,8 @@
         })();
       }
 
-      let voicePromise = Promise.resolve(null);
-      if (wantsVoice && !savedVoiceBuf && voiceScriptText) {
+      let voicePromise = Promise.resolve(aiVoiceUrl);
+      if (!preloadedVoiceBuf && !aiVoiceUrl && wantsVoice && !savedVoiceBuf && voiceScriptText) {
         voicePromise = (async () => {
           const res = await generateVoiceWithTripleFallback(voiceScriptText, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.14, (st) => { aiVoiceStatus = st; }, runSignal);
           if (res && res.audioUrl) {
@@ -6807,11 +6816,11 @@
           }
           return aiVoiceUrl;
         })();
-      } else if (wantsCaptionsEarly && savedVoiceUrl && !parallelWhisperChunks) {
+      } else if (wantsCaptionsEarly && (savedVoiceUrl || aiVoiceUrl) && !parallelWhisperChunks) {
         voicePromise = (async () => {
-          const wRes = await transcribeWordsWithWhisper(savedVoiceUrl, (st) => { aiVoiceStatus = `pronta ✓ | ${st}`; }, runSignal);
+          const wRes = await transcribeWordsWithWhisper(savedVoiceUrl || aiVoiceUrl, (st) => { aiVoiceStatus = `pronta ✓ | ${st}`; }, runSignal);
           if (wRes) { parallelWhisperChunks = wRes; savedWhisperChunks = wRes; }
-          return savedVoiceUrl;
+          return savedVoiceUrl || aiVoiceUrl;
         })();
       }
 
@@ -6819,25 +6828,26 @@
         const pipeStates = actPlan.map((act, i) => ({
           label: `Corte ${i + 1} (${act.shortLabel})`,
           wantsGpu: gpuSet.has(i),
-          status: "aguardando...",
-          done: false
+          status: readyClipUrls[i] ? "3D PRONTO ✓ (reaproveitado)" : "aguardando fila (máx 2)...",
+          done: Boolean(readyClipUrls[i])
         }));
 
         stage.innerHTML = `
           <div class="timer-badge" id="slaTimerBadge">⏱️ Tempo: 00:00 / Limite ${fmtClock(limitSec)}</div>
-          <div class="status-msg"><strong>Diretor Nível 10 • ${totalUnique} Cortes Cinema (${dna.id})</strong><br/>${selectedVidModel.name}</div>
+          <div class="status-msg"><strong>Diretor Nível 10 v28 • ${totalUnique} Cortes 3D (${dna.id})</strong><br/>${selectedVidModel.name} • Fila Blindada (máx. 2 + 3 retries)</div>
           <div class="status-log" id="pipeLog"></div>
           <div class="progress-bar-wrap"><div class="progress-bar-fill" id="pipeBar" style="width:8%"></div></div>
           <div class="clip-list" id="liveReadyLinks"></div>
           <div class="thumb-strip" id="liveThumbStrip"></div>
           <div class="action-inline">
-            <button type="button" class="btn-use-ready hidden" id="btnUseReady">Montar agora com prontos</button>
+            <button type="button" class="btn-use-ready hidden" id="btnUseReady">Montar agora com 3+ prontos</button>
             <button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button>
           </div>
         `;
         document.getElementById("btnCancelNow")?.addEventListener("click", () => { userCancelled = true; activeRunController?.abort(); });
         document.getElementById("btnUseReady")?.addEventListener("click", () => { finishEarly = true; activeRunController?.abort(); });
 
+        const minRequiredClips = Math.min(3, gpuPriorityList.length);
         const renderPipelineUI = () => {
           const elT = document.getElementById("slaTimerBadge");
           const logEl = document.getElementById("pipeLog");
@@ -6871,78 +6881,124 @@
               .filter(Boolean)
               .join("");
           }
-          if (useBtn) useBtn.classList.toggle("hidden", gpuDoneCount < 2 || gpuDoneCount === gpuPriorityList.length);
+          if (useBtn) useBtn.classList.toggle("hidden", gpuDoneCount < minRequiredClips || gpuDoneCount === gpuPriorityList.length);
         };
         renderPipelineUI();
         uiClock = setInterval(renderPipelineUI, 1000);
 
-        const imgSem = createSemaphore(7);
-        const vidSem = createSemaphore(7);
+        // CONCORRÊNCIA BLINDADA: MÁXIMO 2 GERAÇÕES SIMULTÂNEAS (evita 429/502/timeout na fal.ai!)
+        const imgSem = createSemaphore(2);
+        const vidSem = createSemaphore(2);
+
+        // Sincroniza a foto da Cena 2 (person_action_1) para que a Cena 4 (person_action_2) use a EXATA MESMA personagem no perfil contrário!
+        let resolveCut1Photo = null;
+        const cut1PhotoReadyPromise = new Promise((r) => { resolveCut1Photo = r; });
+        if (keyframeUrls[1] || !actPlan[1] || !String(actPlan[1].role || "").startsWith("person_action")) {
+          resolveCut1Photo(keyframeUrls[1] || null);
+        }
 
         const runSingleCut = async (i) => {
-          if (runSignal.aborted || deadlineReached) return;
+          if (runSignal.aborted || deadlineReached) {
+            if (i === 1 && resolveCut1Photo) resolveCut1Photo(keyframeUrls[1] || null);
+            return;
+          }
           const act = actPlan[i];
           const wantsGpu = gpuSet.has(i);
 
-          let kfUrl = null;
-          try {
-            await imgSem.acquire(runSignal);
-            try {
-              const promptsToTry = [
-                { label: "foto 4K", prompt: buildActKeyframePrompt(selectedVidModel, act, dna) },
-                { label: "foto 4K (resgate limpo)", prompt: buildSafeFallbackKeyframePrompt(selectedVidModel, act, dna) }
-              ];
-              let imgErr = null;
-              for (let pIdx = 0; pIdx < promptsToTry.length; pIdx++) {
-                if (runSignal.aborted || deadlineReached) return;
-                try {
-                  pipeStates[i].status = `${promptsToTry[pIdx].label}: enviando...`;
-                  renderPipelineUI();
-                  const qImg = await callApi({
-                    task: "submit_scene",
-                    cutIndex: i,
-                    sceneRole: act.role || "",
-                    aspectRatio: "9:16",
-                    imageBase64: uploadedBase64,
-                    mimeType: uploadedMime,
-                    imagePrompt: promptsToTry[pIdx].prompt
-                  }, 28000, runSignal);
-                  pipeStates[i].status = `${promptsToTry[pIdx].label}: GPU...`;
-                  const rImg = await pollFalJob(qImg, (st) => { pipeStates[i].status = `${promptsToTry[pIdx].label}: ${st}`; }, runSignal);
-                  if (rImg && rImg.imageUrl) {
-                    kfUrl = rImg.imageUrl;
-                    imgErr = null;
-                    break;
-                  }
-                } catch (eTry) {
-                  if (eTry.message === "ABORTED_RUN" || eTry.status === 402 || eTry.status === 403) throw eTry;
-                  imgErr = eTry;
-                  if (pIdx === 0 && (eTry.status === 400 || eTry.status === 422)) {
-                    await sleep(600);
-                  } else {
-                    break;
-                  }
-                }
-              }
-              if (!kfUrl && imgErr) throw imgErr;
-              keyframeUrls[i] = kfUrl;
-              if (!wantsGpu) {
-                pipeStates[i].done = true;
-                renderPipelineUI();
-                return;
-              }
-              pipeStates[i].status = "3D GPU: fila local...";
-              renderPipelineUI();
-            } finally {
-              imgSem.release();
-            }
-          } catch (err) {
-            if (err.message === "ABORTED_RUN") return;
-            lastClipErrorMsg = err.message || "erro na imagem base";
-            pipeStates[i].status = `erro foto: ${lastClipErrorMsg.slice(0, 32)}`;
-            if (err.status === 402 || err.status === 403) { fatalErrorMsg = err.message; activeRunController?.abort(); }
+          // Se este corte já ficou pronto antes (em tentativa parcial), pula direto com 0 créditos!
+          if (wantsGpu && readyClipUrls[i]) {
+            pipeStates[i].done = true;
+            pipeStates[i].status = "3D PRONTO ✓ (reaproveitado)";
+            if (i === 1 && resolveCut1Photo) resolveCut1Photo(keyframeUrls[1] || null);
             renderPipelineUI();
             return;
+          }
+
+          // Para Clipe 4 (person_action_2), aguarda a foto do Clipe 2 para manter 100% a mesma personagem!
+          let personRefForAfter = null;
+          if (act.role === "person_action_2" && !keyframeUrls[i]) {
+            pipeStates[i].status = "aguardando rosto da Cena 2...";
+            renderPipelineUI();
+            personRefForAfter = await Promise.race([cut1PhotoReadyPromise, sleep(45000).then(() => keyframeUrls[1] || null)]);
+          }
+
+          let kfUrl = keyframeUrls[i] || null;
+          if (!kfUrl) {
+            try {
+              await imgSem.acquire(runSignal);
+              try {
+                const promptsToTry = [
+                  { label: "foto 4K", prompt: buildActKeyframePrompt(selectedVidModel, act, dna) },
+                  { label: "foto 4K (resgate limpo)", prompt: buildSafeFallbackKeyframePrompt(selectedVidModel, act, dna) }
+                ];
+                let imgErr = null;
+                for (let pIdx = 0; pIdx < promptsToTry.length && !kfUrl; pIdx++) {
+                  for (let att = 1; att <= 3 && !kfUrl; att++) {
+                    if (runSignal.aborted || deadlineReached) return;
+                    try {
+                      pipeStates[i].status = `${promptsToTry[pIdx].label}${att > 1 ? ` (retry ${att}/3)` : ""}: enviando...`;
+                      renderPipelineUI();
+                      const qImg = await callApi({
+                        task: "submit_scene",
+                        cutIndex: i,
+                        sceneRole: act.role || "",
+                        personRefImageUrl: personRefForAfter || "",
+                        aspectRatio: "9:16",
+                        imageBase64: uploadedBase64,
+                        mimeType: uploadedMime,
+                        imagePrompt: promptsToTry[pIdx].prompt
+                      }, 32000, runSignal);
+                      pipeStates[i].status = `${promptsToTry[pIdx].label}: GPU...`;
+                      const rImg = await pollFalJob(qImg, (st) => { pipeStates[i].status = `${promptsToTry[pIdx].label}: ${st}`; }, runSignal);
+                      if (rImg && rImg.imageUrl) {
+                        kfUrl = rImg.imageUrl;
+                        imgErr = null;
+                        break;
+                      }
+                      throw new Error("Foto 4K retornou vazia.");
+                    } catch (eTry) {
+                      if (eTry.message === "ABORTED_RUN" || eTry.status === 402 || eTry.status === 403) throw eTry;
+                      imgErr = eTry;
+                      if (pIdx === 0 && (eTry.status === 400 || eTry.status === 422)) {
+                        await sleep(700);
+                        break; // troca para prompt limpo de resgate
+                      }
+                      if (att < 3 && isTransientErr(eTry)) {
+                        const waitMs = [2500, 5000, 8000][att - 1] || 5000;
+                        pipeStates[i].status = `foto 4K: retry ${att}/3 em ${(waitMs / 1000).toFixed(0)}s...`;
+                        renderPipelineUI();
+                        await sleep(waitMs);
+                      } else {
+                        break;
+                      }
+                    }
+                  }
+                }
+                if (!kfUrl && imgErr) throw imgErr;
+                keyframeUrls[i] = kfUrl;
+                if (i === 1 && resolveCut1Photo) resolveCut1Photo(kfUrl);
+                if (!wantsGpu) {
+                  pipeStates[i].done = true;
+                  renderPipelineUI();
+                  return;
+                }
+                pipeStates[i].status = "3D GPU: aguardando vaga (máx 2)...";
+                renderPipelineUI();
+              } finally {
+                imgSem.release();
+              }
+            } catch (err) {
+              if (i === 1 && resolveCut1Photo) resolveCut1Photo(null);
+              if (err.message === "ABORTED_RUN") return;
+              lastClipErrorMsg = err.message || "erro na imagem base";
+              cutErrors[i] = `Foto 4K falhou: ${lastClipErrorMsg}`;
+              pipeStates[i].status = `❌ erro foto: ${lastClipErrorMsg.slice(0, 42)}`;
+              if (err.status === 402 || err.status === 403) { fatalErrorMsg = err.message; activeRunController?.abort(); }
+              renderPipelineUI();
+              return;
+            }
+          } else if (i === 1 && resolveCut1Photo) {
+            resolveCut1Photo(kfUrl);
           }
 
           if (!kfUrl || !wantsGpu || runSignal.aborted || deadlineReached) return;
@@ -6951,57 +7007,69 @@
             await vidSem.acquire(runSignal);
             try {
               if (runSignal.aborted || deadlineReached) return;
-              pipeStates[i].status = "3D GPU: enviando...";
-              renderPipelineUI();
-
-              let qVid = null;
+              let clipErr = null;
               for (let att = 1; att <= 3; att++) {
                 if (runSignal.aborted || deadlineReached) return;
                 try {
-                  qVid = await callApi({
+                  pipeStates[i].status = att === 1 ? "3D GPU: enviando..." : `3D GPU: retry ${att}/3...`;
+                  renderPipelineUI();
+                  const qVid = await callApi({
                     task: "submit_clip",
                     cutIndex: i,
                     sceneRole: act.role || "",
                     engine: chosenEngine,
                     imageUrl: kfUrl,
-                    duration: chosenEngine === "veo_lite" ? (targetSec <= 16 ? "4" : "6") : (chosenEngine === "veo" ? "4" : "5"),
+                    duration: chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "4" : "5"),
                     generateAudio: false,
                     motionPrompt: buildActMotionPrompt(selectedVidModel, act, dna),
                     negativePrompt: buildNegative(act.isHuman, isBox, isBrightOrDaytimeModel(selectedVidModel), NEON_CYAN_MODEL_IDS.has(selectedVidModel.id), hasModelSmoke(selectedVidModel))
-                  }, 26000, runSignal);
+                  }, 32000, runSignal);
                   if (qVid.engine) engineUsed = qVid.engine;
-                  break;
+                  pipeStates[i].status = "3D GPU";
+                  const rVid = await pollFalJob(qVid, (st) => { pipeStates[i].status = `3D${att > 1 ? ` (r${att})` : ""}: ${st}`; }, runSignal);
+                  if (rVid && rVid.videoUrl) {
+                    readyClipUrls[i] = rVid.videoUrl;
+                    cutErrors[i] = "";
+                    pipeStates[i].done = true;
+                    fetchMediaBlob(rVid.videoUrl).then((b) => { preloadedMediaBlobs[i] = b; }).catch(() => {});
+                    renderPipelineUI();
+                    return;
+                  }
+                  throw new Error("Clipe 3D retornou sem URL de vídeo.");
                 } catch (err) {
                   if (err.message === "ABORTED_RUN") return;
+                  clipErr = err;
                   lastClipErrorMsg = err.message || "Erro no motor 3D";
-                  if (err.status === 402 || err.status === 403) { fatalErrorMsg = err.message; pipeStates[i].status = "saldo esgotado"; activeRunController?.abort(); return; }
-                  if (err.status === 400 || err.status === 422) { pipeStates[i].status = `erro ${err.status} (resgate 4K)`; renderPipelineUI(); return; }
-                  if (att === 3) { pipeStates[i].status = `fallback 4K óptico`; renderPipelineUI(); return; }
-                  pipeStates[i].status = `aguardando vaga (${att}/3)...`;
-                  renderPipelineUI();
-                  await sleep(2200 * att);
+                  if (err.status === 402 || err.status === 403) {
+                    fatalErrorMsg = err.message;
+                    cutErrors[i] = "Saldo/créditos insuficientes";
+                    pipeStates[i].status = "❌ saldo esgotado";
+                    activeRunController?.abort();
+                    return;
+                  }
+                  if (att < 3 && (isTransientErr(err) || !err.status || err.status >= 500 || err.status === 429)) {
+                    const waitMs = [2500, 5000, 8000][att - 1] || 5000;
+                    pipeStates[i].status = `3D falhou (${att}/3) — retry em ${(waitMs / 1000).toFixed(0)}s...`;
+                    renderPipelineUI();
+                    await sleep(waitMs);
+                  } else {
+                    break;
+                  }
                 }
               }
-
-              if (!qVid || runSignal.aborted || deadlineReached) return;
-              pipeStates[i].status = "3D GPU";
-              const rVid = await pollFalJob(qVid, (st) => { pipeStates[i].status = `3D: ${st}`; }, runSignal);
-              if (rVid && rVid.videoUrl) {
-                readyClipUrls[i] = rVid.videoUrl;
-                pipeStates[i].done = true;
-                // Pré-baixa o MP4 imediatamente enquanto os outros cortes terminam na GPU!
-                fetchMediaBlob(rVid.videoUrl).then((b) => { preloadedMediaBlobs[i] = b; }).catch(() => {});
-              } else {
-                pipeStates[i].status = "resgate 4K óptico";
+              if (clipErr) {
+                cutErrors[i] = clipErr.message || "Falha ao gerar clipe 3D";
+                pipeStates[i].status = `❌ falhou 3D: ${cutErrors[i].slice(0, 42)}`;
+                renderPipelineUI();
               }
-              renderPipelineUI();
             } finally {
               vidSem.release();
             }
-          } catch (pollErr) {
-            if (pollErr.message === "ABORTED_RUN") return;
-            lastClipErrorMsg = pollErr.message || "Falha na GPU";
-            pipeStates[i].status = `resgate 4K óptico`;
+          } catch (outerErr) {
+            if (outerErr.message === "ABORTED_RUN") return;
+            lastClipErrorMsg = outerErr.message || "Falha na GPU";
+            cutErrors[i] = lastClipErrorMsg;
+            pipeStates[i].status = `❌ falhou 3D: ${lastClipErrorMsg.slice(0, 42)}`;
             renderPipelineUI();
           }
         };
@@ -7013,89 +7081,127 @@
         if (userCancelled) throw new Error("CANCELLED_BY_USER");
         if (!finishEarly && !deadlineReached) await Promise.all([musicPromise, voicePromise]);
 
+        // TRAVA OBRIGATÓRIA ANTI-VÍDEO QUEBRADO:
+        // Se menos de 3 clipes 3D ficarem prontos, BLOQUEIA a montagem esticada,
+        // mostra exatamente qual corte falhou e permite retentar SÓ os que falharam com 0 créditos nos prontos!
+        const readyVideoCount = readyClipUrls.filter(Boolean).length;
+        if (readyVideoCount < minRequiredClips) {
+          window.__NEXORA_PARTIAL_BUILD__ = {
+            useNow: false,
+            dna,
+            actPlan,
+            keyframeUrls: [...keyframeUrls],
+            readyClipUrls: [...readyClipUrls],
+            preloadedMediaBlobs: [...preloadedMediaBlobs],
+            aiMusicUrl,
+            aiMusicEngine,
+            preloadedMusicBuf,
+            aiVoiceUrl,
+            aiVoiceEngine,
+            preloadedVoiceBuf,
+            parallelWhisperChunks,
+            engineUsed
+          };
+          const diagHtml = actPlan.map((act, idx) => {
+            if (readyClipUrls[idx]) {
+              return `<div style="color:#86efac;">✅ Corte ${idx + 1} (${act.shortLabel}): PRONTO (salvo — 0 créditos no retry)</div>`;
+            }
+            const errDet = cutErrors[idx] || (keyframeUrls[idx] ? "Clipe 3D não concluiu após 3 retries" : "Foto 4K não concluiu após 3 retries");
+            return `<div style="color:#fca5a5;">❌ Corte ${idx + 1} (${act.shortLabel}): FALHOU — ${errDet}</div>`;
+          }).join("");
+          const rescuedChips = readyClipUrls
+            .map((u, i) => (u ? `<a class="clip-chip" href="${u}" target="_blank" rel="noopener noreferrer">3D #${i + 1} salvo ✓</a>` : ""))
+            .filter(Boolean)
+            .join("");
+          stage.innerHTML = `
+            <div class="err-msg">
+              <strong>🛡️ Montagem Bloqueada (Proteção Anti-Vídeo Quebrado)</strong><br/>
+              Apenas <strong>${readyVideoCount} de ${totalUnique}</strong> clipes 3D concluíram (mínimo obrigatório: ${minRequiredClips}). Não montamos vídeo esticado com 1 clipe!<br/><br/>
+              ${diagHtml}
+            </div>
+            <button type="button" id="btnRetryOnlyFailedCuts" class="dl-btn main" style="max-width:410px;">🔄 Retentar Somente os Cortes que Falharam (0 créditos nos prontos)</button>
+            ${rescuedChips ? `<div class="clip-list">${rescuedChips}</div>` : ""}
+          `;
+          document.getElementById("btnRetryOnlyFailedCuts")?.addEventListener("click", () => {
+            if (window.__NEXORA_PARTIAL_BUILD__) {
+              window.__NEXORA_PARTIAL_BUILD__.useNow = true;
+              btnBuild.click();
+            }
+          });
+          return;
+        }
+        window.__NEXORA_PARTIAL_BUILD__ = null;
+
         const baseGenerated = [];
         for (let i = 0; i < totalUnique; i++) {
           if (readyClipUrls[i]) baseGenerated.push({ type: "video", url: readyClipUrls[i], keyframeUrl: keyframeUrls[i] || "", act: actPlan[i], cutIdx: i });
-          else if (keyframeUrls[i]) baseGenerated.push({ type: "image", url: keyframeUrls[i], keyframeUrl: keyframeUrls[i], act: actPlan[i], cutIdx: i });
         }
 
-        // MONTAGEM 100% VÍDEO REAL (TODAS AS DURAÇÕES 10s/15s/20s/30s • 2 CENAS HUMANAS DISTINTAS: ESPELHO APLICANDO + DEPOIS PERFIL CONTRÁRIO ZOOM ROSTO!)
+        // MONTAGEM 100% VÍDEO REAL (2 CENAS HUMANAS DISTINTAS + ALTERNÂNCIA DE INCLINAÇÃO + AFASTAMENTO LENTO!)
         const assembledPlan = [];
-        const allBaseVideos = baseGenerated.length >= 2 && baseGenerated.every((x) => x.type === "video");
-        const hasAfterPersonClip = baseGenerated.length >= 4 && baseGenerated[3]?.act?.role === "person_after_result";
-        if (allBaseVideos && baseGenerated.length === 4 && targetSec <= 12) {
-          // 10s (4 clipes de 4s = 5 cortes vivos): Produto +14° Dir -> Espelho Aplicando -> 2º Cenário -14° Esq -> DEPOIS Perfil Contrário Zoom Rosto -> Pouso Hero Lento
+        const hasTwoDistinctHumans = baseGenerated.length === 4 && baseGenerated[3]?.act?.role === "person_action_2";
+        if (hasTwoDistinctHumans && targetSec <= 12) {
+          // 10s (4 clipes × 4s = 5 cortes: Produto +14° -> Humana 1 Espelho -> Produto -14° -> Humana 2 Depois -> Produto CTA recuo lento)
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.84, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.03, sliceEnd: 0.90, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.84, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.03, sliceEnd: 0.90, cutStyle: "person_after" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.78, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+        } else if (hasTwoDistinctHumans && targetSec <= 16) {
+          // 15s (4 clipes × 4s = 6 cortes: Produto +14° -> Humana 1 Espelho -> Produto -14° -> Humana 2 Depois -> Produto -14° recuo -> Produto +14° CTA recuo)
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.85, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.03, sliceEnd: 0.92, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.85, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.03, sliceEnd: 0.92, cutStyle: "person_after" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.85, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.85, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+        } else if (hasTwoDistinctHumans) {
+          // 20s/30s (4 clipes × 6s = 8 cortes em 4 ambientes distintos: Suíte A -> Quarto Espelho B -> Spa C -> Suíte Master Depois D -> ...)
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.72, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.90, cutStyle: hasAfterPersonClip ? "person_mirror" : "person_walk" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.78, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.92, cutStyle: hasAfterPersonClip ? "person_after_zoom" : "hero_orbit" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.50, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.72, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.50, cutStyle: "person_after" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 0.95, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.72, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.50, sliceEnd: 0.95, cutStyle: "person_after" });
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.72, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
-        } else if (allBaseVideos && baseGenerated.length === 4 && targetSec <= 17) {
-          // 15s (4 clipes de 4s = 6 cortes vivos): Produto +14° Dir -> Espelho Aplicando -> 2º Cenário -14° Esq -> DEPOIS Perfil Contrário Zoom Rosto -> Volta -14° Esq Lenta -> Pouso Hero Lento
+        } else if (baseGenerated.length === 3 && targetSec <= 12) {
+          // Fluxo Relógio 10s (preservado intacto!)
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.72, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.90, cutStyle: hasAfterPersonClip ? "person_mirror" : "person_walk" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.78, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.92, cutStyle: hasAfterPersonClip ? "person_after_zoom" : "hero_orbit" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.78, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.72, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
-        } else if (allBaseVideos && baseGenerated.length === 4 && targetSec >= 18) {
-          // 20s/30s (4 clipes de 6s = 8 cortes reais): ZERO repetição da cena de aplicação! Espelho Aplicando (Perfil A) -> DEPOIS Resultado (Perfil Contrário B + Zooms no Rosto)!
-          if (hasAfterPersonClip) {
-            assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "hero_open" });
-            assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.88, cutStyle: "person_mirror" });
-            assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.62, cutStyle: "kinetic_showcase" });
-            assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.50, cutStyle: "person_after_zoom" });
-            assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.44, sliceEnd: 0.92, cutStyle: "hero_orbit" });
-            assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.48, sliceEnd: 0.96, cutStyle: "person_after_close" });
-            assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.78, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
-            assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.68, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
-          } else {
-            // Relógio (Watch): preserva exatamente a estrutura aprovada com alternância de inclinação + afastamento lento!
-            assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.68, cutStyle: "hero_open" });
-            assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.48, cutStyle: "person_walk" });
-            assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.68, cutStyle: "kinetic_showcase" });
-            assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.0, sliceEnd: 0.65, cutStyle: "hero_orbit" });
-            assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.48, sliceEnd: 0.95, cutStyle: "person_close" });
-            assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.68, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
-            assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.65, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
-            assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.68, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
-          }
-        } else if (allBaseVideos && baseGenerated.length === 3 && targetSec <= 12) {
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.72, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.03, sliceEnd: 0.85, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.03, sliceEnd: 0.85, cutStyle: "person_walk" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.78, cutStyle: "kinetic_showcase" });
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.72, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
-        } else if (allBaseVideos && baseGenerated.length === 3) {
+        } else if (baseGenerated.length === 3) {
+          // Fluxo Relógio 15s (ou resgate 3/4 prontos em 15s/20s/30s)
+          const hasH1 = baseGenerated[1]?.act?.role === "person_action_1";
+          const h1Style = isWatchBuild ? "person_walk" : "person_mirror";
+          const h2Style = isWatchBuild ? "person_close" : (baseGenerated[2]?.act?.role === "person_action_2" ? "person_after" : "person_mirror");
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.68, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.48, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.48, cutStyle: hasH1 ? h1Style : "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.68, cutStyle: baseGenerated[2]?.act?.role === "person_action_2" ? "person_after" : "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.48, sliceEnd: 0.95, cutStyle: hasH1 ? h2Style : "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.68, sliceEnd: 0.04, cutStyle: baseGenerated[2]?.act?.role === "person_action_2" ? "person_after" : "kinetic_showcase", reversedHero: baseGenerated[2]?.act?.role !== "person_action_2" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.68, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
+        } else if (baseGenerated.length === 4 && targetSec >= 18) {
+          // Fluxo Relógio 20s/30s (preservado intacto!)
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.68, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.48, cutStyle: "person_walk" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.68, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.0, sliceEnd: 0.65, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.48, sliceEnd: 0.95, cutStyle: "person_close" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.68, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.65, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.68, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
-        } else if (allBaseVideos && baseGenerated.length === 2) {
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.58, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
         } else {
           for (const item of baseGenerated) {
             const r = item.act?.role || "";
-            assembledPlan.push({ ...item, sliceStart: 0.0, sliceEnd: 1.0, cutStyle: r.startsWith("person_action") ? "person_walk" : "hero_open" });
+            assembledPlan.push({ ...item, sliceStart: 0.0, sliceEnd: 1.0, cutStyle: r === "person_action_2" ? "person_after" : (r.startsWith("person_action") ? "person_mirror" : "hero_open") });
           }
         }
 
         const readyGpuTotal = assembledPlan.filter((x) => x.type === "video").length;
-        if (!assembledPlan.length) {
-          throw new Error(
-            lastClipErrorMsg
-              ? `Falha na geração fal.ai: ${lastClipErrorMsg}`
-              : "Nenhum corte finalizou dentro do limite de tempo. Tente novamente ou reduza a quantidade de cortes 3D."
-          );
-        }
-        if (readyGpuTotal === 0 && lastClipErrorMsg) {
-          noteMsg = `⚠️ Clipes 3D indisponíveis no momento (${lastClipErrorMsg}). Montagem concluída com ${assembledPlan.length} cortes 4K prontos.`;
-        } else if (deadlineReached) {
-          noteMsg = `⚡ Limite de tempo (${fmtClock(limitSec)}) atingido: ${readyGpuTotal} cortes 3D + ${assembledPlan.length - readyGpuTotal} cortes 4K.`;
+        if (deadlineReached && readyVideoCount < totalUnique) {
+          noteMsg = `⚡ Limite de tempo (${fmtClock(limitSec)}) atingido: montagem concluída com ${readyVideoCount}/${totalUnique} clipes 3D prontos.`;
         }
 
         stage.innerHTML = `
@@ -9715,25 +9821,14 @@
       ];
 
       const BEAUTY_VANITY_LOCATIONS = [
-        { scene: "inside a sunlit luxury master bedroom facing a sleek illuminated gold-framed vanity mirror with a plush cream linen headboard and warm golden morning window sunbeams in soft bokeh behind", motion: "warm golden morning bedroom window sunbeams and soft mirror-lit suite bokeh" },
-        { scene: "inside an opulent five-star hotel dressing suite facing a tall backlit architectural vanity mirror beside travertine walls and warm champagne chandelier bokeh behind", motion: "warm five-star dressing-suite sunlight and champagne chandelier bokeh" },
-        { scene: "inside a sophisticated upscale bedroom dressing corner facing a glowing arched vanity mirror with warm oak paneling and golden afternoon daylight bokeh behind", motion: "warm bedroom dressing-corner daylight and glowing arched mirror bokeh" },
-        { scene: "inside a serene contemporary luxury suite facing a crystal-clear sunlit vanity mirror beside sheer cream silk curtains and airy golden morning light bokeh behind", motion: "airy sheer-curtain suite daylight and warm mirror-lit bokeh" },
-        { scene: "inside an exclusive private spa-suite dressing room facing a softly backlit frameless wall mirror framed by warm alabaster stone and tranquil golden sconces behind", motion: "warm spa-suite sconces and luminous alabaster mirror bokeh" },
-        { scene: "inside a refined Parisian luxury bedroom facing an ornate minimalist vanity mirror beside sunlit molded walls and luminous morning sunbeams behind", motion: "warm Parisian bedroom morning sunbeams and sunlit mirror bokeh" },
-        { scene: "inside a bright architectural penthouse dressing suite facing a warm backlit mirror above a spotless Carrara marble ledge with golden sunrays behind", motion: "luminous penthouse dressing-suite sunrays and warm marble bokeh" },
-        { scene: "inside a modern designer master suite facing an illuminated warm-halo vanity mirror with walnut paneling, soft diffused daylight and delicate golden dust bokeh behind", motion: "soft diffused suite daylight and delicate golden halo bokeh" }
-      ];
-
-      const BEAUTY_AFTER_LOCATIONS = [
-        { scene: "inside a bright palatial penthouse luxury lounge beside tall floor-to-ceiling golden-hour windows with sheer ivory curtains and warm champagne chandelier bokeh behind", motion: "radiant golden-hour penthouse window light and warm champagne chandelier bokeh" },
-        { scene: "inside a sunlit five-star luxury hotel suite terrace salon framed by honed cream marble arches, lush soft greenery bokeh and glowing afternoon sunbeams behind", motion: "luminous hotel-suite terrace sunbeams and creamy marble bokeh" },
-        { scene: "inside an airy sunlit luxury bedroom beside open French balcony doors with flowing white silk drapery and warm golden morning sunrays streaming behind", motion: "warm golden French-balcony sunrays and airy flowing silk bokeh" },
-        { scene: "inside an opulent private architectural suite salon bathed in warm honey-toned daylight with brushed brass accents, travertine walls and shimmering golden bokeh behind", motion: "warm honey-toned architectural suite daylight and shimmering golden bokeh" },
-        { scene: "inside a serene sunlit Parisian loft suite beside tall arched windows with luminous creamy natural light and delicate floating sunlit motes behind", motion: "luminous Parisian loft window light and delicate floating sunlit motes" },
-        { scene: "inside a luxurious resort master suite with warm limestone columns, soft golden sunset light and radiant airy bokeh behind", motion: "warm resort-suite golden sunset light and radiant airy bokeh" },
-        { scene: "inside a refined contemporary luxury conservatory lounge bathed in clear golden morning sunshine with soft alabaster depth and luminous bokeh behind", motion: "clear conservatory morning sunshine and luminous alabaster bokeh" },
-        { scene: "inside an upscale designer suite living room with warm velvet-and-oak textures, radiant diagonal window sunbeams and soft golden bokeh behind", motion: "radiant diagonal designer-suite sunbeams and soft golden bokeh" }
+        { scene: "inside a sunlit luxury master bedroom with a plush cream linen upholstered headboard, flowing sheer curtains and warm golden morning window sunbeams in soft bokeh behind", motion: "warm golden morning bedroom window sunbeams and soft linen drapery bokeh" },
+        { scene: "inside an opulent five-star hotel master suite beside tall sunlit panoramic windows, travertine architectural panels and warm champagne chandelier bokeh behind", motion: "warm five-star suite sunlight and champagne chandelier bokeh" },
+        { scene: "inside a sophisticated upscale bedroom dressing lounge with warm oak paneling, a softly backlit arch mirror and golden afternoon daylight bokeh behind", motion: "warm bedroom dressing-lounge daylight and soft backlit mirror bokeh" },
+        { scene: "inside a palatial penthouse luxury suite bathed in golden-hour sunshine with cream marble columns, silk drapery and luminous amber bokeh behind", motion: "golden-hour penthouse suite sunbeams and luminous amber bokeh" },
+        { scene: "inside a serene contemporary luxury bedroom beside a sunlit French balcony window with soft white linen, warm bedside lamp glow and airy bokeh behind", motion: "airy French-window bedroom daylight and warm bedside lamp bokeh" },
+        { scene: "inside an exclusive private spa-suite sanctuary with warm alabaster walls, soft golden sconces and tranquil sunlit bokeh behind", motion: "warm spa-suite golden sconces and tranquil sunlit bokeh" },
+        { scene: "inside a refined Parisian hotel suite salon with tall molded walls, warm morning sunbeams streaming across cream silk and soft golden bokeh behind", motion: "warm Parisian suite morning sunbeams and soft golden bokeh" },
+        { scene: "inside a modern architectural luxury bedroom suite with warm walnut accents, soft diffused daylight and delicate golden dust bokeh behind", motion: "soft diffused suite daylight and delicate golden bokeh" }
       ];
 
       const DESK_TECH_LOCATIONS = [
@@ -9846,12 +9941,12 @@
         }
         if (nicheId === "beleza") {
           return [
-            { scene: `Opulent luxury penthouse lounge commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~46% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (16-degree clockwise tilt) above polished white Carrara marble and calm crystal water, framed by warm golden chandelier bokeh and sunlit architectural columns behind, upper-center safe zone.`, motionAtm: "warm golden penthouse chandelier bokeh and sunlit crystal water caustics" },
-            { scene: `Five-star luxury hotel master suite commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~46% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (16-degree clockwise tilt) above honed beige Italian travertine stone inside an airy sunlit suite with flowing cream silk curtains and golden morning sunbeams behind, upper-center safe zone.`, motionAtm: "golden morning suite sunbeams and flowing cream silk curtain bokeh" },
-            { scene: `Upscale sunlit luxury bedroom commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~46% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (16-degree clockwise tilt) above a warm oak-and-alabaster console with soft upholstered linen textures and radiant morning window light behind, upper-center safe zone.`, motionAtm: "radiant bedroom window daylight and warm golden dust motes" },
-            { scene: `Palatial architectural spa-suite commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~46% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (16-degree clockwise tilt) framed by warm alabaster arches, brushed champagne brass accents and luminous golden bokeh behind, upper-center safe zone.`, motionAtm: "luminous champagne brass reflections and warm architectural spa bokeh" },
-            { scene: `Haute-boutique luxury salon commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~46% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (16-degree clockwise tilt) above glossy pearl-ivory stone with warm sculptural spotlights and golden bokeh behind, upper-center safe zone.`, motionAtm: "warm sculptural boutique spotlights and shimmering golden bokeh" },
-            { scene: `Sunlit Parisian suite terrace commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~46% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (16-degree clockwise tilt) above smooth pale limestone bathed in dappled golden-hour sunlight and creamy architectural bokeh behind, upper-center safe zone.`, motionAtm: "dappled golden-hour suite sunlight and creamy limestone bokeh" }
+            { scene: `Opulent luxury penthouse marble gallery commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~45% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (+14-degree clockwise tilt) above polished white Carrara marble and sunlit architectural columns with soft ambient depth far behind, upper-center safe zone.`, motionAtm: "gliding warm penthouse sunlight beams and soft architectural marble reflections far behind" },
+            { scene: `Haute-boutique luxury salon commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~45% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (+14-degree clockwise tilt) above glossy pearl-ivory stone inside a sunlit architectural boutique gallery with warm sculptural light beams far behind, upper-center safe zone.`, motionAtm: "warm sculptural boutique light beams and soft pearl-stone depth far behind" },
+            { scene: `Sunlit Parisian architectural terrace commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~45% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (+14-degree clockwise tilt) above smooth pale limestone bathed in dappled golden-hour sunlight and creamy architectural arches far behind, upper-center safe zone.`, motionAtm: "dappled golden-hour terrace sunlight and creamy architectural limestone depth far behind" },
+            { scene: `Palatial travertine-and-brass gallery commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~45% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (+14-degree clockwise tilt) above honed Italian travertine stone with warm champagne-brass accents and soft morning sunbeams far behind, upper-center safe zone.`, motionAtm: "warm morning travertine sunbeams and champagne-brass depth far behind" },
+            { scene: `Minimalist luxury alabaster conservatory commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~45% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (+14-degree clockwise tilt) framed by warm curved alabaster arches and serene golden daylight streaming far behind, upper-center safe zone.`, motionAtm: "serene golden conservatory daylight and sculpted alabaster shadows far behind" },
+            { scene: `Upscale Milanese luxury lounge commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~45% scale angled at a dynamic 24-degree front-right three-quarter pose leaning diagonally toward the 1 o'clock upper-right corner (+14-degree clockwise tilt) above cream marble and fluted champagne-oak columns bathed in clean luminous daylight far behind, upper-center safe zone.`, motionAtm: "clean luminous daylight gliding across fluted oak and cream marble far behind" }
           ];
         }
         if (nicheId === "casa") {
@@ -9914,78 +10009,85 @@
         }
         if (nicheId === "beleza" || cat === "beauty" || nicheId === "casa" || cat === "home") {
           return [
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN SUNLIT LUXURY BEDROOM SUITE): ${refItem}${macroClause} levitating gracefully in mid-air at ~46% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (16-degree counter-clockwise mirror-opposite tilt to Scene 1) keeping 100% of its exact front bottle/product shape, authentic label and colors strictly faithful to Reference Image 1 inside a sunlit luxury bedroom suite with flowing cream linen curtains, warm oak paneling and golden morning sunbeams behind, upper-center safe zone.`, motionAtm: "golden morning bedroom-suite sunbeams and flowing cream linen drapery bokeh" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN PRIVATE SPA SUITE): ${refItem}${macroClause} levitating gracefully in mid-air at ~46% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (16-degree counter-clockwise mirror-opposite tilt) strictly faithful to Reference Image 1 inside an opulent five-star spa suite above calm crystal water ripples and sunlit travertine with rising luminous droplets and warm golden bokeh behind, upper-center safe zone.`, motionAtm: "calm crystal water ripples, rising sunlit droplets and warm spa-suite bokeh" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN PENTHOUSE DRESSING LOUNGE): ${refItem}${macroClause} levitating gracefully in mid-air at ~46% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (16-degree counter-clockwise mirror-opposite tilt) strictly faithful to Reference Image 1 inside a warm penthouse dressing lounge with backlit onyx stone, brushed gold accents and shimmering champagne bokeh behind, upper-center safe zone.`, motionAtm: "backlit onyx amber glow and shimmering champagne suite bokeh" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN HOTEL SUITE SALON): ${refItem}${macroClause} levitating gracefully in mid-air at ~46% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (16-degree counter-clockwise mirror-opposite tilt) strictly faithful to Reference Image 1 inside a sunlit five-star hotel suite salon with cream marble arches, warm wall sconces and drifting golden dust motes behind, upper-center safe zone.`, motionAtm: "warm hotel-suite sconces and drifting golden dust motes" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN SUNLIT LOFT BEDROOM): ${refItem}${macroClause} levitating gracefully in mid-air at ~46% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (16-degree counter-clockwise mirror-opposite tilt) strictly faithful to Reference Image 1 inside an airy Parisian loft bedroom bathed in golden-hour window sunrays and warm silk-and-alabaster bokeh behind, upper-center safe zone.`, motionAtm: "golden-hour bedroom window sunrays and warm Parisian loft bokeh" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN LUXURY SUITE TERRACE): ${refItem}${macroClause} levitating gracefully in mid-air at ~46% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (16-degree counter-clockwise mirror-opposite tilt) strictly faithful to Reference Image 1 inside a sunlit luxury suite conservatory with dappled botanical sunbeams, travertine stone and luminous bokeh behind, upper-center safe zone.`, motionAtm: "dappled botanical suite sunbeams and luminous golden bokeh" }
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN PRIVATE LUXURY SPA SANCTUARY): ${refItem}${macroClause} levitating gracefully in mid-air at ~45% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (-14-degree counter-clockwise mirror-opposite tilt to Scene 1) keeping 100% of its exact front bottle/product shape, authentic label and colors strictly faithful to Reference Image 1 inside an opulent five-star private spa sanctuary above calm crystal water ripples and sunlit travertine with shimmering water caustics far behind, upper-center safe zone.`, motionAtm: "calm crystal spa water ripples and shimmering sunlit travertine caustics far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN ONYX & GOLD SPA LOUNGE): ${refItem}${macroClause} levitating gracefully in mid-air at ~45% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (-14-degree counter-clockwise mirror-opposite tilt to Scene 1) strictly faithful to Reference Image 1 inside a serene backlit onyx spa lounge with brushed champagne-gold water basin reflections far behind, upper-center safe zone.`, motionAtm: "warm backlit onyx reflections and serene spa water shimmer far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN BOTANICAL GLASS SPA): ${refItem}${macroClause} levitating gracefully in mid-air at ~45% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (-14-degree counter-clockwise mirror-opposite tilt to Scene 1) strictly faithful to Reference Image 1 inside a bright botanical glass luxury spa with calm turquoise-crystal pool reflections and soft dappled sunlight far behind, upper-center safe zone.`, motionAtm: "soft dappled botanical spa sunlight and calm crystal pool reflections far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN FIVE-STAR THERMAL SUITE): ${refItem}${macroClause} levitating gracefully in mid-air at ~45% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (-14-degree counter-clockwise mirror-opposite tilt to Scene 1) strictly faithful to Reference Image 1 inside an architectural limestone thermal spa suite with tranquil mirror water and warm architectural wall wash far behind, upper-center safe zone.`, motionAtm: "tranquil limestone thermal-spa water reflections and warm architectural glow far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN PENTHOUSE HYDRO-SPA): ${refItem}${macroClause} levitating gracefully in mid-air at ~45% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (-14-degree counter-clockwise mirror-opposite tilt to Scene 1) strictly faithful to Reference Image 1 inside a bright penthouse hydro-spa gallery with pale veined marble, calm water ripples and clean afternoon sunbeams far behind, upper-center safe zone.`, motionAtm: "clean afternoon sunbeams and pale marble water ripples far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN NORDIC LUXURY SPA): ${refItem}${macroClause} levitating gracefully in mid-air at ~45% scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (-14-degree counter-clockwise mirror-opposite tilt to Scene 1) strictly faithful to Reference Image 1 inside a serene Scandinavian pale-oak and travertine luxury spa bathed in crisp natural skylight and gentle water reflections far behind, upper-center safe zone.`, motionAtm: "crisp Scandinavian spa skylight and gentle travertine water reflections far behind" }
           ];
         }
         // Dark / Luxury / Universal / Watch / Perfume / Tech / Footwear / Sunglasses -> 6 mundos cinéticos distintos (todos com ângulo 22° blindado!)
         return [
           { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE TILTED 12 DEGREES TO THE LEFT OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~46% frame scale (ample open dark air all around it), angled smoothly at an opposite 26-degree front-left three-quarter angle tilted 12 degrees toward the left so the entire authentic front face stays commanding, crystal-clear and 100% faithful to Reference Image 1 while subtly revealing realistic side depth, ${watchWaterDetail}, suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh behind.`, motionAtm: "concentric golden water ripples, delicate rising droplets and warm dark-mirror bokeh" },
-          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT OVER WET VOLCANIC SLATE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~46% frame scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (14-degree counter-clockwise mirror-opposite tilt to Scene 1) strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above rain-slicked dark basalt stone with slow-motion glistening micro-droplets rising upward and crisp golden-silver rim reflections behind.`, motionAtm: "slow-motion glistening micro-droplets rising upward and crisp golden-silver reflections" },
-          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT IN GOLDEN SILK SMOKE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~46% frame scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (14-degree counter-clockwise mirror-opposite tilt to Scene 1) strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended inside a velvet dark studio with slow billowing golden-lit silk smoke ribbons curling gracefully far behind and balanced specular rim lighting.`, motionAtm: "slow billowing golden-lit silk smoke ribbons curling gracefully behind" },
-          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT WITH GOLD DUST & GLASS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~46% frame scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (14-degree counter-clockwise mirror-opposite tilt to Scene 1) strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above dark smoked architectural glass with shimmering fine gold-dust motes drifting slowly through deep champagne-gold bokeh behind.`, motionAtm: "shimmering fine gold-dust motes drifting through deep champagne-gold bokeh" },
-          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT ARCHITECTURAL GOD-RAYS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~46% frame scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (14-degree counter-clockwise mirror-opposite tilt to Scene 1) strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended high above a carved charcoal-slate monolith sliced by dramatic diagonal golden-white god-rays and delicate drifting studio embers behind.`, motionAtm: "dramatic diagonal golden-white god-rays and delicate drifting studio embers" },
-          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE 26-DEGREE FRONT-LEFT POSE LEANING TOWARD 11 O'CLOCK UPPER-LEFT LIQUID GOLD CAUSTICS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~46% frame scale at an opposite 26-degree front-left three-quarter angle leaning diagonally toward the 11 o'clock upper-left corner (14-degree counter-clockwise mirror-opposite tilt to Scene 1) strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above dark reflective obsidian water illuminated by dancing golden caustics, subtle rising mist and rich evening luxury bokeh behind.`, motionAtm: "dancing golden water caustics, subtle rising mist and rich luxury bokeh" }
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT OVER WET VOLCANIC SLATE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale at a gentle 22-degree front-left three-quarter angle strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above rain-slicked dark basalt stone with slow-motion glistening micro-droplets rising upward and crisp golden-silver rim reflections behind.`, motionAtm: "slow-motion glistening micro-droplets rising upward and crisp golden-silver reflections" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT IN GOLDEN SILK SMOKE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale at a gentle 22-degree front-left three-quarter angle strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended inside a velvet dark studio with slow billowing golden-lit silk smoke ribbons curling gracefully far behind and balanced specular rim lighting.`, motionAtm: "slow billowing golden-lit silk smoke ribbons curling gracefully behind" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT WITH GOLD DUST & GLASS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale at a gentle 22-degree front-left three-quarter angle strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above dark smoked architectural glass with shimmering fine gold-dust motes drifting slowly through deep champagne-gold bokeh behind.`, motionAtm: "shimmering fine gold-dust motes drifting through deep champagne-gold bokeh" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT ARCHITECTURAL GOD-RAYS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale at a gentle 22-degree front-left three-quarter angle strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended high above a carved charcoal-slate monolith sliced by dramatic diagonal golden-white god-rays and delicate drifting studio embers behind.`, motionAtm: "dramatic diagonal golden-white god-rays and delicate drifting studio embers" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT LIQUID GOLD CAUSTICS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale at a gentle 22-degree front-left three-quarter angle strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above dark reflective obsidian water illuminated by dancing golden caustics, subtle rising mist and rich evening luxury bokeh behind.`, motionAtm: "dancing golden water caustics, subtle rising mist and rich luxury bokeh" }
         ];
       }
+
+      const BEAUTY_AFTER_SUITE_LOCATIONS = [
+        { scene: "inside a bright sunlit five-star luxury master suite balcony lounge with tall flowing white linen curtains, pale travertine walls and radiant morning sunlight streaming from the right", motion: "radiant sunlit luxury master-suite window light and airy cream linen curtains far behind" },
+        { scene: "inside an airy sunlit Parisian luxury hotel master suite beside tall arched French windows, pale herringbone oak floors and crisp clean golden-hour daylight from the right", motion: "crisp Parisian master-suite window sunlight and airy architectural moldings far behind" },
+        { scene: "inside a contemporary minimalist luxury penthouse master suite with expansive bright panoramic glass windows, warm travertine columns and serene natural daylight from the right", motion: "serene penthouse master-suite daylight and soft architectural glass depth far behind" },
+        { scene: "inside a luminous coastal luxury resort master suite with soft ivory drapery, sunlit pale limestone architecture and clean ocean-sky daylight streaming from the right", motion: "luminous resort master-suite daylight and airy pale limestone depth far behind" },
+        { scene: "inside a refined modern Italian luxury master suite beside tall sunlit glass terrace doors, warm sand-toned plaster walls and clean golden afternoon daylight from the right", motion: "clean Italian master-suite afternoon daylight and warm plaster depth far behind" },
+        { scene: "inside an upscale sunlit botanical luxury master suite with crisp white silk curtains, pale marble accents and soft bright morning sunlight streaming from the right", motion: "bright morning master-suite sunlight and crisp silk drapery far behind" },
+        { scene: "inside a sleek contemporary luxury master bedroom sanctuary with wide floor-to-ceiling sunny windows, cream bouclé textures and clean bright daylight from the right", motion: "clean bright master-bedroom daylight and soft modern architectural depth far behind" },
+        { scene: "inside an opulent sunlit Swiss-style luxury suite lounge with warm bleached oak walls, tall sunlit windows and clean pure natural daylight streaming from the right", motion: "clean pure natural suite daylight and warm bleached-oak depth far behind" }
+      ];
 
       function getLifestyleScenePrompt(cat, prodDesc, variant = 1) {
         const bundle = getActiveUniqueBundle();
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
-        const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic confident expression, natural five-finger hand, soft even ambient lighting, ONLY the single clean assembled product worn or held naturally in pure clean air, rendered crisp and 100% faithful to Reference Image 1 preserving every authentic real-world detail, exact original silhouette, true aspect ratio, true original surface colors, genuine markings and textures";
+        const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic confident expression, natural five-finger hand, clean soft even ambient lighting, crystal-clear clean foreground air around her face and clothing, rendered crisp and 100% faithful to Reference Image 1 preserving every authentic real-world detail, exact original silhouette, true aspect ratio, true original surface colors, genuine markings and textures";
         const maleHero = MALE_CAST_POOL[bundle.maleIdx % MALE_CAST_POOL.length];
         const femaleHero = FEMALE_CAST_POOL[bundle.femaleIdx % FEMALE_CAST_POOL.length];
         const eveLoc = EVENING_WALK_LOCATIONS[bundle.locIdx % EVENING_WALK_LOCATIONS.length];
         const sunLoc = SUNLIT_WALK_LOCATIONS[bundle.locIdx % SUNLIT_WALK_LOCATIONS.length];
+        const sunLoc2 = SUNLIT_WALK_LOCATIONS[(bundle.locIdx + 3) % SUNLIT_WALK_LOCATIONS.length];
         const vanityLoc = BEAUTY_VANITY_LOCATIONS[bundle.locIdx % BEAUTY_VANITY_LOCATIONS.length];
+        const afterSuiteLoc = BEAUTY_AFTER_SUITE_LOCATIONS[(bundle.locIdx + 3) % BEAUTY_AFTER_SUITE_LOCATIONS.length];
         const deskLoc = DESK_TECH_LOCATIONS[bundle.locIdx % DESK_TECH_LOCATIONS.length];
+        const deskLoc2 = DESK_TECH_LOCATIONS[(bundle.locIdx + 3) % DESK_TECH_LOCATIONS.length];
+
+        if (variant === 2) {
+          // CENA HUMANA 2 (CLIPE 4 — DEPOIS / RESULTADO POSITIVO NO PERFIL CONTRÁRIO EM CENÁRIO DIFERENTE E BEM ILUMINADO!)
+          const afterBaseGuard = "photorealistic luxury commercial beauty portrait cinematography, exact same Brazilian person from the reference image keeping identical face, hair and styling, natural human anatomy, clean soft even bright daylight, crystal-clear clean foreground air around face and shoulders, sharp eyes and authentic radiant skin texture";
+          const mapV2 = {
+            beauty: `SCENE 4 — AFTER-RESULT RADIANT PORTRAIT IN OPPOSITE PROFILE (MEDIUM-CLOSE FACE-FOCUSED FRAME): The exact same ${femaleHero} now photographed ${afterSuiteLoc.scene} (a completely different bright luxury master suite from Scene 2), posed in the OPPOSITE right-facing three-quarter profile looking gracefully toward the sunlit window on the right, showcasing fresh radiant hydrated even-toned luminous natural skin and a warm confident glowing smile, resting her clean fingertips delicately near her collarbone (pure joyful AFTER-result beauty close-up), ${afterBaseGuard}.`,
+            perfume: `SCENE 4 — AFTER-RESULT CONFIDENT ALLURE IN OPPOSITE PROFILE (MEDIUM-CLOSE FACE-FOCUSED FRAME): The exact same ${femaleHero} now photographed ${afterSuiteLoc.scene} (a completely different bright luxury master suite from Scene 2), posed in the OPPOSITE right-facing three-quarter profile turning gracefully toward the bright sunlit window with a magnetic confident smile, luminous skin and radiant poised presence, ${afterBaseGuard}.`,
+            women_fashion: `SCENE 4 — AFTER-RESULT EDITORIAL CONFIDENCE IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} now photographed along ${sunLoc2.scene} wearing ${refItem}, posed in the OPPOSITE right-facing three-quarter profile with a radiant confident smile and natural graceful posture, ${afterBaseGuard}.`,
+            fashion: `SCENE 4 — AFTER-RESULT EDITORIAL CONFIDENCE IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${maleHero} now photographed along ${sunLoc2.scene} wearing ${refItem}, posed in the OPPOSITE right-facing three-quarter profile with a confident warm smile, ${afterBaseGuard}.`,
+            sunglasses: `SCENE 4 — AFTER-RESULT LIFESTYLE IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${maleHero} now photographed along ${sunLoc2.scene} wearing ${refItem}, posed in the OPPOSITE right-facing three-quarter profile smiling confidently in bright natural sunlight, ${afterBaseGuard}.`,
+            footwear: `SCENE 4 — AFTER-RESULT STRIDE IN OPPOSITE PROFILE (MEDIUM FRAME): The exact same stylish person now photographed along ${sunLoc2.scene} wearing ${refItem}, posed in the OPPOSITE right-facing angle with energetic confident stride, ${afterBaseGuard}.`,
+            tech: `SCENE 4 — AFTER-RESULT SATISFACTION IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${maleHero} now photographed ${deskLoc2.scene}, posed in the OPPOSITE right-facing three-quarter profile with a confident satisfied smile enjoying ${refItem}, ${afterBaseGuard}.`,
+            home: `SCENE 4 — AFTER-RESULT DELIGHT IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} now photographed ${afterSuiteLoc.scene}, posed in the OPPOSITE right-facing three-quarter profile smiling warmly while admiring the clean positive result of ${refItem}, ${afterBaseGuard}.`,
+            toys: `SCENE 4 — AFTER-RESULT JOY IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} now photographed ${afterSuiteLoc.scene}, posed in the OPPOSITE right-facing three-quarter profile with a bright joyful smile enjoying ${refItem}, ${afterBaseGuard}.`,
+            pet: `SCENE 4 — AFTER-RESULT WARMTH IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} now photographed ${afterSuiteLoc.scene}, posed in the OPPOSITE right-facing three-quarter profile with a warm happy smile holding ${refItem}, ${afterBaseGuard}.`,
+            universal: `SCENE 4 — AFTER-RESULT CONFIDENCE IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${maleHero} now photographed ${afterSuiteLoc.scene}, posed in the OPPOSITE right-facing three-quarter profile with a warm confident smile celebrating the positive result, ${afterBaseGuard}.`
+          };
+          return mapV2[cat] || mapV2.universal;
+        }
 
         const mapV1 = {
           women_fashion: `SCENE 2 — OUTDOOR WALKING EDITORIAL (MEDIUM-CLOSE THREE-QUARTER FRAME): ${femaleHero} walking naturally at a relaxed graceful pace along ${sunLoc.scene} wearing ${refItem}, arms moving naturally, calm confident gaze, flowing fabric drape and warm golden daylight, ${cleanHumanGuard}.`,
-          toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE FRAME): Cheerful sunlit modern home setting with ${femaleHero} smiling naturally at a clear bright wooden table while one natural hand gently lifts and turns ${refItem} smoothly with colorful soft bokeh behind, ${cleanHumanGuard}.`,
+          toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE FRAME): Cheerful sunlit modern home setting with ${femaleHero} smiling naturally at a clear bright wooden table while one natural hand gently lifts and turns ${refItem} smoothly with clean bright depth behind, ${cleanHumanGuard}.`,
           pet: `SCENE 2 — COZY SUNLIT HOME (MEDIUM-CLOSE FRAME): Warm sunlit home setting with ${femaleHero} smiling warmly while gently presenting ${refItem} in foreground with bright morning window light behind, ${cleanHumanGuard}.`,
-          vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM-CLOSE FRAME): ${maleHero} standing comfortably in a sleek illuminated modern lounge wearing ${refItem} with relaxed posture and glowing ambient bokeh behind, ${cleanHumanGuard}.`,
+          vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM-CLOSE FRAME): ${maleHero} standing comfortably in a sleek illuminated modern lounge wearing ${refItem} with relaxed posture and clean ambient depth behind, ${cleanHumanGuard}.`,
           watch: `SCENE 2 — DYNAMIC EVENING WALK CHECKING THE WATCH ON WRIST (MEDIUM WAIST-UP THREE-QUARTER LIFESTYLE SHOT — UNOBSTRUCTED WATCH ON LEFT WRIST): ${maleHero}, framed from mid-torso/waist up in active natural mid-stride walking along ${eveLoc.scene}. Only his left forearm is raised naturally in front of his lower chest as he checks the time on ${refItem} worn cleanly and completely unobstructed on his left wrist — reproducing the exact tall elongated rectangular metallic case silhouette, clean bezel borders and matching metallic link bracelet strictly from Reference Image 1 in a sleek natural side-three-quarter angle tilted gently inward toward his own eyes. His right arm and right hand remain completely relaxed down at his right side swinging naturally with his stride (open clear space around his left wrist), calm confident gaze focused down at his watch with a subtle approving smile. Photorealistic luxury commercial cinematography, natural human five-finger anatomy, 50mm f/1.8 shallow bokeh, soft even evening ambient lighting.`,
-          sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${maleHero} walking naturally at a relaxed pace outdoors along ${sunLoc.scene} wearing ${refItem}, calm confident gaze and warm daylight bokeh behind, ${cleanHumanGuard}.`,
-          audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${maleHero} walking naturally along ${eveLoc.scene} wearing ${refItem}, relaxed posture with lively evening bokeh behind, ${cleanHumanGuard}.`,
+          sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${maleHero} walking naturally at a relaxed pace outdoors along ${sunLoc.scene} wearing ${refItem}, calm confident gaze and warm daylight depth behind, ${cleanHumanGuard}.`,
+          audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${maleHero} walking naturally along ${eveLoc.scene} wearing ${refItem}, relaxed posture with lively evening city depth behind, ${cleanHumanGuard}.`,
           footwear: `SCENE 2 — URBAN WALK (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person walking naturally at a steady confident pace along ${sunLoc.scene} wearing ${refItem}, lively architectural depth behind, ${cleanHumanGuard}.`,
-          beauty: `SCENE 2 — MIRROR SKINCARE APPLICATION (PROFILE A — POSITIONED ON LEFT SIDE FACING RIGHT INTO MIRROR, MEDIUM WAIST-UP FRAME): ${femaleHero} positioned on the left side of the frame turning in a graceful three-quarter profile toward the right as she looks directly into the vanity mirror ${vanityLoc.scene} (her reflected gaze clearly visible in the sunlit mirror); she holds the exact ${refItem} cleanly upright in her left hand at chest height with its authentic printed label and original cap crisp and clearly readable while with the fingertips of her right hand she actively applies and glides silky serum across her right cheekbone in lively self-care motion, ${cleanHumanGuard}.`,
-          tech: `SCENE 2 — MODERN PRO DESK (MEDIUM-CLOSE FRAME): ${maleHero} ${deskLoc.scene} holding and turning ONLY the single ${refItem} naturally in one hand, ${cleanHumanGuard}.`,
+          beauty: `SCENE 2 — SOPHISTICATED BEDROOM MIRROR SKINCARE APPLICATION (MEDIUM-CLOSE LEFT-FACING THREE-QUARTER FRAME): ${femaleHero} standing ${vanityLoc.scene} in a left-facing three-quarter angle looking gracefully into a large illuminated bedroom vanity mirror on the left side of the frame; she touches her clean even-toned natural cheek lightly with the clean fingertips of her right hand showing a subtle crystal-clear 100% colorless watery translucent dewy sheen on healthy natural skin, while her left hand holds the exact ${refItem} prominently in the close foreground near the camera with its authentic printed front label, readable typography and original cap color large, razor-sharp and evenly lit directly toward the camera, crystal-clear clean foreground air around her face and clothing with warm bedroom architecture in soft shallow depth far behind, ${cleanHumanGuard}.`,
+          tech: `SCENE 2 — MODERN PRO DESK (MEDIUM-CLOSE FRAME): ${maleHero} ${deskLoc.scene} holding and turning the single ${refItem} naturally in one hand, ${cleanHumanGuard}.`,
           fashion: `SCENE 2 — URBAN STREET WALK (MEDIUM-CLOSE FRAME): ${maleHero} walking naturally at an everyday relaxed pace along ${sunLoc.scene} wearing ${refItem}, lifelike fabric drape and warm daylight, ${cleanHumanGuard}.`,
-          home: `SCENE 2 — BRIGHT SUNLIT KITCHEN (MEDIUM-CLOSE FRAME): ${femaleHero} in a bright sunlit modern kitchen above a clear clean countertop smoothly lifting and presenting ONLY the single ${refItem} at a natural pace, ${cleanHumanGuard}.`,
-          universal: `SCENE 2 — MODERN LIFESTYLE WALK (MEDIUM-CLOSE FRAME): ${maleHero} walking naturally at a calm pace along ${sunLoc.scene} holding ONLY the single ${refItem} prominently in one hand, ${cleanHumanGuard}.`
+          home: `SCENE 2 — BRIGHT SUNLIT KITCHEN (MEDIUM-CLOSE FRAME): ${femaleHero} in a bright sunlit modern kitchen above a clear clean countertop smoothly lifting and presenting the single ${refItem} at a natural pace, ${cleanHumanGuard}.`,
+          universal: `SCENE 2 — MODERN LIFESTYLE WALK (MEDIUM-CLOSE FRAME): ${maleHero} walking naturally at a calm pace along ${sunLoc.scene} holding the single ${refItem} prominently in one hand, ${cleanHumanGuard}.`
         };
         return mapV1[cat] || mapV1.universal;
-      }
-
-      function getAfterResultScenePrompt(cat, prodDesc) {
-        const bundle = getActiveUniqueBundle();
-        const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
-        const maleHero = MALE_CAST_POOL[bundle.maleIdx % MALE_CAST_POOL.length];
-        const femaleHero = FEMALE_CAST_POOL[bundle.femaleIdx % FEMALE_CAST_POOL.length];
-        const afterLoc = BEAUTY_AFTER_LOCATIONS[(bundle.locIdx + 3) % BEAUTY_AFTER_LOCATIONS.length];
-        const sunLocAlt = SUNLIT_WALK_LOCATIONS[(bundle.locIdx + 3) % SUNLIT_WALK_LOCATIONS.length];
-        const eveLocAlt = EVENING_WALK_LOCATIONS[(bundle.locIdx + 3) % EVENING_WALK_LOCATIONS.length];
-        const afterGuard = "photorealistic luxury commercial cinematography, 85mm f/1.6 shallow bokeh, natural human anatomy, luminous healthy glowing skin texture, genuine joyful confident expression, soft warm golden ambient lighting, keeping the exact product bottle/item 100% faithful to Reference Image 1";
-
-        const mapAfter = {
-          beauty: `SCENE 4 — AFTER POSITIVE RESULT CLOSE-UP (OPPOSITE PROFILE B — POSITIONED ON RIGHT SIDE FACING LEFT TOWARD CAMERA): The exact same ${femaleHero}, now positioned on the RIGHT side of the frame turning smoothly in the MIRROR-OPPOSITE three-quarter profile toward the LEFT (showing the opposite left side of her face compared to Scene 2) ${afterLoc.scene}; focused on the glowing AFTER result, her facial skin looks visibly radiant, smooth, hydrated and luminous in warm golden daylight as she beams with a genuine delighted confident smile, lightly brushing her fingertips along her glowing cheekbone admiring the positive transformation while holding ${refItem} lightly near her collarbone with its authentic printed label crisp and readable, ${afterGuard}.`,
-          perfume: `SCENE 4 — AFTER POSITIVE RESULT CLOSE-UP (OPPOSITE PROFILE B — POSITIONED ON RIGHT SIDE FACING LEFT): The exact same ${femaleHero}, now positioned on the RIGHT side of the frame turning smoothly in the MIRROR-OPPOSITE three-quarter profile toward the LEFT ${afterLoc.scene}, radiating effortless magnetic confidence after applying the fragrance, smiling warmly toward the camera with a glowing joyful expression while holding ${refItem} gracefully near her shoulder, ${afterGuard}.`,
-          women_fashion: `SCENE 4 — AFTER POSITIVE RESULT CLOSE-UP (OPPOSITE PROFILE B — FACING LEFT): The exact same ${femaleHero}, positioned on the RIGHT side of the frame turning in the MIRROR-OPPOSITE three-quarter profile toward the LEFT along ${sunLocAlt.scene} wearing ${refItem}, smiling radiantly with joyful confidence showcasing the flattering result and effortless glow, ${afterGuard}.`,
-          sunglasses: `SCENE 4 — AFTER POSITIVE RESULT CLOSE-UP (OPPOSITE PROFILE B — FACING LEFT): The exact same ${maleHero}, positioned on the RIGHT side of the frame turning in the MIRROR-OPPOSITE three-quarter profile toward the LEFT along ${sunLocAlt.scene} wearing ${refItem}, beaming with a confident satisfied smile as sunlit reflections glide across the crisp lenses, ${afterGuard}.`,
-          fashion: `SCENE 4 — AFTER POSITIVE RESULT CLOSE-UP (OPPOSITE PROFILE B — FACING LEFT): The exact same ${maleHero}, positioned on the RIGHT side of the frame turning in the MIRROR-OPPOSITE three-quarter profile toward the LEFT along ${sunLocAlt.scene} wearing ${refItem}, smiling confidently showcasing the sharp fitted look, ${afterGuard}.`,
-          audio: `SCENE 4 — AFTER POSITIVE RESULT CLOSE-UP (OPPOSITE PROFILE B — FACING LEFT): The exact same ${maleHero}, positioned on the RIGHT side of the frame turning in the MIRROR-OPPOSITE three-quarter profile toward the LEFT along ${eveLocAlt.scene} wearing ${refItem}, eyes glowing with pure enjoyment and a broad satisfied smile, ${afterGuard}.`,
-          tech: `SCENE 4 — AFTER POSITIVE RESULT CLOSE-UP (OPPOSITE PROFILE B — FACING LEFT): The exact same ${maleHero}, positioned on the RIGHT side of the frame turning in the MIRROR-OPPOSITE three-quarter profile toward the LEFT ${afterLoc.scene}, smiling with genuine impressed satisfaction while presenting ${refItem} cleanly beside him, ${afterGuard}.`,
-          home: `SCENE 4 — AFTER POSITIVE RESULT CLOSE-UP (OPPOSITE PROFILE B — FACING LEFT): The exact same ${femaleHero}, positioned on the RIGHT side of the frame turning in the MIRROR-OPPOSITE three-quarter profile toward the LEFT ${afterLoc.scene}, glowing with a delighted proud smile showing the effortless positive result beside ${refItem}, ${afterGuard}.`,
-          pet: `SCENE 4 — AFTER POSITIVE RESULT CLOSE-UP (OPPOSITE PROFILE B — FACING LEFT): The exact same ${femaleHero}, positioned on the RIGHT side of the frame turning in the MIRROR-OPPOSITE three-quarter profile toward the LEFT ${afterLoc.scene}, beaming with heartwarming joy holding ${refItem}, ${afterGuard}.`,
-          toys: `SCENE 4 — AFTER POSITIVE RESULT CLOSE-UP (OPPOSITE PROFILE B — FACING LEFT): The exact same ${femaleHero}, positioned on the RIGHT side of the frame turning in the MIRROR-OPPOSITE three-quarter profile toward the LEFT ${afterLoc.scene}, smiling brightly with genuine delight showing ${refItem}, ${afterGuard}.`,
-          universal: `SCENE 4 — AFTER POSITIVE RESULT CLOSE-UP (OPPOSITE PROFILE B — FACING LEFT): The exact same ${femaleHero}, positioned on the RIGHT side of the frame turning in the MIRROR-OPPOSITE three-quarter profile toward the LEFT ${afterLoc.scene}, beaming with radiant genuine satisfaction showcasing the positive result alongside ${refItem}, ${afterGuard}.`
-        };
-        return mapAfter[cat] || mapAfter.universal;
       }
 
       function getKineticSecondWorldPrompt(cat, prodDesc, macroHint, nicheId) {
@@ -10012,16 +10114,25 @@
         const eveLoc = EVENING_WALK_LOCATIONS[bundle.locIdx % EVENING_WALK_LOCATIONS.length];
         const sunLoc = SUNLIT_WALK_LOCATIONS[bundle.locIdx % SUNLIT_WALK_LOCATIONS.length];
         const vanityLoc = BEAUTY_VANITY_LOCATIONS[bundle.locIdx % BEAUTY_VANITY_LOCATIONS.length];
+        const afterSuiteLoc = BEAUTY_AFTER_SUITE_LOCATIONS[(bundle.locIdx + 3) % BEAUTY_AFTER_SUITE_LOCATIONS.length];
         const deskLoc = DESK_TECH_LOCATIONS[bundle.locIdx % DESK_TECH_LOCATIONS.length];
         const heroPool = getHeroWorldPool(nicheId, refItem, "");
         const kineticPool = getKineticWorldPool(cat, descRaw, macroRaw, nicheId);
         const heroAtm = (heroPool[bundle.heroIdx % heroPool.length] || heroPool[0]).motionAtm;
         const showcaseAtm = (heroPool[bundle.showcaseIdx % heroPool.length] || heroPool[0]).motionAtm;
         const kineticAtm = (kineticPool[bundle.kineticIdx % kineticPool.length] || kineticPool[0]).motionAtm;
-        const singleTakeLock = "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium waist-up framing, same outfit and same background environment continuously throughout.";
+        const singleTakeLock = "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same outfit and same background environment continuously throughout.";
 
         if (role === "person_watch_check" || role === "person_reaction" || (cat === "watch" && (role === "person_action_1" || role === "person_action"))) {
           return `${singleTakeLock} Energetic continuous real-time luxury commercial lifestyle film in medium waist-up framing: the charismatic Brazilian man walks briskly and naturally forward along the illuminated evening setting with lively body stride, active shoulder movement and jacket sway; as he walks, he smoothly raises ONLY his left forearm to check the exact metallic rectangular watch worn cleanly and completely unobstructed on his left wrist — tilting his wrist smoothly through a sleek natural angle toward his own eyes so clean soft side reflections glide smoothly along the sculpted rectangular case profile and metallic link bracelet — while he glances down at the watch with a genuine confident nod and subtle approving smile; his right arm and right hand stay relaxed down at his right side swinging naturally with his walking stride throughout the entire clip; an agile cinema tracking camera glides continuously in a smooth curved arc alongside matching his walking pace while ${eveLoc.motion} stream steadily past behind under soft even ambient lighting. Continuous real-time 30fps human walking motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        }
+
+        if (role === "person_action_2") {
+          const isBeautyOrPerf = cat === "beauty" || nicheId === "beleza" || nicheId === "perfumes";
+          if (isBeautyOrPerf) {
+            return `${singleTakeLock} Radiant real-time AFTER-result beauty commercial film inside the bright sunlit luxury master suite: posed in the opposite right-facing three-quarter profile turned gracefully toward the bright sunlit suite window, the exact same Brazilian woman turns her head gently with a warm joyful confident smile and bright expressive eyes, resting her clean fingertips delicately near her collarbone and showcasing fresh hydrated luminous even-toned natural skin; simultaneously, an agile cinema camera performs a silky smooth slow zoom-in closer toward her radiant face through crystal-clear clean foreground air while ${afterSuiteLoc.motion} glow softly in shallow f/2.0 optical depth far behind under clean soft even daylight. Continuous lively 30fps human expression and smooth zoom motion from frame 1 to the final frame, clean soft even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          }
+          return `${singleTakeLock} Radiant real-time AFTER-result lifestyle commercial film in the opposite right-facing three-quarter profile inside the bright upscale suite setting: the exact same Brazilian person turns gently with a confident warm smile and relaxed lively posture celebrating the positive result while an agile cinema camera glides smoothly closer in a gentle push-in zoom through crystal-clear clean foreground air with ${afterSuiteLoc.motion} in shallow optical depth far behind under clean soft even daylight. Continuous lively 30fps motion from frame 1 to the final frame, clean soft even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         if (role === "person_action_1" || role === "person_action") {
@@ -10031,41 +10142,36 @@
             fashion: `Lively real-time editorial lifestyle tracking film: the stylish person walks briskly with natural confidence along the sunlit street, turning smoothly across front and three-quarter angles showcasing the lively movement and drape of ${refItem} while an active cinema camera glides in a curved arc alongside and ${sunLoc.motion} drift vividly behind.`,
             footwear: `Dynamic real-time sportswear tracking film: an agile low-angle cinema camera glides and orbits energetically alongside the person striding briskly across the sunlit walkway wearing ${refItem}, clearly showcasing front, side and heel profiles in crisp lively motion with ${sunLoc.motion} streaming behind.`,
             sunglasses: `Lively real-time lifestyle tracking film: the stylish person walks briskly outdoors wearing ${refItem}, smoothly turning their head and shoulders from left three-quarter through front to right three-quarter so crisp natural daylight glides cleanly across the frame while an agile cinema camera glides in a curved arc alongside and ${sunLoc.motion} stream behind.`,
-            beauty: `Lively real-time sensory luxury skincare commercial film: positioned on the left facing right directly into the illuminated vanity mirror inside the sunlit luxury bedroom suite, the radiant woman gazes naturally at her own reflection in the mirror while holding the exact ${refItem} upright in her left hand (keeping its exact original cap color, glass finish, printed front label and readable typography crystal-clear and evenly lit) and actively gliding, dabbing and massaging the silky serum across her right cheek and cheekbone with graceful flowing fingertips of her right hand, accompanied by lively natural shoulder movement, gentle head turns toward the mirror and authentic self-care rhythm; simultaneously, an agile cinema camera tracks smoothly in a curved arc alongside her as ${vanityLoc.motion} shimmer softly behind.`,
+            beauty: `Lively real-time luxury bedroom-mirror skincare commercial film: angled gracefully toward the illuminated bedroom vanity mirror on the left side of the frame, the radiant Brazilian woman glides the clean fingertips of her right hand lightly along her clean even-toned natural cheek showing a subtle crystal-clear 100% colorless watery translucent dewy glow on healthy natural skin while smiling warmly at her mirror reflection, keeping the exact ${refItem} held close and steady in the foreground in her left hand with its authentic printed front label, readable typography and original cap color large, razor-sharp and evenly lit directly toward the camera; simultaneously, an agile cinema camera glides smoothly closer in a gentle curved push-in through crystal-clear clean foreground air while ${vanityLoc.motion} remain in soft f/2.0 optical depth far behind under clean soft even daylight.`,
             vr: `Lively real-time tech lifestyle film: the stylish creator actively turns their head and shoulders from left three-quarter through front to right three-quarter with expressive energy in the illuminated modern lounge wearing ${refItem} while an agile cinema camera arcs dynamically around them.`,
             audio: `Lively real-time creator lifestyle tracking film: the stylish creator walks briskly with natural rhythm wearing ${refItem}, turning smoothly across three-quarter angles as an active cinema camera tracks ahead in a curved arc and ${eveLoc.motion} stream behind.`,
-            tech: `Dynamic real-time hands-on commercial film: the creator actively lifts, tilts and smoothly turns ONLY the single ${refItem} across crisp front and controlled 25-degree side angles in one hand above the clear modern desk under clean even studio lighting while an agile cinema camera glides smoothly closer and ${deskLoc.motion} glow steadily behind.`,
-            toys: `Vibrant real-time joyful commercial film: the smiling creator actively lifts, tilts and playfully turns ONLY the single ${refItem} across bright front and side angles above the sunlit play table with lively hand motion under even daylight while the camera glides smoothly closer and colorful bokeh sparkles dynamically behind.`,
-            pet: `Heartwarming lively real-time commercial film: the smiling owner actively presents and smoothly tilts ONLY the single ${refItem} across inviting front and angled views in warm even morning daylight while the camera performs a smooth curved push-in.`,
-            home: `Lively real-time practical commercial film: the person moves smoothly above the clear sunlit kitchen counter actively lifting, tilting and turning ONLY the single ${refItem} across front and side angles under clean even natural daylight while the camera glides in a dynamic horizontal arc.`,
-            universal: `Lively real-time commercial lifestyle tracking film: the charismatic person walks naturally at an active pace lifting, tilting and smoothly rotating ONLY the single ${refItem} in one hand across front and controlled 25-degree three-quarter profiles under clean even ambient light while an agile cinema camera glides in a curved arc alongside and ${sunLoc.motion} stream smoothly behind.`
+            tech: `Dynamic real-time hands-on commercial film: the creator actively lifts, tilts and smoothly turns the single ${refItem} across crisp front and controlled 25-degree side angles in one hand above the clear modern desk under clean even studio lighting while an agile cinema camera glides smoothly closer and ${deskLoc.motion} glow steadily behind.`,
+            toys: `Vibrant real-time joyful commercial film: the smiling creator actively lifts, tilts and playfully turns the single ${refItem} across bright front and side angles above the sunlit play table with lively hand motion under even daylight while the camera glides smoothly closer and colorful depth sparkles dynamically far behind.`,
+            pet: `Heartwarming lively real-time commercial film: the smiling owner actively presents and smoothly tilts the single ${refItem} across inviting front and angled views in warm even morning daylight while the camera performs a smooth curved push-in.`,
+            home: `Lively real-time practical commercial film: the person moves smoothly above the clear sunlit kitchen counter actively lifting, tilting and turning the single ${refItem} across front and side angles under clean even natural daylight while the camera glides in a dynamic horizontal arc.`,
+            universal: `Lively real-time commercial lifestyle tracking film: the charismatic person walks naturally at an active pace lifting, tilting and smoothly rotating the single ${refItem} in one hand across front and controlled 25-degree three-quarter profiles under clean even ambient light while an agile cinema camera glides in a curved arc alongside and ${sunLoc.motion} stream smoothly behind.`
           };
           const chosen = walkMotionByCat[cat] || walkMotionByCat.universal;
-          const humanHeldFidelity = `Keep both the Brazilian person and the single held ${refItem} clearly visible together in medium waist-up framing, preserving its ${watchFaceClause} and true original colors completely faithful, unbleached and razor-sharp under clean soft even ambient lighting in every frame.`;
+          const humanHeldFidelity = `Keep both the Brazilian person and the held ${refItem} clearly visible together in medium-close framing through crystal-clear clean foreground air, preserving its ${watchFaceClause} and true original colors completely faithful, unbleached and razor-sharp under clean soft even ambient lighting in every frame.`;
           return `${singleTakeLock} ${chosen} ${humanHeldFidelity} Continuous lively 30fps human and product motion from frame 1 to the final frame, clean soft even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
-        if (role === "person_after_result") {
-          const afterLoc = BEAUTY_AFTER_LOCATIONS[(bundle.locIdx + 3) % BEAUTY_AFTER_LOCATIONS.length];
-          const afterMotionBody = (cat === "beauty" || nicheId === "beleza")
-            ? `Radiant real-time AFTER-RESULT skincare commercial close-up film: the exact same Brazilian woman now positioned in the mirror-opposite three-quarter profile facing toward the left inside the bright sunlit luxury suite celebrates the visible positive skincare transformation — turning her luminous dewy face smoothly toward the camera with a warm delighted radiant smile, lightly sweeping her fingertips once across her glowing hydrated cheekbone to admire her silky smooth skin while tilting her head naturally to catch the golden window light and holding the exact ${refItem} lightly near her shoulder; simultaneously, an expressive cinema camera performs a smooth continuous close-up push-in zooming directly onto her glowing smiling face as ${afterLoc.motion} shimmer warmly behind.`
-            : `Radiant real-time AFTER-RESULT commercial close-up film: the exact same Brazilian person now positioned in the mirror-opposite three-quarter profile facing toward the left inside the bright luxury suite turns smoothly toward the camera with a genuinely thrilled confident smile and lively expressive head movement celebrating the positive result of ${refItem}; simultaneously, an expressive cinema camera performs a smooth continuous close-up push-in zooming directly toward their smiling face as ${afterLoc.motion} shimmer warmly behind.`;
-          return `${singleTakeLock} ${afterMotionBody} Preserve the exact same person identity, luminous natural skin, authentic facial expressions and faithful product details of ${refItem} under warm soft even daylight in every frame. Continuous lively 30fps real-time human motion and smooth facial push-in zoom from frame 1 to the final frame, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
-        }
-
-        if (role === "product_kinetic_2" || role === "person_action_2") {
+        if (role === "product_kinetic_2") {
           const isClothing = cat === "women_fashion" || cat === "fashion";
           const isGentleCat = cat === "toys" || cat === "pet" || cat === "home" || cat === "beauty" || (nProf && nProf.pacing === "gentle");
           if (isClothing) {
             return `Dynamic luxury fashion commercial film: starting on the gentle 20-degree front-left angle of ${refItem}, an agile cinema camera sweeps smoothly in a lively curved 3D push-in arc across full front view while a vivid breeze ripples and lifts the fabric continuously and ${kineticAtm} surge across the background. ${fidelity} Continuous vibrant 30fps motion across both garment and environment from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
           if (isGentleCat) {
-            return `Vibrant flagship luxury 3D commercial film: suspended comfortably centered in the middle safe zone with generous open headroom above its top edge leaning diagonally toward the 11 o'clock upper-left corner (14-degree counter-clockwise mirror-opposite tilt to Scene 1), ${refItem} comes vividly alive hovering smoothly with expressive floating energy while sweeping continuously through a wide dynamic 150-to-180-degree 3D orbital rotation — showcasing its crisp authentic printed front label facing cleanly forward, gliding across its sculpted curved side contour and smooth clean unprinted rear silhouette before sweeping dynamically back across the front three-quarter profile under clean soft even studio lighting with silky rim reflections racing along the curved edges; simultaneously, an agile 3D cinema camera performs an energetic curved dolly orbit pulling back gradually in sync with the rotation as ${kineticAtm} flow vividly across the luxury suite behind. ${fidelity} Continuous lively 30fps motion across both product and background from frame 1 to the final frame, clean even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            return `Vibrant flagship luxury 3D commercial film: suspended comfortably centered in the middle safe zone at ~45% scale with generous open headroom above its top edge leaning diagonally toward the 11 o'clock upper-left corner (-14-degree counter-clockwise mirror-opposite tilt to Scene 1), ${refItem} comes vividly alive hovering smoothly with expressive floating energy while executing a wide fluid 150-to-180-degree continuous 3D orbital rotation sweeping smoothly across front-left three-quarter, commanding front view, deep right side profile and clean smooth rear-quarter texture under clean soft even studio lighting (keeping its exact original cap color and opacity, glass body, authentic printed front label and readable typography razor-sharp on the front side with silky rim reflections gliding smoothly along the side contours); simultaneously, an agile 3D cinema camera performs a fast sweeping curved orbit around it as ${kineticAtm} flow vividly across the private spa sanctuary behind. ${fidelity} Continuous lively 30fps motion across both product and background from frame 1 to the final frame, clean even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
+          const orbitClause3 = isWatchCat
+            ? "sweeping continuously through a dynamic 45-degree side-to-side 3D pendulum orbit between front-left three-quarter, commanding centered front view and front-right three-quarter profiles"
+            : "executing a wide fluid 150-to-180-degree continuous 3D orbital rotation sweeping smoothly across front-left three-quarter, commanding centered front view, deep side profile and clean smooth rear-quarter texture";
           const frontPreserve3 = isWatchCat
             ? "strictly preserving the exact tall elongated rectangular case, clean bezel, exact dual-display dial with pale silver-white digital numerals on the left and classic analog hands on the right over a deep matte obsidian-black dial, and pure empty open air inside the hollow bracelet"
-            : "strictly preserving its exact original cap color and material opacity, clean unadorned original neck and body, exact original silhouette, crisp printed front label, readable typography, texture and true original colors from the reference image";
-          return `Dynamic flagship 3D commercial showcase film: suspended comfortably centered in the middle safe zone with generous open headroom above its top edge leaning diagonally toward the 11 o'clock upper-left corner (14-degree counter-clockwise mirror-opposite tilt to Scene 1), ${refItem} moves with vivid commercial energy — hovering smoothly in place while sweeping continuously through a wide dynamic 150-to-180-degree 3D orbital rotation showcasing its commanding front view, sculpted curved side contour and smooth clean rear silhouette before gliding dynamically back across front three-quarter (${frontPreserve3}) under clean soft even studio lighting with smooth rim reflections gliding along the side edges; simultaneously, a dynamic 3D cinema camera glides in an energetic curved orbit pulling back gradually in sync with the rotation while ${kineticAtm} surge continuously below and behind with rich 3D depth. ${fidelity} Continuous dynamic 30fps motion across both product and environment from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            : "strictly preserving its exact original cap color and material opacity, clean unadorned original neck and body, exact original silhouette, crisp printed front label, readable typography on the front side, clean smooth texture on the back side and true original colors from the reference image";
+          return `Dynamic flagship 3D commercial showcase film: suspended comfortably centered in the middle safe zone with generous open headroom above its top edge leaning diagonally toward the 11 o'clock upper-left corner (-14-degree counter-clockwise mirror-opposite tilt to Scene 1), ${refItem} moves with vivid commercial energy — hovering smoothly in place while ${orbitClause3} (${frontPreserve3}) under clean soft even studio lighting with smooth rim reflections gliding along the side edges; simultaneously, a dynamic 3D cinema camera glides in an energetic curved orbit around it while ${kineticAtm} surge continuously below and behind with rich 3D depth. ${fidelity} Continuous dynamic 30fps motion across both product and environment from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         const isClothing = cat === "women_fashion" || cat === "fashion";
@@ -10077,21 +10183,24 @@
         if (isGentleCat) {
           const gentleAtm = role === "product_showcase" ? showcaseAtm : heroAtm;
           const tiltSide = role === "product_showcase"
-            ? "leaning diagonally toward the 11 o'clock upper-left corner (14-degree counter-clockwise tilt)"
-            : "leaning diagonally toward the 1 o'clock upper-right corner (14-degree clockwise tilt)";
-          return `Vibrant luxury 3D commercial film: suspended comfortably centered in the middle safe zone at ~45% scale with generous open headroom above its top edge ${tiltSide}, ${refItem} comes vividly alive hovering smoothly with lively floating momentum while executing a wide fluid continuous 150-to-180-degree 3D orbital rotation sweeping smoothly across front-right three-quarter, crisp upright front view, curved side contour and smooth clean unprinted rear silhouette under clean soft even studio lighting (keeping its exact original cap color and opacity, clean unadorned body, printed front label and readable typography razor-sharp with gentle rim highlights gliding along the side contours); simultaneously, an agile 3D cinema camera performs an expressive curved push-in and gradual pull-back orbit around it as ${gentleAtm} flow dynamically behind. ${fidelity} Continuous lively 30fps motion across both product and background from frame 1 to the final frame, clean even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            ? "leaning diagonally toward the 11 o'clock upper-left corner (-14-degree counter-clockwise tilt)"
+            : "leaning diagonally toward the 1 o'clock upper-right corner (+14-degree clockwise tilt)";
+          return `Vibrant luxury 3D commercial film: suspended comfortably centered in the middle safe zone at ~45% scale with generous open headroom above its top edge ${tiltSide}, ${refItem} comes vividly alive hovering smoothly with lively floating momentum while executing a wide fluid 150-to-180-degree continuous 3D orbital rotation sweeping smoothly across front-right three-quarter, commanding straight front view, deep left side profile and clean smooth rear-quarter texture under clean soft even studio lighting (keeping its exact original cap color and opacity, clean unadorned body, printed front label and readable typography razor-sharp on the front side with gentle rim highlights gliding along the side contours); simultaneously, an agile 3D cinema camera performs an expressive curved orbit around it as ${gentleAtm} flow dynamically behind. ${fidelity} Continuous lively 30fps motion across both product and background from frame 1 to the final frame, clean even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
         if (role === "product_showcase") {
           const showcaseDetails = isWatchCat
             ? "strictly preserving its exact tall elongated rectangular case, crisp authentic dual-display dial numerals and analog hands over a deep obsidian-black dial, clean edges and pure empty open air inside the hollow bracelet"
-            : "strictly preserving its exact original cap color and material opacity, clean unadorned original neck and body, exact original silhouette, crisp printed front label, readable typography, surface texture and true colors from the reference image";
+            : "strictly preserving its exact original cap color and material opacity, clean unadorned original neck and body, exact original silhouette, crisp printed front label, readable typography on the front side, clean smooth back texture and true colors from the reference image";
           return `Dynamic flagship 3D showcase commercial film: suspended comfortably centered in the middle safe zone at ~45% scale with generous open headroom above its top edge in the exact architectural stage of the reference image, ${refItem} moves with vivid hero momentum — hovering smoothly in place with a sleek 8-degree tilt while sweeping continuously through a controlled 30-degree 3D arc between upright centered front view and a sculpted front-right three-quarter angle (${showcaseDetails}) under clean soft even studio lighting with gentle rim reflections gliding along the side contours; simultaneously, an energetic cinema camera glides in a curved orbit around it with consistent balanced lighting and ${showcaseAtm} billowing and flowing vividly behind. ${fidelity} Continuous vibrant 30fps motion across both product and environment from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
+        const orbitClause1 = isWatchCat
+          ? "sweeping continuously through a dynamic 45-degree side-to-side 3D pendulum orbit across front-right three-quarter, upright centered front view and opposite front-left three-quarter profiles"
+          : "executing a wide fluid 150-to-180-degree continuous 3D orbital rotation sweeping smoothly across front-right three-quarter, commanding centered front view, deep side profile and clean smooth rear-quarter texture";
         const sideDetails1 = isWatchCat
           ? "vividly showcasing its sculpted side depth and metallic links with pure empty open air inside the hollow bracelet while keeping its exact tall elongated case, clean bezel, crisp digital numerals, analog hands and deep obsidian-black dial razor-sharp and completely faithful throughout"
-          : "vividly showcasing its exact original cap color and material opacity, clean unadorned original neck and body, sculpted side depth and authentic materials while keeping every original front detail, printed label, readable typography, texture and true color razor-sharp and completely faithful throughout";
-        return `Dynamic flagship luxury 3D commercial film: suspended comfortably centered in the middle safe zone at ~45% scale with generous open headroom above its top edge in open atmospheric space, ${refItem} comes vividly alive from the very first frame through the final frame — hovering smoothly in place with graceful weightless poise, leaning diagonally toward the 1 o'clock upper-right corner (14-degree clockwise tilt) and sweeping continuously through a wide dynamic 150-to-180-degree 3D orbital rotation across front-right three-quarter, upright centered front view, curved side contour and smooth clean rear silhouette (${sideDetails1}) under clean soft even studio lighting with gentle rim reflections gliding along the side contours; simultaneously, an agile 3D cinema camera performs an energetic curved push-in and gradual pull-back orbit around it as ${heroAtm} surge continuously with strong 3D parallax behind. ${fidelity} Continuous dynamic 30fps motion across both product and environment from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          : "vividly showcasing its exact original cap color and material opacity, clean unadorned original neck and body, sculpted side depth and authentic materials while keeping every original front detail, printed label, readable typography on the front side, clean smooth texture on the back side and true colors razor-sharp and completely faithful throughout";
+        return `Dynamic flagship luxury 3D commercial film: suspended comfortably centered in the middle safe zone at ~45% scale with generous open headroom above its top edge in open atmospheric space, ${refItem} comes vividly alive from the very first frame through the final frame — hovering smoothly in place with graceful weightless poise, leaning diagonally toward the 1 o'clock upper-right corner (+14-degree clockwise tilt) and ${orbitClause1} (${sideDetails1}) under clean soft even studio lighting with gentle rim reflections gliding along the side contours; simultaneously, an agile 3D cinema camera performs an energetic curved orbit around it as ${heroAtm} surge continuously with strong 3D parallax behind. ${fidelity} Continuous dynamic 30fps motion across both product and environment from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
       }
 
       function buildMultiWorldScenePrompt(cutIdx, selectedModelBase, cat, prodDesc, macroHint, anglesCount, sceneRole = "") {
@@ -10106,14 +10215,14 @@
           const watchWearFidelity = "PRODUCT FIDELITY ON WRIST: Match the exact metallic finish, tall elongated rectangular watch case shape and matching metallic link bracelet from Reference Image 1 worn naturally on his left wrist tilted inward toward his eyes (camera sees the sleek sculpted case profile and metallic links clearly on his wrist). Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial lifestyle photograph, sharp focus, authentic natural colors.";
           return `${watchCheckShot} ${watchWearFidelity}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
         }
-        if (sceneRole === "person_after_result") {
-          const afterShot = getAfterResultScenePrompt(cat, prodDesc);
-          const afterProductLock = `AFTER-RESULT FACE & PRODUCT FIDELITY: Both the radiant Brazilian person in mirror-opposite profile facing left and the exact ${refItem} from Reference Image 1 appear clearly together in crisp medium close-up framing — highlighting visibly luminous smooth healthy skin, joyful confident expression, natural five-finger hand anatomy and true original colors, cap opacity, glass/body silhouette and printed front label of ${refItem} 100% faithful to Reference Image 1 under warm soft even daylight. Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial lifestyle photograph, sharp focus, authentic natural colors.`;
-          return `${afterShot} ${afterProductLock}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
+        if (sceneRole === "person_action_2") {
+          const afterShot = getLifestyleScenePrompt(cat, prodDesc, 2);
+          const afterLock = "HUMAN AFTER-RESULT FIDELITY: Preserve the exact same Brazilian person (identical face, hairstyle and natural features) photographed in a completely different bright sunlit luxury master suite in the OPPOSITE right-facing three-quarter profile, showing fresh luminous hydrated natural skin, bright expressive eyes and a warm confident smile through crystal-clear clean foreground air under clean soft even daylight. Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial beauty portrait photograph, sharp focus, authentic natural colors.";
+          return `${afterShot} ${afterLock}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
         }
         if (sceneRole === "person_action_1" || sceneRole === "person_action" || sceneRole === "person_reaction") {
           const humanShot = getLifestyleScenePrompt(cat, prodDesc, 1);
-          const humanProductLock = `HUMAN & HELD PRODUCT FIDELITY: Both the Brazilian person looking into the vanity mirror and the exact ${refItem} from Reference Image 1 appear clearly together in medium waist-up framing — keeping the person's face, mirror reflection, natural five-finger hands and clothing crisp and lifelike while preserving the exact original cap color and opacity, glass/body silhouette, authentic printed front label, readable typography and true colors of ${refItem} 100% faithful to Reference Image 1 under clean soft even ambient lighting. Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial lifestyle photograph, sharp focus, authentic natural colors.`;
+          const humanProductLock = `HUMAN & HELD PRODUCT FIDELITY: Both the Brazilian person and the single exact ${refItem} from Reference Image 1 appear clearly together in medium-close framing with crystal-clear clean foreground air around her face and clothing — keeping the person's face, clean even-toned natural skin, natural five-finger hands and clothing crisp and lifelike while holding ${refItem} close in the foreground so its exact original cap color and opacity, glass/body silhouette, authentic printed front label, readable typography and true colors stay large, razor-sharp and 100% faithful to Reference Image 1 under clean soft even ambient lighting. Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial lifestyle photograph, sharp focus, authentic natural colors.`;
           return `${humanShot} ${humanProductLock}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
         }
         const dualRefLock = anglesCount >= 2
@@ -10180,7 +10289,7 @@
       ];
 
       const SUPER_NEGATIVE =
-        "added cord, hanging tassel, extra gold string, extra ribbon, extra chain, translucent cap turning brown, blinding lens flare over product, bright white hotspot over label, washed out label, cropped top edge, cut off cap, morphing product, changing watch shape, rectangular turning round, rectangular turning square, squaring rectangular watch, square smartwatch, apple watch shape, red dial, yellow dial, invented dial colors, invented brand logo, fake text on product, garbled text, scrambled bezel lettering, gibberish microtext on bezel, distorted dial lettering, diagonal light streak, anamorphic flare, lens flare streak, magic light beam, glowing light explosion, lens flare burst, glowing watch dial, glowing screen, light rays shooting from product, crossed arms, hands grabbing wrist, second hand touching watch, tangled fingers, fused fingers, clenched claw hand, swapped wrist, watch on right wrist, frozen stare, stiff blank face, transparent plastic stand, clear C-stand, watch holder ring, floating camera mount, black clip, object on head, extra fingers, deformed hands, anime speed lines, radial motion lines, comic speed lines, white border streaks, harsh white glow halo, blinding white flash covering frame 1, static product, stopping rotation early, static background, black and white, monochrome, blurry, pixelation, color change, recolored product, watermark, studio light stand, camera rig";
+        "brown stain on cheek, brown smear on face, orange stain on skin, dark patch on cheek, dirty skin, bokeh spheres over face, floating circles in front of face, golden dots blocking face, tiny distorted label text, garbled bottle text, misspelled brand name, duplicated text on back of bottle, added cord, hanging tassel, extra gold string, extra ribbon, extra chain, translucent cap turning brown, blinding lens flare over product, bright white hotspot over label, washed out label, cropped top edge, cut off cap, morphing product, changing watch shape, rectangular turning round, rectangular turning square, squaring rectangular watch, square smartwatch, apple watch shape, red dial, yellow dial, invented dial colors, invented brand logo, fake text on product, garbled text, scrambled bezel lettering, gibberish microtext on bezel, distorted dial lettering, diagonal light streak, anamorphic flare, lens flare streak, magic light beam, glowing light explosion, lens flare burst, glowing watch dial, glowing screen, light rays shooting from product, crossed arms, hands grabbing wrist, second hand touching watch, tangled fingers, fused fingers, clenched claw hand, swapped wrist, watch on right wrist, frozen stare, stiff blank face, transparent plastic stand, clear C-stand, watch holder ring, floating camera mount, black clip, object on head, extra fingers, deformed hands, anime speed lines, radial motion lines, comic speed lines, white border streaks, harsh white glow halo, blinding white flash covering frame 1, static product, stopping rotation early, static background, black and white, monochrome, blurry, pixelation, color change, recolored product, watermark, studio light stand, camera rig";
 
       // -----------------------------------------------------------------------
       // G) INTERFACE UNIFICADA E LIMPA
@@ -10855,7 +10964,13 @@
               const catScene = detectRealProductCategory(prodRawScene, descRawScene);
               const isWatchWearCheckScene = !isStandaloneImg && catScene === "watch" && (sceneRole.startsWith("person_action") || sceneRole === "person_watch_check" || sceneRole === "person_reaction");
 
-              // Roteia cada papel de cena para seu perfil 3D EXCLUSIVO (sempre ancorado na Foto Real Original!)
+              const personRefUrl = String(payload.personRefImageUrl || "").trim();
+              delete payload.personRefImageUrl;
+              const isAfterBeautyPortrait = !isStandaloneImg && sceneRole === "person_action_2" && (catScene === "beauty" || detectProductCategory(prodRawScene || descRawScene) === "perfume");
+
+              // Roteia cada papel de cena para sua referência cirúrgica:
+              // - Clipe 4 (DEPOIS em beleza/perfumaria): usa a foto da Cena 2 para manter 100% a mesma personagem no perfil contrário sem espremer texto minúsculo!
+              // - Demais cenas: sempre ancorado na Foto Real Original [frontalRef] (zero cópia da cópia!)
               const roleAngleIdx = sceneRole === "product_hero"
                 ? 0
                 : sceneRole.startsWith("person_action")
@@ -10865,7 +10980,22 @@
                     : (cutIdx % 4);
               const rawAngles = getOrdered3Angles(roleAngleIdx);
               const angles = rawAngles.slice(0, 2);
-              if (angles.length > 0) {
+              if (isAfterBeautyPortrait) {
+                if (personRefUrl) {
+                  payload.referenceImages = [personRefUrl];
+                  payload.imageUrl = personRefUrl;
+                } else {
+                  delete payload.referenceImages;
+                  delete payload.imageUrl;
+                }
+                delete payload.imageBase64;
+                delete payload.image_base64;
+              } else if (sceneRole === "person_action_2" && personRefUrl && angles.length > 0) {
+                payload.referenceImages = [angles[0], personRefUrl];
+                payload.imageUrl = angles[0];
+                delete payload.imageBase64;
+                delete payload.image_base64;
+              } else if (angles.length > 0) {
                 payload.referenceImages = angles;
                 payload.imageUrl = angles[0];
                 delete payload.imageBase64;
@@ -10898,7 +11028,7 @@
               const macroRaw = String(document.getElementById("macroTarget")?.value || "").trim();
               const cat = detectRealProductCategory(prodRaw, descRaw);
               const nProf = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
-              const rawSceneRole = String(payload.sceneRole || (cutIdx === 1 ? "person_action_1" : (cutIdx === 2 ? "product_kinetic_2" : (cutIdx === 3 ? (cat === "watch" ? "product_showcase" : "person_after_result") : "product_hero"))));
+              const rawSceneRole = String(payload.sceneRole || (cutIdx === 1 ? "person_action_1" : (cutIdx === 2 ? "product_kinetic_2" : "product_hero")));
               const effectiveSceneRole = (cat === "watch" && rawSceneRole.startsWith("person_action")) ? "person_watch_check" : rawSceneRole;
               payload.sceneRole = effectiveSceneRole;
               payload.productCategory = cat;
@@ -11501,7 +11631,7 @@
       function refreshSummaryAndStepper() {
         const minDurSel = document.getElementById("minDuration");
         const sec = Number(minDurSel?.value || 10) || 10;
-        const cutsMap = { 10: 5, 15: 6, 20: 8, 30: 8 };
+        const cutsMap = { 10: 4, 15: 6, 20: 8, 30: 8 };
         const cuts = cutsMap[sec] || 4;
         const hasPhoto = Boolean(document.getElementById("thumbPreview")?.getAttribute("src"));
         const voiceOn = Boolean(document.getElementById("enableVideoVoiceover")?.checked);
