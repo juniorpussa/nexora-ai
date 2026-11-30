@@ -6716,14 +6716,14 @@
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 0.92, cutStyle: "kinetic_showcase" });
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.36, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 4 && targetSec >= 18) {
-          // 20s/30s (4 clipes de 6s = 8 cortes reais): A1 -> B1 -> C1 -> D1 -> B2 -> C2 -> D2 -> A_Hero_Front
+          // 20s/30s (4 clipes de 6s = 8 cortes reais em 4 mundos distintos): A1 -> B1 -> C1 -> D1 -> B2 -> C2 -> D_ReturnFront -> A_Hero_Front
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.36, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.0, sliceEnd: 0.42, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 0.96, cutStyle: "person_close" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 0.92, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.42, sliceEnd: 0.88, cutStyle: "hero_close" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.48, cutStyle: "person_walk" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.48, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.0, sliceEnd: 0.38, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.48, sliceEnd: 0.94, cutStyle: "person_close" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.48, sliceEnd: 0.86, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.38, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.36, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 2) {
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
@@ -8877,7 +8877,7 @@
       // -----------------------------------------------------------------------
       function getLifestyleScenePrompt(cat, prodDesc, variant = 1) {
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
-        const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic calm expression, natural five-finger hand, soft even ambient lighting, ONLY the single clean assembled product worn or held naturally with zero loose parts around it, rendered LARGE, crisp and 100% faithful to the reference photo preserving every real front detail, exact original silhouette, true proportions, textures and authentic colors";
+        const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic calm expression, natural five-finger hand, soft even ambient lighting, ONLY the single clean assembled product worn or held naturally with zero loose parts around it, rendered LARGE, crisp and 100% identical to Reference Image 1 preserving every authentic real-world detail, exact original silhouette, true aspect ratio, original surface colors, genuine markings and textures — STRICTLY ZERO invented LED colors, ZERO altered screens, ZERO color shifts and ZERO fabricated logos";
         const sameMaleHero = "charismatic 32-year-old Brazilian man with short dark hair, neatly trimmed short beard, wearing a sharp tailored dark charcoal blazer over a fitted black crew-neck shirt";
         const sameFemaleHero = "charismatic 28-year-old Brazilian woman with warm natural makeup and flowing dark-brown hair";
         const mapV1 = {
@@ -8885,7 +8885,7 @@
           toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE FRAME): Happy family scene at a bright sunlit living-room play table with one natural hand lifting and turning ${refItem} smoothly, colorful soft bokeh behind, ${cleanHumanGuard}.`,
           pet: `SCENE 2 — COZY LIVING ROOM (MEDIUM-CLOSE FRAME): Warm sunlit home living room where a smiling owner gently presents ${refItem} in foreground with bright morning window light behind, ${cleanHumanGuard}.`,
           vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM-CLOSE FRAME): ${sameMaleHero} standing comfortably in a sleek illuminated modern living room wearing ${refItem} with relaxed posture and glowing ambient bokeh behind, ${cleanHumanGuard}.`,
-          watch: `SCENE 2 — NATURAL EVENING AVENUE WALK (TIGHT CHEST-UP CLOSE-UP — FOREGROUND LEFT WRIST LARGE & 100% FAITHFUL DUAL-DISPLAY WATCH FACE): ${sameMaleHero}, framed tight from chest-up so his raised left forearm sits ~25% closer in the foreground making ${refItem} LARGE, commanding and razor-sharp on his left wrist — STRICTLY copying the exact tall elongated rectangular watch case AND every interior detail of the watch face from the reference image (crisp visible glowing digital time numerals on the left side + classic analog hands and markers on the right side over a dark black dial — STRICTLY NEVER a blank empty black smartwatch or turned-off Apple Watch screen!). Walking naturally at a calm everyday pace along an upscale illuminated evening city avenue with warm softly blurred street lights behind. His right arm hangs relaxed with his right hand tucked deep inside his blazer pocket far away from the watch (zero touching or adjusting with the other hand — the entire detailed watch face stays 100% unobstructed and open toward the lens) as he gazes calmly down toward his watch under soft even ambient street lighting, ${cleanHumanGuard}.`,
+          watch: `SCENE 2 — NATURAL EVENING AVENUE WALK (TIGHT CHEST-UP CLOSE-UP — FOREGROUND LEFT WRIST LARGE & 100% IDENTICAL TO REFERENCE PHOTO): ${sameMaleHero}, framed tight from chest-up so his raised left forearm sits ~25% closer in the foreground making ${refItem} LARGE, commanding and razor-sharp on his left wrist — STRICTLY copying 100% of the exact tall elongated rectangular watch case, metallic bracelet and exact original dial colors/details directly from Reference Image 1 (preserve the EXACT original neutral-white/pale digital numerals and classic hands/markers over the deep matte black dial exactly as shown in Reference Image 1 — STRICTLY NEVER invent red LED digits, blue neon glow, smartwatch UI, green LCD or blank empty black screen!). Walking naturally at a calm everyday pace along an upscale illuminated evening city avenue with warm softly blurred street lights behind. His right arm stays completely out of frame or resting deep inside his blazer pocket far away from his left wrist (STRICTLY ZERO right hand touching, holding or adjusting the watch or strap — the entire detailed watch face stays 100% unobstructed and open toward the lens) as he gazes calmly down toward his watch under soft even ambient street lighting, ${cleanHumanGuard}.`,
           sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally at a relaxed pace outdoors along a sunlit avenue wearing ${refItem}, calm confident gaze and warm city bokeh behind, ${cleanHumanGuard}.`,
           audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally through a modern city plaza wearing ${refItem}, relaxed posture with lively evening city bokeh behind, ${cleanHumanGuard}.`,
           footwear: `SCENE 2 — URBAN WALK (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person walking naturally at a steady confident pace across a sleek sunlit urban stone avenue wearing ${refItem}, lively city depth behind, ${cleanHumanGuard}.`,
@@ -8978,6 +8978,13 @@
         if (isGentleCat) {
           return `Silky 4-second luxury commercial turntable film: suspended gracefully mid-air at ~50% scale, ${refItem} performs one smooth continuous subtle 3D turntable rotation on its vertical axis across all 4 seconds — turning steadily from crisp front view into a sleek right-side 55-degree profile and gliding smoothly back through three-quarter front — while a steady 3D cinema camera orbits gently around it and luminous sunlit bokeh drifts smoothly behind. ${fidelity} Continuous silky 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
+        if (role === "product_showcase") {
+          const showcaseDetails = isWatchCat
+            ? "preserving its exact tall elongated rectangular case, crisp authentic dial numerals and analog hands over a deep obsidian-black dial, clean edges and pure empty open air inside the hollow bracelet"
+            : "preserving every authentic front detail, surface texture, genuine markings, silhouette and true colors from the reference image";
+          return `Silky flagship commercial 3D showcase film: suspended weightlessly and kept centered at ~50% scale in the exact architectural stage of the reference image, ${refItem} performs a smooth, continuous, controlled 45-degree 3D rotation on its vertical axis across the entire clip — gliding smoothly between its sculpted right three-quarter profile and upright centered front view while ${showcaseDetails} — as a steady cinema camera orbits gently around it with consistent balanced lighting, curling ambient mist and soft luminous depth parallax behind. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        }
+
         // Relógios, tênis, perfumes, eletrônicos, óculos, acessórios, universal -> GIRO SUTIL CONTROLADO NO CENTRO (0° FRENTE -> 50° PERFIL DIREITO • AR LIVRE DENTRO DA PULSEIRA • 100% FIEL)!
         const sideDetails1 = isWatchCat
           ? "revealing its sculpted side thickness, metallic links and side buttons with pure empty open air inside the hollow bracelet while keeping its tall elongated case, crisp digital numerals, analog hands and deep obsidian-black dial razor-sharp throughout"
@@ -8991,11 +8998,14 @@
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
         const isClothing = cat === "women_fashion" || cat === "fashion" || nicheId === "moda_feminina";
         const isWatchScene = cat === "watch";
+        const dualRefLock = anglesCount >= 2
+          ? "DUAL-REFERENCE STRICT FIDELITY RULE: Copy 100% of the exact physical product design, true colors, material finish, front face/dial/label/markings and exact original proportions STRICTLY from Reference Image 1 (the true product photo), adopting ONLY the 3D three-quarter side camera angle from Reference Image 2 (never invent new dial layouts, never add red/blue/green LEDs, never alter text or logos into gibberish, never morph the shape). "
+          : "SINGLE-REFERENCE STRICT FIDELITY RULE: Reproduce the exact physical product from Reference Image 1 with 100% pixel-faithful accuracy in colors, silhouette, proportions, front face/label/markings and materials (zero invented LED colors, zero altered screens, zero fabricated brand text or gibberish lettering). ";
         const watchSpecificLock = isWatchScene
-          ? "preserve exact tall elongated rectangular watch case, full detailed dual-display watch face with visible crisp digital numerals and classic analog hands over a deep obsidian-black anti-reflective dial (STRICTLY NEVER blank out the watch face into an empty solid-black smartwatch screen!), clean smooth bezel borders without garbled micro-text, and completely HOLLOW EMPTY OPEN AIR inside the bracelet loop (STRICTLY ZERO clear acrylic C-clip, ZERO transparent plastic holder, ZERO display stand inside the watch strap)"
-          : "preserve exact original silhouette, true aspect ratio, every authentic front texture, finish, surface detail and true-to-life colors directly from the reference photo (strictly ZERO transparent plastic stands, acrylic holders, camera clips, or invented brand logos)";
+          ? "preserve exact tall elongated rectangular watch case, exact original dial layout and authentic original numeral/hand colors from Reference Image 1 over a deep matte obsidian-black anti-reflective dial (STRICTLY NEVER turn into grey/green retro LCD, red/blue LED smartwatch, or blank empty screen!), keep bezel borders crisp without invented gibberish words, and keep completely HOLLOW EMPTY OPEN AIR inside the bracelet loop (STRICTLY ZERO clear acrylic C-clip, ZERO transparent plastic holder, ZERO display stand inside the watch strap)"
+          : "preserve exact original silhouette, true aspect ratio, every authentic front texture, finish, surface detail, genuine label/markings and true-to-life colors directly from Reference Image 1 (strictly ZERO transparent plastic stands, acrylic holders, camera clips, color shifts, or invented brand logos)";
         const refLock =
-          `PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to the reference photo (strictly clean air around the product, remove any stray loose pieces or floating debris) — ${watchSpecificLock}.`;
+          `${dualRefLock}PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to Reference Image 1 (strictly clean air around the product, remove any stray loose pieces or floating debris) — ${watchSpecificLock}.`;
         const isFloatingCut = !isClothing && (sceneRole === "product_hero" || sceneRole === "product_kinetic_2" || sceneRole === "product_showcase");
         const multiAngleNote = isFloatingCut
           ? "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~48% frame scale centered cleanly with generous open dark/ambient space all around, beneath, and completely empty open air inside any strap or loop (strictly honor the exact orientation and profile of the reference image provided for this cut!) while preserving 100% exact original front details, colors and materials. "
@@ -9085,7 +9095,9 @@
           ? kineticWorld2
           : (sceneRole === "person_action_1" || sceneRole === "person_action")
             ? lifeShot
-            : (sceneRole === "product_hero" ? worlds[0] : worlds[cutIdx % worlds.length]);
+            : sceneRole === "product_showcase"
+              ? (worlds[4] || worlds[0])
+              : (sceneRole === "product_hero" ? worlds[0] : worlds[cutIdx % worlds.length]);
         return `${worldDirective} ${multiAngleNote}${refLock}${macroClause} ${fullBleed}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
       }
 
@@ -9717,22 +9729,23 @@
         }
         const frontalRef = byKey.get("frontal") || resolveRef(kit[0]);
         if (!frontalRef) return [];
-        // KIT 6 ÂNGULOS 3D REAL — ENVIA 1 ÚNICO ÂNGULO PRIMÁRIO LIMPO POR CENA (SEM MISTURAR POSES CONFLITANTES!)
-        // Assim o Nano-Banana respeita 100% o perfil exato daquela cena sem puxar o ângulo errado de outro slot:
-        // 0 (product_hero / Cena 1): Slot 4 (top_down / frente limpa) -> base perfeita p/ giro 3D sutil mostrando todos os perfis
-        // 1 (person_action / Cena 2): Slot 4 (top_down / frente limpa) -> relógio/produto super nítido no pulso sem pecinhas soltas
-        // 2 (product_kinetic_2 / Cena 3): Slot 3 (left_60 / perfil oposto) -> força o produto a nascer virado para o OUTRO lado!
-        // 3 (product_showcase / Cena 4+): Slot 2 (right_45 / perfil direito)
-        const primaryOrderByRole = [
-          ["top_down", "frontal"],
-          ["top_down", "frontal"],
-          ["left_60", "right_45", "frontal"],
-          ["right_45", "left_60", "frontal"]
-        ];
-        const wantedList = primaryOrderByRole[cutNum % primaryOrderByRole.length];
-        for (const k of wantedList) {
-          const r = byKey.get(k);
-          if (r) return [r];
+        // BLINDAGEM DE FIDELIDADE REAL TIKTOK SHOP (QUALQUER PRODUTO • 10s, 15s, 20s e 30s):
+        // Slot 0 (frontal) é a FOTO REAL ORIGINAL recortada do usuário (ZERO degradação de cópia IA!).
+        // - Cena 1 (Hero) e Cena 2 (Pessoa/Uso Real): envia EXCLUSIVAMENTE a Foto Real Original [frontal] p/ fidelidade cirúrgica.
+        // - Cena 3 (Perfil Esquerdo) e Cena 4 (3º Universo 20s/30s): envia [Foto Real Original, Ângulo 3D Lateral]
+        //   para travar 100% os detalhes/cores/mostrador/rótulo da Foto #1 usando apenas a pose 3D lateral da Foto #2!
+        const roleSlot = cutNum % 4;
+        if (roleSlot === 0 || roleSlot === 1) {
+          return [frontalRef];
+        }
+        const sidePriority = roleSlot === 2
+          ? ["left_60", "right_45"]
+          : ["right_45", "left_60"];
+        for (const k of sidePriority) {
+          const sideRef = byKey.get(k);
+          if (sideRef && sideRef !== frontalRef) {
+            return [frontalRef, sideRef];
+          }
         }
         return [frontalRef];
       }
@@ -9794,7 +9807,7 @@
                     ? 2
                     : (cutIdx % 4);
               const rawAngles = getOrdered3Angles(roleAngleIdx);
-              const angles = rawAngles.slice(0, 1);
+              const angles = rawAngles.slice(0, 2);
               if (angles.length > 0) {
                 payload.referenceImages = angles;
                 payload.imageUrl = angles[0];
