@@ -958,7 +958,7 @@
             <path d="M27.5 16.5L34.5 22L27.5 27.5V16.5Z" fill="url(#nexoraGrad)" />
           </svg>
           <div class="brand-text">
-            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v29</span></div>
+            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v30</span></div>
             <div class="brand-sub">Estúdio Cinema IA para E-commerce &amp; TikTok Shop</div>
           </div>
         </div>
@@ -2529,6 +2529,19 @@
       const norm = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
       const firstWord = norm.split(/\s+/)[0] || "";
       const isPluralOculos = /\boculos\b/.test(norm);
+      const singularEndsInS = new Set([
+        "tenis", "lapis", "onibus", "virus", "bonus", "atlas", "cosmos", "status",
+        "chassis", "cais", "oasis", "praxis", "adidas", "asics", "crocs", "philips",
+        "stress", "fitness", "wellness", "wireless", "express", "gloss", "blush", "splash", "mousse"
+      ]);
+      const isPlural =
+        firstWord.length > 3 &&
+        firstWord.endsWith("s") &&
+        !singularEndsInS.has(firstWord) &&
+        !firstWord.endsWith("ss");
+      const baseSingular = isPlural
+        ? firstWord.replace(/oes$/, "ao").replace(/aes$/, "ao").replace(/eis$/, "el").replace(/s$/, "")
+        : firstWord;
       const femFirstWords = new Set([
         "bolsa", "carteira", "mochila", "camiseta", "camisa", "blusa", "regata", "jaqueta",
         "calca", "saia", "bermuda", "sandalia", "bota", "rasteirinha", "sapatilha", "pulseira",
@@ -2538,17 +2551,24 @@
         "armacao", "maleta", "caixa", "luminaria", "cama", "almofada", "toalha", "manta",
         "maquiagem", "agua", "colonia", "essencia", "fragrancia", "calcinha", "cueca", "meia", "luva"
       ]);
-      const isFem = !isPluralOculos && (femFirstWords.has(firstWord) || (firstWord.endsWith("a") && !["mapa", "sofa", "pijama", "sistema", "aroma", "clima", "dia", "cinema", "tema", "creme"].includes(firstWord)));
+      const isFem =
+        !isPluralOculos &&
+        (femFirstWords.has(firstWord) ||
+          femFirstWords.has(baseSingular) ||
+          ((baseSingular.endsWith("a") || (isPlural && firstWord.endsWith("as"))) &&
+            !["mapa", "sofa", "pijama", "sistema", "aroma", "clima", "dia", "cinema", "tema", "creme", "headphone"].includes(baseSingular)));
       return {
         name,
-        art: isFem ? "a" : "o",
-        dem: isFem ? "essa" : "esse",
-        demEste: isFem ? "esta" : "este",
-        poss: isFem ? "a sua" : "o seu",
-        pron: isFem ? "ela" : "ele",
-        prepDe: isFem ? "da" : "do",
-        prepEm: isFem ? "na" : "no",
-        prepCom: isFem ? "dessa" : "desse"
+        isFem,
+        isPlural,
+        art: isPlural ? (isFem ? "as" : "os") : (isFem ? "a" : "o"),
+        dem: isPlural ? (isFem ? "essas" : "esses") : (isFem ? "essa" : "esse"),
+        demEste: isPlural ? (isFem ? "estas" : "estes") : (isFem ? "esta" : "este"),
+        poss: isPlural ? (isFem ? "as suas" : "os seus") : (isFem ? "a sua" : "o seu"),
+        pron: isPlural ? (isFem ? "elas" : "eles") : (isFem ? "ela" : "ele"),
+        prepDe: isPlural ? (isFem ? "das" : "dos") : (isFem ? "da" : "do"),
+        prepEm: isPlural ? (isFem ? "nas" : "nos") : (isFem ? "na" : "no"),
+        prepCom: isPlural ? (isFem ? "dessas" : "desses") : (isFem ? "dessa" : "desse")
       };
     }
 
@@ -2594,7 +2614,7 @@
         proof: [
           (m) => `Quem calça ${m.dem} ${m.name} pela primeira vez não quer mais tirar do pé.`,
           (m) => `Fica sensacional em qualquer ângulo e aguenta firme o seu ritmo diário.`,
-          (m) => `Quando você sente o amortecimento, vê que ${m.dem} ${m.name} é outro nível.`
+          (m) => `Quando você sente o amortecimento, vê que ${m.dem} ${m.name} ${m.isPlural ? "são" : "é"} outro nível.`
         ]
       },
       perfume: {
@@ -2621,7 +2641,7 @@
         proof: [
           (m) => `Você coloca ${m.dem} ${m.name} no pulso e já sente o peso da qualidade real.`,
           (m) => `Valoriza o look inteiro na hora e rende elogios em qualquer ocasião.`,
-          (m) => `De perto, o brilho do vidro mostra por que ${m.dem} ${m.name} esgota rápido.`
+          (m) => `De perto, o brilho do vidro mostra por que ${m.dem} ${m.name} ${m.isPlural ? "esgotam" : "esgota"} rápido.`
         ]
       },
       supplement: {
@@ -2722,7 +2742,7 @@
       hooksDynamic: [
         (m) => `Para tudo e olha ${m.dem} ${m.name}!`,
         (m) => `Quem vê ${m.dem} ${m.name} de perto não acredita!`,
-        (m) => `É por isso que ${m.dem} ${m.name} esgota rápido!`,
+        (m) => `É por isso que ${m.dem} ${m.name} ${m.isPlural ? "esgotam" : "esgota"} rápido!`,
         (m) => `Impossível não reparar ${m.prepEm} ${m.name}!`,
         (m) => `Esquece o comum e olha ${m.dem} ${m.name}!`,
         (m) => `Olha o nível real ${m.prepCom} ${m.name}!`,
@@ -2735,9 +2755,9 @@
       ],
       bridges: [
         (m) => `Sabe o medo de comprar bonito na foto e se decepcionar? Com ${m.dem} ${m.name} é o oposto.`,
-        (m) => `Enquanto os comuns entregam o básico, ${m.dem} ${m.name} capricha em cada detalhe.`,
+        (m) => `Enquanto os comuns entregam o básico, ${m.dem} ${m.name} ${m.isPlural ? "capricham" : "capricha"} em cada detalhe.`,
         (m) => `De perto, dá para ver claramente o padrão superior em cada linha e acabamento.`,
-        (m) => `Perfeito para usar todo dia ou presentear: ${m.pron} entrega presença sem esforço.`
+        (m) => `Perfeito para usar todo dia ou presentear: ${m.pron} ${m.isPlural ? "entregam" : "entrega"} presença sem esforço.`
       ],
       ctasDynamic: [
         (m) => `Garanta ${m.poss} na sacolinha aqui embaixo!`,
@@ -6834,7 +6854,7 @@
 
         stage.innerHTML = `
           <div class="timer-badge" id="slaTimerBadge">⏱️ Tempo: 00:00 / Limite ${fmtClock(limitSec)}</div>
-          <div class="status-msg"><strong>Diretor Nível 10 v29 • ${totalUnique} Cortes 3D (${dna.id})</strong><br/>${selectedVidModel.name} • Fila Blindada (máx. 2 + 3 retries)</div>
+          <div class="status-msg"><strong>Diretor Nível 10 v30 • ${totalUnique} Cortes 3D (${dna.id})</strong><br/>${selectedVidModel.name} • Fila Blindada (máx. 2 + 3 retries)</div>
           <div class="status-log" id="pipeLog"></div>
           <div class="progress-bar-wrap"><div class="progress-bar-fill" id="pipeBar" style="width:8%"></div></div>
           <div class="clip-list" id="liveReadyLinks"></div>
@@ -7140,13 +7160,24 @@
         // MONTAGEM 100% VÍDEO REAL (2 CENAS HUMANAS DISTINTAS + ALTERNÂNCIA DE INCLINAÇÃO + AFASTAMENTO LENTO!)
         const assembledPlan = [];
         const hasTwoDistinctHumans = baseGenerated.length === 4 && baseGenerated[3]?.act?.role === "person_action_2";
+        const _techBuildTxt = `${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const isTechAudioVrBuild = !isWatchBuild && /\b(fone|fones|earbud|earphone|airpod|headphone|headset|bluetooth|tws|mouse|teclado|caixa\s*de\s*som|speaker|carregador|power\s*bank|camera|microfone|vr|realidade\s*virtual|console|gamer|gadget|eletronico)\b/i.test(_techBuildTxt);
         if (hasTwoDistinctHumans && targetSec <= 12) {
-          // 10s (4 clipes × 4s = 5 cortes: Produto +14° -> Humana 1 Espelho -> Produto -14° -> Humana 2 Depois -> Produto CTA recuo lento)
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.84, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.03, sliceEnd: 0.90, cutStyle: "person_mirror" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.84, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.03, sliceEnd: 0.90, cutStyle: "person_after" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.78, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+          if (isTechAudioVrBuild) {
+            // 10s Tech/Áudio/VR: 5 cortes 100% para frente (zero efeito reverso no encerramento CTA!)
+            assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "hero_open" });
+            assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.03, sliceEnd: 0.90, cutStyle: "person_mirror" });
+            assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.88, cutStyle: "kinetic_showcase" });
+            assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.03, sliceEnd: 0.90, cutStyle: "person_after" });
+            assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.52, sliceEnd: 0.98, cutStyle: "hero_close", reversedHero: false });
+          } else {
+            // 10s (4 clipes × 4s = 5 cortes: Produto +14° -> Humana 1 Espelho -> Produto -14° -> Humana 2 Depois -> Produto CTA recuo lento)
+            assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.84, cutStyle: "hero_open" });
+            assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.03, sliceEnd: 0.90, cutStyle: "person_mirror" });
+            assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.84, cutStyle: "kinetic_showcase" });
+            assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.03, sliceEnd: 0.90, cutStyle: "person_after" });
+            assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.78, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+          }
         } else if (hasTwoDistinctHumans && targetSec <= 16) {
           // 15s (4 clipes × 4s = 6 cortes: Produto +14° -> Humana 1 Espelho -> Produto -14° -> Humana 2 Depois -> Produto -14° recuo -> Produto +14° CTA recuo)
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.85, cutStyle: "hero_open" });
@@ -9056,7 +9087,7 @@
               `Impossível não se apaixonar ${meta.prepEm} ${prodName}!`,
               `Quer um visual de boutique sem esforço? Olha ${meta.dem} ${prodName}!`,
               `Quem veste ${meta.dem} ${prodName} uma vez não quer tirar!`,
-              `Olha como ${meta.dem} ${prodName} transforma o look na hora!`
+              `Olha como ${meta.dem} ${prodName} ${meta.isPlural ? "transformam" : "transforma"} o look na hora!`
             ],
             b10: [
               `Tecido leve, ${macroTxt}, toque sofisticado e elegância natural o dia todo.`,
@@ -9095,7 +9126,7 @@
             hooks: [
               `A diversão vai começar! Olha ${meta.dem} ${prodName}!`,
               `Para tudo e olha a alegria ${meta.prepCom} ${prodName}!`,
-              `Olha o presente inesquecível que é ${meta.dem} ${prodName}!`,
+              `Olha o presente inesquecível que ${meta.isPlural ? "são" : "é"} ${meta.dem} ${prodName}!`,
               `Quer tirar as crianças das telas? Olha ${meta.dem} ${prodName}!`,
               `Sucesso absoluto entre a garotada! Conheça ${meta.dem} ${prodName}!`,
               `Olha o nível de diversão ${meta.prepCom} ${prodName}!`
@@ -9224,7 +9255,7 @@
               `Para tudo e olha o brilho ${meta.prepCom} ${prodName}!`,
               `Quer presença de alta relojoaria? Olha ${meta.dem} ${prodName}!`,
               `Quem vê ${meta.dem} ${prodName} pergunta na hora onde comprou!`,
-              `É por isso que ${meta.dem} ${prodName} esgota tão rápido!`
+              `É por isso que ${meta.dem} ${prodName} ${meta.isPlural ? "esgotam" : "esgota"} tão rápido!`
             ],
             b10: [
               `Design marcante, ${macroTxt}, estilo refinado e brilho de luxo real.`,
@@ -9391,7 +9422,7 @@
               `É por isso que todos estão desejando ${meta.dem} ${prodName}!`,
               `Olha a presença luxuosa ${meta.prepCom} ${prodName}!`,
               `Quer deixar rastro por onde passa? Olha ${meta.dem} ${prodName}!`,
-              `Impossível não perguntar qual é ${meta.dem} ${prodName}!`,
+              `Impossível não perguntar ${meta.isPlural ? "quais são" : "qual é"} ${meta.dem} ${prodName}!`,
               `Perfumaria de alto impacto: conheça ${meta.dem} ${prodName}!`
             ],
             b10: [
@@ -9556,7 +9587,7 @@
           home: {
             hooks: [
               `Praticidade real todo dia! Olha ${meta.dem} ${prodName}!`,
-              `Para tudo e olha como ${meta.dem} ${prodName} facilita seu dia!`,
+              `Para tudo e olha como ${meta.dem} ${prodName} ${meta.isPlural ? "facilitam" : "facilita"} seu dia!`,
               `Olha a inteligência e qualidade ${meta.prepCom} ${prodName}!`,
               `Quer economizar tempo na rotina? Conheça ${meta.dem} ${prodName}!`,
               `Achado indispensável para sua casa! Olha ${meta.dem} ${prodName}!`,
@@ -9601,7 +9632,7 @@
               `Quem vê ${meta.dem} ${prodName} de perto não acredita!`,
               `Olha a presença e perfeição ${meta.prepCom} ${prodName}!`,
               `Esquece o comum e olha ${meta.dem} ${prodName}!`,
-              `É por isso que ${meta.dem} ${prodName} virou destaque absoluto!`,
+              `É por isso que ${meta.dem} ${prodName} ${meta.isPlural ? "viraram" : "virou"} destaque absoluto!`,
               `Quer qualidade de verdade? Olha ${meta.dem} ${prodName}!`
             ],
             b10: [
@@ -9903,7 +9934,7 @@
 
       window.__NEXORA_ROLL_UNIQUE_RUN__ = (runTag) => rollUniqueVisualBundle(runTag);
 
-      function getHeroWorldPool(nicheId, refItem, selectedModelBase, isWatchHero = false) {
+      function getHeroWorldPool(nicheId, refItem, selectedModelBase, isWatchHero = false, cat = "") {
         if (isWatchHero) {
           // Fluxo de Relógio (watch) preservado 100% intacto!
           return [
@@ -9976,7 +10007,18 @@
             { scene: `High-trust editorial home commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~46% scale ${diagRight} inside a sunlit Scandinavian kitchen-studio with warm wood depth and soft sparkling daylight bokeh far behind, upper-center safe zone.`, motionAtm: "warm Scandinavian daylight and soft sparkling bokeh far behind" }
           ];
         }
-        // Universal / Suplementos / Tênis / Óculos / Tech / Áudio / VR / Auto / Bolsas / Joias (6 universos blockbuster com inclinação diagonal superior direita!)
+        if (cat === "audio" || cat === "tech" || cat === "vr") {
+          const hwCore = `ONLY the main rigid electronic hardware centerpiece from Reference Image 1 (cleanly focused on the main unit and open charging case/earphones intact, keeping loose spare cables and detached spare tips completely out of frame)`;
+          return [
+            { scene: `Ultra-sharp vertical 9:16 flagship dry-studio tech commercial hero shot of ${hwCore} resting solidly in a sleek ${diagRight} on a dry matte carbon-slate architectural plinth inside a precision dark-graphite studio bathed in crisp neutral-white key light and refined warm-amber rim highlights far behind, keeping every original casing contour, earhook shape, digital readout and LED accent razor-sharp in the upper-center safe zone.`, motionAtm: "crisp dry studio light beams and refined metallic bokeh shimmering far behind" },
+            { scene: `Minimalist flagship keynote commercial hero shot of ${hwCore} positioned cleanly in a sleek ${diagRight} on a dry dark brushed-titanium architectural stage with clean overhead studio light bars softly blurred far behind and razor-crisp metallic edge highlights, upper-center safe zone.`, motionAtm: "gliding silver-white dry keynote studio reflections and subtle architectural bokeh far behind" },
+            { scene: `Precision acoustic-lab dark commercial hero shot of ${hwCore} positioned solidly in a sleek ${diagRight} on dry honed matte obsidian slate with clean architectural acoustic wall panels softly blurred far behind and balanced even commercial key light, upper-center safe zone.`, motionAtm: "clean architectural studio light beams and soft dark acoustic-gallery depth far behind" },
+            { scene: `High-tech smoked-glass showroom hero shot of ${hwCore} positioned cleanly in a sleek ${diagRight} on a dry dark smoked-glass monolith with crisp neutral front lighting and warm champagne-gold architectural bokeh far behind, upper-center safe zone.`, motionAtm: "crisp dry showroom specular reflections and warm architectural bokeh far behind" },
+            { scene: `Flagship dark-aluminum studio commercial hero shot of ${hwCore} positioned solidly in a sleek ${diagRight} on a dry anodized dark-gunmetal architectural pedestal sliced by subtle diagonal gallery light shafts far behind and clean soft even key lighting on the product, upper-center safe zone.`, motionAtm: "subtle diagonal gallery light shafts and clean dry dark-studio depth far behind" },
+            { scene: `Nocturnal minimalist loft-tech commercial hero shot of ${hwCore} positioned cleanly in a sleek ${diagRight} on a dry matte dark-stone studio table with refined evening city skyline bokeh softly blurred far behind and crisp even studio key light on the hardware, upper-center safe zone.`, motionAtm: "refined evening skyline bokeh spheres and clean dry studio reflections far behind" }
+          ];
+        }
+        // Universal / Suplementos / Tênis / Óculos / Auto / Bolsas / Joias (6 universos blockbuster com inclinação diagonal superior direita!)
         return [
           { scene: `Ultra-sharp vertical 9:16 blockbuster luxury commercial hero shot with ${refItem} LEVITATING CLEANLY IN MID-AIR at ~46% frame scale ${diagRight} (wide open dark atmospheric space all around and beneath it) floating above raw dark volcanic basalt stone with a warm golden solar eclipse corona far behind, delicate rising golden embers and balanced studio rim light, product crisp and sharp in the upper-center safe zone.`, motionAtm: "warm golden sparks rising continuously upward and soft solar eclipse rim light far behind" },
           { scene: `Monumental dark-architecture luxury commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~46% frame scale ${diagRight} high above wet dark honed basalt stone with slow golden-lit volumetric studio mist, subtle architectural light shafts and glowing micro-embers drifting far behind, centered cleanly in the upper-center safe zone.`, motionAtm: "slow golden-lit studio mist, architectural light shafts and drifting micro-embers far behind" },
@@ -10047,7 +10089,18 @@
             { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN NORDIC LUXURY SPA): ${refItem}${macroClause} levitating gracefully in mid-air at ~45% scale ${diagLeft} strictly faithful to Reference Image 1 inside a serene Scandinavian pale-oak and travertine luxury spa bathed in crisp natural skylight and gentle water reflections far behind, upper-center safe zone.`, motionAtm: "crisp Scandinavian spa skylight and gentle travertine water reflections far behind" }
           ];
         }
-        // Dark / Luxury / Universal / Perfume / Suplementos / Tech / Footwear / Sunglasses / Audio / VR -> 6 mundos cinéticos com inclinação diagonal superior esquerda!
+        if (cat === "audio" || cat === "tech" || cat === "vr") {
+          const hwKitDetail = "reproducing with pixel-faithful rigidity ONLY the main electronic hardware unit from Reference Image 1 (exact original casing contour, exact earhook or device geometry, crisp authentic digital readout and LED accent, authentic matte-gloss materials and true original colors, cleanly excluding loose spare cables and detached spare tips)";
+          return [
+            { scene: `SCENE 3 — SECOND CINEMATIC DRY-STUDIO TECH WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE ON CARBON SLATE): ${refItem}${macroClause} positioned solidly in a sleek ${diagLeft} on a dry matte carbon-fiber architectural stage inside a crisp dark flagship studio with clean silver-white directional rim lighting and refined warm architectural bokeh far behind, ${hwKitDetail}, upper-center safe zone.`, motionAtm: "crisp dry silver-white directional studio light beams and refined warm bokeh far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC DRY-STUDIO TECH WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE ON BRUSHED TITANIUM): ${refItem}${macroClause} positioned solidly in a sleek ${diagLeft} on a dry brushed dark-titanium monolith with clean vertical architectural light columns softly blurred far behind and balanced even studio key light, ${hwKitDetail}, upper-center safe zone.`, motionAtm: "clean vertical architectural light panels and gliding dry metallic reflections far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC DRY-STUDIO TECH WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE ON SMOKED GLASS): ${refItem}${macroClause} positioned solidly in a sleek ${diagLeft} on a dry dark smoked-glass keynote plinth with crisp even overhead commercial lighting and subtle cool-warm studio depth bokeh far behind, ${hwKitDetail}, upper-center safe zone.`, motionAtm: "clean keynote studio light reflections and subtle cool-warm architectural depth far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC DRY-STUDIO TECH WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN CHARCOAL GALLERY): ${refItem}${macroClause} positioned solidly in a sleek ${diagLeft} on a dry sculpted charcoal-stone architectural block bathed in diagonal dry gallery sunbeams and refined dark-studio bokeh far behind, ${hwKitDetail}, upper-center safe zone.`, motionAtm: "diagonal dry gallery light beams and crisp architectural shadows far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC DRY-STUDIO TECH WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN ACOUSTIC STUDIO): ${refItem}${macroClause} positioned solidly in a sleek ${diagLeft} on a dry matte dark-walnut and anodized-aluminum console with warm minimalist studio depth far behind and clean soft even key lighting, ${hwKitDetail}, upper-center safe zone.`, motionAtm: "warm minimalist studio light beams and soft architectural bokeh far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC DRY-STUDIO TECH WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN KEYNOTE LOFT): ${refItem}${macroClause} positioned solidly in a sleek ${diagLeft} on a dry minimalist gunmetal display plinth with refined twilight architectural glass reflections far behind and balanced studio lighting, ${hwKitDetail}, upper-center safe zone.`, motionAtm: "refined twilight glass reflections and clean dry studio highlights far behind" }
+          ];
+        }
+        // Dark / Luxury / Universal / Perfume / Suplementos / Footwear / Sunglasses -> 6 mundos cinéticos com inclinação diagonal superior esquerda!
         return [
           { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~46% frame scale (ample open dark air all around it), ${diagLeft} so the entire authentic front face stays commanding, crystal-clear and 100% faithful to Reference Image 1 while subtly revealing realistic side depth, ${watchWaterDetail}, suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh far behind.`, motionAtm: "concentric golden water ripples, delicate rising droplets and warm dark-mirror bokeh far behind" },
           { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE OVER WET VOLCANIC SLATE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~46% frame scale ${diagLeft} strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above rain-slicked dark basalt stone with slow-motion glistening micro-droplets rising upward and crisp golden-silver rim reflections far behind.`, motionAtm: "slow-motion glistening micro-droplets rising upward and crisp golden-silver reflections far behind" },
@@ -10093,9 +10146,9 @@
             fashion: `SCENE 4 — AFTER-RESULT EDITORIAL CONFIDENCE IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${maleHero} from Reference Image 1 now photographed along ${sunLoc2.scene} wearing the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile with a confident warm smile, ${afterBaseGuard}.`,
             sunglasses: `SCENE 4 — AFTER-RESULT LIFESTYLE IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${maleHero} from Reference Image 1 now photographed along ${sunLoc2.scene} wearing the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile smiling confidently in bright natural sunlight, ${afterBaseGuard}.`,
             footwear: `SCENE 4 — AFTER-RESULT STRIDE IN OPPOSITE PROFILE (MEDIUM FRAME): The exact same stylish person from Reference Image 1 now photographed along ${sunLoc2.scene} wearing the exact product from Reference Image 2, posed in the OPPOSITE right-facing angle with energetic confident stride, ${afterBaseGuard}.`,
-            audio: `SCENE 4 — AFTER-RESULT ENJOYMENT IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${maleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} wearing the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile smiling happily enjoying crystal-clear sound, ${afterBaseGuard}.`,
-            vr: `SCENE 4 — AFTER-RESULT IMMERSION IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${maleHero} from Reference Image 1 now photographed ${deskLoc2.scene} with the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile smiling with amazed excitement, ${afterBaseGuard}.`,
-            tech: `SCENE 4 — AFTER-RESULT SATISFACTION IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${maleHero} from Reference Image 1 now photographed ${deskLoc2.scene} with the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile with a confident satisfied smile, ${afterBaseGuard}.`,
+            audio: `SCENE 4 — AFTER-RESULT AUDIO ENJOYMENT IN OPPOSITE PROFILE (MEDIUM-CLOSE FACE & EAR FOCUSED FRAME — HANDS FREE): The exact same ${maleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} (a completely different bright upscale suite from Scene 2), posed in the OPPOSITE right-facing three-quarter profile with relaxed empty hands at his sides, wearing ONLY the exact wireless earphone from Reference Image 2 fitted cleanly on his visible right ear — strictly preserving its exact original earhook curving behind the ear, exact body silhouette, color and luminous ring accent from Reference Image 2 — smiling warmly enjoying crystal-clear sound in bright natural daylight, ${afterBaseGuard}.`,
+            vr: `SCENE 4 — AFTER-RESULT IMMERSION IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${maleHero} from Reference Image 1 now photographed ${deskLoc2.scene} wearing or resting ONLY the exact main VR headset from Reference Image 2 cleanly with zero loose cables, posed in the OPPOSITE right-facing three-quarter profile smiling with amazed excitement, ${afterBaseGuard}.`,
+            tech: `SCENE 4 — AFTER-RESULT TECH SATISFACTION IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${maleHero} from Reference Image 1 now photographed ${deskLoc2.scene} (a completely different bright modern workspace from Scene 2) with ONLY the exact main rigid electronic device from Reference Image 2 cleanly visible on the uncluttered desk or held naturally in one hand (excluding loose spare cables and accessories), posed in the OPPOSITE right-facing three-quarter profile with a confident satisfied smile, ${afterBaseGuard}.`,
             home: `SCENE 4 — AFTER-RESULT DELIGHT IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} with the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile smiling warmly admiring the clean positive result, ${afterBaseGuard}.`,
             toys: `SCENE 4 — AFTER-RESULT JOY IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} with the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile with a bright joyful smile, ${afterBaseGuard}.`,
             pet: `SCENE 4 — AFTER-RESULT WARMTH IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} with the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile with a warm happy smile, ${afterBaseGuard}.`,
@@ -10111,10 +10164,10 @@
           vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM-CLOSE LEFT-FACING FRAME): ${maleHero} standing comfortably in a sleek illuminated modern lounge wearing ${refItem} with relaxed posture and clean ambient depth far behind, ${cleanHumanGuard}.`,
           watch: `SCENE 2 — DYNAMIC EVENING WALK CHECKING THE WATCH ON WRIST (MEDIUM WAIST-UP THREE-QUARTER LIFESTYLE SHOT — UNOBSTRUCTED WATCH ON LEFT WRIST): ${maleHero}, framed from mid-torso/waist up in active natural mid-stride walking along ${eveLoc.scene}. Only his left forearm is raised naturally in front of his lower chest as he checks the time on ${refItem} worn cleanly and completely unobstructed on his left wrist — reproducing the exact tall elongated rectangular metallic case silhouette, clean bezel borders and matching metallic link bracelet strictly from Reference Image 1 in a sleek natural side-three-quarter angle tilted gently inward toward his own eyes. His right arm and right hand remain completely relaxed down at his right side swinging naturally with his stride (open clear space around his left wrist), calm confident gaze focused down at his watch with a subtle approving smile. Photorealistic luxury commercial cinematography, natural human five-finger anatomy, 50mm f/1.8 shallow bokeh, soft even evening ambient lighting.`,
           sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE LEFT-FACING FRAME): ${maleHero} walking naturally at a relaxed pace outdoors along ${sunLoc.scene} wearing ${refItem}, calm confident gaze and warm daylight depth far behind, ${cleanHumanGuard}.`,
-          audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE LEFT-FACING FRAME): ${maleHero} walking naturally along ${eveLoc.scene} wearing ${refItem}, relaxed posture with lively evening city depth far behind, ${cleanHumanGuard}.`,
+          audio: `SCENE 2 — URBAN WALKING AUDIO LIFESTYLE (MEDIUM-CLOSE LEFT-FACING THREE-QUARTER FRAME — WEARING EARPHONE ON EAR, HANDS COMPLETELY FREE): ${maleHero} walking naturally at a relaxed pace along ${eveLoc.scene}, arms relaxed and hands completely empty at his sides, wearing ONLY the exact wireless earphone from Reference Image 1 fitted cleanly on his visible left ear — strictly reproducing its exact original earhook curving over and behind the ear, exact body contour, color and luminous indicator ring from Reference Image 1 (leaving the charging case, USB cable and spare eartips completely out of the shot) — calm confident smile enjoying music with lively evening city bokeh far behind, ${cleanHumanGuard}.`,
           footwear: `SCENE 2 — URBAN WALK (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person walking naturally at a steady confident pace along ${sunLoc.scene} wearing ${refItem}, lively architectural depth far behind, ${cleanHumanGuard}.`,
           beauty: `SCENE 2 — SOPHISTICATED BEDROOM MIRROR SKINCARE APPLICATION (MEDIUM-CLOSE LEFT-FACING THREE-QUARTER FRAME): ${femaleHero} standing ${vanityLoc.scene} in a left-facing three-quarter angle looking gracefully into a large illuminated bedroom vanity mirror on the left side of the frame; she touches her clean even-toned natural cheek lightly with the clean fingertips of her right hand showing a subtle crystal-clear 100% colorless watery translucent dewy sheen on healthy natural skin, while her left hand holds the exact ${refItem} prominently in the close foreground near the camera with its authentic printed front label, readable typography and original cap color large, razor-sharp and evenly lit directly toward the camera, crystal-clear clean foreground air around her face and clothing with warm bedroom architecture in soft shallow depth far behind, ${cleanHumanGuard}.`,
-          tech: `SCENE 2 — MODERN PRO DESK (MEDIUM-CLOSE LEFT-FACING FRAME): ${maleHero} ${deskLoc.scene} holding and turning the single ${refItem} naturally in one hand, ${cleanHumanGuard}.`,
+          tech: `SCENE 2 — MODERN PRO DESK TECH SHOWCASE (MEDIUM-CLOSE LEFT-FACING THREE-QUARTER FRAME): ${maleHero} ${deskLoc.scene} naturally using or gently holding ONLY the single rigid main electronic device from Reference Image 1 cleanly in one natural five-finger hand above a clean uncluttered desk (leaving loose cables and detached spare accessories completely out of frame), keeping its exact original casing shape, buttons, display and finish razor-sharp, ${cleanHumanGuard}.`,
           fashion: `SCENE 2 — URBAN STREET WALK (MEDIUM-CLOSE LEFT-FACING FRAME): ${maleHero} walking naturally at an everyday relaxed pace along ${sunLoc.scene} wearing ${refItem}, lifelike fabric drape and warm daylight far behind, ${cleanHumanGuard}.`,
           home: `SCENE 2 — BRIGHT SUNLIT KITCHEN (MEDIUM-CLOSE LEFT-FACING FRAME): ${femaleHero} in a bright sunlit modern kitchen above a clear clean countertop smoothly lifting and presenting the single ${refItem} at a natural pace, ${cleanHumanGuard}.`,
           universal: `SCENE 2 — MODERN LIFESTYLE WALK (MEDIUM-CLOSE LEFT-FACING FRAME): ${maleHero} walking naturally at a calm pace along ${sunLoc.scene} holding the single ${refItem} prominently in one hand, ${cleanHumanGuard}.`
@@ -10136,9 +10189,16 @@
         const nicheId = nProf ? nProf.id : "universal";
         const refItem = "the exact product from the reference image";
         const isWatchCat = cat === "watch";
+        const isAudioCat = cat === "audio";
+        const isTechHardwareCat = cat === "audio" || cat === "tech" || cat === "vr";
+        const isBottleCat = cat === "beauty" || nicheId === "beleza" || nicheId === "perfumes" || nicheId === "suplementos";
         const watchFaceClause = isWatchCat
           ? "exact original tall elongated rectangular case, full authentic dual-display watch face with crisp visible digital numerals and classic analog hands over a deep obsidian-black dial, clean smooth bezel edges, and pure empty open air inside the closed metallic bracelet"
-          : "exact original silhouette, exact original cap color and material opacity, clean unadorned original neck and body, single crisp authentic printed front label, sharp readable front typography, true textures and exact proportions";
+          : isTechHardwareCat
+            ? "exact original rigid electronic hardware silhouette, exact original casing geometry, original earhook or body contour, crisp original LED indicator and digital display readout, authentic matte-gloss surfaces and exact proportions"
+            : isBottleCat
+              ? "exact original silhouette, exact original cap color and material opacity, clean unadorned original neck and body, single crisp authentic printed front label, sharp readable front typography, true textures and exact proportions"
+              : "exact original silhouette, authentic surface textures, crisp original front details and exact proportions";
         const fidelity = `Keep ONLY the single clean assembled product from the reference image comfortably centered inside the safe middle frame with generous open headroom above its top edge and clear space below, preserving its ${watchFaceClause} and true original colors completely faithful, unbleached and razor-sharp under clean soft even studio lighting in every frame.`;
 
         const eveLoc = EVENING_WALK_LOCATIONS[bundle.locIdx % EVENING_WALK_LOCATIONS.length];
@@ -10146,7 +10206,7 @@
         const vanityLoc = BEAUTY_VANITY_LOCATIONS[bundle.locIdx % BEAUTY_VANITY_LOCATIONS.length];
         const afterSuiteLoc = BEAUTY_AFTER_SUITE_LOCATIONS[(bundle.locIdx + 3) % BEAUTY_AFTER_SUITE_LOCATIONS.length];
         const deskLoc = DESK_TECH_LOCATIONS[bundle.locIdx % DESK_TECH_LOCATIONS.length];
-        const heroPool = getHeroWorldPool(nicheId, refItem, "", isWatchCat);
+        const heroPool = getHeroWorldPool(nicheId, refItem, "", isWatchCat, cat);
         const kineticPool = getKineticWorldPool(cat, "", "", nicheId);
         const heroAtm = (heroPool[bundle.heroIdx % heroPool.length] || heroPool[0]).motionAtm;
         const showcaseAtm = (heroPool[bundle.showcaseIdx % heroPool.length] || heroPool[0]).motionAtm;
@@ -10162,6 +10222,9 @@
           if (isBeautyOrPerf) {
             return `${singleTakeLock} Radiant real-time AFTER-result beauty commercial film inside the bright sunlit luxury master suite: posed in the opposite right-facing three-quarter profile turned gracefully toward the bright sunlit suite window, the exact same Brazilian woman turns her head gently with a warm joyful confident smile and bright expressive eyes, resting her clean fingertips delicately near her collarbone and showcasing fresh hydrated luminous even-toned natural skin; simultaneously, an agile cinema camera performs a silky smooth slow zoom-in closer toward her radiant face through crystal-clear clean foreground air while ${afterSuiteLoc.motion} glow softly in shallow f/2.0 optical depth far behind under clean soft even daylight. Continuous lively 30fps human expression and smooth zoom motion from frame 1 to the final frame, clean soft even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
+          if (isAudioCat) {
+            return `${singleTakeLock} Radiant real-time AFTER-result audio lifestyle commercial film in the opposite right-facing three-quarter profile inside the bright upscale suite setting: maintaining the exact same Brazilian person, identical face, hairstyle and outfit from the reference image with relaxed empty arms down at their sides, wearing the exact wireless earphone from the reference image fitted cleanly on their visible ear with its exact original earhook contour, body shape, color and luminous ring accent completely intact, they turn gently toward the sunlit window with a warm confident smile and subtle relaxed head rhythm enjoying crystal-clear sound while an agile cinema camera glides smoothly closer in a gentle push-in toward their face and ear through crystal-clear clean foreground air with ${afterSuiteLoc.motion} in shallow optical depth far behind under clean soft even daylight. Continuous lively 30fps motion from frame 1 to the final frame, clean soft even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          }
           return `${singleTakeLock} Radiant real-time AFTER-result lifestyle commercial film in the opposite right-facing three-quarter profile inside the bright upscale suite setting: maintaining the exact same Brazilian person, identical face, hairstyle and outfit from the reference image, they turn gently toward the sunlit window with a confident warm radiant smile and relaxed lively posture celebrating the positive result while an agile cinema camera glides smoothly closer in a gentle push-in zoom toward their face through crystal-clear clean foreground air around face and shoulders with ${afterSuiteLoc.motion} in shallow optical depth far behind under clean soft even daylight. Continuous lively 30fps motion from frame 1 to the final frame, clean soft even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
@@ -10174,8 +10237,8 @@
             sunglasses: `Lively real-time lifestyle tracking film: the stylish person walks briskly outdoors wearing ${refItem}, smoothly turning their head and shoulders from left three-quarter through front to right three-quarter so crisp natural daylight glides cleanly across the frame while an agile cinema camera glides in a curved arc alongside through crystal-clear clean foreground air and ${sunLoc.motion} stream far behind.`,
             beauty: `Lively real-time luxury bedroom-mirror skincare commercial film: angled gracefully toward the illuminated bedroom vanity mirror on the left side of the frame, the radiant Brazilian woman glides the clean fingertips of her right hand lightly along her clean even-toned natural cheek showing a subtle crystal-clear 100% colorless watery translucent dewy glow on healthy natural skin while smiling warmly at her mirror reflection, keeping ${refItem} held close and steady in the foreground in her left hand with its single authentic printed front label, readable typography and original cap color large, razor-sharp and evenly lit directly toward the camera; simultaneously, an agile cinema camera glides smoothly closer in a gentle curved push-in through crystal-clear clean foreground air while ${vanityLoc.motion} remain in soft f/2.0 optical depth far behind under clean soft even daylight.`,
             vr: `Lively real-time tech lifestyle film: the stylish creator actively turns their head and shoulders from left three-quarter through front to right three-quarter with expressive energy in the illuminated modern lounge wearing ${refItem} while an agile cinema camera arcs dynamically around them through crystal-clear clean foreground air.`,
-            audio: `Lively real-time creator lifestyle tracking film: the stylish creator walks briskly with natural rhythm wearing ${refItem}, turning smoothly across three-quarter angles as an active cinema camera tracks ahead in a curved arc through crystal-clear clean foreground air and ${eveLoc.motion} stream far behind.`,
-            tech: `Dynamic real-time hands-on commercial film: the creator actively lifts, tilts and smoothly turns ${refItem} across crisp front and controlled front-lateral side angles in one hand above the clear modern desk under clean even studio lighting while an agile cinema camera glides smoothly closer through crystal-clear clean foreground air and ${deskLoc.motion} glow steadily far behind.`,
+            audio: `Lively real-time urban audio lifestyle tracking film: the stylish Brazilian person walks briskly with natural relaxed arms swinging freely at their sides wearing the exact wireless earphone from the reference image fitted cleanly on their visible ear with its exact original earhook contour, body shape, color and luminous ring accent completely intact, turning their head gently with a confident smile enjoying music as an active cinema camera glides smoothly in a curved arc alongside through crystal-clear clean foreground air while ${eveLoc.motion} stream steadily far behind.`,
+            tech: `Dynamic real-time hands-on tech commercial film: the creator smoothly holds and gently tilts ONLY the rigid main electronic device from the reference image in one natural hand above the clean modern desk under crisp even studio lighting preserving its exact casing shape, buttons and original display completely solid while an agile cinema camera glides smoothly closer through crystal-clear clean foreground air and ${deskLoc.motion} glow steadily far behind.`,
             toys: `Vibrant real-time joyful commercial film: the smiling creator actively lifts, tilts and playfully turns ${refItem} across bright front and side angles above the sunlit play table with lively hand motion under even daylight while the camera glides smoothly closer through crystal-clear clean foreground air and colorful depth sparkles dynamically far behind.`,
             pet: `Heartwarming lively real-time commercial film: the smiling owner actively presents and smoothly tilts ${refItem} across inviting front and angled views in warm even morning daylight while the camera performs a smooth curved push-in through crystal-clear clean foreground air.`,
             home: `Lively real-time practical commercial film: the person moves smoothly above the clear sunlit kitchen counter actively lifting, tilting and turning ${refItem} across front and side angles under clean even natural daylight while the camera glides in a dynamic horizontal arc through crystal-clear clean foreground air.`,
@@ -10191,6 +10254,9 @@
         if (role === "product_kinetic_2") {
           const isClothing = cat === "women_fashion" || cat === "fashion";
           const isGentleCat = cat === "toys" || cat === "pet" || cat === "home" || cat === "beauty" || (nProf && nProf.pacing === "gentle");
+          if (isTechHardwareCat) {
+            return `Dynamic flagship dry-studio 3D tech commercial film: positioned solidly centered in the middle safe zone with generous open headroom above its top edge angled diagonally toward the upper-left corner in a balanced mirror-opposite pose on a dry sleek architectural studio stage, the exact main electronic hardware unit from the reference image stays structurally solid and completely rigid in its exact original casing geometry, original earhook or body contour, crisp digital readout and luminous indicator accent while an agile 3D cinema camera sweeps smoothly in a wide fluid front-lateral orbital arc from the left three-quarter view across the commanding crystal-clear straight front view to the right three-quarter view under clean soft even dry studio lighting with crisp metallic specular reflections gliding along the sculpted edges as ${kineticAtm} shimmer smoothly far behind. ${fidelity} Continuous lively 30fps camera and specular light motion from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          }
           if (isClothing) {
             return `Dynamic luxury fashion commercial film: starting on the opposite front-left three-quarter angle of ${refItem} angled gracefully toward the upper-left, an agile cinema camera sweeps smoothly in a lively curved 3D push-in arc across full front view while a vivid breeze ripples and lifts the fabric continuously and ${kineticAtm} surge across the background. ${fidelity} Continuous vibrant 30fps motion across both garment and environment from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
@@ -10209,6 +10275,13 @@
         const isClothing = cat === "women_fashion" || cat === "fashion";
         const isGentleCat = cat === "toys" || cat === "pet" || cat === "home" || cat === "beauty" || (nProf && nProf.pacing === "gentle");
 
+        if (isTechHardwareCat) {
+          const techAtm = role === "product_showcase" ? showcaseAtm : heroAtm;
+          const techTilt = role === "product_showcase"
+            ? "angled diagonally toward the upper-left corner in a balanced mirror-opposite pose"
+            : "angled diagonally toward the upper-right corner in a dynamic flagship pose";
+          return `Dynamic flagship dry-studio 3D tech commercial film: positioned solidly centered in the middle safe zone with generous open headroom above its top edge ${techTilt} on a dry sleek architectural studio stage, the exact main electronic hardware unit from the reference image stays structurally solid and completely rigid in its exact original casing geometry, original earhook or body contour, crisp digital readout and luminous indicator accent while an agile 3D cinema camera sweeps smoothly in a wide fluid front-lateral orbital arc from the left three-quarter view across the commanding crystal-clear straight front view to the right three-quarter view under clean soft even dry studio lighting with crisp metallic specular reflections gliding smoothly along the sculpted edges as ${techAtm} shimmer smoothly far behind. ${fidelity} Continuous lively 30fps camera and specular light motion from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        }
         if (isClothing) {
           return `Dynamic editorial commercial product film: an agile cinema camera sweeps continuously in a lively curved 3D push-in orbit around ${refItem} across front and gentle three-quarter profiles while an expressive breeze creates vivid continuous fabric waves and ${heroAtm} stream steadily behind. ${fidelity} Continuous vibrant 30fps motion across both garment and background, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
@@ -10261,9 +10334,18 @@
             : "HUMAN & PRODUCT AFTER-RESULT FIDELITY: Preserve the exact same Brazilian person strictly from Reference Image 1 (identical face, hairstyle, skin tone and clothing) now photographed in a completely different bright upscale location in the OPPOSITE right-facing three-quarter profile enjoying the exact product from Reference Image 2, with a warm confident smile through crystal-clear clean foreground air around face and shoulders under clean soft even daylight. Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial lifestyle photograph, sharp focus, authentic natural colors.";
           return `${afterShot} ${afterLock}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
         }
+        const isAudioScene = cat === "audio";
+        const isTechHardwareScene = cat === "audio" || cat === "tech" || cat === "vr";
+        const isBottleScene = cat === "beauty" || nicheId === "beleza" || nicheId === "perfumes" || nicheId === "suplementos";
         if (sceneRole === "person_action_1" || sceneRole === "person_action" || sceneRole === "person_reaction") {
           const humanShot = getLifestyleScenePrompt(cat, prodDesc, 1);
-          const humanProductLock = `HUMAN & HELD PRODUCT FIDELITY: Both the Brazilian person and the single exact ${refItem} from Reference Image 1 appear clearly together in medium-close framing with crystal-clear clean foreground air around their face, shoulders and clothing — keeping the person's face, clean even-toned natural skin, natural five-finger hands and clothing crisp and lifelike while presenting ${refItem} close in the foreground so its exact original cap color and opacity, body silhouette, single authentic printed front label, readable typography and true colors stay large, razor-sharp and 100% faithful to Reference Image 1 under clean soft even ambient lighting. Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial lifestyle photograph, sharp focus, authentic natural colors.`;
+          const humanProductLock = isAudioScene
+            ? "HUMAN & WORN EARPHONE FIDELITY: The Brazilian person walks naturally with hands completely free and empty at their sides, wearing ONLY the exact wireless earphone unit from Reference Image 1 fitted cleanly on their visible ear — strictly matching its exact original earhook curving behind the ear, exact body contour, color and luminous ring accent from Reference Image 1 (keeping the charging case, USB cable and spare eartips completely out of frame) — with crystal-clear clean foreground air around their face, ear and shoulders under clean soft even ambient lighting. Vertical 9:16 edge-to-edge full-bleed flagship commercial lifestyle photograph, sharp focus, authentic natural colors."
+            : isTechHardwareScene
+              ? `HUMAN & MAIN ELECTRONIC DEVICE FIDELITY: Both the Brazilian person and ONLY the clean assembled main electronic hardware unit from Reference Image 1 appear clearly together in medium-close framing with crystal-clear clean foreground air around their face, shoulders and hands (excluding loose spare cables and detached small accessories) — keeping the exact device casing geometry, original buttons, original display and true colors razor-sharp and 100% faithful to Reference Image 1 under clean soft even studio lighting. Vertical 9:16 edge-to-edge full-bleed flagship commercial lifestyle photograph, sharp focus, authentic natural colors.`
+              : isBottleScene
+                ? `HUMAN & HELD PRODUCT FIDELITY: Both the Brazilian person and the single exact ${refItem} from Reference Image 1 appear clearly together in medium-close framing with crystal-clear clean foreground air around their face, shoulders and clothing — keeping the person's face, clean even-toned natural skin, natural five-finger hands and clothing crisp and lifelike while presenting ${refItem} close in the foreground so its exact original cap color and opacity, body silhouette, single authentic printed front label, readable typography and true colors stay large, razor-sharp and 100% faithful to Reference Image 1 under clean soft even ambient lighting. Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial lifestyle photograph, sharp focus, authentic natural colors.`
+                : `HUMAN & PRODUCT FIDELITY: Both the Brazilian person and the exact ${refItem} from Reference Image 1 appear clearly together in medium-close framing with crystal-clear clean foreground air around their face, shoulders and clothing — keeping the person's face, natural skin, natural five-finger hands and clothing crisp and lifelike while showcasing ${refItem} with its exact original silhouette, authentic surface textures, crisp details and true colors 100% faithful to Reference Image 1 under clean soft even ambient lighting. Vertical 9:16 edge-to-edge full-bleed flagship commercial lifestyle photograph, sharp focus, authentic natural colors.`;
           return `${humanShot} ${humanProductLock}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
         }
         const dualRefLock = anglesCount >= 2
@@ -10271,15 +10353,23 @@
           : "SINGLE-REFERENCE STRICT FIDELITY RULE: Reproduce 100% of the exact physical product from Reference Image 1 with pixel-faithful accuracy in original colors, silhouette, proportions, authentic front details and materials. ";
         const watchSpecificLock = isWatchScene
           ? "preserve the exact tall elongated rectangular watch case, authentic pale silver-white digital numerals and classic analog hands over a deep matte obsidian-black anti-reflective dial identically matching Reference Image 1, clean brushed metallic bezel borders, and a completely hollow open metallic bracelet loop with uninterrupted dark background air visible cleanly right through the center of the closed metal strap"
-          : "preserve the exact original silhouette, true aspect ratio, exact original cap color and material opacity, clean unadorned original neck and body, single sharp printed front label, readable typography, authentic surface texture and true-to-life colors directly from Reference Image 1 under clean soft even studio lighting (keeping all ambient light rings and background glow cleanly behind the product so the entire front face and cap stay evenly lit and crisp)";
+          : isTechHardwareScene
+            ? "preserve with rigid pixel-faithful precision ONLY the main electronic hardware unit from Reference Image 1 (exact charging case geometry and open lid shape, exact earphone body and earhook contour, crisp authentic digital battery readout numbers, exact luminous LED ring accent, original buttons and matte-gloss surface textures on a 100% DRY studio surface, cleanly excluding loose USB cables, detached spare eartips and any water or liquid splashes)"
+            : isBottleScene
+              ? "preserve the exact original silhouette, true aspect ratio, exact original cap color and material opacity, clean unadorned original neck and body, single sharp printed front label, readable typography, authentic surface texture and true-to-life colors directly from Reference Image 1 under clean soft even studio lighting (keeping all ambient light rings and background glow cleanly behind the product so the entire front face and cap stay evenly lit and crisp)"
+              : "preserve the exact original silhouette, true aspect ratio, authentic surface texture, crisp original front details and true-to-life colors directly from Reference Image 1 under clean soft even studio lighting (keeping all ambient light rings and background glow cleanly behind the product so the entire front face stays evenly lit and crisp)";
         const refLock =
           `${dualRefLock}PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to Reference Image 1 (clean unadorned silhouette strictly identical to Reference Image 1) — ${watchSpecificLock}.`;
-        const isFloatingCut = !isClothing && (sceneRole === "product_hero" || sceneRole === "product_kinetic_2" || sceneRole === "product_showcase");
+        const isFloatingCut = !isClothing && !isTechHardwareScene && (sceneRole === "product_hero" || sceneRole === "product_kinetic_2" || sceneRole === "product_showcase");
         const multiAngleNote = isFloatingCut
           ? (isWatchScene
               ? "Render the exact single watch SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~45% frame scale centered cleanly in the middle safe zone with generous open headroom above its top edge, clear open ambient space all around and beneath, and completely empty open air inside its closed metallic bracelet loop while preserving 100% exact original front details, colors and materials. "
-              : "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~44% frame scale centered cleanly in the middle safe zone with generous open headroom above its top edge and ample clear space all around and beneath it, keeping its exact original cap color and opacity, clean unadorned body and neck, exact silhouette, single printed front label, colors and materials 100% faithful to Reference Image 1. ")
-          : "Honor the exact camera perspective and clean proportions of the reference image for this cut with generous headroom above the product, preserving 100% exact original front details, cap opacity, clean unadorned shape, sharp printed labels, colors and materials under soft even lighting in natural 3D depth. ";
+              : isBottleScene
+                ? "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~44% frame scale centered cleanly in the middle safe zone with generous open headroom above its top edge and ample clear space all around and beneath it, keeping its exact original cap color and opacity, clean unadorned body and neck, exact silhouette, single printed front label, colors and materials 100% faithful to Reference Image 1. "
+                : "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~44% frame scale centered cleanly in the middle safe zone with generous open headroom above its top edge and ample clear space all around and beneath it, keeping its exact silhouette, crisp front details, colors and materials 100% faithful to Reference Image 1. ")
+          : isTechHardwareScene
+            ? "Position ONLY the main rigid electronic hardware centerpiece solidly grounded at ~48% frame scale centered cleanly in the middle safe zone on a 100% DRY architectural studio plinth with generous open headroom above its top edge and clean uncluttered space all around it, keeping its exact original casing shape, earhook contour, crisp original digital display and luminous accent 100% faithful to Reference Image 1 (zero water, zero droplets, zero floating cables). "
+            : "Honor the exact camera perspective and clean proportions of the reference image for this cut with generous headroom above the product, preserving 100% exact original front details, clean unadorned shape, colors and materials under soft even lighting in natural 3D depth. ";
         const macroClause = macroHint ? ` Highlight real craftsmanship detail: ${macroHint}.` : "";
         const fullBleed = "Vertical 9:16 edge-to-edge full-bleed flagship commercial photograph (strictly 9:16 vertical, crystal-clear sharp focus and true-to-life colors).";
         const lifeShot = getLifestyleScenePrompt(cat, prodDesc, 1);
@@ -10287,7 +10377,7 @@
 
         const isManualScen = typeof window.NEXORA_IS_MANUAL_SCENARIO === "function" && window.NEXORA_IS_MANUAL_SCENARIO();
         const scenMeta = typeof window.__NEXORA_GET_SELECTED_VIDEO_MODEL__ === "function" ? window.__NEXORA_GET_SELECTED_VIDEO_MODEL__() : null;
-        const heroPool = getHeroWorldPool(nicheId, refItem, selectedModelBase, isWatchScene);
+        const heroPool = getHeroWorldPool(nicheId, refItem, selectedModelBase, isWatchScene, cat);
         const pickedHero = (heroPool[bundle.heroIdx % heroPool.length] || heroPool[0]).scene;
         const pickedShowcase = (heroPool[bundle.showcaseIdx % heroPool.length] || heroPool[1] || heroPool[0]).scene;
 
@@ -11043,7 +11133,10 @@
                 delete payload.imageBase64;
                 delete payload.image_base64;
               } else if (sceneRole === "person_action_2" && personRefUrl) {
-                payload.referenceImages = angles.length > 0 ? [personRefUrl, angles[0]] : [personRefUrl];
+                const prodRefForAfter = angles.length > 0
+                  ? angles[0]
+                  : (uploadedDataUrl || (uploadedBase64 ? `data:${uploadedMime || "image/jpeg"};base64,${uploadedBase64}` : ""));
+                payload.referenceImages = prodRefForAfter ? [personRefUrl, prodRefForAfter] : [personRefUrl];
                 payload.imageUrl = personRefUrl;
                 delete payload.imageBase64;
                 delete payload.image_base64;
@@ -11086,7 +11179,9 @@
               payload.productCategory = cat;
               payload.cfgScale = (nProf && nProf.pacing === "gentle") ? 0.50 : 0.42;
               payload[promptKey] = buildAdaptiveClipMotionPrompt(effectiveSceneRole, cat, descRaw || prodRaw, macroRaw, nProf);
-              payload.negativePrompt = SUPER_NEGATIVE;
+              payload.negativePrompt = (cat === "audio" || cat === "tech" || cat === "vr")
+                ? `water splash on electronics, liquid droplets on cables, golden oil splash, floating USB cable, morphing charging case, mutated square box, missing earhook, generic round earbud without earhook, holding loose cables in hands, ${SUPER_NEGATIVE}`
+                : SUPER_NEGATIVE;
               payload.action = "video";
               delete payload.task;
               delete payload.mode;
