@@ -559,15 +559,29 @@ async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
   if (bodyObj && method !== "GET") {
     init.body = JSON.stringify(bodyObj);
   }
-  const resp = await fetch(url, init);
-  const text = await resp.text();
-  let json = null;
-  try {
-    json = JSON.parse(text);
-  } catch (_) {
-    json = { raw: text };
+  const transientStatuses = new Set([429, 500, 502, 503, 504]);
+  let lastResult = { ok: false, status: 502, data: { error: "Falha de conexão fal.ai" } };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const resp = await fetch(url, init);
+      const text = await resp.text();
+      let json = null;
+      try {
+        json = JSON.parse(text);
+      } catch (_) {
+        json = { raw: text };
+      }
+      lastResult = { ok: resp.ok, status: resp.status, data: json };
+      if (resp.ok || !transientStatuses.has(resp.status) || attempt === 1) {
+        return lastResult;
+      }
+    } catch (err) {
+      lastResult = { ok: false, status: 502, data: { error: err?.message || "Erro de rede fal.ai" } };
+      if (attempt === 1) return lastResult;
+    }
+    await new Promise((r) => setTimeout(r, 1200));
   }
-  return { ok: resp.ok, status: resp.status, data: json };
+  return lastResult;
 }
 
 export async function onRequestPost(context) {
@@ -941,28 +955,34 @@ export async function onRequestPost(context) {
         rawRoleLower === "person_watch_check" ||
         /\b(watch|relogio|relógio|cronografo|cronógrafo|smartwatch)\b/i.test(`${body.nomeProduto || ""} ${body.productName || ""} ${rawCutMotion}`);
       const isWatchWearCheck = rawRoleLower === "person_watch_check" || rawRoleLower === "person_reaction";
-      const isAfterResultRole = rawRoleLower === "person_after_result";
-      const isPersonSceneRole = !isWatchWearCheck && !isAfterResultRole && rawRoleLower.startsWith("person_action");
-      const isBeautyContext = rawCatLower === "beauty" || /\b(serum|sérum|creme|hidratante|protetor|skincare|beauty|rosto|cheek|mirror|espelho)\b/i.test(rawCutMotion);
-      const isBeautyPersonRole = isPersonSceneRole && isBeautyContext;
+      const isPersonAfterRole = !isWatchWearCheck && rawRoleLower === "person_action_2";
+      const isPersonMirrorRole = !isWatchWearCheck && !isPersonAfterRole && rawRoleLower.startsWith("person_action");
+      const isBeautyOrPerfume =
+        rawCatLower === "beauty" ||
+        rawCatLower === "perfume" ||
+        /\b(serum|sérum|creme|hidratante|protetor|skincare|beauty|rosto|cheek|perfume|parfum|fragrancia|fragrância)\b/i.test(`${body.nomeProduto || ""} ${body.productName || ""} ${rawCutMotion}`);
+      const isBeautyPersonMirror = isPersonMirrorRole && (rawCatLower === "beauty" || /\b(serum|sérum|creme|hidratante|protetor|skincare|beauty|rosto|cheek)\b/i.test(`${body.nomeProduto || ""} ${body.productName || ""} ${rawCutMotion}`));
       const isLeftTiltRole = rawRoleLower === "product_kinetic_2" || rawRoleLower === "product_showcase";
       const tiltBoostClause = isLeftTiltRole
-        ? "leaning diagonally toward the 11 o'clock upper-left corner (14-degree counter-clockwise mirror-opposite tilt)"
-        : "leaning diagonally toward the 1 o'clock upper-right corner (14-degree clockwise tilt)";
+        ? "leaning diagonally toward the 11 o'clock upper-left corner (-14-degree counter-clockwise mirror-opposite tilt)"
+        : "leaning diagonally toward the 1 o'clock upper-right corner (+14-degree clockwise tilt)";
+      const orbitBoostClause = isWatchCategory
+        ? "executing a fluid continuous 45-degree side-to-side 3D pendulum orbit showcasing sculpted side-to-side 3D depth"
+        : "executing a wide fluid continuous 150-to-180-degree 3D orbital rotation sweeping smoothly across front-right, commanding straight front, deep side profile and clean smooth rear-quarter surface texture";
       const watchHollowClause = isWatchCategory
         ? "with completely hollow open dark air visible right through the center of its closed metallic bracelet loop"
-        : "keeping its exact original cap color and material opacity, clean unadorned original neck and body, solid silhouette, crisp authentic printed labels, readable typography, textures, proportions and true colors 100% intact and faithful to the reference image";
+        : "keeping its exact original cap color and material opacity, clean unadorned original neck and body, solid silhouette, crisp authentic printed front label, readable typography on the front side, clean smooth rear texture on the back side, exact proportions and true colors 100% intact and faithful to the reference image";
       const DYNAMIC_3D_MOTION_BOOST = isWatchWearCheck
         ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same man, same medium waist-up framing, same outfit and same evening setting throughout: he walks briskly forward with natural shoulder movement and jacket sway, smoothly raising ONLY his left forearm to check the metallic watch worn cleanly and completely unobstructed on his left wrist with the watch tilted smoothly toward his own eyes (his right arm and right hand stay relaxed down at his right side swinging naturally with his stride so the sculpted rectangular watch case and metallic link bracelet stay evenly lit and crystal-clear in view while he glances down at it with a confident approving nod and subtle smile), agile cinema tracking camera gliding in a smooth curved arc alongside his stride while warm evening city lights and golden bokeh stream continuously behind. Silent vertical 9:16 commercial footage."
-        : isAfterResultRole
-          ? (isBeautyContext
-              ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same woman in her mirror-opposite three-quarter profile facing toward the left, same clothing and same bright sunlit luxury suite setting throughout: celebrating the visible glowing AFTER skincare result, she turns her luminous dewy face smoothly toward the camera with a genuinely radiant joyful smile, lightly sweeping her fingertips once across her smooth hydrated cheekbone while tilting her head gracefully to catch the warm golden window light and holding the exact skincare bottle lightly near her collarbone, as an expressive cinema camera performs a smooth continuous close-up push-in zooming directly toward her glowing smiling face while sunlit suite bokeh shimmers softly behind under clean soft even daylight. Silent vertical 9:16 commercial footage."
-              : "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person in their mirror-opposite three-quarter profile facing toward the left, same clothing and same bright luxury suite setting throughout: celebrating the visible positive AFTER result with lively natural head movement and a genuinely radiant confident smile toward the camera while holding the exact product faithfully nearby, as an expressive cinema camera performs a smooth continuous close-up push-in zooming directly toward their smiling face while warm architectural bokeh shimmers softly behind under clean soft even daylight. Silent vertical 9:16 commercial footage.")
-          : isBeautyPersonRole
-            ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same woman positioned on the left facing right into the illuminated vanity mirror, same medium waist-up framing, same clothing and same sunlit luxury bedroom suite setting throughout: gazing naturally at her reflection in the mirror while holding the exact skincare bottle upright in her left hand at chest height with its authentic printed front label, readable typography and original cap color crystal-clear, she actively glides, dabs and massages the silky serum across her right cheek and cheekbone with graceful flowing fingertips of her right hand with lively natural shoulder movement and head turns toward the mirror, while an agile cinema camera tracks smoothly in a continuous curved arc alongside her as sunlit suite bokeh shimmers softly behind under clean soft even daylight. Silent vertical 9:16 commercial footage."
-            : isPersonSceneRole
-              ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium waist-up framing, same clothing and same background setting throughout: lively natural real-time human motion smoothly holding and gently turning the exact product from the reference image across a smooth controlled 25-degree arc under clean soft even diffused lighting so its exact original cap color, authentic printed front label, readable typography, textures and true colors stay razor-sharp and evenly lit in every frame, agile cinema camera gliding smoothly in a fluid orbital push-in while lively background bokeh shimmers gently behind, steady consistent lighting. Silent vertical 9:16 commercial footage."
-              : `Vibrant dynamic 3D flagship commercial motion from the very first frame through the final frame: kept comfortably centered in the middle safe zone with generous open headroom above its top edge and clear space below, the standalone product comes vividly alive hovering smoothly with lively floating momentum ${tiltBoostClause} while executing a wide fluid continuous 150-to-180-degree 3D orbital rotation showcasing its crisp authentic front label, sculpted curved side contour and smooth clean unprinted rear silhouette before gliding dynamically back across front three-quarter under clean soft even studio lighting with gentle rim reflections gliding smoothly along the side edges, ${watchHollowClause}, as an agile 3D cinema camera performs an energetic curved push-in and gradual pull-back orbit around it with consistent balanced lighting and richly animated ambient atmosphere flowing cleanly behind. Silent vertical 9:16 commercial footage.`;
+        : isPersonAfterRole
+          ? (isBeautyOrPerfume
+              ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian woman, same outfit and same bright sunlit luxury master suite setting throughout: posed in the opposite right-facing three-quarter profile turned gracefully toward the bright sunlit suite window, she smiles warmly with radiant confidence and gentle natural head movement revealing luminous hydrated even-toned glowing skin and joyful eyes, resting her clean graceful fingertips lightly near her collarbone while an agile cinema camera performs a silky smooth slow zoom-in closer toward her glowing face through crystal-clear clean foreground air with bright airy master-suite architecture softly out of focus far behind under clean soft even daylight. Silent vertical 9:16 commercial footage."
+              : "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same outfit and same bright upscale architectural suite setting throughout: posed in the opposite right-facing three-quarter profile turned gracefully toward the sunlit window with a confident radiant smile and natural relaxed movement enjoying the positive result, while an agile cinema camera performs a silky smooth gradual push-in closer through crystal-clear clean foreground air with luminous bright architectural depth softly out of focus far behind under clean soft even daylight. Silent vertical 9:16 commercial footage.")
+          : isBeautyPersonMirror
+            ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian woman, same medium-close framing, same clothing and same sunlit sophisticated bedroom mirror setting throughout: angled gracefully toward the illuminated bedroom vanity mirror on the left, she glides the clean fingertips of her right hand gently along her clean even-toned natural cheek showing a subtle crystal-clear colorless watery dewy glow while smiling naturally at her mirror reflection, keeping the exact product bottle held close in the foreground in her left hand with its authentic printed front label, readable typography and original cap color razor-sharp and evenly lit toward the camera, while an agile cinema camera glides smoothly closer in a gentle curved push-in through crystal-clear clean foreground air with warm bedroom architecture in soft f/2.0 optical depth far behind under clean soft even daylight. Silent vertical 9:16 commercial footage."
+            : isPersonMirrorRole
+              ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same background setting throughout: lively natural real-time human motion smoothly holding and gently turning the exact product from the reference image across a smooth controlled 25-degree arc under clean soft even diffused lighting so its exact original cap color, authentic printed front label, readable typography, textures and true colors stay razor-sharp and evenly lit in every frame, agile cinema camera gliding smoothly in a fluid orbital push-in through crystal-clear clean foreground air while architectural background depth shimmers gently far behind, steady consistent lighting. Silent vertical 9:16 commercial footage."
+              : `Vibrant dynamic 3D flagship commercial motion from the very first frame through the final frame: kept comfortably centered in the middle safe zone with generous open headroom above its top edge and clear space below, the standalone product comes vividly alive hovering smoothly with lively floating momentum ${tiltBoostClause} while ${orbitBoostClause} under clean soft even studio lighting with gentle rim reflections gliding smoothly along the side edges, ${watchHollowClause}, as an agile 3D cinema camera performs an energetic curved orbit around it with consistent balanced lighting and richly animated ambient atmosphere flowing cleanly behind. Silent vertical 9:16 commercial footage.`;
 
       let finalClipPrompt = promptText;
       let finalNegativePrompt = String(body.negativePrompt || NEGATIVE_PROMPT_PADRAO).slice(0, 520);
