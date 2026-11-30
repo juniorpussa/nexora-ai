@@ -2940,7 +2940,7 @@
 
     function buildAidaScript(prodName, sec) {
       let cleanProd = String(prodName || "").replace(/\s+/g, " ").replace(/[,;:.\-–—]+$/g, "").trim();
-      const _stopEnd = /(?:^|\s)(?:de|da|do|das|dos|em|na|no|com|e|ou|para|a|o|as|os)$/i;
+      const _stopEnd = /(?:^|\s)(?:de|da|do|das|dos|em|na|no|com|e|ou|para|a|o|as|os|al|el|del|la|le|los|las|van|von|di|du|des|of|the|and)$/i;
       for (let _g = 0; _g < 4 && _stopEnd.test(cleanProd); _g++) cleanProd = cleanProd.replace(_stopEnd, "").trim();
       if (!cleanProd) return "";
       const meta = inferPtMeta(cleanProd);
@@ -5667,20 +5667,23 @@
       const renderNicheId = String(nicheProfRender?.id || "").toLowerCase();
       const renderProdTxt = `${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.trim();
       const renderProdCat = detectProductCategory(renderProdTxt);
+      const isPerfumeZoomNiche = renderNicheId === "perfumes" || renderProdCat === "perfume";
       const isElegantZoomNiche =
-        isGentleNiche ||
-        ["moda_feminina", "beleza", "perfumes", "casa", "pet"].includes(renderNicheId) ||
-        ["perfume", "beauty", "jewelry", "fashion", "bag_wallet", "home_auto"].includes(renderProdCat);
+        !isPerfumeZoomNiche && (
+          isGentleNiche ||
+          ["moda_feminina", "beleza", "casa", "pet"].includes(renderNicheId) ||
+          ["beauty", "jewelry", "fashion", "bag_wallet", "home_auto"].includes(renderProdCat)
+        );
       const isEnergeticZoomNiche =
-        !isElegantZoomNiche && (
+        !isPerfumeZoomNiche && !isElegantZoomNiche && (
           renderNicheId === "brinquedos" ||
           ["supplement"].includes(renderProdCat) ||
-          /(brinquedo|infantil|crianca|fitness|academia|treino)/i.test(renderProdTxt)
+          /\b(brinquedo|infantil|crianca|fitness|academia|treino)\b/i.test(renderProdTxt)
         );
       const editZoomFactor = editMode === "hyper_viral" ? 1.15 : (editMode === "cinema_clean" ? 0.72 : 1.0);
-      const baseCutZoomOut = (isElegantZoomNiche ? 0.25 : (isEnergeticZoomNiche ? 0.35 : 0.44)) * editZoomFactor;
-      const baseCutZoomIn = (isElegantZoomNiche ? 0.23 : (isEnergeticZoomNiche ? 0.33 : 0.42)) * editZoomFactor;
-      const baseCutBlur = (isElegantZoomNiche ? 0.32 : (isEnergeticZoomNiche ? 0.52 : 0.72)) * editZoomFactor;
+      const baseCutZoomOut = (isPerfumeZoomNiche ? 0.34 : (isElegantZoomNiche ? 0.25 : (isEnergeticZoomNiche ? 0.35 : 0.44))) * editZoomFactor;
+      const baseCutZoomIn = (isPerfumeZoomNiche ? 0.32 : (isElegantZoomNiche ? 0.23 : (isEnergeticZoomNiche ? 0.33 : 0.42))) * editZoomFactor;
+      const baseCutBlur = (isPerfumeZoomNiche ? 0.48 : (isElegantZoomNiche ? 0.32 : (isEnergeticZoomNiche ? 0.52 : 0.72))) * editZoomFactor;
 
       const drawMasterFrame = (clockSec, sIdx, seg, cEl, p, item, activeDrawable, activeCrop) => {
         ctx.imageSmoothingEnabled = true;
@@ -8735,12 +8738,15 @@
         const descRaw = String(document.getElementById("productDetailHint")?.value || "").replace(/\s+/g, " ").trim();
         const macroRaw = String(document.getElementById("macroTarget")?.value || "").replace(/\s+/g, " ").trim();
         const cat = detectRealProductCategory(prodRaw, descRaw);
+        const normProdDesc = `${prodRaw} ${descRaw}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const isPerfumeScript = /\b(perfume|parfum|eau\s*de|colonia|fragrancia|body\s*splash|essencia|desodorante|sabah\s*al\s*ward|lattafa|oud)\b/i.test(normProdDesc);
+        const scriptCat = isPerfumeScript ? "perfume" : cat;
         const dur = Number(vidSec) || 10;
         const targetLen = dur <= 12 ? 205 : dur <= 17 ? 308 : dur <= 24 ? 410 : 615;
 
         const stripDanglingTailPt = (phrase) => {
           let p = String(phrase || "").replace(/\s+/g, " ").replace(/[,;:.\-–—]+$/g, "").trim();
-          const stopTail = /(?:^|\s)(?:de|da|do|das|dos|em|na|no|nas|nos|com|sem|e|ou|para|pra|por|pelo|pela|pelos|pelas|um|uma|uns|umas|a|o|as|os|ao|aos|à|às|que|seu|sua|seus|suas|esse|essa|este|esta)$/i;
+          const stopTail = /(?:^|\s)(?:de|da|do|das|dos|em|na|no|nas|nos|com|sem|e|ou|para|pra|por|pelo|pela|pelos|pelas|um|uma|uns|umas|a|o|as|os|ao|aos|à|às|que|seu|sua|seus|suas|esse|essa|este|esta|al|el|del|la|le|los|las|van|von|di|du|des|of|the|and)$/i;
           for (let guard = 0; guard < 6; guard++) {
             if (!stopTail.test(p)) break;
             p = p.replace(stopTail, "").replace(/[,;:.\-–—]+$/g, "").trim();
@@ -8748,7 +8754,7 @@
           return p;
         };
 
-        // Encurta automaticamente o nome falado no gancho sem NUNCA cortar no meio de preposição!
+        // Encurta automaticamente o nome falado no gancho preservando nomes compostos (até 4 palavras / 28 chars) sem NUNCA cortar preposição/partícula!
         const shortProd = (() => {
           if (!prodRaw) return "esse lançamento";
           let clean = prodRaw.split(/[,;/|•()]/)[0].trim();
@@ -8758,12 +8764,19 @@
               .replace(/\s+/g, " ")
               .trim();
             const w10 = clean.split(/\s+/).filter(Boolean);
-            if (w10.length > 3) clean = w10.slice(0, 3).join(" ");
-            clean = stripDanglingTailPt(clean);
+            if (w10.length <= 4 && clean.length <= 28) {
+              clean = stripDanglingTailPt(clean);
+            } else if (w10.length > 4 && w10.slice(0, 4).join(" ").length <= 28) {
+              clean = stripDanglingTailPt(w10.slice(0, 4).join(" "));
+            } else if (w10.length > 3) {
+              clean = stripDanglingTailPt(w10.slice(0, 3).join(" "));
+            } else {
+              clean = stripDanglingTailPt(clean);
+            }
             if (clean.length >= 4) return clean;
           }
           const words = prodRaw.split(/[,;/|•()]/)[0].trim().split(/\s+/).filter(Boolean);
-          if (words.length <= 4 && words.join(" ").length <= 30) {
+          if (words.length <= 4 && words.join(" ").length <= 32) {
             return stripDanglingTailPt(words.join(" ")) || words.join(" ");
           }
           return stripDanglingTailPt(words.slice(0, 3).join(" ")) || prodRaw.slice(0, 26).trim();
@@ -8936,21 +8949,37 @@
             b3: `Quem calça pela primeira vez não quer mais tirar do pé — entrega estabilidade, maciez real e durabilidade que impressiona.`,
             b4: `Fica sensacional em qualquer ângulo e acompanha o seu ritmo do começo ao fim do dia sem cansar os pés.`
           },
+          perfume: {
+            hooks: [
+              `Para tudo e sente o luxo ${meta.prepCom} ${prodName}!`,
+              `É por isso que todos estão desejando ${meta.dem} ${prodName}!`,
+              `Olha a presença luxuosa ${meta.prepCom} ${prodName}!`
+            ],
+            b10: [
+              `Fragrância envolvente, ${macroTxt}, projeção intensa e fixação por horas.`,
+              `Notas luxuosas, ${macroTxt}, rastro marcante e elogios por onde você passa.`,
+              `Aroma viciante, ${macroTxt}, fixação prolongada e padrão de perfumaria importada.`
+            ],
+            b1: `Fragrância envolvente de alta perfumaria, ${macroTxt} e projeção intensa que chama atenção logo nas primeiras notas.`,
+            b2: `Fixação prolongada por horas na pele, deixando um rastro sofisticado e irresistível do trabalho até a noite.`,
+            b3: `Bastam duas borrifadas para transformar a sua presença e render elogios sinceros por onde você passa.`,
+            b4: `Virou a assinatura favorita de quem busca exclusividade, frasco deslumbrante e cheiro inesquecível o dia inteiro.`
+          },
           beauty: {
             hooks: [
               `Olha o poder ${meta.prepCom} ${prodName} já no primeiro uso!`,
-              `Para tudo e olha o luxo ${meta.prepCom} ${prodName}!`,
+              `Para tudo e olha o resultado ${meta.prepCom} ${prodName}!`,
               `É por isso que todos estão falando ${meta.prepCom} ${prodName}!`
             ],
             b10: [
-              `Textura sofisticada, ${macroTxt}, toque leve e resultado visível na hora.`,
-              `Presença marcante, ${macroTxt}, padrão importado e cuidado de alto nível.`,
-              `Acabamento natural, ${macroTxt}, fixação real e elogios o dia inteiro.`
+              `Textura leve, ${macroTxt}, rápida absorção e resultado visível na hora.`,
+              `Toque sedoso, ${macroTxt}, cuidado intensivo e pele radiante o dia todo.`,
+              `Fórmula concentrada, ${macroTxt}, acabamento natural e brilho saudável.`
             ],
-            b1: `Textura sofisticada, ${macroTxt} e resultado visível desde o primeiro uso que transforma a sua rotina todos os dias.`,
-            b2: `Toque leve sem pesar, projeção marcante e padrão importado que deixa rastro elegante e rende elogios por onde você passa.`,
+            b1: `Textura leve de rápida absorção, ${macroTxt} e resultado visível desde o primeiro uso que transforma a sua rotina todos os dias.`,
+            b2: `Toque sedoso sem pesar, nutrição profunda e acabamento natural que deixa a pele bonita e bem cuidada em qualquer luz.`,
             b3: `Virou o favorito absoluto de quem exige cuidado de alto nível, praticidade imediata e qualidade real sem complicação.`,
-            b4: `Cada detalhe entrega uma experiência sensorial luxuosa que eleva sua autoestima do trabalho até a noite.`
+            b4: `Cada aplicação entrega uma experiência sensorial luxuosa que eleva sua autoestima do amanhecer até a noite.`
           },
           tech: {
             hooks: [
@@ -9018,7 +9047,7 @@
           }
         };
 
-        const b = BANK[cat] || BANK.universal;
+        const b = BANK[scriptCat] || BANK.universal;
         const adPlatform = document.getElementById("selAdPlatformInline")?.value || document.getElementById("selAdPlatform")?.value || "tiktok";
         const ctaList = getUrgencyPlatformCtaVariants(adPlatform, meta);
         const hist = loadScriptHistory();
@@ -9101,7 +9130,7 @@
           }
 
           const cleanCand = dedupeCommercialWordsPt(fixPtAccents(fixPtBrContractions(raw)), prodName);
-          const sig = `sup-${dur}-${cat}-${hi}-${bi}-${ci}`;
+          const sig = `sup-${dur}-${scriptCat}-${hi}-${bi}-${ci}`;
           const repeatPen = hasSentenceRepeat(cleanCand) ? 500 : 0;
           const wordRepeatPen = countRepeatedContentWordsPt(cleanCand, prodName) * 65;
           const usedPen = hist.sigs.includes(sig) ? 100 : 0;
@@ -9140,7 +9169,7 @@
           sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally at a relaxed pace outdoors along a sunlit avenue wearing ${refItem}, calm confident gaze and warm city bokeh behind, ${cleanHumanGuard}.`,
           audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally through a modern city plaza wearing ${refItem}, relaxed posture with lively evening city bokeh behind, ${cleanHumanGuard}.`,
           footwear: `SCENE 2 — URBAN WALK (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person walking naturally at a steady confident pace across a sleek sunlit urban stone avenue wearing ${refItem}, lively city depth behind, ${cleanHumanGuard}.`,
-          beauty: `SCENE 2 — MORNING VANITY (MEDIUM-CLOSE FRAME): ${sameFemaleHero} beside a sunlit white Carrara marble mirror lifting ${refItem} gently in one hand with luminous daylight bokeh behind, ${cleanHumanGuard}.`,
+          beauty: `SCENE 2 — MORNING VANITY (MEDIUM-CLOSE FRAME): ${sameFemaleHero} standing beside a sunlit mirror above a completely clear spotless empty white Carrara marble countertop with open space all around her, gently lifting ONLY the single ${refItem} gracefully in one hand with luminous daylight bokeh behind, ${cleanHumanGuard}.`,
           tech: `SCENE 2 — MODERN PRO DESK (MEDIUM-CLOSE FRAME): ${sameMaleHero} at a sleek illuminated creator desk holding and turning ${refItem} naturally in one hand with modern studio depth behind, ${cleanHumanGuard}.`,
           fashion: `SCENE 2 — URBAN STREET WALK (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally at an everyday relaxed pace along a sunlit architectural street wearing ${refItem}, lifelike fabric drape and warm daylight, ${cleanHumanGuard}.`,
           home: `SCENE 2 — BRIGHT SUNLIT KITCHEN (MEDIUM-CLOSE FRAME): Real person at a bright sunlit modern kitchen counter smoothly lifting and using ${refItem} at a natural pace, ${cleanHumanGuard}.`,
@@ -9194,7 +9223,7 @@
             fashion: `Smooth real-time 4-second editorial lifestyle tracking film: the stylish person walks naturally at an unhurried confident pace along the sunlit architectural street turning gently to show front and side angles of ${refItem} while a steady cinema camera tracks smoothly alongside.`,
             footwear: `Smooth real-time 4-second sportswear tracking film: a smooth low-angle cinema camera orbits gently alongside the person walking at a natural confident pace across the sunlit stone walkway wearing ${refItem}, clearly showing front, side and heel profiles in motion.`,
             sunglasses: `Smooth real-time 4-second lifestyle tracking film: the stylish person walks naturally at an unhurried pace along the sunlit avenue wearing ${refItem}, smoothly turning their head from side profile through front to the opposite angle while a steady camera glides alongside and golden-hour bokeh drifts behind.`,
-            beauty: `Smooth real-time 4-second sensory beauty film: the elegant woman lifts and slowly rotates ${refItem} smoothly in one graceful hand beside the sunlit mirror, revealing front and side contours clearly with calm natural poise as soft morning light bokeh moves gently behind.`,
+            beauty: `Smooth real-time 4-second sensory beauty film: standing beside a sunlit mirror above a completely clear spotless empty white marble vanity surface, the elegant woman gently lifts and slowly rotates ONLY the single ${refItem} smoothly in one graceful hand, revealing its authentic front label and sculpted contours clearly with calm natural poise as soft morning light bokeh moves gently behind.`,
             vr: `Smooth real-time 4-second tech lifestyle film: the stylish creator turns smoothly from left three-quarter through front to right three-quarter in the illuminated modern lounge wearing ${refItem} while a steady cinema camera arcs gently around them.`,
             audio: `Smooth real-time 4-second creator lifestyle tracking film: the stylish creator walks naturally at a relaxed pace through the evening city plaza wearing ${refItem}, turning their head smoothly across angles as a steady camera tracks ahead.`,
             tech: `Smooth real-time 4-second hands-on commercial film: the creator holds and smoothly rotates ${refItem} across front, side and top angles in one hand above the modern desk at a calm natural pace while the camera glides smoothly closer.`,
