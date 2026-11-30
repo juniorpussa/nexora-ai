@@ -1918,6 +1918,10 @@
       const contrast = (1.05 + cryptoRandInt(4) * 0.01).toFixed(2);
       const saturate = (1.05 + cryptoRandInt(4) * 0.01).toFixed(2);
       const brightness = (0.99 + cryptoRandInt(3) * 0.01).toFixed(2);
+      const microC = (1.01 + cryptoRandInt(4) * 0.01).toFixed(2);
+      const microS = (1.01 + cryptoRandInt(4) * 0.01).toFixed(2);
+      const microB = (0.99 + cryptoRandInt(3) * 0.01).toFixed(2);
+      const cutJitterSeeds = Array.from({ length: 12 }, () => (cryptoRandInt(21) - 10) / 100);
       return {
         id: `DNA-${hex()}-${hex()}`,
         cast: pickRandom(DNA_POOLS.castVariants),
@@ -1927,7 +1931,10 @@
         bpmDelta: cryptoRandInt(5) - 2,
         flipDir: cryptoRandInt(2) === 0 ? 1 : -1,
         bitrate: 14000000 + cryptoRandInt(12) * 100000,
-        zoomJitter: cryptoRandInt(3) * 0.005,
+        zoomJitter: (cryptoRandInt(5) - 2) * 0.006,
+        panJitter: (cryptoRandInt(5) - 2) * 2.5,
+        cutJitterSeeds,
+        subtleFilter: `contrast(${microC}) saturate(${microS}) brightness(${microB})`,
         cssFilter: `contrast(${contrast}) saturate(${saturate}) brightness(${brightness})`
       };
     }
@@ -2315,22 +2322,28 @@
       return Array.from({ length: count }, (_, i) => i);
     }
 
-    function buildCinemaCutDurations(totalSec, mediaItems) {
+    function buildCinemaCutDurations(totalSec, mediaItems, dna = null) {
       const count = mediaItems.length;
       if (count <= 1) return [totalSec];
-      // Cadência 100% Vídeo Real: todos os 4 cortes recebem ritmo cinematográfico fluido sem pausas
+      // Cadência 100% Vídeo Real + Microvariação Anti-Hash por vídeo (preserva duração exata!)
       const allRealVideo = mediaItems.every((item) => item.type === "video");
+      const seeds = Array.isArray(dna?.cutJitterSeeds) ? dna.cutJitterSeeds : null;
+      const jitterAmp = totalSec <= 12 ? 0.045 : 0.06;
       const weights = mediaItems.map((item, idx) => {
+        let baseW;
         if (allRealVideo && count === 4) {
-          // 10s: Cena 1 = 2.10s ("NO PULSO!" crava no Zoom da Cena 2) | Cena 2 = 2.70s | Cena 3 = 2.80s | Cena 4 = 2.40s
-          return [0.84, 1.08, 1.12, 0.96][idx] || 1.0;
+          baseW = [0.84, 1.08, 1.12, 0.96][idx] || 1.0;
+        } else if (allRealVideo) {
+          baseW = idx === 0 ? 1.08 : (idx === count - 1 ? 0.96 : 1.0);
+        } else if (item.type === "video" && idx === 0 && count <= 5) {
+          baseW = 1.45;
+        } else if (item.type === "video") {
+          baseW = 1.25;
+        } else {
+          baseW = 0.95;
         }
-        if (allRealVideo) {
-          return idx === 0 ? 1.08 : (idx === count - 1 ? 0.96 : 1.0);
-        }
-        if (item.type === "video" && idx === 0 && count <= 5) return 1.45;
-        if (item.type === "video") return 1.25;
-        return 0.95;
+        const j = seeds ? (seeds[idx % seeds.length] || 0) * jitterAmp : 0;
+        return Math.max(0.72, baseW + j);
       });
       const sumW = weights.reduce((a, b) => a + b, 0);
       const durs = weights.map((w) => Number(((w / sumW) * totalSec).toFixed(2)));
@@ -5565,7 +5578,7 @@
       }
 
       const n = loaded.length;
-      const durs = buildCinemaCutDurations(totalSec, mediaItems);
+      const durs = buildCinemaCutDurations(totalSec, mediaItems, dna);
       let acc = 0;
       const segments = loaded.map((_, idx) => {
         const act = mediaItems[idx].act || { editMove: "crashZoom", trans: "hardCut", key: "hook_hero" };
@@ -5657,7 +5670,8 @@
 
       const isBlockbuster = editMode === "cinema_blockbuster";
       const isCleanMode = editMode === "cinema_clean";
-      const renderFilter = "none";
+      // Micro-grade neutra anti-hash por vídeo (0° alteração de matiz -> preserva 100% das cores reais do produto!)
+      const renderFilter = (dna && dna.subtleFilter) ? dna.subtleFilter : "none";
       const easeOutQuart = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 4);
 
       const nicheProfRender = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
@@ -5695,7 +5709,9 @@
         const dir = (sIdx % 2 === 0 ? 1 : -1) * dna.flipDir;
         const optBoost = (seg.isImg || activeDrawable === item.fallbackImg) ? 1.08 : 1.0;
         const isLastCut = sIdx === segments.length - 1;
-        let scale = 1.02, panX = 0, panY = 0, angle = 0;
+        const jZoom = Number(dna?.zoomJitter) || 0;
+        const jPan = Number(dna?.panJitter) || 0;
+        let scale = 1.02 + Math.max(0, jZoom), panX = 0, panY = 0, angle = 0;
 
         const is4KLiveCut = Boolean(seg.isImg || activeDrawable === item.fallbackImg);
         const wave = Math.sin(p * Math.PI);
@@ -5807,7 +5823,8 @@
           }
         }
 
-        drawCroppedCover(ctx, activeDrawable, activeCrop, scale, panX, panY, angle, 1, renderFilter);
+        const finalPanX = panX + (isHumanSegNow ? 0 : jPan * dir);
+        drawCroppedCover(ctx, activeDrawable, activeCrop, scale, finalPanX, panY, angle, 1, renderFilter);
         if (zoomBlurIntensity > 0.03) {
           drawZoomBlurBurst(ctx, activeDrawable, activeCrop, scale, panX, panY, angle, Math.min(0.82, zoomBlurIntensity), renderFilter);
         }
@@ -6641,6 +6658,9 @@
       }
 
       const dna = generateUniqueDNA();
+      if (typeof window.__NEXORA_ROLL_UNIQUE_RUN__ === "function") {
+        window.__NEXORA_ROLL_UNIQUE_RUN__(dna.id);
+      }
       const actPlan = buildCinematographyPlan(selectedVidModel, targetSec);
       const totalUnique = actPlan.length;
       const gpuPriorityList = selectGpuCutIndices(totalUnique);
@@ -8825,229 +8845,598 @@
             hooks: [
               `Olha o caimento maravilhoso ${meta.prepCom} ${prodName} no corpo!`,
               `Para tudo e olha o charme ${meta.prepCom} ${prodName}!`,
-              `Impossível não se apaixonar ${meta.prepEm} ${prodName}!`
+              `Impossível não se apaixonar ${meta.prepEm} ${prodName}!`,
+              `Quer um visual de boutique sem esforço? Olha ${meta.dem} ${prodName}!`,
+              `Quem veste ${meta.dem} ${prodName} uma vez não quer tirar!`,
+              `Olha como ${meta.dem} ${prodName} transforma o look na hora!`
             ],
             b10: [
               `Tecido leve, ${macroTxt}, toque sofisticado e elegância natural o dia todo.`,
               `Modelagem perfeita, ${macroTxt}, conforto real e visual de boutique de luxo.`,
-              `Caimento impecável, ${macroTxt}, leveza absurda e estilo que valoriza o look.`
+              `Caimento impecável, ${macroTxt}, leveza absurda e estilo que valoriza o look.`,
+              `Corte feminino alinhado, ${macroTxt}, maciez incrível e charme imediato.`,
+              `Acabamento fino, ${macroTxt}, conforto suave e presença marcante.`,
+              `Costura de alto padrão, ${macroTxt}, toque gostoso e elegância em qualquer hora.`
             ],
-            b1: `Tecido leve de toque macio, ${macroTxt} e modelagem que valoriza o corpo com elegância natural o dia inteiro.`,
-            b2: `Veste super bem do trabalho até a noite, sem apertar nada, com acabamento fino de boutique que chama atenção por onde você passa.`,
-            b3: `É aquela peça coringa feminina que levanta qualquer produção em segundos e faz todo mundo perguntar onde você comprou.`,
-            b4: `Costura reforçada, caimento alinhado e conforto real que transforma a sua presença já no primeiro uso.`
+            b1: [
+              `Tecido leve de toque macio, ${macroTxt} e modelagem que valoriza o corpo com elegância natural o dia inteiro.`,
+              `Com ${macroTxt}, tecido respirável e corte moderno, entrega um caimento fluido que destaca sua silhueta sem apertar.`,
+              `Une ${macroTxt}, maciez surpreendente e modelagem de boutique para deixar sua produção alinhada em segundos.`,
+              `Feita com ${macroTxt}, costura delicada e caimento solto que abraça o corpo com leveza e muito bom gosto.`
+            ],
+            b2: [
+              `Veste super bem do trabalho até a noite, sem apertar nada, com acabamento fino de boutique que chama atenção por onde você passa.`,
+              `Combina fácil com salto, tênis ou sandália, trazendo versatilidade real e um visual sofisticado para qualquer compromisso.`,
+              `Mantém a estrutura linda o dia inteiro sem perder o conforto, entregando movimento leve e presença impecável.`,
+              `Tem aquele toque agradável na pele e caimento impecável que faz você se sentir bem vestida desde o primeiro minuto.`
+            ],
+            b3: [
+              `É aquela peça coringa feminina que levanta qualquer produção em segundos e faz todo mundo perguntar onde você comprou.`,
+              `Quem experimenta se apaixona na hora pela leveza do tecido e pelo padrão de acabamento muito acima do comum.`,
+              `Virou desejo imediato entre quem ama moda prática, corte valorizado e estilo que impressiona de perto.`,
+              `Entrega visual digno de vitrine de grife sem abrir mão do bem-estar em nenhum momento da sua rotina.`
+            ],
+            b4: [
+              `Costura reforçada, caimento alinhado e conforto real que transforma a sua presença já no primeiro uso.`,
+              `Durabilidade excelente nas lavagens, cores vivas e acabamento primoroso pensados para acompanhar você por muito tempo.`,
+              `Cada detalhe do corte foi desenhado para unir feminilidade, confiança e praticidade em uma única peça inesquecível.`,
+              `Perfeita para renovar o guarda-roupa com elegância certeira e rendimento incrível em dezenas de combinações.`
+            ]
           },
           toys: {
             hooks: [
               `A diversão vai começar! Olha ${meta.dem} ${prodName}!`,
               `Para tudo e olha a alegria ${meta.prepCom} ${prodName}!`,
-              `Olha o presente inesquecível que é ${meta.dem} ${prodName}!`
+              `Olha o presente inesquecível que é ${meta.dem} ${prodName}!`,
+              `Quer tirar as crianças das telas? Olha ${meta.dem} ${prodName}!`,
+              `Sucesso absoluto entre a garotada! Conheça ${meta.dem} ${prodName}!`,
+              `Olha o nível de diversão ${meta.prepCom} ${prodName}!`
             ],
             b10: [
               `Cores vibrantes, ${macroTxt}, material super seguro e diversão garantida.`,
               `Design criativo, ${macroTxt}, resistência real e alegria longe das telas.`,
-              `Acabamento seguro, ${macroTxt}, brilho vivo e diversão para a família toda.`
+              `Acabamento seguro, ${macroTxt}, brilho vivo e diversão para a família toda.`,
+              `Fácil de brincar, ${macroTxt}, super resistente e estimula a imaginação.`,
+              `Toque liso sem rebarbas, ${macroTxt}, cores alegres e horas de brincadeira.`,
+              `Presente certeiro, ${macroTxt}, alta durabilidade e sorrisos na hora.`
             ],
-            b1: `Cores vibrantes, ${macroTxt} e material super seguro feito para estimular a criatividade das crianças longe das telas.`,
-            b2: `Fácil de brincar, muito resistente no dia a dia e perfeito para arrancar sorrisos e criar momentos incríveis em família.`,
-            b3: `As crianças se apaixonam logo no primeiro minuto — é aquele presente inesquecível que todo mundo elogia assim que vê.`,
-            b4: `Qualidade pensada em cada detalhe para garantir horas de brincadeira ativa com total segurança e durabilidade.`
+            b1: [
+              `Cores vibrantes, ${macroTxt} e material super seguro feito para estimular a criatividade das crianças longe das telas.`,
+              `Com ${macroTxt}, bordas suaves e estrutura resistente, transforma qualquer tarde em brincadeira ativa e educativa.`,
+              `Traz ${macroTxt}, design lúdico envolvente e acabamento reforçado para aguentar toda a energia da garotada.`,
+              `Feito com ${macroTxt}, encaixe intuitivo e cores chamativas que prendem a atenção das crianças logo no primeiro segundo.`
+            ],
+            b2: [
+              `Fácil de brincar, muito resistente no dia a dia e perfeito para arrancar sorrisos e criar momentos incríveis em família.`,
+              `Estimula coordenação, imaginação e foco de um jeito leve, garantindo horas de entretenimento saudável dentro ou fora de casa.`,
+              `Aguenta quedas leves e brincadeira intensa sem perder o brilho nem a firmeza das peças.`,
+              `Prático de guardar, leve de carregar e ideal para reunir pais, irmãos e amigos em muita diversão.`
+            ],
+            b3: [
+              `As crianças se apaixonam logo no primeiro minuto — é aquele presente inesquecível que todo mundo elogia assim que vê.`,
+              `Quem compra para presentear acerta em cheio e vê os olhos brilharem assim que a embalagem é aberta.`,
+              `Virou febre entre pais que procuram brinquedos criativos, duráveis e realmente seguros para o dia a dia.`,
+              `É o tipo de brinquedo que nunca fica encostado na estante porque rende novas descobertas toda vez.`
+            ],
+            b4: [
+              `Qualidade pensada em cada detalhe para garantir horas de brincadeira ativa com total segurança e durabilidade.`,
+              `Acabamento caprichado sem cantos cortantes, trazendo tranquilidade para os pais e diversão sem fim para os pequenos.`,
+              `Um investimento certeiro em alegria, aprendizado criativo e memórias felizes que duram muito mais.`,
+              `Supera de longe brinquedos frágeis comuns e entrega resistência de verdade do primeiro ao último dia.`
+            ]
           },
           pet: {
             hooks: [
               `Seu pet merece esse carinho! Olha ${meta.dem} ${prodName}!`,
               `Olha o conforto absurdo ${meta.prepCom} ${prodName} para seu pet!`,
-              `Quem ama seu bichinho vai se encantar por ${meta.dem} ${prodName}!`
+              `Quem ama seu bichinho vai se encantar por ${meta.dem} ${prodName}!`,
+              `Quer ver seu pet ainda mais feliz? Olha ${meta.dem} ${prodName}!`,
+              `Para tudo e olha o cuidado ${meta.prepCom} ${prodName}!`,
+              `Seu melhor amigo vai amar ${meta.dem} ${prodName} na hora!`
             ],
             b10: [
               `Toque super macio, ${macroTxt}, proteção e conforto real para seu bichinho.`,
               `Material seguro, ${macroTxt}, fácil de limpar e bem-estar o dia inteiro.`,
-              `Conforto premium, ${macroTxt}, resistência firme e carinho em cada detalhe.`
+              `Conforto premium, ${macroTxt}, resistência firme e carinho em cada detalhe.`,
+              `Acabamento seguro, ${macroTxt}, durabilidade alta e alegria para o seu pet.`,
+              `Prático na rotina, ${macroTxt}, toque acolhedor e higiene facilitada.`,
+              `Design pensado no pet, ${macroTxt}, firmeza real e tranquilidade todo dia.`
             ],
-            b1: `Material macio e seguro, ${macroTxt} e conforto pensado para o bem-estar do seu melhor amigo todos os dias.`,
-            b2: `Super prático de limpar, resistente no uso diário e feito com cuidado especial para deixar seu pet ainda mais feliz e tranquilo.`,
-            b3: `Quem ama o seu bichinho vê a diferença logo na primeira vez — carinho, proteção e alegria que duram muito mais.`,
-            b4: `Acabamento reforçado e toque acolhedor que transformam a rotina do seu pet com muito mais praticidade para você.`
+            b1: [
+              `Material macio e seguro, ${macroTxt} e conforto pensado para o bem-estar do seu melhor amigo todos os dias.`,
+              `Com ${macroTxt}, acabamento acolhedor e estrutura resistente, traz muito mais tranquilidade e carinho na rotina do seu pet.`,
+              `Une ${macroTxt}, toque suave e proteção de verdade para deixar seu bichinho confortável em qualquer momento.`,
+              `Desenvolvido com ${macroTxt}, alta durabilidade e formato ergonômico que se adapta perfeitamente ao dia a dia do seu pet.`
+            ],
+            b2: [
+              `Super prático de limpar, resistente no uso diário e feito com cuidado especial para deixar seu pet ainda mais feliz e tranquilo.`,
+              `Aguenta a energia dos passeios e brincadeiras sem rasgar fácil, trazendo higiene simples e economia de tempo para você.`,
+              `Mantém o bem-estar por horas com material respirável, costura firme e visual bonito que combina com a sua casa.`,
+              `Fácil de usar e higienizar no cotidiano, resolvendo a rotina do seu companheiro com muito mais carinho.`
+            ],
+            b3: [
+              `Quem ama o seu bichinho vê a diferença logo na primeira vez — carinho, proteção e alegria que duram muito mais.`,
+              `Os tutores que testam aprovam na hora porque o pet se adapta rapidinho e não quer largar.`,
+              `Virou item indispensável de quem exige segurança real e qualidade superior para cuidar de quem está sempre ao seu lado.`,
+              `Mostra cuidado verdadeiro em cada detalhe e supera com folga os acessórios frágeis comuns.`
+            ],
+            b4: [
+              `Acabamento reforçado e toque acolhedor que transformam a rotina do seu pet com muito mais praticidade para você.`,
+              `Feito para acompanhar todas as fases do seu companheiro com resistência, conforto e excelente custo-benefício.`,
+              `É o mimo útil e durável que traz paz para você e muito mais bem-estar para o seu melhor amigo.`,
+              `Qualidade confiável pensada nos mínimos detalhes para deixar cada momento juntos ainda mais especial.`
+            ]
           },
           vr: {
             hooks: [
               `Para tudo e olha a potência ${meta.prepCom} ${prodName}!`,
               `Entre em outro mundo agora com ${meta.dem} ${prodName}!`,
-              `Olha a imersão absurda ${meta.prepCom} ${prodName}!`
+              `Olha a imersão absurda ${meta.prepCom} ${prodName}!`,
+              `Quer cinema e jogos sem limites? Olha ${meta.dem} ${prodName}!`,
+              `A nova geração chegou! Conheça ${meta.dem} ${prodName}!`,
+              `Impossível não se impressionar com ${meta.dem} ${prodName}!`
             ],
             b10: [
               `Imersão em alta definição, ${macroTxt}, resposta rápida e encaixe confortável.`,
               `Imagem cristalina, ${macroTxt}, design moderno e liberdade total sem cabos.`,
-              `Tecnologia de cinema, ${macroTxt}, conforto leve e realismo impressionante.`
+              `Tecnologia de cinema, ${macroTxt}, conforto leve e realismo impressionante.`,
+              `Sensores precisos, ${macroTxt}, visual futurista e fluidez absurda.`,
+              `Experiência completa, ${macroTxt}, nitidez incrível e conforto prolongado.`,
+              `Desempenho de ponta, ${macroTxt}, controles ágeis e zero fios no caminho.`
             ],
-            b1: `Imersão absurda em alta definição, ${macroTxt} e encaixe ultra confortável para jogar ou assistir sem cabos te atrapalhando.`,
-            b2: `Resposta instantânea nos controles, imagem cristalina e experiência de cinema particular pronta em poucos segundos.`,
-            b3: `Seja para jogar, explorar novos mundos ou curtir como nunca, quem testa fica impressionado já no primeiro minuto.`,
-            b4: `Construção sólida, visual futurista e desempenho fluido que entregam o verdadeiro padrão de entretenimento premium.`
+            b1: [
+              `Imersão absurda em alta definição, ${macroTxt} e encaixe ultra confortável para jogar ou assistir sem cabos te atrapalhando.`,
+              `Com ${macroTxt}, lentes nítidas e ergonomia equilibrada, coloca você dentro da ação com realismo impressionante.`,
+              `Entrega ${macroTxt}, rastreamento preciso e liberdade total de movimento para transformar sua sala em um universo inteiro.`,
+              `Traz ${macroTxt}, imagem fluida de alta clareza e ajuste leve que permite longas sessões com máximo conforto.`
+            ],
+            b2: [
+              `Resposta instantânea nos controles, imagem cristalina e experiência de cinema particular pronta em poucos segundos.`,
+              `Você coloca no rosto e já mergulha em jogos, treinos interativos e filmes em tela gigante sem complicação.`,
+              `Áudio espacial envolvente e processamento ágil garantem fluidez limpa em cada movimento da cabeça e das mãos.`,
+              `Configuração simples, design compacto e tecnologia atual para curtir sozinho ou surpreender os amigos em casa.`
+            ],
+            b3: [
+              `Seja para jogar, explorar novos mundos ou curtir como nunca, quem testa fica impressionado já no primeiro minuto.`,
+              `É o salto definitivo de entretenimento que transforma qualquer momento livre em uma experiência surreal.`,
+              `Quem experimenta pela primeira vez não acredita na nitidez nem na sensação de presença real dentro da cena.`,
+              `Virou o sonho de consumo de gamers e apaixonados por tecnologia que querem o futuro nas mãos hoje.`
+            ],
+            b4: [
+              `Construção sólida, visual futurista e desempenho fluido que entregam o verdadeiro padrão de entretenimento premium.`,
+              `Acabamento firme, conforto ergonômico e tecnologia confiável pensados para elevar seu lazer a outro patamar.`,
+              `Um upgrade marcante que reúne inovação, praticidade sem fios e diversão sem limites em um único aparelho.`,
+              `Qualidade de ponta em cada detalhe para viver jogos e filmes com uma intensidade que a tela comum não entrega.`
+            ]
           },
           watch: {
             hooks: [
-              /pulso/i.test(prodName) ? `Olha a presença marcante ${meta.prepCom} ${prodName}!` : `Olha a presença ${meta.prepCom} ${prodName} no pulso!`,
-              /pulso/i.test(prodName) ? `Impossível não reparar ${meta.prepEm} ${prodName}!` : `Impossível não notar ${meta.dem} ${prodName} no pulso!`,
-              /pulso/i.test(prodName) ? `Para tudo e olha o brilho ${meta.prepCom} ${prodName}!` : `Para tudo e olha ${meta.dem} ${prodName} no pulso!`
+              `Olha a imponência ${meta.prepCom} ${prodName}!`,
+              `Impossível não notar ${meta.dem} ${prodName} de perto!`,
+              `Para tudo e olha o brilho ${meta.prepCom} ${prodName}!`,
+              `Quer presença de alta relojoaria? Olha ${meta.dem} ${prodName}!`,
+              `Quem vê ${meta.dem} ${prodName} pergunta na hora onde comprou!`,
+              `É por isso que ${meta.dem} ${prodName} esgota tão rápido!`
             ],
             b10: [
-              `Design marcante, ${macroTxt}, sofisticado e brilho de luxo real.`,
-              `Visual imponente, ${macroTxt}, peso premium e brilho de alta joalheria.`,
-              `Caixa marcante, ${macroTxt}, estilo refinado e presença que impõe respeito.`
+              `Design marcante, ${macroTxt}, estilo refinado e brilho de luxo real.`,
+              `Visual imponente, ${macroTxt}, peso firme e brilho de alta joalheria.`,
+              `Caixa esculpida, ${macroTxt}, conforto absoluto e presença que impõe respeito.`,
+              `Acabamento cirúrgico, ${macroTxt}, leitura nítida e porte executivo.`,
+              `Elegância imediata, ${macroTxt}, construção sólida e destaque em qualquer look.`,
+              `Precisão real, ${macroTxt}, brilho espelhado e personalidade inconfundível.`
             ],
-            b1: `Design marcante, ${macroTxt}, estilo sofisticado e construção robusta que impõe respeito no trabalho ou no rolê.`,
-            b2: `Brilho de alta joalheria, conforto o dia inteiro no pulso e visual luxuoso que faz todo mundo perguntar onde você comprou.`,
-            b3: `Cada relevo mostra a qualidade real de perto — é o toque final que valoriza o look inteiro e transforma o seu estilo.`,
-            b4: `Combina com roupa social ou casual com a mesma facilidade, entregando precisão, peso gostoso e presença inconfundível.`
+            b1: [
+              `Design marcante, ${macroTxt}, estilo refinado e construção robusta que impõe respeito no trabalho ou no rolê.`,
+              `Com ${macroTxt}, caixa bem esculpida e leitura nítida, entrega porte executivo e presença de alta relojoaria.`,
+              `Une ${macroTxt}, peso firme e acabamento cirúrgico para transformar qualquer produção logo no primeiro olhar.`,
+              `Traz ${macroTxt}, linhas arquitetônicas fortes e brilho metálico que chama atenção de longe e impressiona de perto.`
+            ],
+            b2: [
+              `Brilho de alta joalheria, encaixe confortável o dia inteiro e visual luxuoso que faz todo mundo perguntar onde você comprou.`,
+              `A pulseira acompanha o movimento com suavidade, entregando firmeza, elegância e conforto da manhã até a noite.`,
+              `O contraste limpo do visor facilita a leitura sob qualquer luz enquanto destaca um visual sofisticado e atual.`,
+              `Feito com materiais resistentes e polimento fino que mantêm o aspecto impecável mesmo no uso intenso diário.`
+            ],
+            b3: [
+              `Cada relevo mostra a qualidade real de perto — é o toque final que valoriza o look inteiro e eleva seu estilo.`,
+              `Colocou no braço e a postura muda na hora: transmite confiança, bom gosto e autoridade sem dizer uma palavra.`,
+              `Lado a lado com modelos comuns, o brilho da caixa e a firmeza da construção saltam aos olhos imediatamente.`,
+              `Virou a escolha certa de quem busca impacto visual imediato e padrão de vitrine de luxo no cotidiano.`
+            ],
+            b4: [
+              `Combina com roupa social ou casual com a mesma facilidade, entregando precisão, peso gostoso e presença inconfundível.`,
+              `Perfeito para usar todo dia ou presentear com impacto: une durabilidade, charme e sofisticação em cada milímetro.`,
+              `É o acessório assinatura que fecha qualquer visual com chave de ouro e rende elogios em toda ocasião.`,
+              `Construção pensada para durar anos mantendo o mesmo brilho intenso e a mesma imponência do primeiro dia.`
+            ]
           },
           sunglasses: {
             hooks: [
               `Quer subir o nível do visual? Olha ${meta.dem} ${prodName}!`,
               `Para tudo e olha o estilo ${meta.prepCom} ${prodName} no rosto!`,
-              `Olha a nitidez e a presença ${meta.prepCom} ${prodName}!`
+              `Olha a nitidez e a presença ${meta.prepCom} ${prodName}!`,
+              `Sol forte sem perder o estilo? Conheça ${meta.dem} ${prodName}!`,
+              `Quem prova ${meta.dem} ${prodName} vê a diferença na hora!`,
+              `Visual de grife e proteção real: olha ${meta.dem} ${prodName}!`
             ],
             b10: [
               `Lentes nítidas, proteção solar real, ${macroTxt} e leveza total no rosto.`,
               `Bloqueia reflexo na hora, ${macroTxt}, conforto leve e visual de grife.`,
-              `Armação firme, lentes cristalinas, ${macroTxt} e caimento impecável.`
+              `Armação firme, lentes cristalinas, ${macroTxt} e caimento impecável.`,
+              `Proteção UV de verdade, ${macroTxt}, hastes confortáveis e estilo marcante.`,
+              `Visão limpa no sol, ${macroTxt}, design icônico e zero aperto no nariz.`,
+              `Acabamento refinado, ${macroTxt}, leveza absurda e destaque imediato.`
             ],
-            b1: `Lentes cristalinas com proteção solar real, ${macroTxt} e armação levíssima que não aperta e traz conforto o dia inteiro.`,
-            b2: `Bloqueia o reflexo na hora sob sol forte e entrega caimento de grife que combina com roupa casual ou social sem esforço.`,
-            b3: `É aquele acessório impossível de passar despercebido, feito com hastes firmes para durar muito mais e destacar sua presença.`,
-            b4: `Quem veste pela primeira vez sente a leveza imediata no rosto e vê o visual subir de patamar no primeiro olhar.`
+            b1: [
+              `Lentes cristalinas com proteção solar real, ${macroTxt} e armação levíssima que não aperta e traz conforto o dia inteiro.`,
+              `Com ${macroTxt}, filtro UV eficiente e corte moderno, protege sua visão enquanto valoriza o formato do seu rosto.`,
+              `Entrega ${macroTxt}, hastes firmes bem ajustadas e nitidez limpa mesmo nos dias de claridade mais intensa.`,
+              `Une ${macroTxt}, leveza impressionante e design de grife feito para dar presença imediata a qualquer look.`
+            ],
+            b2: [
+              `Bloqueia o reflexo na hora sob sol forte e entrega caimento de grife que combina com roupa casual ou social sem esforço.`,
+              `Ideal para dirigir, caminhar ao ar livre ou curtir o fim de semana com os olhos descansados e visão sempre clara.`,
+              `Apoio nasal confortável e estrutura bem equilibrada garantem uso prolongado sem marcar nem escorregar.`,
+              `Acabamento polido e dobradiças firmes trazem sensação real de peça de boutique logo ao segurar nas mãos.`
+            ],
+            b3: [
+              `É aquele acessório impossível de passar despercebido, feito com hastes firmes para durar muito mais e destacar sua presença.`,
+              `Transforma até camiseta básica em produção alinhada e rende elogios sinceros em qualquer ambiente.`,
+              `Quem testa sob a luz do sol percebe imediatamente a diferença de clareza em comparação com lentes comuns.`,
+              `Virou favorito de quem não abre mão de conforto visual e estilo marcante o ano inteiro.`
+            ],
+            b4: [
+              `Quem veste pela primeira vez sente a leveza imediata no rosto e vê o visual subir de patamar no primeiro olhar.`,
+              `Durabilidade real, proteção confiável e design atemporal que combina com todas as estações e ocasiões.`,
+              `Um detalhe certeiro para levar na bolsa ou no carro e estar sempre pronto com elegância e proteção.`,
+              `Qualidade de vitrine pensada nos mínimos detalhes para entregar charme, firmeza e nitidez todos os dias.`
+            ]
           },
           audio: {
             hooks: [
               `Som limpo e grave potente! Olha ${meta.dem} ${prodName}!`,
               `Para tudo e sente a potência ${meta.prepCom} ${prodName}!`,
-              `Quer áudio de estúdio todo dia? Olha ${meta.dem} ${prodName}!`
+              `Quer áudio de estúdio todo dia? Olha ${meta.dem} ${prodName}!`,
+              `Chega de som abafado — conheça ${meta.dem} ${prodName}!`,
+              `Olha a nitidez absurda ${meta.prepCom} ${prodName}!`,
+              `Quem ouve ${meta.dem} ${prodName} não volta para fone comum!`
             ],
             b10: [
               `Conexão instantânea, ${macroTxt}, grave limpo e clareza em cada batida.`,
               `Áudio cristalino, ${macroTxt}, encaixe confortável e bateria para o dia todo.`,
-              `Design moderno, ${macroTxt}, grave forte e qualidade real sem ruído.`
+              `Design moderno, ${macroTxt}, grave forte e qualidade real sem ruído.`,
+              `Som envolvente, ${macroTxt}, pareamento rápido e conforto prolongado.`,
+              `Alta fidelidade, ${macroTxt}, isolamento eficiente e autonomia de sobra.`,
+              `Construção firme, ${macroTxt}, voz nítida em chamadas e grave encorpado.`
             ],
-            b1: `Com ${macroTxt}, conexão instantânea e encaixe super confortável, você sente cada batida com clareza e grave limpo.`,
-            b2: `Perfeito para treinar, trabalhar, gravar ou curtir o dia inteiro com autonomia de sobra e isolamento que faz diferença.`,
-            b3: `Chega de áudio abafado — aqui você tem qualidade de estúdio na sua rotina com visual moderno e construção sólida.`,
-            b4: `Você conecta uma única vez e já percebe o salto imediato de conforto, nitidez e potência em qualquer lugar.`
+            b1: [
+              `Com ${macroTxt}, conexão instantânea e encaixe super confortável, você sente cada batida com clareza e grave limpo.`,
+              `Traz ${macroTxt}, definição cristalina nos agudos e grave encorpado que transforma suas músicas, vídeos e chamadas.`,
+              `Une ${macroTxt}, pareamento sem atraso e ergonomia leve para usar por horas sem incomodar os ouvidos.`,
+              `Desenvolvido com ${macroTxt}, isolamento acústico inteligente e potência real que entrega som de estúdio onde você estiver.`
+            ],
+            b2: [
+              `Perfeito para treinar, trabalhar, gravar ou curtir o dia inteiro com autonomia de sobra e isolamento que faz diferença.`,
+              `Mantém a conexão estável sem cortes nem ruídos irritantes, garantindo foco total em reuniões, jogos ou podcasts.`,
+              `Bateria de longa duração e recarga rápida acompanham sua rotina corrida sem te deixar na mão.`,
+              `Compacto para levar no bolso e firme no uso diário, entregando praticidade imediata em qualquer lugar.`
+            ],
+            b3: [
+              `Chega de áudio abafado — aqui você tem qualidade de estúdio na sua rotina com visual moderno e construção sólida.`,
+              `Quem testa a primeira música já percebe a separação limpa dos instrumentos e o peso gostoso do grave.`,
+              `Virou escolha número um de quem precisa de nitidez real tanto para curtir música quanto para atender ligações.`,
+              `Mostra padrão superior logo no toque, unindo acabamento refinado e performance muito acima dos modelos básicos.`
+            ],
+            b4: [
+              `Você conecta uma única vez e já percebe o salto imediato de conforto, nitidez e potência em qualquer lugar.`,
+              `Um companheiro confiável para academia, escritório ou viagens com durabilidade real e som impressionante.`,
+              `Entrega tudo o que você espera de um áudio premium em um formato prático, moderno e fácil de usar.`,
+              `Cada detalhe foi calibrado para proporcionar imersão limpa, conforto duradouro e alta performance todos os dias.`
+            ]
           },
           footwear: {
             hooks: [
               `Conforto absurdo no primeiro passo! Olha ${meta.dem} ${prodName}!`,
               `Para tudo e olha o visual ${meta.prepCom} ${prodName} no pé!`,
-              `Chega de pé cansado — olha o nível ${meta.prepCom} ${prodName}!`
+              `Chega de pé cansado — olha o nível ${meta.prepCom} ${prodName}!`,
+              `Pisada leve de verdade? Conheça ${meta.dem} ${prodName}!`,
+              `Olha o amortecimento e estilo ${meta.prepCom} ${prodName}!`,
+              `Quem calça ${meta.dem} ${prodName} não quer outro modelo!`
             ],
             b10: [
               `Amortecimento macio, ${macroTxt}, solado firme e leveza o dia inteiro.`,
               `Pisada super macia, ${macroTxt}, costura reforçada e estilo esportivo top.`,
-              `Encaixe anatômico, ${macroTxt}, conforto real e visual que chama atenção.`
+              `Encaixe anatômico, ${macroTxt}, conforto real e visual que chama atenção.`,
+              `Solado aderente, ${macroTxt}, tecido respirável e leveza nos pés.`,
+              `Estabilidade real, ${macroTxt}, absorção de impacto e design moderno.`,
+              `Acabamento firme, ${macroTxt}, maciez imediata e presença marcante.`
             ],
-            b1: `Amortecimento macio que absorve impacto, ${macroTxt} e estrutura leve e respirável que abraça o pé o dia inteiro.`,
-            b2: `Acabamento reforçado, solado firme e visual moderno que combina perfeitamente com treino intenso ou rotina corrida.`,
-            b3: `Quem calça pela primeira vez não quer mais tirar do pé — entrega estabilidade, maciez real e durabilidade que impressiona.`,
-            b4: `Fica sensacional em qualquer ângulo e acompanha o seu ritmo do começo ao fim do dia sem cansar os pés.`
+            b1: [
+              `Amortecimento macio que absorve impacto, ${macroTxt} e estrutura leve e respirável que abraça o pé o dia inteiro.`,
+              `Com ${macroTxt}, entressola responsiva e cabedal ventilado, entrega pisada suave e estabilidade do primeiro ao último passo.`,
+              `Traz ${macroTxt}, encaixe anatômico confortável e leveza impressionante para encarar treino, caminhada ou rotina corrida.`,
+              `Feito com ${macroTxt}, solado aderente seguro e design arrojado que une alta performance e visual de destaque.`
+            ],
+            b2: [
+              `Acabamento reforçado, solado firme e visual moderno que combina perfeitamente com treino intenso ou rotina corrida.`,
+              `Reduz o cansaço nas pernas após horas em pé, mantendo ventilação constante e apoio firme no calcanhar.`,
+              `Costuras bem estruturadas e tração segura garantem confiança em diferentes pisos sem perder a flexibilidade.`,
+              `Fácil de combinar com calça, bermuda ou roupa de treino, entregando estilo esportivo limpo em qualquer ocasião.`
+            ],
+            b3: [
+              `Quem calça pela primeira vez não quer mais tirar do pé — entrega estabilidade, maciez real e durabilidade que impressiona.`,
+              `Basta caminhar alguns metros para sentir o retorno suave da pisada e a diferença frente aos calçados duros comuns.`,
+              `Virou favorito de quem passa o dia em movimento e exige conforto verdadeiro sem abrir mão do estilo.`,
+              `Chama atenção de longe pelo corte moderno e conquista de perto pela construção sólida em cada detalhe.`
+            ],
+            b4: [
+              `Fica sensacional em qualquer ângulo e acompanha o seu ritmo do começo ao fim do dia sem cansar os pés.`,
+              `Construção durável pensada para resistir ao uso intenso mantendo o formato bonito e o conforto intacto.`,
+              `É o upgrade certeiro que une leveza, proteção nas articulações e visual marcante em um só par.`,
+              `Qualidade superior em cada camada do solado para você caminhar, treinar e trabalhar com máximo bem-estar.`
+            ]
           },
           perfume: {
             hooks: [
               `Para tudo e sente o luxo ${meta.prepCom} ${prodName}!`,
               `É por isso que todos estão desejando ${meta.dem} ${prodName}!`,
-              `Olha a presença luxuosa ${meta.prepCom} ${prodName}!`
+              `Olha a presença luxuosa ${meta.prepCom} ${prodName}!`,
+              `Quer deixar rastro por onde passa? Olha ${meta.dem} ${prodName}!`,
+              `Impossível não perguntar qual é ${meta.dem} ${prodName}!`,
+              `Perfumaria de alto impacto: conheça ${meta.dem} ${prodName}!`
             ],
             b10: [
               `Fragrância envolvente, ${macroTxt}, projeção intensa e fixação por horas.`,
               `Notas luxuosas, ${macroTxt}, rastro marcante e elogios por onde você passa.`,
-              `Aroma viciante, ${macroTxt}, fixação prolongada e padrão de perfumaria importada.`
+              `Aroma viciante, ${macroTxt}, fixação prolongada e padrão de perfumaria importada.`,
+              `Essência sofisticada, ${macroTxt}, saída vibrante e presença inesquecível.`,
+              `Cheiro elegante, ${macroTxt}, alta fixação na pele e destaque imediato.`,
+              `Assinatura marcante, ${macroTxt}, projeção limpa e luxo em cada borrifada.`
             ],
-            b1: `Fragrância envolvente de alta perfumaria, ${macroTxt} e projeção intensa que chama atenção logo nas primeiras notas.`,
-            b2: `Fixação prolongada por horas na pele, deixando um rastro sofisticado e irresistível do trabalho até a noite.`,
-            b3: `Bastam duas borrifadas para transformar a sua presença e render elogios sinceros por onde você passa.`,
-            b4: `Virou a assinatura favorita de quem busca exclusividade, frasco deslumbrante e cheiro inesquecível o dia inteiro.`
+            b1: [
+              `Fragrância envolvente de alta perfumaria, ${macroTxt} e projeção intensa que chama atenção logo nas primeiras notas.`,
+              `Com ${macroTxt}, notas ricas bem equilibradas e saída vibrante, entrega uma assinatura olfativa digna de vitrine importada.`,
+              `Une ${macroTxt}, aroma envolvente e elegância imediata para transformar a forma como você chega em qualquer ambiente.`,
+              `Traz ${macroTxt}, coração sofisticado e projeção na medida certa que desperta curiosidade já no primeiro instante.`
+            ],
+            b2: [
+              `Fixação prolongada por horas na pele, deixando um rastro sofisticado e irresistível do trabalho até a noite.`,
+              `Evolui com delicadeza ao longo do dia mantendo notas intensas que grudam na pele e na roupa sem ficar enjoativo.`,
+              `Combina perfeitamente com encontros, eventos especiais ou rotina elegante, entregando frescor e profundidade na medida.`,
+              `O frasco chama atenção na penteadeira enquanto o perfume garante presença marcante durante horas seguidas.`
+            ],
+            b3: [
+              `Bastam duas borrifadas para transformar a sua presença e render elogios sinceros por onde você passa.`,
+              `É aquele cheiro inconfundível que faz as pessoas virarem o rosto e perguntarem na hora qual perfume você está usando.`,
+              `Quem testa pela primeira vez se surpreende com o rendimento excelente e com a duração real na pele.`,
+              `Virou desejo absoluto de quem ama fragrâncias sofisticadas que marcam memória sem precisar reaplicar toda hora.`
+            ],
+            b4: [
+              `Virou a assinatura favorita de quem busca exclusividade, frasco deslumbrante e cheiro inesquecível o dia inteiro.`,
+              `Perfeito para usar como sua marca registrada ou presentear alguém especial com impacto e bom gosto certeiro.`,
+              `Entrega experiência luxuosa do primeiro spray até o final da noite, elevando sua confiança em qualquer ocasião.`,
+              `Um verdadeiro tesouro de perfumaria que une apresentação impecável, projeção forte e fixação de alto nível.`
+            ]
           },
           beauty: {
             hooks: [
               `Olha o poder ${meta.prepCom} ${prodName} já no primeiro uso!`,
               `Para tudo e olha o resultado ${meta.prepCom} ${prodName}!`,
-              `É por isso que todos estão falando ${meta.prepCom} ${prodName}!`
+              `É por isso que todos estão falando ${meta.prepCom} ${prodName}!`,
+              `Quer elevar seu autocuidado hoje? Olha ${meta.dem} ${prodName}!`,
+              `Sua rotina de beleza sobe de nível com ${meta.dem} ${prodName}!`,
+              `Olha o viço e cuidado ${meta.prepCom} ${prodName}!`
             ],
             b10: [
               `Textura leve, ${macroTxt}, rápida absorção e resultado visível na hora.`,
               `Toque sedoso, ${macroTxt}, cuidado intensivo e pele radiante o dia todo.`,
-              `Fórmula concentrada, ${macroTxt}, acabamento natural e brilho saudável.`
+              `Fórmula concentrada, ${macroTxt}, acabamento natural e brilho saudável.`,
+              `Hidratação inteligente, ${macroTxt}, zero sensação pesada e maciez real.`,
+              `Absorção imediata, ${macroTxt}, cuidado diário e aspecto renovado.`,
+              `Padrão de clínica, ${macroTxt}, toque suave e beleza natural todo dia.`
             ],
-            b1: `Textura leve de rápida absorção, ${macroTxt} e resultado visível desde o primeiro uso que transforma a sua rotina todos os dias.`,
-            b2: `Toque sedoso sem pesar, nutrição profunda e acabamento natural que deixa a pele bonita e bem cuidada em qualquer luz.`,
-            b3: `Virou o favorito absoluto de quem exige cuidado de alto nível, praticidade imediata e qualidade real sem complicação.`,
-            b4: `Cada aplicação entrega uma experiência sensorial luxuosa que eleva sua autoestima do amanhecer até a noite.`
+            b1: [
+              `Textura leve de rápida absorção, ${macroTxt} e resultado visível desde o primeiro uso que transforma a sua rotina todos os dias.`,
+              `Com ${macroTxt}, fórmula concentrada e toque sedoso, entrega cuidado intensivo sem deixar a pele pesada ou oleosa.`,
+              `Traz ${macroTxt}, espalhabilidade suave e ativos de alto desempenho para devolver viço e maciez em poucos segundos.`,
+              `Desenvolvido com ${macroTxt}, absorção imediata e acabamento natural para cuidar de você com padrão profissional em casa.`
+            ],
+            b2: [
+              `Toque sedoso sem pesar, nutrição profunda e acabamento natural que deixa a pele bonita e bem cuidada em qualquer luz.`,
+              `Encaixa com facilidade na rotina da manhã ou da noite, preparando a pele com frescor e hidratação prolongada.`,
+              `Rende muito em cada aplicação e proporciona sensação limpa e confortável desde o primeiro toque.`,
+              `Ajuda a manter o aspecto saudável, uniforme e luminoso ao longo de todo o dia sem complicação.`
+            ],
+            b3: [
+              `Virou o favorito absoluto de quem exige cuidado de alto nível, praticidade imediata e qualidade real sem complicação.`,
+              `Quem inclui na rotina percebe rápido a maciez no toque e o brilho saudável que faz toda a diferença no espelho.`,
+              `Conquistou quem busca resultados consistentes no dia a dia com uma experiência agradável e leve.`,
+              `Mostra cuidado verdadeiro em cada gota, superando fórmulas comuns que prometem muito e entregam pouco.`
+            ],
+            b4: [
+              `Cada aplicação entrega uma experiência sensorial luxuosa que eleva sua autoestima do amanhecer até a noite.`,
+              `Prático de levar na nécessaire e indispensável para manter seu ritual de beleza sempre em dia.`,
+              `É o cuidado inteligente que une eficiência, suavidade e acabamento impecável para valorizar sua beleza natural.`,
+              `Qualidade de vitrine pensada nos mínimos detalhes para deixar sua rotina mais simples, prazerosa e eficiente.`
+            ]
           },
           tech: {
             hooks: [
               `Velocidade e design de outro nível! Olha ${meta.dem} ${prodName}!`,
               `Para tudo e olha o nível ${meta.prepCom} ${prodName} no setup!`,
-              `Quer performance real todo dia? Olha ${meta.dem} ${prodName}!`
+              `Quer performance real todo dia? Olha ${meta.dem} ${prodName}!`,
+              `Upgrade imediato na sua mesa! Conheça ${meta.dem} ${prodName}!`,
+              `Chega de travamento — olha a precisão ${meta.prepCom} ${prodName}!`,
+              `Olha o acabamento tech ${meta.prepCom} ${prodName}!`
             ],
             b10: [
               `Resposta instantânea, ${macroTxt}, ergonomia firme e desempenho de ponta.`,
               `Visual clean pro, ${macroTxt}, precisão total e praticidade no dia a dia.`,
-              `Construção sólida, ${macroTxt}, velocidade real e zero travamentos.`
+              `Construção sólida, ${macroTxt}, velocidade real e zero travamentos.`,
+              `Tecnologia atual, ${macroTxt}, toque preciso e produtividade imediata.`,
+              `Design inteligente, ${macroTxt}, uso prático e performance consistente.`,
+              `Acabamento moderno, ${macroTxt}, estabilidade firme e conforto prolongado.`
             ],
-            b1: `Resposta instantânea, ${macroTxt} e construção robusta feita para turbinar o seu setup com velocidade e zero travamentos.`,
-            b2: `Compacto, moderno e ergonômico, entrega desempenho firme, precisão cirúrgica e visual limpo logo no primeiro toque.`,
-            b3: `Esqueça modelos comuns lentos — aqui você tem tecnologia atual, conforto prolongado e praticidade real todo dia.`,
-            b4: `Você conecta uma vez e já sente o salto imediato de produtividade e qualidade em cada detalhe do acabamento.`
+            b1: [
+              `Resposta instantânea, ${macroTxt} e construção robusta feita para turbinar o seu setup com velocidade e zero travamentos.`,
+              `Com ${macroTxt}, precisão cirúrgica e ergonomia confortável, entrega desempenho firme para trabalhar, criar ou jogar.`,
+              `Traz ${macroTxt}, visual clean de alto padrão e praticidade imediata que deixam sua mesa muito mais funcional.`,
+              `Une ${macroTxt}, tecnologia atualizada e estabilidade real para acompanhar tarefas intensas sem engasgos.`
+            ],
+            b2: [
+              `Compacto, moderno e ergonômico, entrega desempenho firme, precisão cirúrgica e visual limpo logo no primeiro toque.`,
+              `Fácil de configurar e pronto para usar em segundos, eliminando bagunça e economizando tempo na sua rotina.`,
+              `Material resistente de toque agradável garante firmeza nas mãos mesmo após horas seguidas de uso.`,
+              `Combina estética minimalista com potência confiável, valorizando qualquer estação de trabalho ou estudo.`
+            ],
+            b3: [
+              `Esqueça modelos comuns lentos — aqui você tem tecnologia atual, conforto prolongado e praticidade real todo dia.`,
+              `Quem testa na rotina sente imediatamente o ganho de agilidade e a precisão superior em cada comando.`,
+              `Virou item obrigatório em setups organizados de quem exige fluidez e confiabilidade sem dor de cabeça.`,
+              `Entrega construção muito mais sólida do que opções genéricas, com acabamento limpo que impressiona de perto.`
+            ],
+            b4: [
+              `Você conecta uma vez e já sente o salto imediato de produtividade e qualidade em cada detalhe do acabamento.`,
+              `Durabilidade real e desempenho consistente pensados para fazer diferença todos os dias no seu trabalho ou lazer.`,
+              `É o upgrade inteligente que moderniza seu espaço e entrega eficiência de verdade sem complicação.`,
+              `Um equipamento confiável que une estilo, agilidade e excelente custo-benefício em um único produto.`
+            ]
           },
           fashion: {
             hooks: [
               `Um detalhe que transforma o visual! Olha ${meta.dem} ${prodName}!`,
               `Para tudo e olha o caimento ${meta.prepCom} ${prodName}!`,
-              `Olha a presença alinhada ${meta.prepCom} ${prodName}!`
+              `Olha a presença alinhada ${meta.prepCom} ${prodName}!`,
+              `Quer elevar o estilo sem esforço? Olha ${meta.dem} ${prodName}!`,
+              `Peça coringa de alto padrão: conheça ${meta.dem} ${prodName}!`,
+              `Quem usa ${meta.dem} ${prodName} chama atenção na hora!`
             ],
             b10: [
               `Caimento impecável, ${macroTxt}, toque macio e estilo que combina com tudo.`,
               `Corte moderno, ${macroTxt}, costura reforçada e elegância no primeiro olhar.`,
-              `Conforto o dia todo, ${macroTxt}, visual sofisticado e presença marcante.`
+              `Conforto o dia todo, ${macroTxt}, visual sofisticado e presença marcante.`,
+              `Acabamento alinhado, ${macroTxt}, versatilidade real e bom gosto imediato.`,
+              `Tecido confortável, ${macroTxt}, estrutura firme e visual de grife.`,
+              `Design atemporal, ${macroTxt}, durabilidade alta e destaque em qualquer look.`
             ],
-            b1: `Caimento impecável no corpo, ${macroTxt} e material resistente que une conforto real, elegância e praticidade todo dia.`,
-            b2: `Perfeita para looks casuais ou sofisticados, destacando bom gosto e acabamento refinado em cada costura e relevo.`,
-            b3: `É aquela peça coringa de alto padrão que veste super bem o dia inteiro e todo mundo elogia assim que você chega.`,
-            b4: `Você veste uma única vez e já sente a diferença no conforto, no corte alinhado e na durabilidade superior.`
+            b1: [
+              `Caimento impecável no corpo, ${macroTxt} e material resistente que une conforto real, elegância e praticidade todo dia.`,
+              `Com ${macroTxt}, corte atual e acabamento refinado, entrega um visual alinhado que destaca sua personalidade sem esforço.`,
+              `Traz ${macroTxt}, toque agradável e estrutura firme pensada para manter o formato perfeito por muito mais tempo.`,
+              `Une ${macroTxt}, costura reforçada e design versátil que funciona com a mesma elegância em várias ocasiões.`
+            ],
+            b2: [
+              `Perfeita para looks casuais ou sofisticados, destacando bom gosto e acabamento refinado em cada costura e relevo.`,
+              `Fácil de combinar com o que você já tem no armário, multiplicando suas opções com estilo limpo e moderno.`,
+              `Proporciona conforto prolongado da manhã até a noite sem perder o alinhamento nem a presença.`,
+              `Feita para encarar a rotina corrida mantendo o aspecto novo e bem cuidado em todos os detalhes.`
+            ],
+            b3: [
+              `É aquela peça coringa de alto padrão que veste super bem o dia inteiro e todo mundo elogia assim que você chega.`,
+              `Quem experimenta percebe logo no toque a diferença de qualidade frente aos modelos básicos comuns.`,
+              `Virou escolha favorita de quem gosta de se vestir bem com praticidade e presença marcante.`,
+              `Entrega visual de vitrine com conforto verdadeiro para acompanhar trabalho, passeios e eventos.`
+            ],
+            b4: [
+              `Você veste uma única vez e já sente a diferença no conforto, no corte alinhado e na durabilidade superior.`,
+              `Um investimento certeiro para o seu estilo que combina resistência, elegância e versatilidade real.`,
+              `Cada detalhe foi trabalhado para oferecer ajuste impecável, confiança e destaque em qualquer ambiente.`,
+              `Qualidade superior feita para durar e valorizar suas produções em todas as estações do ano.`
+            ]
           },
           home: {
             hooks: [
               `Praticidade real todo dia! Olha ${meta.dem} ${prodName}!`,
               `Para tudo e olha como ${meta.dem} ${prodName} facilita seu dia!`,
-              `Olha a inteligência e qualidade ${meta.prepCom} ${prodName}!`
+              `Olha a inteligência e qualidade ${meta.prepCom} ${prodName}!`,
+              `Quer economizar tempo na rotina? Conheça ${meta.dem} ${prodName}!`,
+              `Achado indispensável para sua casa! Olha ${meta.dem} ${prodName}!`,
+              `Olha o acabamento e utilidade ${meta.prepCom} ${prodName}!`
             ],
             b10: [
               `Material resistente, ${macroTxt}, design moderno e uso simples em segundos.`,
               `Alta durabilidade, ${macroTxt}, praticidade imediata e economia de tempo.`,
-              `Acabamento firme, ${macroTxt}, fácil de limpar e feito para durar muito.`
+              `Acabamento firme, ${macroTxt}, fácil de limpar e feito para durar muito.`,
+              `Solução inteligente, ${macroTxt}, organização limpa e eficiência diária.`,
+              `Visual bonito, ${macroTxt}, estrutura forte e praticidade na primeira vez.`,
+              `Qualidade real, ${macroTxt}, uso intuitivo e rotina muito mais leve.`
             ],
-            b1: `Material super resistente, ${macroTxt} e uso simples e inteligente que resolve tudo na sua rotina em poucos segundos.`,
-            b2: `Design moderno, fácil de limpar e feito com acabamento firme para aguentar o ritmo intenso do seu dia a dia.`,
-            b3: `Depois que você testa pela primeira vez, não entende como viveu tanto tempo sem essa praticidade em casa.`,
-            b4: `Une beleza, resistência real e economia de tempo todos os dias — um upgrade inteligente que vale cada centavo.`
+            b1: [
+              `Material super resistente, ${macroTxt} e uso simples e inteligente que resolve tudo na sua rotina em poucos segundos.`,
+              `Com ${macroTxt}, design funcional e estrutura reforçada, traz agilidade real para as tarefas do dia a dia.`,
+              `Traz ${macroTxt}, acabamento bonito e praticidade imediata que deixa sua casa muito mais organizada e eficiente.`,
+              `Une ${macroTxt}, operação intuitiva e alta durabilidade para facilitar sua vida sem esforço.`
+            ],
+            b2: [
+              `Design moderno, fácil de limpar e feito com acabamento firme para aguentar o ritmo intenso do seu dia a dia.`,
+              `Ocupa pouco espaço, combina com qualquer ambiente e entrega desempenho consistente sempre que você precisa.`,
+              `Pensado para evitar desperdício de tempo, trazendo solução limpa e confortável logo no primeiro uso.`,
+              `Construção bem planejada com materiais duráveis que mantêm a aparência impecável por muito tempo.`
+            ],
+            b3: [
+              `Depois que você testa pela primeira vez, não entende como viveu tanto tempo sem essa praticidade em casa.`,
+              `Quem usa na rotina aprova de imediato porque entrega exatamente o que promete com zero complicação.`,
+              `Virou sucesso absoluto entre quem busca organização, eficiência e qualidade de verdade no lar.`,
+              `Mostra firmeza e capricho em cada detalhe, superando de longe os modelos frágeis comuns.`
+            ],
+            b4: [
+              `Une beleza, resistência real e economia de tempo todos os dias — um upgrade inteligente que vale cada centavo.`,
+              `Ideal para uso diário ou para presentear com utilidade garantida e excelente acabamento.`,
+              `Transforma tarefas chatas em algo rápido e simples, deixando sua rotina muito mais leve.`,
+              `Qualidade confiável pensada para acompanhar sua casa por anos com máxima eficiência.`
+            ]
           },
           universal: {
             hooks: [
               `Para tudo e olha o nível real ${meta.prepCom} ${prodName}!`,
               `Quem vê ${meta.dem} ${prodName} de perto não acredita!`,
-              `Olha a presença e perfeição ${meta.prepCom} ${prodName}!`
+              `Olha a presença e perfeição ${meta.prepCom} ${prodName}!`,
+              `Esquece o comum e olha ${meta.dem} ${prodName}!`,
+              `É por isso que ${meta.dem} ${prodName} virou destaque absoluto!`,
+              `Quer qualidade de verdade? Olha ${meta.dem} ${prodName}!`
             ],
             b10: [
               `Design de vitrine, ${macroTxt}, sofisticado e qualidade que impressiona.`,
               `Acabamento premium, ${macroTxt}, construção firme e brilho inconfundível.`,
-              `Presença imponente, ${macroTxt}, durabilidade real e estilo de alto padrão.`
+              `Presença imponente, ${macroTxt}, durabilidade real e estilo de alto padrão.`,
+              `Visual refinado, ${macroTxt}, material resistente e destaque imediato.`,
+              `Padrão superior, ${macroTxt}, praticidade real e beleza em cada linha.`,
+              `Construção sólida, ${macroTxt}, charme único e qualidade que você sente.`
             ],
-            b1: `Com ${macroTxt}, construção firme e design de vitrine, entrega padrão superior e presença marcante logo no primeiro segundo.`,
-            b2: `Visual sofisticado de perto, praticidade imediata e durabilidade de verdade para superar qualquer expectativa no dia a dia.`,
-            b3: `Quem recebe em casa se surpreende com cada detalhe — é o upgrade inteligente que faz toda a diferença desde o primeiro uso.`,
-            b4: `Lado a lado com modelos comuns, o brilho, o cuidado no acabamento e a qualidade real saltam aos olhos na hora.`
+            b1: [
+              `Com ${macroTxt}, construção firme e design de vitrine, entrega padrão superior e presença marcante logo no primeiro segundo.`,
+              `Traz ${macroTxt}, acabamento caprichado e materiais resistentes pensados para impressionar tanto de longe quanto de perto.`,
+              `Une ${macroTxt}, visual sofisticado e funcionalidade real para elevar o seu padrão todos os dias.`,
+              `Feito com ${macroTxt}, linhas bem definidas e qualidade consistente que se destaca imediatamente dos modelos comuns.`
+            ],
+            b2: [
+              `Visual sofisticado de perto, praticidade imediata e durabilidade de verdade para superar qualquer expectativa no dia a dia.`,
+              `Combina estilo limpo, conforto no uso e resistência firme para acompanhar sua rotina sem perder o brilho.`,
+              `Cada detalhe foi planejado para entregar confiança, beleza e desempenho muito acima da média.`,
+              `Versátil, atual e bem estruturado, entrega uma experiência superior logo no primeiro contato.`
+            ],
+            b3: [
+              `Quem recebe em casa se surpreende com cada detalhe — é o upgrade inteligente que faz toda a diferença desde o primeiro uso.`,
+              `Virou favorito de quem pesquisa bem antes de comprar e não abre mão de qualidade real.`,
+              `É o tipo de escolha certeira que rende elogios imediatos e mostra bom gosto sem esforço.`,
+              `Supera fácil as versões básicas do mercado com acabamento mais firme e apresentação impecável.`
+            ],
+            b4: [
+              `Lado a lado com modelos comuns, o brilho, o cuidado no acabamento e a qualidade real saltam aos olhos na hora.`,
+              `Perfeito para uso próprio ou para presentear com impacto, reunindo durabilidade, estilo e confiança.`,
+              `Uma escolha inteligente para quem valoriza padrão alto e quer acertar de primeira.`,
+              `Qualidade construída para durar, mantendo a mesma presença marcante do primeiro ao último dia.`
+            ]
           }
         };
 
         const b = BANK[scriptCat] || BANK.universal;
+        const asArr = (v) => (Array.isArray(v) ? v : [v]);
+        const b1List = asArr(b.b1);
+        const b2List = asArr(b.b2);
+        const b3List = asArr(b.b3);
+        const b4List = asArr(b.b4);
         const adPlatform = document.getElementById("selAdPlatformInline")?.value || document.getElementById("selAdPlatform")?.value || "tiktok";
         const ctaList = getUrgencyPlatformCtaVariants(adPlatform, meta);
         const hist = loadScriptHistory();
@@ -9056,12 +9445,18 @@
         const extraClosersShort = [
           `Visual imponente que eleva seu padrão logo no primeiro olhar.`,
           `Padrão superior que impressiona de perto em qualquer ocasião.`,
-          `Qualidade de vitrine feita para durar e se destacar todo dia.`
+          `Qualidade de vitrine feita para durar e se destacar todo dia.`,
+          `Escolha certeira de quem exige capricho real em cada detalhe.`,
+          `Presença limpa e sofisticada que conquista já no primeiro minuto.`,
+          `Acabamento diferenciado feito para superar expectativas no dia a dia.`
         ];
         const extraClosersLong = [
           `Quem recebe em casa se surpreende com o nível real de perto — é o upgrade inteligente que entrega presença e confiança sem esforço.`,
           `Cada linha foi pensada para unir beleza, conforto e durabilidade superior, superando de longe qualquer modelo comum do mercado.`,
-          `Perfeito para usar no dia a dia ou presentear com impacto: entrega padrão premium e rende elogios desde o primeiro minuto.`
+          `Perfeito para usar no dia a dia ou presentear com impacto: entrega padrão premium e rende elogios desde o primeiro minuto.`,
+          `Une praticidade, bom gosto e resistência verdadeira para acompanhar você com destaque em todos os momentos da semana.`,
+          `É o tipo de compra inteligente que você sente o valor assim que abre a embalagem e recomenda sem pensar duas vezes.`,
+          `Feito nos mínimos detalhes para entregar charme, confiança e durabilidade muito acima do que você encontra por aí.`
         ];
 
         const hasSentenceRepeat = (txt) => {
@@ -9082,16 +9477,24 @@
         let bestOut = "";
         let bestScore = Infinity;
         let chosenSig = "";
-        let bestH = 0, bestB = 0, bestC = 0;
+        let bestH = 0, bestB = 0, bestC = 0, bestB1 = 0, bestB2 = 0, bestB3 = 0, bestB4 = 0;
 
-        for (let attempt = 0; attempt < 32; attempt++) {
+        for (let attempt = 0; attempt < 48; attempt++) {
           const hi = pickDifferentIndex(b.hooks.length, hist.lastHook);
           const bi = pickDifferentIndex(b.b10.length, hist.lastBen);
           const ci = pickDifferentIndex(ctaList.length, hist.lastCta);
-          const exS = extraClosersShort[attempt % extraClosersShort.length];
-          const exL = extraClosersLong[attempt % extraClosersLong.length];
+          const i1 = pickDifferentIndex(b1List.length, hist.lastB1 ?? -1);
+          const i2 = pickDifferentIndex(b2List.length, hist.lastB2 ?? -1);
+          const i3 = pickDifferentIndex(b3List.length, hist.lastB3 ?? -1);
+          const i4 = pickDifferentIndex(b4List.length, hist.lastB4 ?? -1);
+          const exS = extraClosersShort[cryptoRandInt(extraClosersShort.length)];
+          const exL = extraClosersLong[cryptoRandInt(extraClosersLong.length)];
           const hook = b.hooks[hi];
           const b10 = b.b10[bi];
+          const s1 = b1List[i1];
+          const s2 = b2List[i2];
+          const s3 = b3List[i3];
+          const s4 = b4List[i4];
           const cta = ctaList[ci];
 
           let raw = "";
@@ -9104,42 +9507,45 @@
               raw = `${hook} ${b10} ${cta.replace(/\s+antes que acabe o estoque!/i, " antes que acabe!")}`;
             }
           } else if (dur <= 17) {
-            // 15s -> alvo ~308 caracteres (faixa 295–320 chars • NUNCA mistura b10 com b1!)
-            const opt15A = `${hook} ${b.b1} ${b.b2} ${cta}`;
-            const opt15B = `${hook} ${b.b1} ${exS} ${cta}`;
-            const opt15C = `${hook} ${b10} ${b.b2} ${cta}`;
-            const cands15 = [opt15A, opt15B, opt15C].map((c) => dedupeCommercialWordsPt(c, prodName)).filter((c) => !hasSentenceRepeat(c));
+            // 15s -> alvo ~308 caracteres (faixa 295–320 chars • variações reais b1/b2/b3!)
+            const opt15A = `${hook} ${s1} ${s2} ${cta}`;
+            const opt15B = `${hook} ${s1} ${exS} ${cta}`;
+            const opt15C = `${hook} ${b10} ${s2} ${cta}`;
+            const opt15D = `${hook} ${s1} ${s3} ${cta}`;
+            const cands15 = [opt15A, opt15B, opt15C, opt15D].map((c) => dedupeCommercialWordsPt(c, prodName)).filter((c) => !hasSentenceRepeat(c));
             const rankFn = (s) => Math.abs(s.length - targetLen) + countRepeatedContentWordsPt(s, prodName) * 65;
             raw = cands15.sort((a, z) => rankFn(a) - rankFn(z))[0] || opt15A;
           } else if (dur <= 24) {
-            // 20s -> alvo ~410 caracteres (faixa 395–425 chars • b1 + b2 + b3, ZERO b10!)
-            const opt20A = `${hook} ${b.b1} ${b.b2} ${b.b3} ${cta}`;
-            const opt20B = `${hook} ${b10} ${b.b2} ${b.b3} ${cta}`;
-            const opt20C = `${hook} ${b.b1} ${b.b2} ${exS} ${cta}`;
-            const cands20 = [opt20A, opt20B, opt20C].map((c) => dedupeCommercialWordsPt(c, prodName)).filter((c) => !hasSentenceRepeat(c));
+            // 20s -> alvo ~410 caracteres (faixa 395–425 chars • combinações sorteadas!)
+            const opt20A = `${hook} ${s1} ${s2} ${s3} ${cta}`;
+            const opt20B = `${hook} ${b10} ${s2} ${s3} ${cta}`;
+            const opt20C = `${hook} ${s1} ${s2} ${s4} ${cta}`;
+            const opt20D = `${hook} ${s1} ${s3} ${exS} ${cta}`;
+            const cands20 = [opt20A, opt20B, opt20C, opt20D].map((c) => dedupeCommercialWordsPt(c, prodName)).filter((c) => !hasSentenceRepeat(c));
             const rankFn = (s) => Math.abs(s.length - targetLen) + countRepeatedContentWordsPt(s, prodName) * 65;
             raw = cands20.sort((a, z) => rankFn(a) - rankFn(z))[0] || opt20A;
           } else {
-            // 30s -> alvo ~615 caracteres (faixa 595–635 chars • b1 + b2 + b3 + b4 + fechamento inédito, ZERO repetição!)
-            const opt30A = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${cta}`;
-            const opt30B = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${exS} ${cta}`;
-            const opt30C = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${exL} ${cta}`;
+            // 30s -> alvo ~615 caracteres (faixa 595–635 chars • b1+b2+b3+b4 todos variados!)
+            const opt30A = `${hook} ${s1} ${s2} ${s3} ${s4} ${cta}`;
+            const opt30B = `${hook} ${s1} ${s2} ${s3} ${s4} ${exS} ${cta}`;
+            const opt30C = `${hook} ${s1} ${s2} ${s3} ${s4} ${exL} ${cta}`;
             const cands30 = [opt30A, opt30B, opt30C].map((c) => dedupeCommercialWordsPt(c, prodName)).filter((c) => !hasSentenceRepeat(c));
             const rankFn = (s) => Math.abs(s.length - targetLen) + countRepeatedContentWordsPt(s, prodName) * 65;
             raw = cands30.sort((a, z) => rankFn(a) - rankFn(z))[0] || opt30B;
           }
 
           const cleanCand = dedupeCommercialWordsPt(fixPtAccents(fixPtBrContractions(raw)), prodName);
-          const sig = `sup-${dur}-${scriptCat}-${hi}-${bi}-${ci}`;
+          const sig = `sup-${dur}-${scriptCat}-${hi}-${bi}-${i1}-${i2}-${i3}-${i4}-${ci}`;
           const repeatPen = hasSentenceRepeat(cleanCand) ? 500 : 0;
           const wordRepeatPen = countRepeatedContentWordsPt(cleanCand, prodName) * 65;
-          const usedPen = hist.sigs.includes(sig) ? 100 : 0;
+          const usedPen = hist.sigs.includes(sig) ? 140 : 0;
           const score = Math.abs(cleanCand.length - targetLen) + usedPen + repeatPen + wordRepeatPen;
           if (score < bestScore) {
             bestScore = score;
             bestOut = cleanCand;
             chosenSig = sig;
             bestH = hi; bestB = bi; bestC = ci;
+            bestB1 = i1; bestB2 = i2; bestB3 = i3; bestB4 = i4;
           }
           if (score <= 6) break;
         }
@@ -9148,61 +9554,314 @@
         hist.lastHook = bestH;
         hist.lastBen = bestB;
         hist.lastCta = bestC;
+        hist.lastB1 = bestB1;
+        hist.lastB2 = bestB2;
+        hist.lastB3 = bestB3;
+        hist.lastB4 = bestB4;
         saveScriptHistory(hist);
         return bestOut;
       }
 
       // -----------------------------------------------------------------------
-      // F) DIREÇÃO MULTI-CENÁRIO DE SUPERPRODUÇÃO (FIM DO "VULCÃO REPETIDO")
+      // F) BLINDAGEM TOTAL ANTI-REPETIÇÃO MULTI-COMPRADORES (v22 • 1.440+ COMBINAÇÕES ÚNICAS POR NICHO)
       // -----------------------------------------------------------------------
+      const VISUAL_COMBO_HIST_KEY = "nexora_unique_visual_combos_v22";
+      let _activeUniqueRunBundle = null;
+
+      const MALE_CAST_POOL = [
+        "charismatic 32-year-old Brazilian man with short dark hair, neatly trimmed short beard, wearing a sharp tailored dark charcoal blazer over a fitted black crew-neck shirt",
+        "confident 28-year-old Brazilian man with styled dark wavy hair and light stubble, wearing a sleek midnight-navy structured jacket over a dark graphite tee",
+        "refined 36-year-old Brazilian man with clean side-part dark hair and well-groomed beard, wearing a tailored espresso-brown overshirt over a clean black knit top",
+        "charismatic 26-year-old Brazilian man with clean-cut short fade hair and warm confident expression, wearing a modern matte-black minimalist bomber jacket over a charcoal tee",
+        "distinguished 39-year-old Brazilian man with salt-and-pepper temples and crisp tailored posture, wearing a sleek dark slate suit jacket over an open-collar dark shirt",
+        "stylish 30-year-old Brazilian man with short curly dark hair and subtle goatee, wearing a tailored deep-olive luxury jacket over a fitted black shirt",
+        "modern 27-year-old Brazilian man with clean athletic build and neat dark hair, wearing a sharp dark taupe minimalist linen overshirt over a black crew tee",
+        "sophisticated 34-year-old Brazilian man with short dark hair and confident warm smile, wearing a tailored charcoal double-breasted coat over a fine black turtleneck"
+      ];
+
+      const FEMALE_CAST_POOL = [
+        "charismatic 28-year-old Brazilian woman with warm natural makeup and flowing dark-brown hair, wearing a sleek tailored black blazer",
+        "radiant 25-year-old Brazilian woman with glossy chestnut waves and glowing skin, wearing an elegant ivory silk blouse",
+        "sophisticated 31-year-old Brazilian woman with sleek low-bun dark hair and refined pearl studs, wearing a soft champagne satin top",
+        "charismatic 27-year-old Brazilian woman with honey-highlighted wavy hair and warm natural smile, wearing a minimalist cream cashmere knit",
+        "elegant 33-year-old Brazilian woman with shoulder-length dark hair and soft luminous makeup, wearing a deep emerald-silk tailored blouse",
+        "stylish 24-year-old Brazilian woman with natural dark curly hair and bright expressive eyes, wearing a chic warm-beige minimalist top",
+        "poised 29-year-old Brazilian woman with sleek straight dark hair and delicate gold jewelry, wearing a tailored caramel linen blazer",
+        "charming 35-year-old Brazilian woman with soft layered brunette hair and serene confident glow, wearing a crisp off-white silk shirt"
+      ];
+
+      const EVENING_WALK_LOCATIONS = [
+        { scene: "an upscale illuminated European evening avenue with warm golden street lights and architectural city bokeh behind", motion: "warm golden street lights and evening city bokeh" },
+        { scene: "a sleek high-rise rooftop promenade at twilight with warm amber lounge lights and glowing city skyline bokeh behind", motion: "warm amber rooftop lights and twilight skyline bokeh" },
+        { scene: "a luxurious glass-walled architectural gallery walkway at dusk with soft golden pendant lights and modern reflections behind", motion: "soft golden architectural lights and warm glass bokeh" },
+        { scene: "an upscale modern downtown plaza in the evening with warm glowing boutique windows and soft golden bokeh behind", motion: "glowing upscale boutique lights and evening plaza bokeh" },
+        { scene: "an exclusive stone-paved luxury hotel courtyard at dusk with warm architectural sconces and serene bokeh behind", motion: "warm architectural courtyard lights and soft evening bokeh" },
+        { scene: "a stylish metropolitan boulevard at golden twilight with warm street lanterns and deep architectural bokeh behind", motion: "warm twilight boulevard lanterns and golden city bokeh" },
+        { scene: "a contemporary luxury marina boardwalk at evening dusk with warm shimmering waterfront lights and golden bokeh behind", motion: "warm waterfront evening lights and shimmering golden bokeh" },
+        { scene: "an elegant tree-lined upscale evening promenade with soft warm string lights and luminous dark architectural bokeh behind", motion: "warm evening promenade lights and golden foliage bokeh" }
+      ];
+
+      const SUNLIT_WALK_LOCATIONS = [
+        { scene: "a bright sunlit Parisian-style limestone boutique avenue with warm golden daylight and soft architectural bokeh behind", motion: "golden sunlit avenue light and soft architectural bokeh" },
+        { scene: "a sunlit modern architectural travertine colonnade with warm diagonal sunbeams and airy cream stone bokeh behind", motion: "warm sunlit travertine beams and bright airy bokeh" },
+        { scene: "a lush sunlit European garden promenade with warm morning light filtering through soft green foliage bokeh behind", motion: "sunlit garden rays and soft green foliage bokeh" },
+        { scene: "a bright contemporary coastal stone terrace with clean morning sunlight and luminous airy horizon bokeh behind", motion: "bright coastal sunlight and airy horizon bokeh" },
+        { scene: "a stylish sunlit urban art-district boulevard with crisp daylight and warm modern architectural depth behind", motion: "crisp urban daylight and warm architectural bokeh" },
+        { scene: "a sunlit upscale open-air shopping courtyard with warm honey-toned sandstone arches and soft golden bokeh behind", motion: "warm sandstone courtyard sunbeams and golden bokeh" },
+        { scene: "a bright sunlit minimalist rooftop terrace with clear blue-sky daylight and clean modern stone depth behind", motion: "clear sunlit rooftop light and soft airy bokeh" },
+        { scene: "a sunlit leafy boutique street during late golden hour with warm amber sun flare and creamy urban bokeh behind", motion: "warm late-afternoon sunbeams and creamy street bokeh" }
+      ];
+
+      const BEAUTY_VANITY_LOCATIONS = [
+        { scene: "beside a sunlit mirror above a completely clear spotless empty white Carrara marble countertop with open space all around her and luminous morning daylight bokeh behind", motion: "soft morning daylight bokeh beside the sunlit mirror and spotless white marble surface" },
+        { scene: "in a serene luxury suite dressing lounge beside a softly backlit wall mirror above a completely clear spotless empty beige travertine counter with warm golden window bokeh behind", motion: "warm golden window bokeh beside the backlit mirror and clear travertine counter" },
+        { scene: "near tall sunlit French apartment windows beside a clean frameless mirror above a completely clear spotless empty cream marble console with airy golden sunbeams behind", motion: "airy golden window sunbeams and luminous Parisian apartment bokeh" },
+        { scene: "inside a bright architectural spa dressing room beside a clean illuminated vanity mirror above a completely clear spotless empty alabaster stone shelf with soft radiant light bokeh behind", motion: "radiant spa light bokeh and serene bright alabaster depth" },
+        { scene: "in a refined minimalist boutique lounge beside a warm sunlit arch mirror above a completely clear spotless empty honed limestone counter with delicate golden dust bokeh behind", motion: "warm sunlit arch glow and delicate golden boutique bokeh" },
+        { scene: "inside an upscale penthouse vanity room during golden hour beside a sleek mirror above a completely clear spotless empty polished cream stone surface with soft sunset bokeh behind", motion: "soft golden-hour sunset bokeh and luminous vanity glow" },
+        { scene: "in a bright contemporary Parisian loft beside a sunlit mirror above a completely clear spotless empty light-oak and marble counter with dappled window light behind", motion: "dappled natural window light and creamy loft bokeh" },
+        { scene: "in an exclusive luxury hotel dressing suite beside a softly glowing mirror above a completely clear spotless empty satin-ivory vanity counter with warm champagne bokeh behind", motion: "warm champagne suite glow and soft luxury bokeh" }
+      ];
+
+      const DESK_TECH_LOCATIONS = [
+        { scene: "at a sleek minimalist matte-dark architectural creator desk with warm tungsten key light and soft modern studio depth behind", motion: "soft modern studio depth and warm key-light bokeh" },
+        { scene: "at a refined dark walnut executive desk beside floor-to-ceiling twilight windows with soft city lights bokeh behind", motion: "twilight window city bokeh and clean studio reflections" },
+        { scene: "at an ultra-clean bright modern Scandinavian oak workspace bathed in crisp natural window daylight with soft architectural bokeh behind", motion: "crisp natural daylight and clean modern workspace bokeh" },
+        { scene: "at a contemporary dark carbon-slate studio workstation with subtle warm-white architectural light strips softly blurred behind", motion: "soft architectural light strips and deep modern studio bokeh" },
+        { scene: "at a sunlit architectural concrete studio table in a bright creative loft with warm morning sunbeams behind", motion: "warm morning loft sunbeams and soft creative depth" },
+        { scene: "at a sleek midnight-graphite home office desk with warm golden desk-lamp ambiance and deep blurred shelving behind", motion: "warm golden desk-lamp ambiance and sleek office bokeh" },
+        { scene: "at a bright minimalist glass-and-stone designer desk with clean diffused daylight and airy studio depth behind", motion: "clean diffused daylight and bright designer studio bokeh" },
+        { scene: "at a high-end dark smoked-oak studio console with balanced cinema rim lighting and subtle golden bokeh spheres behind", motion: "balanced cinema rim lighting and warm studio bokeh" }
+      ];
+
+      function _loadVisualComboHistory() {
+        try {
+          const raw = localStorage.getItem(VISUAL_COMBO_HIST_KEY);
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function _saveVisualComboHistory(arr) {
+        try {
+          localStorage.setItem(VISUAL_COMBO_HIST_KEY, JSON.stringify(arr.slice(-120)));
+        } catch {}
+      }
+
+      function rollUniqueVisualBundle(runTag = "") {
+        const hist = _loadVisualComboHistory();
+        const recentSet = new Set(hist.slice(-40));
+        let chosen = null;
+        for (let attempt = 0; attempt < 24; attempt++) {
+          const heroIdx = cryptoRandInt(6);
+          let showcaseIdx = cryptoRandInt(6);
+          if (showcaseIdx === heroIdx) showcaseIdx = (heroIdx + 1 + cryptoRandInt(5)) % 6;
+          const kineticIdx = cryptoRandInt(6);
+          const maleIdx = cryptoRandInt(MALE_CAST_POOL.length);
+          const femaleIdx = cryptoRandInt(FEMALE_CAST_POOL.length);
+          const locIdx = cryptoRandInt(8);
+          const sig = `${heroIdx}-${showcaseIdx}-${kineticIdx}-${maleIdx}-${femaleIdx}-${locIdx}`;
+          chosen = {
+            runTag: runTag || `run_${Date.now()}`,
+            sig,
+            heroIdx,
+            showcaseIdx,
+            kineticIdx,
+            maleIdx,
+            femaleIdx,
+            locIdx,
+            createdAt: Date.now()
+          };
+          if (!recentSet.has(sig)) break;
+        }
+        hist.push(chosen.sig);
+        _saveVisualComboHistory(hist);
+        _activeUniqueRunBundle = chosen;
+        return chosen;
+      }
+
+      function getActiveUniqueBundle() {
+        if (!_activeUniqueRunBundle || (Date.now() - _activeUniqueRunBundle.createdAt) > 180000) {
+          return rollUniqueVisualBundle();
+        }
+        return _activeUniqueRunBundle;
+      }
+
+      window.__NEXORA_ROLL_UNIQUE_RUN__ = (runTag) => rollUniqueVisualBundle(runTag);
+
+      function getHeroWorldPool(nicheId, refItem, selectedModelBase) {
+        if (nicheId === "moda_feminina") {
+          return [
+            { scene: `Bright airy high-fashion boutique commercial hero shot showcasing ${refItem} facing cleanly forward in a sunlit minimalist Parisian cream-and-travertine studio with soft golden window sunbeams, airy breeze-ready fabric drape and delicate floating light bokeh, centered cleanly in the upper-center safe zone.`, motionAtm: "soft golden window sunbeams and delicate floating light bokeh" },
+            { scene: `Editorial luxury fashion hero shot of ${refItem} facing cleanly forward inside a sunlit Italian limestone gallery with tall arched columns, warm morning light rays and gentle breezy motion depth behind, centered in the upper-center safe zone.`, motionAtm: "warm morning limestone sunbeams and airy gallery bokeh" },
+            { scene: `Sun-drenched Mediterranean courtyard fashion hero shot showcasing ${refItem} facing cleanly forward framed by warm honey-toned sandstone architecture, soft dappled palm leaf shadows and luminous golden bokeh behind, upper-center safe zone.`, motionAtm: "dappled Mediterranean sunlight and warm sandstone bokeh" },
+            { scene: `Refined minimalist ivory loft fashion hero shot of ${refItem} facing cleanly forward beside floor-to-ceiling sheer sunlit curtains bathed in silky golden afternoon light and bright creamy depth behind, upper-center safe zone.`, motionAtm: "silky golden afternoon sunbeams and bright creamy loft bokeh" },
+            { scene: `High-end designer boutique showroom hero shot showcasing ${refItem} facing cleanly forward against warm fluted oak, brushed champagne brass accents and soft editorial sunlight depth behind, upper-center safe zone.`, motionAtm: "warm boutique sunlight and soft champagne brass bokeh" },
+            { scene: `Airy glass-conservatory editorial fashion hero shot of ${refItem} facing cleanly forward surrounded by crisp luminous daylight, subtle botanical shadow play and soft golden bokeh behind, upper-center safe zone.`, motionAtm: "luminous conservatory daylight and gentle golden bokeh" }
+          ];
+        }
+        if (nicheId === "brinquedos") {
+          return [
+            { scene: `Vibrant cheerful sunlit commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing forward inside a bright modern playroom bathed in happy natural daylight with colorful floating pastel bokeh spheres all around and below it, centered in the upper-center safe zone.`, motionAtm: "colorful floating pastel bokeh spheres and happy natural daylight" },
+            { scene: `Bright playful studio commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing forward above a sunlit Scandinavian birch-wood play stage with warm golden sunbeams and joyful multicolored light bokeh behind, upper-center safe zone.`, motionAtm: "warm sunbeams and joyful multicolored studio bokeh" },
+            { scene: `Cheerful sky-bright commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing forward inside an airy sunlit family creative loft with crisp cheerful light and floating glowing color-bubble bokeh behind, upper-center safe zone.`, motionAtm: "floating glowing color-bubble bokeh and crisp cheerful daylight" },
+            { scene: `Lively modern kids-studio commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing forward above a smooth cream-and-wood architectural play podium with soft rainbow prism light reflections and bright bokeh behind, upper-center safe zone.`, motionAtm: "soft rainbow prism light reflections and bright studio bokeh" },
+            { scene: `Joyful outdoor sunlit patio commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing forward bathed in warm golden afternoon sunshine with cheerful blurred garden colors and floating sunlit sparkles behind, upper-center safe zone.`, motionAtm: "warm afternoon sunshine and floating sunlit sparkles" },
+            { scene: `Crisp editorial toy-showcase commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing forward in a bright clean pastel-sky architectural studio with vibrant soft light beams and playful depth bokeh behind, upper-center safe zone.`, motionAtm: "vibrant soft studio light beams and playful pastel bokeh" }
+          ];
+        }
+        if (nicheId === "pet") {
+          return [
+            { scene: `Warm heartwarming sunlit home commercial hero shot of ${refItem} presented cleanly forward inside a cozy bright sunlit living room with golden morning sunbeams and airy floating bokeh behind, centered in the upper-center safe zone.`, motionAtm: "golden morning sunbeams and airy sunlit home bokeh" },
+            { scene: `Bright welcoming sunlit garden-terrace commercial hero shot of ${refItem} presented cleanly forward framed by warm wood decking, soft blurred lush greenery and golden afternoon light behind, upper-center safe zone.`, motionAtm: "warm afternoon sunlight and soft lush garden bokeh" },
+            { scene: `Cozy Scandinavian home-studio commercial hero shot of ${refItem} presented cleanly forward above light honey-oak textures with bright natural window daylight and soft warm dust motes behind, upper-center safe zone.`, motionAtm: "bright natural window light and gentle sunlit dust motes" },
+            { scene: `Airy sunlit apartment-balcony commercial hero shot of ${refItem} presented cleanly forward bathed in warm golden-hour sunrays with soft warm bokeh and serene home depth behind, upper-center safe zone.`, motionAtm: "warm golden-hour sunrays and serene balcony bokeh" },
+            { scene: `Clean bright modern family-lounge commercial hero shot of ${refItem} presented cleanly forward against soft beige linen, warm wood accents and crisp morning window sunbeams behind, upper-center safe zone.`, motionAtm: "crisp morning window sunbeams and soft warm home bokeh" },
+            { scene: `Heartwarming park-view sunlit room commercial hero shot of ${refItem} presented cleanly forward bathed in cheerful golden daylight with lush soft-focus outdoor greenery bokeh behind, upper-center safe zone.`, motionAtm: "cheerful golden daylight and soft outdoor greenery bokeh" }
+          ];
+        }
+        if (nicheId === "perfumes") {
+          return [
+            { scene: `Sensual luxury commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward high above dark reflective smoked glass bathed in warm golden amber rim light, silky rising mist and shimmering gold sparks floating behind, upper-center safe zone.`, motionAtm: "silky rising mist, warm golden amber rim light and shimmering gold sparks" },
+            { scene: `Haute-parfumerie commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above polished Nero Marquina black marble with fine golden dust drifting slowly through dramatic warm chiaroscuro spotlights behind, upper-center safe zone.`, motionAtm: "fine golden dust drifting through warm chiaroscuro spotlights" },
+            { scene: `Architectural golden-hour perfume commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above honed warm travertine stone sliced by dramatic golden sunset light shafts and glowing amber bokeh behind, upper-center safe zone.`, motionAtm: "dramatic golden sunset light shafts and glowing amber bokeh" },
+            { scene: `Opulent smoked-crystal commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above heavy dark smoked-crystal facets bathed in warm champagne-gold bokeh spheres and gliding studio light beams behind, upper-center safe zone.`, motionAtm: "warm champagne-gold bokeh spheres and gliding studio light beams" },
+            { scene: `Velvet noir-luxury commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward inside a pitch-black architectural gallery with billowing slow-motion golden-lit silk mist and subtle floating embers behind, upper-center safe zone.`, motionAtm: "billowing slow-motion golden-lit mist and subtle floating embers" },
+            { scene: `Parisian boutique-vault commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward framed by dark brushed bronze reflections, luminous overhead god-rays and soft warm bokeh behind, upper-center safe zone.`, motionAtm: "luminous overhead god-rays and warm brushed-bronze bokeh" }
+          ];
+        }
+        if (nicheId === "beleza") {
+          return [
+            { scene: `Radiant luxury beauty commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above polished white Carrara marble and calm crystal water bathed in warm sunlit water caustics and luminous bokeh, upper-center safe zone.`, motionAtm: "warm sunlit water caustics and luminous Carrara marble bokeh" },
+            { scene: `Luminous skincare boutique commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above honed beige Italian travertine stone sliced by soft golden morning window sunbeams and airy shimmering bokeh behind, upper-center safe zone.`, motionAtm: "soft golden morning sunbeams and airy shimmering bokeh" },
+            { scene: `Fresh dewy luxury beauty commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above frosted pearl-white architectural glass bathed in crisp radiant studio daylight and drifting luminous light spheres behind, upper-center safe zone.`, motionAtm: "crisp radiant daylight and drifting luminous pearl light spheres" },
+            { scene: `Serene spa-editorial commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward framed by warm alabaster stone arches, rippling golden sunlit reflections and soft airy mist behind, upper-center safe zone.`, motionAtm: "rippling golden sunlit reflections and delicate airy mist" },
+            { scene: `Clean clinical-luxury beauty commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward inside a bright minimalist off-white ceramic gallery with silky gliding highlights and pure luminous bokeh behind, upper-center safe zone.`, motionAtm: "silky gliding highlights and pure luminous studio bokeh" },
+            { scene: `Sunlit botanical-spa commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above smooth pale limestone bathed in dappled golden morning sunlight and delicate floating bokeh behind, upper-center safe zone.`, motionAtm: "dappled golden morning sunlight and delicate floating bokeh" }
+          ];
+        }
+        if (nicheId === "casa") {
+          return [
+            { scene: `Bright clean modern architectural home hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above a sunlit light quartz modern counter with warm morning sunbeams and airy modern home bokeh behind, upper-center safe zone.`, motionAtm: "warm morning sunbeams and airy modern home bokeh" },
+            { scene: `Contemporary designer kitchen commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above a warm natural oak island bathed in crisp daylight and soft bright interior depth behind, upper-center safe zone.`, motionAtm: "crisp natural daylight and bright modern interior bokeh" },
+            { scene: `Minimalist architectural studio home hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above honed cream travertine stone with clean diagonal window sunlight and soft luminous bokeh behind, upper-center safe zone.`, motionAtm: "clean diagonal window sunlight and soft luminous bokeh" },
+            { scene: `Bright upscale apartment commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above polished pale marble with warm golden-hour window rays and serene home bokeh behind, upper-center safe zone.`, motionAtm: "warm golden-hour window rays and serene home bokeh" },
+            { scene: `Sleek modern utility commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above brushed light architectural concrete bathed in clean studio daylight and crisp bright depth behind, upper-center safe zone.`, motionAtm: "clean studio daylight and crisp modern depth bokeh" },
+            { scene: `High-trust editorial home commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward inside a sunlit Scandinavian kitchen-studio with warm wood depth and soft sparkling daylight bokeh behind, upper-center safe zone.`, motionAtm: "warm Scandinavian daylight and soft sparkling bokeh" }
+          ];
+        }
+        // Universal / Relógios / Tênis / Óculos / Tech / Áudio / VR / Auto (6 universos blockbuster distintos!)
+        return [
+          { scene: `Ultra-sharp vertical 9:16 blockbuster luxury commercial hero shot with ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale (wide open dark atmospheric space all around and beneath it) FACING CLEANLY STRAIGHT FORWARD (upright 0-15 degree hero pose matching Reference Image 1) floating above raw dark volcanic basalt stone with a warm golden solar eclipse corona far behind, delicate rising golden embers and balanced studio rim light, product crisp and sharp in the upper-center safe zone.`, motionAtm: "warm golden sparks rising continuously upward and soft solar eclipse rim light" },
+          { scene: `Monumental dark-architecture luxury commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward high above wet dark honed basalt stone with slow golden-lit volumetric studio mist, subtle architectural light shafts and glowing micro-embers drifting far behind, centered cleanly in the upper-center safe zone.`, motionAtm: "slow golden-lit studio mist, architectural light shafts and drifting micro-embers" },
+          { scene: `Swiss-atelier noir commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward high above polished Nero Marquina black marble inside a velvet dark studio with pinpoint warm-gold spotlights and delicate floating gold dust motes drifting smoothly behind, upper-center safe zone.`, motionAtm: "delicate floating gold dust motes and sweeping pinpoint studio spotlights" },
+          { scene: `Flagship obsidian-mirror commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward high above a sleek black infinity-mirror stage bathed in surgical silver-white overhead softbox beams and shimmering warm bokeh depth behind, upper-center safe zone.`, motionAtm: "gliding silver-white specular studio beams and shimmering warm bokeh" },
+          { scene: `High-luxury dark-showroom commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward high above a brushed dark gunmetal-titanium architectural plinth with dramatic diagonal god-rays, curling charcoal mist and warm amber rim glints behind, upper-center safe zone.`, motionAtm: "dramatic diagonal god-rays, curling charcoal mist and warm amber rim glints" },
+          { scene: `Nocturnal penthouse-skyline commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward high above dark honed slate with rich golden evening city skyline bokeh spheres shimmering softly far behind and crisp neutral commercial key light on the product, upper-center safe zone.`, motionAtm: "shimmering golden evening skyline bokeh spheres and smooth studio reflections" }
+        ];
+      }
+
+      function getKineticWorldPool(cat, prodDesc, macroHint, nicheId) {
+        const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
+        const macroClause = macroHint ? ` showcasing crisp ${macroHint}` : "";
+        const watchWaterDetail = cat === "watch"
+          ? "reproducing with pixel-faithful accuracy its exact tall elongated rectangular watch case, clean smooth original bezel borders, exact original dual-display dial layout with pale silver-white digital numerals on the left and classic analog hands on the right over a deep matte obsidian-black dial, exact original side buttons and matching metallic bracelet with uninterrupted empty dark background air visible cleanly right through the center of the hollow strap loop strictly matching Reference Image 1"
+          : "reproducing with pixel-faithful accuracy its exact original silhouette, authentic front label/markings, exact button/feature layout, surface finish, proportions and true original colors strictly matching Reference Image 1";
+
+        if (cat === "women_fashion" || cat === "fashion" || nicheId === "moda_feminina") {
+          return [
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT THREE-QUARTER IN SUNLIT ARCHITECTURE): Editorial high-fashion hero showcase of ${refItem}${macroClause} shown cleanly at a gentle 20-degree front-left three-quarter angle keeping 100% of its exact front cut, print, colors and fabric texture strictly faithful to Reference Image 1 inside a sunlit travertine-and-glass gallery with drifting golden sunbeams and luminous bokeh spheres behind, upper-center safe zone.`, motionAtm: "drifting golden sunbeams and luminous travertine gallery bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT IN SUNLIT COURTYARD): High-fashion editorial showcase of ${refItem}${macroClause} at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 framed by warm sunlit limestone arches, gentle breezy drape and golden afternoon bokeh behind, upper-center safe zone.`, motionAtm: "gentle warm courtyard breeze and golden afternoon limestone bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT IN PARISIAN ATELIER): Luxury boutique showcase of ${refItem}${macroClause} at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 inside a bright cream-and-oak atelier bathed in diagonal window light and soft floating dust motes behind, upper-center safe zone.`, motionAtm: "diagonal window light and soft floating sunlit motes" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT IN GARDEN TERRACE): Airy editorial showcase of ${refItem}${macroClause} at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 on a sunlit European stone terrace with soft swaying botanical shadows and bright golden bokeh behind, upper-center safe zone.`, motionAtm: "soft swaying botanical shadows and bright golden terrace bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT IN BRIGHT LOFT): Clean contemporary fashion showcase of ${refItem}${macroClause} at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 inside an airy sunlit white-linen loft with silky window breeze and creamy depth behind, upper-center safe zone.`, motionAtm: "silky window breeze and creamy sunlit loft bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT AT GOLDEN HOUR): Radiant editorial showcase of ${refItem}${macroClause} at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 framed by warm sunset-lit glass architecture and shimmering amber-gold bokeh behind, upper-center safe zone.`, motionAtm: "warm sunset architectural glow and shimmering amber-gold bokeh" }
+          ];
+        }
+        if (nicheId === "brinquedos" || cat === "toys") {
+          return [
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT FLOATING STAGE): ${refItem}${macroClause} floating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left angle keeping 100% of its exact front shape, colors and details strictly faithful to Reference Image 1 inside a vibrant sunlit pastel studio with floating colorful bokeh spheres and open space around it, upper-center safe zone.`, motionAtm: "floating colorful pastel bokeh spheres and bright cheerful light" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT WOOD PLAY STAGE): ${refItem}${macroClause} floating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left angle strictly faithful to Reference Image 1 above a sunlit natural birch play table with playful rainbow light prisms drifting behind, upper-center safe zone.`, motionAtm: "playful drifting rainbow light prisms and warm sunlit studio bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT SUNNY GARDEN): ${refItem}${macroClause} floating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left angle strictly faithful to Reference Image 1 in a cheerful sunlit backyard terrace with floating soap-bubble light reflections and bright bokeh behind, upper-center safe zone.`, motionAtm: "floating sunlit bubble reflections and cheerful bright bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT SKY STUDIO): ${refItem}${macroClause} floating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left angle strictly faithful to Reference Image 1 inside a bright airy sky-blue and cream play studio with sparkling sunlit motes drifting upward behind, upper-center safe zone.`, motionAtm: "sparkling sunlit motes drifting upward in bright airy depth" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT CREATIVE ROOM): ${refItem}${macroClause} floating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left angle strictly faithful to Reference Image 1 inside a joyful sunlit modern kids room with warm golden sunbeams and colorful blurred blocks in deep bokeh behind, upper-center safe zone.`, motionAtm: "warm golden sunbeams and joyful colorful room bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT GOLDEN LIGHT): ${refItem}${macroClause} floating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left angle strictly faithful to Reference Image 1 in a bright crisp white-and-amber studio with lively dancing sunlight sparkles behind, upper-center safe zone.`, motionAtm: "lively dancing sunlight sparkles and bright cheerful bokeh" }
+          ];
+        }
+        if (nicheId === "pet" || cat === "pet") {
+          return [
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT SUNLIT GARDEN PATIO): ${refItem}${macroClause} showcased cleanly at a gentle 20-degree front-left three-quarter angle keeping 100% of its exact front design and colors strictly faithful to Reference Image 1 in a bright golden-hour garden terrace with soft sunlight rays and drifting warm bokeh behind, upper-center safe zone.`, motionAtm: "soft golden-hour sunlight rays and drifting warm garden bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT COZY WINDOW LOUNGE): ${refItem}${macroClause} showcased cleanly at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 in a sunlit modern wood living room beside tall sunny windows with warm morning light beams behind, upper-center safe zone.`, motionAtm: "warm morning window light beams and cozy home bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT SUNNY VERANDA): ${refItem}${macroClause} showcased cleanly at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 on a warm sunlit stone veranda with soft swaying greenery and luminous golden bokeh behind, upper-center safe zone.`, motionAtm: "soft swaying greenery shadows and luminous golden bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT BRIGHT SCANDINAVIAN ROOM): ${refItem}${macroClause} showcased cleanly at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 in a bright warm oak-and-linen room with drifting sunlit dust motes behind, upper-center safe zone.`, motionAtm: "drifting sunlit motes and warm airy Scandinavian depth" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT PARK SUNLIGHT): ${refItem}${macroClause} showcased cleanly at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 bathed in warm late-afternoon park sunshine with creamy golden-green bokeh behind, upper-center safe zone.`, motionAtm: "warm late-afternoon sunshine and creamy golden-green bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT SUNLIT ENTRYWAY): ${refItem}${macroClause} showcased cleanly at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 in a bright welcoming home hallway with crisp daylight reflections and soft warm bokeh behind, upper-center safe zone.`, motionAtm: "crisp daylight reflections and soft welcoming home bokeh" }
+          ];
+        }
+        if (nicheId === "beleza" || cat === "beauty" || nicheId === "casa" || cat === "home") {
+          return [
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT OVER CRYSTAL WATER): ${refItem}${macroClause} levitating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left three-quarter angle keeping 100% of its exact front bottle/product shape, authentic label and colors strictly faithful to Reference Image 1 above calm shimmering crystal water ripples and polished Carrara stone, surrounded by rising sunlit water droplets and luminous golden bokeh with ample open air around it, upper-center safe zone.`, motionAtm: "calm shimmering crystal water ripples, rising sunlit droplets and luminous golden bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT SUNLIT TRAVERTINE): ${refItem}${macroClause} levitating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 above warm honed Italian travertine stone sliced by drifting golden window sunbeams and delicate sparkling motes behind, upper-center safe zone.`, motionAtm: "drifting golden window sunbeams and delicate sparkling motes" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT PEARL MIST): ${refItem}${macroClause} levitating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 above glossy pale pearl stone with silky sunlit vapor ribbons and warm golden bokeh spheres drifting smoothly behind, upper-center safe zone.`, motionAtm: "silky sunlit vapor ribbons and warm drifting golden bokeh spheres" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT GOLDEN WATER CAUSTICS): ${refItem}${macroClause} levitating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 above a shallow sunlit limestone water basin with dancing bright water caustics and crystal droplets rising gently behind, upper-center safe zone.`, motionAtm: "dancing bright water caustics and gently rising crystal droplets" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT FROSTED GLASS): ${refItem}${macroClause} levitating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 above luminous frosted architectural glass bathed in radiant morning light rays and clean champagne bokeh behind, upper-center safe zone.`, motionAtm: "radiant morning light rays and clean champagne glass bokeh" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT WARM OAK & SUNLIGHT): ${refItem}${macroClause} levitating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left three-quarter angle strictly faithful to Reference Image 1 above smooth light-oak and alabaster stone with dappled botanical sunbeams and airy glowing bokeh behind, upper-center safe zone.`, motionAtm: "dappled botanical sunbeams and airy glowing bokeh" }
+          ];
+        }
+        // Dark / Luxury / Universal / Watch / Perfume / Tech / Footwear / Sunglasses -> 6 mundos cinéticos distintos (todos com ângulo 22° blindado!)
+        return [
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale (ample open dark air all around it), angled smoothly at a gentle 22-degree front-left three-quarter angle so the entire authentic front face stays commanding, crystal-clear and 100% faithful to Reference Image 1 while subtly revealing realistic side depth, ${watchWaterDetail}, suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh behind.`, motionAtm: "concentric golden water ripples, delicate rising droplets and warm dark-mirror bokeh" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT OVER WET VOLCANIC SLATE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale at a gentle 22-degree front-left three-quarter angle strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above rain-slicked dark basalt stone with slow-motion glistening micro-droplets rising upward and crisp golden-silver rim reflections behind.`, motionAtm: "slow-motion glistening micro-droplets rising upward and crisp golden-silver reflections" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT IN GOLDEN SILK SMOKE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale at a gentle 22-degree front-left three-quarter angle strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended inside a velvet dark studio with slow billowing golden-lit silk smoke ribbons curling gracefully far behind and balanced specular rim lighting.`, motionAtm: "slow billowing golden-lit silk smoke ribbons curling gracefully behind" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT WITH GOLD DUST & GLASS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale at a gentle 22-degree front-left three-quarter angle strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above dark smoked architectural glass with shimmering fine gold-dust motes drifting slowly through deep champagne-gold bokeh behind.`, motionAtm: "shimmering fine gold-dust motes drifting through deep champagne-gold bokeh" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT ARCHITECTURAL GOD-RAYS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale at a gentle 22-degree front-left three-quarter angle strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended high above a carved charcoal-slate monolith sliced by dramatic diagonal golden-white god-rays and delicate drifting studio embers behind.`, motionAtm: "dramatic diagonal golden-white god-rays and delicate drifting studio embers" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT LIQUID GOLD CAUSTICS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale at a gentle 22-degree front-left three-quarter angle strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above dark reflective obsidian water illuminated by dancing golden caustics, subtle rising mist and rich evening luxury bokeh behind.`, motionAtm: "dancing golden water caustics, subtle rising mist and rich luxury bokeh" }
+        ];
+      }
+
       function getLifestyleScenePrompt(cat, prodDesc, variant = 1) {
+        const bundle = getActiveUniqueBundle();
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
         const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic confident expression, natural five-finger hand, soft even ambient lighting, ONLY the single clean assembled product worn or held naturally in pure clean air, rendered crisp and 100% faithful to Reference Image 1 preserving every authentic real-world detail, exact original silhouette, true aspect ratio, true original surface colors, genuine markings and textures";
-        const sameMaleHero = "charismatic 32-year-old Brazilian man with short dark hair, neatly trimmed short beard, wearing a sharp tailored dark charcoal blazer over a fitted black crew-neck shirt";
-        const sameFemaleHero = "charismatic 28-year-old Brazilian woman with warm natural makeup and flowing dark-brown hair";
+        const maleHero = MALE_CAST_POOL[bundle.maleIdx % MALE_CAST_POOL.length];
+        const femaleHero = FEMALE_CAST_POOL[bundle.femaleIdx % FEMALE_CAST_POOL.length];
+        const eveLoc = EVENING_WALK_LOCATIONS[bundle.locIdx % EVENING_WALK_LOCATIONS.length];
+        const sunLoc = SUNLIT_WALK_LOCATIONS[bundle.locIdx % SUNLIT_WALK_LOCATIONS.length];
+        const vanityLoc = BEAUTY_VANITY_LOCATIONS[bundle.locIdx % BEAUTY_VANITY_LOCATIONS.length];
+        const deskLoc = DESK_TECH_LOCATIONS[bundle.locIdx % DESK_TECH_LOCATIONS.length];
+
         const mapV1 = {
-          women_fashion: `SCENE 2 — OUTDOOR WALKING EDITORIAL (MEDIUM-CLOSE THREE-QUARTER FRAME): ${sameFemaleHero} walking naturally at a relaxed graceful pace along a bright sunlit Parisian-style boutique avenue wearing ${refItem}, arms moving naturally, calm confident gaze, flowing fabric drape and warm golden daylight, ${cleanHumanGuard}.`,
-          toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE FRAME): Happy family scene at a bright sunlit living-room play table with one natural hand lifting and turning ${refItem} smoothly, colorful soft bokeh behind, ${cleanHumanGuard}.`,
-          pet: `SCENE 2 — COZY LIVING ROOM (MEDIUM-CLOSE FRAME): Warm sunlit home living room where a smiling owner gently presents ${refItem} in foreground with bright morning window light behind, ${cleanHumanGuard}.`,
-          vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM-CLOSE FRAME): ${sameMaleHero} standing comfortably in a sleek illuminated modern living room wearing ${refItem} with relaxed posture and glowing ambient bokeh behind, ${cleanHumanGuard}.`,
-          watch: `SCENE 2 — DYNAMIC EVENING AVENUE WALK CHECKING THE WATCH ON WRIST (MEDIUM WAIST-UP THREE-QUARTER LIFESTYLE SHOT — UNOBSTRUCTED WATCH ON LEFT WRIST): ${sameMaleHero}, framed from mid-torso/waist up in active natural mid-stride walking along an upscale illuminated European evening avenue with warm golden street lights and architectural city bokeh behind. Only his left forearm is raised naturally in front of his lower chest as he checks the time on ${refItem} worn cleanly and completely unobstructed on his left wrist — reproducing the exact tall elongated rectangular metallic case silhouette, clean bezel borders and matching metallic link bracelet strictly from Reference Image 1 in a sleek natural side-three-quarter angle tilted gently inward toward his own eyes. His right arm and right hand remain completely relaxed down at his right side swinging naturally with his stride (open clear space around his left wrist), calm confident gaze focused down at his watch with a subtle approving smile. Photorealistic luxury commercial cinematography, natural human five-finger anatomy, 50mm f/1.8 shallow bokeh, soft even evening ambient lighting.`,
-          sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally at a relaxed pace outdoors along a sunlit avenue wearing ${refItem}, calm confident gaze and warm city bokeh behind, ${cleanHumanGuard}.`,
-          audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally through a modern city plaza wearing ${refItem}, relaxed posture with lively evening city bokeh behind, ${cleanHumanGuard}.`,
-          footwear: `SCENE 2 — URBAN WALK (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person walking naturally at a steady confident pace across a sleek sunlit urban stone avenue wearing ${refItem}, lively city depth behind, ${cleanHumanGuard}.`,
-          beauty: `SCENE 2 — MORNING VANITY (MEDIUM-CLOSE FRAME): ${sameFemaleHero} standing beside a sunlit mirror above a completely clear spotless empty white Carrara marble countertop with open space all around her, gently lifting ONLY the single ${refItem} gracefully in one hand with luminous daylight bokeh behind, ${cleanHumanGuard}.`,
-          tech: `SCENE 2 — MODERN PRO DESK (MEDIUM-CLOSE FRAME): ${sameMaleHero} at a sleek illuminated creator desk holding and turning ${refItem} naturally in one hand with modern studio depth behind, ${cleanHumanGuard}.`,
-          fashion: `SCENE 2 — URBAN STREET WALK (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally at an everyday relaxed pace along a sunlit architectural street wearing ${refItem}, lifelike fabric drape and warm daylight, ${cleanHumanGuard}.`,
-          home: `SCENE 2 — BRIGHT SUNLIT KITCHEN (MEDIUM-CLOSE FRAME): Real person at a bright sunlit modern kitchen counter smoothly lifting and using ${refItem} at a natural pace, ${cleanHumanGuard}.`,
-          universal: `SCENE 2 — MODERN LIFESTYLE WALK (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally at a calm pace in a sleek sunlit architectural space holding ${refItem} prominently in one hand, ${cleanHumanGuard}.`
+          women_fashion: `SCENE 2 — OUTDOOR WALKING EDITORIAL (MEDIUM-CLOSE THREE-QUARTER FRAME): ${femaleHero} walking naturally at a relaxed graceful pace along ${sunLoc.scene} wearing ${refItem}, arms moving naturally, calm confident gaze, flowing fabric drape and warm golden daylight, ${cleanHumanGuard}.`,
+          toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE FRAME): Cheerful sunlit modern home setting with ${femaleHero} smiling naturally at a clear bright wooden table while one natural hand gently lifts and turns ${refItem} smoothly with colorful soft bokeh behind, ${cleanHumanGuard}.`,
+          pet: `SCENE 2 — COZY SUNLIT HOME (MEDIUM-CLOSE FRAME): Warm sunlit home setting with ${femaleHero} smiling warmly while gently presenting ${refItem} in foreground with bright morning window light behind, ${cleanHumanGuard}.`,
+          vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM-CLOSE FRAME): ${maleHero} standing comfortably in a sleek illuminated modern lounge wearing ${refItem} with relaxed posture and glowing ambient bokeh behind, ${cleanHumanGuard}.`,
+          watch: `SCENE 2 — DYNAMIC EVENING WALK CHECKING THE WATCH ON WRIST (MEDIUM WAIST-UP THREE-QUARTER LIFESTYLE SHOT — UNOBSTRUCTED WATCH ON LEFT WRIST): ${maleHero}, framed from mid-torso/waist up in active natural mid-stride walking along ${eveLoc.scene}. Only his left forearm is raised naturally in front of his lower chest as he checks the time on ${refItem} worn cleanly and completely unobstructed on his left wrist — reproducing the exact tall elongated rectangular metallic case silhouette, clean bezel borders and matching metallic link bracelet strictly from Reference Image 1 in a sleek natural side-three-quarter angle tilted gently inward toward his own eyes. His right arm and right hand remain completely relaxed down at his right side swinging naturally with his stride (open clear space around his left wrist), calm confident gaze focused down at his watch with a subtle approving smile. Photorealistic luxury commercial cinematography, natural human five-finger anatomy, 50mm f/1.8 shallow bokeh, soft even evening ambient lighting.`,
+          sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${maleHero} walking naturally at a relaxed pace outdoors along ${sunLoc.scene} wearing ${refItem}, calm confident gaze and warm daylight bokeh behind, ${cleanHumanGuard}.`,
+          audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${maleHero} walking naturally along ${eveLoc.scene} wearing ${refItem}, relaxed posture with lively evening bokeh behind, ${cleanHumanGuard}.`,
+          footwear: `SCENE 2 — URBAN WALK (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person walking naturally at a steady confident pace along ${sunLoc.scene} wearing ${refItem}, lively architectural depth behind, ${cleanHumanGuard}.`,
+          beauty: `SCENE 2 — LUXURY VANITY SHOWCASE (MEDIUM-CLOSE FRAME): ${femaleHero} standing ${vanityLoc.scene}, gently lifting ONLY the single ${refItem} gracefully in one hand, ${cleanHumanGuard}.`,
+          tech: `SCENE 2 — MODERN PRO DESK (MEDIUM-CLOSE FRAME): ${maleHero} ${deskLoc.scene} holding and turning ONLY the single ${refItem} naturally in one hand, ${cleanHumanGuard}.`,
+          fashion: `SCENE 2 — URBAN STREET WALK (MEDIUM-CLOSE FRAME): ${maleHero} walking naturally at an everyday relaxed pace along ${sunLoc.scene} wearing ${refItem}, lifelike fabric drape and warm daylight, ${cleanHumanGuard}.`,
+          home: `SCENE 2 — BRIGHT SUNLIT KITCHEN (MEDIUM-CLOSE FRAME): ${femaleHero} in a bright sunlit modern kitchen above a clear clean countertop smoothly lifting and presenting ONLY the single ${refItem} at a natural pace, ${cleanHumanGuard}.`,
+          universal: `SCENE 2 — MODERN LIFESTYLE WALK (MEDIUM-CLOSE FRAME): ${maleHero} walking naturally at a calm pace along ${sunLoc.scene} holding ONLY the single ${refItem} prominently in one hand, ${cleanHumanGuard}.`
         };
         return mapV1[cat] || mapV1.universal;
       }
 
       function getKineticSecondWorldPrompt(cat, prodDesc, macroHint, nicheId) {
-        const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
-        const macroClause = macroHint ? ` showcasing crisp ${macroHint}` : "";
-        if (cat === "women_fashion" || cat === "fashion" || nicheId === "moda_feminina") {
-          return `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT THREE-QUARTER IN SUNLIT ARCHITECTURE): Editorial high-fashion hero showcase of ${refItem}${macroClause} shown cleanly at a gentle 20-degree front-left three-quarter angle keeping 100% of its exact front cut, print, colors and fabric texture strictly faithful to Reference Image 1 inside a sunlit travertine-and-glass gallery with drifting golden sunbeams, airy wind-swept fabric motion and luminous floating bokeh spheres behind, centered cleanly in the upper-center safe zone.`;
-        }
-        if (nicheId === "brinquedos" || cat === "toys") {
-          return `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT FLOATING STAGE): ${refItem}${macroClause} floating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left angle keeping 100% of its exact front shape, colors and details strictly faithful to Reference Image 1 inside a vibrant sunlit pastel studio with floating colorful bokeh spheres and open space around it, centered in the upper-center safe zone.`;
-        }
-        if (nicheId === "pet" || cat === "pet") {
-          return `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT SUNLIT GARDEN PATIO): ${refItem}${macroClause} showcased cleanly at a gentle 20-degree front-left three-quarter angle keeping 100% of its exact front design and colors strictly faithful to Reference Image 1 in a bright golden-hour garden terrace with soft sunlight rays, drifting warm bokeh and lively airy depth behind, centered in the upper-center safe zone.`;
-        }
-        if (nicheId === "beleza" || cat === "beauty" || nicheId === "casa" || cat === "home") {
-          return `SCENE 3 — SECOND CINEMATIC WORLD (GENTLE 20-DEGREE FRONT-LEFT OVER CRYSTAL WATER): ${refItem}${macroClause} levitating gracefully in mid-air at ~50% scale at a gentle 20-degree front-left three-quarter angle keeping 100% of its exact front bottle/product shape, authentic label and colors strictly faithful to Reference Image 1 above calm shimmering crystal water ripples and polished Carrara stone, surrounded by rising sunlit water droplets and luminous golden bokeh with ample open air around it, centered in the upper-center safe zone.`;
-        }
-        // Relógios, tênis, perfumes, tech, óculos, universal -> ÂNGULO FRONTAL-ESQUERDO CONTROLADO (20°-25°) SOBRE ÁGUA NEGRA COM 100% FIDELIDADE REAL!
-        const watchWaterDetail = cat === "watch"
-          ? "reproducing with pixel-faithful accuracy its exact tall elongated rectangular watch case, clean smooth original bezel borders, exact original dual-display dial layout with pale silver-white digital numerals on the left and classic analog hands on the right over a deep matte obsidian-black dial, exact original side buttons and matching metallic bracelet with uninterrupted empty dark background air visible cleanly right through the center of the hollow strap loop strictly matching Reference Image 1"
-          : "reproducing with pixel-faithful accuracy its exact original silhouette, authentic front label/markings, exact button/feature layout, surface finish, proportions and true original colors strictly matching Reference Image 1";
-        return `SCENE 3 — SECOND CINEMATIC WORLD (CONTROLLED 22-DEGREE FRONT-LEFT THREE-QUARTER FLOATING OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale (ample open dark air all around it), angled smoothly at a gentle 22-degree front-left three-quarter angle so the entire authentic front face stays commanding, crystal-clear and 100% faithful to Reference Image 1 while subtly revealing realistic side depth, ${watchWaterDetail}, suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh behind.`;
+        const bundle = getActiveUniqueBundle();
+        const pool = getKineticWorldPool(cat, prodDesc, macroHint, nicheId);
+        const picked = pool[bundle.kineticIdx % pool.length];
+        return picked ? picked.scene : pool[0].scene;
       }
 
       function buildAdaptiveClipMotionPrompt(role, cat, descRaw, macroRaw, nProf) {
         // IMPORTANTE: 100% AFIRMATIVO (Veo 3.1 Lite lê tudo como comando positivo).
-        // MOVIMENTOS GIRATÓRIOS SUTIS E CONTÍNUOS EM TODAS AS CENAS, MOSTRANDO TODOS OS ÂNGULOS COM ILUMINAÇÃO ESTÁVEL!
+        // Sincronizado com o Bundle Único sorteado desta geração (zero repetição entre vídeos/compradores!).
+        const bundle = getActiveUniqueBundle();
+        const nicheId = nProf ? nProf.id : "universal";
         const refItem = descRaw ? `"${descRaw}"` : "the exact product";
         const isWatchCat = cat === "watch";
         const watchFaceClause = isWatchCat
@@ -9212,25 +9871,35 @@
           ? `Keep ONLY the single clean assembled product centered in frame preserving its ${watchFaceClause} and authentic colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} completely faithful and sharp in every frame.`
           : `Keep ONLY the single clean assembled product centered in frame preserving its ${watchFaceClause} and authentic colors completely faithful and sharp in every frame.`;
 
+        const eveLoc = EVENING_WALK_LOCATIONS[bundle.locIdx % EVENING_WALK_LOCATIONS.length];
+        const sunLoc = SUNLIT_WALK_LOCATIONS[bundle.locIdx % SUNLIT_WALK_LOCATIONS.length];
+        const vanityLoc = BEAUTY_VANITY_LOCATIONS[bundle.locIdx % BEAUTY_VANITY_LOCATIONS.length];
+        const deskLoc = DESK_TECH_LOCATIONS[bundle.locIdx % DESK_TECH_LOCATIONS.length];
+        const heroPool = getHeroWorldPool(nicheId, refItem, "");
+        const kineticPool = getKineticWorldPool(cat, descRaw, macroRaw, nicheId);
+        const heroAtm = (heroPool[bundle.heroIdx % heroPool.length] || heroPool[0]).motionAtm;
+        const showcaseAtm = (heroPool[bundle.showcaseIdx % heroPool.length] || heroPool[0]).motionAtm;
+        const kineticAtm = (kineticPool[bundle.kineticIdx % kineticPool.length] || kineticPool[0]).motionAtm;
+
         if (role === "person_watch_check" || role === "person_reaction" || (cat === "watch" && (role === "person_action_1" || role === "person_action"))) {
-          return `Active continuous real-time luxury commercial lifestyle film in medium waist-up framing: the charismatic Brazilian man walks briskly and naturally forward along the upscale illuminated evening city avenue with realistic body stride, moving shoulders and blazer sway; as he walks, he smoothly raises ONLY his left forearm to check the exact metallic rectangular watch worn cleanly and completely unobstructed on his left wrist — keeping the watch naturally tilted inward toward his own eyes so the sculpted rectangular case profile and metallic link bracelet shine clearly on his wrist in full view — while he glances down at the watch with a genuine confident nod and subtle approving smile; his right arm and right hand stay relaxed down at his right side swinging naturally with his walking stride throughout the entire clip; a steady cinema tracking camera glides continuously alongside matching his walking pace while warm golden street lights and evening city bokeh stream steadily past behind under soft even ambient lighting. Continuous real-time 30fps human walking motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `Active continuous real-time luxury commercial lifestyle film in medium waist-up framing: the charismatic Brazilian man walks briskly and naturally forward along the illuminated evening setting with realistic body stride, moving shoulders and jacket sway; as he walks, he smoothly raises ONLY his left forearm to check the exact metallic rectangular watch worn cleanly and completely unobstructed on his left wrist — keeping the watch naturally tilted inward toward his own eyes so the sculpted rectangular case profile and metallic link bracelet shine clearly on his wrist in full view — while he glances down at the watch with a genuine confident nod and subtle approving smile; his right arm and right hand stay relaxed down at his right side swinging naturally with his walking stride throughout the entire clip; a steady cinema tracking camera glides continuously alongside matching his walking pace while ${eveLoc.motion} stream steadily past behind under soft even ambient lighting. Continuous real-time 30fps human walking motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         if (role === "person_action_1" || role === "person_action") {
           const walkMotionByCat = {
-            watch: `Smooth real-time luxury commercial editorial reaction film in tight upper-chest-and-shoulders-up portrait framing: the charismatic Brazilian man walks naturally at a calm unhurried everyday pace along the upscale illuminated evening city avenue with his shoulders relaxed and arms resting below the bottom frame edge; he gazes calmly downward toward below the bottom border with a subtle confident smile of quiet admiration, then lifts his eyes smoothly forward with natural charismatic poise; a steady cinema tracking camera glides smoothly alongside matching his natural walking speed while warm golden evening street lights and soft city bokeh drift steadily behind under soft even ambient lighting.`,
-            women_fashion: `Smooth real-time 4-second fashion editorial tracking film: the Brazilian model walks naturally at a graceful everyday pace along the sunlit boutique avenue and turns gently across three-quarter angles so the fabric of ${refItem} flows naturally with her steps while a steady cinema camera glides smoothly around her and golden avenue bokeh drifts steadily behind.`,
-            fashion: `Smooth real-time 4-second editorial lifestyle tracking film: the stylish person walks naturally at an unhurried confident pace along the sunlit architectural street turning gently to show front and side angles of ${refItem} while a steady cinema camera tracks smoothly alongside.`,
-            footwear: `Smooth real-time 4-second sportswear tracking film: a smooth low-angle cinema camera orbits gently alongside the person walking at a natural confident pace across the sunlit stone walkway wearing ${refItem}, clearly showing front, side and heel profiles in motion.`,
-            sunglasses: `Smooth real-time 4-second lifestyle tracking film: the stylish person walks naturally at an unhurried pace along the sunlit avenue wearing ${refItem}, smoothly turning their head from side profile through front to the opposite angle while a steady camera glides alongside and golden-hour bokeh drifts behind.`,
-            beauty: `Smooth real-time 4-second sensory beauty film: standing beside a sunlit mirror above a completely clear spotless empty white marble vanity surface, the elegant woman gently lifts and slowly rotates ONLY the single ${refItem} smoothly in one graceful hand, revealing its authentic front label and sculpted contours clearly with calm natural poise as soft morning light bokeh moves gently behind.`,
-            vr: `Smooth real-time 4-second tech lifestyle film: the stylish creator turns smoothly from left three-quarter through front to right three-quarter in the illuminated modern lounge wearing ${refItem} while a steady cinema camera arcs gently around them.`,
-            audio: `Smooth real-time 4-second creator lifestyle tracking film: the stylish creator walks naturally at a relaxed pace through the evening city plaza wearing ${refItem}, turning their head smoothly across angles as a steady camera tracks ahead.`,
-            tech: `Smooth real-time 4-second hands-on commercial film: the creator holds and smoothly rotates ${refItem} across front, side and top angles in one hand above the modern desk at a calm natural pace while the camera glides smoothly closer.`,
-            toys: `Smooth real-time 4-second joyful commercial film: one natural hand smoothly lifts and gently rotates ${refItem} showing all sides across the sunlit play table at a lively natural pace with colorful soft bokeh behind.`,
-            pet: `Smooth real-time 4-second heartwarming commercial film: the smiling owner gently turns and presents ${refItem} across multiple angles in warm morning sunbeams while the camera tracks smoothly forward.`,
-            home: `Smooth real-time 4-second practical commercial film: the person moves smoothly at a natural everyday pace across the sunlit kitchen counter lifting and turning ${refItem} to show its design from multiple angles as the camera glides gently sideways.`,
-            universal: `Smooth real-time 4-second commercial lifestyle tracking film: the charismatic person walks naturally at a relaxed everyday pace lifting and smoothly rotating ${refItem} in one hand across front and side profiles while a steady camera glides alongside and modern architectural bokeh moves smoothly behind.`
+            watch: `Smooth real-time luxury commercial editorial film: the charismatic Brazilian man walks naturally along the illuminated evening walkway as ${eveLoc.motion} drift steadily behind under soft even ambient lighting.`,
+            women_fashion: `Smooth real-time fashion editorial tracking film: the Brazilian model walks naturally at a graceful everyday pace along the sunlit walkway and turns gently across three-quarter angles so the fabric of ${refItem} flows naturally with her steps while a steady cinema camera glides smoothly around her and ${sunLoc.motion} drift steadily behind.`,
+            fashion: `Smooth real-time editorial lifestyle tracking film: the stylish person walks naturally at an unhurried confident pace along the sunlit street turning gently to show front and side angles of ${refItem} while a steady cinema camera tracks smoothly alongside and ${sunLoc.motion} drift behind.`,
+            footwear: `Smooth real-time sportswear tracking film: a smooth low-angle cinema camera orbits gently alongside the person walking at a natural confident pace across the sunlit walkway wearing ${refItem}, clearly showing front, side and heel profiles in motion with ${sunLoc.motion} behind.`,
+            sunglasses: `Smooth real-time lifestyle tracking film: the stylish person walks naturally at an unhurried pace outdoors wearing ${refItem}, smoothly turning their head from side profile through front to the opposite angle while a steady camera glides alongside and ${sunLoc.motion} drift behind.`,
+            beauty: `Smooth real-time sensory beauty film: standing beside the mirror above the completely clear spotless empty countertop, the elegant woman gently lifts and slowly rotates ONLY the single ${refItem} smoothly in one graceful hand, revealing its authentic front label and sculpted contours clearly with calm natural poise as ${vanityLoc.motion} shimmer gently behind.`,
+            vr: `Smooth real-time tech lifestyle film: the stylish creator turns smoothly from left three-quarter through front to right three-quarter in the illuminated modern lounge wearing ${refItem} while a steady cinema camera arcs gently around them.`,
+            audio: `Smooth real-time creator lifestyle tracking film: the stylish creator walks naturally at a relaxed pace wearing ${refItem}, turning their head smoothly across angles as a steady camera tracks ahead and ${eveLoc.motion} drift behind.`,
+            tech: `Smooth real-time hands-on commercial film: the creator holds and smoothly rotates ONLY the single ${refItem} across front, side and top angles in one hand above the clear modern desk at a calm natural pace while the camera glides smoothly closer and ${deskLoc.motion} glow steadily behind.`,
+            toys: `Smooth real-time joyful commercial film: one natural hand smoothly lifts and gently rotates ONLY the single ${refItem} showing all sides above the sunlit play table at a lively natural pace with colorful soft bokeh moving gently behind.`,
+            pet: `Smooth real-time heartwarming commercial film: the smiling owner gently turns and presents ONLY the single ${refItem} across multiple angles in warm morning sunbeams while the camera tracks smoothly forward.`,
+            home: `Smooth real-time practical commercial film: the person moves smoothly at a natural everyday pace above the clear sunlit kitchen counter lifting and turning ONLY the single ${refItem} to show its design from multiple angles as the camera glides gently sideways.`,
+            universal: `Smooth real-time commercial lifestyle tracking film: the charismatic person walks naturally at a relaxed everyday pace lifting and smoothly rotating ONLY the single ${refItem} in one hand across front and side profiles while a steady camera glides alongside and ${sunLoc.motion} move smoothly behind.`
           };
           const chosen = walkMotionByCat[cat] || walkMotionByCat.universal;
           return `${chosen} ${fidelity} Lifelike real-time 30fps human physics, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
@@ -9240,43 +9909,42 @@
           const isClothing = cat === "women_fashion" || cat === "fashion";
           const isGentleCat = cat === "toys" || cat === "pet" || cat === "home" || cat === "beauty" || (nProf && nProf.pacing === "gentle");
           if (isClothing) {
-            return `Silky 4-second luxury fashion commercial film: starting on the opposite side angle of ${refItem}, a smooth cinema camera orbits steadily in a wide curved arc from the opposite profile across full front view to the other side while a gentle breeze ripples the fabric naturally and warm sunlit architectural bokeh moves smoothly across the background. ${fidelity} Continuous smooth 30fps motion across both garment and environment, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            return `Silky luxury fashion commercial film: starting on the gentle 20-degree front-left angle of ${refItem}, a smooth cinema camera orbits steadily in a controlled arc across full front view while a gentle breeze ripples the fabric naturally and ${kineticAtm} move smoothly across the background. ${fidelity} Continuous smooth 30fps motion across both garment and environment, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
           if (isGentleCat) {
-            return `Silky 4-second luxury studio turntable film: starting suspended mid-air in the opposite side profile matching the reference image, ${refItem} performs a slow, graceful continuous 3D rotation around its vertical axis — turning smoothly from its opposite side profile through crisp full front view toward the other three-quarter profile while floating gently upward — as a smooth cinema camera arcs steadily around it; calm shimmering water ripples expand below and sunlit droplets drift upward steadily. ${fidelity} Continuous smooth subtle 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            return `Silky luxury studio turntable film: starting suspended mid-air at its gentle 20-degree front-left angle matching the reference frame, ${refItem} performs a smooth, continuous, controlled 25-degree 3D arc around its vertical axis — gliding gracefully into crisp upright front view while floating gently — as a smooth cinema camera arcs steadily around it and ${kineticAtm} move vividly across the background. ${fidelity} Continuous smooth subtle 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
-          // Relógios, tênis, perfumes, tech, óculos, universal -> ARCO SUTIL CONTROLADO DE 25° SOBRE ÁGUA NEGRA (100% FIEL AO PRODUTO REAL)!
           const frontPreserve3 = isWatchCat
             ? "strictly preserving the exact tall elongated rectangular case, clean bezel, exact dual-display dial with pale silver-white digital numerals on the left and classic analog hands on the right over a deep matte obsidian-black dial, and pure empty open air inside the hollow bracelet"
             : "strictly preserving every authentic front detail, label, button layout, texture, silhouette and true original color from the reference image";
-          return `Silky luxury studio 3D turntable commercial film: starting suspended cleanly centered in mid-air above glossy black mirror water at its gentle 22-degree front-left three-quarter angle matching the reference frame, ${refItem} performs a smooth, continuous, strictly controlled 25-degree subtle 3D arc on its vertical axis across the entire clip — gliding gracefully from its front-left three-quarter angle into crisp centered upright front view (${frontPreserve3}) — while a steady cinema camera glides gently closer around it; below and behind, concentric golden water ripples expand smoothly, delicate water splashes and glistening droplets rise gracefully beneath it and warm golden ambient bokeh drifts steadily across the dark mirror horizon. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `Silky luxury studio 3D turntable commercial film: starting suspended cleanly centered in mid-air at its gentle 22-degree front-left three-quarter angle matching the reference frame, ${refItem} performs a smooth, continuous, strictly controlled 25-degree subtle 3D arc on its vertical axis across the entire clip — gliding gracefully from its front-left three-quarter angle into crisp centered upright front view (${frontPreserve3}) — while a steady cinema camera glides gently closer around it; across the stage below and behind, ${kineticAtm} move continuously with rich 3D depth. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
-        // role === "product_hero" or "product_showcase" -> ROTAÇÃO GIRATÓRIA SUTIL E CONTÍNUA (FRENTE LIMPA -> PERFIL DIREITO -> PERFIL ESQUERDO 3/4) DO 1º AO ÚLTIMO QUADRO!
         const isClothing = cat === "women_fashion" || cat === "fashion";
         const isGentleCat = cat === "toys" || cat === "pet" || cat === "home" || cat === "beauty" || (nProf && nProf.pacing === "gentle");
 
         if (isClothing) {
-          return `Silky 4-second editorial commercial product film: a smooth steady cinema camera glides continuously in a wide curved 3D orbit around ${refItem} from front view across both left and right three-quarter profiles while a gentle natural breeze creates graceful continuous fabric movement and warm sunlit bokeh drifts steadily behind across all 4 seconds. ${fidelity} Continuous smooth 30fps motion across both garment and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `Silky editorial commercial product film: a smooth steady cinema camera glides continuously in a controlled 3D orbit around ${refItem} across front and gentle three-quarter profiles while a gentle natural breeze creates graceful continuous fabric movement and ${heroAtm} drift steadily behind. ${fidelity} Continuous smooth 30fps motion across both garment and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
         if (isGentleCat) {
-          return `Silky 4-second luxury commercial turntable film: suspended gracefully mid-air at ~50% scale, ${refItem} performs one smooth continuous subtle 3D turntable rotation on its vertical axis across all 4 seconds — turning steadily from crisp front view into a sleek right-side 55-degree profile and gliding smoothly back through three-quarter front — while a steady 3D cinema camera orbits gently around it and luminous sunlit bokeh drifts smoothly behind. ${fidelity} Continuous silky 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          const gentleAtm = role === "product_showcase" ? showcaseAtm : heroAtm;
+          return `Silky luxury commercial turntable film: suspended gracefully mid-air at ~50% scale, ${refItem} performs one smooth continuous strictly controlled 25-degree 3D turntable arc on its vertical axis — gliding steadily between crisp front view and a sleek front-right three-quarter angle — while a steady 3D cinema camera orbits gently around it and ${gentleAtm} drift smoothly behind. ${fidelity} Continuous silky 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
         if (role === "product_showcase") {
           const showcaseDetails = isWatchCat
             ? "strictly preserving its exact tall elongated rectangular case, crisp authentic dual-display dial numerals and analog hands over a deep obsidian-black dial, clean edges and pure empty open air inside the hollow bracelet"
             : "strictly preserving every authentic front detail, label, surface texture, genuine markings, silhouette and true colors from the reference image";
-          return `Silky flagship commercial 3D showcase film: suspended weightlessly and kept centered at ~50% scale in the exact architectural stage of the reference image, ${refItem} performs a smooth, continuous, strictly controlled 25-degree 3D arc on its vertical axis across the entire clip — gliding smoothly between upright centered front view and a sleek 25-degree front-right three-quarter angle while ${showcaseDetails} — as a steady cinema camera orbits gently around it with consistent balanced lighting, curling ambient mist and soft luminous depth parallax behind. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `Silky flagship commercial 3D showcase film: suspended weightlessly and kept centered at ~50% scale in the exact architectural stage of the reference image, ${refItem} performs a smooth, continuous, strictly controlled 25-degree 3D arc on its vertical axis across the entire clip — gliding smoothly between upright centered front view and a sleek 25-degree front-right three-quarter angle while ${showcaseDetails} — as a steady cinema camera orbits gently around it with consistent balanced lighting and ${showcaseAtm} moving smoothly behind. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
-        // Relógios, tênis, perfumes, eletrônicos, óculos, acessórios, universal -> GIRO SUTIL CONTROLADO DE 30° NO CENTRO (0° FRENTE -> 30° 3/4 DIREITO • 100% FIEL)!
         const sideDetails1 = isWatchCat
           ? "subtly revealing its sculpted side depth and metallic links with pure empty open air inside the hollow bracelet while keeping its exact tall elongated case, clean bezel, crisp digital numerals, analog hands and deep obsidian-black dial razor-sharp and completely faithful throughout"
           : "subtly revealing its sculpted side depth, authentic materials and 3D contours while keeping every original front detail, label, texture and true color razor-sharp and completely faithful throughout";
-        return `Silky flagship luxury 3D turntable commercial film: suspended weightlessly and kept centered at ~50% scale in open dark space, ${refItem} performs a smooth, continuous, subtle controlled 30-degree 3D arc on its vertical axis from the very first frame to the final frame — starting cleanly from upright centered front view (0 degrees), turning steadily through a sleek 30-degree front-right three-quarter angle ${sideDetails1} — as a steady cinema camera glides in a gentle curved orbit around it; across the deep dark background behind, warm golden sparks rise continuously upward and soft eclipse rim light glows steadily with smooth 3D parallax from the first frame to the final frame. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        return `Silky flagship luxury 3D turntable commercial film: suspended weightlessly and kept centered at ~50% scale in open atmospheric space, ${refItem} performs a smooth, continuous, subtle controlled 30-degree 3D arc on its vertical axis from the very first frame to the final frame — starting cleanly from upright centered front view (0 degrees), turning steadily through a sleek 30-degree front-right three-quarter angle ${sideDetails1} — as a steady cinema camera glides in a gentle curved orbit around it; across the deep background behind, ${heroAtm} flow continuously with smooth 3D parallax from the first frame to the final frame. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
       }
 
       function buildMultiWorldScenePrompt(cutIdx, selectedModelBase, cat, prodDesc, macroHint, anglesCount, sceneRole = "") {
+        const bundle = getActiveUniqueBundle();
         const nicheProf = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
         const nicheId = nicheProf ? nicheProf.id : "universal";
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
@@ -9294,10 +9962,10 @@
           ? "preserve the exact tall elongated rectangular watch case, authentic pale silver-white digital numerals and classic analog hands over a deep matte obsidian-black anti-reflective dial identically matching Reference Image 1, clean brushed metallic bezel borders, and a completely hollow open metallic bracelet loop with uninterrupted dark background air visible cleanly right through the center of the closed metal strap"
           : "preserve exact original silhouette, true aspect ratio, every authentic front texture, finish, surface detail, genuine markings and true-to-life colors directly from Reference Image 1 in clean standalone presentation floating freely in pure open air";
         const refLock =
-          `${dualRefLock}PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to Reference Image 1 (strictly clean air around the product, remove any stray loose pieces or floating debris) — ${watchSpecificLock}.`;
+          `${dualRefLock}PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to Reference Image 1 (strictly clean air around the product, zero stray pieces) — ${watchSpecificLock}.`;
         const isFloatingCut = !isClothing && (sceneRole === "product_hero" || sceneRole === "product_kinetic_2" || sceneRole === "product_showcase");
         const multiAngleNote = isFloatingCut
-          ? "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~48% frame scale centered cleanly with generous open dark/ambient space all around, beneath, and completely empty open air inside any strap or loop (strictly honor the exact orientation and profile of the reference image provided for this cut!) while preserving 100% exact original front details, colors and materials. "
+          ? "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~48% frame scale centered cleanly with generous open ambient space all around, beneath, and completely empty open air inside any strap or loop while preserving 100% exact original front details, colors and materials. "
           : "Honor the exact camera perspective and clean proportions of the reference image for this cut while preserving 100% exact original front details, colors and materials in natural 3D depth. ";
         const macroClause = macroHint ? ` Highlight real craftsmanship detail: ${macroHint}.` : "";
         const fullBleed = "Vertical 9:16 edge-to-edge full-bleed flagship commercial photograph (strictly 9:16 vertical, crystal-clear sharp focus and true-to-life colors).";
@@ -9306,87 +9974,28 @@
 
         const isManualScen = typeof window.NEXORA_IS_MANUAL_SCENARIO === "function" && window.NEXORA_IS_MANUAL_SCENARIO();
         const scenMeta = typeof window.__NEXORA_GET_SELECTED_VIDEO_MODEL__ === "function" ? window.__NEXORA_GET_SELECTED_VIDEO_MODEL__() : null;
-        let worlds;
-        if (isManualScen && scenMeta) {
+        const heroPool = getHeroWorldPool(nicheId, refItem, selectedModelBase);
+        const pickedHero = (heroPool[bundle.heroIdx % heroPool.length] || heroPool[0]).scene;
+        const pickedShowcase = (heroPool[bundle.showcaseIdx % heroPool.length] || heroPool[1] || heroPool[0]).scene;
+
+        let worldDirective;
+        if (sceneRole === "product_kinetic_2") {
+          worldDirective = kineticWorld2;
+        } else if (sceneRole === "person_action_1" || sceneRole === "person_action") {
+          worldDirective = lifeShot;
+        } else if (sceneRole === "product_showcase") {
+          // Clipe 4 (20s/30s): sempre um 3º universo garantidamente distinto de Cena 1 e Cena 3!
+          worldDirective = pickedShowcase;
+        } else if (isManualScen && scenMeta) {
           const sSurf = scenMeta.surface || "a dramatic commercial stage";
           const sLight = scenMeta.lighting || "balanced commercial studio lighting";
           const sGenre = scenMeta.genre || "flagship commercial";
-          worlds = [
-            isClothing
-              ? `Ultra-sharp vertical 9:16 ${sGenre} hero shot of ${refItem} in clean upright front-three-quarter view framed by ${sSurf} (${sLight}), flowing fabric ready for motion, generous clean framing in the upper-center safe zone.`
-              : `Ultra-sharp vertical 9:16 ${sGenre} hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing straight front (0-15 degrees, ready to rotate smoothly on its vertical axis) floating cleanly above ${sSurf} (${sLight}), with wide open atmospheric space and softly glowing golden sparks behind, generous clean framing in the upper-center safe zone.`,
-            `Extreme 100mm cinema macro photograph focusing closely on the authentic front texture, precision edges and ${macroHint || "real craftsmanship"} of ${refItem} matching the exact same universe (${sSurf}, ${sLight}) with clean gliding reflections and shallow bokeh.`,
-            `${lifeShot}`,
-            `${kineticWorld2}`,
-            `Monumental luxury commercial shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward (upright 0-12 degree hero pose suspended freely with wide open dark air beneath and uninterrupted empty dark background visible cleanly right through the center of any hollow strap or loop) high above ${sSurf}, bathed in ${sLight} with slow curling ambient mist behind.`,
-            `Iconic symmetrical dead-center FRONT-FACING ${sGenre} finale with ${refItem} levitating cleanly in the upper 62% safe zone above ${sSurf} with generous breathing margin and balanced rim light.`
-          ];
-        } else if (nicheId === "moda_feminina") {
-          worlds = [
-            `Bright airy high-fashion boutique commercial hero shot showcasing ${refItem} facing cleanly forward in a sunlit minimalist Parisian cream-and-travertine studio with soft golden window sunbeams, airy breeze-ready fabric drape and delicate floating light bokeh, centered cleanly in the upper-center safe zone.`,
-            `Ultra-clean 100mm editorial macro photograph focusing closely on the authentic fabric weave, stitching, drape and ${macroHint || "fine boutique craftsmanship"} of ${refItem} bathed in soft warm natural daylight with bright creamy bokeh behind.`,
-            `${lifeShot}`,
-            `${kineticWorld2}`,
-            `Elevated 40-degree sunlit editorial overview of ${refItem} neatly styled on a bright warm cream linen surface with dappled window leaf shadows and gentle daylight shimmer.`,
-            `Iconic symmetrical FRONT-FACING editorial boutique finale with ${refItem} centered cleanly in the upper 60% safe zone, softly backlit by warm golden sunlit studio glow.`
-          ];
-        } else if (nicheId === "brinquedos") {
-          worlds = [
-            `Vibrant cheerful sunlit commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing forward inside a bright modern playroom bathed in happy natural daylight with colorful floating pastel bokeh spheres all around and below it, centered in the upper-center safe zone.`,
-            `Crisp bright 100mm macro close-up highlighting the playful colors, smooth safe edges and ${macroHint || "fun tactile details"} of ${refItem} under bright cheerful daylight with colorful soft background bokeh.`,
-            `${lifeShot}`,
-            `${kineticWorld2}`,
-            `Elevated 40-degree cheerful overhead commercial view of ${refItem} floating brightly above a sunlit wooden play stage with colorful bokeh behind.`,
-            `Iconic symmetrical FRONT-FACING cheerful hero finale of ${refItem} floating cleanly in the upper 60% safe zone against a bright sunny vibrant commercial backdrop.`
-          ];
-        } else if (nicheId === "pet") {
-          worlds = [
-            `Warm heartwarming sunlit home commercial hero shot of ${refItem} presented cleanly forward inside a cozy bright sunlit living room with golden morning sunbeams and airy floating bokeh behind, centered in the upper-center safe zone.`,
-            `Soft clean 100mm macro close-up showcasing the gentle pet-safe texture, soft materials and ${macroHint || "cozy durable stitching"} of ${refItem} in warm natural morning daylight with airy soft home bokeh.`,
-            `${lifeShot}`,
-            `${kineticWorld2}`,
-            `Elevated 40-degree welcoming home view of ${refItem} bathed in warm morning sunbeams and cozy soft depth.`,
-            `Iconic symmetrical FRONT-FACING heartwarming finale with ${refItem} centered cleanly in the upper 60% safe zone, bathed in soft golden sunlit home warmth.`
-          ];
-        } else if (nicheId === "beleza" || nicheId === "perfumes") {
-          const isDarkPerfume = nicheId === "perfumes";
-          worlds = [
-            isDarkPerfume
-              ? `Sensual luxury commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward high above dark reflective smoked glass bathed in warm golden amber rim light, silky rising mist and shimmering gold sparks floating behind, upper-center safe zone.`
-              : `Radiant luxury beauty commercial hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above polished white Carrara marble and calm crystal water bathed in warm sunlit water caustics and luminous bokeh, upper-center safe zone.`,
-            `Ultra-sharp 100mm sensory macro photograph focusing tightly on the authentic texture, glass/material sheen and ${macroHint || "refined finish"} of ${refItem} with gliding specular reflections and silky shallow bokeh.`,
-            `${lifeShot}`,
-            `${kineticWorld2}`,
-            `Elevated 40-degree editorial vanity view of ${refItem} suspended gracefully above honed stone with gentle morning light rays.`,
-            `Iconic symmetrical FRONT-FACING flagship beauty finale with ${refItem} floating cleanly in the upper 60% safe zone, glowing with flattering halo rim light.`
-          ];
-        } else if (nicheId === "casa") {
-          worlds = [
-            `Bright clean modern architectural home hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% scale facing cleanly forward above a sunlit light quartz modern counter with warm morning sunbeams and airy modern home bokeh behind, upper-center safe zone.`,
-            `Crisp 100mm daylight macro close-up showing the solid build quality, clean finish and ${macroHint || "practical precision details"} of ${refItem} under clear bright natural light.`,
-            `${lifeShot}`,
-            `${kineticWorld2}`,
-            `Elevated 40-degree modern view of ${refItem} floating cleanly above a bright architectural counter with sunlit reflections.`,
-            `Iconic symmetrical FRONT-FACING high-trust commercial finale with ${refItem} centered cleanly in the upper 60% safe zone on a bright architectural stage.`
-          ];
+          worldDirective = isClothing
+            ? `Ultra-sharp vertical 9:16 ${sGenre} hero shot of ${refItem} in clean upright front-three-quarter view framed by ${sSurf} (${sLight}), flowing fabric ready for motion, generous clean framing in the upper-center safe zone.`
+            : `Ultra-sharp vertical 9:16 ${sGenre} hero shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing straight front (0-15 degrees, ready to rotate smoothly on its vertical axis) floating cleanly above ${sSurf} (${sLight}), with wide open atmospheric space and softly glowing golden sparks behind, generous clean framing in the upper-center safe zone.`;
         } else {
-          worlds = [
-            `Ultra-sharp vertical 9:16 blockbuster luxury commercial hero shot with ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale (wide open dark atmospheric space all around and beneath it) FACING CLEANLY STRAIGHT FORWARD (upright 0-15 degree hero pose matching the clean reference photo, ready to rotate smoothly on its vertical axis) floating above the dramatic volcanic-eclipse universe (${selectedModelBase.slice(0, 200)}), with a warm golden solar eclipse corona far behind, delicate rising golden embers and balanced studio rim light, product crisp and sharp in the upper-center safe zone.`,
-            `Extreme 100mm cinema macro photograph focusing closely on the authentic front surface, precision edges and ${macroHint || "real material craftsmanship"} of ${refItem} on a dark honed obsidian luxury surface bathed in clean gliding specular highlights and delicate floating golden dust in deep bokeh.`,
-            `${lifeShot}`,
-            `${kineticWorld2}`,
-            `Monumental dark-architecture luxury commercial shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward (upright 0-12 degree hero pose suspended freely with wide open dark air all around and uninterrupted dark background air visible cleanly right through the center of any hollow strap or loop) high above wet dark honed basalt stone with slow golden-lit studio mist, subtle architectural light shafts and glowing micro-embers drifting far behind, centered cleanly in the upper-center safe zone.`,
-            `Iconic symmetrical dead-center FRONT-FACING flagship commercial finale with ${refItem} levitating cleanly in the upper 62% safe zone with generous breathing margin, subtle balanced studio rim lighting and glowing embers behind.`
-          ];
+          worldDirective = pickedHero;
         }
-
-        const worldDirective = sceneRole === "product_kinetic_2"
-          ? kineticWorld2
-          : (sceneRole === "person_action_1" || sceneRole === "person_action")
-            ? lifeShot
-            : sceneRole === "product_showcase"
-              ? (worlds[4] || worlds[0])
-              : (sceneRole === "product_hero" ? worlds[0] : worlds[cutIdx % worlds.length]);
         return `${worldDirective} ${multiAngleNote}${refLock}${macroClause} ${fullBleed}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
       }
 
