@@ -2758,6 +2758,154 @@
         .trim();
     }
 
+    // Trava Global Anti-Repetição de Palavras (PT-BR • 10s, 15s, 20s e 30s • Todos os 13 Nichos)
+    const NEXORA_PT_STOPWORDS = new Set([
+      "para", "tudo", "olha", "esse", "essa", "este", "esta", "isso", "aqui", "embaixo",
+      "antes", "acabe", "hoje", "agora", "enquanto", "ainda", "com", "sem", "por", "pelo",
+      "pela", "dos", "das", "nos", "nas", "uma", "uns", "umas", "mais", "muito", "muita",
+      "todo", "toda", "todos", "todas", "cada", "voce", "seus", "suas", "quem", "onde",
+      "como", "quando", "porque", "pelo", "pela", "sobre", "entre", "desde", "logo",
+      "mesma", "mesmo", "qualquer", "outro", "outra", "outros", "outras", "nunca",
+      "sempre", "apenas", "somente", "tambem", "assim", "fazer", "fazem", "entrega",
+      "entregam", "mostra", "mostram", "garanta", "garante", "toque", "clique", "clica",
+      "leve", "chama", "corre", "aproveita", "perca", "estoque", "carrinho", "sacolinha",
+      "saiba", "whatsapp", "botao", "disponivel", "esgotar", "lote", "sente", "perto",
+      "hora", "lado", "inteiro", "inteira", "primeiro", "primeira", "minutos", "minuto",
+      "segundos", "segundo", "dias", "noite", "trabalho", "casa", "mundo", "comprou",
+      "perguntar", "ninguem", "nada", "toda", "aquele", "aquela", "muito", "super",
+      "real", "reais", "verdade", "chega", "esquece", "subir", "deixa", "deixar"
+    ]);
+
+    // Sinônimos gramaticalmente compatíveis (respeitam gênero, número e regência em PT-BR!)
+    const NEXORA_PT_SYNONYMS = {
+      marcante: ["imponente", "inconfundível", "notável", "singular", "irresistível"],
+      marcantes: ["imponentes", "inconfundíveis", "notáveis", "irresistíveis"],
+      imponente: ["marcante", "inconfundível", "notável", "impactante", "singular"],
+      sofisticado: ["refinado", "requintado", "distinto", "elegante"],
+      sofisticada: ["refinada", "requintada", "distinta", "elegante"],
+      elegante: ["impecável", "nobre", "notável", "distinto", "irresistível"],
+      impecavel: ["irretocável", "exemplar", "notável", "imbatível"],
+      premium: ["superior", "nobre", "exemplar", "exclusivo"],
+      luxuoso: ["requintado", "nobre", "refinado", "sofisticado"],
+      luxuosa: ["requintada", "nobre", "refinada", "sofisticada"],
+      acabamento: ["refinamento", "esmero", "polimento", "primor"],
+      visual: ["porte", "aspecto", "charme", "destaque"],
+      presenca: ["postura", "imponência", "personalidade", "atitude"],
+      estilo: ["charme", "porte", "bom gosto", "refinamento"],
+      qualidade: ["excelência", "superioridade", "consistência", "firmeza"],
+      conforto: ["bem-estar", "aconchego", "comodidade", "alívio"],
+      confortavel: ["aconchegante", "agradável", "suave", "leve"],
+      brilho: ["lustre", "reflexo", "fulgor", "destaque"],
+      padrao: ["patamar", "nível", "calibre"],
+      nivel: ["patamar", "padrão", "calibre"],
+      detalhe: ["traço", "elemento", "relevo", "ponto"],
+      detalhes: ["traços", "elementos", "relevos", "toques"],
+      durabilidade: ["resistência", "longevidade", "firmeza"],
+      resistente: ["firme", "durável", "forte", "estável"],
+      resistencia: ["durabilidade", "firmeza", "solidez"],
+      incrivel: ["surpreendente", "impressionante", "notável", "sensacional"],
+      perfeito: ["ideal", "certeiro", "exato", "completo"],
+      perfeita: ["ideal", "certeira", "exata", "completa"],
+      moderno: ["atual", "arrojado", "contemporâneo", "ousado"],
+      moderna: ["atual", "arrojada", "contemporânea", "ousada"],
+      unico: ["exclusivo", "singular", "inconfundível"],
+      unica: ["exclusiva", "singular", "inconfundível"],
+      robusto: ["sólido", "firme", "reforçado"],
+      robusta: ["sólida", "firme", "reforçada"],
+      leveza: ["suavidade", "maciez", "fluidez"],
+      praticidade: ["agilidade", "facilidade", "eficiência"],
+      design: ["formato", "traço", "corte", "acabamento"],
+      elegancia: ["classe", "sofisticação", "charme", "delicadeza"],
+      maciez: ["suavidade", "leveza", "conforto"],
+      seguro: ["confiável", "protegido", "firme"],
+      segura: ["confiável", "protegida", "firme"],
+      protecao: ["segurança", "cuidado", "blindagem"],
+      rotina: ["jornada", "correria", "cotidiano"],
+      comum: ["básico", "simples", "convencional"],
+      comuns: ["básicos", "simples", "convencionais"]
+    };
+
+    function _normPtWord(w) {
+      return String(w || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+    }
+
+    function _extractProductExemptSet(productName) {
+      const set = new Set();
+      String(productName || "").split(/[^A-Za-zÀ-ÿ0-9]+/).forEach((tok) => {
+        const n = _normPtWord(tok);
+        if (n.length >= 3) set.add(n);
+      });
+      return set;
+    }
+
+    function _matchPtCase(orig, replacement) {
+      if (!orig || !replacement) return replacement;
+      if (orig === orig.toUpperCase()) return replacement.toUpperCase();
+      if (orig[0] === orig[0].toUpperCase()) return replacement[0].toUpperCase() + replacement.slice(1);
+      return replacement;
+    }
+
+    function dedupeCommercialWordsPt(text, productName = "") {
+      const src = String(text || "");
+      if (!src) return src;
+      const exempt = _extractProductExemptSet(productName);
+      const allNorms = new Set();
+      src.replace(/[A-Za-zÀ-ÿ]+/g, (m) => {
+        const n = _normPtWord(m);
+        if (n.length >= 4) allNorms.add(n);
+        return m;
+      });
+      const seen = new Set();
+      return src.replace(/[A-Za-zÀ-ÿ]+/g, (word) => {
+        const norm = _normPtWord(word);
+        if (norm.length < 4 || NEXORA_PT_STOPWORDS.has(norm) || exempt.has(norm)) {
+          return word;
+        }
+        if (!seen.has(norm)) {
+          seen.add(norm);
+          return word;
+        }
+        const syns = NEXORA_PT_SYNONYMS[norm];
+        if (Array.isArray(syns) && syns.length > 0) {
+          for (const cand of syns) {
+            const cNorm = _normPtWord(cand.split(/\s+/)[0]);
+            if (!seen.has(cNorm) && !allNorms.has(cNorm)) {
+              seen.add(cNorm);
+              allNorms.add(cNorm);
+              return _matchPtCase(word, cand);
+            }
+          }
+          for (const cand of syns) {
+            const cNorm = _normPtWord(cand.split(/\s+/)[0]);
+            if (!seen.has(cNorm)) {
+              seen.add(cNorm);
+              return _matchPtCase(word, cand);
+            }
+          }
+        }
+        return word;
+      });
+    }
+
+    function countRepeatedContentWordsPt(text, productName = "") {
+      const exempt = _extractProductExemptSet(productName);
+      const counts = new Map();
+      String(text || "").replace(/[A-Za-zÀ-ÿ]+/g, (word) => {
+        const norm = _normPtWord(word);
+        if (norm.length < 5 || NEXORA_PT_STOPWORDS.has(norm) || exempt.has(norm)) return word;
+        const stem = norm.length >= 7 && norm.endsWith("s") ? norm.slice(0, -1) : norm;
+        counts.set(stem, (counts.get(stem) || 0) + 1);
+        return word;
+      });
+      let repeats = 0;
+      counts.forEach((c) => { if (c > 1) repeats += (c - 1); });
+      return repeats;
+    }
+
     function getUrgencyPlatformCtaVariants(activePlat, meta) {
       const pools = {
         tiktok: [
@@ -2862,9 +3010,10 @@
           sig = `30-${catKey}-${th}-${tbr}-${tb}-${tb2}-${tp}-${tc}`;
         }
 
-        const cleanCand = fixPtBrContractions(candidate);
+        const cleanCand = dedupeCommercialWordsPt(fixPtBrContractions(candidate), cleanProd);
+        const wordRepeatPen = countRepeatedContentWordsPt(cleanCand, cleanProd) * 65;
         const usedPenalty = hist.sigs.includes(sig) ? 120 : 0;
-        const score = Math.abs(cleanCand.length - targetLen) + usedPenalty;
+        const score = Math.abs(cleanCand.length - targetLen) + usedPenalty + wordRepeatPen;
         if (score < bestScore) {
           bestScore = score;
           bestText = cleanCand;
@@ -6559,23 +6708,23 @@
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.88, cutStyle: "kinetic_showcase" });
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.58, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 3) {
-          // 15s (3 clipes de 6s = 6 cortes reais): A1 -> B1 -> C1 -> B2 -> C2 -> A_Hero_Front
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
+          // 15s (3 clipes de 6s = 6 cortes reais): A1 (0°->50°) -> B1 -> C1 -> B2 -> C2 -> A_Hero_Front (50°->0°)
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.36, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.44, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 0.96, cutStyle: "person_close" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 0.92, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.36, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 4 && targetSec >= 18) {
           // 20s/30s (4 clipes de 6s = 8 cortes reais): A1 -> B1 -> C1 -> D1 -> B2 -> C2 -> D2 -> A_Hero_Front
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.36, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
           assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "person_close" });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.50, sliceEnd: 1.0, cutStyle: "hero_close" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.44, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.0, sliceEnd: 0.42, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.50, sliceEnd: 0.96, cutStyle: "person_close" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.50, sliceEnd: 0.92, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.42, sliceEnd: 0.88, cutStyle: "hero_close" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.36, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
         } else if (allBaseVideos && baseGenerated.length === 2) {
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.0, sliceEnd: 0.50, cutStyle: "person_walk" });
@@ -8444,7 +8593,7 @@
             hooks: [
               `Seu pet merece esse carinho! Olha ${meta.dem} ${prodName}!`,
               `Olha o conforto absurdo ${meta.prepCom} ${prodName} para seu pet!`,
-              `Quem ama seu bichinho vai amar ${meta.dem} ${prodName}!`
+              `Quem ama seu bichinho vai se encantar por ${meta.dem} ${prodName}!`
             ],
             b10: [
               `Toque super macio, ${macroTxt}, proteção e conforto real para seu bichinho.`,
@@ -8609,7 +8758,7 @@
             b10: [
               `Design de vitrine, ${macroTxt}, sofisticado e qualidade que impressiona.`,
               `Acabamento premium, ${macroTxt}, construção firme e brilho inconfundível.`,
-              `Visual marcante, ${macroTxt}, durabilidade real e estilo de alto padrão.`
+              `Presença imponente, ${macroTxt}, durabilidade real e estilo de alto padrão.`
             ],
             b1: `Com ${macroTxt}, construção firme e design de vitrine, entrega padrão superior e presença marcante logo no primeiro segundo.`,
             b2: `Visual sofisticado de perto, praticidade imediata e durabilidade de verdade para superar qualquer expectativa no dia a dia.`,
@@ -8625,7 +8774,7 @@
 
         // Frases complementares 100% inéditas para calibrar 15s (~308), 20s (~410) e 30s (~615) SEM NUNCA repetir b10 nem macroTxt!
         const extraClosersShort = [
-          `Visual marcante que eleva seu padrão logo no primeiro olhar.`,
+          `Visual imponente que eleva seu padrão logo no primeiro olhar.`,
           `Padrão superior que impressiona de perto em qualquer ocasião.`,
           `Qualidade de vitrine feita para durar e se destacar todo dia.`
         ];
@@ -8679,29 +8828,33 @@
             const opt15A = `${hook} ${b.b1} ${b.b2} ${cta}`;
             const opt15B = `${hook} ${b.b1} ${exS} ${cta}`;
             const opt15C = `${hook} ${b10} ${b.b2} ${cta}`;
-            const cands15 = [opt15A, opt15B, opt15C].filter((c) => !hasSentenceRepeat(c));
-            raw = cands15.sort((a, z) => Math.abs(a.length - targetLen) - Math.abs(z.length - targetLen))[0] || opt15A;
+            const cands15 = [opt15A, opt15B, opt15C].map((c) => dedupeCommercialWordsPt(c, prodName)).filter((c) => !hasSentenceRepeat(c));
+            const rankFn = (s) => Math.abs(s.length - targetLen) + countRepeatedContentWordsPt(s, prodName) * 65;
+            raw = cands15.sort((a, z) => rankFn(a) - rankFn(z))[0] || opt15A;
           } else if (dur <= 24) {
             // 20s -> alvo ~410 caracteres (faixa 395–425 chars • b1 + b2 + b3, ZERO b10!)
             const opt20A = `${hook} ${b.b1} ${b.b2} ${b.b3} ${cta}`;
             const opt20B = `${hook} ${b10} ${b.b2} ${b.b3} ${cta}`;
             const opt20C = `${hook} ${b.b1} ${b.b2} ${exS} ${cta}`;
-            const cands20 = [opt20A, opt20B, opt20C].filter((c) => !hasSentenceRepeat(c));
-            raw = cands20.sort((a, z) => Math.abs(a.length - targetLen) - Math.abs(z.length - targetLen))[0] || opt20A;
+            const cands20 = [opt20A, opt20B, opt20C].map((c) => dedupeCommercialWordsPt(c, prodName)).filter((c) => !hasSentenceRepeat(c));
+            const rankFn = (s) => Math.abs(s.length - targetLen) + countRepeatedContentWordsPt(s, prodName) * 65;
+            raw = cands20.sort((a, z) => rankFn(a) - rankFn(z))[0] || opt20A;
           } else {
             // 30s -> alvo ~615 caracteres (faixa 595–635 chars • b1 + b2 + b3 + b4 + fechamento inédito, ZERO repetição!)
             const opt30A = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${cta}`;
             const opt30B = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${exS} ${cta}`;
             const opt30C = `${hook} ${b.b1} ${b.b2} ${b.b3} ${b.b4} ${exL} ${cta}`;
-            const cands30 = [opt30A, opt30B, opt30C].filter((c) => !hasSentenceRepeat(c));
-            raw = cands30.sort((a, z) => Math.abs(a.length - targetLen) - Math.abs(z.length - targetLen))[0] || opt30B;
+            const cands30 = [opt30A, opt30B, opt30C].map((c) => dedupeCommercialWordsPt(c, prodName)).filter((c) => !hasSentenceRepeat(c));
+            const rankFn = (s) => Math.abs(s.length - targetLen) + countRepeatedContentWordsPt(s, prodName) * 65;
+            raw = cands30.sort((a, z) => rankFn(a) - rankFn(z))[0] || opt30B;
           }
 
-          const cleanCand = fixPtAccents(fixPtBrContractions(raw));
+          const cleanCand = dedupeCommercialWordsPt(fixPtAccents(fixPtBrContractions(raw)), prodName);
           const sig = `sup-${dur}-${cat}-${hi}-${bi}-${ci}`;
           const repeatPen = hasSentenceRepeat(cleanCand) ? 500 : 0;
+          const wordRepeatPen = countRepeatedContentWordsPt(cleanCand, prodName) * 65;
           const usedPen = hist.sigs.includes(sig) ? 100 : 0;
-          const score = Math.abs(cleanCand.length - targetLen) + usedPen + repeatPen;
+          const score = Math.abs(cleanCand.length - targetLen) + usedPen + repeatPen + wordRepeatPen;
           if (score < bestScore) {
             bestScore = score;
             bestOut = cleanCand;
@@ -8724,7 +8877,7 @@
       // -----------------------------------------------------------------------
       function getLifestyleScenePrompt(cat, prodDesc, variant = 1) {
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
-        const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic calm expression, natural five-finger hand, soft even ambient lighting, ONLY the single clean assembled product worn naturally with zero loose parts around it, rendered LARGE, crisp and 100% faithful to reference photo in exact original tall elongated silhouette, true proportions, deep matte obsidian-black dial/face and completely smooth blank unengraved bezel bands with authentic colors";
+        const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic calm expression, natural five-finger hand, soft even ambient lighting, ONLY the single clean assembled product worn or held naturally with zero loose parts around it, rendered LARGE, crisp and 100% faithful to the reference photo preserving every real front detail, exact original silhouette, true proportions, textures and authentic colors";
         const sameMaleHero = "charismatic 32-year-old Brazilian man with short dark hair, neatly trimmed short beard, wearing a sharp tailored dark charcoal blazer over a fitted black crew-neck shirt";
         const sameFemaleHero = "charismatic 28-year-old Brazilian woman with warm natural makeup and flowing dark-brown hair";
         const mapV1 = {
@@ -8732,7 +8885,7 @@
           toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE FRAME): Happy family scene at a bright sunlit living-room play table with one natural hand lifting and turning ${refItem} smoothly, colorful soft bokeh behind, ${cleanHumanGuard}.`,
           pet: `SCENE 2 — COZY LIVING ROOM (MEDIUM-CLOSE FRAME): Warm sunlit home living room where a smiling owner gently presents ${refItem} in foreground with bright morning window light behind, ${cleanHumanGuard}.`,
           vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM-CLOSE FRAME): ${sameMaleHero} standing comfortably in a sleek illuminated modern living room wearing ${refItem} with relaxed posture and glowing ambient bokeh behind, ${cleanHumanGuard}.`,
-          watch: `SCENE 2 — NATURAL EVENING AVENUE WALK (TIGHT CHEST-UP CLOSE-UP — FOREGROUND LEFT WRIST LARGE & 100% UNOBSTRUCTED): ${sameMaleHero}, framed tight from chest-up so his raised left forearm sits ~25% closer in the foreground making ${refItem} LARGE, commanding and razor-sharp in its exact tall elongated rectangular case silhouette, deep matte pitch-black dial and completely clean smooth unengraved bezel edges. Walking naturally at a calm everyday pace along an upscale illuminated evening city avenue with warm softly blurred street lights behind. His right arm hangs relaxed with his right hand tucked deep inside his blazer pocket far away from the watch (zero touching or adjusting with the other hand — the entire watch face stays 100% unobstructed and open toward the lens) as he gazes calmly down toward his watch under soft even ambient street lighting, ${cleanHumanGuard}.`,
+          watch: `SCENE 2 — NATURAL EVENING AVENUE WALK (TIGHT CHEST-UP CLOSE-UP — FOREGROUND LEFT WRIST LARGE & 100% FAITHFUL DUAL-DISPLAY WATCH FACE): ${sameMaleHero}, framed tight from chest-up so his raised left forearm sits ~25% closer in the foreground making ${refItem} LARGE, commanding and razor-sharp on his left wrist — STRICTLY copying the exact tall elongated rectangular watch case AND every interior detail of the watch face from the reference image (crisp visible glowing digital time numerals on the left side + classic analog hands and markers on the right side over a dark black dial — STRICTLY NEVER a blank empty black smartwatch or turned-off Apple Watch screen!). Walking naturally at a calm everyday pace along an upscale illuminated evening city avenue with warm softly blurred street lights behind. His right arm hangs relaxed with his right hand tucked deep inside his blazer pocket far away from the watch (zero touching or adjusting with the other hand — the entire detailed watch face stays 100% unobstructed and open toward the lens) as he gazes calmly down toward his watch under soft even ambient street lighting, ${cleanHumanGuard}.`,
           sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally at a relaxed pace outdoors along a sunlit avenue wearing ${refItem}, calm confident gaze and warm city bokeh behind, ${cleanHumanGuard}.`,
           audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally through a modern city plaza wearing ${refItem}, relaxed posture with lively evening city bokeh behind, ${cleanHumanGuard}.`,
           footwear: `SCENE 2 — URBAN WALK (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person walking naturally at a steady confident pace across a sleek sunlit urban stone avenue wearing ${refItem}, lively city depth behind, ${cleanHumanGuard}.`,
@@ -8760,21 +8913,28 @@
         if (nicheId === "beleza" || cat === "beauty" || nicheId === "casa" || cat === "home") {
           return `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE SIDE PROFILE OVER CRYSTAL WATER): ${refItem}${macroClause} levitating gracefully in mid-air at ~50% scale strictly honoring the OPPOSITE SIDE PROFILE of the reference photo above calm shimmering crystal water ripples and polished Carrara stone, surrounded by rising sunlit water droplets and luminous golden bokeh with ample open air around it, centered in the upper-center safe zone.`;
         }
-        // Relógios, tênis, perfumes, tech, óculos, universal -> PERFIL ESQUERDO OPOSTO REAL + VISOR LCD PRETO FOSCO + MOLDURA 100% LISA SEM MICROTEXTOS!
-        return `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE LEFT-FACING 45-DEGREE PROFILE FLOATING OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale (ample open dark air all around it), explicitly turned 45 degrees pointing toward the LEFT edge of the frame (opposite orientation from Scene 1, clearly exposing its opposite lateral side contour and sleek metallic band depth while keeping the front face visible in three-quarter view), preserving its exact tall elongated silhouette, deep matte obsidian-black anti-reflective digital LCD screen with crisp high-contrast numerals (strictly deep black screen, never pale grey or silver) and completely smooth blank solid matte bezel bands with ZERO micro-text or tiny lettering anywhere on the frame, suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh behind.`;
+        // Relógios, tênis, perfumes, tech, óculos, universal -> PERFIL ESQUERDO OPOSTO REAL SOBRE ÁGUA NEGRA (ADAPTADO AO PRODUTO)!
+        const watchWaterDetail = cat === "watch"
+          ? "preserving its exact tall elongated rectangular silhouette, full detailed dual-display watch face with visible crisp digital numerals and classic analog hands on a deep matte obsidian-black anti-reflective dial (never pale grey or blank), clean smooth bezel borders, and completely hollow empty open air inside the bracelet (ZERO clear acrylic C-clip or stand)"
+          : "preserving its exact original silhouette, authentic front details, true colors and materials completely faithful to the reference image";
+        return `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE LEFT-FACING 45-DEGREE PROFILE FLOATING OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~50% frame scale (ample open dark air all around it), explicitly turned 45 degrees pointing toward the LEFT edge of the frame (opposite orientation from Scene 1, clearly exposing its opposite lateral side contour and 3D depth while keeping the front face visible in three-quarter view), ${watchWaterDetail}, suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh behind.`;
       }
 
       function buildAdaptiveClipMotionPrompt(role, cat, descRaw, macroRaw, nProf) {
         // IMPORTANTE: 100% AFIRMATIVO (Veo 3.1 Lite lê tudo como comando positivo).
         // MOVIMENTOS GIRATÓRIOS SUTIS E CONTÍNUOS EM TODAS AS CENAS, MOSTRANDO TODOS OS ÂNGULOS COM ILUMINAÇÃO ESTÁVEL!
         const refItem = descRaw ? `"${descRaw}"` : "the exact product";
+        const isWatchCat = cat === "watch";
+        const watchFaceClause = isWatchCat
+          ? "exact original tall elongated rectangular case, full authentic dual-display watch face with crisp visible digital numerals and classic analog hands over a deep obsidian-black dial, clean smooth bezel edges, and pure empty open air inside the metallic bracelet"
+          : "exact original silhouette, every authentic front detail, markings, textures and proportions";
         const fidelity = descRaw
-          ? `Keep ONLY the single clean assembled product centered in frame with its exact original tall elongated silhouette, deep matte pitch-black anti-reflective digital screen/dial face (high-contrast dark black display throughout), completely blank smooth solid bezel surfaces and authentic colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} completely faithful and sharp in every frame.`
-          : `Keep ONLY the single clean assembled product centered in frame with its exact original silhouette, deep matte pitch-black anti-reflective face, completely blank smooth solid edges and authentic colors completely faithful and sharp in every frame.`;
+          ? `Keep ONLY the single clean assembled product centered in frame preserving its ${watchFaceClause} and authentic colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} completely faithful and sharp in every frame.`
+          : `Keep ONLY the single clean assembled product centered in frame preserving its ${watchFaceClause} and authentic colors completely faithful and sharp in every frame.`;
 
         if (role === "person_action_1" || role === "person_action") {
           const walkMotionByCat = {
-            watch: `Smooth real-time 4-second luxury commercial lifestyle film in tight chest-up foreground framing: the charismatic Brazilian man walks naturally at a calm unhurried everyday pace along the illuminated evening city avenue keeping his right arm relaxed with his right hand resting deep inside his blazer pocket throughout all 4 seconds while ONLY his left forearm stays raised prominently in the close foreground and executes a smooth, continuous, graceful 70-degree wrist turn toward the camera — keeping the entire tall elongated rectangular case, deep matte pitch-black dial and clean smooth blank bezel of ${refItem} 100% unobstructed and crystal-clear from side three-quarter through full front angle as he glances calmly down at the watch; a steady cinema camera glides smoothly alongside matching his natural walking speed while warm evening street lights and soft city bokeh drift steadily behind under soft even ambient lighting.`,
+            watch: `Smooth real-time luxury commercial lifestyle film in tight chest-up foreground framing: the charismatic Brazilian man walks naturally at a calm unhurried everyday pace along the illuminated evening city avenue keeping his right arm relaxed with his right hand resting deep inside his blazer pocket throughout the entire clip while ONLY his left forearm stays raised prominently in the close foreground and executes a smooth, continuous, graceful 65-degree wrist turn toward the camera — keeping the entire tall elongated rectangular case and detailed dual-display watch face (visible digital numerals and classic analog hands faithfully matching the reference image) of ${refItem} 100% unobstructed and crystal-clear from side three-quarter through full front angle as he glances calmly down at the watch; a steady cinema camera glides smoothly alongside matching his natural walking speed while warm evening street lights and soft city bokeh drift steadily behind under soft even ambient lighting.`,
             women_fashion: `Smooth real-time 4-second fashion editorial tracking film: the Brazilian model walks naturally at a graceful everyday pace along the sunlit boutique avenue and turns gently across three-quarter angles so the fabric of ${refItem} flows naturally with her steps while a steady cinema camera glides smoothly around her and golden avenue bokeh drifts steadily behind.`,
             fashion: `Smooth real-time 4-second editorial lifestyle tracking film: the stylish person walks naturally at an unhurried confident pace along the sunlit architectural street turning gently to show front and side angles of ${refItem} while a steady cinema camera tracks smoothly alongside.`,
             footwear: `Smooth real-time 4-second sportswear tracking film: a smooth low-angle cinema camera orbits gently alongside the person walking at a natural confident pace across the sunlit stone walkway wearing ${refItem}, clearly showing front, side and heel profiles in motion.`,
@@ -8801,8 +8961,11 @@
           if (isGentleCat) {
             return `Silky 4-second luxury studio turntable film: starting suspended mid-air in the opposite side profile matching the reference image, ${refItem} performs a slow, graceful continuous 3D rotation around its vertical axis — turning smoothly from its opposite side profile through crisp full front view toward the other three-quarter profile while floating gently upward — as a smooth cinema camera arcs steadily around it; calm shimmering water ripples expand below and sunlit droplets drift upward steadily. ${fidelity} Continuous smooth subtle 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
-          // Relógios, tênis, perfumes, tech, óculos, universal -> ROTAÇÃO ANTI-HORÁRIA SUTIL PARTINDO DO PERFIL ESQUERDO OPOSTO COM VISOR LCD PRETO FOSCO + MOLDURA LISA SOBRE ÁGUA NEGRA!
-          return `Silky 4-second luxury studio 3D turntable commercial film: starting suspended cleanly centered in mid-air above glossy black mirror water angled 45 degrees toward the left edge of the frame, ${refItem} performs a smooth, continuous, subtle counter-clockwise 3D rotation on its vertical axis across all 4 seconds — turning gracefully from its left-facing opposite profile through commanding upright front view (maintaining a deep matte obsidian-black anti-reflective digital LCD screen with crisp bright numerals and completely blank smooth solid bezel surfaces) and continuing smoothly into a sleek opposite three-quarter angle — while a steady cinema camera orbits gently around it; below and behind, concentric golden water ripples expand smoothly, delicate water splashes and glistening droplets rise gracefully around the lower band and warm golden ambient bokeh drifts steadily across the dark mirror horizon. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          // Relógios, tênis, perfumes, tech, óculos, universal -> ROTAÇÃO ANTI-HORÁRIA SUTIL PARTINDO DO PERFIL ESQUERDO OPOSTO SOBRE ÁGUA NEGRA (100% FIEL AO PRODUTO REAL)!
+          const frontPreserve3 = isWatchCat
+            ? "maintaining the exact dual-display watch face with crisp bright digital numerals and analog hands over a deep obsidian-black dial and pure empty open air inside the bracelet"
+            : "maintaining every authentic front detail, texture, shape and original color from the reference image";
+          return `Silky luxury studio 3D turntable commercial film: starting suspended cleanly centered in mid-air above glossy black mirror water angled 45 degrees toward the left edge of the frame, ${refItem} performs a smooth, continuous, subtle counter-clockwise 3D rotation on its vertical axis across the entire clip — turning gracefully from its left-facing opposite profile through commanding upright front view (${frontPreserve3}) and continuing smoothly into a sleek opposite three-quarter angle — while a steady cinema camera orbits gently around it; below and behind, concentric golden water ripples expand smoothly, delicate water splashes and glistening droplets rise gracefully beneath it and warm golden ambient bokeh drifts steadily across the dark mirror horizon. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         // role === "product_hero" or "product_showcase" -> ROTAÇÃO GIRATÓRIA SUTIL E CONTÍNUA (FRENTE LIMPA -> PERFIL DIREITO -> PERFIL ESQUERDO 3/4) DO 1º AO ÚLTIMO QUADRO!
@@ -8815,8 +8978,11 @@
         if (isGentleCat) {
           return `Silky 4-second luxury commercial turntable film: suspended gracefully mid-air at ~50% scale, ${refItem} performs one smooth continuous subtle 3D turntable rotation on its vertical axis across all 4 seconds — turning steadily from crisp front view into a sleek right-side 55-degree profile and gliding smoothly back through three-quarter front — while a steady 3D cinema camera orbits gently around it and luminous sunlit bokeh drifts smoothly behind. ${fidelity} Continuous silky 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
-        // Relógios, tênis, perfumes, eletrônicos, óculos, acessórios, universal -> ARCO PENDULAR CONTROLADO 4s (0° FRENTE -> 45° PERFIL DIREITO EM 2s -> RETORNO SUAVE À FRENTE CENTRALIZADA EM 4s • FAÍSCAS SEMPRE SUBINDO!)
-        return `Silky 4-second flagship luxury 3D pendular turntable commercial film: suspended weightlessly and kept centered at ~50% scale in open dark space, ${refItem} performs a smooth, continuous, controlled pendular 3D rotation on its vertical axis across all 4 seconds — starting cleanly from upright centered front view (0 degrees), turning steadily clockwise during the first 2 seconds to a sleek 45-degree right three-quarter profile revealing its sculpted side thickness, metallic links and side buttons, then gliding smoothly back counter-clockwise during the final 2 seconds to finish cleanly facing upright centered front view while keeping its tall elongated case, deep matte pitch-black anti-reflective dial and completely blank smooth solid bezel surfaces razor-sharp throughout — as a steady cinema camera glides in a gentle curved orbit around it; across the deep dark background behind, warm golden sparks rise continuously upward and soft eclipse rim light glows steadily with smooth 3D parallax from the first frame to the final frame. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        // Relógios, tênis, perfumes, eletrônicos, óculos, acessórios, universal -> GIRO SUTIL CONTROLADO NO CENTRO (0° FRENTE -> 50° PERFIL DIREITO • AR LIVRE DENTRO DA PULSEIRA • 100% FIEL)!
+        const sideDetails1 = isWatchCat
+          ? "revealing its sculpted side thickness, metallic links and side buttons with pure empty open air inside the hollow bracelet while keeping its tall elongated case, crisp digital numerals, analog hands and deep obsidian-black dial razor-sharp throughout"
+          : "revealing its sculpted side depth, authentic materials and 3D contours while keeping every original front detail and color razor-sharp throughout";
+        return `Silky flagship luxury 3D turntable commercial film: suspended weightlessly and kept centered at ~50% scale in open dark space, ${refItem} performs a smooth, continuous, subtle controlled 3D rotation on its vertical axis from the very first frame to the final frame — starting cleanly from upright centered front view (0 degrees), turning steadily clockwise through a sleek 50-degree right three-quarter profile ${sideDetails1} — as a steady cinema camera glides in a gentle curved orbit around it; across the deep dark background behind, warm golden sparks rise continuously upward and soft eclipse rim light glows steadily with smooth 3D parallax from the first frame to the final frame. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
       }
 
       function buildMultiWorldScenePrompt(cutIdx, selectedModelBase, cat, prodDesc, macroHint, anglesCount, sceneRole = "") {
@@ -8824,12 +8990,16 @@
         const nicheId = nicheProf ? nicheProf.id : "universal";
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
         const isClothing = cat === "women_fashion" || cat === "fashion" || nicheId === "moda_feminina";
+        const isWatchScene = cat === "watch";
+        const watchSpecificLock = isWatchScene
+          ? "preserve exact tall elongated rectangular watch case, full detailed dual-display watch face with visible crisp digital numerals and classic analog hands over a deep obsidian-black anti-reflective dial (STRICTLY NEVER blank out the watch face into an empty solid-black smartwatch screen!), clean smooth bezel borders without garbled micro-text, and completely HOLLOW EMPTY OPEN AIR inside the bracelet loop (STRICTLY ZERO clear acrylic C-clip, ZERO transparent plastic holder, ZERO display stand inside the watch strap)"
+          : "preserve exact original silhouette, true aspect ratio, every authentic front texture, finish, surface detail and true-to-life colors directly from the reference photo (strictly ZERO transparent plastic stands, acrylic holders, camera clips, or invented brand logos)";
         const refLock =
-          `PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to the reference photo (strictly clean air around the product, remove any stray loose pieces or floating debris) — preserve exact tall elongated/original silhouette, true aspect ratio, completely blank smooth solid matte/metallic bezel bands with ZERO micro-text, ZERO tiny letters or engraved inscriptions on the top/bottom frame borders, deep matte pitch-black anti-reflective LCD/dial face (strictly deep black, never pale grey or silver), authentic finish and colors. Clean standalone presentation without plastic stands, camera clips, or invented brand logos.`;
+          `PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to the reference photo (strictly clean air around the product, remove any stray loose pieces or floating debris) — ${watchSpecificLock}.`;
         const isFloatingCut = !isClothing && (sceneRole === "product_hero" || sceneRole === "product_kinetic_2" || sceneRole === "product_showcase");
         const multiAngleNote = isFloatingCut
-          ? "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~48% frame scale centered cleanly with generous open dark/ambient space all around and beneath it (strictly honor the exact orientation and profile of the reference image provided for this cut!) while preserving 100% exact colors, deep black dial/face and materials. "
-          : "Honor the exact camera perspective and clean proportions of the reference image for this cut while preserving 100% exact colors, deep black dial/face and materials in natural 3D depth. ";
+          ? "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~48% frame scale centered cleanly with generous open dark/ambient space all around, beneath, and completely empty open air inside any strap or loop (strictly honor the exact orientation and profile of the reference image provided for this cut!) while preserving 100% exact original front details, colors and materials. "
+          : "Honor the exact camera perspective and clean proportions of the reference image for this cut while preserving 100% exact original front details, colors and materials in natural 3D depth. ";
         const macroClause = macroHint ? ` Highlight real craftsmanship detail: ${macroHint}.` : "";
         const fullBleed = "Vertical 9:16 edge-to-edge full-bleed flagship commercial photograph (strictly 9:16 vertical, crystal-clear sharp focus and true-to-life colors).";
         const lifeShot = getLifestyleScenePrompt(cat, prodDesc, 1);
