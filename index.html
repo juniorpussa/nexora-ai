@@ -8885,7 +8885,7 @@
           toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE FRAME): Happy family scene at a bright sunlit living-room play table with one natural hand lifting and turning ${refItem} smoothly, colorful soft bokeh behind, ${cleanHumanGuard}.`,
           pet: `SCENE 2 — COZY LIVING ROOM (MEDIUM-CLOSE FRAME): Warm sunlit home living room where a smiling owner gently presents ${refItem} in foreground with bright morning window light behind, ${cleanHumanGuard}.`,
           vr: `SCENE 2 — STANDING MODERN LOUNGE (MEDIUM-CLOSE FRAME): ${sameMaleHero} standing comfortably in a sleek illuminated modern living room wearing ${refItem} with relaxed posture and glowing ambient bokeh behind, ${cleanHumanGuard}.`,
-          watch: `SCENE 2 — NATURAL EVENING AVENUE WALK (TIGHT CHEST-UP CLOSE-UP — FOREGROUND LEFT WRIST LARGE & 100% IDENTICAL TO REFERENCE PHOTO): ${sameMaleHero}, framed tight from chest-up so his raised left forearm sits ~25% closer in the foreground making ${refItem} LARGE, commanding and razor-sharp on his left wrist — STRICTLY copying 100% of the exact tall elongated rectangular watch case, metallic bracelet and exact original dial colors/details directly from Reference Image 1 (preserve the EXACT original neutral-white/pale digital numerals and classic hands/markers over the deep matte black dial exactly as shown in Reference Image 1 — STRICTLY NEVER invent red LED digits, blue neon glow, smartwatch UI, green LCD or blank empty black screen!). Walking naturally at a calm everyday pace along an upscale illuminated evening city avenue with warm softly blurred street lights behind. His right arm stays completely out of frame or resting deep inside his blazer pocket far away from his left wrist (STRICTLY ZERO right hand touching, holding or adjusting the watch or strap — the entire detailed watch face stays 100% unobstructed and open toward the lens) as he gazes calmly down toward his watch under soft even ambient street lighting, ${cleanHumanGuard}.`,
+          watch: `SCENE 2 — LUXURY EVENING AVENUE EDITORIAL REACTION PORTRAIT (TIGHT UPPER-CHEST AND SHOULDERS-UP CLOSE-UP — ZERO WATCH, ZERO WRIST, ZERO HANDS IN FRAME): ${sameMaleHero}, framed tightly from upper chest and shoulders up (head, face, collar, dark charcoal blazer lapels and shoulders filling the upper-center 9:16 frame) as he walks naturally at a calm unhurried everyday pace along an upscale illuminated European evening avenue with warm golden softly blurred city street lights and architectural bokeh behind. He gazes calmly downward toward below the bottom edge of the frame with a subtle, genuine, confident smile of quiet admiration — arms, hands, wrists, and any timepiece remain completely outside and below the bottom border of the frame (strictly an editorial human reaction portrait with NO watch and NO hands visible anywhere in frame). Photorealistic luxury commercial cinematography, 85mm f/1.4 shallow optical bokeh, authentic natural skin texture, soft even ambient evening lighting.`,
           sunglasses: `SCENE 2 — WALKING SUNLIT AVENUE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally at a relaxed pace outdoors along a sunlit avenue wearing ${refItem}, calm confident gaze and warm city bokeh behind, ${cleanHumanGuard}.`,
           audio: `SCENE 2 — URBAN WALKING LIFESTYLE (MEDIUM-CLOSE FRAME): ${sameMaleHero} walking naturally through a modern city plaza wearing ${refItem}, relaxed posture with lively evening city bokeh behind, ${cleanHumanGuard}.`,
           footwear: `SCENE 2 — URBAN WALK (DYNAMIC LOW THREE-QUARTER FRAME): Stylish person walking naturally at a steady confident pace across a sleek sunlit urban stone avenue wearing ${refItem}, lively city depth behind, ${cleanHumanGuard}.`,
@@ -8932,9 +8932,13 @@
           ? `Keep ONLY the single clean assembled product centered in frame preserving its ${watchFaceClause} and authentic colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} completely faithful and sharp in every frame.`
           : `Keep ONLY the single clean assembled product centered in frame preserving its ${watchFaceClause} and authentic colors completely faithful and sharp in every frame.`;
 
+        if (role === "person_reaction" || (cat === "watch" && (role === "person_action_1" || role === "person_action"))) {
+          return `Smooth real-time luxury commercial editorial reaction film in tight upper-chest-and-shoulders-up portrait framing: the charismatic Brazilian man walks naturally at a calm unhurried everyday pace along the upscale illuminated evening city avenue with his shoulders relaxed and arms resting below the bottom frame edge; he gazes calmly downward toward below the bottom border with a subtle confident smile of quiet admiration, then lifts his eyes smoothly forward with natural charismatic poise; a steady cinema tracking camera glides smoothly alongside matching his natural walking speed while warm golden evening street lights and soft city bokeh drift steadily behind under soft even ambient lighting. Continuous real-time 30fps human motion, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        }
+
         if (role === "person_action_1" || role === "person_action") {
           const walkMotionByCat = {
-            watch: `Smooth real-time luxury commercial lifestyle film in tight chest-up foreground framing: the charismatic Brazilian man walks naturally at a calm unhurried everyday pace along the illuminated evening city avenue keeping his right arm relaxed with his right hand resting deep inside his blazer pocket throughout the entire clip while ONLY his left forearm stays raised prominently in the close foreground and executes a smooth, continuous, graceful 65-degree wrist turn toward the camera — keeping the entire tall elongated rectangular case and detailed dual-display watch face (visible digital numerals and classic analog hands faithfully matching the reference image) of ${refItem} 100% unobstructed and crystal-clear from side three-quarter through full front angle as he glances calmly down at the watch; a steady cinema camera glides smoothly alongside matching his natural walking speed while warm evening street lights and soft city bokeh drift steadily behind under soft even ambient lighting.`,
+            watch: `Smooth real-time luxury commercial editorial reaction film in tight upper-chest-and-shoulders-up portrait framing: the charismatic Brazilian man walks naturally at a calm unhurried everyday pace along the upscale illuminated evening city avenue with his shoulders relaxed and arms resting below the bottom frame edge; he gazes calmly downward toward below the bottom border with a subtle confident smile of quiet admiration, then lifts his eyes smoothly forward with natural charismatic poise; a steady cinema tracking camera glides smoothly alongside matching his natural walking speed while warm golden evening street lights and soft city bokeh drift steadily behind under soft even ambient lighting.`,
             women_fashion: `Smooth real-time 4-second fashion editorial tracking film: the Brazilian model walks naturally at a graceful everyday pace along the sunlit boutique avenue and turns gently across three-quarter angles so the fabric of ${refItem} flows naturally with her steps while a steady cinema camera glides smoothly around her and golden avenue bokeh drifts steadily behind.`,
             fashion: `Smooth real-time 4-second editorial lifestyle tracking film: the stylish person walks naturally at an unhurried confident pace along the sunlit architectural street turning gently to show front and side angles of ${refItem} while a steady cinema camera tracks smoothly alongside.`,
             footwear: `Smooth real-time 4-second sportswear tracking film: a smooth low-angle cinema camera orbits gently alongside the person walking at a natural confident pace across the sunlit stone walkway wearing ${refItem}, clearly showing front, side and heel profiles in motion.`,
@@ -8998,6 +9002,11 @@
         const refItem = prodDesc ? `the exact "${prodDesc}"` : "the exact product from the reference photo";
         const isClothing = cat === "women_fashion" || cat === "fashion" || nicheId === "moda_feminina";
         const isWatchScene = cat === "watch";
+        if (isWatchScene && (sceneRole === "person_action_1" || sceneRole === "person_action" || sceneRole === "person_reaction")) {
+          const reactionShot = getLifestyleScenePrompt("watch", prodDesc, 1);
+          const fullBleedPortrait = "Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial portrait photograph (strictly 9:16 vertical, crystal-clear sharp focus, natural skin tones, zero text, zero watermarks, zero watches or hands in frame).";
+          return `${reactionShot} ${fullBleedPortrait}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
+        }
         const dualRefLock = anglesCount >= 2
           ? "DUAL-REFERENCE STRICT FIDELITY RULE: Copy 100% of the exact physical product design, true colors, material finish, front face/dial/label/markings and exact original proportions STRICTLY from Reference Image 1 (the true product photo), adopting ONLY the 3D three-quarter side camera angle from Reference Image 2 (never invent new dial layouts, never add red/blue/green LEDs, never alter text or logos into gibberish, never morph the shape). "
           : "SINGLE-REFERENCE STRICT FIDELITY RULE: Reproduce the exact physical product from Reference Image 1 with 100% pixel-faithful accuracy in colors, silhouette, proportions, front face/label/markings and materials (zero invented LED colors, zero altered screens, zero fabricated brand text or gibberish lettering). ";
@@ -9029,7 +9038,7 @@
             `Extreme 100mm cinema macro photograph focusing closely on the authentic front texture, precision edges and ${macroHint || "real craftsmanship"} of ${refItem} matching the exact same universe (${sSurf}, ${sLight}) with clean gliding reflections and shallow bokeh.`,
             `${lifeShot}`,
             `${kineticWorld2}`,
-            `Dramatic elevated 40-degree commercial photograph of ${refItem} floating dynamically in right-side profile above ${sSurf}, clearly preserving its exact original proportions and markings under ${sLight}.`,
+            `Monumental luxury commercial shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward (upright 0-15 degree hero pose with wide open dark air beneath and completely hollow empty open air inside any strap or loop, zero plastic stand or acrylic holder) high above ${sSurf}, bathed in ${sLight} with slow curling ambient mist behind.`,
             `Iconic symmetrical dead-center FRONT-FACING ${sGenre} finale with ${refItem} levitating cleanly in the upper 62% safe zone above ${sSurf} with generous breathing margin and balanced rim light.`
           ];
         } else if (nicheId === "moda_feminina") {
@@ -9086,7 +9095,7 @@
             `Extreme 100mm cinema macro photograph focusing closely on the authentic front surface, precision edges and ${macroHint || "real material craftsmanship"} of ${refItem} on a dark honed obsidian luxury surface bathed in clean gliding specular highlights and delicate floating golden dust in deep bokeh.`,
             `${lifeShot}`,
             `${kineticWorld2}`,
-            `Dramatic elevated 40-degree commercial photograph of ${refItem} floating dynamically in right-side profile above dark reflective honed stone, clearly preserving its exact original proportions and markings, surrounded by curling mist and golden sparks.`,
+            `Monumental dark-architecture luxury commercial shot of ${refItem} LEVITATING CLEANLY UPRIGHT IN MID-AIR at ~48% frame scale facing cleanly forward (upright 0-15 degree hero pose with wide open dark air all around and completely hollow empty open air inside any strap or loop, zero clear acrylic C-clip or stand) high above wet dark honed basalt stone with slow golden-lit studio mist, subtle architectural light shafts and glowing micro-embers drifting far behind, centered cleanly in the upper-center safe zone.`,
             `Iconic symmetrical dead-center FRONT-FACING flagship commercial finale with ${refItem} levitating cleanly in the upper 62% safe zone with generous breathing margin, subtle balanced studio rim lighting and glowing embers behind.`
           ];
         }
@@ -9735,13 +9744,12 @@
         // - Cena 3 (Perfil Esquerdo) e Cena 4 (3º Universo 20s/30s): envia [Foto Real Original, Ângulo 3D Lateral]
         //   para travar 100% os detalhes/cores/mostrador/rótulo da Foto #1 usando apenas a pose 3D lateral da Foto #2!
         const roleSlot = cutNum % 4;
-        if (roleSlot === 0 || roleSlot === 1) {
+        // Roles 0 (Hero), 1 (Uso Real) e 3 (Clipe 4 • 3º Universo 20s/30s): foto real original recortada pura [frontalRef] (ZERO suporte acrílico e 100% fidelidade!).
+        // Role 2 (Água / 2º Universo): [Foto Real Original, Perfil Esquerdo] para giro oposto 100% fiel.
+        if (roleSlot === 0 || roleSlot === 1 || roleSlot === 3) {
           return [frontalRef];
         }
-        const sidePriority = roleSlot === 2
-          ? ["left_60", "right_45"]
-          : ["right_45", "left_60"];
-        for (const k of sidePriority) {
+        for (const k of ["left_60", "right_45"]) {
           const sideRef = byKey.get(k);
           if (sideRef && sideRef !== frontalRef) {
             return [frontalRef, sideRef];
@@ -9798,7 +9806,13 @@
               payload.aspectRatio = "9:16";
               payload.aspect_ratio = "9:16";
 
-              // Roteia cada papel de cena para seu perfil 3D EXCLUSIVO do Kit 6 Ângulos (nunca mais repete o mesmo lado!)
+              const prodRawScene = String(document.getElementById("inlineProductName")?.value || "").trim();
+              const descRawScene = String(document.getElementById("productDetailHint")?.value || "").trim();
+              const macroRawScene = String(document.getElementById("macroTarget")?.value || "").trim();
+              const catScene = detectRealProductCategory(prodRawScene, descRawScene);
+              const isWatchReactionScene = !isStandaloneImg && catScene === "watch" && (sceneRole.startsWith("person_action") || sceneRole === "person_reaction");
+
+              // Roteia cada papel de cena para seu perfil 3D EXCLUSIVO (e para Relógios na Cena 2 usa retrato puro Kuleshov sem relógio no pulso!)
               const roleAngleIdx = sceneRole === "product_hero"
                 ? 0
                 : sceneRole.startsWith("person_action")
@@ -9806,9 +9820,15 @@
                   : sceneRole === "product_kinetic_2"
                     ? 2
                     : (cutIdx % 4);
-              const rawAngles = getOrdered3Angles(roleAngleIdx);
+              const rawAngles = isWatchReactionScene ? [] : getOrdered3Angles(roleAngleIdx);
               const angles = rawAngles.slice(0, 2);
-              if (angles.length > 0) {
+              if (isWatchReactionScene) {
+                delete payload.referenceImages;
+                delete payload.imageUrl;
+                delete payload.image_url;
+                delete payload.imageBase64;
+                delete payload.image_base64;
+              } else if (angles.length > 0) {
                 payload.referenceImages = angles;
                 payload.imageUrl = angles[0];
                 delete payload.imageBase64;
@@ -9818,11 +9838,7 @@
               if (!isStandaloneImg) {
                 const promptKey = typeof payload.prompt === "string" && payload.prompt.trim() ? "prompt" : "imagePrompt";
                 const basePrompt = String(payload[promptKey] || "");
-                const prodRaw = String(document.getElementById("inlineProductName")?.value || "").trim();
-                const descRaw = String(document.getElementById("productDetailHint")?.value || "").trim();
-                const macroRaw = String(document.getElementById("macroTarget")?.value || "").trim();
-                const cat = detectRealProductCategory(prodRaw, descRaw);
-                payload[promptKey] = buildMultiWorldScenePrompt(cutIdx, basePrompt, cat, descRaw || prodRaw, macroRaw, angles.length, sceneRole);
+                payload[promptKey] = buildMultiWorldScenePrompt(cutIdx, basePrompt, catScene, descRawScene || prodRawScene, macroRawScene, angles.length, isWatchReactionScene ? "person_reaction" : sceneRole);
               }
               payload.action = "image";
               delete payload.task;
@@ -9845,10 +9861,11 @@
               const macroRaw = String(document.getElementById("macroTarget")?.value || "").trim();
               const cat = detectRealProductCategory(prodRaw, descRaw);
               const nProf = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
-              const sceneRole = String(payload.sceneRole || (cutIdx === 1 ? "person_action_1" : (cutIdx === 2 ? "product_kinetic_2" : "product_hero")));
-              payload.sceneRole = sceneRole;
+              const rawSceneRole = String(payload.sceneRole || (cutIdx === 1 ? "person_action_1" : (cutIdx === 2 ? "product_kinetic_2" : "product_hero")));
+              const effectiveSceneRole = (cat === "watch" && rawSceneRole.startsWith("person_action")) ? "person_reaction" : rawSceneRole;
+              payload.sceneRole = effectiveSceneRole;
               payload.cfgScale = (nProf && nProf.pacing === "gentle") ? 0.50 : 0.42;
-              payload[promptKey] = buildAdaptiveClipMotionPrompt(sceneRole, cat, descRaw || prodRaw, macroRaw, nProf);
+              payload[promptKey] = buildAdaptiveClipMotionPrompt(effectiveSceneRole, cat, descRaw || prodRaw, macroRaw, nProf);
               payload.negativePrompt = SUPER_NEGATIVE;
               payload.action = "video";
               delete payload.task;
