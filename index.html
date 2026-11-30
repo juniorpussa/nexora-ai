@@ -5720,29 +5720,38 @@
         let zoomBlurIntensity = 0;
 
         if (!is4KLiveCut) {
-          // VÍDEO IA REAL (100% GPU): CÂMERA CINEMATOGRÁFICA CONTÍNUA E LIMPA (ZERO PISCA-PISCA, ZERO TRANCO!)
-          // Acompanha com suavidade o giro 3D sutil do produto em todas as cenas e a caminhada 1.00x real do personagem.
+          // VÍDEO IA REAL (100% GPU): CÂMERA CINEMATOGRÁFICA VIVA E DINÂMICA (CALIBRADA POR NICHO • ZERO PISCA-PISCA!)
+          // Dá mais vida e movimento contínuo ao produto e ao personagem do 1º ao último quadro.
+          const camDyn = isElegantZoomNiche ? 1.15 : (isPerfumeZoomNiche ? 1.32 : 1.45);
           const isPersonCut = seg.cutStyle === "person_walk" || seg.cutStyle === "person_wide" || seg.cutStyle === "person_close" || seg.cutStyle === "person_dinner";
+          const breatheWave = Math.sin(linearP * Math.PI);
           if (isPersonCut) {
-            scale = 1.03 + linearP * 0.07;
-            panX = -dir * (linearP - 0.5) * 16;
-            panY = (0.5 - linearP) * 8;
-            angle = 0;
+            // Alterna dolly push-in (Corte 2) e pull-out leve (Corte 4/5) p/ manter a cena humana sempre viva!
+            const isSecondPerson = seg.cutStyle === "person_close";
+            scale = isSecondPerson
+              ? (1.13 - smoothCurve * 0.095)
+              : (1.03 + smoothCurve * 0.105);
+            panX = (isSecondPerson ? 1 : -1) * dir * (linearP - 0.5) * 24;
+            panY = (isSecondPerson ? (linearP - 0.5) : (0.5 - linearP)) * 12;
+            angle = (isSecondPerson ? -dir : dir) * breatheWave * 0.006;
           } else if (seg.cutStyle === "kinetic_showcase") {
-            scale = 1.03 + smoothCurve * 0.10;
-            panX = dir * (linearP - 0.5) * 22;
-            panY = (0.45 - linearP) * 12;
-            angle = dir * Math.sin(linearP * Math.PI) * 0.010;
+            const isRevKin = Boolean(seg.reversedHero);
+            scale = isRevKin
+              ? (1.17 - smoothCurve * 0.13 * Math.min(1.25, camDyn * 0.85))
+              : (1.02 + smoothCurve * 0.14 * Math.min(1.25, camDyn * 0.85));
+            panX = dir * (linearP - 0.5) * Math.round(26 * camDyn);
+            panY = (0.48 - linearP) * Math.round(14 * camDyn) - breatheWave * 6;
+            angle = dir * Math.sin(linearP * Math.PI) * (0.015 * Math.min(1.3, camDyn));
           } else if (seg.cutStyle === "hero_close" || isLastCut) {
-            scale = 1.12 - smoothCurve * 0.09;
-            panX = dir * (1 - smoothCurve) * 14;
-            panY = (1 - smoothCurve) * 8;
-            angle = dir * (1 - smoothCurve) * 0.008;
+            scale = 1.19 - smoothCurve * 0.15;
+            panX = dir * (1 - smoothCurve) * Math.round(20 * camDyn);
+            panY = (1 - smoothCurve) * Math.round(12 * camDyn);
+            angle = dir * (1 - smoothCurve) * 0.013;
           } else {
-            scale = 1.02 + smoothCurve * 0.10;
-            panX = dir * (linearP - 0.5) * 20;
-            panY = (0.45 - linearP) * 10;
-            angle = dir * Math.sin(linearP * Math.PI) * 0.008;
+            scale = 1.02 + smoothCurve * (0.14 * Math.min(1.25, camDyn * 0.85));
+            panX = dir * (linearP - 0.5) * Math.round(24 * camDyn);
+            panY = (0.45 - linearP) * Math.round(14 * camDyn) - breatheWave * 5;
+            angle = dir * Math.sin(linearP * Math.PI) * (0.013 * Math.min(1.3, camDyn));
           }
         } else if (isCleanMode || isGentleNiche) {
           if (isLastCut) {
@@ -8861,7 +8870,7 @@
             b1: [
               `Tecido leve de toque macio, ${macroTxt} e modelagem que valoriza o corpo com elegância natural o dia inteiro.`,
               `Com ${macroTxt}, tecido respirável e corte moderno, entrega um caimento fluido que destaca sua silhueta sem apertar.`,
-              `Une ${macroTxt}, maciez surpreendente e modelagem de boutique para deixar sua produção alinhada em segundos.`,
+              `Combina ${macroTxt}, maciez surpreendente e modelagem de boutique para deixar sua produção alinhada em segundos.`,
               `Feita com ${macroTxt}, costura delicada e caimento solto que abraça o corpo com leveza e muito bom gosto.`
             ],
             b2: [
@@ -8945,7 +8954,7 @@
             b1: [
               `Material macio e seguro, ${macroTxt} e conforto pensado para o bem-estar do seu melhor amigo todos os dias.`,
               `Com ${macroTxt}, acabamento acolhedor e estrutura resistente, traz muito mais tranquilidade e carinho na rotina do seu pet.`,
-              `Une ${macroTxt}, toque suave e proteção de verdade para deixar seu bichinho confortável em qualquer momento.`,
+              `Combina ${macroTxt}, toque suave e proteção de verdade para deixar seu bichinho confortável em qualquer momento.`,
               `Desenvolvido com ${macroTxt}, alta durabilidade e formato ergonômico que se adapta perfeitamente ao dia a dia do seu pet.`
             ],
             b2: [
@@ -9029,7 +9038,7 @@
             b1: [
               `Design marcante, ${macroTxt}, estilo refinado e construção robusta que impõe respeito no trabalho ou no rolê.`,
               `Com ${macroTxt}, caixa bem esculpida e leitura nítida, entrega porte executivo e presença de alta relojoaria.`,
-              `Une ${macroTxt}, peso firme e acabamento cirúrgico para transformar qualquer produção logo no primeiro olhar.`,
+              `Combina ${macroTxt}, peso firme e acabamento cirúrgico para transformar qualquer produção logo no primeiro olhar.`,
               `Traz ${macroTxt}, linhas arquitetônicas fortes e brilho metálico que chama atenção de longe e impressiona de perto.`
             ],
             b2: [
@@ -9072,7 +9081,7 @@
               `Lentes cristalinas com proteção solar real, ${macroTxt} e armação levíssima que não aperta e traz conforto o dia inteiro.`,
               `Com ${macroTxt}, filtro UV eficiente e corte moderno, protege sua visão enquanto valoriza o formato do seu rosto.`,
               `Entrega ${macroTxt}, hastes firmes bem ajustadas e nitidez limpa mesmo nos dias de claridade mais intensa.`,
-              `Une ${macroTxt}, leveza impressionante e design de grife feito para dar presença imediata a qualquer look.`
+              `Combina ${macroTxt}, leveza impressionante e design de grife feito para dar presença imediata a qualquer look.`
             ],
             b2: [
               `Bloqueia o reflexo na hora sob sol forte e entrega caimento de grife que combina com roupa casual ou social sem esforço.`,
@@ -9113,7 +9122,7 @@
             b1: [
               `Com ${macroTxt}, conexão instantânea e encaixe super confortável, você sente cada batida com clareza e grave limpo.`,
               `Traz ${macroTxt}, definição cristalina nos agudos e grave encorpado que transforma suas músicas, vídeos e chamadas.`,
-              `Une ${macroTxt}, pareamento sem atraso e ergonomia leve para usar por horas sem incomodar os ouvidos.`,
+              `Combina ${macroTxt}, pareamento sem atraso e ergonomia leve para usar por horas sem incomodar os ouvidos.`,
               `Desenvolvido com ${macroTxt}, isolamento acústico inteligente e potência real que entrega som de estúdio onde você estiver.`
             ],
             b2: [
@@ -9197,7 +9206,7 @@
             b1: [
               `Fragrância envolvente de alta perfumaria, ${macroTxt} e projeção intensa que chama atenção logo nas primeiras notas.`,
               `Com ${macroTxt}, notas ricas bem equilibradas e saída vibrante, entrega uma assinatura olfativa digna de vitrine importada.`,
-              `Une ${macroTxt}, aroma envolvente e elegância imediata para transformar a forma como você chega em qualquer ambiente.`,
+              `Combina ${macroTxt}, aroma envolvente e elegância imediata para transformar a forma como você chega em qualquer ambiente.`,
               `Traz ${macroTxt}, coração sofisticado e projeção na medida certa que desperta curiosidade já no primeiro instante.`
             ],
             b2: [
@@ -9282,7 +9291,7 @@
               `Resposta instantânea, ${macroTxt} e construção robusta feita para turbinar o seu setup com velocidade e zero travamentos.`,
               `Com ${macroTxt}, precisão cirúrgica e ergonomia confortável, entrega desempenho firme para trabalhar, criar ou jogar.`,
               `Traz ${macroTxt}, visual clean de alto padrão e praticidade imediata que deixam sua mesa muito mais funcional.`,
-              `Une ${macroTxt}, tecnologia atualizada e estabilidade real para acompanhar tarefas intensas sem engasgos.`
+              `Combina ${macroTxt}, tecnologia atualizada e estabilidade real para acompanhar tarefas intensas sem engasgos.`
             ],
             b2: [
               `Compacto, moderno e ergonômico, entrega desempenho firme, precisão cirúrgica e visual limpo logo no primeiro toque.`,
@@ -9324,7 +9333,7 @@
               `Caimento impecável no corpo, ${macroTxt} e material resistente que une conforto real, elegância e praticidade todo dia.`,
               `Com ${macroTxt}, corte atual e acabamento refinado, entrega um visual alinhado que destaca sua personalidade sem esforço.`,
               `Traz ${macroTxt}, toque agradável e estrutura firme pensada para manter o formato perfeito por muito mais tempo.`,
-              `Une ${macroTxt}, costura reforçada e design versátil que funciona com a mesma elegância em várias ocasiões.`
+              `Combina ${macroTxt}, costura reforçada e design versátil que funciona com a mesma elegância em várias ocasiões.`
             ],
             b2: [
               `Perfeita para looks casuais ou sofisticados, destacando bom gosto e acabamento refinado em cada costura e relevo.`,
@@ -9366,7 +9375,7 @@
               `Material super resistente, ${macroTxt} e uso simples e inteligente que resolve tudo na sua rotina em poucos segundos.`,
               `Com ${macroTxt}, design funcional e estrutura reforçada, traz agilidade real para as tarefas do dia a dia.`,
               `Traz ${macroTxt}, acabamento bonito e praticidade imediata que deixa sua casa muito mais organizada e eficiente.`,
-              `Une ${macroTxt}, operação intuitiva e alta durabilidade para facilitar sua vida sem esforço.`
+              `Combina ${macroTxt}, operação intuitiva e alta durabilidade para facilitar sua vida sem esforço.`
             ],
             b2: [
               `Design moderno, fácil de limpar e feito com acabamento firme para aguentar o ritmo intenso do seu dia a dia.`,
@@ -9381,7 +9390,7 @@
               `Mostra firmeza e capricho em cada detalhe, superando de longe os modelos frágeis comuns.`
             ],
             b4: [
-              `Une beleza, resistência real e economia de tempo todos os dias — um upgrade inteligente que vale cada centavo.`,
+              `Combina beleza, resistência real e economia de tempo todos os dias — um upgrade inteligente que vale cada centavo.`,
               `Ideal para uso diário ou para presentear com utilidade garantida e excelente acabamento.`,
               `Transforma tarefas chatas em algo rápido e simples, deixando sua rotina muito mais leve.`,
               `Qualidade confiável pensada para acompanhar sua casa por anos com máxima eficiência.`
@@ -9407,7 +9416,7 @@
             b1: [
               `Com ${macroTxt}, construção firme e design de vitrine, entrega padrão superior e presença marcante logo no primeiro segundo.`,
               `Traz ${macroTxt}, acabamento caprichado e materiais resistentes pensados para impressionar tanto de longe quanto de perto.`,
-              `Une ${macroTxt}, visual sofisticado e funcionalidade real para elevar o seu padrão todos os dias.`,
+              `Combina ${macroTxt}, visual sofisticado e funcionalidade real para elevar o seu padrão todos os dias.`,
               `Feito com ${macroTxt}, linhas bem definidas e qualidade consistente que se destaca imediatamente dos modelos comuns.`
             ],
             b2: [
@@ -9454,7 +9463,7 @@
           `Quem recebe em casa se surpreende com o nível real de perto — é o upgrade inteligente que entrega presença e confiança sem esforço.`,
           `Cada linha foi pensada para unir beleza, conforto e durabilidade superior, superando de longe qualquer modelo comum do mercado.`,
           `Perfeito para usar no dia a dia ou presentear com impacto: entrega padrão premium e rende elogios desde o primeiro minuto.`,
-          `Une praticidade, bom gosto e resistência verdadeira para acompanhar você com destaque em todos os momentos da semana.`,
+          `Combina praticidade, bom gosto e resistência verdadeira para acompanhar você com destaque em todos os momentos da semana.`,
           `É o tipo de compra inteligente que você sente o valor assim que abre a embalagem e recomenda sem pensar duas vezes.`,
           `Feito nos mínimos detalhes para entregar charme, confiança e durabilidade muito acima do que você encontra por aí.`
         ];
@@ -9859,14 +9868,14 @@
 
       function buildAdaptiveClipMotionPrompt(role, cat, descRaw, macroRaw, nProf) {
         // IMPORTANTE: 100% AFIRMATIVO (Veo 3.1 Lite lê tudo como comando positivo).
-        // Sincronizado com o Bundle Único sorteado desta geração (zero repetição entre vídeos/compradores!).
+        // v23: MUITO MAIS VIDA E MOVIMENTO CONTÍNUO NO PRODUTO + PLANO ÚNICO CONTÍNUO NA CENA HUMANA + ZERO TAMPA FURADA!
         const bundle = getActiveUniqueBundle();
         const nicheId = nProf ? nProf.id : "universal";
         const refItem = descRaw ? `"${descRaw}"` : "the exact product";
         const isWatchCat = cat === "watch";
         const watchFaceClause = isWatchCat
-          ? "exact original tall elongated rectangular case, full authentic dual-display watch face with crisp visible digital numerals and classic analog hands over a deep obsidian-black dial, clean smooth bezel edges, and pure empty open air inside the metallic bracelet"
-          : "exact original silhouette, every authentic front detail, markings, textures and proportions";
+          ? "exact original tall elongated rectangular case, full authentic dual-display watch face with crisp visible digital numerals and classic analog hands over a deep obsidian-black dial, clean smooth bezel edges, and pure empty open air inside the closed metallic bracelet"
+          : "exact original solid cap, intact body silhouette, every authentic front detail, printed label, markings, textures and proportions";
         const fidelity = descRaw
           ? `Keep ONLY the single clean assembled product centered in frame preserving its ${watchFaceClause} and authentic colors of ${refItem}${macroRaw ? ` (${macroRaw})` : ""} completely faithful and sharp in every frame.`
           : `Keep ONLY the single clean assembled product centered in frame preserving its ${watchFaceClause} and authentic colors completely faithful and sharp in every frame.`;
@@ -9880,67 +9889,68 @@
         const heroAtm = (heroPool[bundle.heroIdx % heroPool.length] || heroPool[0]).motionAtm;
         const showcaseAtm = (heroPool[bundle.showcaseIdx % heroPool.length] || heroPool[0]).motionAtm;
         const kineticAtm = (kineticPool[bundle.kineticIdx % kineticPool.length] || kineticPool[0]).motionAtm;
+        const singleTakeLock = "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium waist-up framing, same outfit and same background environment continuously throughout.";
 
         if (role === "person_watch_check" || role === "person_reaction" || (cat === "watch" && (role === "person_action_1" || role === "person_action"))) {
-          return `Active continuous real-time luxury commercial lifestyle film in medium waist-up framing: the charismatic Brazilian man walks briskly and naturally forward along the illuminated evening setting with realistic body stride, moving shoulders and jacket sway; as he walks, he smoothly raises ONLY his left forearm to check the exact metallic rectangular watch worn cleanly and completely unobstructed on his left wrist — keeping the watch naturally tilted inward toward his own eyes so the sculpted rectangular case profile and metallic link bracelet shine clearly on his wrist in full view — while he glances down at the watch with a genuine confident nod and subtle approving smile; his right arm and right hand stay relaxed down at his right side swinging naturally with his walking stride throughout the entire clip; a steady cinema tracking camera glides continuously alongside matching his walking pace while ${eveLoc.motion} stream steadily past behind under soft even ambient lighting. Continuous real-time 30fps human walking motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `${singleTakeLock} Energetic continuous real-time luxury commercial lifestyle film in medium waist-up framing: the charismatic Brazilian man walks briskly and naturally forward along the illuminated evening setting with lively body stride, active shoulder movement and jacket sway; as he walks, he smoothly raises ONLY his left forearm to check the exact metallic rectangular watch worn cleanly and completely unobstructed on his left wrist — tilting his wrist actively through a sleek natural angle toward his own eyes so bright specular light sweeps vividly across the sculpted rectangular case profile and metallic link bracelet — while he glances down at the watch with a genuine confident nod and subtle approving smile; his right arm and right hand stay relaxed down at his right side swinging naturally with his walking stride throughout the entire clip; an agile cinema tracking camera glides continuously in a smooth curved arc alongside matching his walking pace while ${eveLoc.motion} stream steadily past behind under soft even ambient lighting. Continuous real-time 30fps human walking motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         if (role === "person_action_1" || role === "person_action") {
           const walkMotionByCat = {
-            watch: `Smooth real-time luxury commercial editorial film: the charismatic Brazilian man walks naturally along the illuminated evening walkway as ${eveLoc.motion} drift steadily behind under soft even ambient lighting.`,
-            women_fashion: `Smooth real-time fashion editorial tracking film: the Brazilian model walks naturally at a graceful everyday pace along the sunlit walkway and turns gently across three-quarter angles so the fabric of ${refItem} flows naturally with her steps while a steady cinema camera glides smoothly around her and ${sunLoc.motion} drift steadily behind.`,
-            fashion: `Smooth real-time editorial lifestyle tracking film: the stylish person walks naturally at an unhurried confident pace along the sunlit street turning gently to show front and side angles of ${refItem} while a steady cinema camera tracks smoothly alongside and ${sunLoc.motion} drift behind.`,
-            footwear: `Smooth real-time sportswear tracking film: a smooth low-angle cinema camera orbits gently alongside the person walking at a natural confident pace across the sunlit walkway wearing ${refItem}, clearly showing front, side and heel profiles in motion with ${sunLoc.motion} behind.`,
-            sunglasses: `Smooth real-time lifestyle tracking film: the stylish person walks naturally at an unhurried pace outdoors wearing ${refItem}, smoothly turning their head from side profile through front to the opposite angle while a steady camera glides alongside and ${sunLoc.motion} drift behind.`,
-            beauty: `Smooth real-time sensory beauty film: standing beside the mirror above the completely clear spotless empty countertop, the elegant woman gently lifts and slowly rotates ONLY the single ${refItem} smoothly in one graceful hand, revealing its authentic front label and sculpted contours clearly with calm natural poise as ${vanityLoc.motion} shimmer gently behind.`,
-            vr: `Smooth real-time tech lifestyle film: the stylish creator turns smoothly from left three-quarter through front to right three-quarter in the illuminated modern lounge wearing ${refItem} while a steady cinema camera arcs gently around them.`,
-            audio: `Smooth real-time creator lifestyle tracking film: the stylish creator walks naturally at a relaxed pace wearing ${refItem}, turning their head smoothly across angles as a steady camera tracks ahead and ${eveLoc.motion} drift behind.`,
-            tech: `Smooth real-time hands-on commercial film: the creator holds and smoothly rotates ONLY the single ${refItem} across front, side and top angles in one hand above the clear modern desk at a calm natural pace while the camera glides smoothly closer and ${deskLoc.motion} glow steadily behind.`,
-            toys: `Smooth real-time joyful commercial film: one natural hand smoothly lifts and gently rotates ONLY the single ${refItem} showing all sides above the sunlit play table at a lively natural pace with colorful soft bokeh moving gently behind.`,
-            pet: `Smooth real-time heartwarming commercial film: the smiling owner gently turns and presents ONLY the single ${refItem} across multiple angles in warm morning sunbeams while the camera tracks smoothly forward.`,
-            home: `Smooth real-time practical commercial film: the person moves smoothly at a natural everyday pace above the clear sunlit kitchen counter lifting and turning ONLY the single ${refItem} to show its design from multiple angles as the camera glides gently sideways.`,
-            universal: `Smooth real-time commercial lifestyle tracking film: the charismatic person walks naturally at a relaxed everyday pace lifting and smoothly rotating ONLY the single ${refItem} in one hand across front and side profiles while a steady camera glides alongside and ${sunLoc.motion} move smoothly behind.`
+            watch: `Lively real-time luxury commercial editorial film: the charismatic Brazilian man walks briskly along the illuminated evening walkway while an active cinema tracking camera arcs smoothly alongside as ${eveLoc.motion} stream steadily behind under soft even ambient lighting.`,
+            women_fashion: `Lively real-time fashion editorial tracking film: the Brazilian model walks briskly with graceful runway energy along the sunlit walkway, turning smoothly across front and three-quarter angles so the fabric of ${refItem} flows and billows vividly with every step while an agile cinema camera orbits smoothly around her and ${sunLoc.motion} stream past behind.`,
+            fashion: `Lively real-time editorial lifestyle tracking film: the stylish person walks briskly with natural confidence along the sunlit street, turning smoothly across front and three-quarter angles showcasing the lively movement and drape of ${refItem} while an active cinema camera glides in a curved arc alongside and ${sunLoc.motion} drift vividly behind.`,
+            footwear: `Dynamic real-time sportswear tracking film: an agile low-angle cinema camera glides and orbits energetically alongside the person striding briskly across the sunlit walkway wearing ${refItem}, clearly showcasing front, side and heel profiles in crisp lively motion with ${sunLoc.motion} streaming behind.`,
+            sunglasses: `Lively real-time lifestyle tracking film: the stylish person walks briskly outdoors wearing ${refItem}, smoothly turning their head and shoulders from left three-quarter through front to right three-quarter so sunlight glints vividly across the lenses while an agile cinema camera glides in a curved arc alongside and ${sunLoc.motion} stream behind.`,
+            beauty: `Lively real-time sensory luxury commercial film: standing beside the mirror above the completely clear spotless empty countertop, the elegant woman smoothly brings ONLY the single ${refItem} gently closer toward the camera and continuously rotates her wrist through a graceful 35-degree left-to-right arc so bright shimmering highlights dance vividly across the glass, sculpted cap and authentic front label while she shifts her shoulders with natural charm and a warm radiant smile; simultaneously, the cinema camera performs a fluid orbital push-in around her in continuous motion as ${vanityLoc.motion} shimmer vividly behind.`,
+            vr: `Lively real-time tech lifestyle film: the stylish creator actively turns their head and shoulders from left three-quarter through front to right three-quarter with expressive energy in the illuminated modern lounge wearing ${refItem} while an agile cinema camera arcs dynamically around them.`,
+            audio: `Lively real-time creator lifestyle tracking film: the stylish creator walks briskly with natural rhythm wearing ${refItem}, turning smoothly across three-quarter angles as an active cinema camera tracks ahead in a curved arc and ${eveLoc.motion} stream behind.`,
+            tech: `Dynamic real-time hands-on commercial film: the creator actively lifts, tilts and continuously rotates ONLY the single ${refItem} across crisp front, side and angled perspectives in one hand above the clear modern desk so sleek specular highlights sweep across its contours while an agile cinema camera glides smoothly closer and ${deskLoc.motion} glow vividly behind.`,
+            toys: `Vibrant real-time joyful commercial film: the smiling creator actively lifts, tilts and playfully rotates ONLY the single ${refItem} across bright front and side angles above the sunlit play table with lively hand motion while the camera glides smoothly closer and colorful bokeh sparkles dynamically behind.`,
+            pet: `Heartwarming lively real-time commercial film: the smiling owner actively presents and smoothly tilts ONLY the single ${refItem} across inviting front and angled views in warm morning sunbeams while the camera performs a smooth curved push-in.`,
+            home: `Lively real-time practical commercial film: the person moves smoothly above the clear sunlit kitchen counter actively lifting, tilting and rotating ONLY the single ${refItem} across front and side angles so daylight glints across its finish while the camera glides in a dynamic horizontal arc.`,
+            universal: `Lively real-time commercial lifestyle tracking film: the charismatic person walks naturally at an active pace lifting, tilting and continuously rotating ONLY the single ${refItem} in one hand across front and three-quarter profiles so crisp highlights sweep across its finish while an agile cinema camera glides in a curved arc alongside and ${sunLoc.motion} stream smoothly behind.`
           };
           const chosen = walkMotionByCat[cat] || walkMotionByCat.universal;
-          return `${chosen} ${fidelity} Lifelike real-time 30fps human physics, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `${singleTakeLock} ${chosen} ${fidelity} Continuous lively 30fps human and product motion from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         if (role === "product_kinetic_2" || role === "person_action_2") {
           const isClothing = cat === "women_fashion" || cat === "fashion";
           const isGentleCat = cat === "toys" || cat === "pet" || cat === "home" || cat === "beauty" || (nProf && nProf.pacing === "gentle");
           if (isClothing) {
-            return `Silky luxury fashion commercial film: starting on the gentle 20-degree front-left angle of ${refItem}, a smooth cinema camera orbits steadily in a controlled arc across full front view while a gentle breeze ripples the fabric naturally and ${kineticAtm} move smoothly across the background. ${fidelity} Continuous smooth 30fps motion across both garment and environment, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            return `Dynamic luxury fashion commercial film: starting on the gentle 20-degree front-left angle of ${refItem}, an agile cinema camera sweeps smoothly in a lively curved 3D push-in arc across full front view while a vivid breeze ripples and lifts the fabric continuously and ${kineticAtm} surge across the background. ${fidelity} Continuous vibrant 30fps motion across both garment and environment from frame 1 to the final frame, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
           if (isGentleCat) {
-            return `Silky luxury studio turntable film: starting suspended mid-air at its gentle 20-degree front-left angle matching the reference frame, ${refItem} performs a smooth, continuous, controlled 25-degree 3D arc around its vertical axis — gliding gracefully into crisp upright front view while floating gently — as a smooth cinema camera arcs steadily around it and ${kineticAtm} move vividly across the background. ${fidelity} Continuous smooth subtle 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            return `Vibrant flagship luxury 3D commercial film: suspended weightlessly in mid-air at its gentle 20-degree front-left angle matching the reference frame, ${refItem} comes vividly alive with buoyant upward levitation, a graceful 10-degree heroic tilt and a silky continuous controlled 35-degree 3D rotation arc sweeping smoothly across upright front view toward front-right three-quarter while gleaming highlights sweep rapidly across its solid cap, glass and authentic front label; simultaneously, an agile 3D cinema camera performs a curved dolly push-in orbit around it as ${kineticAtm} surge vividly across the stage. ${fidelity} Continuous lively 30fps motion across both product and background from frame 1 to the final frame, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
           const frontPreserve3 = isWatchCat
             ? "strictly preserving the exact tall elongated rectangular case, clean bezel, exact dual-display dial with pale silver-white digital numerals on the left and classic analog hands on the right over a deep matte obsidian-black dial, and pure empty open air inside the hollow bracelet"
-            : "strictly preserving every authentic front detail, label, button layout, texture, silhouette and true original color from the reference image";
-          return `Silky luxury studio 3D turntable commercial film: starting suspended cleanly centered in mid-air at its gentle 22-degree front-left three-quarter angle matching the reference frame, ${refItem} performs a smooth, continuous, strictly controlled 25-degree subtle 3D arc on its vertical axis across the entire clip — gliding gracefully from its front-left three-quarter angle into crisp centered upright front view (${frontPreserve3}) — while a steady cinema camera glides gently closer around it; across the stage below and behind, ${kineticAtm} move continuously with rich 3D depth. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            : "strictly preserving its solid intact cap, exact original silhouette, authentic front label, markings, texture and true original colors from the reference image";
+          return `Dynamic flagship 3D commercial showcase film: suspended weightlessly in mid-air at its gentle 22-degree front-left three-quarter angle matching the reference frame, ${refItem} moves with vivid commercial energy — rising buoyantly with a sleek 10-degree heroic lean while sweeping continuously through a controlled 35-degree 3D turntable arc from front-left three-quarter across commanding centered front view toward front-right three-quarter (${frontPreserve3}) as crisp gleaming specular light sweeps briskly across every edge and surface; simultaneously, a high-speed-feel 3D cinema camera glides in an energetic curved dolly push-in orbit around it while ${kineticAtm} surge continuously below and behind with rich 3D depth. ${fidelity} Continuous dynamic 30fps motion across both product and environment from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         const isClothing = cat === "women_fashion" || cat === "fashion";
         const isGentleCat = cat === "toys" || cat === "pet" || cat === "home" || cat === "beauty" || (nProf && nProf.pacing === "gentle");
 
         if (isClothing) {
-          return `Silky editorial commercial product film: a smooth steady cinema camera glides continuously in a controlled 3D orbit around ${refItem} across front and gentle three-quarter profiles while a gentle natural breeze creates graceful continuous fabric movement and ${heroAtm} drift steadily behind. ${fidelity} Continuous smooth 30fps motion across both garment and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `Dynamic editorial commercial product film: an agile cinema camera sweeps continuously in a lively curved 3D push-in orbit around ${refItem} across front and gentle three-quarter profiles while an expressive breeze creates vivid continuous fabric waves and ${heroAtm} stream steadily behind. ${fidelity} Continuous vibrant 30fps motion across both garment and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
         if (isGentleCat) {
           const gentleAtm = role === "product_showcase" ? showcaseAtm : heroAtm;
-          return `Silky luxury commercial turntable film: suspended gracefully mid-air at ~50% scale, ${refItem} performs one smooth continuous strictly controlled 25-degree 3D turntable arc on its vertical axis — gliding steadily between crisp front view and a sleek front-right three-quarter angle — while a steady 3D cinema camera orbits gently around it and ${gentleAtm} drift smoothly behind. ${fidelity} Continuous silky 30fps rotational motion across both product and background, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `Vibrant luxury 3D commercial film: suspended weightlessly in mid-air at ~50% scale, ${refItem} comes vividly alive with buoyant vertical hover, a graceful 10-degree tilt and a fluid continuous controlled 35-degree 3D rotation arc sweeping smoothly between crisp upright front view and a sculpted front-right three-quarter profile while radiant specular light beams glide briskly across its solid cap, surface finish and authentic front label; simultaneously, an agile 3D cinema camera performs an expressive curved orbital push-in around it as ${gentleAtm} flow dynamically behind. ${fidelity} Continuous lively 30fps motion across both product and background from frame 1 to the final frame, steady lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
         if (role === "product_showcase") {
           const showcaseDetails = isWatchCat
             ? "strictly preserving its exact tall elongated rectangular case, crisp authentic dual-display dial numerals and analog hands over a deep obsidian-black dial, clean edges and pure empty open air inside the hollow bracelet"
-            : "strictly preserving every authentic front detail, label, surface texture, genuine markings, silhouette and true colors from the reference image";
-          return `Silky flagship commercial 3D showcase film: suspended weightlessly and kept centered at ~50% scale in the exact architectural stage of the reference image, ${refItem} performs a smooth, continuous, strictly controlled 25-degree 3D arc on its vertical axis across the entire clip — gliding smoothly between upright centered front view and a sleek 25-degree front-right three-quarter angle while ${showcaseDetails} — as a steady cinema camera orbits gently around it with consistent balanced lighting and ${showcaseAtm} moving smoothly behind. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            : "strictly preserving its solid intact cap, exact original silhouette, authentic front label, surface texture, genuine markings and true colors from the reference image";
+          return `Dynamic flagship 3D showcase commercial film: suspended weightlessly and kept centered at ~50% scale in the exact architectural stage of the reference image, ${refItem} moves with vivid hero momentum — rising gracefully with a sleek 10-degree tilt while sweeping continuously through a controlled 35-degree 3D arc between upright centered front view and a sculpted front-right three-quarter angle (${showcaseDetails}) as sharp luminous reflections race across its contours; simultaneously, an energetic cinema camera glides in a curved dolly push-in orbit around it with consistent balanced lighting and ${showcaseAtm} billowing and flowing vividly behind. ${fidelity} Continuous vibrant 30fps motion across both product and environment from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         const sideDetails1 = isWatchCat
-          ? "subtly revealing its sculpted side depth and metallic links with pure empty open air inside the hollow bracelet while keeping its exact tall elongated case, clean bezel, crisp digital numerals, analog hands and deep obsidian-black dial razor-sharp and completely faithful throughout"
-          : "subtly revealing its sculpted side depth, authentic materials and 3D contours while keeping every original front detail, label, texture and true color razor-sharp and completely faithful throughout";
-        return `Silky flagship luxury 3D turntable commercial film: suspended weightlessly and kept centered at ~50% scale in open atmospheric space, ${refItem} performs a smooth, continuous, subtle controlled 30-degree 3D arc on its vertical axis from the very first frame to the final frame — starting cleanly from upright centered front view (0 degrees), turning steadily through a sleek 30-degree front-right three-quarter angle ${sideDetails1} — as a steady cinema camera glides in a gentle curved orbit around it; across the deep background behind, ${heroAtm} flow continuously with smooth 3D parallax from the first frame to the final frame. ${fidelity} Continuous silky 30fps rotational motion across both product and environment, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          ? "vividly showcasing its sculpted side depth and metallic links with pure empty open air inside the hollow bracelet while keeping its exact tall elongated case, clean bezel, crisp digital numerals, analog hands and deep obsidian-black dial razor-sharp and completely faithful throughout"
+          : "vividly showcasing its solid intact cap, sculpted side depth, authentic materials and 3D contours while keeping every original front detail, printed label, texture and true color razor-sharp and completely faithful throughout";
+        return `Dynamic flagship luxury 3D commercial film: suspended weightlessly at ~50% scale in open atmospheric space, ${refItem} comes vividly alive from the very first frame through the final frame — rising buoyantly with graceful weightless energy, tilting gently at a sleek 10-degree heroic angle and sweeping continuously through a controlled 35-degree 3D turntable arc from upright centered front view across a dramatic front-right three-quarter profile (${sideDetails1}) while bright specular highlights glide rapidly across its finish; simultaneously, an agile 3D cinema camera performs an energetic curved dolly push-in orbit around it as ${heroAtm} surge continuously with strong 3D parallax behind. ${fidelity} Continuous dynamic 30fps motion across both product and environment from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
       }
 
       function buildMultiWorldScenePrompt(cutIdx, selectedModelBase, cat, prodDesc, macroHint, anglesCount, sceneRole = "") {
@@ -9965,8 +9975,10 @@
           `${dualRefLock}PRODUCT FIDELITY LOCK: Render ONLY the single clean assembled ${refItem} 100% faithful to Reference Image 1 (strictly clean air around the product, zero stray pieces) — ${watchSpecificLock}.`;
         const isFloatingCut = !isClothing && (sceneRole === "product_hero" || sceneRole === "product_kinetic_2" || sceneRole === "product_showcase");
         const multiAngleNote = isFloatingCut
-          ? "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~48% frame scale centered cleanly with generous open ambient space all around, beneath, and completely empty open air inside any strap or loop while preserving 100% exact original front details, colors and materials. "
-          : "Honor the exact camera perspective and clean proportions of the reference image for this cut while preserving 100% exact original front details, colors and materials in natural 3D depth. ";
+          ? (isWatchScene
+              ? "Render the exact single watch SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~48% frame scale centered cleanly with generous open ambient space all around, beneath, and completely empty open air inside its closed metallic bracelet loop while preserving 100% exact original front details, colors and materials. "
+              : "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~48% frame scale centered cleanly with generous open ambient space all around and beneath it, keeping its solid intact cap, body, exact silhouette, labels, colors and materials 100% faithful to Reference Image 1. ")
+          : "Honor the exact camera perspective and clean proportions of the reference image for this cut while preserving 100% exact original front details, solid intact shape, labels, colors and materials in natural 3D depth. ";
         const macroClause = macroHint ? ` Highlight real craftsmanship detail: ${macroHint}.` : "";
         const fullBleed = "Vertical 9:16 edge-to-edge full-bleed flagship commercial photograph (strictly 9:16 vertical, crystal-clear sharp focus and true-to-life colors).";
         const lifeShot = getLifestyleScenePrompt(cat, prodDesc, 1);
@@ -10738,6 +10750,7 @@
               const rawSceneRole = String(payload.sceneRole || (cutIdx === 1 ? "person_action_1" : (cutIdx === 2 ? "product_kinetic_2" : "product_hero")));
               const effectiveSceneRole = (cat === "watch" && rawSceneRole.startsWith("person_action")) ? "person_watch_check" : rawSceneRole;
               payload.sceneRole = effectiveSceneRole;
+              payload.productCategory = cat;
               payload.cfgScale = (nProf && nProf.pacing === "gentle") ? 0.50 : 0.42;
               payload[promptKey] = buildAdaptiveClipMotionPrompt(effectiveSceneRole, cat, descRaw || prodRaw, macroRaw, nProf);
               payload.negativePrompt = SUPER_NEGATIVE;
