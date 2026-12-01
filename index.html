@@ -958,7 +958,7 @@
             <path d="M27.5 16.5L34.5 22L27.5 27.5V16.5Z" fill="url(#nexoraGrad)" />
           </svg>
           <div class="brand-text">
-            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v38</span></div>
+            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v39</span></div>
             <div class="brand-sub">Estúdio Cinema IA para E-commerce &amp; TikTok Shop</div>
           </div>
         </div>
@@ -5841,11 +5841,11 @@
           ["supplement", "tech"].includes(renderProdCat) ||
           /\b(brinquedo|infantil|crianca|fitness|academia|treino|fone|earbud|headphone|bluetooth|vr|gamer|gadget)\b/i.test(renderProdTxt)
         );
-      // Regra Global v38 (todos os 13 nichos e 10s/15s/20s/30s): crash-zoom ágil nas viradas com motion blur limpo + trava anti-corte lateral p/ qualquer largura de produto!
-      const editZoomFactor = editMode === "hyper_viral" ? 1.10 : (editMode === "cinema_clean" ? 0.84 : 1.0);
-      const baseCutZoomOut = (isPerfumeZoomNiche ? 0.20 : (isElegantZoomNiche ? 0.18 : (isEnergeticZoomNiche ? 0.19 : 0.21))) * editZoomFactor;
-      const baseCutZoomIn = (isPerfumeZoomNiche ? 0.15 : (isElegantZoomNiche ? 0.14 : (isEnergeticZoomNiche ? 0.15 : 0.16))) * editZoomFactor;
-      const baseCutBlur = (isPerfumeZoomNiche ? 0.44 : (isElegantZoomNiche ? 0.38 : (isEnergeticZoomNiche ? 0.48 : 0.54))) * editZoomFactor;
+      // Regra Global v39 (todos os 13 nichos e 10s/15s/20s/30s): crash-zoom ágil nas viradas com motion blur limpo + margem lateral 100% blindada sem corte nas bordas!
+      const editZoomFactor = editMode === "hyper_viral" ? 1.08 : (editMode === "cinema_clean" ? 0.84 : 1.0);
+      const baseCutZoomOut = (isPerfumeZoomNiche ? 0.16 : (isElegantZoomNiche ? 0.15 : (isEnergeticZoomNiche ? 0.16 : 0.17))) * editZoomFactor;
+      const baseCutZoomIn = (isPerfumeZoomNiche ? 0.12 : (isElegantZoomNiche ? 0.11 : (isEnergeticZoomNiche ? 0.12 : 0.13))) * editZoomFactor;
+      const baseCutBlur = (isPerfumeZoomNiche ? 0.36 : (isElegantZoomNiche ? 0.32 : (isEnergeticZoomNiche ? 0.38 : 0.42))) * editZoomFactor;
 
       const drawMasterFrame = (clockSec, sIdx, seg, cEl, p, item, activeDrawable, activeCrop) => {
         ctx.imageSmoothingEnabled = true;
@@ -5906,27 +5906,27 @@
             }
           } else if (seg.cutStyle === "kinetic_showcase") {
             const isRevKin = Boolean(seg.reversedHero);
-            // Clipe 3 (perfil oposto esquerda — Global v38): zoom dinâmico fluido (1.03x -> 1.24x / recuo 1.25x -> 1.04x) preservando 100% das bordas e letras!
+            // Clipe 3 (perfil oposto esquerda — Global v39): zoom dinâmico fluido (1.02x -> 1.18x / recuo 1.19x -> 1.02x) preservando 100% das bordas e letras!
             scale = isRevKin
-              ? (1.25 - ultraSlowPull * 0.21)
-              : (1.03 + smoothCurve * 0.21);
-            panX = -(linearP - 0.5) * Math.round(7 * camDyn);
-            panY = Math.max(0, (scale - 1.03) * 20);
+              ? (1.19 - ultraSlowPull * 0.17)
+              : (1.02 + smoothCurve * 0.16);
+            panX = -(linearP - 0.5) * Math.round(5 * camDyn);
+            panY = Math.max(0, (scale - 1.02) * 18);
             angle = isRevKin
-              ? -(0.028 * (1 - ultraSlowPull * 0.45))
-              : -(0.020 + breatheWave * 0.012);
+              ? -(0.024 * (1 - ultraSlowPull * 0.45))
+              : -(0.018 + breatheWave * 0.010);
           } else if (seg.cutStyle === "hero_close" || isLastCut) {
-            // Fechamento cinematográfico (Global v38): abre próximo nos detalhes reais e afasta suavemente (1.25x -> 1.04x) sem cortar bordas nem letras!
-            scale = 1.25 - ultraSlowPull * 0.21;
-            panX = (1 - ultraSlowPull) * Math.round(7 * camDyn);
-            panY = Math.max(0, (scale - 1.03) * 20);
-            angle = 0.026 * (1 - ultraSlowPull * 0.55);
+            // Fechamento cinematográfico (Global v39): abre próximo nos detalhes reais e afasta suavemente (1.19x -> 1.02x) sem cortar bordas nem letras!
+            scale = 1.19 - ultraSlowPull * 0.17;
+            panX = (1 - ultraSlowPull) * Math.round(5 * camDyn);
+            panY = Math.max(0, (scale - 1.02) * 18);
+            angle = 0.022 * (1 - ultraSlowPull * 0.55);
           } else {
-            // Abertura / Hero (Global v38): zoom dinâmico ágil (1.03x -> 1.24x) revelando detalhes reais com 100% das bordas laterais protegidas!
-            scale = 1.03 + smoothCurve * 0.21;
-            panX = (linearP - 0.5) * Math.round(7 * camDyn);
-            panY = Math.max(0, (scale - 1.03) * 20);
-            angle = 0.020 + breatheWave * 0.012;
+            // Abertura / Hero (Global v39): zoom dinâmico ágil (1.02x -> 1.18x) revelando detalhes reais com 100% das bordas laterais protegidas!
+            scale = 1.02 + smoothCurve * 0.16;
+            panX = (linearP - 0.5) * Math.round(5 * camDyn);
+            panY = Math.max(0, (scale - 1.02) * 18);
+            angle = 0.018 + breatheWave * 0.010;
           }
         } else if (isCleanMode || isGentleNiche) {
           if (isLastCut) {
@@ -7264,60 +7264,60 @@
           if (readyClipUrls[i]) baseGenerated.push({ type: "video", url: readyClipUrls[i], keyframeUrl: keyframeUrls[i] || "", act: actPlan[i], cutIdx: i });
         }
 
-        // MONTAGEM GLOBAL v36 (TODOS OS 13 NICHOS & 10s/15s/20s/30s — 100% VÍDEO REAL + JANELAS BLINDADAS + SUPLEMENTOS ÚLTIMA CENA COM FRASCO!)
+        // MONTAGEM GLOBAL v39 (TODOS OS 13 NICHOS & 10s/15s/20s/30s — 100% VÍDEO REAL + JANELA SEGURA 0.56 ANTI-MUTAÇÃO + SUPLEMENTOS ÚLTIMA CENA COM FRASCO!)
         const assembledPlan = [];
         const isSupplementBuild = isCurrentProductSupplement();
         const hasTwoDistinctHumans = baseGenerated.length === 4 && baseGenerated[3]?.act?.role === "person_action_2";
         if (isSupplementBuild && hasTwoDistinctHumans && targetSec <= 12) {
-          // Suplementos 10s (5 cortes): Produto 180° -> Atleta treinando/correndo SEM frasco -> Produto 180° oposto -> Produto recuo -> ÚLTIMA CENA: Atleta com frasco fiel na mão sorrindo satisfeito!
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.78, cutStyle: "person_mirror" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.78, cutStyle: "person_after" });
-        } else if (isSupplementBuild && hasTwoDistinctHumans && targetSec <= 16) {
-          // Suplementos 15s (6 cortes): Produto 180° -> Atleta treinando/correndo SEM frasco -> Produto 180° oposto -> Produto recuo -> Produto oposto recuo -> ÚLTIMA CENA: Atleta com frasco fiel na mão sorrindo satisfeito!
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "hero_open" });
+          // Suplementos 10s (5 cortes): Produto frontal controlado (0->0.56) -> Atleta treinando/correndo SEM frasco -> Produto oposto (0->0.56) -> Produto recuo -> ÚLTIMA CENA: Atleta com frasco fiel vivo!
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.80, cutStyle: "person_mirror" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.80, cutStyle: "person_after" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.55, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.82, cutStyle: "person_after" });
+        } else if (isSupplementBuild && hasTwoDistinctHumans && targetSec <= 16) {
+          // Suplementos 15s (6 cortes): Produto (0->0.56) -> Atleta treinando/correndo SEM frasco -> Produto oposto (0->0.56) -> Produto recuo -> Produto oposto recuo -> ÚLTIMA CENA: Atleta com frasco fiel vivo!
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.82, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.55, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.55, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.84, cutStyle: "person_after" });
         } else if (isSupplementBuild && hasTwoDistinctHumans) {
-          // Suplementos 20s/30s (8 cortes): Cenas de ação treinando/correndo SEM frasco + Giro 180° produto + ÚLTIMA CENA: Atleta com frasco fiel na mão sorrindo satisfeito!
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.64, cutStyle: "hero_open" });
+          // Suplementos 20s/30s (8 cortes): Cenas de ação treinando/correndo SEM frasco + Produto controlado (0->0.56) + ÚLTIMA CENA: Atleta com frasco fiel vivo!
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.44, cutStyle: "person_mirror" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.64, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.64, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.55, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.44, sliceEnd: 0.84, cutStyle: "person_mirror" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.55, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
           assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.44, cutStyle: "person_after" });
           assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.44, sliceEnd: 0.84, cutStyle: "person_after" });
         } else if (hasTwoDistinctHumans && targetSec <= 12) {
-          // 10s Global (5 cortes): corta em 0.66-0.72 ANTES da zona final onde o Veo distorce dígitos/rótulos + fechamento com recuo fluido voltando à fidelidade do frame 1!
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "hero_open" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.72, cutStyle: "person_mirror" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.72, cutStyle: "person_after" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
-        } else if (hasTwoDistinctHumans && targetSec <= 16) {
-          // 15s Global (6 cortes): janelas blindadas 0.0->0.66 nos cortes de produto + recuo fluido nos dois fechamentos (zero zona de mutação 0.85-0.98!)
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "hero_open" });
+          // 10s Global (5 cortes): corta em 0.56 ANTES da zona onde o Veo distorce letras/tampa + fechamento com recuo fluido!
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.76, cutStyle: "person_mirror" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "kinetic_showcase" });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.76, cutStyle: "person_after" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.78, cutStyle: "person_after" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.55, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+        } else if (hasTwoDistinctHumans && targetSec <= 16) {
+          // 15s Global (6 cortes): janelas blindadas 0.0->0.56 nos cortes de produto + recuo fluido nos dois fechamentos
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.78, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.78, cutStyle: "person_after" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.55, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.55, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
         } else if (hasTwoDistinctHumans) {
-          // 20s/30s Global (8 cortes): 4 universos distintos com janelas blindadas (produto 0.0->0.64 e recuo 0.64->0.03 | humano 0.02->0.44 e 0.44->0.82)
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.64, cutStyle: "hero_open" });
+          // 20s/30s Global (8 cortes): 4 universos distintos com janelas blindadas (produto 0.0->0.56 e recuo 0.55->0.03 | humano 0.02->0.44 e 0.44->0.84)
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.44, cutStyle: "person_mirror" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.64, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.56, cutStyle: "kinetic_showcase" });
           assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.44, cutStyle: "person_after" });
-          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.44, sliceEnd: 0.82, cutStyle: "person_mirror" });
-          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
-          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.44, sliceEnd: 0.82, cutStyle: "person_after" });
-          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.64, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.44, sliceEnd: 0.84, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.55, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.44, sliceEnd: 0.84, cutStyle: "person_after" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.55, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
         } else if (baseGenerated.length === 3 && targetSec <= 12) {
           // Fluxo Relógio 10s (preservado intacto!)
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.72, cutStyle: "hero_open" });
@@ -10322,14 +10322,14 @@
             { scene: `Nocturnal minimalist loft-tech commercial hero shot of ${hwCore} positioned cleanly in a sleek ${diagRight}, ${hwMargin}, on a spotless dry matte dark-stone studio table with refined evening city skyline bokeh softly blurred far behind and crisp even studio key light on the hardware.`, motionAtm: "refined evening skyline bokeh spheres and clean dry studio reflections far behind" }
           ];
         }
-        // Universal / Suplementos / Tênis / Óculos / Auto / Bolsas / Joias (6 universos blockbuster com enquadramento aberto ~33% + piso fosco sem reflexo duplicado!)
+        // Universal / Suplementos / Tênis / Óculos / Auto / Bolsas / Joias (6 universos blockbuster com enquadramento aberto ~31% + piso fosco sem reflexo duplicado + tampa única fiel!)
         return [
-          { scene: `Pulled-back medium-wide vertical 9:16 blockbuster commercial hero shot with ${refItem} LEVITATING CLEANLY IN MID-AIR at ~33% frame width ${diagRight} (very wide generous empty atmospheric margins on left, right, top and bottom all around it) floating high above matte raw dark volcanic basalt stone with a warm golden solar eclipse corona far behind, delicate rising golden embers and balanced studio rim light, product crisp and compact in the upper-center safe zone.`, motionAtm: "warm golden sparks rising continuously upward and soft solar eclipse rim light far behind" },
-          { scene: `Pulled-back medium-wide dark-architecture luxury commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~33% frame width ${diagRight} (very wide generous empty margins on all four sides) high above matte honed charcoal basalt stone with slow golden-lit volumetric studio mist, subtle architectural light shafts and glowing micro-embers drifting far behind, centered cleanly in the upper-center safe zone.`, motionAtm: "slow golden-lit studio mist, architectural light shafts and drifting micro-embers far behind" },
-          { scene: `Pulled-back medium-wide Swiss-atelier noir commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~33% frame width ${diagRight} (very wide generous empty margins on all four sides) high above matte honed black slate inside a velvet dark studio with pinpoint warm-gold spotlights and delicate floating gold dust motes drifting smoothly far behind, upper-center safe zone.`, motionAtm: "delicate floating gold dust motes and sweeping pinpoint studio spotlights far behind" },
-          { scene: `Pulled-back medium-wide flagship matte-obsidian commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~33% frame width ${diagRight} (very wide generous empty margins on all four sides) high above a smooth matte non-reflective charcoal architectural stage bathed in surgical silver-white overhead softbox beams and shimmering warm bokeh depth far behind, upper-center safe zone.`, motionAtm: "gliding silver-white specular studio beams and shimmering warm bokeh far behind" },
-          { scene: `Pulled-back medium-wide high-luxury dark-showroom commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~33% frame width ${diagRight} (very wide generous empty margins on all four sides) high above a matte brushed dark gunmetal-titanium architectural plinth with dramatic diagonal god-rays, curling charcoal mist and warm amber rim glints far behind, upper-center safe zone.`, motionAtm: "dramatic diagonal god-rays, curling charcoal mist and warm amber rim glints far behind" },
-          { scene: `Pulled-back medium-wide nocturnal penthouse-skyline commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~33% frame width ${diagRight} (very wide generous empty margins on all four sides) high above matte dark honed slate with rich golden evening city skyline bokeh spheres shimmering softly far behind and crisp neutral commercial key light on the product, upper-center safe zone.`, motionAtm: "shimmering golden evening skyline bokeh spheres and smooth studio reflections far behind" }
+          { scene: `Pulled-back medium-wide vertical 9:16 blockbuster commercial hero shot with ${refItem} LEVITATING CLEANLY IN MID-AIR at ~31% frame width ${diagRight} (very wide generous empty atmospheric margins on left, right, top and bottom all around it, keeping its one single intact original vibrant colored lid, single unified body height and single front label cleanly centered) floating high above matte raw dark volcanic basalt stone with a warm golden solar eclipse corona far behind, delicate rising golden embers and bright even front-and-rim studio light, product crisp and compact in the upper-center safe zone.`, motionAtm: "warm golden sparks rising continuously upward and soft solar eclipse rim light far behind" },
+          { scene: `Pulled-back medium-wide dark-architecture luxury commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~31% frame width ${diagRight} (very wide generous empty margins on all four sides, keeping its one single intact original vibrant colored lid and single unified body height strictly faithful) high above matte honed charcoal basalt stone with slow golden-lit volumetric studio mist, subtle architectural light shafts and glowing micro-embers drifting far behind, centered cleanly in the upper-center safe zone.`, motionAtm: "slow golden-lit studio mist, architectural light shafts and drifting micro-embers far behind" },
+          { scene: `Pulled-back medium-wide Swiss-atelier noir commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~31% frame width ${diagRight} (very wide generous empty margins on all four sides, keeping its one single intact original vibrant colored lid and single unified body height strictly faithful) high above matte honed black slate inside a velvet dark studio with pinpoint warm-gold spotlights and delicate floating gold dust motes drifting smoothly far behind, upper-center safe zone.`, motionAtm: "delicate floating gold dust motes and sweeping pinpoint studio spotlights far behind" },
+          { scene: `Pulled-back medium-wide flagship matte-obsidian commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~31% frame width ${diagRight} (very wide generous empty margins on all four sides, keeping its one single intact original vibrant colored lid and single unified body height strictly faithful) high above a smooth matte non-reflective charcoal architectural stage bathed in bright neutral-white overhead softbox beams and shimmering warm bokeh depth far behind, upper-center safe zone.`, motionAtm: "gliding silver-white specular studio beams and shimmering warm bokeh far behind" },
+          { scene: `Pulled-back medium-wide high-luxury dark-showroom commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~31% frame width ${diagRight} (very wide generous empty margins on all four sides, keeping its one single intact original vibrant colored lid and single unified body height strictly faithful) high above a matte brushed dark gunmetal-titanium architectural plinth with dramatic diagonal god-rays, curling charcoal mist and warm amber rim glints far behind, upper-center safe zone.`, motionAtm: "dramatic diagonal god-rays, curling charcoal mist and warm amber rim glints far behind" },
+          { scene: `Pulled-back medium-wide nocturnal penthouse-skyline commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~31% frame width ${diagRight} (very wide generous empty margins on all four sides, keeping its one single intact original vibrant colored lid and single unified body height strictly faithful) high above matte dark honed slate with rich golden evening city skyline bokeh spheres shimmering softly far behind and bright neutral-white front commercial key light on the product, upper-center safe zone.`, motionAtm: "shimmering golden evening skyline bokeh spheres and smooth studio reflections far behind" }
         ];
       }
 
@@ -10405,14 +10405,15 @@
             { scene: `SCENE 3 — SECOND CINEMATIC DRY-STUDIO TECH WORLD (MIRROR-OPPOSITE ELEVATED FRONT-LEFT POSE IN KEYNOTE LOFT): ${refItem}${macroClause} positioned solidly ${diagLeftTech} on a spotless dry minimalist gunmetal display plinth with refined twilight architectural glass reflections far behind and balanced studio lighting, ${hwKitDetail}, upper-center safe zone.`, motionAtm: "refined twilight glass reflections and clean dry studio highlights far behind" }
           ];
         }
-        // Dark / Luxury / Universal / Perfume / Suplementos / Footwear / Sunglasses -> 6 mundos cinéticos com inclinação diagonal superior esquerda + margem segura ~37% + painel frontal único!
+        // Dark / Luxury / Universal / Perfume / Suplementos / Footwear / Sunglasses -> 6 mundos cinéticos com inclinação diagonal superior esquerda + margem segura ~31% + piso fosco não-reflexivo + trava de tampa única!
+        const singleLidSceneLock = "strictly preserving its one single intact original vibrant colored top cap/lid, single unified body height, single unique front label panel centered cleanly on the front face and smooth clean plain matching-color side walls wrapping around both flanks strictly faithful to Reference Image 1";
         return [
-          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE OVER BLACK MIRROR WATER): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~33% frame width (wide generous empty open air on left, right, top and bottom all around it), ${diagLeft} keeping its single unique front label panel cleanly centered on the front face with smooth clean plain matching-color side walls wrapping cleanly around the flanks strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above glossy black mirror water with concentric golden ripples, gently rising droplets and warm luxury bokeh far behind.`, motionAtm: "concentric golden water ripples, delicate rising droplets and warm dark-mirror bokeh far behind" },
-          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE OVER WET VOLCANIC SLATE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~33% frame width (wide generous empty margins on all four sides) ${diagLeft} keeping its single unique front label panel centered cleanly on the front face with smooth clean plain side walls strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above rain-slicked dark basalt stone with slow-motion glistening micro-droplets rising upward and crisp golden-silver rim reflections far behind.`, motionAtm: "slow-motion glistening micro-droplets rising upward and crisp golden-silver reflections far behind" },
-          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN GOLDEN SILK SMOKE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~33% frame width (wide generous empty margins on all four sides) ${diagLeft} keeping its single unique front label panel centered cleanly on the front face with smooth clean plain side walls strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended inside a velvet dark studio with slow billowing golden-lit silk smoke ribbons curling gracefully far behind and balanced specular rim lighting.`, motionAtm: "slow billowing golden-lit silk smoke ribbons curling gracefully far behind" },
-          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE WITH GOLD DUST & GLASS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~33% frame width (wide generous empty margins on all four sides) ${diagLeft} keeping its single unique front label panel centered cleanly on the front face with smooth clean plain side walls strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above dark smoked architectural glass with shimmering fine gold-dust motes drifting slowly through deep champagne-gold bokeh far behind.`, motionAtm: "shimmering fine gold-dust motes drifting through deep champagne-gold bokeh far behind" },
-          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE ARCHITECTURAL GOD-RAYS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~33% frame width (wide generous empty margins on all four sides) ${diagLeft} keeping its single unique front label panel centered cleanly on the front face with smooth clean plain side walls strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended high above a carved charcoal-slate monolith sliced by dramatic diagonal golden-white god-rays and delicate drifting studio embers far behind.`, motionAtm: "dramatic diagonal golden-white god-rays and delicate drifting studio embers far behind" },
-          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE LIQUID GOLD CAUSTICS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~33% frame width (wide generous empty margins on all four sides) ${diagLeft} keeping its single unique front label panel centered cleanly on the front face with smooth clean plain side walls strictly faithful to Reference Image 1, ${watchWaterDetail}, suspended above dark reflective obsidian water illuminated by dancing golden caustics, subtle rising mist and rich evening luxury bokeh far behind.`, motionAtm: "dancing golden water caustics, subtle rising mist and rich luxury bokeh far behind" }
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE ABOVE MATTE BASALT & GOLDEN EMBERS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~31% frame width (wide generous empty open air on left, right, top and bottom all around it), ${diagLeft} ${singleLidSceneLock}, ${watchWaterDetail}, suspended high above a matte non-reflective dark volcanic basalt stone stage with rising golden micro-embers, soft warm studio light beams and rich luxury bokeh far behind.`, motionAtm: "rising golden micro-embers, soft warm studio light beams and rich luxury bokeh far behind" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE ABOVE MATTE VOLCANIC SLATE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~31% frame width (wide generous empty margins on all four sides) ${diagLeft} ${singleLidSceneLock}, ${watchWaterDetail}, suspended high above matte honed dark basalt stone with slow-motion luminous micro-sparks drifting upward and crisp golden-silver rim reflections far behind.`, motionAtm: "slow-motion luminous micro-sparks drifting upward and crisp golden-silver reflections far behind" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN GOLDEN SILK SMOKE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~31% frame width (wide generous empty margins on all four sides) ${diagLeft} ${singleLidSceneLock}, ${watchWaterDetail}, suspended inside a velvet dark studio above a matte non-reflective slate stage with slow billowing golden-lit silk smoke ribbons curling gracefully far behind and bright even front-and-rim lighting.`, motionAtm: "slow billowing golden-lit silk smoke ribbons curling gracefully far behind" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE WITH GOLD DUST & MATTE SLATE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~31% frame width (wide generous empty margins on all four sides) ${diagLeft} ${singleLidSceneLock}, ${watchWaterDetail}, suspended high above a matte honed charcoal architectural plinth with shimmering fine gold-dust motes drifting slowly through deep champagne-gold bokeh far behind.`, motionAtm: "shimmering fine gold-dust motes drifting through deep champagne-gold bokeh far behind" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE ARCHITECTURAL GOD-RAYS): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~31% frame width (wide generous empty margins on all four sides) ${diagLeft} ${singleLidSceneLock}, ${watchWaterDetail}, suspended high above a matte carved charcoal-slate monolith sliced by dramatic diagonal golden-white god-rays and delicate drifting studio embers far behind.`, motionAtm: "dramatic diagonal golden-white god-rays and delicate drifting studio embers far behind" },
+          { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE ABOVE MATTE GUNMETAL STAGE): ${refItem}${macroClause} LEVITATING CLEANLY CENTERED IN MID-AIR at ~31% frame width (wide generous empty margins on all four sides) ${diagLeft} ${singleLidSceneLock}, ${watchWaterDetail}, suspended high above a matte brushed dark gunmetal architectural stage illuminated by warm golden light shafts, subtle rising mist and rich evening luxury bokeh far behind.`, motionAtm: "warm golden light shafts, subtle rising mist and rich luxury bokeh far behind" }
         ];
       }
 
@@ -10450,7 +10451,7 @@
           // CENA HUMANA 2 UNIVERSAL (CLIPE 4 — DEPOIS / RESULTADO POSITIVO NO PERFIL CONTRÁRIO EM CENÁRIO DIFERENTE E BEM ILUMINADO!)
           const afterBaseGuard = "photorealistic luxury commercial portrait cinematography, exact same Brazilian person from Reference Image 1 keeping identical face, hairstyle, skin tone and clothing, natural human anatomy, clean soft even bright daylight, crystal-clear clean foreground air around face and shoulders, sharp eyes and authentic radiant natural expression";
           const mapV2 = {
-            supplement: `SCENE 4 — FINAL POST-WORKOUT RESULT FIRMLY HOLDING COMPACT TRUE-TO-LIFE SUPPLEMENT CONTAINER IN BOTH HANDS (BALANCED WAIST-UP FRAME): The exact same ${athleteHero} from Reference Image 1 (wearing the exact same breathable athletic workout sportswear) now photographed in balanced waist-up framing ${sportLoc.afterScene}, standing proudly in energetic post-workout posture with BOTH natural five-finger hands ALREADY firmly gripping and physically supporting the lower sides and bottom base of the COMPACT true-to-life palm-sized supplement container strictly from Reference Image 2 at natural realistic small hand-held scale (sized realistically to fit comfortably between two human hands, occupying only ~26% of the frame width cleanly in front of their upper chest well above the bottom caption area, leaving the ENTIRE front label uncovered facing straight toward the camera) — faithfully preserving 100% of Reference Image 2's exact original lid color and printed lid graphics, exact sturdy cylindrical proportions, exact lower color band, single crisp authentic front label, sharp readable typography and true colors — while smiling warmly and satisfied with the workout results, ${afterBaseGuard}.`,
+            supplement: `SCENE 4 — FINAL POST-WORKOUT RESULT FIRMLY HOLDING COMPACT TRUE-TO-LIFE SUPPLEMENT CONTAINER IN BOTH HANDS (BALANCED WAIST-UP FRAME): The exact same ${athleteHero} from Reference Image 1 (wearing the exact same breathable athletic workout sportswear) now photographed in balanced waist-up framing ${sportLoc.afterScene}, captured mid-motion in lively post-workout energy with natural chest expansion, relaxed expressive shoulders, an approving slight head tilt and a radiant widening smile while BOTH natural five-finger hands firmly grip and support the lower sides and bottom base of the COMPACT true-to-life palm-sized supplement container strictly from Reference Image 2 at natural realistic small hand-held scale (sized realistically to fit comfortably between two human hands, occupying only ~26% of the frame width cleanly in front of their upper chest well above the bottom caption area, leaving the ENTIRE front label uncovered facing straight toward the camera), illuminated by clean bright neutral-white front studio fill light so Reference Image 2's one single intact original vibrant colored lid, printed lid graphics, exact sturdy cylindrical proportions, exact lower color band, single crisp authentic front label, sharp readable typography and vivid true brand colors stay bright, unshadowed and 100% faithful, ${afterBaseGuard}.`,
             beauty: `SCENE 4 — AFTER-RESULT RADIANT PORTRAIT IN OPPOSITE PROFILE (MEDIUM-CLOSE FACE-FOCUSED FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} (a completely different bright luxury master suite from Scene 2), posed in the OPPOSITE right-facing three-quarter profile looking gracefully toward the sunlit window on the right, showcasing fresh radiant hydrated even-toned luminous natural skin and a warm confident glowing smile, resting her clean fingertips delicately near her collarbone (pure joyful AFTER-result beauty close-up), ${afterBaseGuard}.`,
             perfume: `SCENE 4 — AFTER-RESULT CONFIDENT ALLURE IN OPPOSITE PROFILE (MEDIUM-CLOSE FACE-FOCUSED FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} (a completely different bright luxury master suite from Scene 2), posed in the OPPOSITE right-facing three-quarter profile turning gracefully toward the bright sunlit window with a magnetic confident smile, luminous skin and radiant poised presence, ${afterBaseGuard}.`,
             women_fashion: `SCENE 4 — AFTER-RESULT EDITORIAL CONFIDENCE IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed along ${sunLoc2.scene} wearing the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile with a radiant confident smile and natural graceful posture, ${afterBaseGuard}.`,
@@ -10532,7 +10533,7 @@
 
         if (role === "person_action_2") {
           if (cat === "supplement") {
-            return `${singleTakeLock} Energetic post-workout commercial lifestyle film maintaining the exact same Brazilian athlete, same breathable athletic workout clothes and same modern fitness gym or sunlit park setting from frame 1: already from frame 1 through the final frame both hands are firmly gripping and physically supporting the lower sides and base of the compact true-to-life palm-sized supplement container from frame 1 with continuous solid palm-and-finger contact throughout every frame so the compact container stays solidly held at realistic small hand-held scale cleanly above the lower caption area facing straight toward the camera with its exact original lid color, original cylindrical proportions, single crisp authentic front label, sharp readable typography and true colors completely rigid, unobstructed and evenly lit while the athlete breathes naturally with relaxed shoulders and smiles warmly and satisfied with the workout results, as a steady cinema camera maintains a completely open unobstructed full-bleed lens view edge to edge holding balanced waist-up framing with ${sportLoc.motion} under clean soft even lighting. Continuous lively 30fps motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            return `${singleTakeLock} Energetic post-workout commercial lifestyle film maintaining the exact same Brazilian athlete, same breathable athletic workout clothes and same modern fitness gym or sunlit park setting from frame 1: already from frame 1 through the final frame both hands are firmly gripping and physically supporting the lower sides and base of the compact true-to-life palm-sized supplement container from frame 1 with continuous solid palm-and-finger contact throughout every frame so the compact container stays solidly held at realistic small hand-held scale cleanly above the lower caption area facing straight toward the camera, illuminated by clean bright neutral-white front studio fill light so its one single intact original vibrant colored lid, printed lid graphics, original cylindrical proportions, single crisp authentic front label, sharp readable typography and vivid true brand colors stay bright, unshadowed and completely rigid while the athlete comes vividly alive with real-time natural body language — visible rhythmic chest breathing, a genuine warm approving head nod, natural eye blink, subtle relaxed torso-and-shoulder shift, a gentle slight upward presentation lift of both hands holding the container and an authentic widening confident smile celebrating the workout results — as an agile smooth cinema camera glides gently forward with subtle parallax maintaining a completely open unobstructed full-bleed lens view edge to edge in balanced waist-up framing with ${sportLoc.motion} under clean bright even lighting. Continuous lively 30fps human and camera motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
           const isBeautyOrPerf = cat === "beauty" || nicheId === "beleza" || nicheId === "perfumes";
           if (isBeautyOrPerf) {
@@ -10541,7 +10542,7 @@
           if (isAudioCat) {
             return `${singleTakeLock} Lively natural real-time lifestyle commercial film in the opposite right-facing three-quarter profile inside the bright upscale architectural setting: maintaining the exact same Brazilian person, identical face, hairstyle, outfit and shoulders-up framing from frame 1, they stroll smoothly forward with real natural body stride, relaxed shoulder rhythm, natural head turn toward the sunlit window, authentic eye blink and a warm joyful smile enjoying their music, strictly preserving the exact first-frame compact true-to-life human-ear scale, rigid silhouette, solid matte-black finish, slim earhook curve and subtle thin accent ring of the worn earphone completely locked and crisp in every frame while an agile cinema tracking camera glides smoothly in a curved push-in arc alongside their stride through crystal-clear clean foreground air with ${afterSuiteLoc.motion} flowing steadily in shallow optical depth far behind under clean soft even daylight. Continuous lively 30fps human motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
-          return `${singleTakeLock} Lively natural real-time AFTER-result lifestyle commercial film in the opposite right-facing three-quarter profile inside the bright upscale setting: maintaining the exact same Brazilian person, identical face, hairstyle and outfit from frame 1, they move naturally with a smooth forward step, relaxed shoulder sway, gentle natural head turn toward the sunlit light, authentic eye blink and a confident radiant smile enjoying the product while keeping the worn or held product completely rigid at true real-world scale and faithful to frame 1, as an agile cinema tracking camera glides smoothly closer in a curved push-in arc through crystal-clear clean foreground air around face and shoulders with ${afterSuiteLoc.motion} streaming in shallow optical depth far behind under clean soft even daylight. Continuous lively 30fps human motion from frame 1 to the final frame, clean soft even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          return `${singleTakeLock} Lively natural real-time AFTER-result lifestyle commercial film in the opposite right-facing three-quarter profile inside the bright upscale setting: maintaining the exact same Brazilian person, identical face, hairstyle and outfit from frame 1, they come vividly alive in natural real-time motion with visible breathing, a genuine approving head nod, relaxed shoulder shift, gentle natural head turn toward the sunlit light, authentic eye blink and a warm widening confident smile presenting or enjoying the product while keeping the worn or held product evenly front-lit, vibrant in its exact original colors and completely rigid at true real-world scale faithful to frame 1, as an agile smooth cinema camera glides gently forward with subtle parallax through crystal-clear clean foreground air around face and shoulders with ${afterSuiteLoc.motion} streaming in shallow optical depth far behind under clean soft even daylight. Continuous lively 30fps human motion from frame 1 to the final frame, clean soft even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         if (role === "person_action_1" || role === "person_action") {
@@ -10572,10 +10573,10 @@
         }
 
         const frontLateralOrbitRightToLeft = isBottleCat
-          ? "executing a lively fluid controlled front-lateral 3D orbital showcase sweep moving smoothly from the front-right three-quarter angle across the commanding crystal-clear straight front face to the front-left three-quarter angle while keeping its single unique authentic front label panel centered cleanly on the front face, smooth clean plain matching-color side walls wrapping around both flanks, exact original lid color and sharp readable front typography completely rigid throughout"
+          ? "executing a smooth controlled gentle front-centered 3D showcase turn gliding gracefully across a narrow front-facing arc from a subtle front-right angle through the commanding crystal-clear straight front face toward a subtle front-left angle while keeping its one single intact original vibrant colored lid, single unified body height, single unique authentic front label panel centered cleanly on the front face, smooth clean plain matching-color side walls at both flanks and sharp readable front typography completely rigid throughout"
           : "executing a wide vigorous fluid front-lateral 3D orbital showcase sweep moving smoothly from the right three-quarter side profile across the commanding crystal-clear straight front view all the way to the left three-quarter side profile so both side profiles and full front geometry shine clearly while keeping every real front detail, label, display readout and marking razor-sharp throughout";
         const frontLateralOrbit = isBottleCat
-          ? "executing a lively fluid controlled front-lateral 3D orbital showcase sweep moving smoothly from the front-left three-quarter angle across the commanding crystal-clear straight front face to the front-right three-quarter angle while keeping its single unique authentic front label panel centered cleanly on the front face, smooth clean plain matching-color side walls wrapping around both flanks, exact original lid color and sharp readable front typography completely rigid throughout"
+          ? "executing a smooth controlled gentle front-centered 3D showcase turn gliding gracefully across a narrow front-facing arc from a subtle front-left angle through the commanding crystal-clear straight front face toward a subtle front-right angle while keeping its one single intact original vibrant colored lid, single unified body height, single unique authentic front label panel centered cleanly on the front face, smooth clean plain matching-color side walls at both flanks and sharp readable front typography completely rigid throughout"
           : "executing a wide vigorous fluid front-lateral 3D orbital showcase sweep moving smoothly from the left three-quarter side profile across the commanding crystal-clear straight front view all the way to the right three-quarter side profile so opposite side profiles and full front geometry shine clearly while keeping every real front detail, label, display readout and marking razor-sharp throughout";
 
         if (role === "product_kinetic_2") {
@@ -10595,8 +10596,11 @@
             : frontLateralOrbit;
           const frontPreserve3 = isWatchCat
             ? "strictly preserving the exact tall elongated rectangular case, clean bezel, exact dual-display dial with pale silver-white digital numerals on the left and classic analog hands on the right over a deep matte obsidian-black dial, and pure empty open air inside the hollow bracelet"
-            : "strictly preserving its exact original cap color and material opacity, clean unadorned original neck and body, exact original silhouette, single crisp printed front label, sharp readable front typography and true original colors from the reference image";
-          return `Dynamic flagship 3D commercial showcase film: suspended comfortably centered in the middle safe zone with generous open headroom above its top edge angled diagonally toward the upper-left corner in a balanced mirror-opposite pose, ${refItem} moves with vivid commercial energy — hovering smoothly in place while ${orbitClause3} (${frontPreserve3}) under clean soft even studio lighting with smooth rim reflections gliding along the side edges; simultaneously, a dynamic 3D cinema camera glides in an energetic curved orbit around it while ${kineticAtm} surge continuously below and behind with rich 3D depth. ${fidelity} Continuous dynamic 30fps motion across both product and environment from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            : "strictly preserving its one single intact original vibrant colored cap/lid and material opacity, single unified body height, clean unadorned original neck and body, exact original silhouette, single crisp printed front label, sharp readable front typography and true original colors from the reference image";
+          const camMove3 = isWatchCat
+            ? "a dynamic 3D cinema camera glides in an energetic curved orbit around it"
+            : "a smooth steady 3D cinema camera glides gently forward with controlled parallax keeping wide clean margins around all four edges of the product";
+          return `Dynamic flagship 3D commercial showcase film: kept compactly centered at ~31% frame width in the middle safe zone with generous open headroom above its top edge and wide clean margins on left, right, top and bottom, angled diagonally toward the upper-left corner in a balanced mirror-opposite pose, ${refItem} moves with poised commercial energy — hovering smoothly in place while ${orbitClause3} (${frontPreserve3}) under clean bright even front-and-rim studio lighting with smooth rim reflections gliding along the side edges; simultaneously, ${camMove3} while ${kineticAtm} surge continuously below and behind with rich 3D depth. ${fidelity} Continuous dynamic 30fps motion across both product and environment from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
         }
 
         const isClothing = cat === "women_fashion" || cat === "fashion";
@@ -10637,11 +10641,14 @@
           : frontLateralOrbitRightToLeft;
         const sideDetails1 = isWatchCat
           ? "vividly showcasing its sculpted side depth and metallic links with pure empty open air inside the hollow bracelet while keeping its exact tall elongated case, clean bezel, crisp digital numerals, analog hands and deep obsidian-black dial razor-sharp and completely faithful throughout"
-          : "vividly showcasing its exact original cap color and material opacity, clean unadorned original neck and body, sculpted side depth and authentic materials while keeping every original front detail, single crisp printed front label, sharp readable typography and true colors razor-sharp and completely faithful throughout";
+          : "vividly showcasing its one single intact original vibrant colored cap/lid and material opacity, single unified body height, clean unadorned original neck and body, sculpted side depth and authentic materials while keeping every original front detail, single crisp printed front label, sharp readable typography and true colors razor-sharp and completely faithful throughout";
         const heroTiltClause = isWatchCat
           ? "hovering smoothly in place with graceful weightless poise"
           : "hovering smoothly in place with graceful weightless poise, angled diagonally toward the upper-right corner in a dynamic flagship pose";
-        return `Dynamic flagship luxury 3D commercial film: suspended comfortably centered in the middle safe zone with generous open headroom above its top edge in open atmospheric space, ${refItem} comes vividly alive from the very first frame through the final frame — ${heroTiltClause} and ${orbitClause1} (${sideDetails1}) under clean soft even studio lighting with gentle rim reflections gliding along the side contours; simultaneously, an agile 3D cinema camera performs an energetic curved orbit around it as ${heroAtm} surge continuously with strong 3D parallax behind. ${fidelity} Continuous dynamic 30fps motion across both product and environment from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+        const camMove1 = isWatchCat
+          ? "an agile 3D cinema camera performs an energetic curved orbit around it"
+          : "a smooth steady 3D cinema camera glides gently forward with controlled parallax keeping wide clean margins around all four edges of the product";
+        return `Dynamic flagship luxury 3D commercial film: kept compactly centered at ~31% frame width in the middle safe zone with generous open headroom above its top edge and wide clean margins on all four sides in open atmospheric space, ${refItem} comes vividly alive from the very first frame through the final frame — ${heroTiltClause} and ${orbitClause1} (${sideDetails1}) under clean bright even front-and-rim studio lighting with gentle rim reflections gliding along the side contours; simultaneously, ${camMove1} as ${heroAtm} surge continuously with strong 3D parallax behind. ${fidelity} Continuous dynamic 30fps motion across both product and environment from frame 1 to the final frame, steady even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
       }
 
       function buildMultiWorldScenePrompt(cutIdx, selectedModelBase, cat, prodDesc, macroHint, anglesCount, sceneRole = "") {
@@ -10659,7 +10666,7 @@
         if (sceneRole === "person_action_2") {
           const afterShot = getLifestyleScenePrompt(cat, prodDesc, 2);
           if (cat === "supplement") {
-            const suppAfterLock = "ATHLETE & COMPACT TRUE-TO-LIFE SUPPLEMENT CONTAINER FINAL SCENE FIDELITY: Preserve the exact same Brazilian athlete strictly from Reference Image 1 (identical face, hairstyle, skin tone, fit build and breathable athletic workout clothes) in balanced waist-up framing in the same modern fitness gym or sunlit park setting, with BOTH natural five-finger hands firmly gripping and physically supporting the lower sides and bottom of the COMPACT palm-sized supplement container strictly from Reference Image 2 at authentic small real-world hand-held scale (~26% frame width, fitting comfortably between two human hands cleanly above the lower caption area while leaving the entire front label uncovered facing straight toward the camera). Copy 100% pixel-faithfully from Reference Image 2: the exact original lid color and printed lid graphics, exact sturdy cylindrical proportions, exact lower band color, single crisp authentic front label, sharp readable brand/product typography and true original colors evenly lit while the athlete smiles warmly and satisfied with the workout results. Vertical 9:16 edge-to-edge full-bleed flagship fitness commercial photograph, sharp focus, authentic natural colors.";
+            const suppAfterLock = "ATHLETE & COMPACT TRUE-TO-LIFE SUPPLEMENT CONTAINER FINAL SCENE FIDELITY: Preserve the exact same Brazilian athlete strictly from Reference Image 1 (identical face, hairstyle, skin tone, fit build and breathable athletic workout clothes) in balanced waist-up framing in the same modern fitness gym or sunlit park setting, captured with lively natural posture, relaxed expressive shoulders and a radiant widening smile while BOTH natural five-finger hands firmly grip and physically support the lower sides and bottom of the COMPACT palm-sized supplement container strictly from Reference Image 2 at authentic small real-world hand-held scale (~26% frame width, fitting comfortably between two human hands cleanly above the lower caption area while leaving the entire front label uncovered facing straight toward the camera). Illuminate the container with clean bright neutral-white front fill light and copy 100% pixel-faithfully from Reference Image 2: its one single intact original vibrant colored lid and printed lid graphics (bright vivid original lid color, never darkened), exact sturdy cylindrical proportions, exact lower band color, single crisp authentic front label, sharp readable brand/product typography and true original colors. Vertical 9:16 edge-to-edge full-bleed flagship fitness commercial photograph, sharp focus, authentic natural colors.";
             return `${afterShot} ${suppAfterLock}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
           }
           const isAfterPortraitPure = cat === "beauty" || cat === "universal" || nicheId === "beleza" || nicheId === "perfumes";
@@ -10705,7 +10712,7 @@
           ? (isWatchScene
               ? "Render the exact single watch SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~45% frame scale centered cleanly in the middle safe zone with generous open headroom above its top edge, clear open ambient space all around and beneath, and completely empty open air inside its closed metallic bracelet loop while preserving 100% exact original front details, colors and materials. "
               : isBottleScene
-                ? "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~33% frame width centered cleanly in the middle safe zone with wide generous open margins on left, right, top and bottom, keeping its exact original lid color and printed lid finish, exact original width-to-height proportions, clean smooth plain matching-color side walls wrapping around both flanks, single unique authentic printed front label centered on the front face, readable typography, colors and materials 100% faithful to Reference Image 1. "
+                ? "Render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~31% frame width centered cleanly in the middle safe zone with wide generous open margins on left, right, top and bottom, strictly keeping its one single intact original vibrant colored top cap/lid and printed lid finish, one single unified body height, exact original width-to-height proportions, clean smooth plain matching-color side walls wrapping around both flanks, single unique authentic printed front label centered on the front face, readable typography, bright front-lit colors and materials 100% faithful to Reference Image 1. "
                 : "Render the exact single unified product centerpiece SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~40% frame scale from a slightly elevated front three-quarter angle centered cleanly in the middle safe zone with wide open margins on left, right, top and bottom, keeping its exact silhouette, crisp front and top details, displays, markings, colors and materials 100% faithful to Reference Image 1. ")
           : isTechHardwareScene
             ? (sceneRole === "product_kinetic_2"
