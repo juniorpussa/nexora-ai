@@ -7,6 +7,7 @@ import {
 } from "./prompts-database.js";
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
+const FAL_SYNC_BASE = "https://fal.run";
 
 const ALLOWED_SCENE_MODELS = new Set([
   "fal-ai/nano-banana/edit",
@@ -17,43 +18,94 @@ const ALLOWED_SCENE_MODELS = new Set([
   "fal-ai/flux/schnell",
 ]);
 
+// ============================================================================
+// MOTORES DE CLIPE ULTRA-ECONÔMICOS (ÚNICOS PERMITIDOS)
+// Veo 3.1, Kling, Sora e Seedance foram REMOVIDOS — nenhum alias leva a eles.
+// ============================================================================
+const CLIP_MODEL_WAN_13B = "fal-ai/wan/v2.1/1.3b/image-to-video";
+const CLIP_MODEL_WAN_I2V = "fal-ai/wan-i2v";
+const CLIP_MODEL_LTX_091 = "fal-ai/ltx-video/v0.9.1/image-to-video";
+const CLIP_MODEL_LTX_BASE = "fal-ai/ltx-video/image-to-video";
+
+// Créditos cobrados do usuário por clipe (mantido 3 para não alterar o modelo de negócio)
 const CLIP_MODEL_TIERS = {
-  "fal-ai/veo3.1/lite/image-to-video": 3,
-  "fal-ai/bytedance/seedance/v1/lite/image-to-video": 3,
-  "fal-ai/veo3.1/fast/image-to-video": 5,
-  "fal-ai/kling-video/v2.6/pro/image-to-video": 4,
-  "fal-ai/kling-video/v2.1/pro/image-to-video": 4,
-  "fal-ai/kling-video/v1.6/pro/image-to-video": 4,
-  "fal-ai/kling-video/v2.1/standard/image-to-video": 3,
-  "fal-ai/kling-video/v1.6/standard/image-to-video": 3,
-  "fal-ai/wan-i2v": 3,
-  "fal-ai/wan/v2.1/1.3b/image-to-video": 3,
-  "fal-ai/wan-2.1/image-to-video": 3,
-  "fal-ai/wan-2.2/image-to-video": 3,
+  [CLIP_MODEL_WAN_13B]: 3,
+  [CLIP_MODEL_WAN_I2V]: 3,
+  [CLIP_MODEL_LTX_091]: 3,
+  [CLIP_MODEL_LTX_BASE]: 3,
 };
+
+const CLIP_MODEL_LABELS = {
+  [CLIP_MODEL_WAN_13B]: "Wan 2.1 1.3B 480p",
+  [CLIP_MODEL_WAN_I2V]: "Wan 2.1 14B 480p",
+  [CLIP_MODEL_LTX_091]: "LTX-Video 0.9.1",
+  [CLIP_MODEL_LTX_BASE]: "LTX-Video",
+};
+
+// Custo estimado em US$ por clipe (480p, 81 frames). Ajustável via env FAL_CLIP_COSTS_JSON
+// ex: {"fal-ai/wan/v2.1/1.3b/image-to-video":0.05,"fal-ai/wan-i2v":0.2}
+const CLIP_COST_USD_DEFAULT = {
+  [CLIP_MODEL_WAN_13B]: 0.06,
+  [CLIP_MODEL_WAN_I2V]: 0.2,
+  [CLIP_MODEL_LTX_091]: 0.04,
+  [CLIP_MODEL_LTX_BASE]: 0.04,
+};
+
+// TETO: R$ 2,77 (US$ 0,45) por vídeo COMPLETO, inclusive 30s
+const VIDEO_BUDGET_USD = 0.45;
+const NON_CLIP_RESERVE_USD = 0.05; // cena-base (Nano Banana ~US$ 0,04) + margem de narração
+const CLIP_BUDGET_USD = VIDEO_BUDGET_USD - NON_CLIP_RESERVE_USD;
+const USD_TO_BRL = 6.16;
+
+// Ordem de preferência/fallback (do melhor custo-benefício ao mais caro)
+const ECON_CLIP_CHAIN = [CLIP_MODEL_WAN_13B, CLIP_MODEL_LTX_091, CLIP_MODEL_LTX_BASE, CLIP_MODEL_WAN_I2V];
 
 const DEFAULT_SCENE_MODEL_EDIT = "fal-ai/nano-banana/edit";
 const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
-// PADRÃO TETO R$ 2,77 (100% VÍDEO REAL • v39 GLOBAL): Veo 3.1 Lite 720p mudo (fallback estritamente econômico)
-const DEFAULT_CLIP_MODEL = "fal-ai/veo3.1/lite/image-to-video";
+const DEFAULT_CLIP_MODEL = CLIP_MODEL_WAN_13B;
 
-// Blindagem Global v39 (apenas para fallbacks com negative_prompt — NUNCA enviado ao Veo 3.1 Lite)
-const FALLBACK_LENS_NEGATIVE_GUARD =
-  "circular frame, vignette border, keyhole mask, foreground arch, mirror frame foreground, foreground obstruction, blurry edge mask, dumbbell in hand, extra weight in hand, disappearing dumbbell, second object in hand, holding two different objects, floating letters on LEDs, glowing text on case, scattered loose spare parts, extra loose accessories, spare ear tips, loose cables, wide crowded layout, cropped product edge, oversized giant product, mirror reflection copy underneath, inverted duplicate underneath, duplicate product, second object in background, extra case behind, invented battery bar icon, glowing front screen mutation, duplicated front label on side, repeated brand logo on flank, double branding, double lid, stacked lids, two-tier jar, duplicated cap, extra lid layer, stretched container, darkened lid, black lid replacing colored lid, garbled side text, floating container away from hands, oversized bucket jar in hands, mutated lid color, white lid replacing colored lid, shrunk jar, cable machine, pulley cable, disappearing cable, loose floating handle, frozen statue person, stiff frozen face, raised fist, fist pump, letting go of bottle, releasing container, flat grey background, plain white cutout background, black floating ribbon, dark smoke ribbon";
+const WAN_FPS = 16;
+const WAN_MIN_FRAMES = 81; // ~5,0s
+const WAN_MAX_FRAMES = 100; // ~6,2s
 
-// Cláusula 100% AFIRMATIVA de lente desobstruída nas cenas humanas (todos os 13 nichos e 10s/15s/20s/30s)
+// ============================================================================
+// PROMPTS DE VÍDEO (curtos, afirmativos, 1 ação + 1 movimento de câmera por clipe)
+// ============================================================================
+const CAMERA_MOVES_PRODUCT = [
+  "The camera performs a slow, smooth dolly-in toward the product.",
+  "The camera moves in a short, slow arc from left to right around the product, creating natural background parallax.",
+  "The camera rises slowly in a smooth crane-up move while keeping the product centered.",
+  "The camera moves in a short, slow arc from right to left around the product with gentle parallax.",
+  "The camera slowly pulls back in a smooth dolly-out, revealing more of the environment.",
+  "The camera makes a slow push-in with a slight upward tilt, ending on the front label.",
+];
+
+const CAMERA_MOVES_HUMAN = [
+  "The camera tracks smoothly in front of the person at chest height with a slow push-in.",
+  "The camera glides slowly sideways alongside the person, keeping them centered in frame.",
+  "The camera slowly pushes in toward the person's face and the product.",
+];
+
+const CLIP_NEG_BASE =
+  "static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition";
+const CLIP_NEG_PRODUCT =
+  "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, fast spinning product, floating extra parts";
+const CLIP_NEG_HUMAN =
+  "deformed hands, extra fingers, fused fingers, missing fingers, extra limbs, distorted face, face morphing, identity change, walking backwards, crowd in background, dropping the product";
+
+// Cláusula afirmativa de lente desobstruída nas cenas humanas (foto-base)
 const OPEN_LENS_TRACKING_CLAUSE =
   "completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person, smooth steady direct tracking glide";
 
-// Cláusula 100% AFIRMATIVA (v38 GLOBAL • todos os 13 nichos e 10s/15s/20s/30s): composição arquitetônica cheia de borda a borda preservando a escala compacta da imagem de referência (zero "empty space" que gera fundo branco/cinza!)
+// Foto-base de produto: produto MAIOR no quadro (~42%) para o rótulo sobreviver ao vídeo 480p
 const PRODUCT_SCENE_SOLO_PREFIX =
-  "SOLO CENTERPIECE STAGE LOCK (WIDE ARCHITECTURAL 9:16 FRAMING): Keep the single solitary product from Reference Image 1 at its exact compact centered scale in the middle safe zone with generous atmospheric scene depth above its intact top cap/lid, wide balanced scene margins on both left and right, and a distant matte architectural studio plinth and floor visible below, extending the full-bleed environment seamlessly to all four corners.";
+  "SOLO PRODUCT HERO SHOT (VERTICAL 9:16): The single product from Reference Image 1, centered in the middle of the frame and occupying about 42% of the frame width, fully visible with comfortable space above its cap and on both sides, standing on a matte studio plinth inside a rich full-bleed commercial environment that fills all four corners with soft depth-of-field background.";
 
 const PRODUCT_SCENE_CENTERPIECE_LOCK =
-  "FIDELITY LOCK: Preserve the single product's exact original proportions, vibrant colored intact top cap/lid, single crisp front label and plain matching side walls inside a rich full-bleed edge-to-edge commercial environment.";
+  "FIDELITY LOCK: exact original shape, proportions, cap/lid color, single front label and typography identical to Reference Image 1; sharp focus on the product, soft even key light with a gentle rim light.";
 
 const TECH_SCENE_SOLO_PREFIX =
-  "SOLO CENTERPIECE STAGE LOCK (PULLED-BACK MEDIUM-WIDE 9:16 FRAMING): Feature EXCLUSIVELY the single solitary primary assembled hardware centerpiece photographed from a pulled-back medium-wide studio distance, centered cleanly in the middle safe zone at ~36% of the frame width with wide open empty margins on left, right, top and bottom above a spotless bare dry matte studio plinth.";
+  "SOLO HARDWARE HERO SHOT (VERTICAL 9:16): Only the single main assembled device from Reference Image 1, centered and occupying about 40% of the frame width, fully visible with clear margins, on a clean dry matte studio plinth, exact casing shape and colors, crisp specular highlights, softly blurred studio background filling the whole frame.";
 
 const ACTION_CREDIT_COSTS = {
   get_options: 0,
@@ -120,7 +172,7 @@ const ACTION_ALIASES = {
   check_status: "poll",
 };
 
-// Conversor Global PT-BR de unidades de medida p/ TTS (evita leituras erradas como "300g" -> "300 raras" em todos os 13 nichos)
+// Conversor Global PT-BR de unidades de medida p/ TTS (evita leituras erradas como "300g" -> "300 raras")
 function expandPtBrUnitsForSpeech(rawText) {
   let out = String(rawText || "").replace(/\s+/g, " ").trim();
   if (!out) return "";
@@ -142,26 +194,7 @@ function expandPtBrUnitsForSpeech(rawText) {
   return out.replace(/\s+/g, " ").trim();
 }
 
-function mergeFallbackNegativePrompt(rawNeg) {
-  const base = String(rawNeg || "").trim();
-  if (!base) return FALLBACK_LENS_NEGATIVE_GUARD;
-  if (base.toLowerCase().includes("keyhole mask")) return base.slice(0, 650);
-  return `${FALLBACK_LENS_NEGATIVE_GUARD}, ${base}`.slice(0, 650);
-}
-
-function sanitizeHumanLensMotionText(text) {
-  const src = String(text || "").trim();
-  if (!src) return "";
-  return src
-    .replace(
-      /\b(?:gentle\s+|smooth\s+|fluid\s+|agile\s+)?(?:curved\s+push-in\s+arc|curved\s+push-in|orbital\s+push-in|curved\s+orbital\s+arc|curved\s+tracking\s+arc|curved\s+arc)\b/gi,
-      OPEN_LENS_TRACKING_CLAUSE
-    )
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
-
-// Blindagem Global v29/v30/v32: remove siglas/letras literais (ex: R/L markings) de prompts enviados ao Nano Banana e Veo 3.1 Lite
+// Remove siglas/letras literais (ex: R/L markings) de prompts de cena
 function sanitizeLiteralLetterMarkings(text) {
   const src = String(text || "").trim();
   if (!src) return "";
@@ -175,31 +208,12 @@ function sanitizeLiteralLetterMarkings(text) {
     .trim();
 }
 
-// Blindagem Global v30/v32 (Todos os 13 nichos não-relógio): evita repetição de gatilhos repetidos de bateria/LED frontal
-function sanitizeProductClipHardwareTriggers(text) {
-  const src = String(text || "").trim();
-  if (!src) return "";
-  return src
-    .replace(
-      /crisp\s+(?:bright\s+)?legible\s+fixed\s+white\s+digital\s+battery\s+display\s+numerals\s+from\s+frame\s+1,\s*front\s+micro\s+LED\s+dots/gi,
-      "exact existing interior readout and subtle exterior surface finish locked from frame 1"
-    )
-    .replace(
-      /crisp\s+legible\s+fixed\s+digital\s+battery\s+readout\s+numerals\s+from\s+frame\s+1,\s*authentic\s+front\s+micro\s+LED\s+dots/gi,
-      "exact existing display readout and authentic untouched exterior casing surface from frame 1"
-    )
-    .replace(/\bdigital\s+battery\s+(?:display|readout)\s+numerals\b/gi, "existing display readout")
-    .replace(/\bfront\s+micro\s+LED\s+(?:indicator\s+)?dots\b/gi, "untouched original exterior finish")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
-
-// Blindagem Global v36 nas fotos abertas de produto (todos os 13 nichos não-relógio e 10s/15s/20s/30s): remove gatilhos macro e trava escala aberta ~27%
+// Foto-base de produto: remove acessórios soltos e normaliza a escala para ~42% (produto legível em 480p)
 function sanitizeProductScenePrompt(text, isSecondProductScene = false, isTechHardwareScene = false) {
   let out = String(text || "").trim();
   if (!out) return "";
 
-  const targetScaleStr = isTechHardwareScene ? "~36% frame width" : "~26% frame width";
+  const targetScaleStr = isTechHardwareScene ? "~40% frame width" : "~42% frame width";
 
   out = out
     .replace(
@@ -208,12 +222,12 @@ function sanitizeProductScenePrompt(text, isSecondProductScene = false, isTechHa
     )
     .replace(/\s*Highlight\s+real\s+craftsmanship\s+detail:[^.]{1,180}\.?/gi, "")
     .replace(/\s+showcasing\s+crisp\s+(?:(?!\b(?:positioned|resting|angled|photographed|suspended|floating|levitating|placed|in\s+a|inside|above|on\s+a)\b)[^.;]){2,140}/gi, "")
-    .replace(/~(?:30|31|32|33|35|36|37|38|39|40|41|42|44|45|46|48|50)%\s*(?:frame\s*)?(?:scale|width)/gi, targetScaleStr);
+    .replace(/~\d{2}%\s*(?:of\s+the\s+)?(?:frame\s*)?(?:scale|width)/gi, targetScaleStr);
 
   if (isSecondProductScene && isTechHardwareScene) {
     out = out.replace(
       /\bthe\s+exact\s+(?:"[^"]{2,220}"|product\s+from\s+the\s+reference\s+photo)/i,
-      "ONLY the single solitary isolated main assembled primary hardware centerpiece from Reference Image 1 "
+      "ONLY the single main assembled device from Reference Image 1 "
     );
   }
 
@@ -408,6 +422,366 @@ function formatFalError(json, fallback = "Falha na geração fal.ai.") {
   return fallback;
 }
 
+// ============================================================================
+// ORÇAMENTO DE CLIPES (garante teto R$ 2,77 por vídeo completo em 10/15/20/30s)
+// ============================================================================
+function clampNum(raw, min, max, fallback) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function getClipCostTable(env) {
+  const table = { ...CLIP_COST_USD_DEFAULT };
+  try {
+    const overrides = JSON.parse(env?.FAL_CLIP_COSTS_JSON || "{}");
+    for (const [k, v] of Object.entries(overrides || {})) {
+      const n = Number(v);
+      if (Object.prototype.hasOwnProperty.call(table, k) && Number.isFinite(n) && n > 0) table[k] = n;
+    }
+  } catch (_) {}
+  return table;
+}
+
+function isWanModel(model) {
+  return String(model || "").includes("wan");
+}
+
+function wanFramesForSeconds(sec) {
+  const frames = Math.round(Number(sec || 5) * WAN_FPS) + 1;
+  return Math.min(WAN_MAX_FRAMES, Math.max(WAN_MIN_FRAMES, frames));
+}
+
+function clipSecondsFor(model, frames) {
+  // LTX gera ~5s por clipe; Wan = (frames - 1) / 16 fps
+  return isWanModel(model) ? Math.round(((frames - 1) / WAN_FPS) * 100) / 100 : 5;
+}
+
+function estimateClipUsd(model, frames, table) {
+  const base = Number(table[model] ?? 0.2);
+  // Wan cobra 1,25x acima de 81 frames
+  return isWanModel(model) && frames > WAN_MIN_FRAMES ? base * 1.25 : base;
+}
+
+function resolveTotalVideoSeconds(body) {
+  const raw = Number(
+    body?.totalDuration ??
+      body?.videoDuration ??
+      body?.targetDuration ??
+      body?.duracaoTotal ??
+      body?.totalSeconds
+  );
+  // Sem informação do front, assume o PIOR caso (30s) para nunca estourar o teto
+  if (!Number.isFinite(raw) || raw <= 0) return 30;
+  return Math.min(60, Math.max(5, raw));
+}
+
+function planBudgetClip(model, requestedSeconds, totalSeconds, table) {
+  const build = (frames) => {
+    const clipSeconds = clipSecondsFor(model, frames);
+    const clipsNeeded = Math.max(1, Math.ceil(totalSeconds / clipSeconds - 0.01));
+    const perClipUsd = estimateClipUsd(model, frames, table);
+    const totalUsd = perClipUsd * clipsNeeded;
+    return {
+      model,
+      frames,
+      clipSeconds,
+      clipsNeeded,
+      perClipUsd: Math.round(perClipUsd * 10000) / 10000,
+      totalClipsUsd: Math.round(totalUsd * 10000) / 10000,
+      fits: totalUsd <= CLIP_BUDGET_USD + 1e-9,
+    };
+  };
+  let plan = build(isWanModel(model) ? wanFramesForSeconds(requestedSeconds) : 0);
+  if (!plan.fits && isWanModel(model) && plan.frames > WAN_MIN_FRAMES) {
+    const shorter = build(WAN_MIN_FRAMES);
+    if (shorter.fits) plan = shorter;
+  }
+  return plan;
+}
+
+function chooseBudgetClipPlan(requestedModel, requestedSeconds, totalSeconds, table) {
+  const order = [requestedModel, ...ECON_CLIP_CHAIN.filter((m) => m !== requestedModel)];
+  for (const m of order) {
+    const plan = planBudgetClip(m, requestedSeconds, totalSeconds, table);
+    if (plan.fits) return { ...plan, downgraded: m !== requestedModel, overBudget: false };
+  }
+  // Nada cabe (ex: vídeo > 30s): usa o mais barato e sinaliza
+  const cheapest = order
+    .map((m) => planBudgetClip(m, 5, totalSeconds, table))
+    .sort((a, b) => a.totalClipsUsd - b.totalClipsUsd)[0];
+  return { ...cheapest, downgraded: cheapest.model !== requestedModel, overBudget: true };
+}
+
+function stableSeed(str) {
+  let h = 0x811c9dc5;
+  const s = String(str || "");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return (h % 2147483646) + 1;
+}
+
+function resolveClipSeed(body, userId) {
+  const explicit = Number(body?.seed);
+  if (Number.isFinite(explicit) && explicit >= 0) return Math.floor(explicit);
+  // Mesma seed em todos os cortes do mesmo vídeo = textura/iluminação consistentes na costura
+  const videoKey = body?.videoId || body?.projectId || body?.sessionId || body?.generationId || "";
+  const productKey = body?.nomeProduto || body?.productName || "";
+  return stableSeed(`${userId}|${videoKey}|${productKey}`);
+}
+
+// ============================================================================
+// COSTURA 10s/15s/20s/30s: usa o ÚLTIMO FRAME do clipe anterior como imagem inicial
+// ============================================================================
+async function extractLastFrameUrl(falKey, videoUrl) {
+  if (!/^https?:\/\//i.test(String(videoUrl || ""))) return "";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 45000);
+  try {
+    const resp = await fetch(`${FAL_SYNC_BASE}/fal-ai/ffmpeg-api/extract-frame`, {
+      method: "POST",
+      headers: {
+        Authorization: `Key ${falKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ video_url: videoUrl, frame_type: "last" }),
+      signal: ctrl.signal,
+    });
+    if (!resp.ok) return "";
+    const json = await resp.json().catch(() => ({}));
+    return extractMediaUrls(json).imageUrl || "";
+  } catch (_) {
+    return "";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function resolveClipSourceImage(body, falKey, fallbackImageUrl) {
+  const cutIndex = Number(body?.cutIndex ?? body?.clipIndex ?? body?.segmentIndex ?? 0) || 0;
+
+  const explicitLast = normalizeSingleImage(
+    body?.lastFrameUrl || body?.last_frame_url || body?.previousLastFrame || body?.prevLastFrameUrl || ""
+  );
+  if (explicitLast) {
+    return { imageUrl: explicitLast, source: "last_frame_explicit", isContinuation: true, cutIndex };
+  }
+
+  const prevVideo = String(
+    body?.previousClipUrl ||
+      body?.prevClipUrl ||
+      body?.previousVideoUrl ||
+      body?.continueFromVideoUrl ||
+      body?.prev_video_url ||
+      ""
+  ).trim();
+  if (prevVideo) {
+    const extracted = await extractLastFrameUrl(falKey, prevVideo);
+    if (extracted) {
+      return { imageUrl: extracted, source: "last_frame_extracted", isContinuation: true, cutIndex };
+    }
+  }
+
+  const isContinuation = body?.isContinuation === true || (cutIndex > 0 && body?.stitchMode !== "reanchor");
+  return {
+    imageUrl: fallbackImageUrl || "",
+    source: isContinuation ? "frame_from_client" : "reference_image",
+    isContinuation,
+    cutIndex,
+  };
+}
+
+// ============================================================================
+// CONSTRUÇÃO DE PROMPT DE CLIPE (curto, sem contradições, com movimento explícito)
+// ============================================================================
+function cleanInlineText(text, max = 120) {
+  return String(text || "")
+    .replace(/["“”`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+function sanitizeCustomMotion(text) {
+  let s = String(text || "").replace(/\s+/g, " ").trim();
+  // Prompts gigantes legados (roteiros de 4 cortes) geram alucinação em modelos econômicos: ignorados
+  if (!s || s.length > 320) return "";
+  s = s
+    .replace(/\b(?:cut|corte|scene|cena)\s*\d+\s*[:\-–]?/gi, "")
+    .replace(/\b(?:whip-?pan|crash-?zoom|fpv)\b[^.,;]*/gi, "")
+    .replace(/\b\d+\s*(?:-?\s*degrees?|°|graus)\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return s.slice(0, 260);
+}
+
+function detectClipContext(body, promptText) {
+  const role = String(body?.sceneRole || "").toLowerCase();
+  const cat = String(body?.productCategory || body?.categoriaForcada || body?.categoria || "").toLowerCase();
+  const txt = `${body?.nomeProduto || ""} ${body?.productName || ""} ${body?.motionPrompt || ""} ${promptText || ""}`;
+
+  const isWatch =
+    cat === "watch" ||
+    role === "person_watch_check" ||
+    /\b(watch|relogio|relógio|cronografo|cronógrafo|smartwatch)\b/i.test(txt);
+  const isWatchWear = role === "person_watch_check" || role === "person_reaction";
+  const isPersonAfter = !isWatchWear && role === "person_action_2";
+  const isPersonAction = !isWatchWear && !isPersonAfter && role.startsWith("person_action");
+  const isHuman = isWatchWear || isPersonAfter || isPersonAction;
+
+  const isSupplement =
+    !isWatch &&
+    (cat === "supplement" ||
+      /\b(whey|creatina|creatine|suplemento|supplement|pre.?treino|pre.?workout|glutamina|bcaa|termogenico|hipercalorico|albumina)\b/i.test(txt));
+  const isBeauty =
+    !isSupplement &&
+    (cat === "beauty" ||
+      cat === "perfume" ||
+      /\b(serum|sérum|creme|hidratante|protetor|skincare|beauty|perfume|parfum|fragrancia|fragrância)\b/i.test(txt));
+  const isAudio =
+    !isWatch &&
+    !isBeauty &&
+    !isSupplement &&
+    (cat === "audio" ||
+      /\b(fone|fones|earbud|earbuds|earhook|earphone|earphones|airpod|airpods|headphone|headphones|tws)\b/i.test(txt));
+  const isTech =
+    !isWatch &&
+    !isBeauty &&
+    !isSupplement &&
+    (isAudio ||
+      cat === "tech" ||
+      cat === "vr" ||
+      /\b(mouse|teclado|carregador|powerbank|camera|câmera|microfone|caixa de som|speaker|gadget|eletronico|eletrônico|drone|console|headset|vr)\b/i.test(txt));
+  const isBottle =
+    !isWatch &&
+    !isTech &&
+    (isBeauty ||
+      isSupplement ||
+      /\b(vitamina|colageno|colágeno|pote|frasco|garrafa|bottle|jar|shampoo|lata|tubo|bisnaga)\b/i.test(txt));
+
+  return { role, cat, isWatch, isWatchWear, isPersonAfter, isPersonAction, isHuman, isSupplement, isBeauty, isAudio, isTech, isBottle };
+}
+
+function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
+  const productName = cleanInlineText(body?.nomeProduto || body?.productName || "", 80) || "the product";
+  const productDesc = cleanInlineText(body?.detalhesProduto || body?.productDetails || body?.visualDescription || "", 140);
+  const customMotion = sanitizeCustomMotion(body?.motionPrompt || body?.prompt || "");
+  const idx = Math.max(0, Math.floor(cutIndex));
+
+  const parts = [];
+
+  if (ctx.isHuman) {
+    let action;
+    if (ctx.isWatchWear) {
+      action =
+        "The same man from the first frame walks forward naturally and raises his left wrist to check the watch, then smiles with a small approving nod; his right arm swings naturally with his stride.";
+    } else if (ctx.isPersonAfter) {
+      if (ctx.isAudio) {
+        action =
+          "The same person from the first frame wears the earphones, turns their head slightly toward the window, blinks naturally and smiles while enjoying the music.";
+      } else if (ctx.isBeauty) {
+        action =
+          "The same woman from the first frame slowly turns her face toward the soft light, smiling warmly, showing glowing skin, her fingertips resting near her collarbone.";
+      } else {
+        action = `The same person from the first frame holds the exact ${productName} with both hands at chest height, label facing the camera, hands steady on the product. They breathe naturally, blink, give a small approving nod and a warm smile.`;
+      }
+    } else {
+      let activity = "moves naturally and presents the product with a relaxed smile";
+      if (ctx.isSupplement) activity = "performs a controlled dumbbell curl with a steady rhythm, breathing visibly, with a focused expression";
+      else if (ctx.isAudio) activity = "walks forward wearing the earphones, nodding slightly to the music with a relaxed smile";
+      else if (ctx.isBeauty) activity = "gently touches her cheek with her fingertips while smiling at the mirror, holding the product steady in her other hand";
+      else if (ctx.isTech) activity = "uses the device naturally with small hand movements, looking at it with interest";
+      action = `The same person from the first frame, with the same face, hair, clothes and setting, ${activity}.`;
+    }
+    parts.push(action);
+    parts.push(CAMERA_MOVES_HUMAN[idx % CAMERA_MOVES_HUMAN.length]);
+    parts.push("Natural body movement, realistic blinking and breathing, soft even lighting, background softly out of focus.");
+  } else {
+    parts.push(
+      `Premium vertical commercial video of ${productName}${productDesc ? ` (${productDesc})` : ""}, the exact same product shown in the first frame, centered in frame.`
+    );
+    if (ctx.isWatch) {
+      parts.push("The watch stays rigid on its display stand; bright light glints travel across the polished case and metal bracelet while warm bokeh lights shimmer in the background.");
+    } else if (ctx.isTech) {
+      parts.push("The device stays completely rigid with its exact casing shape and colors; bright specular highlights glide along its edges while thin haze drifts slowly behind it.");
+    } else if (ctx.isBottle) {
+      parts.push("The product stands upright and completely rigid; its cap, proportions and front label never change. Soft light reflections slide slowly across its surface, fine mist and dust particles float through the air, and the background bokeh drifts gently.");
+    } else {
+      parts.push("The product stays completely rigid with its exact shape, colors and details; soft light reflections move slowly across its surface while atmospheric particles drift in the background.");
+    }
+    parts.push(CAMERA_MOVES_PRODUCT[idx % CAMERA_MOVES_PRODUCT.length]);
+  }
+
+  if (customMotion) parts.push(`Motion detail: ${customMotion}.`);
+
+  if (isContinuation) {
+    parts.push("This shot continues seamlessly from the first frame: same lighting, same colors, same composition and the same product with identical shape, label and colors.");
+  }
+
+  parts.push("Photorealistic, smooth continuous motion, sharp focus, single continuous shot.");
+
+  const prompt = parts.join(" ").replace(/\s{2,}/g, " ").trim().slice(0, 950);
+
+  let negative = `${CLIP_NEG_BASE}, ${ctx.isHuman ? CLIP_NEG_HUMAN : CLIP_NEG_PRODUCT}`;
+  const customNeg = String(body?.negativePrompt || "").trim();
+  if (customNeg && customNeg.length <= 300) negative = `${negative}, ${customNeg}`;
+  negative = negative.slice(0, 700);
+
+  return { prompt, negative };
+}
+
+function buildClipPayload(plan, { prompt, negative, imageUrl, seed, body }) {
+  const isLtx = plan.model.includes("ltx");
+  if (isLtx) {
+    return {
+      prompt,
+      negative_prompt: negative,
+      image_url: imageUrl,
+      num_inference_steps: Math.round(clampNum(body?.numInferenceSteps ?? body?.num_inference_steps, 20, 50, 40)),
+      guidance_scale: clampNum(body?.guideScale ?? body?.guide_scale ?? body?.guidanceScale, 2, 5, 3.5),
+      seed,
+    };
+  }
+  return {
+    prompt,
+    negative_prompt: negative,
+    image_url: imageUrl,
+    num_frames: plan.frames || WAN_MIN_FRAMES,
+    frames_per_second: WAN_FPS,
+    resolution: "480p",
+    aspect_ratio: "auto", // herda o 9:16 da imagem → sem recorte/esticamento do produto
+    num_inference_steps: Math.round(clampNum(body?.numInferenceSteps ?? body?.num_inference_steps, 20, 40, 30)),
+    guide_scale: clampNum(body?.guideScale ?? body?.guide_scale ?? body?.guidanceScale, 3, 7, 5),
+    shift: clampNum(body?.shift, 1, 8, 3), // 3.0 = recomendado para 480p (menos deriva estrutural)
+    seed,
+    enable_safety_checker: false,
+    enable_prompt_expansion: false, // expansão automática = principal fonte de alucinação
+  };
+}
+
+function budgetSummary(env) {
+  const table = getClipCostTable(env);
+  const durations = [10, 15, 20, 30];
+  const perDuration = {};
+  for (const d of durations) {
+    const plan = chooseBudgetClipPlan(DEFAULT_CLIP_MODEL, 5, d, table);
+    perDuration[`${d}s`] = {
+      model: plan.model,
+      clips: plan.clipsNeeded,
+      estClipsUsd: plan.totalClipsUsd,
+      estClipsBrl: Math.round(plan.totalClipsUsd * USD_TO_BRL * 100) / 100,
+    };
+  }
+  return {
+    videoBudgetUsd: VIDEO_BUDGET_USD,
+    videoBudgetBrl: Math.round(VIDEO_BUDGET_USD * USD_TO_BRL * 100) / 100,
+    clipBudgetUsd: CLIP_BUDGET_USD,
+    perDuration,
+  };
+}
+
 export async function onRequestOptions() {
   return new Response(null, {
     status: 204,
@@ -433,11 +807,13 @@ export async function onRequestGet(context) {
   const urlObj = new URL(context.request.url);
   const actionParam = String(urlObj.searchParams.get("action") || "").trim().toLowerCase();
 
-  // Permite ao index.html carregar os 10 Modelos, vídeos de exemplo e 7 Trilhas sem gastar créditos
+  // Permite ao index.html carregar Modelos, vídeos de exemplo e Trilhas sem gastar créditos
   if (actionParam === "get_options" || actionParam === "catalog" || actionParam === "list_options") {
     return jsonResponse({
       ok: true,
       defaultClipModel: DEFAULT_CLIP_MODEL,
+      clipModels: Object.keys(CLIP_MODEL_TIERS),
+      clipBudget: budgetSummary(context.env),
       ...listarOpcoesInterface(),
     });
   }
@@ -501,24 +877,13 @@ function resolveAllowedSceneModel(body, hasInputImage) {
   return hasInputImage ? DEFAULT_SCENE_MODEL_EDIT : DEFAULT_SCENE_MODEL_T2I;
 }
 
+// Qualquer pedido legado (veo, kling, sora, seedance...) cai no motor econômico padrão
 function resolveAllowedClipModel(body) {
   const cleaned = resolveModelCandidate(body).toLowerCase();
-  if (!cleaned || cleaned === "auto" || cleaned === "melhor_opcao" || cleaned === "veo_lite" || cleaned === "veo-lite" || cleaned === "veo3.1-lite" || cleaned === "veo3_lite" || cleaned === "eco_277") {
-    return "fal-ai/veo3.1/lite/image-to-video";
-  }
-  if (cleaned === "seedance_lite" || cleaned === "seedance-lite" || cleaned === "seedance") {
-    return "fal-ai/bytedance/seedance/v1/lite/image-to-video";
-  }
-  if (cleaned === "kling_std" || cleaned === "kling-std" || cleaned === "kling_standard") {
-    return "fal-ai/kling-video/v2.1/standard/image-to-video";
-  }
-  if (cleaned === "veo" || cleaned === "veo3" || cleaned === "veo3.1" || cleaned === "veo_fast") {
-    return "fal-ai/veo3.1/fast/image-to-video";
-  }
-  if (cleaned === "kling") return "fal-ai/kling-video/v2.6/pro/image-to-video";
-  return Object.prototype.hasOwnProperty.call(CLIP_MODEL_TIERS, cleaned)
-    ? cleaned
-    : DEFAULT_CLIP_MODEL;
+  if (Object.prototype.hasOwnProperty.call(CLIP_MODEL_TIERS, cleaned)) return cleaned;
+  if (["wan_i2v", "wan-i2v", "wan14b", "wan_14b", "wan-14b"].includes(cleaned)) return CLIP_MODEL_WAN_I2V;
+  if (["ltx", "ltx-video", "ltx_video", "ltxv"].includes(cleaned)) return CLIP_MODEL_LTX_091;
+  return DEFAULT_CLIP_MODEL;
 }
 
 function extractProductSelectionParams(body, fallbackDuration = 6) {
@@ -714,11 +1079,13 @@ export async function onRequestPost(context) {
     const rawAction = String(body.action || body.mode || body.task || "").trim().toLowerCase();
     const action = ACTION_ALIASES[rawAction] || rawAction;
 
-    // AÇÕES GRATUITAS (0 CRÉDITOS) — Catálogo de modelos/trilhas e seleção de prévia antes de gerar
+    // AÇÕES GRATUITAS (0 CRÉDITOS)
     if (action === "get_options") {
       return jsonResponse({
         ok: true,
         defaultClipModel: DEFAULT_CLIP_MODEL,
+        clipModels: Object.keys(CLIP_MODEL_TIERS),
+        clipBudget: budgetSummary(env),
         ...listarOpcoesInterface(),
       });
     }
@@ -947,31 +1314,30 @@ export async function onRequestPost(context) {
     }
 
     const resolvedSceneModel = resolveAllowedSceneModel(body, resolvedImageList.length > 0);
-    const resolvedClipModel = resolveAllowedClipModel(body);
-    const isVeoClip = resolvedClipModel.includes("veo");
     const promptText = resolvePromptCandidate(body);
 
-    const isVeoLite = resolvedClipModel.includes("veo3.1/lite");
-    const isSeedanceClip = resolvedClipModel.includes("seedance");
-    const requestedClipSeconds = Number(body.duration || (isVeoLite ? 6 : (isVeoClip ? 4 : 5)));
-    // PADRÃO 100% VÍDEO REAL (TETO R$ 2,77): Veo 3.1 Lite 720p mudo em 6s (US$ 0,18/clipe)
-    const veoDurationStr = requestedClipSeconds >= 8 ? "8s" : (requestedClipSeconds >= 6 ? "6s" : "4s");
-    const klingDurationStr = requestedClipSeconds > 5 ? "10" : "5";
-    const effectiveClipSeconds = isVeoClip
-      ? (requestedClipSeconds >= 8 ? 8 : (requestedClipSeconds >= 6 ? 6 : 4))
-      : (requestedClipSeconds > 5 ? 10 : 5);
+    // Planejamento de clipe dentro do teto R$ 2,77 (antes de cobrar créditos)
+    let clipPlan = null;
+    const clipCostTable = getClipCostTable(env);
+    const requestedClipSeconds = clampNum(body.duration, 4, 7, 5);
+    const totalVideoSeconds = resolveTotalVideoSeconds(body);
+    if (action === "submit_clip") {
+      clipPlan = chooseBudgetClipPlan(
+        resolveAllowedClipModel(body),
+        requestedClipSeconds,
+        totalVideoSeconds,
+        clipCostTable
+      );
+    }
 
     let creditCost = Object.prototype.hasOwnProperty.call(ACTION_CREDIT_COSTS, action)
       ? ACTION_CREDIT_COSTS[action]
       : 1;
     let actionDesc = ACTION_DESCRIPTIONS[action] || "Geração no estúdio";
 
-    if (action === "submit_clip") {
-      const baseClipCost = CLIP_MODEL_TIERS[resolvedClipModel] || 3;
-      const isExtended = isVeoClip ? requestedClipSeconds >= 8 : klingDurationStr === "10";
-      creditCost = isExtended ? baseClipCost * 2 : baseClipCost;
-      const tierLabel = isVeoLite ? "Veo 3.1 Lite 720p" : (isSeedanceClip ? "Seedance Lite 720p" : (isVeoClip ? "Veo 3.1 Fast" : (baseClipCost <= 3 ? "Econômico" : "Cinema Pro")));
-      actionDesc = `${ACTION_DESCRIPTIONS.submit_clip} (${tierLabel} ${effectiveClipSeconds}s)`;
+    if (action === "submit_clip" && clipPlan) {
+      creditCost = CLIP_MODEL_TIERS[clipPlan.model] || 3;
+      actionDesc = `${ACTION_DESCRIPTIONS.submit_clip} (${CLIP_MODEL_LABELS[clipPlan.model] || "Econômico"} ${clipPlan.clipSeconds}s)`;
     }
 
     let debit = { ok: true, newBalance: null };
@@ -990,15 +1356,13 @@ export async function onRequestPost(context) {
     let usedEndpoint = "";
     let promptMeta = null;
     let trilhaMeta = null;
+    let clipMeta = null;
 
     if (action === "submit_scene" || action === "generate_angle") {
       usedEndpoint = action === "generate_angle" ? DEFAULT_SCENE_MODEL_EDIT : resolvedSceneModel;
-      // TRAVA OBRIGATÓRIA 9:16 EM TODAS AS IMAGENS E ÂNGULOS 3D (PROIBIDO GERAR EM 1:1 OU OUTRO TAMANHO)
+      // TRAVA OBRIGATÓRIA 9:16 EM TODAS AS IMAGENS E ÂNGULOS 3D
       const outFmt = action === "generate_angle" ? "png" : "jpeg";
 
-      // Blindagem Global v32 na foto-base:
-      // 1) Cenas humanas (v28 preservada): lente 100% aberta e desobstruída de borda a borda
-      // 2) Cenas de produto (v29/v31): remove siglas literais (ex: R/L) e trava unidade principal isolada + margens seguras anti-corte no zoom
       const rawSceneRole = String(body.sceneRole || "").toLowerCase();
       const rawSceneCat = String(body.productCategory || body.categoriaForcada || body.categoria || "").toLowerCase();
       const isWatchScenePhoto =
@@ -1052,13 +1416,15 @@ export async function onRequestPost(context) {
         resolvedImageList.length >= 2 &&
         !isWatchScenePhoto &&
         !["beauty", "perfume", "audio", "women_fashion", "fashion", "sunglasses", "footwear", "vr"].includes(rawSceneCat);
+      const hasSoloLock = /SOLO (?:CENTERPIECE STAGE LOCK|PRODUCT HERO SHOT|HARDWARE HERO SHOT)/i.test(cleanedScenePrompt || "");
+
       if (isHumanScenePhoto && cleanedScenePrompt && !/unobstructed full-bleed camera lens/i.test(cleanedScenePrompt)) {
         const frontalTwoHandLock =
           isHandheldDualRefAfter && !/symmetrical/i.test(cleanedScenePrompt)
-            ? " Symmetrical straight-on frontal pose facing directly toward the camera after finishing the previous activity with all other equipment stored neatly in the softly blurred background far behind, left hand firmly supporting the left side of the single product from Reference Image 2 and right hand firmly supporting the right side of the exact same product centered at chest height."
+            ? " Symmetrical straight-on frontal pose facing the camera, other equipment stored neatly in the softly blurred background, left hand supporting the left side and right hand supporting the right side of the single product from Reference Image 2, centered at chest height, label facing the camera."
             : "";
-        finalScenePrompt = `${cleanedScenePrompt}${frontalTwoHandLock} Completely open unobstructed full-bleed camera lens view edge to edge across wide clear foreground air directly in front of the person.`;
-      } else if (isProductScenePhoto && cleanedScenePrompt && !isCleanV42Scene && !/SOLO CENTERPIECE STAGE LOCK/i.test(cleanedScenePrompt)) {
+        finalScenePrompt = `${cleanedScenePrompt}${frontalTwoHandLock} ${OPEN_LENS_TRACKING_CLAUSE}.`;
+      } else if (isProductScenePhoto && cleanedScenePrompt && !isCleanV42Scene && !hasSoloLock) {
         finalScenePrompt = isTechHardwareScenePhoto
           ? `${TECH_SCENE_SOLO_PREFIX} ${cleanedScenePrompt}`
           : `${PRODUCT_SCENE_SOLO_PREFIX} ${cleanedScenePrompt} ${PRODUCT_SCENE_CENTERPIECE_LOCK}`;
@@ -1147,305 +1513,89 @@ export async function onRequestPost(context) {
         });
       }
     } else if (action === "submit_clip") {
-      usedEndpoint = resolvedClipModel;
+      // 1) Costura: último frame do clipe anterior (explícito ou extraído) ou imagem enviada
+      const stitch = await resolveClipSourceImage(body, falKey, resolvedImageUrl);
+      if (!stitch.imageUrl) {
+        if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Imagem inicial ausente");
+        return jsonResponse({
+          error: "Envie a imagem da cena (ou o clipe anterior) para gerar o vídeo.",
+          refunded: creditCost > 0,
+        }, 400);
+      }
 
-      // Usa automaticamente o Banco de 1.218 Prompts (Veo 3.1 / Kling calibrado) quando ativado ou quando houver dados do produto
-      const deveUsarBanco =
-        body.usePromptDatabase === true ||
-        Boolean(body.nomeProduto || body.productName || body.modeloPreferido || body.conversionModel) ||
-        !promptText;
-
-      const rawCutMotion = String(body.motionPrompt || body.prompt || "").trim();
-      const hasMultiCutChoreo =
-        rawCutMotion.length > 35 &&
-        (Boolean(body.sceneRole) ||
-          Number.isInteger(body.cutIndex) ||
-          /continuous|realistic|lifestyle|fpv|orbit|crash-zoom|whip-pan|top-down|180/i.test(rawCutMotion));
-
-      // Reforço universal 100% AFIRMATIVO (v32 GLOBAL • Todos os 13 nichos e 10s/15s/20s/30s)
-      // Cenas humanas (person_action_1 e person_action_2): lente 100% desobstruída de borda a borda com tracking frontal direto e atuação viva.
-      // Cenas de produto: preservam integralmente a rotação orbital ampla 180° oposta aprovada (9,9/10).
-      const rawRoleLower = String(body.sceneRole || "").toLowerCase();
-      const rawCatLower = String(body.productCategory || body.categoriaForcada || body.categoria || "").toLowerCase();
-      const combinedDetectTxt = `${body.nomeProduto || ""} ${body.productName || ""} ${rawCutMotion}`;
-      const isWatchCategory =
-        rawCatLower === "watch" ||
-        rawRoleLower === "person_watch_check" ||
-        /\b(watch|relogio|relógio|cronografo|cronógrafo|smartwatch)\b/i.test(combinedDetectTxt);
-      const isWatchWearCheck = rawRoleLower === "person_watch_check" || rawRoleLower === "person_reaction";
-      const isPersonAfterRole = !isWatchWearCheck && rawRoleLower === "person_action_2";
-      const isPersonMirrorRole = !isWatchWearCheck && !isPersonAfterRole && rawRoleLower.startsWith("person_action");
-      const isGlobalHumanAction = isPersonMirrorRole || isPersonAfterRole;
-      const isSupplementCategory =
-        !isWatchCategory &&
-        (rawCatLower === "supplement" ||
-          /\b(whey|creatina|creatine|suplemento|supplement|pre.?treino|pre.?workout|glutamina|bcaa|termogenico|hipercalorico|albumina|fitness gym|park running)\b/i.test(combinedDetectTxt));
-      const isBeautyOrPerfume =
-        !isSupplementCategory &&
-        (rawCatLower === "beauty" ||
-          rawCatLower === "perfume" ||
-          /\b(serum|sérum|creme|hidratante|protetor|skincare|beauty|rosto|cheek|perfume|parfum|fragrancia|fragrância)\b/i.test(combinedDetectTxt));
-      const isBeautyPersonMirror = isPersonMirrorRole && (rawCatLower === "beauty" || /\b(serum|sérum|creme|hidratante|protetor|skincare|beauty|rosto|cheek)\b/i.test(combinedDetectTxt));
-      const isAudioCategory =
-        !isWatchCategory &&
-        !isBeautyOrPerfume &&
-        !isSupplementCategory &&
-        (rawCatLower === "audio" ||
-          /\b(fone|fones|earbud|earbuds|earhook|earphone|earphones|airpod|airpods|headphone|headphones|bluetooth|tws)\b/i.test(combinedDetectTxt));
-      const isTechHardwareCategory =
-        !isWatchCategory &&
-        !isBeautyOrPerfume &&
-        !isSupplementCategory &&
-        (isAudioCategory ||
-          rawCatLower === "tech" ||
-          rawCatLower === "vr" ||
-          /\b(mouse|teclado|carregador|powerbank|camera|câmera|microfone|caixa de som|speaker|gadget|eletronico|eletrônico|drone|console|headset|vr)\b/i.test(combinedDetectTxt));
-      const isBottleOrJarCategory =
-        !isWatchCategory &&
-        !isTechHardwareCategory &&
-        (isBeautyOrPerfume ||
-          isSupplementCategory ||
-          rawCatLower === "supplement" ||
-          /\b(whey|creatina|creatine|suplemento|vitamina|colageno|pote|frasco|garrafa|bottle|jar|serum|sérum|perfume|parfum|creme|shampoo|protetor|lata|tubo|bisnaga)\b/i.test(combinedDetectTxt));
-      const isLeftTiltRole = rawRoleLower === "product_kinetic_2" || rawRoleLower === "product_showcase";
-      const tiltBoostClause = isWatchCategory
-        ? (isLeftTiltRole
-            ? "poised at a sleek diagonal angle tilted toward the upper-left corner"
-            : "poised at a sleek diagonal angle tilted toward the upper-right corner")
-        : isBottleOrJarCategory
-          ? (isLeftTiltRole
-              ? "facing straight forward toward the camera with a subtle graceful lean toward the upper-left"
-              : "facing straight forward toward the camera with a subtle graceful lean toward the upper-right")
-          : (isLeftTiltRole
-              ? "angled diagonally toward the upper-left corner in a balanced mirror-opposite pose"
-              : "angled diagonally toward the upper-right corner in a dynamic flagship pose");
-      const wideOrbitArcClause = isBottleOrJarCategory
-        ? "remaining front-locked facing directly toward the camera with gentle weightless vertical floating and minimal subtle front-facing hover sway maintaining a steady straight-ahead orientation so the single intact top cap/lid, unified body height, single crisp front label and sharp readable front lettering stay 100% undistorted and legible from frame 1 through the final frame while the 3D camera parallax, gliding specular light reflections and living background atmosphere create full cinematic depth"
-        : (isLeftTiltRole
-            ? "executing a wide vigorous fluid slightly elevated front-lateral 3D orbital showcase sweep moving smoothly from the left three-quarter side profile across the commanding crystal-clear straight front view all the way to the opposite right three-quarter side profile so real profile change, interior displays and full front geometry shine clearly throughout"
-            : "executing a wide vigorous fluid slightly elevated front-lateral 3D orbital showcase sweep moving smoothly from the right three-quarter side profile across the commanding crystal-clear straight front view all the way to the opposite left three-quarter side profile so real profile change, interior displays and full front geometry shine clearly throughout");
-      const orbitBoostClause = isWatchCategory
-        ? "executing a fluid continuous 45-degree side-to-side 3D pendulum orbit showcasing sculpted side-to-side 3D depth"
-        : isTechHardwareCategory
-          ? `staying structurally solid and completely rigid in its exact original isolated centerpiece geometry compactly centered with wide empty margins on all four sides on a spotless empty plinth while an agile slightly elevated 3D cinema camera and showcase perspective sweep continuously ${wideOrbitArcClause} with crisp specular rim reflections gliding briskly along the sculpted matte-gloss casing and metallic edges`
-          : isBottleOrJarCategory
-            ? `${wideOrbitArcClause} while keeping the single product compactly centered at ~27% width with over one-third open empty margins on all four sides`
-            : `${wideOrbitArcClause} while keeping the product compactly centered at ~27% width with over one-third open empty margins on all four sides and every authentic front detail sharp and clearly visible throughout`;
-      const watchHollowClause = isWatchCategory
-        ? "with completely hollow open dark air visible right through the center of its closed metallic bracelet loop"
-        : isTechHardwareCategory
-          ? "keeping ONLY the single solitary main hardware centerpiece and every authentic detail already visible on frame 1 — exact original casing silhouette, smooth contours, exact untouched interior readout, subtle thin accent rings, metallic charging contacts, untouched clean matte-gloss exterior walls, smooth clean edges and true original colors — completely rigid, crisp, fixed and 100% locked to frame 1 on a completely bare spotless empty surrounding stage"
-          : isBottleOrJarCategory
-            ? "strictly preserving its one single intact top cap/lid in its exact original vibrant color, unified body height, exact proportions, plain matching-color side walls and single crisp authentic front label completely rigid and faithful to frame 1"
-            : "keeping the exact isolated product centerpiece from frame 1 compactly framed with wide clean margins, preserving its exact original silhouette, crisp authentic front details, exact proportions and true original colors completely faithful to frame 1";
-
-      // Reforço enxuto unificado v39 para Multi-Cortes não-relógio (100% afirmativo + pose frontal simétrica com ambas as mãos só no produto e expressão facial viva!)
-      const COMPACT_CLIP_GUARD = isPersonAfterRole
-        ? (isSupplementCategory
-            ? `Symmetrical straight-on frontal editorial portrait from frame 1 to the final frame: workout finished with all dumbbells stored away on racks softly blurred far behind, elbows rest comfortably by their ribs while left hand supports the left side and base and right hand supports the right side and base holding exclusively the single compact jar steady at chest height; natural real-time facial life shows gentle rhythmic breathing, a real eye blink, a subtle approving nod and a warm relaxed smile looking into the lens across ${OPEN_LENS_TRACKING_CLAUSE}. Silent 9:16 vertical footage.`
-            : isBeautyOrPerfume || isAudioCategory
-              ? `Maintain ${OPEN_LENS_TRACKING_CLAUSE} with steady consistent lighting and natural real-time human motion faithful to frame 1. Silent 9:16 vertical footage.`
-              : `Symmetrical straight-on frontal editorial portrait from frame 1 to the final frame: all other objects stored away softly blurred far behind, elbows rest comfortably by their ribs while left hand supports the left side and right hand supports the right side holding exclusively the single product steady at chest height; natural real-time facial life shows gentle rhythmic breathing, a real eye blink, a subtle approving nod and a warm relaxed smile looking into the lens across ${OPEN_LENS_TRACKING_CLAUSE}. Silent 9:16 vertical footage.`)
-        : isPersonMirrorRole
-          ? `Maintain ${OPEN_LENS_TRACKING_CLAUSE} with steady even lighting and continuous natural real-time athletic or lifestyle motion faithful to frame 1. Silent 9:16 vertical footage.`
-          : isBottleOrJarCategory
-            ? "Keep the single product compactly centered in the middle vertical third (~26% width) with wide empty headroom above its complete intact lid and clear side margins, facing directly toward the camera with gentle weightless vertical float while 3D camera parallax, gliding specular highlights and living background atmosphere deliver full cinematic motion; single intact original lid and crisp front label 100% rigid to frame 1. Silent 9:16 vertical footage."
-            : isTechHardwareCategory
-              ? "Keep ONLY the single isolated main hardware centerpiece rigid and locked to frame 1 with wide empty margins on a bare spotless dry plinth while the elevated 3D camera sweeps smoothly with crisp specular highlights. Silent 9:16 vertical footage."
-              : "Keep the single product compactly centered in the middle vertical third with wide open headroom above its top edge and clear side margins, 100% faithful to frame 1 with smooth 3D camera parallax and rich animated background atmosphere. Silent 9:16 vertical footage.";
-
-      const DYNAMIC_3D_MOTION_BOOST = isWatchWearCheck
-        ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same man, same medium waist-up framing, same outfit and same evening setting throughout: he walks briskly forward with natural shoulder movement and jacket sway, smoothly raising ONLY his left forearm to check the metallic watch worn cleanly and completely unobstructed on his left wrist with the watch tilted smoothly toward his own eyes (his right arm and right hand stay relaxed down at his right side swinging naturally with his stride so the sculpted rectangular watch case and metallic link bracelet stay evenly lit and crystal-clear in view while he glances down at it with a confident approving nod and subtle smile), agile cinema tracking camera gliding in a smooth curved arc alongside his stride while warm evening city lights and golden bokeh stream continuously behind. Silent vertical 9:16 commercial footage."
-        : isSupplementCategory && isPersonAfterRole
-          ? `Single unbroken continuous 9:16 symmetrical straight-on frontal commercial portrait maintaining the exact same Brazilian athlete, same athletic sportswear, and same post-workout fitness gym or sunlit park setting from frame 1: the workout is finished with all dumbbells and weights neatly stored away on racks softly blurred far behind, elbows rest comfortably by their ribs, and both hands — left hand firmly supporting the left side and base, right hand firmly supporting the right side and base — hold exclusively the single compact supplement jar steady at chest height facing straight toward the camera cleanly above the lower caption zone from the first frame to the last frame. Their face shows calm natural real-time life — gentle rhythmic breathing, a real eye blink, a subtle approving nod and a warm relaxed smile looking into the lens — while bright neutral-white front fill keeps the vibrant colored lid, proportions and crisp front label sharp and rigid as a smooth cinema camera glides gently closer maintaining ${OPEN_LENS_TRACKING_CLAUSE}. Silent vertical 9:16 commercial footage.`
-          : isSupplementCategory && isPersonMirrorRole
-            ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian athlete, same athletic workout clothes, and same modern fitness gym or sunlit outdoor running park setting throughout: lively natural real-time athletic motion performing controlled solid free-weight dumbbell curls or energetic outdoor park running stride with smooth body rhythm, natural head motion and focused determined expression in clean soft even lighting while an agile cinema tracking camera maintains a ${OPEN_LENS_TRACKING_CLAUSE} moving smoothly around the exercising athlete with modern gym racks or sunlit park trees softly out of focus far behind. Silent vertical 9:16 commercial footage.`
-            : isPersonAfterRole
-              ? (isBeautyOrPerfume
-                  ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian woman, same outfit and same bright sunlit luxury master suite setting throughout: posed in the opposite right-facing three-quarter profile turned gracefully toward the bright sunlit suite window, she smiles warmly with radiant confidence and gentle natural head movement revealing luminous hydrated even-toned glowing skin and joyful eyes, resting her clean graceful fingertips lightly near her collarbone while a cinema camera maintains a ${OPEN_LENS_TRACKING_CLAUSE} zooming slowly closer toward her glowing face with bright airy master-suite architecture softly out of focus far behind under clean soft even daylight. Silent vertical 9:16 commercial footage.`
-                  : isAudioCategory
-                    ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian person, same face, same hairstyle, same outfit, same shoulders-up portrait framing and same bright upscale architectural suite setting throughout: strolling smoothly forward in the opposite right-facing three-quarter profile with natural real walking stride, relaxed shoulder rhythm, natural head turn toward the sunlit window, authentic eye blink and warm joyful smile enjoying music, strictly preserving the exact first-frame compact true-to-life scale, solid dark matte-black finish, slim earhook curve, subtle thin accent ring and rigid unchanged silhouette of the worn earphone completely locked and crisp in every frame while a cinema camera maintains a ${OPEN_LENS_TRACKING_CLAUSE} alongside their stride with luminous bright architectural depth streaming softly out of focus far behind under clean soft even daylight. Silent vertical 9:16 commercial footage.`
-                    : `Single unbroken continuous 9:16 symmetrical straight-on frontal commercial portrait from frame 1 through the final frame maintaining the exact same Brazilian person, same face, same hairstyle, same outfit and same bright upscale architectural suite setting throughout: all other objects remain neatly stored away softly blurred far behind, elbows rest comfortably by their ribs, and both hands — left hand firmly supporting the left side of the product, right hand firmly supporting the right side of the exact same product — hold exclusively the single product comfortably steady at chest height and evenly front-lit at true real-world scale while their face shows vivid natural life with gentle breathing, authentic eye blink, a gentle approving head nod and a warm widening confident smile as a smooth cinema camera glides gently forward maintaining ${OPEN_LENS_TRACKING_CLAUSE}. Silent vertical 9:16 commercial footage.`)
-              : isBeautyPersonMirror
-                ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian woman, same medium-close framing, same clothing and same sunlit sophisticated bedroom mirror setting throughout: angled gracefully toward the illuminated bedroom vanity mirror on the left, she glides the clean fingertips of her right hand gently along her clean even-toned natural cheek showing a subtle crystal-clear colorless watery dewy glow while smiling naturally at her mirror reflection, keeping the exact product from the reference image held steady in the foreground in her left hand with its single authentic printed front label, sharp readable typography and original cap color razor-sharp and evenly lit toward the camera, while a cinema camera maintains a ${OPEN_LENS_TRACKING_CLAUSE} moving smoothly closer with warm bedroom architecture in soft f/2.0 optical depth far behind under clean soft even daylight. Silent vertical 9:16 commercial footage.`
-                : isPersonMirrorRole
-                  ? (isAudioCategory
-                      ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian person, same shoulders-up portrait framing, same clothing and same illuminated evening urban setting throughout: walking naturally forward with a lively real everyday stride, relaxed shoulder rhythm, subtle natural head turn, authentic eye blink and warm confident smile enjoying music while strictly preserving the exact first-frame compact true-to-life scale, solid dark matte-black finish, slim earhook curve, subtle thin accent ring and rigid unchanged silhouette of the worn earphone completely locked and crisp from frame 1 through the final frame, as a cinema camera maintains a ${OPEN_LENS_TRACKING_CLAUSE} alongside their stride while warm evening city lights and golden bokeh stream steadily far behind, steady consistent lighting. Silent vertical 9:16 commercial footage.`
-                      : isTechHardwareCategory
-                        ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same modern studio desk setting throughout: lively natural real-time human motion with subtle head and shoulder movement smoothly holding ONLY the main rigid electronic device unit from the reference image under clean soft even studio lighting so its exact original casing silhouette, display readout, buttons, surface textures and true colors stay completely rigid, razor-sharp and evenly lit in every frame, cinema camera maintaining a ${OPEN_LENS_TRACKING_CLAUSE} around face and shoulders while modern architectural background depth shifts fluidly far behind, steady consistent lighting. Silent vertical 9:16 commercial footage.`
-                        : isBottleOrJarCategory
-                          ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same background setting throughout: natural real-time human motion holding the exact product steadily facing forward toward the camera under clean soft even diffused lighting so its exact original cap color, single authentic printed front label, readable typography, textures and true colors stay razor-sharp and evenly lit in every frame, cinema camera maintaining a ${OPEN_LENS_TRACKING_CLAUSE} around face and shoulders while architectural background depth shimmers gently far behind, steady consistent lighting. Silent vertical 9:16 commercial footage.`
-                          : `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same background setting throughout: lively natural real-time human motion with natural stride, subtle head and shoulder movement presenting or wearing the exact product from the reference image under clean soft even diffused lighting so its exact original silhouette, authentic textures, crisp details and true colors stay completely rigid, true real-world scale, razor-sharp and evenly lit in every frame, cinema camera maintaining a ${OPEN_LENS_TRACKING_CLAUSE} around face and shoulders while architectural background depth shimmers gently far behind, steady consistent lighting. Silent vertical 9:16 commercial footage.`)
-                  : isTechHardwareCategory
-                    ? `Dynamic flagship 3D tech commercial motion from the very first frame through the final frame: kept tightly grouped and compactly centered around 36% of the frame width in the dead-center middle safe zone with wide generous completely bare empty margins on the left, right, top, and bottom edges on a completely bare spotless dry architectural studio plinth, the single solitary isolated main hardware centerpiece from frame 1 stays completely rigid and crisp ${tiltBoostClause} while ${orbitBoostClause} under clean soft even dry studio lighting with crisp metallic specular reflections gliding briskly along the sculpted edges, ${watchHollowClause}, as refined dry studio light beams and crisp atmospheric bokeh shimmer dynamically far behind. Silent vertical 9:16 commercial footage.`
-                    : `Vibrant dynamic 3D flagship commercial motion from the very first frame through the final frame: kept compactly centered at ~27% of the frame width in the middle safe zone with over one-third open empty margins on left, right, top and bottom, the single solitary standalone product from frame 1 floats weightlessly ${tiltBoostClause} while ${orbitBoostClause} under clean bright even front-and-rim studio lighting with smooth specular highlights gliding across its contours, ${watchHollowClause}, as a smooth steady 3D cinema camera glides gently forward with rich parallax and animated background atmosphere flowing cleanly far behind. Silent vertical 9:16 commercial footage.`;
-
-      const effectiveCutMotion = isGlobalHumanAction
-        ? sanitizeHumanLensMotionText(rawCutMotion)
-        : rawCutMotion;
-
-      let finalClipPrompt = isGlobalHumanAction
-        ? sanitizeHumanLensMotionText(promptText)
-        : promptText;
-      let finalNegativePrompt = mergeFallbackNegativePrompt(
-        body.negativePrompt || NEGATIVE_PROMPT_PADRAO
+      // 2) Prompt curto, 1 ação + 1 movimento de câmera, trava de continuidade
+      const ctx = detectClipContext(body, promptText);
+      const { prompt: clipPrompt, negative: clipNegative } = buildEconomicClipPrompt(
+        ctx,
+        body,
+        stitch.cutIndex,
+        stitch.isContinuation
       );
 
-      if (deveUsarBanco) {
-        const opcoes = extractProductSelectionParams(body, effectiveClipSeconds);
-        const selecao = selecionarMelhorPrompt(opcoes);
-        finalNegativePrompt = mergeFallbackNegativePrompt(
-          body.negativePrompt || selecao.negativePrompt
-        );
-        promptMeta = {
-          idPromptUsado: selecao.idPromptUsado,
-          assinaturaUnica: selecao.assinaturaUnica,
-          modoSelecao: selecao.modoSelecao,
-          categoriaDetectada: selecao.categoriaDetectada,
-          modeloId: selecao.modeloId,
-          modeloNome: selecao.modeloNome,
-          estiloVisual: selecao.estiloVisual,
-          duracaoCalibrada: selecao.duracaoCalibrada,
-          previewVideo: selecao.previewVideo,
-          trilhaRecomendada: selecao.trilhaRecomendada,
-        };
-
-        const isCleanV42Clip = String(body.promptMode || "").toLowerCase() === "clean_v42";
-        if (hasMultiCutChoreo) {
-          // v38: Relógio preserva 100% do fluxo aprovado; clean_v42 passa o prompt cirúrgico único (zero redundância no Veo 3.1 Lite!)
-          finalClipPrompt = isWatchCategory
-            ? `${effectiveCutMotion} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200)
-            : (isCleanV42Clip
-                ? effectiveCutMotion.slice(0, 1080)
-                : `${effectiveCutMotion} ${COMPACT_CLIP_GUARD}`.slice(0, 1250));
-        } else {
-          // Modo Clipe Único Veo 3.1 / Kling: usa roteiro completo de 4 cortes calibrado do banco + reforço 3D vivo
-          finalClipPrompt = `${selecao.promptFinal} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200);
-        }
-      } else {
-        const isCleanV42Clip = String(body.promptMode || "").toLowerCase() === "clean_v42";
-        finalClipPrompt = hasMultiCutChoreo && !isWatchCategory
-          ? (isCleanV42Clip
-              ? (effectiveCutMotion || finalClipPrompt || "High-impact 9:16 commercial product showcase.").slice(0, 1080)
-              : `${effectiveCutMotion || finalClipPrompt || "High-impact 9:16 commercial product showcase."} ${COMPACT_CLIP_GUARD}`.slice(0, 1250))
-          : `${finalClipPrompt || "High-impact 9:16 commercial product showcase."} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200);
+      // Metadados do banco (apenas para UI/trilha — o roteiro de 4 cortes NÃO é enviado ao modelo)
+      if (body.usePromptDatabase === true || body.nomeProduto || body.productName || body.modeloPreferido || body.conversionModel) {
+        try {
+          const selecao = selecionarMelhorPrompt(extractProductSelectionParams(body, clipPlan.clipSeconds));
+          promptMeta = {
+            idPromptUsado: selecao.idPromptUsado,
+            assinaturaUnica: selecao.assinaturaUnica,
+            modoSelecao: selecao.modoSelecao,
+            categoriaDetectada: selecao.categoriaDetectada,
+            modeloId: selecao.modeloId,
+            modeloNome: selecao.modeloNome,
+            estiloVisual: selecao.estiloVisual,
+            duracaoCalibrada: selecao.duracaoCalibrada,
+            previewVideo: selecao.previewVideo,
+            trilhaRecomendada: selecao.trilhaRecomendada,
+          };
+        } catch (_) {}
       }
 
-      // Garantia final v28/v36 nas cenas humanas: remove qualquer resquício de arco curvo de lente e qualquer comando de levantar mãos
-      if (isGlobalHumanAction) {
-        finalClipPrompt = sanitizeHumanLensMotionText(finalClipPrompt)
-          .replace(/,?\s*a\s+gentle\s+slight\s+upward\s+presentation\s+lift\s+of\s+both\s+hands\s+holding\s+the\s+container/gi, "")
-          .slice(0, isWatchCategory ? 2200 : 1250);
-      }
+      const seed = resolveClipSeed(body, user.id);
+      const payloadOpts = { prompt: clipPrompt, negative: clipNegative, imageUrl: stitch.imageUrl, seed, body };
 
-      // Blindagem universal v29/v30/v36 (Todos os 13 nichos não-relógio): remove siglas literais (ex: R/L) e gatilhos repetidos de bateria/LED frontal
-      if (!isWatchCategory) {
-        finalClipPrompt = sanitizeLiteralLetterMarkings(finalClipPrompt);
-        if (!isGlobalHumanAction) {
-          finalClipPrompt = sanitizeProductClipHardwareTriggers(finalClipPrompt);
-        }
-        finalClipPrompt = finalClipPrompt.slice(0, hasMultiCutChoreo ? 1250 : 2200);
-      }
+      usedEndpoint = clipPlan.model;
+      upstream = await falFetch(usedEndpoint, falKey, "POST", buildClipPayload(clipPlan, payloadOpts));
 
-      // Blindagem universal v27/v28/v29/v36 (Veo 3.1 Lite • Todos os 13 nichos não-relógio): remove números de graus literais para nunca imprimir texto/graus na embalagem
-      if (isVeoClip && !isWatchCategory) {
-        const degRepl = isBottleOrJarCategory ? "subtle front-facing" : "wide fluid front-lateral";
-        finalClipPrompt = finalClipPrompt
-          .replace(/\([^)]*(?:degree|degrees|°|o'clock)[^)]*\)/gi, "")
-          .replace(/\b[+-]?\d+(?:\s*(?:to|-|–)\s*\d+)?\s*(?:-?\s*degrees?|°)\b/gi, degRepl)
-          .replace(/\b(?:1|11)\s+o'clock\b/gi, "")
-          .replace(/\s{2,}/g, " ")
-          .trim()
-          .slice(0, hasMultiCutChoreo ? 1250 : 2200);
-      }
-
-      // Destrava o movimento 3D real no Kling (cfg_scale 0.38 por padrão em vez de 0.50 rígido, aceitando ajuste fino)
-      const rawCfg = Number(body.cfgScale ?? body.cfg_scale);
-      const klingCfgScale = Number.isFinite(rawCfg)
-        ? Math.min(0.65, Math.max(0.28, rawCfg))
-        : 0.38;
-
-      const inputPayload = isVeoClip
-        ? {
-            prompt: finalClipPrompt,
-            image_url: resolvedImageUrl,
-            aspect_ratio: "9:16",
-            duration: veoDurationStr,
-            generate_audio: false,
-            ...(isVeoLite ? { resolution: "720p" } : {}),
-          }
-        : isSeedanceClip
-          ? {
-              prompt: finalClipPrompt,
-              image_url: resolvedImageUrl,
-              aspect_ratio: "9:16",
-              resolution: "720p",
-              duration: "5",
-            }
-          : {
-              prompt: finalClipPrompt,
-              image_url: resolvedImageUrl,
-              duration: klingDurationStr,
-              aspect_ratio: "9:16",
-              cfg_scale: klingCfgScale,
-              generate_audio: false,
-              ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
-            };
-      upstream = await falFetch(usedEndpoint, falKey, "POST", inputPayload);
-
-      // Segurança anti-falha 1: se o Veo rejeitar a duração solicitada (400/422), tenta a outra duração válida no mesmo motor
-      if (isVeoClip && (!upstream || !upstream.ok) && (upstream?.status === 400 || upstream?.status === 422)) {
-        const altDur = veoDurationStr === "6s" ? "4s" : "6s";
-        upstream = await falFetch(usedEndpoint, falKey, "POST", { ...inputPayload, duration: altDur });
-      }
-
-      // Segurança anti-falha ESTRITAMENTE ECONÔMICA (Teto R$ 2,77): NUNCA faz upgrade secreto para motor caro!
-      const isEcoEngine =
-        isVeoLite ||
-        isSeedanceClip ||
-        usedEndpoint === "fal-ai/kling-video/v2.1/standard/image-to-video";
-      if (isEcoEngine && (!upstream || !upstream.ok)) {
-        const ecoFallbacks = [
-          "fal-ai/bytedance/seedance/v1/lite/image-to-video",
-          "fal-ai/kling-video/v2.1/standard/image-to-video",
-          "fal-ai/kling-video/v1.6/standard/image-to-video",
-          "fal-ai/wan-2.1/image-to-video",
-        ].filter((ep) => ep !== usedEndpoint);
-        for (const ecoEp of ecoFallbacks) {
-          const ecoPayload = ecoEp.includes("seedance")
-            ? {
-                prompt: finalClipPrompt,
-                image_url: resolvedImageUrl,
-                aspect_ratio: "9:16",
-                resolution: "720p",
-                duration: "5",
-              }
-            : ecoEp.includes("wan")
-              ? {
-                  prompt: finalClipPrompt,
-                  image_url: resolvedImageUrl,
-                  aspect_ratio: "9:16",
-                  ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
-                }
-              : {
-                  prompt: finalClipPrompt,
-                  image_url: resolvedImageUrl,
-                  duration: "5",
-                  aspect_ratio: "9:16",
-                  cfg_scale: klingCfgScale,
-                  generate_audio: false,
-                  ...(finalNegativePrompt ? { negative_prompt: finalNegativePrompt } : {}),
-                };
-          const ecoUp = await falFetch(ecoEp, falKey, "POST", ecoPayload);
-          if (ecoUp && ecoUp.ok) {
-            usedEndpoint = ecoEp;
-            upstream = ecoUp;
+      // 3) Fallback ESTRITAMENTE ECONÔMICO e dentro do teto (nunca sobe para motor caro)
+      if (!upstream || !upstream.ok) {
+        const originalModel = clipPlan.model;
+        for (const altModel of ECON_CLIP_CHAIN) {
+          if (altModel === originalModel) continue;
+          const altPlan = planBudgetClip(altModel, requestedClipSeconds, totalVideoSeconds, clipCostTable);
+          if (!altPlan.fits && !clipPlan.overBudget) continue;
+          if (clipPlan.overBudget && altPlan.totalClipsUsd > clipPlan.totalClipsUsd) continue;
+          const altUp = await falFetch(altModel, falKey, "POST", buildClipPayload(altPlan, payloadOpts));
+          if (altUp && altUp.ok) {
+            usedEndpoint = altModel;
+            upstream = altUp;
+            clipPlan = { ...altPlan, downgraded: true, overBudget: !altPlan.fits, fallbackFrom: originalModel };
             break;
           }
         }
       }
+
+      clipMeta = {
+        model: clipPlan.model,
+        label: CLIP_MODEL_LABELS[clipPlan.model] || clipPlan.model,
+        clipSeconds: clipPlan.clipSeconds,
+        frames: clipPlan.frames || null,
+        clipsNeeded: clipPlan.clipsNeeded,
+        totalVideoSeconds,
+        estPerClipUsd: clipPlan.perClipUsd,
+        estClipsTotalUsd: clipPlan.totalClipsUsd,
+        estClipsTotalBrl: Math.round(clipPlan.totalClipsUsd * USD_TO_BRL * 100) / 100,
+        videoBudgetBrl: Math.round(VIDEO_BUDGET_USD * USD_TO_BRL * 100) / 100,
+        downgraded: Boolean(clipPlan.downgraded),
+        overBudget: Boolean(clipPlan.overBudget),
+        ...(clipPlan.fallbackFrom ? { fallbackFrom: clipPlan.fallbackFrom } : {}),
+        stitchSource: stitch.source,
+        stitchFrameUrl: stitch.source === "last_frame_extracted" ? stitch.imageUrl : undefined,
+        cutIndex: stitch.cutIndex,
+        seed,
+        prompt: clipPrompt,
+      };
     } else if (action === "submit_music") {
-      // MODO HÍBRIDO (OPÇÃO IA EXCLUSIVA): Google Lyria 2 como motor principal de cinema + prompts pesados do banco
       const engIdx = Number(body.engineIndex || 0);
       const opcoes = extractProductSelectionParams(body, 6);
       const selecaoTrilha = selecionarMelhorTrilha({
@@ -1643,6 +1793,7 @@ export async function onRequestPost(context) {
       ...(directMedia.url ? { url: directMedia.url } : {}),
       ...(promptMeta ? { promptMeta } : {}),
       ...(trilhaMeta ? { trilhaMeta } : {}),
+      ...(clipMeta ? { clipMeta, clipSeconds: clipMeta.clipSeconds } : {}),
       ...(typeof debit.newBalance === "number" ? { credits: debit.newBalance } : {}),
       charged: creditCost,
     });
