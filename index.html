@@ -12560,7 +12560,399 @@
       else bindUX();
     })();
   </script>
-  <script src="./nexora-saas.js"></script>
+  <!-- =====================================================================
+     NEXORA COMPAT v44 — compatibilidade com o novo generate.js
+     + experiência de espera para vídeos de 15s/20s/30s
+     NÃO altera visual, login (Supabase) nem checkout.
+     ===================================================================== -->
+<style id="nxWaitV44Css">
+  .nx-wait-panel{width:100%;background:#080e1a;border:1px solid rgba(56,189,248,.35);border-radius:12px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:7px}
+  .nx-wait-phases{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .nx-wait-phase{font-size:10px;font-weight:800;color:#64748b;background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:5px 4px;text-align:center}
+  .nx-wait-phase.on{color:#7dd3fc;border-color:rgba(56,189,248,.55);background:rgba(56,189,248,.10)}
+  .nx-wait-phase.ok{color:#86efac;border-color:rgba(34,197,94,.5);background:rgba(34,197,94,.10)}
+  .nx-wait-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#cbd5e1;flex-wrap:wrap}
+  .nx-wait-tip{font-size:11px;color:#94a3b8;line-height:1.4}
+  .nx-wait-warn{font-size:11px;color:#fde047;font-weight:700;display:none}
+</style>
+<script>
+(function nexoraCompatV44() {
+  if (window.__NEXORA_COMPAT_V44__) return;
+  window.__NEXORA_COMPAT_V44__ = true;
+
+  const API_PATH = "/api/generate";
+  const DIRECT_PREFIX = "nexora-direct://";
+  const directJobs = new Map();
+  const kindByStatusUrl = new Map();
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const getTargetSec = () => Number(document.getElementById("minDuration")?.value || 10) || 10;
+
+  // ---------------------------------------------------------------------
+  // 1) NORMALIZAÇÃO DE RESPOSTAS (videoUrl / url / video.url / etc.)
+  // ---------------------------------------------------------------------
+  const dget = (o, path) => path.split(".").reduce((a, k) => (a == null ? undefined : a[k]), o);
+  function firstStr(o, paths) {
+    for (const p of paths) {
+      const v = dget(o, p);
+      if (typeof v === "string" && v.trim()) return v.trim();
+    }
+    return "";
+  }
+  const VIDEO_KEYS = ["videoUrl","video_url","finalVideoUrl","final_video_url","stitchedVideoUrl","stitchedUrl","video.url","output.video.url","result.video.url","data.video.url","response.video.url"];
+  const IMAGE_KEYS = ["imageUrl","image_url","image.url","images.0.url","output.images.0.url","result.images.0.url","data.images.0.url"];
+  const AUDIO_KEYS = ["audioUrl","audio_url","audio.url","audio_file.url","output.audio.url","result.audio.url","data.audio.url"];
+
+  function normStatus(s) {
+    const u = String(s || "").toUpperCase();
+    if (["COMPLETED","COMPLETE","SUCCEEDED","SUCCESS","DONE","OK","READY","FINISHED"].includes(u)) return "COMPLETED";
+    if (["FAILED","FAILURE","ERROR","CANCELLED","CANCELED"].includes(u)) return "FAILED";
+    if (["IN_QUEUE","QUEUED","PENDING","WAITING"].includes(u)) return "IN_QUEUE";
+    if (["IN_PROGRESS","PROCESSING","RUNNING","STARTED","STITCHING"].includes(u)) return "IN_PROGRESS";
+    return s;
+  }
+  function kindFromTask(t) {
+    t = String(t || "").toLowerCase();
+    if (/clip|video/.test(t)) return "video";
+    if (/scene|image|angle|remove_bg/.test(t)) return "image";
+    if (/tts|voice|music/.test(t)) return "audio";
+    return "";
+  }
+  function hasResult(o) {
+    return Boolean(o && (o.videoUrl || o.imageUrl || o.audioUrl ||
+      (Array.isArray(o.chunks) && o.chunks.length) || o.textOutput || o.customVoiceId));
+  }
+  function normalize(data, kind) {
+    if (!data || typeof data !== "object" || Array.isArray(data)) return data;
+    const out = { ...data };
+    if (!out.statusUrl) { const s = firstStr(data, ["status_url","statusURL","urls.status"]); if (s) out.statusUrl = s; }
+    if (!out.responseUrl) { const r = firstStr(data, ["response_url","responseURL","urls.response"]); if (r) out.responseUrl = r; }
+    if (out.status != null) out.status = normStatus(out.status);
+    if (out.error && typeof out.error === "object") {
+      out.error = out.error.message || out.error.detail || JSON.stringify(out.error).slice(0, 240);
+    }
+    const fill = (key, list, allowGeneric) => {
+      if (out[key]) return;
+      let v = firstStr(data, list);
+      if (!v && allowGeneric) v = firstStr(data, ["url","output.url","result.url"]);
+      if (v) out[key] = v;
+    };
+    fill("videoUrl", VIDEO_KEYS, kind === "video");
+    fill("imageUrl", IMAGE_KEYS, kind === "image");
+    fill("audioUrl", AUDIO_KEYS, kind === "audio");
+    if (out.status === "FAILED") {
+      const msg = String(out.error || firstStr(data, ["message","detail","error.message"]) || "erro da IA");
+      // Prefixo garante que o poll pare na hora (sem 6 retries inúteis)
+      out.error = /falha na gera/i.test(msg) ? msg : `Falha na geração: ${msg}`;
+    }
+    if (!out.status && hasResult(out)) out.status = "COMPLETED";
+    return out;
+  }
+  const jsonResponse = (obj, status = 200) =>
+    new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
+
+  const innerFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    const reqUrl = typeof input === "string" ? input : (input && input.url) || "";
+    const method = String((init && init.method) || (input && typeof input === "object" && input.method) || "GET").toUpperCase();
+    if (method !== "POST" || !reqUrl.includes(API_PATH) || !init || typeof init.body !== "string") {
+      return innerFetch(input, init);
+    }
+    let payload;
+    try { payload = JSON.parse(init.body); } catch { return innerFetch(input, init); }
+    const task = String(payload.task || payload.action || "").toLowerCase();
+    const isPoll = task === "poll" || task === "status" || task === "check_status";
+
+    // Resultado síncrono (vídeo devolvido direto, sem fila): responde o poll localmente
+    if (isPoll) {
+      const su = String(payload.statusUrl || payload.responseUrl || "");
+      if (su.startsWith(DIRECT_PREFIX)) {
+        const job = directJobs.get(su);
+        return job ? jsonResponse(job) : jsonResponse({ status: "FAILED", error: "Falha na geração: resultado local expirou." });
+      }
+    }
+
+    // Informa ao backend a duração final do vídeo (10/15/20/30) em cada clipe
+    if (task === "submit_clip" || task === "clip" || task === "generate_video") {
+      const sec = getTargetSec();
+      if (payload.targetDuration == null) payload.targetDuration = sec;
+      if (payload.totalDuration == null) payload.totalDuration = sec;
+      if (payload.clipDuration == null && payload.duration != null) payload.clipDuration = String(payload.duration);
+      init = { ...init, body: JSON.stringify(payload) };
+    }
+
+    const res = await innerFetch(input, init);
+    let data;
+    try { data = JSON.parse(await res.clone().text()); } catch { return res; }
+    const kind = isPoll ? (kindByStatusUrl.get(String(payload.statusUrl || "")) || "") : kindFromTask(task);
+    let out = normalize(data, kind);
+    if (!out || typeof out !== "object") return res;
+
+    if (!isPoll && res.ok && !out.statusUrl && hasResult(out)) {
+      const id = `${DIRECT_PREFIX}${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      out = { ...out, status: "COMPLETED", statusUrl: id, responseUrl: id };
+      directJobs.set(id, out);
+      if (directJobs.size > 80) directJobs.delete(directJobs.keys().next().value);
+    }
+    if (!isPoll && out.statusUrl) kindByStatusUrl.set(out.statusUrl, kind);
+    return jsonResponse(out, res.status);
+  };
+
+  // ---------------------------------------------------------------------
+  // 2) POLLING ADAPTATIVO (5 min em 10s → 9 min em 30s, com backoff)
+  // ---------------------------------------------------------------------
+  function pollBudgetMs() {
+    const s = getTargetSec();
+    return s >= 30 ? 540000 : s >= 20 ? 450000 : s >= 15 ? 360000 : 300000;
+  }
+  window.pollFalJob = async function (queued, onStateUpdate, outerSignal) {
+    if (queued && normStatus(queued.status) === "COMPLETED" && hasResult(queued)) return queued;
+    if (!queued || (!queued.statusUrl && !queued.responseUrl)) {
+      if (hasResult(queued)) return { ...queued, status: "COMPLETED" };
+      throw new Error("O servidor não devolveu statusUrl para acompanhar a geração.");
+    }
+    const t0 = Date.now();
+    const budget = pollBudgetMs();
+    let errs = 0, i = 0;
+    while (Date.now() - t0 < budget) {
+      if (outerSignal && outerSignal.aborted) throw new Error("ABORTED_RUN");
+      const secs = Math.round((Date.now() - t0) / 1000);
+      try {
+        const res = await callApi({ task: "poll", statusUrl: queued.statusUrl, responseUrl: queued.responseUrl }, 15000, outerSignal);
+        errs = 0;
+        const st = normStatus(res.status);
+        if (st === "COMPLETED") return res;
+        if (st === "FAILED") throw new Error(String(res.error || "Falha na geração fal.ai"));
+        if (onStateUpdate) {
+          const pos = typeof res.queuePosition === "number" ? ` #${res.queuePosition + 1}` : "";
+          onStateUpdate(st === "IN_QUEUE" ? `fila${pos} • ${secs}s` : `GPU • ${secs}s`);
+        }
+      } catch (err) {
+        if (err.message === "ABORTED_RUN") throw err;
+        if (err.status && err.status >= 400 && err.status < 500 && !err.transient) throw err;
+        if (/falha na gera/i.test(String(err.message || ""))) throw err;
+        errs++;
+        if (onStateUpdate) onStateUpdate(`instável, tentando de novo ${errs}/8`);
+        if (errs >= 8) throw new Error(`Instabilidade na fila fal.ai: ${err.message}`);
+      }
+      i++;
+      await wait(i < 15 ? 1000 : i < 60 ? 1600 : 2500);
+    }
+    throw new Error('A IA demorou além do limite. Os cortes prontos ficaram salvos — use "Retentar" (0 créditos nos prontos).');
+  };
+
+  // ---------------------------------------------------------------------
+  // 3) DOWNLOAD DE MP4 LONGO (timeout 60–90s + proxy + 3 tentativas)
+  // ---------------------------------------------------------------------
+  window.fetchMediaBlob = async function (url) {
+    const s = String(url || "");
+    if (s.startsWith("blob:") || s.startsWith("data:")) return await (await fetch(s)).blob();
+    const tmo = getTargetSec() >= 20 ? 90000 : 60000;
+    for (let a = 0; a < 3; a++) {
+      for (const u of [s, `/api/generate?proxyUrl=${encodeURIComponent(s)}`]) {
+        const c = new AbortController();
+        const t = setTimeout(() => c.abort(), tmo);
+        try {
+          const r = await fetch(u, u === s ? { mode: "cors", signal: c.signal } : { signal: c.signal });
+          if (r.ok) { const b = await r.blob(); if (b.size > 0) return b; }
+        } catch {} finally { clearTimeout(t); }
+      }
+      await wait(800 * (a + 1));
+    }
+    throw new Error("Falha ao baixar mídia da fal.ai.");
+  };
+
+  // ---------------------------------------------------------------------
+  // 4) EXPERIÊNCIA DE ESPERA (fases, ETA, aviso de aba, título, wake lock)
+  // ---------------------------------------------------------------------
+  const ETA = { 10: "2–3 min", 15: "3–5 min", 20: "4–6 min", 30: "5–8 min" };
+  const TIPS = [
+    "💡 Os clipes são gerados em paralelo (máx. 2 por vez) para não estourar a fila da fal.ai.",
+    "💡 Cortes prontos ficam salvos: se algo falhar, você retenta só o que faltou com 0 créditos.",
+    "💡 Mantenha esta aba aberta e visível — em segundo plano o navegador desacelera a montagem.",
+    "💡 A trilha e a narração são geradas ao mesmo tempo que os clipes, sem tempo extra.",
+    "💡 Vídeos de 20s e 30s reaproveitam os clipes com janelas diferentes, sem custo extra de GPU."
+  ];
+  const originalTitle = document.title;
+  let busy = false, busyStart = 0, wentHidden = false, wakeLock = null, uxTimer = null;
+
+  const isVideoMode = () => { try { return activeMode === "video"; } catch { return true; } };
+  const isVideoPipelineOnStage = () =>
+    Boolean(document.getElementById("pipeBar") || document.getElementById("renderProgressFill"));
+
+  async function lockScreen() {
+    try {
+      if ("wakeLock" in navigator && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener?.("release", () => { wakeLock = null; });
+      }
+    } catch {}
+  }
+  function unlockScreen() { try { wakeLock?.release(); } catch {} wakeLock = null; }
+
+  function readProgress() {
+    const r = document.getElementById("renderProgressFill");
+    if (r) return { phase: 4, pct: parseFloat(r.style.width) || 0 };
+    const b = document.getElementById("pipeBar");
+    if (b) {
+      const log = document.getElementById("pipeLog")?.textContent || "";
+      const p1 = /foto 4K|aguardando fila|rosto da Cena/i.test(log);
+      const p2 = /3D GPU|3D: |3D \(r|aguardando vaga/i.test(log);
+      return { phase: p1 ? 1 : p2 ? 2 : 3, pct: parseFloat(b.style.width) || 0 };
+    }
+    return { phase: 1, pct: 0 };
+  }
+
+  function ensurePanel() {
+    const stageEl = document.getElementById("stage");
+    if (!stageEl) return null;
+    let p = document.getElementById("nxWaitPanelV44");
+    if (p && p.parentNode === stageEl) return p;
+    p = document.createElement("div");
+    p.id = "nxWaitPanelV44";
+    p.className = "nx-wait-panel";
+    p.innerHTML = `
+      <div class="nx-wait-phases">
+        <div class="nx-wait-phase" data-ph="1">1 • Cenas 4K</div>
+        <div class="nx-wait-phase" data-ph="2">2 • Clipes 3D</div>
+        <div class="nx-wait-phase" data-ph="3">3 • Trilha &amp; Voz</div>
+        <div class="nx-wait-phase" data-ph="4">4 • Montagem MP4</div>
+      </div>
+      <div class="nx-wait-meta"><span id="nxWaitElapsed">⏱️ 00:00</span><span id="nxWaitEta"></span></div>
+      <div class="nx-wait-warn" id="nxWaitWarn">⚠️ Você saiu desta aba: a montagem fica mais lenta em segundo plano. Volte para acelerar.</div>
+      <div class="nx-wait-tip" id="nxWaitTip"></div>`;
+    stageEl.insertAdjacentElement("afterbegin", p);
+    return p;
+  }
+
+  function tickUX() {
+    if (!busy || !isVideoMode() || !isVideoPipelineOnStage()) return;
+    lockScreen();
+    const panel = ensurePanel();
+    const { phase, pct } = readProgress();
+    const overall = phase < 4 ? pct * 0.85 : 85 + pct * 0.15;
+    document.title = `(${Math.min(99, Math.round(overall))}%) Gerando vídeo… — NEXORA.AI`;
+    if (!panel) return;
+    panel.querySelectorAll(".nx-wait-phase").forEach((el) => {
+      const ph = Number(el.dataset.ph);
+      el.classList.toggle("ok", ph < phase);
+      el.classList.toggle("on", ph === phase);
+    });
+    const el = Math.round((Date.now() - busyStart) / 1000);
+    const mm = String(Math.floor(el / 60)).padStart(2, "0");
+    const ss = String(el % 60).padStart(2, "0");
+    const sec = getTargetSec();
+    const elE = document.getElementById("nxWaitElapsed");
+    if (elE) elE.textContent = `⏱️ ${mm}:${ss} decorridos`;
+    const etaE = document.getElementById("nxWaitEta");
+    if (etaE) etaE.textContent = `Previsão p/ ${sec}s: ${ETA[sec] || "3–6 min"}`;
+    const tipE = document.getElementById("nxWaitTip");
+    if (tipE) tipE.textContent = TIPS[Math.floor(el / 7) % TIPS.length];
+    const warnE = document.getElementById("nxWaitWarn");
+    if (warnE) warnE.style.display = wentHidden ? "block" : "none";
+  }
+
+  function onBusyEnd() {
+    clearInterval(uxTimer); uxTimer = null;
+    unlockScreen();
+    document.getElementById("nxWaitPanelV44")?.remove();
+    const ok = Boolean(document.getElementById("outPlayer"));
+    if (ok) {
+      document.title = "✅ Vídeo pronto! — NEXORA.AI";
+      setTimeout(() => { if (!busy) document.title = originalTitle; }, 8000);
+      if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+        try { new Notification("NEXORA.AI", { body: "Seu vídeo está pronto para baixar! 🎬" }); } catch {}
+      }
+      if (window.innerWidth <= 1080) {
+        document.getElementById("stage")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    } else {
+      document.title = originalTitle;
+    }
+  }
+
+  const origSetDisabled = window.setAllButtonsDisabled;
+  if (typeof origSetDisabled === "function") {
+    window.setAllButtonsDisabled = function (disabled) {
+      origSetDisabled(disabled);
+      if (disabled && !busy) {
+        busy = true; busyStart = Date.now(); wentHidden = false;
+        clearInterval(uxTimer);
+        uxTimer = setInterval(tickUX, 1000);
+        setTimeout(tickUX, 50);
+      } else if (!disabled && busy) {
+        busy = false;
+        onBusyEnd();
+      }
+    };
+  }
+
+  const stageEl = document.getElementById("stage");
+  if (stageEl) {
+    new MutationObserver(() => {
+      if (busy && isVideoMode() && isVideoPipelineOnStage() && !document.getElementById("nxWaitPanelV44")) tickUX();
+    }).observe(stageEl, { childList: true });
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!busy) return;
+    if (document.hidden) wentHidden = true; else lockScreen();
+  });
+  window.addEventListener("beforeunload", (e) => {
+    if (!busy) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+  // Pede permissão de notificação no clique (gesto do usuário) só p/ vídeos longos
+  ["btnBuild", "btnBuildMirror", "btnDockBuild"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("click", () => {
+      try {
+        if (getTargetSec() >= 15 && "Notification" in window && Notification.permission === "default") {
+          Notification.requestPermission().catch(() => {});
+        }
+      } catch {}
+    });
+  });
+
+  // ---------------------------------------------------------------------
+  // 5) RÓTULOS DE CORTES SINCRONIZADOS COM O MOTOR REAL
+  // ---------------------------------------------------------------------
+  function cutsFor(sec) {
+    try { return getCutCountForDuration(sec); } catch { return { 10: 5, 15: 6, 20: 8, 30: 8 }[sec] || 5; }
+  }
+  function syncCutLabels() {
+    document.querySelectorAll(".nx-dur-pill").forEach((p) => {
+      const span = p.querySelector("span");
+      if (!span) return;
+      const tail = span.textContent.split("•")[1];
+      const want = `${cutsFor(Number(p.dataset.dur))} cortes${tail ? " •" + tail : ""}`;
+      if (span.textContent !== want) span.textContent = want;
+    });
+  }
+  const qsDur = document.getElementById("nxQsDur");
+  if (qsDur) {
+    new MutationObserver(() => {
+      const sec = getTargetSec();
+      const want = `${sec}s (${cutsFor(sec)} cortes • 100% Vídeo Real)`;
+      if (qsDur.textContent !== want) qsDur.textContent = want;
+    }).observe(qsDur, { childList: true, characterData: true, subtree: true });
+  }
+  const dock = document.getElementById("btnDockBuild");
+  if (dock) {
+    new MutationObserver(() => {
+      if (!/Gerar Vídeo \(/.test(dock.textContent)) return;
+      const sec = getTargetSec();
+      const want = `🎬 Gerar Vídeo (${sec}s • ${cutsFor(sec)} cortes)`;
+      if (dock.textContent !== want) dock.textContent = want;
+    }).observe(dock, { childList: true, characterData: true, subtree: true });
+  }
+  ["minDuration", "inlineProductName", "productDetailHint"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("change", syncCutLabels);
+    document.getElementById(id)?.addEventListener("input", syncCutLabels);
+  });
+  syncCutLabels();
+  if (qsDur) qsDur.textContent = qsDur.textContent; // dispara a 1ª sincronização
+})();
+</script>
+<script src="./nexora-saas.js"></script>
   <script src="./nexora-cinema-ui.js?v=6"></script>
 </body>
 </html>
