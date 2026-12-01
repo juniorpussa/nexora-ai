@@ -34,23 +34,23 @@ const CLIP_MODEL_TIERS = {
 
 const DEFAULT_SCENE_MODEL_EDIT = "fal-ai/nano-banana/edit";
 const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
-// PADRÃO TETO R$ 2,77 (100% VÍDEO REAL • v30 GLOBAL): Veo 3.1 Lite 6s 720p mudo (US$ 0,18/clipe • fallback estritamente econômico)
+// PADRÃO TETO R$ 2,77 (100% VÍDEO REAL • v31 GLOBAL): Veo 3.1 Lite 6s 720p mudo (US$ 0,18/clipe • fallback estritamente econômico)
 const DEFAULT_CLIP_MODEL = "fal-ai/veo3.1/lite/image-to-video";
 
-// Blindagem Global v30 (apenas para fallbacks com negative_prompt)
+// Blindagem Global v31 (apenas para fallbacks com negative_prompt)
 const FALLBACK_LENS_NEGATIVE_GUARD =
-  "circular frame, vignette border, keyhole mask, foreground arch, mirror frame foreground, foreground obstruction, blurry edge mask, floating letters on LEDs, glowing text on case, scattered loose spare parts, cropped product edge, duplicate product, second object in background, extra case behind, invented battery bar icon, glowing front screen mutation";
+  "circular frame, vignette border, keyhole mask, foreground arch, mirror frame foreground, foreground obstruction, blurry edge mask, floating letters on LEDs, glowing text on case, scattered loose spare parts, extra loose accessories, spare ear tips, loose cables, wide crowded layout, cropped product edge, duplicate product, second object in background, extra case behind, invented battery bar icon, glowing front screen mutation";
 
 // Cláusula 100% AFIRMATIVA de lente desobstruída nas cenas humanas (todos os 13 nichos e 10s/15s/20s/30s)
 const OPEN_LENS_TRACKING_CLAUSE =
   "completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person, smooth steady direct tracking glide";
 
-// Cláusula 100% AFIRMATIVA de singularidade absoluta (zero produto duplicado no fundo) e margens seguras anti-corte (todos os 13 nichos e durações)
+// Cláusula 100% AFIRMATIVA (zero efeito Pink Elephant) de unidade principal isolada, singularidade absoluta e margens seguras 42% anti-corte no zoom (todos os 13 nichos e 10s/15s/20s/30s)
 const PRODUCT_SCENE_SOLO_PREFIX =
-  "SOLO PRODUCT STAGE LOCK: Strictly ONE solitary product centerpiece standing completely alone in the entire 9:16 frame (zero secondary items, zero background duplicates, zero extra cases), centered at ~48% frame width with wide bare empty margins on all four sides and completely uncluttered open background depth extending cleanly to every corner.";
+  "SOLO CENTERPIECE STAGE LOCK: Feature EXCLUSIVELY the single solitary primary assembled product unit standing completely alone in the dead center of the 9:16 vertical frame, tightly grouped and compactly scaled at ~42% of the frame width with wide generous completely bare empty margins (nearly one-third empty stage and open air on the left, right, top, and bottom edges) so every outer contour and tip stays comfortably inside the central zoom-safe zone, resting on a spotless completely bare smooth plinth with wide uncluttered empty studio depth extending cleanly to all four corners.";
 
 const PRODUCT_SCENE_CENTERPIECE_LOCK =
-  "CRITICAL COMPOSITION & CONSISTENCY: Display EXCLUSIVELY this single solitary primary product unit cleanly centered in the exact middle safe zone occupying approximately 48% of the frame width with wide generous completely bare empty margins on the left, right, top, and bottom edges (keeping every outer contour and tip comfortably inside the central safe area with ample breathing room for deep camera zoom), resting on a completely bare smooth empty stage surface with completely empty background depth behind.";
+  "CRITICAL COMPOSITION & CONSISTENCY: Display EXCLUSIVELY the single solitary main assembled primary product centerpiece in the exact same tight minimal unified setup across every product scene, compactly centered at ~42% of the frame width with wide generous completely bare empty margins on the left, right, top, and bottom edges (keeping every outer contour and tip comfortably inside the central safe area with ample breathing room for deep camera zoom), resting solely on a spotless completely bare smooth stage surface with completely clear uncluttered background depth behind.";
 
 const ACTION_CREDIT_COSTS = {
   get_options: 0,
@@ -151,7 +151,7 @@ function sanitizeLiteralLetterMarkings(text) {
     .trim();
 }
 
-// Blindagem Global v30 (Todos os 13 nichos não-relógio): evita repetição de "digital battery display" + "front micro LED"
+// Blindagem Global v30/v31 (Todos os 13 nichos não-relógio): evita repetição de "digital battery display" + "front micro LED"
 // que faz o Veo 3.1 Lite inventar um ícone branco gigante de bateria na frente exterior da carcaça.
 function sanitizeProductClipHardwareTriggers(text) {
   const src = String(text || "").trim();
@@ -167,6 +167,36 @@ function sanitizeProductClipHardwareTriggers(text) {
     )
     .replace(/\bdigital\s+battery\s+(?:display|readout)\s+numerals\b/gi, "existing display readout")
     .replace(/\bfront\s+micro\s+LED\s+(?:indicator\s+)?dots\b/gi, "untouched original exterior finish")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+// Blindagem Global v31 nas fotos de produto (todos os 13 nichos não-relógio e 10s/15s/20s/30s):
+// 1) Remove menções acidentais a acessórios avulsos (cabos, borrachinhas, ponteiras, manuais) vindas da auto-descrição da foto.
+// 2) No 2º cenário de produto (product_kinetic_2 / SCENE 3), padroniza a abertura para isolar exclusivamente a unidade principal
+//    em escala compacta (~42%) igual à Cena 1, evitando acessórios soltos e corte nas margens laterais durante o zoom 1.05x->1.46x.
+function sanitizeProductScenePrompt(text, isSecondProductScene = false) {
+  let out = String(text || "").trim();
+  if (!out) return "";
+
+  // Remove menções acidentais a acessórios avulsos soltos que possam vir da descrição automática do produto
+  out = out
+    .replace(
+      /(?:,\s*|\s+e\s+|\s+com\s+|\s+and\s+|\s+with\s+)(?:4\s+|quatro\s+|pares?\s+de\s+|extra\s+|spare\s+|loose\s+)?(?:borrachinhas?|ponteiras?(?:\s+de\s+silicone)?|ear\s*tips?|silicone\s+tips?|cabo(?:\s+de\s+carregamento|\s+usb(?:-c)?)?|usb(?:-c)?\s+cable|charging\s+cable|manual(?:\s+de\s+instrucoes)?|acessorios?\s+extras?|loose\s+accessories?)(?:\s+(?:extras?|avulsas?|soltas?|de\s+reposicao|usb(?:-c)?|de\s+carregamento))?/gi,
+      ""
+    )
+    .replace(/~(?:45|46|48|50)%\s*frame\s*(?:scale|width)/gi, "~42% frame width");
+
+  if (isSecondProductScene) {
+    out = out.replace(
+      /\bthe\s+exact\s+(?:"[^"]{2,220}"|product\s+from\s+the\s+reference\s+photo)(?:\s+showcasing\s+crisp\s+(?:(?!\b(?:positioned|resting|angled|photographed|suspended|floating|levitating|placed)\b)[^,.;]){2,90})?/i,
+      "ONLY the single solitary isolated main assembled primary product centerpiece from Reference Image 1 (cleanly isolated in the exact same tight minimal centerpiece grouping on a spotless bare empty plinth) "
+    );
+  }
+
+  return out
+    .replace(/\s+,/g, ",")
+    .replace(/,\s*,+/g, ",")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -943,7 +973,7 @@ export async function onRequestPost(context) {
       // TRAVA OBRIGATÓRIA 9:16 EM TODAS AS IMAGENS E ÂNGULOS 3D (PROIBIDO GERAR EM 1:1 OU OUTRO TAMANHO)
       const outFmt = action === "generate_angle" ? "png" : "jpeg";
 
-      // Blindagem Global v29 na foto-base:
+      // Blindagem Global v31 na foto-base:
       // 1) Cenas humanas (v28 preservada): lente 100% aberta e desobstruída de borda a borda
       // 2) Cenas de produto (v29): remove siglas literais (ex: R/L) e trava unidade principal isolada + margens seguras anti-corte no zoom
       const rawSceneRole = String(body.sceneRole || "").toLowerCase();
@@ -966,17 +996,27 @@ export async function onRequestPost(context) {
         !isWatchScenePhoto &&
         !isMacroScenePhoto;
 
-      const cleanedScenePrompt =
+      const isSecondProductScenePhoto =
+        isProductScenePhoto &&
+        (rawSceneRole === "product_kinetic_2" ||
+          rawSceneRole === "product_showcase" ||
+          /\bSCENE\s*3\b|SECOND\s+CINEMATIC/i.test(promptText));
+
+      let cleanedScenePrompt =
         !isWatchScenePhoto && promptText
           ? sanitizeLiteralLetterMarkings(promptText)
           : promptText;
+
+      if (isProductScenePhoto && cleanedScenePrompt) {
+        cleanedScenePrompt = sanitizeProductScenePrompt(cleanedScenePrompt, isSecondProductScenePhoto);
+      }
 
       let finalScenePrompt =
         cleanedScenePrompt || "Ultra-realistic 9:16 vertical commercial studio product photograph";
 
       if (isHumanScenePhoto && cleanedScenePrompt && !/unobstructed full-bleed camera lens/i.test(cleanedScenePrompt)) {
         finalScenePrompt = `${cleanedScenePrompt} Completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person.`;
-      } else if (isProductScenePhoto && cleanedScenePrompt && !/SOLO PRODUCT STAGE LOCK/i.test(cleanedScenePrompt)) {
+      } else if (isProductScenePhoto && cleanedScenePrompt && !/SOLO CENTERPIECE STAGE LOCK/i.test(cleanedScenePrompt)) {
         finalScenePrompt = `${PRODUCT_SCENE_SOLO_PREFIX} ${cleanedScenePrompt} ${PRODUCT_SCENE_CENTERPIECE_LOCK}`;
       }
 
@@ -1052,7 +1092,7 @@ export async function onRequestPost(context) {
           Number.isInteger(body.cutIndex) ||
           /continuous|realistic|lifestyle|fpv|orbit|crash-zoom|whip-pan|top-down|180/i.test(rawCutMotion));
 
-      // Reforço universal 100% AFIRMATIVO (v28 GLOBAL • Todos os 13 nichos e 10s/15s/20s/30s)
+      // Reforço universal 100% AFIRMATIVO (v31 GLOBAL • Todos os 13 nichos e 10s/15s/20s/30s)
       // Cenas humanas (person_action_1 e person_action_2): lente 100% desobstruída de borda a borda com tracking frontal direto e atuação viva.
       // Cenas de produto: preservam integralmente a rotação orbital ampla 180° oposta aprovada (9,9/10).
       const rawRoleLower = String(body.sceneRole || "").toLowerCase();
@@ -1128,8 +1168,8 @@ export async function onRequestPost(context) {
                       ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same background setting throughout: lively natural real-time human motion smoothly holding and gently turning the exact product from the reference image across a smooth controlled front-lateral arc under clean soft even diffused lighting so its exact original cap color, single authentic printed front label, readable typography, textures and true colors stay razor-sharp and evenly lit in every frame, cinema camera maintaining a ${OPEN_LENS_TRACKING_CLAUSE} around face and shoulders while architectural background depth shimmers gently far behind, steady consistent lighting. Silent vertical 9:16 commercial footage.`
                       : `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same background setting throughout: lively natural real-time human motion with natural stride, subtle head and shoulder movement presenting or wearing the exact product from the reference image under clean soft even diffused lighting so its exact original silhouette, authentic textures, crisp details and true colors stay completely rigid, true real-world scale, razor-sharp and evenly lit in every frame, cinema camera maintaining a ${OPEN_LENS_TRACKING_CLAUSE} around face and shoulders while architectural background depth shimmers gently far behind, steady consistent lighting. Silent vertical 9:16 commercial footage.`)
               : isTechHardwareCategory
-                ? `Dynamic flagship 3D tech commercial motion from the very first frame through the final frame: kept compactly framed around half the frame width in the dead-center middle safe zone with wide generous bare empty margins on the left, right, top, and bottom edges on a completely bare spotless dry architectural studio plinth, the exact isolated main hardware centerpiece from frame 1 stays completely rigid and crisp ${tiltBoostClause} while ${orbitBoostClause} under clean soft even dry studio lighting with crisp metallic specular reflections gliding briskly along the sculpted edges, ${watchHollowClause}, as refined dry studio light beams and crisp atmospheric bokeh shimmer dynamically far behind. Silent vertical 9:16 commercial footage.`
-                : `Vibrant dynamic 3D flagship commercial motion from the very first frame through the final frame: kept compactly centered around half the frame width in the middle safe zone with generous open headroom above its top edge, wide clean bare empty margins on both left and right sides, and clear space below, the exact standalone product from the reference image comes vividly alive hovering smoothly with lively floating momentum ${tiltBoostClause} while ${orbitBoostClause} under clean soft even studio lighting with gentle rim reflections gliding smoothly along the side edges, ${watchHollowClause}, as an agile 3D cinema camera performs an energetic curved orbit around it with consistent balanced lighting and richly animated ambient atmosphere flowing cleanly behind. Silent vertical 9:16 commercial footage.`;
+                ? `Dynamic flagship 3D tech commercial motion from the very first frame through the final frame: kept tightly grouped and compactly centered around 42% of the frame width in the dead-center middle safe zone with wide generous completely bare empty margins on the left, right, top, and bottom edges on a completely bare spotless dry architectural studio plinth, the single solitary isolated main hardware centerpiece from frame 1 stays completely rigid and crisp ${tiltBoostClause} while ${orbitBoostClause} under clean soft even dry studio lighting with crisp metallic specular reflections gliding briskly along the sculpted edges, ${watchHollowClause}, as refined dry studio light beams and crisp atmospheric bokeh shimmer dynamically far behind. Silent vertical 9:16 commercial footage.`
+                : `Vibrant dynamic 3D flagship commercial motion from the very first frame through the final frame: kept tightly compactly centered around 42% of the frame width in the dead-center middle safe zone with generous open headroom above its top edge, wide clean bare empty margins on both left and right sides, and clear space below, the single solitary standalone product from the reference image comes vividly alive hovering smoothly with lively floating momentum ${tiltBoostClause} while ${orbitBoostClause} under clean soft even studio lighting with gentle rim reflections gliding smoothly along the side edges, ${watchHollowClause}, as an agile 3D cinema camera performs an energetic curved orbit around it with consistent balanced lighting and richly animated ambient atmosphere flowing cleanly behind. Silent vertical 9:16 commercial footage.`;
 
       const effectiveCutMotion = isGlobalHumanAction
         ? sanitizeHumanLensMotionText(rawCutMotion)
