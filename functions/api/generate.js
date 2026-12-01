@@ -34,23 +34,23 @@ const CLIP_MODEL_TIERS = {
 
 const DEFAULT_SCENE_MODEL_EDIT = "fal-ai/nano-banana/edit";
 const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
-// PADRÃO TETO R$ 2,77 (100% VÍDEO REAL • v37 GLOBAL): Veo 3.1 Lite 720p mudo (fallback estritamente econômico)
+// PADRÃO TETO R$ 2,77 (100% VÍDEO REAL • v38 GLOBAL): Veo 3.1 Lite 720p mudo (fallback estritamente econômico)
 const DEFAULT_CLIP_MODEL = "fal-ai/veo3.1/lite/image-to-video";
 
-// Blindagem Global v37 (apenas para fallbacks com negative_prompt)
+// Blindagem Global v38 (apenas para fallbacks com negative_prompt)
 const FALLBACK_LENS_NEGATIVE_GUARD =
-  "circular frame, vignette border, keyhole mask, foreground arch, mirror frame foreground, foreground obstruction, blurry edge mask, floating letters on LEDs, glowing text on case, scattered loose spare parts, extra loose accessories, spare ear tips, loose cables, wide crowded layout, cropped product edge, oversized giant product, mirror reflection copy underneath, inverted duplicate underneath, duplicate product, second object in background, extra case behind, invented battery bar icon, glowing front screen mutation, duplicated front label on side, repeated brand logo on flank, double branding, double lid, stacked lids, two-tier jar, duplicated cap, extra lid layer, stretched container, darkened lid, black lid replacing colored lid, garbled side text, floating container away from hands, oversized bucket jar in hands, mutated lid color, white lid replacing colored lid, shrunk jar, cable machine, pulley cable, disappearing cable, loose floating handle, frozen statue person, stiff frozen face";
+  "circular frame, vignette border, keyhole mask, foreground arch, mirror frame foreground, foreground obstruction, blurry edge mask, floating letters on LEDs, glowing text on case, scattered loose spare parts, extra loose accessories, spare ear tips, loose cables, wide crowded layout, cropped product edge, oversized giant product, mirror reflection copy underneath, inverted duplicate underneath, duplicate product, second object in background, extra case behind, invented battery bar icon, glowing front screen mutation, duplicated front label on side, repeated brand logo on flank, double branding, double lid, stacked lids, two-tier jar, duplicated cap, extra lid layer, stretched container, darkened lid, black lid replacing colored lid, garbled side text, floating container away from hands, oversized bucket jar in hands, mutated lid color, white lid replacing colored lid, shrunk jar, cable machine, pulley cable, disappearing cable, loose floating handle, frozen statue person, stiff frozen face, raised fist, fist pump, letting go of bottle, releasing container, flat grey background, plain white cutout background, black floating ribbon, dark smoke ribbon";
 
 // Cláusula 100% AFIRMATIVA de lente desobstruída nas cenas humanas (todos os 13 nichos e 10s/15s/20s/30s)
 const OPEN_LENS_TRACKING_CLAUSE =
   "completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person, smooth steady direct tracking glide";
 
-// Cláusula 100% AFIRMATIVA (v37 GLOBAL • todos os 13 nichos e 10s/15s/20s/30s): plano amplo arquitetônico com piso/plinto visível no terço inferior + >30% de ar livre acima da tampa (nunca corta topo nem laterais!)
+// Cláusula 100% AFIRMATIVA (v38 GLOBAL • todos os 13 nichos e 10s/15s/20s/30s): composição arquitetônica cheia de borda a borda preservando a escala compacta da imagem de referência (zero "empty space" que gera fundo branco/cinza!)
 const PRODUCT_SCENE_SOLO_PREFIX =
-  "SOLO CENTERPIECE STAGE LOCK (WIDE PULLED-BACK ARCHITECTURAL 9:16 FRAMING): Photograph EXCLUSIVELY the single solitary primary assembled product unit from a far pulled-back wide studio camera distance so the entire product fits compactly inside ONLY the middle vertical third of the frame (~26% frame width, ~30% frame height), with at least one-third wide open empty studio headroom above the complete intact top cap/lid, wide empty space on left and right, and a distant matte non-reflective architectural studio floor and low plinth clearly visible in the bottom third.";
+  "SOLO CENTERPIECE STAGE LOCK (WIDE ARCHITECTURAL 9:16 FRAMING): Keep the single solitary product from Reference Image 1 at its exact compact centered scale in the middle safe zone with generous atmospheric scene depth above its intact top cap/lid, wide balanced scene margins on both left and right, and a distant matte architectural studio plinth and floor visible below, extending the full-bleed environment seamlessly to all four corners.";
 
 const PRODUCT_SCENE_CENTERPIECE_LOCK =
-  "COMPOSITION & FIDELITY LOCK: Keep ONLY the single solitary primary product small and centered in the middle vertical third (~26% frame width) with generous open empty headroom above the full intact vibrant colored top cap/lid, wide side margins, and a distant matte architectural floor clearly visible below, preserving exact original proportions, single crisp front label and plain matching side walls.";
+  "FIDELITY LOCK: Preserve the single product's exact original proportions, vibrant colored intact top cap/lid, single crisp front label and plain matching side walls inside a rich full-bleed edge-to-edge commercial environment.";
 
 const TECH_SCENE_SOLO_PREFIX =
   "SOLO CENTERPIECE STAGE LOCK (PULLED-BACK MEDIUM-WIDE 9:16 FRAMING): Feature EXCLUSIVELY the single solitary primary assembled hardware centerpiece photographed from a pulled-back medium-wide studio distance, centered cleanly in the middle safe zone at ~36% of the frame width with wide open empty margins on left, right, top and bottom above a spotless bare dry matte studio plinth.";
@@ -1046,9 +1046,10 @@ export async function onRequestPost(context) {
       let finalScenePrompt =
         cleanedScenePrompt || "Ultra-realistic 9:16 vertical commercial studio product photograph";
 
+      const isCleanV42Scene = String(body.promptMode || "").toLowerCase() === "clean_v42";
       if (isHumanScenePhoto && cleanedScenePrompt && !/unobstructed full-bleed camera lens/i.test(cleanedScenePrompt)) {
-        finalScenePrompt = `${cleanedScenePrompt} Completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person.`;
-      } else if (isProductScenePhoto && cleanedScenePrompt && !/SOLO CENTERPIECE STAGE LOCK/i.test(cleanedScenePrompt)) {
+        finalScenePrompt = `${cleanedScenePrompt} Completely open unobstructed full-bleed camera lens view edge to edge across wide clear foreground air directly in front of the person.`;
+      } else if (isProductScenePhoto && cleanedScenePrompt && !isCleanV42Scene && !/SOLO CENTERPIECE STAGE LOCK/i.test(cleanedScenePrompt)) {
         finalScenePrompt = isTechHardwareScenePhoto
           ? `${TECH_SCENE_SOLO_PREFIX} ${cleanedScenePrompt}`
           : `${PRODUCT_SCENE_SOLO_PREFIX} ${cleanedScenePrompt} ${PRODUCT_SCENE_CENTERPIECE_LOCK}`;
@@ -1229,13 +1230,13 @@ export async function onRequestPost(context) {
             ? "strictly preserving its one single intact top cap/lid in its exact original vibrant color, unified body height, exact proportions, plain matching-color side walls and single crisp authentic front label completely rigid and faithful to frame 1"
             : "keeping the exact isolated product centerpiece from frame 1 compactly framed with wide clean margins, preserving its exact original silhouette, crisp authentic front details, exact proportions and true original colors completely faithful to frame 1";
 
-      // Reforço enxuto unificado v37 para Multi-Cortes não-relógio (100% afirmativo + zero palavras de congelamento em cenas humanas!)
+      // Reforço enxuto unificado v38 para Multi-Cortes não-relógio (100% afirmativo + retrato editorial calmo sem gesto de punho e sem congelar!)
       const COMPACT_CLIP_GUARD = isPersonAfterRole
         ? (isSupplementCategory
-            ? `Real-time lively human expression from frame 1 to the final frame — visible chest breathing, authentic eye blink, gentle approving head nod, natural relaxed shoulder sway and a warm widening confident smile — while both hands continuously cradle and securely grip the lower sides and bottom base of the compact container steadily at chest height under bright front fill across ${OPEN_LENS_TRACKING_CLAUSE}. Silent 9:16 vertical footage.`
+            ? `Calm confident editorial portrait from frame 1 to the final frame: elbows rest comfortably by their ribs while both hands stay wrapped securely around the bottom base and lower sides of the compact jar holding it steady at chest height; natural real-time facial life shows gentle rhythmic breathing, a real eye blink, a subtle approving nod and a warm relaxed smile looking into the lens across ${OPEN_LENS_TRACKING_CLAUSE}. Silent 9:16 vertical footage.`
             : isBeautyOrPerfume || isAudioCategory
               ? `Maintain ${OPEN_LENS_TRACKING_CLAUSE} with steady consistent lighting and natural real-time human motion faithful to frame 1. Silent 9:16 vertical footage.`
-              : `Real-time lively human expression from frame 1 to the final frame — visible breathing, authentic eye blink, gentle approving head nod and a warm widening smile — while both hands continuously and securely support the product steadily in view across ${OPEN_LENS_TRACKING_CLAUSE}. Silent 9:16 vertical footage.`)
+              : `Calm confident editorial portrait from frame 1 to the final frame: elbows rest comfortably by their ribs while both hands stay wrapped securely around the product holding it steady in view; natural facial life shows gentle breathing, a real eye blink, a subtle approving nod and a warm relaxed smile looking into the lens across ${OPEN_LENS_TRACKING_CLAUSE}. Silent 9:16 vertical footage.`)
         : isPersonMirrorRole
           ? `Maintain ${OPEN_LENS_TRACKING_CLAUSE} with steady even lighting and continuous natural real-time athletic or lifestyle motion faithful to frame 1. Silent 9:16 vertical footage.`
           : isBottleOrJarCategory
@@ -1247,7 +1248,7 @@ export async function onRequestPost(context) {
       const DYNAMIC_3D_MOTION_BOOST = isWatchWearCheck
         ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same man, same medium waist-up framing, same outfit and same evening setting throughout: he walks briskly forward with natural shoulder movement and jacket sway, smoothly raising ONLY his left forearm to check the metallic watch worn cleanly and completely unobstructed on his left wrist with the watch tilted smoothly toward his own eyes (his right arm and right hand stay relaxed down at his right side swinging naturally with his stride so the sculpted rectangular watch case and metallic link bracelet stay evenly lit and crystal-clear in view while he glances down at it with a confident approving nod and subtle smile), agile cinema tracking camera gliding in a smooth curved arc alongside his stride while warm evening city lights and golden bokeh stream continuously behind. Silent vertical 9:16 commercial footage."
         : isSupplementCategory && isPersonAfterRole
-          ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian athlete, same athletic workout clothes, and same modern fitness gym or sunlit outdoor park setting throughout: the athlete comes vividly alive with real-time natural movement — visible rhythmic chest breathing, natural eye blink, a warm approving head nod, gentle relaxed shoulder sway and an authentic radiant widening smile celebrating the workout — while both hands continuously cradle and firmly hold the lower sides and bottom base of the compact palm-sized supplement container comfortably steady at upper-chest height facing straight toward the camera cleanly above the lower caption zone, illuminated by bright neutral-white front fill light keeping its single intact vibrant colored lid, original proportions and crisp readable front label 100% rigid as a smooth cinema camera glides gently forward maintaining ${OPEN_LENS_TRACKING_CLAUSE}. Silent vertical 9:16 commercial footage.`
+          ? `Single unbroken continuous 9:16 commercial portrait maintaining the exact same Brazilian athlete, same athletic sportswear, and same fitness gym or sunlit park setting from frame 1: with elbows resting comfortably by their ribs, both hands stay wrapped securely around the bottom base and lower sides of the compact supplement jar holding it steady at chest height facing straight toward the camera cleanly above the lower caption zone from the first frame to the last frame. Their face shows calm natural real-time life — gentle breathing, a real eye blink, a subtle approving nod and a warm relaxed smile looking into the lens — while bright neutral-white front fill keeps the vibrant colored lid, proportions and crisp front label sharp and rigid as a smooth cinema camera glides gently closer maintaining ${OPEN_LENS_TRACKING_CLAUSE}. Silent vertical 9:16 commercial footage.`
           : isSupplementCategory && isPersonMirrorRole
             ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian athlete, same athletic workout clothes, and same modern fitness gym or sunlit outdoor running park setting throughout: lively natural real-time athletic motion performing controlled solid free-weight dumbbell curls or energetic outdoor park running stride with smooth body rhythm, natural head motion and focused determined expression in clean soft even lighting while an agile cinema tracking camera maintains a ${OPEN_LENS_TRACKING_CLAUSE} moving smoothly around the exercising athlete with modern gym racks or sunlit park trees softly out of focus far behind. Silent vertical 9:16 commercial footage.`
             : isPersonAfterRole
@@ -1300,18 +1301,24 @@ export async function onRequestPost(context) {
           trilhaRecomendada: selecao.trilhaRecomendada,
         };
 
+        const isCleanV42Clip = String(body.promptMode || "").toLowerCase() === "clean_v42";
         if (hasMultiCutChoreo) {
-          // v36: Relógio preserva 100% do fluxo aprovado; demais nichos usam prompt enxuto e unificado (sem colar 1.000 chars duplicados no Veo 3.1 Lite!)
+          // v38: Relógio preserva 100% do fluxo aprovado; clean_v42 passa o prompt cirúrgico único (zero redundância no Veo 3.1 Lite!)
           finalClipPrompt = isWatchCategory
             ? `${effectiveCutMotion} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200)
-            : `${effectiveCutMotion} ${COMPACT_CLIP_GUARD}`.slice(0, 1250);
+            : (isCleanV42Clip
+                ? effectiveCutMotion.slice(0, 950)
+                : `${effectiveCutMotion} ${COMPACT_CLIP_GUARD}`.slice(0, 1250));
         } else {
           // Modo Clipe Único Veo 3.1 / Kling: usa roteiro completo de 4 cortes calibrado do banco + reforço 3D vivo
           finalClipPrompt = `${selecao.promptFinal} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200);
         }
       } else {
+        const isCleanV42Clip = String(body.promptMode || "").toLowerCase() === "clean_v42";
         finalClipPrompt = hasMultiCutChoreo && !isWatchCategory
-          ? `${effectiveCutMotion || finalClipPrompt || "High-impact 9:16 commercial product showcase."} ${COMPACT_CLIP_GUARD}`.slice(0, 1250)
+          ? (isCleanV42Clip
+              ? (effectiveCutMotion || finalClipPrompt || "High-impact 9:16 commercial product showcase.").slice(0, 950)
+              : `${effectiveCutMotion || finalClipPrompt || "High-impact 9:16 commercial product showcase."} ${COMPACT_CLIP_GUARD}`.slice(0, 1250))
           : `${finalClipPrompt || "High-impact 9:16 commercial product showcase."} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200);
       }
 
