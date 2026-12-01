@@ -958,7 +958,7 @@
             <path d="M27.5 16.5L34.5 22L27.5 27.5V16.5Z" fill="url(#nexoraGrad)" />
           </svg>
           <div class="brand-text">
-            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v40</span></div>
+            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v41</span></div>
             <div class="brand-sub">Estúdio Cinema IA para E-commerce &amp; TikTok Shop</div>
           </div>
         </div>
@@ -6507,6 +6507,17 @@
             <button type="button" id="btnRemixAudio" class="dl-btn remix">🎵 Trocar Trilha / Narração / Re-mixar (Zero custo GPU)</button>
             <button type="button" id="btnNewVideoSameProd" class="dl-btn" style="grid-column:span 2;background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.45);color:#86efac;">🔄 Criar Outro Vídeo deste Produto (Outro Cenário/Voz • 0 cr nos PNGs)</button>
           </div>
+          ${Array.isArray(session.actPlan) && session.actPlan.length > 0 ? `
+          <div style="margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.32);">
+            <div style="font-size:10.5px;font-weight:800;color:#7dd3fc;margin-bottom:6px;">⚡ Corrigir SÓ 1 cena sem refazer o vídeo inteiro (~35s • mantém os outros clipes, voz e trilha com 0 cr):</div>
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
+              ${session.actPlan.map((act, idx) => {
+                const r = String(act?.role || "");
+                const tag = r === "product_hero" ? "Produto 1" : (r === "person_action_1" ? "Pessoa 1" : (r === "product_kinetic_2" ? "Produto 2" : (r === "person_action_2" ? "Final Pessoa" : `Cena ${idx + 1}`)));
+                return `<button type="button" class="dl-btn btn-redo-one-clip" data-clip-idx="${idx}" style="font-size:11px;padding:7px 6px;background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.48);color:#fde047;">🔄 Refazer Clipe ${idx + 1} (${tag})</button>`;
+              }).join("")}
+            </div>
+          </div>` : ""}
           <div class="clip-list">
             ${session.mediaItems.map((m, idx) => `<a class="clip-chip" href="${m.url}" target="_blank" rel="noopener noreferrer" download="corte-${idx + 1}.${m.type === "video" ? "mp4" : "jpg"}">${m.type === "video" ? `3D #${idx + 1}` : `4K #${idx + 1}`}</a>`).join("")}
             ${aiMusicUrl ? `<a class="clip-chip" href="${aiMusicUrl}" target="_blank" rel="noopener noreferrer" download="trilha-${session.dna.id.toLowerCase()}.wav">🎵 Trilha</a>` : ""}
@@ -6528,6 +6539,12 @@
         outPlayer.muted = false; outPlayer.currentTime = 0; outPlayer.play().catch(() => {});
       });
       document.getElementById("btnRemixAudio")?.addEventListener("click", () => remixLastSession());
+      stage.querySelectorAll(".btn-redo-one-clip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cIdx = Number(btn.dataset.clipIdx);
+          if (Number.isInteger(cIdx) && cIdx >= 0) regenerateSingleClipInSession(cIdx);
+        });
+      });
       document.getElementById("btnNewVideoSameProd")?.addEventListener("click", () => {
         savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = "";
         updateInlineVoiceUI();
@@ -6673,6 +6690,38 @@
         if (audioCtx) { try { await audioCtx.close(); } catch {} }
         setAllButtonsDisabled(false);
       }
+    }
+
+    function regenerateSingleClipInSession(clipIdx) {
+      const s = lastMasterSession;
+      if (!s || !Array.isArray(s.actPlan) || clipIdx < 0 || clipIdx >= s.actPlan.length) return;
+      const kfCopy = Array.isArray(s.keyframeUrls) ? [...s.keyframeUrls] : new Array(s.actPlan.length).fill(null);
+      const rcCopy = Array.isArray(s.readyClipUrls) ? [...s.readyClipUrls] : new Array(s.actPlan.length).fill(null);
+      const blobCopy = Array.isArray(s.preloadedMediaBlobs) ? [...s.preloadedMediaBlobs] : new Array(s.actPlan.length).fill(null);
+      // Zera APENAS o clipe escolhido; todos os demais + trilha + voz + Whisper ficam salvos (0 créditos)!
+      kfCopy[clipIdx] = null;
+      rcCopy[clipIdx] = null;
+      blobCopy[clipIdx] = null;
+      if (typeof window.__NEXORA_NUDGE_BUNDLE_SLOT__ === "function") {
+        try { window.__NEXORA_NUDGE_BUNDLE_SLOT__(clipIdx, s.actPlan[clipIdx]?.role || ""); } catch {}
+      }
+      window.__NEXORA_PARTIAL_BUILD__ = {
+        useNow: true,
+        dna: s.dna,
+        actPlan: s.actPlan,
+        keyframeUrls: kfCopy,
+        readyClipUrls: rcCopy,
+        preloadedMediaBlobs: blobCopy,
+        aiMusicUrl: s.aiMusicUrl || null,
+        aiMusicEngine: s.aiMusicEngine || "",
+        preloadedMusicBuf: s.soundtrackBuf || s.preloadedMusicBuf || null,
+        aiVoiceUrl: s.aiVoiceUrl || null,
+        aiVoiceEngine: s.aiVoiceEngine || "",
+        preloadedVoiceBuf: s.voiceBuf || s.preloadedVoiceBuf || null,
+        parallelWhisperChunks: s.parallelWhisperChunks || (s.captionCfg ? s.captionCfg.whisperChunks : null) || savedWhisperChunks || null,
+        engineUsed: s.engineUsed || ""
+      };
+      btnBuild.click();
     }
 
     async function executeRemoveBackground() {
@@ -6961,7 +7010,7 @@
 
         stage.innerHTML = `
           <div class="timer-badge" id="slaTimerBadge">⏱️ Tempo: 00:00 / Limite ${fmtClock(limitSec)}</div>
-          <div class="status-msg"><strong>Diretor Nível 10 v38 • ${totalUnique} Cortes 3D (${dna.id})</strong><br/>${selectedVidModel.name} • Fila Blindada (máx. 2 + 3 retries)</div>
+          <div class="status-msg"><strong>Diretor Nível 10 v41 • ${totalUnique} Cortes 3D (${dna.id})</strong><br/>${selectedVidModel.name} • Fila Blindada (máx. 2 + 3 retries)</div>
           <div class="status-log" id="pipeLog"></div>
           <div class="progress-bar-wrap"><div class="progress-bar-fill" id="pipeBar" style="width:8%"></div></div>
           <div class="clip-list" id="liveReadyLinks"></div>
@@ -7404,7 +7453,7 @@
         lastMasterSession = {
           mediaItems,
           targetSec,
-          keyframeUrls,
+          keyframeUrls: [...keyframeUrls],
           actPlan,
           vidModel: selectedVidModel,
           dna,
@@ -7412,10 +7461,15 @@
           engineUsed,
           soundtrackBuf,
           voiceBuf,
+          preloadedMusicBuf: soundtrackBuf || preloadedMusicBuf || null,
+          preloadedVoiceBuf: voiceBuf || preloadedVoiceBuf || null,
+          preloadedMediaBlobs: [...preloadedMediaBlobs],
+          parallelWhisperChunks: buildWhisper || parallelWhisperChunks || null,
           captionCfg: buildCaptionCfg,
           aiMusicUrl,
           aiMusicEngine,
           aiVoiceUrl,
+          aiVoiceEngine,
           noteMsg,
           mKey,
           editMode: editStyle.value,
@@ -10069,49 +10123,49 @@
       const FITNESS_GYM_PARK_LOCATIONS = [
         {
           venueType: "gym",
-          actionScene: "inside a bright modern upscale fitness gym with matte-black squat racks, dumbbell weights and clean overhead lighting while actively performing controlled dumbbell arm and shoulder workout exercises",
-          afterScene: "inside the same bright modern upscale fitness gym with matte-black racks and clean soft daylight-balanced gym lighting after finishing the workout",
-          motion: "modern fitness gym equipment and clean overhead athletic lighting far behind"
+          actionScene: "inside a bright modern upscale fitness gym beside matte-black dumbbell racks and clean overhead lighting while holding two solid compact matte-black hexagonal free-weight dumbbells performing controlled biceps curls",
+          afterScene: "inside the same bright modern upscale fitness gym beside matte-black dumbbell racks under clean soft daylight-balanced gym lighting after finishing the workout",
+          motion: "modern fitness gym dumbbell racks and clean overhead athletic lighting far behind"
         },
         {
           venueType: "park",
-          actionScene: "along a sunlit lush green urban park running trail lined with trees and warm morning sunbeams while jogging and running forward with energetic athletic stride",
+          actionScene: "along a sunlit lush green urban park running trail lined with trees and warm morning sunbeams while jogging and running forward with energetic athletic stride and free swinging arms",
           afterScene: "along the same sunlit lush green urban park running trail with golden morning sunbeams filtering through trees after completing the run",
           motion: "sunlit green park trees and warm golden morning trail bokeh far behind"
         },
         {
           venueType: "gym",
-          actionScene: "inside a contemporary sunlit strength-and-conditioning fitness studio with kettlebells, weight benches and bright architectural windows while performing dynamic athletic workout exercises",
+          actionScene: "inside a contemporary sunlit strength-and-conditioning fitness studio beside weight benches and bright architectural windows while holding two solid compact matte-black free-weight dumbbells performing smooth shoulder presses",
           afterScene: "inside the same contemporary sunlit strength-and-conditioning fitness studio beside bright windows and workout benches post-training",
-          motion: "sunlit strength-and-conditioning gym studio and soft equipment bokeh far behind"
+          motion: "sunlit strength-and-conditioning gym studio and soft bench bokeh far behind"
         },
         {
           venueType: "park",
-          actionScene: "along a scenic sunlit lakeside park jogging path surrounded by vibrant green foliage and crisp afternoon sunlight while running energetically forward",
+          actionScene: "along a scenic sunlit lakeside park jogging path surrounded by vibrant green foliage and crisp afternoon sunlight while running energetically forward with free athletic running arms",
           afterScene: "along the same scenic sunlit lakeside park jogging path bathed in warm afternoon sunlight after finishing the run",
           motion: "sunlit lakeside park foliage and bright outdoor trail bokeh far behind"
         },
         {
           venueType: "gym",
-          actionScene: "inside a sleek functional training fitness club with dark athletic turf, free weights and clean diffused gym lighting while performing active athletic strength exercises",
-          afterScene: "inside the same sleek functional training fitness club with free weights and clean diffused gym lighting post-workout",
+          actionScene: "inside a sleek functional training fitness club on dark athletic turf beside solid free-weight racks under clean diffused gym lighting while holding two solid compact matte-black hexagonal dumbbells performing controlled arm curls",
+          afterScene: "inside the same sleek functional training fitness club beside solid free-weight racks under clean diffused gym lighting post-workout",
           motion: "functional training gym racks and clean diffused athletic lighting far behind"
         },
         {
           venueType: "park",
-          actionScene: "along a wide tree-lined botanical park running avenue bathed in warm late-afternoon golden sunlight while jogging with lively athletic form",
+          actionScene: "along a wide tree-lined botanical park running avenue bathed in warm late-afternoon golden sunlight while jogging forward with lively athletic form and free swinging arms",
           afterScene: "along the same wide tree-lined botanical park running avenue bathed in warm golden-hour sunlight after the run",
           motion: "warm golden-hour park trees and luminous outdoor bokeh far behind"
         },
         {
           venueType: "gym",
-          actionScene: "inside a clean bright modern athletic gym floor with cable machines, dumbbell racks and crisp even lighting while performing focused upper-body fitness exercises",
-          afterScene: "inside the same clean bright modern athletic gym floor with dumbbell racks and crisp even lighting after training",
-          motion: "modern athletic gym machines and clean soft studio lighting far behind"
+          actionScene: "inside a clean bright modern athletic gym floor beside solid dumbbell racks and clean mirrors under crisp even lighting while holding two solid compact matte-black free-weight dumbbells performing focused standing alternating curls",
+          afterScene: "inside the same clean bright modern athletic gym floor beside solid dumbbell racks under crisp even lighting after training",
+          motion: "modern athletic gym dumbbell racks and clean soft studio lighting far behind"
         },
         {
           venueType: "park",
-          actionScene: "along a sunlit eucalyptus-lined outdoor park fitness trail with crisp morning daylight and lush green bokeh while running actively forward",
+          actionScene: "along a sunlit eucalyptus-lined outdoor park fitness trail with crisp morning daylight and lush green bokeh while running actively forward with natural athletic running arms",
           afterScene: "along the same sunlit eucalyptus-lined outdoor park fitness trail in crisp morning daylight post-run",
           motion: "sunlit park greenery and crisp outdoor daylight bokeh far behind"
         }
@@ -10236,6 +10290,28 @@
       }
 
       window.__NEXORA_ROLL_UNIQUE_RUN__ = (runTag) => rollUniqueVisualBundle(runTag);
+      window.__NEXORA_NUDGE_BUNDLE_SLOT__ = (clipIdx, role) => {
+        const b = getActiveUniqueBundle();
+        if (!b) return;
+        b.createdAt = Date.now();
+        if (role === "product_kinetic_2" || clipIdx === 2) {
+          b.kineticIdx = (b.kineticIdx + 1) % 6;
+        } else if (role === "product_hero" || clipIdx === 0) {
+          b.heroIdx = (b.heroIdx + 1) % 6;
+        } else if (role === "product_showcase") {
+          b.showcaseIdx = (b.showcaseIdx + 1) % 6;
+        } else if (role === "person_action_1" || clipIdx === 1) {
+          const sameVenue = FITNESS_GYM_PARK_LOCATIONS
+            .map((v, i) => (v.venueType === b.sportVenue ? i : -1))
+            .filter((i) => i >= 0);
+          if (sameVenue.length > 1) {
+            const curPos = sameVenue.indexOf(b.locIdx);
+            b.locIdx = sameVenue[(curPos + 1) % sameVenue.length];
+          } else {
+            b.locIdx = (b.locIdx + 1) % 8;
+          }
+        }
+      };
 
       function getHeroWorldPool(nicheId, refItem, selectedModelBase, isWatchHero = false, cat = "") {
         if (isWatchHero) {
@@ -10412,15 +10488,16 @@
             { scene: `SCENE 3 — SECOND CINEMATIC DRY-STUDIO TECH WORLD (MIRROR-OPPOSITE ELEVATED FRONT-LEFT POSE IN KEYNOTE LOFT): ${refItem}${macroClause} positioned solidly ${diagLeftTech} on a spotless dry minimalist gunmetal display plinth with refined twilight architectural glass reflections far behind and balanced studio lighting, ${hwKitDetail}, upper-center safe zone.`, motionAtm: "refined twilight glass reflections and clean dry studio highlights far behind" }
           ];
         }
-        // Dark / Luxury / Universal / Perfume / Suplementos / Footwear / Sunglasses (v40: enquadramento aberto real ~27% com >1/3 de margem livre nas 4 bordas + piso fosco + tampa única fiel!)
-        const singleLidSceneLock = "strictly preserving its one single intact original vibrant colored top cap/lid, single unified body height, single unique front label panel centered cleanly on the front face and smooth clean plain matching-color side walls wrapping around both flanks strictly faithful to Reference Image 1";
+        // Dark / Luxury / Universal / Perfume / Suplementos / Footwear / Sunglasses (v41: plano amplo arquitetônico igual Cena 1 com piso/plinto distante no terço inferior + >30% de headroom livre acima da tampa + ~26% largura!)
+        const wideStageAnchor = "WIDE ARCHITECTURAL STUDIO CAMERA DISTANCE: photograph the entire product small and compact inside ONLY the middle vertical third of the 9:16 frame (~26% frame width, ~30% frame height) with at least one-third open empty headroom above the complete intact top cap/lid, wide empty space on left and right, and a distant matte architectural studio floor and low pedestal clearly visible in the bottom third";
+        const singleLidSceneLock = "strictly preserving its one single intact original vibrant colored top cap/lid, single unified body height, single unique front label panel centered cleanly on the front face and smooth clean plain matching-color side walls strictly faithful to Reference Image 1";
         return [
-          { scene: `PULLED-BACK MEDIUM-WIDE SCENE 3 — SECOND CINEMATIC WORLD ABOVE MATTE BASALT & GOLDEN EMBERS: ${refItem} LEVITATING CLEANLY CENTERED IN MID-AIR at ~27% frame width (over one-third open empty air on left, right, top and bottom margins around it), ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, suspended high above a matte non-reflective dark volcanic basalt stone stage with rising golden micro-embers, soft warm studio light beams and rich luxury bokeh far behind.`, motionAtm: "rising golden micro-embers, soft warm studio light beams and rich luxury bokeh far behind" },
-          { scene: `PULLED-BACK MEDIUM-WIDE SCENE 3 — SECOND CINEMATIC WORLD ABOVE MATTE VOLCANIC SLATE: ${refItem} LEVITATING CLEANLY CENTERED IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides), ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, suspended high above matte honed dark basalt stone with slow-motion luminous micro-sparks drifting upward and crisp golden-silver rim reflections far behind.`, motionAtm: "slow-motion luminous micro-sparks drifting upward and crisp golden-silver reflections far behind" },
-          { scene: `PULLED-BACK MEDIUM-WIDE SCENE 3 — SECOND CINEMATIC WORLD IN GOLDEN SILK SMOKE: ${refItem} LEVITATING CLEANLY CENTERED IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides), ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, suspended inside a velvet dark studio above a matte non-reflective slate stage with slow billowing golden-lit silk smoke ribbons curling gracefully far behind and bright even front-and-rim lighting.`, motionAtm: "slow billowing golden-lit silk smoke ribbons curling gracefully far behind" },
-          { scene: `PULLED-BACK MEDIUM-WIDE SCENE 3 — SECOND CINEMATIC WORLD WITH GOLD DUST & MATTE SLATE: ${refItem} LEVITATING CLEANLY CENTERED IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides), ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, suspended high above a matte honed charcoal architectural plinth with shimmering fine gold-dust motes drifting slowly through deep champagne-gold bokeh far behind.`, motionAtm: "shimmering fine gold-dust motes drifting through deep champagne-gold bokeh far behind" },
-          { scene: `PULLED-BACK MEDIUM-WIDE SCENE 3 — SECOND CINEMATIC WORLD ARCHITECTURAL GOD-RAYS: ${refItem} LEVITATING CLEANLY CENTERED IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides), ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, suspended high above a matte carved charcoal-slate monolith sliced by dramatic diagonal golden-white god-rays and delicate drifting studio embers far behind.`, motionAtm: "dramatic diagonal golden-white god-rays and delicate drifting studio embers far behind" },
-          { scene: `PULLED-BACK MEDIUM-WIDE SCENE 3 — SECOND CINEMATIC WORLD ABOVE MATTE GUNMETAL STAGE: ${refItem} LEVITATING CLEANLY CENTERED IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides), ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, suspended high above a matte brushed dark gunmetal architectural stage illuminated by warm golden light shafts, subtle rising mist and rich evening luxury bokeh far behind.`, motionAtm: "warm golden light shafts, subtle rising mist and rich luxury bokeh far behind" }
+          { scene: `Wide pulled-back vertical 9:16 architectural commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant matte dark volcanic basalt stone plinth and wide studio floor visible below, with rising golden micro-embers and warm diagonal gallery light shafts far behind.`, motionAtm: "rising golden micro-embers, warm diagonal gallery light shafts and rich architectural bokeh far behind" },
+          { scene: `Wide pulled-back vertical 9:16 dark-architecture commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant matte honed basalt architectural pedestal and studio floor visible below, with luminous micro-sparks drifting upward and crisp silver-gold architectural light beams far behind.`, motionAtm: "slow-motion luminous micro-sparks drifting upward and crisp silver-gold architectural light beams far behind" },
+          { scene: `Wide pulled-back vertical 9:16 monumental dark-gallery commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant wide matte black architectural slate pedestal and cavernous dark studio floor visible below, with tall stone columns, subtle warm golden-lit mist ribbons and bright even front-and-rim lighting far behind.`, motionAtm: "subtle warm golden-lit mist ribbons and architectural dark-gallery light shafts far behind" },
+          { scene: `Wide pulled-back vertical 9:16 Swiss-atelier commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant matte charcoal architectural plinth and wide studio floor visible below, with fine champagne-gold dust motes drifting slowly through pinpoint gallery spotlights far behind.`, motionAtm: "shimmering fine gold-dust motes drifting through deep champagne-gold gallery spotlights far behind" },
+          { scene: `Wide pulled-back vertical 9:16 brutalist-gallery commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant matte carved charcoal-slate monolith pedestal and wide studio floor visible below, sliced by dramatic diagonal golden-white architectural god-rays and delicate embers far behind.`, motionAtm: "dramatic diagonal golden-white god-rays and delicate drifting studio embers far behind" },
+          { scene: `Wide pulled-back vertical 9:16 flagship-showroom commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant matte brushed dark gunmetal architectural pedestal and wide floor visible below, illuminated by warm overhead showroom light shafts and rich evening luxury bokeh far behind.`, motionAtm: "warm overhead showroom light shafts and rich luxury bokeh far behind" }
         ];
       }
 
@@ -10477,7 +10554,9 @@
         }
 
         const mapV1 = {
-          supplement: `SCENE 2 — ATHLETIC WORKOUT / PARK RUNNING ACTION WITHOUT BOTTLE (MEDIUM-CLOSE DYNAMIC THREE-QUARTER FRAME): ${athleteHero} (wearing breathable athletic sportswear only, zero jacket, zero jeans) photographed ${sportLoc.actionScene}, completely focused on training with both hands empty and engaged in natural athletic workout or running motion (NO supplement jar, NO bottle, NO container held in hands during this action scene), energetic fit posture, natural confident athletic expression, clean soft even lighting and crystal-clear foreground air, photorealistic commercial fitness cinematography, natural human anatomy.`,
+          supplement: sportLoc.venueType === "gym"
+            ? `SCENE 2 — ATHLETIC DUMBBELL WORKOUT IN MODERN GYM (MEDIUM-CLOSE DYNAMIC THREE-QUARTER FRAME): ${athleteHero} wearing clean breathable athletic sportswear photographed ${sportLoc.actionScene}, completely focused on training with both hands firmly gripping one solid one-piece compact matte-black hexagonal free-weight dumbbell each in clean open gym air, energetic fit posture, natural confident athletic expression, clean soft even lighting and crystal-clear foreground air, photorealistic commercial fitness cinematography, natural five-finger hand anatomy.`
+            : `SCENE 2 — OUTDOOR PARK RUNNING ACTION (MEDIUM-CLOSE DYNAMIC THREE-QUARTER FRAME): ${athleteHero} wearing clean breathable athletic sportswear photographed ${sportLoc.actionScene}, completely focused on running with both hands open and swinging freely in natural athletic running stride through sunlit park air, energetic fit posture, natural confident athletic expression, clean soft even daylight and crystal-clear foreground air, photorealistic commercial fitness cinematography, natural human anatomy.`,
           women_fashion: `SCENE 2 — OUTDOOR WALKING EDITORIAL (MEDIUM-CLOSE LEFT-FACING THREE-QUARTER FRAME): ${femaleHero} walking naturally at a relaxed graceful pace along ${sunLoc.scene} wearing ${refItem}, arms moving naturally, calm confident gaze, flowing fabric drape and warm golden daylight, ${cleanHumanGuard}.`,
           toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE LEFT-FACING FRAME): Cheerful sunlit modern home setting with ${femaleHero} smiling naturally at a clear bright wooden table while one natural hand gently lifts and turns ${refItem} smoothly with clean bright depth far behind, ${cleanHumanGuard}.`,
           pet: `SCENE 2 — COZY SUNLIT HOME (MEDIUM-CLOSE LEFT-FACING FRAME): Warm sunlit home setting with ${femaleHero} smiling warmly while gently presenting ${refItem} in foreground with bright morning window light far behind, ${cleanHumanGuard}.`,
@@ -10550,7 +10629,7 @@
 
         if (role === "person_action_2") {
           if (cat === "supplement") {
-            return `${singleTakeLock} Post-workout commercial lifestyle film in balanced waist-up framing: both hands and all ten fingers remain completely still, locked and firmly braced on the lower sides and bottom base of the compact palm-sized supplement container from frame 1 through the final frame (both arms and hands stay completely stationary holding the container upright facing straight toward the camera cleanly above the lower caption area). Bright neutral-white front fill keeps its single intact vibrant colored lid, original proportions and crisp readable front label 100% rigid. Natural human life comes exclusively from gentle rhythmic chest breathing, a real natural eye blink, a warm confident smile and a smooth subtle forward camera glide with parallax while ${sportLoc.motion} glow softly behind under clean even lighting. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
+            return `${singleTakeLock} Lively real-time post-workout commercial portrait in balanced waist-up framing: from frame 1 the exact same Brazilian athlete comes vividly alive with real human energy — visible chest breathing, a real natural eye blink, a warm confident approving head nod, slight relaxed shoulder sway and an authentic radiant widening smile celebrating the workout results — while both hands continuously cradle and securely grip the lower sides and bottom base of the compact palm-sized supplement container comfortably steady at upper-chest height facing straight toward the camera cleanly above the lower caption area (all ten fingers maintaining solid continuous contact on the lower sides and base from frame 1 to the final frame). Bright neutral-white front fill keeps its single intact vibrant colored lid, original proportions and crisp readable front label 100% rigid while a smooth cinema camera glides gently forward with subtle parallax and ${sportLoc.motion} shimmer softly behind. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
           }
           const isBeautyOrPerf = cat === "beauty" || nicheId === "beleza" || nicheId === "perfumes";
           if (isBeautyOrPerf) {
@@ -10559,7 +10638,7 @@
           if (isAudioCat) {
             return `${singleTakeLock} Lively real-time lifestyle commercial film in the opposite right-facing three-quarter profile inside the bright upscale suite: strolling smoothly forward with natural stride, relaxed shoulder rhythm, natural eye blink and warm joyful smile enjoying music, preserving the exact compact matte-black sport earphone seated snugly on their visible ear completely rigid to frame 1 while a smooth cinema camera glides steadily alongside through crystal-clear open foreground air with ${afterSuiteLoc.motion} softly out of focus behind under even daylight. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
           }
-          return `${singleTakeLock} Real-time AFTER-result lifestyle commercial film in the opposite right-facing three-quarter profile inside the bright upscale setting: both hands and arms remain completely still and firmly supporting the product from frame 1 through the final frame keeping the product evenly front-lit, vibrant and 100% rigid at true scale, while natural life comes exclusively from gentle breathing, a real eye blink, a warm confident smile and a smooth gentle forward camera glide with subtle parallax while ${afterSuiteLoc.motion} softly shimmer far behind under even daylight. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
+          return `${singleTakeLock} Lively real-time AFTER-result lifestyle commercial portrait in the opposite right-facing three-quarter profile inside the bright upscale setting: from frame 1 the exact same Brazilian person comes vividly alive with visible breathing, a real eye blink, a warm approving head nod, gentle relaxed shoulder sway and an authentic widening confident smile while both hands continuously cradle and securely support the product comfortably steady and evenly front-lit at true scale (continuous solid hand contact from frame 1 to the final frame) as a smooth cinema camera glides gently forward with subtle parallax and ${afterSuiteLoc.motion} softly shimmer far behind under even daylight. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
         }
 
         if (role === "person_action_1" || role === "person_action") {
@@ -10580,7 +10659,10 @@
           };
           const chosen = walkMotionByCat[cat] || walkMotionByCat.universal;
           if (cat === "supplement") {
-            return `${singleTakeLock} Lively natural real-time athletic workout or outdoor park running commercial film maintaining the exact same Brazilian athlete, same breathable athletic workout clothes and same modern fitness gym or sunlit park setting from frame 1: active exercise or outdoor running stride with energetic body movement, natural head angle shifts and focused determined expression (both hands engaged in workout or running motion without holding any jar or bottle) while an agile cinema tracking camera maintains a completely open unobstructed full-bleed lens view edge to edge moving smoothly across varied angles with ${sportLoc.motion} under clean soft even lighting. Continuous lively 30fps athletic motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+            const actMove = sportLoc.venueType === "gym"
+              ? "performing smooth controlled alternating biceps curls holding the exact two solid one-piece matte-black hexagonal free-weight dumbbells from frame 1 with rhythmic athletic breathing, focused determined expression and natural torso posture"
+              : "running smoothly forward along the sunlit park trail with lively real athletic stride, natural free-swinging arms, rhythmic breathing and focused determined expression";
+            return `${singleTakeLock} Lively real-time athletic commercial film maintaining the exact same Brazilian athlete, same breathable athletic sportswear and same setting from frame 1: ${actMove}, while an agile cinema tracking camera glides smoothly through completely open unobstructed full-bleed foreground air with ${sportLoc.motion} softly out of focus behind under clean even lighting. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
           }
           if (isAudioCat) {
             return `${singleTakeLock} ${chosen} Maintain crisp clean open evening background space around their head and shoulders with steady even ambient light so the ear area stays 100% locked to frame 1. Continuous calm natural 30fps strolling motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
@@ -10696,7 +10778,10 @@
         if (sceneRole === "person_action_1" || sceneRole === "person_action" || sceneRole === "person_reaction") {
           const humanShot = getLifestyleScenePrompt(cat, prodDesc, 1);
           if (cat === "supplement") {
-            const suppActionLock = "ATHLETIC WORKOUT / PARK RUNNING ACTION FIDELITY: Show ONLY the Brazilian athlete wearing breathable athletic sportswear (zero jacket, zero jeans) actively exercising in a modern fitness gym or running in a sunlit park with both hands engaged in natural athletic workout or running form and NO supplement jar or bottle held in hands during this action scene, crystal-clear clean foreground air around face and shoulders under clean soft even lighting. Vertical 9:16 edge-to-edge full-bleed flagship fitness commercial photograph, sharp focus, authentic natural colors.";
+            const sLocNow = FITNESS_GYM_PARK_LOCATIONS[bundle.locIdx % FITNESS_GYM_PARK_LOCATIONS.length];
+            const suppActionLock = sLocNow.venueType === "gym"
+              ? "ATHLETIC GYM DUMBBELL FIDELITY: Show ONLY the Brazilian athlete wearing clean breathable athletic sportswear performing smooth free-weight exercises holding two solid one-piece matte-black hexagonal dumbbells inside an open bright modern gym with crystal-clear open foreground air around face and shoulders under clean soft even lighting. Vertical 9:16 edge-to-edge full-bleed flagship fitness commercial photograph, sharp focus, authentic natural colors."
+              : "ATHLETIC PARK RUNNING FIDELITY: Show ONLY the Brazilian athlete wearing clean breathable athletic sportswear running energetically forward along a sunlit green park trail with open free-swinging athletic arms and crystal-clear open foreground air around face and shoulders under clean soft daylight. Vertical 9:16 edge-to-edge full-bleed flagship fitness commercial photograph, sharp focus, authentic natural colors.";
             return `${humanShot} ${suppActionLock}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
           }
           const humanProductLock = isAudioScene
@@ -10725,8 +10810,8 @@
           ? (isWatchScene
               ? "Render the exact single watch SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~45% frame scale centered cleanly in the middle safe zone with generous open headroom above its top edge, clear open ambient space all around and beneath, and completely empty open air inside its closed metallic bracelet loop while preserving 100% exact original front details, colors and materials. "
               : isBottleScene
-                ? "Pulled-back medium-wide shot: render the exact single product SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~27% frame width centered cleanly in the middle safe zone with over one-third open empty studio margins on left, right, top and bottom, facing straight forward toward the camera with one single intact original vibrant colored top cap/lid, one single unified body height, exact original proportions, plain matching-color side walls, single unique crisp printed front label centered on the front face and bright even front lighting 100% faithful to Reference Image 1. "
-                : "Pulled-back medium-wide shot: render the exact single unified product centerpiece SUSPENDED WEIGHTLESSLY FLOATING IN MID-AIR at ~27% frame width from a clean front-three-quarter angle centered in the middle safe zone with over one-third open empty margins on left, right, top and bottom, keeping its exact silhouette, crisp front details, colors and materials 100% faithful to Reference Image 1. ")
+                ? "Wide pulled-back architectural studio framing: render ONLY the single product floating compactly in the middle vertical third (~26% frame width, ~30% frame height) with at least one-third open empty headroom above the complete intact vibrant colored top cap/lid, wide empty side margins, and a distant matte architectural floor and pedestal clearly visible in the bottom third, facing straight forward toward the camera with single unified body height, exact original proportions, plain matching-color side walls and single crisp readable front label 100% faithful to Reference Image 1. "
+                : "Wide pulled-back architectural studio framing: render ONLY the single unified product centerpiece floating compactly in the middle vertical third (~26% frame width, ~30% frame height) with at least one-third open empty headroom above its top edge, wide empty side margins, and a distant matte architectural studio floor clearly visible below, keeping its exact silhouette, crisp front details, colors and materials 100% faithful to Reference Image 1. ")
           : isTechHardwareScene
             ? (sceneRole === "product_kinetic_2"
                 ? "Photographed from a clearly distinct mirror-opposite slightly elevated front-left three-quarter architectural camera angle looking gently downward from the left side (mirror opposite of Scene 1, matching the exact same clean minimal hardware composition as Scene 1), position ONLY the isolated main hardware centerpiece solidly grounded at ~36% frame width compactly centered in the middle safe zone on a spotless completely empty 100% DRY architectural studio plinth with wide clean empty margins on left, right, top and bottom, keeping the open case, companion earphone, crisp bright legible white digital battery display numerals from Reference Image 1, front micro LED indicator dots, subtle thin accent rings, gold charging pins, interior R/L markings and true original colors unmistakably visible and 100% identical to Reference Image 1. "
