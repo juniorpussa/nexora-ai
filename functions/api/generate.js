@@ -34,20 +34,23 @@ const CLIP_MODEL_TIERS = {
 
 const DEFAULT_SCENE_MODEL_EDIT = "fal-ai/nano-banana/edit";
 const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
-// PADRÃO TETO R$ 2,77 (100% VÍDEO REAL • v29 GLOBAL): Veo 3.1 Lite 6s 720p mudo (US$ 0,18/clipe • fallback estritamente econômico)
+// PADRÃO TETO R$ 2,77 (100% VÍDEO REAL • v30 GLOBAL): Veo 3.1 Lite 6s 720p mudo (US$ 0,18/clipe • fallback estritamente econômico)
 const DEFAULT_CLIP_MODEL = "fal-ai/veo3.1/lite/image-to-video";
 
-// Blindagem Global v29 (apenas para fallbacks com negative_prompt)
+// Blindagem Global v30 (apenas para fallbacks com negative_prompt)
 const FALLBACK_LENS_NEGATIVE_GUARD =
-  "circular frame, vignette border, keyhole mask, foreground arch, mirror frame foreground, foreground obstruction, blurry edge mask, floating letters on LEDs, glowing text on case, scattered loose spare parts, cropped product edge";
+  "circular frame, vignette border, keyhole mask, foreground arch, mirror frame foreground, foreground obstruction, blurry edge mask, floating letters on LEDs, glowing text on case, scattered loose spare parts, cropped product edge, duplicate product, second object in background, extra case behind, invented battery bar icon, glowing front screen mutation";
 
 // Cláusula 100% AFIRMATIVA de lente desobstruída nas cenas humanas (todos os 13 nichos e 10s/15s/20s/30s)
 const OPEN_LENS_TRACKING_CLAUSE =
   "completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person, smooth steady direct tracking glide";
 
-// Cláusula 100% AFIRMATIVA de consistência da unidade principal e margens seguras anti-corte no zoom (todos os 13 nichos e durações)
+// Cláusula 100% AFIRMATIVA de singularidade absoluta (zero produto duplicado no fundo) e margens seguras anti-corte (todos os 13 nichos e durações)
+const PRODUCT_SCENE_SOLO_PREFIX =
+  "SOLO PRODUCT STAGE LOCK: Strictly ONE solitary product centerpiece standing completely alone in the entire 9:16 frame (zero secondary items, zero background duplicates, zero extra cases), centered at ~48% frame width with wide bare empty margins on all four sides and completely uncluttered open background depth extending cleanly to every corner.";
+
 const PRODUCT_SCENE_CENTERPIECE_LOCK =
-  "CRITICAL COMPOSITION & CONSISTENCY: Display EXCLUSIVELY the single main primary product unit cleanly centered in the exact middle safe zone occupying approximately 50% of the frame width with wide generous completely bare empty margins on the left, right, top, and bottom edges (keeping every outer contour and tip comfortably inside the central safe area with ample breathing room for deep camera zoom), resting on a completely bare smooth empty stage surface showing solely the main primary product centerpiece in the exact same unified minimal setup across every product scene.";
+  "CRITICAL COMPOSITION & CONSISTENCY: Display EXCLUSIVELY this single solitary primary product unit cleanly centered in the exact middle safe zone occupying approximately 48% of the frame width with wide generous completely bare empty margins on the left, right, top, and bottom edges (keeping every outer contour and tip comfortably inside the central safe area with ample breathing room for deep camera zoom), resting on a completely bare smooth empty stage surface with completely empty background depth behind.";
 
 const ACTION_CREDIT_COSTS = {
   get_options: 0,
@@ -133,16 +136,37 @@ function sanitizeHumanLensMotionText(text) {
     .trim();
 }
 
-// Blindagem Global v29: remove siglas/letras literais (ex: R/L markings) de prompts enviados ao Nano Banana e Veo 3.1 Lite
+// Blindagem Global v29/v30: remove siglas/letras literais (ex: R/L markings) de prompts enviados ao Nano Banana e Veo 3.1 Lite
 // para impedir que o modelo pinte texto/letras luminosas na carcaça ou LEDs frontais de qualquer produto.
 function sanitizeLiteralLetterMarkings(text) {
   const src = String(text || "").trim();
   if (!src) return "";
   return src
     .replace(/,?\s*(?:and\s+)?(?:interior\s+|internal\s+)?[RL]\s*\/\s*[RL](?:\s+(?:markings?|letters?|labels?|indicators?))?/gi, "")
+    .replace(/\bmatching\s+Scene\s+1(?:'s)?\s+exact\s+minimal\s+composition\s+with\b/gi, "with")
     .replace(/\s+,/g, ",")
     .replace(/,\s*,+/g, ",")
     .replace(/,\s*(?=[.)—–-])/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+// Blindagem Global v30 (Todos os 13 nichos não-relógio): evita repetição de "digital battery display" + "front micro LED"
+// que faz o Veo 3.1 Lite inventar um ícone branco gigante de bateria na frente exterior da carcaça.
+function sanitizeProductClipHardwareTriggers(text) {
+  const src = String(text || "").trim();
+  if (!src) return "";
+  return src
+    .replace(
+      /crisp\s+(?:bright\s+)?legible\s+fixed\s+white\s+digital\s+battery\s+display\s+numerals\s+from\s+frame\s+1,\s*front\s+micro\s+LED\s+dots/gi,
+      "exact existing interior readout and subtle exterior surface finish locked from frame 1"
+    )
+    .replace(
+      /crisp\s+legible\s+fixed\s+digital\s+battery\s+readout\s+numerals\s+from\s+frame\s+1,\s*authentic\s+front\s+micro\s+LED\s+dots/gi,
+      "exact existing display readout and authentic untouched exterior casing surface from frame 1"
+    )
+    .replace(/\bdigital\s+battery\s+(?:display|readout)\s+numerals\b/gi, "existing display readout")
+    .replace(/\bfront\s+micro\s+LED\s+(?:indicator\s+)?dots\b/gi, "untouched original exterior finish")
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -952,8 +976,8 @@ export async function onRequestPost(context) {
 
       if (isHumanScenePhoto && cleanedScenePrompt && !/unobstructed full-bleed camera lens/i.test(cleanedScenePrompt)) {
         finalScenePrompt = `${cleanedScenePrompt} Completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person.`;
-      } else if (isProductScenePhoto && cleanedScenePrompt && !/CRITICAL COMPOSITION & CONSISTENCY/i.test(cleanedScenePrompt)) {
-        finalScenePrompt = `${cleanedScenePrompt} ${PRODUCT_SCENE_CENTERPIECE_LOCK}`;
+      } else if (isProductScenePhoto && cleanedScenePrompt && !/SOLO PRODUCT STAGE LOCK/i.test(cleanedScenePrompt)) {
+        finalScenePrompt = `${PRODUCT_SCENE_SOLO_PREFIX} ${cleanedScenePrompt} ${PRODUCT_SCENE_CENTERPIECE_LOCK}`;
       }
 
       let inputPayload;
@@ -1081,7 +1105,7 @@ export async function onRequestPost(context) {
       const watchHollowClause = isWatchCategory
         ? "with completely hollow open dark air visible right through the center of its closed metallic bracelet loop"
         : isTechHardwareCategory
-          ? "keeping ONLY the exact isolated main hardware centerpiece and every authentic detail already visible on frame 1 — exact original casing silhouette, contours, crisp bright legible fixed white digital display numerals already visible on frame 1, subtle fixed front micro indicator dots, subtle thin accent rings, metallic charging contacts, authentic matte-gloss surfaces, smooth clean edges and true original colors — completely rigid, crisp, fixed and faithful to frame 1 on a completely bare spotless empty surrounding stage"
+          ? "keeping ONLY the single solitary main hardware centerpiece and every authentic detail already visible on frame 1 — exact original casing silhouette, smooth contours, exact untouched interior readout, subtle thin accent rings, metallic charging contacts, untouched clean matte-gloss exterior walls, smooth clean edges and true original colors — completely rigid, crisp, fixed and 100% locked to frame 1 on a completely bare spotless empty surrounding stage"
           : isBottleOrJarCategory
             ? "keeping the exact product from the reference image compactly framed with wide clean margins, preserving its exact original cap color and material opacity, clean unadorned original neck and body silhouette, single crisp authentic front label, sharp readable front typography, exact proportions and true original colors completely intact and faithful to the reference image"
             : "keeping the exact isolated product centerpiece from the reference image compactly framed with wide clean margins, preserving its exact original silhouette, crisp authentic front and top details, genuine displays, markings, labels, caps, surface textures, exact proportions and true original colors completely intact and faithful to the reference image";
@@ -1153,9 +1177,13 @@ export async function onRequestPost(context) {
         finalClipPrompt = sanitizeHumanLensMotionText(finalClipPrompt).slice(0, 2200);
       }
 
-      // Blindagem universal v29 (Todos os 13 nichos não-relógio): remove siglas literais (ex: R/L markings) de qualquer prompt vindo do frontend ou banco
+      // Blindagem universal v29/v30 (Todos os 13 nichos não-relógio): remove siglas literais (ex: R/L) e gatilhos repetidos de bateria/LED frontal
       if (!isWatchCategory) {
-        finalClipPrompt = sanitizeLiteralLetterMarkings(finalClipPrompt).slice(0, 2200);
+        finalClipPrompt = sanitizeLiteralLetterMarkings(finalClipPrompt);
+        if (!isGlobalHumanAction) {
+          finalClipPrompt = sanitizeProductClipHardwareTriggers(finalClipPrompt);
+        }
+        finalClipPrompt = finalClipPrompt.slice(0, 2200);
       }
 
       // Blindagem universal v27/v28/v29 (Veo 3.1 Lite • Todos os 13 nichos não-relógio): remove números de graus literais para nunca imprimir texto/graus na embalagem
