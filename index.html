@@ -958,7 +958,7 @@
             <path d="M27.5 16.5L34.5 22L27.5 27.5V16.5Z" fill="url(#nexoraGrad)" />
           </svg>
           <div class="brand-text">
-            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v35</span></div>
+            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v36</span></div>
             <div class="brand-sub">Estúdio Cinema IA para E-commerce &amp; TikTok Shop</div>
           </div>
         </div>
@@ -2250,6 +2250,11 @@
       return detectProductCategory(txt) === "watch";
     }
 
+    function isCurrentProductSupplement() {
+      const txt = `${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.trim();
+      return detectProductCategory(txt) === "supplement";
+    }
+
     function getCutCountForDuration(sec) {
       // MODO 100% VÍDEO REAL (TETO R$ 2,77): 10s = 5 cortes (4 clipes 4s) | 15s = 6 cortes | 20s/30s = 8 cortes
       if (sec <= 10) return isCurrentProductWatch() ? 4 : 5;
@@ -2274,6 +2279,7 @@
       const profile = getEffectiveDirectorProfile(m);
       const tpl = getActTemplates(m, profile);
       const isWatch = isCurrentProductWatch();
+      const isSupplement = isCurrentProductSupplement();
       const uniqueCount = getUniqueGpuClipsForDuration(targetSec);
       const isShortClip = isWatch ? (targetSec <= 12) : (targetSec <= 16);
       const durLbl = isShortClip ? "4s" : "6s";
@@ -2289,7 +2295,11 @@
         role: "person_action_1",
         isHuman: true,
         isMacro: false,
-        shortLabel: isWatch ? `Clipe 2 • Personagem Pulso (${durLbl})` : `Clipe 2 • Humana 1 Espelho (${durLbl})`
+        shortLabel: isWatch
+          ? `Clipe 2 • Personagem Pulso (${durLbl})`
+          : isSupplement
+            ? `Clipe 2 • Atleta Treino/Parque (${durLbl})`
+            : `Clipe 2 • Pessoa 1 Ação (${durLbl})`
       };
       const actKinetic2 = {
         ...seq[3],
@@ -2312,7 +2322,9 @@
             role: "person_action_2",
             isHuman: true,
             isMacro: false,
-            shortLabel: `Clipe 4 • Humana 2 Depois Perfil Oposto (${durLbl})`
+            shortLabel: isSupplement
+              ? `Clipe 4 • Atleta + Frasco Final (${durLbl})`
+              : `Clipe 4 • Pessoa 2 Depois Perfil Oposto (${durLbl})`
           };
 
       if (uniqueCount <= 2) {
@@ -3746,6 +3758,11 @@
           if (res.name && inlineProductName && (forceOverwrite || !inlineProductName.value.trim())) {
             inlineProductName.value = res.name;
             inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
+            if (enableVideoVoiceover && enableVideoVoiceover.checked && inlineVoiceScript && !inlineVoiceScript.value.trim()) {
+              inlineVoiceScript.value = buildAidaScript(res.name, Number(minDuration?.value || 10) || 10);
+              inlineVoiceScript.dataset.autoGen = "1";
+              inlineVoiceScript.dispatchEvent(new Event("input", { bubbles: true }));
+            }
           }
           if (res.desc && productDetailHint && (forceOverwrite || !productDetailHint.value.trim())) {
             productDetailHint.value = res.desc;
@@ -3781,13 +3798,68 @@
       }
     }
 
-    productImg.addEventListener("change", async (e) => {
-      const f = e.target.files?.[0];
-      if (!f) return;
-      // Ao subir foto nova manualmente, cria um novo registro na biblioteca (não sobrescreve produto anterior!)
+    function resetWorkspaceForNewProductUpload() {
+      // 1) Cria novo registro na biblioteca permanente sem sobrescrever produtos anteriores
       if (typeof window.__NEXORA_VAULT_START_NEW_ID__ === "function") {
         window.__NEXORA_VAULT_START_NEW_ID__();
       }
+      // 2) Limpa todos os campos anteriores (nome, descrição, detalhe macro, narração e áudio salvo)
+      if (inlineProductName) {
+        inlineProductName.value = "";
+        inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (productDetailHint) {
+        productDetailHint.value = "";
+        productDetailHint.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (macroTarget) {
+        macroTarget.value = "";
+        macroTarget.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (inlineVoiceScript) {
+        inlineVoiceScript.value = "";
+        inlineVoiceScript.dataset.autoGen = "0";
+      }
+      savedVoiceBuf = null;
+      savedVoiceUrl = "";
+      savedVoiceScriptText = "";
+      savedWhisperChunks = null;
+      savedVoiceMeta = "";
+      updateInlineVoiceUI();
+
+      // 3) Reseta posição, perfil de direção, contadores de corte e sessões parciais anteriores
+      if (productOrientation) productOrientation.value = "auto";
+      if (directorProfile) directorProfile.value = "cinema_universal";
+      window.__NEXORA_PARTIAL_BUILD__ = null;
+      lastMasterSession = null;
+
+      // 4) Limpa os 6 ângulos 3D do produto anterior
+      window.nexora3Angles = [];
+      window.nexora6Angles = [];
+      for (let idx = 0; idx < 6; idx++) {
+        const slot = document.getElementById(`angleSlot${idx}`);
+        const thumb = document.getElementById(`angleThumb${idx}`);
+        if (slot) slot.classList.remove("ready");
+        if (thumb) thumb.innerHTML = "Aguardando...";
+      }
+      const a3St = document.getElementById("angles3Status");
+      if (a3St) {
+        a3St.textContent = 'Analisando nova foto... depois clique em "Gerar 6 Ângulos 3D (9:16) + Salvar" (fica salvo permanente!)';
+      }
+      const stEl = document.getElementById("nxAutoDetectStatus");
+      if (stEl) {
+        stEl.style.color = "#fde047";
+        stEl.textContent = "🔄 Campos anteriores limpos! IA iniciando leitura completa da nova foto do produto...";
+      }
+      if (typeof window.__NEXORA_REFRESH_SUMMARY__ === "function") {
+        window.__NEXORA_REFRESH_SUMMARY__();
+      }
+    }
+
+    productImg.addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      resetWorkspaceForNewProductUpload();
       const opt = await optimizeUpload(f);
       const isWhiteBg = await detectWhiteCatalogBg(opt.dataUrl);
       setUploadedProduct(opt.dataUrl, opt.base64, opt.mime, f.type === "image/png" && !isWhiteBg, isWhiteBg);
@@ -6868,7 +6940,7 @@
 
         stage.innerHTML = `
           <div class="timer-badge" id="slaTimerBadge">⏱️ Tempo: 00:00 / Limite ${fmtClock(limitSec)}</div>
-          <div class="status-msg"><strong>Diretor Nível 10 v35 • ${totalUnique} Cortes 3D (${dna.id})</strong><br/>${selectedVidModel.name} • Fila Blindada (máx. 2 + 3 retries)</div>
+          <div class="status-msg"><strong>Diretor Nível 10 v36 • ${totalUnique} Cortes 3D (${dna.id})</strong><br/>${selectedVidModel.name} • Fila Blindada (máx. 2 + 3 retries)</div>
           <div class="status-log" id="pipeLog"></div>
           <div class="progress-bar-wrap"><div class="progress-bar-fill" id="pipeBar" style="width:8%"></div></div>
           <div class="clip-list" id="liveReadyLinks"></div>
@@ -7171,10 +7243,36 @@
           if (readyClipUrls[i]) baseGenerated.push({ type: "video", url: readyClipUrls[i], keyframeUrl: keyframeUrls[i] || "", act: actPlan[i], cutIdx: i });
         }
 
-        // MONTAGEM GLOBAL v34 (TODOS OS 13 NICHOS & 10s/15s/20s/30s — 100% VÍDEO REAL + JANELAS BLINDADAS CONTRA DISTORÇÃO FINAL DO VEO!)
+        // MONTAGEM GLOBAL v36 (TODOS OS 13 NICHOS & 10s/15s/20s/30s — 100% VÍDEO REAL + JANELAS BLINDADAS + SUPLEMENTOS ÚLTIMA CENA COM FRASCO!)
         const assembledPlan = [];
+        const isSupplementBuild = isCurrentProductSupplement();
         const hasTwoDistinctHumans = baseGenerated.length === 4 && baseGenerated[3]?.act?.role === "person_action_2";
-        if (hasTwoDistinctHumans && targetSec <= 12) {
+        if (isSupplementBuild && hasTwoDistinctHumans && targetSec <= 12) {
+          // Suplementos 10s (5 cortes): Produto 180° -> Atleta treinando/correndo SEM frasco -> Produto 180° oposto -> Produto recuo -> ÚLTIMA CENA: Atleta com frasco fiel na mão sorrindo satisfeito!
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.78, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.78, cutStyle: "person_after" });
+        } else if (isSupplementBuild && hasTwoDistinctHumans && targetSec <= 16) {
+          // Suplementos 15s (6 cortes): Produto 180° -> Atleta treinando/correndo SEM frasco -> Produto 180° oposto -> Produto recuo -> Produto oposto recuo -> ÚLTIMA CENA: Atleta com frasco fiel na mão sorrindo satisfeito!
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.80, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.80, cutStyle: "person_after" });
+        } else if (isSupplementBuild && hasTwoDistinctHumans) {
+          // Suplementos 20s/30s (8 cortes): Cenas de ação treinando/correndo SEM frasco + Giro 180° produto + ÚLTIMA CENA: Atleta com frasco fiel na mão sorrindo satisfeito!
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.64, cutStyle: "hero_open" });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.44, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.0, sliceEnd: 0.64, cutStyle: "kinetic_showcase" });
+          assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.64, sliceEnd: 0.03, cutStyle: "hero_close", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.44, sliceEnd: 0.84, cutStyle: "person_mirror" });
+          assembledPlan.push({ ...baseGenerated[2], sliceStart: 0.64, sliceEnd: 0.04, cutStyle: "kinetic_showcase", reversedHero: true });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.02, sliceEnd: 0.44, cutStyle: "person_after" });
+          assembledPlan.push({ ...baseGenerated[3], sliceStart: 0.44, sliceEnd: 0.84, cutStyle: "person_after" });
+        } else if (hasTwoDistinctHumans && targetSec <= 12) {
           // 10s Global (5 cortes): corta em 0.66-0.72 ANTES da zona final onde o Veo distorce dígitos/rótulos + fechamento com recuo fluido voltando à fidelidade do frame 1!
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.66, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.72, cutStyle: "person_mirror" });
@@ -8357,6 +8455,7 @@
 
       function detectRealProductCategory(prodRaw, descRaw) {
         const s = `${prodRaw || ""} ${descRaw || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        if (/\b(whey|creatina|creatine|suplemento|supplement|pre.?treino|pre.?workout|glutamina|bcaa|termogenico|hipercalorico|albumina|proteina|colageno|magnesio|vitamina|melatonina|omega)\b/.test(s)) return "supplement";
         if (/\b(pet|cachorro|cao|caes|gato|gatos|coleira|peitoral|caminha|arranhador|comedouro|racao|petisco)\b/.test(s)) return "pet";
         if (/\b(brinquedo|boneca|boneco|carrinho|lego|pelucia|infantil|crianca|bebe|slime|massinha|educativo)\b/.test(s)) return "toys";
         if (/\b(vestido|saia|blusa|cropped|lingerie|biquini|maio|legging|moda\s*feminina|roupa\s*feminina|salto|scarpin|bolsa\s*feminina|kimono|tricot)\b/.test(s)) return "women_fashion";
@@ -9837,6 +9936,80 @@
         "charming 35-year-old Brazilian woman with soft layered brunette hair and serene confident glow, wearing a crisp off-white silk shirt"
       ];
 
+      // Pools exclusivos para Esporte & Suplementos (100% roupa de treino/academia/corrida • ZERO jaqueta/blazer/jeans)
+      const ATHLETE_MALE_CAST_POOL = [
+        "athletic 27-year-old Brazilian man with short dark hair, neatly trimmed beard and fit toned build, wearing a breathable charcoal dry-fit athletic gym t-shirt and black athletic training shorts",
+        "energetic 30-year-old Brazilian man with clean-cut short fade hair and athletic physique, wearing a fitted navy moisture-wicking sleeveless gym tank top and dark sport running shorts",
+        "fit 25-year-old Brazilian man with short curly dark hair and determined expression, wearing a sleek black compression-fit performance athletic tee and dark athletic joggers",
+        "athletic 32-year-old Brazilian man with short dark hair and light stubble, wearing a heather-grey breathable fitness training t-shirt and black sport shorts",
+        "toned 28-year-old Brazilian man with neat dark wavy hair, wearing an olive-green performance dry-fit athletic tank top and black training shorts",
+        "energetic 26-year-old Brazilian man with clean athletic build, wearing a fitted matte-black seamless sport t-shirt and dark grey athletic running shorts",
+        "fit 33-year-old Brazilian man with short dark hair and confident warm smile, wearing a royal-slate moisture-wicking athletic gym shirt and black sport shorts",
+        "athletic 29-year-old Brazilian man with short fade haircut and toned arms, wearing a dark graphite breathable fitness sleeveless training top and athletic shorts"
+      ];
+
+      const ATHLETE_FEMALE_CAST_POOL = [
+        "athletic 26-year-old Brazilian woman with high ponytail and toned fit build, wearing a sleek black racerback gym tank top and high-waisted dark athletic leggings",
+        "energetic 29-year-old Brazilian woman with braided dark hair and fit physique, wearing a fitted emerald-teal breathable fitness sports top and black athletic running shorts",
+        "fit 24-year-old Brazilian woman with wavy hair tied back in a sporty ponytail, wearing a modern charcoal dry-fit cropped athletic tee and dark compression leggings",
+        "radiant 31-year-old Brazilian woman with sleek high ponytail and athletic build, wearing a coral-terracotta performance athletic tank top and black training leggings",
+        "toned 27-year-old Brazilian woman with curly dark hair pulled back, wearing a fitted navy moisture-wicking fitness sports bra top and dark athletic running shorts",
+        "energetic 25-year-old Brazilian woman with neat dark bun and bright confident expression, wearing a sleek sage-green breathable gym tank top and black training leggings",
+        "athletic 30-year-old Brazilian woman with high ponytail and fit toned shoulders, wearing a fitted slate-blue dry-fit performance athletic top and dark running shorts",
+        "fit 28-year-old Brazilian woman with dark wavy ponytail and warm confident smile, wearing a modern burgundy-plum breathable fitness racerback top and black athletic leggings"
+      ];
+
+      const FITNESS_GYM_PARK_LOCATIONS = [
+        {
+          venueType: "gym",
+          actionScene: "inside a bright modern upscale fitness gym with matte-black squat racks, dumbbell weights and clean overhead lighting while actively performing controlled dumbbell arm and shoulder workout exercises",
+          afterScene: "inside the same bright modern upscale fitness gym with matte-black racks and clean soft daylight-balanced gym lighting after finishing the workout",
+          motion: "modern fitness gym equipment and clean overhead athletic lighting far behind"
+        },
+        {
+          venueType: "park",
+          actionScene: "along a sunlit lush green urban park running trail lined with trees and warm morning sunbeams while jogging and running forward with energetic athletic stride",
+          afterScene: "along the same sunlit lush green urban park running trail with golden morning sunbeams filtering through trees after completing the run",
+          motion: "sunlit green park trees and warm golden morning trail bokeh far behind"
+        },
+        {
+          venueType: "gym",
+          actionScene: "inside a contemporary sunlit strength-and-conditioning fitness studio with kettlebells, weight benches and bright architectural windows while performing dynamic athletic workout exercises",
+          afterScene: "inside the same contemporary sunlit strength-and-conditioning fitness studio beside bright windows and workout benches post-training",
+          motion: "sunlit strength-and-conditioning gym studio and soft equipment bokeh far behind"
+        },
+        {
+          venueType: "park",
+          actionScene: "along a scenic sunlit lakeside park jogging path surrounded by vibrant green foliage and crisp afternoon sunlight while running energetically forward",
+          afterScene: "along the same scenic sunlit lakeside park jogging path bathed in warm afternoon sunlight after finishing the run",
+          motion: "sunlit lakeside park foliage and bright outdoor trail bokeh far behind"
+        },
+        {
+          venueType: "gym",
+          actionScene: "inside a sleek functional training fitness club with dark athletic turf, free weights and clean diffused gym lighting while performing active athletic strength exercises",
+          afterScene: "inside the same sleek functional training fitness club with free weights and clean diffused gym lighting post-workout",
+          motion: "functional training gym racks and clean diffused athletic lighting far behind"
+        },
+        {
+          venueType: "park",
+          actionScene: "along a wide tree-lined botanical park running avenue bathed in warm late-afternoon golden sunlight while jogging with lively athletic form",
+          afterScene: "along the same wide tree-lined botanical park running avenue bathed in warm golden-hour sunlight after the run",
+          motion: "warm golden-hour park trees and luminous outdoor bokeh far behind"
+        },
+        {
+          venueType: "gym",
+          actionScene: "inside a clean bright modern athletic gym floor with cable machines, dumbbell racks and crisp even lighting while performing focused upper-body fitness exercises",
+          afterScene: "inside the same clean bright modern athletic gym floor with dumbbell racks and crisp even lighting after training",
+          motion: "modern athletic gym machines and clean soft studio lighting far behind"
+        },
+        {
+          venueType: "park",
+          actionScene: "along a sunlit eucalyptus-lined outdoor park fitness trail with crisp morning daylight and lush green bokeh while running actively forward",
+          afterScene: "along the same sunlit eucalyptus-lined outdoor park fitness trail in crisp morning daylight post-run",
+          motion: "sunlit park greenery and crisp outdoor daylight bokeh far behind"
+        }
+      ];
+
       const EVENING_WALK_LOCATIONS = [
         { scene: "an upscale illuminated European evening avenue with warm golden street lights and architectural city bokeh behind", motion: "warm golden street lights and evening city bokeh" },
         { scene: "a sleek high-rise rooftop promenade at twilight with warm amber lounge lights and glowing city skyline bokeh behind", motion: "warm amber rooftop lights and twilight skyline bokeh" },
@@ -9897,9 +10070,25 @@
         } catch {}
       }
 
+      function _toggleAltStorage(key, optA, optB) {
+        try {
+          const prev = localStorage.getItem(key) || "";
+          const next = prev === optA ? optB : optA;
+          localStorage.setItem(key, next);
+          return next;
+        } catch {
+          return cryptoRandInt(2) === 0 ? optA : optB;
+        }
+      }
+
       function rollUniqueVisualBundle(runTag = "") {
         const hist = _loadVisualComboHistory();
         const recentSet = new Set(hist.slice(-40));
+        const castGender = _toggleAltStorage("nexora_last_cast_gender_v36", "male", "female");
+        const sportVenue = _toggleAltStorage("nexora_last_sport_venue_v36", "gym", "park");
+        const matchingVenueIndices = FITNESS_GYM_PARK_LOCATIONS
+          .map((v, idx) => (v.venueType === sportVenue ? idx : -1))
+          .filter((idx) => idx >= 0);
         let chosen = null;
         for (let attempt = 0; attempt < 24; attempt++) {
           const heroIdx = cryptoRandInt(6);
@@ -9907,11 +10096,15 @@
           const kineticIdx = cryptoRandInt(6);
           const maleIdx = cryptoRandInt(MALE_CAST_POOL.length);
           const femaleIdx = cryptoRandInt(FEMALE_CAST_POOL.length);
-          const locIdx = cryptoRandInt(8);
-          const sig = `${heroIdx}-${showcaseIdx}-${kineticIdx}-${maleIdx}-${femaleIdx}-${locIdx}`;
+          const locIdx = matchingVenueIndices.length > 0
+            ? matchingVenueIndices[cryptoRandInt(matchingVenueIndices.length)]
+            : cryptoRandInt(8);
+          const sig = `${castGender}-${sportVenue}-${heroIdx}-${showcaseIdx}-${kineticIdx}-${maleIdx}-${femaleIdx}-${locIdx}`;
           chosen = {
             runTag: runTag || `run_${Date.now()}`,
             sig,
+            castGender,
+            sportVenue,
             heroIdx,
             showcaseIdx,
             kineticIdx,
@@ -10133,6 +10326,11 @@
         const cleanHumanGuard = "photorealistic commercial cinematography, natural human anatomy, realistic confident expression, natural five-finger hand, clean soft even ambient lighting, crystal-clear clean foreground air around their face, shoulders and clothing, rendered crisp and 100% faithful to Reference Image 1 preserving every authentic real-world detail, exact original silhouette, true aspect ratio, true original surface colors, genuine markings and textures";
         const maleHero = MALE_CAST_POOL[bundle.maleIdx % MALE_CAST_POOL.length];
         const femaleHero = FEMALE_CAST_POOL[bundle.femaleIdx % FEMALE_CAST_POOL.length];
+        const altPersonHero = bundle.castGender === "female" ? femaleHero : maleHero;
+        const athleteHero = bundle.castGender === "female"
+          ? ATHLETE_FEMALE_CAST_POOL[bundle.femaleIdx % ATHLETE_FEMALE_CAST_POOL.length]
+          : ATHLETE_MALE_CAST_POOL[bundle.maleIdx % ATHLETE_MALE_CAST_POOL.length];
+        const sportLoc = FITNESS_GYM_PARK_LOCATIONS[bundle.locIdx % FITNESS_GYM_PARK_LOCATIONS.length];
         const eveLoc = EVENING_WALK_LOCATIONS[bundle.locIdx % EVENING_WALK_LOCATIONS.length];
         const sunLoc = SUNLIT_WALK_LOCATIONS[bundle.locIdx % SUNLIT_WALK_LOCATIONS.length];
         const sunLoc2 = SUNLIT_WALK_LOCATIONS[(bundle.locIdx + 3) % SUNLIT_WALK_LOCATIONS.length];
@@ -10145,6 +10343,7 @@
           // CENA HUMANA 2 UNIVERSAL (CLIPE 4 — DEPOIS / RESULTADO POSITIVO NO PERFIL CONTRÁRIO EM CENÁRIO DIFERENTE E BEM ILUMINADO!)
           const afterBaseGuard = "photorealistic luxury commercial portrait cinematography, exact same Brazilian person from Reference Image 1 keeping identical face, hairstyle, skin tone and clothing, natural human anatomy, clean soft even bright daylight, crystal-clear clean foreground air around face and shoulders, sharp eyes and authentic radiant natural expression";
           const mapV2 = {
+            supplement: `SCENE 4 — FINAL POST-WORKOUT RESULT HOLDING FAITHFUL SUPPLEMENT CONTAINER (MEDIUM-CLOSE FRAME): The exact same ${athleteHero} from Reference Image 1 (wearing the exact same athletic workout sportswear, zero jacket, zero jeans) now photographed ${sportLoc.afterScene}, standing proudly in energetic post-workout posture and holding the single exact supplement container from Reference Image 2 clearly and steadily in one natural five-finger hand close in the foreground toward the camera — displaying its exact original cap color, container shape, single authentic printed front label, readable typography and true colors razor-sharp and evenly lit — while smiling warmly and satisfied with the workout results, ${afterBaseGuard}.`,
             beauty: `SCENE 4 — AFTER-RESULT RADIANT PORTRAIT IN OPPOSITE PROFILE (MEDIUM-CLOSE FACE-FOCUSED FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} (a completely different bright luxury master suite from Scene 2), posed in the OPPOSITE right-facing three-quarter profile looking gracefully toward the sunlit window on the right, showcasing fresh radiant hydrated even-toned luminous natural skin and a warm confident glowing smile, resting her clean fingertips delicately near her collarbone (pure joyful AFTER-result beauty close-up), ${afterBaseGuard}.`,
             perfume: `SCENE 4 — AFTER-RESULT CONFIDENT ALLURE IN OPPOSITE PROFILE (MEDIUM-CLOSE FACE-FOCUSED FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} (a completely different bright luxury master suite from Scene 2), posed in the OPPOSITE right-facing three-quarter profile turning gracefully toward the bright sunlit window with a magnetic confident smile, luminous skin and radiant poised presence, ${afterBaseGuard}.`,
             women_fashion: `SCENE 4 — AFTER-RESULT EDITORIAL CONFIDENCE IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed along ${sunLoc2.scene} wearing the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile with a radiant confident smile and natural graceful posture, ${afterBaseGuard}.`,
@@ -10157,12 +10356,13 @@
             home: `SCENE 4 — AFTER-RESULT DELIGHT IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} with the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile smiling warmly admiring the clean positive result, ${afterBaseGuard}.`,
             toys: `SCENE 4 — AFTER-RESULT JOY IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} with the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile with a bright joyful smile, ${afterBaseGuard}.`,
             pet: `SCENE 4 — AFTER-RESULT WARMTH IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} with the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile with a warm happy smile, ${afterBaseGuard}.`,
-            universal: `SCENE 4 — AFTER-RESULT CONFIDENCE IN OPPOSITE PROFILE (MEDIUM-CLOSE FACE-FOCUSED FRAME): The exact same ${maleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} (a completely different bright upscale suite from Scene 2), posed in the OPPOSITE right-facing three-quarter profile turning gracefully toward the sunlit window with a warm confident radiant smile celebrating the positive result, ${afterBaseGuard}.`
+            universal: `SCENE 4 — AFTER-RESULT CONFIDENCE IN OPPOSITE PROFILE (MEDIUM-CLOSE FACE-FOCUSED FRAME): The exact same ${altPersonHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} (a completely different bright upscale suite from Scene 2), posed in the OPPOSITE right-facing three-quarter profile turning gracefully toward the sunlit window with a warm confident radiant smile celebrating the positive result, ${afterBaseGuard}.`
           };
           return mapV2[cat] || mapV2.universal;
         }
 
         const mapV1 = {
+          supplement: `SCENE 2 — ATHLETIC WORKOUT / PARK RUNNING ACTION WITHOUT BOTTLE (MEDIUM-CLOSE DYNAMIC THREE-QUARTER FRAME): ${athleteHero} (wearing breathable athletic sportswear only, zero jacket, zero jeans) photographed ${sportLoc.actionScene}, completely focused on training with both hands empty and engaged in natural athletic workout or running motion (NO supplement jar, NO bottle, NO container held in hands during this action scene), energetic fit posture, natural confident athletic expression, clean soft even lighting and crystal-clear foreground air, photorealistic commercial fitness cinematography, natural human anatomy.`,
           women_fashion: `SCENE 2 — OUTDOOR WALKING EDITORIAL (MEDIUM-CLOSE LEFT-FACING THREE-QUARTER FRAME): ${femaleHero} walking naturally at a relaxed graceful pace along ${sunLoc.scene} wearing ${refItem}, arms moving naturally, calm confident gaze, flowing fabric drape and warm golden daylight, ${cleanHumanGuard}.`,
           toys: `SCENE 2 — LIVING ROOM PLAYTIME (MEDIUM-CLOSE LEFT-FACING FRAME): Cheerful sunlit modern home setting with ${femaleHero} smiling naturally at a clear bright wooden table while one natural hand gently lifts and turns ${refItem} smoothly with clean bright depth far behind, ${cleanHumanGuard}.`,
           pet: `SCENE 2 — COZY SUNLIT HOME (MEDIUM-CLOSE LEFT-FACING FRAME): Warm sunlit home setting with ${femaleHero} smiling warmly while gently presenting ${refItem} in foreground with bright morning window light far behind, ${cleanHumanGuard}.`,
@@ -10175,7 +10375,7 @@
           tech: `SCENE 2 — MODERN PRO DESK TECH SHOWCASE (MEDIUM-CLOSE LEFT-FACING THREE-QUARTER FRAME): ${maleHero} ${deskLoc.scene} naturally using or gently holding ONLY the single rigid main electronic device from Reference Image 1 cleanly in one natural five-finger hand above a clean uncluttered desk (leaving loose cables and detached spare accessories completely out of frame), keeping its exact original casing shape, buttons, display and finish razor-sharp, ${cleanHumanGuard}.`,
           fashion: `SCENE 2 — URBAN STREET WALK (MEDIUM-CLOSE LEFT-FACING FRAME): ${maleHero} walking naturally at an everyday relaxed pace along ${sunLoc.scene} wearing ${refItem}, lifelike fabric drape and warm daylight far behind, ${cleanHumanGuard}.`,
           home: `SCENE 2 — BRIGHT SUNLIT KITCHEN (MEDIUM-CLOSE LEFT-FACING FRAME): ${femaleHero} in a bright sunlit modern kitchen above a clear clean countertop smoothly lifting and presenting the single ${refItem} at a natural pace, ${cleanHumanGuard}.`,
-          universal: `SCENE 2 — MODERN LIFESTYLE WALK (MEDIUM-CLOSE LEFT-FACING FRAME): ${maleHero} walking naturally at a calm pace along ${sunLoc.scene} holding the single ${refItem} prominently in one hand, ${cleanHumanGuard}.`
+          universal: `SCENE 2 — MODERN LIFESTYLE WALK (MEDIUM-CLOSE LEFT-FACING FRAME): ${altPersonHero} walking naturally at a calm pace along ${sunLoc.scene} holding the single ${refItem} prominently in one hand, ${cleanHumanGuard}.`
         };
         return mapV1[cat] || mapV1.universal;
       }
@@ -10208,6 +10408,7 @@
 
         const eveLoc = EVENING_WALK_LOCATIONS[bundle.locIdx % EVENING_WALK_LOCATIONS.length];
         const sunLoc = SUNLIT_WALK_LOCATIONS[bundle.locIdx % SUNLIT_WALK_LOCATIONS.length];
+        const sportLoc = FITNESS_GYM_PARK_LOCATIONS[bundle.locIdx % FITNESS_GYM_PARK_LOCATIONS.length];
         const vanityLoc = BEAUTY_VANITY_LOCATIONS[bundle.locIdx % BEAUTY_VANITY_LOCATIONS.length];
         const afterSuiteLoc = BEAUTY_AFTER_SUITE_LOCATIONS[(bundle.locIdx + 3) % BEAUTY_AFTER_SUITE_LOCATIONS.length];
         const deskLoc = DESK_TECH_LOCATIONS[bundle.locIdx % DESK_TECH_LOCATIONS.length];
@@ -10223,6 +10424,9 @@
         }
 
         if (role === "person_action_2") {
+          if (cat === "supplement") {
+            return `${singleTakeLock} Energetic post-workout commercial lifestyle film maintaining the exact same Brazilian athlete, same breathable athletic workout clothes and same modern fitness gym or sunlit park setting from frame 1: standing proudly after training, holding the exact supplement container from the reference image clearly and steadily in one hand with its authentic printed front label, readable typography, cap color and true colors completely rigid, sharp and evenly lit toward the camera while smiling warmly and satisfied with the workout results, as a cinema camera maintains a completely open unobstructed full-bleed lens view edge to edge zooming smoothly closer toward the smiling athlete and the supplement container with ${sportLoc.motion} under clean soft even lighting. Continuous lively 30fps motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          }
           const isBeautyOrPerf = cat === "beauty" || nicheId === "beleza" || nicheId === "perfumes";
           if (isBeautyOrPerf) {
             return `${singleTakeLock} Radiant real-time AFTER-result beauty commercial film inside the bright sunlit luxury master suite: posed in the opposite right-facing three-quarter profile turned gracefully toward the bright sunlit suite window, the exact same Brazilian woman turns her head gently with a warm joyful confident smile and bright expressive eyes, resting her clean fingertips delicately near her collarbone and showcasing fresh hydrated luminous even-toned natural skin; simultaneously, an agile cinema camera performs a silky smooth slow zoom-in closer toward her radiant face through crystal-clear clean foreground air while ${afterSuiteLoc.motion} glow softly in shallow f/2.0 optical depth far behind under clean soft even daylight. Continuous lively 30fps human expression and smooth zoom motion from frame 1 to the final frame, clean soft even lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
@@ -10250,6 +10454,9 @@
             universal: `Natural 1.0x real-time commercial lifestyle tracking film: the charismatic person strolls at a calm, relaxed, everyday walking pace gently presenting and turning ${refItem} in one hand across front and controlled front-lateral three-quarter profiles under clean even ambient light while a smooth cinema camera glides gently alongside through crystal-clear clean foreground air and ${sunLoc.motion} drift steadily far behind.`
           };
           const chosen = walkMotionByCat[cat] || walkMotionByCat.universal;
+          if (cat === "supplement") {
+            return `${singleTakeLock} Lively natural real-time athletic workout or outdoor park running commercial film maintaining the exact same Brazilian athlete, same breathable athletic workout clothes and same modern fitness gym or sunlit park setting from frame 1: active exercise or outdoor running stride with energetic body movement, natural head angle shifts and focused determined expression (both hands engaged in workout or running motion without holding any jar or bottle) while an agile cinema tracking camera maintains a completely open unobstructed full-bleed lens view edge to edge moving smoothly across varied angles with ${sportLoc.motion} under clean soft even lighting. Continuous lively 30fps athletic motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
+          }
           if (isAudioCat) {
             return `${singleTakeLock} ${chosen} Maintain crisp clean open evening background space around their head and shoulders with steady even ambient light so the ear area stays 100% locked to frame 1. Continuous calm natural 30fps strolling motion from frame 1 to the final frame, steady consistent lighting, silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 2200);
           }
@@ -10340,7 +10547,11 @@
         }
         if (sceneRole === "person_action_2") {
           const afterShot = getLifestyleScenePrompt(cat, prodDesc, 2);
-          const isAfterPortraitPure = cat === "beauty" || cat === "universal" || nicheId === "beleza" || nicheId === "perfumes" || nicheId === "suplementos";
+          if (cat === "supplement") {
+            const suppAfterLock = "ATHLETE & FAITHFUL SUPPLEMENT CONTAINER FINAL SCENE FIDELITY: Preserve the exact same Brazilian athlete strictly from Reference Image 1 (identical face, hairstyle, skin tone, fit build and breathable athletic workout clothes — zero jacket, zero jeans) standing in the same modern fitness gym or sunlit park setting, holding the single exact supplement container strictly from Reference Image 2 steadily in one natural five-finger hand prominently in the foreground toward the camera so its exact original cap color, jar/bottle shape, single authentic printed front label, readable brand/product typography and true colors stay large, razor-sharp and evenly lit while smiling warmly and satisfied with the workout results. Vertical 9:16 edge-to-edge full-bleed flagship fitness commercial photograph, sharp focus, authentic natural colors.";
+            return `${afterShot} ${suppAfterLock}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
+          }
+          const isAfterPortraitPure = cat === "beauty" || cat === "universal" || nicheId === "beleza" || nicheId === "perfumes";
           const afterLock = isAfterPortraitPure
             ? "HUMAN AFTER-RESULT FIDELITY: Preserve the exact same Brazilian person from Reference Image 1 (identical face, hairstyle, skin tone and natural features) photographed in a completely different bright sunlit luxury master suite in the OPPOSITE right-facing three-quarter profile, showing fresh luminous hydrated natural skin, bright expressive eyes and a warm confident smile through crystal-clear clean foreground air around face and shoulders under clean soft even daylight. Vertical 9:16 edge-to-edge full-bleed flagship luxury commercial portrait photograph, sharp focus, authentic natural colors."
             : cat === "audio"
@@ -10353,6 +10564,10 @@
         const isBottleScene = cat === "beauty" || nicheId === "beleza" || nicheId === "perfumes" || nicheId === "suplementos";
         if (sceneRole === "person_action_1" || sceneRole === "person_action" || sceneRole === "person_reaction") {
           const humanShot = getLifestyleScenePrompt(cat, prodDesc, 1);
+          if (cat === "supplement") {
+            const suppActionLock = "ATHLETIC WORKOUT / PARK RUNNING ACTION FIDELITY: Show ONLY the Brazilian athlete wearing breathable athletic sportswear (zero jacket, zero jeans) actively exercising in a modern fitness gym or running in a sunlit park with both hands engaged in natural athletic workout or running form and NO supplement jar or bottle held in hands during this action scene, crystal-clear clean foreground air around face and shoulders under clean soft even lighting. Vertical 9:16 edge-to-edge full-bleed flagship fitness commercial photograph, sharp focus, authentic natural colors.";
+            return `${humanShot} ${suppActionLock}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
+          }
           const humanProductLock = isAudioScene
             ? "HUMAN & WORN EARPHONE FIDELITY: Tight shoulders-up lifestyle portrait of the Brazilian person strolling calmly with arms relaxed down below frame and hair neatly clear of the visible left ear, wearing ONLY ONE single compact matte-black sport wireless earphone strictly from Reference Image 1 seated snugly at true realistic compact human-ear scale — clearly displaying its slim black earhook curving neatly behind the ear, compact dark matte-gloss body and thin subtle unlit original accent ring strictly matching Reference Image 1 (keeping the charging case, USB cable, spare eartips and any floating objects completely out of frame) — with crystal-clear open background air around head, ear and shoulders under clean soft even ambient lighting. Vertical 9:16 edge-to-edge full-bleed flagship commercial portrait photograph, sharp focus, authentic natural colors."
             : isTechHardwareScene
@@ -11116,12 +11331,12 @@
 
               const personRefUrl = String(payload.personRefImageUrl || "").trim();
               delete payload.personRefImageUrl;
+              payload.productCategory = catScene;
               const prodCatForAfter = detectProductCategory(prodRawScene || descRawScene);
-              const isAfterPortraitOnly = !isStandaloneImg && sceneRole === "person_action_2" && (
+              const isAfterPortraitOnly = !isStandaloneImg && sceneRole === "person_action_2" && catScene !== "supplement" && prodCatForAfter !== "supplement" && (
                 catScene === "beauty" ||
                 catScene === "universal" ||
-                prodCatForAfter === "perfume" ||
-                prodCatForAfter === "supplement"
+                prodCatForAfter === "perfume"
               );
 
               // Roteia cada papel de cena para sua referência cirúrgica UNIVERSAL (todos os 13 nichos, preservando Relógio intacto!):
