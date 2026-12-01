@@ -22,7 +22,7 @@ const ALLOWED_SCENE_MODELS = new Set([
 // MOTORES DE CLIPE ULTRA-ECONÔMICOS (ÚNICOS PERMITIDOS)
 // Veo 3.1, Kling, Sora e Seedance foram REMOVIDOS — nenhum alias leva a eles.
 // ============================================================================
-const CLIP_MODEL_WAN_13B = "fal-ai/wan/v2.1/1.3b/image-to-video";
+const CLIP_MODEL_WAN_13B = "fal-ai/ltx-video/image-to-video";
 const CLIP_MODEL_WAN_I2V = "fal-ai/wan-i2v";
 const CLIP_MODEL_LTX_091 = "fal-ai/ltx-video/v0.9.1/image-to-video";
 const CLIP_MODEL_LTX_BASE = "fal-ai/ltx-video/image-to-video";
@@ -43,7 +43,7 @@ const CLIP_MODEL_LABELS = {
 };
 
 // Custo estimado em US$ por clipe (480p, 81 frames). Ajustável via env FAL_CLIP_COSTS_JSON
-// ex: {"fal-ai/wan/v2.1/1.3b/image-to-video":0.05,"fal-ai/wan-i2v":0.2}
+// ex: {"fal-ai/ltx-video/image-to-video":0.05,"fal-ai/wan-i2v":0.2}
 const CLIP_COST_USD_DEFAULT = {
   [CLIP_MODEL_WAN_13B]: 0.06,
   [CLIP_MODEL_WAN_I2V]: 0.2,
