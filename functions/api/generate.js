@@ -34,8 +34,16 @@ const CLIP_MODEL_TIERS = {
 
 const DEFAULT_SCENE_MODEL_EDIT = "fal-ai/nano-banana/edit";
 const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
-// PADRÃO TETO R$ 2,77 (100% VÍDEO REAL): Veo 3.1 Lite 6s 720p mudo (US$ 0,18/clipe • fallback estritamente econômico)
+// PADRÃO TETO R$ 2,77 (100% VÍDEO REAL • v28 GLOBAL): Veo 3.1 Lite 6s 720p mudo (US$ 0,18/clipe • fallback estritamente econômico)
 const DEFAULT_CLIP_MODEL = "fal-ai/veo3.1/lite/image-to-video";
+
+// Blindagem Global v28 (apenas para fallbacks com negative_prompt)
+const FALLBACK_LENS_NEGATIVE_GUARD =
+  "circular frame, vignette border, keyhole mask, foreground arch, mirror frame foreground, foreground obstruction, blurry edge mask";
+
+// Cláusula 100% AFIRMATIVA de lente desobstruída nas cenas humanas (todos os 13 nichos e 10s/15s/20s/30s)
+const OPEN_LENS_TRACKING_CLAUSE =
+  "completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person, smooth steady direct tracking glide";
 
 const ACTION_CREDIT_COSTS = {
   get_options: 0,
@@ -101,6 +109,25 @@ const ACTION_ALIASES = {
   status: "poll",
   check_status: "poll",
 };
+
+function mergeFallbackNegativePrompt(rawNeg) {
+  const base = String(rawNeg || "").trim();
+  if (!base) return FALLBACK_LENS_NEGATIVE_GUARD;
+  if (base.toLowerCase().includes("keyhole mask")) return base.slice(0, 650);
+  return `${FALLBACK_LENS_NEGATIVE_GUARD}, ${base}`.slice(0, 650);
+}
+
+function sanitizeHumanLensMotionText(text) {
+  const src = String(text || "").trim();
+  if (!src) return "";
+  return src
+    .replace(
+      /\b(?:gentle\s+|smooth\s+|fluid\s+|agile\s+)?(?:curved\s+push-in\s+arc|curved\s+push-in|orbital\s+push-in|curved\s+orbital\s+arc|curved\s+tracking\s+arc|curved\s+arc)\b/gi,
+      OPEN_LENS_TRACKING_CLAUSE
+    )
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
 
 function normalizeSingleImage(item, fallbackMime = "image/jpeg") {
   if (!item) return "";
@@ -873,11 +900,25 @@ export async function onRequestPost(context) {
       usedEndpoint = action === "generate_angle" ? DEFAULT_SCENE_MODEL_EDIT : resolvedSceneModel;
       // TRAVA OBRIGATÓRIA 9:16 EM TODAS AS IMAGENS E ÂNGULOS 3D (PROIBIDO GERAR EM 1:1 OU OUTRO TAMANHO)
       const outFmt = action === "generate_angle" ? "png" : "jpeg";
+
+      // Blindagem Global v28 na foto-base de cenas humanas (todos os 13 nichos não-relógio): garante lente limpa de borda a borda
+      const rawSceneRole = String(body.sceneRole || "").toLowerCase();
+      const isHumanScenePhoto =
+        action === "submit_scene" &&
+        (rawSceneRole === "person_action_1" ||
+          rawSceneRole === "person_action_2" ||
+          (/\b(brazilian woman|brazilian man|brazilian person|three-quarter profile|master suite|upscale architectural suite|shoulders-up portrait)\b/i.test(promptText) &&
+            !/\b(watch|relogio|relógio|wrist)\b/i.test(promptText)));
+      const finalScenePrompt =
+        isHumanScenePhoto && promptText && !/unobstructed full-bleed camera lens/i.test(promptText)
+          ? `${promptText} Completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person.`
+          : promptText || "Ultra-realistic 9:16 vertical commercial studio product photograph";
+
       let inputPayload;
 
       if (usedEndpoint === "fal-ai/nano-banana/edit" && resolvedImageList.length > 0) {
         inputPayload = {
-          prompt: promptText || "Ultra-realistic 9:16 vertical commercial studio product photograph",
+          prompt: finalScenePrompt,
           image_urls: resolvedImageList,
           aspect_ratio: "9:16",
           num_images: 1,
@@ -885,14 +926,14 @@ export async function onRequestPost(context) {
         };
       } else if (usedEndpoint === "fal-ai/flux-pro/kontext" && resolvedImageUrl) {
         inputPayload = {
-          prompt: promptText || "Ultra-realistic 9:16 vertical commercial studio product photograph",
+          prompt: finalScenePrompt,
           image_url: resolvedImageUrl,
           aspect_ratio: "9:16",
           num_images: 1,
         };
       } else {
         inputPayload = {
-          prompt: promptText || "Ultra-realistic 9:16 vertical commercial studio product photograph",
+          prompt: finalScenePrompt,
           image_size: "portrait_16_9",
           num_images: 1,
           enable_safety_checker: false,
@@ -945,9 +986,9 @@ export async function onRequestPost(context) {
           Number.isInteger(body.cutIndex) ||
           /continuous|realistic|lifestyle|fpv|orbit|crash-zoom|whip-pan|top-down|180/i.test(rawCutMotion));
 
-      // Reforço universal 100% AFIRMATIVO de movimento giratório contínuo e sutil (Veo 3.1 Lite lê tudo como prompt positivo!)
-      // Cena com personagem: caminhada natural 1.0x + giro suave do pulso/mão revelando diferentes ângulos do produto.
-      // Cena de produto: rotação giratória 3D contínua, sutil e fluida (turntable de estúdio) mostrando todos os perfis com iluminação estável (sem piscar).
+      // Reforço universal 100% AFIRMATIVO (v28 GLOBAL • Todos os 13 nichos e 10s/15s/20s/30s)
+      // Cenas humanas (person_action_1 e person_action_2): lente 100% desobstruída de borda a borda com tracking frontal direto e atuação viva.
+      // Cenas de produto: preservam integralmente a rotação orbital ampla 180° oposta aprovada (9,9/10).
       const rawRoleLower = String(body.sceneRole || "").toLowerCase();
       const rawCatLower = String(body.productCategory || body.categoriaForcada || body.categoria || "").toLowerCase();
       const isWatchCategory =
@@ -957,6 +998,7 @@ export async function onRequestPost(context) {
       const isWatchWearCheck = rawRoleLower === "person_watch_check" || rawRoleLower === "person_reaction";
       const isPersonAfterRole = !isWatchWearCheck && rawRoleLower === "person_action_2";
       const isPersonMirrorRole = !isWatchWearCheck && !isPersonAfterRole && rawRoleLower.startsWith("person_action");
+      const isGlobalHumanAction = isPersonMirrorRole || isPersonAfterRole;
       const isBeautyOrPerfume =
         rawCatLower === "beauty" ||
         rawCatLower === "perfume" ||
@@ -1005,31 +1047,41 @@ export async function onRequestPost(context) {
         ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same man, same medium waist-up framing, same outfit and same evening setting throughout: he walks briskly forward with natural shoulder movement and jacket sway, smoothly raising ONLY his left forearm to check the metallic watch worn cleanly and completely unobstructed on his left wrist with the watch tilted smoothly toward his own eyes (his right arm and right hand stay relaxed down at his right side swinging naturally with his stride so the sculpted rectangular watch case and metallic link bracelet stay evenly lit and crystal-clear in view while he glances down at it with a confident approving nod and subtle smile), agile cinema tracking camera gliding in a smooth curved arc alongside his stride while warm evening city lights and golden bokeh stream continuously behind. Silent vertical 9:16 commercial footage."
         : isPersonAfterRole
           ? (isBeautyOrPerfume
-              ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian woman, same outfit and same bright sunlit luxury master suite setting throughout: posed in the opposite right-facing three-quarter profile turned gracefully toward the bright sunlit suite window, she smiles warmly with radiant confidence and gentle natural head movement revealing luminous hydrated even-toned glowing skin and joyful eyes, resting her clean graceful fingertips lightly near her collarbone while an agile cinema camera performs a silky smooth slow zoom-in closer toward her glowing face through crystal-clear clean foreground air with bright airy master-suite architecture softly out of focus far behind under clean soft even daylight. Silent vertical 9:16 commercial footage."
+              ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian woman, same outfit and same bright sunlit luxury master suite setting throughout: posed in the opposite right-facing three-quarter profile turned gracefully toward the bright sunlit suite window, she smiles warmly with radiant confidence and gentle natural head movement revealing luminous hydrated even-toned glowing skin and joyful eyes, resting her clean graceful fingertips lightly near her collarbone while a cinema camera maintains a ${OPEN_LENS_TRACKING_CLAUSE} zooming slowly closer toward her glowing face with bright airy master-suite architecture softly out of focus far behind under clean soft even daylight. Silent vertical 9:16 commercial footage.`
               : isAudioCategory
-                ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian person, same face, same hairstyle, same outfit, same shoulders-up portrait framing and same bright upscale architectural suite setting throughout: strolling smoothly forward in the opposite right-facing three-quarter profile with natural real walking stride, relaxed shoulder rhythm, natural head turn toward the sunlit window, authentic eye blink and warm joyful smile enjoying music, strictly preserving the exact first-frame compact true-to-life scale, solid dark matte-black finish, slim earhook curve, subtle thin accent ring and rigid unchanged silhouette of the worn earphone completely locked and crisp in every frame while an agile cinema tracking camera glides smoothly in a curved push-in arc alongside their stride through crystal-clear clean foreground air with luminous bright architectural depth streaming softly out of focus far behind under clean soft even daylight. Silent vertical 9:16 commercial footage."
-                : "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian person, same face, same hairstyle, same outfit and same bright upscale architectural suite setting throughout: moving naturally in the opposite right-facing three-quarter profile with a smooth forward step, relaxed shoulder sway, gentle natural head turn toward the sunlit window, authentic eye blink and confident radiant smile enjoying the product while keeping the worn or held product completely rigid at true real-world scale and faithful to frame 1, as an agile cinema tracking camera glides smoothly in a curved push-in arc closer through crystal-clear clean foreground air with luminous bright architectural depth streaming softly out of focus far behind under clean soft even daylight. Silent vertical 9:16 commercial footage.")
+                ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian person, same face, same hairstyle, same outfit, same shoulders-up portrait framing and same bright upscale architectural suite setting throughout: strolling smoothly forward in the opposite right-facing three-quarter profile with natural real walking stride, relaxed shoulder rhythm, natural head turn toward the sunlit window, authentic eye blink and warm joyful smile enjoying music, strictly preserving the exact first-frame compact true-to-life scale, solid dark matte-black finish, slim earhook curve, subtle thin accent ring and rigid unchanged silhouette of the worn earphone completely locked and crisp in every frame while a cinema camera maintains a ${OPEN_LENS_TRACKING_CLAUSE} alongside their stride with luminous bright architectural depth streaming softly out of focus far behind under clean soft even daylight. Silent vertical 9:16 commercial footage.`
+                : `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian person, same face, same hairstyle, same outfit and same bright upscale architectural suite setting throughout: moving naturally in the opposite right-facing three-quarter profile with a smooth forward step, relaxed shoulder sway, gentle natural head turn toward the sunlit window, authentic eye blink and confident radiant smile enjoying the product while keeping the worn or held product completely rigid at true real-world scale and faithful to frame 1, as a cinema camera maintains a ${OPEN_LENS_TRACKING_CLAUSE} closer toward the person with luminous bright architectural depth streaming softly out of focus far behind under clean soft even daylight. Silent vertical 9:16 commercial footage.`)
           : isBeautyPersonMirror
-            ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian woman, same medium-close framing, same clothing and same sunlit sophisticated bedroom mirror setting throughout: angled gracefully toward the illuminated bedroom vanity mirror on the left, she glides the clean fingertips of her right hand gently along her clean even-toned natural cheek showing a subtle crystal-clear colorless watery dewy glow while smiling naturally at her mirror reflection, keeping the exact product from the reference image held close in the foreground in her left hand with its single authentic printed front label, sharp readable typography and original cap color razor-sharp and evenly lit toward the camera, while an agile cinema camera glides smoothly closer in a gentle curved push-in through crystal-clear clean foreground air with warm bedroom architecture in soft f/2.0 optical depth far behind under clean soft even daylight. Silent vertical 9:16 commercial footage."
+            ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian woman, same medium-close framing, same clothing and same sunlit sophisticated bedroom mirror setting throughout: angled gracefully toward the illuminated bedroom vanity mirror on the left, she glides the clean fingertips of her right hand gently along her clean even-toned natural cheek showing a subtle crystal-clear colorless watery dewy glow while smiling naturally at her mirror reflection, keeping the exact product from the reference image held close in the foreground in her left hand with its single authentic printed front label, sharp readable typography and original cap color razor-sharp and evenly lit toward the camera, while a cinema camera maintains a ${OPEN_LENS_TRACKING_CLAUSE} moving smoothly closer with warm bedroom architecture in soft f/2.0 optical depth far behind under clean soft even daylight. Silent vertical 9:16 commercial footage.`
             : isPersonMirrorRole
               ? (isAudioCategory
-                  ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian person, same shoulders-up portrait framing, same clothing and same illuminated evening urban setting throughout: walking naturally forward with a lively real everyday stride, relaxed shoulder rhythm, subtle natural head turn, authentic eye blink and warm confident smile enjoying music while strictly preserving the exact first-frame compact true-to-life scale, solid dark matte-black finish, slim earhook curve, subtle thin accent ring and rigid unchanged silhouette of the worn earphone completely locked and crisp from frame 1 through the final frame, as an agile cinema tracking camera glides smoothly in a curved push-in arc alongside their stride through crystal-clear clean foreground air while warm evening city lights and golden bokeh stream steadily far behind, steady consistent lighting. Silent vertical 9:16 commercial footage."
+                  ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same Brazilian person, same shoulders-up portrait framing, same clothing and same illuminated evening urban setting throughout: walking naturally forward with a lively real everyday stride, relaxed shoulder rhythm, subtle natural head turn, authentic eye blink and warm confident smile enjoying music while strictly preserving the exact first-frame compact true-to-life scale, solid dark matte-black finish, slim earhook curve, subtle thin accent ring and rigid unchanged silhouette of the worn earphone completely locked and crisp from frame 1 through the final frame, as a cinema camera maintains a ${OPEN_LENS_TRACKING_CLAUSE} alongside their stride while warm evening city lights and golden bokeh stream steadily far behind, steady consistent lighting. Silent vertical 9:16 commercial footage.`
                   : isTechHardwareCategory
-                    ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same modern studio desk setting throughout: lively natural real-time human motion with subtle head and shoulder movement smoothly holding and turning ONLY the main rigid electronic device unit from the reference image across a wide front-lateral arc under clean soft even studio lighting so its exact original casing silhouette, legible digital display numerals, LEDs, buttons, surface textures and true colors stay completely rigid, razor-sharp and evenly lit in every frame, agile cinema camera gliding smoothly in a curved push-in through crystal-clear clean foreground air around face and shoulders while modern architectural background depth shifts fluidly far behind, steady consistent lighting. Silent vertical 9:16 commercial footage."
+                    ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same modern studio desk setting throughout: lively natural real-time human motion with subtle head and shoulder movement smoothly holding and turning ONLY the main rigid electronic device unit from the reference image across a wide front-lateral arc under clean soft even studio lighting so its exact original casing silhouette, legible digital display numerals, LEDs, buttons, surface textures and true colors stay completely rigid, razor-sharp and evenly lit in every frame, cinema camera maintaining a ${OPEN_LENS_TRACKING_CLAUSE} around face and shoulders while modern architectural background depth shifts fluidly far behind, steady consistent lighting. Silent vertical 9:16 commercial footage.`
                     : isBottleOrJarCategory
-                      ? "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same background setting throughout: lively natural real-time human motion smoothly holding and gently turning the exact product from the reference image across a smooth controlled front-lateral arc under clean soft even diffused lighting so its exact original cap color, single authentic printed front label, readable typography, textures and true colors stay razor-sharp and evenly lit in every frame, agile cinema camera gliding smoothly in a fluid orbital push-in through crystal-clear clean foreground air around face and shoulders while architectural background depth shimmers gently far behind, steady consistent lighting. Silent vertical 9:16 commercial footage."
-                      : "Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same background setting throughout: lively natural real-time human motion with natural stride, subtle head and shoulder movement presenting or wearing the exact product from the reference image under clean soft even diffused lighting so its exact original silhouette, authentic textures, crisp details and true colors stay completely rigid, true real-world scale, razor-sharp and evenly lit in every frame, agile cinema camera gliding smoothly in a fluid orbital push-in through crystal-clear clean foreground air around face and shoulders while architectural background depth shimmers gently far behind, steady consistent lighting. Silent vertical 9:16 commercial footage.")
+                      ? `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same background setting throughout: lively natural real-time human motion smoothly holding and gently turning the exact product from the reference image across a smooth controlled front-lateral arc under clean soft even diffused lighting so its exact original cap color, single authentic printed front label, readable typography, textures and true colors stay razor-sharp and evenly lit in every frame, cinema camera maintaining a ${OPEN_LENS_TRACKING_CLAUSE} around face and shoulders while architectural background depth shimmers gently far behind, steady consistent lighting. Silent vertical 9:16 commercial footage.`
+                      : `Single unbroken continuous cinema take from frame 1 through the final frame maintaining the exact same person, same medium-close framing, same clothing and same background setting throughout: lively natural real-time human motion with natural stride, subtle head and shoulder movement presenting or wearing the exact product from the reference image under clean soft even diffused lighting so its exact original silhouette, authentic textures, crisp details and true colors stay completely rigid, true real-world scale, razor-sharp and evenly lit in every frame, cinema camera maintaining a ${OPEN_LENS_TRACKING_CLAUSE} around face and shoulders while architectural background depth shimmers gently far behind, steady consistent lighting. Silent vertical 9:16 commercial footage.`)
               : isTechHardwareCategory
                 ? `Dynamic flagship 3D tech commercial motion from the very first frame through the final frame: kept compactly centered in the middle safe zone with wide clean empty margins on all four sides on a spotless dry architectural studio plinth, the exact isolated main hardware centerpiece from frame 1 stays completely rigid and crisp ${tiltBoostClause} while ${orbitBoostClause} under clean soft even dry studio lighting with crisp metallic specular reflections gliding briskly along the sculpted edges, ${watchHollowClause}, as refined dry studio light beams and crisp atmospheric bokeh shimmer dynamically far behind. Silent vertical 9:16 commercial footage.`
                 : `Vibrant dynamic 3D flagship commercial motion from the very first frame through the final frame: kept comfortably centered in the middle safe zone with generous open headroom above its top edge and clear space below, the exact standalone product from the reference image comes vividly alive hovering smoothly with lively floating momentum ${tiltBoostClause} while ${orbitBoostClause} under clean soft even studio lighting with gentle rim reflections gliding smoothly along the side edges, ${watchHollowClause}, as an agile 3D cinema camera performs an energetic curved orbit around it with consistent balanced lighting and richly animated ambient atmosphere flowing cleanly behind. Silent vertical 9:16 commercial footage.`;
 
-      let finalClipPrompt = promptText;
-      let finalNegativePrompt = String(body.negativePrompt || NEGATIVE_PROMPT_PADRAO).slice(0, 520);
+      const effectiveCutMotion = isGlobalHumanAction
+        ? sanitizeHumanLensMotionText(rawCutMotion)
+        : rawCutMotion;
+
+      let finalClipPrompt = isGlobalHumanAction
+        ? sanitizeHumanLensMotionText(promptText)
+        : promptText;
+      let finalNegativePrompt = mergeFallbackNegativePrompt(
+        body.negativePrompt || NEGATIVE_PROMPT_PADRAO
+      );
 
       if (deveUsarBanco) {
         const opcoes = extractProductSelectionParams(body, effectiveClipSeconds);
         const selecao = selecionarMelhorPrompt(opcoes);
-        finalNegativePrompt = String(body.negativePrompt || selecao.negativePrompt).slice(0, 520);
+        finalNegativePrompt = mergeFallbackNegativePrompt(
+          body.negativePrompt || selecao.negativePrompt
+        );
         promptMeta = {
           idPromptUsado: selecao.idPromptUsado,
           assinaturaUnica: selecao.assinaturaUnica,
@@ -1045,7 +1097,7 @@ export async function onRequestPost(context) {
 
         if (hasMultiCutChoreo) {
           // Modo Superprodução Multi-Cortes: preserva integralmente a coreografia cinética do corte (sem diluir o movimento!)
-          finalClipPrompt = `${rawCutMotion} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200);
+          finalClipPrompt = `${effectiveCutMotion} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200);
         } else {
           // Modo Clipe Único Veo 3.1 / Kling: usa roteiro completo de 4 cortes calibrado do banco + reforço 3D vivo
           finalClipPrompt = `${selecao.promptFinal} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200);
@@ -1054,7 +1106,12 @@ export async function onRequestPost(context) {
         finalClipPrompt = `${finalClipPrompt || "High-impact 9:16 commercial product showcase."} ${DYNAMIC_3D_MOTION_BOOST}`.slice(0, 2200);
       }
 
-      // Blindagem universal v27 (Veo 3.1 Lite • Todos os 13 nichos não-relógio): remove números de graus literais para nunca imprimir texto/graus na embalagem
+      // Garantia final v28 nas cenas humanas: remove qualquer resquício de arco curvo de lente vindo do frontend ou banco
+      if (isGlobalHumanAction) {
+        finalClipPrompt = sanitizeHumanLensMotionText(finalClipPrompt).slice(0, 2200);
+      }
+
+      // Blindagem universal v27/v28 (Veo 3.1 Lite • Todos os 13 nichos não-relógio): remove números de graus literais para nunca imprimir texto/graus na embalagem
       if (isVeoClip && !isWatchCategory) {
         finalClipPrompt = finalClipPrompt
           .replace(/\([^)]*(?:degree|degrees|°|o'clock)[^)]*\)/gi, "")
