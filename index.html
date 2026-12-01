@@ -958,7 +958,7 @@
             <path d="M27.5 16.5L34.5 22L27.5 27.5V16.5Z" fill="url(#nexoraGrad)" />
           </svg>
           <div class="brand-text">
-            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v41</span></div>
+            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">PRO v42</span></div>
             <div class="brand-sub">Estúdio Cinema IA para E-commerce &amp; TikTok Shop</div>
           </div>
         </div>
@@ -6498,6 +6498,17 @@
 
       stage.innerHTML = `
         <video id="outPlayer" class="player-916" src="${out.videoUrl}" controls playsinline></video>
+        ${Array.isArray(session.actPlan) && session.actPlan.length > 0 ? `
+        <div id="nxRedoOneClipBox" style="width:100%;padding:10px 11px;border-radius:12px;background:linear-gradient(135deg,rgba(30,41,59,0.96),rgba(15,23,42,0.96));border:1.5px solid rgba(245,158,11,0.68);text-align:left;box-shadow:0 8px 22px rgba(0,0,0,0.35);">
+          <div style="font-size:11.5px;font-weight:900;color:#fde047;margin-bottom:7px;">⚡ Refazer SÓ 1 Clipe (~35s • reaproveita os outros 3 clipes + voz + trilha com 0 cr):</div>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
+            ${session.actPlan.map((act, idx) => {
+              const r = String(act?.role || "");
+              const tag = r === "product_hero" ? "Produto 1" : (r === "person_action_1" ? "Pessoa 1" : (r === "product_kinetic_2" ? "Produto 2" : (r === "person_action_2" ? "Final" : `Cena ${idx + 1}`)));
+              return `<button type="button" class="dl-btn btn-redo-one-clip" data-clip-idx="${idx}" style="font-size:11.5px;font-weight:800;padding:8px 6px;background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.65);color:#fef08a;">🔄 Refazer Clipe ${idx + 1} (${tag})</button>`;
+            }).join("")}
+          </div>
+        </div>` : ""}
         <div class="dl-box">
           <div class="dl-title">${session.vidModel.name} • ${out.sec}s • ${cutBreak} • ${audioSummary}${elapsedTxt}</div>
           <div class="dl-dna">🛡️ ${session.dna.id} • Motor: ${session.engineUsed} • Luz: ${session.dna.light.tag} • ${out.label}</div>
@@ -6507,17 +6518,6 @@
             <button type="button" id="btnRemixAudio" class="dl-btn remix">🎵 Trocar Trilha / Narração / Re-mixar (Zero custo GPU)</button>
             <button type="button" id="btnNewVideoSameProd" class="dl-btn" style="grid-column:span 2;background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.45);color:#86efac;">🔄 Criar Outro Vídeo deste Produto (Outro Cenário/Voz • 0 cr nos PNGs)</button>
           </div>
-          ${Array.isArray(session.actPlan) && session.actPlan.length > 0 ? `
-          <div style="margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.32);">
-            <div style="font-size:10.5px;font-weight:800;color:#7dd3fc;margin-bottom:6px;">⚡ Corrigir SÓ 1 cena sem refazer o vídeo inteiro (~35s • mantém os outros clipes, voz e trilha com 0 cr):</div>
-            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
-              ${session.actPlan.map((act, idx) => {
-                const r = String(act?.role || "");
-                const tag = r === "product_hero" ? "Produto 1" : (r === "person_action_1" ? "Pessoa 1" : (r === "product_kinetic_2" ? "Produto 2" : (r === "person_action_2" ? "Final Pessoa" : `Cena ${idx + 1}`)));
-                return `<button type="button" class="dl-btn btn-redo-one-clip" data-clip-idx="${idx}" style="font-size:11px;padding:7px 6px;background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.48);color:#fde047;">🔄 Refazer Clipe ${idx + 1} (${tag})</button>`;
-              }).join("")}
-            </div>
-          </div>` : ""}
           <div class="clip-list">
             ${session.mediaItems.map((m, idx) => `<a class="clip-chip" href="${m.url}" target="_blank" rel="noopener noreferrer" download="corte-${idx + 1}.${m.type === "video" ? "mp4" : "jpg"}">${m.type === "video" ? `3D #${idx + 1}` : `4K #${idx + 1}`}</a>`).join("")}
             ${aiMusicUrl ? `<a class="clip-chip" href="${aiMusicUrl}" target="_blank" rel="noopener noreferrer" download="trilha-${session.dna.id.toLowerCase()}.wav">🎵 Trilha</a>` : ""}
@@ -7010,7 +7010,7 @@
 
         stage.innerHTML = `
           <div class="timer-badge" id="slaTimerBadge">⏱️ Tempo: 00:00 / Limite ${fmtClock(limitSec)}</div>
-          <div class="status-msg"><strong>Diretor Nível 10 v41 • ${totalUnique} Cortes 3D (${dna.id})</strong><br/>${selectedVidModel.name} • Fila Blindada (máx. 2 + 3 retries)</div>
+          <div class="status-msg"><strong>Diretor Nível 10 v42 • ${totalUnique} Cortes 3D (${dna.id})</strong><br/>${selectedVidModel.name} • Fila Blindada (máx. 2 + 3 retries)</div>
           <div class="status-log" id="pipeLog"></div>
           <div class="progress-bar-wrap"><div class="progress-bar-fill" id="pipeBar" style="width:8%"></div></div>
           <div class="clip-list" id="liveReadyLinks"></div>
@@ -10341,52 +10341,52 @@
         }
         if (nicheId === "brinquedos") {
           return [
-            { scene: `Vibrant cheerful sunlit commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} inside a bright modern playroom bathed in happy natural daylight with colorful floating pastel bokeh spheres far behind, centered in the upper-center safe zone.`, motionAtm: "colorful floating pastel bokeh spheres and happy natural daylight far behind" },
-            { scene: `Bright playful studio commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above a sunlit Scandinavian birch-wood play stage with warm golden sunbeams and joyful multicolored light bokeh far behind, upper-center safe zone.`, motionAtm: "warm sunbeams and joyful multicolored studio bokeh far behind" },
-            { scene: `Cheerful sky-bright commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} inside an airy sunlit family creative loft with crisp cheerful light and floating glowing color-bubble bokeh far behind, upper-center safe zone.`, motionAtm: "floating glowing color-bubble bokeh and crisp cheerful daylight far behind" },
-            { scene: `Lively modern kids-studio commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above a smooth cream-and-wood architectural play podium with soft rainbow prism light reflections and bright bokeh far behind, upper-center safe zone.`, motionAtm: "soft rainbow prism light reflections and bright studio bokeh far behind" },
-            { scene: `Joyful outdoor sunlit patio commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} bathed in warm golden afternoon sunshine with cheerful sunlit garden colors and floating sunlit sparkles far behind, upper-center safe zone.`, motionAtm: "warm afternoon sunshine and floating sunlit sparkles far behind" },
-            { scene: `Crisp editorial toy-showcase commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} in a bright clean pastel-sky architectural studio with vibrant soft light beams and playful depth bokeh far behind, upper-center safe zone.`, motionAtm: "vibrant soft studio light beams and playful pastel bokeh far behind" }
+            { scene: `Vibrant cheerful sunlit commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} inside a bright modern playroom bathed in happy natural daylight with colorful floating pastel bokeh spheres far behind, centered in the upper-center safe zone.`, motionAtm: "colorful floating pastel bokeh spheres and happy natural daylight far behind" },
+            { scene: `Bright playful studio commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above a sunlit Scandinavian birch-wood play stage with warm golden sunbeams and joyful multicolored light bokeh far behind, upper-center safe zone.`, motionAtm: "warm sunbeams and joyful multicolored studio bokeh far behind" },
+            { scene: `Cheerful sky-bright commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} inside an airy sunlit family creative loft with crisp cheerful light and floating glowing color-bubble bokeh far behind, upper-center safe zone.`, motionAtm: "floating glowing color-bubble bokeh and crisp cheerful daylight far behind" },
+            { scene: `Lively modern kids-studio commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above a smooth cream-and-wood architectural play podium with soft rainbow prism light reflections and bright bokeh far behind, upper-center safe zone.`, motionAtm: "soft rainbow prism light reflections and bright studio bokeh far behind" },
+            { scene: `Joyful outdoor sunlit patio commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} bathed in warm golden afternoon sunshine with cheerful sunlit garden colors and floating sunlit sparkles far behind, upper-center safe zone.`, motionAtm: "warm afternoon sunshine and floating sunlit sparkles far behind" },
+            { scene: `Crisp editorial toy-showcase commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} in a bright clean pastel-sky architectural studio with vibrant soft light beams and playful depth bokeh far behind, upper-center safe zone.`, motionAtm: "vibrant soft studio light beams and playful pastel bokeh far behind" }
           ];
         }
         if (nicheId === "pet") {
           return [
-            { scene: `Warm heartwarming sunlit home commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} inside a cozy bright sunlit living room with golden morning sunbeams and airy floating bokeh far behind, centered in the upper-center safe zone.`, motionAtm: "golden morning sunbeams and airy sunlit home bokeh far behind" },
-            { scene: `Bright welcoming sunlit garden-terrace commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} framed by warm wood decking, soft lush greenery and golden afternoon light far behind, upper-center safe zone.`, motionAtm: "warm afternoon sunlight and soft lush garden bokeh far behind" },
-            { scene: `Cozy Scandinavian home-studio commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above light honey-oak textures with bright natural window daylight and soft warm dust motes far behind, upper-center safe zone.`, motionAtm: "bright natural window light and gentle sunlit dust motes far behind" },
-            { scene: `Airy sunlit apartment-balcony commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} bathed in warm golden-hour sunrays with soft warm bokeh and serene home depth far behind, upper-center safe zone.`, motionAtm: "warm golden-hour sunrays and serene balcony bokeh far behind" },
-            { scene: `Clean bright modern family-lounge commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} against soft beige linen, warm wood accents and crisp morning window sunbeams far behind, upper-center safe zone.`, motionAtm: "crisp morning window sunbeams and soft warm home bokeh far behind" },
-            { scene: `Heartwarming park-view sunlit room commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} bathed in cheerful golden daylight with lush soft-focus outdoor greenery bokeh far behind, upper-center safe zone.`, motionAtm: "cheerful golden daylight and soft outdoor greenery bokeh far behind" }
+            { scene: `Warm heartwarming sunlit home commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} inside a cozy bright sunlit living room with golden morning sunbeams and airy floating bokeh far behind, centered in the upper-center safe zone.`, motionAtm: "golden morning sunbeams and airy sunlit home bokeh far behind" },
+            { scene: `Bright welcoming sunlit garden-terrace commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} framed by warm wood decking, soft lush greenery and golden afternoon light far behind, upper-center safe zone.`, motionAtm: "warm afternoon sunlight and soft lush garden bokeh far behind" },
+            { scene: `Cozy Scandinavian home-studio commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above light honey-oak textures with bright natural window daylight and soft warm dust motes far behind, upper-center safe zone.`, motionAtm: "bright natural window light and gentle sunlit dust motes far behind" },
+            { scene: `Airy sunlit apartment-balcony commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} bathed in warm golden-hour sunrays with soft warm bokeh and serene home depth far behind, upper-center safe zone.`, motionAtm: "warm golden-hour sunrays and serene balcony bokeh far behind" },
+            { scene: `Clean bright modern family-lounge commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} against soft beige linen, warm wood accents and crisp morning window sunbeams far behind, upper-center safe zone.`, motionAtm: "crisp morning window sunbeams and soft warm home bokeh far behind" },
+            { scene: `Heartwarming park-view sunlit room commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} bathed in cheerful golden daylight with lush soft-focus outdoor greenery bokeh far behind, upper-center safe zone.`, motionAtm: "cheerful golden daylight and soft outdoor greenery bokeh far behind" }
           ];
         }
         if (nicheId === "perfumes") {
           return [
-            { scene: `Sensual luxury commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} high above dark reflective smoked glass bathed in warm golden amber rim light, silky rising mist and shimmering gold sparks floating far behind, upper-center safe zone.`, motionAtm: "silky rising mist, warm golden amber rim light and shimmering gold sparks far behind" },
-            { scene: `Haute-parfumerie commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above polished Nero Marquina black marble with fine golden dust drifting slowly through dramatic warm chiaroscuro spotlights far behind, upper-center safe zone.`, motionAtm: "fine golden dust drifting through warm chiaroscuro spotlights far behind" },
-            { scene: `Architectural golden-hour perfume commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above honed warm travertine stone sliced by dramatic golden sunset light shafts and glowing amber bokeh far behind, upper-center safe zone.`, motionAtm: "dramatic golden sunset light shafts and glowing amber bokeh far behind" },
-            { scene: `Opulent smoked-crystal commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above heavy dark smoked-crystal facets bathed in warm champagne-gold bokeh spheres and gliding studio light beams far behind, upper-center safe zone.`, motionAtm: "warm champagne-gold bokeh spheres and gliding studio light beams far behind" },
-            { scene: `Velvet noir-luxury commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} inside a pitch-black architectural gallery with billowing slow-motion golden-lit silk mist and subtle floating embers far behind, upper-center safe zone.`, motionAtm: "billowing slow-motion golden-lit mist and subtle floating embers far behind" },
-            { scene: `Parisian boutique-vault commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} framed by dark brushed bronze reflections, luminous overhead god-rays and soft warm bokeh far behind, upper-center safe zone.`, motionAtm: "luminous overhead god-rays and warm brushed-bronze bokeh far behind" }
+            { scene: `Sensual luxury commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} high above dark reflective smoked glass bathed in warm golden amber rim light, silky rising mist and shimmering gold sparks floating far behind, upper-center safe zone.`, motionAtm: "silky rising mist, warm golden amber rim light and shimmering gold sparks far behind" },
+            { scene: `Haute-parfumerie commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above polished Nero Marquina black marble with fine golden dust drifting slowly through dramatic warm chiaroscuro spotlights far behind, upper-center safe zone.`, motionAtm: "fine golden dust drifting through warm chiaroscuro spotlights far behind" },
+            { scene: `Architectural golden-hour perfume commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above honed warm travertine stone sliced by dramatic golden sunset light shafts and glowing amber bokeh far behind, upper-center safe zone.`, motionAtm: "dramatic golden sunset light shafts and glowing amber bokeh far behind" },
+            { scene: `Opulent smoked-crystal commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above heavy dark smoked-crystal facets bathed in warm champagne-gold bokeh spheres and gliding studio light beams far behind, upper-center safe zone.`, motionAtm: "warm champagne-gold bokeh spheres and gliding studio light beams far behind" },
+            { scene: `Velvet noir-luxury commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} inside a pitch-black architectural gallery with billowing slow-motion golden-lit silk mist and subtle floating embers far behind, upper-center safe zone.`, motionAtm: "billowing slow-motion golden-lit mist and subtle floating embers far behind" },
+            { scene: `Parisian boutique-vault commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} framed by dark brushed bronze reflections, luminous overhead god-rays and soft warm bokeh far behind, upper-center safe zone.`, motionAtm: "luminous overhead god-rays and warm brushed-bronze bokeh far behind" }
           ];
         }
         if (nicheId === "beleza") {
           return [
-            { scene: `Opulent luxury penthouse marble gallery commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above polished white Carrara marble and sunlit architectural columns with soft ambient depth far behind, upper-center safe zone.`, motionAtm: "gliding warm penthouse sunlight beams and soft architectural marble reflections far behind" },
-            { scene: `Haute-boutique luxury salon commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above glossy pearl-ivory stone inside a sunlit architectural boutique gallery with warm sculptural light beams far behind, upper-center safe zone.`, motionAtm: "warm sculptural boutique light beams and soft pearl-stone depth far behind" },
-            { scene: `Sunlit Parisian architectural terrace commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above smooth pale limestone bathed in dappled golden-hour sunlight and creamy architectural arches far behind, upper-center safe zone.`, motionAtm: "dappled golden-hour terrace sunlight and creamy architectural limestone depth far behind" },
-            { scene: `Palatial travertine-and-brass gallery commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above honed Italian travertine stone with warm champagne-brass accents and soft morning sunbeams far behind, upper-center safe zone.`, motionAtm: "warm morning travertine sunbeams and champagne-brass depth far behind" },
-            { scene: `Minimalist luxury alabaster conservatory commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} framed by warm curved alabaster arches and serene golden daylight streaming far behind, upper-center safe zone.`, motionAtm: "serene golden conservatory daylight and sculpted alabaster shadows far behind" },
-            { scene: `Upscale Milanese luxury lounge commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above cream marble and fluted champagne-oak columns bathed in clean luminous daylight far behind, upper-center safe zone.`, motionAtm: "clean luminous daylight gliding across fluted oak and cream marble far behind" }
+            { scene: `Opulent luxury penthouse marble gallery commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above polished white Carrara marble and sunlit architectural columns with soft ambient depth far behind, upper-center safe zone.`, motionAtm: "gliding warm penthouse sunlight beams and soft architectural marble reflections far behind" },
+            { scene: `Haute-boutique luxury salon commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above glossy pearl-ivory stone inside a sunlit architectural boutique gallery with warm sculptural light beams far behind, upper-center safe zone.`, motionAtm: "warm sculptural boutique light beams and soft pearl-stone depth far behind" },
+            { scene: `Sunlit Parisian architectural terrace commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above smooth pale limestone bathed in dappled golden-hour sunlight and creamy architectural arches far behind, upper-center safe zone.`, motionAtm: "dappled golden-hour terrace sunlight and creamy architectural limestone depth far behind" },
+            { scene: `Palatial travertine-and-brass gallery commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above honed Italian travertine stone with warm champagne-brass accents and soft morning sunbeams far behind, upper-center safe zone.`, motionAtm: "warm morning travertine sunbeams and champagne-brass depth far behind" },
+            { scene: `Minimalist luxury alabaster conservatory commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} framed by warm curved alabaster arches and serene golden daylight streaming far behind, upper-center safe zone.`, motionAtm: "serene golden conservatory daylight and sculpted alabaster shadows far behind" },
+            { scene: `Upscale Milanese luxury lounge commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above cream marble and fluted champagne-oak columns bathed in clean luminous daylight far behind, upper-center safe zone.`, motionAtm: "clean luminous daylight gliding across fluted oak and cream marble far behind" }
           ];
         }
         if (nicheId === "casa") {
           return [
-            { scene: `Bright clean modern architectural home hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above a sunlit light quartz modern counter with warm morning sunbeams and airy modern home bokeh far behind, upper-center safe zone.`, motionAtm: "warm morning sunbeams and airy modern home bokeh far behind" },
-            { scene: `Contemporary designer kitchen commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above a warm natural oak island bathed in crisp daylight and soft bright interior depth far behind, upper-center safe zone.`, motionAtm: "crisp natural daylight and bright modern interior bokeh far behind" },
-            { scene: `Minimalist architectural studio home hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above honed cream travertine stone with clean diagonal window sunlight and soft luminous bokeh far behind, upper-center safe zone.`, motionAtm: "clean diagonal window sunlight and soft luminous bokeh far behind" },
-            { scene: `Bright upscale apartment commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above polished pale marble with warm golden-hour window rays and serene home bokeh far behind, upper-center safe zone.`, motionAtm: "warm golden-hour window rays and serene home bokeh far behind" },
-            { scene: `Sleek modern utility commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} above brushed light architectural concrete bathed in clean studio daylight and crisp bright depth far behind, upper-center safe zone.`, motionAtm: "clean studio daylight and crisp modern depth bokeh far behind" },
-            { scene: `High-trust editorial home commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width (over one-third open empty margins on all four sides) ${diagRight} inside a sunlit Scandinavian kitchen-studio with warm wood depth and soft sparkling daylight bokeh far behind, upper-center safe zone.`, motionAtm: "warm Scandinavian daylight and soft sparkling bokeh far behind" }
+            { scene: `Bright clean modern architectural home hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above a sunlit light quartz modern counter with warm morning sunbeams and airy modern home bokeh far behind, upper-center safe zone.`, motionAtm: "warm morning sunbeams and airy modern home bokeh far behind" },
+            { scene: `Contemporary designer kitchen commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above a warm natural oak island bathed in crisp daylight and soft bright interior depth far behind, upper-center safe zone.`, motionAtm: "crisp natural daylight and bright modern interior bokeh far behind" },
+            { scene: `Minimalist architectural studio home hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above honed cream travertine stone with clean diagonal window sunlight and soft luminous bokeh far behind, upper-center safe zone.`, motionAtm: "clean diagonal window sunlight and soft luminous bokeh far behind" },
+            { scene: `Bright upscale apartment commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above polished pale marble with warm golden-hour window rays and serene home bokeh far behind, upper-center safe zone.`, motionAtm: "warm golden-hour window rays and serene home bokeh far behind" },
+            { scene: `Sleek modern utility commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} above brushed light architectural concrete bathed in clean studio daylight and crisp bright depth far behind, upper-center safe zone.`, motionAtm: "clean studio daylight and crisp modern depth bokeh far behind" },
+            { scene: `High-trust editorial home commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagRight} inside a sunlit Scandinavian kitchen-studio with warm wood depth and soft sparkling daylight bokeh far behind, upper-center safe zone.`, motionAtm: "warm Scandinavian daylight and soft sparkling bokeh far behind" }
           ];
         }
         if (cat === "audio" || cat === "tech" || cat === "vr") {
@@ -10401,14 +10401,14 @@
             { scene: `Nocturnal minimalist loft-tech commercial hero shot of ${hwCore} positioned cleanly in a sleek ${diagRight}, ${hwMargin}, on a spotless dry matte dark-stone studio table with refined evening city skyline bokeh softly blurred far behind and crisp even studio key light on the hardware.`, motionAtm: "refined evening skyline bokeh spheres and clean dry studio reflections far behind" }
           ];
         }
-        // Universal / Suplementos / Tênis / Óculos / Auto / Bolsas / Joias (v40: enquadramento aberto real ~27% com >1/3 de margem livre nas 4 bordas + piso fosco + tampa única fiel!)
+        // Universal / Suplementos / Tênis / Óculos / Auto / Bolsas / Joias (v42: fundo escuro arquitetônico rico de borda a borda + escala travada na Reference Image 1 + zero "curling mist" / zero "empty space"!)
         return [
-          { scene: `Pulled-back medium-wide vertical 9:16 blockbuster commercial hero shot with ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width ${diagRight} (over one-third open empty atmospheric space on left, right, top and bottom margins around it, keeping its one single intact original vibrant colored lid, single unified body height and single front label cleanly centered) floating high above matte raw dark volcanic basalt stone with a warm golden solar eclipse corona far behind, delicate rising golden embers and bright even front-and-rim studio light, product compact in the center safe zone.`, motionAtm: "warm golden sparks rising continuously upward and soft solar eclipse rim light far behind" },
-          { scene: `Pulled-back medium-wide dark-architecture luxury commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width ${diagRight} (over one-third open empty margins on all four sides, keeping its one single intact original vibrant colored lid and single unified body height strictly faithful) high above matte honed charcoal basalt stone with slow golden-lit volumetric studio mist, subtle architectural light shafts and glowing micro-embers drifting far behind, centered cleanly in the center safe zone.`, motionAtm: "slow golden-lit studio mist, architectural light shafts and drifting micro-embers far behind" },
-          { scene: `Pulled-back medium-wide Swiss-atelier noir commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width ${diagRight} (over one-third open empty margins on all four sides, keeping its one single intact original vibrant colored lid and single unified body height strictly faithful) high above matte honed black slate inside a velvet dark studio with pinpoint warm-gold spotlights and delicate floating gold dust motes drifting smoothly far behind, center safe zone.`, motionAtm: "delicate floating gold dust motes and sweeping pinpoint studio spotlights far behind" },
-          { scene: `Pulled-back medium-wide flagship matte-obsidian commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width ${diagRight} (over one-third open empty margins on all four sides, keeping its one single intact original vibrant colored lid and single unified body height strictly faithful) high above a smooth matte non-reflective charcoal architectural stage bathed in bright neutral-white overhead softbox beams and shimmering warm bokeh depth far behind, center safe zone.`, motionAtm: "gliding silver-white specular studio beams and shimmering warm bokeh far behind" },
-          { scene: `Pulled-back medium-wide high-luxury dark-showroom commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width ${diagRight} (over one-third open empty margins on all four sides, keeping its one single intact original vibrant colored lid and single unified body height strictly faithful) high above a matte brushed dark gunmetal-titanium architectural plinth with dramatic diagonal god-rays, curling charcoal mist and warm amber rim glints far behind, center safe zone.`, motionAtm: "dramatic diagonal god-rays, curling charcoal mist and warm amber rim glints far behind" },
-          { scene: `Pulled-back medium-wide nocturnal penthouse-skyline commercial hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ~27% frame width ${diagRight} (over one-third open empty margins on all four sides, keeping its one single intact original vibrant colored lid and single unified body height strictly faithful) high above matte dark honed slate with rich golden evening city skyline bokeh spheres shimmering softly far behind and bright neutral-white front commercial key light on the product, center safe zone.`, motionAtm: "shimmering golden evening skyline bokeh spheres and smooth studio reflections far behind" }
+          { scene: `Wide vertical 9:16 dark luxury commercial hero photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant matte dark volcanic basalt plinth and studio floor visible in the lower third, inside a deep pitch-obsidian studio filled edge to edge with a subtle warm golden eclipse glow and delicate golden micro-sparks far behind, bright clean neutral-white front key light.`, motionAtm: "delicate golden micro-sparks drifting gently upward and subtle warm rim light far behind" },
+          { scene: `Wide vertical 9:16 dark architectural commercial hero photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant matte charcoal basalt pedestal and studio floor visible in the lower third, inside a deep dark-charcoal architectural hall with tall shadowed stone columns, soft diagonal warm light shafts and fine floating gold dust far behind, bright even neutral-white front key light.`, motionAtm: "soft diagonal architectural light shafts and fine golden dust motes drifting far behind" },
+          { scene: `Wide vertical 9:16 Swiss-atelier dark commercial hero photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant matte black slate pedestal and studio floor visible in the lower third, inside a deep velvet-black gallery lit by balanced overhead spotlights and delicate champagne-gold bokeh spheres far behind, bright even front key light.`, motionAtm: "delicate floating gold dust motes and warm gallery bokeh shimmering softly far behind" },
+          { scene: `Wide vertical 9:16 flagship obsidian commercial hero photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant smooth matte charcoal architectural stage and dark studio floor visible in the lower third, inside a deep matte-black studio with clean diagonal silver-white architectural light beams and subtle warm bokeh far behind, bright even front key light.`, motionAtm: "gliding silver-white studio light beams and subtle warm bokeh far behind" },
+          { scene: `Wide vertical 9:16 dark-showroom commercial hero photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant matte brushed gunmetal architectural plinth and wide dark studio floor visible in the lower third, inside a deep obsidian gallery sliced by soft diagonal golden-white light rays and tiny warm amber bokeh far behind, bright even front key light.`, motionAtm: "soft diagonal golden-white light rays and subtle amber bokeh far behind" },
+          { scene: `Wide vertical 9:16 nocturnal penthouse commercial hero photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant matte dark honed slate pedestal and floor visible in the lower third, set against a deep midnight-dark penthouse window with soft golden evening city skyline bokeh spheres far behind, bright neutral-white front key light.`, motionAtm: "soft golden evening city skyline bokeh spheres shimmering gently far behind" }
         ];
       }
 
@@ -10448,32 +10448,32 @@
         }
         if (nicheId === "brinquedos" || cat === "toys") {
           return [
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT FLOATING STAGE): ${refItem}${macroClause} floating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} keeping 100% of its exact front shape, colors and details strictly faithful to Reference Image 1 inside a vibrant sunlit pastel studio with floating colorful bokeh spheres far behind and open space around it, upper-center safe zone.`, motionAtm: "floating colorful pastel bokeh spheres and bright cheerful light far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT WOOD PLAY STAGE): ${refItem}${macroClause} floating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 above a sunlit natural birch play table with playful rainbow light prisms drifting far behind, upper-center safe zone.`, motionAtm: "playful drifting rainbow light prisms and warm sunlit studio bokeh far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT SUNNY GARDEN): ${refItem}${macroClause} floating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 in a cheerful sunlit backyard terrace with floating soap-bubble light reflections and bright bokeh far behind, upper-center safe zone.`, motionAtm: "floating sunlit bubble reflections and cheerful bright bokeh far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT SKY STUDIO): ${refItem}${macroClause} floating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 inside a bright airy sky-blue and cream play studio with sparkling sunlit motes drifting upward far behind, upper-center safe zone.`, motionAtm: "sparkling sunlit motes drifting upward in bright airy depth far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT CREATIVE ROOM): ${refItem}${macroClause} floating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 inside a joyful sunlit modern kids room with warm golden sunbeams and colorful soft-focus blocks in deep bokeh far behind, upper-center safe zone.`, motionAtm: "warm golden sunbeams and joyful colorful room bokeh far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT GOLDEN LIGHT): ${refItem}${macroClause} floating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 in a bright crisp white-and-amber studio with lively dancing sunlight sparkles far behind, upper-center safe zone.`, motionAtm: "lively dancing sunlight sparkles and bright cheerful bokeh far behind" }
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT FLOATING STAGE): ${refItem}${macroClause} floating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} keeping 100% of its exact front shape, colors and details strictly faithful to Reference Image 1 inside a vibrant sunlit pastel studio with floating colorful bokeh spheres far behind and open space around it, upper-center safe zone.`, motionAtm: "floating colorful pastel bokeh spheres and bright cheerful light far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT WOOD PLAY STAGE): ${refItem}${macroClause} floating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 above a sunlit natural birch play table with playful rainbow light prisms drifting far behind, upper-center safe zone.`, motionAtm: "playful drifting rainbow light prisms and warm sunlit studio bokeh far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT SUNNY GARDEN): ${refItem}${macroClause} floating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 in a cheerful sunlit backyard terrace with floating soap-bubble light reflections and bright bokeh far behind, upper-center safe zone.`, motionAtm: "floating sunlit bubble reflections and cheerful bright bokeh far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT SKY STUDIO): ${refItem}${macroClause} floating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 inside a bright airy sky-blue and cream play studio with sparkling sunlit motes drifting upward far behind, upper-center safe zone.`, motionAtm: "sparkling sunlit motes drifting upward in bright airy depth far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT CREATIVE ROOM): ${refItem}${macroClause} floating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 inside a joyful sunlit modern kids room with warm golden sunbeams and colorful soft-focus blocks in deep bokeh far behind, upper-center safe zone.`, motionAtm: "warm golden sunbeams and joyful colorful room bokeh far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT GOLDEN LIGHT): ${refItem}${macroClause} floating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 in a bright crisp white-and-amber studio with lively dancing sunlight sparkles far behind, upper-center safe zone.`, motionAtm: "lively dancing sunlight sparkles and bright cheerful bokeh far behind" }
           ];
         }
         if (nicheId === "pet" || cat === "pet") {
           return [
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT SUNLIT GARDEN PATIO): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} keeping 100% of its exact front design and colors strictly faithful to Reference Image 1 in a bright golden-hour garden terrace with soft sunlight rays and drifting warm bokeh far behind, upper-center safe zone.`, motionAtm: "soft golden-hour sunlight rays and drifting warm garden bokeh far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT COZY WINDOW LOUNGE): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 in a sunlit modern wood living room beside tall sunny windows with warm morning light beams far behind, upper-center safe zone.`, motionAtm: "warm morning window light beams and cozy home bokeh far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT SUNNY VERANDA): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 on a warm sunlit stone veranda with soft swaying greenery and luminous golden bokeh far behind, upper-center safe zone.`, motionAtm: "soft swaying greenery shadows and luminous golden bokeh far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT BRIGHT SCANDINAVIAN ROOM): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 in a bright warm oak-and-linen room with drifting sunlit dust motes far behind, upper-center safe zone.`, motionAtm: "drifting sunlit motes and warm airy Scandinavian depth far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT PARK SUNLIGHT): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 bathed in warm late-afternoon park sunshine with creamy golden-green bokeh far behind, upper-center safe zone.`, motionAtm: "warm late-afternoon sunshine and creamy golden-green bokeh far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT SUNLIT ENTRYWAY): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 in a bright welcoming home hallway with crisp daylight reflections and soft warm bokeh far behind, upper-center safe zone.`, motionAtm: "crisp daylight reflections and soft welcoming home bokeh far behind" }
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT SUNLIT GARDEN PATIO): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} keeping 100% of its exact front design and colors strictly faithful to Reference Image 1 in a bright golden-hour garden terrace with soft sunlight rays and drifting warm bokeh far behind, upper-center safe zone.`, motionAtm: "soft golden-hour sunlight rays and drifting warm garden bokeh far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT COZY WINDOW LOUNGE): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 in a sunlit modern wood living room beside tall sunny windows with warm morning light beams far behind, upper-center safe zone.`, motionAtm: "warm morning window light beams and cozy home bokeh far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT SUNNY VERANDA): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 on a warm sunlit stone veranda with soft swaying greenery and luminous golden bokeh far behind, upper-center safe zone.`, motionAtm: "soft swaying greenery shadows and luminous golden bokeh far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT BRIGHT SCANDINAVIAN ROOM): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 in a bright warm oak-and-linen room with drifting sunlit dust motes far behind, upper-center safe zone.`, motionAtm: "drifting sunlit motes and warm airy Scandinavian depth far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT PARK SUNLIGHT): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 bathed in warm late-afternoon park sunshine with creamy golden-green bokeh far behind, upper-center safe zone.`, motionAtm: "warm late-afternoon sunshine and creamy golden-green bokeh far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT SUNLIT ENTRYWAY): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 in a bright welcoming home hallway with crisp daylight reflections and soft warm bokeh far behind, upper-center safe zone.`, motionAtm: "crisp daylight reflections and soft welcoming home bokeh far behind" }
           ];
         }
         if (nicheId === "beleza" || cat === "beauty" || nicheId === "casa" || cat === "home") {
           return [
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN PRIVATE LUXURY SPA SANCTUARY): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} keeping 100% of its exact front bottle/product shape, single authentic front label and colors strictly faithful to Reference Image 1 inside an opulent five-star private spa sanctuary above calm crystal water ripples and sunlit travertine with shimmering water caustics far behind, upper-center safe zone.`, motionAtm: "calm crystal spa water ripples and shimmering sunlit travertine caustics far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN ONYX & GOLD SPA LOUNGE): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 inside a serene backlit onyx spa lounge with brushed champagne-gold water basin reflections far behind, upper-center safe zone.`, motionAtm: "warm backlit onyx reflections and serene spa water shimmer far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN BOTANICAL GLASS SPA): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 inside a bright botanical glass luxury spa with calm turquoise-crystal pool reflections and soft dappled sunlight far behind, upper-center safe zone.`, motionAtm: "soft dappled botanical spa sunlight and calm crystal pool reflections far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN FIVE-STAR THERMAL SUITE): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 inside an architectural limestone thermal spa suite with tranquil mirror water and warm architectural wall wash far behind, upper-center safe zone.`, motionAtm: "tranquil limestone thermal-spa water reflections and warm architectural glow far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN PENTHOUSE HYDRO-SPA): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 inside a bright penthouse hydro-spa gallery with pale veined marble, calm water ripples and clean afternoon sunbeams far behind, upper-center safe zone.`, motionAtm: "clean afternoon sunbeams and pale marble water ripples far behind" },
-            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN NORDIC LUXURY SPA): ${refItem}${macroClause} levitating gracefully in mid-air at ~27% frame width (over one-third open empty margins on all four sides) ${diagLeft} strictly faithful to Reference Image 1 inside a serene Scandinavian pale-oak and travertine luxury spa bathed in crisp natural skylight and gentle water reflections far behind, upper-center safe zone.`, motionAtm: "crisp Scandinavian spa skylight and gentle travertine water reflections far behind" }
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN PRIVATE LUXURY SPA SANCTUARY): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} keeping 100% of its exact front bottle/product shape, single authentic front label and colors strictly faithful to Reference Image 1 inside an opulent five-star private spa sanctuary above calm crystal water ripples and sunlit travertine with shimmering water caustics far behind, upper-center safe zone.`, motionAtm: "calm crystal spa water ripples and shimmering sunlit travertine caustics far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN ONYX & GOLD SPA LOUNGE): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 inside a serene backlit onyx spa lounge with brushed champagne-gold water basin reflections far behind, upper-center safe zone.`, motionAtm: "warm backlit onyx reflections and serene spa water shimmer far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN BOTANICAL GLASS SPA): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 inside a bright botanical glass luxury spa with calm turquoise-crystal pool reflections and soft dappled sunlight far behind, upper-center safe zone.`, motionAtm: "soft dappled botanical spa sunlight and calm crystal pool reflections far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN FIVE-STAR THERMAL SUITE): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 inside an architectural limestone thermal spa suite with tranquil mirror water and warm architectural wall wash far behind, upper-center safe zone.`, motionAtm: "tranquil limestone thermal-spa water reflections and warm architectural glow far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN PENTHOUSE HYDRO-SPA): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 inside a bright penthouse hydro-spa gallery with pale veined marble, calm water ripples and clean afternoon sunbeams far behind, upper-center safe zone.`, motionAtm: "clean afternoon sunbeams and pale marble water ripples far behind" },
+            { scene: `SCENE 3 — SECOND CINEMATIC WORLD (OPPOSITE UPPER-LEFT DIAGONAL POSE IN NORDIC LUXURY SPA): ${refItem}${macroClause} levitating gracefully in mid-air at its exact compact centered scale from Reference Image 1 surrounded by rich full-bleed background depth on all four sides ${diagLeft} strictly faithful to Reference Image 1 inside a serene Scandinavian pale-oak and travertine luxury spa bathed in crisp natural skylight and gentle water reflections far behind, upper-center safe zone.`, motionAtm: "crisp Scandinavian spa skylight and gentle travertine water reflections far behind" }
           ];
         }
         if (cat === "audio" || cat === "tech" || cat === "vr") {
@@ -10488,16 +10488,14 @@
             { scene: `SCENE 3 — SECOND CINEMATIC DRY-STUDIO TECH WORLD (MIRROR-OPPOSITE ELEVATED FRONT-LEFT POSE IN KEYNOTE LOFT): ${refItem}${macroClause} positioned solidly ${diagLeftTech} on a spotless dry minimalist gunmetal display plinth with refined twilight architectural glass reflections far behind and balanced studio lighting, ${hwKitDetail}, upper-center safe zone.`, motionAtm: "refined twilight glass reflections and clean dry studio highlights far behind" }
           ];
         }
-        // Dark / Luxury / Universal / Perfume / Suplementos / Footwear / Sunglasses (v41: plano amplo arquitetônico igual Cena 1 com piso/plinto distante no terço inferior + >30% de headroom livre acima da tampa + ~26% largura!)
-        const wideStageAnchor = "WIDE ARCHITECTURAL STUDIO CAMERA DISTANCE: photograph the entire product small and compact inside ONLY the middle vertical third of the 9:16 frame (~26% frame width, ~30% frame height) with at least one-third open empty headroom above the complete intact top cap/lid, wide empty space on left and right, and a distant matte architectural studio floor and low pedestal clearly visible in the bottom third";
-        const singleLidSceneLock = "strictly preserving its one single intact original vibrant colored top cap/lid, single unified body height, single unique front label panel centered cleanly on the front face and smooth clean plain matching-color side walls strictly faithful to Reference Image 1";
+        // Dark / Luxury / Universal / Perfume / Suplementos / Footwear / Sunglasses (v42: fundo escuro profundo de borda a borda já no frame 1 + escala travada na Reference Image 1 + zero fundo branco/cinza + zero fita preta!)
         return [
-          { scene: `Wide pulled-back vertical 9:16 architectural commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant matte dark volcanic basalt stone plinth and wide studio floor visible below, with rising golden micro-embers and warm diagonal gallery light shafts far behind.`, motionAtm: "rising golden micro-embers, warm diagonal gallery light shafts and rich architectural bokeh far behind" },
-          { scene: `Wide pulled-back vertical 9:16 dark-architecture commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant matte honed basalt architectural pedestal and studio floor visible below, with luminous micro-sparks drifting upward and crisp silver-gold architectural light beams far behind.`, motionAtm: "slow-motion luminous micro-sparks drifting upward and crisp silver-gold architectural light beams far behind" },
-          { scene: `Wide pulled-back vertical 9:16 monumental dark-gallery commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant wide matte black architectural slate pedestal and cavernous dark studio floor visible below, with tall stone columns, subtle warm golden-lit mist ribbons and bright even front-and-rim lighting far behind.`, motionAtm: "subtle warm golden-lit mist ribbons and architectural dark-gallery light shafts far behind" },
-          { scene: `Wide pulled-back vertical 9:16 Swiss-atelier commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant matte charcoal architectural plinth and wide studio floor visible below, with fine champagne-gold dust motes drifting slowly through pinpoint gallery spotlights far behind.`, motionAtm: "shimmering fine gold-dust motes drifting through deep champagne-gold gallery spotlights far behind" },
-          { scene: `Wide pulled-back vertical 9:16 brutalist-gallery commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant matte carved charcoal-slate monolith pedestal and wide studio floor visible below, sliced by dramatic diagonal golden-white architectural god-rays and delicate embers far behind.`, motionAtm: "dramatic diagonal golden-white god-rays and delicate drifting studio embers far behind" },
-          { scene: `Wide pulled-back vertical 9:16 flagship-showroom commercial shot (${wideStageAnchor}): ${refItem} floating weightlessly in the middle vertical third ${diagLeft}, ${singleLidSceneLock}, ${watchWaterDetail}, high above a distant matte brushed dark gunmetal architectural pedestal and wide floor visible below, illuminated by warm overhead showroom light shafts and rich evening luxury bokeh far behind.`, motionAtm: "warm overhead showroom light shafts and rich luxury bokeh far behind" }
+          { scene: `Wide vertical 9:16 deep-obsidian commercial photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant matte dark basalt plinth and dark studio floor visible in the lower third, inside a deep matte-black architectural gallery extending seamlessly to all four borders with subtle warm diagonal wall light shafts and fine golden micro-sparks far behind, bright even front key light.`, motionAtm: "subtle warm diagonal architectural light shafts and fine golden micro-sparks drifting gently far behind" },
+          { scene: `Wide vertical 9:16 dark-stone commercial photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant matte charcoal architectural pedestal and dark floor visible in the lower third, inside a deep nocturnal slate studio extending seamlessly to all four borders with crisp silver-gold rim light beams and soft distant bokeh far behind, bright even front key light.`, motionAtm: "crisp silver-gold rim light beams and soft distant nocturnal bokeh far behind" },
+          { scene: `Wide vertical 9:16 monumental dark-gallery commercial photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant matte black slate monolith and dark studio floor visible in the lower third, inside a deep dark-charcoal architectural hall with tall shadowed columns and balanced warm overhead gallery spotlights far behind, bright even front key light.`, motionAtm: "balanced warm overhead gallery light beams and subtle architectural depth parallax far behind" },
+          { scene: `Wide vertical 9:16 luxury dark-atelier commercial photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant matte charcoal stone plinth and dark floor visible in the lower third, inside a deep pitch-black luxury studio extending seamlessly to all four borders with delicate floating champagne-gold bokeh spheres far behind, bright even front key light.`, motionAtm: "delicate floating champagne-gold bokeh spheres drifting slowly far behind" },
+          { scene: `Wide vertical 9:16 brutalist-dark commercial photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant matte carved charcoal-slate pedestal and dark floor visible in the lower third, inside a deep dark-concrete architectural hall sliced by controlled diagonal warm-white sunbeams far behind, bright even front key light.`, motionAtm: "controlled diagonal warm-white architectural sunbeams and fine dust motes far behind" },
+          { scene: `Wide vertical 9:16 flagship dark-showroom commercial photograph: keep ${refItem} at its exact compact centered scale and safe-zone position from Reference Image 1 floating high above a distant matte brushed gunmetal pedestal and dark floor visible in the lower third, inside a deep obsidian showroom illuminated by refined warm overhead light panels and soft evening bokeh far behind, bright even front key light.`, motionAtm: "refined warm showroom light reflections and soft evening bokeh far behind" }
         ];
       }
 
@@ -10535,7 +10533,7 @@
           // CENA HUMANA 2 UNIVERSAL (CLIPE 4 — DEPOIS / RESULTADO POSITIVO NO PERFIL CONTRÁRIO EM CENÁRIO DIFERENTE E BEM ILUMINADO!)
           const afterBaseGuard = "photorealistic luxury commercial portrait cinematography, exact same Brazilian person from Reference Image 1 keeping identical face, hairstyle, skin tone and clothing, natural human anatomy, clean soft even bright daylight, crystal-clear clean foreground air around face and shoulders, sharp eyes and authentic radiant natural expression";
           const mapV2 = {
-            supplement: `SCENE 4 — FINAL POST-WORKOUT RESULT FIRMLY HOLDING COMPACT TRUE-TO-LIFE SUPPLEMENT CONTAINER IN BOTH HANDS (BALANCED WAIST-UP FRAME): The exact same ${athleteHero} from Reference Image 1 (wearing the exact same breathable athletic workout sportswear) now photographed in balanced waist-up framing ${sportLoc.afterScene}, captured mid-motion in lively post-workout energy with natural chest expansion, relaxed expressive shoulders, an approving slight head tilt and a radiant widening smile while BOTH natural five-finger hands firmly grip and support the lower sides and bottom base of the COMPACT true-to-life palm-sized supplement container strictly from Reference Image 2 at natural realistic small hand-held scale (sized realistically to fit comfortably between two human hands, occupying only ~26% of the frame width cleanly in front of their upper chest well above the bottom caption area, leaving the ENTIRE front label uncovered facing straight toward the camera), illuminated by clean bright neutral-white front studio fill light so Reference Image 2's one single intact original vibrant colored lid, printed lid graphics, exact sturdy cylindrical proportions, exact lower color band, single crisp authentic front label, sharp readable typography and vivid true brand colors stay bright, unshadowed and 100% faithful, ${afterBaseGuard}.`,
+            supplement: `SCENE 4 — CALM CONFIDENT COMMERCIAL PORTRAIT HOLDING SUPPLEMENT JAR WITH BOTH HANDS (BALANCED WAIST-UP FRAME): The exact same ${athleteHero} from Reference Image 1 (wearing the exact same breathable athletic sportswear) now standing calmly in balanced waist-up framing ${sportLoc.afterScene}, posed with relaxed elbows resting close to their ribs and a warm natural friendly smile looking directly into the camera while BOTH natural five-finger hands cradle and firmly support the lower sides and bottom base of the compact true-to-life supplement jar strictly from Reference Image 2 centered at chest height (~30% of the frame width well above the lower caption area, leaving the ENTIRE front label uncovered and facing straight toward the camera), illuminated by clean bright neutral-white front fill light so Reference Image 2's single intact vibrant colored lid, printed lid graphics, cylindrical proportions, single crisp authentic front label and sharp readable typography stay bright, unshadowed and 100% faithful, ${afterBaseGuard}.`,
             beauty: `SCENE 4 — AFTER-RESULT RADIANT PORTRAIT IN OPPOSITE PROFILE (MEDIUM-CLOSE FACE-FOCUSED FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} (a completely different bright luxury master suite from Scene 2), posed in the OPPOSITE right-facing three-quarter profile looking gracefully toward the sunlit window on the right, showcasing fresh radiant hydrated even-toned luminous natural skin and a warm confident glowing smile, resting her clean fingertips delicately near her collarbone (pure joyful AFTER-result beauty close-up), ${afterBaseGuard}.`,
             perfume: `SCENE 4 — AFTER-RESULT CONFIDENT ALLURE IN OPPOSITE PROFILE (MEDIUM-CLOSE FACE-FOCUSED FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed ${afterSuiteLoc.scene} (a completely different bright luxury master suite from Scene 2), posed in the OPPOSITE right-facing three-quarter profile turning gracefully toward the bright sunlit window with a magnetic confident smile, luminous skin and radiant poised presence, ${afterBaseGuard}.`,
             women_fashion: `SCENE 4 — AFTER-RESULT EDITORIAL CONFIDENCE IN OPPOSITE PROFILE (MEDIUM-CLOSE FRAME): The exact same ${femaleHero} from Reference Image 1 now photographed along ${sunLoc2.scene} wearing the exact product from Reference Image 2, posed in the OPPOSITE right-facing three-quarter profile with a radiant confident smile and natural graceful posture, ${afterBaseGuard}.`,
@@ -10629,16 +10627,16 @@
 
         if (role === "person_action_2") {
           if (cat === "supplement") {
-            return `${singleTakeLock} Lively real-time post-workout commercial portrait in balanced waist-up framing: from frame 1 the exact same Brazilian athlete comes vividly alive with real human energy — visible chest breathing, a real natural eye blink, a warm confident approving head nod, slight relaxed shoulder sway and an authentic radiant widening smile celebrating the workout results — while both hands continuously cradle and securely grip the lower sides and bottom base of the compact palm-sized supplement container comfortably steady at upper-chest height facing straight toward the camera cleanly above the lower caption area (all ten fingers maintaining solid continuous contact on the lower sides and base from frame 1 to the final frame). Bright neutral-white front fill keeps its single intact vibrant colored lid, original proportions and crisp readable front label 100% rigid while a smooth cinema camera glides gently forward with subtle parallax and ${sportLoc.motion} shimmer softly behind. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
+            return `Single unbroken 9:16 commercial portrait maintaining the exact same Brazilian athlete, athletic sportswear and setting from frame 1: with elbows resting comfortably by their ribs, both hands stay wrapped securely around the bottom base and lower sides of the compact supplement jar holding it steady at chest height facing straight toward the camera from the first frame to the last frame. Their face shows calm natural real-time life — gentle breathing, a real eye blink, a slight approving nod and a warm relaxed smile looking into the lens — while a smooth cinema camera glides gently closer across clear unobstructed foreground air with ${sportLoc.motion} softly out of focus behind. Bright front fill keeps the jar's vibrant colored lid, sturdy cylindrical shape and crisp front label sharp and rigid to frame 1. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 900);
           }
           const isBeautyOrPerf = cat === "beauty" || nicheId === "beleza" || nicheId === "perfumes";
           if (isBeautyOrPerf) {
-            return `${singleTakeLock} Radiant real-time AFTER-result beauty commercial film inside the bright sunlit luxury master suite: posed in the opposite right-facing three-quarter profile toward the sunlit window, the exact same Brazilian woman smiles warmly with bright expressive eyes, natural breathing and gentle eye blink showcasing fresh luminous even-toned skin while a smooth cinema camera zooms gently closer through crystal-clear open foreground air with ${afterSuiteLoc.motion} softly out of focus behind under even daylight. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
+            return `${singleTakeLock} Radiant real-time AFTER-result beauty commercial film inside the bright sunlit luxury master suite: posed in the opposite right-facing three-quarter profile toward the sunlit window, the exact same Brazilian woman smiles warmly with bright expressive eyes, natural breathing and gentle eye blink showcasing fresh luminous even-toned skin while a smooth cinema camera zooms gently closer through crystal-clear open foreground air with ${afterSuiteLoc.motion} softly out of focus behind under even daylight. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 900);
           }
           if (isAudioCat) {
-            return `${singleTakeLock} Lively real-time lifestyle commercial film in the opposite right-facing three-quarter profile inside the bright upscale suite: strolling smoothly forward with natural stride, relaxed shoulder rhythm, natural eye blink and warm joyful smile enjoying music, preserving the exact compact matte-black sport earphone seated snugly on their visible ear completely rigid to frame 1 while a smooth cinema camera glides steadily alongside through crystal-clear open foreground air with ${afterSuiteLoc.motion} softly out of focus behind under even daylight. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
+            return `${singleTakeLock} Lively real-time lifestyle commercial film in the opposite right-facing three-quarter profile inside the bright upscale suite: strolling smoothly forward with natural stride, relaxed shoulder rhythm, natural eye blink and warm joyful smile enjoying music, preserving the exact compact matte-black sport earphone seated snugly on their visible ear completely rigid to frame 1 while a smooth cinema camera glides steadily alongside through crystal-clear open foreground air with ${afterSuiteLoc.motion} softly out of focus behind under even daylight. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 900);
           }
-          return `${singleTakeLock} Lively real-time AFTER-result lifestyle commercial portrait in the opposite right-facing three-quarter profile inside the bright upscale setting: from frame 1 the exact same Brazilian person comes vividly alive with visible breathing, a real eye blink, a warm approving head nod, gentle relaxed shoulder sway and an authentic widening confident smile while both hands continuously cradle and securely support the product comfortably steady and evenly front-lit at true scale (continuous solid hand contact from frame 1 to the final frame) as a smooth cinema camera glides gently forward with subtle parallax and ${afterSuiteLoc.motion} softly shimmer far behind under even daylight. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
+          return `Single unbroken 9:16 commercial portrait maintaining the exact same Brazilian person, outfit and bright upscale setting from frame 1: with elbows resting comfortably by their ribs, both hands stay wrapped securely around the product holding it steady and evenly front-lit at true scale from the first frame to the last frame. Their face shows calm natural real-time life — gentle breathing, a real eye blink, a slight approving nod and a warm relaxed smile looking into the lens — while a smooth cinema camera glides gently closer across clear unobstructed foreground air with ${afterSuiteLoc.motion} softly out of focus behind under even daylight. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 900);
         }
 
         if (role === "person_action_1" || role === "person_action") {
@@ -10689,7 +10687,7 @@
             return `Dynamic luxury fashion commercial film: starting on the opposite front-left three-quarter angle of ${refItem}, an agile cinema camera sweeps smoothly in a curved 3D push-in across front view while a vivid breeze ripples the fabric continuously and ${kineticAtm} surge behind. ${fidelity} Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
           }
           if (isBottleCat) {
-            return `Pulled-back medium-wide 3D commercial showcase film: ${refItem} stays compactly centered at ~27% width with over one-third open empty margins on all four sides, leaning subtly toward the upper-left while ${frontLockedFloatClause}. Simultaneously, crisp specular studio light glides across its contours while a smooth 3D cinema camera moves gently forward with rich depth parallax as ${kineticAtm} flow vividly far behind under bright even front-and-rim lighting. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
+            return `Steady 9:16 luxury commercial film keeping the exact framing, deep architectural lighting and balanced exposure of frame 1 throughout: ${refItem} floats weightlessly centered in mid-air facing straight toward the camera with gentle vertical buoyancy and minimal subtle front-facing hover sway, keeping its single intact vibrant colored lid, sturdy proportions and crisp readable front label 100% rigid and sharp. Simultaneously, soft specular studio light glides smoothly across its contours while a slow steady 3D cinema camera advances gently with parallax as ${kineticAtm} move subtly far behind under steady consistent lighting. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 820);
           }
           if (isGentleCat) {
             return `Vibrant luxury 3D commercial film: compactly centered at ~27% width with over one-third open empty margins on all four sides angled toward the upper-left, ${refItem} hovers smoothly while ${frontLateralOrbit} under clean even studio lighting with silky rim highlights as an agile 3D camera glides smoothly with ${kineticAtm} flowing vividly behind. ${fidelity} Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
@@ -10717,8 +10715,7 @@
         }
         if (isBottleCat) {
           const bAtm = role === "product_showcase" ? showcaseAtm : heroAtm;
-          const bLean = role === "product_showcase" ? "leaning subtly toward the upper-left" : "leaning subtly toward the upper-right";
-          return `Pulled-back medium-wide 3D commercial hero film: ${refItem} stays compactly centered at ~27% width with over one-third open empty margins on all four sides, ${bLean} while ${frontLockedFloatClause}. Simultaneously, crisp specular studio highlights glide across its surface while a smooth 3D cinema camera advances gently with rich parallax as ${bAtm} surge vividly far behind under bright even front-and-rim lighting. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 950);
+          return `Steady 9:16 luxury commercial hero film keeping the exact framing, deep architectural lighting and balanced exposure of frame 1 throughout: ${refItem} floats weightlessly centered in mid-air facing straight toward the camera with gentle vertical buoyancy and minimal subtle front-facing hover sway, keeping its single intact vibrant colored lid, sturdy proportions and crisp readable front label 100% rigid and sharp. Simultaneously, soft specular studio highlights glide smoothly across its surface while a steady 3D cinema camera advances gently with parallax as ${bAtm} drift subtly far behind under steady consistent lighting. Silent 9:16 vertical video.`.replace(/\s{2,}/g, " ").trim().slice(0, 820);
         }
         if (isGentleCat) {
           const gentleAtm = role === "product_showcase" ? showcaseAtm : heroAtm;
@@ -10753,8 +10750,8 @@
         if (sceneRole === "person_action_2") {
           const afterShot = getLifestyleScenePrompt(cat, prodDesc, 2);
           if (cat === "supplement") {
-            const suppAfterLock = "ATHLETE & COMPACT TRUE-TO-LIFE SUPPLEMENT CONTAINER FINAL SCENE FIDELITY: Preserve the exact same Brazilian athlete strictly from Reference Image 1 (identical face, hairstyle, skin tone, fit build and breathable athletic workout clothes) in balanced waist-up framing in the same modern fitness gym or sunlit park setting, captured with lively natural posture, relaxed expressive shoulders and a radiant widening smile while BOTH natural five-finger hands firmly grip and physically support the lower sides and bottom of the COMPACT palm-sized supplement container strictly from Reference Image 2 at authentic small real-world hand-held scale (~26% frame width, fitting comfortably between two human hands cleanly above the lower caption area while leaving the entire front label uncovered facing straight toward the camera). Illuminate the container with clean bright neutral-white front fill light and copy 100% pixel-faithfully from Reference Image 2: its one single intact original vibrant colored lid and printed lid graphics (bright vivid original lid color, never darkened), exact sturdy cylindrical proportions, exact lower band color, single crisp authentic front label, sharp readable brand/product typography and true original colors. Vertical 9:16 edge-to-edge full-bleed flagship fitness commercial photograph, sharp focus, authentic natural colors.";
-            return `${afterShot} ${suppAfterLock}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
+            const suppAfterLock = "FINAL PORTRAIT FIDELITY: Keep the exact same Brazilian athlete from Reference Image 1 in calm balanced waist-up framing with elbows close to their ribs, BOTH hands cradling the bottom base and lower sides of the exact supplement jar from Reference Image 2 (~30% frame width centered at chest height above the caption zone, full front label unobstructed and facing straight at the lens), bright neutral-white front fill preserving its single intact vibrant colored lid, sturdy cylindrical shape and sharp readable typography. Vertical 9:16 edge-to-edge full-bleed commercial photograph.";
+            return `${afterShot} ${suppAfterLock}`.replace(/\s{2,}/g, " ").trim().slice(0, 1400);
           }
           const isAfterPortraitPure = cat === "beauty" || cat === "universal" || nicheId === "beleza" || nicheId === "perfumes";
           const afterLock = isAfterPortraitPure
@@ -10849,6 +10846,14 @@
             : `Pulled-back medium-wide vertical 9:16 ${sGenre} hero shot of ${refItem} LEVITATING CLEANLY IN MID-AIR at ${isWatchScene ? "~46% frame scale" : "~27% frame width (over one-third open empty margins on all four sides)"} ${manualPose} floating cleanly above ${sSurf} (${sLight}), with wide open atmospheric space and softly glowing golden sparks far behind, generous clean framing in the center safe zone.`;
         } else {
           worldDirective = pickedHero;
+        }
+        // v42: Para cenas abertas de produto não-relógio e não-tech, envia prompt cirúrgico enxuto (~820 chars) ancorado no canvas 9:16 pré-enquadrado (zero truncamento, zero fundo cinza/branco!)
+        if (!isWatchScene && !isTechHardwareScene && !isClothing) {
+          const v42Fidelity = isBottleScene
+            ? "Keep ONLY the single product from Reference Image 1 in its exact compact centered position and small scale, facing straight forward toward the camera, strictly preserving its single intact vibrant colored top cap/lid, single unified body height, exact proportions, plain matching-color side walls and single crisp readable front label."
+            : "Keep ONLY the single unified product from Reference Image 1 in its exact compact centered position and small scale, strictly preserving its exact silhouette, proportions, authentic textures, front details and true original colors.";
+          const v42FullBleed = "Seamlessly fill 100% of the entire vertical 9:16 frame edge to edge with this rich photographic commercial scene and balanced studio lighting, razor-sharp focus and true-to-life colors.";
+          return `${worldDirective} ${v42Fidelity} ${v42FullBleed}`.replace(/\s{2,}/g, " ").trim().slice(0, 1200);
         }
         return `${worldDirective} ${multiAngleNote}${refLock}${macroClause} ${fullBleed}`.replace(/\s{2,}/g, " ").trim().slice(0, 2150);
       }
@@ -11492,6 +11497,171 @@
         return [frontalRef];
       }
 
+      // =======================================================================
+      // ENGENHARIA DETERMINÍSTICA v42 (R$ 0,00 • 15ms • TODOS OS 13 NICHOS):
+      // Pré-enquadra o produto num canvas 900x1600 (9:16) com escala matemática
+      // segura (40% largura / 35% altura p/ frascos/potes, 51% p/ horizontais)
+      // e fundo estúdio escuro ou marfim contínuo — elimina 100% corte de tampa,
+      // corte lateral e fundo cinza-branco chapado no Nano Banana Edit!
+      // =======================================================================
+      const _v42PaddedRefCache = new Map();
+      async function buildSafePaddedProductRef(rawSrc, isDarkTheme = true) {
+        if (!rawSrc || typeof rawSrc !== "string") return rawSrc;
+        const cacheKey = `${isDarkTheme ? "D" : "L"}_${rawSrc.slice(0, 64)}_${rawSrc.length}`;
+        if (_v42PaddedRefCache.has(cacheKey)) return _v42PaddedRefCache.get(cacheKey);
+        try {
+          let imgUrl = rawSrc;
+          let revokeAfter = false;
+          if (/^https?:\/\//i.test(rawSrc)) {
+            let blob = null;
+            try {
+              const r1 = await rawFetch(rawSrc, { mode: "cors" });
+              if (r1.ok) blob = await r1.blob();
+            } catch {}
+            if (!blob) {
+              const r2 = await rawFetch(`/api/generate?proxyUrl=${encodeURIComponent(rawSrc)}`);
+              if (r2.ok) blob = await r2.blob();
+            }
+            if (!blob) return rawSrc;
+            imgUrl = URL.createObjectURL(blob);
+            revokeAfter = true;
+          }
+          const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.crossOrigin = "anonymous";
+            el.onload = () => resolve(el);
+            el.onerror = () => reject(new Error("img_load_err"));
+            el.src = imgUrl;
+          });
+          if (revokeAfter) { try { URL.revokeObjectURL(imgUrl); } catch {} }
+
+          const sw = img.naturalWidth || img.width;
+          const sh = img.naturalHeight || img.height;
+          if (!sw || !sh) return rawSrc;
+
+          const workC = document.createElement("canvas");
+          workC.width = sw;
+          workC.height = sh;
+          const wctx = workC.getContext("2d", { willReadFrequently: true });
+          wctx.drawImage(img, 0, 0);
+          const imgData = wctx.getImageData(0, 0, sw, sh);
+          const d = imgData.data;
+
+          // Verifica se a imagem tem transparência real nas bordas
+          let transBorder = 0, whiteBorder = 0, borderTotal = 0;
+          const stepX = Math.max(1, Math.floor(sw / 40));
+          const stepY = Math.max(1, Math.floor(sh / 40));
+          const inspectPx = (x, y) => {
+            const p = (y * sw + x) * 4;
+            borderTotal++;
+            if (d[p + 3] < 220) transBorder++;
+            else {
+              const r = d[p], g = d[p + 1], b = d[p + 2];
+              if (r > 232 && g > 232 && b > 232 && (Math.max(r, g, b) - Math.min(r, g, b)) < 24) whiteBorder++;
+            }
+          };
+          for (let x = 0; x < sw; x += stepX) { inspectPx(x, 0); inspectPx(x, sh - 1); }
+          for (let y = 0; y < sh; y += stepY) { inspectPx(0, y); inspectPx(sw - 1, y); }
+
+          const hasAlphaCutout = borderTotal > 0 && (transBorder / borderTotal) > 0.25;
+          const hasWhiteCutout = !hasAlphaCutout && borderTotal > 0 && (whiteBorder / borderTotal) > 0.65;
+
+          // Se for foto com fundo branco chapado sem recorte prévio, remove fundo branco externo via flood-fill rápido
+          if (hasWhiteCutout) {
+            const visited = new Uint8Array(sw * sh);
+            const q = new Int32Array(sw * sh);
+            let head = 0, tail = 0;
+            const tryPush = (x, y) => {
+              if (x < 0 || x >= sw || y < 0 || y >= sh) return;
+              const idx1 = y * sw + x;
+              if (visited[idx1]) return;
+              const p = idx1 * 4;
+              const r = d[p], g = d[p + 1], b = d[p + 2];
+              if (r > 228 && g > 228 && b > 228 && (Math.max(r, g, b) - Math.min(r, g, b)) < 26) {
+                visited[idx1] = 1;
+                q[tail++] = idx1;
+              }
+            };
+            for (let x = 0; x < sw; x++) { tryPush(x, 0); tryPush(x, sh - 1); }
+            for (let y = 0; y < sh; y++) { tryPush(0, y); tryPush(sw - 1, y); }
+            while (head < tail) {
+              const cur = q[head++];
+              d[cur * 4 + 3] = 0;
+              const cx = cur % sw;
+              const cy = (cur - cx) / sw;
+              tryPush(cx + 1, cy);
+              tryPush(cx - 1, cy);
+              tryPush(cx, cy + 1);
+              tryPush(cx, cy - 1);
+            }
+            wctx.putImageData(imgData, 0, 0);
+          } else if (!hasAlphaCutout) {
+            // Foto real com cenário complexo no fundo -> mantém original sem alterar
+            return rawSrc;
+          }
+
+          // Encontra bounding box exato do produto recortado
+          let minX = sw, minY = sh, maxX = 0, maxY = 0, found = false;
+          for (let y = 0; y < sh; y += 2) {
+            for (let x = 0; x < sw; x += 2) {
+              if (d[(y * sw + x) * 4 + 3] > 25) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+                found = true;
+              }
+            }
+          }
+          if (!found || (maxX - minX) < 16 || (maxY - minY) < 16) return rawSrc;
+          minX = Math.max(0, minX - 2);
+          minY = Math.max(0, minY - 2);
+          maxX = Math.min(sw - 1, maxX + 2);
+          maxY = Math.min(sh - 1, maxY + 2);
+          const bw = maxX - minX + 1;
+          const bh = maxY - minY + 1;
+
+          // Monta canvas 900x1600 (9:16 HD) com fundo estúdio escuro ou marfim contínuo e produto compacto no centro seguro
+          const OW = 900, OH = 1600;
+          const outC = document.createElement("canvas");
+          outC.width = OW;
+          outC.height = OH;
+          const octx = outC.getContext("2d");
+          const grad = octx.createRadialGradient(OW * 0.5, OH * 0.48, 40, OW * 0.5, OH * 0.5, OH * 0.72);
+          if (isDarkTheme) {
+            grad.addColorStop(0, "#191e2b");
+            grad.addColorStop(0.55, "#0d1119");
+            grad.addColorStop(1, "#05070c");
+          } else {
+            grad.addColorStop(0, "#faf8f4");
+            grad.addColorStop(0.65, "#f0ebe2");
+            grad.addColorStop(1, "#e5dfd3");
+          }
+          octx.fillStyle = grad;
+          octx.fillRect(0, 0, OW, OH);
+
+          // Escala matemática travada por proporção (vertical/cilíndrico: 40% larg x 35% alt | horizontal: 51% larg x 35% alt)
+          const aspect = bw / bh;
+          const maxDrawW = OW * (aspect > 1.15 ? 0.51 : 0.40);
+          const maxDrawH = OH * 0.35;
+          const sc = Math.min(maxDrawW / bw, maxDrawH / bh);
+          const dw = Math.round(bw * sc);
+          const dh = Math.round(bh * sc);
+          const dx = Math.round((OW - dw) / 2);
+          const dy = Math.round(OH * 0.46 - dh / 2);
+
+          octx.imageSmoothingEnabled = true;
+          octx.imageSmoothingQuality = "high";
+          octx.drawImage(workC, minX, minY, bw, bh, dx, dy, dw, dh);
+
+          const paddedDataUrl = outC.toDataURL("image/jpeg", 0.93);
+          _v42PaddedRefCache.set(cacheKey, paddedDataUrl);
+          return paddedDataUrl;
+        } catch {
+          return rawSrc;
+        }
+      }
+
       window.fetch = async function (input, init) {
         const reqUrl = typeof input === "string" ? input : (input && input.url ? input.url : "");
         const method = String((init && init.method) || (typeof input === "object" && input && input.method) || "GET").toUpperCase();
@@ -11587,11 +11757,28 @@
                 payload.imageUrl = personRefUrl;
                 delete payload.imageBase64;
                 delete payload.image_base64;
-              } else if (angles.length > 0) {
-                payload.referenceImages = angles;
-                payload.imageUrl = angles[0];
-                delete payload.imageBase64;
-                delete payload.image_base64;
+              } else {
+                const isOpenProductRoleV42 = !isStandaloneImg && (sceneRole === "product_hero" || sceneRole === "product_kinetic_2" || sceneRole === "product_showcase");
+                const isTechOrWatchOrClothV42 = catScene === "watch" || catScene === "audio" || catScene === "tech" || catScene === "vr" || catScene === "women_fashion" || catScene === "fashion";
+                const rawProdSrc = angles.length > 0
+                  ? angles[0]
+                  : (payload.imageBase64 ? `data:${payload.mimeType || "image/jpeg"};base64,${payload.imageBase64}` : (uploadedDataUrl || ""));
+                if (isOpenProductRoleV42 && !isTechOrWatchOrClothV42 && rawProdSrc) {
+                  const nProfScene = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
+                  const nIdScene = nProfScene ? nProfScene.id : "universal";
+                  const isLightSceneTheme = Boolean(nProfScene && nProfScene.lightTheme) || ["beleza", "casa", "pet", "brinquedos", "moda_feminina"].includes(nIdScene);
+                  const paddedUrl = await buildSafePaddedProductRef(rawProdSrc, !isLightSceneTheme);
+                  payload.referenceImages = [paddedUrl];
+                  payload.imageUrl = paddedUrl;
+                  payload.promptMode = "clean_v42";
+                  delete payload.imageBase64;
+                  delete payload.image_base64;
+                } else if (angles.length > 0) {
+                  payload.referenceImages = angles;
+                  payload.imageUrl = angles[0];
+                  delete payload.imageBase64;
+                  delete payload.image_base64;
+                }
               }
 
               if (!isStandaloneImg) {
@@ -11626,6 +11813,9 @@
               const effectiveSceneRole = (cat === "watch" && rawSceneRole.startsWith("person_action")) ? "person_watch_check" : rawSceneRole;
               payload.sceneRole = effectiveSceneRole;
               payload.productCategory = cat;
+              if (cat !== "watch" && cat !== "audio" && cat !== "tech" && cat !== "vr") {
+                payload.promptMode = "clean_v42";
+              }
               payload.cfgScale = (nProf && nProf.pacing === "gentle") ? 0.50 : 0.42;
               payload[promptKey] = buildAdaptiveClipMotionPrompt(effectiveSceneRole, cat, descRaw || prodRaw, macroRaw, nProf);
               payload.negativePrompt = (cat === "audio" || cat === "tech" || cat === "vr")
