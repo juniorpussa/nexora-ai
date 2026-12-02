@@ -35,8 +35,8 @@ const ALLOWED_SCENE_MODELS = new Set([
 // ============================================================================
 const CLIP_MODEL_LTX25 = "lightricks/ltx-2.5/image-to-video/fast";
 const CLIP_MODEL_WAN30 = "alibaba/wan-3.0/image-to-video";
-const CLIP_MODEL_MINIMAX_H3 = "fal-ai/minimax/h3/image-to-video";
-const CLIP_MODEL_WAN22_A14B = "minimax/h3/image-to-video";
+const CLIP_MODEL_MINIMAX_H3 = "minimax/h3/image-to-video";
+const CLIP_MODEL_WAN22_A14B = "fal-ai/wan/v2.2-a14b/image-to-video";
 
 const VIDEO_MODELS = {
   ltx25: {
@@ -45,7 +45,7 @@ const VIDEO_MODELS = {
     tier: 1,
     defaultEndpoint: CLIP_MODEL_LTX25,
     envEndpoint: "VIDEO_ENDPOINT_TIER1",
-    durations: [5, 6],
+    durations: [6],
     estCostUsd: 0.1,
   },
   wan30: {
