@@ -33,10 +33,10 @@ const ALLOWED_SCENE_MODELS = new Set([
 // estCostUsd = ESTIMATIVA por clipe — confira no painel fal.ai e ajuste via env FAL_CLIP_COSTS_JSON
 //   ex: {"ltx25":0.10,"wan30":0.20,"minimaxH3":0.28,"wan22":0.09}
 // ============================================================================
-const CLIP_MODEL_LTX25 = "fal-ai/ltx-2.5/image-to-video";
-const CLIP_MODEL_WAN30 = "fal-ai/wan/v3.0/image-to-video";
+const CLIP_MODEL_LTX25 = "lightricks/ltx-2.5/image-to-video/fast";
+const CLIP_MODEL_WAN30 = "alibaba/wan-3.0/image-to-video";
 const CLIP_MODEL_MINIMAX_H3 = "fal-ai/minimax/h3/image-to-video";
-const CLIP_MODEL_WAN22_A14B = "fal-ai/wan/v2.2-a14b/image-to-video";
+const CLIP_MODEL_WAN22_A14B = "minimax/h3/image-to-video";
 
 const VIDEO_MODELS = {
   ltx25: {
