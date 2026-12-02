@@ -14400,17 +14400,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (heroVid) {
           const w = win(d);
           out.push(videoItem(heroVid, d, [Number(Math.max(0.02, 0.985 - w * 1.15).toFixed(3)), 0.985], { cutStyle: "hero_open" }));
-        } else if (frontal) {
-          out.push(kitItem(frontal, d, i));
         } else {
           out.push(videoItem(first, d, [Number((0.985 - win(d)).toFixed(3)), 0.985]));
         }
       } else if (i === 0) {
         out.push(videoItem(first, d, takeSlice(first, d)));
-      } else if (kitRot.length && i % 2 === 1) {
-        const pool = kitRot.length > 1 && frontal && S - 1 <= kitRot.length ? kitRot.filter((a) => a !== frontal) : kitRot;
-        out.push(kitItem(pool[ki++ % pool.length], d, i));
       } else {
+        // v50: ZERO PNG estático na timeline — todos os cortes são MP4 (kit PNG só como referência do motor de vídeo)
         const rot = vidOrder.length > 1 ? vidOrder.slice(1) : vidOrder;
         const v = rot[vi++ % rot.length];
         out.push(videoItem(v, d, takeSlice(v, d)));

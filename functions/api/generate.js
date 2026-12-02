@@ -47,16 +47,16 @@ const ORBITAS_GLOBAIS = [
   "fast but stable 90-degree orbit to the pure side profile, parallax sliding behind the product",
   "low-angle half-orbit rising from the base to a three-quarter view, showing how the parts fit together",
   "tight counter-clockwise orbit at product height, light streaking along the contours and side controls",
-  "slow dolly-arc from the right flank to a 45-degree front view, exposing buttons, seams and joints",
+  "fast dolly-arc from the right flank to a 45-degree front view, exposing buttons, seams and joints",
   "gimbal orbit with a slight top-down tilt, showing the silhouette and the depth of every edge"
 ];
 
 const MOVIMENTOS_MACRO = [
   "the 100mm macro lens glides left to right a few millimetres above the surface",
-  "a slow macro rack-focus pull from the foreground detail into the core detail",
+  "a fast macro rack-focus pull from the foreground detail into the core detail while the lens keeps sliding forward",
   "the macro lens drifts diagonally from bottom-left to top-right in razor-thin focus",
   "an extreme macro push-in that ends with the detail filling the frame",
-  "a gentle macro slide following the curve of the surface with creamy bokeh"
+  "a fast macro slide following the curve of the surface with creamy bokeh streaking past"
 ];
 
 const GRADES_LENTES = [
@@ -81,9 +81,9 @@ const ANGULOS_COPY_PTBR = [
 ];
 
 const N_HERO_LOCKS_GLOBAIS = [
-  "dead-steady centered hero lock, the product fully visible, crisp rim light tracing its silhouette",
-  "slow settle into a centered heroic low-angle hold, background softly breathing with bokeh",
-  "authoritative frontal hero composition, perfectly still camera, specular glint sliding once across the surface"
+  "the orbit lands on a centered hero framing with the product fully visible, crisp rim light tracing its silhouette",
+  "background bokeh streaking with the orbit and landing on a centered heroic low-angle framing",
+  "the orbit lands on an authoritative frontal hero composition, a specular glint sweeping across the surface"
 ];
 
 const MATRIZ_CINEMA_NICHOS = {
@@ -114,6 +114,7 @@ const MATRIZ_CINEMA_NICHOS = {
     acoes: [
       "a hand turning the knurled crown precisely, the second hand of the dial responding",
       "hands fastening the watch on the wrist and closing the clasp with a firm click",
+      "a cinematic wrist roll with the watch catching the light as the clasp snaps closed in one fast motion",
       "a wrist raising the watch to check the time, light gliding across the case",
       "hands adjusting the bracelet on the wrist and rotating it to catch the light"
     ],
@@ -649,12 +650,36 @@ function gerarDirecaoCinematografica({
   const macroAlvo = String(detalheMacro || "").trim();
   const macroTxt = macroAlvo && !/^signature surface textures/i.test(macroAlvo) ? `${N.macros[escolha.m]} (${macroAlvo})` : N.macros[escolha.m];
 
+  // v50: MOVIMENTO OBRIGATÓRIO EM 100% DOS CORTES (produto + câmera), zero poses estáticas
+  const dinamizar = (s) =>
+    String(s || "")
+      .replace(/\blocked dead-steady\b/gi, "centered")
+      .replace(/\blocked\b/gi, "centered")
+      .replace(/\b(standing|resting|displayed) still\b/gi, "$1")
+      .replace(/\s+and still\b/gi, "")
+      .replace(/\bperfectly still\b/gi, "");
+  const fechoAlvo = k === "relogios" ? "front, side and clasp" : "front, side and back or closure details";
   const cortes = [
-    { corte: 1, inicio: tempos[0][0], fim: tempos[0][1], tipo: "gancho", texto: N.ganchos[escolha.g] },
-    { corte: 2, inicio: tempos[1][0], fim: tempos[1][1], tipo: "orbita", texto: orbitas[escolha.o] },
-    { corte: 3, inicio: tempos[2][0], fim: tempos[2][1], tipo: "macro_100mm", texto: `extreme 100mm super macro on ${macroTxt}, ${MOVIMENTOS_MACRO[escolha.mm]}, very shallow depth of field` },
-    { corte: 4, inicio: tempos[3][0], fim: tempos[3][1], tipo: "acao_humana", texto: `${N.acoes[escolha.a]}, elegant real product-in-use moment, product sharp and centered` },
-    { corte: 5, inicio: tempos[4][0], fim: tempos[4][1], tipo: "hero_lock", texto: herois[escolha.h] }
+    {
+      corte: 1, inicio: tempos[0][0], fim: tempos[0][1], tipo: "gancho",
+      texto: `whip-pan with a fast snap-zoom revealing the product already in motion, ${dinamizar(N.ganchos[escolha.g])}`
+    },
+    {
+      corte: 2, inicio: tempos[1][0], fim: tempos[1][1], tipo: "orbita",
+      texto: `fluid 180-degree orbital spin of the product showing ${fechoAlvo} with dynamic reflections, continuous rotation, ${dinamizar(orbitas[escolha.o])}`
+    },
+    {
+      corte: 3, inicio: tempos[2][0], fim: tempos[2][1], tipo: "macro_100mm",
+      texto: `extreme 100mm macro push-in sliding very close over ${macroTxt}, textures and moving parts, ${MOVIMENTOS_MACRO[escolha.mm]}, aggressive macro zoom, very shallow depth of field`
+    },
+    {
+      corte: 4, inicio: tempos[3][0], fim: tempos[3][1], tipo: "acao_humana",
+      texto: `dynamic real-use interaction in fast fluid cinematic motion: ${N.acoes[escolha.a]}, elegant real product-in-use moment, product sharp and centered`
+    },
+    {
+      corte: 5, inicio: tempos[4][0], fim: tempos[4][1], tipo: "hero_lock",
+      texto: `dramatic low-angle hero orbit with light beams sweeping across the surface, ${dinamizar(herois[escolha.h])}`
+    }
   ];
 
   const cenario = N.cenarios[cenIdx];
@@ -669,6 +694,7 @@ function gerarDirecaoCinematografica({
     `Product: the exact ${nome}${det ? ` (${det})` : ""} shown in the reference images — every reference image is the same physical product seen from a different angle.`,
     `Preserve 100% of its geometry, colors and proportions: ${N.fidelidade}. Clean unbranded surfaces, zero gibberish text, zero distorted letters.`,
     ...cortes.map((c) => `Cut ${c.corte} (${c.inicio}-${c.fim}): ${c.texto}.`),
+    `High motion in every single cut: continuous 180-degree rotation, aggressive macro zoom, dynamic light sweep, fast Hollywood camera moves, zero static poses, no frozen frames — the product and the camera are always moving.`,
     `Same set, same lighting and the same identical product in every cut; product always sharp and the most important element in frame.`,
     `No on-screen text, no subtitles, no watermark, no logos, no speech.`
   ].join(" ").replace(/\s{2,}/g, " ").trim();
@@ -1011,24 +1037,24 @@ function sanitizeScriptFieldsDeep(value, key = "", depth = 0) {
 // PROMPTS DE VÍDEO (curtos, afirmativos, 1 ação + 1 movimento de câmera por clipe)
 // ============================================================================
 const CAMERA_MOVES_PRODUCT = [
-  "The camera performs a slow, smooth dolly-in toward the product.",
-  "The camera moves in a short, slow arc from left to right around the product, creating natural background parallax.",
-  "The camera rises slowly in a smooth crane-up move while keeping the product centered.",
-  "The camera moves in a short, slow arc from right to left around the product with gentle parallax.",
-  "The camera slowly pulls back in a smooth dolly-out, revealing more of the environment.",
-  "The camera makes a slow push-in with a slight upward tilt, ending on the front of the product.",
+  "The camera whip-pans and snap-zooms toward the product in one fast continuous move while the product keeps rotating.",
+  "The camera sweeps in a fast arc from left to right around the rotating product, creating strong background parallax and a dynamic light sweep.",
+  "The camera rises in a dynamic crane-up move while the product turns continuously and stays centered.",
+  "The camera sweeps in a fast arc from right to left around the rotating product with strong parallax and light beams sliding across its surface.",
+  "The camera pulls back in a fast dolly-out while the product keeps spinning, revealing the environment.",
+  "The camera makes an aggressive push-in with a slight upward tilt while the product rotates, ending on a sharp front view.",
 ];
 
 const CAMERA_MOVES_HUMAN = [
-  "The camera tracks smoothly toward the product in use with a slow push-in.",
-  "The camera glides slowly sideways alongside the product in use, keeping it centered in frame.",
-  "The camera slowly pushes in toward the product, ending on a crisp detail.",
+  "The camera tracks fast toward the product in use with a dynamic push-in and a light sweep.",
+  "The camera whips sideways alongside the product in use, keeping it centered in frame with continuous motion.",
+  "The camera pushes in fast toward the product, ending on a crisp detail.",
 ];
 
 const CLIP_NEG_BASE =
   "static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition";
 const CLIP_NEG_PRODUCT =
-  "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, fast spinning product, floating extra parts, different product model, redesigned product";
+  "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, floating extra parts, different product model, redesigned product";
 const CLIP_NEG_WATCH =
   "different watch model, round case replacing angular case, octagonal case turning round, redesigned bezel, missing subdials, extra subdials, changed dial layout, changed strap, model substitution, melting bracelet, fast spinning watch";
 // v49: sem termos anatômicos (disparavam o content checker da fal.ai)
@@ -1213,7 +1239,7 @@ function buildSafeProductClipPrompt(body) {
   const k = safeNicheKey(body);
   const set = SAFE_PRODUCT_SETS[k] || SAFE_PRODUCT_SETS.universal;
   return toFalSafePrompt(
-    `Premium vertical commercial video of the exact ${safeProductName(body)} shown in the first frame, centered and completely rigid ${set}. The camera performs a slow, smooth arc around the product while soft light reflections glide across its surfaces. Exact same shape, colors and proportions in every frame, clean unbranded surfaces. No text, no logos, single continuous shot.`
+    `Premium vertical commercial video of the exact ${safeProductName(body)} shown in the first frame, centered ${set}. High motion: the product rotates continuously through 180 degrees while the camera sweeps in a fast orbital arc and a dynamic light sweep races across its surfaces, zero static poses. Exact same shape, colors and proportions in every frame, clean unbranded surfaces. No text, no logos, single continuous shot.`
   );
 }
 
@@ -1984,20 +2010,20 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       parts.push(WATCH_GEOMETRY_DETAIL_LOCK);
       parts.push(
         ctx.epic
-          ? "The watch stays rigid on its pedestal; bright light glints travel across the polished case and bracelet, tiny golden sparks drift slowly through the volumetric light beams and fine haze moves gently in the background."
-          : "The watch stays rigid on its display stand; bright light glints travel across the polished case and metal bracelet while warm bokeh lights shimmer in the background."
+          ? "The watch keeps its exact shape while it rotates continuously; bright light glints race across the polished case and bracelet, golden sparks streak through the volumetric light beams and the haze swirls in the background."
+          : "The watch keeps its exact shape while it rotates continuously; bright light glints race across the polished case and metal bracelet while warm bokeh lights streak in the background."
       );
     } else if (ctx.isTech) {
       parts.push(
-        `The device stays completely rigid with its exact casing shape and colors; bright specular highlights glide along its edges while thin haze${ctx.epic ? " and tiny dust sparkles drift slowly through the light beams" : " drifts slowly"} behind it.`
+        `The device keeps its exact casing shape and colors while it rotates continuously; bright specular highlights sweep along its edges while thin haze${ctx.epic ? " and tiny dust sparkles drift slowly through the light beams" : " drifts slowly"} behind it.`
       );
     } else if (ctx.isBottle) {
       parts.push(
-        `The product stands upright and completely rigid; its cap, proportions and front label never change. Soft light reflections slide slowly across its surface, ${ctx.epic ? "fine particles float through the volumetric light beams" : "fine mist and dust particles float through the air"}, and the background bokeh drifts gently.`
+        `The product keeps its exact cap, proportions and front label while it rotates continuously. Dynamic light reflections sweep across its surface, ${ctx.epic ? "fine particles float through the volumetric light beams" : "fine mist and dust particles float through the air"}, and the background bokeh drifts gently.`
       );
     } else {
       parts.push(
-        `The product stays completely rigid with its exact shape, colors and details; soft light reflections move slowly across its surface while ${ctx.epic ? "subtle golden sparks and haze drift through the light beams" : "atmospheric particles drift"} in the background.`
+        `The product keeps its exact shape, colors and details while it rotates continuously; dynamic light reflections sweep across its surface while ${ctx.epic ? "subtle golden sparks and haze drift through the light beams" : "atmospheric particles drift"} in the background.`
       );
     }
     parts.push(CAMERA_MOVES_PRODUCT[idx % CAMERA_MOVES_PRODUCT.length]);
