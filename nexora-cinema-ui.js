@@ -374,8 +374,14 @@
       (document.getElementById("inlineProductName")?.value || "").trim() ||
       (document.getElementById("productDetailHint")?.value || "").trim().split(",")[0] ||
       "";
-    const detalhes = (document.getElementById("productDetailHint")?.value || "").trim();
-    const macro = (document.getElementById("macroTarget")?.value || "").trim();
+    let detalhes = (document.getElementById("productDetailHint")?.value || "").trim();
+    let macro = (document.getElementById("macroTarget")?.value || "").trim();
+    // v48: Descrição Visual / Macro 100mm sempre coerentes com o nicho real do produto
+    if (typeof window.NX_V48_NICHE_DEFAULTS === "function") {
+      const nd = window.NX_V48_NICHE_DEFAULTS(nome, detalhes);
+      if (!detalhes) detalhes = nd.desc;
+      if (!macro || (nd.noLabel && /r[oó]tulo/i.test(macro))) macro = nd.macro;
+    }
     return { nome, detalhes, macro };
   }
 
