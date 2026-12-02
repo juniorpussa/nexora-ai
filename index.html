@@ -2356,6 +2356,15 @@
     function buildCinemaCutDurations(totalSec, mediaItems, dna = null) {
       const count = mediaItems.length;
       if (count <= 1) return [totalSec];
+      // v48: montagem whip-pan — cada corte já vem com duração-alvo de 1,1s–1,5s
+      if (mediaItems.every((it) => Number(it.nxDur) > 0)) {
+        const raw = mediaItems.map((it) => Number(it.nxDur));
+        const sum = raw.reduce((a, b) => a + b, 0);
+        const durs = raw.map((d) => Number(((d / sum) * totalSec).toFixed(2)));
+        const diff = Number((totalSec - durs.reduce((a, b) => a + b, 0)).toFixed(2));
+        durs[durs.length - 1] = Number((durs[durs.length - 1] + diff).toFixed(2));
+        return durs;
+      }
       // Cadência 100% Vídeo Real + Microvariação Anti-Hash por vídeo (preserva duração exata!)
       const allRealVideo = mediaItems.every((item) => item.type === "video");
       const seeds = Array.isArray(dna?.cutJitterSeeds) ? dna.cutJitterSeeds : null;
@@ -5724,7 +5733,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           sliceStart: typeof mediaItems[idx].sliceStart === "number" ? mediaItems[idx].sliceStart : 0,
           sliceEnd: typeof mediaItems[idx].sliceEnd === "number" ? mediaItems[idx].sliceEnd : 1,
           cutStyle: mediaItems[idx].cutStyle || "",
-          reversedHero: Boolean(mediaItems[idx].reversedHero)
+          reversedHero: Boolean(mediaItems[idx].reversedHero),
+          nxWhip: Boolean(mediaItems[idx].nxWhip),
+          nxWhipDirIn: mediaItems[idx].nxWhipDirIn || 1,
+          nxWhipDirOut: mediaItems[idx].nxWhipDirOut || -1
         };
         acc += dur;
         return seg;
@@ -5996,7 +6008,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
 
         const finalPanX = panX + (isHumanSegNow ? 0 : jPan * dir);
-        drawCroppedCover(ctx, activeDrawable, activeCrop, scale, finalPanX, panY, angle, 1, renderFilter);
+        if (seg.nxWhip && typeof window.NX_V48_DRAW_WHIP === "function") {
+          // v48: escala fixa 1.0 + whip-pan direcional nas viradas (sem cortar bordas)
+          window.NX_V48_DRAW_WHIP(ctx, canvas, activeDrawable, activeCrop, {
+            sIdx, cEl, cRem, isLastCut, renderFilter, isLightNiche,
+            isImg: Boolean(seg.isImg || activeDrawable === item.fallbackImg),
+            dirIn: seg.nxWhipDirIn, dirOut: seg.nxWhipDirOut
+          });
+        } else {
+          drawCroppedCover(ctx, activeDrawable, activeCrop, scale, finalPanX, panY, angle, 1, renderFilter);
+        }
         if (zoomBlurIntensity > 0.03) {
           drawZoomBlurBurst(ctx, activeDrawable, activeCrop, scale, panX, panY, angle, Math.min(0.82, zoomBlurIntensity), renderFilter);
         }
@@ -6055,7 +6076,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // TRAVA DUPLA ANTI-CONGELAMENTO E ANTI-ALUCINAÇÃO NA CENA FINAL (Custo R$ 0,00):
       // Garante movimento real contínuo E fechamento centralizado de frente/3/4 no CTA (sem virar >100° de lado)!
       for (const seg of segments) {
-        if ((seg.cutStyle === "hero_close" || seg === segments[segments.length - 1]) && seg.sliceStart >= 0.45) {
+        if (!seg.nxWhip && (seg.cutStyle === "hero_close" || seg === segments[segments.length - 1]) && seg.sliceStart >= 0.45) {
           const it = loaded[seg.clipIdx];
           if (it && it.type === "video" && it.el) {
             try {
@@ -7385,6 +7406,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         }
 
+        // v48: remonta alternando TODOS os ângulos do Kit 3D PNG + cenas de ação (whip-pan 1,1–1,5s, sem repetir o 1º clipe no fim)
+        if (typeof window.NX_V48_REBUILD_PLAN === "function") {
+          try {
+            const rebuilt = window.NX_V48_REBUILD_PLAN(assembledPlan, baseGenerated, targetSec);
+            if (Array.isArray(rebuilt) && rebuilt.length >= 2) {
+              assembledPlan.length = 0;
+              assembledPlan.push(...rebuilt);
+            }
+          } catch (e) { console.warn("[NX v48] montagem", e); }
+        }
+
         const readyGpuTotal = assembledPlan.filter((x) => x.type === "video").length;
         if (deadlineReached && readyVideoCount < totalUnique) {
           noteMsg = `⚡ Limite de tempo (${fmtClock(limitSec)}) atingido: montagem concluída com ${readyVideoCount}/${totalUnique} clipes 3D prontos.`;
@@ -7431,7 +7463,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           savedWhisperChunks = buildWhisper;
         }
         const buildCaptionCfg = wantsCaptions
-          ? { style: inlineSubtitleStyle.value, pos: inlineSubtitlePos.value, size: inlineSubtitleSize.value, text: voiceScriptText, whisperChunks: buildWhisper }
+          ? { style: inlineSubtitleStyle.value, pos: inlineSubtitlePos.value, size: inlineSubtitleSize.value, text: (typeof window.NX_V48_CAPTION_TEXT === "function" ? window.NX_V48_CAPTION_TEXT(voiceScriptText) : voiceScriptText), whisperChunks: buildWhisper }
           : null;
 
         lastMasterSession = {
@@ -7917,10 +7949,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const pDesc = String(parsed.visual_description || "").trim().slice(0, 160);
               const pMacro = String(parsed.macro_detail || "").trim().slice(0, 100);
               if (pName || pDesc || pMacro) {
+                // v48: macro/descrição coerentes com o nicho real (nunca "rótulo" em relógio/eletrônico)
+                const nd = typeof window.NX_V48_NICHE_DEFAULTS === "function" ? window.NX_V48_NICHE_DEFAULTS(pName, pDesc) : null;
+                const macroOk = pMacro && !(nd && nd.noLabel && /r[oó]tulo/i.test(pMacro));
                 return {
                   name: pName,
-                  desc: pDesc,
-                  macro: pMacro || "rótulo frontal, textura e acabamento"
+                  desc: pDesc || (nd ? nd.desc : ""),
+                  macro: macroOk ? pMacro : (nd ? nd.macro : "textura do material, bordas e encaixes da peça")
                 };
               }
             } catch {}
@@ -7936,10 +7971,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           .map((q) => q.replace(/"/g, "").trim())
           .filter(Boolean);
         const inferredName = quoted.slice(0, 2).join(" ").trim().slice(0, 48);
+        const nd2 = typeof window.NX_V48_NICHE_DEFAULTS === "function" ? window.NX_V48_NICHE_DEFAULTS(inferredName, fallbackEnglish) : null;
         return {
           name: inferredName,
           desc: fallbackEnglish.slice(0, 160),
-          macro: "rótulo frontal, textura e acabamento"
+          macro: nd2 ? nd2.macro : "textura do material, bordas e encaixes da peça"
         };
       }
       return null;
@@ -13367,29 +13403,50 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     if (!txt || txt.length < 60 || txt.length > 1000) return false;
     if (/acabamento tech|tecnologia atual/i.test(txt)) return false;
     if (/R\$\s*\d/.test(txt)) return false;
-    const toks = norm(shortProductName(prod)).split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+    // v48: compara com o nome SEM marcas (o backend remove Invicta, Rolex, Apple...)
+    const cleanProd = typeof window.nexoraScrubBrands === "function" ? window.nexoraScrubBrands(prod) : prod;
+    const toks = norm(shortProductName(cleanProd)).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^(este|esta|esse|essa)$/.test(w));
     return !toks.length || toks.some((t) => norm(txt).includes(t));
   }
+  // v48: histórico local p/ a IA nunca repetir ganchos/ângulos de copy
+  const SCRIPT_HIST_KEY = "nx_v48_script_hist";
+  function scriptHistory() { try { return JSON.parse(localStorage.getItem(SCRIPT_HIST_KEY) || "{}"); } catch { return {}; } }
+  function pushScriptHistory(text, angleId) {
+    try {
+      const h = scriptHistory();
+      h.scripts = [...(h.scripts || []), String(text || "").slice(0, 200)].slice(-6);
+      if (angleId) h.angles = [...(h.angles || []), angleId].slice(-6);
+      localStorage.setItem(SCRIPT_HIST_KEY, JSON.stringify(h));
+    } catch {}
+  }
+  let lastScriptAngle = "";
   async function fetchBackendScript(prod, sec) {
     if (!CFG.backendScript || backendScriptOff || typeof callApi !== "function") return "";
     const n = currentNiche();
     const f = fieldsText();
     const d = Number(sec) || 10;
+    const hist = scriptHistory();
     const payload = {
-      task: CFG.scriptTask, nicheId: n.v14, nicheKey: n.key, nicheSub: n.sub, nicheLabel: n.label,
+      action: "generate_script", task: CFG.scriptTask, nicheId: n.v14, nicheKey: n.key, nicheSub: n.sub, nicheLabel: n.label,
       productName: prod, shortName: shortProductName(prod), visualDescription: f.desc, macroDetail: f.macro,
       durationSec: d, targetChars: d <= 12 ? 205 : d <= 17 ? 308 : d <= 24 ? 410 : 615,
-      platform: $("selAdPlatformInline")?.value || "tiktok", structure: "dor > solucao > beneficio > cta", language: "pt-BR"
+      platform: $("selAdPlatformInline")?.value || "tiktok", structure: "gancho > beneficio > prova > cta", language: "pt-BR",
+      temperature: 0.95,
+      variationNonce: `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+      previousScripts: hist.scripts || [],
+      usedCopyAngles: hist.angles || []
     };
     try {
       const work = (async () => {
-        const data = await callApi(payload, 12000);
+        const data = await callApi(payload, 30000);
+        lastScriptAngle = (data && data.anguloCopy && data.anguloCopy.nome) || "";
+        if (data && data.anguloCopy && data.anguloCopy.id) pushScriptHistory(pickScriptText(data), data.anguloCopy.id);
         let txt = pickScriptText(data);
         if (!txt && data && data.statusUrl && typeof window.pollFalJob === "function") txt = pickScriptText(await window.pollFalJob(data, null, null));
         return txt;
       })();
       work.catch(() => {});
-      const txt = await Promise.race([work, new Promise((r) => setTimeout(() => r(""), 25000))]);
+      const txt = await Promise.race([work, new Promise((r) => setTimeout(() => r(""), 32000))]);
       if (!validateScript(txt, prod)) return "";
       const fixed = window.NEXORA_AUDIO_STUDIO?.fixPtAccents ? window.NEXORA_AUDIO_STUDIO.fixPtAccents(txt) : txt;
       return typeof expandPtBrUnitsForSpeech === "function" ? expandPtBrUnitsForSpeech(fixed) : fixed;
@@ -13546,10 +13603,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const prod = ($("inlineProductName")?.value || "").trim();
     if (!ta || prod.length < 2) return;
     if (ta.dataset.autoGen !== "1" && ta.dataset.autoGen !== "nx") return;
+    // v48: recalibra pela IA (variação real); template local só se a IA estiver indisponível
+    const btn = $("btnAutoInlineScript");
+    if (btn && CFG.backendScript && !backendScriptOff) {
+      clearTimeout(regenTimer);
+      regenTimer = setTimeout(() => onGenerateNarration(btn), 450);
+      return;
+    }
     ta.value = buildNicheScript(prod, Number($("minDuration")?.value || 10) || 10);
     ta.dispatchEvent(new Event("input", { bubbles: true }));
     ta.dataset.autoGen = "nx";
   }
+  let regenTimer = null;
 
   function applyNicheAuto(reason, force) {
     if (applying) return;
@@ -13661,7 +13726,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         ta.dataset.autoGen = "nx";
       }
       const n = currentNiche();
-      btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s${fromBackend ? " • backend" : ""})`;
+      btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s${fromBackend ? ` • IA${lastScriptAngle ? ` • ${lastScriptAngle}` : ""}` : " • offline"})`;
       setTimeout(() => { btn.textContent = origTxt.startsWith("✅") ? "✨ Gerar Narração Persuasiva" : origTxt; }, 2600);
     } catch (e) {
       log(e);
@@ -13919,6 +13984,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
   // 1. Limpa campos de Descrição Visual, Macro e Nome do Produto ao carregar ou digitar
   function smartMacroForProduct(name) {
+    if (typeof window.NX_V48_NICHE_DEFAULTS === "function") return window.NX_V48_NICHE_DEFAULTS(name, "").macro;
     const n = String(name || "").toLowerCase();
     if (/rel[oó]gio|watch|cron[oó]grafo|smartwatch/.test(n)) return "mostrador cronógrafo, botões laterais e elos de aço";
     if (/perfume|parfum|col[oô]nia|fragr[aâ]ncia/.test(n)) return "frasco de vidro lapidado, válvula spray e tampa";
@@ -14017,7 +14083,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }, true);
   }
 
-  setInterval(bindFreshScriptGenerator, 800);
+  // v48: desativado — o botão agora é atendido pelo gerador v45/v48 (generate_script + temperature 0.95)
+  void bindFreshScriptGenerator;
 
   // 3. Garante que cada corte de vídeo use um ângulo/imagem diferente (sem repetir 80% o mesmo ângulo)
   const usedClipImages = new Set();
@@ -14053,7 +14120,391 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 })();
 </script>
 
+<!-- =====================================================================
+     NEXORA PATCH v48 — Padrão cinematográfico dos 94 vídeos campeões
+     1) Descrição Visual / Macro 100mm por nicho real (upload + biblioteca)
+     2) Seedance 2.5: envia o Kit de 6 Ângulos PNG + trava de cenário/luz por vídeo
+        + histórico de roteiros (nunca repete)
+     3) Legendas sincronizadas com o texto SEM marcas devolvido pela TTS
+     4) Montagem: alterna Kit 3D PNG + cenas de ação, whip-pan direcional,
+        cortes de 1,1–1,5s, escala fixa 1.0, sem repetir o 1º clipe no final
+     Mantém intactos: Kit no Supabase, classificador 13 nichos, SFX, checkout, créditos.
+     ===================================================================== -->
+<script id="nexoraCinemaV48">
+(function nexoraCinemaV48() {
+  "use strict";
+  if (window.__NEXORA_CINEMA_V48__) return;
+  window.__NEXORA_CINEMA_V48__ = true;
+
+  const CFG = (window.NX_V48_CFG = Object.assign({ montage: true, sendKitToVideo: true, debug: false }, window.NX_V48_CFG || {}));
+  const log = (...a) => { if (CFG.debug) console.log("[NX v48]", ...a); };
+  const $ = (id) => document.getElementById(id);
+  const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+  // -------------------------------------------------------------------
+  // 1) DESCRIÇÃO VISUAL + MACRO 100mm POR NICHO (13 nichos + Universal)
+  // -------------------------------------------------------------------
+  const NICHE_DEFAULTS = {
+    relogios: { desc: "caixa metálica com bisel e parafusos, mostrador com ponteiros, índices e subdiais, coroa e pulseira de elos", macro: "mostrador com subdiais, parafusos do bisel e coroa", noLabel: true },
+    perfumaria: { desc: "frasco de vidro facetado com líquido colorido, colar metálico, válvula spray e tampa", macro: "facetas do vidro, válvula spray e tampa", noLabel: true },
+    beleza: { desc: "embalagem com tampa ou válvula pump, cores e acabamento idênticos à foto, textura do produto visível", macro: "textura do produto, aplicador e tampa", noLabel: false },
+    suplementos: { desc: "pote com tampa de rosca, cores da embalagem idênticas à foto e área de rótulo", macro: "pó fino na colher dosadora, tampa e lacre", noLabel: false },
+    oculos: { desc: "armação com lentes escuras, ponte, dobradiças metálicas e hastes", macro: "dobradiça metálica, lente e haste", noLabel: true },
+    calcados: { desc: "cabedal com costuras, cadarço, entressola e solado com relevo", macro: "costura do cabedal, textura do solado e cadarço", noLabel: true },
+    brinquedos: { desc: "brinquedo com cores vivas, partes móveis e acabamento idêntico à foto", macro: "encaixes, partes móveis e textura do material", noLabel: true },
+    pet: { desc: "produto pet com formato, cores e materiais idênticos à foto", macro: "textura do material, costuras e fecho", noLabel: true },
+    automotivo: { desc: "produto automotivo com formato, encaixes, botões e materiais idênticos à foto", macro: "encaixe de fixação, botões e acabamento", noLabel: true },
+    bolsas_joias: { desc: "peça com acabamento metálico, fecho, ferragens e detalhes idênticos à foto", macro: "fecho, ferragens e brilho do acabamento", noLabel: true },
+    casa: { desc: "utensílio com formato, peças, botões e cores idênticos à foto", macro: "lâminas, encaixes e botão de acionamento", noLabel: false },
+    tech: { desc: "carcaça com cantos arredondados, botões, portas e LEDs idênticos à foto", macro: "botões, portas, grade e acabamento da carcaça", noLabel: true },
+    moda: { desc: "peça com corte, tecido, cor e costuras idênticos à foto", macro: "trama do tecido, costuras e acabamento", noLabel: true },
+    universal: { desc: "formato, cores, materiais e detalhes idênticos à foto de referência", macro: "textura do material, bordas e encaixes da peça", noLabel: false }
+  };
+  function nicheKeyOf(name, desc) {
+    const v45 = window.NX_V45;
+    try {
+      if (v45 && typeof v45.detectKey === "function") {
+        let k = v45.detectKey(name || "");
+        if (k === "universal" && desc) k = v45.detectKey(`${name || ""} ${desc}`);
+        if (NICHE_DEFAULTS[k]) return k;
+      }
+    } catch {}
+    return "universal";
+  }
+  window.NX_V48_NICHE_DEFAULTS = function (name, desc) {
+    const key = nicheKeyOf(name, desc);
+    return { key, ...NICHE_DEFAULTS[key] };
+  };
+  const GENERIC_MACRO_RX = /^(r[oó]tulo frontal, textura e acabamento|acabamento premium, detalhes estruturais e textura real|textura do material, bordas e encaixes da pe[cç]a)$/i;
+  const GENERIC_DESC_RX = /^(forma(to)?, cores, materiais e detalhes id[eê]nticos [aà] foto de refer[eê]ncia)?$/i;
+
+  function refreshVisualFields(reason, opts = {}) {
+    const nameEl = $("inlineProductName"), descEl = $("productDetailHint"), macroEl = $("macroTarget");
+    if (!nameEl || !macroEl) return;
+    const name = nameEl.value.trim();
+    if (!name && !(descEl && descEl.value.trim())) return;
+    const d = window.NX_V48_NICHE_DEFAULTS(name, descEl ? descEl.value : "");
+    const macro = macroEl.value.trim();
+    const badLabel = d.noLabel && /r[oó]tulo/i.test(macro);
+    if (!macro || badLabel || (d.key !== "universal" && GENERIC_MACRO_RX.test(macro))) {
+      macroEl.value = d.macro;
+      macroEl.dispatchEvent(new Event("input", { bubbles: true }));
+      log("macro ←", d.key, reason);
+    }
+    if (descEl && (opts.fillDesc || !descEl.value.trim()) && GENERIC_DESC_RX.test(descEl.value.trim()) && d.key !== "universal") {
+      descEl.value = d.desc;
+      descEl.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+
+  // Upload: a IA (describe_product) preenche; validamos o macro quando ela escrever no campo
+  document.addEventListener("input", (e) => {
+    if (e.isTrusted || !e.target) return;
+    if (e.target.id === "macroTarget" || e.target.id === "inlineProductName") {
+      clearTimeout(refreshVisualFields._t);
+      refreshVisualFields._t = setTimeout(() => refreshVisualFields("auto-ia"), 250);
+    }
+  }, true);
+  // Nome digitado pelo usuário → completa campos vazios com o nicho real
+  document.addEventListener("input", (e) => {
+    if (!e.isTrusted || !e.target || e.target.id !== "inlineProductName") return;
+    clearTimeout(refreshVisualFields._u);
+    refreshVisualFields._u = setTimeout(() => refreshVisualFields("nome"), 1300);
+  }, true);
+  // Upload sem resposta da IA (offline / sem login): completa após a análise
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.id === "productImg") setTimeout(() => refreshVisualFields("upload-timeout", { fillDesc: true }), 14000);
+  }, true);
+  // Biblioteca: ao carregar um produto, corrige macro e re-analisa a foto se a descrição estiver vazia
+  document.addEventListener("click", (e) => {
+    if (!e.isTrusted || !e.target || !e.target.closest || !e.target.closest(".nx-vault-card")) return;
+    setTimeout(() => {
+      refreshVisualFields("biblioteca");
+      const descEl = $("productDetailHint");
+      const kit = Array.isArray(window.nexora3Angles) ? window.nexora3Angles : [];
+      const front = kit.find((a) => a && a.key === "frontal") || kit[0];
+      const src = front && (front.dataUrl || front.url);
+      if (descEl && !descEl.value.trim() && src && typeof autoAnalyzeUploadedProduct === "function") {
+        autoAnalyzeUploadedProduct(src, false);
+      }
+    }, 900);
+  }, true);
+
+  // -------------------------------------------------------------------
+  // 2) VÍDEO: Kit de 6 Ângulos → Seedance + trava de cenário + histórico
+  // -------------------------------------------------------------------
+  const DIR_HIST_KEY = "nx_v48_dir_hist";
+  const dirHistory = () => { try { return JSON.parse(localStorage.getItem(DIR_HIST_KEY) || "[]"); } catch { return []; } };
+  const pushDirHistory = (sig) => { try { const h = dirHistory(); if (sig && !h.includes(sig)) { h.push(sig); localStorage.setItem(DIR_HIST_KEY, JSON.stringify(h.slice(-300))); } } catch {} };
+
+  let directorLock = null;
+  const newDirectorLock = () => (directorLock = { sessionId: `nx${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, cenarioSeed: Math.floor(Math.random() * 1e6), luzSeed: Math.floor(Math.random() * 1e6) });
+  window.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("#btnBuild, #btnBuildMirror, #btnDockBuild")) newDirectorLock();
+  }, true);
+
+  const refCache = new Map();
+  async function compressRef(src) {
+    if (!src || !/^data:image/i.test(src)) return src;
+    const key = `${src.length}:${src.slice(-40)}`;
+    if (refCache.has(key)) return refCache.get(key);
+    const out = await new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const W = 576, H = 1024;
+          const c = document.createElement("canvas"); c.width = W; c.height = H;
+          const g = c.getContext("2d");
+          g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H);
+          const s = Math.min(W / (im.naturalWidth || W), H / (im.naturalHeight || H));
+          const dw = Math.round((im.naturalWidth || W) * s), dh = Math.round((im.naturalHeight || H) * s);
+          g.imageSmoothingQuality = "high";
+          g.drawImage(im, Math.round((W - dw) / 2), Math.round((H - dh) / 2), dw, dh);
+          resolve(c.toDataURL("image/jpeg", 0.86));
+        } catch { resolve(src); }
+      };
+      im.onerror = () => resolve(src);
+      im.src = src;
+    });
+    refCache.set(key, out);
+    return out;
+  }
+  async function kitRefsForVideo() {
+    const kit = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
+    kit.sort((a, b) => (a.key === "frontal" ? -1 : b.key === "frontal" ? 1 : 0));
+    const out = [];
+    for (const a of kit.slice(0, 6)) {
+      const src = a.dataUrl || a.url;
+      const r = await compressRef(src);
+      if (r && !out.includes(r)) out.push(r);
+    }
+    return out;
+  }
+
+  // -------------------------------------------------------------------
+  // 3) LEGENDAS = TEXTO SEM MARCAS QUE A TTS REALMENTE NARROU
+  // -------------------------------------------------------------------
+  const ttsCleanMap = new Map();
+  const speechKey = (t) => norm(typeof expandPtBrUnitsForSpeech === "function" ? expandPtBrUnitsForSpeech(String(t || "")) : String(t || ""));
+  window.NX_V48_CAPTION_TEXT = function (text) {
+    const k = speechKey(text);
+    return ttsCleanMap.get(k) || text;
+  };
+
+  const CLIP_TASKS = new Set(["submit_clip", "generate_video", "video", "clip"]);
+  const prevFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    let kind = "";
+    let ttsSrc = "";
+    try {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      if (init && typeof init.body === "string" && url.includes("/api/generate") && String(init.method || "").toUpperCase() === "POST") {
+        const p = JSON.parse(init.body);
+        const t = String(p.task || p.action || "").toLowerCase();
+        if (CLIP_TASKS.has(t)) {
+          kind = "clip";
+          if (!directorLock) newDirectorLock();
+          p.directorLock = directorLock;
+          p.videoSessionId = p.videoSessionId || directorLock.sessionId;
+          p.usedDirectionSignatures = dirHistory().slice(-200);
+          try { if (!p.nicheKey && window.NX_V45) p.nicheKey = window.NX_V45.currentNiche().key; } catch {}
+          if (!p.detalheMacro) p.detalheMacro = ($("macroTarget")?.value || "").trim();
+          if (CFG.sendKitToVideo) {
+            const refs = await kitRefsForVideo();
+            if (refs.length) p.kitAngleUrls = refs;
+          }
+          init = { ...init, body: JSON.stringify(p) };
+        } else if (t === "submit_tts" || t === "tts") {
+          kind = "tts";
+          ttsSrc = String(p.text || "");
+        }
+      }
+    } catch (err) { log("fetch v48", err); }
+
+    const res = await prevFetch(input, init);
+    if (kind) {
+      res.clone().json().then((d) => {
+        if (!d || typeof d !== "object") return;
+        if (kind === "clip" && d.clipMeta && d.clipMeta.direcao) pushDirHistory(d.clipMeta.direcao.assinatura);
+        if (kind === "tts" && typeof d.narrationText === "string" && d.narrationText.trim() && ttsSrc) {
+          const clean = d.narrationText.trim();
+          ttsCleanMap.set(speechKey(ttsSrc), clean);
+          const ta = $("inlineVoiceScript");
+          // Sincroniza o campo SEM disparar "input" (preserva a voz já gerada)
+          if (ta && speechKey(ta.value) === speechKey(ttsSrc) && ta.value.trim() !== clean) ta.value = clean;
+        }
+      }).catch(() => {});
+    }
+    return res;
+  };
+
+  // -------------------------------------------------------------------
+  // 4) MONTAGEM WHIP-PAN: Kit 3D PNG + cenas de ação, 1,1–1,5s por corte
+  // -------------------------------------------------------------------
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const isHumanItem = (v) => Boolean(v && v.act && (v.act.isHuman || /^(person_|hands)/.test(String(v.act.role || v.act.key || ""))));
+
+  window.NX_V48_REBUILD_PLAN = function (plan, base, targetSec) {
+    if (CFG.montage === false) return null;
+    const T = Number(targetSec) || 10;
+    const vids = (Array.isArray(base) ? base : []).filter((b) => b && b.type === "video" && b.url);
+    if (!vids.length) return null;
+    const kitAll = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
+    const frontal = kitAll.find((a) => a.key === "frontal") || null;
+    const kitRot = shuffle(kitAll.filter((a) => a !== frontal));
+    if (frontal) kitRot.push(frontal); // frontal fica por último na rotação (reserva p/ hero)
+
+    const S = Math.max(4, Math.round(T / 1.3));
+    const durs = Array.from({ length: S }, () => rand(1.1, 1.5));
+    const dirs = Array.from({ length: S + 1 }, () => (Math.random() < 0.5 ? -1 : 1));
+
+    // Ordem dos clipes: produto primeiro (gancho), depois alterna ação humana / produto
+    const prod = vids.filter((v) => !isHumanItem(v));
+    const hum = vids.filter((v) => isHumanItem(v));
+    const vidOrder = [];
+    const first = prod[0] || vids[0];
+    vidOrder.push(first);
+    const restP = prod.filter((v) => v !== first), restH = hum.filter((v) => v !== first);
+    while (restP.length || restH.length) { if (restH.length) vidOrder.push(restH.shift()); if (restP.length) vidOrder.push(restP.shift()); }
+
+    const cursor = new Map();
+    const win = (d) => Math.min(0.34, Math.max(0.14, d / 6));
+    const takeSlice = (v, d) => {
+      const w = win(d);
+      let s = cursor.has(v) ? cursor.get(v) : 0;
+      if (s + w > 0.985) s = 0.04 + Math.random() * 0.1;
+      cursor.set(v, s + w + 0.03);
+      return [Number(s.toFixed(3)), Number(Math.min(0.985, s + w).toFixed(3))];
+    };
+    const videoItem = (v, d, slice, extra = {}) => ({
+      ...v, sliceStart: slice[0], sliceEnd: slice[1],
+      cutStyle: isHumanItem(v) ? "person_mirror" : "hero_open", reversedHero: false, nxDur: d, nxWhip: true, ...extra
+    });
+    const kitItem = (a, d, i) => ({
+      type: "image", url: a.dataUrl || a.url, cutIdx: 1000 + i, sliceStart: 0, sliceEnd: 1, cutStyle: "kit_angle",
+      act: { key: `kit_${a.key || i}`, role: "kit_angle", shortLabel: `Kit 3D • ${a.label || a.key || "ângulo"}`, isHuman: false, isMacro: false, editMove: "heroPunch", trans: "whipPan" },
+      nxDur: d, nxWhip: true
+    });
+
+    const out = [];
+    let vi = 0, ki = 0;
+    for (let i = 0; i < S; i++) {
+      const d = durs[i];
+      const last = i === S - 1;
+      if (last) {
+        // HERO LOCK final: nunca a mesma fonte do 1º corte
+        const prevUrl = out.length ? out[out.length - 1].url : "";
+        const okHero = (v) => v !== first && v.url !== prevUrl;
+        const heroVid = vidOrder.find((v) => okHero(v) && !isHumanItem(v)) || vidOrder.find((v) => v !== first && !isHumanItem(v)) || vidOrder.find(okHero) || vidOrder.find((v) => v !== first);
+        if (heroVid) {
+          const w = win(d);
+          out.push(videoItem(heroVid, d, [Number(Math.max(0.02, 0.985 - w * 1.15).toFixed(3)), 0.985], { cutStyle: "hero_open" }));
+        } else if (frontal) {
+          out.push(kitItem(frontal, d, i));
+        } else {
+          out.push(videoItem(first, d, [Number((0.985 - win(d)).toFixed(3)), 0.985]));
+        }
+      } else if (i === 0) {
+        out.push(videoItem(first, d, takeSlice(first, d)));
+      } else if (kitRot.length && i % 2 === 1) {
+        const pool = kitRot.length > 1 && frontal && S - 1 <= kitRot.length ? kitRot.filter((a) => a !== frontal) : kitRot;
+        out.push(kitItem(pool[ki++ % pool.length], d, i));
+      } else {
+        const rot = vidOrder.length > 1 ? vidOrder.slice(1) : vidOrder;
+        const v = rot[vi++ % rot.length];
+        out.push(videoItem(v, d, takeSlice(v, d)));
+      }
+    }
+    out.forEach((it, i) => { it.nxWhipDirIn = dirs[i]; it.nxWhipDirOut = dirs[i + 1]; });
+    log("montagem v48", out.map((x) => `${x.type}:${x.act?.key || x.cutIdx}[${x.sliceStart}-${x.sliceEnd}] ${x.nxDur.toFixed(2)}s`));
+    return out;
+  };
+
+  function mediaDims(el, crop) {
+    const nw = el.videoWidth || el.naturalWidth || el.width || 0;
+    const nh = el.videoHeight || el.naturalHeight || el.height || 0;
+    const sw = Number(crop && crop.sw) > 0 ? Number(crop.sw) : nw;
+    const sh = Number(crop && crop.sh) > 0 ? Number(crop.sh) : nh;
+    return { sx: Math.max(0, Number(crop && crop.sx) || 0), sy: Math.max(0, Number(crop && crop.sy) || 0), sw, sh };
+  }
+  function paintBackdrop(c, cw, ch, light) {
+    const g = c.createRadialGradient(cw * 0.5, ch * 0.44, cw * 0.05, cw * 0.5, ch * 0.5, ch * 0.75);
+    if (light) { g.addColorStop(0, "#fdfcf9"); g.addColorStop(0.6, "#efeae1"); g.addColorStop(1, "#ddd6ca"); }
+    else { g.addColorStop(0, "#232a3a"); g.addColorStop(0.55, "#0f131c"); g.addColorStop(1, "#040509"); }
+    c.fillStyle = g; c.fillRect(0, 0, cw, ch);
+    const f = c.createLinearGradient(0, ch * 0.62, 0, ch);
+    f.addColorStop(0, light ? "rgba(0,0,0,0)" : "rgba(255,190,110,0)");
+    f.addColorStop(1, light ? "rgba(120,105,85,0.18)" : "rgba(255,170,80,0.07)");
+    c.fillStyle = f; c.fillRect(0, ch * 0.62, cw, ch * 0.38);
+  }
+
+  window.NX_V48_DRAW_WHIP = function (c, cv, el, crop, o) {
+    const cw = cv.width, ch = cv.height;
+    c.save();
+    c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; c.filter = "none";
+    c.fillStyle = "#000"; c.fillRect(0, 0, cw, ch);
+    c.restore();
+    if (!el) return;
+    const dm = mediaDims(el, crop);
+    if (!dm.sw || !dm.sh) return;
+
+    const HALF = 0.19; // ~0,38s de whip por virada
+    let off = 0, amt = 0;
+    if (!o.isLastCut && o.cRem < HALF) { const q = 1 - o.cRem / HALF; amt = q * q; off = -(o.dirOut || -1) * amt * 0.55 * cw; }
+    else if (o.sIdx > 0 && o.cEl < HALF) { const q = 1 - o.cEl / HALF; amt = q * q; off = (o.dirIn || 1) * amt * 0.55 * cw; }
+
+    const isImg = Boolean(o.isImg);
+    if (isImg) paintBackdrop(c, cw, ch, Boolean(o.isLightNiche));
+    // Escala FIXA 1.0 (contain): o produto nunca é cortado nas bordas
+    const s = isImg ? Math.min((cw * 0.84) / dm.sw, (ch * 0.7) / dm.sh) : Math.min(cw / dm.sw, ch / dm.sh);
+    const dw = dm.sw * s, dh = dm.sh * s;
+    const baseX = (cw - dw) / 2, baseY = isImg ? ch * 0.47 - dh / 2 : (ch - dh) / 2;
+
+    if (!isImg && (dw < cw - 1 || dh < ch - 1)) {
+      c.save();
+      c.globalAlpha = 0.5;
+      try { c.filter = "blur(24px) brightness(0.6)"; } catch {}
+      const cs = Math.max(cw / dm.sw, ch / dm.sh);
+      c.drawImage(el, dm.sx, dm.sy, dm.sw, dm.sh, (cw - dm.sw * cs) / 2, (ch - dm.sh * cs) / 2, dm.sw * cs, dm.sh * cs);
+      c.restore();
+    }
+
+    const userFilter = o.renderFilter && o.renderFilter !== "none" ? o.renderFilter : "";
+    const paint = (x, alpha, blurPx) => {
+      c.save();
+      c.globalAlpha = alpha;
+      const f = [userFilter, blurPx > 0.6 ? `blur(${blurPx.toFixed(1)}px)` : ""].filter(Boolean).join(" ");
+      try { c.filter = f || "none"; } catch {}
+      if (isImg) {
+        const sh = c.createRadialGradient(cw / 2 + x, baseY + dh * 0.985, 2, cw / 2 + x, baseY + dh * 0.985, dw * 0.42);
+        sh.addColorStop(0, o.isLightNiche ? "rgba(0,0,0,0.22)" : "rgba(0,0,0,0.55)");
+        sh.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = sh;
+        c.fillRect(cw / 2 + x - dw * 0.45, baseY + dh * 0.9, dw * 0.9, dh * 0.18);
+      }
+      c.drawImage(el, dm.sx, dm.sy, dm.sw, dm.sh, baseX + x, baseY, dw, dh);
+      c.restore();
+    };
+
+    if (amt <= 0.001) { paint(0, 1, 0); return; }
+    const blurPx = amt * 22;
+    const sign = Math.sign(off) || 1;
+    const wrap = off - sign * cw;
+    paint(off, 1, blurPx);
+    paint(wrap, 1, blurPx);
+    for (let k = 1; k <= 3; k++) {
+      const g = sign * k * amt * 0.05 * cw;
+      paint(off + g, 0.2, blurPx * 1.3);
+      paint(wrap + g, 0.2, blurPx * 1.3);
+    }
+  };
+
+  log("Patch v48 ativo");
+})();
+</script>
+
 <script src="./nexora-saas.js"></script>
-  <script src="./nexora-cinema-ui.js?v=6"></script>
+  <script src="./nexora-cinema-ui.js?v=7"></script>
 </body>
 </html>
