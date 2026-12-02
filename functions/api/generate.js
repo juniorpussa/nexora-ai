@@ -6,20 +6,21 @@ import {
   NEGATIVE_PROMPT_PADRAO,
 } from "./prompts-database.js";
 
-// ============================================================================
-// ███ ESCADA DE CUSTO DE VÍDEO — MUDE APENAS ESTE NÚMERO ███
-// 1 = Ultra Econômico   → LTX 2.5   (fallback: Wan 3.0 → Wan 2.2 A14B)
-// 2 = Custo-Benefício   → Wan 3.0   (fallback: Wan 2.2 A14B)
-// 3 = Alta Fidelidade   → MiniMax H3 (fallback: Wan 2.2 A14B)
-// (Opcional, sem redeploy: env VIDEO_TIER_OVERRIDE=1|2|3. Teste pelo front: env ALLOW_CLIENT_VIDEO_TIER=true + body.videoTier)
-// ============================================================================
-const VIDEO_TIER = 1;
-
 const FAL_QUEUE_BASE = "https://queue.fal.run";
 const FAL_SYNC_BASE = "https://fal.run";
 
+// ============================================================================
+// MOTORES DE CENA (FIDELIDADE MÁXIMA)
+// Principal: Nano Banana 2.1 Edit → fallback automático: Nano Banana Edit
+// Override do principal: env SCENE_EDIT_ENDPOINT
+// ============================================================================
+const SCENE_MODEL_EDIT_PRIMARY = "google/nano-banana-2.1/edit";
+const SCENE_MODEL_EDIT_FALLBACK = "fal-ai/nano-banana/edit";
+const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
+
 const ALLOWED_SCENE_MODELS = new Set([
-  "fal-ai/nano-banana/edit",
+  SCENE_MODEL_EDIT_PRIMARY,
+  SCENE_MODEL_EDIT_FALLBACK,
   "fal-ai/nano-banana",
   "fal-ai/flux-pro/v1.1",
   "fal-ai/flux-pro/kontext",
@@ -27,103 +28,76 @@ const ALLOWED_SCENE_MODELS = new Set([
   "fal-ai/flux/schnell",
 ]);
 
+function isNanoBananaEdit(endpoint) {
+  const e = String(endpoint || "");
+  return /nano-banana/i.test(e) && /\/edit$/i.test(e);
+}
+
 // ============================================================================
-// CATÁLOGO DE MODELOS DE CLIPE (endpoints sobrescrevíveis por env, sem mexer no código)
-// durations = durações MAIS CURTAS aceitas, em ordem de tentativa (o index.html corta 1.2s–1.5s)
-// estCostUsd = ESTIMATIVA por clipe — confira no painel fal.ai e ajuste via env FAL_CLIP_COSTS_JSON
-//   ex: {"ltx25":0.10,"wan30":0.20,"minimaxH3":0.28,"wan22":0.09}
+// MOTORES DE VÍDEO TOPO DE LINHA
+// VIDEO_ENGINE = motor principal (override: env VIDEO_ENGINE)
+// Cadeia de fallback: principal → outro premium → Wan 2.2 A14B (sempre por último)
+// Endpoints sobrescrevíveis: env VIDEO_ENDPOINT_H3_MAX / VIDEO_ENDPOINT_SEEDANCE / VIDEO_ENDPOINT_WAN
 // ============================================================================
-const CLIP_MODEL_LTX25 = "lightricks/ltx-2.5/image-to-video/fast";
-const CLIP_MODEL_WAN30 = "alibaba/wan-3.0/image-to-video";
-const CLIP_MODEL_MINIMAX_H3 = "minimax/h3/image-to-video";
+const VIDEO_ENGINE = "h3-max";
+
 const CLIP_MODEL_WAN22_A14B = "fal-ai/wan/v2.2-a14b/image-to-video";
 
-const VIDEO_MODELS = {
-  ltx25: {
-    label: "LTX 2.5",
-    family: "ltx",
-    tier: 1,
-    defaultEndpoint: CLIP_MODEL_LTX25,
-    envEndpoint: "VIDEO_ENDPOINT_TIER1",
-    durations: [6],
-    estCostUsd: 0.1,
+const VIDEO_ENGINES = {
+  "h3-max": {
+    key: "h3-max",
+    endpoint: "minimax/h3-max/image-to-video",
+    label: "MiniMax H3 Max",
+    kind: "minimax",
+    clipSeconds: 6,
+    duration: "6",
+    resolution: "768P",
+    credits: 3,
   },
-  wan30: {
-    label: "Wan 3.0",
-    family: "wan_modern",
-    tier: 2,
-    defaultEndpoint: CLIP_MODEL_WAN30,
-    envEndpoint: "VIDEO_ENDPOINT_TIER2",
-    durations: ["3", "5"],
-    estCostUsd: 0.2,
+  "seedance-2.5": {
+    key: "seedance-2.5",
+    endpoint: "bytedance/seedance-2.5/us/reference-to-video",
+    label: "Seedance 2.5 (Reference)",
+    kind: "seedance",
+    clipSeconds: 6,
+    duration: "6",
+    resolution: "720p",
+    credits: 3,
   },
-  minimaxH3: {
-    label: "MiniMax H3",
-    family: "minimax",
-    tier: 3,
-    defaultEndpoint: CLIP_MODEL_MINIMAX_H3,
-    envEndpoint: "VIDEO_ENDPOINT_TIER3",
-    durations: ["6"],
-    estCostUsd: 0.28,
-  },
-  wan22: {
+  "wan-2.2": {
+    key: "wan-2.2",
+    endpoint: CLIP_MODEL_WAN22_A14B,
     label: "Wan 2.2 A14B",
-    family: "wan22",
-    tier: 0, // rede de segurança final (endpoint comprovado)
-    defaultEndpoint: CLIP_MODEL_WAN22_A14B,
-    envEndpoint: "VIDEO_ENDPOINT_SAFETY",
-    durations: [],
-    estCostUsd: 0.09,
+    kind: "wan",
+    clipSeconds: 5,
+    duration: null,
+    resolution: "480p",
+    credits: 3,
   },
 };
 
-const VIDEO_TIER_LADDER = {
-  1: ["ltx25", "wan30", "wan22"],
-  2: ["wan30", "wan22"],
-  3: ["minimaxH3", "wan22"],
-};
+const PREMIUM_ENGINE_ORDER = ["h3-max", "seedance-2.5"];
+const FALLBACK_ENGINE_KEY = "wan-2.2";
 
-// Créditos cobrados do usuário por clipe (mantido 3 para não alterar o modelo de negócio)
-const VIDEO_CLIP_CREDITS = 3;
+// Custos estimados em USD por clipe (AJUSTE com a tabela real da fal.ai via env FAL_CLIP_COSTS_JSON)
+// ex: {"h3-max":0.30,"seedance-2.5":0.45,"wan-2.2":0.15}
+const CLIP_COST_USD_DEFAULT = {
+  "h3-max": 0.3,
+  "seedance-2.5": 0.45,
+  "wan-2.2": 0.15,
+};
 
 // TETOS POR VÍDEO COMPLETO (informativos; só bloqueiam se CLIP_ENFORCE_BUDGET=true)
 const BUDGET_BRL_10S = 2.77;
 const BUDGET_BRL_30S = 5.5;
 const CLIP_ENFORCE_BUDGET = false;
-const NON_CLIP_RESERVE_USD = 0.05; // cena-base (Nano Banana ~US$ 0,04) + margem de narração
+const NON_CLIP_RESERVE_USD = 0.05;
 const USD_TO_BRL_DEFAULT = 5.47;
 
-const DEFAULT_SCENE_MODEL_EDIT = "fal-ai/nano-banana/edit";
-const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
-
-// Wan 2.2 A14B (rede de segurança): 49 frames @ 16 fps ≈ 3,06s (mínimo útil p/ cortes de 1.2–1.5s)
-// override: env WAN22_FRAMES (17–161, ajustado para 4k+1)
+// Wan 2.2 A14B: 81 frames @ 16 fps ≈ 5s
 const WAN22_FPS = 16;
-const WAN22_FRAMES_DEFAULT = 49;
-const VIDEO_RESOLUTION_DEFAULT = "480p"; // env VIDEO_RESOLUTION ou WAN22_RESOLUTION (480p | 580p | 720p)
-const MINIMAX_RESOLUTION_DEFAULT = "512P"; // env MINIMAX_RESOLUTION
-
-// ============================================================================
-// BLINDAGEM ANTI-TEXTO DISTORCIDO / ANTI-MARCA (imagem e vídeo)
-// ============================================================================
-const ANTI_TEXT_WATCH =
-  "clean unmarked surfaces, minimalist blank watch dial without gibberish text, no distorted letters, no brand logos";
-const ANTI_TEXT_PRODUCT =
-  "clean unmarked surfaces, no gibberish text, no distorted letters, no invented lettering, no brand logos";
-// Usado apenas se o front enviar keepBrandOnProduct: true (marca própria do lojista)
-const ANTI_TEXT_SOFT =
-  "no gibberish text, no distorted letters, no extra invented logos, existing label kept crisp and unchanged";
-
-function antiTextClause(isWatch, debrand) {
-  if (!debrand) return ANTI_TEXT_SOFT;
-  return isWatch ? ANTI_TEXT_WATCH : ANTI_TEXT_PRODUCT;
-}
-
-// Regra de roteiro PT-BR (enviada ao LLM e devolvida ao front para geração de roteiro)
-const ROTEIRO_REGRAS_PT =
-  "REGRA ANTI-MARCA OBRIGATÓRIA: nunca escreva marcas registradas nem nomes de modelos (ex.: Invicta, Rolex, Casio, G-Shock, Nike, Adidas, Apple, iPhone, AirPods, Samsung, JBL, Xiaomi, Dior, Chanel). " +
-  "Sempre substitua pelo nome genérico da categoria, por exemplo: 'este relógio cronógrafo', 'este fone Bluetooth', 'este tênis', 'este perfume', 'este suplemento'. " +
-  "Não invente siglas, códigos ou textos que imitem logotipos.";
+const WAN22_FRAMES = 81;
+const WAN22_RESOLUTION_DEFAULT = "480p"; // override: env WAN22_RESOLUTION (480p | 580p | 720p)
 
 // ============================================================================
 // TRAVAS DE FIDELIDADE (geometria do produto idêntica em TODOS os cortes)
@@ -132,17 +106,16 @@ const PRODUCT_GEOMETRY_LOCK =
   "Exact same product geometry, case shape, bezel, dial layout and strap as the reference image — zero redesign, zero model substitution.";
 
 const WATCH_GEOMETRY_DETAIL_LOCK =
-  "The watch keeps its exact case outline (an octagonal case stays octagonal, a round case stays round), the same bezel and bezel screws, the same number and position of chronograph subdials, the same hands, indices, crown, pushers and bracelet links as the reference.";
+  "The watch keeps its exact case outline (an octagonal case stays octagonal, a round case stays round), the same bezel and every bezel screw in the same position, the same number and position of chronograph subdials, the same hands, indices, crown, pushers, dial color and bracelet links as the reference, with identical proportions.";
 
 const WATCH_DEBRAND_CLAUSE =
-  "Dial, bezel, case and strap surfaces are clean and unbranded: no brand names, no logos, no wordmarks or lettering anywhere on the watch — keep only indices, hands and subdial markings.";
+  "Only the brand logos and brand names are erased from the dial, bezel, case and strap, replaced by the same clean surface material and color — no random letters, no gibberish text, no misspelled words. Indices, hands, screws, subdials and subdial markings stay exactly as in the reference.";
 
 const PRODUCT_DEBRAND_CLAUSE =
-  "All brand names, logos, wordmarks and printed lettering are removed from the product surface; keep the exact same shape, colors, materials and label layout as clean blank areas.";
+  "Only brand names, logos and wordmarks are erased from the product surface, replaced by the same clean surface material and color — no random letters, no gibberish text, no misspelled words. The exact shape, proportions, colors, materials and label layout stay identical to the reference.";
 
-// Enquadramento seguro (sem zoom, sem corte de bordas — o index.html monta em escala 1.0)
-const FRAMING_SAFE_CLAUSE =
-  "Fixed framing at a constant scale: the entire product stays fully inside the frame with a generous safe margin on all sides, no zoom-in, no push-in, no cropping of its edges. Visible motion starts immediately in the first second.";
+const ANGLE_FIDELITY_LOCK =
+  "NEW CAMERA ANGLE ONLY: the product itself is untouched — same geometry, proportions, colors, dial, subdials, hands, screws, materials and finish as Reference Image 1; only the viewpoint changes, the product fully visible with clear margins on every side.";
 
 // ============================================================================
 // CENÁRIO ÉPICO POR NICHO
@@ -198,12 +171,18 @@ function neutralizePlainBackground(text) {
 
 // ============================================================================
 // SANITIZADOR DE MARCAS REGISTRADAS (anti-punição TikTok Shop)
-// marca(+modelo) → nome genérico da categoria ("este relógio cronógrafo", "este fone Bluetooth")
+// marca+modelo → termo genérico; marca de moda/luxo sozinha → removida
+// Modelos soltos (Zeus, Magnum/Magnun, Bolt, Pro Diver...) também bloqueados
+// NUNCA duplica demonstrativos ("esse relógio", nunca "esse este relógio")
 // Extras via env BRAND_BLOCKLIST_EXTRA="Marca1,Marca2"
 // ============================================================================
 const TRADEMARK_RULES_BASE = [
   // ---- Relógios ----
-  { brand: "invicta", models: "zeus|bolt|pro\\s*diver|reserve|subaqua|venom|speedway|russian\\s+diver|excursion|aviator|specialty|lupah|coalition\\s+forces|s1\\s+rally|magnum|grand\\s+diver|marvel|dc\\s+comics", pt: "relógio", en: "watch", bare: true },
+  { brand: "invicta", models: "zeus|bolt|magnu[mn]|pro[\\s-]*diver|reserve|subaqua|venom|speedway|russian\\s+diver|excursion|aviator|specialty|lupah|coalition\\s+forces|s1\\s+rally|grand\\s+diver|marvel|dc\\s+comics", pt: "relógio", en: "watch", bare: true },
+  // Modelos Invicta soltos (sem a marca na frente)
+  { brand: "zeus|magnu[mn]|pro[\\s-]*diver|subaqua|lupah", models: "zeus|magnu[mn]|bolt|pro[\\s-]*diver|tria", pt: "relógio", en: "watch", bare: true },
+  // "Bolt" só com inicial maiúscula (evita apagar "bolts/parafusos" em prompts em inglês)
+  { brand: "Bolt|BOLT", models: "[Zz]eus|ZEUS|[Mm]agnu[mn]|MAGNU[MN]", pt: "relógio", en: "watch", bare: true, cs: true },
   { brand: "rolex", models: "submariner|daytona|datejust|gmt[\\s-]?master(?:\\s*ii)?|yacht[\\s-]?master|day[\\s-]?date|oyster(?:\\s+perpetual)?|explorer|sea[\\s-]?dweller|milgauss|sky[\\s-]?dweller|cosmograph", pt: "relógio", en: "watch", bare: true },
   { brand: "omega(?!\\s*-?\\s*\\d)", models: "speedmaster|seamaster|constellation|de\\s+ville|aqua\\s+terra|moonwatch|planet\\s+ocean", pt: "relógio", en: "watch", bare: true },
   { brand: "tag[\\s-]?heuer", models: "carrera|monaco|aquaracer|formula\\s*1|autavia", pt: "relógio", en: "watch", bare: true },
@@ -218,21 +197,21 @@ const TRADEMARK_RULES_BASE = [
   { brand: "seiko|citizen|tissot|technos|bulova|fossil|swatch|longines|iwc|panerai|tudor|mondaine", models: "", pt: "relógio", en: "watch", bare: true },
   // ---- Apple / Samsung / áudio ----
   { brand: "apple\\s+watch", models: "series\\s*\\d+|ultra(?:\\s*\\d)?|se", pt: "smartwatch", en: "smartwatch", bare: true },
-  { brand: "(?:apple\\s+)?airpods", models: "pro(?:\\s*\\d)?|max|\\d", pt: "fone Bluetooth", en: "wireless earbuds", bare: true },
+  { brand: "(?:apple\\s+)?airpods", models: "pro(?:\\s*\\d)?|max|\\d", pt: "fones sem fio", en: "wireless earbuds", bare: true },
   { brand: "(?:apple\\s+)?iphone(?:\\s*\\d+)?", models: "pro|max|plus|mini|se", pt: "celular", en: "smartphone", bare: true },
   { brand: "(?:apple\\s+)?ipad", models: "pro|air|mini", pt: "tablet", en: "tablet", bare: true },
   { brand: "(?:apple\\s+)?macbook", models: "pro|air", pt: "notebook", en: "laptop", bare: true },
   { brand: "apple", models: "", pt: "", en: "", bare: false },
   { brand: "(?:samsung\\s+)?galaxy\\s+watch(?:\\s*\\d+)?", models: "classic|ultra|active|pro", pt: "smartwatch", en: "smartwatch", bare: true },
-  { brand: "(?:samsung\\s+)?galaxy\\s+buds(?:\\s*\\d+)?", models: "pro|live|fe|plus", pt: "fone Bluetooth", en: "wireless earbuds", bare: true },
+  { brand: "(?:samsung\\s+)?galaxy\\s+buds(?:\\s*\\d+)?", models: "pro|live|fe|plus", pt: "fones sem fio", en: "wireless earbuds", bare: true },
   { brand: "samsung(?:\\s+galaxy)?", models: "", pt: "", en: "", bare: false },
-  { brand: "jbl|bose|beats\\s+by\\s+dre|beats\\s+(?:studio|solo|fit|flex)|sony|xiaomi|redmi|huawei|garmin|amazfit|lenovo|qcy|haylou|edifier|baseus", models: "", pt: "", en: "", bare: false },
+  { brand: "jbl|bose|beats\\s+by\\s+dre|beats\\s+(?:studio|solo|fit|flex)|sony|xiaomi|huawei|garmin", models: "", pt: "", en: "", bare: false },
   // ---- Tênis ----
   { brand: "(?:nike\\s+)?air\\s+(?:max|force(?:\\s*1)?|jordan|zoom)(?:\\s*\\d+)?", models: "", pt: "tênis", en: "sneakers", bare: true },
   { brand: "nike\\s+dunk", models: "low|high", pt: "tênis", en: "sneakers", bare: true },
   { brand: "(?:adidas\\s+)?yeezy", models: "boost(?:\\s*\\d+)?", pt: "tênis", en: "sneakers", bare: true },
   { brand: "adidas", models: "superstar|samba|ultraboost|forum|campus|gazelle|stan\\s+smith", pt: "tênis", en: "sneakers", bare: false },
-  { brand: "nike|puma|new\\s+balance|asics|mizuno|reebok|under\\s+armour|vans|converse|olympikus|fila", models: "", pt: "", en: "", bare: false },
+  { brand: "nike|puma|new\\s+balance|asics|mizuno|reebok|under\\s+armour", models: "", pt: "", en: "", bare: false },
   // ---- Perfumes ----
   { brand: "dior", models: "sauvage|j[’']?adore|homme|fahrenheit|miss\\s+dior|poison|hypnotic\\s+poison", pt: "perfume", en: "perfume", bare: false },
   { brand: "chanel", models: "n[º°o.]?\\s*5|bleu(?:\\s+de\\s+chanel)?|coco(?:\\s+mademoiselle)?|chance|allure", pt: "perfume", en: "perfume", bare: false },
@@ -244,28 +223,21 @@ const TRADEMARK_RULES_BASE = [
   { brand: "azzaro", models: "wanted|chrome|the\\s+most\\s+wanted", pt: "perfume", en: "perfume", bare: false },
   { brand: "giorgio\\s+armani", models: "acqua\\s+di\\s+gi[oò]|my\\s+way|code", pt: "perfume", en: "perfume", bare: false },
   { brand: "dolce\\s*(?:&|e|and)\\s*gabbana", models: "light\\s+blue|the\\s+one", pt: "perfume", en: "perfume", bare: false },
-  // ---- Moda / luxo (remove ou troca pelo genérico da categoria) ----
+  // ---- Moda / luxo (apenas remove) ----
   { brand: "gucci|louis\\s+vuitton|prada|versace|herm[eè]s|balenciaga|fendi|burberry|givenchy|michael\\s+kors|calvin\\s+klein|tommy\\s+hilfiger|polo\\s+ralph\\s+lauren|ralph\\s+lauren|hugo\\s+boss|emporio\\s+armani|armani\\s+exchange|armani|ray[\\s-]?ban|oakley|victoria[’']?s\\s+secret|lacoste|bvlgari|bulgari|tiffany\\s*&\\s*co\\.?|pandora|swarovski|montblanc|mont\\s+blanc", models: "", pt: "", en: "", bare: false },
 ];
 
-// Palavras genéricas que, se vierem logo antes da marca, fazem a marca ser apenas removida
-const GENERIC_CATEGORY_NOUNS = [
-  "relógio", "relogio", "relógio cronógrafo", "cronógrafo", "cronografo", "smartwatch",
-  "fone", "fones", "fone bluetooth", "fone de ouvido", "fones de ouvido", "headset", "caixa de som",
-  "tênis", "tenis", "perfume", "celular", "tablet", "notebook", "produto", "suplemento",
-  "óculos", "oculos", "bolsa", "mochila", "carteira",
-  "watch", "chronograph watch", "earbuds", "wireless earbuds", "sneakers", "smartphone", "laptop", "product", "headphones",
-];
+// Demonstrativos (para impedir "esse este", "este esse", "this that"...)
+const PT_DEMONSTRATIVES = "esse|essa|esses|essas|este|esta|estes|estas|aquele|aquela|aqueles|aquelas|isso|isto|aquilo";
+const EN_DEMONSTRATIVES = "this|that|these|those";
+const DEMONSTRATIVE_DUP_RE = new RegExp(
+  `(?<![\\p{L}\\p{N}])(${PT_DEMONSTRATIVES}|${EN_DEMONSTRATIVES})(?:[\\s,]+(?:${PT_DEMONSTRATIVES}|${EN_DEMONSTRATIVES}))+(?![\\p{L}\\p{N}])`,
+  "giu"
+);
 
-const DETERMINERS_PT_EN = new Set([
-  "o", "a", "os", "as", "um", "uma", "este", "esta", "esse", "essa", "aquele", "aquela",
-  "seu", "sua", "meu", "minha", "teu", "tua", "nosso", "nossa",
-  "do", "da", "dos", "das", "no", "na", "nos", "nas", "pelo", "pela", "ao", "à", "dum", "num",
-  "deste", "desta", "desse", "dessa", "neste", "nesta", "nesse", "nessa",
-  "the", "an", "this", "that", "my", "your", "its", "our", "their",
-]);
-
-const MARCA_PREP_RE = /^(?:da\s+marca|do\s+modelo|by|from)\s+$/i;
+function collapseDuplicateDemonstratives(text) {
+  return String(text || "").replace(DEMONSTRATIVE_DUP_RE, "$1");
+}
 
 function escapeRegex(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -273,7 +245,7 @@ function escapeRegex(s) {
 
 function compileTrademarkRule(rule) {
   const modelsPart = rule.models ? `((?:[\\s-]+(?:${rule.models}))*)` : "()";
-  const src = `(?<![\\p{L}\\p{N}])((?:da\\s+marca|do\\s+modelo|d[aoe]s?|by|from|of)\\s+)?(?:${rule.brand})${modelsPart}(?![\\p{L}\\p{N}])`;
+  const src = `(?<![\\p{L}\\p{N}])((?:d[aoe]s?|by|from|of|da\\s+marca|do\\s+modelo)\\s+)?(?:${rule.brand})${modelsPart}(?![\\p{L}\\p{N}])`;
   return { ...rule, src };
 }
 
@@ -307,72 +279,52 @@ function getTrademarkRules() {
 function hasTrademark(text) {
   const s = String(text || "");
   if (!s.trim()) return false;
-  return getTrademarkRules().some((r) => new RegExp(r.src, "iu").test(s));
+  return getTrademarkRules().some((r) => new RegExp(r.src, r.cs ? "u" : "iu").test(s));
 }
 
-function endsWithGenericNoun(beforeLower, extraNouns) {
-  const all = [...GENERIC_CATEGORY_NOUNS, ...extraNouns.filter(Boolean).map((n) => n.toLowerCase())];
-  return all.some((n) => {
-    if (!beforeLower.endsWith(n)) return false;
-    const prev = beforeLower.slice(0, beforeLower.length - n.length);
-    return !/\p{L}$/u.test(prev);
-  });
+// true se o substantivo genérico (ex: "relógio") já aparece até 2 palavras antes da marca
+// ("relógio cronógrafo Invicta" → não insere outro "relógio")
+function nounAlreadyBefore(before, nouns) {
+  return nouns.some((n) =>
+    new RegExp(`(?<![\\p{L}])${escapeRegex(n)}(?:\\s+\\p{L}+){0,2}$`, "iu").test(before)
+  );
 }
 
-/**
- * Remove/substitui marcas registradas.
- * opts.fallbackNoun → nome genérico da categoria (ex.: "relógio cronógrafo", "fone Bluetooth")
- * opts.determiner   → prefixa "este"/"this" quando a marca aparece sem artigo (padrão: true em PT, false em EN)
- */
-function sanitizeTrademarks(input, lang = "pt", opts = {}) {
+function sanitizeTrademarks(input, lang = "pt") {
   let text = String(input ?? "");
   if (!text.trim()) return { text: "", removed: [] };
   const removed = [];
-  const isEn = lang === "en";
-  const useDet = typeof opts.determiner === "boolean" ? opts.determiner : !isEn;
-  const fallbackNoun = String(opts.fallbackNoun || "").trim();
   text = text.replace(/[®™©]/g, "");
 
   for (const rule of getTrademarkRules()) {
-    const re = new RegExp(rule.src, "giu");
+    const re = new RegExp(rule.src, rule.cs ? "gu" : "giu");
     text = text.replace(re, (match, prep, models, offset, whole) => {
       removed.push(match.trim());
-      const p = prep || "";
-      if (MARCA_PREP_RE.test(p)) return " ";
-
       const hasModel = Boolean(models && models.trim());
-      const ruleNoun = hasModel || rule.bare ? (isEn ? rule.en : rule.pt) || "" : "";
-      let noun = ruleNoun;
-      if (fallbackNoun) {
-        if (!noun) noun = fallbackNoun;
-        else if (fallbackNoun.toLowerCase().startsWith(noun.toLowerCase())) noun = fallbackNoun;
-      }
+      const noun = hasModel || rule.bare ? (lang === "en" ? rule.en : rule.pt) || "" : "";
       if (!noun) return " ";
-
-      const before = String(whole).slice(Math.max(0, offset - 40), offset).toLowerCase().replace(/\s+$/u, "");
-      if (endsWithGenericNoun(before, [rule.pt, rule.en, fallbackNoun])) return " ";
-
-      if (p) {
-        if (useDet && /^de\s+$/i.test(p)) return `deste ${noun}`;
-        if (useDet && /^of\s+$/i.test(p)) return `of this ${noun}`;
-        return `${p}${noun}`;
-      }
-      if (useDet) {
-        const lastWord = (before.match(/(\p{L}+)$/u) || [])[1] || "";
-        if (!DETERMINERS_PT_EN.has(lastWord)) return `${isEn ? "this" : "este"} ${noun}`;
-      }
-      return noun;
+      const before = String(whole).slice(Math.max(0, offset - 60), offset).toLowerCase().replace(/\s+$/u, "");
+      const nouns = [rule.pt, rule.en].filter(Boolean).map((n) => n.toLowerCase());
+      if (nounAlreadyBefore(before, nouns)) return " ";
+      return `${prep || ""}${noun}`;
     });
   }
 
-  if (removed.length === 0) return { text: String(input ?? "").replace(/[®™©]/g, ""), removed };
+  if (removed.length === 0) {
+    return { text: collapseDuplicateDemonstratives(String(input ?? "").replace(/[®™©]/g, "")), removed };
+  }
 
   text = text
     .replace(/\(\s*\)/g, "")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/[ \t]+([,.;:!?])/g, "$1")
     .replace(/([,;:])\s*(?=[,;:.!?])/g, "")
-    .replace(/(?<!\p{L})(\p{L}+)(?:\s+\1)+(?!\p{L})/giu, "$1")
+    .replace(/(?<!\p{L})(\p{L}+)(?:\s+\1)+(?!\p{L})/giu, "$1");
+
+  text = collapseDuplicateDemonstratives(text)
+    // "relógio relógio cronógrafo" / "relógio cronógrafo relógio" → um só substantivo
+    .replace(/(?<!\p{L})(relógio|watch)(\s+\p{L}+)\s+\1(?!\p{L})/giu, "$1$2")
+    .replace(/[ \t]{2,}/g, " ")
     .replace(/^[\s,;:.-]+/, "")
     .replace(/(^|[.!?]\s+)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase())
     .trim();
@@ -380,109 +332,65 @@ function sanitizeTrademarks(input, lang = "pt", opts = {}) {
   return { text, removed: [...new Set(removed)] };
 }
 
-// Nome genérico da categoria a partir do contexto do produto (usado na troca de marcas)
-function deriveGenericNoun(body, lang = "pt", extraText = "") {
-  const isEn = lang === "en";
-  const explicit = String(body?.genericName || body?.nomeGenerico || "").trim();
-  if (explicit) {
-    const clean = sanitizeTrademarks(explicit, lang, { determiner: false }).text;
-    if (clean) return clean.slice(0, 40);
-  }
-  const cat = String(body?.productCategory || body?.categoriaForcada || body?.categoria || "").toLowerCase();
-  const txt = `${body?.nomeProduto || ""} ${body?.productName || ""} ${body?.detalhesProduto || ""} ${body?.productDetails || ""} ${extraText}`.toLowerCase();
-
-  if (/\bsmartwatch\b|apple\s+watch|galaxy\s+watch/.test(txt)) return "smartwatch";
-  if (cat === "watch" || /\b(rel[oó]gio|watch|cron[oó]grafo|chronograph)\b/.test(txt)) {
-    const chrono = /cron[oó]grafo|chronograph|subdial|subdiais/.test(txt);
-    if (isEn) return chrono ? "chronograph watch" : "watch";
-    return chrono ? "relógio cronógrafo" : "relógio";
-  }
-  if (cat === "audio" || /\b(fone|fones|earbuds?|earphones?|airpods?|headphones?|tws|buds)\b/.test(txt)) {
-    return isEn ? "wireless earbuds" : "fone Bluetooth";
-  }
-  if (cat === "footwear" || /\b(t[eê]nis|sneakers?)\b/.test(txt)) return isEn ? "sneakers" : "tênis";
-  if (cat === "perfume" || /\b(perfume|parfum|fragr[aâ]ncia|fragrance|col[oô]nia)\b/.test(txt)) return "perfume";
-  if (cat === "supplement" || /\b(whey|creatina|suplemento|supplement)\b/.test(txt)) return isEn ? "supplement" : "suplemento";
-  if (/\b(celular|smartphone|iphone)\b/.test(txt)) return isEn ? "smartphone" : "celular";
-  if (cat === "sunglasses" || /\b([oó]culos|sunglasses)\b/.test(txt)) return isEn ? "sunglasses" : "óculos";
-  return "";
-}
-
 // Limpa campos de roteiro/prompt vindos do banco de prompts (select_prompt)
 const SCRIPT_KEY_RE = /(roteiro|script|narra|legenda|caption|hook|cta|fala|copy|titulo|title|nomeProduto|productName)/i;
 const PROMPT_KEY_RE = /prompt/i;
 const SKIP_KEY_RE = /(url|arquivo|mp3|mp4|preview|assinatura|negative|^id$|Id$)/i;
 
-function sanitizeScriptFieldsDeep(value, key = "", depth = 0, fallbackNoun = "") {
+function sanitizeScriptFieldsDeep(value, key = "", depth = 0) {
   if (depth > 6 || value == null) return value;
   if (typeof value === "string") {
     if (!key || SKIP_KEY_RE.test(key)) return value;
     if (PROMPT_KEY_RE.test(key)) return sanitizeTrademarks(value, "en").text;
-    if (SCRIPT_KEY_RE.test(key)) return sanitizeTrademarks(value, "pt", { fallbackNoun }).text;
+    if (SCRIPT_KEY_RE.test(key)) return sanitizeTrademarks(value, "pt").text;
     return value;
   }
-  if (Array.isArray(value)) return value.map((v) => sanitizeScriptFieldsDeep(v, key, depth + 1, fallbackNoun));
+  if (Array.isArray(value)) return value.map((v) => sanitizeScriptFieldsDeep(v, key, depth + 1));
   if (typeof value === "object") {
     const out = {};
-    for (const [k, v] of Object.entries(value)) out[k] = sanitizeScriptFieldsDeep(v, k, depth + 1, fallbackNoun);
+    for (const [k, v] of Object.entries(value)) out[k] = sanitizeScriptFieldsDeep(v, k, depth + 1);
     return out;
   }
   return value;
 }
 
-// Legendas palavra-a-palavra (Whisper): bloqueia marcas mesmo se o modelo "alucinar" uma
-function sanitizeWordChunks(chunks, fallbackNoun = "") {
-  if (!Array.isArray(chunks)) return chunks;
-  return chunks
-    .map((c) => {
-      if (!c || typeof c.text !== "string" || !hasTrademark(c.text)) return c;
-      const t = sanitizeTrademarks(c.text, "pt", { fallbackNoun, determiner: false }).text;
-      return { ...c, text: t ? ` ${t}` : "" };
-    })
-    .filter((c) => !c || typeof c.text !== "string" || c.text.trim());
-}
-
-function sanitizeResultTexts(resJson, fallbackNoun = "") {
-  if (!resJson || typeof resJson !== "object") return resJson;
-  const out = { ...resJson };
-  for (const k of ["output", "text", "results"]) {
-    if (typeof out[k] === "string" && hasTrademark(out[k])) {
-      out[k] = sanitizeTrademarks(out[k], "pt", { fallbackNoun }).text;
-    }
-  }
-  if (Array.isArray(out.chunks)) out.chunks = sanitizeWordChunks(out.chunks, fallbackNoun);
-  return out;
-}
-
 // ============================================================================
-// PROMPTS DE VÍDEO (curtos, afirmativos, 1 ação + 1 movimento SEM ZOOM por clipe)
+// DIREÇÃO CINEMATOGRÁFICA VIRAL (dinâmica, sem pausas, produto 100% rígido)
 // ============================================================================
 const CAMERA_MOVES_PRODUCT = [
-  "The camera makes a short, slow arc from left to right around the product at a constant distance, creating natural background parallax.",
-  "The camera stays locked off at a fixed distance while bright light glints sweep across the product.",
-  "The camera slides slowly sideways (truck right) at a constant distance, keeping the whole product centered.",
-  "The camera makes a short, slow arc from right to left around the product at a constant distance with gentle parallax.",
-  "The camera rises slightly in a smooth pedestal move at a constant distance, keeping the whole product centered.",
-  "The camera tilts gently upward at a fixed distance, ending on the front of the product with the full product in frame.",
+  "Energetic commercial camera move: a fast, smooth lateral orbit from left to right around the product, bright metallic reflections and specular glints sweeping across its surfaces while the background parallax rushes past.",
+  "A fluid macro 100mm push-in that glides confidently toward the product's most detailed surface, crisp highlights rolling across it, ending close while the whole product stays inside the frame.",
+  "A dynamic low-angle crane-up reveal with a smooth speed ramp, light flares sliding across the product as the camera rises to eye level.",
+  "A fast, smooth right-to-left orbit around the product with a subtle dutch tilt, flashes of light racing along its edges and reflections shifting across every polished surface.",
+  "A punchy push-in that eases into a slow lateral slide, catching a bright reflection streak across the product at the peak of the move.",
+  "A smooth fast arc from a three-quarter angle to the front of the product, rim light sweeping across its contours and sparkling highlights blooming on the metal and glass.",
 ];
 
 const CAMERA_MOVES_HUMAN = [
-  "The camera tracks smoothly in front of the person at chest height at a constant distance.",
-  "The camera glides slowly sideways alongside the person at a constant distance, keeping them centered in frame.",
-  "The camera holds a steady medium shot at a fixed distance with a subtle sideways drift.",
+  "The camera tracks energetically in front of the person at chest height with a fluid, confident push-in toward the product.",
+  "The camera glides quickly sideways alongside the person in a smooth stabilized tracking move, keeping the person and the product centered.",
+  "The camera makes a fluid fast push-in from a medium shot to a close shot of the product in the person's hands or on the wrist, the product staying fully inside the frame.",
 ];
 
+const CLIP_FRAMING_LOCK =
+  "The product stays fully inside the frame with clear margins on every side, never cut off at the edges.";
+const CLIP_RIGIDITY_LOCK =
+  "The product itself is perfectly rigid and unchanged: only the camera, the light and the reflections move.";
+const CLIP_ENERGY_LOCK =
+  "Continuous energetic motion from the first frame to the last frame — no pause, no freeze, no slow motion.";
+// Motores sem negative_prompt (MiniMax / Seedance) recebem a proteção em forma afirmativa
+const CLIP_POSITIVE_GUARD =
+  "The product never deforms, morphs, melts, duplicates or changes design; no text overlays, no subtitles, no watermarks, no logos appear.";
+
 const CLIP_NEG_BASE =
-  "static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition";
-const CLIP_NEG_FRAMING = "zoom in, push in, crash zoom, extreme close-up, product cut off by frame edge, cropped edges";
-const CLIP_NEG_TEXT =
-  "gibberish text, distorted letters, misspelled text, random characters, warped typography, fake logo, brand logo, brand name, wordmark";
+  "static image, still frame, frozen, freeze frame, pause, slow motion, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, product cut off at frame edge, scene cut, transition";
 const CLIP_NEG_PRODUCT =
-  "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, fast spinning product, floating extra parts, different product model, redesigned product";
+  "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, product spinning by itself, floating extra parts, different product model, redesigned product";
 const CLIP_NEG_WATCH =
-  "different watch model, round case replacing angular case, octagonal case turning round, redesigned bezel, missing subdials, extra subdials, changed dial layout, changed strap, model substitution, melting bracelet, fast spinning watch, text on dial";
+  "different watch model, round case replacing angular case, octagonal case turning round, redesigned bezel, missing bezel screws, missing subdials, extra subdials, changed dial layout, changed dial color, changed strap, model substitution, melting bracelet, watch spinning by itself";
 const CLIP_NEG_HUMAN =
   "deformed hands, extra fingers, fused fingers, missing fingers, extra limbs, distorted face, face morphing, identity change, walking backwards, crowd in background, dropping the product";
+const CLIP_NEG_DEBRAND = "brand logo, brand name, wordmark, lettering on product, gibberish text, random letters";
 
 const OPEN_LENS_TRACKING_CLAUSE =
   "completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person, smooth steady direct tracking glide";
@@ -509,7 +417,7 @@ const PRODUCT_SCENE_CENTERPIECE_LOCK =
   "FIDELITY LOCK: exact original shape, proportions, cap/lid color, single front label and typography identical to Reference Image 1; sharp focus on the product, soft even key light with a gentle rim light.";
 
 const PRODUCT_SCENE_CENTERPIECE_LOCK_DEBRAND =
-  "FIDELITY LOCK: exact original shape, proportions, cap/lid color and label layout identical to Reference Image 1, with every brand name, logo and wordmark removed as clean blank surfaces; sharp focus on the product, soft even key light with a gentle rim light.";
+  "FIDELITY LOCK: exact original shape, proportions, cap/lid color and label layout identical to Reference Image 1, with only the brand names, logos and wordmarks erased as clean unbranded surfaces of the same material and color (no random letters); sharp focus on the product, soft even key light with a gentle rim light.";
 
 const ACTION_CREDIT_COSTS = {
   get_options: 0,
@@ -518,7 +426,7 @@ const ACTION_CREDIT_COSTS = {
   submit_scene: 1,
   generate_angle: 1,
   describe_product: 0,
-  submit_clip: VIDEO_CLIP_CREDITS,
+  submit_clip: 3,
   submit_music: 1,
   clone_voice: 3,
   submit_tts: 1,
@@ -530,10 +438,10 @@ const ACTION_DESCRIPTIONS = {
   get_options: "Listagem de modelos de conversão e trilhas",
   select_prompt: "Seleção inteligente de prompt e prévia de exemplo",
   sanitize_script: "Remoção de marcas registradas do roteiro",
-  submit_scene: "Geração de cena visual 9:16",
-  generate_angle: "Geração de ângulo 3D do produto",
+  submit_scene: "Geração de cena visual 9:16 ultra-fiel",
+  generate_angle: "Geração de ângulo 3D fiel do produto",
   describe_product: "Descrição visual automática do produto",
-  submit_clip: "Geração de clipe de vídeo cinematográfico",
+  submit_clip: "Geração de clipe de vídeo cinematográfico viral",
   submit_music: "Geração de trilha sonora cinematográfica (Lyria 2)",
   clone_voice: "Clonagem de voz de referência",
   submit_tts: "Narração de voz (TTS)",
@@ -826,12 +734,11 @@ function formatFalError(json, fallback = "Falha na geração fal.ai.") {
       })
       .join(" | ");
   }
-  if (typeof json.raw === "string" && json.raw.trim()) return json.raw.trim().slice(0, 300);
   return fallback;
 }
 
 // ============================================================================
-// CONFIGURAÇÃO EM TEMPO DE EXECUÇÃO + ESCADA DE MODELOS
+// CONFIGURAÇÃO EM TEMPO DE EXECUÇÃO (motores, custos, orçamento)
 // ============================================================================
 function clampNum(raw, min, max, fallback) {
   const n = Number(raw);
@@ -839,71 +746,82 @@ function clampNum(raw, min, max, fallback) {
   return Math.min(max, Math.max(min, n));
 }
 
-function getClipCostTable(env) {
-  const table = {};
-  for (const [key, spec] of Object.entries(VIDEO_MODELS)) table[key] = spec.estCostUsd;
+function getClipCostTable(env, engines) {
+  const table = { ...CLIP_COST_USD_DEFAULT };
   try {
     const overrides = JSON.parse(env?.FAL_CLIP_COSTS_JSON || "{}");
     for (const [k, v] of Object.entries(overrides || {})) {
       const n = Number(v);
       if (!Number.isFinite(n) || n <= 0) continue;
-      const key = VIDEO_MODELS[k]
-        ? k
-        : Object.keys(VIDEO_MODELS).find(
-            (mk) =>
-              VIDEO_MODELS[mk].defaultEndpoint === k ||
-              String(env?.[VIDEO_MODELS[mk].envEndpoint] || "").trim() === k
-          );
-      if (key) table[key] = n;
+      if (Object.prototype.hasOwnProperty.call(table, k)) {
+        table[k] = n;
+        continue;
+      }
+      // aceita também a chave pelo endpoint
+      const byEndpoint = Object.values(engines).find((e) => e.endpoint === k);
+      if (byEndpoint) table[byEndpoint.key] = n;
     }
   } catch (_) {}
   return table;
 }
 
-function resolveVideoTier(env, body) {
-  let tier = Number(VIDEO_TIER);
-  const envTier = Number(env?.VIDEO_TIER_OVERRIDE);
-  if ([1, 2, 3].includes(envTier)) tier = envTier;
-  const allowClient = String(env?.ALLOW_CLIENT_VIDEO_TIER || "").trim().toLowerCase() === "true";
-  const bodyTier = Number(body?.videoTier);
-  if (allowClient && [1, 2, 3].includes(bodyTier)) tier = bodyTier;
-  return [1, 2, 3].includes(tier) ? tier : 1;
+function getClipCreditTable(env, engines) {
+  const table = {};
+  for (const e of Object.values(engines)) table[e.key] = e.credits;
+  try {
+    const overrides = JSON.parse(env?.CLIP_CREDITS_JSON || "{}");
+    for (const [k, v] of Object.entries(overrides || {})) {
+      const n = Math.floor(Number(v));
+      if (Object.prototype.hasOwnProperty.call(table, k) && Number.isFinite(n) && n >= 0) table[k] = n;
+    }
+  } catch (_) {}
+  return table;
 }
 
-function resolveVideoModel(key, env, cfg) {
-  const spec = VIDEO_MODELS[key];
-  const envEp = String(env?.[spec.envEndpoint] || "").trim().replace(/^\/+/, "");
-  const clipSeconds =
-    spec.family === "wan22"
-      ? Math.round((cfg.wan22Frames / WAN22_FPS) * 100) / 100
-      : Number(spec.durations[0]) || 5;
-  return { key, ...spec, endpoint: envEp || spec.defaultEndpoint, clipSeconds };
+function buildEngineTable(env) {
+  const wanRes = String(env?.WAN22_RESOLUTION || "").trim().toLowerCase();
+  const pick = (v, fb) => {
+    const s = String(v || "").trim().replace(/^\/+/, "");
+    return s || fb;
+  };
+  return {
+    "h3-max": {
+      ...VIDEO_ENGINES["h3-max"],
+      endpoint: pick(env?.VIDEO_ENDPOINT_H3_MAX, VIDEO_ENGINES["h3-max"].endpoint),
+    },
+    "seedance-2.5": {
+      ...VIDEO_ENGINES["seedance-2.5"],
+      endpoint: pick(env?.VIDEO_ENDPOINT_SEEDANCE, VIDEO_ENGINES["seedance-2.5"].endpoint),
+    },
+    "wan-2.2": {
+      ...VIDEO_ENGINES["wan-2.2"],
+      endpoint: pick(env?.VIDEO_ENDPOINT_WAN, VIDEO_ENGINES["wan-2.2"].endpoint),
+      resolution: ["480p", "580p", "720p"].includes(wanRes) ? wanRes : WAN22_RESOLUTION_DEFAULT,
+    },
+  };
 }
 
-function getRuntimeConfig(env, body = null) {
+function getRuntimeConfig(env) {
   const num = (v, fb) => {
     const n = Number(v);
     return Number.isFinite(n) && n > 0 ? n : fb;
   };
   const enforceRaw = String(env?.CLIP_ENFORCE_BUDGET ?? "").trim().toLowerCase();
-  const res = String(env?.VIDEO_RESOLUTION || env?.WAN22_RESOLUTION || "").trim().toLowerCase();
-  const mmRes = String(env?.MINIMAX_RESOLUTION || "").trim().toUpperCase();
-  const framesRaw = Math.round(clampNum(env?.WAN22_FRAMES, 17, 161, WAN22_FRAMES_DEFAULT));
-  const wan22Frames = Math.max(17, framesRaw - ((framesRaw - 1) % 4));
-
-  const cfg = {
+  const envEngine = String(env?.VIDEO_ENGINE || "").trim().toLowerCase();
+  const premiumFallbackRaw = String(env?.VIDEO_PREMIUM_FALLBACK ?? "").trim().toLowerCase();
+  const engines = buildEngineTable(env);
+  return {
     usdToBrl: num(env?.USD_TO_BRL, USD_TO_BRL_DEFAULT),
     budgetBrl10s: num(env?.BUDGET_BRL_10S, BUDGET_BRL_10S),
     budgetBrl30s: num(env?.BUDGET_BRL_30S, BUDGET_BRL_30S),
     enforceBudget: enforceRaw ? enforceRaw === "true" || enforceRaw === "1" : CLIP_ENFORCE_BUDGET,
-    resolution: ["480p", "580p", "720p"].includes(res) ? res : VIDEO_RESOLUTION_DEFAULT,
-    minimaxResolution: ["512P", "768P", "1080P"].includes(mmRes) ? mmRes : MINIMAX_RESOLUTION_DEFAULT,
-    wan22Frames,
-    costTable: getClipCostTable(env),
-    videoTier: resolveVideoTier(env, body),
+    videoEngine: engines[envEngine] ? envEngine : VIDEO_ENGINE,
+    premiumFallback: premiumFallbackRaw ? !(premiumFallbackRaw === "false" || premiumFallbackRaw === "0") : true,
+    engines,
+    sceneEditEndpoint: String(env?.SCENE_EDIT_ENDPOINT || "").trim().replace(/^\/+/, "") || SCENE_MODEL_EDIT_PRIMARY,
+    costTable: getClipCostTable(env, engines),
+    creditTable: getClipCreditTable(env, engines),
   };
-  cfg.ladder = (VIDEO_TIER_LADDER[cfg.videoTier] || VIDEO_TIER_LADDER[1]).map((k) => resolveVideoModel(k, env, cfg));
-  return cfg;
 }
 
 function budgetBrlForSeconds(sec, cfg) {
@@ -924,28 +842,26 @@ function resolveTotalVideoSeconds(body) {
   return Math.min(60, Math.max(5, raw));
 }
 
-// Estimativa informativa (o número real de clipes é decidido pelo index.html)
-function planClip(totalSeconds, cfg, model, body = null, clipSecondsOverride = null) {
+function planClip(engineKey, totalSeconds, cfg) {
   const r2 = (n) => Math.round(n * 100) / 100;
   const r4 = (n) => Math.round(n * 10000) / 10000;
-  const clipSeconds = Number(clipSecondsOverride) || model.clipSeconds;
-  const perClipUsd = Number(cfg.costTable[model.key] ?? model.estCostUsd);
-  const planned = Number(body?.clipsPlanned ?? body?.totalClips ?? body?.numClips);
-  const clipsNeeded =
-    Number.isFinite(planned) && planned >= 1
-      ? Math.floor(planned)
-      : Math.max(1, Math.ceil(totalSeconds / clipSeconds - 0.01));
+  const eng = cfg.engines[engineKey] || cfg.engines[FALLBACK_ENGINE_KEY];
+  const perClipUsd = Number(cfg.costTable[eng.key] ?? CLIP_COST_USD_DEFAULT[eng.key] ?? 0.15);
+  const clipsNeeded = Math.max(1, Math.ceil(totalSeconds / eng.clipSeconds - 0.01));
   const clipsUsd = perClipUsd * clipsNeeded;
   const videoUsd = clipsUsd + NON_CLIP_RESERVE_USD;
   const videoBrl = videoUsd * cfg.usdToBrl;
   const budgetBrl = budgetBrlForSeconds(totalSeconds, cfg);
   return {
-    modelKey: model.key,
-    model: model.endpoint,
-    label: model.label,
-    frames: model.family === "wan22" ? cfg.wan22Frames : undefined,
-    clipSeconds,
+    engineKey: eng.key,
+    model: eng.endpoint,
+    label: eng.label,
+    kind: eng.kind,
+    resolution: eng.resolution,
+    frames: eng.kind === "wan" ? WAN22_FRAMES : null,
+    clipSeconds: eng.clipSeconds,
     clipsNeeded,
+    credits: cfg.creditTable[eng.key] ?? 3,
     perClipUsd: r4(perClipUsd),
     perClipBrl: r2(perClipUsd * cfg.usdToBrl),
     totalClipsUsd: r4(clipsUsd),
@@ -955,6 +871,31 @@ function planClip(totalSeconds, cfg, model, body = null, clipSecondsOverride = n
     budgetBrl: r2(budgetBrl),
     fits: videoBrl <= budgetBrl + 1e-9,
   };
+}
+
+// Motor pedido pelo front (videoEngine explícito; "model" só seleciona premium)
+function resolveVideoEngineKey(body, cfg) {
+  const explicit = String(body?.videoEngine ?? body?.clipEngine ?? body?.engineKey ?? "").trim().toLowerCase();
+  if (explicit) {
+    if (cfg.engines[explicit]) return explicit;
+    if (/seedance/.test(explicit)) return "seedance-2.5";
+    if (/h3|minimax|hailuo/.test(explicit)) return "h3-max";
+    if (/wan/.test(explicit)) return "wan-2.2";
+  }
+  const model = resolveModelCandidate(body).toLowerCase();
+  if (/seedance/.test(model)) return "seedance-2.5";
+  if (/h3|minimax|hailuo/.test(model)) return "h3-max";
+  return cfg.videoEngine;
+}
+
+function buildEngineChain(primaryKey, cfg) {
+  if (primaryKey === FALLBACK_ENGINE_KEY) return [FALLBACK_ENGINE_KEY];
+  const chain = [primaryKey];
+  if (cfg.premiumFallback) {
+    for (const k of PREMIUM_ENGINE_ORDER) if (!chain.includes(k)) chain.push(k);
+  }
+  chain.push(FALLBACK_ENGINE_KEY);
+  return chain;
 }
 
 function stableSeed(str) {
@@ -976,7 +917,8 @@ function resolveClipSeed(body, userId) {
 }
 
 // ============================================================================
-// COSTURA (stitchMode "reanchor" = cada corte parte da imagem-base)
+// COSTURA DE CORTES
+// stitchMode "reanchor" = cada corte parte da imagem-base (máxima fidelidade)
 // ============================================================================
 async function extractLastFrameUrl(falKey, videoUrl) {
   if (!/^https?:\/\//i.test(String(videoUrl || ""))) return "";
@@ -1056,7 +998,6 @@ function sanitizeCustomMotion(text) {
   s = s
     .replace(/\b(?:cut|corte|scene|cena)\s*\d+\s*[:\-–]?/gi, "")
     .replace(/\b(?:whip-?pan|crash-?zoom|fpv)\b[^.,;]*/gi, "")
-    .replace(/\b(?:zoom(?:s|ing)?(?:\s+in|\s+out)?|push(?:es|ing)?[\s-]?in|dolly[\s-]?(?:in|out)|pull(?:s|ing)?\s+back|ken\s+burns)\b[^.,;]*/gi, "")
     .replace(/\b\d+\s*(?:-?\s*degrees?|°|graus)\b/gi, "")
     .replace(/\s{2,}/g, " ")
     .trim();
@@ -1110,15 +1051,13 @@ function detectClipContext(body, promptText) {
   return { role, cat, isWatch, isWatchWear, isPersonAfter, isPersonAction, isHuman, isSupplement, isBeauty, isAudio, isTech, isBottle };
 }
 
-function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
-  const genericEn = deriveGenericNoun(body, "en");
-  const rawName = sanitizeTrademarks(body?.nomeProduto || body?.productName || "", "en", { fallbackNoun: genericEn }).text;
-  const rawDesc = sanitizeTrademarks(body?.detalhesProduto || body?.productDetails || body?.visualDescription || "", "en", { fallbackNoun: genericEn }).text;
-  const productName = cleanInlineText(rawName, 80) || genericEn || (ctx.isWatch ? "the watch" : "the product");
+function buildViralClipPrompt(ctx, body, cutIndex, isContinuation) {
+  const rawName = sanitizeTrademarks(body?.nomeProduto || body?.productName || "", "en").text;
+  const rawDesc = sanitizeTrademarks(body?.detalhesProduto || body?.productDetails || body?.visualDescription || "", "en").text;
+  const productName = cleanInlineText(rawName, 80) || (ctx.isWatch ? "the watch" : "the product");
   const productDesc = cleanInlineText(rawDesc, 140);
   const customMotion = sanitizeCustomMotion(body?.motionPrompt || body?.prompt || "");
   const idx = Math.max(0, Math.floor(cutIndex));
-  const antiText = antiTextClause(ctx.isWatch, ctx.debrand);
 
   const parts = [];
 
@@ -1126,59 +1065,60 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
     let action;
     if (ctx.isWatchWear) {
       action =
-        "The same man from the first frame walks forward naturally and raises his left wrist to check the watch, then smiles with a small approving nod; his right arm swings naturally with his stride.";
+        "The same man from the first frame walks forward with confident energy, raises his left wrist and rotates it naturally so bright light flashes across the watch case and bracelet, glances at the dial and gives a quick approving smile; his free arm swings naturally with his stride.";
     } else if (ctx.isPersonAfter) {
       if (ctx.isAudio) {
         action =
-          "The same person from the first frame wears the earphones, turns their head slightly toward the window, blinks naturally and smiles while enjoying the music.";
+          "The same person from the first frame wears the earphones, turns their head with a quick natural motion toward the light, nods to the beat and breaks into an excited smile.";
       } else if (ctx.isBeauty) {
         action =
-          "The same woman from the first frame slowly turns her face toward the soft light, smiling warmly, showing glowing skin, her fingertips resting near her collarbone.";
+          "The same woman from the first frame turns her face toward the light in one smooth confident motion, smiling warmly, showing glowing skin, her fingertips gliding along her jawline.";
       } else {
-        action = `The same person from the first frame holds the exact ${productName} with both hands at chest height, front facing the camera, hands steady on the product. They breathe naturally, blink, give a small approving nod and a warm smile.`;
+        action = `The same person from the first frame lifts the exact ${productName} toward the camera with both hands in one smooth confident motion, front facing the camera, hands steady on the product, then gives an approving nod and a big warm smile.`;
       }
     } else {
-      let activity = "moves naturally and presents the product with a relaxed smile";
-      if (ctx.isSupplement) activity = "performs a controlled dumbbell curl with a steady rhythm, breathing visibly, with a focused expression";
-      else if (ctx.isAudio) activity = "walks forward wearing the earphones, nodding slightly to the music with a relaxed smile";
-      else if (ctx.isBeauty) activity = "gently touches her cheek with her fingertips while smiling at the mirror, holding the product steady in her other hand";
-      else if (ctx.isTech) activity = "uses the device naturally with small hand movements, looking at it with interest";
+      let activity = "presents the product toward the camera with a quick confident gesture and an excited smile";
+      if (ctx.isSupplement) activity = "performs a powerful controlled dumbbell curl with a strong steady rhythm, breathing visibly, with a focused determined expression";
+      else if (ctx.isAudio) activity = "walks forward with energy wearing the earphones, nodding to the beat with a relaxed smile";
+      else if (ctx.isBeauty) activity = "glides her fingertips across her cheek while smiling at the mirror, holding the product steady in her other hand";
+      else if (ctx.isTech) activity = "uses the device with quick natural hand movements, reacting with visible excitement";
       action = `The same person from the first frame, with the same face, hair, clothes and setting, ${activity}.`;
     }
     parts.push(action);
     parts.push(PRODUCT_GEOMETRY_LOCK);
     if (ctx.isWatch) parts.push(WATCH_GEOMETRY_DETAIL_LOCK);
     parts.push(CAMERA_MOVES_HUMAN[idx % CAMERA_MOVES_HUMAN.length]);
-    parts.push("The person and the product stay fully in frame at a constant scale, no zoom. Visible motion starts immediately.");
-    parts.push("Natural body movement, realistic blinking and breathing, soft even lighting, background softly out of focus.");
+    parts.push("Natural body movement, realistic blinking and breathing, punchy commercial lighting, background softly out of focus.");
   } else {
     parts.push(
-      `Premium vertical commercial video of ${productName}${productDesc ? ` (${productDesc})` : ""}, the exact same product shown in the first frame, centered in frame.`
+      `Viral TikTok Shop vertical commercial video of ${productName}${productDesc ? ` (${productDesc})` : ""}, the exact same product shown in the first frame, centered in frame.`
     );
     parts.push(PRODUCT_GEOMETRY_LOCK);
     if (ctx.isWatch) {
       parts.push(WATCH_GEOMETRY_DETAIL_LOCK);
       parts.push(
         ctx.epic
-          ? "The watch stays rigid on its pedestal; bright light glints travel across the polished case and bracelet, tiny golden sparks drift slowly through the volumetric light beams and fine haze moves gently in the background."
-          : "The watch stays rigid on its display stand; bright light glints travel across the polished case and metal bracelet while warm bokeh lights shimmer in the background."
+          ? "The watch stays rigid on its pedestal; bright metallic glints race across the polished case, bezel screws and bracelet, golden sparks swirl through the volumetric light beams and haze moves energetically in the background."
+          : "The watch stays rigid on its display stand; bright metallic glints race across the polished case and bracelet while warm bokeh lights shimmer in the background."
       );
     } else if (ctx.isTech) {
       parts.push(
-        `The device stays completely rigid with its exact casing shape and colors; bright specular highlights glide along its edges while thin haze${ctx.epic ? " and tiny dust sparkles drift slowly through the light beams" : " drifts slowly"} behind it.`
+        `The device stays completely rigid with its exact casing shape and colors; sharp specular highlights streak along its edges while haze${ctx.epic ? " and dust sparkles swirl through the light beams" : " drifts"} behind it.`
       );
     } else if (ctx.isBottle) {
       parts.push(
-        `The product stands upright and completely rigid; its cap, proportions and label area never change. Soft light reflections slide slowly across its surface, ${ctx.epic ? "fine particles float through the volumetric light beams" : "fine mist and dust particles float through the air"}, and the background bokeh drifts gently.`
+        `The product stands upright and completely rigid; its cap, proportions and front label never change. Light reflections sweep across its surface, ${ctx.epic ? "particles swirl through the volumetric light beams" : "mist and particles swirl through the air"}, and the background bokeh streams past.`
       );
     } else {
       parts.push(
-        `The product stays completely rigid with its exact shape, colors and details; soft light reflections move slowly across its surface while ${ctx.epic ? "subtle golden sparks and haze drift through the light beams" : "atmospheric particles drift"} in the background.`
+        `The product stays completely rigid with its exact shape, colors and details; bright reflections sweep across its surface while ${ctx.epic ? "golden sparks and haze swirl through the light beams" : "atmospheric particles swirl"} in the background.`
       );
     }
     parts.push(CAMERA_MOVES_PRODUCT[idx % CAMERA_MOVES_PRODUCT.length]);
-    parts.push(FRAMING_SAFE_CLAUSE);
   }
+
+  parts.push(CLIP_RIGIDITY_LOCK);
+  parts.push(CLIP_FRAMING_LOCK);
 
   if (customMotion) parts.push(`Motion detail: ${customMotion}.`);
 
@@ -1186,16 +1126,24 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
     parts.push("This shot continues seamlessly from the first frame: same lighting, same colors, same composition and the same product with identical geometry, shape and colors.");
   }
 
-  parts.push(`Surfaces: ${antiText}.`);
-  parts.push("Photorealistic, smooth continuous motion, sharp focus, single continuous shot.");
+  if (ctx.debrand) {
+    parts.push(
+      ctx.isWatch
+        ? "The dial and case remain clean and unbranded, with no logos and no random lettering."
+        : "The product surfaces remain clean and unbranded, with no logos, brand names or random lettering."
+    );
+  }
 
-  const prompt = parts.join(" ").replace(/\s{2,}/g, " ").trim().slice(0, 1400);
+  parts.push(CLIP_ENERGY_LOCK);
+  parts.push("Photorealistic, premium commercial look, sharp focus, single continuous shot.");
+
+  const prompt = parts.join(" ").replace(/\s{2,}/g, " ").trim().slice(0, 1500);
 
   const productNeg = ctx.isWatch ? CLIP_NEG_WATCH : CLIP_NEG_PRODUCT;
   let negative = ctx.isHuman
     ? `${CLIP_NEG_BASE}, ${CLIP_NEG_HUMAN}${ctx.isWatch ? `, ${CLIP_NEG_WATCH}` : ""}`
     : `${CLIP_NEG_BASE}, ${productNeg}`;
-  negative = `${negative}, ${CLIP_NEG_FRAMING}, ${CLIP_NEG_TEXT}`;
+  if (ctx.debrand) negative = `${negative}, ${CLIP_NEG_DEBRAND}`;
   const customNeg = String(body?.negativePrompt || "").trim();
   if (customNeg && customNeg.length <= 300) negative = `${negative}, ${customNeg}`;
   negative = negative.slice(0, 1000);
@@ -1204,122 +1152,68 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
 }
 
 // ============================================================================
-// PAYLOAD POR FAMÍLIA DE MODELO (duração mínima = menor custo)
-// step.minimal = payload enxuto (só campos essenciais) para contornar 422 de schema
+// PAYLOADS POR MOTOR
 // ============================================================================
-function buildClipPayloadFor(model, step, { prompt, negative, imageUrl, seed, body, cfg }) {
-  const dur = step.duration;
-  const withDur = dur != null ? { duration: dur } : {};
-
-  if (model.family === "wan22") {
-    const base = {
-      prompt,
-      image_url: imageUrl,
-      num_frames: cfg.wan22Frames,
-      frames_per_second: WAN22_FPS,
-      resolution: cfg.resolution,
-      seed,
-    };
-    if (step.minimal) return base;
-    return {
-      ...base,
-      negative_prompt: negative,
-      aspect_ratio: "auto", // herda o 9:16 da imagem → sem recorte do produto
-      num_inference_steps: Math.round(clampNum(body?.numInferenceSteps ?? body?.num_inference_steps, 20, 40, 27)),
-      guidance_scale: clampNum(body?.guidanceScale ?? body?.guidance_scale ?? body?.guideScale, 1, 10, 3.5),
-      guidance_scale_2: clampNum(body?.guidanceScale2 ?? body?.guidance_scale_2, 1, 10, 4),
-      shift: clampNum(body?.shift, 1, 10, 5),
-      acceleration: "none",
-      enable_safety_checker: false,
-      enable_prompt_expansion: false,
-    };
-  }
-
-  if (model.family === "ltx") {
-    const base = { prompt, image_url: imageUrl, ...withDur };
-    if (step.minimal) return base;
-    return { ...base, negative_prompt: negative, generate_audio: false, seed };
-  }
-
-  if (model.family === "minimax") {
-    const base = { prompt, image_url: imageUrl, ...withDur };
-    if (step.minimal) return base;
-    return { ...base, prompt_optimizer: false, resolution: cfg.minimaxResolution };
-  }
-
-  // wan_modern (Wan 3.0)
-  const base = { prompt, image_url: imageUrl, ...withDur };
-  if (step.minimal) return base;
+function buildWanPayload(engine, { prompt, negative, imageUrl, seed, body }) {
   return {
-    ...base,
+    prompt,
     negative_prompt: negative,
-    resolution: cfg.resolution,
-    seed,
-    enable_prompt_expansion: false,
+    image_url: imageUrl,
+    num_frames: WAN22_FRAMES,
+    frames_per_second: WAN22_FPS,
+    resolution: engine.resolution || WAN22_RESOLUTION_DEFAULT,
+    aspect_ratio: "auto",
+    num_inference_steps: Math.round(clampNum(body?.numInferenceSteps ?? body?.num_inference_steps, 20, 40, 27)),
+    guidance_scale: clampNum(body?.guidanceScale ?? body?.guidance_scale ?? body?.guideScale, 1, 10, 3.5),
+    guidance_scale_2: clampNum(body?.guidanceScale2 ?? body?.guidance_scale_2, 1, 10, 4),
+    shift: clampNum(body?.shift, 1, 10, 5),
+    acceleration: "none",
     enable_safety_checker: false,
+    enable_prompt_expansion: false,
+    seed,
   };
 }
 
-function buildClipAttemptPlan(model) {
-  if (model.family === "wan22") {
-    return [
-      { duration: null, minimal: false },
-      { duration: null, minimal: true },
-    ];
-  }
-  const d = model.durations.length ? model.durations : [null];
-  const plan = [
-    { duration: d[0], minimal: false },
-    { duration: d[0], minimal: true },
-  ];
-  for (const extra of d.slice(1)) plan.push({ duration: extra, minimal: true });
-  return plan;
+function buildMinimaxPayload(engine, { prompt, imageUrl }) {
+  return {
+    prompt: `${prompt} ${CLIP_POSITIVE_GUARD}`.slice(0, 1900),
+    image_url: imageUrl,
+    duration: engine.duration || "6",
+    resolution: engine.resolution || "768P",
+    prompt_optimizer: false,
+  };
 }
 
-function isEndpointMissingError(res) {
-  if (!res) return true;
-  if ([401, 403, 404, 405].includes(res.status)) return true;
-  const msg = `${formatFalError(res.data, "")} ${typeof res.data?.raw === "string" ? res.data.raw : ""}`;
-  return /not\s*found|does\s*not\s*exist|no\s+such|unknown\s+(?:app|application|endpoint|model)|application\s+.*not/i.test(msg);
+function buildSeedancePayload(engine, { prompt, referenceUrls, seed }) {
+  const refPrefix =
+    "Reference images show the exact product identity; the first reference image is the opening frame composition. Reproduce the product exactly as in the references.";
+  return {
+    prompt: `${refPrefix} ${prompt} ${CLIP_POSITIVE_GUARD}`.slice(0, 1900),
+    image_urls: referenceUrls,
+    aspect_ratio: "9:16",
+    resolution: engine.resolution || "720p",
+    duration: engine.duration || "6",
+    generate_audio: false,
+    seed,
+  };
 }
 
-// Percorre a escada: modelo do tier → fallbacks → Wan 2.2 A14B (rede final)
-async function submitClipWithLadder(ladder, falKey, args) {
-  const attempts = [];
-  let last = null;
-  for (let i = 0; i < ladder.length; i++) {
-    const model = ladder[i];
-    for (const step of buildClipAttemptPlan(model)) {
-      const payload = buildClipPayloadFor(model, step, args);
-      const res = await falFetch(model.endpoint, falKey, "POST", payload);
-      last = res;
-      attempts.push({
-        model: model.key,
-        endpoint: model.endpoint,
-        duration: step.duration,
-        minimal: step.minimal,
-        status: res?.status ?? 0,
-        ok: Boolean(res?.ok),
-        ...(res?.ok ? {} : { error: formatFalError(res?.data, "erro").slice(0, 200) }),
-      });
-      if (res && res.ok) return { upstream: res, model, step, ladderIndex: i, attempts };
-      if (isEndpointMissingError(res)) break; // endpoint inexistente → próximo degrau
-      if (!(res && (res.status === 400 || res.status === 422))) break; // erro persistente → próximo degrau
-    }
-  }
-  return { upstream: last, model: ladder[ladder.length - 1], step: null, ladderIndex: -1, attempts };
+function buildEnginePayload(engine, args) {
+  if (engine.kind === "minimax") return buildMinimaxPayload(engine, args);
+  if (engine.kind === "seedance") return buildSeedancePayload(engine, args);
+  return buildWanPayload(engine, args);
 }
 
 function budgetSummary(env) {
   const cfg = getRuntimeConfig(env);
-  const primary = cfg.ladder[0];
   const perDuration = {};
   for (const d of [10, 15, 20, 30]) {
-    const plan = planClip(d, cfg, primary);
+    const plan = planClip(cfg.videoEngine, d, cfg);
     perDuration[`${d}s`] = {
+      engine: plan.engineKey,
       model: plan.model,
-      label: plan.label,
       clips: plan.clipsNeeded,
+      clipSeconds: plan.clipSeconds,
       estClipsUsd: plan.totalClipsUsd,
       estClipsBrl: plan.totalClipsBrl,
       estVideoBrl: plan.estVideoBrl,
@@ -1328,21 +1222,36 @@ function budgetSummary(env) {
     };
   }
   return {
-    videoTier: cfg.videoTier,
-    ladder: cfg.ladder.map((m) => ({
-      key: m.key,
-      label: m.label,
-      endpoint: m.endpoint,
-      clipSeconds: m.clipSeconds,
-      estCostUsd: cfg.costTable[m.key],
+    primaryEngine: cfg.videoEngine,
+    fallbackChain: buildEngineChain(cfg.videoEngine, cfg),
+    engines: Object.values(cfg.engines).map((e) => ({
+      key: e.key,
+      label: e.label,
+      endpoint: e.endpoint,
+      clipSeconds: e.clipSeconds,
+      resolution: e.resolution,
+      credits: cfg.creditTable[e.key],
+      estPerClipUsd: cfg.costTable[e.key],
     })),
-    resolution: cfg.resolution,
-    wan22Frames: cfg.wan22Frames,
     usdToBrl: cfg.usdToBrl,
     budgetBrl10s: cfg.budgetBrl10s,
     budgetBrl30s: cfg.budgetBrl30s,
     enforceBudget: cfg.enforceBudget,
     perDuration,
+  };
+}
+
+function optionsPayload(env) {
+  const cfg = getRuntimeConfig(env);
+  return {
+    ok: true,
+    videoEngine: cfg.videoEngine,
+    defaultClipModel: cfg.engines[cfg.videoEngine].endpoint,
+    clipModels: Object.values(cfg.engines).map((e) => e.endpoint),
+    sceneModel: cfg.sceneEditEndpoint,
+    sceneFallbackModel: SCENE_MODEL_EDIT_FALLBACK,
+    clipBudget: budgetSummary(env),
+    ...listarOpcoesInterface(),
   };
 }
 
@@ -1367,25 +1276,11 @@ function jsonResponse(payload, status = 200) {
   });
 }
 
-function optionsPayload(env) {
-  const cfg = getRuntimeConfig(env);
-  return {
-    ok: true,
-    videoTier: cfg.videoTier,
-    defaultClipModel: cfg.ladder[0].endpoint,
-    clipModels: cfg.ladder.map((m) => m.endpoint),
-    clipBudget: budgetSummary(env),
-    regrasRoteiro: ROTEIRO_REGRAS_PT,
-    ...listarOpcoesInterface(),
-  };
-}
-
 export async function onRequestGet(context) {
   const urlObj = new URL(context.request.url);
   const actionParam = String(urlObj.searchParams.get("action") || "").trim().toLowerCase();
 
   if (actionParam === "get_options" || actionParam === "catalog" || actionParam === "list_options") {
-    configureTrademarkExtras(context.env);
     return jsonResponse(optionsPayload(context.env));
   }
 
@@ -1442,23 +1337,26 @@ function resolvePromptCandidate(body) {
   ).trim();
 }
 
-function resolveAllowedSceneModel(body, hasInputImage) {
+function resolveAllowedSceneModel(body, hasInputImage, cfg) {
   const cleaned = resolveModelCandidate(body);
-  if (ALLOWED_SCENE_MODELS.has(cleaned)) return cleaned;
-  return hasInputImage ? DEFAULT_SCENE_MODEL_EDIT : DEFAULT_SCENE_MODEL_T2I;
+  if (cleaned && (ALLOWED_SCENE_MODELS.has(cleaned) || cleaned === cfg.sceneEditEndpoint)) {
+    // modelo de edição sem imagem de entrada → texto-para-imagem
+    if (isNanoBananaEdit(cleaned) && !hasInputImage) return DEFAULT_SCENE_MODEL_T2I;
+    // pedido legado do Nano Banana Edit antigo → promove para o motor principal (com fallback)
+    if (cleaned === SCENE_MODEL_EDIT_FALLBACK) return cfg.sceneEditEndpoint;
+    return cleaned;
+  }
+  return hasInputImage ? cfg.sceneEditEndpoint : DEFAULT_SCENE_MODEL_T2I;
 }
 
 function extractProductSelectionParams(body, fallbackDuration = 6) {
-  const genericPt = deriveGenericNoun(body, "pt");
   const nomeProduto = sanitizeTrademarks(
     String(body?.nomeProduto ?? body?.productName ?? body?.produto ?? "").trim(),
-    "pt",
-    { fallbackNoun: genericPt, determiner: false }
+    "pt"
   ).text;
   const detalhesProduto = sanitizeTrademarks(
     String(body?.detalhesProduto ?? body?.productDetails ?? body?.visualDescription ?? body?.visual_description ?? "").trim(),
-    "pt",
-    { fallbackNoun: genericPt, determiner: false }
+    "pt"
   ).text;
   const detalheMacro = String(
     body?.detalheMacro ?? body?.macroDetail ?? body?.macro_detail ?? ""
@@ -1488,7 +1386,7 @@ function extractProductSelectionParams(body, fallbackDuration = 6) {
   const duracaoSegundos = Number(body?.duracaoSegundos ?? body?.duration ?? fallbackDuration) || fallbackDuration;
 
   return {
-    nomeProduto: nomeProduto || genericPt || "premium commercial product",
+    nomeProduto: nomeProduto || "premium commercial product",
     detalhesProduto:
       detalhesProduto ||
       "exact physical geometry, textures, colors, and finish strictly identical to the clean reference image",
@@ -1638,35 +1536,14 @@ async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
   return lastResult;
 }
 
-function buildCompletedPollResponse(resJson, fallbackNoun) {
-  const safe = sanitizeResultTexts(resJson, fallbackNoun);
-  const media = extractMediaUrls(safe);
-  const rawText = extractTextOutput(safe);
-  const textOutput = rawText && hasTrademark(rawText) ? sanitizeTrademarks(rawText, "pt", { fallbackNoun }).text : rawText;
-  return {
-    status: "COMPLETED",
-    result: safe,
-    imageUrl: media.imageUrl,
-    image_url: media.imageUrl,
-    videoUrl: media.videoUrl,
-    video_url: media.videoUrl,
-    audioUrl: media.audioUrl,
-    audio_url: media.audioUrl,
-    textOutput,
-    chunks: safe?.chunks || null,
-    customVoiceId: safe?.custom_voice_id || safe?.voice_id || null,
-    url: media.url,
-  };
-}
-
 export async function onRequestPost(context) {
   const { request, env } = context;
 
   try {
     configureTrademarkExtras(env);
+    const runtimeCfg = getRuntimeConfig(env);
 
     const body = await request.json();
-    const runtimeCfg = getRuntimeConfig(env, body);
     const rawAction = String(body.action || body.mode || body.task || "").trim().toLowerCase();
     const action = ACTION_ALIASES[rawAction] || rawAction;
 
@@ -1677,32 +1554,29 @@ export async function onRequestPost(context) {
 
     if (action === "sanitize_script") {
       const lang = String(body.lang || "pt").toLowerCase() === "en" ? "en" : "pt";
-      const fallbackNoun = deriveGenericNoun(body, lang, String(body.text ?? body.script ?? ""));
-      const result = sanitizeTrademarks(String(body.text ?? body.script ?? ""), lang, { fallbackNoun });
-      return jsonResponse({ ok: true, text: result.text, removedBrands: result.removed, genericNoun: fallbackNoun });
+      const result = sanitizeTrademarks(String(body.text ?? body.script ?? ""), lang);
+      return jsonResponse({ ok: true, text: result.text, removedBrands: result.removed });
     }
 
     if (action === "select_prompt") {
       const opcoes = extractProductSelectionParams(body, 6);
-      const genericPt = deriveGenericNoun(body, "pt");
       const quantidade = Math.min(10, Math.max(1, Number(body?.quantidade || 1)));
+      const defaultClipModel = runtimeCfg.engines[runtimeCfg.videoEngine].endpoint;
       if (quantidade > 1) {
-        const pacote = sanitizeScriptFieldsDeep(gerarPacoteMultiContas(opcoes, quantidade), "", 0, genericPt);
+        const pacote = sanitizeScriptFieldsDeep(gerarPacoteMultiContas(opcoes, quantidade));
         return jsonResponse({
           ok: true,
-          defaultClipModel: runtimeCfg.ladder[0].endpoint,
-          videoTier: runtimeCfg.videoTier,
-          regrasRoteiro: ROTEIRO_REGRAS_PT,
+          defaultClipModel,
+          videoEngine: runtimeCfg.videoEngine,
           pacote,
           selecao: pacote[0],
         });
       }
-      const selecao = sanitizeScriptFieldsDeep(selecionarMelhorPrompt(opcoes), "", 0, genericPt);
+      const selecao = sanitizeScriptFieldsDeep(selecionarMelhorPrompt(opcoes));
       return jsonResponse({
         ok: true,
-        defaultClipModel: runtimeCfg.ladder[0].endpoint,
-        videoTier: runtimeCfg.videoTier,
-        regrasRoteiro: ROTEIRO_REGRAS_PT,
+        defaultClipModel,
+        videoEngine: runtimeCfg.videoEngine,
         selecao,
       });
     }
@@ -1726,10 +1600,22 @@ export async function onRequestPost(context) {
     const resolvedImageUrl = resolvedImageList[0] || "";
 
     if (action === "poll") {
-      const pollNoun = deriveGenericNoun(body, "pt");
-
       if (body.result && typeof body.result === "object") {
-        return jsonResponse(buildCompletedPollResponse(body.result, pollNoun));
+        const media = extractMediaUrls(body.result);
+        return jsonResponse({
+          status: "COMPLETED",
+          result: body.result,
+          imageUrl: media.imageUrl,
+          image_url: media.imageUrl,
+          videoUrl: media.videoUrl,
+          video_url: media.videoUrl,
+          audioUrl: media.audioUrl,
+          audio_url: media.audioUrl,
+          textOutput: extractTextOutput(body.result),
+          chunks: body.result?.chunks || null,
+          customVoiceId: body.result?.custom_voice_id || body.result?.voice_id || null,
+          url: media.url,
+        });
       }
 
       const rawStatusCandidates = [
@@ -1836,7 +1722,21 @@ export async function onRequestPost(context) {
           });
         }
 
-        return jsonResponse(buildCompletedPollResponse(resJson, pollNoun));
+        const media = extractMediaUrls(resJson);
+        return jsonResponse({
+          status: "COMPLETED",
+          result: resJson,
+          imageUrl: media.imageUrl,
+          image_url: media.imageUrl,
+          videoUrl: media.videoUrl,
+          video_url: media.videoUrl,
+          audioUrl: media.audioUrl,
+          audio_url: media.audioUrl,
+          textOutput: extractTextOutput(resJson),
+          chunks: resJson?.chunks || null,
+          customVoiceId: resJson?.custom_voice_id || resJson?.voice_id || null,
+          url: media.url,
+        });
       }
 
       return jsonResponse({
@@ -1884,17 +1784,19 @@ export async function onRequestPost(context) {
       });
     }
 
-    const resolvedSceneModel = resolveAllowedSceneModel(body, resolvedImageList.length > 0);
+    const resolvedSceneModel = resolveAllowedSceneModel(body, resolvedImageList.length > 0, runtimeCfg);
     const promptText = resolvePromptCandidate(body);
 
-    // Planejamento do clipe (estimativa pelo modelo principal do tier ativo)
+    // Planejamento do clipe pelo motor principal pedido
     let clipPlan = null;
+    let primaryEngineKey = "";
     const totalVideoSeconds = resolveTotalVideoSeconds(body);
     if (action === "submit_clip") {
-      clipPlan = planClip(totalVideoSeconds, runtimeCfg, runtimeCfg.ladder[0], body);
+      primaryEngineKey = resolveVideoEngineKey(body, runtimeCfg);
+      clipPlan = planClip(primaryEngineKey, totalVideoSeconds, runtimeCfg);
       if (runtimeCfg.enforceBudget && !clipPlan.fits) {
         return jsonResponse({
-          error: `Este vídeo de ${totalVideoSeconds}s custaria ~R$ ${clipPlan.estVideoBrl.toFixed(2)} e ultrapassa o teto de R$ ${clipPlan.budgetBrl.toFixed(2)}. Reduza a duração ou use um VIDEO_TIER menor.`,
+          error: `Este vídeo de ${totalVideoSeconds}s no ${clipPlan.label} custaria ~R$ ${clipPlan.estVideoBrl.toFixed(2)} e ultrapassa o teto de R$ ${clipPlan.budgetBrl.toFixed(2)}. Reduza a duração ou escolha outro motor.`,
           code: "BUDGET_EXCEEDED",
           clipBudget: budgetSummary(env),
         }, 422);
@@ -1907,8 +1809,8 @@ export async function onRequestPost(context) {
     let actionDesc = ACTION_DESCRIPTIONS[action] || "Geração no estúdio";
 
     if (action === "submit_clip" && clipPlan) {
-      creditCost = VIDEO_CLIP_CREDITS;
-      actionDesc = `${ACTION_DESCRIPTIONS.submit_clip} (Tier ${runtimeCfg.videoTier} · ${clipPlan.label} ${clipPlan.clipSeconds}s)`;
+      creditCost = clipPlan.credits;
+      actionDesc = `${ACTION_DESCRIPTIONS.submit_clip} (${clipPlan.label} ${clipPlan.clipSeconds}s)`;
     }
 
     let debit = { ok: true, newBalance: null };
@@ -1932,15 +1834,19 @@ export async function onRequestPost(context) {
     let ttsMeta = null;
 
     if (action === "submit_scene" || action === "generate_angle") {
-      usedEndpoint = action === "generate_angle" ? DEFAULT_SCENE_MODEL_EDIT : resolvedSceneModel;
+      usedEndpoint = action === "generate_angle" ? runtimeCfg.sceneEditEndpoint : resolvedSceneModel;
+      if (isNanoBananaEdit(usedEndpoint) && resolvedImageList.length === 0) usedEndpoint = DEFAULT_SCENE_MODEL_T2I;
+      // TRAVA OBRIGATÓRIA 9:16 EM TODAS AS IMAGENS E ÂNGULOS 3D
       const outFmt = action === "generate_angle" ? "png" : "jpeg";
 
       const rawSceneRole = String(body.sceneRole || "").toLowerCase();
       const rawSceneCat = String(body.productCategory || body.categoriaForcada || body.categoria || "").toLowerCase();
 
-      const genericEn = deriveGenericNoun(body, "en", promptText);
-      const scenePromptText = sanitizeTrademarks(promptText, "en", { fallbackNoun: genericEn }).text;
-      const safeNameForDetection = sanitizeTrademarks(`${body.nomeProduto || ""} ${body.productName || ""}`, "en", { fallbackNoun: genericEn }).text;
+      // Blindagem de marcas: detecta no texto bruto, depois limpa o prompt
+      const rawBrandSource = `${body.nomeProduto || ""} ${body.productName || ""} ${body.detalhesProduto || ""} ${body.productDetails || ""} ${promptText}`;
+      const productHasTrademark = hasTrademark(rawBrandSource);
+      const scenePromptText = sanitizeTrademarks(promptText, "en").text;
+      const safeNameForDetection = sanitizeTrademarks(`${body.nomeProduto || ""} ${body.productName || ""}`, "en").text;
 
       const isWatchScenePhoto =
         rawSceneCat === "watch" ||
@@ -1986,8 +1892,7 @@ export async function onRequestPost(context) {
       const dryOnly = body.apenasAmbienteSeco === true || body.dryOnly === true || nicheKey === "tech";
       const wantsEpic = action === "submit_scene" && body.epicSet !== false && body.epicScene !== false;
       const epicSet = wantsEpic && (isProductScenePhoto || isWatchHeroScene) ? buildEpicNicheSet(nicheKey, dryOnly) : "";
-      // BLINDAGEM TOTAL: superfícies limpas por padrão (só preserva rótulo se keepBrandOnProduct === true)
-      const debrand = body.keepBrandOnProduct !== true;
+      const debrand = body.keepBrandOnProduct !== true && (isWatchScenePhoto || productHasTrademark);
 
       let cleanedScenePrompt =
         !isWatchScenePhoto && scenePromptText
@@ -2017,7 +1922,7 @@ export async function onRequestPost(context) {
       if (isHumanScenePhoto && cleanedScenePrompt && !/unobstructed full-bleed camera lens/i.test(cleanedScenePrompt)) {
         const frontalTwoHandLock =
           isHandheldDualRefAfter && !/symmetrical/i.test(cleanedScenePrompt)
-            ? " Symmetrical straight-on frontal pose facing the camera, other equipment stored neatly in the softly blurred background, left hand supporting the left side and right hand supporting the right side of the single product from Reference Image 2, centered at chest height, front facing the camera."
+            ? " Symmetrical straight-on frontal pose facing the camera, other equipment stored neatly in the softly blurred background, left hand supporting the left side and right hand supporting the right side of the single product from Reference Image 2, centered at chest height, label facing the camera."
             : "";
         finalScenePrompt = `${cleanedScenePrompt}${frontalTwoHandLock} ${OPEN_LENS_TRACKING_CLAUSE}.`;
       } else if (isProductScenePhoto && cleanedScenePrompt && !isCleanV42Scene && !hasSoloLock) {
@@ -2036,11 +1941,11 @@ export async function onRequestPost(context) {
         epicApplied = true;
       }
 
-      // TRAVA ANATÔMICA + BLINDAGEM ANTI-MARCA + ANTI-TEXTO DISTORCIDO (todas as cenas e ângulos)
+      // TRAVA ANATÔMICA RÍGIDA (todas as cenas e ângulos)
+      if (action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${ANGLE_FIDELITY_LOCK}`;
       finalScenePrompt = `${finalScenePrompt} ${PRODUCT_GEOMETRY_LOCK}`;
       if (isWatchScenePhoto) finalScenePrompt = `${finalScenePrompt} ${WATCH_GEOMETRY_DETAIL_LOCK}`;
       if (debrand) finalScenePrompt = `${finalScenePrompt} ${isWatchScenePhoto ? WATCH_DEBRAND_CLAUSE : PRODUCT_DEBRAND_CLAUSE}`;
-      finalScenePrompt = `${finalScenePrompt} Surface finish: ${antiTextClause(isWatchScenePhoto, debrand)}.`;
       finalScenePrompt = finalScenePrompt.replace(/\s{2,}/g, " ").trim();
 
       sceneMeta = {
@@ -2048,45 +1953,60 @@ export async function onRequestPost(context) {
         epicSetApplied: epicApplied || (Boolean(epicSet) && promptHasEpic),
         geometryLock: true,
         debranded: debrand,
-        antiText: true,
       };
 
-      let inputPayload;
-
-      if (usedEndpoint === "fal-ai/nano-banana/edit" && resolvedImageList.length > 0) {
-        inputPayload = {
-          prompt: finalScenePrompt,
-          image_urls: resolvedImageList,
-          aspect_ratio: "9:16",
-          num_images: 1,
-          output_format: outFmt,
-        };
-      } else if (usedEndpoint === "fal-ai/flux-pro/kontext" && resolvedImageUrl) {
-        inputPayload = {
-          prompt: finalScenePrompt,
-          image_url: resolvedImageUrl,
-          aspect_ratio: "9:16",
-          num_images: 1,
-        };
-      } else {
-        inputPayload = {
+      const buildScenePayload = (endpoint) => {
+        if (isNanoBananaEdit(endpoint) && resolvedImageList.length > 0) {
+          return {
+            prompt: finalScenePrompt,
+            image_urls: resolvedImageList,
+            aspect_ratio: "9:16",
+            num_images: 1,
+            output_format: outFmt,
+          };
+        }
+        if (endpoint === "fal-ai/flux-pro/kontext" && resolvedImageUrl) {
+          return {
+            prompt: finalScenePrompt,
+            image_url: resolvedImageUrl,
+            aspect_ratio: "9:16",
+            num_images: 1,
+          };
+        }
+        return {
           prompt: finalScenePrompt,
           image_size: "portrait_16_9",
           num_images: 1,
           enable_safety_checker: false,
           ...(resolvedImageUrl ? { image_url: resolvedImageUrl } : {}),
         };
+      };
+
+      upstream = await falFetch(usedEndpoint, falKey, "POST", buildScenePayload(usedEndpoint));
+      sceneMeta.engine = usedEndpoint;
+      sceneMeta.fallbackUsed = false;
+
+      // FALLBACK: Nano Banana 2.1 Edit → Nano Banana Edit
+      if (
+        (!upstream || !upstream.ok) &&
+        isNanoBananaEdit(usedEndpoint) &&
+        usedEndpoint !== SCENE_MODEL_EDIT_FALLBACK &&
+        resolvedImageList.length > 0
+      ) {
+        sceneMeta.primaryError = formatFalError(upstream?.data, `HTTP ${upstream?.status || "?"}`);
+        usedEndpoint = SCENE_MODEL_EDIT_FALLBACK;
+        upstream = await falFetch(usedEndpoint, falKey, "POST", buildScenePayload(usedEndpoint));
+        sceneMeta.engine = usedEndpoint;
+        sceneMeta.fallbackUsed = true;
       }
-      upstream = await falFetch(usedEndpoint, falKey, "POST", inputPayload);
     } else if (action === "describe_product") {
       const engIdx = Number(body.engineIndex || 0);
-      const defaultVisionPrompt =
+      const visionPrompt =
+        promptText ||
         "Analyze the exact physical product in this image (read product type and weight/volume printed on the label). Return ONLY valid JSON with three keys in Brazilian Portuguese (no markdown, no code fences, no extra text): " +
-        '{"product_name": "nome comercial curto e claro em português com tipo de produto e peso/volume se visível (2 a 6 palavras, ex: Creatina 300g). NUNCA inclua marcas registradas (Invicta, Rolex, Casio, Apple, Samsung, JBL, Nike, Adidas, Dior etc.) — use o nome genérico da categoria, ex: relógio cronógrafo, fone Bluetooth, tênis, perfume", ' +
-        '"visual_description": "descrição física fiel em português do formato, cores, tampa, acabamento e detalhes do produto em até 140 caracteres, sem citar marcas registradas nem textos/logotipos impressos", ' +
-        '"macro_detail": "3 a 6 palavras em português do melhor detalhe para foto macro 100mm, ex: tampa e acabamento"}';
-      // Qualquer prompt (inclusive roteiro PT-BR enviado pelo front) recebe a regra anti-marca
-      const visionPrompt = `${promptText || defaultVisionPrompt}\n\n${ROTEIRO_REGRAS_PT}`;
+          '{"product_name": "nome comercial curto e claro em português com tipo de produto e peso/volume se visível (2 a 6 palavras, ex: Creatina 300g). NUNCA inclua marcas registradas nem nomes de modelos famosos (Invicta, Zeus, Magnum, Bolt, Pro Diver, Rolex, Apple, Nike, Dior etc.) — use termo genérico como relógio cronógrafo, fone sem fio, tênis, perfume", ' +
+          '"visual_description": "descrição física fiel em português do formato, cores, tampa, acabamento e detalhes do produto em até 140 caracteres, sem citar marcas registradas famosas", ' +
+          '"macro_detail": "3 a 6 palavras em português do melhor detalhe para foto macro 100mm, ex: rótulo frontal, tampa e acabamento"}';
 
       if (engIdx === 0) {
         usedEndpoint = "fal-ai/any-llm/vision";
@@ -2145,18 +2065,20 @@ export async function onRequestPost(context) {
         }, 400);
       }
 
-      // 2) Prompt com trava anatômica + enquadramento seguro + blindagem anti-texto/anti-marca
+      // 2) Prompt viral com trava anatômica + cenário épico + blindagem de marca
       const ctx = detectClipContext(body, promptText);
+      const rawBrandSource = `${body.nomeProduto || ""} ${body.productName || ""} ${body.detalhesProduto || ""} ${promptText}`;
       ctx.epic = body.epicSet !== false && body.epicScene !== false;
-      ctx.debrand = body.keepBrandOnProduct !== true;
+      ctx.debrand = body.keepBrandOnProduct !== true && (ctx.isWatch || hasTrademark(rawBrandSource));
 
-      const { prompt: clipPrompt, negative: clipNegative } = buildEconomicClipPrompt(
+      const { prompt: clipPrompt, negative: clipNegative } = buildViralClipPrompt(
         ctx,
         body,
         stitch.cutIndex,
         stitch.isContinuation
       );
 
+      // Metadados do banco (apenas UI/trilha)
       if (body.usePromptDatabase === true || body.nomeProduto || body.productName || body.modeloPreferido || body.conversionModel) {
         try {
           const selecao = selecionarMelhorPrompt(extractProductSelectionParams(body, clipPlan.clipSeconds));
@@ -2171,65 +2093,89 @@ export async function onRequestPost(context) {
             duracaoCalibrada: selecao.duracaoCalibrada,
             previewVideo: selecao.previewVideo,
             trilhaRecomendada: selecao.trilhaRecomendada,
-          }, "", 0, deriveGenericNoun(body, "pt"));
+          });
         } catch (_) {}
       }
 
       const seed = resolveClipSeed(body, user.id);
       const requestedModel = resolveModelCandidate(body);
 
-      // 3) Escada de custo com fallback automático
-      const ladderResult = await submitClipWithLadder(runtimeCfg.ladder, falKey, {
-        prompt: clipPrompt,
-        negative: clipNegative,
-        imageUrl: stitch.imageUrl,
-        seed,
-        body,
-        cfg: runtimeCfg,
-      });
-      upstream = ladderResult.upstream;
-      const usedModel = ladderResult.model;
-      usedEndpoint = usedModel.endpoint;
+      // Referências para o Seedance (primeiro frame + fotos do produto)
+      const referenceUrls = [];
+      for (const u of [stitch.imageUrl, ...resolvedImageList]) {
+        if (u && !referenceUrls.includes(u)) referenceUrls.push(u);
+      }
 
-      const actualSeconds =
-        usedModel.family === "wan22"
-          ? usedModel.clipSeconds
-          : Number(ladderResult.step?.duration) || usedModel.clipSeconds;
-      const actualPlan = planClip(totalVideoSeconds, runtimeCfg, usedModel, body, actualSeconds);
+      // 3) Cadeia de motores: principal → outro premium → Wan 2.2 A14B
+      const engineChain = buildEngineChain(primaryEngineKey, runtimeCfg);
+      const attempts = [];
+      let usedEngineKey = "";
+
+      for (const engineKey of engineChain) {
+        const engine = runtimeCfg.engines[engineKey];
+        const payload = buildEnginePayload(engine, {
+          prompt: clipPrompt,
+          negative: clipNegative,
+          imageUrl: stitch.imageUrl,
+          referenceUrls: referenceUrls.slice(0, 4),
+          seed,
+          body,
+        });
+        usedEndpoint = engine.endpoint;
+        upstream = await falFetch(engine.endpoint, falKey, "POST", payload);
+
+        // Wan 2.2 é a última linha de defesa: ganha uma nova tentativa
+        if ((!upstream || !upstream.ok) && engine.kind === "wan") {
+          await new Promise((r) => setTimeout(r, 2500));
+          upstream = await falFetch(engine.endpoint, falKey, "POST", payload);
+        }
+
+        attempts.push({
+          engine: engineKey,
+          endpoint: engine.endpoint,
+          ok: Boolean(upstream?.ok),
+          status: upstream?.status ?? null,
+          ...(upstream?.ok ? {} : { error: formatFalError(upstream?.data, `HTTP ${upstream?.status || "?"}`) }),
+        });
+
+        if (upstream && upstream.ok) {
+          usedEngineKey = engineKey;
+          break;
+        }
+      }
+
+      const finalPlan = planClip(usedEngineKey || engineChain[engineChain.length - 1], totalVideoSeconds, runtimeCfg);
 
       clipMeta = {
-        videoTier: runtimeCfg.videoTier,
-        model: usedModel.endpoint,
-        modelKey: usedModel.key,
-        label: usedModel.label,
-        primaryModel: runtimeCfg.ladder[0].endpoint,
-        fallbackUsed: ladderResult.ladderIndex > 0,
-        ladder: runtimeCfg.ladder.map((m) => m.key),
-        attempts: ladderResult.attempts,
-        ...(requestedModel && requestedModel !== usedModel.endpoint ? { requestedModelIgnored: requestedModel } : {}),
-        requestedDuration: ladderResult.step?.duration ?? null,
-        minimalPayload: Boolean(ladderResult.step?.minimal),
-        resolution: usedModel.family === "minimax" ? runtimeCfg.minimaxResolution : runtimeCfg.resolution,
-        clipSeconds: actualPlan.clipSeconds,
-        frames: actualPlan.frames,
-        clipsNeeded: actualPlan.clipsNeeded,
+        engine: finalPlan.engineKey,
+        model: finalPlan.model,
+        label: finalPlan.label,
+        requestedEngine: primaryEngineKey,
+        fallbackUsed: Boolean(usedEngineKey) && usedEngineKey !== primaryEngineKey,
+        engineChain,
+        attempts,
+        ...(requestedModel && requestedModel !== finalPlan.model ? { requestedModelIgnored: requestedModel } : {}),
+        resolution: finalPlan.resolution,
+        clipSeconds: finalPlan.clipSeconds,
+        frames: finalPlan.frames,
+        clipsNeeded: finalPlan.clipsNeeded,
         totalVideoSeconds,
-        estPerClipUsd: actualPlan.perClipUsd,
-        estPerClipBrl: actualPlan.perClipBrl,
-        estClipsTotalUsd: actualPlan.totalClipsUsd,
-        estClipsTotalBrl: actualPlan.totalClipsBrl,
-        estVideoTotalBrl: actualPlan.estVideoBrl,
-        videoBudgetBrl: actualPlan.budgetBrl,
-        withinBudget: actualPlan.fits,
+        estPerClipUsd: finalPlan.perClipUsd,
+        estPerClipBrl: finalPlan.perClipBrl,
+        estClipsTotalUsd: finalPlan.totalClipsUsd,
+        estClipsTotalBrl: finalPlan.totalClipsBrl,
+        estVideoTotalBrl: finalPlan.estVideoBrl,
+        videoBudgetBrl: finalPlan.budgetBrl,
+        withinBudget: finalPlan.fits,
         enforceBudget: runtimeCfg.enforceBudget,
         stitchSource: stitch.source,
         stitchFrameUrl: stitch.source === "last_frame_extracted" ? stitch.imageUrl : undefined,
         cutIndex: stitch.cutIndex,
+        referenceCount: finalPlan.kind === "seedance" ? Math.min(4, referenceUrls.length) : 1,
         geometryLock: true,
-        safeFraming: true,
         debranded: ctx.debrand,
-        antiText: true,
         epicMotion: ctx.epic,
+        viralDirection: true,
         seed,
         prompt: clipPrompt,
       };
@@ -2287,9 +2233,8 @@ export async function onRequestPost(context) {
         need_volume_normalization: true,
       });
     } else if (action === "submit_tts") {
-      // BLINDAGEM ANTI-MARCA: Invicta/Rolex/Apple/Nike... → "este relógio cronógrafo", "este fone Bluetooth"...
-      const ttsNoun = deriveGenericNoun(body, "pt", String(body.text || ""));
-      const brandScan = sanitizeTrademarks(String(body.text || ""), "pt", { fallbackNoun: ttsNoun });
+      // BLINDAGEM ANTI-MARCA antes de narrar (sem duplicar demonstrativos)
+      const brandScan = sanitizeTrademarks(String(body.text || ""), "pt");
       const textClean = expandPtBrUnitsForSpeech(brandScan.text).slice(0, 800);
       if (!textClean) {
         if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Texto vazio após remover marcas");
@@ -2298,7 +2243,7 @@ export async function onRequestPost(context) {
           refunded: creditCost > 0,
         }, 400);
       }
-      ttsMeta = { narrationText: textClean, brandsRemoved: brandScan.removed, genericNoun: ttsNoun };
+      ttsMeta = { narrationText: textClean, brandsRemoved: brandScan.removed };
 
       const voiceIdRaw = String(body.voiceId || body.voice || "").trim();
       const customVoiceId = String(body.customVoiceId || "").trim();
@@ -2416,7 +2361,8 @@ export async function onRequestPost(context) {
       if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, errMsg);
       return jsonResponse({
         error: errMsg,
-        ...(clipMeta ? { clipMeta } : {}),
+        ...(clipMeta ? { clipAttempts: clipMeta.attempts } : {}),
+        ...(sceneMeta ? { sceneMeta } : {}),
         ...(typeof debit.newBalance === "number" ? { credits: debit.newBalance + creditCost } : {}),
         refunded: creditCost > 0,
       }, 502);
@@ -2446,7 +2392,7 @@ export async function onRequestPost(context) {
       ...(trilhaMeta ? { trilhaMeta } : {}),
       ...(sceneMeta ? { sceneMeta } : {}),
       ...(ttsMeta ? { ttsMeta, narrationText: ttsMeta.narrationText } : {}),
-      ...(clipMeta ? { clipMeta, clipSeconds: clipMeta.clipSeconds } : {}),
+      ...(clipMeta ? { clipMeta, clipSeconds: clipMeta.clipSeconds, videoEngine: clipMeta.engine } : {}),
       ...(typeof debit.newBalance === "number" ? { credits: debit.newBalance } : {}),
       charged: creditCost,
     });
