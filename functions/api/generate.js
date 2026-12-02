@@ -21,34 +21,32 @@ const ALLOWED_SCENE_MODELS = new Set([
 // ============================================================================
 // MOTORES DE CLIPE ULTRA-ECONÔMICOS (ÚNICOS PERMITIDOS)
 // Veo 3.1, Kling, Sora e Seedance foram REMOVIDOS — nenhum alias leva a eles.
+// Motor padrão OBRIGATÓRIO: fal-ai/ltx-video/image-to-video (teto R$ 2,77/vídeo)
 // ============================================================================
-const CLIP_MODEL_WAN_13B = "fal-ai/ltx-video/image-to-video";
-const CLIP_MODEL_WAN_I2V = "fal-ai/wan-i2v";
-const CLIP_MODEL_LTX_091 = "fal-ai/ltx-video/v0.9.1/image-to-video";
 const CLIP_MODEL_LTX_BASE = "fal-ai/ltx-video/image-to-video";
+const CLIP_MODEL_LTX_091 = "fal-ai/ltx-video/v0.9.1/image-to-video";
+const CLIP_MODEL_WAN_I2V = "fal-ai/wan-i2v";
+// Alias legado (versões antigas apontavam "WAN_13B" para o mesmo endpoint LTX — chaves duplicadas corrigidas)
+const CLIP_MODEL_WAN_13B = CLIP_MODEL_LTX_BASE;
 
 // Créditos cobrados do usuário por clipe (mantido 3 para não alterar o modelo de negócio)
 const CLIP_MODEL_TIERS = {
-  [CLIP_MODEL_WAN_13B]: 3,
-  [CLIP_MODEL_WAN_I2V]: 3,
-  [CLIP_MODEL_LTX_091]: 3,
   [CLIP_MODEL_LTX_BASE]: 3,
+  [CLIP_MODEL_LTX_091]: 3,
+  [CLIP_MODEL_WAN_I2V]: 3,
 };
 
 const CLIP_MODEL_LABELS = {
-  [CLIP_MODEL_WAN_13B]: "Wan 2.1 1.3B 480p",
-  [CLIP_MODEL_WAN_I2V]: "Wan 2.1 14B 480p",
-  [CLIP_MODEL_LTX_091]: "LTX-Video 0.9.1",
   [CLIP_MODEL_LTX_BASE]: "LTX-Video",
+  [CLIP_MODEL_LTX_091]: "LTX-Video 0.9.1",
+  [CLIP_MODEL_WAN_I2V]: "Wan 2.1 14B 480p",
 };
 
-// Custo estimado em US$ por clipe (480p, 81 frames). Ajustável via env FAL_CLIP_COSTS_JSON
-// ex: {"fal-ai/ltx-video/image-to-video":0.05,"fal-ai/wan-i2v":0.2}
+// Custo estimado em US$ por clipe. Ajustável via env FAL_CLIP_COSTS_JSON
 const CLIP_COST_USD_DEFAULT = {
-  [CLIP_MODEL_WAN_13B]: 0.06,
-  [CLIP_MODEL_WAN_I2V]: 0.2,
-  [CLIP_MODEL_LTX_091]: 0.04,
   [CLIP_MODEL_LTX_BASE]: 0.04,
+  [CLIP_MODEL_LTX_091]: 0.04,
+  [CLIP_MODEL_WAN_I2V]: 0.2,
 };
 
 // TETO: R$ 2,77 (US$ 0,45) por vídeo COMPLETO, inclusive 30s
@@ -57,19 +55,572 @@ const NON_CLIP_RESERVE_USD = 0.05; // cena-base (Nano Banana ~US$ 0,04) + margem
 const CLIP_BUDGET_USD = VIDEO_BUDGET_USD - NON_CLIP_RESERVE_USD;
 const USD_TO_BRL = 6.16;
 
-// Ordem de preferência/fallback (do melhor custo-benefício ao mais caro)
-const ECON_CLIP_CHAIN = [CLIP_MODEL_WAN_13B, CLIP_MODEL_LTX_091, CLIP_MODEL_LTX_BASE, CLIP_MODEL_WAN_I2V];
+// Ordem de preferência/fallback (LTX econômico primeiro; Wan só se couber no teto)
+const ECON_CLIP_CHAIN = [CLIP_MODEL_LTX_BASE, CLIP_MODEL_LTX_091, CLIP_MODEL_WAN_I2V];
 
 const DEFAULT_SCENE_MODEL_EDIT = "fal-ai/nano-banana/edit";
 const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
-const DEFAULT_CLIP_MODEL = CLIP_MODEL_WAN_13B;
+const DEFAULT_CLIP_MODEL = CLIP_MODEL_LTX_BASE;
 
 const WAN_FPS = 16;
 const WAN_MIN_FRAMES = 81; // ~5,0s
 const WAN_MAX_FRAMES = 100; // ~6,2s
 
 // ============================================================================
-// PROMPTS DE VÍDEO (curtos, afirmativos, 1 ação + 1 movimento de câmera por clipe)
+// BLINDAGEM TIKTOK SHOP — NEGATIVE PROMPT OBRIGATÓRIO EM TODOS OS CLIPES
+// ============================================================================
+const NEGATIVE_PROMPT_TIKTOK_SHOP =
+  "text, letters, watermark, subtitles, gibberish, signs, writing, blurry face, distorted hands, extra fingers, static image, frozen frame, cluttered background, suit and tie in kitchen, nudity";
+
+const CLEAN_FRAME_CLAUSE =
+  "CLEAN FRAME: the only lettering visible is the product's own original printed label; no added captions, no watermark, no signage, uncluttered background.";
+
+// ============================================================================
+// RETENÇÃO: cortes de 2s a 3s, movimento contínuo, legendas e Whoosh sincronizados
+// ============================================================================
+const TARGET_SEGMENT_SECONDS = 2.5;
+const WORDS_PER_SECOND_PTBR = 2.6;
+const SHOT_ROTATION = ["hero_front", "three_quarter", "macro_100mm", "gesture_point"];
+
+// ============================================================================
+// OS 6 ESTILOS CINEMATOGRÁFICOS (extraídos dos 99 vídeos campeões)
+// ============================================================================
+const CINEMATIC_STYLE_IDS = ["A", "B", "C", "D", "E", "F"];
+
+const CINEMATIC_STYLES = {
+  A: {
+    id: "A",
+    nome: "Estúdio Épico & Elementos",
+    descricao:
+      "Pedestal de fibra de carbono/rocha escura ou flutuando, física dramática (faíscas, raios, névoa, fumaça), órbita 3/4 + corte seco p/ Extreme Macro.",
+  },
+  B: {
+    id: "B",
+    nome: "Espiral Líquida & Botânico",
+    descricao:
+      "Vórtice de água cristalina em espiral, gotículas no frasco, ingredientes/pétalas flutuando e névoa de spray com brilho dourado/arco-íris.",
+  },
+  C: {
+    id: "C",
+    nome: "Prova de Resistência & Material",
+    descricao: "Gotas/chuva escorrendo, secagem com flanela preta de microfibra, mãos dobrando/flexionando o material.",
+  },
+  D: {
+    id: "D",
+    nome: "Unboxing & Lote de Estoque",
+    descricao: "Mãos abrindo caixa/estojo premium (ou lote no galpão), retirando proteção e trazendo o produto à câmera.",
+  },
+  E: {
+    id: "E",
+    nome: "POV Uso Real (Apenas Mãos/Pulso)",
+    descricao: "3 gestos rápidos no ambiente exato do nicho, apenas mãos/pulso em primeiro plano.",
+  },
+  F: {
+    id: "F",
+    nome: "Vitrine Multi-Ângulos & Impacto Rápido",
+    descricao: "Cortes de 1,5s a 2,5s: frontal heroico, lateral 3/4, super macro 100mm e dedo/gesto destacando.",
+  },
+};
+
+const STYLE_SURFACES = {
+  A: "standing on a dark carbon-fiber pedestal (or dark volcanic rock), or floating just above it",
+  B: "standing on a wet glossy surface at the center of a crystal-clear water vortex",
+  C: "standing on a dark matte surface wet with fresh water droplets",
+  F: "standing on a clean seamless gradient plinth seen from a heroic low frontal angle",
+};
+
+// ============================================================================
+// MATRIZ DOS 13 NICHOS + UNIVERSAL
+// keywords: termos normalizados (sem acento); multi-palavra pesa mais (mais específico)
+// contexto: termos de contexto dominante (peso 3) — ex: "carro" vence "perfume"
+// ============================================================================
+const NICHE_MATRIX = {
+  relogios: {
+    id: "relogios", ordem: 1, nome: "Relógios", legacyCat: "watch", generico: "esse relógio",
+    keywords: ["relogio", "watch", "smartwatch", "cronografo", "chronograph", "smartband", "mi band", "relogio inteligente", "relogio digital", "relogio analogico", "pulseira de relogio", "relogio masculino", "relogio feminino"],
+    contexto: [], fracos: ["pulso", "mostrador"],
+    estilos: ["A", "F", "C", "E"],
+    cenarios: [
+      "a dark luxury studio with polished black stone surfaces and warm golden bokeh",
+      "a night rooftop terrace with soft amber city-light bokeh",
+      "a premium watch boutique display with dark wood and brass accents",
+    ],
+    efeitos: "golden sparks and bright glints drifting through the air over a thin layer of low smoke",
+    botanicos: "",
+    maos: "the wrist rotates to show the dial, fingers close the clasp, the thumb presses the crown",
+    ambienteMaos: "a dark premium desk with warm side light",
+    flex: "and fingers flex the bracelet links to show their articulation",
+    macroPadrao: "ponteiros, índices do mostrador e borda polida",
+    macroEn: "the dial hands, indices and polished bezel edges",
+    guardaRoupa: "a fitted plain black crew-neck t-shirt",
+    proibeTerno: false, maosPrioritarias: false,
+    trilha: { estilo: "Luxury Dark Trap", lyria: "Dark luxury cinematic trap beat, deep 808 sub bass, crisp hi-hats, ticking clock percussion, epic risers, 120 BPM, premium watch commercial, instrumental" },
+    voz: { gender: "male", minimax: "Deep_Voice_Man", eleven: "Brian", voiceKey: "m25_mm_grave" },
+    roteiro: {
+      hooks: ["Relógio que parece de brinquedo? Nunca mais.", "Olha o brilho desse relógio no pulso."],
+      provas: [
+        "Caixa metálica com acabamento polido que reflete a luz de verdade.",
+        "O fecho trava firme no pulso e não abre sozinho.",
+        "Ponteiros nítidos, leitura fácil de dia e de noite.",
+        "Combina com camiseta, roupa social ou de academia.",
+      ],
+    },
+  },
+  perfumaria: {
+    id: "perfumaria", ordem: 2, nome: "Perfumaria", legacyCat: "perfume", generico: "esse perfume",
+    keywords: ["perfume", "parfum", "fragrancia", "colonia", "deo colonia", "eau de parfum", "eau de toilette", "body splash", "body mist", "edp", "edt", "extrait de parfum", "perfume importado", "perfume arabe", "decant"],
+    contexto: [], fracos: ["borrifador", "notas olfativas"],
+    estilos: ["B", "A", "F", "E"],
+    cenarios: [
+      "a marble vanity with soft golden morning light",
+      "a luxury perfume atelier with glass shelves and warm bokeh",
+      "a dreamy floral garden at golden hour with soft haze",
+    ],
+    efeitos: "a fine golden mist and soft swirling smoke with shimmering light particles",
+    botanicos: "rose petals, citrus slices and jasmine flowers",
+    maos: "fingers remove the cap, press the nozzle releasing a fine mist onto the inner wrist, then lift the wrist toward the camera",
+    ambienteMaos: "a marble vanity with soft morning light",
+    flex: "",
+    macroPadrao: "gotículas no vidro do frasco e tampa",
+    macroEn: "the water droplets on the glass bottle and the sculpted cap",
+    guardaRoupa: "an elegant silk blouse",
+    proibeTerno: false, maosPrioritarias: false,
+    trilha: { estilo: "Sensual Deep House", lyria: "Sensual elegant deep house, airy pads, wordless vocal textures, shimmering chimes, 118 BPM, luxury fragrance commercial, instrumental" },
+    voz: { gender: "female", minimax: "Wise_Woman", eleven: "Charlotte", voiceKey: "f27_mm_elegante" },
+    roteiro: {
+      hooks: ["Todo mundo vai perguntar qual é seu perfume.", "Perfume que some em uma hora? Esquece."],
+      provas: [
+        "Fixação que acompanha você do trabalho até a noite.",
+        "Borrifada fina e uniforme, sem desperdício.",
+        "Frasco elegante que fica lindo na penteadeira.",
+        "Notas marcantes que deixam rastro por onde você passa.",
+      ],
+    },
+  },
+  beleza: {
+    id: "beleza", ordem: 3, nome: "Beleza & Skincare", legacyCat: "beauty", generico: "esse produto",
+    keywords: ["serum", "creme", "hidratante", "protetor solar", "skincare", "skin care", "maquiagem", "makeup", "batom", "base liquida", "rimel", "mascara de cilios", "sabonete facial", "acido hialuronico", "niacinamida", "retinol", "shampoo", "condicionador", "oleo capilar", "mascara capilar", "esmalte", "delineador", "corretivo", "blush", "po compacto", "gloss", "lip gloss", "tonico facial", "agua micelar", "esfoliante", "mascara facial", "cilios postiços", "chapinha", "prancha de cabelo", "secador de cabelo", "escova secadora", "modelador de cachos", "creme facial", "creme corporal", "dermaroller", "gua sha"],
+    contexto: [], fracos: ["pele", "facial", "capilar", "cabelo", "vitamina c"],
+    estilos: ["B", "E", "F", "C"],
+    cenarios: [
+      "a clean white bathroom counter with soft diffused daylight",
+      "a pastel spa setting with smooth stones and fresh leaves",
+      "a bright minimal vanity with a round mirror and soft glow",
+    ],
+    efeitos: "soft shimmering light particles and a gentle mist",
+    botanicos: "aloe leaves, green botanical leaves and delicate petals",
+    maos: "fingers open the jar, scoop a little cream, and spread it smoothly on the back of the hand",
+    ambienteMaos: "a clean white bathroom counter with soft daylight",
+    flex: "",
+    macroPadrao: "textura do creme e gotículas na embalagem",
+    macroEn: "the silky product texture and fresh droplets on the packaging",
+    guardaRoupa: "a soft white bathrobe",
+    proibeTerno: false, maosPrioritarias: false,
+    trilha: { estilo: "Fresh Bright Pop", lyria: "Fresh bright pop with soft plucks, clean claps, sparkling bells, uplifting and airy, 112 BPM, skincare commercial, instrumental" },
+    voz: { gender: "female", minimax: "Lively_Girl", eleven: "Jessica", voiceKey: "f25_mm_vibrante" },
+    roteiro: {
+      hooks: ["Pele ressecada tem solução, e cabe na mão.", "Para de gastar com creme que não funciona."],
+      provas: [
+        "Textura leve que absorve rápido e não deixa a pele oleosa.",
+        "Sensação de hidratação já na primeira aplicação.",
+        "Embalagem prática para levar na bolsa.",
+        "Pele com viço e aparência saudável todos os dias.",
+      ],
+    },
+  },
+  eletronicos: {
+    id: "eletronicos", ordem: 4, nome: "Eletrônicos, Tech & Áudio", legacyCat: "tech", generico: "esse gadget",
+    keywords: ["fone", "fone de ouvido", "earbud", "earbuds", "earphone", "headphone", "headset", "airpods", "tws", "caixa de som", "speaker", "carregador", "carregador portatil", "powerbank", "power bank", "cabo usb", "mouse", "teclado", "keyboard", "webcam", "camera", "microfone", "ring light", "tablet", "celular", "smartphone", "notebook", "projetor", "drone", "console", "joystick", "controle gamer", "gamer", "oculos vr", "realidade virtual", "pendrive", "ssd", "roteador", "echo dot", "smart tv", "tv box", "hub usb", "lampada inteligente", "mini camera", "camera de seguranca", "gadget", "eletronico"],
+    contexto: [], fracos: ["bluetooth", "usb", "led", "bateria", "vr", "wireless"],
+    estilos: ["A", "D", "F", "E"],
+    cenarios: [
+      "a modern desk setup with soft RGB glow and dark matte surfaces",
+      "a futuristic dark studio with cool blue rim lights",
+      "a clean minimal workspace with concrete textures and soft daylight",
+    ],
+    efeitos: "blue electric arcs and crackling lightning tracing the edges, with light cool haze",
+    botanicos: "",
+    maos: "fingers open the case, take out the device, and press its button as a small indicator light turns on",
+    ambienteMaos: "a modern desk setup with soft RGB glow",
+    flex: "",
+    macroPadrao: "conectores, grade do alto-falante e acabamento da carcaça",
+    macroEn: "the connectors, speaker grille and the casing finish",
+    guardaRoupa: "a casual dark hoodie",
+    proibeTerno: false, maosPrioritarias: false,
+    trilha: { estilo: "Futuristic Synthwave", lyria: "Futuristic electronic synthwave with punchy drums, glitch risers, deep pulsing bass, 125 BPM, tech gadget commercial, instrumental" },
+    voz: { gender: "male", minimax: "Casual_Guy", eleven: "Liam", voiceKey: "m26_mm_casual" },
+    roteiro: {
+      hooks: ["Esse gadget resolveu meu problema diário.", "Chega de fio embolado e bateria fraca."],
+      provas: [
+        "Conecta em segundos, sem complicação.",
+        "Bateria que aguenta a sua rotina inteira.",
+        "Acabamento firme, leve e cabe no bolso.",
+        "Desempenho de produto caro por um preço justo.",
+      ],
+    },
+  },
+  suplementos: {
+    id: "suplementos", ordem: 5, nome: "Suplementos & Fitness", legacyCat: "supplement", generico: "esse suplemento",
+    keywords: ["whey", "whey protein", "creatina", "creatine", "suplemento", "pre treino", "preworkout", "pre workout", "glutamina", "bcaa", "termogenico", "hipercalorico", "albumina", "colageno", "multivitaminico", "omega 3", "proteina", "barra de proteina", "coqueteleira", "shaker", "halter", "dumbbell", "kettlebell", "elastico de treino", "faixa elastica", "corda de pular", "luva de academia", "tapete de yoga", "roda abdominal", "caneleira", "fitness", "academia", "garrafa academia"],
+    contexto: [], fracos: ["vitamina", "capsula", "treino", "musculacao", "dose"],
+    estilos: ["A", "B", "E", "F"],
+    cenarios: [
+      "a dark modern gym with dramatic spotlights and chalk dust in the air",
+      "a bright functional training studio with rubber floor and natural light",
+      "an outdoor sunrise running track with warm golden light",
+    ],
+    efeitos: "explosive powder particles bursting in the air with golden sparks",
+    botanicos: "fresh berries, banana slices and mint leaves",
+    maos: "a hand opens the lid, scoops one measure of powder into the shaker, then shakes it firmly",
+    ambienteMaos: "a gym bench next to a shaker bottle and dumbbells",
+    flex: "",
+    macroPadrao: "textura do pó e tampa do pote",
+    macroEn: "the fine powder texture and the container lid",
+    guardaRoupa: "fitted athletic gym wear",
+    proibeTerno: true, maosPrioritarias: false,
+    trilha: { estilo: "Gym Phonk", lyria: "Aggressive gym phonk hard trap, distorted 808, heavy kick, cowbell, high energy, 140 BPM, workout commercial, instrumental" },
+    voz: { gender: "male", minimax: "Determined_Man", eleven: "Eric", voiceKey: "m27_mm_determinado" },
+    roteiro: {
+      hooks: ["Treina pesado e não vê resultado? Escuta.", "Esse pote não pode faltar no seu treino."],
+      provas: [
+        "Dissolve fácil, sem empelotar na coqueteleira.",
+        "Feito para quem leva o treino a sério, todo dia.",
+        "Rende muitas doses e cabe na sua rotina.",
+        "Sabor gostoso que dá vontade de tomar.",
+      ],
+    },
+  },
+  casa: {
+    id: "casa", ordem: 6, nome: "Casa, Cozinha & Utilidades", legacyCat: "home", generico: "esse utensílio",
+    keywords: ["cozinha", "panela", "frigideira", "faca", "jogo de facas", "tabua de corte", "utensilio", "organizador", "porta tempero", "triturador", "mini processador", "processador de alimentos", "liquidificador", "air fryer", "airfryer", "cafeteira", "garrafa termica", "pote hermetico", "escorredor", "mop", "vassoura", "rodo", "escova de limpeza", "luminaria", "abajur", "cortina", "almofada", "travesseiro", "jogo de cama", "lencol", "toalha", "porta escova", "cabide", "prateleira", "decoracao", "vela aromatica", "difusor de aromas", "umidificador", "dispenser", "cortador de legumes", "ralador", "abridor", "mixer", "batedor", "forma de silicone", "assadeira", "caneca", "relogio de parede", "despertador", "ventilador", "aspirador de po", "robo aspirador", "fatiador", "espremedor", "lixeira", "varal"],
+    contexto: [], fracos: ["pote", "copo", "tapete", "limpeza", "banheiro", "tempero", "lampada"],
+    estilos: ["E", "F", "C", "D"],
+    cenarios: [
+      "a bright modern kitchen countertop with fresh vegetables and herbs",
+      "a cozy organized living room with natural daylight",
+      "a clean white laundry and utility area with soft light",
+    ],
+    efeitos: "fine water splashes and fresh steam rising softly",
+    botanicos: "fresh herbs, cherry tomatoes and lemon slices",
+    maos: "hands place fresh ingredients, use the tool to chop the herbs, and show the clean result",
+    ambienteMaos: "a bright kitchen countertop with fresh vegetables",
+    flex: "",
+    macroPadrao: "lâminas de inox e encaixes",
+    macroEn: "the stainless steel blades and the fitting joints",
+    guardaRoupa: "a casual cotton apron over a light t-shirt",
+    proibeTerno: true, maosPrioritarias: true,
+    trilha: { estilo: "Happy Acoustic Pop", lyria: "Happy upbeat acoustic pop with ukulele, claps and light percussion, cheerful, 110 BPM, kitchen home commercial, instrumental" },
+    voz: { gender: "female", minimax: "Lively_Girl", eleven: "Sarah", voiceKey: "f25_mm_vibrante" },
+    roteiro: {
+      hooks: ["Ninguém me contou que isso existia.", "Isso economiza meu tempo na cozinha."],
+      provas: [
+        "Material resistente e fácil de lavar.",
+        "Deixa o preparo muito mais rápido.",
+        "Ocupa pouco espaço e deixa tudo organizado.",
+        "Uso simples, até quem não cozinha consegue.",
+      ],
+    },
+  },
+  oculos: {
+    id: "oculos", ordem: 7, nome: "Óculos", legacyCat: "sunglasses", generico: "esse óculos",
+    keywords: ["oculos", "oculos de sol", "sunglasses", "eyewear", "armacao", "armacao de oculos", "lente polarizada", "polarizado", "oculos de grau", "oculos aviador", "oculos redondo", "oculos espelhado"],
+    contexto: [], fracos: ["lente", "haste"],
+    estilos: ["F", "A", "E", "C"],
+    cenarios: [
+      "a sunny beachfront café terrace with bright summer light",
+      "a sleek urban street at golden hour with warm lens flares",
+      "a minimal eyewear boutique with glossy white shelves",
+    ],
+    efeitos: "icy mist and sharp light flares sweeping across the lenses",
+    botanicos: "",
+    maos: "fingers unfold the temples, tilt the lenses toward the light, and fold them back with a click",
+    ambienteMaos: "a sunny outdoor café table",
+    flex: "and fingers gently flex the temples to show their flexibility",
+    macroPadrao: "dobradiça e reflexo das lentes",
+    macroEn: "the hinge and the reflections on the lenses",
+    guardaRoupa: "a casual linen shirt",
+    proibeTerno: false, maosPrioritarias: false,
+    trilha: { estilo: "Tropical House", lyria: "Sunny summer tropical house, bright guitar plucks, marimba, warm bass, 115 BPM, eyewear commercial, instrumental" },
+    voz: { gender: "male", minimax: "Casual_Guy", eleven: "Will", voiceKey: "m26_mm_casual" },
+    roteiro: {
+      hooks: ["Sol forte nos olhos? Isso resolve.", "Óculos que valoriza qualquer rosto."],
+      provas: [
+        "Armação leve que não aperta atrás da orelha.",
+        "Lentes que reduzem o brilho e deixam a visão confortável.",
+        "Dobradiça firme que abre e fecha sem folga.",
+        "Visual de grife para usar todo dia.",
+      ],
+    },
+  },
+  calcados: {
+    id: "calcados", ordem: 8, nome: "Calçados", legacyCat: "footwear", generico: "esse tênis",
+    keywords: ["tenis", "tenis de corrida", "sapato", "sapatenis", "sandalia", "chinelo", "bota", "sneaker", "rasteirinha", "scarpin", "mocassim", "papete", "crocs", "slide", "palmilha", "calcado", "tenis masculino", "tenis feminino", "salto alto", "coturno", "babuche"],
+    contexto: [], fracos: ["solado", "cadarco", "salto"],
+    estilos: ["C", "F", "E", "A"],
+    cenarios: [
+      "an urban concrete street with soft evening light",
+      "a clean wooden floor next to a minimal bench",
+      "a running track with morning sunlight",
+    ],
+    efeitos: "dust particles and soft smoke bursts around the sole",
+    botanicos: "",
+    maos: "hands bend the sole, press the cushioned insole with the thumb, and tighten the laces",
+    ambienteMaos: "a clean wooden floor next to a bench",
+    flex: "and hands bend the sole to show its flexibility",
+    macroPadrao: "costura e solado",
+    macroEn: "the stitching and the sole tread pattern",
+    guardaRoupa: "casual streetwear with jeans",
+    proibeTerno: false, maosPrioritarias: false,
+    trilha: { estilo: "Urban Hip Hop", lyria: "Urban hip hop groove with punchy boom bap drums, deep bass, street vibe, 95 BPM, sneaker commercial, instrumental" },
+    voz: { gender: "male", minimax: "Casual_Guy", eleven: "Chris", voiceKey: "m26_mm_casual" },
+    roteiro: {
+      hooks: ["Pé doendo no fim do dia? Olha isso.", "O tênis que combina com tudo chegou."],
+      provas: [
+        "Solado macio que amortece cada passo.",
+        "Costura reforçada e material que não descasca.",
+        "Leve no pé, dá pra usar o dia inteiro.",
+        "Bonito do treino ao passeio.",
+      ],
+    },
+  },
+  moda: {
+    id: "moda", ordem: 9, nome: "Moda & Vestuário", legacyCat: "fashion", generico: "essa peça",
+    keywords: ["vestido", "camiseta", "camisa", "blusa", "calca", "short", "saia", "jaqueta", "moletom", "cropped", "legging", "conjunto", "lingerie", "sutia", "calcinha", "cueca", "pijama", "biquini", "maio", "moda praia", "jeans", "blazer", "terno", "roupa", "camisa polo", "regata", "macacao", "meia", "bone", "chapeu", "cachecol", "body feminino", "kimono", "cardigan", "sueter", "bermuda", "moda feminina", "moda masculina", "roupa infantil"],
+    contexto: [], fracos: ["tecido", "algodao", "polo", "tamanho"],
+    estilos: ["E", "C", "F", "D"],
+    cenarios: [
+      "a bright sewing atelier with a dress form mannequin and fabric rolls",
+      "a minimal fashion studio with a soft beige backdrop",
+      "a stylish boutique fitting area with warm light",
+    ],
+    efeitos: "soft floating fabric fibers and gentle light rays",
+    botanicos: "",
+    maos: "hands stretch the fabric, smooth it over the mannequin, and show the stitched seam",
+    ambienteMaos: "a sewing atelier with a dress form mannequin",
+    flex: "and hands stretch the fabric to show it returns to shape",
+    macroPadrao: "trama do tecido e costura",
+    macroEn: "the fabric weave and the seam stitching",
+    guardaRoupa: "the featured garment itself",
+    proibeTerno: false, maosPrioritarias: false,
+    trilha: { estilo: "Fashion Runway House", lyria: "Stylish fashion runway house, groovy bassline, crisp claps, confident, 122 BPM, fashion commercial, instrumental" },
+    voz: { gender: "female", minimax: "Exuberant_Girl", eleven: "Aria", voiceKey: "f29_mm_exuberante" },
+    roteiro: {
+      hooks: ["Olha o caimento desse tecido.", "Essa peça veste bem em qualquer corpo."],
+      provas: [
+        "Tecido macio que não amassa fácil.",
+        "Costura caprichada, acabamento de loja de shopping.",
+        "Estica, volta ao lugar e não perde a forma.",
+        "Combina com tudo do seu guarda-roupa.",
+      ],
+    },
+  },
+  bolsas: {
+    id: "bolsas", ordem: 10, nome: "Bolsas, Carteiras & Joias", legacyCat: "bags", generico: "essa peça",
+    keywords: ["bolsa", "bolsa feminina", "carteira", "mochila", "necessaire", "clutch", "pochete", "porta cartao", "porta documentos", "mala", "mala de viagem", "joia", "colar", "brinco", "anel", "corrente", "pingente", "tornozeleira", "semijoia", "folheado", "banhado a ouro", "prata 925", "bijuteria", "cinto", "alianca", "bolsa transversal", "bolsa de couro"],
+    contexto: [], fracos: ["pulseira", "ouro", "prata", "couro"],
+    estilos: ["D", "F", "A", "E"],
+    cenarios: [
+      "a glossy luxury boutique counter with warm spotlights",
+      "a velvet jewelry display with soft golden bokeh",
+      "an elegant marble table with fresh flowers and soft daylight",
+    ],
+    efeitos: "golden sparkles and soft glints dancing in the air",
+    botanicos: "",
+    maos: "fingers open the clasp, show the inner compartments, and close it smoothly",
+    ambienteMaos: "a glossy boutique counter",
+    flex: "and fingers flex the strap to show the material quality",
+    macroPadrao: "ferragens, fecho e costura",
+    macroEn: "the metal hardware, the clasp and the stitching",
+    guardaRoupa: "an elegant casual outfit",
+    proibeTerno: false, maosPrioritarias: false,
+    trilha: { estilo: "Glamour Pop", lyria: "Elegant glamorous pop with piano and lush strings, sparkling chimes, 108 BPM, luxury accessories commercial, instrumental" },
+    voz: { gender: "female", minimax: "Wise_Woman", eleven: "Charlotte", voiceKey: "f27_mm_elegante" },
+    roteiro: {
+      hooks: ["Esse detalhe todo mundo nota.", "Essa peça transforma qualquer look."],
+      provas: [
+        "Acabamento brilhante e ferragens firmes.",
+        "Espaço organizado para tudo que você precisa.",
+        "Material resistente que mantém a forma.",
+        "Presente perfeito, chega pronto para impressionar.",
+      ],
+    },
+  },
+  automotivo: {
+    id: "automotivo", ordem: 11, nome: "Automotivo", legacyCat: "auto", generico: "esse acessório",
+    keywords: ["suporte veicular", "suporte de celular para carro", "aspirador automotivo", "capa de banco", "tapete automotivo", "som automotivo", "camera de re", "farol", "led automotivo", "cera automotiva", "shampoo automotivo", "lava carro", "pneu", "calota", "retrovisor", "multimidia", "central multimidia", "carregador veicular", "aromatizador de carro", "perfume para carro", "capa de volante", "organizador de porta malas", "compressor de ar", "macaco hidraulico", "kit lavagem automotiva", "polidor", "insulfilm", "dashcam", "transmissor fm"],
+    contexto: ["carro", "automotivo", "automotiva", "veicular", "veiculo", "moto", "motocicleta", "painel do carro", "volante"],
+    fracos: ["painel", "porta copo"],
+    estilos: ["E", "A", "F", "C"],
+    cenarios: [
+      "a modern car interior with a sleek dashboard and soft daylight through the windshield",
+      "a dark premium garage with dramatic spotlights and a glossy car",
+      "a car wash bay with water droplets and cool lighting",
+    ],
+    efeitos: "electric sparks and dramatic swirling smoke",
+    botanicos: "",
+    maos: "hands align the accessory on the dashboard, press it to lock in place, and tap it to show it is firm",
+    ambienteMaos: "a modern car interior dashboard",
+    flex: "",
+    macroPadrao: "encaixe e trava de fixação",
+    macroEn: "the mounting clamp and the locking mechanism",
+    guardaRoupa: "a casual jacket with jeans",
+    proibeTerno: true, maosPrioritarias: true,
+    trilha: { estilo: "Driving Electro Rock", lyria: "Driving electronic rock with powerful drums, gritty engine-like bass, energetic guitar riffs, 128 BPM, automotive commercial, instrumental" },
+    voz: { gender: "male", minimax: "Imposing_Manner", eleven: "Roger", voiceKey: "m29_mm_imponente" },
+    roteiro: {
+      hooks: ["Seu carro merece isso aqui.", "Instalei em segundos e mudou meu carro."],
+      provas: [
+        "Encaixe firme que não solta nem em buraco.",
+        "Instalação simples, sem ferramenta.",
+        "Material resistente ao calor do painel.",
+        "Deixa o carro mais prático e organizado.",
+      ],
+    },
+  },
+  pet: {
+    id: "pet", ordem: 12, nome: "Pet", legacyCat: "pet", generico: "esse produto",
+    keywords: ["coleira", "comedouro", "bebedouro", "arranhador", "caminha pet", "cama pet", "racao", "petisco", "areia sanitaria", "tapete higienico", "brinquedo pet", "brinquedo para cachorro", "brinquedo para gato", "escova pet", "peitoral", "aquario", "casinha de cachorro", "fonte para gato", "tosador", "roupa pet", "guia retratil", "caixa de transporte"],
+    contexto: ["pet", "cachorro", "cao", "caes", "gato", "felino", "canino", "filhote", "dog", "cat"],
+    fracos: ["guia", "passaro", "pelo"],
+    estilos: ["E", "D", "F", "C"],
+    cenarios: [
+      "a cozy bright living room floor with a happy dog nearby",
+      "a sunny backyard lawn with soft natural light",
+      "a clean modern home corner with a cat bed and soft daylight",
+    ],
+    efeitos: "soft floating light particles",
+    botanicos: "",
+    maos: "hands place the item on the floor, a playful pet paw touches it, and a hand gently pets the animal",
+    ambienteMaos: "a cozy living room floor with a happy dog nearby",
+    flex: "and hands stretch the material to show it resists bites",
+    macroPadrao: "textura do material e costura reforçada",
+    macroEn: "the material texture and the reinforced stitching",
+    guardaRoupa: "a cozy casual hoodie",
+    proibeTerno: true, maosPrioritarias: true,
+    trilha: { estilo: "Cute Playful Pop", lyria: "Cute playful bouncy pop, pizzicato strings, whistles, marimba, warm and happy, 115 BPM, pet product commercial, instrumental" },
+    voz: { gender: "female", minimax: "Sweet_Girl_2", eleven: "Lily", voiceKey: "f30_mm_doce" },
+    roteiro: {
+      hooks: ["Seu pet vai amar isso aqui.", "Olha a reação dele quando viu."],
+      provas: [
+        "Material resistente às mordidas.",
+        "Fácil de limpar, sem pelo grudado.",
+        "Conforto que ele sente na hora.",
+        "Acaba com o tédio dele dentro de casa.",
+      ],
+    },
+  },
+  brinquedos: {
+    id: "brinquedos", ordem: 13, nome: "Brinquedos", legacyCat: "toys", generico: "esse brinquedo",
+    keywords: ["brinquedo", "boneca", "boneco", "lego", "blocos de montar", "pelucia", "quebra cabeca", "jogo de tabuleiro", "massinha", "slime", "fidget", "pop it", "carrinho de controle remoto", "drone infantil", "kit cientifico", "brinquedo educativo", "montessori", "pista de carrinho", "cubo magico", "brinquedo infantil", "action figure", "boneco articulado"],
+    contexto: [], fracos: ["infantil", "crianca", "criancas", "bebe", "educativo", "carrinho"],
+    estilos: ["D", "E", "F", "A"],
+    cenarios: [
+      "a colorful bright kids playroom with soft daylight",
+      "a cheerful play mat area with pastel toys softly blurred",
+      "a sunny living room floor with cushions and warm light",
+    ],
+    efeitos: "colorful confetti particles and playful sparkles",
+    botanicos: "",
+    maos: "hands assemble two pieces, press a button or spin a part, and present the toy to the camera",
+    ambienteMaos: "a colorful kids playroom table",
+    flex: "",
+    macroPadrao: "encaixes das peças e acabamento sem rebarbas",
+    macroEn: "the piece joints and the smooth burr-free finish",
+    guardaRoupa: "colorful casual clothes",
+    proibeTerno: true, maosPrioritarias: true,
+    trilha: { estilo: "Joyful Cartoon Pop", lyria: "Joyful cartoon-like playful pop, xylophone, claps, bouncy bass, 120 BPM, toy commercial, instrumental" },
+    voz: { gender: "female", minimax: "Exuberant_Girl", eleven: "Matilda", voiceKey: "f29_mm_exuberante" },
+    roteiro: {
+      hooks: ["As crianças não largam esse brinquedo.", "Adeus tela, olá diversão de verdade."],
+      provas: [
+        "Peças resistentes que aguentam a brincadeira.",
+        "Estimula a criatividade e a coordenação.",
+        "Cores vivas e acabamento sem rebarbas.",
+        "Presente que encanta logo na caixa.",
+      ],
+    },
+  },
+  universal: {
+    id: "universal", ordem: 14, nome: "Universal", legacyCat: "universal", generico: "esse produto",
+    keywords: [], contexto: [], fracos: [],
+    estilos: ["F", "A", "D", "E"],
+    cenarios: [
+      "a clean premium studio with soft gradient backdrop and gentle bokeh",
+      "a bright modern tabletop with natural daylight",
+      "a dark elegant studio with warm rim light",
+    ],
+    efeitos: "golden sparks and subtle smoke",
+    botanicos: "fresh green leaves and soft petals",
+    maos: "hands pick up the product, rotate it to show the details, and place it back",
+    ambienteMaos: "a clean bright tabletop",
+    flex: "",
+    macroPadrao: "textura da superfície e acabamento das bordas",
+    macroEn: "the surface texture and the edge finish",
+    guardaRoupa: "a casual plain t-shirt",
+    proibeTerno: false, maosPrioritarias: false,
+    trilha: { estilo: "Upbeat Commercial Pop", lyria: "Upbeat energetic modern commercial pop with punchy drums, bright synths, 118 BPM, product commercial, instrumental" },
+    voz: { gender: "male", minimax: "Deep_Voice_Man", eleven: "Roger", voiceKey: "m25_mm_grave" },
+    roteiro: {
+      hooks: ["Você precisa ver isso aqui.", "Comprei, testei e me surpreendi."],
+      provas: [
+        "Acabamento caprichado que você sente na mão.",
+        "Prático para usar todo dia.",
+        "Resistente e bem feito em cada detalhe.",
+        "Custo-benefício que vale cada centavo.",
+      ],
+    },
+  },
+};
+
+// Desempate: nichos mais específicos primeiro
+const NICHE_TIEBREAK = [
+  "pet", "automotivo", "relogios", "perfumaria", "oculos", "calcados", "suplementos",
+  "beleza", "eletronicos", "bolsas", "brinquedos", "moda", "casa", "universal",
+];
+
+const UNIVERSAL_CTAS = [
+  "Toca na sacolinha laranja aqui embaixo e garante o seu.",
+  "Clica no carrinho aqui embaixo antes que o estoque acabe.",
+  "Corre na sacolinha aqui embaixo, esse preço não volta.",
+];
+
+const UNIVERSAL_BRIDGES = [
+  "E o preço está bem abaixo do que você imagina.",
+  "Mas corre, porque esse lote está saindo rápido.",
+];
+
+// Aliases de nicho (ids, rótulos, códigos legados e números da matriz)
+const NICHE_ALIASES = (() => {
+  const map = {};
+  const put = (k, id) => { map[normalizeTxt(k)] = id; };
+  for (const n of Object.values(NICHE_MATRIX)) {
+    put(n.id, n.id);
+    put(n.nome, n.id);
+    put(String(n.ordem), n.id);
+    put(n.legacyCat, n.id);
+  }
+  const legacy = {
+    watch: "relogios", watches: "relogios", relogio: "relogios", smartwatch: "relogios",
+    perfume: "perfumaria", fragrance: "perfumaria",
+    beauty: "beleza", skincare: "beleza", cosmetics: "beleza", makeup: "beleza", hair: "beleza",
+    tech: "eletronicos", audio: "eletronicos", vr: "eletronicos", electronics: "eletronicos", gadget: "eletronicos", eletronicos: "eletronicos",
+    supplement: "suplementos", supplements: "suplementos", fitness: "suplementos", gym: "suplementos",
+    home: "casa", kitchen: "casa", cozinha: "casa", utilidades: "casa", household: "casa",
+    sunglasses: "oculos", glasses: "oculos", eyewear: "oculos",
+    footwear: "calcados", shoes: "calcados", sneakers: "calcados",
+    fashion: "moda", women_fashion: "moda", men_fashion: "moda", clothing: "moda", apparel: "moda",
+    bags: "bolsas", jewelry: "bolsas", accessories: "bolsas", wallet: "bolsas", joias: "bolsas",
+    auto: "automotivo", automotive: "automotivo", car: "automotivo",
+    pets: "pet", dog: "pet", cat: "pet",
+    toys: "brinquedos", toy: "brinquedos", kids: "brinquedos",
+    universal: "universal", universal_pro: "universal", "universal pro": "universal", general: "universal", generic: "universal",
+  };
+  for (const [k, v] of Object.entries(legacy)) put(k, v);
+  return map;
+})();
+
+// ============================================================================
+// PROMPTS DE VÍDEO (movimento contínuo, 1 ação principal + 1 movimento de câmera)
 // ============================================================================
 const CAMERA_MOVES_PRODUCT = [
   "The camera performs a slow, smooth dolly-in toward the product.",
@@ -87,11 +638,11 @@ const CAMERA_MOVES_HUMAN = [
 ];
 
 const CLIP_NEG_BASE =
-  "static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition";
+  "still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, captions, text overlay, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition";
 const CLIP_NEG_PRODUCT =
   "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, fast spinning product, floating extra parts";
 const CLIP_NEG_HUMAN =
-  "deformed hands, extra fingers, fused fingers, missing fingers, extra limbs, distorted face, face morphing, identity change, walking backwards, crowd in background, dropping the product";
+  "deformed hands, fused fingers, missing fingers, extra limbs, distorted face, face morphing, identity change, walking backwards, crowd in background, dropping the product";
 
 // Cláusula afirmativa de lente desobstruída nas cenas humanas (foto-base)
 const OPEN_LENS_TRACKING_CLAUSE =
@@ -106,6 +657,14 @@ const PRODUCT_SCENE_CENTERPIECE_LOCK =
 
 const TECH_SCENE_SOLO_PREFIX =
   "SOLO HARDWARE HERO SHOT (VERTICAL 9:16): Only the single main assembled device from Reference Image 1, centered and occupying about 40% of the frame width, fully visible with clear margins, on a clean dry matte studio plinth, exact casing shape and colors, crisp specular highlights, softly blurred studio background filling the whole frame.";
+
+function buildProductSoloPrefix(surface) {
+  return `SOLO PRODUCT HERO SHOT (VERTICAL 9:16): The single product from Reference Image 1, centered in the middle of the frame and occupying about 42% of the frame width, fully visible with comfortable space above its cap and on both sides, ${surface}, inside a rich full-bleed commercial environment that fills all four corners with soft depth-of-field background.`;
+}
+
+function buildTechSoloPrefix(surface) {
+  return `SOLO HARDWARE HERO SHOT (VERTICAL 9:16): Only the single main assembled device from Reference Image 1, centered and occupying about 40% of the frame width, fully visible with clear margins, ${surface}, exact casing shape and colors, crisp specular highlights, softly blurred background filling the whole frame.`;
+}
 
 const ACTION_CREDIT_COSTS = {
   get_options: 0,
@@ -171,6 +730,83 @@ const ACTION_ALIASES = {
   status: "poll",
   check_status: "poll",
 };
+
+// ============================================================================
+// UTILITÁRIOS DE TEXTO
+// ============================================================================
+function normalizeTxt(s) {
+  return String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function escapeRe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const KW_CACHE = new Map();
+function kwRegex(kw) {
+  let r = KW_CACHE.get(kw);
+  if (!r) {
+    const body = escapeRe(normalizeTxt(kw)).replace(/\s+/g, "[\\s-]+");
+    r = new RegExp(`(?:^|[^a-z0-9])${body}(?:s|es)?(?=$|[^a-z0-9])`);
+    KW_CACHE.set(kw, r);
+  }
+  return r;
+}
+
+function cap(s) {
+  const t = String(s || "");
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+}
+
+function r2(n) {
+  return Math.round(Number(n) * 100) / 100;
+}
+
+function countWords(s) {
+  return String(s || "").trim().split(/\s+/).filter(Boolean).length;
+}
+
+function pickBySeed(arr, seed, offset = 0) {
+  if (!Array.isArray(arr) || arr.length === 0) return "";
+  return arr[(Math.abs(Number(seed) || 0) + offset) % arr.length];
+}
+
+function rotateBySeed(arr, seed) {
+  if (!Array.isArray(arr) || arr.length === 0) return [];
+  const k = Math.abs(Number(seed) || 0) % arr.length;
+  return [...arr.slice(k), ...arr.slice(0, k)];
+}
+
+function looksUniversal(v) {
+  return typeof v === "string" && /universal/i.test(v);
+}
+
+// Remove texto de propaganda dos campos de VISÃO COMPUTACIONAL (descrição física e macro)
+const MARKETING_TERMS_RE =
+  /\b(?:melhor(?:es)?|incr[ií]ve(?:l|is)|perfeit[oa]s?|premium|luxuos[oa]s?|exclusiv[oa]s?|imperd[ií]ve(?:l|is)|promo[cç](?:[aã]o|[oõ]es)|ofertas?|descontos?|compre|garanta|aproveite|frete|gr[aá]tis|garantia|alta\s+qualidade|[oó]tima\s+qualidade|qualidade|top|sucesso|revolucion[aá]ri[oa]s?|lan[cç]amento|novidade|mais\s+vendido|best|amazing|perfect|luxury|buy\s+now|sale|discount|free\s+shipping|top\s+quality|high\s+quality)\b/gi;
+
+function sanitizePhysicalField(text, max = 180) {
+  let s = String(text || "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  s = s
+    .replace(/R\$\s*\d+(?:[.,]\d+)*/gi, "")
+    .replace(/\d+\s*%\s*off\b/gi, "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+    .replace(/[!¡]+/g, "")
+    .replace(MARKETING_TERMS_RE, "")
+    .replace(/\s+,/g, ",")
+    .replace(/,\s*,+/g, ",")
+    .replace(/^\s*[,.;:-]+\s*/, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return s.slice(0, max);
+}
 
 // Conversor Global PT-BR de unidades de medida p/ TTS (evita leituras erradas como "300g" -> "300 raras")
 function expandPtBrUnitsForSpeech(rawText) {
@@ -238,6 +874,528 @@ function sanitizeProductScenePrompt(text, isSecondProductScene = false, isTechHa
     .trim();
 }
 
+// Guarda-roupa: NUNCA terno/gravata/escritório em Cozinha, Fitness, Pet, Automotivo, Brinquedos
+function applyWardrobeGuard(text, niche) {
+  const src = String(text || "");
+  if (!src || !niche?.proibeTerno) return src;
+  const setting = niche.cenarios?.[0] || "a bright natural setting";
+  return src
+    .replace(/\b(?:a\s+|an\s+)?(?:sharp\s+|elegant\s+|tailored\s+|formal\s+|business\s+|three-piece\s+|navy\s+|black\s+|grey\s+|gray\s+)*(?:suit\s+and\s+tie|business\s+suit|three-piece\s+suit|tailored\s+suit|formal\s+suit|suit|tuxedo|blazer|necktie|bow\s+tie)\b/gi, niche.guardaRoupa)
+    .replace(/\b(?:corporate|executive|modern|luxury|minimal)?\s*(?:office\s+desk|office|boardroom|corporate\s+lobby|meeting\s+room|cubicle)\b/gi, ` ${setting}`)
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+// ============================================================================
+// DETECÇÃO RIGOROSA DE NICHO (corrige o bug do "Universal Pro" errado)
+// ============================================================================
+function resolveNicheId(value) {
+  const key = normalizeTxt(value);
+  if (!key) return "";
+  if (NICHE_MATRIX[key]) return key;
+  if (NICHE_ALIASES[key]) return NICHE_ALIASES[key];
+  // Aceita rótulos parciais: "beleza", "eletronicos tech", "bolsas carteiras"
+  for (const n of Object.values(NICHE_MATRIX)) {
+    const label = normalizeTxt(n.nome);
+    if (label.startsWith(key) || key.startsWith(n.id)) return n.id;
+  }
+  return "";
+}
+
+function scoreTextForNiche(text, niche) {
+  if (!text) return 0;
+  let s = 0;
+  for (const kw of niche.keywords || []) {
+    if (kwRegex(kw).test(text)) s += 1 + 0.6 * (countWords(kw) - 1);
+  }
+  for (const kw of niche.contexto || []) {
+    if (kwRegex(kw).test(text)) s += 3;
+  }
+  for (const kw of niche.fracos || []) {
+    if (kwRegex(kw).test(text)) s += 0.5;
+  }
+  return s;
+}
+
+function detectNiche({ nome = "", detalhes = "", macro = "", prompt = "", hint = "" } = {}) {
+  const tNome = normalizeTxt(nome);
+  const tDet = normalizeTxt(detalhes);
+  const tMacro = normalizeTxt(macro);
+  const tPrompt = normalizeTxt(prompt).slice(0, 1200);
+  const hintId = resolveNicheId(hint);
+
+  const scores = [];
+  for (const id of NICHE_TIEBREAK) {
+    if (id === "universal") continue;
+    const niche = NICHE_MATRIX[id];
+    const score =
+      3 * scoreTextForNiche(tNome, niche) +
+      1.5 * scoreTextForNiche(tDet, niche) +
+      1 * scoreTextForNiche(tMacro, niche) +
+      0.4 * scoreTextForNiche(tPrompt, niche) +
+      (hintId === id ? 2 : 0);
+    scores.push({ id, score: r2(score) });
+  }
+  // sort estável preserva a ordem de desempate
+  scores.sort((a, b) => b.score - a.score);
+  const top = scores[0];
+  const second = scores[1];
+
+  if (!top || top.score <= 0) {
+    return { niche: NICHE_MATRIX.universal, fonte: "auto_fallback", confianca: 0, ranking: scores.slice(0, 3) };
+  }
+  const confianca = r2(Math.min(1, (top.score - (second?.score || 0) * 0.5) / Math.max(3, top.score)));
+  return { niche: NICHE_MATRIX[top.id], fonte: "auto", confianca, ranking: scores.slice(0, 3) };
+}
+
+function resolveNicheFromBody(body, promptText = "") {
+  const manual =
+    body?.nicho ?? body?.niche ?? body?.nichoManual ?? body?.nichoSelecionado ?? body?.selectedNiche ?? "";
+  const manualId = resolveNicheId(manual);
+  if (manualId && (manualId !== "universal" || body?.forceUniversal === true)) {
+    return { niche: NICHE_MATRIX[manualId], fonte: "manual", confianca: 1, ranking: [] };
+  }
+
+  // "universal" vindo como categoria padrão do front é IGNORADO (era a causa do bug)
+  const forced = body?.categoriaForcada ?? body?.categoria ?? body?.productCategory ?? "";
+  const forcedId = resolveNicheId(forced);
+  if (forcedId && forcedId !== "universal") {
+    return { niche: NICHE_MATRIX[forcedId], fonte: "categoria_forcada", confianca: 0.95, ranking: [] };
+  }
+
+  return detectNiche({
+    nome: body?.nomeProduto ?? body?.productName ?? body?.produto ?? "",
+    detalhes: body?.detalhesProduto ?? body?.productDetails ?? body?.visualDescription ?? body?.visual_description ?? "",
+    macro: body?.detalheMacro ?? body?.macroDetail ?? body?.macro_detail ?? "",
+    prompt: promptText,
+    hint: body?.nichoSugerido ?? body?.llmNiche ?? body?.suggestedNiche ?? "",
+  });
+}
+
+function nicheSummary(info) {
+  const n = info.niche;
+  return {
+    id: n.id,
+    ordem: n.ordem,
+    nome: n.nome,
+    categoriaLegada: n.legacyCat,
+    fonte: info.fonte,
+    confianca: info.confianca,
+    ranking: info.ranking,
+    estiloPrincipal: n.estilos[0],
+    sequenciaBase: n.estilos,
+    proibeTernoEscritorio: n.proibeTerno,
+  };
+}
+
+// ============================================================================
+// RESOLUÇÃO DE ESTILO POR CORTE (manual do usuário > estilo da cena > automático)
+// ============================================================================
+function normalizeStyleId(v) {
+  const s = String(v || "").trim().toUpperCase();
+  const m = s.match(/^(?:ESTILO\s*)?([A-F])(?:\b|$)/);
+  return m ? m[1] : "";
+}
+
+function resolveManualStyle(body) {
+  return normalizeStyleId(body?.cinematicStyle ?? body?.estiloCinematografico ?? body?.estilo ?? body?.styleId ?? "");
+}
+
+function styleForCut(niche, cutIndex, totalClips, manualStyle) {
+  if (manualStyle) return manualStyle;
+  const idx = Math.max(0, Math.floor(Number(cutIndex) || 0));
+  // Último corte = Vitrine F com dedo/gesto apontando (CTA para a sacolinha)
+  if (totalClips > 1 && idx >= totalClips - 1) return "F";
+  return niche.estilos[idx % niche.estilos.length];
+}
+
+function fVariantForCut(cutIndex, totalClips) {
+  const idx = Math.max(0, Math.floor(Number(cutIndex) || 0));
+  if (totalClips > 1 && idx >= totalClips - 1) return "gesture";
+  return ["hero_front", "three_quarter", "macro"][idx % 3];
+}
+
+function resolveSceneStyle(body, niche, role, { isHuman, totalClips }) {
+  const manual = resolveManualStyle(body) || normalizeStyleId(body?.sceneStyle);
+  if (manual) return manual;
+  const rawIdx = body?.sceneIndex ?? body?.cutIndex ?? body?.clipIndex;
+  const idx = Number(rawIdx);
+  if (isHuman) return niche.maosPrioritarias ? "E" : "H";
+  if (rawIdx !== undefined && rawIdx !== null && Number.isFinite(idx)) return styleForCut(niche, idx, totalClips, "");
+  if (/kinetic_2|showcase/.test(role)) return niche.estilos[1] || niche.estilos[0];
+  return niche.estilos[0];
+}
+
+function resolveClipStyle(body, niche, cutIndex, totalClips, ctx) {
+  const explicit = resolveManualStyle(body) || normalizeStyleId(body?.sceneStyle);
+  if (explicit) return { styleId: explicit, explicit: true };
+  if (ctx.isHuman) return { styleId: niche.maosPrioritarias ? "E" : "H", explicit: false };
+  let styleId = styleForCut(niche, cutIndex, totalClips, "");
+  // D/E exigem caixa/mãos na foto-base: sem confirmação da cena, usa estilo seguro (sem alucinação)
+  if (styleId === "D" || styleId === "E") {
+    styleId = niche.estilos.find((s) => s !== "D" && s !== "E") || "F";
+  }
+  return { styleId, explicit: false };
+}
+
+function resolveMacroDetail(body, niche) {
+  const raw = body?.detalheMacro ?? body?.macroDetail ?? body?.macro_detail ?? "";
+  const clean = sanitizePhysicalField(raw, 90);
+  return clean || niche.macroEn;
+}
+
+// ============================================================================
+// RECEITAS VISUAIS DOS 6 ESTILOS (FOTO-BASE)
+// ============================================================================
+function styleSceneRecipe(styleId, niche, macroText, scenario) {
+  switch (styleId) {
+    case "A":
+      return `EPIC STUDIO & ELEMENTS: dark premium studio, the product on a dark carbon-fiber or dark volcanic rock pedestal (or floating just above it), surrounded by dramatic physical elements: ${niche.efeitos}; strong rim light carving the silhouette, deep shadows, high cinematic contrast, 3/4 hero angle.`;
+    case "B":
+      return `LIQUID SPIRAL & BOTANICAL: top-front view, a crystal-clear water vortex spiraling around the base, fresh water droplets beading on the product and its cap, ${niche.botanicos || "fresh green leaves and soft petals"} floating in the air, a fine spray mist with golden and soft rainbow glints, bright clean high-key light.`;
+    case "C":
+      return `MATERIAL RESISTANCE PROOF: the product on a dark matte surface, fresh water droplets and light rain running down its surface, a folded black microfiber cloth beside it, hard side light revealing the real material texture of ${macroText}.`;
+    case "D":
+      return `PREMIUM UNBOXING (VERTICAL 9:16): two well-groomed hands opening a premium matte black gift box (or a stock lot box on a clean warehouse shelf), protective tissue folded back, the exact product from Reference Image 1 rising from the box toward the camera, cinematic warm key light with soft haze, ${scenario} softly blurred behind.`;
+    case "E":
+      return `POV REAL USE, HANDS/WRIST ONLY (VERTICAL 9:16): first-person point of view, only hands and wrist in the foreground holding and using the exact product from the reference image (${niche.maos}), set in ${niche.ambienteMaos}; no face, no full body, natural skin with five fingers per hand.`;
+    case "F":
+    default:
+      return `MULTI-ANGLE SHOWCASE: heroic low frontal angle, the product perfectly centered with crisp edge highlights, ${scenario} softly blurred in the background, clean empty space at the bottom of the frame.`;
+  }
+}
+
+function buildMacroTail(styleId, macroText) {
+  const touch =
+    styleId === "A" ? "with tiny golden sparks glinting" :
+    styleId === "B" ? "covered in fresh crystal droplets" :
+    styleId === "C" ? "with water beads sliding across the material" :
+    "with crisp micro texture and shallow depth of field";
+  return `SUPER MACRO 100mm FOCUS POINT: extreme close-up filling the frame on ${macroText}, ${touch}.`;
+}
+
+function buildStyledProductScene({ styleId, niche, cleaned, isTech, macroText, scenario, keepCleanPrompt }) {
+  const recipe = styleSceneRecipe(styleId, niche, macroText, scenario);
+  const base = cleaned || "Ultra-realistic 9:16 vertical commercial photograph of the exact product from Reference Image 1.";
+  if (styleId === "D" || styleId === "E") {
+    return `${recipe} ${base} ${PRODUCT_SCENE_CENTERPIECE_LOCK}`;
+  }
+  const surface = STYLE_SURFACES[styleId] || STYLE_SURFACES.F;
+  const prefix = keepCleanPrompt ? "" : isTech ? buildTechSoloPrefix(surface) : buildProductSoloPrefix(surface);
+  return `${prefix} ${recipe} ${base} ${PRODUCT_SCENE_CENTERPIECE_LOCK}`.replace(/\s{2,}/g, " ").trim();
+}
+
+function buildPovHandsScenePrompt(niche) {
+  return `${styleSceneRecipe("E", niche, niche.macroEn, niche.cenarios[0])} FIDELITY LOCK: the product keeps the exact shape, colors and original label from the reference image; hands anatomically correct, sharp focus on the product.`;
+}
+
+// ============================================================================
+// RECEITAS DE MOVIMENTO DOS 6 ESTILOS (CLIPE LTX — movimento contínuo)
+// ============================================================================
+function styleMotionRecipe(styleId, niche, macroText, fVariant) {
+  switch (styleId) {
+    case "A":
+      return `${cap(niche.efeitos)} move continuously through the air around the product. The camera performs a slow 3/4 orbital arc around the product, then pushes in tight toward ${macroText} for an extreme macro view.`;
+    case "B":
+      return `A crystal-clear water vortex spins continuously in a spiral around the base, droplets slide slowly down the surface, ${niche.botanicos || "fresh petals and leaves"} drift and turn in slow motion and a fine spray mist sparkles with golden glints, while the camera slowly descends from a top view to a frontal view.`;
+    case "C":
+      return `Water droplets keep running down the product surface, then a hand wipes it dry with a black microfiber cloth in one smooth stroke${niche.flex ? ` ${niche.flex}` : ""}. The camera makes a slow push-in on the texture of ${macroText}.`;
+    case "D":
+      return "Two hands lift the lid of the premium box, fold back the protective tissue and bring the exact product forward toward the camera under cinematic light; the camera pulls back slightly to follow the reveal.";
+    case "E":
+      return `First-person POV, only the hands are visible: they perform three quick natural gestures, ${niche.maos}. The camera follows the hands with a smooth handheld glide.`;
+    case "F":
+    default: {
+      const variants = {
+        hero_front: "Heroic frontal shot: the camera makes a slow low-angle push-in toward the product while crisp highlights sweep across its front.",
+        three_quarter: "The camera glides in a smooth arc to a lateral 3/4 angle, revealing the side profile with strong background parallax.",
+        macro: `Super macro 100mm: the camera slides slowly across ${macroText} with a shallow depth of field and a moving focus plane.`,
+        gesture: "A single index finger enters the frame from below and points at the product, then taps it gently while the camera makes a slow push-in, leaving clear empty space at the bottom of the frame.",
+      };
+      return variants[fVariant] || variants.hero_front;
+    }
+  }
+}
+
+// ============================================================================
+// ROTEIRO PT-BR POR NICHO + TIMELINE DE RETENÇÃO (gancho -> prova -> CTA)
+// ============================================================================
+function buildNicheScript(niche, totalSeconds, seed) {
+  const budget = Math.round(totalSeconds * WORDS_PER_SECOND_PTBR);
+  const hook = pickBySeed(niche.roteiro.hooks, seed);
+  const cta = pickBySeed(UNIVERSAL_CTAS, seed, 1);
+  const lines = [{ tipo: "gancho", texto: hook }];
+  let used = countWords(hook) + countWords(cta);
+
+  const provas = rotateBySeed(niche.roteiro.provas, seed);
+  const pool = [
+    ...provas.map((t) => ({ tipo: "prova", texto: t })),
+    ...(totalSeconds >= 20 ? rotateBySeed(UNIVERSAL_BRIDGES, seed).map((t) => ({ tipo: "ponte", texto: t })) : []),
+  ];
+  for (const item of pool) {
+    const w = countWords(item.texto);
+    if (used + w > budget + 2) continue;
+    lines.push(item);
+    used += w;
+  }
+  if (!lines.some((l) => l.tipo === "prova")) lines.push({ tipo: "prova", texto: provas[0] });
+  lines.push({ tipo: "cta", texto: cta });
+
+  const texto = lines.map((l) => l.texto).join(" ").slice(0, 800);
+  const palavras = countWords(texto);
+  const velocidadeSugerida = r2(Math.min(1.3, Math.max(1.0, (palavras / Math.max(1, totalSeconds)) / 2.3)));
+
+  return { lines, texto, palavras, duracaoAlvo: totalSeconds, velocidadeSugerida };
+}
+
+function buildRetentionTimeline({ totalSeconds, plan, script, niche, manualStyle }) {
+  const segCount = Math.max(3, Math.round(totalSeconds / TARGET_SEGMENT_SECONDS));
+  const segDur = totalSeconds / segCount; // 10s=4x2,5 | 15s=6x2,5 | 20s=8x2,5 | 30s=12x2,5
+  const clips = Math.max(1, plan.clipsNeeded);
+  const clipSec = plan.clipSeconds || 5;
+
+  const segmentos = [];
+  const whooshes = [];
+  for (let i = 0; i < segCount; i++) {
+    const start = i * segDur;
+    const end = start + segDur;
+    const clipIndex = Math.min(clips - 1, Math.floor(start / clipSec + 1e-6));
+    let clipIn = start - clipIndex * clipSec;
+    if (clipIn + segDur > clipSec) clipIn = Math.max(0, clipSec - segDur);
+    const isLast = i === segCount - 1;
+    segmentos.push({
+      index: i,
+      start: r2(start),
+      end: r2(end),
+      clipIndex,
+      clipIn: r2(clipIn),
+      clipOut: r2(clipIn + segDur),
+      estilo: styleForCut(niche, clipIndex, clips, manualStyle),
+      shot: isLast ? "gesture_point" : SHOT_ROTATION[i % SHOT_ROTATION.length],
+      punchIn: i % 2 === 0 ? 1.0 : 1.12, // corte seco por zoom digital entre metades do mesmo clipe
+      motion: "continuous",
+    });
+    if (i > 0) whooshes.push({ at: r2(Math.max(0, start - 0.1)), sfx: "whoosh", segmento: i });
+  }
+
+  // Falas: gancho travado nos 2s iniciais, resto proporcional às palavras
+  const lines = script.lines;
+  const hookWords = countWords(lines[0].texto);
+  const totalWords = lines.reduce((a, l) => a + countWords(l.texto), 0) || 1;
+  const hookDur = Math.min(2.4, Math.max(1.4, (hookWords / totalWords) * totalSeconds));
+  const restWords = Math.max(1, totalWords - hookWords);
+  const restDur = Math.max(1, totalSeconds - hookDur);
+
+  const falas = [];
+  const legendas = [];
+  let t = 0;
+  lines.forEach((l, i) => {
+    const w = countWords(l.texto);
+    const dur = i === 0 ? hookDur : (w / restWords) * restDur;
+    const start = t;
+    const end = Math.min(totalSeconds, t + dur);
+    falas.push({ tipo: l.tipo, texto: l.texto, start: r2(start), end: r2(end) });
+    const words = l.texto.split(/\s+/).filter(Boolean);
+    const chunks = [];
+    for (let k = 0; k < words.length; k += 3) chunks.push(words.slice(k, k + 3).join(" "));
+    let ct = start;
+    for (const c of chunks) {
+      const cd = (countWords(c) / Math.max(1, w)) * (end - start);
+      legendas.push({ start: r2(ct), end: r2(ct + cd), texto: c, destaque: l.tipo === "gancho" || l.tipo === "cta" });
+      ct += cd;
+    }
+    t = end;
+  });
+
+  const ctaFala = falas[falas.length - 1];
+  return {
+    totalSeconds,
+    segmentDuration: r2(segDur),
+    segmentos,
+    whooshes,
+    falas,
+    legendas,
+    overlays: [
+      { tipo: "seta_sacolinha", start: r2(Math.max(0, (ctaFala?.start ?? totalSeconds - 3))), end: totalSeconds, posicao: "bottom_left", texto: "TOQUE NA SACOLINHA 👇" },
+    ],
+    syncMode: "whisper_word_level",
+    escalonarPelaDuracaoRealDoAudio: true,
+  };
+}
+
+function resolveVoiceForNiche(body, niche) {
+  const manualGender = String(body?.gender || "").toLowerCase();
+  const manualVoice = String(body?.voiceId || body?.voice || "").trim();
+  const gender = manualGender === "female" || manualGender === "male" ? manualGender : niche.voz.gender;
+  return {
+    gender,
+    voiceId: manualVoice || (gender === niche.voz.gender ? niche.voz.voiceKey : gender === "female" ? "f25_mm_vibrante" : "m25_mm_grave"),
+    minimax: gender === niche.voz.gender ? niche.voz.minimax : gender === "female" ? "Lively_Girl" : "Deep_Voice_Man",
+    eleven: gender === niche.voz.gender ? niche.voz.eleven : gender === "female" ? "Aria" : "Roger",
+    manual: Boolean(manualGender || manualVoice),
+  };
+}
+
+function buildNexoraDirection(body, nicheInfo, env, variant = 0) {
+  const niche = nicheInfo.niche;
+  const totalSeconds = resolveTotalVideoSeconds(body);
+  const table = getClipCostTable(env);
+  const plan = chooseBudgetClipPlan(resolveAllowedClipModel(body), 5, totalSeconds, table);
+  const manualStyle = resolveManualStyle(body);
+  const productName = String(body?.nomeProduto || body?.productName || "");
+  const seed = stableSeed(`${productName}|${body?.videoId || body?.projectId || ""}|${variant}|${body?.variacao ?? ""}`);
+
+  const script = buildNicheScript(niche, totalSeconds, seed);
+  const timeline = buildRetentionTimeline({ totalSeconds, plan, script, niche, manualStyle });
+  const trilhaManual = Boolean(body?.trilhaPreferida || body?.soundtrackStyle || body?.estiloTrilha);
+
+  return {
+    nicho: nicheSummary(nicheInfo),
+    estiloPrincipal: manualStyle || niche.estilos[0],
+    estiloManual: Boolean(manualStyle),
+    sequenciaEstilos: Array.from({ length: plan.clipsNeeded }, (_, i) => {
+      const estilo = styleForCut(niche, i, plan.clipsNeeded, manualStyle);
+      return { clipIndex: i, estilo, nome: CINEMATIC_STYLES[estilo]?.nome, variacaoF: estilo === "F" ? fVariantForCut(i, plan.clipsNeeded) : null };
+    }),
+    cenario: pickBySeed(niche.cenarios, seed),
+    trilha: { estilo: niche.trilha.estilo, lyriaPrompt: niche.trilha.lyria, manual: trilhaManual },
+    voz: resolveVoiceForNiche(body, niche),
+    detalheMacro: resolveMacroDetail(body, niche),
+    roteiro: script,
+    timeline,
+    negativePrompt: NEGATIVE_PROMPT_TIKTOK_SHOP,
+    orcamento: {
+      model: plan.model,
+      clips: plan.clipsNeeded,
+      estClipsUsd: plan.totalClipsUsd,
+      estVideoUsd: r2(plan.totalClipsUsd + NON_CLIP_RESERVE_USD),
+      estVideoBrl: r2((plan.totalClipsUsd + NON_CLIP_RESERVE_USD) * USD_TO_BRL),
+      tetoBrl: r2(VIDEO_BUDGET_USD * USD_TO_BRL),
+      dentroDoTeto: !plan.overBudget,
+    },
+  };
+}
+
+// Integra a detecção NEXORA ao banco de prompts/trilhas sem quebrar a API do banco
+function applyNicheToSelection(opcoes, niche) {
+  const forcedId = resolveNicheId(opcoes.categoriaForcada);
+  const keepForced = forcedId && forcedId !== "universal";
+  return {
+    ...opcoes,
+    categoriaForcada: keepForced ? opcoes.categoriaForcada : niche.id !== "universal" ? niche.legacyCat : null,
+  };
+}
+
+function safeCall(fn, primary, fallback) {
+  try {
+    return fn(primary);
+  } catch (_) {
+    return fn(fallback);
+  }
+}
+
+function fixSelecaoNiche(selecao, nicheInfo) {
+  if (!selecao || typeof selecao !== "object") return selecao;
+  const niche = nicheInfo.niche;
+  const out = { ...selecao, nichoNexora: nicheSummary(nicheInfo) };
+  if (niche.id !== "universal" && (!selecao.categoriaDetectada || looksUniversal(selecao.categoriaDetectada))) {
+    out.categoriaOriginalBanco = selecao.categoriaDetectada ?? null;
+    out.categoriaDetectada = niche.legacyCat;
+  }
+  return out;
+}
+
+function selectTrackForNiche(opcoesBase, niche) {
+  const opcoes = applyNicheToSelection(opcoesBase, niche);
+  const build = (o) => ({
+    nomeProduto: o.nomeProduto,
+    detalhesProduto: o.detalhesProduto,
+    categoriaForcada: o.categoriaForcada,
+    modeloId: o.modeloPreferido && Number(o.modeloPreferido) >= 1 ? Number(o.modeloPreferido) : null,
+    trilhaPreferida: o.trilhaPreferida,
+    arquivosJaUsados: o.arquivosTrilhaJaUsados,
+  });
+  let selecao = null;
+  try {
+    selecao = safeCall(selecionarMelhorTrilha, build(opcoes), build(opcoesBase));
+  } catch (_) {
+    selecao = null;
+  }
+  if (!selecao || typeof selecao !== "object") {
+    selecao = { lyriaPrompt: niche.trilha.lyria, lyriaNegativePrompt: "vocals, lyrics, speech, low quality, distortion, noise", arquivoMp3: "" };
+  }
+  return {
+    ...selecao,
+    nichoNexora: { id: niche.id, nome: niche.nome, estiloTrilha: niche.trilha.estilo },
+    lyriaPromptNicho: niche.trilha.lyria,
+  };
+}
+
+// ============================================================================
+// VISÃO COMPUTACIONAL: parse e sanitização do JSON do describe_product
+// ============================================================================
+function parseVisionJson(text) {
+  const s = String(text || "").replace(/```(?:json)?/gi, "").trim();
+  const m = s.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const o = JSON.parse(m[0]);
+    return o && typeof o === "object" && !Array.isArray(o) ? o : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function normalizeVisionResult(obj) {
+  const name = cleanInlineText(obj.product_name || obj.nome || obj.name || "", 70);
+  const visual = sanitizePhysicalField(obj.visual_description || obj.descricao_visual || "", 180);
+  let macro = sanitizePhysicalField(obj.macro_detail || obj.detalhe_macro || "", 90);
+  const info = detectNiche({ nome: name, detalhes: visual, macro, hint: obj.niche || obj.nicho || "" });
+  if (!macro) macro = info.niche.macroPadrao;
+  return {
+    product_name: name,
+    visual_description: visual,
+    macro_detail: macro,
+    niche: info.niche.id,
+    niche_label: info.niche.nome,
+    niche_confidence: info.confianca,
+    legacy_category: info.niche.legacyCat,
+    recommended_style: info.niche.estilos[0],
+    recommended_voice_gender: info.niche.voz.gender,
+    recommended_soundtrack: info.niche.trilha.estilo,
+  };
+}
+
+function buildCompletedPayload(resJson) {
+  const media = extractMediaUrls(resJson);
+  const rawText = extractTextOutput(resJson);
+  let textOutput = rawText;
+  let productDescription = null;
+  const parsed = parseVisionJson(rawText);
+  if (parsed && (parsed.visual_description || parsed.macro_detail || parsed.product_name)) {
+    productDescription = normalizeVisionResult(parsed);
+    textOutput = JSON.stringify(productDescription);
+  }
+  return {
+    status: "COMPLETED",
+    result: resJson,
+    imageUrl: media.imageUrl,
+    image_url: media.imageUrl,
+    videoUrl: media.videoUrl,
+    video_url: media.videoUrl,
+    audioUrl: media.audioUrl,
+    audio_url: media.audioUrl,
+    textOutput,
+    ...(productDescription ? { productDescription, textOutputRaw: rawText } : {}),
+    chunks: resJson?.chunks || null,
+    customVoiceId: resJson?.custom_voice_id || resJson?.voice_id || null,
+    url: media.url,
+  };
+}
+
+// ============================================================================
+// NORMALIZAÇÃO DE MÍDIA / FAL
+// ============================================================================
 function normalizeSingleImage(item, fallbackMime = "image/jpeg") {
   if (!item) return "";
   if (typeof item === "string") {
@@ -594,7 +1752,7 @@ async function resolveClipSourceImage(body, falKey, fallbackImageUrl) {
 }
 
 // ============================================================================
-// CONSTRUÇÃO DE PROMPT DE CLIPE (curto, sem contradições, com movimento explícito)
+// CONSTRUÇÃO DE PROMPT DE CLIPE (estilo do nicho + movimento contínuo + blindagem)
 // ============================================================================
 function cleanInlineText(text, max = 120) {
   return String(text || "")
@@ -617,62 +1775,81 @@ function sanitizeCustomMotion(text) {
   return s.slice(0, 260);
 }
 
-function detectClipContext(body, promptText) {
+function detectClipContext(body, promptText, niche) {
   const role = String(body?.sceneRole || "").toLowerCase();
   const cat = String(body?.productCategory || body?.categoriaForcada || body?.categoria || "").toLowerCase();
   const txt = `${body?.nomeProduto || ""} ${body?.productName || ""} ${body?.motionPrompt || ""} ${promptText || ""}`;
+  const nid = niche?.id || "universal";
 
-  const isWatch =
-    cat === "watch" ||
-    role === "person_watch_check" ||
-    /\b(watch|relogio|relógio|cronografo|cronógrafo|smartwatch)\b/i.test(txt);
+  const isWatch = nid === "relogios" || cat === "watch" || role === "person_watch_check";
   const isWatchWear = role === "person_watch_check" || role === "person_reaction";
   const isPersonAfter = !isWatchWear && role === "person_action_2";
   const isPersonAction = !isWatchWear && !isPersonAfter && role.startsWith("person_action");
   const isHuman = isWatchWear || isPersonAfter || isPersonAction;
 
-  const isSupplement =
-    !isWatch &&
-    (cat === "supplement" ||
-      /\b(whey|creatina|creatine|suplemento|supplement|pre.?treino|pre.?workout|glutamina|bcaa|termogenico|hipercalorico|albumina)\b/i.test(txt));
-  const isBeauty =
-    !isSupplement &&
-    (cat === "beauty" ||
-      cat === "perfume" ||
-      /\b(serum|sérum|creme|hidratante|protetor|skincare|beauty|perfume|parfum|fragrancia|fragrância)\b/i.test(txt));
+  const isSupplement = !isWatch && (nid === "suplementos" || cat === "supplement");
+  const isBeauty = !isSupplement && !isWatch && (nid === "beleza" || nid === "perfumaria" || cat === "beauty" || cat === "perfume");
   const isAudio =
-    !isWatch &&
-    !isBeauty &&
-    !isSupplement &&
+    !isWatch && !isBeauty && !isSupplement &&
     (cat === "audio" ||
-      /\b(fone|fones|earbud|earbuds|earhook|earphone|earphones|airpod|airpods|headphone|headphones|tws)\b/i.test(txt));
-  const isTech =
-    !isWatch &&
-    !isBeauty &&
-    !isSupplement &&
-    (isAudio ||
-      cat === "tech" ||
-      cat === "vr" ||
-      /\b(mouse|teclado|carregador|powerbank|camera|câmera|microfone|caixa de som|speaker|gadget|eletronico|eletrônico|drone|console|headset|vr)\b/i.test(txt));
+      (nid === "eletronicos" && /\b(fone|fones|earbud|earbuds|earhook|earphone|earphones|airpod|airpods|headphone|headphones|tws)\b/i.test(txt)));
+  const isTech = !isWatch && !isBeauty && !isSupplement && (isAudio || nid === "eletronicos" || cat === "tech" || cat === "vr");
   const isBottle =
-    !isWatch &&
-    !isTech &&
-    (isBeauty ||
-      isSupplement ||
+    !isWatch && !isTech &&
+    (isBeauty || isSupplement ||
       /\b(vitamina|colageno|colágeno|pote|frasco|garrafa|bottle|jar|shampoo|lata|tubo|bisnaga)\b/i.test(txt));
 
-  return { role, cat, isWatch, isWatchWear, isPersonAfter, isPersonAction, isHuman, isSupplement, isBeauty, isAudio, isTech, isBottle };
+  return { role, cat, nid, isWatch, isWatchWear, isPersonAfter, isPersonAction, isHuman, isSupplement, isBeauty, isAudio, isTech, isBottle };
 }
 
-function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
+function buildClipNegative(ctx, body, niche, styleId) {
+  const parts = [NEGATIVE_PROMPT_TIKTOK_SHOP, CLIP_NEG_BASE, ctx.isHuman || styleId === "E" ? CLIP_NEG_HUMAN : CLIP_NEG_PRODUCT];
+  if (niche.proibeTerno) parts.push("business suit, necktie, blazer, office, boardroom");
+  if (styleId === "E") parts.push("visible face, full body, selfie");
+  if (typeof NEGATIVE_PROMPT_PADRAO === "string" && NEGATIVE_PROMPT_PADRAO.trim()) parts.push(NEGATIVE_PROMPT_PADRAO.slice(0, 300));
+  const customNeg = String(body?.negativePrompt || "").trim();
+  if (customNeg && customNeg.length <= 300) parts.push(customNeg);
+
+  // Deduplica mantendo a blindagem TikTok Shop SEMPRE em primeiro (nunca truncada)
+  const seen = new Set();
+  const terms = [];
+  for (const p of parts) {
+    for (const term of String(p).split(",")) {
+      const t = term.trim();
+      const k = t.toLowerCase();
+      if (t && !seen.has(k)) {
+        seen.add(k);
+        terms.push(t);
+      }
+    }
+  }
+  let out = "";
+  for (const t of terms) {
+    const next = out ? `${out}, ${t}` : t;
+    if (next.length > 1200) break;
+    out = next;
+  }
+  return out;
+}
+
+function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation, direction) {
+  const { niche, styleId, fVariant, macroText } = direction;
   const productName = cleanInlineText(body?.nomeProduto || body?.productName || "", 80) || "the product";
-  const productDesc = cleanInlineText(body?.detalhesProduto || body?.productDetails || body?.visualDescription || "", 140);
+  const productDesc = cleanInlineText(
+    sanitizePhysicalField(body?.detalhesProduto || body?.productDetails || body?.visualDescription || "", 160),
+    140
+  );
   const customMotion = sanitizeCustomMotion(body?.motionPrompt || body?.prompt || "");
   const idx = Math.max(0, Math.floor(cutIndex));
 
   const parts = [];
 
-  if (ctx.isHuman) {
+  if (styleId === "E") {
+    // POV — apenas mãos/pulso no ambiente exato do nicho
+    parts.push(`Premium vertical TikTok Shop commercial, first-person POV in ${niche.ambienteMaos}, featuring the exact ${productName} from the first frame.`);
+    parts.push(styleMotionRecipe("E", niche, macroText, fVariant));
+    parts.push("Only hands and wrist are visible, natural skin, five fingers per hand, the product keeps its exact shape, colors and label.");
+  } else if (ctx.isHuman) {
     let action;
     if (ctx.isWatchWear) {
       action =
@@ -700,18 +1877,21 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
     parts.push("Natural body movement, realistic blinking and breathing, soft even lighting, background softly out of focus.");
   } else {
     parts.push(
-      `Premium vertical commercial video of ${productName}${productDesc ? ` (${productDesc})` : ""}, the exact same product shown in the first frame, centered in frame.`
+      `Premium vertical TikTok Shop commercial of ${productName}${productDesc ? ` (${productDesc})` : ""}, the exact same product shown in the first frame, centered in frame.`
     );
+    parts.push(styleMotionRecipe(styleId, niche, macroText, fVariant));
     if (ctx.isWatch) {
-      parts.push("The watch stays rigid on its display stand; bright light glints travel across the polished case and metal bracelet while warm bokeh lights shimmer in the background.");
+      parts.push("The watch stays rigid; bright light glints travel across the polished case and bracelet.");
     } else if (ctx.isTech) {
-      parts.push("The device stays completely rigid with its exact casing shape and colors; bright specular highlights glide along its edges while thin haze drifts slowly behind it.");
+      parts.push("The device stays completely rigid with its exact casing shape and colors; specular highlights glide along its edges.");
     } else if (ctx.isBottle) {
-      parts.push("The product stands upright and completely rigid; its cap, proportions and front label never change. Soft light reflections slide slowly across its surface, fine mist and dust particles float through the air, and the background bokeh drifts gently.");
+      parts.push("The product stands upright and rigid; its cap, proportions and front label never change.");
     } else {
-      parts.push("The product stays completely rigid with its exact shape, colors and details; soft light reflections move slowly across its surface while atmospheric particles drift in the background.");
+      parts.push("The product stays completely rigid with its exact shape, colors and details.");
     }
-    parts.push(CAMERA_MOVES_PRODUCT[idx % CAMERA_MOVES_PRODUCT.length]);
+    if (styleId !== "A" && styleId !== "F" && styleId !== "B") {
+      parts.push(CAMERA_MOVES_PRODUCT[idx % CAMERA_MOVES_PRODUCT.length]);
+    }
   }
 
   if (customMotion) parts.push(`Motion detail: ${customMotion}.`);
@@ -720,14 +1900,10 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
     parts.push("This shot continues seamlessly from the first frame: same lighting, same colors, same composition and the same product with identical shape, label and colors.");
   }
 
-  parts.push("Photorealistic, smooth continuous motion, sharp focus, single continuous shot.");
+  parts.push("Constant continuous motion from the first to the last frame, never pausing. Photorealistic, sharp focus, single continuous shot.");
 
-  const prompt = parts.join(" ").replace(/\s{2,}/g, " ").trim().slice(0, 950);
-
-  let negative = `${CLIP_NEG_BASE}, ${ctx.isHuman ? CLIP_NEG_HUMAN : CLIP_NEG_PRODUCT}`;
-  const customNeg = String(body?.negativePrompt || "").trim();
-  if (customNeg && customNeg.length <= 300) negative = `${negative}, ${customNeg}`;
-  negative = negative.slice(0, 700);
+  const prompt = applyWardrobeGuard(parts.join(" "), niche).replace(/\s{2,}/g, " ").trim().slice(0, 1100);
+  const negative = buildClipNegative(ctx, body, niche, styleId);
 
   return { prompt, negative };
 }
@@ -770,8 +1946,10 @@ function budgetSummary(env) {
     perDuration[`${d}s`] = {
       model: plan.model,
       clips: plan.clipsNeeded,
+      cortesDeRetencao: Math.max(3, Math.round(d / TARGET_SEGMENT_SECONDS)),
       estClipsUsd: plan.totalClipsUsd,
       estClipsBrl: Math.round(plan.totalClipsUsd * USD_TO_BRL * 100) / 100,
+      estVideoBrl: Math.round((plan.totalClipsUsd + NON_CLIP_RESERVE_USD) * USD_TO_BRL * 100) / 100,
     };
   }
   return {
@@ -779,6 +1957,26 @@ function budgetSummary(env) {
     videoBudgetBrl: Math.round(VIDEO_BUDGET_USD * USD_TO_BRL * 100) / 100,
     clipBudgetUsd: CLIP_BUDGET_USD,
     perDuration,
+  };
+}
+
+function nexoraCatalog() {
+  return {
+    nexoraNichos: Object.values(NICHE_MATRIX)
+      .sort((a, b) => a.ordem - b.ordem)
+      .map((n) => ({
+        id: n.id,
+        ordem: n.ordem,
+        nome: n.nome,
+        categoriaLegada: n.legacyCat,
+        estiloPrincipal: n.estilos[0],
+        sequenciaEstilos: n.estilos,
+        trilha: n.trilha.estilo,
+        vozGenero: n.voz.gender,
+        vozId: n.voz.voiceKey,
+      })),
+    nexoraEstilos: CINEMATIC_STYLE_IDS.map((id) => CINEMATIC_STYLES[id]),
+    negativePromptTikTokShop: NEGATIVE_PROMPT_TIKTOK_SHOP,
   };
 }
 
@@ -815,6 +2013,7 @@ export async function onRequestGet(context) {
       clipModels: Object.keys(CLIP_MODEL_TIERS),
       clipBudget: budgetSummary(context.env),
       ...listarOpcoesInterface(),
+      ...nexoraCatalog(),
     });
   }
 
@@ -877,12 +2076,13 @@ function resolveAllowedSceneModel(body, hasInputImage) {
   return hasInputImage ? DEFAULT_SCENE_MODEL_EDIT : DEFAULT_SCENE_MODEL_T2I;
 }
 
-// Qualquer pedido legado (veo, kling, sora, seedance...) cai no motor econômico padrão
+// Qualquer pedido legado (veo, kling, sora, seedance, wan 1.3b...) cai no motor econômico LTX
 function resolveAllowedClipModel(body) {
   const cleaned = resolveModelCandidate(body).toLowerCase();
   if (Object.prototype.hasOwnProperty.call(CLIP_MODEL_TIERS, cleaned)) return cleaned;
   if (["wan_i2v", "wan-i2v", "wan14b", "wan_14b", "wan-14b"].includes(cleaned)) return CLIP_MODEL_WAN_I2V;
-  if (["ltx", "ltx-video", "ltx_video", "ltxv"].includes(cleaned)) return CLIP_MODEL_LTX_091;
+  if (["ltx091", "ltx-0.9.1", "ltx_091"].includes(cleaned)) return CLIP_MODEL_LTX_091;
+  if (["ltx", "ltx-video", "ltx_video", "ltxv", "wan13b", "wan_13b", "wan-1.3b", "wan"].includes(cleaned)) return CLIP_MODEL_LTX_BASE;
   return DEFAULT_CLIP_MODEL;
 }
 
@@ -890,12 +2090,16 @@ function extractProductSelectionParams(body, fallbackDuration = 6) {
   const nomeProduto = String(
     body?.nomeProduto ?? body?.productName ?? body?.produto ?? ""
   ).trim();
-  const detalhesProduto = String(
-    body?.detalhesProduto ?? body?.productDetails ?? body?.visualDescription ?? body?.visual_description ?? ""
-  ).trim();
-  const detalheMacro = String(
-    body?.detalheMacro ?? body?.macroDetail ?? body?.macro_detail ?? ""
-  ).trim();
+  // Visão computacional: SOMENTE formato/cor/material/peças (sem texto de propaganda)
+  const detalhesProduto = sanitizePhysicalField(
+    body?.detalhesProduto ?? body?.productDetails ?? body?.visualDescription ?? body?.visual_description ?? "",
+    200
+  );
+  // Super Macro 100mm: SOMENTE o ponto físico de close extremo
+  const detalheMacro = sanitizePhysicalField(
+    body?.detalheMacro ?? body?.macroDetail ?? body?.macro_detail ?? "",
+    90
+  );
   const modeloPreferido =
     body?.modeloPreferido ?? body?.conversionModel ?? body?.modeloConversao ?? null;
   const trilhaPreferida =
@@ -1087,26 +2291,35 @@ export async function onRequestPost(context) {
         clipModels: Object.keys(CLIP_MODEL_TIERS),
         clipBudget: budgetSummary(env),
         ...listarOpcoesInterface(),
+        ...nexoraCatalog(),
       });
     }
 
     if (action === "select_prompt") {
-      const opcoes = extractProductSelectionParams(body, 6);
+      const opcoesBase = extractProductSelectionParams(body, 6);
+      const nicheInfo = resolveNicheFromBody(body, "");
+      const opcoes = applyNicheToSelection(opcoesBase, nicheInfo.niche);
       const quantidade = Math.min(10, Math.max(1, Number(body?.quantidade || 1)));
       if (quantidade > 1) {
-        const pacote = gerarPacoteMultiContas(opcoes, quantidade);
+        const pacoteRaw = safeCall((o) => gerarPacoteMultiContas(o, quantidade), opcoes, opcoesBase) || [];
+        const pacote = (Array.isArray(pacoteRaw) ? pacoteRaw : []).map((item, i) => ({
+          ...fixSelecaoNiche(item, nicheInfo),
+          nexora: buildNexoraDirection(body, nicheInfo, env, i),
+        }));
         return jsonResponse({
           ok: true,
           defaultClipModel: DEFAULT_CLIP_MODEL,
           pacote,
           selecao: pacote[0],
+          nexora: pacote[0]?.nexora || buildNexoraDirection(body, nicheInfo, env, 0),
         });
       }
-      const selecao = selecionarMelhorPrompt(opcoes);
+      const selecao = fixSelecaoNiche(safeCall(selecionarMelhorPrompt, opcoes, opcoesBase), nicheInfo);
       return jsonResponse({
         ok: true,
         defaultClipModel: DEFAULT_CLIP_MODEL,
         selecao,
+        nexora: buildNexoraDirection(body, nicheInfo, env, 0),
       });
     }
 
@@ -1130,21 +2343,7 @@ export async function onRequestPost(context) {
 
     if (action === "poll") {
       if (body.result && typeof body.result === "object") {
-        const media = extractMediaUrls(body.result);
-        return jsonResponse({
-          status: "COMPLETED",
-          result: body.result,
-          imageUrl: media.imageUrl,
-          image_url: media.imageUrl,
-          videoUrl: media.videoUrl,
-          video_url: media.videoUrl,
-          audioUrl: media.audioUrl,
-          audio_url: media.audioUrl,
-          textOutput: extractTextOutput(body.result),
-          chunks: body.result?.chunks || null,
-          customVoiceId: body.result?.custom_voice_id || body.result?.voice_id || null,
-          url: media.url,
-        });
+        return jsonResponse(buildCompletedPayload(body.result));
       }
 
       const rawStatusCandidates = [
@@ -1251,21 +2450,7 @@ export async function onRequestPost(context) {
           });
         }
 
-        const media = extractMediaUrls(resJson);
-        return jsonResponse({
-          status: "COMPLETED",
-          result: resJson,
-          imageUrl: media.imageUrl,
-          image_url: media.imageUrl,
-          videoUrl: media.videoUrl,
-          video_url: media.videoUrl,
-          audioUrl: media.audioUrl,
-          audio_url: media.audioUrl,
-          textOutput: extractTextOutput(resJson),
-          chunks: resJson?.chunks || null,
-          customVoiceId: resJson?.custom_voice_id || resJson?.voice_id || null,
-          url: media.url,
-        });
+        return jsonResponse(buildCompletedPayload(resJson));
       }
 
       return jsonResponse({
@@ -1294,14 +2479,8 @@ export async function onRequestPost(context) {
     // MODO HÍBRIDO INSTANTÂNEO DE TRILHA (0 CRÉDITOS, 0 SEGUNDOS DE ESPERA)
     if (action === "submit_music" && String(body.musicMode || "").toLowerCase() === "instant") {
       const opcoes = extractProductSelectionParams(body, 6);
-      const trilhaInstantanea = selecionarMelhorTrilha({
-        nomeProduto: opcoes.nomeProduto,
-        detalhesProduto: opcoes.detalhesProduto,
-        categoriaForcada: opcoes.categoriaForcada,
-        modeloId: opcoes.modeloPreferido && Number(opcoes.modeloPreferido) >= 1 ? Number(opcoes.modeloPreferido) : null,
-        trilhaPreferida: opcoes.trilhaPreferida,
-        arquivosJaUsados: opcoes.arquivosTrilhaJaUsados,
-      });
+      const nicheInfo = resolveNicheFromBody(body, "");
+      const trilhaInstantanea = selectTrackForNiche(opcoes, nicheInfo.niche);
       return jsonResponse({
         status: "COMPLETED",
         engine: "nexora/instant-tracks",
@@ -1357,18 +2536,22 @@ export async function onRequestPost(context) {
     let promptMeta = null;
     let trilhaMeta = null;
     let clipMeta = null;
+    let sceneDirection = null;
 
     if (action === "submit_scene" || action === "generate_angle") {
       usedEndpoint = action === "generate_angle" ? DEFAULT_SCENE_MODEL_EDIT : resolvedSceneModel;
       // TRAVA OBRIGATÓRIA 9:16 EM TODAS AS IMAGENS E ÂNGULOS 3D
       const outFmt = action === "generate_angle" ? "png" : "jpeg";
 
+      const sceneNicheInfo = resolveNicheFromBody(body, promptText);
+      const sceneNiche = sceneNicheInfo.niche;
+
       const rawSceneRole = String(body.sceneRole || "").toLowerCase();
       const rawSceneCat = String(body.productCategory || body.categoriaForcada || body.categoria || "").toLowerCase();
       const isWatchScenePhoto =
         rawSceneCat === "watch" ||
         rawSceneRole === "person_watch_check" ||
-        /\b(watch|relogio|relógio|cronografo|cronógrafo|smartwatch|wrist)\b/i.test(`${body.nomeProduto || ""} ${body.productName || ""} ${promptText}`);
+        sceneNiche.id === "relogios";
       const isHumanScenePhoto =
         action === "submit_scene" &&
         (rawSceneRole === "person_action_1" ||
@@ -1376,7 +2559,9 @@ export async function onRequestPost(context) {
           (/\b(brazilian woman|brazilian man|brazilian person|brazilian athlete|three-quarter profile|master suite|upscale architectural suite|shoulders-up portrait|fitness gym|park running trail)\b/i.test(promptText) &&
             !isWatchScenePhoto));
       const isMacroScenePhoto =
-        /\b(extreme\s+100mm|super\s+macro|macro\s+close-up|filling\s+9[05]%)\b/i.test(promptText);
+        /\b(extreme\s+100mm|super\s+macro|macro\s+close-up|filling\s+9[05]%)\b/i.test(promptText) ||
+        rawSceneRole === "macro" ||
+        rawSceneRole === "product_macro";
       const isProductScenePhoto =
         action === "submit_scene" &&
         !isHumanScenePhoto &&
@@ -1385,12 +2570,10 @@ export async function onRequestPost(context) {
 
       const isTechHardwareScenePhoto =
         isProductScenePhoto &&
-        (rawSceneCat === "audio" ||
+        (sceneNiche.id === "eletronicos" ||
+          rawSceneCat === "audio" ||
           rawSceneCat === "tech" ||
-          rawSceneCat === "vr" ||
-          /\b(fone|fones|earbud|earbuds|earhook|earphone|earphones|airpod|headphone|bluetooth|tws|mouse|teclado|carregador|powerbank|camera|microfone|speaker|headset|vr)\b/i.test(
-            `${body.nomeProduto || ""} ${body.productName || ""} ${promptText}`
-          ));
+          rawSceneCat === "vr");
 
       const isSecondProductScenePhoto =
         isProductScenePhoto &&
@@ -1418,16 +2601,68 @@ export async function onRequestPost(context) {
         !["beauty", "perfume", "audio", "women_fashion", "fashion", "sunglasses", "footwear", "vr"].includes(rawSceneCat);
       const hasSoloLock = /SOLO (?:CENTERPIECE STAGE LOCK|PRODUCT HERO SHOT|HARDWARE HERO SHOT)/i.test(cleanedScenePrompt || "");
 
+      // Estilo cinematográfico desta cena (manual > índice/papel > automático do nicho)
+      const scenePlan = chooseBudgetClipPlan(DEFAULT_CLIP_MODEL, 5, totalVideoSeconds, clipCostTable);
+      const sceneStyle = resolveSceneStyle(body, sceneNiche, rawSceneRole, {
+        isHuman: isHumanScenePhoto,
+        totalClips: scenePlan.clipsNeeded,
+      });
+      const sceneSeed = stableSeed(`${body.nomeProduto || body.productName || ""}|${body.videoId || body.projectId || ""}|${rawSceneRole}`);
+      const sceneScenario = pickBySeed(sceneNiche.cenarios, sceneSeed);
+      const sceneMacro = resolveMacroDetail(body, sceneNiche);
+      const injectStyle = action === "submit_scene" && body.styleInjection !== false && body.injetarEstilo !== false;
+
       if (isHumanScenePhoto && cleanedScenePrompt && !/unobstructed full-bleed camera lens/i.test(cleanedScenePrompt)) {
         const frontalTwoHandLock =
           isHandheldDualRefAfter && !/symmetrical/i.test(cleanedScenePrompt)
             ? " Symmetrical straight-on frontal pose facing the camera, other equipment stored neatly in the softly blurred background, left hand supporting the left side and right hand supporting the right side of the single product from Reference Image 2, centered at chest height, label facing the camera."
             : "";
         finalScenePrompt = `${cleanedScenePrompt}${frontalTwoHandLock} ${OPEN_LENS_TRACKING_CLAUSE}.`;
-      } else if (isProductScenePhoto && cleanedScenePrompt && !isCleanV42Scene && !hasSoloLock) {
+      } else if (isProductScenePhoto && !injectStyle && cleanedScenePrompt && !isCleanV42Scene && !hasSoloLock) {
         finalScenePrompt = isTechHardwareScenePhoto
           ? `${TECH_SCENE_SOLO_PREFIX} ${cleanedScenePrompt}`
           : `${PRODUCT_SCENE_SOLO_PREFIX} ${cleanedScenePrompt} ${PRODUCT_SCENE_CENTERPIECE_LOCK}`;
+      }
+
+      // INJEÇÃO DOS 6 ESTILOS CINEMATOGRÁFICOS (apenas cenas; kit de 6 ângulos intocado)
+      if (injectStyle) {
+        if (isMacroScenePhoto) {
+          finalScenePrompt = `${finalScenePrompt} ${buildMacroTail(sceneStyle === "H" ? "F" : sceneStyle, sceneMacro)}`;
+        } else if (isHumanScenePhoto) {
+          if (sceneStyle === "E") {
+            finalScenePrompt = buildPovHandsScenePrompt(sceneNiche);
+          } else if (sceneNiche.proibeTerno) {
+            finalScenePrompt = `${finalScenePrompt} Wardrobe: ${sceneNiche.guardaRoupa}. Setting: ${sceneScenario}.`;
+          }
+        } else if (isProductScenePhoto) {
+          finalScenePrompt = buildStyledProductScene({
+            styleId: sceneStyle === "H" ? sceneNiche.estilos[0] : sceneStyle,
+            niche: sceneNiche,
+            cleaned: cleanedScenePrompt,
+            isTech: isTechHardwareScenePhoto,
+            macroText: sceneMacro,
+            scenario: sceneScenario,
+            keepCleanPrompt: isCleanV42Scene || hasSoloLock,
+          });
+        } else if (isWatchScenePhoto && !rawSceneRole.startsWith("person")) {
+          finalScenePrompt = `${finalScenePrompt} ${styleSceneRecipe(sceneStyle === "H" ? "A" : sceneStyle, sceneNiche, sceneMacro, sceneScenario)}`;
+        }
+      }
+
+      if (action === "submit_scene") {
+        finalScenePrompt = applyWardrobeGuard(finalScenePrompt, sceneNiche);
+        if (!/CLEAN FRAME/.test(finalScenePrompt)) finalScenePrompt = `${finalScenePrompt} ${CLEAN_FRAME_CLAUSE}`;
+        finalScenePrompt = finalScenePrompt.replace(/\s{2,}/g, " ").trim();
+        sceneDirection = {
+          nicho: sceneNiche.id,
+          nichoNome: sceneNiche.nome,
+          nichoFonte: sceneNicheInfo.fonte,
+          sceneStyle: sceneStyle === "H" ? null : sceneStyle,
+          estiloNome: CINEMATIC_STYLES[sceneStyle]?.nome || "Lifestyle humano",
+          cenario: sceneScenario,
+          detalheMacro: sceneMacro,
+          styleInjected: injectStyle,
+        };
       }
 
       let inputPayload;
@@ -1459,12 +2694,15 @@ export async function onRequestPost(context) {
       upstream = await falFetch(usedEndpoint, falKey, "POST", inputPayload);
     } else if (action === "describe_product") {
       const engIdx = Number(body.engineIndex || 0);
+      const nicheIds = Object.keys(NICHE_MATRIX).join("|");
       const visionPrompt =
         promptText ||
-        "Analyze the exact physical product in this image (read brand, product type, weight/volume printed on the label). Return ONLY valid JSON with three keys in Brazilian Portuguese (no markdown, no code fences, no extra text): " +
-          '{"product_name": "nome comercial curto e claro em português com marca e peso/volume se visível (2 a 6 palavras, ex: Creatina FTW 300g)", ' +
-          '"visual_description": "descrição física fiel em português do formato, cores, tampa, acabamento e detalhes do rótulo em até 140 caracteres", ' +
-          '"macro_detail": "3 a 6 palavras em português do melhor detalhe para foto macro 100mm, ex: rótulo frontal, tampa e acabamento"}';
+        "Analyze ONLY the exact physical product in this image (read brand, product type and weight/volume printed on the label). " +
+          "Return ONLY valid JSON in Brazilian Portuguese (no markdown, no code fences, no extra text) with these keys: " +
+          '{"product_name": "nome comercial curto em português com marca e peso/volume se visível (2 a 6 palavras, ex: Creatina FTW 300g)", ' +
+          '"visual_description": "SOMENTE formato, cor, material e peças físicas visíveis (tampa, alça, lente, solado, pulseira...). PROIBIDO adjetivos de venda, benefícios, preço ou propaganda. Até 160 caracteres", ' +
+          '"macro_detail": "SOMENTE o ponto físico ideal para close extremo 100mm, 3 a 8 palavras (ex: lâminas de inox, engrenagens do mostrador, gotículas no frasco, costura, solado). PROIBIDO propaganda", ' +
+          `"niche": "exatamente um destes ids: ${nicheIds}"}`;
 
       if (engIdx === 0) {
         usedEndpoint = "fal-ai/any-llm/vision";
@@ -1472,14 +2710,14 @@ export async function onRequestPost(context) {
           model: "google/gemini-2.5-flash",
           image_urls: [resolvedImageUrl],
           prompt: visionPrompt,
-          max_tokens: 350,
+          max_tokens: 400,
         });
         if (!upstream || !upstream.ok) {
           upstream = await falFetch(usedEndpoint, falKey, "POST", {
             model: "google/gemini-2.5-flash",
             image_url: resolvedImageUrl,
             prompt: visionPrompt,
-            max_tokens: 350,
+            max_tokens: 400,
           });
         }
       } else if (engIdx === 1) {
@@ -1488,14 +2726,14 @@ export async function onRequestPost(context) {
           model: "openai/gpt-4o-mini",
           image_urls: [resolvedImageUrl],
           prompt: visionPrompt,
-          max_tokens: 350,
+          max_tokens: 400,
         });
         if (!upstream || !upstream.ok) {
           upstream = await falFetch(usedEndpoint, falKey, "POST", {
             model: "openai/gpt-4o-mini",
             image_url: resolvedImageUrl,
             prompt: visionPrompt,
-            max_tokens: 350,
+            max_tokens: 400,
           });
         }
       } else if (engIdx === 2) {
@@ -1504,7 +2742,7 @@ export async function onRequestPost(context) {
           model: "google/gemini-2.0-flash-001",
           image_urls: [resolvedImageUrl],
           prompt: visionPrompt,
-          max_tokens: 350,
+          max_tokens: 400,
         });
       } else {
         usedEndpoint = "fal-ai/florence-2-large/detailed-caption";
@@ -1523,19 +2761,39 @@ export async function onRequestPost(context) {
         }, 400);
       }
 
-      // 2) Prompt curto, 1 ação + 1 movimento de câmera, trava de continuidade
-      const ctx = detectClipContext(body, promptText);
+      // 2) Nicho + Estilo cinematográfico do corte + prompt com movimento contínuo
+      const clipNicheInfo = resolveNicheFromBody(body, promptText);
+      const clipNiche = clipNicheInfo.niche;
+      const ctx = detectClipContext(body, promptText, clipNiche);
+      const { styleId: clipStyle, explicit: clipStyleExplicit } = resolveClipStyle(
+        body,
+        clipNiche,
+        stitch.cutIndex,
+        clipPlan.clipsNeeded,
+        ctx
+      );
+      const direction = {
+        niche: clipNiche,
+        styleId: clipStyle,
+        fVariant: fVariantForCut(stitch.cutIndex, clipPlan.clipsNeeded),
+        macroText: resolveMacroDetail(body, clipNiche),
+      };
       const { prompt: clipPrompt, negative: clipNegative } = buildEconomicClipPrompt(
         ctx,
         body,
         stitch.cutIndex,
-        stitch.isContinuation
+        stitch.isContinuation,
+        direction
       );
 
       // Metadados do banco (apenas para UI/trilha — o roteiro de 4 cortes NÃO é enviado ao modelo)
       if (body.usePromptDatabase === true || body.nomeProduto || body.productName || body.modeloPreferido || body.conversionModel) {
         try {
-          const selecao = selecionarMelhorPrompt(extractProductSelectionParams(body, clipPlan.clipSeconds));
+          const baseOpts = extractProductSelectionParams(body, clipPlan.clipSeconds);
+          const selecao = fixSelecaoNiche(
+            safeCall(selecionarMelhorPrompt, applyNicheToSelection(baseOpts, clipNiche), baseOpts),
+            clipNicheInfo
+          );
           promptMeta = {
             idPromptUsado: selecao.idPromptUsado,
             assinaturaUnica: selecao.assinaturaUnica,
@@ -1547,6 +2805,7 @@ export async function onRequestPost(context) {
             duracaoCalibrada: selecao.duracaoCalibrada,
             previewVideo: selecao.previewVideo,
             trilhaRecomendada: selecao.trilhaRecomendada,
+            nichoNexora: selecao.nichoNexora,
           };
         } catch (_) {}
       }
@@ -1593,19 +2852,25 @@ export async function onRequestPost(context) {
         stitchFrameUrl: stitch.source === "last_frame_extracted" ? stitch.imageUrl : undefined,
         cutIndex: stitch.cutIndex,
         seed,
+        nicho: clipNiche.id,
+        nichoNome: clipNiche.nome,
+        nichoFonte: clipNicheInfo.fonte,
+        estilo: clipStyle === "H" ? null : clipStyle,
+        estiloNome: CINEMATIC_STYLES[clipStyle]?.nome || "Lifestyle humano",
+        estiloExplicito: clipStyleExplicit,
+        variacaoF: clipStyle === "F" ? direction.fVariant : null,
+        cortesDeRetencao: [
+          { start: 0, end: r2(clipPlan.clipSeconds / 2), punchIn: 1.0 },
+          { start: r2(clipPlan.clipSeconds / 2), end: clipPlan.clipSeconds, punchIn: 1.12, whooshAt: r2(clipPlan.clipSeconds / 2 - 0.1) },
+        ],
         prompt: clipPrompt,
+        negativePrompt: clipNegative,
       };
     } else if (action === "submit_music") {
       const engIdx = Number(body.engineIndex || 0);
       const opcoes = extractProductSelectionParams(body, 6);
-      const selecaoTrilha = selecionarMelhorTrilha({
-        nomeProduto: opcoes.nomeProduto,
-        detalhesProduto: opcoes.detalhesProduto,
-        categoriaForcada: opcoes.categoriaForcada,
-        modeloId: opcoes.modeloPreferido && Number(opcoes.modeloPreferido) >= 1 ? Number(opcoes.modeloPreferido) : null,
-        trilhaPreferida: opcoes.trilhaPreferida,
-        arquivosJaUsados: opcoes.arquivosTrilhaJaUsados,
-      });
+      const nicheInfo = resolveNicheFromBody(body, "");
+      const selecaoTrilha = selectTrackForNiche(opcoes, nicheInfo.niche);
       trilhaMeta = selecaoTrilha;
 
       const usarPromptDoBanco =
@@ -1614,9 +2879,17 @@ export async function onRequestPost(context) {
           !promptText ||
           promptText.toLowerCase().includes("upbeat energetic commercial background track"));
 
-      const finalMusicPrompt = usarPromptDoBanco ? selecaoTrilha.lyriaPrompt : promptText;
+      // Trilha do nicho: se o banco devolver trilha "universal" para um produto de nicho, usa a do nicho
+      const bancoUniversal =
+        looksUniversal(selecaoTrilha.categoria) || looksUniversal(selecaoTrilha.categoriaDetectada);
+      const usarTrilhaDoNicho =
+        nicheInfo.niche.id !== "universal" && !opcoes.trilhaPreferida && (bancoUniversal || !selecaoTrilha.lyriaPrompt);
+
+      const finalMusicPrompt = usarPromptDoBanco
+        ? (usarTrilhaDoNicho ? nicheInfo.niche.trilha.lyria : selecaoTrilha.lyriaPrompt || nicheInfo.niche.trilha.lyria)
+        : promptText;
       const finalMusicNegative = String(
-        body.musicNegativePrompt || selecaoTrilha.lyriaNegativePrompt || ""
+        body.musicNegativePrompt || selecaoTrilha.lyriaNegativePrompt || "vocals, lyrics, speech, low quality, distortion, noise"
       ).slice(0, 400);
       const duration = Math.min(45, Math.max(8, Number(body.duration || 15)));
 
@@ -1652,9 +2925,13 @@ export async function onRequestPost(context) {
       const textClean = expandPtBrUnitsForSpeech(String(body.text || "")).slice(0, 800);
       const voiceIdRaw = String(body.voiceId || body.voice || "").trim();
       const customVoiceId = String(body.customVoiceId || "").trim();
-      const gender = String(body.gender || "male").toLowerCase();
       const engIdx = Number(body.engineIndex || 0);
       const reqSpeed = Number(body.speed || 1.14);
+
+      // Gênero de voz mais persuasivo do nicho (escolha manual do usuário sempre prevalece)
+      const ttsNiche = resolveNicheFromBody(body, "").niche;
+      const nicheVoice = resolveVoiceForNiche(body, ttsNiche);
+      const gender = nicheVoice.gender;
 
       const ELEVEN_MAP = {
         roger: "Roger", brian: "Brian", charlie: "Charlie", liam: "Liam",
@@ -1680,17 +2957,14 @@ export async function onRequestPost(context) {
       };
 
       const isMiniMaxChoice = Boolean(customVoiceId) || Boolean(MINIMAX_MAP[voiceIdRaw]);
-      let elevenVoice = gender === "female" ? "Aria" : "Roger";
+      let elevenVoice = nicheVoice.eleven;
       for (const [k, v] of Object.entries(ELEVEN_MAP)) {
         if (voiceIdRaw.toLowerCase().includes(k)) {
           elevenVoice = v;
           break;
         }
       }
-      const miniVoice =
-        customVoiceId ||
-        MINIMAX_MAP[voiceIdRaw] ||
-        (gender === "female" ? "Lively_Girl" : "Deep_Voice_Man");
+      const miniVoice = customVoiceId || MINIMAX_MAP[voiceIdRaw] || nicheVoice.minimax;
       const kokoroVoice = gender === "female" ? "pf_dora" : "pm_alex";
 
       if ((engIdx === 0 && isMiniMaxChoice) || (engIdx === 1 && !isMiniMaxChoice)) {
@@ -1793,6 +3067,7 @@ export async function onRequestPost(context) {
       ...(directMedia.url ? { url: directMedia.url } : {}),
       ...(promptMeta ? { promptMeta } : {}),
       ...(trilhaMeta ? { trilhaMeta } : {}),
+      ...(sceneDirection ? { sceneDirection } : {}),
       ...(clipMeta ? { clipMeta, clipSeconds: clipMeta.clipSeconds } : {}),
       ...(typeof debit.newBalance === "number" ? { credits: debit.newBalance } : {}),
       charged: creditCost,
