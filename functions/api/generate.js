@@ -68,12 +68,33 @@ const WAN_MAX_FRAMES = 100; // ~6,2s
 
 // ============================================================================
 // BLINDAGEM TIKTOK SHOP — NEGATIVE PROMPT OBRIGATÓRIO EM TODOS OS CLIPES
+// Termos anti-texto-inventado SEMPRE no início (nunca truncados)
 // ============================================================================
 const NEGATIVE_PROMPT_TIKTOK_SHOP =
-  "text, letters, watermark, subtitles, gibberish, signs, writing, blurry face, distorted hands, extra fingers, static image, frozen frame, cluttered background, suit and tie in kitchen, nudity";
+  "text on product, printed words, brand text, gibberish letters, distorted logo, text, letters, watermark, subtitles, gibberish, signs, writing, extreme close-up, tight crop, cropped edges, product cut off by frame edges, excessive zoom, blurry face, distorted hands, extra fingers, static image, frozen frame, cluttered background, suit and tie in kitchen, nudity";
 
 const CLEAN_FRAME_CLAUSE =
-  "CLEAN FRAME: the only lettering visible is the product's own original printed label; no added captions, no watermark, no signage, uncluttered background.";
+  "CLEAN FRAME: no added captions, no watermark, no signage, uncluttered background.";
+
+// Superfície limpa: proíbe a IA de "escrever" palavras inventadas (ex: "Cazinha") na tampa/embalagem
+const CLEAN_SURFACE_CLAUSE =
+  "Clean unbranded smooth product surface: never invent, add or stamp any word, letter or logo on the product, lid or packaging; surfaces that are plain in the reference image stay perfectly plain, and only markings already present in the reference may appear, reproduced exactly.";
+
+// ============================================================================
+// ENQUADRAMENTO RESPIRADO (corrige zoom sufocante / bordas cortadas)
+// ============================================================================
+const FRAMING_CLAUSE =
+  "Medium shot, product centered with generous breathing room around it, smooth cinematic camera glide; the entire product stays fully inside the frame with clear margins on all sides, never cropped at the edges.";
+
+const HUMAN_FRAMING_CLAUSE =
+  "Medium shot with generous breathing room, smooth cinematic camera glide; the person and the product stay fully inside the frame, never cropped at the edges.";
+
+// Zoom digital (punch-in) da costura: máximo 1.06x — suave e elegante, sem cortar o produto
+const MAX_PUNCH_IN = 1.06;
+
+// Escala do produto na foto-base (deixa margem para o punch-in de 1.06x sem cortar bordas)
+const PRODUCT_FRAME_SCALE = 36;
+const TECH_FRAME_SCALE = 34;
 
 // ============================================================================
 // RETENÇÃO: cortes de 2s a 3s, movimento contínuo, legendas e Whoosh sincronizados
@@ -92,7 +113,7 @@ const CINEMATIC_STYLES = {
     id: "A",
     nome: "Estúdio Épico & Elementos",
     descricao:
-      "Pedestal de fibra de carbono/rocha escura ou flutuando, física dramática (faíscas, raios, névoa, fumaça), órbita 3/4 + corte seco p/ Extreme Macro.",
+      "Pedestal de fibra de carbono/rocha escura ou flutuando, física dramática (faíscas, raios, névoa, fumaça), órbita 3/4 suave em plano médio com foco no detalhe.",
   },
   B: {
     id: "B",
@@ -118,7 +139,7 @@ const CINEMATIC_STYLES = {
   F: {
     id: "F",
     nome: "Vitrine Multi-Ângulos & Impacto Rápido",
-    descricao: "Cortes de 1,5s a 2,5s: frontal heroico, lateral 3/4, super macro 100mm e dedo/gesto destacando.",
+    descricao: "Cortes de 1,5s a 2,5s: frontal heroico, lateral 3/4, detalhe com foco suave e dedo/gesto destacando.",
   },
 };
 
@@ -620,27 +641,28 @@ const NICHE_ALIASES = (() => {
 })();
 
 // ============================================================================
-// PROMPTS DE VÍDEO (movimento contínuo, 1 ação principal + 1 movimento de câmera)
+// PROMPTS DE VÍDEO (movimento contínuo e SUAVE, plano médio respirado)
+// Sem dolly-in contínuo: glide, arco, crane e afastamento (nada de zoom sufocante)
 // ============================================================================
 const CAMERA_MOVES_PRODUCT = [
-  "The camera performs a slow, smooth dolly-in toward the product.",
-  "The camera moves in a short, slow arc from left to right around the product, creating natural background parallax.",
-  "The camera rises slowly in a smooth crane-up move while keeping the product centered.",
-  "The camera moves in a short, slow arc from right to left around the product with gentle parallax.",
+  "The camera performs a smooth cinematic glide sideways past the product in a medium shot.",
+  "The camera moves in a short, slow arc from left to right around the product, creating natural background parallax, keeping a medium shot.",
+  "The camera rises slowly in a smooth crane-up move while keeping the whole product centered with breathing room.",
+  "The camera moves in a short, slow arc from right to left around the product with gentle parallax, keeping a medium shot.",
   "The camera slowly pulls back in a smooth dolly-out, revealing more of the environment.",
-  "The camera makes a slow push-in with a slight upward tilt, ending on the front label.",
+  "The camera makes a gentle glide with a slight upward tilt, keeping the full product inside the frame.",
 ];
 
 const CAMERA_MOVES_HUMAN = [
-  "The camera tracks smoothly in front of the person at chest height with a slow push-in.",
+  "The camera tracks smoothly in front of the person at chest height in a steady medium shot.",
   "The camera glides slowly sideways alongside the person, keeping them centered in frame.",
-  "The camera slowly pushes in toward the person's face and the product.",
+  "The camera makes a smooth cinematic glide around the person, keeping the person and the product fully in frame.",
 ];
 
 const CLIP_NEG_BASE =
-  "still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, captions, text overlay, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition";
+  "still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, captions, text overlay, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, aggressive zoom, fast zoom in";
 const CLIP_NEG_PRODUCT =
-  "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, fast spinning product, floating extra parts";
+  "warped label, garbled text, changing logo, new text appearing, engraved words, extra lid, stacked lids, bent container, stretched product, fast spinning product, floating extra parts";
 const CLIP_NEG_HUMAN =
   "deformed hands, fused fingers, missing fingers, extra limbs, distorted face, face morphing, identity change, walking backwards, crowd in background, dropping the product";
 
@@ -648,22 +670,22 @@ const CLIP_NEG_HUMAN =
 const OPEN_LENS_TRACKING_CLAUSE =
   "completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person, smooth steady direct tracking glide";
 
-// Foto-base de produto: produto MAIOR no quadro (~42%) para o rótulo sobreviver ao vídeo 480p
+// Foto-base de produto: plano médio, produto ~36% do quadro com margens generosas (sobrevive ao punch-in 1.06x)
 const PRODUCT_SCENE_SOLO_PREFIX =
-  "SOLO PRODUCT HERO SHOT (VERTICAL 9:16): The single product from Reference Image 1, centered in the middle of the frame and occupying about 42% of the frame width, fully visible with comfortable space above its cap and on both sides, standing on a matte studio plinth inside a rich full-bleed commercial environment that fills all four corners with soft depth-of-field background.";
+  `SOLO PRODUCT HERO SHOT (VERTICAL 9:16): medium shot, the single product from Reference Image 1 centered with generous breathing room around it, occupying about ${PRODUCT_FRAME_SCALE}% of the frame width, fully visible with wide clear margins above, below and on both sides, never touching the frame edges, standing on a matte studio plinth inside a rich full-bleed commercial environment that fills all four corners with soft depth-of-field background.`;
 
 const PRODUCT_SCENE_CENTERPIECE_LOCK =
-  "FIDELITY LOCK: exact original shape, proportions, cap/lid color, single front label and typography identical to Reference Image 1; sharp focus on the product, soft even key light with a gentle rim light.";
+  "FIDELITY LOCK: exact original shape, proportions, colors and materials identical to Reference Image 1; clean unbranded smooth product surface with no invented words, letters or logos, plain surfaces stay plain; sharp focus on the product, soft even key light with a gentle rim light.";
 
 const TECH_SCENE_SOLO_PREFIX =
-  "SOLO HARDWARE HERO SHOT (VERTICAL 9:16): Only the single main assembled device from Reference Image 1, centered and occupying about 40% of the frame width, fully visible with clear margins, on a clean dry matte studio plinth, exact casing shape and colors, crisp specular highlights, softly blurred studio background filling the whole frame.";
+  `SOLO HARDWARE HERO SHOT (VERTICAL 9:16): medium shot, only the single main assembled device from Reference Image 1, centered with generous breathing room around it, occupying about ${TECH_FRAME_SCALE}% of the frame width, fully visible with wide clear margins, on a clean dry matte studio plinth, exact casing shape and colors, crisp specular highlights, softly blurred studio background filling the whole frame.`;
 
 function buildProductSoloPrefix(surface) {
-  return `SOLO PRODUCT HERO SHOT (VERTICAL 9:16): The single product from Reference Image 1, centered in the middle of the frame and occupying about 42% of the frame width, fully visible with comfortable space above its cap and on both sides, ${surface}, inside a rich full-bleed commercial environment that fills all four corners with soft depth-of-field background.`;
+  return `SOLO PRODUCT HERO SHOT (VERTICAL 9:16): medium shot, the single product from Reference Image 1 centered with generous breathing room around it, occupying about ${PRODUCT_FRAME_SCALE}% of the frame width, fully visible with wide clear margins above, below and on both sides, never touching the frame edges, ${surface}, inside a rich full-bleed commercial environment that fills all four corners with soft depth-of-field background.`;
 }
 
 function buildTechSoloPrefix(surface) {
-  return `SOLO HARDWARE HERO SHOT (VERTICAL 9:16): Only the single main assembled device from Reference Image 1, centered and occupying about 40% of the frame width, fully visible with clear margins, ${surface}, exact casing shape and colors, crisp specular highlights, softly blurred background filling the whole frame.`;
+  return `SOLO HARDWARE HERO SHOT (VERTICAL 9:16): medium shot, only the single main assembled device from Reference Image 1, centered with generous breathing room around it, occupying about ${TECH_FRAME_SCALE}% of the frame width, fully visible with wide clear margins, ${surface}, exact casing shape and colors, crisp specular highlights, softly blurred background filling the whole frame.`;
 }
 
 const ACTION_CREDIT_COSTS = {
@@ -787,6 +809,18 @@ function looksUniversal(v) {
   return typeof v === "string" && /universal/i.test(v);
 }
 
+// Converte termos de close apertado / zoom agressivo em plano médio respirado
+function softenTightFraming(text) {
+  return String(text || "")
+    .replace(/\b(?:extreme|ultra|super|very|tight)[\s-]+close[\s-]?ups?\b/gi, "medium shot")
+    .replace(/\btight(?:ly)?\s+(?:cropped|framed|crop|framing)\b/gi, "medium shot framing")
+    .replace(/\bcrash[\s-]?zoom\b/gi, "smooth cinematic camera glide")
+    .replace(/\bfilling\s+(?:the\s+)?(?:entire\s+|whole\s+)?frame\b/gi, "centered with generous breathing room")
+    .replace(/\bfilling\s+(?:8\d|9\d|100)%(?:\s+of\s+the\s+frame)?/gi, "centered with generous breathing room")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 // Remove texto de propaganda dos campos de VISÃO COMPUTACIONAL (descrição física e macro)
 const MARKETING_TERMS_RE =
   /\b(?:melhor(?:es)?|incr[ií]ve(?:l|is)|perfeit[oa]s?|premium|luxuos[oa]s?|exclusiv[oa]s?|imperd[ií]ve(?:l|is)|promo[cç](?:[aã]o|[oõ]es)|ofertas?|descontos?|compre|garanta|aproveite|frete|gr[aá]tis|garantia|alta\s+qualidade|[oó]tima\s+qualidade|qualidade|top|sucesso|revolucion[aá]ri[oa]s?|lan[cç]amento|novidade|mais\s+vendido|best|amazing|perfect|luxury|buy\s+now|sale|discount|free\s+shipping|top\s+quality|high\s+quality)\b/gi;
@@ -844,12 +878,12 @@ function sanitizeLiteralLetterMarkings(text) {
     .trim();
 }
 
-// Foto-base de produto: remove acessórios soltos e normaliza a escala para ~42% (produto legível em 480p)
+// Foto-base de produto: remove acessórios soltos e normaliza a escala para ~36% (plano médio respirado)
 function sanitizeProductScenePrompt(text, isSecondProductScene = false, isTechHardwareScene = false) {
   let out = String(text || "").trim();
   if (!out) return "";
 
-  const targetScaleStr = isTechHardwareScene ? "~40% frame width" : "~42% frame width";
+  const targetScaleStr = isTechHardwareScene ? `~${TECH_FRAME_SCALE}% frame width` : `~${PRODUCT_FRAME_SCALE}% frame width`;
 
   out = out
     .replace(
@@ -859,6 +893,8 @@ function sanitizeProductScenePrompt(text, isSecondProductScene = false, isTechHa
     .replace(/\s*Highlight\s+real\s+craftsmanship\s+detail:[^.]{1,180}\.?/gi, "")
     .replace(/\s+showcasing\s+crisp\s+(?:(?!\b(?:positioned|resting|angled|photographed|suspended|floating|levitating|placed|in\s+a|inside|above|on\s+a)\b)[^.;]){2,140}/gi, "")
     .replace(/~\d{2}%\s*(?:of\s+the\s+)?(?:frame\s*)?(?:scale|width)/gi, targetScaleStr);
+
+  out = softenTightFraming(out);
 
   if (isSecondProductScene && isTechHardwareScene) {
     out = out.replace(
@@ -1045,23 +1081,23 @@ function resolveMacroDetail(body, niche) {
 }
 
 // ============================================================================
-// RECEITAS VISUAIS DOS 6 ESTILOS (FOTO-BASE)
+// RECEITAS VISUAIS DOS 6 ESTILOS (FOTO-BASE) — plano médio respirado
 // ============================================================================
 function styleSceneRecipe(styleId, niche, macroText, scenario) {
   switch (styleId) {
     case "A":
-      return `EPIC STUDIO & ELEMENTS: dark premium studio, the product on a dark carbon-fiber or dark volcanic rock pedestal (or floating just above it), surrounded by dramatic physical elements: ${niche.efeitos}; strong rim light carving the silhouette, deep shadows, high cinematic contrast, 3/4 hero angle.`;
+      return `EPIC STUDIO & ELEMENTS: medium shot in a dark premium studio, the product on a dark carbon-fiber or dark volcanic rock pedestal (or floating just above it) with generous breathing room around it, surrounded by dramatic physical elements: ${niche.efeitos}; strong rim light carving the silhouette, deep shadows, high cinematic contrast, 3/4 hero angle.`;
     case "B":
-      return `LIQUID SPIRAL & BOTANICAL: top-front view, a crystal-clear water vortex spiraling around the base, fresh water droplets beading on the product and its cap, ${niche.botanicos || "fresh green leaves and soft petals"} floating in the air, a fine spray mist with golden and soft rainbow glints, bright clean high-key light.`;
+      return `LIQUID SPIRAL & BOTANICAL: medium shot, top-front view, a crystal-clear water vortex spiraling around the base, fresh water droplets beading on the product and its cap, ${niche.botanicos || "fresh green leaves and soft petals"} floating in the air, a fine spray mist with golden and soft rainbow glints, bright clean high-key light.`;
     case "C":
-      return `MATERIAL RESISTANCE PROOF: the product on a dark matte surface, fresh water droplets and light rain running down its surface, a folded black microfiber cloth beside it, hard side light revealing the real material texture of ${macroText}.`;
+      return `MATERIAL RESISTANCE PROOF: medium shot, the product on a dark matte surface with generous breathing room around it, fresh water droplets and light rain running down its surface, a folded black microfiber cloth beside it, hard side light revealing the real material texture of ${macroText}.`;
     case "D":
-      return `PREMIUM UNBOXING (VERTICAL 9:16): two well-groomed hands opening a premium matte black gift box (or a stock lot box on a clean warehouse shelf), protective tissue folded back, the exact product from Reference Image 1 rising from the box toward the camera, cinematic warm key light with soft haze, ${scenario} softly blurred behind.`;
+      return `PREMIUM UNBOXING (VERTICAL 9:16): medium shot, two well-groomed hands opening a premium plain matte black gift box with no printing (or a stock lot box on a clean warehouse shelf), protective tissue folded back, the exact product from Reference Image 1 rising from the box toward the camera, fully visible, cinematic warm key light with soft haze, ${scenario} softly blurred behind.`;
     case "E":
-      return `POV REAL USE, HANDS/WRIST ONLY (VERTICAL 9:16): first-person point of view, only hands and wrist in the foreground holding and using the exact product from the reference image (${niche.maos}), set in ${niche.ambienteMaos}; no face, no full body, natural skin with five fingers per hand.`;
+      return `POV REAL USE, HANDS/WRIST ONLY (VERTICAL 9:16): medium shot, first-person point of view, only hands and wrist in the foreground holding and using the exact product from the reference image (${niche.maos}), the whole product fully visible with breathing room, set in ${niche.ambienteMaos}; no face, no full body, natural skin with five fingers per hand.`;
     case "F":
     default:
-      return `MULTI-ANGLE SHOWCASE: heroic low frontal angle, the product perfectly centered with crisp edge highlights, ${scenario} softly blurred in the background, clean empty space at the bottom of the frame.`;
+      return `MULTI-ANGLE SHOWCASE: medium shot from a heroic low frontal angle, the product perfectly centered with generous breathing room around it and crisp edge highlights, ${scenario} softly blurred in the background, clean empty space at the bottom of the frame.`;
   }
 }
 
@@ -1071,7 +1107,7 @@ function buildMacroTail(styleId, macroText) {
     styleId === "B" ? "covered in fresh crystal droplets" :
     styleId === "C" ? "with water beads sliding across the material" :
     "with crisp micro texture and shallow depth of field";
-  return `SUPER MACRO 100mm FOCUS POINT: extreme close-up filling the frame on ${macroText}, ${touch}.`;
+  return `SOFT DETAIL FOCUS: medium close shot with the focus emphasizing ${macroText}, ${touch}, while the entire product stays fully inside the frame with breathing room around its edges.`;
 }
 
 function buildStyledProductScene({ styleId, niche, cleaned, isTech, macroText, scenario, keepCleanPrompt }) {
@@ -1086,31 +1122,31 @@ function buildStyledProductScene({ styleId, niche, cleaned, isTech, macroText, s
 }
 
 function buildPovHandsScenePrompt(niche) {
-  return `${styleSceneRecipe("E", niche, niche.macroEn, niche.cenarios[0])} FIDELITY LOCK: the product keeps the exact shape, colors and original label from the reference image; hands anatomically correct, sharp focus on the product.`;
+  return `${styleSceneRecipe("E", niche, niche.macroEn, niche.cenarios[0])} FIDELITY LOCK: the product keeps the exact shape and colors from the reference image; clean unbranded smooth product surface with no invented words or logos; hands anatomically correct, sharp focus on the product.`;
 }
 
 // ============================================================================
-// RECEITAS DE MOVIMENTO DOS 6 ESTILOS (CLIPE LTX — movimento contínuo)
+// RECEITAS DE MOVIMENTO DOS 6 ESTILOS (CLIPE LTX — movimento contínuo e suave)
 // ============================================================================
 function styleMotionRecipe(styleId, niche, macroText, fVariant) {
   switch (styleId) {
     case "A":
-      return `${cap(niche.efeitos)} move continuously through the air around the product. The camera performs a slow 3/4 orbital arc around the product, then pushes in tight toward ${macroText} for an extreme macro view.`;
+      return `${cap(niche.efeitos)} move continuously through the air around the product. The camera performs a slow, smooth 3/4 orbital arc around the product in a medium shot while the focus gently highlights ${macroText}, the whole product always fully in frame.`;
     case "B":
-      return `A crystal-clear water vortex spins continuously in a spiral around the base, droplets slide slowly down the surface, ${niche.botanicos || "fresh petals and leaves"} drift and turn in slow motion and a fine spray mist sparkles with golden glints, while the camera slowly descends from a top view to a frontal view.`;
+      return `A crystal-clear water vortex spins continuously in a spiral around the base, droplets slide slowly down the surface, ${niche.botanicos || "fresh petals and leaves"} drift and turn in slow motion and a fine spray mist sparkles with golden glints, while the camera slowly descends from a top view to a frontal medium shot.`;
     case "C":
-      return `Water droplets keep running down the product surface, then a hand wipes it dry with a black microfiber cloth in one smooth stroke${niche.flex ? ` ${niche.flex}` : ""}. The camera makes a slow push-in on the texture of ${macroText}.`;
+      return `Water droplets keep running down the product surface, then a hand wipes it dry with a black microfiber cloth in one smooth stroke${niche.flex ? ` ${niche.flex}` : ""}. The camera makes a smooth cinematic glide in a medium shot, the focus revealing the texture of ${macroText}.`;
     case "D":
-      return "Two hands lift the lid of the premium box, fold back the protective tissue and bring the exact product forward toward the camera under cinematic light; the camera pulls back slightly to follow the reveal.";
+      return "Two hands lift the lid of the premium box, fold back the protective tissue and bring the exact product forward toward the camera under cinematic light; the camera pulls back slightly to follow the reveal, keeping the full product in frame.";
     case "E":
-      return `First-person POV, only the hands are visible: they perform three quick natural gestures, ${niche.maos}. The camera follows the hands with a smooth handheld glide.`;
+      return `First-person POV, only the hands are visible: they perform three quick natural gestures, ${niche.maos}. The camera follows the hands with a smooth handheld glide in a medium shot.`;
     case "F":
     default: {
       const variants = {
-        hero_front: "Heroic frontal shot: the camera makes a slow low-angle push-in toward the product while crisp highlights sweep across its front.",
-        three_quarter: "The camera glides in a smooth arc to a lateral 3/4 angle, revealing the side profile with strong background parallax.",
-        macro: `Super macro 100mm: the camera slides slowly across ${macroText} with a shallow depth of field and a moving focus plane.`,
-        gesture: "A single index finger enters the frame from below and points at the product, then taps it gently while the camera makes a slow push-in, leaving clear empty space at the bottom of the frame.",
+        hero_front: "Heroic frontal medium shot: the camera makes a smooth low-angle cinematic glide across the front of the product while crisp highlights sweep across it, keeping generous breathing room around it.",
+        three_quarter: "The camera glides in a smooth arc to a lateral 3/4 angle in a medium shot, revealing the side profile with strong background parallax.",
+        macro: `Detail glide: in a medium shot, the camera glides slowly sideways while a shallow focus plane travels across ${macroText}, the entire product staying fully inside the frame.`,
+        gesture: "A single index finger enters the frame from below and points at the product, then taps it gently while the camera holds a steady medium shot with a smooth cinematic glide, leaving clear empty space at the bottom of the frame.",
       };
       return variants[fVariant] || variants.hero_front;
     }
@@ -1172,7 +1208,8 @@ function buildRetentionTimeline({ totalSeconds, plan, script, niche, manualStyle
       clipOut: r2(clipIn + segDur),
       estilo: styleForCut(niche, clipIndex, clips, manualStyle),
       shot: isLast ? "gesture_point" : SHOT_ROTATION[i % SHOT_ROTATION.length],
-      punchIn: i % 2 === 0 ? 1.0 : 1.12, // corte seco por zoom digital entre metades do mesmo clipe
+      punchIn: i % 2 === 0 ? 1.0 : MAX_PUNCH_IN, // zoom digital suave (máx 1.06x) — nunca corta as bordas do produto
+      punchInEasing: "ease-in-out",
       motion: "continuous",
     });
     if (i > 0) whooshes.push({ at: r2(Math.max(0, start - 0.1)), sfx: "whoosh", segmento: i });
@@ -1218,6 +1255,7 @@ function buildRetentionTimeline({ totalSeconds, plan, script, niche, manualStyle
     overlays: [
       { tipo: "seta_sacolinha", start: r2(Math.max(0, (ctaFala?.start ?? totalSeconds - 3))), end: totalSeconds, posicao: "bottom_left", texto: "TOQUE NA SACOLINHA 👇" },
     ],
+    zoomDigital: { maxPunchIn: MAX_PUNCH_IN, easing: "ease-in-out", modo: "suave_sem_corte" },
     syncMode: "whisper_word_level",
     escalonarPelaDuracaoRealDoAudio: true,
   };
@@ -1264,6 +1302,7 @@ function buildNexoraDirection(body, nicheInfo, env, variant = 0) {
     roteiro: script,
     timeline,
     negativePrompt: NEGATIVE_PROMPT_TIKTOK_SHOP,
+    enquadramento: { clausula: FRAMING_CLAUSE, escalaProdutoPct: PRODUCT_FRAME_SCALE, maxPunchIn: MAX_PUNCH_IN },
     orcamento: {
       model: plan.model,
       clips: plan.clipsNeeded,
@@ -1770,9 +1809,10 @@ function sanitizeCustomMotion(text) {
     .replace(/\b(?:cut|corte|scene|cena)\s*\d+\s*[:\-–]?/gi, "")
     .replace(/\b(?:whip-?pan|crash-?zoom|fpv)\b[^.,;]*/gi, "")
     .replace(/\b\d+\s*(?:-?\s*degrees?|°|graus)\b/gi, "")
+    .replace(/\bpush(?:es|ing)?\s+in\s+tight\b/gi, "glides smoothly")
     .replace(/\s{2,}/g, " ")
     .trim();
-  return s.slice(0, 260);
+  return softenTightFraming(s).slice(0, 260);
 }
 
 function detectClipContext(body, promptText, niche) {
@@ -1847,8 +1887,11 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation, direction)
   if (styleId === "E") {
     // POV — apenas mãos/pulso no ambiente exato do nicho
     parts.push(`Premium vertical TikTok Shop commercial, first-person POV in ${niche.ambienteMaos}, featuring the exact ${productName} from the first frame.`);
+    // Enquadramento + superfície limpa logo no início (nunca truncados)
+    parts.push(FRAMING_CLAUSE);
+    parts.push(CLEAN_SURFACE_CLAUSE);
     parts.push(styleMotionRecipe("E", niche, macroText, fVariant));
-    parts.push("Only hands and wrist are visible, natural skin, five fingers per hand, the product keeps its exact shape, colors and label.");
+    parts.push("Only hands and wrist are visible, natural skin, five fingers per hand, the product keeps its exact shape and colors.");
   } else if (ctx.isHuman) {
     let action;
     if (ctx.isWatchWear) {
@@ -1862,7 +1905,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation, direction)
         action =
           "The same woman from the first frame slowly turns her face toward the soft light, smiling warmly, showing glowing skin, her fingertips resting near her collarbone.";
       } else {
-        action = `The same person from the first frame holds the exact ${productName} with both hands at chest height, label facing the camera, hands steady on the product. They breathe naturally, blink, give a small approving nod and a warm smile.`;
+        action = `The same person from the first frame holds the exact ${productName} with both hands at chest height, front facing the camera, hands steady on the product. They breathe naturally, blink, give a small approving nod and a warm smile.`;
       }
     } else {
       let activity = "moves naturally and presents the product with a relaxed smile";
@@ -1873,21 +1916,26 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation, direction)
       action = `The same person from the first frame, with the same face, hair, clothes and setting, ${activity}.`;
     }
     parts.push(action);
+    parts.push(HUMAN_FRAMING_CLAUSE);
+    parts.push(CLEAN_SURFACE_CLAUSE);
     parts.push(CAMERA_MOVES_HUMAN[idx % CAMERA_MOVES_HUMAN.length]);
     parts.push("Natural body movement, realistic blinking and breathing, soft even lighting, background softly out of focus.");
   } else {
     parts.push(
-      `Premium vertical TikTok Shop commercial of ${productName}${productDesc ? ` (${productDesc})` : ""}, the exact same product shown in the first frame, centered in frame.`
+      `Premium vertical TikTok Shop commercial of ${productName}${productDesc ? ` (${productDesc})` : ""}, the exact same product shown in the first frame.`
     );
+    // Enquadramento + superfície limpa logo no início (nunca truncados)
+    parts.push(FRAMING_CLAUSE);
+    parts.push(CLEAN_SURFACE_CLAUSE);
     parts.push(styleMotionRecipe(styleId, niche, macroText, fVariant));
     if (ctx.isWatch) {
       parts.push("The watch stays rigid; bright light glints travel across the polished case and bracelet.");
     } else if (ctx.isTech) {
       parts.push("The device stays completely rigid with its exact casing shape and colors; specular highlights glide along its edges.");
     } else if (ctx.isBottle) {
-      parts.push("The product stands upright and rigid; its cap, proportions and front label never change.");
+      parts.push("The product stands upright and rigid; its cap, proportions and surfaces never change and no new text ever appears on it.");
     } else {
-      parts.push("The product stays completely rigid with its exact shape, colors and details.");
+      parts.push("The product stays completely rigid with its exact shape, colors and details; no new text ever appears on its surfaces.");
     }
     if (styleId !== "A" && styleId !== "F" && styleId !== "B") {
       parts.push(CAMERA_MOVES_PRODUCT[idx % CAMERA_MOVES_PRODUCT.length]);
@@ -1897,12 +1945,12 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation, direction)
   if (customMotion) parts.push(`Motion detail: ${customMotion}.`);
 
   if (isContinuation) {
-    parts.push("This shot continues seamlessly from the first frame: same lighting, same colors, same composition and the same product with identical shape, label and colors.");
+    parts.push("This shot continues seamlessly from the first frame: same lighting, same colors, same medium-shot composition and the same product with identical shape and colors.");
   }
 
-  parts.push("Constant continuous motion from the first to the last frame, never pausing. Photorealistic, sharp focus, single continuous shot.");
+  parts.push("Constant gentle continuous motion from the first to the last frame, never pausing, no zooming in. Photorealistic, sharp focus, single continuous shot.");
 
-  const prompt = applyWardrobeGuard(parts.join(" "), niche).replace(/\s{2,}/g, " ").trim().slice(0, 1100);
+  const prompt = applyWardrobeGuard(parts.join(" "), niche).replace(/\s{2,}/g, " ").trim().slice(0, 1400);
   const negative = buildClipNegative(ctx, body, niche, styleId);
 
   return { prompt, negative };
@@ -1956,6 +2004,7 @@ function budgetSummary(env) {
     videoBudgetUsd: VIDEO_BUDGET_USD,
     videoBudgetBrl: Math.round(VIDEO_BUDGET_USD * USD_TO_BRL * 100) / 100,
     clipBudgetUsd: CLIP_BUDGET_USD,
+    maxPunchIn: MAX_PUNCH_IN,
     perDuration,
   };
 }
@@ -1977,6 +2026,7 @@ function nexoraCatalog() {
       })),
     nexoraEstilos: CINEMATIC_STYLE_IDS.map((id) => CINEMATIC_STYLES[id]),
     negativePromptTikTokShop: NEGATIVE_PROMPT_TIKTOK_SHOP,
+    maxPunchIn: MAX_PUNCH_IN,
   };
 }
 
@@ -2095,7 +2145,7 @@ function extractProductSelectionParams(body, fallbackDuration = 6) {
     body?.detalhesProduto ?? body?.productDetails ?? body?.visualDescription ?? body?.visual_description ?? "",
     200
   );
-  // Super Macro 100mm: SOMENTE o ponto físico de close extremo
+  // Detalhe de foco: SOMENTE o ponto físico de destaque
   const detalheMacro = sanitizePhysicalField(
     body?.detalheMacro ?? body?.macroDetail ?? body?.macro_detail ?? "",
     90
@@ -2588,6 +2638,9 @@ export async function onRequestPost(context) {
 
       if (isProductScenePhoto && cleanedScenePrompt) {
         cleanedScenePrompt = sanitizeProductScenePrompt(cleanedScenePrompt, isSecondProductScenePhoto, isTechHardwareScenePhoto);
+      } else if (cleanedScenePrompt && action === "submit_scene") {
+        // Cenas de relógio/macro/humanas também perdem close apertado e zoom agressivo
+        cleanedScenePrompt = softenTightFraming(cleanedScenePrompt);
       }
 
       let finalScenePrompt =
@@ -2615,7 +2668,7 @@ export async function onRequestPost(context) {
       if (isHumanScenePhoto && cleanedScenePrompt && !/unobstructed full-bleed camera lens/i.test(cleanedScenePrompt)) {
         const frontalTwoHandLock =
           isHandheldDualRefAfter && !/symmetrical/i.test(cleanedScenePrompt)
-            ? " Symmetrical straight-on frontal pose facing the camera, other equipment stored neatly in the softly blurred background, left hand supporting the left side and right hand supporting the right side of the single product from Reference Image 2, centered at chest height, label facing the camera."
+            ? " Symmetrical straight-on frontal pose facing the camera, other equipment stored neatly in the softly blurred background, left hand supporting the left side and right hand supporting the right side of the single product from Reference Image 2, centered at chest height, front facing the camera."
             : "";
         finalScenePrompt = `${cleanedScenePrompt}${frontalTwoHandLock} ${OPEN_LENS_TRACKING_CLAUSE}.`;
       } else if (isProductScenePhoto && !injectStyle && cleanedScenePrompt && !isCleanV42Scene && !hasSoloLock) {
@@ -2651,6 +2704,14 @@ export async function onRequestPost(context) {
 
       if (action === "submit_scene") {
         finalScenePrompt = applyWardrobeGuard(finalScenePrompt, sceneNiche);
+        // Enquadramento respirado em toda foto-base de produto/relógio (o macro mantém o foco no detalhe)
+        if ((isProductScenePhoto || (isWatchScenePhoto && !rawSceneRole.startsWith("person"))) && !/generous breathing room around it, smooth cinematic camera glide/i.test(finalScenePrompt)) {
+          finalScenePrompt = `${finalScenePrompt} ${FRAMING_CLAUSE}`;
+        }
+        // Superfície limpa obrigatória (Nano Banana não aceita negative prompt: a blindagem vai no positivo)
+        if (!/clean unbranded smooth product surface/i.test(finalScenePrompt)) {
+          finalScenePrompt = `${finalScenePrompt} ${CLEAN_SURFACE_CLAUSE}`;
+        }
         if (!/CLEAN FRAME/.test(finalScenePrompt)) finalScenePrompt = `${finalScenePrompt} ${CLEAN_FRAME_CLAUSE}`;
         finalScenePrompt = finalScenePrompt.replace(/\s{2,}/g, " ").trim();
         sceneDirection = {
@@ -2662,7 +2723,14 @@ export async function onRequestPost(context) {
           cenario: sceneScenario,
           detalheMacro: sceneMacro,
           styleInjected: injectStyle,
+          enquadramento: "medium_shot_breathing_room",
+          superficieLimpa: true,
         };
+      } else if (action === "generate_angle") {
+        // Ângulos 3D: apenas a blindagem anti-texto inventado (composição do kit intocada)
+        if (!/clean unbranded smooth product surface/i.test(finalScenePrompt)) {
+          finalScenePrompt = `${finalScenePrompt} ${CLEAN_SURFACE_CLAUSE}`.replace(/\s{2,}/g, " ").trim();
+        }
       }
 
       let inputPayload;
@@ -2859,9 +2927,10 @@ export async function onRequestPost(context) {
         estiloNome: CINEMATIC_STYLES[clipStyle]?.nome || "Lifestyle humano",
         estiloExplicito: clipStyleExplicit,
         variacaoF: clipStyle === "F" ? direction.fVariant : null,
+        zoomDigital: { maxPunchIn: MAX_PUNCH_IN, easing: "ease-in-out", modo: "suave_sem_corte" },
         cortesDeRetencao: [
           { start: 0, end: r2(clipPlan.clipSeconds / 2), punchIn: 1.0 },
-          { start: r2(clipPlan.clipSeconds / 2), end: clipPlan.clipSeconds, punchIn: 1.12, whooshAt: r2(clipPlan.clipSeconds / 2 - 0.1) },
+          { start: r2(clipPlan.clipSeconds / 2), end: clipPlan.clipSeconds, punchIn: MAX_PUNCH_IN, punchInEasing: "ease-in-out", whooshAt: r2(clipPlan.clipSeconds / 2 - 0.1) },
         ],
         prompt: clipPrompt,
         negativePrompt: clipNegative,
