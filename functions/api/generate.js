@@ -27,7 +27,7 @@ function normalizarTexto(texto = "") {
  *   Cut 1 (0.0–1.6s) Gancho cinético / snap-zoom / unboxing / prova física
  *   Cut 2 (1.6–3.4s) Órbita lateral 45°/90° (perfil, espessura, botões, encaixe)
  *   Cut 3 (3.4–5.4s) Super Macro 100mm extremo com profundidade de campo rasa
- *   Cut 4 (5.4–7.4s) Interação humana real (mãos em uso, sem rosto desfocado)
+ *   Cut 4 (5.4–7.4s) Produto em uso real elegante (prompt seguro p/ filtros fal.ai)
  *   Cut 5 (7.4–10s)  Hero Lock autoritário no MESMO cenário
  * Multiplicador combinatório: Gancho × Cenário × Coreografia × Macro × Ação ×
  * Iluminação × Hero Lock × Ângulo de Copy PT-BR, com histórico anti-repetição.
@@ -112,7 +112,7 @@ const MATRIZ_CINEMA_NICHOS = {
     ],
     macros: ["the dial subdials and polished hands", "the bezel screws and brushed metal finish", "the knurled crown and pushers", "the bracelet links and clasp machining", "the applied indices and crystal edge"],
     acoes: [
-      "hands turning the crown with precise fingertips, the second hand responding",
+      "a hand turning the knurled crown precisely, the second hand of the dial responding",
       "hands fastening the watch on the wrist and closing the clasp with a firm click",
       "a wrist raising the watch to check the time, light gliding across the case",
       "hands adjusting the bracelet on the wrist and rotating it to catch the light"
@@ -142,10 +142,10 @@ const MATRIZ_CINEMA_NICHOS = {
     orbitas: ["45-degree orbit showing glass thickness and the liquid refracting light", "90-degree orbit revealing the collar, atomizer and cap fit"],
     macros: ["the cut-glass facets refracting light", "the atomizer nozzle and metal collar", "the liquid inside the glass with tiny reflections", "the cap edge and its finish", "mist droplets beading on the glass"],
     acoes: [
-      "a hand pressing the atomizer, releasing a fine mist onto the inner wrist",
-      "fingers lifting the bottle from the tray and spraying toward the neck line",
+      "a hand pressing the atomizer, releasing a fine glowing mist into the backlight",
+      "a hand lifting the bottle from the tray and releasing a fine glowing mist into the light",
       "a hand placing the cap back on the bottle with a precise click",
-      "two wrists gently pressed together after spraying, the bottle in soft focus beside them"
+      "the bottle placed back on the brass tray as the last of the mist drifts through the light"
     ],
     luzes: ["warm amber rim light with soft chiaroscuro key", "backlit glow making the liquid luminous", "soft diffused morning light with golden highlights", "low-key light with a single warm spotlight on the glass"],
     herois: ["the bottle locked centered on the set surface, glass glowing with backlight", "the bottle standing still with a last wisp of mist dissolving behind it"]
@@ -165,16 +165,16 @@ const MATRIZ_CINEMA_NICHOS = {
     ganchos: [
       "snap-zoom to a swatch of the product being smeared across a glass surface",
       "unboxing: the cap twists off and the camera punches in on the texture",
-      "physical proof: a drop of product beads on the skin and spreads smoothly",
+      "physical proof: a drop of product beads on a clear glass slab and spreads smoothly",
       "whip-in as the pump is pressed and a glossy dose appears",
       "a fingertip scoops the cream, revealing its rich texture in the light"
     ],
     orbitas: ["45-degree orbit showing the pump/cap fit and the bottle silhouette", "90-degree orbit revealing packaging thickness and side finish"],
-    macros: ["the cream texture and its glossy surface", "the pump nozzle and a tiny droplet", "the dropper tip releasing a single drop", "the swatch spreading on skin", "the cap thread and finish"],
+    macros: ["the cream texture and its glossy surface", "the pump nozzle and a tiny droplet", "the dropper tip releasing a single drop", "the swatch spreading on a glass slab", "the cap thread and finish"],
     acoes: [
-      "fingertips dispensing the product onto the back of the other hand and spreading it gently",
-      "a hand applying the product along the cheekbone with soft strokes",
-      "hands pressing the pump and massaging the product between the palms",
+      "a hand dispensing a glossy dose of the product onto a marble palette",
+      "a hand holding the open product above the vanity, a creamy swirl visible on the applicator",
+      "a hand pressing the pump, a glossy dose landing on a small glass dish",
       "a hand holding the product label-forward while the other closes the cap"
     ],
     luzes: ["soft diffused morning daylight", "bright airy key light with gentle bloom", "clean beauty light with soft wrap and subtle reflections", "warm golden-hour window light"],
@@ -203,7 +203,7 @@ const MATRIZ_CINEMA_NICHOS = {
     macros: ["the fine powder grains on the scoop", "the powder dissolving in water", "the lid thread and seal", "capsules tumbling in slow motion", "condensation droplets on the shaker"],
     acoes: [
       "hands preparing a dose with a scoop into a shaker bottle",
-      "an athlete's hands shaking the shaker and twisting the lid shut",
+      "hands shaking the shaker and twisting the lid shut beside the container",
       "a hand gripping a dumbbell beside the container mid-training",
       "hands pouring the shake into a glass after training"
     ],
@@ -256,16 +256,16 @@ const MATRIZ_CINEMA_NICHOS = {
       "snap-zoom as the shoe stomps onto the ground, dust bursting",
       "unboxing: the box lid flips and the shoe is lifted out by its heel",
       "physical proof: a hand bends the sole and it springs back instantly",
-      "whip-in to a foot landing a step in slow motion",
+      "whip-in to the shoe landing a step in slow motion",
       "the shoe drops into frame and bounces once, camera punching in"
     ],
     orbitas: ["90-degree orbit showing the side profile and midsole height", "45-degree orbit revealing heel counter and lacing"],
     macros: ["the stitching on the upper", "the outsole tread pattern", "the lace eyelets", "the midsole foam texture", "the heel tab finish"],
     acoes: [
-      "hands tying the laces on a foot resting on the bench",
+      "hands tying the laces of the shoe resting on the bench",
       "a hand pressing and flexing the sole to show its cushioning",
-      "feet walking forward on the path, steps light and confident",
-      "a hand sliding the foot into the shoe and pulling the heel tab"
+      "the shoes walking forward on the path, steps light and confident",
+      "a hand pulling the heel tab of the shoe on the bench"
     ],
     luzes: ["crisp afternoon sunlight", "neon dusk light with wet reflections", "hard studio spotlight with volumetric dust", "warm golden backlight"],
     herois: ["the shoe locked on the set surface in a perfect side profile", "the pair standing still in a three-quarter hero angle"]
@@ -280,11 +280,11 @@ const MATRIZ_CINEMA_NICHOS = {
       "a soft pastel rug with toys softly blurred around",
       "a colorful stacked-block landscape with soft daylight",
       "a white table with confetti bokeh behind",
-      "a cozy kids' corner with fairy lights blurred"
+      "a cozy playroom corner with fairy lights blurred"
     ],
     ganchos: [
       "snap-zoom as the toy pops out of its box",
-      "unboxing: small hands tear open the box and lift the toy",
+      "unboxing: hands tear open the box and lift the toy",
       "physical proof: the toy moves/lights up on its own as the camera punches in",
       "whip-in to the toy landing in frame with a bounce",
       "confetti falls as the toy is revealed"
@@ -292,10 +292,10 @@ const MATRIZ_CINEMA_NICHOS = {
     orbitas: ["45-degree orbit showing the toy's parts and proportions", "low 90-degree orbit making the toy look heroic"],
     macros: ["the joints and moving parts", "the material texture and colors", "the buttons or lights", "the small details and edges", "the connection points"],
     acoes: [
-      "small child hands playing with the toy and moving its parts",
-      "child and adult hands building together with the toy",
-      "small hands lifting the toy happily toward the camera",
-      "a child's hand pressing a button and the toy responding"
+      "hands playing with the toy and moving its parts on the play table",
+      "two pairs of hands building together with the toy",
+      "hands lifting the toy happily toward the camera",
+      "a hand pressing a button and the toy responding"
     ],
     luzes: ["soft bright daylight", "warm playful light with pastel bokeh", "bright even light with gentle shadows", "sunny window light"],
     herois: ["the toy centered on the table, colors vivid and still", "the toy standing heroically with soft confetti settling"]
@@ -325,7 +325,7 @@ const MATRIZ_CINEMA_NICHOS = {
       "hands placing the product for the pet in real everyday use",
       "hands adjusting the product while the happy pet enjoys it",
       "a hand cleaning the product easily",
-      "hands fastening the product on the pet gently"
+      "hands fastening the product for the pet gently"
     ],
     luzes: ["warm morning window light", "soft bright daylight", "golden afternoon light", "clean natural light"],
     herois: ["the product centered on the set surface with the pet resting beside it", "the product standing still in warm light"]
@@ -338,7 +338,7 @@ const MATRIZ_CINEMA_NICHOS = {
     cenarios: [
       "a clean dark car center console in daylight",
       "a modern car dashboard with the road blurred through the windshield",
-      "a dark garage with reflections on a polished car body",
+      "a dark garage with reflections on polished car paintwork",
       "a wet road at night with headlight bokeh",
       "a workshop bench with tools softly blurred"
     ],
@@ -382,7 +382,7 @@ const MATRIZ_CINEMA_NICHOS = {
     orbitas: ["45-degree orbit showing the hardware and shape", "90-degree orbit revealing thickness and stitching"],
     macros: ["the clasp mechanism", "the stones/metal sparkle", "the stitching and leather grain", "the hardware engraving-free surface", "the chain links"],
     acoes: [
-      "fingers fastening the clasp and letting the piece catch the light",
+      "a hand fastening the clasp and letting the piece catch the light",
       "hands opening the bag and showing its interior compartments",
       "a hand lifting the bag by its handle",
       "hands placing the piece into an open gift box"
@@ -445,7 +445,7 @@ const MATRIZ_CINEMA_NICHOS = {
       "hands operating the device in real use (pressing, connecting or typing)",
       "hands picking up the device and showing it while using it",
       "hands plugging a cable into the device",
-      "fingers placing earbuds into the case / wearing the device naturally"
+      "a hand placing the earbuds into the charging case, the lid closing with a click"
     ],
     luzes: ["sharp cyan and warm amber beams", "crisp neutral key light with cool rim", "neon accent light with glossy reflections", "clean daylight desk light"],
     herois: ["the device locked centered on the set surface, LED glowing", "the device standing still with a light sweep along its edge"]
@@ -475,7 +475,7 @@ const MATRIZ_CINEMA_NICHOS = {
       "hands smoothing and adjusting the fabric on a hanger",
       "hands folding the garment neatly on a table",
       "hands stretching the fabric to show its elasticity",
-      "a person adjusting the garment while wearing it, body framed from the neck down"
+      "a hand smoothing the sleeve cuff of the garment on a light oak clothing rail"
     ],
     luzes: ["soft golden window light", "airy diffused editorial light", "warm afternoon sun", "clean bright studio light"],
     herois: ["the garment displayed centered on the hanger", "the garment folded neatly in a hero composition"]
@@ -653,7 +653,7 @@ function gerarDirecaoCinematografica({
     { corte: 1, inicio: tempos[0][0], fim: tempos[0][1], tipo: "gancho", texto: N.ganchos[escolha.g] },
     { corte: 2, inicio: tempos[1][0], fim: tempos[1][1], tipo: "orbita", texto: orbitas[escolha.o] },
     { corte: 3, inicio: tempos[2][0], fim: tempos[2][1], tipo: "macro_100mm", texto: `extreme 100mm super macro on ${macroTxt}, ${MOVIMENTOS_MACRO[escolha.mm]}, very shallow depth of field` },
-    { corte: 4, inicio: tempos[3][0], fim: tempos[3][1], tipo: "acao_humana", texto: `${N.acoes[escolha.a]}, real natural hands with correct anatomy, product sharp, no blurred faces` },
+    { corte: 4, inicio: tempos[3][0], fim: tempos[3][1], tipo: "acao_humana", texto: `${N.acoes[escolha.a]}, elegant real product-in-use moment, product sharp and centered` },
     { corte: 5, inicio: tempos[4][0], fim: tempos[4][1], tipo: "hero_lock", texto: herois[escolha.h] }
   ];
 
@@ -774,7 +774,7 @@ const DEFAULT_CLIP_MODEL = VIDEO_ENGINE_CHAINS[VIDEO_ENGINE][0];
 
 // Trava universal de fidelidade + limpeza de marca para imagens/ângulos
 const IMAGE_FIDELITY_CLEAN_LOCK =
-  "Preserve 100% of the real product's geometry, colors, proportions, dial/face layout, screws, buttons, ports, seams and hardware exactly as in the reference images; erase ONLY trademark logos and brand names — clean unbranded surfaces, zero gibberish text, zero distorted letters.";
+  "Preserve 100% of the real product's geometry, colors, proportions, dial layout, screws, buttons, ports, seams and hardware exactly as in the reference images; erase ONLY trademark logos and brand names — clean unbranded surfaces, zero gibberish text, zero distorted letters.";
 
 // Wan 2.2 A14B: 81 frames @ 16 fps = 5,0s por clipe (custo fixo e previsível)
 const WAN22_FPS = 16;
@@ -857,7 +857,9 @@ function neutralizePlainBackground(text) {
 // ============================================================================
 const TRADEMARK_RULES_BASE = [
   // ---- Relógios ----
-  { brand: "invicta", models: "zeus|bolt|pro\\s*diver|reserve|subaqua|venom|speedway|russian\\s+diver|excursion|aviator|specialty|lupah|coalition\\s+forces|s1\\s+rally|magnum|grand\\s+diver|marvel|dc\\s+comics", pt: "relógio", en: "watch", bare: true },
+  { brand: "invicta", models: "zeus|bolt|pro\\s*diver|reserve|subaqua|venom|speedway|russian\\s+diver|excursion|aviator|specialty|lupah|coalition\\s+forces|s1\\s+rally|magnu[mn]|grand\\s+diver|marvel|dc\\s+comics", pt: "relógio", en: "watch", bare: true },
+  // "Magnun" (grafia comum de linha de relógio de marca) → sempre removida, mesmo sem a marca
+  { brand: "magnun", models: "", pt: "", en: "", bare: false },
   { brand: "rolex", models: "submariner|daytona|datejust|gmt[\\s-]?master(?:\\s*ii)?|yacht[\\s-]?master|day[\\s-]?date|oyster(?:\\s+perpetual)?|explorer|sea[\\s-]?dweller|milgauss|sky[\\s-]?dweller|cosmograph", pt: "relógio", en: "watch", bare: true },
   { brand: "omega(?!\\s*-?\\s*\\d)", models: "speedmaster|seamaster|constellation|de\\s+ville|aqua\\s+terra|moonwatch|planet\\s+ocean", pt: "relógio", en: "watch", bare: true },
   { brand: "tag[\\s-]?heuer", models: "carrera|monaco|aquaracer|formula\\s*1|autavia", pt: "relógio", en: "watch", bare: true },
@@ -1018,9 +1020,9 @@ const CAMERA_MOVES_PRODUCT = [
 ];
 
 const CAMERA_MOVES_HUMAN = [
-  "The camera tracks smoothly in front of the person at chest height with a slow push-in.",
-  "The camera glides slowly sideways alongside the person, keeping them centered in frame.",
-  "The camera slowly pushes in toward the person's face and the product.",
+  "The camera tracks smoothly toward the product in use with a slow push-in.",
+  "The camera glides slowly sideways alongside the product in use, keeping it centered in frame.",
+  "The camera slowly pushes in toward the product, ending on a crisp detail.",
 ];
 
 const CLIP_NEG_BASE =
@@ -1029,9 +1031,301 @@ const CLIP_NEG_PRODUCT =
   "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, fast spinning product, floating extra parts, different product model, redesigned product";
 const CLIP_NEG_WATCH =
   "different watch model, round case replacing angular case, octagonal case turning round, redesigned bezel, missing subdials, extra subdials, changed dial layout, changed strap, model substitution, melting bracelet, fast spinning watch";
+// v49: sem termos anatômicos (disparavam o content checker da fal.ai)
 const CLIP_NEG_HUMAN =
-  "deformed hands, extra fingers, fused fingers, missing fingers, extra limbs, distorted face, face morphing, identity change, walking backwards, crowd in background, dropping the product";
+  "duplicated product, product changing shape, product melting, crowd in background, walking backwards, dropping the product, cluttered frame";
 const CLIP_NEG_DEBRAND = "brand logo, brand name, wordmark, lettering on product";
+
+// ============================================================================
+// v49: BLINDAGEM CONTRA O CONTENT CHECKER DA FAL.AI
+// 1) Nenhum prompt enviado à fal.ai contém rosto/face/skin/body ou termos
+//    anatômicos negativos — cenas de uso viram "produto em uso elegante".
+// 2) Bloqueio (content checker / flagged) → fallback imediato com prompt 100%
+//    focado no produto: imagem → fal-ai/nano-banana/edit, vídeo → H3-Max.
+// ============================================================================
+const FAL_UNSAFE_TERMS_RX =
+  /\b(rostos?|faces?|facial|skin|pele|body|bodies|corpo|heads?|eyes?|olhos?|portraits?|lips?|neck(?:line)?s?|pesco[cç]o|chest|torso|cheeks?|cheekbones?|collarbones?|anatom\w*|fingers?|fingertips?|dedos?|limbs?|nude|naked|nudity|bare|flesh|shirtless|deformed|disfigured|mutated|mutilated|blink\w*|smil\w*|breath\w*|kiss\w*|sexy|sensual\w*|lingerie|bikini|underwear|cleavage|child(?:ren)?|kids?|bab(?:y|ies)|crian[cç]as?|infantil)\b/i;
+
+const FAL_SAFE_REPLACEMENTS = [
+  [/\b(?:full\s+)?(?:upright\s+)?(front|rear|back|main|hero|top|bottom|side)\s+faces?\b/gi, "$1 side"],
+  [/\bwatch\s+faces?\b/gi, "dial"],
+  [/\bdial\s*\/\s*faces?\b/gi, "dial"],
+  [/\bfaces?\s+of\s+the\b/gi, "front of the"],
+  [/\bclock\s+faces?\b/gi, "dial"],
+  [/\bbody\s+(?:splash|mist)\b/gi, "fragrance mist"],
+  [/\bcar\s+body(?:work)?\b/gi, "car paintwork"],
+  [/\bcase\s+body\b/gi, "case"],
+  [/\b(?:product|bottle|device|main)\s+body\b/gi, "product"],
+  [/\bbody\s+of\s+the\s+(product|bottle|device|watch|case)\b/gi, "$1"],
+  [/\bface\s*down\b/gi, "upside down"],
+  [/\bface\s*up\b/gi, "upright"],
+];
+
+function toFalSafePrompt(text, maxLen = 1800) {
+  let s = String(text || "");
+  if (!s.trim()) return "";
+  for (const [rx, rep] of FAL_SAFE_REPLACEMENTS) s = s.replace(rx, rep);
+  // Remove cada frase/cláusula que ainda contenha um termo de risco (inclusive negações tipo "no faces")
+  const sentences = s.split(/(?<=[.;!?])\s+/);
+  const keptSentences = [];
+  for (const sen of sentences) {
+    if (!FAL_UNSAFE_TERMS_RX.test(sen)) {
+      keptSentences.push(sen);
+      continue;
+    }
+    const clauses = sen.split(/,\s*|\s+[—–-]\s+|:\s+/);
+    const keep = clauses.filter((c) => c.trim() && !FAL_UNSAFE_TERMS_RX.test(c));
+    if (keep.length) keptSentences.push(keep.join(", ").replace(/[,\s]+$/, "") + ".");
+  }
+  return keptSentences
+    .join(" ")
+    .replace(/\s+([,.;])/g, "$1")
+    .replace(/([,;])\s*([.;])/g, "$2")
+    .replace(/\.{2,}/g, ".")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function isContentFlagged(errLike) {
+  let s = "";
+  try {
+    s = typeof errLike === "string" ? errLike : JSON.stringify(errLike || {});
+  } catch (_) {
+    s = String(errLike || "");
+  }
+  return /content[\s_-]*checker|flagged|content[\s_-]*polic|policy[\s_-]*violation|nsfw|sensitive\s+content|safety\s+(?:checker|filter|system)|moderation|prohibited/i.test(s);
+}
+
+// Cena de uso real elegante por nicho (sem pessoas descritas, sem anatomia)
+const SAFE_USE_SCENES = {
+  relogios: [
+    "Luxury wristwatch worn cleanly on a wrist cuff next to a dark leather sleeve, warm cinematic studio lighting, macro product photography",
+    "the exact watch worn on a crisp shirt cuff resting on a dark walnut desk beside a leather notebook, warm evening light, macro product photography",
+  ],
+  perfumaria: [
+    "the exact perfume bottle held elegantly by a hand in a cream knit sleeve above a marble vanity, a fine glowing mist in the backlight, luxury fragrance commercial photography",
+    "the exact perfume bottle on a brass tray on a marble vanity with its cap lifted, a fine glowing mist drifting in soft morning light, luxury fragrance commercial photography",
+  ],
+  beleza: [
+    "the exact beauty product open on a white marble vanity with a glossy swatch of its texture on a glass palette, soft morning daylight, premium skincare commercial photography",
+    "the exact beauty product held by a hand in a white robe sleeve above a bright bathroom vanity, soft diffused daylight, premium beauty commercial photography",
+  ],
+  suplementos: [
+    "the exact supplement container on a gym bench beside a shaker bottle and a scoop of powder, punchy athletic lighting, sports nutrition commercial photography",
+    "a hand in an athletic sleeve holding a scoop of powder above the exact supplement container next to a shaker bottle, dramatic gym lighting, sports nutrition commercial photography",
+  ],
+  oculos: [
+    "the exact sunglasses unfolded on a sunlit café table beside a coffee cup on a bright city boulevard, crisp summer light, eyewear commercial photography",
+    "the exact sunglasses held by a hand in a light summer sleeve against a bright sunny street, golden sun flare, eyewear commercial photography",
+  ],
+  calcados: [
+    "the exact shoe on a sunlit park bench beside a running path with its laces neatly tied, crisp afternoon light, footwear commercial photography",
+    "the exact shoes stepping onto an urban concrete step in crisp afternoon sun, dynamic footwear commercial photography",
+  ],
+  brinquedos: [
+    "the exact toy in action on a light birch play table in a cheerful sunlit playroom with pastel toys blurred behind, toy commercial photography",
+    "the exact toy being played with on a soft pastel rug, colorful bokeh, bright daylight, toy commercial photography",
+  ],
+  pet: [
+    "the exact pet product in everyday use on a light wooden floor of a bright living room with a happy pet nearby, warm window light, pet product commercial photography",
+    "the exact pet product placed on a cozy cream cushion with a happy pet resting beside it, warm morning light, pet product commercial photography",
+  ],
+  automotivo: [
+    "the exact product installed in its real place inside a clean modern car interior, daylight through the windshield, automotive accessory commercial photography",
+    "the exact product in use on a modern car dashboard with the road softly blurred beyond the windshield, automotive commercial photography",
+  ],
+  bolsas_joias: [
+    "the exact piece displayed on a deep emerald velvet podium in an upscale boutique, warm golden spotlights and sparkling bokeh, luxury accessory commercial photography",
+    "the exact piece worn cleanly on an elegant silk sleeve cuff at a boutique counter, warm spotlights, luxury accessory commercial photography",
+  ],
+  casa: [
+    "the exact product in use on a bright quartz kitchen countertop with fresh ingredients and a wooden cutting board, warm morning sunlight, home product commercial photography",
+    "a hand in a rolled-up linen sleeve using the exact product on a sunlit kitchen counter, the finished result beside it, home product commercial photography",
+  ],
+  tech: [
+    "the exact device in use on a clean modern creator desk with a monitor glow softly blurred, crisp neutral key light with a subtle cool rim, tech commercial photography",
+    "a hand in a dark-grey sweatshirt sleeve operating the exact device on a matte desk mat, sleek tech commercial photography",
+  ],
+  moda: [
+    "the exact garment on a hanger on a light oak clothing rail in an airy sunlit boutique atelier, soft golden window light, fashion commercial photography",
+    "the exact garment folded neatly on a minimalist cream boutique table with its fabric texture visible, soft golden light, fashion commercial photography",
+  ],
+  universal: [
+    "the exact product in elegant everyday use in a bright clean modern interior, soft natural daylight, premium commercial product photography",
+    "the exact product held by a hand in a neutral sleeve in a bright real-life setting, soft natural daylight, premium commercial product photography",
+  ],
+};
+
+const SAFE_PRODUCT_SETS = {
+  relogios: "on a polished black marble slab, warm cinematic studio lighting with a crisp rim light, macro product photography",
+  perfumaria: "on a smoked-crystal block, warm amber backlight with a soft glow, luxury product photography",
+  beleza: "on a honed white marble vanity, soft morning daylight, premium product photography",
+  suplementos: "on a dark basalt pedestal, punchy studio lighting with a teal rim light, product photography",
+  oculos: "on a warm wooden ledge in crisp summer light, product photography",
+  calcados: "on a textured concrete step in crisp afternoon light, product photography",
+  brinquedos: "on a light birch play table in bright daylight, product photography",
+  pet: "on a light wooden floor in warm window light, product photography",
+  automotivo: "on a clean dark car console in daylight, product photography",
+  bolsas_joias: "on a deep emerald velvet podium with warm golden spotlights, luxury product photography",
+  casa: "on a bright quartz kitchen countertop in warm morning sunlight, product photography",
+  tech: "on a matte carbon-fiber pedestal with a thin glowing edge light, tech product photography",
+  moda: "on a minimalist cream boutique table in soft golden light, product photography",
+  universal: "on a clean stone pedestal, warm cinematic studio lighting, premium product photography",
+};
+
+function safeNicheKey(body, text = "") {
+  try {
+    return resolverNichoCinema(
+      body?.nicheKey || body?.productCategory || body?.categoriaForcada || body?.categoria || "",
+      `${body?.nomeProduto || ""} ${body?.productName || ""} ${text}`
+    );
+  } catch (_) {
+    return "universal";
+  }
+}
+
+function safeProductName(body, fallback = "product") {
+  const raw = sanitizeTrademarks(body?.nomeProduto || body?.productName || "", "en").text;
+  const clean = toFalSafePrompt(cleanInlineText(raw, 60), 60).replace(/[.]+$/, "");
+  return clean || fallback;
+}
+
+const SAFE_FIDELITY_TAIL =
+  "The product is identical to the reference image in shape, colors, materials and proportions, with clean unbranded surfaces, zero gibberish text, zero distorted letters. Vertical 9:16, sharp focus, true-to-life colors.";
+
+function buildSafeUseScenePrompt(body, variant = 1) {
+  const k = safeNicheKey(body);
+  const pool = SAFE_USE_SCENES[k] || SAFE_USE_SCENES.universal;
+  const scene = pool[(Math.max(1, variant) - 1) % pool.length];
+  return toFalSafePrompt(`Ultra-realistic vertical 9:16 commercial photograph: ${scene}. ${SAFE_FIDELITY_TAIL}`);
+}
+
+function buildSafeProductImagePrompt(body) {
+  const k = safeNicheKey(body);
+  const set = SAFE_PRODUCT_SETS[k] || SAFE_PRODUCT_SETS.universal;
+  return toFalSafePrompt(
+    `Ultra-realistic vertical 9:16 commercial photograph of the exact ${safeProductName(body)} from the reference image standing alone and centered ${set}. Only the product appears in this shot. ${SAFE_FIDELITY_TAIL}`
+  );
+}
+
+function buildSafeProductClipPrompt(body) {
+  const k = safeNicheKey(body);
+  const set = SAFE_PRODUCT_SETS[k] || SAFE_PRODUCT_SETS.universal;
+  return toFalSafePrompt(
+    `Premium vertical commercial video of the exact ${safeProductName(body)} shown in the first frame, centered and completely rigid ${set}. The camera performs a slow, smooth arc around the product while soft light reflections glide across its surfaces. Exact same shape, colors and proportions in every frame, clean unbranded surfaces. No text, no logos, single continuous shot.`
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Fallback no meio da fila (bloqueio aparece só no resultado): o plano seguro
+// vai ASSINADO (HMAC) dentro do statusUrl, que o frontend devolve em cada poll.
+// O mapeamento job original → job de fallback fica em KV (env.NX_JOBS_KV, se
+// existir) + Cache API + memória, para nunca resubmeter o mesmo corte 2 vezes.
+// ---------------------------------------------------------------------------
+const SAFE_FALLBACK_ENDPOINTS = new Set([SCENE_MODEL_NB_EDIT_LEGACY, "minimax/h3-max/image-to-video"]);
+const FALLBACK_TTL_SEC = 7200;
+const FALLBACK_MEMO = new Map();
+
+function b64urlEncode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function b64urlDecode(s) {
+  const b = String(s || "").replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(b + "=".repeat((4 - (b.length % 4)) % 4));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+async function hmacHex(secret, data) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function fallbackSecret(env) {
+  return String(env?.NX_FALLBACK_SECRET || env?.SUPABASE_SERVICE_ROLE_KEY || env?.FAL_KEY || "");
+}
+
+async function signFallbackPlan(env, plan) {
+  const secret = fallbackSecret(env);
+  if (!secret) return "";
+  const body = b64urlEncode(JSON.stringify(plan));
+  return `${body}.${await hmacHex(secret, body)}`;
+}
+
+async function verifyFallbackPlan(env, token, userId) {
+  try {
+    const [body, sig] = String(token || "").split(".");
+    if (!body || !sig) return null;
+    const secret = fallbackSecret(env);
+    if (!secret || (await hmacHex(secret, body)) !== sig) return null;
+    const plan = JSON.parse(b64urlDecode(body));
+    if (!plan || plan.uid !== userId || Number(plan.exp) < Date.now() / 1000) return null;
+    if (!SAFE_FALLBACK_ENDPOINTS.has(plan.endpoint) || !plan.payload || typeof plan.payload !== "object") return null;
+    return plan;
+  } catch (_) {
+    return null;
+  }
+}
+
+function attachFallbackToken(statusUrl, token) {
+  if (!statusUrl || !token) return statusUrl;
+  return `${statusUrl}${statusUrl.includes("?") ? "&" : "?"}nxfb=${token}`;
+}
+
+function splitFallbackToken(url) {
+  const s = String(url || "");
+  const m = s.match(/[?&]nxfb=([^&#]+)/);
+  if (!m) return { url: s, token: "" };
+  const clean = s.replace(/([?&])nxfb=[^&#]+&?/, "$1").replace(/[?&]$/, "");
+  return { url: clean, token: m[1] };
+}
+
+function requestIdFromQueueUrl(url) {
+  const m = String(url || "").match(/\/requests\/([^/?#]+)/);
+  return m ? m[1] : "";
+}
+
+async function fallbackMapGet(env, reqId) {
+  if (!reqId) return null;
+  if (FALLBACK_MEMO.has(reqId)) return FALLBACK_MEMO.get(reqId);
+  try {
+    if (env?.NX_JOBS_KV) {
+      const v = await env.NX_JOBS_KV.get(`nxfb:${reqId}`, "json");
+      if (v) return v;
+    }
+  } catch (_) {}
+  try {
+    if (typeof caches !== "undefined" && caches.default) {
+      const r = await caches.default.match(`https://nexora-fallback.internal/${reqId}`);
+      if (r) return await r.json();
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function fallbackMapSet(env, reqId, value) {
+  if (!reqId) return;
+  FALLBACK_MEMO.set(reqId, value);
+  if (FALLBACK_MEMO.size > 2000) FALLBACK_MEMO.delete(FALLBACK_MEMO.keys().next().value);
+  try {
+    if (env?.NX_JOBS_KV) await env.NX_JOBS_KV.put(`nxfb:${reqId}`, JSON.stringify(value), { expirationTtl: FALLBACK_TTL_SEC });
+  } catch (_) {}
+  try {
+    if (typeof caches !== "undefined" && caches.default) {
+      await caches.default.put(
+        `https://nexora-fallback.internal/${reqId}`,
+        new Response(JSON.stringify(value), { headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${FALLBACK_TTL_SEC}` } })
+      );
+    }
+  } catch (_) {}
+}
 
 // Cláusula afirmativa de lente desobstruída nas cenas humanas (foto-base)
 const OPEN_LENS_TRACKING_CLAUSE =
@@ -1663,33 +1957,24 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
   const parts = [];
 
   if (ctx.isHuman) {
+    // v49: cena de uso real descrita só como "produto em uso elegante" (zero anatomia/rosto/pele no prompt)
+    const useScene = (SAFE_USE_SCENES[safeNicheKey(body)] || SAFE_USE_SCENES.universal)[idx % 2];
     let action;
-    if (ctx.isWatchWear) {
+    if (ctx.isWatchWear || ctx.isWatch) {
       action =
-        "The same man from the first frame walks forward naturally and raises his left wrist to check the watch, then smiles with a small approving nod; his right arm swings naturally with his stride.";
-    } else if (ctx.isPersonAfter) {
-      if (ctx.isAudio) {
-        action =
-          "The same person from the first frame wears the earphones, turns their head slightly toward the window, blinks naturally and smiles while enjoying the music.";
-      } else if (ctx.isBeauty) {
-        action =
-          "The same woman from the first frame slowly turns her face toward the soft light, smiling warmly, showing glowing skin, her fingertips resting near her collarbone.";
-      } else {
-        action = `The same person from the first frame holds the exact ${productName} with both hands at chest height, front facing the camera, hands steady on the product. They breathe naturally, blink, give a small approving nod and a warm smile.`;
-      }
+        "Premium vertical commercial video: the exact wristwatch from the first frame worn cleanly on a crisp shirt cuff next to a dark leather sleeve; the sleeve moves slightly and warm light glints travel across the polished case and bracelet.";
+    } else if (ctx.isAudio) {
+      action = `Premium vertical commercial video: the exact ${productName} from the first frame in real everyday use in a bright modern room, soft daylight gliding across its glossy casing.`;
+    } else if (ctx.isSupplement) {
+      action = `Premium vertical commercial video: the exact ${productName} from the first frame on a gym bench beside a shaker bottle, a scoop of powder lifted above it with a steady rhythm, punchy athletic light.`;
     } else {
-      let activity = "moves naturally and presents the product with a relaxed smile";
-      if (ctx.isSupplement) activity = "performs a controlled dumbbell curl with a steady rhythm, breathing visibly, with a focused expression";
-      else if (ctx.isAudio) activity = "walks forward wearing the earphones, nodding slightly to the music with a relaxed smile";
-      else if (ctx.isBeauty) activity = "gently touches her cheek with her fingertips while smiling at the mirror, holding the product steady in her other hand";
-      else if (ctx.isTech) activity = "uses the device naturally with small hand movements, looking at it with interest";
-      action = `The same person from the first frame, with the same face, hair, clothes and setting, ${activity}.`;
+      action = `Premium vertical commercial video: the exact ${productName} from the first frame in an elegant real-use moment, ${useScene}; the product stays steady, sharp and centered.`;
     }
     parts.push(action);
     parts.push(PRODUCT_GEOMETRY_LOCK);
     if (ctx.isWatch) parts.push(WATCH_GEOMETRY_DETAIL_LOCK);
     parts.push(CAMERA_MOVES_HUMAN[idx % CAMERA_MOVES_HUMAN.length]);
-    parts.push("Natural body movement, realistic blinking and breathing, soft even lighting, background softly out of focus.");
+    parts.push("Gentle natural movement, soft even lighting, background softly out of focus.");
   } else {
     parts.push(
       `Premium vertical commercial video of ${productName}${productDesc ? ` (${productDesc})` : ""}, the exact same product shown in the first frame, centered in frame.`
@@ -1730,7 +2015,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
 
   parts.push("Photorealistic, smooth continuous motion, sharp focus, single continuous shot.");
 
-  const prompt = parts.join(" ").replace(/\s{2,}/g, " ").trim().slice(0, 1400);
+  const prompt = toFalSafePrompt(parts.join(" ").replace(/\s{2,}/g, " ").trim(), 1400);
 
   const productNeg = ctx.isWatch ? CLIP_NEG_WATCH : CLIP_NEG_PRODUCT;
   let negative = ctx.isHuman
@@ -1739,7 +2024,12 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
   if (ctx.debrand) negative = `${negative}, ${CLIP_NEG_DEBRAND}`;
   const customNeg = String(body?.negativePrompt || "").trim();
   if (customNeg && customNeg.length <= 300) negative = `${negative}, ${customNeg}`;
-  negative = negative.slice(0, 1000);
+  // v49: negativos também passam pelo filtro (nada de "deformed face", "extra fingers" etc.)
+  negative = negative
+    .split(/\s*,\s*/)
+    .filter((t) => t && !FAL_UNSAFE_TERMS_RX.test(t))
+    .join(", ")
+    .slice(0, 1000);
 
   return { prompt, negative };
 }
@@ -2414,6 +2704,45 @@ export async function onRequestPost(context) {
         return jsonResponse({ error: "URL de consulta inválida." }, 400);
       }
 
+      // v49: plano seguro assinado (nxfb) → nunca vai para a fal; se o job original já foi
+      // re-roteado por bloqueio do content checker, consulta o job de fallback no lugar dele.
+      const fbStatus = splitFallbackToken(statusUrl);
+      statusUrl = fbStatus.url;
+      let fbToken = fbStatus.token;
+      if (responseUrl) {
+        const fbResp = splitFallbackToken(responseUrl);
+        responseUrl = fbResp.url;
+        fbToken = fbToken || fbResp.token;
+      }
+      const origReqId = requestIdFromQueueUrl(statusUrl);
+      const reroutedJob = fbToken && origReqId ? await fallbackMapGet(env, origReqId) : null;
+      if (reroutedJob?.statusUrl) {
+        statusUrl = reroutedJob.statusUrl;
+        responseUrl = reroutedJob.responseUrl || "";
+      }
+
+      const tryContentReroute = async (errLike) => {
+        if (!fbToken || reroutedJob || !origReqId || !isContentFlagged(errLike)) return null;
+        const plan = await verifyFallbackPlan(env, fbToken, user.id);
+        if (!plan) return null;
+        const sub = await falFetch(plan.endpoint, falKey, "POST", plan.payload);
+        if (!sub || !sub.ok) return null;
+        const d = sub.data || {};
+        const fbStatusUrl = normalizeFalQueueUrl(d.status_url || d.statusUrl) || buildQueueUrlFromRequestId(plan.endpoint, d.request_id || d.requestId);
+        if (!fbStatusUrl) return null;
+        const fbResponseUrl = normalizeFalQueueUrl(d.response_url || d.responseUrl) || fbStatusUrl.replace(/\/status\/?$/, "");
+        await fallbackMapSet(env, origReqId, { statusUrl: fbStatusUrl, responseUrl: fbResponseUrl, endpoint: plan.endpoint, at: Date.now() });
+        return jsonResponse({
+          status: "IN_QUEUE",
+          queue_position: 0,
+          queuePosition: 0,
+          rerouted: true,
+          safeFallback: true,
+          engine: plan.endpoint,
+          reason: "content_checker",
+        });
+      };
+
       const stResp = await fetch(statusUrl, {
         method: "GET",
         headers: { Authorization: `Key ${falKey}` },
@@ -2421,6 +2750,8 @@ export async function onRequestPost(context) {
       const stJson = await stResp.json().catch(() => ({}));
 
       if (!stResp.ok && stResp.status >= 400 && stResp.status < 500) {
+        const rr = await tryContentReroute(stJson);
+        if (rr) return rr;
         const refundAmt = Number(body.charged ?? body.creditCost ?? 0);
         if (refundAmt > 0) {
           await refundUserCredits(env, user.id, refundAmt, "poll_error", formatFalError(stJson, "Falha ao consultar fila"));
@@ -2432,6 +2763,15 @@ export async function onRequestPost(context) {
       }
 
       if (stJson?.status === "FAILED") {
+        let failInfo = stJson;
+        if (fbToken && !reroutedJob && !isContentFlagged(stJson) && responseUrl) {
+          // o motivo do bloqueio costuma vir só no corpo do resultado
+          failInfo = await fetch(responseUrl, { method: "GET", headers: { Authorization: `Key ${falKey}` } })
+            .then((r) => r.json())
+            .catch(() => stJson);
+        }
+        const rr = await tryContentReroute(failInfo);
+        if (rr) return rr;
         const refundAmt = Number(body.charged ?? body.creditCost ?? 0);
         if (refundAmt > 0) {
           await refundUserCredits(env, user.id, refundAmt, "job_failed", formatFalError(stJson, "Falha no processamento"));
@@ -2452,6 +2792,8 @@ export async function onRequestPost(context) {
         const resJson = await resResp.json().catch(() => ({}));
 
         if (!resResp.ok) {
+          const rr = await tryContentReroute(resJson);
+          if (rr) return rr;
           const errDetail = formatFalError(resJson, `Erro no resultado da IA (HTTP ${resResp.status})`);
           const refundAmt = Number(body.charged ?? body.creditCost ?? 0);
           if (refundAmt > 0) {
@@ -2467,6 +2809,7 @@ export async function onRequestPost(context) {
         const media = extractMediaUrls(resJson);
         return jsonResponse({
           status: "COMPLETED",
+          ...(reroutedJob ? { safeFallback: true, engine: reroutedJob.endpoint } : {}),
           result: resJson,
           imageUrl: media.imageUrl,
           image_url: media.imageUrl,
@@ -2575,6 +2918,7 @@ export async function onRequestPost(context) {
     let clipMeta = null;
     let sceneMeta = null;
     let ttsMeta = null;
+    let fallbackToken = ""; // v49: plano seguro assinado (content checker no resultado)
 
     if (action === "submit_scene" || action === "generate_angle") {
       usedEndpoint = action === "generate_angle" ? DEFAULT_SCENE_MODEL_EDIT : resolvedSceneModel;
@@ -2663,12 +3007,21 @@ export async function onRequestPost(context) {
       const promptHasEpic = /\b(sparks?|pedestal|droplets?|light\s+beams?|volumetric)\b/i.test(cleanedScenePrompt || "");
       let epicApplied = false;
 
-      if (isHumanScenePhoto && cleanedScenePrompt && !/unobstructed full-bleed camera lens/i.test(cleanedScenePrompt)) {
-        const frontalTwoHandLock =
-          isHandheldDualRefAfter && !/symmetrical/i.test(cleanedScenePrompt)
-            ? " Symmetrical straight-on frontal pose facing the camera, other equipment stored neatly in the softly blurred background, left hand supporting the left side and right hand supporting the right side of the single product from Reference Image 2, centered at chest height, label facing the camera."
-            : "";
-        finalScenePrompt = `${cleanedScenePrompt}${frontalTwoHandLock} ${OPEN_LENS_TRACKING_CLAUSE}.`;
+      // v49: cena de USO REAL → reescrita 100% como "produto em uso elegante" (sem pessoas/anatomia no prompt)
+      const origRole = String(body.originalSceneRole || "").toLowerCase();
+      const sceneStyleRaw = String(body.sceneStyle || "").toLowerCase();
+      const isUseScene =
+        action === "submit_scene" &&
+        (isHumanScenePhoto ||
+          /^(person_|hands_in_use)/.test(rawSceneRole) ||
+          /^person_/.test(origRole) ||
+          /^hands_in_use/.test(sceneStyleRaw));
+      const useVariant =
+        rawSceneRole === "person_action_2" || origRole === "person_action_2" || sceneStyleRaw === "hands_in_use_result" || Number(body.handsVariant) === 2 ? 2 : 1;
+      void isHandheldDualRefAfter;
+
+      if (isUseScene) {
+        finalScenePrompt = buildSafeUseScenePrompt(body, useVariant);
       } else if (isProductScenePhoto && cleanedScenePrompt && !isCleanV42Scene && !hasSoloLock) {
         const lock = debrand ? PRODUCT_SCENE_CENTERPIECE_LOCK_DEBRAND : PRODUCT_SCENE_CENTERPIECE_LOCK;
         finalScenePrompt = isTechHardwareScenePhoto
@@ -2680,7 +3033,7 @@ export async function onRequestPost(context) {
         epicApplied = Boolean(epicSet);
       }
 
-      if (!epicApplied && epicSet && !promptHasEpic) {
+      if (!isUseScene && !epicApplied && epicSet && !promptHasEpic) {
         finalScenePrompt = `${finalScenePrompt} Cinematic set: ${epicSet}.`;
         epicApplied = true;
       }
@@ -2689,20 +3042,29 @@ export async function onRequestPost(context) {
       finalScenePrompt = `${finalScenePrompt} ${PRODUCT_GEOMETRY_LOCK}`;
       if (isWatchScenePhoto) finalScenePrompt = `${finalScenePrompt} ${WATCH_GEOMETRY_DETAIL_LOCK}`;
       if (debrand) finalScenePrompt = `${finalScenePrompt} ${isWatchScenePhoto ? WATCH_DEBRAND_CLAUSE : PRODUCT_DEBRAND_CLAUSE} ${IMAGE_FIDELITY_CLEAN_LOCK}`;
-      finalScenePrompt = finalScenePrompt.replace(/\s{2,}/g, " ").trim();
+      // v49: filtro final — nenhum termo de rosto/pele/corpo/anatomia chega à fal.ai
+      finalScenePrompt = toFalSafePrompt(finalScenePrompt.replace(/\s{2,}/g, " ").trim(), 3600);
+
+      // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
+      const safeScenePrompt = action === "generate_angle" ? finalScenePrompt : buildSafeProductImagePrompt(body);
+      const safeSceneRefs = resolvedImageList.slice(0, 1);
+      const buildLegacySafePayload = () => ({ prompt: safeScenePrompt, image_urls: safeSceneRefs, aspect_ratio: "9:16", num_images: 1, output_format: outFmt });
 
       sceneMeta = {
         niche: nicheKey,
         epicSetApplied: epicApplied || (Boolean(epicSet) && promptHasEpic),
         geometryLock: true,
         debranded: debrand,
+        useScene: isUseScene,
+        safePrompt: true,
       };
 
       let inputPayload;
       const isEditChainModel = SCENE_EDIT_CHAIN.includes(usedEndpoint);
 
       if (isEditChainModel && resolvedImageList.length > 0) {
-        // v48: Nano Banana 2.1 Edit → Flux-3 Edit → Nano Banana Edit (fallback automático)
+        // v48/v49: Nano Banana 2.1 Edit → Flux-3 Edit → Nano Banana Edit
+        // Bloqueio por content checker → pula direto p/ fal-ai/nano-banana/edit com prompt seguro
         const chain = SCENE_EDIT_CHAIN.slice(SCENE_EDIT_CHAIN.indexOf(usedEndpoint));
         const tried = [];
         for (const ep of chain) {
@@ -2715,11 +3077,30 @@ export async function onRequestPost(context) {
             payload = { prompt: finalScenePrompt, image_urls: resolvedImageList, aspect_ratio: "9:16", num_images: 1, output_format: outFmt };
           }
           upstream = await falFetch(ep, falKey, "POST", payload);
-          tried.push({ endpoint: ep, ok: Boolean(upstream?.ok), status: upstream?.status });
+          const flagged = !upstream?.ok && isContentFlagged(upstream?.data);
+          tried.push({ endpoint: ep, ok: Boolean(upstream?.ok), status: upstream?.status, ...(flagged ? { flagged: true } : {}) });
           usedEndpoint = ep;
           if (upstream && upstream.ok) break;
+          if (flagged) {
+            usedEndpoint = SCENE_MODEL_NB_EDIT_LEGACY;
+            upstream = await falFetch(usedEndpoint, falKey, "POST", buildLegacySafePayload());
+            tried.push({ endpoint: usedEndpoint, ok: Boolean(upstream?.ok), status: upstream?.status, safeFallback: true });
+            sceneMeta.contentCheckerFallback = true;
+            break;
+          }
         }
         sceneMeta.engineChain = tried;
+
+        // Bloqueio que só aparece no RESULTADO: plano seguro assinado vai junto do statusUrl
+        if (upstream?.ok && usedEndpoint !== SCENE_MODEL_NB_EDIT_LEGACY && safeSceneRefs.length) {
+          fallbackToken = await signFallbackPlan(env, {
+            uid: user.id,
+            exp: Math.floor(Date.now() / 1000) + FALLBACK_TTL_SEC,
+            kind: "image",
+            endpoint: SCENE_MODEL_NB_EDIT_LEGACY,
+            payload: buildLegacySafePayload(),
+          });
+        }
       } else if (usedEndpoint === "fal-ai/flux-pro/kontext" && resolvedImageUrl) {
         inputPayload = {
           prompt: finalScenePrompt,
@@ -2850,9 +3231,19 @@ export async function onRequestPost(context) {
       const sceneRef = resolvedImageUrl || stitch.imageUrl;
       const refImages = collectClipReferenceImages(body, sceneRef);
       const cutIdxSafe = Math.max(0, Math.floor(stitch.cutIndex || 0));
-      const singleShotPrompt = direcao
-        ? `${clipPrompt} Set and light: ${direcao.cenario}; ${direcao.luz}. Shot: ${direcao.cortes[1 + (cutIdxSafe % 4)].texto}.`.replace(/\s{2,}/g, " ").slice(0, 1800)
-        : clipPrompt;
+      const singleShotPrompt = toFalSafePrompt(
+        direcao
+          ? `${clipPrompt} Set and light: ${direcao.cenario}; ${direcao.luz}. Shot: ${direcao.cortes[1 + (cutIdxSafe % 4)].texto}.`.replace(/\s{2,}/g, " ")
+          : clipPrompt,
+        1800
+      );
+      if (direcao) direcao.prompt = toFalSafePrompt(direcao.prompt, 3800);
+
+      // v49: plano de emergência 100% produto (H3-Max) caso o content checker bloqueie
+      const safeClipPrompt = buildSafeProductClipPrompt(body);
+      const kitFirst = (Array.isArray(body.kitAngleUrls) ? body.kitAngleUrls : []).find((u) => /^https?:\/\//i.test(String(u || "")));
+      const safeClipImage = kitFirst || stitch.imageUrl;
+      const buildSafeH3Payload = () => buildH3MaxPayload({ prompt: safeClipPrompt, imageUrl: safeClipImage, seed });
 
       const attempts = [];
       let usedModel = "";
@@ -2885,12 +3276,34 @@ export async function onRequestPost(context) {
           await new Promise((r) => setTimeout(r, 2500));
           upstream = await falFetch(model, falKey, "POST", payload);
         }
-        attempts.push({ model, ok: Boolean(upstream?.ok), status: upstream?.status, ...(upstream?.ok ? {} : { error: formatFalError(upstream?.data, "falha") }) });
+        const flagged = !upstream?.ok && isContentFlagged(upstream?.data);
+        attempts.push({ model, ok: Boolean(upstream?.ok), status: upstream?.status, ...(upstream?.ok ? {} : { error: formatFalError(upstream?.data, "falha") }), ...(flagged ? { flagged: true } : {}) });
         if (upstream && upstream.ok) {
           usedModel = model;
           usedPrompt = promptForModel;
           break;
         }
+        if (flagged) {
+          // Bloqueio do content checker → H3-Max imediato com prompt seguro focado no produto
+          upstream = await falFetch(CLIP_MODEL_H3_MAX, falKey, "POST", buildSafeH3Payload());
+          attempts.push({ model: CLIP_MODEL_H3_MAX, ok: Boolean(upstream?.ok), status: upstream?.status, safeFallback: true });
+          if (upstream && upstream.ok) {
+            usedModel = CLIP_MODEL_H3_MAX;
+            usedPrompt = safeClipPrompt;
+            break;
+          }
+        }
+      }
+
+      // Bloqueio que só aparece no resultado do Seedance: plano H3 seguro assinado junto do statusUrl
+      if (usedModel === CLIP_MODEL_SEEDANCE25_REF && safeClipImage) {
+        fallbackToken = await signFallbackPlan(env, {
+          uid: user.id,
+          exp: Math.floor(Date.now() / 1000) + FALLBACK_TTL_SEC,
+          kind: "video",
+          endpoint: CLIP_MODEL_H3_MAX,
+          payload: buildSafeH3Payload(),
+        });
       }
       usedEndpoint = usedModel || chain[chain.length - 1];
       const finalClipSeconds = clipSecondsForModel(usedEndpoint, body, totalVideoSeconds);
@@ -3139,11 +3552,14 @@ export async function onRequestPost(context) {
       (statusUrl ? statusUrl.replace(/\/status\/?$/, "") : "");
 
     const directMedia = extractMediaUrls(upData);
+    // v49: token do plano seguro viaja no statusUrl (o frontend o devolve em cada poll)
+    const statusUrlOut = fallbackToken ? attachFallbackToken(statusUrl, fallbackToken) : statusUrl;
 
     return jsonResponse({
       ...upData,
       engine: usedEndpoint,
-      statusUrl,
+      statusUrl: statusUrlOut,
+      ...(fallbackToken ? { status_url: statusUrlOut, safeFallbackArmed: true } : {}),
       responseUrl,
       ...(directMedia.imageUrl ? { imageUrl: directMedia.imageUrl, image_url: directMedia.imageUrl } : {}),
       ...(directMedia.videoUrl ? { videoUrl: directMedia.videoUrl, video_url: directMedia.videoUrl } : {}),
