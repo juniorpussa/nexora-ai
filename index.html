@@ -4452,47 +4452,55 @@
       });
     }
 
-    function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, angleRad = 0, alpha = 1, filterStr = "none") {
-      const cw = canvas.width, ch = canvas.height;
-      if (!mediaEl || mediaEl === canvas) return;
-      c2d.save();
-      c2d.globalCompositeOperation = "source-over";
-      c2d.globalAlpha = 1;
-      c2d.filter = "none";
-      c2d.fillStyle = "#000000";
-      c2d.fillRect(0, 0, cw, ch);
-      c2d.restore();
+function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, angleRad = 0, alpha = 1, filterStr = "none") {
+  const cw = canvas.width, ch = canvas.height;
+  if (!mediaEl || mediaEl === canvas) return;
+  c2d.save();
+  c2d.globalCompositeOperation = "source-over";
+  c2d.globalAlpha = 1;
+  c2d.filter = "none";
+  c2d.fillStyle = "#000000";
+  c2d.fillRect(0, 0, cw, ch);
+  c2d.restore();
 
-      const cRatio = cw / ch;
-      const safeSw = Math.max(1, Number(crop && crop.sw) || cw);
-      const safeSh = Math.max(1, Number(crop && crop.sh) || ch);
-      const safeSx = Math.max(0, Number(crop && crop.sx) || 0);
-      const safeSy = Math.max(0, Number(crop && crop.sy) || 0);
-      const sRatio = safeSw / safeSh;
+  const cRatio = cw / ch;
+  const safeSw = Math.max(1, Number(crop && crop.sw) || cw);
+  const safeSh = Math.max(1, Number(crop && crop.sh) || ch);
+  const safeSx = Math.max(0, Number(crop && crop.sx) || 0);
+  const safeSy = Math.max(0, Number(crop && crop.sy) || 0);
+  const sRatio = safeSw / safeSh;
 
-      let baseW = cw, baseH = ch;
-      if (sRatio > cRatio) { baseH = ch; baseW = baseH * sRatio; }
-      else { baseW = cw; baseH = baseW / sRatio; }
+  // Escala fixa em 1.0 (sem Ken Burns / zoom contínuo) com margem segura para não cortar o produto
+  let baseW = cw, baseH = ch;
+  if (sRatio > cRatio) { baseW = cw; baseH = cw / sRatio; }
+  else { baseH = ch; baseW = ch * sRatio; }
 
-      const cosA = Math.abs(Math.cos(angleRad));
-      const sinA = Math.abs(Math.sin(angleRad));
-      const needW = cw + Math.abs(panX) * 2;
-      const needH = ch + Math.abs(panY) * 2;
-      const reqScaleX = (needW * cosA + needH * sinA) / Math.max(1, baseW);
-      const reqScaleY = (needW * sinA + needH * cosA) / Math.max(1, baseH);
-      const minSafe = Math.max(1.06, reqScaleX, reqScaleY) * 1.025;
-      const sc = Math.max(scale, minSafe);
-      const dw = baseW * sc, dh = baseH * sc;
+  const sc = 1.0;
+  const dw = baseW * sc, dh = baseH * sc;
 
-      c2d.save();
-      c2d.globalCompositeOperation = "source-over";
-      c2d.globalAlpha = alpha;
-      try { c2d.filter = filterStr || "none"; } catch {}
-      c2d.translate(cw / 2 + panX, ch / 2 + panY);
-      if (angleRad !== 0) c2d.rotate(angleRad);
-      c2d.drawImage(mediaEl, safeSx, safeSy, safeSw, safeSh, -dw / 2, -dh / 2, dw, dh);
-      c2d.restore();
-    }
+  // Fundo desfocado suave caso haja margem lateral/superior
+  if (dw < cw || dh < ch) {
+    c2d.save();
+    c2d.globalCompositeOperation = "source-over";
+    c2d.globalAlpha = alpha * 0.45;
+    try { c2d.filter = "blur(24px) brightness(0.65)"; } catch (_) {}
+    let bgW = cw, bgH = ch;
+    if (sRatio > cRatio) { bgH = ch; bgW = ch * sRatio; }
+    else { bgW = cw; bgH = cw / sRatio; }
+    c2d.drawImage(mediaEl, safeSx, safeSy, safeSw, safeSh, (cw - bgW) / 2, (ch - bgH) / 2, bgW, bgH);
+    c2d.restore();
+  }
+
+  c2d.save();
+  c2d.globalCompositeOperation = "source-over";
+  c2d.globalAlpha = alpha;
+  try { c2d.filter = filterStr || "none"; } catch (_) {}
+  c2d.translate(cw / 2, ch / 2);
+  if (angleRad !== 0) c2d.rotate(angleRad);
+  c2d.drawImage(mediaEl, safeSx, safeSy, safeSw, safeSh, -dw / 2, -dh / 2, dw, dh);
+  c2d.restore();
+}
+
 
     function drawMirrorPunchIn(c2d, mediaEl, crop, progress, filterStr) {
       const cw = canvas.width, ch = canvas.height;
@@ -4589,34 +4597,10 @@
     }
 
     function drawZoomBlurBurst(c2d, mediaEl, crop, baseScale, panX, panY, angleRad, intensity, filterStr) {
-      if (intensity <= 0.02 || !mediaEl || mediaEl === canvas) return;
-      const cw = canvas.width, ch = canvas.height;
-      const cRatio = cw / ch;
-      const safeSw = Math.max(1, Number(crop && crop.sw) || cw);
-      const safeSh = Math.max(1, Number(crop && crop.sh) || ch);
-      const sRatio = safeSw / safeSh;
-      let baseW = cw, baseH = ch;
-      if (sRatio > cRatio) { baseH = ch; baseW = baseH * sRatio; }
-      else { baseW = cw; baseH = baseW / sRatio; }
+  // Desativado para manter enquadramento limpo sem cortes ou zoom artificial sobre o produto
+  return;
+}
 
-      const layers = [
-        { s: baseScale * (1 + intensity * 0.14), a: intensity * 0.30 },
-        { s: baseScale * (1 + intensity * 0.28), a: intensity * 0.18 }
-      ];
-      c2d.save();
-      c2d.globalCompositeOperation = "screen";
-      try { c2d.filter = filterStr || "none"; } catch {}
-      for (const l of layers) {
-        const dw = baseW * l.s, dh = baseH * l.s;
-        c2d.save();
-        c2d.globalAlpha = l.a;
-        c2d.translate(cw / 2 + panX, ch / 2 + panY);
-        if (angleRad !== 0) c2d.rotate(angleRad);
-        c2d.drawImage(mediaEl, crop.sx || 0, crop.sy || 0, safeSw, safeSh, -dw / 2, -dh / 2, dw, dh);
-        c2d.restore();
-      }
-      c2d.restore();
-    }
 
     function drawCinematicVignette(c2d, cw, ch, strength = 0.26) {
       if (strength <= 0.01) return;
@@ -13873,6 +13857,60 @@
   log("Patch v45 ativo");
 })();
 </script>
+<script id="nexoraBrandShieldV46">
+(function () {
+  if (window.__NEXORA_BRAND_SHIELD_V46__) return;
+  window.__NEXORA_BRAND_SHIELD_V46__ = true;
+
+  const BRAND_PATTERNS = [
+    { re: /\b(?:rel[oó]gio\s+)?invicta(?:\s+(?:zeus|bolt|pro\s*diver|reserve|subaqua|venom|speedway|excursion|aviator))?\b/gi, rep: "este relógio cronógrafo" },
+    { re: /\b(?:rel[oó]gio\s+)?rolex(?:\s+(?:submariner|daytona|datejust|gmt|oyster))?\b/gi, rep: "este relógio" },
+    { re: /\b(?:rel[oó]gio\s+)?casio(?:\s+g[\s-]?shock)?\b|\bg[\s-]?shock\b/gi, rep: "este relógio" },
+    { re: /\b(?:omega|tag\s*heuer|audemars\s*piguet|patek\s*philippe|hublot|cartier|breitling|richard\s*mille|seiko|citizen|tissot|technos|bulova|fossil)\b/gi, rep: "este relógio" },
+    { re: /\bapple\s+watch(?:\s+(?:ultra|series\s*\d+|se))?\b/gi, rep: "este smartwatch" },
+    { re: /\b(?:apple\s+)?airpods(?:\s+(?:pro|max|\d))?\b/gi, rep: "este fone Bluetooth" },
+    { re: /\b(?:apple\s+)?iphone(?:\s*\d+(?:\s*(?:pro|max|plus|mini))?)?\b/gi, rep: "este celular" },
+    { re: /\b(?:samsung\s+)?galaxy\s+watch(?:\s*\d+)?\b/gi, rep: "este smartwatch" },
+    { re: /\b(?:samsung\s+)?galaxy\s+buds(?:\s*\d+)?\b/gi, rep: "este fone Bluetooth" },
+    { re: /\b(?:jbl|bose|beats|garmin)\b/gi, rep: "este aparelho" },
+    { re: /\b(?:nike|adidas|puma|new\s+balance|asics|mizuno|reebok)\b/gi, rep: "este tênis" },
+    { re: /\b(?:dior|chanel|paco\s+rabanne|carolina\s+herrera|yves\s+saint\s+laurent|ysl|lanc[oô]me|jean\s+paul\s+gaultier|azzaro|giorgio\s+armani|dolce\s*(?:&|e|and)\s*gabbana)\b/gi, rep: "este perfume" },
+    { re: /\b(?:ray[\s-]?ban|oakley)\b/gi, rep: "este óculos de sol" },
+    { re: /\b(?:gucci|louis\s+vuitton|prada|versace|herm[eè]s|balenciaga|fendi|burberry|givenchy|michael\s+kors|montblanc)\b/gi, rep: "este acessório" }
+  ];
+
+  function scrubBrands(str) {
+    let out = String(str || "").replace(/[®™©]/g, "");
+    for (const item of BRAND_PATTERNS) {
+      out = out.replace(item.re, item.rep);
+    }
+    return out
+      .replace(/\b(?:rel[oó]gio|fone|t[eê]nis|perfume|[oó]culos)\s+est[ea]\s+(?:rel[oó]gio|fone|t[eê]nis|perfume|[oó]culos)\b/gi, (m) => m.split(/\s+/).slice(-2).join(" "))
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+
+  window.nexoraScrubBrands = scrubBrands;
+
+  const prevFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    try {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      if (init && typeof init.body === "string" && url.includes("/api/generate")) {
+        const data = JSON.parse(init.body);
+        for (const k of new Array("text", "script", "nomeProduto", "productName", "shortName", "detalhesProduto", "productDetails", "visualDescription")) {
+          if (typeof data[k] === "string" && data[k].trim()) {
+            data[k] = scrubBrands(data[k]);
+          }
+        }
+        init = { ...init, body: JSON.stringify(data) };
+      }
+    } catch (_) {}
+    return prevFetch(input, init);
+  };
+})();
+</script>
+
 <script src="./nexora-saas.js"></script>
   <script src="./nexora-cinema-ui.js?v=6"></script>
 </body>
