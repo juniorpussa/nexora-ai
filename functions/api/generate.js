@@ -4,14 +4,699 @@ import {
   gerarPacoteMultiContas,
   listarOpcoesInterface,
   NEGATIVE_PROMPT_PADRAO,
-  gerarDirecaoCinematografica,
-  descricaoPadraoNicho,
-  resolverNichoCinema,
-  sortearAnguloCopy,
 } from "./prompts-database.js";
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
 const FAL_SYNC_BASE = "https://fal.run";
+
+// ============================================================================
+// v48 (embutido): gerador combinatório local — NÃO depende de novos exports
+// de prompts-database.js (compatível com a versão original já publicada).
+// ============================================================================
+function normalizarTexto(texto = "") {
+  return String(texto)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .trim();
+}/**
+ * ============================================================================
+ * NEXORA.AI — DIREÇÃO CINEMATOGRÁFICA DOS 94 VÍDEOS CAMPEÕES (v48)
+ * ============================================================================
+ * Estrutura fixa de 5 cortes (base 10s, escalada para 8s):
+ *   Cut 1 (0.0–1.6s) Gancho cinético / snap-zoom / unboxing / prova física
+ *   Cut 2 (1.6–3.4s) Órbita lateral 45°/90° (perfil, espessura, botões, encaixe)
+ *   Cut 3 (3.4–5.4s) Super Macro 100mm extremo com profundidade de campo rasa
+ *   Cut 4 (5.4–7.4s) Interação humana real (mãos em uso, sem rosto desfocado)
+ *   Cut 5 (7.4–10s)  Hero Lock autoritário no MESMO cenário
+ * Multiplicador combinatório: Gancho × Cenário × Coreografia × Macro × Ação ×
+ * Iluminação × Hero Lock × Ângulo de Copy PT-BR, com histórico anti-repetição.
+ * ============================================================================
+ */
+
+const CORTES_BASE_10S = [
+  [0.0, 1.6],
+  [1.6, 3.4],
+  [3.4, 5.4],
+  [5.4, 7.4],
+  [7.4, 10.0]
+];
+
+const ORBITAS_GLOBAIS = [
+  "smooth 45-degree lateral orbit from front-left to the side profile, revealing true thickness and edge finish",
+  "fast but stable 90-degree orbit to the pure side profile, parallax sliding behind the product",
+  "low-angle half-orbit rising from the base to a three-quarter view, showing how the parts fit together",
+  "tight counter-clockwise orbit at product height, light streaking along the contours and side controls",
+  "slow dolly-arc from the right flank to a 45-degree front view, exposing buttons, seams and joints",
+  "gimbal orbit with a slight top-down tilt, showing the silhouette and the depth of every edge"
+];
+
+const MOVIMENTOS_MACRO = [
+  "the 100mm macro lens glides left to right a few millimetres above the surface",
+  "a slow macro rack-focus pull from the foreground detail into the core detail",
+  "the macro lens drifts diagonally from bottom-left to top-right in razor-thin focus",
+  "an extreme macro push-in that ends with the detail filling the frame",
+  "a gentle macro slide following the curve of the surface with creamy bokeh"
+];
+
+const GRADES_LENTES = [
+  "35mm anamorphic look, rich filmic micro-contrast, natural true-to-life colors",
+  "50mm prime look, clean commercial grade, deep blacks and crisp highlights",
+  "high-end TikTok Shop commercial grade, punchy contrast, faithful product colors",
+  "cinema camera look with soft highlight roll-off and fine natural grain",
+  "glossy advertising grade, accurate whites, specular highlights under control"
+];
+
+const ANGULOS_COPY_PTBR = [
+  { id: "dor_solucao", nome: "Dor → Solução", instrucao: "abra com uma dor real e cotidiana do público e mostre o produto como a solução imediata" },
+  { id: "prova_fisica", nome: "Prova Física", instrucao: "abra com uma prova física/demonstração visível do produto funcionando" },
+  { id: "curiosidade", nome: "Curiosidade", instrucao: "abra com uma pergunta curiosa ou um fato surpreendente sobre o produto" },
+  { id: "antes_depois", nome: "Antes e Depois", instrucao: "contraste como era antes e como fica depois de usar o produto" },
+  { id: "comparativo", nome: "O Comum vs. O Nosso", instrucao: "compare com a versão comum/genérica e mostre a diferença concreta" },
+  { id: "presente", nome: "Presente Certeiro", instrucao: "posicione o produto como presente perfeito para alguém especial" },
+  { id: "achadinho", nome: "Achadinho TikTok Shop", instrucao: "tom de achadinho descoberto, empolgado e autêntico de comprador real" },
+  { id: "objecao", nome: "Quebra de Objeção", instrucao: "antecipe a principal dúvida do comprador e responda de forma convincente" },
+  { id: "rotina", nome: "Rotina Real", instrucao: "mostre o produto encaixado na rotina do dia a dia de quem compra" },
+  { id: "detalhe", nome: "Detalhe que Vende", instrucao: "foque em um detalhe físico concreto e no benefício que ele entrega" }
+];
+
+const N_HERO_LOCKS_GLOBAIS = [
+  "dead-steady centered hero lock, the product fully visible, crisp rim light tracing its silhouette",
+  "slow settle into a centered heroic low-angle hold, background softly breathing with bokeh",
+  "authoritative frontal hero composition, perfectly still camera, specular glint sliding once across the surface"
+];
+
+const MATRIZ_CINEMA_NICHOS = {
+  relogios: {
+    nome: "Relógios",
+    fidelidade: "exact case outline, bezel and bezel screws, dial layout, hands, indices, subdials, crown, pushers and bracelet links",
+    visualPadrao: "caixa metálica com bisel e parafusos, mostrador com ponteiros, índices e subdiais, coroa e pulseira de elos",
+    macroPadrao: "mostrador com subdiais, parafusos do bisel e coroa",
+    cenarios: [
+      "a dark volcanic rock pedestal topped with brushed carbon fiber, thin haze and warm amber bokeh behind",
+      "a polished black Nero Marquina marble slab in a dark executive study with distant golden accent lights",
+      "a matte graphite plinth inside a moody watchmaker workshop with blurred brass tools far behind",
+      "a dark walnut desk beside a leather notebook under warm evening window light",
+      "a brushed-steel display cube in a minimal dark boutique with soft spotlight pools"
+    ],
+    ganchos: [
+      "snap-zoom crash-in from wide to the dial as a hard light glint sweeps across the crystal",
+      "unboxing: the lid of a dark presentation box lifts and the watch rises into a beam of light",
+      "physical proof: the watch drops onto the set surface and the bracelet settles perfectly, case intact",
+      "whip-in from black to a low-angle reveal of the bezel catching a sharp rim light",
+      "a fingertip spins the bezel once, the camera snapping in on the rotating edge"
+    ],
+    orbitas: [
+      "90-degree orbit to the side profile showing case thickness, crown and chronograph pushers",
+      "45-degree orbit revealing the bracelet links folding into the clasp"
+    ],
+    macros: ["the dial subdials and polished hands", "the bezel screws and brushed metal finish", "the knurled crown and pushers", "the bracelet links and clasp machining", "the applied indices and crystal edge"],
+    acoes: [
+      "hands turning the crown with precise fingertips, the second hand responding",
+      "hands fastening the watch on the wrist and closing the clasp with a firm click",
+      "a wrist raising the watch to check the time, light gliding across the case",
+      "hands adjusting the bracelet on the wrist and rotating it to catch the light"
+    ],
+    luzes: ["low-key light with a crisp warm rim light on the case edges", "volumetric beams through thin haze with amber kicker light", "cool steel key light with a golden backlight", "single hard spotlight from above with deep shadows"],
+    herois: ["the watch locked dead-steady on the set surface, dial facing camera at a slight three-quarter", "the watch on the wrist resting still, dial perfectly legible and centered"]
+  },
+  perfumaria: {
+    nome: "Perfumaria",
+    fidelidade: "exact bottle shape and facets, glass color, liquid tone, cap, collar and atomizer",
+    visualPadrao: "frasco de vidro facetado com líquido colorido, colar metálico, válvula spray e tampa",
+    macroPadrao: "facetas do vidro, válvula spray e tampa",
+    cenarios: [
+      "a heavy smoked-crystal block in an elegant perfume boutique with warm amber glow",
+      "a polished dark marble tray with a shallow still-water surface and soft ripples",
+      "a cream travertine pedestal surrounded by dried flowers and soft morning light",
+      "a black glass plinth with silky mist curling slowly far behind",
+      "a marble vanity with a small brass tray and blurred mirror reflections"
+    ],
+    ganchos: [
+      "snap-zoom into the atomizer as a fine mist bursts into a beam of backlight",
+      "unboxing: the bottle slides out of its sleeve and the camera punches in on the glass facets",
+      "a single drop of fragrance slides down the glass, catching the light",
+      "whip-in to the bottle as the cap is lifted off in one smooth motion",
+      "physical proof: two sprays create a visible glowing mist cloud that lingers in the light"
+    ],
+    orbitas: ["45-degree orbit showing glass thickness and the liquid refracting light", "90-degree orbit revealing the collar, atomizer and cap fit"],
+    macros: ["the cut-glass facets refracting light", "the atomizer nozzle and metal collar", "the liquid inside the glass with tiny reflections", "the cap edge and its finish", "mist droplets beading on the glass"],
+    acoes: [
+      "a hand pressing the atomizer, releasing a fine mist onto the inner wrist",
+      "fingers lifting the bottle from the tray and spraying toward the neck line",
+      "a hand placing the cap back on the bottle with a precise click",
+      "two wrists gently pressed together after spraying, the bottle in soft focus beside them"
+    ],
+    luzes: ["warm amber rim light with soft chiaroscuro key", "backlit glow making the liquid luminous", "soft diffused morning light with golden highlights", "low-key light with a single warm spotlight on the glass"],
+    herois: ["the bottle locked centered on the set surface, glass glowing with backlight", "the bottle standing still with a last wisp of mist dissolving behind it"]
+  },
+  beleza: {
+    nome: "Beleza & Skincare",
+    fidelidade: "exact packaging shape, cap/pump, colors, material finish and texture of the product",
+    visualPadrao: "embalagem com tampa ou válvula pump, cores e acabamento idênticos à foto, textura do produto visível",
+    macroPadrao: "textura do produto, aplicador e tampa",
+    cenarios: [
+      "a honed white Carrara marble vanity in a bright sunlit bathroom",
+      "a pale travertine shelf with soft linen and a round mirror softly blurred",
+      "a shallow water surface with gentle ripples and soft morning light",
+      "a pastel stone pedestal surrounded by fresh botanicals",
+      "a glossy white plinth with soft caustic water reflections behind"
+    ],
+    ganchos: [
+      "snap-zoom to a swatch of the product being smeared across a glass surface",
+      "unboxing: the cap twists off and the camera punches in on the texture",
+      "physical proof: a drop of product beads on the skin and spreads smoothly",
+      "whip-in as the pump is pressed and a glossy dose appears",
+      "a fingertip scoops the cream, revealing its rich texture in the light"
+    ],
+    orbitas: ["45-degree orbit showing the pump/cap fit and the bottle silhouette", "90-degree orbit revealing packaging thickness and side finish"],
+    macros: ["the cream texture and its glossy surface", "the pump nozzle and a tiny droplet", "the dropper tip releasing a single drop", "the swatch spreading on skin", "the cap thread and finish"],
+    acoes: [
+      "fingertips dispensing the product onto the back of the other hand and spreading it gently",
+      "a hand applying the product along the cheekbone with soft strokes",
+      "hands pressing the pump and massaging the product between the palms",
+      "a hand holding the product label-forward while the other closes the cap"
+    ],
+    luzes: ["soft diffused morning daylight", "bright airy key light with gentle bloom", "clean beauty light with soft wrap and subtle reflections", "warm golden-hour window light"],
+    herois: ["the product centered on the marble, fresh droplets on the surface", "the product standing still, texture swatch beside it in soft focus"]
+  },
+  suplementos: {
+    nome: "Suplementos/Fitness",
+    fidelidade: "exact container shape, lid, colors and label layout as clean unbranded areas",
+    visualPadrao: "pote com tampa de rosca, cores da embalagem idênticas à foto e área de rótulo",
+    macroPadrao: "pó fino na colher dosadora, tampa e lacre",
+    cenarios: [
+      "a dark basalt rock pedestal with fine powder particles suspended in the air behind",
+      "a dark textured rubber gym bench in a modern gym with dumbbell racks blurred",
+      "a matte black gym platform with chalk dust drifting through light beams",
+      "a locker-room bench beside a shaker bottle and a towel",
+      "a concrete block with cold condensation and teal rim light"
+    ],
+    ganchos: [
+      "snap-zoom as a scoop of powder is dropped into a shaker, a cloud bursting into the light",
+      "unboxing: the lid twists off and the seal is peeled back in one motion",
+      "physical proof: the shaker is shaken hard and opened, smooth mix with no lumps",
+      "whip-in to the container landing with a heavy thud and a puff of chalk",
+      "a hand slams the container down in slow motion, powder particles rising"
+    ],
+    orbitas: ["45-degree orbit showing the lid, side profile and container shape", "low-angle 90-degree orbit making the container look monumental"],
+    macros: ["the fine powder grains on the scoop", "the powder dissolving in water", "the lid thread and seal", "capsules tumbling in slow motion", "condensation droplets on the shaker"],
+    acoes: [
+      "hands preparing a dose with a scoop into a shaker bottle",
+      "an athlete's hands shaking the shaker and twisting the lid shut",
+      "a hand gripping a dumbbell beside the container mid-training",
+      "hands pouring the shake into a glass after training"
+    ],
+    luzes: ["punchy overhead athletic lighting with hard shadows", "volumetric beams through chalk dust with teal rim light", "high-contrast gym light with warm accents", "cold industrial light with a sharp backlight"],
+    herois: ["the container locked centered on the set surface, powder haze settling", "the container standing still, shaker blurred beside it"]
+  },
+  oculos: {
+    nome: "Óculos",
+    fidelidade: "exact frame shape, lens tint, hinges, temples and bridge",
+    visualPadrao: "armação com lentes escuras, ponte, dobradiças metálicas e hastes",
+    macroPadrao: "dobradiça metálica, lente e haste",
+    cenarios: [
+      "a sunlit stone café table on a bright city boulevard",
+      "a warm wooden ledge with leaf shadows moving across it",
+      "a white concrete plinth by the sea with summer flare",
+      "a terracotta wall ledge in strong afternoon sun",
+      "a glossy black acrylic block reflecting a sunset sky"
+    ],
+    ganchos: [
+      "snap-zoom as the temples unfold with a crisp click in the sunlight",
+      "unboxing: the case opens and the glasses are lifted into a sun flare",
+      "physical proof: the lens reflects the bright street while blocking the glare",
+      "whip-in to the glasses sliding across the table into frame",
+      "the glasses flip open in one motion and the camera punches in on the lens"
+    ],
+    orbitas: ["90-degree orbit showing temple thickness and hinge", "45-degree orbit revealing the lens curvature and bridge"],
+    macros: ["the metal hinge and screw", "the lens surface reflecting the sky", "the temple tip and its finish", "the nose pads and bridge", "the frame edge texture"],
+    acoes: [
+      "hands unfolding the temples and lifting the glasses toward the sunny street",
+      "hands folding the glasses and placing them on the café table",
+      "a hand sliding the glasses into a shirt pocket",
+      "hands cleaning the lens with a cloth and holding it to the light"
+    ],
+    luzes: ["crisp summer sunlight with lens flares", "golden-hour backlight", "bright midday light with hard shadows", "warm sunset rim light"],
+    herois: ["the glasses locked open on the ledge facing camera", "the glasses resting folded with sun glints on the lens"]
+  },
+  calcados: {
+    nome: "Calçados",
+    fidelidade: "exact sole shape, upper materials, stitching, laces and colors",
+    visualPadrao: "cabedal com costuras, cadarço, entressola e solado com relevo",
+    macroPadrao: "costura do cabedal, textura do solado e cadarço",
+    cenarios: [
+      "a textured urban concrete step on a sunlit street",
+      "a sunlit park bench beside a running path",
+      "a wet asphalt surface at dusk with neon reflections",
+      "a clean grey studio cube with floating dust in a light beam",
+      "a basketball court floor with long afternoon shadows"
+    ],
+    ganchos: [
+      "snap-zoom as the shoe stomps onto the ground, dust bursting",
+      "unboxing: the box lid flips and the shoe is lifted out by its heel",
+      "physical proof: a hand bends the sole and it springs back instantly",
+      "whip-in to a foot landing a step in slow motion",
+      "the shoe drops into frame and bounces once, camera punching in"
+    ],
+    orbitas: ["90-degree orbit showing the side profile and midsole height", "45-degree orbit revealing heel counter and lacing"],
+    macros: ["the stitching on the upper", "the outsole tread pattern", "the lace eyelets", "the midsole foam texture", "the heel tab finish"],
+    acoes: [
+      "hands tying the laces on a foot resting on the bench",
+      "a hand pressing and flexing the sole to show its cushioning",
+      "feet walking forward on the path, steps light and confident",
+      "a hand sliding the foot into the shoe and pulling the heel tab"
+    ],
+    luzes: ["crisp afternoon sunlight", "neon dusk light with wet reflections", "hard studio spotlight with volumetric dust", "warm golden backlight"],
+    herois: ["the shoe locked on the set surface in a perfect side profile", "the pair standing still in a three-quarter hero angle"]
+  },
+  brinquedos: {
+    nome: "Brinquedos",
+    fidelidade: "exact toy shape, colors, parts and proportions",
+    visualPadrao: "brinquedo com cores vivas, partes móveis e acabamento idêntico à foto",
+    macroPadrao: "encaixes, partes móveis e textura do material",
+    cenarios: [
+      "a light birch play table in a cheerful sunlit playroom",
+      "a soft pastel rug with toys softly blurred around",
+      "a colorful stacked-block landscape with soft daylight",
+      "a white table with confetti bokeh behind",
+      "a cozy kids' corner with fairy lights blurred"
+    ],
+    ganchos: [
+      "snap-zoom as the toy pops out of its box",
+      "unboxing: small hands tear open the box and lift the toy",
+      "physical proof: the toy moves/lights up on its own as the camera punches in",
+      "whip-in to the toy landing in frame with a bounce",
+      "confetti falls as the toy is revealed"
+    ],
+    orbitas: ["45-degree orbit showing the toy's parts and proportions", "low 90-degree orbit making the toy look heroic"],
+    macros: ["the joints and moving parts", "the material texture and colors", "the buttons or lights", "the small details and edges", "the connection points"],
+    acoes: [
+      "small child hands playing with the toy and moving its parts",
+      "child and adult hands building together with the toy",
+      "small hands lifting the toy happily toward the camera",
+      "a child's hand pressing a button and the toy responding"
+    ],
+    luzes: ["soft bright daylight", "warm playful light with pastel bokeh", "bright even light with gentle shadows", "sunny window light"],
+    herois: ["the toy centered on the table, colors vivid and still", "the toy standing heroically with soft confetti settling"]
+  },
+  pet: {
+    nome: "Pet",
+    fidelidade: "exact product shape, colors, materials and details",
+    visualPadrao: "produto pet com formato, cores e materiais idênticos à foto",
+    macroPadrao: "textura do material, costuras e fecho",
+    cenarios: [
+      "a light wooden floor beside a soft rug in a bright living room",
+      "a cozy cream cushion with warm window light",
+      "a sunny backyard lawn with soft bokeh",
+      "a clean laundry-room corner with morning light",
+      "a park path with leaves gently moving"
+    ],
+    ganchos: [
+      "snap-zoom as a happy pet runs toward the product",
+      "unboxing: the product comes out of the package and the pet sniffs it",
+      "physical proof: the pet uses the product right away",
+      "whip-in to the product being placed down",
+      "a paw taps the product as the camera punches in"
+    ],
+    orbitas: ["45-degree orbit showing the product shape and material", "90-degree orbit revealing thickness and fastening"],
+    macros: ["the fabric/material texture", "the stitching and fastener", "the clip or buckle", "the surface details", "the edges and finish"],
+    acoes: [
+      "hands placing the product for the pet in real everyday use",
+      "hands adjusting the product while the happy pet enjoys it",
+      "a hand cleaning the product easily",
+      "hands fastening the product on the pet gently"
+    ],
+    luzes: ["warm morning window light", "soft bright daylight", "golden afternoon light", "clean natural light"],
+    herois: ["the product centered on the set surface with the pet resting beside it", "the product standing still in warm light"]
+  },
+  automotivo: {
+    nome: "Automotivo",
+    fidelidade: "exact product shape, mounting parts, buttons, colors and materials",
+    visualPadrao: "produto automotivo com formato, encaixes, botões e materiais idênticos à foto",
+    macroPadrao: "encaixe de fixação, botões e acabamento",
+    cenarios: [
+      "a clean dark car center console in daylight",
+      "a modern car dashboard with the road blurred through the windshield",
+      "a dark garage with reflections on a polished car body",
+      "a wet road at night with headlight bokeh",
+      "a workshop bench with tools softly blurred"
+    ],
+    ganchos: [
+      "snap-zoom as the product clicks into its mount",
+      "unboxing: the product is pulled out and placed on the console",
+      "physical proof: the product works instantly inside the moving car",
+      "whip-in from the steering wheel to the product",
+      "headlights flash on as the camera punches in on the product"
+    ],
+    orbitas: ["90-degree orbit showing the mount and side profile", "45-degree orbit revealing buttons and fit"],
+    macros: ["the mounting clip mechanism", "the buttons and controls", "the material texture", "the cable or connector", "the edges and finish"],
+    acoes: [
+      "hands installing the product in its real place inside the car",
+      "one hand on the steering wheel while the other uses the product",
+      "hands adjusting the product angle on the dashboard",
+      "a hand pressing the product button while driving"
+    ],
+    luzes: ["natural daylight through the windshield", "night city lights with reflections", "hard garage light with polished reflections", "golden-hour light through the car window"],
+    herois: ["the product locked in place on the dashboard", "the product centered on the console, road blurred beyond"]
+  },
+  bolsas_joias: {
+    nome: "Bolsas/Joias",
+    fidelidade: "exact shape, metal tone, stones, chain, clasp, hardware and stitching",
+    visualPadrao: "peça com acabamento metálico, fecho, ferragens e detalhes idênticos à foto",
+    macroPadrao: "fecho, ferragens e brilho do acabamento",
+    cenarios: [
+      "a deep emerald velvet podium with brushed brass trim in an upscale boutique",
+      "a polished dark stone display with sparkling bokeh",
+      "a cream silk drape with soft window light",
+      "a mirrored tray with reflections and warm spotlights",
+      "a marble counter in a luxury boutique"
+    ],
+    ganchos: [
+      "snap-zoom as light catches the metal and a sparkle flares",
+      "unboxing: a gift box opens and the piece rises into a spotlight",
+      "physical proof: the clasp opens and closes smoothly",
+      "whip-in to the piece sliding across the display surface",
+      "the piece swings gently, catching light, camera punching in"
+    ],
+    orbitas: ["45-degree orbit showing the hardware and shape", "90-degree orbit revealing thickness and stitching"],
+    macros: ["the clasp mechanism", "the stones/metal sparkle", "the stitching and leather grain", "the hardware engraving-free surface", "the chain links"],
+    acoes: [
+      "fingers fastening the clasp and letting the piece catch the light",
+      "hands opening the bag and showing its interior compartments",
+      "a hand lifting the bag by its handle",
+      "hands placing the piece into an open gift box"
+    ],
+    luzes: ["warm golden boutique spotlights", "soft window light with sparkle", "low-key light with jewel glints", "elegant diffuse light with rim highlights"],
+    herois: ["the piece locked centered on its display", "the piece displayed still with a single sparkle"]
+  },
+  casa: {
+    nome: "Casa/Cozinha/Utilidades",
+    fidelidade: "exact product shape, parts, buttons, colors and materials",
+    visualPadrao: "utensílio com formato, peças, botões e cores idênticos à foto",
+    macroPadrao: "lâminas, encaixes e botão de acionamento",
+    cenarios: [
+      "a light quartz kitchen countertop beside a wooden cutting board with fresh ingredients",
+      "a sleek honed marble kitchen island in a bright sunlit kitchen",
+      "a clean light oak shelf in a tidy modern home",
+      "a warm oak countertop with gentle steam far behind",
+      "a white minimal laundry/utility room with soft daylight"
+    ],
+    ganchos: [
+      "snap-zoom as the product starts working and the result appears instantly",
+      "unboxing: the product is lifted out of the box onto the counter",
+      "physical proof: ingredients transformed in seconds by the product",
+      "whip-in to a messy before-scene turning tidy",
+      "the button is pressed and the camera punches in on the action"
+    ],
+    orbitas: ["45-degree orbit showing parts and fit", "90-degree orbit revealing size and side profile"],
+    macros: ["the blades and inner parts", "the lid locking mechanism", "the button and surface texture", "the food being processed", "the material finish"],
+    acoes: [
+      "hands using the product in its real kitchen task",
+      "hands opening the lid revealing the finished result",
+      "hands placing the product neatly after use",
+      "hands cleaning the product quickly under running water"
+    ],
+    luzes: ["warm natural morning sunlight", "bright clean daylight", "soft window light with gentle steam", "airy diffused light"],
+    herois: ["the product centered on the set surface with the finished result beside it", "the product standing still in a clean bright setting"]
+  },
+  tech: {
+    nome: "Eletrônicos/Tech",
+    fidelidade: "exact casing shape, buttons, ports, seams, LEDs, colors and proportions",
+    visualPadrao: "carcaça com cantos arredondados, botões, portas e LEDs idênticos à foto",
+    macroPadrao: "botões, portas, grade e acabamento da carcaça",
+    cenarios: [
+      "a matte carbon-fiber pedestal with a thin glowing edge light and drifting haze",
+      "a clean modern creator desk with monitor glow softly blurred",
+      "a dark brushed-aluminum stand with cyan and amber light beams",
+      "a glossy black surface with neon reflections",
+      "a minimal white desk with a laptop and plant blurred"
+    ],
+    ganchos: [
+      "snap-zoom as the device powers on and its LED lights up",
+      "unboxing: the box lid lifts and the device rises into a beam",
+      "physical proof: the device connects instantly, indicator lighting up",
+      "whip-in to the device sliding across the surface into frame",
+      "a fingertip taps the device and the camera punches in"
+    ],
+    orbitas: ["90-degree orbit showing ports, buttons and thickness", "45-degree orbit revealing seams and casing finish"],
+    macros: ["the buttons and their texture", "the ports and connectors", "the speaker grille or vents", "the LED indicator", "the casing edge and seams"],
+    acoes: [
+      "hands operating the device in real use (pressing, connecting or typing)",
+      "hands picking up the device and showing it while using it",
+      "hands plugging a cable into the device",
+      "fingers placing earbuds into the case / wearing the device naturally"
+    ],
+    luzes: ["sharp cyan and warm amber beams", "crisp neutral key light with cool rim", "neon accent light with glossy reflections", "clean daylight desk light"],
+    herois: ["the device locked centered on the set surface, LED glowing", "the device standing still with a light sweep along its edge"]
+  },
+  moda: {
+    nome: "Moda/Vestuário",
+    fidelidade: "exact garment cut, fabric color, texture, seams and details",
+    visualPadrao: "peça com corte, tecido, cor e costuras idênticos à foto",
+    macroPadrao: "trama do tecido, costuras e acabamento",
+    cenarios: [
+      "an airy sunlit boutique atelier with a clothing rail blurred",
+      "a minimalist cream boutique table",
+      "a light oak clothing rail with soft golden light",
+      "a white studio with fabric gently moving in a breeze",
+      "a city street with warm afternoon sun"
+    ],
+    ganchos: [
+      "snap-zoom as the fabric is snapped open in the air",
+      "unboxing: tissue paper unfolds revealing the garment",
+      "physical proof: the fabric stretches and returns to shape",
+      "whip-in to the garment swinging on a hanger",
+      "the garment drops onto the table and the camera punches in"
+    ],
+    orbitas: ["45-degree orbit showing the drape and silhouette", "90-degree orbit revealing seams and fit"],
+    macros: ["the fabric weave", "the seams and finish", "the buttons or zipper", "the collar/hem detail", "the texture in the light"],
+    acoes: [
+      "hands smoothing and adjusting the fabric on a hanger",
+      "hands folding the garment neatly on a table",
+      "hands stretching the fabric to show its elasticity",
+      "a person adjusting the garment while wearing it, body framed from the neck down"
+    ],
+    luzes: ["soft golden window light", "airy diffused editorial light", "warm afternoon sun", "clean bright studio light"],
+    herois: ["the garment displayed centered on the hanger", "the garment folded neatly in a hero composition"]
+  },
+  universal: {
+    nome: "Universal",
+    fidelidade: "exact shape, colors, materials, parts and proportions",
+    visualPadrao: "formato, cores, materiais e detalhes idênticos à foto de referência",
+    macroPadrao: "textura do material, bordas e encaixes da peça",
+    cenarios: [
+      "a dark rock pedestal with subtle golden sparks and volumetric light beams",
+      "a clean light stone surface in a bright modern lifestyle interior",
+      "a matte off-white pedestal with gentle sunlit bokeh",
+      "a dark glossy plinth with warm rim light and haze",
+      "a warm wooden table in a cozy real-life setting"
+    ],
+    ganchos: [
+      "snap-zoom crash-in on the product as a light glint sweeps across it",
+      "unboxing: the product is lifted out of its box into the light",
+      "physical proof: the product doing its main job right away",
+      "whip-in to the product sliding into frame",
+      "the product drops into frame and settles, camera punching in"
+    ],
+    orbitas: ["45-degree orbit showing shape and thickness", "90-degree orbit revealing the side profile and details"],
+    macros: ["the material texture", "the edges and joints", "the buttons or functional parts", "the surface finish", "the small construction details"],
+    acoes: [
+      "hands using the product naturally in its real everyday purpose",
+      "hands picking up the product and showing it clearly",
+      "hands placing the product down after use",
+      "hands demonstrating the product's main function"
+    ],
+    luzes: ["soft natural daylight", "dramatic volumetric beams with rim light", "warm bokeh light", "clean commercial key light"],
+    herois: ["the product locked centered on the set surface", "the product standing still in a heroic three-quarter angle"]
+  }
+};
+
+const ALIAS_NICHOS_CINEMA = {
+  relogios: "relogios", watch: "relogios", smartwatch: "relogios",
+  perfumaria: "perfumaria", perfumes: "perfumaria", perfume: "perfumaria",
+  beleza: "beleza", cosmeticos: "beleza", beauty: "beleza",
+  suplementos: "suplementos", supplement: "suplementos",
+  oculos: "oculos", eyewear: "oculos", sunglasses: "oculos",
+  calcados: "calcados", footwear: "calcados",
+  brinquedos: "brinquedos", toys: "brinquedos",
+  pet: "pet",
+  automotivo: "automotivo", home_auto_car: "automotivo",
+  bolsas_joias: "bolsas_joias", joias: "bolsas_joias", jewelry: "bolsas_joias", bag_wallet: "bolsas_joias",
+  casa: "casa", home_auto: "casa", ferramentas: "casa",
+  tech: "tech", eletronicos: "tech", audio: "tech", vr: "tech",
+  moda: "moda", fashion: "moda", moda_feminina: "moda", women_fashion: "moda",
+  acessorios: "universal", universal: "universal"
+};
+
+const REGEX_NICHOS_CINEMA = [
+  ["relogios", /\b(relogios?|smartwatch|cronografo|watch(es)?)\b/],
+  ["perfumaria", /\b(perfumes?|parfum|eau de|colonia|fragrancias?|body splash)\b/],
+  ["oculos", /\b(oculos|sunglasses|eyewear|armacao)\b/],
+  ["calcados", /\b(tenis|sapatos?|botas?|sandalias?|chinelos?|calcados?|sneakers?)\b/],
+  ["suplementos", /\b(whey|creatina|suplementos?|pre.?treino|bcaa|colageno|termogenico|proteina|vitaminas?)\b/],
+  ["beleza", /\b(serum|creme|hidratante|protetor|batom|maquiagem|shampoo|skincare|sabonete|gloss)\b/],
+  ["brinquedos", /\b(brinquedos?|boneca|boneco|lego|pelucia|infantil)\b/],
+  ["pet", /\b(pet|cachorro|gato|coleira|racao|arranhador)\b/],
+  ["automotivo", /\b(automotiv\w*|veicular|carro|moto|volante|painel)\b/],
+  ["bolsas_joias", /\b(bolsas?|mochila|carteira|colar|corrente|pulseira|anel|brincos?|joias?|semijoias?)\b/],
+  ["tech", /\b(fones?|earbuds?|headset|bluetooth|caixa de som|mouse|teclado|carregador|power ?bank|celular|camera|microfone|drone|gamer|vr|eletronicos?)\b/],
+  ["moda", /\b(camiseta|camisa|blusa|vestido|saia|calca|jaqueta|moletom|legging|conjunto|roupas?)\b/],
+  ["casa", /\b(cozinha|processador|triturador|panelas?|air.?fryer|organizador|aspirador|mop|garrafa|pote|luminaria|ferramenta)\b/]
+];
+
+function resolverNichoCinema(hint = "", textoProduto = "") {
+  const h = normalizarTexto(String(hint || "")).replace(/[\s-]+/g, "_");
+  if (h && ALIAS_NICHOS_CINEMA[h]) {
+    const k = ALIAS_NICHOS_CINEMA[h];
+    if (k !== "universal") return k;
+  }
+  const t = normalizarTexto(textoProduto);
+  if (t) {
+    for (const [k, rx] of REGEX_NICHOS_CINEMA) if (rx.test(t)) return k;
+  }
+  return h && ALIAS_NICHOS_CINEMA[h] ? ALIAS_NICHOS_CINEMA[h] : "universal";
+}
+
+function descricaoPadraoNicho(hint = "", textoProduto = "") {
+  const k = resolverNichoCinema(hint, textoProduto);
+  const n = MATRIZ_CINEMA_NICHOS[k] || MATRIZ_CINEMA_NICHOS.universal;
+  return { nicho: k, nichoNome: n.nome, visual_description: n.visualPadrao, macro_detail: n.macroPadrao };
+}
+
+function contarCombinacoesNicho(k) {
+  const n = MATRIZ_CINEMA_NICHOS[k] || MATRIZ_CINEMA_NICHOS.universal;
+  return (
+    n.ganchos.length *
+    n.cenarios.length *
+    (ORBITAS_GLOBAIS.length + n.orbitas.length) *
+    n.macros.length *
+    MOVIMENTOS_MACRO.length *
+    n.acoes.length *
+    n.luzes.length *
+    (N_HERO_LOCKS_GLOBAIS.length + n.herois.length) *
+    GRADES_LENTES.length *
+    ANGULOS_COPY_PTBR.length
+  );
+}
+
+// Histórico em memória do isolate (o cliente também envia o próprio histórico)
+const HISTORICO_ROTEIROS_SERVIDOR = new Set();
+
+function rngSeeded(seed) {
+  let s = (Number(seed) >>> 0) || Math.floor(Math.random() * 2147483646) + 1;
+  return () => {
+    s = (Math.imul(s ^ (s >>> 15), 2246822507) + 0x9e3779b9) >>> 0;
+    s = Math.imul(s ^ (s >>> 13), 3266489909) >>> 0;
+    return ((s ^ (s >>> 16)) >>> 0) / 4294967296;
+  };
+}
+
+function fmtT(n) {
+  return `${(Math.round(n * 10) / 10).toFixed(1)}s`;
+}
+
+/**
+ * Gera direção de 5 cortes inédita para o produto.
+ * opcoes.fixo = { cenarioSeed, luzSeed } mantém o MESMO cenário/luz em todos os clipes de um vídeo.
+ * opcoes.historico = assinaturas já usadas (cliente) — nunca repete.
+ */
+function gerarDirecaoCinematografica({
+  nicho = "",
+  nomeProduto = "the product",
+  detalhesProduto = "",
+  detalheMacro = "",
+  duracaoSegundos = 10,
+  historico = [],
+  fixo = null,
+  papel = "product"
+} = {}) {
+  const k = resolverNichoCinema(nicho, `${nomeProduto} ${detalhesProduto}`);
+  const N = MATRIZ_CINEMA_NICHOS[k] || MATRIZ_CINEMA_NICHOS.universal;
+  const usados = new Set([...(Array.isArray(historico) ? historico : []), ...HISTORICO_ROTEIROS_SERVIDOR]);
+  const rnd = Math.random;
+  const pick = (arr, r = rnd) => Math.floor(r() * arr.length);
+
+  const fixRng = fixo && (fixo.cenarioSeed != null || fixo.luzSeed != null) ? rngSeeded(Number(fixo.cenarioSeed) * 31 + Number(fixo.luzSeed || 0)) : null;
+  const cenIdx = fixo && fixo.cenarioSeed != null ? Math.abs(Number(fixo.cenarioSeed)) % N.cenarios.length : pick(N.cenarios);
+  const luzIdx = fixo && fixo.luzSeed != null ? Math.abs(Number(fixo.luzSeed)) % N.luzes.length : pick(N.luzes);
+  const gradeIdx = fixRng ? pick(GRADES_LENTES, fixRng) : pick(GRADES_LENTES);
+
+  const orbitas = [...N.orbitas, ...ORBITAS_GLOBAIS];
+  const herois = [...N.herois, ...N_HERO_LOCKS_GLOBAIS];
+
+  let escolha = null;
+  for (let tent = 0; tent < 80; tent++) {
+    const c = {
+      g: pick(N.ganchos),
+      o: pick(orbitas),
+      m: pick(N.macros),
+      mm: pick(MOVIMENTOS_MACRO),
+      a: pick(N.acoes),
+      h: pick(herois),
+      cp: pick(ANGULOS_COPY_PTBR)
+    };
+    const assinatura = `${k}|c${cenIdx}|l${luzIdx}|g${c.g}|o${c.o}|m${c.m}.${c.mm}|a${c.a}|h${c.h}|cp${c.cp}`;
+    escolha = { ...c, assinatura };
+    if (!usados.has(assinatura)) break;
+  }
+  HISTORICO_ROTEIROS_SERVIDOR.add(escolha.assinatura);
+  if (HISTORICO_ROTEIROS_SERVIDOR.size > 5000) HISTORICO_ROTEIROS_SERVIDOR.clear();
+
+  const d = Math.max(4, Math.min(15, Number(duracaoSegundos) || 10));
+  const f = d / 10;
+  const tempos = CORTES_BASE_10S.map(([a, b]) => [fmtT(a * f), fmtT(b * f)]);
+  const macroAlvo = String(detalheMacro || "").trim();
+  const macroTxt = macroAlvo && !/^signature surface textures/i.test(macroAlvo) ? `${N.macros[escolha.m]} (${macroAlvo})` : N.macros[escolha.m];
+
+  const cortes = [
+    { corte: 1, inicio: tempos[0][0], fim: tempos[0][1], tipo: "gancho", texto: N.ganchos[escolha.g] },
+    { corte: 2, inicio: tempos[1][0], fim: tempos[1][1], tipo: "orbita", texto: orbitas[escolha.o] },
+    { corte: 3, inicio: tempos[2][0], fim: tempos[2][1], tipo: "macro_100mm", texto: `extreme 100mm super macro on ${macroTxt}, ${MOVIMENTOS_MACRO[escolha.mm]}, very shallow depth of field` },
+    { corte: 4, inicio: tempos[3][0], fim: tempos[3][1], tipo: "acao_humana", texto: `${N.acoes[escolha.a]}, real natural hands with correct anatomy, product sharp, no blurred faces` },
+    { corte: 5, inicio: tempos[4][0], fim: tempos[4][1], tipo: "hero_lock", texto: herois[escolha.h] }
+  ];
+
+  const cenario = N.cenarios[cenIdx];
+  const luz = N.luzes[luzIdx];
+  const grade = GRADES_LENTES[gradeIdx];
+  const nome = String(nomeProduto || "the product").trim();
+  const det = String(detalhesProduto || "").trim();
+
+  const prompt = [
+    `Vertical 9:16 premium TikTok Shop commercial, ${d} seconds, five hard cuts inside ONE single set with ONE consistent lighting setup.`,
+    `Set: ${cenario}. Lighting: ${luz}. ${grade}.`,
+    `Product: the exact ${nome}${det ? ` (${det})` : ""} shown in the reference images — every reference image is the same physical product seen from a different angle.`,
+    `Preserve 100% of its geometry, colors and proportions: ${N.fidelidade}. Clean unbranded surfaces, zero gibberish text, zero distorted letters.`,
+    ...cortes.map((c) => `Cut ${c.corte} (${c.inicio}-${c.fim}): ${c.texto}.`),
+    `Same set, same lighting and the same identical product in every cut; product always sharp and the most important element in frame.`,
+    `No on-screen text, no subtitles, no watermark, no logos, no speech.`
+  ].join(" ").replace(/\s{2,}/g, " ").trim();
+
+  const copy = ANGULOS_COPY_PTBR[escolha.cp];
+  return {
+    nicho: k,
+    nichoNome: N.nome,
+    papel,
+    assinatura: escolha.assinatura,
+    cenario,
+    luz,
+    grade,
+    cortes,
+    anguloCopy: copy,
+    prompt,
+    fidelidade: N.fidelidade,
+    totalCombinacoes: contarCombinacoesNicho(k)
+  };
+}
+
+function sortearAnguloCopy(excluirIds = []) {
+  const ex = new Set(Array.isArray(excluirIds) ? excluirIds : []);
+  const pool = ANGULOS_COPY_PTBR.filter((c) => !ex.has(c.id));
+  const src = pool.length ? pool : ANGULOS_COPY_PTBR;
+  return src[Math.floor(Math.random() * src.length)];
+}
+
 
 // ============================================================================
 // MOTOR DE IMAGEM/ÂNGULOS (v48): Nano Banana 2.1 Edit → Flux-3 Edit → Nano Banana Edit
