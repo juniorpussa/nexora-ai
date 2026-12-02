@@ -1,3 +1,4 @@
+
 import {
   selecionarMelhorPrompt,
   selecionarMelhorTrilha,
@@ -19,92 +20,299 @@ const ALLOWED_SCENE_MODELS = new Set([
 ]);
 
 // ============================================================================
-// MOTORES DE CLIPE ULTRA-ECONÔMICOS (ÚNICOS PERMITIDOS)
-// Veo 3.1, Kling, Sora e Seedance foram REMOVIDOS — nenhum alias leva a eles.
-// Motor padrão OBRIGATÓRIO: fal-ai/ltx-video/image-to-video (teto R$ 2,77/vídeo)
+// MOTOR DE VÍDEO: Wan 2.2 A14B — MOVIMENTO REAL DE CÂMERA CINEMATOGRÁFICA
+// Veo 3.1, Kling, Sora e Seedance seguem REMOVIDOS — nenhum alias leva a eles.
+// LTX permanece SOMENTE como fallback de emergência dentro do teto.
 // ============================================================================
+const CLIP_MODEL_WAN22 = "fal-ai/wan/v2.2-a14b/image-to-video";
 const CLIP_MODEL_LTX_BASE = "fal-ai/ltx-video/image-to-video";
 const CLIP_MODEL_LTX_091 = "fal-ai/ltx-video/v0.9.1/image-to-video";
-const CLIP_MODEL_WAN_I2V = "fal-ai/wan-i2v";
-// Alias legado (versões antigas apontavam "WAN_13B" para o mesmo endpoint LTX — chaves duplicadas corrigidas)
-const CLIP_MODEL_WAN_13B = CLIP_MODEL_LTX_BASE;
 
 // Créditos cobrados do usuário por clipe (mantido 3 para não alterar o modelo de negócio)
 const CLIP_MODEL_TIERS = {
+  [CLIP_MODEL_WAN22]: 3,
   [CLIP_MODEL_LTX_BASE]: 3,
   [CLIP_MODEL_LTX_091]: 3,
-  [CLIP_MODEL_WAN_I2V]: 3,
 };
 
 const CLIP_MODEL_LABELS = {
-  [CLIP_MODEL_LTX_BASE]: "LTX-Video",
-  [CLIP_MODEL_LTX_091]: "LTX-Video 0.9.1",
-  [CLIP_MODEL_WAN_I2V]: "Wan 2.1 14B 480p",
+  [CLIP_MODEL_WAN22]: "Wan 2.2 A14B",
+  [CLIP_MODEL_LTX_BASE]: "LTX-Video (fallback)",
+  [CLIP_MODEL_LTX_091]: "LTX-Video 0.9.1 (fallback)",
 };
 
-// Custo estimado em US$ por clipe. Ajustável via env FAL_CLIP_COSTS_JSON
+// Custo estimado em US$ por clipe de 5s (480p). Ajustável via env FAL_CLIP_COSTS_JSON
 const CLIP_COST_USD_DEFAULT = {
+  [CLIP_MODEL_WAN22]: 0.08,
   [CLIP_MODEL_LTX_BASE]: 0.04,
   [CLIP_MODEL_LTX_091]: 0.04,
-  [CLIP_MODEL_WAN_I2V]: 0.2,
 };
 
-// TETO: R$ 2,77 (US$ 0,45) por vídeo COMPLETO, inclusive 30s
-const VIDEO_BUDGET_USD = 0.45;
-const NON_CLIP_RESERVE_USD = 0.05; // cena-base (Nano Banana ~US$ 0,04) + margem de narração
-const CLIP_BUDGET_USD = VIDEO_BUDGET_USD - NON_CLIP_RESERVE_USD;
-const USD_TO_BRL = 6.16;
+// Multiplicador estimado de custo por resolução do Wan 2.2 (480p = base)
+const WAN22_RESOLUTION_COST_MULT = { "480p": 1, "580p": 1.5, "720p": 2 };
+const WAN22_DEFAULT_RESOLUTION = "480p";
 
-// Ordem de preferência/fallback (LTX econômico primeiro; Wan só se couber no teto)
-const ECON_CLIP_CHAIN = [CLIP_MODEL_LTX_BASE, CLIP_MODEL_LTX_091, CLIP_MODEL_WAN_I2V];
+// TETOS POR DURAÇÃO (interpolação linear): 10s < R$ 1,20 | 30s < R$ 2,80
+const BUDGET_BRL_10S = 1.2;
+const BUDGET_BRL_30S = 2.8;
+const NON_CLIP_RESERVE_USD = 0.04; // cena-base (Nano Banana ~US$ 0,039)
+const USD_TO_BRL_DEFAULT = 5.35; // ajustável via env USD_TO_BRL
+
+// Ordem de preferência/fallback: Wan 2.2 SEMPRE primeiro
+const ECON_CLIP_CHAIN = [CLIP_MODEL_WAN22, CLIP_MODEL_LTX_BASE, CLIP_MODEL_LTX_091];
 
 const DEFAULT_SCENE_MODEL_EDIT = "fal-ai/nano-banana/edit";
 const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
-const DEFAULT_CLIP_MODEL = CLIP_MODEL_LTX_BASE;
+const DEFAULT_CLIP_MODEL = CLIP_MODEL_WAN22;
 
+// Wan 2.2: 81 frames @ 16fps = (81-1)/16 = 5,0s exatos (casa com os cortes 0-5.0s do prompt)
 const WAN_FPS = 16;
-const WAN_MIN_FRAMES = 81; // ~5,0s
-const WAN_MAX_FRAMES = 100; // ~6,2s
+const WAN_FRAMES = 81;
+const WAN_MIN_FRAMES = 81;
+const WAN_MAX_FRAMES = 81;
+const FORMULA_CLIP_SECONDS = 5;
 
 // ============================================================================
-// BLINDAGEM TIKTOK SHOP — NEGATIVE PROMPT OBRIGATÓRIO EM TODOS OS CLIPES
-// Termos anti-texto-inventado SEMPRE no início (nunca truncados)
+// BLINDAGEM ANTI-PUNIÇÃO TIKTOK SHOP — NEGATIVE PROMPT OBRIGATÓRIO (LITERAL, SEMPRE PRIMEIRO)
 // ============================================================================
 const NEGATIVE_PROMPT_TIKTOK_SHOP =
-  "text on product, printed words, brand text, gibberish letters, distorted logo, text, letters, watermark, subtitles, gibberish, signs, writing, extreme close-up, tight crop, cropped edges, product cut off by frame edges, excessive zoom, blurry face, distorted hands, extra fingers, static image, frozen frame, cluttered background, suit and tie in kitchen, nudity";
+  "static camera, slow motion throughout, zoom-in only, text, letters, words, font, brand, logo, watermark, subtitles, gibberish, HUD, UI, timestamps, blurry face, talking, open mouth, distorted hands, extra fingers, nudity, suit and tie in kitchen, cluttered background, distortion, low resolution";
+
+const CLIP_NEG_FIDELITY =
+  "morphing product, warping, melting, deformed product, changing shape, duplicate product, extra objects, garbled text, new text appearing, engraved words, stamped logo, flicker, jitter, frozen frame, jpeg artifacts, overexposed, oversaturated";
+const CLIP_NEG_HANDS =
+  "deformed hands, fused fingers, missing fingers, extra limbs, dropping the product";
+
+// Termos de negativos externos que conflitam com a montagem multi-corte (são filtrados)
+const NEG_CONFLICT_RE = /zoom|\bcuts?\b|transition|close-?up|whip|\bfast\b|speed ramp|macro|camera movement|scene change/i;
 
 const CLEAN_FRAME_CLAUSE =
   "CLEAN FRAME: no added captions, no watermark, no signage, uncluttered background.";
 
-// Superfície limpa: proíbe a IA de "escrever" palavras inventadas (ex: "Cazinha") na tampa/embalagem
+// Superfície limpa: proíbe a IA de "escrever" palavras inventadas na tampa/embalagem (foto-base)
 const CLEAN_SURFACE_CLAUSE =
   "Clean unbranded smooth product surface: never invent, add or stamp any word, letter or logo on the product, lid or packaging; surfaces that are plain in the reference image stay perfectly plain, and only markings already present in the reference may appear, reproduced exactly.";
 
 // ============================================================================
-// ENQUADRAMENTO RESPIRADO (corrige zoom sufocante / bordas cortadas)
+// ENQUADRAMENTO RESPIRADO DA FOTO-BASE (dá espaço para as órbitas reais da câmera)
 // ============================================================================
 const FRAMING_CLAUSE =
   "Medium shot, product centered with generous breathing room around it, smooth cinematic camera glide; the entire product stays fully inside the frame with clear margins on all sides, never cropped at the edges.";
 
-const HUMAN_FRAMING_CLAUSE =
-  "Medium shot with generous breathing room, smooth cinematic camera glide; the person and the product stay fully inside the frame, never cropped at the edges.";
+// ZOOM DIGITAL DESLIGADO: sem Ken Burns, sem punch-in. Movimento 100% da câmera do modelo.
+const MAX_PUNCH_IN = 1.0;
+const DIGITAL_ZOOM_CONFIG = {
+  enabled: false,
+  kenBurns: false,
+  maxPunchIn: MAX_PUNCH_IN,
+  modo: "movimento_real_da_camera",
+  transicao: "corte_seco",
+};
 
-// Zoom digital (punch-in) da costura: máximo 1.06x — suave e elegante, sem cortar o produto
-const MAX_PUNCH_IN = 1.06;
-
-// Escala do produto na foto-base (deixa margem para o punch-in de 1.06x sem cortar bordas)
+// Escala do produto na foto-base (margem para whip-pans e órbitas sem cortar bordas)
 const PRODUCT_FRAME_SCALE = 36;
 const TECH_FRAME_SCALE = 34;
 
-// ============================================================================
-// RETENÇÃO: cortes de 2s a 3s, movimento contínuo, legendas e Whoosh sincronizados
-// ============================================================================
-const TARGET_SEGMENT_SECONDS = 2.5;
 const WORDS_PER_SECOND_PTBR = 2.6;
-const SHOT_ROTATION = ["hero_front", "three_quarter", "macro_100mm", "gesture_point"];
 
 // ============================================================================
-// OS 6 ESTILOS CINEMATOGRÁFICOS (extraídos dos 99 vídeos campeões)
+// FÓRMULA DOS 108 PROMPTS CAMPEÕES — COREOGRAFIA MULTI-CORTE
+// ============================================================================
+const CINEMA_STYLE_HEADER =
+  "Cinematic 8k vertical 9:16 commercial, 60fps, photorealistic. Rapid montage with dynamic speed ramps, snap zooms, and quick cuts every 1.2 to 1.5 seconds.";
+
+const NATIVE_CAMERA_CLAUSE =
+  "All motion comes from real physical cinematic camera movement (whip-pans, tracking glides, orbital sweeps, speed ramps); never a static camera, never a slow digital zoom-in.";
+
+// Cortes internos cronometrados de cada clipe de 5s (usados no prompt E na timeline de Whoosh/legenda)
+const INTERNAL_CUTS = {
+  showcase: [
+    { start: 0, end: 1.5, shot: "whip_pan_snap_zoom" },
+    { start: 1.5, end: 3.2, shot: "macro_100mm_tracking" },
+    { start: 3.2, end: 5.0, shot: "orbital_sweep" },
+  ],
+  pov: [
+    { start: 0, end: 2.0, shot: "pov_hands_demo" },
+    { start: 2.0, end: 3.5, shot: "proof_closeup" },
+    { start: 3.5, end: 5.0, shot: "hero_hold" },
+  ],
+  human: [
+    { start: 0, end: 2.0, shot: "lifestyle_use" },
+    { start: 2.0, end: 3.5, shot: "proof_closeup" },
+    { start: 3.5, end: 5.0, shot: "hero_hold" },
+  ],
+};
+
+// Sotaque físico de cada estilo cinematográfico sobre a física do nicho
+const STYLE_PHYSICS_ACCENT = {
+  A: "with dramatic rim light and drifting sparks",
+  B: "with a crystal-clear water vortex and fine spray mist",
+  C: "with fresh water droplets running down the surface",
+  D: "with warm cinematic haze",
+  E: "with natural soft daylight",
+  F: "with crisp light sweeps across the edges",
+};
+
+// Física ambiental, vestimenta POV, prova de resistência e pedestal — 13 nichos + Universal
+const CINEMA_FORMULA = {
+  relogios: {
+    produtoEn: "wristwatch",
+    fisica: [
+      "glistening water droplets beading on the crystal and a fine cold mist",
+      "golden sparks drifting over a thin layer of low smoke",
+      "sharp light streaks sweeping across the polished case",
+    ],
+    vestimenta: "the cuff of a crisp white dress shirt",
+    prova: "fingers flex the bracelet links while water droplets bead and roll off the crystal, proving articulation and water resistance",
+    pedestal: "a dark polished black stone pedestal",
+  },
+  perfumaria: {
+    produtoEn: "perfume bottle",
+    fisica: [
+      "a fine golden spray mist with shimmering particles",
+      "crystal water droplets sliding down the glass",
+      "soft swirling smoke and floating rose petals",
+    ],
+    vestimenta: "an elegant silk blouse sleeve",
+    prova: "a fine mist bursts from the nozzle in a speed ramp while droplets slide down the heavy glass, proving the spray quality",
+    pedestal: "a white marble pedestal with soft golden reflections",
+  },
+  beleza: {
+    produtoEn: "skincare product",
+    fisica: [
+      "fresh water droplets and a gentle cool mist",
+      "a silky cream swirl and floating aloe leaves",
+      "soft shimmering light particles in diffused daylight",
+    ],
+    vestimenta: "a soft white bathrobe sleeve",
+    prova: "a fingertip spreads the silky texture across the back of the hand, showing smooth fast absorption",
+    pedestal: "a smooth wet stone pedestal with fresh green leaves",
+  },
+  eletronicos: {
+    produtoEn: "electronic gadget",
+    fisica: [
+      "blue electric arcs tracing the edges with cool haze",
+      "soft RGB light streaks reflecting on the casing",
+      "floating dust particles caught in cool rim light",
+    ],
+    vestimenta: "a casual dark hoodie sleeve",
+    prova: "fingers press the buttons with tactile clicks and a small indicator light turns on, proving solid build and responsiveness",
+    pedestal: "a dark matte carbon-fiber pedestal with cool blue rim light",
+  },
+  suplementos: {
+    produtoEn: "supplement container",
+    fisica: [
+      "an explosive powder burst with chalk dust in dramatic spotlights",
+      "cold condensation droplets on the container",
+      "golden sparks over dramatic gym spotlights",
+    ],
+    vestimenta: "fitted athletic training wear sleeves",
+    prova: "the powder dissolves instantly in the shaker without clumps, showing a smooth creamy mix",
+    pedestal: "a rugged dark concrete gym block",
+  },
+  casa: {
+    produtoEn: "kitchen utility tool",
+    fisica: [
+      "fine water splashes and fresh rising steam",
+      "fresh herbs and droplets flying in bright daylight",
+      "warm sunlight beams across the countertop",
+    ],
+    vestimenta: "a casual cotton apron over a light t-shirt",
+    prova: "the tool cuts cleanly through fresh ingredients and rinses spotless under running water, proving sturdiness",
+    pedestal: "a clean light wood board on a bright kitchen countertop",
+  },
+  oculos: {
+    produtoEn: "pair of sunglasses",
+    fisica: [
+      "sharp sunlight flares sweeping across the lenses",
+      "icy cool mist drifting past the frame",
+      "summer water droplets sparkling on the lenses",
+    ],
+    vestimenta: "a casual linen shirt sleeve",
+    prova: "fingers gently flex the temples and the hinge snaps back firmly, proving flexibility",
+    pedestal: "a sunlit white stone ledge",
+  },
+  calcados: {
+    produtoEn: "sneaker",
+    fisica: [
+      "dust particles and soft smoke bursting around the sole",
+      "rain droplets splashing on wet concrete",
+      "golden hour light streaks across the upper",
+    ],
+    vestimenta: "casual streetwear with denim jeans",
+    prova: "hands bend the sole and press the cushioned insole, showing flexibility and rebound",
+    pedestal: "a raw concrete block",
+  },
+  moda: {
+    produtoEn: "garment",
+    fisica: [
+      "soft floating fabric fibers in warm light rays",
+      "a gentle breeze rippling the fabric",
+      "warm boutique bokeh lights",
+    ],
+    vestimenta: "the sleeves of a neutral minimal outfit",
+    prova: "hands stretch the fabric and it snaps back to shape, showing the clean stitched seams",
+    pedestal: "a minimal display stand on a soft beige set",
+  },
+  bolsas: {
+    produtoEn: "fashion accessory",
+    fisica: [
+      "golden sparkles and soft glints dancing in the air",
+      "soft velvet light with floating dust shimmer",
+      "warm spotlight beams across polished hardware",
+    ],
+    vestimenta: "an elegant blouse sleeve with a delicate manicure",
+    prova: "fingers flex the strap and click the clasp shut, showing durable hardware and stitching",
+    pedestal: "a velvet display pedestal",
+  },
+  automotivo: {
+    produtoEn: "car accessory",
+    fisica: [
+      "electric sparks and dramatic swirling smoke",
+      "water droplets beading under cool garage lights",
+      "sunlight streaking through the windshield",
+    ],
+    vestimenta: "a casual jacket sleeve",
+    prova: "hands tug the mounted accessory firmly and it stays locked in place, proving stability",
+    pedestal: "a glossy dark display platform in a premium garage",
+  },
+  pet: {
+    produtoEn: "pet product",
+    fisica: [
+      "soft floating light particles in warm daylight",
+      "fluffy fur strands floating in sunbeams",
+      "fresh grass droplets sparkling in the backyard",
+    ],
+    vestimenta: "a cozy casual hoodie sleeve",
+    prova: "hands stretch and tug the material, showing it resists bites and pulls",
+    pedestal: "a soft cozy rug in a bright living room",
+  },
+  brinquedos: {
+    produtoEn: "toy",
+    fisica: [
+      "colorful confetti particles and playful sparkles",
+      "bright sunlight beams with floating bubbles",
+      "rainbow light glints across glossy parts",
+    ],
+    vestimenta: "colorful casual clothes",
+    prova: "hands press and twist the pieces, showing sturdy joints and smooth burr-free edges",
+    pedestal: "a colorful play mat platform",
+  },
+  universal: {
+    produtoEn: "product",
+    fisica: [
+      "golden sparks and subtle smoke",
+      "fresh water droplets and soft mist",
+      "sharp light streaks across the surface",
+    ],
+    vestimenta: "a casual plain t-shirt sleeve",
+    prova: "fingers press and rotate the product, showing solid construction and fine finish",
+    pedestal: "a clean seamless gradient pedestal",
+  },
+};
+
+// ============================================================================
+// OS 6 ESTILOS CINEMATOGRÁFICOS (extraídos dos vídeos campeões)
 // ============================================================================
 const CINEMATIC_STYLE_IDS = ["A", "B", "C", "D", "E", "F"];
 
@@ -113,7 +321,7 @@ const CINEMATIC_STYLES = {
     id: "A",
     nome: "Estúdio Épico & Elementos",
     descricao:
-      "Pedestal de fibra de carbono/rocha escura ou flutuando, física dramática (faíscas, raios, névoa, fumaça), órbita 3/4 suave em plano médio com foco no detalhe.",
+      "Pedestal de fibra de carbono/rocha escura ou flutuando, física dramática (faíscas, raios, névoa, fumaça), órbita 3/4 com foco no detalhe.",
   },
   B: {
     id: "B",
@@ -139,7 +347,7 @@ const CINEMATIC_STYLES = {
   F: {
     id: "F",
     nome: "Vitrine Multi-Ângulos & Impacto Rápido",
-    descricao: "Cortes de 1,5s a 2,5s: frontal heroico, lateral 3/4, detalhe com foco suave e dedo/gesto destacando.",
+    descricao: "Cortes de 1,2s a 1,8s: whip-pan, macro 100mm, órbita e hero hold com CTA.",
   },
 };
 
@@ -640,37 +848,11 @@ const NICHE_ALIASES = (() => {
   return map;
 })();
 
-// ============================================================================
-// PROMPTS DE VÍDEO (movimento contínuo e SUAVE, plano médio respirado)
-// Sem dolly-in contínuo: glide, arco, crane e afastamento (nada de zoom sufocante)
-// ============================================================================
-const CAMERA_MOVES_PRODUCT = [
-  "The camera performs a smooth cinematic glide sideways past the product in a medium shot.",
-  "The camera moves in a short, slow arc from left to right around the product, creating natural background parallax, keeping a medium shot.",
-  "The camera rises slowly in a smooth crane-up move while keeping the whole product centered with breathing room.",
-  "The camera moves in a short, slow arc from right to left around the product with gentle parallax, keeping a medium shot.",
-  "The camera slowly pulls back in a smooth dolly-out, revealing more of the environment.",
-  "The camera makes a gentle glide with a slight upward tilt, keeping the full product inside the frame.",
-];
-
-const CAMERA_MOVES_HUMAN = [
-  "The camera tracks smoothly in front of the person at chest height in a steady medium shot.",
-  "The camera glides slowly sideways alongside the person, keeping them centered in frame.",
-  "The camera makes a smooth cinematic glide around the person, keeping the person and the product fully in frame.",
-];
-
-const CLIP_NEG_BASE =
-  "still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, captions, text overlay, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, aggressive zoom, fast zoom in";
-const CLIP_NEG_PRODUCT =
-  "warped label, garbled text, changing logo, new text appearing, engraved words, extra lid, stacked lids, bent container, stretched product, fast spinning product, floating extra parts";
-const CLIP_NEG_HUMAN =
-  "deformed hands, fused fingers, missing fingers, extra limbs, distorted face, face morphing, identity change, walking backwards, crowd in background, dropping the product";
-
 // Cláusula afirmativa de lente desobstruída nas cenas humanas (foto-base)
 const OPEN_LENS_TRACKING_CLAUSE =
   "completely open unobstructed full-bleed camera lens view edge to edge across wide clear empty foreground air directly in front of the person, smooth steady direct tracking glide";
 
-// Foto-base de produto: plano médio, produto ~36% do quadro com margens generosas (sobrevive ao punch-in 1.06x)
+// Foto-base de produto: plano médio, produto ~36% do quadro (espaço para whip-pan e órbita reais)
 const PRODUCT_SCENE_SOLO_PREFIX =
   `SOLO PRODUCT HERO SHOT (VERTICAL 9:16): medium shot, the single product from Reference Image 1 centered with generous breathing room around it, occupying about ${PRODUCT_FRAME_SCALE}% of the frame width, fully visible with wide clear margins above, below and on both sides, never touching the frame edges, standing on a matte studio plinth inside a rich full-bleed commercial environment that fills all four corners with soft depth-of-field background.`;
 
@@ -708,7 +890,7 @@ const ACTION_DESCRIPTIONS = {
   submit_scene: "Geração de cena visual 9:16",
   generate_angle: "Geração de ângulo 3D do produto",
   describe_product: "Descrição visual automática do produto",
-  submit_clip: "Geração de clipe de vídeo cinematográfico",
+  submit_clip: "Geração de clipe cinematográfico multi-corte",
   submit_music: "Geração de trilha sonora cinematográfica (Lyria 2)",
   clone_voice: "Clonagem de voz de referência",
   submit_tts: "Narração de voz (TTS)",
@@ -809,7 +991,7 @@ function looksUniversal(v) {
   return typeof v === "string" && /universal/i.test(v);
 }
 
-// Converte termos de close apertado / zoom agressivo em plano médio respirado
+// Converte termos de close apertado em plano médio respirado (APENAS na foto-base)
 function softenTightFraming(text) {
   return String(text || "")
     .replace(/\b(?:extreme|ultra|super|very|tight)[\s-]+close[\s-]?ups?\b/gi, "medium shot")
@@ -923,14 +1105,13 @@ function applyWardrobeGuard(text, niche) {
 }
 
 // ============================================================================
-// DETECÇÃO RIGOROSA DE NICHO (corrige o bug do "Universal Pro" errado)
+// DETECÇÃO RIGOROSA DE NICHO
 // ============================================================================
 function resolveNicheId(value) {
   const key = normalizeTxt(value);
   if (!key) return "";
   if (NICHE_MATRIX[key]) return key;
   if (NICHE_ALIASES[key]) return NICHE_ALIASES[key];
-  // Aceita rótulos parciais: "beleza", "eletronicos tech", "bolsas carteiras"
   for (const n of Object.values(NICHE_MATRIX)) {
     const label = normalizeTxt(n.nome);
     if (label.startsWith(key) || key.startsWith(n.id)) return n.id;
@@ -972,7 +1153,6 @@ function detectNiche({ nome = "", detalhes = "", macro = "", prompt = "", hint =
       (hintId === id ? 2 : 0);
     scores.push({ id, score: r2(score) });
   }
-  // sort estável preserva a ordem de desempate
   scores.sort((a, b) => b.score - a.score);
   const top = scores[0];
   const second = scores[1];
@@ -992,7 +1172,7 @@ function resolveNicheFromBody(body, promptText = "") {
     return { niche: NICHE_MATRIX[manualId], fonte: "manual", confianca: 1, ranking: [] };
   }
 
-  // "universal" vindo como categoria padrão do front é IGNORADO (era a causa do bug)
+  // "universal" vindo como categoria padrão do front é IGNORADO
   const forced = body?.categoriaForcada ?? body?.categoria ?? body?.productCategory ?? "";
   const forcedId = resolveNicheId(forced);
   if (forcedId && forcedId !== "universal") {
@@ -1040,7 +1220,6 @@ function resolveManualStyle(body) {
 function styleForCut(niche, cutIndex, totalClips, manualStyle) {
   if (manualStyle) return manualStyle;
   const idx = Math.max(0, Math.floor(Number(cutIndex) || 0));
-  // Último corte = Vitrine F com dedo/gesto apontando (CTA para a sacolinha)
   if (totalClips > 1 && idx >= totalClips - 1) return "F";
   return niche.estilos[idx % niche.estilos.length];
 }
@@ -1049,6 +1228,15 @@ function fVariantForCut(cutIndex, totalClips) {
   const idx = Math.max(0, Math.floor(Number(cutIndex) || 0));
   if (totalClips > 1 && idx >= totalClips - 1) return "gesture";
   return ["hero_front", "three_quarter", "macro"][idx % 3];
+}
+
+// Template da fórmula por clipe: pares = Vitrine (Clipe 1), ímpares = POV (Clipe 2), último = POV + CTA
+function clipTemplateFor(cutIndex, totalClips) {
+  const idx = Math.max(0, Math.floor(Number(cutIndex) || 0));
+  const total = Math.max(1, Math.floor(Number(totalClips) || 1));
+  if (total <= 1) return "showcase";
+  if (idx >= total - 1) return "pov";
+  return idx % 2 === 0 ? "showcase" : "pov";
 }
 
 function resolveSceneStyle(body, niche, role, { isHuman, totalClips }) {
@@ -1067,7 +1255,6 @@ function resolveClipStyle(body, niche, cutIndex, totalClips, ctx) {
   if (explicit) return { styleId: explicit, explicit: true };
   if (ctx.isHuman) return { styleId: niche.maosPrioritarias ? "E" : "H", explicit: false };
   let styleId = styleForCut(niche, cutIndex, totalClips, "");
-  // D/E exigem caixa/mãos na foto-base: sem confirmação da cena, usa estilo seguro (sem alucinação)
   if (styleId === "D" || styleId === "E") {
     styleId = niche.estilos.find((s) => s !== "D" && s !== "E") || "F";
   }
@@ -1110,7 +1297,8 @@ function buildMacroTail(styleId, macroText) {
   return `SOFT DETAIL FOCUS: medium close shot with the focus emphasizing ${macroText}, ${touch}, while the entire product stays fully inside the frame with breathing room around its edges.`;
 }
 
-function buildStyledProductScene({ styleId, niche, cleaned, isTech, macroText, scenario, keepCleanPrompt }) {
+function buildStyledProductScene({ styleId,
+niche, cleaned, isTech, macroText, scenario, keepCleanPrompt }) {
   const recipe = styleSceneRecipe(styleId, niche, macroText, scenario);
   const base = cleaned || "Ultra-realistic 9:16 vertical commercial photograph of the exact product from Reference Image 1.";
   if (styleId === "D" || styleId === "E") {
@@ -1123,34 +1311,6 @@ function buildStyledProductScene({ styleId, niche, cleaned, isTech, macroText, s
 
 function buildPovHandsScenePrompt(niche) {
   return `${styleSceneRecipe("E", niche, niche.macroEn, niche.cenarios[0])} FIDELITY LOCK: the product keeps the exact shape and colors from the reference image; clean unbranded smooth product surface with no invented words or logos; hands anatomically correct, sharp focus on the product.`;
-}
-
-// ============================================================================
-// RECEITAS DE MOVIMENTO DOS 6 ESTILOS (CLIPE LTX — movimento contínuo e suave)
-// ============================================================================
-function styleMotionRecipe(styleId, niche, macroText, fVariant) {
-  switch (styleId) {
-    case "A":
-      return `${cap(niche.efeitos)} move continuously through the air around the product. The camera performs a slow, smooth 3/4 orbital arc around the product in a medium shot while the focus gently highlights ${macroText}, the whole product always fully in frame.`;
-    case "B":
-      return `A crystal-clear water vortex spins continuously in a spiral around the base, droplets slide slowly down the surface, ${niche.botanicos || "fresh petals and leaves"} drift and turn in slow motion and a fine spray mist sparkles with golden glints, while the camera slowly descends from a top view to a frontal medium shot.`;
-    case "C":
-      return `Water droplets keep running down the product surface, then a hand wipes it dry with a black microfiber cloth in one smooth stroke${niche.flex ? ` ${niche.flex}` : ""}. The camera makes a smooth cinematic glide in a medium shot, the focus revealing the texture of ${macroText}.`;
-    case "D":
-      return "Two hands lift the lid of the premium box, fold back the protective tissue and bring the exact product forward toward the camera under cinematic light; the camera pulls back slightly to follow the reveal, keeping the full product in frame.";
-    case "E":
-      return `First-person POV, only the hands are visible: they perform three quick natural gestures, ${niche.maos}. The camera follows the hands with a smooth handheld glide in a medium shot.`;
-    case "F":
-    default: {
-      const variants = {
-        hero_front: "Heroic frontal medium shot: the camera makes a smooth low-angle cinematic glide across the front of the product while crisp highlights sweep across it, keeping generous breathing room around it.",
-        three_quarter: "The camera glides in a smooth arc to a lateral 3/4 angle in a medium shot, revealing the side profile with strong background parallax.",
-        macro: `Detail glide: in a medium shot, the camera glides slowly sideways while a shallow focus plane travels across ${macroText}, the entire product staying fully inside the frame.`,
-        gesture: "A single index finger enters the frame from below and points at the product, then taps it gently while the camera holds a steady medium shot with a smooth cinematic glide, leaving clear empty space at the bottom of the frame.",
-      };
-      return variants[fVariant] || variants.hero_front;
-    }
-  }
 }
 
 // ============================================================================
@@ -1184,36 +1344,55 @@ function buildNicheScript(niche, totalSeconds, seed) {
   return { lines, texto, palavras, duracaoAlvo: totalSeconds, velocidadeSugerida };
 }
 
-function buildRetentionTimeline({ totalSeconds, plan, script, niche, manualStyle }) {
-  const segCount = Math.max(3, Math.round(totalSeconds / TARGET_SEGMENT_SECONDS));
-  const segDur = totalSeconds / segCount; // 10s=4x2,5 | 15s=6x2,5 | 20s=8x2,5 | 30s=12x2,5
-  const clips = Math.max(1, plan.clipsNeeded);
-  const clipSec = plan.clipSeconds || 5;
-
-  const segmentos = [];
-  const whooshes = [];
-  for (let i = 0; i < segCount; i++) {
-    const start = i * segDur;
-    const end = start + segDur;
-    const clipIndex = Math.min(clips - 1, Math.floor(start / clipSec + 1e-6));
-    let clipIn = start - clipIndex * clipSec;
-    if (clipIn + segDur > clipSec) clipIn = Math.max(0, clipSec - segDur);
-    const isLast = i === segCount - 1;
-    segmentos.push({
-      index: i,
-      start: r2(start),
-      end: r2(end),
-      clipIndex,
-      clipIn: r2(clipIn),
-      clipOut: r2(clipIn + segDur),
-      estilo: styleForCut(niche, clipIndex, clips, manualStyle),
-      shot: isLast ? "gesture_point" : SHOT_ROTATION[i % SHOT_ROTATION.length],
-      punchIn: i % 2 === 0 ? 1.0 : MAX_PUNCH_IN, // zoom digital suave (máx 1.06x) — nunca corta as bordas do produto
-      punchInEasing: "ease-in-out",
-      motion: "continuous",
-    });
-    if (i > 0) whooshes.push({ at: r2(Math.max(0, start - 0.1)), sfx: "whoosh", segmento: i });
+// Mapa absoluto dos cortes internos que o MODELO gera (base da costura, Whoosh e legendas)
+function buildInternalCutMap(totalSeconds, clips, clipSec) {
+  const segs = [];
+  const scale = (clipSec || FORMULA_CLIP_SECONDS) / FORMULA_CLIP_SECONDS;
+  for (let k = 0; k < Math.max(1, clips); k++) {
+    const template = clipTemplateFor(k, clips);
+    const clipStart = k * clipSec;
+    for (const cut of INTERNAL_CUTS[template]) {
+      const start = clipStart + cut.start * scale;
+      if (start >= totalSeconds - 0.05) return segs;
+      const end = Math.min(totalSeconds, clipStart + cut.end * scale);
+      segs.push({
+        clipIndex: k,
+        template,
+        shot: cut.shot,
+        start: r2(start),
+        end: r2(end),
+        clipIn: r2(cut.start * scale),
+        clipOut: r2(Math.min(clipSec, (end - clipStart))),
+      });
+    }
   }
+  return segs;
+}
+
+function buildRetentionTimeline({ totalSeconds, plan, script, niche, manualStyle }) {
+  const clips = Math.max(1, plan.clipsNeeded);
+  const clipSec = plan.clipSeconds || FORMULA_CLIP_SECONDS;
+  const cutMap = buildInternalCutMap(totalSeconds, clips, clipSec);
+
+  const segmentos = cutMap.map((c, i) => ({
+    index: i,
+    start: c.start,
+    end: c.end,
+    clipIndex: c.clipIndex,
+    clipIn: c.clipIn,
+    clipOut: c.clipOut,
+    template: c.template,
+    estilo: styleForCut(niche, c.clipIndex, clips, manualStyle),
+    shot: c.shot,
+    punchIn: 1.0, // zoom digital DESLIGADO: movimento vem 100% da câmera do modelo
+    motion: "native_camera",
+    corteInternoDoModelo: true,
+  }));
+
+  // Whoosh exatamente sobre cada corte interno gerado pelo modelo (sincronia perfeita)
+  const whooshes = segmentos
+    .filter((s) => s.index > 0)
+    .map((s) => ({ at: r2(Math.max(0, s.start - 0.1)), sfx: "whoosh", segmento: s.index }));
 
   // Falas: gancho travado nos 2s iniciais, resto proporcional às palavras
   const lines = script.lines;
@@ -1247,7 +1426,7 @@ function buildRetentionTimeline({ totalSeconds, plan, script, niche, manualStyle
   const ctaFala = falas[falas.length - 1];
   return {
     totalSeconds,
-    segmentDuration: r2(segDur),
+    segmentDuration: segmentos.length ? r2(totalSeconds / segmentos.length) : r2(totalSeconds),
     segmentos,
     whooshes,
     falas,
@@ -1255,7 +1434,8 @@ function buildRetentionTimeline({ totalSeconds, plan, script, niche, manualStyle
     overlays: [
       { tipo: "seta_sacolinha", start: r2(Math.max(0, (ctaFala?.start ?? totalSeconds - 3))), end: totalSeconds, posicao: "bottom_left", texto: "TOQUE NA SACOLINHA 👇" },
     ],
-    zoomDigital: { maxPunchIn: MAX_PUNCH_IN, easing: "ease-in-out", modo: "suave_sem_corte" },
+    zoomDigital: { ...DIGITAL_ZOOM_CONFIG },
+    costura: { zoomDigital: false, kenBurns: false, transicao: "corte_seco", alinhadaAosCortesDoModelo: true },
     syncMode: "whisper_word_level",
     escalonarPelaDuracaoRealDoAudio: true,
   };
@@ -1277,8 +1457,8 @@ function resolveVoiceForNiche(body, niche) {
 function buildNexoraDirection(body, nicheInfo, env, variant = 0) {
   const niche = nicheInfo.niche;
   const totalSeconds = resolveTotalVideoSeconds(body);
-  const table = getClipCostTable(env);
-  const plan = chooseBudgetClipPlan(resolveAllowedClipModel(body), 5, totalSeconds, table);
+  const cfg = getBudgetConfig(env, body);
+  const plan = chooseBudgetClipPlan(resolveAllowedClipModel(body), FORMULA_CLIP_SECONDS, totalSeconds, cfg);
   const manualStyle = resolveManualStyle(body);
   const productName = String(body?.nomeProduto || body?.productName || "");
   const seed = stableSeed(`${productName}|${body?.videoId || body?.projectId || ""}|${variant}|${body?.variacao ?? ""}`);
@@ -1286,6 +1466,8 @@ function buildNexoraDirection(body, nicheInfo, env, variant = 0) {
   const script = buildNicheScript(niche, totalSeconds, seed);
   const timeline = buildRetentionTimeline({ totalSeconds, plan, script, niche, manualStyle });
   const trilhaManual = Boolean(body?.trilhaPreferida || body?.soundtrackStyle || body?.estiloTrilha);
+  const tetoBrl = videoBudgetBrlFor(totalSeconds);
+  const estVideoUsd = plan.totalClipsUsd + NON_CLIP_RESERVE_USD;
 
   return {
     nicho: nicheSummary(nicheInfo),
@@ -1293,8 +1475,20 @@ function buildNexoraDirection(body, nicheInfo, env, variant = 0) {
     estiloManual: Boolean(manualStyle),
     sequenciaEstilos: Array.from({ length: plan.clipsNeeded }, (_, i) => {
       const estilo = styleForCut(niche, i, plan.clipsNeeded, manualStyle);
-      return { clipIndex: i, estilo, nome: CINEMATIC_STYLES[estilo]?.nome, variacaoF: estilo === "F" ? fVariantForCut(i, plan.clipsNeeded) : null };
+      return {
+        clipIndex: i,
+        estilo,
+        nome: CINEMATIC_STYLES[estilo]?.nome,
+        variacaoF: estilo === "F" ? fVariantForCut(i, plan.clipsNeeded) : null,
+        templateFormula: clipTemplateFor(i, plan.clipsNeeded),
+      };
     }),
+    formulaCinema: {
+      motor: plan.model,
+      header: CINEMA_STYLE_HEADER,
+      templates: { showcase: INTERNAL_CUTS.showcase, pov: INTERNAL_CUTS.pov },
+      fisicaNicho: (CINEMA_FORMULA[niche.id] || CINEMA_FORMULA.universal).fisica,
+    },
     cenario: pickBySeed(niche.cenarios, seed),
     trilha: { estilo: niche.trilha.estilo, lyriaPrompt: niche.trilha.lyria, manual: trilhaManual },
     voz: resolveVoiceForNiche(body, niche),
@@ -1302,14 +1496,15 @@ function buildNexoraDirection(body, nicheInfo, env, variant = 0) {
     roteiro: script,
     timeline,
     negativePrompt: NEGATIVE_PROMPT_TIKTOK_SHOP,
-    enquadramento: { clausula: FRAMING_CLAUSE, escalaProdutoPct: PRODUCT_FRAME_SCALE, maxPunchIn: MAX_PUNCH_IN },
+    enquadramento: { clausula: FRAMING_CLAUSE, escalaProdutoPct: PRODUCT_FRAME_SCALE, zoomDigital: { ...DIGITAL_ZOOM_CONFIG } },
     orcamento: {
       model: plan.model,
       clips: plan.clipsNeeded,
       estClipsUsd: plan.totalClipsUsd,
-      estVideoUsd: r2(plan.totalClipsUsd + NON_CLIP_RESERVE_USD),
-      estVideoBrl: r2((plan.totalClipsUsd + NON_CLIP_RESERVE_USD) * USD_TO_BRL),
-      tetoBrl: r2(VIDEO_BUDGET_USD * USD_TO_BRL),
+      estVideoUsd: r2(estVideoUsd),
+      estVideoBrl: r2(estVideoUsd * cfg.usdToBrl),
+      tetoBrl,
+      usdToBrl: cfg.usdToBrl,
       dentroDoTeto: !plan.overBudget,
     },
   };
@@ -1620,7 +1815,7 @@ function formatFalError(json, fallback = "Falha na geração fal.ai.") {
 }
 
 // ============================================================================
-// ORÇAMENTO DE CLIPES (garante teto R$ 2,77 por vídeo completo em 10/15/20/30s)
+// ORÇAMENTO DE CLIPES (10s < R$ 1,20 | 30s < R$ 2,80, interpolado para 15s/20s)
 // ============================================================================
 function clampNum(raw, min, max, fallback) {
   const n = Number(raw);
@@ -1640,24 +1835,55 @@ function getClipCostTable(env) {
   return table;
 }
 
+function getUsdToBrl(env) {
+  const n = Number(env?.USD_TO_BRL);
+  return Number.isFinite(n) && n > 0 ? n : USD_TO_BRL_DEFAULT;
+}
+
+function videoBudgetBrlFor(totalSeconds) {
+  const t = Math.max(5, Number(totalSeconds) || 30);
+  const slope = (BUDGET_BRL_30S - BUDGET_BRL_10S) / 20; // R$ 0,08 por segundo
+  return r2(Math.max(BUDGET_BRL_10S, BUDGET_BRL_10S + (t - 10) * slope));
+}
+
+function resolveWanResolution(env, body) {
+  const raw = String(body?.resolution || body?.videoResolution || env?.WAN22_RESOLUTION || "").toLowerCase().trim();
+  return Object.prototype.hasOwnProperty.call(WAN22_RESOLUTION_COST_MULT, raw) ? raw : WAN22_DEFAULT_RESOLUTION;
+}
+
+function getBudgetConfig(env, body = {}) {
+  return {
+    table: getClipCostTable(env),
+    usdToBrl: getUsdToBrl(env),
+    resolution: resolveWanResolution(env, body),
+    enforce: String(env?.CLIP_ENFORCE_BUDGET ?? "true").toLowerCase() !== "false",
+  };
+}
+
+function clipBudgetUsdFor(totalSeconds, cfg) {
+  return videoBudgetBrlFor(totalSeconds) / cfg.usdToBrl - NON_CLIP_RESERVE_USD;
+}
+
 function isWanModel(model) {
-  return String(model || "").includes("wan");
+  return String(model || "").includes("/wan");
 }
 
 function wanFramesForSeconds(sec) {
-  const frames = Math.round(Number(sec || 5) * WAN_FPS) + 1;
+  const frames = Math.round(Number(sec || FORMULA_CLIP_SECONDS) * WAN_FPS) + 1;
   return Math.min(WAN_MAX_FRAMES, Math.max(WAN_MIN_FRAMES, frames));
 }
 
 function clipSecondsFor(model, frames) {
-  // LTX gera ~5s por clipe; Wan = (frames - 1) / 16 fps
-  return isWanModel(model) ? Math.round(((frames - 1) / WAN_FPS) * 100) / 100 : 5;
+  // Wan 2.2 = (frames - 1) / 16 fps = 5,0s | LTX ~5s
+  return isWanModel(model) ? Math.round(((frames - 1) / WAN_FPS) * 100) / 100 : FORMULA_CLIP_SECONDS;
 }
 
-function estimateClipUsd(model, frames, table) {
-  const base = Number(table[model] ?? 0.2);
-  // Wan cobra 1,25x acima de 81 frames
-  return isWanModel(model) && frames > WAN_MIN_FRAMES ? base * 1.25 : base;
+function estimateClipUsd(model, frames, cfg) {
+  const base = Number(cfg.table[model] ?? CLIP_COST_USD_DEFAULT[CLIP_MODEL_WAN22]);
+  if (!isWanModel(model)) return base;
+  const frameMult = (frames || WAN_FRAMES) / WAN_FRAMES;
+  const resMult = WAN22_RESOLUTION_COST_MULT[cfg.resolution] || 1;
+  return base * frameMult * resMult;
 }
 
 function resolveTotalVideoSeconds(body) {
@@ -1670,42 +1896,43 @@ function resolveTotalVideoSeconds(body) {
   );
   // Sem informação do front, assume o PIOR caso (30s) para nunca estourar o teto
   if (!Number.isFinite(raw) || raw <= 0) return 30;
-  return Math.min(60, Math.max(5, raw));
+  return Math.min(60, Math.max(4, raw));
 }
 
-function planBudgetClip(model, requestedSeconds, totalSeconds, table) {
-  const build = (frames) => {
-    const clipSeconds = clipSecondsFor(model, frames);
-    const clipsNeeded = Math.max(1, Math.ceil(totalSeconds / clipSeconds - 0.01));
-    const perClipUsd = estimateClipUsd(model, frames, table);
-    const totalUsd = perClipUsd * clipsNeeded;
-    return {
-      model,
-      frames,
-      clipSeconds,
-      clipsNeeded,
-      perClipUsd: Math.round(perClipUsd * 10000) / 10000,
-      totalClipsUsd: Math.round(totalUsd * 10000) / 10000,
-      fits: totalUsd <= CLIP_BUDGET_USD + 1e-9,
-    };
+function planBudgetClip(model, requestedSeconds, totalSeconds, cfg) {
+  const frames = isWanModel(model) ? wanFramesForSeconds(requestedSeconds) : 0;
+  const clipSeconds = clipSecondsFor(model, frames);
+  const clipsNeeded = Math.max(1, Math.ceil(totalSeconds / clipSeconds - 0.01));
+  const perClipUsd = estimateClipUsd(model, frames, cfg);
+  const totalUsd = perClipUsd * clipsNeeded;
+  const budgetUsd = clipBudgetUsdFor(totalSeconds, cfg);
+  return {
+    model,
+    frames,
+    clipSeconds,
+    clipsNeeded,
+    resolution: isWanModel(model) ? cfg.resolution : null,
+    perClipUsd: Math.round(perClipUsd * 10000) / 10000,
+    totalClipsUsd: Math.round(totalUsd * 10000) / 10000,
+    budgetClipsUsd: Math.round(budgetUsd * 10000) / 10000,
+    tetoBrl: videoBudgetBrlFor(totalSeconds),
+    estVideoBrl: r2((totalUsd + NON_CLIP_RESERVE_USD) * cfg.usdToBrl),
+    fits: totalUsd <= budgetUsd + 1e-9,
   };
-  let plan = build(isWanModel(model) ? wanFramesForSeconds(requestedSeconds) : 0);
-  if (!plan.fits && isWanModel(model) && plan.frames > WAN_MIN_FRAMES) {
-    const shorter = build(WAN_MIN_FRAMES);
-    if (shorter.fits) plan = shorter;
-  }
-  return plan;
 }
 
-function chooseBudgetClipPlan(requestedModel, requestedSeconds, totalSeconds, table) {
+function chooseBudgetClipPlan(requestedModel, requestedSeconds, totalSeconds, cfg) {
+  if (!cfg.enforce) {
+    const p = planBudgetClip(requestedModel, requestedSeconds, totalSeconds, cfg);
+    return { ...p, downgraded: false, overBudget: !p.fits };
+  }
   const order = [requestedModel, ...ECON_CLIP_CHAIN.filter((m) => m !== requestedModel)];
   for (const m of order) {
-    const plan = planBudgetClip(m, requestedSeconds, totalSeconds, table);
+    const plan = planBudgetClip(m, requestedSeconds, totalSeconds, cfg);
     if (plan.fits) return { ...plan, downgraded: m !== requestedModel, overBudget: false };
   }
-  // Nada cabe (ex: vídeo > 30s): usa o mais barato e sinaliza
   const cheapest = order
-    .map((m) => planBudgetClip(m, 5, totalSeconds, table))
+    .map((m) => planBudgetClip(m, requestedSeconds, totalSeconds, cfg))
     .sort((a, b) => a.totalClipsUsd - b.totalClipsUsd)[0];
   return { ...cheapest, downgraded: cheapest.model !== requestedModel, overBudget: true };
 }
@@ -1723,7 +1950,6 @@ function stableSeed(str) {
 function resolveClipSeed(body, userId) {
   const explicit = Number(body?.seed);
   if (Number.isFinite(explicit) && explicit >= 0) return Math.floor(explicit);
-  // Mesma seed em todos os cortes do mesmo vídeo = textura/iluminação consistentes na costura
   const videoKey = body?.videoId || body?.projectId || body?.sessionId || body?.generationId || "";
   const productKey = body?.nomeProduto || body?.productName || "";
   return stableSeed(`${userId}|${videoKey}|${productKey}`);
@@ -1731,6 +1957,7 @@ function resolveClipSeed(body, userId) {
 
 // ============================================================================
 // COSTURA 10s/15s/20s/30s: usa o ÚLTIMO FRAME do clipe anterior como imagem inicial
+// (corte seco, SEM zoom digital / Ken Burns)
 // ============================================================================
 async function extractLastFrameUrl(falKey, videoUrl) {
   if (!/^https?:\/\//i.test(String(videoUrl || ""))) return "";
@@ -1791,7 +2018,7 @@ async function resolveClipSourceImage(body, falKey, fallbackImageUrl) {
 }
 
 // ============================================================================
-// CONSTRUÇÃO DE PROMPT DE CLIPE (estilo do nicho + movimento contínuo + blindagem)
+// CONSTRUÇÃO DO PROMPT DE CLIPE — FÓRMULA DOS 108 PROMPTS CAMPEÕES
 // ============================================================================
 function cleanInlineText(text, max = 120) {
   return String(text || "")
@@ -1801,18 +2028,39 @@ function cleanInlineText(text, max = 120) {
     .slice(0, max);
 }
 
+// Acento de movimento customizado curto (prompts gigantes legados são ignorados)
 function sanitizeCustomMotion(text) {
   let s = String(text || "").replace(/\s+/g, " ").trim();
-  // Prompts gigantes legados (roteiros de 4 cortes) geram alucinação em modelos econômicos: ignorados
   if (!s || s.length > 320) return "";
   s = s
-    .replace(/\b(?:cut|corte|scene|cena)\s*\d+\s*[:\-–]?/gi, "")
-    .replace(/\b(?:whip-?pan|crash-?zoom|fpv)\b[^.,;]*/gi, "")
-    .replace(/\b\d+\s*(?:-?\s*degrees?|°|graus)\b/gi, "")
-    .replace(/\bpush(?:es|ing)?\s+in\s+tight\b/gi, "glides smoothly")
+    .replace(/\b(?:cut|corte|scene|cena)\s*\d+\s*(?:\([^)]*\))?\s*[:\-–]?/gi, "")
+    .replace(/\b\d+(?:[.,]\d+)?\s*-\s*\d+(?:[.,]\d+)?\s*s\b/gi, "")
     .replace(/\s{2,}/g, " ")
     .trim();
-  return softenTightFraming(s).slice(0, 260);
+  return s.slice(0, 240);
+}
+
+// Remove marca/siglas/pesos do nome (evita que a IA "escreva" a marca no produto)
+function stripBrandTokens(name) {
+  return String(name || "")
+    .replace(/[®™©]/g, "")
+    .replace(/\d+(?:[.,]\d+)?\s*(?:mcg|mg|kg|g|ml|l|mah|cm|mm|w|hz|un|caps?|capsulas?)\b/gi, "")
+    .replace(/\b\d+\b/g, "")
+    .split(/\s+/)
+    .filter((w) => w && !/^[A-Z0-9][A-Z0-9&.\-]{1,}$/.test(w))
+    .slice(0, 4)
+    .join(" ")
+    .trim()
+    .toLowerCase();
+}
+
+function buildProductDescriptor(body, formula) {
+  const nameHint = stripBrandTokens(cleanInlineText(body?.nomeProduto || body?.productName || "", 80));
+  const desc = cleanInlineText(
+    sanitizePhysicalField(body?.detalhesProduto || body?.productDetails || body?.visualDescription || body?.visual_description || "", 150),
+    140
+  );
+  return `${formula.produtoEn}${nameHint ? ` (${nameHint})` : ""}${desc ? `, ${desc}` : ""}`;
 }
 
 function detectClipContext(body, promptText, niche) {
@@ -1842,15 +2090,31 @@ function detectClipContext(body, promptText, niche) {
   return { role, cat, nid, isWatch, isWatchWear, isPersonAfter, isPersonAction, isHuman, isSupplement, isBeauty, isAudio, isTech, isBottle };
 }
 
-function buildClipNegative(ctx, body, niche, styleId) {
-  const parts = [NEGATIVE_PROMPT_TIKTOK_SHOP, CLIP_NEG_BASE, ctx.isHuman || styleId === "E" ? CLIP_NEG_HUMAN : CLIP_NEG_PRODUCT];
-  if (niche.proibeTerno) parts.push("business suit, necktie, blazer, office, boardroom");
-  if (styleId === "E") parts.push("visible face, full body, selfie");
-  if (typeof NEGATIVE_PROMPT_PADRAO === "string" && NEGATIVE_PROMPT_PADRAO.trim()) parts.push(NEGATIVE_PROMPT_PADRAO.slice(0, 300));
-  const customNeg = String(body?.negativePrompt || "").trim();
-  if (customNeg && customNeg.length <= 300) parts.push(customNeg);
+function filterNegConflicts(str, maxLen = 300) {
+  return String(str || "")
+    .slice(0, maxLen)
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t) => t && !NEG_CONFLICT_RE.test(t))
+    .join(", ");
+}
 
-  // Deduplica mantendo a blindagem TikTok Shop SEMPRE em primeiro (nunca truncada)
+function buildClipNegative(ctx, body, niche, template) {
+  // Blindagem TikTok Shop LITERAL e SEMPRE em primeiro (nunca truncada)
+  const parts = [NEGATIVE_PROMPT_TIKTOK_SHOP, CLIP_NEG_FIDELITY];
+  if (template === "pov" || template === "human") parts.push(CLIP_NEG_HANDS);
+  if (template === "pov") parts.push("visible face, full body, selfie");
+  if (niche.proibeTerno) parts.push("business suit, necktie, blazer, office, boardroom");
+  if (typeof NEGATIVE_PROMPT_PADRAO === "string" && NEGATIVE_PROMPT_PADRAO.trim()) {
+    const dbNeg = filterNegConflicts(NEGATIVE_PROMPT_PADRAO, 300);
+    if (dbNeg) parts.push(dbNeg);
+  }
+  const customNeg = String(body?.negativePrompt || "").trim();
+  if (customNeg && customNeg.length <= 300) {
+    const cn = filterNegConflicts(customNeg, 300);
+    if (cn) parts.push(cn);
+  }
+
   const seen = new Set();
   const terms = [];
   for (const p of parts) {
@@ -1872,93 +2136,71 @@ function buildClipNegative(ctx, body, niche, styleId) {
   return out;
 }
 
-function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation, direction) {
-  const { niche, styleId, fVariant, macroText } = direction;
-  const productName = cleanInlineText(body?.nomeProduto || body?.productName || "", 80) || "the product";
-  const productDesc = cleanInlineText(
-    sanitizePhysicalField(body?.detalhesProduto || body?.productDetails || body?.visualDescription || "", 160),
-    140
-  );
-  const customMotion = sanitizeCustomMotion(body?.motionPrompt || body?.prompt || "");
-  const idx = Math.max(0, Math.floor(cutIndex));
+function buildCinemaClipPrompt(ctx, body, cutIndex, isContinuation, direction) {
+  const { niche, styleId, macroText, totalClips } = direction;
+  const formula = CINEMA_FORMULA[niche.id] || CINEMA_FORMULA.universal;
+  const idx = Math.max(0, Math.floor(Number(cutIndex) || 0));
+  const total = Math.max(1, Math.floor(Number(totalClips) || 1));
+  const isFinal = total <= 1 || idx >= total - 1;
+  const template = ctx.isHuman ? "human" : clipTemplateFor(idx, total);
 
-  const parts = [];
+  const videoKey = body?.videoId || body?.projectId || body?.sessionId || "";
+  const seed = stableSeed(`${body?.nomeProduto || body?.productName || ""}|${videoKey}`);
+  const variant = Math.floor(idx / 2);
+  const scenario = pickBySeed(niche.cenarios, seed, variant);
+  const physicsBase = pickBySeed(formula.fisica, seed, variant + idx);
+  const accent = STYLE_PHYSICS_ACCENT[styleId] || "";
+  const physics = accent ? `${physicsBase} ${accent}` : physicsBase;
+  const noun = formula.produtoEn;
+  const descriptor = buildProductDescriptor(body, formula);
+  const heroHoldCta = `Centered authoritative hero hold on ${formula.pedestal} with bottom-left quadrant clean for shopping cart CTA.`;
 
-  if (styleId === "E") {
-    // POV — apenas mãos/pulso no ambiente exato do nicho
-    parts.push(`Premium vertical TikTok Shop commercial, first-person POV in ${niche.ambienteMaos}, featuring the exact ${productName} from the first frame.`);
-    // Enquadramento + superfície limpa logo no início (nunca truncados)
-    parts.push(FRAMING_CLAUSE);
-    parts.push(CLEAN_SURFACE_CLAUSE);
-    parts.push(styleMotionRecipe("E", niche, macroText, fVariant));
-    parts.push("Only hands and wrist are visible, natural skin, five fingers per hand, the product keeps its exact shape and colors.");
-  } else if (ctx.isHuman) {
-    let action;
-    if (ctx.isWatchWear) {
-      action =
-        "The same man from the first frame walks forward naturally and raises his left wrist to check the watch, then smiles with a small approving nod; his right arm swings naturally with his stride.";
-    } else if (ctx.isPersonAfter) {
-      if (ctx.isAudio) {
-        action =
-          "The same person from the first frame wears the earphones, turns their head slightly toward the window, blinks naturally and smiles while enjoying the music.";
-      } else if (ctx.isBeauty) {
-        action =
-          "The same woman from the first frame slowly turns her face toward the soft light, smiling warmly, showing glowing skin, her fingertips resting near her collarbone.";
-      } else {
-        action = `The same person from the first frame holds the exact ${productName} with both hands at chest height, front facing the camera, hands steady on the product. They breathe naturally, blink, give a small approving nod and a warm smile.`;
-      }
-    } else {
-      let activity = "moves naturally and presents the product with a relaxed smile";
-      if (ctx.isSupplement) activity = "performs a controlled dumbbell curl with a steady rhythm, breathing visibly, with a focused expression";
-      else if (ctx.isAudio) activity = "walks forward wearing the earphones, nodding slightly to the music with a relaxed smile";
-      else if (ctx.isBeauty) activity = "gently touches her cheek with her fingertips while smiling at the mirror, holding the product steady in her other hand";
-      else if (ctx.isTech) activity = "uses the device naturally with small hand movements, looking at it with interest";
-      action = `The same person from the first frame, with the same face, hair, clothes and setting, ${activity}.`;
-    }
-    parts.push(action);
-    parts.push(HUMAN_FRAMING_CLAUSE);
-    parts.push(CLEAN_SURFACE_CLAUSE);
-    parts.push(CAMERA_MOVES_HUMAN[idx % CAMERA_MOVES_HUMAN.length]);
-    parts.push("Natural body movement, realistic blinking and breathing, soft even lighting, background softly out of focus.");
+  const lock = `Exact unbranded ${descriptor} strictly identical to clean reference image, completely sterile unmarked surface with ZERO text, ZERO brand names, ZERO logos.`;
+
+  let cuts;
+  if (template === "showcase") {
+    cuts =
+      `Cut 1 (0-1.5s): Fast whip-pan snap-zoom onto the ${noun} in ${scenario} + ${physics}. ` +
+      `Cut 2 (1.5-3.2s): Ultra-fast macro tracking glide across ${macroText} (100mm super macro lens). ` +
+      `Cut 3 (3.2-5.0s): Dynamic orbital sweep highlighting build quality${isFinal ? `, ending on a centered authoritative hero hold on ${formula.pedestal} with bottom-left quadrant clean for shopping cart CTA` : ""}.`;
+  } else if (template === "pov") {
+    cuts =
+      `Cut 1 (0-2.0s): POV hands/wrist in ${formula.vestimenta} actively using/demonstrating the ${noun} in ${niche.ambienteMaos} (no faces, hands only): ${niche.maos}. ` +
+      `Cut 2 (2.0-3.5s): Close-up proof of durability/flexibility/texture: ${formula.prova}. ` +
+      `Cut 3 (3.5-5.0s): ${isFinal ? heroHoldCta : `Speed-ramped low-angle hero reveal of the ${noun} on ${formula.pedestal} with ${physicsBase}.`}`;
   } else {
-    parts.push(
-      `Premium vertical TikTok Shop commercial of ${productName}${productDesc ? ` (${productDesc})` : ""}, the exact same product shown in the first frame.`
-    );
-    // Enquadramento + superfície limpa logo no início (nunca truncados)
-    parts.push(FRAMING_CLAUSE);
-    parts.push(CLEAN_SURFACE_CLAUSE);
-    parts.push(styleMotionRecipe(styleId, niche, macroText, fVariant));
-    if (ctx.isWatch) {
-      parts.push("The watch stays rigid; bright light glints travel across the polished case and bracelet.");
-    } else if (ctx.isTech) {
-      parts.push("The device stays completely rigid with its exact casing shape and colors; specular highlights glide along its edges.");
-    } else if (ctx.isBottle) {
-      parts.push("The product stands upright and rigid; its cap, proportions and surfaces never change and no new text ever appears on it.");
-    } else {
-      parts.push("The product stays completely rigid with its exact shape, colors and details; no new text ever appears on its surfaces.");
-    }
-    if (styleId !== "A" && styleId !== "F" && styleId !== "B") {
-      parts.push(CAMERA_MOVES_PRODUCT[idx % CAMERA_MOVES_PRODUCT.length]);
-    }
+    const action = ctx.isWatchWear
+      ? `raises the wrist to check the ${noun} with a calm closed-mouth smile, no talking`
+      : `naturally uses the ${noun} in the same setting with a calm closed-mouth expression, no talking`;
+    cuts =
+      `Cut 1 (0-2.0s): The same person from the first frame, identical face, hair and clothes, ${action}. ` +
+      `Cut 2 (2.0-3.5s): Close-up of the hands only: ${formula.prova}. ` +
+      `Cut 3 (3.5-5.0s): ${isFinal ? heroHoldCta : `Smooth orbital sweep around the person holding the ${noun} at chest height.`}`;
   }
 
-  if (customMotion) parts.push(`Motion detail: ${customMotion}.`);
+  let rigidity = "The product stays rigid with its exact shape, proportions and colors in every cut; it never morphs and no text ever appears on it.";
+  if (ctx.isWatch) rigidity = "The watch stays rigid with its exact case, dial and bracelet in every cut; light glints travel across the polished metal; no text ever appears.";
+  else if (ctx.isTech) rigidity = "The device stays rigid with its exact casing shape and colors in every cut; specular highlights glide along its edges; no text ever appears.";
+  else if (ctx.isBottle) rigidity = "The container stays upright and rigid; cap, proportions and surfaces never change and no text ever appears on it.";
+
+  const parts = [CINEMA_STYLE_HEADER, lock, cuts, rigidity, NATIVE_CAMERA_CLAUSE];
+
+  const customMotion = body?.allowCustomMotion === false ? "" : sanitizeCustomMotion(body?.motionPrompt || body?.prompt || "");
+  if (customMotion) parts.push(`Extra motion accent: ${customMotion}.`);
 
   if (isContinuation) {
-    parts.push("This shot continues seamlessly from the first frame: same lighting, same colors, same medium-shot composition and the same product with identical shape and colors.");
+    parts.push("Seamlessly continues from the first frame's lighting and color grade, same exact product with identical shape and colors.");
   }
 
-  parts.push("Constant gentle continuous motion from the first to the last frame, never pausing, no zooming in. Photorealistic, sharp focus, single continuous shot.");
+  const prompt = applyWardrobeGuard(parts.join(" "), niche).replace(/\s{2,}/g, " ").trim().slice(0, 1800);
+  const negative = buildClipNegative(ctx, body, niche, template);
 
-  const prompt = applyWardrobeGuard(parts.join(" "), niche).replace(/\s{2,}/g, " ").trim().slice(0, 1400);
-  const negative = buildClipNegative(ctx, body, niche, styleId);
-
-  return { prompt, negative };
+  return { prompt, negative, template, cuts: INTERNAL_CUTS[template], scenario, physics, isFinal };
 }
 
-function buildClipPayload(plan, { prompt, negative, imageUrl, seed, body }) {
-  const isLtx = plan.model.includes("ltx");
-  if (isLtx) {
+function buildClipPayload(plan, opts, { minimal = false } = {}) {
+  const { prompt, negative, imageUrl, seed, body, resolution } = opts;
+  if (plan.model.includes("ltx")) {
     return {
       prompt,
       negative_prompt: negative,
@@ -1968,43 +2210,58 @@ function buildClipPayload(plan, { prompt, negative, imageUrl, seed, body }) {
       seed,
     };
   }
-  return {
+  // Wan 2.2 A14B — movimento real de câmera
+  const base = {
     prompt,
     negative_prompt: negative,
     image_url: imageUrl,
-    num_frames: plan.frames || WAN_MIN_FRAMES,
+    num_frames: plan.frames || WAN_FRAMES,
     frames_per_second: WAN_FPS,
-    resolution: "480p",
-    aspect_ratio: "auto", // herda o 9:16 da imagem → sem recorte/esticamento do produto
-    num_inference_steps: Math.round(clampNum(body?.numInferenceSteps ?? body?.num_inference_steps, 20, 40, 30)),
-    guide_scale: clampNum(body?.guideScale ?? body?.guide_scale ?? body?.guidanceScale, 3, 7, 5),
-    shift: clampNum(body?.shift, 1, 8, 3), // 3.0 = recomendado para 480p (menos deriva estrutural)
+    resolution: resolution || WAN22_DEFAULT_RESOLUTION,
+    aspect_ratio: "auto", // herda o 9:16 da foto-base → sem recorte/esticamento
     seed,
-    enable_safety_checker: false,
     enable_prompt_expansion: false, // expansão automática = principal fonte de alucinação
+  };
+  if (minimal) return base;
+  const interpolate = body?.interpolate !== false;
+  return {
+    ...base,
+    num_inference_steps: Math.round(clampNum(body?.numInferenceSteps ?? body?.num_inference_steps, 20, 40, 27)),
+    guidance_scale: clampNum(body?.guideScale ?? body?.guide_scale ?? body?.guidanceScale, 1, 10, 3.5),
+    guidance_scale_2: clampNum(body?.guidanceScale2 ?? body?.guidance_scale_2, 1, 10, 4),
+    shift: clampNum(body?.shift, 1, 10, 5),
+    acceleration: "regular",
+    enable_safety_checker: false,
+    ...(interpolate
+      ? { interpolator_model: "film", num_interpolated_frames: 1, adjust_fps_for_interpolation: true }
+      : {}),
   };
 }
 
 function budgetSummary(env) {
-  const table = getClipCostTable(env);
+  const cfg = getBudgetConfig(env, {});
   const durations = [10, 15, 20, 30];
   const perDuration = {};
   for (const d of durations) {
-    const plan = chooseBudgetClipPlan(DEFAULT_CLIP_MODEL, 5, d, table);
+    const plan = chooseBudgetClipPlan(DEFAULT_CLIP_MODEL, FORMULA_CLIP_SECONDS, d, cfg);
     perDuration[`${d}s`] = {
       model: plan.model,
       clips: plan.clipsNeeded,
-      cortesDeRetencao: Math.max(3, Math.round(d / TARGET_SEGMENT_SECONDS)),
+      cortesInternos: buildInternalCutMap(d, plan.clipsNeeded, plan.clipSeconds).length,
       estClipsUsd: plan.totalClipsUsd,
-      estClipsBrl: Math.round(plan.totalClipsUsd * USD_TO_BRL * 100) / 100,
-      estVideoBrl: Math.round((plan.totalClipsUsd + NON_CLIP_RESERVE_USD) * USD_TO_BRL * 100) / 100,
+      estClipsBrl: r2(plan.totalClipsUsd * cfg.usdToBrl),
+      estVideoBrl: plan.estVideoBrl,
+      tetoBrl: plan.tetoBrl,
+      dentroDoTeto: !plan.overBudget,
     };
   }
   return {
-    videoBudgetUsd: VIDEO_BUDGET_USD,
-    videoBudgetBrl: Math.round(VIDEO_BUDGET_USD * USD_TO_BRL * 100) / 100,
-    clipBudgetUsd: CLIP_BUDGET_USD,
-    maxPunchIn: MAX_PUNCH_IN,
+    motorPadrao: DEFAULT_CLIP_MODEL,
+    resolucao: cfg.resolution,
+    usdToBrl: cfg.usdToBrl,
+    tetos: { "10s": BUDGET_BRL_10S, "30s": BUDGET_BRL_30S },
+    enforceBudget: cfg.enforce,
+    zoomDigital: { ...DIGITAL_ZOOM_CONFIG },
     perDuration,
   };
 }
@@ -2023,10 +2280,13 @@ function nexoraCatalog() {
         trilha: n.trilha.estilo,
         vozGenero: n.voz.gender,
         vozId: n.voz.voiceKey,
+        produtoEn: (CINEMA_FORMULA[n.id] || CINEMA_FORMULA.universal).produtoEn,
       })),
     nexoraEstilos: CINEMATIC_STYLE_IDS.map((id) => CINEMATIC_STYLES[id]),
     negativePromptTikTokShop: NEGATIVE_PROMPT_TIKTOK_SHOP,
-    maxPunchIn: MAX_PUNCH_IN,
+    motorVideo: DEFAULT_CLIP_MODEL,
+    formulaCinemaHeader: CINEMA_STYLE_HEADER,
+    zoomDigital: { ...DIGITAL_ZOOM_CONFIG },
   };
 }
 
@@ -2055,7 +2315,6 @@ export async function onRequestGet(context) {
   const urlObj = new URL(context.request.url);
   const actionParam = String(urlObj.searchParams.get("action") || "").trim().toLowerCase();
 
-  // Permite ao index.html carregar Modelos, vídeos de exemplo e Trilhas sem gastar créditos
   if (actionParam === "get_options" || actionParam === "catalog" || actionParam === "list_options") {
     return jsonResponse({
       ok: true,
@@ -2126,26 +2385,26 @@ function resolveAllowedSceneModel(body, hasInputImage) {
   return hasInputImage ? DEFAULT_SCENE_MODEL_EDIT : DEFAULT_SCENE_MODEL_T2I;
 }
 
-// Qualquer pedido legado (veo, kling, sora, seedance, wan 1.3b...) cai no motor econômico LTX
+// Todo pedido (incluindo LTX legado, veo, kling, sora, seedance, wan 2.1) cai no Wan 2.2.
+// LTX só é honrado com body.allowLegacyLtx === true (ou como fallback automático no teto).
 function resolveAllowedClipModel(body) {
   const cleaned = resolveModelCandidate(body).toLowerCase();
-  if (Object.prototype.hasOwnProperty.call(CLIP_MODEL_TIERS, cleaned)) return cleaned;
-  if (["wan_i2v", "wan-i2v", "wan14b", "wan_14b", "wan-14b"].includes(cleaned)) return CLIP_MODEL_WAN_I2V;
-  if (["ltx091", "ltx-0.9.1", "ltx_091"].includes(cleaned)) return CLIP_MODEL_LTX_091;
-  if (["ltx", "ltx-video", "ltx_video", "ltxv", "wan13b", "wan_13b", "wan-1.3b", "wan"].includes(cleaned)) return CLIP_MODEL_LTX_BASE;
-  return DEFAULT_CLIP_MODEL;
+  if (cleaned === CLIP_MODEL_WAN22) return CLIP_MODEL_WAN22;
+  if (body?.allowLegacyLtx === true) {
+    if (cleaned === CLIP_MODEL_LTX_091 || ["ltx091", "ltx-0.9.1", "ltx_091"].includes(cleaned)) return CLIP_MODEL_LTX_091;
+    if (cleaned === CLIP_MODEL_LTX_BASE || ["ltx", "ltx-video", "ltx_video", "ltxv"].includes(cleaned)) return CLIP_MODEL_LTX_BASE;
+  }
+  return CLIP_MODEL_WAN22;
 }
 
 function extractProductSelectionParams(body, fallbackDuration = 6) {
   const nomeProduto = String(
     body?.nomeProduto ?? body?.productName ?? body?.produto ?? ""
   ).trim();
-  // Visão computacional: SOMENTE formato/cor/material/peças (sem texto de propaganda)
   const detalhesProduto = sanitizePhysicalField(
     body?.detalhesProduto ?? body?.productDetails ?? body?.visualDescription ?? body?.visual_description ?? "",
     200
   );
-  // Detalhe de foco: SOMENTE o ponto físico de destaque
   const detalheMacro = sanitizePhysicalField(
     body?.detalheMacro ?? body?.macroDetail ?? body?.macro_detail ?? "",
     90
@@ -2545,17 +2804,17 @@ export async function onRequestPost(context) {
     const resolvedSceneModel = resolveAllowedSceneModel(body, resolvedImageList.length > 0);
     const promptText = resolvePromptCandidate(body);
 
-    // Planejamento de clipe dentro do teto R$ 2,77 (antes de cobrar créditos)
+    // Planejamento de clipe dentro do teto por duração (antes de cobrar créditos)
     let clipPlan = null;
-    const clipCostTable = getClipCostTable(env);
-    const requestedClipSeconds = clampNum(body.duration, 4, 7, 5);
+    const clipBudgetCfg = getBudgetConfig(env, body);
+    const requestedClipSeconds = clampNum(body.duration, 4, 7, FORMULA_CLIP_SECONDS);
     const totalVideoSeconds = resolveTotalVideoSeconds(body);
     if (action === "submit_clip") {
       clipPlan = chooseBudgetClipPlan(
         resolveAllowedClipModel(body),
         requestedClipSeconds,
         totalVideoSeconds,
-        clipCostTable
+        clipBudgetCfg
       );
     }
 
@@ -2639,7 +2898,6 @@ export async function onRequestPost(context) {
       if (isProductScenePhoto && cleanedScenePrompt) {
         cleanedScenePrompt = sanitizeProductScenePrompt(cleanedScenePrompt, isSecondProductScenePhoto, isTechHardwareScenePhoto);
       } else if (cleanedScenePrompt && action === "submit_scene") {
-        // Cenas de relógio/macro/humanas também perdem close apertado e zoom agressivo
         cleanedScenePrompt = softenTightFraming(cleanedScenePrompt);
       }
 
@@ -2654,8 +2912,7 @@ export async function onRequestPost(context) {
         !["beauty", "perfume", "audio", "women_fashion", "fashion", "sunglasses", "footwear", "vr"].includes(rawSceneCat);
       const hasSoloLock = /SOLO (?:CENTERPIECE STAGE LOCK|PRODUCT HERO SHOT|HARDWARE HERO SHOT)/i.test(cleanedScenePrompt || "");
 
-      // Estilo cinematográfico desta cena (manual > índice/papel > automático do nicho)
-      const scenePlan = chooseBudgetClipPlan(DEFAULT_CLIP_MODEL, 5, totalVideoSeconds, clipCostTable);
+      const scenePlan = chooseBudgetClipPlan(DEFAULT_CLIP_MODEL, FORMULA_CLIP_SECONDS, totalVideoSeconds, clipBudgetCfg);
       const sceneStyle = resolveSceneStyle(body, sceneNiche, rawSceneRole, {
         isHuman: isHumanScenePhoto,
         totalClips: scenePlan.clipsNeeded,
@@ -2704,11 +2961,9 @@ export async function onRequestPost(context) {
 
       if (action === "submit_scene") {
         finalScenePrompt = applyWardrobeGuard(finalScenePrompt, sceneNiche);
-        // Enquadramento respirado em toda foto-base de produto/relógio (o macro mantém o foco no detalhe)
         if ((isProductScenePhoto || (isWatchScenePhoto && !rawSceneRole.startsWith("person"))) && !/generous breathing room around it, smooth cinematic camera glide/i.test(finalScenePrompt)) {
           finalScenePrompt = `${finalScenePrompt} ${FRAMING_CLAUSE}`;
         }
-        // Superfície limpa obrigatória (Nano Banana não aceita negative prompt: a blindagem vai no positivo)
         if (!/clean unbranded smooth product surface/i.test(finalScenePrompt)) {
           finalScenePrompt = `${finalScenePrompt} ${CLEAN_SURFACE_CLAUSE}`;
         }
@@ -2727,7 +2982,6 @@ export async function onRequestPost(context) {
           superficieLimpa: true,
         };
       } else if (action === "generate_angle") {
-        // Ângulos 3D: apenas a blindagem anti-texto inventado (composição do kit intocada)
         if (!/clean unbranded smooth product surface/i.test(finalScenePrompt)) {
           finalScenePrompt = `${finalScenePrompt} ${CLEAN_SURFACE_CLAUSE}`.replace(/\s{2,}/g, " ").trim();
         }
@@ -2829,7 +3083,7 @@ export async function onRequestPost(context) {
         }, 400);
       }
 
-      // 2) Nicho + Estilo cinematográfico do corte + prompt com movimento contínuo
+      // 2) Nicho + estilo + FÓRMULA MULTI-CORTE dos 108 prompts campeões
       const clipNicheInfo = resolveNicheFromBody(body, promptText);
       const clipNiche = clipNicheInfo.niche;
       const ctx = detectClipContext(body, promptText, clipNiche);
@@ -2843,18 +3097,14 @@ export async function onRequestPost(context) {
       const direction = {
         niche: clipNiche,
         styleId: clipStyle,
-        fVariant: fVariantForCut(stitch.cutIndex, clipPlan.clipsNeeded),
+        totalClips: clipPlan.clipsNeeded,
         macroText: resolveMacroDetail(body, clipNiche),
       };
-      const { prompt: clipPrompt, negative: clipNegative } = buildEconomicClipPrompt(
-        ctx,
-        body,
-        stitch.cutIndex,
-        stitch.isContinuation,
-        direction
-      );
+      const built = buildCinemaClipPrompt(ctx, body, stitch.cutIndex, stitch.isContinuation, direction);
+      const clipPrompt = built.prompt;
+      const clipNegative = built.negative;
 
-      // Metadados do banco (apenas para UI/trilha — o roteiro de 4 cortes NÃO é enviado ao modelo)
+      // Metadados do banco (apenas UI/trilha — o roteiro legado NÃO é enviado ao modelo)
       if (body.usePromptDatabase === true || body.nomeProduto || body.productName || body.modeloPreferido || body.conversionModel) {
         try {
           const baseOpts = extractProductSelectionParams(body, clipPlan.clipSeconds);
@@ -2879,17 +3129,30 @@ export async function onRequestPost(context) {
       }
 
       const seed = resolveClipSeed(body, user.id);
-      const payloadOpts = { prompt: clipPrompt, negative: clipNegative, imageUrl: stitch.imageUrl, seed, body };
+      const payloadOpts = {
+        prompt: clipPrompt,
+        negative: clipNegative,
+        imageUrl: stitch.imageUrl,
+        seed,
+        body,
+        resolution: clipBudgetCfg.resolution,
+      };
 
       usedEndpoint = clipPlan.model;
       upstream = await falFetch(usedEndpoint, falKey, "POST", buildClipPayload(clipPlan, payloadOpts));
 
-      // 3) Fallback ESTRITAMENTE ECONÔMICO e dentro do teto (nunca sobe para motor caro)
+      // 3) Wan 2.2 recusou parâmetro opcional? Repete com payload mínimo antes de trocar de motor
+      if ((!upstream || !upstream.ok) && isWanModel(clipPlan.model) && [400, 422].includes(upstream?.status)) {
+        const minimalUp = await falFetch(usedEndpoint, falKey, "POST", buildClipPayload(clipPlan, payloadOpts, { minimal: true }));
+        if (minimalUp && minimalUp.ok) upstream = minimalUp;
+      }
+
+      // 4) Fallback ESTRITAMENTE ECONÔMICO e dentro do teto (nunca sobe para motor caro)
       if (!upstream || !upstream.ok) {
         const originalModel = clipPlan.model;
         for (const altModel of ECON_CLIP_CHAIN) {
           if (altModel === originalModel) continue;
-          const altPlan = planBudgetClip(altModel, requestedClipSeconds, totalVideoSeconds, clipCostTable);
+          const altPlan = planBudgetClip(altModel, requestedClipSeconds, totalVideoSeconds, clipBudgetCfg);
           if (!altPlan.fits && !clipPlan.overBudget) continue;
           if (clipPlan.overBudget && altPlan.totalClipsUsd > clipPlan.totalClipsUsd) continue;
           const altUp = await falFetch(altModel, falKey, "POST", buildClipPayload(altPlan, payloadOpts));
@@ -2902,17 +3165,21 @@ export async function onRequestPost(context) {
         }
       }
 
+      const cutScale = clipPlan.clipSeconds / FORMULA_CLIP_SECONDS;
       clipMeta = {
         model: clipPlan.model,
         label: CLIP_MODEL_LABELS[clipPlan.model] || clipPlan.model,
         clipSeconds: clipPlan.clipSeconds,
         frames: clipPlan.frames || null,
+        resolution: clipPlan.resolution,
         clipsNeeded: clipPlan.clipsNeeded,
         totalVideoSeconds,
         estPerClipUsd: clipPlan.perClipUsd,
         estClipsTotalUsd: clipPlan.totalClipsUsd,
-        estClipsTotalBrl: Math.round(clipPlan.totalClipsUsd * USD_TO_BRL * 100) / 100,
-        videoBudgetBrl: Math.round(VIDEO_BUDGET_USD * USD_TO_BRL * 100) / 100,
+        estClipsTotalBrl: r2(clipPlan.totalClipsUsd * clipBudgetCfg.usdToBrl),
+        estVideoBrl: clipPlan.estVideoBrl,
+        videoBudgetBrl: clipPlan.tetoBrl,
+        usdToBrl: clipBudgetCfg.usdToBrl,
         downgraded: Boolean(clipPlan.downgraded),
         overBudget: Boolean(clipPlan.overBudget),
         ...(clipPlan.fallbackFrom ? { fallbackFrom: clipPlan.fallbackFrom } : {}),
@@ -2926,12 +3193,18 @@ export async function onRequestPost(context) {
         estilo: clipStyle === "H" ? null : clipStyle,
         estiloNome: CINEMATIC_STYLES[clipStyle]?.nome || "Lifestyle humano",
         estiloExplicito: clipStyleExplicit,
-        variacaoF: clipStyle === "F" ? direction.fVariant : null,
-        zoomDigital: { maxPunchIn: MAX_PUNCH_IN, easing: "ease-in-out", modo: "suave_sem_corte" },
-        cortesDeRetencao: [
-          { start: 0, end: r2(clipPlan.clipSeconds / 2), punchIn: 1.0 },
-          { start: r2(clipPlan.clipSeconds / 2), end: clipPlan.clipSeconds, punchIn: MAX_PUNCH_IN, punchInEasing: "ease-in-out", whooshAt: r2(clipPlan.clipSeconds / 2 - 0.1) },
-        ],
+        templateFormula: built.template,
+        clipeFinalComCta: built.isFinal,
+        cenario: built.scenario,
+        fisica: built.physics,
+        zoomDigital: { ...DIGITAL_ZOOM_CONFIG },
+        cortesDeRetencao: built.cuts.map((c, i) => ({
+          start: r2(c.start * cutScale),
+          end: r2(c.end * cutScale),
+          shot: c.shot,
+          punchIn: 1.0,
+          ...(i > 0 ? { whooshAt: r2(Math.max(0, c.start * cutScale - 0.1)) } : {}),
+        })),
         prompt: clipPrompt,
         negativePrompt: clipNegative,
       };
@@ -2948,7 +3221,6 @@ export async function onRequestPost(context) {
           !promptText ||
           promptText.toLowerCase().includes("upbeat energetic commercial background track"));
 
-      // Trilha do nicho: se o banco devolver trilha "universal" para um produto de nicho, usa a do nicho
       const bancoUniversal =
         looksUniversal(selecaoTrilha.categoria) || looksUniversal(selecaoTrilha.categoriaDetectada);
       const usarTrilhaDoNicho =
@@ -2997,7 +3269,6 @@ export async function onRequestPost(context) {
       const engIdx = Number(body.engineIndex || 0);
       const reqSpeed = Number(body.speed || 1.14);
 
-      // Gênero de voz mais persuasivo do nicho (escolha manual do usuário sempre prevalece)
       const ttsNiche = resolveNicheFromBody(body, "").niche;
       const nicheVoice = resolveVoiceForNiche(body, ttsNiche);
       const gender = nicheVoice.gender;
