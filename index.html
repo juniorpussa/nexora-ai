@@ -13910,6 +13910,148 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   };
 })();
 </script>
+<script id="nexoraDirectorV47">
+(function () {
+  if (window.__NEXORA_DIRECTOR_V47__) return;
+  window.__NEXORA_DIRECTOR_V47__ = true;
+
+  const scrub = (s) => (typeof window.nexoraScrubBrands === "function" ? window.nexoraScrubBrands(s) : String(s || ""));
+
+  // 1. Limpa campos de Descrição Visual, Macro e Nome do Produto ao carregar ou digitar
+  function smartMacroForProduct(name) {
+    const n = String(name || "").toLowerCase();
+    if (/rel[oó]gio|watch|cron[oó]grafo|smartwatch/.test(n)) return "mostrador cronógrafo, botões laterais e elos de aço";
+    if (/perfume|parfum|col[oô]nia|fragr[aâ]ncia/.test(n)) return "frasco de vidro lapidado, válvula spray e tampa";
+    if (/fone|earbud|headphone|bluetooth|tws/.test(n)) return "acabamento acústico, estojo de carga e curva ergonômica";
+    if (/t[eê]nis|sapato|cal[cç]ado|bota/.test(n)) return "solado amortecedor, costura reforçada e cabedal";
+    if (/[oó]culos|sunglasses|arma[cç][aã]o/.test(n)) return "lentes polarizadas, dobradiças metálicas e haste";
+    if (/creatina|whey|suplemento|vitamina|col[aá]geno/.test(n)) return "lacração da tampa, textura fina e tabela nutricional";
+    if (/s[eé]rum|creme|hidratante|skincare|pele/.test(n)) return "aplicador dosador, textura cremosa e brilho na pele";
+    return "acabamento premium, detalhes estruturais e textura real";
+  }
+
+  function sanitizeAllProductInputs() {
+    const prodInput = document.getElementById("inlineProductName");
+    if (prodInput && prodInput.value) {
+      const cleanName = scrub(prodInput.value);
+      if (cleanName !== prodInput.value) prodInput.value = cleanName;
+    }
+
+    document.querySelectorAll("input, textarea").forEach((el) => {
+      const val = String(el.value || "");
+      if (!val.trim()) return;
+      if (/The image shows an Invicta|Invicta|Rolex|Zeus|Magnun|Magnum/i.test(val)) {
+        el.value = scrub(val);
+      }
+      if (/r[oó]tulo frontal, textura e acabamento/i.test(val) && prodInput && prodInput.value) {
+        el.value = smartMacroForProduct(prodInput.value);
+      }
+    });
+  }
+
+  setInterval(sanitizeAllProductInputs, 1200);
+
+  // 2. Força geração de narração 100% inédita via IA no botão "Gerar Narração Persuasiva"
+  function bindFreshScriptGenerator() {
+    const btn = document.getElementById("btnAutoInlineScript");
+    if (!btn || btn.dataset.v47Bound) return;
+    btn.dataset.v47Bound = "1";
+
+    btn.addEventListener("click", async function (ev) {
+      const prodInput = document.getElementById("inlineProductName");
+      const scriptBox = document.getElementById("inlineVoiceScript");
+      const platformSel = document.getElementById("selAdPlatformInline");
+      const rawName = String(prodInput?.value || "").trim();
+      if (!rawName || !scriptBox) return;
+
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+
+      const origLabel = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = "⏳ Criando gancho inédito...";
+
+      try {
+        const cleanName = scrub(rawName);
+        if (prodInput) prodInput.value = cleanName;
+
+        const durBtn = document.querySelector(".dur-pill.active, [data-duration].active");
+        const durationSec = Number(durBtn?.dataset?.duration || durBtn?.textContent?.replace(/\D/g, "") || 10) || 10;
+        const platform = String(platformSel?.value || "tiktok");
+
+        const tokenKey = Object.keys(localStorage).find((k) => k.includes("auth-token"));
+        let bearer = "";
+        if (tokenKey) {
+          try { bearer = JSON.parse(localStorage.getItem(tokenKey))?.access_token || ""; } catch (_) {}
+        }
+
+        const resp = await fetch("/api/generate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(bearer ? { Authorization: `Bearer ${bearer}` } : {})
+          },
+          body: JSON.stringify({
+            action: "generate_script",
+            productName: cleanName,
+            nomeProduto: cleanName,
+            durationSec,
+            platform,
+            variationNonce: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+          })
+        });
+
+        const data = await resp.json().catch(() => ({}));
+        const generated = scrub(data.narrationText || data.script || data.textOutput || "");
+        if (generated && generated.length > 30) {
+          scriptBox.value = generated;
+          scriptBox.dispatchEvent(new Event("input", { bubbles: true }));
+          scriptBox.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      } catch (err) {
+        console.warn("[NEXORA v47] Fallback roteiro:", err);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origLabel;
+      }
+    }, true);
+  }
+
+  setInterval(bindFreshScriptGenerator, 800);
+
+  // 3. Garante que cada corte de vídeo use um ângulo/imagem diferente (sem repetir 80% o mesmo ângulo)
+  const usedClipImages = new Set();
+  const prevFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    try {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      if (init && typeof init.body === "string" && url.includes("/api/generate")) {
+        const body = JSON.parse(init.body);
+        if (body.action === "submit_clip") {
+          const allAngles = Array.from(document.querySelectorAll("img"))
+            .map((img) => img.src)
+            .filter((src) => src && /^https?:\/\//i.test(src) && (src.includes("fal.media") || src.includes("supabase")));
+          const uniqueAngles = [...new Set(allAngles)];
+          const currentImg = body.image_url || body.imageUrl || "";
+          if (currentImg && usedClipImages.has(currentImg) && uniqueAngles.length > 1) {
+            const unused = uniqueAngles.find((u) => !usedClipImages.has(u));
+            if (unused) {
+              body.image_url = unused;
+              body.imageUrl = unused;
+              body.stitchMode = "reanchor";
+            }
+          }
+          const chosen = body.image_url || body.imageUrl;
+          if (chosen) usedClipImages.add(chosen);
+          if (usedClipImages.size >= Math.max(4, uniqueAngles.length)) usedClipImages.clear();
+          init = { ...init, body: JSON.stringify(body) };
+        }
+      }
+    } catch (_) {}
+    return prevFetch(input, init);
+  };
+})();
+</script>
 
 <script src="./nexora-saas.js"></script>
   <script src="./nexora-cinema-ui.js?v=6"></script>
