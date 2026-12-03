@@ -2219,7 +2219,20 @@ const MACRO_TRAVEL =
   "Horizontal 100mm macro travelling: the camera glides sideways in one smooth slow slide across the product's main detail, the product in subtle continuous motion, sharp focus on texture, craftsmanship and materials, the whole silhouette never cut off";
 
 const SCENE_RICH_SET =
-  "The set is a COMPLETE architectural environment with real depth: visible walls, windows or columns, furniture or decor, layered foreground, midground and background with natural light — never an empty plain grey or seamless studio backdrop.";
+  "Keep the SAME room, the same surface and the same lighting as every other shot, with real depth in the background (softly blurred walls, mirror or window light, layered foreground and background) — never an empty plain grey or seamless backdrop and never a different room.";
+
+// Cenário UNIFICADO: todas as cenas no MESMO cômodo/bancada/luz/paleta; só mudam ângulo e movimento de câmera
+const NICHE_ROOM_LOCK = {
+  beleza: "a clean white Carrara marble counter of a modern bathroom / a minimalist illuminated vanity with a softly blurred lit mirror, soft diffused daylight",
+  beleza_seco: "a clean dry white Carrara marble counter of a modern bathroom / a minimalist illuminated vanity with a softly blurred lit mirror, soft diffused daylight",
+};
+function buildEnvironmentLock(nicheKey) {
+  const k = NICHE_ROOM_LOCK[nicheKey] ? nicheKey : (SAFE_PRODUCT_SETS[nicheKey] ? nicheKey : "universal");
+  const room = NICHE_ROOM_LOCK[k] || String(SAFE_PRODUCT_SETS[k] || SAFE_PRODUCT_SETS.universal).replace(/^on /, "");
+  const careExtra = NICHE_ROOM_LOCK[k] ? " Absolutely no kitchen, no food, no meat, no steak, no fruit, no dining table, no cooking, no cutlery and no plates anywhere in the frame or background." : "";
+  const forb = NICHE_FORBIDDEN_ENV[k] || NICHE_FORBIDDEN_ENV[nicheKey] || NICHE_FORBIDDEN_ENV.universal;
+  return `UNIFIED ENVIRONMENT LOCK: EVERY shot of this video takes place in the EXACT SAME room, on the SAME surface, with the SAME lighting and the SAME background color palette — ${room}. Only the camera angle and camera movement change between shots; NEVER switch rooms, never add a sofa, living room or any other set.${careExtra} Never show: ${forb}.`;
+}
 
 const SCENE_HARD_CUT =
   "Hard cut with zero transition: no dissolve, no crossfade, no overlay and no ghosting — nothing from the previous shot (especially hands or hand silhouettes) remains visible.";
@@ -2265,7 +2278,7 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
     } else if (i === 1) {
       role = "left_profile";
       kit = ["left_60"];
-      text = `Smooth lateral orbit to the LEFT with a gentle vertical tilt-up, limited to the clear 60 to 90 degree left side profile (left flank facing camera), using the Angle 3 left side reference image as the visual anchor: never pass through the narrow head-on blind angle, never show the right side; show the thickness, left curvature and edges of the real product with every protruding part still visible. ${SCENE_RICH_SET}`;
+      text = `Short smooth lateral orbit on the LEFT flank only, from 45 to 85 degrees of the left side profile (left flank facing camera), anchored on the Angle 3 left side reference image: NEVER rotate toward the 0-degree narrow head-on front; keep every protruding part — the selector dial, buttons, latches, wheels and blades — 100% visible and in relief for the whole shot while a progressive zoom-in runs at the same time; never show the right side. ${SCENE_RICH_SET}`;
     } else if (i === 2) {
       role = "detail";
       kit = ["frontal"];
@@ -2390,7 +2403,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
         parts.push(`Premium vertical commercial video of ${subject} with two distinct shots in one continuous take. From 0.0s to 2.5s: ${scs[0].text} At 3.0s a hard cut (0.05s) takes us to the next shot, lasting until 5.5s: ${scs[1].text} ${SCENE_HARD_CUT}`);
       }
       if (ctx.isWatch) parts.push(PRODUCT_GEOMETRY_LOCK, WATCH_GEOMETRY_DETAIL_LOCK);
-      parts.push(SCENE_STRUCTURAL_LOCK, STRUCTURAL_INTEGRITY_LOCK);
+      parts.push(SCENE_STRUCTURAL_LOCK, STRUCTURAL_INTEGRITY_LOCK, buildEnvironmentLock(safeNicheKey(body)));
     }
   }
 
@@ -2414,6 +2427,10 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
     ? `${CLIP_NEG_BASE}, ${CLIP_NEG_HUMAN}${ctx.isWatch ? `, ${CLIP_NEG_WATCH}` : ""}`
     : `${CLIP_NEG_BASE}, ${productNeg}`;
   if (ctx.debrand) negative = `${negative}, ${CLIP_NEG_DEBRAND}`;
+  if (sceneMode) {
+    const nk = safeNicheKey(body);
+    negative = `${negative}, ${NICHE_FORBIDDEN_ENV[nk] || NICHE_FORBIDDEN_ENV.universal}${NICHE_ROOM_LOCK[nk] ? ", kitchen, food, meat, steak, fruit, dining table, cooking, sofa, living room" : ""}`;
+  }
   const customNeg = String(body?.negativePrompt || "").trim();
   if (customNeg && customNeg.length <= 300) negative = `${negative}, ${customNeg}`;
   // v49: negativos também passam pelo filtro (nada de "deformed face", "extra fingers" etc.)

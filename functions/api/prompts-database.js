@@ -24890,7 +24890,7 @@ export function sortearAnguloCopy(excluirIds = []) {
 export const NICHE_FORBIDDEN_ENV = {
   relogios: "kitchen, food, bathroom, gym floor, muddy outdoors",
   perfumaria: "kitchen, food, garage, workshop, gym, pet areas",
-  beleza: "kitchen, cutting board, raw meat, food, groceries, sink with dishes, garage, workshop, tools, dirt",
+  beleza: "kitchen, cutting board, raw meat, meat, steak, fruit, dining table, cooking, cutlery, plates, food, groceries, sink with dishes, sofa, living room, garage, workshop, tools, dirt",
   suplementos: "bathroom vanity, jewelry display, bed, car interior",
   oculos: "kitchen, bathroom, food, gym floor",
   calcados: "kitchen, bathroom vanity, bed, dining table, food",
