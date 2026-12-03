@@ -12,7 +12,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v92_kontext_angles_coherent_hands"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v94_fresh_only_solo_rotations"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;

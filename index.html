@@ -2370,8 +2370,8 @@
       const tpl = getActTemplates(m, profile);
       const base = tpl.base[0] || {};
       const N = getCutCountForDuration(targetSec);
-      const cycleKits = [["frontal", "right_45"], ["back_180"], ["top_down", "frontal"], ["right_45", "left_60"]];
-      const kitOf = (i) => (i === N - 1 ? ["right_45", "left_60"] : cycleKits[i % 4]);
+      const cycleKits = [["right_45", "frontal"], ["left_60"], ["bottom_up", "frontal"], ["top_down", "frontal"]]; // v94: dir+zoom -> esq+rotacao -> baixo/cima macro -> cima/baixo hero
+      const kitOf = (i) => cycleKits[i % 4];
       const labelOf = (i) => (i === 0 ? "Frente + Perfil Direito" : i === 1 ? "Perfil Esquerdo" : i === 2 ? "Detalhe Controlado" : i === N - 1 ? "Uso Real + Fechamento" : `Ângulo Extra ${i - 2}`);
       const pairs = Array.from({ length: N }, (_, i) => [i, i]); // v90: 1 clipe por cena (4 cenas = 4 clipes distintos)
       return pairs.map(([iA, iB], k) => {
@@ -7274,6 +7274,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneIndex: act.sceneIndex,
                     sceneIndices: act.sceneIndices,
                     sceneKitKeys: act.kitKeys,
+                    generationRunId: window.nxGenerationRunId || "",
                     sceneKitExclusive: act.kitExclusive === true,
                     sceneTotal: act.sceneTotal || totalUnique,
                     sceneTotalSeconds: targetSec,
@@ -7990,7 +7991,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     window.NX_KIT_V = 54;
     // Cache global do kit: reabrir o mesmo produto/foto leva 0 s (IndexedDB, 30 dias)
     // Limpeza única do cache antigo (v1 podia guardar ângulos feitos com outras fotos do anúncio / vários produtos)
-    try { if (localStorage.getItem("nx_kitcache_clean") !== "v92_kontext_angles_coherent_hands") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v92_kontext_angles_coherent_hands"); } } catch {}
+    try { if (localStorage.getItem("nx_kitcache_clean") !== "v94_fresh_only_solo_rotations") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v94_fresh_only_solo_rotations"); } } catch {}
     async function nxHashStr(s) {
       s = String(s || "");
       const src = s.length > 400000 ? s.slice(0, 200000) + s.slice(-200000) + s.length : s;
@@ -7999,13 +8000,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxKitDb() {
       return new Promise((res, rej) => {
-        const rq = indexedDB.open("nexora_kit_cache_v92_kontext_angles_coherent_hands", 1);
+        const rq = indexedDB.open("nexora_kit_cache_v94_fresh_only_solo_rotations", 1);
         rq.onupgradeneeded = () => rq.result.createObjectStore("kits");
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
       });
     }
     async function nxKitCacheGet(key) {
+      return null; // v94: PROIBIDO reutilizar kit/cache antigo — so imagens geradas nesta execucao
       try {
         const db = await nxKitDb();
         return await new Promise((res) => {
@@ -8016,6 +8018,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       } catch { return null; }
     }
     async function nxKitCachePut(key, kit) {
+      return; // v94: cache de kit desativado
       try {
         const db = await nxKitDb();
         db.transaction("kits", "readwrite").objectStore("kits").put({ at: Date.now(), kit }, key);
@@ -8182,6 +8185,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const sig = activeRunController.signal;
       const myKitCtrl = activeRunController;
       window.__nxKitRun = { charged: false };
+      window.nxGenerationRunId = `${Date.now()}_${(typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
+      window.__nxAuditCache = new Map();
+      window.nexora3Angles = []; window.nexora6Angles = [];
       let nxKitReleased = false;
       setAllButtonsDisabled(true);
       if (btnGen3Angles) btnGen3Angles.disabled = true;
@@ -8811,7 +8817,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // Restaura TODOS os 6 ângulos 3D salvos permanentemente (0 créditos!)
         reset3AnglesUI("");
-        const savedAngles = Array.isArray(item.angles) ? item.angles : [];
+        const savedAngles = []; // v94: angulos antigos do cofre NUNCA sao restaurados (somente imagens recem-geradas na sessao)
         const restoredKit = [];
         let staleLeft = false;
         const slotMap = { frontal: 0, right_45: 1, left_60: 2, top_down: 3, bottom_up: 4, back_180: 5 };

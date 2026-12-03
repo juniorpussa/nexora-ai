@@ -24307,10 +24307,10 @@ export const MATRIZ_CINEMA_NICHOS = {
     orbitas: ["45-degree orbit showing the pump/cap fit and the bottle silhouette", "90-degree orbit revealing packaging thickness and side finish"],
     macros: ["the packaging surface and its glossy finish", "the pump nozzle and collar", "the dropper cap and collar", "the cap thread and finish"],
     acoes: [
-      "a clean, completely empty palm presenting the exact product label-forward",
-      "a hand holding the closed product beside the face, palm clean and dry",
-      "a hand holding the product by its body, thumb resting on the closed pump, nothing dispensed",
-      "a hand holding the product label-forward while the other closes the cap"
+      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus",
+      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus",
+      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus",
+      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus"
     ],
     luzes: ["soft diffused morning daylight", "bright airy key light with gentle bloom", "clean beauty light with soft wrap and subtle reflections", "warm golden-hour window light"],
     herois: ["the product centered on the clean dry marble", "the product standing still with soft window light along its packaging"]

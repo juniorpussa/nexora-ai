@@ -177,10 +177,10 @@ const MATRIZ_CINEMA_NICHOS = {
     orbitas: ["45-degree orbit showing the pump/cap fit and the bottle silhouette", "90-degree orbit revealing packaging thickness and side finish"],
     macros: ["the packaging surface and its glossy finish", "the pump nozzle and collar", "the dropper cap and collar", "the cap thread and finish"],
     acoes: [
-      "a clean, completely empty palm presenting the exact product label-forward above the marble",
-      "a hand holding the closed product above the vanity, palm clean and dry",
-      "a hand holding the product by its body, thumb resting on the closed pump, nothing dispensed",
-      "a hand holding the product label-forward while the other closes the cap"
+      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus",
+      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus",
+      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus",
+      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus"
     ],
     luzes: ["soft diffused morning daylight", "bright airy key light with gentle bloom", "clean beauty light with soft wrap and subtle reflections", "warm golden-hour window light"],
     herois: ["the product centered on the clean dry marble", "the product standing still with soft window light along its packaging"]
@@ -518,7 +518,7 @@ const MATRIZ_CINEMA_NICHOS = {
   }
 };
 
-const SOLID_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|lixa(s)?\s+de\s+unhas?|manicure|pedicure|barbeador(es)?|aparador(es)?|navalha|lamina(s)?\s+de\s+barbear|depilador\w*|pinca(s)?|tesoura(s)?\s+de\s+(unhas?|sobrancelhas?)|escova(s)?\s+de\s+cabelo|pente(s)?|secador(es)?\s+de\s+cabelo|chapinha|babyliss|modelador(es)?|escova(s)?\s+(alisadora|rotativa|secadora)|escova(s)?\s+de\s+dentes?|massageador(es)?\s+facial|gua\s*sha|rolo\s+facial)\b/;
+const SOLID_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|lixa(s)?\s+de\s+unhas?|manicure|pedicure|barbeador(es)?|aparador(es)?|navalha|lamina(s)?\s+de\s+barbear|depilador\w*|pinca(s)?|tesoura(s)?\s+de\s+(unhas?|sobrancelhas?)|escova(s)?\s+de\s+cabelo|pente(s)?|secador(es)?\s+de\s+cabelo|chapinha|babyliss|modelador(es)?|escova(s)?\s+(alisadora|rotativa|secadora)|escova(s)?\s+de\s+dentes?|massageador(es)?\s+facial|gua\s*sha|rolo\s+facial|pistola\s+massageadora|espatula(s)?|escova(s)?\s+(facial|eletrica)|maquininha(s)?|corretor(es)?\s+postural|palmilha(s)?|medidor(es)?\s+de\s+pressao|oximetro(s)?|termometro(s)?)\b/;
 const LIQUID_CARE_RX = /\b(serum|creme|cremes|hidratante|perfume|parfum|shampoo|condicionador|oleo|locao|batom|base\s+liquida|protetor\s+solar|sabonete\s+liquido|esmaltes?|tonico|gloss|rimel|mascara\s+(facial|capilar)|colonia)\b/;
 function isSolidCareText(t) { return SOLID_CARE_RX.test(t) && !LIQUID_CARE_RX.test(t); }
 
@@ -1291,7 +1291,7 @@ const SAFE_USE_SCENES = {
   ],
   beleza: [
     "the exact beauty product standing closed on a white marble vanity, nothing spilled or smeared, soft morning daylight, premium skincare commercial photography",
-    "the exact beauty product held by a clean dry hand in a plain neutral cotton sleeve above a bright bathroom vanity, soft diffused daylight, premium beauty commercial photography",
+    "the exact beauty product standing alone, no hands, on a bright bathroom vanity, soft diffused daylight, premium beauty commercial photography",
   ],
   suplementos: [
     "the exact supplement container on a gym bench beside a shaker bottle and a scoop of powder, punchy athletic lighting, sports nutrition commercial photography",
@@ -2189,7 +2189,7 @@ function sceneCountForDuration(sec) {
 const NICHE_SCENE_COPY = {
   relogios: { detail: "the dial with its real subdials, bezel screws, crown and polished case finish", use: "the watch worn on a wrist cuff, the wrist turning gently to show the dial" },
   perfumaria: { detail: "the faceted glass, the real spray valve and the cap finish", use: "a hand lifting the bottle and pressing the spray valve once" },
-  beleza: { detail: "the real pump or applicator, the cap and the product texture", use: "a hand applying a small amount of the product on the back of the other hand" },
+  beleza: { detail: "the real pump or applicator, the cap and the product texture", use: "the exact product standing alone on the clean empty marble counter, nothing else in the frame, no hands, no cream, no drops" },
   suplementos: { detail: "the screw cap, the seal and the container finish", use: "a hand scooping the powder beside a shaker bottle" },
   oculos: { detail: "the metal hinge, the lens finish and the temple", use: "a hand unfolding the glasses and lifting them toward the camera" },
   calcados: { detail: "the stitching, the laces and the textured sole", use: "the shoe stepping onto a clean surface at an easy pace" },
@@ -2224,11 +2224,11 @@ const NICHE_DETAIL2 = {
 
 // Sub-cenário seco (acessórios sólidos de higiene/manicure/barba/cabelo): sem água, piscina nem frasco de creme
 SAFE_USE_SCENES.beleza_seco = [
-  "the exact accessory held by a clean dry hand in a plain neutral cotton sleeve above a dry light-marble bathroom counter beside a softly blurred lit mirror, soft diffused daylight, premium beauty commercial photography",
+  "the exact accessory standing alone, no hands, on a dry light-marble bathroom counter beside a softly blurred lit mirror, soft diffused daylight, premium beauty commercial photography",
   "the exact accessory resting on a dry honed marble vanity with warm bulb light and a folded white towel beside it, premium beauty commercial photography",
 ];
 SAFE_PRODUCT_SETS.beleza_seco = "on a dry honed light marble bathroom counter beside a softly blurred lit mirror, soft morning daylight, premium product photography";
-NICHE_SCENE_COPY.beleza_seco = { detail: "the sharp working edge, the hinge and the metal finish", use: "a hand holding the exact accessory and using it naturally above a dry light-marble bathroom counter beside a lit mirror, nothing liquid, no cream jar and no bottle in the hand" };
+NICHE_SCENE_COPY.beleza_seco = { detail: "the sharp working edge, the hinge and the metal finish", use: "the exact accessory standing alone on the dry light-marble bathroom counter beside a softly blurred lit mirror, nothing else in the frame, no hands, nothing liquid, no cream jar and no bottle" };
 NICHE_DETAIL2.beleza_seco = "the handle grip, the closing latch and the surface finish";
 
 const MACRO_TRAVEL =
@@ -2261,7 +2261,7 @@ const SCENE_TWO_PROFILES =
   "Throughout the shot the real product keeps turning smoothly and continuously, showing its right profile (Angle 2) and its left profile (Angle 3) in turn, never static.";
 
 const SCENE_MOTION_ZOOM =
-  "The product keeps rotating gently and continuously while the camera applies a smooth, controlled cinematic push-in of only about 8% (1.0x to 1.08x), never an abrupt or exaggerated zoom, keeping the full product crisp and well-framed, never overly cropped.";
+  "The product keeps rotating smoothly and continuously while the camera zooms and orbits fluidly as described, never an abrupt jerk, always keeping the full product crisp, well-framed and never overly cropped.";
 
 // Ângulo do Kit usado por cada cena intermediária (mesma ordem de sceneMiddlePool)
 const MID_SCENE_KITS = [["top_down"], ["bottom_up"], ["back_180"], ["frontal"], ["frontal"], ["right_45", "frontal"], ["frontal"], ["bottom_up"]];
@@ -2281,14 +2281,13 @@ function sceneMiddlePool(copy, nicheKey) {
 
 // Coreografia UNIVERSAL cíclica (10s/4, 15s/6, 20s/8, 30s/12 cenas): Direita rotacional → Esquerda rotacional → Baixo p/ Cima → Cima p/ Baixo
 function sceneCycleText(c, copy) {
-  const SOFT = "ultra-slow smooth push-in (about 8% zoom only)";
-  if (c === 0) return `From the very first frame (0.0s) a fluid dolly-in combined with a smooth 25 to 35 degree orbit around the product toward its right profile (right flank toward the camera), clearly visible cinematic camera movement from the first frame, never a static image, keeping the exact geometry, 100% of the silhouette and every part visible, using the right-side and front reference images.`;
-  if (c === 1) return `A ${SOFT} while the camera drifts smoothly around to the rear three-quarter view (150 to 180 degrees, anchored on the rear reference image), revealing the back of the product and its opposite flank; the whole silhouette stays in frame and every protruding part remains visible, never closing into a thin edge-on view.`;
-  if (c === 2) return `Smooth macro camera move from top to bottom starting from the strong top-down view (45 to 60 degrees, anchored on the top-down reference image) with a subtle push-in (8% only), highlighting details, relief, discs, gears and finish: ${copy.detail}; the whole silhouette stays in frame.`;
-  return "Smooth gentle pure side-profile presentation (75 to 85 degrees, anchored on the right and left side profile reference images), the whole silhouette in frame and every protruding disc, wheel and part visible.";
+  if (c === 0) return "RIGHT PROFILE + ROTATIONAL ZOOM-IN: starting at 0.0s from the 3/4 hero view, a continuous zoom-in (push-in of about 25%) combined with a smooth 35-degree orbital rotation toward the product's RIGHT PROFILE (right flank toward the camera), revealing depth and lateral thickness from the very first frame, never a static image; the whole silhouette and every part stay visible, using the right-side and front reference images.";
+  if (c === 1) return "OPPOSITE LEFT PROFILE + ORBIT: starting at 0.0s from the opposite lateral view, a continuous 40-degree rotation toward the product's LEFT PROFILE (left flank toward the camera, the opposite side of the previous shot, never repeating its side) with a gentle zoom-in, anchored on the left side reference image; keep every protruding part visible and never close into a narrow edge-on angle.";
+  if (c === 2) return `LOW-TO-HIGH + ROTATIONAL MACRO ZOOM: starting at 0.0s from a low angle looking up (contre-plongee), a smooth tilt-up with a macro zoom closing in on the main details (${copy.detail}) while the product slowly rotates on its own axis; the whole silhouette stays in frame, using the low-angle reference image.`;
+  return "TOP-TO-BOTTOM HERO + ROTATIONAL ZOOM-OUT: starting at 0.0s from a high angle looking down (plongee), a smooth tilt-down with a gentle pull-back zoom-out (about 20%) and a final 30-degree rotation that settles the product alone as the closing Hero frame, the whole silhouette in frame, using the top-down reference image.";
 }
-const CYCLE_KITS = [["frontal", "right_45"], ["back_180"], ["top_down", "frontal"], ["right_45", "left_60"]];
-const CYCLE_ROLES = ["reveal", "rear_profile", "detail", "middle"];
+const CYCLE_KITS = [["right_45", "frontal"], ["left_60"], ["bottom_up", "frontal"], ["top_down", "frontal"]];
+const CYCLE_ROLES = ["reveal", "left_profile", "detail", "middle"];
 
 function buildSceneBlueprint(totalSec, nicheKey, personaGender, useHands = false) {
   const copy = NICHE_SCENE_COPY[nicheKey] || NICHE_SCENE_COPY.universal;
@@ -2299,10 +2298,10 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender, useHands = false
     let role, text, kit;
     if (i === total - 1) {
       role = "final_use";
-      kit = ["right_45", "left_60"];
+      kit = ["top_down", "frontal"];
       text = useHands
         ? `${sceneCycleText(3, copy)} It settles into a clean presentation: ${copy.use}. Single product cleanly held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the hand gently presents the product and turns it slightly while the camera performs a smooth progressive zoom-in, then it settles into a clean, authoritative closing Hero Lock frame. ${PRODUCT_PRESENTATION_LOCK} ${ACTION_LOCK_NO_CREAM} ${CLEAN_DRY_HANDS_LOCK} ${persona.clause}`
-        : `${sceneCycleText(3, copy)} Final Hero shot: ONLY the single product alone on a 100% clean, empty, softly lit surface — no hands, no people, no bottles, no drops, no food, no props; slow smooth tilt-down reveal that settles into a clean, authoritative closing Hero Lock frame. ${PRODUCT_PRESENTATION_LOCK} ${NO_HANDS_CLAUSE} ${STRICT_SINGLE_ITEM_RULE}`;
+        : `${sceneCycleText(3, copy)} Final Hero shot: 100% SOLO PRODUCT ONLY on the same clean, empty surface — no hands, no people, no bottles, no drops, no food, no props. ${PRODUCT_PRESENTATION_LOCK} ${NO_HANDS_CLAUSE} ${STRICT_SINGLE_ITEM_RULE}`;
     } else {
       const c = i % 4;
       role = i < 3 ? CYCLE_ROLES[i] : "middle";
@@ -2310,7 +2309,7 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender, useHands = false
       text = sceneCycleText(c, copy);
       text = `${text} ${SCENE_MOTION_ZOOM} ${NO_HANDS_CLAUSE}`; // mão SOMENTE na cena final de uso real
     }
-    if (role === "final_use") text = `${text} ${SCENE_MOTION_ZOOM}`;
+
     scenes.push({ index: i, total, role, kitKeys: kit, seconds: SCENE_SECONDS, text });
   }
   return scenes;
@@ -2344,8 +2343,10 @@ const GEOMETRY_MOTION_LOCK_ORBIT =
   "CAMERA MOTION: fluid dolly-in plus a smooth 25 to 35 degree orbit around the product starting at 0.0s with visible movement from the first frame; keep the exact product silhouette, the exact number of teeth/points of every star wheel or disc, the exact transparent guard, upright orientation (never upside down), zero morphing, zero invented parts.";
 const COHERENT_HANDS_LOCK =
   "ONE SINGLE PERSON'S HANDS ONLY: both hands belong to the exact same person with identical skin tone, natural anatomical wrists entering smoothly from the bottom/lower-front frame holding the single product cleanly at a 35-degree 3/4 angle so all key details (such as the 6-tooth star wheel and pink rivet) remain clearly visible. Strictly NO mismatched hands, NO disembodied hands from opposite sides, NO white cream, NO bottle.";
+const SOLID_PRODUCTS_NO_HANDS_LOCK =
+  "100% SOLO PRODUCT ONLY, ZERO HANDS, ZERO ARMS, ZERO PEOPLE, ZERO CREAMS, ZERO DROPS, ZERO FOAM, ZERO BOTTLES, ZERO FOOD, EXACTLY 1 SINGLE UNIT of the product on the same clean, empty surface in every shot of this video.";
 const GEOMETRY_MOTION_LOCK =
-  "CAMERA MOTION: ultra-slow smooth 8% push-in or a 15-degree gentle orbit only; keep the exact product silhouette, the exact number of teeth/points of every star wheel or disc, the exact transparent guard, upright orientation (never upside down), zero morphing, zero invented parts.";
+  "CAMERA MOTION: continuous, smooth and controlled (no jerks, no whip, no spinning wildly); keep the exact product silhouette, the exact number of teeth/points of every star wheel or disc, the exact transparent guard, upright orientation (never upside down), zero morphing, zero invented parts.";
 const STRICT_SINGLE_ITEM_RULE =
   "STRICT SINGLE-ITEM RULE: Exactly ONE (1) single product unit in the entire frame. The background countertop/surface behind and around the product MUST be 100% empty and clean — strictly ZERO duplicate products lying down, ZERO extra items, ZERO reflections/copies, ZERO boxes.";
 const ACTION_LOCK_NO_CREAM =
@@ -2418,8 +2419,9 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
     .map((v) => Math.max(0, Math.floor(Number(v)) || 0))
     .slice(0, 2);
   let sceneMode = false;
+  let sceneUseHands = false;
   if (sceneTotalSec > 0 && idxList.length) {
-    const useHands = body?.useRealHands !== false; // v92: Cena 4 = mãos coerentes da mesma pessoa (desligar com useRealHands:false)
+    const useHands = sceneUseHands = body?.useRealHands === true && !SOLID_CARE_RX.test(normalizarTexto(`${body?.nomeProduto || ''} ${body?.productName || ''}`)); // v94: sem maos por padrao e SEMPRE sem maos em produto solido
     const bp = buildSceneBlueprint(sceneTotalSec, safeNicheKey(body), body?.personaGender || body?.voiceGender, useHands);
     const scs = idxList.map((i) => bp[Math.min(bp.length - 1, i)]).filter(Boolean);
     if (scs.length) {
@@ -2435,7 +2437,8 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       if (ctx.isWatch) parts.push(PRODUCT_GEOMETRY_LOCK, WATCH_GEOMETRY_DETAIL_LOCK);
       parts.push(SCENE_STRUCTURAL_LOCK, STRUCTURAL_INTEGRITY_LOCK, STRICT_SINGLE_ITEM_RULE, buildEnvironmentLock(safeNicheKey(body)));
       if (useHands && scs[scs.length - 1] && scs[scs.length - 1].role === "final_use") parts.push(CLEAN_DRY_HANDS_LOCK, COHERENT_HANDS_LOCK, `Same environment as shots 1, 2 and 3: ${(NICHE_ROOM_LOCK[safeNicheKey(body)] || "the exact same room, surface and lighting")}; never a kitchen or home appliances.`);
-      parts.push(idxList.includes(0) ? GEOMETRY_MOTION_LOCK_ORBIT : GEOMETRY_MOTION_LOCK);
+      parts.push(GEOMETRY_MOTION_LOCK);
+      if (!useHands) parts.push(SOLID_PRODUCTS_NO_HANDS_LOCK);
     }
   }
 
@@ -2461,7 +2464,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
   if (ctx.debrand) negative = `${negative}, ${CLIP_NEG_DEBRAND}`;
   if (sceneMode) {
     const nk = safeNicheKey(body);
-    if (body?.useRealHands === false) negative = `${negative}, hands, fingers, person, kitchen sink, faucet, raw meat, steak, food, white bottle, small bottle, cream drop, upside down product, morphed star wheel`;
+    if (!sceneUseHands) negative = `${negative}, hands, fingers, person, kitchen sink, faucet, raw meat, steak, food, white bottle, small bottle, cream drop, upside down product, morphed star wheel`;
     if (NICHE_ROOM_LOCK[nk]) negative = `${negative}, kitchen, microwave, oven, refrigerator, kitchen appliances, mismatched hands, disembodied hands, different skin tones, white cream, bottle`;
     negative = `${negative}, ${NICHE_FORBIDDEN_ENV[nk] || NICHE_FORBIDDEN_ENV.universal}${NICHE_ROOM_LOCK[nk] ? ", kitchen, food, meat, steak, fruit, dining table, cooking, sofa, living room" : ""}`;
   }
