@@ -15678,8 +15678,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
 <script>
 // v95: PRIORIDADE MAXIMA - produto solido/mecanico/eletronico NUNCA e Beleza & Skincare nem recebe vocabulario de cosmeticos
-window.NX_SOLID_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?|lixa(s)?(\s+de\s+unhas?)?|pinca(s)?|tesoura(s)?|espatula(s)?|barbeador(es)?|aparador(es)?|maquininha(s)?|navalha|depilador\w*|chapinha|secador(es)?|escova(s)?\s+(eletrica|rotativa|alisadora|secadora|facial|de\s+cabelo|de\s+dentes?)|pente(s)?|massageador(es)?|pistola\s+massageadora|oximetro(s)?|termometro(s)?|medidor(es)?\s+de\s+pressao|corretor(es)?\s+postural|palmilha(s)?|gua\s*sha|rolo\s+facial)\b/;
-window.NX_LIQUID_ONLY_RX = /^(?!.*\b(cortador|corta|alicate|lixa|pinca|tesoura|espatula|barbeador|aparador|maquininha|depilador|chapinha|secador|escova|massageador|oximetro|termometro|corretor|palmilha)\b).*\b(serum|creme|hidratante|shampoo|condicionador|batom|locao|esmaltes?|protetor solar)\b/;
+window.NX_SOLID_RX = /\b(manicure|pedicure|cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?|lixa(s)?(\s+de\s+unhas?)?|pinca(s)?|tesoura(s)?|espatula(s)?|barbeador(es)?|aparador(es)?|maquininha(s)?|navalha|depilador\w*|chapinha|secador(es)?|escova(s)?\s+(eletrica|rotativa|alisadora|secadora|facial|de\s+cabelo|de\s+dentes?)|pente(s)?|massageador(es)?|pistola\s+massageadora|oximetro(s)?|termometro(s)?|medidor(es)?\s+de\s+pressao|corretor(es)?\s+postural|palmilha(s)?|gua\s*sha|rolo\s+facial)\b/;
+window.NX_LIQUID_ONLY_RX = /^(?!.*\b(manicure|pedicure|cortador|corta|alicate|lixa|pinca|tesoura|espatula|barbeador|aparador|maquininha|depilador|chapinha|secador|escova|massageador|oximetro|termometro|corretor|palmilha)\b).*\b(serum|creme|hidratante|shampoo|condicionador|batom|locao|esmaltes?|protetor solar)\b/;
 window.NX_IS_SOLID = function (t) {
   const s = String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   return window.NX_SOLID_RX.test(s) && !window.NX_LIQUID_ONLY_RX.test(s);
