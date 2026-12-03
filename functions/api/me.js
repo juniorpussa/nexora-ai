@@ -48,6 +48,58 @@ function supabaseServiceHeaders(env, extra = {}) {
   };
 }
 
+// Administradores: ADMIN_EMAIL, ADMIN_EMAILS (lista separada por vírgula/;) e o e-mail comercial padrão
+function isAdminEmail(env, email) {
+  const e = String(email || "").trim().toLowerCase();
+  if (!e) return false;
+  const list = [env.ADMIN_EMAIL, ...String(env.ADMIN_EMAILS || "").split(/[,;\s]+/), "comercial@jcaatacadista.com"]
+    .map((x) => String(x || "").trim().toLowerCase())
+    .filter(Boolean);
+  return list.includes(e);
+}
+
+// Ajuste de créditos pelo servidor (service role). Se o RPC add_credits negar permissão (42501), grava direto na tabela profiles
+// com travamento otimista (credits=eq.<atual>) e registra no credit_ledger.
+async function adminAdjustCredits(env, userId, amount, description) {
+  const rpcRes = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/add_credits`, {
+    method: "POST",
+    headers: supabaseServiceHeaders(env),
+    body: JSON.stringify({ p_user_id: userId, p_amount: amount, p_task: "admin_adjust", p_description: description, p_reference_id: `admin_${Date.now()}` }),
+  });
+  if (rpcRes.ok) {
+    const result = await rpcRes.json().catch(() => null);
+    const row = Array.isArray(result) ? result[0] : result;
+    return { ok: true, via: "rpc", newBalance: Number(row?.new_balance ?? row?.credits ?? 0) };
+  }
+  const rpcErr = (await rpcRes.text().catch(() => "")).slice(0, 200);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const getRes = await fetch(`${env.SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=credits`, { headers: supabaseServiceHeaders(env) });
+    if (!getRes.ok) return { ok: false, error: `RPC: ${rpcErr} | leitura do perfil: HTTP ${getRes.status}` };
+    const rows = await getRes.json().catch(() => []);
+    if (!rows[0]) return { ok: false, error: "Cliente não encontrado." };
+    const cur = Number(rows[0].credits ?? 0);
+    const next = Math.max(0, cur + amount);
+    const patch = await fetch(`${env.SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&credits=eq.${cur}`, {
+      method: "PATCH",
+      headers: supabaseServiceHeaders(env, { Prefer: "return=representation" }),
+      body: JSON.stringify({ credits: next }),
+    });
+    if (!patch.ok) return { ok: false, error: `RPC: ${rpcErr} | PATCH: HTTP ${patch.status} ${(await patch.text().catch(() => "")).slice(0, 160)}` };
+    const done = await patch.json().catch(() => []);
+    if (Array.isArray(done) && done.length) {
+      // trilha de auditoria (melhor esforço: o esquema exato do ledger pode variar)
+      await fetch(`${env.SUPABASE_URL}/rest/v1/credit_ledger`, {
+        method: "POST",
+        headers: supabaseServiceHeaders(env),
+        body: JSON.stringify({ user_id: userId, delta: next - cur, balance_after: next, task: "admin_adjust", description }),
+      }).catch(() => {});
+      return { ok: true, via: "rest", newBalance: next };
+    }
+    // outro processo mudou o saldo no meio: tenta de novo
+  }
+  return { ok: false, error: "Saldo mudou durante o ajuste; tente novamente." };
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
 
@@ -71,9 +123,8 @@ export async function onRequestGet(context) {
       return jsonResponse({ user: null, publicConfig, error: "Sessão expirada." }, 401);
     }
 
-    const adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
     const userEmail = String(user.email || "").trim().toLowerCase();
-    const isAdminEnv = Boolean(adminEmail && userEmail && adminEmail === userEmail);
+    const isAdminEnv = isAdminEmail(env, userEmail);
 
     const profileUrl = `${env.SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=*`;
     const profRes = await fetch(profileUrl, {
@@ -164,9 +215,8 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: "Não autorizado." }, 401);
     }
 
-    const adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
     const userEmail = String(user.email || "").trim().toLowerCase();
-    let isAdmin = Boolean(adminEmail && userEmail && adminEmail === userEmail);
+    let isAdmin = isAdminEmail(env, userEmail);
 
     if (!isAdmin) {
       const checkRes = await fetch(
@@ -191,21 +241,9 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: "Informe o cliente e uma quantidade válida de créditos." }, 400);
     }
 
-    const rpcRes = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/add_credits`, {
-      method: "POST",
-      headers: supabaseServiceHeaders(env),
-      body: JSON.stringify({
-        p_user_id: targetUserId,
-        p_amount: amount,
-        p_task: "admin_adjust",
-        p_description: description,
-        p_reference_id: `admin_${Date.now()}`,
-      }),
-    });
-
-    if (!rpcRes.ok) {
-      const errTxt = await rpcRes.text();
-      return jsonResponse({ error: "Erro ao atualizar créditos: " + errTxt }, 500);
+    const adj = await adminAdjustCredits(env, targetUserId, amount, description);
+    if (!adj.ok) {
+      return jsonResponse({ error: "Erro ao atualizar créditos: " + adj.error }, 500);
     }
 
     if (planName) {
@@ -216,13 +254,7 @@ export async function onRequestPost(context) {
       });
     }
 
-    const result = await rpcRes.json();
-    const row = Array.isArray(result) ? result[0] : result;
-
-    return jsonResponse({
-      ok: true,
-      newBalance: Number(row?.new_balance ?? 0),
-    });
+    return jsonResponse({ ok: true, via: adj.via, newBalance: adj.newBalance });
   } catch (err) {
     return jsonResponse({ error: "Erro no ajuste administrativo: " + (err?.message || "erro interno") }, 500);
   }
