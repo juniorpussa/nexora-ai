@@ -2413,3 +2413,161 @@
     init();
   }
 })();
+
+// ===========================================================================
+// V59: TikTok Shop bloqueado (code 100000) → popup centralizada + modal guiado de 1 clique + extensão Chrome (.zip gerado na hora)
+// ===========================================================================
+(function installTikTokGuide() {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  function crc32(bytes) {
+    let c, crc = 0xffffffff;
+    if (!crc32.t) { crc32.t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crc32.t[n] = c >>> 0; } }
+    for (let i = 0; i < bytes.length; i++) crc = crc32.t[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+  // ZIP "store" (sem compressão) mínimo: suficiente para uma extensão com poucos arquivos de texto
+  function buildZip(files) {
+    const enc = new TextEncoder();
+    const chunks = [], central = [];
+    let offset = 0;
+    const u16 = (n) => [n & 255, (n >> 8) & 255];
+    const u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+    files.forEach((f) => {
+      const name = enc.encode(f.name), data = enc.encode(f.content), crc = crc32(data);
+      const local = new Uint8Array([0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...name]);
+      chunks.push(local, data);
+      central.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset), ...name]));
+      offset += local.length + data.length;
+    });
+    const cdSize = central.reduce((a, b) => a + b.length, 0);
+    const end = new Uint8Array([0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(offset), ...u16(0)]);
+    return new Blob([...chunks, ...central, end], { type: "application/zip" });
+  }
+
+  const BG_JS = String.raw`var NEXORA_URL = "__ORIGIN__/";
+function extractProduct() {
+  return new Promise(function (resolve) {
+    var q = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+    var meta = function (p) { var e = document.querySelector('meta[property="' + p + '"]'); return e ? e.content : ""; };
+    var t = (meta("og:title") || (document.querySelector("h1") || {}).innerText || document.title || "").trim();
+    var d = (meta("og:description") || (document.querySelector("meta[name=description]") || {}).content || "").trim();
+    var s = q("table tr,li,dl div").map(function (e) { return (e.innerText || "").replace(/\s+/g, " ").trim(); }).filter(function (x) { return x.length > 5 && x.length < 120 && x.indexOf(":") > 0; }).slice(0, 16).join("; ");
+    var seen = {}, im = [];
+    var add = function (u) {
+      if (!u || u.indexOf("http") !== 0) return;
+      if (/avt|avatar|emoji|logo|icon|sprite/i.test(u)) return;
+      var k = u.split("~")[0].split("?")[0];
+      if (seen[k]) return; seen[k] = 1; im.push(u);
+    };
+    add(meta("og:image"));
+    q("img").forEach(function (i) { var nw = i.naturalWidth || 0; if (nw >= 150 || (!nw && (i.width || 0) >= 150)) add(i.currentSrc || i.src || i.getAttribute("data-src")); });
+    im = im.slice(0, 8);
+    var total = 0;
+    var conv = function (u, idx) {
+      return new Promise(function (res) {
+        if (idx > 5) { res(""); return; }
+        var done = false, fin = function (v) { if (!done) { done = true; res(v || ""); } };
+        setTimeout(function () { fin(""); }, 4000);
+        try {
+          var m = new Image(); m.crossOrigin = "anonymous";
+          m.onload = function () {
+            try {
+              if (m.naturalWidth < 150) { fin(""); return; }
+              var mx = Math.max(m.naturalWidth, m.naturalHeight), sc = mx > 720 ? 720 / mx : 1;
+              var c = document.createElement("canvas");
+              c.width = Math.round(m.naturalWidth * sc); c.height = Math.round(m.naturalHeight * sc);
+              c.getContext("2d").drawImage(m, 0, 0, c.width, c.height);
+              var dt = c.toDataURL("image/jpeg", 0.85);
+              if (total + dt.length > 1300000) { fin(""); return; }
+              total += dt.length; fin(dt);
+            } catch (e) { fin(""); }
+          };
+          m.onerror = function () { fin(""); };
+          m.src = u;
+        } catch (e) { fin(""); }
+      });
+    };
+    Promise.all(im.map(conv)).then(function (x) { resolve({ t: t.slice(0, 200), d: d.slice(0, 600), s: s.slice(0, 700), i: im, x: x }); });
+  });
+}
+chrome.action.onClicked.addListener(function (tab) {
+  chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extractProduct }).then(function (r) {
+    var p = r && r[0] && r[0].result;
+    if (!p || !p.i || !p.i.length) {
+      chrome.scripting.executeScript({ target: { tabId: tab.id }, func: function () { alert("NEXORA: nenhuma foto encontrada. Abra a pagina do produto no TikTok Shop e clique de novo."); } });
+      return;
+    }
+    chrome.tabs.create({ url: NEXORA_URL + "#nexora_import=" + encodeURIComponent(JSON.stringify(p)) });
+  });
+});
+`;
+
+  window.NX_DOWNLOAD_EXTENSION = function () {
+    const manifest = JSON.stringify({
+      manifest_version: 3,
+      name: "NEXORA 1-Clique TikTok Shop",
+      version: "1.0.0",
+      description: "Abra o produto no TikTok Shop, clique no ícone e a NEXORA recebe título, descrição e fotos.",
+      permissions: ["activeTab", "scripting"],
+      action: { default_title: "Puxar produto para a NEXORA" },
+      background: { service_worker: "background.js" },
+    }, null, 2);
+    const blob = buildZip([
+      { name: "manifest.json", content: manifest },
+      { name: "background.js", content: BG_JS.replace("__ORIGIN__", location.origin) },
+      { name: "LEIA-ME.txt", content: "1) Descompacte este .zip em uma pasta.\n2) No Chrome abra chrome://extensions e ative o Modo do desenvolvedor.\n3) Clique em 'Carregar sem compactação' e escolha a pasta.\n4) Abra o produto no TikTok Shop e clique no ícone da extensão: a NEXORA abre com tudo pronto.\n" },
+    ]);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "nexora-extensao-1clique-chrome.zip";
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  };
+
+  function openCentered(url) {
+    const w = 1000, h = 800;
+    const left = Math.max(0, Math.round((screen.width - w) / 2)), top = Math.max(0, Math.round((screen.height - h) / 2));
+    try { return window.open(url, "nxTikTokProduto", `popup=yes,width=${w},height=${h},left=${left},top=${top}`); } catch { return null; }
+  }
+
+  window.NX_TIKTOK_GUIDE = function (url) {
+    const popup = openCentered(url);
+    let m = $("nxTikTokModal");
+    if (m) m.remove();
+    m = document.createElement("div");
+    m.id = "nxTikTokModal";
+    m.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:16px;";
+    m.innerHTML =
+      '<div style="max-width:470px;width:100%;background:#0f172a;border:1px solid #ec4899;border-radius:14px;padding:18px;color:#e2e8f0;font-size:13px;line-height:1.5;box-shadow:0 20px 60px rgba(0,0,0,.6);">' +
+      '<div style="font-size:15px;font-weight:700;color:#fbcfe8;margin-bottom:6px;">🔐 O TikTok Shop pediu verificação de sessão</div>' +
+      '<div style="margin-bottom:10px;">O servidor não consegue ler esta página sozinho. Faça 1 clique no navegador de verdade:</div>' +
+      '<ol style="margin:0 0 12px 18px;padding:0;">' +
+      "<li>" + (popup ? "A janela do produto já abriu no meio da tela." : "Clique em <b>Abrir o produto</b> abaixo (o navegador bloqueou o popup).") + "</li>" +
+      "<li>Nessa janela, clique no favorito <b>🧲 Puxar do TikTok Shop</b> (ou no ícone da extensão 1-Clique).</li>" +
+      "<li>A NEXORA abre sozinha com foto, textos e o Kit 3D já em preparação.</li></ol>" +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+      '<button type="button" id="nxTkOpen" style="padding:8px 12px;border-radius:8px;border:0;background:#ec4899;color:#fff;font-weight:600;cursor:pointer;">Abrir o produto</button>' +
+      '<button type="button" id="nxTkClose" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:transparent;color:#cbd5e1;cursor:pointer;">Fechar</button></div>' +
+      '<div style="margin-top:10px;font-size:11px;"><a href="#" id="nxTkExt" style="color:#7dd3fc;text-decoration:underline;">Baixar Extensão 1-Clique Chrome (.zip)</a> — para quem importa todo dia e não usa a barra de favoritos.</div></div>';
+    document.body.appendChild(m);
+    $("nxTkOpen").onclick = () => { if (!openCentered(url)) window.open(url, "_blank"); };
+    $("nxTkClose").onclick = () => m.remove();
+    $("nxTkExt").onclick = (e) => { e.preventDefault(); window.NX_DOWNLOAD_EXTENSION(); };
+    m.addEventListener("click", (e) => { if (e.target === m) m.remove(); });
+  };
+
+  // botão discreto permanente, ao lado do favorito
+  function addExtLink() {
+    const hint = document.querySelector("#nxBmBox .nx-bm-hint");
+    if (!hint || $("nxExtDownload")) return;
+    const a = document.createElement("a");
+    a.id = "nxExtDownload"; a.href = "#";
+    a.textContent = "Baixar Extensão 1-Clique Chrome";
+    a.style.cssText = "display:inline-block;margin-left:8px;font-size:10.5px;color:#7dd3fc;text-decoration:underline;opacity:.85;";
+    a.onclick = (e) => { e.preventDefault(); window.NX_DOWNLOAD_EXTENSION(); };
+    hint.after(a);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addExtLink); else addExtLink();
+})();

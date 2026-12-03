@@ -8230,7 +8230,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (9:16)" />`, true);
 
         const needsDescribe = !preDesc && (!inlineProductName?.value.trim() || !productDetailHint?.value.trim() || !macroTarget?.value.trim());
-        if (angles3Status) angles3Status.textContent = "Gerando os ângulos 2 a 6 um por vez...";
+        if (angles3Status) angles3Status.textContent = "Gerando os ângulos 2 e 3 em paralelo...";
 
         const commonTail =
           `Render ONLY the single complete, fully assembled product centered cleanly alone in the frame — strictly remove any loose spare parts, detached accessories, pins, screws, or floating debris around the product. Keep the exact same product model, silhouette, colors, materials, clean bezel/dial and proportions from the reference photo, zero invented logos, zero hands, zero text, filling 72% of the frame in a VERTICAL 9:16 pure solid white #FFFFFF studio background with crisp even commercial softbox lighting.`;
@@ -8256,12 +8256,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         setAngleSlotState(5, "Na fila (paralelo)...", false);
 
-        const renderRetryAngleBtn = (slotIdx, specObj, inputRefs) => {
+        const renderRetryAngleBtn = (slotIdx, specObj, inputRefs, extra = false) => {
           window.__nexoraAngleRetryMap = window.__nexoraAngleRetryMap || {};
           window.__nexoraAngleRetryMap[slotIdx] = { spec: specObj, refs: inputRefs };
           setAngleSlotState(
             slotIdx,
-            `<button type="button" class="btn-mini" style="font-size:10.5px;padding:6px 8px;" onclick="window.__nexoraRetrySingleAngle(${slotIdx})">🔄 Gerar só este</button>`,
+            `<button type="button" class="btn-mini" style="font-size:10.5px;padding:6px 8px;" onclick="window.__nexoraRetrySingleAngle(${slotIdx})">${extra ? "+ Gerar ângulo extra" : "🔄 Gerar só este"}</button>`,
             false
           );
         };
@@ -8301,6 +8301,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           prompt: `VERTICAL 9:16 STUDIO TURNAROUND — THE CAMERA IS ROTATED A FULL 180 DEGREES AROUND THE EXACT PRODUCT (${orientShort}) AND SHOWS ITS REAR BACK VIEW — RADICALLY different from the reference, never copy the frontal pose; REAR VIEW (160°–180° BEHIND THE PRODUCT, ZERO FRONT FACE VISIBLE). Starting from the front reference image, orbit completely behind the exact product so the camera sees its BACK side, rear shell/strap/hinge architecture and opposite rear three-quarter contour cleanly. ${commonTail}`
         };
         phase1Specs.push(backSpec);
+        // V59: gera só os 3 ângulos ESSENCIAIS do vídeo (Frontal + Direito + Esquerdo); 4, 5 e 6 viram botões opcionais
+        const essentialSpecs = phase1Specs.slice(0, 2);
+        const extraSpecs = phase1Specs.slice(2);
+        extraSpecs.forEach((sp) => renderRetryAngleBtn(sp.slot, sp, [whiteStudioBase916], true));
 
         const liveKit = [{ key: "frontal", angle: "frontal", label: "1. Frontal Hero (0°)", url: angle1Url || transparent916DataUrl, dataUrl: transparent916DataUrl, savedAt: Date.now(), kitV: window.NX_KIT_V }];
         const releaseForVideo = () => {
@@ -8315,21 +8319,21 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (angles3Status) angles3Status.textContent = "1/6 salvo (Frontal Hero)... gerando o ângulo 2";
         const [poolRes, descSettled] = await Promise.all([
           // ESTRITAMENTE SEQUENCIAL (fila de 1): cada ângulo só começa depois do anterior aparecer na tela
-          runPool(phase1Specs.map((sp) => async () => {
-            const r = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0, sp.slot >= 4 ? 25000 : 20000);
+          runPool(essentialSpecs.map((sp) => async () => {
+            const r = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0, 20000);
             if (r && (r.dataUrl || r.pngUrl)) {
               const showSrc = r.dataUrl || r.pngUrl;
               setAngleSlotState(sp.slot, `<img src="${showSrc}" alt="${sp.label}" />`, true);
               liveKit.push({ key: sp.key, angle: sp.key, label: sp.label, url: r.pngUrl || showSrc, dataUrl: r.dataUrl || showSrc, savedAt: Date.now(), kitV: window.NX_KIT_V });
-              if (angles3Status) angles3Status.textContent = liveKit.length >= 6 ? "✅ 6/6 ângulos 3D prontos!" : `${liveKit.length}/6 salvo${liveKit.length > 1 ? "s" : ""}... gerando o próximo ângulo`;
+              if (angles3Status) angles3Status.textContent = liveKit.length >= 3 ? "✅ 3/3 ângulos essenciais prontos!" : `${liveKit.length}/3 salvo${liveKit.length > 1 ? "s" : ""}... gerando o próximo ângulo`;
               window.nexora3Angles = liveKit.slice(); window.nexora6Angles = window.nexora3Angles;
-              if (!nxKitReleased && ["frontal", "right_45", "left_60", "top_down"].every((k) => liveKit.some((x) => x.key === k))) {
+              if (!nxKitReleased && ["frontal", "right_45", "left_60"].every((k) => liveKit.some((x) => x.key === k))) {
                 releaseForVideo();
-                if (angles3Status) angles3Status.textContent = `✅ ${liveKit.length}/6 salvos — vídeo LIBERADO; ângulos 5 e 6 terminam em segundo plano`;
+                if (angles3Status) angles3Status.textContent = `✅ ${liveKit.length}/6 salvos — vídeo LIBERADO; os extras (4, 5, 6) são opcionais`;
               }
             }
             return r;
-          }), 1),
+          }), 2),
           Promise.allSettled([needsDescribe ? describeProductAuto(angle1Url || whiteStudioBase916, sig) : Promise.resolve(null)])
         ]);
         const settledPhase1 = [...poolRes, descSettled[0]];
@@ -8345,8 +8349,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           kitV: window.NX_KIT_V
         }];
 
-        for (let idx = 0; idx < phase1Specs.length; idx++) {
-          const sp = phase1Specs[idx];
+        for (let idx = 0; idx < essentialSpecs.length; idx++) {
+          const sp = essentialSpecs[idx];
           const res = settledPhase1[idx];
           if (res.status === "fulfilled" && res.value && (res.value.dataUrl || res.value.pngUrl)) {
             const showSrc = res.value.dataUrl || res.value.pngUrl;
@@ -8370,7 +8374,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         window.nexora3Angles = finalKit;
         window.nexora6Angles = finalKit;
 
-        const descRes = settledPhase1[phase1Specs.length];
+        const descRes = settledPhase1[essentialSpecs.length];
         let descNote = "";
         if (descRes && descRes.status === "fulfilled" && descRes.value) {
           if (descRes.value.name && inlineProductName && (!inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
@@ -8398,7 +8402,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           window.__NEXORA_APPLY_NICHE__();
         }
         if (angles3Status) {
-          angles3Status.textContent = `✅ ${finalKit.length}/6 ângulos 3D HD prontos e SALVOS permanentemente${descNote} — reutilize em novos vídeos com 0 créditos!`;
+          angles3Status.textContent = `✅ ${finalKit.length}/3 ângulos essenciais prontos e SALVOS${descNote} — use "+ Gerar ângulo extra" para 4, 5 ou 6 (opcional)`;
         }
       } catch (err) {
         if (angles3Status) angles3Status.textContent = `Erro: ${err.message}`;
@@ -14785,7 +14789,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const dm = mediaDims(el, crop);
     if (!dm.sw || !dm.sh) return;
 
-    const HALF = 0.125; // ~0,25s de whip por virada (rápido e limpo — nitidez total em cada cena)
+    const HALF = 0.025; // corte seco de ~0,05s entre cenas (sem dissolve/crossfade/fantasma)
     let off = 0, amt = 0;
     if (!o.isLastCut && o.cRem < HALF) { const q = 1 - o.cRem / HALF; amt = q * q; off = -(o.dirOut || -1) * amt * 0.55 * cw; }
     else if (o.sIdx > 0 && o.cEl < HALF) { const q = 1 - o.cEl / HALF; amt = q * q; off = (o.dirIn || 1) * amt * 0.55 * cw; }
@@ -15225,7 +15229,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const data = await postAnalyze({ task: "fetch_product_link", action: "fetch_product_link", url });
       if (data.blocked) {
         if (/(^|\.)tiktok\.com/i.test((() => { try { return new URL(/^https?:/i.test(url) ? url : `https://${url}`).hostname; } catch { return ""; } })())) {
-          try { window.open(/^https?:/i.test(url) ? url : `https://${url}`, "_blank"); } catch {}
+          const tkUrl = /^https?:/i.test(url) ? url : `https://${url}`;
+          if (typeof window.NX_TIKTOK_GUIDE === "function") window.NX_TIKTOK_GUIDE(tkUrl);
           let ban = $("nxTikTokBanner");
           if (!ban) {
             ban = document.createElement("div");
@@ -15233,8 +15238,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             ban.style.cssText = "margin-top:6px;padding:9px 11px;border-radius:9px;background:rgba(236,72,153,0.14);border:1px solid rgba(236,72,153,0.5);color:#fbcfe8;font-size:12px;line-height:1.4;";
             linkStatus && linkStatus.parentNode && linkStatus.parentNode.appendChild(ban);
           }
-          ban.textContent = "Abrimos o anúncio do TikTok Shop! Clique no botão 🧲 Puxar do TikTok Shop na sua Barra de Favoritos que a IA prepara o vídeo inteiro sozinha.";
-          linkMsg("O TikTok exigiu verificação de sessão — use o favorito 🧲 na aba que acabamos de abrir.", "#fbcfe8");
+          ban.textContent = "O TikTok Shop pediu verificação de sessão (code 100000). Abrimos o produto em uma janela — siga o passo a passo do painel: 1 clique e a IA prepara tudo.";
+          linkMsg("O TikTok exigiu verificação de sessão — siga o guia de 1 clique que abriu na tela.", "#fbcfe8");
           return;
         }
         linkMsg(`⚠️ ${data.message || "Não consegui ler esse link."} Use o upload de Foto + Prints logo abaixo.`, "#fbbf24");

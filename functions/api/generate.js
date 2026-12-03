@@ -2213,6 +2213,15 @@ SAFE_PRODUCT_SETS.beleza_seco = "on a dry honed light marble bathroom counter be
 NICHE_SCENE_COPY.beleza_seco = { detail: "the sharp working edge, the hinge and the metal finish", use: "a hand holding the exact accessory and using it naturally above a dry light-marble bathroom counter beside a lit mirror, nothing liquid, no cream jar and no bottle in the hand" };
 NICHE_DETAIL2.beleza_seco = "the handle grip, the closing latch and the surface finish";
 
+const MACRO_TRAVEL =
+  "Horizontal 100mm macro travelling: the camera glides sideways in one smooth slow slide across the product's main detail, the product in subtle continuous motion, sharp focus on texture, craftsmanship and materials, the whole silhouette never cut off";
+
+const SCENE_RICH_SET =
+  "The set is a COMPLETE architectural environment with real depth: visible walls, windows or columns, furniture or decor, layered foreground, midground and background with natural light — never an empty plain grey or seamless studio backdrop.";
+
+const SCENE_HARD_CUT =
+  "Hard cut with zero transition: no dissolve, no crossfade, no overlay and no ghosting — nothing from the previous shot (especially hands or hand silhouettes) remains visible.";
+
 const MACRO_PUSH =
   "Controlled 100mm macro zoom-in push with the product in subtle continuous motion, smooth progressive zoom from 1.0x to 1.55x, filling 75-85% of the frame with sharp focus on texture, craftsmanship, materials and key components, without cutting off the main silhouette of the product";
 
@@ -2250,15 +2259,15 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
     if (i === 0) {
       role = "reveal";
       kit = ["right_45", "frontal"];
-      text = "Heroic reveal in a sharp medium shot starting on the right side profile view (+45 to +90 degrees, right flank facing camera) of the real product, then a smooth orbit toward the front view, using only the right-side and front reference images.";
+      text = "Kinetic snap-zoom into a sharp medium shot of the real product, then a smooth gentle rotation to the right showing its right side profile (+45 to +90 degrees, right flank facing camera), using only the right-side and front reference images.";
     } else if (i === 1) {
       role = "left_profile";
       kit = ["left_60"];
-      text = "Fluid contralateral orbit to the left side profile view (-45 to -90 degrees, smooth left flank facing camera), using only the left side reference image as the direct reference: show the left curvature, edges and side structure of the real product, never the right side.";
+      text = `Smooth lateral orbit to the LEFT combined with a gentle vertical tilt-up (-45 to -90 degrees, left flank facing camera), using only the left side reference image: show the thickness, the left curvature, edges and side profile of the real product, never the right side. ${SCENE_RICH_SET}`;
     } else if (i === 2) {
       role = "detail";
       kit = ["frontal"];
-      text = `${MACRO_PUSH}, adapted to this product: ${copy.detail}.`;
+      text = `${MACRO_TRAVEL}, adapted to this product: ${copy.detail}.`;
     } else if (i === total - 1) {
       role = "final_use";
       kit = ["frontal"];
@@ -2268,9 +2277,9 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
       kit = MID_SCENE_KITS[(i - 3) % MID_SCENE_KITS.length];
       text = mids[(i - 3) % mids.length];
     }
-    if (!text.startsWith(MACRO_PUSH)) text = `${text} ${SCENE_MOTION_ZOOM}`;
+    if (!text.startsWith(MACRO_PUSH) && !text.startsWith(MACRO_TRAVEL)) text = `${text} ${SCENE_MOTION_ZOOM}`;
     if (role !== "final_use") text = `${text} ${NO_HANDS_CLAUSE}`; // mão SOMENTE na cena final de uso real
-    if (i >= 2) text = `${text} ${SCENE_TWO_PROFILES}`;
+    if (role === "middle") text = `${text} ${SCENE_TWO_PROFILES}`;
     scenes.push({ index: i, total, role, kitKeys: kit, seconds: SCENE_SECONDS, text });
   }
   return scenes;
@@ -2370,7 +2379,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       if (scs.length === 1) {
         parts.push(`Premium vertical commercial video of ${subject}. ${scs[0].text}`);
       } else {
-        parts.push(`Premium vertical commercial video of ${subject} with two distinct shots in one continuous take. From 0.0s to 2.5s: ${scs[0].text} At 3.0s the camera moves to the next shot, lasting until 5.5s: ${scs[1].text}`);
+        parts.push(`Premium vertical commercial video of ${subject} with two distinct shots in one continuous take. From 0.0s to 2.5s: ${scs[0].text} At 3.0s a hard cut (0.05s) takes us to the next shot, lasting until 5.5s: ${scs[1].text} ${SCENE_HARD_CUT}`);
       }
       if (ctx.isWatch) parts.push(PRODUCT_GEOMETRY_LOCK, WATCH_GEOMETRY_DETAIL_LOCK);
       parts.push(SCENE_STRUCTURAL_LOCK);
