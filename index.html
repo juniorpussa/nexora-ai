@@ -1287,6 +1287,17 @@
                 <div id="nxShotsThumbs" class="nx-shots-thumbs"></div>
                 <div id="nxShotsStatus" class="nx-shots-status"></div>
                 <div id="nxShotsSpecs" class="nx-shots-specs" style="display:none;"></div>
+                <div id="nxSeoPanel" class="nx-seo-panel" style="display:none;">
+                  <div class="nx-seo-head">
+                    <strong>🔎 SEO pronto para copiar</strong>
+                    <span>
+                      <button type="button" class="btn-mini" id="btnNxSeoCopyAll">📋 Copiar Tudo</button>
+                      <button type="button" class="btn-mini" id="btnNxSeoRegen">🔄 Regenerar SEO</button>
+                    </span>
+                  </div>
+                  <div id="nxSeoStatus" class="nx-shots-status"></div>
+                  <div id="nxSeoBody"></div>
+                </div>
               </div>
               <style>
                 .nx-shots-box { margin-top: 10px; background: rgba(11,17,30,0.92); border: 1px dashed rgba(56,189,248,0.45); border-radius: 12px; padding: 11px 13px; }
@@ -1301,6 +1312,13 @@
                 .nx-shots-thumbs .nx-shot img { width:100%; height:100%; object-fit:cover; display:block; }
                 .nx-shots-thumbs .nx-shot button { position:absolute; top:2px; right:2px; width:18px; height:18px; border-radius:50%; border:0; background:rgba(15,23,42,0.85); color:#fca5a5; font-size:11px; line-height:18px; padding:0; cursor:pointer; }
                 .nx-shots-status { margin-top:7px; font-size:11.5px; font-weight:700; color:#94a3b8; }
+                .nx-seo-panel { margin-top:9px; background:rgba(15,23,42,0.6); border:1px solid rgba(99,102,241,0.35); border-radius:10px; padding:9px 10px; }
+                .nx-seo-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; color:#e2e8f0; margin-bottom:6px; }
+                .nx-seo-head .btn-mini { font-size:10.5px; padding:5px 8px; margin-left:4px; }
+                .nx-seo-card { border-top:1px solid rgba(148,163,184,0.2); padding:7px 0; display:flex; flex-direction:column; gap:5px; }
+                .nx-seo-card h5 { margin:0; font-size:11.5px; color:#a5b4fc; display:flex; justify-content:space-between; align-items:center; }
+                .nx-seo-card input, .nx-seo-card textarea { width:100%; box-sizing:border-box; font-size:11.5px; background:#0b1220; color:#e2e8f0; border:1px solid rgba(148,163,184,0.25); border-radius:7px; padding:6px 8px; }
+                .nx-seo-card textarea { min-height:58px; resize:vertical; }
                 .nx-shots-specs { margin-top:7px; font-size:11px; line-height:1.5; color:#cbd5e1; background:rgba(34,197,94,0.07); border:1px solid rgba(34,197,94,0.25); border-radius:9px; padding:7px 10px; }
                 .nx-btn-loading { position:relative; opacity:0.9; cursor:progress; }
                 .nx-btn-loading::before { content:""; display:inline-block; width:11px; height:11px; margin-right:7px; vertical-align:-1px; border:2px solid rgba(255,255,255,0.35); border-top-color:#fde047; border-radius:50%; animation: nxSpin 0.7s linear infinite; }
@@ -14396,6 +14414,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const specs = String((window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) || "");
     const specsAffirm = new RegExp(WP_BODY, "iu").test(specs) && !WATERPROOF_NEG_RX.test(specs);
     t = t.replace(DUP_DEM_RX, (m) => m.trim().split(/\s+/).pop());
+    t = t.replace(new RegExp(String.raw`(?<![${L}\p{N}])([${L}]+)(?:[ \t]+\1)+(?![${L}\p{N}])`, "giu"), "$1");
     SCARCITY_RXS.forEach((rx) => { t = t.replace(rx, ""); });
     if (!specsAffirm) t = t.replace(WATERPROOF_RX, "");
     return t.replace(/[ \t]{2,}/g, " ").replace(/\s+([,.;:!?])/g, "$1").replace(/([,;])\s*([.!?])/g, "$2").replace(/([.!?])\s*[,;]/g, "$1").replace(/^[\s,;]+/, "").trim();
@@ -14794,6 +14813,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     shots.length = 0;
     if (inputEl) inputEl.value = "";
     if (specsEl) { specsEl.style.display = "none"; specsEl.textContent = ""; }
+    { const sp = $("nxSeoPanel"), sb = $("nxSeoBody"); if (sb) sb.innerHTML = ""; if (sp) sp.style.display = "none"; }
     renderShots();
     if (!silent) status("");
     else status("");
@@ -14891,6 +14911,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (chk) chk.checked = true;
       // dispara a narração persuasiva nova com os dados reais extraídos
       setTimeout(() => { try { window.NX_GENERATE_NARRATION && window.NX_GENERATE_NARRATION(); } catch (e) { log(e); } }, 400);
+      setTimeout(() => { try { window.NX_GENERATE_SEO && window.NX_GENERATE_SEO(); } catch (e) { log(e); } }, 900);
     } catch (err) {
       const st = Number(err && err.status || 0);
       const msg = st === 401 || st === 403
@@ -14906,6 +14927,97 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
+
+  // ---------------------------------------------------------------------
+  // SEO COMPLETO (TikTok Shop, Instagram Reels, YouTube Shorts, Facebook) — painel editável
+  // ---------------------------------------------------------------------
+  const seoPanel = $("nxSeoPanel"), seoBody = $("nxSeoBody"), seoStatus = $("nxSeoStatus");
+  const btnSeoCopy = $("btnNxSeoCopyAll"), btnSeoRegen = $("btnNxSeoRegen");
+  const SEO_ORDER = ["tiktok", "instagram", "youtube", "facebook"];
+  const SEO_LABELS = { tiktok: "TikTok Shop", instagram: "Instagram Reels", youtube: "YouTube Shorts", facebook: "Facebook" };
+  let seoBusy = false;
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch { return false; }
+  }
+  function cardText(card) {
+    const t = card.querySelector(".nx-seo-title").value.trim();
+    const d = card.querySelector(".nx-seo-desc").value.trim();
+    const h = card.querySelector(".nx-seo-tags").value.trim();
+    return [t, d, h].filter(Boolean).join("\n\n");
+  }
+  function renderSeo(seo) {
+    if (!seoBody) return;
+    seoBody.innerHTML = "";
+    SEO_ORDER.forEach((key) => {
+      const d = seo && seo[key];
+      if (!d) return;
+      const card = document.createElement("div");
+      card.className = "nx-seo-card";
+      card.dataset.key = key;
+      const h = document.createElement("h5");
+      const name = document.createElement("span");
+      name.textContent = d.label || SEO_LABELS[key];
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "btn-mini"; btn.style.cssText = "font-size:10px;padding:3px 7px;"; btn.textContent = "Copiar";
+      btn.addEventListener("click", async () => { const ok = await copyText(cardText(card)); btn.textContent = ok ? "✓ Copiado" : "Falhou"; setTimeout(() => { btn.textContent = "Copiar"; }, 1500); });
+      h.append(name, btn);
+      const title = document.createElement("input"); title.className = "nx-seo-title"; title.value = d.title || ""; title.placeholder = "Título";
+      const desc = document.createElement("textarea"); desc.className = "nx-seo-desc"; desc.value = d.description || ""; desc.placeholder = "Descrição";
+      const tags = document.createElement("input"); tags.className = "nx-seo-tags"; tags.value = (d.hashtags || []).join(" "); tags.placeholder = "#hashtags";
+      card.append(h, title, desc, tags);
+      seoBody.appendChild(card);
+    });
+    if (seoPanel) seoPanel.style.display = seoBody.children.length ? "block" : "none";
+  }
+  function seoStatusMsg(msg, color) { if (seoStatus) { seoStatus.textContent = msg || ""; seoStatus.style.color = color || "#94a3b8"; } }
+
+  async function generateSeo() {
+    if (seoBusy) return;
+    const name = strip(($("inlineProductName")?.value || "").trim());
+    if (!name) { seoStatusMsg("Informe o nome do produto (ou extraia dos prints) para gerar o SEO.", "#fbbf24"); if (seoPanel) seoPanel.style.display = "block"; return; }
+    seoBusy = true;
+    if (btnSeoRegen) btnSeoRegen.disabled = true;
+    if (seoPanel) seoPanel.style.display = "block";
+    seoStatusMsg("Gerando SEO otimizado para TikTok Shop, Instagram Reels, YouTube Shorts e Facebook...", "#fde047");
+    try {
+      const specs = window.NX_PRODUCT_SPECS || {};
+      const data = await postAnalyze({
+        task: "generate_seo",
+        action: "generate_seo",
+        productName: name,
+        visualDescription: ($("productDetailHint")?.value || "").trim(),
+        macroDetail: ($("macroTarget")?.value || "").trim(),
+        specsSummary: specs.specsSummary || "",
+        restrictions: Array.isArray(specs.restrictions) ? specs.restrictions : [],
+        variationNonce: String(Date.now())
+      });
+      renderSeo(data.seo || {});
+      seoStatusMsg("SEO pronto — edite se quiser e copie.", "#86efac");
+    } catch (err) {
+      seoStatusMsg(`Não consegui gerar o SEO: ${(err && err.message) || "erro"}`, "#fca5a5");
+    } finally {
+      seoBusy = false;
+      if (btnSeoRegen) btnSeoRegen.disabled = false;
+    }
+  }
+  window.NX_GENERATE_SEO = generateSeo;
+  btnSeoRegen?.addEventListener("click", generateSeo);
+  btnSeoCopy?.addEventListener("click", async () => {
+    const all = Array.from(seoBody ? seoBody.querySelectorAll(".nx-seo-card") : [])
+      .map((c) => `=== ${c.querySelector("h5 span").textContent} ===\n${cardText(c)}`).join("\n\n");
+    if (!all) return;
+    const ok = await copyText(all);
+    seoStatusMsg(ok ? "SEO copiado!" : "Não foi possível copiar automaticamente — copie manualmente.", ok ? "#86efac" : "#fca5a5");
+  });
 
   inputEl?.addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
   btnAnalyze?.addEventListener("click", () => { clearTimeout(analyzeTimer); analyze(); });

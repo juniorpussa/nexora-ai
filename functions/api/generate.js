@@ -1055,10 +1055,16 @@ function specsAffirmWaterproof(specs) {
   return !/(?<![\p{L}])(n[ãa]o|sem|nunca)(?![\p{L}])[^.;,]{0,24}(?:prova\s+d|resistente|imperme|waterproof)/iu.test(t);
 }
 
+// Remove palavra repetida em sequência ("no no", "de de", "o o"), sem diferenciar maiúsculas/minúsculas
+function dedupeConsecutiveWords(text) {
+  return String(text || "").replace(/(?<![\p{L}\p{N}])([\p{L}]+)(?:[ \t]+\1)+(?![\p{L}\p{N}])/giu, "$1");
+}
+
 function sanitizeCopyClaims(input, opts = {}) {
   let t = String(input ?? "");
   if (!t.trim()) return t;
   t = t.replace(DUP_DEMONSTRATIVE_RX, (m) => m.trim().split(/\s+/).pop());
+  t = dedupeConsecutiveWords(t);
   for (const rx of SCARCITY_RXS) t = t.replace(rx, "");
   if (!specsAffirmWaterproof(opts.specs)) t = t.replace(WATERPROOF_RX, "");
   return t
@@ -1469,6 +1475,7 @@ const ACTION_CREDIT_COSTS = {
   generate_angle: 1,
   describe_product: 0,
   analyze_product_screenshots: 0,
+  generate_seo: 0,
   submit_clip: 3,
   submit_music: 1,
   clone_voice: 3,
@@ -1486,6 +1493,7 @@ const ACTION_DESCRIPTIONS = {
   generate_angle: "Geração de ângulo 3D do produto",
   describe_product: "Descrição visual automática do produto",
   analyze_product_screenshots: "Extração automática de dados a partir dos prints do anúncio",
+  generate_seo: "SEO completo (título, descrição e hashtags)",
   submit_clip: "Geração de clipe de vídeo cinematográfico",
   submit_music: "Geração de trilha sonora cinematográfica (Lyria 2)",
   clone_voice: "Clonagem de voz de referência",
@@ -1521,6 +1529,8 @@ const ACTION_ALIASES = {
   generate_angle: "generate_angle",
   describe_product: "describe_product",
   analyze_product_screenshots: "analyze_product_screenshots",
+  generate_seo: "generate_seo",
+  seo: "generate_seo",
   analisar_prints: "analyze_product_screenshots",
   product_screenshots: "analyze_product_screenshots",
   submit_clip: "submit_clip",
@@ -2570,6 +2580,89 @@ function looksEnglish(text) {
   return en >= 2 && en > pt;
 }
 
+// ============================================================================
+// V53: SEO COMPLETO (TikTok Shop, Instagram Reels, YouTube Shorts, Facebook) — título, descrição e hashtags
+// ============================================================================
+const SEO_PLATFORMS = {
+  tiktok: { label: "TikTok Shop", titleMax: 80, descMax: 300, tags: [4, 6] },
+  instagram: { label: "Instagram Reels", titleMax: 90, descMax: 400, tags: [5, 8] },
+  youtube: { label: "YouTube Shorts", titleMax: 95, descMax: 400, tags: [3, 5] },
+  facebook: { label: "Facebook", titleMax: 90, descMax: 300, tags: [2, 4] },
+};
+
+function cleanSeoText(v, max) {
+  const t = sanitizeCopyClaims(sanitizeTrademarks(String(v || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ""), "pt").text);
+  return cutAtBoundary(t.replace(/#[\p{L}\p{N}_]+/gu, "").replace(/\s+/g, " "), max);
+}
+
+function cleanSeoHashtags(list, extra, max) {
+  const raw = Array.isArray(list) ? list : String(list || "").split(/[\s,]+/);
+  const out = [];
+  for (const h of [...raw, ...extra]) {
+    const w = String(h || "").replace(/^#+/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_]/g, "");
+    if (w.length < 3 || w.length > 30 || hasTrademark(w) || out.includes(`#${w}`)) continue;
+    out.push(`#${w}`);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+async function generateSeoPack(body, falKey) {
+  const nome = stripDemonstratives(sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "pt").text) || "produto";
+  const visual = cutAtBoundary(sanitizeTrademarks(String(body.visualDescription || body.detalhesProduto || "").trim(), "pt").text, 240);
+  const macro = cutAtBoundary(String(body.macroDetail || body.detalheMacro || ""), 160);
+  const specs = cutAtBoundary(sanitizeTrademarks(String(body.specsSummary || "").trim(), "pt").text, 480);
+  const restricoes = (Array.isArray(body.restrictions) ? body.restrictions : []).map((x) => cutAtBoundary(String(x || ""), 80)).filter(Boolean).slice(0, 6);
+  const prompt = [
+    `Crie SEO em português do Brasil para vender: "${nome}".`,
+    visual ? `Características físicas reais: ${visual}.` : "",
+    macro ? `Detalhe de destaque: ${macro}.` : "",
+    specs ? `Ficha técnica REAL (use só estes fatos): ${specs}.` : "",
+    restricoes.length ? `Restrições reais — NUNCA afirme o contrário: ${restricoes.join("; ")}.` : "",
+    'Responda APENAS com JSON válido (sem markdown) neste formato: {"tiktok":{"title":"","description":"","hashtags":[]},"instagram":{"title":"","description":"","hashtags":[]},"youtube":{"title":"","description":"","hashtags":[]},"facebook":{"title":"","description":"","hashtags":[]}}.',
+    `Limites: tiktok título até ${SEO_PLATFORMS.tiktok.titleMax} e descrição até ${SEO_PLATFORMS.tiktok.descMax} caracteres, 4 a 6 hashtags; instagram título até ${SEO_PLATFORMS.instagram.titleMax}, descrição até ${SEO_PLATFORMS.instagram.descMax}, 5 a 8 hashtags; youtube título até ${SEO_PLATFORMS.youtube.titleMax}, descrição até ${SEO_PLATFORMS.youtube.descMax}, 3 a 5 hashtags (inclua shorts); facebook título até ${SEO_PLATFORMS.facebook.titleMax}, descrição até ${SEO_PLATFORMS.facebook.descMax}, 2 a 4 hashtags.`,
+    "Regras: palavras-chave de busca no início do título; benefícios concretos ligados às características reais; NUNCA cite marcas registradas; sem escassez falsa (últimas unidades, enquanto tem estoque); não invente preço, frete, desconto nem características ausentes da ficha (ex.: à prova d'água); sem emojis; sem repetir palavras em sequência; hashtags sem espaços e sem o símbolo # nas strings.",
+    `Variação #${String(body.variationNonce || Date.now()).slice(-10)}.`,
+  ].filter(Boolean).join("\n");
+
+  let lastErr = "";
+  for (const model of SCRIPT_LLM_MODELS) {
+    const r = await falSyncFetch("fal-ai/any-llm", falKey, {
+      model,
+      system_prompt: "Você é especialista em SEO de e-commerce e vídeos curtos no Brasil. Responde somente JSON válido.",
+      prompt,
+      temperature: Math.min(1.2, Math.max(0.3, Number(body.temperature ?? 0.8))),
+      max_tokens: 1400,
+    }, 40000);
+    const raw = r.ok ? extractTextOutput(r.data) : "";
+    const m = String(raw || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) {
+      lastErr = formatFalError(r.data, "resposta sem JSON");
+      continue;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(m[0]);
+    } catch (_) {
+      lastErr = "JSON inválido";
+      continue;
+    }
+    const baseTags = [nome.split(/\s+/)[0], "tiktokshop", "achadinhos", "oferta"].filter(Boolean);
+    const seo = {};
+    for (const [key, cfg] of Object.entries(SEO_PLATFORMS)) {
+      const src = parsed[key] || {};
+      const title = cleanSeoText(src.title, cfg.titleMax);
+      const description = cleanSeoText(src.description, cfg.descMax);
+      if (!title && !description) continue;
+      const extra = key === "youtube" ? ["shorts", ...baseTags] : baseTags;
+      seo[key] = { label: cfg.label, title, description, hashtags: cleanSeoHashtags(src.hashtags, extra, cfg.tags[1]) };
+    }
+    if (Object.keys(seo).length) return { ok: true, seo, model };
+    lastErr = "SEO vazio";
+  }
+  return { ok: false, error: lastErr || "Falha ao gerar o SEO." };
+}
+
 async function analyzeProductScreenshots(body, falKey) {
   const images = extractImageInputList({ ...body, referenceImages: body.screenshots || body.referenceImages, imageUrls: body.imageUrls || body.image_urls })
     .slice(0, 3);
@@ -2578,7 +2671,7 @@ async function analyzeProductScreenshots(body, falKey) {
   const hint = stripDemonstratives(sanitizeTrademarks(String(body.productHint || body.productName || "").slice(0, 120), "pt").text);
   const visionPrompt =
     "Você recebeu de 1 a 3 PRINTS de uma página de anúncio de produto (TikTok Shop, Shopee, Mercado Livre ou similar). " +
-    "Leia o título, a descrição, as tabelas de especificações e as fotos. Extraia SOMENTE fatos que aparecem nos prints; nunca invente. " +
+    "Leia o título, a descrição, as tabelas de especificações e as fotos. Extraia SOMENTE fatos que aparecem nos prints; nunca invente. Se a tabela de especificações disser \"Nenhum\", \"Não\" ou equivalente para uma característica (ex.: resistência à água), NUNCA afirme essa característica e coloque-a em restrictions. " +
     (hint ? `Dica do vendedor sobre o produto: "${hint}". ` : "") +
     "Responda APENAS com JSON válido (sem markdown, sem crases, sem texto extra), tudo em português do Brasil (nunca misture idiomas), com EXATAMENTE estas chaves: " +
     '{"productName": "nome comercial limpo e curto (2 a 6 palavras, ex: Relógio Cronógrafo Prata). SEM marcas registradas (use termo genérico), SEM preço, SEM emojis e SEM pronomes demonstrativos no início (nada de este/esse/aquele)", ' +
@@ -2620,8 +2713,9 @@ async function analyzeProductScreenshots(body, falKey) {
       .map((x) => scrub(x, 80))
       .filter((x) => x.length > 2)
       .slice(0, 6);
-    let macroDetail = scrub(parsed.macroDetail ?? parsed.macro_detail, 140);
-    let visualDescription = scrub(parsed.visualDescription ?? parsed.visual_description, 220);
+    const claimSpecs = `${specsSummary} ${restrictions.join(" ")}`;
+    let macroDetail = cutAtBoundary(sanitizeCopyClaims(scrub(parsed.macroDetail ?? parsed.macro_detail, 160), { specs: claimSpecs }), 140);
+    let visualDescription = cutAtBoundary(sanitizeCopyClaims(scrub(parsed.visualDescription ?? parsed.visual_description, 240), { specs: claimSpecs }), 220);
     // mistura de idiomas / texto truncado → devolve vazio para o cliente completar com o padrão coerente do nicho
     if (looksEnglish(macroDetail) || macroDetail.length < 8) macroDetail = "";
     if (looksEnglish(visualDescription) || visualDescription.length < 12) visualDescription = "";
@@ -3035,6 +3129,12 @@ export async function onRequestPost(context) {
         engine: `fal-ai/any-llm/vision:${out.model}`,
         charged: 0,
       });
+    }
+
+    if (action === "generate_seo") {
+      const out = await generateSeoPack(body, falKey);
+      if (!out.ok) return jsonResponse({ error: out.error, code: "SEO_FAILED" }, 502);
+      return jsonResponse({ ok: true, status: "COMPLETED", seo: out.seo, engine: `fal-ai/any-llm:${out.model}`, charged: 0 });
     }
 
     if (action === "poll") {
@@ -3840,7 +3940,7 @@ export async function onRequestPost(context) {
     } else if (action === "submit_tts") {
       // BLINDAGEM ANTI-MARCA: remove Invicta, Rolex, Apple, Nike, Dior... antes de narrar
       const brandScan = sanitizeTrademarks(String(body.text || ""), "pt");
-      const textClean = expandPtBrUnitsForSpeech(brandScan.text).slice(0, 800);
+      const textClean = expandPtBrUnitsForSpeech(sanitizeCopyClaims(brandScan.text, { specs: body.specsSummary || "" })).slice(0, 800);
       if (!textClean) {
         if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Texto vazio após remover marcas");
         return jsonResponse({
