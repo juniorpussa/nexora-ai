@@ -1889,6 +1889,117 @@
     return [...new Set(out.filter(Boolean))];
   }
 
+  // ===========================================================================
+  // V55: CAPTURA 1-CLIQUE — receptor do Bookmarklet (#nexora_import=<JSON>) + galeria rápida + proxy anti-CORS
+  // ===========================================================================
+  (function installCaptureReceiver() {
+    const $ = (id) => document.getElementById(id);
+    const capStatus = (msg, color) => { const e = $("nxCaptureStatus"); if (e) { e.textContent = msg || ""; e.style.color = color || "#94a3b8"; } };
+    const cleanText = (t, max) => {
+      let v = String(t || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").replace(/\s+/g, " ").trim();
+      v = v.replace(/^\s*(este|esse|esta|essa|aquele|aquela)\s+/i, "").replace(/\s*[|\-–]\s*(TikTok( Shop)?|Shopee|Mercado Livre|Amazon).*$/i, "");
+      if (typeof window.NX_CLEAN_COPY === "function") { try { v = window.NX_CLEAN_COPY(v) || v; } catch {} }
+      return v.slice(0, max);
+    };
+    const setField = (id, val) => {
+      const el = $(id);
+      if (!el || !val) return;
+      el.value = val;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    function dataUrlToFile(dataUrl, name) {
+      const comma = dataUrl.indexOf(",");
+      const mime = (dataUrl.slice(0, comma).match(/:(.*?);/) || [])[1] || "image/jpeg";
+      const bin = atob(dataUrl.slice(comma + 1));
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new File([arr], name, { type: mime });
+    }
+    // fetch direto; se o CDN bloquear (CORS/hotlink), cai automaticamente no proxy do Worker
+    async function imageUrlToFile(url, name) {
+      try {
+        const r = await fetch(url, { mode: "cors", referrerPolicy: "no-referrer" });
+        const blob = r.ok ? await r.blob() : null;
+        if (blob && /^image\//.test(blob.type) && blob.size > 4000) return new File([blob], name, { type: blob.type });
+      } catch {}
+      const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "proxy_image", task: "proxy_image", url }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.dataUrl) throw new Error(data.error || `proxy HTTP ${res.status}`);
+      return dataUrlToFile(data.dataUrl, name);
+    }
+    function injectFile(inputId, file) {
+      const inp = $(inputId);
+      if (!inp) throw new Error("campo não encontrado");
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      inp.files = dt.files;
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    function renderGallery(urls) {
+      const box = $("nxCaptureGallery");
+      if (!box) return;
+      box.innerHTML = "";
+      urls.forEach((url, idx) => {
+        const item = document.createElement("div");
+        item.className = "nx-cap-item";
+        const img = document.createElement("img");
+        img.alt = `Foto ${idx + 1}`;
+        img.referrerPolicy = "no-referrer";
+        img.loading = "lazy";
+        img.src = url;
+        img.onerror = async () => { // hotlink bloqueado: miniatura via proxy
+          img.onerror = null;
+          try { const f = await imageUrlToFile(url, `thumb-${idx}.jpg`); img.src = URL.createObjectURL(f); } catch {}
+        };
+        const mk = (label, inputId, okMsg) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = label;
+          b.addEventListener("click", async () => {
+            b.disabled = true;
+            capStatus("Baixando a foto...", "#fde047");
+            try {
+              injectFile(inputId, await imageUrlToFile(url, `captura-${idx + 1}.jpg`));
+              capStatus(okMsg, "#86efac");
+            } catch (e) {
+              capStatus(`Não consegui usar essa foto (${(e && e.message) || "erro"}). Tente outra ou envie manualmente.`, "#fca5a5");
+            } finally { b.disabled = false; }
+          });
+          return b;
+        };
+        item.append(img, mk("⭐ Foto Principal", "productImg", "Foto principal definida — gere o Kit 6 Ângulos 3D."), mk("🔍 + Print (Specs)", "nxShotsInput", "Foto adicionada aos Prints do Anúncio."));
+        box.appendChild(item);
+      });
+      box.style.display = urls.length ? "grid" : "none";
+    }
+    function receive() {
+      const m = String(location.hash || "").match(/[#&]nexora_import=([^&]*)/);
+      if (!m) return;
+      let p;
+      try { p = JSON.parse(decodeURIComponent(m[1])); } catch { capStatus("Captura inválida — clique no favorito de novo.", "#fca5a5"); return; }
+      try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+      const urls = (Array.isArray(p.i) ? p.i : []).filter((u) => /^https:\/\//i.test(String(u))).slice(0, 8);
+      const name = cleanText(p.t, 60);
+      const visual = cleanText(p.d, 220);
+      if (name) setField("inlineProductName", name);
+      if (visual) setField("productDetailHint", visual);
+      window.NX_PRODUCT_SPECS = { specsSummary: cleanText(p.s, 480), restrictions: [] };
+      renderGallery(urls);
+      $("nxBmBox")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      capStatus(`Capturado: ${name || "produto"} • ${urls.length} foto(s). Escolha "⭐ Foto Principal" e, se quiser, "🔍 + Print (Specs)".`, "#86efac");
+      const chk = $("enableVideoVoiceover");
+      if (chk) chk.checked = true;
+      if (name) {
+        setTimeout(() => { try { window.NX_GENERATE_NARRATION && window.NX_GENERATE_NARRATION(); } catch {} }, 600);
+        setTimeout(() => { try { window.NX_GENERATE_SEO && window.NX_GENERATE_SEO(); } catch {} }, 1200);
+      }
+    }
+    window.addEventListener("hashchange", receive);
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(receive, 400));
+    else setTimeout(receive, 400);
+  })();
+
   function installFetchBridge() {
     const origFetch = window.fetch.bind(window);
     window.fetch = async function (input, init) {

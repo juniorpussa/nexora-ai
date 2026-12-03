@@ -1214,6 +1214,16 @@
             <div id="nxLinkStatus" class="nx-shots-status"></div>
           </div>
 
+          <!-- V55: CAPTURA 1-CLIQUE (Bookmarklet + galeria rápida) -->
+          <div class="nx-bm-box" id="nxBmBox">
+            <div class="nx-bm-row">
+              <a class="nx-bm-btn" id="nxBmLink" draggable="true" href="javascript:(function(){try{var q=function(sel){return Array.prototype.slice.call(document.querySelectorAll(sel))};var meta=function(p){var e=document.querySelector('meta[property='+String.fromCharCode(34)+p+String.fromCharCode(34)+']');return e?e.content:''};var t=(meta('og:title')||(document.querySelector('h1')||{}).innerText||document.title||'').trim();var d=(meta('og:description')||(document.querySelector('meta[name=description]')||{}).content||'').trim();var s=q('table tr,li,dl div').map(function(e){return(e.innerText||'').replace(/\s+/g,' ').trim()}).filter(function(x){return x.length>5&amp;&amp;x.length<120&amp;&amp;x.indexOf(':')>0}).slice(0,16).join('; ');var seen={},im=[];var add=function(u){if(!u||u.indexOf('http')!==0)return;if(/avt|avatar|emoji|logo|icon|sprite/i.test(u))return;var k=u.split('~')[0].split('?')[0];if(seen[k])return;seen[k]=1;im.push(u.replace(/~tplv-[^.?]*\.(webp|jpeg|jpg|png|image|avif)/i,'~tplv-origin-image.jpeg'))};add(meta('og:image'));q('img').forEach(function(i){var w=i.naturalWidth||i.width||0;if(w>=120||!w){add(i.currentSrc||i.src||i.getAttribute('data-src'))}});var p={t:t.slice(0,200),d:d.slice(0,600),s:s.slice(0,700),i:im.slice(0,8)};if(!p.i.length){alert('Nenhuma foto encontrada. Abra a pagina do produto no TikTok Shop e clique de novo.');return}window.open('https://nexora-ai-czd.pages.dev/#nexora_import='+encodeURIComponent(JSON.stringify(p)),'_blank')}catch(e){alert('NEXORA: '+e.message)}})();" onclick="alert('Arraste este botão para a barra de favoritos do navegador. Depois, abra o produto no TikTok Shop e clique no favorito.');return false;">🧲 Puxar do TikTok Shop</a>
+              <span class="nx-bm-hint">Arraste o botão para a barra de favoritos. No TikTok Shop, abra o produto e clique nele: título, descrição e até 8 fotos HD chegam aqui.</span>
+            </div>
+            <div id="nxCaptureGallery" class="nx-cap-gallery" style="display:none;"></div>
+            <div id="nxCaptureStatus" class="nx-shots-status"></div>
+          </div>
+
           <div class="row-top">
             <div class="upload-col">
               <label class="upload-area" for="productImg">
@@ -1324,6 +1334,15 @@
                 .nx-shots-status { margin-top:7px; font-size:11.5px; font-weight:700; color:#94a3b8; }
                 .nx-link-box { margin:0 0 12px; padding:11px 12px; background:linear-gradient(135deg, rgba(99,102,241,0.16), rgba(34,197,94,0.10)); border:1px solid rgba(129,140,248,0.5); border-radius:12px; display:flex; flex-direction:column; gap:7px; }
                 .nx-link-row { display:flex; gap:8px; flex-wrap:wrap; }
+                .nx-bm-box { margin:-4px 0 12px; padding:8px 11px; background:rgba(15,23,42,0.55); border:1px dashed rgba(148,163,184,0.4); border-radius:11px; display:flex; flex-direction:column; gap:7px; }
+                .nx-bm-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+                .nx-bm-btn { display:inline-block; cursor:grab; text-decoration:none; font-size:12px; font-weight:700; color:#fff; background:linear-gradient(135deg,#ec4899,#8b5cf6); padding:7px 12px; border-radius:999px; box-shadow:0 2px 10px rgba(139,92,246,0.35); user-select:none; }
+                .nx-bm-hint { font-size:10.5px; color:#94a3b8; flex:1 1 220px; line-height:1.35; }
+                .nx-cap-gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; }
+                .nx-cap-item { background:#0b1220; border:1px solid rgba(148,163,184,0.25); border-radius:9px; padding:5px; display:flex; flex-direction:column; gap:5px; }
+                .nx-cap-item img { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:6px; background:#111827; }
+                .nx-cap-item button { font-size:10px; padding:5px 4px; border-radius:6px; border:1px solid rgba(129,140,248,0.5); background:rgba(99,102,241,0.18); color:#e2e8f0; cursor:pointer; }
+                .nx-cap-item button:disabled { opacity:.5; cursor:wait; }
                 .nx-link-row input { flex:1 1 260px; min-width:0; box-sizing:border-box; font-size:12.5px; background:#0b1220; color:#e2e8f0; border:1px solid rgba(148,163,184,0.35); border-radius:9px; padding:9px 11px; }
                 .nx-link-row .btn-rand { flex:0 0 auto; }
                 .nx-seo-panel { margin-top:9px; background:rgba(15,23,42,0.6); border:1px solid rgba(99,102,241,0.35); border-radius:10px; padding:9px 10px; }

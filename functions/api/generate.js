@@ -1478,6 +1478,7 @@ const ACTION_CREDIT_COSTS = {
   analyze_product_screenshots: 0,
   generate_seo: 0,
   fetch_product_link: 0,
+  proxy_image: 0,
   submit_clip: 3,
   submit_music: 1,
   clone_voice: 3,
@@ -1497,6 +1498,7 @@ const ACTION_DESCRIPTIONS = {
   analyze_product_screenshots: "Extração automática de dados a partir dos prints do anúncio",
   generate_seo: "SEO completo (título, descrição e hashtags)",
   fetch_product_link: "Importação do produto por link",
+  proxy_image: "Proxy de imagem do anúncio (anti-CORS)",
   submit_clip: "Geração de clipe de vídeo cinematográfico",
   submit_music: "Geração de trilha sonora cinematográfica (Lyria 2)",
   clone_voice: "Clonagem de voz de referência",
@@ -1536,6 +1538,7 @@ const ACTION_ALIASES = {
   seo: "generate_seo",
   fetch_product_link: "fetch_product_link",
   import_link: "fetch_product_link",
+  proxy_image: "proxy_image",
   analisar_prints: "analyze_product_screenshots",
   product_screenshots: "analyze_product_screenshots",
   submit_clip: "submit_clip",
@@ -3050,6 +3053,25 @@ async function fetchProductLink(body, falKey, env = {}) {
   return { ok: true, blocked: false, finalUrl: page.finalUrl, pageTitle: title, productName, specsSummary, restrictions, macroDetail, visualDescription, images: candidates, imageUrl, imageDataUrl, model: model || "sem-visao", source };
 }
 
+// CDNs de imagem aceitas pelo proxy anti-CORS (TikTok e principais lojas) — evita virar proxy aberto
+const PROXY_IMAGE_HOSTS_RX = /(^|\.)(tiktokcdn(-us|-eu)?\.com|tiktokv\.(com|us)|ibyteimg\.com|byteimg\.com|ibytedtos\.com|byteoversea\.com|muscdn\.com|ttwstatic\.com|susercontent\.com|mlstatic\.com|media-amazon\.com|ssl-images-amazon\.com|alicdn\.com|aliexpress-media\.com|magazineluiza\.com\.br|shopee\.com\.br)$/i;
+
+async function proxyImage(body) {
+  let u;
+  try {
+    u = new URL(String(body.url || "").trim());
+  } catch (_) {
+    return { ok: false, status: 400, error: "URL de imagem inválida." };
+  }
+  if (u.protocol !== "https:" || isPrivateHost(u.hostname) || !PROXY_IMAGE_HOSTS_RX.test(u.hostname)) {
+    return { ok: false, status: 403, error: "Domínio de imagem não permitido pelo proxy." };
+  }
+  const referer = isTikTokHost(u.hostname) || /(tiktok|byte|muscdn|ttw)/i.test(u.hostname) ? "https://www.tiktok.com/" : `${u.origin}/`;
+  const dataUrl = await downloadImageAsDataUrl(u.toString(), referer);
+  if (!dataUrl) return { ok: false, status: 502, error: "Não consegui baixar essa imagem (a loja bloqueou ou o formato não é suportado)." };
+  return { ok: true, dataUrl };
+}
+
 async function analyzeProductScreenshots(body, falKey) {
   const images = extractImageInputList({ ...body, referenceImages: body.screenshots || body.referenceImages, imageUrls: body.imageUrls || body.image_urls })
     .slice(0, 3);
@@ -3516,6 +3538,12 @@ export async function onRequestPost(context) {
         engine: `fal-ai/any-llm/vision:${out.model}`,
         charged: 0,
       });
+    }
+
+    if (action === "proxy_image") {
+      const out = await proxyImage(body);
+      if (!out.ok) return jsonResponse({ error: out.error, code: "PROXY_IMAGE_FAILED" }, out.status || 502);
+      return jsonResponse({ status: "COMPLETED", charged: 0, dataUrl: out.dataUrl });
     }
 
     if (action === "fetch_product_link") {
