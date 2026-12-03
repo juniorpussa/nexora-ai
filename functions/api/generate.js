@@ -1189,7 +1189,7 @@ const CAMERA_MOVES_HUMAN = [
 ];
 
 const CLIP_NEG_BASE =
-  "white flash, overexposed frame, flash frame, cream drop in palm, white blob on hand, liquid in palm, dollop of cream, droplet on hand, static first frame, wet shine on hands, oily hands, glossy wet hands, lotion on hands, fictional skincare routine, abrupt zoom, exaggerated zoom, rubbing hands together, applying cream, applying lotion, applying serum, oil on hands, empty-hand skincare gesture, hidden dial, missing wheel, flattened buttons, static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, starburst, star flare, lens flare, sparkles, sparks, glitter, twinkling stars, light flares, fake light effects";
+  "bathrobe, spa robe, woman in robe, towel turban, cream drop on palm, white flash, overexposed frame, flash frame, cream drop in palm, white blob on hand, liquid in palm, dollop of cream, droplet on hand, static first frame, wet shine on hands, oily hands, glossy wet hands, lotion on hands, fictional skincare routine, abrupt zoom, exaggerated zoom, rubbing hands together, applying cream, applying lotion, applying serum, oil on hands, empty-hand skincare gesture, hidden dial, missing wheel, flattened buttons, static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, starburst, star flare, lens flare, sparkles, sparks, glitter, twinkling stars, light flares, fake light effects";
 const CLIP_NEG_PRODUCT =
   "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, floating extra parts, different product model, redesigned product";
 const CLIP_NEG_WATCH =
@@ -1289,7 +1289,7 @@ const SAFE_USE_SCENES = {
   ],
   beleza: [
     "the exact beauty product standing closed on a white marble vanity, nothing spilled or smeared, soft morning daylight, premium skincare commercial photography",
-    "the exact beauty product held by a hand in a white robe sleeve above a bright bathroom vanity, soft diffused daylight, premium beauty commercial photography",
+    "the exact beauty product held by a clean dry hand in a plain neutral cotton sleeve above a bright bathroom vanity, soft diffused daylight, premium beauty commercial photography",
   ],
   suplementos: [
     "the exact supplement container on a gym bench beside a shaker bottle and a scoop of powder, punchy athletic lighting, sports nutrition commercial photography",
@@ -1472,8 +1472,10 @@ function requestIdFromQueueUrl(url) {
   return m ? m[1] : "";
 }
 
+// v87_clean_now: reaproveitamento/cache de clipes DESATIVADO (nunca devolve clipe/cena antiga)
+const NX_DISABLE_CLIP_REUSE = true;
 async function fallbackMapGet(env, reqId) {
-  if (!reqId) return null;
+  if (!reqId || NX_DISABLE_CLIP_REUSE) return null;
   if (FALLBACK_MEMO.has(reqId)) return FALLBACK_MEMO.get(reqId);
   try {
     if (env?.NX_JOBS_KV) {
@@ -1491,7 +1493,7 @@ async function fallbackMapGet(env, reqId) {
 }
 
 async function fallbackMapSet(env, reqId, value) {
-  if (!reqId) return;
+  if (!reqId || NX_DISABLE_CLIP_REUSE) return;
   FALLBACK_MEMO.set(reqId, value);
   if (FALLBACK_MEMO.size > 2000) FALLBACK_MEMO.delete(FALLBACK_MEMO.keys().next().value);
   try {
@@ -2211,7 +2213,7 @@ const NICHE_DETAIL2 = {
 
 // Sub-cenário seco (acessórios sólidos de higiene/manicure/barba/cabelo): sem água, piscina nem frasco de creme
 SAFE_USE_SCENES.beleza_seco = [
-  "the exact accessory held by a hand in a white robe sleeve above a dry light-marble bathroom counter beside a softly blurred lit mirror, soft diffused daylight, premium beauty commercial photography",
+  "the exact accessory held by a clean dry hand in a plain neutral cotton sleeve above a dry light-marble bathroom counter beside a softly blurred lit mirror, soft diffused daylight, premium beauty commercial photography",
   "the exact accessory resting on a dry honed marble vanity with warm bulb light and a folded white towel beside it, premium beauty commercial photography",
 ];
 SAFE_PRODUCT_SETS.beleza_seco = "on a dry honed light marble bathroom counter beside a softly blurred lit mirror, soft morning daylight, premium product photography";

@@ -24906,7 +24906,7 @@ export const NICHE_FORBIDDEN_ENV = {
 
 export const NICHE_COHERENCE = {
   casa: { fixedGender: null, setting: "a bright modern kitchen with a clean counter", wardrobe: { female: "a casual cotton home top", male: "a casual cotton home t-shirt" } },
-  beleza: { fixedGender: "female", setting: "a modern light-marble bathroom counter or a lit vanity with an illuminated mirror", wardrobe: { female: "a white spa robe sleeve", male: "a white spa robe sleeve" } },
+  beleza: { fixedGender: "female", setting: "a modern light-marble bathroom counter or a lit vanity with an illuminated mirror", wardrobe: { female: "a plain neutral cotton sleeve", male: "a plain neutral cotton sleeve" } },
   perfumaria: { fixedGender: "female", setting: "an illuminated marble vanity", wardrobe: { female: "a silk blouse sleeve", male: "a silk blouse sleeve" } },
   moda: { fixedGender: null, setting: "a bright fitting room or boutique atelier", wardrobe: { female: "a chic casual knit sleeve", male: "a casual cotton sleeve" } },
   relogios: { fixedGender: "male", setting: "an architectural walnut bench in a refined studio", wardrobe: { female: "a crisp shirt cuff", male: "a crisp shirt cuff" } },
