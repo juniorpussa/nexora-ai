@@ -2380,7 +2380,7 @@
           ...base,
           key: `clip_${k + 1}`,
           role: iA === 0 ? "scene_reveal" : iA === 1 ? "scene_rear_profile" : "scene_middle",
-          isHuman: iB === N - 1,
+          isHuman: false, // v91: Cena final = Hero limpo do produto isolado (sem maos/pessoas/frascos)
           isMacro: iA % 4 === 2,
           sceneIndex: iA,
           sceneIndices: [iA],
@@ -7205,6 +7205,42 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
           if (!kfUrl || !wantsGpu || runSignal.aborted || deadlineReached) return;
 
+          // v91: AUDITORIA OBRIGATORIA do frame-base (Gemini 2.5 Flash) ANTES de qualquer GPU de video: nunca envia frame sujo
+          try {
+            pipeStates[i].status = "auditando frame-base...";
+            renderPipelineUI();
+            const kitAll = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
+            const frontalKit = kitAll.find((a) => a.key === "frontal") || null;
+            const refVision = frontalKit ? await prepareVisionImageForDescribe(frontalKit.dataUrl || frontalKit.url) : null;
+            window.__nxAuditCache = window.__nxAuditCache || new Map();
+            const auditUrl = async (u) => {
+              if (window.__nxAuditCache.has(u)) return window.__nxAuditCache.get(u);
+              let verdict = true; // auditoria indisponivel nao bloqueia
+              try {
+                const img = await prepareVisionImageForDescribe(u);
+                const ar = await callApi({ task: "audit_scene_frame", image: img, referenceImage: refVision || undefined }, 25000, runSignal);
+                if (ar && ar.ok && ar.clean === false) verdict = false;
+              } catch (e) { if (runSignal.aborted) throw e; }
+              window.__nxAuditCache.set(u, verdict);
+              return verdict;
+            };
+            let okFrame = await auditUrl(kfUrl);
+            if (!okFrame) {
+              const alts = [...(Array.isArray(act.kitKeys) ? act.kitKeys : []), "frontal"].map((k) => kitAll.find((a) => a.key === k)).filter(Boolean);
+              for (const alt of alts) {
+                let u = alt.dataUrl || alt.url;
+                if (u && typeof window.NX_V48_COMPRESS_REF === "function") { try { u = (await window.NX_V48_COMPRESS_REF(u)) || u; } catch {} }
+                if (u && u !== kfUrl && await auditUrl(u)) { kfUrl = u; keyframeUrls[i] = u; okFrame = true; break; }
+              }
+            }
+            if (!okFrame) {
+              cutErrors[i] = "Frame-base reprovado na auditoria (produto duplicado/frasco/creme/deformado) — GPU de video NAO acionada";
+              pipeStates[i].status = "⛔ frame reprovado (sem custo de GPU)";
+              renderPipelineUI();
+              return;
+            }
+          } catch (e) { if (runSignal.aborted) return; }
+
           try {
             await vidSem.acquire(runSignal);
             try {
@@ -7954,7 +7990,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     window.NX_KIT_V = 54;
     // Cache global do kit: reabrir o mesmo produto/foto leva 0 s (IndexedDB, 30 dias)
     // Limpeza única do cache antigo (v1 podia guardar ângulos feitos com outras fotos do anúncio / vários produtos)
-    try { if (localStorage.getItem("nx_kitcache_clean") !== "v90_single_clean_cuts") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v90_single_clean_cuts"); } } catch {}
+    try { if (localStorage.getItem("nx_kitcache_clean") !== "v91_strict_audit_zero_waste") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v91_strict_audit_zero_waste"); } } catch {}
     async function nxHashStr(s) {
       s = String(s || "");
       const src = s.length > 400000 ? s.slice(0, 200000) + s.slice(-200000) + s.length : s;
@@ -7963,7 +7999,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxKitDb() {
       return new Promise((res, rej) => {
-        const rq = indexedDB.open("nexora_kit_cache_v90_single_clean_cuts", 1);
+        const rq = indexedDB.open("nexora_kit_cache_v91_strict_audit_zero_waste", 1);
         rq.onupgradeneeded = () => rq.result.createObjectStore("kits");
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
@@ -8288,19 +8324,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const phase1Specs = [
           {
             slot: 1, key: "right_45", label: "2. Lado Direito (45°/90°)",
-            prompt: `Pure RIGHT side profile studio product photo (75 to 85 degrees to the right, clearly different from the front view) of the EXACT single item from the input image, rotated on its vertical axis so its right flank, side thickness and the projection of every protruding part, wheel, disc, dial and button face the camera and stay fully visible (object facing right, no mirrored text or numbers), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
+            prompt: `Pure RIGHT side profile studio product photo (camera rotated 90 degrees to the right around the product, strictly seen from the side, clearly different from the front view) of the EXACT single item from the input image, rotated on its vertical axis so its right flank, side thickness and the projection of every protruding part, wheel, disc, dial and button face the camera and stay fully visible (object facing right, no mirrored text or numbers), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
           },
           {
             slot: 2, key: "left_60", label: "3. Lado Esquerdo (60°/90°)",
-            prompt: `Pure LEFT side profile studio product photo (75 to 85 degrees to the left, the opposite flank of the right profile and clearly different from the front view) of the EXACT single item from the input image, rotated on its vertical axis so its left flank, side thickness and the projection of every protruding part, wheel, disc, dial and button face the camera and stay fully visible (object facing left, no mirrored text or numbers), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
+            prompt: `Pure LEFT side profile studio product photo (camera rotated 90 degrees to the left around the product, strictly seen from the side, the opposite flank of the right profile and clearly different from the front view) of the EXACT single item from the input image, rotated on its vertical axis so its left flank, side thickness and the projection of every protruding part, wheel, disc, dial and button face the camera and stay fully visible (object facing left, no mirrored text or numbers), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
           },
           {
             slot: 3, key: "top_down", label: "4. De Cima p/ Baixo (60°)",
-            prompt: `Strong high-angle (plongee) 45 to 60-degree top-down studio product photo looking down over the top of the EXACT single item from the input image, showing the top of the head/visor and every disc or wheel from above, clearly different from the front view, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands, all protruding parts visible.`
+            prompt: `Extreme high-angle top-down 75-degree studio product photo, camera far ABOVE the product (NEVER at the same camera height as the input image) looking down over the top of the EXACT single item from the input image, showing the top of the head/visor and every disc or wheel from above, clearly different from the front view, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands, all protruding parts visible.`
           },
           {
             slot: 4, key: "bottom_up", label: "5. De Baixo p/ Cima (45°)",
-            prompt: `Strong low-angle (contre-plongee) 45-degree upward studio product photo looking up from below at the base, underside and handle in ascending perspective of the EXACT single item from the input image, clearly different from the front view, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands.`
+            prompt: `Extreme low-angle 60-degree upward studio product photo, camera far BELOW the product (NEVER at the same camera height as the input image) looking up from below at the base, underside and handle in ascending perspective of the EXACT single item from the input image, clearly different from the front view, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands.`
           }
         ];
 
@@ -8348,7 +8384,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         const backSpec = {
           slot: 5, key: "back_180", label: "6. Giro 180° / Traseira 3/4",
-          prompt: `Rear back-three-quarter (150 to 180 degrees) studio product photo showing the back side and rear construction of the EXACT single item from the input image, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands.`
+          prompt: `Full REAR 180-degree studio product photo, camera directly behind the product, showing the back side and rear construction of the EXACT single item from the input image, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands.`
         };
         phase1Specs.push(backSpec);
         // V60: 3 BLOCOS (máx. 2 GPU por vez), todos partindo SOMENTE do Frontal Hero isolado: [2,3] → [4,5] → [6]
@@ -8369,6 +8405,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (angles3Status) angles3Status.textContent = "1/6 salvo (Frontal Hero)... " + blockLabels[0];
         const frontalVision = prepareVisionImageForDescribe(transparent916DataUrl);
         let nxFidelityReplaced = false;
+        const NX_GEOM_KEEP = "The input image is the mandatory geometry reference: keep the exact number of points/teeth of every star wheel or disc (never turn it into a smooth round wheel), the exact transparent guard and upright orientation; only the CAMERA moves around the product.";
         const angleTask = (sp) => async () => {
             let r = null;
             const tc = new AbortController();
@@ -8376,7 +8413,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (sig) sig.addEventListener("abort", onAb, { once: true });
             const hard = setTimeout(() => tc.abort(), 66000); // 30 s + 1 retry de 30 s; nunca aborta cedo para cair em resultado errado
             // única fonte de verdade: whiteStudioBase916 = Frontal Hero já isolado (1 unidade, sem embalagem)
-            try { r = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, tc.signal, 0, 30000); }
+            try { r = await generateAngleCutout(whiteStudioBase916, `${sp.prompt} ${NX_GEOM_KEEP}`, sp.slot, tc.signal, 0, 30000); }
             catch (e) { if (sig && sig.aborted) throw e; r = null; }
             finally { clearTimeout(hard); if (sig) sig.removeEventListener("abort", onAb); }
             // v90: auditoria count_products (Gemini 2.5 Flash) — >1 unidade ou creme/frasco na mao => regenera 1x antes de gastar GPU de video
@@ -8393,6 +8430,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               try { r2 = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0, 30000); } catch (e) { if (sig && sig.aborted) throw e; }
               r = (r2 && (r2.dataUrl || r2.pngUrl) && !(await auditBad(r2))) ? r2 : { pngUrl: transparent916DataUrl, dataUrl: transparent916DataUrl, studioUrl: whiteStudioBase916, replaced: true, reason: "audit" };
               if (r.replaced) nxFidelityReplaced = true;
+            }
+            // v91 verifyDistinctAngle: pose repetida do Frontal OU geometria distorcida => regenera (ate 2x) com camera mais extrema; senao usa o Frontal (nunca exibe/cobra angulo repetido)
+            if (r && (r.dataUrl || r.pngUrl) && !r.replaced) {
+              const distinctBad = async (rr) => {
+                try {
+                  const [va, vb] = await Promise.all([frontalVision, prepareVisionImageForDescribe(rr.dataUrl || rr.pngUrl)]);
+                  const dr = await callApi({ task: "verify_distinct_angle", referenceImage: va, candidateImage: vb }, 22000, sig);
+                  return Boolean(dr && dr.ok && (dr.is_duplicate_pose === true || dr.geometry_faithful === false));
+                } catch (e) { if (e && e.message === "ABORTED_RUN") throw e; return false; }
+              };
+              let tries = 0;
+              while (r && !r.replaced && await distinctBad(r)) {
+                if (tries >= 2) { r = { pngUrl: transparent916DataUrl, dataUrl: transparent916DataUrl, studioUrl: whiteStudioBase916, replaced: true, reason: "pose repetida/geometria" }; nxFidelityReplaced = true; break; }
+                tries++;
+                setAngleSlotState(sp.slot, `Ângulo repetido/distorcido — regenerando (${tries}/2)...`, false);
+                let rn = null;
+                try { rn = await generateAngleCutout(whiteStudioBase916, `${sp.prompt} ${NX_GEOM_KEEP} EXTREME CAMERA ROTATION (attempt ${tries + 1}): the new view MUST look completely different from the input view; push the camera angle even further.`, sp.slot, sig, 0, 30000); } catch (e) { if (sig && sig.aborted) throw e; }
+                if (rn && (rn.dataUrl || rn.pngUrl)) r = rn;
+              }
             }
             if (r && (r.dataUrl || r.pngUrl)) {
               // verifyAngleFidelity (Gemini 2.5 Flash): compara com o Frontal; infiel → substitui pelo Frontal aprovado (nunca entra imagem defeituosa no vídeo)

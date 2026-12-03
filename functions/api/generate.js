@@ -1553,6 +1553,8 @@ const ACTION_CREDIT_COSTS = {
   pick_single_unit_photo: 0,
   verify_angle_fidelity: 0,
   count_products: 0,
+  audit_scene_frame: 0,
+  verify_distinct_angle: 0,
   triage_product_photos: 0,
   submit_clip: 3,
   submit_music: 1,
@@ -1577,6 +1579,8 @@ const ACTION_DESCRIPTIONS = {
   pick_single_unit_photo: "Escolha da foto com UMA única unidade do produto",
   verify_angle_fidelity: "Verificação de fidelidade de ângulo 3D",
   count_products: "Auditoria: contagem de produtos e creme na mão",
+  audit_scene_frame: "Auditoria do frame-base da cena",
+  verify_distinct_angle: "Verificação de ângulo distinto",
   triage_product_photos: "Triagem das fotos + preenchimento dos campos em 1 chamada",
   submit_clip: "Geração de clipe de vídeo cinematográfico",
   submit_music: "Geração de trilha sonora cinematográfica (Lyria 2)",
@@ -1621,6 +1625,8 @@ const ACTION_ALIASES = {
   pick_single_unit_photo: "pick_single_unit_photo",
   verify_angle_fidelity: "verify_angle_fidelity",
   count_products: "count_products",
+  audit_scene_frame: "audit_scene_frame",
+  verify_distinct_angle: "verify_distinct_angle",
   triage_product_photos: "triage_product_photos",
   triage_photos: "triage_product_photos",
   check_single_unit: "pick_single_unit_photo",
@@ -2253,7 +2259,7 @@ const SCENE_TWO_PROFILES =
   "Throughout the shot the real product keeps turning smoothly and continuously, showing its right profile (Angle 2) and its left profile (Angle 3) in turn, never static.";
 
 const SCENE_MOTION_ZOOM =
-  "The product keeps rotating gently and continuously while the camera applies a smooth, controlled cinematic push-in of only 10% to 20% (1.0x to 1.2x), never an abrupt or exaggerated zoom, keeping the full product crisp and well-framed, never overly cropped.";
+  "The product keeps rotating gently and continuously while the camera applies a smooth, controlled cinematic push-in of only about 8% (1.0x to 1.08x), never an abrupt or exaggerated zoom, keeping the full product crisp and well-framed, never overly cropped.";
 
 // Ângulo do Kit usado por cada cena intermediária (mesma ordem de sceneMiddlePool)
 const MID_SCENE_KITS = [["top_down"], ["bottom_up"], ["back_180"], ["frontal"], ["frontal"], ["right_45", "frontal"], ["frontal"], ["bottom_up"]];
@@ -2273,16 +2279,16 @@ function sceneMiddlePool(copy, nicheKey) {
 
 // Coreografia UNIVERSAL cíclica (10s/4, 15s/6, 20s/8, 30s/12 cenas): Direita rotacional → Esquerda rotacional → Baixo p/ Cima → Cima p/ Baixo
 function sceneCycleText(c, copy) {
-  const SOFT = "smooth, controlled cinematic push-in (10% to 20% zoom only)";
+  const SOFT = "ultra-slow smooth push-in (about 8% zoom only)";
   if (c === 0) return `A ${SOFT} while the product rotates gently to the right profile (right flank toward the camera), keeping 100% of the silhouette and every part visible, using the right-side and front reference images.`;
   if (c === 1) return `A ${SOFT} while the camera drifts smoothly around to the rear three-quarter view (150 to 180 degrees, anchored on the rear reference image), revealing the back of the product and its opposite flank; the whole silhouette stays in frame and every protruding part remains visible, never closing into a thin edge-on view.`;
-  if (c === 2) return `Smooth macro camera move from top to bottom starting from the strong top-down view (45 to 60 degrees, anchored on the top-down reference image) with a subtle push-in (10% to 20% only), highlighting details, relief, discs, gears and finish: ${copy.detail}; the whole silhouette stays in frame.`;
-  return "Smooth gentle pure side-profile presentation (75 to 85 degrees, anchored on the right and left side profile reference images), the product held cleanly in dry hands, the whole silhouette in frame and every protruding disc, wheel and part visible.";
+  if (c === 2) return `Smooth macro camera move from top to bottom starting from the strong top-down view (45 to 60 degrees, anchored on the top-down reference image) with a subtle push-in (8% only), highlighting details, relief, discs, gears and finish: ${copy.detail}; the whole silhouette stays in frame.`;
+  return "Smooth gentle pure side-profile presentation (75 to 85 degrees, anchored on the right and left side profile reference images), the whole silhouette in frame and every protruding disc, wheel and part visible.";
 }
 const CYCLE_KITS = [["frontal", "right_45"], ["back_180"], ["top_down", "frontal"], ["right_45", "left_60"]];
 const CYCLE_ROLES = ["reveal", "rear_profile", "detail", "middle"];
 
-function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
+function buildSceneBlueprint(totalSec, nicheKey, personaGender, useHands = false) {
   const copy = NICHE_SCENE_COPY[nicheKey] || NICHE_SCENE_COPY.universal;
   const total = sceneCountForDuration(totalSec);
   const persona = resolvePersonaCoherence(nicheKey, personaGender);
@@ -2292,7 +2298,9 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
     if (i === total - 1) {
       role = "final_use";
       kit = ["right_45", "left_60"];
-      text = `${sceneCycleText(3, copy)} It settles into a clean presentation: ${copy.use}. Single product cleanly held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the hand gently presents the product and turns it slightly while the camera performs a smooth progressive zoom-in, then it settles into a clean, authoritative closing Hero Lock frame. ${PRODUCT_PRESENTATION_LOCK} ${ACTION_LOCK_NO_CREAM} ${CLEAN_DRY_HANDS_LOCK} ${persona.clause}`;
+      text = useHands
+        ? `${sceneCycleText(3, copy)} It settles into a clean presentation: ${copy.use}. Single product cleanly held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the hand gently presents the product and turns it slightly while the camera performs a smooth progressive zoom-in, then it settles into a clean, authoritative closing Hero Lock frame. ${PRODUCT_PRESENTATION_LOCK} ${ACTION_LOCK_NO_CREAM} ${CLEAN_DRY_HANDS_LOCK} ${persona.clause}`
+        : `${sceneCycleText(3, copy)} Final Hero shot: ONLY the single product alone on a 100% clean, empty, softly lit surface — no hands, no people, no bottles, no drops, no food, no props; slow smooth tilt-down reveal that settles into a clean, authoritative closing Hero Lock frame. ${PRODUCT_PRESENTATION_LOCK} ${NO_HANDS_CLAUSE} ${STRICT_SINGLE_ITEM_RULE}`;
     } else {
       const c = i % 4;
       role = i < 3 ? CYCLE_ROLES[i] : "middle";
@@ -2330,6 +2338,8 @@ const PRODUCT_PRESENTATION_LOCK =
 
 const CLEAN_DRY_HANDS_LOCK =
   "CLEAN DRY HANDS ONLY: completely dry, bare, clean skin on both hands and palms, zero cream, zero white drop, zero lotion, zero liquid, zero substance on the palm or fingers. Hands hold only the solid product cleanly. CLEAN BARE DRY HANDS ONLY: both hands and palms are 100% dry, bare skin, completely empty except for holding the single product. Strictly NO white cream drop, NO lotion, NO small bottle, NO liquid on hands.";
+const GEOMETRY_MOTION_LOCK =
+  "CAMERA MOTION: ultra-slow smooth 8% push-in or a 15-degree gentle orbit only; keep the exact product silhouette, the exact number of teeth/points of every star wheel or disc, the exact transparent guard, upright orientation (never upside down), zero morphing, zero invented parts.";
 const STRICT_SINGLE_ITEM_RULE =
   "STRICT SINGLE-ITEM RULE: Exactly ONE (1) single product unit in the entire frame. The background countertop/surface behind and around the product MUST be 100% empty and clean — strictly ZERO duplicate products lying down, ZERO extra items, ZERO reflections/copies, ZERO boxes.";
 const ACTION_LOCK_NO_CREAM =
@@ -2403,7 +2413,8 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
     .slice(0, 2);
   let sceneMode = false;
   if (sceneTotalSec > 0 && idxList.length) {
-    const bp = buildSceneBlueprint(sceneTotalSec, safeNicheKey(body), body?.personaGender || body?.voiceGender);
+    const useHands = body?.useRealHands === true;
+    const bp = buildSceneBlueprint(sceneTotalSec, safeNicheKey(body), body?.personaGender || body?.voiceGender, useHands);
     const scs = idxList.map((i) => bp[Math.min(bp.length - 1, i)]).filter(Boolean);
     if (scs.length) {
       sceneMode = true;
@@ -2417,7 +2428,8 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       }
       if (ctx.isWatch) parts.push(PRODUCT_GEOMETRY_LOCK, WATCH_GEOMETRY_DETAIL_LOCK);
       parts.push(SCENE_STRUCTURAL_LOCK, STRUCTURAL_INTEGRITY_LOCK, STRICT_SINGLE_ITEM_RULE, buildEnvironmentLock(safeNicheKey(body)));
-      if (idxList.length && scs[scs.length - 1] && scs[scs.length - 1].role === "final_use") parts.push(CLEAN_DRY_HANDS_LOCK);
+      if (useHands && scs[scs.length - 1] && scs[scs.length - 1].role === "final_use") parts.push(CLEAN_DRY_HANDS_LOCK);
+      parts.push(GEOMETRY_MOTION_LOCK);
     }
   }
 
@@ -2443,6 +2455,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
   if (ctx.debrand) negative = `${negative}, ${CLIP_NEG_DEBRAND}`;
   if (sceneMode) {
     const nk = safeNicheKey(body);
+    if (body?.useRealHands !== true) negative = `${negative}, hands, fingers, person, kitchen sink, faucet, raw meat, steak, food, white bottle, small bottle, cream drop, upside down product, morphed star wheel`;
     negative = `${negative}, ${NICHE_FORBIDDEN_ENV[nk] || NICHE_FORBIDDEN_ENV.universal}${NICHE_ROOM_LOCK[nk] ? ", kitchen, food, meat, steak, fruit, dining table, cooking, sofa, living room" : ""}`;
   }
   const customNeg = String(body?.negativePrompt || "").trim();
@@ -3492,6 +3505,51 @@ async function countProducts(body, falKey) {
   return { ok: false, error: "visão indisponível" };
 }
 
+// Auditoria do frame-base de cena (Gemini 2.5 Flash) ANTES de qualquer modelo de video
+async function auditSceneFrame(body, falKey) {
+  const img = normalizeSingleImage(body?.image, "image/jpeg");
+  const ref = normalizeSingleImage(body?.referenceImage, "image/jpeg");
+  if (!img) return { ok: false, error: "envie image" };
+  const prompt =
+    (ref ? "Image 0 is the reference product. Image 1 is the frame to audit. " : "Audit this frame. ") +
+    "Answer ONLY with JSON: {\"has_cream_or_drop\": true/false (cream, lotion, white drop or liquid anywhere on a hand or surface), \"has_bottle_or_prop\": true/false (any bottle, tube, jar or extra object that is not the product), \"has_food_or_meat\": true/false, \"product_count\": integer (units of the main product, including copies lying down or reflected as separate objects), \"shape_altered\": true/false" +
+    (ref ? " (true if the product geometry differs from Image 0: missing/changed wheel, disc, star points, guard or upside-down)" : " (true if the product looks deformed or upside down)") + "}";
+  for (const model of LLM_MODELS) {
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: ref ? [ref, img] : [img], prompt, temperature: 0, max_tokens: 160 }, 25000);
+    const txt = r.ok ? extractTextOutput(r.data) : "";
+    const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) continue;
+    try {
+      const p = JSON.parse(m[0]);
+      const t = (v) => v === true || String(v).toLowerCase() === "true";
+      const out = { has_cream_or_drop: t(p.has_cream_or_drop), has_bottle_or_prop: t(p.has_bottle_or_prop), has_food_or_meat: t(p.has_food_or_meat), product_count: Math.floor(Number(p.product_count)) || 0, shape_altered: t(p.shape_altered) };
+      out.clean = !out.has_cream_or_drop && !out.has_bottle_or_prop && !out.has_food_or_meat && out.product_count === 1 && !out.shape_altered;
+      return { ok: true, ...out, model };
+    } catch (_) {}
+  }
+  return { ok: false, error: "visão indisponível" };
+}
+
+// O novo angulo e a mesma pose do Frontal (ou a geometria foi distorcida)?
+async function verifyDistinctAngle(body, falKey) {
+  const ref = normalizeSingleImage(body?.referenceImage, "image/jpeg");
+  const cand = normalizeSingleImage(body?.candidateImage, "image/jpeg");
+  if (!ref || !cand) return { ok: false, error: "envie referenceImage e candidateImage" };
+  const prompt = "Are these two images showing the same camera angle/pose, or is the product geometry/star-wheel distorted? Return JSON: { \"is_duplicate_pose\": boolean, \"geometry_faithful\": boolean }";
+  for (const model of LLM_MODELS) {
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: [ref, cand], prompt, temperature: 0, max_tokens: 100 }, 25000);
+    const txt = r.ok ? extractTextOutput(r.data) : "";
+    const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) continue;
+    try {
+      const p = JSON.parse(m[0]);
+      const t = (v) => v === true || String(v).toLowerCase() === "true";
+      return { ok: true, is_duplicate_pose: t(p.is_duplicate_pose), geometry_faithful: p.geometry_faithful === undefined ? true : t(p.geometry_faithful), model };
+    } catch (_) {}
+  }
+  return { ok: false, error: "visão indisponível" };
+}
+
 // CDNs de imagem aceitas pelo proxy anti-CORS (TikTok e principais lojas) — evita virar proxy aberto
 const PROXY_IMAGE_HOSTS_RX = /(^|\.)(tiktokcdn(-us|-eu)?\.com|ttcdn(-us|-eu)?\.com|tiktokv\.(com|us)|ibytedtos\.com|byteoversea\.com|ttwstatic\.com|muscdn\.com|byteimg\.com|ibyteimg\.com|shopee\.(com|com\.br|com\.mx|sg|co\.id|ph|vn|co\.th|tw)|shopeemobile\.com|susercontent\.com|mlstatic\.com|mercadolibre\.com(\.[a-z]{2})?|mercadolivre\.com\.br|media-amazon\.com|ssl-images-amazon\.com|alicdn\.com|aliexpress\.(com|us)|aliexpress-media\.com|magazineluiza\.com\.br)$/i;
 
@@ -3984,6 +4042,16 @@ export async function onRequestPost(context) {
     if (action === "triage_product_photos") {
       const out = await triageProductPhotos(body, falKey);
       if (!out.ok) return jsonResponse({ error: out.error, code: "TRIAGE_FAILED" }, 502);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
+    if (action === "audit_scene_frame") {
+      const out = await auditSceneFrame(body, falKey);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
+    if (action === "verify_distinct_angle") {
+      const out = await verifyDistinctAngle(body, falKey);
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
 
