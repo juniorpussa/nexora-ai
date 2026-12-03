@@ -2972,7 +2972,7 @@ async function fetchViaJina(url) {
   }
 }
 
-async function fetchViaScraperApi(url, apiKey) {
+async function fetchViaScraperApi(url, apiKey, diag = []) {
   if (!apiKey) return null;
   const tiktok = isTikTokHost(new URL(url).hostname);
   // TikTok exige proxies residenciais "ultra_premium" (que já inclui premium); demais lojas usam render padrão
@@ -2980,14 +2980,15 @@ async function fetchViaScraperApi(url, apiKey) {
   for (const flags of attempts) {
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 55000);
+      const timer = setTimeout(() => ctrl.abort(), 40000);
       try {
         const r = await fetch(`https://api.scraperapi.com?api_key=${encodeURIComponent(apiKey)}&url=${encodeURIComponent(url)}${flags}&country_code=br`, { signal: ctrl.signal });
-        if (!r.ok) continue;
+        if (!r.ok) { diag.push({ stage: "scraperapi", flags, ok: false, status: r.status }); continue; }
         const html = (await r.text()).slice(0, 2_000_000);
         const d = extractFromHtml(html, url);
-        if (looksBlockedPage(r.status, html) && !enoughProductData(d)) continue;
-        if (enoughProductData(d)) return d;
+        if (looksBlockedPage(r.status, html) && !enoughProductData(d)) { diag.push({ stage: "scraperapi", flags, ok: false, note: "página bloqueada/sem dados" }); continue; }
+        if (enoughProductData(d)) { diag.push({ stage: "scraperapi", flags, ok: true }); return d; }
+        diag.push({ stage: "scraperapi", flags, ok: false, note: "sem título/fotos no HTML" });
       } finally {
         clearTimeout(timer);
       }
@@ -3065,7 +3066,37 @@ function extractTikTokProductId(urlStr, html = "") {
   const h = String(html || "").match(/"product_?[iI]d"\s*:\s*"?(\d{12,})/);
   return h ? h[1] : "";
 }
-async function fetchViaApify(url, env, productId = "") {
+// O link curto do TikTok Shop termina em https://www.tiktok.com/login?redirect_url=<produto codificado várias vezes>.
+// Esse redirect carrega o product_id e o og_info (título + foto principal do cartão do produto): dá para ler sem login.
+function unwrapTikTokLogin(urlStr) {
+  try {
+    const u = new URL(urlStr);
+    if (!isTikTokHost(u.hostname) || !/^\/login/i.test(u.pathname)) return null;
+    let target = String(u.searchParams.get("redirect_url") || "");
+    for (let i = 0; i < 4 && target && !/^https?:\/\//i.test(target); i++) {
+      try { target = decodeURIComponent(target); } catch (_) { break; }
+    }
+    if (!/^https?:\/\//i.test(target)) return null;
+    const t = new URL(target);
+    const productId = extractTikTokProductId(target) || String(t.searchParams.get("product_id") || "");
+    let og = String(t.searchParams.get("og_info") || "");
+    for (let i = 0; i < 4 && og && !/^\s*\{/.test(og); i++) {
+      try { og = decodeURIComponent(og); } catch (_) { break; }
+    }
+    let title = "", image = "";
+    try {
+      const j = JSON.parse(og);
+      title = String(j.title || "").replace(/\+/g, " ").trim();
+      image = String(j.image || "").trim();
+      for (let i = 0; i < 3 && image && !/^https?:\/\//i.test(image); i++) { try { image = decodeURIComponent(image); } catch (_) { break; } }
+    } catch (_) {}
+    if (!productId && !title) return null;
+    return { productId, title, image: /^https:\/\//i.test(image) ? image : "", target };
+  } catch (_) {
+    return null;
+  }
+}
+async function fetchViaApify(url, env, productId = "", diag = []) {
   const token = apifyToken(env);
   if (!token) return null;
   const actor = String(env.APIFY_ACTOR || "clockworks~tiktok-shop-scraper").replace(/\//g, "~");
@@ -3079,9 +3110,14 @@ async function fetchViaApify(url, env, productId = "") {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ startUrls: [{ url }], productUrls: [url], urls: [url], ...(productId ? { productId, productIds: [productId] } : {}), maxItems: 1, resultsPerPage: 1, proxyConfiguration: { useApifyProxy: true, apifyProxyGroups: ["RESIDENTIAL"], apifyProxyCountry: "BR" } }),
       });
-      if (!r.ok) return null;
+      if (!r.ok) {
+        const et = (await r.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ");
+        diag.push({ stage: "apify", ok: false, status: r.status, error: et });
+        return null;
+      }
       const items = await r.json().catch(() => null);
       const d = extractFromApifyItems(items, url);
+      diag.push({ stage: "apify", ok: enoughProductData(d), items: Array.isArray(items) ? items.length : 0 });
       return enoughProductData(d) ? d : null;
     } finally {
       clearTimeout(timer);
@@ -3106,13 +3142,22 @@ async function fetchProductLink(body, falKey, env = {}) {
   let data = null;
   let source = "direto";
   let productId = "";
+  let loginSeed = null;
+  const diag = [];
   try {
     // a) segue o redirect do link curto (vt.tiktok.com) com UA mobile até a URL canônica e pega o product_id
     const page = await fetchFollowing(startUrl);
     finalUrl = canonicalProductUrl(page.finalUrl);
     const html = new TextDecoder("utf-8", { fatal: false }).decode(page.bytes);
     productId = extractTikTokProductId(page.finalUrl, html);
-    data = extractFromHtml(html, page.finalUrl);
+    const un = unwrapTikTokLogin(page.finalUrl);
+    if (un) {
+      loginSeed = un;
+      productId = un.productId || productId;
+      finalUrl = un.productId ? `https://www.tiktok.com/view/product/${un.productId}` : canonicalProductUrl(un.target);
+      diag.push({ stage: "redirect", note: "link curto → tela de login; product_id e og_info extraídos", productId: !!un.productId, hasTitle: !!un.title, hasImage: !!un.image });
+    }
+    data = loginSeed ? null : extractFromHtml(html, page.finalUrl);
     if (html.length < 500 || !enoughProductData(data) || (looksBlockedPage(page.status, html) && !enoughProductData(data))) data = null;
   } catch (_) {
     data = null;
@@ -3125,21 +3170,30 @@ async function fetchProductLink(body, falKey, env = {}) {
   const scrapeUrl = onTikTok && productId && !/\/(view\/)?product\/\d+/i.test(new URL(finalUrl).pathname) ? `https://www.tiktok.com/view/product/${productId}` : finalUrl;
 
   // b) cascata com renderização completa: 1º Apify (proxy residencial BR) → 2º ScraperAPI render+premium BR → 3º Jina Reader
+  diag.push({ stage: "config", apifyConfigured: !!apifyToken(env), scraperApiConfigured: !!scraperKey(env) });
   if (!data && safeFinal && onTikTok && apifyToken(env)) {
-    const ap = await fetchViaApify(scrapeUrl, env, productId);
+    const ap = await fetchViaApify(scrapeUrl, env, productId, diag);
     if (enoughProductData(ap)) { data = ap; source = "apify"; }
   }
   if (!data && safeFinal && scraperKey(env)) {
-    const sc = await fetchViaScraperApi(scrapeUrl, scraperKey(env));
+    const sc = await fetchViaScraperApi(scrapeUrl, scraperKey(env), diag);
     if (enoughProductData(sc)) { data = sc; source = "scraperapi"; }
   }
   if (!data && safeFinal) {
     const j = await fetchViaJina(scrapeUrl);
+    diag.push({ stage: "jina", ok: enoughProductData(j) });
     if (enoughProductData(j)) { data = j; source = "jina"; }
+  }
+  // 4) Sem scraper pago: usa título + foto principal do próprio link compartilhado (og_info do redirect de login)
+  if (!data && loginSeed && loginSeed.image && loginSeed.title) {
+    data = { title: loginSeed.title, description: "", props: "", images: [loginSeed.image] };
+    source = "link-compartilhado";
+  } else if (data && loginSeed && loginSeed.image && !data.images.includes(loginSeed.image)) {
+    data.images.push(loginSeed.image);
   }
 
   if (!data) {
-    return { ok: true, blocked: true, message: "O TikTok bloqueou a leitura automática desse link (verificação anti-robô) e as alternativas gratuitas não trouxeram dados. Use o upload de Foto + Prints logo abaixo — funciona igual." };
+    return { ok: true, blocked: true, diagnostics: diag, message: "O TikTok bloqueou a leitura automática desse link (verificação anti-robô) e as alternativas gratuitas não trouxeram dados. Use o upload de Foto + Prints logo abaixo — funciona igual." };
   }
   const { title, description, props, images } = data;
   const page = { finalUrl };
@@ -3188,7 +3242,7 @@ async function fetchProductLink(body, falKey, env = {}) {
   if (!imageDataUrl) {
     return { ok: true, blocked: true, message: "Achei o produto, mas o servidor da loja não liberou o download das fotos. Use o upload de Foto + Prints logo abaixo." };
   }
-  return { ok: true, blocked: false, finalUrl: page.finalUrl, pageTitle: title, productName, specsSummary, restrictions, macroDetail, visualDescription, images: candidates, imageUrl, imageDataUrl, model: model || "sem-visao", source };
+  return { ok: true, blocked: false, diagnostics: diag, finalUrl: page.finalUrl, pageTitle: title, productName, specsSummary, restrictions, macroDetail, visualDescription, images: candidates, imageUrl, imageDataUrl, model: model || "sem-visao", source };
 }
 
 // Gemini Vision: diz quais fotos mostram APENAS UMA unidade do produto (e quais são kits com várias unidades/cores)
