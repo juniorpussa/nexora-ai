@@ -2526,10 +2526,9 @@ chrome.action.onClicked.addListener(function (tab) {
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   };
 
+  // aba normal (com barra de favoritos e extensões visíveis) — nunca popup pequeno
   function openCentered(url) {
-    const w = 1000, h = 800;
-    const left = Math.max(0, Math.round((screen.width - w) / 2)), top = Math.max(0, Math.round((screen.height - h) / 2));
-    try { return window.open(url, "nxTikTokProduto", `popup=yes,width=${w},height=${h},left=${left},top=${top}`); } catch { return null; }
+    try { return window.open(url, "_blank"); } catch { return null; }
   }
 
   window.NX_TIKTOK_GUIDE = function (url) {
@@ -2541,16 +2540,13 @@ chrome.action.onClicked.addListener(function (tab) {
     m.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:16px;";
     m.innerHTML =
       '<div style="max-width:470px;width:100%;background:#0f172a;border:1px solid #ec4899;border-radius:14px;padding:18px;color:#e2e8f0;font-size:13px;line-height:1.5;box-shadow:0 20px 60px rgba(0,0,0,.6);">' +
-      '<div style="font-size:15px;font-weight:700;color:#fbcfe8;margin-bottom:6px;">🔐 O TikTok Shop pediu verificação de sessão</div>' +
-      '<div style="margin-bottom:10px;">O servidor não consegue ler esta página sozinho. Faça 1 clique no navegador de verdade:</div>' +
-      '<ol style="margin:0 0 12px 18px;padding:0;">' +
-      "<li>" + (popup ? "A janela do produto já abriu no meio da tela." : "Clique em <b>Abrir o produto</b> abaixo (o navegador bloqueou o popup).") + "</li>" +
-      "<li>Nessa janela, clique no favorito <b>🧲 Puxar do TikTok Shop</b> (ou no ícone da extensão 1-Clique).</li>" +
-      "<li>A NEXORA abre sozinha com foto, textos e o Kit 3D já em preparação.</li></ol>" +
+      '<div style="font-size:15px;font-weight:700;color:#fbcfe8;margin-bottom:8px;">🧲 Falta só 1 clique</div>' +
+      '<div style="margin-bottom:6px;"><b>1.</b> Clique no botão <b>🧲 Puxar do TikTok Shop</b> na barra superior da aba que abriu (ou instale nossa Extensão 1-Clique Chrome).</div>' +
+      '<div style="margin-bottom:12px;"><b>2.</b> Pronto! O vídeo começa a ser montado automaticamente aqui.</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
-      '<button type="button" id="nxTkOpen" style="padding:8px 12px;border-radius:8px;border:0;background:#ec4899;color:#fff;font-weight:600;cursor:pointer;">Abrir o produto</button>' +
+      '<button type="button" id="nxTkOpen" style="padding:8px 12px;border-radius:8px;border:0;background:#ec4899;color:#fff;font-weight:600;cursor:pointer;">Abrir a aba do produto</button>' +
       '<button type="button" id="nxTkClose" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:transparent;color:#cbd5e1;cursor:pointer;">Fechar</button></div>' +
-      '<div style="margin-top:10px;font-size:11px;"><a href="#" id="nxTkExt" style="color:#7dd3fc;text-decoration:underline;">Baixar Extensão 1-Clique Chrome (.zip)</a> — para quem importa todo dia e não usa a barra de favoritos.</div></div>';
+      '<div style="margin-top:10px;font-size:11px;"><a href="#" id="nxTkExt" style="color:#7dd3fc;text-decoration:underline;">Baixar Extensão 1-Clique Chrome</a></div></div>';
     document.body.appendChild(m);
     $("nxTkOpen").onclick = () => { if (!openCentered(url)) window.open(url, "_blank"); };
     $("nxTkClose").onclick = () => m.remove();
