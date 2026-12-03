@@ -1645,7 +1645,7 @@ function expandPtBrUnitsForSpeech(rawText) {
     .replace(/(\d+(?:[.,]\d+)?)\s*ml\b/gi, (_, n) => `${n} ${n === "1" ? "mililitro" : "mililitros"}`)
     .replace(/(\d+(?:[.,]\d+)?)\s*mah\b/gi, (_, n) => `${n} miliampères hora`)
     .replace(/(\d+(?:[.,]\d+)?)\s*g(?=\s|[.,;!?)]|$)/gi, (_, n) => `${n} ${n === "1" ? "grama" : "gramas"}`)
-    .replace(/(\d+(?:[.,]\d+)?)\s*L(?=\s|[.,;!?)]|$)/g, (_, n) => `${n} ${n === "1" ? "litro" : "litros"}`)
+    .replace(/(\d+(?:[.,]\d+)?)\s*l(?=\s|[.,;!?)]|$)/gi, (_, n) => `${n} ${n === "1" ? "litro" : "litros"}`)
     .replace(/(\d+)\s*c[aá]ps(?:ulas)?\.?\b/gi, (_, n) => `${n} ${n === "1" ? "cápsula" : "cápsulas"}`)
     .replace(/(\d+)\s*comp(?:rimidos)?\.?\b/gi, (_, n) => `${n} ${n === "1" ? "comprimido" : "comprimidos"}`)
     .replace(/(\d+)\s*un(?:id(?:ades)?)?\.?\b/gi, (_, n) => `${n} ${n === "1" ? "unidade" : "unidades"}`)
