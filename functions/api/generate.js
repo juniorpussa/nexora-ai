@@ -886,7 +886,7 @@ const WATCH_DEBRAND_CLAUSE =
 // Kit 6 Ângulos (nano-banana-2.1/edit): remove SOMENTE texto/logotipo de marca; geometria, cores e texturas idênticas
 // Unidade única & cor única: nunca misturar variações de cor nem unidades duplicadas no mesmo ângulo
 const SINGLE_UNIT_CLAUSE =
-  "If the reference shows multiple units or several color variations side by side (for example a kit in black, pink and white), render ONLY ONE single unit: the darkest, sharpest and most prominent color variant (for example the black one), centered alone in the frame. Remove every duplicate unit and every other color variant; never blend colors and never show two units.";
+  "If the reference shows multiple units or several color variations side by side (for example a kit in black, pink and white), render ONLY ONE single unit: the darkest, sharpest and most prominent color variant (for example the black one), centered alone in the frame. Remove every duplicate unit and every other color variant; never blend colors and never show two units. Never render any box, outer packaging, blister, cardboard sleeve or price tag: show only the bare product.";
 
 const ANGLE_BRAND_REMOVAL_CLAUSE =
   "Remove only the brand name text and logo from the product surface, dial or label; keep 100% of the geometry, colors and textures identical to the reference, with every other detail untouched.";
@@ -1541,6 +1541,7 @@ const ACTION_CREDIT_COSTS = {
   fetch_product_link: 0,
   proxy_image: 0,
   pick_single_unit_photo: 0,
+  triage_product_photos: 0,
   submit_clip: 3,
   submit_music: 1,
   clone_voice: 3,
@@ -1562,6 +1563,7 @@ const ACTION_DESCRIPTIONS = {
   fetch_product_link: "Importação do produto por link",
   proxy_image: "Proxy de imagem do anúncio (anti-CORS)",
   pick_single_unit_photo: "Escolha da foto com UMA única unidade do produto",
+  triage_product_photos: "Triagem das fotos + preenchimento dos campos em 1 chamada",
   submit_clip: "Geração de clipe de vídeo cinematográfico",
   submit_music: "Geração de trilha sonora cinematográfica (Lyria 2)",
   clone_voice: "Clonagem de voz de referência",
@@ -1603,6 +1605,8 @@ const ACTION_ALIASES = {
   import_link: "fetch_product_link",
   proxy_image: "proxy_image",
   pick_single_unit_photo: "pick_single_unit_photo",
+  triage_product_photos: "triage_product_photos",
+  triage_photos: "triage_product_photos",
   check_single_unit: "pick_single_unit_photo",
   analisar_prints: "analyze_product_screenshots",
   product_screenshots: "analyze_product_screenshots",
@@ -3162,7 +3166,7 @@ async function pickSingleUnitPhoto(body, falKey) {
   const prompt =
     `Você recebeu ${imgs.length} foto(s) do MESMO produto, numeradas de 0 a ${imgs.length - 1} na ordem enviada. ` +
     "Para CADA foto, diga se ela mostra EXATAMENTE UMA única unidade do produto (single) ou se mostra 2 ou mais unidades, variações de cor lado a lado, kit, combo ou colagem (multi). " +
-    "Fotos com o produto sozinho, inteiro e nítido, mesmo com fundo branco, são single só se houver UM produto; se aparecerem 2 ou mais produtos (ex.: um preto, um rosa e um branco juntos), é multi. " +
+    "Fotos com o produto sozinho, inteiro e nítido, mesmo com fundo branco, são single só se houver UM produto, SEM caixa, embalagem, blister ou cartela ao lado; se aparecerem 2 ou mais produtos (ex.: um preto, um rosa e um branco juntos) OU o produto junto da caixa/embalagem, é multi. " +
     'Responda APENAS com JSON válido: {"single":[índices],"multi":[índices],"best":índice da melhor foto single (produto inteiro, único, nítido, sem texto promocional grande) ou -1}.';
   for (const model of LLM_MODELS) {
     const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 300 }, 40000);
@@ -3180,6 +3184,48 @@ async function pickSingleUnitPhoto(body, falKey) {
     } catch (_) {}
   }
   return { ok: false, singleUnitIndexes: [], multiUnitIndexes: [], bestIndex: -1, error: "visão indisponível" };
+}
+
+// UMA chamada Gemini 2.5 Flash: escolhe a foto limpa (produto sozinho), os prints de specs e já devolve nome + macro + descrição visual
+async function triageProductPhotos(body, falKey) {
+  const mime = typeof body?.mimeType === "string" && body.mimeType.startsWith("image/") ? body.mimeType : "image/jpeg";
+  const imgs = (Array.isArray(body?.images) ? body.images : [])
+    .map((x) => normalizeSingleImage(x, mime))
+    .filter(Boolean)
+    .slice(0, 8);
+  if (!imgs.length) return { ok: false, error: "sem imagens" };
+  const hint = stripDemonstratives(sanitizeTrademarks(String(body.productHint || "").slice(0, 120), "pt").text);
+  const prompt =
+    `Você recebeu ${imgs.length} foto(s) de um anúncio do MESMO produto, numeradas de 0 a ${imgs.length - 1} na ordem enviada. ` +
+    (hint ? `Dica do vendedor: "${hint}". ` : "") +
+    "Tarefas: (1) clean_product_index = índice da foto que mostra SOMENTE O PRODUTO SOZINHO, UMA única unidade, SEM caixa/embalagem, SEM texto sobreposto e SEM várias cores/unidades juntas (se nenhuma for perfeita, a mais próxima disso). " +
+    "(2) print_indices = até 3 índices (diferentes do clean_product_index) de fotos com texto, tabelas de especificações ou detalhes técnicos. " +
+    "(3) product_name = nome comercial curto (2 a 6 palavras) em português, sem marcas registradas, sem preço, sem emojis. " +
+    "(4) macro_detail = 60 a 140 caracteres com os melhores detalhes FÍSICOS reais para macro 100mm (partes, texturas, acabamentos). " +
+    "(5) visual_description = 80 a 220 caracteres só com características físicas visíveis (formato, cor única, materiais, partes), sem texto de venda e sem marcas. " +
+    "Tudo em português do Brasil, frases completas. Responda APENAS com JSON válido, sem markdown, exatamente neste formato: " +
+    '{"clean_product_index": 0, "print_indices": [1, 2], "product_name": "...", "macro_detail": "...", "visual_description": "..."}';
+  let lastErr = "";
+  for (const model of LLM_MODELS) {
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 900 }, 45000);
+    const txt = r.ok ? extractTextOutput(r.data) : "";
+    const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) { lastErr = "resposta sem JSON"; continue; }
+    let p;
+    try { p = JSON.parse(m[0]); } catch (_) { lastErr = "JSON inválido"; continue; }
+    const idx = (n) => { n = Math.floor(Number(n)); return Number.isFinite(n) && n >= 0 && n < imgs.length ? n : -1; };
+    const clean = idx(p.clean_product_index);
+    const prints = (Array.isArray(p.print_indices) ? p.print_indices : []).map(idx).filter((n, i, a) => n >= 0 && n !== clean && a.indexOf(n) === i).slice(0, 3);
+    const scrub = (v, max) => cutAtBoundary(sanitizeTrademarks(String(v || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ""), "pt").text, max);
+    const productName = cutAtBoundary(stripDemonstratives(scrub(p.product_name, 60)), 52);
+    let macroDetail = cutAtBoundary(scrub(p.macro_detail, 160), 140);
+    let visualDescription = cutAtBoundary(scrub(p.visual_description, 240), 220);
+    if (looksEnglish(macroDetail) || macroDetail.length < 8) macroDetail = "";
+    if (looksEnglish(visualDescription) || visualDescription.length < 12) visualDescription = "";
+    if (clean < 0 && !productName) { lastErr = "triagem vazia"; continue; }
+    return { ok: true, model, cleanProductIndex: clean, printIndices: prints, productName, macroDetail, visualDescription };
+  }
+  return { ok: false, error: lastErr || "visão indisponível" };
 }
 
 // CDNs de imagem aceitas pelo proxy anti-CORS (TikTok e principais lojas) — evita virar proxy aberto
@@ -3669,6 +3715,12 @@ export async function onRequestPost(context) {
       });
     }
 
+    if (action === "triage_product_photos") {
+      const out = await triageProductPhotos(body, falKey);
+      if (!out.ok) return jsonResponse({ error: out.error, code: "TRIAGE_FAILED" }, 502);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
     if (action === "pick_single_unit_photo") {
       const out = await pickSingleUnitPhoto(body, falKey);
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
@@ -4133,12 +4185,14 @@ export async function onRequestPost(context) {
       if (isEditChainModel && resolvedImageList.length > 0) {
         // v48/v49: Nano Banana 2.1 Edit → Flux-3 Edit → Nano Banana Edit
         // Bloqueio por content checker → pula direto p/ fal-ai/nano-banana/edit com prompt seguro
-        const chain = SCENE_EDIT_CHAIN.slice(SCENE_EDIT_CHAIN.indexOf(usedEndpoint));
+        // Ângulos 3D: só 2 modelos rápidos (NB2.1 em 1K → nano-banana legado); o Flux-3 2K era o gargalo de 40-60 s
+        const chainAll = action === "generate_angle" ? [SCENE_MODEL_NB21_EDIT, SCENE_MODEL_NB_EDIT_LEGACY] : SCENE_EDIT_CHAIN;
+        const chain = chainAll.slice(Math.max(0, chainAll.indexOf(usedEndpoint)));
         const tried = [];
         for (const ep of chain) {
           let payload;
           if (ep === SCENE_MODEL_NB21_EDIT) {
-            payload = { prompt: finalScenePrompt, image_urls: resolvedImageList, aspect_ratio: "9:16", num_images: 1, output_format: outFmt, resolution: "2K", limit_generations: true };
+            payload = { prompt: finalScenePrompt, image_urls: resolvedImageList, aspect_ratio: "9:16", num_images: 1, output_format: outFmt, resolution: action === "generate_angle" ? "1K" : "2K", limit_generations: true };
           } else if (ep === SCENE_MODEL_FLUX3_EDIT) {
             payload = { prompt: finalScenePrompt, image_urls: resolvedImageList, aspect_ratio: "9:16", resolution: "2k", output_format: outFmt === "png" ? "png" : "jpeg", enable_prompt_expansion: false };
           } else {

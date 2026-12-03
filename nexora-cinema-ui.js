@@ -1980,14 +1980,42 @@
         return null;
       } catch { return null; }
     }
+    // Trava de valor: depois que a IA grava nome/macro/descrição, NENHUM outro código (reset do upload, troca de nicho,
+    // refreshVisualFields...) consegue apagar ou sobrescrever por 2 min — só o usuário (evento confiável) destrava.
+    const NX_FIELD_IDS = ["inlineProductName", "productDetailHint", "macroTarget"];
+    const nxValDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    let nxBypass = false;
+    function lockField(el) {
+      if (!el || el.__nxLocked) return;
+      Object.defineProperty(el, "value", {
+        configurable: true,
+        get() { return nxValDesc.get.call(this); },
+        set(v) { if (!nxBypass && (this.__nxLockUntil || 0) > Date.now()) return; nxValDesc.set.call(this, v); },
+      });
+      el.__nxLocked = true;
+    }
     function forceSetField(id, val) {
       const el = $(id);
       if (!el || !val) return false;
-      el.value = val;
+      lockField(el);
+      nxBypass = true;
+      try { nxValDesc.set.call(el, val); } finally { nxBypass = false; }
+      el.__nxLockUntil = Date.now() + 120000;
       el.dataset.nxAuto = "1";
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
       return true;
+    }
+    window.NX_UNLOCK_FIELDS = () => NX_FIELD_IDS.forEach((id) => { const el = $(id); if (el) el.__nxLockUntil = 0; });
+    document.addEventListener("input", (e) => { if (e.isTrusted && e.target && NX_FIELD_IDS.includes(e.target.id)) e.target.__nxLockUntil = 0; }, true);
+    document.addEventListener("change", (e) => { if (e.isTrusted && e.target && e.target.id === "productImg") window.NX_UNLOCK_FIELDS(); }, true);
+    document.addEventListener("click", (e) => { if (e.isTrusted && e.target && e.target.closest && e.target.closest(".nx-vault-card")) window.NX_UNLOCK_FIELDS(); }, true);
+    // Triagem em 1 chamada (Gemini 2.5 Flash): foto limpa + prints + nome + macro + descrição visual
+    async function triagePhotos(files) {
+      const images = [];
+      for (const f of files) images.push(await compactDataUrl(f, 900));
+      const nm = $("inlineProductName");
+      return postJson({ task: "triage_product_photos", action: "triage_product_photos", images, productHint: nm ? String(nm.value || "").slice(0, 80) : "" });
     }
     const isBlankOrGeneric = (id) => { const el = $(id); const v = el ? String(el.value || "").trim() : ""; return !v || v.length < 12 || (el && el.dataset.nxAuto === "1"); };
     // Piloto automático: extrai dados dos prints e GRAVA em .value (nome, descrição visual e detalhe p/ super macro 100mm)
@@ -2134,20 +2162,40 @@
       if (!cand.length) { capStatus("Não consegui baixar as fotos capturadas — escolha manualmente em \"Trocar foto escolhida pela IA\".", "#fbbf24"); return; }
       cand.sort((x, y) => y.a.clean - x.a.clean);
       let best = cand[0];
-      // Gemini 2.5 Flash: só entram como foto principal as que mostram UMA única unidade do produto
+      // UMA chamada Gemini 2.5 Flash: foto limpa (produto sozinho) + prints de specs + nome/macro/descrição visual
+      let triage = null, triagePrints = [];
       try {
-        capStatus("IA escolhendo a foto com 1 única unidade do produto...", "#fde047");
-        const pick = await pickSingleUnit(cand.map((c) => c.file));
-        if (pick && pick.ok) {
-          const singles = (pick.singleUnitIndexes || []).map((i) => cand[i]).filter(Boolean);
-          if (singles.length) {
-            singles.sort((x, y) => y.a.clean - x.a.clean);
-            best = (pick.bestIndex >= 0 && cand[pick.bestIndex] && singles.includes(cand[pick.bestIndex]) && cand[pick.bestIndex].a.clean > singles[0].a.clean - 12) ? cand[pick.bestIndex] : singles[0];
-          } else {
-            window.NX_FORCE_ISOLATE = true; // todas as fotos são kits: o Ângulo 1 será isolado em 1 unidade
-          }
+        capStatus("IA analisando todas as fotos de uma vez (foto limpa, prints e campos)...", "#fde047");
+        const t = await triagePhotos(cand.map((c) => c.file));
+        if (t && t.ok) {
+          triage = t;
+          const c = cand[t.cleanProductIndex];
+          if (c) best = c;
+          triagePrints = (t.printIndices || []).map((i) => cand[i]).filter((x) => x && x !== best);
+          // grava .value IMEDIATAMENTE nos ids reais (e trava contra reset/troca de nicho)
+          forceSetField("inlineProductName", t.productName);
+          forceSetField("productDetailHint", t.visualDescription);
+          forceSetField("macroTarget", t.macroDetail);
+          if (t.productName) window.NX_CAPTURE_NAME = t.productName;
+          window.NX_TRIAGE_DONE = true; // o kit 3D não repete o describe; só confirma 1 unidade/sem caixa antes do Frontal
+          // o Ângulo 1 sempre confirma 1 unidade (check multi) — a triagem já escolheu a mais limpa
         }
       } catch {}
+      if (!triage) {
+        // plano B: checagem antiga de unidade única
+        try {
+          const pick = await pickSingleUnit(cand.map((c) => c.file));
+          if (pick && pick.ok) {
+            const singles = (pick.singleUnitIndexes || []).map((i) => cand[i]).filter(Boolean);
+            if (singles.length) {
+              singles.sort((x, y) => y.a.clean - x.a.clean);
+              best = (pick.bestIndex >= 0 && cand[pick.bestIndex] && singles.includes(cand[pick.bestIndex]) && cand[pick.bestIndex].a.clean > singles[0].a.clean - 12) ? cand[pick.bestIndex] : singles[0];
+            } else {
+              window.NX_FORCE_ISOLATE = true;
+            }
+          }
+        } catch {}
+      }
       const badge = (el, text, color) => {
         if (!el) return;
         const d = document.createElement("div");
@@ -2157,13 +2205,16 @@
       };
       items.forEach((el, i) => { el.style.outline = i === best.idx ? "2px solid #22c55e" : ""; });
       badge(items[best.idx], "✓ Principal (mais limpa)", "#86efac");
-      const others = cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 3);
+      const others = triage
+        ? (triagePrints.length ? triagePrints : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 2)).slice(0, 3)
+        : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 3);
       try { injectFile("productImg", best.file); } catch { return; }
       if (others.length) {
         others.forEach((o) => badge(items[o.idx], "📋 Print de specs", "#fde047"));
         setTimeout(() => { try { injectFiles("nxShotsInput", others.map((o) => o.file)); } catch {} }, 700);
       }
-      autopilotFillFields(best.file, others.map((o) => o.file));
+      if (!triage) autopilotFillFields(best.file, others.map((o) => o.file));
+      else { try { window.NX_GENERATE_SEO && setTimeout(() => window.NX_GENERATE_SEO(), 800); } catch {} }
       try { window.__NEXORA_APPLY_NICHE__ && window.__NEXORA_APPLY_NICHE__(); } catch {}
       capStatus(`Piloto automático: foto nº ${best.idx + 1} escolhida, ${others.length} print(s) de especificações enviados e Kit 6 Ângulos 3D em preparação...`, "#86efac");
       // espera o PNG/foto ficar pronto e dispara o Kit 6 Ângulos 3D (remoção de fundo + cor única + 6 ângulos)
