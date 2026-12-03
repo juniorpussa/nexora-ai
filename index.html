@@ -2358,7 +2358,7 @@
 
     // V53: cada clipe de 6s rende 2 cenas (0,0–2,5s e 3,0–5,5s) → metade dos clipes: 2 / 3 / 4 / 6
     function getUniqueGpuClipsForDuration(sec) {
-      return getCutCountForDuration(sec) / 2;
+      return getCutCountForDuration(sec); // v90: 1 clipe EXCLUSIVO por cena (4/6/8/12), nunca reutiliza clipe
     }
 
     function buildCinematographyPlan(m, targetSec) {
@@ -2370,33 +2370,24 @@
       const tpl = getActTemplates(m, profile);
       const base = tpl.base[0] || {};
       const N = getCutCountForDuration(targetSec);
-      const midKits = [["top_down"], ["bottom_up"], ["back_180"], ["frontal"], ["frontal"], ["right_45", "frontal"], ["frontal"], ["bottom_up"]];
-      const kitOf = (i) => {
-        if (i === 0) return ["frontal", "right_45"];
-        if (i === 1) return ["back_180"];
-        if (i === 2) return ["top_down", "frontal"];
-        if (i === N - 1) return ["right_45", "left_60"];
-        return midKits[(i - 3) % midKits.length];
-      };
+      const cycleKits = [["frontal", "right_45"], ["back_180"], ["top_down", "frontal"], ["right_45", "left_60"]];
+      const kitOf = (i) => (i === N - 1 ? ["right_45", "left_60"] : cycleKits[i % 4]);
       const labelOf = (i) => (i === 0 ? "Frente + Perfil Direito" : i === 1 ? "Perfil Esquerdo" : i === 2 ? "Detalhe Controlado" : i === N - 1 ? "Uso Real + Fechamento" : `Ângulo Extra ${i - 2}`);
-      const pairs = [[0, 2], [1, N - 1]];
-      for (let i = 3; i < N - 1; i += 2) pairs.push([i, i + 1]);
+      const pairs = Array.from({ length: N }, (_, i) => [i, i]); // v90: 1 clipe por cena (4 cenas = 4 clipes distintos)
       return pairs.map(([iA, iB], k) => {
-        const kitKeys = iA === 1
-          ? ["back_180"]
-          : [...new Set([...kitOf(iA), ...kitOf(iB)])];
+        const kitKeys = kitOf(iA);
         return {
           ...base,
           key: `clip_${k + 1}`,
           role: iA === 0 ? "scene_reveal" : iA === 1 ? "scene_rear_profile" : "scene_middle",
           isHuman: iB === N - 1,
-          isMacro: iA === 2 || iB === 2,
+          isMacro: iA % 4 === 2,
           sceneIndex: iA,
-          sceneIndices: [iA, iB],
+          sceneIndices: [iA],
           sceneTotal: N,
           kitKeys,
           kitExclusive: true,
-          shortLabel: `Clipe ${k + 1}/${pairs.length} • Cenas ${iA + 1}+${iB + 1} • ${labelOf(iA)} / ${labelOf(iB)}`
+          shortLabel: `Clipe ${k + 1}/${pairs.length} • Cena ${iA + 1} • ${labelOf(iA)}`
         };
       });
     }
@@ -7248,7 +7239,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneIndices: act.sceneIndices,
                     sceneKitKeys: act.kitKeys,
                     sceneKitExclusive: act.kitExclusive === true,
-                    sceneTotal: act.sceneTotal || totalUnique * 2,
+                    sceneTotal: act.sceneTotal || totalUnique,
                     sceneTotalSeconds: targetSec,
                     totalDuration: targetSec,
                     duration: chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "4" : "5"),
@@ -7963,7 +7954,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     window.NX_KIT_V = 54;
     // Cache global do kit: reabrir o mesmo produto/foto leva 0 s (IndexedDB, 30 dias)
     // Limpeza única do cache antigo (v1 podia guardar ângulos feitos com outras fotos do anúncio / vários produtos)
-    try { if (localStorage.getItem("nx_kitcache_clean") !== "v88_nocream_angles") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v88_nocream_angles"); } } catch {}
+    try { if (localStorage.getItem("nx_kitcache_clean") !== "v90_single_clean_cuts") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v90_single_clean_cuts"); } } catch {}
     async function nxHashStr(s) {
       s = String(s || "");
       const src = s.length > 400000 ? s.slice(0, 200000) + s.slice(-200000) + s.length : s;
@@ -7972,7 +7963,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxKitDb() {
       return new Promise((res, rej) => {
-        const rq = indexedDB.open("nexora_kit_cache_v88_nocream_angles", 1);
+        const rq = indexedDB.open("nexora_kit_cache_v90_single_clean_cuts", 1);
         rq.onupgradeneeded = () => rq.result.createObjectStore("kits");
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
@@ -8388,9 +8379,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             try { r = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, tc.signal, 0, 30000); }
             catch (e) { if (sig && sig.aborted) throw e; r = null; }
             finally { clearTimeout(hard); if (sig) sig.removeEventListener("abort", onAb); }
+            // v90: auditoria count_products (Gemini 2.5 Flash) — >1 unidade ou creme/frasco na mao => regenera 1x antes de gastar GPU de video
+            const auditBad = async (rr) => {
+              try {
+                const img = await prepareVisionImageForDescribe(rr.dataUrl || rr.pngUrl);
+                const cr = await callApi({ task: "count_products", image: img }, 22000, sig);
+                return Boolean(cr && cr.ok && (Number(cr.product_count) > 1 || cr.has_cream_or_bottle === true));
+              } catch (e) { if (e && e.message === "ABORTED_RUN") throw e; return false; }
+            };
+            if (r && (r.dataUrl || r.pngUrl) && await auditBad(r)) {
+              setAngleSlotState(sp.slot, "Auditoria: regenerando (produto duplicado/creme)...", false);
+              let r2 = null;
+              try { r2 = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0, 30000); } catch (e) { if (sig && sig.aborted) throw e; }
+              r = (r2 && (r2.dataUrl || r2.pngUrl) && !(await auditBad(r2))) ? r2 : { pngUrl: transparent916DataUrl, dataUrl: transparent916DataUrl, studioUrl: whiteStudioBase916, replaced: true, reason: "audit" };
+              if (r.replaced) nxFidelityReplaced = true;
+            }
             if (r && (r.dataUrl || r.pngUrl)) {
               // verifyAngleFidelity (Gemini 2.5 Flash): compara com o Frontal; infiel → substitui pelo Frontal aprovado (nunca entra imagem defeituosa no vídeo)
               try {
+                if (r.replaced) throw new Error("SKIP_VERIFY");
                 setAngleSlotState(sp.slot, "Verificando fidelidade...", false);
                 const [va, vb] = await Promise.all([frontalVision, prepareVisionImageForDescribe(r.dataUrl || r.pngUrl)]);
                 const vr = await callApi({ task: "verify_angle_fidelity", referenceImage: va, candidateImage: vb, angleLabel: sp.label }, 22000, sig);
@@ -14770,12 +14777,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     if (vids.every((v) => v.act && Number.isInteger(v.act.sceneIndex))) {
       const ordered = vids.slice();
       const sceneDirs = Array.from({ length: ordered.length * 2 + 1 }, () => (Math.random() < 0.5 ? -1 : 1));
-      // cada clipe de 6s → 2 cenas distintas (0,0–2,5s e 3,0–5,5s), recolocadas na ordem real das cenas (1..N)
+      // v90: 1 clipe EXCLUSIVO por cena; corte seco em 2,5s/5,0s/7,5s...; ss=0.25 aplicado na leitura (fullStart)
       const entries = [];
       ordered.forEach((v) => {
-        const idx = Array.isArray(v.act.sceneIndices) ? v.act.sceneIndices : [v.act.sceneIndex, v.act.sceneIndex + 1];
-        entries.push({ v, scene: idx[0], a: 0.0, b: 2.5 / 6 });
-        entries.push({ v, scene: idx[1], a: 3.0 / 6, b: 5.5 / 6 });
+        const idx = Array.isArray(v.act.sceneIndices) && v.act.sceneIndices.length ? v.act.sceneIndices : [v.act.sceneIndex];
+        entries.push({ v, scene: idx[0], a: 0.0, b: 0.54 });
       });
       entries.sort((x, y) => x.scene - y.scene);
       const sceneOut = [];

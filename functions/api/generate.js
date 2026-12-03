@@ -1189,7 +1189,7 @@ const CAMERA_MOVES_HUMAN = [
 ];
 
 const CLIP_NEG_BASE =
-  "bathrobe, spa robe, woman in robe, towel turban, cream drop on palm, white flash, overexposed frame, flash frame, cream drop in palm, white blob on hand, liquid in palm, dollop of cream, droplet on hand, static first frame, wet shine on hands, oily hands, glossy wet hands, lotion on hands, fictional skincare routine, abrupt zoom, exaggerated zoom, rubbing hands together, applying cream, applying lotion, applying serum, oil on hands, empty-hand skincare gesture, hidden dial, missing wheel, flattened buttons, static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, starburst, star flare, lens flare, sparkles, sparks, glitter, twinkling stars, light flares, fake light effects";
+  "duplicate product, second product lying on the counter, extra copy of the product in the background, small bottle in hand, bathrobe, spa robe, woman in robe, towel turban, cream drop on palm, white flash, overexposed frame, flash frame, cream drop in palm, white blob on hand, liquid in palm, dollop of cream, droplet on hand, static first frame, wet shine on hands, oily hands, glossy wet hands, lotion on hands, fictional skincare routine, abrupt zoom, exaggerated zoom, rubbing hands together, applying cream, applying lotion, applying serum, oil on hands, empty-hand skincare gesture, hidden dial, missing wheel, flattened buttons, static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, starburst, star flare, lens flare, sparkles, sparks, glitter, twinkling stars, light flares, fake light effects";
 const CLIP_NEG_PRODUCT =
   "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, floating extra parts, different product model, redesigned product";
 const CLIP_NEG_WATCH =
@@ -1552,6 +1552,7 @@ const ACTION_CREDIT_COSTS = {
   proxy_image: 0,
   pick_single_unit_photo: 0,
   verify_angle_fidelity: 0,
+  count_products: 0,
   triage_product_photos: 0,
   submit_clip: 3,
   submit_music: 1,
@@ -1575,6 +1576,7 @@ const ACTION_DESCRIPTIONS = {
   proxy_image: "Proxy de imagem do anúncio (anti-CORS)",
   pick_single_unit_photo: "Escolha da foto com UMA única unidade do produto",
   verify_angle_fidelity: "Verificação de fidelidade de ângulo 3D",
+  count_products: "Auditoria: contagem de produtos e creme na mão",
   triage_product_photos: "Triagem das fotos + preenchimento dos campos em 1 chamada",
   submit_clip: "Geração de clipe de vídeo cinematográfico",
   submit_music: "Geração de trilha sonora cinematográfica (Lyria 2)",
@@ -1618,6 +1620,7 @@ const ACTION_ALIASES = {
   proxy_image: "proxy_image",
   pick_single_unit_photo: "pick_single_unit_photo",
   verify_angle_fidelity: "verify_angle_fidelity",
+  count_products: "count_products",
   triage_product_photos: "triage_product_photos",
   triage_photos: "triage_product_photos",
   check_single_unit: "pick_single_unit_photo",
@@ -2326,7 +2329,9 @@ const PRODUCT_PRESENTATION_LOCK =
   "PRODUCT PRESENTATION ONLY LOCK: Focus 100% on presenting the product clearly. Clean, completely dry matte hands — strictly NO cream, NO lotion, NO oil, NO wet shine, NO rubbing. Hands only hold or showcase the product naturally and steadily.";
 
 const CLEAN_DRY_HANDS_LOCK =
-  "CLEAN DRY HANDS ONLY: completely dry, bare, clean skin on both hands and palms, zero cream, zero white drop, zero lotion, zero liquid, zero substance on the palm or fingers. Hands hold only the solid product cleanly.";
+  "CLEAN DRY HANDS ONLY: completely dry, bare, clean skin on both hands and palms, zero cream, zero white drop, zero lotion, zero liquid, zero substance on the palm or fingers. Hands hold only the solid product cleanly. CLEAN BARE DRY HANDS ONLY: both hands and palms are 100% dry, bare skin, completely empty except for holding the single product. Strictly NO white cream drop, NO lotion, NO small bottle, NO liquid on hands.";
+const STRICT_SINGLE_ITEM_RULE =
+  "STRICT SINGLE-ITEM RULE: Exactly ONE (1) single product unit in the entire frame. The background countertop/surface behind and around the product MUST be 100% empty and clean — strictly ZERO duplicate products lying down, ZERO extra items, ZERO reflections/copies, ZERO boxes.";
 const ACTION_LOCK_NO_CREAM =
   "ACTION LOCK: Start the shot IMMEDIATELY with hands cleanly holding or demonstrating the solid physical product in proper ergonomic grip — NEVER rub hands together, NEVER apply cream, lotion, serum, or oil, and NEVER show empty-hand skincare gestures.";
 
@@ -2406,12 +2411,13 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       const subject = `${productName}${productDesc ? ` (${productDesc})` : ""}`;
       parts.push(buildAngleLegend(body));
       if (scs.length === 1) {
-        parts.push(`Premium vertical commercial video of ${subject}. ${scs[0].text}`);
+        parts.push(`Premium vertical commercial video of ${subject}, a single continuous take with NO cut inside the shot. ${scs[0].text}`);
       } else {
         parts.push(`Premium vertical commercial video of ${subject} with two distinct shots in one continuous take. From 0.0s to 2.5s: ${scs[0].text} At 3.0s a hard cut (0.05s) takes us to the next shot, lasting until 5.5s: ${scs[1].text} ${SCENE_HARD_CUT}`);
       }
       if (ctx.isWatch) parts.push(PRODUCT_GEOMETRY_LOCK, WATCH_GEOMETRY_DETAIL_LOCK);
-      parts.push(SCENE_STRUCTURAL_LOCK, STRUCTURAL_INTEGRITY_LOCK, buildEnvironmentLock(safeNicheKey(body)));
+      parts.push(SCENE_STRUCTURAL_LOCK, STRUCTURAL_INTEGRITY_LOCK, STRICT_SINGLE_ITEM_RULE, buildEnvironmentLock(safeNicheKey(body)));
+      if (idxList.length && scs[scs.length - 1] && scs[scs.length - 1].role === "final_use") parts.push(CLEAN_DRY_HANDS_LOCK);
     }
   }
 
@@ -3464,6 +3470,28 @@ async function verifyAngleFidelity(body, falKey) {
   return { ok: false, error: "visão indisponível" };
 }
 
+// Auditoria Gemini 2.5 Flash: conta unidades do produto e detecta creme/liquido/frasco na mao ANTES de gastar GPU de video
+async function countProducts(body, falKey) {
+  const img = normalizeSingleImage(body?.image || body?.candidateImage, "image/jpeg");
+  if (!img) return { ok: false, error: "envie image" };
+  const prompt =
+    "Count how many separate units of the main product appear in this image (including copies lying down, in the background, or reflections shown as a separate object). " +
+    "Also say whether any hand in the image has cream, lotion, a white drop, liquid, or a small bottle/tube on or in it. " +
+    'Answer ONLY with JSON: {"product_count": integer, "has_cream_or_bottle": true or false}';
+  for (const model of LLM_MODELS) {
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: [img], prompt, temperature: 0, max_tokens: 120 }, 25000);
+    const txt = r.ok ? extractTextOutput(r.data) : "";
+    const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) continue;
+    try {
+      const p = JSON.parse(m[0]);
+      const n = Math.max(0, Math.floor(Number(p.product_count)) || 0);
+      return { ok: true, product_count: n, has_cream_or_bottle: p.has_cream_or_bottle === true || String(p.has_cream_or_bottle).toLowerCase() === "true", model };
+    } catch (_) {}
+  }
+  return { ok: false, error: "visão indisponível" };
+}
+
 // CDNs de imagem aceitas pelo proxy anti-CORS (TikTok e principais lojas) — evita virar proxy aberto
 const PROXY_IMAGE_HOSTS_RX = /(^|\.)(tiktokcdn(-us|-eu)?\.com|ttcdn(-us|-eu)?\.com|tiktokv\.(com|us)|ibytedtos\.com|byteoversea\.com|ttwstatic\.com|muscdn\.com|byteimg\.com|ibyteimg\.com|shopee\.(com|com\.br|com\.mx|sg|co\.id|ph|vn|co\.th|tw)|shopeemobile\.com|susercontent\.com|mlstatic\.com|mercadolibre\.com(\.[a-z]{2})?|mercadolivre\.com\.br|media-amazon\.com|ssl-images-amazon\.com|alicdn\.com|aliexpress\.(com|us)|aliexpress-media\.com|magazineluiza\.com\.br)$/i;
 
@@ -3959,6 +3987,11 @@ export async function onRequestPost(context) {
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
 
+    if (action === "count_products") {
+      const out = await countProducts(body, falKey);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
     if (action === "verify_angle_fidelity") {
       const out = await verifyAngleFidelity(body, falKey);
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
@@ -4400,6 +4433,7 @@ export async function onRequestPost(context) {
       finalScenePrompt = `${finalScenePrompt} ${PRODUCT_GEOMETRY_LOCK}`;
       if (isWatchScenePhoto) finalScenePrompt = `${finalScenePrompt} ${WATCH_GEOMETRY_DETAIL_LOCK}`;
       if (debrand) finalScenePrompt = `${finalScenePrompt} ${isWatchScenePhoto ? WATCH_DEBRAND_CLAUSE : PRODUCT_DEBRAND_CLAUSE} ${IMAGE_FIDELITY_CLEAN_LOCK}`;
+      finalScenePrompt = `${finalScenePrompt} ${STRICT_SINGLE_ITEM_RULE} No hands, no cream, no liquid, no small bottle.`;
       if (debrand && action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${ANGLE_BRAND_REMOVAL_CLAUSE}`;
       if (action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${SINGLE_UNIT_CLAUSE}`;
       if (action === "generate_angle") finalScenePrompt = `${finalScenePrompt} CAMERA ORBIT OVERRIDE: the geometry/identity locks above apply to the product's shape, colors and materials ONLY, NOT to the viewpoint. The camera MUST move to the new perspective described at the start of this prompt; the output must never repeat the static pose, framing or viewing angle of the reference image. NEVER an edge-on 0-degree narrow blind view: always an open 3/4 view between 35 and 70 degrees with every protruding part, wheel, dial and button fully visible.`;
