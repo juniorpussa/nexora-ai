@@ -4157,6 +4157,7 @@ export async function onRequestPost(context) {
       if (debrand) finalScenePrompt = `${finalScenePrompt} ${isWatchScenePhoto ? WATCH_DEBRAND_CLAUSE : PRODUCT_DEBRAND_CLAUSE} ${IMAGE_FIDELITY_CLEAN_LOCK}`;
       if (debrand && action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${ANGLE_BRAND_REMOVAL_CLAUSE}`;
       if (action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${SINGLE_UNIT_CLAUSE}`;
+      if (action === "generate_angle") finalScenePrompt = `${finalScenePrompt} CAMERA ORBIT OVERRIDE: the geometry/identity locks above apply to the product's shape, colors and materials ONLY, NOT to the viewpoint. The camera MUST move to the new perspective described at the start of this prompt; the output must never repeat the static pose, framing or viewing angle of the reference image.`;
       if (action === "generate_angle") {
         const rawAnglePrompt = String(promptText || "");
         if (/facing\s+left|left[-\s]facing|left\s+3\/4/i.test(rawAnglePrompt)) finalScenePrompt = `${finalScenePrompt} ${ANGLE_LEFT_CLAUSE}`;

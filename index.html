@@ -7955,6 +7955,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     // V54: versão do Kit 3D — Kits salvos antes desta versão têm o Ângulo 3 (Lado Esquerdo) virado para a direita e são descartados
     window.NX_KIT_V = 54;
+    // Fila controlada: no máximo N tarefas ao mesmo tempo (evita 429/fila travada no fal.ai)
+    async function runPool(tasks, limit = 2) {
+      const out = new Array(tasks.length);
+      let next = 0;
+      const worker = async () => {
+        while (next < tasks.length) {
+          const i = next++;
+          try { out[i] = { status: "fulfilled", value: await tasks[i]() }; }
+          catch (e) { out[i] = { status: "rejected", reason: e }; }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
+      return out;
+    }
     async function generateAngleCutout(baseImageOrList, anglePrompt, slotIdx, signal, startDelayMs = 0) {
       if (startDelayMs > 0) await sleep(startDelayMs);
       const refs = Array.isArray(baseImageOrList) ? baseImageOrList.filter(Boolean) : [baseImageOrList].filter(Boolean);
@@ -8001,8 +8015,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403) throw err;
             lastErr = err;
           }
-          if (timedOut || Date.now() - tStart > 6000) break; // lento: deixa para a varredura final
-          if (attempt < 2) await sleep(500);
+          if (attempt < 2) await sleep(err && err.status === 429 ? 900 : 300); // 429/timeout/erro: retry imediato
         } finally {
           clearTimeout(timer);
           if (signal) signal.removeEventListener("abort", onOuterAbort);
@@ -8215,7 +8228,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (9:16)" />`, true);
 
         const needsDescribe = !preDesc && (!inlineProductName?.value.trim() || !productDetailHint?.value.trim() || !macroTarget?.value.trim());
-        if (angles3Status) angles3Status.textContent = "Gerando os ângulos 2 a 6 ao mesmo tempo (paralelo)...";
+        if (angles3Status) angles3Status.textContent = "Gerando os ângulos 2 a 6 (fila de 2 em 2, sem travar)...";
 
         const commonTail =
           `Render ONLY the single complete, fully assembled product centered cleanly alone in the frame — strictly remove any loose spare parts, detached accessories, pins, screws, or floating debris around the product. Keep the exact same product model, silhouette, colors, materials, clean bezel/dial and proportions from the reference photo, zero invented logos, zero hands, zero text, filling 72% of the frame in a VERTICAL 9:16 pure solid white #FFFFFF studio background with crisp even commercial softbox lighting.`;
@@ -8223,19 +8236,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const phase1Specs = [
           {
             slot: 1, key: "right_45", label: "2. Lado Direito (45°/90°)",
-            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — RIGHT 3/4 PROFILE, OBJECT FACING RIGHT. Physically rotate the exact single product (${orientShort}) so it points toward the RIGHT edge of the image (+45 to +90 degrees): its right side flank, side thickness, strap curve and 3D depth are clearly exposed toward the camera, clearly distinct from the original photo angle. ${commonTail}`
+            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — RIGHT SIDE PROFILE. The camera is orbited a full 90 degrees to the RIGHT around the exact single product (${orientShort}): we see its pure RIGHT-SIDE PROFILE, OBJECT FACING RIGHT, pointing toward the RIGHT edge of the image, showing side thickness and depth. This must be a RADICALLY different perspective: NEVER reuse or copy the static frontal pose of the reference photo; the front face must NOT face the camera. ${commonTail}`
           },
           {
             slot: 2, key: "left_60", label: "3. Lado Esquerdo (60°/90°)",
-            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — LEFT 3/4 PROFILE, OBJECT FACING LEFT. Physically rotate the exact single product (${orientShort}) so it points toward the LEFT edge of the image (-45 to -90 degrees): object facing LEFT, its left side flank in the foreground facing the camera, the exact opposite side from the right profile, 3/4 left profile view showing the left curvature, edges, side buttons and side structure. The product must NEVER face right. ${commonTail}`
+            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — LEFT SIDE PROFILE. The camera is orbited a full 90 degrees to the LEFT around the exact single product (${orientShort}): we see its pure LEFT-SIDE PROFILE, OBJECT FACING LEFT, pointing toward the LEFT edge of the image, the exact mirror-opposite of the right profile. RADICALLY different perspective: NEVER copy the static frontal pose of the reference photo; the front face must NOT face the camera; the product must NEVER face right. ${commonTail}`
           },
           {
             slot: 3, key: "top_down", label: "4. De Cima p/ Baixo (60°)",
-            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — CLEAN STRAIGHT-ALIGNED ELEVATED 45-DEGREE TOP-FRONT HERO VIEW. Position the camera centered straight in front and elevated 45 degrees looking cleanly down onto the top bezel/roof and full upright front face of the exact single product (${orientShort}), symmetrical, crisp and balanced. ${commonTail}`
+            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — TOP-DOWN BIRD'S-EYE VIEW (75 DEGREES). The camera is placed high above the exact single product (${orientShort}) looking steeply DOWN at it, so the top surface dominates and the front face is strongly foreshortened. RADICALLY different perspective: NEVER copy the static frontal pose of the reference photo. ${commonTail}`
           },
           {
             slot: 4, key: "bottom_up", label: "5. De Baixo p/ Cima",
-            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — LOW HEROIC UPWARD 35-DEGREE VIEW. Place the camera low beneath the product looking upward at 35 degrees toward the sculpted lower edge and front face of the exact single product (${orientShort}) towering cleanly in 3/4 perspective. ${commonTail}`
+            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — LOW-ANGLE WORM'S-EYE VIEW (75 DEGREES). The camera is placed very low beneath the exact single product (${orientShort}) looking steeply UP at it, so the underside and lower edge dominate and the product towers over the lens. RADICALLY different perspective: NEVER copy the static frontal pose of the reference photo. ${commonTail}`
           }
         ];
 
@@ -8283,14 +8296,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         const backSpec = {
           slot: 5, key: "back_180", label: "6. Giro 180° / Traseira 3/4",
-          prompt: `VERTICAL 9:16 STUDIO TURNAROUND — ROTATE 180 DEGREES AROUND THE EXACT PRODUCT (${orientShort}) FROM THE FRONT VIEW TO SHOW THE REAR BACK VIEW (160°–180° BEHIND THE PRODUCT, ZERO FRONT FACE VISIBLE). Starting from the front reference image, orbit completely behind the exact product so the camera sees its BACK side, rear shell/strap/hinge architecture and opposite rear three-quarter contour cleanly. ${commonTail}`
+          prompt: `VERTICAL 9:16 STUDIO TURNAROUND — THE CAMERA IS ROTATED A FULL 180 DEGREES AROUND THE EXACT PRODUCT (${orientShort}) AND SHOWS ITS REAR BACK VIEW — RADICALLY different from the reference, never copy the frontal pose; REAR VIEW (160°–180° BEHIND THE PRODUCT, ZERO FRONT FACE VISIBLE). Starting from the front reference image, orbit completely behind the exact product so the camera sees its BACK side, rear shell/strap/hinge architecture and opposite rear three-quarter contour cleanly. ${commonTail}`
         };
         phase1Specs.push(backSpec);
 
-        const settledPhase1 = await Promise.allSettled([
-          ...phase1Specs.map((sp, i) => generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0)),
-          needsDescribe ? describeProductAuto(angle1Url || whiteStudioBase916, sig) : Promise.resolve(null)
+        const [poolRes, descSettled] = await Promise.all([
+          runPool(phase1Specs.map((sp) => () => generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0)), 2),
+          Promise.allSettled([needsDescribe ? describeProductAuto(angle1Url || whiteStudioBase916, sig) : Promise.resolve(null)])
         ]);
+        const settledPhase1 = [...poolRes, descSettled[0]];
 
         const nowTs = Date.now();
         const finalKit = [{
@@ -8330,7 +8344,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (missing.length && !(sig && sig.aborted)) {
             if (angles3Status) angles3Status.textContent = `Finalizando: refazendo ${missing.length} ângulo(s) pendente(s)...`;
             const refsFor = () => [whiteStudioBase916];
-            const again = await Promise.allSettled(missing.map((sp, i) => generateAngleCutout(refsFor(sp), sp.prompt, sp.slot, sig, i * 350)));
+            const again = await runPool(missing.map((sp) => () => generateAngleCutout(refsFor(sp), sp.prompt, sp.slot, sig, 0)), 2);
             again.forEach((r, i) => {
               const sp = missing[i];
               if (r.status === "fulfilled" && r.value && (r.value.dataUrl || r.value.pngUrl)) {
