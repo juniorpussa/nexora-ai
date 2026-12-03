@@ -2318,7 +2318,7 @@
       const N = getCutCountForDuration(targetSec);
       const midKits = [["top_down"], ["bottom_up"], ["back_180"], ["frontal"], ["frontal"], ["right_45", "frontal"], ["frontal"], ["bottom_up"]];
       const kitOf = (i) => {
-        if (i === 0) return ["frontal", "right_45"];
+        if (i === 0) return ["right_45", "frontal"];
         if (i === 1) return ["left_60"];
         if (i === 2 || i === N - 1) return ["frontal"];
         return midKits[(i - 3) % midKits.length];
@@ -7863,6 +7863,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
     }
 
+    // V54: versão do Kit 3D — Kits salvos antes desta versão têm o Ângulo 3 (Lado Esquerdo) virado para a direita e são descartados
+    window.NX_KIT_V = 54;
     async function generateAngleCutout(baseImageOrList, anglePrompt, slotIdx, signal, startDelayMs = 0) {
       if (startDelayMs > 0) await sleep(startDelayMs);
       const refs = Array.isArray(baseImageOrList) ? baseImageOrList.filter(Boolean) : [baseImageOrList].filter(Boolean);
@@ -8054,11 +8056,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const phase1Specs = [
           {
             slot: 1, key: "right_45", label: "2. Lado Direito (45°/90°)",
-            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — OPPOSITE 70-DEGREE RIGHT-FACING PROFILE (MUST FACE OPPOSITE DIRECTION FROM THE INPUT PHOTO). Physically rotate the exact single product (${orientShort}) 70 degrees to the RIGHT so its front face points strongly toward the RIGHT edge of the frame and its full LEFT flank, side thickness, strap curve and 3D depth are clearly exposed toward the camera (clearly distinct from the original photo angle). ${commonTail}`
+            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — RIGHT 3/4 PROFILE, OBJECT FACING RIGHT. Physically rotate the exact single product (${orientShort}) so it points toward the RIGHT edge of the image (+45 to +90 degrees): its right side flank, side thickness, strap curve and 3D depth are clearly exposed toward the camera, clearly distinct from the original photo angle. ${commonTail}`
           },
           {
             slot: 2, key: "left_60", label: "3. Lado Esquerdo (60°/90°)",
-            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — OPPOSITE 70-DEGREE LEFT-FACING PROFILE (MIRROR OPPOSITE OF SLOT 2). Physically rotate the exact single product (${orientShort}) 70 degrees to the LEFT so its front face points strongly toward the LEFT edge of the frame and its full RIGHT flank, side buttons, crown/hinges and opposite 3D contour are clearly exposed toward the camera. ${commonTail}`
+            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — LEFT 3/4 PROFILE, OBJECT FACING LEFT. Physically rotate the exact single product (${orientShort}) so it points toward the LEFT edge of the image (-45 to -90 degrees): object facing LEFT, its left side flank in the foreground facing the camera, the exact opposite side from the right profile, 3/4 left profile view showing the left curvature, edges, side buttons and side structure. The product must NEVER face right. ${commonTail}`
           },
           {
             slot: 3, key: "top_down", label: "4. De Cima p/ Baixo (60°)",
@@ -8097,7 +8099,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 label: ctxRetry.spec.label,
                 url: outOne.pngUrl || showSrc,
                 dataUrl: outOne.dataUrl || showSrc,
-                savedAt: Date.now()
+                savedAt: Date.now(),
+                kitV: window.NX_KIT_V
               });
               window.nexora3Angles = kitNow;
               window.nexora6Angles = kitNow;
@@ -8123,7 +8126,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           label: "1. Frontal Hero (0°)",
           url: angle1Url || transparent916DataUrl,
           dataUrl: transparent916DataUrl,
-          savedAt: nowTs
+          savedAt: nowTs,
+          kitV: window.NX_KIT_V
         }];
 
         let sideBridgeUrl = "";
@@ -8139,7 +8143,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               label: sp.label,
               url: res.value.pngUrl || showSrc,
               dataUrl: res.value.dataUrl || showSrc,
-              savedAt: nowTs
+              savedAt: nowTs,
+              kitV: window.NX_KIT_V
             });
             if (!sideBridgeUrl && (sp.key === "right_45" || sp.key === "left_60")) {
               sideBridgeUrl = res.value.studioUrl || res.value.pngUrl;
@@ -8167,7 +8172,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               label: backSpec.label,
               url: backRes.pngUrl || showSrc,
               dataUrl: backRes.dataUrl || showSrc,
-              savedAt: nowTs
+              savedAt: nowTs,
+              kitV: window.NX_KIT_V
             });
           } else {
             renderRetryAngleBtn(backSpec.slot, backSpec, bridgeInputs);
@@ -8368,7 +8374,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               label: a.label || "",
               url: a.url || dUrl,
               dataUrl: dUrl || a.url || "",
-              savedAt: a.savedAt || Date.now()
+              savedAt: a.savedAt || Date.now(),
+              kitV: a.kitV || 0
             });
           }
 
@@ -8445,10 +8452,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         reset3AnglesUI("");
         const savedAngles = Array.isArray(item.angles) ? item.angles : [];
         const restoredKit = [];
+        let staleLeft = false;
         const slotMap = { frontal: 0, right_45: 1, left_60: 2, top_down: 3, bottom_up: 4, back_180: 5 };
         savedAngles.forEach((a, idx) => {
           const srcShow = a.dataUrl || a.url || "";
           if (!srcShow) return;
+          // V54: Ângulo 3 antigo (gerado virado para a direita) não é reutilizado
+          if ((a.key || a.angle) === "left_60" && (a.kitV || 0) < (window.NX_KIT_V || 0)) { staleLeft = true; return; }
           const slotIdx = typeof slotMap[a.key] === "number" ? slotMap[a.key] : idx;
           if (slotIdx >= 0 && slotIdx < 6) {
             setAngleSlotState(slotIdx, `<img src="${srcShow}" alt="${a.label || a.key}" />`, true);
@@ -8464,6 +8474,40 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         });
         window.nexora3Angles = restoredKit;
         window.nexora6Angles = restoredKit;
+        if (staleLeft) {
+          const frontKit = restoredKit.find((x) => x.key === "frontal");
+          const frontSrc = frontKit && (frontKit.dataUrl || frontKit.url);
+          if (frontSrc) {
+            window.__nexoraAngleRetryMap = window.__nexoraAngleRetryMap || {};
+            window.__nexoraAngleRetryMap[2] = {
+              spec: {
+                slot: 2, key: "left_60", label: "3. Lado Esquerdo (60°/90°)",
+                prompt: "VERTICAL 9:16 STUDIO TURNAROUND — LEFT 3/4 PROFILE, OBJECT FACING LEFT. Physically rotate the exact single product so it points toward the LEFT edge of the image (-45 to -90 degrees): object facing LEFT, its left side flank in the foreground facing the camera, the exact opposite side from the right profile, 3/4 left profile view showing the left curvature, edges, side buttons and side structure. The product must NEVER face right. Render ONLY the single complete, fully assembled product centered cleanly alone in the frame, same exact model, silhouette, colors, materials and proportions as the reference photo, zero invented logos, zero hands, zero text, filling 72% of the frame in a VERTICAL 9:16 pure solid white #FFFFFF studio background with crisp even commercial softbox lighting."
+              },
+              refs: [frontSrc]
+            };
+            if (typeof window.__nexoraRetrySingleAngle !== "function") {
+              window.__nexoraRetrySingleAngle = async (slotIdx) => {
+                const c = window.__nexoraAngleRetryMap && window.__nexoraAngleRetryMap[slotIdx];
+                if (!c) return;
+                try {
+                  const one = await generateAngleCutout(c.refs, c.spec.prompt, slotIdx, null, 0);
+                  const show = one && (one.dataUrl || one.pngUrl);
+                  if (!show) throw new Error("vazio");
+                  setAngleSlotState(slotIdx, `<img src="${show}" alt="${c.spec.label}" />`, true);
+                  const kit = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((x) => x.key !== c.spec.key);
+                  kit.push({ key: c.spec.key, angle: c.spec.key, label: c.spec.label, url: one.pngUrl || show, dataUrl: one.dataUrl || show, savedAt: Date.now(), kitV: window.NX_KIT_V });
+                  window.nexora3Angles = kit;
+                  window.nexora6Angles = kit;
+                  if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") window.__NEXORA_VAULT_AUTOSAVE__("kit 6 ângulos");
+                } catch {
+                  setAngleSlotState(slotIdx, `<button type="button" class="btn-mini" style="font-size:10.5px;padding:6px 8px;" onclick="window.__nexoraRetrySingleAngle(${slotIdx})">🔄 Tentar de novo</button>`, false);
+                }
+              };
+            }
+            setAngleSlotState(2, `<button type="button" class="btn-mini" style="font-size:10.5px;padding:6px 8px;" onclick="window.__nexoraRetrySingleAngle(2)">🔄 Regerar Lado Esquerdo (corrigido)</button>`, false);
+          }
+        }
 
         savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = "";
         updateInlineVoiceUI();

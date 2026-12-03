@@ -834,6 +834,12 @@ const WATCH_DEBRAND_CLAUSE =
 const ANGLE_BRAND_REMOVAL_CLAUSE =
   "Remove only the brand name text and logo from the product surface, dial or label; keep 100% of the geometry, colors and textures identical to the reference, with every other detail untouched.";
 
+// Direção do perfil nos ângulos do Kit (o Ângulo 3 saía virado para a direita como o Ângulo 2)
+const ANGLE_LEFT_CLAUSE =
+  "Object facing LEFT: the product points toward the LEFT edge of the image, its left side flank in the foreground facing the camera, the opposite side from the right profile, 3/4 left profile view. Never facing right.";
+const ANGLE_RIGHT_CLAUSE =
+  "Object facing RIGHT: the product points toward the RIGHT edge of the image, its right side flank facing the camera, 3/4 right profile view. Never facing left.";
+
 const PRODUCT_DEBRAND_CLAUSE =
   "Clean unbranded surface, dial and label: all brand names, logos, wordmarks and trademark lettering are removed from the product surface; keep the exact same shape, colors, materials and label layout as clean unbranded areas, zero brand logo text.";
 
@@ -2104,7 +2110,11 @@ const NICHE_DETAIL2 = {
 };
 
 const MACRO_PUSH =
-  "Controlled 100mm macro zoom-in push, filling 75-85% of the frame with sharp focus on texture, craftsmanship, materials and key components, without cutting off the main silhouette of the product";
+  "Controlled 100mm macro zoom-in push with the product in subtle continuous motion, smooth progressive zoom from 1.0x to 1.55x, filling 75-85% of the frame with sharp focus on texture, craftsmanship, materials and key components, without cutting off the main silhouette of the product";
+
+// Cenas de movimento: produto em movimento contínuo + zoom progressivo simultâneo (1.0x → 1.35x)
+const SCENE_MOTION_ZOOM =
+  "The product rotates and moves smoothly and continuously while the camera applies a simultaneous smooth progressive dolly zoom-in from 1.0x to 1.35x, keeping the full product crisp and well-framed, never overly cropped.";
 
 // Ângulo do Kit usado por cada cena intermediária (mesma ordem de sceneMiddlePool)
 const MID_SCENE_KITS = [["top_down"], ["bottom_up"], ["back_180"], ["frontal"], ["frontal"], ["right_45", "frontal"], ["frontal"], ["bottom_up"]];
@@ -2131,8 +2141,8 @@ function buildSceneBlueprint(totalSec, nicheKey) {
     let role, text, kit;
     if (i === 0) {
       role = "reveal";
-      kit = ["frontal", "right_45"];
-      text = "Heroic reveal in a sharp medium shot, then a smooth orbit from the front view to the right side profile view (+45 to +90 degrees) of the real product, using only the front and right-side reference images.";
+      kit = ["right_45", "frontal"];
+      text = "Heroic reveal in a sharp medium shot starting on the right side profile view (+45 to +90 degrees, right flank facing camera) of the real product, then a smooth orbit toward the front view, using only the right-side and front reference images.";
     } else if (i === 1) {
       role = "left_profile";
       kit = ["left_60"];
@@ -2150,6 +2160,7 @@ function buildSceneBlueprint(totalSec, nicheKey) {
       kit = MID_SCENE_KITS[(i - 3) % MID_SCENE_KITS.length];
       text = mids[(i - 3) % mids.length];
     }
+    if (!text.startsWith(MACRO_PUSH)) text = `${text} ${SCENE_MOTION_ZOOM}`;
     scenes.push({ index: i, total, role, kitKeys: kit, seconds: SCENE_SECONDS, text });
   }
   return scenes;
@@ -2170,9 +2181,6 @@ function buildAngleLegend(body) {
   if (!keys.length) return "Image 1 is the exact real product; the other reference images show the same product from other angles.";
   return `${keys.map((k, i) => `Image ${i + 1} is the exact real product, ${ANGLE_LEGEND_LABELS[k] || "another angle"}`).join("; ")}.`;
 }
-
-const SCENE_PUSH_IN =
-  "During the camera movement, a smooth controlled dolly zoom-in pushes progressively closer while the camera orbits, keeping the full product crisp and well-framed like the detail shot, never overly cropped.";
 
 const SCENE_STRUCTURAL_LOCK =
   "Exact same product geometry from the reference image, zero design alteration: same shape, proportions, colors, materials and component layout in every frame. Natural realistic lighting only, no starburst, no sparks, no lens flare, no glitter.";
@@ -2255,7 +2263,6 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
         parts.push(`Premium vertical commercial video of ${subject} with two distinct shots in one continuous take. From 0.0s to 2.5s: ${scs[0].text} At 3.0s the camera moves to the next shot, lasting until 5.5s: ${scs[1].text}`);
       }
       if (ctx.isWatch) parts.push(PRODUCT_GEOMETRY_LOCK, WATCH_GEOMETRY_DETAIL_LOCK);
-      parts.push(SCENE_PUSH_IN);
       parts.push(SCENE_STRUCTURAL_LOCK);
     }
   }
@@ -3442,6 +3449,11 @@ export async function onRequestPost(context) {
       if (isWatchScenePhoto) finalScenePrompt = `${finalScenePrompt} ${WATCH_GEOMETRY_DETAIL_LOCK}`;
       if (debrand) finalScenePrompt = `${finalScenePrompt} ${isWatchScenePhoto ? WATCH_DEBRAND_CLAUSE : PRODUCT_DEBRAND_CLAUSE} ${IMAGE_FIDELITY_CLEAN_LOCK}`;
       if (debrand && action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${ANGLE_BRAND_REMOVAL_CLAUSE}`;
+      if (action === "generate_angle") {
+        const rawAnglePrompt = String(promptText || "");
+        if (/facing\s+left|left[-\s]facing|left\s+3\/4/i.test(rawAnglePrompt)) finalScenePrompt = `${finalScenePrompt} ${ANGLE_LEFT_CLAUSE}`;
+        else if (/facing\s+right|right[-\s]facing|right\s+3\/4/i.test(rawAnglePrompt)) finalScenePrompt = `${finalScenePrompt} ${ANGLE_RIGHT_CLAUSE}`;
+      }
       // v49: filtro final — nenhum termo de rosto/pele/corpo/anatomia chega à fal.ai
       finalScenePrompt = toFalSafePrompt(finalScenePrompt.replace(/\s{2,}/g, " ").trim(), 3600);
 
