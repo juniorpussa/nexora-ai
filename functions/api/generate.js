@@ -877,7 +877,7 @@ const WAN22_RESOLUTION_DEFAULT = "480p"; // override: env WAN22_RESOLUTION (480p
 // TRAVAS DE FIDELIDADE (geometria do produto idêntica em TODOS os cortes)
 // ============================================================================
 const NO_MIRROR_CLAUSE =
-  "NEVER horizontally flip or mirror the product; keep all asymmetric components (knobs, dials, buttons, pins, blades, crowns) on their exact original anatomical side as shown in the reference image.";
+  "NEVER horizontally flip or mirror the product; keep all asymmetric components (knobs, dials, buttons, pins, blades, crowns) on their exact original physical side as shown in the reference image.";
 
 const NO_HANDS_CLAUSE =
   "Strictly NO hands, NO fingers, NO human body parts; the product stands or rotates solo on the surface.";
@@ -1189,7 +1189,7 @@ const CAMERA_MOVES_HUMAN = [
 ];
 
 const CLIP_NEG_BASE =
-  "static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, starburst, star flare, lens flare, sparkles, sparks, glitter, twinkling stars, light flares, fake light effects";
+  "rubbing hands together, applying cream, applying lotion, applying serum, oil on hands, empty-hand skincare gesture, hidden dial, missing wheel, flattened buttons, static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, starburst, star flare, lens flare, sparkles, sparks, glitter, twinkling stars, light flares, fake light effects";
 const CLIP_NEG_PRODUCT =
   "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, floating extra parts, different product model, redesigned product";
 const CLIP_NEG_WATCH =
@@ -2265,7 +2265,7 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
     } else if (i === 1) {
       role = "left_profile";
       kit = ["left_60"];
-      text = `Smooth lateral orbit to the LEFT combined with a gentle vertical tilt-up (-45 to -90 degrees, left flank facing camera), using only the left side reference image: show the thickness, the left curvature, edges and side profile of the real product, never the right side. ${SCENE_RICH_SET}`;
+      text = `Smooth lateral orbit to the LEFT with a gentle vertical tilt-up, limited to the clear 60 to 90 degree left side profile (left flank facing camera), using the Angle 3 left side reference image as the visual anchor: never pass through the narrow head-on blind angle, never show the right side; show the thickness, left curvature and edges of the real product with every protruding part still visible. ${SCENE_RICH_SET}`;
     } else if (i === 2) {
       role = "detail";
       kit = ["frontal"];
@@ -2273,7 +2273,7 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
     } else if (i === total - 1) {
       role = "final_use";
       kit = ["frontal"];
-      text = `Real use in context: ${copy.use}. Single product cleanly worn or held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the hand gently presents the product and turns it slightly with smooth natural movement while the camera performs a smooth progressive zoom-in, the product stays sharp and fully visible, then settles into a clean, authoritative closing Hero Lock frame. ${persona.clause}`;
+      text = `Real use in context: ${copy.use}. Single product cleanly worn or held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the hand gently presents the product and turns it slightly with smooth natural movement while the camera performs a smooth progressive zoom-in, the product stays sharp and fully visible, then settles into a clean, authoritative closing Hero Lock frame. ${ACTION_LOCK_NO_CREAM} ${persona.clause}`;
     } else {
       role = "middle";
       kit = MID_SCENE_KITS[(i - 3) % MID_SCENE_KITS.length];
@@ -2303,8 +2303,14 @@ function buildAngleLegend(body) {
   return `${keys.map((k, i) => `Image ${i + 1} is the exact real product, ${ANGLE_LEGEND_LABELS[k] || "another angle"}`).join("; ")}.`;
 }
 
+const STRUCTURAL_INTEGRITY_LOCK =
+  "STRUCTURAL INTEGRITY LOCK: Every protruding part, dial, wheel, rotary gear, button, clasp, blade guard, and surface detail visible in the reference angles MUST remain 100% intact, solid, and clearly visible throughout the entire shot — NEVER flatten, morph, or hide structural parts during camera rotation.";
+
+const ACTION_LOCK_NO_CREAM =
+  "ACTION LOCK: Start the shot IMMEDIATELY with hands cleanly holding or demonstrating the solid physical product in proper ergonomic grip — NEVER rub hands together, NEVER apply cream, lotion, serum, or oil, and NEVER show empty-hand skincare gestures.";
+
 const SCENE_STRUCTURAL_LOCK =
-  "Exact same product geometry from the reference image, zero design alteration: same shape, proportions, colors, materials and component layout in every frame. NEVER horizontally flip or mirror the product; keep all asymmetric components (knobs, dials, buttons, pins, blades, crowns) on their exact original anatomical side as shown in the reference image. Natural realistic lighting only, no starburst, no sparks, no lens flare, no glitter.";
+  "Exact same product geometry from the reference image, zero design alteration: same shape, proportions, colors, materials and component layout in every frame. NEVER horizontally flip or mirror the product; keep all asymmetric components (knobs, dials, buttons, pins, blades, crowns) on their exact original physical side as shown in the reference image. Natural realistic lighting only, no starburst, no sparks, no lens flare, no glitter.";
 
 function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
   const rawName = sanitizeTrademarks(body?.nomeProduto || body?.productName || "", "en").text;
@@ -2384,7 +2390,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
         parts.push(`Premium vertical commercial video of ${subject} with two distinct shots in one continuous take. From 0.0s to 2.5s: ${scs[0].text} At 3.0s a hard cut (0.05s) takes us to the next shot, lasting until 5.5s: ${scs[1].text} ${SCENE_HARD_CUT}`);
       }
       if (ctx.isWatch) parts.push(PRODUCT_GEOMETRY_LOCK, WATCH_GEOMETRY_DETAIL_LOCK);
-      parts.push(SCENE_STRUCTURAL_LOCK);
+      parts.push(SCENE_STRUCTURAL_LOCK, STRUCTURAL_INTEGRITY_LOCK);
     }
   }
 
@@ -2400,7 +2406,8 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
 
   parts.push("Photorealistic, smooth continuous motion, sharp focus, single continuous shot.");
 
-  const prompt = toFalSafePrompt(parts.join(" ").replace(/\s{2,}/g, " ").trim(), 2400);
+  // modo cena leva legenda + 2 cenas + travas (estrutural/mão/espelho): 2400 cortava justamente as travas do final do prompt
+  const prompt = toFalSafePrompt(parts.join(" ").replace(/\s{2,}/g, " ").trim(), sceneMode ? 3600 : 2400);
 
   const productNeg = ctx.isWatch ? CLIP_NEG_WATCH : CLIP_NEG_PRODUCT;
   let negative = ctx.isHuman
