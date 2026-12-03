@@ -784,6 +784,8 @@ function sortearAnguloCopy(excluirIds = []) {
 const SCENE_MODEL_NB21_EDIT = "google/nano-banana-2.1/edit";
 const SCENE_MODEL_FLUX3_EDIT = "blackforestlabs/flux-3/edit-image";
 const SCENE_MODEL_NB_EDIT_LEGACY = "fal-ai/nano-banana/edit";
+const ANGLE_MODEL_NB_PRO_EDIT = "fal-ai/nano-banana-pro/edit";
+const ANGLE_MODEL_KONTEXT = "fal-ai/flux-pro/kontext";
 const SCENE_EDIT_CHAIN = [SCENE_MODEL_NB21_EDIT, SCENE_MODEL_FLUX3_EDIT, SCENE_MODEL_NB_EDIT_LEGACY];
 
 const ALLOWED_SCENE_MODELS = new Set([
@@ -4371,13 +4373,17 @@ export async function onRequestPost(context) {
         // Bloqueio por content checker → pula direto p/ fal-ai/nano-banana/edit com prompt seguro
         // Ângulos 3D: só 2 modelos rápidos (NB2.1 em 1K → nano-banana legado); o Flux-3 2K era o gargalo de 40-60 s
         // Ângulos: fal-ai/nano-banana/edit (rápido) primeiro, NB2.1 como reserva — SEMPRE só com a imagem do Frontal como entrada
-        const chainAll = action === "generate_angle" ? [SCENE_MODEL_NB_EDIT_LEGACY, SCENE_MODEL_NB21_EDIT] : SCENE_EDIT_CHAIN;
+        const chainAll = action === "generate_angle" ? [ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_KONTEXT, SCENE_MODEL_NB_EDIT_LEGACY] : SCENE_EDIT_CHAIN;
         const editImgs = action === "generate_angle" ? resolvedImageList.slice(0, 1) : resolvedImageList;
         const chain = chainAll.slice(Math.max(0, chainAll.indexOf(usedEndpoint)));
         const tried = [];
         for (const ep of chain) {
           let payload;
-          if (ep === SCENE_MODEL_NB21_EDIT) {
+          if (ep === ANGLE_MODEL_NB_PRO_EDIT) {
+            payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", num_images: 1, output_format: "png", resolution: "1K" };
+          } else if (ep === ANGLE_MODEL_KONTEXT) {
+            payload = { prompt: finalScenePrompt, image_url: editImgs[0], aspect_ratio: "9:16", num_images: 1, output_format: "png" };
+          } else if (ep === SCENE_MODEL_NB21_EDIT) {
             payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", num_images: 1, output_format: outFmt, resolution: action === "generate_angle" ? "1K" : "2K", limit_generations: true };
           } else if (ep === SCENE_MODEL_FLUX3_EDIT) {
             payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", resolution: "2k", output_format: outFmt === "png" ? "png" : "jpeg", enable_prompt_expansion: false };
