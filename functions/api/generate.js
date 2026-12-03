@@ -5,6 +5,7 @@ import {
   listarOpcoesInterface,
   NEGATIVE_PROMPT_PADRAO,
   resolvePersonaCoherence,
+  NICHE_FORBIDDEN_ENV,
 } from "./prompts-database.js";
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
@@ -159,6 +160,8 @@ const MATRIZ_CINEMA_NICHOS = {
     macroPadrao: "textura do produto, aplicador e tampa",
     cenarios: [
       "a honed white Carrara marble vanity in a bright sunlit bathroom",
+      "a modern bathroom counter of light polished marble beside a softly blurred mirror",
+      "a lit vanity dressing table with an illuminated round mirror and soft warm bulbs",
       "a pale travertine shelf with soft linen and a round mirror softly blurred",
       "a shallow water surface with gentle ripples and soft morning light",
       "a pastel stone pedestal surrounded by fresh botanicals",
@@ -531,6 +534,7 @@ const ALIAS_NICHOS_CINEMA = {
   acessorios: "universal", universal: "universal"
 };
 
+const PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 const REGEX_NICHOS_CINEMA = [
   ["relogios", /\b(relogios?|smartwatch|cronografo|watch(es)?)\b/],
   ["perfumaria", /\b(perfumes?|parfum|eau de|colonia|fragrancias?|body splash)\b/],
@@ -549,6 +553,9 @@ const REGEX_NICHOS_CINEMA = [
 
 function resolverNichoCinema(hint = "", textoProduto = "") {
   const h = normalizarTexto(String(hint || "")).replace(/[\s-]+/g, "_");
+  // higiene, manicure, barba, cabelo, pele e cuidados pessoais → SEMPRE Beleza (nunca cozinha/casa)
+  const tNorm = normalizarTexto(textoProduto);
+  if (tNorm && PERSONAL_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza";
   if (h && ALIAS_NICHOS_CINEMA[h]) {
     const k = ALIAS_NICHOS_CINEMA[h];
     if (k !== "universal") return k;
@@ -698,6 +705,7 @@ function gerarDirecaoCinematografica({
     `Framing rule: medium-wide or full framing in every cut, the entire product clearly visible in sharp focus with breathing room around it; at most one controlled medium close-up, never extreme macro, never overly cropped or blurry.`,
     `Smooth motion in every cut: continuous gentle rotation, dynamic light sweep, fluid cinematic camera moves, no frozen frames; transitions are quick and clean, every scene fully sharp, and the last cut is a single uninterrupted take.`,
     `Same set, same lighting and the same identical product in every cut; product always sharp and the most important element in frame.`,
+    `Strictly never show or set the scene in: ${NICHE_FORBIDDEN_ENV[k] || NICHE_FORBIDDEN_ENV.universal}.`,
     `No on-screen text, no subtitles, no watermark, no logos, no speech.`
   ].join(" ").replace(/\s{2,}/g, " ").trim();
 
@@ -832,6 +840,10 @@ const WATCH_DEBRAND_CLAUSE =
   "Dial, bezel, case and strap surfaces are clean and unbranded: no brand names, no logos, no wordmarks or lettering anywhere on the watch — keep only indices, hands and subdial markings.";
 
 // Kit 6 Ângulos (nano-banana-2.1/edit): remove SOMENTE texto/logotipo de marca; geometria, cores e texturas idênticas
+// Unidade única & cor única: nunca misturar variações de cor nem unidades duplicadas no mesmo ângulo
+const SINGLE_UNIT_CLAUSE =
+  "If the reference shows multiple units or several color variations side by side (for example a kit in black, pink and white), render ONLY ONE single unit: the darkest, sharpest and most prominent color variant (for example the black one), centered alone in the frame. Remove every duplicate unit and every other color variant; never blend colors and never show two units.";
+
 const ANGLE_BRAND_REMOVAL_CLAUSE =
   "Remove only the brand name text and logo from the product surface, dial or label; keep 100% of the geometry, colors and textures identical to the reference, with every other detail untouched.";
 
@@ -2050,7 +2062,7 @@ function detectClipContext(body, promptText) {
     !isSupplement &&
     (cat === "beauty" ||
       cat === "perfume" ||
-      /\b(serum|sérum|creme|hidratante|protetor|skincare|beauty|perfume|parfum|fragrancia|fragrância)\b/i.test(txt));
+      /\b(serum|sérum|creme|hidratante|protetor|skincare|beauty|perfume|parfum|fragrancia|fragrância|unhas?|manicure|pedicure|cut[ií]culas?|esmaltes?|barbeador|barba|depilador\w*|pin[cç]as?|sobrancelhas?|cabelos?|higiene pessoal|cuidados pessoais)\b/i.test(txt));
   const isAudio =
     !isWatch &&
     !isBeauty &&
@@ -3988,6 +4000,7 @@ export async function onRequestPost(context) {
       if (isWatchScenePhoto) finalScenePrompt = `${finalScenePrompt} ${WATCH_GEOMETRY_DETAIL_LOCK}`;
       if (debrand) finalScenePrompt = `${finalScenePrompt} ${isWatchScenePhoto ? WATCH_DEBRAND_CLAUSE : PRODUCT_DEBRAND_CLAUSE} ${IMAGE_FIDELITY_CLEAN_LOCK}`;
       if (debrand && action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${ANGLE_BRAND_REMOVAL_CLAUSE}`;
+      if (action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${SINGLE_UNIT_CLAUSE}`;
       if (action === "generate_angle") {
         const rawAnglePrompt = String(promptText || "");
         if (/facing\s+left|left[-\s]facing|left\s+3\/4/i.test(rawAnglePrompt)) finalScenePrompt = `${finalScenePrompt} ${ANGLE_LEFT_CLAUSE}`;
@@ -4074,10 +4087,11 @@ export async function onRequestPost(context) {
       // v48: exemplos de macro POR NICHO — "rótulo" só para embalagens com rótulo (nunca relógios/eletrônicos)
       const visionPrompt =
         promptText ||
-        "Analyze the exact physical product in this image (identify its product type first). Return ONLY valid JSON with three keys in Brazilian Portuguese (no markdown, no code fences, no extra text): " +
+        "Analyze the exact physical product in this image (identify its product type first). Return ONLY valid JSON with four keys (the first three in Brazilian Portuguese) (no markdown, no code fences, no extra text): " +
           '{"product_name": "nome comercial curto e claro em português com tipo de produto e peso/volume se visível (2 a 6 palavras, ex: Creatina 300g, Relógio Cronógrafo Prata, Fone Bluetooth TWS). NUNCA inclua marcas registradas (Invicta, Rolex, Apple, Nike, Dior etc.) — use termo genérico", ' +
           '"visual_description": "SOMENTE características físicas visíveis em português: formato, cores, materiais, partes (ex.: caixa, bisel, mostrador, botões, portas, tampa, alças, solado) em 80 a 200 caracteres (frase completa, sem cortes, sem misturar idiomas), sem texto de venda e sem marcas", ' +
-          '"macro_detail": "6 a 18 palavras em português (60 a 140 caracteres, frase completa, sem cortes) com os melhores detalhes FÍSICOS para macro 100mm, coerentes com o tipo do produto. Exemplos: relógio → mostrador com subdiais, parafusos do bisel e coroa; eletrônico/fone → botões, portas e grade do alto-falante; perfume → facetas do vidro e válvula spray; tênis → costura do cabedal e solado; roupa → trama do tecido e costuras; joia → fecho e brilho do metal; pote/suplemento/cosmético → textura do produto, tampa e lacre. Use rótulo APENAS se for embalagem com rótulo impresso."}';
+          '"macro_detail": "6 a 18 palavras em português (60 a 140 caracteres, frase completa, sem cortes) com os melhores detalhes FÍSICOS para macro 100mm, coerentes com o tipo do produto. Exemplos: relógio → mostrador com subdiais, parafusos do bisel e coroa; eletrônico/fone → botões, portas e grade do alto-falante; perfume → facetas do vidro e válvula spray; tênis → costura do cabedal e solado; roupa → trama do tecido e costuras; joia → fecho e brilho do metal; pote/suplemento/cosmético → textura do produto, tampa e lacre. Use rótulo APENAS se for embalagem com rótulo impresso.", ' +
+          '"multiple_units": "true se a foto mostra 2 ou mais unidades OU variações de cor do mesmo produto lado a lado (kit, combo, várias cores); caso contrário false"}';
 
       if (engIdx <= 2) {
         // Gemini 2.5 Flash → fallback Gemini 2.5 Flash Lite (formato image_urls e depois image_url)
@@ -4156,8 +4170,8 @@ export async function onRequestPost(context) {
       const singleShotPrompt = toFalSafePrompt(
         direcao
           ? (hasSceneIndex
-              ? `${clipPrompt} Set and light: ${direcao.cenario}; ${direcao.luz}.`
-              : `${clipPrompt} Set and light: ${direcao.cenario}; ${direcao.luz}. Shot: ${direcao.cortes[1 + (cutIdxSafe % 4)].texto}.`
+              ? `${clipPrompt} Set and light: ${direcao.cenario}; ${direcao.luz}. Never in: ${NICHE_FORBIDDEN_ENV[direcao.nicho] || NICHE_FORBIDDEN_ENV.universal}.`
+              : `${clipPrompt} Set and light: ${direcao.cenario}; ${direcao.luz}. Never in: ${NICHE_FORBIDDEN_ENV[direcao.nicho] || NICHE_FORBIDDEN_ENV.universal}. Shot: ${direcao.cortes[1 + (cutIdxSafe % 4)].texto}.`
             ).replace(/\s{2,}/g, " ")
           : clipPrompt,
         2800

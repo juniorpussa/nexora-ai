@@ -274,6 +274,8 @@
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
+    // higiene, unhas, barba, cabelo, pele e cuidados pessoais → SEMPRE Beleza (nunca cozinha/casa)
+    if (window.NX_PERSONAL_CARE_RX && window.NX_PERSONAL_CARE_RX.test(s) && !/\b(pet|cachorro|gato|cao)\b/.test(s)) return "beleza";
 
     if (/\b(pet|cachorro|cao|caes|gato|gatos|felino|canino|coleira|peitoral|guia\s*pet|caminha\s*(pet|para\s*cao|cachorro|gato)|arranhador|comedouro|bebedouro\s*pet|racao|petisco|areia\s*higienica|tapete\s*higienico)\b/.test(s)) {
       return "pet";
@@ -1979,6 +1981,65 @@
       });
       box.style.display = urls.length ? "grid" : "none";
     }
+    // Pontua a "limpeza" da foto: fundo claro e liso, pouca borda/texto promocional, proporção próxima do quadrado
+    async function scoreCleanliness(file) {
+      let bmp;
+      try { bmp = await createImageBitmap(file); } catch { return -1; }
+      const W = 48, H = 48;
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(bmp, 0, 0, W, H);
+      const px = g.getImageData(0, 0, W, H).data;
+      const lum = new Float32Array(W * H);
+      let sat = 0;
+      for (let i = 0; i < W * H; i++) {
+        const r = px[i * 4], gg = px[i * 4 + 1], b = px[i * 4 + 2];
+        lum[i] = 0.299 * r + 0.587 * gg + 0.114 * b;
+        const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+        if (mx > 60 && (mx - mn) / mx > 0.6) sat++;
+      }
+      let sum = 0, sum2 = 0, n = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (x < 4 || y < 4 || x >= W - 4 || y >= H - 4) { const v = lum[y * W + x]; sum += v; sum2 += v * v; n++; }
+      }
+      const mean = sum / n;
+      const std = Math.sqrt(Math.max(0, sum2 / n - mean * mean));
+      let edges = 0;
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const gx = lum[y * W + x + 1] - lum[y * W + x - 1], gy = lum[(y + 1) * W + x] - lum[(y - 1) * W + x];
+        if (Math.abs(gx) + Math.abs(gy) > 70) edges++;
+      }
+      const edgeFrac = edges / ((W - 2) * (H - 2));
+      const light = Math.min(1, Math.max(0, (mean - 140) / 100));
+      const plain = Math.min(1, Math.max(0, 1 - std / 55));
+      const edgePen = Math.min(1, Math.max(0, (edgeFrac - 0.1) / 0.25));
+      const satPen = Math.min(1, (sat / (W * H)) / 0.45);
+      const ratio = (bmp.width || 1) / (bmp.height || 1);
+      const aspectPen = Math.min(1, Math.abs(Math.log(ratio)));
+      return 40 * light + 35 * plain - 25 * edgePen - 10 * satPen - 10 * aspectPen;
+    }
+    async function autoPickMainPhoto(urls, inlineData) {
+      const items = $("nxCaptureGallery") ? Array.from($("nxCaptureGallery").children) : [];
+      let best = { idx: -1, score: -Infinity, file: null };
+      for (let i = 0; i < urls.length; i++) {
+        try {
+          const f = await imageUrlToFile(urls[i], `captura-${i + 1}.jpg`, inlineData && inlineData[i]);
+          const sc = await scoreCleanliness(f);
+          if (sc > best.score) best = { idx: i, score: sc, file: f };
+        } catch {}
+      }
+      if (best.idx < 0 || !best.file) return;
+      items.forEach((el, i) => { el.style.outline = i === best.idx ? "2px solid #22c55e" : ""; });
+      const badge = document.createElement("div");
+      badge.textContent = "✓ Mais limpa (principal)";
+      badge.style.cssText = "font-size:9.5px;color:#86efac;text-align:center;";
+      if (items[best.idx]) items[best.idx].insertBefore(badge, items[best.idx].firstChild);
+      try {
+        injectFile("productImg", best.file);
+        capStatus(`Foto principal escolhida automaticamente: a nº ${best.idx + 1} (fundo mais limpo, sem texto promocional). Troque pelos botões se preferir.`, "#86efac");
+      } catch {}
+    }
     function receive() {
       const m = String(location.hash || "").match(/[#&]nexora_import=([^&]*)/);
       if (!m) return;
@@ -1989,10 +2050,17 @@
       const urls = (Array.isArray(p.i) ? p.i : []).filter((u) => /^https:\/\//i.test(String(u))).slice(0, 8);
       const name = cleanText(p.t, 60);
       const visual = cleanText(p.d, 220);
-      if (name) setField("inlineProductName", name);
+      if (name) {
+        window.NX_CAPTURE_NAME = name;
+        setField("inlineProductName", name);
+        const nm = $("inlineProductName");
+        if (nm) nm.dataset.nxAuto = "1"; // a IA (describe_product) pode refinar com o nome limpo
+      }
       if (visual) setField("productDetailHint", visual);
       window.NX_PRODUCT_SPECS = { specsSummary: cleanText(p.s, 480), restrictions: [] };
-      renderGallery(urls, Array.isArray(p.x) ? p.x.map((v) => (typeof v === "string" && /^data:image\//.test(v) ? v : "")) : []);
+      const inlineList = Array.isArray(p.x) ? p.x.map((v) => (typeof v === "string" && /^data:image\//.test(v) ? v : "")) : [];
+      renderGallery(urls, inlineList);
+      autoPickMainPhoto(urls, inlineList);
       $("nxBmBox")?.scrollIntoView({ behavior: "smooth", block: "center" });
       capStatus(`Capturado: ${name || "produto"} • ${urls.length} foto(s). Escolha "⭐ Foto Principal" e, se quiser, "🔍 + Print (Specs)".`, "#86efac");
       const chk = $("enableVideoVoiceover");

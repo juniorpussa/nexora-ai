@@ -357,6 +357,7 @@ export const REGRAS_CATEGORIAS = {
   },
   "cosmeticos": {
     "palavrasChave": [
+      "cortador de unha", "corta unha", "unhas", "manicure", "pedicure", "alicate de unha", "esmalte", "barbeador", "barba", "aparador de pelos", "depilador", "pinca", "sobrancelha", "cabelo", "higiene pessoal", "cuidados pessoais",
       "serum",
       "sérum",
       "creme",
@@ -24289,6 +24290,8 @@ export const MATRIZ_CINEMA_NICHOS = {
     macroPadrao: "textura do produto, aplicador e tampa",
     cenarios: [
       "a honed white Carrara marble vanity in a bright sunlit bathroom",
+      "a modern bathroom counter of light polished marble beside a softly blurred mirror",
+      "a lit vanity dressing table with an illuminated round mirror and soft warm bulbs",
       "a pale travertine shelf with soft linen and a round mirror softly blurred",
       "a shallow water surface with gentle ripples and soft morning light",
       "a pastel stone pedestal surrounded by fresh botanicals",
@@ -24661,6 +24664,7 @@ const ALIAS_NICHOS_CINEMA = {
   acessorios: "universal", universal: "universal"
 };
 
+const PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 const REGEX_NICHOS_CINEMA = [
   ["relogios", /\b(relogios?|smartwatch|cronografo|watch(es)?)\b/],
   ["perfumaria", /\b(perfumes?|parfum|eau de|colonia|fragrancias?|body splash)\b/],
@@ -24679,6 +24683,9 @@ const REGEX_NICHOS_CINEMA = [
 
 export function resolverNichoCinema(hint = "", textoProduto = "") {
   const h = normalizarTexto(String(hint || "")).replace(/[\s-]+/g, "_");
+  // higiene, manicure, barba, cabelo, pele e cuidados pessoais → SEMPRE Beleza (nunca cozinha/casa)
+  const tNorm = normalizarTexto(textoProduto);
+  if (tNorm && PERSONAL_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza";
   if (h && ALIAS_NICHOS_CINEMA[h]) {
     const k = ALIAS_NICHOS_CINEMA[h];
     if (k !== "universal") return k;
@@ -24835,9 +24842,27 @@ export function sortearAnguloCopy(excluirIds = []) {
  * fixedGender: gênero obrigatório (a voz TTS segue a mesma pessoa/mãos da cena final); null = segue a voz escolhida.
  * ============================================================================
  */
+// Ambientes PROIBIDOS por nicho (negative environment) — evita incoerência visual (ex.: cortador de unhas na cozinha)
+export const NICHE_FORBIDDEN_ENV = {
+  relogios: "kitchen, food, bathroom, gym floor, muddy outdoors",
+  perfumaria: "kitchen, food, garage, workshop, gym, pet areas",
+  beleza: "kitchen, cutting board, raw meat, food, groceries, garage, workshop, tools, dirt",
+  suplementos: "bathroom vanity, jewelry display, bed, car interior",
+  oculos: "kitchen, bathroom, food, gym floor",
+  calcados: "kitchen, bathroom vanity, bed, dining table, food",
+  brinquedos: "kitchen knives, tools, workshop, bar, alcohol, bathroom, adult-only settings",
+  pet: "dining table with food, bathroom vanity, jewelry, alcohol, raw food on counters",
+  automotivo: "kitchen, bathroom, bedroom, food, cosmetics vanity",
+  bolsas_joias: "kitchen, garage, food, gym floor, workshop",
+  casa: "bathroom vanity with cosmetics, car cabin, gym, jewelry boutique",
+  tech: "kitchen, food, bathroom, water, rain, mud",
+  moda: "kitchen, food, garage, workshop, bathroom sink",
+  universal: "raw food, meat, cutting boards, dirty garage, bathroom fixtures",
+};
+
 export const NICHE_COHERENCE = {
   casa: { fixedGender: null, setting: "a bright modern kitchen with a clean counter", wardrobe: { female: "a casual cotton home top", male: "a casual cotton home t-shirt" } },
-  beleza: { fixedGender: "female", setting: "a softly lit vanity or spa bathroom", wardrobe: { female: "a white spa robe sleeve", male: "a white spa robe sleeve" } },
+  beleza: { fixedGender: "female", setting: "a modern light-marble bathroom counter or a lit vanity with an illuminated mirror", wardrobe: { female: "a white spa robe sleeve", male: "a white spa robe sleeve" } },
   perfumaria: { fixedGender: "female", setting: "an illuminated marble vanity", wardrobe: { female: "a silk blouse sleeve", male: "a silk blouse sleeve" } },
   moda: { fixedGender: null, setting: "a bright fitting room or boutique atelier", wardrobe: { female: "a chic casual knit sleeve", male: "a casual cotton sleeve" } },
   relogios: { fixedGender: "male", setting: "an architectural walnut bench in a refined studio", wardrobe: { female: "a crisp shirt cuff", male: "a crisp shirt cuff" } },
@@ -24862,6 +24887,7 @@ export function resolvePersonaCoherence(nicheKey, requestedGender) {
     gender,
     setting: c.setting,
     wardrobe,
-    clause: `Persona and setting stay coherent with the product: ${handNoun} wearing ${wardrobe} in ${c.setting}, never a business suit or an out-of-context outfit.`,
+    forbidden: NICHE_FORBIDDEN_ENV[nicheKey] || NICHE_FORBIDDEN_ENV.universal,
+    clause: `Persona and setting stay coherent with the product: ${handNoun} wearing ${wardrobe} in ${c.setting}, never a business suit or an out-of-context outfit. Never show or place the scene in: ${NICHE_FORBIDDEN_ENV[nicheKey] || NICHE_FORBIDDEN_ENV.universal}.`,
   };
 }

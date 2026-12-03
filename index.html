@@ -2645,6 +2645,7 @@
 
     function detectProductCategory(rawName) {
       const n = String(rawName || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      if (window.NX_PERSONAL_CARE_RX && window.NX_PERSONAL_CARE_RX.test(n) && !/\b(pet|cachorro|gato|cao)\b/.test(n)) return "beauty";
       if (/\b(oculos|ray.?ban|lente|armacao|polarizad|aviador|wayfarer|solar)\b/.test(n) && !/\bprotetor\b/.test(n)) return "eyewear";
       if (/\b(tenis|sapato|bota|chinelo|sandalia|hoka|nike|adidas|corrida|calcado|sapatenis|chuteira)\b/.test(n)) return "footwear";
       if (/\b(perfume|body\s*splash|colonia|fragrancia|arabe|sabah|eau\s*de|desodorante|essencia|parfum)\b/.test(n)) return "perfume";
@@ -3835,9 +3836,15 @@
       try {
         const res = await describeProductAuto(imgUrlOrDataUrl, null);
         if (myToken !== autoDetectRunToken) return;
+        if (inlineProductName && !inlineProductName.value.trim() && !(res && res.name) && window.NX_CAPTURE_NAME) {
+          inlineProductName.value = String(window.NX_CAPTURE_NAME);
+          inlineProductName.dataset.nxAuto = "1";
+          inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
+        }
         if (res && (res.name || res.desc || res.macro)) {
-          if (res.name && inlineProductName && (forceOverwrite || !inlineProductName.value.trim())) {
+          if (res.name && inlineProductName && (forceOverwrite || !inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
             inlineProductName.value = res.name;
+            inlineProductName.dataset.nxAuto = "1";
             inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
             if (enableVideoVoiceover && enableVideoVoiceover.checked && inlineVoiceScript && !inlineVoiceScript.value.trim()) {
               inlineVoiceScript.value = buildAidaScript(res.name, Number(minDuration?.value || 10) || 10);
@@ -7921,10 +7928,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const refs = Array.isArray(baseImageOrList) ? baseImageOrList.filter(Boolean) : [baseImageOrList].filter(Boolean);
       let lastErr = new Error("Falha ao criar ângulo 3D 9:16.");
 
+      // V56: cada tentativa de geração tem timeout individual de 25 s; 1 retry automático (nunca trava o kit inteiro)
       for (let attempt = 1; attempt <= 2; attempt++) {
         if (signal && signal.aborted) throw new Error("ABORTED_RUN");
+        const ctrl = new AbortController();
+        let timedOut = false;
+        const onOuterAbort = () => ctrl.abort();
+        if (signal) signal.addEventListener("abort", onOuterAbort, { once: true });
+        const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, 25000);
         try {
-          setAngleSlotState(slotIdx, attempt === 1 ? "Gerando 9:16..." : "Tentativa 2/2...", false);
+          setAngleSlotState(slotIdx, attempt === 1 ? "Gerando 9:16..." : "Nova tentativa (1 retry)...", false);
           const qa = await callApi({
             task: "generate_angle",
             aspectRatio: "9:16",
@@ -7932,10 +7945,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             imageUrl: refs[0] || "",
             ...(refs.length > 1 ? { referenceImages: refs } : {}),
             imagePrompt: anglePrompt
-          }, 42000, signal);
+          }, 22000, ctrl.signal);
           const ra = await pollFalJob(qa, (st) => {
             setAngleSlotState(slotIdx, `3D 9:16: ${st}`, false);
-          }, signal);
+          }, ctrl.signal);
+          clearTimeout(timer);
           if (!ra || !ra.imageUrl) throw new Error("Falha ao criar ângulo 3D 9:16.");
           setAngleSlotState(slotIdx, "Recortando PNG...", false);
           const pngUrl = await removeBgFromUrl(ra.imageUrl, (st) => {
@@ -7946,9 +7960,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const permanentDataUrl = await urlToCompactPngDataUrl(finalUrl, 720, 1280);
           return { pngUrl: finalUrl, dataUrl: permanentDataUrl, studioUrl: ra.imageUrl };
         } catch (err) {
-          if (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403) throw err;
-          lastErr = err;
-          if (attempt < 2) await sleep(1400);
+          clearTimeout(timer);
+          const outerAborted = !!(signal && signal.aborted);
+          if (timedOut && !outerAborted) {
+            lastErr = new Error("Tempo esgotado (25s) ao gerar o ângulo.");
+          } else {
+            if (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403) throw err;
+            lastErr = err;
+          }
+          if (attempt < 2) await sleep(timedOut ? 500 : 1400);
+        } finally {
+          clearTimeout(timer);
+          if (signal) signal.removeEventListener("abort", onOuterAbort);
         }
       }
       throw lastErr;
@@ -8008,6 +8031,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                   name: pName,
                   desc: pDesc || (nd ? nd.desc : ""),
                   macro: macroOk ? pMacro : (nd ? nd.macro : "textura do material, bordas e encaixes da peça")
+                  ,multi: parsed.multiple_units === true || String(parsed.multiple_units).toLowerCase() === "true"
                 };
               }
             } catch {}
@@ -8053,13 +8077,58 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         let angle1Url = "";
         let dataUrl1 = uploadedDataUrl || `data:${uploadedMime};base64,${uploadedBase64}`;
 
+        // V56: identifica o produto (preenche "QUAL É O PRODUTO?") e detecta kit com várias unidades/cores lado a lado
+        const nxApplyDescribe = (d) => {
+          if (!d) return false;
+          if (d.name && inlineProductName && (!inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
+            inlineProductName.value = d.name;
+            inlineProductName.dataset.nxAuto = "1";
+            inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          if (d.desc && productDetailHint && !productDetailHint.value.trim()) {
+            productDetailHint.value = d.desc;
+            productDetailHint.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          if (d.macro && macroTarget && !macroTarget.value.trim()) macroTarget.value = d.macro;
+          return true;
+        };
+        let preDesc = null;
+        try {
+          if (angles3Status) angles3Status.textContent = "Passo 1/3: Identificando o produto na foto...";
+          preDesc = await describeProductAuto(dataUrl1, sig);
+          nxApplyDescribe(preDesc);
+        } catch (e) { if (e && e.message === "ABORTED_RUN") throw e; }
+
+        // Várias unidades/cores lado a lado → isola UMA única unidade (a cor mais escura/nítida) antes do recorte
+        let isolatedUrl = "";
+        if (preDesc && preDesc.multi) {
+          if (angles3Status) angles3Status.textContent = "Passo 1/3: Kit com várias cores/unidades detectado — isolando 1 única unidade...";
+          setAngleSlotState(0, "Isolando 1 unidade...", false);
+          const isoSrc = dataUrl1.length > 3500000 ? await urlToCompactPngDataUrl(dataUrl1, 1024, 1024) : dataUrl1;
+          const isoPrompt = "VERTICAL 9:16 SINGLE-UNIT ISOLATION. Keep ONLY ONE single unit of the exact product, picking the darkest, sharpest and most prominent color variant, centered alone on a pure clean white seamless background with soft natural shadow. Delete every duplicate unit and every other color variant from the picture. Preserve the exact geometry, proportions, materials and textures of that one unit, the entire unit fully visible, sharp and uncropped.";
+          for (let t = 1; t <= 2 && !isolatedUrl; t++) {
+            try {
+              const qi = await callApi({ task: "generate_angle", aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: isoSrc, imagePrompt: isoPrompt }, 42000, sig);
+              const ri = await pollFalJob(qi, (st) => setAngleSlotState(0, `Isolando: ${st}`, false), sig);
+              if (ri && ri.imageUrl) isolatedUrl = ri.imageUrl;
+            } catch (err) {
+              if (err && (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403)) throw err;
+            }
+          }
+        }
+
         // ECONOMIA INTELIGENTE: se a foto já está sem fundo, reaproveita sem pagar remove_bg de novo!
-        if (!uploadedIsTransparent) {
-          const r1 = await removeBgWithTripleFallback(uploadedBase64, uploadedMime, (st) => {
-            setAngleSlotState(0, `PNG: ${st}`, false);
-          }, sig);
-          if (!r1 || !r1.imageUrl) throw new Error(r1?.error || "Não foi possível recortar a foto principal.");
-          angle1Url = r1.imageUrl;
+        if (!uploadedIsTransparent || isolatedUrl) {
+          if (isolatedUrl) {
+            angle1Url = await removeBgFromUrl(isolatedUrl, (st) => { setAngleSlotState(0, `PNG: ${st}`, false); }, sig);
+            if (!angle1Url) throw new Error("Não foi possível recortar a unidade isolada.");
+          } else {
+            const r1 = await removeBgWithTripleFallback(uploadedBase64, uploadedMime, (st) => {
+              setAngleSlotState(0, `PNG: ${st}`, false);
+            }, sig);
+            if (!r1 || !r1.imageUrl) throw new Error(r1?.error || "Não foi possível recortar a foto principal.");
+            angle1Url = r1.imageUrl;
+          }
           const blob1 = await fetchMediaBlob(angle1Url);
           dataUrl1 = await blobToDataUrl(blob1);
         }
@@ -8098,7 +8167,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         setUploadedProduct(transparent916DataUrl, b64_1, "image/png", true);
         setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (9:16)" />`, true);
 
-        const needsDescribe = !productDetailHint?.value.trim() || !macroTarget?.value.trim();
+        const needsDescribe = !preDesc && (!inlineProductName?.value.trim() || !productDetailHint?.value.trim() || !macroTarget?.value.trim());
         if (angles3Status) angles3Status.textContent = "Passo 2/3: Gerando Laterais (70°/80°), Topo 75° e De Baixo p/ Cima 9:16...";
 
         const commonTail =
@@ -8239,8 +8308,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const descRes = settledPhase1[phase1Specs.length];
         let descNote = "";
         if (descRes && descRes.status === "fulfilled" && descRes.value) {
-          if (descRes.value.name && inlineProductName && !inlineProductName.value.trim()) {
+          if (descRes.value.name && inlineProductName && (!inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
             inlineProductName.value = descRes.value.name;
+            inlineProductName.dataset.nxAuto = "1";
             inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
           }
           if (descRes.value.desc && productDetailHint && !productDetailHint.value.trim()) {
@@ -8688,6 +8758,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       function detectRealProductCategory(prodRaw, descRaw) {
         const s = `${prodRaw || ""} ${descRaw || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        if (window.NX_PERSONAL_CARE_RX && window.NX_PERSONAL_CARE_RX.test(s) && !/\b(pet|cachorro|gato|cao)\b/.test(s)) return "beauty";
         if (/\b(whey|creatina|creatine|suplemento|supplement|pre.?treino|pre.?workout|glutamina|bcaa|termogenico|hipercalorico|albumina|proteina|colageno|magnesio|vitamina|melatonina|omega)\b/.test(s)) return "supplement";
         if (/\b(pet|cachorro|cao|caes|gato|gatos|coleira|peitoral|caminha|arranhador|comedouro|racao|petisco)\b/.test(s)) return "pet";
         if (/\b(brinquedo|boneca|boneco|carrinho|lego|pelucia|infantil|crianca|bebe|slime|massinha|educativo)\b/.test(s)) return "toys";
@@ -13253,6 +13324,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   function detectKey(text) {
     const s = norm(text);
     if (!s.trim()) return "universal";
+    if (window.NX_PERSONAL_CARE_RX && window.NX_PERSONAL_CARE_RX.test(s) && !/\b(pet|cachorro|gato|cao)\b/.test(s)) return "beleza";
     if (/\b(oculos|headset) (vr|de realidade)|\bvr\b|realidade virtual|meta quest/.test(s)) return "tech";
     if (/\bprocessador\b/.test(s) && CPU_RX.test(s)) return "tech";
     for (const k of ORDER) {
@@ -14336,6 +14408,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   }, true);
   // Nome digitado pelo usuário → completa campos vazios com o nicho real
   document.addEventListener("input", (e) => {
+    if (e.isTrusted && e.target && e.target.id === "inlineProductName") delete e.target.dataset.nxAuto;
+  }, true);
+  document.addEventListener("input", (e) => {
     if (!e.isTrusted || !e.target || e.target.id !== "inlineProductName") return;
     clearTimeout(refreshVisualFields._u);
     refreshVisualFields._u = setTimeout(() => refreshVisualFields("nome"), 1300);
@@ -15134,6 +15209,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 })();
 </script>
 
+<script>
+window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
+</script>
 <script src="./nexora-saas.js"></script>
   <script src="./nexora-cinema-ui.js?v=8"></script>
 </body>
