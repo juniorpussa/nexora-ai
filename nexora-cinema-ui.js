@@ -12,7 +12,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v96_vision_free_director_locked_bg"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v97_single_unit_real_vision"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -268,6 +268,11 @@ window.NX_CACHE_VERSION = "v96_vision_free_director_locked_bg"; // cache de kit/
     }
   };
 
+  // v97: perfil proprio para utensilios/cuidados solidos (mesma estetica clara, sem vocabulario de cosmetico)
+  NICHE_PROFILES.utensilios = Object.assign({}, NICHE_PROFILES.beleza, {
+    id: "utensilios", nome: "Utensílios & Cuidados Sólidos", badge: "🛠️ Utensílios • Precisão & Estúdio",
+    summaryHint: "Cenas de ~2,5s • Estúdio limpo & macro • Trilha leve",
+  });
   window.NEXORA_NICHE_PROFILES = NICHE_PROFILES;
 
   function detectNicheFromText(nome, detalhes) {
@@ -275,7 +280,9 @@ window.NX_CACHE_VERSION = "v96_vision_free_director_locked_bg"; // cache de kit/
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
-    // higiene, unhas, barba, cabelo, pele e cuidados pessoais → SEMPRE Beleza (nunca cozinha/casa)
+    // v97: solido/mecanico NUNCA e Beleza & Skincare
+    if (window.NX_IS_SOLID && window.NX_IS_SOLID(s)) return "utensilios";
+    // higiene, unhas, barba, cabelo, pele e cuidados pessoais (liquidos/cosmeticos) → Beleza (nunca cozinha/casa)
     if (window.NX_PERSONAL_CARE_RX && window.NX_PERSONAL_CARE_RX.test(s) && !/\b(pet|cachorro|gato|cao)\b/.test(s)) return "beleza";
 
     if (/\b(pet|cachorro|cao|caes|gato|gatos|felino|canino|coleira|peitoral|guia\s*pet|caminha\s*(pet|para\s*cao|cachorro|gato)|arranhador|comedouro|bebedouro\s*pet|racao|petisco|areia\s*higienica|tapete\s*higienico)\b/.test(s)) {
@@ -2156,6 +2163,30 @@ window.NX_CACHE_VERSION = "v96_vision_free_director_locked_bg"; // cache de kit/
       return { clean, edge: edgeFrac, light, plain, spec: edgeFrac * 100 * (0.4 + 0.6 * light) };
     }
     window.NX_SCORE_IMAGE = analyzeImage;
+    // v97: campos genericos/placeholder (macro + descricao visual) sao SUBSTITUIDOS por texto real lido da foto da unica unidade
+    const NX_GENERIC_FIELD_RX = /(id[eê]nticos?\s+(à|a)\s+foto|textura do material, bordas e encaixes|textura do produto, aplicador e tampa|embalagem com tampa ou v[aá]lvula pump|lacra[cç][aã]o da tampa|solado amortecedor, costura|dobradi[cç]a met[aá]lica, lente e haste|l[aâ]minas, encaixes e bot[aã]o|bot[oõ]es, portas, grade e acabamento|trama do tecido, costuras|fecho, ferragens e brilho|encaixe de fixa[cç][aã]o, bot[oõ]es e acabamento|textura do material, costuras e fecho|encaixes, partes m[oó]veis e textura|formato, cores, materiais e detalhes)/i;
+    window.NX_IS_GENERIC_FIELD = (v) => { const t = String(v || "").trim(); return t.length < 25 || NX_GENERIC_FIELD_RX.test(t); };
+    window.NX_ENSURE_REAL_FIELDS = async function (imageDataUrl) {
+      try {
+        const macroEl = $("macroTarget"), descEl = $("productDetailHint"), nameEl = $("inlineProductName");
+        const needMacro = !macroEl || window.NX_IS_GENERIC_FIELD(macroEl.value);
+        const needDesc = !descEl || window.NX_IS_GENERIC_FIELD(descEl.value);
+        if (!needMacro && !needDesc) return true;
+        if (!imageDataUrl) return false;
+        const ctx = window.NX_PAGE_CTX || {};
+        const r = await postJson({
+          task: "fill_visual_fields", action: "fill_visual_fields", image: imageDataUrl,
+          productName: (nameEl && nameEl.value) || ctx.t || "", pageDescription: ctx.d || "", pageSpecs: ctx.s || "",
+          prints: Array.isArray(window.NX_PRINT_IMAGES) ? window.NX_PRINT_IMAGES.slice(0, 3) : []
+        });
+        if (r && r.ok) {
+          if (needMacro && r.macroDetail) forceSetField("macroTarget", r.macroDetail);
+          if (needDesc && r.visualDescription) forceSetField("productDetailHint", r.visualDescription);
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    };
     // PILOTO AUTOMÁTICO: foto principal mais limpa → PNG sem fundo + cor única → até 3 prints com especificações → kit 6 ângulos 3D
     async function autoPickMainPhoto(urls, inlineData) {
       const items = $("nxCaptureGallery") ? Array.from($("nxCaptureGallery").children) : [];
@@ -2177,6 +2208,7 @@ window.NX_CACHE_VERSION = "v96_vision_free_director_locked_bg"; // cache de kit/
         const t = await triagePhotos(cand.map((c) => c.file));
         if (t && t.ok) {
           triage = t;
+          if (t.needsIsolation) window.NX_FORCE_ISOLATE = true; // v97: todas as fotos tem varias unidades -> isola 1 unidade via kontext antes de salvar/gerar angulos
           const c = cand[t.cleanProductIndex];
           if (c) best = c;
           triagePrints = (t.printIndices || []).map((i) => cand[i]).filter((x) => x && x !== best);

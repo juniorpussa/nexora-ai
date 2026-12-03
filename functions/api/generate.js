@@ -1564,6 +1564,7 @@ const ACTION_CREDIT_COSTS = {
   verify_angle_fidelity: 0,
   count_products: 0,
   creative_director: 0,
+  fill_visual_fields: 0,
   audit_scene_frame: 0,
   verify_distinct_angle: 0,
   triage_product_photos: 0,
@@ -1591,6 +1592,7 @@ const ACTION_DESCRIPTIONS = {
   verify_angle_fidelity: "Verificação de fidelidade de ângulo 3D",
   count_products: "Auditoria: contagem de produtos e creme na mão",
   creative_director: "Diretor Criativo IA (visão)",
+  fill_visual_fields: "Preenchimento real de macro e descrição visual",
   audit_scene_frame: "Auditoria do frame-base da cena",
   verify_distinct_angle: "Verificação de ângulo distinto",
   triage_product_photos: "Triagem das fotos + preenchimento dos campos em 1 chamada",
@@ -1638,6 +1640,7 @@ const ACTION_ALIASES = {
   verify_angle_fidelity: "verify_angle_fidelity",
   count_products: "count_products",
   creative_director: "creative_director",
+  fill_visual_fields: "fill_visual_fields",
   audit_scene_frame: "audit_scene_frame",
   verify_distinct_angle: "verify_distinct_angle",
   triage_product_photos: "triage_product_photos",
@@ -2496,6 +2499,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
   if (ctx.debrand) negative = `${negative}, ${CLIP_NEG_DEBRAND}`;
   if (sceneMode) {
     const nk = safeNicheKey(body);
+    negative = `${negative}, food, meat, steak, butter, plate, kitchen stove, refrigerator, kitchen sink, duplicate product, second color variant`;
     if (!sceneUseHands) negative = `${negative}, hands, fingers, person, kitchen sink, faucet, raw meat, steak, food, white bottle, small bottle, cream drop, upside down product, morphed star wheel`;
     if (NICHE_ROOM_LOCK[nk]) negative = `${negative}, kitchen, microwave, oven, refrigerator, kitchen appliances, mismatched hands, disembodied hands, different skin tones, white cream, bottle`;
     negative = `${negative}, ${NICHE_FORBIDDEN_ENV[nk] || NICHE_FORBIDDEN_ENV.universal}${NICHE_ROOM_LOCK[nk] ? ", kitchen, food, meat, steak, fruit, dining table, cooking, sofa, living room" : ""}`;
@@ -3477,7 +3481,8 @@ async function triageProductPhotos(body, falKey) {
     '(4) macro_detail = os 3 detalhes físicos reais mais impressionantes DESTE produto específico (materiais reais, acabamento, mecanismo, lâmina, engrenagem, costura, textura, LED etc.), separados por vírgula, 80 a 200 caracteres, NUNCA genérico como "textura do material, bordas e encaixes da peça". ' +
     "(5) visual_description = 200 a 340 caracteres descrevendo UMA ÚNICA unidade na cor principal: formato exato, peças, botões, proporções, materiais e funcionalidades vistos nas fotos e no anúncio; nunca descreva par, kit ou duplicata; nunca comece com \"A imagem mostra\"; sem texto de venda e sem marcas. " +
     "Tudo em português do Brasil, frases completas. Responda APENAS com JSON válido, sem markdown, exatamente neste formato: " +
-    '{"clean_product_index": 0, "print_indices": [1, 2], "product_name": "...", "macro_detail": "...", "visual_description": "..."}';
+    '(6) photos = para CADA foto (todas, pelo indice) conte unit_count (quantas unidades do produto aparecem: variacoes de cor lado a lado, kits e pares contam como varias) e has_text_overlay (true se tem texto, infografico, selo ou tabela sobreposta). ' +
+    '{"clean_product_index": 0, "print_indices": [1, 2], "product_name": "...", "macro_detail": "...", "visual_description": "...", "photos": [{"index": 0, "unit_count": 1, "has_text_overlay": false}]}';
   let lastErr = "";
   for (const model of LLM_MODELS) {
     const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 1100 }, 45000);
@@ -3498,9 +3503,48 @@ async function triageProductPhotos(body, falKey) {
       falKey
     );
     if (clean < 0 && !productName) { lastErr = "triagem vazia"; continue; }
-    return { ok: true, model, cleanProductIndex: clean, printIndices: prints, productName, macroDetail: fixed.macroDetail, visualDescription: fixed.visualDescription };
+    // v97: ESCOLHA ESTRITA — proibido foto com unit_count > 1 ou has_text_overlay como principal; a maior resolucao (bytes) entre as validas
+    const info = new Map();
+    (Array.isArray(p.photos) ? p.photos : []).forEach((ph) => {
+      const i = idx(ph && ph.index);
+      if (i >= 0) info.set(i, { unit: Math.max(0, Math.floor(Number(ph.unit_count)) || 0), text: ph.has_text_overlay === true || String(ph.has_text_overlay).toLowerCase() === "true" });
+    });
+    const sizeOf = (i) => String(imgs[i] || "").length;
+    const valid = [];
+    for (let i = 0; i < imgs.length; i++) { const f = info.get(i); if (f && f.unit === 1 && !f.text) valid.push(i); }
+    let chosen = clean, needsIsolation = false;
+    if (valid.length) {
+      chosen = valid.slice().sort((a, b) => sizeOf(b) - sizeOf(a))[0];
+    } else if (info.size) {
+      // nenhuma foto perfeita: a mais nitida (maior) sem texto sobreposto, e o cliente isola 1 unidade via kontext ANTES de salvar e gerar os angulos
+      const noText = [...info.keys()].filter((i) => !info.get(i).text);
+      const pool = noText.length ? noText : [...info.keys()];
+      chosen = pool.slice().sort((a, b) => sizeOf(b) - sizeOf(a))[0];
+      needsIsolation = true;
+    }
+    const unitCounts = imgs.map((_, i) => (info.get(i) ? info.get(i).unit : null));
+    return { ok: true, model, cleanProductIndex: chosen, printIndices: prints.filter((n) => n !== chosen), productName, macroDetail: fixed.macroDetail, visualDescription: fixed.visualDescription, needsIsolation, unitCounts };
   }
   return { ok: false, error: lastErr || "visão indisponível" };
+}
+
+// v97: preenche DE VERDADE macro + descricao visual (PT-BR especificos) lendo a foto da unica unidade + titulo + prints
+async function fillVisualFields(body, falKey) {
+  const mime = "image/jpeg";
+  const main = normalizeSingleImage(body?.image, mime);
+  if (!main) return { ok: false, error: "envie image" };
+  const prints = (Array.isArray(body?.prints) ? body.prints : []).slice(0, 3).map((x) => normalizeSingleImage(x, mime)).filter(Boolean);
+  const imgs = [main, ...prints];
+  const ctx = {
+    title: stripDemonstratives(sanitizeTrademarks(String(body?.productName || "").slice(0, 160), "pt").text),
+    description: String(body?.pageDescription || body?.description || "").slice(0, 500),
+    specs: String(body?.pageSpecs || body?.specsSummary || "").slice(0, 400),
+  };
+  const r = await rewriteVisualFields(ctx, imgs, falKey);
+  const macro = cutAtBoundary(String(r?.macroDetail || ""), 200);
+  const visual = cutAtBoundary(String(r?.visualDescription || ""), 340);
+  if (fieldBad(macro, 20) || fieldBad(visual, 40)) return { ok: false, error: "campos genericos" };
+  return { ok: true, macroDetail: macro, visualDescription: visual };
 }
 
 // Gemini 2.5 Flash compara um ângulo gerado com o Frontal (Imagem 1): mesma unidade, peças salientes/rodas/discos/botões intactos e visíveis?
@@ -3538,6 +3582,7 @@ async function creativeDirector(body, falKey) {
   const nome = cleanInlineText(String(body?.productName || body?.nomeProduto || ""), 160);
   const desc = cleanInlineText(String(body?.description || body?.visualDescription || ""), 400);
   const specs = cleanInlineText(String(body?.specsSummary || ""), 500);
+  const macroField = cleanInlineText(String(body?.macroDetail || ""), 240);
   const sec = Number(body?.durationSec || body?.sec || 10) || 10;
   const targetChars = sec <= 12 ? 205 : sec <= 17 ? 308 : sec <= 24 ? 410 : 615;
   const universe = cleanInlineText(String(body?.universeScene || ""), 300);
@@ -3548,11 +3593,12 @@ async function creativeDirector(body, falKey) {
   const build = (rejected) => [
     "Voce e o DIRETOR CRIATIVO de anuncios de TikTok Shop. Olhe a(s) foto(s) do produto e o titulo e descreva APENAS o que o objeto realmente e.",
     nome ? `Titulo do anuncio: "${nome}".` : "",
-    desc ? `Descricao: ${desc}.` : "",
+    desc ? `Descricao visual: ${desc}.` : "",
+    macroField ? `Detalhe tecnico para super macro: ${macroField}.` : "",
     specs ? `Ficha tecnica real: ${specs}.` : "",
     DIRECTOR_STYLE_DNA,
     universe ? `O usuario escolheu manualmente o universo visual: "${universe}". O cenario unico DEVE usar esse universo.` : "O cenario unico deve ser sob medida para o produto visto na foto (ex.: bancada de marmore minimalista com luz natural de estudio para acessorios de precisao; mesa escura de madeira e metal escovado para relogios/tech; estudio dark neon para eletronicos/fitness).",
-    `Responda SOMENTE com JSON valido (sem markdown) com EXATAMENTE as chaves: {"realProductEssence": "em portugues, 1 a 3 frases: o que o produto e, como funciona na pratica e seus beneficios reais; PROIBIDO inventar atributos de cosmetico, creme, comida ou roupa se o objeto nao for isso", "isCosmeticOrLiquid": true ou false (true SOMENTE se for creme, liquido, sérum, perfume ou cosmetico), "narrationScriptPTBR": "roteiro comercial persuasivo em portugues do Brasil, entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres, falando 100% das funcoes reais do produto visto na foto: gancho forte (ate 8 palavras) > beneficio concreto > prova > CTA final em que voce ${ctaPlat}. Sem marcas registradas, sem preco, sem escassez falsa", "singleUnifiedStudioScene": "em INGLES, 1 UNICO cenario cinematografico de estudio, com elementos fixos de primeiro plano e de segundo plano (fundo desfocado), sem pessoas, sem maos, sem comida, sem outros produtos"}.`,
+    `Responda SOMENTE com JSON valido (sem markdown) com EXATAMENTE as chaves: {"realProductEssence": "em portugues, 1 a 3 frases: o que o produto e, como funciona na pratica e seus beneficios reais; PROIBIDO inventar atributos de cosmetico, creme, comida ou roupa se o objeto nao for isso", "isCosmeticOrLiquid": true ou false (true SOMENTE se for creme, liquido, sérum, perfume ou cosmetico), "narrationScriptPTBR": "roteiro comercial persuasivo em portugues do Brasil, entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres, falando 100% das funcoes reais do produto visto na foto: gancho forte (ate 8 palavras) > beneficio concreto > prova > CTA final em que voce ${ctaPlat}. Sem marcas registradas, sem preco, sem escassez falsa", "singleUnifiedStudioScene": "em INGLES, 1 UNICO cenario cinematografico de estudio, com elementos fixos de primeiro plano e de segundo plano (fundo desfocado), sem pessoas, sem maos, SEM comida, carne, manteiga, prato, fogao, geladeira ou pia, sem outros produtos"}.`,
     rejected ? `ATENCAO: a versao anterior foi REJEITADA por conter palavras incompativeis com este objeto (${rejected}). Reescreva sem elas, falando so das funcoes reais do produto.` : "",
   ].filter(Boolean).join("\n");
 
@@ -4107,7 +4153,7 @@ export async function onRequestPost(context) {
     // v48: roteiro de narração inédito (0 créditos, exige login)
     if (action === "generate_script") {
       if (body.useCreativeDirector === true && (body.directorImage || body.image)) {
-        const dir = await creativeDirector({ ...body, productName: body.productName || body.nomeProduto, description: body.visualDescription || body.description }, falKey);
+        const dir = await creativeDirector({ ...body, productName: body.productName || body.nomeProduto, description: body.visualDescription || body.description, macroDetail: body.macroDetail }, falKey);
         if (dir.ok && dir.narrationScriptPTBR) {
           return jsonResponse({ ok: true, status: "COMPLETED", script: dir.narrationScriptPTBR, narrationText: dir.narrationScriptPTBR, text: dir.narrationScriptPTBR, engine: `fal-ai/any-llm/vision:${dir.model}`, director: true, realProductEssence: dir.realProductEssence, singleUnifiedStudioScene: dir.singleUnifiedStudioScene, isCosmeticOrLiquid: dir.isCosmeticOrLiquid, charged: 0 });
         }
@@ -4155,6 +4201,11 @@ export async function onRequestPost(context) {
     if (action === "triage_product_photos") {
       const out = await triageProductPhotos(body, falKey);
       if (!out.ok) return jsonResponse({ error: out.error, code: "TRIAGE_FAILED" }, 502);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
+    if (action === "fill_visual_fields") {
+      const out = await fillVisualFields(body, falKey);
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
 

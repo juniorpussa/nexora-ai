@@ -2640,6 +2640,7 @@
 
     function detectProductCategory(rawName) {
       const n = String(rawName || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      if (window.NX_IS_SOLID && window.NX_IS_SOLID(n)) return "home_auto"; // v97: solido nunca e beauty
       if (window.NX_PERSONAL_CARE_RX && window.NX_PERSONAL_CARE_RX.test(n) && !/\b(pet|cachorro|gato|cao)\b/.test(n)) return "beauty";
       if (/\b(oculos|ray.?ban|lente|armacao|polarizad|aviador|wayfarer|solar)\b/.test(n) && !/\bprotetor\b/.test(n)) return "eyewear";
       if (/\b(tenis|sapato|bota|chinelo|sandalia|hoka|nike|adidas|corrida|calcado|sapatenis|chuteira)\b/.test(n)) return "footwear";
@@ -7170,7 +7171,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 const flat = await nxFlat(a0);
                 const qa = await callApi({
                   task: "generate_angle", sceneKeyframe: true, aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: flat,
-                  imagePrompt: `Place this exact product, unchanged (same shape, colors and every part), standing ALONE in the center of this single cinematic studio scene: ${nxDirector.scene}. Premium vertical 9:16 commercial photograph, soft directional studio light, shallow depth of field with a softly blurred background, nothing else on the surface.`
+                  imagePrompt: `Place this exact product, unchanged (same shape, colors and every part), standing ALONE in the center of this single cinematic studio scene: ${nxDirector.scene}. Premium vertical 9:16 commercial photograph, soft directional studio light, shallow depth of field with a softly blurred background, nothing else on the surface; the scene contains no food, meat, butter, plates, stove, refrigerator, sink, hands or people.`
                 }, 42000, runSignal);
                 const u = await nxPollKf(qa, runSignal);
                 if (u) return u;
@@ -7188,7 +7189,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (i === 0) return master;
             const flatAngle = await nxFlat(angleSrc);
             const ak = (Array.isArray(act.kitKeys) && act.kitKeys[0]) || "frontal";
-            const prompt = `Keep the EXACT SAME background room, lighting, surface, and out-of-focus background elements from the scene reference without changing a single object in the room; only rotate/reposition the single hero product to ${NX_ANGLE_LABEL[ak] || NX_ANGLE_LABEL.frontal} and adjust camera framing to ${NX_SHOT_TYPE[i % 4]}. Image 1 is the scene reference (background anchor); Image 2 shows the exact product from the required angle.`;
+            const prompt = `Keep the EXACT SAME background room, lighting, surface, and out-of-focus background elements from the scene reference without changing a single object in the room; only rotate/reposition the single hero product to ${NX_ANGLE_LABEL[ak] || NX_ANGLE_LABEL.frontal} and adjust camera framing to ${NX_SHOT_TYPE[i % 4]}. No food, meat, butter, plates, stove, refrigerator, sink, hands or people anywhere. Image 1 is the scene reference (background anchor); Image 2 shows the exact product from the required angle.`;
             for (let t = 0; t < 2; t++) {
               try {
                 const qa = await callApi({ task: "generate_angle", sceneKeyframe: true, aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: master, referenceImages: [master, flatAngle], imagePrompt: prompt }, 42000, runSignal);
@@ -8061,7 +8062,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     window.NX_KIT_V = 54;
     // Cache global do kit: reabrir o mesmo produto/foto leva 0 s (IndexedDB, 30 dias)
     // Limpeza única do cache antigo (v1 podia guardar ângulos feitos com outras fotos do anúncio / vários produtos)
-    try { if (localStorage.getItem("nx_kitcache_clean") !== "v96_vision_free_director_locked_bg") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v96_vision_free_director_locked_bg"); } } catch {}
+    try { if (localStorage.getItem("nx_kitcache_clean") !== "v97_single_unit_real_vision") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v97_single_unit_real_vision"); } } catch {}
     async function nxHashStr(s) {
       s = String(s || "");
       const src = s.length > 400000 ? s.slice(0, 200000) + s.slice(-200000) + s.length : s;
@@ -8070,7 +8071,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxKitDb() {
       return new Promise((res, rej) => {
-        const rq = indexedDB.open("nexora_kit_cache_v96_vision_free_director_locked_bg", 1);
+        const rq = indexedDB.open("nexora_kit_cache_v97_single_unit_real_vision", 1);
         rq.onupgradeneeded = () => rq.result.createObjectStore("kits");
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
@@ -8321,6 +8322,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         }
 
+        // v97: campos macro/descricao NUNCA ficam com texto generico — preenche de verdade por visao (PT-BR especifico)
+        try { if (window.NX_ENSURE_REAL_FIELDS) { const imgF = (window.NX_V48_COMPRESS_REF ? await window.NX_V48_COMPRESS_REF(dataUrl1) : dataUrl1) || dataUrl1; await window.NX_ENSURE_REAL_FIELDS(imgF); } } catch (e) {}
         // V56: identifica o produto (preenche "QUAL É O PRODUTO?") e detecta kit com várias unidades/cores lado a lado
         const nxApplyDescribe = (d) => {
           if (!d) return false;
@@ -8361,7 +8364,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (angles3Status) angles3Status.textContent = "Kit com várias cores/unidades detectado — isolando 1 única unidade...";
           setAngleSlotState(0, "Isolando 1 unidade...", false);
           const isoSrc = dataUrl1.length > 3500000 ? await urlToCompactPngDataUrl(dataUrl1, 1024, 1024) : dataUrl1;
-          const isoPrompt = "Isolate ONLY the single main front-facing product unit in the center on a pure solid studio background, completely removing any duplicate units, secondary colors, boxes, or extra items. VERTICAL 9:16 SINGLE-UNIT ISOLATION. Keep ONLY ONE single unit of the exact product, picking the darkest, sharpest and most prominent color variant, centered alone on a pure clean white seamless background with soft natural shadow. Delete every duplicate unit, every other color variant, and any box, packaging, blister, tag or label card from the picture: ONLY the bare product remains, one single unit. Preserve the exact geometry, proportions, materials and textures of that one unit, the entire unit fully visible, sharp and uncropped.";
+          const isoPrompt = "Keep ONLY ONE single hero unit in the center (choose the primary black/dark unit), completely erase all other duplicate units and color variants, output 1 single isolated object on pure white background. VERTICAL 9:16 SINGLE-UNIT ISOLATION. Keep ONLY ONE single unit of the exact product, picking the darkest, sharpest and most prominent color variant, centered alone on a pure clean white seamless background with soft natural shadow. Delete every duplicate unit, every other color variant, and any box, packaging, blister, tag or label card from the picture: ONLY the bare product remains, one single unit. Preserve the exact geometry, proportions, materials and textures of that one unit, the entire unit fully visible, sharp and uncropped.";
           for (let t = 1; t <= 2 && !isolatedUrl; t++) {
             try {
               const qi = await callApi({ task: "generate_angle", aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: isoSrc, imagePrompt: isoPrompt }, 42000, sig);
@@ -8644,6 +8647,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // (varredura final removida: cada ângulo já tem 1 retry imediato; falhas ficam com o botão "Gerar só este")
 
+        try { const frK = finalKit.find((x) => x.key === "frontal"); if (frK && window.NX_ENSURE_REAL_FIELDS) { const imgR = (window.NX_V48_COMPRESS_REF ? await window.NX_V48_COMPRESS_REF(frK.dataUrl || frK.url) : (frK.dataUrl || frK.url)) || (frK.dataUrl || frK.url); await window.NX_ENSURE_REAL_FIELDS(imgR); } } catch (e) {} // v97: nunca deixa macro/descricao genericos
         window.nexora3Angles = finalKit;
         window.nexora6Angles = finalKit;
 
@@ -9107,6 +9111,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       function detectRealProductCategory(prodRaw, descRaw) {
         const s = `${prodRaw || ""} ${descRaw || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        if (window.NX_IS_SOLID && window.NX_IS_SOLID(s)) return "universal"; // v97: solido nunca e beauty
         if (window.NX_PERSONAL_CARE_RX && window.NX_PERSONAL_CARE_RX.test(s) && !/\b(pet|cachorro|gato|cao)\b/.test(s)) return "beauty";
         if (/\b(whey|creatina|creatine|suplemento|supplement|pre.?treino|pre.?workout|glutamina|bcaa|termogenico|hipercalorico|albumina|proteina|colageno|magnesio|vitamina|melatonina|omega)\b/.test(s)) return "supplement";
         if (/\b(pet|cachorro|cao|caes|gato|gatos|coleira|peitoral|caminha|arranhador|comedouro|racao|petisco)\b/.test(s)) return "pet";
