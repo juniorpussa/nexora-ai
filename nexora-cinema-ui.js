@@ -1315,7 +1315,7 @@
 
           <!-- 2) TRILHA SONORA UNIFICADA -->
           <div class="nx-choice-box">
-            <label class="nx-lbl">🎵 Trilha Sonora (10 Estilos por Nicho)</label>
+            <label class="nx-lbl">🎵 Trilha Sonora (200 Trilhas Livres • por Categoria)</label>
             <div class="nx-mode-pair">
               <button type="button" class="nx-mode-opt locked-auto" id="nxBtnTrilhaAuto" disabled>✓ Melhor Opção</button>
               <button type="button" class="nx-mode-opt" id="nxBtnTrilhaManual">🎧 Escolher Estilo</button>
@@ -1634,6 +1634,7 @@
     const btnTMan = document.getElementById("nxBtnTrilhaManual");
     const selT = document.getElementById("nxSelectTrilhaManual");
     const selFonte = document.getElementById("nxSelectFonteTrilha");
+    loadTrackCatalog();
 
     const btnCAuto = document.getElementById("nxBtnCenarioAuto");
     const btnCMan = document.getElementById("nxBtnCenarioManual");
@@ -1813,20 +1814,79 @@
     });
   }
 
-  // V53: candidatos locais por nicho (padrão de nomes do banco: tracks/<id-da-trilha>-01..03.mp3), preferindo as ainda não usadas
+  // V54: catálogo local de 200 trilhas livres (CC0 / Domínio Público) agrupadas por categoria — tracks/catalog.js
+  const TRACK_CATEGORY_LABELS = {
+    luxo: "💎 Luxo & Cinemático", energetico: "⚡ Energético & Pop", tech: "🤖 Tech & Eletrônico", beleza: "💄 Beleza & Moda",
+    "cozinha-casa": "🏠 Cozinha & Casa", fitness: "🏋️ Fitness & Suplementos", automotivo: "🏎️ Automotivo & Phonk"
+  };
+  const NICHE_TO_TRACK_CATEGORY = {
+    moda_feminina: "beleza", beleza: "beleza", perfumes: "luxo", relogios: "luxo", oculos: "luxo", calcados: "fitness",
+    eletronicos: "tech", suplementos: "fitness", casa: "cozinha-casa", pet: "cozinha-casa", brinquedos: "energetico", universal: "energetico"
+  };
+  function catalogTracks() {
+    const c = window.NEXORA_TRACK_CATALOG;
+    return c && Array.isArray(c.tracks) ? c.tracks : [];
+  }
+  function trackCategoryForNiche() {
+    const txt = `${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.toLowerCase();
+    if (/(carro|automotiv|moto|pneu|veicul|veículo|volante|farol|painel automotivo)/.test(txt)) return "automotivo";
+    if (/(cozinha|panela|frigideira|utensilio|utensílio|airfryer|air fryer|talher|marmita)/.test(txt)) return "cozinha-casa";
+    return NICHE_TO_TRACK_CATEGORY[state.ultimaCategoria] || "energetico";
+  }
+  function renderCatalogSelect() {
+    const sel = document.getElementById("nxSelectFonteTrilha");
+    if (!sel) return;
+    const list = catalogTracks();
+    const keep = sel.value || "instant";
+    sel.innerHTML = "";
+    const auto = document.createElement("option");
+    auto.value = "instant";
+    auto.textContent = `💿 Trilha Local Grátis (escolhida pelo nicho • sorteia entre ${list.length} • R$ 0,00)`;
+    sel.appendChild(auto);
+    Object.keys(TRACK_CATEGORY_LABELS).forEach((cat) => {
+      const items = list.filter((t) => t.category === cat);
+      if (!items.length) return;
+      const og = document.createElement("optgroup");
+      og.label = `${TRACK_CATEGORY_LABELS[cat]} (${items.length})`;
+      items.forEach((t) => {
+        const o = document.createElement("option");
+        o.value = t.file;
+        o.textContent = `${t.file.replace(/^tracks\//, "").replace(/\.mp3$/, "")} — ${String(t.title || "").slice(0, 38)}`;
+        og.appendChild(o);
+      });
+      sel.appendChild(og);
+    });
+    const mute = document.createElement("option");
+    mute.value = "mute";
+    mute.textContent = "🔇 Sem Música (Somente Voz / Efeitos)";
+    sel.appendChild(mute);
+    sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "instant";
+  }
+  function loadTrackCatalog() {
+    if (catalogTracks().length) { renderCatalogSelect(); return; }
+    const sc = document.createElement("script");
+    sc.src = "tracks/catalog.js";
+    sc.onload = renderCatalogSelect;
+    document.head.appendChild(sc);
+  }
+
+  // V54: escolhe do catálogo (200 trilhas CC0): trilha manual > categoria do nicho; nunca repete a última usada
   function localTrackCandidates(id, trk) {
-    const slug = String(id || "").replace(/_/g, "-");
-    const niche = [
-      trk && trk.arquivoPreviewMp3,
-      ...(trk && Array.isArray(trk.arquivosMp3) ? trk.arquivosMp3 : []),
-      `tracks/${slug}-01.mp3`, `tracks/${slug}-02.mp3`, `tracks/${slug}-03.mp3`
-    ].filter(Boolean);
-    const uniq = [...new Set(niche)];
     const used = getUsedList(STORAGE_USED_TRACKS);
-    const fresh = uniq.filter((p) => !used.includes(p));
-    const rest = uniq.filter((p) => used.includes(p));
+    const last = used[used.length - 1];
     const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
-    return [...shuffle(fresh), ...shuffle(rest), "tracks/trap-pesado.mp3"];
+    const manual = document.getElementById("nxSelectFonteTrilha")?.value;
+    const all = catalogTracks().map((t) => t.file);
+    const out = [];
+    if (manual && /^tracks\//.test(manual)) out.push(manual);
+    const cat = trackCategoryForNiche();
+    const inCat = catalogTracks().filter((t) => t.category === cat).map((t) => t.file);
+    const pool = inCat.length >= 8 ? inCat : all;
+    const notLast = pool.filter((p) => p !== last);
+    out.push(...shuffle(notLast.filter((p) => !used.includes(p))), ...shuffle(notLast.filter((p) => used.includes(p))));
+    const slug = String(id || "").replace(/_/g, "-");
+    out.push(trk && trk.arquivoPreviewMp3, `tracks/${slug}-01.mp3`, "tracks/trap-pesado.mp3");
+    return [...new Set(out.filter(Boolean))];
   }
 
   function installFetchBridge() {
