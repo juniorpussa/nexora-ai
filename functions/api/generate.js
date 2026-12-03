@@ -830,6 +830,10 @@ const WATCH_GEOMETRY_DETAIL_LOCK =
 const WATCH_DEBRAND_CLAUSE =
   "Dial, bezel, case and strap surfaces are clean and unbranded: no brand names, no logos, no wordmarks or lettering anywhere on the watch — keep only indices, hands and subdial markings.";
 
+// Kit 6 Ângulos (nano-banana-2.1/edit): remove SOMENTE texto/logotipo de marca; geometria, cores e texturas idênticas
+const ANGLE_BRAND_REMOVAL_CLAUSE =
+  "Remove only the brand name text and logo from the product surface, dial or label; keep 100% of the geometry, colors and textures identical to the reference, with every other detail untouched.";
+
 const PRODUCT_DEBRAND_CLAUSE =
   "Clean unbranded surface, dial and label: all brand names, logos, wordmarks and trademark lettering are removed from the product surface; keep the exact same shape, colors, materials and label layout as clean unbranded areas, zero brand logo text.";
 
@@ -2102,6 +2106,9 @@ const NICHE_DETAIL2 = {
 const MACRO_PUSH =
   "Controlled 100mm macro zoom-in push, filling 75-85% of the frame with sharp focus on texture, craftsmanship, materials and key components, without cutting off the main silhouette of the product";
 
+// Ângulo do Kit usado por cada cena intermediária (mesma ordem de sceneMiddlePool)
+const MID_SCENE_KITS = [["top_down"], ["bottom_up"], ["back_180"], ["frontal"], ["frontal"], ["right_45", "frontal"], ["frontal"], ["bottom_up"]];
+
 function sceneMiddlePool(copy, nicheKey) {
   return [
     "Camera tilts down to a 60-degree top-down view of the product (top-down kit angle), steady and sharp, the whole product in frame.",
@@ -2125,11 +2132,11 @@ function buildSceneBlueprint(totalSec, nicheKey) {
     if (i === 0) {
       role = "reveal";
       kit = ["frontal", "right_45"];
-      text = "Heroic reveal in a sharp medium shot, then a smooth orbit from the front view to the right side profile (+45 to +90 degrees right profile) of the real product, using the front and right-side reference images.";
+      text = "Heroic reveal in a sharp medium shot, then a smooth orbit from the front view to the right side profile view (+45 to +90 degrees) of the real product, using only the front and right-side reference images.";
     } else if (i === 1) {
       role = "left_profile";
       kit = ["left_60"];
-      text = "Fluid contralateral orbit to the left side profile (-45 to -90 degrees left side profile facing camera), using the left side reference image as the direct reference: show the left curvature, edges and side structure of the real product, clearly different from the right-side view.";
+      text = "Fluid contralateral orbit to the left side profile view (-45 to -90 degrees, smooth left flank facing camera), using only the left side reference image as the direct reference: show the left curvature, edges and side structure of the real product, never the right side.";
     } else if (i === 2) {
       role = "detail";
       kit = ["frontal"];
@@ -2137,10 +2144,10 @@ function buildSceneBlueprint(totalSec, nicheKey) {
     } else if (i === total - 1) {
       role = "final_use";
       kit = ["frontal"];
-      text = `Real use in context: ${copy.use}; the product stays sharp and fully visible, then settles into a clean, authoritative closing frame.`;
+      text = `Real use in context: ${copy.use}. Single product cleanly worn or held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the product stays sharp and fully visible, then settles into a clean, authoritative closing frame.`;
     } else {
       role = "middle";
-      kit = [["top_down", "bottom_up", "back_180"][(i - 3) % 3]];
+      kit = MID_SCENE_KITS[(i - 3) % MID_SCENE_KITS.length];
       text = mids[(i - 3) % mids.length];
     }
     scenes.push({ index: i, total, role, kitKeys: kit, seconds: SCENE_SECONDS, text });
@@ -2163,6 +2170,9 @@ function buildAngleLegend(body) {
   if (!keys.length) return "Image 1 is the exact real product; the other reference images show the same product from other angles.";
   return `${keys.map((k, i) => `Image ${i + 1} is the exact real product, ${ANGLE_LEGEND_LABELS[k] || "another angle"}`).join("; ")}.`;
 }
+
+const SCENE_PUSH_IN =
+  "During the camera movement, a smooth controlled dolly zoom-in pushes progressively closer while the camera orbits, keeping the full product crisp and well-framed like the detail shot, never overly cropped.";
 
 const SCENE_STRUCTURAL_LOCK =
   "Exact same product geometry from the reference image, zero design alteration: same shape, proportions, colors, materials and component layout in every frame. Natural realistic lighting only, no starburst, no sparks, no lens flare, no glitter.";
@@ -2245,6 +2255,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
         parts.push(`Premium vertical commercial video of ${subject} with two distinct shots in one continuous take. From 0.0s to 2.5s: ${scs[0].text} At 3.0s the camera moves to the next shot, lasting until 5.5s: ${scs[1].text}`);
       }
       if (ctx.isWatch) parts.push(PRODUCT_GEOMETRY_LOCK, WATCH_GEOMETRY_DETAIL_LOCK);
+      parts.push(SCENE_PUSH_IN);
       parts.push(SCENE_STRUCTURAL_LOCK);
     }
   }
@@ -3430,6 +3441,7 @@ export async function onRequestPost(context) {
       finalScenePrompt = `${finalScenePrompt} ${PRODUCT_GEOMETRY_LOCK}`;
       if (isWatchScenePhoto) finalScenePrompt = `${finalScenePrompt} ${WATCH_GEOMETRY_DETAIL_LOCK}`;
       if (debrand) finalScenePrompt = `${finalScenePrompt} ${isWatchScenePhoto ? WATCH_DEBRAND_CLAUSE : PRODUCT_DEBRAND_CLAUSE} ${IMAGE_FIDELITY_CLEAN_LOCK}`;
+      if (debrand && action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${ANGLE_BRAND_REMOVAL_CLAUSE}`;
       // v49: filtro final — nenhum termo de rosto/pele/corpo/anatomia chega à fal.ai
       finalScenePrompt = toFalSafePrompt(finalScenePrompt.replace(/\s{2,}/g, " ").trim(), 3600);
 

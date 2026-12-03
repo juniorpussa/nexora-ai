@@ -2308,39 +2308,42 @@
     }
 
     function buildCinematographyPlan(m, targetSec) {
-      // V53: N cenas de ~2,5s, 2 por clipe. Cena 1 frente + perfil direito → 2 perfil esquerdo → 3 detalhe controlado
-      // → intermediárias (De Cima 60°, De Baixo p/ Cima, Giro 180° + benefícios) → última: uso real + fechamento.
+      // V53: N cenas de ~2,5s, 2 por clipe de 6s, com perfis separados (referências EXCLUSIVAS por clipe):
+      //  • Clipe D: Cena 1 (Frontal + Lado Direito, perfil direito) + Cena 3 (detalhe controlado)
+      //  • Clipe E: Cena 2 (SÓ Lado Esquerdo, perfil esquerdo) + Cena final (uso real + fechamento)
+      //  • Clipes de ângulos: cenas intermediárias em pares consecutivos (De Cima 60°, De Baixo p/ Cima, Giro 180°, macros)
       const profile = getEffectiveDirectorProfile(m);
       const tpl = getActTemplates(m, profile);
       const base = tpl.base[0] || {};
-      const totalScenes = getCutCountForDuration(targetSec);
-      const clips = totalScenes / 2;
-      const midKits = ["top_down", "bottom_up", "back_180"];
-      const sceneInfo = (i) => {
-        if (i === 0) return { role: "scene_reveal", kit: ["frontal", "right_45"], label: "Frente + Perfil Direito" };
-        if (i === 1) return { role: "scene_left_profile", kit: ["left_60"], label: "Perfil Esquerdo" };
-        if (i === 2) return { role: "scene_detail", kit: ["frontal"], label: "Detalhe Controlado" };
-        if (i === totalScenes - 1) return { role: "scene_final_use", kit: ["frontal"], label: "Uso Real + Fechamento" };
-        return { role: "scene_middle", kit: [midKits[(i - 3) % midKits.length]], label: `Ângulo Extra ${i - 2}` };
+      const N = getCutCountForDuration(targetSec);
+      const midKits = [["top_down"], ["bottom_up"], ["back_180"], ["frontal"], ["frontal"], ["right_45", "frontal"], ["frontal"], ["bottom_up"]];
+      const kitOf = (i) => {
+        if (i === 0) return ["frontal", "right_45"];
+        if (i === 1) return ["left_60"];
+        if (i === 2 || i === N - 1) return ["frontal"];
+        return midKits[(i - 3) % midKits.length];
       };
-      const plan = [];
-      for (let k = 0; k < clips; k++) {
-        const iA = k * 2, iB = k * 2 + 1;
-        const A = sceneInfo(iA), B = sceneInfo(iB);
-        plan.push({
+      const labelOf = (i) => (i === 0 ? "Frente + Perfil Direito" : i === 1 ? "Perfil Esquerdo" : i === 2 ? "Detalhe Controlado" : i === N - 1 ? "Uso Real + Fechamento" : `Ângulo Extra ${i - 2}`);
+      const pairs = [[0, 2], [1, N - 1]];
+      for (let i = 3; i < N - 1; i += 2) pairs.push([i, i + 1]);
+      return pairs.map(([iA, iB], k) => {
+        const kitKeys = iA === 1
+          ? ["left_60"]
+          : [...new Set([...kitOf(iA), ...kitOf(iB)])];
+        return {
           ...base,
           key: `clip_${k + 1}`,
-          role: A.role,
-          isHuman: iB === totalScenes - 1,
-          isMacro: iA === 2,
+          role: iA === 0 ? "scene_reveal" : iA === 1 ? "scene_left_profile" : "scene_middle",
+          isHuman: iB === N - 1,
+          isMacro: iA === 2 || iB === 2,
           sceneIndex: iA,
           sceneIndices: [iA, iB],
-          sceneTotal: totalScenes,
-          kitKeys: [...new Set([...A.kit, ...B.kit])],
-          shortLabel: `Clipe ${k + 1}/${clips} • Cenas ${iA + 1}-${iB + 1} • ${A.label} / ${B.label}`
-        });
-      }
-      return plan;
+          sceneTotal: N,
+          kitKeys,
+          kitExclusive: true,
+          shortLabel: `Clipe ${k + 1}/${pairs.length} • Cenas ${iA + 1}+${iB + 1} • ${labelOf(iA)} / ${labelOf(iB)}`
+        };
+      });
     }
 
     function selectGpuCutIndices(total) {
@@ -7175,6 +7178,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneIndex: act.sceneIndex,
                     sceneIndices: act.sceneIndices,
                     sceneKitKeys: act.kitKeys,
+                    sceneKitExclusive: act.kitExclusive === true,
                     sceneTotal: act.sceneTotal || totalUnique * 2,
                     sceneTotalSeconds: targetSec,
                     totalDuration: targetSec,
@@ -14302,10 +14306,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   window.NX_V48_COMPRESS_REF = compressRef;
   // V53: ordem das referências = ângulos da cena primeiro (ex.: Frontal, Lado Direito, Lado Esquerdo), depois o resto do Kit
   const KIT_ORDER = ["frontal", "right_45", "left_60", "top_down", "bottom_up", "back_180"];
-  async function kitRefsForVideo(prefKeys) {
+  async function kitRefsForVideo(prefKeys, exclusive) {
     const pref = Array.isArray(prefKeys) ? prefKeys : [];
     const rank = (k) => { const i = pref.indexOf(k); return i >= 0 ? i : 100 + (KIT_ORDER.indexOf(k) < 0 ? 50 : KIT_ORDER.indexOf(k)); };
-    const kit = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
+    let kit = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
+    // referências EXCLUSIVAS da cena (ex.: perfil esquerdo sem misturar o direito); se o Kit não tiver, usa todos
+    if (exclusive && pref.length) { const only = kit.filter((a) => pref.includes(a.key)); if (only.length) kit = only; }
     kit.sort((a, b) => rank(a.key) - rank(b.key));
     const out = [], keys = [];
     for (const a of kit.slice(0, 6)) {
@@ -14370,7 +14376,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           try { if (!p.nicheKey && window.NX_V45) p.nicheKey = window.NX_V45.currentNiche().key; } catch {}
           if (!p.detalheMacro) p.detalheMacro = ($("macroTarget")?.value || "").trim();
           if (CFG.sendKitToVideo) {
-            const refs = await kitRefsForVideo(p.sceneKitKeys);
+            const refs = await kitRefsForVideo(p.sceneKitKeys, p.sceneKitExclusive === true);
             if (refs.length) { p.kitAngleUrls = refs; p.kitAngleKeys = kitRefsForVideo.lastKeys || []; }
           }
           init = { ...init, body: JSON.stringify(p) };
@@ -14414,17 +14420,26 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     // V53: modo cenas — 1 clipe por cena, na ordem do plano, ~2,5s cada (sem repetir cena, sem picotar)
     if (vids.every((v) => v.act && Number.isInteger(v.act.sceneIndex))) {
-      const ordered = vids.slice().sort((a, b) => a.act.sceneIndex - b.act.sceneIndex);
+      const ordered = vids.slice();
       const sceneDirs = Array.from({ length: ordered.length * 2 + 1 }, () => (Math.random() < 0.5 ? -1 : 1));
-      // cada clipe de 6s → 2 cenas distintas: 0,0–2,5s e 3,0–5,5s
-      const sceneOut = [];
+      // cada clipe de 6s → 2 cenas distintas (0,0–2,5s e 3,0–5,5s), recolocadas na ordem real das cenas (1..N)
+      const entries = [];
       ordered.forEach((v) => {
-        [[0.0, 2.5 / 6], [3.0 / 6, 5.5 / 6]].forEach(([a, b]) => {
-          const i = sceneOut.length;
-          sceneOut.push({
-            ...v, sliceStart: Number(a.toFixed(3)), sliceEnd: Number(b.toFixed(3)), cutStyle: "hero_open", reversedHero: false, nxDur: 2.5, nxWhip: true,
-            nxWhipDirIn: sceneDirs[i], nxWhipDirOut: sceneDirs[i + 1]
-          });
+        const idx = Array.isArray(v.act.sceneIndices) ? v.act.sceneIndices : [v.act.sceneIndex, v.act.sceneIndex + 1];
+        entries.push({ v, scene: idx[0], a: 0.0, b: 2.5 / 6 });
+        entries.push({ v, scene: idx[1], a: 3.0 / 6, b: 5.5 / 6 });
+      });
+      entries.sort((x, y) => x.scene - y.scene);
+      const sceneOut = [];
+      entries.forEach((e) => {
+        const sa = Number(e.a.toFixed(3));
+        const prev = sceneOut[sceneOut.length - 1];
+        // zero corte repetido: nunca a mesma fatia do mesmo clipe duas vezes seguidas
+        if (prev && prev.url === e.v.url && prev.sliceStart === sa) return;
+        const i = sceneOut.length;
+        sceneOut.push({
+          ...e.v, sliceStart: sa, sliceEnd: Number(e.b.toFixed(3)), cutStyle: "hero_open", reversedHero: false, nxDur: 2.5, nxWhip: true,
+          nxWhipDirIn: sceneDirs[i], nxWhipDirOut: sceneDirs[i + 1]
         });
       });
       return sceneOut;
