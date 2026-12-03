@@ -7174,6 +7174,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     imageUrl: kfUrl,
                     sceneIndex: act.sceneIndex,
                     sceneIndices: act.sceneIndices,
+                    sceneKitKeys: act.kitKeys,
                     sceneTotal: act.sceneTotal || totalUnique * 2,
                     sceneTotalSeconds: targetSec,
                     totalDuration: targetSec,
@@ -14299,15 +14300,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     return out;
   }
   window.NX_V48_COMPRESS_REF = compressRef;
-  async function kitRefsForVideo() {
+  // V53: ordem das referências = ângulos da cena primeiro (ex.: Frontal, Lado Direito, Lado Esquerdo), depois o resto do Kit
+  const KIT_ORDER = ["frontal", "right_45", "left_60", "top_down", "bottom_up", "back_180"];
+  async function kitRefsForVideo(prefKeys) {
+    const pref = Array.isArray(prefKeys) ? prefKeys : [];
+    const rank = (k) => { const i = pref.indexOf(k); return i >= 0 ? i : 100 + (KIT_ORDER.indexOf(k) < 0 ? 50 : KIT_ORDER.indexOf(k)); };
     const kit = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
-    kit.sort((a, b) => (a.key === "frontal" ? -1 : b.key === "frontal" ? 1 : 0));
-    const out = [];
+    kit.sort((a, b) => rank(a.key) - rank(b.key));
+    const out = [], keys = [];
     for (const a of kit.slice(0, 6)) {
       const src = a.dataUrl || a.url;
       const r = await compressRef(src);
-      if (r && !out.includes(r)) out.push(r);
+      if (r && !out.includes(r)) { out.push(r); keys.push(a.key); }
     }
+    kitRefsForVideo.lastKeys = keys;
     return out;
   }
 
@@ -14364,8 +14370,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           try { if (!p.nicheKey && window.NX_V45) p.nicheKey = window.NX_V45.currentNiche().key; } catch {}
           if (!p.detalheMacro) p.detalheMacro = ($("macroTarget")?.value || "").trim();
           if (CFG.sendKitToVideo) {
-            const refs = await kitRefsForVideo();
-            if (refs.length) p.kitAngleUrls = refs;
+            const refs = await kitRefsForVideo(p.sceneKitKeys);
+            if (refs.length) { p.kitAngleUrls = refs; p.kitAngleKeys = kitRefsForVideo.lastKeys || []; }
           }
           init = { ...init, body: JSON.stringify(p) };
         } else if (t === "submit_tts" || t === "tts") {

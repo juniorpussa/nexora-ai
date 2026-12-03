@@ -1816,6 +1816,10 @@
             parsed.idsJaUsados = getUsedList(STORAGE_USED_PROMPTS);
             parsed.arquivosTrilhaJaUsados = getUsedList(STORAGE_USED_TRACKS);
             init = { ...init, body: JSON.stringify(parsed) };
+          } else if (act === "generate_angle" || act === "submit_scene" || act === "scene" || act === "generate_image") {
+            // V53: Kit de Ângulos e cenas sempre sem logotipo/marca registrada (blindagem de propriedade intelectual)
+            parsed.keepBrandOnProduct = false;
+            init = { ...init, body: JSON.stringify(parsed) };
           } else if (act === "submit_music" || act === "music") {
             const prod = getProductInfoFromDOM();
             let effectiveMusicMode = state.fonteTrilha === "instant" ? "instant" : "lyria2";

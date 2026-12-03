@@ -83,7 +83,7 @@ const ANGULOS_COPY_PTBR = [
 const N_HERO_LOCKS_GLOBAIS = [
   "the orbit lands on a centered hero framing with the product fully visible, crisp rim light tracing its silhouette",
   "background bokeh streaking with the orbit and landing on a centered heroic low-angle framing",
-  "the orbit lands on an authoritative frontal hero composition, a specular glint sweeping across the surface"
+  "the orbit lands on an authoritative frontal hero composition, a specular highlight sweeping across the surface"
 ];
 
 const MATRIZ_CINEMA_NICHOS = {
@@ -100,7 +100,7 @@ const MATRIZ_CINEMA_NICHOS = {
       "a brushed-steel display cube in a minimal dark boutique with soft spotlight pools"
     ],
     ganchos: [
-      "snap-zoom crash-in from wide to the dial as a hard light glint sweeps across the crystal",
+      "snap-zoom crash-in from wide to the dial as a hard light highlight sweeps across the crystal",
       "unboxing: the lid of a dark presentation box lifts and the watch rises into a beam of light",
       "physical proof: the watch drops onto the set surface and the bracelet settles perfectly, case intact",
       "whip-in from black to a low-angle reveal of the bezel catching a sharp rim light",
@@ -219,13 +219,13 @@ const MATRIZ_CINEMA_NICHOS = {
     cenarios: [
       "a sunlit stone café table on a bright city boulevard",
       "a warm wooden ledge with leaf shadows moving across it",
-      "a white concrete plinth by the sea with summer flare",
+      "a white concrete plinth by the sea with summer light",
       "a terracotta wall ledge in strong afternoon sun",
       "a glossy black acrylic block reflecting a sunset sky"
     ],
     ganchos: [
       "snap-zoom as the temples unfold with a crisp click in the sunlight",
-      "unboxing: the case opens and the glasses are lifted into a sun flare",
+      "unboxing: the case opens and the glasses are lifted into a warm sunlight",
       "physical proof: the lens reflects the bright street while blocking the glare",
       "whip-in to the glasses sliding across the table into frame",
       "the glasses flip open in one motion and the camera punches in on the lens"
@@ -238,8 +238,8 @@ const MATRIZ_CINEMA_NICHOS = {
       "a hand sliding the glasses into a shirt pocket",
       "hands cleaning the lens with a cloth and holding it to the light"
     ],
-    luzes: ["crisp summer sunlight with lens flares", "golden-hour backlight", "bright midday light with hard shadows", "warm sunset rim light"],
-    herois: ["the glasses locked open on the ledge facing camera", "the glasses resting folded with sun glints on the lens"]
+    luzes: ["crisp summer sunlight with soft rays", "golden-hour backlight", "bright midday light with hard shadows", "warm sunset rim light"],
+    herois: ["the glasses locked open on the ledge facing camera", "the glasses resting folded with sun highlights on the lens"]
   },
   calcados: {
     nome: "Calçados",
@@ -374,22 +374,22 @@ const MATRIZ_CINEMA_NICHOS = {
       "a marble counter in a luxury boutique"
     ],
     ganchos: [
-      "snap-zoom as light catches the metal and a sparkle flares",
+      "snap-zoom as light catches the metal",
       "unboxing: a gift box opens and the piece rises into a spotlight",
       "physical proof: the clasp opens and closes smoothly",
       "whip-in to the piece sliding across the display surface",
       "the piece swings gently, catching light, camera punching in"
     ],
     orbitas: ["45-degree orbit showing the hardware and shape", "90-degree orbit revealing thickness and stitching"],
-    macros: ["the clasp mechanism", "the stones/metal sparkle", "the stitching and leather grain", "the hardware engraving-free surface", "the chain links"],
+    macros: ["the clasp mechanism", "the stones/metal polish", "the stitching and leather grain", "the hardware engraving-free surface", "the chain links"],
     acoes: [
       "a hand fastening the clasp and letting the piece catch the light",
       "hands opening the bag and showing its interior compartments",
       "a hand lifting the bag by its handle",
       "hands placing the piece into an open gift box"
     ],
-    luzes: ["warm golden boutique spotlights", "soft window light with sparkle", "low-key light with jewel glints", "elegant diffuse light with rim highlights"],
-    herois: ["the piece locked centered on its display", "the piece displayed still with a single sparkle"]
+    luzes: ["warm golden boutique spotlights", "soft window light", "low-key light with jewel highlights", "elegant diffuse light with rim highlights"],
+    herois: ["the piece locked centered on its display", "the piece displayed still under a steady soft highlight"]
   },
   casa: {
     nome: "Casa/Cozinha/Utilidades",
@@ -487,14 +487,14 @@ const MATRIZ_CINEMA_NICHOS = {
     visualPadrao: "formato, cores, materiais e detalhes idênticos à foto de referência",
     macroPadrao: "textura do material, bordas e encaixes da peça",
     cenarios: [
-      "a dark rock pedestal with subtle golden sparks and volumetric light beams",
+      "a dark rock pedestal with volumetric light beams",
       "a clean light stone surface in a bright modern lifestyle interior",
       "a matte off-white pedestal with gentle sunlit bokeh",
       "a dark glossy plinth with warm rim light and haze",
       "a warm wooden table in a cozy real-life setting"
     ],
     ganchos: [
-      "snap-zoom crash-in on the product as a light glint sweeps across it",
+      "snap-zoom crash-in on the product as a light highlight sweeps across it",
       "unboxing: the product is lifted out of its box into the light",
       "physical proof: the product doing its main job right away",
       "whip-in to the product sliding into frame",
@@ -831,7 +831,7 @@ const WATCH_DEBRAND_CLAUSE =
   "Dial, bezel, case and strap surfaces are clean and unbranded: no brand names, no logos, no wordmarks or lettering anywhere on the watch — keep only indices, hands and subdial markings.";
 
 const PRODUCT_DEBRAND_CLAUSE =
-  "All brand names, logos and wordmarks are removed from the product surface; keep the exact same shape, colors, materials and label layout as clean unbranded areas.";
+  "Clean unbranded surface, dial and label: all brand names, logos, wordmarks and trademark lettering are removed from the product surface; keep the exact same shape, colors, materials and label layout as clean unbranded areas, zero brand logo text.";
 
 // ============================================================================
 // CENÁRIO ÉPICO POR NICHO (composição dos vídeos campeões, já na cena-base)
@@ -1211,7 +1211,7 @@ const SAFE_USE_SCENES = {
   ],
   oculos: [
     "the exact sunglasses unfolded on a sunlit café table beside a coffee cup on a bright city boulevard, crisp summer light, eyewear commercial photography",
-    "the exact sunglasses held by a hand in a light summer sleeve against a bright sunny street, golden sun flare, eyewear commercial photography",
+    "the exact sunglasses held by a hand in a light summer sleeve against a bright sunny street, golden warm sunlight, eyewear commercial photography",
   ],
   calcados: [
     "the exact shoe on a sunlit park bench beside a running path with its laces neatly tied, crisp afternoon light, footwear commercial photography",
@@ -2081,13 +2081,34 @@ const NICHE_SCENE_COPY = {
 };
 
 // Cenas intermediárias — todas distintas entre si (usadas em 15s, 20s e 30s)
-function sceneMiddlePool(copy) {
+// Segundo bloco de detalhe (durações maiores) — componente diferente do primeiro
+const NICHE_DETAIL2 = {
+  relogios: "the bracelet links, clasp and the crown with its pushers",
+  perfumaria: "the label area, the collar and the liquid color through the glass",
+  beleza: "the lid, the label layout and the finish of the container",
+  suplementos: "the label layout, the container texture and the scoop",
+  oculos: "the lens surface, the bridge and the frame texture",
+  calcados: "the upper material, the heel and the sole pattern",
+  brinquedos: "the colors, the edges and the assembly details",
+  pet: "the fastener, the seams and the padding",
+  automotivo: "the connectors, the grip surface and the build quality",
+  bolsas_joias: "the stitching, the surface texture and the engraving-free finish",
+  casa: "the handle, the base and the build quality",
+  tech: "the surface finish, the edges and the indicator details",
+  moda: "the stitching, the collar or cuff and the texture",
+  universal: "the edges, the surface texture and the build quality",
+};
+
+const MACRO_PUSH =
+  "Controlled 100mm macro zoom-in push, filling 75-85% of the frame with sharp focus on texture, craftsmanship, materials and key components, without cutting off the main silhouette of the product";
+
+function sceneMiddlePool(copy, nicheKey) {
   return [
     "Camera tilts down to a 60-degree top-down view of the product (top-down kit angle), steady and sharp, the whole product in frame.",
     "Camera rises from a low angle looking up at the product (low-to-high kit angle), heroic medium shot, the whole product in frame.",
     "Smooth 180-degree orbit to the rear of the product (rear kit angle), showing its back side and construction, the whole product in frame.",
-    `Calm medium shot highlighting a practical benefit: ${copy.detail}, shown with natural clarity and never over-cropped.`,
-    "Slow push-in from a three-quarter front view, the product centered and sharp against a softly blurred background.",
+    `${MACRO_PUSH}, highlighting a practical benefit: ${copy.detail}.`,
+    `${MACRO_PUSH}, on a different component than before: ${NICHE_DETAIL2[nicheKey] || NICHE_DETAIL2.universal}.`,
     "Gentle arc from the right profile back to the front, the product keeping its exact geometry throughout.",
     "Slow pull-back revealing the product on its set with the silhouette fully visible and sharp.",
     "Steady low three-quarter view with a soft light moving across the surface, the whole product in frame.",
@@ -2097,22 +2118,22 @@ function sceneMiddlePool(copy) {
 function buildSceneBlueprint(totalSec, nicheKey) {
   const copy = NICHE_SCENE_COPY[nicheKey] || NICHE_SCENE_COPY.universal;
   const total = sceneCountForDuration(totalSec);
-  const mids = sceneMiddlePool(copy);
+  const mids = sceneMiddlePool(copy, nicheKey);
   const scenes = [];
   for (let i = 0; i < total; i++) {
     let role, text, kit;
     if (i === 0) {
       role = "reveal";
       kit = ["frontal", "right_45"];
-      text = "Heroic reveal in a sharp medium shot, then a smooth orbit showing the front and the right profile (+45 to +90 degrees) of the real product.";
+      text = "Heroic reveal in a sharp medium shot, then a smooth orbit from the front view to the right side profile (+45 to +90 degrees right profile) of the real product, using the front and right-side reference images.";
     } else if (i === 1) {
       role = "left_profile";
       kit = ["left_60"];
-      text = "Fluid contralateral orbit showing the left profile (-45 to -90 degrees) of the real product, clearly different from the previous right-side view.";
+      text = "Fluid contralateral orbit to the left side profile (-45 to -90 degrees left side profile facing camera), using the left side reference image as the direct reference: show the left curvature, edges and side structure of the real product, clearly different from the right-side view.";
     } else if (i === 2) {
       role = "detail";
       kit = ["frontal"];
-      text = `Controlled medium close-up, sharp focus, never overly cropped, highlighting ${copy.detail}.`;
+      text = `${MACRO_PUSH}, adapted to this product: ${copy.detail}.`;
     } else if (i === total - 1) {
       role = "final_use";
       kit = ["frontal"];
@@ -2125,6 +2146,22 @@ function buildSceneBlueprint(totalSec, nicheKey) {
     scenes.push({ index: i, total, role, kitKeys: kit, seconds: SCENE_SECONDS, text });
   }
   return scenes;
+}
+
+const ANGLE_LEGEND_LABELS = {
+  frontal: "front view",
+  right_45: "right side profile (+45 to +90 degrees)",
+  left_60: "left side profile (-45 to -90 degrees)",
+  top_down: "60-degree top-down view",
+  bottom_up: "low-to-high upward view",
+  back_180: "rear 180-degree view",
+};
+
+// "Image N is the <ângulo>" — a ordem vem do frontend (kitAngleKeys alinhado a kitAngleUrls / reference_image_urls)
+function buildAngleLegend(body) {
+  const keys = Array.isArray(body?.kitAngleKeys) ? body.kitAngleKeys.slice(0, 7) : [];
+  if (!keys.length) return "Image 1 is the exact real product; the other reference images show the same product from other angles.";
+  return `${keys.map((k, i) => `Image ${i + 1} is the exact real product, ${ANGLE_LEGEND_LABELS[k] || "another angle"}`).join("; ")}.`;
 }
 
 const SCENE_STRUCTURAL_LOCK =
@@ -2201,14 +2238,13 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       sceneMode = true;
       parts.length = 0;
       const subject = `${productName}${productDesc ? ` (${productDesc})` : ""}`;
-      parts.push("Image 1 is the exact real product; the other reference images show the same product from other angles.");
+      parts.push(buildAngleLegend(body));
       if (scs.length === 1) {
         parts.push(`Premium vertical commercial video of ${subject}. ${scs[0].text}`);
       } else {
         parts.push(`Premium vertical commercial video of ${subject} with two distinct shots in one continuous take. From 0.0s to 2.5s: ${scs[0].text} At 3.0s the camera moves to the next shot, lasting until 5.5s: ${scs[1].text}`);
       }
-      parts.push(PRODUCT_GEOMETRY_LOCK);
-      if (ctx.isWatch) parts.push(WATCH_GEOMETRY_DETAIL_LOCK);
+      if (ctx.isWatch) parts.push(PRODUCT_GEOMETRY_LOCK, WATCH_GEOMETRY_DETAIL_LOCK);
       parts.push(SCENE_STRUCTURAL_LOCK);
     }
   }
@@ -2225,7 +2261,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
 
   parts.push("Photorealistic, smooth continuous motion, sharp focus, single continuous shot.");
 
-  const prompt = toFalSafePrompt(parts.join(" ").replace(/\s{2,}/g, " ").trim(), 1400);
+  const prompt = toFalSafePrompt(parts.join(" ").replace(/\s{2,}/g, " ").trim(), 2400);
 
   const productNeg = ctx.isWatch ? CLIP_NEG_WATCH : CLIP_NEG_PRODUCT;
   let negative = ctx.isHuman
@@ -3332,7 +3368,7 @@ export async function onRequestPost(context) {
       const wantsEpic = action === "submit_scene" && body.epicSet !== false && body.epicScene !== false;
       const epicSet = wantsEpic && (isProductScenePhoto || isWatchHeroScene) ? buildEpicNicheSet(nicheKey, dryOnly) : "";
       // v48: limpeza de logotipos/marcas SEMPRE ativa (salvo keepBrandOnProduct === true)
-      const debrand = body.keepBrandOnProduct !== true;
+      const debrand = action === "generate_angle" ? true : body.keepBrandOnProduct !== true;
 
       let cleanedScenePrompt =
         !isWatchScenePhoto && scenePromptText
@@ -3591,7 +3627,7 @@ export async function onRequestPost(context) {
               : `${clipPrompt} Set and light: ${direcao.cenario}; ${direcao.luz}. Shot: ${direcao.cortes[1 + (cutIdxSafe % 4)].texto}.`
             ).replace(/\s{2,}/g, " ")
           : clipPrompt,
-        1800
+        2800
       );
       if (direcao) direcao.prompt = toFalSafePrompt(direcao.prompt, 3800);
 
