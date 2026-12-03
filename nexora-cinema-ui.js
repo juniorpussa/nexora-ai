@@ -1939,6 +1939,89 @@
       } catch {}
       return proxyToFile(url, name);
     }
+    // Reduz uma imagem (File) para um DataURL JPEG pequeno (para a visão do Gemini)
+    async function compactDataUrl(file, max = 512) {
+      const bmp = await createImageBitmap(file);
+      const sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(16, Math.round(bmp.width * sc));
+      c.height = Math.max(16, Math.round(bmp.height * sc));
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(bmp, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", 0.8);
+    }
+    async function postJson(payload) {
+      const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+    // Gemini: quais fotos têm APENAS UMA unidade do produto? (fundo branco NÃO basta — kit com 3 cores também tem fundo branco)
+    async function pickSingleUnit(files) {
+      const images = [];
+      for (const f of files) images.push(await compactDataUrl(f, 512));
+      return postJson({ task: "pick_single_unit_photo", action: "pick_single_unit_photo", images });
+    }
+    // true = foto com várias unidades/cores; false = 1 unidade; null = não deu para saber
+    window.NX_CHECK_MULTI = async function (dataUrlOrFile) {
+      try {
+        let du = dataUrlOrFile;
+        if (typeof du !== "string") du = await compactDataUrl(du, 512);
+        else if (du.length > 600000) {
+          const blob = await (await fetch(du)).blob();
+          du = await compactDataUrl(new File([blob], "a.png", { type: blob.type }), 512);
+        }
+        const r = await postJson({ task: "pick_single_unit_photo", action: "pick_single_unit_photo", images: [du] });
+        if (!r.ok) return null;
+        if ((r.multiUnitIndexes || []).includes(0)) return true;
+        if ((r.singleUnitIndexes || []).includes(0)) return false;
+        return null;
+      } catch { return null; }
+    }
+    function forceSetField(id, val) {
+      const el = $(id);
+      if (!el || !val) return false;
+      el.value = val;
+      el.dataset.nxAuto = "1";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }
+    const isBlankOrGeneric = (id) => { const el = $(id); const v = el ? String(el.value || "").trim() : ""; return !v || v.length < 12 || (el && el.dataset.nxAuto === "1"); };
+    // Piloto automático: extrai dados dos prints e GRAVA em .value (nome, descrição visual e detalhe p/ super macro 100mm)
+    async function autopilotFillFields(mainFile, specFiles) {
+      const imgs = [...specFiles, mainFile].slice(0, 3);
+      const stash = {};
+      try {
+        const shots = [];
+        for (const f of imgs) shots.push(await compactDataUrl(f, 1100));
+        const nm = $("inlineProductName");
+        const d = await postJson({ task: "analyze_product_screenshots", action: "analyze_product_screenshots", screenshots: shots, productHint: nm ? String(nm.value || "").slice(0, 80) : "" });
+        stash.name = d.productName || ""; stash.desc = d.visualDescription || ""; stash.macro = d.macroDetail || "";
+        window.NX_PRODUCT_SPECS = { specsSummary: String(d.specsSummary || ""), restrictions: Array.isArray(d.restrictions) ? d.restrictions : [] };
+      } catch {}
+      // análise indisponível/vazia → padrão coerente do nicho (nunca deixa vazio)
+      if ((!stash.desc || !stash.macro) && typeof window.NX_V48_NICHE_DEFAULTS === "function") {
+        try {
+          const nd = window.NX_V48_NICHE_DEFAULTS(stash.name || ($("inlineProductName") ? $("inlineProductName").value : ""), "");
+          if (nd) { stash.desc = stash.desc || nd.desc || ""; stash.macro = stash.macro || nd.macro || ""; }
+        } catch {}
+      }
+      const apply = () => {
+        if (stash.name && isBlankOrGeneric("inlineProductName")) forceSetField("inlineProductName", stash.name);
+        if (stash.desc && isBlankOrGeneric("productDetailHint")) forceSetField("productDetailHint", stash.desc);
+        if (stash.macro && isBlankOrGeneric("macroTarget")) forceSetField("macroTarget", stash.macro);
+      };
+      apply();
+      // outros handlers podem limpar os campos logo após o upload: confirma de novo
+      [2500, 7000, 14000].forEach((ms) => setTimeout(() => {
+        const empty = ["productDetailHint", "macroTarget"].some((id) => { const el = $(id); return el && !String(el.value || "").trim(); });
+        if (empty) apply();
+      }, ms));
+      try { window.NX_GENERATE_SEO && setTimeout(() => window.NX_GENERATE_SEO(), 800); } catch {}
+    }
     function injectFiles(inputId, files) {
       const inp = $(inputId);
       if (!inp) throw new Error("campo não encontrado");
@@ -2050,7 +2133,21 @@
       }
       if (!cand.length) { capStatus("Não consegui baixar as fotos capturadas — escolha manualmente em \"Trocar foto escolhida pela IA\".", "#fbbf24"); return; }
       cand.sort((x, y) => y.a.clean - x.a.clean);
-      const best = cand[0];
+      let best = cand[0];
+      // Gemini 2.5 Flash: só entram como foto principal as que mostram UMA única unidade do produto
+      try {
+        capStatus("IA escolhendo a foto com 1 única unidade do produto...", "#fde047");
+        const pick = await pickSingleUnit(cand.map((c) => c.file));
+        if (pick && pick.ok) {
+          const singles = (pick.singleUnitIndexes || []).map((i) => cand[i]).filter(Boolean);
+          if (singles.length) {
+            singles.sort((x, y) => y.a.clean - x.a.clean);
+            best = (pick.bestIndex >= 0 && cand[pick.bestIndex] && singles.includes(cand[pick.bestIndex]) && cand[pick.bestIndex].a.clean > singles[0].a.clean - 12) ? cand[pick.bestIndex] : singles[0];
+          } else {
+            window.NX_FORCE_ISOLATE = true; // todas as fotos são kits: o Ângulo 1 será isolado em 1 unidade
+          }
+        }
+      } catch {}
       const badge = (el, text, color) => {
         if (!el) return;
         const d = document.createElement("div");
@@ -2060,12 +2157,13 @@
       };
       items.forEach((el, i) => { el.style.outline = i === best.idx ? "2px solid #22c55e" : ""; });
       badge(items[best.idx], "✓ Principal (mais limpa)", "#86efac");
-      const others = cand.slice(1).sort((x, y) => y.a.spec - x.a.spec).slice(0, 3);
+      const others = cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 3);
       try { injectFile("productImg", best.file); } catch { return; }
       if (others.length) {
         others.forEach((o) => badge(items[o.idx], "📋 Print de specs", "#fde047"));
         setTimeout(() => { try { injectFiles("nxShotsInput", others.map((o) => o.file)); } catch {} }, 700);
       }
+      autopilotFillFields(best.file, others.map((o) => o.file));
       try { window.__NEXORA_APPLY_NICHE__ && window.__NEXORA_APPLY_NICHE__(); } catch {}
       capStatus(`Piloto automático: foto nº ${best.idx + 1} escolhida, ${others.length} print(s) de especificações enviados e Kit 6 Ângulos 3D em preparação...`, "#86efac");
       // espera o PNG/foto ficar pronto e dispara o Kit 6 Ângulos 3D (remoção de fundo + cor única + 6 ângulos)

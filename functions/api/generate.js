@@ -1540,6 +1540,7 @@ const ACTION_CREDIT_COSTS = {
   generate_seo: 0,
   fetch_product_link: 0,
   proxy_image: 0,
+  pick_single_unit_photo: 0,
   submit_clip: 3,
   submit_music: 1,
   clone_voice: 3,
@@ -1560,6 +1561,7 @@ const ACTION_DESCRIPTIONS = {
   generate_seo: "SEO completo (título, descrição e hashtags)",
   fetch_product_link: "Importação do produto por link",
   proxy_image: "Proxy de imagem do anúncio (anti-CORS)",
+  pick_single_unit_photo: "Escolha da foto com UMA única unidade do produto",
   submit_clip: "Geração de clipe de vídeo cinematográfico",
   submit_music: "Geração de trilha sonora cinematográfica (Lyria 2)",
   clone_voice: "Clonagem de voz de referência",
@@ -1600,6 +1602,8 @@ const ACTION_ALIASES = {
   fetch_product_link: "fetch_product_link",
   import_link: "fetch_product_link",
   proxy_image: "proxy_image",
+  pick_single_unit_photo: "pick_single_unit_photo",
+  check_single_unit: "pick_single_unit_photo",
   analisar_prints: "analyze_product_screenshots",
   product_screenshots: "analyze_product_screenshots",
   submit_clip: "submit_clip",
@@ -3147,6 +3151,37 @@ async function fetchProductLink(body, falKey, env = {}) {
   return { ok: true, blocked: false, finalUrl: page.finalUrl, pageTitle: title, productName, specsSummary, restrictions, macroDetail, visualDescription, images: candidates, imageUrl, imageDataUrl, model: model || "sem-visao", source };
 }
 
+// Gemini Vision: diz quais fotos mostram APENAS UMA unidade do produto (e quais são kits com várias unidades/cores)
+async function pickSingleUnitPhoto(body, falKey) {
+  const mime = typeof body?.mimeType === "string" && body.mimeType.startsWith("image/") ? body.mimeType : "image/jpeg";
+  const imgs = (Array.isArray(body?.images) ? body.images : [])
+    .map((x) => normalizeSingleImage(x, mime))
+    .filter(Boolean)
+    .slice(0, 8);
+  if (!imgs.length) return { ok: false, singleUnitIndexes: [], multiUnitIndexes: [], bestIndex: -1, error: "sem imagens" };
+  const prompt =
+    `Você recebeu ${imgs.length} foto(s) do MESMO produto, numeradas de 0 a ${imgs.length - 1} na ordem enviada. ` +
+    "Para CADA foto, diga se ela mostra EXATAMENTE UMA única unidade do produto (single) ou se mostra 2 ou mais unidades, variações de cor lado a lado, kit, combo ou colagem (multi). " +
+    "Fotos com o produto sozinho, inteiro e nítido, mesmo com fundo branco, são single só se houver UM produto; se aparecerem 2 ou mais produtos (ex.: um preto, um rosa e um branco juntos), é multi. " +
+    'Responda APENAS com JSON válido: {"single":[índices],"multi":[índices],"best":índice da melhor foto single (produto inteiro, único, nítido, sem texto promocional grande) ou -1}.';
+  for (const model of LLM_MODELS) {
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 300 }, 40000);
+    const txt = r.ok ? extractTextOutput(r.data) : "";
+    const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) continue;
+    try {
+      const p = JSON.parse(m[0]);
+      const clean = (a) => (Array.isArray(a) ? a.map((n) => Math.floor(Number(n))).filter((n) => Number.isFinite(n) && n >= 0 && n < imgs.length) : []);
+      const single = clean(p.single);
+      const multi = clean(p.multi).filter((n) => !single.includes(n));
+      let best = Math.floor(Number(p.best));
+      if (!single.includes(best)) best = single.length ? single[0] : -1;
+      return { ok: true, singleUnitIndexes: single, multiUnitIndexes: multi, bestIndex: best, model };
+    } catch (_) {}
+  }
+  return { ok: false, singleUnitIndexes: [], multiUnitIndexes: [], bestIndex: -1, error: "visão indisponível" };
+}
+
 // CDNs de imagem aceitas pelo proxy anti-CORS (TikTok e principais lojas) — evita virar proxy aberto
 const PROXY_IMAGE_HOSTS_RX = /(^|\.)(tiktokcdn(-us|-eu)?\.com|tiktokv\.(com|us)|ibytedtos\.com|byteoversea\.com|ttwstatic\.com|muscdn\.com|byteimg\.com|ibyteimg\.com|shopee\.(com|com\.br|com\.mx|sg|co\.id|ph|vn|co\.th|tw)|shopeemobile\.com|susercontent\.com|mlstatic\.com|mercadolibre\.com(\.[a-z]{2})?|mercadolivre\.com\.br|media-amazon\.com|ssl-images-amazon\.com|alicdn\.com|aliexpress\.(com|us)|aliexpress-media\.com|magazineluiza\.com\.br)$/i;
 
@@ -3632,6 +3667,11 @@ export async function onRequestPost(context) {
         engine: `fal-ai/any-llm/vision:${out.model}`,
         charged: 0,
       });
+    }
+
+    if (action === "pick_single_unit_photo") {
+      const out = await pickSingleUnitPhoto(body, falKey);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
 
     if (action === "proxy_image") {

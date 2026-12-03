@@ -8075,7 +8075,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (btnGen3Angles) btnGen3Angles.disabled = true;
 
       try {
-        reset3AnglesUI("Passo 1/3: Preparando Ângulo 1 (Frontal PNG 9:16 HD)...");
+        reset3AnglesUI("Preparando o Ângulo 1 (Frontal PNG 9:16 HD)...");
         setAngleSlotState(0, uploadedIsTransparent ? "Reaproveitando PNG..." : "Recortando PNG...", false);
         for (let s = 1; s < 6; s++) setAngleSlotState(s, "Aguardando base...", false);
 
@@ -8099,16 +8099,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           return true;
         };
         let preDesc = null;
-        try {
-          if (angles3Status) angles3Status.textContent = "Passo 1/3: Identificando o produto na foto...";
-          preDesc = await describeProductAuto(dataUrl1, sig);
+        let isMulti = !!window.NX_FORCE_ISOLATE;
+        {
+          if (angles3Status) angles3Status.textContent = "Identificando o produto e verificando se a foto tem 1 só unidade...";
+          const [dRes, mRes] = await Promise.allSettled([
+            describeProductAuto(dataUrl1, sig),
+            typeof window.NX_CHECK_MULTI === "function" ? window.NX_CHECK_MULTI(dataUrl1) : Promise.resolve(null)
+          ]);
+          if (dRes.status === "rejected" && dRes.reason && dRes.reason.message === "ABORTED_RUN") throw dRes.reason;
+          if (dRes.status === "fulfilled") preDesc = dRes.value;
+          if (mRes.status === "fulfilled" && mRes.value === true) isMulti = true;
+          if (preDesc && preDesc.multi) isMulti = true;
           nxApplyDescribe(preDesc);
-        } catch (e) { if (e && e.message === "ABORTED_RUN") throw e; }
+        }
+        window.NX_FORCE_ISOLATE = false;
 
         // Várias unidades/cores lado a lado → isola UMA única unidade (a cor mais escura/nítida) antes do recorte
         let isolatedUrl = "";
-        if (preDesc && preDesc.multi) {
-          if (angles3Status) angles3Status.textContent = "Passo 1/3: Kit com várias cores/unidades detectado — isolando 1 única unidade...";
+        if (isMulti) {
+          if (angles3Status) angles3Status.textContent = "Kit com várias cores/unidades detectado — isolando 1 única unidade...";
           setAngleSlotState(0, "Isolando 1 unidade...", false);
           const isoSrc = dataUrl1.length > 3500000 ? await urlToCompactPngDataUrl(dataUrl1, 1024, 1024) : dataUrl1;
           const isoPrompt = "VERTICAL 9:16 SINGLE-UNIT ISOLATION. Keep ONLY ONE single unit of the exact product, picking the darkest, sharpest and most prominent color variant, centered alone on a pure clean white seamless background with soft natural shadow. Delete every duplicate unit and every other color variant from the picture. Preserve the exact geometry, proportions, materials and textures of that one unit, the entire unit fully visible, sharp and uncropped.";
@@ -8175,7 +8184,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (9:16)" />`, true);
 
         const needsDescribe = !preDesc && (!inlineProductName?.value.trim() || !productDetailHint?.value.trim() || !macroTarget?.value.trim());
-        if (angles3Status) angles3Status.textContent = "Passo 2/3: Gerando Laterais (70°/80°), Topo 75° e De Baixo p/ Cima 9:16...";
+        if (angles3Status) angles3Status.textContent = "Gerando os ângulos 2 a 6 ao mesmo tempo (paralelo)...";
 
         const commonTail =
           `Render ONLY the single complete, fully assembled product centered cleanly alone in the frame — strictly remove any loose spare parts, detached accessories, pins, screws, or floating debris around the product. Keep the exact same product model, silhouette, colors, materials, clean bezel/dial and proportions from the reference photo, zero invented logos, zero hands, zero text, filling 72% of the frame in a VERTICAL 9:16 pure solid white #FFFFFF studio background with crisp even commercial softbox lighting.`;
@@ -8199,7 +8208,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         ];
 
-        setAngleSlotState(5, "Aguardando ponte lateral...", false);
+        setAngleSlotState(5, "Na fila (paralelo)...", false);
 
         const renderRetryAngleBtn = (slotIdx, specObj, inputRefs) => {
           window.__nexoraAngleRetryMap = window.__nexoraAngleRetryMap || {};
@@ -8241,8 +8250,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         };
 
+        const backSpec = {
+          slot: 5, key: "back_180", label: "6. Giro 180° / Traseira 3/4",
+          prompt: `VERTICAL 9:16 STUDIO TURNAROUND — ROTATE 180 DEGREES AROUND THE EXACT PRODUCT (${orientShort}) FROM THE FRONT VIEW TO SHOW THE REAR BACK VIEW (160°–180° BEHIND THE PRODUCT, ZERO FRONT FACE VISIBLE). Starting from the front reference image, orbit completely behind the exact product so the camera sees its BACK side, rear shell/strap/hinge architecture and opposite rear three-quarter contour cleanly. ${commonTail}`
+        };
+        phase1Specs.push(backSpec);
+
         const settledPhase1 = await Promise.allSettled([
-          ...phase1Specs.map((sp, i) => generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, i * 350)),
+          ...phase1Specs.map((sp, i) => generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, i * 200)),
           needsDescribe ? describeProductAuto(angle1Url || whiteStudioBase916, sig) : Promise.resolve(null)
         ]);
 
@@ -8257,7 +8272,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           kitV: window.NX_KIT_V
         }];
 
-        let sideBridgeUrl = "";
         for (let idx = 0; idx < phase1Specs.length; idx++) {
           const sp = phase1Specs[idx];
           const res = settledPhase1[idx];
@@ -8273,49 +8287,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               savedAt: nowTs,
               kitV: window.NX_KIT_V
             });
-            if (!sideBridgeUrl && (sp.key === "right_45" || sp.key === "left_60")) {
-              sideBridgeUrl = res.value.studioUrl || res.value.pngUrl;
-            }
           } else {
             renderRetryAngleBtn(sp.slot, sp, [whiteStudioBase916]);
           }
         }
 
-        // Passo 3/3: Usa o perfil lateral recém-gerado como PONTE para destravar o Giro 180° Traseiro sem repetir a frente!
-        if (angles3Status) angles3Status.textContent = "Passo 3/3: Gerando Giro 180° Traseiro e salvando kit completo permanentemente...";
-        const backSpec = {
-          slot: 5, key: "back_180", label: "6. Giro 180° / Traseira 3/4",
-          prompt: `VERTICAL 9:16 STUDIO TURNAROUND — CONTINUE ROTATING 110 DEGREES FURTHER FROM THE SIDE PROFILE TO SHOW THE REAR BACK VIEW (160°–180° BEHIND THE PRODUCT, ZERO FRONT FACE VISIBLE). Starting from the side-profile reference image, orbit completely behind the exact product (${orientShort}) so the camera sees its BACK side, rear shell/strap/hinge architecture and opposite rear three-quarter contour cleanly. ${commonTail}`
-        };
-        const bridgeInputs = sideBridgeUrl ? [sideBridgeUrl, whiteStudioBase916] : [whiteStudioBase916];
-        try {
-          const backRes = await generateAngleCutout(bridgeInputs, backSpec.prompt, backSpec.slot, sig, 0);
-          if (backRes && (backRes.dataUrl || backRes.pngUrl)) {
-            const showSrc = backRes.dataUrl || backRes.pngUrl;
-            setAngleSlotState(backSpec.slot, `<img src="${showSrc}" alt="${backSpec.label}" />`, true);
-            finalKit.push({
-              key: backSpec.key,
-              angle: backSpec.key,
-              label: backSpec.label,
-              url: backRes.pngUrl || showSrc,
-              dataUrl: backRes.dataUrl || showSrc,
-              savedAt: nowTs,
-              kitV: window.NX_KIT_V
-            });
-          } else {
-            renderRetryAngleBtn(backSpec.slot, backSpec, bridgeInputs);
-          }
-        } catch {
-          renderRetryAngleBtn(backSpec.slot, backSpec, bridgeInputs);
-        }
-
         // V57: varredura final silenciosa — refaz uma vez os ângulos que faltaram (meta: 6/6 salvos em PNG)
         {
           const have = new Set(finalKit.map((k) => k.key));
-          const missing = [...phase1Specs, backSpec].filter((sp) => !have.has(sp.key));
+          const missing = phase1Specs.filter((sp) => !have.has(sp.key));
           if (missing.length && !(sig && sig.aborted)) {
             if (angles3Status) angles3Status.textContent = `Finalizando: refazendo ${missing.length} ângulo(s) pendente(s)...`;
-            const refsFor = (sp) => (sp.key === "back_180" ? bridgeInputs : [whiteStudioBase916]);
+            const refsFor = () => [whiteStudioBase916];
             const again = await Promise.allSettled(missing.map((sp, i) => generateAngleCutout(refsFor(sp), sp.prompt, sp.slot, sig, i * 350)));
             again.forEach((r, i) => {
               const sp = missing[i];
