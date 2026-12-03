@@ -3047,8 +3047,26 @@ function extractFromApifyItems(items, baseUrl) {
   return { title: title.slice(0, 200), description: text, props: specs.slice(0, 16).join("; "), images: imgs.slice(0, 12) };
 }
 
-async function fetchViaApify(url, env) {
-  const token = env && env.APIFY_TOKEN ? String(env.APIFY_TOKEN) : "";
+function apifyToken(env) {
+  return env && (env.APIFY_TOKEN || env.APIFY_API_TOKEN) ? String(env.APIFY_TOKEN || env.APIFY_API_TOKEN) : "";
+}
+function scraperKey(env) {
+  return env && (env.SCRAPER_API_KEY || env.SCRAPERAPI_KEY) ? String(env.SCRAPER_API_KEY || env.SCRAPERAPI_KEY) : "";
+}
+// product_id numérico do TikTok Shop (…/product/<id>, ?product_id=<id> ou "product_id":"<id>" no HTML)
+function extractTikTokProductId(urlStr, html = "") {
+  try {
+    const u = new URL(urlStr);
+    const m = u.pathname.match(/\/product\/(\d{8,})/i) || u.pathname.match(/\/(\d{12,})(?:\/|$)/);
+    if (m) return m[1];
+    const q = u.searchParams.get("product_id") || u.searchParams.get("productId");
+    if (q && /^\d{8,}$/.test(q)) return q;
+  } catch (_) {}
+  const h = String(html || "").match(/"product_?[iI]d"\s*:\s*"?(\d{12,})/);
+  return h ? h[1] : "";
+}
+async function fetchViaApify(url, env, productId = "") {
+  const token = apifyToken(env);
   if (!token) return null;
   const actor = String(env.APIFY_ACTOR || "clockworks~tiktok-shop-scraper").replace(/\//g, "~");
   try {
@@ -3059,7 +3077,7 @@ async function fetchViaApify(url, env) {
         method: "POST",
         signal: ctrl.signal,
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ startUrls: [{ url }], productUrls: [url], urls: [url], maxItems: 1, resultsPerPage: 1, proxyConfiguration: { useApifyProxy: true, apifyProxyGroups: ["RESIDENTIAL"], apifyProxyCountry: "BR" } }),
+        body: JSON.stringify({ startUrls: [{ url }], productUrls: [url], urls: [url], ...(productId ? { productId, productIds: [productId] } : {}), maxItems: 1, resultsPerPage: 1, proxyConfiguration: { useApifyProxy: true, apifyProxyGroups: ["RESIDENTIAL"], apifyProxyCountry: "BR" } }),
       });
       if (!r.ok) return null;
       const items = await r.json().catch(() => null);
@@ -3087,35 +3105,37 @@ async function fetchProductLink(body, falKey, env = {}) {
   let finalUrl = startUrl;
   let data = null;
   let source = "direto";
+  let productId = "";
   try {
+    // a) segue o redirect do link curto (vt.tiktok.com) com UA mobile até a URL canônica e pega o product_id
     const page = await fetchFollowing(startUrl);
     finalUrl = canonicalProductUrl(page.finalUrl);
     const html = new TextDecoder("utf-8", { fatal: false }).decode(page.bytes);
+    productId = extractTikTokProductId(page.finalUrl, html);
     data = extractFromHtml(html, page.finalUrl);
     if (html.length < 500 || !enoughProductData(data) || (looksBlockedPage(page.status, html) && !enoughProductData(data))) data = null;
   } catch (_) {
     data = null;
     finalUrl = canonicalProductUrl(startUrl);
+    productId = extractTikTokProductId(startUrl);
   }
   const safeFinal = !isPrivateHost(new URL(finalUrl).hostname);
   const onTikTok = isTikTokHost(new URL(finalUrl).hostname);
+  // URL canônica limpa para os scrapers
+  const scrapeUrl = onTikTok && productId && !/\/(view\/)?product\/\d+/i.test(new URL(finalUrl).pathname) ? `https://www.tiktok.com/view/product/${productId}` : finalUrl;
 
-  // 2) Apify (opcional: env.APIFY_TOKEN) — JSON direto com título, descrição, especificações e imagens HD do TikTok Shop
-  if (!data && safeFinal && onTikTok && env && env.APIFY_TOKEN) {
-    const ap = await fetchViaApify(finalUrl, env);
+  // b) cascata com renderização completa: 1º Apify (proxy residencial BR) → 2º ScraperAPI render+premium BR → 3º Jina Reader
+  if (!data && safeFinal && onTikTok && apifyToken(env)) {
+    const ap = await fetchViaApify(scrapeUrl, env, productId);
     if (enoughProductData(ap)) { data = ap; source = "apify"; }
   }
-
-  // 3) Jina Reader (gratuito) — também cobre Shopee, Mercado Livre, Amazon, AliExpress etc.
-  if (!data && safeFinal) {
-    const j = await fetchViaJina(finalUrl);
-    if (enoughProductData(j)) { data = j; source = "jina"; }
-  }
-
-  // 4) ScraperAPI (opcional: env.SCRAPER_API_KEY) com proxies premium (ultra_premium para TikTok)
-  if (!data && safeFinal && env && env.SCRAPER_API_KEY) {
-    const sc = await fetchViaScraperApi(finalUrl, String(env.SCRAPER_API_KEY));
+  if (!data && safeFinal && scraperKey(env)) {
+    const sc = await fetchViaScraperApi(scrapeUrl, scraperKey(env));
     if (enoughProductData(sc)) { data = sc; source = "scraperapi"; }
+  }
+  if (!data && safeFinal) {
+    const j = await fetchViaJina(scrapeUrl);
+    if (enoughProductData(j)) { data = j; source = "jina"; }
   }
 
   if (!data) {

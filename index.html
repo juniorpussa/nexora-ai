@@ -15226,11 +15226,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     if (btnLink) btnLink.disabled = true;
     linkMsg("Abrindo o link, lendo título, descrição, especificações e fotos...", "#fde047");
     try {
+      // Extensão NEXORA instalada: aba oculta em segundo plano lê o TikTok Shop e devolve tudo (sem abrir nada para o usuário)
+      let isTk = false;
+      try { isTk = /(^|\.)tiktok\.com$/i.test(new URL(/^https?:/i.test(url) ? url : `https://${url}`).hostname); } catch {}
+      if (isTk && window.NX_EXT_PRESENT && typeof window.NX_EXT_FETCH === "function" && typeof window.NX_HANDLE_CAPTURE === "function") {
+        linkMsg("Extensão NEXORA lendo o TikTok Shop em segundo plano...", "#fde047");
+        const payload = await window.NX_EXT_FETCH(/^https?:/i.test(url) ? url : `https://${url}`);
+        if (payload) { window.NX_HANDLE_CAPTURE(payload); linkMsg("Produto capturado pela extensão — o vídeo começa a ser montado automaticamente.", "#86efac"); return; }
+      }
       const data = await postAnalyze({ task: "fetch_product_link", action: "fetch_product_link", url });
       if (data.blocked) {
         if (/(^|\.)tiktok\.com/i.test((() => { try { return new URL(/^https?:/i.test(url) ? url : `https://${url}`).hostname; } catch { return ""; } })())) {
-          const tkUrl = /^https?:/i.test(url) ? url : `https://${url}`;
-          if (typeof window.NX_TIKTOK_GUIDE === "function") window.NX_TIKTOK_GUIDE(tkUrl);
+          // sem modal e sem abrir aba: só um aviso discreto com o caminho alternativo
           let ban = $("nxTikTokBanner");
           if (!ban) {
             ban = document.createElement("div");
@@ -15238,8 +15245,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             ban.style.cssText = "margin-top:6px;padding:9px 11px;border-radius:9px;background:rgba(236,72,153,0.14);border:1px solid rgba(236,72,153,0.5);color:#fbcfe8;font-size:12px;line-height:1.4;";
             linkStatus && linkStatus.parentNode && linkStatus.parentNode.appendChild(ban);
           }
-          ban.textContent = "Abrimos o produto numa nova aba: clique em 🧲 Puxar do TikTok Shop na barra de favoritos dela e o vídeo começa sozinho aqui.";
-          linkMsg("Falta só 1 clique na aba do TikTok que abriu — veja o aviso na tela.", "#fbcfe8");
+          ban.innerHTML = 'Não consegui ler esse link do TikTok sozinho. Instale a <a href="#" id="nxBanExt" style="color:#7dd3fc;text-decoration:underline;">Extensão 1-Clique Chrome</a> (puxa tudo em segundo plano) ou use o favorito 🧲 acima.';
+          const be = $("nxBanExt"); if (be) be.onclick = (e) => { e.preventDefault(); window.NX_DOWNLOAD_EXTENSION && window.NX_DOWNLOAD_EXTENSION(); };
+          linkMsg("O TikTok não liberou a leitura automática desse link.", "#fbcfe8");
           return;
         }
         linkMsg(`⚠️ ${data.message || "Não consegui ler esse link."} Use o upload de Foto + Prints logo abaixo.`, "#fbbf24");

@@ -2238,6 +2238,10 @@
       let p;
       try { p = JSON.parse(decodeURIComponent(m[1])); } catch { capStatus("Captura inválida — clique no favorito de novo.", "#fca5a5"); return; }
       try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+      handlePayload(p);
+    }
+    // payload {t,d,s,i,x} vindo do favorito, da extensão (aba oculta) ou de qualquer outra captura
+    function handlePayload(p) {
       p.x = (Array.isArray(p.x) ? p.x : []).filter((_, k) => /^https:\/\//i.test(String((p.i || [])[k] || "")));
       const urls = (Array.isArray(p.i) ? p.i : []).filter((u) => /^https:\/\//i.test(String(u))).slice(0, 8);
       const name = cleanText(p.t, 60);
@@ -2263,6 +2267,7 @@
         setTimeout(() => { try { window.NX_GENERATE_SEO && window.NX_GENERATE_SEO(); } catch {} }, 1200);
       }
     }
+    window.NX_HANDLE_CAPTURE = handlePayload;
     window.addEventListener("hashchange", receive);
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(receive, 400));
     else setTimeout(receive, 400);
@@ -2492,6 +2497,40 @@ function extractProduct() {
     Promise.all(im.map(conv)).then(function (x) { resolve({ t: t.slice(0, 200), d: d.slice(0, 600), s: s.slice(0, 700), i: im, x: x }); });
   });
 }
+function waitTab(tabId, ms) {
+  return new Promise(function (resolve) {
+    var done = false;
+    var fin = function () { if (!done) { done = true; chrome.tabs.onUpdated.removeListener(on); resolve(); } };
+    var on = function (id, info) { if (id === tabId && info.status === "complete") fin(); };
+    chrome.tabs.onUpdated.addListener(on);
+    setTimeout(fin, ms);
+  });
+}
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+// Ponte com a página da NEXORA: abre o TikTok Shop em ABA OCULTA, lê o DOM, fecha a aba e devolve os dados
+chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+  if (!msg || msg.type !== "fetch") return false;
+  (async function () {
+    var tabId = null;
+    try {
+      var tab = await chrome.tabs.create({ url: msg.url, active: false });
+      tabId = tab.id;
+      await waitTab(tabId, 20000);
+      var payload = null;
+      for (var k = 0; k < 3 && !(payload && payload.i && payload.i.length); k++) {
+        await sleep(k === 0 ? 1500 : 2000);
+        var r = await chrome.scripting.executeScript({ target: { tabId: tabId }, func: extractProduct });
+        payload = r && r[0] && r[0].result;
+      }
+      sendResponse({ payload: payload });
+    } catch (e) {
+      sendResponse({ error: String(e && e.message || e) });
+    } finally {
+      if (tabId !== null) setTimeout(function () { chrome.tabs.remove(tabId).catch(function () {}); }, 2000);
+    }
+  })();
+  return true;
+});
 chrome.action.onClicked.addListener(function (tab) {
   chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extractProduct }).then(function (r) {
     var p = r && r[0] && r[0].result;
@@ -2504,20 +2543,36 @@ chrome.action.onClicked.addListener(function (tab) {
 });
 `;
 
+  const CONTENT_JS = String.raw`window.addEventListener("message", function (e) {
+  var d = e.data;
+  if (e.source !== window || !d) return;
+  if (d.type === "NEXORA_EXT_PING") window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
+  if (d.type === "NEXORA_EXT_FETCH") {
+    chrome.runtime.sendMessage({ type: "fetch", url: d.url }, function (r) {
+      window.postMessage({ type: "NEXORA_EXT_RESULT", id: d.id, payload: r && r.payload, error: (r && r.error) || (chrome.runtime.lastError && chrome.runtime.lastError.message) || "" }, "*");
+    });
+  }
+});
+window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
+`;
+
   window.NX_DOWNLOAD_EXTENSION = function () {
     const manifest = JSON.stringify({
       manifest_version: 3,
       name: "NEXORA 1-Clique TikTok Shop",
       version: "1.0.0",
       description: "Abra o produto no TikTok Shop, clique no ícone e a NEXORA recebe título, descrição e fotos.",
-      permissions: ["activeTab", "scripting"],
+      permissions: ["activeTab", "scripting", "tabs"],
+      host_permissions: ["*://*.tiktok.com/*", "*://*.tiktokglobalshop.com/*"],
+      content_scripts: [{ matches: [location.origin + "/*"], js: ["content.js"], run_at: "document_start" }],
       action: { default_title: "Puxar produto para a NEXORA" },
       background: { service_worker: "background.js" },
     }, null, 2);
     const blob = buildZip([
       { name: "manifest.json", content: manifest },
       { name: "background.js", content: BG_JS.replace("__ORIGIN__", location.origin) },
-      { name: "LEIA-ME.txt", content: "1) Descompacte este .zip em uma pasta.\n2) No Chrome abra chrome://extensions e ative o Modo do desenvolvedor.\n3) Clique em 'Carregar sem compactação' e escolha a pasta.\n4) Abra o produto no TikTok Shop e clique no ícone da extensão: a NEXORA abre com tudo pronto.\n" },
+      { name: "content.js", content: CONTENT_JS },
+      { name: "LEIA-ME.txt", content: "1) Descompacte este .zip em uma pasta.\n2) No Chrome abra chrome://extensions e ative o Modo do desenvolvedor.\n3) Clique em 'Carregar sem compactação' e escolha a pasta.\n4) Pronto: ao colar o link do TikTok Shop na NEXORA e clicar em Puxar Produto, a extensão lê tudo em segundo plano (aba oculta). Atualize a página da NEXORA depois de instalar.\n" },
     ]);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -2526,32 +2581,25 @@ chrome.action.onClicked.addListener(function (tab) {
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   };
 
-  // aba normal (com barra de favoritos e extensões visíveis) — nunca popup pequeno
-  function openCentered(url) {
-    try { return window.open(url, "_blank"); } catch { return null; }
-  }
-
-  window.NX_TIKTOK_GUIDE = function (url) {
-    const popup = openCentered(url);
-    let m = $("nxTikTokModal");
-    if (m) m.remove();
-    m = document.createElement("div");
-    m.id = "nxTikTokModal";
-    m.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:16px;";
-    m.innerHTML =
-      '<div style="max-width:470px;width:100%;background:#0f172a;border:1px solid #ec4899;border-radius:14px;padding:18px;color:#e2e8f0;font-size:13px;line-height:1.5;box-shadow:0 20px 60px rgba(0,0,0,.6);">' +
-      '<div style="font-size:15px;font-weight:700;color:#fbcfe8;margin-bottom:8px;">🧲 Falta só 1 clique</div>' +
-      '<div style="margin-bottom:6px;"><b>1.</b> Clique no botão <b>🧲 Puxar do TikTok Shop</b> na barra superior da aba que abriu (ou instale nossa Extensão 1-Clique Chrome).</div>' +
-      '<div style="margin-bottom:12px;"><b>2.</b> Pronto! O vídeo começa a ser montado automaticamente aqui.</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
-      '<button type="button" id="nxTkOpen" style="padding:8px 12px;border-radius:8px;border:0;background:#ec4899;color:#fff;font-weight:600;cursor:pointer;">Abrir a aba do produto</button>' +
-      '<button type="button" id="nxTkClose" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:transparent;color:#cbd5e1;cursor:pointer;">Fechar</button></div>' +
-      '<div style="margin-top:10px;font-size:11px;"><a href="#" id="nxTkExt" style="color:#7dd3fc;text-decoration:underline;">Baixar Extensão 1-Clique Chrome</a></div></div>';
-    document.body.appendChild(m);
-    $("nxTkOpen").onclick = () => { if (!openCentered(url)) window.open(url, "_blank"); };
-    $("nxTkClose").onclick = () => m.remove();
-    $("nxTkExt").onclick = (e) => { e.preventDefault(); window.NX_DOWNLOAD_EXTENSION(); };
-    m.addEventListener("click", (e) => { if (e.target === m) m.remove(); });
+  // ---- Ponte invisível com a extensão Chrome NEXORA (aba oculta lê o TikTok Shop e devolve título/descrição/fotos) ----
+  window.NX_EXT_PRESENT = false;
+  window.addEventListener("message", (e) => {
+    if (e.source !== window || !e.data) return;
+    if (e.data.type === "NEXORA_EXT_PONG") window.NX_EXT_PRESENT = true;
+  });
+  try { window.postMessage({ type: "NEXORA_EXT_PING" }, "*"); } catch {}
+  window.NX_EXT_FETCH = function (url, timeoutMs = 45000) {
+    return new Promise((resolve) => {
+      const id = `x${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
+      const done = (v) => { window.removeEventListener("message", onMsg); clearTimeout(timer); resolve(v); };
+      const onMsg = (e) => {
+        if (e.source !== window || !e.data || e.data.type !== "NEXORA_EXT_RESULT" || e.data.id !== id) return;
+        done(e.data.payload && Array.isArray(e.data.payload.i) && e.data.payload.i.length ? e.data.payload : null);
+      };
+      const timer = setTimeout(() => done(null), timeoutMs);
+      window.addEventListener("message", onMsg);
+      window.postMessage({ type: "NEXORA_EXT_FETCH", id, url }, "*");
+    });
   };
 
   // botão discreto permanente, ao lado do favorito
