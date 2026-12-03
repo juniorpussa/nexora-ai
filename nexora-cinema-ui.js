@@ -894,7 +894,7 @@
       if (cutIdx === 0) {
         // Plano 1: Hero Frontal Grande com aproximação firme
         planTag = "1/3 HERO";
-        const sc = 0.96 + ease * 0.14;
+        const sc = 0.94 + ease * 0.06; // enquadramento aberto: produto inteiro nítido, sem excesso de zoom
         scX = sc; scY = sc;
         oy = (0.45 - ease) * 8;
         rot = Math.sin(p * Math.PI) * 0.03;
@@ -902,13 +902,13 @@
         // Plano 2: Ângulo Lateral ou Super Macro inclinado com pan lateral
         planTag = usedRealAltAngle ? "2/3 LATERAL" : "2/3 MACRO";
         if (usedRealAltAngle) {
-          const sc = 1.02 + smooth * 0.14;
+          const sc = 0.98 + smooth * 0.06;
           scX = sc; scY = sc;
           ox = (smooth - 0.5) * 14;
           rot = -0.04 + smooth * 0.06;
         } else {
-          const sc = 1.24 + smooth * 0.16;
-          scX = sc * 0.96; scY = sc;
+          const sc = 1.0 + smooth * 0.08; // detalhe controlado (médio close-up), nunca macro extremo que corta o produto
+          scX = sc * 0.98; scY = sc;
           ox = (0.5 - smooth) * 18;
           oy = (smooth - 0.5) * 10;
           rot = -0.09 + smooth * 0.08;
@@ -918,12 +918,12 @@
         // Plano 3: Perspectiva Superior / Final Hero 3D
         planTag = usedRealAltAngle ? "3/3 TOPO 3D" : "3/3 FINAL 3D";
         if (usedRealAltAngle) {
-          const sc = 1.08 - ease * 0.08;
+          const sc = 1.02 - ease * 0.04;
           scX = sc; scY = sc;
           oy = (ease - 0.5) * 8;
           rot = 0.05 - ease * 0.05;
         } else {
-          const sc = 1.08 - ease * 0.07;
+          const sc = 1.02 - ease * 0.04;
           scX = sc * (0.94 + ease * 0.06);
           scY = sc * (0.96 + ease * 0.04);
           ox = (ease - 0.5) * 12;
@@ -979,9 +979,10 @@
       g.fillRect(0, 0, W, H);
       g.restore();
 
-      // Flash limpo apenas nas trocas de ângulo (nunca no frame 0!)
-      if (cutIdx > 0 && localT < 0.11) {
-        const fp = 1 - localT / 0.11;
+      // Flash limpo e rápido (≤0,25s) apenas nas trocas de ângulo (nunca no frame 0!) — sem borrão longo
+      const FLASH_SEC = 0.11;
+      if (cutIdx > 0 && localT < FLASH_SEC) {
+        const fp = 1 - localT / FLASH_SEC;
         g.save();
         g.globalCompositeOperation = "screen";
         g.fillStyle = `rgba(255,255,255,${(fp * fp * (profile.pacing === "gentle" ? 0.14 : 0.24)).toFixed(2)})`;

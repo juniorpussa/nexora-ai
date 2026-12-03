@@ -5736,7 +5736,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           reversedHero: Boolean(mediaItems[idx].reversedHero),
           nxWhip: Boolean(mediaItems[idx].nxWhip),
           nxWhipDirIn: mediaItems[idx].nxWhipDirIn || 1,
-          nxWhipDirOut: mediaItems[idx].nxWhipDirOut || -1
+          nxWhipDirOut: mediaItems[idx].nxWhipDirOut || -1,
+          nxSynth: Boolean(mediaItems[idx].nxSynth),
+          nxSynthDir: mediaItems[idx].nxSynthDir || 1
         };
         acc += dur;
         return seg;
@@ -6013,7 +6015,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           window.NX_V48_DRAW_WHIP(ctx, canvas, activeDrawable, activeCrop, {
             sIdx, cEl, cRem, isLastCut, renderFilter, isLightNiche,
             isImg: Boolean(seg.isImg || activeDrawable === item.fallbackImg),
-            dirIn: seg.nxWhipDirIn, dirOut: seg.nxWhipDirOut
+            dirIn: seg.nxWhipDirIn, dirOut: seg.nxWhipDirOut,
+            synth: seg.nxSynth, synthDir: seg.nxSynthDir
           });
         } else {
           drawCroppedCover(ctx, activeDrawable, activeCrop, scale, finalPanX, panY, angle, 1, renderFilter);
@@ -7021,14 +7024,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           <div class="clip-list" id="liveReadyLinks"></div>
           <div class="thumb-strip" id="liveThumbStrip"></div>
           <div class="action-inline">
-            <button type="button" class="btn-use-ready hidden" id="btnUseReady">Montar agora com 3+ prontos</button>
+            <button type="button" class="btn-use-ready hidden" id="btnUseReady">Montar agora com 2+ prontos</button>
             <button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button>
           </div>
         `;
         document.getElementById("btnCancelNow")?.addEventListener("click", () => { userCancelled = true; activeRunController?.abort(); });
         document.getElementById("btnUseReady")?.addEventListener("click", () => { finishEarly = true; activeRunController?.abort(); });
 
-        const minRequiredClips = Math.min(3, gpuPriorityList.length);
+        // Blindagem: com 2 clipes 3D prontos já entregamos o vídeo completo (o 3º corte é sintetizado a partir deles)
+        const minRequiredClips = Math.min(2, gpuPriorityList.length);
         const renderPipelineUI = () => {
           const elT = document.getElementById("slaTimerBadge");
           const logEl = document.getElementById("pipeLog");
@@ -7189,14 +7193,27 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             try {
               if (runSignal.aborted || deadlineReached) return;
               let clipErr = null;
+              // Motor primário (Seedance 2.5): máx. 50s por tentativa; ao estourar, pula direto p/ o fallback rápido
+              // (H3-Max → Wan 2.2) via clipChainSkip, sem repetir o motor lento.
+              let chainSkip = 0;
+              const PRIMARY_ATTEMPT_MS = 50000;
+              const FALLBACK_ATTEMPT_MS = 70000;
               for (let att = 1; att <= 3; att++) {
                 if (runSignal.aborted || deadlineReached) return;
+                const attemptCtrl = new AbortController();
+                const onRunAbort = () => attemptCtrl.abort();
+                runSignal.addEventListener("abort", onRunAbort, { once: true });
+                let attemptTimedOut = false;
+                const attemptTimer = chainSkip < 2
+                  ? setTimeout(() => { attemptTimedOut = true; attemptCtrl.abort(); }, chainSkip === 0 ? PRIMARY_ATTEMPT_MS : FALLBACK_ATTEMPT_MS)
+                  : null;
                 try {
                   pipeStates[i].status = att === 1 ? "3D GPU: enviando..." : `3D GPU: retry ${att}/3...`;
                   renderPipelineUI();
                   const qVid = await callApi({
                     task: "submit_clip",
                     cutIndex: i,
+                    clipChainSkip: chainSkip,
                     sceneRole: act.role || "",
                     engine: chosenEngine,
                     imageUrl: kfUrl,
@@ -7204,10 +7221,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     generateAudio: false,
                     motionPrompt: buildActMotionPrompt(selectedVidModel, act, dna),
                     negativePrompt: buildNegative(act.isHuman, isBox, isBrightOrDaytimeModel(selectedVidModel), NEON_CYAN_MODEL_IDS.has(selectedVidModel.id), hasModelSmoke(selectedVidModel))
-                  }, 32000, runSignal);
+                  }, 32000, attemptCtrl.signal);
                   if (qVid.engine) engineUsed = qVid.engine;
                   pipeStates[i].status = "3D GPU";
-                  const rVid = await pollFalJob(qVid, (st) => { pipeStates[i].status = `3D${att > 1 ? ` (r${att})` : ""}: ${st}`; }, runSignal);
+                  const rVid = await pollFalJob(qVid, (st) => { pipeStates[i].status = `3D${att > 1 ? ` (r${att})` : ""}: ${st}`; }, attemptCtrl.signal);
                   if (rVid && rVid.videoUrl) {
                     readyClipUrls[i] = rVid.videoUrl;
                     cutErrors[i] = "";
@@ -7218,6 +7235,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                   }
                   throw new Error("Clipe 3D retornou sem URL de vídeo.");
                 } catch (err) {
+                  if (attemptTimedOut && !runSignal.aborted && !deadlineReached) {
+                    // Timeout do motor: troca IMEDIATA para o próximo motor da cadeia (sem esperar backoff)
+                    chainSkip = Math.min(2, chainSkip + 1);
+                    clipErr = new Error("Motor lento (timeout) — trocando para fallback rápido");
+                    lastClipErrorMsg = clipErr.message;
+                    if (att < 3) {
+                      pipeStates[i].status = `3D lento — fallback rápido (${att}/3)...`;
+                      renderPipelineUI();
+                      continue;
+                    }
+                    break;
+                  }
                   if (err.message === "ABORTED_RUN") return;
                   clipErr = err;
                   lastClipErrorMsg = err.message || "Erro no motor 3D";
@@ -7236,9 +7265,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                   } else {
                     break;
                   }
+                } finally {
+                  if (attemptTimer) clearTimeout(attemptTimer);
+                  runSignal.removeEventListener("abort", onRunAbort);
                 }
               }
-              if (clipErr) {
+              if (clipErr && !readyClipUrls[i]) {
                 cutErrors[i] = clipErr.message || "Falha ao gerar clipe 3D";
                 pipeStates[i].status = `❌ falhou 3D: ${cutErrors[i].slice(0, 42)}`;
                 renderPipelineUI();
@@ -7263,7 +7295,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (!finishEarly && !deadlineReached) await Promise.all([musicPromise, voicePromise]);
 
         // TRAVA OBRIGATÓRIA ANTI-VÍDEO QUEBRADO:
-        // Se menos de 3 clipes 3D ficarem prontos, BLOQUEIA a montagem esticada,
+        // Com 2+ clipes prontos NUNCA bloqueia: os cortes faltantes são sintetizados dos clipes prontos (ver NX_V48_REBUILD_PLAN).
+        // Só bloqueia (menos de 2 prontos) a montagem esticada,
         // mostra exatamente qual corte falhou e permite retentar SÓ os que falharam com 0 créditos nos prontos!
         const readyVideoCount = readyClipUrls.filter(Boolean).length;
         if (readyVideoCount < minRequiredClips) {
@@ -14355,8 +14388,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const kitRot = shuffle(kitAll.filter((a) => a !== frontal));
     if (frontal) kitRot.push(frontal); // frontal fica por último na rotação (reserva p/ hero)
 
-    const S = Math.max(4, Math.round(T / 1.3));
-    const durs = Array.from({ length: S }, () => rand(1.1, 1.5));
+    // Final limpo: o último corte é UMA tomada única e fluida (~1,8s), sem alternância/repetição nos segundos finais
+    const FINAL_DUR = 1.8;
+    const S = Math.max(4, Math.round((T - FINAL_DUR) / 1.3) + 1);
+    const durs = Array.from({ length: S }, (_, i) => (i === S - 1 ? FINAL_DUR : rand(1.1, 1.5)));
     const dirs = Array.from({ length: S + 1 }, () => (Math.random() < 0.5 ? -1 : 1));
 
     // Ordem dos clipes: produto primeiro (gancho), depois alterna ação humana / produto
@@ -14393,10 +14428,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const d = durs[i];
       const last = i === S - 1;
       if (last) {
-        // HERO LOCK final: nunca a mesma fonte do 1º corte
-        const prevUrl = out.length ? out[out.length - 1].url : "";
-        const okHero = (v) => v !== first && v.url !== prevUrl;
-        const heroVid = vidOrder.find((v) => okHero(v) && !isHumanItem(v)) || vidOrder.find((v) => v !== first && !isHumanItem(v)) || vidOrder.find(okHero) || vidOrder.find((v) => v !== first);
+        // HERO LOCK final: tomada única — nunca a fonte do 1º corte nem dos 2 cortes anteriores (evita repetição no encerramento)
+        const recentUrls = out.slice(-2).map((x) => x.url);
+        const okHero = (v) => v !== first && !recentUrls.includes(v.url);
+        const okHeroLoose = (v) => v !== first && v.url !== (out.length ? out[out.length - 1].url : "");
+        const heroVid = vidOrder.find((v) => okHero(v) && !isHumanItem(v)) || vidOrder.find(okHero) || vidOrder.find((v) => okHeroLoose(v) && !isHumanItem(v)) || vidOrder.find(okHeroLoose) || vidOrder.find((v) => v !== first);
         if (heroVid) {
           const w = win(d);
           out.push(videoItem(heroVid, d, [Number(Math.max(0.02, 0.985 - w * 1.15).toFixed(3)), 0.985], { cutStyle: "hero_open" }));
@@ -14408,8 +14444,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       } else {
         // v50: ZERO PNG estático na timeline — todos os cortes são MP4 (kit PNG só como referência do motor de vídeo)
         const rot = vidOrder.length > 1 ? vidOrder.slice(1) : vidOrder;
-        const v = rot[vi++ % rot.length];
-        out.push(videoItem(v, d, takeSlice(v, d)));
+        let v = rot[vi++ % rot.length];
+        // nunca dois cortes seguidos da mesma fonte quando houver alternativa
+        if (out.length && out[out.length - 1].url === v.url && rot.length > 1) v = rot[vi++ % rot.length];
+        // fonte já usada = corte sintetizado: movimento/ângulo suave diferente (sem zoom agressivo)
+        const reused = cursor.has(v);
+        out.push(videoItem(v, d, takeSlice(v, d), reused ? { nxSynth: true, nxSynthDir: (i % 2 ? 1 : -1) } : {}));
       }
     }
     out.forEach((it, i) => { it.nxWhipDirIn = dirs[i]; it.nxWhipDirOut = dirs[i + 1]; });
@@ -14445,7 +14485,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const dm = mediaDims(el, crop);
     if (!dm.sw || !dm.sh) return;
 
-    const HALF = 0.19; // ~0,38s de whip por virada
+    const HALF = 0.125; // ~0,25s de whip por virada (rápido e limpo — nitidez total em cada cena)
     let off = 0, amt = 0;
     if (!o.isLastCut && o.cRem < HALF) { const q = 1 - o.cRem / HALF; amt = q * q; off = -(o.dirOut || -1) * amt * 0.55 * cw; }
     else if (o.sIdx > 0 && o.cEl < HALF) { const q = 1 - o.cEl / HALF; amt = q * q; off = (o.dirIn || 1) * amt * 0.55 * cw; }
@@ -14479,12 +14519,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         c.fillStyle = sh;
         c.fillRect(cw / 2 + x - dw * 0.45, baseY + dh * 0.9, dw * 0.9, dh * 0.18);
       }
+      if (o.synth) {
+        // Corte sintetizado a partir de clipe já pronto: leve push-in + deriva lateral (máx. 1.05x, nunca corta o produto)
+        const prog = Math.min(1, Math.max(0, o.cEl / Math.max(0.001, o.cEl + o.cRem)));
+        const z = 1 + 0.05 * prog;
+        const cx = cw / 2 + x + (o.synthDir || 1) * (prog - 0.5) * 0.03 * cw;
+        const cy = baseY + dh / 2;
+        c.translate(cx, cy); c.scale(z, z); c.translate(-(cw / 2 + x), -cy);
+      }
       c.drawImage(el, dm.sx, dm.sy, dm.sw, dm.sh, baseX + x, baseY, dw, dh);
       c.restore();
     };
 
     if (amt <= 0.001) { paint(0, 1, 0); return; }
-    const blurPx = amt * 22;
+    const blurPx = amt * 14;
     const sign = Math.sign(off) || 1;
     const wrap = off - sign * cw;
     paint(off, 1, blurPx);

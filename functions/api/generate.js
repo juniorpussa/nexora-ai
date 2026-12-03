@@ -55,7 +55,7 @@ const MOVIMENTOS_MACRO = [
   "the 100mm macro lens glides left to right a few millimetres above the surface",
   "a fast macro rack-focus pull from the foreground detail into the core detail while the lens keeps sliding forward",
   "the macro lens drifts diagonally from bottom-left to top-right in razor-thin focus",
-  "an extreme macro push-in that ends with the detail filling the frame",
+  "a gentle push-in that settles on the detail while the product body stays in frame",
   "a fast macro slide following the curve of the surface with creamy bokeh streaking past"
 ];
 
@@ -662,23 +662,23 @@ function gerarDirecaoCinematografica({
   const cortes = [
     {
       corte: 1, inicio: tempos[0][0], fim: tempos[0][1], tipo: "gancho",
-      texto: `whip-pan with a fast snap-zoom revealing the product already in motion, ${dinamizar(N.ganchos[escolha.g])}`
+      texto: `quick clean whip-pan landing on a medium-wide frame revealing the full product already in motion, entire product clearly visible in sharp focus with breathing room around it, ${dinamizar(N.ganchos[escolha.g])}`
     },
     {
       corte: 2, inicio: tempos[1][0], fim: tempos[1][1], tipo: "orbita",
-      texto: `fluid 180-degree orbital spin of the product showing ${fechoAlvo} with dynamic reflections, continuous rotation, ${dinamizar(orbitas[escolha.o])}`
+      texto: `fluid 180-degree orbital spin in medium-wide framing showing ${fechoAlvo} with dynamic reflections, full product clearly visible in sharp focus with breathing room around it, smooth continuous rotation, ${dinamizar(orbitas[escolha.o])}`
     },
     {
       corte: 3, inicio: tempos[2][0], fim: tempos[2][1], tipo: "macro_100mm",
-      texto: `extreme 100mm macro push-in sliding very close over ${macroTxt}, textures and moving parts, ${MOVIMENTOS_MACRO[escolha.mm]}, aggressive macro zoom, very shallow depth of field`
+      texto: `the ONLY detail shot: controlled medium close-up favoring ${macroTxt}, ${MOVIMENTOS_MACRO[escolha.mm]}, the product body still mostly in frame, never overly cropped or blurry, subject in crisp sharp focus, moderate depth of field`
     },
     {
       corte: 4, inicio: tempos[3][0], fim: tempos[3][1], tipo: "acao_humana",
-      texto: `dynamic real-use interaction in fast fluid cinematic motion: ${N.acoes[escolha.a]}, elegant real product-in-use moment, product sharp and centered`
+      texto: `dynamic real-use interaction in fluid cinematic motion, medium-wide framing: ${N.acoes[escolha.a]}, elegant real product-in-use moment, full product visible, sharp and centered with breathing room`
     },
     {
       corte: 5, inicio: tempos[4][0], fim: tempos[4][1], tipo: "hero_lock",
-      texto: `dramatic low-angle hero orbit with light beams sweeping across the surface, ${dinamizar(herois[escolha.h])}`
+      texto: `one single uninterrupted authoritative hero take in medium-wide framing, the full product centered and razor sharp with breathing room, slow smooth low-angle drift with light beams sweeping across the surface, no repeated or alternating angles, ${dinamizar(herois[escolha.h])}`
     }
   ];
 
@@ -694,7 +694,8 @@ function gerarDirecaoCinematografica({
     `Product: the exact ${nome}${det ? ` (${det})` : ""} shown in the reference images — every reference image is the same physical product seen from a different angle.`,
     `Preserve 100% of its geometry, colors and proportions: ${N.fidelidade}. Clean unbranded surfaces, zero gibberish text, zero distorted letters.`,
     ...cortes.map((c) => `Cut ${c.corte} (${c.inicio}-${c.fim}): ${c.texto}.`),
-    `High motion in every single cut: continuous 180-degree rotation, aggressive macro zoom, dynamic light sweep, fast Hollywood camera moves, zero static poses, no frozen frames — the product and the camera are always moving.`,
+    `Framing rule: medium-wide or full framing in every cut, the entire product clearly visible in sharp focus with breathing room around it; at most one controlled medium close-up, never extreme macro, never overly cropped or blurry.`,
+    `Smooth motion in every cut: continuous gentle rotation, dynamic light sweep, fluid cinematic camera moves, no frozen frames; transitions are quick and clean, every scene fully sharp, and the last cut is a single uninterrupted take.`,
     `Same set, same lighting and the same identical product in every cut; product always sharp and the most important element in frame.`,
     `No on-screen text, no subtitles, no watermark, no logos, no speech.`
   ].join(" ").replace(/\s{2,}/g, " ").trim();
@@ -1037,18 +1038,18 @@ function sanitizeScriptFieldsDeep(value, key = "", depth = 0) {
 // PROMPTS DE VÍDEO (curtos, afirmativos, 1 ação + 1 movimento de câmera por clipe)
 // ============================================================================
 const CAMERA_MOVES_PRODUCT = [
-  "The camera whip-pans and snap-zooms toward the product in one fast continuous move while the product keeps rotating.",
+  "The camera whip-pans quickly into a medium-wide frame with the full product sharp and centered while it keeps rotating.",
   "The camera sweeps in a fast arc from left to right around the rotating product, creating strong background parallax and a dynamic light sweep.",
   "The camera rises in a dynamic crane-up move while the product turns continuously and stays centered.",
   "The camera sweeps in a fast arc from right to left around the rotating product with strong parallax and light beams sliding across its surface.",
   "The camera pulls back in a fast dolly-out while the product keeps spinning, revealing the environment.",
-  "The camera makes an aggressive push-in with a slight upward tilt while the product rotates, ending on a sharp front view.",
+  "The camera makes a gentle push-in with a slight upward tilt while the product rotates, ending on a sharp medium-wide front view with the whole product in frame.",
 ];
 
 const CAMERA_MOVES_HUMAN = [
-  "The camera tracks fast toward the product in use with a dynamic push-in and a light sweep.",
+  "The camera tracks smoothly toward the product in use in medium-wide framing with a light sweep, the whole product visible and sharp.",
   "The camera whips sideways alongside the product in use, keeping it centered in frame with continuous motion.",
-  "The camera pushes in fast toward the product, ending on a crisp detail.",
+  "The camera pushes in gently toward the product, ending on a crisp controlled medium close-up that never crops the product.",
 ];
 
 const CLIP_NEG_BASE =
@@ -3274,7 +3275,9 @@ export async function onRequestPost(context) {
       const attempts = [];
       let usedModel = "";
       let usedPrompt = clipPrompt;
-      for (const model of chain) {
+      // Timeout do motor primário no cliente (50s) → clipChainSkip pula motores lentos já tentados (Seedance → H3-Max → Wan 2.2)
+      const chainSkip = Math.floor(clampNum(body?.clipChainSkip, 0, Math.max(0, chain.length - 1), 0));
+      for (const model of chain.slice(chainSkip)) {
         let payload = null;
         let promptForModel = clipPrompt;
         if (model === CLIP_MODEL_SEEDANCE25_REF) {
