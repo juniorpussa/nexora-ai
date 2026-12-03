@@ -7893,11 +7893,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // Recorte rápido: birefnet (até 9 s) → bria (resto do orçamento). Orçamento total ~12-14 s; devolve null se estourar (nunca trava o kit)
     async function removeBgFast(imageUrl, onStatus, signal, budgetMs = 13000) {
       const t0 = Date.now();
-      for (const engIdx of [0, 2]) {
+      for (const engIdx of [2, 0]) { // bria primário (~1.5 s), birefnet só como fallback
         if (signal && signal.aborted) return null;
         const left = budgetMs - (Date.now() - t0);
         if (left < 2500) break;
-        const slice = engIdx === 0 ? Math.min(left, 9000) : left;
+        const slice = engIdx === 2 ? Math.min(left, 6000) : Math.min(left, 6000);
         const ctrl = new AbortController();
         const onAb = () => ctrl.abort();
         if (signal) signal.addEventListener("abort", onAb, { once: true });
@@ -8001,7 +8001,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           setAngleSlotState(slotIdx, "Recortando PNG...", false);
           const pngUrl = await removeBgFast(ra.imageUrl, (st) => {
             setAngleSlotState(slotIdx, `PNG: ${st}`, false);
-          }, signal, 12000);
+          }, signal, 12500);
           // recorte lento/falhou → usa o ângulo em estúdio branco (o slot SEMPRE preenche; nunca fica pendurado)
           const finalUrl = pngUrl || ra.imageUrl;
           const permanentDataUrl = await urlToCompactPngDataUrl(finalUrl, 720, 1280);
@@ -8349,24 +8349,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         }
 
-        // V57: varredura final silenciosa — refaz uma vez os ângulos que faltaram (meta: 6/6 salvos em PNG)
-        {
-          const have = new Set(finalKit.map((k) => k.key));
-          const missing = phase1Specs.filter((sp) => !have.has(sp.key));
-          if (missing.length && !(sig && sig.aborted)) {
-            if (angles3Status) angles3Status.textContent = `Finalizando: refazendo ${missing.length} ângulo(s) pendente(s)...`;
-            const refsFor = () => [whiteStudioBase916];
-            const again = await runPool(missing.map((sp) => () => generateAngleCutout(refsFor(sp), sp.prompt, sp.slot, sig, 0)), 1);
-            again.forEach((r, i) => {
-              const sp = missing[i];
-              if (r.status === "fulfilled" && r.value && (r.value.dataUrl || r.value.pngUrl)) {
-                const showSrc = r.value.dataUrl || r.value.pngUrl;
-                setAngleSlotState(sp.slot, `<img src="${showSrc}" alt="${sp.label}" />`, true);
-                finalKit.push({ key: sp.key, angle: sp.key, label: sp.label, url: r.value.pngUrl || showSrc, dataUrl: r.value.dataUrl || showSrc, savedAt: nowTs, kitV: window.NX_KIT_V });
-              }
-            });
-          }
-        }
+        // (varredura final removida: cada ângulo já tem 1 retry imediato; falhas ficam com o botão "Gerar só este")
 
         window.nexora3Angles = finalKit;
         window.nexora6Angles = finalKit;
