@@ -3036,7 +3036,13 @@ function extractFromApifyItems(items, baseUrl) {
   let title = "", description = "";
   const specs = [];
   for (const it of list.slice(0, 3)) {
-    const o = it.product && typeof it.product === "object" ? { ...it, ...it.product } : it;
+    const pi = it.product_info && Array.isArray(it.product_info.products) ? it.product_info.products[0] : null;
+    let o = it.product && typeof it.product === "object" ? { ...it, ...it.product } : it;
+    if (pi && typeof pi === "object") {
+      o = { ...o, ...pi };
+      if (pi.media) { addImg(pi.media.image_urls); addImg(pi.media.images); }
+      if (!pick(o, ["description", "desc"]) && pi.additional && typeof pi.additional === "object") description = description || pick(pi.additional, ["description", "product_description", "desc"]);
+    }
     title = title || pick(o, ["title", "name", "productName", "product_name", "productTitle"]);
     description = description || pick(o, ["description", "productDescription", "desc", "subtitle", "summary"]);
     for (const k of ["images", "imageUrls", "image_urls", "gallery", "imageList", "image_list", "productImages", "photos", "thumbnails", "image", "imageUrl", "cover", "coverUrl", "mainImage", "main_image"]) addImg(o[k]);
@@ -3096,35 +3102,60 @@ function unwrapTikTokLogin(urlStr) {
     return null;
   }
 }
+// Atores do Apify com input schema conferido na API pública (https://api.apify.com/v2/acts/<ator>/builds/default).
+// O ator antigo clockworks~tiktok-shop-scraper só aceita "keywords" (busca) e devolvia 400 invalid-input para URL.
+//  1) cunning_soil~tiktok-shop-product-scraper-mobile-api: productInput/productIds (ID ou URL) + region (aceita BR), sem navegador, ~US$0,01/produto
+//  2) herus13~tiktok-shop-scraper: product_urls (aceita o link de compartilhamento /view/product/<id>), region; NÃO suporta BR (usa US)
+function apifyActorPlans(env, url, productId) {
+  const plans = [];
+  const custom = env && env.APIFY_ACTOR ? String(env.APIFY_ACTOR).replace(/\//g, "~") : "";
+  if (custom) plans.push({ id: custom, query: "timeout=50", input: { startUrls: [{ url }], productUrls: [url], urls: [url], ...(productId ? { productId, productIds: [productId] } : {}) } });
+  plans.push({
+    id: "cunning_soil~tiktok-shop-product-scraper-mobile-api",
+    query: "timeout=40&memory=512",
+    input: { productInput: productId || url, ...(productId ? { productIds: [productId] } : {}), region: "BR", outputMode: "full_readable" },
+  });
+  plans.push({
+    id: "herus13~tiktok-shop-scraper",
+    query: "timeout=55",
+    input: { product_urls: [productId ? `https://www.tiktok.com/view/product/${productId}` : url], region: "US" },
+  });
+  return plans;
+}
 async function fetchViaApify(url, env, productId = "", diag = []) {
   const token = apifyToken(env);
   if (!token) return null;
-  const actor = String(env.APIFY_ACTOR || "clockworks~tiktok-shop-scraper").replace(/\//g, "~");
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 58000);
+  const deadline = Date.now() + 80000;
+  for (const plan of apifyActorPlans(env, url, productId)) {
+    if (Date.now() > deadline - 8000) break;
     try {
-      const r = await fetch(`https://api.apify.com/v2/acts/${encodeURIComponent(actor).replace(/%7E/gi, "~")}/run-sync-get-dataset-items?timeout=50&memory=1024`, {
-        method: "POST",
-        signal: ctrl.signal,
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ startUrls: [{ url }], productUrls: [url], urls: [url], ...(productId ? { productId, productIds: [productId] } : {}), maxItems: 1, resultsPerPage: 1, proxyConfiguration: { useApifyProxy: true, apifyProxyGroups: ["RESIDENTIAL"], apifyProxyCountry: "BR" } }),
-      });
-      if (!r.ok) {
-        const et = (await r.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ");
-        diag.push({ stage: "apify", ok: false, status: r.status, error: et });
-        return null;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), Math.min(65000, deadline - Date.now()));
+      try {
+        const r = await fetch(`https://api.apify.com/v2/acts/${plan.id}/run-sync-get-dataset-items?${plan.query}`, {
+          method: "POST",
+          signal: ctrl.signal,
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify(plan.input),
+        });
+        if (!r.ok) {
+          const et = (await r.text().catch(() => "")).slice(0, 200).replace(/\s+/g, " ");
+          diag.push({ stage: "apify", actor: plan.id, ok: false, status: r.status, error: et });
+          continue;
+        }
+        const items = await r.json().catch(() => null);
+        const d = extractFromApifyItems(items, url);
+        const ok = enoughProductData(d);
+        diag.push({ stage: "apify", actor: plan.id, ok, items: Array.isArray(items) ? items.length : 0, images: d ? d.images.length : 0 });
+        if (ok) return d;
+      } finally {
+        clearTimeout(timer);
       }
-      const items = await r.json().catch(() => null);
-      const d = extractFromApifyItems(items, url);
-      diag.push({ stage: "apify", ok: enoughProductData(d), items: Array.isArray(items) ? items.length : 0 });
-      return enoughProductData(d) ? d : null;
-    } finally {
-      clearTimeout(timer);
+    } catch (e) {
+      diag.push({ stage: "apify", actor: plan.id, ok: false, error: String((e && e.message) || e).slice(0, 120) });
     }
-  } catch (_) {
-    return null;
   }
+  return null;
 }
 
 async function fetchProductLink(body, falKey, env = {}) {
@@ -3319,7 +3350,7 @@ async function triageProductPhotos(body, falKey) {
 }
 
 // CDNs de imagem aceitas pelo proxy anti-CORS (TikTok e principais lojas) — evita virar proxy aberto
-const PROXY_IMAGE_HOSTS_RX = /(^|\.)(tiktokcdn(-us|-eu)?\.com|tiktokv\.(com|us)|ibytedtos\.com|byteoversea\.com|ttwstatic\.com|muscdn\.com|byteimg\.com|ibyteimg\.com|shopee\.(com|com\.br|com\.mx|sg|co\.id|ph|vn|co\.th|tw)|shopeemobile\.com|susercontent\.com|mlstatic\.com|mercadolibre\.com(\.[a-z]{2})?|mercadolivre\.com\.br|media-amazon\.com|ssl-images-amazon\.com|alicdn\.com|aliexpress\.(com|us)|aliexpress-media\.com|magazineluiza\.com\.br)$/i;
+const PROXY_IMAGE_HOSTS_RX = /(^|\.)(tiktokcdn(-us|-eu)?\.com|ttcdn(-us|-eu)?\.com|tiktokv\.(com|us)|ibytedtos\.com|byteoversea\.com|ttwstatic\.com|muscdn\.com|byteimg\.com|ibyteimg\.com|shopee\.(com|com\.br|com\.mx|sg|co\.id|ph|vn|co\.th|tw)|shopeemobile\.com|susercontent\.com|mlstatic\.com|mercadolibre\.com(\.[a-z]{2})?|mercadolivre\.com\.br|media-amazon\.com|ssl-images-amazon\.com|alicdn\.com|aliexpress\.(com|us)|aliexpress-media\.com|magazineluiza\.com\.br)$/i;
 
 async function proxyImage(body) {
   let u;
