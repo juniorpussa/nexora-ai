@@ -1221,16 +1221,16 @@
               <div id="durFieldWrap">
                 <label for="minDuration">Duração do Vídeo (Toque para escolher)</label>
                 <div class="nx-dur-pills" id="nxDurationPills" role="group" aria-label="Duração do Vídeo">
-                  <button type="button" class="nx-dur-pill active" data-dur="10"><strong>10s</strong><span>4 cortes • 100% Vídeo Real</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="15"><strong>15s</strong><span>10 cortes • Retenção</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="20"><strong>20s</strong><span>15 cortes • Completo</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="30"><strong>30s</strong><span>20 cortes • História</span></button>
+                  <button type="button" class="nx-dur-pill active" data-dur="10"><strong>10s</strong><span>4 Cenas • ~2,5s cada</span></button>
+                  <button type="button" class="nx-dur-pill" data-dur="15"><strong>15s</strong><span>6 Cenas • ~2,5s cada</span></button>
+                  <button type="button" class="nx-dur-pill" data-dur="20"><strong>20s</strong><span>8 Cenas • ~2,5s cada</span></button>
+                  <button type="button" class="nx-dur-pill" data-dur="30"><strong>30s</strong><span>12 Cenas • ~2,5s cada</span></button>
                 </div>
                 <select id="minDuration" class="nx-sr-hidden" aria-hidden="true" tabindex="-1">
-                  <option value="10" selected>⚡ 10s — 7 Cortes Cinema (Padrão Viral)</option>
-                  <option value="15">🔥 15s — 10 Cortes Cinema (Alta Retenção)</option>
-                  <option value="20">💎 20s — 15 Cortes Cinema (Superprodução)</option>
-                  <option value="30">🎬 30s — 20 Cortes Cinema (Completo)</option>
+                  <option value="10" selected>⚡ 10s (4 Cenas)</option>
+                  <option value="15">🔥 15s (6 Cenas)</option>
+                  <option value="20">💎 20s (8 Cenas)</option>
+                  <option value="30">🎬 30s (12 Cenas)</option>
                 </select>
               </div>
 
@@ -1420,11 +1420,12 @@
                 <div>
                   <label for="videoEngine">Motor de Vídeo 3D</label>
                   <select id="videoEngine">
-                    <option value="veo_lite" selected>⭐ Veo 3.1 Lite 720p (100% Vídeo Real • 3×4s • Teto R$ 2,77 • Padrão)</option>
-                    <option value="seedance_lite">🎬 Seedance 1.0 Lite 5s 720p (Econômico Alternativo)</option>
-                    <option value="kling_std">⚡ Kling 2.1 Standard 5s (Econômico Alternativo)</option>
-                    <option value="kling">🏆 Kling v2.6 Pro 5s (Pro)</option>
-                    <option value="veo">💎 Veo 3.1 Fast 4s (Premium)</option>
+                    <option value="h3_max" selected>⭐ MiniMax H3-Max (Reference + Image-to-Video • Econômico • Padrão)</option>
+                    <option value="veo_lite">Veo 3.1 Lite 720p (Manual)</option>
+                    <option value="seedance_lite">🎬 Seedance 1.0 Lite 5s 720p (Manual)</option>
+                    <option value="kling_std">⚡ Kling 2.1 Standard 5s (Manual)</option>
+                    <option value="kling">🏆 Kling v2.6 Pro 5s (Manual)</option>
+                    <option value="veo">💎 Veo 3.1 Fast 4s (Manual)</option>
                   </select>
                 </div>
                 <div>
@@ -1887,7 +1888,7 @@
             <div class="nx-qs-title">📋 Resumo antes de gerar</div>
             <div class="nx-qs-grid">
               <div class="nx-qs-row"><span>Foto do produto</span><strong id="nxQsPhoto" class="qs-warn">Aguardando foto</strong></div>
-              <div class="nx-qs-row"><span>Duração</span><strong id="nxQsDur">10s (7 cortes)</strong></div>
+              <div class="nx-qs-row"><span>Duração</span><strong id="nxQsDur">10s (4 Cenas)</strong></div>
               <div class="nx-qs-row"><span>Modelo &amp; Trilha</span><strong id="nxQsStyle" class="qs-ok">⭐ Automático • Lyria 2</strong></div>
               <div class="nx-qs-row"><span>Voz &amp; Legenda</span><strong id="nxQsVoice">Somente trilha</strong></div>
             </div>
@@ -1907,7 +1908,7 @@
 
   <footer class="site-footer">
     <div><strong>NEXORA.AI</strong> — Plataforma Comercial de Criação Audiovisual IA para E-commerce &amp; TikTok Shop</div>
-    <div>Motor Hollywood v15 • Veo 3.1 &amp; Kling Pro • 1.218 Prompts • 60 Vozes PT-BR • Render 9:16 HD</div>
+    <div>Motor Hollywood v15 • MiniMax H3-Max • 1.218 Prompts • 60 Vozes PT-BR • Render 9:16 HD</div>
   </footer>
 
   <canvas id="renderCanvas" width="720" height="1280" style="display:none;"></canvas>
@@ -2292,96 +2293,48 @@
       return detectProductCategory(txt) === "supplement";
     }
 
+    // V53: ESCALA PROPORCIONAL (~2,5s por cena) — 10s=4 | 15s=6 | 20s=8 | 30s=12 em TODOS os nichos + Universal
     function getCutCountForDuration(sec) {
-      // MODO 100% VÍDEO REAL (TETO R$ 2,77): 10s = 5 cortes (4 clipes 4s) | 15s = 6 cortes | 20s/30s = 8 cortes
-      if (sec <= 10) return isCurrentProductWatch() ? 4 : 5;
-      if (sec <= 15) return 6;
-      return 8;
+      const d = Number(sec) || 10;
+      if (d <= 12) return 4;
+      if (d <= 17) return 6;
+      if (d <= 24) return 8;
+      return 12;
     }
 
     function getUniqueGpuClipsForDuration(sec) {
-      const all3dOn = Boolean(document.getElementById("chkAll3DGpu100") && document.getElementById("chkAll3DGpu100").checked);
-      if (all3dOn) return getCutCountForDuration(sec);
-      // Relógio (watch) preserva 100% do fluxo aprovado (3 clipes em 10s/15s, 4 em 20s/30s).
-      // Demais nichos (sérum/skincare, beleza, perfume, etc.): 4 clipes 100% distintos em 10s, 15s, 20s e 30s
-      // (4×4s = 16s em 10s/15s dentro do teto R$ 2,77 | 4×6s em 20s/30s) garantindo 2 cenas humanas distintas!
-      if (isCurrentProductWatch()) {
-        if (sec <= 15) return 3;
-        return 4;
-      }
-      return 4;
+      return getCutCountForDuration(sec);
     }
 
     function buildCinematographyPlan(m, targetSec) {
+      // V53: cenas de ~2,5s. Cena 1 revelação (frente + perfil direito) → Cena 2 perfil esquerdo → Cena 3 detalhe
+      // controlado → intermediárias (De Cima 60°, De Baixo p/ Cima, Giro 180° + benefícios) → Cena final de uso real.
       const profile = getEffectiveDirectorProfile(m);
       const tpl = getActTemplates(m, profile);
-      const isWatch = isCurrentProductWatch();
-      const isSupplement = isCurrentProductSupplement();
-      const uniqueCount = getUniqueGpuClipsForDuration(targetSec);
-      const isShortClip = isWatch ? (targetSec <= 12) : (targetSec <= 16);
-      const durLbl = isShortClip ? "4s" : "6s";
-      const seq = tpl.base;
-      const actProdHero = {
-        ...seq[0],
-        role: "product_hero",
-        shortLabel: `Clipe 1 • Produto +14° Dir. 3D (${durLbl})`
-      };
-      const actPerson1 = {
-        ...seq[2],
-        key: "person_action_1",
-        role: "person_action_1",
-        isHuman: true,
-        isMacro: false,
-        shortLabel: isWatch
-          ? `Clipe 2 • Personagem Pulso (${durLbl})`
-          : isSupplement
-            ? `Clipe 2 • Atleta Treino/Parque (${durLbl})`
-            : `Clipe 2 • Pessoa 1 Ação (${durLbl})`
-      };
-      const actKinetic2 = {
-        ...seq[3],
-        key: "product_kinetic_2",
-        role: "product_kinetic_2",
-        isHuman: false,
-        isMacro: false,
-        shortLabel: `Clipe 3 • Produto -14° Esq. 3D (${durLbl})`
-      };
-      const actClip4 = isWatch
-        ? {
-            ...seq[seq.length - 1],
-            role: "product_showcase",
-            isHuman: false,
-            shortLabel: `Clipe 4 • Produto Outro Ângulo Vivo (${durLbl})`
-          }
-        : {
-            ...seq[seq.length - 1],
-            key: "person_action_2",
-            role: "person_action_2",
-            isHuman: true,
-            isMacro: false,
-            shortLabel: isSupplement
-              ? `Clipe 4 • Atleta + Frasco Final (${durLbl})`
-              : `Clipe 4 • Pessoa 2 Depois Perfil Oposto (${durLbl})`
-          };
-
-      if (uniqueCount <= 2) {
-        return [actProdHero, actPerson1];
+      const base = tpl.base[0] || {};
+      const total = getUniqueGpuClipsForDuration(targetSec);
+      const midKits = ["top_down", "bottom_up", "back_180"];
+      const plan = [];
+      for (let i = 0; i < total; i++) {
+        let role, kitKeys, label, isHuman = false, isMacro = false;
+        if (i === 0) { role = "scene_reveal"; kitKeys = ["frontal", "right_45"]; label = "Revelação • Frente + Perfil Direito"; }
+        else if (i === 1) { role = "scene_left_profile"; kitKeys = ["left_60"]; label = "Órbita • Perfil Esquerdo"; }
+        else if (i === 2) { role = "scene_detail"; kitKeys = ["frontal"]; label = "Detalhe Controlado"; isMacro = true; }
+        else if (i === total - 1) { role = "scene_final_use"; kitKeys = ["frontal"]; label = "Uso Real + Fechamento"; isHuman = true; }
+        else { role = "scene_middle"; kitKeys = [midKits[(i - 3) % midKits.length]]; label = `Ângulo Extra ${i - 2}`; }
+        plan.push({
+          ...base,
+          key: `scene_${i + 1}`,
+          role,
+          isHuman,
+          isMacro,
+          sceneIndex: i,
+          sceneTotal: total,
+          kitKeys,
+          shortLabel: `Cena ${i + 1}/${total} • ${label}`
+        });
       }
-      if (uniqueCount === 3) {
-        return [actProdHero, actPerson1, actKinetic2];
-      }
-      if (uniqueCount === 4) {
-        return [actProdHero, actPerson1, actKinetic2, actClip4];
-      }
-      // Fallback para modo manual 100% cortes individuais
-      const plan = [actProdHero, actPerson1, actKinetic2, actClip4];
-      const midCycle = [seq[1], seq[3], seq[4], seq[5]];
-      let idx = 0;
-      while (plan.length < uniqueCount) {
-        plan.push({ ...midCycle[idx % midCycle.length], role: "product_showcase" });
-        idx++;
-      }
-      return plan.slice(0, uniqueCount);
+      return plan;
     }
 
     function selectGpuCutIndices(total) {
@@ -2820,11 +2773,11 @@
       ctasDynamic: [
         (m) => `Garanta ${m.poss} na sacolinha aqui embaixo!`,
         (m) => `Toque na sacolinha aqui embaixo agora!`,
-        (m) => `Clique no carrinho aqui embaixo antes que acabe!`,
-        (m) => `Corre na sacolinha aqui embaixo hoje!`,
+        (m) => `Clique no carrinho aqui embaixo e conheça ${m.poss}!`,
+        (m) => `Toque na sacolinha aqui embaixo hoje!`,
         (m) => `Toque no carrinho aqui embaixo e leve ${m.poss}!`,
-        (m) => `Não perca — garanta na sacolinha aqui embaixo!`,
-        (m) => `Clica no carrinho aqui embaixo antes de esgotar!`,
+        (m) => `Veja de perto na sacolinha aqui embaixo!`,
+        (m) => `Clica no carrinho aqui embaixo e confira de perto!`,
         (m) => `Aproveita agora na sacolinha aqui embaixo!`
       ]
     };
@@ -3038,32 +2991,33 @@
     }
 
     function getUrgencyPlatformCtaVariants(activePlat, meta) {
+      // V53: CTAs sem escassez falsa (nada de "enquanto tem estoque", "últimas unidades", "antes que acabe")
       const pools = {
         tiktok: [
-          `Toque no carrinho aqui embaixo e garanta ${meta.poss} antes que acabe o estoque!`,
-          `Toque no carrinho aqui embaixo agora e garanta ${meta.poss} antes de esgotar!`,
-          `Clique no carrinho aqui embaixo e garanta ${meta.poss} enquanto ainda tem estoque!`,
-          `Toque na sacolinha aqui embaixo hoje e leve ${meta.poss} antes que acabe!`
+          `Toque no carrinho laranja aqui embaixo e conheça ${meta.poss} agora!`,
+          `Toque no carrinho aqui embaixo e veja ${meta.poss} de perto!`,
+          `Toque na sacolinha aqui embaixo e confira ${meta.poss} hoje!`,
+          `Clique no carrinho aqui embaixo e leve ${meta.poss} para você!`
         ],
         whatsapp: [
-          `Chama no WhatsApp agora e garanta ${meta.poss} antes que acabe o estoque!`,
-          `Chama no WhatsApp aqui embaixo agora e reserve ${meta.poss} antes de esgotar!`,
-          `Envie mensagem no WhatsApp hoje e garanta ${meta.poss} enquanto tem estoque!`
+          `Chama no WhatsApp agora e peça ${meta.poss}!`,
+          `Chama no WhatsApp aqui embaixo e tire suas dúvidas sobre ${meta.poss}!`,
+          `Envie mensagem no WhatsApp hoje e conheça ${meta.poss}!`
         ],
         instagram: [
-          `Toque em Saiba Mais agora e garanta ${meta.poss} antes que acabe o estoque!`,
-          `Toque em Saiba Mais aqui embaixo e garanta ${meta.poss} antes de esgotar!`,
-          `Clique em Saiba Mais hoje e leve ${meta.poss} enquanto ainda está disponível!`
+          `Toque em Saiba Mais agora e conheça ${meta.poss}!`,
+          `Toque em Saiba Mais aqui embaixo e confira ${meta.poss}!`,
+          `Clique em Saiba Mais hoje e veja ${meta.poss} de perto!`
         ],
         facebook: [
-          `Clique em Saiba Mais aqui embaixo e garanta ${meta.poss} antes que acabe o estoque!`,
-          `Toque em Saiba Mais agora e garanta ${meta.poss} antes de esgotar o lote!`,
-          `Clique em Saiba Mais aqui embaixo e leve ${meta.poss} enquanto ainda tem estoque!`
+          `Clique em Saiba Mais aqui embaixo e conheça ${meta.poss}!`,
+          `Toque em Saiba Mais agora e confira ${meta.poss}!`,
+          `Clique em Saiba Mais aqui embaixo e veja ${meta.poss} de perto!`
         ],
         universal: [
-          `Clique no botão aqui embaixo e garanta ${meta.poss} antes que acabe o estoque!`,
-          `Toque no botão aqui embaixo agora e garanta ${meta.poss} antes de esgotar!`,
-          `Clique aqui embaixo hoje e garanta ${meta.poss} enquanto ainda está disponível!`
+          `Clique no botão aqui embaixo e conheça ${meta.poss} agora!`,
+          `Toque no botão aqui embaixo e confira ${meta.poss}!`,
+          `Clique aqui embaixo hoje e veja ${meta.poss} de perto!`
         ]
       };
       return pools[activePlat] || pools.tiktok;
@@ -5672,7 +5626,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       // 2) Partículas e faíscas subindo e derivando em tempo real a 30fps em todo o quadro
       c2d.globalCompositeOperation = isLightTheme ? "lighter" : "screen";
-      const pCount = is4KCut ? 42 : 26;
+      // V53: faíscas/estrelinhas artificiais removidas da renderização final (anti-banimento TikTok Shop)
+      const pCount = 0;
       for (let i = 0; i < pCount; i++) {
         const seed = (i + 1) * 137.508;
         const speedY = 0.18 + ((i * 29) % 19) * 0.022;
@@ -5705,7 +5660,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       drawOpticalLightSweep(c2d, cw, ch, sweepPhase, (is4KCut ? 0.24 : 0.14), (Math.floor(clockSec * 0.7) % 2 === 0 ? 1 : -1));
 
       // 4) Brilho estrela contínuo percorrendo o produto
-      if (!isLightTheme) {
+      if (false) { // V53: brilho estrela (starburst fake) desativado
         const gx = cw * (0.28 + ((clockSec * 0.22 + segP * 0.45) % 0.46));
         const gy = ch * (0.36 + Math.sin(clockSec * 2.1 + segP * Math.PI) * 0.08);
         const gAlpha = (0.35 + 0.35 * Math.sin(clockSec * 4.5)) * intensity;
@@ -6927,7 +6882,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // Fôlego seguro para fila controlada (máx 2 simultâneos = 2 ondas sem estourar 429/502 na fal.ai)
       const minHeadroom = targetSec >= 30 ? 540 : targetSec >= 20 ? 480 : targetSec >= 15 ? 360 : 330;
       const limitSec = rawLimitSec === 270 ? Math.max(rawLimitSec, minHeadroom) : rawLimitSec;
-      const chosenEngine = videoEngine.value || "veo_lite";
+      const chosenEngine = videoEngine.value || "h3_max";
       const mKey = musicPreset.value;
       const wantsVoice = enableVideoVoiceover.checked;
       const voiceScriptText = inlineVoiceScript.value.trim();
@@ -6977,7 +6932,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = retryState?.engineUsed || (chosenEngine === "veo_lite"
+      let engineUsed = retryState?.engineUsed || (chosenEngine === "h3_max" ? `MiniMax H3-Max ${totalUnique} Cenas (Reference → Image-to-Video)` : chosenEngine === "veo_lite"
         ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
         : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
@@ -7110,7 +7065,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // CONCORRÊNCIA BLINDADA: MÁXIMO 2 GERAÇÕES SIMULTÂNEAS (evita 429/502/timeout na fal.ai!)
         const imgSem = createSemaphore(2);
-        const vidSem = createSemaphore(2);
+        const vidSem = createSemaphore(3);
 
         // Sincroniza a foto da Cena 2 (person_action_1) para que a Cena 4 (person_action_2) use a EXATA MESMA personagem no perfil contrário!
         let resolveCut1Photo = null;
@@ -7118,6 +7073,21 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (keyframeUrls[1] || !actPlan[1] || !String(actPlan[1].role || "").startsWith("person_action")) {
           resolveCut1Photo(keyframeUrls[1] || null);
         }
+
+        // V53: escolhe a referência real (Kit 6 Ângulos PNG → foto original) para a cena; nunca gera imagem nova
+        const pickKitReferenceForAct = async (act) => {
+          const kit = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
+          const wanted = Array.isArray(act && act.kitKeys) ? act.kitKeys : ["frontal"];
+          let hit = null;
+          for (const k of wanted) { hit = kit.find((a) => a.key === k); if (hit) break; }
+          if (!hit) hit = kit.find((a) => a.key === "frontal") || kit[0] || null;
+          let src = hit ? (hit.dataUrl || hit.url) : "";
+          if (!src && uploadedBase64) src = `data:${uploadedMime || "image/png"};base64,${uploadedBase64}`;
+          if (src && typeof window.NX_V48_COMPRESS_REF === "function") {
+            try { src = (await window.NX_V48_COMPRESS_REF(src)) || src; } catch {}
+          }
+          return src || null;
+        };
 
         const runSingleCut = async (i) => {
           if (runSignal.aborted || deadlineReached) {
@@ -7144,81 +7114,22 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             personRefForAfter = await Promise.race([cut1PhotoReadyPromise, sleep(45000).then(() => keyframeUrls[1] || null)]);
           }
 
+          // V53: ZERO "Foto 4K" intermediária — o clipe parte direto do Kit 6 Ângulos PNG já salvo (sem regerar, sem custo extra)
           let kfUrl = keyframeUrls[i] || null;
           if (!kfUrl) {
-            try {
-              await imgSem.acquire(runSignal);
-              try {
-                const promptsToTry = [
-                  { label: "foto 4K", prompt: buildActKeyframePrompt(selectedVidModel, act, dna) },
-                  { label: "foto 4K (resgate limpo)", prompt: buildSafeFallbackKeyframePrompt(selectedVidModel, act, dna) }
-                ];
-                let imgErr = null;
-                for (let pIdx = 0; pIdx < promptsToTry.length && !kfUrl; pIdx++) {
-                  for (let att = 1; att <= 3 && !kfUrl; att++) {
-                    if (runSignal.aborted || deadlineReached) return;
-                    try {
-                      pipeStates[i].status = `${promptsToTry[pIdx].label}${att > 1 ? ` (retry ${att}/3)` : ""}: enviando...`;
-                      renderPipelineUI();
-                      const qImg = await callApi({
-                        task: "submit_scene",
-                        cutIndex: i,
-                        sceneRole: act.role || "",
-                        personRefImageUrl: personRefForAfter || "",
-                        aspectRatio: "9:16",
-                        imageBase64: uploadedBase64,
-                        mimeType: uploadedMime,
-                        imagePrompt: promptsToTry[pIdx].prompt
-                      }, 32000, runSignal);
-                      pipeStates[i].status = `${promptsToTry[pIdx].label}: GPU...`;
-                      const rImg = await pollFalJob(qImg, (st) => { pipeStates[i].status = `${promptsToTry[pIdx].label}: ${st}`; }, runSignal);
-                      if (rImg && rImg.imageUrl) {
-                        kfUrl = rImg.imageUrl;
-                        imgErr = null;
-                        break;
-                      }
-                      throw new Error("Foto 4K retornou vazia.");
-                    } catch (eTry) {
-                      if (eTry.message === "ABORTED_RUN" || eTry.status === 402 || eTry.status === 403) throw eTry;
-                      imgErr = eTry;
-                      if (pIdx === 0 && (eTry.status === 400 || eTry.status === 422)) {
-                        await sleep(700);
-                        break; // troca para prompt limpo de resgate
-                      }
-                      if (att < 3 && isTransientErr(eTry)) {
-                        const waitMs = [2500, 5000, 8000][att - 1] || 5000;
-                        pipeStates[i].status = `foto 4K: retry ${att}/3 em ${(waitMs / 1000).toFixed(0)}s...`;
-                        renderPipelineUI();
-                        await sleep(waitMs);
-                      } else {
-                        break;
-                      }
-                    }
-                  }
-                }
-                if (!kfUrl && imgErr) throw imgErr;
-                keyframeUrls[i] = kfUrl;
-                if (i === 1 && resolveCut1Photo) resolveCut1Photo(kfUrl);
-                if (!wantsGpu) {
-                  pipeStates[i].done = true;
-                  renderPipelineUI();
-                  return;
-                }
-                pipeStates[i].status = "3D GPU: aguardando vaga (máx 2)...";
-                renderPipelineUI();
-              } finally {
-                imgSem.release();
-              }
-            } catch (err) {
+            kfUrl = await pickKitReferenceForAct(act);
+            if (!kfUrl) {
               if (i === 1 && resolveCut1Photo) resolveCut1Photo(null);
-              if (err.message === "ABORTED_RUN") return;
-              lastClipErrorMsg = err.message || "erro na imagem base";
-              cutErrors[i] = `Foto 4K falhou: ${lastClipErrorMsg}`;
-              pipeStates[i].status = `❌ erro foto: ${lastClipErrorMsg.slice(0, 42)}`;
-              if (err.status === 402 || err.status === 403) { fatalErrorMsg = err.message; activeRunController?.abort(); }
+              lastClipErrorMsg = "Kit de ângulos/foto original indisponível";
+              cutErrors[i] = "Sem imagem de referência do produto";
+              pipeStates[i].status = "❌ sem foto de referência";
               renderPipelineUI();
               return;
             }
+            keyframeUrls[i] = kfUrl;
+            if (i === 1 && resolveCut1Photo) resolveCut1Photo(kfUrl);
+            pipeStates[i].status = "3D GPU: aguardando vaga...";
+            renderPipelineUI();
           } else if (i === 1 && resolveCut1Photo) {
             resolveCut1Photo(kfUrl);
           }
@@ -7233,15 +7144,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               // Motor primário (Seedance 2.5): máx. 50s por tentativa; ao estourar, pula direto p/ o fallback rápido
               // (H3-Max → Wan 2.2) via clipChainSkip, sem repetir o motor lento.
               let chainSkip = 0;
-              const PRIMARY_ATTEMPT_MS = 50000;
-              const FALLBACK_ATTEMPT_MS = 70000;
+              const PRIMARY_ATTEMPT_MS = 110000;
+              const FALLBACK_ATTEMPT_MS = 110000;
               for (let att = 1; att <= 3; att++) {
                 if (runSignal.aborted || deadlineReached) return;
                 const attemptCtrl = new AbortController();
                 const onRunAbort = () => attemptCtrl.abort();
                 runSignal.addEventListener("abort", onRunAbort, { once: true });
                 let attemptTimedOut = false;
-                const attemptTimer = chainSkip < 2
+                const attemptTimer = chainSkip < 3
                   ? setTimeout(() => { attemptTimedOut = true; attemptCtrl.abort(); }, chainSkip === 0 ? PRIMARY_ATTEMPT_MS : FALLBACK_ATTEMPT_MS)
                   : null;
                 try {
@@ -7253,7 +7164,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     clipChainSkip: chainSkip,
                     sceneRole: act.role || "",
                     engine: chosenEngine,
+                    videoEngine: chosenEngine === "h3_max" ? "h3-max" : undefined,
                     imageUrl: kfUrl,
+                    sceneIndex: act.sceneIndex,
+                    sceneTotal: act.sceneTotal || totalUnique,
+                    sceneTotalSeconds: targetSec,
+                    totalDuration: targetSec,
                     duration: chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "4" : "5"),
                     generateAudio: false,
                     motionPrompt: buildActMotionPrompt(selectedVidModel, act, dna),
@@ -7274,7 +7190,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 } catch (err) {
                   if (attemptTimedOut && !runSignal.aborted && !deadlineReached) {
                     // Timeout do motor: troca IMEDIATA para o próximo motor da cadeia (sem esperar backoff)
-                    chainSkip = Math.min(2, chainSkip + 1);
+                    chainSkip = Math.min(3, chainSkip + 1);
                     clipErr = new Error("Motor lento (timeout) — trocando para fallback rápido");
                     lastClipErrorMsg = clipErr.message;
                     if (att < 3) {
@@ -10097,7 +10013,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (raw.length < 190) {
               raw = `${hook} ${b10} Qualidade real em cada detalhe. ${cta}`;
             } else if (raw.length > 220) {
-              raw = `${hook} ${b10} ${cta.replace(/\s+antes que acabe o estoque!/i, " antes que acabe!")}`;
+              raw = `${hook} ${b10} ${cta}`;
             }
           } else if (dur <= 17) {
             // 15s -> alvo ~308 caracteres (faixa 295–320 chars • variações reais b1/b2/b3!)
@@ -12515,7 +12431,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       function refreshSummaryAndStepper() {
         const minDurSel = document.getElementById("minDuration");
         const sec = Number(minDurSel?.value || 10) || 10;
-        const cutsMap = { 10: 4, 15: 6, 20: 8, 30: 8 };
+        const cutsMap = { 10: 4, 15: 6, 20: 8, 30: 12 };
         const cuts = cutsMap[sec] || 4;
         const hasPhoto = Boolean(document.getElementById("thumbPreview")?.getAttribute("src"));
         const voiceOn = Boolean(document.getElementById("enableVideoVoiceover")?.checked);
@@ -12543,7 +12459,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           qsPhoto.className = hasPhoto ? "qs-ok" : "qs-warn";
         }
         const qsDur = document.getElementById("nxQsDur");
-        if (qsDur) qsDur.textContent = `${sec}s (${cuts} cortes • 100% Vídeo Real)`;
+        if (qsDur) qsDur.textContent = `${sec}s (${cuts} Cenas)`;
 
         const st = window.__NEXORA_CINEMA_STATE__;
         const qsStyle = document.getElementById("nxQsStyle");
@@ -12575,7 +12491,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
         if (dockBtn && primary) {
           dockBtn.disabled = Boolean(primary.disabled);
-          dockBtn.textContent = isVideoMode ? `🎬 Gerar Vídeo (${sec}s • ${cuts} cortes)` : primary.textContent;
+          dockBtn.textContent = isVideoMode ? `🎬 Gerar Vídeo (${sec}s • ${cuts} Cenas)` : primary.textContent;
         }
       }
 
@@ -13007,14 +12923,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   // 5) RÓTULOS DE CORTES SINCRONIZADOS COM O MOTOR REAL
   // ---------------------------------------------------------------------
   function cutsFor(sec) {
-    try { return getCutCountForDuration(sec); } catch { return { 10: 5, 15: 6, 20: 8, 30: 8 }[sec] || 5; }
+    try { return getCutCountForDuration(sec); } catch { return { 10: 4, 15: 6, 20: 8, 30: 12 }[sec] || 4; }
   }
   function syncCutLabels() {
     document.querySelectorAll(".nx-dur-pill").forEach((p) => {
       const span = p.querySelector("span");
       if (!span) return;
       const tail = span.textContent.split("•")[1];
-      const want = `${cutsFor(Number(p.dataset.dur))} cortes${tail ? " •" + tail : ""}`;
+      const want = `${cutsFor(Number(p.dataset.dur))} Cenas${tail ? " •" + tail : ""}`;
       if (span.textContent !== want) span.textContent = want;
     });
   }
@@ -13022,7 +12938,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   if (qsDur) {
     new MutationObserver(() => {
       const sec = getTargetSec();
-      const want = `${sec}s (${cutsFor(sec)} cortes • 100% Vídeo Real)`;
+      const want = `${sec}s (${cutsFor(sec)} Cenas)`;
       if (qsDur.textContent !== want) qsDur.textContent = want;
     }).observe(qsDur, { childList: true, characterData: true, subtree: true });
   }
@@ -13031,7 +12947,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     new MutationObserver(() => {
       if (!/Gerar Vídeo \(/.test(dock.textContent)) return;
       const sec = getTargetSec();
-      const want = `🎬 Gerar Vídeo (${sec}s • ${cutsFor(sec)} cortes)`;
+      const want = `🎬 Gerar Vídeo (${sec}s • ${cutsFor(sec)} Cenas)`;
       if (dock.textContent !== want) dock.textContent = want;
     }).observe(dock, { childList: true, characterData: true, subtree: true });
   }
@@ -14200,7 +14116,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const url = typeof input === "string" ? input : (input && input.url) || "";
       if (init && typeof init.body === "string" && url.includes("/api/generate")) {
         const body = JSON.parse(init.body);
-        if (body.action === "submit_clip") {
+        if (body.action === "submit_clip" && (body.sceneIndex === undefined || body.sceneIndex === null)) {
           const allAngles = Array.from(document.querySelectorAll("img"))
             .map((img) => img.src)
             .filter((src) => src && /^https?:\/\//i.test(src) && (src.includes("fal.media") || src.includes("supabase")));
@@ -14375,6 +14291,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     refCache.set(key, out);
     return out;
   }
+  window.NX_V48_COMPRESS_REF = compressRef;
   async function kitRefsForVideo() {
     const kit = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
     kit.sort((a, b) => (a.key === "frontal" ? -1 : b.key === "frontal" ? 1 : 0));
@@ -14395,6 +14312,30 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   window.NX_V48_CAPTION_TEXT = function (text) {
     const k = speechKey(text);
     return ttsCleanMap.get(k) || text;
+  };
+
+  // V53: blindagem anti-banimento no texto de narração (espelha sanitizeCopyClaims do generate.js)
+  const L = String.raw`\p{L}`;
+  const DEM = "(?:est[ea]s?|ess[ea]s?|aquel(?:e|a|es|as))";
+  const DUP_DEM_RX = new RegExp(String.raw`(?<![${L}])${DEM}(?:\s+${DEM})+(?![${L}])`, "giu");
+  const AND_RX = String.raw`(?:,|(?<![${L}])e(?![${L}]))?`;
+  const SCARCITY_RXS = [
+    new RegExp(String.raw`\s*${AND_RX}\s*(?:enquanto|até)\s+(?:ainda\s+)?(?:tem|tiver|houver|há|durar)\s+(?:o\s+)?estoque`, "giu"),
+    new RegExp(String.raw`\s*${AND_RX}\s*antes\s+que\s+(?:o\s+estoque\s+)?(?:acabe|esgote|termine|acaba)(?:\s+o\s+estoque)?`, "giu"),
+    new RegExp(String.raw`\s*${AND_RX}\s*(?:[úu]ltimas?\s+unidades?|[úu]ltimas?\s+pe[çc]as?|[úu]ltimo\s+lote|estoque\s+(?:limitado|acabando|baixo|quase\s+esgotado)|quase\s+esgotad[oa]s?|restam\s+poucas?\s+unidades?|antes\s+de\s+esgotar(?:\s+o\s+lote)?)`, "giu")
+  ];
+  const WP_BODY = String.raw`(?:totalmente\s+|100%\s+)?(?:[àa]\s+prova\s+d['’´]?\s*[áa]gua|resistente\s+[àa]\s+[áa]gua|imperme[áa]vel|waterproof)(?:\s+e(?![\p{L}]))?`;
+  const WATERPROOF_RX = new RegExp(String.raw`\s*${AND_RX}\s*${WP_BODY}`, "giu");
+  const WATERPROOF_NEG_RX = new RegExp(String.raw`(?<![${L}])(n[ãa]o|sem|nunca)(?![${L}])[^.;,]{0,24}(?:prova\s+d|resistente|imperme|waterproof)`, "iu");
+  window.NX_CLEAN_COPY = function (text) {
+    let t = String(text || "");
+    if (!t.trim()) return t;
+    const specs = String((window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) || "");
+    const specsAffirm = new RegExp(WP_BODY, "iu").test(specs) && !WATERPROOF_NEG_RX.test(specs);
+    t = t.replace(DUP_DEM_RX, (m) => m.trim().split(/\s+/).pop());
+    SCARCITY_RXS.forEach((rx) => { t = t.replace(rx, ""); });
+    if (!specsAffirm) t = t.replace(WATERPROOF_RX, "");
+    return t.replace(/[ \t]{2,}/g, " ").replace(/\s+([,.;:!?])/g, "$1").replace(/([,;])\s*([.!?])/g, "$2").replace(/([.!?])\s*[,;]/g, "$1").replace(/^[\s,;]+/, "").trim();
   };
 
   const CLIP_TASKS = new Set(["submit_clip", "generate_video", "video", "clip"]);
@@ -14422,6 +14363,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           init = { ...init, body: JSON.stringify(p) };
         } else if (t === "submit_tts" || t === "tts") {
           kind = "tts";
+          try { if (p.text) { p.text = window.NX_CLEAN_COPY(p.text); init = { ...init, body: JSON.stringify(p) }; } } catch {}
           ttsSrc = String(p.text || "");
         }
       }
@@ -14456,6 +14398,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const T = Number(targetSec) || 10;
     const vids = (Array.isArray(base) ? base : []).filter((b) => b && b.type === "video" && b.url);
     if (!vids.length) return null;
+
+    // V53: modo cenas — 1 clipe por cena, na ordem do plano, ~2,5s cada (sem repetir cena, sem picotar)
+    if (vids.every((v) => v.act && Number.isInteger(v.act.sceneIndex))) {
+      const ordered = vids.slice().sort((a, b) => a.act.sceneIndex - b.act.sceneIndex);
+      const sceneDirs = Array.from({ length: ordered.length + 1 }, () => (Math.random() < 0.5 ? -1 : 1));
+      const sceneOut = ordered.map((v, i) => ({
+        ...v, sliceStart: 0.04, sliceEnd: 0.46, cutStyle: "hero_open", reversedHero: false, nxDur: 2.5, nxWhip: true,
+        nxWhipDirIn: sceneDirs[i], nxWhipDirOut: sceneDirs[i + 1]
+      }));
+      return sceneOut;
+    }
     const kitAll = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
     const frontal = kitAll.find((a) => a.key === "frontal") || null;
     const kitRot = shuffle(kitAll.filter((a) => a !== frontal));

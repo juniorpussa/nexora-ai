@@ -58,13 +58,13 @@
       cenarioId: 38,
       cenarioNome: "#38 Estúdio Off-White Clean",
       pacing: "gentle",
-      cutsMap: { 10: 5, 15: 8, 20: 11, 30: 16 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.52,
       sfxScale: 0.45,
       lightTheme: true,
       voiceGender: "female",
       voiceStyleId: "f13_lily_boutique",
-      summaryHint: "5 cortes fluidos (~2,0s) • Luz natural editorial • Trilha leve",
+      summaryHint: "Cenas de ~2,5s • Luz natural editorial • Trilha leve",
       lyriaPrompt: "IMMEDIATE WARM CHIC EDITORIAL GROOVE AT 0:00, ZERO DARK TONE, ZERO HEAVY TRAP. Light natural modern fashion commercial pop-house soundtrack, airy warm Rhodes chords, soft crisp snap percussion, breezy smooth bassline, feminine boutique runway elegance, bright uplifting feel-good mastering, strictly instrumental, no vocals."
     },
     brinquedos: {
@@ -76,13 +76,13 @@
       cenarioId: 51,
       cenarioNome: "#51 UGC Review na Janela (Colorido & Alegre)",
       pacing: "balanced",
-      cutsMap: { 10: 6, 15: 9, 20: 13, 30: 19 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.72,
       sfxScale: 0.62,
       lightTheme: true,
       voiceGender: "female",
       voiceStyleId: "f02_jessica_energia",
-      summaryHint: "6 cortes alegres (~1,6s) • Cenário colorido • Trilha divertida",
+      summaryHint: "Cenas de ~2,5s • Cenário colorido • Trilha divertida",
       lyriaPrompt: "IMMEDIATE HAPPY PLAYFUL UPBEAT DROP AT 0:00, ZERO DARK OR AGGRESSIVE SOUND. Exciting joyful family and kids toy commercial soundtrack, bright marimba and sparkly cheerful synth melody, bouncy fun pop drums, playful energetic clapping rhythm, colorful magical excitement for children and parents, crisp bright TV commercial mastering, strictly instrumental, no vocals."
     },
     pet: {
@@ -94,13 +94,13 @@
       cenarioId: 60,
       cenarioNome: "#60 Quarto Minimalista & Luz Natural",
       pacing: "gentle",
-      cutsMap: { 10: 5, 15: 8, 20: 11, 30: 16 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.50,
       sfxScale: 0.42,
       lightTheme: true,
       voiceGender: "female",
       voiceStyleId: "f20_laura_review",
-      summaryHint: "5 cortes carinhosos (~2,0s) • Ambiente acolhedor • Trilha leve",
+      summaryHint: "Cenas de ~2,5s • Ambiente acolhedor • Trilha leve",
       lyriaPrompt: "IMMEDIATE HEARTWARMING FEEL-GOOD GROOVE AT 0:00, ZERO DARK OR HARSH SOUND. Warm cheerful pet-care commercial acoustic-pop soundtrack, bright friendly acoustic guitar strums, gentle bouncy light percussion, soft warm bass, cozy loving joyful family atmosphere, crisp clean TV mastering, strictly instrumental, no vocals."
     },
     beleza: {
@@ -112,13 +112,13 @@
       cenarioId: 96,
       cenarioNome: "#96 Penteadeira Carrara Clean",
       pacing: "gentle",
-      cutsMap: { 10: 5, 15: 8, 20: 11, 30: 16 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.55,
       sfxScale: 0.48,
       lightTheme: true,
       voiceGender: "female",
       voiceStyleId: "f16_matilda_beauty",
-      summaryHint: "5 cortes suaves (~2,0s) • Mármore claro & macro • Trilha sensorial",
+      summaryHint: "Cenas de ~2,5s • Mármore claro & macro • Trilha sensorial",
       lyriaPrompt: "IMMEDIATE SILKY LUMINOUS BEAUTY GROOVE AT 0:00. Upscale modern skincare and cosmetics commercial soundtrack, lush airy synth pads, soft crisp modern beat, silky warm sub-bass, sparkling delicate chimes, clean spa-luxury radiance, glossy ad-agency mastering, strictly instrumental, no vocals."
     },
     perfumes: {
@@ -130,13 +130,13 @@
       cenarioId: 21,
       cenarioNome: "#21 Mármore Nero & Ouro",
       pacing: "gentle",
-      cutsMap: { 10: 5, 15: 8, 20: 11, 30: 16 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.58,
       sfxScale: 0.55,
       lightTheme: false,
       voiceGender: "female",
       voiceStyleId: "f11_charlotte_luxo",
-      summaryHint: "5 cortes envolventes (~2,0s) • Brilho & névoa fina • Trilha luxo",
+      summaryHint: "Cenas de ~2,5s • Brilho & névoa fina • Trilha luxo",
       lyriaPrompt: "IMMEDIATE SENSUAL LUXURY PERFUME GROOVE AT 0:00. High-fashion Parisian fragrance commercial soundtrack, deep velvet warm sub-bass, sleek sensual slow-burn house pulse, shimmering golden atmospheric chords, captivating elegance, pristine theatrical mastering, strictly instrumental, no vocals."
     },
     relogios: {
@@ -148,13 +148,13 @@
       cenarioId: 101,
       cenarioNome: "#101 Eclipse Vulcânico & Faíscas Ouro",
       pacing: "balanced",
-      cutsMap: { 10: 6, 15: 9, 20: 13, 30: 19 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.78,
       sfxScale: 0.85,
       lightTheme: false,
       voiceGender: "male",
       voiceStyleId: "m11_daniel_luxo",
-      summaryHint: "6 cortes precisos (~1,6s) • Joalheria & eclipse ouro • Bass luxo",
+      summaryHint: "Cenas de ~2,5s • Joalheria & eclipse ouro • Bass luxo",
       lyriaPrompt: "IMMEDIATE SLEEK LUXURY WATCH COMMERCIAL DROP AT 0:00. High-end luxury timepiece and jewelry advertisement soundtrack, deep clean punchy 808 sub-bass pulse, razor-crisp minimalist hi-hats, confident dark-chrome synth stabs, authoritative refined energy, pristine broadcast mastering, strictly instrumental, no vocals."
     },
     oculos: {
@@ -166,13 +166,13 @@
       cenarioId: 59,
       cenarioNome: "#59 Varanda Golden Hour",
       pacing: "balanced",
-      cutsMap: { 10: 6, 15: 9, 20: 13, 30: 19 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.68,
       sfxScale: 0.68,
       lightTheme: true,
       voiceGender: "male",
       voiceStyleId: "m03_charlie_tiktok",
-      summaryHint: "6 cortes estilosos (~1,6s) • Luz dourada solar • Lounge moderno",
+      summaryHint: "Cenas de ~2,5s • Luz dourada solar • Lounge moderno",
       lyriaPrompt: "IMMEDIATE STYLISH SUNSET LOUNGE-HOUSE DROP AT 0:00. Cool modern eyewear and summer fashion commercial track, groovy rubbery warm bassline, crisp upbeat house rhythm, sunlit stylish synth chords, confident cosmopolitan vibe, clean radio mastering, strictly instrumental, no vocals."
     },
     calcados: {
@@ -184,13 +184,13 @@
       cenarioId: 31,
       cenarioNome: "#31 Arena Fitness & Energia",
       pacing: "balanced",
-      cutsMap: { 10: 6, 15: 9, 20: 13, 30: 19 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.80,
       sfxScale: 0.88,
       lightTheme: false,
       voiceGender: "male",
       voiceStyleId: "m22_callum_fitness",
-      summaryHint: "6 cortes esportivos (~1,6s) • Cenário urbano/arena • Impacto",
+      summaryHint: "Cenas de ~2,5s • Cenário urbano/arena • Impacto",
       lyriaPrompt: "IMMEDIATE ATHLETIC SPORTSWEAR COMMERCIAL DROP AT 0:00. High-energy sneaker and sports advertisement soundtrack, punchy driving electronic kick and snare, heavy athletic sub-bass bounce, crisp energetic percussion, unstoppable momentum, pristine ad-agency mastering, strictly instrumental, no vocals."
     },
     eletronicos: {
@@ -202,13 +202,13 @@
       cenarioId: 102,
       cenarioNome: "#102 Reator Plasma Sci-Fi & Energia",
       pacing: "balanced",
-      cutsMap: { 10: 6, 15: 9, 20: 13, 30: 19 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.78,
       sfxScale: 0.85,
       lightTheme: false,
       voiceGender: "male",
       voiceStyleId: "m23_will_tech",
-      summaryHint: "6 cortes tech (~1,6s) • Reator plasma & neon • Eletrônica",
+      summaryHint: "Cenas de ~2,5s • Reator plasma & neon • Eletrônica",
       lyriaPrompt: "IMMEDIATE MODERN TECH-LAUNCH ELECTRONIC DROP AT 0:00. Sleek futuristic gadget commercial soundtrack, driving clean analog synth bass pulse, punchy tight electronic percussion, sparkling hi-tech arpeggios, crisp modern innovation energy, ultra-clean mastering, strictly instrumental, no vocals."
     },
     suplementos: {
@@ -220,13 +220,13 @@
       cenarioId: 31,
       cenarioNome: "#31 Arena Fitness & Energia",
       pacing: "balanced",
-      cutsMap: { 10: 6, 15: 9, 20: 13, 30: 19 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.76,
       sfxScale: 0.80,
       lightTheme: false,
       voiceGender: "male",
       voiceStyleId: "m22_callum_fitness",
-      summaryHint: "6 cortes fortes (~1,6s) • Arena fitness • Batida motivacional",
+      summaryHint: "Cenas de ~2,5s • Arena fitness • Batida motivacional",
       lyriaPrompt: "IMMEDIATE ENERGETIC FITNESS COMMERCIAL DROP AT 0:00. Powerful modern athletic nutrition advertisement beat, tight punchy drums, deep motivating bassline, crisp uplifting electronic stabs, confident vitality, broadcast mastering, strictly instrumental, no vocals."
     },
     casa: {
@@ -238,13 +238,13 @@
       cenarioId: 58,
       cenarioNome: "#58 Cozinha Manhã & Luz Natural",
       pacing: "balanced",
-      cutsMap: { 10: 6, 15: 9, 20: 13, 30: 19 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.62,
       sfxScale: 0.58,
       lightTheme: true,
       voiceGender: "female",
       voiceStyleId: "f03_sarah_comercial",
-      summaryHint: "6 cortes claros (~1,6s) • Ambiente iluminado • Pop varejo",
+      summaryHint: "Cenas de ~2,5s • Ambiente iluminado • Pop varejo",
       lyriaPrompt: "IMMEDIATE UPBEAT MODERN HOME COMMERCIAL GROOVE AT 0:00. Clean cheerful retail TV advertisement pop-funk soundtrack, bright crisp percussion, friendly groovy bassline, positive modern chords, high-trust welcoming vibe, pristine broadcast mastering, strictly instrumental, no vocals."
     },
     universal: {
@@ -256,13 +256,13 @@
       cenarioId: 101,
       cenarioNome: "#101 Eclipse Vulcânico & Faíscas Ouro",
       pacing: "balanced",
-      cutsMap: { 10: 6, 15: 9, 20: 13, 30: 19 },
+      cutsMap: { 10: 4, 15: 6, 20: 8, 30: 12 },
       zoomPower: 0.72,
       sfxScale: 0.78,
       lightTheme: false,
       voiceGender: "male",
       voiceStyleId: "m01_roger_viral",
-      summaryHint: "6 cortes equilibrados (~1,6s) • Vitrine cinema • Trilha viral",
+      summaryHint: "Cenas de ~2,5s • Vitrine cinema • Trilha viral",
       lyriaPrompt: "IMMEDIATE MODERN COMMERCIAL ELECTRONIC DROP AT 0:00. Sleek flagship e-commerce advertisement soundtrack, punchy deep sub-bass groove, tight crisp drums, confident stylish synth hook, wide clean broadcast mastering, strictly instrumental, no vocals."
     }
   };
@@ -1274,10 +1274,12 @@
   function forceVeoDefault() {
     const ve = document.getElementById("videoEngine");
     if (!ve) return;
-    const liteOpt = Array.from(ve.options).find((o) => o.value === "veo_lite");
-    if (liteOpt) {
-      liteOpt.textContent = "⭐ Veo 3.1 Lite 6s 720p (100% Vídeo Real • Teto R$ 2,77 • Padrão)";
-      ve.value = "veo_lite";
+    // V53: motor padrão econômico = MiniMax H3-Max (Veo/Kling ficam só como opções manuais)
+    const h3Opt = Array.from(ve.options).find((o) => o.value === "h3_max");
+    if (h3Opt && !ve.dataset.nxUserPicked) ve.value = "h3_max";
+    if (!ve.dataset.nxBound) {
+      ve.dataset.nxBound = "1";
+      ve.addEventListener("change", () => { ve.dataset.nxUserPicked = "1"; });
     }
   }
 
@@ -1295,7 +1297,7 @@
 
         <div class="nx-niche-banner" id="nxNicheBanner">
           <span>🎯 Diretor IA: <strong id="nxNicheBadgeTxt">✨ Universal Pro • Alta Conversão</strong></span>
-          <span id="nxNichePaceTxt" style="font-size:11.5px;color:#cbd5e1;">6 cortes equilibrados (~1,6s) • Vitrine cinema • Trilha viral</span>
+          <span id="nxNichePaceTxt" style="font-size:11.5px;color:#cbd5e1;">Cenas de ~2,5s • Vitrine cinema • Trilha viral</span>
         </div>
 
         <div class="nx-two-col">
@@ -1404,13 +1406,13 @@
   }
 
   function updateDurationPillsForNiche(profile) {
-    const realCutsMap = { 10: 4, 15: 6, 20: 8, 30: 8 };
-    const paceLbl = profile && profile.pacing === "gentle" ? "100% Real Suave" : "100% Vídeo Real";
+    const realCutsMap = { 10: 4, 15: 6, 20: 8, 30: 12 }; // V53: ~2,5s por cena
+    const paceLbl = "~2,5s cada";
     document.querySelectorAll(".nx-dur-pill").forEach((pill) => {
       const d = Number(pill.dataset.dur);
       const span = pill.querySelector("span");
       if (span && realCutsMap[d]) {
-        span.textContent = `${realCutsMap[d]} cortes • ${paceLbl}`;
+        span.textContent = `${realCutsMap[d]} Cenas • ${paceLbl}`;
       }
     });
     const minDurSel = document.getElementById("minDuration");
@@ -1418,7 +1420,7 @@
       Array.from(minDurSel.options).forEach((opt) => {
         const d = Number(opt.value);
         if (realCutsMap[d]) {
-          opt.textContent = `${d}s — ${realCutsMap[d]} Cortes (${paceLbl})`;
+          opt.textContent = `${d}s (${realCutsMap[d]} Cenas)`;
         }
       });
     }
@@ -1805,7 +1807,7 @@
           if (act === "submit_clip" || act === "generate_video" || act === "video" || act === "clip") {
             const prod = getProductInfoFromDOM();
             parsed.usePromptDatabase = true;
-            parsed.engine = document.getElementById("videoEngine")?.value || "veo_lite";
+            parsed.engine = document.getElementById("videoEngine")?.value || "h3_max";
             parsed.nomeProduto = parsed.nomeProduto || prod.nome || "premium commercial product";
             parsed.detalhesProduto = parsed.detalhesProduto || prod.detalhes;
             parsed.detalheMacro = parsed.detalheMacro || prod.macro;

@@ -368,7 +368,7 @@ const MATRIZ_CINEMA_NICHOS = {
     macroPadrao: "fecho, ferragens e brilho do acabamento",
     cenarios: [
       "a deep emerald velvet podium with brushed brass trim in an upscale boutique",
-      "a polished dark stone display with sparkling bokeh",
+      "a polished dark stone display with soft warm bokeh",
       "a cream silk drape with soft window light",
       "a mirrored tray with reflections and warm spotlights",
       "a marble counter in a luxury boutique"
@@ -748,29 +748,36 @@ const ALLOWED_SCENE_MODELS = new Set([
 // MOTOR DE VÍDEO (v48) — troque aqui: "seedance-2.5" | "h3-max" | "wan-2.2"
 // (override sem deploy de código: env VIDEO_ENGINE ou body.videoEngine)
 // ============================================================================
-const VIDEO_ENGINE = "seedance-2.5";
+// V53: motor padrão econômico = MiniMax H3-Max (reference-to-video → image-to-video → turbo → Wan 2.2)
+const VIDEO_ENGINE = "h3-max";
 
 const CLIP_MODEL_SEEDANCE25_REF = "bytedance/seedance-2.5/us/reference-to-video";
+const CLIP_MODEL_H3_MAX_REF = "minimax/h3-max/reference-to-video";
 const CLIP_MODEL_H3_MAX = "minimax/h3-max/image-to-video";
+const CLIP_MODEL_H3_MAX_TURBO = "minimax/h3-max-turbo/image-to-video";
 const CLIP_MODEL_WAN22_A14B = "fal-ai/wan/v2.2-a14b/image-to-video";
 
 // Cadeia de fallback por motor (rede de segurança final: Wan 2.2 A14B)
 const VIDEO_ENGINE_CHAINS = {
+  "h3-max": [CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_H3_MAX_TURBO, CLIP_MODEL_WAN22_A14B],
   "seedance-2.5": [CLIP_MODEL_SEEDANCE25_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_WAN22_A14B],
-  "h3-max": [CLIP_MODEL_H3_MAX, CLIP_MODEL_WAN22_A14B],
   "wan-2.2": [CLIP_MODEL_WAN22_A14B],
 };
 
 // Créditos cobrados do usuário por clipe (mantido 3 — sistema de créditos intacto)
 const CLIP_MODEL_TIERS = {
   [CLIP_MODEL_SEEDANCE25_REF]: 3,
+  [CLIP_MODEL_H3_MAX_REF]: 3,
   [CLIP_MODEL_H3_MAX]: 3,
+  [CLIP_MODEL_H3_MAX_TURBO]: 3,
   [CLIP_MODEL_WAN22_A14B]: 3,
 };
 
 const CLIP_MODEL_LABELS = {
   [CLIP_MODEL_SEEDANCE25_REF]: "Seedance 2.5 Reference (multi-corte)",
+  [CLIP_MODEL_H3_MAX_REF]: "MiniMax H3-Max Reference",
   [CLIP_MODEL_H3_MAX]: "MiniMax H3-Max",
+  [CLIP_MODEL_H3_MAX_TURBO]: "MiniMax H3-Max Turbo",
   [CLIP_MODEL_WAN22_A14B]: "Wan 2.2 A14B",
 };
 
@@ -783,7 +790,9 @@ const H3_MAX_RESOLUTION = "768P";
 // Ajustável via env FAL_CLIP_COSTS_JSON (valores por segundo), ex: {"minimax/h3-max/image-to-video":0.08}
 const CLIP_COST_USD_PER_SEC_DEFAULT = {
   [CLIP_MODEL_SEEDANCE25_REF]: 0.473,
-  [CLIP_MODEL_H3_MAX]: 0.08,
+  [CLIP_MODEL_H3_MAX_REF]: 0.05, // V53: reference-to-video US$ 0,05/s
+  [CLIP_MODEL_H3_MAX]: 0.03, // V53: image-to-video US$ 0,03/s
+  [CLIP_MODEL_H3_MAX_TURBO]: 0.03, // estimativa (ajuste via FAL_CLIP_COSTS_JSON)
   [CLIP_MODEL_WAN22_A14B]: 0.03,
 };
 
@@ -829,7 +838,7 @@ const PRODUCT_DEBRAND_CLAUSE =
 // ============================================================================
 const EPIC_NICHE_SETS = {
   watch: {
-    dry: "standing on a dark volcanic rock pedestal topped with a brushed carbon-fiber plate, tiny golden sparks drifting subtly in the air around it, dramatic volumetric studio light beams cutting through thin haze from above, deep charcoal background with warm amber bokeh, low-key cinematic lighting with a crisp rim light tracing the case edges",
+    dry: "standing on a dark volcanic rock pedestal topped with a brushed carbon-fiber plate, dramatic volumetric studio light beams cutting through thin haze from above, deep charcoal background with warm amber bokeh, low-key cinematic lighting with a crisp rim light tracing the case edges",
     wet: "fine water droplets beaded on the dark rock surface",
   },
   supplement: {
@@ -837,15 +846,15 @@ const EPIC_NICHE_SETS = {
     wet: "cold water droplets and a light condensation sheen on the rock",
   },
   beauty: {
-    dry: "standing on a polished black marble pedestal, soft volumetric light beams through light mist, delicate floating micro-sparkles, warm champagne bokeh background, elegant soft rim light",
+    dry: "standing on a polished black marble pedestal, soft volumetric light beams through light mist, warm champagne bokeh background, elegant soft rim light",
     wet: "a shallow still water surface around the pedestal with fine droplets and gentle ripples",
   },
   tech: {
-    dry: "standing on a matte carbon-fiber pedestal with a thin glowing edge light, subtle drifting haze, sharp cyan and warm amber light beams, tiny floating dust sparkles, dark gradient tech background with soft bokeh",
+    dry: "standing on a matte carbon-fiber pedestal with a thin glowing edge light, subtle drifting haze, sharp cyan and warm amber light beams, dark gradient tech background with soft bokeh",
     wet: "",
   },
   default: {
-    dry: "standing on a dark rock pedestal, subtle golden sparks drifting in the air, dramatic volumetric studio light beams through thin haze, deep dark background with warm bokeh, crisp rim light",
+    dry: "standing on a dark rock pedestal, dramatic volumetric studio light beams through thin haze, deep dark background with warm bokeh, crisp rim light",
     wet: "fine water droplets on the pedestal surface",
   },
 };
@@ -1012,6 +1021,47 @@ function sanitizeTrademarks(input, lang = "pt") {
   return { text, removed: [...new Set(removed)] };
 }
 
+// ============================================================================
+// V53: BLINDAGEM ANTI-BANIMENTO (TikTok Shop) — texto de narração/legenda/CTA
+//  1) demonstrativos duplicados ("esse este relógio" → "este relógio")
+//  2) escassez falsa (enquanto ainda tem estoque, últimas unidades, antes que acabe...)
+//  3) características ausentes dos prints (ex.: à prova d'água) — só passam se a ficha técnica afirmar
+// ============================================================================
+const DEMONSTRATIVE_WORD = "(?:est[ea]s?|ess[ea]s?|aquel(?:e|a|es|as))";
+const DUP_DEMONSTRATIVE_RX = new RegExp(String.raw`(?<![\p{L}])${DEMONSTRATIVE_WORD}(?:\s+${DEMONSTRATIVE_WORD})+(?![\p{L}])`, "giu");
+const SCARCITY_RXS = [
+  /\s*(?:,|(?<![\p{L}])e(?![\p{L}]))?\s*(?:enquanto|até)\s+(?:ainda\s+)?(?:tem|tiver|houver|há|durar)\s+(?:o\s+)?estoque/giu,
+  /\s*(?:,|(?<![\p{L}])e(?![\p{L}]))?\s*antes\s+que\s+(?:o\s+estoque\s+)?(?:acabe|esgote|termine|acaba)(?:\s+o\s+estoque)?/giu,
+  /\s*(?:,|(?<![\p{L}])e(?![\p{L}]))?\s*(?:[úu]ltimas?\s+unidades?|[úu]ltimas?\s+pe[çc]as?|[úu]ltimo\s+lote|estoque\s+(?:limitado|acabando|baixo|quase\s+esgotado)|quase\s+esgotad[oa]s?|corre\s+que\s+(?:est[áa]\s+)?acabando|restam\s+poucas?\s+unidades?|poucas?\s+unidades?\s+(?:restantes?|dispon[íi]veis?))/giu,
+];
+const WATERPROOF_RX = /\s*(?:,|(?<![\p{L}])e(?![\p{L}]))?\s*(?:totalmente\s+|100%\s+)?(?:[àa]\s+prova\s+d['’´`]?\s*[áa]gua|resistente\s+[àa]\s+[áa]gua|imperme[áa]vel|waterproof)(?:\s+e(?![\p{L}]))?/giu;
+
+function specsAffirmWaterproof(specs) {
+  const t = String(specs || "");
+  WATERPROOF_RX.lastIndex = 0;
+  const has = WATERPROOF_RX.test(t);
+  WATERPROOF_RX.lastIndex = 0;
+  if (!has) return false;
+  return !/(?<![\p{L}])(n[ãa]o|sem|nunca)(?![\p{L}])[^.;,]{0,24}(?:prova\s+d|resistente|imperme|waterproof)/iu.test(t);
+}
+
+function sanitizeCopyClaims(input, opts = {}) {
+  let t = String(input ?? "");
+  if (!t.trim()) return t;
+  t = t.replace(DUP_DEMONSTRATIVE_RX, (m) => m.trim().split(/\s+/).pop());
+  for (const rx of SCARCITY_RXS) t = t.replace(rx, "");
+  if (!specsAffirmWaterproof(opts.specs)) t = t.replace(WATERPROOF_RX, "");
+  return t
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/([,;])\s*([.!?])/g, "$2")
+    .replace(/,\s*,/g, ",")
+    .replace(/([.!?])\s*[,;]/g, "$1")
+    .replace(/^[\s,;]+/, "")
+    .replace(/(?<![\p{L}])(?:com|e|de|do|da|em|para)\s*([.!?])/giu, "$1")
+    .trim();
+}
+
 // Limpa campos de roteiro/prompt vindos do banco de prompts (select_prompt)
 const SCRIPT_KEY_RE = /(roteiro|script|narra|legenda|caption|hook|cta|fala|copy|titulo|title|nomeProduto|productName)/i;
 const PROMPT_KEY_RE = /prompt/i;
@@ -1022,7 +1072,7 @@ function sanitizeScriptFieldsDeep(value, key = "", depth = 0) {
   if (typeof value === "string") {
     if (!key || SKIP_KEY_RE.test(key)) return value;
     if (PROMPT_KEY_RE.test(key)) return sanitizeTrademarks(value, "en").text;
-    if (SCRIPT_KEY_RE.test(key)) return sanitizeTrademarks(value, "pt").text;
+    if (SCRIPT_KEY_RE.test(key)) return sanitizeCopyClaims(sanitizeTrademarks(value, "pt").text);
     return value;
   }
   if (Array.isArray(value)) return value.map((v) => sanitizeScriptFieldsDeep(v, key, depth + 1));
@@ -1053,7 +1103,7 @@ const CAMERA_MOVES_HUMAN = [
 ];
 
 const CLIP_NEG_BASE =
-  "static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition";
+  "static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, starburst, star flare, lens flare, sparkles, sparks, glitter, twinkling stars, light flares, fake light effects";
 const CLIP_NEG_PRODUCT =
   "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, floating extra parts, different product model, redesigned product";
 const CLIP_NEG_WATCH =
@@ -1088,8 +1138,25 @@ const FAL_SAFE_REPLACEMENTS = [
   [/\bface\s*up\b/gi, "upright"],
 ];
 
+// V53: remove 100% dos efeitos artificiais (estrelinhas/faíscas/starburst/lens flare fake) de qualquer prompt enviado
+const FAKE_FX_RX = /(?<![A-Za-z])(sparks?|sparkl\w*|starbursts?|star\s*burst\w*|glints?|flares?|flaring|twinkl\w*|glitter\w*|glisten\w*|shimmering\s+stars?)(?![A-Za-z])/i;
+function stripFakeEffects(text) {
+  const s = String(text || "");
+  if (!FAKE_FX_RX.test(s)) return s;
+  const out = [];
+  for (const sen of s.split(/(?<=[.;!?])\s+/)) {
+    if (!FAKE_FX_RX.test(sen)) {
+      out.push(sen);
+      continue;
+    }
+    const keep = sen.split(/,\s*|\s+[—–-]\s+/).filter((c) => c.trim() && !FAKE_FX_RX.test(c));
+    if (keep.length) out.push(keep.join(", ").replace(/[,\s]+$/, "") + ".");
+  }
+  return out.join(" ").replace(/\.{2,}/g, ".").replace(/\s{2,}/g, " ").trim();
+}
+
 function toFalSafePrompt(text, maxLen = 1800) {
-  let s = String(text || "");
+  let s = stripFakeEffects(text);
   if (!s.trim()) return "";
   for (const [rx, rep] of FAL_SAFE_REPLACEMENTS) s = s.replace(rx, rep);
   // Remove cada frase/cláusula que ainda contenha um termo de risco (inclusive negações tipo "no faces")
@@ -1163,7 +1230,7 @@ const SAFE_USE_SCENES = {
     "the exact product in use on a modern car dashboard with the road softly blurred beyond the windshield, automotive commercial photography",
   ],
   bolsas_joias: [
-    "the exact piece displayed on a deep emerald velvet podium in an upscale boutique, warm golden spotlights and sparkling bokeh, luxury accessory commercial photography",
+    "the exact piece displayed on a deep emerald velvet podium in an upscale boutique, warm golden spotlights and soft bokeh, luxury accessory commercial photography",
     "the exact piece worn cleanly on an elegant silk sleeve cuff at a boutique counter, warm spotlights, luxury accessory commercial photography",
   ],
   casa: [
@@ -1773,9 +1840,11 @@ function resolveSeedanceDuration(body, totalSeconds) {
   return totalSeconds <= 10 ? "8" : "10";
 }
 
+const isH3Model = (m) => m === CLIP_MODEL_H3_MAX || m === CLIP_MODEL_H3_MAX_REF || m === CLIP_MODEL_H3_MAX_TURBO;
+
 function clipSecondsForModel(model, body, totalSeconds) {
   if (model === CLIP_MODEL_SEEDANCE25_REF) return Number(resolveSeedanceDuration(body, totalSeconds));
-  if (model === CLIP_MODEL_H3_MAX) return H3_MAX_DURATION;
+  if (isH3Model(model)) return H3_MAX_DURATION;
   return WAN22_CLIP_SECONDS;
 }
 
@@ -1978,6 +2047,89 @@ function detectClipContext(body, promptText) {
   return { role, cat, isWatch, isWatchWear, isPersonAfter, isPersonAction, isHuman, isSupplement, isBeauty, isAudio, isTech, isBottle };
 }
 
+// ============================================================================
+// V53: ESCALA PROPORCIONAL DE CENAS (~2,5s por cena) — 10s=4 | 15s=6 | 20s=8 | 30s=12
+// Cena 1 revelação (frente + perfil direito) → Cena 2 perfil esquerdo → Cena 3 detalhe controlado
+// → intermediárias (ângulos 4/5/6 + benefícios, sem repetir) → Cena final de uso real + fechamento limpo.
+// ============================================================================
+const SCENE_SECONDS = 2.5;
+
+function sceneCountForDuration(sec) {
+  const d = Number(sec) || 10;
+  if (d <= 12) return 4;
+  if (d <= 17) return 6;
+  if (d <= 24) return 8;
+  return 12;
+}
+
+// Detalhe de acabamento (cena 3) e uso humano real (cena final) por nicho
+const NICHE_SCENE_COPY = {
+  relogios: { detail: "the dial with its real subdials, bezel screws, crown and polished case finish", use: "the watch worn on a wrist cuff, the wrist turning gently to show the dial" },
+  perfumaria: { detail: "the faceted glass, the real spray valve and the cap finish", use: "a hand lifting the bottle and pressing the spray valve once" },
+  beleza: { detail: "the real pump or applicator, the cap and the product texture", use: "a hand applying a small amount of the product on the back of the other hand" },
+  suplementos: { detail: "the screw cap, the seal and the container finish", use: "a hand scooping the powder beside a shaker bottle" },
+  oculos: { detail: "the metal hinge, the lens finish and the temple", use: "a hand unfolding the glasses and lifting them toward the camera" },
+  calcados: { detail: "the stitching, the laces and the textured sole", use: "the shoe stepping onto a clean surface at an easy pace" },
+  brinquedos: { detail: "the joints, moving parts and material texture", use: "a hand playing with the toy on a bright table" },
+  pet: { detail: "the material texture, the stitching and the fastener", use: "the product in everyday use with the pet resting nearby" },
+  automotivo: { detail: "the mounting fixture, the buttons and the finish", use: "a hand fitting the product in place inside a clean car interior" },
+  bolsas_joias: { detail: "the clasp, the hardware and the metal finish", use: "the piece worn on a silk sleeve cuff at a boutique counter" },
+  casa: { detail: "the blades or parts, the fittings and the activation button", use: "a hand using the product on a bright kitchen counter" },
+  tech: { detail: "the buttons, ports, grille and casing finish", use: "a hand operating the device on a clean desk" },
+  moda: { detail: "the fabric weave, the seams and the finishing", use: "the garment handled and smoothed by a hand on a boutique table" },
+  universal: { detail: "the finish, the material texture and the real components", use: "a hand using the product in a bright, real-life setting" },
+};
+
+// Cenas intermediárias — todas distintas entre si (usadas em 15s, 20s e 30s)
+function sceneMiddlePool(copy) {
+  return [
+    "Camera tilts down to a 60-degree top-down view of the product (top-down kit angle), steady and sharp, the whole product in frame.",
+    "Camera rises from a low angle looking up at the product (low-to-high kit angle), heroic medium shot, the whole product in frame.",
+    "Smooth 180-degree orbit to the rear of the product (rear kit angle), showing its back side and construction, the whole product in frame.",
+    `Calm medium shot highlighting a practical benefit: ${copy.detail}, shown with natural clarity and never over-cropped.`,
+    "Slow push-in from a three-quarter front view, the product centered and sharp against a softly blurred background.",
+    "Gentle arc from the right profile back to the front, the product keeping its exact geometry throughout.",
+    "Slow pull-back revealing the product on its set with the silhouette fully visible and sharp.",
+    "Steady low three-quarter view with a soft light moving across the surface, the whole product in frame.",
+  ];
+}
+
+function buildSceneBlueprint(totalSec, nicheKey) {
+  const copy = NICHE_SCENE_COPY[nicheKey] || NICHE_SCENE_COPY.universal;
+  const total = sceneCountForDuration(totalSec);
+  const mids = sceneMiddlePool(copy);
+  const scenes = [];
+  for (let i = 0; i < total; i++) {
+    let role, text, kit;
+    if (i === 0) {
+      role = "reveal";
+      kit = ["frontal", "right_45"];
+      text = "Heroic reveal in a sharp medium shot, then a smooth orbit showing the front and the right profile (+45 to +90 degrees) of the real product.";
+    } else if (i === 1) {
+      role = "left_profile";
+      kit = ["left_60"];
+      text = "Fluid contralateral orbit showing the left profile (-45 to -90 degrees) of the real product, clearly different from the previous right-side view.";
+    } else if (i === 2) {
+      role = "detail";
+      kit = ["frontal"];
+      text = `Controlled medium close-up, sharp focus, never overly cropped, highlighting ${copy.detail}.`;
+    } else if (i === total - 1) {
+      role = "final_use";
+      kit = ["frontal"];
+      text = `Real use in context: ${copy.use}; the product stays sharp and fully visible, then settles into a clean, authoritative closing frame.`;
+    } else {
+      role = "middle";
+      kit = [["top_down", "bottom_up", "back_180"][(i - 3) % 3]];
+      text = mids[(i - 3) % mids.length];
+    }
+    scenes.push({ index: i, total, role, kitKeys: kit, seconds: SCENE_SECONDS, text });
+  }
+  return scenes;
+}
+
+const SCENE_STRUCTURAL_LOCK =
+  "Exact same product geometry from the reference image, zero design alteration: same shape, proportions, colors, materials and component layout in every frame. Natural realistic lighting only, no starburst, no sparks, no lens flare, no glitter.";
+
 function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
   const rawName = sanitizeTrademarks(body?.nomeProduto || body?.productName || "", "en").text;
   const rawDesc = sanitizeTrademarks(body?.detalhesProduto || body?.productDetails || body?.visualDescription || "", "en").text;
@@ -1994,7 +2146,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
     let action;
     if (ctx.isWatchWear || ctx.isWatch) {
       action =
-        "Premium vertical commercial video: the exact wristwatch from the first frame worn cleanly on a crisp shirt cuff next to a dark leather sleeve; the sleeve moves slightly and warm light glints travel across the polished case and bracelet.";
+        "Premium vertical commercial video: the exact wristwatch from the first frame worn cleanly on a crisp shirt cuff next to a dark leather sleeve; the sleeve moves slightly and soft steady light moves across the polished case and bracelet.";
     } else if (ctx.isAudio) {
       action = `Premium vertical commercial video: the exact ${productName} from the first frame in real everyday use in a bright modern room, soft daylight gliding across its glossy casing.`;
     } else if (ctx.isSupplement) {
@@ -2016,12 +2168,12 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       parts.push(WATCH_GEOMETRY_DETAIL_LOCK);
       parts.push(
         ctx.epic
-          ? "The watch keeps its exact shape while it rotates continuously; bright light glints race across the polished case and bracelet, golden sparks streak through the volumetric light beams and the haze swirls in the background."
-          : "The watch keeps its exact shape while it rotates continuously; bright light glints race across the polished case and metal bracelet while warm bokeh lights streak in the background."
+          ? "The watch keeps its exact shape while it rotates continuously; soft steady light moves across the polished case and bracelet, volumetric light beams cross the haze in the background."
+          : "The watch keeps its exact shape while it rotates continuously; soft steady light moves across the polished case and metal bracelet while warm bokeh lights streak in the background."
       );
     } else if (ctx.isTech) {
       parts.push(
-        `The device keeps its exact casing shape and colors while it rotates continuously; bright specular highlights sweep along its edges while thin haze${ctx.epic ? " and tiny dust sparkles drift slowly through the light beams" : " drifts slowly"} behind it.`
+        `The device keeps its exact casing shape and colors while it rotates continuously; bright specular highlights sweep along its edges while thin haze${ctx.epic ? " drifts slowly through the light beams" : " drifts slowly"} behind it.`
       );
     } else if (ctx.isBottle) {
       parts.push(
@@ -2029,15 +2181,33 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       );
     } else {
       parts.push(
-        `The product keeps its exact shape, colors and details while it rotates continuously; dynamic light reflections sweep across its surface while ${ctx.epic ? "subtle golden sparks and haze drift through the light beams" : "atmospheric particles drift"} in the background.`
+        `The product keeps its exact shape, colors and details while it rotates continuously; dynamic light reflections sweep across its surface while ${ctx.epic ? "soft haze drifts through the light beams" : "atmospheric particles drift"} in the background.`
       );
     }
     parts.push(CAMERA_MOVES_PRODUCT[idx % CAMERA_MOVES_PRODUCT.length]);
   }
 
-  if (customMotion) parts.push(`Motion detail: ${customMotion}.`);
+  // V53: cena proporcional (~2,5s) com estrutura obrigatória por duração
+  const sceneTotalSec = Number(body?.sceneTotalSeconds ?? body?.totalDuration ?? body?.videoDuration ?? 0);
+  const sceneIdxRaw = body?.sceneIndex;
+  let sceneMode = false;
+  if (sceneTotalSec > 0 && sceneIdxRaw !== undefined && sceneIdxRaw !== null && sceneIdxRaw !== "") {
+    const bp = buildSceneBlueprint(sceneTotalSec, safeNicheKey(body));
+    const sc = bp[Math.min(bp.length - 1, Math.max(0, Math.floor(Number(sceneIdxRaw)) || 0))];
+    if (sc) {
+      sceneMode = true;
+      parts.length = 0;
+      parts.push(`Premium vertical commercial video, scene ${sc.index + 1} of ${sc.total} (about ${sc.seconds} seconds) of ${productName}${productDesc ? ` (${productDesc})` : ""}.`);
+      parts.push(sc.text);
+      parts.push(PRODUCT_GEOMETRY_LOCK);
+      if (ctx.isWatch) parts.push(WATCH_GEOMETRY_DETAIL_LOCK);
+      parts.push(SCENE_STRUCTURAL_LOCK);
+    }
+  }
 
-  if (isContinuation) {
+  if (customMotion && !sceneMode) parts.push(`Motion detail: ${customMotion}.`);
+
+  if (isContinuation && !sceneMode) {
     parts.push("This shot continues seamlessly from the first frame: same lighting, same colors, same composition and the same product with identical geometry, shape and colors.");
   }
 
@@ -2109,6 +2279,18 @@ function buildH3MaxPayload({ prompt, imageUrl, seed }) {
     duration: H3_MAX_DURATION,
     resolution: H3_MAX_RESOLUTION,
     // Na API real do H3-Max não existe "prompt_optimizer": o equivalente é prompt_expansion_mode "disabled"
+    prompt_expansion_mode: "disabled",
+    ...(Number.isFinite(seed) ? { seed } : {}),
+  };
+}
+
+// V53: reference-to-video (US$ 0,05/s) — recebe as URLs limpas do produto + Kit 6 Ângulos, sem foto intermediária
+function buildH3MaxRefPayload({ prompt, imageUrls, seed }) {
+  return {
+    prompt,
+    image_urls: imageUrls,
+    duration: H3_MAX_DURATION,
+    resolution: H3_MAX_RESOLUTION,
     prompt_expansion_mode: "disabled",
     ...(Number.isFinite(seed) ? { seed } : {}),
   };
@@ -2256,7 +2438,7 @@ async function generateNarrationScript(body, falKey) {
     `Nicho: ${nicho}. Ângulo de copy obrigatório: ${copy.nome} — ${copy.instrucao}.`,
     `Estrutura: gancho forte na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova/desejo → CTA final que ${ctaPlat}.`,
     `Tamanho: entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres.`,
-    "Regras: NUNCA cite marcas registradas nem nomes de modelos famosos; não invente preço, desconto, frete ou números de estoque; não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo de texto corrido pronto para locução.",
+    "Regras: NUNCA cite marcas registradas nem nomes de modelos famosos; não invente preço, desconto, frete ou números de estoque; PROIBIDO escassez falsa (enquanto ainda tem estoque, últimas unidades, antes que acabe, estoque limitado); NUNCA afirme característica que não esteja na ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo de texto corrido pronto para locução.",
     anteriores.length ? `Não repita ganchos nem frases destes roteiros anteriores: ${anteriores.map((t) => `«${t}»`).join(" ")}` : "",
     `Variação #${String(body.variationNonce || Date.now()).slice(-12)}. Responda SOMENTE com o texto da narração.`,
   ]
@@ -2279,7 +2461,7 @@ async function generateNarrationScript(body, falKey) {
     }
     const cleaned = cleanScriptOutput(raw);
     const scan = sanitizeTrademarks(cleaned, "pt");
-    const text = scan.text.replace(/\s{2,}/g, " ").trim();
+    const text = sanitizeCopyClaims(scan.text, { specs: specs }).replace(/\s{2,}/g, " ").trim();
     if (text.length < 60) {
       lastErr = "roteiro curto demais";
       continue;
@@ -2706,7 +2888,8 @@ export async function onRequestPost(context) {
     if (action === "sanitize_script") {
       const lang = String(body.lang || "pt").toLowerCase() === "en" ? "en" : "pt";
       const result = sanitizeTrademarks(String(body.text ?? body.script ?? ""), lang);
-      return jsonResponse({ ok: true, text: result.text, removedBrands: result.removed });
+      const finalText = lang === "pt" ? sanitizeCopyClaims(result.text, { specs: body.specsSummary || "" }) : result.text;
+      return jsonResponse({ ok: true, text: finalText, removedBrands: result.removed });
     }
 
     if (action === "select_prompt") {
@@ -3389,9 +3572,13 @@ export async function onRequestPost(context) {
       const sceneRef = resolvedImageUrl || stitch.imageUrl;
       const refImages = collectClipReferenceImages(body, sceneRef);
       const cutIdxSafe = Math.max(0, Math.floor(stitch.cutIndex || 0));
+      const hasSceneIndex = body?.sceneIndex !== undefined && body?.sceneIndex !== null && body?.sceneIndex !== "";
       const singleShotPrompt = toFalSafePrompt(
         direcao
-          ? `${clipPrompt} Set and light: ${direcao.cenario}; ${direcao.luz}. Shot: ${direcao.cortes[1 + (cutIdxSafe % 4)].texto}.`.replace(/\s{2,}/g, " ")
+          ? (hasSceneIndex
+              ? `${clipPrompt} Set and light: ${direcao.cenario}; ${direcao.luz}.`
+              : `${clipPrompt} Set and light: ${direcao.cenario}; ${direcao.luz}. Shot: ${direcao.cortes[1 + (cutIdxSafe % 4)].texto}.`
+            ).replace(/\s{2,}/g, " ")
           : clipPrompt,
         1800
       );
@@ -3418,7 +3605,14 @@ export async function onRequestPost(context) {
           }
           promptForModel = direcao.prompt;
           payload = buildSeedancePayload({ prompt: promptForModel, imageUrls: refImages, duration: seedanceDuration, seed });
-        } else if (model === CLIP_MODEL_H3_MAX) {
+        } else if (model === CLIP_MODEL_H3_MAX_REF) {
+          if (refImages.length === 0) {
+            attempts.push({ model, skipped: "sem imagens de referência" });
+            continue;
+          }
+          promptForModel = singleShotPrompt;
+          payload = buildH3MaxRefPayload({ prompt: promptForModel, imageUrls: refImages.slice(0, 7), seed });
+        } else if (model === CLIP_MODEL_H3_MAX || model === CLIP_MODEL_H3_MAX_TURBO) {
           promptForModel = singleShotPrompt;
           payload = buildH3MaxPayload({ prompt: promptForModel, imageUrl: stitch.imageUrl, seed });
         } else {
@@ -3479,8 +3673,8 @@ export async function onRequestPost(context) {
         modelLocked: true,
         ...(requestedModel && requestedModel !== usedEndpoint ? { requestedModelIgnored: requestedModel } : {}),
         resolution:
-          usedEndpoint === CLIP_MODEL_SEEDANCE25_REF ? SEEDANCE_RESOLUTION : usedEndpoint === CLIP_MODEL_H3_MAX ? H3_MAX_RESOLUTION : runtimeCfg.resolution,
-        referenceImagesSent: usedEndpoint === CLIP_MODEL_SEEDANCE25_REF ? refImages.length : 1,
+          usedEndpoint === CLIP_MODEL_SEEDANCE25_REF ? SEEDANCE_RESOLUTION : isH3Model(usedEndpoint) ? H3_MAX_RESOLUTION : runtimeCfg.resolution,
+        referenceImagesSent: usedEndpoint === CLIP_MODEL_SEEDANCE25_REF || usedEndpoint === CLIP_MODEL_H3_MAX_REF ? refImages.length : 1,
         ...(direcao
           ? {
               direcao: {
