@@ -7982,7 +7982,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const tStart = Date.now();
         const onOuterAbort = () => ctrl.abort();
         if (signal) signal.addEventListener("abort", onOuterAbort, { once: true });
-        const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, 18000);
+        const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, 20000);
         try {
           setAngleSlotState(slotIdx, attempt === 1 ? "Gerando 9:16..." : "Nova tentativa (1 retry)...", false);
           const qa = await callApi({
@@ -8010,7 +8010,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           clearTimeout(timer);
           const outerAborted = !!(signal && signal.aborted);
           if (timedOut && !outerAborted) {
-            lastErr = new Error("Tempo esgotado (18s) ao gerar o ângulo.");
+            lastErr = new Error("Tempo esgotado (20s) ao gerar o ângulo.");
           } else {
             if (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403) throw err;
             lastErr = err;
@@ -8228,7 +8228,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (9:16)" />`, true);
 
         const needsDescribe = !preDesc && (!inlineProductName?.value.trim() || !productDetailHint?.value.trim() || !macroTarget?.value.trim());
-        if (angles3Status) angles3Status.textContent = "Gerando os ângulos 2 a 6 (fila de 2 em 2, sem travar)...";
+        if (angles3Status) angles3Status.textContent = "Gerando os ângulos 2 a 6 um por vez...";
 
         const commonTail =
           `Render ONLY the single complete, fully assembled product centered cleanly alone in the frame — strictly remove any loose spare parts, detached accessories, pins, screws, or floating debris around the product. Keep the exact same product model, silhouette, colors, materials, clean bezel/dial and proportions from the reference photo, zero invented logos, zero hands, zero text, filling 72% of the frame in a VERTICAL 9:16 pure solid white #FFFFFF studio background with crisp even commercial softbox lighting.`;
@@ -8300,8 +8300,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         };
         phase1Specs.push(backSpec);
 
+        const liveKit = [1]; // Frontal já está na tela
+        if (angles3Status) angles3Status.textContent = "1/6 salvo (Frontal Hero)... gerando o ângulo 2";
         const [poolRes, descSettled] = await Promise.all([
-          runPool(phase1Specs.map((sp) => () => generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0)), 2),
+          // ESTRITAMENTE SEQUENCIAL (fila de 1): cada ângulo só começa depois do anterior aparecer na tela
+          runPool(phase1Specs.map((sp) => async () => {
+            const r = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0);
+            if (r && (r.dataUrl || r.pngUrl)) {
+              const showSrc = r.dataUrl || r.pngUrl;
+              setAngleSlotState(sp.slot, `<img src="${showSrc}" alt="${sp.label}" />`, true);
+              liveKit.push({ key: sp.key, angle: sp.key, label: sp.label, url: r.pngUrl || showSrc, dataUrl: r.dataUrl || showSrc, savedAt: Date.now(), kitV: window.NX_KIT_V });
+              if (angles3Status) angles3Status.textContent = liveKit.length >= 6 ? "✅ 6/6 ângulos 3D prontos!" : `${liveKit.length}/6 salvo${liveKit.length > 1 ? "s" : ""}... gerando o próximo ângulo`;
+            }
+            return r;
+          }), 1),
           Promise.allSettled([needsDescribe ? describeProductAuto(angle1Url || whiteStudioBase916, sig) : Promise.resolve(null)])
         ]);
         const settledPhase1 = [...poolRes, descSettled[0]];
@@ -8344,7 +8356,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (missing.length && !(sig && sig.aborted)) {
             if (angles3Status) angles3Status.textContent = `Finalizando: refazendo ${missing.length} ângulo(s) pendente(s)...`;
             const refsFor = () => [whiteStudioBase916];
-            const again = await runPool(missing.map((sp) => () => generateAngleCutout(refsFor(sp), sp.prompt, sp.slot, sig, 0)), 2);
+            const again = await runPool(missing.map((sp) => () => generateAngleCutout(refsFor(sp), sp.prompt, sp.slot, sig, 0)), 1);
             again.forEach((r, i) => {
               const sp = missing[i];
               if (r.status === "fulfilled" && r.value && (r.value.dataUrl || r.value.pngUrl)) {
