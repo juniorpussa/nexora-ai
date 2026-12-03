@@ -3531,6 +3531,7 @@
       vidPresetGrid.querySelectorAll(".preset-item").forEach((btn) => {
         btn.addEventListener("click", () => {
           selectedVidModel = RAW_VIDEO_MODELS.find((x) => x.id === Number(btn.dataset.id)) || selectedVidModel;
+          window.nxManualUniverse = { name: selectedVidModel.name, desc: selectedVidModel.desc }; // v96: universo escolhido manualmente trava o cenario unico
           selectedVidLabel.textContent = `Selecionado: ${selectedVidModel.name}`;
           updateDirectorBanner();
           renderVideoPresets();
@@ -3964,7 +3965,7 @@
 
     async function callApi(payload, timeoutMs = 26000, outerSignal = null) {
       // Kit 3D: UMA única cobrança por kit — a 1ª chamada de geração/recorte é cobrada; blocos seguintes e retries vão como kitRetry (grátis)
-      if (window.__nxKitRun && payload && (payload.task === "generate_angle" || payload.task === "remove_bg")) {
+      if (window.__nxKitRun && payload && (payload.task === "generate_angle" || payload.task === "remove_bg") && !payload.sceneKeyframe) {
         if (!window.__nxKitRun.charged) window.__nxKitRun.charged = true;
         else payload = { ...payload, kitRetry: true };
       }
@@ -7144,6 +7145,61 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         uiClock = setInterval(renderPipelineUI, 1000);
 
         // CONCORRÊNCIA BLINDADA: MÁXIMO 2 GERAÇÕES SIMULTÂNEAS (evita 429/502/timeout na fal.ai!)
+        // v96: Diretor Criativo IA — cenario unico sob medida (ou universo manual) + essencia real, gerado UMA vez e travado em todas as cenas
+        pipeStates.forEach((ps) => { if (ps && !ps.done) ps.status = "diretor criativo IA..."; });
+        renderPipelineUI();
+        const nxDirector = await nxEnsureDirector(targetSec, runSignal);
+
+        // v96: keyframes de cena — Cena 1 (master) isola o produto no cenario unico; Cenas 2..N usam kontext/multi com [master + angulo]
+        const NX_ANGLE_LABEL = {
+          frontal: "front 3/4 hero view", right_45: "pure right side profile (camera rotated 90 degrees to the right)",
+          left_60: "pure left side profile (camera rotated 90 degrees to the left)", top_down: "high top-down 75-degree view from above",
+          bottom_up: "low-angle 60-degree upward view from below", back_180: "full rear view from behind"
+        };
+        const NX_SHOT_TYPE = ["hero medium shot with generous breathing room", "side orbit medium shot", "tight macro close-up on the main details", "wide closing hero shot"];
+        let nxMasterPromise = null;
+        const nxFlat = async (u) => { try { return await prepareVisionImageForDescribe(u); } catch { return u; } };
+        const nxPollKf = async (qa, sg) => { const ra = await pollFalJob(qa, null, sg); return ra && ra.imageUrl ? ra.imageUrl : ""; };
+        const nxGetMaster = () => {
+          if (nxMasterPromise) return nxMasterPromise;
+          nxMasterPromise = (async () => {
+            const a0 = await pickKitReferenceForAct(actPlan[0]);
+            if (!a0) return "";
+            for (let t = 0; t < 2; t++) {
+              try {
+                const flat = await nxFlat(a0);
+                const qa = await callApi({
+                  task: "generate_angle", sceneKeyframe: true, aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: flat,
+                  imagePrompt: `Place this exact product, unchanged (same shape, colors and every part), standing ALONE in the center of this single cinematic studio scene: ${nxDirector.scene}. Premium vertical 9:16 commercial photograph, soft directional studio light, shallow depth of field with a softly blurred background, nothing else on the surface.`
+                }, 42000, runSignal);
+                const u = await nxPollKf(qa, runSignal);
+                if (u) return u;
+              } catch (e) { if (runSignal.aborted) throw e; }
+            }
+            return "";
+          })();
+          return nxMasterPromise;
+        };
+        const nxSceneKeyframe = async (i, act, angleSrc) => {
+          if (!nxDirector || !nxDirector.scene) return angleSrc;
+          try {
+            const master = await nxGetMaster();
+            if (!master) return angleSrc;
+            if (i === 0) return master;
+            const flatAngle = await nxFlat(angleSrc);
+            const ak = (Array.isArray(act.kitKeys) && act.kitKeys[0]) || "frontal";
+            const prompt = `Keep the EXACT SAME background room, lighting, surface, and out-of-focus background elements from the scene reference without changing a single object in the room; only rotate/reposition the single hero product to ${NX_ANGLE_LABEL[ak] || NX_ANGLE_LABEL.frontal} and adjust camera framing to ${NX_SHOT_TYPE[i % 4]}. Image 1 is the scene reference (background anchor); Image 2 shows the exact product from the required angle.`;
+            for (let t = 0; t < 2; t++) {
+              try {
+                const qa = await callApi({ task: "generate_angle", sceneKeyframe: true, aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: master, referenceImages: [master, flatAngle], imagePrompt: prompt }, 42000, runSignal);
+                const u = await nxPollKf(qa, runSignal);
+                if (u) return u;
+              } catch (e) { if (runSignal.aborted) throw e; }
+            }
+          } catch (e) { if (runSignal.aborted) throw e; }
+          return angleSrc;
+        };
+
         const imgSem = createSemaphore(2);
         const vidSem = createSemaphore(3);
 
@@ -7198,6 +7254,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           let kfUrl = keyframeUrls[i] || null;
           if (!kfUrl) {
             kfUrl = await pickKitReferenceForAct(act);
+            if (kfUrl) { pipeStates[i].status = "keyframe do cenario unico..."; renderPipelineUI(); kfUrl = (await nxSceneKeyframe(i, act, kfUrl)) || kfUrl; }
             if (!kfUrl) {
               if (i === 1 && resolveCut1Photo) resolveCut1Photo(null);
               lastClipErrorMsg = "Kit de ângulos/foto original indisponível";
@@ -7287,6 +7344,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneKitKeys: act.kitKeys,
                     generationRunId: window.nxGenerationRunId || "",
                     lockedEnvironmentPrompt: (window.nxLockedEnvFor ? window.nxLockedEnvFor() : ""),
+                    realProductEssence: window.nxProductEssence || "",
                     sceneKitExclusive: act.kitExclusive === true,
                     sceneTotal: act.sceneTotal || totalUnique,
                     sceneTotalSeconds: targetSec,
@@ -8003,7 +8061,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     window.NX_KIT_V = 54;
     // Cache global do kit: reabrir o mesmo produto/foto leva 0 s (IndexedDB, 30 dias)
     // Limpeza única do cache antigo (v1 podia guardar ângulos feitos com outras fotos do anúncio / vários produtos)
-    try { if (localStorage.getItem("nx_kitcache_clean") !== "v95_solid_solo_locked_env") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v95_solid_solo_locked_env"); } } catch {}
+    try { if (localStorage.getItem("nx_kitcache_clean") !== "v96_vision_free_director_locked_bg") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v96_vision_free_director_locked_bg"); } } catch {}
     async function nxHashStr(s) {
       s = String(s || "");
       const src = s.length > 400000 ? s.slice(0, 200000) + s.slice(-200000) + s.length : s;
@@ -8012,7 +8070,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxKitDb() {
       return new Promise((res, rej) => {
-        const rq = indexedDB.open("nexora_kit_cache_v95_solid_solo_locked_env", 1);
+        const rq = indexedDB.open("nexora_kit_cache_v96_vision_free_director_locked_bg", 1);
         rq.onupgradeneeded = () => rq.result.createObjectStore("kits");
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
@@ -8050,6 +8108,38 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
       return out;
     }
+    // v96: DIRETOR CRIATIVO IA (Gemini 2.5 Flash + visao): essencia real, roteiro PT-BR e cenario unico — sem caixas de nicho
+    async function nxEnsureDirector(sec, signal) {
+      try {
+        const nameEl = document.getElementById("inlineProductName");
+        const descEl = document.getElementById("productDetailHint");
+        const name = (nameEl && nameEl.value || "").trim();
+        const desc = (descEl && descEl.value || "").trim();
+        let src = "";
+        const kit = Array.isArray(window.nexora3Angles) ? window.nexora3Angles : [];
+        const fr = kit.find((a) => a && a.key === "frontal");
+        if (fr) src = fr.dataUrl || fr.url || "";
+        if (!src && uploadedBase64) src = `data:${uploadedMime || "image/jpeg"};base64,${uploadedBase64}`;
+        if (!src) return null;
+        const manual = window.nxManualUniverse ? `${window.nxManualUniverse.name || ""}: ${window.nxManualUniverse.desc || ""}` : "";
+        const key = `${name}|${desc}|${sec}|${manual}|${src.length}`;
+        if (window.__nxDirector && window.__nxDirector.key === key) return window.__nxDirector;
+        const img = await prepareVisionImageForDescribe(src);
+        const r = await callApi({
+          task: "creative_director", image: img, productName: name, description: desc, durationSec: sec,
+          universeScene: manual, platform: (document.getElementById("selAdPlatformInline") || {}).value || "tiktok",
+          specsSummary: (window.NX_PRODUCT_SPECS || {}).specsSummary || ""
+        }, 60000, signal);
+        if (r && r.ok && r.singleUnifiedStudioScene) {
+          window.__nxDirector = { key, essence: r.realProductEssence || "", scene: r.singleUnifiedStudioScene, script: r.narrationScriptPTBR || "", cosmetic: r.isCosmeticOrLiquid === true };
+          window.__nxLockedEnv = window.__nxDirector.scene;
+          window.nxProductEssence = window.__nxDirector.essence;
+          return window.__nxDirector;
+        }
+      } catch (e) { if (signal && signal.aborted) throw e; }
+      return null;
+    }
+
     async function generateAngleCutout(baseImageOrList, anglePrompt, slotIdx, signal, startDelayMs = 0, genTimeoutMs = 30000, isRetry = false) {
       if (startDelayMs > 0) await sleep(startDelayMs);
       const refs = Array.isArray(baseImageOrList) ? baseImageOrList.filter(Boolean) : [baseImageOrList].filter(Boolean);
@@ -8271,7 +8361,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (angles3Status) angles3Status.textContent = "Kit com várias cores/unidades detectado — isolando 1 única unidade...";
           setAngleSlotState(0, "Isolando 1 unidade...", false);
           const isoSrc = dataUrl1.length > 3500000 ? await urlToCompactPngDataUrl(dataUrl1, 1024, 1024) : dataUrl1;
-          const isoPrompt = "VERTICAL 9:16 SINGLE-UNIT ISOLATION. Keep ONLY ONE single unit of the exact product, picking the darkest, sharpest and most prominent color variant, centered alone on a pure clean white seamless background with soft natural shadow. Delete every duplicate unit, every other color variant, and any box, packaging, blister, tag or label card from the picture: ONLY the bare product remains, one single unit. Preserve the exact geometry, proportions, materials and textures of that one unit, the entire unit fully visible, sharp and uncropped.";
+          const isoPrompt = "Isolate ONLY the single main front-facing product unit in the center on a pure solid studio background, completely removing any duplicate units, secondary colors, boxes, or extra items. VERTICAL 9:16 SINGLE-UNIT ISOLATION. Keep ONLY ONE single unit of the exact product, picking the darkest, sharpest and most prominent color variant, centered alone on a pure clean white seamless background with soft natural shadow. Delete every duplicate unit, every other color variant, and any box, packaging, blister, tag or label card from the picture: ONLY the bare product remains, one single unit. Preserve the exact geometry, proportions, materials and textures of that one unit, the entire unit fully visible, sharp and uncropped.";
           for (let t = 1; t <= 2 && !isolatedUrl; t++) {
             try {
               const qi = await callApi({ task: "generate_angle", aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: isoSrc, imagePrompt: isoPrompt }, 42000, sig);
@@ -13916,17 +14006,21 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         durationSec: d, targetChars: d <= 12 ? 205 : d <= 17 ? 308 : d <= 24 ? 410 : 615,
         platform: $("selAdPlatformInline")?.value || "tiktok", structure: "gancho > beneficio > prova > cta", language: "pt-BR",
         temperature: 0.95,
+        useCreativeDirector: true, directorImage: window.__nxDirectorImg || "",
+        universeScene: window.nxManualUniverse ? `${window.nxManualUniverse.name || ""}: ${window.nxManualUniverse.desc || ""}` : "",
         variationNonce: `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
         previousScripts: hist.scripts || [],
         usedCopyAngles: hist.angles || []
       };
     };
+    try { const rawImg = productRefRaw(); window.__nxDirectorImg = (rawImg && window.NX_V48_COMPRESS_REF) ? ((await window.NX_V48_COMPRESS_REF(rawImg)) || rawImg) : rawImg; } catch (e) {}
     // v51: até 2 tentativas na IA antes de cair no modelo offline (a 2ª aceita o roteiro mesmo sem o nome literal)
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const work = (async () => {
           const data = await callApi(buildPayload(), 30000);
           lastScriptAngle = (data && data.anguloCopy && data.anguloCopy.nome) || "";
+          if (data && data.director && data.singleUnifiedStudioScene) { window.__nxDirector = { key: "script", essence: data.realProductEssence || "", scene: data.singleUnifiedStudioScene, script: data.narrationText || "", cosmetic: data.isCosmeticOrLiquid === true }; window.__nxLockedEnv = data.singleUnifiedStudioScene; window.nxProductEssence = data.realProductEssence || ""; }
           if (data && data.anguloCopy && data.anguloCopy.id) pushScriptHistory(pickScriptText(data), data.anguloCopy.id);
           let txt = pickScriptText(data);
           if (!txt && data && data.statusUrl && typeof window.pollFalJob === "function") txt = pickScriptText(await window.pollFalJob(data, null, null));

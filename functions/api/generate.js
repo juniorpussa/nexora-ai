@@ -790,6 +790,7 @@ const SCENE_MODEL_FLUX3_EDIT = "blackforestlabs/flux-3/edit-image";
 const SCENE_MODEL_NB_EDIT_LEGACY = "fal-ai/nano-banana/edit";
 const ANGLE_MODEL_NB_PRO_EDIT = "fal-ai/nano-banana-pro/edit";
 const ANGLE_MODEL_KONTEXT = "fal-ai/flux-pro/kontext";
+const ANGLE_MODEL_KONTEXT_MULTI = "fal-ai/flux-pro/kontext/multi";
 const ANGLE_MODEL_FLUX2_EDIT = "fal-ai/flux-2/edit";
 const ANGLE_MODEL_SEEDREAM_EDIT = "fal-ai/bytedance/seedream/v3/edit";
 const SCENE_EDIT_CHAIN = [SCENE_MODEL_NB21_EDIT, SCENE_MODEL_FLUX3_EDIT, SCENE_MODEL_NB_EDIT_LEGACY];
@@ -1562,6 +1563,7 @@ const ACTION_CREDIT_COSTS = {
   pick_single_unit_photo: 0,
   verify_angle_fidelity: 0,
   count_products: 0,
+  creative_director: 0,
   audit_scene_frame: 0,
   verify_distinct_angle: 0,
   triage_product_photos: 0,
@@ -1588,6 +1590,7 @@ const ACTION_DESCRIPTIONS = {
   pick_single_unit_photo: "Escolha da foto com UMA única unidade do produto",
   verify_angle_fidelity: "Verificação de fidelidade de ângulo 3D",
   count_products: "Auditoria: contagem de produtos e creme na mão",
+  creative_director: "Diretor Criativo IA (visão)",
   audit_scene_frame: "Auditoria do frame-base da cena",
   verify_distinct_angle: "Verificação de ângulo distinto",
   triage_product_photos: "Triagem das fotos + preenchimento dos campos em 1 chamada",
@@ -1634,6 +1637,7 @@ const ACTION_ALIASES = {
   pick_single_unit_photo: "pick_single_unit_photo",
   verify_angle_fidelity: "verify_angle_fidelity",
   count_products: "count_products",
+  creative_director: "creative_director",
   audit_scene_frame: "audit_scene_frame",
   verify_distinct_angle: "verify_distinct_angle",
   triage_product_photos: "triage_product_photos",
@@ -2454,6 +2458,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       parts.length = 0;
       const subject = `${productName}${productDesc ? ` (${productDesc})` : ""}`;
       parts.push(buildAngleLegend(body));
+      { const ess = cleanInlineText(String(body?.realProductEssence || ""), 300); if (ess) parts.push(`What this product really is (do not invent any other function): ${ess}`); }
       if (scs.length === 1) {
         parts.push(`Premium vertical commercial video of ${subject}, a single continuous take with NO cut inside the shot. ${scs[0].text}`);
       } else {
@@ -3521,6 +3526,70 @@ async function verifyAngleFidelity(body, falKey) {
   return { ok: false, error: "visão indisponível" };
 }
 
+// ===========================================================================
+// v96: DIRETOR CRIATIVO IA (Gemini 2.5 Flash com VISAO) — essencia real do produto + roteiro PT-BR + cenario unico, sem caixas de nicho
+// ===========================================================================
+const DIRECTOR_STYLE_DNA =
+  "Estilo cinematografico (apenas camera, ritmo, luz e composicao, nunca o conteudo): cortes secos de ~2,5s, movimento de camera suave e continuo (dolly, orbita, tilt), luz de estudio suave e direcional com reflexos controlados, composicao Hollywood com produto em destaque, fundo desfocado com profundidade, paleta coerente do inicio ao fim.";
+const DIRECTOR_INCOMPAT_RX = /(espalh\w*|absorv\w*|textura\s+leve|pele\s+hidratad\w*|hidrat\w*|s[eé]rum|serum|cremos\w*|creme|lo[cç][aã]o|f[oó]rmula|aplic(a|ar|ando|[aá]vel)\b|sabor|del[ií]cios\w*|caimento|tecido)/i;
+async function creativeDirector(body, falKey) {
+  const img = normalizeSingleImage(body?.image || body?.directorImage, "image/jpeg");
+  if (!img) return { ok: false, error: "envie a foto do produto (image)" };
+  const nome = cleanInlineText(String(body?.productName || body?.nomeProduto || ""), 160);
+  const desc = cleanInlineText(String(body?.description || body?.visualDescription || ""), 400);
+  const specs = cleanInlineText(String(body?.specsSummary || ""), 500);
+  const sec = Number(body?.durationSec || body?.sec || 10) || 10;
+  const targetChars = sec <= 12 ? 205 : sec <= 17 ? 308 : sec <= 24 ? 410 : 615;
+  const universe = cleanInlineText(String(body?.universeScene || ""), 300);
+  const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "aponte para o carrinho da Shopee" : "aponte para o carrinho laranja do TikTok Shop";
+  const extraImgs = (Array.isArray(body?.images) ? body.images : []).slice(0, 2).map((x) => normalizeSingleImage(x, "image/jpeg")).filter(Boolean);
+  const imageUrls = [img, ...extraImgs];
+
+  const build = (rejected) => [
+    "Voce e o DIRETOR CRIATIVO de anuncios de TikTok Shop. Olhe a(s) foto(s) do produto e o titulo e descreva APENAS o que o objeto realmente e.",
+    nome ? `Titulo do anuncio: "${nome}".` : "",
+    desc ? `Descricao: ${desc}.` : "",
+    specs ? `Ficha tecnica real: ${specs}.` : "",
+    DIRECTOR_STYLE_DNA,
+    universe ? `O usuario escolheu manualmente o universo visual: "${universe}". O cenario unico DEVE usar esse universo.` : "O cenario unico deve ser sob medida para o produto visto na foto (ex.: bancada de marmore minimalista com luz natural de estudio para acessorios de precisao; mesa escura de madeira e metal escovado para relogios/tech; estudio dark neon para eletronicos/fitness).",
+    `Responda SOMENTE com JSON valido (sem markdown) com EXATAMENTE as chaves: {"realProductEssence": "em portugues, 1 a 3 frases: o que o produto e, como funciona na pratica e seus beneficios reais; PROIBIDO inventar atributos de cosmetico, creme, comida ou roupa se o objeto nao for isso", "isCosmeticOrLiquid": true ou false (true SOMENTE se for creme, liquido, sérum, perfume ou cosmetico), "narrationScriptPTBR": "roteiro comercial persuasivo em portugues do Brasil, entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres, falando 100% das funcoes reais do produto visto na foto: gancho forte (ate 8 palavras) > beneficio concreto > prova > CTA final em que voce ${ctaPlat}. Sem marcas registradas, sem preco, sem escassez falsa", "singleUnifiedStudioScene": "em INGLES, 1 UNICO cenario cinematografico de estudio, com elementos fixos de primeiro plano e de segundo plano (fundo desfocado), sem pessoas, sem maos, sem comida, sem outros produtos"}.`,
+    rejected ? `ATENCAO: a versao anterior foi REJEITADA por conter palavras incompativeis com este objeto (${rejected}). Reescreva sem elas, falando so das funcoes reais do produto.` : "",
+  ].filter(Boolean).join("\n");
+
+  let rejected = "";
+  let last = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let parsed = null;
+    let usedModel = "";
+    for (const model of LLM_MODELS) {
+      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imageUrls, prompt: build(rejected), temperature: attempt === 0 ? 0.6 : 0.9, max_tokens: 1100 }, 40000);
+      const txt = r.ok ? extractTextOutput(r.data) : "";
+      const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+      if (!m) continue;
+      try { parsed = JSON.parse(m[0]); usedModel = model; break; } catch (_) {}
+    }
+    if (!parsed) continue;
+    const essence = cleanInlineText(String(parsed.realProductEssence || ""), 600);
+    const scene = cleanInlineText(String(parsed.singleUnifiedStudioScene || ""), 500);
+    const isCosmetic = parsed.isCosmeticOrLiquid === true || String(parsed.isCosmeticOrLiquid).toLowerCase() === "true";
+    let script = String(parsed.narrationScriptPTBR || "").replace(/\s+/g, " ").trim();
+    script = sanitizeTrademarks(script, "pt").text;
+    last = { essence, scene, isCosmetic, script, usedModel };
+    const bad = !isCosmetic && script ? (script.match(new RegExp(DIRECTOR_INCOMPAT_RX.source, "gi")) || []) : [];
+    if (script.length >= 60 && scene && !bad.length) {
+      return { ok: true, realProductEssence: essence, isCosmeticOrLiquid: isCosmetic, narrationScriptPTBR: expandPtBrUnitsForSpeech(script), singleUnifiedStudioScene: scene, model: usedModel, attempts: attempt + 1 };
+    }
+    rejected = bad.length ? Array.from(new Set(bad.map((w) => w.toLowerCase()))).join(", ") : "roteiro ou cenario vazio";
+  }
+  if (last && last.scene) {
+    // ultimo recurso: remove as frases incompativeis; se sobrar pouco, devolve sem roteiro (o cliente usa o modelo local)
+    const sentences = last.script.split(/(?<=[.!?])\s+/).filter((sn) => last.isCosmetic || !DIRECTOR_INCOMPAT_RX.test(sn));
+    const cleaned = sentences.join(" ").trim();
+    return { ok: true, realProductEssence: last.essence, isCosmeticOrLiquid: last.isCosmetic, narrationScriptPTBR: cleaned.length >= 120 ? expandPtBrUnitsForSpeech(cleaned) : "", singleUnifiedStudioScene: last.scene, model: last.usedModel, attempts: 3, scriptRejected: cleaned.length < 120 };
+  }
+  return { ok: false, error: "visão indisponível" };
+}
+
 // Auditoria Gemini 2.5 Flash: conta unidades do produto e detecta creme/liquido/frasco na mao ANTES de gastar GPU de video
 async function countProducts(body, falKey) {
   const img = normalizeSingleImage(body?.image || body?.candidateImage, "image/jpeg");
@@ -4037,6 +4106,12 @@ export async function onRequestPost(context) {
 
     // v48: roteiro de narração inédito (0 créditos, exige login)
     if (action === "generate_script") {
+      if (body.useCreativeDirector === true && (body.directorImage || body.image)) {
+        const dir = await creativeDirector({ ...body, productName: body.productName || body.nomeProduto, description: body.visualDescription || body.description }, falKey);
+        if (dir.ok && dir.narrationScriptPTBR) {
+          return jsonResponse({ ok: true, status: "COMPLETED", script: dir.narrationScriptPTBR, narrationText: dir.narrationScriptPTBR, text: dir.narrationScriptPTBR, engine: `fal-ai/any-llm/vision:${dir.model}`, director: true, realProductEssence: dir.realProductEssence, singleUnifiedStudioScene: dir.singleUnifiedStudioScene, isCosmeticOrLiquid: dir.isCosmeticOrLiquid, charged: 0 });
+        }
+      }
       const gen = await generateNarrationScript(body, falKey);
       if (!gen.ok) {
         return jsonResponse({ error: gen.error, code: "SCRIPT_LLM_FAILED" }, 502);
@@ -4080,6 +4155,11 @@ export async function onRequestPost(context) {
     if (action === "triage_product_photos") {
       const out = await triageProductPhotos(body, falKey);
       if (!out.ok) return jsonResponse({ error: out.error, code: "TRIAGE_FAILED" }, 502);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
+    if (action === "creative_director") {
+      const out = await creativeDirector(body, falKey);
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
 
@@ -4326,6 +4406,7 @@ export async function onRequestPost(context) {
       });
     }
 
+    const isSceneKeyframe = action === "generate_angle" && body.sceneKeyframe === true; // v96: keyframe de cena (master + follow) via kontext
     if ((action === "remove_bg" || action === "generate_angle" || action === "describe_product") && !resolvedImageUrl) {
       return jsonResponse({ error: "Envie a imagem do produto primeiro." }, 400);
     }
@@ -4390,6 +4471,7 @@ export async function onRequestPost(context) {
     let actionDesc = ACTION_DESCRIPTIONS[action] || "Geração no estúdio";
     // retry automático do Kit 3D (mesmo ângulo / mesmo recorte): não cobra de novo — o kit é cobrado 1x
     if ((action === "generate_angle" || action === "remove_bg") && body.kitRetry === true) creditCost = 0;
+    if (isSceneKeyframe) creditCost = 0; // keyframes fazem parte do custo do clipe
 
     if (action === "submit_clip" && clipPlan) {
       creditCost = CLIP_MODEL_TIERS[clipPlan.model] || 3;
@@ -4555,6 +4637,12 @@ export async function onRequestPost(context) {
         if (solidImg) finalScenePrompt = `${finalScenePrompt} ${SOLID_TAIL}`;
       }
 
+      if (isSceneKeyframe) {
+        // v96: prompt exato do Diretor (ancora de cenario + angulo), sem as travas de "estudio branco" do Kit
+        finalScenePrompt = toFalSafePrompt(String(body.imagePrompt || promptText || "").replace(/\s{2,}/g, " ").trim(), 1900);
+        finalScenePrompt = `${finalScenePrompt} ${STRICT_SINGLE_ITEM_RULE} Keep the exact product geometry, colors and number of parts unchanged.`;
+        if (isSolidProductBody(body, safeNicheKey(body))) finalScenePrompt = `${finalScenePrompt} ${SOLID_TAIL}`;
+      }
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
       const safeScenePrompt = action === "generate_angle" ? finalScenePrompt : buildSafeProductImagePrompt(body);
       const safeSceneRefs = resolvedImageList.slice(0, 1);
@@ -4578,8 +4666,8 @@ export async function onRequestPost(context) {
         // Ângulos 3D: só 2 modelos rápidos (NB2.1 em 1K → nano-banana legado); o Flux-3 2K era o gargalo de 40-60 s
         // Ângulos: fal-ai/nano-banana/edit (rápido) primeiro, NB2.1 como reserva — SEMPRE só com a imagem do Frontal como entrada
         // v92: Kit 6 Angulos = flux-pro/kontext (preserva geometria da Imagem 1) -> flux-2/edit -> seedream edit -> reservas
-        const chainAll = action === "generate_angle" ? [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, ANGLE_MODEL_NB_PRO_EDIT, SCENE_MODEL_NB_EDIT_LEGACY] : SCENE_EDIT_CHAIN;
-        const editImgs = action === "generate_angle" ? resolvedImageList.slice(0, 1) : resolvedImageList;
+        const chainAll = isSceneKeyframe ? (resolvedImageList.length > 1 ? [ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT] : [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT]) : action === "generate_angle" ? [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, ANGLE_MODEL_NB_PRO_EDIT, SCENE_MODEL_NB_EDIT_LEGACY] : SCENE_EDIT_CHAIN;
+        const editImgs = isSceneKeyframe ? resolvedImageList.slice(0, 2) : (action === "generate_angle" ? resolvedImageList.slice(0, 1) : resolvedImageList);
         const chain = chainAll.slice(Math.max(0, chainAll.indexOf(usedEndpoint)));
         const tried = [];
         for (const ep of chain) {
@@ -4590,8 +4678,10 @@ export async function onRequestPost(context) {
             payload = { prompt: finalScenePrompt, image_urls: editImgs, image_size: "portrait_16_9", num_images: 1, output_format: "png", enable_safety_checker: false };
           } else if (ep === ANGLE_MODEL_SEEDREAM_EDIT) {
             payload = { prompt: finalScenePrompt, image_url: editImgs[0], image_urls: editImgs, image_size: "portrait_16_9", num_images: 1 };
+          } else if (ep === ANGLE_MODEL_KONTEXT_MULTI) {
+            payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", num_images: 1, output_format: "png" };
           } else if (ep === ANGLE_MODEL_KONTEXT) {
-            payload = { prompt: finalScenePrompt, image_url: editImgs[0], aspect_ratio: "9:16", num_images: 1, output_format: "png" };
+            payload = { prompt: finalScenePrompt, image_url: isSceneKeyframe ? editImgs[editImgs.length - 1] : editImgs[0], aspect_ratio: "9:16", num_images: 1, output_format: "png" };
           } else if (ep === SCENE_MODEL_NB21_EDIT) {
             payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", num_images: 1, output_format: outFmt, resolution: action === "generate_angle" ? "1K" : "2K", limit_generations: true };
           } else if (ep === SCENE_MODEL_FLUX3_EDIT) {
