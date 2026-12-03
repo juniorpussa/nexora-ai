@@ -3112,12 +3112,12 @@ function apifyActorPlans(env, url, productId) {
   if (custom) plans.push({ id: custom, query: "timeout=50", input: { startUrls: [{ url }], productUrls: [url], urls: [url], ...(productId ? { productId, productIds: [productId] } : {}) } });
   plans.push({
     id: "cunning_soil~tiktok-shop-product-scraper-mobile-api",
-    query: "timeout=40&memory=512",
+    query: "timeout=35&memory=512",
     input: { productInput: productId || url, ...(productId ? { productIds: [productId] } : {}), region: "BR", outputMode: "full_readable" },
   });
   plans.push({
     id: "herus13~tiktok-shop-scraper",
-    query: "timeout=55",
+    query: "timeout=45",
     input: { product_urls: [productId ? `https://www.tiktok.com/view/product/${productId}` : url], region: "US" },
   });
   return plans;
@@ -3130,12 +3130,14 @@ async function fetchViaApify(url, env, productId = "", diag = []) {
     if (Date.now() > deadline - 8000) break;
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), Math.min(65000, deadline - Date.now()));
+      const timer = setTimeout(() => ctrl.abort(), Math.min(55000, deadline - Date.now()));
       try {
-        const r = await fetch(`https://api.apify.com/v2/acts/${plan.id}/run-sync-get-dataset-items?${plan.query}`, {
+        const auth = { Authorization: `Bearer ${token}` };
+        // run assíncrono: start + waitForFinish=25 (devolve assim que termina), depois lê o dataset; nunca fica preso em run-sync
+        const r = await fetch(`https://api.apify.com/v2/acts/${plan.id}/runs?${plan.query}&waitForFinish=25`, {
           method: "POST",
           signal: ctrl.signal,
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          headers: { "Content-Type": "application/json", ...auth },
           body: JSON.stringify(plan.input),
         });
         if (!r.ok) {
@@ -3143,7 +3145,18 @@ async function fetchViaApify(url, env, productId = "", diag = []) {
           diag.push({ stage: "apify", actor: plan.id, ok: false, status: r.status, error: et });
           continue;
         }
-        const items = await r.json().catch(() => null);
+        let run = ((await r.json().catch(() => ({}))) || {}).data || {};
+        if (run.id && !/^(SUCCEEDED|FAILED|ABORTED|TIMED-OUT)$/.test(run.status || "")) {
+          const r2 = await fetch(`https://api.apify.com/v2/actor-runs/${run.id}?waitForFinish=20`, { signal: ctrl.signal, headers: auth });
+          run = ((await r2.json().catch(() => ({}))) || {}).data || run;
+        }
+        if (run.status !== "SUCCEEDED" || !run.defaultDatasetId) {
+          if (run.id && run.status === "RUNNING") fetch(`https://api.apify.com/v2/actor-runs/${run.id}/abort`, { method: "POST", headers: auth }).catch(() => {});
+          diag.push({ stage: "apify", actor: plan.id, ok: false, status: run.status || "sem-run" });
+          continue;
+        }
+        const ri = await fetch(`https://api.apify.com/v2/datasets/${run.defaultDatasetId}/items?clean=true&limit=3`, { signal: ctrl.signal, headers: auth });
+        const items = await ri.json().catch(() => null);
         const d = extractFromApifyItems(items, url);
         const ok = enoughProductData(d);
         diag.push({ stage: "apify", actor: plan.id, ok, items: Array.isArray(items) ? items.length : 0, images: d ? d.images.length : 0 });
@@ -3258,8 +3271,10 @@ async function fetchProductLink(body, falKey, env = {}) {
   const productName = cutAtBoundary(stripDemonstratives(scrub(parsed?.productName || title, 60)), 52);
   let macroDetail = cutAtBoundary(sanitizeCopyClaims(scrub(parsed?.macroDetail, 160), { specs: claimSpecs }), 140);
   let visualDescription = cutAtBoundary(sanitizeCopyClaims(scrub(parsed?.visualDescription || description, 240), { specs: claimSpecs }), 220);
-  if (looksEnglish(macroDetail) || macroDetail.length < 8) macroDetail = "";
-  if (looksEnglish(visualDescription) || visualDescription.length < 12) visualDescription = "";
+  {
+    const fx = await ensureVisualFields({ macroDetail, visualDescription }, { title: productName || title, description, specs: specsSummary || props }, candidates.slice(0, 3), falKey);
+    macroDetail = fx.macroDetail; visualDescription = fx.visualDescription;
+  }
 
   const bestIdx = Math.min(Math.max(0, Math.floor(Number(parsed?.bestIndex) || 0)), Math.max(0, candidates.length - 1));
   const order = [bestIdx, ...candidates.map((_, i) => i).filter((i) => i !== bestIdx)].slice(0, 3);
@@ -3307,6 +3322,45 @@ async function pickSingleUnitPhoto(body, falKey) {
   return { ok: false, singleUnitIndexes: [], multiUnitIndexes: [], bestIndex: -1, error: "visão indisponível" };
 }
 
+// Texto genérico/placeholder ou em inglês nunca vale para os campos de direção visual
+const GENERIC_FIELD_RX = /textura do material|bordas e encaixes|detalhes? do produto|acabamento do produto|the image shows|this image|the product (?:is|has)|a imagem mostra/i;
+const fieldBad = (txt, min) => { const t = String(txt || "").trim(); return t.length < min || looksEnglish(t) || GENERIC_FIELD_RX.test(t); };
+
+// 1 chamada extra (só quando faltou/veio genérico/inglês): reescreve os dois campos em PT-BR, específicos e com UMA única unidade
+async function rewriteVisualFields(ctx, imgs, falKey) {
+  const prompt =
+    `Produto: "${String(ctx.title || "").slice(0, 160)}". Descrição do anúncio: "${String(ctx.description || "").slice(0, 600)}". Especificações: "${String(ctx.specs || "").slice(0, 500)}". ` +
+    "Olhe as fotos (se houver) e escreva em PORTUGUÊS DO BRASIL, nunca em inglês, sem marcas registradas. " +
+    '1) macro_detail: os 3 detalhes físicos reais mais impressionantes DESTE produto específico (materiais reais, acabamento, mecanismo, lâmina, engrenagem, costura, textura, LED etc.), separados por vírgula, 80 a 200 caracteres, NUNCA genérico como "textura do material, bordas e encaixes da peça". ' +
+    "2) visual_description: 200 a 340 caracteres descrevendo UMA ÚNICA unidade na cor principal: formato exato, peças, botões, proporções, materiais e funcionalidades; nunca descreva par, kit ou duplicata; nunca comece com \"A imagem mostra\". " +
+    'Responda APENAS com JSON válido: {"macro_detail": "...", "visual_description": "..."}';
+  for (const model of LLM_MODELS) {
+    const payload = imgs && imgs.length ? { model, image_urls: imgs.slice(0, 4), prompt, temperature: 0.2, max_tokens: 700 } : { model, prompt, temperature: 0.2, max_tokens: 700 };
+    const r = await falSyncFetch(imgs && imgs.length ? "fal-ai/any-llm/vision" : "fal-ai/any-llm", falKey, payload, 30000);
+    const txt = r.ok ? extractTextOutput(r.data) : "";
+    const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) continue;
+    try {
+      const p = JSON.parse(m[0]);
+      const sc = (v, max) => cutAtBoundary(sanitizeTrademarks(String(v || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ""), "pt").text, max);
+      const macroDetail = sc(p.macro_detail, 200), visualDescription = sc(p.visual_description, 340);
+      if (!fieldBad(macroDetail, 20) || !fieldBad(visualDescription, 40)) return { macroDetail: fieldBad(macroDetail, 20) ? "" : macroDetail, visualDescription: fieldBad(visualDescription, 40) ? "" : visualDescription };
+    } catch (_) {}
+  }
+  return { macroDetail: "", visualDescription: "" };
+}
+async function ensureVisualFields(fields, ctx, imgs, falKey) {
+  let { macroDetail, visualDescription } = fields;
+  if (fieldBad(macroDetail, 20)) macroDetail = "";
+  if (fieldBad(visualDescription, 40)) visualDescription = "";
+  if (!macroDetail || !visualDescription) {
+    const r = await rewriteVisualFields(ctx, imgs, falKey);
+    macroDetail = macroDetail || r.macroDetail;
+    visualDescription = visualDescription || r.visualDescription;
+  }
+  return { macroDetail, visualDescription };
+}
+
 // UMA chamada Gemini 2.5 Flash: escolhe a foto limpa (produto sozinho), os prints de specs e já devolve nome + macro + descrição visual
 async function triageProductPhotos(body, falKey) {
   const mime = typeof body?.mimeType === "string" && body.mimeType.startsWith("image/") ? body.mimeType : "image/jpeg";
@@ -3316,19 +3370,21 @@ async function triageProductPhotos(body, falKey) {
     .slice(0, 8);
   if (!imgs.length) return { ok: false, error: "sem imagens" };
   const hint = stripDemonstratives(sanitizeTrademarks(String(body.productHint || "").slice(0, 120), "pt").text);
+  const ctxTitle = String(body.pageTitle || "").slice(0, 160), ctxDesc = String(body.pageDescription || "").slice(0, 500), ctxSpecs = String(body.pageSpecs || "").slice(0, 400);
   const prompt =
     `Você recebeu ${imgs.length} foto(s) de um anúncio do MESMO produto, numeradas de 0 a ${imgs.length - 1} na ordem enviada. ` +
     (hint ? `Dica do vendedor: "${hint}". ` : "") +
     "Tarefas: (1) clean_product_index = índice da foto que mostra SOMENTE O PRODUTO SOZINHO, UMA única unidade, SEM caixa/embalagem, SEM texto sobreposto e SEM várias cores/unidades juntas (se nenhuma for perfeita, a mais próxima disso). " +
     "(2) print_indices = até 3 índices (diferentes do clean_product_index) de fotos com texto, tabelas de especificações ou detalhes técnicos. " +
     "(3) product_name = nome comercial curto (2 a 6 palavras) em português, sem marcas registradas, sem preço, sem emojis. " +
-    "(4) macro_detail = 60 a 140 caracteres com os melhores detalhes FÍSICOS reais para macro 100mm (partes, texturas, acabamentos). " +
-    "(5) visual_description = 80 a 220 caracteres só com características físicas visíveis (formato, cor única, materiais, partes), sem texto de venda e sem marcas. " +
+    (ctxTitle || ctxDesc || ctxSpecs ? `Dados do anúncio — título: "${ctxTitle}"; descrição: "${ctxDesc}"; especificações: "${ctxSpecs}". ` : "") +
+    '(4) macro_detail = os 3 detalhes físicos reais mais impressionantes DESTE produto específico (materiais reais, acabamento, mecanismo, lâmina, engrenagem, costura, textura, LED etc.), separados por vírgula, 80 a 200 caracteres, NUNCA genérico como "textura do material, bordas e encaixes da peça". ' +
+    "(5) visual_description = 200 a 340 caracteres descrevendo UMA ÚNICA unidade na cor principal: formato exato, peças, botões, proporções, materiais e funcionalidades vistos nas fotos e no anúncio; nunca descreva par, kit ou duplicata; nunca comece com \"A imagem mostra\"; sem texto de venda e sem marcas. " +
     "Tudo em português do Brasil, frases completas. Responda APENAS com JSON válido, sem markdown, exatamente neste formato: " +
     '{"clean_product_index": 0, "print_indices": [1, 2], "product_name": "...", "macro_detail": "...", "visual_description": "..."}';
   let lastErr = "";
   for (const model of LLM_MODELS) {
-    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 900 }, 45000);
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 1100 }, 45000);
     const txt = r.ok ? extractTextOutput(r.data) : "";
     const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
     if (!m) { lastErr = "resposta sem JSON"; continue; }
@@ -3339,12 +3395,14 @@ async function triageProductPhotos(body, falKey) {
     const prints = (Array.isArray(p.print_indices) ? p.print_indices : []).map(idx).filter((n, i, a) => n >= 0 && n !== clean && a.indexOf(n) === i).slice(0, 3);
     const scrub = (v, max) => cutAtBoundary(sanitizeTrademarks(String(v || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ""), "pt").text, max);
     const productName = cutAtBoundary(stripDemonstratives(scrub(p.product_name, 60)), 52);
-    let macroDetail = cutAtBoundary(scrub(p.macro_detail, 160), 140);
-    let visualDescription = cutAtBoundary(scrub(p.visual_description, 240), 220);
-    if (looksEnglish(macroDetail) || macroDetail.length < 8) macroDetail = "";
-    if (looksEnglish(visualDescription) || visualDescription.length < 12) visualDescription = "";
+    const fixed = await ensureVisualFields(
+      { macroDetail: cutAtBoundary(scrub(p.macro_detail, 220), 200), visualDescription: cutAtBoundary(scrub(p.visual_description, 360), 340) },
+      { title: productName || ctxTitle || hint, description: ctxDesc, specs: ctxSpecs },
+      imgs,
+      falKey
+    );
     if (clean < 0 && !productName) { lastErr = "triagem vazia"; continue; }
-    return { ok: true, model, cleanProductIndex: clean, printIndices: prints, productName, macroDetail, visualDescription };
+    return { ok: true, model, cleanProductIndex: clean, printIndices: prints, productName, macroDetail: fixed.macroDetail, visualDescription: fixed.visualDescription };
   }
   return { ok: false, error: lastErr || "visão indisponível" };
 }
@@ -3422,8 +3480,10 @@ async function analyzeProductScreenshots(body, falKey) {
     let macroDetail = cutAtBoundary(sanitizeCopyClaims(scrub(parsed.macroDetail ?? parsed.macro_detail, 160), { specs: claimSpecs }), 140);
     let visualDescription = cutAtBoundary(sanitizeCopyClaims(scrub(parsed.visualDescription ?? parsed.visual_description, 240), { specs: claimSpecs }), 220);
     // mistura de idiomas / texto truncado → devolve vazio para o cliente completar com o padrão coerente do nicho
-    if (looksEnglish(macroDetail) || macroDetail.length < 8) macroDetail = "";
-    if (looksEnglish(visualDescription) || visualDescription.length < 12) visualDescription = "";
+    {
+      const fx = await ensureVisualFields({ macroDetail, visualDescription }, { title: productName || hint, description: "", specs: specsSummary }, images, falKey);
+      macroDetail = fx.macroDetail; visualDescription = fx.visualDescription;
+    }
     if (!productName && !specsSummary && !macroDetail && !visualDescription) {
       lastErr = "nada extraído dos prints";
       continue;

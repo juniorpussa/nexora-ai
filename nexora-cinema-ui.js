@@ -2004,12 +2004,13 @@
       lockField(el);
       nxBypass = true;
       try { nxValDesc.set.call(el, val); } finally { nxBypass = false; }
-      el.__nxLockUntil = Date.now() + 120000;
+      el.__nxLockUntil = Date.now() + 600000;
       el.dataset.nxAuto = "1";
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
       return true;
     }
+    window.NX_LOCK_SET = forceSetField;
     window.NX_UNLOCK_FIELDS = () => NX_FIELD_IDS.forEach((id) => { const el = $(id); if (el) el.__nxLockUntil = 0; });
     document.addEventListener("input", (e) => { if (e.isTrusted && e.target && NX_FIELD_IDS.includes(e.target.id)) e.target.__nxLockUntil = 0; }, true);
     document.addEventListener("change", (e) => { if (e.isTrusted && e.target && e.target.id === "productImg") window.NX_UNLOCK_FIELDS(); }, true);
@@ -2017,9 +2018,11 @@
     // Triagem em 1 chamada (Gemini 2.5 Flash): foto limpa + prints + nome + macro + descrição visual
     async function triagePhotos(files) {
       const images = [];
-      for (const f of files) images.push(await compactDataUrl(f, 900));
+      const imgs = await Promise.allSettled(files.map((f) => compactDataUrl(f, 1024))); // até 1024px JPEG, em paralelo
+      imgs.forEach((r) => { if (r.status === "fulfilled") images.push(r.value); });
       const nm = $("inlineProductName");
-      return postJson({ task: "triage_product_photos", action: "triage_product_photos", images, productHint: nm ? String(nm.value || "").slice(0, 80) : "" });
+      const pc = window.NX_PAGE_CTX || {};
+      return postJson({ task: "triage_product_photos", action: "triage_product_photos", images, productHint: nm ? String(nm.value || "").slice(0, 80) : "", pageTitle: pc.t || "", pageDescription: pc.d || "", pageSpecs: pc.s || "" });
     }
     const isBlankOrGeneric = (id) => { const el = $(id); const v = el ? String(el.value || "").trim() : ""; return !v || v.length < 12 || (el && el.dataset.nxAuto === "1"); };
     // Piloto automático: extrai dados dos prints e GRAVA em .value (nome, descrição visual e detalhe p/ super macro 100mm)
@@ -2156,13 +2159,13 @@
     async function autoPickMainPhoto(urls, inlineData) {
       const items = $("nxCaptureGallery") ? Array.from($("nxCaptureGallery").children) : [];
       const cand = [];
-      for (let i = 0; i < urls.length; i++) {
-        try {
-          const f = await imageUrlToFile(urls[i], `captura-${i + 1}.jpg`, inlineData && inlineData[i]);
-          const a = await analyzeImage(f);
-          if (a) cand.push({ idx: i, file: f, a });
-        } catch {}
-      }
+      capStatus("Lendo fotos e especificações...", "#fde047");
+      const got = await Promise.allSettled(urls.map(async (url, i) => {
+        const f = await imageUrlToFile(url, `captura-${i + 1}.jpg`, inlineData && inlineData[i]);
+        const a = await analyzeImage(f);
+        return a ? { idx: i, file: f, a } : null;
+      }));
+      got.forEach((r) => { if (r.status === "fulfilled" && r.value) cand.push(r.value); });
       if (!cand.length) { capStatus("Não consegui baixar as fotos capturadas — escolha manualmente em \"Trocar foto escolhida pela IA\".", "#fbbf24"); return; }
       cand.sort((x, y) => y.a.clean - x.a.clean);
       let best = cand[0];
@@ -2220,7 +2223,7 @@
       if (!triage) autopilotFillFields(best.file, others.map((o) => o.file));
       else { try { window.NX_GENERATE_SEO && setTimeout(() => window.NX_GENERATE_SEO(), 800); } catch {} }
       try { window.__NEXORA_APPLY_NICHE__ && window.__NEXORA_APPLY_NICHE__(); } catch {}
-      capStatus(`Piloto automático: foto nº ${best.idx + 1} escolhida, ${others.length} print(s) de especificações enviados e Kit 6 Ângulos 3D em preparação...`, "#86efac");
+      capStatus(`Piloto automático: foto nº ${best.idx + 1} escolhida, ${others.length} print(s) de especificações enviados. Gerando 3 ângulos 3D...`, "#86efac");
       // espera o PNG/foto ficar pronto e dispara o Kit 6 Ângulos 3D (remoção de fundo + cor única + 6 ângulos)
       const t0 = Date.now();
       while (Date.now() - t0 < 30000) {
@@ -2254,6 +2257,7 @@
       }
       if (visual) { setField("productDetailHint", visual); const dh = $("productDetailHint"); if (dh) dh.dataset.nxAuto = "1"; }
       window.NX_PRODUCT_SPECS = { specsSummary: cleanText(p.s, 480), restrictions: [] };
+      window.NX_PAGE_CTX = { t: cleanText(p.t, 160), d: cleanText(p.d, 500), s: cleanText(p.s, 400) };
       const inlineList = Array.isArray(p.x) ? p.x.map((v) => (typeof v === "string" && /^data:image\//.test(v) ? v : "")) : [];
       renderGallery(urls, inlineList);
       autoPickMainPhoto(urls, inlineList);
