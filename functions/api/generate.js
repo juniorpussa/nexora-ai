@@ -4,6 +4,7 @@ import {
   gerarPacoteMultiContas,
   listarOpcoesInterface,
   NEGATIVE_PROMPT_PADRAO,
+  resolvePersonaCoherence,
 } from "./prompts-database.js";
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
@@ -1476,6 +1477,7 @@ const ACTION_CREDIT_COSTS = {
   describe_product: 0,
   analyze_product_screenshots: 0,
   generate_seo: 0,
+  fetch_product_link: 0,
   submit_clip: 3,
   submit_music: 1,
   clone_voice: 3,
@@ -1494,6 +1496,7 @@ const ACTION_DESCRIPTIONS = {
   describe_product: "Descrição visual automática do produto",
   analyze_product_screenshots: "Extração automática de dados a partir dos prints do anúncio",
   generate_seo: "SEO completo (título, descrição e hashtags)",
+  fetch_product_link: "Importação do produto por link",
   submit_clip: "Geração de clipe de vídeo cinematográfico",
   submit_music: "Geração de trilha sonora cinematográfica (Lyria 2)",
   clone_voice: "Clonagem de voz de referência",
@@ -1531,6 +1534,8 @@ const ACTION_ALIASES = {
   analyze_product_screenshots: "analyze_product_screenshots",
   generate_seo: "generate_seo",
   seo: "generate_seo",
+  fetch_product_link: "fetch_product_link",
+  import_link: "fetch_product_link",
   analisar_prints: "analyze_product_screenshots",
   product_screenshots: "analyze_product_screenshots",
   submit_clip: "submit_clip",
@@ -2142,10 +2147,11 @@ function sceneMiddlePool(copy, nicheKey) {
   ];
 }
 
-function buildSceneBlueprint(totalSec, nicheKey) {
+function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
   const copy = NICHE_SCENE_COPY[nicheKey] || NICHE_SCENE_COPY.universal;
   const total = sceneCountForDuration(totalSec);
   const mids = sceneMiddlePool(copy, nicheKey);
+  const persona = resolvePersonaCoherence(nicheKey, personaGender);
   const scenes = [];
   for (let i = 0; i < total; i++) {
     let role, text, kit;
@@ -2164,7 +2170,7 @@ function buildSceneBlueprint(totalSec, nicheKey) {
     } else if (i === total - 1) {
       role = "final_use";
       kit = ["frontal"];
-      text = `Real use in context: ${copy.use}. Single product cleanly worn or held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the product stays sharp and fully visible, then settles into a clean, authoritative closing frame.`;
+      text = `Real use in context: ${copy.use}. Single product cleanly worn or held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the product stays sharp and fully visible, then settles into a clean, authoritative closing frame. ${persona.clause}`;
     } else {
       role = "middle";
       kit = MID_SCENE_KITS[(i - 3) % MID_SCENE_KITS.length];
@@ -2260,7 +2266,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
     .slice(0, 2);
   let sceneMode = false;
   if (sceneTotalSec > 0 && idxList.length) {
-    const bp = buildSceneBlueprint(sceneTotalSec, safeNicheKey(body));
+    const bp = buildSceneBlueprint(sceneTotalSec, safeNicheKey(body), body?.personaGender || body?.voiceGender);
     const scs = idxList.map((i) => bp[Math.min(bp.length - 1, i)]).filter(Boolean);
     if (scs.length) {
       sceneMode = true;
@@ -2661,6 +2667,206 @@ async function generateSeoPack(body, falKey) {
     lastErr = "SEO vazio";
   }
   return { ok: false, error: lastErr || "Falha ao gerar o SEO." };
+}
+
+// ============================================================================
+// V53: IMPORTAÇÃO POR LINK (TikTok Shop / loja) — segue redirecionamentos, extrai og:tags + JSON estruturado,
+// escolhe a melhor foto com Gemini Vision e devolve os campos prontos. Bloqueio (captcha/code 100000) → aviso amigável.
+// ============================================================================
+const LINK_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+
+function isPrivateHost(host) {
+  const h = String(host || "").toLowerCase();
+  if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || !h.includes(".")) return true;
+  if (h.includes(":")) return true;
+  const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (m) {
+    const a = Number(m[1]), b = Number(m[2]);
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+  }
+  return false;
+}
+
+async function fetchFollowing(urlStr, { accept = "text/html,application/xhtml+xml", maxBytes = 2_000_000, referer = "", maxHops = 6, timeoutMs = 15000 } = {}) {
+  let url = urlStr;
+  for (let hop = 0; hop <= maxHops; hop++) {
+    const u = new URL(url);
+    if (!/^https?:$/.test(u.protocol) || isPrivateHost(u.hostname)) throw new Error("Link inválido.");
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    let resp;
+    try {
+      resp = await fetch(url, {
+        redirect: "manual",
+        signal: ctrl.signal,
+        headers: { "User-Agent": LINK_UA, Accept: accept, "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.5", ...(referer ? { Referer: referer } : {}) },
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (resp.status >= 300 && resp.status < 400 && resp.headers.get("location")) {
+      url = new URL(resp.headers.get("location"), url).toString();
+      continue;
+    }
+    const buf = await resp.arrayBuffer();
+    return { finalUrl: url, status: resp.status, contentType: String(resp.headers.get("content-type") || ""), bytes: new Uint8Array(buf.byteLength > maxBytes ? buf.slice(0, maxBytes) : buf) };
+  }
+  throw new Error("Redirecionamentos demais.");
+}
+
+function decodeHtmlEntities(t) {
+  return String(t || "")
+    .replace(/&([aeiouAEIOU])(acute|grave|circ|tilde);/g, (m, v, k) => ({ a: { acute: "á", grave: "à", circ: "â", tilde: "ã" }, e: { acute: "é", circ: "ê" }, i: { acute: "í" }, o: { acute: "ó", circ: "ô", tilde: "õ" }, u: { acute: "ú" }, A: { acute: "Á", grave: "À", circ: "Â", tilde: "Ã" }, E: { acute: "É", circ: "Ê" }, I: { acute: "Í" }, O: { acute: "Ó", circ: "Ô", tilde: "Õ" }, U: { acute: "Ú" } }[v] || {})[k] || m)
+    .replace(/&ccedil;/g, "ç").replace(/&Ccedil;/g, "Ç")
+    .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)));
+}
+
+function metaContents(html, prop) {
+  const out = [];
+  const re1 = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*?content=["']([^"']*)["']`, "gi");
+  const re2 = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*?(?:property|name)=["']${prop}["']`, "gi");
+  for (const re of [re1, re2]) {
+    let m;
+    while ((m = re.exec(html))) out.push(decodeHtmlEntities(m[1]).trim());
+  }
+  return out.filter(Boolean);
+}
+
+function collectJsonLdProducts(html) {
+  const found = [];
+  const re = /<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  const walk = (n) => {
+    if (!n || typeof n !== "object") return;
+    if (Array.isArray(n)) return n.forEach(walk);
+    const type = [].concat(n["@type"] || []).join(",");
+    if (/Product/i.test(type)) found.push(n);
+    Object.values(n).forEach((v) => typeof v === "object" && walk(v));
+  };
+  while ((m = re.exec(html))) {
+    try { walk(JSON.parse(m[1])); } catch (_) {}
+  }
+  return found;
+}
+
+const BAD_IMAGE_RX = /(avatar|emoji|favicon|sprite|logo|icon|badge|tos-cn-avt|placeholder|qrcode|banner-ad)/i;
+
+function collectImageUrls(html, baseUrl) {
+  const urls = [];
+  const add = (u) => {
+    try {
+      const abs = new URL(decodeHtmlEntities(String(u)), baseUrl).toString();
+      if (/^https?:/i.test(abs) && !BAD_IMAGE_RX.test(abs) && !urls.includes(abs)) urls.push(abs);
+    } catch (_) {}
+  };
+  ["og:image", "og:image:secure_url", "twitter:image"].forEach((p) => metaContents(html, p).forEach(add));
+  for (const p of collectJsonLdProducts(html)) [].concat(p.image || []).forEach((i) => add(typeof i === "string" ? i : i && i.url));
+  const flat = html.replace(/\\u002F/gi, "/").replace(/\\\//g, "/");
+  const re = /https?:\/\/[^"'\\\s<>)]+?\.(?:jpe?g|png|webp)(?:\?[^"'\\\s<>)]*)?/gi;
+  let m;
+  while ((m = re.exec(flat)) && urls.length < 30) add(m[0]);
+  return urls.slice(0, 12);
+}
+
+function looksBlockedPage(status, html) {
+  const head = html.slice(0, 250000);
+  if ([401, 403, 429, 503].includes(status)) return true;
+  return /captcha|verify-?center|security check|access denied|px-captcha|"code"\s*:\s*100000|slide to verify/i.test(head);
+}
+
+function bytesToDataUrl(bytes, mime) {
+  let bin = "";
+  const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return `data:${mime};base64,${btoa(bin)}`;
+}
+
+async function downloadImageAsDataUrl(imgUrl, referer) {
+  try {
+    const r = await fetchFollowing(imgUrl, { accept: "image/avif,image/webp,image/*,*/*;q=0.8", maxBytes: 6_000_000, referer, timeoutMs: 20000 });
+    const ct = r.contentType.split(";")[0].trim().toLowerCase();
+    if (r.status !== 200 || !/^image\/(jpeg|png|webp)$/.test(ct) || r.bytes.length < 4000 || r.bytes.length >= 6_000_000) return "";
+    return bytesToDataUrl(r.bytes, ct);
+  } catch (_) {
+    return "";
+  }
+}
+
+async function fetchProductLink(body, falKey) {
+  const raw = String(body.url || body.link || "").trim();
+  let startUrl;
+  try {
+    startUrl = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).toString();
+  } catch (_) {
+    return { ok: false, status: 400, error: "Cole um link válido do produto (https://...)." };
+  }
+  let page;
+  try {
+    page = await fetchFollowing(startUrl);
+  } catch (err) {
+    return { ok: true, blocked: true, message: "Não consegui abrir esse link pelo servidor. Use o upload de Foto + Prints logo abaixo." };
+  }
+  const html = new TextDecoder("utf-8", { fatal: false }).decode(page.bytes);
+  const ldProducts = collectJsonLdProducts(html);
+  const title = decodeHtmlEntities((metaContents(html, "og:title")[0] || (ldProducts[0] && ldProducts[0].name) || (html.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || "")).trim();
+  const description = (metaContents(html, "og:description")[0] || metaContents(html, "description")[0] || (ldProducts[0] && ldProducts[0].description) || "").toString().trim();
+  const props = ldProducts.flatMap((p) => [].concat(p.additionalProperty || [])).map((x) => x && x.name && x.value ? `${x.name}: ${x.value}` : "").filter(Boolean).join("; ");
+  const images = collectImageUrls(html, page.finalUrl);
+
+  if (looksBlockedPage(page.status, html) && (!title || !images.length)) {
+    return { ok: true, blocked: true, message: "O TikTok bloqueou a leitura automática desse link (verificação anti-robô). Use o upload de Foto + Prints logo abaixo — funciona igual." };
+  }
+  if (!images.length && !title) {
+    return { ok: true, blocked: true, message: "Não encontrei dados do produto nessa página. Use o upload de Foto + Prints logo abaixo." };
+  }
+
+  // Gemini Vision: escolhe a melhor foto (fundo mais limpo, ângulo mais nítido) e extrai os campos
+  const hint = stripDemonstratives(sanitizeTrademarks(title.slice(0, 140), "pt").text);
+  const candidates = images.slice(0, 6);
+  const visionPrompt =
+    `Você recebeu ${candidates.length} fotos candidatas de um anúncio de produto (numeradas de 0 a ${candidates.length - 1}, na ordem enviada). ` +
+    `Título da página: "${hint}". Descrição: "${description.slice(0, 500)}". Especificações: "${props.slice(0, 500)}". ` +
+    "Escolha a MELHOR foto para recortar o produto: só o produto inteiro, fundo mais limpo, ângulo mais nítido, sem texto/colagem/modelo cobrindo o produto. " +
+    "Extraia SOMENTE fatos presentes nos dados; se uma característica aparece como Nenhum/Não, nunca a afirme (coloque em restrictions). " +
+    'Responda APENAS com JSON válido, em português do Brasil, com EXATAMENTE as chaves: {"bestIndex": 0, "productName": "2 a 6 palavras, sem marca registrada, sem preço, sem este/esse no início", "specsSummary": "ficha técnica real até 420 caracteres", "restrictions": [], "macroDetail": "60 a 140 caracteres com detalhes físicos reais para macro 100mm", "visualDescription": "80 a 220 caracteres, só características físicas visíveis, sem texto de venda"}';
+
+  let parsed = null;
+  let model = "";
+  if (candidates.length) {
+    for (const m of ["google/gemini-2.5-flash", "google/gemini-2.0-flash-001"]) {
+      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: m, image_urls: candidates, prompt: visionPrompt, temperature: 0.2, max_tokens: 1100 }, 50000);
+      const txt = r.ok ? extractTextOutput(r.data) : "";
+      const mm = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+      if (!mm) continue;
+      try { parsed = JSON.parse(mm[0]); model = m; break; } catch (_) {}
+    }
+  }
+
+  const scrub = (v, max) => cutAtBoundary(sanitizeTrademarks(String(v || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ""), "pt").text, max);
+  const specsSummary = scrub(parsed?.specsSummary || props, 480);
+  const restrictions = (Array.isArray(parsed?.restrictions) ? parsed.restrictions : []).map((x) => scrub(x, 80)).filter((x) => x.length > 2).slice(0, 6);
+  const claimSpecs = `${specsSummary} ${restrictions.join(" ")}`;
+  const productName = cutAtBoundary(stripDemonstratives(scrub(parsed?.productName || title, 60)), 52);
+  let macroDetail = cutAtBoundary(sanitizeCopyClaims(scrub(parsed?.macroDetail, 160), { specs: claimSpecs }), 140);
+  let visualDescription = cutAtBoundary(sanitizeCopyClaims(scrub(parsed?.visualDescription || description, 240), { specs: claimSpecs }), 220);
+  if (looksEnglish(macroDetail) || macroDetail.length < 8) macroDetail = "";
+  if (looksEnglish(visualDescription) || visualDescription.length < 12) visualDescription = "";
+
+  const bestIdx = Math.min(Math.max(0, Math.floor(Number(parsed?.bestIndex) || 0)), Math.max(0, candidates.length - 1));
+  const order = [bestIdx, ...candidates.map((_, i) => i).filter((i) => i !== bestIdx)].slice(0, 3);
+  let imageUrl = "";
+  let imageDataUrl = "";
+  const referer = new URL(page.finalUrl).origin + "/";
+  for (const i of order) {
+    imageDataUrl = await downloadImageAsDataUrl(candidates[i], referer);
+    if (imageDataUrl) { imageUrl = candidates[i]; break; }
+  }
+  if (!imageDataUrl) {
+    return { ok: true, blocked: true, message: "Achei o produto, mas o servidor da loja não liberou o download das fotos. Use o upload de Foto + Prints logo abaixo." };
+  }
+  return { ok: true, blocked: false, finalUrl: page.finalUrl, pageTitle: title, productName, specsSummary, restrictions, macroDetail, visualDescription, images: candidates, imageUrl, imageDataUrl, model: model || "sem-visao" };
 }
 
 async function analyzeProductScreenshots(body, falKey) {
@@ -3129,6 +3335,12 @@ export async function onRequestPost(context) {
         engine: `fal-ai/any-llm/vision:${out.model}`,
         charged: 0,
       });
+    }
+
+    if (action === "fetch_product_link") {
+      const out = await fetchProductLink(body, falKey);
+      if (out.ok === false) return jsonResponse({ error: out.error, code: "LINK_INVALID" }, out.status || 400);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
 
     if (action === "generate_seo") {

@@ -1204,6 +1204,16 @@
             </div>
           </div>
 
+          <!-- V53: IMPORTAÇÃO POR LINK (opção principal • 1 clique) -->
+          <div class="nx-link-box" id="nxLinkBox">
+            <label for="nxLinkInput" style="margin:0;">🔗 Cole o Link do Produto (TikTok Shop / Loja) <span class="nx-shots-opt">(Opção principal • 1 clique)</span></label>
+            <div class="nx-link-row">
+              <input type="url" id="nxLinkInput" placeholder="https://vt.tiktok.com/... ou link da loja" autocomplete="off" />
+              <button type="button" class="btn-rand" id="btnNxLinkImport">🔗 Puxar Produto e Fotos do Link</button>
+            </div>
+            <div id="nxLinkStatus" class="nx-shots-status"></div>
+          </div>
+
           <div class="row-top">
             <div class="upload-col">
               <label class="upload-area" for="productImg">
@@ -1312,6 +1322,10 @@
                 .nx-shots-thumbs .nx-shot img { width:100%; height:100%; object-fit:cover; display:block; }
                 .nx-shots-thumbs .nx-shot button { position:absolute; top:2px; right:2px; width:18px; height:18px; border-radius:50%; border:0; background:rgba(15,23,42,0.85); color:#fca5a5; font-size:11px; line-height:18px; padding:0; cursor:pointer; }
                 .nx-shots-status { margin-top:7px; font-size:11.5px; font-weight:700; color:#94a3b8; }
+                .nx-link-box { margin:0 0 12px; padding:11px 12px; background:linear-gradient(135deg, rgba(99,102,241,0.16), rgba(34,197,94,0.10)); border:1px solid rgba(129,140,248,0.5); border-radius:12px; display:flex; flex-direction:column; gap:7px; }
+                .nx-link-row { display:flex; gap:8px; flex-wrap:wrap; }
+                .nx-link-row input { flex:1 1 260px; min-width:0; box-sizing:border-box; font-size:12.5px; background:#0b1220; color:#e2e8f0; border:1px solid rgba(148,163,184,0.35); border-radius:9px; padding:9px 11px; }
+                .nx-link-row .btn-rand { flex:0 0 auto; }
                 .nx-seo-panel { margin-top:9px; background:rgba(15,23,42,0.6); border:1px solid rgba(99,102,241,0.35); border-radius:10px; padding:9px 10px; }
                 .nx-seo-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; color:#e2e8f0; margin-bottom:6px; }
                 .nx-seo-head .btn-mini { font-size:10.5px; padding:5px 8px; margin-left:4px; }
@@ -15018,6 +15032,80 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const ok = await copyText(all);
     seoStatusMsg(ok ? "SEO copiado!" : "Não foi possível copiar automaticamente — copie manualmente.", ok ? "#86efac" : "#fca5a5");
   });
+
+  // ---------------------------------------------------------------------
+  // IMPORTAÇÃO POR LINK: produto + melhor foto → campos, narração, SEO e Kit 6 Ângulos automáticos
+  // ---------------------------------------------------------------------
+  const linkInput = $("nxLinkInput"), btnLink = $("btnNxLinkImport"), linkStatus = $("nxLinkStatus");
+  let linkBusy = false;
+  function linkMsg(msg, color) { if (linkStatus) { linkStatus.textContent = msg || ""; linkStatus.style.color = color || "#94a3b8"; } }
+  function dataUrlToFile(dataUrl, name) {
+    const comma = dataUrl.indexOf(",");
+    const mime = (dataUrl.slice(0, comma).match(/:(.*?);/) || [])[1] || "image/jpeg";
+    const bin = atob(dataUrl.slice(comma + 1));
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new File([arr], name, { type: mime });
+  }
+  async function waitUntil(cond, ms, step) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) { if (cond()) return true; await new Promise((r) => setTimeout(r, step || 400)); }
+    return cond();
+  }
+  async function importFromLink() {
+    if (linkBusy) return;
+    const url = (linkInput && linkInput.value || "").trim();
+    if (!url) { linkMsg("Cole o link do produto para importar.", "#fbbf24"); return; }
+    linkBusy = true;
+    if (btnLink) btnLink.disabled = true;
+    linkMsg("Abrindo o link, lendo título, descrição, especificações e fotos...", "#fde047");
+    try {
+      const data = await postAnalyze({ task: "fetch_product_link", action: "fetch_product_link", url });
+      if (data.blocked) {
+        linkMsg(`⚠️ ${data.message || "Não consegui ler esse link."} Use o upload de Foto + Prints logo abaixo.`, "#fbbf24");
+        $("productImg")?.closest("label")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      linkMsg("Produto encontrado — carregando a melhor foto (fundo mais limpo e ângulo mais nítido)...", "#fde047");
+      const fi = $("productImg");
+      const gen3 = $("btnGen3Angles");
+      const dt = new DataTransfer();
+      dt.items.add(dataUrlToFile(data.imageDataUrl, "produto-link.jpg"));
+      fi.files = dt.files;
+      fi.dispatchEvent(new Event("change", { bubbles: true }));
+      await waitUntil(() => gen3 && !gen3.disabled, 30000);
+
+      const nameEl = $("inlineProductName"), descEl = $("productDetailHint"), macroEl = $("macroTarget");
+      const name = strip(data.productName || "");
+      if (name && nameEl) setVal(nameEl, name, false);
+      if (data.visualDescription && descEl) setVal(descEl, data.visualDescription, false);
+      if (data.macroDetail && macroEl) setVal(macroEl, data.macroDetail, false);
+      window.NX_PRODUCT_SPECS = { specsSummary: String(data.specsSummary || ""), restrictions: Array.isArray(data.restrictions) ? data.restrictions : [] };
+      if (specsEl) {
+        const parts = [];
+        if (window.NX_PRODUCT_SPECS.specsSummary) parts.push(`<strong>Ficha técnica:</strong> ${escapeHtml(window.NX_PRODUCT_SPECS.specsSummary)}`);
+        if (window.NX_PRODUCT_SPECS.restrictions.length) parts.push(`<strong>⚠️ Restrições (a narração nunca promete o contrário):</strong> ${escapeHtml(window.NX_PRODUCT_SPECS.restrictions.join("; "))}`);
+        specsEl.innerHTML = parts.join("<br/>");
+        specsEl.style.display = parts.length ? "block" : "none";
+      }
+      ensureFields("link");
+      try { if (typeof window.__NEXORA_APPLY_NICHE__ === "function") window.__NEXORA_APPLY_NICHE__(); } catch {}
+
+      const chk = $("enableVideoVoiceover");
+      if (chk) chk.checked = true;
+      setTimeout(() => { try { window.NX_GENERATE_NARRATION && window.NX_GENERATE_NARRATION(); } catch (e) { log(e); } }, 300);
+      setTimeout(() => { try { window.NX_GENERATE_SEO && window.NX_GENERATE_SEO(); } catch (e) { log(e); } }, 900);
+      linkMsg(`Importado: ${name || "produto"} — gerando narração, SEO e o Kit 6 Ângulos 3D automaticamente...`, "#86efac");
+      if (gen3 && !gen3.disabled) setTimeout(() => { try { gen3.click(); } catch (e) { log(e); } }, 1200);
+    } catch (err) {
+      linkMsg(`Não consegui importar o link (${(err && err.message) || "erro"}). Use o upload de Foto + Prints logo abaixo.`, "#fca5a5");
+    } finally {
+      linkBusy = false;
+      if (btnLink) btnLink.disabled = false;
+    }
+  }
+  btnLink?.addEventListener("click", importFromLink);
+  linkInput?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); importFromLink(); } });
 
   inputEl?.addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
   btnAnalyze?.addEventListener("click", () => { clearTimeout(analyzeTimer); analyze(); });

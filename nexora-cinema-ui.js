@@ -1324,9 +1324,7 @@
             <select id="nxSelectTrilhaManual" style="display:none;"></select>
             <div class="nx-audio-bar">
               <select id="nxSelectFonteTrilha" style="flex:1;min-height:36px;padding:6px 10px;font-size:11.5px;">
-                <option value="instant" selected>💿 Trilha Local Grátis (tracks/trap-pesado.mp3 • R$ 0,00 • Padrão)</option>
-                <option value="lyria2">🏆 Trilha Exclusiva IA (Google Lyria 2 • Pago)</option>
-                <option value="fast">⚡ Trilha IA Rápida (Stable Audio • ~12s)</option>
+                <option value="instant" selected>💿 Trilha Local Grátis (pasta tracks/ • escolhida pelo nicho • R$ 0,00)</option>
                 <option value="mute">🔇 Sem Música (Somente Voz / Efeitos)</option>
               </select>
             </div>
@@ -1388,7 +1386,28 @@
     }
   }
 
+  // V53: gênero obrigatório da voz = gênero da pessoa/mãos na cena final (beleza/perfumes → feminino; relógios/tech → masculino)
+  const NICHE_VOICE_FIXED = { beleza: "female", perfumes: "female", relogios: "male", eletronicos: "male" };
+  function enforceVoiceCoherence() {
+    const fixed = NICHE_VOICE_FIXED[state.ultimaCategoria];
+    const gSel = document.getElementById("inlineVoiceGender");
+    if (!fixed || !gSel || gSel.value === fixed) return false;
+    gSel.value = fixed;
+    gSel.dispatchEvent(new Event("change", { bubbles: true }));
+    setTimeout(() => {
+      const vSel = document.getElementById("inlineVoiceStyle");
+      const p = NICHE_PROFILES[state.ultimaCategoria];
+      if (vSel && p && p.voiceGender === fixed && p.voiceStyleId && Array.from(vSel.options).some((o) => o.value === p.voiceStyleId)) vSel.value = p.voiceStyleId;
+    }, 60);
+    return true;
+  }
+  window.NEXORA_ENFORCE_VOICE = enforceVoiceCoherence;
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("#btnBuild, #btnBuildMirror, #btnDockBuild")) enforceVoiceCoherence();
+  }, true);
+
   function applySuggestedVoiceForNiche(profile) {
+    enforceVoiceCoherence();
     if (state.userTouchedVoice || !profile) return;
     const gSel = document.getElementById("inlineVoiceGender");
     const vSel = document.getElementById("inlineVoiceStyle");
@@ -1687,7 +1706,7 @@
 
     selFonte?.addEventListener("change", () => {
       stopAnyTrackPreview();
-      state.fonteTrilha = selFonte.value;
+      state.fonteTrilha = selFonte.value === "mute" ? "mute" : "instant";
       syncLegacyMusicEngine();
       if (legacyMusicSel) {
         if (state.fonteTrilha === "mute") legacyMusicSel.value = "mute";
@@ -1794,6 +1813,22 @@
     });
   }
 
+  // V53: candidatos locais por nicho (padrão de nomes do banco: tracks/<id-da-trilha>-01..03.mp3), preferindo as ainda não usadas
+  function localTrackCandidates(id, trk) {
+    const slug = String(id || "").replace(/_/g, "-");
+    const niche = [
+      trk && trk.arquivoPreviewMp3,
+      ...(trk && Array.isArray(trk.arquivosMp3) ? trk.arquivosMp3 : []),
+      `tracks/${slug}-01.mp3`, `tracks/${slug}-02.mp3`, `tracks/${slug}-03.mp3`
+    ].filter(Boolean);
+    const uniq = [...new Set(niche)];
+    const used = getUsedList(STORAGE_USED_TRACKS);
+    const fresh = uniq.filter((p) => !used.includes(p));
+    const rest = uniq.filter((p) => used.includes(p));
+    const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
+    return [...shuffle(fresh), ...shuffle(rest), "tracks/trap-pesado.mp3"];
+  }
+
   function installFetchBridge() {
     const origFetch = window.fetch.bind(window);
     window.fetch = async function (input, init) {
@@ -1807,6 +1842,7 @@
           if (act === "submit_clip" || act === "generate_video" || act === "video" || act === "clip") {
             const prod = getProductInfoFromDOM();
             parsed.usePromptDatabase = true;
+            parsed.personaGender = document.getElementById("inlineVoiceGender")?.value || "";
             parsed.engine = document.getElementById("videoEngine")?.value || "h3_max";
             parsed.nomeProduto = parsed.nomeProduto || prod.nome || "premium commercial product";
             parsed.detalhesProduto = parsed.detalhesProduto || prod.detalhes;
@@ -1825,34 +1861,32 @@
             let effectiveMusicMode = state.fonteTrilha === "instant" ? "instant" : "lyria2";
             const activeTrkId = getActiveTrilhaPreferida();
 
-            if (effectiveMusicMode === "instant" && !parsed.__isMusicPreviewDirect) {
-              const candMp3 = state.trilhas.find((t) => t.id === activeTrkId)?.arquivoPreviewMp3 || "";
-              const localCandidates = [candMp3, "tracks/trap-pesado.mp3"].filter(Boolean);
-              let mp3OkUrl = "";
-              let usedRelPath = "tracks/trap-pesado.mp3";
+            if (!parsed.__isMusicPreviewDirect) {
+              // V53: SOMENTE trilhas MP3 locais da pasta tracks/ (custo zero), escolhidas automaticamente pelo nicho — nunca gera música por IA
+              const trkObj = state.trilhas.find((t) => t.id === activeTrkId);
+              const localCandidates = localTrackCandidates(activeTrkId, trkObj);
               for (const relPath of localCandidates) {
                 try {
                   const testRes = await origFetch(`./${relPath.replace(/^\/+/, "")}`);
                   const ct = String(testRes.headers.get("content-type") || "").toLowerCase();
                   if (testRes.ok && !ct.includes("text/html")) {
-                    mp3OkUrl = URL.createObjectURL(await testRes.blob());
-                    usedRelPath = relPath;
-                    break;
+                    const mp3OkUrl = URL.createObjectURL(await testRes.blob());
+                    pushUsedItem(STORAGE_USED_TRACKS, relPath);
+                    return new Response(JSON.stringify({
+                      status: "COMPLETED",
+                      engine: `Trilha Local Grátis (${relPath} • R$ 0,00)`,
+                      audioUrl: mp3OkUrl,
+                      audio_url: mp3OkUrl,
+                      url: mp3OkUrl,
+                      charged: 0
+                    }), { status: 200, headers: { "Content-Type": "application/json" } });
                   }
                 } catch {}
               }
-              if (mp3OkUrl) {
-                pushUsedItem(STORAGE_USED_TRACKS, usedRelPath);
-                return new Response(JSON.stringify({
-                  status: "COMPLETED",
-                  engine: `Trilha Local Grátis (${usedRelPath} • R$ 0,00)`,
-                  audioUrl: mp3OkUrl,
-                  audio_url: mp3OkUrl,
-                  url: mp3OkUrl,
-                  charged: 0
-                }), { status: 200, headers: { "Content-Type": "application/json" } });
-              }
-              effectiveMusicMode = "lyria2";
+              return new Response(JSON.stringify({
+                error: "Nenhuma trilha MP3 encontrada na pasta tracks/ — adicione os arquivos (ex.: tracks/hollywood-phonk-01.mp3). Nenhuma música por IA foi gerada.",
+                status: "FAILED"
+              }), { status: 404, headers: { "Content-Type": "application/json" } });
             }
 
             const customTrkPrompts = {

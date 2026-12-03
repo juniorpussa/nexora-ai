@@ -24828,3 +24828,40 @@ export function sortearAnguloCopy(excluirIds = []) {
   const src = pool.length ? pool : ANGULOS_COPY_PTBR;
   return src[Math.floor(Math.random() * src.length)];
 }
+
+/**
+ * ============================================================================
+ * V53 — COERÊNCIA RIGOROSA: PRODUTO + CENÁRIO + PERSONAGEM + VOZ (zero contradição)
+ * fixedGender: gênero obrigatório (a voz TTS segue a mesma pessoa/mãos da cena final); null = segue a voz escolhida.
+ * ============================================================================
+ */
+export const NICHE_COHERENCE = {
+  casa: { fixedGender: null, setting: "a bright modern kitchen with a clean counter", wardrobe: { female: "a casual cotton home top", male: "a casual cotton home t-shirt" } },
+  beleza: { fixedGender: "female", setting: "a softly lit vanity or spa bathroom", wardrobe: { female: "a white spa robe sleeve", male: "a white spa robe sleeve" } },
+  perfumaria: { fixedGender: "female", setting: "an illuminated marble vanity", wardrobe: { female: "a silk blouse sleeve", male: "a silk blouse sleeve" } },
+  moda: { fixedGender: null, setting: "a bright fitting room or boutique atelier", wardrobe: { female: "a chic casual knit sleeve", male: "a casual cotton sleeve" } },
+  relogios: { fixedGender: "male", setting: "an architectural walnut bench in a refined studio", wardrobe: { female: "a crisp shirt cuff", male: "a crisp shirt cuff" } },
+  automotivo: { fixedGender: "male", setting: "a modern car cabin with soft daylight", wardrobe: { female: "a dark casual jacket sleeve", male: "a dark casual jacket sleeve" } },
+  tech: { fixedGender: "male", setting: "a clean tech studio desk", wardrobe: { female: "a dark sweatshirt sleeve", male: "a dark sweatshirt sleeve" } },
+  suplementos: { fixedGender: null, setting: "a bright fitness space or healthy kitchen", wardrobe: { female: "an athletic training sleeve", male: "an athletic training sleeve" } },
+  pet: { fixedGender: null, setting: "a bright family living room", wardrobe: { female: "a cozy casual sweater sleeve", male: "a cozy casual sweater sleeve" } },
+  brinquedos: { fixedGender: null, setting: "a bright family living room", wardrobe: { female: "a cozy casual sweater sleeve", male: "a cozy casual sweater sleeve" } },
+  oculos: { fixedGender: null, setting: "a sunlit boutique street", wardrobe: { female: "a light summer sleeve", male: "a light summer sleeve" } },
+  calcados: { fixedGender: null, setting: "a sunlit urban street", wardrobe: { female: "a casual athletic sleeve", male: "a casual athletic sleeve" } },
+  bolsas_joias: { fixedGender: null, setting: "an upscale boutique counter", wardrobe: { female: "a silk sleeve cuff", male: "a fine tailored sleeve cuff" } },
+  universal: { fixedGender: null, setting: "a bright clean modern interior", wardrobe: { female: "a neutral casual sleeve", male: "a neutral casual sleeve" } },
+};
+
+export function resolvePersonaCoherence(nicheKey, requestedGender) {
+  const c = NICHE_COHERENCE[nicheKey] || NICHE_COHERENCE.universal;
+  const req = String(requestedGender || "").toLowerCase();
+  const gender = c.fixedGender || (req === "male" || req === "female" ? req : "female");
+  const handNoun = gender === "male" ? "a man's hand" : "a woman's hand";
+  const wardrobe = c.wardrobe[gender];
+  return {
+    gender,
+    setting: c.setting,
+    wardrobe,
+    clause: `Persona and setting stay coherent with the product: ${handNoun} wearing ${wardrobe} in ${c.setting}, never a business suit or an out-of-context outfit.`,
+  };
+}
