@@ -2794,7 +2794,84 @@ async function downloadImageAsDataUrl(imgUrl, referer) {
   }
 }
 
-async function fetchProductLink(body, falKey) {
+// Dados do anúncio a partir de HTML (fetch direto / ScraperAPI)
+function extractFromHtml(html, baseUrl) {
+  const ldProducts = collectJsonLdProducts(html);
+  const title = decodeHtmlEntities((metaContents(html, "og:title")[0] || (ldProducts[0] && ldProducts[0].name) || (html.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || "")).trim();
+  const description = (metaContents(html, "og:description")[0] || metaContents(html, "description")[0] || (ldProducts[0] && ldProducts[0].description) || "").toString().trim();
+  const props = ldProducts.flatMap((p) => [].concat(p.additionalProperty || [])).map((x) => x && x.name && x.value ? `${x.name}: ${x.value}` : "").filter(Boolean).join("; ");
+  return { title, description, props, images: collectImageUrls(html, baseUrl) };
+}
+
+// Dados do anúncio a partir do markdown do Jina Reader (título, descrição, ficha técnica e imagens)
+function extractFromMarkdown(md, baseUrl) {
+  const text = String(md || "");
+  const title = ((text.match(/^Title:\s*(.+)$/m) || text.match(/^#\s+(.+)$/m) || [])[1] || "").replace(/\s*[|\-–]\s*TikTok.*$/i, "").trim();
+  const body = text
+    .replace(/^(Title|URL Source|Published Time|Markdown Content|Warning):.*$/gim, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[*_`>#]+/g, " ");
+  const lines = body.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const specs = [];
+  const prose = [];
+  for (const l of lines) {
+    const m = l.match(/^[-•\s]*([^:]{2,40}):\s*(.{1,90})$/);
+    if (m && specs.length < 14) specs.push(`${m[1].trim()}: ${m[2].trim()}`);
+    else if (l.length >= 25) prose.push(l);
+  }
+  return { title, description: prose.join(" ").slice(0, 700), props: specs.join("; "), images: collectImageUrls(text, baseUrl) };
+}
+
+const enoughProductData = (d) => !!(d && d.images.length && (d.title || d.description));
+
+function markdownLooksBlocked(md) {
+  return /captcha|verify to continue|security check|access denied|slide to verify|"code"\s*:\s*100000|verification required/i.test(String(md || "").slice(0, 4000));
+}
+
+async function fetchViaJina(url) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 28000);
+    try {
+      const r = await fetch(`https://r.jina.ai/${url}`, {
+        signal: ctrl.signal,
+        headers: { Accept: "text/markdown", "X-Return-Format": "markdown", "X-With-Images-Summary": "true", "X-Locale": "pt-BR" },
+      });
+      if (!r.ok) return null;
+      const md = (await r.text()).slice(0, 400000);
+      if (md.length < 80 || markdownLooksBlocked(md)) return null;
+      return extractFromMarkdown(md, url);
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (_) {
+    return null;
+  }
+}
+
+async function fetchViaScraperApi(url, apiKey) {
+  if (!apiKey) return null;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 45000);
+    try {
+      const r = await fetch(`https://api.scraperapi.com?api_key=${encodeURIComponent(apiKey)}&url=${encodeURIComponent(url)}&render=true&country_code=br`, { signal: ctrl.signal });
+      if (!r.ok) return null;
+      const html = (await r.text()).slice(0, 2_000_000);
+      const d = extractFromHtml(html, url);
+      if (looksBlockedPage(r.status, html) && !enoughProductData(d)) return null;
+      return d;
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (_) {
+    return null;
+  }
+}
+
+async function fetchProductLink(body, falKey, env = {}) {
   const raw = String(body.url || body.link || "").trim();
   let startUrl;
   try {
@@ -2802,25 +2879,39 @@ async function fetchProductLink(body, falKey) {
   } catch (_) {
     return { ok: false, status: 400, error: "Cole um link válido do produto (https://...)." };
   }
-  let page;
-  try {
-    page = await fetchFollowing(startUrl);
-  } catch (err) {
-    return { ok: true, blocked: true, message: "Não consegui abrir esse link pelo servidor. Use o upload de Foto + Prints logo abaixo." };
-  }
-  const html = new TextDecoder("utf-8", { fatal: false }).decode(page.bytes);
-  const ldProducts = collectJsonLdProducts(html);
-  const title = decodeHtmlEntities((metaContents(html, "og:title")[0] || (ldProducts[0] && ldProducts[0].name) || (html.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || "")).trim();
-  const description = (metaContents(html, "og:description")[0] || metaContents(html, "description")[0] || (ldProducts[0] && ldProducts[0].description) || "").toString().trim();
-  const props = ldProducts.flatMap((p) => [].concat(p.additionalProperty || [])).map((x) => x && x.name && x.value ? `${x.name}: ${x.value}` : "").filter(Boolean).join("; ");
-  const images = collectImageUrls(html, page.finalUrl);
+  if (isPrivateHost(new URL(startUrl).hostname)) return { ok: false, status: 400, error: "Cole um link válido do produto (https://...)." };
 
-  if (looksBlockedPage(page.status, html) && (!title || !images.length)) {
-    return { ok: true, blocked: true, message: "O TikTok bloqueou a leitura automática desse link (verificação anti-robô). Use o upload de Foto + Prints logo abaixo — funciona igual." };
+  // 1) fetch direto seguindo redirecionamentos (resolve vt.tiktok.com até a URL final do produto)
+  let finalUrl = startUrl;
+  let data = null;
+  let source = "direto";
+  try {
+    const page = await fetchFollowing(startUrl);
+    finalUrl = page.finalUrl;
+    const html = new TextDecoder("utf-8", { fatal: false }).decode(page.bytes);
+    data = extractFromHtml(html, finalUrl);
+    if (html.length < 500 || (looksBlockedPage(page.status, html) && !enoughProductData(data)) || !enoughProductData(data)) data = null;
+  } catch (_) {
+    data = null;
   }
-  if (!images.length && !title) {
-    return { ok: true, blocked: true, message: "Não encontrei dados do produto nessa página. Use o upload de Foto + Prints logo abaixo." };
+
+  // 2) Jina Reader (gratuito) quando houver bloqueio anti-robô, captcha ou HTML vazio
+  if (!data && !isPrivateHost(new URL(finalUrl).hostname)) {
+    const j = await fetchViaJina(finalUrl);
+    if (enoughProductData(j)) { data = j; source = "jina"; }
   }
+
+  // 3) ScraperAPI (opcional: env.SCRAPER_API_KEY no Cloudflare Pages) quando o Jina não trouxe dados suficientes
+  if (!data && env && env.SCRAPER_API_KEY) {
+    const sc = await fetchViaScraperApi(finalUrl, String(env.SCRAPER_API_KEY));
+    if (enoughProductData(sc)) { data = sc; source = "scraperapi"; }
+  }
+
+  if (!data) {
+    return { ok: true, blocked: true, message: "O TikTok bloqueou a leitura automática desse link (verificação anti-robô) e as alternativas gratuitas não trouxeram dados. Use o upload de Foto + Prints logo abaixo — funciona igual." };
+  }
+  const { title, description, props, images } = data;
+  const page = { finalUrl };
 
   // Gemini Vision: escolhe a melhor foto (fundo mais limpo, ângulo mais nítido) e extrai os campos
   const hint = stripDemonstratives(sanitizeTrademarks(title.slice(0, 140), "pt").text);
@@ -2866,7 +2957,7 @@ async function fetchProductLink(body, falKey) {
   if (!imageDataUrl) {
     return { ok: true, blocked: true, message: "Achei o produto, mas o servidor da loja não liberou o download das fotos. Use o upload de Foto + Prints logo abaixo." };
   }
-  return { ok: true, blocked: false, finalUrl: page.finalUrl, pageTitle: title, productName, specsSummary, restrictions, macroDetail, visualDescription, images: candidates, imageUrl, imageDataUrl, model: model || "sem-visao" };
+  return { ok: true, blocked: false, finalUrl: page.finalUrl, pageTitle: title, productName, specsSummary, restrictions, macroDetail, visualDescription, images: candidates, imageUrl, imageDataUrl, model: model || "sem-visao", source };
 }
 
 async function analyzeProductScreenshots(body, falKey) {
@@ -3338,7 +3429,7 @@ export async function onRequestPost(context) {
     }
 
     if (action === "fetch_product_link") {
-      const out = await fetchProductLink(body, falKey);
+      const out = await fetchProductLink(body, falKey, env);
       if (out.ok === false) return jsonResponse({ error: out.error, code: "LINK_INVALID" }, out.status || 400);
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
