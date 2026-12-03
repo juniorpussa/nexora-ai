@@ -2786,12 +2786,26 @@ function bytesToDataUrl(bytes, mime) {
   return `data:${mime};base64,${btoa(bin)}`;
 }
 
-async function downloadImageAsDataUrl(imgUrl, referer) {
+// Detecta o formato real pelos primeiros bytes (CDNs às vezes devolvem application/octet-stream)
+function sniffImageMime(b) {
+  if (b.length > 12) {
+    if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+    if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+    if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+    if (b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70 && b[8] === 0x61 && b[9] === 0x76 && b[10] === 0x69) return "image/avif";
+  }
+  return "";
+}
+
+async function downloadImageAsDataUrl(imgUrl, referer, { allowAvif = false } = {}) {
   try {
     const r = await fetchFollowing(imgUrl, { accept: "image/avif,image/webp,image/*,*/*;q=0.8", maxBytes: 6_000_000, referer, timeoutMs: 20000 });
-    const ct = r.contentType.split(";")[0].trim().toLowerCase();
-    if (r.status !== 200 || !/^image\/(jpeg|png|webp)$/.test(ct) || r.bytes.length < 4000 || r.bytes.length >= 6_000_000) return "";
-    return bytesToDataUrl(r.bytes, ct);
+    const declared = r.contentType.split(";")[0].trim().toLowerCase();
+    const sniffed = sniffImageMime(r.bytes);
+    const mime = sniffed || declared;
+    const okType = /^image\/(jpeg|png|webp)$/.test(mime) || (allowAvif && mime === "image/avif");
+    if (r.status !== 200 || !okType || r.bytes.length < 4000 || r.bytes.length >= 6_000_000) return "";
+    return bytesToDataUrl(r.bytes, mime);
   } catch (_) {
     return "";
   }
@@ -3054,7 +3068,7 @@ async function fetchProductLink(body, falKey, env = {}) {
 }
 
 // CDNs de imagem aceitas pelo proxy anti-CORS (TikTok e principais lojas) — evita virar proxy aberto
-const PROXY_IMAGE_HOSTS_RX = /(^|\.)(tiktokcdn(-us|-eu)?\.com|tiktokv\.(com|us)|ibyteimg\.com|byteimg\.com|ibytedtos\.com|byteoversea\.com|muscdn\.com|ttwstatic\.com|susercontent\.com|mlstatic\.com|media-amazon\.com|ssl-images-amazon\.com|alicdn\.com|aliexpress-media\.com|magazineluiza\.com\.br|shopee\.com\.br)$/i;
+const PROXY_IMAGE_HOSTS_RX = /(^|\.)(tiktokcdn(-us|-eu)?\.com|tiktokv\.(com|us)|ibytedtos\.com|byteoversea\.com|ttwstatic\.com|muscdn\.com|byteimg\.com|ibyteimg\.com|shopee\.(com|com\.br|com\.mx|sg|co\.id|ph|vn|co\.th|tw)|shopeemobile\.com|susercontent\.com|mlstatic\.com|mercadolibre\.com(\.[a-z]{2})?|mercadolivre\.com\.br|media-amazon\.com|ssl-images-amazon\.com|alicdn\.com|aliexpress\.(com|us)|aliexpress-media\.com|magazineluiza\.com\.br)$/i;
 
 async function proxyImage(body) {
   let u;
@@ -3067,7 +3081,7 @@ async function proxyImage(body) {
     return { ok: false, status: 403, error: "Domínio de imagem não permitido pelo proxy." };
   }
   const referer = isTikTokHost(u.hostname) || /(tiktok|byte|muscdn|ttw)/i.test(u.hostname) ? "https://www.tiktok.com/" : `${u.origin}/`;
-  const dataUrl = await downloadImageAsDataUrl(u.toString(), referer);
+  const dataUrl = await downloadImageAsDataUrl(u.toString(), referer, { allowAvif: true });
   if (!dataUrl) return { ok: false, status: 502, error: "Não consegui baixar essa imagem (a loja bloqueou ou o formato não é suportado)." };
   return { ok: true, dataUrl };
 }

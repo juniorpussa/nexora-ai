@@ -1917,16 +1917,20 @@
       return new File([arr], name, { type: mime });
     }
     // fetch direto; se o CDN bloquear (CORS/hotlink), cai automaticamente no proxy do Worker
-    async function imageUrlToFile(url, name) {
+    async function proxyToFile(url, name) {
+      const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "proxy_image", task: "proxy_image", url }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.dataUrl) throw new Error(data.error || `proxy HTTP ${res.status}`);
+      return dataUrlToFile(data.dataUrl, name);
+    }
+    async function imageUrlToFile(url, name, inlineDataUrl) {
+      if (inlineDataUrl && /^data:image\//.test(inlineDataUrl)) { try { return dataUrlToFile(inlineDataUrl, name); } catch {} }
       try {
         const r = await fetch(url, { mode: "cors", referrerPolicy: "no-referrer" });
         const blob = r.ok ? await r.blob() : null;
         if (blob && /^image\//.test(blob.type) && blob.size > 4000) return new File([blob], name, { type: blob.type });
       } catch {}
-      const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "proxy_image", task: "proxy_image", url }) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.dataUrl) throw new Error(data.error || `proxy HTTP ${res.status}`);
-      return dataUrlToFile(data.dataUrl, name);
+      return proxyToFile(url, name);
     }
     function injectFile(inputId, file) {
       const inp = $(inputId);
@@ -1936,7 +1940,7 @@
       inp.files = dt.files;
       inp.dispatchEvent(new Event("change", { bubbles: true }));
     }
-    function renderGallery(urls) {
+    function renderGallery(urls, inlineData) {
       const box = $("nxCaptureGallery");
       if (!box) return;
       box.innerHTML = "";
@@ -1947,11 +1951,13 @@
         img.alt = `Foto ${idx + 1}`;
         img.referrerPolicy = "no-referrer";
         img.loading = "lazy";
-        img.src = url;
-        img.onerror = async () => { // hotlink bloqueado: miniatura via proxy
+        const inline = inlineData && inlineData[idx] ? inlineData[idx] : "";
+        img.onerror = async () => { // carregamento direto falhou (hotlink/assinatura): baixa pelo proxy_image do Worker
           img.onerror = null;
-          try { const f = await imageUrlToFile(url, `thumb-${idx}.jpg`); img.src = URL.createObjectURL(f); } catch {}
+          try { const f = await proxyToFile(url, `thumb-${idx}.jpg`); img.src = URL.createObjectURL(f); }
+          catch { img.alt = "Prévia indisponível — use os botões abaixo"; img.style.opacity = ".45"; }
         };
+        img.src = inline || url;
         const mk = (label, inputId, okMsg) => {
           const b = document.createElement("button");
           b.type = "button";
@@ -1960,7 +1966,7 @@
             b.disabled = true;
             capStatus("Baixando a foto...", "#fde047");
             try {
-              injectFile(inputId, await imageUrlToFile(url, `captura-${idx + 1}.jpg`));
+              injectFile(inputId, await imageUrlToFile(url, `captura-${idx + 1}.jpg`, inline));
               capStatus(okMsg, "#86efac");
             } catch (e) {
               capStatus(`Não consegui usar essa foto (${(e && e.message) || "erro"}). Tente outra ou envie manualmente.`, "#fca5a5");
@@ -1979,13 +1985,14 @@
       let p;
       try { p = JSON.parse(decodeURIComponent(m[1])); } catch { capStatus("Captura inválida — clique no favorito de novo.", "#fca5a5"); return; }
       try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+      p.x = (Array.isArray(p.x) ? p.x : []).filter((_, k) => /^https:\/\//i.test(String((p.i || [])[k] || "")));
       const urls = (Array.isArray(p.i) ? p.i : []).filter((u) => /^https:\/\//i.test(String(u))).slice(0, 8);
       const name = cleanText(p.t, 60);
       const visual = cleanText(p.d, 220);
       if (name) setField("inlineProductName", name);
       if (visual) setField("productDetailHint", visual);
       window.NX_PRODUCT_SPECS = { specsSummary: cleanText(p.s, 480), restrictions: [] };
-      renderGallery(urls);
+      renderGallery(urls, Array.isArray(p.x) ? p.x.map((v) => (typeof v === "string" && /^data:image\//.test(v) ? v : "")) : []);
       $("nxBmBox")?.scrollIntoView({ behavior: "smooth", block: "center" });
       capStatus(`Capturado: ${name || "produto"} • ${urls.length} foto(s). Escolha "⭐ Foto Principal" e, se quiser, "🔍 + Print (Specs)".`, "#86efac");
       const chk = $("enableVideoVoiceover");
