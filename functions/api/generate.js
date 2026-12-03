@@ -2445,7 +2445,11 @@ function budgetSummary(env) {
 // ============================================================================
 // v48: ROTEIRO DE NARRAÇÃO INÉDITO VIA IA (temperature 0.95 + ângulo de copy sorteado)
 // ============================================================================
-const SCRIPT_LLM_MODELS = ["google/gemini-2.5-flash", "openai/gpt-4.1", "google/gemini-2.0-flash-001"];
+// Modelos LLM/visão suportados (fal-ai/any-llm): principal + fallback automático
+const LLM_PRIMARY_MODEL = "google/gemini-2.5-flash";
+const LLM_FALLBACK_MODEL = "google/gemini-2.5-flash-lite";
+const LLM_MODELS = [LLM_PRIMARY_MODEL, LLM_FALLBACK_MODEL];
+const SCRIPT_LLM_MODELS = LLM_MODELS;
 
 async function falSyncFetch(endpointPath, falKey, bodyObj, timeoutMs = 25000) {
   const ctrl = new AbortController();
@@ -3033,7 +3037,7 @@ async function fetchProductLink(body, falKey, env = {}) {
   let parsed = null;
   let model = "";
   if (candidates.length) {
-    for (const m of ["google/gemini-2.5-flash", "google/gemini-2.0-flash-001"]) {
+    for (const m of LLM_MODELS) {
       const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: m, image_urls: candidates, prompt: visionPrompt, temperature: 0.2, max_tokens: 1100 }, 50000);
       const txt = r.ok ? extractTextOutput(r.data) : "";
       const mm = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
@@ -3103,7 +3107,7 @@ async function analyzeProductScreenshots(body, falKey) {
     '"macroDetail": "texto técnico rico (60 a 140 caracteres) com os melhores detalhes FÍSICOS reais para um macro 100mm: partes, texturas, acabamentos e mecanismos visíveis. Frase completa, sem cortes", ' +
     '"visualDescription": "descrição visual fiel (80 a 220 caracteres) só com características físicas visíveis: formato, cores, materiais e partes. Sem texto de venda, sem marcas, frase completa, sem cortes"}';
 
-  const models = ["google/gemini-2.5-flash", "google/gemini-2.0-flash-001", "openai/gpt-4o-mini"];
+  const models = LLM_MODELS;
   let lastErr = "";
   for (const model of models) {
     const r = await falSyncFetch(
@@ -4075,46 +4079,16 @@ export async function onRequestPost(context) {
           '"visual_description": "SOMENTE características físicas visíveis em português: formato, cores, materiais, partes (ex.: caixa, bisel, mostrador, botões, portas, tampa, alças, solado) em 80 a 200 caracteres (frase completa, sem cortes, sem misturar idiomas), sem texto de venda e sem marcas", ' +
           '"macro_detail": "6 a 18 palavras em português (60 a 140 caracteres, frase completa, sem cortes) com os melhores detalhes FÍSICOS para macro 100mm, coerentes com o tipo do produto. Exemplos: relógio → mostrador com subdiais, parafusos do bisel e coroa; eletrônico/fone → botões, portas e grade do alto-falante; perfume → facetas do vidro e válvula spray; tênis → costura do cabedal e solado; roupa → trama do tecido e costuras; joia → fecho e brilho do metal; pote/suplemento/cosmético → textura do produto, tampa e lacre. Use rótulo APENAS se for embalagem com rótulo impresso."}';
 
-      if (engIdx === 0) {
+      if (engIdx <= 2) {
+        // Gemini 2.5 Flash → fallback Gemini 2.5 Flash Lite (formato image_urls e depois image_url)
         usedEndpoint = "fal-ai/any-llm/vision";
-        upstream = await falFetch(usedEndpoint, falKey, "POST", {
-          model: "google/gemini-2.5-flash",
-          image_urls: [resolvedImageUrl],
-          prompt: visionPrompt,
-          max_tokens: 500,
-        });
-        if (!upstream || !upstream.ok) {
-          upstream = await falFetch(usedEndpoint, falKey, "POST", {
-            model: "google/gemini-2.5-flash",
-            image_url: resolvedImageUrl,
-            prompt: visionPrompt,
-            max_tokens: 500,
-          });
+        for (const model of LLM_MODELS) {
+          upstream = await falFetch(usedEndpoint, falKey, "POST", { model, image_urls: [resolvedImageUrl], prompt: visionPrompt, max_tokens: 500 });
+          if (!upstream || !upstream.ok) {
+            upstream = await falFetch(usedEndpoint, falKey, "POST", { model, image_url: resolvedImageUrl, prompt: visionPrompt, max_tokens: 500 });
+          }
+          if (upstream && upstream.ok) break;
         }
-      } else if (engIdx === 1) {
-        usedEndpoint = "fal-ai/any-llm/vision";
-        upstream = await falFetch(usedEndpoint, falKey, "POST", {
-          model: "openai/gpt-4o-mini",
-          image_urls: [resolvedImageUrl],
-          prompt: visionPrompt,
-          max_tokens: 500,
-        });
-        if (!upstream || !upstream.ok) {
-          upstream = await falFetch(usedEndpoint, falKey, "POST", {
-            model: "openai/gpt-4o-mini",
-            image_url: resolvedImageUrl,
-            prompt: visionPrompt,
-            max_tokens: 500,
-          });
-        }
-      } else if (engIdx === 2) {
-        usedEndpoint = "fal-ai/any-llm/vision";
-        upstream = await falFetch(usedEndpoint, falKey, "POST", {
-          model: "google/gemini-2.0-flash-001",
-          image_urls: [resolvedImageUrl],
-          prompt: visionPrompt,
-          max_tokens: 500,
-        });
       } else {
         usedEndpoint = "fal-ai/florence-2-large/detailed-caption";
         upstream = await falFetch(usedEndpoint, falKey, "POST", {
