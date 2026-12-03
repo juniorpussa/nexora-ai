@@ -1269,6 +1269,43 @@
                   <input type="text" id="productDetailHint" placeholder="Preenchido automaticamente ao enviar a foto..." />
                 </div>
               </div>
+
+              <!-- v51: PRINTS DO ANÚNCIO (opcional) — extração automática de dados -->
+              <div id="nxShotsBox" class="nx-shots-box">
+                <div class="nx-shots-head">
+                  <label for="nxShotsInput" style="margin:0;">📸 Prints do Anúncio <span class="nx-shots-opt">(Opcional — Extração Automática de Dados)</span></label>
+                  <span id="nxShotsCount" class="nx-shots-count">0/3</span>
+                </div>
+                <div class="nx-shots-hint">
+                  Suba de 1 a 3 prints da página do produto (TikTok Shop, Shopee, Mercado Livre — ficha técnica, descrição, o que acompanha). Diferente da foto principal acima. A IA lê os prints, preenche nome, macro e descrição visual e já gera uma narração nova com dados reais.
+                </div>
+                <div class="nx-shots-actions">
+                  <input type="file" id="nxShotsInput" accept="image/*" multiple />
+                  <button type="button" class="btn-rand" id="btnNxShotsAnalyze" disabled>🔍 Extrair dados dos prints</button>
+                  <button type="button" class="btn-rand" id="btnNxShotsClear" disabled>🗑️ Limpar prints</button>
+                </div>
+                <div id="nxShotsThumbs" class="nx-shots-thumbs"></div>
+                <div id="nxShotsStatus" class="nx-shots-status"></div>
+                <div id="nxShotsSpecs" class="nx-shots-specs" style="display:none;"></div>
+              </div>
+              <style>
+                .nx-shots-box { margin-top: 10px; background: rgba(11,17,30,0.92); border: 1px dashed rgba(56,189,248,0.45); border-radius: 12px; padding: 11px 13px; }
+                .nx-shots-head { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12.5px; font-weight:800; color:#e0f2fe; }
+                .nx-shots-opt { font-weight:700; color:#7dd3fc; font-size:11px; }
+                .nx-shots-count { font-size:11px; font-weight:800; color:#94a3b8; }
+                .nx-shots-hint { margin:5px 0 8px; font-size:11px; color:#94a3b8; line-height:1.45; }
+                .nx-shots-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+                .nx-shots-actions input[type=file] { flex:1; min-width:180px; font-size:11.5px; color:#cbd5e1; }
+                .nx-shots-thumbs { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+                .nx-shots-thumbs .nx-shot { position:relative; width:74px; height:96px; border-radius:8px; overflow:hidden; border:1px solid rgba(148,163,184,0.35); background:#0b1220; }
+                .nx-shots-thumbs .nx-shot img { width:100%; height:100%; object-fit:cover; display:block; }
+                .nx-shots-thumbs .nx-shot button { position:absolute; top:2px; right:2px; width:18px; height:18px; border-radius:50%; border:0; background:rgba(15,23,42,0.85); color:#fca5a5; font-size:11px; line-height:18px; padding:0; cursor:pointer; }
+                .nx-shots-status { margin-top:7px; font-size:11.5px; font-weight:700; color:#94a3b8; }
+                .nx-shots-specs { margin-top:7px; font-size:11px; line-height:1.5; color:#cbd5e1; background:rgba(34,197,94,0.07); border:1px solid rgba(34,197,94,0.25); border-radius:9px; padding:7px 10px; }
+                .nx-btn-loading { position:relative; opacity:0.9; cursor:progress; }
+                .nx-btn-loading::before { content:""; display:inline-block; width:11px; height:11px; margin-right:7px; vertical-align:-1px; border:2px solid rgba(255,255,255,0.35); border-top-color:#fde047; border-radius:50%; animation: nxSpin 0.7s linear infinite; }
+                @keyframes nxSpin { to { transform: rotate(360deg); } }
+              </style>
             </div>
           </div>
 
@@ -7978,9 +8015,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (jsonMatch) {
             try {
               const parsed = JSON.parse(jsonMatch[0]);
-              const pName = String(parsed.product_name || "").trim().slice(0, 52);
-              const pDesc = String(parsed.visual_description || "").trim().slice(0, 160);
-              const pMacro = String(parsed.macro_detail || "").trim().slice(0, 100);
+              const nxCut = (t, m) => (typeof window.nxCutBoundary === "function" ? window.nxCutBoundary(t, m) : String(t || "").trim().slice(0, m));
+              const pName = nxCut(typeof window.nxStripDemonstratives === "function" ? window.nxStripDemonstratives(parsed.product_name) : parsed.product_name, 52);
+              const pDesc = nxCut(parsed.visual_description, 220);
+              const pMacro = nxCut(parsed.macro_detail, 140);
               if (pName || pDesc || pMacro) {
                 // v48: macro/descrição coerentes com o nicho real (nunca "rótulo" em relógio/eletrônico)
                 const nd = typeof window.NX_V48_NICHE_DEFAULTS === "function" ? window.NX_V48_NICHE_DEFAULTS(pName, pDesc) : null;
@@ -13373,8 +13411,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
   const FILLER = new Set(["eletrico", "eletrica", "portatil", "usb", "recarregavel", "original", "premium", "profissional", "novo", "nova", "lancamento", "unissex", "masculino", "masculina", "feminino", "feminina", "importado", "importada", "kit", "oficial", "promocao", "top", "bivolt", "110v", "220v", "com", "sem"]);
   const CONNECTOR = /^(de|da|do|das|dos|e|em|para|pra|a|o)$/i;
+  // v51: remove demonstrativos iniciais (este/esse/aquele…), inclusive repetidos ("esse este relógio" → "relógio")
+  function stripDemonstratives(s) {
+    let out = String(s || "").trim();
+    const rx = /^\s*(?:est[ea]s?|ess[ea]s?|aquel(?:e|a|es|as)|isto|isso|aquilo)\s+/i;
+    for (let i = 0; i < 4 && rx.test(out); i++) out = out.replace(rx, "");
+    return out.trim();
+  }
+  window.nxStripDemonstratives = stripDemonstratives;
   function shortProductName(raw) {
-    const first = String(raw || "").split(/[,;/|•()\u2013\u2014]| - /)[0].replace(/\s+/g, " ").trim();
+    const first = stripDemonstratives(String(raw || "")).split(/[,;/|•()\u2013\u2014]| - /)[0].replace(/\s+/g, " ").trim();
     const words = first.split(" ").filter(Boolean);
     const kept = [];
     let main = 0;
@@ -13432,10 +13478,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const c = [d.script, d.roteiro, d.narration, d.text, d.textOutput, d.output, d.result && d.result.script, d.result && d.result.text];
     return String(c.find((x) => typeof x === "string" && x.trim()) || "").trim();
   };
-  function validateScript(txt, prod) {
+  function validateScript(txt, prod, loose) {
     if (!txt || txt.length < 60 || txt.length > 1000) return false;
     if (/acabamento tech|tecnologia atual/i.test(txt)) return false;
     if (/R\$\s*\d/.test(txt)) return false;
+    if (loose) return true; // 2ª tentativa: aceita roteiro novo da IA sem exigir o nome literal
     // v48: compara com o nome SEM marcas (o backend remove Invicta, Rolex, Apple...)
     const cleanProd = typeof window.nexoraScrubBrands === "function" ? window.nexoraScrubBrands(prod) : prod;
     const toks = norm(shortProductName(cleanProd)).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^(este|esta|esse|essa)$/.test(w));
@@ -13458,36 +13505,48 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const n = currentNiche();
     const f = fieldsText();
     const d = Number(sec) || 10;
-    const hist = scriptHistory();
-    const payload = {
-      action: "generate_script", task: CFG.scriptTask, nicheId: n.v14, nicheKey: n.key, nicheSub: n.sub, nicheLabel: n.label,
-      productName: prod, shortName: shortProductName(prod), visualDescription: f.desc, macroDetail: f.macro,
-      durationSec: d, targetChars: d <= 12 ? 205 : d <= 17 ? 308 : d <= 24 ? 410 : 615,
-      platform: $("selAdPlatformInline")?.value || "tiktok", structure: "gancho > beneficio > prova > cta", language: "pt-BR",
-      temperature: 0.95,
-      variationNonce: `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-      previousScripts: hist.scripts || [],
-      usedCopyAngles: hist.angles || []
+    const specs = window.NX_PRODUCT_SPECS || {};
+    // Sempre um roteiro NOVO: nonce único por tentativa, histórico dos últimos roteiros e nenhuma resposta reaproveitada
+    const buildPayload = () => {
+      const hist = scriptHistory();
+      return {
+        action: "generate_script", task: CFG.scriptTask, nicheId: n.v14, nicheKey: n.key, nicheSub: n.sub, nicheLabel: n.label,
+        productName: prod, shortName: shortProductName(prod), visualDescription: f.desc, macroDetail: f.macro,
+        specsSummary: specs.specsSummary || "", restrictions: specs.restrictions || [],
+        durationSec: d, targetChars: d <= 12 ? 205 : d <= 17 ? 308 : d <= 24 ? 410 : 615,
+        platform: $("selAdPlatformInline")?.value || "tiktok", structure: "gancho > beneficio > prova > cta", language: "pt-BR",
+        temperature: 0.95,
+        variationNonce: `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+        previousScripts: hist.scripts || [],
+        usedCopyAngles: hist.angles || []
+      };
     };
-    try {
-      const work = (async () => {
-        const data = await callApi(payload, 30000);
-        lastScriptAngle = (data && data.anguloCopy && data.anguloCopy.nome) || "";
-        if (data && data.anguloCopy && data.anguloCopy.id) pushScriptHistory(pickScriptText(data), data.anguloCopy.id);
-        let txt = pickScriptText(data);
-        if (!txt && data && data.statusUrl && typeof window.pollFalJob === "function") txt = pickScriptText(await window.pollFalJob(data, null, null));
-        return txt;
-      })();
-      work.catch(() => {});
-      const txt = await Promise.race([work, new Promise((r) => setTimeout(() => r(""), 32000))]);
-      if (!validateScript(txt, prod)) return "";
-      const fixed = window.NEXORA_AUDIO_STUDIO?.fixPtAccents ? window.NEXORA_AUDIO_STUDIO.fixPtAccents(txt) : txt;
-      return typeof expandPtBrUnitsForSpeech === "function" ? expandPtBrUnitsForSpeech(fixed) : fixed;
-    } catch (err) {
-      const st = Number(err && err.status || 0);
-      if ([400, 404, 405, 422, 501].includes(st) || /task|inv[aá]lid|unknown|desconhecid|n[aã]o suportad/i.test(String(err && err.message))) backendScriptOff = true;
-      return "";
+    // v51: até 2 tentativas na IA antes de cair no modelo offline (a 2ª aceita o roteiro mesmo sem o nome literal)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const work = (async () => {
+          const data = await callApi(buildPayload(), 30000);
+          lastScriptAngle = (data && data.anguloCopy && data.anguloCopy.nome) || "";
+          if (data && data.anguloCopy && data.anguloCopy.id) pushScriptHistory(pickScriptText(data), data.anguloCopy.id);
+          let txt = pickScriptText(data);
+          if (!txt && data && data.statusUrl && typeof window.pollFalJob === "function") txt = pickScriptText(await window.pollFalJob(data, null, null));
+          return txt;
+        })();
+        work.catch(() => {});
+        const txt = await Promise.race([work, new Promise((r) => setTimeout(() => r(""), 32000))]);
+        if (!validateScript(txt, prod, attempt > 0)) continue;
+        const fixed = window.NEXORA_AUDIO_STUDIO?.fixPtAccents ? window.NEXORA_AUDIO_STUDIO.fixPtAccents(txt) : txt;
+        return typeof expandPtBrUnitsForSpeech === "function" ? expandPtBrUnitsForSpeech(fixed) : fixed;
+      } catch (err) {
+        const st = Number(err && err.status || 0);
+        if ([400, 404, 405, 422, 501].includes(st) || /task|inv[aá]lid|unknown|desconhecid|n[aã]o suportad/i.test(String(err && err.message))) {
+          if (st === 401 || st === 403) return "";
+          backendScriptOff = true; // só vale até o próximo clique (resetado em onGenerateNarration)
+          return "";
+        }
+      }
     }
+    return "";
   }
 
   // ---------------------------------------------------------------------
@@ -13516,7 +13575,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   }
   function sanitizeField(el, kind) {
     if (!el) return;
-    const max = kind === "macro" ? 100 : 160;
+    const max = kind === "macro" ? 140 : 220;
     const clean = sanitizeVisual(el.value, max, kind);
     if (el.value.trim() && clean !== el.value) el.value = clean;
   }
@@ -13584,8 +13643,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   overrideGlobal("describeProductAuto", (orig) => async function () {
     const r = await orig.apply(this, arguments);
     if (r && typeof r === "object") {
-      if (r.desc) r.desc = sanitizeVisual(r.desc, 160, "desc");
-      if (r.macro) r.macro = sanitizeVisual(r.macro, 100, "macro");
+      if (r.desc) r.desc = sanitizeVisual(r.desc, 220, "desc");
+      if (r.macro) r.macro = sanitizeVisual(r.macro, 140, "macro");
       if (r.name) r.name = String(r.name).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}!?]/gu, "").replace(/[,.;:\s]+$/, "").trim();
     }
     return r;
@@ -13735,14 +13794,22 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   let scriptBusy = false;
   async function onGenerateNarration(btn) {
     const input = $("inlineProductName");
-    const prod = typeof requireProductNameForScript === "function"
+    const rawProd = typeof requireProductNameForScript === "function"
       ? requireProductNameForScript(input, "inlineProdReqBox", "inlineProdErr")
       : (input?.value || "").trim();
-    if (!prod || scriptBusy) return;
+    if (!rawProd || scriptBusy) return;
+    // v51: limpa "este/esse/aquele" do campo ANTES de montar o roteiro (evita "esse este relógio")
+    const prod = stripDemonstratives(rawProd) || rawProd;
+    if (input && prod !== rawProd) input.value = prod;
     scriptBusy = true;
-    const origTxt = btn.textContent;
+    backendScriptOff = false; // sem "cache preso": cada clique tenta a IA de novo
+    const origTxt = btn.dataset.nxOrigLabel || (btn.textContent.startsWith("✅") || btn.textContent.startsWith("⏳") ? "✨ Gerar Narração Persuasiva" : btn.textContent);
+    btn.dataset.nxOrigLabel = origTxt;
     btn.disabled = true;
-    btn.textContent = "⏳ Gerando roteiro do nicho...";
+    btn.setAttribute("aria-busy", "true");
+    btn.classList.add("nx-btn-loading");
+    btn.textContent = "Criando roteiro inédito...";
+    const watchdog = setTimeout(() => { scriptBusy = false; btn.disabled = false; btn.classList.remove("nx-btn-loading"); btn.removeAttribute("aria-busy"); }, 70000);
     try {
       try { savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; } catch {}
       const chk = $("enableVideoVoiceover");
@@ -13760,15 +13827,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
       const n = currentNiche();
       btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s${fromBackend ? ` • IA${lastScriptAngle ? ` • ${lastScriptAngle}` : ""}` : " • offline"})`;
-      setTimeout(() => { btn.textContent = origTxt.startsWith("✅") ? "✨ Gerar Narração Persuasiva" : origTxt; }, 2600);
+      setTimeout(() => { btn.textContent = origTxt; }, 2600);
     } catch (e) {
       log(e);
       btn.textContent = origTxt;
     } finally {
+      clearTimeout(watchdog);
+      btn.classList.remove("nx-btn-loading");
+      btn.removeAttribute("aria-busy");
       btn.disabled = false;
       scriptBusy = false;
     }
   }
+  window.NX_GENERATE_NARRATION = () => { const b = $("btnAutoInlineScript"); if (b) return onGenerateNarration(b); };
 
   // Captura: bloqueia os geradores antigos (v14 sobrescrevia o roteiro 60ms depois)
   window.addEventListener("click", (e) => {
@@ -14032,7 +14103,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   function sanitizeAllProductInputs() {
     const prodInput = document.getElementById("inlineProductName");
     if (prodInput && prodInput.value) {
-      const cleanName = scrub(prodInput.value);
+      // v51: a troca de marca gera "este relógio…" — remove o demonstrativo para não virar "esse este relógio" no roteiro
+      let cleanName = scrub(prodInput.value);
+      if (document.activeElement !== prodInput && typeof window.nxStripDemonstratives === "function") cleanName = window.nxStripDemonstratives(cleanName) || cleanName;
       if (cleanName !== prodInput.value) prodInput.value = cleanName;
     }
 
@@ -14545,6 +14618,268 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   };
 
   log("Patch v48 ativo");
+})();
+</script>
+
+<script id="nexoraShotsV51">
+(function () {
+  if (window.__NEXORA_SHOTS_V51__) return;
+  window.__NEXORA_SHOTS_V51__ = true;
+
+  const $ = (id) => document.getElementById(id);
+  const log = (...a) => { try { console.log("[NX v51]", ...a); } catch {} };
+  const strip = (t) => (typeof window.nxStripDemonstratives === "function" ? window.nxStripDemonstratives(t) : String(t || "").trim());
+
+  // ---------------------------------------------------------------------
+  // Utilitários de texto: corte em fronteira de palavra, detecção de idioma/truncamento
+  // ---------------------------------------------------------------------
+  window.nxCutBoundary = function (text, max) {
+    let s = String(text || "").replace(/\s+/g, " ").trim();
+    if (s.length > max) {
+      s = s.slice(0, max);
+      const cut = Math.max(s.lastIndexOf(","), s.lastIndexOf(";"), s.lastIndexOf("."), s.lastIndexOf(" "));
+      if (cut > max * 0.55) s = s.slice(0, cut);
+    }
+    return s.replace(/\s+(de|da|do|das|dos|e|com|em|para|a|o|ou|um|uma|and|with|of)$/i, "").replace(/^[,;.\s]+|[,;.\s]+$/g, "").trim();
+  };
+  function looksEnglish(text) {
+    const t = String(text || "").toLowerCase();
+    const en = (t.match(/\b(the|with|and|of|shows?|image|this|that|features?|made|has|is|are|for|in a|on a|stainless|steel|black|silver|gold)\b/g) || []).length;
+    const pt = (t.match(/\b(de|da|do|com|e|em|para|um|uma|aço|inox|preto|prata|dourado|tampa|caixa|pulseira|botões?|lente)\b/g) || []).length;
+    return en >= 2 && en > pt;
+  }
+  function incomplete(text) {
+    const t = String(text || "").trim();
+    if (t.length < 8) return true;
+    if (looksEnglish(t)) return true;
+    if (/\s(de|da|do|das|dos|e|com|em|para|a|o|ou|um|uma)$/i.test(t) || /[,;:\-–]$/.test(t)) return true;
+    return false;
+  }
+
+  function setVal(el, v, auto) {
+    if (!el) return;
+    el.value = v;
+    if (auto) el.dataset.nxAuto = "1"; else delete el.dataset.nxAuto;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // ---------------------------------------------------------------------
+  // Garante macro + descrição visual SEMPRE completos e coerentes com o nicho
+  // (ao carregar foto, trocar de produto ou subir os prints)
+  // ---------------------------------------------------------------------
+  function ensureFields(reason) {
+    const nameEl = $("inlineProductName"), descEl = $("productDetailHint"), macroEl = $("macroTarget");
+    if (!nameEl || !descEl || !macroEl) return;
+    const rawName = nameEl.value.trim();
+    const name = strip(rawName);
+    if (name && name !== rawName && document.activeElement !== nameEl) nameEl.value = name;
+    if (!name && !descEl.value.trim()) return;
+    const nd = typeof window.NX_V48_NICHE_DEFAULTS === "function" ? window.NX_V48_NICHE_DEFAULTS(name, descEl.value) : null;
+    if (!nd) return;
+    if (incomplete(descEl.value)) { setVal(descEl, nd.desc, true); log("descrição ←", nd.key, reason); }
+    if (incomplete(macroEl.value) || (nd.noLabel && /r[oó]tulo/i.test(macroEl.value))) { setVal(macroEl, nd.macro, true); log("macro ←", nd.key, reason); }
+  }
+  window.NX_ENSURE_PRODUCT_FIELDS = ensureFields;
+
+  // Foto principal: depois da análise da IA, completa o que ficou vazio/cortado/em inglês
+  (function wrapAnalyze() {
+    const orig = window.autoAnalyzeUploadedProduct;
+    if (typeof orig !== "function" || orig.__nx51) return;
+    const w = async function () {
+      try { return await orig.apply(this, arguments); }
+      finally { setTimeout(() => ensureFields("foto"), 350); }
+    };
+    w.__nx51 = true;
+    window.autoAnalyzeUploadedProduct = w;
+  })();
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.id === "productImg") {
+      clearShots(true);
+      window.NX_PRODUCT_SPECS = null;
+      setTimeout(() => ensureFields("foto-fallback"), 12000);
+    }
+  }, true);
+  // Troca de produto pela biblioteca
+  document.addEventListener("click", (e) => {
+    if (!e.isTrusted || !e.target || !e.target.closest || !e.target.closest(".nx-vault-card, #btnVaultNewProduct")) return;
+    clearShots(true);
+    window.NX_PRODUCT_SPECS = null;
+    setTimeout(() => ensureFields("biblioteca"), 900);
+  }, true);
+  // Nome editado pelo usuário: remove "este/esse/aquele" ao sair do campo e completa campos vazios
+  ["inlineProductName", "labProductName"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("change", () => {
+      const clean = strip(el.value);
+      if (clean && clean !== el.value.trim()) el.value = clean;
+      if (id === "inlineProductName") setTimeout(() => ensureFields("nome"), 400);
+    });
+  });
+  // Campos preenchidos pelo usuário deixam de ser "automáticos"
+  document.addEventListener("input", (e) => {
+    if (e.isTrusted && e.target && e.target.dataset && e.target.dataset.nxAuto) delete e.target.dataset.nxAuto;
+  }, true);
+
+  // ---------------------------------------------------------------------
+  // PRINTS DO ANÚNCIO (1 a 3) → analyze_product_screenshots
+  // ---------------------------------------------------------------------
+  const MAX_SHOTS = 3;
+  const shots = [];
+  let busy = false;
+  let analyzeTimer = null;
+
+  const inputEl = $("nxShotsInput"), btnAnalyze = $("btnNxShotsAnalyze"), btnClear = $("btnNxShotsClear");
+  const thumbsEl = $("nxShotsThumbs"), statusEl = $("nxShotsStatus"), countEl = $("nxShotsCount"), specsEl = $("nxShotsSpecs");
+
+  function status(msg, color) {
+    if (!statusEl) return;
+    statusEl.textContent = msg || "";
+    statusEl.style.color = color || "#94a3b8";
+  }
+  function renderShots() {
+    if (countEl) countEl.textContent = `${shots.length}/${MAX_SHOTS}`;
+    if (btnAnalyze) btnAnalyze.disabled = busy || !shots.length;
+    if (btnClear) btnClear.disabled = busy || !shots.length;
+    if (!thumbsEl) return;
+    thumbsEl.innerHTML = "";
+    shots.forEach((s, i) => {
+      const box = document.createElement("div");
+      box.className = "nx-shot";
+      const img = document.createElement("img");
+      img.src = s.dataUrl;
+      img.alt = `Print ${i + 1}`;
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.textContent = "✕";
+      rm.title = "Remover print";
+      rm.addEventListener("click", () => { if (busy) return; shots.splice(i, 1); renderShots(); });
+      box.append(img, rm);
+      thumbsEl.appendChild(box);
+    });
+  }
+  function clearShots(silent) {
+    shots.length = 0;
+    if (inputEl) inputEl.value = "";
+    if (specsEl) { specsEl.style.display = "none"; specsEl.textContent = ""; }
+    renderShots();
+    if (!silent) status("");
+    else status("");
+  }
+
+  // Reduz para até 1400px (texto das tabelas continua legível) e converte para JPEG
+  function fileToShot(file) {
+    return new Promise((resolve) => {
+      const fr = new FileReader();
+      fr.onerror = () => resolve(null);
+      fr.onload = () => {
+        const im = new Image();
+        im.onload = () => {
+          try {
+            const sc = Math.min(1, 1400 / im.naturalWidth, 1400 / im.naturalHeight);
+            const c = document.createElement("canvas");
+            c.width = Math.max(64, Math.round(im.naturalWidth * sc));
+            c.height = Math.max(64, Math.round(im.naturalHeight * sc));
+            const g = c.getContext("2d");
+            g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+            g.drawImage(im, 0, 0, c.width, c.height);
+            resolve({ dataUrl: c.toDataURL("image/jpeg", 0.85), name: file.name });
+          } catch { resolve({ dataUrl: String(fr.result), name: file.name }); }
+        };
+        im.onerror = () => resolve(null);
+        im.src = String(fr.result);
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  async function addFiles(fileList) {
+    const files = Array.from(fileList || []).filter((f) => /^image\//.test(f.type));
+    if (!files.length) return;
+    const room = MAX_SHOTS - shots.length;
+    const take = files.slice(0, Math.max(0, room));
+    for (const f of take) {
+      const s = await fileToShot(f);
+      if (s) shots.push(s);
+    }
+    if (files.length > take.length) status(`Limite de ${MAX_SHOTS} prints — os extras foram ignorados.`, "#fbbf24");
+    renderShots();
+    if (shots.length) {
+      clearTimeout(analyzeTimer);
+      analyzeTimer = setTimeout(analyze, 500); // extração automática ao subir os prints
+    }
+  }
+
+  async function postAnalyze(payload) {
+    if (typeof callApi === "function") return callApi(payload, 75000);
+    const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) { const e = new Error(data.error || `Erro HTTP ${res.status}`); e.status = res.status; throw e; }
+    return data;
+  }
+
+  async function analyze() {
+    if (busy || !shots.length) return;
+    busy = true;
+    renderShots();
+    if (btnAnalyze) btnAnalyze.classList.add("nx-btn-loading");
+    status("IA lendo os prints do anúncio (nome, ficha técnica, detalhes físicos)...", "#fde047");
+    try {
+      const data = await postAnalyze({
+        task: "analyze_product_screenshots",
+        action: "analyze_product_screenshots",
+        imageUrls: shots.map((s) => s.dataUrl),
+        productHint: strip(($("inlineProductName")?.value || "").trim())
+      });
+      const nameEl = $("inlineProductName"), descEl = $("productDetailHint"), macroEl = $("macroTarget");
+      const name = strip(data.productName || "");
+      if (name && nameEl) setVal(nameEl, name, false);
+      if (data.visualDescription && descEl) setVal(descEl, data.visualDescription, false);
+      if (data.macroDetail && macroEl) setVal(macroEl, data.macroDetail, false);
+
+      window.NX_PRODUCT_SPECS = {
+        specsSummary: String(data.specsSummary || ""),
+        restrictions: Array.isArray(data.restrictions) ? data.restrictions : []
+      };
+      if (specsEl) {
+        const parts = [];
+        if (window.NX_PRODUCT_SPECS.specsSummary) parts.push(`<strong>Ficha técnica:</strong> ${escapeHtml(window.NX_PRODUCT_SPECS.specsSummary)}`);
+        if (window.NX_PRODUCT_SPECS.restrictions.length) parts.push(`<strong>⚠️ Restrições (a narração nunca promete o contrário):</strong> ${escapeHtml(window.NX_PRODUCT_SPECS.restrictions.join("; "))}`);
+        specsEl.innerHTML = parts.join("<br/>");
+        specsEl.style.display = parts.length ? "block" : "none";
+      }
+
+      // completa qualquer campo que a IA tenha devolvido vazio/cortado/em outro idioma
+      ensureFields("prints");
+      try { if (typeof window.__NEXORA_APPLY_NICHE__ === "function") window.__NEXORA_APPLY_NICHE__(); } catch {}
+      try { if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") window.__NEXORA_VAULT_AUTOSAVE__("prints do anúncio"); } catch {}
+
+      status(`Dados extraídos de ${data.imagesRead || shots.length} print(s): ${name || "produto"} — gerando narração nova com os dados reais...`, "#86efac");
+      const chk = $("enableVideoVoiceover");
+      if (chk) chk.checked = true;
+      // dispara a narração persuasiva nova com os dados reais extraídos
+      setTimeout(() => { try { window.NX_GENERATE_NARRATION && window.NX_GENERATE_NARRATION(); } catch (e) { log(e); } }, 400);
+    } catch (err) {
+      const st = Number(err && err.status || 0);
+      const msg = st === 401 || st === 403
+        ? "Faça login para extrair os dados dos prints."
+        : (err && err.message === "TIMEOUT_REQ" ? "A leitura demorou demais. Tente de novo (ou use prints menores)." : `Não consegui ler os prints: ${(err && err.message) || "erro"}`);
+      status(msg, "#fca5a5");
+    } finally {
+      busy = false;
+      if (btnAnalyze) btnAnalyze.classList.remove("nx-btn-loading");
+      renderShots();
+    }
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  inputEl?.addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+  btnAnalyze?.addEventListener("click", () => { clearTimeout(analyzeTimer); analyze(); });
+  btnClear?.addEventListener("click", () => { clearShots(false); window.NX_PRODUCT_SPECS = null; });
+  renderShots();
+  log("Patch v51 ativo (prints do anúncio + campos completos)");
 })();
 </script>
 

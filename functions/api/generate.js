@@ -1391,6 +1391,7 @@ const ACTION_CREDIT_COSTS = {
   submit_scene: 1,
   generate_angle: 1,
   describe_product: 0,
+  analyze_product_screenshots: 0,
   submit_clip: 3,
   submit_music: 1,
   clone_voice: 3,
@@ -1407,6 +1408,7 @@ const ACTION_DESCRIPTIONS = {
   submit_scene: "Geração de cena visual 9:16",
   generate_angle: "Geração de ângulo 3D do produto",
   describe_product: "Descrição visual automática do produto",
+  analyze_product_screenshots: "Extração automática de dados a partir dos prints do anúncio",
   submit_clip: "Geração de clipe de vídeo cinematográfico",
   submit_music: "Geração de trilha sonora cinematográfica (Lyria 2)",
   clone_voice: "Clonagem de voz de referência",
@@ -1441,6 +1443,9 @@ const ACTION_ALIASES = {
   scene: "submit_scene",
   generate_angle: "generate_angle",
   describe_product: "describe_product",
+  analyze_product_screenshots: "analyze_product_screenshots",
+  analisar_prints: "analyze_product_screenshots",
+  product_screenshots: "analyze_product_screenshots",
   submit_clip: "submit_clip",
   generate_video: "submit_clip",
   video: "submit_clip",
@@ -2134,7 +2139,7 @@ function buildSeedanceDirection(body, ctx, durationSec) {
     nicho: body?.nicheKey || body?.productCategory || body?.categoriaForcada || (ctx.isWatch ? "watch" : ""),
     nomeProduto: cleanInlineText(nomeEn, 80) || (ctx.isWatch ? "watch" : "product"),
     detalhesProduto: cleanInlineText(detEn, 160),
-    detalheMacro: cleanInlineText(body?.detalheMacro || body?.macroDetail || "", 100),
+    detalheMacro: cutAtBoundary(cleanInlineText(body?.detalheMacro || body?.macroDetail || "", 160), 140),
     duracaoSegundos: durationSec,
     historico: Array.isArray(body?.usedDirectionSignatures) ? body.usedDirectionSignatures.slice(-300) : [],
     fixo: fixo && Number.isFinite(fixo.cenarioSeed) ? fixo : null,
@@ -2213,10 +2218,16 @@ function cleanScriptOutput(raw) {
 }
 
 async function generateNarrationScript(body, falKey) {
-  const nome = sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "pt").text || "este produto";
-  const curto = sanitizeTrademarks(String(body.shortName || "").trim(), "pt").text || nome;
-  const visual = sanitizeTrademarks(String(body.visualDescription || body.detalhesProduto || "").trim(), "pt").text.slice(0, 200);
-  const macro = String(body.macroDetail || body.detalheMacro || "").trim().slice(0, 100);
+  // v51: nunca "esse este relógio" — remove demonstrativos iniciais antes de montar o roteiro
+  const nome = stripDemonstratives(sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "pt").text) || "produto";
+  const curto = stripDemonstratives(sanitizeTrademarks(String(body.shortName || "").trim(), "pt").text) || nome;
+  const visual = cutAtBoundary(sanitizeTrademarks(String(body.visualDescription || body.detalhesProduto || "").trim(), "pt").text, 240);
+  const macro = cutAtBoundary(String(body.macroDetail || body.detalheMacro || ""), 140);
+  const specs = cutAtBoundary(sanitizeTrademarks(String(body.specsSummary || "").trim(), "pt").text, 480);
+  const restricoes = (Array.isArray(body.restrictions) ? body.restrictions : [])
+    .map((x) => cutAtBoundary(String(x || ""), 80))
+    .filter(Boolean)
+    .slice(0, 6);
   const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.duration || 10) || 10));
   const targetChars = Math.min(900, Math.max(120, Number(body.targetChars) || (sec <= 12 ? 205 : sec <= 17 ? 308 : sec <= 24 ? 410 : 615)));
   const platform = String(body.platform || "tiktok").toLowerCase();
@@ -2240,6 +2251,8 @@ async function generateNarrationScript(body, falKey) {
     `Escreva UMA narração inédita em português do Brasil para um vídeo vertical de ${sec} segundos vendendo: "${curto}".`,
     visual ? `Características físicas reais: ${visual}.` : "",
     macro ? `Detalhe físico de destaque: ${macro}.` : "",
+    specs ? `Ficha técnica REAL do anúncio (use só estes fatos): ${specs}.` : "",
+    restricoes.length ? `Restrições reais — NUNCA prometa o contrário: ${restricoes.join("; ")}.` : "",
     `Nicho: ${nicho}. Ângulo de copy obrigatório: ${copy.nome} — ${copy.instrucao}.`,
     `Estrutura: gancho forte na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova/desejo → CTA final que ${ctaPlat}.`,
     `Tamanho: entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres.`,
@@ -2274,6 +2287,104 @@ async function generateNarrationScript(body, falKey) {
     return { ok: true, text, model, copy, nicho, removedBrands: scan.removed, temperature };
   }
   return { ok: false, error: lastErr || "Falha ao gerar roteiro na IA." };
+}
+
+// ============================================================================
+// v51: PRINTS DO ANÚNCIO → dados reais do produto (Gemini Vision)
+// ============================================================================
+// Remove pronomes demonstrativos iniciais ("este", "esse", "aquele"...), inclusive repetidos ("esse este relógio").
+function stripDemonstratives(text) {
+  let s = String(text || "").trim();
+  const rx = /^\s*(?:est[ea]s?|ess[ea]s?|aquel(?:e|a|es|as)|isto|isso|aquilo)\s+/i;
+  for (let i = 0; i < 4 && rx.test(s); i++) s = s.replace(rx, "");
+  return s.trim();
+}
+
+// Corta em fronteira de palavra/oração (nunca no meio de uma palavra) e remove conectivos pendurados no fim.
+function cutAtBoundary(text, max) {
+  let s = String(text || "").replace(/\s+/g, " ").trim();
+  if (s.length > max) {
+    s = s.slice(0, max);
+    const cut = Math.max(s.lastIndexOf(","), s.lastIndexOf(";"), s.lastIndexOf("."), s.lastIndexOf(" "));
+    if (cut > max * 0.55) s = s.slice(0, cut);
+  }
+  return s
+    .replace(/\s+(de|da|do|das|dos|e|com|em|para|a|o|ou|um|uma|and|with|of)$/i, "")
+    .replace(/^[,;.\s]+|[,;.\s]+$/g, "")
+    .trim();
+}
+
+// Texto majoritariamente em inglês / "mistura de idiomas"
+function looksEnglish(text) {
+  const t = String(text || "").toLowerCase();
+  if (!t) return false;
+  const en = (t.match(/\b(the|with|and|of|shows?|image|this|that|features?|made|has|is|are|for|in a|on a|watch|stainless|steel|black|silver|gold)\b/g) || []).length;
+  const pt = (t.match(/\b(de|da|do|com|e|em|para|um|uma|aço|inox|preto|prata|dourado|tampa|caixa|pulseira|botões?|lente)\b/g) || []).length;
+  return en >= 2 && en > pt;
+}
+
+async function analyzeProductScreenshots(body, falKey) {
+  const images = extractImageInputList({ ...body, referenceImages: body.screenshots || body.referenceImages, imageUrls: body.imageUrls || body.image_urls })
+    .slice(0, 3);
+  if (!images.length) return { ok: false, status: 400, error: "Envie de 1 a 3 prints do anúncio do produto." };
+
+  const hint = stripDemonstratives(sanitizeTrademarks(String(body.productHint || body.productName || "").slice(0, 120), "pt").text);
+  const visionPrompt =
+    "Você recebeu de 1 a 3 PRINTS de uma página de anúncio de produto (TikTok Shop, Shopee, Mercado Livre ou similar). " +
+    "Leia o título, a descrição, as tabelas de especificações e as fotos. Extraia SOMENTE fatos que aparecem nos prints; nunca invente. " +
+    (hint ? `Dica do vendedor sobre o produto: "${hint}". ` : "") +
+    "Responda APENAS com JSON válido (sem markdown, sem crases, sem texto extra), tudo em português do Brasil (nunca misture idiomas), com EXATAMENTE estas chaves: " +
+    '{"productName": "nome comercial limpo e curto (2 a 6 palavras, ex: Relógio Cronógrafo Prata). SEM marcas registradas (use termo genérico), SEM preço, SEM emojis e SEM pronomes demonstrativos no início (nada de este/esse/aquele)", ' +
+    '"specsSummary": "ficha técnica REAL em até 420 caracteres: materiais, movimento/tipo, funções, medidas, o que acompanha na caixa e RESTRIÇÕES explícitas (ex: não resistente à água, não acompanha carregador). Só o que está nos prints", ' +
+    '"restrictions": ["cada limitação que o produto TEM, curta, ex: não resistente à água; se não houver, lista vazia"], ' +
+    '"macroDetail": "texto técnico rico (60 a 140 caracteres) com os melhores detalhes FÍSICOS reais para um macro 100mm: partes, texturas, acabamentos e mecanismos visíveis. Frase completa, sem cortes", ' +
+    '"visualDescription": "descrição visual fiel (80 a 220 caracteres) só com características físicas visíveis: formato, cores, materiais e partes. Sem texto de venda, sem marcas, frase completa, sem cortes"}';
+
+  const models = ["google/gemini-2.5-flash", "google/gemini-2.0-flash-001", "openai/gpt-4o-mini"];
+  let lastErr = "";
+  for (const model of models) {
+    const r = await falSyncFetch(
+      "fal-ai/any-llm/vision",
+      falKey,
+      { model, image_urls: images, prompt: visionPrompt, temperature: 0.2, max_tokens: 1100 },
+      50000
+    );
+    const raw = r.ok ? extractTextOutput(r.data) : "";
+    if (!raw) {
+      lastErr = formatFalError(r.data, `HTTP ${r.status}`);
+      continue;
+    }
+    const m = raw.replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) {
+      lastErr = "resposta sem JSON";
+      continue;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(m[0]);
+    } catch (_) {
+      lastErr = "JSON inválido";
+      continue;
+    }
+    const scrub = (v, max) => cutAtBoundary(sanitizeTrademarks(String(v || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ""), "pt").text, max);
+    const productName = cutAtBoundary(stripDemonstratives(scrub(parsed.productName ?? parsed.product_name, 60)), 52);
+    const specsSummary = scrub(parsed.specsSummary ?? parsed.specs_summary, 480);
+    const restrictions = (Array.isArray(parsed.restrictions) ? parsed.restrictions : [])
+      .map((x) => scrub(x, 80))
+      .filter((x) => x.length > 2)
+      .slice(0, 6);
+    let macroDetail = scrub(parsed.macroDetail ?? parsed.macro_detail, 140);
+    let visualDescription = scrub(parsed.visualDescription ?? parsed.visual_description, 220);
+    // mistura de idiomas / texto truncado → devolve vazio para o cliente completar com o padrão coerente do nicho
+    if (looksEnglish(macroDetail) || macroDetail.length < 8) macroDetail = "";
+    if (looksEnglish(visualDescription) || visualDescription.length < 12) visualDescription = "";
+    if (!productName && !specsSummary && !macroDetail && !visualDescription) {
+      lastErr = "nada extraído dos prints";
+      continue;
+    }
+    return { ok: true, model, productName, specsSummary, restrictions, macroDetail, visualDescription, imagesRead: images.length };
+  }
+  return { ok: false, status: 502, error: lastErr || "Não foi possível ler os prints. Tente prints mais nítidos." };
 }
 
 export async function onRequestOptions() {
@@ -2654,6 +2765,26 @@ export async function onRequestPost(context) {
         anguloCopy: gen.copy,
         nicho: gen.nicho,
         removedBrands: gen.removedBrands,
+        charged: 0,
+      });
+    }
+
+    // v51: prints do anúncio → nome/ficha técnica/macro/descrição visual (0 créditos, exige login)
+    if (action === "analyze_product_screenshots") {
+      const out = await analyzeProductScreenshots(body, falKey);
+      if (!out.ok) {
+        return jsonResponse({ error: out.error, code: "SCREENSHOTS_ANALYSIS_FAILED" }, out.status || 502);
+      }
+      return jsonResponse({
+        ok: true,
+        status: "COMPLETED",
+        productName: out.productName,
+        specsSummary: out.specsSummary,
+        restrictions: out.restrictions,
+        macroDetail: out.macroDetail,
+        visualDescription: out.visualDescription,
+        imagesRead: out.imagesRead,
+        engine: `fal-ai/any-llm/vision:${out.model}`,
         charged: 0,
       });
     }
@@ -3152,8 +3283,8 @@ export async function onRequestPost(context) {
         promptText ||
         "Analyze the exact physical product in this image (identify its product type first). Return ONLY valid JSON with three keys in Brazilian Portuguese (no markdown, no code fences, no extra text): " +
           '{"product_name": "nome comercial curto e claro em português com tipo de produto e peso/volume se visível (2 a 6 palavras, ex: Creatina 300g, Relógio Cronógrafo Prata, Fone Bluetooth TWS). NUNCA inclua marcas registradas (Invicta, Rolex, Apple, Nike, Dior etc.) — use termo genérico", ' +
-          '"visual_description": "SOMENTE características físicas visíveis em português: formato, cores, materiais, partes (ex.: caixa, bisel, mostrador, botões, portas, tampa, alças, solado) em até 140 caracteres, sem texto de venda e sem marcas", ' +
-          '"macro_detail": "3 a 6 palavras em português com o melhor detalhe FÍSICO para macro 100mm, coerente com o tipo do produto. Exemplos: relógio → mostrador com subdiais, parafusos do bisel e coroa; eletrônico/fone → botões, portas e grade do alto-falante; perfume → facetas do vidro e válvula spray; tênis → costura do cabedal e solado; roupa → trama do tecido e costuras; joia → fecho e brilho do metal; pote/suplemento/cosmético → textura do produto, tampa e lacre. Use rótulo APENAS se for embalagem com rótulo impresso."}';
+          '"visual_description": "SOMENTE características físicas visíveis em português: formato, cores, materiais, partes (ex.: caixa, bisel, mostrador, botões, portas, tampa, alças, solado) em 80 a 200 caracteres (frase completa, sem cortes, sem misturar idiomas), sem texto de venda e sem marcas", ' +
+          '"macro_detail": "6 a 18 palavras em português (60 a 140 caracteres, frase completa, sem cortes) com os melhores detalhes FÍSICOS para macro 100mm, coerentes com o tipo do produto. Exemplos: relógio → mostrador com subdiais, parafusos do bisel e coroa; eletrônico/fone → botões, portas e grade do alto-falante; perfume → facetas do vidro e válvula spray; tênis → costura do cabedal e solado; roupa → trama do tecido e costuras; joia → fecho e brilho do metal; pote/suplemento/cosmético → textura do produto, tampa e lacre. Use rótulo APENAS se for embalagem com rótulo impresso."}';
 
       if (engIdx === 0) {
         usedEndpoint = "fal-ai/any-llm/vision";
@@ -3161,14 +3292,14 @@ export async function onRequestPost(context) {
           model: "google/gemini-2.5-flash",
           image_urls: [resolvedImageUrl],
           prompt: visionPrompt,
-          max_tokens: 350,
+          max_tokens: 500,
         });
         if (!upstream || !upstream.ok) {
           upstream = await falFetch(usedEndpoint, falKey, "POST", {
             model: "google/gemini-2.5-flash",
             image_url: resolvedImageUrl,
             prompt: visionPrompt,
-            max_tokens: 350,
+            max_tokens: 500,
           });
         }
       } else if (engIdx === 1) {
@@ -3177,14 +3308,14 @@ export async function onRequestPost(context) {
           model: "openai/gpt-4o-mini",
           image_urls: [resolvedImageUrl],
           prompt: visionPrompt,
-          max_tokens: 350,
+          max_tokens: 500,
         });
         if (!upstream || !upstream.ok) {
           upstream = await falFetch(usedEndpoint, falKey, "POST", {
             model: "openai/gpt-4o-mini",
             image_url: resolvedImageUrl,
             prompt: visionPrompt,
-            max_tokens: 350,
+            max_tokens: 500,
           });
         }
       } else if (engIdx === 2) {
@@ -3193,7 +3324,7 @@ export async function onRequestPost(context) {
           model: "google/gemini-2.0-flash-001",
           image_urls: [resolvedImageUrl],
           prompt: visionPrompt,
-          max_tokens: 350,
+          max_tokens: 500,
         });
       } else {
         usedEndpoint = "fal-ai/florence-2-large/detailed-caption";
