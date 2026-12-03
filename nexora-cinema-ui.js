@@ -2216,7 +2216,6 @@
       const others = triage
         ? (triagePrints.length ? triagePrints : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 2)).slice(0, 3)
         : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 3);
-      window.NX_ALT_PHOTOS = cand.filter((c) => c !== best).sort((x, y) => y.a.clean - x.a.clean).map((c) => c.file).slice(0, 4);
       try { injectFile("productImg", best.file); } catch { return; }
       if (others.length) {
         others.forEach((o) => badge(items[o.idx], "📋 Print de specs", "#fde047"));

@@ -7891,7 +7891,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     // Recorte rápido: birefnet (até 9 s) → bria (resto do orçamento). Orçamento total ~12-14 s; devolve null se estourar (nunca trava o kit)
-    async function removeBgFast(imageUrl, onStatus, signal, budgetMs = 13000) {
+    async function removeBgFast(imageUrl, onStatus, signal, budgetMs = 13000, isRetry = false) {
       const t0 = Date.now();
       for (const engIdx of [2, 0]) { // bria primário (~1.5 s), birefnet só como fallback
         if (signal && signal.aborted) return null;
@@ -7903,7 +7903,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (signal) signal.addEventListener("abort", onAb, { once: true });
         const timer = setTimeout(() => ctrl.abort(), slice);
         try {
-          const qb = await callApi({ task: "remove_bg", engineIndex: engIdx, imageUrl }, Math.min(slice, 10000), ctrl.signal);
+          const qb = await callApi({ task: "remove_bg", engineIndex: engIdx, imageUrl, ...(isRetry || engIdx === 0 ? { kitRetry: true } : {}) }, Math.min(slice, 10000), ctrl.signal);
           const rb = await pollFalJob(qb, (st) => { if (onStatus) onStatus(st); }, ctrl.signal);
           if (rb && rb.imageUrl) return rb.imageUrl;
         } catch (err) {
@@ -7956,6 +7956,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // V54: versão do Kit 3D — Kits salvos antes desta versão têm o Ângulo 3 (Lado Esquerdo) virado para a direita e são descartados
     window.NX_KIT_V = 54;
     // Cache global do kit: reabrir o mesmo produto/foto leva 0 s (IndexedDB, 30 dias)
+    // Limpeza única do cache antigo (v1 podia guardar ângulos feitos com outras fotos do anúncio / vários produtos)
+    try { if (localStorage.getItem("nx_kitcache_clean") !== "2") { indexedDB.deleteDatabase("nexora_kit_cache"); localStorage.setItem("nx_kitcache_clean", "2"); } } catch {}
     async function nxHashStr(s) {
       s = String(s || "");
       const src = s.length > 400000 ? s.slice(0, 200000) + s.slice(-200000) + s.length : s;
@@ -7964,7 +7966,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxKitDb() {
       return new Promise((res, rej) => {
-        const rq = indexedDB.open("nexora_kit_cache", 1);
+        const rq = indexedDB.open("nexora_kit_cache_v2", 1);
         rq.onupgradeneeded = () => rq.result.createObjectStore("kits");
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
@@ -8000,7 +8002,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
       return out;
     }
-    async function generateAngleCutout(baseImageOrList, anglePrompt, slotIdx, signal, startDelayMs = 0, genTimeoutMs = 20000) {
+    async function generateAngleCutout(baseImageOrList, anglePrompt, slotIdx, signal, startDelayMs = 0, genTimeoutMs = 30000, isRetry = false) {
       if (startDelayMs > 0) await sleep(startDelayMs);
       const refs = Array.isArray(baseImageOrList) ? baseImageOrList.filter(Boolean) : [baseImageOrList].filter(Boolean);
       let lastErr = new Error("Falha ao criar ângulo 3D 9:16.");
@@ -8013,7 +8015,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const tStart = Date.now();
         const onOuterAbort = () => ctrl.abort();
         if (signal) signal.addEventListener("abort", onOuterAbort, { once: true });
-        const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, attempt === 1 ? genTimeoutMs : Math.min(12000, genTimeoutMs));
+        const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, genTimeoutMs);
         try {
           setAngleSlotState(slotIdx, attempt === 1 ? "Gerando 9:16..." : "Nova tentativa automática (1/1)...", false);
           const qa = await callApi({
@@ -8022,7 +8024,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             aspect_ratio: "9:16",
             imageUrl: refs[0] || "",
             ...(refs.length > 1 ? { referenceImages: refs } : {}),
-            imagePrompt: anglePrompt
+            imagePrompt: anglePrompt,
+            ...(isRetry || attempt > 1 ? { kitRetry: true } : {})
           }, 12000, ctrl.signal);
           const ra = await pollFalJob(qa, (st) => {
             setAngleSlotState(slotIdx, `3D 9:16: ${st}`, false);
@@ -8032,7 +8035,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           setAngleSlotState(slotIdx, "Recortando PNG...", false);
           const pngUrl = await removeBgFast(ra.imageUrl, (st) => {
             setAngleSlotState(slotIdx, `PNG: ${st}`, false);
-          }, signal, 12500);
+          }, signal, 12500, isRetry || attempt > 1);
           // recorte lento/falhou → usa o ângulo em estúdio branco (o slot SEMPRE preenche; nunca fica pendurado)
           const finalUrl = pngUrl || ra.imageUrl;
           const permanentDataUrl = await urlToCompactPngDataUrl(finalUrl, 720, 1280);
@@ -8282,16 +8285,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (angles3Status) angles3Status.textContent = "Gerando os ângulos 2 e 3 em paralelo...";
 
         const commonTail =
-          `Render ONLY the single complete, fully assembled product centered cleanly alone in the frame — strictly remove any loose spare parts, detached accessories, pins, screws, or floating debris around the product. Keep the exact same product model, silhouette, colors, materials, clean bezel/dial and proportions from the reference photo, zero invented logos, zero hands, zero text, filling 72% of the frame in a VERTICAL 9:16 pure solid white #FFFFFF studio background with crisp even commercial softbox lighting.`;
+          `STRICT RULE: Keep the EXACT same single unit, exact same single color, exact same parts, buttons, and proportions as the input image. NEVER add duplicate items, NEVER change colors, NEVER add packaging or hands, NEVER horizontally flip asymmetric parts. Render ONLY the single complete, fully assembled product centered cleanly alone in the frame — strictly remove any loose spare parts, detached accessories, pins, screws, or floating debris around the product. Keep the exact same product model, silhouette, colors, materials, clean bezel/dial and proportions from the reference photo, zero invented logos, zero hands, zero text, filling 72% of the frame in a VERTICAL 9:16 pure solid white #FFFFFF studio background with crisp even commercial softbox lighting.`;
 
         const phase1Specs = [
           {
             slot: 1, key: "right_45", label: "2. Lado Direito (45°/90°)",
-            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — RIGHT SIDE PROFILE. The camera is orbited a full 90 degrees to the RIGHT around the exact single product (${orientShort}): we see its pure RIGHT-SIDE PROFILE, OBJECT FACING RIGHT, pointing toward the RIGHT edge of the image, showing side thickness and depth. This must be a RADICALLY different perspective: NEVER reuse or copy the static frontal pose of the reference photo; the front face must NOT face the camera. ${commonTail}`
+            prompt: `Rotate ONLY the single isolated product from the input image 60 degrees to show its right side profile on a pure solid white background (#FFFFFF). STRICT RULE: Keep the EXACT same single unit, exact same single color, exact same parts, buttons, and proportions as the input image. NEVER add duplicate items, NEVER change colors, NEVER add packaging or hands, NEVER horizontally flip asymmetric parts. The object faces RIGHT, vertical 9:16 frame.`
           },
           {
             slot: 2, key: "left_60", label: "3. Lado Esquerdo (60°/90°)",
-            prompt: `VERTICAL 9:16 STUDIO TURNAROUND — LEFT SIDE PROFILE. The camera is orbited a full 90 degrees to the LEFT around the exact single product (${orientShort}): we see its pure LEFT-SIDE PROFILE, OBJECT FACING LEFT, pointing toward the LEFT edge of the image, the exact mirror-opposite of the right profile. RADICALLY different perspective: NEVER copy the static frontal pose of the reference photo; the front face must NOT face the camera; the product must NEVER face right. ${commonTail}`
+            prompt: `Rotate ONLY the single isolated product from the input image 60 degrees to show its left side profile on a pure solid white background (#FFFFFF). STRICT RULE: Keep the EXACT same single unit, exact same single color, exact same parts, buttons, and proportions as the input image. NEVER add duplicate items, NEVER change colors, NEVER add packaging or hands, NEVER horizontally flip asymmetric parts. The object faces LEFT, vertical 9:16 frame.`
           },
           {
             slot: 3, key: "top_down", label: "4. De Cima p/ Baixo (60°)",
@@ -8355,26 +8358,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const extraSpecs = phase1Specs.slice(2);
         extraSpecs.forEach((sp) => renderRetryAngleBtn(sp.slot, sp, [whiteStudioBase916], true));
 
-        // Fallback instantâneo (<2-8 s): outra foto REAL do anúncio com fundo removido (bria) ou, se só há 1 foto, o recorte limpo do Frontal — nunca deixa quadro vazio
-        const fileToDataUrl = (f) => new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || "")); fr.onerror = () => res(""); fr.readAsDataURL(f); });
-        const altFiles = Array.isArray(window.NX_ALT_PHOTOS) ? window.NX_ALT_PHOTOS.slice() : [];
-        const fallbackAngle = async (sp) => {
-          setAngleSlotState(sp.slot, "Recorte rápido...", false);
-          const alt = altFiles.length ? altFiles[(sp.slot - 1) % altFiles.length] : null;
-          if (alt) {
-            try {
-              const du = await fileToDataUrl(alt);
-              const jpg = du ? await prepareVisionImageForDescribe(du) : "";
-              if (jpg) {
-                const cut = await removeBgFast(jpg, null, sig, 8000).catch(() => null);
-                const finalUrl = cut || jpg;
-                const dataUrl = await urlToCompactPngDataUrl(finalUrl, 720, 1280);
-                return { pngUrl: finalUrl, dataUrl, studioUrl: jpg, noCutout: !cut, fallback: true };
-              }
-            } catch {}
-          }
-          return { pngUrl: transparent916DataUrl, dataUrl: transparent916DataUrl, fallback: true };
-        };
         const liveKit = [{ key: "frontal", angle: "frontal", label: "1. Frontal Hero (0°)", url: angle1Url || transparent916DataUrl, dataUrl: transparent916DataUrl, savedAt: Date.now(), kitV: window.NX_KIT_V }];
         const releaseForVideo = () => {
           if (nxKitReleased) return;
@@ -8393,11 +8376,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const tc = new AbortController();
             const onAb = () => tc.abort();
             if (sig) sig.addEventListener("abort", onAb, { once: true });
-            const hard = setTimeout(() => tc.abort(), 20000); // teto duro por ângulo essencial
-            try { r = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, tc.signal, 0, 14000); }
+            const hard = setTimeout(() => tc.abort(), 66000); // 30 s + 1 retry de 30 s; nunca aborta cedo para cair em resultado errado
+            // única fonte de verdade: whiteStudioBase916 = Frontal Hero já isolado (1 unidade, sem embalagem)
+            try { r = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, tc.signal, 0, 30000); }
             catch (e) { if (sig && sig.aborted) throw e; r = null; }
             finally { clearTimeout(hard); if (sig) sig.removeEventListener("abort", onAb); }
-            if (!r || !(r.dataUrl || r.pngUrl)) r = await fallbackAngle(sp);
             if (r && (r.dataUrl || r.pngUrl)) {
               const showSrc = r.dataUrl || r.pngUrl;
               setAngleSlotState(sp.slot, `<img src="${showSrc}" alt="${sp.label}" />`, true);
@@ -8421,7 +8404,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const miss = essentialSpecs.map((sp, i) => ({ sp, i })).filter(({ i }) => !okRes(settledPhase1[i]));
           if (!miss.length || (sig && sig.aborted)) break;
           if (angles3Status) angles3Status.textContent = `Garantindo 3/3: refazendo ${miss.length} ângulo(s) (rodada ${round}/2)...`;
-          const again = await runPool(miss.map(({ sp }) => () => generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0)), 2);
+          const again = await runPool(miss.map(({ sp }) => () => generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0, 30000, true)), 2);
           again.forEach((r, k) => { settledPhase1[miss[k].i] = r; });
         }
 

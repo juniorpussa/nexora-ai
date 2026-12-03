@@ -4187,6 +4187,8 @@ export async function onRequestPost(context) {
       ? ACTION_CREDIT_COSTS[action]
       : 1;
     let actionDesc = ACTION_DESCRIPTIONS[action] || "Geração no estúdio";
+    // retry automático do Kit 3D (mesmo ângulo / mesmo recorte): não cobra de novo — o kit é cobrado 1x
+    if ((action === "generate_angle" || action === "remove_bg") && body.kitRetry === true) creditCost = 0;
 
     if (action === "submit_clip" && clipPlan) {
       creditCost = CLIP_MODEL_TIERS[clipPlan.model] || 3;
@@ -4368,17 +4370,19 @@ export async function onRequestPost(context) {
         // v48/v49: Nano Banana 2.1 Edit → Flux-3 Edit → Nano Banana Edit
         // Bloqueio por content checker → pula direto p/ fal-ai/nano-banana/edit com prompt seguro
         // Ângulos 3D: só 2 modelos rápidos (NB2.1 em 1K → nano-banana legado); o Flux-3 2K era o gargalo de 40-60 s
-        const chainAll = action === "generate_angle" ? [SCENE_MODEL_NB21_EDIT, SCENE_MODEL_NB_EDIT_LEGACY] : SCENE_EDIT_CHAIN;
+        // Ângulos: fal-ai/nano-banana/edit (rápido) primeiro, NB2.1 como reserva — SEMPRE só com a imagem do Frontal como entrada
+        const chainAll = action === "generate_angle" ? [SCENE_MODEL_NB_EDIT_LEGACY, SCENE_MODEL_NB21_EDIT] : SCENE_EDIT_CHAIN;
+        const editImgs = action === "generate_angle" ? resolvedImageList.slice(0, 1) : resolvedImageList;
         const chain = chainAll.slice(Math.max(0, chainAll.indexOf(usedEndpoint)));
         const tried = [];
         for (const ep of chain) {
           let payload;
           if (ep === SCENE_MODEL_NB21_EDIT) {
-            payload = { prompt: finalScenePrompt, image_urls: resolvedImageList, aspect_ratio: "9:16", num_images: 1, output_format: outFmt, resolution: action === "generate_angle" ? "1K" : "2K", limit_generations: true };
+            payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", num_images: 1, output_format: outFmt, resolution: action === "generate_angle" ? "1K" : "2K", limit_generations: true };
           } else if (ep === SCENE_MODEL_FLUX3_EDIT) {
-            payload = { prompt: finalScenePrompt, image_urls: resolvedImageList, aspect_ratio: "9:16", resolution: "2k", output_format: outFmt === "png" ? "png" : "jpeg", enable_prompt_expansion: false };
+            payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", resolution: "2k", output_format: outFmt === "png" ? "png" : "jpeg", enable_prompt_expansion: false };
           } else {
-            payload = { prompt: finalScenePrompt, image_urls: resolvedImageList, aspect_ratio: "9:16", num_images: 1, output_format: outFmt };
+            payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", num_images: 1, output_format: outFmt };
           }
           upstream = await falFetch(ep, falKey, "POST", payload);
           const flagged = !upstream?.ok && isContentFlagged(upstream?.data);
