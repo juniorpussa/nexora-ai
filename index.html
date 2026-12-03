@@ -2372,9 +2372,10 @@
       const N = getCutCountForDuration(targetSec);
       const midKits = [["top_down"], ["bottom_up"], ["back_180"], ["frontal"], ["frontal"], ["right_45", "frontal"], ["frontal"], ["bottom_up"]];
       const kitOf = (i) => {
-        if (i === 0) return ["right_45", "frontal"];
-        if (i === 1) return ["left_60"];
-        if (i === 2 || i === N - 1) return ["frontal"];
+        if (i === 0) return ["frontal", "right_45"];
+        if (i === 1) return ["back_180"];
+        if (i === 2) return ["top_down", "frontal"];
+        if (i === N - 1) return ["right_45", "left_60"];
         return midKits[(i - 3) % midKits.length];
       };
       const labelOf = (i) => (i === 0 ? "Frente + Perfil Direito" : i === 1 ? "Perfil Esquerdo" : i === 2 ? "Detalhe Controlado" : i === N - 1 ? "Uso Real + Fechamento" : `Ângulo Extra ${i - 2}`);
@@ -2382,12 +2383,12 @@
       for (let i = 3; i < N - 1; i += 2) pairs.push([i, i + 1]);
       return pairs.map(([iA, iB], k) => {
         const kitKeys = iA === 1
-          ? ["left_60"]
+          ? ["back_180"]
           : [...new Set([...kitOf(iA), ...kitOf(iB)])];
         return {
           ...base,
           key: `clip_${k + 1}`,
-          role: iA === 0 ? "scene_reveal" : iA === 1 ? "scene_left_profile" : "scene_middle",
+          role: iA === 0 ? "scene_reveal" : iA === 1 ? "scene_rear_profile" : "scene_middle",
           isHuman: iB === N - 1,
           isMacro: iA === 2 || iB === 2,
           sceneIndex: iA,
@@ -7962,7 +7963,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     window.NX_KIT_V = 54;
     // Cache global do kit: reabrir o mesmo produto/foto leva 0 s (IndexedDB, 30 dias)
     // Limpeza única do cache antigo (v1 podia guardar ângulos feitos com outras fotos do anúncio / vários produtos)
-    try { if (localStorage.getItem("nx_kitcache_clean") !== "v87_clean_now") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v87_clean_now"); } } catch {}
+    try { if (localStorage.getItem("nx_kitcache_clean") !== "v88_nocream_angles") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v88_nocream_angles"); } } catch {}
     async function nxHashStr(s) {
       s = String(s || "");
       const src = s.length > 400000 ? s.slice(0, 200000) + s.slice(-200000) + s.length : s;
@@ -7971,7 +7972,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxKitDb() {
       return new Promise((res, rej) => {
-        const rq = indexedDB.open("nexora_kit_cache_v87_clean_now", 1);
+        const rq = indexedDB.open("nexora_kit_cache_v88_nocream_angles", 1);
         rq.onupgradeneeded = () => rq.result.createObjectStore("kits");
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
@@ -8296,19 +8297,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const phase1Specs = [
           {
             slot: 1, key: "right_45", label: "2. Lado Direito (45°/90°)",
-            prompt: `True open 3/4 right profile studio product photo (between 35 and 70 degrees, NEVER an edge-on narrow view) of the EXACT single item from the input image, rotated on its vertical axis so its right flank and side thickness face the camera with every protruding part, wheel, dial and button fully visible (object facing right), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
+            prompt: `Pure RIGHT side profile studio product photo (75 to 85 degrees to the right, clearly different from the front view) of the EXACT single item from the input image, rotated on its vertical axis so its right flank, side thickness and the projection of every protruding part, wheel, disc, dial and button face the camera and stay fully visible (object facing right, no mirrored text or numbers), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
           },
           {
             slot: 2, key: "left_60", label: "3. Lado Esquerdo (60°/90°)",
-            prompt: `True open 3/4 left profile studio product photo (between 35 and 70 degrees, NEVER an edge-on narrow view) of the EXACT single item from the input image, rotated on its vertical axis so its left flank and side thickness face the camera with every protruding part, wheel, dial and button fully visible (object facing left), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
+            prompt: `Pure LEFT side profile studio product photo (75 to 85 degrees to the left, the opposite flank of the right profile and clearly different from the front view) of the EXACT single item from the input image, rotated on its vertical axis so its left flank, side thickness and the projection of every protruding part, wheel, disc, dial and button face the camera and stay fully visible (object facing left, no mirrored text or numbers), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
           },
           {
             slot: 3, key: "top_down", label: "4. De Cima p/ Baixo (60°)",
-            prompt: `High-angle 60-degree top-down studio product photo looking down at the top surface of the EXACT single item from the input image, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands, all protruding parts visible.`
+            prompt: `Strong high-angle (plongee) 45 to 60-degree top-down studio product photo looking down over the top of the EXACT single item from the input image, showing the top of the head/visor and every disc or wheel from above, clearly different from the front view, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands, all protruding parts visible.`
           },
           {
             slot: 4, key: "bottom_up", label: "5. De Baixo p/ Cima (45°)",
-            prompt: `Low-angle 45-degree upward studio product photo looking up from below at the base and underside of the EXACT single item from the input image, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands.`
+            prompt: `Strong low-angle (contre-plongee) 45-degree upward studio product photo looking up from below at the base, underside and handle in ascending perspective of the EXACT single item from the input image, clearly different from the front view, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands.`
           }
         ];
 
@@ -8356,7 +8357,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         const backSpec = {
           slot: 5, key: "back_180", label: "6. Giro 180° / Traseira 3/4",
-          prompt: `Rear 160-degree back-three-quarter studio product photo showing the back side of the EXACT single item from the input image, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands.`
+          prompt: `Rear back-three-quarter (150 to 180 degrees) studio product photo showing the back side and rear construction of the EXACT single item from the input image, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands.`
         };
         phase1Specs.push(backSpec);
         // V60: 3 BLOCOS (máx. 2 GPU por vez), todos partindo SOMENTE do Frontal Hero isolado: [2,3] → [4,5] → [6]

@@ -1472,7 +1472,7 @@ function requestIdFromQueueUrl(url) {
   return m ? m[1] : "";
 }
 
-// v87_clean_now: reaproveitamento/cache de clipes DESATIVADO (nunca devolve clipe/cena antiga)
+// v88_nocream_angles: reaproveitamento/cache de clipes DESATIVADO (nunca devolve clipe/cena antiga)
 const NX_DISABLE_CLIP_REUSE = true;
 async function fallbackMapGet(env, reqId) {
   if (!reqId || NX_DISABLE_CLIP_REUSE) return null;
@@ -2271,13 +2271,13 @@ function sceneMiddlePool(copy, nicheKey) {
 // Coreografia UNIVERSAL cíclica (10s/4, 15s/6, 20s/8, 30s/12 cenas): Direita rotacional → Esquerda rotacional → Baixo p/ Cima → Cima p/ Baixo
 function sceneCycleText(c, copy) {
   const SOFT = "smooth, controlled cinematic push-in (10% to 20% zoom only)";
-  if (c === 0) return `A ${SOFT} while the product rotates gently to the right 3/4 profile (right flank toward the camera), keeping 100% of the silhouette and every part visible, using the right-side and front reference images.`;
-  if (c === 1) return `A ${SOFT} while the product rotates gently to the left 3/4 profile (35 to 70 degrees, left flank toward the camera), anchored on the Angle 3 left side reference image; never closing into a narrow edge-on angle, never showing the right side; every protruding part — selector dial, wheels, buttons, latches, blades — stays visible and in relief. ${SCENE_RICH_SET}`;
-  if (c === 2) return `Smooth upward tilt-up camera motion with a subtle macro push-in (10% to 20% only) while the product keeps a slight continuous rotation, highlighting details, relief, gears and finish: ${copy.detail}; the whole silhouette stays in frame.`;
-  return "Smooth downward tilt-down camera reveal, from above to below, with the product in gentle continuous rotation, the whole silhouette in frame and every protruding part visible.";
+  if (c === 0) return `A ${SOFT} while the product rotates gently to the right profile (right flank toward the camera), keeping 100% of the silhouette and every part visible, using the right-side and front reference images.`;
+  if (c === 1) return `A ${SOFT} while the camera drifts smoothly around to the rear three-quarter view (150 to 180 degrees, anchored on the rear reference image), revealing the back of the product and its opposite flank; the whole silhouette stays in frame and every protruding part remains visible, never closing into a thin edge-on view.`;
+  if (c === 2) return `Smooth macro camera move from top to bottom starting from the strong top-down view (45 to 60 degrees, anchored on the top-down reference image) with a subtle push-in (10% to 20% only), highlighting details, relief, discs, gears and finish: ${copy.detail}; the whole silhouette stays in frame.`;
+  return "Smooth gentle pure side-profile presentation (75 to 85 degrees, anchored on the right and left side profile reference images), the product held cleanly in dry hands, the whole silhouette in frame and every protruding disc, wheel and part visible.";
 }
-const CYCLE_KITS = [["right_45", "frontal"], ["left_60"], ["bottom_up", "frontal"], ["top_down", "frontal"]];
-const CYCLE_ROLES = ["reveal", "left_profile", "detail", "middle"];
+const CYCLE_KITS = [["frontal", "right_45"], ["back_180"], ["top_down", "frontal"], ["right_45", "left_60"]];
+const CYCLE_ROLES = ["reveal", "rear_profile", "detail", "middle"];
 
 function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
   const copy = NICHE_SCENE_COPY[nicheKey] || NICHE_SCENE_COPY.universal;
@@ -2288,8 +2288,8 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
     let role, text, kit;
     if (i === total - 1) {
       role = "final_use";
-      kit = ["frontal"];
-      text = `${sceneCycleText(3, copy)} It settles into a clean presentation: ${copy.use}. Single product cleanly held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the hand gently presents the product and turns it slightly while the camera performs a smooth progressive zoom-in, then it settles into a clean, authoritative closing Hero Lock frame. ${PRODUCT_PRESENTATION_LOCK} ${ACTION_LOCK_NO_CREAM} ${persona.clause}`;
+      kit = ["right_45", "left_60"];
+      text = `${sceneCycleText(3, copy)} It settles into a clean presentation: ${copy.use}. Single product cleanly held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the hand gently presents the product and turns it slightly while the camera performs a smooth progressive zoom-in, then it settles into a clean, authoritative closing Hero Lock frame. ${PRODUCT_PRESENTATION_LOCK} ${ACTION_LOCK_NO_CREAM} ${CLEAN_DRY_HANDS_LOCK} ${persona.clause}`;
     } else {
       const c = i % 4;
       role = i < 3 ? CYCLE_ROLES[i] : "middle";
@@ -2325,6 +2325,8 @@ const STRUCTURAL_INTEGRITY_LOCK =
 const PRODUCT_PRESENTATION_LOCK =
   "PRODUCT PRESENTATION ONLY LOCK: Focus 100% on presenting the product clearly. Clean, completely dry matte hands — strictly NO cream, NO lotion, NO oil, NO wet shine, NO rubbing. Hands only hold or showcase the product naturally and steadily.";
 
+const CLEAN_DRY_HANDS_LOCK =
+  "CLEAN DRY HANDS ONLY: completely dry, bare, clean skin on both hands and palms, zero cream, zero white drop, zero lotion, zero liquid, zero substance on the palm or fingers. Hands hold only the solid product cleanly.";
 const ACTION_LOCK_NO_CREAM =
   "ACTION LOCK: Start the shot IMMEDIATELY with hands cleanly holding or demonstrating the solid physical product in proper ergonomic grip — NEVER rub hands together, NEVER apply cream, lotion, serum, or oil, and NEVER show empty-hand skincare gestures.";
 
