@@ -981,9 +981,9 @@
       g.fillRect(0, 0, W, H);
       g.restore();
 
-      // Flash limpo e rápido (≤0,25s) apenas nas trocas de ângulo (nunca no frame 0!) — sem borrão longo
+      // Corte seco limpo: sem flash branco nas trocas de angulo
       const FLASH_SEC = 0.11;
-      if (cutIdx > 0 && localT < FLASH_SEC) {
+      if (false && cutIdx > 0 && localT < FLASH_SEC) {
         const fp = 1 - localT / FLASH_SEC;
         g.save();
         g.globalCompositeOperation = "screen";

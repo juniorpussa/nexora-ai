@@ -24268,7 +24268,7 @@ export const MATRIZ_CINEMA_NICHOS = {
     ganchos: [
       "snap-zoom into the atomizer as a fine mist bursts into a beam of backlight",
       "unboxing: the bottle slides out of its sleeve and the camera punches in on the glass facets",
-      "a single drop of fragrance slides down the glass, catching the light",
+      "soft light glides along the cut-glass bottle, catching its facets",
       "whip-in to the bottle as the cap is lifted off in one smooth motion",
       "physical proof: two sprays create a visible glowing mist cloud that lingers in the light"
     ],
@@ -24298,22 +24298,22 @@ export const MATRIZ_CINEMA_NICHOS = {
       "a glossy white plinth with soft caustic water reflections behind"
     ],
     ganchos: [
-      "snap-zoom to a swatch of the product being smeared across a glass surface",
+      "snap-zoom onto the exact product standing upright on the marble, label facing the camera",
       "unboxing: the cap twists off and the camera punches in on the texture",
-      "physical proof: a drop of product beads on the skin and spreads smoothly",
-      "whip-in as the pump is pressed and a glossy dose appears",
-      "a fingertip scoops the cream, revealing its rich texture in the light"
+      "physical proof: the exact product held label-forward in a clean empty palm, packaging detail in crisp focus",
+      "whip-in to the closed pump and cap, packaging silhouette in sharp focus",
+      "the closed product rotates slowly in a clean hand, packaging finish catching the light"
     ],
     orbitas: ["45-degree orbit showing the pump/cap fit and the bottle silhouette", "90-degree orbit revealing packaging thickness and side finish"],
-    macros: ["the cream texture and its glossy surface", "the pump nozzle and a tiny droplet", "the dropper tip releasing a single drop", "the swatch spreading on skin", "the cap thread and finish"],
+    macros: ["the packaging surface and its glossy finish", "the pump nozzle and collar", "the dropper cap and collar", "the cap thread and finish"],
     acoes: [
-      "fingertips dispensing the product onto the back of the other hand and spreading it gently",
-      "a hand applying the product along the cheekbone with soft strokes",
-      "hands pressing the pump and massaging the product between the palms",
+      "a clean, completely empty palm presenting the exact product label-forward",
+      "a hand holding the closed product beside the face, palm clean and dry",
+      "a hand holding the product by its body, thumb resting on the closed pump, nothing dispensed",
       "a hand holding the product label-forward while the other closes the cap"
     ],
     luzes: ["soft diffused morning daylight", "bright airy key light with gentle bloom", "clean beauty light with soft wrap and subtle reflections", "warm golden-hour window light"],
-    herois: ["the product centered on the marble, fresh droplets on the surface", "the product standing still, texture swatch beside it in soft focus"]
+    herois: ["the product centered on the clean dry marble", "the product standing still with soft window light along its packaging"]
   },
   suplementos: {
     nome: "Suplementos/Fitness",

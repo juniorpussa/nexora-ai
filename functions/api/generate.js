@@ -138,7 +138,7 @@ const MATRIZ_CINEMA_NICHOS = {
     ganchos: [
       "snap-zoom into the atomizer as a fine mist bursts into a beam of backlight",
       "unboxing: the bottle slides out of its sleeve and the camera punches in on the glass facets",
-      "a single drop of fragrance slides down the glass, catching the light",
+      "soft light glides along the cut-glass bottle, catching its facets",
       "whip-in to the bottle as the cap is lifted off in one smooth motion",
       "physical proof: two sprays create a visible glowing mist cloud that lingers in the light"
     ],
@@ -168,22 +168,22 @@ const MATRIZ_CINEMA_NICHOS = {
       "a glossy white plinth with soft caustic water reflections behind"
     ],
     ganchos: [
-      "snap-zoom to a swatch of the product being smeared across a glass surface",
+      "snap-zoom onto the exact product standing upright on the marble, label facing the camera",
       "unboxing: the cap twists off and the camera punches in on the texture",
-      "physical proof: a drop of product beads on a clear glass slab and spreads smoothly",
-      "whip-in as the pump is pressed and a glossy dose appears",
-      "a fingertip scoops the cream, revealing its rich texture in the light"
+      "physical proof: the exact product held label-forward in a clean empty palm, packaging detail in crisp focus",
+      "whip-in to the closed pump and cap, packaging silhouette in sharp focus",
+      "the closed product rotates slowly in a clean hand, packaging finish catching the light"
     ],
     orbitas: ["45-degree orbit showing the pump/cap fit and the bottle silhouette", "90-degree orbit revealing packaging thickness and side finish"],
-    macros: ["the cream texture and its glossy surface", "the pump nozzle and a tiny droplet", "the dropper tip releasing a single drop", "the swatch spreading on a glass slab", "the cap thread and finish"],
+    macros: ["the packaging surface and its glossy finish", "the pump nozzle and collar", "the dropper cap and collar", "the cap thread and finish"],
     acoes: [
-      "a hand dispensing a glossy dose of the product onto a marble palette",
-      "a hand holding the open product above the vanity, a creamy swirl visible on the applicator",
-      "a hand pressing the pump, a glossy dose landing on a small glass dish",
+      "a clean, completely empty palm presenting the exact product label-forward above the marble",
+      "a hand holding the closed product above the vanity, palm clean and dry",
+      "a hand holding the product by its body, thumb resting on the closed pump, nothing dispensed",
       "a hand holding the product label-forward while the other closes the cap"
     ],
     luzes: ["soft diffused morning daylight", "bright airy key light with gentle bloom", "clean beauty light with soft wrap and subtle reflections", "warm golden-hour window light"],
-    herois: ["the product centered on the marble, fresh droplets on the surface", "the product standing still, texture swatch beside it in soft focus"]
+    herois: ["the product centered on the clean dry marble", "the product standing still with soft window light along its packaging"]
   },
   suplementos: {
     nome: "Suplementos/Fitness",
@@ -1189,7 +1189,7 @@ const CAMERA_MOVES_HUMAN = [
 ];
 
 const CLIP_NEG_BASE =
-  "wet shine on hands, oily hands, glossy wet hands, lotion on hands, fictional skincare routine, abrupt zoom, exaggerated zoom, rubbing hands together, applying cream, applying lotion, applying serum, oil on hands, empty-hand skincare gesture, hidden dial, missing wheel, flattened buttons, static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, starburst, star flare, lens flare, sparkles, sparks, glitter, twinkling stars, light flares, fake light effects";
+  "white flash, overexposed frame, flash frame, cream drop in palm, white blob on hand, liquid in palm, dollop of cream, droplet on hand, static first frame, wet shine on hands, oily hands, glossy wet hands, lotion on hands, fictional skincare routine, abrupt zoom, exaggerated zoom, rubbing hands together, applying cream, applying lotion, applying serum, oil on hands, empty-hand skincare gesture, hidden dial, missing wheel, flattened buttons, static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, starburst, star flare, lens flare, sparkles, sparks, glitter, twinkling stars, light flares, fake light effects";
 const CLIP_NEG_PRODUCT =
   "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, floating extra parts, different product model, redesigned product";
 const CLIP_NEG_WATCH =
@@ -1288,7 +1288,7 @@ const SAFE_USE_SCENES = {
     "the exact perfume bottle on a brass tray on a marble vanity with its cap lifted, a fine glowing mist drifting in soft morning light, luxury fragrance commercial photography",
   ],
   beleza: [
-    "the exact beauty product open on a white marble vanity with a glossy swatch of its texture on a glass palette, soft morning daylight, premium skincare commercial photography",
+    "the exact beauty product standing closed on a white marble vanity, nothing spilled or smeared, soft morning daylight, premium skincare commercial photography",
     "the exact beauty product held by a hand in a white robe sleeve above a bright bathroom vanity, soft diffused daylight, premium beauty commercial photography",
   ],
   suplementos: [

@@ -1485,7 +1485,7 @@
                 <div>
                   <label for="editStyle">Acabamento da Montagem</label>
                   <select id="editStyle">
-                    <option value="cinema_blockbuster" selected>Blockbuster 10/10 (Speed-Ramp + Flash)</option>
+                    <option value="cinema_blockbuster" selected>Blockbuster 10/10 (Speed-Ramp + Corte Seco Limpo)</option>
                     <option value="cinema_clean">Cinema Limpo (Cortes Secos Suaves)</option>
                     <option value="hyper_viral">Hyper-Viral (Whip-Pan Agressivo)</option>
                   </select>
@@ -2264,7 +2264,7 @@
       };
 
       const actMacro = {
-        key: "super_macro", shortLabel: "Ato 2 • Macro 100mm Esq→Dir", isHuman: false, isMacro: true, editMove: "macroSweep", trans: "radialFlash",
+        key: "super_macro", shortLabel: "Ato 2 • Macro 100mm Esq→Dir", isHuman: false, isMacro: true, editMove: "macroSweep", trans: "hardCut",
         motion: (world) => `Smooth fast 100mm macro tracking perspective gliding laterally from left to right inches from the product surface while a crisp bright highlight sweeps rapidly across every authentic micro-texture and edge, with ${world} shifting dynamically in shallow bokeh behind.`,
         desc: (m, orient, isBox, macro) => `Shot 2 (Extreme 100mm close-up macro photograph, 95% surface fill, no base visible): Ultra-close 100mm 100mm cinema macro lens positioned very close at a 20-degree oblique angle, focused tightly on the central detail (${macro}) of the exact product ${orient.short}, filling 95% of the vertical 9:16 frame so outer borders fall outside the frame. ${m.macroAccent}. Physically accurate micro-grain, sharp original markings, ${macroBgRule}.`
       };
@@ -2282,7 +2282,7 @@
       };
 
       const actMacroEdge = {
-        key: "macro_edge", shortLabel: "Ato 5 • Macro Borda Dir→Esq", isHuman: false, isMacro: true, editMove: "macroSweep", trans: "radialFlash",
+        key: "macro_edge", shortLabel: "Ato 5 • Macro Borda Dir→Esq", isHuman: false, isMacro: true, editMove: "macroSweep", trans: "hardCut",
         motion: (world) => `Silky rapid 100mm macro perspective pushing in and gliding diagonally from right to left along the opposite sculpted edge, bevels and craftsmanship details as sharp light glints race across the real surface finish and ${world} shifts smoothly in bokeh.`,
         desc: (m, orient, isBox, macro) => `Shot 5 (Extreme 100mm opposite-edge macro photograph, 95% fill, no base visible): Ultra-close 100mm 100mm cinema macro lens from the opposite right-side diagonal focused closely on the sculpted edge, side contours and ${macro} of the exact product ${orient.short}, outer edges cropped out of frame, razor-sharp real material finish and rim highlight, ${macroBgRule}.`
       };
@@ -5482,7 +5482,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     function computeSpeedRampClipTime(progress, clipDur, editMode, sliceStart = 0, sliceEnd = 1, segDur = 2.5, zoomHoldOn = false, isRealTimeLinear = false, clampNatural1x = false) {
       const dur = Number.isFinite(clipDur) && clipDur > 0.8 ? clipDur : 4.0;
-      const fullStart = dur > 2.2 ? 0.08 : 0.04;
+      const fullStart = 0.16; // ss = 0.16: descarta os 3-5 frames iniciais (imagem estatica de entrada do modelo)
       const fullEnd = Math.max(fullStart + 0.8, dur - 0.08);
       const s0 = Math.max(0, Math.min(1, Number(sliceStart) || 0));
       let s1 = Math.max(0, Math.min(1, Number(sliceEnd) || 1));
@@ -6090,7 +6090,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         } else {
           drawCroppedCover(ctx, activeDrawable, activeCrop, scale, finalPanX, panY, angle, 1, renderFilter);
         }
-        if (zoomBlurIntensity > 0.03) {
+        if (false && zoomBlurIntensity > 0.03) { // corte seco limpo: sem burst de blur/flash entre cenas
           drawZoomBlurBurst(ctx, activeDrawable, activeCrop, scale, panX, panY, angle, Math.min(0.82, zoomBlurIntensity), renderFilter);
         }
         // Só aplica partículas 2D extras se algum corte de PRODUTO cair em fallback de foto estática (NUNCA em vídeo real nem sobre rosto humano!)
@@ -6415,7 +6415,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       });
       if (loaded[0] && loaded[0].type === "video") {
-        try { loaded[0].el.currentTime = 0.12; await loaded[0].el.play().catch(() => {}); } catch {}
+        try { loaded[0].el.currentTime = 0.16; await loaded[0].el.play().catch(() => {}); } catch {}
       }
 
       const chunks = [];
@@ -6523,7 +6523,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const vDur = Number.isFinite(nextIt.el.duration) && nextIt.el.duration > 0.8 ? nextIt.el.duration : 6.0;
               const safeStartFrac = Math.min(nextSeg.sliceStart || 0, nextSeg.sliceEnd || 1);
               const isNextPerson = typeof nextSeg.cutStyle === "string" && nextSeg.cutStyle.startsWith("person_");
-              const startSeek = Math.max(0.08, safeStartFrac * (vDur - 0.12));
+              const startSeek = Math.max(0.16, 0.16 + safeStartFrac * (vDur - 0.28));
               try { nextIt.el.playbackRate = isNextPerson ? 1.0 : smoothPlaybackRate; nextIt.el.currentTime = startSeek; nextIt.el.play().catch(() => {}); } catch {}
             }
           }
@@ -11750,7 +11750,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             '<div class="nx-super-checks">' +
             '  <label><input type="checkbox" id="chkAll3DGpu100"> <span>🚀 Forçar 100% Cortes 3D GPU (desmarcado = Modo Híbrido 3+3 Econômico: 3 cortes 3D + 3 cortes 4K Cinema)</span></label>' +
             '  <label><input type="checkbox" id="chkBroadcastVoice" checked> <span>🎙️ Voz Comercial TV (Corte de Silêncios + EQ/Compressor + Sync 0,0s + Trilha Audível com Ducking)</span></label>' +
-            '  <label><input type="checkbox" id="chkNota1000Fx" checked> <span>🎬 Edição Agência Full-Screen (Punch + Flash Limpo + Boom/Whoosh/Riser • Sem Tela Dividida)</span></label>' +
+            '  <label><input type="checkbox" id="chkNota1000Fx" checked> <span>🎬 Edição Agência Full-Screen (Punch + Corte Seco Limpo + Boom/Whoosh/Riser • Sem Tela Dividida)</span></label>' +
             '</div>' +
             '<div class="nx-cta-row">' +
             '  <div>' +
@@ -14893,7 +14893,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const dm = mediaDims(el, crop);
     if (!dm.sw || !dm.sh) return;
 
-    const HALF = 0.025; // corte seco de ~0,05s entre cenas (sem dissolve/crossfade/fantasma)
+    const HALF = 0; // corte seco puro: cena inteira -> cena inteira, sem whip/flash/frame intermediario
     let off = 0, amt = 0;
     if (!o.isLastCut && o.cRem < HALF) { const q = 1 - o.cRem / HALF; amt = q * q; off = -(o.dirOut || -1) * amt * 0.55 * cw; }
     else if (o.sIdx > 0 && o.cEl < HALF) { const q = 1 - o.cEl / HALF; amt = q * q; off = (o.dirIn || 1) * amt * 0.55 * cw; }
