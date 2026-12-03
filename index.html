@@ -2302,36 +2302,42 @@
       return 12;
     }
 
+    // V53: cada clipe de 6s rende 2 cenas (0,0–2,5s e 3,0–5,5s) → metade dos clipes: 2 / 3 / 4 / 6
     function getUniqueGpuClipsForDuration(sec) {
-      return getCutCountForDuration(sec);
+      return getCutCountForDuration(sec) / 2;
     }
 
     function buildCinematographyPlan(m, targetSec) {
-      // V53: cenas de ~2,5s. Cena 1 revelação (frente + perfil direito) → Cena 2 perfil esquerdo → Cena 3 detalhe
-      // controlado → intermediárias (De Cima 60°, De Baixo p/ Cima, Giro 180° + benefícios) → Cena final de uso real.
+      // V53: N cenas de ~2,5s, 2 por clipe. Cena 1 frente + perfil direito → 2 perfil esquerdo → 3 detalhe controlado
+      // → intermediárias (De Cima 60°, De Baixo p/ Cima, Giro 180° + benefícios) → última: uso real + fechamento.
       const profile = getEffectiveDirectorProfile(m);
       const tpl = getActTemplates(m, profile);
       const base = tpl.base[0] || {};
-      const total = getUniqueGpuClipsForDuration(targetSec);
+      const totalScenes = getCutCountForDuration(targetSec);
+      const clips = totalScenes / 2;
       const midKits = ["top_down", "bottom_up", "back_180"];
+      const sceneInfo = (i) => {
+        if (i === 0) return { role: "scene_reveal", kit: ["frontal", "right_45"], label: "Frente + Perfil Direito" };
+        if (i === 1) return { role: "scene_left_profile", kit: ["left_60"], label: "Perfil Esquerdo" };
+        if (i === 2) return { role: "scene_detail", kit: ["frontal"], label: "Detalhe Controlado" };
+        if (i === totalScenes - 1) return { role: "scene_final_use", kit: ["frontal"], label: "Uso Real + Fechamento" };
+        return { role: "scene_middle", kit: [midKits[(i - 3) % midKits.length]], label: `Ângulo Extra ${i - 2}` };
+      };
       const plan = [];
-      for (let i = 0; i < total; i++) {
-        let role, kitKeys, label, isHuman = false, isMacro = false;
-        if (i === 0) { role = "scene_reveal"; kitKeys = ["frontal", "right_45"]; label = "Revelação • Frente + Perfil Direito"; }
-        else if (i === 1) { role = "scene_left_profile"; kitKeys = ["left_60"]; label = "Órbita • Perfil Esquerdo"; }
-        else if (i === 2) { role = "scene_detail"; kitKeys = ["frontal"]; label = "Detalhe Controlado"; isMacro = true; }
-        else if (i === total - 1) { role = "scene_final_use"; kitKeys = ["frontal"]; label = "Uso Real + Fechamento"; isHuman = true; }
-        else { role = "scene_middle"; kitKeys = [midKits[(i - 3) % midKits.length]]; label = `Ângulo Extra ${i - 2}`; }
+      for (let k = 0; k < clips; k++) {
+        const iA = k * 2, iB = k * 2 + 1;
+        const A = sceneInfo(iA), B = sceneInfo(iB);
         plan.push({
           ...base,
-          key: `scene_${i + 1}`,
-          role,
-          isHuman,
-          isMacro,
-          sceneIndex: i,
-          sceneTotal: total,
-          kitKeys,
-          shortLabel: `Cena ${i + 1}/${total} • ${label}`
+          key: `clip_${k + 1}`,
+          role: A.role,
+          isHuman: iB === totalScenes - 1,
+          isMacro: iA === 2,
+          sceneIndex: iA,
+          sceneIndices: [iA, iB],
+          sceneTotal: totalScenes,
+          kitKeys: [...new Set([...A.kit, ...B.kit])],
+          shortLabel: `Clipe ${k + 1}/${clips} • Cenas ${iA + 1}-${iB + 1} • ${A.label} / ${B.label}`
         });
       }
       return plan;
@@ -6932,7 +6938,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = retryState?.engineUsed || (chosenEngine === "h3_max" ? `MiniMax H3-Max ${totalUnique} Cenas (Reference → Image-to-Video)` : chosenEngine === "veo_lite"
+      let engineUsed = retryState?.engineUsed || (chosenEngine === "h3_max" ? `MiniMax H3-Max ${totalUnique} clipes • ${totalUnique * 2} Cenas (Reference → Image-to-Video)` : chosenEngine === "veo_lite"
         ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
         : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
@@ -7167,7 +7173,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     videoEngine: chosenEngine === "h3_max" ? "h3-max" : undefined,
                     imageUrl: kfUrl,
                     sceneIndex: act.sceneIndex,
-                    sceneTotal: act.sceneTotal || totalUnique,
+                    sceneIndices: act.sceneIndices,
+                    sceneTotal: act.sceneTotal || totalUnique * 2,
                     sceneTotalSeconds: targetSec,
                     totalDuration: targetSec,
                     duration: chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "4" : "5"),
@@ -14402,11 +14409,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // V53: modo cenas — 1 clipe por cena, na ordem do plano, ~2,5s cada (sem repetir cena, sem picotar)
     if (vids.every((v) => v.act && Number.isInteger(v.act.sceneIndex))) {
       const ordered = vids.slice().sort((a, b) => a.act.sceneIndex - b.act.sceneIndex);
-      const sceneDirs = Array.from({ length: ordered.length + 1 }, () => (Math.random() < 0.5 ? -1 : 1));
-      const sceneOut = ordered.map((v, i) => ({
-        ...v, sliceStart: 0.04, sliceEnd: 0.46, cutStyle: "hero_open", reversedHero: false, nxDur: 2.5, nxWhip: true,
-        nxWhipDirIn: sceneDirs[i], nxWhipDirOut: sceneDirs[i + 1]
-      }));
+      const sceneDirs = Array.from({ length: ordered.length * 2 + 1 }, () => (Math.random() < 0.5 ? -1 : 1));
+      // cada clipe de 6s → 2 cenas distintas: 0,0–2,5s e 3,0–5,5s
+      const sceneOut = [];
+      ordered.forEach((v) => {
+        [[0.0, 2.5 / 6], [3.0 / 6, 5.5 / 6]].forEach(([a, b]) => {
+          const i = sceneOut.length;
+          sceneOut.push({
+            ...v, sliceStart: Number(a.toFixed(3)), sliceEnd: Number(b.toFixed(3)), cutStyle: "hero_open", reversedHero: false, nxDur: 2.5, nxWhip: true,
+            nxWhipDirIn: sceneDirs[i], nxWhipDirOut: sceneDirs[i + 1]
+          });
+        });
+      });
       return sceneOut;
     }
     const kitAll = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));

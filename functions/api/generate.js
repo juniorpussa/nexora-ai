@@ -2187,18 +2187,26 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
     parts.push(CAMERA_MOVES_PRODUCT[idx % CAMERA_MOVES_PRODUCT.length]);
   }
 
-  // V53: cena proporcional (~2,5s) com estrutura obrigatória por duração
+  // V53: cada clipe de 6s cobre 2 cenas (0,0–2,5s e 3,0–5,5s) com estrutura obrigatória por duração
   const sceneTotalSec = Number(body?.sceneTotalSeconds ?? body?.totalDuration ?? body?.videoDuration ?? 0);
-  const sceneIdxRaw = body?.sceneIndex;
+  const idxList = (Array.isArray(body?.sceneIndices) ? body.sceneIndices : [body?.sceneIndex])
+    .filter((v) => v !== undefined && v !== null && v !== "")
+    .map((v) => Math.max(0, Math.floor(Number(v)) || 0))
+    .slice(0, 2);
   let sceneMode = false;
-  if (sceneTotalSec > 0 && sceneIdxRaw !== undefined && sceneIdxRaw !== null && sceneIdxRaw !== "") {
+  if (sceneTotalSec > 0 && idxList.length) {
     const bp = buildSceneBlueprint(sceneTotalSec, safeNicheKey(body));
-    const sc = bp[Math.min(bp.length - 1, Math.max(0, Math.floor(Number(sceneIdxRaw)) || 0))];
-    if (sc) {
+    const scs = idxList.map((i) => bp[Math.min(bp.length - 1, i)]).filter(Boolean);
+    if (scs.length) {
       sceneMode = true;
       parts.length = 0;
-      parts.push(`Premium vertical commercial video, scene ${sc.index + 1} of ${sc.total} (about ${sc.seconds} seconds) of ${productName}${productDesc ? ` (${productDesc})` : ""}.`);
-      parts.push(sc.text);
+      const subject = `${productName}${productDesc ? ` (${productDesc})` : ""}`;
+      parts.push("Image 1 is the exact real product; the other reference images show the same product from other angles.");
+      if (scs.length === 1) {
+        parts.push(`Premium vertical commercial video of ${subject}. ${scs[0].text}`);
+      } else {
+        parts.push(`Premium vertical commercial video of ${subject} with two distinct shots in one continuous take. From 0.0s to 2.5s: ${scs[0].text} At 3.0s the camera moves to the next shot, lasting until 5.5s: ${scs[1].text}`);
+      }
       parts.push(PRODUCT_GEOMETRY_LOCK);
       if (ctx.isWatch) parts.push(WATCH_GEOMETRY_DETAIL_LOCK);
       parts.push(SCENE_STRUCTURAL_LOCK);
@@ -2285,10 +2293,13 @@ function buildH3MaxPayload({ prompt, imageUrl, seed }) {
 }
 
 // V53: reference-to-video (US$ 0,05/s) — recebe as URLs limpas do produto + Kit 6 Ângulos, sem foto intermediária
+// Campo oficial (fal.ai): reference_image_urls (lista). Nunca enviado vazio.
 function buildH3MaxRefPayload({ prompt, imageUrls, seed }) {
+  const refs = (Array.isArray(imageUrls) ? imageUrls : []).filter((u) => typeof u === "string" && u.trim());
   return {
     prompt,
-    image_urls: imageUrls,
+    reference_image_urls: refs,
+    aspect_ratio: "9:16",
     duration: H3_MAX_DURATION,
     resolution: H3_MAX_RESOLUTION,
     prompt_expansion_mode: "disabled",
@@ -3572,7 +3583,7 @@ export async function onRequestPost(context) {
       const sceneRef = resolvedImageUrl || stitch.imageUrl;
       const refImages = collectClipReferenceImages(body, sceneRef);
       const cutIdxSafe = Math.max(0, Math.floor(stitch.cutIndex || 0));
-      const hasSceneIndex = body?.sceneIndex !== undefined && body?.sceneIndex !== null && body?.sceneIndex !== "";
+      const hasSceneIndex = (body?.sceneIndex !== undefined && body?.sceneIndex !== null && body?.sceneIndex !== "") || (Array.isArray(body?.sceneIndices) && body.sceneIndices.length > 0);
       const singleShotPrompt = toFalSafePrompt(
         direcao
           ? (hasSceneIndex
@@ -3613,6 +3624,10 @@ export async function onRequestPost(context) {
           promptForModel = singleShotPrompt;
           payload = buildH3MaxRefPayload({ prompt: promptForModel, imageUrls: refImages.slice(0, 7), seed });
         } else if (model === CLIP_MODEL_H3_MAX || model === CLIP_MODEL_H3_MAX_TURBO) {
+          if (!stitch.imageUrl) {
+            attempts.push({ model, skipped: "sem image_url" });
+            continue;
+          }
           promptForModel = singleShotPrompt;
           payload = buildH3MaxPayload({ prompt: promptForModel, imageUrl: stitch.imageUrl, seed });
         } else {
