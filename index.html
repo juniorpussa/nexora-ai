@@ -7962,7 +7962,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     window.NX_KIT_V = 54;
     // Cache global do kit: reabrir o mesmo produto/foto leva 0 s (IndexedDB, 30 dias)
     // Limpeza única do cache antigo (v1 podia guardar ângulos feitos com outras fotos do anúncio / vários produtos)
-    try { if (localStorage.getItem("nx_kitcache_clean") !== "2") { indexedDB.deleteDatabase("nexora_kit_cache"); localStorage.setItem("nx_kitcache_clean", "2"); } } catch {}
+    try { if (localStorage.getItem("nx_kitcache_clean") !== "v82_faithful_angles") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v82_faithful_angles"); } } catch {}
     async function nxHashStr(s) {
       s = String(s || "");
       const src = s.length > 400000 ? s.slice(0, 200000) + s.slice(-200000) + s.length : s;
@@ -7971,7 +7971,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxKitDb() {
       return new Promise((res, rej) => {
-        const rq = indexedDB.open("nexora_kit_cache_v2", 1);
+        const rq = indexedDB.open("nexora_kit_cache_v82_faithful_angles", 1);
         rq.onupgradeneeded = () => rq.result.createObjectStore("kits");
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
@@ -8296,15 +8296,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const phase1Specs = [
           {
             slot: 1, key: "right_45", label: "2. Lado Direito (45°/90°)",
-            prompt: `True 75-degree right side profile studio product photo of the EXACT single item from the input image, rotated on its vertical axis so its right flank and side thickness face the camera (object facing right), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
+            prompt: `True open 3/4 right profile studio product photo (between 35 and 70 degrees, NEVER an edge-on narrow view) of the EXACT single item from the input image, rotated on its vertical axis so its right flank and side thickness face the camera with every protruding part, wheel, dial and button fully visible (object facing right), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
           },
           {
             slot: 2, key: "left_60", label: "3. Lado Esquerdo (60°/90°)",
-            prompt: `True 75-degree left side profile studio product photo of the EXACT single item from the input image, rotated on its vertical axis so its left flank and side thickness face the camera (object facing left), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
+            prompt: `True open 3/4 left profile studio product photo (between 35 and 70 degrees, NEVER an edge-on narrow view) of the EXACT single item from the input image, rotated on its vertical axis so its left flank and side thickness face the camera with every protruding part, wheel, dial and button fully visible (object facing left), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
           },
           {
             slot: 3, key: "top_down", label: "4. De Cima p/ Baixo (60°)",
-            prompt: `High-angle 60-degree top-down studio product photo looking down at the top surface of the EXACT single item from the input image, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands.`
+            prompt: `High-angle 60-degree top-down studio product photo looking down at the top surface of the EXACT single item from the input image, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands, all protruding parts visible.`
           },
           {
             slot: 4, key: "bottom_up", label: "5. De Baixo p/ Cima (45°)",
@@ -8375,6 +8375,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") { try { window.__NEXORA_VAULT_AUTOSAVE__("kit 4 ângulos"); } catch {} }
         };
         if (angles3Status) angles3Status.textContent = "1/6 salvo (Frontal Hero)... " + blockLabels[0];
+        const frontalVision = prepareVisionImageForDescribe(transparent916DataUrl);
+        let nxFidelityReplaced = false;
         const angleTask = (sp) => async () => {
             let r = null;
             const tc = new AbortController();
@@ -8386,9 +8388,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             catch (e) { if (sig && sig.aborted) throw e; r = null; }
             finally { clearTimeout(hard); if (sig) sig.removeEventListener("abort", onAb); }
             if (r && (r.dataUrl || r.pngUrl)) {
+              // verifyAngleFidelity (Gemini 2.5 Flash): compara com o Frontal; infiel → substitui pelo Frontal aprovado (nunca entra imagem defeituosa no vídeo)
+              try {
+                setAngleSlotState(sp.slot, "Verificando fidelidade...", false);
+                const [va, vb] = await Promise.all([frontalVision, prepareVisionImageForDescribe(r.dataUrl || r.pngUrl)]);
+                const vr = await callApi({ task: "verify_angle_fidelity", referenceImage: va, candidateImage: vb, angleLabel: sp.label }, 22000, sig);
+                if (vr && vr.ok && vr.faithful === false) {
+                  r = { pngUrl: transparent916DataUrl, dataUrl: transparent916DataUrl, studioUrl: whiteStudioBase916, replaced: true, reason: vr.reason || "" };
+                  nxFidelityReplaced = true;
+                }
+              } catch (e) { if (e && e.message === "ABORTED_RUN") throw e; }
               const showSrc = r.dataUrl || r.pngUrl;
               setAngleSlotState(sp.slot, `<img src="${showSrc}" alt="${sp.label}" />`, true);
-              liveKit.push({ key: sp.key, angle: sp.key, label: sp.label, url: r.pngUrl || showSrc, dataUrl: r.dataUrl || showSrc, savedAt: Date.now(), kitV: window.NX_KIT_V });
+              liveKit.push({ key: sp.key, angle: sp.key, label: sp.label, url: r.pngUrl || showSrc, dataUrl: r.dataUrl || showSrc, savedAt: Date.now(), kitV: window.NX_KIT_V, ...(r.replaced ? { fidelityReplaced: true } : {}) });
               if (angles3Status) angles3Status.textContent = liveKit.length >= 6 ? "Bloco 3/3: Traseira 180°... 6/6 ângulos prontos!" : `${liveKit.length}/6 salvos...`;
               window.nexora3Angles = liveKit.slice(); window.nexora6Angles = window.nexora3Angles;
               if (!nxKitReleased && ["frontal", "right_45", "left_60"].every((k) => liveKit.some((x) => x.key === k))) {
@@ -8482,7 +8494,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         }
 
-        if (kitCacheKey && ["frontal", "right_45", "left_60", "top_down", "bottom_up", "back_180"].every((k) => finalKit.some((x) => x.key === k && x.dataUrl && !String(x.dataUrl).startsWith("http")))) {
+        if (kitCacheKey && !nxFidelityReplaced && ["frontal", "right_45", "left_60", "top_down", "bottom_up", "back_180"].every((k) => finalKit.some((x) => x.key === k && x.dataUrl && !String(x.dataUrl).startsWith("http")))) {
           nxKitCachePut(kitCacheKey, finalKit.map((x) => ({ key: x.key, label: x.label, dataUrl: x.dataUrl })));
         }
         // SALVAMENTO AUTOMÁTICO E PERMANENTE DOS 6 ÂNGULOS NO INDEXEDDB (REUTILIZE AMANHÃ COM 0 CRÉDITOS!)

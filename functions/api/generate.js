@@ -1189,7 +1189,7 @@ const CAMERA_MOVES_HUMAN = [
 ];
 
 const CLIP_NEG_BASE =
-  "rubbing hands together, applying cream, applying lotion, applying serum, oil on hands, empty-hand skincare gesture, hidden dial, missing wheel, flattened buttons, static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, starburst, star flare, lens flare, sparkles, sparks, glitter, twinkling stars, light flares, fake light effects";
+  "wet shine on hands, oily hands, glossy wet hands, lotion on hands, fictional skincare routine, abrupt zoom, exaggerated zoom, rubbing hands together, applying cream, applying lotion, applying serum, oil on hands, empty-hand skincare gesture, hidden dial, missing wheel, flattened buttons, static image, still frame, frozen, no motion, slideshow, stutter, jitter, flicker, blurry, low quality, worst quality, jpeg artifacts, overexposed, oversaturated, color shift, subtitles, captions, text overlay, watermark, morphing, warping, melting, deformed, distorted, changing shape, duplicate product, extra objects, cropped product, scene cut, transition, starburst, star flare, lens flare, sparkles, sparks, glitter, twinkling stars, light flares, fake light effects";
 const CLIP_NEG_PRODUCT =
   "warped label, garbled text, changing logo, extra lid, stacked lids, bent container, stretched product, floating extra parts, different product model, redesigned product";
 const CLIP_NEG_WATCH =
@@ -1549,6 +1549,7 @@ const ACTION_CREDIT_COSTS = {
   fetch_product_link: 0,
   proxy_image: 0,
   pick_single_unit_photo: 0,
+  verify_angle_fidelity: 0,
   triage_product_photos: 0,
   submit_clip: 3,
   submit_music: 1,
@@ -1571,6 +1572,7 @@ const ACTION_DESCRIPTIONS = {
   fetch_product_link: "Importação do produto por link",
   proxy_image: "Proxy de imagem do anúncio (anti-CORS)",
   pick_single_unit_photo: "Escolha da foto com UMA única unidade do produto",
+  verify_angle_fidelity: "Verificação de fidelidade de ângulo 3D",
   triage_product_photos: "Triagem das fotos + preenchimento dos campos em 1 chamada",
   submit_clip: "Geração de clipe de vídeo cinematográfico",
   submit_music: "Geração de trilha sonora cinematográfica (Lyria 2)",
@@ -1613,6 +1615,7 @@ const ACTION_ALIASES = {
   import_link: "fetch_product_link",
   proxy_image: "proxy_image",
   pick_single_unit_photo: "pick_single_unit_photo",
+  verify_angle_fidelity: "verify_angle_fidelity",
   triage_product_photos: "triage_product_photos",
   triage_photos: "triage_product_photos",
   check_single_unit: "pick_single_unit_photo",
@@ -2245,7 +2248,7 @@ const SCENE_TWO_PROFILES =
   "Throughout the shot the real product keeps turning smoothly and continuously, showing its right profile (Angle 2) and its left profile (Angle 3) in turn, never static.";
 
 const SCENE_MOTION_ZOOM =
-  "The product rotates and moves smoothly and continuously while the camera applies a simultaneous smooth progressive dolly zoom-in from 1.0x to 1.35x, keeping the full product crisp and well-framed, never overly cropped.";
+  "The product keeps rotating gently and continuously while the camera applies a smooth, controlled cinematic push-in of only 10% to 20% (1.0x to 1.2x), never an abrupt or exaggerated zoom, keeping the full product crisp and well-framed, never overly cropped.";
 
 // Ângulo do Kit usado por cada cena intermediária (mesma ordem de sceneMiddlePool)
 const MID_SCENE_KITS = [["top_down"], ["bottom_up"], ["back_180"], ["frontal"], ["frontal"], ["right_45", "frontal"], ["frontal"], ["bottom_up"]];
@@ -2263,38 +2266,36 @@ function sceneMiddlePool(copy, nicheKey) {
   ];
 }
 
+// Coreografia UNIVERSAL cíclica (10s/4, 15s/6, 20s/8, 30s/12 cenas): Direita rotacional → Esquerda rotacional → Baixo p/ Cima → Cima p/ Baixo
+function sceneCycleText(c, copy) {
+  const SOFT = "smooth, controlled cinematic push-in (10% to 20% zoom only)";
+  if (c === 0) return `A ${SOFT} while the product rotates gently to the right 3/4 profile (right flank toward the camera), keeping 100% of the silhouette and every part visible, using the right-side and front reference images.`;
+  if (c === 1) return `A ${SOFT} while the product rotates gently to the left 3/4 profile (35 to 70 degrees, left flank toward the camera), anchored on the Angle 3 left side reference image; never closing into a narrow edge-on angle, never showing the right side; every protruding part — selector dial, wheels, buttons, latches, blades — stays visible and in relief. ${SCENE_RICH_SET}`;
+  if (c === 2) return `Smooth upward tilt-up camera motion with a subtle macro push-in (10% to 20% only) while the product keeps a slight continuous rotation, highlighting details, relief, gears and finish: ${copy.detail}; the whole silhouette stays in frame.`;
+  return "Smooth downward tilt-down camera reveal, from above to below, with the product in gentle continuous rotation, the whole silhouette in frame and every protruding part visible.";
+}
+const CYCLE_KITS = [["right_45", "frontal"], ["left_60"], ["bottom_up", "frontal"], ["top_down", "frontal"]];
+const CYCLE_ROLES = ["reveal", "left_profile", "detail", "middle"];
+
 function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
   const copy = NICHE_SCENE_COPY[nicheKey] || NICHE_SCENE_COPY.universal;
   const total = sceneCountForDuration(totalSec);
-  const mids = sceneMiddlePool(copy, nicheKey);
   const persona = resolvePersonaCoherence(nicheKey, personaGender);
   const scenes = [];
   for (let i = 0; i < total; i++) {
     let role, text, kit;
-    if (i === 0) {
-      role = "reveal";
-      kit = ["right_45", "frontal"];
-      text = "Kinetic snap-zoom into a sharp medium shot of the real product, then a smooth gentle rotation to the right showing its right side profile (+45 to +90 degrees, right flank facing camera), using only the right-side and front reference images.";
-    } else if (i === 1) {
-      role = "left_profile";
-      kit = ["left_60"];
-      text = `Short smooth lateral orbit on the LEFT flank only, from 45 to 85 degrees of the left side profile (left flank facing camera), anchored on the Angle 3 left side reference image: NEVER rotate toward the 0-degree narrow head-on front; keep every protruding part — the selector dial, buttons, latches, wheels and blades — 100% visible and in relief for the whole shot while a progressive zoom-in runs at the same time; never show the right side. ${SCENE_RICH_SET}`;
-    } else if (i === 2) {
-      role = "detail";
-      kit = ["frontal"];
-      text = `${MACRO_TRAVEL}, adapted to this product: ${copy.detail}.`;
-    } else if (i === total - 1) {
+    if (i === total - 1) {
       role = "final_use";
       kit = ["frontal"];
-      text = `Real use in context: ${copy.use}. Single product cleanly worn or held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the hand gently presents the product and turns it slightly with smooth natural movement while the camera performs a smooth progressive zoom-in, the product stays sharp and fully visible, then settles into a clean, authoritative closing Hero Lock frame. ${ACTION_LOCK_NO_CREAM} ${persona.clause}`;
+      text = `${sceneCycleText(3, copy)} It settles into a clean presentation: ${copy.use}. Single product cleanly held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the hand gently presents the product and turns it slightly while the camera performs a smooth progressive zoom-in, then it settles into a clean, authoritative closing Hero Lock frame. ${PRODUCT_PRESENTATION_LOCK} ${ACTION_LOCK_NO_CREAM} ${persona.clause}`;
     } else {
-      role = "middle";
-      kit = MID_SCENE_KITS[(i - 3) % MID_SCENE_KITS.length];
-      text = mids[(i - 3) % mids.length];
+      const c = i % 4;
+      role = i < 3 ? CYCLE_ROLES[i] : "middle";
+      kit = CYCLE_KITS[c];
+      text = sceneCycleText(c, copy);
+      text = `${text} ${SCENE_MOTION_ZOOM} ${NO_HANDS_CLAUSE}`; // mão SOMENTE na cena final de uso real
     }
-    if (!text.startsWith(MACRO_PUSH) && !text.startsWith(MACRO_TRAVEL)) text = `${text} ${SCENE_MOTION_ZOOM}`;
-    if (role !== "final_use") text = `${text} ${NO_HANDS_CLAUSE}`; // mão SOMENTE na cena final de uso real
-    if (role === "middle") text = `${text} ${SCENE_TWO_PROFILES}`;
+    if (role === "final_use") text = `${text} ${SCENE_MOTION_ZOOM}`;
     scenes.push({ index: i, total, role, kitKeys: kit, seconds: SCENE_SECONDS, text });
   }
   return scenes;
@@ -2318,6 +2319,9 @@ function buildAngleLegend(body) {
 
 const STRUCTURAL_INTEGRITY_LOCK =
   "STRUCTURAL INTEGRITY LOCK: Every protruding part, dial, wheel, rotary gear, button, clasp, blade guard, and surface detail visible in the reference angles MUST remain 100% intact, solid, and clearly visible throughout the entire shot — NEVER flatten, morph, or hide structural parts during camera rotation.";
+
+const PRODUCT_PRESENTATION_LOCK =
+  "PRODUCT PRESENTATION ONLY LOCK: Focus 100% on presenting the product clearly. Clean, completely dry matte hands — strictly NO cream, NO lotion, NO oil, NO wet shine, NO rubbing. Hands only hold or showcase the product naturally and steadily.";
 
 const ACTION_LOCK_NO_CREAM =
   "ACTION LOCK: Start the shot IMMEDIATELY with hands cleanly holding or demonstrating the solid physical product in proper ergonomic grip — NEVER rub hands together, NEVER apply cream, lotion, serum, or oil, and NEVER show empty-hand skincare gestures.";
@@ -3433,6 +3437,29 @@ async function triageProductPhotos(body, falKey) {
   return { ok: false, error: lastErr || "visão indisponível" };
 }
 
+// Gemini 2.5 Flash compara um ângulo gerado com o Frontal (Imagem 1): mesma unidade, peças salientes/rodas/discos/botões intactos e visíveis?
+async function verifyAngleFidelity(body, falKey) {
+  const mime = "image/jpeg";
+  const ref = normalizeSingleImage(body?.referenceImage, mime);
+  const cand = normalizeSingleImage(body?.candidateImage, mime);
+  if (!ref || !cand) return { ok: false, error: "envie referenceImage e candidateImage" };
+  const prompt =
+    "Image 0 is the reference product (front view). Image 1 is a generated angle of the same product. " +
+    "Does Image 1 show the EXACT same single product with all protruding parts, wheels, dials, buttons, and silhouette intact and clearly visible (not hidden in a narrow edge-on view and not missing parts)? " +
+    'Also answer faithful=false if there are duplicate units, a different color, packaging, hands, or a different product. Answer ONLY with JSON: {"faithful": true or false, "reason": "short reason"}';
+  for (const model of LLM_MODELS) {
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: [ref, cand], prompt, temperature: 0, max_tokens: 200 }, 25000);
+    const txt = r.ok ? extractTextOutput(r.data) : "";
+    const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) continue;
+    try {
+      const p = JSON.parse(m[0]);
+      return { ok: true, faithful: p.faithful !== false && String(p.faithful).toLowerCase() !== "false", reason: String(p.reason || "").slice(0, 200), model };
+    } catch (_) {}
+  }
+  return { ok: false, error: "visão indisponível" };
+}
+
 // CDNs de imagem aceitas pelo proxy anti-CORS (TikTok e principais lojas) — evita virar proxy aberto
 const PROXY_IMAGE_HOSTS_RX = /(^|\.)(tiktokcdn(-us|-eu)?\.com|ttcdn(-us|-eu)?\.com|tiktokv\.(com|us)|ibytedtos\.com|byteoversea\.com|ttwstatic\.com|muscdn\.com|byteimg\.com|ibyteimg\.com|shopee\.(com|com\.br|com\.mx|sg|co\.id|ph|vn|co\.th|tw)|shopeemobile\.com|susercontent\.com|mlstatic\.com|mercadolibre\.com(\.[a-z]{2})?|mercadolivre\.com\.br|media-amazon\.com|ssl-images-amazon\.com|alicdn\.com|aliexpress\.(com|us)|aliexpress-media\.com|magazineluiza\.com\.br)$/i;
 
@@ -3928,6 +3955,11 @@ export async function onRequestPost(context) {
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
 
+    if (action === "verify_angle_fidelity") {
+      const out = await verifyAngleFidelity(body, falKey);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
     if (action === "pick_single_unit_photo") {
       const out = await pickSingleUnitPhoto(body, falKey);
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
@@ -4366,7 +4398,7 @@ export async function onRequestPost(context) {
       if (debrand) finalScenePrompt = `${finalScenePrompt} ${isWatchScenePhoto ? WATCH_DEBRAND_CLAUSE : PRODUCT_DEBRAND_CLAUSE} ${IMAGE_FIDELITY_CLEAN_LOCK}`;
       if (debrand && action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${ANGLE_BRAND_REMOVAL_CLAUSE}`;
       if (action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${SINGLE_UNIT_CLAUSE}`;
-      if (action === "generate_angle") finalScenePrompt = `${finalScenePrompt} CAMERA ORBIT OVERRIDE: the geometry/identity locks above apply to the product's shape, colors and materials ONLY, NOT to the viewpoint. The camera MUST move to the new perspective described at the start of this prompt; the output must never repeat the static pose, framing or viewing angle of the reference image.`;
+      if (action === "generate_angle") finalScenePrompt = `${finalScenePrompt} CAMERA ORBIT OVERRIDE: the geometry/identity locks above apply to the product's shape, colors and materials ONLY, NOT to the viewpoint. The camera MUST move to the new perspective described at the start of this prompt; the output must never repeat the static pose, framing or viewing angle of the reference image. NEVER an edge-on 0-degree narrow blind view: always an open 3/4 view between 35 and 70 degrees with every protruding part, wheel, dial and button fully visible.`;
       if (action === "generate_angle") {
         const rawAnglePrompt = String(promptText || "");
         if (/facing\s+left|left[-\s]facing|left\s+3\/4/i.test(rawAnglePrompt)) finalScenePrompt = `${finalScenePrompt} ${ANGLE_LEFT_CLAUSE}`;
