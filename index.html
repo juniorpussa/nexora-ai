@@ -3855,12 +3855,14 @@
               inlineVoiceScript.dispatchEvent(new Event("input", { bubbles: true }));
             }
           }
-          if (res.desc && productDetailHint && (forceOverwrite || !productDetailHint.value.trim())) {
+          if (res.desc && productDetailHint && (forceOverwrite || !productDetailHint.value.trim() || productDetailHint.dataset.nxAuto === "1")) {
             productDetailHint.value = res.desc;
+            productDetailHint.dataset.nxAuto = "1";
             productDetailHint.dispatchEvent(new Event("input", { bubbles: true }));
           }
-          if (res.macro && macroTarget && (forceOverwrite || !macroTarget.value.trim())) {
+          if (res.macro && macroTarget && (forceOverwrite || !macroTarget.value.trim() || macroTarget.dataset.nxAuto === "1")) {
             macroTarget.value = res.macro;
+            macroTarget.dataset.nxAuto = "1";
             macroTarget.dispatchEvent(new Event("input", { bubbles: true }));
           }
           if (typeof window.__NEXORA_APPLY_NICHE__ === "function") {
@@ -8088,11 +8090,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             inlineProductName.dataset.nxAuto = "1";
             inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
           }
-          if (d.desc && productDetailHint && !productDetailHint.value.trim()) {
+          if (d.desc && productDetailHint && (!productDetailHint.value.trim() || productDetailHint.dataset.nxAuto === "1")) {
             productDetailHint.value = d.desc;
+            productDetailHint.dataset.nxAuto = "1";
             productDetailHint.dispatchEvent(new Event("input", { bubbles: true }));
           }
-          if (d.macro && macroTarget && !macroTarget.value.trim()) macroTarget.value = d.macro;
+          if (d.macro && macroTarget && (!macroTarget.value.trim() || macroTarget.dataset.nxAuto === "1")) { macroTarget.value = d.macro; macroTarget.dataset.nxAuto = "1"; }
           return true;
         };
         let preDesc = null;
@@ -8118,6 +8121,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               if (err && (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403)) throw err;
             }
           }
+          if (!isolatedUrl) throw new Error("Não consegui isolar uma única unidade do kit (cores/unidades duplicadas). Tente novamente ou envie uma foto de um só produto.");
         }
 
         // ECONOMIA INTELIGENTE: se a foto já está sem fundo, reaproveita sem pagar remove_bg de novo!
@@ -8335,13 +8339,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             inlineProductName.dataset.nxAuto = "1";
             inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
           }
-          if (descRes.value.desc && productDetailHint && !productDetailHint.value.trim()) {
+          if (descRes.value.desc && productDetailHint && (!productDetailHint.value.trim() || productDetailHint.dataset.nxAuto === "1")) {
             productDetailHint.value = descRes.value.desc;
+            productDetailHint.dataset.nxAuto = "1";
             productDetailHint.dispatchEvent(new Event("input", { bubbles: true }));
             descNote = " + Descrição IA ✓";
           }
-          if (descRes.value.macro && macroTarget && !macroTarget.value.trim()) {
+          if (descRes.value.macro && macroTarget && (!macroTarget.value.trim() || macroTarget.dataset.nxAuto === "1")) {
             macroTarget.value = descRes.value.macro;
+            macroTarget.dataset.nxAuto = "1";
           }
         }
 
@@ -14430,7 +14436,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   }, true);
   // Nome digitado pelo usuário → completa campos vazios com o nicho real
   document.addEventListener("input", (e) => {
-    if (e.isTrusted && e.target && e.target.id === "inlineProductName") delete e.target.dataset.nxAuto;
+    if (e.isTrusted && e.target && (e.target.id === "inlineProductName" || e.target.id === "productDetailHint" || e.target.id === "macroTarget")) delete e.target.dataset.nxAuto;
   }, true);
   document.addEventListener("input", (e) => {
     if (!e.isTrusted || !e.target || e.target.id !== "inlineProductName") return;

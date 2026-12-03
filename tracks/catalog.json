@@ -8,7 +8,15 @@
    "title": "Epic Main Menu Theme Loop",
    "creator": "cynicmusic",
    "source": "https://opengameart.org/content/epic-main-menu-theme-loop",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "neutral",
+   "tags": [
+    "epic",
+    "ost",
+    "percussion",
+    "track",
+    "honor"
+   ]
   },
   {
    "file": "tracks/luxo-02.mp3",
@@ -16,7 +24,12 @@
    "title": "Jrpg Trailer Theme",
    "creator": "",
    "source": "https://opengameart.org/content/jrpg-trailer-theme",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "neutral",
+   "tags": [
+    "jprg",
+    "rpg"
+   ]
   },
   {
    "file": "tracks/luxo-03.mp3",
@@ -24,7 +37,16 @@
    "title": "Cynic Battle Loop",
    "creator": "",
    "source": "https://opengameart.org/content/cynic-battle-loop",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "rpg",
+    "battle",
+    "epic",
+    "war",
+    "action",
+    "fight"
+   ]
   },
   {
    "file": "tracks/luxo-04.mp3",
@@ -32,7 +54,16 @@
    "title": "I Swear I Saw It Background Track",
    "creator": "",
    "source": "https://opengameart.org/content/i-swear-i-saw-it-background-track",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "background",
+    "loop",
+    "dark",
+    "mystery",
+    "space",
+    "ambient"
+   ]
   },
   {
    "file": "tracks/luxo-05.mp3",
@@ -40,7 +71,12 @@
    "title": "Pressure",
    "creator": "",
    "source": "https://opengameart.org/content/pressure",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "background",
+    "dark"
+   ]
   },
   {
    "file": "tracks/luxo-06.mp3",
@@ -48,7 +84,15 @@
    "title": "Oriented",
    "creator": "",
    "source": "https://opengameart.org/content/oriented",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "background",
+    "track",
+    "dark",
+    "east",
+    "oriental"
+   ]
   },
   {
    "file": "tracks/luxo-07.mp3",
@@ -56,7 +100,16 @@
    "title": "ali-khans-palace",
    "creator": "",
    "source": "https://opengameart.org/content/ali-khans-palace",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "piano",
+    "palace",
+    "percussion",
+    "drum",
+    "jazz",
+    "samples"
+   ]
   },
   {
    "file": "tracks/luxo-08.mp3",
@@ -64,7 +117,12 @@
    "title": "jazz-guitar-piece-with-rythym",
    "creator": "",
    "source": "https://opengameart.org/content/jazz-guitar-piece-with-rythym",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "neutral",
+   "tags": [
+    "jazz",
+    "guitar"
+   ]
   },
   {
    "file": "tracks/luxo-09.mp3",
@@ -72,7 +130,13 @@
    "title": "Dark Untilted Remix",
    "creator": "",
    "source": "https://opengameart.org/content/dark-untilted-remix",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "dark",
+    "remix",
+    "distorted guitar"
+   ]
   },
   {
    "file": "tracks/energetico-01.mp3",
@@ -80,7 +144,16 @@
    "title": "Knock Down The Tower Of Pigs",
    "creator": "",
    "source": "https://opengameart.org/content/knock-down-the-tower-of-pigs",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "electronic",
+    "physics",
+    "2023",
+    "level",
+    "stage",
+    "lighthearted"
+   ]
   },
   {
    "file": "tracks/energetico-02.mp3",
@@ -88,7 +161,16 @@
    "title": "psycho-punch-loop-fps-shoot-em-up",
    "creator": "",
    "source": "https://opengameart.org/content/psycho-punch-loop-fps-shoot-em-up",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "loop",
+    "shooter",
+    "shmup",
+    "action",
+    "beat",
+    "guns"
+   ]
   },
   {
    "file": "tracks/energetico-03.mp3",
@@ -96,7 +178,16 @@
    "title": "Return Of The Omega Droid",
    "creator": "",
    "source": "https://opengameart.org/content/return-of-the-omega-droid",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "boss",
+    "boss battle",
+    "droid",
+    "robot",
+    "revenge",
+    "vox"
+   ]
   },
   {
    "file": "tracks/energetico-04.mp3",
@@ -104,7 +195,15 @@
    "title": "Lofi Hip Hop",
    "creator": "",
    "source": "https://opengameart.org/content/lofi-hip-hop",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "lofi",
+    "hiphop",
+    "chill",
+    "beats",
+    "relaxing"
+   ]
   },
   {
    "file": "tracks/energetico-05.mp3",
@@ -112,7 +211,15 @@
    "title": "I Am Not Trash Or Am I",
    "creator": "",
    "source": "https://opengameart.org/content/i-am-not-trash-or-am-i",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "power chords",
+    "heavy rock",
+    "combat",
+    "upbeat",
+    "boss battle"
+   ]
   },
   {
    "file": "tracks/energetico-06.mp3",
@@ -120,7 +227,16 @@
    "title": "too-strong",
    "creator": "",
    "source": "https://opengameart.org/content/too-strong",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "loop",
+    "combat",
+    "retro synth",
+    "retro",
+    "boss",
+    "platformer"
+   ]
   },
   {
    "file": "tracks/energetico-07.mp3",
@@ -128,7 +244,16 @@
    "title": "Going Deep",
    "creator": "",
    "source": "https://opengameart.org/content/going-deep",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/energetico-08.mp3",
@@ -136,7 +261,13 @@
    "title": "Upbeat Short Music Loop Vorbis Oog",
    "creator": "",
    "source": "https://opengameart.org/content/upbeat-short-music-loop-vorbis-oog",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "upbeat",
+    "vorbis",
+    "loop"
+   ]
   },
   {
    "file": "tracks/energetico-09.mp3",
@@ -144,7 +275,16 @@
    "title": "Not Powerful Enough",
    "creator": "",
    "source": "https://opengameart.org/content/not-powerful-enough",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "trumpet",
+    "piano",
+    "strings",
+    "struggle",
+    "upbeat",
+    "choir"
+   ]
   },
   {
    "file": "tracks/energetico-10.mp3",
@@ -152,7 +292,16 @@
    "title": "Lofi Hip Hop Loop",
    "creator": "",
    "source": "https://opengameart.org/content/lofi-hip-hop-loop",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "lofi",
+    "chill",
+    "hip hop",
+    "loops",
+    "loop",
+    "beats"
+   ]
   },
   {
    "file": "tracks/energetico-11.mp3",
@@ -160,7 +309,16 @@
    "title": "Crouch Jumping In Your Walls",
    "creator": "",
    "source": "https://opengameart.org/content/crouch-jumping-in-your-walls",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "bass",
+    "electronic",
+    "agent",
+    "secret agent",
+    "secret",
+    "mission"
+   ]
   },
   {
    "file": "tracks/energetico-12.mp3",
@@ -168,7 +326,15 @@
    "title": "space-bass-evil",
    "creator": "",
    "source": "https://opengameart.org/content/space-bass-evil",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "evil",
+    "bass",
+    "drum",
+    "electronic",
+    "instrumental"
+   ]
   },
   {
    "file": "tracks/energetico-13.mp3",
@@ -176,7 +342,15 @@
    "title": "sz-evil",
    "creator": "",
    "source": "https://opengameart.org/content/sz-evil",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "evil",
+    "electronic",
+    "bass",
+    "drum",
+    "instrumental"
+   ]
   },
   {
    "file": "tracks/tech-01.mp3",
@@ -184,7 +358,16 @@
    "title": "T T Free Cyberpunk Pack",
    "creator": "Bobjt",
    "source": "https://opengameart.org/content/t-t-free-cyberpunk-pack",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "cyberpunk",
+    "electronic",
+    "ost",
+    "soundtrack",
+    "new",
+    "2019"
+   ]
   },
   {
    "file": "tracks/tech-02.mp3",
@@ -192,7 +375,14 @@
    "title": "Spacecrusher",
    "creator": "Julien Brightside",
    "source": "https://opengameart.org/content/spacecrusher",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "track",
+    "robot",
+    "space",
+    "cyber"
+   ]
   },
   {
    "file": "tracks/tech-03.mp3",
@@ -200,7 +390,13 @@
    "title": "Midnight Drive",
    "creator": "Pro Sensory",
    "source": "https://opengameart.org/content/midnight-drive",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "milkytracker",
+    "tracker",
+    "synthwave"
+   ]
   },
   {
    "file": "tracks/tech-04.mp3",
@@ -208,7 +404,14 @@
    "title": "Rhythm Garden",
    "creator": "Tozan",
    "source": "https://opengameart.org/content/rhythm-garden",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "funk",
+    "funky",
+    "electronic",
+    "dance"
+   ]
   },
   {
    "file": "tracks/tech-05.mp3",
@@ -216,7 +419,16 @@
    "title": "Some Sorta Kinda 80S Sounding Theme But Not Really",
    "creator": "Xom Adept",
    "source": "https://opengameart.org/content/some-sorta-kinda-80s-sounding-theme-but-not-really",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "synth",
+    "bass",
+    "guitar",
+    "piano",
+    "80's",
+    "dx7"
+   ]
   },
   {
    "file": "tracks/tech-06.mp3",
@@ -224,7 +436,16 @@
    "title": "ninja-theme",
    "creator": "",
    "source": "https://opengameart.org/content/ninja-theme",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "ninja",
+    "bells",
+    "koto",
+    "synth",
+    "fm synth",
+    "arpeggio"
+   ]
   },
   {
    "file": "tracks/tech-07.mp3",
@@ -232,7 +453,11 @@
    "title": "Emerge",
    "creator": "mihee16",
    "source": "https://opengameart.org/content/emerge",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "synth"
+   ]
   },
   {
    "file": "tracks/tech-08.mp3",
@@ -240,7 +465,15 @@
    "title": "Ganymede",
    "creator": "ATMANAN",
    "source": "https://opengameart.org/content/ganymede",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "sunvox",
+    "tracker",
+    "synthwave",
+    "synth",
+    "spacesynth"
+   ]
   },
   {
    "file": "tracks/tech-09.mp3",
@@ -248,7 +481,16 @@
    "title": "welcome-to-the-item-shop",
    "creator": "",
    "source": "https://opengameart.org/content/welcome-to-the-item-shop",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "tracker",
+    "bambootracker",
+    "opna",
+    "ym2608",
+    "fm synth",
+    "town"
+   ]
   },
   {
    "file": "tracks/tech-10.mp3",
@@ -256,7 +498,14 @@
    "title": "strange-inspiration",
    "creator": "",
    "source": "https://opengameart.org/content/strange-inspiration",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "synth",
+    "loopable",
+    "loop",
+    "mystery"
+   ]
   },
   {
    "file": "tracks/tech-11.mp3",
@@ -264,7 +513,16 @@
    "title": "6-tracksshooting-synth-hero",
    "creator": "",
    "source": "https://opengameart.org/content/6-tracksshooting-synth-hero",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "2023",
+    "synth",
+    "electro",
+    "loopable",
+    "shooting",
+    "heroic"
+   ]
   },
   {
    "file": "tracks/tech-12.mp3",
@@ -272,7 +530,13 @@
    "title": "Black Hole",
    "creator": "SSANE",
    "source": "https://opengameart.org/content/black-hole",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "space",
+    "synth",
+    "cool"
+   ]
   },
   {
    "file": "tracks/tech-13.mp3",
@@ -280,7 +544,14 @@
    "title": "Flicker",
    "creator": "Nukaze",
    "source": "https://opengameart.org/content/flicker",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "future",
+    "space",
+    "tech",
+    "dark"
+   ]
   },
   {
    "file": "tracks/tech-14.mp3",
@@ -288,7 +559,16 @@
    "title": "courtroom-and-judgement",
    "creator": "",
    "source": "https://opengameart.org/content/courtroom-and-judgement",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "court",
+    "judgement",
+    "judge",
+    "orchestral",
+    "piano",
+    "timpani"
+   ]
   },
   {
    "file": "tracks/tech-15.mp3",
@@ -296,7 +576,16 @@
    "title": "Basically Not Fusion Jazz",
    "creator": "Puffolotti",
    "source": "https://opengameart.org/content/basically-not-fusion-jazz",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "short",
+    "fusion",
+    "jazz",
+    "jazzy",
+    "e.piano",
+    "piano"
+   ]
   },
   {
    "file": "tracks/tech-16.mp3",
@@ -304,7 +593,16 @@
    "title": "Fairy Adventure",
    "creator": "thehumanthing",
    "source": "https://opengameart.org/content/fairy-adventure",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "synth",
+    "fantasy",
+    "rpg",
+    "field",
+    "fairy",
+    "adventure"
+   ]
   },
   {
    "file": "tracks/tech-17.mp3",
@@ -312,7 +610,16 @@
    "title": "Dance Of The Little Swansyou Need Bashers This Time",
    "creator": "Pro Sensory",
    "source": "https://opengameart.org/content/dance-of-the-little-swansyou-need-bashers-this-time",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "strings",
+    "synth",
+    "remix",
+    "bells",
+    "light",
+    "classical"
+   ]
   },
   {
    "file": "tracks/tech-18.mp3",
@@ -320,7 +627,14 @@
    "title": "Parasite",
    "creator": "fuzgames",
    "source": "https://opengameart.org/content/parasite",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "synth",
+    "tribal",
+    "piano",
+    "loop"
+   ]
   },
   {
    "file": "tracks/tech-19.mp3",
@@ -328,7 +642,16 @@
    "title": "bravery-run",
    "creator": "",
    "source": "https://opengameart.org/content/bravery-run",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "electric guitar",
+    "synth",
+    "uplifting",
+    "loopable",
+    "exciting",
+    "powerful"
+   ]
   },
   {
    "file": "tracks/tech-20.mp3",
@@ -336,7 +659,16 @@
    "title": "blues-0",
    "creator": "",
    "source": "https://opengameart.org/content/blues-0",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "simple",
+    "short",
+    "bass",
+    "blues",
+    "whistle",
+    "whistling"
+   ]
   },
   {
    "file": "tracks/tech-21.mp3",
@@ -344,7 +676,16 @@
    "title": "Wacky Workings",
    "creator": "Bobjt",
    "source": "https://opengameart.org/content/wacky-workings",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "funny",
+    "loop",
+    "wav",
+    ".wav",
+    "ogg",
+    ".ogg"
+   ]
   },
   {
    "file": "tracks/tech-22.mp3",
@@ -352,7 +693,14 @@
    "title": "Fun Bass Loop",
    "creator": "MF-BA",
    "source": "https://opengameart.org/content/fun-bass-loop",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "bass",
+    "electronic",
+    "loop",
+    "instrumental"
+   ]
   },
   {
    "file": "tracks/tech-23.mp3",
@@ -360,7 +708,14 @@
    "title": "level-y",
    "creator": "",
    "source": "https://opengameart.org/content/level-y",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "stage",
+    "level",
+    "electronic",
+    "techno"
+   ]
   },
   {
    "file": "tracks/tech-24.mp3",
@@ -368,7 +723,16 @@
    "title": "Society In Ruins 2Nd Remake",
    "creator": "Angrycheese",
    "source": "https://opengameart.org/content/society-in-ruins-2nd-remake",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "simple",
+    "catchy",
+    "remake",
+    "guitar",
+    "pizzicato",
+    "strings"
+   ]
   },
   {
    "file": "tracks/tech-25.mp3",
@@ -376,7 +740,16 @@
    "title": "slampe-synthwave-house",
    "creator": "",
    "source": "https://opengameart.org/content/slampe-synthwave-house",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "synthwave",
+    "synth",
+    "bass",
+    "house",
+    "114bpm",
+    "wav"
+   ]
   },
   {
    "file": "tracks/tech-26.mp3",
@@ -384,7 +757,16 @@
    "title": "Dawn Of Hopetechno",
    "creator": "Frenchyboy",
    "source": "https://opengameart.org/content/dawn-of-hopetechno",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "techno",
+    "adventure",
+    "retro style",
+    "retrowave",
+    "electro",
+    "sci-fi"
+   ]
   },
   {
    "file": "tracks/beleza-01.mp3",
@@ -392,7 +774,13 @@
    "title": "Raspberry Jam",
    "creator": "Jan125",
    "source": "https://opengameart.org/content/raspberry-jam",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "funk",
+    "funky",
+    "milkytracker"
+   ]
   },
   {
    "file": "tracks/beleza-02.mp3",
@@ -400,7 +788,12 @@
    "title": "mixed-feelings",
    "creator": "",
    "source": "https://opengameart.org/content/mixed-feelings",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "theme",
+    "lofi"
+   ]
   },
   {
    "file": "tracks/beleza-03.mp3",
@@ -408,7 +801,14 @@
    "title": "rng-experimental-volume-1",
    "creator": "",
    "source": "https://opengameart.org/content/rng-experimental-volume-1",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "ambient",
+    "lo-fi",
+    "trippy",
+    "flac"
+   ]
   },
   {
    "file": "tracks/beleza-04.mp3",
@@ -416,7 +816,16 @@
    "title": "dangerous-ps2-jrpg-style",
    "creator": "",
    "source": "https://opengameart.org/content/dangerous-ps2-jrpg-style",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "dungeon",
+    "rpg",
+    "jrpg",
+    "chill",
+    "relaxed",
+    "downbeat"
+   ]
   },
   {
    "file": "tracks/beleza-05.mp3",
@@ -424,7 +833,16 @@
    "title": "Haydens Theme Simple Remix",
    "creator": "",
    "source": "https://opengameart.org/content/haydens-theme-simple-remix",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "doggy",
+    "puppy",
+    "puppydog",
+    "oc",
+    "dog",
+    "piano"
+   ]
   },
   {
    "file": "tracks/beleza-06.mp3",
@@ -432,7 +850,16 @@
    "title": "Good Ending Diamond Dust",
    "creator": "",
    "source": "https://opengameart.org/content/good-ending-diamond-dust",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "synthwave",
+    "calm",
+    "ending",
+    "end",
+    "peaceful",
+    "snow"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-01.mp3",
@@ -440,7 +867,16 @@
    "title": "shine-blitz",
    "creator": "",
    "source": "https://opengameart.org/content/shine-blitz",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "140bpm",
+    "loopable",
+    "bgm",
+    "upbeat",
+    "happy",
+    "determined"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-02.mp3",
@@ -448,7 +884,16 @@
    "title": "banana-track",
    "creator": "",
    "source": "https://opengameart.org/content/banana-track",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "funny",
+    "happy",
+    "upbeat",
+    "instrumental",
+    "level",
+    "track"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-03.mp3",
@@ -456,7 +901,14 @@
    "title": "happy-melody",
    "creator": "",
    "source": "https://opengameart.org/content/happy-melody",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "fl studio",
+    "happy",
+    "fun",
+    "c major"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-04.mp3",
@@ -464,7 +916,16 @@
    "title": "Hueys Theme B",
    "creator": "",
    "source": "https://opengameart.org/content/hueys-theme-b",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "theme",
+    "character",
+    "cat",
+    "oc",
+    "happy",
+    "cute"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-05.mp3",
@@ -472,7 +933,11 @@
    "title": "happy-chip-tune",
    "creator": "",
    "source": "https://opengameart.org/content/happy-chip-tune",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "happy"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-06.mp3",
@@ -480,7 +945,11 @@
    "title": "licar-music",
    "creator": "",
    "source": "https://opengameart.org/content/licar-music",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "happy"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-07.mp3",
@@ -488,7 +957,16 @@
    "title": "a-respectable-amount-of-bounce",
    "creator": "",
    "source": "https://opengameart.org/content/a-respectable-amount-of-bounce",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "bouncy",
+    "happy",
+    "lydian",
+    "town",
+    "silly",
+    "goofy"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-08.mp3",
@@ -496,7 +974,14 @@
    "title": "Odd Style",
    "creator": "",
    "source": "https://opengameart.org/content/odd-style",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "strange",
+    "jungle",
+    "happy",
+    "bright"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-09.mp3",
@@ -504,7 +989,16 @@
    "title": "Two Left Socks",
    "creator": "",
    "source": "https://opengameart.org/content/two-left-socks",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "bossa nova",
+    "bossa",
+    "elevator",
+    "shopping",
+    "store",
+    "bambootracker"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-10.mp3",
@@ -512,7 +1006,16 @@
    "title": "Freejazz Medley Loop",
    "creator": "",
    "source": "https://opengameart.org/content/freejazz-medley-loop",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "slow",
+    "jazz",
+    "modern",
+    "sci-fi",
+    "other",
+    "instrumental"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-11.mp3",
@@ -520,7 +1023,16 @@
    "title": "sherwood",
    "creator": "",
    "source": "https://opengameart.org/content/sherwood",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "110bpm",
+    "bgm",
+    "loopable",
+    "chill",
+    "relaxing",
+    "soft"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-12.mp3",
@@ -528,7 +1040,16 @@
    "title": "Rythm Garden Second Cruise Congusbongus Remixed",
    "creator": "",
    "source": "https://opengameart.org/content/rythm-garden-second-cruise-congusbongus-remixed",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "dance",
+    "edm",
+    "synth",
+    "funk",
+    "funky",
+    "electronic"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-13.mp3",
@@ -536,7 +1057,16 @@
    "title": "Forest Jazz Remix",
    "creator": "",
    "source": "https://opengameart.org/content/forest-jazz-remix",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "jazz",
+    "remix",
+    "forest",
+    "brass",
+    "piano",
+    "bells"
+   ]
   },
   {
    "file": "tracks/cozinha-casa-14.mp3",
@@ -544,7 +1074,13 @@
    "title": "jazzcrashed",
    "creator": "",
    "source": "https://opengameart.org/content/jazzcrashed",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "neutral",
+   "tags": [
+    "jazz",
+    "crash",
+    "derailed"
+   ]
   },
   {
    "file": "tracks/fitness-01.mp3",
@@ -552,7 +1088,16 @@
    "title": "Fast Fight Battle Music",
    "creator": "Bonsaiheldin",
    "source": "https://opengameart.org/content/fast-fight-battle-music",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "action",
+    "boss",
+    "fast",
+    "fight",
+    "battle",
+    "space"
+   ]
   },
   {
    "file": "tracks/fitness-02.mp3",
@@ -560,7 +1105,16 @@
    "title": "Fast Fight Battle Music Looped",
    "creator": "looneybits",
    "source": "https://opengameart.org/content/fast-fight-battle-music-looped",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "loop",
+    "action",
+    "boss",
+    "fast",
+    "fight",
+    "battle"
+   ]
   },
   {
    "file": "tracks/fitness-03.mp3",
@@ -568,7 +1122,16 @@
    "title": "Night Prowler",
    "creator": "Snabisch",
    "source": "https://opengameart.org/content/night-prowler",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-04.mp3",
@@ -576,7 +1139,16 @@
    "title": "Searching",
    "creator": "qubodup",
    "source": "https://opengameart.org/content/searching",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "background",
+    "loop",
+    "dark",
+    "noise",
+    "warm",
+    "drone"
+   ]
   },
   {
    "file": "tracks/fitness-05.mp3",
@@ -584,7 +1156,16 @@
    "title": "Dark Intro",
    "creator": "qubodup",
    "source": "https://opengameart.org/content/dark-intro",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "dark",
+    "intro",
+    "outro",
+    "space",
+    "scifi",
+    "boss"
+   ]
   },
   {
    "file": "tracks/fitness-06.mp3",
@@ -592,7 +1173,13 @@
    "title": "Jrpg Pack 5 Action",
    "creator": "Boom Shaka",
    "source": "https://opengameart.org/content/jrpg-pack-5-action",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "jrpg",
+    "rpg",
+    "action"
+   ]
   },
   {
    "file": "tracks/fitness-07.mp3",
@@ -600,7 +1187,16 @@
    "title": "Winning The Race",
    "creator": "Tozan",
    "source": "https://opengameart.org/content/winning-the-race",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-08.mp3",
@@ -608,7 +1204,13 @@
    "title": "T T Free Cyberpunk Pack 2",
    "creator": "Bobjt",
    "source": "https://opengameart.org/content/t-t-free-cyberpunk-pack-2",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "cyber punk",
+    "industrial",
+    "electronic"
+   ]
   },
   {
    "file": "tracks/fitness-09.mp3",
@@ -616,7 +1218,16 @@
    "title": "Sewer Nightclub",
    "creator": "looneybits",
    "source": "https://opengameart.org/content/sewer-nightclub",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-10.mp3",
@@ -624,7 +1235,16 @@
    "title": "Action Theme Song",
    "creator": "dragonseb71",
    "source": "https://opengameart.org/content/action-theme-song",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "orchestral",
+    "action",
+    "strategy",
+    "fantasy",
+    "modern",
+    "warfare"
+   ]
   },
   {
    "file": "tracks/fitness-11.mp3",
@@ -632,7 +1252,16 @@
    "title": "enemy-ship-approaching",
    "creator": "",
    "source": "https://opengameart.org/content/enemy-ship-approaching",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "neutral",
+   "tags": [
+    "ocean",
+    "waves",
+    "battle",
+    "threat",
+    "track",
+    "loop"
+   ]
   },
   {
    "file": "tracks/fitness-12.mp3",
@@ -640,7 +1269,16 @@
    "title": "Let The Games Begin 0",
    "creator": "Tozan",
    "source": "https://opengameart.org/content/let-the-games-begin-0",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-13.mp3",
@@ -648,7 +1286,16 @@
    "title": "Interactive Jrpg Music In Fmod Studio",
    "creator": "josepharaoh99",
    "source": "https://opengameart.org/content/interactive-jrpg-music-in-fmod-studio",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "neutral",
+   "tags": [
+    "jrpg",
+    "rpg",
+    "fantasy",
+    "battle",
+    "exploration",
+    "adventure"
+   ]
   },
   {
    "file": "tracks/fitness-14.mp3",
@@ -656,7 +1303,16 @@
    "title": "Dark 8Bit Song",
    "creator": "qubodup",
    "source": "https://opengameart.org/content/dark-8bit-song",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "milkytracker",
+    "dark",
+    "melody",
+    "action",
+    "rpg",
+    "modern"
+   ]
   },
   {
    "file": "tracks/fitness-15.mp3",
@@ -664,7 +1320,15 @@
    "title": "jazzy-battle-theme",
    "creator": "",
    "source": "https://opengameart.org/content/jazzy-battle-theme",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "neutral",
+   "tags": [
+    "jazz",
+    "jazzy",
+    "battle",
+    "saxophone",
+    "loopable"
+   ]
   },
   {
    "file": "tracks/fitness-16.mp3",
@@ -672,7 +1336,16 @@
    "title": "Swordfight Iii",
    "creator": "jdm0079",
    "source": "https://opengameart.org/content/swordfight-iii",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "rock",
+    "metal",
+    "synth",
+    "808",
+    "cinematic",
+    "swordfight"
+   ]
   },
   {
    "file": "tracks/fitness-17.mp3",
@@ -680,7 +1353,16 @@
    "title": "Robotic City",
    "creator": "enprogames",
    "source": "https://opengameart.org/content/robotic-city",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-18.mp3",
@@ -688,7 +1370,16 @@
    "title": "Is It A Battle",
    "creator": "Paul Lamy",
    "source": "https://opengameart.org/content/is-it-a-battle",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "battle",
+    "80's",
+    "arp",
+    "synth",
+    "square waves",
+    "strings"
+   ]
   },
   {
    "file": "tracks/fitness-19.mp3",
@@ -696,7 +1387,16 @@
    "title": "Random Encounter 4",
    "creator": "Anonymous (not verified)",
    "source": "https://opengameart.org/content/random-encounter-4",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "battle",
+    "synth",
+    "bassline",
+    "orchestral",
+    "drums",
+    "percussion"
+   ]
   },
   {
    "file": "tracks/fitness-20.mp3",
@@ -704,7 +1404,16 @@
    "title": "The Final Mega Boss",
    "creator": "MedicineStorm",
    "source": "https://opengameart.org/content/the-final-mega-boss",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "platformer",
+    "2022",
+    "challenge",
+    "boss",
+    "final boss",
+    "boss battle"
+   ]
   },
   {
    "file": "tracks/fitness-21.mp3",
@@ -712,7 +1421,15 @@
    "title": "Space Bass",
    "creator": "bayarkhuu",
    "source": "https://opengameart.org/content/space-bass",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "electronic",
+    "drum",
+    "bass",
+    "evil",
+    "instrumental"
+   ]
   },
   {
    "file": "tracks/fitness-22.mp3",
@@ -720,7 +1437,16 @@
    "title": "Through The Portal",
    "creator": "Monster Logix Studio",
    "source": "https://opengameart.org/content/through-the-portal",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-23.mp3",
@@ -728,7 +1454,15 @@
    "title": "Battle Wazeel",
    "creator": "rubberduck",
    "source": "https://opengameart.org/content/battle-wazeel",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "neutral",
+   "tags": [
+    "boss",
+    "battle",
+    "brass",
+    "tubas",
+    "gba"
+   ]
   },
   {
    "file": "tracks/fitness-24.mp3",
@@ -736,7 +1470,16 @@
    "title": "Codename Granny Ii",
    "creator": "HR78",
    "source": "https://opengameart.org/content/codename-granny-ii",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "rock",
+    "metal",
+    "hard rock",
+    "synth rock",
+    "synthesizer",
+    "synth"
+   ]
   },
   {
    "file": "tracks/fitness-25.mp3",
@@ -744,7 +1487,16 @@
    "title": "Mild Action Track",
    "creator": "TinyWorlds",
    "source": "https://opengameart.org/content/mild-action-track",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "loop",
+    "electronic",
+    "funky",
+    "mood",
+    "action",
+    "break"
+   ]
   },
   {
    "file": "tracks/fitness-26.mp3",
@@ -752,7 +1504,16 @@
    "title": "sigil",
    "creator": "",
    "source": "https://opengameart.org/content/sigil",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "neutral",
+   "tags": [
+    "orchestral",
+    "orchestra",
+    "bongo",
+    "battle",
+    "symphonic",
+    "symphony"
+   ]
   },
   {
    "file": "tracks/fitness-27.mp3",
@@ -760,7 +1521,16 @@
    "title": "Technological Messup",
    "creator": "yosoychiro",
    "source": "https://opengameart.org/content/technological-messup",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "loop",
+    "combat",
+    "retro synth",
+    "retro",
+    "boss",
+    "platformer"
+   ]
   },
   {
    "file": "tracks/fitness-28.mp3",
@@ -768,7 +1538,14 @@
    "title": "Lark",
    "creator": "KaadmY",
    "source": "https://opengameart.org/content/lark",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "metal",
+    "rock",
+    "heavy metal",
+    "hard rock"
+   ]
   },
   {
    "file": "tracks/fitness-29.mp3",
@@ -776,7 +1553,11 @@
    "title": "Bomba32",
    "creator": "glitchart",
    "source": "https://opengameart.org/content/bomba32",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "neutral",
+   "tags": [
+    "battle theme"
+   ]
   },
   {
    "file": "tracks/fitness-30.mp3",
@@ -784,7 +1565,16 @@
    "title": "Hydrostatprototype",
    "creator": "zuurix",
    "source": "https://opengameart.org/content/hydrostatprototype",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "tecno",
+    "synth",
+    "upbeat",
+    "combat",
+    "boss battle",
+    "platformer"
+   ]
   },
   {
    "file": "tracks/fitness-31.mp3",
@@ -792,7 +1582,16 @@
    "title": "Dark Alleys Dark Times",
    "creator": "Snabisch",
    "source": "https://opengameart.org/content/dark-alleys-dark-times",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-32.mp3",
@@ -800,7 +1599,16 @@
    "title": "Hit And Run",
    "creator": "syoung",
    "source": "https://opengameart.org/content/hit-and-run",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-33.mp3",
@@ -808,7 +1616,16 @@
    "title": "Technomania101 2000S Europop Electronic Dance Music",
    "creator": "Denn",
    "source": "https://opengameart.org/content/technomania101-2000s-europop-electronic-dance-music",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "edm",
+    "party",
+    "europop",
+    "eurodance",
+    "eurobeat",
+    "synth"
+   ]
   },
   {
    "file": "tracks/fitness-34.mp3",
@@ -816,7 +1633,16 @@
    "title": "Futuristic Resources",
    "creator": "SpiderDave",
    "source": "https://opengameart.org/content/futuristic-resources",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-35.mp3",
@@ -824,7 +1650,13 @@
    "title": "duke-it-out",
    "creator": "",
    "source": "https://opengameart.org/content/duke-it-out",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "synth",
+    "rock",
+    "synthesizer"
+   ]
   },
   {
    "file": "tracks/fitness-36.mp3",
@@ -832,7 +1664,16 @@
    "title": "Cosmic Priest",
    "creator": "Windheart_dev",
    "source": "https://opengameart.org/content/cosmic-priest",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "techno",
+    "adventure",
+    "retro style",
+    "retrowave",
+    "electro",
+    "upbeat"
+   ]
   },
   {
    "file": "tracks/fitness-37.mp3",
@@ -840,7 +1681,14 @@
    "title": "Synthmetal Climax Theme",
    "creator": "isaiah658",
    "source": "https://opengameart.org/content/synthmetal-climax-theme",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "arcade",
+    "metal",
+    "guitar",
+    "boss battle"
+   ]
   },
   {
    "file": "tracks/fitness-38.mp3",
@@ -848,7 +1696,16 @@
    "title": "Robotic City V2",
    "creator": "Teh_Bucket",
    "source": "https://opengameart.org/content/robotic-city-v2",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-39.mp3",
@@ -856,7 +1713,16 @@
    "title": "Funky Disco Beats To Boogiewoogie To",
    "creator": "MrAmogus",
    "source": "https://opengameart.org/content/funky-disco-beats-to-boogiewoogie-to",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "disco",
+    "funk",
+    "funky",
+    "dance",
+    "electronic",
+    "party"
+   ]
   },
   {
    "file": "tracks/fitness-40.mp3",
@@ -864,7 +1730,14 @@
    "title": "stop-dreaming-about-it",
    "creator": "",
    "source": "https://opengameart.org/content/stop-dreaming-about-it",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "weekly challenge",
+    "action",
+    "rpg",
+    "fantasy"
+   ]
   },
   {
    "file": "tracks/fitness-41.mp3",
@@ -872,7 +1745,16 @@
    "title": "fairy-boss-battles",
    "creator": "",
    "source": "https://opengameart.org/content/fairy-boss-battles",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "synth",
+    "fantasy",
+    "rpg",
+    "battle",
+    "boss battle",
+    "fairy"
+   ]
   },
   {
    "file": "tracks/fitness-42.mp3",
@@ -880,7 +1762,16 @@
    "title": "City On Speed",
    "creator": "looneybits",
    "source": "https://opengameart.org/content/city-on-speed",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-43.mp3",
@@ -888,7 +1779,16 @@
    "title": "High Alert",
    "creator": "Snabisch",
    "source": "https://opengameart.org/content/high-alert",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-44.mp3",
@@ -896,7 +1796,16 @@
    "title": "Slime Hero",
    "creator": "patientduck394",
    "source": "https://opengameart.org/content/slime-hero",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "melodic",
+    "vgm",
+    "fight",
+    "loopable",
+    "short",
+    "action"
+   ]
   },
   {
    "file": "tracks/fitness-45.mp3",
@@ -904,7 +1813,16 @@
    "title": "Tunnel Drilling",
    "creator": "Snabisch",
    "source": "https://opengameart.org/content/tunnel-drilling",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-46.mp3",
@@ -912,7 +1830,16 @@
    "title": "Random Encounter",
    "creator": "KnoblePersona",
    "source": "https://opengameart.org/content/random-encounter",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "battle",
+    "random encounter",
+    "random",
+    "encounter",
+    "violin",
+    "piano"
+   ]
   },
   {
    "file": "tracks/fitness-47.mp3",
@@ -920,7 +1847,16 @@
    "title": "Inferior Deity",
    "creator": "DraymaDev",
    "source": "https://opengameart.org/content/inferior-deity",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "tecno",
+    "synth",
+    "upbeat",
+    "combat",
+    "boss battle",
+    "platformer"
+   ]
   },
   {
    "file": "tracks/fitness-48.mp3",
@@ -928,7 +1864,16 @@
    "title": "Dialup Song",
    "creator": "Julius",
    "source": "https://opengameart.org/content/dialup-song",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "dialup",
+    "nostalgia",
+    "nostalgic",
+    "electronic",
+    "experimental",
+    "drums"
+   ]
   },
   {
    "file": "tracks/fitness-49.mp3",
@@ -936,7 +1881,16 @@
    "title": "free-rhythm-game-music-pack-2",
    "creator": "",
    "source": "https://opengameart.org/content/free-rhythm-game-music-pack-2",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "trance",
+    "techno",
+    "rhythm",
+    "timing",
+    "dance",
+    "house"
+   ]
   },
   {
    "file": "tracks/fitness-50.mp3",
@@ -944,7 +1898,13 @@
    "title": "Jungle Battle Loop",
    "creator": "Snabisch",
    "source": "https://opengameart.org/content/jungle-battle-loop",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "neutral",
+   "tags": [
+    "battle",
+    "loop",
+    "jungle"
+   ]
   },
   {
    "file": "tracks/fitness-51.mp3",
@@ -952,7 +1912,16 @@
    "title": "Unexpected Trouble",
    "creator": "looneybits",
    "source": "https://opengameart.org/content/unexpected-trouble",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-52.mp3",
@@ -960,7 +1929,16 @@
    "title": "loop-town",
    "creator": "",
    "source": "https://opengameart.org/content/loop-town",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "happy",
+    "cheerful",
+    "loop",
+    "loopy",
+    "wav",
+    "ogg"
+   ]
   },
   {
    "file": "tracks/fitness-53.mp3",
@@ -968,7 +1946,16 @@
    "title": "Heavy Steroid Use",
    "creator": "Snabisch",
    "source": "https://opengameart.org/content/heavy-steroid-use",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-54.mp3",
@@ -976,7 +1963,15 @@
    "title": "danger-escape",
    "creator": "",
    "source": "https://opengameart.org/content/danger-escape",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "electronic",
+    "bass",
+    "drums",
+    "synth",
+    "instrumental"
+   ]
   },
   {
    "file": "tracks/fitness-55.mp3",
@@ -984,7 +1979,16 @@
    "title": "Frozen Desert 112",
    "creator": "Snabisch",
    "source": "https://opengameart.org/content/frozen-desert-112",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "taiko",
+    "taikos",
+    "percussion",
+    "drums",
+    "oboe",
+    "strings"
+   ]
   },
   {
    "file": "tracks/fitness-56.mp3",
@@ -992,7 +1996,16 @@
    "title": "the-final-battle",
    "creator": "",
    "source": "https://opengameart.org/content/the-final-battle",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "instrumental",
+    "battle",
+    "fight",
+    "war",
+    "drama",
+    "orchestra"
+   ]
   },
   {
    "file": "tracks/fitness-57.mp3",
@@ -1000,7 +2013,16 @@
    "title": "hopeorchestral-battle-music",
    "creator": "",
    "source": "https://opengameart.org/content/hopeorchestral-battle-music",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "rpg",
+    "fantasy",
+    "bright",
+    "battle",
+    "orchestral",
+    "loopable"
+   ]
   },
   {
    "file": "tracks/fitness-58.mp3",
@@ -1008,7 +2030,14 @@
    "title": "the-hunt",
    "creator": "",
    "source": "https://opengameart.org/content/the-hunt",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "action",
+    "dark",
+    "chase",
+    "electronic"
+   ]
   },
   {
    "file": "tracks/fitness-59.mp3",
@@ -1016,7 +2045,16 @@
    "title": "Undercover Operative",
    "creator": "Snabisch",
    "source": "https://opengameart.org/content/undercover-operative",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/fitness-60.mp3",
@@ -1024,7 +2062,16 @@
    "title": "Cracked Out Robot",
    "creator": "looneybits",
    "source": "https://opengameart.org/content/cracked-out-robot",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "futuristic",
+    "sci-fi",
+    "fantasy",
+    "rpg",
+    "electronic",
+    "beats"
+   ]
   },
   {
    "file": "tracks/automotivo-01.mp3",
@@ -1032,7 +2079,16 @@
    "title": "Neon Sign Circuit",
    "creator": "MedicineStorm",
    "source": "https://opengameart.org/content/neon-sign-circuit",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "synth",
+    "tech",
+    "race",
+    "racing",
+    "racing game",
+    "loopable"
+   ]
   },
   {
    "file": "tracks/automotivo-02.mp3",
@@ -1040,7 +2096,16 @@
    "title": "Starshooter",
    "creator": "Prjsj8guge",
    "source": "https://opengameart.org/content/starshooter",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "techno",
+    "adventure",
+    "retro style",
+    "retrowave",
+    "electro",
+    "upbeat"
+   ]
   },
   {
    "file": "tracks/automotivo-03.mp3",
@@ -1048,7 +2113,13 @@
    "title": "Two Songs Made Some Time Ago",
    "creator": "",
    "source": "https://opengameart.org/content/two-songs-made-some-time-ago",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "racing",
+    "sidescroller",
+    "platformer"
+   ]
   },
   {
    "file": "tracks/automotivo-04.mp3",
@@ -1056,7 +2127,16 @@
    "title": "cool-0",
    "creator": "",
    "source": "https://opengameart.org/content/cool-0",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "cool",
+    "rave",
+    "techno",
+    "trance",
+    "hard",
+    "pumping"
+   ]
   },
   {
    "file": "tracks/automotivo-05.mp3",
@@ -1064,7 +2144,16 @@
    "title": "crunch-fighter-level-1-the-devils-ascent",
    "creator": "",
    "source": "https://opengameart.org/content/crunch-fighter-level-1-the-devils-ascent",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "chptune",
+    "synth",
+    "distorted",
+    "slap bass",
+    "overdrive",
+    "guitar"
+   ]
   },
   {
    "file": "tracks/automotivo-06.mp3",
@@ -1072,7 +2161,13 @@
    "title": "intense-bass",
    "creator": "",
    "source": "https://opengameart.org/content/intense-bass",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "bass",
+    "bass guitar",
+    "intense"
+   ]
   },
   {
    "file": "tracks/automotivo-07.mp3",
@@ -1080,7 +2175,16 @@
    "title": "Subtle Bass",
    "creator": "",
    "source": "https://opengameart.org/content/subtle-bass",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "subtle",
+    "calming",
+    "ambient",
+    "calm",
+    "peaceful",
+    "explore"
+   ]
   },
   {
    "file": "tracks/automotivo-08.mp3",
@@ -1088,7 +2192,15 @@
    "title": "First Level",
    "creator": "",
    "source": "https://opengameart.org/content/first-level",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "guitar",
+    "synth",
+    "bass",
+    "drumset",
+    "beginner"
+   ]
   },
   {
    "file": "tracks/automotivo-09.mp3",
@@ -1096,7 +2208,14 @@
    "title": "Bass Loop",
    "creator": "",
    "source": "https://opengameart.org/content/bass-loop",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "acoustic bass",
+    "loop",
+    "drums",
+    "fast bass"
+   ]
   },
   {
    "file": "tracks/automotivo-10.mp3",
@@ -1104,7 +2223,16 @@
    "title": "dare-the-bustloro-way",
    "creator": "",
    "source": "https://opengameart.org/content/dare-the-bustloro-way",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "desert",
+    "synth bass",
+    "bass",
+    "generic",
+    "flute",
+    "brass"
+   ]
   },
   {
    "file": "tracks/automotivo-11.mp3",
@@ -1112,7 +2240,15 @@
    "title": "The Avenger Of Souls",
    "creator": "",
    "source": "https://opengameart.org/content/the-avenger-of-souls",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "organ",
+    "bass",
+    "piano",
+    "ambient",
+    "ghost"
+   ]
   },
   {
    "file": "tracks/automotivo-12.mp3",
@@ -1120,7 +2256,16 @@
    "title": "how-on-earth",
    "creator": "",
    "source": "https://opengameart.org/content/how-on-earth",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "fm",
+    "synth",
+    "fm synth",
+    "gloomy",
+    "slow",
+    "bells"
+   ]
   },
   {
    "file": "tracks/automotivo-13.mp3",
@@ -1128,7 +2273,13 @@
    "title": "rock-theme-3",
    "creator": "",
    "source": "https://opengameart.org/content/rock-theme-3",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "rock",
+    "theme",
+    "bass"
+   ]
   },
   {
    "file": "tracks/automotivo-14.mp3",
@@ -1136,7 +2287,16 @@
    "title": "Some Bad Song Overusing 80S Synth Presets",
    "creator": "",
    "source": "https://opengameart.org/content/some-bad-song-overusing-80s-synth-presets",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "80's",
+    "synth",
+    "presets",
+    "wah",
+    "resonance",
+    "bells"
+   ]
   },
   {
    "file": "tracks/automotivo-15.mp3",
@@ -1144,7 +2304,12 @@
    "title": "piano-3-bass-with-drums",
    "creator": "",
    "source": "https://opengameart.org/content/piano-3-bass-with-drums",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "calm",
+   "tags": [
+    "rythym",
+    "rpg"
+   ]
   },
   {
    "file": "tracks/automotivo-16.mp3",
@@ -1152,7 +2317,16 @@
    "title": "hot-roadway",
    "creator": "",
    "source": "https://opengameart.org/content/hot-roadway",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "synth",
+    "tech",
+    "techno",
+    "race",
+    "racing",
+    "racing game"
+   ]
   },
   {
    "file": "tracks/automotivo-17.mp3",
@@ -1160,7 +2334,16 @@
    "title": "cool-highway",
    "creator": "",
    "source": "https://opengameart.org/content/cool-highway",
-   "license": "CC0 1.0"
+   "license": "CC0 1.0",
+   "mood": "upbeat",
+   "tags": [
+    "synth",
+    "tech",
+    "techno",
+    "race",
+    "racing",
+    "racing game"
+   ]
   }
  ]
 }

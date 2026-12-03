@@ -1819,7 +1819,8 @@
   // V54: catálogo local de 200 trilhas livres (CC0 / Domínio Público) agrupadas por categoria — tracks/catalog.js
   const TRACK_CATEGORY_LABELS = {
     luxo: "💎 Luxo & Cinemático", energetico: "⚡ Energético & Pop", tech: "🤖 Tech & Eletrônico", beleza: "💄 Beleza & Moda",
-    "cozinha-casa": "🏠 Cozinha & Casa", fitness: "🏋️ Fitness & Suplementos", automotivo: "🏎️ Automotivo & Phonk"
+    "cozinha-casa": "🏠 Cozinha & Casa", fitness: "🏋️ Fitness & Suplementos", automotivo: "🏎️ Automotivo & Phonk",
+    calma: "🌙 Calmas (somente bebê / sono / meditação)"
   };
   const NICHE_TO_TRACK_CATEGORY = {
     moda_feminina: "beleza", beleza: "beleza", perfumes: "luxo", relogios: "luxo", oculos: "luxo", calcados: "fitness",
@@ -1846,7 +1847,7 @@
     auto.textContent = `💿 Trilha Local Grátis (escolhida pelo nicho • sorteia entre ${list.length} • R$ 0,00)`;
     sel.appendChild(auto);
     Object.keys(TRACK_CATEGORY_LABELS).forEach((cat) => {
-      const items = list.filter((t) => t.category === cat);
+      const items = list.filter((t) => (t.mood === "calm" ? "calma" : t.category) === cat);
       if (!items.length) return;
       const og = document.createElement("optgroup");
       og.label = `${TRACK_CATEGORY_LABELS[cat]} (${items.length})`;
@@ -1882,8 +1883,12 @@
     const out = [];
     if (manual && /^tracks\//.test(manual)) out.push(manual);
     const cat = trackCategoryForNiche();
-    const inCat = catalogTracks().filter((t) => t.category === cat).map((t) => t.file);
-    const pool = inCat.length >= 8 ? inCat : all;
+    // Trilha de comercial de TV: SOMENTE faixas alegres/dinâmicas; calmas apenas para bebê, sono ou meditação
+    const calmNiche = /\b(bebe|baby|recem|sono|dormir|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(`${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
+    const moodOk = (t) => (calmNiche ? t.mood === "calm" : (t.mood === "upbeat" || !t.mood));
+    const inCat = catalogTracks().filter((t) => t.category === cat && moodOk(t)).map((t) => t.file);
+    const allMood = catalogTracks().filter(moodOk).map((t) => t.file);
+    const pool = inCat.length >= 5 ? inCat : (allMood.length ? allMood : all);
     const notLast = pool.filter((p) => p !== last);
     out.push(...shuffle(notLast.filter((p) => !used.includes(p))), ...shuffle(notLast.filter((p) => used.includes(p))));
     const slug = String(id || "").replace(/_/g, "-");
@@ -2090,7 +2095,7 @@
         const nm = $("inlineProductName");
         if (nm) nm.dataset.nxAuto = "1"; // a IA (describe_product) pode refinar com o nome limpo
       }
-      if (visual) setField("productDetailHint", visual);
+      if (visual) { setField("productDetailHint", visual); const dh = $("productDetailHint"); if (dh) dh.dataset.nxAuto = "1"; }
       window.NX_PRODUCT_SPECS = { specsSummary: cleanText(p.s, 480), restrictions: [] };
       const inlineList = Array.isArray(p.x) ? p.x.map((v) => (typeof v === "string" && /^data:image\//.test(v) ? v : "")) : [];
       renderGallery(urls, inlineList);

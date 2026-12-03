@@ -24648,10 +24648,47 @@ export const MATRIZ_CINEMA_NICHOS = {
   }
 };
 
+const SOLID_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|lixa(s)?\s+de\s+unhas?|manicure|pedicure|barbeador(es)?|aparador(es)?|navalha|lamina(s)?\s+de\s+barbear|depilador\w*|pinca(s)?|tesoura(s)?\s+de\s+(unhas?|sobrancelhas?)|escova(s)?\s+de\s+cabelo|pente(s)?|secador(es)?\s+de\s+cabelo|chapinha|babyliss|modelador(es)?|escova(s)?\s+(alisadora|rotativa|secadora)|escova(s)?\s+de\s+dentes?|massageador(es)?\s+facial|gua\s*sha|rolo\s+facial)\b/;
+const LIQUID_CARE_RX = /\b(serum|creme|cremes|hidratante|perfume|parfum|shampoo|condicionador|oleo|locao|batom|base\s+liquida|protetor\s+solar|sabonete\s+liquido|esmaltes?|tonico|gloss|rimel|mascara\s+(facial|capilar)|colonia)\b/;
+function isSolidCareText(t) { return SOLID_CARE_RX.test(t) && !LIQUID_CARE_RX.test(t); }
+
+// Sub-cenário SECO para acessórios sólidos de higiene/manicure/barba/cabelo (nunca água, piscina nem frasco de creme)
+MATRIZ_CINEMA_NICHOS.beleza_seco = {
+  ...MATRIZ_CINEMA_NICHOS.beleza,
+  nome: "Beleza — Acessórios Secos",
+  fidelidade: "exact shape, handle, working edge or bristles, colors and metal or plastic finish of the accessory",
+  visualPadrao: "acessório sólido com cabo e acabamento metálico ou plástico, cores e formato idênticos à foto, sem frasco nem creme",
+  macroPadrao: "borda de corte, articulação e acabamento do metal",
+  cenarios: [
+    "a dry honed light Carrara marble bathroom counter beside a softly blurred lit mirror",
+    "a modern bright bathroom vanity of pale marble with warm bulbs around a softly blurred mirror",
+    "a dry illuminated dressing table with a round mirror and a clean white towel folded beside it",
+    "a clean pale stone shelf in a modern bathroom with soft daylight and a blurred mirror",
+    "a glossy dry white marble tray on a lit vanity with soft warm reflections"
+  ],
+  ganchos: [
+    "snap-zoom onto the accessory resting on the dry marble counter",
+    "unboxing: the accessory is lifted from its case and the camera punches in on its edge",
+    "physical proof: the accessory opens or clicks with a crisp precise motion",
+    "whip-in as the accessory slides onto the counter and settles",
+    "the accessory turns slowly in the vanity light revealing its clean finish"
+  ],
+  orbitas: ["45-degree orbit showing the handle and the working edge", "90-degree orbit revealing thickness and side profile"],
+  macros: ["the sharp working edge and its polished finish", "the hinge, pivot or spring mechanism", "the handle grip texture", "the metal surface and its soft highlights", "the closing latch or switch"],
+  acoes: [
+    "a hand holding the exact accessory above the dry marble counter and using it naturally with precision",
+    "a hand picking the accessory up from the dry marble counter and turning it to show its shape",
+    "a hand demonstrating the accessory's main motion beside the lit mirror",
+    "a hand placing the accessory down on the dry marble counter after use"
+  ],
+  luzes: ["soft warm vanity-bulb light with gentle bloom", "bright airy morning daylight on the marble", "clean beauty light with soft wrap and subtle reflections"],
+  herois: ["the accessory centered on the dry marble counter, lit mirror softly blurred behind", "the accessory standing still in a heroic three-quarter angle on the marble"]
+};
+
 const ALIAS_NICHOS_CINEMA = {
   relogios: "relogios", watch: "relogios", smartwatch: "relogios",
   perfumaria: "perfumaria", perfumes: "perfumaria", perfume: "perfumaria",
-  beleza: "beleza", cosmeticos: "beleza", beauty: "beleza",
+  beleza: "beleza", beleza_seco: "beleza_seco", cosmeticos: "beleza", beauty: "beleza",
   suplementos: "suplementos", supplement: "suplementos",
   oculos: "oculos", eyewear: "oculos", sunglasses: "oculos",
   calcados: "calcados", footwear: "calcados",
@@ -24686,6 +24723,10 @@ export function resolverNichoCinema(hint = "", textoProduto = "") {
   const h = normalizarTexto(String(hint || "")).replace(/[\s-]+/g, "_");
   // higiene, manicure, barba, cabelo, pele e cuidados pessoais → SEMPRE Beleza (nunca cozinha/casa)
   const tNorm = normalizarTexto(textoProduto);
+  // cosméticos líquidos/skincare (sérum com vitamina C, creme, hidratante) nunca viram "suplementos"
+  if (tNorm && /\b(serum|skincare|facial|creme|hidratante)\b/.test(tNorm) && !isSolidCareText(tNorm) && !["perfumaria", "perfumes"].includes(h)) return "beleza";
+  // acessórios SÓLIDOS (cortador de unhas, barbeador, escova...) → sub-cenário seco, sem água nem frasco de creme
+  if (tNorm && isSolidCareText(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza_seco";
   if (tNorm && PERSONAL_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza";
   // ferramentas → Automotivo/Garagem (mesmo que a interface mande "casa")
   if (h === "casa" && /\b(ferramentas?|parafusadeira|furadeira|martelo|chave\s+(de\s+fenda|inglesa|philips|combinada)|trena|serra|compressor|calibrador|multimetro)\b/.test(tNorm)) return "automotivo";
@@ -24879,6 +24920,9 @@ export const NICHE_COHERENCE = {
   bolsas_joias: { fixedGender: null, setting: "an upscale boutique counter", wardrobe: { female: "a silk sleeve cuff", male: "a fine tailored sleeve cuff" } },
   universal: { fixedGender: null, setting: "a bright clean modern interior", wardrobe: { female: "a neutral casual sleeve", male: "a neutral casual sleeve" } },
 };
+
+NICHE_FORBIDDEN_ENV.beleza_seco = `${NICHE_FORBIDDEN_ENV.beleza}, water, swimming pool, lake, wet surfaces, cream jar, cream bottle, skincare bottle`;
+NICHE_COHERENCE.beleza_seco = { ...NICHE_COHERENCE.beleza, setting: "a dry modern light-marble bathroom counter or a lit vanity with an illuminated mirror" };
 
 export function resolvePersonaCoherence(nicheKey, requestedGender) {
   const c = NICHE_COHERENCE[nicheKey] || NICHE_COHERENCE.universal;

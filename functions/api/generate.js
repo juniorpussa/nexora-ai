@@ -518,10 +518,47 @@ const MATRIZ_CINEMA_NICHOS = {
   }
 };
 
+const SOLID_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|lixa(s)?\s+de\s+unhas?|manicure|pedicure|barbeador(es)?|aparador(es)?|navalha|lamina(s)?\s+de\s+barbear|depilador\w*|pinca(s)?|tesoura(s)?\s+de\s+(unhas?|sobrancelhas?)|escova(s)?\s+de\s+cabelo|pente(s)?|secador(es)?\s+de\s+cabelo|chapinha|babyliss|modelador(es)?|escova(s)?\s+(alisadora|rotativa|secadora)|escova(s)?\s+de\s+dentes?|massageador(es)?\s+facial|gua\s*sha|rolo\s+facial)\b/;
+const LIQUID_CARE_RX = /\b(serum|creme|cremes|hidratante|perfume|parfum|shampoo|condicionador|oleo|locao|batom|base\s+liquida|protetor\s+solar|sabonete\s+liquido|esmaltes?|tonico|gloss|rimel|mascara\s+(facial|capilar)|colonia)\b/;
+function isSolidCareText(t) { return SOLID_CARE_RX.test(t) && !LIQUID_CARE_RX.test(t); }
+
+// Sub-cenário SECO para acessórios sólidos de higiene/manicure/barba/cabelo (nunca água, piscina nem frasco de creme)
+MATRIZ_CINEMA_NICHOS.beleza_seco = {
+  ...MATRIZ_CINEMA_NICHOS.beleza,
+  nome: "Beleza — Acessórios Secos",
+  fidelidade: "exact shape, handle, working edge or bristles, colors and metal or plastic finish of the accessory",
+  visualPadrao: "acessório sólido com cabo e acabamento metálico ou plástico, cores e formato idênticos à foto, sem frasco nem creme",
+  macroPadrao: "borda de corte, articulação e acabamento do metal",
+  cenarios: [
+    "a dry honed light Carrara marble bathroom counter beside a softly blurred lit mirror",
+    "a modern bright bathroom vanity of pale marble with warm bulbs around a softly blurred mirror",
+    "a dry illuminated dressing table with a round mirror and a clean white towel folded beside it",
+    "a clean pale stone shelf in a modern bathroom with soft daylight and a blurred mirror",
+    "a glossy dry white marble tray on a lit vanity with soft warm reflections"
+  ],
+  ganchos: [
+    "snap-zoom onto the accessory resting on the dry marble counter",
+    "unboxing: the accessory is lifted from its case and the camera punches in on its edge",
+    "physical proof: the accessory opens or clicks with a crisp precise motion",
+    "whip-in as the accessory slides onto the counter and settles",
+    "the accessory turns slowly in the vanity light revealing its clean finish"
+  ],
+  orbitas: ["45-degree orbit showing the handle and the working edge", "90-degree orbit revealing thickness and side profile"],
+  macros: ["the sharp working edge and its polished finish", "the hinge, pivot or spring mechanism", "the handle grip texture", "the metal surface and its soft highlights", "the closing latch or switch"],
+  acoes: [
+    "a hand holding the exact accessory above the dry marble counter and using it naturally with precision",
+    "a hand picking the accessory up from the dry marble counter and turning it to show its shape",
+    "a hand demonstrating the accessory's main motion beside the lit mirror",
+    "a hand placing the accessory down on the dry marble counter after use"
+  ],
+  luzes: ["soft warm vanity-bulb light with gentle bloom", "bright airy morning daylight on the marble", "clean beauty light with soft wrap and subtle reflections"],
+  herois: ["the accessory centered on the dry marble counter, lit mirror softly blurred behind", "the accessory standing still in a heroic three-quarter angle on the marble"]
+};
+
 const ALIAS_NICHOS_CINEMA = {
   relogios: "relogios", watch: "relogios", smartwatch: "relogios",
   perfumaria: "perfumaria", perfumes: "perfumaria", perfume: "perfumaria",
-  beleza: "beleza", cosmeticos: "beleza", beauty: "beleza",
+  beleza: "beleza", beleza_seco: "beleza_seco", cosmeticos: "beleza", beauty: "beleza",
   suplementos: "suplementos", supplement: "suplementos",
   oculos: "oculos", eyewear: "oculos", sunglasses: "oculos",
   calcados: "calcados", footwear: "calcados",
@@ -556,6 +593,10 @@ function resolverNichoCinema(hint = "", textoProduto = "") {
   const h = normalizarTexto(String(hint || "")).replace(/[\s-]+/g, "_");
   // higiene, manicure, barba, cabelo, pele e cuidados pessoais → SEMPRE Beleza (nunca cozinha/casa)
   const tNorm = normalizarTexto(textoProduto);
+  // cosméticos líquidos/skincare (sérum com vitamina C, creme, hidratante) nunca viram "suplementos"
+  if (tNorm && /\b(serum|skincare|facial|creme|hidratante)\b/.test(tNorm) && !isSolidCareText(tNorm) && !["perfumaria", "perfumes"].includes(h)) return "beleza";
+  // acessórios SÓLIDOS (cortador de unhas, barbeador, escova...) → sub-cenário seco, sem água nem frasco de creme
+  if (tNorm && isSolidCareText(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza_seco";
   if (tNorm && PERSONAL_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza";
   // ferramentas → Automotivo/Garagem (mesmo que a interface mande "casa")
   if (h === "casa" && /\b(ferramentas?|parafusadeira|furadeira|martelo|chave\s+(de\s+fenda|inglesa|philips|combinada)|trena|serra|compressor|calibrador|multimetro)\b/.test(tNorm)) return "automotivo";
@@ -879,6 +920,10 @@ const EPIC_NICHE_SETS = {
     dry: "standing on a matte carbon-fiber pedestal with a thin glowing edge light, subtle drifting haze, sharp cyan and warm amber light beams, dark gradient tech background with soft bokeh",
     wet: "",
   },
+  solidcare: {
+    dry: "resting on a dry polished light marble bathroom counter beside a softly blurred illuminated mirror, soft warm vanity-bulb light, clean bright elegant look",
+    wet: "",
+  },
   default: {
     dry: "standing on a dark rock pedestal, dramatic volumetric studio light beams through thin haze, deep dark background with warm bokeh, crisp rim light",
     wet: "fine water droplets on the pedestal surface",
@@ -896,6 +941,7 @@ function buildEpicNicheSet(nicheKey, dryOnly) {
 function nicheKeyFromCtx(ctx) {
   if (ctx.isWatch) return "watch";
   if (ctx.isSupplement) return "supplement";
+  if (ctx.isSolidCare) return "solidcare";
   if (ctx.isBeauty) return "beauty";
   if (ctx.isTech) return "tech";
   return "default";
@@ -2061,8 +2107,10 @@ function detectClipContext(body, promptText) {
     !isWatch &&
     (cat === "supplement" ||
       /\b(whey|creatina|creatine|suplemento|supplement|pre.?treino|pre.?workout|glutamina|bcaa|termogenico|hipercalorico|albumina)\b/i.test(txt));
+  const isSolidCare = !isWatch && isSolidCareText(normalizarTexto(txt));
   const isBeauty =
     !isSupplement &&
+    !isSolidCare &&
     (cat === "beauty" ||
       cat === "perfume" ||
       /\b(serum|sérum|creme|hidratante|protetor|skincare|beauty|perfume|parfum|fragrancia|fragrância|unhas?|manicure|pedicure|cut[ií]culas?|esmaltes?|barbeador|barba|depilador\w*|pin[cç]as?|sobrancelhas?|cabelos?|higiene pessoal|cuidados pessoais)\b/i.test(txt));
@@ -2087,7 +2135,7 @@ function detectClipContext(body, promptText) {
       isSupplement ||
       /\b(vitamina|colageno|colágeno|pote|frasco|garrafa|bottle|jar|shampoo|lata|tubo|bisnaga)\b/i.test(txt));
 
-  return { role, cat, isWatch, isWatchWear, isPersonAfter, isPersonAction, isHuman, isSupplement, isBeauty, isAudio, isTech, isBottle };
+  return { role, cat, isWatch, isWatchWear, isPersonAfter, isPersonAction, isHuman, isSupplement, isBeauty, isSolidCare, isAudio, isTech, isBottle };
 }
 
 // ============================================================================
@@ -2142,10 +2190,22 @@ const NICHE_DETAIL2 = {
   universal: "the edges, the surface texture and the build quality",
 };
 
+// Sub-cenário seco (acessórios sólidos de higiene/manicure/barba/cabelo): sem água, piscina nem frasco de creme
+SAFE_USE_SCENES.beleza_seco = [
+  "the exact accessory held by a hand in a white robe sleeve above a dry light-marble bathroom counter beside a softly blurred lit mirror, soft diffused daylight, premium beauty commercial photography",
+  "the exact accessory resting on a dry honed marble vanity with warm bulb light and a folded white towel beside it, premium beauty commercial photography",
+];
+SAFE_PRODUCT_SETS.beleza_seco = "on a dry honed light marble bathroom counter beside a softly blurred lit mirror, soft morning daylight, premium product photography";
+NICHE_SCENE_COPY.beleza_seco = { detail: "the sharp working edge, the hinge and the metal finish", use: "a hand holding the exact accessory and using it naturally above a dry light-marble bathroom counter beside a lit mirror, nothing liquid, no cream jar and no bottle in the hand" };
+NICHE_DETAIL2.beleza_seco = "the handle grip, the closing latch and the surface finish";
+
 const MACRO_PUSH =
   "Controlled 100mm macro zoom-in push with the product in subtle continuous motion, smooth progressive zoom from 1.0x to 1.55x, filling 75-85% of the frame with sharp focus on texture, craftsmanship, materials and key components, without cutting off the main silhouette of the product";
 
 // Cenas de movimento: produto em movimento contínuo + zoom progressivo simultâneo (1.0x → 1.35x)
+const SCENE_TWO_PROFILES =
+  "Throughout the shot the real product keeps turning smoothly and continuously, showing its right profile (Angle 2) and its left profile (Angle 3) in turn, never static.";
+
 const SCENE_MOTION_ZOOM =
   "The product rotates and moves smoothly and continuously while the camera applies a simultaneous smooth progressive dolly zoom-in from 1.0x to 1.35x, keeping the full product crisp and well-framed, never overly cropped.";
 
@@ -2195,6 +2255,7 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
       text = mids[(i - 3) % mids.length];
     }
     if (!text.startsWith(MACRO_PUSH)) text = `${text} ${SCENE_MOTION_ZOOM}`;
+    if (i >= 2) text = `${text} ${SCENE_TWO_PROFILES}`;
     scenes.push({ index: i, total, role, kitKeys: kit, seconds: SCENE_SECONDS, text });
   }
   return scenes;
@@ -3936,7 +3997,7 @@ export async function onRequestPost(context) {
       // Cenário épico do nicho (apenas cenas de produto/relógio herói, não humanas nem macro)
       const sceneCtx = detectClipContext(body, scenePromptText);
       const nicheKey = isTechHardwareScenePhoto ? "tech" : nicheKeyFromCtx(sceneCtx);
-      const dryOnly = body.apenasAmbienteSeco === true || body.dryOnly === true || nicheKey === "tech";
+      const dryOnly = body.apenasAmbienteSeco === true || body.dryOnly === true || nicheKey === "tech" || nicheKey === "solidcare";
       const wantsEpic = action === "submit_scene" && body.epicSet !== false && body.epicScene !== false;
       const epicSet = wantsEpic && (isProductScenePhoto || isWatchHeroScene) ? buildEpicNicheSet(nicheKey, dryOnly) : "";
       // v48: limpeza de logotipos/marcas SEMPRE ativa (salvo keepBrandOnProduct === true)
@@ -4329,7 +4390,8 @@ export async function onRequestPost(context) {
           !promptText ||
           promptText.toLowerCase().includes("upbeat energetic commercial background track"));
 
-      const finalMusicPrompt = usarPromptDoBanco ? selecaoTrilha.lyriaPrompt : promptText;
+      const musicCalmNiche = /\b(bebe|baby|recem|sono|dormir|sleep|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(normalizarTexto(`${body.nomeProduto || ""} ${body.productName || ""} ${body.detalhesProduto || ""}`));
+      const finalMusicPrompt = (musicCalmNiche ? "" : "Upbeat, energetic, modern-beat TV commercial track, bright and dynamic from the first second, no slow intro, ") + (usarPromptDoBanco ? selecaoTrilha.lyriaPrompt : promptText);
       const finalMusicNegative = String(
         body.musicNegativePrompt || selecaoTrilha.lyriaNegativePrompt || ""
       ).slice(0, 400);
