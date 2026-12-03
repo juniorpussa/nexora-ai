@@ -24648,14 +24648,14 @@ export const MATRIZ_CINEMA_NICHOS = {
   }
 };
 
-const SOLID_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|lixa(s)?\s+de\s+unhas?|manicure|pedicure|barbeador(es)?|aparador(es)?|navalha|lamina(s)?\s+de\s+barbear|depilador\w*|pinca(s)?|tesoura(s)?\s+de\s+(unhas?|sobrancelhas?)|escova(s)?\s+de\s+cabelo|pente(s)?|secador(es)?\s+de\s+cabelo|chapinha|babyliss|modelador(es)?|escova(s)?\s+(alisadora|rotativa|secadora)|escova(s)?\s+de\s+dentes?|massageador(es)?\s+facial|gua\s*sha|rolo\s+facial)\b/;
+const SOLID_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|lixa(s)?\s+de\s+unhas?|manicure|pedicure|barbeador(es)?|aparador(es)?|navalha|lamina(s)?\s+de\s+barbear|depilador\w*|pinca(s)?|tesoura(s)?\s+de\s+(unhas?|sobrancelhas?)|escova(s)?\s+de\s+cabelo|pente(s)?|secador(es)?\s+de\s+cabelo|chapinha|babyliss|modelador(es)?|escova(s)?\s+(alisadora|rotativa|secadora)|escova(s)?\s+de\s+dentes?|massageador(es)?\s+facial|gua\s*sha|rolo\s+facial|pistola\s+massageadora|espatula(s)?|escova(s)?\s+(facial|eletrica)|maquininha(s)?|corretor(es)?\s+postural|palmilha(s)?|medidor(es)?\s+de\s+pressao|oximetro(s)?|termometro(s)?)\b/;
 const LIQUID_CARE_RX = /\b(serum|creme|cremes|hidratante|perfume|parfum|shampoo|condicionador|oleo|locao|batom|base\s+liquida|protetor\s+solar|sabonete\s+liquido|esmaltes?|tonico|gloss|rimel|mascara\s+(facial|capilar)|colonia)\b/;
 function isSolidCareText(t) { return SOLID_CARE_RX.test(t) && !LIQUID_CARE_RX.test(t); }
 
 // Sub-cenário SECO para acessórios sólidos de higiene/manicure/barba/cabelo (nunca água, piscina nem frasco de creme)
 MATRIZ_CINEMA_NICHOS.beleza_seco = {
   ...MATRIZ_CINEMA_NICHOS.beleza,
-  nome: "Beleza — Acessórios Secos",
+  nome: "Utensílios & Cuidados Sólidos",
   fidelidade: "exact shape, handle, working edge or bristles, colors and metal or plastic finish of the accessory",
   visualPadrao: "acessório sólido com cabo e acabamento metálico ou plástico, cores e formato idênticos à foto, sem frasco nem creme",
   macroPadrao: "borda de corte, articulação e acabamento do metal",
@@ -24676,10 +24676,10 @@ MATRIZ_CINEMA_NICHOS.beleza_seco = {
   orbitas: ["45-degree orbit showing the handle and the working edge", "90-degree orbit revealing thickness and side profile"],
   macros: ["the sharp working edge and its polished finish", "the hinge, pivot or spring mechanism", "the handle grip texture", "the metal surface and its soft highlights", "the closing latch or switch"],
   acoes: [
-    "a hand holding the exact accessory above the dry marble counter and using it naturally with precision",
-    "a hand picking the accessory up from the dry marble counter and turning it to show its shape",
-    "a hand demonstrating the accessory's main motion beside the lit mirror",
-    "a hand placing the accessory down on the dry marble counter after use"
+    "the exact accessory standing alone on the dry marble counter, no hands, turning slowly to show its precise working edge",
+    "the exact accessory resting alone on the dry marble counter, no hands, showing its clean silhouette and finish",
+    "the exact accessory alone beside the lit mirror, no hands, highlighting its mechanism and ergonomic grip",
+    "the exact accessory standing alone on the dry marble counter, no hands, closing in on its metal finish"
   ],
   luzes: ["soft warm vanity-bulb light with gentle bloom", "bright airy morning daylight on the marble", "clean beauty light with soft wrap and subtle reflections"],
   herois: ["the accessory centered on the dry marble counter, lit mirror softly blurred behind", "the accessory standing still in a heroic three-quarter angle on the marble"]
@@ -24726,8 +24726,9 @@ export function resolverNichoCinema(hint = "", textoProduto = "") {
   // cosméticos líquidos/skincare (sérum com vitamina C, creme, hidratante) nunca viram "suplementos"
   if (tNorm && /\b(serum|skincare|facial|creme|hidratante)\b/.test(tNorm) && !isSolidCareText(tNorm) && !["perfumaria", "perfumes"].includes(h)) return "beleza";
   // acessórios SÓLIDOS (cortador de unhas, barbeador, escova...) → sub-cenário seco, sem água nem frasco de creme
+  if (tNorm && SOLID_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza_seco"; // v95 prioridade maxima: solido nunca vira Beleza & Skincare
   if (tNorm && isSolidCareText(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza_seco";
-  if (tNorm && PERSONAL_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza";
+  if (tNorm && PERSONAL_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return LIQUID_CARE_RX.test(tNorm) ? "beleza" : "beleza_seco";
   // ferramentas → Automotivo/Garagem (mesmo que a interface mande "casa")
   if (h === "casa" && /\b(ferramentas?|parafusadeira|furadeira|martelo|chave\s+(de\s+fenda|inglesa|philips|combinada)|trena|serra|compressor|calibrador|multimetro)\b/.test(tNorm)) return "automotivo";
   if (h && ALIAS_NICHOS_CINEMA[h]) {

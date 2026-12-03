@@ -2758,6 +2758,17 @@
           (m) => `Peça coringa que eleva até o look básico e impressiona de perto.`
         ]
       },
+      solid_tool: {
+        short: [
+          (m) => `Corte limpo e preciso, acabamento firme e praticidade em cada uso.`,
+          (m) => `Mecanismo preciso, ergonomia confortável e durabilidade de verdade.`,
+          (m) => `Construção resistente, encaixe perfeito e resultado profissional sem esforço.`
+        ],
+        proof: [
+          (m) => `Quem usa ${m.dem} ${m.name} sente a precisão e a firmeza logo no primeiro uso.`,
+          (m) => `Acabamento caprichado e ergonomia que facilitam o dia a dia e duram muito mais.`
+        ]
+      },
       beauty: {
         short: [
           (m) => `Textura leve de absorção rápida e resultado visível já no primeiro uso.`,
@@ -3085,7 +3096,7 @@
       for (let _g = 0; _g < 4 && _stopEnd.test(cleanProd); _g++) cleanProd = cleanProd.replace(_stopEnd, "").trim();
       if (!cleanProd) return "";
       const meta = inferPtMeta(cleanProd);
-      const catKey = detectProductCategory(cleanProd);
+      const catKey = (window.NX_IS_SOLID && window.NX_IS_SOLID(cleanProd)) ? "solid_tool" : detectProductCategory(cleanProd);
       const catPool = CATEGORY_BENEFITS[catKey] || CATEGORY_BENEFITS.universal;
       const univPool = CATEGORY_BENEFITS.universal;
       const dur = Number(sec) || 10;
@@ -7275,6 +7286,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneIndices: act.sceneIndices,
                     sceneKitKeys: act.kitKeys,
                     generationRunId: window.nxGenerationRunId || "",
+                    lockedEnvironmentPrompt: (window.nxLockedEnvFor ? window.nxLockedEnvFor() : ""),
                     sceneKitExclusive: act.kitExclusive === true,
                     sceneTotal: act.sceneTotal || totalUnique,
                     sceneTotalSeconds: targetSec,
@@ -7991,7 +8003,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     window.NX_KIT_V = 54;
     // Cache global do kit: reabrir o mesmo produto/foto leva 0 s (IndexedDB, 30 dias)
     // Limpeza única do cache antigo (v1 podia guardar ângulos feitos com outras fotos do anúncio / vários produtos)
-    try { if (localStorage.getItem("nx_kitcache_clean") !== "v94_fresh_only_solo_rotations") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v94_fresh_only_solo_rotations"); } } catch {}
+    try { if (localStorage.getItem("nx_kitcache_clean") !== "v95_solid_solo_locked_env") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v95_solid_solo_locked_env"); } } catch {}
     async function nxHashStr(s) {
       s = String(s || "");
       const src = s.length > 400000 ? s.slice(0, 200000) + s.slice(-200000) + s.length : s;
@@ -8000,7 +8012,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxKitDb() {
       return new Promise((res, rej) => {
-        const rq = indexedDB.open("nexora_kit_cache_v94_fresh_only_solo_rotations", 1);
+        const rq = indexedDB.open("nexora_kit_cache_v95_solid_solo_locked_env", 1);
         rq.onupgradeneeded = () => rq.result.createObjectStore("kits");
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
@@ -8187,6 +8199,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       window.__nxKitRun = { charged: false };
       window.nxGenerationRunId = `${Date.now()}_${(typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
       window.__nxAuditCache = new Map();
+      window.__nxLockedEnv = "";
       window.nexora3Angles = []; window.nexora6Angles = [];
       let nxKitReleased = false;
       setAllButtonsDisabled(true);
@@ -9651,7 +9664,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const cat = detectRealProductCategory(prodRaw, descRaw);
         const normProdDesc = `${prodRaw} ${descRaw}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const isPerfumeScript = /\b(perfume|parfum|eau\s*de|colonia|fragrancia|body\s*splash|essencia|desodorante|sabah\s*al\s*ward|lattafa|oud)\b/i.test(normProdDesc);
-        const scriptCat = isPerfumeScript ? "perfume" : cat;
+        const scriptCat = isPerfumeScript ? "perfume" : ((window.NX_IS_SOLID && window.NX_IS_SOLID(normProdDesc)) ? "solid_tool" : cat);
         const dur = Number(vidSec) || 10;
         const targetLen = dur <= 12 ? 205 : dur <= 17 ? 308 : dur <= 24 ? 410 : 615;
 
@@ -10150,6 +10163,48 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               `Perfeito para usar como sua marca registrada ou presentear alguém especial com impacto e bom gosto certeiro.`,
               `Entrega experiência luxuosa do primeiro spray até o final da noite, elevando sua confiança em qualquer ocasião.`,
               `Um verdadeiro tesouro de perfumaria que une apresentação impecável, projeção forte e fixação de alto nível.`
+            ]
+          },
+          solid_tool: {
+            hooks: [
+              `Precisão de verdade ${meta.prepCom} ${prodName}!`,
+              `Para tudo e olha o acabamento ${meta.prepCom} ${prodName}!`,
+              `Corte limpo e prático! Conheça ${meta.dem} ${prodName}!`,
+              `Quer praticidade de verdade? Olha ${meta.dem} ${prodName}!`,
+              `Olha a precisão ${meta.prepCom} ${prodName}!`,
+              `Ergonomia e firmeza que você sente na hora ${meta.prepCom} ${prodName}!`
+            ],
+            b10: [
+              `Mecanismo preciso, ${macroTxt}, corte limpo e praticidade imediata.`,
+              `Acabamento firme, ${macroTxt}, ergonomia confortável e durabilidade real.`,
+              `Construção resistente, ${macroTxt}, precisão total e uso sem esforço.`,
+              `Design funcional, ${macroTxt}, encaixe perfeito e resultado profissional.`,
+              `Material de qualidade, ${macroTxt}, pegada firme e vida útil longa.`,
+              `Praticidade mecânica, ${macroTxt}, acabamento caprichado e precisão em cada uso.`
+            ],
+            b1: [
+              `Com ${macroTxt}, mecanismo preciso e acabamento firme, entrega corte limpo e praticidade em cada uso do dia a dia.`,
+              `Traz ${macroTxt}, ergonomia pensada para a mão e construção resistente que mantém a precisão por muito mais tempo.`,
+              `Feito com ${macroTxt}, material durável e encaixe perfeito para um resultado profissional sem esforço.`,
+              `Conta com ${macroTxt}, pegada confortável e acabamento caprichado para usar com segurança e precisão.`
+            ],
+            b2: [
+              `A ergonomia deixa o uso confortável e a construção firme garante precisão do começo ao fim.`,
+              `Mecanismo suave e preciso, acabamento resistente e praticidade para levar para qualquer lugar.`,
+              `Material durável que mantém o desempenho com o uso diário, sem perder a precisão.`,
+              `Compacto, firme e fácil de usar, resolve o que você precisa em poucos segundos.`
+            ],
+            b3: [
+              `Virou o queridinho de quem exige precisão, durabilidade e praticidade de verdade no dia a dia.`,
+              `Quem usa percebe rápido o acabamento firme e a ergonomia que fazem toda a diferença.`,
+              `Conquistou quem busca ferramenta confiável, resistente e fácil de usar sempre.`,
+              `Entrega o que promete: precisão, firmeza e durabilidade em cada uso.`
+            ],
+            b4: [
+              `Praticidade mecânica e acabamento de qualidade pensados para durar e facilitar a sua rotina.`,
+              `Compacto, resistente e preciso, é o tipo de item que você usa e não troca mais.`,
+              `Qualidade de acabamento e ergonomia que valorizam o produto desde o primeiro uso.`,
+              `Funcional, durável e bonito de ver: um upgrade simples e certeiro para o seu dia a dia.`
             ]
           },
           beauty: {
@@ -13585,6 +13640,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   function resolveNiche(key, fullText) {
     const base = N[key] || N.universal;
     let out = { ...base, key, sub: "", scriptKey: key };
+    if (key === "beleza" && window.NX_IS_SOLID && window.NX_IS_SOLID(fullText)) {
+      out = { ...out, sub: "solido", scriptKey: "utensilios_solidos", label: "Utensílios & Cuidados Sólidos" };
+    }
     if (key === "casa") {
       const s = norm(fullText);
       const sub = base.subs.picar.rx.test(s) ? "picar" : base.subs.cozinha.rx.test(s) ? "cozinha" : "util";
@@ -13733,6 +13791,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   const S = {
     relogios: { pain: ["Sabe quando o look tá bonito, mas falta aquele detalhe que dá presença?", "Cansou de relógio que parece brinquedo no pulso?"], sol: ["{DEM} {N} resolve isso: caixa firme, brilho bonito e presença de verdade no pulso.", "Coloca {DEM} {N} e o visual muda na hora, do trabalho ao fim de semana."], ben: ["A pulseira ajusta fácil e fica confortável o dia inteiro.", "O mostrador é nítido e combina com roupa social ou casual.", "Dá aquele peso gostoso no braço que mostra qualidade."], proof: ["É o tipo de detalhe que faz as pessoas perguntarem onde você comprou.", "Perfeito para usar todo dia ou presentear alguém especial."] },
     perfumaria: { pain: ["Cansou de perfume que some da pele antes do almoço?", "Quer ser lembrado pelo cheiro, e não só pela roupa?"], sol: ["{DEM} {N} tem fixação marcante: duas borrifadas e o rastro dura horas.", "Com {DEM} {N} você sai perfumado e chega no fim do dia ainda sentindo o cheiro."], ben: ["As notas são marcantes sem ser enjoativas.", "O frasco é lindo e fica elegante na penteadeira.", "Combina com o trabalho, com o encontro e com a noite."], proof: ["É aquele cheiro que faz alguém perguntar qual perfume você está usando.", "Um presente certeiro para quem ama fragrância marcante."] },
+    utensilios_solidos: { pain: ["Cansou de ferramenta que falha e não corta direito?", "Quer precisão e praticidade num item que realmente dura?"], sol: ["{DEM} {N} tem mecanismo preciso, corte limpo e acabamento firme.", "Com {DEM} {N} o uso fica prático, seguro e com resultado profissional."], ben: ["A ergonomia deixa a pegada confortável e firme.", "O material é resistente e mantém a precisão por muito tempo.", "É compacto, fácil de guardar e de levar para qualquer lugar."], proof: ["Acabamento caprichado e durabilidade que você percebe logo no primeiro uso."] },
     beleza: { pain: ["Cansou de produto que pesa na pele e não mostra diferença?", "Sua rotina de cuidados é longa demais e você nem sente resultado?"], sol: ["{DEM} {N} tem textura leve, espalha fácil e absorve rápido.", "Com {DEM} {N} sua rotina fica simples: aplica, espalha e pronto."], ben: ["A pele fica com toque macio, sem aquela sensação grudenta.", "Rende muito e cabe na nécessaire para levar a qualquer lugar.", "Encaixa fácil na rotina da manhã ou da noite."], proof: ["Quem inclui na rotina sente a diferença no toque.", "Virou queridinho de quem quer cuidado prático sem complicação."] },
     tech: { pain: ["Cansou de aparelho que trava, falha ou para no meio do uso?", "Seu setup vive bagunçado e nada funciona do jeito que deveria?"], sol: ["{DEM} {N} conecta rápido e funciona sem complicação desde o primeiro uso.", "Com {DEM} {N} você resolve o dia a dia com mais agilidade e menos dor de cabeça."], ben: ["É compacto, leve e cabe em qualquer mesa ou mochila.", "A construção é firme e bonita de ver de perto.", "É fácil de configurar: tira da caixa e já usa."], proof: ["Quem usa no trabalho ou no jogo percebe a diferença rapidinho.", "É aquele upgrade simples que muda a sua rotina."] },
     suplementos: { pain: ["Chega no treino sem energia e sente que não evolui?", "Treina pesado, mas a recuperação não acompanha?"], sol: ["{DEM} {N} entra na sua rotina para dar aquele reforço que faltava no treino.", "Com {DEM} {N} você completa a nutrição de forma prática: prepara e vai."], ben: ["É prático para tomar antes ou depois do treino.", "Mistura fácil no shaker, sem empelotar.", "Ajuda a manter a constância, que é o que traz resultado."], proof: ["Quem treina sério não abre mão de um bom suplemento na rotina.", "Constância e boa nutrição: é assim que o resultado aparece."] },
@@ -15519,6 +15578,22 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 </script>
 
 <script>
+// v95: PRIORIDADE MAXIMA - produto solido/mecanico/eletronico NUNCA e Beleza & Skincare nem recebe vocabulario de cosmeticos
+window.NX_SOLID_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?|lixa(s)?(\s+de\s+unhas?)?|pinca(s)?|tesoura(s)?|espatula(s)?|barbeador(es)?|aparador(es)?|maquininha(s)?|navalha|depilador\w*|chapinha|secador(es)?|escova(s)?\s+(eletrica|rotativa|alisadora|secadora|facial|de\s+cabelo|de\s+dentes?)|pente(s)?|massageador(es)?|pistola\s+massageadora|oximetro(s)?|termometro(s)?|medidor(es)?\s+de\s+pressao|corretor(es)?\s+postural|palmilha(s)?|gua\s*sha|rolo\s+facial)\b/;
+window.NX_LIQUID_ONLY_RX = /^(?!.*\b(cortador|corta|alicate|lixa|pinca|tesoura|espatula|barbeador|aparador|maquininha|depilador|chapinha|secador|escova|massageador|oximetro|termometro|corretor|palmilha)\b).*\b(serum|creme|hidratante|shampoo|condicionador|batom|locao|esmaltes?|protetor solar)\b/;
+window.NX_IS_SOLID = function (t) {
+  const s = String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return window.NX_SOLID_RX.test(s) && !window.NX_LIQUID_ONLY_RX.test(s);
+};
+// v95: lockedEnvironmentPrompt gerado UMA vez por execucao e injetado identico em TODAS as cenas
+window.nxLockedEnvFor = function () {
+  if (window.__nxLockedEnv) return window.__nxLockedEnv;
+  try {
+    const n = window.NX_V45 && window.NX_V45.currentNiche && window.NX_V45.currentNiche();
+    if (n && n.env && n.env.surface && n.env.setting) window.__nxLockedEnv = `${n.env.surface} in ${n.env.setting}, ${n.env.light || "soft diffused daylight"}`.slice(0, 380);
+  } catch (e) {}
+  return window.__nxLockedEnv || "";
+};
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js"></script>

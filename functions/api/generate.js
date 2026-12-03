@@ -520,12 +520,14 @@ const MATRIZ_CINEMA_NICHOS = {
 
 const SOLID_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|lixa(s)?\s+de\s+unhas?|manicure|pedicure|barbeador(es)?|aparador(es)?|navalha|lamina(s)?\s+de\s+barbear|depilador\w*|pinca(s)?|tesoura(s)?\s+de\s+(unhas?|sobrancelhas?)|escova(s)?\s+de\s+cabelo|pente(s)?|secador(es)?\s+de\s+cabelo|chapinha|babyliss|modelador(es)?|escova(s)?\s+(alisadora|rotativa|secadora)|escova(s)?\s+de\s+dentes?|massageador(es)?\s+facial|gua\s*sha|rolo\s+facial|pistola\s+massageadora|espatula(s)?|escova(s)?\s+(facial|eletrica)|maquininha(s)?|corretor(es)?\s+postural|palmilha(s)?|medidor(es)?\s+de\s+pressao|oximetro(s)?|termometro(s)?)\b/;
 const LIQUID_CARE_RX = /\b(serum|creme|cremes|hidratante|perfume|parfum|shampoo|condicionador|oleo|locao|batom|base\s+liquida|protetor\s+solar|sabonete\s+liquido|esmaltes?|tonico|gloss|rimel|mascara\s+(facial|capilar)|colonia)\b/;
+// 'esmalte' sozinho (sem alicate/cortador/lixa etc.) continua liquido; so cai aqui se NAO houver substantivo solido
+const SOLID_CARE_LIQUID_ONLY_RX = /^(?!.*\b(cortador|corta|alicate|lixa|pinca|tesoura|espatula|barbeador|aparador|maquininha|depilador|chapinha|secador|escova|massageador|oximetro|termometro|corretor|palmilha)\b).*\b(serum|creme|hidratante|shampoo|condicionador|batom|locao|esmaltes?)\b/;
 function isSolidCareText(t) { return SOLID_CARE_RX.test(t) && !LIQUID_CARE_RX.test(t); }
 
 // Sub-cenário SECO para acessórios sólidos de higiene/manicure/barba/cabelo (nunca água, piscina nem frasco de creme)
 MATRIZ_CINEMA_NICHOS.beleza_seco = {
   ...MATRIZ_CINEMA_NICHOS.beleza,
-  nome: "Beleza — Acessórios Secos",
+  nome: "Utensílios & Cuidados Sólidos",
   fidelidade: "exact shape, handle, working edge or bristles, colors and metal or plastic finish of the accessory",
   visualPadrao: "acessório sólido com cabo e acabamento metálico ou plástico, cores e formato idênticos à foto, sem frasco nem creme",
   macroPadrao: "borda de corte, articulação e acabamento do metal",
@@ -546,10 +548,10 @@ MATRIZ_CINEMA_NICHOS.beleza_seco = {
   orbitas: ["45-degree orbit showing the handle and the working edge", "90-degree orbit revealing thickness and side profile"],
   macros: ["the sharp working edge and its polished finish", "the hinge, pivot or spring mechanism", "the handle grip texture", "the metal surface and its soft highlights", "the closing latch or switch"],
   acoes: [
-    "a hand holding the exact accessory above the dry marble counter and using it naturally with precision",
-    "a hand picking the accessory up from the dry marble counter and turning it to show its shape",
-    "a hand demonstrating the accessory's main motion beside the lit mirror",
-    "a hand placing the accessory down on the dry marble counter after use"
+    "the exact accessory standing alone on the dry marble counter, no hands, turning slowly to show its precise working edge",
+    "the exact accessory resting alone on the dry marble counter, no hands, showing its clean silhouette and finish",
+    "the exact accessory alone beside the lit mirror, no hands, highlighting its mechanism and ergonomic grip",
+    "the exact accessory standing alone on the dry marble counter, no hands, closing in on its metal finish"
   ],
   luzes: ["soft warm vanity-bulb light with gentle bloom", "bright airy morning daylight on the marble", "clean beauty light with soft wrap and subtle reflections"],
   herois: ["the accessory centered on the dry marble counter, lit mirror softly blurred behind", "the accessory standing still in a heroic three-quarter angle on the marble"]
@@ -593,11 +595,13 @@ function resolverNichoCinema(hint = "", textoProduto = "") {
   const h = normalizarTexto(String(hint || "")).replace(/[\s-]+/g, "_");
   // higiene, manicure, barba, cabelo, pele e cuidados pessoais → SEMPRE Beleza (nunca cozinha/casa)
   const tNorm = normalizarTexto(textoProduto);
+  // v95: PRIORIDADE MAXIMA — qualquer produto solido/mecanico de cuidado pessoal vai para Utensilios & Cuidados Solidos (nunca Beleza & Skincare)
+  if (tNorm && SOLID_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !SOLID_CARE_LIQUID_ONLY_RX.test(tNorm) && !['perfumaria', 'perfumes', 'suplementos'].includes(h)) return "beleza_seco";
   // cosméticos líquidos/skincare (sérum com vitamina C, creme, hidratante) nunca viram "suplementos"
   if (tNorm && /\b(serum|skincare|facial|creme|hidratante)\b/.test(tNorm) && !isSolidCareText(tNorm) && !["perfumaria", "perfumes"].includes(h)) return "beleza";
   // acessórios SÓLIDOS (cortador de unhas, barbeador, escova...) → sub-cenário seco, sem água nem frasco de creme
   if (tNorm && isSolidCareText(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza_seco";
-  if (tNorm && PERSONAL_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza";
+  if (tNorm && PERSONAL_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return LIQUID_CARE_RX.test(tNorm) ? "beleza" : "beleza_seco"; // v95: so liquido/cosmetico vira Beleza & Skincare
   // ferramentas → Automotivo/Garagem (mesmo que a interface mande "casa")
   if (h === "casa" && /\b(ferramentas?|parafusadeira|furadeira|martelo|chave\s+(de\s+fenda|inglesa|philips|combinada)|trena|serra|compressor|calibrador|multimetro)\b/.test(tNorm)) return "automotivo";
   if (h && ALIAS_NICHOS_CINEMA[h]) {
@@ -1358,10 +1362,13 @@ const SAFE_PRODUCT_SETS = {
 
 function safeNicheKey(body, text = "") {
   try {
-    return resolverNichoCinema(
+    const k = resolverNichoCinema(
       body?.nicheKey || body?.productCategory || body?.categoriaForcada || body?.categoria || "",
       `${body?.nomeProduto || ""} ${body?.productName || ""} ${text}`
     );
+    // v95: o cliente ja classificou como solido (nicheSub) => nunca Beleza & Skincare, mesmo sem o nome no payload do clipe
+    if (k === "beleza" && String(body?.nicheSub || "").toLowerCase() === "solido") return "beleza_seco";
+    return k;
   } catch (_) {
     return "universal";
   }
@@ -2242,9 +2249,10 @@ const NICHE_ROOM_LOCK = {
   beleza: "a clean white Carrara marble counter of a modern bathroom / a minimalist illuminated vanity with a softly blurred lit mirror, soft diffused daylight",
   beleza_seco: "a clean dry white Carrara marble counter of a modern bathroom / a minimalist illuminated vanity with a softly blurred lit mirror, soft diffused daylight",
 };
-function buildEnvironmentLock(nicheKey) {
+function buildEnvironmentLock(nicheKey, lockedEnv = "") {
   const k = NICHE_ROOM_LOCK[nicheKey] ? nicheKey : (SAFE_PRODUCT_SETS[nicheKey] ? nicheKey : "universal");
-  const room = NICHE_ROOM_LOCK[k] || String(SAFE_PRODUCT_SETS[k] || SAFE_PRODUCT_SETS.universal).replace(/^on /, "");
+  const lockedRoom = String(lockedEnv || "").replace(/[\r\n]+/g, " ").trim().slice(0, 400);
+  const room = lockedRoom || NICHE_ROOM_LOCK[k] || String(SAFE_PRODUCT_SETS[k] || SAFE_PRODUCT_SETS.universal).replace(/^on /, "");
   const careExtra = NICHE_ROOM_LOCK[k] ? " Absolutely no kitchen, no microwave, no oven, no home appliances, no food, no meat, no steak, no fruit, no dining table, no cooking, no cutlery and no plates anywhere in the frame or background." : "";
   const forb = NICHE_FORBIDDEN_ENV[k] || NICHE_FORBIDDEN_ENV[nicheKey] || NICHE_FORBIDDEN_ENV.universal;
   return `UNIFIED ENVIRONMENT LOCK: EVERY shot of this video takes place in the EXACT SAME room, on the SAME surface, with the SAME lighting and the SAME background color palette — ${room}. Only the camera angle and camera movement change between shots; NEVER switch rooms, never add a sofa, living room or any other set.${careExtra} Never show: ${forb}.`;
@@ -2347,6 +2355,23 @@ const SOLID_PRODUCTS_NO_HANDS_LOCK =
   "100% SOLO PRODUCT ONLY, ZERO HANDS, ZERO ARMS, ZERO PEOPLE, ZERO CREAMS, ZERO DROPS, ZERO FOAM, ZERO BOTTLES, ZERO FOOD, EXACTLY 1 SINGLE UNIT of the product on the same clean, empty surface in every shot of this video.";
 const GEOMETRY_MOTION_LOCK =
   "CAMERA MOTION: continuous, smooth and controlled (no jerks, no whip, no spinning wildly); keep the exact product silhouette, the exact number of teeth/points of every star wheel or disc, the exact transparent guard, upright orientation (never upside down), zero morphing, zero invented parts.";
+// v95: sanitizador final — remove qualquer frase que cite maos/pessoas/frascos/liquidos (exceto negacoes) em produtos solidos
+const SOLID_PRODUCT_RX = new RegExp(SOLID_CARE_RX.source + "|" + /\b(utensilios?|abridor(es)?|descascador(es)?|organizador(es)?|prendedor(es)?|lanterna|chave|ferramentas?|suporte|fones?|relogios?|smartwatch|oculos|joias?|bijuteria|semijoias?|acessorios?\s+automotivos?)\b/.source);
+const SOLID_BAD_TERMS_RX = /\b(hands?|fingers?|fingertips?|palms?|wrists?|arms?|forearms?|person|people|human|holding|holds|held|bottles?|pumps?|dispensers?|cream|serum|liquids?|jars?|sinks?)\b/i;
+const SOLID_NEGATION_RX = /\b(no|zero|never|strictly|without|nothing|not|absolutely|forbidden)\b/i;
+const SOLID_TAIL = "100% SOLO PRODUCT STANDING ALONE ON CLEAN EMPTY SURFACE, ZERO HANDS, ZERO PEOPLE, ZERO BOTTLES, ZERO LIQUIDS, EXACTLY 1 SINGLE UNIT";
+function isSolidProductBody(body, nicheKey = "") {
+  if (nicheKey === "beleza_seco" || String(body?.nicheSub || "").toLowerCase() === "solido") return true;
+  const t = normalizarTexto(`${body?.nomeProduto || ""} ${body?.productName || ""} ${body?.detalhesProduto || ""} ${body?.visualDescription || ""}`);
+  return Boolean(t) && SOLID_PRODUCT_RX.test(t) && !SOLID_CARE_LIQUID_ONLY_RX.test(t);
+}
+function sanitizeSolidProductPrompt(prompt, isSolidProduct) {
+  const src = String(prompt || "");
+  if (!isSolidProduct) return src;
+  const sentences = src.split(/(?<=[.!?])\s+/);
+  const kept = sentences.filter((sn) => !SOLID_BAD_TERMS_RX.test(sn) || SOLID_NEGATION_RX.test(sn));
+  return kept.join(" ").replace(/\s{2,}/g, " ").trim();
+}
 const STRICT_SINGLE_ITEM_RULE =
   "STRICT SINGLE-ITEM RULE: Exactly ONE (1) single product unit in the entire frame. The background countertop/surface behind and around the product MUST be 100% empty and clean — strictly ZERO duplicate products lying down, ZERO extra items, ZERO reflections/copies, ZERO boxes.";
 const ACTION_LOCK_NO_CREAM =
@@ -2435,7 +2460,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
         parts.push(`Premium vertical commercial video of ${subject} with two distinct shots in one continuous take. From 0.0s to 2.5s: ${scs[0].text} At 3.0s a hard cut (0.05s) takes us to the next shot, lasting until 5.5s: ${scs[1].text} ${SCENE_HARD_CUT}`);
       }
       if (ctx.isWatch) parts.push(PRODUCT_GEOMETRY_LOCK, WATCH_GEOMETRY_DETAIL_LOCK);
-      parts.push(SCENE_STRUCTURAL_LOCK, STRUCTURAL_INTEGRITY_LOCK, STRICT_SINGLE_ITEM_RULE, buildEnvironmentLock(safeNicheKey(body)));
+      parts.push(SCENE_STRUCTURAL_LOCK, STRUCTURAL_INTEGRITY_LOCK, STRICT_SINGLE_ITEM_RULE, buildEnvironmentLock(safeNicheKey(body), body?.lockedEnvironmentPrompt));
       if (useHands && scs[scs.length - 1] && scs[scs.length - 1].role === "final_use") parts.push(CLEAN_DRY_HANDS_LOCK, COHERENT_HANDS_LOCK, `Same environment as shots 1, 2 and 3: ${(NICHE_ROOM_LOCK[safeNicheKey(body)] || "the exact same room, surface and lighting")}; never a kitchen or home appliances.`);
       parts.push(GEOMETRY_MOTION_LOCK);
       if (!useHands) parts.push(SOLID_PRODUCTS_NO_HANDS_LOCK);
@@ -2455,7 +2480,9 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
   parts.push("Photorealistic, smooth continuous motion, sharp focus, single continuous shot.");
 
   // modo cena leva legenda + 2 cenas + travas (estrutural/mão/espelho): 2400 cortava justamente as travas do final do prompt
-  const prompt = toFalSafePrompt(parts.join(" ").replace(/\s{2,}/g, " ").trim(), sceneMode ? 3600 : 2400);
+  const solidNow = isSolidProductBody(body, safeNicheKey(body));
+  let prompt = toFalSafePrompt(sanitizeSolidProductPrompt(parts.join(" ").replace(/\s{2,}/g, " ").trim(), solidNow), (sceneMode ? 3600 : 2400) - (solidNow ? SOLID_TAIL.length + 2 : 0));
+  if (solidNow) prompt = `${prompt} ${SOLID_TAIL}`;
 
   const productNeg = ctx.isWatch ? CLIP_NEG_WATCH : CLIP_NEG_PRODUCT;
   let negative = ctx.isHuman
@@ -2687,6 +2714,7 @@ async function generateNarrationScript(body, falKey) {
     specs ? `Ficha técnica REAL do anúncio (use só estes fatos): ${specs}.` : "",
     restricoes.length ? `Restrições reais — NUNCA prometa o contrário: ${restricoes.join("; ")}.` : "",
     `Nicho: ${nicho}. Ângulo de copy obrigatório: ${copy.nome} — ${copy.instrucao}.`,
+    nicho === "beleza_seco" ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
     `Estrutura: gancho forte na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova/desejo → CTA final que ${ctaPlat}.`,
     `Tamanho: entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres.`,
     "Regras: NUNCA cite marcas registradas nem nomes de modelos famosos; não invente preço, desconto, frete ou números de estoque; PROIBIDO escassez falsa (enquanto ainda tem estoque, últimas unidades, antes que acabe, estoque limitado); NUNCA afirme característica que não esteja na ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo de texto corrido pronto para locução.",
@@ -4521,7 +4549,11 @@ export async function onRequestPost(context) {
         else if (/facing\s+right|right[-\s]facing|right\s+3\/4/i.test(rawAnglePrompt)) finalScenePrompt = `${finalScenePrompt} ${ANGLE_RIGHT_CLAUSE}`;
       }
       // v49: filtro final — nenhum termo de rosto/pele/corpo/anatomia chega à fal.ai
-      finalScenePrompt = toFalSafePrompt(finalScenePrompt.replace(/\s{2,}/g, " ").trim(), 3600);
+      {
+        const solidImg = isSolidProductBody(body, safeNicheKey(body));
+        finalScenePrompt = toFalSafePrompt(sanitizeSolidProductPrompt(finalScenePrompt.replace(/\s{2,}/g, " ").trim(), solidImg), 3600 - (solidImg ? SOLID_TAIL.length + 2 : 0));
+        if (solidImg) finalScenePrompt = `${finalScenePrompt} ${SOLID_TAIL}`;
+      }
 
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
       const safeScenePrompt = action === "generate_angle" ? finalScenePrompt : buildSafeProductImagePrompt(body);
