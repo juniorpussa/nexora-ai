@@ -1830,9 +1830,9 @@
     return c && Array.isArray(c.tracks) ? c.tracks : [];
   }
   function trackCategoryForNiche() {
-    const txt = `${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.toLowerCase();
-    if (/(carro|automotiv|moto|pneu|veicul|veículo|volante|farol|painel automotivo)/.test(txt)) return "automotivo";
-    if (/(cozinha|panela|frigideira|utensilio|utensílio|airfryer|air fryer|talher|marmita)/.test(txt)) return "cozinha-casa";
+    const txt = `${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (/\b(carro|automotiv|moto|pneu|veicul|volante|farol|painel automotivo)/.test(txt)) return "automotivo";
+    if (/\b(cozinha|panela|frigideira|utensilio|airfryer|air fryer|talher|marmita)/.test(txt)) return "cozinha-casa";
     return NICHE_TO_TRACK_CATEGORY[state.ultimaCategoria] || "energetico";
   }
   function renderCatalogSelect() {
@@ -1934,6 +1934,14 @@
       } catch {}
       return proxyToFile(url, name);
     }
+    function injectFiles(inputId, files) {
+      const inp = $(inputId);
+      if (!inp) throw new Error("campo não encontrado");
+      const dt = new DataTransfer();
+      files.forEach((f) => dt.items.add(f));
+      inp.files = dt.files;
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     function injectFile(inputId, file) {
       const inp = $(inputId);
       if (!inp) throw new Error("campo não encontrado");
@@ -1980,11 +1988,13 @@
         box.appendChild(item);
       });
       box.style.display = urls.length ? "grid" : "none";
+      const det = $("nxCapDetails");
+      if (det) det.style.display = urls.length ? "block" : "none";
     }
     // Pontua a "limpeza" da foto: fundo claro e liso, pouca borda/texto promocional, proporção próxima do quadrado
-    async function scoreCleanliness(file) {
+    async function analyzeImage(file) {
       let bmp;
-      try { bmp = await createImageBitmap(file); } catch { return -1; }
+      try { bmp = await createImageBitmap(file); } catch { return null; }
       const W = 48, H = 48;
       const c = document.createElement("canvas");
       c.width = W; c.height = H;
@@ -2017,28 +2027,52 @@
       const satPen = Math.min(1, (sat / (W * H)) / 0.45);
       const ratio = (bmp.width || 1) / (bmp.height || 1);
       const aspectPen = Math.min(1, Math.abs(Math.log(ratio)));
-      return 40 * light + 35 * plain - 25 * edgePen - 10 * satPen - 10 * aspectPen;
+      const clean = 40 * light + 35 * plain - 25 * edgePen - 10 * satPen - 10 * aspectPen;
+      // "spec": foto com muito texto/tabela (especificações, medidas) sobre fundo claro
+      return { clean, edge: edgeFrac, light, plain, spec: edgeFrac * 100 * (0.4 + 0.6 * light) };
     }
+    window.NX_SCORE_IMAGE = analyzeImage;
+    // PILOTO AUTOMÁTICO: foto principal mais limpa → PNG sem fundo + cor única → até 3 prints com especificações → kit 6 ângulos 3D
     async function autoPickMainPhoto(urls, inlineData) {
       const items = $("nxCaptureGallery") ? Array.from($("nxCaptureGallery").children) : [];
-      let best = { idx: -1, score: -Infinity, file: null };
+      const cand = [];
       for (let i = 0; i < urls.length; i++) {
         try {
           const f = await imageUrlToFile(urls[i], `captura-${i + 1}.jpg`, inlineData && inlineData[i]);
-          const sc = await scoreCleanliness(f);
-          if (sc > best.score) best = { idx: i, score: sc, file: f };
+          const a = await analyzeImage(f);
+          if (a) cand.push({ idx: i, file: f, a });
         } catch {}
       }
-      if (best.idx < 0 || !best.file) return;
+      if (!cand.length) { capStatus("Não consegui baixar as fotos capturadas — escolha manualmente em \"Trocar foto escolhida pela IA\".", "#fbbf24"); return; }
+      cand.sort((x, y) => y.a.clean - x.a.clean);
+      const best = cand[0];
+      const badge = (el, text, color) => {
+        if (!el) return;
+        const d = document.createElement("div");
+        d.textContent = text;
+        d.style.cssText = `font-size:9.5px;color:${color};text-align:center;`;
+        el.insertBefore(d, el.firstChild);
+      };
       items.forEach((el, i) => { el.style.outline = i === best.idx ? "2px solid #22c55e" : ""; });
-      const badge = document.createElement("div");
-      badge.textContent = "✓ Mais limpa (principal)";
-      badge.style.cssText = "font-size:9.5px;color:#86efac;text-align:center;";
-      if (items[best.idx]) items[best.idx].insertBefore(badge, items[best.idx].firstChild);
-      try {
-        injectFile("productImg", best.file);
-        capStatus(`Foto principal escolhida automaticamente: a nº ${best.idx + 1} (fundo mais limpo, sem texto promocional). Troque pelos botões se preferir.`, "#86efac");
-      } catch {}
+      badge(items[best.idx], "✓ Principal (mais limpa)", "#86efac");
+      const others = cand.slice(1).sort((x, y) => y.a.spec - x.a.spec).slice(0, 3);
+      try { injectFile("productImg", best.file); } catch { return; }
+      if (others.length) {
+        others.forEach((o) => badge(items[o.idx], "📋 Print de specs", "#fde047"));
+        setTimeout(() => { try { injectFiles("nxShotsInput", others.map((o) => o.file)); } catch {} }, 700);
+      }
+      try { window.__NEXORA_APPLY_NICHE__ && window.__NEXORA_APPLY_NICHE__(); } catch {}
+      capStatus(`Piloto automático: foto nº ${best.idx + 1} escolhida, ${others.length} print(s) de especificações enviados e Kit 6 Ângulos 3D em preparação...`, "#86efac");
+      // espera o PNG/foto ficar pronto e dispara o Kit 6 Ângulos 3D (remoção de fundo + cor única + 6 ângulos)
+      const t0 = Date.now();
+      while (Date.now() - t0 < 30000) {
+        const g3 = $("btnGen3Angles");
+        if (g3 && !g3.disabled) {
+          if (window.NX_AUTOPILOT !== false) { try { g3.click(); } catch {} }
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 500));
+      }
     }
     function receive() {
       const m = String(location.hash || "").match(/[#&]nexora_import=([^&]*)/);
@@ -2066,6 +2100,7 @@
       const chk = $("enableVideoVoiceover");
       if (chk) chk.checked = true;
       if (name) {
+        setTimeout(() => { try { window.__NEXORA_APPLY_NICHE__ && window.__NEXORA_APPLY_NICHE__(); } catch {} }, 300);
         setTimeout(() => { try { window.NX_GENERATE_NARRATION && window.NX_GENERATE_NARRATION(); } catch {} }, 600);
         setTimeout(() => { try { window.NX_GENERATE_SEO && window.NX_GENERATE_SEO(); } catch {} }, 1200);
       }

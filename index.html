@@ -1220,7 +1220,10 @@
               <a class="nx-bm-btn" id="nxBmLink" draggable="true" href="javascript:(function(){var w=null;try{w=window.open('about:blank','_blank')}catch(e){}try{var q=function(sel){return Array.prototype.slice.call(document.querySelectorAll(sel))};var meta=function(p){var e=document.querySelector('meta[property='+String.fromCharCode(34)+p+String.fromCharCode(34)+']');return e?e.content:''};var t=(meta('og:title')||(document.querySelector('h1')||{}).innerText||document.title||'').trim();var d=(meta('og:description')||(document.querySelector('meta[name=description]')||{}).content||'').trim();var s=q('table tr,li,dl div').map(function(e){return(e.innerText||'').replace(/\s+/g,' ').trim()}).filter(function(x){return x.length>5&amp;&amp;x.length<120&amp;&amp;x.indexOf(':')>0}).slice(0,16).join('; ');var seen={},im=[],el=[];var add=function(u,node){if(!u||u.indexOf('http')!==0)return;if(/avt|avatar|emoji|logo|icon|sprite/i.test(u))return;var k=u.split('~')[0].split('?')[0];if(seen[k])return;seen[k]=1;im.push(u);el.push(node||null)};add(meta('og:image'),null);q('img').forEach(function(i){var nw=i.naturalWidth||0;if(nw>=150||(!nw&amp;&amp;(i.width||0)>=150)){add(i.currentSrc||i.src||i.getAttribute('data-src'),i)}});im=im.slice(0,8);el=el.slice(0,8);var total=0;var conv=function(u,node,idx){return new Promise(function(res){if(idx>5){res('');return}var done=false;var fin=function(v){if(!done){done=true;res(v||'')}};setTimeout(function(){fin('')},4000);try{var m=new Image();m.crossOrigin='anonymous';m.onload=function(){try{var mx=Math.max(m.naturalWidth,m.naturalHeight);if(m.naturalWidth<150){fin('');return}var sc=mx>720?720/mx:1;var c=document.createElement('canvas');c.width=Math.round(m.naturalWidth*sc);c.height=Math.round(m.naturalHeight*sc);c.getContext('2d').drawImage(m,0,0,c.width,c.height);var dt=c.toDataURL('image/jpeg',0.85);if(total+dt.length>1300000){fin('');return}total+=dt.length;fin(dt)}catch(e){fin('')}};m.onerror=function(){fin('')};m.src=u}catch(e){fin('')}})};Promise.all(im.map(function(u,idx){return conv(u,el[idx],idx)})).then(function(x){var p={t:t.slice(0,200),d:d.slice(0,600),s:s.slice(0,700),i:im,x:x};if(!im.length){if(w)w.close();alert('Nenhuma foto encontrada. Abra a pagina do produto no TikTok Shop e clique de novo.');return}var url='https://nexora-ai-czd.pages.dev/#nexora_import='+encodeURIComponent(JSON.stringify(p));if(w){w.location.href=url}else{window.open(url,'_blank')}})}catch(e){if(w)w.close();alert('NEXORA: '+e.message)}})();" onclick="alert('Arraste este botão para a barra de favoritos do navegador. Depois, abra o produto no TikTok Shop e clique no favorito.');return false;">🧲 Puxar do TikTok Shop</a>
               <span class="nx-bm-hint">Arraste o botão para a barra de favoritos. No TikTok Shop, abra o produto e clique nele: título, descrição e até 8 fotos (com a assinatura original do TikTok) chegam aqui.</span>
             </div>
-            <div id="nxCaptureGallery" class="nx-cap-gallery" style="display:none;"></div>
+            <details id="nxCapDetails" style="display:none;">
+              <summary style="cursor:pointer;font-size:11px;color:#a5b4fc;">🔄 Trocar foto escolhida pela IA (opcional)</summary>
+              <div id="nxCaptureGallery" class="nx-cap-gallery" style="display:none;margin-top:6px;"></div>
+            </details>
             <div id="nxCaptureStatus" class="nx-shots-status"></div>
           </div>
 
@@ -8302,6 +8305,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           renderRetryAngleBtn(backSpec.slot, backSpec, bridgeInputs);
         }
 
+        // V57: varredura final silenciosa — refaz uma vez os ângulos que faltaram (meta: 6/6 salvos em PNG)
+        {
+          const have = new Set(finalKit.map((k) => k.key));
+          const missing = [...phase1Specs, backSpec].filter((sp) => !have.has(sp.key));
+          if (missing.length && !(sig && sig.aborted)) {
+            if (angles3Status) angles3Status.textContent = `Finalizando: refazendo ${missing.length} ângulo(s) pendente(s)...`;
+            const refsFor = (sp) => (sp.key === "back_180" ? bridgeInputs : [whiteStudioBase916]);
+            const again = await Promise.allSettled(missing.map((sp, i) => generateAngleCutout(refsFor(sp), sp.prompt, sp.slot, sig, i * 350)));
+            again.forEach((r, i) => {
+              const sp = missing[i];
+              if (r.status === "fulfilled" && r.value && (r.value.dataUrl || r.value.pngUrl)) {
+                const showSrc = r.value.dataUrl || r.value.pngUrl;
+                setAngleSlotState(sp.slot, `<img src="${showSrc}" alt="${sp.label}" />`, true);
+                finalKit.push({ key: sp.key, angle: sp.key, label: sp.label, url: r.value.pngUrl || showSrc, dataUrl: r.value.dataUrl || showSrc, savedAt: nowTs, kitV: window.NX_KIT_V });
+              }
+            });
+          }
+        }
+
         window.nexora3Angles = finalKit;
         window.nexora6Angles = finalKit;
 
@@ -15156,6 +15178,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     try {
       const data = await postAnalyze({ task: "fetch_product_link", action: "fetch_product_link", url });
       if (data.blocked) {
+        if (/(^|\.)tiktok\.com/i.test((() => { try { return new URL(/^https?:/i.test(url) ? url : `https://${url}`).hostname; } catch { return ""; } })())) {
+          try { window.open(/^https?:/i.test(url) ? url : `https://${url}`, "_blank"); } catch {}
+          let ban = $("nxTikTokBanner");
+          if (!ban) {
+            ban = document.createElement("div");
+            ban.id = "nxTikTokBanner";
+            ban.style.cssText = "margin-top:6px;padding:9px 11px;border-radius:9px;background:rgba(236,72,153,0.14);border:1px solid rgba(236,72,153,0.5);color:#fbcfe8;font-size:12px;line-height:1.4;";
+            linkStatus && linkStatus.parentNode && linkStatus.parentNode.appendChild(ban);
+          }
+          ban.textContent = "Abrimos o anúncio do TikTok Shop! Clique no botão 🧲 Puxar do TikTok Shop na sua Barra de Favoritos que a IA prepara o vídeo inteiro sozinha.";
+          linkMsg("O TikTok exigiu verificação de sessão — use o favorito 🧲 na aba que acabamos de abrir.", "#fbcfe8");
+          return;
+        }
         linkMsg(`⚠️ ${data.message || "Não consegui ler esse link."} Use o upload de Foto + Prints logo abaixo.`, "#fbbf24");
         $("productImg")?.closest("label")?.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -15190,6 +15225,27 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       setTimeout(() => { try { window.NX_GENERATE_NARRATION && window.NX_GENERATE_NARRATION(); } catch (e) { log(e); } }, 300);
       setTimeout(() => { try { window.NX_GENERATE_SEO && window.NX_GENERATE_SEO(); } catch (e) { log(e); } }, 900);
       linkMsg(`Importado: ${name || "produto"} — gerando narração, SEO e o Kit 6 Ângulos 3D automaticamente...`, "#86efac");
+      // Piloto automático: até 3 outras fotos (prioriza as com especificações/medidas/texto) → Prints do Anúncio → analyze_product_screenshots
+      (async () => {
+        try {
+          const others = (Array.isArray(data.images) ? data.images : []).filter((u) => u && u !== data.imageUrl).slice(0, 5);
+          const got = [];
+          for (const u of others) {
+            try {
+              const d = await postAnalyze({ task: "proxy_image", action: "proxy_image", url: u });
+              if (d && d.dataUrl) got.push(dataUrlToFile(d.dataUrl, `anuncio-${got.length + 1}.jpg`));
+            } catch {}
+          }
+          if (!got.length) return;
+          let ranked = got;
+          if (typeof window.NX_SCORE_IMAGE === "function") {
+            const sc = [];
+            for (const f of got) { let a = null; try { a = await window.NX_SCORE_IMAGE(f); } catch {} sc.push({ f, v: a ? a.spec : 0 }); }
+            ranked = sc.sort((x, y) => y.v - x.v).map((x) => x.f);
+          }
+          await addFiles(ranked.slice(0, 3));
+        } catch (e) { log(e); }
+      })();
       if (gen3 && !gen3.disabled) setTimeout(() => { try { gen3.click(); } catch (e) { log(e); } }, 1200);
     } catch (err) {
       linkMsg(`Não consegui importar o link (${(err && err.message) || "erro"}). Use o upload de Foto + Prints logo abaixo.`, "#fca5a5");

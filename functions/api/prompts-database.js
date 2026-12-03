@@ -24475,7 +24475,8 @@ export const MATRIZ_CINEMA_NICHOS = {
       "a modern car dashboard with the road blurred through the windshield",
       "a dark garage with reflections on a polished car body",
       "a wet road at night with headlight bokeh",
-      "a workshop bench with tools softly blurred"
+      "a workshop bench with tools softly blurred",
+      "a dark architectural studio with a matte graphite plinth and a single crisp spotlight"
     ],
     ganchos: [
       "snap-zoom as the product clicks into its mount",
@@ -24658,7 +24659,7 @@ const ALIAS_NICHOS_CINEMA = {
   pet: "pet",
   automotivo: "automotivo", home_auto_car: "automotivo",
   bolsas_joias: "bolsas_joias", joias: "bolsas_joias", jewelry: "bolsas_joias", bag_wallet: "bolsas_joias",
-  casa: "casa", home_auto: "casa", ferramentas: "casa",
+  casa: "casa", home_auto: "casa", ferramentas: "automotivo", tools: "automotivo",
   tech: "tech", eletronicos: "tech", audio: "tech", vr: "tech",
   moda: "moda", fashion: "moda", moda_feminina: "moda", women_fashion: "moda",
   acessorios: "universal", universal: "universal"
@@ -24674,11 +24675,11 @@ const REGEX_NICHOS_CINEMA = [
   ["beleza", /\b(serum|creme|hidratante|protetor|batom|maquiagem|shampoo|skincare|sabonete|gloss)\b/],
   ["brinquedos", /\b(brinquedos?|boneca|boneco|lego|pelucia|infantil)\b/],
   ["pet", /\b(pet|cachorro|gato|coleira|racao|arranhador)\b/],
-  ["automotivo", /\b(automotiv\w*|veicular|carro|moto|volante|painel)\b/],
+  ["automotivo", /\b(automotiv\w*|veicular|carro|moto|volante|painel|ferramentas?|parafusadeira|furadeira|martelo|chave\s+(de\s+fenda|inglesa|philips|combinada)|trena|serra|compressor|calibrador|multimetro)\b/],
   ["bolsas_joias", /\b(bolsas?|mochila|carteira|colar|corrente|pulseira|anel|brincos?|joias?|semijoias?)\b/],
   ["tech", /\b(fones?|earbuds?|headset|bluetooth|caixa de som|mouse|teclado|carregador|power ?bank|celular|camera|microfone|drone|gamer|vr|eletronicos?)\b/],
   ["moda", /\b(camiseta|camisa|blusa|vestido|saia|calca|jaqueta|moletom|legging|conjunto|roupas?)\b/],
-  ["casa", /\b(cozinha|processador|triturador|panelas?|air.?fryer|organizador|aspirador|mop|garrafa|pote|luminaria|ferramenta)\b/]
+  ["casa", /\b(cozinha|processador|triturador|panelas?|air.?fryer|organizador|aspirador|mop|garrafa|pote|luminaria)\b/]
 ];
 
 export function resolverNichoCinema(hint = "", textoProduto = "") {
@@ -24686,6 +24687,8 @@ export function resolverNichoCinema(hint = "", textoProduto = "") {
   // higiene, manicure, barba, cabelo, pele e cuidados pessoais → SEMPRE Beleza (nunca cozinha/casa)
   const tNorm = normalizarTexto(textoProduto);
   if (tNorm && PERSONAL_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza";
+  // ferramentas → Automotivo/Garagem (mesmo que a interface mande "casa")
+  if (h === "casa" && /\b(ferramentas?|parafusadeira|furadeira|martelo|chave\s+(de\s+fenda|inglesa|philips|combinada)|trena|serra|compressor|calibrador|multimetro)\b/.test(tNorm)) return "automotivo";
   if (h && ALIAS_NICHOS_CINEMA[h]) {
     const k = ALIAS_NICHOS_CINEMA[h];
     if (k !== "universal") return k;
@@ -24846,15 +24849,15 @@ export function sortearAnguloCopy(excluirIds = []) {
 export const NICHE_FORBIDDEN_ENV = {
   relogios: "kitchen, food, bathroom, gym floor, muddy outdoors",
   perfumaria: "kitchen, food, garage, workshop, gym, pet areas",
-  beleza: "kitchen, cutting board, raw meat, food, groceries, garage, workshop, tools, dirt",
+  beleza: "kitchen, cutting board, raw meat, food, groceries, sink with dishes, garage, workshop, tools, dirt",
   suplementos: "bathroom vanity, jewelry display, bed, car interior",
   oculos: "kitchen, bathroom, food, gym floor",
   calcados: "kitchen, bathroom vanity, bed, dining table, food",
   brinquedos: "kitchen knives, tools, workshop, bar, alcohol, bathroom, adult-only settings",
   pet: "dining table with food, bathroom vanity, jewelry, alcohol, raw food on counters",
-  automotivo: "kitchen, bathroom, bedroom, food, cosmetics vanity",
+  automotivo: "kitchen, bathroom, bedroom, food, dishes, cosmetics vanity",
   bolsas_joias: "kitchen, garage, food, gym floor, workshop",
-  casa: "bathroom vanity with cosmetics, car cabin, gym, jewelry boutique",
+  casa: "bathroom vanity with cosmetics, car cabin, gym, jewelry boutique, dark garage workshop",
   tech: "kitchen, food, bathroom, water, rain, mud",
   moda: "kitchen, food, garage, workshop, bathroom sink",
   universal: "raw food, meat, cutting boards, dirty garage, bathroom fixtures",
