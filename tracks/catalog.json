@@ -55,7 +55,7 @@
    "creator": "",
    "source": "https://opengameart.org/content/i-swear-i-saw-it-background-track",
    "license": "CC0 1.0",
-   "mood": "calm",
+   "mood": "dark",
    "tags": [
     "background",
     "loop",
@@ -63,7 +63,8 @@
     "mystery",
     "space",
     "ambient"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/luxo-05.mp3",
@@ -72,11 +73,12 @@
    "creator": "",
    "source": "https://opengameart.org/content/pressure",
    "license": "CC0 1.0",
-   "mood": "calm",
+   "mood": "dark",
    "tags": [
     "background",
     "dark"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/luxo-06.mp3",
@@ -85,14 +87,15 @@
    "creator": "",
    "source": "https://opengameart.org/content/oriented",
    "license": "CC0 1.0",
-   "mood": "calm",
+   "mood": "dark",
    "tags": [
     "background",
     "track",
     "dark",
     "east",
     "oriental"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/luxo-07.mp3",
@@ -131,12 +134,13 @@
    "creator": "",
    "source": "https://opengameart.org/content/dark-untilted-remix",
    "license": "CC0 1.0",
-   "mood": "calm",
+   "mood": "dark",
    "tags": [
     "dark",
     "remix",
     "distorted guitar"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/energetico-01.mp3",
@@ -499,13 +503,14 @@
    "creator": "",
    "source": "https://opengameart.org/content/strange-inspiration",
    "license": "CC0 1.0",
-   "mood": "upbeat",
+   "mood": "dark",
    "tags": [
     "synth",
     "loopable",
     "loop",
     "mystery"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/tech-11.mp3",
@@ -545,13 +550,14 @@
    "creator": "Nukaze",
    "source": "https://opengameart.org/content/flicker",
    "license": "CC0 1.0",
-   "mood": "calm",
+   "mood": "dark",
    "tags": [
     "future",
     "space",
     "tech",
     "dark"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/tech-14.mp3",
@@ -802,13 +808,14 @@
    "creator": "",
    "source": "https://opengameart.org/content/rng-experimental-volume-1",
    "license": "CC0 1.0",
-   "mood": "calm",
+   "mood": "dark",
    "tags": [
     "ambient",
     "lo-fi",
     "trippy",
     "flac"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/beleza-04.mp3",
@@ -1140,7 +1147,7 @@
    "creator": "qubodup",
    "source": "https://opengameart.org/content/searching",
    "license": "CC0 1.0",
-   "mood": "calm",
+   "mood": "dark",
    "tags": [
     "background",
     "loop",
@@ -1148,7 +1155,8 @@
     "noise",
     "warm",
     "drone"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/fitness-05.mp3",
@@ -1157,7 +1165,7 @@
    "creator": "qubodup",
    "source": "https://opengameart.org/content/dark-intro",
    "license": "CC0 1.0",
-   "mood": "calm",
+   "mood": "dark",
    "tags": [
     "dark",
     "intro",
@@ -1165,7 +1173,8 @@
     "space",
     "scifi",
     "boss"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/fitness-06.mp3",
@@ -1304,7 +1313,7 @@
    "creator": "qubodup",
    "source": "https://opengameart.org/content/dark-8bit-song",
    "license": "CC0 1.0",
-   "mood": "upbeat",
+   "mood": "dark",
    "tags": [
     "milkytracker",
     "dark",
@@ -1312,7 +1321,8 @@
     "action",
     "rpg",
     "modern"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/fitness-15.mp3",
@@ -1583,7 +1593,7 @@
    "creator": "Snabisch",
    "source": "https://opengameart.org/content/dark-alleys-dark-times",
    "license": "CC0 1.0",
-   "mood": "calm",
+   "mood": "dark",
    "tags": [
     "futuristic",
     "sci-fi",
@@ -1591,7 +1601,8 @@
     "rpg",
     "electronic",
     "beats"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/fitness-32.mp3",
@@ -2031,13 +2042,14 @@
    "creator": "",
    "source": "https://opengameart.org/content/the-hunt",
    "license": "CC0 1.0",
-   "mood": "upbeat",
+   "mood": "dark",
    "tags": [
     "action",
     "dark",
     "chase",
     "electronic"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/fitness-59.mp3",
@@ -2176,7 +2188,7 @@
    "creator": "",
    "source": "https://opengameart.org/content/subtle-bass",
    "license": "CC0 1.0",
-   "mood": "calm",
+   "mood": "dark",
    "tags": [
     "subtle",
     "calming",
@@ -2184,7 +2196,8 @@
     "calm",
     "peaceful",
     "explore"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/automotivo-08.mp3",
@@ -2241,14 +2254,15 @@
    "creator": "",
    "source": "https://opengameart.org/content/the-avenger-of-souls",
    "license": "CC0 1.0",
-   "mood": "calm",
+   "mood": "dark",
    "tags": [
     "organ",
     "bass",
     "piano",
     "ambient",
     "ghost"
-   ]
+   ],
+   "excluded": true
   },
   {
    "file": "tracks/automotivo-12.mp3",

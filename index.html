@@ -2880,8 +2880,8 @@
         .replace(/(\d+(?:[.,]\d+)?)\s*kg\b/gi, (_, n) => `${n} ${n === "1" ? "quilo" : "quilos"}`)
         .replace(/(\d+(?:[.,]\d+)?)\s*ml\b/gi, (_, n) => `${n} ${n === "1" ? "mililitro" : "mililitros"}`)
         .replace(/(\d+(?:[.,]\d+)?)\s*mah\b/gi, (_, n) => `${n} miliampères hora`)
-        .replace(/(\d+(?:[.,]\d+)?)\s*g\b/gi, (_, n) => `${n} ${n === "1" ? "grama" : "gramas"}`)
-        .replace(/(\d+(?:[.,]\d+)?)\s*l\b/gi, (_, n) => `${n} ${n === "1" ? "litro" : "litros"}`)
+        .replace(/(\d+(?:[.,]\d+)?)\s*g(?=\s|[.,;!?)]|$)/gi, (_, n) => `${n} ${n === "1" ? "grama" : "gramas"}`)
+        .replace(/(\d+(?:[.,]\d+)?)\s*L(?=\s|[.,;!?)]|$)/g, (_, n) => `${n} ${n === "1" ? "litro" : "litros"}`)
         .replace(/(\d+)\s*c[aá]ps(?:ulas)?\.?\b/gi, (_, n) => `${n} ${n === "1" ? "cápsula" : "cápsulas"}`)
         .replace(/(\d+)\s*comp(?:rimidos)?\.?\b/gi, (_, n) => `${n} ${n === "1" ? "comprimido" : "comprimidos"}`)
         .replace(/(\d+)\s*un(?:id(?:ades)?)?\.?\b/gi, (_, n) => `${n} ${n === "1" ? "unidade" : "unidades"}`)
@@ -7969,7 +7969,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
       return out;
     }
-    async function generateAngleCutout(baseImageOrList, anglePrompt, slotIdx, signal, startDelayMs = 0) {
+    async function generateAngleCutout(baseImageOrList, anglePrompt, slotIdx, signal, startDelayMs = 0, genTimeoutMs = 20000) {
       if (startDelayMs > 0) await sleep(startDelayMs);
       const refs = Array.isArray(baseImageOrList) ? baseImageOrList.filter(Boolean) : [baseImageOrList].filter(Boolean);
       let lastErr = new Error("Falha ao criar ângulo 3D 9:16.");
@@ -7982,7 +7982,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const tStart = Date.now();
         const onOuterAbort = () => ctrl.abort();
         if (signal) signal.addEventListener("abort", onOuterAbort, { once: true });
-        const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, 20000);
+        const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, genTimeoutMs);
         try {
           setAngleSlotState(slotIdx, attempt === 1 ? "Gerando 9:16..." : "Nova tentativa (1 retry)...", false);
           const qa = await callApi({
@@ -8010,7 +8010,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           clearTimeout(timer);
           const outerAborted = !!(signal && signal.aborted);
           if (timedOut && !outerAborted) {
-            lastErr = new Error("Tempo esgotado (20s) ao gerar o ângulo.");
+            lastErr = new Error(`Tempo esgotado (${Math.round(genTimeoutMs / 1000)}s) ao gerar o ângulo.`);
           } else {
             if (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403) throw err;
             lastErr = err;
@@ -8113,6 +8113,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const orientShort = (ORIENTATION_RULES[productOrientation.value] || ORIENTATION_RULES.auto).short;
       activeRunController = new AbortController();
       const sig = activeRunController.signal;
+      const myKitCtrl = activeRunController;
+      let nxKitReleased = false;
       setAllButtonsDisabled(true);
       if (btnGen3Angles) btnGen3Angles.disabled = true;
 
@@ -8300,17 +8302,31 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         };
         phase1Specs.push(backSpec);
 
-        const liveKit = [1]; // Frontal já está na tela
+        const liveKit = [{ key: "frontal", angle: "frontal", label: "1. Frontal Hero (0°)", url: angle1Url || transparent916DataUrl, dataUrl: transparent916DataUrl, savedAt: Date.now(), kitV: window.NX_KIT_V }];
+        const releaseForVideo = () => {
+          if (nxKitReleased) return;
+          nxKitReleased = true;
+          window.nexora3Angles = liveKit.slice();
+          window.nexora6Angles = window.nexora3Angles;
+          setAllButtonsDisabled(false);
+          if (btnGen3Angles) btnGen3Angles.disabled = true;
+          if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") { try { window.__NEXORA_VAULT_AUTOSAVE__("kit 4 ângulos"); } catch {} }
+        };
         if (angles3Status) angles3Status.textContent = "1/6 salvo (Frontal Hero)... gerando o ângulo 2";
         const [poolRes, descSettled] = await Promise.all([
           // ESTRITAMENTE SEQUENCIAL (fila de 1): cada ângulo só começa depois do anterior aparecer na tela
           runPool(phase1Specs.map((sp) => async () => {
-            const r = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0);
+            const r = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0, sp.slot >= 4 ? 25000 : 20000);
             if (r && (r.dataUrl || r.pngUrl)) {
               const showSrc = r.dataUrl || r.pngUrl;
               setAngleSlotState(sp.slot, `<img src="${showSrc}" alt="${sp.label}" />`, true);
               liveKit.push({ key: sp.key, angle: sp.key, label: sp.label, url: r.pngUrl || showSrc, dataUrl: r.dataUrl || showSrc, savedAt: Date.now(), kitV: window.NX_KIT_V });
               if (angles3Status) angles3Status.textContent = liveKit.length >= 6 ? "✅ 6/6 ângulos 3D prontos!" : `${liveKit.length}/6 salvo${liveKit.length > 1 ? "s" : ""}... gerando o próximo ângulo`;
+              window.nexora3Angles = liveKit.slice(); window.nexora6Angles = window.nexora3Angles;
+              if (!nxKitReleased && ["frontal", "right_45", "left_60", "top_down"].every((k) => liveKit.some((x) => x.key === k))) {
+                releaseForVideo();
+                if (angles3Status) angles3Status.textContent = `✅ ${liveKit.length}/6 salvos — vídeo LIBERADO; ângulos 5 e 6 terminam em segundo plano`;
+              }
             }
             return r;
           }), 1),
@@ -8388,8 +8404,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (angles3Status) angles3Status.textContent = `Erro: ${err.message}`;
         stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Cancelado." : err.message}</div>`;
       } finally {
-        activeRunController = null;
-        setAllButtonsDisabled(false);
+        // se o vídeo já foi liberado e outra execução assumiu o controlador, não mexe nela
+        if (activeRunController === myKitCtrl) activeRunController = null;
+        if (!nxKitReleased || !activeRunController) setAllButtonsDisabled(false);
         if (btnGen3Angles) btnGen3Angles.disabled = !uploadedBase64;
       }
     });

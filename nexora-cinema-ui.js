@@ -1879,13 +1879,16 @@
     const last = used[used.length - 1];
     const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
     const manual = document.getElementById("nxSelectFonteTrilha")?.value;
-    const all = catalogTracks().map((t) => t.file);
+    const all = catalogTracks().filter((t) => !t.excluded).map((t) => t.file);
     const out = [];
     if (manual && /^tracks\//.test(manual)) out.push(manual);
     const cat = trackCategoryForNiche();
     // Trilha de comercial de TV: SOMENTE faixas alegres/dinâmicas; calmas apenas para bebê, sono ou meditação
     const calmNiche = /\b(bebe|baby|recem|sono|dormir|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(`${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
-    const moodOk = (t) => (calmNiche ? t.mood === "calm" : (t.mood === "upbeat" || !t.mood));
+    // Só faixas alegres/comerciais (upbeat/happy/bright/commercial/energetic/pop). NUNCA suspense/dark/tension/mystery/horror/sad/ambient no sorteio automático.
+    const BAD_MOOD_RX = /suspense|dark|tension|mystery|horror|sad|ambient|creep|eerie/i;
+    const trackOk = (t) => !t.excluded && !BAD_MOOD_RX.test(`${t.mood || ""} ${(t.tags || []).join(" ")} ${t.title || ""}`);
+    const moodOk = (t) => trackOk(t) && (calmNiche ? t.mood === "calm" : (/^(upbeat|happy|bright|commercial|energetic|pop)$/.test(t.mood || "") || !t.mood));
     const inCat = catalogTracks().filter((t) => t.category === cat && moodOk(t)).map((t) => t.file);
     const allMood = catalogTracks().filter(moodOk).map((t) => t.file);
     const pool = inCat.length >= 5 ? inCat : (allMood.length ? allMood : all);
@@ -1893,7 +1896,8 @@
     out.push(...shuffle(notLast.filter((p) => !used.includes(p))), ...shuffle(notLast.filter((p) => used.includes(p))));
     const slug = String(id || "").replace(/_/g, "-");
     out.push(trk && trk.arquivoPreviewMp3, `tracks/${slug}-01.mp3`, "tracks/trap-pesado.mp3");
-    return [...new Set(out.filter(Boolean))];
+    const bannedFiles = new Set(catalogTracks().filter((t) => !trackOk(t)).map((t) => t.file));
+    return [...new Set(out.filter((f) => f && (f === manual || !bannedFiles.has(f))))];
   }
 
   // ===========================================================================

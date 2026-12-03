@@ -874,8 +874,14 @@ const WAN22_RESOLUTION_DEFAULT = "480p"; // override: env WAN22_RESOLUTION (480p
 // ============================================================================
 // TRAVAS DE FIDELIDADE (geometria do produto idêntica em TODOS os cortes)
 // ============================================================================
+const NO_MIRROR_CLAUSE =
+  "NEVER horizontally flip or mirror the product; keep all asymmetric components (knobs, dials, buttons, pins, blades, crowns) on their exact original anatomical side as shown in the reference image.";
+
+const NO_HANDS_CLAUSE =
+  "Strictly NO hands, NO fingers, NO human body parts; the product stands or rotates solo on the surface.";
+
 const PRODUCT_GEOMETRY_LOCK =
-  "Exact same product geometry, case shape, bezel, dial layout and strap as the reference image — zero redesign, zero model substitution.";
+  `Exact same product geometry, case shape, bezel, dial layout and strap as the reference image — zero redesign, zero model substitution. ${NO_MIRROR_CLAUSE}`;
 
 const WATCH_GEOMETRY_DETAIL_LOCK =
   "The watch keeps its exact case outline (an octagonal case stays octagonal, a round case stays round), the same bezel and bezel screws, the same number and position of chronograph subdials, the same hands, indices, crown, pushers and bracelet links as the reference.";
@@ -1638,8 +1644,8 @@ function expandPtBrUnitsForSpeech(rawText) {
     .replace(/(\d+(?:[.,]\d+)?)\s*kg\b/gi, (_, n) => `${n} ${n === "1" ? "quilo" : "quilos"}`)
     .replace(/(\d+(?:[.,]\d+)?)\s*ml\b/gi, (_, n) => `${n} ${n === "1" ? "mililitro" : "mililitros"}`)
     .replace(/(\d+(?:[.,]\d+)?)\s*mah\b/gi, (_, n) => `${n} miliampères hora`)
-    .replace(/(\d+(?:[.,]\d+)?)\s*g\b/gi, (_, n) => `${n} ${n === "1" ? "grama" : "gramas"}`)
-    .replace(/(\d+(?:[.,]\d+)?)\s*l\b/gi, (_, n) => `${n} ${n === "1" ? "litro" : "litros"}`)
+    .replace(/(\d+(?:[.,]\d+)?)\s*g(?=\s|[.,;!?)]|$)/gi, (_, n) => `${n} ${n === "1" ? "grama" : "gramas"}`)
+    .replace(/(\d+(?:[.,]\d+)?)\s*L(?=\s|[.,;!?)]|$)/g, (_, n) => `${n} ${n === "1" ? "litro" : "litros"}`)
     .replace(/(\d+)\s*c[aá]ps(?:ulas)?\.?\b/gi, (_, n) => `${n} ${n === "1" ? "cápsula" : "cápsulas"}`)
     .replace(/(\d+)\s*comp(?:rimidos)?\.?\b/gi, (_, n) => `${n} ${n === "1" ? "comprimido" : "comprimidos"}`)
     .replace(/(\d+)\s*un(?:id(?:ades)?)?\.?\b/gi, (_, n) => `${n} ${n === "1" ? "unidade" : "unidades"}`)
@@ -2256,13 +2262,14 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender) {
     } else if (i === total - 1) {
       role = "final_use";
       kit = ["frontal"];
-      text = `Real use in context: ${copy.use}. Single product cleanly worn or held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the product stays sharp and fully visible, then settles into a clean, authoritative closing frame. ${persona.clause}`;
+      text = `Real use in context: ${copy.use}. Single product cleanly worn or held in real use, zero duplicate object, zero ghosting, single clean continuous shot without any repeated cut; the hand gently presents the product and turns it slightly with smooth natural movement while the camera performs a smooth progressive zoom-in, the product stays sharp and fully visible, then settles into a clean, authoritative closing Hero Lock frame. ${persona.clause}`;
     } else {
       role = "middle";
       kit = MID_SCENE_KITS[(i - 3) % MID_SCENE_KITS.length];
       text = mids[(i - 3) % mids.length];
     }
     if (!text.startsWith(MACRO_PUSH)) text = `${text} ${SCENE_MOTION_ZOOM}`;
+    if (role !== "final_use") text = `${text} ${NO_HANDS_CLAUSE}`; // mão SOMENTE na cena final de uso real
     if (i >= 2) text = `${text} ${SCENE_TWO_PROFILES}`;
     scenes.push({ index: i, total, role, kitKeys: kit, seconds: SCENE_SECONDS, text });
   }
@@ -2286,7 +2293,7 @@ function buildAngleLegend(body) {
 }
 
 const SCENE_STRUCTURAL_LOCK =
-  "Exact same product geometry from the reference image, zero design alteration: same shape, proportions, colors, materials and component layout in every frame. Natural realistic lighting only, no starburst, no sparks, no lens flare, no glitter.";
+  "Exact same product geometry from the reference image, zero design alteration: same shape, proportions, colors, materials and component layout in every frame. NEVER horizontally flip or mirror the product; keep all asymmetric components (knobs, dials, buttons, pins, blades, crowns) on their exact original anatomical side as shown in the reference image. Natural realistic lighting only, no starburst, no sparks, no lens flare, no glitter.";
 
 function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
   const rawName = sanitizeTrademarks(body?.nomeProduto || body?.productName || "", "en").text;
