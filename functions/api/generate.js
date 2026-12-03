@@ -786,6 +786,8 @@ const SCENE_MODEL_FLUX3_EDIT = "blackforestlabs/flux-3/edit-image";
 const SCENE_MODEL_NB_EDIT_LEGACY = "fal-ai/nano-banana/edit";
 const ANGLE_MODEL_NB_PRO_EDIT = "fal-ai/nano-banana-pro/edit";
 const ANGLE_MODEL_KONTEXT = "fal-ai/flux-pro/kontext";
+const ANGLE_MODEL_FLUX2_EDIT = "fal-ai/flux-2/edit";
+const ANGLE_MODEL_SEEDREAM_EDIT = "fal-ai/bytedance/seedream/v3/edit";
 const SCENE_EDIT_CHAIN = [SCENE_MODEL_NB21_EDIT, SCENE_MODEL_FLUX3_EDIT, SCENE_MODEL_NB_EDIT_LEGACY];
 
 const ALLOWED_SCENE_MODELS = new Set([
@@ -2243,7 +2245,7 @@ const NICHE_ROOM_LOCK = {
 function buildEnvironmentLock(nicheKey) {
   const k = NICHE_ROOM_LOCK[nicheKey] ? nicheKey : (SAFE_PRODUCT_SETS[nicheKey] ? nicheKey : "universal");
   const room = NICHE_ROOM_LOCK[k] || String(SAFE_PRODUCT_SETS[k] || SAFE_PRODUCT_SETS.universal).replace(/^on /, "");
-  const careExtra = NICHE_ROOM_LOCK[k] ? " Absolutely no kitchen, no food, no meat, no steak, no fruit, no dining table, no cooking, no cutlery and no plates anywhere in the frame or background." : "";
+  const careExtra = NICHE_ROOM_LOCK[k] ? " Absolutely no kitchen, no microwave, no oven, no home appliances, no food, no meat, no steak, no fruit, no dining table, no cooking, no cutlery and no plates anywhere in the frame or background." : "";
   const forb = NICHE_FORBIDDEN_ENV[k] || NICHE_FORBIDDEN_ENV[nicheKey] || NICHE_FORBIDDEN_ENV.universal;
   return `UNIFIED ENVIRONMENT LOCK: EVERY shot of this video takes place in the EXACT SAME room, on the SAME surface, with the SAME lighting and the SAME background color palette — ${room}. Only the camera angle and camera movement change between shots; NEVER switch rooms, never add a sofa, living room or any other set.${careExtra} Never show: ${forb}.`;
 }
@@ -2280,7 +2282,7 @@ function sceneMiddlePool(copy, nicheKey) {
 // Coreografia UNIVERSAL cíclica (10s/4, 15s/6, 20s/8, 30s/12 cenas): Direita rotacional → Esquerda rotacional → Baixo p/ Cima → Cima p/ Baixo
 function sceneCycleText(c, copy) {
   const SOFT = "ultra-slow smooth push-in (about 8% zoom only)";
-  if (c === 0) return `A ${SOFT} while the product rotates gently to the right profile (right flank toward the camera), keeping 100% of the silhouette and every part visible, using the right-side and front reference images.`;
+  if (c === 0) return `From the very first frame (0.0s) a fluid dolly-in combined with a smooth 25 to 35 degree orbit around the product toward its right profile (right flank toward the camera), clearly visible cinematic camera movement from the first frame, never a static image, keeping the exact geometry, 100% of the silhouette and every part visible, using the right-side and front reference images.`;
   if (c === 1) return `A ${SOFT} while the camera drifts smoothly around to the rear three-quarter view (150 to 180 degrees, anchored on the rear reference image), revealing the back of the product and its opposite flank; the whole silhouette stays in frame and every protruding part remains visible, never closing into a thin edge-on view.`;
   if (c === 2) return `Smooth macro camera move from top to bottom starting from the strong top-down view (45 to 60 degrees, anchored on the top-down reference image) with a subtle push-in (8% only), highlighting details, relief, discs, gears and finish: ${copy.detail}; the whole silhouette stays in frame.`;
   return "Smooth gentle pure side-profile presentation (75 to 85 degrees, anchored on the right and left side profile reference images), the whole silhouette in frame and every protruding disc, wheel and part visible.";
@@ -2338,6 +2340,10 @@ const PRODUCT_PRESENTATION_LOCK =
 
 const CLEAN_DRY_HANDS_LOCK =
   "CLEAN DRY HANDS ONLY: completely dry, bare, clean skin on both hands and palms, zero cream, zero white drop, zero lotion, zero liquid, zero substance on the palm or fingers. Hands hold only the solid product cleanly. CLEAN BARE DRY HANDS ONLY: both hands and palms are 100% dry, bare skin, completely empty except for holding the single product. Strictly NO white cream drop, NO lotion, NO small bottle, NO liquid on hands.";
+const GEOMETRY_MOTION_LOCK_ORBIT =
+  "CAMERA MOTION: fluid dolly-in plus a smooth 25 to 35 degree orbit around the product starting at 0.0s with visible movement from the first frame; keep the exact product silhouette, the exact number of teeth/points of every star wheel or disc, the exact transparent guard, upright orientation (never upside down), zero morphing, zero invented parts.";
+const COHERENT_HANDS_LOCK =
+  "ONE SINGLE PERSON'S HANDS ONLY: both hands belong to the exact same person with identical skin tone, natural anatomical wrists entering smoothly from the bottom/lower-front frame holding the single product cleanly at a 35-degree 3/4 angle so all key details (such as the 6-tooth star wheel and pink rivet) remain clearly visible. Strictly NO mismatched hands, NO disembodied hands from opposite sides, NO white cream, NO bottle.";
 const GEOMETRY_MOTION_LOCK =
   "CAMERA MOTION: ultra-slow smooth 8% push-in or a 15-degree gentle orbit only; keep the exact product silhouette, the exact number of teeth/points of every star wheel or disc, the exact transparent guard, upright orientation (never upside down), zero morphing, zero invented parts.";
 const STRICT_SINGLE_ITEM_RULE =
@@ -2413,7 +2419,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
     .slice(0, 2);
   let sceneMode = false;
   if (sceneTotalSec > 0 && idxList.length) {
-    const useHands = body?.useRealHands === true;
+    const useHands = body?.useRealHands !== false; // v92: Cena 4 = mãos coerentes da mesma pessoa (desligar com useRealHands:false)
     const bp = buildSceneBlueprint(sceneTotalSec, safeNicheKey(body), body?.personaGender || body?.voiceGender, useHands);
     const scs = idxList.map((i) => bp[Math.min(bp.length - 1, i)]).filter(Boolean);
     if (scs.length) {
@@ -2428,8 +2434,8 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       }
       if (ctx.isWatch) parts.push(PRODUCT_GEOMETRY_LOCK, WATCH_GEOMETRY_DETAIL_LOCK);
       parts.push(SCENE_STRUCTURAL_LOCK, STRUCTURAL_INTEGRITY_LOCK, STRICT_SINGLE_ITEM_RULE, buildEnvironmentLock(safeNicheKey(body)));
-      if (useHands && scs[scs.length - 1] && scs[scs.length - 1].role === "final_use") parts.push(CLEAN_DRY_HANDS_LOCK);
-      parts.push(GEOMETRY_MOTION_LOCK);
+      if (useHands && scs[scs.length - 1] && scs[scs.length - 1].role === "final_use") parts.push(CLEAN_DRY_HANDS_LOCK, COHERENT_HANDS_LOCK, `Same environment as shots 1, 2 and 3: ${(NICHE_ROOM_LOCK[safeNicheKey(body)] || "the exact same room, surface and lighting")}; never a kitchen or home appliances.`);
+      parts.push(idxList.includes(0) ? GEOMETRY_MOTION_LOCK_ORBIT : GEOMETRY_MOTION_LOCK);
     }
   }
 
@@ -2455,7 +2461,8 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
   if (ctx.debrand) negative = `${negative}, ${CLIP_NEG_DEBRAND}`;
   if (sceneMode) {
     const nk = safeNicheKey(body);
-    if (body?.useRealHands !== true) negative = `${negative}, hands, fingers, person, kitchen sink, faucet, raw meat, steak, food, white bottle, small bottle, cream drop, upside down product, morphed star wheel`;
+    if (body?.useRealHands === false) negative = `${negative}, hands, fingers, person, kitchen sink, faucet, raw meat, steak, food, white bottle, small bottle, cream drop, upside down product, morphed star wheel`;
+    if (NICHE_ROOM_LOCK[nk]) negative = `${negative}, kitchen, microwave, oven, refrigerator, kitchen appliances, mismatched hands, disembodied hands, different skin tones, white cream, bottle`;
     negative = `${negative}, ${NICHE_FORBIDDEN_ENV[nk] || NICHE_FORBIDDEN_ENV.universal}${NICHE_ROOM_LOCK[nk] ? ", kitchen, food, meat, steak, fruit, dining table, cooking, sofa, living room" : ""}`;
   }
   const customNeg = String(body?.negativePrompt || "").trim();
@@ -4528,14 +4535,15 @@ export async function onRequestPost(context) {
       };
 
       let inputPayload;
-      const isEditChainModel = SCENE_EDIT_CHAIN.includes(usedEndpoint);
+      const isEditChainModel = SCENE_EDIT_CHAIN.includes(usedEndpoint) || (action === "generate_angle" && usedEndpoint === DEFAULT_SCENE_MODEL_EDIT);
 
       if (isEditChainModel && resolvedImageList.length > 0) {
         // v48/v49: Nano Banana 2.1 Edit → Flux-3 Edit → Nano Banana Edit
         // Bloqueio por content checker → pula direto p/ fal-ai/nano-banana/edit com prompt seguro
         // Ângulos 3D: só 2 modelos rápidos (NB2.1 em 1K → nano-banana legado); o Flux-3 2K era o gargalo de 40-60 s
         // Ângulos: fal-ai/nano-banana/edit (rápido) primeiro, NB2.1 como reserva — SEMPRE só com a imagem do Frontal como entrada
-        const chainAll = action === "generate_angle" ? [ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_KONTEXT, SCENE_MODEL_NB_EDIT_LEGACY] : SCENE_EDIT_CHAIN;
+        // v92: Kit 6 Angulos = flux-pro/kontext (preserva geometria da Imagem 1) -> flux-2/edit -> seedream edit -> reservas
+        const chainAll = action === "generate_angle" ? [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, ANGLE_MODEL_NB_PRO_EDIT, SCENE_MODEL_NB_EDIT_LEGACY] : SCENE_EDIT_CHAIN;
         const editImgs = action === "generate_angle" ? resolvedImageList.slice(0, 1) : resolvedImageList;
         const chain = chainAll.slice(Math.max(0, chainAll.indexOf(usedEndpoint)));
         const tried = [];
@@ -4543,6 +4551,10 @@ export async function onRequestPost(context) {
           let payload;
           if (ep === ANGLE_MODEL_NB_PRO_EDIT) {
             payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", num_images: 1, output_format: "png", resolution: "1K" };
+          } else if (ep === ANGLE_MODEL_FLUX2_EDIT) {
+            payload = { prompt: finalScenePrompt, image_urls: editImgs, image_size: "portrait_16_9", num_images: 1, output_format: "png", enable_safety_checker: false };
+          } else if (ep === ANGLE_MODEL_SEEDREAM_EDIT) {
+            payload = { prompt: finalScenePrompt, image_url: editImgs[0], image_urls: editImgs, image_size: "portrait_16_9", num_images: 1 };
           } else if (ep === ANGLE_MODEL_KONTEXT) {
             payload = { prompt: finalScenePrompt, image_url: editImgs[0], aspect_ratio: "9:16", num_images: 1, output_format: "png" };
           } else if (ep === SCENE_MODEL_NB21_EDIT) {
