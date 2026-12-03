@@ -2184,6 +2184,7 @@
           forceSetField("productDetailHint", t.visualDescription);
           forceSetField("macroTarget", t.macroDetail);
           if (t.productName) window.NX_CAPTURE_NAME = t.productName;
+          setTimeout(() => { try { window.NX_GENERATE_NARRATION && window.NX_GENERATE_NARRATION(); } catch {} }, 150);
           window.NX_TRIAGE_DONE = true; // o kit 3D não repete o describe; só confirma 1 unidade/sem caixa antes do Frontal
           // o Ângulo 1 sempre confirma 1 unidade (check multi) — a triagem já escolheu a mais limpa
         }
@@ -2215,6 +2216,7 @@
       const others = triage
         ? (triagePrints.length ? triagePrints : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 2)).slice(0, 3)
         : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 3);
+      window.NX_ALT_PHOTOS = cand.filter((c) => c !== best).sort((x, y) => y.a.clean - x.a.clean).map((c) => c.file).slice(0, 4);
       try { injectFile("productImg", best.file); } catch { return; }
       if (others.length) {
         others.forEach((o) => badge(items[o.idx], "📋 Print de specs", "#fde047"));
