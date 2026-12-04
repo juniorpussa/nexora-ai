@@ -12,7 +12,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v98_clean_unified_pipeline"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v99_openrouter_cascade_single_unit"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -2164,7 +2164,7 @@ window.NX_CACHE_VERSION = "v98_clean_unified_pipeline"; // cache de kit/clipes/c
     }
     window.NX_SCORE_IMAGE = analyzeImage;
     // v97: campos genericos/placeholder (macro + descricao visual) sao SUBSTITUIDOS por texto real lido da foto da unica unidade
-    const NX_GENERIC_FIELD_RX = /(id[eê]nticos?\s+(à|a)\s+foto|textura do material,\s+bordas\s+e\s+encaixes|textura do produto, aplicador e tampa|embalagem com tampa ou v[aá]lvula pump|lacra[cç][aã]o da tampa|solado amortecedor, costura|dobradi[cç]a met[aá]lica, lente e haste|l[aâ]minas, encaixes e bot[aã]o|bot[oõ]es, portas, grade e acabamento|trama do tecido, costuras|fecho, ferragens e brilho|encaixe de fixa[cç][aã]o, bot[oõ]es e acabamento|textura do material, costuras e fecho|encaixes, partes m[oó]veis e textura|formato, cores, materiais e detalhes)/i;
+    const NX_GENERIC_FIELD_RX = /(id[eê]nticos?\s+(à|a)\s+foto|textura do material,\s+bordas\s+e\s+encaixes|lacra[cç][aã]o da tampa|solado amortecedor, costura|dobradi[cç]a met[aá]lica, lente e haste|l[aâ]minas, encaixes e bot[aã]o|bot[oõ]es, portas, grade e acabamento|trama do tecido, costuras|fecho, ferragens e brilho|encaixe de fixa[cç][aã]o, bot[oõ]es e acabamento|textura do material, costuras e fecho|encaixes, partes m[oó]veis e textura|formato, cores, materiais e detalhes)/i;
     window.NX_IS_GENERIC_FIELD = (v) => { const t = String(v || "").trim(); return t.length < 25 || NX_GENERIC_FIELD_RX.test(t); };
     window.NX_ENSURE_REAL_FIELDS = async function (imageDataUrl) {
       try {
@@ -2188,6 +2188,20 @@ window.NX_CACHE_VERSION = "v98_clean_unified_pipeline"; // cache de kit/clipes/c
       return false;
     };
     // PILOTO AUTOMÁTICO: foto principal mais limpa → PNG sem fundo + cor única → até 3 prints com especificações → kit 6 ângulos 3D
+    // v99: isola 1 UNICA unidade (1 cor dominante) via flux-pro/kontext ANTES de mostrar a foto principal e antes do Kit 6 Angulos
+    const NX_ISO_PROMPT = "Isolate ONLY ONE single main unit of the product centered on a clean pure white studio background, preserving 100% of its exact geometry, materials, buttons, blades, and single dominant color. Remove all duplicate units, color variants, hands, text, logos, and background clutter. VERTICAL 9:16 SINGLE-UNIT ISOLATION: exactly 1 unit, 1 color, nothing else in the picture.";
+    async function isolateSingleUnitFile(file) {
+      const src = await compactDataUrl(file, 1024);
+      for (let t = 0; t < 2; t++) {
+        try {
+          const q = await postJson({ task: "generate_angle", action: "generate_angle", aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: src, imagePrompt: NX_ISO_PROMPT });
+          const r = typeof window.pollFalJob === "function" ? await window.pollFalJob(q, null, null) : q;
+          const u = r && (r.imageUrl || r.image_url);
+          if (u) return await imageUrlToFile(u, "produto-1-unidade.png", null);
+        } catch (e) {}
+      }
+      return null;
+    }
     async function autoPickMainPhoto(urls, inlineData) {
       const items = $("nxCaptureGallery") ? Array.from($("nxCaptureGallery").children) : [];
       const cand = [];
@@ -2249,12 +2263,22 @@ window.NX_CACHE_VERSION = "v98_clean_unified_pipeline"; // cache de kit/clipes/c
       const others = triage
         ? (triagePrints.length ? triagePrints : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 2)).slice(0, 3)
         : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 3);
-      try { injectFile("productImg", best.file); } catch { return; }
+      // v99: foto escolhida com 2+ unidades/cores -> OBRIGATORIO isolar 1 unidade antes de exibir e antes do Kit 6 Angulos
+      let mainFile = best.file, isoFailed = false;
+      const bestMulti = triage ? (triage.needsIsolation === true || (Array.isArray(triage.unitCounts) && Number(triage.unitCounts[triage.cleanProductIndex]) > 1)) : window.NX_FORCE_ISOLATE === true;
+      if (bestMulti) {
+        capStatus("A foto escolhida tem mais de 1 unidade/cor — isolando 1 única unidade (flux-pro/kontext)...", "#fde047");
+        const isoFile = await isolateSingleUnitFile(best.file);
+        if (isoFile) { mainFile = isoFile; window.NX_FORCE_ISOLATE = false; }
+        else { isoFailed = true; window.NX_FORCE_ISOLATE = true; }
+      }
+      try { injectFile("productImg", mainFile); } catch { return; }
+      if (isoFailed) { capStatus("Não consegui isolar 1 única unidade da foto escolhida. O Kit 6 Ângulos NÃO foi disparado — clique em Gerar 6 Ângulos 3D para tentar isolar de novo.", "#fca5a5"); return; }
       if (others.length) {
         others.forEach((o) => badge(items[o.idx], "📋 Print de specs", "#fde047"));
         setTimeout(() => { try { injectFiles("nxShotsInput", others.map((o) => o.file)); } catch {} }, 700);
       }
-      if (!triage) autopilotFillFields(best.file, others.map((o) => o.file));
+      if (!triage) autopilotFillFields(mainFile, others.map((o) => o.file));
       else { try { window.NX_GENERATE_SEO && setTimeout(() => window.NX_GENERATE_SEO(), 800); } catch {} }
       try { window.__NEXORA_APPLY_NICHE__ && window.__NEXORA_APPLY_NICHE__(); } catch {}
       capStatus(`Piloto automático: foto nº ${best.idx + 1} escolhida, ${others.length} print(s) de especificações enviados. Gerando 3 ângulos 3D...`, "#86efac");

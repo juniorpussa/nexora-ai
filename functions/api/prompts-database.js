@@ -24286,8 +24286,8 @@ export const MATRIZ_CINEMA_NICHOS = {
   beleza: {
     nome: "Beleza & Skincare",
     fidelidade: "exact packaging shape, cap/pump, colors, material finish and texture of the product",
-    visualPadrao: "embalagem com tampa ou válvula pump, cores e acabamento idênticos à foto, textura do produto visível",
-    macroPadrao: "textura do produto, aplicador e tampa",
+    visualPadrao: "",
+    macroPadrao: "",
     cenarios: [
       "a honed white Carrara marble vanity in a bright sunlit bathroom",
       "a modern bathroom counter of light polished marble beside a softly blurred mirror",

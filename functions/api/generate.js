@@ -156,8 +156,8 @@ const MATRIZ_CINEMA_NICHOS = {
   beleza: {
     nome: "Beleza & Skincare",
     fidelidade: "exact packaging shape, cap/pump, colors, material finish and texture of the product",
-    visualPadrao: "embalagem com tampa ou válvula pump, cores e acabamento idênticos à foto, textura do produto visível",
-    macroPadrao: "textura do produto, aplicador e tampa",
+    visualPadrao: "",
+    macroPadrao: "",
     cenarios: [
       "a honed white Carrara marble vanity in a bright sunlit bathroom",
       "a modern bathroom counter of light polished marble beside a softly blurred mirror",
@@ -2647,62 +2647,72 @@ function budgetSummary(env) {
 // v48: ROTEIRO DE NARRAÇÃO INÉDITO VIA IA (temperature 0.95 + ângulo de copy sorteado)
 // ============================================================================
 // Modelos LLM/visão suportados (fal-ai/any-llm): principal + fallback automático
-const LLM_PRIMARY_MODEL = "google/gemini-2.5-flash";
-const LLM_FALLBACK_MODEL = "google/gemini-2.5-flash-lite";
-const LLM_MODELS = [LLM_PRIMARY_MODEL, LLM_FALLBACK_MODEL];
+// v99: a cascata de modelos fica DENTRO de callOpenRouterVisionOrText; aqui so existe um rotulo (evita chamadas duplicadas)
+const LLM_PRIMARY_MODEL = "openrouter-cascade";
+const LLM_MODELS = [LLM_PRIMARY_MODEL];
 const SCRIPT_LLM_MODELS = LLM_MODELS;
 
 // ===========================================================================
-// v98: TODA IA de visao/texto passa EXCLUSIVAMENTE pelo OpenRouter (google/gemini-2.5-flash) com OPENROUTER_API_KEY
+// v99: TODA IA de visao/texto passa EXCLUSIVAMENTE pelo OpenRouter (cascata de modelos) com OPENROUTER_API_KEY
 // ===========================================================================
 let OPENROUTER_API_KEY = "";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const OPENROUTER_MODEL = "google/gemini-2.5-flash";
+const OPENROUTER_MODELS = ["google/gemini-2.5-flash-preview", "google/gemini-3-flash-preview", "google/gemini-2.0-flash-001", "openai/gpt-4o-mini"];
+const OPENROUTER_MODEL = OPENROUTER_MODELS[0];
 function isLlmEndpoint(endpointPath) {
   return /^\/?fal-ai\/any-llm(\/vision)?\/?$/.test(String(endpointPath || ""));
 }
-async function openRouterChat(bodyObj, timeoutMs) {
+async function callOpenRouterVisionOrText(bodyObj, timeoutMs) {
   if (!OPENROUTER_API_KEY) {
     return { ok: false, status: 500, data: { error: "OPENROUTER_API_KEY não configurada no servidor" } };
   }
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 30000);
-  try {
-    const imgs = [];
-    (Array.isArray(bodyObj?.image_urls) ? bodyObj.image_urls : []).forEach((u) => { if (u) imgs.push(String(u)); });
-    if (bodyObj?.image_url) imgs.push(String(bodyObj.image_url));
-    const content = [{ type: "text", text: String(bodyObj?.prompt || "") }];
-    imgs.slice(0, 6).forEach((u) => content.push({ type: "image_url", image_url: { url: u } }));
-    const messages = [];
-    if (bodyObj?.system_prompt) messages.push({ role: "system", content: String(bodyObj.system_prompt) });
-    messages.push({ role: "user", content: imgs.length ? content : String(bodyObj?.prompt || "") });
-    const resp = await fetch(OPENROUTER_URL, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${OPENROUTER_API_KEY}`, "Content-Type": "application/json", "X-Title": "NEXORA" },
-      body: JSON.stringify({
-        model: OPENROUTER_MODEL,
-        messages,
-        temperature: typeof bodyObj?.temperature === "number" ? bodyObj.temperature : 0.4,
-        max_tokens: Number(bodyObj?.max_tokens) || 1000,
-      }),
-      signal: ctrl.signal,
-    });
-    const json = await resp.json().catch(() => ({}));
-    const txt = json?.choices?.[0]?.message?.content;
-    const out = Array.isArray(txt) ? txt.map((x) => x?.text || "").join("") : String(txt || "");
-    if (!resp.ok || !out.trim()) {
-      return { ok: false, status: resp.ok ? 502 : resp.status, data: { error: json?.error?.message || "resposta vazia do OpenRouter" } };
+  const imgs = [];
+  (Array.isArray(bodyObj?.image_urls) ? bodyObj.image_urls : []).forEach((u) => { if (u) imgs.push(String(u)); });
+  if (bodyObj?.image_url) imgs.push(String(bodyObj.image_url));
+  const content = [{ type: "text", text: String(bodyObj?.prompt || "") }];
+  imgs.slice(0, 6).forEach((u) => content.push({ type: "image_url", image_url: { url: u } }));
+  const messages = [];
+  if (bodyObj?.system_prompt) messages.push({ role: "system", content: String(bodyObj.system_prompt) });
+  messages.push({ role: "user", content: imgs.length ? content : String(bodyObj?.prompt || "") });
+  let last = { ok: false, status: 502, data: { error: "nenhum modelo OpenRouter respondeu" } };
+  const t0 = Date.now();
+  for (const model of OPENROUTER_MODELS) {
+    const left = (timeoutMs || 30000) - (Date.now() - t0);
+    if (left < 4000 && last.status !== 502) break;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), Math.max(6000, left));
+    try {
+      const resp = await fetch(OPENROUTER_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${OPENROUTER_API_KEY}`, "Content-Type": "application/json", "X-Title": "NEXORA" },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: typeof bodyObj?.temperature === "number" ? bodyObj.temperature : 0.4,
+          max_tokens: Number(bodyObj?.max_tokens) || 1000,
+        }),
+        signal: ctrl.signal,
+      });
+      const json = await resp.json().catch(() => ({}));
+      const txt = json?.choices?.[0]?.message?.content;
+      const out = Array.isArray(txt) ? txt.map((x) => x?.text || "").join("") : String(txt || "");
+      if (resp.ok && out.trim()) return { ok: true, status: 200, data: { status: "COMPLETED", output: out.trim(), model } };
+      const msg = json?.error?.message || (resp.ok ? "resposta vazia do OpenRouter" : `HTTP ${resp.status}`);
+      last = { ok: false, status: resp.ok ? 502 : resp.status, data: { error: `${model}: ${msg}` } };
+      // chave invalida / sem credito valem para todos os modelos: nao adianta cascatear
+      if (resp.status === 401 || resp.status === 402) break;
+      // modelo indisponivel (404/400/"no longer available") ou qualquer outra falha: segue para o proximo da lista
+    } catch (err) {
+      last = { ok: false, status: 504, data: { error: `${model}: ${err?.message || "timeout"}` } };
+    } finally {
+      clearTimeout(timer);
     }
-    return { ok: true, status: 200, data: { status: "COMPLETED", output: out.trim() } };
-  } catch (err) {
-    return { ok: false, status: 504, data: { error: err?.message || "timeout" } };
-  } finally {
-    clearTimeout(timer);
   }
+  return last;
 }
 
 async function falSyncFetch(endpointPath, falKey, bodyObj, timeoutMs = 25000) {
-  if (isLlmEndpoint(endpointPath)) return openRouterChat(bodyObj, timeoutMs);
+  if (isLlmEndpoint(endpointPath)) return callOpenRouterVisionOrText(bodyObj, timeoutMs);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -4102,7 +4112,7 @@ async function refundUserCredits(env, userId, amount, task, reason) {
 }
 
 async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
-  if (isLlmEndpoint(endpointPath) && method !== "GET") return openRouterChat(bodyObj, 45000);
+  if (isLlmEndpoint(endpointPath) && method !== "GET") return callOpenRouterVisionOrText(bodyObj, 45000);
   const cleanPath = String(endpointPath || "").replace(/^\/+/, "");
   const url = `${FAL_QUEUE_BASE}/${cleanPath}`;
   const init = {

@@ -8063,7 +8063,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     window.NX_KIT_V = 54;
     // Cache global do kit: reabrir o mesmo produto/foto leva 0 s (IndexedDB, 30 dias)
     // Limpeza única do cache antigo (v1 podia guardar ângulos feitos com outras fotos do anúncio / vários produtos)
-    try { if (localStorage.getItem("nx_kitcache_clean") !== "v98_clean_unified_pipeline") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v98_clean_unified_pipeline"); } } catch {}
+    try { if (localStorage.getItem("nx_kitcache_clean") !== "v99_openrouter_cascade_single_unit") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v99_openrouter_cascade_single_unit"); } } catch {}
     async function nxHashStr(s) {
       s = String(s || "");
       const src = s.length > 400000 ? s.slice(0, 200000) + s.slice(-200000) + s.length : s;
@@ -8072,7 +8072,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxKitDb() {
       return new Promise((res, rej) => {
-        const rq = indexedDB.open("nexora_kit_cache_v98_clean_unified_pipeline", 1);
+        const rq = indexedDB.open("nexora_kit_cache_v99_openrouter_cascade_single_unit", 1);
         rq.onupgradeneeded = () => rq.result.createObjectStore("kits");
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
@@ -13895,7 +13895,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     relogios: { pain: ["Sabe quando o look tá bonito, mas falta aquele detalhe que dá presença?", "Cansou de relógio que parece brinquedo no pulso?"], sol: ["{DEM} {N} resolve isso: caixa firme, brilho bonito e presença de verdade no pulso.", "Coloca {DEM} {N} e o visual muda na hora, do trabalho ao fim de semana."], ben: ["A pulseira ajusta fácil e fica confortável o dia inteiro.", "O mostrador é nítido e combina com roupa social ou casual.", "Dá aquele peso gostoso no braço que mostra qualidade."], proof: ["É o tipo de detalhe que faz as pessoas perguntarem onde você comprou.", "Perfeito para usar todo dia ou presentear alguém especial."] },
     perfumaria: { pain: ["Cansou de perfume que some da pele antes do almoço?", "Quer ser lembrado pelo cheiro, e não só pela roupa?"], sol: ["{DEM} {N} tem fixação marcante: duas borrifadas e o rastro dura horas.", "Com {DEM} {N} você sai perfumado e chega no fim do dia ainda sentindo o cheiro."], ben: ["As notas são marcantes sem ser enjoativas.", "O frasco é lindo e fica elegante na penteadeira.", "Combina com o trabalho, com o encontro e com a noite."], proof: ["É aquele cheiro que faz alguém perguntar qual perfume você está usando.", "Um presente certeiro para quem ama fragrância marcante."] },
     utensilios_solidos: { pain: ["Cansou de ferramenta que falha e não corta direito?", "Quer precisão e praticidade num item que realmente dura?"], sol: ["{DEM} {N} tem mecanismo preciso, corte limpo e acabamento firme.", "Com {DEM} {N} o uso fica prático, seguro e com resultado profissional."], ben: ["A ergonomia deixa a pegada confortável e firme.", "O material é resistente e mantém a precisão por muito tempo.", "É compacto, fácil de guardar e de levar para qualquer lugar."], proof: ["Acabamento caprichado e durabilidade que você percebe logo no primeiro uso."] },
-    beleza: { pain: ["Cansou de produto que pesa na pele e não mostra diferença?", "Sua rotina de cuidados é longa demais e você nem sente resultado?"], sol: ["{DEM} {N} tem textura leve, espalha fácil e absorve rápido.", "Com {DEM} {N} sua rotina de cuidados fica simples e rápida."], ben: ["A pele fica com toque macio, sem aquela sensação grudenta.", "Rende muito e cabe na nécessaire para levar a qualquer lugar.", "Encaixa fácil na rotina da manhã ou da noite."], proof: ["Quem inclui na rotina sente a diferença no toque.", "Virou queridinho de quem quer cuidado prático sem complicação."] },
+    beleza: { pain: ["Cansou de produto que pesa na pele e não mostra diferença?", "Sua rotina de cuidados é longa demais e você nem sente resultado?"], sol: ["{DEM} {N} foi pensado para encaixar na sua rotina de cuidados.", "Com {DEM} {N} sua rotina de cuidados fica simples e rápida."], ben: ["A pele fica com toque macio, sem aquela sensação grudenta.", "Rende muito e cabe na nécessaire para levar a qualquer lugar.", "Encaixa fácil na rotina da manhã ou da noite."], proof: ["Quem inclui na rotina sente a diferença no toque.", "Virou queridinho de quem quer cuidado prático sem complicação."] },
     tech: { pain: ["Cansou de aparelho que trava, falha ou para no meio do uso?", "Seu setup vive bagunçado e nada funciona do jeito que deveria?"], sol: ["{DEM} {N} conecta rápido e funciona sem complicação desde o primeiro uso.", "Com {DEM} {N} você resolve o dia a dia com mais agilidade e menos dor de cabeça."], ben: ["É compacto, leve e cabe em qualquer mesa ou mochila.", "A construção é firme e bonita de ver de perto.", "É fácil de configurar: tira da caixa e já usa."], proof: ["Quem usa no trabalho ou no jogo percebe a diferença rapidinho.", "É aquele upgrade simples que muda a sua rotina."] },
     suplementos: { pain: ["Chega no treino sem energia e sente que não evolui?", "Treina pesado, mas a recuperação não acompanha?"], sol: ["{DEM} {N} entra na sua rotina para dar aquele reforço que faltava no treino.", "Com {DEM} {N} você completa a nutrição de forma prática: prepara e vai."], ben: ["É prático para tomar antes ou depois do treino.", "Mistura fácil no shaker, sem empelotar.", "Ajuda a manter a constância, que é o que traz resultado."], proof: ["Quem treina sério não abre mão de um bom suplemento na rotina.", "Constância e boa nutrição: é assim que o resultado aparece."] },
     oculos: { pain: ["Cansou de sair no sol e ficar com os olhos apertados o tempo todo?", "Quer um acessório que mude o visual em um segundo?"], sol: ["{DEM} {N} protege do sol forte e ainda deixa o rosto muito mais estiloso.", "Com {DEM} {N} você enxerga com conforto no sol e ganha presença na hora."], ben: ["A armação é leve e não aperta atrás da orelha.", "Combina com roupa casual, praia ou cidade.", "As lentes deixam a visão confortável no dia claro."], proof: ["É aquele acessório que faz todo mundo reparar.", "Ótimo para dirigir, caminhar ou curtir o fim de semana."] },
@@ -14760,7 +14760,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   const NICHE_DEFAULTS = {
     relogios: { desc: "caixa metálica com bisel e parafusos, mostrador com ponteiros, índices e subdiais, coroa e pulseira de elos", macro: "mostrador com subdiais, parafusos do bisel e coroa", noLabel: true },
     perfumaria: { desc: "frasco de vidro facetado com líquido colorido, colar metálico, válvula spray e tampa", macro: "facetas do vidro, válvula spray e tampa", noLabel: true },
-    beleza: { desc: "embalagem com tampa ou válvula pump, cores e acabamento idênticos à foto, textura do produto visível", macro: "textura do produto, aplicador e tampa", noLabel: false },
+    beleza: { desc: "", macro: "", noLabel: false },
     suplementos: { desc: "pote com tampa de rosca, cores da embalagem idênticas à foto e área de rótulo", macro: "pó fino na colher dosadora, tampa e lacre", noLabel: false },
     oculos: { desc: "armação com lentes escuras, ponte, dobradiças metálicas e hastes", macro: "dobradiça metálica, lente e haste", noLabel: true },
     calcados: { desc: "cabedal com costuras, cadarço, entressola e solado com relevo", macro: "costura do cabedal, textura do solado e cadarço", noLabel: true },
@@ -15298,6 +15298,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   const shots = [];
   let busy = false;
   let analyzeTimer = null;
+  let runTok = 0;
 
   const inputEl = $("nxShotsInput"), btnAnalyze = $("btnNxShotsAnalyze"), btnClear = $("btnNxShotsClear");
   const thumbsEl = $("nxShotsThumbs"), statusEl = $("nxShotsStatus"), countEl = $("nxShotsCount"), specsEl = $("nxShotsSpecs");
@@ -15309,8 +15310,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   }
   function renderShots() {
     if (countEl) countEl.textContent = `${shots.length}/${MAX_SHOTS}`;
-    if (btnAnalyze) btnAnalyze.disabled = busy || !shots.length;
-    if (btnClear) btnClear.disabled = busy || !shots.length;
+    if (btnAnalyze) btnAnalyze.disabled = !shots.length;
+    if (btnClear) btnClear.disabled = false;
     if (!thumbsEl) return;
     thumbsEl.innerHTML = "";
     shots.forEach((s, i) => {
@@ -15323,12 +15324,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       rm.type = "button";
       rm.textContent = "✕";
       rm.title = "Remover print";
-      rm.addEventListener("click", () => { if (busy) return; window.NexoraPrints.remove(i); });
+      rm.addEventListener("click", () => { window.NexoraPrints.remove(i); });
       box.append(img, rm);
       thumbsEl.appendChild(box);
     });
   }
   function clearShots(silent) {
+    runTok++; busy = false; clearTimeout(analyzeTimer);
+    if (btnAnalyze) btnAnalyze.classList.remove("nx-btn-loading");
     shots.length = 0;
     if (inputEl) inputEl.value = "";
     if (specsEl) { specsEl.style.display = "none"; specsEl.textContent = ""; }
@@ -15344,6 +15347,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     remove(index) {
       if (index < 0 || index >= shots.length) return;
       shots.splice(index, 1);
+      runTok++; busy = false; clearTimeout(analyzeTimer);
+      if (btnAnalyze) btnAnalyze.classList.remove("nx-btn-loading");
       status("");
       if (!shots.length) { if (inputEl) inputEl.value = ""; if (specsEl) { specsEl.style.display = "none"; specsEl.textContent = ""; } window.NX_PRODUCT_SPECS = null; }
       renderShots();
@@ -15416,6 +15421,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
   async function analyze() {
     if (busy || !shots.length) return;
+    const myTok = ++runTok;
     busy = true;
     renderShots();
     if (btnAnalyze) btnAnalyze.classList.add("nx-btn-loading");
@@ -15427,6 +15433,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         imageUrls: shots.map((s) => s.dataUrl),
         productHint: strip(($("inlineProductName")?.value || "").trim())
       });
+      if (myTok !== runTok) return; // prints removidos/limpos durante a leitura: descarta o resultado
       const nameEl = $("inlineProductName"), descEl = $("productDetailHint"), macroEl = $("macroTarget");
       const name = strip(data.productName || "");
       if (name && nameEl) setVal(nameEl, name, false);
@@ -15463,7 +15470,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         : (err && err.message === "TIMEOUT_REQ" ? "A leitura demorou demais. Tente de novo (ou use prints menores)." : `Não consegui ler os prints: ${(err && err.message) || "erro"}`);
       status(msg, "#fca5a5");
     } finally {
-      busy = false;
+      if (myTok === runTok) busy = false;
       if (btnAnalyze) btnAnalyze.classList.remove("nx-btn-loading");
       renderShots();
     }
@@ -15730,6 +15737,6 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js"></script>
-  <script src="./nexora-cinema-ui.js?v=9"></script>
+  <script src="./nexora-cinema-ui.js?v=10"></script>
 </body>
 </html>
