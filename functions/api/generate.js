@@ -1345,7 +1345,7 @@ async function veoDirector(body, falKey) {
     dirPrecision ? "PRECISION PRODUCT: describe only its real construction (materials, numbered disc, blade, finish); never any cutting, closing or fitting action." : "",
     "Never mention logos, brands, text or prices. Never describe mechanical actions (cutting, inserting, pouring, snapping parts).",
   ].filter(Boolean).join("\n");
-  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, image_urls: [img], prompt, temperature: 0.5, max_tokens: 700 }, 40000);
+  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, tier: "flash", image_urls: [img], prompt, temperature: 0.5, max_tokens: 800 }, 40000);
   const txt = r.ok ? extractTextOutput(r.data) : "";
   const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
   if (!m) return fb();
@@ -1375,7 +1375,7 @@ async function auditVideoPillars(body, falKey) {
     'Score each pillar from 0 to 10 (10 = flawless, be strict; any visible defect must be below 9):',
     '{"watermark_free":0-10 (TikTok Shop shielding: no watermark, logo, brand, price, seal, subtitle, invented text or invented numbers anywhere, especially the 4 corners and on the product itself),"product_fidelity":0-10 (EXACTLY 1 product, same color and shape as the reference, nothing deformed; no bottles, nail polish, props or any other object in the frame or background),"physics_ok":0-10 (product rests on a stable base or is held steadily, never floating or balanced on a narrow tip; no simulated cutting/fitting that deforms the object),"five_fingers":0-10 (every visible hand has exactly five natural fingers; 10 if no hand visible),"dynamic_pace":0-10 (frames show different compositions/zoom levels, not a static shot),"issues":["short Portuguese notes, max 3"]}',
   ].join("\n");
-  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, image_urls: [...(ref ? [ref] : []), ...frames], prompt, temperature: 0, max_tokens: 300 }, 40000);
+  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, tier: "flash", image_urls: [...(ref ? [ref] : []), ...frames], prompt, temperature: 0, max_tokens: 600 }, 40000);
   const txt = r.ok ? extractTextOutput(r.data) : "";
   const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
   if (!m) return { ok: false, error: "auditoria indisponível" };
@@ -1447,7 +1447,10 @@ const SCRIPT_LLM_MODELS = LLM_MODELS;
 // ===========================================================================
 let OPENROUTER_API_KEY = "";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const OPENROUTER_MODELS = ["google/gemini-2.5-flash", "google/gemini-2.5-flash-preview", "google/gemini-3-flash-preview", "google/gemini-2.0-flash-001", "openai/gpt-4o-mini"];
+// V107: faixa LITE (triagem, prints, campos, SEO, contagem: ~10x mais barata) e faixa FLASH (só direção criativa, roteiro e QA Gate)
+const OPENROUTER_LITE_MODELS = ["google/gemini-2.5-flash-lite", "google/gemini-2.5-flash"];
+const OPENROUTER_FLASH_MODELS = ["google/gemini-2.5-flash", "google/gemini-2.5-flash-lite"];
+const OPENROUTER_MAX_TOKENS = 1200; // teto: evita reserva excessiva de créditos no OpenRouter
 
 function isLlmEndpoint(endpointPath) {
   return /^\/?fal-ai\/any-llm(\/vision)?\/?$/.test(String(endpointPath || ""));
@@ -1466,7 +1469,8 @@ async function callOpenRouterVisionOrText(bodyObj, timeoutMs) {
   messages.push({ role: "user", content: imgs.length ? content : String(bodyObj?.prompt || "") });
   let last = { ok: false, status: 502, data: { error: "nenhum modelo OpenRouter respondeu" } };
   const t0 = Date.now();
-  for (const model of OPENROUTER_MODELS) {
+  const models = bodyObj?.tier === "flash" ? OPENROUTER_FLASH_MODELS : OPENROUTER_LITE_MODELS;
+  for (const model of models) {
     const left = (timeoutMs || 30000) - (Date.now() - t0);
     if (left < 4000 && last.status !== 502) break;
     const ctrl = new AbortController();
@@ -1479,7 +1483,7 @@ async function callOpenRouterVisionOrText(bodyObj, timeoutMs) {
           model,
           messages,
           temperature: typeof bodyObj?.temperature === "number" ? bodyObj.temperature : 0.4,
-          max_tokens: Number(bodyObj?.max_tokens) || 1000,
+          max_tokens: Math.min(OPENROUTER_MAX_TOKENS, Math.max(50, Number(bodyObj?.max_tokens) || 800)),
         }),
         signal: ctrl.signal,
       });
@@ -1591,6 +1595,7 @@ async function generateNarrationScript(body, falKey) {
   for (const model of SCRIPT_LLM_MODELS) {
     const r = await falSyncFetch("fal-ai/any-llm", falKey, {
       model,
+      tier: "flash",
       system_prompt: systemPrompt,
       prompt,
       temperature,
@@ -1699,7 +1704,7 @@ async function generateSeoPack(body, falKey) {
       system_prompt: "Você é especialista em SEO de e-commerce e vídeos curtos no Brasil. Responde somente JSON válido.",
       prompt,
       temperature: Math.min(1.2, Math.max(0.3, Number(body.temperature ?? 0.8))),
-      max_tokens: 1400,
+      max_tokens: 1200,
     }, 40000);
     const raw = r.ok ? extractTextOutput(r.data) : "";
     const m = String(raw || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
@@ -2331,7 +2336,7 @@ async function rewriteVisualFields(ctx, imgs, falKey) {
     try {
       const p = JSON.parse(m[0]);
       const sc = (v, max) => cutAtBoundary(sanitizeTrademarks(String(v || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ""), "pt").text, max);
-      const macroDetail = sc(p.macro_detail, 200), visualDescription = sc(p.visual_description, 340);
+      const macroDetail = singleUnitText(sc(p.macro_detail, 200)), visualDescription = singleUnitText(sc(p.visual_description, 340));
       if (!fieldBad(macroDetail, 20) || !fieldBad(visualDescription, 40)) return { macroDetail: fieldBad(macroDetail, 20) ? "" : macroDetail, visualDescription: fieldBad(visualDescription, 40) ? "" : visualDescription };
     } catch (_) {}
   }
@@ -2385,7 +2390,7 @@ async function triageProductPhotos(body, falKey) {
     const scrub = (v, max) => cutAtBoundary(sanitizeTrademarks(String(v || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ""), "pt").text, max);
     const productName = cutAtBoundary(stripDemonstratives(scrub(p.product_name, 60)), 52);
     const fixed = await ensureVisualFields(
-      { macroDetail: cutAtBoundary(scrub(p.macro_detail, 220), 200), visualDescription: cutAtBoundary(scrub(p.visual_description, 360), 340) },
+      { macroDetail: singleUnitText(cutAtBoundary(scrub(p.macro_detail, 220), 200)), visualDescription: singleUnitText(cutAtBoundary(scrub(p.visual_description, 360), 340)) },
       { title: productName || ctxTitle || hint, description: ctxDesc, specs: ctxSpecs },
       imgs,
       falKey
@@ -2417,6 +2422,13 @@ async function triageProductPhotos(body, falKey) {
 }
 
 // v97: preenche DE VERDADE macro + descricao visual (PT-BR especificos) lendo a foto da unica unidade + titulo + prints
+// V107: a descrição descreve EXCLUSIVAMENTE a unidade única isolada — corta qualquer menção a várias unidades/cores/kit
+const MULTI_UNIT_RX = /(\b(dois|duas|tr[eê]s|quatro|cinco|seis|2|3|4|5|6)\s+(produtos?|unidades?|pe[cç]as?|cortadores?|itens?|cores|modelos?|op[cç][oõ]es)\b|\b(kit|conjunto|combo|par)\s+(com|de)\b|\b(v[aá]rias|diversas|m[uú]ltiplas)\s+(unidades?|cores|op[cç][oõ]es)\b|\blado a lado\b|\b(em|nas)\s+(v[aá]rias|diversas)\s+cores\b)/gi;
+function singleUnitText(text) {
+  const t = String(text || "").split(/(?<=[.;!?])\s+/).filter((sn) => !(new RegExp(MULTI_UNIT_RX.source, "i")).test(sn)).join(" ").trim();
+  return t;
+}
+
 async function fillVisualFields(body, falKey) {
   const mime = "image/jpeg";
   const main = normalizeSingleImage(body?.image, mime);
@@ -2429,8 +2441,8 @@ async function fillVisualFields(body, falKey) {
     specs: String(body?.pageSpecs || body?.specsSummary || "").slice(0, 400),
   };
   const r = await rewriteVisualFields(ctx, imgs, falKey);
-  const macro = cutAtBoundary(String(r?.macroDetail || ""), 200);
-  const visual = cutAtBoundary(String(r?.visualDescription || ""), 340);
+  const macro = singleUnitText(cutAtBoundary(String(r?.macroDetail || ""), 200));
+  const visual = singleUnitText(cutAtBoundary(String(r?.visualDescription || ""), 340));
   if (fieldBad(macro, 20) || fieldBad(visual, 40)) return { ok: false, error: "campos genericos" };
   return { ok: true, macroDetail: macro, visualDescription: visual };
 }
@@ -2496,7 +2508,7 @@ async function creativeDirector(body, falKey) {
     let parsed = null;
     let usedModel = "";
     for (const model of LLM_MODELS) {
-      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imageUrls, prompt: build(rejected), temperature: attempt === 0 ? 0.6 : 0.9, max_tokens: 1100 }, 40000);
+      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, tier: "flash", image_urls: imageUrls, prompt: build(rejected), temperature: attempt === 0 ? 0.6 : 0.9, max_tokens: 1100 }, 40000);
       const txt = r.ok ? extractTextOutput(r.data) : "";
       const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
       if (!m) continue;
@@ -2560,7 +2572,7 @@ async function auditSceneFrame(body, falKey) {
     "Answer ONLY with JSON: {\"has_cream_or_drop\": true/false (cream, lotion, white drop or liquid anywhere on a hand or surface), \"has_bottle_or_prop\": true/false (any bottle, tube, jar or extra object that is not the product), \"has_food_or_meat\": true/false, \"product_count\": integer (units of the main product, including copies lying down or reflected as separate objects), \"shape_altered\": true/false" +
     (ref ? " (true if the product geometry differs from Image 0: missing/changed wheel, disc, star points, guard or upside-down)" : " (true if the product looks deformed or upside down)") + "}";
   for (const model of LLM_MODELS) {
-    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: ref ? [ref, img] : [img], prompt, temperature: 0, max_tokens: 160 }, 25000);
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, tier: "flash", image_urls: ref ? [ref, img] : [img], prompt, temperature: 0, max_tokens: 160 }, 25000);
     const txt = r.ok ? extractTextOutput(r.data) : "";
     const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
     if (!m) continue;
@@ -3471,7 +3483,8 @@ export async function onRequestPost(context) {
         else if (/upward|low-angle|from below|\bBELOW\b/i.test(raw)) persp = "Low-angle upward hero view from base level.";
         else if (/Pure LEFT side|LEFT 3\/4 PROFILE|facing\s+left|left[-\s]facing/i.test(raw)) persp = "Left side profile view.";
         else if (/Pure RIGHT side|facing\s+right|right[-\s]facing|right\s+3\/4/i.test(raw)) persp = "Right side profile view.";
-        finalScenePrompt = `${persp} ${buildCleanBenchKeyframePrompt(Number(body.shotIdx) || 0)} Open three-quarter view with every part visible.`.trim();
+        const clientPrompt = sanitizeTrademarks(raw, "en").text;
+        finalScenePrompt = `${persp} ${clientPrompt} Keep exactly 1 single unit with its single identical color and exact geometry; erase every logo, brand name, text and number; nothing else in the picture. Never an edge-on narrow view: open three-quarter view with every part visible.`.trim();
       } else {
         // V106: TODA cena/keyframe = produto inteiro, deitado na lateral, bancada minimalista VAZIA, plano médio
         finalScenePrompt = buildCleanBenchKeyframePrompt(Number(body.shotIdx) || 0);

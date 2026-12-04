@@ -2192,7 +2192,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
     };
     // PILOTO AUTOMÁTICO: foto principal mais limpa → PNG sem fundo + cor única → até 3 prints com especificações → kit 6 ângulos 3D
     // v99: isola 1 UNICA unidade (1 cor dominante) via flux-pro/kontext ANTES de mostrar a foto principal e antes do Kit 6 Angulos
-    const NX_ISO_PROMPT = "Isolate ONLY ONE single main unit of the product centered on a clean pure white studio background, preserving 100% of its exact geometry, materials, buttons, blades, and single dominant color. Remove all duplicate units, color variants, hands, text, logos, and background clutter. VERTICAL 9:16 SINGLE-UNIT ISOLATION: exactly 1 unit, 1 color, nothing else in the picture.";
+    const NX_ISO_PROMPT = "Keep ONLY ONE single main product unit in the center, completely remove all duplicate units, color variants, boxes and text overlays, pure clean studio background. Preserve 100% of its exact geometry, materials and single dominant color. Vertical 9:16, exactly 1 unit, 1 color, nothing else in the picture.";
     async function isolateSingleUnitFile(file) {
       const src = await compactDataUrl(file, 1024);
       for (let t = 0; t < 2; t++) {
@@ -2272,7 +2272,16 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
       if (bestMulti) {
         capStatus("A foto escolhida tem mais de 1 unidade/cor — isolando 1 única unidade (flux-pro/kontext)...", "#fde047");
         const isoFile = await isolateSingleUnitFile(best.file);
-        if (isoFile) { mainFile = isoFile; window.NX_FORCE_ISOLATE = false; }
+        if (isoFile) {
+          mainFile = isoFile; window.NX_FORCE_ISOLATE = false;
+          // V107: macro + descrição visual SÓ depois do isolamento, lidas da unidade única (nunca da foto com várias unidades)
+          try {
+            forceSetField("macroTarget", ""); forceSetField("productDetailHint", "");
+            capStatus("Unidade única isolada — lendo macro e descrição visual dela...", "#fde047");
+            const durl = await compactDataUrl(isoFile, 768);
+            await window.NX_ENSURE_REAL_FIELDS(durl);
+          } catch {}
+        }
         else { isoFailed = true; window.NX_FORCE_ISOLATE = true; }
       }
       try { injectFile("productImg", mainFile); } catch { return; }
