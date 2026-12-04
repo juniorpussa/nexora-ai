@@ -5,6 +5,9 @@ import {
   listarOpcoesInterface,
   CENARIOS_NICHO,
   detectarCategoriaProduto,
+  variacaoPorSemente,
+  ehProdutoDePrecisao,
+  CLAUSULA_PRECISAO,
 } from "./prompts-database.js";
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
@@ -2189,7 +2192,9 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const audience = veoCleanEn(d.audience, 80) || niche.publico;
   const identity = veoCleanEn(d.identity, 420) || "the exact product shown in the reference photo, same colors, textures, proportions and finish";
   const hand = veoCleanEn(d.hand, 40) || "hand";
-  const surface = veoCleanEn(d.surface, 90) || niche.cenarios[0];
+  const vr = d.variation || {};
+  const surface = veoCleanEn(d.surface, 90) || vr.cenario || niche.cenarios[0];
+  const precision = d.precision === true;
   const details =
     (Array.isArray(d.details) ? d.details : String(d.details || "").split(/[;|]/))
       .map((x) => veoCleanEn(x, 70))
@@ -2211,7 +2216,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     VEO_BLOCK2_DYNAMICS,
     `${identity} (exactly one single unit, faithful to the reference image), completely unbranded with zero logos on the product or any secondary object,`,
     `held firmly in a realistic human ${hand} showing natural grip and five natural fingers, OR resting flat on its side / stable wide base on a ${surface} — strictly never balanced upright on narrow tips and never floating,`,
-    `showcasing 4-5 real macro structural details (${details}), metallic/matte textures and ergonomics through dynamic camera angles — strictly NO complex mechanical actions like cutting nails, pouring liquids, or assembling small parts, ${shot}, same locked set and lighting in every shot,`,
+    `showcasing 4-5 real macro structural details (${details}), metallic/matte textures and ergonomics through dynamic camera angles — strictly NO complex mechanical actions like cutting nails, pouring liquids, or assembling small parts, ${shot}${vr.angulo ? `, ${vr.angulo}, ${vr.movimento}` : ""}${vr.luz ? `, ${vr.luz}` : ""}${precision ? `, ${CLAUSULA_PRECISAO}` : ""}, same locked set and lighting in every shot,`,
     ...(fixText ? [fixText] : []),
     VEO_BLOCK6_NEGATIVE,
   ];
@@ -2253,6 +2258,9 @@ async function veoDirector(body, falKey) {
     surface: "",
     details: macro ? [macro] : [],
   };
+  const dirNiche = detectarCategoriaProduto(nome, det);
+  const dirVar = variacaoPorSemente(String(body?.variationSeed || crypto.randomUUID()), 0, dirNiche);
+  const dirPrecision = ehProdutoDePrecisao(`${nome} ${det} ${macro}`);
   const fb = () => ({ ok: true, fallback: true, fields: fallback, hashtags: finalThreeHashtags([], nome), prompt: buildVeoSixBlockPrompt(fallback, 0, 1) });
   if (!img) return fb();
   const prompt = [
@@ -2261,6 +2269,8 @@ async function veoDirector(body, falKey) {
     det ? `Known description: ${det}.` : "",
     "Return ONLY valid JSON (no markdown) with these English fields:",
     '{"audience":"specific target buyer, max 12 words","identity":"exact physical description of EVERY visible part: color, texture, proportions, finish, max 60 words, no brand names or logos","hand":"which natural hand holds it, e.g. right hand with neutral nails","surface":"realistic real-world surface/set for this product niche where it rests flat on a stable base, max 14 words","details":["4 to 5 REAL technical details visible in the photo, each max 8 words"],"hashtags":["exactly 3 Brazilian Portuguese hashtags without spaces, ordered from LOWEST to HIGHEST search volume, no spam like fyp/viral, no false promises"],"niche":"one word","caption":"Brazilian Portuguese TikTok SEO caption, max 130 chars, benefit-led, no price, no false promise","pinnedComment":"Brazilian Portuguese pinned comment, max 110 chars, tells viewers to tap the orange cart, no price, no urgency lies"}',
+    `Unique creative seed ${String(body?.variationSeed || "").slice(0, 8)}: invent a fresh, realistic set for this niche (inspiration: ${dirVar.cenario}); the caption must open with this style: ${dirVar.gancho}.`,
+    dirPrecision ? "PRECISION PRODUCT: describe only its real construction (materials, numbered disc, blade, finish); never any cutting, closing or fitting action." : "",
     "Never mention logos, brands, text or prices. Never describe mechanical actions (cutting, inserting, pouring, snapping parts).",
   ].filter(Boolean).join("\n");
   const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, image_urls: [img], prompt, temperature: 0.5, max_tokens: 700 }, 40000);
@@ -2291,7 +2301,7 @@ async function auditVideoPillars(body, falKey) {
     ref ? "Image 1 is the REFERENCE product photo. The following images are frames from the generated product video." : "The images are frames from a generated product video.",
     "Audit the video frames and answer ONLY with JSON:",
     'Score each pillar from 0 to 10 (10 = flawless, be strict; any visible defect must be below 9):',
-    '{"watermark_free":0-10 (no watermark/logo/text in any corner),"product_fidelity":0-10 (same product, color and shape as the reference, nothing deformed or duplicated),"physics_ok":0-10 (product rests on a stable base or is held steadily, never floating or standing on narrow tips),"five_fingers":0-10 (every visible hand has exactly five natural fingers; 10 if no hand visible),"dynamic_pace":0-10 (frames show different compositions/zoom levels, not a static shot),"issues":["short Portuguese notes, max 3"]}',
+    '{"watermark_free":0-10 (TikTok Shop shielding: no watermark, third-party logo or brand, price, discount, seal, subtitle or synthetic text anywhere, especially the 4 corners),"product_fidelity":0-10 (same product, color and shape as the reference, nothing deformed or duplicated),"physics_ok":0-10 (product rests on a stable base or is held steadily, never floating or balanced on a narrow tip; no simulated cutting/fitting that deforms the object),"five_fingers":0-10 (every visible hand has exactly five natural fingers; 10 if no hand visible),"dynamic_pace":0-10 (frames show different compositions/zoom levels, not a static shot),"issues":["short Portuguese notes, max 3"]}',
   ].join("\n");
   const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, image_urls: [...(ref ? [ref] : []), ...frames], prompt, temperature: 0, max_tokens: 300 }, 40000);
   const txt = r.ok ? extractTextOutput(r.data) : "";
@@ -2365,7 +2375,7 @@ const SCRIPT_LLM_MODELS = LLM_MODELS;
 // ===========================================================================
 let OPENROUTER_API_KEY = "";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const OPENROUTER_MODELS = ["google/gemini-2.5-flash-preview", "google/gemini-3-flash-preview", "google/gemini-2.0-flash-001", "openai/gpt-4o-mini"];
+const OPENROUTER_MODELS = ["google/gemini-2.5-flash", "google/gemini-2.5-flash-preview", "google/gemini-3-flash-preview", "google/gemini-2.0-flash-001", "openai/gpt-4o-mini"];
 
 function isLlmEndpoint(endpointPath) {
   return /^\/?fal-ai\/any-llm(\/vision)?\/?$/.test(String(endpointPath || ""));
@@ -2472,6 +2482,7 @@ async function generateNarrationScript(body, falKey) {
   const platform = String(body.platform || "tiktok").toLowerCase();
   const nicho = resolverNichoCinema(body.nicheKey || body.nicheId || body.productCategory || "", `${nome} ${visual}`);
   const copy = sortearAnguloCopy(Array.isArray(body.usedCopyAngles) ? body.usedCopyAngles.slice(-4) : []);
+  const vari = variacaoPorSemente(String(body.variationSeed || body.variationNonce || crypto.randomUUID()), 0, "universal");
   const anteriores = (Array.isArray(body.previousScripts) ? body.previousScripts : [])
     .slice(-3)
     .map((t) => String(t || "").slice(0, 160))
@@ -2493,6 +2504,7 @@ async function generateNarrationScript(body, falKey) {
     specs ? `Ficha técnica REAL do anúncio (use só estes fatos): ${specs}.` : "",
     restricoes.length ? `Restrições reais — NUNCA prometa o contrário: ${restricoes.join("; ")}.` : "",
     `Nicho: ${nicho}. Ângulo de copy obrigatório: ${copy.nome} — ${copy.instrucao}.`,
+    `Estilo de abertura (gancho): ${vari.gancho}. Estilo do CTA: ${vari.cta}. Nunca cite preço.`,
     nicho === "beleza_seco" ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
     `Estrutura: gancho forte na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova/desejo → CTA final que ${ctaPlat}.`,
     `Tamanho: entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres.`,
@@ -2605,7 +2617,7 @@ async function generateSeoPack(body, falKey) {
     'Responda APENAS com JSON válido (sem markdown) neste formato: {"tiktok":{"title":"","description":"","hashtags":[]},"instagram":{"title":"","description":"","hashtags":[]},"youtube":{"title":"","description":"","hashtags":[]},"facebook":{"title":"","description":"","hashtags":[]}}.',
     `Limites: tiktok título até ${SEO_PLATFORMS.tiktok.titleMax} e descrição até ${SEO_PLATFORMS.tiktok.descMax} caracteres, 4 a 6 hashtags; instagram título até ${SEO_PLATFORMS.instagram.titleMax}, descrição até ${SEO_PLATFORMS.instagram.descMax}, 5 a 8 hashtags; youtube título até ${SEO_PLATFORMS.youtube.titleMax}, descrição até ${SEO_PLATFORMS.youtube.descMax}, 3 a 5 hashtags (inclua shorts); facebook título até ${SEO_PLATFORMS.facebook.titleMax}, descrição até ${SEO_PLATFORMS.facebook.descMax}, 2 a 4 hashtags.`,
     "Regras: palavras-chave de busca no início do título; benefícios concretos ligados às características reais; NUNCA cite marcas registradas; sem escassez falsa (últimas unidades, enquanto tem estoque); não invente preço, frete, desconto nem características ausentes da ficha (ex.: à prova d'água); sem emojis; sem repetir palavras em sequência; hashtags sem espaços e sem o símbolo # nas strings; em CADA plataforma use EXATAMENTE 3 hashtags, ordenadas do MENOR para o MAIOR volume de busca (nicho, categoria, ampla), sem spam (fyp/viral) e sem promessas enganosas.",
-    `Variação #${String(body.variationNonce || Date.now()).slice(-10)}.`,
+    `Variação #${String(body.variationNonce || Date.now()).slice(-10)}. Estilo de abertura da legenda: ${variacaoPorSemente(String(body.variationSeed || crypto.randomUUID()), 0, "universal").gancho}.`,
   ].filter(Boolean).join("\n");
 
   let lastErr = "";
@@ -4617,7 +4629,11 @@ export async function onRequestPost(context) {
       }
 
       // V104: pipeline 100% Veo 3.1 (lite → fast). Prompt = Arquitetura Modular de 6 Blocos; sem motores/prompt legados.
-      const seed = resolveClipSeed(body, user.id);
+      // V105: semente única por vídeo (UUID do cliente) → cenário/luz travados nas tomadas do mesmo vídeo, nunca iguais entre vídeos
+      const variationSeed = String(body?.variationSeed || crypto.randomUUID()).slice(0, 80);
+      const seed = Number.isFinite(Number(body?.seed)) && Number(body.seed) >= 0 ? Math.floor(Number(body.seed)) : stableSeed(`${user.id}|${variationSeed}`);
+      const nicheText = `${body?.nomeProduto || body?.productName || ""} ${body?.detalhesProduto || ""}`;
+      const variation = variacaoPorSemente(variationSeed, Math.max(0, Math.floor(stitch.cutIndex || 0)), detectarCategoriaProduto(nicheText, ""));
       const chain = VIDEO_ENGINE_CHAINS[videoEngine] || VIDEO_ENGINE_CHAINS[VIDEO_ENGINE];
       const veoNativeAudio = videoEngine === "veo-3.1-native";
       const veoFields = body?.veoDirector && typeof body.veoDirector === "object" ? body.veoDirector : {};
@@ -4625,7 +4641,7 @@ export async function onRequestPost(context) {
       const promptFix = cutAtBoundary(cleanInlineText(sanitizeTrademarks(String(body?.promptFix || ""), "en").text, 360), 300);
       const veoPromptFinal = toFalSafePrompt(
         `${buildVeoSixBlockPrompt(
-          { ...veoFields, nicheText: `${body?.nomeProduto || body?.productName || ""} ${body?.detalhesProduto || ""}`, identity: veoFields.identity || sanitizeTrademarks(`${body?.nomeProduto || body?.productName || ""} ${body?.detalhesProduto || ""}`, "en").text, details: veoFields.details || [body?.detalheMacro || ""] },
+          { ...veoFields, variation, precision: ehProdutoDePrecisao(`${nicheText} ${body?.detalheMacro || ""}`), nicheText, identity: veoFields.identity || sanitizeTrademarks(`${body?.nomeProduto || body?.productName || ""} ${body?.detalhesProduto || ""}`, "en").text, details: veoFields.details || [body?.detalheMacro || ""] },
           cutIdxSafe,
           Math.max(1, Math.floor(Number(body?.sceneTotal) || 1)),
           Array.isArray(body?.veoFixPillars) ? body.veoFixPillars.slice(0, 5) : []

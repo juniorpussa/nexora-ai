@@ -73,6 +73,46 @@ export const CENARIOS_NICHO = {
     apoio: ["resting flat on the workbench", "held firmly in a hand with a natural grip above the bench"],
     detalhes: ["grip texture and ergonomics", "metal finish and edges", "markings-free body construction", "housing seams and buttons", "weight-balanced proportions"],
   },
+  relogios: {
+    nome: "Relógios",
+    palavras: ["relogio", "smartwatch", "cronografo", "pulseira de relogio", "analogico", "digital"],
+    publico: "men and women who value a sharp, confident wristwatch look",
+    cenarios: ["an architectural walnut bench in a refined studio", "a dark slate surface with soft rim light", "a clean concrete desk with a blurred leather notebook"],
+    apoio: ["resting flat on the bench with the dial facing up", "wrapped on a hand with a natural wrist"],
+    detalhes: ["dial layout and hands", "case edges and crown", "strap texture and clasp", "glass reflections", "case thickness"],
+  },
+  perfumes: {
+    nome: "Perfumes & Fragrâncias",
+    palavras: ["perfume", "colonia", "fragrancia", "body splash", "deo"],
+    publico: "shoppers who love an elegant signature scent and gift-worthy packaging",
+    cenarios: ["an illuminated marble vanity with soft golden light", "a clean glass shelf with blurred flowers", "a silk-draped surface in warm light"],
+    apoio: ["resting flat on its side on the marble", "standing on its wide stable base on the vanity"],
+    detalhes: ["glass thickness and clarity", "cap and collar finish", "bottle proportions", "surface reflections", "color of the glass"],
+  },
+  oculos: {
+    nome: "Óculos",
+    palavras: ["oculos", "lente", "armacao", "solar", "polarizado"],
+    publico: "style-aware shoppers who want protection with a flattering look",
+    cenarios: ["a sunlit boutique counter with soft shadows", "a bright linen surface in a lifestyle studio", "a wooden bench in warm daylight"],
+    apoio: ["resting flat with the temples folded", "held steadily in a hand by the frame"],
+    detalhes: ["frame material and finish", "lens color and reflections", "hinge construction", "bridge and temple shape", "overall proportions"],
+  },
+  calcados: {
+    nome: "Calçados",
+    palavras: ["tenis", "sapato", "sandalia", "chinelo", "bota", "sapatenis", "palmilha"],
+    publico: "shoppers who want comfortable, good-looking everyday shoes",
+    cenarios: ["a sunlit urban street step with soft shadows", "a clean wooden floor with a blurred wardrobe", "a bright entryway with soft daylight"],
+    apoio: ["resting flat on its sole on the floor", "held steadily in a hand by the heel"],
+    detalhes: ["sole pattern and thickness", "stitching and seams", "upper material texture", "laces and eyelets", "cushioning profile"],
+  },
+  brinquedos: {
+    nome: "Brinquedos",
+    palavras: ["brinquedo", "boneca", "carrinho de brinquedo", "lego", "quebra-cabeca", "pelucia", "jogo infantil", "infantil", "crianca"],
+    publico: "parents and gift-givers looking for safe, fun toys for kids",
+    cenarios: ["a bright family living room with a soft rug", "a tidy playroom with a blurred shelf", "a sunny table with colorful soft background"],
+    apoio: ["resting flat on the rug", "held steadily in an adult hand with natural grip"],
+    detalhes: ["bright colors and paint finish", "rounded safe edges", "material texture", "proportions next to a hand", "construction details"],
+  },
   universal: {
     nome: "Universal",
     palavras: [],
@@ -92,6 +132,11 @@ export const NICHE_FORBIDDEN_ENV = {
   saude_bem_estar: "garage, workshop, jewelry display",
   pet: "dining table with food, bathroom vanity, jewelry",
   ferramentas: "bathroom vanity, jewelry boutique, nursery",
+  relogios: "kitchen, food, bathroom, gym floor, muddy outdoors",
+  perfumes: "kitchen, food, garage, workshop, gym, pet areas",
+  oculos: "kitchen, bathroom, food, gym floor",
+  calcados: "kitchen, bathroom vanity, bed, dining table, food",
+  brinquedos: "kitchen knives, tools, workshop, bar, alcohol, bathroom",
   universal: "raw food, dirty garage, bathroom fixtures",
 };
 
@@ -142,6 +187,7 @@ export function selecionarMelhorTrilha({ arquivosJaUsados = [] } = {}) {
 }
 
 export function selecionarMelhorPrompt({
+  semente = "",
   nomeProduto = "premium commercial product",
   detalhesProduto = "",
   detalheMacro = "",
@@ -151,14 +197,16 @@ export function selecionarMelhorPrompt({
 } = {}) {
   const cat = CENARIOS_NICHO[categoriaForcada] ? categoriaForcada : detectarCategoriaProduto(nomeProduto, detalhesProduto);
   const cfg = CENARIOS_NICHO[cat] || CENARIOS_NICHO.universal;
+  const v = variacaoPorSemente(semente || `${Date.now()}-${Math.random()}`, 0, cat);
   const nome = String(nomeProduto || "product").trim();
   const det = String(detalhesProduto || "the exact color, finish and proportions of the clean reference photo").trim();
   const promptFinal = montarPrompt6Blocos({
     publico: cfg.publico,
     identidade: `A single ${nome} (${det})`,
-    cenario: pick(cfg.cenarios),
-    apoio: pick(cfg.apoio),
+    cenario: v.cenario,
+    apoio: v.apoio,
     detalhes: String(detalheMacro || "").trim() || cfg.detalhes.join(", "),
+    tomada: `${v.angulo}, ${v.movimento}, ${v.luz}${ehProdutoDePrecisao(`${nomeProduto} ${detalhesProduto}`) ? `, ${CLAUSULA_PRECISAO}` : ""}`,
   });
   return {
     idPromptUsado: `V104-${cat}`,
@@ -172,7 +220,7 @@ export function selecionarMelhorPrompt({
     promptFinal,
     negativePrompt: NEGATIVE_PROMPT_PADRAO,
     trilhaRecomendada: selecionarMelhorTrilha({ arquivosJaUsados: arquivosTrilhaJaUsados }),
-    totalNoBanco: Object.keys(CENARIOS_NICHO).length,
+    totalNoBanco: contarCombinacoes(cat),
   };
 }
 
@@ -191,8 +239,82 @@ export function listarOpcoesInterface() {
   return {
     totalPrompts: Object.keys(CENARIOS_NICHO).length,
     nichosCinema: Object.entries(CENARIOS_NICHO).map(([id, n]) => ({ id, nome: n.nome })),
-    combinacoesPorNicho: Object.fromEntries(Object.entries(CENARIOS_NICHO).map(([k, n]) => [k, n.cenarios.length * n.apoio.length])),
+    combinacoesPorNicho: Object.fromEntries(Object.keys(CENARIOS_NICHO).map((k) => [k, contarCombinacoes(k)])),
     modelos: [],
     trilhas: TRILHAS_VEO.slice(0, 8).map((f) => ({ id: f.replace(/^tracks\/|\.mp3$/g, ""), nome: "Veo Comercial", descricao: "Instrumental real", arquivoPreviewMp3: f, modelosIdeais: [] })),
   };
+}
+
+// ============================================================================
+// V105 — MOTOR COMBINATÓRIO INFINITO + REGRA DE PRECISÃO (Manual Anti-Banimento TikTok Shop)
+// ============================================================================
+// Produtos de precisão milimétrica: NUNCA simular corte/encaixe (a IA deforma o objeto) → super-closes da construção real.
+export const PRECISAO_RX = /(cortador|corta[- ]?unha|\btips?\b|alicate|pin[cç]a|agulha|tesoura|l[aâ]mina|gilete|estilete|chave de precis|microparafus)/i;
+export function ehProdutoDePrecisao(texto = "") {
+  return PRECISAO_RX.test(normalizarTexto(texto));
+}
+export const CLAUSULA_PRECISAO =
+  "precision product: 100% cinematic super-close-ups of the real construction only (materials, numbered disc, blade, hinge, finish, edges) — never simulate cutting, closing, inserting or fitting, no moving mechanical parts";
+
+export const LUZES = [
+  "soft window daylight from the left with gentle shadows",
+  "warm golden-hour side light with long soft highlights",
+  "clean high-key studio light with soft bounce fill",
+  "cool neutral overhead softbox with crisp specular edges",
+  "moody low-key light with a single warm rim light",
+  "bright natural morning light with airy fill",
+  "soft diffused overcast light with true-to-life colors",
+  "warm practical lamp glow with a soft cool fill",
+  "crisp backlight with a glowing edge and soft front fill",
+  "balanced three-point commercial lighting with clean whites",
+];
+export const ANGULOS = [
+  "eye-level front view", "low-angle hero view", "high three-quarter view", "close side-profile view",
+  "over-the-shoulder POV", "top-down flat-lay view", "macro 45-degree view", "slightly tilted dutch view",
+  "tabletop level view with foreground blur", "rear three-quarter reveal",
+];
+export const MOVIMENTOS = [
+  "sharp whip zoom into the key detail", "fast punch zoom on the texture", "rapid dry cut to a macro close-up",
+  "snap push-in with a quick rack focus", "whip pan from the surface to the product", "stabilized slide along the product's side",
+  "quick zoom-out reveal to the hero frame", "handheld micro-shake push-in",
+];
+export const GANCHOS_PTBR = [
+  "pergunta direta sobre uma dor do dia a dia", "fato curioso e surpreendente", "comparação com a versão comum",
+  "descoberta de achadinho empolgada", "erro comum que o produto evita", "antes e depois de uma rotina",
+  "pergunta sobre quem já passou por isso", "detalhe físico que ninguém repara", "dica rápida de quem já testou",
+  "provocação leve sobre o que todo mundo usa", "mini história de duas frases", "contraste entre trabalhoso e prático",
+];
+export const CTAS_PTBR = [
+  "toca no carrinho laranja e confere", "dá uma olhada no carrinho laranja aqui embaixo", "clica no carrinho laranja e vê de perto",
+  "o carrinho laranja tá logo abaixo, é só tocar", "confere no carrinho laranja e escolhe o seu", "vai no carrinho laranja e vê os detalhes",
+  "bate o olho no carrinho laranja aqui embaixo", "toca na sacolinha laranja e descobre",
+];
+
+// PRNG determinístico por semente (mesma semente = mesmo cenário/luz travados nas tomadas do mesmo vídeo)
+function hashSemente(str) {
+  let h = 1779033703 ^ String(str).length;
+  for (let i = 0; i < String(str).length; i++) { h = Math.imul(h ^ String(str).charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return (h ^= h >>> 16) >>> 0; };
+}
+const escolher = (arr, n) => arr[n % arr.length];
+
+// Cenário + luz + apoio: fixos por semente (cenário travado no vídeo). Ângulo + movimento: mudam a cada tomada. Gancho/CTA: por semente.
+export function variacaoPorSemente(semente, tomada = 0, nicho = "universal") {
+  const cfg = CENARIOS_NICHO[nicho] || CENARIOS_NICHO.universal;
+  const base = hashSemente(`${semente}|base`);
+  const cena = hashSemente(`${semente}|tomada|${tomada}`);
+  return {
+    cenario: escolher(cfg.cenarios, base()),
+    apoio: escolher(cfg.apoio, base()),
+    luz: escolher(LUZES, base()),
+    gancho: escolher(GANCHOS_PTBR, base()),
+    cta: escolher(CTAS_PTBR, base()),
+    angulo: escolher(ANGULOS, cena() + tomada),
+    movimento: escolher(MOVIMENTOS, cena() + tomada * 3),
+  };
+}
+
+export function contarCombinacoes(nicho = "universal") {
+  const cfg = CENARIOS_NICHO[nicho] || CENARIOS_NICHO.universal;
+  return cfg.cenarios.length * cfg.apoio.length * LUZES.length * ANGULOS.length * MOVIMENTOS.length * GANCHOS_PTBR.length * CTAS_PTBR.length;
 }

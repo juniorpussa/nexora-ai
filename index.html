@@ -7154,6 +7154,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (retryState) retryState.useNow = false;
 
       const dna = retryState ? retryState.dna : generateUniqueDNA();
+      if (!retryState) window.__nxVariationSeed = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
       if (!retryState && typeof window.__NEXORA_ROLL_UNIQUE_RUN__ === "function") {
         window.__NEXORA_ROLL_UNIQUE_RUN__(dna.id);
       }
@@ -15177,6 +15178,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (init && typeof init.body === "string" && url.includes("/api/generate") && String(init.method || "").toUpperCase() === "POST") {
         const p = JSON.parse(init.body);
         const t = String(p.task || p.action || "").toLowerCase();
+        // V105: semente única — vídeo/diretor usam a semente da geração; roteiro/SEO ganham UUID novo a cada chamada (nunca repete)
+        if (!p.variationSeed) {
+          const uid = () => ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+          if (CLIP_TASKS.has(t) || t === "veo_director") p.variationSeed = window.__nxVariationSeed || (window.__nxVariationSeed = uid());
+          else if (["generate_script", "script", "generate_seo", "seo"].includes(t)) p.variationSeed = uid();
+          if (p.variationSeed) init = { ...init, body: JSON.stringify(p) };
+        }
         if (CLIP_TASKS.has(t)) {
           kind = "clip";
           if (!directorLock) newDirectorLock();
