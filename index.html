@@ -936,7 +936,7 @@
       .step-title { font-size: 13.5px; }
     }
   </style>
-  <link rel="stylesheet" href="./nexora-theme.css?v=104" />
+  <link rel="stylesheet" href="./nexora-theme.css?v=106" />
   <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.4/build/mp4-muxer.min.js" defer></script>
 </head>
 <body>
@@ -7313,7 +7313,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // v96: Diretor Criativo IA — cenario unico sob medida (ou universo manual) + essencia real, gerado UMA vez e travado em todas as cenas
         pipeStates.forEach((ps) => { if (ps && !ps.done) ps.status = "diretor criativo IA..."; });
         renderPipelineUI();
-        const nxDirector = await nxEnsureDirector(targetSec, runSignal);
+        const nxDirector = isVeo ? { scene: "" } : await nxEnsureDirector(targetSec, runSignal); // V106: Veo não usa o diretor de cenário legado
 
         // v96: keyframes de cena — Cena 1 (master) isola o produto no cenario unico; Cenas 2..N usam kontext/multi com [master + angulo]
         const NX_ANGLE_LABEL = {
@@ -7363,6 +7363,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             }
           } catch (e) { if (runSignal.aborted) throw e; }
           return angleSrc;
+        };
+
+        // V106 Passo B: keyframe de bancada limpa (flux-pro/kontext no servidor) SEMPRE a partir da foto limpa de 1 unidade
+        const nxVeoKeyframe = async (i, heroSrc) => {
+          const flat = await nxFlat(heroSrc);
+          for (let t = 0; t < 2; t++) {
+            try {
+              const qa = await callApi({ task: "generate_angle", sceneKeyframe: true, aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: flat, shotIdx: i }, 42000, runSignal);
+              const u = await nxPollKf(qa, runSignal);
+              if (u) return u;
+            } catch (e) { if (runSignal.aborted) throw e; }
+          }
+          return "";
         };
 
         let veoDirectorPromise = null;
@@ -7447,6 +7460,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (!kfUrl) {
             kfUrl = await pickKitReferenceForAct(act);
             if (kfUrl && !isVeo) { pipeStates[i].status = "keyframe do cenario unico..."; renderPipelineUI(); kfUrl = (await nxSceneKeyframe(i, act, kfUrl)) || kfUrl; }
+            if (kfUrl && isVeo) {
+              pipeStates[i].status = "keyframe: bancada limpa, plano médio...";
+              renderPipelineUI();
+              const bench = await nxVeoKeyframe(i, kfUrl);
+              if (!bench) {
+                if (i === 1 && resolveCut1Photo) resolveCut1Photo(null);
+                cutErrors[i] = "Keyframe de bancada limpa não concluiu (nenhum crédito de vídeo gasto)";
+                pipeStates[i].status = "❌ keyframe falhou";
+                renderPipelineUI();
+                return;
+              }
+              kfUrl = bench;
+            }
             if (!kfUrl) {
               if (i === 1 && resolveCut1Photo) resolveCut1Photo(null);
               lastClipErrorMsg = "Kit de ângulos/foto original indisponível";
@@ -15971,7 +15997,7 @@ window.nxLockedEnvFor = function () {
 };
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
-<script src="./nexora-saas.js?v=104"></script>
-  <script src="./nexora-cinema-ui.js?v=104"></script>
+<script src="./nexora-saas.js?v=106"></script>
+  <script src="./nexora-cinema-ui.js?v=106"></script>
 </body>
 </html>

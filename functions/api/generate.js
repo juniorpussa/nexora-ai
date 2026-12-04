@@ -61,538 +61,25 @@ const ANGULOS_COPY_PTBR = [
 
 
 
-const MATRIZ_CINEMA_NICHOS = {
-  relogios: {
-    nome: "Relógios",
-    fidelidade: "exact case outline, bezel and bezel screws, dial layout, hands, indices, subdials, crown, pushers and bracelet links",
-    visualPadrao: "caixa metálica com bisel e parafusos, mostrador com ponteiros, índices e subdiais, coroa e pulseira de elos",
-    macroPadrao: "mostrador com subdiais, parafusos do bisel e coroa",
-    cenarios: [
-      "a dark volcanic rock pedestal topped with brushed carbon fiber, thin haze and warm amber bokeh behind",
-      "a polished black Nero Marquina marble slab in a dark executive study with distant golden accent lights",
-      "a matte graphite plinth inside a moody watchmaker workshop with blurred brass tools far behind",
-      "a dark walnut desk beside a leather notebook under warm evening window light",
-      "a brushed-steel display cube in a minimal dark boutique with soft spotlight pools"
-    ],
-    ganchos: [
-      "snap-zoom crash-in from wide to the dial as a hard light highlight sweeps across the crystal",
-      "unboxing: the lid of a dark presentation box lifts and the watch rises into a beam of light",
-      "physical proof: the watch drops onto the set surface and the bracelet settles perfectly, case intact",
-      "whip-in from black to a low-angle reveal of the bezel catching a sharp rim light",
-      "a fingertip spins the bezel once, the camera snapping in on the rotating edge"
-    ],
-    orbitas: [
-      "90-degree orbit to the side profile showing case thickness, crown and chronograph pushers",
-      "45-degree orbit revealing the bracelet links folding into the clasp"
-    ],
-    macros: ["the dial subdials and polished hands", "the bezel screws and brushed metal finish", "the knurled crown and pushers", "the bracelet links and clasp machining", "the applied indices and crystal edge"],
-    acoes: [
-      "a hand turning the knurled crown precisely, the second hand of the dial responding",
-      "hands fastening the watch on the wrist and closing the clasp with a firm click",
-      "a cinematic wrist roll with the watch catching the light as the clasp snaps closed in one fast motion",
-      "a wrist raising the watch to check the time, light gliding across the case",
-      "hands adjusting the bracelet on the wrist and rotating it to catch the light"
-    ],
-    luzes: ["low-key light with a crisp warm rim light on the case edges", "volumetric beams through thin haze with amber kicker light", "cool steel key light with a golden backlight", "single hard spotlight from above with deep shadows"],
-    herois: ["the watch locked dead-steady on the set surface, dial facing camera at a slight three-quarter", "the watch on the wrist resting still, dial perfectly legible and centered"]
-  },
-  perfumaria: {
-    nome: "Perfumaria",
-    fidelidade: "exact bottle shape and facets, glass color, liquid tone, cap, collar and atomizer",
-    visualPadrao: "frasco de vidro facetado com líquido colorido, colar metálico, válvula spray e tampa",
-    macroPadrao: "facetas do vidro, válvula spray e tampa",
-    cenarios: [
-      "a heavy smoked-crystal block in an elegant perfume boutique with warm amber glow",
-      "a polished dark marble tray with a shallow still-water surface and soft ripples",
-      "a cream travertine pedestal surrounded by dried flowers and soft morning light",
-      "a black glass plinth with silky mist curling slowly far behind",
-      "a marble vanity with a small brass tray and blurred mirror reflections"
-    ],
-    ganchos: [
-      "snap-zoom into the atomizer as a fine mist bursts into a beam of backlight",
-      "unboxing: the bottle slides out of its sleeve and the camera punches in on the glass facets",
-      "soft light glides along the cut-glass bottle, catching its facets",
-      "whip-in to the bottle as the cap is lifted off in one smooth motion",
-      "physical proof: two sprays create a visible glowing mist cloud that lingers in the light"
-    ],
-    orbitas: ["45-degree orbit showing glass thickness and the liquid refracting light", "90-degree orbit revealing the collar, atomizer and cap fit"],
-    macros: ["the cut-glass facets refracting light", "the atomizer nozzle and metal collar", "the liquid inside the glass with tiny reflections", "the cap edge and its finish", "mist droplets beading on the glass"],
-    acoes: [
-      "a hand pressing the atomizer, releasing a fine glowing mist into the backlight",
-      "a hand lifting the bottle from the tray and releasing a fine glowing mist into the light",
-      "a hand placing the cap back on the bottle with a precise click",
-      "the bottle placed back on the brass tray as the last of the mist drifts through the light"
-    ],
-    luzes: ["warm amber rim light with soft chiaroscuro key", "backlit glow making the liquid luminous", "soft diffused morning light with golden highlights", "low-key light with a single warm spotlight on the glass"],
-    herois: ["the bottle locked centered on the set surface, glass glowing with backlight", "the bottle standing still with a last wisp of mist dissolving behind it"]
-  },
-  beleza: {
-    nome: "Beleza & Skincare",
-    fidelidade: "exact packaging shape, cap/pump, colors, material finish and texture of the product",
-    visualPadrao: "",
-    macroPadrao: "",
-    cenarios: [
-      "a honed white Carrara marble vanity in a bright sunlit bathroom",
-      "a modern bathroom counter of light polished marble beside a softly blurred mirror",
-      "a lit vanity dressing table with an illuminated round mirror and soft warm bulbs",
-      "a pale travertine shelf with soft linen and a round mirror softly blurred",
-      "a shallow water surface with gentle ripples and soft morning light",
-      "a pastel stone pedestal surrounded by fresh botanicals",
-      "a glossy white plinth with soft caustic water reflections behind"
-    ],
-    ganchos: [
-      "snap-zoom onto the exact product standing upright on the marble, label facing the camera",
-      "unboxing: the cap twists off and the camera punches in on the texture",
-      "physical proof: the exact product held label-forward in a clean empty palm, packaging detail in crisp focus",
-      "whip-in to the closed pump and cap, packaging silhouette in sharp focus",
-      "the closed product rotates slowly in a clean hand, packaging finish catching the light"
-    ],
-    orbitas: ["45-degree orbit showing the pump/cap fit and the bottle silhouette", "90-degree orbit revealing packaging thickness and side finish"],
-    macros: ["the packaging surface and its glossy finish", "the pump nozzle and collar", "the dropper cap and collar", "the cap thread and finish"],
-    acoes: [
-      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus",
-      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus",
-      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus",
-      "the exact product standing alone, upright and centered on the clean empty marble counter, packaging in crisp focus"
-    ],
-    luzes: ["soft diffused morning daylight", "bright airy key light with gentle bloom", "clean beauty light with soft wrap and subtle reflections", "warm golden-hour window light"],
-    herois: ["the product centered on the clean dry marble", "the product standing still with soft window light along its packaging"]
-  },
-  suplementos: {
-    nome: "Suplementos/Fitness",
-    fidelidade: "exact container shape, lid, colors and label layout as clean unbranded areas",
-    visualPadrao: "pote com tampa de rosca, cores da embalagem idênticas à foto e área de rótulo",
-    macroPadrao: "pó fino na colher dosadora, tampa e lacre",
-    cenarios: [
-      "a dark basalt rock pedestal with fine powder particles suspended in the air behind",
-      "a dark textured rubber gym bench in a modern gym with dumbbell racks blurred",
-      "a matte black gym platform with chalk dust drifting through light beams",
-      "a locker-room bench beside a shaker bottle and a towel",
-      "a concrete block with cold condensation and teal rim light"
-    ],
-    ganchos: [
-      "snap-zoom as a scoop of powder is dropped into a shaker, a cloud bursting into the light",
-      "unboxing: the lid twists off and the seal is peeled back in one motion",
-      "physical proof: the shaker is shaken hard and opened, smooth mix with no lumps",
-      "whip-in to the container landing with a heavy thud and a puff of chalk",
-      "a hand slams the container down in slow motion, powder particles rising"
-    ],
-    orbitas: ["45-degree orbit showing the lid, side profile and container shape", "low-angle 90-degree orbit making the container look monumental"],
-    macros: ["the fine powder grains on the scoop", "the powder dissolving in water", "the lid thread and seal", "capsules tumbling in slow motion", "condensation droplets on the shaker"],
-    acoes: [
-      "hands preparing a dose with a scoop into a shaker bottle",
-      "hands shaking the shaker and twisting the lid shut beside the container",
-      "a hand gripping a dumbbell beside the container mid-training",
-      "hands pouring the shake into a glass after training"
-    ],
-    luzes: ["punchy overhead athletic lighting with hard shadows", "volumetric beams through chalk dust with teal rim light", "high-contrast gym light with warm accents", "cold industrial light with a sharp backlight"],
-    herois: ["the container locked centered on the set surface, powder haze settling", "the container standing still, shaker blurred beside it"]
-  },
-  oculos: {
-    nome: "Óculos",
-    fidelidade: "exact frame shape, lens tint, hinges, temples and bridge",
-    visualPadrao: "armação com lentes escuras, ponte, dobradiças metálicas e hastes",
-    macroPadrao: "dobradiça metálica, lente e haste",
-    cenarios: [
-      "a sunlit stone café table on a bright city boulevard",
-      "a warm wooden ledge with leaf shadows moving across it",
-      "a white concrete plinth by the sea with summer light",
-      "a terracotta wall ledge in strong afternoon sun",
-      "a glossy black acrylic block reflecting a sunset sky"
-    ],
-    ganchos: [
-      "snap-zoom as the temples unfold with a crisp click in the sunlight",
-      "unboxing: the case opens and the glasses are lifted into a warm sunlight",
-      "physical proof: the lens reflects the bright street while blocking the glare",
-      "whip-in to the glasses sliding across the table into frame",
-      "the glasses flip open in one motion and the camera punches in on the lens"
-    ],
-    orbitas: ["90-degree orbit showing temple thickness and hinge", "45-degree orbit revealing the lens curvature and bridge"],
-    macros: ["the metal hinge and screw", "the lens surface reflecting the sky", "the temple tip and its finish", "the nose pads and bridge", "the frame edge texture"],
-    acoes: [
-      "hands unfolding the temples and lifting the glasses toward the sunny street",
-      "hands folding the glasses and placing them on the café table",
-      "a hand sliding the glasses into a shirt pocket",
-      "hands cleaning the lens with a cloth and holding it to the light"
-    ],
-    luzes: ["crisp summer sunlight with soft rays", "golden-hour backlight", "bright midday light with hard shadows", "warm sunset rim light"],
-    herois: ["the glasses locked open on the ledge facing camera", "the glasses resting folded with sun highlights on the lens"]
-  },
-  calcados: {
-    nome: "Calçados",
-    fidelidade: "exact sole shape, upper materials, stitching, laces and colors",
-    visualPadrao: "cabedal com costuras, cadarço, entressola e solado com relevo",
-    macroPadrao: "costura do cabedal, textura do solado e cadarço",
-    cenarios: [
-      "a textured urban concrete step on a sunlit street",
-      "a sunlit park bench beside a running path",
-      "a wet asphalt surface at dusk with neon reflections",
-      "a clean grey studio cube with floating dust in a light beam",
-      "a basketball court floor with long afternoon shadows"
-    ],
-    ganchos: [
-      "snap-zoom as the shoe stomps onto the ground, dust bursting",
-      "unboxing: the box lid flips and the shoe is lifted out by its heel",
-      "physical proof: a hand bends the sole and it springs back instantly",
-      "whip-in to the shoe landing a step in slow motion",
-      "the shoe drops into frame and bounces once, camera punching in"
-    ],
-    orbitas: ["90-degree orbit showing the side profile and midsole height", "45-degree orbit revealing heel counter and lacing"],
-    macros: ["the stitching on the upper", "the outsole tread pattern", "the lace eyelets", "the midsole foam texture", "the heel tab finish"],
-    acoes: [
-      "hands tying the laces of the shoe resting on the bench",
-      "a hand pressing and flexing the sole to show its cushioning",
-      "the shoes walking forward on the path, steps light and confident",
-      "a hand pulling the heel tab of the shoe on the bench"
-    ],
-    luzes: ["crisp afternoon sunlight", "neon dusk light with wet reflections", "hard studio spotlight with volumetric dust", "warm golden backlight"],
-    herois: ["the shoe locked on the set surface in a perfect side profile", "the pair standing still in a three-quarter hero angle"]
-  },
-  brinquedos: {
-    nome: "Brinquedos",
-    fidelidade: "exact toy shape, colors, parts and proportions",
-    visualPadrao: "brinquedo com cores vivas, partes móveis e acabamento idêntico à foto",
-    macroPadrao: "encaixes, partes móveis e textura do material",
-    cenarios: [
-      "a light birch play table in a cheerful sunlit playroom",
-      "a soft pastel rug with toys softly blurred around",
-      "a colorful stacked-block landscape with soft daylight",
-      "a white table with confetti bokeh behind",
-      "a cozy playroom corner with fairy lights blurred"
-    ],
-    ganchos: [
-      "snap-zoom as the toy pops out of its box",
-      "unboxing: hands tear open the box and lift the toy",
-      "physical proof: the toy moves/lights up on its own as the camera punches in",
-      "whip-in to the toy landing in frame with a bounce",
-      "confetti falls as the toy is revealed"
-    ],
-    orbitas: ["45-degree orbit showing the toy's parts and proportions", "low 90-degree orbit making the toy look heroic"],
-    macros: ["the joints and moving parts", "the material texture and colors", "the buttons or lights", "the small details and edges", "the connection points"],
-    acoes: [
-      "hands playing with the toy and moving its parts on the play table",
-      "two pairs of hands building together with the toy",
-      "hands lifting the toy happily toward the camera",
-      "a hand pressing a button and the toy responding"
-    ],
-    luzes: ["soft bright daylight", "warm playful light with pastel bokeh", "bright even light with gentle shadows", "sunny window light"],
-    herois: ["the toy centered on the table, colors vivid and still", "the toy standing heroically with soft confetti settling"]
-  },
-  pet: {
-    nome: "Pet",
-    fidelidade: "exact product shape, colors, materials and details",
-    visualPadrao: "produto pet com formato, cores e materiais idênticos à foto",
-    macroPadrao: "textura do material, costuras e fecho",
-    cenarios: [
-      "a light wooden floor beside a soft rug in a bright living room",
-      "a cozy cream cushion with warm window light",
-      "a sunny backyard lawn with soft bokeh",
-      "a clean laundry-room corner with morning light",
-      "a park path with leaves gently moving"
-    ],
-    ganchos: [
-      "snap-zoom as a happy pet runs toward the product",
-      "unboxing: the product comes out of the package and the pet sniffs it",
-      "physical proof: the pet uses the product right away",
-      "whip-in to the product being placed down",
-      "a paw taps the product as the camera punches in"
-    ],
-    orbitas: ["45-degree orbit showing the product shape and material", "90-degree orbit revealing thickness and fastening"],
-    macros: ["the fabric/material texture", "the stitching and fastener", "the clip or buckle", "the surface details", "the edges and finish"],
-    acoes: [
-      "hands placing the product for the pet in real everyday use",
-      "hands adjusting the product while the happy pet enjoys it",
-      "a hand cleaning the product easily",
-      "hands fastening the product for the pet gently"
-    ],
-    luzes: ["warm morning window light", "soft bright daylight", "golden afternoon light", "clean natural light"],
-    herois: ["the product centered on the set surface with the pet resting beside it", "the product standing still in warm light"]
-  },
-  automotivo: {
-    nome: "Automotivo",
-    fidelidade: "exact product shape, mounting parts, buttons, colors and materials",
-    visualPadrao: "produto automotivo com formato, encaixes, botões e materiais idênticos à foto",
-    macroPadrao: "encaixe de fixação, botões e acabamento",
-    cenarios: [
-      "a clean dark car center console in daylight",
-      "a modern car dashboard with the road blurred through the windshield",
-      "a dark garage with reflections on polished car paintwork",
-      "a wet road at night with headlight bokeh",
-      "a workshop bench with tools softly blurred",
-      "a dark architectural studio with a matte graphite plinth and a single crisp spotlight"
-    ],
-    ganchos: [
-      "snap-zoom as the product clicks into its mount",
-      "unboxing: the product is pulled out and placed on the console",
-      "physical proof: the product works instantly inside the moving car",
-      "whip-in from the steering wheel to the product",
-      "headlights flash on as the camera punches in on the product"
-    ],
-    orbitas: ["90-degree orbit showing the mount and side profile", "45-degree orbit revealing buttons and fit"],
-    macros: ["the mounting clip mechanism", "the buttons and controls", "the material texture", "the cable or connector", "the edges and finish"],
-    acoes: [
-      "hands installing the product in its real place inside the car",
-      "one hand on the steering wheel while the other uses the product",
-      "hands adjusting the product angle on the dashboard",
-      "a hand pressing the product button while driving"
-    ],
-    luzes: ["natural daylight through the windshield", "night city lights with reflections", "hard garage light with polished reflections", "golden-hour light through the car window"],
-    herois: ["the product locked in place on the dashboard", "the product centered on the console, road blurred beyond"]
-  },
-  bolsas_joias: {
-    nome: "Bolsas/Joias",
-    fidelidade: "exact shape, metal tone, stones, chain, clasp, hardware and stitching",
-    visualPadrao: "peça com acabamento metálico, fecho, ferragens e detalhes idênticos à foto",
-    macroPadrao: "fecho, ferragens e brilho do acabamento",
-    cenarios: [
-      "a deep emerald velvet podium with brushed brass trim in an upscale boutique",
-      "a polished dark stone display with soft warm bokeh",
-      "a cream silk drape with soft window light",
-      "a mirrored tray with reflections and warm spotlights",
-      "a marble counter in a luxury boutique"
-    ],
-    ganchos: [
-      "snap-zoom as light catches the metal",
-      "unboxing: a gift box opens and the piece rises into a spotlight",
-      "physical proof: the clasp opens and closes smoothly",
-      "whip-in to the piece sliding across the display surface",
-      "the piece swings gently, catching light, camera punching in"
-    ],
-    orbitas: ["45-degree orbit showing the hardware and shape", "90-degree orbit revealing thickness and stitching"],
-    macros: ["the clasp mechanism", "the stones/metal polish", "the stitching and leather grain", "the hardware engraving-free surface", "the chain links"],
-    acoes: [
-      "a hand fastening the clasp and letting the piece catch the light",
-      "hands opening the bag and showing its interior compartments",
-      "a hand lifting the bag by its handle",
-      "hands placing the piece into an open gift box"
-    ],
-    luzes: ["warm golden boutique spotlights", "soft window light", "low-key light with jewel highlights", "elegant diffuse light with rim highlights"],
-    herois: ["the piece locked centered on its display", "the piece displayed still under a steady soft highlight"]
-  },
-  casa: {
-    nome: "Casa/Cozinha/Utilidades",
-    fidelidade: "exact product shape, parts, buttons, colors and materials",
-    visualPadrao: "utensílio com formato, peças, botões e cores idênticos à foto",
-    macroPadrao: "lâminas, encaixes e botão de acionamento",
-    cenarios: [
-      "a light quartz kitchen countertop beside a wooden cutting board with fresh ingredients",
-      "a sleek honed marble kitchen island in a bright sunlit kitchen",
-      "a clean light oak shelf in a tidy modern home",
-      "a warm oak countertop with gentle steam far behind",
-      "a white minimal laundry/utility room with soft daylight"
-    ],
-    ganchos: [
-      "snap-zoom as the product starts working and the result appears instantly",
-      "unboxing: the product is lifted out of the box onto the counter",
-      "physical proof: ingredients transformed in seconds by the product",
-      "whip-in to a messy before-scene turning tidy",
-      "the button is pressed and the camera punches in on the action"
-    ],
-    orbitas: ["45-degree orbit showing parts and fit", "90-degree orbit revealing size and side profile"],
-    macros: ["the blades and inner parts", "the lid locking mechanism", "the button and surface texture", "the food being processed", "the material finish"],
-    acoes: [
-      "hands using the product in its real kitchen task",
-      "hands opening the lid revealing the finished result",
-      "hands placing the product neatly after use",
-      "hands cleaning the product quickly under running water"
-    ],
-    luzes: ["warm natural morning sunlight", "bright clean daylight", "soft window light with gentle steam", "airy diffused light"],
-    herois: ["the product centered on the set surface with the finished result beside it", "the product standing still in a clean bright setting"]
-  },
-  tech: {
-    nome: "Eletrônicos/Tech",
-    fidelidade: "exact casing shape, buttons, ports, seams, LEDs, colors and proportions",
-    visualPadrao: "carcaça com cantos arredondados, botões, portas e LEDs idênticos à foto",
-    macroPadrao: "botões, portas, grade e acabamento da carcaça",
-    cenarios: [
-      "a matte carbon-fiber pedestal with a thin glowing edge light and drifting haze",
-      "a clean modern creator desk with monitor glow softly blurred",
-      "a dark brushed-aluminum stand with cyan and amber light beams",
-      "a glossy black surface with neon reflections",
-      "a minimal white desk with a laptop and plant blurred"
-    ],
-    ganchos: [
-      "snap-zoom as the device powers on and its LED lights up",
-      "unboxing: the box lid lifts and the device rises into a beam",
-      "physical proof: the device connects instantly, indicator lighting up",
-      "whip-in to the device sliding across the surface into frame",
-      "a fingertip taps the device and the camera punches in"
-    ],
-    orbitas: ["90-degree orbit showing ports, buttons and thickness", "45-degree orbit revealing seams and casing finish"],
-    macros: ["the buttons and their texture", "the ports and connectors", "the speaker grille or vents", "the LED indicator", "the casing edge and seams"],
-    acoes: [
-      "hands operating the device in real use (pressing, connecting or typing)",
-      "hands picking up the device and showing it while using it",
-      "hands plugging a cable into the device",
-      "a hand placing the earbuds into the charging case, the lid closing with a click"
-    ],
-    luzes: ["sharp cyan and warm amber beams", "crisp neutral key light with cool rim", "neon accent light with glossy reflections", "clean daylight desk light"],
-    herois: ["the device locked centered on the set surface, LED glowing", "the device standing still with a light sweep along its edge"]
-  },
-  moda: {
-    nome: "Moda/Vestuário",
-    fidelidade: "exact garment cut, fabric color, texture, seams and details",
-    visualPadrao: "peça com corte, tecido, cor e costuras idênticos à foto",
-    macroPadrao: "trama do tecido, costuras e acabamento",
-    cenarios: [
-      "an airy sunlit boutique atelier with a clothing rail blurred",
-      "a minimalist cream boutique table",
-      "a light oak clothing rail with soft golden light",
-      "a white studio with fabric gently moving in a breeze",
-      "a city street with warm afternoon sun"
-    ],
-    ganchos: [
-      "snap-zoom as the fabric is snapped open in the air",
-      "unboxing: tissue paper unfolds revealing the garment",
-      "physical proof: the fabric stretches and returns to shape",
-      "whip-in to the garment swinging on a hanger",
-      "the garment drops onto the table and the camera punches in"
-    ],
-    orbitas: ["45-degree orbit showing the drape and silhouette", "90-degree orbit revealing seams and fit"],
-    macros: ["the fabric weave", "the seams and finish", "the buttons or zipper", "the collar/hem detail", "the texture in the light"],
-    acoes: [
-      "hands smoothing and adjusting the fabric on a hanger",
-      "hands folding the garment neatly on a table",
-      "hands stretching the fabric to show its elasticity",
-      "a hand smoothing the sleeve cuff of the garment on a light oak clothing rail"
-    ],
-    luzes: ["soft golden window light", "airy diffused editorial light", "warm afternoon sun", "clean bright studio light"],
-    herois: ["the garment displayed centered on the hanger", "the garment folded neatly in a hero composition"]
-  },
-  universal: {
-    nome: "Universal",
-    fidelidade: "exact shape, colors, materials, parts and proportions",
-    visualPadrao: "",
-    macroPadrao: "",
-    cenarios: [
-      "a dark rock pedestal with volumetric light beams",
-      "a clean light stone surface in a bright modern lifestyle interior",
-      "a matte off-white pedestal with gentle sunlit bokeh",
-      "a dark glossy plinth with warm rim light and haze",
-      "a warm wooden table in a cozy real-life setting"
-    ],
-    ganchos: [
-      "snap-zoom crash-in on the product as a light highlight sweeps across it",
-      "unboxing: the product is lifted out of its box into the light",
-      "physical proof: the product doing its main job right away",
-      "whip-in to the product sliding into frame",
-      "the product drops into frame and settles, camera punching in"
-    ],
-    orbitas: ["45-degree orbit showing shape and thickness", "90-degree orbit revealing the side profile and details"],
-    macros: ["the material texture", "the edges and joints", "the buttons or functional parts", "the surface finish", "the small construction details"],
-    acoes: [
-      "hands using the product naturally in its real everyday purpose",
-      "hands picking up the product and showing it clearly",
-      "hands placing the product down after use",
-      "hands demonstrating the product's main function"
-    ],
-    luzes: ["soft natural daylight", "dramatic volumetric beams with rim light", "warm bokeh light", "clean commercial key light"],
-    herois: ["the product locked centered on the set surface", "the product standing still in a heroic three-quarter angle"]
-  }
-};
 
-const SOLID_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|lixa(s)?\s+de\s+unhas?|manicure|pedicure|barbeador(es)?|aparador(es)?|navalha|lamina(s)?\s+de\s+barbear|depilador\w*|pinca(s)?|tesoura(s)?\s+de\s+(unhas?|sobrancelhas?)|escova(s)?\s+de\s+cabelo|pente(s)?|secador(es)?\s+de\s+cabelo|chapinha|babyliss|modelador(es)?|escova(s)?\s+(alisadora|rotativa|secadora)|escova(s)?\s+de\s+dentes?|massageador(es)?\s+facial|gua\s*sha|rolo\s+facial|pistola\s+massageadora|espatula(s)?|escova(s)?\s+(facial|eletrica)|maquininha(s)?|corretor(es)?\s+postural|palmilha(s)?|medidor(es)?\s+de\s+pressao|oximetro(s)?|termometro(s)?)\b/;
-const LIQUID_CARE_RX = /\b(serum|creme|cremes|hidratante|perfume|parfum|shampoo|condicionador|oleo|locao|batom|base\s+liquida|protetor\s+solar|sabonete\s+liquido|esmaltes?|tonico|gloss|rimel|mascara\s+(facial|capilar)|colonia)\b/;
+
+
+
 // 'esmalte' sozinho (sem alicate/cortador/lixa etc.) continua liquido; so cai aqui se NAO houver substantivo solido
-const SOLID_CARE_LIQUID_ONLY_RX = /^(?!.*\b(cortador|corta|alicate|lixa|pinca|tesoura|espatula|barbeador|aparador|maquininha|depilador|chapinha|secador|escova|massageador|oximetro|termometro|corretor|palmilha)\b).*\b(serum|creme|hidratante|shampoo|condicionador|batom|locao|esmaltes?)\b/;
-function isSolidCareText(t) { return SOLID_CARE_RX.test(t) && !LIQUID_CARE_RX.test(t); }
+
+
 
 // Sub-cenário SECO para acessórios sólidos de higiene/manicure/barba/cabelo (nunca água, piscina nem frasco de creme)
-MATRIZ_CINEMA_NICHOS.beleza_seco = {
-  ...MATRIZ_CINEMA_NICHOS.beleza,
-  nome: "Utensílios & Cuidados Sólidos",
-  fidelidade: "exact shape, handle, working edge or bristles, colors and metal or plastic finish of the accessory",
-  visualPadrao: "acessório sólido com cabo e acabamento metálico ou plástico, cores e formato idênticos à foto, sem frasco nem creme",
-  macroPadrao: "borda de corte, articulação e acabamento do metal",
-  cenarios: [
-    "a dry honed light Carrara marble bathroom counter beside a softly blurred lit mirror",
-    "a modern bright bathroom vanity of pale marble with warm bulbs around a softly blurred mirror",
-    "a dry illuminated dressing table with a round mirror and a clean white towel folded beside it",
-    "a clean pale stone shelf in a modern bathroom with soft daylight and a blurred mirror",
-    "a glossy dry white marble tray on a lit vanity with soft warm reflections"
-  ],
-  ganchos: [
-    "snap-zoom onto the accessory resting on the dry marble counter",
-    "unboxing: the accessory is lifted from its case and the camera punches in on its edge",
-    "physical proof: the accessory opens or clicks with a crisp precise motion",
-    "whip-in as the accessory slides onto the counter and settles",
-    "the accessory turns slowly in the vanity light revealing its clean finish"
-  ],
-  orbitas: ["45-degree orbit showing the handle and the working edge", "90-degree orbit revealing thickness and side profile"],
-  macros: ["the sharp working edge and its polished finish", "the hinge, pivot or spring mechanism", "the handle grip texture", "the metal surface and its soft highlights", "the closing latch or switch"],
-  acoes: [
-    "the exact accessory standing alone on the dry marble counter, no hands, turning slowly to show its precise working edge",
-    "the exact accessory resting alone on the dry marble counter, no hands, showing its clean silhouette and finish",
-    "the exact accessory alone beside the lit mirror, no hands, highlighting its mechanism and ergonomic grip",
-    "the exact accessory standing alone on the dry marble counter, no hands, closing in on its metal finish"
-  ],
-  luzes: ["soft warm vanity-bulb light with gentle bloom", "bright airy morning daylight on the marble", "clean beauty light with soft wrap and subtle reflections"],
-  herois: ["the accessory centered on the dry marble counter, lit mirror softly blurred behind", "the accessory standing still in a heroic three-quarter angle on the marble"]
-};
 
-const ALIAS_NICHOS_CINEMA = {
-  relogios: "relogios", watch: "relogios", smartwatch: "relogios",
-  perfumaria: "perfumaria", perfumes: "perfumaria", perfume: "perfumaria",
-  beleza: "beleza", beleza_seco: "beleza_seco", cosmeticos: "beleza", beauty: "beleza",
-  suplementos: "suplementos", supplement: "suplementos",
-  oculos: "oculos", eyewear: "oculos", sunglasses: "oculos",
-  calcados: "calcados", footwear: "calcados",
-  brinquedos: "brinquedos", toys: "brinquedos",
-  pet: "pet",
-  automotivo: "automotivo", home_auto_car: "automotivo",
-  bolsas_joias: "bolsas_joias", joias: "bolsas_joias", jewelry: "bolsas_joias", bag_wallet: "bolsas_joias",
-  casa: "casa", home_auto: "casa", ferramentas: "automotivo", tools: "automotivo",
-  tech: "tech", eletronicos: "tech", audio: "tech", vr: "tech",
-  moda: "moda", fashion: "moda", moda_feminina: "moda", women_fashion: "moda",
-  acessorios: "universal", universal: "universal"
-};
 
-const PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
-const REGEX_NICHOS_CINEMA = [
-  ["relogios", /\b(relogios?|smartwatch|cronografo|watch(es)?)\b/],
-  ["perfumaria", /\b(perfumes?|parfum|eau de|colonia|fragrancias?|body splash)\b/],
-  ["oculos", /\b(oculos|sunglasses|eyewear|armacao)\b/],
-  ["calcados", /\b(tenis|sapatos?|botas?|sandalias?|chinelos?|calcados?|sneakers?)\b/],
-  ["suplementos", /\b(whey|creatina|suplementos?|pre.?treino|bcaa|colageno|termogenico|proteina|vitaminas?)\b/],
-  ["beleza", /\b(serum|creme|hidratante|protetor|batom|maquiagem|shampoo|skincare|sabonete|gloss)\b/],
-  ["brinquedos", /\b(brinquedos?|boneca|boneco|lego|pelucia|infantil)\b/],
-  ["pet", /\b(pet|cachorro|gato|coleira|racao|arranhador)\b/],
-  ["automotivo", /\b(automotiv\w*|veicular|carro|moto|volante|painel|ferramentas?|parafusadeira|furadeira|martelo|chave\s+(de\s+fenda|inglesa|philips|combinada)|trena|serra|compressor|calibrador|multimetro)\b/],
-  ["bolsas_joias", /\b(bolsas?|mochila|carteira|colar|corrente|pulseira|anel|brincos?|joias?|semijoias?)\b/],
-  ["tech", /\b(fones?|earbuds?|headset|bluetooth|caixa de som|mouse|teclado|carregador|power ?bank|celular|camera|microfone|drone|gamer|vr|eletronicos?)\b/],
-  ["moda", /\b(camiseta|camisa|blusa|vestido|saia|calca|jaqueta|moletom|legging|conjunto|roupas?)\b/],
-  ["casa", /\b(cozinha|processador|triturador|panelas?|air.?fryer|organizador|aspirador|mop|garrafa|pote|luminaria)\b/]
-];
 
-function resolverNichoCinema(hint = "", textoProduto = "") {
-  const h = normalizarTexto(String(hint || "")).replace(/[\s-]+/g, "_");
-  // higiene, manicure, barba, cabelo, pele e cuidados pessoais → SEMPRE Beleza (nunca cozinha/casa)
-  const tNorm = normalizarTexto(textoProduto);
-  // v95: PRIORIDADE MAXIMA — qualquer produto solido/mecanico de cuidado pessoal vai para Utensilios & Cuidados Solidos (nunca Beleza & Skincare)
-  if (tNorm && SOLID_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !SOLID_CARE_LIQUID_ONLY_RX.test(tNorm) && !['perfumaria', 'perfumes', 'suplementos'].includes(h)) return "beleza_seco";
-  // cosméticos líquidos/skincare (sérum com vitamina C, creme, hidratante) nunca viram "suplementos"
-  if (tNorm && /\b(serum|skincare|facial|creme|hidratante)\b/.test(tNorm) && !isSolidCareText(tNorm) && !["perfumaria", "perfumes"].includes(h)) return "beleza";
-  // acessórios SÓLIDOS (cortador de unhas, barbeador, escova...) → sub-cenário seco, sem água nem frasco de creme
-  if (tNorm && isSolidCareText(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return "beleza_seco";
-  if (tNorm && PERSONAL_CARE_RX.test(tNorm) && !/\b(pet|cachorro|gato|cao)\b/.test(tNorm) && !["perfumaria", "perfumes", "suplementos"].includes(h)) return LIQUID_CARE_RX.test(tNorm) ? "beleza" : "beleza_seco"; // v95: so liquido/cosmetico vira Beleza & Skincare
-  // ferramentas → Automotivo/Garagem (mesmo que a interface mande "casa")
-  if (h === "casa" && /\b(ferramentas?|parafusadeira|furadeira|martelo|chave\s+(de\s+fenda|inglesa|philips|combinada)|trena|serra|compressor|calibrador|multimetro)\b/.test(tNorm)) return "automotivo";
-  if (h && ALIAS_NICHOS_CINEMA[h]) {
-    const k = ALIAS_NICHOS_CINEMA[h];
-    if (k !== "universal") return k;
-  }
-  const t = normalizarTexto(textoProduto);
-  if (t) {
-    for (const [k, rx] of REGEX_NICHOS_CINEMA) if (rx.test(t)) return k;
-  }
-  return h && ALIAS_NICHOS_CINEMA[h] ? ALIAS_NICHOS_CINEMA[h] : "universal";
-}
 
-function descricaoPadraoNicho(hint = "", textoProduto = "") {
-  const k = resolverNichoCinema(hint, textoProduto);
-  const n = MATRIZ_CINEMA_NICHOS[k] || MATRIZ_CINEMA_NICHOS.universal;
-  return { nicho: k, nichoNome: n.nome, visual_description: n.visualPadrao, macro_detail: n.macroPadrao };
-}
+
+
+
+
+
+
 
 
 
@@ -716,8 +203,7 @@ const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
 const DEFAULT_CLIP_MODEL = VIDEO_ENGINE_CHAINS[VIDEO_ENGINE][0];
 
 // Trava universal de fidelidade + limpeza de marca para imagens/ângulos
-const IMAGE_FIDELITY_CLEAN_LOCK =
-  "Preserve 100% of the real product's geometry, colors, proportions, dial layout, screws, buttons, ports, seams and hardware exactly as in the reference images; erase ONLY trademark logos and brand names — clean unbranded surfaces, zero gibberish text, zero distorted letters.";
+
 
 // Wan 2.2 A14B: 81 frames @ 16 fps = 5,0s por clipe (custo fixo e previsível)
 
@@ -728,94 +214,41 @@ const WAN22_RESOLUTION_DEFAULT = "480p"; // override: env WAN22_RESOLUTION (480p
 // ============================================================================
 // TRAVAS DE FIDELIDADE (geometria do produto idêntica em TODOS os cortes)
 // ============================================================================
-const NO_MIRROR_CLAUSE =
-  "NEVER horizontally flip or mirror the product; keep all asymmetric components (knobs, dials, buttons, pins, blades, crowns) on their exact original physical side as shown in the reference image.";
 
 
 
-const PRODUCT_GEOMETRY_LOCK =
-  `Exact same product geometry, case shape, bezel, dial layout and strap as the reference image — zero redesign, zero model substitution. ${NO_MIRROR_CLAUSE}`;
 
-const WATCH_GEOMETRY_DETAIL_LOCK =
-  "The watch keeps its exact case outline (an octagonal case stays octagonal, a round case stays round), the same bezel and bezel screws, the same number and position of chronograph subdials, the same hands, indices, crown, pushers and bracelet links as the reference.";
 
-const WATCH_DEBRAND_CLAUSE =
-  "Dial, bezel, case and strap surfaces are clean and unbranded: no brand names, no logos, no wordmarks or lettering anywhere on the watch — keep only indices, hands and subdial markings.";
+
+
+
+
 
 // Kit 6 Ângulos (nano-banana-2.1/edit): remove SOMENTE texto/logotipo de marca; geometria, cores e texturas idênticas
 // Unidade única & cor única: nunca misturar variações de cor nem unidades duplicadas no mesmo ângulo
-const SINGLE_UNIT_CLAUSE =
-  "If the reference shows multiple units or several color variations side by side (for example a kit in black, pink and white), render ONLY ONE single unit: the darkest, sharpest and most prominent color variant (for example the black one), centered alone in the frame. Remove every duplicate unit and every other color variant; never blend colors and never show two units. Never render any box, outer packaging, blister, cardboard sleeve or price tag: show only the bare product.";
 
-const ANGLE_BRAND_REMOVAL_CLAUSE =
-  "Remove only the brand name text and logo from the product surface, dial or label; keep 100% of the geometry, colors and textures identical to the reference, with every other detail untouched.";
+
+
 
 // Direção do perfil nos ângulos do Kit (o Ângulo 3 saía virado para a direita como o Ângulo 2)
-const ANGLE_LEFT_CLAUSE =
-  "Object facing LEFT: the product points toward the LEFT edge of the image, its left side flank in the foreground facing the camera, the opposite side from the right profile, 3/4 left profile view. Never facing right.";
-const ANGLE_RIGHT_CLAUSE =
-  "Object facing RIGHT: the product points toward the RIGHT edge of the image, its right side flank facing the camera, 3/4 right profile view. Never facing left.";
 
-const PRODUCT_DEBRAND_CLAUSE =
-  "Clean unbranded surface, dial and label: all brand names, logos, wordmarks and trademark lettering are removed from the product surface; keep the exact same shape, colors, materials and label layout as clean unbranded areas, zero brand logo text.";
+
+
+
 
 // ============================================================================
 // CENÁRIO ÉPICO POR NICHO (composição dos vídeos campeões, já na cena-base)
 // ============================================================================
-const EPIC_NICHE_SETS = {
-  watch: {
-    dry: "standing on a dark volcanic rock pedestal topped with a brushed carbon-fiber plate, dramatic volumetric studio light beams cutting through thin haze from above, deep charcoal background with warm amber bokeh, low-key cinematic lighting with a crisp rim light tracing the case edges",
-    wet: "fine water droplets beaded on the dark rock surface",
-  },
-  supplement: {
-    dry: "standing on a dark basalt rock pedestal, a subtle cloud of fine powder particles suspended in the air behind the product, hard volumetric light beams through thin haze, deep black background with cool teal rim light and warm amber accents",
-    wet: "cold water droplets and a light condensation sheen on the rock",
-  },
-  beauty: {
-    dry: "standing on a polished black marble pedestal, soft volumetric light beams through light mist, warm champagne bokeh background, elegant soft rim light",
-    wet: "a shallow still water surface around the pedestal with fine droplets and gentle ripples",
-  },
-  tech: {
-    dry: "standing on a matte carbon-fiber pedestal with a thin glowing edge light, subtle drifting haze, sharp cyan and warm amber light beams, dark gradient tech background with soft bokeh",
-    wet: "",
-  },
-  solidcare: {
-    dry: "resting on a dry polished light marble bathroom counter beside a softly blurred illuminated mirror, soft warm vanity-bulb light, clean bright elegant look",
-    wet: "",
-  },
-  default: {
-    dry: "standing on a dark rock pedestal, dramatic volumetric studio light beams through thin haze, deep dark background with warm bokeh, crisp rim light",
-    wet: "fine water droplets on the pedestal surface",
-  },
-};
 
-const EPIC_SET_SAFETY =
-  "all effects stay behind and around the product, never covering it; the product is the sharpest and best-lit element in frame";
 
-function buildEpicNicheSet(nicheKey, dryOnly) {
-  const s = EPIC_NICHE_SETS[nicheKey] || EPIC_NICHE_SETS.default;
-  return [s.dry, !dryOnly && s.wet ? s.wet : "", EPIC_SET_SAFETY].filter(Boolean).join(", ");
-}
 
-function nicheKeyFromCtx(ctx) {
-  if (ctx.isWatch) return "watch";
-  if (ctx.isSupplement) return "supplement";
-  if (ctx.isSolidCare) return "solidcare";
-  if (ctx.isBeauty) return "beauty";
-  if (ctx.isTech) return "tech";
-  return "default";
-}
+
+
+
+
 
 // Troca "fundo liso/branco" do prompt do front pelo cenário cinematográfico
-function neutralizePlainBackground(text) {
-  return String(text || "")
-    .replace(
-      /\b(?:on\s+an?\s+|against\s+an?\s+|with\s+an?\s+)?(?:plain|clean|seamless|solid|pure|simple|blank|empty)\s+(?:white\s+|grey\s+|gray\s+|neutral\s+|light\s+|beige\s+)?(?:studio\s+)?(?:background|backdrop|sweep)\b/gi,
-      "within a cinematic environment"
-    )
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
+
 
 // ============================================================================
 // SANITIZADOR DE MARCAS REGISTRADAS (anti-punição TikTok Shop)
@@ -1114,119 +547,19 @@ function isContentFlagged(errLike) {
 }
 
 // Cena de uso real elegante por nicho (sem pessoas descritas, sem anatomia)
-const SAFE_USE_SCENES = {
-  relogios: [
-    "Luxury wristwatch worn cleanly on a wrist cuff next to a dark leather sleeve, warm cinematic studio lighting, macro product photography",
-    "the exact watch worn on a crisp shirt cuff resting on a dark walnut desk beside a leather notebook, warm evening light, macro product photography",
-  ],
-  perfumaria: [
-    "the exact perfume bottle held elegantly by a hand in a cream knit sleeve above a marble vanity, a fine glowing mist in the backlight, luxury fragrance commercial photography",
-    "the exact perfume bottle on a brass tray on a marble vanity with its cap lifted, a fine glowing mist drifting in soft morning light, luxury fragrance commercial photography",
-  ],
-  beleza: [
-    "the exact beauty product standing closed on a white marble vanity, nothing spilled or smeared, soft morning daylight, premium skincare commercial photography",
-    "the exact beauty product standing alone, no hands, on a bright bathroom vanity, soft diffused daylight, premium beauty commercial photography",
-  ],
-  suplementos: [
-    "the exact supplement container on a gym bench beside a shaker bottle and a scoop of powder, punchy athletic lighting, sports nutrition commercial photography",
-    "a hand in an athletic sleeve holding a scoop of powder above the exact supplement container next to a shaker bottle, dramatic gym lighting, sports nutrition commercial photography",
-  ],
-  oculos: [
-    "the exact sunglasses unfolded on a sunlit café table beside a coffee cup on a bright city boulevard, crisp summer light, eyewear commercial photography",
-    "the exact sunglasses held by a hand in a light summer sleeve against a bright sunny street, golden warm sunlight, eyewear commercial photography",
-  ],
-  calcados: [
-    "the exact shoe on a sunlit park bench beside a running path with its laces neatly tied, crisp afternoon light, footwear commercial photography",
-    "the exact shoes stepping onto an urban concrete step in crisp afternoon sun, dynamic footwear commercial photography",
-  ],
-  brinquedos: [
-    "the exact toy in action on a light birch play table in a cheerful sunlit playroom with pastel toys blurred behind, toy commercial photography",
-    "the exact toy being played with on a soft pastel rug, colorful bokeh, bright daylight, toy commercial photography",
-  ],
-  pet: [
-    "the exact pet product in everyday use on a light wooden floor of a bright living room with a happy pet nearby, warm window light, pet product commercial photography",
-    "the exact pet product placed on a cozy cream cushion with a happy pet resting beside it, warm morning light, pet product commercial photography",
-  ],
-  automotivo: [
-    "the exact product installed in its real place inside a clean modern car interior, daylight through the windshield, automotive accessory commercial photography",
-    "the exact product in use on a modern car dashboard with the road softly blurred beyond the windshield, automotive commercial photography",
-  ],
-  bolsas_joias: [
-    "the exact piece displayed on a deep emerald velvet podium in an upscale boutique, warm golden spotlights and soft bokeh, luxury accessory commercial photography",
-    "the exact piece worn cleanly on an elegant silk sleeve cuff at a boutique counter, warm spotlights, luxury accessory commercial photography",
-  ],
-  casa: [
-    "the exact product in use on a bright quartz kitchen countertop with fresh ingredients and a wooden cutting board, warm morning sunlight, home product commercial photography",
-    "a hand in a rolled-up linen sleeve using the exact product on a sunlit kitchen counter, the finished result beside it, home product commercial photography",
-  ],
-  tech: [
-    "the exact device in use on a clean modern creator desk with a monitor glow softly blurred, crisp neutral key light with a subtle cool rim, tech commercial photography",
-    "a hand in a dark-grey sweatshirt sleeve operating the exact device on a matte desk mat, sleek tech commercial photography",
-  ],
-  moda: [
-    "the exact garment on a hanger on a light oak clothing rail in an airy sunlit boutique atelier, soft golden window light, fashion commercial photography",
-    "the exact garment folded neatly on a minimalist cream boutique table with its fabric texture visible, soft golden light, fashion commercial photography",
-  ],
-  universal: [
-    "the exact product in elegant everyday use in a bright clean modern interior, soft natural daylight, premium commercial product photography",
-    "the exact product held by a hand in a neutral sleeve in a bright real-life setting, soft natural daylight, premium commercial product photography",
-  ],
-};
 
-const SAFE_PRODUCT_SETS = {
-  relogios: "on a polished black marble slab, warm cinematic studio lighting with a crisp rim light, macro product photography",
-  perfumaria: "on a smoked-crystal block, warm amber backlight with a soft glow, luxury product photography",
-  beleza: "on a honed white marble vanity, soft morning daylight, premium product photography",
-  suplementos: "on a dark basalt pedestal, punchy studio lighting with a teal rim light, product photography",
-  oculos: "on a warm wooden ledge in crisp summer light, product photography",
-  calcados: "on a textured concrete step in crisp afternoon light, product photography",
-  brinquedos: "on a light birch play table in bright daylight, product photography",
-  pet: "on a light wooden floor in warm window light, product photography",
-  automotivo: "on a clean dark car console in daylight, product photography",
-  bolsas_joias: "on a deep emerald velvet podium with warm golden spotlights, luxury product photography",
-  casa: "on a bright quartz kitchen countertop in warm morning sunlight, product photography",
-  tech: "on a matte carbon-fiber pedestal with a thin glowing edge light, tech product photography",
-  moda: "on a minimalist cream boutique table in soft golden light, product photography",
-  universal: "on a clean stone pedestal, warm cinematic studio lighting, premium product photography",
-};
 
-function safeNicheKey(body, text = "") {
-  try {
-    const k = resolverNichoCinema(
-      body?.nicheKey || body?.productCategory || body?.categoriaForcada || body?.categoria || "",
-      `${body?.nomeProduto || ""} ${body?.productName || ""} ${text}`
-    );
-    // v95: o cliente ja classificou como solido (nicheSub) => nunca Beleza & Skincare, mesmo sem o nome no payload do clipe
-    if (k === "beleza" && String(body?.nicheSub || "").toLowerCase() === "solido") return "beleza_seco";
-    return k;
-  } catch (_) {
-    return "universal";
-  }
-}
 
-function safeProductName(body, fallback = "product") {
-  const raw = sanitizeTrademarks(body?.nomeProduto || body?.productName || "", "en").text;
-  const clean = toFalSafePrompt(cleanInlineText(raw, 60), 60).replace(/[.]+$/, "");
-  return clean || fallback;
-}
 
-const SAFE_FIDELITY_TAIL =
-  "The product is identical to the reference image in shape, colors, materials and proportions, with clean unbranded surfaces, zero gibberish text, zero distorted letters. Vertical 9:16, sharp focus, true-to-life colors.";
 
-function buildSafeUseScenePrompt(body, variant = 1) {
-  const k = safeNicheKey(body);
-  const pool = SAFE_USE_SCENES[k] || SAFE_USE_SCENES.universal;
-  const scene = pool[(Math.max(1, variant) - 1) % pool.length];
-  return toFalSafePrompt(`Ultra-realistic vertical 9:16 commercial photograph: ${scene}. ${SAFE_FIDELITY_TAIL}`);
-}
 
-function buildSafeProductImagePrompt(body) {
-  const k = safeNicheKey(body);
-  const set = SAFE_PRODUCT_SETS[k] || SAFE_PRODUCT_SETS.universal;
-  return toFalSafePrompt(
-    `Ultra-realistic vertical 9:16 commercial photograph of the exact ${safeProductName(body)} from the reference image standing alone and centered ${set}. Only the product appears in this shot. ${SAFE_FIDELITY_TAIL}`
-  );
-}
+
+
+
+
+
+
+
 
 
 
@@ -1346,29 +679,15 @@ async function fallbackMapSet(env, reqId, value) {
 
 
 // Foto-base de produto: produto MAIOR no quadro (~42%) para o rótulo sobreviver ao vídeo
-function buildProductSoloPrefix(set) {
-  return `SOLO PRODUCT HERO SHOT (VERTICAL 9:16): The single product from Reference Image 1, centered in the middle of the frame and occupying about 42% of the frame width, fully visible with comfortable space above its cap and on both sides, ${
-    set || "standing on a matte studio plinth inside a rich full-bleed commercial environment that fills all four corners with soft depth-of-field background"
-  }.`;
-}
 
-function buildTechSoloPrefix(set) {
-  return `SOLO HARDWARE HERO SHOT (VERTICAL 9:16): Only the single main assembled device from Reference Image 1, centered and occupying about 40% of the frame width, fully visible with clear margins, exact casing shape and colors, crisp specular highlights, ${
-    set || "on a clean dry matte studio plinth with a softly blurred studio background filling the whole frame"
-  }.`;
-}
 
-function buildWatchSoloPrefix(set) {
-  return `SOLO WATCH HERO SHOT (VERTICAL 9:16): The single watch from Reference Image 1, centered and occupying about 45% of the frame width, dial facing the camera at a slight three-quarter angle, fully visible with clear margins, ${
-    set || "displayed on a matte stand in a softly blurred premium studio environment"
-  }.`;
-}
 
-const PRODUCT_SCENE_CENTERPIECE_LOCK =
-  "FIDELITY LOCK: exact original shape, proportions, cap/lid color, single front label and typography identical to Reference Image 1; sharp focus on the product, soft even key light with a gentle rim light.";
 
-const PRODUCT_SCENE_CENTERPIECE_LOCK_DEBRAND =
-  "FIDELITY LOCK: exact original shape, proportions, cap/lid color and label layout identical to Reference Image 1, with every brand name, logo and wordmark removed as clean unbranded surfaces; sharp focus on the product, soft even key light with a gentle rim light.";
+
+
+
+
+
 
 const ACTION_CREDIT_COSTS = {
   get_options: 0,
@@ -1514,48 +833,10 @@ function expandPtBrUnitsForSpeech(rawText) {
 }
 
 // Remove siglas/letras literais (ex: R/L markings) de prompts de cena
-function sanitizeLiteralLetterMarkings(text) {
-  const src = String(text || "").trim();
-  if (!src) return "";
-  return src
-    .replace(/,?\s*(?:and\s+)?(?:interior\s+|internal\s+)?[RL]\s*\/\s*[RL](?:\s+(?:markings?|letters?|labels?|indicators?))?/gi, "")
-    .replace(/\bmatching\s+Scene\s+1(?:'s)?\s+exact\s+minimal\s+composition\s+with\b/gi, "with")
-    .replace(/\s+,/g, ",")
-    .replace(/,\s*,+/g, ",")
-    .replace(/,\s*(?=[.)—–-])/g, "")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
+
 
 // Foto-base de produto: remove acessórios soltos e normaliza a escala para ~42%
-function sanitizeProductScenePrompt(text, isSecondProductScene = false, isTechHardwareScene = false) {
-  let out = String(text || "").trim();
-  if (!out) return "";
 
-  const targetScaleStr = isTechHardwareScene ? "~40% frame width" : "~42% frame width";
-
-  out = out
-    .replace(
-      /(?:,\s*|\s+e\s+|\s+com\s+|\s+and\s+|\s+with\s+)(?:4\s+|quatro\s+|pares?\s+de\s+|extra\s+|spare\s+|loose\s+)?(?:borrachinhas?|ponteiras?(?:\s+de\s+silicone)?|ear\s*tips?|silicone\s+tips?|cabo(?:\s+de\s+carregamento|\s+usb(?:-c)?)?|usb(?:-c)?\s+cable|charging\s+cable|manual(?:\s+de\s+instrucoes)?|acessorios?\s+extras?|loose\s+accessories?)(?:\s+(?:extras?|avulsas?|soltas?|de\s+reposicao|usb(?:-c)?|de\s+carregamento))?/gi,
-      ""
-    )
-    .replace(/\s*Highlight\s+real\s+craftsmanship\s+detail:[^.]{1,180}\.?/gi, "")
-    .replace(/\s+showcasing\s+crisp\s+(?:(?!\b(?:positioned|resting|angled|photographed|suspended|floating|levitating|placed|in\s+a|inside|above|on\s+a)\b)[^.;]){2,140}/gi, "")
-    .replace(/~\d{2}%\s*(?:of\s+the\s+)?(?:frame\s*)?(?:scale|width)/gi, targetScaleStr);
-
-  if (isSecondProductScene && isTechHardwareScene) {
-    out = out.replace(
-      /\bthe\s+exact\s+(?:"[^"]{2,220}"|product\s+from\s+the\s+reference\s+photo)/i,
-      "ONLY the single main assembled device from Reference Image 1 "
-    );
-  }
-
-  return out
-    .replace(/\s+,/g, ",")
-    .replace(/,\s*,+/g, ",")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
 
 function normalizeSingleImage(item, fallbackMime = "image/jpeg") {
   if (!item) return "";
@@ -1862,14 +1143,7 @@ function stableSeed(str) {
   return (h % 2147483646) + 1;
 }
 
-function resolveClipSeed(body, userId) {
-  const explicit = Number(body?.seed);
-  if (Number.isFinite(explicit) && explicit >= 0) return Math.floor(explicit);
-  // Mesma seed em todos os cortes do mesmo vídeo = textura/iluminação consistentes na costura
-  const videoKey = body?.videoId || body?.projectId || body?.sessionId || body?.generationId || "";
-  const productKey = body?.nomeProduto || body?.productName || "";
-  return stableSeed(`${userId}|${videoKey}|${productKey}`);
-}
+
 
 // ============================================================================
 // COSTURA 10s/15s/20s/30s
@@ -1949,205 +1223,6 @@ function cleanInlineText(text, max = 120) {
 
 
 
-function detectClipContext(body, promptText) {
-  const role = String(body?.sceneRole || "").toLowerCase();
-  const cat = String(body?.productCategory || body?.categoriaForcada || body?.categoria || "").toLowerCase();
-  const txt = `${body?.nomeProduto || ""} ${body?.productName || ""} ${body?.motionPrompt || ""} ${promptText || ""}`;
-
-  const isWatch =
-    cat === "watch" ||
-    role === "person_watch_check" ||
-    /\b(watch|relogio|relógio|cronografo|cronógrafo|smartwatch)\b/i.test(txt);
-  const isWatchWear = role === "person_watch_check" || role === "person_reaction";
-  const isPersonAfter = !isWatchWear && role === "person_action_2";
-  const isPersonAction = !isWatchWear && !isPersonAfter && role.startsWith("person_action");
-  const isHuman = isWatchWear || isPersonAfter || isPersonAction;
-
-  const isSupplement =
-    !isWatch &&
-    (cat === "supplement" ||
-      /\b(whey|creatina|creatine|suplemento|supplement|pre.?treino|pre.?workout|glutamina|bcaa|termogenico|hipercalorico|albumina)\b/i.test(txt));
-  const isSolidCare = !isWatch && isSolidCareText(normalizarTexto(txt));
-  const isBeauty =
-    !isSupplement &&
-    !isSolidCare &&
-    (cat === "beauty" ||
-      cat === "perfume" ||
-      /\b(serum|sérum|creme|hidratante|protetor|skincare|beauty|perfume|parfum|fragrancia|fragrância|unhas?|manicure|pedicure|cut[ií]culas?|esmaltes?|barbeador|barba|depilador\w*|pin[cç]as?|sobrancelhas?|cabelos?|higiene pessoal|cuidados pessoais)\b/i.test(txt));
-  const isAudio =
-    !isWatch &&
-    !isBeauty &&
-    !isSupplement &&
-    (cat === "audio" ||
-      /\b(fone|fones|earbud|earbuds|earhook|earphone|earphones|airpod|airpods|headphone|headphones|tws)\b/i.test(txt));
-  const isTech =
-    !isWatch &&
-    !isBeauty &&
-    !isSupplement &&
-    (isAudio ||
-      cat === "tech" ||
-      cat === "vr" ||
-      /\b(mouse|teclado|carregador|powerbank|camera|câmera|microfone|caixa de som|speaker|gadget|eletronico|eletrônico|drone|console|headset|vr)\b/i.test(txt));
-  const isBottle =
-    !isWatch &&
-    !isTech &&
-    (isBeauty ||
-      isSupplement ||
-      /\b(vitamina|colageno|colágeno|pote|frasco|garrafa|bottle|jar|shampoo|lata|tubo|bisnaga)\b/i.test(txt));
-
-  return { role, cat, isWatch, isWatchWear, isPersonAfter, isPersonAction, isHuman, isSupplement, isBeauty, isSolidCare, isAudio, isTech, isBottle };
-}
-
-// ============================================================================
-// V53: ESCALA PROPORCIONAL DE CENAS (~2,5s por cena) — 10s=4 | 15s=6 | 20s=8 | 30s=12
-// Cena 1 revelação (frente + perfil direito) → Cena 2 perfil esquerdo → Cena 3 detalhe controlado
-// → intermediárias (ângulos 4/5/6 + benefícios, sem repetir) → Cena final de uso real + fechamento limpo.
-// ============================================================================
-
-
-
-
-// Detalhe de acabamento (cena 3) e uso humano real (cena final) por nicho
-const NICHE_SCENE_COPY = {
-  relogios: { detail: "the dial with its real subdials, bezel screws, crown and polished case finish", use: "the watch worn on a wrist cuff, the wrist turning gently to show the dial" },
-  perfumaria: { detail: "the faceted glass, the real spray valve and the cap finish", use: "a hand lifting the bottle and pressing the spray valve once" },
-  beleza: { detail: "the real pump or applicator, the cap and the product texture", use: "the exact product standing alone on the clean empty marble counter, nothing else in the frame, no hands, no cream, no drops" },
-  suplementos: { detail: "the screw cap, the seal and the container finish", use: "a hand scooping the powder beside a shaker bottle" },
-  oculos: { detail: "the metal hinge, the lens finish and the temple", use: "a hand unfolding the glasses and lifting them toward the camera" },
-  calcados: { detail: "the stitching, the laces and the textured sole", use: "the shoe stepping onto a clean surface at an easy pace" },
-  brinquedos: { detail: "the joints, moving parts and material texture", use: "a hand playing with the toy on a bright table" },
-  pet: { detail: "the material texture, the stitching and the fastener", use: "the product in everyday use with the pet resting nearby" },
-  automotivo: { detail: "the mounting fixture, the buttons and the finish", use: "a hand fitting the product in place inside a clean car interior" },
-  bolsas_joias: { detail: "the clasp, the hardware and the metal finish", use: "the piece worn on a silk sleeve cuff at a boutique counter" },
-  casa: { detail: "the blades or parts, the fittings and the activation button", use: "a hand using the product on a bright kitchen counter" },
-  tech: { detail: "the buttons, ports, grille and casing finish", use: "a hand operating the device on a clean desk" },
-  moda: { detail: "the fabric weave, the seams and the finishing", use: "the garment handled and smoothed by a hand on a boutique table" },
-  universal: { detail: "the finish, the material texture and the real components", use: "a hand using the product in a bright, real-life setting" },
-};
-
-// Cenas intermediárias — todas distintas entre si (usadas em 15s, 20s e 30s)
-// Segundo bloco de detalhe (durações maiores) — componente diferente do primeiro
-const NICHE_DETAIL2 = {
-  relogios: "the bracelet links, clasp and the crown with its pushers",
-  perfumaria: "the label area, the collar and the liquid color through the glass",
-  beleza: "the lid, the label layout and the finish of the container",
-  suplementos: "the label layout, the container texture and the scoop",
-  oculos: "the lens surface, the bridge and the frame texture",
-  calcados: "the upper material, the heel and the sole pattern",
-  brinquedos: "the colors, the edges and the assembly details",
-  pet: "the fastener, the seams and the padding",
-  automotivo: "the connectors, the grip surface and the build quality",
-  bolsas_joias: "the stitching, the surface texture and the engraving-free finish",
-  casa: "the handle, the base and the build quality",
-  tech: "the surface finish, the edges and the indicator details",
-  moda: "the stitching, the collar or cuff and the texture",
-  universal: "the edges, the surface texture and the build quality",
-};
-
-// Sub-cenário seco (acessórios sólidos de higiene/manicure/barba/cabelo): sem água, piscina nem frasco de creme
-SAFE_USE_SCENES.beleza_seco = [
-  "the exact accessory standing alone, no hands, on a dry light-marble bathroom counter beside a softly blurred lit mirror, soft diffused daylight, premium beauty commercial photography",
-  "the exact accessory resting on a dry honed marble vanity with warm bulb light and a folded white towel beside it, premium beauty commercial photography",
-];
-SAFE_PRODUCT_SETS.beleza_seco = "on a dry honed light marble bathroom counter beside a softly blurred lit mirror, soft morning daylight, premium product photography";
-NICHE_SCENE_COPY.beleza_seco = { detail: "the sharp working edge, the hinge and the metal finish", use: "the exact accessory standing alone on the dry light-marble bathroom counter beside a softly blurred lit mirror, nothing else in the frame, no hands, nothing liquid, no cream jar and no bottle" };
-NICHE_DETAIL2.beleza_seco = "the handle grip, the closing latch and the surface finish";
-
-
-
-
-
-// Cenário UNIFICADO: todas as cenas no MESMO cômodo/bancada/luz/paleta; só mudam ângulo e movimento de câmera
-
-
-
-
-
-const MACRO_PUSH =
-  "Controlled 100mm macro zoom-in push with the product in subtle continuous motion, smooth progressive zoom from 1.0x to 1.55x, filling 75-85% of the frame with sharp focus on texture, craftsmanship, materials and key components, without cutting off the main silhouette of the product";
-
-// Cenas de movimento: produto em movimento contínuo + zoom progressivo simultâneo (1.0x → 1.35x)
-
-
-
-
-// Ângulo do Kit usado por cada cena intermediária (mesma ordem de sceneMiddlePool)
-
-
-function sceneMiddlePool(copy, nicheKey) {
-  return [
-    "Camera tilts down to a 60-degree top-down view of the product (top-down kit angle), steady and sharp, the whole product in frame.",
-    "Camera rises from a low angle looking up at the product (low-to-high kit angle), heroic medium shot, the whole product in frame.",
-    "Smooth 180-degree orbit to the rear of the product (rear kit angle), showing its back side and construction, the whole product in frame.",
-    `${MACRO_PUSH}, highlighting a practical benefit: ${copy.detail}.`,
-    `${MACRO_PUSH}, on a different component than before: ${NICHE_DETAIL2[nicheKey] || NICHE_DETAIL2.universal}.`,
-    "Gentle arc from the right profile back to the front, the product keeping its exact geometry throughout.",
-    "Slow pull-back revealing the product on its set with the silhouette fully visible and sharp.",
-    "Steady low three-quarter view with a soft light moving across the surface, the whole product in frame.",
-  ];
-}
-
-// Coreografia UNIVERSAL cíclica (10s/4, 15s/6, 20s/8, 30s/12 cenas): Direita rotacional → Esquerda rotacional → Baixo p/ Cima → Cima p/ Baixo
-
-
-
-
-
-
-
-
-// "Image N is the <ângulo>" — a ordem vem do frontend (kitAngleKeys alinhado a kitAngleUrls / reference_image_urls)
-
-
-
-
-
-
-
-
-
-
-
-// v95: sanitizador final — remove qualquer frase que cite maos/pessoas/frascos/liquidos (exceto negacoes) em produtos solidos
-const SOLID_PRODUCT_RX = new RegExp(SOLID_CARE_RX.source + "|" + /\b(utensilios?|abridor(es)?|descascador(es)?|organizador(es)?|prendedor(es)?|lanterna|chave|ferramentas?|suporte|fones?|relogios?|smartwatch|oculos|joias?|bijuteria|semijoias?|acessorios?\s+automotivos?)\b/.source);
-const SOLID_BAD_TERMS_RX = /\b(hands?|fingers?|fingertips?|palms?|wrists?|arms?|forearms?|person|people|human|holding|holds|held|bottles?|pumps?|dispensers?|cream|serum|liquids?|jars?|sinks?)\b/i;
-const SOLID_NEGATION_RX = /\b(no|zero|never|strictly|without|nothing|not|absolutely|forbidden)\b/i;
-const SOLID_TAIL = "100% SOLO PRODUCT STANDING ALONE ON CLEAN EMPTY SURFACE, ZERO HANDS, ZERO PEOPLE, ZERO BOTTLES, ZERO LIQUIDS, EXACTLY 1 SINGLE UNIT";
-function isSolidProductBody(body, nicheKey = "") {
-  if (nicheKey === "beleza_seco" || String(body?.nicheSub || "").toLowerCase() === "solido") return true;
-  const t = normalizarTexto(`${body?.nomeProduto || ""} ${body?.productName || ""} ${body?.detalhesProduto || ""} ${body?.visualDescription || ""}`);
-  return Boolean(t) && SOLID_PRODUCT_RX.test(t) && !SOLID_CARE_LIQUID_ONLY_RX.test(t);
-}
-function sanitizeSolidProductPrompt(prompt, isSolidProduct) {
-  const src = String(prompt || "");
-  if (!isSolidProduct) return src;
-  const sentences = src.split(/(?<=[.!?])\s+/);
-  const kept = sentences.filter((sn) => !SOLID_BAD_TERMS_RX.test(sn) || SOLID_NEGATION_RX.test(sn));
-  return kept.join(" ").replace(/\s{2,}/g, " ").trim();
-}
-const STRICT_SINGLE_ITEM_RULE =
-  "STRICT SINGLE-ITEM RULE: Exactly ONE (1) single product unit in the entire frame. The background countertop/surface behind and around the product MUST be 100% empty and clean — strictly ZERO duplicate products lying down, ZERO extra items, ZERO reflections/copies, ZERO boxes.";
-
-
-
-
-
-
-// Payload oficial Wan 2.2 A14B (qualidade máxima: acceleration "none", sem expansão de prompt)
-
-
-// ---------------------------------------------------------------------------
-// v48: payloads dos motores primário/secundário
-// ---------------------------------------------------------------------------
-
-
-
-
-// V53: reference-to-video (US$ 0,05/s) — recebe as URLs limpas do produto + Kit 6 Ângulos, sem foto intermediária
-// Campo oficial (fal.ai): reference_image_urls (lista). Nunca enviado vazio.
-
-
-// Coleta as URLs do Kit de 6 Ângulos PNG + imagem da cena (máx. 9 referências)
 
 
 // ============================================================================
@@ -2165,62 +1240,59 @@ function buildVeoPayload({ prompt, imageUrl, audio, seed }) {
   };
 }
 
-const VEO_BLOCK2_DYNAMICS =
-  "fast-paced commercial editing with rapid dry cuts, sharp whip zooms and punch zooms onto product details, crisp visual transitions,";
-const VEO_BLOCK6_NEGATIVE =
-  "natural hand anatomy with five natural fingers per hand, sharp product consistency across every cut, no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos.";
 
-function veoCleanEn(v, max) {
-  const t = sanitizeTrademarks(String(v || ""), "en").text;
-  return cutAtBoundary(cleanInlineText(t, max + 40), max).replace(/[<>{}"]/g, "").trim();
-}
+
+
+
 
 // Monta os 6 blocos em inglês. `d` = campos do Diretor (ou fallback determinístico). Só a tomada muda entre os clipes.
 // V102: correções de prompt por pilar reprovado na auditoria (regeração automática; só chaves da whitelist chegam ao prompt)
 const VEO_PILLAR_FIXES = {
   watermark_free: "Absolutely clean frame: keep all four corners and edges completely empty, with no watermark, logo, text, caption or UI element anywhere.",
-  product_fidelity: "Keep the product exactly identical to the reference image in every frame: same shape, proportions, colors and materials, a single unit only, nothing deformed, duplicated or morphing.",
+  product_fidelity: "Keep the bench completely empty (no bottles, nail polish, props or extra objects) and the product exactly identical to the reference image in every frame: same shape, proportions, colors and materials, a single unit only, nothing deformed, duplicated or morphing.",
   physics_ok: "Strict real-world gravity: the product rests flat on its widest stable base on the surface or is gripped firmly by the hand, never floating, levitating, balanced on a thin tip or drifting.",
   five_fingers: "Anatomically perfect hands: exactly five natural fingers on each visible hand, correct thumb position, no merged, missing or extra fingers.",
   dynamic_pace: "Strong dynamic rhythm: a clear rapid cut or punch zoom every 1 to 2 seconds with visibly different framing and zoom level in each beat, never a static shot.",
 };
 const VEO_AUDIT_MIN_SCORE = 9.8;
 
+const PIPELINE_VERSION = "v106_kill_legacy_pipeline";
+
+// Passo B: keyframe de bancada limpa (flux-pro/kontext) — produto inteiro, deitado, plano médio, ZERO objetos extras
+const KEYFRAME_VIEWS = [
+  "eye-level front three-quarter view",
+  "slightly higher three-quarter view from the left",
+  "slightly lower three-quarter view from the right",
+  "gentle high three-quarter view",
+];
+function buildCleanBenchKeyframePrompt(shotIdx = 0) {
+  const view = KEYFRAME_VIEWS[Math.abs(Math.floor(shotIdx)) % KEYFRAME_VIEWS.length];
+  return (
+    "Place this exact single product, completely unchanged (same shape, single color, proportions and every part), lying naturally on its side on a clean empty minimalist bench of light marble or matte grey stone, plain softly blurred neutral background. " +
+    `Medium shot, ${view}: the ENTIRE product is fully visible with generous empty space around it, never cropped, no close-up, no macro, no zoom into details. ` +
+    "Soft natural light, vertical 9:16 commercial photograph. ABSOLUTELY nothing else in the scene: no bottles, no nail polish, no jars, no props, no stands or holders, no plants, no hands, no people, no logos, no brand names, no text, no letters, no numbers, no labels, no watermarks, no price tags. Exactly 1 single unit, identical color to the reference image."
+  );
+}
+
+// Passo D: o vídeo é MOVIMENTO PURO DE CÂMERA sobre o keyframe — o produto nunca muda
+const VEO_CAMERA_MOVES = [
+  "slow smooth camera push-in",
+  "gentle lateral slide to the right",
+  "gentle lateral slide to the left",
+  "subtle slow orbit of a few degrees around the product",
+  "slow smooth pull-back reveal",
+];
 function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) {
   const fixText = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => VEO_PILLAR_FIXES[k]).join(" ");
-  const niche = CENARIOS_NICHO[detectarCategoriaProduto(d.nicheText || d.identity || "", "")] || CENARIOS_NICHO.universal;
-  const audience = veoCleanEn(d.audience, 80) || niche.publico;
-  const identity = veoCleanEn(d.identity, 420) || "the exact product shown in the reference photo, same colors, textures, proportions and finish";
-  const hand = veoCleanEn(d.hand, 40) || "hand";
-  const vr = d.variation || {};
-  const surface = veoCleanEn(d.surface, 90) || vr.cenario || niche.cenarios[0];
-  const precision = d.precision === true;
-  const details =
-    (Array.isArray(d.details) ? d.details : String(d.details || "").split(/[;|]/))
-      .map((x) => veoCleanEn(x, 70))
-      .filter(Boolean)
-      .slice(0, 5)
-      .join(", ") || niche.detalhes.join(", ");
-  const n = Math.max(1, shotTotal | 0);
-  const i = Math.min(Math.max(0, shotIdx | 0), n - 1);
-  const shot =
-    n === 1
-      ? "Single continuous take: presentation in hand and on the table with punch zooms, macro detail beats, ending on a clean hero frame"
-      : i === 0
-        ? "Shot 1: presentation of the product on the table and in hand with punch zooms"
-        : i === n - 1
-          ? "Final shot: macro close-ups of the real details, ending on a clean hero frame"
-          : `Shot ${i + 1}: slow orbit and macro detail beats around the product, same set and lighting as the other shots`;
-  const blocks = [
-    `Ultra-dynamic vertical 9:16 product showcase commercial for TikTok Shop aimed at ${audience},`,
-    VEO_BLOCK2_DYNAMICS,
-    `${identity} (exactly one single unit, faithful to the reference image), completely unbranded with zero logos on the product or any secondary object,`,
-    `held firmly in a realistic human ${hand} showing natural grip and five natural fingers, OR resting flat on its side / stable wide base on a ${surface} — strictly never balanced upright on narrow tips and never floating,`,
-    `showcasing 4-5 real macro structural details (${details}), metallic/matte textures and ergonomics through dynamic camera angles — strictly NO complex mechanical actions like cutting nails, pouring liquids, or assembling small parts, ${shot}${vr.angulo ? `, ${vr.angulo}, ${vr.movimento}` : ""}${vr.luz ? `, ${vr.luz}` : ""}${precision ? `, ${CLAUSULA_PRECISAO}` : ""}, same locked set and lighting in every shot,`,
-    ...(fixText ? [fixText] : []),
-    VEO_BLOCK6_NEGATIVE,
-  ];
-  return blocks.join(" ").replace(/\s{2,}/g, " ").slice(0, 2400);
+  const seedBump = d && d.variation && d.variation.movimento ? String(d.variation.movimento).length : 0;
+  const move = VEO_CAMERA_MOVES[(Math.max(0, shotIdx | 0) + seedBump) % VEO_CAMERA_MOVES.length];
+  return [
+    "Vertical 9:16 commercial. Medium shot: the entire product stays fully visible in frame at all times, resting still on its side on an empty minimalist marble bench, exactly as in the reference image.",
+    `Camera motion only: ${move}. Everything else is frozen: the product, its parts, the bench, the background and the lighting never change.`,
+    "The product is never altered, never rotates or spins, no internal part moves, no object, text, number or logo is added; no close-up and no zoom into discs, numbers or blades.",
+    "no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no extra objects, no bottles, no hands.",
+    fixText,
+  ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").slice(0, 1800);
 }
 
 const HASHTAG_SPAM_RX = /^(fyp|foryou|foryoupage|viral|viralvideo|parati|followforfollow|f4f|l4l|like4like|trending|explore|comprar|barato|gratis|promocao|ultimaunidade|urgente)$/;
@@ -2301,7 +1373,7 @@ async function auditVideoPillars(body, falKey) {
     ref ? "Image 1 is the REFERENCE product photo. The following images are frames from the generated product video." : "The images are frames from a generated product video.",
     "Audit the video frames and answer ONLY with JSON:",
     'Score each pillar from 0 to 10 (10 = flawless, be strict; any visible defect must be below 9):',
-    '{"watermark_free":0-10 (TikTok Shop shielding: no watermark, third-party logo or brand, price, discount, seal, subtitle or synthetic text anywhere, especially the 4 corners),"product_fidelity":0-10 (same product, color and shape as the reference, nothing deformed or duplicated),"physics_ok":0-10 (product rests on a stable base or is held steadily, never floating or balanced on a narrow tip; no simulated cutting/fitting that deforms the object),"five_fingers":0-10 (every visible hand has exactly five natural fingers; 10 if no hand visible),"dynamic_pace":0-10 (frames show different compositions/zoom levels, not a static shot),"issues":["short Portuguese notes, max 3"]}',
+    '{"watermark_free":0-10 (TikTok Shop shielding: no watermark, logo, brand, price, seal, subtitle, invented text or invented numbers anywhere, especially the 4 corners and on the product itself),"product_fidelity":0-10 (EXACTLY 1 product, same color and shape as the reference, nothing deformed; no bottles, nail polish, props or any other object in the frame or background),"physics_ok":0-10 (product rests on a stable base or is held steadily, never floating or balanced on a narrow tip; no simulated cutting/fitting that deforms the object),"five_fingers":0-10 (every visible hand has exactly five natural fingers; 10 if no hand visible),"dynamic_pace":0-10 (frames show different compositions/zoom levels, not a static shot),"issues":["short Portuguese notes, max 3"]}',
   ].join("\n");
   const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, image_urls: [...(ref ? [ref] : []), ...frames], prompt, temperature: 0, max_tokens: 300 }, 40000);
   const txt = r.ok ? extractTextOutput(r.data) : "";
@@ -2480,7 +1552,7 @@ async function generateNarrationScript(body, falKey) {
   const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.duration || 10) || 10));
   const targetChars = Math.min(900, Math.max(120, Number(body.targetChars) || (sec <= 12 ? 205 : sec <= 17 ? 308 : sec <= 24 ? 410 : 615)));
   const platform = String(body.platform || "tiktok").toLowerCase();
-  const nicho = resolverNichoCinema(body.nicheKey || body.nicheId || body.productCategory || "", `${nome} ${visual}`);
+  const nicho = detectarCategoriaProduto(`${nome} ${visual}`, "");
   const copy = sortearAnguloCopy(Array.isArray(body.usedCopyAngles) ? body.usedCopyAngles.slice(-4) : []);
   const vari = variacaoPorSemente(String(body.variationSeed || body.variationNonce || crypto.randomUUID()), 0, "universal");
   const anteriores = (Array.isArray(body.previousScripts) ? body.previousScripts : [])
@@ -2505,7 +1577,7 @@ async function generateNarrationScript(body, falKey) {
     restricoes.length ? `Restrições reais — NUNCA prometa o contrário: ${restricoes.join("; ")}.` : "",
     `Nicho: ${nicho}. Ângulo de copy obrigatório: ${copy.nome} — ${copy.instrucao}.`,
     `Estilo de abertura (gancho): ${vari.gancho}. Estilo do CTA: ${vari.cta}. Nunca cite preço.`,
-    nicho === "beleza_seco" ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
+    ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
     `Estrutura: gancho forte na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova/desejo → CTA final que ${ctaPlat}.`,
     `Tamanho: entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres.`,
     "Regras: NUNCA cite marcas registradas nem nomes de modelos famosos; não invente preço, desconto, frete ou números de estoque; PROIBIDO escassez falsa (enquanto ainda tem estoque, últimas unidades, antes que acabe, estoque limitado); NUNCA afirme característica que não esteja na ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo de texto corrido pronto para locução.",
@@ -3706,9 +2778,7 @@ function resolveAllowedSceneModel(body, hasInputImage) {
 // TRAVA: qualquer modelo pedido (veo, kling, sora, seedance, ltx, wan 2.1...) → Wan 2.2 A14B
 
 
-function categoriaForcadaRaw(body) {
-  return String(body?.categoriaForcada ?? body?.categoria ?? "");
-}
+
 
 function extractProductSelectionParams(body, fallbackDuration = 6) {
   const nomeProduto = sanitizeTrademarks(
@@ -3747,10 +2817,11 @@ function extractProductSelectionParams(body, fallbackDuration = 6) {
   const duracaoSegundos = Number(body?.duracaoSegundos ?? body?.duration ?? fallbackDuration) || fallbackDuration;
 
   // v48: padrões específicos do nicho real (nunca "rótulo frontal" para relógio/eletrônico)
-  const nichoPadrao = descricaoPadraoNicho(
-    body?.nicheKey || body?.productCategory || categoriaForcadaRaw(body),
-    `${nomeProduto} ${detalhesProduto}`
-  );
+  const nichoPadrao = {
+    nicho: detectarCategoriaProduto(`${nomeProduto} ${detalhesProduto}`, ""),
+    visual_description: "exact physical geometry, colors and finish identical to the clean reference photo",
+    macro_detail: "the real surface finish, edges and proportions",
+  };
   const macroInvalido =
     /r[oó]tulo/i.test(detalheMacro) && ["relogios", "tech", "oculos", "calcados", "bolsas_joias", "moda"].includes(nichoPadrao.nicho);
 
@@ -4383,161 +3454,31 @@ export async function onRequestPost(context) {
 
     if (action === "submit_scene" || action === "generate_angle") {
       usedEndpoint = action === "generate_angle" ? DEFAULT_SCENE_MODEL_EDIT : resolvedSceneModel;
-      // TRAVA OBRIGATÓRIA 9:16 EM TODAS AS IMAGENS E ÂNGULOS 3D
-      const outFmt = action === "generate_angle" ? "png" : "jpeg";
-
-      const rawSceneRole = String(body.sceneRole || "").toLowerCase();
-      const rawSceneCat = String(body.productCategory || body.categoriaForcada || body.categoria || "").toLowerCase();
-
-      // Blindagem de marcas: detecta no texto bruto, depois limpa o prompt
-      const rawBrandSource = `${body.nomeProduto || ""} ${body.productName || ""} ${body.detalhesProduto || ""} ${body.productDetails || ""} ${promptText}`;
-      const productHasTrademark = hasTrademark(rawBrandSource);
-      const scenePromptText = sanitizeTrademarks(promptText, "en").text;
-      const safeNameForDetection = sanitizeTrademarks(`${body.nomeProduto || ""} ${body.productName || ""}`, "en").text;
-
-      const isWatchScenePhoto =
-        rawSceneCat === "watch" ||
-        rawSceneRole === "person_watch_check" ||
-        /\b(watch|relogio|relógio|cronografo|cronógrafo|smartwatch|wrist)\b/i.test(`${safeNameForDetection} ${scenePromptText}`);
-      const isHumanScenePhoto =
-        action === "submit_scene" &&
-        (rawSceneRole === "person_action_1" ||
-          rawSceneRole === "person_action_2" ||
-          (/\b(brazilian woman|brazilian man|brazilian person|brazilian athlete|three-quarter profile|master suite|upscale architectural suite|shoulders-up portrait|fitness gym|park running trail)\b/i.test(scenePromptText) &&
-            !isWatchScenePhoto));
-      const isMacroScenePhoto =
-        /\b(extreme\s+100mm|super\s+macro|macro\s+close-up|filling\s+9[05]%)\b/i.test(scenePromptText);
-      const isProductScenePhoto =
-        action === "submit_scene" &&
-        !isHumanScenePhoto &&
-        !isWatchScenePhoto &&
-        !isMacroScenePhoto;
-      const isWatchHeroScene =
-        action === "submit_scene" &&
-        isWatchScenePhoto &&
-        !isMacroScenePhoto &&
-        !rawSceneRole.startsWith("person") &&
-        !/\b(wrist|hand|hands|arm|person|man|woman|model wearing|worn)\b/i.test(scenePromptText);
-
-      const isTechHardwareScenePhoto =
-        isProductScenePhoto &&
-        (rawSceneCat === "audio" ||
-          rawSceneCat === "tech" ||
-          rawSceneCat === "vr" ||
-          /\b(fone|fones|earbud|earbuds|earhook|earphone|earphones|airpod|headphone|bluetooth|tws|mouse|teclado|carregador|powerbank|camera|microfone|speaker|headset|vr)\b/i.test(
-            `${safeNameForDetection} ${scenePromptText}`
-          ));
-
-      const isSecondProductScenePhoto =
-        isProductScenePhoto &&
-        (rawSceneRole === "product_kinetic_2" ||
-          rawSceneRole === "product_showcase" ||
-          /\bSCENE\s*3\b|SECOND\s+CINEMATIC/i.test(scenePromptText));
-
-      // Cenário épico do nicho (apenas cenas de produto/relógio herói, não humanas nem macro)
-      const sceneCtx = detectClipContext(body, scenePromptText);
-      const nicheKey = isTechHardwareScenePhoto ? "tech" : nicheKeyFromCtx(sceneCtx);
-      const dryOnly = body.apenasAmbienteSeco === true || body.dryOnly === true || nicheKey === "tech" || nicheKey === "solidcare";
-      const wantsEpic = action === "submit_scene" && body.epicSet !== false && body.epicScene !== false;
-      const epicSet = wantsEpic && (isProductScenePhoto || isWatchHeroScene) ? buildEpicNicheSet(nicheKey, dryOnly) : "";
-      // v48: limpeza de logotipos/marcas SEMPRE ativa (salvo keepBrandOnProduct === true)
-      const debrand = action === "generate_angle" ? true : body.keepBrandOnProduct !== true;
-
-      let cleanedScenePrompt =
-        !isWatchScenePhoto && scenePromptText
-          ? sanitizeLiteralLetterMarkings(scenePromptText)
-          : scenePromptText;
-
-      if (isProductScenePhoto && cleanedScenePrompt) {
-        cleanedScenePrompt = sanitizeProductScenePrompt(cleanedScenePrompt, isSecondProductScenePhoto, isTechHardwareScenePhoto);
-      }
-      if (epicSet && cleanedScenePrompt) {
-        cleanedScenePrompt = neutralizePlainBackground(cleanedScenePrompt);
-      }
-
-      let finalScenePrompt =
-        cleanedScenePrompt || "Ultra-realistic 9:16 vertical commercial studio product photograph";
-
-      const isCleanV42Scene = String(body.promptMode || "").toLowerCase() === "clean_v42";
-      const isHandheldDualRefAfter =
-        rawSceneRole === "person_action_2" &&
-        resolvedImageList.length >= 2 &&
-        !isWatchScenePhoto &&
-        !["beauty", "perfume", "audio", "women_fashion", "fashion", "sunglasses", "footwear", "vr"].includes(rawSceneCat);
-      const hasSoloLock = /SOLO (?:CENTERPIECE STAGE LOCK|PRODUCT HERO SHOT|HARDWARE HERO SHOT|WATCH HERO SHOT)/i.test(cleanedScenePrompt || "");
-      const promptHasEpic = /\b(sparks?|pedestal|droplets?|light\s+beams?|volumetric)\b/i.test(cleanedScenePrompt || "");
-      let epicApplied = false;
-
-      // v49: cena de USO REAL → reescrita 100% como "produto em uso elegante" (sem pessoas/anatomia no prompt)
-      const origRole = String(body.originalSceneRole || "").toLowerCase();
-      const sceneStyleRaw = String(body.sceneStyle || "").toLowerCase();
-      const isUseScene =
-        action === "submit_scene" &&
-        (isHumanScenePhoto ||
-          /^(person_|hands_in_use)/.test(rawSceneRole) ||
-          /^person_/.test(origRole) ||
-          /^hands_in_use/.test(sceneStyleRaw));
-      const useVariant =
-        rawSceneRole === "person_action_2" || origRole === "person_action_2" || sceneStyleRaw === "hands_in_use_result" || Number(body.handsVariant) === 2 ? 2 : 1;
-      void isHandheldDualRefAfter;
-
-      if (isUseScene) {
-        finalScenePrompt = buildSafeUseScenePrompt(body, useVariant);
-      } else if (isProductScenePhoto && cleanedScenePrompt && !isCleanV42Scene && !hasSoloLock) {
-        const lock = debrand ? PRODUCT_SCENE_CENTERPIECE_LOCK_DEBRAND : PRODUCT_SCENE_CENTERPIECE_LOCK;
-        finalScenePrompt = isTechHardwareScenePhoto
-          ? `${buildTechSoloPrefix(epicSet)} ${cleanedScenePrompt}`
-          : `${buildProductSoloPrefix(epicSet)} ${cleanedScenePrompt} ${lock}`;
-        epicApplied = Boolean(epicSet);
-      } else if (isWatchHeroScene && !hasSoloLock) {
-        finalScenePrompt = `${buildWatchSoloPrefix(epicSet)} ${cleanedScenePrompt || ""}`.trim();
-        epicApplied = Boolean(epicSet);
-      }
-
-      if (!isUseScene && !epicApplied && epicSet && !promptHasEpic) {
-        finalScenePrompt = `${finalScenePrompt} Cinematic set: ${epicSet}.`;
-        epicApplied = true;
-      }
-
-      // TRAVA ANATÔMICA RÍGIDA (todas as cenas e ângulos)
-      finalScenePrompt = `${finalScenePrompt} ${PRODUCT_GEOMETRY_LOCK}`;
-      if (isWatchScenePhoto) finalScenePrompt = `${finalScenePrompt} ${WATCH_GEOMETRY_DETAIL_LOCK}`;
-      if (debrand) finalScenePrompt = `${finalScenePrompt} ${isWatchScenePhoto ? WATCH_DEBRAND_CLAUSE : PRODUCT_DEBRAND_CLAUSE} ${IMAGE_FIDELITY_CLEAN_LOCK}`;
-      finalScenePrompt = `${finalScenePrompt} ${STRICT_SINGLE_ITEM_RULE} No hands, no cream, no liquid, no small bottle.`;
-      if (debrand && action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${ANGLE_BRAND_REMOVAL_CLAUSE}`;
-      if (action === "generate_angle") finalScenePrompt = `${finalScenePrompt} ${SINGLE_UNIT_CLAUSE}`;
-      if (action === "generate_angle") finalScenePrompt = `${finalScenePrompt} CAMERA ORBIT OVERRIDE: the geometry/identity locks above apply to the product's shape, colors and materials ONLY, NOT to the viewpoint. The camera MUST move to the new perspective described at the start of this prompt; the output must never repeat the static pose, framing or viewing angle of the reference image. NEVER an edge-on 0-degree narrow blind view: always an open 3/4 view between 35 and 70 degrees with every protruding part, wheel, dial and button fully visible.`;
-      if (action === "generate_angle") {
-        const rawAnglePrompt = String(promptText || "");
-        if (/facing\s+left|left[-\s]facing|left\s+3\/4/i.test(rawAnglePrompt)) finalScenePrompt = `${finalScenePrompt} ${ANGLE_LEFT_CLAUSE}`;
-        else if (/facing\s+right|right[-\s]facing|right\s+3\/4/i.test(rawAnglePrompt)) finalScenePrompt = `${finalScenePrompt} ${ANGLE_RIGHT_CLAUSE}`;
-
-        // v100: rotacao REAL de camera por angulo (mesma cor, mesma geometria, 1 unica unidade)
-        const KEEP = "Keep 100% of the same single color, exact geometry and exactly 1 single unit.";
+      const outFmt = "png"; // 9:16, sempre
+      const nicheKey = detectarCategoriaProduto(`${body.nomeProduto || body.productName || ""} ${body.detalhesProduto || ""}`, "");
+      const debrand = true;
+      const isUseScene = false;
+      const epicApplied = false;
+      const epicSet = "";
+      const promptHasEpic = false;
+      let finalScenePrompt;
+      if (action === "generate_angle" && !isSceneKeyframe) {
+        // Galeria 6 Ângulos (ferramenta MANUAL de imagem): mesma unidade, mesma cor, só muda o ponto de vista
+        const raw = String(promptText || "");
         let persp = "";
-        if (/\bREAR\b|back_180|180-degree/i.test(rawAnglePrompt)) persp = "Rear three-quarter 180-degree back view showing the back side of the product.";
-        else if (/top-down|from above|\bABOVE\b/i.test(rawAnglePrompt)) persp = "High-angle top-down 60-degree elevated shot looking down at the top mechanism and blade housing.";
-        else if (/upward|low-angle|from below|\bBELOW\b/i.test(rawAnglePrompt)) persp = "Dramatic low-angle upward hero shot looking up from base level, emphasizing height and structure.";
-        else if (/Pure LEFT side|LEFT 3\/4 PROFILE|facing\s+left|left[-\s]facing/i.test(rawAnglePrompt)) persp = "Strict opposite side profile view rotated 90 degrees to the left, showing the opposite side profile.";
-        else if (/Pure RIGHT side|facing\s+right|right[-\s]facing|right\s+3\/4/i.test(rawAnglePrompt)) persp = "Strict side profile view rotated 90 degrees to the right, showing the full side silhouette and handle curve.";
-        if (persp) finalScenePrompt = `${persp} ${KEEP} ${finalScenePrompt}`;
+        if (/\bREAR\b|back_180|180-degree/i.test(raw)) persp = "Rear three-quarter back view showing the back side of the product.";
+        else if (/top-down|from above|\bABOVE\b/i.test(raw)) persp = "High-angle top-down view looking down at the product.";
+        else if (/upward|low-angle|from below|\bBELOW\b/i.test(raw)) persp = "Low-angle upward hero view from base level.";
+        else if (/Pure LEFT side|LEFT 3\/4 PROFILE|facing\s+left|left[-\s]facing/i.test(raw)) persp = "Left side profile view.";
+        else if (/Pure RIGHT side|facing\s+right|right[-\s]facing|right\s+3\/4/i.test(raw)) persp = "Right side profile view.";
+        finalScenePrompt = `${persp} ${buildCleanBenchKeyframePrompt(Number(body.shotIdx) || 0)} Open three-quarter view with every part visible.`.trim();
+      } else {
+        // V106: TODA cena/keyframe = produto inteiro, deitado na lateral, bancada minimalista VAZIA, plano médio
+        finalScenePrompt = buildCleanBenchKeyframePrompt(Number(body.shotIdx) || 0);
       }
-      // v49: filtro final — nenhum termo de rosto/pele/corpo/anatomia chega à fal.ai
-      {
-        const solidImg = isSolidProductBody(body, safeNicheKey(body));
-        finalScenePrompt = toFalSafePrompt(sanitizeSolidProductPrompt(finalScenePrompt.replace(/\s{2,}/g, " ").trim(), solidImg), 3600 - (solidImg ? SOLID_TAIL.length + 2 : 0));
-        if (solidImg) finalScenePrompt = `${finalScenePrompt} ${SOLID_TAIL}`;
-      }
-      if (action === "generate_angle" && !isSceneKeyframe) finalScenePrompt = `${finalScenePrompt} Strictly 1 single unit, identical single color as the reference image, no color change, no duplicate objects, no horizontal mirroring, 100% structural fidelity.`;
-
-      if (isSceneKeyframe) {
-        // v96: prompt exato do Diretor (ancora de cenario + angulo), sem as travas de "estudio branco" do Kit
-        finalScenePrompt = toFalSafePrompt(String(body.imagePrompt || promptText || "").replace(/\s{2,}/g, " ").trim(), 1900);
-        finalScenePrompt = `${finalScenePrompt} ${STRICT_SINGLE_ITEM_RULE} Keep the exact product geometry, colors and number of parts unchanged.`;
-        if (isSolidProductBody(body, safeNicheKey(body))) finalScenePrompt = `${finalScenePrompt} ${SOLID_TAIL}`;
-      }
+      finalScenePrompt = toFalSafePrompt(finalScenePrompt.replace(/\s{2,}/g, " ").trim(), 1900);
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
-      const safeScenePrompt = action === "generate_angle" ? finalScenePrompt : buildSafeProductImagePrompt(body);
+      const safeScenePrompt = finalScenePrompt;
       const safeSceneRefs = resolvedImageList.slice(0, 1);
       const buildLegacySafePayload = () => ({ prompt: safeScenePrompt, image_urls: safeSceneRefs, aspect_ratio: "9:16", num_images: 1, output_format: outFmt });
 
@@ -4705,6 +3646,7 @@ export async function onRequestPost(context) {
         label: CLIP_MODEL_LABELS[usedEndpoint],
         videoEngine,
         engineAttempts: attempts,
+        pipeline: PIPELINE_VERSION,
         veoNativeAudio: veoNativeAudio && usedEndpoint === CLIP_MODEL_VEO31_FAST,
         resolution: "720p",
         clipSeconds: VEO_CLIP_SECONDS,
