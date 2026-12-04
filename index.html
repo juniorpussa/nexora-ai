@@ -936,7 +936,7 @@
       .step-title { font-size: 13.5px; }
     }
   </style>
-  <link rel="stylesheet" href="./nexora-theme.css?v=1" />
+  <link rel="stylesheet" href="./nexora-theme.css?v=104" />
   <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.4/build/mp4-muxer.min.js" defer></script>
 </head>
 <body>
@@ -7075,10 +7075,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       } else {
         html += `<div style="color:#94a3b8;">${audit === "pending" ? "Auditando os 5 pilares do vídeo..." : (audit === "unavailable" ? "Auditoria visual indisponível agora." : "")}</div>`;
       }
+      const kit = window.__nxVeoKit || {};
+      if (kit.cover) html += `<div style="margin-top:8px;"><strong>Capa Hero:</strong><br/><img src="${kit.cover}" alt="Capa" style="max-height:120px;border-radius:8px;margin-top:4px;"/> <a href="${kit.cover}" download="capa-hero.png" style="color:#86efac;margin-left:6px;">Baixar capa</a></div>`;
+      if (kit.caption) html += `<div style="margin-top:8px;"><strong>Legenda SEO:</strong> <span id="nxVeoCap">${kit.caption.replace(/</g, "&lt;")}</span> <button type="button" id="nxVeoCapCopy" style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;cursor:pointer;">Copiar</button></div>`;
+      if (kit.pinned) html += `<div style="margin-top:6px;"><strong>Comentário fixado:</strong> <span id="nxVeoPin">${kit.pinned.replace(/</g, "&lt;")}</span> <button type="button" id="nxVeoPinCopy" style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;cursor:pointer;">Copiar</button></div>`;
       if (tags.length) {
         html += `<div style="margin-top:8px;"><strong>3 hashtags (menor → maior volume):</strong> <span id="nxVeoTags">${tags.join(" ")}</span> <button type="button" id="nxVeoTagsCopy" style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;cursor:pointer;">Copiar</button></div>`;
       }
       box.innerHTML = html;
+      document.getElementById("nxVeoCapCopy")?.addEventListener("click", () => { try { navigator.clipboard.writeText(kit.caption); } catch {} });
+      document.getElementById("nxVeoPinCopy")?.addEventListener("click", () => { try { navigator.clipboard.writeText(kit.pinned); } catch {} });
       document.getElementById("nxVeoTagsCopy")?.addEventListener("click", () => { try { navigator.clipboard.writeText(tags.join(" ")); } catch {} });
     }
 
@@ -7377,6 +7383,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 }, 45000, runSignal);
                 if (r && r.fields) veoDirectorFields = r.fields;
                 if (r && Array.isArray(r.hashtags)) veoHashtags = r.hashtags.slice(0, 3);
+                window.__nxVeoKit = { caption: (r && r.caption) || "", pinned: (r && r.pinnedComment) || "", cover: heroUrl };
               } catch (e) { if (runSignal.aborted) throw e; }
               nxVeoRenderBox(veoHashtags, null);
             })();
@@ -7529,6 +7536,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     veoDirector: isVeo ? (veoDirectorFields || undefined) : undefined,
                     veoRegen: isVeo ? veoRegen : undefined,
                     veoFixPillars: isVeo && veoFix.length ? veoFix : undefined,
+                    ...(isVeo && veoRegen > 0 ? { auditRetry: true, auditAttempt: veoRegen, seed: Math.floor(Math.random() * 2147483000) } : {}),
                     imageUrl: kfUrl,
                     sceneIndex: act.sceneIndex,
                     sceneIndices: act.sceneIndices,
@@ -15955,7 +15963,7 @@ window.nxLockedEnvFor = function () {
 };
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
-<script src="./nexora-saas.js"></script>
-  <script src="./nexora-cinema-ui.js?v=11"></script>
+<script src="./nexora-saas.js?v=104"></script>
+  <script src="./nexora-cinema-ui.js?v=104"></script>
 </body>
 </html>

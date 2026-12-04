@@ -1,34 +1,35 @@
 ---
 name: nexora-cinema-director
-description: Manual de Blindagem Anti-Banimento TikTok Shop + engenharia de prompts (6 blocos) e DNA do Vídeo 2 (nota mínima 9,8/10) para o pipeline Veo 3.1 da NEXORA.AI. Use ao mexer em prompts de vídeo, diretor comercial IA, auditoria pré-entrega, legendas/hashtags ou trilhas.
+description: Manual de Blindagem TikTok Shop + Padrão Ouro Vídeo 2 (nota mínima 9,8/10) para o pipeline Veo 3.1 da NEXORA.AI. Use ao mexer em prompts de vídeo, diretor comercial IA, auditoria com regeração, cenários por nicho ou trilhas.
 ---
 
-# NEXORA Cinema Director — Blindagem TikTok Shop + DNA do Vídeo 2
+# NEXORA Cinema Director — Blindagem TikTok Shop + Padrão Ouro Vídeo 2 (≥ 9,8/10)
 
-Nota mínima de entrega: **9,8/10**. Regra universal: vale para TODOS os produtos, nichos e durações (10/15/20/30s), sem caixas fixas que distorçam o produto, com o menor custo.
+Vale para TODOS os produtos, nichos e durações (10/15/20/30s), com o menor custo.
 
-## 1. Higiene da imagem de referência
-- Usar **1 única imagem/PNG limpa** do produto isolado (1 unidade, 1 cor).
-- Descartar/limpar colagens, setas, diagramas, textos em inglês/chinês e selos de marketplace via `fal-ai/flux-pro/kontext` antes de gerar vídeo.
-- Os "6 Ângulos 3D" são ferramenta MANUAL opcional (aba Imagens); nunca bloqueiam nem encarecem o vídeo.
+## Proibições absolutas (no pipeline de vídeo)
+- Rotação em eixo / turntable / giro 360° robótico / "spinning in place" — nunca pedir; só aparecem como NEGATIVO no bloco 6.
+- Produto equilibrado em ponta fina ou flutuando.
+- Simulação mecânica complexa: cortar unhas, despejar líquidos, encaixar peças pequenas.
+- Qualquer marca d'água, logo, texto na tela, legenda queimada ou voz falada no clipe do Veo.
+- Mais de 1 unidade ou 1 cor do produto; colagens, setas, selos chineses/promocionais na imagem hero.
 
-## 2. Arquitetura modular obrigatória do prompt (inglês, 6 blocos, nesta ordem)
-1. **Formato e Público-Alvo:** "Ultra-dynamic vertical 9:16 product showcase commercial for TikTok Shop aimed at [target audience]".
-2. **Dinâmica, Ritmo e Áudio:** "fast-paced editing with rapid dry cuts, sharp whip zooms and punch zooms onto product details, crisp visual effects and punchy sound effects, driving high-energy upbeat soundtrack".
-3. **Identidade Física do Produto:** cada peça visível, cor, textura, proporções e acabamento (4–5 detalhes técnicos reais). Proibido qualquer logotipo/marca registrada no produto e em objetos secundários.
-4. **Gravidade, Apoio e Física:** "always held steadily in a [natural hand] or resting flat on its side / stable base on a [contextual niche surface] — never standing upright on narrow tips and never floating".
-5. **Escopo de Demonstração Segura (ZERO alucinação mecânica):** foco 100% em close-ups estruturais reais, brilho e ergonomia. PROIBIDO simular mecânica complexa em que a IA deforma o item (inserir/cortar unhas, despejar líquidos, encaixar peças milimétricas).
-6. **Anatomia e Blindagem Negativa:** "Natural hand anatomy with five natural fingers per hand, sharp product consistency, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos."
+## Exigências
+- **Imagem hero:** 1 única unidade, 1 única cor, limpa via `fal-ai/flux-pro/kontext` quando necessário. Os "6 Ângulos" são só ferramenta opcional de imagem.
+- **Cenário real contextual do nicho:** bancada de manicure com esmaltes desfocados, cozinha gourmet, painel automotivo, mesa tech, etc. (banco em `functions/api/prompts-database.js`).
+- **Apoio físico seguro:** mão humana realista com 5 dedos naturais OU produto deitado de lado / base larga estável.
+- **Edição dinâmica:** `rapid dry cuts`, `whip zooms`, `punch zooms`.
 
-## 3. Auditoria pré-entrega (5 pilares)
-1. Sem marca d'água/logo nos cantos. 2. Fidelidade ao produto. 3. Física/gravidade real. 4. Cinco dedos naturais. 5. Ritmo dinâmico.
-Reprovou em qualquer pilar → regerar a tomada (estorno automático de créditos em caso de falha de API).
+## Prompt de 6 blocos (inglês, nesta ordem, texto base fixo)
+1. `Ultra-dynamic vertical 9:16 product showcase commercial for TikTok Shop aimed at [niche target audience],`
+2. `fast-paced commercial editing with rapid dry cuts, sharp whip zooms and punch zooms onto product details, crisp visual transitions,`
+3. `[exact single unit description, color, finish and proportions], completely unbranded with zero logos,`
+4. `held firmly in a realistic human hand showing natural grip and five natural fingers, OR resting flat on its side / stable wide base on a [authentic contextual niche surface] — strictly never balanced upright on narrow tips and never floating,`
+5. `showcasing 4-5 real macro structural details, metallic/matte textures and ergonomics through dynamic camera angles — strictly NO complex mechanical actions like cutting nails, pouring liquids, or assembling small parts,`
+6. `natural hand anatomy with five natural fingers per hand, sharp product consistency across every cut, no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos.`
 
-## 4. Legenda e hashtags blindadas
-- Gerar na interface e no SEO **exatamente 3 hashtags**, ordenadas do **menor para o maior volume de busca** (nicho → categoria → ampla).
-- Sem spam, sem promessas enganosas, sem preço na fala; legenda na zona segura (72,5% da altura).
+## Auditoria e regeração
+5 pilares por tomada (nota 0–10): sem marca d'água, fidelidade ao produto, física/gravidade real, 5 dedos, ritmo dinâmico. Média < 9,8 ou qualquer pilar < 9 → regerar até 2x com seed nova e correção do pilar no prompt (sem cobrar crédito de novo); entregar a melhor nota.
 
-## 5. Motores e custo (Veo 3.1 via FAL_KEY)
-- Padrão econômico: `fal-ai/veo3.1/lite/image-to-video` (fallback `fast` com `generate_audio:false`), 9:16, 8s; áudio = trilha real de `tracks/` + whoosh + narração PT-BR com auto-ducking.
-- Cinema Nativo: `fal-ai/veo3.1/fast/image-to-video` com `generate_audio:true` (trilha+SFX sem fala) + ducking na narração.
-- Duração: 10s = 1 tomada (velocidade 0,85–0,90x); 15s = 2 tomadas; 20s/30s = 2–3 tomadas, mesmo cenário travado, corte seco nas batidas.
+## Motores
+Econômico (padrão): `fal-ai/veo3.1/lite/image-to-video` → fallback `fast` sem áudio, 9:16, 8s. Cinema Nativo: `fast` com `generate_audio:true`. 10s=1 tomada, 15s=2, 20s=2, 30s=3; mesmo cenário travado.
