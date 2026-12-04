@@ -3897,6 +3897,7 @@
     }
 
     function resetWorkspaceForNewProductUpload() {
+      try { if (window.NX_HARD_RESET_PRODUCT) window.NX_HARD_RESET_PRODUCT(); } catch {}
       // 1) Cria novo registro na biblioteca permanente sem sobrescrever produtos anteriores
       if (typeof window.__NEXORA_VAULT_START_NEW_ID__ === "function") {
         window.__NEXORA_VAULT_START_NEW_ID__();
@@ -8062,7 +8063,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     window.NX_KIT_V = 54;
     // Cache global do kit: reabrir o mesmo produto/foto leva 0 s (IndexedDB, 30 dias)
     // Limpeza única do cache antigo (v1 podia guardar ângulos feitos com outras fotos do anúncio / vários produtos)
-    try { if (localStorage.getItem("nx_kitcache_clean") !== "v97_single_unit_real_vision") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v97_single_unit_real_vision"); } } catch {}
+    try { if (localStorage.getItem("nx_kitcache_clean") !== "v98_clean_unified_pipeline") { indexedDB.deleteDatabase("nexora_kit_cache"); indexedDB.deleteDatabase("nexora_kit_cache_v2"); localStorage.setItem("nx_kitcache_clean", "v98_clean_unified_pipeline"); } } catch {}
     async function nxHashStr(s) {
       s = String(s || "");
       const src = s.length > 400000 ? s.slice(0, 200000) + s.slice(-200000) + s.length : s;
@@ -8071,7 +8072,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     function nxKitDb() {
       return new Promise((res, rej) => {
-        const rq = indexedDB.open("nexora_kit_cache_v97_single_unit_real_vision", 1);
+        const rq = indexedDB.open("nexora_kit_cache_v98_clean_unified_pipeline", 1);
         rq.onupgradeneeded = () => rq.result.createObjectStore("kits");
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
@@ -8134,6 +8135,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (r && r.ok && r.singleUnifiedStudioScene) {
           window.__nxDirector = { key, essence: r.realProductEssence || "", scene: r.singleUnifiedStudioScene, script: r.narrationScriptPTBR || "", cosmetic: r.isCosmeticOrLiquid === true };
           window.__nxLockedEnv = window.__nxDirector.scene;
+          try { // v98: campos reais vindos da analise Gemini (so preenche se vazios; nunca texto generico)
+            const mEl = document.getElementById("macroTarget"), dEl = document.getElementById("productDetailHint");
+            if (mEl && !mEl.value.trim() && r.macroDetail) mEl.value = r.macroDetail;
+            if (dEl && !dEl.value.trim() && r.visualDescription) dEl.value = r.visualDescription;
+            window.__nxDirector.category = r.productCategoryType || "";
+          } catch (e) {}
           window.nxProductEssence = window.__nxDirector.essence;
           return window.__nxDirector;
         }
@@ -8250,7 +8257,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 return {
                   name: pName,
                   desc: pDesc || (nd ? nd.desc : ""),
-                  macro: macroOk ? pMacro : (nd ? nd.macro : "textura do material, bordas e encaixes da peça")
+                  macro: macroOk ? pMacro : (nd ? nd.macro : "")
                   ,multi: parsed.multiple_units === true || String(parsed.multiple_units).toLowerCase() === "true"
                 };
               }
@@ -8271,7 +8278,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         return {
           name: inferredName,
           desc: fallbackEnglish.slice(0, 160),
-          macro: nd2 ? nd2.macro : "textura do material, bordas e encaixes da peça"
+          macro: nd2 ? nd2.macro : ""
         };
       }
       return null;
@@ -8364,7 +8371,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (angles3Status) angles3Status.textContent = "Kit com várias cores/unidades detectado — isolando 1 única unidade...";
           setAngleSlotState(0, "Isolando 1 unidade...", false);
           const isoSrc = dataUrl1.length > 3500000 ? await urlToCompactPngDataUrl(dataUrl1, 1024, 1024) : dataUrl1;
-          const isoPrompt = "Keep ONLY ONE single hero unit in the center (choose the primary black/dark unit), completely erase all other duplicate units and color variants, output 1 single isolated object on pure white background. VERTICAL 9:16 SINGLE-UNIT ISOLATION. Keep ONLY ONE single unit of the exact product, picking the darkest, sharpest and most prominent color variant, centered alone on a pure clean white seamless background with soft natural shadow. Delete every duplicate unit, every other color variant, and any box, packaging, blister, tag or label card from the picture: ONLY the bare product remains, one single unit. Preserve the exact geometry, proportions, materials and textures of that one unit, the entire unit fully visible, sharp and uncropped.";
+          const isoPrompt = "Isolate ONLY ONE single main unit of the product centered on a clean pure white studio background, preserving 100% of its exact geometry, materials, buttons, blades, and single dominant color. Remove all duplicate units, color variants, hands, text, logos, and background clutter. Keep ONLY ONE single hero unit in the center (choose the primary black/dark unit), completely erase all other duplicate units and color variants, output 1 single isolated object on pure white background. VERTICAL 9:16 SINGLE-UNIT ISOLATION. Keep ONLY ONE single unit of the exact product, picking the darkest, sharpest and most prominent color variant, centered alone on a pure clean white seamless background with soft natural shadow. Delete every duplicate unit, every other color variant, and any box, packaging, blister, tag or label card from the picture: ONLY the bare product remains, one single unit. Preserve the exact geometry, proportions, materials and textures of that one unit, the entire unit fully visible, sharp and uncropped.";
           for (let t = 1; t <= 2 && !isolatedUrl; t++) {
             try {
               const qi = await callApi({ task: "generate_angle", aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: isoSrc, imagePrompt: isoPrompt }, 42000, sig);
@@ -9008,6 +9015,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       function startFreshProduct() {
         activeVaultId = null;
+        try { if (window.NX_HARD_RESET_PRODUCT) window.NX_HARD_RESET_PRODUCT(); } catch {}
         uploadedBase64 = "";
         uploadedDataUrl = "";
         uploadedIsTransparent = false;
@@ -13887,7 +13895,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     relogios: { pain: ["Sabe quando o look tá bonito, mas falta aquele detalhe que dá presença?", "Cansou de relógio que parece brinquedo no pulso?"], sol: ["{DEM} {N} resolve isso: caixa firme, brilho bonito e presença de verdade no pulso.", "Coloca {DEM} {N} e o visual muda na hora, do trabalho ao fim de semana."], ben: ["A pulseira ajusta fácil e fica confortável o dia inteiro.", "O mostrador é nítido e combina com roupa social ou casual.", "Dá aquele peso gostoso no braço que mostra qualidade."], proof: ["É o tipo de detalhe que faz as pessoas perguntarem onde você comprou.", "Perfeito para usar todo dia ou presentear alguém especial."] },
     perfumaria: { pain: ["Cansou de perfume que some da pele antes do almoço?", "Quer ser lembrado pelo cheiro, e não só pela roupa?"], sol: ["{DEM} {N} tem fixação marcante: duas borrifadas e o rastro dura horas.", "Com {DEM} {N} você sai perfumado e chega no fim do dia ainda sentindo o cheiro."], ben: ["As notas são marcantes sem ser enjoativas.", "O frasco é lindo e fica elegante na penteadeira.", "Combina com o trabalho, com o encontro e com a noite."], proof: ["É aquele cheiro que faz alguém perguntar qual perfume você está usando.", "Um presente certeiro para quem ama fragrância marcante."] },
     utensilios_solidos: { pain: ["Cansou de ferramenta que falha e não corta direito?", "Quer precisão e praticidade num item que realmente dura?"], sol: ["{DEM} {N} tem mecanismo preciso, corte limpo e acabamento firme.", "Com {DEM} {N} o uso fica prático, seguro e com resultado profissional."], ben: ["A ergonomia deixa a pegada confortável e firme.", "O material é resistente e mantém a precisão por muito tempo.", "É compacto, fácil de guardar e de levar para qualquer lugar."], proof: ["Acabamento caprichado e durabilidade que você percebe logo no primeiro uso."] },
-    beleza: { pain: ["Cansou de produto que pesa na pele e não mostra diferença?", "Sua rotina de cuidados é longa demais e você nem sente resultado?"], sol: ["{DEM} {N} tem textura leve, espalha fácil e absorve rápido.", "Com {DEM} {N} sua rotina fica simples: aplica, espalha e pronto."], ben: ["A pele fica com toque macio, sem aquela sensação grudenta.", "Rende muito e cabe na nécessaire para levar a qualquer lugar.", "Encaixa fácil na rotina da manhã ou da noite."], proof: ["Quem inclui na rotina sente a diferença no toque.", "Virou queridinho de quem quer cuidado prático sem complicação."] },
+    beleza: { pain: ["Cansou de produto que pesa na pele e não mostra diferença?", "Sua rotina de cuidados é longa demais e você nem sente resultado?"], sol: ["{DEM} {N} tem textura leve, espalha fácil e absorve rápido.", "Com {DEM} {N} sua rotina de cuidados fica simples e rápida."], ben: ["A pele fica com toque macio, sem aquela sensação grudenta.", "Rende muito e cabe na nécessaire para levar a qualquer lugar.", "Encaixa fácil na rotina da manhã ou da noite."], proof: ["Quem inclui na rotina sente a diferença no toque.", "Virou queridinho de quem quer cuidado prático sem complicação."] },
     tech: { pain: ["Cansou de aparelho que trava, falha ou para no meio do uso?", "Seu setup vive bagunçado e nada funciona do jeito que deveria?"], sol: ["{DEM} {N} conecta rápido e funciona sem complicação desde o primeiro uso.", "Com {DEM} {N} você resolve o dia a dia com mais agilidade e menos dor de cabeça."], ben: ["É compacto, leve e cabe em qualquer mesa ou mochila.", "A construção é firme e bonita de ver de perto.", "É fácil de configurar: tira da caixa e já usa."], proof: ["Quem usa no trabalho ou no jogo percebe a diferença rapidinho.", "É aquele upgrade simples que muda a sua rotina."] },
     suplementos: { pain: ["Chega no treino sem energia e sente que não evolui?", "Treina pesado, mas a recuperação não acompanha?"], sol: ["{DEM} {N} entra na sua rotina para dar aquele reforço que faltava no treino.", "Com {DEM} {N} você completa a nutrição de forma prática: prepara e vai."], ben: ["É prático para tomar antes ou depois do treino.", "Mistura fácil no shaker, sem empelotar.", "Ajuda a manter a constância, que é o que traz resultado."], proof: ["Quem treina sério não abre mão de um bom suplemento na rotina.", "Constância e boa nutrição: é assim que o resultado aparece."] },
     oculos: { pain: ["Cansou de sair no sol e ficar com os olhos apertados o tempo todo?", "Quer um acessório que mude o visual em um segundo?"], sol: ["{DEM} {N} protege do sol forte e ainda deixa o rosto muito mais estiloso.", "Com {DEM} {N} você enxerga com conforto no sol e ganha presença na hora."], ben: ["A armação é leve e não aperta atrás da orelha.", "Combina com roupa casual, praia ou cidade.", "As lentes deixam a visão confortável no dia claro."], proof: ["É aquele acessório que faz todo mundo reparar.", "Ótimo para dirigir, caminhar ou curtir o fim de semana."] },
@@ -14069,7 +14077,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     let out = kept.join(", ").replace(/\s+/g, " ").replace(/^[,\s]+|[,\s]+$/g, "");
     if (out.length > max) { out = out.slice(0, max); const sp = out.lastIndexOf(" "); if (sp > max * 0.6) out = out.slice(0, sp); }
     out = out.replace(/\s+(de|da|do|das|dos|e|com|em|para|a|o|and|with|of)$/i, "").trim();
-    if (out.length < 4) out = kind === "macro" ? "textura do material, bordas e encaixes da peça" : "formato, cores, materiais e detalhes idênticos à foto de referência";
+    if (out.length < 4) out = "";
     return out;
   }
   function sanitizeField(el, kind) {
@@ -14763,7 +14771,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     casa: { desc: "utensílio com formato, peças, botões e cores idênticos à foto", macro: "lâminas, encaixes e botão de acionamento", noLabel: false },
     tech: { desc: "carcaça com cantos arredondados, botões, portas e LEDs idênticos à foto", macro: "botões, portas, grade e acabamento da carcaça", noLabel: true },
     moda: { desc: "peça com corte, tecido, cor e costuras idênticos à foto", macro: "trama do tecido, costuras e acabamento", noLabel: true },
-    universal: { desc: "formato, cores, materiais e detalhes idênticos à foto de referência", macro: "textura do material, bordas e encaixes da peça", noLabel: false }
+    universal: { desc: "", macro: "", noLabel: false }
   };
   function nicheKeyOf(name, desc) {
     const v45 = window.NX_V45;
@@ -14780,7 +14788,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const key = nicheKeyOf(name, desc);
     return { key, ...NICHE_DEFAULTS[key] };
   };
-  const GENERIC_MACRO_RX = /^(r[oó]tulo frontal, textura e acabamento|acabamento premium, detalhes estruturais e textura real|textura do material, bordas e encaixes da pe[cç]a)$/i;
+  const GENERIC_MACRO_RX = /^(r[oó]tulo frontal, textura e acabamento|acabamento premium, detalhes estruturais e textura real)$/i;
   const GENERIC_DESC_RX = /^(forma(to)?, cores, materiais e detalhes id[eê]nticos [aà] foto de refer[eê]ncia)?$/i;
 
   function refreshVisualFields(reason, opts = {}) {
@@ -15315,7 +15323,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       rm.type = "button";
       rm.textContent = "✕";
       rm.title = "Remover print";
-      rm.addEventListener("click", () => { if (busy) return; shots.splice(i, 1); renderShots(); });
+      rm.addEventListener("click", () => { if (busy) return; window.NexoraPrints.remove(i); });
       box.append(img, rm);
       thumbsEl.appendChild(box);
     });
@@ -15325,10 +15333,35 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     if (inputEl) inputEl.value = "";
     if (specsEl) { specsEl.style.display = "none"; specsEl.textContent = ""; }
     { const sp = $("nxSeoPanel"), sb = $("nxSeoBody"); if (sb) sb.innerHTML = ""; if (sp) sp.style.display = "none"; }
+    try { sessionStorage.removeItem("nx_prints"); localStorage.removeItem("nx_prints"); } catch {}
+    status("");
     renderShots();
-    if (!silent) status("");
-    else status("");
   }
+  // v98: gerenciador unico de prints (UI <-> estado). items e o MESMO array usado pela UI.
+  window.NexoraPrints = {
+    items: shots,
+    clear() { clearShots(false); window.NX_PRODUCT_SPECS = null; },
+    remove(index) {
+      if (index < 0 || index >= shots.length) return;
+      shots.splice(index, 1);
+      status("");
+      if (!shots.length) { if (inputEl) inputEl.value = ""; if (specsEl) { specsEl.style.display = "none"; specsEl.textContent = ""; } window.NX_PRODUCT_SPECS = null; }
+      renderShots();
+    },
+    add(files) { return addFiles(files); },
+    render() { renderShots(); }
+  };
+  // v98: reset TOTAL ao trocar de produto (Novo Produto / Puxar do Link / nova foto): nada do produto anterior sobrevive
+  window.NX_HARD_RESET_PRODUCT = function () {
+    try { window.NexoraPrints.clear(); } catch {}
+    window.NX_PRODUCT_SPECS = null;
+    window.__nxDirector = null; window.__nxLockedEnv = ""; window.nxProductEssence = ""; window.__nxDirectorImg = "";
+    window.nexora3Angles = []; window.nexora6Angles = [];
+    ["inlineProductName", "productDetailHint", "macroTarget", "inlineVoiceScript"].forEach((id) => { const el = $(id); if (el) { el.value = ""; delete el.dataset.nxAuto; } });
+    try {
+      [localStorage, sessionStorage].forEach((st) => { Object.keys(st).filter((k) => /^nx_kitcache|^nx_prints|^nx_director/.test(k)).forEach((k) => st.removeItem(k)); });
+    } catch {}
+  };
 
   // Reduz para até 1400px (texto das tabelas continua legível) e converte para JPEG
   function fileToShot(file) {
@@ -15389,8 +15422,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     status("IA lendo os prints do anúncio (nome, ficha técnica, detalhes físicos)...", "#fde047");
     try {
       const data = await postAnalyze({
-        task: "analyze_product_screenshots",
-        action: "analyze_product_screenshots",
+        task: "extract_prints",
+        action: "extract_prints",
         imageUrls: shots.map((s) => s.dataUrl),
         productHint: strip(($("inlineProductName")?.value || "").trim())
       });
@@ -15555,6 +15588,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     if (!url) { linkMsg("Cole o link do produto para importar.", "#fbbf24"); return; }
     linkBusy = true;
     if (btnLink) btnLink.disabled = true;
+    try { window.NX_HARD_RESET_PRODUCT(); } catch {}
     linkMsg("Abrindo o link, lendo título, descrição, especificações e fotos...", "#fde047");
     try {
       // Extensão NEXORA instalada: aba oculta em segundo plano lê o TikTok Shop e devolve tudo (sem abrir nada para o usuário)
@@ -15668,9 +15702,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   btnLink?.addEventListener("click", importFromLink);
   linkInput?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); importFromLink(); } });
 
-  inputEl?.addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+  inputEl?.addEventListener("change", (e) => { window.NexoraPrints.add(e.target.files); e.target.value = ""; });
   btnAnalyze?.addEventListener("click", () => { clearTimeout(analyzeTimer); analyze(); });
-  btnClear?.addEventListener("click", () => { clearShots(false); window.NX_PRODUCT_SPECS = null; });
+  btnClear?.addEventListener("click", () => { window.NexoraPrints.clear(); });
   renderShots();
   log("Patch v51 ativo (prints do anúncio + campos completos)");
 })();
@@ -15696,6 +15730,6 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js"></script>
-  <script src="./nexora-cinema-ui.js?v=8"></script>
+  <script src="./nexora-cinema-ui.js?v=9"></script>
 </body>
 </html>

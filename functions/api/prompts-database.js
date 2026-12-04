@@ -24619,8 +24619,8 @@ export const MATRIZ_CINEMA_NICHOS = {
   universal: {
     nome: "Universal",
     fidelidade: "exact shape, colors, materials, parts and proportions",
-    visualPadrao: "formato, cores, materiais e detalhes idênticos à foto de referência",
-    macroPadrao: "textura do material, bordas e encaixes da peça",
+    visualPadrao: "",
+    macroPadrao: "",
     cenarios: [
       "a dark rock pedestal with volumetric light beams",
       "a clean light stone surface in a bright modern lifestyle interior",

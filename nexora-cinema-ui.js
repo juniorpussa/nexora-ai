@@ -12,7 +12,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v97_single_unit_real_vision"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v98_clean_unified_pipeline"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -2164,7 +2164,7 @@ window.NX_CACHE_VERSION = "v97_single_unit_real_vision"; // cache de kit/clipes/
     }
     window.NX_SCORE_IMAGE = analyzeImage;
     // v97: campos genericos/placeholder (macro + descricao visual) sao SUBSTITUIDOS por texto real lido da foto da unica unidade
-    const NX_GENERIC_FIELD_RX = /(id[eê]nticos?\s+(à|a)\s+foto|textura do material, bordas e encaixes|textura do produto, aplicador e tampa|embalagem com tampa ou v[aá]lvula pump|lacra[cç][aã]o da tampa|solado amortecedor, costura|dobradi[cç]a met[aá]lica, lente e haste|l[aâ]minas, encaixes e bot[aã]o|bot[oõ]es, portas, grade e acabamento|trama do tecido, costuras|fecho, ferragens e brilho|encaixe de fixa[cç][aã]o, bot[oõ]es e acabamento|textura do material, costuras e fecho|encaixes, partes m[oó]veis e textura|formato, cores, materiais e detalhes)/i;
+    const NX_GENERIC_FIELD_RX = /(id[eê]nticos?\s+(à|a)\s+foto|textura do material,\s+bordas\s+e\s+encaixes|textura do produto, aplicador e tampa|embalagem com tampa ou v[aá]lvula pump|lacra[cç][aã]o da tampa|solado amortecedor, costura|dobradi[cç]a met[aá]lica, lente e haste|l[aâ]minas, encaixes e bot[aã]o|bot[oõ]es, portas, grade e acabamento|trama do tecido, costuras|fecho, ferragens e brilho|encaixe de fixa[cç][aã]o, bot[oõ]es e acabamento|textura do material, costuras e fecho|encaixes, partes m[oó]veis e textura|formato, cores, materiais e detalhes)/i;
     window.NX_IS_GENERIC_FIELD = (v) => { const t = String(v || "").trim(); return t.length < 25 || NX_GENERIC_FIELD_RX.test(t); };
     window.NX_ENSURE_REAL_FIELDS = async function (imageDataUrl) {
       try {

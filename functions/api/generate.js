@@ -489,8 +489,8 @@ const MATRIZ_CINEMA_NICHOS = {
   universal: {
     nome: "Universal",
     fidelidade: "exact shape, colors, materials, parts and proportions",
-    visualPadrao: "formato, cores, materiais e detalhes idênticos à foto de referência",
-    macroPadrao: "textura do material, bordas e encaixes da peça",
+    visualPadrao: "",
+    macroPadrao: "",
     cenarios: [
       "a dark rock pedestal with volumetric light beams",
       "a clean light stone surface in a bright modern lifestyle interior",
@@ -1647,6 +1647,7 @@ const ACTION_ALIASES = {
   triage_photos: "triage_product_photos",
   check_single_unit: "pick_single_unit_photo",
   analisar_prints: "analyze_product_screenshots",
+  extract_prints: "analyze_product_screenshots",
   product_screenshots: "analyze_product_screenshots",
   submit_clip: "submit_clip",
   generate_video: "submit_clip",
@@ -2461,6 +2462,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       parts.length = 0;
       const subject = `${productName}${productDesc ? ` (${productDesc})` : ""}`;
       parts.push(buildAngleLegend(body));
+      parts.push("TikTok safe-zone framing: product centered, free margin at top and bottom, never crop the top of the product, product stays fully inside the frame at all times.");
       { const ess = cleanInlineText(String(body?.realProductEssence || ""), 300); if (ess) parts.push(`What this product really is (do not invent any other function): ${ess}`); }
       if (scs.length === 1) {
         parts.push(`Premium vertical commercial video of ${subject}, a single continuous take with NO cut inside the shot. ${scs[0].text}`);
@@ -2650,7 +2652,57 @@ const LLM_FALLBACK_MODEL = "google/gemini-2.5-flash-lite";
 const LLM_MODELS = [LLM_PRIMARY_MODEL, LLM_FALLBACK_MODEL];
 const SCRIPT_LLM_MODELS = LLM_MODELS;
 
+// ===========================================================================
+// v98: TODA IA de visao/texto passa EXCLUSIVAMENTE pelo OpenRouter (google/gemini-2.5-flash) com OPENROUTER_API_KEY
+// ===========================================================================
+let OPENROUTER_API_KEY = "";
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const OPENROUTER_MODEL = "google/gemini-2.5-flash";
+function isLlmEndpoint(endpointPath) {
+  return /^\/?fal-ai\/any-llm(\/vision)?\/?$/.test(String(endpointPath || ""));
+}
+async function openRouterChat(bodyObj, timeoutMs) {
+  if (!OPENROUTER_API_KEY) {
+    return { ok: false, status: 500, data: { error: "OPENROUTER_API_KEY não configurada no servidor" } };
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 30000);
+  try {
+    const imgs = [];
+    (Array.isArray(bodyObj?.image_urls) ? bodyObj.image_urls : []).forEach((u) => { if (u) imgs.push(String(u)); });
+    if (bodyObj?.image_url) imgs.push(String(bodyObj.image_url));
+    const content = [{ type: "text", text: String(bodyObj?.prompt || "") }];
+    imgs.slice(0, 6).forEach((u) => content.push({ type: "image_url", image_url: { url: u } }));
+    const messages = [];
+    if (bodyObj?.system_prompt) messages.push({ role: "system", content: String(bodyObj.system_prompt) });
+    messages.push({ role: "user", content: imgs.length ? content : String(bodyObj?.prompt || "") });
+    const resp = await fetch(OPENROUTER_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${OPENROUTER_API_KEY}`, "Content-Type": "application/json", "X-Title": "NEXORA" },
+      body: JSON.stringify({
+        model: OPENROUTER_MODEL,
+        messages,
+        temperature: typeof bodyObj?.temperature === "number" ? bodyObj.temperature : 0.4,
+        max_tokens: Number(bodyObj?.max_tokens) || 1000,
+      }),
+      signal: ctrl.signal,
+    });
+    const json = await resp.json().catch(() => ({}));
+    const txt = json?.choices?.[0]?.message?.content;
+    const out = Array.isArray(txt) ? txt.map((x) => x?.text || "").join("") : String(txt || "");
+    if (!resp.ok || !out.trim()) {
+      return { ok: false, status: resp.ok ? 502 : resp.status, data: { error: json?.error?.message || "resposta vazia do OpenRouter" } };
+    }
+    return { ok: true, status: 200, data: { status: "COMPLETED", output: out.trim() } };
+  } catch (err) {
+    return { ok: false, status: 504, data: { error: err?.message || "timeout" } };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function falSyncFetch(endpointPath, falKey, bodyObj, timeoutMs = 25000) {
+  if (isLlmEndpoint(endpointPath)) return openRouterChat(bodyObj, timeoutMs);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -3431,7 +3483,7 @@ async function rewriteVisualFields(ctx, imgs, falKey) {
   const prompt =
     `Produto: "${String(ctx.title || "").slice(0, 160)}". Descrição do anúncio: "${String(ctx.description || "").slice(0, 600)}". Especificações: "${String(ctx.specs || "").slice(0, 500)}". ` +
     "Olhe as fotos (se houver) e escreva em PORTUGUÊS DO BRASIL, nunca em inglês, sem marcas registradas. " +
-    '1) macro_detail: os 3 detalhes físicos reais mais impressionantes DESTE produto específico (materiais reais, acabamento, mecanismo, lâmina, engrenagem, costura, textura, LED etc.), separados por vírgula, 80 a 200 caracteres, NUNCA genérico como "textura do material, bordas e encaixes da peça". ' +
+    '1) macro_detail: os 3 detalhes físicos reais mais impressionantes DESTE produto específico (materiais reais, acabamento, mecanismo, lâmina, engrenagem, costura, textura, LED etc.), separados por vírgula, 80 a 200 caracteres, NUNCA genérico como uma frase genérica que serviria para qualquer objeto. ' +
     "2) visual_description: 200 a 340 caracteres descrevendo UMA ÚNICA unidade na cor principal: formato exato, peças, botões, proporções, materiais e funcionalidades; nunca descreva par, kit ou duplicata; nunca comece com \"A imagem mostra\". " +
     'Responda APENAS com JSON válido: {"macro_detail": "...", "visual_description": "..."}';
   for (const model of LLM_MODELS) {
@@ -3478,7 +3530,7 @@ async function triageProductPhotos(body, falKey) {
     "(2) print_indices = até 3 índices (diferentes do clean_product_index) de fotos com texto, tabelas de especificações ou detalhes técnicos. " +
     "(3) product_name = nome comercial curto (2 a 6 palavras) em português, sem marcas registradas, sem preço, sem emojis. " +
     (ctxTitle || ctxDesc || ctxSpecs ? `Dados do anúncio — título: "${ctxTitle}"; descrição: "${ctxDesc}"; especificações: "${ctxSpecs}". ` : "") +
-    '(4) macro_detail = os 3 detalhes físicos reais mais impressionantes DESTE produto específico (materiais reais, acabamento, mecanismo, lâmina, engrenagem, costura, textura, LED etc.), separados por vírgula, 80 a 200 caracteres, NUNCA genérico como "textura do material, bordas e encaixes da peça". ' +
+    '(4) macro_detail = os 3 detalhes físicos reais mais impressionantes DESTE produto específico (materiais reais, acabamento, mecanismo, lâmina, engrenagem, costura, textura, LED etc.), separados por vírgula, 80 a 200 caracteres, NUNCA genérico como uma frase genérica que serviria para qualquer objeto. ' +
     "(5) visual_description = 200 a 340 caracteres descrevendo UMA ÚNICA unidade na cor principal: formato exato, peças, botões, proporções, materiais e funcionalidades vistos nas fotos e no anúncio; nunca descreva par, kit ou duplicata; nunca comece com \"A imagem mostra\"; sem texto de venda e sem marcas. " +
     "Tudo em português do Brasil, frases completas. Responda APENAS com JSON válido, sem markdown, exatamente neste formato: " +
     '(6) photos = para CADA foto (todas, pelo indice) conte unit_count (quantas unidades do produto aparecem: variacoes de cor lado a lado, kits e pares contam como varias) e has_text_overlay (true se tem texto, infografico, selo ou tabela sobreposta). ' +
@@ -3598,7 +3650,7 @@ async function creativeDirector(body, falKey) {
     specs ? `Ficha tecnica real: ${specs}.` : "",
     DIRECTOR_STYLE_DNA,
     universe ? `O usuario escolheu manualmente o universo visual: "${universe}". O cenario unico DEVE usar esse universo.` : "O cenario unico deve ser sob medida para o produto visto na foto (ex.: bancada de marmore minimalista com luz natural de estudio para acessorios de precisao; mesa escura de madeira e metal escovado para relogios/tech; estudio dark neon para eletronicos/fitness).",
-    `Responda SOMENTE com JSON valido (sem markdown) com EXATAMENTE as chaves: {"realProductEssence": "em portugues, 1 a 3 frases: o que o produto e, como funciona na pratica e seus beneficios reais; PROIBIDO inventar atributos de cosmetico, creme, comida ou roupa se o objeto nao for isso", "isCosmeticOrLiquid": true ou false (true SOMENTE se for creme, liquido, sérum, perfume ou cosmetico), "narrationScriptPTBR": "roteiro comercial persuasivo em portugues do Brasil, entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres, falando 100% das funcoes reais do produto visto na foto: gancho forte (ate 8 palavras) > beneficio concreto > prova > CTA final em que voce ${ctaPlat}. Sem marcas registradas, sem preco, sem escassez falsa", "singleUnifiedStudioScene": "em INGLES, 1 UNICO cenario cinematografico de estudio, com elementos fixos de primeiro plano e de segundo plano (fundo desfocado), sem pessoas, sem maos, SEM comida, carne, manteiga, prato, fogao, geladeira ou pia, sem outros produtos"}.`,
+    `Responda SOMENTE com JSON valido (sem markdown) com EXATAMENTE as chaves: {"productName": "nome comercial curto em portugues", "productCategoryType": "solid_tool_device" | "cosmetic_liquid" | "wearable_accessory" | "home_decor" | "food_beverage" | "automotive" | "pet" | "general", "macroDetail": "6 a 18 palavras em portugues com os 3 detalhes fisicos REAIS e visiveis deste produto para macro 100mm (material, mecanismo, acabamento, costura, lamina, LED...)", "visualDescription": "somente caracteristicas fisicas visiveis em portugues (formato, cor, materiais, partes)", "realProductEssence": "em portugues, 1 a 3 frases: o que o produto e, como funciona na pratica e seus beneficios reais; PROIBIDO inventar atributos de cosmetico, creme, comida ou roupa se o objeto nao for isso", "isCosmeticOrLiquid": true ou false (true SOMENTE se for creme, liquido, sérum, perfume ou cosmetico), "narrationScriptPTBR": "roteiro comercial persuasivo em portugues do Brasil, entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres, falando 100% das funcoes reais do produto visto na foto: gancho forte (ate 8 palavras) > beneficio concreto > prova > CTA final em que voce ${ctaPlat}. Sem marcas registradas, sem preco, sem escassez falsa", "singleUnifiedStudioScene": "(lockedStudioScene) em INGLES, 1 UNICO cenario cinematografico de estudio, com elementos fixos de primeiro plano e de segundo plano (fundo desfocado), sem pessoas, sem maos, SEM comida, carne, manteiga, prato, fogao, geladeira ou pia, sem outros produtos"}.`,
     rejected ? `ATENCAO: a versao anterior foi REJEITADA por conter palavras incompativeis com este objeto (${rejected}). Reescreva sem elas, falando so das funcoes reais do produto.` : "",
   ].filter(Boolean).join("\n");
 
@@ -3617,13 +3669,17 @@ async function creativeDirector(body, falKey) {
     if (!parsed) continue;
     const essence = cleanInlineText(String(parsed.realProductEssence || ""), 600);
     const scene = cleanInlineText(String(parsed.singleUnifiedStudioScene || ""), 500);
-    const isCosmetic = parsed.isCosmeticOrLiquid === true || String(parsed.isCosmeticOrLiquid).toLowerCase() === "true";
+    const catType = String(parsed.productCategoryType || "general").toLowerCase().trim();
+    const isCosmetic = catType === "cosmetic_liquid" || (!parsed.productCategoryType && (parsed.isCosmeticOrLiquid === true || String(parsed.isCosmeticOrLiquid).toLowerCase() === "true"));
+    const dirName = cleanInlineText(String(parsed.productName || ""), 120);
+    const dirMacro = cleanInlineText(String(parsed.macroDetail || ""), 220);
+    const dirVisual = cleanInlineText(String(parsed.visualDescription || ""), 400);
     let script = String(parsed.narrationScriptPTBR || "").replace(/\s+/g, " ").trim();
     script = sanitizeTrademarks(script, "pt").text;
-    last = { essence, scene, isCosmetic, script, usedModel };
+    last = { essence, scene, isCosmetic, script, usedModel, catType, dirName, dirMacro, dirVisual };
     const bad = !isCosmetic && script ? (script.match(new RegExp(DIRECTOR_INCOMPAT_RX.source, "gi")) || []) : [];
     if (script.length >= 60 && scene && !bad.length) {
-      return { ok: true, realProductEssence: essence, isCosmeticOrLiquid: isCosmetic, narrationScriptPTBR: expandPtBrUnitsForSpeech(script), singleUnifiedStudioScene: scene, model: usedModel, attempts: attempt + 1 };
+      return { ok: true, productName: dirName, productCategoryType: catType, macroDetail: dirMacro, visualDescription: dirVisual, lockedStudioScene: scene, realProductEssence: essence, isCosmeticOrLiquid: isCosmetic, narrationScriptPTBR: expandPtBrUnitsForSpeech(script), singleUnifiedStudioScene: scene, model: usedModel, attempts: attempt + 1 };
     }
     rejected = bad.length ? Array.from(new Set(bad.map((w) => w.toLowerCase()))).join(", ") : "roteiro ou cenario vazio";
   }
@@ -3631,7 +3687,7 @@ async function creativeDirector(body, falKey) {
     // ultimo recurso: remove as frases incompativeis; se sobrar pouco, devolve sem roteiro (o cliente usa o modelo local)
     const sentences = last.script.split(/(?<=[.!?])\s+/).filter((sn) => last.isCosmetic || !DIRECTOR_INCOMPAT_RX.test(sn));
     const cleaned = sentences.join(" ").trim();
-    return { ok: true, realProductEssence: last.essence, isCosmeticOrLiquid: last.isCosmetic, narrationScriptPTBR: cleaned.length >= 120 ? expandPtBrUnitsForSpeech(cleaned) : "", singleUnifiedStudioScene: last.scene, model: last.usedModel, attempts: 3, scriptRejected: cleaned.length < 120 };
+    return { ok: true, productName: last.dirName, productCategoryType: last.catType, macroDetail: last.dirMacro, visualDescription: last.dirVisual, lockedStudioScene: last.scene, realProductEssence: last.essence, isCosmeticOrLiquid: last.isCosmetic, narrationScriptPTBR: cleaned.length >= 120 ? expandPtBrUnitsForSpeech(cleaned) : "", singleUnifiedStudioScene: last.scene, model: last.usedModel, attempts: 3, scriptRejected: cleaned.length < 120 };
   }
   return { ok: false, error: "visão indisponível" };
 }
@@ -4046,6 +4102,7 @@ async function refundUserCredits(env, userId, amount, task, reason) {
 }
 
 async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
+  if (isLlmEndpoint(endpointPath) && method !== "GET") return openRouterChat(bodyObj, 45000);
   const cleanPath = String(endpointPath || "").replace(/^\/+/, "");
   const url = `${FAL_QUEUE_BASE}/${cleanPath}`;
   const init = {
@@ -4088,6 +4145,7 @@ export async function onRequestPost(context) {
 
   try {
     configureTrademarkExtras(env);
+    OPENROUTER_API_KEY = String(env.OPENROUTER_API_KEY || "").trim();
     const runtimeCfg = getRuntimeConfig(env);
 
     const body = await request.json();
@@ -4687,6 +4745,7 @@ export async function onRequestPost(context) {
         finalScenePrompt = toFalSafePrompt(sanitizeSolidProductPrompt(finalScenePrompt.replace(/\s{2,}/g, " ").trim(), solidImg), 3600 - (solidImg ? SOLID_TAIL.length + 2 : 0));
         if (solidImg) finalScenePrompt = `${finalScenePrompt} ${SOLID_TAIL}`;
       }
+      if (action === "generate_angle" && !isSceneKeyframe) finalScenePrompt = `${finalScenePrompt} Strictly 1 single unit, identical single color as the reference image, no color change, no duplicate objects, no horizontal mirroring, 100% structural fidelity.`;
 
       if (isSceneKeyframe) {
         // v96: prompt exato do Diretor (ancora de cenario + angulo), sem as travas de "estudio branco" do Kit
