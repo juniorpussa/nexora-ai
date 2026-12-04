@@ -2615,147 +2615,172 @@ function collectClipReferenceImages(body, primaryImageUrl) {
   return out.slice(0, 9);
 }
 
-// ============================================================================
-// V101: VEO 3.1 — Diretor Comercial IA + Arquitetura Modular de 6 Blocos (Manual de Blindagem TikTok Shop)
-// ============================================================================
-function buildVeoPayload({ prompt, imageUrl, audio, seed }) {
-  return {
-    prompt,
-    image_url: imageUrl,
-    aspect_ratio: "9:16",
-    duration: `${VEO_CLIP_SECONDS}s`,
-    resolution: "720p",
-    generate_audio: audio === true,
-    ...(Number.isFinite(seed) ? { seed } : {}),
-  };
-}
-
-const VEO_BLOCK2_DYNAMICS =
-  "Fast-paced editing with rapid dry cuts, sharp whip zooms and punch zooms onto product details, crisp visual effects and punchy sound effects, driving high-energy upbeat soundtrack.";
-const VEO_BLOCK6_NEGATIVE =
-  "Natural hand anatomy with five natural fingers per hand, sharp product consistency, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos.";
-
-function veoCleanEn(v, max) {
-  const t = sanitizeTrademarks(String(v || ""), "en").text;
-  return cutAtBoundary(cleanInlineText(t, max + 40), max).replace(/[<>{}"]/g, "").trim();
-}
-
-// Monta os 6 blocos em inglês. `d` = campos do Diretor (ou fallback determinístico). Só a tomada muda entre os clipes.
-function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1) {
-  const audience = veoCleanEn(d.audience, 80) || "Brazilian TikTok Shop shoppers looking for smart everyday finds";
-  const identity = veoCleanEn(d.identity, 420) || "the exact product shown in the reference photo, same colors, textures, proportions and finish";
-  const hand = veoCleanEn(d.hand, 40) || "natural hand";
-  const surface = veoCleanEn(d.surface, 90) || "clean modern tabletop";
-  const details =
-    (Array.isArray(d.details) ? d.details : String(d.details || "").split(/[;|]/))
-      .map((x) => veoCleanEn(x, 70))
-      .filter(Boolean)
-      .slice(0, 5)
-      .join(", ") || "the real surface finish, edges, proportions and ergonomics";
-  const n = Math.max(1, shotTotal | 0);
-  const i = Math.min(Math.max(0, shotIdx | 0), n - 1);
-  const shot =
-    n === 1
-      ? "Single continuous take: presentation in hand and on the table with punch zooms, macro detail beats, ending on a clean hero frame"
-      : i === 0
-        ? "Shot 1: presentation of the product on the table and in hand with punch zooms"
-        : i === n - 1
-          ? "Final shot: macro close-ups of the real details, ending on a clean hero frame"
-          : `Shot ${i + 1}: slow orbit and macro detail beats around the product, same set and lighting as the other shots`;
-  const blocks = [
-    `Ultra-dynamic vertical 9:16 product showcase commercial for TikTok Shop aimed at ${audience}.`,
-    VEO_BLOCK2_DYNAMICS,
-    `Product identity (keep 100% faithful to the reference image): ${identity}. No logos, brand names or trademarks on the product or on any secondary object.`,
-    `The product is always held steadily in a ${hand} or resting flat on its side / stable base on a ${surface} — never standing upright on narrow tips and never floating.`,
-    `Safe demonstration scope: only real structural close-ups of ${details}, shine and ergonomics; no complex mechanical simulation — never inserting, cutting, pouring liquids or snapping together millimetric parts. ${shot}. Same locked set and lighting in every shot.`,
-    VEO_BLOCK6_NEGATIVE,
-  ];
-  return blocks.join(" ").replace(/\s{2,}/g, " ").slice(0, 2400);
-}
-
-const HASHTAG_SPAM_RX = /^(fyp|foryou|foryoupage|viral|viralvideo|parati|followforfollow|f4f|l4l|like4like|trending|explore|comprar|barato|gratis|promocao|ultimaunidade|urgente)$/;
-// Exatamente 3 hashtags, do MENOR para o MAIOR volume de busca (nicho → categoria → ampla). Sem spam/promessas.
-function finalThreeHashtags(list, productName = "") {
-  const norm = (h) => String(h || "").replace(/^#+/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9_]/g, "");
-  const out = [];
-  const push = (h) => {
-    const w = norm(h);
-    if (w.length < 4 || w.length > 28 || HASHTAG_SPAM_RX.test(w) || hasTrademark(w) || out.includes(`#${w}`)) return;
-    out.push(`#${w}`);
-  };
-  (Array.isArray(list) ? list : []).forEach(push);
-  const first = norm(String(productName || "").split(/\s+/).find((x) => norm(x).length >= 4) || "");
-  if (out.length < 3 && first) push(first);
-  ["achadinhostiktok", "tiktokshopbrasil", "tiktokshop"].forEach((h) => { if (out.length < 3) push(h); });
-  return out.slice(0, 3);
-}
-
-async function veoDirector(body, falKey) {
-  const img = normalizeSingleImage(body?.image || body?.imageUrl || body?.directorImage, "image/jpeg");
-  const nome = stripDemonstratives(sanitizeTrademarks(String(body?.productName || body?.nomeProduto || "").trim(), "pt").text) || "";
-  const det = cutAtBoundary(sanitizeTrademarks(String(body?.visualDescription || body?.detalhesProduto || "").trim(), "pt").text, 240);
-  const macro = cutAtBoundary(String(body?.macroDetail || body?.detalheMacro || ""), 160);
-  const fallback = {
-    audience: "",
-    identity: [nome, det].filter(Boolean).join(", "),
-    hand: "natural hand",
-    surface: "",
-    details: macro ? [macro] : [],
-  };
-  const fb = () => ({ ok: true, fallback: true, fields: fallback, hashtags: finalThreeHashtags([], nome), prompt: buildVeoSixBlockPrompt(fallback, 0, 1) });
-  if (!img) return fb();
-  const prompt = [
-    "You are the commercial director of a TikTok Shop video studio. Look at the single clean product photo and describe it for an image-to-video model.",
-    nome ? `Product name (Portuguese): ${nome}.` : "",
-    det ? `Known description: ${det}.` : "",
-    "Return ONLY valid JSON (no markdown) with these English fields:",
-    '{"audience":"specific target buyer, max 12 words","identity":"exact physical description of EVERY visible part: color, texture, proportions, finish, max 60 words, no brand names or logos","hand":"which natural hand holds it, e.g. right hand with neutral nails","surface":"realistic real-world surface/set for this product niche where it rests flat on a stable base, max 14 words","details":["4 to 5 REAL technical details visible in the photo, each max 8 words"],"hashtags":["exactly 3 Brazilian Portuguese hashtags without spaces, ordered from LOWEST to HIGHEST search volume, no spam like fyp/viral, no false promises"],"niche":"one word"}',
-    "Never mention logos, brands, text or prices. Never describe mechanical actions (cutting, inserting, pouring, snapping parts).",
-  ].filter(Boolean).join("\n");
-  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, image_urls: [img], prompt, temperature: 0.5, max_tokens: 700 }, 40000);
-  const txt = r.ok ? extractTextOutput(r.data) : "";
-  const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
-  if (!m) return fb();
-  try {
-    const p = JSON.parse(m[0]);
-    const fields = {
-      audience: String(p.audience || ""),
-      identity: String(p.identity || "") || fallback.identity,
-      hand: String(p.hand || "natural hand"),
-      surface: String(p.surface || ""),
-      details: Array.isArray(p.details) ? p.details.map(String) : fallback.details,
-    };
-    return { ok: true, fallback: false, model: r.data?.model, niche: String(p.niche || ""), fields, hashtags: finalThreeHashtags(p.hashtags, nome), prompt: buildVeoSixBlockPrompt(fields, 0, 1) };
-  } catch (_) {
-    return fb();
-  }
-}
-
-// Auditoria pós-geração dos 5 pilares do Manual (frames do vídeo gerado vs. foto de referência)
-async function auditVideoPillars(body, falKey) {
-  const frames = (Array.isArray(body?.frames) ? body.frames : []).map((f) => normalizeSingleImage(f, "image/jpeg")).filter(Boolean).slice(0, 3);
-  const ref = normalizeSingleImage(body?.referenceImage, "image/jpeg");
-  if (!frames.length) return { ok: false, error: "envie frames" };
-  const prompt = [
-    ref ? "Image 1 is the REFERENCE product photo. The following images are frames from the generated product video." : "The images are frames from a generated product video.",
-    "Audit the video frames and answer ONLY with JSON:",
-    '{"watermark_free":true|false (no watermark/logo/text in any corner),"product_fidelity":true|false (same product, color and shape as the reference, nothing deformed or duplicated),"physics_ok":true|false (product rests on a stable base or is held steadily, never floating or standing on narrow tips),"five_fingers":true|false (every visible hand has exactly five natural fingers; true if no hand visible),"dynamic_pace":true|false (frames show different compositions/zoom levels, not a static shot),"issues":["short Portuguese notes, max 3"]}',
-  ].join("\n");
-  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, image_urls: [...(ref ? [ref] : []), ...frames], prompt, temperature: 0, max_tokens: 300 }, 40000);
-  const txt = r.ok ? extractTextOutput(r.data) : "";
-  const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
-  if (!m) return { ok: false, error: "auditoria indisponível" };
-  try {
-    const p = JSON.parse(m[0]);
-    const b = (v) => v === true || String(v).toLowerCase() === "true";
-    const pillars = { watermark_free: b(p.watermark_free), product_fidelity: b(p.product_fidelity), physics_ok: b(p.physics_ok), five_fingers: b(p.five_fingers), dynamic_pace: b(p.dynamic_pace) };
-    const score = Object.values(pillars).filter(Boolean).length;
-    return { ok: true, pillars, score, pass: score === 5, issues: (Array.isArray(p.issues) ? p.issues : []).map((x) => String(x).slice(0, 120)).slice(0, 3) };
-  } catch (_) {
-    return { ok: false, error: "auditoria inválida" };
-  }
-}
-
+// ============================================================================
+// V101: VEO 3.1 — Diretor Comercial IA + Arquitetura Modular de 6 Blocos (Manual de Blindagem TikTok Shop)
+// ============================================================================
+function buildVeoPayload({ prompt, imageUrl, audio, seed }) {
+  return {
+    prompt,
+    image_url: imageUrl,
+    aspect_ratio: "9:16",
+    duration: `${VEO_CLIP_SECONDS}s`,
+    resolution: "720p",
+    generate_audio: audio === true,
+    ...(Number.isFinite(seed) ? { seed } : {}),
+  };
+}
+
+const VEO_BLOCK2_DYNAMICS =
+  "Fast-paced editing with rapid dry cuts, sharp whip zooms and punch zooms onto product details, crisp visual effects and punchy sound effects, driving high-energy upbeat soundtrack.";
+const VEO_BLOCK6_NEGATIVE =
+  "Natural hand anatomy with five natural fingers per hand, sharp product consistency, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos.";
+
+function veoCleanEn(v, max) {
+  const t = sanitizeTrademarks(String(v || ""), "en").text;
+  return cutAtBoundary(cleanInlineText(t, max + 40), max).replace(/[<>{}"]/g, "").trim();
+}
+
+// Monta os 6 blocos em inglês. `d` = campos do Diretor (ou fallback determinístico). Só a tomada muda entre os clipes.
+// V102: correções de prompt por pilar reprovado na auditoria (regeração automática; só chaves da whitelist chegam ao prompt)
+const VEO_PILLAR_FIXES = {
+  watermark_free: "Absolutely clean frame: keep all four corners and edges completely empty, with no watermark, logo, text, caption or UI element anywhere.",
+  product_fidelity: "Keep the product exactly identical to the reference image in every frame: same shape, proportions, colors and materials, a single unit only, nothing deformed, duplicated or morphing.",
+  physics_ok: "Strict real-world gravity: the product rests flat on its widest stable base on the surface or is gripped firmly by the hand, never floating, levitating, balanced on a thin tip or drifting.",
+  five_fingers: "Anatomically perfect hands: exactly five natural fingers on each visible hand, correct thumb position, no merged, missing or extra fingers.",
+  dynamic_pace: "Strong dynamic rhythm: a clear rapid cut or punch zoom every 1 to 2 seconds with visibly different framing and zoom level in each beat, never a static shot.",
+};
+const VEO_AUDIT_MIN_SCORE = 9.8;
+
+function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) {
+  const fixText = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => VEO_PILLAR_FIXES[k]).join(" ");
+  const audience = veoCleanEn(d.audience, 80) || "Brazilian TikTok Shop shoppers looking for smart everyday finds";
+  const identity = veoCleanEn(d.identity, 420) || "the exact product shown in the reference photo, same colors, textures, proportions and finish";
+  const hand = veoCleanEn(d.hand, 40) || "natural hand";
+  const surface = veoCleanEn(d.surface, 90) || "clean modern tabletop";
+  const details =
+    (Array.isArray(d.details) ? d.details : String(d.details || "").split(/[;|]/))
+      .map((x) => veoCleanEn(x, 70))
+      .filter(Boolean)
+      .slice(0, 5)
+      .join(", ") || "the real surface finish, edges, proportions and ergonomics";
+  const n = Math.max(1, shotTotal | 0);
+  const i = Math.min(Math.max(0, shotIdx | 0), n - 1);
+  const shot =
+    n === 1
+      ? "Single continuous take: presentation in hand and on the table with punch zooms, macro detail beats, ending on a clean hero frame"
+      : i === 0
+        ? "Shot 1: presentation of the product on the table and in hand with punch zooms"
+        : i === n - 1
+          ? "Final shot: macro close-ups of the real details, ending on a clean hero frame"
+          : `Shot ${i + 1}: slow orbit and macro detail beats around the product, same set and lighting as the other shots`;
+  const blocks = [
+    `Ultra-dynamic vertical 9:16 product showcase commercial for TikTok Shop aimed at ${audience}.`,
+    VEO_BLOCK2_DYNAMICS,
+    `Product identity (keep 100% faithful to the reference image): ${identity}. No logos, brand names or trademarks on the product or on any secondary object.`,
+    `The product is always held steadily in a ${hand} or resting flat on its side / stable base on a ${surface} — never standing upright on narrow tips and never floating.`,
+    `Safe demonstration scope: only real structural close-ups of ${details}, shine and ergonomics; no complex mechanical simulation — never inserting, cutting, pouring liquids or snapping together millimetric parts. ${shot}. Same locked set and lighting in every shot.`,
+    ...(fixText ? [fixText] : []),
+    VEO_BLOCK6_NEGATIVE,
+  ];
+  return blocks.join(" ").replace(/\s{2,}/g, " ").slice(0, 2400);
+}
+
+const HASHTAG_SPAM_RX = /^(fyp|foryou|foryoupage|viral|viralvideo|parati|followforfollow|f4f|l4l|like4like|trending|explore|comprar|barato|gratis|promocao|ultimaunidade|urgente)$/;
+// Exatamente 3 hashtags, do MENOR para o MAIOR volume de busca (nicho → categoria → ampla). Sem spam/promessas.
+function finalThreeHashtags(list, productName = "") {
+  const norm = (h) => String(h || "").replace(/^#+/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9_]/g, "");
+  const out = [];
+  const push = (h) => {
+    const w = norm(h);
+    if (w.length < 4 || w.length > 28 || HASHTAG_SPAM_RX.test(w) || hasTrademark(w) || out.includes(`#${w}`)) return;
+    out.push(`#${w}`);
+  };
+  (Array.isArray(list) ? list : []).forEach(push);
+  const first = norm(String(productName || "").split(/\s+/).find((x) => norm(x).length >= 4) || "");
+  if (out.length < 3 && first) push(first);
+  ["achadinhostiktok", "tiktokshopbrasil", "tiktokshop"].forEach((h) => { if (out.length < 3) push(h); });
+  return out.slice(0, 3);
+}
+
+async function veoDirector(body, falKey) {
+  const img = normalizeSingleImage(body?.image || body?.imageUrl || body?.directorImage, "image/jpeg");
+  const nome = stripDemonstratives(sanitizeTrademarks(String(body?.productName || body?.nomeProduto || "").trim(), "pt").text) || "";
+  const det = cutAtBoundary(sanitizeTrademarks(String(body?.visualDescription || body?.detalhesProduto || "").trim(), "pt").text, 240);
+  const macro = cutAtBoundary(String(body?.macroDetail || body?.detalheMacro || ""), 160);
+  const fallback = {
+    audience: "",
+    identity: [nome, det].filter(Boolean).join(", "),
+    hand: "natural hand",
+    surface: "",
+    details: macro ? [macro] : [],
+  };
+  const fb = () => ({ ok: true, fallback: true, fields: fallback, hashtags: finalThreeHashtags([], nome), prompt: buildVeoSixBlockPrompt(fallback, 0, 1) });
+  if (!img) return fb();
+  const prompt = [
+    "You are the commercial director of a TikTok Shop video studio. Look at the single clean product photo and describe it for an image-to-video model.",
+    nome ? `Product name (Portuguese): ${nome}.` : "",
+    det ? `Known description: ${det}.` : "",
+    "Return ONLY valid JSON (no markdown) with these English fields:",
+    '{"audience":"specific target buyer, max 12 words","identity":"exact physical description of EVERY visible part: color, texture, proportions, finish, max 60 words, no brand names or logos","hand":"which natural hand holds it, e.g. right hand with neutral nails","surface":"realistic real-world surface/set for this product niche where it rests flat on a stable base, max 14 words","details":["4 to 5 REAL technical details visible in the photo, each max 8 words"],"hashtags":["exactly 3 Brazilian Portuguese hashtags without spaces, ordered from LOWEST to HIGHEST search volume, no spam like fyp/viral, no false promises"],"niche":"one word"}',
+    "Never mention logos, brands, text or prices. Never describe mechanical actions (cutting, inserting, pouring, snapping parts).",
+  ].filter(Boolean).join("\n");
+  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, image_urls: [img], prompt, temperature: 0.5, max_tokens: 700 }, 40000);
+  const txt = r.ok ? extractTextOutput(r.data) : "";
+  const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+  if (!m) return fb();
+  try {
+    const p = JSON.parse(m[0]);
+    const fields = {
+      audience: String(p.audience || ""),
+      identity: String(p.identity || "") || fallback.identity,
+      hand: String(p.hand || "natural hand"),
+      surface: String(p.surface || ""),
+      details: Array.isArray(p.details) ? p.details.map(String) : fallback.details,
+    };
+    return { ok: true, fallback: false, model: r.data?.model, niche: String(p.niche || ""), fields, hashtags: finalThreeHashtags(p.hashtags, nome), prompt: buildVeoSixBlockPrompt(fields, 0, 1) };
+  } catch (_) {
+    return fb();
+  }
+}
+
+// Auditoria pós-geração dos 5 pilares do Manual (frames do vídeo gerado vs. foto de referência)
+async function auditVideoPillars(body, falKey) {
+  const frames = (Array.isArray(body?.frames) ? body.frames : []).map((f) => normalizeSingleImage(f, "image/jpeg")).filter(Boolean).slice(0, 3);
+  const ref = normalizeSingleImage(body?.referenceImage, "image/jpeg");
+  if (!frames.length) return { ok: false, error: "envie frames" };
+  const prompt = [
+    ref ? "Image 1 is the REFERENCE product photo. The following images are frames from the generated product video." : "The images are frames from a generated product video.",
+    "Audit the video frames and answer ONLY with JSON:",
+    'Score each pillar from 0 to 10 (10 = flawless, be strict; any visible defect must be below 9):',
+    '{"watermark_free":0-10 (no watermark/logo/text in any corner),"product_fidelity":0-10 (same product, color and shape as the reference, nothing deformed or duplicated),"physics_ok":0-10 (product rests on a stable base or is held steadily, never floating or standing on narrow tips),"five_fingers":0-10 (every visible hand has exactly five natural fingers; 10 if no hand visible),"dynamic_pace":0-10 (frames show different compositions/zoom levels, not a static shot),"issues":["short Portuguese notes, max 3"]}',
+  ].join("\n");
+  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, image_urls: [...(ref ? [ref] : []), ...frames], prompt, temperature: 0, max_tokens: 300 }, 40000);
+  const txt = r.ok ? extractTextOutput(r.data) : "";
+  const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+  if (!m) return { ok: false, error: "auditoria indisponível" };
+  try {
+    const p = JSON.parse(m[0]);
+    const n = (v) => {
+      if (v === true || String(v).toLowerCase() === "true") return 10;
+      if (v === false || String(v).toLowerCase() === "false") return 0;
+      const x = Number(String(v).replace(",", "."));
+      return Number.isFinite(x) ? Math.min(10, Math.max(0, x)) : 0;
+    };
+    const keys = Object.keys(VEO_PILLAR_FIXES);
+    const grades = {};
+    keys.forEach((k) => { grades[k] = n(p[k]); });
+    const pillars = {};
+    keys.forEach((k) => { pillars[k] = grades[k] >= 9; });
+    const score = keys.filter((k) => pillars[k]).length;
+    const score10 = Math.round((keys.reduce((s, k) => s + grades[k], 0) / keys.length) * 100) / 100;
+    const pass = score10 >= VEO_AUDIT_MIN_SCORE && keys.every((k) => grades[k] >= 9);
+    const fixPillars = pass ? [] : keys.filter((k) => grades[k] < 10);
+    return { ok: true, pillars, grades, score, score10, minScore: VEO_AUDIT_MIN_SCORE, pass, fixPillars, issues: (Array.isArray(p.issues) ? p.issues : []).map((x) => String(x).slice(0, 120)).slice(0, 3) };
+  } catch (_) {
+    return { ok: false, error: "auditoria inválida" };
+  }
+}
+
 function buildSeedanceDirection(body, ctx, durationSec) {
   const fixoRaw = body?.directorLock || body?.nxDirectorLock || null;
   const fixo =
@@ -5103,7 +5128,9 @@ export async function onRequestPost(context) {
         } catch (_) {}
       }
 
-      const seed = resolveClipSeed(body, user.id);
+      // V102: regeração por auditoria — nova seed por tentativa (veoRegen 1..3)
+      const veoRegen = Math.floor(clampNum(body?.veoRegen, 0, 3, 0));
+      const seed = (resolveClipSeed(body, user.id) + veoRegen * 7919) % 2147483647;
       const requestedModel = resolveModelCandidate(body);
 
       // 3) v48: direção cinematográfica de 5 cortes (gancho → órbita → macro 100mm → mãos → hero lock)
@@ -5142,7 +5169,8 @@ export async function onRequestPost(context) {
         buildVeoSixBlockPrompt(
           { ...veoFields, identity: veoFields.identity || sanitizeTrademarks(`${body?.nomeProduto || body?.productName || ""} ${body?.detalhesProduto || ""}`, "en").text, details: veoFields.details || [body?.detalheMacro || ""] },
           cutIdxSafe,
-          Math.max(1, Math.floor(Number(body?.sceneTotal) || 1))
+          Math.max(1, Math.floor(Number(body?.sceneTotal) || 1)),
+          Array.isArray(body?.veoFixPillars) ? body.veoFixPillars.slice(0, 5) : []
         ),
         2600
       );

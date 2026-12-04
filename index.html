@@ -6958,143 +6958,156 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
     });
 
-    // ===========================================================================
-    // V101: VEO 3.1 — plano de tomadas, montagem rítmica, áudio nativo, auditoria dos 5 pilares e 3 hashtags
-    // ===========================================================================
-    // 10s=1 tomada | 15s=2 | 20s=2 | 30s=3 (cada tomada = 8s do Veo 3.1; nunca multiplica custo à toa)
-    function nxVeoShotCount(sec) {
-      const d = Number(sec) || 10;
-      if (d <= 12) return 1;
-      if (d <= 24) return 2;
-      return 3;
-    }
-
-    // Monta cortes secos rítmicos: 1 tomada = take único; 2 tomadas curtas = corte seco A→B; demais = tomadas intercaladas em 2 janelas
-    function nxVeoAssemble(baseGenerated, totalSec) {
-      const S = baseGenerated.length;
-      const mk = (b, a, z, style) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style });
-      if (S <= 1) return baseGenerated.length ? [{ ...mk(baseGenerated[0], 0, 1, "hero_open"), nxDur: totalSec }] : [];
-      if (S === 2 && totalSec <= 17) {
-        return [{ ...mk(baseGenerated[0], 0, 1, "hero_open"), nxDur: totalSec / 2 }, { ...mk(baseGenerated[1], 0, 1, "hero_close"), nxDur: totalSec / 2 }];
-      }
-      const seq = [];
-      baseGenerated.forEach((b, k) => seq.push(mk(b, 0, 0.5, k === 0 ? "hero_open" : "kinetic_showcase")));
-      baseGenerated.forEach((b, k) => seq.push(mk(b, 0.5, 1, k === S - 1 ? "hero_close" : "kinetic_showcase")));
-      return seq.map((x) => ({ ...x, nxDur: totalSec / seq.length }));
-    }
-
-    function nxEncodeWav16(chL, chR, sr) {
-      const n = chL.length;
-      const buf = new ArrayBuffer(44 + n * 4);
-      const v = new DataView(buf);
-      const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-      w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
-      v.setUint32(24, sr, true); v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true);
-      let o = 44;
-      const s16 = (x) => { const c = Math.max(-1, Math.min(1, x)); return c < 0 ? c * 0x8000 : c * 0x7fff; };
-      for (let i = 0; i < n; i++) { v.setInt16(o, s16(chL[i]), true); o += 2; v.setInt16(o, s16(chR[i]), true); o += 2; }
-      return buf;
-    }
-
-    // Trilha + SFX NATIVOS do Veo: decodifica o áudio de cada tomada, concatena (com micro-fade) até a duração final e devolve WAV
-    async function nxVeoNativeSoundtrack(blobs, totalSec) {
-      try {
-        const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-        if (!OAC) return null;
-        const dctx = new OAC(2, 44100, 44100);
-        const bufs = [];
-        for (const b of blobs) {
-          if (!b) continue;
-          try { bufs.push(await dctx.decodeAudioData(await b.arrayBuffer())); } catch {}
-        }
-        if (!bufs.length) return null;
-        const sr = bufs[0].sampleRate;
-        const total = Math.max(1, Math.round(totalSec * sr));
-        const L = new Float32Array(total), R = new Float32Array(total);
-        const fade = Math.round(0.02 * sr);
-        let pos = 0, peak = 0, guard = 0;
-        while (pos < total && guard++ < 40) {
-          for (const bf of bufs) {
-            if (pos >= total) break;
-            const len = Math.min(bf.length, total - pos);
-            const cl = bf.getChannelData(0), cr = bf.numberOfChannels > 1 ? bf.getChannelData(1) : cl;
-            for (let i = 0; i < len; i++) {
-              const g = Math.min(1, i / fade, (len - i) / fade);
-              const a = cl[i] * g, c = cr[i] * g;
-              L[pos + i] = a; R[pos + i] = c;
-              const m = Math.max(Math.abs(a), Math.abs(c)); if (m > peak) peak = m;
-            }
-            pos += len;
-          }
-        }
-        if (peak < 0.003) return null;
-        return nxEncodeWav16(L, R, sr);
-      } catch { return null; }
-    }
-
-    async function nxCaptureFrames(blob, fracs) {
-      const url = URL.createObjectURL(blob);
-      try {
-        const v = document.createElement("video");
-        v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
-        await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error("video")); setTimeout(() => rej(new Error("timeout")), 12000); });
-        const out = [];
-        for (const f of fracs) {
-          v.currentTime = Math.max(0.05, (v.duration || 8) * f);
-          await new Promise((res) => { v.onseeked = res; setTimeout(res, 4000); });
-          const c = document.createElement("canvas");
-          c.width = 360; c.height = 640;
-          c.getContext("2d").drawImage(v, 0, 0, 360, 640);
-          out.push(c.toDataURL("image/jpeg", 0.72));
-        }
-        return out;
-      } finally { URL.revokeObjectURL(url); }
-    }
-
-    function nxVeoBox() {
-      let box = document.getElementById("nxVeoAuditBox");
-      if (!box) {
-        box = document.createElement("div");
-        box.id = "nxVeoAuditBox";
-        box.style.cssText = "margin-top:12px;padding:12px 14px;border:1px solid rgba(34,197,94,.35);border-radius:12px;background:rgba(15,23,42,.6);font-size:12.5px;line-height:1.6;color:#e2e8f0;";
-        const st = document.getElementById("stage");
-        (st && st.parentElement ? st.parentElement : document.body).appendChild(box);
-      }
-      return box;
-    }
-
-    function nxVeoRenderBox(hashtags, audit) {
-      const box = nxVeoBox();
-      const tags = (hashtags || []).slice(0, 3);
-      const L = { watermark_free: "Sem marca d'água nos cantos", product_fidelity: "Fidelidade ao produto", physics_ok: "Física/gravidade real", five_fingers: "5 dedos naturais", dynamic_pace: "Ritmo dinâmico" };
-      let html = `<div style="font-weight:800;color:#86efac;margin-bottom:6px;">🛡️ Blindagem TikTok Shop • Veo 3.1</div>`;
-      if (audit && audit.pillars) {
-        html += Object.keys(L).map((k) => `<div>${audit.pillars[k] ? "✅" : "⚠️"} ${L[k]}</div>`).join("");
-        html += `<div style="margin-top:4px;color:${audit.pass ? "#86efac" : "#fcd34d"};">${audit.pass ? "Auditoria 5/5 aprovada" : `Auditoria ${audit.score}/5 — revise antes de postar${audit.issues && audit.issues.length ? `: ${audit.issues.join("; ")}` : ""}`}</div>`;
-      } else {
-        html += `<div style="color:#94a3b8;">${audit === "pending" ? "Auditando os 5 pilares do vídeo..." : (audit === "unavailable" ? "Auditoria visual indisponível agora." : "")}</div>`;
-      }
-      if (tags.length) {
-        html += `<div style="margin-top:8px;"><strong>3 hashtags (menor → maior volume):</strong> <span id="nxVeoTags">${tags.join(" ")}</span> <button type="button" id="nxVeoTagsCopy" style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;cursor:pointer;">Copiar</button></div>`;
-      }
-      box.innerHTML = html;
-      document.getElementById("nxVeoTagsCopy")?.addEventListener("click", () => { try { navigator.clipboard.writeText(tags.join(" ")); } catch {} });
-    }
-
-    async function nxVeoPostAudit(mediaItems, referenceUrl, hashtags, signal) {
-      nxVeoRenderBox(hashtags, "pending");
-      try {
-        const uniq = [];
-        mediaItems.forEach((m) => { if (m && m.blob && !uniq.some((u) => u.cutIdx === m.cutIdx)) uniq.push(m); });
-        if (!uniq.length) { nxVeoRenderBox(hashtags, "unavailable"); return; }
-        let frames = await nxCaptureFrames(uniq[0].blob, [0.3, 0.75]);
-        if (uniq.length > 1) frames = frames.concat(await nxCaptureFrames(uniq[uniq.length - 1].blob, [0.5]));
-        const ref = referenceUrl ? await prepareVisionImageForDescribe(referenceUrl) : undefined;
-        const r = await callApi({ task: "audit_video_pillars", frames, referenceImage: ref }, 45000, signal || null);
-        nxVeoRenderBox(hashtags, r && r.ok ? r : "unavailable");
-      } catch { nxVeoRenderBox(hashtags, "unavailable"); }
-    }
-
+    // ===========================================================================
+    // V101: VEO 3.1 — plano de tomadas, montagem rítmica, áudio nativo, auditoria dos 5 pilares e 3 hashtags
+    // ===========================================================================
+    // 10s=1 tomada | 15s=2 | 20s=2 | 30s=3 (cada tomada = 8s do Veo 3.1; nunca multiplica custo à toa)
+    function nxVeoShotCount(sec) {
+      const d = Number(sec) || 10;
+      if (d <= 12) return 1;
+      if (d <= 24) return 2;
+      return 3;
+    }
+
+    // Monta cortes secos rítmicos: 1 tomada = take único; 2 tomadas curtas = corte seco A→B; demais = tomadas intercaladas em 2 janelas
+    function nxVeoAssemble(baseGenerated, totalSec) {
+      const S = baseGenerated.length;
+      const mk = (b, a, z, style) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style });
+      if (S <= 1) return baseGenerated.length ? [{ ...mk(baseGenerated[0], 0, 1, "hero_open"), nxDur: totalSec }] : [];
+      if (S === 2 && totalSec <= 17) {
+        return [{ ...mk(baseGenerated[0], 0, 1, "hero_open"), nxDur: totalSec / 2 }, { ...mk(baseGenerated[1], 0, 1, "hero_close"), nxDur: totalSec / 2 }];
+      }
+      const seq = [];
+      baseGenerated.forEach((b, k) => seq.push(mk(b, 0, 0.5, k === 0 ? "hero_open" : "kinetic_showcase")));
+      baseGenerated.forEach((b, k) => seq.push(mk(b, 0.5, 1, k === S - 1 ? "hero_close" : "kinetic_showcase")));
+      return seq.map((x) => ({ ...x, nxDur: totalSec / seq.length }));
+    }
+
+    function nxEncodeWav16(chL, chR, sr) {
+      const n = chL.length;
+      const buf = new ArrayBuffer(44 + n * 4);
+      const v = new DataView(buf);
+      const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true);
+      let o = 44;
+      const s16 = (x) => { const c = Math.max(-1, Math.min(1, x)); return c < 0 ? c * 0x8000 : c * 0x7fff; };
+      for (let i = 0; i < n; i++) { v.setInt16(o, s16(chL[i]), true); o += 2; v.setInt16(o, s16(chR[i]), true); o += 2; }
+      return buf;
+    }
+
+    // Trilha + SFX NATIVOS do Veo: decodifica o áudio de cada tomada, concatena (com micro-fade) até a duração final e devolve WAV
+    async function nxVeoNativeSoundtrack(blobs, totalSec) {
+      try {
+        const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!OAC) return null;
+        const dctx = new OAC(2, 44100, 44100);
+        const bufs = [];
+        for (const b of blobs) {
+          if (!b) continue;
+          try { bufs.push(await dctx.decodeAudioData(await b.arrayBuffer())); } catch {}
+        }
+        if (!bufs.length) return null;
+        const sr = bufs[0].sampleRate;
+        const total = Math.max(1, Math.round(totalSec * sr));
+        const L = new Float32Array(total), R = new Float32Array(total);
+        const fade = Math.round(0.02 * sr);
+        let pos = 0, peak = 0, guard = 0;
+        while (pos < total && guard++ < 40) {
+          for (const bf of bufs) {
+            if (pos >= total) break;
+            const len = Math.min(bf.length, total - pos);
+            const cl = bf.getChannelData(0), cr = bf.numberOfChannels > 1 ? bf.getChannelData(1) : cl;
+            for (let i = 0; i < len; i++) {
+              const g = Math.min(1, i / fade, (len - i) / fade);
+              const a = cl[i] * g, c = cr[i] * g;
+              L[pos + i] = a; R[pos + i] = c;
+              const m = Math.max(Math.abs(a), Math.abs(c)); if (m > peak) peak = m;
+            }
+            pos += len;
+          }
+        }
+        if (peak < 0.003) return null;
+        return nxEncodeWav16(L, R, sr);
+      } catch { return null; }
+    }
+
+    async function nxCaptureFrames(blob, fracs) {
+      const url = URL.createObjectURL(blob);
+      try {
+        const v = document.createElement("video");
+        v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+        await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error("video")); setTimeout(() => rej(new Error("timeout")), 12000); });
+        const out = [];
+        for (const f of fracs) {
+          v.currentTime = Math.max(0.05, (v.duration || 8) * f);
+          await new Promise((res) => { v.onseeked = res; setTimeout(res, 4000); });
+          const c = document.createElement("canvas");
+          c.width = 360; c.height = 640;
+          c.getContext("2d").drawImage(v, 0, 0, 360, 640);
+          out.push(c.toDataURL("image/jpeg", 0.72));
+        }
+        return out;
+      } finally { URL.revokeObjectURL(url); }
+    }
+
+    function nxVeoBox() {
+      let box = document.getElementById("nxVeoAuditBox");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "nxVeoAuditBox";
+        box.style.cssText = "margin-top:12px;padding:12px 14px;border:1px solid rgba(34,197,94,.35);border-radius:12px;background:rgba(15,23,42,.6);font-size:12.5px;line-height:1.6;color:#e2e8f0;";
+        const st = document.getElementById("stage");
+        (st && st.parentElement ? st.parentElement : document.body).appendChild(box);
+      }
+      return box;
+    }
+
+    function nxVeoRenderBox(hashtags, audit) {
+      const box = nxVeoBox();
+      const tags = (hashtags || []).slice(0, 3);
+      const L = { watermark_free: "Sem marca d'água nos cantos", product_fidelity: "Fidelidade ao produto", physics_ok: "Física/gravidade real", five_fingers: "5 dedos naturais", dynamic_pace: "Ritmo dinâmico" };
+      let html = `<div style="font-weight:800;color:#86efac;margin-bottom:6px;">🛡️ Blindagem TikTok Shop • Veo 3.1</div>`;
+      if (audit && audit.pillars) {
+        html += Object.keys(L).map((k) => `<div>${audit.pillars[k] ? "✅" : "⚠️"} ${L[k]}</div>`).join("");
+        const nota = Number.isFinite(Number(audit.score10)) ? ` • nota ${Number(audit.score10).toFixed(1).replace(".", ",")}/10` : "";
+        html += `<div style="margin-top:4px;color:${audit.pass ? "#86efac" : "#fcd34d"};">${audit.pass ? `Auditoria 5/5 aprovada${nota}` : `Auditoria ${audit.score}/5${nota} — revise antes de postar${audit.issues && audit.issues.length ? `: ${audit.issues.join("; ")}` : ""}`}</div>`;
+      } else {
+        html += `<div style="color:#94a3b8;">${audit === "pending" ? "Auditando os 5 pilares do vídeo..." : (audit === "unavailable" ? "Auditoria visual indisponível agora." : "")}</div>`;
+      }
+      if (tags.length) {
+        html += `<div style="margin-top:8px;"><strong>3 hashtags (menor → maior volume):</strong> <span id="nxVeoTags">${tags.join(" ")}</span> <button type="button" id="nxVeoTagsCopy" style="margin-left:6px;padding:2px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;cursor:pointer;">Copiar</button></div>`;
+      }
+      box.innerHTML = html;
+      document.getElementById("nxVeoTagsCopy")?.addEventListener("click", () => { try { navigator.clipboard.writeText(tags.join(" ")); } catch {} });
+    }
+
+    // V102: auditoria por tomada ANTES de entregar; nota < 9,8 => o chamador regera com prompt corrigido
+    async function nxVeoAuditClip(videoUrl, referenceUrl, signal) {
+      try {
+        const blob = await fetchMediaBlob(videoUrl);
+        const frames = await nxCaptureFrames(blob, [0.25, 0.6, 0.9]);
+        if (!frames.length) return null;
+        const ref = referenceUrl ? await prepareVisionImageForDescribe(referenceUrl) : undefined;
+        const r = await callApi({ task: "audit_video_pillars", frames, referenceImage: ref }, 45000, signal || null);
+        return r && r.ok && Number.isFinite(Number(r.score10)) ? r : null;
+      } catch (e) { return null; }
+    }
+
+    async function nxVeoPostAudit(mediaItems, referenceUrl, hashtags, signal) {
+      nxVeoRenderBox(hashtags, "pending");
+      try {
+        const uniq = [];
+        mediaItems.forEach((m) => { if (m && m.blob && !uniq.some((u) => u.cutIdx === m.cutIdx)) uniq.push(m); });
+        if (!uniq.length) { nxVeoRenderBox(hashtags, "unavailable"); return; }
+        let frames = await nxCaptureFrames(uniq[0].blob, [0.3, 0.75]);
+        if (uniq.length > 1) frames = frames.concat(await nxCaptureFrames(uniq[uniq.length - 1].blob, [0.5]));
+        const ref = referenceUrl ? await prepareVisionImageForDescribe(referenceUrl) : undefined;
+        const r = await callApi({ task: "audit_video_pillars", frames, referenceImage: ref }, 45000, signal || null);
+        nxVeoRenderBox(hashtags, r && r.ok ? r : "unavailable");
+      } catch { nxVeoRenderBox(hashtags, "unavailable"); }
+    }
+
     btnBuild.addEventListener("click", async () => {
       if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
 
@@ -7490,6 +7503,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               // Motor primário (Seedance 2.5): máx. 50s por tentativa; ao estourar, pula direto p/ o fallback rápido
               // (H3-Max → Wan 2.2) via clipChainSkip, sem repetir o motor lento.
               let chainSkip = 0;
+              let veoRegen = 0, veoFix = [], veoBest = null;
+              const VEO_MAX_REGEN = 2;
               const PRIMARY_ATTEMPT_MS = isVeo ? 240000 : 110000;
               const FALLBACK_ATTEMPT_MS = 110000;
               for (let att = 1; att <= 3; att++) {
@@ -7512,6 +7527,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     engine: chosenEngine,
                     videoEngine: isVeo ? (isVeoNative ? "veo-3.1-native" : "veo-3.1") : (chosenEngine === "h3_max" ? "h3-max" : undefined),
                     veoDirector: isVeo ? (veoDirectorFields || undefined) : undefined,
+                    veoRegen: isVeo ? veoRegen : undefined,
+                    veoFixPillars: isVeo && veoFix.length ? veoFix : undefined,
                     imageUrl: kfUrl,
                     sceneIndex: act.sceneIndex,
                     sceneIndices: act.sceneIndices,
@@ -7531,6 +7548,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                   if (qVid.engine) engineUsed = qVid.engine;
                   pipeStates[i].status = "3D GPU";
                   const rVid = await pollFalJob(qVid, (st) => { pipeStates[i].status = `3D${att > 1 ? ` (r${att})` : ""}: ${st}`; }, attemptCtrl.signal);
+                  if (rVid && rVid.videoUrl && isVeo) {
+                    // V102: auditoria dos 5 pilares (nota mínima 9,8/10); reprovada => regera automaticamente a tomada
+                    pipeStates[i].status = "Auditando 5 pilares...";
+                    renderPipelineUI();
+                    const au = await nxVeoAuditClip(rVid.videoUrl, kfUrl, attemptCtrl.signal);
+                    const sc = au ? Number(au.score10) : null;
+                    if (!veoBest || (sc !== null && sc > veoBest.score)) veoBest = { url: rVid.videoUrl, score: sc === null ? -1 : sc };
+                    if (au && !au.pass && veoRegen < VEO_MAX_REGEN && !runSignal.aborted && !deadlineReached) {
+                      veoRegen++;
+                      veoFix = Array.isArray(au.fixPillars) ? au.fixPillars : [];
+                      pipeStates[i].status = `Nota ${sc.toFixed(1)}/10 < 9,8 — regerando (${veoRegen}/${VEO_MAX_REGEN})...`;
+                      renderPipelineUI();
+                      att--; // regeração por auditoria não consome as tentativas de erro
+                      continue;
+                    }
+                    rVid.videoUrl = veoBest.url;
+                  }
                   if (rVid && rVid.videoUrl) {
                     readyClipUrls[i] = rVid.videoUrl;
                     cutErrors[i] = "";
