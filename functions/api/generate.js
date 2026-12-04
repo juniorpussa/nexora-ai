@@ -3053,6 +3053,34 @@ async function fetchViaApify(url, env, productId = "", diag = []) {
   return null;
 }
 
+// V106 (cost-router): cache dos dados do link TikTok Shop por product_id no Supabase (tabela tiktok_link_cache; ver supabase/tiktok_link_cache.sql).
+// Qualquer falha (tabela ausente, rede) é silenciosa: o fluxo segue para os scrapers como antes.
+const LINK_CACHE_TTL_MS = 30 * 24 * 3600 * 1000;
+async function linkCacheGet(env, productId) {
+  try {
+    if (!productId || !/^\d{6,24}$/.test(productId) || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/tiktok_link_cache?product_id=eq.${productId}&select=data,updated_at&limit=1`, {
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
+    });
+    if (!r.ok) return null;
+    const row = (await r.json())?.[0];
+    if (!row || !row.data || Date.now() - Date.parse(row.updated_at) > LINK_CACHE_TTL_MS) return null;
+    return row.data;
+  } catch (_) {
+    return null;
+  }
+}
+async function linkCachePut(env, productId, data) {
+  try {
+    if (!productId || !/^\d{6,24}$/.test(productId) || !data || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
+    await fetch(`${env.SUPABASE_URL}/rest/v1/tiktok_link_cache?on_conflict=product_id`, {
+      method: "POST",
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ product_id: productId, data, updated_at: new Date().toISOString() }),
+    });
+  } catch (_) {}
+}
+
 async function fetchProductLink(body, falKey, env = {}) {
   const raw = String(body.url || body.link || "").trim();
   let startUrl;
@@ -3097,6 +3125,11 @@ async function fetchProductLink(body, falKey, env = {}) {
 
   // b) cascata com renderização completa: 1º Apify (proxy residencial BR) → 2º ScraperAPI render+premium BR → 3º Jina Reader
   diag.push({ stage: "config", apifyConfigured: !!apifyToken(env), scraperApiConfigured: !!scraperKey(env) });
+  let cacheHit = false;
+  if (!data && productId) {
+    const cached = await linkCacheGet(env, productId);
+    if (cached && enoughProductData(cached)) { data = cached; source = "cache"; cacheHit = true; diag.push({ stage: "cache", hit: true }); }
+  }
   if (!data && safeFinal && onTikTok && apifyToken(env)) {
     const ap = await fetchViaApify(scrapeUrl, env, productId, diag);
     if (enoughProductData(ap)) { data = ap; source = "apify"; }
@@ -3110,6 +3143,7 @@ async function fetchProductLink(body, falKey, env = {}) {
     diag.push({ stage: "jina", ok: enoughProductData(j) });
     if (enoughProductData(j)) { data = j; source = "jina"; }
   }
+  if (data && !cacheHit && source !== "link-compartilhado" && productId) await linkCachePut(env, productId, data);
   // 4) Sem scraper pago: usa título + foto principal do próprio link compartilhado (og_info do redirect de login)
   if (!data && loginSeed && loginSeed.image && loginSeed.title) {
     data = { title: loginSeed.title, description: "", props: "", images: [loginSeed.image] };
