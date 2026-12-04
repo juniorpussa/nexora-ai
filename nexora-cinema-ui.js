@@ -1826,6 +1826,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
 
   // V54: catálogo local de 200 trilhas livres (CC0 / Domínio Público) agrupadas por categoria — tracks/catalog.js
   const TRACK_CATEGORY_LABELS = {
+    veo: "🎬 Veo Comercial (instrumentais reais • sem voz)",
     luxo: "💎 Luxo & Cinemático", energetico: "⚡ Energético & Pop", tech: "🤖 Tech & Eletrônico", beleza: "💄 Beleza & Moda",
     "cozinha-casa": "🏠 Cozinha & Casa", fitness: "🏋️ Fitness & Suplementos", automotivo: "🏎️ Automotivo & Phonk",
     calma: "🌙 Calmas (somente bebê / sono / meditação)"
@@ -1899,7 +1900,9 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
     const moodOk = (t) => trackOk(t) && (calmNiche ? t.mood === "calm" : (/^(upbeat|happy|bright|commercial|energetic|pop)$/.test(t.mood || "") || !t.mood));
     const inCat = catalogTracks().filter((t) => t.category === cat && moodOk(t)).map((t) => t.file);
     const allMood = catalogTracks().filter(moodOk).map((t) => t.file);
-    const pool = inCat.length >= 5 ? inCat : (allMood.length ? allMood : all);
+    // V101: trilhas comerciais reais do Veo (instrumentais, -14 LUFS) têm prioridade em qualquer nicho
+    const veoPool = catalogTracks().filter((t) => t.category === "veo" && moodOk(t)).map((t) => t.file);
+    const pool = veoPool.length >= 5 ? veoPool : (inCat.length >= 5 ? inCat : (allMood.length ? allMood : all));
     const notLast = pool.filter((p) => p !== last);
     out.push(...shuffle(notLast.filter((p) => !used.includes(p))), ...shuffle(notLast.filter((p) => used.includes(p))));
     const slug = String(id || "").replace(/_/g, "-");

@@ -811,16 +811,22 @@ const ALLOWED_SCENE_MODELS = new Set([
 // (override sem deploy de código: env VIDEO_ENGINE ou body.videoEngine)
 // ============================================================================
 // V53: motor padrão econômico = MiniMax H3-Max (reference-to-video → image-to-video → turbo → Wan 2.2)
-const VIDEO_ENGINE = "h3-max";
+// V101: motor padrão = Veo 3.1 (econômico: lite sem áudio; "veo-3.1-native": fast com trilha+SFX nativos)
+const VIDEO_ENGINE = "veo-3.1";
 
 const CLIP_MODEL_SEEDANCE25_REF = "bytedance/seedance-2.5/us/reference-to-video";
 const CLIP_MODEL_H3_MAX_REF = "minimax/h3-max/reference-to-video";
 const CLIP_MODEL_H3_MAX = "minimax/h3-max/image-to-video";
 const CLIP_MODEL_H3_MAX_TURBO = "minimax/h3-max-turbo/image-to-video";
 const CLIP_MODEL_WAN22_A14B = "fal-ai/wan/v2.2-a14b/image-to-video";
+const CLIP_MODEL_VEO31_LITE = "fal-ai/veo3.1/lite/image-to-video";
+const CLIP_MODEL_VEO31_FAST = "fal-ai/veo3.1/fast/image-to-video";
+const VEO_CLIP_SECONDS = 8;
 
 // Cadeia de fallback por motor (rede de segurança final: Wan 2.2 A14B)
 const VIDEO_ENGINE_CHAINS = {
+  "veo-3.1": [CLIP_MODEL_VEO31_LITE, CLIP_MODEL_VEO31_FAST, CLIP_MODEL_H3_MAX, CLIP_MODEL_WAN22_A14B],
+  "veo-3.1-native": [CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE, CLIP_MODEL_H3_MAX, CLIP_MODEL_WAN22_A14B],
   "h3-max": [CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_H3_MAX_TURBO, CLIP_MODEL_WAN22_A14B],
   "seedance-2.5": [CLIP_MODEL_SEEDANCE25_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_WAN22_A14B],
   "wan-2.2": [CLIP_MODEL_WAN22_A14B],
@@ -828,6 +834,8 @@ const VIDEO_ENGINE_CHAINS = {
 
 // Créditos cobrados do usuário por clipe (mantido 3 — sistema de créditos intacto)
 const CLIP_MODEL_TIERS = {
+  [CLIP_MODEL_VEO31_LITE]: 3,
+  [CLIP_MODEL_VEO31_FAST]: 3,
   [CLIP_MODEL_SEEDANCE25_REF]: 3,
   [CLIP_MODEL_H3_MAX_REF]: 3,
   [CLIP_MODEL_H3_MAX]: 3,
@@ -836,6 +844,8 @@ const CLIP_MODEL_TIERS = {
 };
 
 const CLIP_MODEL_LABELS = {
+  [CLIP_MODEL_VEO31_LITE]: "Veo 3.1 Lite",
+  [CLIP_MODEL_VEO31_FAST]: "Veo 3.1 Fast",
   [CLIP_MODEL_SEEDANCE25_REF]: "Seedance 2.5 Reference (multi-corte)",
   [CLIP_MODEL_H3_MAX_REF]: "MiniMax H3-Max Reference",
   [CLIP_MODEL_H3_MAX]: "MiniMax H3-Max",
@@ -851,6 +861,8 @@ const H3_MAX_RESOLUTION = "768P";
 // Custo US$ por SEGUNDO (tabela fal.ai em 02/12/2026; Wan é preço fixo por clipe de 5s = 0,15/5).
 // Ajustável via env FAL_CLIP_COSTS_JSON (valores por segundo), ex: {"minimax/h3-max/image-to-video":0.08}
 const CLIP_COST_USD_PER_SEC_DEFAULT = {
+  [CLIP_MODEL_VEO31_LITE]: 0.05, // estimativa (ajuste via FAL_CLIP_COSTS_JSON)
+  [CLIP_MODEL_VEO31_FAST]: 0.15, // estimativa conservadora (com áudio nativo)
   [CLIP_MODEL_SEEDANCE25_REF]: 0.473,
   [CLIP_MODEL_H3_MAX_REF]: 0.05, // V53: reference-to-video US$ 0,05/s
   [CLIP_MODEL_H3_MAX]: 0.03, // V53: image-to-video US$ 0,03/s
@@ -1642,6 +1654,8 @@ const ACTION_ALIASES = {
   creative_director: "creative_director",
   fill_visual_fields: "fill_visual_fields",
   audit_scene_frame: "audit_scene_frame",
+  veo_director: "veo_director",
+  audit_video_pillars: "audit_video_pillars",
   verify_distinct_angle: "verify_distinct_angle",
   triage_product_photos: "triage_product_photos",
   triage_photos: "triage_product_photos",
@@ -1959,6 +1973,7 @@ function getRuntimeConfig(env) {
 function normalizeVideoEngine(raw) {
   const s = String(raw || "").trim().toLowerCase();
   if (!s) return "";
+  if (/veo/.test(s)) return /native|nativ|cinema|audio/.test(s) ? "veo-3.1-native" : "veo-3.1";
   if (/seedance/.test(s)) return "seedance-2.5";
   if (/h3|minimax|hailuo/.test(s)) return "h3-max";
   if (/wan/.test(s)) return "wan-2.2";
@@ -1976,10 +1991,12 @@ function resolveSeedanceDuration(body, totalSeconds) {
   return totalSeconds <= 10 ? "8" : "10";
 }
 
+const isVeoModel = (m) => m === CLIP_MODEL_VEO31_LITE || m === CLIP_MODEL_VEO31_FAST;
 const isH3Model = (m) => m === CLIP_MODEL_H3_MAX || m === CLIP_MODEL_H3_MAX_REF || m === CLIP_MODEL_H3_MAX_TURBO;
 
 function clipSecondsForModel(model, body, totalSeconds) {
   if (model === CLIP_MODEL_SEEDANCE25_REF) return Number(resolveSeedanceDuration(body, totalSeconds));
+  if (isVeoModel(model)) return VEO_CLIP_SECONDS;
   if (isH3Model(model)) return H3_MAX_DURATION;
   return WAN22_CLIP_SECONDS;
 }
@@ -2598,6 +2615,147 @@ function collectClipReferenceImages(body, primaryImageUrl) {
   return out.slice(0, 9);
 }
 
+// ============================================================================
+// V101: VEO 3.1 — Diretor Comercial IA + Arquitetura Modular de 6 Blocos (Manual de Blindagem TikTok Shop)
+// ============================================================================
+function buildVeoPayload({ prompt, imageUrl, audio, seed }) {
+  return {
+    prompt,
+    image_url: imageUrl,
+    aspect_ratio: "9:16",
+    duration: `${VEO_CLIP_SECONDS}s`,
+    resolution: "720p",
+    generate_audio: audio === true,
+    ...(Number.isFinite(seed) ? { seed } : {}),
+  };
+}
+
+const VEO_BLOCK2_DYNAMICS =
+  "Fast-paced editing with rapid dry cuts, sharp whip zooms and punch zooms onto product details, crisp visual effects and punchy sound effects, driving high-energy upbeat soundtrack.";
+const VEO_BLOCK6_NEGATIVE =
+  "Natural hand anatomy with five natural fingers per hand, sharp product consistency, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos.";
+
+function veoCleanEn(v, max) {
+  const t = sanitizeTrademarks(String(v || ""), "en").text;
+  return cutAtBoundary(cleanInlineText(t, max + 40), max).replace(/[<>{}"]/g, "").trim();
+}
+
+// Monta os 6 blocos em inglês. `d` = campos do Diretor (ou fallback determinístico). Só a tomada muda entre os clipes.
+function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1) {
+  const audience = veoCleanEn(d.audience, 80) || "Brazilian TikTok Shop shoppers looking for smart everyday finds";
+  const identity = veoCleanEn(d.identity, 420) || "the exact product shown in the reference photo, same colors, textures, proportions and finish";
+  const hand = veoCleanEn(d.hand, 40) || "natural hand";
+  const surface = veoCleanEn(d.surface, 90) || "clean modern tabletop";
+  const details =
+    (Array.isArray(d.details) ? d.details : String(d.details || "").split(/[;|]/))
+      .map((x) => veoCleanEn(x, 70))
+      .filter(Boolean)
+      .slice(0, 5)
+      .join(", ") || "the real surface finish, edges, proportions and ergonomics";
+  const n = Math.max(1, shotTotal | 0);
+  const i = Math.min(Math.max(0, shotIdx | 0), n - 1);
+  const shot =
+    n === 1
+      ? "Single continuous take: presentation in hand and on the table with punch zooms, macro detail beats, ending on a clean hero frame"
+      : i === 0
+        ? "Shot 1: presentation of the product on the table and in hand with punch zooms"
+        : i === n - 1
+          ? "Final shot: macro close-ups of the real details, ending on a clean hero frame"
+          : `Shot ${i + 1}: slow orbit and macro detail beats around the product, same set and lighting as the other shots`;
+  const blocks = [
+    `Ultra-dynamic vertical 9:16 product showcase commercial for TikTok Shop aimed at ${audience}.`,
+    VEO_BLOCK2_DYNAMICS,
+    `Product identity (keep 100% faithful to the reference image): ${identity}. No logos, brand names or trademarks on the product or on any secondary object.`,
+    `The product is always held steadily in a ${hand} or resting flat on its side / stable base on a ${surface} — never standing upright on narrow tips and never floating.`,
+    `Safe demonstration scope: only real structural close-ups of ${details}, shine and ergonomics; no complex mechanical simulation — never inserting, cutting, pouring liquids or snapping together millimetric parts. ${shot}. Same locked set and lighting in every shot.`,
+    VEO_BLOCK6_NEGATIVE,
+  ];
+  return blocks.join(" ").replace(/\s{2,}/g, " ").slice(0, 2400);
+}
+
+const HASHTAG_SPAM_RX = /^(fyp|foryou|foryoupage|viral|viralvideo|parati|followforfollow|f4f|l4l|like4like|trending|explore|comprar|barato|gratis|promocao|ultimaunidade|urgente)$/;
+// Exatamente 3 hashtags, do MENOR para o MAIOR volume de busca (nicho → categoria → ampla). Sem spam/promessas.
+function finalThreeHashtags(list, productName = "") {
+  const norm = (h) => String(h || "").replace(/^#+/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9_]/g, "");
+  const out = [];
+  const push = (h) => {
+    const w = norm(h);
+    if (w.length < 4 || w.length > 28 || HASHTAG_SPAM_RX.test(w) || hasTrademark(w) || out.includes(`#${w}`)) return;
+    out.push(`#${w}`);
+  };
+  (Array.isArray(list) ? list : []).forEach(push);
+  const first = norm(String(productName || "").split(/\s+/).find((x) => norm(x).length >= 4) || "");
+  if (out.length < 3 && first) push(first);
+  ["achadinhostiktok", "tiktokshopbrasil", "tiktokshop"].forEach((h) => { if (out.length < 3) push(h); });
+  return out.slice(0, 3);
+}
+
+async function veoDirector(body, falKey) {
+  const img = normalizeSingleImage(body?.image || body?.imageUrl || body?.directorImage, "image/jpeg");
+  const nome = stripDemonstratives(sanitizeTrademarks(String(body?.productName || body?.nomeProduto || "").trim(), "pt").text) || "";
+  const det = cutAtBoundary(sanitizeTrademarks(String(body?.visualDescription || body?.detalhesProduto || "").trim(), "pt").text, 240);
+  const macro = cutAtBoundary(String(body?.macroDetail || body?.detalheMacro || ""), 160);
+  const fallback = {
+    audience: "",
+    identity: [nome, det].filter(Boolean).join(", "),
+    hand: "natural hand",
+    surface: "",
+    details: macro ? [macro] : [],
+  };
+  const fb = () => ({ ok: true, fallback: true, fields: fallback, hashtags: finalThreeHashtags([], nome), prompt: buildVeoSixBlockPrompt(fallback, 0, 1) });
+  if (!img) return fb();
+  const prompt = [
+    "You are the commercial director of a TikTok Shop video studio. Look at the single clean product photo and describe it for an image-to-video model.",
+    nome ? `Product name (Portuguese): ${nome}.` : "",
+    det ? `Known description: ${det}.` : "",
+    "Return ONLY valid JSON (no markdown) with these English fields:",
+    '{"audience":"specific target buyer, max 12 words","identity":"exact physical description of EVERY visible part: color, texture, proportions, finish, max 60 words, no brand names or logos","hand":"which natural hand holds it, e.g. right hand with neutral nails","surface":"realistic real-world surface/set for this product niche where it rests flat on a stable base, max 14 words","details":["4 to 5 REAL technical details visible in the photo, each max 8 words"],"hashtags":["exactly 3 Brazilian Portuguese hashtags without spaces, ordered from LOWEST to HIGHEST search volume, no spam like fyp/viral, no false promises"],"niche":"one word"}',
+    "Never mention logos, brands, text or prices. Never describe mechanical actions (cutting, inserting, pouring, snapping parts).",
+  ].filter(Boolean).join("\n");
+  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, image_urls: [img], prompt, temperature: 0.5, max_tokens: 700 }, 40000);
+  const txt = r.ok ? extractTextOutput(r.data) : "";
+  const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+  if (!m) return fb();
+  try {
+    const p = JSON.parse(m[0]);
+    const fields = {
+      audience: String(p.audience || ""),
+      identity: String(p.identity || "") || fallback.identity,
+      hand: String(p.hand || "natural hand"),
+      surface: String(p.surface || ""),
+      details: Array.isArray(p.details) ? p.details.map(String) : fallback.details,
+    };
+    return { ok: true, fallback: false, model: r.data?.model, niche: String(p.niche || ""), fields, hashtags: finalThreeHashtags(p.hashtags, nome), prompt: buildVeoSixBlockPrompt(fields, 0, 1) };
+  } catch (_) {
+    return fb();
+  }
+}
+
+// Auditoria pós-geração dos 5 pilares do Manual (frames do vídeo gerado vs. foto de referência)
+async function auditVideoPillars(body, falKey) {
+  const frames = (Array.isArray(body?.frames) ? body.frames : []).map((f) => normalizeSingleImage(f, "image/jpeg")).filter(Boolean).slice(0, 3);
+  const ref = normalizeSingleImage(body?.referenceImage, "image/jpeg");
+  if (!frames.length) return { ok: false, error: "envie frames" };
+  const prompt = [
+    ref ? "Image 1 is the REFERENCE product photo. The following images are frames from the generated product video." : "The images are frames from a generated product video.",
+    "Audit the video frames and answer ONLY with JSON:",
+    '{"watermark_free":true|false (no watermark/logo/text in any corner),"product_fidelity":true|false (same product, color and shape as the reference, nothing deformed or duplicated),"physics_ok":true|false (product rests on a stable base or is held steadily, never floating or standing on narrow tips),"five_fingers":true|false (every visible hand has exactly five natural fingers; true if no hand visible),"dynamic_pace":true|false (frames show different compositions/zoom levels, not a static shot),"issues":["short Portuguese notes, max 3"]}',
+  ].join("\n");
+  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, image_urls: [...(ref ? [ref] : []), ...frames], prompt, temperature: 0, max_tokens: 300 }, 40000);
+  const txt = r.ok ? extractTextOutput(r.data) : "";
+  const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+  if (!m) return { ok: false, error: "auditoria indisponível" };
+  try {
+    const p = JSON.parse(m[0]);
+    const b = (v) => v === true || String(v).toLowerCase() === "true";
+    const pillars = { watermark_free: b(p.watermark_free), product_fidelity: b(p.product_fidelity), physics_ok: b(p.physics_ok), five_fingers: b(p.five_fingers), dynamic_pace: b(p.dynamic_pace) };
+    const score = Object.values(pillars).filter(Boolean).length;
+    return { ok: true, pillars, score, pass: score === 5, issues: (Array.isArray(p.issues) ? p.issues : []).map((x) => String(x).slice(0, 120)).slice(0, 3) };
+  } catch (_) {
+    return { ok: false, error: "auditoria inválida" };
+  }
+}
+
 function buildSeedanceDirection(body, ctx, durationSec) {
   const fixoRaw = body?.directorLock || body?.nxDirectorLock || null;
   const fixo =
@@ -2900,7 +3058,7 @@ async function generateSeoPack(body, falKey) {
     restricoes.length ? `Restrições reais — NUNCA afirme o contrário: ${restricoes.join("; ")}.` : "",
     'Responda APENAS com JSON válido (sem markdown) neste formato: {"tiktok":{"title":"","description":"","hashtags":[]},"instagram":{"title":"","description":"","hashtags":[]},"youtube":{"title":"","description":"","hashtags":[]},"facebook":{"title":"","description":"","hashtags":[]}}.',
     `Limites: tiktok título até ${SEO_PLATFORMS.tiktok.titleMax} e descrição até ${SEO_PLATFORMS.tiktok.descMax} caracteres, 4 a 6 hashtags; instagram título até ${SEO_PLATFORMS.instagram.titleMax}, descrição até ${SEO_PLATFORMS.instagram.descMax}, 5 a 8 hashtags; youtube título até ${SEO_PLATFORMS.youtube.titleMax}, descrição até ${SEO_PLATFORMS.youtube.descMax}, 3 a 5 hashtags (inclua shorts); facebook título até ${SEO_PLATFORMS.facebook.titleMax}, descrição até ${SEO_PLATFORMS.facebook.descMax}, 2 a 4 hashtags.`,
-    "Regras: palavras-chave de busca no início do título; benefícios concretos ligados às características reais; NUNCA cite marcas registradas; sem escassez falsa (últimas unidades, enquanto tem estoque); não invente preço, frete, desconto nem características ausentes da ficha (ex.: à prova d'água); sem emojis; sem repetir palavras em sequência; hashtags sem espaços e sem o símbolo # nas strings.",
+    "Regras: palavras-chave de busca no início do título; benefícios concretos ligados às características reais; NUNCA cite marcas registradas; sem escassez falsa (últimas unidades, enquanto tem estoque); não invente preço, frete, desconto nem características ausentes da ficha (ex.: à prova d'água); sem emojis; sem repetir palavras em sequência; hashtags sem espaços e sem o símbolo # nas strings; em CADA plataforma use EXATAMENTE 3 hashtags, ordenadas do MENOR para o MAIOR volume de busca (nicho, categoria, ampla), sem spam (fyp/viral) e sem promessas enganosas.",
     `Variação #${String(body.variationNonce || Date.now()).slice(-10)}.`,
   ].filter(Boolean).join("\n");
 
@@ -2934,7 +3092,7 @@ async function generateSeoPack(body, falKey) {
       const description = cleanSeoText(src.description, cfg.descMax);
       if (!title && !description) continue;
       const extra = key === "youtube" ? ["shorts", ...baseTags] : baseTags;
-      seo[key] = { label: cfg.label, title, description, hashtags: cleanSeoHashtags(src.hashtags, extra, cfg.tags[1]) };
+      seo[key] = { label: cfg.label, title, description, hashtags: finalThreeHashtags(cleanSeoHashtags(src.hashtags, extra, 8), nome) };
     }
     if (Object.keys(seo).length) return { ok: true, seo, model };
     lastErr = "SEO vazio";
@@ -4286,6 +4444,16 @@ export async function onRequestPost(context) {
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
 
+    if (action === "veo_director") {
+      const out = await veoDirector(body, falKey);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
+    if (action === "audit_video_pillars") {
+      const out = await auditVideoPillars(body, falKey);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
     if (action === "audit_scene_frame") {
       const out = await auditSceneFrame(body, falKey);
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
@@ -4967,6 +5135,17 @@ export async function onRequestPost(context) {
       const safeClipImage = kitFirst || stitch.imageUrl;
       const buildSafeH3Payload = () => buildH3MaxPayload({ prompt: safeClipPrompt, imageUrl: safeClipImage, seed });
 
+      // V101: prompt Veo = 6 blocos (campos do Diretor IA vindos do cliente + tomada atual); sem 6 ângulos obrigatórios
+      const veoNativeAudio = videoEngine === "veo-3.1-native";
+      const veoFields = body?.veoDirector && typeof body.veoDirector === "object" ? body.veoDirector : {};
+      const veoPromptFinal = toFalSafePrompt(
+        buildVeoSixBlockPrompt(
+          { ...veoFields, identity: veoFields.identity || sanitizeTrademarks(`${body?.nomeProduto || body?.productName || ""} ${body?.detalhesProduto || ""}`, "en").text, details: veoFields.details || [body?.detalheMacro || ""] },
+          cutIdxSafe,
+          Math.max(1, Math.floor(Number(body?.sceneTotal) || 1))
+        ),
+        2600
+      );
       const attempts = [];
       let usedModel = "";
       let usedPrompt = clipPrompt;
@@ -4982,6 +5161,13 @@ export async function onRequestPost(context) {
           }
           promptForModel = direcao.prompt;
           payload = buildSeedancePayload({ prompt: promptForModel, imageUrls: refImages, duration: seedanceDuration, seed });
+        } else if (isVeoModel(model)) {
+          if (!stitch.imageUrl) {
+            attempts.push({ model, skipped: "sem image_url" });
+            continue;
+          }
+          promptForModel = veoPromptFinal;
+          payload = buildVeoPayload({ prompt: promptForModel, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed });
         } else if (model === CLIP_MODEL_H3_MAX_REF) {
           if (refImages.length === 0) {
             attempts.push({ model, skipped: "sem imagens de referência" });
@@ -5053,8 +5239,9 @@ export async function onRequestPost(context) {
         engineAttempts: attempts,
         modelLocked: true,
         ...(requestedModel && requestedModel !== usedEndpoint ? { requestedModelIgnored: requestedModel } : {}),
+        veoNativeAudio: isVeoModel(usedEndpoint) && veoNativeAudio && usedEndpoint === CLIP_MODEL_VEO31_FAST,
         resolution:
-          usedEndpoint === CLIP_MODEL_SEEDANCE25_REF ? SEEDANCE_RESOLUTION : isH3Model(usedEndpoint) ? H3_MAX_RESOLUTION : runtimeCfg.resolution,
+          isVeoModel(usedEndpoint) ? "720p" : usedEndpoint === CLIP_MODEL_SEEDANCE25_REF ? SEEDANCE_RESOLUTION : isH3Model(usedEndpoint) ? H3_MAX_RESOLUTION : runtimeCfg.resolution,
         referenceImagesSent: usedEndpoint === CLIP_MODEL_SEEDANCE25_REF || usedEndpoint === CLIP_MODEL_H3_MAX_REF ? refImages.length : 1,
         ...(direcao
           ? {
