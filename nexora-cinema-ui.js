@@ -12,7 +12,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v99_openrouter_cascade_single_unit"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;

@@ -2326,7 +2326,10 @@ function buildSceneBlueprint(totalSec, nicheKey, personaGender, useHands = false
       text = `${text} ${SCENE_MOTION_ZOOM} ${NO_HANDS_CLAUSE}`; // mão SOMENTE na cena final de uso real
     }
 
-    scenes.push({ index: i, total, role, kitKeys: kit, seconds: SCENE_SECONDS, text });
+    const BG_LOCK = " Keep the exact same background wall, lighting, and surface from scene 1, no room change, no new furniture or wall between cuts.";
+    const HERO_END = " FINAL SCENE MANDATORY: smooth tilt-down from above combined with a soft pull-back zoom-out, ending on the WHOLE product, full body, completely visible and well framed inside the TikTok safe zone with free margin at top and bottom; never cropped and never too close at the end.";
+    const t2 = text + BG_LOCK + (i === total - 1 ? HERO_END : "");
+    scenes.push({ index: i, total, role, kitKeys: kit, seconds: SCENE_SECONDS, text: t2 });
   }
   return scenes;
 }
@@ -2462,6 +2465,7 @@ function buildEconomicClipPrompt(ctx, body, cutIndex, isContinuation) {
       parts.length = 0;
       const subject = `${productName}${productDesc ? ` (${productDesc})` : ""}`;
       parts.push(buildAngleLegend(body));
+      parts.push("Locked studio: keep the exact same background wall, lighting, and surface from scene 1, no room change between cuts.");
       parts.push("TikTok safe-zone framing: product centered, free margin at top and bottom, never crop the top of the product, product stays fully inside the frame at all times.");
       { const ess = cleanInlineText(String(body?.realProductEssence || ""), 300); if (ess) parts.push(`What this product really is (do not invent any other function): ${ess}`); }
       if (scs.length === 1) {
@@ -4748,6 +4752,16 @@ export async function onRequestPost(context) {
         const rawAnglePrompt = String(promptText || "");
         if (/facing\s+left|left[-\s]facing|left\s+3\/4/i.test(rawAnglePrompt)) finalScenePrompt = `${finalScenePrompt} ${ANGLE_LEFT_CLAUSE}`;
         else if (/facing\s+right|right[-\s]facing|right\s+3\/4/i.test(rawAnglePrompt)) finalScenePrompt = `${finalScenePrompt} ${ANGLE_RIGHT_CLAUSE}`;
+
+        // v100: rotacao REAL de camera por angulo (mesma cor, mesma geometria, 1 unica unidade)
+        const KEEP = "Keep 100% of the same single color, exact geometry and exactly 1 single unit.";
+        let persp = "";
+        if (/\bREAR\b|back_180|180-degree/i.test(rawAnglePrompt)) persp = "Rear three-quarter 180-degree back view showing the back side of the product.";
+        else if (/top-down|from above|\bABOVE\b/i.test(rawAnglePrompt)) persp = "High-angle top-down 60-degree elevated shot looking down at the top mechanism and blade housing.";
+        else if (/upward|low-angle|from below|\bBELOW\b/i.test(rawAnglePrompt)) persp = "Dramatic low-angle upward hero shot looking up from base level, emphasizing height and structure.";
+        else if (/Pure LEFT side|LEFT 3\/4 PROFILE|facing\s+left|left[-\s]facing/i.test(rawAnglePrompt)) persp = "Strict opposite side profile view rotated 90 degrees to the left, showing the opposite side profile.";
+        else if (/Pure RIGHT side|facing\s+right|right[-\s]facing|right\s+3\/4/i.test(rawAnglePrompt)) persp = "Strict side profile view rotated 90 degrees to the right, showing the full side silhouette and handle curve.";
+        if (persp) finalScenePrompt = `${persp} ${KEEP} ${finalScenePrompt}`;
       }
       // v49: filtro final — nenhum termo de rosto/pele/corpo/anatomia chega à fal.ai
       {
