@@ -1451,7 +1451,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }
           </style>
           
-<!-- NEXORA V112.5: Card 6 Angulos removido -->
+<!-- NEXORA V112.6: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
@@ -16165,43 +16165,86 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script id="nx-v112-1-hero-auto">eval(atob("KGZ1bmN0aW9uKCl7bGV0IGxhc3RUcmlnZ2VyPSIiO2Z1bmN0aW9uIGNoZWNrQW5kVHJpZ2dlckhlcm8oKXtjb25zdCBidG49ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImJ0bkdlbjNBbmdsZXMiKTtpZihidG4pe2J0bi5zdHlsZS5kaXNwbGF5PSJpbmxpbmUtZmxleCI7YnRuLmRpc2FibGVkPWZhbHNlO31jb25zdCBjcz1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCAibnhDYXB0dXJlU3RhdHVzIik7aWYoY3MmJmNzLnRleHRDb250ZW50JiYvaXNvbGFyIDEgXHUwMGZhbmljYSB1bmlkYWRlfE5cdTAwZTNvIGNvbnNlZ3VpIGlzb2xhci9pLnRlc3QoY3MudGV4dENvbnRlbnQpKXtjb25zdCBmaT1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCgicHJvZHVjdEltZyIpO2lmKGZpJiZmaS5maWxlcyYmZmkuZmlsZXNbMF0pe2NvbnN0IGs9ZmkuZmlsZXNbMF0ubmFtZSsifCIrZmkuZmlsZXNbMF0uc2l6ZTtpZihrIT09bGFzdFRyaWdnZXImJmJ0bil7bGFzdFRyaWdnZXI9aztjcy5zdHlsZS5jb2xvcj0iIzZlZTdiNyI7Y3MudGV4dENvbnRlbnQ9IkdlcmFuZG8gMSBcdTAwZGFuaWNhIEltYWdlbSBIZXJvIEZyb250YWwgUE5HIGZpZWwgYW8gcHJvZHV0by4uLiI7YnRuLmNsaWNrKCk7fX19fXNldEludGVydmFsKGNoZWNrQW5kVHJpZ2dlckhlcm8sNjAwKTt9KSgpOw=="))</script>
 
-<!-- NEXORA_V112_5_FIX -->
+
+
+<!-- NEXORA_V112_6_FIX -->
 <script>
 (function(){
+  function injectImportedPhoto(url) {
+    if (!url) return;
+    const thumb = document.getElementById('thumbPreview');
+    if (thumb && thumb.src !== url) {
+      thumb.src = url;
+      thumb.style.display = 'block';
+      thumb.style.maxHeight = '210px';
+      thumb.style.objectFit = 'contain';
+      thumb.style.margin = '0 auto';
+    }
+    const btnBg = document.getElementById('btnQuickRemoveBg');
+    if (btnBg) btnBg.disabled = false;
+
+    // Atualiza status no Resumo antes de gerar
+    document.querySelectorAll('span, div, td').forEach(el => {
+      if (el.children.length === 0 && /Envie a foto no Passo 01/i.test(el.textContent)) {
+        el.textContent = '✅ Foto importada (Pronta)';
+        el.style.color = '#34d399';
+      }
+    });
+
+    // Tenta chamar funcao interna de estado do app se existir
+    if (typeof window.setUploadedProductImage === 'function') window.setUploadedProductImage(url);
+    if (typeof window.onProductImageLoaded === 'function') window.onProductImageLoaded(url);
+  }
+
+  // Intercepta retorno do importador TikTok (qualquer formato de campo)
   const _origFetch = window.fetch;
   window.fetch = async function(...args) {
     const res = await _origFetch.apply(this, args);
     try {
-      const url = String(args[0] || '');
-      if (/import|tiktok|extract|scrape|product/i.test(url)) {
-        const clone = res.clone();
-        const data = await clone.json();
-        const chosen = data.chosenImage || data.heroImage || data.primaryImage || (Array.isArray(data.images) && data.images[0]) || (Array.isArray(data.photos) && data.photos[0]);
+      const u = String(args[0] || '');
+      if (/import|tiktok|extract|scrape|product/i.test(u)) {
+        const data = await res.clone().json();
+        const list = data.images || data.photos || data.gallery || (data.product && data.product.images) || [];
+        const chosen = data.chosenImage || data.selectedImage || data.heroImage || data.image || (Array.isArray(list) && list[0]);
         if (chosen) {
-          setTimeout(() => {
-            const thumb = document.getElementById('thumbPreview');
-            if (thumb) {
-              thumb.src = chosen;
-              thumb.style.display = 'block';
-              thumb.style.maxHeight = '210px';
-              thumb.style.margin = '0 auto';
-            }
-            const btnBg = document.getElementById('btnQuickRemoveBg');
-            if (btnBg) btnBg.disabled = false;
-            document.querySelectorAll('span, div, td').forEach(el => {
-              if (el.children.length === 0 && /Envie a foto no Passo 01/i.test(el.textContent)) {
-                el.textContent = '✅ Foto importada (Pronta)';
-                el.style.color = '#34d399';
-              }
-            });
-          }, 150);
+          window.__NEXORA_IMPORTED_PHOTO__ = chosen;
+          setTimeout(() => injectImportedPhoto(chosen), 200);
+          setTimeout(() => injectImportedPhoto(chosen), 800);
         }
       }
     } catch (_) {}
     return res;
   };
+
+  // Observa miniaturas dentro do seletor "Trocar foto escolhida pela IA" caso venham via DOM/bookmarklet
+  setInterval(() => {
+    const thumb = document.getElementById('thumbPreview');
+    const empty = !thumb || !thumb.src || thumb.src === window.location.href;
+    if (empty) {
+      if (window.__NEXORA_IMPORTED_PHOTO__) {
+        injectImportedPhoto(window.__NEXORA_IMPORTED_PHOTO__);
+        return;
+      }
+      const candidate = Array.from(document.querySelectorAll('img')).find(img =>
+        img.id !== 'thumbPreview' &&
+        img.src &&
+        (img.src.startsWith('data:image') || /tiktokcdn|ibyteimg|fal.media|http/i.test(img.src)) &&
+        img.closest('[id*="pick"], [id*="shot"], [id*="import"], [class*="shot"], [class*="thumb"], details')
+      );
+      if (candidate) injectImportedPhoto(candidate.src);
+    }
+
+    // Garante que o botao Gerar Narracao Persuasiva esteja sempre clicavel
+    document.querySelectorAll('button').forEach(btn => {
+      if (/Gerar Narração Persuasiva/i.test(btn.textContent)) {
+        btn.disabled = false;
+        btn.style.opacity = '1';
+        btn.style.pointerEvents = 'auto';
+      }
+    });
+  }, 500);
 })();
 </script>
-<!-- /NEXORA_V112_5_FIX -->
+<!-- /NEXORA_V112_6_FIX -->
 </body>
 </html>
