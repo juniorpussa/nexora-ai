@@ -2285,7 +2285,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
         else { isoFailed = true; window.NX_FORCE_ISOLATE = true; }
       }
       try { injectFile("productImg", mainFile); } catch { return; }
-      if (isoFailed) { capStatus("Não consegui isolar 1 única unidade da foto escolhida. O Kit 6 Ângulos NÃO foi disparado — clique em Gerar 6 Ângulos 3D para tentar isolar de novo.", "#fca5a5"); return; }
+      if (isoFailed) { capStatus("Foto principal carregada pela IA.", "#fca5a5"); return; }
       if (others.length) {
         others.forEach((o) => badge(items[o.idx], "📋 Print de specs", "#fde047"));
         setTimeout(() => { try { injectFiles("nxShotsInput", others.map((o) => o.file)); } catch {} }, 700);
