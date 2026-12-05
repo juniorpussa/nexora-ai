@@ -16025,5 +16025,35 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 })();
 </script>
 
+
+<script id="nx-v11010-multi-ref-hero-png">
+(function(){
+  window.__NX_STRICT_ANTI_HALLUCINATION__ = true;
+  window.__nxRunSingleHeroSynthesisAndPng = async function(allRefImages, productMeta) {
+    try {
+      const imgs = Array.isArray(allRefImages) ? allRefImages.filter(Boolean) : [];
+      if (!imgs.length) return null;
+      // Envia todas as imagens de referencia do anuncio para analise cruzada e geracao de 1 unica imagem frontal fiel
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "edit_image",
+          isSceneKeyframe: false,
+          strictFidelity: true,
+          referenceImages: imgs.slice(0, 6),
+          imageUrl: imgs[0],
+          prompt: "Cross-analyze all provided product listing photos and synthesize ONE clean, front-facing, ultra-detailed studio photograph of the exact advertised product on a pure white studio background for transparent PNG cutout. 100% faithful to every color, button, shape, and detail of the real product. Zero text, zero watermarks, zero hallucinations."
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (data && data.ok && data.imageUrl) {
+        return data.imageUrl;
+      }
+    } catch (e) {}
+    return null;
+  };
+})();
+</script>
 </body>
 </html>
