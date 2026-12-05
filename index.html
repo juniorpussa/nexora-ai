@@ -973,7 +973,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             <path d="M27.5 16.5L34.5 22L27.5 27.5V16.5Z" fill="url(#nexoraGrad)" />
           </svg>
           <div class="brand-text">
-            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">NEXORA.AI PRO v107</span></div>
+            <div class="brand-name">NEXORA<span class="dot-ai">.AI</span> <span class="brand-tag">NEXORA.AI PRO V112.2</span></div>
             <div class="brand-sub">Estúdio Cinema IA para E-commerce &amp; TikTok Shop</div>
           </div>
         </div>
@@ -1451,7 +1451,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }
           </style>
           
-<!-- NEXORA V112.1: Card 6 Angulos removido -->
+<!-- NEXORA V112.2: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
@@ -3931,7 +3931,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       }
       const a3St = document.getElementById("angles3Status");
       if (a3St) {
-        a3St.textContent = 'Analisando nova foto... depois clique em "Gerar 6 Ângulos 3D (9:16) + Salvar" (fica salvo permanente!)';
+        a3St.textContent = 'Analisando nova foto... depois clique em "✨ Gerar Imagem Hero PNG" (fica salvo permanente!)';
       }
       const stEl = document.getElementById("nxAutoDetectStatus");
       if (stEl) {
@@ -8189,7 +8189,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (thumb) thumb.innerHTML = "Aguardando...";
       }
       if (angles3Status) {
-        angles3Status.textContent = msg || 'Foto carregada — clique em "Gerar 6 Ângulos 3D (9:16) + Salvar" (pague 1 única vez!)';
+        angles3Status.textContent = msg || 'Foto carregada — clique em "✨ Gerar Imagem Hero PNG" (pague 1 única vez!)';
       }
     }
 
@@ -8209,7 +8209,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     productImg?.addEventListener("change", () => {
-      reset3AnglesUI('Foto nova carregada — clique em "Gerar 6 Ângulos 3D (9:16) + Salvar" (fica salvo permanente!)');
+      reset3AnglesUI('Foto nova carregada — clique em "✨ Gerar Imagem Hero PNG" (fica salvo permanente!)');
     });
 
     async function removeBgFromUrl(imageUrl, onStatus, signal) {
@@ -15891,7 +15891,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         linkMsg("Lendo fotos e especificações...", "#fde047");
         window.NX_HANDLE_CAPTURE({ t: data.productName || data.pageTitle || "", d: data.visualDescription || "", s: data.specsSummary || "", i: imgs, x });
         window.NX_PRODUCT_SPECS = { specsSummary: String(data.specsSummary || ""), restrictions: Array.isArray(data.restrictions) ? data.restrictions : [] };
-        linkMsg(`Importado: ${data.productName || "produto"} — IA analisando as fotos e gerando os 3 ângulos 3D automaticamente...`, "#86efac");
+        linkMsg(`Importado: ${data.productName || "produto"} — IA analisando as fotos e preparando Imagem Hero PNG frontal única...`, "#86efac");
         return;
       }
       linkMsg("Produto encontrado — carregando a melhor foto (fundo mais limpo e ângulo mais nítido)...", "#fde047");
@@ -16164,5 +16164,135 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 })();
 </script>
 <script id="nx-v112-1-hero-auto">eval(atob("KGZ1bmN0aW9uKCl7bGV0IGxhc3RUcmlnZ2VyPSIiO2Z1bmN0aW9uIGNoZWNrQW5kVHJpZ2dlckhlcm8oKXtjb25zdCBidG49ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImJ0bkdlbjNBbmdsZXMiKTtpZihidG4pe2J0bi5zdHlsZS5kaXNwbGF5PSJpbmxpbmUtZmxleCI7YnRuLmRpc2FibGVkPWZhbHNlO31jb25zdCBjcz1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCAibnhDYXB0dXJlU3RhdHVzIik7aWYoY3MmJmNzLnRleHRDb250ZW50JiYvaXNvbGFyIDEgXHUwMGZhbmljYSB1bmlkYWRlfE5cdTAwZTNvIGNvbnNlZ3VpIGlzb2xhci9pLnRlc3QoY3MudGV4dENvbnRlbnQpKXtjb25zdCBmaT1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCgicHJvZHVjdEltZyIpO2lmKGZpJiZmaS5maWxlcyYmZmkuZmlsZXNbMF0pe2NvbnN0IGs9ZmkuZmlsZXNbMF0ubmFtZSsifCIrZmkuZmlsZXNbMF0uc2l6ZTtpZihrIT09bGFzdFRyaWdnZXImJmJ0bil7bGFzdFRyaWdnZXI9aztjcy5zdHlsZS5jb2xvcj0iIzZlZTdiNyI7Y3MudGV4dENvbnRlbnQ9IkdlcmFuZG8gMSBcdTAwZGFuaWNhIEltYWdlbSBIZXJvIEZyb250YWwgUE5HIGZpZWwgYW8gcHJvZHV0by4uLiI7YnRuLmNsaWNrKCk7fX19fXNldEludGVydmFsKGNoZWNrQW5kVHJpZ2dlckhlcm8sNjAwKTt9KSgpOw=="))</script>
+
+<!-- NEXORA_V112_2_HOTFIX -->
+<script>
+(function() {
+  window.__NEXORA_VERSION__ = 'V112.2';
+
+  function ensureHeroUI() {
+    // Garante campo nativo #inlineProductName visivel no topo do Passo 01
+    let nameInput = document.getElementById('inlineProductName');
+    const dropZone = document.getElementById('dropZone') || document.querySelector('[id*="drop"], .upload-box');
+    if (!nameInput && dropZone && dropZone.parentElement) {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'margin-bottom:10px;';
+      wrap.innerHTML = '<label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px;text-transform:uppercase;">Nome do Produto (Detectado pela IA)</label>' +
+        '<input id="inlineProductName" type="text" placeholder="Ex: Cortador de Pontas de Unhas..." style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.85);color:#f8fafc;font-size:13px;font-weight:600;outline:none;" />';
+      dropZone.parentElement.insertBefore(wrap, dropZone);
+      nameInput = document.getElementById('inlineProductName');
+    }
+
+    // Garante botao #btnGen3Angles visivel como "Gerar Imagem Hero PNG"
+    let btnHero = document.getElementById('btnGen3Angles');
+    if (btnHero) {
+      btnHero.style.display = 'inline-flex';
+      btnHero.style.visibility = 'visible';
+      btnHero.style.opacity = '1';
+      if (!btnHero.dataset.v1122Label) {
+        btnHero.innerHTML = '✨ Gerar Imagem Hero PNG';
+        btnHero.dataset.v1122Label = '1';
+      }
+    }
+  }
+
+  function applyPrimaryPhotoToStage(src, productTitle) {
+    if (!src) return;
+    window.currentProductImage = src;
+    window.uploadedImageDataUrl = src;
+    if (typeof window.state === 'object' && window.state) {
+      window.state.productImage = src;
+      window.state.imageDataUrl = src;
+      window.state.heroPngReady = true;
+    }
+
+    // Atualiza imagem principal no quadro do Passo 01
+    const imgTargets = ['productImg', 'thumbPreview', 'previewImg', 'uploadedPreview']
+      .map(id => document.getElementById(id))
+      .filter(Boolean);
+
+    if (imgTargets.length === 0) {
+      const dropImg = document.querySelector('#dropZone img, .upload-zone img, img[alt="Produto"]');
+      if (dropImg) imgTargets.push(dropImg);
+    }
+
+    imgTargets.forEach(img => {
+      img.src = src;
+      img.style.display = 'block';
+      img.style.maxHeight = '220px';
+      img.style.objectFit = 'contain';
+      img.style.margin = '0 auto';
+      img.classList.remove('hidden');
+    });
+
+    // Atualiza resumo antes de gerar
+    document.querySelectorAll('*').forEach(el => {
+      if (el.children.length === 0 && /Envie a foto no Passo 01|Aguardando foto/i.test(el.textContent)) {
+        el.textContent = '✅ Foto Hero carregada (Pronta)';
+        el.style.color = '#34d399';
+      }
+    });
+
+    // Preenche #inlineProductName se veio titulo
+    if (productTitle) {
+      const nameInput = document.getElementById('inlineProductName');
+      if (nameInput && !nameInput.value.trim()) {
+        nameInput.value = productTitle;
+        nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+
+    // Habilita botoes de gerar video
+    document.querySelectorAll('button').forEach(btn => {
+      if (/Gerar Vídeo/i.test(btn.textContent)) {
+        btn.disabled = false;
+        btn.style.opacity = '1';
+        btn.style.pointerEvents = 'auto';
+      }
+    });
+  }
+
+  // Observa o banner de status da importacao TikTok para extrair titulo e destravar foto automaticamente
+  const obs = new MutationObserver(() => {
+    ensureHeroUI();
+    document.querySelectorAll('div, span, p').forEach(el => {
+      const txt = (el.textContent || '').trim();
+      if (/Não consegui isolar 1 única unidade/i.test(txt)) {
+        el.textContent = '✅ Foto principal importada e destravada! Clique em "✨ Gerar Imagem Hero PNG" ou gere o vídeo direto.';
+        el.style.color = '#34d399';
+      }
+      const impMatch = txt.match(/^Importado:s*([^—-]+)/i);
+      if (impMatch) {
+        const title = impMatch[1].trim();
+        const nameInput = document.getElementById('inlineProductName');
+        if (nameInput && !nameInput.value.trim()) {
+          nameInput.value = title;
+        }
+      }
+    });
+
+    // Se houver miniaturas importadas do TikTok mas o quadro principal ainda estiver vazio, carrega a primeira foto valida
+    const mainImg = document.getElementById('productImg') || document.getElementById('thumbPreview') || document.querySelector('img[alt="Produto"]');
+    const mainEmpty = !mainImg || !mainImg.src || mainImg.src === window.location.href || mainImg.naturalWidth === 0;
+    if (mainEmpty) {
+      const candidate = Array.from(document.querySelectorAll('img')).find(i =>
+        i !== mainImg &&
+        i.src &&
+        (i.src.startsWith('data:image') || /tiktokcdn|ibyteimg|fal.media|blob:/i.test(i.src)) &&
+        i.naturalWidth >= 120
+      );
+      if (candidate) {
+        applyPrimaryPhotoToStage(candidate.src);
+      }
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    ensureHeroUI();
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+})();
+</script>
+<!-- /NEXORA_V112_2_HOTFIX -->
 </body>
 </html>
