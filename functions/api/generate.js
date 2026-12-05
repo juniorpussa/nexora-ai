@@ -1290,7 +1290,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     // NEXORA_V111_7_SUPERPRODUCTION_PROMPT
     `CINEMATIC COMMERCIAL SCENE & ENVIRONMENT: ${[d && d.cenario, d && d.ambiente, d && d.iluminacao, d && d.variation && d.variation.cenario, d && d.variation && d.variation.luz].filter(Boolean).join(", ") || "Luxury architectural studio set with marble/glass pedestal, dramatic volumetric rim lighting, soft atmospheric depth bokeh, and realistic surface reflections"}.`,
     `DYNAMIC CAMERA & LIVING ATMOSPHERE: ${move}. Continuous commercial camera choreography with dynamic studio light sweeps, subtle volumetric light rays, floating micro-particles, and real-time surface reflections across the environment while keeping the centered hero product 100% faithful and structurally intact.`,
-    "RIGID SINGLE PRODUCT RULE: The product is a single solid rigid object ? NEVER move, detach, or animate any internal or external part of the product, and NEVER create duplicate items or fallen parts. Use dynamic 180-degree camera orbits, fast commercial zoom-ins, and multi-angle profile transitions around the single centered product.",
+    "PHYSICAL GRAVITY & RIGID PRODUCT RULE: The product rests naturally and stably on the surface with real weight and contact shadows ? NEVER floating in mid-air, NEVER balanced vertically on a thin handle tip, NEVER spinning continuously, NEVER moving any part, and NEVER duplicating objects. Capture crisp multi-angle commercial shots (front hero, side profile, macro detail, opposite 3/4 angle).",
     "no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no extra objects, no bottles, no hands.",
     fixText,
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").slice(0, 1800);
@@ -3656,17 +3656,17 @@ export async function onRequestPost(context) {
       const chainSkip = Math.floor(clampNum(body?.clipChainSkip, 0, Math.max(0, chain.length - 1), 0));
       for (const model of chain.slice(chainSkip)) {
         // NEXORA_V111_1_DYNAMIC_CINEMA_LOCK
-      // NEXORA_V111_8_180_ORBIT_RIGID_PRODUCT
+      // NEXORA_V111_9_PHYSICS_AND_SAFE_CTA
       const nxDynamicCameraChoreography = [
-        "Fast commercial dolly push-in zoom from front hero wide shot to crisp three-quarter close-up with sweeping studio rim-light beams",
-        "Continuous smooth 180-degree orbital camera sweep around the completely rigid solid product, showcasing left profile, front hero view, and right profile in full 3D depth",
-        "Rapid dynamic macro zoom-in gliding across the key functional detail and material texture from a dramatic 45-degree angle with shallow depth-of-field bokeh",
-        "Energetic low-angle 180-degree arc pull-back to full hero silhouette with specular light flare, crisp pedestal reflections, and vibrant commercial atmosphere"
+        "Crisp three-quarter commercial hero shot with fast smooth dolly push-in zoom, product resting naturally and solidly flat on the studio surface with grounded contact shadows",
+        "Clean side-profile angle of the product resting firmly on the surface with sweeping studio rim light and subtle camera glide revealing its ergonomic profile",
+        "Sharp macro detail close-up focusing cleanly on the functional mechanism and premium texture with natural shallow depth-of-field and zero blown-out glare",
+        "Opposite three-quarter commercial angle pull-back showing the full product resting stably on the surface with warm architectural bokeh and crisp reflections"
       ][cutIdxSafe % 4];
       const veoPromptEnhanced = [
         "SUPERPRODUCTION ENVIRONMENT REPLACEMENT & LIVING SCENE RULE: Completely replace any plain white, blank, or transparent background from the input PNG product image with the rich, photorealistic 3D commercial environment described below. Ground the product naturally on a realistic surface with contact shadows, ambient occlusion, and real-time light reflections.",
         "DYNAMIC MOTION MANDATE (NO STATIC VIDEO): The camera MUST execute continuous, energetic commercial cinematography (" + nxDynamicCameraChoreography + ") while environmental elements (volumetric light rays, subtle particles, surface reflections, background depth parallax) stay visibly alive throughout the entire clip.",
-        "STRICT RIGID SINGLE-OBJECT LOCK (ZERO MOVING PARTS & ZERO DUPLICATES): The product is ONE single, completely rigid, solid physical object. NEVER animate, detach, open, bend, or move any part, lever, gear, cap, or blade of the product, and NEVER spawn duplicate products or loose parts on the table. ONLY the virtual cinema camera moves (180-degree orbital sweeps, fast zoom-ins, multi-angle profile reveals) while lighting and atmosphere stay alive around the single centered product.",
+        "STRICT PHYSICAL GRAVITY & RIGID SINGLE-OBJECT LOCK: The product is ONE single, completely rigid, solid physical object resting naturally and stably on its flat base or side with real physical gravity and grounded contact shadows on the surface. NEVER float the product in mid-air, NEVER balance it precariously upright on a thin tip or handle end, NEVER spin it like a turntable, NEVER move or detach any part, and NEVER duplicate objects. Use clean multi-angle camera framing (front, left profile, macro detail, right profile) with natural studio lighting.",
         veoPromptFinal
       ].filter(Boolean).join(" ");
       const payload = buildVeoPayload({ prompt: veoPromptEnhanced, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed });

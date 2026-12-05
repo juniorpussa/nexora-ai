@@ -1451,7 +1451,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }
           </style>
           
-<!-- NEXORA V111.8: Card 6 Angulos removido -->
+<!-- NEXORA V111.9: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
@@ -4554,7 +4554,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     c2d.save();
     c2d.globalCompositeOperation = "source-over";
     c2d.globalAlpha = alpha * 0.45;
-    try { c2d.filter = "blur(24px) brightness(0.65)"; } catch (_) {}
+    try { c2d.filter = "blur(6px) brightness(0.92)"; } catch (_) {}
     let bgW = cw, bgH = ch;
     if (sRatio > cRatio) { bgH = ch; bgW = ch * sRatio; }
     else { bgW = cw; bgH = cw / sRatio; }
@@ -4573,7 +4573,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 }
 
 
-    function drawMirrorPunchIn(c2d, mediaEl, crop, progress, filterStr) {
+    function drawMirrorPunchIn(c2d, mediaEl, crop, progress, filterStr) { /* NEXORA_V111_9_NO_BLUR_PUNCH */ if (!mediaEl || mediaEl === canvas) return; const cw = canvas.width, ch = canvas.height; const z = 1 + Math.sin(Math.min(1, Math.max(0, progress)) * Math.PI) * 0.08; c2d.save(); c2d.globalCompositeOperation = 'source-over'; c2d.globalAlpha = 1; try { c2d.filter = filterStr || 'none'; } catch (_) {} c2d.translate(cw / 2, ch / 2); c2d.scale(z, z); c2d.drawImage(mediaEl, -cw / 2, -ch / 2, cw, ch); c2d.restore(); return;
       const cw = canvas.width, ch = canvas.height;
       if (!mediaEl || mediaEl === canvas) return;
       c2d.save();
