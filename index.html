@@ -1451,7 +1451,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }
           </style>
           
-<!-- NEXORA V112.3: Card 6 Angulos removido -->
+<!-- NEXORA V112.4: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
@@ -15891,7 +15891,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         linkMsg("Lendo fotos e especificações...", "#fde047");
         window.NX_HANDLE_CAPTURE({ t: data.productName || data.pageTitle || "", d: data.visualDescription || "", s: data.specsSummary || "", i: imgs, x });
         window.NX_PRODUCT_SPECS = { specsSummary: String(data.specsSummary || ""), restrictions: Array.isArray(data.restrictions) ? data.restrictions : [] };
-        linkMsg(`Importado: ${data.productName || "produto"} — IA analisando as fotos e gerando os 3 ângulos 3D automaticamente...`, "#86efac");
+        linkMsg(`Importado: ${data.productName || "produto"} — IA analisando as fotos e carregando a foto principal do produto...`, "#86efac");
         return;
       }
       linkMsg("Produto encontrado — carregando a melhor foto (fundo mais limpo e ângulo mais nítido)...", "#fde047");
