@@ -7475,10 +7475,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             kfUrl = await pickKitReferenceForAct(act);
             if (kfUrl && !isVeo) { pipeStates[i].status = "keyframe do cenario unico..."; renderPipelineUI(); kfUrl = (await nxSceneKeyframe(i, act, kfUrl)) || kfUrl; }
                   if (kfUrl && isVeo) {
-        pipeStates[i].status = "preparando foto original 100% fiel...";
+        pipeStates[i].status = "compondo cena cinematogr?fica 9:16 com Hero PNG fiel...";
         renderPipelineUI();
-        const bench = await nxVeoKeyframe(i, kfUrl);
-        kfUrl = bench || kfUrl;
+        const composedScene = (await nxSceneKeyframe(i, act, kfUrl)) || (await nxVeoKeyframe(i, kfUrl));
+        kfUrl = composedScene || kfUrl;
       }
             if (!kfUrl) {
               if (i === 1 && resolveCut1Photo) resolveCut1Photo(null);
@@ -16053,6 +16053,30 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
     } catch (e) {}
     return null;
   };
+})();
+</script>
+
+<style id="nx-v111-master-style">
+#btnGen3Angles, #angles3dSection, [data-angles-grid] { display: none !important; }
+</style>
+<script id="nx-v111-master-runtime">
+(function(){
+  window.__NX_V111_MASTER__ = true;
+  window.__NX_DISABLE_AUTO_6ANGLES__ = true;
+  window.__NX_STRICT_ANTI_HALLUCINATION__ = true;
+  function purge6AnglesResidue(){
+    document.querySelectorAll("div,section").forEach(el => {
+      if (el.children && el.children.length <= 8 && /Kit 6 ?ngulos 3D|1.s*Frontal Hero (0?)/i.test(el.textContent || "") && el.offsetHeight < 900) {
+        el.remove();
+      }
+    });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", purge6AnglesResidue);
+  } else {
+    purge6AnglesResidue();
+  }
+  setTimeout(purge6AnglesResidue, 500);
 })();
 </script>
 </body>

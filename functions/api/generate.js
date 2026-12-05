@@ -1266,6 +1266,7 @@ const KEYFRAME_VIEWS = [
   "gentle high three-quarter view",
 ];
 function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "") {
+  const __nxMasterHero = "MULTI-IMAGE REFERENCE ANALYSIS & SINGLE STUDIO HERO PNG SYNTHESIS: Cross-analyze ALL reference photos and product specifications from the listing to synthesize ONE brand-new, ultra-sharp front-facing commercial studio master image of the exact product on a clean isolated background for PNG cutout. STRICT FIDELITY MANDATE: Replicate 100% of the exact silhouette, mechanical joints, colors, buttons, transparent parts, textures, and proportions seen in the listing photos. ZERO hallucinations, ZERO invented parts, ZERO missing components, ZERO marketplace text or watermarks.";
   const view = KEYFRAME_VIEWS[Math.abs(Math.floor(shotIdx)) % KEYFRAME_VIEWS.length];
   const env = sceneHint
     ? "Cinematic commercial studio scene matching this atmosphere: " + String(sceneHint).slice(0, 420) + ". "
@@ -1275,10 +1276,10 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "") {
 
 // Passo D: o vídeo é MOVIMENTO PURO DE CÂMERA sobre o keyframe — o produto nunca muda
 const VEO_CAMERA_MOVES = [
-  "locked-center macro push-in with subtle studio rim light sweep, product dead-center in frame at all times, NO lateral pan, NO sliding off-screen",
-  "smooth 12-degree micro-orbit around centered product preserving exact geometry and original colors, product locked dead-center in 9:16 safe zone, NO lateral camera drift",
-  "gentle vertical tilt-up reveal across centered product surface texture with dramatic lighting sweep, product stationary dead-center in frame, NO horizontal pan",
-  "slow cinematic pull-back hero reveal keeping product locked dead-center and fully visible in frame from start to finish, NO side-to-side sliding"
+  "dynamic high-retention commercial push-in with dramatic volumetric rim-light sweep, luxury specular reflections gliding across the product surface, subtle atmospheric particles, product locked dead-center in 9:16 frame, NO static white void, NO lateral pan off-screen",
+  "fluid 18-degree cinema crane-orbit around the centered product inside the rich 3D studio environment, crisp shallow depth-of-field bokeh, tactile micro-texture highlight reveal, product dead-center in safe zone at all times",
+  "energetic macro-to-hero vertical tilt reveal with synchronized light flare and realistic surface contact reflections, high-contrast commercial color grading, product stationary dead-center in frame",
+  "cinematic speed-ramped hero pull-back showcasing the full product embedded in the atmospheric niche environment with dynamic lighting pulse and studio depth, product locked dead-center from first to last frame"
 ];
 function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) {
   const fixText = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => VEO_PILLAR_FIXES[k]).join(" ");
