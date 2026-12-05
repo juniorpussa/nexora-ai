@@ -3548,6 +3548,12 @@ export async function onRequestPost(context) {
           }
         }
         sceneMeta.engineChain = tried;
+    if (isSceneKeyframe && (!upstream || !upstream.ok)) {
+      const directImg = (Array.isArray(editImgs) && editImgs[editImgs.length - 1]) || resolvedImageUrl || "";
+      if (directImg) {
+        return json({ ok: true, imageUrl: directImg, directPassthrough: true, sceneMeta });
+      }
+    }
 
         // Bloqueio que só aparece no RESULTADO: plano seguro assinado vai junto do statusUrl
         if (upstream?.ok && usedEndpoint !== SCENE_MODEL_NB_EDIT_LEGACY && safeSceneRefs.length) {
