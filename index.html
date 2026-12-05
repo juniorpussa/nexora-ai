@@ -7474,19 +7474,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (!kfUrl) {
             kfUrl = await pickKitReferenceForAct(act);
             if (kfUrl && !isVeo) { pipeStates[i].status = "keyframe do cenario unico..."; renderPipelineUI(); kfUrl = (await nxSceneKeyframe(i, act, kfUrl)) || kfUrl; }
-            if (kfUrl && isVeo) {
-              pipeStates[i].status = "keyframe: bancada limpa, plano médio...";
-              renderPipelineUI();
-              const bench = await nxVeoKeyframe(i, kfUrl);
-              if (!bench) {
-                if (i === 1 && resolveCut1Photo) resolveCut1Photo(null);
-                cutErrors[i] = "Keyframe de bancada limpa não concluiu (nenhum crédito de vídeo gasto)";
-                pipeStates[i].status = "❌ keyframe falhou";
-                renderPipelineUI();
-                return;
-              }
-              kfUrl = bench;
-            }
+                  if (kfUrl && isVeo) {
+        pipeStates[i].status = "preparando foto original 100% fiel...";
+        renderPipelineUI();
+        const bench = await nxVeoKeyframe(i, kfUrl);
+        kfUrl = bench || kfUrl;
+      }
             if (!kfUrl) {
               if (i === 1 && resolveCut1Photo) resolveCut1Photo(null);
               lastClipErrorMsg = "Kit de ângulos/foto original indisponível";
