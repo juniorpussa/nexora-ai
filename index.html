@@ -1451,7 +1451,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }
           </style>
           
-<!-- NEXORA V111.3: Card 6 Angulos removido -->
+<!-- NEXORA V111.5: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
@@ -16051,12 +16051,41 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   setTimeout(purge6AnglesResidue, 500);
 })();
 </script>
-<script id="nx-v111-2-lock">
-document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll("div,section,article").forEach(el=>{if(/Kit 6\s*[\u00c2A]ngulos|1\. Frontal Hero.*2\. Lado Direito/i.test(el.textContent||"")&&el.querySelectorAll("div").length<40){el.remove();}});});
-</script>
-<script id="nx-v111-3-master-control">
+<style id="nx-v111-5-style">
+  /* Oculta apenas a barra de Produtos Salvos e eventuais slots extras de 6 angulos sem tocar no grid */
+  #nxProductVaultBar { display: none !important; }
+  /* Garante que o campo nativo de Titulo/Nome do Produto fique SEMPRE visivel no Passo 01 */
+  #inlineProdReqBox {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    margin: 10px 0 !important;
+    padding: 10px 12px !important;
+    border-radius: 10px !important;
+    background: rgba(16, 185, 129, 0.08) !important;
+    border: 1px solid rgba(16, 185, 129, 0.38) !important;
+  }
+  #inlineProdReqBox::before {
+    content: "NOME / T?TULO DO PRODUTO (PREENCHIDO PELA IA ? BASE DA NARRA??O)";
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #6ee7b7;
+  }
+  #inlineProductName {
+    width: 100% !important;
+    background: #0b1220 !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    border-radius: 8px !important;
+    padding: 10px 12px !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+  }
+</style>
+<script id="nx-v111-5-runtime">
 (function() {
-  // A) Limpa imediatamente qualquer produto salvo em cache e bloqueia novos salvamentos ate liberacao
+  // 1. Apaga todos os produtos salvos em cache e bloqueia novos salvamentos ate liberacao
   try {
     Object.keys(localStorage).forEach(function(k) {
       if (/nx_prod|saved_prod|nexora_prod|vault|history|product_cache/i.test(k)) {
@@ -16072,69 +16101,59 @@ document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll("div
         });
       }).catch(function(){});
     }
-    const origSetItem = Storage.prototype.setItem;
+    const origSet = Storage.prototype.setItem;
     Storage.prototype.setItem = function(k, v) {
       if (/nx_prod|saved_prod|nexora_prod|vault|product_cache/i.test(String(k))) return;
-      return origSetItem.apply(this, arguments);
+      return origSet.apply(this, arguments);
     };
   } catch (e) {}
 
-  function enforceCleanUiAndSingleHero() {
-    // 1. Oculta completamente a barra "Meus Produtos Salvos"
+  // 2. Sincroniza titulo extraido do link TikTok -> #inlineProductName (e demais campos) e atualiza status para 1 Hero PNG
+  function syncProductFlow() {
     const vaultBar = document.getElementById("nxProductVaultBar");
     if (vaultBar) vaultBar.style.display = "none";
 
-    // 2. Garante que o bloco de Titulo/Nome do Produto esteja sempre visivel no Passo 01
-    ["productFieldsBox", "inlineProdReqBox", "labProdReqBox", "studioProdReqBox"].forEach(function(id) {
-      const el = document.getElementById(id);
-      if (el) {
-        el.style.display = "";
-        el.hidden = false;
+    const reqBox = document.getElementById("inlineProdReqBox");
+    if (reqBox) reqBox.style.display = "flex";
+
+    const nameInp = document.getElementById("inlineProductName");
+    const linkStatus = document.getElementById("nxLinkStatus");
+
+    if (nameInp && linkStatus && linkStatus.textContent) {
+      const m = linkStatus.textContent.match(/Importado:s*([^?|
+]+?)(?:s*[?|]|$)/i);
+      if (m && m[1] && m[1].trim().length > 2) {
+        const extracted = m[1].trim();
+        if (!nameInp.value || !nameInp.value.trim()) {
+          nameInp.value = extracted;
+          nameInp.dispatchEvent(new Event("input", { bubbles: true }));
+          nameInp.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+    }
+
+    // Garante que o titulo fique espelhado nos campos secundarios caso exista
+    if (nameInp && nameInp.value && nameInp.value.trim()) {
+      ["labProductName", "studioProductName"].forEach(function(id) {
+        const el = document.getElementById(id);
+        if (el && el.value !== nameInp.value) el.value = nameInp.value;
+      });
+    }
+
+    // Atualiza mensagens de status para refletir 1 unica Imagem Hero PNG fiel
+    document.querySelectorAll("#nxLinkStatus, .nx-shots-status").forEach(function(el) {
+      if (el.textContent && /3 [a?]ngulos 3d|6 [a?]ngulos 3d/i.test(el.textContent)) {
+        el.textContent = el.textContent.replace(/(?:os )?[36] [a?]ngulos 3d/ig, "1 Imagem Hero PNG fiel ao produto");
       }
     });
-
-    // Cria barra de Titulo Principal caso algum input esteja dentro de painel colapsado
-    const detailHint = document.getElementById("productDetailHint");
-    if (detailHint && !document.getElementById("nxMasterProductTitleWrap")) {
-      const wrap = document.createElement("div");
-      wrap.id = "nxMasterProductTitleWrap";
-      wrap.style.cssText = "margin-bottom:10px;padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.35);";
-      wrap.innerHTML = '<label for="nxMasterProductTitle" style="display:block;font-size:11px;font-weight:700;letter-spacing:.05em;color:#6ee7b7;margin-bottom:6px;text-transform:uppercase;">Nome / Titulo do Produto (Preenchido pela IA ? Base da Narracao)</label>' +
-        '<input type="text" id="nxMasterProductTitle" placeholder="Cole o link do TikTok ou envie o print ? a IA preenche automaticamente..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:#0b1220;color:#fff;font-size:14px;font-weight:600;" />';
-      const parentBox = detailHint.closest(".box-group") || detailHint.parentElement;
-      if (parentBox && parentBox.parentElement) {
-        parentBox.parentElement.insertBefore(wrap, parentBox);
-      }
-      const masterInp = document.getElementById("nxMasterProductTitle");
-      const syncTargets = ["inlineProductName", "labProductName", "studioProductName"];
-      masterInp.addEventListener("input", function() {
-        syncTargets.forEach(function(tid) {
-          const t = document.getElementById(tid);
-          if (t && t.value !== masterInp.value) {
-            t.value = masterInp.value;
-            t.dispatchEvent(new Event("input", { bubbles: true }));
-            t.dispatchEvent(new Event("change", { bubbles: true }));
-          }
-        });
-      });
-      setInterval(function() {
-        for (let i = 0; i < syncTargets.length; i++) {
-          const t = document.getElementById(syncTargets[i]);
-          if (t && t.value && t.value.trim() && document.activeElement !== masterInp && masterInp.value !== t.value) {
-            masterInp.value = t.value;
-            break;
-          }
-        }
-      }, 600);
-    }
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", enforceCleanUiAndSingleHero);
+    document.addEventListener("DOMContentLoaded", syncProductFlow);
   } else {
-    enforceCleanUiAndSingleHero();
+    syncProductFlow();
   }
-  setTimeout(enforceCleanUiAndSingleHero, 500);
+  setInterval(syncProductFlow, 450);
 })();
 </script>
 </body>
