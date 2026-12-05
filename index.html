@@ -1244,7 +1244,7 @@
                 <img id="thumbPreview" alt="Produto" />
               </label>
               <button type="button" class="btn-quick-bg" id="btnQuickRemoveBg" disabled>✂️ Remover Fundo (PNG)</button>
-              <button type="button" class="btn-quick-bg" id="btnGen3Angles" disabled style="background:rgba(34,197,94,0.16);color:#86efac;border-color:rgba(34,197,94,0.48);">📐 Gerar 6 Ângulos 3D (9:16) + Salvar</button>
+              <button type="button" class="btn-quick-bg" id="btnGen3Angles" style="display:none !important" disabled style="background:rgba(34,197,94,0.16);color:#86efac;border-color:rgba(34,197,94,0.48);">📐 Gerar 6 Ângulos 3D (9:16) + Salvar</button>
             </div>
 
             <div class="box-group" id="productFieldsBox">
@@ -16006,5 +16006,24 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=107"></script>
   <script src="./nexora-cinema-ui.js?v=107"></script>
+
+<script>
+(function(){
+  function hide6AnglesCard(){
+    document.querySelectorAll("div,section").forEach(el => {
+      if (el.children && el.children.length <= 6 && /Kit 6 ?ngulos 3D Sem Fundo/i.test(el.textContent || "") && el.offsetHeight < 700) {
+        el.style.display = "none";
+      }
+    });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", hide6AnglesCard);
+  } else {
+    hide6AnglesCard();
+  }
+  setTimeout(hide6AnglesCard, 800);
+})();
+</script>
+
 </body>
 </html>
