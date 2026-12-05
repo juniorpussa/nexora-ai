@@ -1509,7 +1509,9 @@ async function falSyncFetch(endpointPath, falKey, bodyObj, timeoutMs = 25000) {
   if (isLlmEndpoint(endpointPath)) {
     const orRes = await callOpenRouterVisionOrText(bodyObj, timeoutMs);
     if (orRes && orRes.ok) return orRes;
-    // Se OpenRouter falhar (ex: 402 sem creditos), cai direto para fal-ai/any-llm/vision usando falKey
+    // NEXORA_V111_6_MODEL_FIX
+    bodyObj = Object.assign({}, bodyObj, { model: 'google/gemini-2.5-flash-lite' });
+    delete bodyObj.tier;
   }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
