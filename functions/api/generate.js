@@ -1265,29 +1265,28 @@ const KEYFRAME_VIEWS = [
   "slightly lower three-quarter view from the right",
   "gentle high three-quarter view",
 ];
-function buildCleanBenchKeyframePrompt(shotIdx = 0) {
+function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "") {
   const view = KEYFRAME_VIEWS[Math.abs(Math.floor(shotIdx)) % KEYFRAME_VIEWS.length];
-  return (
-    "Place this exact single product, completely unchanged (same shape, single color, proportions and every part), lying naturally on its side on a clean empty minimalist bench of light marble or matte grey stone, plain softly blurred neutral background. " +
-    `Medium shot, ${view}: the ENTIRE product is fully visible with generous empty space around it, never cropped, no close-up, no macro, no zoom into details. ` +
-    "Soft natural light, vertical 9:16 commercial photograph. ABSOLUTELY nothing else in the scene: no bottles, no nail polish, no jars, no props, no stands or holders, no plants, no hands, no people, no logos, no brand names, no text, no letters, no numbers, no labels, no watermarks, no price tags. Exactly 1 single unit, identical color to the reference image."
-  );
+  const env = sceneHint
+    ? "Cinematic commercial studio scene matching this atmosphere: " + String(sceneHint).slice(0, 420) + ". "
+    : "Dramatic high-contrast dark luxury studio pedestal with cinematic rim lighting and subtle volumetric depth. ";
+  return env + "Place this exact single product, completely unchanged (same shape, single color, proportions and every part), centered hero composition on the surface. Medium shot, " + view + ": the ENTIRE product is fully visible with generous empty space around it, never cropped, no close-up, no macro, no zoom into details. Vertical 9:16 commercial photograph. ABSOLUTELY nothing else in the scene: no bottles, no nail polish, no jars, no props, no stands or holders, no plants, no hands, no people, no logos, no brand names, no text, no letters, no numbers, no labels, no watermarks, no price tags. Exactly 1 single unit, identical color to the reference image.";
 }
 
 // Passo D: o vídeo é MOVIMENTO PURO DE CÂMERA sobre o keyframe — o produto nunca muda
 const VEO_CAMERA_MOVES = [
-  "slow smooth camera push-in",
-  "gentle lateral slide to the right",
-  "gentle lateral slide to the left",
-  "subtle slow orbit of a few degrees around the product",
-  "slow smooth pull-back reveal",
+  "dynamic cinematic macro-to-hero dolly zoom-in with dramatic rim lighting and subtle atmospheric sparks, keeping the product locked dead-center in frame",
+  "fast smooth 45-degree cinematic arc orbit around the centered product with sweeping studio light reflections, zero lateral drift",
+  "crisp kinetic speed-ramp push-in highlighting material texture and precision finish while keeping the entire product dead-center and intact",
+  "bold cinematic pull-back hero reveal with dramatic volumetric lighting and subtle glowing particles, product locked dead-center",
+  "high-impact dynamic tilt-up hero reveal with dramatic studio rim light sweep, keeping the product centered at all times"
 ];
 function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) {
   const fixText = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => VEO_PILLAR_FIXES[k]).join(" ");
   const seedBump = d && d.variation && d.variation.movimento ? String(d.variation.movimento).length : 0;
   const move = VEO_CAMERA_MOVES[(Math.max(0, shotIdx | 0) + seedBump) % VEO_CAMERA_MOVES.length];
   return [
-    "Vertical 9:16 commercial. Medium shot: the entire product stays fully visible in frame at all times, resting still on its side on an empty minimalist marble bench, exactly as in the reference image.",
+    "Vertical 9:16 commercial. Medium shot: the entire product stays fully visible in frame at all times, locked dead-center and fully visible in frame at all times (never drifting off-screen), preserving the dramatic studio atmosphere, lighting, particles and exact product geometry from the reference image.",
     `Camera motion only: ${move}. Everything else is frozen: the product, its parts, the bench, the background and the lighting never change.`,
     "The product is never altered, never rotates or spins, no internal part moves, no object, text, number or logo is added; no close-up and no zoom into discs, numbers or blades.",
     "no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no extra objects, no bottles, no hands.",
@@ -3487,7 +3486,7 @@ export async function onRequestPost(context) {
         finalScenePrompt = `${persp} ${clientPrompt} Keep exactly 1 single unit with its single identical color and exact geometry; erase every logo, brand name, text and number; nothing else in the picture. Never an edge-on narrow view: open three-quarter view with every part visible.`.trim();
       } else {
         // V106: TODA cena/keyframe = produto inteiro, deitado na lateral, bancada minimalista VAZIA, plano médio
-        finalScenePrompt = buildCleanBenchKeyframePrompt(Number(body.shotIdx) || 0);
+        finalScenePrompt = buildCleanBenchKeyframePrompt(Number(body.shotIdx) || 0, clientPrompt);
       }
       finalScenePrompt = toFalSafePrompt(finalScenePrompt.replace(/\s{2,}/g, " ").trim(), 1900);
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
