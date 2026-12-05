@@ -1287,7 +1287,9 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const move = VEO_CAMERA_MOVES[(Math.max(0, shotIdx | 0) + seedBump) % VEO_CAMERA_MOVES.length];
   return [
     "Vertical 9:16 commercial. Medium shot: the entire product stays fully visible in frame at all times, locked dead-center and fully visible in frame at all times (never drifting off-screen), preserving the dramatic studio atmosphere, lighting, particles and exact product geometry from the reference image.",
-    `Camera motion only: ${move}. Everything else is frozen: the product, its parts, the bench, the background and the lighting never change.`,
+    // NEXORA_V111_7_SUPERPRODUCTION_PROMPT
+    `CINEMATIC COMMERCIAL SCENE & ENVIRONMENT: ${[d && d.cenario, d && d.ambiente, d && d.iluminacao, d && d.variation && d.variation.cenario, d && d.variation && d.variation.luz].filter(Boolean).join(", ") || "Luxury architectural studio set with marble/glass pedestal, dramatic volumetric rim lighting, soft atmospheric depth bokeh, and realistic surface reflections"}.`,
+    `DYNAMIC CAMERA & LIVING ATMOSPHERE: ${move}. Continuous commercial camera choreography with dynamic studio light sweeps, subtle volumetric light rays, floating micro-particles, and real-time surface reflections across the environment while keeping the centered hero product 100% faithful and structurally intact.`,
     "The product is never altered, never rotates or spins, no internal part moves, no object, text, number or logo is added; no close-up and no zoom into discs, numbers or blades.",
     "no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no extra objects, no bottles, no hands.",
     fixText,
@@ -3661,7 +3663,7 @@ export async function onRequestPost(context) {
         "Macro detail glide across the hero product texture and key functional features with shallow depth-of-field bokeh and dynamic light flare"
       ][cutIdxSafe % 4];
       const veoPromptEnhanced = [
-        "ENVIRONMENT REPLACEMENT & LIVING SCENE RULE: Completely replace any plain white, blank, or transparent background from the input PNG product image with the rich, photorealistic 3D commercial environment described below. Ground the product naturally on a realistic surface with contact shadows, ambient occlusion, and real-time light reflections.",
+        "SUPERPRODUCTION ENVIRONMENT REPLACEMENT & LIVING SCENE RULE: Completely replace any plain white, blank, or transparent background from the input PNG product image with the rich, photorealistic 3D commercial environment described below. Ground the product naturally on a realistic surface with contact shadows, ambient occlusion, and real-time light reflections.",
         "DYNAMIC MOTION MANDATE (NO STATIC VIDEO): The camera MUST execute continuous, energetic commercial cinematography (" + nxDynamicCameraChoreography + ") while environmental elements (volumetric light rays, subtle particles, surface reflections, background depth parallax) stay visibly alive throughout the entire clip.",
         "ZERO-HALLUCINATION PRODUCT LOCK: Keep the exact single product from the input PNG 100% faithful in shape, proportions, colors, textures, buttons, and details, centered cleanly in the upper-middle TikTok safe zone with zero invented text, zero watermarks, and zero extra objects.",
         veoPromptFinal
