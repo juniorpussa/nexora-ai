@@ -1450,38 +1450,9 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               .angles3-grid { grid-template-columns: repeat(2, 1fr); }
             }
           </style>
-          <div class="angles3-panel" id="angles3Panel">
-            <div class="angles3-head">
-              <span>📐 Kit 6 Ângulos 3D Sem Fundo • 100% Vertical 9:16 (Qualidade Máxima 10/10 • Salvo Permanente = Pague 1x!)</span>
-              <span class="angles3-status" id="angles3Status">Envie a foto (ou clique num produto salvo acima) e gere os 6 ângulos 1 única vez!</span>
-            </div>
-            <div class="angles3-grid">
-              <div class="angle3-slot" id="angleSlot0">
-                <div class="angle3-slot-title">1. Frontal Hero (0°)</div>
-                <div class="angle3-thumb checker-bg" id="angleThumb0">Aguardando...</div>
-              </div>
-              <div class="angle3-slot" id="angleSlot1">
-                <div class="angle3-slot-title">2. Lado Direito (45°/90°)</div>
-                <div class="angle3-thumb checker-bg" id="angleThumb1">Aguardando...</div>
-              </div>
-              <div class="angle3-slot" id="angleSlot2">
-                <div class="angle3-slot-title">3. Lado Esquerdo (60°/90°)</div>
-                <div class="angle3-thumb checker-bg" id="angleThumb2">Aguardando...</div>
-              </div>
-              <div class="angle3-slot" id="angleSlot3">
-                <div class="angle3-slot-title">4. De Cima p/ Baixo (60°)</div>
-                <div class="angle3-thumb checker-bg" id="angleThumb3">Aguardando...</div>
-              </div>
-              <div class="angle3-slot" id="angleSlot4">
-                <div class="angle3-slot-title">5. De Baixo p/ Cima</div>
-                <div class="angle3-thumb checker-bg" id="angleThumb4">Aguardando...</div>
-              </div>
-              <div class="angle3-slot" id="angleSlot5">
-                <div class="angle3-slot-title">6. Giro 180° / Traseira 3/4</div>
-                <div class="angle3-thumb checker-bg" id="angleThumb5">Aguardando...</div>
-              </div>
-            </div>
-          </div>
+          
+<!-- NEXORA V111.2: Card 6 Angulos removido -->
+
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
             <div class="adv-body">
@@ -16079,6 +16050,9 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   }
   setTimeout(purge6AnglesResidue, 500);
 })();
+</script>
+<script id="nx-v111-2-lock">
+document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll("div,section,article").forEach(el=>{if(/Kit 6\s*[\u00c2A]ngulos|1\. Frontal Hero.*2\. Lado Direito/i.test(el.textContent||"")&&el.querySelectorAll("div").length<40){el.remove();}});});
 </script>
 </body>
 </html>
