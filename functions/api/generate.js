@@ -1505,7 +1505,12 @@ async function callOpenRouterVisionOrText(bodyObj, timeoutMs) {
 }
 
 async function falSyncFetch(endpointPath, falKey, bodyObj, timeoutMs = 25000) {
-  if (isLlmEndpoint(endpointPath)) return callOpenRouterVisionOrText(bodyObj, timeoutMs);
+  // NEXORA_V111_3_FAL_VISION_FALLBACK
+  if (isLlmEndpoint(endpointPath)) {
+    const orRes = await callOpenRouterVisionOrText(bodyObj, timeoutMs);
+    if (orRes && orRes.ok) return orRes;
+    // Se OpenRouter falhar (ex: 402 sem creditos), cai direto para fal-ai/any-llm/vision usando falKey
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {

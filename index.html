@@ -1451,7 +1451,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }
           </style>
           
-<!-- NEXORA V111.2: Card 6 Angulos removido -->
+<!-- NEXORA V111.3: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
@@ -16053,6 +16053,89 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script id="nx-v111-2-lock">
 document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll("div,section,article").forEach(el=>{if(/Kit 6\s*[\u00c2A]ngulos|1\. Frontal Hero.*2\. Lado Direito/i.test(el.textContent||"")&&el.querySelectorAll("div").length<40){el.remove();}});});
+</script>
+<script id="nx-v111-3-master-control">
+(function() {
+  // A) Limpa imediatamente qualquer produto salvo em cache e bloqueia novos salvamentos ate liberacao
+  try {
+    Object.keys(localStorage).forEach(function(k) {
+      if (/nx_prod|saved_prod|nexora_prod|vault|history|product_cache/i.test(k)) {
+        localStorage.removeItem(k);
+      }
+    });
+    if (window.indexedDB && indexedDB.databases) {
+      indexedDB.databases().then(function(dbs) {
+        (dbs || []).forEach(function(d) {
+          if (d && d.name && /nexora|nx|prod|vault/i.test(d.name)) {
+            indexedDB.deleteDatabase(d.name);
+          }
+        });
+      }).catch(function(){});
+    }
+    const origSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k, v) {
+      if (/nx_prod|saved_prod|nexora_prod|vault|product_cache/i.test(String(k))) return;
+      return origSetItem.apply(this, arguments);
+    };
+  } catch (e) {}
+
+  function enforceCleanUiAndSingleHero() {
+    // 1. Oculta completamente a barra "Meus Produtos Salvos"
+    const vaultBar = document.getElementById("nxProductVaultBar");
+    if (vaultBar) vaultBar.style.display = "none";
+
+    // 2. Garante que o bloco de Titulo/Nome do Produto esteja sempre visivel no Passo 01
+    ["productFieldsBox", "inlineProdReqBox", "labProdReqBox", "studioProdReqBox"].forEach(function(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.style.display = "";
+        el.hidden = false;
+      }
+    });
+
+    // Cria barra de Titulo Principal caso algum input esteja dentro de painel colapsado
+    const detailHint = document.getElementById("productDetailHint");
+    if (detailHint && !document.getElementById("nxMasterProductTitleWrap")) {
+      const wrap = document.createElement("div");
+      wrap.id = "nxMasterProductTitleWrap";
+      wrap.style.cssText = "margin-bottom:10px;padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.35);";
+      wrap.innerHTML = '<label for="nxMasterProductTitle" style="display:block;font-size:11px;font-weight:700;letter-spacing:.05em;color:#6ee7b7;margin-bottom:6px;text-transform:uppercase;">Nome / Titulo do Produto (Preenchido pela IA ? Base da Narracao)</label>' +
+        '<input type="text" id="nxMasterProductTitle" placeholder="Cole o link do TikTok ou envie o print ? a IA preenche automaticamente..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:#0b1220;color:#fff;font-size:14px;font-weight:600;" />';
+      const parentBox = detailHint.closest(".box-group") || detailHint.parentElement;
+      if (parentBox && parentBox.parentElement) {
+        parentBox.parentElement.insertBefore(wrap, parentBox);
+      }
+      const masterInp = document.getElementById("nxMasterProductTitle");
+      const syncTargets = ["inlineProductName", "labProductName", "studioProductName"];
+      masterInp.addEventListener("input", function() {
+        syncTargets.forEach(function(tid) {
+          const t = document.getElementById(tid);
+          if (t && t.value !== masterInp.value) {
+            t.value = masterInp.value;
+            t.dispatchEvent(new Event("input", { bubbles: true }));
+            t.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        });
+      });
+      setInterval(function() {
+        for (let i = 0; i < syncTargets.length; i++) {
+          const t = document.getElementById(syncTargets[i]);
+          if (t && t.value && t.value.trim() && document.activeElement !== masterInp && masterInp.value !== t.value) {
+            masterInp.value = t.value;
+            break;
+          }
+        }
+      }, 600);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", enforceCleanUiAndSingleHero);
+  } else {
+    enforceCleanUiAndSingleHero();
+  }
+  setTimeout(enforceCleanUiAndSingleHero, 500);
+})();
 </script>
 </body>
 </html>
