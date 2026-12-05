@@ -1290,7 +1290,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     // NEXORA_V111_7_SUPERPRODUCTION_PROMPT
     `CINEMATIC COMMERCIAL SCENE & ENVIRONMENT: ${[d && d.cenario, d && d.ambiente, d && d.iluminacao, d && d.variation && d.variation.cenario, d && d.variation && d.variation.luz].filter(Boolean).join(", ") || "Luxury architectural studio set with marble/glass pedestal, dramatic volumetric rim lighting, soft atmospheric depth bokeh, and realistic surface reflections"}.`,
     `DYNAMIC CAMERA & LIVING ATMOSPHERE: ${move}. Continuous commercial camera choreography with dynamic studio light sweeps, subtle volumetric light rays, floating micro-particles, and real-time surface reflections across the environment while keeping the centered hero product 100% faithful and structurally intact.`,
-    "The product is never altered, never rotates or spins, no internal part moves, no object, text, number or logo is added; no close-up and no zoom into discs, numbers or blades.",
+    "RIGID SINGLE PRODUCT RULE: The product is a single solid rigid object ? NEVER move, detach, or animate any internal or external part of the product, and NEVER create duplicate items or fallen parts. Use dynamic 180-degree camera orbits, fast commercial zoom-ins, and multi-angle profile transitions around the single centered product.",
     "no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no extra objects, no bottles, no hands.",
     fixText,
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").slice(0, 1800);
@@ -3656,16 +3656,17 @@ export async function onRequestPost(context) {
       const chainSkip = Math.floor(clampNum(body?.clipChainSkip, 0, Math.max(0, chain.length - 1), 0));
       for (const model of chain.slice(chainSkip)) {
         // NEXORA_V111_1_DYNAMIC_CINEMA_LOCK
+      // NEXORA_V111_8_180_ORBIT_RIGID_PRODUCT
       const nxDynamicCameraChoreography = [
-        "Fast smooth dolly push-in from medium-wide to hero close-up with sweeping studio rim-light reflections and floating atmospheric dust motes",
-        "Dynamic 25-degree orbital arc around the centered product revealing 3D depth, specular surface highlights, and subtle volumetric light beams",
-        "Dramatic low-angle crane rise with cinematic parallax background motion, crisp surface reflections, and energetic commercial lighting sweep",
-        "Macro detail glide across the hero product texture and key functional features with shallow depth-of-field bokeh and dynamic light flare"
+        "Fast commercial dolly push-in zoom from front hero wide shot to crisp three-quarter close-up with sweeping studio rim-light beams",
+        "Continuous smooth 180-degree orbital camera sweep around the completely rigid solid product, showcasing left profile, front hero view, and right profile in full 3D depth",
+        "Rapid dynamic macro zoom-in gliding across the key functional detail and material texture from a dramatic 45-degree angle with shallow depth-of-field bokeh",
+        "Energetic low-angle 180-degree arc pull-back to full hero silhouette with specular light flare, crisp pedestal reflections, and vibrant commercial atmosphere"
       ][cutIdxSafe % 4];
       const veoPromptEnhanced = [
         "SUPERPRODUCTION ENVIRONMENT REPLACEMENT & LIVING SCENE RULE: Completely replace any plain white, blank, or transparent background from the input PNG product image with the rich, photorealistic 3D commercial environment described below. Ground the product naturally on a realistic surface with contact shadows, ambient occlusion, and real-time light reflections.",
         "DYNAMIC MOTION MANDATE (NO STATIC VIDEO): The camera MUST execute continuous, energetic commercial cinematography (" + nxDynamicCameraChoreography + ") while environmental elements (volumetric light rays, subtle particles, surface reflections, background depth parallax) stay visibly alive throughout the entire clip.",
-        "ZERO-HALLUCINATION PRODUCT LOCK: Keep the exact single product from the input PNG 100% faithful in shape, proportions, colors, textures, buttons, and details, centered cleanly in the upper-middle TikTok safe zone with zero invented text, zero watermarks, and zero extra objects.",
+        "STRICT RIGID SINGLE-OBJECT LOCK (ZERO MOVING PARTS & ZERO DUPLICATES): The product is ONE single, completely rigid, solid physical object. NEVER animate, detach, open, bend, or move any part, lever, gear, cap, or blade of the product, and NEVER spawn duplicate products or loose parts on the table. ONLY the virtual cinema camera moves (180-degree orbital sweeps, fast zoom-ins, multi-angle profile reveals) while lighting and atmosphere stay alive around the single centered product.",
         veoPromptFinal
       ].filter(Boolean).join(" ");
       const payload = buildVeoPayload({ prompt: veoPromptEnhanced, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed });
