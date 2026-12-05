@@ -3646,7 +3646,20 @@ export async function onRequestPost(context) {
       let usedModel = "";
       const chainSkip = Math.floor(clampNum(body?.clipChainSkip, 0, Math.max(0, chain.length - 1), 0));
       for (const model of chain.slice(chainSkip)) {
-        const payload = buildVeoPayload({ prompt: veoPromptFinal, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed });
+        // NEXORA_V111_1_DYNAMIC_CINEMA_LOCK
+      const nxDynamicCameraChoreography = [
+        "Fast smooth dolly push-in from medium-wide to hero close-up with sweeping studio rim-light reflections and floating atmospheric dust motes",
+        "Dynamic 25-degree orbital arc around the centered product revealing 3D depth, specular surface highlights, and subtle volumetric light beams",
+        "Dramatic low-angle crane rise with cinematic parallax background motion, crisp surface reflections, and energetic commercial lighting sweep",
+        "Macro detail glide across the hero product texture and key functional features with shallow depth-of-field bokeh and dynamic light flare"
+      ][cutIdxSafe % 4];
+      const veoPromptEnhanced = [
+        "ENVIRONMENT REPLACEMENT & LIVING SCENE RULE: Completely replace any plain white, blank, or transparent background from the input PNG product image with the rich, photorealistic 3D commercial environment described below. Ground the product naturally on a realistic surface with contact shadows, ambient occlusion, and real-time light reflections.",
+        "DYNAMIC MOTION MANDATE (NO STATIC VIDEO): The camera MUST execute continuous, energetic commercial cinematography (" + nxDynamicCameraChoreography + ") while environmental elements (volumetric light rays, subtle particles, surface reflections, background depth parallax) stay visibly alive throughout the entire clip.",
+        "ZERO-HALLUCINATION PRODUCT LOCK: Keep the exact single product from the input PNG 100% faithful in shape, proportions, colors, textures, buttons, and details, centered cleanly in the upper-middle TikTok safe zone with zero invented text, zero watermarks, and zero extra objects.",
+        veoPromptFinal
+      ].filter(Boolean).join(" ");
+      const payload = buildVeoPayload({ prompt: veoPromptEnhanced, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed });
         upstream = await falFetch(model, falKey, "POST", payload);
         attempts.push({ model, ok: Boolean(upstream?.ok), status: upstream?.status, ...(upstream?.ok ? {} : { error: formatFalError(upstream?.data, "falha") }) });
         if (upstream && upstream.ok) {
