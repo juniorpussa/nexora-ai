@@ -1275,11 +1275,10 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "") {
 
 // Passo D: o vídeo é MOVIMENTO PURO DE CÂMERA sobre o keyframe — o produto nunca muda
 const VEO_CAMERA_MOVES = [
-  "dynamic cinematic macro-to-hero dolly zoom-in with dramatic rim lighting and subtle atmospheric sparks, keeping the product locked dead-center in frame",
-  "fast smooth 45-degree cinematic arc orbit around the centered product with sweeping studio light reflections, zero lateral drift",
-  "crisp kinetic speed-ramp push-in highlighting material texture and precision finish while keeping the entire product dead-center and intact",
-  "bold cinematic pull-back hero reveal with dramatic volumetric lighting and subtle glowing particles, product locked dead-center",
-  "high-impact dynamic tilt-up hero reveal with dramatic studio rim light sweep, keeping the product centered at all times"
+  "locked-center macro push-in with subtle studio rim light sweep, product dead-center in frame at all times, NO lateral pan, NO sliding off-screen",
+  "smooth 12-degree micro-orbit around centered product preserving exact geometry and original colors, product locked dead-center in 9:16 safe zone, NO lateral camera drift",
+  "gentle vertical tilt-up reveal across centered product surface texture with dramatic lighting sweep, product stationary dead-center in frame, NO horizontal pan",
+  "slow cinematic pull-back hero reveal keeping product locked dead-center and fully visible in frame from start to finish, NO side-to-side sliding"
 ];
 function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) {
   const fixText = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => VEO_PILLAR_FIXES[k]).join(" ");
