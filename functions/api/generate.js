@@ -1245,11 +1245,14 @@ const VEO_NEGATIVE_PROMPT =
   "split-screen, multi-panel collage, picture-in-picture, divided frame, grid layout, side-by-side frames, " +
   "mirror effect, kaleidoscope, mirrored edges, reflection symmetry, duplicated edges, " +
   "blue neon glow, cyan glow, colored outline aura, glowing edges, artificial rim glow, " +
-  "heavy motion blur, blurred product, out of focus, camera shake blur, " +
-  "product swap, generic substitute, different product, shape distortion, morphing, " +
+  "heavy motion blur, excessive motion blur, artificial camera shake, blurred product, out of focus, " +
+  "product swap, generic substitute, different product, shape distortion, morphing, conflicting dual angles, " +
+  "invented parts, extra buttons, fake gears, fake blades, fake dials, fake scales, extra wires, extra accessories, " +
+  "ghost physics, tipping over, falling product, sliding on its own, unprovoked shaking, " +
   "balanced upright on thin handle tips, standing on a single point, floating object, levitating product, " +
   "embossed text, debossed letters, micro-lettering, engraved gibberish, patent stamp, serial numbers on product, " +
-  "watermarks, brand logos, subtitles, price tags, duplicate units, black bars, white borders, static frozen camera";
+  "subtitles, captions, spoken voiceover, narration, visible prices, discount badges, call-to-action text on screen, " +
+  "watermarks, brand logos, competitor brands, duplicate units, black bars, white borders, static frozen camera";
 
 function hasElongatedHandleOrGrip(text = "") {
   const s = normalizarTexto(String(text || ""));
@@ -1277,12 +1280,14 @@ function buildProductIdentityAnchor({ productName = "", visualDescription = "", 
 
 // SANITIZADOR AUTOMÁTICO DE PROMPT POSITIVO (ZERO vazamento de "9:16", "16:9", "180-degree", "arc", "ring", "circle", "split-screen" no texto!)
 const CLEAN_FRAME_SHIELD_CLAUSE =
-  "STRICTLY NO text, NO numbers, NO letters, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos.";
+  "STRICTLY NO subtitles, NO captions, NO spoken voiceover, NO narration, NO text on screen, NO gibberish, NO numbers, NO letters, NO visible prices, NO discounts, NO call-to-action text on screen, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos.";
 
-function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2550) {
+function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
   let body = String(rawPrompt || "");
   // Remove qualquer cláusula repetida antes de sanitizar o corpo criativo
-  body = body.replace(/STRICTLY NO text, NO numbers, NO letters, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos\.?/gi, " ");
+  body = body
+    .replace(/STRICTLY NO subtitles,[\s\S]*?NO brand logos\.?/gi, " ")
+    .replace(/STRICTLY NO text, NO numbers, NO letters, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos\.?/gi, " ");
   // Remove menções literais de proporção, graus, arcos, anéis, círculos, split-screen e neon/glow que modelos de vídeo desenham na tela
   body = body
     .replace(/\b(?:vertical\s+)?9\s*[:x×\/]\s*16\b/gi, "vertical portrait")
@@ -1335,11 +1340,11 @@ function buildVeoPayload({ prompt, negativePrompt, imageUrl, audio, seed }) {
 // Monta os 6 blocos em inglês. `d` = campos do Diretor (ou fallback determinístico). Só a tomada muda entre os clipes.
 // V102: correções de prompt por pilar reprovado na auditoria (regeração automática; só chaves da whitelist chegam ao prompt)
 const VEO_PILLAR_FIXES = {
-  watermark_free: "Single continuous full-frame portrait shot with completely spotless edges and clean blank hub free of any embossed text, micro-lettering, engraved gibberish, numbers, or watermarks.",
-  product_fidelity: "Keep strict 100% visual fidelity to the exact same product shown in the reference images in every single shot; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion; clean empty studio surface with a single unit only.",
-  physics_ok: "Strict real-world gravity: product lying flat horizontally resting naturally on the clean niche tabletop surface with full contact shadow, or held steadily in a natural hand demonstrating practical ergonomic grip; NEVER balanced upright on thin handle tips, NEVER standing on a single point, never floating.",
+  watermark_free: "Single continuous full-frame portrait shot with completely spotless edges and clean blank hub free of any embossed text, micro-lettering, engraved gibberish, visible prices, call-to-action text, subtitles, or watermarks.",
+  product_fidelity: "LAW ZERO FIDELITY: Keep strict 100% visual fidelity to the exact same product shown in the reference PNG in every single shot; ZERO invented parts, buttons, gears, blades, handles, wires, scales, prints, labels, or accessories; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion.",
+  physics_ok: "ZERO GHOST PHYSICS: strict real-world stability — the product NEVER tips over, falls, slides on its own, shakes without cause, or floats in mid-air; it stays firmly resting flat on the clean niche surface with grounded contact shadow or controlled smoothly by a natural hand.",
   five_fingers: "Anatomically perfect hands: exactly five natural fingers on each visible hand, correct thumb position, no merged, missing or extra fingers.",
-  dynamic_pace: "Single continuous full-frame portrait cinema shot with razor-sharp focus on product details, clean crisp straight cuts every 1.5 seconds, controlled punch zooms onto key product features, smooth sweeping studio orbit and macro detail passes, NO heavy motion blur.",
+  dynamic_pace: "Single continuous full-frame portrait cinema shot with razor-sharp focus on product details, clean crisp straight cuts every 1.5 seconds, controlled punch zooms and whip zooms onto key product features, NO excessive motion blur, NO artificial camera shake.",
 };
 const VEO_AUDIT_MIN_SCORE = 9.8;
 
@@ -1352,16 +1357,20 @@ const KEYFRAME_VIEWS = [
   "slightly lower three-quarter view from the right",
   "gentle high three-quarter view",
 ];
-function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnchor = "") {
-  const view = KEYFRAME_VIEWS[Math.abs(Math.floor(shotIdx)) % KEYFRAME_VIEWS.length];
+function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnchor = "", shotAngleRole = "") {
+  const isLateralRole = shotAngleRole === "lateral_detail" || (Math.abs(Math.floor(shotIdx)) % 2 === 1 && shotAngleRole !== "frontal_hero");
+  const view = isLateralRole
+    ? "matching lateral three-quarter detail perspective faithful to this exact reference PNG (do NOT force conflicting angles)"
+    : KEYFRAME_VIEWS[Math.abs(Math.floor(shotIdx)) % KEYFRAME_VIEWS.length];
   const anchorText = cleanInlineText(identityAnchor, 220) || "exact single commercial product";
   const env = sceneHint
     ? "Cinematic commercial studio scene matching this atmosphere (clean flat surface ONLY, zero pedestals, zero plastic bases): " + String(sceneHint).slice(0, 420) + ". "
     : "Clean minimalist architectural stone or matte tabletop studio bench surface with natural neutral softbox daylight and soft shallow depth-of-field bokeh behind (NO pedestal, NO plastic base, zero colored border aura). ";
   return sanitizeVideoPositivePrompt(
     env +
-    `Single full-frame vertical portrait commercial photograph. Keep strict 100% visual fidelity to the exact same ${anchorText} shown in the reference images in every single shot; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion. ` +
-    "Place this exact single product completely unchanged (same silhouette, single primary color, orientation without horizontal flip, proportions, buttons, and finish) with real physical gravity — product lying flat horizontally resting naturally on the clean stone or matte tabletop surface with full grounded contact shadow (even if the reference Hero PNG is vertical, elongated or handled tools/brushes/pliers/scissors MUST lie flat horizontally with full body support on the tabletop; NEVER balanced upright on thin handle tips, NEVER standing on a single point, NEVER floating). " +
+    `Single full-frame vertical portrait commercial photograph. LAW ZERO FIDELITY: Keep strict 100% visual fidelity to the exact same ${anchorText} shown in this reference PNG; ZERO invented parts, buttons, gears, blades, handles, wires, scales, labels, or accessories; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion. ` +
+    "Respect the exact angle and geometry of this single reference PNG without forcing conflicting dual-angle distortion. " +
+    "ZERO GHOST PHYSICS: place this exact single product firmly grounded and stable on the clean tabletop surface with real physical weight and contact shadow — product lying flat horizontally on its stable side or wide base (even if the Hero PNG is vertical, elongated/handled items rest flat horizontally; NEVER balanced upright on thin handle tips, NEVER tipping, NEVER falling, NEVER sliding, NEVER floating). " +
     "SURFACE PURITY LOCK: clean blank hub free of any embossed text, micro-lettering, engraved gibberish, patent stamps, numbers, or watermarks. " +
     "Medium shot, " + view + ": the ENTIRE product is razor-sharp in focus with generous empty space around it, never cropped, natural neutral commercial studio lighting only (zero blue glow, zero colored outline). Absolutely nothing else in the scene: no pedestals, no stands, no plastic bases, no bottles, no extra props, no packaging.",
     1900
@@ -1401,7 +1410,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const macroLens = MACRO_100MM_LENS_VARIATIONS[(idxSafe * 3 + seedBump) % MACRO_100MM_LENS_VARIATIONS.length];
   const lightSweep = CINEMA_LIGHT_SWEEPS[(idxSafe * 2 + seedBump) % CINEMA_LIGHT_SWEEPS.length];
 
-  const audience = cleanInlineText(d && d.audience, 90) || (d && d.mold6000 && d.mold6000.publico) || nicheCfg.publico;
+  const audience = cleanInlineText(d && d.audience, 90) || "modern everyday shoppers";
   const identityAnchor = buildProductIdentityAnchor({
     productName: (d && d.productName) || (d && d.nicheText) || "",
     visualDescription: (d && d.visualDescription) || "",
@@ -1448,20 +1457,20 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
 
   const rawSixBlocks = [
     // Block 1: Format, Optical Sharpness & Active Pacing (Camada 1 Nicho 6000 + Camada 2 Produto)
-    `Single full-frame vertical portrait flagship TikTok Shop commercial (${mold ? mold.categoria6000Nome : nicheCfg.nome}) for ${audience}; razor-sharp focus on product details, clean crisp straight cuts every 1.5 seconds, controlled punch zooms onto key product features, NO heavy motion blur.`,
-    // Block 2: Exact Camera Choreography
-    `CINEMA CAMERA CHOREOGRAPHY: ${angleMove}; clean crisp straight cuts with zero dark frames and zero excessive blur.`,
-    // Block 3: Universal Product Identity Anchor (ZERO product swaps, ZERO generic substitutes)
-    `PRODUCT IDENTITY ANCHOR: Keep strict 100% visual fidelity to the exact same ${identityAnchor} shown in the reference images in every single shot; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion. Single unit only, clean blank hub free of any embossed text, micro-lettering, engraved gibberish, patent stamps, numbers, or watermarks.`,
-    // Block 4: Stable Resting Gravity + Natural Practical Demonstration per Niche
-    `REAL GRAVITY & PRACTICAL DEMONSTRATION: ${horizontalGravityRule} Resting on ${restingSupport} inside ${sceneSet}, lit by ${lighting}. ${naturalDemoClause} NO invented pedestals, NO stands, NO plastic bases, NO extra clutter props, zero artificial blue or colored edge glow.${forbiddenEnv ? ` Strictly exclude: ${forbiddenEnv}.` : ""}`,
+    `Single full-frame vertical portrait flagship TikTok Shop commercial (${mold ? mold.categoria6000Nome : nicheCfg.nome}) for ${audience}; razor-sharp focus on product details, clean crisp straight cuts every 1.5 seconds, controlled punch zooms and whip zooms onto key product features, crisp visual effects and punchy sound effects over an upbeat energetic commercial soundtrack, NO excessive motion blur, NO artificial camera shake.`,
+    // Block 2: Exact Camera Choreography (respecting single PNG angle without conflicting dual-angle motion)
+    `CINEMA CAMERA CHOREOGRAPHY: ${angleMove}; respect the exact angle and geometry of this shot's reference PNG without forcing conflicting angles; clean crisp straight cuts with zero dark frames.`,
+    // Block 3: LAW ZERO — Universal Product Identity Anchor (ZERO invention, ZERO swaps, ZERO distortion)
+    `LAW ZERO PRODUCT IDENTITY ANCHOR: Keep strict 100% visual fidelity to the exact same ${identityAnchor} shown in the reference PNG in every single shot; ZERO invented parts, buttons, gears, blades, handles, wires, scales, prints, labels, or accessories not present in the reference; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion; clean blank hub free of any embossed text or micro-lettering.`,
+    // Block 4: ZERO GHOST PHYSICS + Stable Resting Gravity + Natural Practical Demonstration per Niche
+    `ZERO GHOST PHYSICS & PRACTICAL DEMONSTRATION: the product NEVER tips over, falls, slides on its own, shakes without cause, or floats in mid-air. ${horizontalGravityRule} Resting firmly on ${restingSupport} inside ${sceneSet}, lit by ${lighting}. ${naturalDemoClause} NO invented pedestals, NO stands, NO plastic bases, NO extra clutter props, zero artificial blue or colored edge glow.${forbiddenEnv ? ` Strictly exclude: ${forbiddenEnv}.` : ""}`,
     // Block 5: Optical Macro Detail Scope
-    `OPTICAL STRUCTURAL SCOPE: ${macroLens} highlighting real material grain, buttons, latches, seams, and finish (${realDetails || "texture, edges, craftsmanship"}).${precisionClause ? ` ${precisionClause}.` : ""}`,
+    `OPTICAL STRUCTURAL SCOPE: ${macroLens} highlighting only real visible material grain, contours, seams, and finishes (${realDetails || "texture, edges, craftsmanship"}).${precisionClause ? ` ${precisionClause}.` : ""}`,
     // Block 6: Audit Fixes & Strict Anti-Ban Clean Frame Shield
     fixText,
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ");
 
-  return sanitizeVideoPositivePrompt(rawSixBlocks, 2350);
+  return sanitizeVideoPositivePrompt(rawSixBlocks, 2450);
 }
 
 const HASHTAG_SPAM_RX = /^(fyp|foryou|foryoupage|viral|viralvideo|parati|followforfollow|f4f|l4l|like4like|trending|explore|comprar|barato|gratis|promocao|promocaorelampago|ultimaunidade|urgente|oferta|fretegratis|desconto|imperdivel|liquidacao|melhorpreco)$/;
@@ -3771,7 +3780,7 @@ export async function onRequestPost(context) {
           macroDetail: body.macroDetail || body.detalheMacro || "",
           specsSummary: body.specsSummary || "",
         });
-        finalScenePrompt = buildCleanBenchKeyframePrompt(Number(body.shotIdx) || 0, clientPrompt, kfAnchor);
+        finalScenePrompt = buildCleanBenchKeyframePrompt(Number(body.shotIdx) || 0, clientPrompt, kfAnchor, String(body.shotAngleRole || ""));
       }
       finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, 1900), 1900);
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
@@ -3980,8 +3989,8 @@ export async function onRequestPost(context) {
         ][(cutIdxSafe + Math.abs(seed | 0)) % 4];
         const veoPromptEnhanced = sanitizeVideoPositivePrompt([
           veoPromptFinal,
-          `IDENTITY ANCHOR LOCK: Keep strict 100% visual fidelity to the exact same ${identityAnchorClip} shown in the reference images in every single shot; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion. ACTIVE CAMERA & OPTICAL CLARITY (${variation.angulo || "multi-angle"}): ${lensMoveBeat}. GRAVITY & SURFACE PURITY: product resting flat horizontally on the clean niche surface with full contact shadow or held steadily in natural ergonomic demo; NEVER balanced upright on thin handle tips, NEVER floating; clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks; razor-sharp focus, NO heavy motion blur, zero artificial blue or colored border glow.`
-        ].filter(Boolean).join(" "), 2550);
+          `LAW ZERO IDENTITY ANCHOR: Keep strict 100% visual fidelity to the exact same ${identityAnchorClip} shown in this shot's reference PNG from the first frame to the last; ZERO invented parts, buttons, gears, blades, wires, scales, labels, or accessories; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion, NO conflicting dual-angle motion. ACTIVE CAMERA & OPTICAL CLARITY (${variation.angulo || "multi-angle"}): ${lensMoveBeat}. ZERO GHOST PHYSICS: product NEVER tips over, falls, slides on its own, shakes without cause, or floats; always resting firmly flat on the clean niche surface with grounded contact shadow or held steadily in natural ergonomic demo; clean blank hub free of embossed text or micro-lettering; razor-sharp focus, NO excessive motion blur, zero artificial blue or colored border glow.`
+        ].filter(Boolean).join(" "), 2600);
       const payload = buildVeoPayload({ prompt: veoPromptEnhanced, negativePrompt: VEO_NEGATIVE_PROMPT, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed });
         upstream = await falFetch(model, falKey, "POST", payload);
         attempts.push({ model, ok: Boolean(upstream?.ok), status: upstream?.status, ...(upstream?.ok ? {} : { error: formatFalError(upstream?.data, "falha") }) });

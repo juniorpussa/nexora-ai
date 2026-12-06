@@ -3778,14 +3778,17 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         "text", "numbers", "letters", "9:16 watermark", "graphic overlays", "geometric rings", "white arcs", "circles drawn on screen",
         "split-screen", "multi-panel collage", "picture-in-picture", "divided frame", "grid layout", "side-by-side panels",
         "mirror effect", "kaleidoscope", "mirrored edges", "reflection symmetry", "duplicated edges",
-        "blue neon glow", "cyan glow", "colored outline aura", "glowing outline", "neon aura", "heavy motion blur", "blurred product",
-        "product swap", "generic substitute", "shape distortion",
+        "blue neon glow", "cyan glow", "colored outline aura", "glowing outline", "neon aura", "excessive motion blur", "heavy motion blur", "artificial camera shake", "blurred product",
+        "product swap", "generic substitute", "shape distortion", "conflicting dual angles",
+        "invented parts", "extra buttons", "fake gears", "fake blades", "fake dials", "fake scales", "extra accessories",
+        "ghost physics", "tipping over", "falling product", "sliding on its own", "unprovoked shaking",
         "balanced upright on thin handle tips", "standing on a single point",
         "embossed text", "debossed letters", "micro-lettering", "engraved gibberish", "patent stamp", "serial numbers on product",
+        "subtitles", "captions", "spoken voiceover", "narration", "visible prices", "discounts", "call-to-action text on screen",
         "static camera", "frozen frame", "slideshow", "still image", "no motion", "paused background",
         "camera rig", "crane arm", "robotic arm", "studio equipment", "lighting stand", "softbox", "overhead light bar", "lamp fixture", "tripod", "table legs", "studio ceiling",
         "pedestal", "plastic base", "horizontal flip", "mirror inversion",
-        "invented logo", "altered logo", "wall text", "subtitles", "watermark",
+        "invented logo", "altered logo", "wall text", "watermark",
         "arrows", "black bars", "white bars", "catalog cutout",
         "morphing", "distorted product", "floating product", "cartoon", "blur"
       ];
@@ -3795,7 +3798,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       if (isBox) parts.push("closing lid", "closed box");
       if (allowPeople) parts.push("deformed hands", "extra fingers");
       else parts.push("people", "hands", "fingers");
-      return parts.join(", ").slice(0, 860);
+      return parts.join(", ").slice(0, 960);
     }
 
     function getProductSpec() {
@@ -7731,17 +7734,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           return angleSrc;
         };
 
-        // V106 Passo B: keyframe de bancada limpa com DUPLA REFERÊNCIA GEOMÉTRICA (Ângulo 1 Hero Frontal + Ângulo 2 Lateral/Macro)
+        // V106 Passo B + Regra 2 PNGs sem conflito: cada tomada usa EXCLUSIVAMENTE o PNG correspondente ao seu ângulo (sem misturar 2 ângulos conflitantes na mesma cena!)
         const nxVeoKeyframe = async (i, heroSrc) => {
           const flat = await nxFlat(heroSrc);
-          const kitNow = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
-          const sideEntry = kitNow.find((a) => a.key === "right_45" || a.key === "side_profile") || null;
-          const altRaw = (i % 2 === 1 ? (window.__nxHeroPngDataUrl || "") : (window.__nxSideAnglePngDataUrl || (sideEntry && (sideEntry.dataUrl || sideEntry.url)) || ""));
-          const flatAlt = altRaw && altRaw !== heroSrc ? await nxFlat(altRaw) : "";
-          const refs = flatAlt ? [flat, flatAlt] : [flat];
+          const shotAngleRole = i % 2 === 1 ? "lateral_detail" : "frontal_hero";
           for (let t = 0; t < 2; t++) {
             try {
-              const qa = await callApi({ task: "generate_angle", sceneKeyframe: true, aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: flat, referenceImages: refs, shotIdx: i }, 42000, runSignal);
+              const qa = await callApi({
+                task: "generate_angle",
+                sceneKeyframe: true,
+                aspectRatio: "9:16",
+                aspect_ratio: "9:16",
+                imageUrl: flat,
+                referenceImages: [flat],
+                shotIdx: i,
+                shotAngleRole,
+                productName: (inlineProductName?.value || "").trim(),
+                visualDescription: (document.getElementById("productDetailHint")?.value || "").trim(),
+                macroDetail: (document.getElementById("macroTarget")?.value || "").trim()
+              }, 42000, runSignal);
               const u = await nxPollKf(qa, runSignal);
               if (u) return u;
             } catch (e) { if (runSignal.aborted) throw e; }

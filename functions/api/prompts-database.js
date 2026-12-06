@@ -5,7 +5,7 @@
 // ============================================================================
 
 export const NEGATIVE_PROMPT_PADRAO =
-  "text, numbers, letters, graphic overlays, geometric rings, white arcs, circles drawn on screen, 9:16 watermark, turntable spinning, robotic rotation, floating product, product balanced on a narrow tip, standing upright on thin handle tips, mirror effect, kaleidoscope, mirrored edges, split-screen, multi-panel collage, picture-in-picture, blue neon glow, colored outline aura, heavy motion blur, product swap, generic substitute, shape distortion, embossed text, micro-lettering, engraved gibberish, spoken voiceover, text overlays, subtitles, watermarks, brand logos, prices, extra fingers";
+  "text, numbers, letters, graphic overlays, geometric rings, white arcs, circles drawn on screen, 9:16 watermark, turntable spinning, robotic rotation, floating product, ghost physics, tipping over, falling product, sliding on its own, unprovoked shaking, product balanced on a narrow tip, standing upright on thin handle tips, invented parts, extra buttons, fake dials, fake scales, conflicting dual angles, mirror effect, kaleidoscope, mirrored edges, split-screen, multi-panel collage, picture-in-picture, blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, product swap, generic substitute, shape distortion, embossed text, micro-lettering, engraved gibberish, spoken voiceover, narration, text overlays, subtitles, captions, visible prices, discounts, call-to-action text on screen, watermarks, brand logos, competitor brands, extra fingers";
 
 // Cenários reais por nicho. `apoio` = superfícies autênticas; `mao` = mão natural; `detalhes` = close-ups estruturais seguros.
 export const CENARIOS_NICHO = {
@@ -158,15 +158,15 @@ export function detectarCategoriaProduto(nomeProduto = "", detalhesProduto = "")
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-// Arquitetura Modular de 6 Blocos (texto blindado V104 + Superprodução 6.000 Prompts — ZERO vazamento de proporção/arcos/textos)
+// Arquitetura Modular de 6 Blocos (texto blindado V104 + Lei Zero + Superprodução 6.000 Prompts)
 export function montarPrompt6Blocos({ publico, identidade, cenario, apoio, detalhes, tomada = "" }) {
   return [
-    `Single full-frame vertical portrait cinema commercial for TikTok Shop aimed at ${publico},`,
-    "fast-paced commercial editing with clean crisp straight cuts every 1.5 seconds, controlled punch zooms onto key product features, smooth sweeping studio orbit and macro detail passes, razor-sharp focus on product details, NO heavy motion blur,",
-    `Keep strict 100% visual fidelity to the exact same ${identidade} shown in the reference images in every single shot; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion; completely unbranded with clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks,`,
-    `alternating commercial shots of the product resting flat horizontally with real gravity and grounded contact shadow on ${apoio} in ${cenario} (never balanced upright on thin handle tips, never floating) AND natural human hand ergonomic demonstration showing practical handling with five realistic fingers and undistorted rigid product geometry,`,
-    `showcasing 4-5 real macro structural details (${detalhes}), authentic textures and craftsmanship through crisp studio lighting with zero colored or blue neon border glow,${tomada ? ` ${tomada},` : ""}`,
-    "STRICTLY NO text, NO numbers, NO letters, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos, NO spoken voiceover, NO subtitles, NO prices.",
+    `Single full-frame vertical portrait cinema commercial for TikTok Shop aimed at ${publico || "modern everyday shoppers"},`,
+    "fast-paced commercial editing with clean crisp straight cuts every 1.5 seconds, controlled punch zooms and whip zooms onto key product features, crisp visual effects and punchy sound effects over an upbeat energetic commercial soundtrack, razor-sharp focus, NO excessive motion blur,",
+    `LAW ZERO FIDELITY: Keep strict 100% visual fidelity to the exact same ${identidade} shown in the reference PNG in every single shot; ZERO invented parts, buttons, gears, blades, wires, scales, labels, or accessories; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion; clean blank hub free of any embossed text or micro-lettering,`,
+    `ZERO GHOST PHYSICS: the product NEVER tips over, falls, slides on its own, shakes without cause, or floats — alternating commercial shots of the product resting firmly flat on ${apoio} in ${cenario} with grounded contact shadow AND natural human hand ergonomic demonstration with five realistic fingers and undistorted product geometry,`,
+    `showcasing only real visible structural details (${detalhes}), authentic textures and craftsmanship through crisp neutral studio lighting with zero blue or colored neon border glow,${tomada ? ` ${tomada},` : ""}`,
+    "STRICTLY NO subtitles, NO captions, NO spoken voiceover, NO narration, NO text on screen, NO gibberish, NO numbers, NO letters, NO visible prices, NO discounts, NO call-to-action text on screen, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos.",
   ].join(" ");
 }
 
@@ -652,11 +652,11 @@ export function selecionarMoldeDuplaCamada({
   const promptMolde = [
     "Single full-frame vertical portrait cinema shot only.",
     blocoA,
-    `Keep strict 100% visual fidelity to the exact same ${anchorLabel} shown in the reference images in every single shot; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion.`,
-    `ACTIVE CAMERA CHOREOGRAPHY: ${cameraMove}; razor-sharp focus on product details, clean crisp straight cuts every 1.5 seconds, controlled punch zooms onto key product features, NO heavy motion blur.`,
-    `STABLE RESTING & NATURAL DEMONSTRATION: ${gravidadeRegra} in ${cenario}, ${demoInteracao}.`,
+    `LAW ZERO FIDELITY: Keep strict 100% visual fidelity to the exact same ${anchorLabel} shown in the reference PNG in every single shot; ZERO invented parts, buttons, gears, blades, wires, scales, labels, or accessories; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion.`,
+    `ACTIVE CAMERA CHOREOGRAPHY: ${cameraMove}; razor-sharp focus on product details, clean crisp straight cuts every 1.5 seconds, controlled punch zooms and whip zooms onto key product features, crisp visual effects and punchy sound effects over an upbeat energetic commercial soundtrack, NO excessive motion blur.`,
+    `ZERO GHOST PHYSICS & NATURAL DEMONSTRATION: product NEVER tips over, falls, slides on its own, shakes without cause, or floats; ${gravidadeRegra} in ${cenario}, ${demoInteracao}.`,
     `PRODUCT-SPECIFIC MATERIAL FOCUS: ${detalheProdutoReal}. SURFACE PURITY LOCK: clean blank hub free of any embossed text, micro-lettering, engraved gibberish, numbers, or watermarks.${atr.precisao ? ` ${CLAUSULA_PRECISAO}.` : ""}`,
-    "STRICTLY NO text, NO numbers, NO letters, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos.",
+    "STRICTLY NO subtitles, NO captions, NO spoken voiceover, NO narration, NO text on screen, NO gibberish, NO numbers, NO letters, NO visible prices, NO discounts, NO call-to-action text on screen, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos.",
   ].join(" ");
 
   return {
