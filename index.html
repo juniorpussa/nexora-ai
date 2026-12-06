@@ -1001,6 +1001,55 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       font-weight: 600;
       color: #38bdf8;
     }
+    .nx-sub-toggle-wrap {
+      margin: 10px 0 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .nx-sub-toggle-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: #e2e8f0;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .nx-sub-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .nx-sub-btn {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.55);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: center;
+      line-height: 1.25;
+    }
+    .nx-sub-btn.active {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(5, 150, 105, 0.22));
+      border-color: rgba(52, 211, 153, 0.72);
+      color: #ecfdf5;
+    }
+    .nx-sub-btn.active-clean {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(217, 119, 6, 0.22));
+      border-color: rgba(251, 191, 36, 0.72);
+      color: #fef3c7;
+    }
+    .nx-sub-opts-dim {
+      opacity: 0.42;
+      pointer-events: none;
+    }
   </style>
   <script>
   // V114.0: auto-limpeza de Service Workers e caches antigos a cada carregamento (não toca em login/localStorage)
@@ -1694,7 +1743,17 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                     </select>
                   </div>
                 </div>
-                <div class="grid-3">
+                <div class="nx-sub-toggle-wrap" id="nxSubModeBox">
+                  <div class="nx-sub-toggle-title">
+                    <span>💬 Legenda Embutida no MP4 Final</span>
+                    <input type="checkbox" id="nxToggleEmbeddedSubs" checked style="display:none;" aria-label="Incluir Legendas na Zona Segura (72,5%)" />
+                  </div>
+                  <div class="nx-sub-seg" role="group" aria-label="Modo de Legenda">
+                    <button type="button" class="nx-sub-btn active" id="nxBtnSubOn" data-sub-mode="on">🛡️ Incluir Legendas na Zona Segura (72,5%)</button>
+                    <button type="button" class="nx-sub-btn" id="nxBtnSubOff" data-sub-mode="off">🎬 Vídeo Limpo sem Legenda Embutida</button>
+                  </div>
+                </div>
+                <div class="grid-3" id="nxSubOptionsGrid">
                   <div>
                     <label for="inlineSubtitleStyle">Estilo da Legenda</label>
                     <select id="inlineSubtitleStyle">
@@ -1725,7 +1784,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                   <div style="margin-bottom:9px;">
                     <label for="selAdPlatformInline" style="color:#86efac;">📢 Onde você vai anunciar? (Amarra a chamada CTA da narração automaticamente)</label>
                     <select id="selAdPlatformInline" style="border-color:rgba(34,197,94,0.55);font-weight:700;">
-                      <option value="tiktok" selected>🛒 TikTok Shop — CTA: "Toque no carrinho aqui embaixo e garanta o seu!"</option>
+                      <option value="tiktok" selected>🛒 TikTok Shop — CTA: "Clica na sacolinha aqui embaixo e garanta o seu agora antes que acabe!"</option>
                       <option value="whatsapp">💬 WhatsApp — CTA: "Chama no WhatsApp agora e garanta o seu!"</option>
                       <option value="instagram">📲 Instagram (Reels / Stories) — CTA: "Toque em Saiba Mais agora e garanta o seu!"</option>
                       <option value="facebook">📘 Facebook Ads (Feed / Reels) — CTA: "Clique em Saiba Mais aqui embaixo e garanta o seu!"</option>
@@ -3328,6 +3387,33 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     const inlineVoiceSpeed = document.getElementById("inlineVoiceSpeed");
     const inlineProductName = document.getElementById("inlineProductName");
     const inlineSubtitleStyle = document.getElementById("inlineSubtitleStyle");
+    const nxToggleEmbeddedSubs = document.getElementById("nxToggleEmbeddedSubs");
+    const nxBtnSubOn = document.getElementById("nxBtnSubOn");
+    const nxBtnSubOff = document.getElementById("nxBtnSubOff");
+    const nxSubOptionsGrid = document.getElementById("nxSubOptionsGrid");
+    let nxLastActiveSubStyle = "viral_yellow";
+    function syncEmbeddedSubsUI(enabled) {
+      const on = Boolean(enabled);
+      if (nxToggleEmbeddedSubs) nxToggleEmbeddedSubs.checked = on;
+      if (nxBtnSubOn) nxBtnSubOn.className = `nx-sub-btn${on ? " active" : ""}`;
+      if (nxBtnSubOff) nxBtnSubOff.className = `nx-sub-btn${!on ? " active-clean" : ""}`;
+      if (nxSubOptionsGrid) nxSubOptionsGrid.classList.toggle("nx-sub-opts-dim", !on);
+      if (inlineSubtitleStyle) {
+        if (on) {
+          if (inlineSubtitleStyle.value === "none") inlineSubtitleStyle.value = nxLastActiveSubStyle || "viral_yellow";
+        } else {
+          if (inlineSubtitleStyle.value !== "none") nxLastActiveSubStyle = inlineSubtitleStyle.value;
+          inlineSubtitleStyle.value = "none";
+        }
+      }
+    }
+    window.NX_IS_EMBEDDED_SUBS_ON = () => Boolean((!nxToggleEmbeddedSubs || nxToggleEmbeddedSubs.checked) && inlineSubtitleStyle && inlineSubtitleStyle.value !== "none");
+    nxBtnSubOn?.addEventListener("click", () => syncEmbeddedSubsUI(true));
+    nxBtnSubOff?.addEventListener("click", () => syncEmbeddedSubsUI(false));
+    inlineSubtitleStyle?.addEventListener("change", () => {
+      if (inlineSubtitleStyle.value === "none") syncEmbeddedSubsUI(false);
+      else { nxLastActiveSubStyle = inlineSubtitleStyle.value; syncEmbeddedSubsUI(true); }
+    });
     const inlineSubtitleSize = document.getElementById("inlineSubtitleSize");
     const inlineSubtitlePos = document.getElementById("inlineSubtitlePos");
     const inlineVoiceScript = document.getElementById("inlineVoiceScript");
@@ -3689,19 +3775,17 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
     function buildNegative(allowPeople, isBox = false, allowLightBg = false, allowCyan = false, allowSmoke = false) {
       const parts = [
+        "text", "numbers", "letters", "9:16 watermark", "graphic overlays", "geometric rings", "white arcs", "circles drawn on screen",
         "split-screen", "multi-panel collage", "picture-in-picture", "divided frame", "grid layout", "side-by-side panels",
         "mirror effect", "kaleidoscope", "mirrored edges", "reflection symmetry", "duplicated edges",
+        "blue neon glow", "cyan glow", "colored outline aura", "glowing outline", "neon aura", "heavy motion blur", "blurred product",
+        "product swap", "generic substitute", "shape distortion",
         "balanced upright on thin handle tips", "standing on a single point",
-        "opening handles", "closing handles", "moving hinges", "bending parts",
-        "embossed text", "debossed letters", "micro-lettering", "engraved gibberish", "patent stamp", "PAT text", "serial numbers on product",
+        "embossed text", "debossed letters", "micro-lettering", "engraved gibberish", "patent stamp", "serial numbers on product",
         "static camera", "frozen frame", "slideshow", "still image", "no motion", "paused background",
         "camera rig", "crane arm", "robotic arm", "studio equipment", "lighting stand", "softbox", "overhead light bar", "lamp fixture", "tripod", "table legs", "studio ceiling",
-        "movie theater seats", "auditorium", "plastic CGI", "3D render look",
-        "purple smoke", "pink smoke", "magenta fog", "violet mist",
-        "purple LED", "pink LED", "red LED strip", "RGB glow", "neon edge", "glowing seams", "underglow", "LED strip", "neon aura", "glowing outline",
         "pedestal", "plastic base", "horizontal flip", "mirror inversion",
-        "standing upright on rear edge", "top-down pasted vertically", "tilting on toe",
-        "invented logo", "altered logo", "text", "numbers", "letters", "wall text", "subtitles", "watermark",
+        "invented logo", "altered logo", "wall text", "subtitles", "watermark",
         "arrows", "black bars", "white bars", "catalog cutout",
         "morphing", "distorted product", "floating product", "cartoon", "blur"
       ];
@@ -3711,7 +3795,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       if (isBox) parts.push("closing lid", "closed box");
       if (allowPeople) parts.push("deformed hands", "extra fingers");
       else parts.push("people", "hands", "fingers");
-      return parts.join(", ").slice(0, 820);
+      return parts.join(", ").slice(0, 860);
     }
 
     function getProductSpec() {
@@ -3817,14 +3901,16 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         : isBright
           ? `Consistent bright natural lighting (${m.lighting}) with airy luminous depth behind.`
           : `${dna.light.text}.`;
+      const prodAnchorName = (inlineProductName?.value || "").trim() || "exact product";
       const prompt = [
-        "SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage, NO picture-in-picture.",
+        "Single continuous full-frame vertical portrait cinema shot only.",
+        `Keep strict 100% visual fidelity to the exact same ${prodAnchorName} shown in the reference images in every single shot; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion.`,
         leadMotion,
-        `Active cinematic camera movement around the motionless product: smooth 180-degree orbital camera arc, dynamic dolly zoom-in, whip-pan, low-angle heroic sweep and 100mm macro detail pass with rapid clean hard cuts. Product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point; 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending; clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks. High-budget 9:16 flagship commercial cinema ${m.genre} commercial film, ultra-realistic physical optics, silent video.${smokeGuard}`,
+        `Active studio camera choreography: smooth sweeping studio orbit, controlled punch zooms onto key product features, low-angle heroic glide, and razor-sharp macro detail pass with clean crisp straight cuts every 1.5 seconds, NO heavy motion blur. Product resting flat horizontally on the clean tabletop surface with grounded contact shadow OR held steadily in a natural five-finger hand demonstrating ergonomic practical use; NEVER balanced upright on thin handle tips, NEVER floating; clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks. Neutral commercial studio lighting only, zero blue or colored border glow. STRICTLY NO text, NO numbers, NO letters, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos.${smokeGuard}`,
         productAnchor,
         `Lighting: ${lightClause}`
       ].join(" ");
-      return clampPrompt(prompt, 1400);
+      return clampPrompt(prompt, 1450);
     }
 
     function buildStandaloneImagePrompt(m, dna) {
@@ -6313,12 +6399,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (false && zoomBlurIntensity > 0.03) { // corte seco limpo: sem burst de blur/flash entre cenas
           drawZoomBlurBurst(ctx, activeDrawable, activeCrop, scale, panX, panY, angle, Math.min(0.82, zoomBlurIntensity), renderFilter);
         }
-        // Só aplica partículas 2D extras se algum corte de PRODUTO cair em fallback de foto estática (NUNCA em vídeo real nem sobre rosto humano!)
-        if (is4KLiveCut && !isHumanSegNow) {
-          drawLivingBackdropFX(ctx, canvas.width, canvas.height, clockSec, p, isLightNiche, true);
-        }
+        // ZERO borrão artificial e ZERO brilho azul/vinheta pesada sobre o produto
         if (!isLightNiche) {
-          drawCinematicVignette(ctx, canvas.width, canvas.height, 0.16);
+          drawCinematicVignette(ctx, canvas.width, canvas.height, 0.06);
         }
 
         // CTA Animado / Placa Final Limpa (se ativado)
@@ -6939,11 +7022,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         stage.innerHTML = `<div class="status-msg"><strong>Re-mixando MP4 (<span id="renderProgressSec">0.0s / ${lastMasterSession.targetSec}.0s</span>)...</strong></div><div class="progress-bar-wrap"><div class="progress-bar-fill" id="renderProgressFill" style="width:12%"></div></div>`;
         lastMasterSession.dna = remixDna;
         let remixWhisper = savedWhisperChunks;
-        if (enableVideoVoiceover.checked && inlineSubtitleStyle.value !== "none" && newVoiceUrl && !remixWhisper) {
+        const wantsRemixSubs = enableVideoVoiceover.checked && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
+        if (wantsRemixSubs && newVoiceUrl && !remixWhisper) {
           remixWhisper = await transcribeWordsWithWhisper(newVoiceUrl, null, null);
           savedWhisperChunks = remixWhisper;
         }
-        const remixCaptionCfg = (enableVideoVoiceover.checked && inlineSubtitleStyle.value !== "none")
+        const remixCaptionCfg = wantsRemixSubs
           ? { style: inlineSubtitleStyle.value, pos: inlineSubtitlePos.value, size: inlineSubtitleSize.value, text: inlineVoiceScript.value.trim(), whisperChunks: remixWhisper }
           : null;
         const out = await renderHollywoodMaster(
@@ -7484,7 +7568,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let preloadedMusicBuf = retryState?.preloadedMusicBuf || null;
       let preloadedVoiceBuf = retryState?.preloadedVoiceBuf || null;
       let parallelWhisperChunks = retryState?.parallelWhisperChunks || savedWhisperChunks || null;
-      const wantsCaptionsEarly = wantsVoice && inlineSubtitleStyle.value !== "none" && Boolean(voiceScriptText);
+      const wantsCaptionsEarly = wantsVoice && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none") && Boolean(voiceScriptText);
       let aiMusicStatus = preloadedMusicBuf || aiMusicUrl ? `pronta ✓ (reaproveitada 0 cr)` : (mKey === "mute" ? "mudo" : (mKey === "custom" ? `MP3: ${customAudioName}` : "iniciando..."));
       let aiVoiceStatus = preloadedVoiceBuf || aiVoiceUrl ? `pronta ✓ (reaproveitada 0 cr)` : (!wantsVoice ? "desativada" : (savedVoiceBuf ? `pronta ✓ (${savedVoiceMeta})` : "iniciando..."));
 
@@ -8163,7 +8247,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const totalElapsedSec = Math.round((performance.now() - globalStart) / 1000) + targetSec;
 
         let buildWhisper = parallelWhisperChunks || savedWhisperChunks;
-        const wantsCaptions = wantsVoice && inlineSubtitleStyle.value !== "none" && Boolean(voiceScriptText);
+        const wantsCaptions = wantsVoice && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none") && Boolean(voiceScriptText);
         if (wantsCaptions && (aiVoiceUrl || savedVoiceUrl) && !buildWhisper) {
           buildWhisper = await transcribeWordsWithWhisper(aiVoiceUrl || savedVoiceUrl, null, runSignal);
           savedWhisperChunks = buildWhisper;
@@ -16364,7 +16448,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=117"></script>
-  <script src="./nexora-cinema-ui.js?v=120"></script>
+  <script src="./nexora-cinema-ui.js?v=121"></script>
 
 <script>
 (function(){

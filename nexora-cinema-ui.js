@@ -728,117 +728,32 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
 
-    // 2) Elementos arquitetônicos/visuais reais de cada tipo de cenário
+    // 2) Iluminação neutra comercial de estúdio (ZERO brilho/contorno azul neon, ZERO anéis gráficos ou halos artificiais)
     g.save();
-    if (theme.kind === "eclipse") {
-      // Eclipse solar dourado brilhando atrás do produto
-      const cx = W * 0.5, cy = H * 0.36;
-      const rGlow = g.createRadialGradient(cx, cy, W * 0.16, cx, cy, W * 0.55);
-      rGlow.addColorStop(0, "rgba(254,240,138,0.85)");
-      rGlow.addColorStop(0.28, "rgba(245,158,11,0.45)");
-      rGlow.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = rGlow;
-      g.fillRect(0, 0, W, H);
-      g.fillStyle = "#080609";
-      g.beginPath(); g.arc(cx, cy, W * 0.21, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = "#fde047";
-      g.lineWidth = 2.2;
-      g.beginPath(); g.arc(cx, cy, W * 0.215, 0, Math.PI * 2); g.stroke();
-    } else if (theme.kind === "plasma") {
-      // Anéis concêntricos de plasma ciano pulsando em túnel 3D
-      const cx = W * 0.5, cy = H * 0.42;
-      for (let k = 0; k < 4; k++) {
-        const rr = ((k * 0.25 + elapsed * 0.35) % 1) * W * 0.68 + 14;
-        g.strokeStyle = `rgba(56,189,248,${(1 - rr / (W * 0.72)).toFixed(2)})`;
-        g.lineWidth = 2;
-        g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke();
-      }
-    } else if (theme.kind === "noir_ring" || theme.kind === "smoke_spot") {
-      // Feixe de holofote superior + anel suspenso / nuvens de fumaça
-      const beam = g.createLinearGradient(W * 0.5, 0, W * 0.5, H * 0.78);
-      beam.addColorStop(0, "rgba(255,255,255,0.28)");
-      beam.addColorStop(1, "rgba(255,255,255,0)");
-      g.fillStyle = beam;
-      g.beginPath();
-      g.moveTo(W * 0.32, 0); g.lineTo(W * 0.68, 0);
-      g.lineTo(W * 0.98, H * 0.82); g.lineTo(W * 0.02, H * 0.82);
-      g.closePath(); g.fill();
-      if (theme.kind === "noir_ring") {
-        g.strokeStyle = "rgba(241,245,249,0.75)";
-        g.lineWidth = 2.5;
-        g.beginPath(); g.ellipse(W * 0.5, H * 0.16, W * 0.26, 9, 0, 0, Math.PI * 2); g.stroke();
-      } else {
-        for (let k = 0; k < 4; k++) {
-          const sx = W * (0.2 + 0.6 * ((k * 0.31 + elapsed * 0.08) % 1));
-          const sy = H * (0.35 + k * 0.11);
-          const sm = g.createRadialGradient(sx, sy, 4, sx, sy, 48);
-          sm.addColorStop(0, "rgba(203,213,225,0.18)");
-          sm.addColorStop(1, "rgba(0,0,0,0)");
-          g.fillStyle = sm;
-          g.fillRect(0, 0, W, H);
-        }
-      }
-    } else if (theme.kind === "garage") {
-      // Faróis/LEDs vermelhos e âmbar desfocados atrás + reflexo no chão
-      const l1 = g.createRadialGradient(W * 0.22, H * 0.44, 4, W * 0.22, H * 0.44, 44);
-      l1.addColorStop(0, "rgba(239,68,68,0.65)"); l1.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = l1; g.fillRect(0, 0, W, H);
-      const l2 = g.createRadialGradient(W * 0.78, H * 0.44, 4, W * 0.78, H * 0.44, 44);
-      l2.addColorStop(0, "rgba(245,158,11,0.55)"); l2.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = l2; g.fillRect(0, 0, W, H);
-    } else if (theme.kind === "water_ice") {
-      // Ondas e reflexos de água na parte inferior
-      for (let k = 0; k < 4; k++) {
-        const ry = H * 0.66 + k * 14 + Math.sin(elapsed * 3 + k) * 3;
-        g.strokeStyle = `rgba(125,211,252,${(0.32 - k * 0.06).toFixed(2)})`;
-        g.lineWidth = 1.6;
-        g.beginPath(); g.ellipse(W * 0.5, ry, W * (0.28 + k * 0.11), 6, 0, 0, Math.PI * 2); g.stroke();
-      }
-    } else if (theme.kind === "white_studio" || theme.kind === "warm_home") {
-      // Raios solares diagonais suaves de janela / estúdio editorial
-      const sun = g.createLinearGradient(0, 0, W, H * 0.75);
-      sun.addColorStop(0, theme.lightText ? "rgba(255,255,255,0.65)" : "rgba(253,230,138,0.34)");
-      sun.addColorStop(0.55, "rgba(255,255,255,0.06)");
+    if (theme.kind === "white_studio" || theme.kind === "warm_home") {
+      const sun = g.createLinearGradient(0, 0, W, H * 0.78);
+      sun.addColorStop(0, theme.lightText ? "rgba(255,255,255,0.58)" : "rgba(255,248,235,0.22)");
+      sun.addColorStop(0.55, "rgba(255,255,255,0.04)");
       sun.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = sun;
       g.fillRect(0, 0, W, H);
     } else {
-      // Halo radial luxo / arena / brinquedos
-      const rad = g.createRadialGradient(W * 0.5, H * 0.43, 8, W * 0.5, H * 0.43, W * 0.78);
-      rad.addColorStop(0, theme.accent + "55");
-      rad.addColorStop(0.58, theme.glow + "1a");
-      rad.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = rad;
+      const keySoftbox = g.createRadialGradient(W * 0.5, H * 0.34, 10, W * 0.5, H * 0.38, W * 0.82);
+      keySoftbox.addColorStop(0, "rgba(255,255,255,0.14)");
+      keySoftbox.addColorStop(0.55, "rgba(255,255,255,0.03)");
+      keySoftbox.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = keySoftbox;
       g.fillRect(0, 0, W, H);
     }
     g.restore();
 
-    // 3) Pedestal / superfície sutil embaixo do produto
+    // 3) Sombra de contato realista embaixo do produto (sem pedestal artificial)
     g.save();
-    const ped = g.createRadialGradient(W * 0.5, H * 0.73, 6, W * 0.5, H * 0.73, W * 0.45);
-    ped.addColorStop(0, theme.lightText ? "rgba(15,23,42,0.16)" : "rgba(255,255,255,0.12)");
-    ped.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = ped;
-    g.beginPath(); g.ellipse(W * 0.5, H * 0.73, W * 0.42, 16, 0, 0, Math.PI * 2); g.fill();
-    g.restore();
-
-    // 4) Partículas vivas adaptadas ao cenário
-    g.save();
-    for (const pt of particles) {
-      const px = ((pt.x + Math.sin(elapsed * 0.95 + pt.ph) * 0.06 + 1) % 1) * W;
-      const py = ((pt.y - elapsed * pt.sp + 2) % 1) * H;
-      g.globalAlpha = (theme.lightText ? 0.28 : 0.35) + 0.42 * Math.abs(Math.sin(elapsed * 2.2 + pt.ph));
-      if (theme.kind === "toys") {
-        const cols = ["#fbbf24", "#38bdf8", "#f472b6", "#4ade80"];
-        g.fillStyle = cols[Math.floor(pt.ph) % cols.length];
-        g.fillRect(px, py, pt.r * 2.2, pt.r * 1.4);
-      } else {
-        g.fillStyle = pt.ph % 2 > 1 ? theme.glow : theme.accent;
-        g.beginPath();
-        g.arc(px, py, theme.kind === "white_studio" ? pt.r * 2.0 : pt.r, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
+    const shadowGrad = g.createRadialGradient(W * 0.5, H * 0.72, 4, W * 0.5, H * 0.72, W * 0.38);
+    shadowGrad.addColorStop(0, theme.lightText ? "rgba(15,23,42,0.20)" : "rgba(0,0,0,0.45)");
+    shadowGrad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = shadowGrad;
+    g.beginPath(); g.ellipse(W * 0.5, H * 0.72, W * 0.36, 12, 0, 0, Math.PI * 2); g.fill();
     g.restore();
   }
 
@@ -2820,37 +2735,34 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
       return Math.max(0, env) * amp;
     }
 
-    // Speed-ramp cinematográfico nos cortes secos (aceleração expo.in na saída + pouso expo.out na entrada)
+    // Speed-ramp cinematográfico seco nos cortes (ZERO motion blur artificial — foco 100% nítido no produto!)
     function computeCutSpeedRamp({ sIdx, cEl, cRem, isLastCut, isPullBackCut, isHumanSeg, zoomOutStrength, zoomInStrength, isElegantZoomNiche }) {
-      const outWindow = isElegantZoomNiche ? 0.24 : 0.26;
-      const inWindow = isPullBackCut ? 0.56 : (isElegantZoomNiche ? 0.48 : 0.52);
+      const outWindow = isElegantZoomNiche ? 0.20 : 0.22;
+      const inWindow = isPullBackCut ? 0.44 : (isElegantZoomNiche ? 0.38 : 0.42);
       let scaleDelta = 0;
-      let blurDelta = 0;
 
-      // Abertura hero frame 0 com pouso expo.out
-      if (sIdx === 0 && cEl < 0.36) {
-        const openCurve = 1 - easeExpoOut(cEl / 0.36);
-        scaleDelta += openCurve * (zoomInStrength * 0.42);
+      // Abertura hero frame 0 com pouso expo.out nítido
+      if (sIdx === 0 && cEl < 0.32) {
+        const openCurve = 1 - easeExpoOut(cEl / 0.32);
+        scaleDelta += openCurve * (zoomInStrength * 0.36);
       }
 
-      // Saída do corte: speed-ramp power3.in acelerado para punch-in no whoosh
+      // Saída do corte: punch-in controlado power3.in (sem borrão)
       if (!isLastCut && cRem < outWindow) {
         const outP = clamp01(1 - cRem / outWindow);
-        const outCurve = easePower3In(outP) * 0.65 + easeExpoIn(outP) * 0.35;
-        scaleDelta += outCurve * zoomOutStrength * 1.35;
-        blurDelta = Math.max(blurDelta, outCurve);
+        const outCurve = easePower3In(outP) * 0.70 + easeExpoIn(outP) * 0.30;
+        scaleDelta += outCurve * zoomOutStrength * 1.10;
       }
 
-      // Entrada do corte seguinte: desaceleração expo.out cinematográfica sem estalo
+      // Entrada do corte seguinte: desaceleração expo.out limpa e estável
       if (sIdx > 0 && cEl < inWindow) {
         const inP = clamp01(cEl / inWindow);
         const inCurve = 1 - easeExpoOut(inP);
-        scaleDelta += inCurve * zoomInStrength * 1.25;
-        blurDelta = Math.max(blurDelta, (1 - easePower3Out(clamp01(cEl / 0.20))) * 0.65);
+        scaleDelta += inCurve * zoomInStrength * 1.05;
       }
 
       if (isHumanSeg) scaleDelta *= 0.45;
-      return { scaleDelta, blurDelta };
+      return { scaleDelta, blurDelta: 0 };
     }
 
     // Entrada de legenda GSAP na zona segura 72,5% (back.out elástico + deslocamento vertical expo.out)

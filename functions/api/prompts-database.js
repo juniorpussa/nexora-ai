@@ -5,7 +5,7 @@
 // ============================================================================
 
 export const NEGATIVE_PROMPT_PADRAO =
-  "no turntable spinning, no robotic 360 rotation, no floating product, no product balanced on a narrow tip, no standing upright on thin handle tips, no mirror effect, no kaleidoscope, no mirrored edges, no split-screen, no multi-panel collage, no picture-in-picture, no embossed text, no micro-lettering, no engraved gibberish, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no prices, no extra fingers";
+  "text, numbers, letters, graphic overlays, geometric rings, white arcs, circles drawn on screen, 9:16 watermark, turntable spinning, robotic rotation, floating product, product balanced on a narrow tip, standing upright on thin handle tips, mirror effect, kaleidoscope, mirrored edges, split-screen, multi-panel collage, picture-in-picture, blue neon glow, colored outline aura, heavy motion blur, product swap, generic substitute, shape distortion, embossed text, micro-lettering, engraved gibberish, spoken voiceover, text overlays, subtitles, watermarks, brand logos, prices, extra fingers";
 
 // Cenários reais por nicho. `apoio` = superfícies autênticas; `mao` = mão natural; `detalhes` = close-ups estruturais seguros.
 export const CENARIOS_NICHO = {
@@ -158,15 +158,15 @@ export function detectarCategoriaProduto(nomeProduto = "", detalhesProduto = "")
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-// Arquitetura Modular de 6 Blocos (texto blindado V104 + Superprodução 6.000 Prompts)
+// Arquitetura Modular de 6 Blocos (texto blindado V104 + Superprodução 6.000 Prompts — ZERO vazamento de proporção/arcos/textos)
 export function montarPrompt6Blocos({ publico, identidade, cenario, apoio, detalhes, tomada = "" }) {
   return [
-    `SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY (STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage): Ultra-dynamic vertical 9:16 product showcase commercial for TikTok Shop aimed at ${publico},`,
-    "fast-paced commercial editing with rapid clean hard cuts, sharp whip zooms, smooth 180-degree orbital camera arc, dynamic dolly zoom-in and 100mm macro detail pass onto product details, crisp visual transitions,",
-    `${identidade}, completely unbranded with clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks, 100% frozen static object with handles and hinges locked motionless,`,
-    `product lying flat horizontally resting naturally on ${apoio} in ${cenario} with full contact shadow — strictly never balanced upright on thin handle tips, never standing on a single point, never floating,`,
-    `showcasing 4-5 real macro structural details (${detalhes}), metallic/matte textures and ergonomics through active cinema camera angles — strictly NO complex mechanical actions like cutting nails, opening/closing handles, pouring liquids, or assembling small parts,${tomada ? ` ${tomada},` : ""}`,
-    "natural hand anatomy with five natural fingers per hand if any hand appears, sharp product consistency across every cut, no turntable spinning, no robotic 360 rotation, no mirror symmetry, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no prices.",
+    `Single full-frame vertical portrait cinema commercial for TikTok Shop aimed at ${publico},`,
+    "fast-paced commercial editing with clean crisp straight cuts every 1.5 seconds, controlled punch zooms onto key product features, smooth sweeping studio orbit and macro detail passes, razor-sharp focus on product details, NO heavy motion blur,",
+    `Keep strict 100% visual fidelity to the exact same ${identidade} shown in the reference images in every single shot; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion; completely unbranded with clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks,`,
+    `alternating commercial shots of the product resting flat horizontally with real gravity and grounded contact shadow on ${apoio} in ${cenario} (never balanced upright on thin handle tips, never floating) AND natural human hand ergonomic demonstration showing practical handling with five realistic fingers and undistorted rigid product geometry,`,
+    `showcasing 4-5 real macro structural details (${detalhes}), authentic textures and craftsmanship through crisp studio lighting with zero colored or blue neon border glow,${tomada ? ` ${tomada},` : ""}`,
+    "STRICTLY NO text, NO numbers, NO letters, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos, NO spoken voiceover, NO subtitles, NO prices.",
   ].join(" ");
 }
 
@@ -324,39 +324,39 @@ export function contarCombinacoes(nicho = "universal") {
 // Seleção em Dupla Camada: Camada 1 (Nicho) -> Camada 2 (Produto Específico)
 // ============================================================================
 export const BANCO_6000_BLOCO_A = [
-  "Ultra-dynamic vertical 9:16 product showcase commercial for TikTok Shop aimed at {PUBLICO}, fast-paced editing with clean straight cuts, sharp punch zooms and quick whip zooms onto product details, crisp visual effects and punchy sound effects, driving high-energy upbeat soundtrack.",
-  "High-energy vertical 9:16 commercial showcase for TikTok Shop tailored for {PUBLICO}, rapid dry cuts, dynamic macro punch zooms and smooth whip transitions focusing strictly on the physical structure of the item from the reference image.",
-  "Fast-paced vertical 9:16 TikTok Shop product showcase commercial designed for high retention among {PUBLICO}, featuring rhythmic straight cuts, impactful close-up zooms, and crisp sound design over an energetic instrumental beat.",
-  "Sleek vertical 9:16 product spotlight commercial for TikTok Shop aimed at {PUBLICO}, utilizing snappy jump cuts, rapid camera push-ins onto structural details, and punchy audio cues with an upbeat modern track.",
-  "Engaging vertical 9:16 TikTok Shop commercial built for {PUBLICO}, combining rapid dry cuts, sharp detail zooms, and crisp transition whooshes over a lively commercial soundtrack.",
-  "Punchy vertical 9:16 video ad for TikTok Shop targeting {PUBLICO}, rapid beat-synced straight cuts, macro detail snaps, crisp kinetic sound effects, and high-tempo instrumental music.",
-  "Modern vertical 9:16 commercial product showcase for TikTok Shop made for {PUBLICO}, clean razor-sharp cuts, quick zoom-ins on build quality and textures, subtle studio light sweeps, and energetic background beat.",
-  "Crisp vertical 9:16 TikTok Shop detail showcase tailored to {PUBLICO}, ultra-clean straight transitions, fast close-up framing of material finishes, tactile sound accents, and upbeat commercial rhythm.",
-  "Dynamic vertical 9:16 product highlight reel for TikTok Shop aimed at {PUBLICO}, tight editorial cuts, sharp focus pulls across physical contours, punchy audio hits, and driving modern soundtrack.",
-  "High-retention vertical 9:16 TikTok Shop showcase commercial designed for {PUBLICO}, rapid alternating medium and macro shots, clean straight cuts, crisp whoosh audio effects, and lively instrumental groove.",
+  "Ultra-dynamic vertical portrait product showcase commercial for TikTok Shop aimed at {PUBLICO}, fast-paced editing with clean crisp straight cuts every 1.5 seconds, controlled punch zooms onto key product features, razor-sharp focus, NO heavy motion blur.",
+  "High-energy vertical portrait commercial showcase for TikTok Shop tailored for {PUBLICO}, crisp straight cuts, dynamic macro punch zooms and smooth studio camera glides focusing strictly on the exact physical structure of the item from the reference images.",
+  "Fast-paced vertical portrait TikTok Shop product showcase commercial designed for high retention among {PUBLICO}, featuring rhythmic straight cuts, impactful macro close-ups, and clean studio lighting.",
+  "Sleek vertical portrait product spotlight commercial for TikTok Shop aimed at {PUBLICO}, utilizing snappy clean cuts and rapid controlled camera push-ins onto structural details with razor-sharp optical focus.",
+  "Engaging vertical portrait TikTok Shop commercial built for {PUBLICO}, combining crisp straight cuts, sharp detail zooms, and natural ergonomic demonstrations in bright realistic studio lighting.",
+  "Punchy vertical portrait video ad for TikTok Shop targeting {PUBLICO}, rapid beat-synced straight cuts, razor-sharp macro detail snaps, and controlled editorial pacing.",
+  "Modern vertical portrait commercial product showcase for TikTok Shop made for {PUBLICO}, clean razor-sharp cuts, controlled zoom-ins on build quality and textures, and natural studio key fill.",
+  "Crisp vertical portrait TikTok Shop detail showcase tailored to {PUBLICO}, ultra-clean straight transitions, fast close-up framing of authentic material finishes and tactile ergonomics.",
+  "Dynamic vertical portrait product highlight reel for TikTok Shop aimed at {PUBLICO}, tight editorial cuts every 1.5 seconds, sharp focus pulls across physical contours and real craftsmanship.",
+  "High-retention vertical portrait TikTok Shop showcase commercial designed for {PUBLICO}, rapid alternating medium resting shots, natural hand demonstrations, and macro detail close-ups.",
 ];
 
 export const BANCO_6000_CAMERA_MOVES = [
-  "smooth 180-degree orbital camera arc gliding around the motionless product",
-  "dynamic dolly zoom-in into structural craftsmanship finish",
-  "low-angle heroic sweep across the tabletop surface",
-  "100mm Super Macro detail pass revealing authentic material texture",
-  "rapid whip-pan transition into 45-degree three-quarter studio angle",
-  "elevated overhead zenith flat-lay framing with crisp rim highlights",
-  "snappy punch-in zoom synced to energetic beat peaks",
+  "smooth sweeping studio orbit gliding around the product with razor-sharp focus",
+  "controlled dynamic dolly push-in into structural craftsmanship finish",
+  "low-angle heroic studio glide across the clean tabletop surface",
+  "macro close-up detail pass revealing authentic material texture and seams",
+  "clean crisp cut into three-quarter side studio perspective",
+  "elevated overhead flat-lay framing with natural softbox highlights",
+  "controlled punch zoom synced onto key product features with zero blur",
   "tight editorial push-in across matte and metallic contours",
   "clean lateral tracking glide along the full horizontal silhouette",
-  "high-contrast studio rim light reveal pulling back to full 9:16 hero frame",
+  "natural commercial studio lighting reveal pulling back to full portrait hero frame",
   "crisp macro focus pull across seams, edges, and surface grain",
-  "speed-ramped orbital camera sweep showcasing authentic 3D depth",
-  "rapid alternating establishing medium shot and 100mm macro detail shot",
+  "smooth stabilized studio sweep showcasing authentic 3D depth",
+  "rapid alternating medium resting shot, natural hand demo, and macro detail shot",
   "fluid front-to-side three-quarter studio tracking move",
-  "heroic low-angle push-in highlighting solid physical weight and contact shadow",
-  "razor-sharp dry cut from side profile to clean front hero composition",
-  "architectural tabletop glide with creamy shallow f/1.8 background bokeh",
-  "dynamic macro edge pass with natural specular studio reflections",
-  "punchy medium-to-close zoom sequence keeping 100% uncropped product geometry",
-  "final stable 9:16 flagship hero pull-back on clean minimalist studio bench",
+  "heroic low-angle push-in highlighting solid physical weight and grounded contact shadow",
+  "razor-sharp straight cut from side profile to clean front hero composition",
+  "architectural tabletop glide with creamy shallow depth-of-field bokeh",
+  "dynamic macro edge pass with clean natural specular reflections",
+  "controlled medium-to-close zoom sequence keeping complete uncropped product geometry",
+  "final stable flagship portrait hero reveal on clean minimalist studio bench",
 ];
 
 export const BANCO_6000_CATEGORIAS = [
@@ -644,13 +644,19 @@ export function selecionarMoldeDuplaCamada({
     ? `product lying flat horizontally resting naturally on ${superficie} with full contact shadow (even if the Hero PNG reference is vertical); NEVER balanced upright on thin handle tips, NEVER standing on a single point`
     : `product lying flat horizontally or resting steadily on its widest stable base on ${superficie} with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point, NEVER floating`;
 
+  const anchorLabel = [nomeProduto, detalhesProduto].filter(Boolean).join(" — ").trim() || "exact product from reference images";
+  const demoInteracao = atr.precisao
+    ? `interleaved with a ${melhorCat.mao} (strictly five natural fingers) demonstrating ergonomic grip and comfortable natural holding position of the exact item with razor-sharp focus on build and alignment (no cutting or bending)`
+    : `interleaved with a ${melhorCat.mao} (strictly five natural fingers) demonstrating natural ergonomic handling and practical real-world positioning of the exact item with razor-sharp focus on fit and usability without deforming the product`;
+
   const promptMolde = [
-    `SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage, NO picture-in-picture.`,
+    "Single full-frame vertical portrait cinema shot only.",
     blocoA,
-    `ACTIVE CAMERA ONLY: ${cameraMove}.`,
-    `STATIC RIGID PRODUCT & GRAVITY: Feature only the exact single ${nomeProduto || "product"} from the clean reference image — 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending; ${gravidadeRegra} in ${cenario}.`,
+    `Keep strict 100% visual fidelity to the exact same ${anchorLabel} shown in the reference images in every single shot; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion.`,
+    `ACTIVE CAMERA CHOREOGRAPHY: ${cameraMove}; razor-sharp focus on product details, clean crisp straight cuts every 1.5 seconds, controlled punch zooms onto key product features, NO heavy motion blur.`,
+    `STABLE RESTING & NATURAL DEMONSTRATION: ${gravidadeRegra} in ${cenario}, ${demoInteracao}.`,
     `PRODUCT-SPECIFIC MATERIAL FOCUS: ${detalheProdutoReal}. SURFACE PURITY LOCK: clean blank hub free of any embossed text, micro-lettering, engraved gibberish, numbers, or watermarks.${atr.precisao ? ` ${CLAUSULA_PRECISAO}.` : ""}`,
-    "Natural five-finger hand anatomy if any hand appears, sharp 100% product consistency across every cut, zero random text, zero gibberish, no spoken voiceover, no subtitles, no text overlays, no watermarks, no brand logos, no prices.",
+    "STRICTLY NO text, NO numbers, NO letters, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos.",
   ].join(" ");
 
   return {
