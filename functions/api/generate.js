@@ -4,6 +4,7 @@ import {
   gerarPacoteMultiContas,
   listarOpcoesInterface,
   CENARIOS_NICHO,
+  NICHE_FORBIDDEN_ENV,
   detectarCategoriaProduto,
   variacaoPorSemente,
   ehProdutoDePrecisao,
@@ -419,6 +420,7 @@ function sanitizeCopyClaims(input, opts = {}) {
   if (!t.trim()) return t;
   t = t.replace(DUP_DEMONSTRATIVE_RX, (m) => m.trim().split(/\s+/).pop());
   t = dedupeConsecutiveWords(t);
+  t = t.replace(/\bcarrinho\s+laranja\b/gi, "carrinho").replace(/\bsacolinha\s+laranja\b/gi, "sacolinha");
   for (const rx of SCARCITY_RXS) t = t.replace(rx, "");
   if (!specsAffirmWaterproof(opts.specs)) t = t.replace(WATERPROOF_RX, "");
   return t
@@ -770,6 +772,7 @@ const ACTION_ALIASES = {
   image: "submit_scene",
   scene: "submit_scene",
   generate_angle: "generate_angle",
+  edit_image: "generate_angle",
   describe_product: "describe_product",
   analyze_product_screenshots: "analyze_product_screenshots",
   generate_seo: "generate_seo",
@@ -1271,7 +1274,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "") {
   const env = sceneHint
     ? "Cinematic commercial studio scene matching this atmosphere: " + String(sceneHint).slice(0, 420) + ". "
     : "Dramatic high-contrast dark luxury studio pedestal with cinematic rim lighting and subtle volumetric depth. ";
-  return env + "Place this exact single product, completely unchanged (same shape, single color, proportions and every part), centered hero composition on the surface. Medium shot, " + view + ": the ENTIRE product is fully visible with generous empty space around it, never cropped, no close-up, no macro, no zoom into details. Vertical 9:16 commercial photograph. ABSOLUTELY nothing else in the scene: no bottles, no nail polish, no jars, no props, no stands or holders, no plants, no hands, no people, no logos, no brand names, no text, no letters, no numbers, no labels, no watermarks, no price tags. Exactly 1 single unit, identical color to the reference image.";
+  return env + "Place this exact single product, completely unchanged (same shape, single color, proportions and every part), resting solidly flat on its widest stable base with real physical weight and grounded contact shadows directly on the surface (NEVER floating, NEVER hovering, NEVER balanced upright on a thin tip or handle end), centered hero composition. All hinges, blades, lids, dials, caps, and internal or external parts remain completely locked, closed, stationary, and attached (ZERO moving, opening, or detaching parts). Medium shot, " + view + ": the ENTIRE product is fully visible with generous empty space around it, never cropped, no close-up, no macro, no zoom into details. Vertical 9:16 commercial photograph. ABSOLUTELY nothing else in the scene: no bottles, no nail polish, no jars, no props, no stands or holders, no plants, no hands, no people, no logos, no brand names, no text, no letters, no numbers, no labels, no watermarks, no price tags. Exactly 1 single unit, identical color to the reference image.";
 }
 
 // Passo D: o vídeo é MOVIMENTO PURO DE CÂMERA sobre o keyframe — o produto nunca muda
@@ -1281,19 +1284,65 @@ const VEO_CAMERA_MOVES = [
   "energetic macro-to-hero vertical tilt reveal with synchronized light flare and realistic surface contact reflections, high-contrast commercial color grading, product stationary dead-center in frame",
   "cinematic speed-ramped hero pull-back showcasing the full product embedded in the atmospheric niche environment with dynamic lighting pulse and studio depth, product locked dead-center from first to last frame"
 ];
+const MACRO_100MM_LENS_VARIATIONS = [
+  "100mm cinema macro lens shallow depth-of-field sweep gliding across micro-textures, beveled edges, and material grain",
+  "100mm anamorphic prime close-up capturing specular metal/matte transitions and tactile ergonomic contours",
+  "100mm razor-sharp commercial detail rack-focus from front contour to structural surface finish",
+  "100mm studio macro reveal highlighting true material density, precision seams, and color fidelity",
+  "100mm high-contrast rim-lit detail glide tracing the rigid outer silhouette and craftsmanship",
+];
+const CINEMA_LIGHT_SWEEPS = [
+  "architectural softbox rim-light sweep with subtle warm-to-cool key fill and natural specular bounce",
+  "sculptural commercial key light with controlled soft shadows and crisp surface reflection roll-off",
+  "high-dynamic-range studio backlight halo paired with clean front bounce fill for true material colors",
+  "soft diffused window-grade commercial lighting with authentic ambient occlusion under the product base",
+  "dramatic flagship commercial spotlighting with velvety background bokeh and clean neutral color temperature",
+];
 function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) {
   const fixText = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => VEO_PILLAR_FIXES[k]).join(" ");
-  const seedBump = d && d.variation && d.variation.movimento ? String(d.variation.movimento).length : 0;
-  const move = VEO_CAMERA_MOVES[(Math.max(0, shotIdx | 0) + seedBump) % VEO_CAMERA_MOVES.length];
+  const v = (d && d.variation) || {};
+  const nicheKey = (d && d.nicheKey && CENARIOS_NICHO[d.nicheKey]) ? d.nicheKey : "universal";
+  const nicheCfg = CENARIOS_NICHO[nicheKey] || CENARIOS_NICHO.universal;
+  const forbiddenEnv = (NICHE_FORBIDDEN_ENV && NICHE_FORBIDDEN_ENV[nicheKey]) || "";
+  const idxSafe = Math.max(0, shotIdx | 0);
+  const seedBump = (v.movimento ? String(v.movimento).length : 0) + (v.luz ? String(v.luz).length : 0) + (d && d.identity ? String(d.identity).length : 0);
+  const move = VEO_CAMERA_MOVES[(idxSafe + seedBump) % VEO_CAMERA_MOVES.length];
+  const macroLens = MACRO_100MM_LENS_VARIATIONS[(idxSafe * 3 + seedBump) % MACRO_100MM_LENS_VARIATIONS.length];
+  const lightSweep = CINEMA_LIGHT_SWEEPS[(idxSafe * 2 + seedBump) % CINEMA_LIGHT_SWEEPS.length];
+
+  const audience = cleanInlineText(d && d.audience, 90) || nicheCfg.publico;
+  const identity = cleanInlineText(d && d.identity, 260) || "the exact single isolated product from the reference image";
+  const realDetails = [
+    Array.isArray(d && d.details) ? d.details.filter(Boolean).join(", ") : "",
+    cleanInlineText(d && d.macroDetail, 160),
+    nicheCfg.detalhes ? nicheCfg.detalhes.slice(0, 3).join(", ") : "",
+  ].filter(Boolean).join("; ");
+  const sceneSet = [
+    cleanInlineText(d && d.lockedEnvironment, 240),
+    cleanInlineText(d && d.surface, 140),
+    cleanInlineText(d && d.cenario, 140),
+    v.cenario,
+  ].filter(Boolean)[0] || nicheCfg.cenarios[0];
+  const restingSupport = cleanInlineText(v.apoio, 120) || nicheCfg.apoio[0] || "resting flat on its widest stable base on the surface";
+  const lighting = [cleanInlineText(d && d.iluminacao, 120), v.luz, lightSweep].filter(Boolean).join(", ");
+  const angleMove = [v.angulo, v.movimento, move].filter(Boolean).join(", ");
+  const precisionClause = d && d.precision ? CLAUSULA_PRECISAO : "";
+
   return [
-    "Vertical 9:16 commercial. Medium shot: the entire product stays fully visible in frame at all times, locked dead-center and fully visible in frame at all times (never drifting off-screen), preserving the dramatic studio atmosphere, lighting, particles and exact product geometry from the reference image.",
-    // NEXORA_V111_7_SUPERPRODUCTION_PROMPT
-    `CINEMATIC COMMERCIAL SCENE & ENVIRONMENT: ${[d && d.cenario, d && d.ambiente, d && d.iluminacao, d && d.variation && d.variation.cenario, d && d.variation && d.variation.luz].filter(Boolean).join(", ") || "Luxury architectural studio set with marble/glass pedestal, dramatic volumetric rim lighting, soft atmospheric depth bokeh, and realistic surface reflections"}.`,
-    `DYNAMIC CAMERA & LIVING ATMOSPHERE: ${move}. Continuous commercial camera choreography with dynamic studio light sweeps, subtle volumetric light rays, floating micro-particles, and real-time surface reflections across the environment while keeping the centered hero product 100% faithful and structurally intact.`,
-    "PHYSICAL GRAVITY & RIGID PRODUCT RULE: The product rests naturally and stably on the surface with real weight and contact shadows ? NEVER floating in mid-air, NEVER balanced vertically on a thin handle tip, NEVER spinning continuously, NEVER moving any part, and NEVER duplicating objects. Capture crisp multi-angle commercial shots (front hero, side profile, macro detail, opposite 3/4 angle).",
-    "no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no extra objects, no bottles, no hands.",
+    // Block 1: Audience & Format (14 niches + 9:16 vertical)
+    `Ultra-dynamic vertical 9:16 flagship TikTok Shop commercial (${nicheCfg.nome}) for ${audience}; full product cleanly framed dead-center with generous margin, never cropped and never disappearing.`,
+    // Block 2: Fast Dry Multi-Angle Cuts & Camera Movement (1000x dynamic variation)
+    `RHYTHMIC MULTI-ANGLE CINEMATOGRAPHY: ${angleMove}; rapid crisp dry cuts with zero motion-blur fades and zero object drift.`,
+    // Block 3: Exact Extracted Product Identity (Category, Material, Texture, Finish, Color)
+    `EXACT PRODUCT IDENTITY (1 SINGLE UNIT): ${identity}, 100% identical color, silhouette, proportions, material, and surface finish to the reference image, completely unbranded with zero logos.`,
+    // Block 4: Real Physical Gravity & Locked 3D Studio Set
+    `GROUNDED 3D ENVIRONMENT & REAL GRAVITY: ${restingSupport} inside ${sceneSet}, lit by ${lighting}, with real physical weight and crisp contact shadows directly under its widest base — strictly NEVER floating in mid-air, NEVER balanced upright on a thin handle tip.${forbiddenEnv ? ` Strictly exclude: ${forbiddenEnv}.` : ""}`,
+    // Block 5: 100mm Macro Structural Details & Rigid Object Lock
+    `100MM MACRO DETAILS & RIGID LOCK: ${macroLens} showcasing real structural details (${realDetails || "surface finish, seams, edges, ergonomics"}). STRICT RIGID-BODY LOCK: all internal and external parts (lids, blades, dials, caps, hinges, buttons) stay 100% closed, locked, attached, and motionless — ZERO moving, opening, or detaching parts, ZERO duplicate parts.${precisionClause ? ` ${precisionClause}.` : ""}`,
+    // Block 6: Anti-Ban & 9.8/10 Quality Shield
+    "no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no extra objects, no duplicate units.",
     fixText,
-  ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").slice(0, 1800);
+  ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").slice(0, 1950);
 }
 
 const HASHTAG_SPAM_RX = /^(fyp|foryou|foryoupage|viral|viralvideo|parati|followforfollow|f4f|l4l|like4like|trending|explore|comprar|barato|gratis|promocao|ultimaunidade|urgente)$/;
@@ -1315,7 +1364,7 @@ function finalThreeHashtags(list, productName = "") {
 
 // Texto do kit de venda: sem preço/moeda/promessas absolutas
 function cleanKitText(v, max) {
-  const t = String(v || "").replace(/R\$\s*[\d.,]+|\b\d+[.,]?\d*\s*(reais|real)\b|\b(garantido|100% garantid\w*|cura\w*|milagr\w*)\b/gi, "").replace(/\s{2,}/g, " ").trim();
+  const t = String(v || "").replace(/R\$\s*[\d.,]+|\b\d+[.,]?\d*\s*(reais|real)\b|\b(garantido|100% garantid\w*|cura\w*|milagr\w*)\b/gi, "").replace(/\bcarrinho\s+laranja\b/gi, "carrinho").replace(/\bsacolinha\s+laranja\b/gi, "sacolinha").replace(/\s{2,}/g, " ").trim();
   return cutAtBoundary(t, max);
 }
 
@@ -1341,7 +1390,7 @@ async function veoDirector(body, falKey) {
     nome ? `Product name (Portuguese): ${nome}.` : "",
     det ? `Known description: ${det}.` : "",
     "Return ONLY valid JSON (no markdown) with these English fields:",
-    '{"audience":"specific target buyer, max 12 words","identity":"exact physical description of EVERY visible part: color, texture, proportions, finish, max 60 words, no brand names or logos","hand":"which natural hand holds it, e.g. right hand with neutral nails","surface":"realistic real-world surface/set for this product niche where it rests flat on a stable base, max 14 words","details":["4 to 5 REAL technical details visible in the photo, each max 8 words"],"hashtags":["exactly 3 Brazilian Portuguese hashtags without spaces, ordered from LOWEST to HIGHEST search volume, no spam like fyp/viral, no false promises"],"niche":"one word","caption":"Brazilian Portuguese TikTok SEO caption, max 130 chars, benefit-led, no price, no false promise","pinnedComment":"Brazilian Portuguese pinned comment, max 110 chars, tells viewers to tap the orange cart, no price, no urgency lies"}',
+    '{"audience":"specific target buyer, max 12 words","identity":"exact physical description of EVERY visible part: color, texture, proportions, finish, max 60 words, no brand names or logos","hand":"which natural hand holds it, e.g. right hand with neutral nails","surface":"realistic real-world surface/set for this product niche where it rests flat on a stable base, max 14 words","details":["4 to 5 REAL technical details visible in the photo, each max 8 words"],"hashtags":["exactly 3 Brazilian Portuguese hashtags without spaces, ordered from LOWEST to HIGHEST search volume, no spam like fyp/viral, no false promises"],"niche":"one word","caption":"Brazilian Portuguese TikTok SEO caption, max 130 chars, benefit-led, no price, no false promise","pinnedComment":"Brazilian Portuguese pinned comment, max 110 chars, tells viewers to tap the product cart below (NEVER say carrinho laranja), no price, no urgency lies"}',
     `Unique creative seed ${String(body?.variationSeed || "").slice(0, 8)}: invent a fresh, realistic set for this niche (inspiration: ${dirVar.cenario}); the caption must open with this style: ${dirVar.gancho}.`,
     dirPrecision ? "PRECISION PRODUCT: describe only its real construction (materials, numbered disc, blade, finish); never any cutting, closing or fitting action." : "",
     "Never mention logos, brands, text or prices. Never describe mechanical actions (cutting, inserting, pouring, snapping parts).",
@@ -1374,7 +1423,7 @@ async function auditVideoPillars(body, falKey) {
     ref ? "Image 1 is the REFERENCE product photo. The following images are frames from the generated product video." : "The images are frames from a generated product video.",
     "Audit the video frames and answer ONLY with JSON:",
     'Score each pillar from 0 to 10 (10 = flawless, be strict; any visible defect must be below 9):',
-    '{"watermark_free":0-10 (TikTok Shop shielding: no watermark, logo, brand, price, seal, subtitle, invented text or invented numbers anywhere, especially the 4 corners and on the product itself),"product_fidelity":0-10 (EXACTLY 1 product, same color and shape as the reference, nothing deformed; no bottles, nail polish, props or any other object in the frame or background),"physics_ok":0-10 (product rests on a stable base or is held steadily, never floating or balanced on a narrow tip; no simulated cutting/fitting that deforms the object),"five_fingers":0-10 (every visible hand has exactly five natural fingers; 10 if no hand visible),"dynamic_pace":0-10 (frames show different compositions/zoom levels, not a static shot),"issues":["short Portuguese notes, max 3"]}',
+    '{"watermark_free":0-10 (TikTok Shop shielding: no watermark, logo, brand, price, seal, subtitle, invented text or invented numbers anywhere, especially the 4 corners and on the product itself),"product_fidelity":0-10 (EXACTLY 1 product, same color and shape as the reference, nothing deformed or duplicated; zero internal or external parts opening, detaching, or moving unnaturally; no bottles, nail polish, props or any other object in the frame or background),"physics_ok":0-10 (product rests heavily and flat on a stable wide base with real contact shadow or is held steadily, never floating, never balanced on a narrow thin handle tip; no simulated cutting/fitting that deforms the object),"five_fingers":0-10 (every visible hand has exactly five natural fingers; 10 if no hand visible),"dynamic_pace":0-10 (frames show crisp sharp multi-angle compositions/zoom levels with zero disappearing or blurring of the product, not a static shot),"issues":["short Portuguese notes, max 3"]}',
   ].join("\n");
   const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, tier: "flash", image_urls: [...(ref ? [ref] : []), ...frames], prompt, temperature: 0, max_tokens: 600 }, 40000);
   const txt = r.ok ? extractTextOutput(r.data) : "";
@@ -1577,7 +1626,11 @@ async function generateNarrationScript(body, falKey) {
       ? "chame para tocar no link/produto marcado"
       : platform.includes("shopee")
         ? "chame para tocar no produto aqui embaixo"
-        : "chame para tocar no carrinho laranja aqui embaixo";
+        : platform.includes("whats")
+          ? "chame para mandar mensagem no WhatsApp aqui embaixo"
+          : platform.includes("face")
+            ? "chame para tocar em Saiba Mais aqui embaixo"
+            : "chame para tocar no carrinho ou na sacolinha aqui embaixo (PROIBIDO mencionar 'carrinho laranja')";
 
   const systemPrompt =
     "Você é um copywriter brasileiro especialista em vídeos campeões de vendas do TikTok Shop. Escreve narrações curtas, naturais, faladas em português do Brasil, sem clichês robóticos.";
@@ -1588,7 +1641,7 @@ async function generateNarrationScript(body, falKey) {
     specs ? `Ficha técnica REAL do anúncio (use só estes fatos): ${specs}.` : "",
     restricoes.length ? `Restrições reais — NUNCA prometa o contrário: ${restricoes.join("; ")}.` : "",
     `Nicho: ${nicho}. Ângulo de copy obrigatório: ${copy.nome} — ${copy.instrucao}.`,
-    `Estilo de abertura (gancho): ${vari.gancho}. Estilo do CTA: ${vari.cta}. Nunca cite preço.`,
+    `Estilo de abertura (gancho): ${vari.gancho}. Estilo do CTA: ${sanitizeCopyClaims(vari.cta)}. Nunca cite preço.`,
     ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
     `Estrutura: gancho forte na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova/desejo → CTA final que ${ctaPlat}.`,
     `Tamanho: entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres.`,
@@ -1603,7 +1656,7 @@ async function generateNarrationScript(body, falKey) {
   for (const model of SCRIPT_LLM_MODELS) {
     const r = await falSyncFetch("fal-ai/any-llm", falKey, {
       model,
-      tier: "flash",
+      tier: "lite",
       system_prompt: systemPrompt,
       prompt,
       temperature,
@@ -2494,7 +2547,7 @@ async function creativeDirector(body, falKey) {
   const sec = Number(body?.durationSec || body?.sec || 10) || 10;
   const targetChars = sec <= 12 ? 205 : sec <= 17 ? 308 : sec <= 24 ? 410 : 615;
   const universe = cleanInlineText(String(body?.universeScene || ""), 300);
-  const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "aponte para o carrinho da Shopee" : "aponte para o carrinho laranja do TikTok Shop";
+  const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "aponte para o carrinho da Shopee" : "aponte para o carrinho do TikTok Shop (PROIBIDO dizer 'carrinho laranja')";
   const extraImgs = (Array.isArray(body?.images) ? body.images : []).slice(0, 2).map((x) => normalizeSingleImage(x, "image/jpeg")).filter(Boolean);
   const imageUrls = [img, ...extraImgs];
 
@@ -2531,7 +2584,7 @@ async function creativeDirector(body, falKey) {
     const dirMacro = cleanInlineText(String(parsed.macroDetail || ""), 220);
     const dirVisual = cleanInlineText(String(parsed.visualDescription || ""), 400);
     let script = String(parsed.narrationScriptPTBR || "").replace(/\s+/g, " ").trim();
-    script = sanitizeTrademarks(script, "pt").text;
+    script = sanitizeCopyClaims(sanitizeTrademarks(script, "pt").text, { specs });
     last = { essence, scene, isCosmetic, script, usedModel, catType, dirName, dirMacro, dirVisual };
     const bad = !isCosmetic && script ? (script.match(new RegExp(DIRECTOR_INCOMPAT_RX.source, "gi")) || []) : [];
     if (script.length >= 60 && scene && !bad.length) {
@@ -3481,8 +3534,22 @@ export async function onRequestPost(context) {
       const epicApplied = false;
       const epicSet = "";
       const promptHasEpic = false;
+      const isHeroPng = action === "generate_angle" && !isSceneKeyframe && body.heroPng === true;
+      const clientPrompt = sanitizeTrademarks(String(promptText || ""), "en").text;
       let finalScenePrompt;
-      if (action === "generate_angle" && !isSceneKeyframe) {
+      if (isHeroPng) {
+        const heroName = sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "en").text;
+        const heroDesc = sanitizeTrademarks(String(body.visualDescription || body.detalhesProduto || "").trim(), "en").text;
+        const heroSpec = sanitizeTrademarks(String(body.specsSummary || "").trim(), "en").text;
+        finalScenePrompt = [
+          "PURE STRAIGHT-ON FRONTAL STUDIO HERO PRODUCT PHOTOGRAPH (0-degree centered front view, NEVER angled or cropped).",
+          heroName ? `Product identity: ${heroName}.` : "",
+          heroDesc ? `Exact physical details: ${heroDesc}.` : "",
+          heroSpec ? `Verified listing specs: ${heroSpec.slice(0, 220)}.` : "",
+          clientPrompt,
+          "MANDATORY SINGLE-UNIT ISOLATION RULE: Cross-analyze all provided reference photos and render STRICTLY ONE (1) single isolated product unit centered in the frame in ONE single primary color, completely unchanged in silhouette, materials, buttons, proportions, and finish, on a pure solid white #FFFFFF seamless background for transparent PNG cutout. NEVER show multiple color variants side by side, NEVER duplicate the product, NEVER show collage, boxes, packaging, blisters, hands, people, props, brand logos, text, numbers, or watermarks. Vertical 9:16."
+        ].filter(Boolean).join(" ").trim();
+      } else if (action === "generate_angle" && !isSceneKeyframe) {
         // Galeria 6 Ângulos (ferramenta MANUAL de imagem): mesma unidade, mesma cor, só muda o ponto de vista
         const raw = String(promptText || "");
         let persp = "";
@@ -3491,7 +3558,6 @@ export async function onRequestPost(context) {
         else if (/upward|low-angle|from below|\bBELOW\b/i.test(raw)) persp = "Low-angle upward hero view from base level.";
         else if (/Pure LEFT side|LEFT 3\/4 PROFILE|facing\s+left|left[-\s]facing/i.test(raw)) persp = "Left side profile view.";
         else if (/Pure RIGHT side|facing\s+right|right[-\s]facing|right\s+3\/4/i.test(raw)) persp = "Right side profile view.";
-        const clientPrompt = sanitizeTrademarks(raw, "en").text;
         finalScenePrompt = `${persp} ${clientPrompt} Keep exactly 1 single unit with its single identical color and exact geometry; erase every logo, brand name, text and number; nothing else in the picture. Never an edge-on narrow view: open three-quarter view with every part visible.`.trim();
       } else {
         // V106: TODA cena/keyframe = produto inteiro, deitado na lateral, bancada minimalista VAZIA, plano médio
@@ -3521,9 +3587,16 @@ export async function onRequestPost(context) {
         // Ângulos 3D: só 2 modelos rápidos (NB2.1 em 1K → nano-banana legado); o Flux-3 2K era o gargalo de 40-60 s
         // Ângulos: fal-ai/nano-banana/edit (rápido) primeiro, NB2.1 como reserva — SEMPRE só com a imagem do Frontal como entrada
         // v92: Kit 6 Angulos = flux-pro/kontext (preserva geometria da Imagem 1) -> flux-2/edit -> seedream edit -> reservas
-        const chainAll = isSceneKeyframe ? (resolvedImageList.length > 1 ? [ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT] : [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT]) : action === "generate_angle" ? [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, ANGLE_MODEL_NB_PRO_EDIT, SCENE_MODEL_NB_EDIT_LEGACY] : SCENE_EDIT_CHAIN;
-        const editImgs = isSceneKeyframe ? resolvedImageList.slice(0, 2) : (action === "generate_angle" ? resolvedImageList.slice(0, 1) : resolvedImageList);
-        const chain = chainAll.slice(Math.max(0, chainAll.indexOf(usedEndpoint)));
+        const chainAll = isSceneKeyframe
+          ? (resolvedImageList.length > 1 ? [ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT] : [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT])
+          : isHeroPng
+            ? (resolvedImageList.length > 1 ? [ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_SEEDREAM_EDIT, SCENE_MODEL_NB_EDIT_LEGACY] : [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, ANGLE_MODEL_NB_PRO_EDIT, SCENE_MODEL_NB_EDIT_LEGACY])
+            : action === "generate_angle"
+              ? [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, ANGLE_MODEL_NB_PRO_EDIT, SCENE_MODEL_NB_EDIT_LEGACY]
+              : SCENE_EDIT_CHAIN;
+        const editImgs = isSceneKeyframe ? resolvedImageList.slice(0, 2) : isHeroPng ? resolvedImageList.slice(0, 4) : (action === "generate_angle" ? resolvedImageList.slice(0, 1) : resolvedImageList);
+        const startIdx = chainAll.indexOf(usedEndpoint);
+        const chain = startIdx >= 0 ? chainAll.slice(startIdx) : chainAll;
         const tried = [];
         for (const ep of chain) {
           let payload;
@@ -3561,7 +3634,7 @@ export async function onRequestPost(context) {
     if (isSceneKeyframe && (!upstream || !upstream.ok)) {
       const directImg = (Array.isArray(editImgs) && editImgs[editImgs.length - 1]) || resolvedImageUrl || "";
       if (directImg) {
-        return json({ ok: true, imageUrl: directImg, directPassthrough: true, sceneMeta });
+        return jsonResponse({ ok: true, imageUrl: directImg, directPassthrough: true, sceneMeta });
       }
     }
 
@@ -3634,16 +3707,31 @@ export async function onRequestPost(context) {
       // V105: semente única por vídeo (UUID do cliente) → cenário/luz travados nas tomadas do mesmo vídeo, nunca iguais entre vídeos
       const variationSeed = String(body?.variationSeed || crypto.randomUUID()).slice(0, 80);
       const seed = Number.isFinite(Number(body?.seed)) && Number(body.seed) >= 0 ? Math.floor(Number(body.seed)) : stableSeed(`${user.id}|${variationSeed}`);
-      const nicheText = `${body?.nomeProduto || body?.productName || ""} ${body?.detalhesProduto || ""}`;
-      const variation = variacaoPorSemente(variationSeed, Math.max(0, Math.floor(stitch.cutIndex || 0)), detectarCategoriaProduto(nicheText, ""));
+      const nicheText = `${body?.nomeProduto || body?.productName || ""} ${body?.detalhesProduto || body?.visualDescription || ""}`;
+      const nicheKey = detectarCategoriaProduto(nicheText, String(body?.detalheMacro || body?.macroDetail || ""));
+      const variation = variacaoPorSemente(variationSeed, Math.max(0, Math.floor(stitch.cutIndex || 0)), nicheKey);
       const chain = VIDEO_ENGINE_CHAINS[videoEngine] || VIDEO_ENGINE_CHAINS[VIDEO_ENGINE];
       const veoNativeAudio = videoEngine === "veo-3.1-native";
       const veoFields = body?.veoDirector && typeof body.veoDirector === "object" ? body.veoDirector : {};
       const cutIdxSafe = Math.max(0, Math.floor(stitch.cutIndex || 0));
       const promptFix = cutAtBoundary(cleanInlineText(sanitizeTrademarks(String(body?.promptFix || ""), "en").text, 360), 300);
+      const extractedIdentity = sanitizeTrademarks(
+        [body?.nomeProduto || body?.productName, body?.detalhesProduto || body?.visualDescription, body?.specsSummary].filter(Boolean).join(", "),
+        "en"
+      ).text;
       const veoPromptFinal = toFalSafePrompt(
         `${buildVeoSixBlockPrompt(
-          { ...veoFields, variation, precision: ehProdutoDePrecisao(`${nicheText} ${body?.detalheMacro || ""}`), nicheText, identity: veoFields.identity || sanitizeTrademarks(`${body?.nomeProduto || body?.productName || ""} ${body?.detalhesProduto || ""}`, "en").text, details: veoFields.details || [body?.detalheMacro || ""] },
+          {
+            ...veoFields,
+            nicheKey,
+            variation,
+            precision: ehProdutoDePrecisao(`${nicheText} ${body?.detalheMacro || body?.macroDetail || ""}`),
+            nicheText,
+            lockedEnvironment: sanitizeTrademarks(String(body?.lockedEnvironmentPrompt || ""), "en").text,
+            macroDetail: sanitizeTrademarks(String(body?.detalheMacro || body?.macroDetail || ""), "en").text,
+            identity: veoFields.identity || extractedIdentity,
+            details: veoFields.details || [body?.detalheMacro || body?.macroDetail || ""].filter(Boolean),
+          },
           cutIdxSafe,
           Math.max(1, Math.floor(Number(body?.sceneTotal) || 1)),
           Array.isArray(body?.veoFixPillars) ? body.veoFixPillars.slice(0, 5) : []

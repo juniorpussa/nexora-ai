@@ -947,10 +947,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     if (window.caches && caches.keys) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
   } catch (e) {} })();
 </script>
-<link rel="stylesheet" href="./nexora-theme.css?v=107" />
+<link rel="stylesheet" href="./nexora-theme.css?v=115" />
   <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.4/build/mp4-muxer.min.js" defer></script>
 <style>
-#btnGen3Angles, [data-angles-grid], #angles3dSection { display: none !important; }
+[data-angles-grid], #angles3dSection { display: none !important; }
 </style>
 <script id="nx-v111-1-sw-purge">if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister()));}</script>
 </head>
@@ -2386,42 +2386,57 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       return Array.from({ length: count }, (_, i) => i);
     }
 
-    function buildCinemaCutDurations(totalSec, mediaItems, dna = null) {
+    function buildCinemaCutDurations(totalSec, mediaItems, dna = null, beatPeaks = null) {
       const count = mediaItems.length;
       if (count <= 1) return [totalSec];
-      // v48: montagem whip-pan — cada corte já vem com duração-alvo de 1,1s–1,5s
+      let durs;
       if (mediaItems.every((it) => Number(it.nxDur) > 0)) {
         const raw = mediaItems.map((it) => Number(it.nxDur));
         const sum = raw.reduce((a, b) => a + b, 0);
-        const durs = raw.map((d) => Number(((d / sum) * totalSec).toFixed(2)));
+        durs = raw.map((d) => Number(((d / sum) * totalSec).toFixed(2)));
         const diff = Number((totalSec - durs.reduce((a, b) => a + b, 0)).toFixed(2));
         durs[durs.length - 1] = Number((durs[durs.length - 1] + diff).toFixed(2));
-        return durs;
+      } else {
+        const allRealVideo = mediaItems.every((item) => item.type === "video");
+        const seeds = Array.isArray(dna?.cutJitterSeeds) ? dna.cutJitterSeeds : null;
+        const jitterAmp = totalSec <= 12 ? 0.045 : 0.06;
+        const weights = mediaItems.map((item, idx) => {
+          let baseW;
+          if (allRealVideo && count === 4) baseW = [0.84, 1.08, 1.12, 0.96][idx] || 1.0;
+          else if (allRealVideo) baseW = idx === 0 ? 1.08 : (idx === count - 1 ? 0.96 : 1.0);
+          else if (item.type === "video" && idx === 0 && count <= 5) baseW = 1.45;
+          else if (item.type === "video") baseW = 1.25;
+          else baseW = 0.95;
+          const j = seeds ? (seeds[idx % seeds.length] || 0) * jitterAmp : 0;
+          return Math.max(0.72, baseW + j);
+        });
+        const sumW = weights.reduce((a, b) => a + b, 0);
+        durs = weights.map((w) => Number(((w / sumW) * totalSec).toFixed(2)));
+        const diff = Number((totalSec - durs.reduce((a, b) => a + b, 0)).toFixed(2));
+        durs[durs.length - 1] = Number((durs[durs.length - 1] + diff).toFixed(2));
       }
-      // Cadência 100% Vídeo Real + Microvariação Anti-Hash por vídeo (preserva duração exata!)
-      const allRealVideo = mediaItems.every((item) => item.type === "video");
-      const seeds = Array.isArray(dna?.cutJitterSeeds) ? dna.cutJitterSeeds : null;
-      const jitterAmp = totalSec <= 12 ? 0.045 : 0.06;
-      const weights = mediaItems.map((item, idx) => {
-        let baseW;
-        if (allRealVideo && count === 4) {
-          baseW = [0.84, 1.08, 1.12, 0.96][idx] || 1.0;
-        } else if (allRealVideo) {
-          baseW = idx === 0 ? 1.08 : (idx === count - 1 ? 0.96 : 1.0);
-        } else if (item.type === "video" && idx === 0 && count <= 5) {
-          baseW = 1.45;
-        } else if (item.type === "video") {
-          baseW = 1.25;
-        } else {
-          baseW = 0.95;
+      // Sincroniza limites de corte com os picos de batida reais da trilha (preserva duracao total exata)
+      if (Array.isArray(beatPeaks) && beatPeaks.length >= 3 && count >= 2) {
+        let accT = 0;
+        const snapped = [];
+        for (let i = 0; i < count - 1; i++) {
+          const targetEnd = accT + durs[i];
+          let bestBeat = targetEnd;
+          let bestDist = 0.34;
+          for (const b of beatPeaks) {
+            const dist = Math.abs(b - targetEnd);
+            if (dist < bestDist && b - accT >= 1.05 && totalSec - b >= (count - 1 - i) * 0.95) {
+              bestDist = dist;
+              bestBeat = b;
+            }
+          }
+          const segD = Number(Math.max(0.95, bestBeat - accT).toFixed(2));
+          snapped.push(segD);
+          accT = Number((accT + segD).toFixed(2));
         }
-        const j = seeds ? (seeds[idx % seeds.length] || 0) * jitterAmp : 0;
-        return Math.max(0.72, baseW + j);
-      });
-      const sumW = weights.reduce((a, b) => a + b, 0);
-      const durs = weights.map((w) => Number(((w / sumW) * totalSec).toFixed(2)));
-      const diff = Number((totalSec - durs.reduce((a, b) => a + b, 0)).toFixed(2));
-      durs[durs.length - 1] = Number((durs[durs.length - 1] + diff).toFixed(2));
+        snapped.push(Number(Math.max(0.9, totalSec - accT).toFixed(2)));
+        return snapped;
+      }
       return durs;
     }
 
@@ -3050,7 +3065,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       // V53: CTAs sem escassez falsa (nada de "enquanto tem estoque", "últimas unidades", "antes que acabe")
       const pools = {
         tiktok: [
-          `Toque no carrinho laranja aqui embaixo e conheça ${meta.poss} agora!`,
+          `Toque no carrinho aqui embaixo e conheça ${meta.poss} agora!`,
           `Toque no carrinho aqui embaixo e veja ${meta.poss} de perto!`,
           `Toque na sacolinha aqui embaixo e confira ${meta.poss} hoje!`,
           `Clique no carrinho aqui embaixo e leve ${meta.poss} para você!`
@@ -3946,11 +3961,16 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     productImg.addEventListener("change", async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
-      resetWorkspaceForNewProductUpload();
+      const skipReset = Boolean(window.__NX_SKIP_NEXT_UPLOAD_RESET__);
+      window.__NX_SKIP_NEXT_UPLOAD_RESET__ = false;
+      if (!skipReset) {
+        window.NX_LISTING_REF_IMAGES = [];
+        resetWorkspaceForNewProductUpload();
+      }
       const opt = await optimizeUpload(f);
       const isWhiteBg = await detectWhiteCatalogBg(opt.dataUrl);
       setUploadedProduct(opt.dataUrl, opt.base64, opt.mime, f.type === "image/png" && !isWhiteBg, isWhiteBg);
-      autoAnalyzeUploadedProduct(opt.dataUrl, true);
+      if (!skipReset) autoAnalyzeUploadedProduct(opt.dataUrl, true);
     });
 
     async function callApi(payload, timeoutMs = 26000, outerSignal = null) {
@@ -4573,34 +4593,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 }
 
 
-    function drawMirrorPunchIn(c2d, mediaEl, crop, progress, filterStr) { /* NEXORA_V111_9_NO_BLUR_PUNCH */ if (!mediaEl || mediaEl === canvas) return; const cw = canvas.width, ch = canvas.height; const z = 1 + Math.sin(Math.min(1, Math.max(0, progress)) * Math.PI) * 0.08; c2d.save(); c2d.globalCompositeOperation = 'source-over'; c2d.globalAlpha = 1; try { c2d.filter = filterStr || 'none'; } catch (_) {} c2d.translate(cw / 2, ch / 2); c2d.scale(z, z); c2d.drawImage(mediaEl, -cw / 2, -ch / 2, cw, ch); c2d.restore(); return;
-      const cw = canvas.width, ch = canvas.height;
+    function drawMirrorPunchIn(c2d, mediaEl, crop, progress, filterStr) {
+      /* NEXORA_V111_9_NO_BLUR_PUNCH: sem blur e sem corte do produto */
       if (!mediaEl || mediaEl === canvas) return;
-      c2d.save();
-      c2d.globalCompositeOperation = "source-over";
-      c2d.globalAlpha = 1;
-      c2d.filter = "none";
-      c2d.fillStyle = "#000000";
-      c2d.fillRect(0, 0, cw, ch);
-      c2d.restore();
-      const zoomOut = 0.56 + easeOutCubic(progress) * 0.44;
-      const tileW = cw * zoomOut, tileH = ch * zoomOut;
-      const sRatio = crop.sw / crop.sh, cRatio = cw / ch;
-      let baseW = tileW, baseH = tileH;
-      if (sRatio > cRatio) { baseH = tileH; baseW = baseH * sRatio; }
-      else { baseW = tileW; baseH = baseW / sRatio; }
-      c2d.save();
-      try { c2d.filter = filterStr || "none"; } catch {}
-      for (let gx = -1; gx <= 1; gx++) {
-        for (let gy = -1; gy <= 1; gy++) {
-          c2d.save();
-          c2d.translate(cw / 2 + gx * tileW, ch / 2 + gy * tileH);
-          c2d.scale(gx % 2 === 0 ? 1 : -1, gy % 2 === 0 ? 1 : -1);
-          c2d.drawImage(mediaEl, crop.sx, crop.sy, crop.sw, crop.sh, -baseW / 2, -baseH / 2, baseW, baseH);
-          c2d.restore();
-        }
-      }
-      c2d.restore();
+      const z = 1 + Math.sin(Math.min(1, Math.max(0, progress)) * Math.PI) * 0.05;
+      drawCroppedCover(c2d, mediaEl, crop, z, 0, 0, 0, 1, filterStr || "none");
     }
 
     function drawSpecularRadialFlash(c2d, cw, ch, intensity) {
@@ -5477,7 +5474,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     function computeSpeedRampClipTime(progress, clipDur, editMode, sliceStart = 0, sliceEnd = 1, segDur = 2.5, zoomHoldOn = false, isRealTimeLinear = false, clampNatural1x = false) {
       const dur = Number.isFinite(clipDur) && clipDur > 0.8 ? clipDur : 4.0;
       const fullStart = 0.25; // ss = 0.25: descarta os 3-5 frames iniciais (imagem estatica de entrada do modelo)
-      const fullEnd = Math.max(fullStart + 0.8, dur - 0.08);
+      const fullEnd = Math.max(fullStart + 0.8, dur - 0.16);
       const s0 = Math.max(0, Math.min(1, Number(sliceStart) || 0));
       let s1 = Math.max(0, Math.min(1, Number(sliceEnd) || 1));
       if (Math.abs(s1 - s0) < 0.08) {
@@ -5559,7 +5556,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         vSrc.buffer = voiceDecodedForSubs;
         vSrc.playbackRate.value = 1.0;
         const vg = offCtx.createGain();
-        vg.gain.setValueAtTime(1.04, startAt);
+        vg.gain.setValueAtTime(1.12, startAt);
         vSrc.connect(vg);
         vg.connect(comp);
         vSrc.start(startAt, voiceTrimForSubs);
@@ -5573,9 +5570,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         sSrc.loop = true;
         const mg = offCtx.createGain();
 
-        const openVol = voiceMixedOk ? 0.76 : 0.86;
-        const duckVol = 0.44;
-        mg.gain.setValueAtTime(0.24, startAt);
+        const openVol = voiceMixedOk ? 0.62 : 0.86;
+        const duckVol = 0.24;
+        mg.gain.setValueAtTime(0.22, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.04);
 
         const fadeAt = Math.max(0.8, totalSec - 0.28);
@@ -5584,20 +5581,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           for (let i = 0; i < voiceEnvelope.length; i++) {
             const tEvt = startAt + i * voiceEnvStepSec;
             if (tEvt < 0.06 || tEvt >= fadeAt - 0.05) continue;
-            const isSpeaking = voiceEnvelope[i] > 0.045;
+            const isSpeaking = voiceEnvelope[i] > 0.032;
             const targetV = isSpeaking ? duckVol : openVol;
             if (Math.abs(targetV - prevTarget) > 0.02) {
-              mg.gain.setTargetAtTime(targetV, tEvt, isSpeaking ? 0.025 : 0.075);
+              mg.gain.setTargetAtTime(targetV, tEvt, isSpeaking ? 0.02 : 0.085);
               prevTarget = targetV;
             }
           }
           const endSpeechT = startAt + voiceEnvelope.length * voiceEnvStepSec;
           if (endSpeechT < fadeAt - 0.06) {
-            mg.gain.setTargetAtTime(Math.min(0.84, openVol + 0.06), endSpeechT, 0.05);
+            mg.gain.setTargetAtTime(Math.min(0.76, openVol + 0.08), endSpeechT, 0.05);
           }
         }
 
-        mg.gain.setValueAtTime(voiceMixedOk ? 0.72 : openVol, fadeAt);
+        mg.gain.setValueAtTime(voiceMixedOk ? 0.56 : openVol, fadeAt);
         mg.gain.linearRampToValueAtTime(0.005, totalSec);
         sSrc.connect(mg);
         mg.connect(comp);
@@ -5778,35 +5775,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       }
 
-      const n = loaded.length;
-      const durs = buildCinemaCutDurations(totalSec, mediaItems, dna);
-      let acc = 0;
-      const segments = loaded.map((_, idx) => {
-        const act = mediaItems[idx].act || { editMove: "crashZoom", trans: "hardCut", key: "hook_hero" };
-        const dur = durs[idx];
-        const seg = {
-          clipIdx: idx,
-          start: acc,
-          end: acc + dur,
-          dur,
-          editMove: act.editMove,
-          trans: act.trans || "hardCut",
-          key: act.key,
-          isImg: loaded[idx].type === "image",
-          sliceStart: typeof mediaItems[idx].sliceStart === "number" ? mediaItems[idx].sliceStart : 0,
-          sliceEnd: typeof mediaItems[idx].sliceEnd === "number" ? mediaItems[idx].sliceEnd : 1,
-          cutStyle: mediaItems[idx].cutStyle || "",
-          reversedHero: Boolean(mediaItems[idx].reversedHero),
-          nxWhip: Boolean(mediaItems[idx].nxWhip),
-          nxWhipDirIn: mediaItems[idx].nxWhipDirIn || 1,
-          nxWhipDirOut: mediaItems[idx].nxWhipDirOut || -1,
-          nxSynth: Boolean(mediaItems[idx].nxSynth),
-          nxSynthDir: mediaItems[idx].nxSynthDir || 1
-        };
-        acc += dur;
-        return seg;
-      });
-
       const fxOn = !document.getElementById("chkNota1000Fx") || document.getElementById("chkNota1000Fx").checked;
       const broadcastVoiceOn = !document.getElementById("chkBroadcastVoice") || document.getElementById("chkBroadcastVoice").checked;
       const ctaMode = document.getElementById("selNota1000Cta")?.value || "none";
@@ -5822,7 +5790,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let soundtrackPreTrimmed = false;
       let voiceTrimForSubs = 0;
 
-      // STEP 1: Decode + Master Voice & Music IN-RENDERER
+      // STEP 1: Decode + Master Voice & Music IN-RENDERER (antes de calcular cortes para sincronizar na batida!)
       const decodeCtx = audioCtx || (window.AudioContext || window.webkitAudioContext ? new (window.AudioContext || window.webkitAudioContext)() : null);
       if (decodeCtx) {
         if (voiceoverArrayBuf) {
@@ -5866,6 +5834,66 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       }
 
+      // Extrai batidas reais da trilha (ou do catalogo analisado) para sincronizar cortes secos
+      let beatPeaks = [];
+      if (soundtrackDecoded) {
+        try {
+          const ch = soundtrackDecoded.getChannelData(0);
+          const sr = soundtrackDecoded.sampleRate;
+          const step = Math.max(1, Math.floor(sr * 0.02));
+          const maxSamples = Math.min(ch.length, Math.floor((totalSec + 0.5) * sr));
+          const env = [];
+          let sumE = 0;
+          for (let i = 0; i < maxSamples; i += step) {
+            const e = Math.min(maxSamples, i + step);
+            let s = 0;
+            for (let j = i; j < e; j++) s += ch[j] * ch[j];
+            const r = Math.sqrt(s / Math.max(1, e - i));
+            env.push(r);
+            sumE += r;
+          }
+          const avg = sumE / Math.max(1, env.length);
+          for (let k = 2; k < env.length - 2; k++) {
+            if (env[k] > avg * 1.24 && env[k] >= env[k - 1] && env[k] >= env[k + 1]) {
+              const bt = Number((k * 0.02).toFixed(2));
+              if (!beatPeaks.length || bt - beatPeaks[beatPeaks.length - 1] >= 0.36) beatPeaks.push(bt);
+            }
+          }
+        } catch {}
+      }
+      if (!beatPeaks.length && window.__nxTrackAnalysis && Array.isArray(window.__nxTrackAnalysis.peaks)) {
+        beatPeaks = window.__nxTrackAnalysis.peaks;
+      }
+
+      const n = loaded.length;
+      const durs = buildCinemaCutDurations(totalSec, mediaItems, dna, beatPeaks);
+      let acc = 0;
+      const segments = loaded.map((_, idx) => {
+        const act = mediaItems[idx].act || { editMove: "crashZoom", trans: "hardCut", key: "hook_hero" };
+        const dur = durs[idx];
+        const seg = {
+          clipIdx: idx,
+          start: acc,
+          end: acc + dur,
+          dur,
+          editMove: act.editMove,
+          trans: act.trans || "hardCut",
+          key: act.key,
+          isImg: loaded[idx].type === "image",
+          sliceStart: typeof mediaItems[idx].sliceStart === "number" ? mediaItems[idx].sliceStart : 0,
+          sliceEnd: typeof mediaItems[idx].sliceEnd === "number" ? mediaItems[idx].sliceEnd : 1,
+          cutStyle: mediaItems[idx].cutStyle || "",
+          reversedHero: Boolean(mediaItems[idx].reversedHero),
+          nxWhip: Boolean(mediaItems[idx].nxWhip),
+          nxWhipDirIn: mediaItems[idx].nxWhipDirIn || 1,
+          nxWhipDirOut: mediaItems[idx].nxWhipDirOut || -1,
+          nxSynth: Boolean(mediaItems[idx].nxSynth),
+          nxSynthDir: mediaItems[idx].nxSynthDir || 1
+        };
+        acc += dur;
+        return seg;
+      });
+
       let captionBlocks = [];
       if (captionCfg && captionCfg.style && captionCfg.style !== "none" && captionCfg.text && voiceMixedOk) {
         const cleanCaptionText = window.NEXORA_AUDIO_STUDIO && window.NEXORA_AUDIO_STUDIO.fixPtAccents
@@ -5904,9 +5932,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         );
       // Regra Global v40 (todos os 13 nichos e 10s/15s/20s/30s): zoom ágil nas viradas com motion blur limpo + teto anti-corte que protege 100% tampa e laterais do rótulo!
       const editZoomFactor = editMode === "hyper_viral" ? 1.06 : (editMode === "cinema_clean" ? 0.84 : 1.0);
-      const baseCutZoomOut = (isPerfumeZoomNiche ? 0.12 : (isElegantZoomNiche ? 0.11 : (isEnergeticZoomNiche ? 0.12 : 0.13))) * editZoomFactor;
-      const baseCutZoomIn = (isPerfumeZoomNiche ? 0.09 : (isElegantZoomNiche ? 0.08 : (isEnergeticZoomNiche ? 0.09 : 0.10))) * editZoomFactor;
-      const baseCutBlur = (isPerfumeZoomNiche ? 0.36 : (isElegantZoomNiche ? 0.32 : (isEnergeticZoomNiche ? 0.38 : 0.42))) * editZoomFactor;
+      const baseCutZoomOut = 0.025 * editZoomFactor;
+      const baseCutZoomIn = 0.020 * editZoomFactor;
+      const baseCutBlur = 0; // Corte seco puro: zero desfoque em transicoes (especialmente 0:06s)
 
       const drawMasterFrame = (clockSec, sIdx, seg, cEl, p, item, activeDrawable, activeCrop) => {
         ctx.imageSmoothingEnabled = true;
@@ -6277,6 +6305,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             miniCtx = miniC.getContext("2d");
           }
 
+          // Buffer do último frame válido: impede 100% que o produto suma ou pisque em preto nas transições (ex.: 0:06s)
+          const lastGoodCanvas = document.createElement("canvas");
+          lastGoodCanvas.width = canvas.width;
+          lastGoodCanvas.height = canvas.height;
+          const lastGoodCtx = lastGoodCanvas.getContext("2d");
+          let hasLastGoodFrame = false;
+
           for (let f = 0; f < totalFrames; f++) {
             if (encErr) throw encErr;
             const t = f / FPS;
@@ -6304,13 +6339,33 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 seekOk = await seekVideoExact(mediaEl, clipT);
               }
               const readyNow = mediaEl.readyState >= 2 && mediaEl.videoWidth > 0;
-              if (!readyNow && item.fallbackImg) {
-                activeDrawable = item.fallbackImg;
-                activeCrop = item.fallbackCrop || item.crop;
+              if (!readyNow) {
+                if (item.fallbackImg) {
+                  activeDrawable = item.fallbackImg;
+                  activeCrop = item.fallbackCrop || item.crop;
+                } else if (hasLastGoodFrame) {
+                  activeDrawable = lastGoodCanvas;
+                  activeCrop = { sx: 0, sy: 0, sw: lastGoodCanvas.width, sh: lastGoodCanvas.height };
+                }
               }
             }
 
             drawMasterFrame(t, sIdx, seg, cEl, p, item, activeDrawable, activeCrop);
+
+            // Verifica se o quadro atual saiu 100% preto acidentalmente durante seek/corte; se sim, preserva frame seguro
+            try {
+              const probe = ctx.getImageData(Math.round(canvas.width * 0.5), Math.round(canvas.height * 0.45), 4, 4).data;
+              let lumaSum = 0;
+              for (let pi = 0; pi < probe.length; pi += 4) lumaSum += probe[pi] + probe[pi + 1] + probe[pi + 2];
+              if (lumaSum > 8) {
+                lastGoodCtx.drawImage(canvas, 0, 0);
+                hasLastGoodFrame = true;
+              } else if (item.fallbackImg) {
+                drawMasterFrame(t, sIdx, seg, cEl, p, item, item.fallbackImg, item.fallbackCrop || item.crop);
+              } else if (hasLastGoodFrame) {
+                ctx.drawImage(lastGoodCanvas, 0, 0);
+              }
+            } catch {}
 
             if (miniCtx && f % 2 === 0) {
               miniCtx.drawImage(canvas, 0, 0, 135, 240);
@@ -6429,7 +6484,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const vSrc = audioCtx.createBufferSource();
           vSrc.buffer = voiceDecodedForSubs;
           const vg = audioCtx.createGain();
-          vg.gain.setValueAtTime(1.04, startAt);
+          vg.gain.setValueAtTime(1.12, startAt);
           vSrc.connect(vg); vg.connect(comp);
           vSrc.start(startAt, voiceTrimForSubs);
           vSrc.stop(startAt + totalSec + 0.20);
@@ -6440,9 +6495,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           sSrc.buffer = soundtrackDecoded;
           sSrc.loop = true;
           const mg = audioCtx.createGain();
-          const openVol = voiceMixedOk ? 0.76 : 0.86;
-          const duckVol = 0.44;
-          mg.gain.setValueAtTime(0.24, startAt);
+          const openVol = voiceMixedOk ? 0.62 : 0.86;
+          const duckVol = 0.24;
+          mg.gain.setValueAtTime(0.22, startAt);
           mg.gain.linearRampToValueAtTime(openVol, startAt + 0.04);
           const fadeAt = startAt + Math.max(0.8, totalSec - 0.28);
           if (voiceMixedOk && Array.isArray(voiceEnvelope) && voiceEnvelope.length > 0) {
@@ -6450,15 +6505,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             for (let i = 0; i < voiceEnvelope.length; i++) {
               const tEvt = startAt + i * voiceEnvStepSec;
               if (tEvt < startAt + 0.06 || tEvt >= fadeAt - 0.05) continue;
-              const isSpeaking = voiceEnvelope[i] > 0.045;
+              const isSpeaking = voiceEnvelope[i] > 0.032;
               const targetV = isSpeaking ? duckVol : openVol;
               if (Math.abs(targetV - prevTarget) > 0.02) {
-                mg.gain.setTargetAtTime(targetV, tEvt, isSpeaking ? 0.025 : 0.075);
+                mg.gain.setTargetAtTime(targetV, tEvt, isSpeaking ? 0.02 : 0.085);
                 prevTarget = targetV;
               }
             }
           }
-          mg.gain.setValueAtTime(voiceMixedOk ? 0.72 : openVol, fadeAt);
+          mg.gain.setValueAtTime(voiceMixedOk ? 0.56 : openVol, fadeAt);
           mg.gain.linearRampToValueAtTime(0.01, startAt + totalSec + 0.10);
           sSrc.connect(mg); mg.connect(comp);
           sSrc.start(startAt, dropOffset);
@@ -6955,18 +7010,33 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return 3;
     }
 
-    // Monta cortes secos rítmicos: 1 tomada = take único; 2 tomadas curtas = corte seco A→B; demais = tomadas intercaladas em 2 janelas
+    // Monta cortes secos multi-ângulo rápidos (~1,6s–2,2s cada) evitando início 0.00 e cauda escura (>0.92)
     function nxVeoAssemble(baseGenerated, totalSec) {
       const S = baseGenerated.length;
-      const mk = (b, a, z, style) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style });
-      if (S <= 1) return baseGenerated.length ? [{ ...mk(baseGenerated[0], 0, 1, "hero_open"), nxDur: totalSec }] : [];
-      if (S === 2 && totalSec <= 17) {
-        return [{ ...mk(baseGenerated[0], 0, 1, "hero_open"), nxDur: totalSec / 2 }, { ...mk(baseGenerated[1], 0, 1, "hero_close"), nxDur: totalSec / 2 }];
-      }
+      if (!S) return [];
+      const mk = (b, a, z, style, dur) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style, nxDur: dur });
+      const targetCuts = totalSec <= 12 ? 5 : totalSec <= 17 ? 7 : totalSec <= 24 ? 10 : 14;
+      const perCut = Number((totalSec / targetCuts).toFixed(2));
+      const windows = [
+        [0.03, 0.24],
+        [0.25, 0.46],
+        [0.47, 0.68],
+        [0.69, 0.90],
+        [0.14, 0.36],
+        [0.37, 0.59],
+        [0.60, 0.84],
+      ];
       const seq = [];
-      baseGenerated.forEach((b, k) => seq.push(mk(b, 0, 0.5, k === 0 ? "hero_open" : "kinetic_showcase")));
-      baseGenerated.forEach((b, k) => seq.push(mk(b, 0.5, 1, k === S - 1 ? "hero_close" : "kinetic_showcase")));
-      return seq.map((x) => ({ ...x, nxDur: totalSec / seq.length }));
+      for (let k = 0; k < targetCuts; k++) {
+        const clip = baseGenerated[k % S];
+        const winIdx = Math.floor(k / S) % windows.length;
+        const [a, z] = windows[winIdx];
+        const style = k === 0 ? "hero_open" : (k === targetCuts - 1 ? "hero_close" : "kinetic_showcase");
+        seq.push(mk(clip, a, z, style, perCut));
+      }
+      const sum = seq.reduce((acc, x) => acc + x.nxDur, 0);
+      seq[seq.length - 1].nxDur = Number((seq[seq.length - 1].nxDur + (totalSec - sum)).toFixed(2));
+      return seq;
     }
 
     function nxEncodeWav16(chL, chR, sr) {
@@ -7446,12 +7516,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (!kfUrl) {
             kfUrl = await pickKitReferenceForAct(act);
             if (kfUrl && !isVeo) { pipeStates[i].status = "keyframe do cenario unico..."; renderPipelineUI(); kfUrl = (await nxSceneKeyframe(i, act, kfUrl)) || kfUrl; }
-                  if (kfUrl && isVeo) {
-        pipeStates[i].status = "compondo cena cinematogr?fica 9:16 com Hero PNG fiel...";
-        renderPipelineUI();
-        const composedScene = (await nxSceneKeyframe(i, act, kfUrl)) || (await nxVeoKeyframe(i, kfUrl));
-        kfUrl = composedScene || kfUrl;
-      }
+            if (kfUrl && isVeo) {
+              pipeStates[i].status = "compondo cena cinematográfica 9:16 com Hero PNG fiel...";
+              renderPipelineUI();
+              const composedScene = (nxDirector && nxDirector.scene ? await nxSceneKeyframe(i, act, kfUrl) : "") || (await nxVeoKeyframe(i, kfUrl));
+              kfUrl = composedScene || kfUrl;
+            }
             if (!kfUrl) {
               if (i === 1 && resolveCut1Photo) resolveCut1Photo(null);
               lastClipErrorMsg = "Kit de ângulos/foto original indisponível";
@@ -7540,6 +7610,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     engine: chosenEngine,
                     videoEngine: isVeo ? (isVeoNative ? "veo-3.1-native" : "veo-3.1") : (chosenEngine === "h3_max" ? "h3-max" : undefined),
                     veoDirector: isVeo ? (veoDirectorFields || undefined) : undefined,
+                    productName: (inlineProductName?.value || "").trim(),
+                    visualDescription: (document.getElementById("productDetailHint")?.value || "").trim(),
+                    macroDetail: (document.getElementById("macroTarget")?.value || "").trim(),
+                    specsSummary: (window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) || "",
                     veoRegen: isVeo ? veoRegen : undefined,
                     veoFixPillars: isVeo && veoFix.length ? veoFix : undefined,
                     ...(isVeo && veoRegen > 0 ? { auditRetry: true, auditAttempt: veoRegen, seed: Math.floor(Math.random() * 2147483000) } : {}),
@@ -7702,7 +7776,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         const baseGenerated = [];
         for (let i = 0; i < totalUnique; i++) {
-          if (readyClipUrls[i]) baseGenerated.push({ type: "video", url: readyClipUrls[i], keyframeUrl: keyframeUrls[i] || "", act: actPlan[i], cutIdx: i });
+          if (readyClipUrls[i]) baseGenerated.push({ type: "video", url: readyClipUrls[i], keyframeUrl: keyframeUrls[i] || window.__nxHeroPngDataUrl || "", act: actPlan[i], cutIdx: i });
         }
 
         // MONTAGEM GLOBAL v40 (TODOS OS 13 NICHOS & 10s/15s/20s/30s — 100% VÍDEO REAL + JANELA ULTRA-SEGURA 0.44/0.43 ANTI-MUTAÇÃO + MÃOS 100% FIRMES NA CENA 5!)
@@ -8517,433 +8591,318 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return null;
     }
 
-    btnGen3Angles?.addEventListener("click", async () => { if (window.__NX_DISABLE_AUTO_6ANGLES__) { return; }
-      if (!uploadedBase64) {
-        stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`;
-        return;
-      }
+    async function normalizeHeroPng720x1280(srcDataUrl, fallbackRemoteUrl = "") {
+      return await new Promise((resolve) => {
+        const im = new Image();
+        im.onload = () => {
+          try {
+            const iw = im.naturalWidth || 720, ih = im.naturalHeight || 1280;
+            const tmp = document.createElement("canvas");
+            tmp.width = iw; tmp.height = ih;
+            const tg = tmp.getContext("2d", { willReadFrequently: true });
+            tg.drawImage(im, 0, 0, iw, ih);
+            const imgData = tg.getImageData(0, 0, iw, ih);
+            const px = imgData.data;
 
-      const orientShort = (ORIENTATION_RULES[productOrientation.value] || ORIENTATION_RULES.auto).short;
-      activeRunController = new AbortController();
-      const sig = activeRunController.signal;
-      const myKitCtrl = activeRunController;
-      window.__nxKitRun = { charged: false };
-      window.nxGenerationRunId = `${Date.now()}_${(typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
-      window.__nxAuditCache = new Map();
-      window.__nxLockedEnv = "";
-      window.nexora3Angles = []; window.nexora6Angles = [];
-      let nxKitReleased = false;
-      setAllButtonsDisabled(true);
-      if (btnGen3Angles) btnGen3Angles.disabled = true;
-
-      try {
-        reset3AnglesUI("Preparando o Ângulo 1 (Frontal PNG 9:16 HD)...");
-        setAngleSlotState(0, uploadedIsTransparent ? "Reaproveitando PNG..." : "Recortando PNG...", false);
-        for (let s = 1; s < 6; s++) setAngleSlotState(s, "Aguardando base...", false);
-
-        let angle1Url = "";
-        let dataUrl1 = uploadedDataUrl || `data:${uploadedMime};base64,${uploadedBase64}`;
-        const kitCacheKey = await nxHashStr(dataUrl1).catch(() => "");
-        {
-          const hit = kitCacheKey ? await nxKitCacheGet(kitCacheKey) : null;
-          const need = ["frontal", "right_45", "left_60", "top_down", "bottom_up", "back_180"];
-          if (hit && Array.isArray(hit.kit) && need.every((k) => hit.kit.some((x) => x.key === k && x.dataUrl))) {
-            const fr = hit.kit.find((x) => x.key === "frontal");
-            setUploadedProduct(fr.dataUrl, fr.dataUrl.split(",")[1] || "", "image/png", true);
-            hit.kit.forEach((x) => {
-              const slot = { frontal: 0, right_45: 1, left_60: 2, top_down: 3, bottom_up: 4, back_180: 5 }[x.key];
-              if (slot !== undefined) setAngleSlotState(slot, `<img src="${x.dataUrl}" alt="${x.label || x.key}" />`, true);
-            });
-            window.nexora3Angles = hit.kit.map((x) => ({ ...x, url: x.dataUrl, savedAt: Date.now(), kitV: window.NX_KIT_V }));
-            window.nexora6Angles = window.nexora3Angles;
-            if (angles3Status) angles3Status.textContent = "✅ 6/6 ângulos prontos (cache — 0 segundos, 0 créditos)";
-            if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") { try { window.__NEXORA_VAULT_AUTOSAVE__("kit (cache)"); } catch {} }
-            return;
-          }
-        }
-
-        // v97: campos macro/descricao NUNCA ficam com texto generico — preenche de verdade por visao (PT-BR especifico)
-        try { if (window.NX_ENSURE_REAL_FIELDS) { const imgF = (window.NX_V48_COMPRESS_REF ? await window.NX_V48_COMPRESS_REF(dataUrl1) : dataUrl1) || dataUrl1; await window.NX_ENSURE_REAL_FIELDS(imgF); } } catch (e) {}
-        // V56: identifica o produto (preenche "QUAL É O PRODUTO?") e detecta kit com várias unidades/cores lado a lado
-        const nxApplyDescribe = (d) => {
-          if (!d) return false;
-          if (d.name && inlineProductName && (!inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
-            inlineProductName.value = d.name;
-            inlineProductName.dataset.nxAuto = "1";
-            inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          if (d.desc && productDetailHint && (!productDetailHint.value.trim() || productDetailHint.dataset.nxAuto === "1")) {
-            productDetailHint.value = d.desc;
-            productDetailHint.dataset.nxAuto = "1";
-            productDetailHint.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          if (d.macro && macroTarget && (!macroTarget.value.trim() || macroTarget.dataset.nxAuto === "1")) { macroTarget.value = d.macro; macroTarget.dataset.nxAuto = "1"; }
-          return true;
-        };
-        let preDesc = null;
-        let isMulti = true; // V114.0: sempre sintetiza 1 unica unidade frontal limpa antes do recorte PNG
-        {
-          if (angles3Status) angles3Status.textContent = "Identificando o produto e verificando se a foto tem 1 só unidade...";
-          const triaged = !!window.NX_TRIAGE_DONE;
-          window.NX_TRIAGE_DONE = false;
-          const [dRes, mRes] = await Promise.allSettled([
-            triaged ? Promise.resolve(null) : describeProductAuto(dataUrl1, sig),
-            typeof window.NX_CHECK_MULTI === "function" ? window.NX_CHECK_MULTI(dataUrl1) : Promise.resolve(null)
-          ]);
-          if (dRes.status === "rejected" && dRes.reason && dRes.reason.message === "ABORTED_RUN") throw dRes.reason;
-          if (dRes.status === "fulfilled") preDesc = dRes.value;
-          if (mRes.status === "fulfilled" && mRes.value === true) isMulti = true;
-          if (preDesc && preDesc.multi) isMulti = true;
-          nxApplyDescribe(preDesc);
-        }
-        window.NX_FORCE_ISOLATE = false;
-
-        // Várias unidades/cores lado a lado → isola UMA única unidade (a cor mais escura/nítida) antes do recorte
-        let isolatedUrl = "";
-        if (isMulti) {
-          if (angles3Status) angles3Status.textContent = "Kit com várias cores/unidades detectado — isolando 1 única unidade...";
-          setAngleSlotState(0, "Isolando 1 unidade...", false);
-          const isoSrc = dataUrl1.length > 3500000 ? await urlToCompactPngDataUrl(dataUrl1, 1024, 1024) : dataUrl1;
-          const prodLabelForHero = (inlineProductName && inlineProductName.value.trim()) || "the advertised product";
-          const descLabelForHero = (productDetailHint && productDetailHint.value.trim()) || "";
-          const isoPrompt = "STUDIO HERO PNG SYNTHESIS — STRICTLY 1 SINGLE ISOLATED PRODUCT UNIT ONLY (ZERO duplicates, ZERO multiple color variations side by side, ZERO collage, ZERO packaging, ZERO hands, ZERO text). Generate ONE clean, ultra-sharp front-facing studio product photograph of " + prodLabelForHero + (descLabelForHero ? " (" + descLabelForHero + ")" : "") + " matching the exact design, materials, buttons and primary color from the reference photo, centered alone on a pure solid white #FFFFFF seamless background with soft studio lighting, entire product uncropped in vertical 9:16.";
-          for (let t = 1; t <= 2 && !isolatedUrl; t++) {
-            try {
-              const qi = await callApi({ task: "generate_angle", aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: isoSrc, imagePrompt: isoPrompt }, 42000, sig);
-              const ri = await pollFalJob(qi, (st) => setAngleSlotState(0, `Isolando: ${st}`, false), sig);
-              if (ri && ri.imageUrl) isolatedUrl = ri.imageUrl;
-            } catch (err) {
-              if (err && (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403)) throw err;
+            // Se os 4 cantos vierem branco opaco (sem recorte alfa real), remove apenas branco conectado à borda externa
+            const cornerIdx = [0, (iw - 1) * 4, (ih - 1) * iw * 4, ((ih - 1) * iw + (iw - 1)) * 4];
+            const isOpaqueWhite = (p) => px[p + 3] > 235 && px[p] > 240 && px[p + 1] > 240 && px[p + 2] > 240;
+            if (cornerIdx.every(isOpaqueWhite)) {
+              const visited = new Uint8Array(iw * ih);
+              const queue = new Int32Array(iw * ih);
+              let head = 0, tail = 0;
+              const pushSeed = (x, y) => {
+                const idx = y * iw + x;
+                if (visited[idx]) return;
+                const p = idx * 4;
+                if (px[p + 3] > 20 && px[p] > 238 && px[p + 1] > 238 && px[p + 2] > 238) {
+                  visited[idx] = 1;
+                  queue[tail++] = idx;
+                }
+              };
+              for (let x = 0; x < iw; x++) { pushSeed(x, 0); pushSeed(x, ih - 1); }
+              for (let y = 0; y < ih; y++) { pushSeed(0, y); pushSeed(iw - 1, y); }
+              while (head < tail) {
+                const idx = queue[head++];
+                const p = idx * 4;
+                const lum = (px[p] + px[p + 1] + px[p + 2]) / 3;
+                px[p + 3] = lum > 248 ? 0 : Math.max(0, Math.min(255, Math.round((250 - lum) * 14)));
+                const x = idx % iw, y = (idx - x) / iw;
+                if (x > 0) pushSeed(x - 1, y);
+                if (x + 1 < iw) pushSeed(x + 1, y);
+                if (y > 0) pushSeed(x, y - 1);
+                if (y + 1 < ih) pushSeed(x, y + 1);
+              }
+              tg.putImageData(imgData, 0, 0);
             }
-          }
-          if (!isolatedUrl) throw new Error("Não consegui isolar uma única unidade do kit (cores/unidades duplicadas). Tente novamente ou envie uma foto de um só produto.");
-        }
 
-        // ECONOMIA INTELIGENTE: se a foto já está sem fundo, reaproveita sem pagar remove_bg de novo!
-        if (!uploadedIsTransparent || isolatedUrl) {
-          if (isolatedUrl) {
-            angle1Url = await removeBgFromUrl(isolatedUrl, (st) => { setAngleSlotState(0, `PNG: ${st}`, false); }, sig);
-            if (!angle1Url) throw new Error("Não foi possível recortar a unidade isolada.");
-          } else {
-            const r1 = await removeBgWithTripleFallback(uploadedBase64, uploadedMime, (st) => {
-              setAngleSlotState(0, `PNG: ${st}`, false);
-            }, sig);
-            if (!r1 || !r1.imageUrl) throw new Error(r1?.error || "Não foi possível recortar a foto principal.");
-            angle1Url = r1.imageUrl;
-          }
-          const blob1 = await fetchMediaBlob(angle1Url);
-          dataUrl1 = await blobToDataUrl(blob1);
-        }
+            // Recorta exatamente a caixa opaca da unidade única isolada e centraliza em 720x1280 PNG sem fundo
+            let minX = iw, minY = ih, maxX = -1, maxY = -1;
+            for (let y = 0; y < ih; y++) {
+              for (let x = 0; x < iw; x++) {
+                if (px[(y * iw + x) * 4 + 3] > 20) {
+                  if (x < minX) minX = x;
+                  if (x > maxX) maxX = x;
+                  if (y < minY) minY = y;
+                  if (y > maxY) maxY = y;
+                }
+              }
+            }
+            const hasBounds = maxX > minX + 8 && maxY > minY + 8;
+            const sx = hasBounds ? minX : 0;
+            const sy = hasBounds ? minY : 0;
+            const sw = hasBounds ? (maxX - minX + 1) : iw;
+            const sh = hasBounds ? (maxY - minY + 1) : ih;
 
-        // Normaliza o Frontal 0° em 720x1280 FULL HD transparente + base branca 720x1280
-        const { transparent916DataUrl, whiteStudioBase916 } = await new Promise((resolve) => {
-          const im = new Image();
-          im.onload = () => {
             const W = 720, H = 1280;
-            const sc = Math.min(620 / (im.naturalWidth || 720), 980 / (im.naturalHeight || 720));
-            const dw = Math.round((im.naturalWidth || 720) * sc);
-            const dh = Math.round((im.naturalHeight || 720) * sc);
+            const sc = Math.min(580 / sw, 960 / sh);
+            const dw = Math.max(16, Math.round(sw * sc));
+            const dh = Math.max(16, Math.round(sh * sc));
             const dx = Math.round((W - dw) / 2);
             const dy = Math.round((H - dh) / 2);
 
             const cPng = document.createElement("canvas");
             cPng.width = W; cPng.height = H;
-            cPng.getContext("2d").drawImage(im, dx, dy, dw, dh);
+            const gPng = cPng.getContext("2d");
+            gPng.imageSmoothingQuality = "high";
+            gPng.drawImage(tmp, sx, sy, sw, sh, dx, dy, dw, dh);
             const tUrl = cPng.toDataURL("image/png");
 
             const cW = document.createElement("canvas");
             cW.width = W; cW.height = H;
-            const g = cW.getContext("2d");
-            g.fillStyle = "#FFFFFF";
-            g.fillRect(0, 0, W, H);
-            g.drawImage(im, dx, dy, dw, dh);
+            const gW = cW.getContext("2d");
+            gW.fillStyle = "#FFFFFF";
+            gW.fillRect(0, 0, W, H);
+            gW.imageSmoothingQuality = "high";
+            gW.drawImage(tmp, sx, sy, sw, sh, dx, dy, dw, dh);
             const wUrl = cW.toDataURL("image/jpeg", 0.94);
 
             resolve({ transparent916DataUrl: tUrl, whiteStudioBase916: wUrl });
-          };
-          im.onerror = () => resolve({ transparent916DataUrl: dataUrl1, whiteStudioBase916: angle1Url || dataUrl1 });
-          im.src = dataUrl1;
-        });
-
-        const b64_1 = transparent916DataUrl.split(",")[1] || "";
-        setUploadedProduct(transparent916DataUrl, b64_1, "image/png", true);
-      // NEXORA_V112_0_SINGLE_HERO_STOP: usa exclusivamente esta 1 Unica Imagem Hero PNG no video e encerra angulos extras
-      if (angles3Status) {
-        angles3Status.style.color = "#6ee7b7";
-        angles3Status.textContent = "\u2705 1 \u00danica Imagem Hero Frontal PNG (720x1280 sem fundo) pronta e carregada no motor de v\u00eddeo!";
-      }
-      if (typeof showToast === "function") showToast("Imagem Hero Frontal PNG pr\u00f3pria gerada e carregada!", "ok");
-      return;
-        setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (9:16)" />`, true);
-
-        const needsDescribe = !preDesc && (!inlineProductName?.value.trim() || !productDetailHint?.value.trim() || !macroTarget?.value.trim());
-        if (angles3Status) angles3Status.textContent = "Gerando os ângulos 2 e 3 em paralelo...";
-
-        const commonTail =
-          `STRICT RULE: Keep the EXACT same single unit, exact same single color, exact same parts, buttons, and proportions as the input image. NEVER add duplicate items, NEVER change colors, NEVER add packaging or hands, NEVER horizontally flip asymmetric parts. Render ONLY the single complete, fully assembled product centered cleanly alone in the frame — strictly remove any loose spare parts, detached accessories, pins, screws, or floating debris around the product. Keep the exact same product model, silhouette, colors, materials, clean bezel/dial and proportions from the reference photo, zero invented logos, zero hands, zero text, filling 72% of the frame in a VERTICAL 9:16 pure solid white #FFFFFF studio background with crisp even commercial softbox lighting.`;
-
-        const phase1Specs = [
-          {
-            slot: 1, key: "right_45", label: "2. Lado Direito (45°/90°)",
-            prompt: `Pure RIGHT side profile studio product photo (camera rotated 90 degrees to the right around the product, strictly seen from the side, clearly different from the front view) of the EXACT single item from the input image, rotated on its vertical axis so its right flank, side thickness and the projection of every protruding part, wheel, disc, dial and button face the camera and stay fully visible (object facing right, no mirrored text or numbers), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
-          },
-          {
-            slot: 2, key: "left_60", label: "3. Lado Esquerdo (60°/90°)",
-            prompt: `Pure LEFT side profile studio product photo (camera rotated 90 degrees to the left around the product, strictly seen from the side, the opposite flank of the right profile and clearly different from the front view) of the EXACT single item from the input image, rotated on its vertical axis so its left flank, side thickness and the projection of every protruding part, wheel, disc, dial and button face the camera and stay fully visible (object facing left, no mirrored text or numbers), isolated on pure solid white #FFFFFF, same single unit, same colors and parts, no duplicates, no hands, no horizontal flip.`
-          },
-          {
-            slot: 3, key: "top_down", label: "4. De Cima p/ Baixo (60°)",
-            prompt: `Extreme high-angle top-down 75-degree studio product photo, camera far ABOVE the product (NEVER at the same camera height as the input image) looking down over the top of the EXACT single item from the input image, showing the top of the head/visor and every disc or wheel from above, clearly different from the front view, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands, all protruding parts visible.`
-          },
-          {
-            slot: 4, key: "bottom_up", label: "5. De Baixo p/ Cima (45°)",
-            prompt: `Extreme low-angle 60-degree upward studio product photo, camera far BELOW the product (NEVER at the same camera height as the input image) looking up from below at the base, underside and handle in ascending perspective of the EXACT single item from the input image, clearly different from the front view, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands.`
-          }
-        ];
-
-        setAngleSlotState(5, "Na fila (paralelo)...", false);
-
-        const renderRetryAngleBtn = (slotIdx, specObj, inputRefs, extra = false) => {
-          window.__nexoraAngleRetryMap = window.__nexoraAngleRetryMap || {};
-          window.__nexoraAngleRetryMap[slotIdx] = { spec: specObj, refs: inputRefs };
-          setAngleSlotState(
-            slotIdx,
-            `<button type="button" class="btn-mini" style="font-size:10.5px;padding:6px 8px;" onclick="window.__nexoraRetrySingleAngle(${slotIdx})">${extra ? "+ Gerar ângulo extra" : "🔄 Gerar só este"}</button>`,
-            false
-          );
-        };
-
-        window.__nexoraRetrySingleAngle = async (slotIdx) => {
-          const ctxRetry = window.__nexoraAngleRetryMap && window.__nexoraAngleRetryMap[slotIdx];
-          if (!ctxRetry) return;
-          try {
-            const outOne = await generateAngleCutout(ctxRetry.refs, ctxRetry.spec.prompt, slotIdx, null, 0);
-            if (outOne && (outOne.dataUrl || outOne.pngUrl)) {
-              const showSrc = outOne.dataUrl || outOne.pngUrl;
-              setAngleSlotState(slotIdx, `<img src="${showSrc}" alt="${ctxRetry.spec.label}" />`, true);
-              const kitNow = Array.isArray(window.nexora3Angles) ? window.nexora3Angles.filter((x) => x.key !== ctxRetry.spec.key) : [];
-              kitNow.push({
-                key: ctxRetry.spec.key,
-                angle: ctxRetry.spec.key,
-                label: ctxRetry.spec.label,
-                url: outOne.pngUrl || showSrc,
-                dataUrl: outOne.dataUrl || showSrc,
-                savedAt: Date.now(),
-                kitV: window.NX_KIT_V
-              });
-              window.nexora3Angles = kitNow;
-              window.nexora6Angles = kitNow;
-              if (angles3Status) angles3Status.textContent = `✅ ${kitNow.length}/6 ângulos 3D salvos permanentemente (0 cr p/ reutilizar)`;
-              if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") window.__NEXORA_VAULT_AUTOSAVE__("kit 6 ângulos");
-            } else {
-              renderRetryAngleBtn(slotIdx, ctxRetry.spec, ctxRetry.refs);
-            }
           } catch {
-            renderRetryAngleBtn(slotIdx, ctxRetry.spec, ctxRetry.refs);
+            resolve({ transparent916DataUrl: srcDataUrl, whiteStudioBase916: fallbackRemoteUrl || srcDataUrl });
           }
         };
+        im.onerror = () => resolve({ transparent916DataUrl: srcDataUrl, whiteStudioBase916: fallbackRemoteUrl || srcDataUrl });
+        im.src = srcDataUrl;
+      });
+    }
 
-        const backSpec = {
-          slot: 5, key: "back_180", label: "6. Giro 180° / Traseira 3/4",
-          prompt: `Full REAR 180-degree studio product photo, camera directly behind the product, showing the back side and rear construction of the EXACT single item from the input image, isolated on pure solid white #FFFFFF, same single unit, no duplicates, no hands.`
-        };
-        phase1Specs.push(backSpec);
-        // V60: 3 BLOCOS (máx. 2 GPU por vez), todos partindo SOMENTE do Frontal Hero isolado: [2,3] → [4,5] → [6]
-        const essentialSpecs = phase1Specs;
-        const angleBlocks = [[0, 1], [2, 3], [4]];
-        const blockLabels = ["Bloco 1/3: Perfis Direito e Esquerdo...", "Bloco 2/3: Cima e Baixo...", "Bloco 3/3: Traseira 180°..."];
+    async function generateSingleHeroPng(opts = {}) {
+      if (window.__NX_DISABLE_AUTO_6ANGLES__) return null;
+      if (window.__nxHeroGenPromise) return window.__nxHeroGenPromise;
 
-        const liveKit = [{ key: "frontal", angle: "frontal", label: "1. Frontal Hero (0°)", url: angle1Url || transparent916DataUrl, dataUrl: transparent916DataUrl, savedAt: Date.now(), kitV: window.NX_KIT_V }];
-        const releaseForVideo = () => {
-          if (nxKitReleased) return;
-          nxKitReleased = true;
-          window.nexora3Angles = liveKit.slice();
-          window.nexora6Angles = window.nexora3Angles;
-          setAllButtonsDisabled(false);
-          if (btnGen3Angles) btnGen3Angles.disabled = true;
-          if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") { try { window.__NEXORA_VAULT_AUTOSAVE__("kit 4 ângulos"); } catch {} }
-        };
-        if (angles3Status) angles3Status.textContent = "1/6 salvo (Frontal Hero)... " + blockLabels[0];
-        const frontalVision = prepareVisionImageForDescribe(transparent916DataUrl);
-        let nxFidelityReplaced = false;
-        const NX_GEOM_KEEP = "The input image is the mandatory geometry reference: keep the exact number of points/teeth of every star wheel or disc (never turn it into a smooth round wheel), the exact transparent guard and upright orientation; only the CAMERA moves around the product.";
-        const angleTask = (sp) => async () => {
-            let r = null;
-            const tc = new AbortController();
-            const onAb = () => tc.abort();
-            if (sig) sig.addEventListener("abort", onAb, { once: true });
-            const hard = setTimeout(() => tc.abort(), 66000); // 30 s + 1 retry de 30 s; nunca aborta cedo para cair em resultado errado
-            // única fonte de verdade: whiteStudioBase916 = Frontal Hero já isolado (1 unidade, sem embalagem)
-            try { r = await generateAngleCutout(whiteStudioBase916, `${sp.prompt} ${NX_GEOM_KEEP}`, sp.slot, tc.signal, 0, 30000); }
-            catch (e) { if (sig && sig.aborted) throw e; r = null; }
-            finally { clearTimeout(hard); if (sig) sig.removeEventListener("abort", onAb); }
-            // v90: auditoria count_products (Gemini 2.5 Flash) — >1 unidade ou creme/frasco na mao => regenera 1x antes de gastar GPU de video
-            const auditBad = async (rr) => {
-              try {
-                const img = await prepareVisionImageForDescribe(rr.dataUrl || rr.pngUrl);
-                const cr = await callApi({ task: "count_products", image: img }, 22000, sig);
-                return Boolean(cr && cr.ok && (Number(cr.product_count) > 1 || cr.has_cream_or_bottle === true));
-              } catch (e) { if (e && e.message === "ABORTED_RUN") throw e; return false; }
-            };
-            if (r && (r.dataUrl || r.pngUrl) && await auditBad(r)) {
-              setAngleSlotState(sp.slot, "Auditoria: regenerando (produto duplicado/creme)...", false);
-              let r2 = null;
-              try { r2 = await generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0, 30000); } catch (e) { if (sig && sig.aborted) throw e; }
-              r = (r2 && (r2.dataUrl || r2.pngUrl) && !(await auditBad(r2))) ? r2 : { pngUrl: transparent916DataUrl, dataUrl: transparent916DataUrl, studioUrl: whiteStudioBase916, replaced: true, reason: "audit" };
-              if (r.replaced) nxFidelityReplaced = true;
-            }
-            // v91 verifyDistinctAngle: pose repetida do Frontal OU geometria distorcida => regenera (ate 2x) com camera mais extrema; senao usa o Frontal (nunca exibe/cobra angulo repetido)
-            if (r && (r.dataUrl || r.pngUrl) && !r.replaced) {
-              const distinctBad = async (rr) => {
-                try {
-                  const [va, vb] = await Promise.all([frontalVision, prepareVisionImageForDescribe(rr.dataUrl || rr.pngUrl)]);
-                  const dr = await callApi({ task: "verify_distinct_angle", referenceImage: va, candidateImage: vb }, 22000, sig);
-                  return Boolean(dr && dr.ok && (dr.is_duplicate_pose === true || dr.geometry_faithful === false));
-                } catch (e) { if (e && e.message === "ABORTED_RUN") throw e; return false; }
-              };
-              let tries = 0;
-              while (r && !r.replaced && await distinctBad(r)) {
-                if (tries >= 2) { r = { pngUrl: transparent916DataUrl, dataUrl: transparent916DataUrl, studioUrl: whiteStudioBase916, replaced: true, reason: "pose repetida/geometria" }; nxFidelityReplaced = true; break; }
-                tries++;
-                setAngleSlotState(sp.slot, `Ângulo repetido/distorcido — regenerando (${tries}/2)...`, false);
-                let rn = null;
-                try { rn = await generateAngleCutout(whiteStudioBase916, `${sp.prompt} ${NX_GEOM_KEEP} EXTREME CAMERA ROTATION (attempt ${tries + 1}): the new view MUST look completely different from the input view; push the camera angle even further.`, sp.slot, sig, 0, 30000); } catch (e) { if (sig && sig.aborted) throw e; }
-                if (rn && (rn.dataUrl || rn.pngUrl)) r = rn;
-              }
-            }
-            if (r && (r.dataUrl || r.pngUrl)) {
-              // verifyAngleFidelity (Gemini 2.5 Flash): compara com o Frontal; infiel → substitui pelo Frontal aprovado (nunca entra imagem defeituosa no vídeo)
-              try {
-                if (r.replaced) throw new Error("SKIP_VERIFY");
-                setAngleSlotState(sp.slot, "Verificando fidelidade...", false);
-                const [va, vb] = await Promise.all([frontalVision, prepareVisionImageForDescribe(r.dataUrl || r.pngUrl)]);
-                const vr = await callApi({ task: "verify_angle_fidelity", referenceImage: va, candidateImage: vb, angleLabel: sp.label }, 22000, sig);
-                if (vr && vr.ok && vr.faithful === false) {
-                  r = { pngUrl: transparent916DataUrl, dataUrl: transparent916DataUrl, studioUrl: whiteStudioBase916, replaced: true, reason: vr.reason || "" };
-                  nxFidelityReplaced = true;
-                }
-              } catch (e) { if (e && e.message === "ABORTED_RUN") throw e; }
-              const showSrc = r.dataUrl || r.pngUrl;
-              setAngleSlotState(sp.slot, `<img src="${showSrc}" alt="${sp.label}" />`, true);
-              liveKit.push({ key: sp.key, angle: sp.key, label: sp.label, url: r.pngUrl || showSrc, dataUrl: r.dataUrl || showSrc, savedAt: Date.now(), kitV: window.NX_KIT_V, ...(r.replaced ? { fidelityReplaced: true } : {}) });
-              if (angles3Status) angles3Status.textContent = liveKit.length >= 6 ? "Bloco 3/3: Traseira 180°... 6/6 ângulos prontos!" : `${liveKit.length}/6 salvos...`;
-              window.nexora3Angles = liveKit.slice(); window.nexora6Angles = window.nexora3Angles;
-              if (!nxKitReleased && ["frontal", "right_45", "left_60"].every((k) => liveKit.some((x) => x.key === k))) {
-                releaseForVideo();
-                if (angles3Status) angles3Status.textContent = `✅ ${liveKit.length}/6 salvos — vídeo LIBERADO; Blocos 2 e 3 (Cima, Baixo, Traseira) continuam em segundo plano`;
-              }
-            }
-            return r;
-        };
-        const runBlocks = async () => {
-          const out = [];
-          for (let bi = 0; bi < angleBlocks.length; bi++) {
-            if (sig && sig.aborted) break;
-            const stNow = angles3Status && angles3Status.textContent;
-            if (angles3Status && bi > 0) angles3Status.textContent = `${liveKit.length}/6 salvos — ${blockLabels[bi]}`;
-            const part = await runPool(angleBlocks[bi].map((i) => angleTask(phase1Specs[i])), 2);
-            out.push(...part);
-            void stNow;
-          }
-          return out;
-        };
-        const [poolRes, descSettled] = await Promise.all([
-          runBlocks(),
-          Promise.allSettled([needsDescribe ? describeProductAuto(angle1Url || whiteStudioBase916, sig) : Promise.resolve(null)])
-        ]);
-        const settledPhase1 = [...poolRes, descSettled[0]];
-
-        // GARANTIA 3/3: se algum essencial falhou/veio vazio, refaz automaticamente (até 2 rodadas) antes de concluir
-        for (let round = 1; round <= 2; round++) {
-          const okRes = (r) => r && r.status === "fulfilled" && r.value && (r.value.dataUrl || r.value.pngUrl);
-          const miss = essentialSpecs.map((sp, i) => ({ sp, i })).filter(({ i }) => !okRes(settledPhase1[i]));
-          if (!miss.length || (sig && sig.aborted)) break;
-          if (angles3Status) angles3Status.textContent = `Garantindo 6/6: refazendo ${miss.length} ângulo(s) (rodada ${round}/2)...`;
-          const again = await runPool(miss.map(({ sp }) => () => generateAngleCutout(whiteStudioBase916, sp.prompt, sp.slot, sig, 0, 30000, true)), 2);
-          again.forEach((r, k) => { settledPhase1[miss[k].i] = r; });
-        }
-
-        const nowTs = Date.now();
-        const finalKit = [{
-          key: "frontal",
-          angle: "frontal",
-          label: "1. Frontal Hero (0°)",
-          url: angle1Url || transparent916DataUrl,
-          dataUrl: transparent916DataUrl,
-          savedAt: nowTs,
-          kitV: window.NX_KIT_V
-        }];
-
-        for (let idx = 0; idx < essentialSpecs.length; idx++) {
-          const sp = essentialSpecs[idx];
-          const res = settledPhase1[idx];
-          if (res.status === "fulfilled" && res.value && (res.value.dataUrl || res.value.pngUrl)) {
-            const showSrc = res.value.dataUrl || res.value.pngUrl;
-            setAngleSlotState(sp.slot, `<img src="${showSrc}" alt="${sp.label}" />`, true);
-            finalKit.push({
-              key: sp.key,
-              angle: sp.key,
-              label: sp.label,
-              url: res.value.pngUrl || showSrc,
-              dataUrl: res.value.dataUrl || showSrc,
-              savedAt: nowTs,
-              kitV: window.NX_KIT_V
-            });
-          } else {
-            renderRetryAngleBtn(sp.slot, sp, [whiteStudioBase916]);
-          }
-        }
-
-        // (varredura final removida: cada ângulo já tem 1 retry imediato; falhas ficam com o botão "Gerar só este")
-
-        try { const frK = finalKit.find((x) => x.key === "frontal"); if (frK && window.NX_ENSURE_REAL_FIELDS) { const imgR = (window.NX_V48_COMPRESS_REF ? await window.NX_V48_COMPRESS_REF(frK.dataUrl || frK.url) : (frK.dataUrl || frK.url)) || (frK.dataUrl || frK.url); await window.NX_ENSURE_REAL_FIELDS(imgR); } } catch (e) {} // v97: nunca deixa macro/descricao genericos
-        window.nexora3Angles = finalKit;
-        window.nexora6Angles = finalKit;
-
-        const descRes = settledPhase1[essentialSpecs.length];
-        let descNote = "";
-        if (descRes && descRes.status === "fulfilled" && descRes.value) {
-          if (descRes.value.name && inlineProductName && (!inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
-            inlineProductName.value = descRes.value.name;
-            inlineProductName.dataset.nxAuto = "1";
-            inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          if (descRes.value.desc && productDetailHint && (!productDetailHint.value.trim() || productDetailHint.dataset.nxAuto === "1")) {
-            productDetailHint.value = descRes.value.desc;
-            productDetailHint.dataset.nxAuto = "1";
-            productDetailHint.dispatchEvent(new Event("input", { bubbles: true }));
-            descNote = " + Descrição IA ✓";
-          }
-          if (descRes.value.macro && macroTarget && (!macroTarget.value.trim() || macroTarget.dataset.nxAuto === "1")) {
-            macroTarget.value = descRes.value.macro;
-            macroTarget.dataset.nxAuto = "1";
-          }
-        }
-
-        if (kitCacheKey && !nxFidelityReplaced && ["frontal", "right_45", "left_60", "top_down", "bottom_up", "back_180"].every((k) => finalKit.some((x) => x.key === k && x.dataUrl && !String(x.dataUrl).startsWith("http")))) {
-          nxKitCachePut(kitCacheKey, finalKit.map((x) => ({ key: x.key, label: x.label, dataUrl: x.dataUrl })));
-        }
-        // SALVAMENTO AUTOMÁTICO E PERMANENTE DOS 6 ÂNGULOS NO INDEXEDDB (REUTILIZE AMANHÃ COM 0 CRÉDITOS!)
-        if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") {
-          await window.__NEXORA_VAULT_AUTOSAVE__("kit 6 ângulos 3D");
-        }
-        if (typeof window.__NEXORA_APPLY_NICHE__ === "function") {
-          window.__NEXORA_APPLY_NICHE__();
-        }
-        if (angles3Status) {
-          angles3Status.textContent = `✅ ${finalKit.length}/6 ângulos 3D prontos e SALVOS permanentemente${descNote}${finalKit.length < 6 ? " — use \"Gerar só este\" nos que faltarem" : ""}`;
-        }
-      } catch (err) {
-        if (angles3Status) angles3Status.textContent = `Erro: ${err.message}`;
-        stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Cancelado." : err.message}</div>`;
-      } finally {
-        // se o vídeo já foi liberado e outra execução assumiu o controlador, não mexe nela
-        window.__nxKitRun = null;
-        if (activeRunController === myKitCtrl) activeRunController = null;
-        if (!nxKitReleased || !activeRunController) setAllButtonsDisabled(false);
-        if (btnGen3Angles) btnGen3Angles.disabled = !uploadedBase64;
+      const sourceCandidate = opts.sourceDataUrl || uploadedDataUrl || (uploadedBase64 ? `data:${uploadedMime || "image/jpeg"};base64,${uploadedBase64}` : "") || (Array.isArray(window.NX_LISTING_REF_IMAGES) && window.NX_LISTING_REF_IMAGES[0]) || "";
+      if (!sourceCandidate) {
+        stage.innerHTML = `<div class="err-msg">Envie a foto do produto ou importe um link primeiro.</div>`;
+        return null;
       }
-    });
+
+      const runTask = (async () => {
+        activeRunController = new AbortController();
+        const sig = activeRunController.signal;
+        const myKitCtrl = activeRunController;
+        window.__nxKitRun = { charged: false };
+        window.nxGenerationRunId = `${Date.now()}_${(typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
+        window.__nxAuditCache = new Map();
+        window.__nxLockedEnv = "";
+        window.nexora3Angles = []; window.nexora6Angles = [];
+        let nxKitReleased = false;
+        setAllButtonsDisabled(true);
+        if (btnGen3Angles) {
+          btnGen3Angles.disabled = true;
+          btnGen3Angles.textContent = "⏳ Gerando Hero PNG (720x1280)...";
+        }
+        const setCapMsg = (msg, col = "#fde047") => {
+          if (angles3Status) { angles3Status.style.color = col; angles3Status.textContent = msg; }
+          const cs = document.getElementById("nxCaptureStatus");
+          if (cs && cs.textContent) { cs.style.color = col; cs.textContent = msg; }
+          const ls = document.getElementById("nxLinkStatus");
+          if (ls && ls.textContent) { ls.style.color = col; ls.textContent = msg; }
+        };
+
+        try {
+          reset3AnglesUI("Analisando dados do anúncio e sintetizando 1 Única Imagem Hero Frontal PNG (720x1280)...");
+          setAngleSlotState(0, "Analisando produto...", false);
+          setCapMsg("🤖 IA analisando dados do anúncio e gerando 1 Única Imagem Hero Frontal PNG...", "#fde047");
+
+          let dataUrl1 = sourceCandidate;
+          if (!uploadedBase64 && String(sourceCandidate).startsWith("data:")) {
+            const b64Init = String(sourceCandidate).split(",")[1] || "";
+            const mimeInit = (String(sourceCandidate).match(/^data:([^;]+);/) || [])[1] || "image/jpeg";
+            if (b64Init) setUploadedProduct(sourceCandidate, b64Init, mimeInit, false, false);
+          }
+
+          // 1) Analisa dados do anúncio e preenche nome/descrição/macro reais se ainda não estiverem preenchidos
+          const nxApplyDescribe = (d) => {
+            if (!d) return false;
+            if (d.name && inlineProductName && (!inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
+              inlineProductName.value = d.name;
+              inlineProductName.dataset.nxAuto = "1";
+              inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            if (d.desc && productDetailHint && (!productDetailHint.value.trim() || productDetailHint.dataset.nxAuto === "1")) {
+              productDetailHint.value = d.desc;
+              productDetailHint.dataset.nxAuto = "1";
+              productDetailHint.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            if (d.macro && macroTarget && (!macroTarget.value.trim() || macroTarget.dataset.nxAuto === "1")) {
+              macroTarget.value = d.macro;
+              macroTarget.dataset.nxAuto = "1";
+              macroTarget.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            return true;
+          };
+
+          const needMeta = !inlineProductName?.value.trim() || !productDetailHint?.value.trim() || !macroTarget?.value.trim() || (typeof window.NX_IS_GENERIC_FIELD === "function" && (window.NX_IS_GENERIC_FIELD(productDetailHint?.value) || window.NX_IS_GENERIC_FIELD(macroTarget?.value)));
+          try {
+            if (window.NX_ENSURE_REAL_FIELDS && needMeta) {
+              const imgF = (window.NX_V48_COMPRESS_REF ? await window.NX_V48_COMPRESS_REF(dataUrl1) : dataUrl1) || dataUrl1;
+              await window.NX_ENSURE_REAL_FIELDS(imgF);
+            }
+          } catch {}
+          if (needMeta && !window.NX_TRIAGE_DONE) {
+            try {
+              const dRes = await describeProductAuto(dataUrl1, sig);
+              nxApplyDescribe(dRes);
+            } catch (e) {
+              if (e && e.message === "ABORTED_RUN") throw e;
+            }
+          }
+          window.NX_TRIAGE_DONE = false;
+          window.NX_FORCE_ISOLATE = false;
+
+          // 2) Prepara múltiplas referências limpas do anúncio (para análise cruzada e fidelidade 100%)
+          const primaryCompact = dataUrl1.length > 2500000 ? await urlToCompactPngDataUrl(dataUrl1, 1024, 1024) : dataUrl1;
+          const extraRefs = [
+            ...(Array.isArray(window.NX_LISTING_REF_IMAGES) ? window.NX_LISTING_REF_IMAGES : []),
+            ...((window.NexoraPrints && Array.isArray(window.NexoraPrints.items)) ? window.NexoraPrints.items.map((x) => x && x.dataUrl) : [])
+          ].filter((u) => typeof u === "string" && u.length > 100 && u !== primaryCompact);
+          const refImages = [primaryCompact, ...extraRefs.slice(0, 3)];
+
+          const prodLabelForHero = (inlineProductName && inlineProductName.value.trim()) || "the advertised product";
+          const descLabelForHero = (productDetailHint && productDetailHint.value.trim()) || "";
+          const specsLabelForHero = (window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) ? String(window.NX_PRODUCT_SPECS.specsSummary).slice(0, 220) : "";
+
+          // 3) GERA obrigatoriamente 1 Única Imagem Hero Frontal isolada (apenas 1 unidade, 1 cor, nunca múltiplas lado a lado)
+          setCapMsg("✨ Sintetizando 1 Única Imagem Hero Frontal (unidade única isolada, sem duplicatas)...", "#fde047");
+          setAngleSlotState(0, "Sintetizando 1 unidade Hero...", false);
+          const baseHeroPrompt =
+            "STUDIO FRONT HERO SYNTHESIS — STRICTLY ONE (1) SINGLE ISOLATED PRODUCT UNIT ONLY (ZERO duplicates, ZERO multiple color variations side by side, ZERO collage, ZERO packaging/boxes, ZERO hands, ZERO text, ZERO watermarks). " +
+            "Cross-analyze all reference photos and generate ONE clean, ultra-sharp, straight-on 0-degree front-facing commercial studio photograph of " +
+            prodLabelForHero + (descLabelForHero ? " (" + descLabelForHero + ")" : "") +
+            " matching the exact silhouette, buttons, materials, and primary single color from the listing, centered alone on a pure solid white #FFFFFF seamless background with soft studio lighting, entire product uncropped in vertical 9:16.";
+
+          let isolatedUrl = "";
+          for (let t = 1; t <= 2 && !isolatedUrl; t++) {
+            try {
+              const qi = await callApi({
+                task: "generate_angle",
+                heroPng: true,
+                aspectRatio: "9:16",
+                aspect_ratio: "9:16",
+                imageUrl: refImages[0],
+                referenceImages: refImages,
+                productName: prodLabelForHero,
+                visualDescription: descLabelForHero,
+                specsSummary: specsLabelForHero,
+                imagePrompt: baseHeroPrompt,
+                ...(t > 1 ? { kitRetry: true } : {})
+              }, 48000, sig);
+              const ri = await pollFalJob(qi, (st) => setAngleSlotState(0, `Hero Frontal: ${st}`, false), sig);
+              if (ri && ri.imageUrl) isolatedUrl = ri.imageUrl;
+            } catch (err) {
+              if (err && (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403)) throw err;
+            }
+          }
+          if (!isolatedUrl) throw new Error("Não foi possível gerar a Imagem Hero Frontal única. Tente novamente.");
+
+          // 4) Auditoria obrigatória de unidade única: se a IA gerou 2+ unidades/cores lado a lado, regenera 1x (0 créditos)
+          try {
+            const cr = await callApi({ task: "count_products", image: isolatedUrl }, 22000, sig);
+            if (cr && cr.ok && Number(cr.product_count) > 1) {
+              setCapMsg("Corrigindo imagem para manter apenas 1 única unidade centralizada...", "#fde047");
+              setAngleSlotState(0, "Isolando 1 unidade...", false);
+              const strictRetryPrompt =
+                "CRITICAL SINGLE-UNIT CORRECTION: The previous render showed multiple units or color variants side by side. " +
+                "Render STRICTLY ONE (1) SINGLE ISOLATED UNIT ONLY in the primary color, centered alone on a pure #FFFFFF solid white background. " +
+                "COMPLETELY ERASE all duplicate units, second colors, boxes, hands, and text. " + baseHeroPrompt;
+              const q2 = await callApi({
+                task: "generate_angle",
+                heroPng: true,
+                kitRetry: true,
+                aspectRatio: "9:16",
+                aspect_ratio: "9:16",
+                imageUrl: refImages[0],
+                referenceImages: refImages,
+                productName: prodLabelForHero,
+                visualDescription: descLabelForHero,
+                specsSummary: specsLabelForHero,
+                imagePrompt: strictRetryPrompt
+              }, 48000, sig);
+              const r2 = await pollFalJob(q2, (st) => setAngleSlotState(0, `Hero 1x: ${st}`, false), sig);
+              if (r2 && r2.imageUrl) isolatedUrl = r2.imageUrl;
+            }
+          } catch (e) {
+            if (e && e.message === "ABORTED_RUN") throw e;
+          }
+
+          // 5) Remoção de fundo obrigatória → PNG transparente 720x1280 centralizado
+          setCapMsg("✂️ Recortando fundo e centralizando PNG Hero 720x1280...", "#fde047");
+          setAngleSlotState(0, "Recortando PNG...", false);
+          let angle1Url = await removeBgFromUrl(isolatedUrl, (st) => { setAngleSlotState(0, `PNG: ${st}`, false); }, sig);
+          const mediaSourceUrl = angle1Url || isolatedUrl;
+          const blob1 = await fetchMediaBlob(mediaSourceUrl);
+          const rawPngDataUrl = await blobToDataUrl(blob1);
+
+          const { transparent916DataUrl, whiteStudioBase916 } = await normalizeHeroPng720x1280(rawPngDataUrl, mediaSourceUrl);
+          const b64_1 = transparent916DataUrl.split(",")[1] || "";
+
+          // 6) Carrega no #thumbPreview e no estado oficial do vídeo (uploadedDataUrl, uploadedBase64, nexora3Angles, nexora6Angles)
+          setUploadedProduct(transparent916DataUrl, b64_1, "image/png", true, false);
+          const heroEntry = {
+            key: "frontal",
+            angle: "frontal",
+            label: "1. Frontal Hero (0°)",
+            url: angle1Url || transparent916DataUrl,
+            dataUrl: transparent916DataUrl,
+            studioUrl: whiteStudioBase916,
+            savedAt: Date.now(),
+            kitV: window.NX_KIT_V
+          };
+          window.nexora3Angles = [heroEntry];
+          window.nexora6Angles = [heroEntry];
+          window.__nxHeroPngDataUrl = transparent916DataUrl;
+          window.__nxHeroPngRemoteUrl = angle1Url || "";
+          setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (720x1280 PNG)" />`, true);
+
+          try { if (typeof window.__NEXORA_APPLY_NICHE__ === "function") window.__NEXORA_APPLY_NICHE__(); } catch {}
+          try { if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") window.__NEXORA_VAULT_AUTOSAVE__("Hero PNG 720x1280"); } catch {}
+
+          setCapMsg("✅ 1 Única Imagem Hero Frontal PNG (720x1280 sem fundo) pronta e carregada no vídeo!", "#6ee7b7");
+          if (typeof showToast === "function") showToast("Imagem Hero Frontal PNG (720x1280) gerada e carregada!", "ok");
+          return heroEntry;
+        } catch (err) {
+          setCapMsg(`Erro ao gerar Hero PNG: ${err.message}`, "#fca5a5");
+          stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Cancelado." : err.message}</div>`;
+          return null;
+        } finally {
+          window.__nxKitRun = null;
+          if (activeRunController === myKitCtrl) activeRunController = null;
+          if (!nxKitReleased || !activeRunController) setAllButtonsDisabled(false);
+          if (btnGen3Angles) {
+            btnGen3Angles.textContent = "✨ Gerar Imagem Hero PNG";
+            btnGen3Angles.disabled = !uploadedBase64;
+          }
+          window.__nxHeroGenPromise = null;
+        }
+      })();
+
+      window.__nxHeroGenPromise = runTask;
+      return runTask;
+    }
+    window.NX_GENERATE_HERO_PNG = generateSingleHeroPng;
+
+    btnGen3Angles?.addEventListener("click", () => generateSingleHeroPng());
 
     // =========================================================================
     // BIBLIOTECA PERMANENTE "MEUS PRODUTOS SALVOS" (INDEXEDDB • 6 ÂNGULOS • 0 CRÉDITOS)
@@ -9717,7 +9676,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           pocket.type = "peaking";
           pocket.frequency.value = 2800;
           pocket.Q.value = 0.95;
-          pocket.gain.value = hasVoice ? -4.5 : -0.8;
+          pocket.gain.value = hasVoice ? -5.5 : -0.8;
 
           const sheen = off.createBiquadFilter();
           sheen.type = "highshelf";
@@ -14182,6 +14141,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   }
   const capFirst = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
+  function shieldTikTokCta(text) {
+    return String(text || "")
+      .replace(/\bcarrinho\s+laranja\b/gi, "carrinho")
+      .replace(/\bsacolinha\s+laranja\b/gi, "sacolinha")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+
   function buildNicheScript(prodRaw, sec) {
     const name = shortProductName(prodRaw);
     const f = fieldsText();
@@ -14191,19 +14158,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const meta = inferPtMeta(name.replace(/^(mini|super|kit|novo|nova)\s+/i, "") || name);
     const fill = (t) => capFirst(t.replace(/\{DEM\}/g, meta.dem).replace(/\{N\}/g, name).replace(/\{POSS\}/g, meta.poss));
     const plat = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
-    const ctas = typeof getUrgencyPlatformCtaVariants === "function" ? getUrgencyPlatformCtaVariants(plat, meta) : [`Toque no carrinho aqui embaixo e garanta ${meta.poss}!`];
+    const ctasRaw = typeof getUrgencyPlatformCtaVariants === "function" ? getUrgencyPlatformCtaVariants(plat, meta) : [`Toque no carrinho aqui embaixo e garanta ${meta.poss}!`];
+    const ctas = ctasRaw.map(shieldTikTokCta);
     const d = Number(sec) || 10;
     const target = d <= 12 ? 205 : d <= 17 ? 308 : d <= 24 ? 410 : 615;
+    const specsRaw = String((window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) || f.desc || "").replace(/\s+/g, " ").trim();
+    const cleanSpec = specsRaw && specsRaw.length >= 16 && specsRaw.length <= 120 && !/R\$\s*\d|http/i.test(specsRaw)
+      ? `${specsRaw.replace(/[.!?]+$/, "")}.`
+      : "";
+    const extraPool = cleanSpec && d >= 15 ? [cleanSpec, ...EXTRA] : EXTRA;
     const shapes = d <= 12 ? [["P", "S", "C"], ["P", "S", "B", "C"]]
       : d <= 17 ? [["P", "S", "B", "C"], ["P", "S", "B", "B", "C"], ["P", "S", "B", "R", "C"]]
-        : d <= 24 ? [["P", "S", "B", "B", "C"], ["P", "S", "B", "B", "R", "C"], ["P", "S", "B", "B", "B", "C"]]
+        : d <= 24 ? [["P", "S", "B", "B", "C"], ["P", "S", "B", "B", "R", "C"], ["P", "S", "B", "X", "C"]]
           : [["P", "S", "B", "B", "B", "R", "C"], ["P", "S", "B", "B", "B", "R", "R", "C"], ["P", "S", "B", "B", "B", "R", "R", "X", "C"], ["P", "S", "B", "B", "B", "R", "X", "X", "C"]];
     let last = "";
     try { last = localStorage.getItem("nx_v45_last_script") || ""; } catch {}
     let best = "", bestScore = Infinity;
     for (let attempt = 0; attempt < 40; attempt++) {
       const shape = shapes[rnd(shapes.length)];
-      const bag = { P: shuffle(pool.pain), S: shuffle(pool.sol), B: shuffle(pool.ben), R: shuffle(pool.proof), X: shuffle(EXTRA), C: shuffle(ctas) };
+      const bag = { P: shuffle(pool.pain), S: shuffle(pool.sol), B: shuffle(pool.ben), R: shuffle(pool.proof), X: shuffle(extraPool), C: shuffle(ctas) };
       const idx = { P: 0, S: 0, B: 0, R: 0, X: 0, C: 0 };
       const parts = [];
       for (const k of shape) { if (idx[k] < bag[k].length) parts.push(fill(bag[k][idx[k]++])); }
@@ -14213,6 +14186,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (score < bestScore) { bestScore = score; best = txt; }
       if (score <= 8) break;
     }
+    best = shieldTikTokCta(best);
     try { localStorage.setItem("nx_v45_last_script", best); } catch {}
     return typeof expandPtBrUnitsForSpeech === "function" ? expandPtBrUnitsForSpeech(best) : best;
   }
@@ -14284,7 +14258,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         work.catch(() => {});
         const txt = await Promise.race([work, new Promise((r) => setTimeout(() => r(""), 32000))]);
         if (!validateScript(txt, prod, attempt > 0)) continue;
-        const fixed = window.NEXORA_AUDIO_STUDIO?.fixPtAccents ? window.NEXORA_AUDIO_STUDIO.fixPtAccents(txt) : txt;
+        const fixed = shieldTikTokCta(window.NEXORA_AUDIO_STUDIO?.fixPtAccents ? window.NEXORA_AUDIO_STUDIO.fixPtAccents(txt) : txt);
         return typeof expandPtBrUnitsForSpeech === "function" ? expandPtBrUnitsForSpeech(fixed) : fixed;
       } catch (err) {
         const st = Number(err && err.status || 0);
@@ -14540,52 +14514,63 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   // ---------------------------------------------------------------------
   // 7) EVENTOS: botão de narração, plataforma, duração, travas e campos
   // ---------------------------------------------------------------------
-  let scriptBusy = false;
+  let scriptToken = 0;
   async function onGenerateNarration(btn) {
     const input = $("inlineProductName");
     const rawProd = typeof requireProductNameForScript === "function"
       ? requireProductNameForScript(input, "inlineProdReqBox", "inlineProdErr")
       : (input?.value || "").trim();
-    if (!rawProd || scriptBusy) return;
-    // v51: limpa "este/esse/aquele" do campo ANTES de montar o roteiro (evita "esse este relógio")
+    if (!rawProd) return;
     const prod = stripDemonstratives(rawProd) || rawProd;
     if (input && prod !== rawProd) input.value = prod;
-    scriptBusy = true;
+
+    const myToken = ++scriptToken;
     backendScriptOff = false; // sem "cache preso": cada clique tenta a IA de novo
-    const origTxt = btn.dataset.nxOrigLabel || (btn.textContent.startsWith("✅") || btn.textContent.startsWith("⏳") ? "✨ Gerar Narração Persuasiva" : btn.textContent);
-    btn.dataset.nxOrigLabel = origTxt;
-    btn.disabled = true;
-    btn.setAttribute("aria-busy", "true");
-    btn.classList.add("nx-btn-loading");
-    btn.textContent = "Criando roteiro inédito...";
-    const watchdog = setTimeout(() => { scriptBusy = false; btn.disabled = false; btn.classList.remove("nx-btn-loading"); btn.removeAttribute("aria-busy"); }, 70000);
+    const origTxt = "✨ Gerar Narração Persuasiva";
+    try { savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; } catch {}
+    const chk = $("enableVideoVoiceover");
+    if (chk) { chk.checked = true; chk.dispatchEvent(new Event("change", { bubbles: true })); }
+    applyNicheAuto("narração");
+
+    const sec = Number($("minDuration")?.value || 10) || 10;
+    // 1) Preenchimento INSTANTÂNEO (0ms) fiel ao produto, nicho, duração e CTA blindada (sem "carrinho laranja")
+    const instantText = shieldTikTokCta(buildNicheScript(prod, sec));
+    const ta = $("inlineVoiceScript");
+    if (ta) {
+      ta.value = instantText;
+      ta.dataset.autoGen = "nx";
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    const cnt = $("inlineCharCount");
+    if (cnt) cnt.textContent = `${instantText.length} caracteres`;
+
+    const n = currentNiche();
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s) • Refinando IA...`;
+    }
+
+    // 2) Refinamento inédito via IA (google/gemini-2.5-flash-lite via OpenRouter) sem travar a tela
     try {
-      try { savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; } catch {}
-      const chk = $("enableVideoVoiceover");
-      if (chk) chk.checked = true;
-      applyNicheAuto("narração");
-      const sec = Number($("minDuration")?.value || 10) || 10;
-      let text = await fetchBackendScript(prod, sec);
-      const fromBackend = Boolean(text);
-      if (!text) text = buildNicheScript(prod, sec);
-      const ta = $("inlineVoiceScript");
-      if (ta) {
-        ta.value = text;
-        ta.dispatchEvent(new Event("input", { bubbles: true }));
+      const aiText = await fetchBackendScript(prod, sec);
+      if (myToken !== scriptToken) return;
+      if (aiText && ta && ta.value === instantText) {
+        const cleanAi = shieldTikTokCta(aiText);
+        ta.value = cleanAi;
         ta.dataset.autoGen = "nx";
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+        if (cnt) cnt.textContent = `${cleanAi.length} caracteres`;
+        if (btn) btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s • IA${lastScriptAngle ? ` • ${lastScriptAngle}` : ""})`;
+      } else if (btn) {
+        btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s)`;
       }
-      const n = currentNiche();
-      btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s${fromBackend ? ` • IA${lastScriptAngle ? ` • ${lastScriptAngle}` : ""}` : " • offline"})`;
-      setTimeout(() => { btn.textContent = origTxt; }, 2600);
     } catch (e) {
       log(e);
-      btn.textContent = origTxt;
+      if (myToken === scriptToken && btn) btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s)`;
     } finally {
-      clearTimeout(watchdog);
-      btn.classList.remove("nx-btn-loading");
-      btn.removeAttribute("aria-busy");
-      btn.disabled = false;
-      scriptBusy = false;
+      if (myToken === scriptToken && btn) {
+        setTimeout(() => { if (myToken === scriptToken) btn.textContent = origTxt; }, 2600);
+      }
     }
   }
   window.NX_GENERATE_NARRATION = () => { const b = $("btnAutoInlineScript"); if (b) return onGenerateNarration(b); };
@@ -15899,6 +15884,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       linkMsg("Produto encontrado — carregando a melhor foto (fundo mais limpo e ângulo mais nítido)...", "#fde047");
       const fi = $("productImg");
       const gen3 = $("btnGen3Angles");
+      window.NX_LISTING_REF_IMAGES = [data.imageDataUrl].filter(Boolean);
+      window.__NX_SKIP_NEXT_UPLOAD_RESET__ = true;
       const dt = new DataTransfer();
       dt.items.add(dataUrlToFile(data.imageDataUrl, "produto-link.jpg"));
       fi.files = dt.files;
@@ -15947,7 +15934,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           await addFiles(ranked.slice(0, 3));
         } catch (e) { log(e); }
       })();
-      if (gen3 && !gen3.disabled) setTimeout(() => { try { void 0 /* 6-angles auto click disabled */; } catch (e) { log(e); } }, 1200);
+      if (typeof window.NX_GENERATE_HERO_PNG === "function") {
+        setTimeout(() => { try { window.NX_GENERATE_HERO_PNG(); } catch (e) { log(e); } }, 300);
+      } else if (gen3 && !gen3.disabled) {
+        setTimeout(() => { try { gen3.click(); } catch (e) { log(e); } }, 300);
+      }
     } catch (err) {
       linkMsg(`Não consegui importar o link (${(err && err.message) || "erro"}). Use o upload de Foto + Prints logo abaixo.`, "#fca5a5");
     } finally {
@@ -15985,8 +15976,8 @@ window.nxLockedEnvFor = function () {
 };
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
-<script src="./nexora-saas.js?v=107"></script>
-  <script src="./nexora-cinema-ui.js?v=107"></script>
+<script src="./nexora-saas.js?v=115"></script>
+  <script src="./nexora-cinema-ui.js?v=115"></script>
 
 <script>
 (function(){
@@ -16010,35 +16001,21 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 <script id="nx-v11010-multi-ref-hero-png">
 (function(){
   window.__NX_STRICT_ANTI_HALLUCINATION__ = true;
-  window.__nxRunSingleHeroSynthesisAndPng = async function(allRefImages, productMeta) {
-    try {
-      const imgs = Array.isArray(allRefImages) ? allRefImages.filter(Boolean) : [];
-      if (!imgs.length) return null;
-      // Envia todas as imagens de referencia do anuncio para analise cruzada e geracao de 1 unica imagem frontal fiel
-      const res = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "edit_image",
-          isSceneKeyframe: false,
-          strictFidelity: true,
-          referenceImages: imgs.slice(0, 6),
-          imageUrl: imgs[0],
-          prompt: "Cross-analyze all provided product listing photos and synthesize ONE clean, front-facing, ultra-detailed studio photograph of the exact advertised product on a pure white studio background for transparent PNG cutout. 100% faithful to every color, button, shape, and detail of the real product. Zero text, zero watermarks, zero hallucinations."
-        })
-      });
-      const data = await res.json().catch(() => null);
-      if (data && data.ok && data.imageUrl) {
-        return data.imageUrl;
-      }
-    } catch (e) {}
+  window.__nxRunSingleHeroSynthesisAndPng = async function(allRefImages) {
+    if (Array.isArray(allRefImages) && allRefImages.length) {
+      window.NX_LISTING_REF_IMAGES = allRefImages.filter(Boolean).slice(0, 4);
+    }
+    if (typeof window.NX_GENERATE_HERO_PNG === "function") {
+      const hero = await window.NX_GENERATE_HERO_PNG({ sourceDataUrl: (allRefImages && allRefImages[0]) || "" });
+      return hero ? (hero.dataUrl || hero.url || null) : null;
+    }
     return null;
   };
 })();
 </script>
 
 <style id="nx-v111-master-style">
-#btnGen3Angles, #angles3dSection, [data-angles-grid] { display: none !important; }
+#angles3dSection, [data-angles-grid] { display: none !important; }
 </style>
 <script id="nx-v111-master-runtime">
 (function(){
@@ -16129,8 +16106,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
     const linkStatus = document.getElementById("nxLinkStatus");
 
     if (nameInp && linkStatus && linkStatus.textContent) {
-      const m = linkStatus.textContent.match(/Importado:s*([^?|
-]+?)(?:s*[?|]|$)/i);
+      const m = linkStatus.textContent.match(/Importado:\s*([^|\r\n—\-]+?)(?:\s*[|—\-]|$)/i);
       if (m && m[1] && m[1].trim().length > 2) {
         const extracted = m[1].trim();
         if (!nameInp.value || !nameInp.value.trim()) {
@@ -16220,88 +16196,10 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
     }
 
     const bNar = document.getElementById('btnAutoInlineScript');
-    if (bNar && !bNar.dataset.v114Ready) {
-      bNar.dataset.v114Ready = '1';
+    if (bNar) {
       bNar.disabled = false;
       bNar.style.setProperty('opacity', '1', 'important');
       bNar.style.setProperty('pointer-events', 'auto', 'important');
-
-      bNar.addEventListener('click', async function(ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        ev.stopImmediatePropagation();
-
-        const prodEl = document.getElementById('inlineProductName');
-        const scriptEl = document.getElementById('inlineVoiceScript');
-        const errEl = document.getElementById('inlineProdErr');
-        const reqBox = document.getElementById('inlineProdReqBox');
-        const durEl = document.getElementById('minDuration');
-        const platEl = document.getElementById('selAdPlatformInline');
-
-        const prod = prodEl ? prodEl.value.trim() : '';
-        if (!prod || prod.length < 2) {
-          if (reqBox) reqBox.classList.add('err-shake');
-          if (errEl) {
-            errEl.style.display = 'block';
-            errEl.textContent = '⚠️ Digite o nome do produto acima antes de gerar a narração!';
-          }
-          if (prodEl) prodEl.focus();
-          return;
-        }
-        if (reqBox) { reqBox.classList.remove('err-shake'); reqBox.classList.add('filled'); }
-        if (errEl) errEl.style.display = 'none';
-
-        const dur = Number(durEl && durEl.value) || 10;
-        const platform = (platEl && platEl.value) || 'tiktok';
-
-        // 1. Preenche IMEDIATAMENTE com roteiro persuasivo calibrado para a duracao (zero travamento!)
-        const instantText = buildSmartPtBrNarration(prod, dur, platform);
-        if (scriptEl) {
-          scriptEl.value = instantText;
-          scriptEl.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        const chk = document.getElementById('enableVideoVoiceover');
-        if (chk) { chk.checked = true; chk.dispatchEvent(new Event('change', { bubbles: true })); }
-        const cnt = document.getElementById('inlineCharCount');
-        if (cnt) cnt.textContent = instantText.length + ' caracteres';
-
-        // 2. Refina com IA em segundo plano se houver sessao autenticada
-        const origLabel = bNar.textContent;
-        bNar.textContent = '⏳ Refinando roteiro com IA...';
-        try {
-          const token = getAuthToken();
-          const res = await fetch('/api/generate', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(token ? { 'Authorization': 'Bearer ' + token } : {})
-            },
-            body: JSON.stringify({
-              action: 'generate_script',
-              productName: prod,
-              visualDescription: (document.getElementById('productDetailHint')?.value || '').trim(),
-              macroDetail: (document.getElementById('macroTarget')?.value || '').trim(),
-              specsSummary: (window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) || '',
-              durationSec: dur,
-              platform: platform
-            })
-          });
-          const data = await res.json().catch(() => ({}));
-          const aiText = (data && (data.narrationText || data.script || data.text)) || '';
-          if (aiText && aiText.trim().length > 40 && scriptEl) {
-            scriptEl.value = aiText.trim();
-            scriptEl.dispatchEvent(new Event('input', { bubbles: true }));
-            if (cnt) cnt.textContent = aiText.trim().length + ' caracteres';
-            bNar.textContent = '✅ Roteiro IA Gerado!';
-          } else {
-            bNar.textContent = '✅ Narração Pronta!';
-          }
-        } catch (_) {
-          bNar.textContent = '✅ Narração Pronta!';
-        } finally {
-          setTimeout(() => { bNar.textContent = origLabel; }, 2200);
-        }
-      }, true);
     }
   }
 

@@ -1896,12 +1896,12 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
     const calmNiche = /\b(bebe|baby|recem|sono|dormir|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(`${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
     // Só faixas alegres/comerciais (upbeat/happy/bright/commercial/energetic/pop). NUNCA suspense/dark/tension/mystery/horror/sad/ambient no sorteio automático.
     const BAD_MOOD_RX = /deep.?house|bass|dark|trap|dramatic|suspense|heavy|drone|epic|boss|distort|metal|industrial|horror|sad|ambient|mystery|tension|creep|eerie|sombr|ghost|battle|doom|gloom|cinematic|orchestr|rock|aggress|intense|evil|fight|combat/i;
-    const trackOk = (t) => !t.excluded && t.auto !== false && !BAD_MOOD_RX.test(`${t.mood || ""} ${(t.tags || []).join(" ")} ${t.title || ""}`);
+    const trackOk = (t) => !t.excluded && t.auto !== false && (!t.duration || Number(t.duration) >= 8.5) && !BAD_MOOD_RX.test(`${t.mood || ""} ${(t.tags || []).join(" ")} ${t.title || ""}`);
     const moodOk = (t) => trackOk(t) && (calmNiche ? t.mood === "calm" : (/^(upbeat|happy|bright|commercial|energetic|pop)$/.test(t.mood || "") || !t.mood));
     const inCat = catalogTracks().filter((t) => t.category === cat && moodOk(t)).map((t) => t.file);
     const allMood = catalogTracks().filter(moodOk).map((t) => t.file);
-    // V101: trilhas comerciais reais do Veo (instrumentais, -14 LUFS) têm prioridade em qualquer nicho
-    const veoPool = catalogTracks().filter((t) => t.category === "veo" && moodOk(t)).map((t) => t.file);
+    // V101: trilhas comerciais reais do Veo (veo-01..62.mp3, >=8.5s, instrumentais, -14 LUFS) têm prioridade máxima em qualquer nicho
+    const veoPool = catalogTracks().filter((t) => t.category === "veo" && trackOk(t)).map((t) => t.file);
     const pool = veoPool.length >= 5 ? veoPool : (inCat.length >= 5 ? inCat : (allMood.length ? allMood : all));
     const notLast = pool.filter((p) => p !== last);
     out.push(...shuffle(notLast.filter((p) => !used.includes(p))), ...shuffle(notLast.filter((p) => used.includes(p))));
@@ -2118,7 +2118,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
           });
           return b;
         };
-        item.append(img, mk("⭐ Foto Principal", "productImg", "Foto principal definida — gere o Kit 6 Ângulos 3D."), mk("🔍 + Print (Specs)", "nxShotsInput", "Foto adicionada aos Prints do Anúncio."));
+        item.append(img, mk("⭐ Foto Principal", "productImg", "Foto principal definida — clique em \"✨ Gerar Imagem Hero PNG\"."), mk("🔍 + Print (Specs)", "nxShotsInput", "Foto adicionada aos Prints do Anúncio."));
         box.appendChild(item);
       });
       box.style.display = urls.length ? "grid" : "none";
@@ -2266,57 +2266,43 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
       const others = triage
         ? (triagePrints.length ? triagePrints : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 2)).slice(0, 3)
         : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 3);
-      // v99: foto escolhida com 2+ unidades/cores -> OBRIGATORIO isolar 1 unidade antes de exibir e antes do Kit 6 Angulos
-      let mainFile = best.file, isoFailed = false;
-      const bestMulti = triage ? (triage.needsIsolation === true || (Array.isArray(triage.unitCounts) && Number(triage.unitCounts[triage.cleanProductIndex]) > 1)) : window.NX_FORCE_ISOLATE === true;
-      if (bestMulti) {
-        capStatus("A foto escolhida tem mais de 1 unidade/cor — isolando 1 única unidade (flux-pro/kontext)...", "#fde047");
-        const isoFile = await isolateSingleUnitFile(best.file);
-        if (isoFile) {
-          mainFile = isoFile; window.NX_FORCE_ISOLATE = false;
-          // V107: macro + descrição visual SÓ depois do isolamento, lidas da unidade única (nunca da foto com várias unidades)
-          try {
-            forceSetField("macroTarget", ""); forceSetField("productDetailHint", "");
-            capStatus("Unidade única isolada — lendo macro e descrição visual dela...", "#fde047");
-            const durl = await compactDataUrl(isoFile, 768);
-            await window.NX_ENSURE_REAL_FIELDS(durl);
-          } catch {}
-        }
-        else { isoFailed = true; window.NX_FORCE_ISOLATE = true; }
+      // Guarda fotos limpas do anuncio para analise cruzada na sintese da 1 Unica Imagem Hero PNG
+      try {
+        const refFiles = [best.file, ...cand.filter((c) => c !== best && !others.includes(c)).slice(0, 3).map((c) => c.file)];
+        window.NX_LISTING_REF_IMAGES = (await Promise.all(refFiles.map((f) => compactDataUrl(f, 1024).catch(() => "")))).filter(Boolean);
+      } catch {
+        window.NX_LISTING_REF_IMAGES = [];
       }
-      try { injectFile("productImg", mainFile); } catch { return; }
-      if (isoFailed) { capStatus("Analisando dados do anúncio e gerando 1 Única Imagem Hero Frontal PNG...", "#86efac"); }
       if (others.length) {
         others.forEach((o) => badge(items[o.idx], "📋 Print de specs", "#fde047"));
-        setTimeout(() => { try { injectFiles("nxShotsInput", others.map((o) => o.file)); } catch {} }, 700);
+        setTimeout(() => { try { injectFiles("nxShotsInput", others.map((o) => o.file)); } catch {} }, 150);
       }
-      if (!triage) autopilotFillFields(mainFile, others.map((o) => o.file));
-      else { try { window.NX_GENERATE_SEO && setTimeout(() => window.NX_GENERATE_SEO(), 800); } catch {} }
+      if (!triage) await autopilotFillFields(best.file, others.map((o) => o.file));
+      else { try { window.NX_GENERATE_SEO && setTimeout(() => window.NX_GENERATE_SEO(), 600); } catch {} }
       try { window.__NEXORA_APPLY_NICHE__ && window.__NEXORA_APPLY_NICHE__(); } catch {}
-      capStatus(`Piloto automático: foto nº ${best.idx + 1} escolhida, ${others.length} print(s) de especificações enviados. Gerando 1 Única Imagem Hero Frontal PNG (720x1280 sem fundo)...`, "#86efac");
-      // espera o PNG/foto ficar pronto e dispara o Kit 6 Ângulos 3D (remoção de fundo + cor única + 6 ângulos)
-      const t0 = Date.now();
-      {
+      capStatus(`Piloto automático: foto nº ${best.idx + 1} selecionada, ${others.length} print(s) de especificações enviados. Gerando 1 Única Imagem Hero Frontal PNG (720x1280 sem fundo)...`, "#86efac");
       try {
         const dUrl = await new Promise((res) => {
           const fr = new FileReader();
           fr.onload = () => res(fr.result);
           fr.onerror = () => res(null);
-          fr.readAsDataURL(mainFile);
+          fr.readAsDataURL(best.file);
         });
-        if (dUrl) {
-    /* V114.0: aguarda geracao da 1 Unica Imagem Hero PNG isolada antes de exibir no thumbPreview */
-    if (typeof window.setUploadedProduct === "function") {
+        if (dUrl && typeof window.setUploadedProduct === "function") {
           const b64 = String(dUrl).split(",")[1] || "";
-          window.setUploadedProduct(dUrl, b64, mainFile.type || "image/jpeg", true);
-    }
-  }
-      } catch {}
-      await new Promise((r) => setTimeout(r, 250));
-      const g3 = $("btnGen3Angles");
-      if (g3) { g3.disabled = false; g3.style.display = "inline-flex"; try { g3.click(); } catch {} }
+          window.setUploadedProduct(dUrl, b64, best.file.type || "image/jpeg", false, false);
+        }
+        if (typeof window.NX_GENERATE_HERO_PNG === "function") {
+          await window.NX_GENERATE_HERO_PNG({ sourceDataUrl: dUrl || "" });
+        } else {
+          await new Promise((r) => setTimeout(r, 250));
+          const g3 = $("btnGen3Angles");
+          if (g3) { g3.disabled = false; g3.style.display = "inline-flex"; try { g3.click(); } catch {} }
+        }
+      } catch (heroErr) {
+        capStatus(`Foto carregada, mas a geração da Imagem Hero PNG falhou: ${(heroErr && heroErr.message) || "clique em '✨ Gerar Imagem Hero PNG'"}`, "#fbbf24");
+      }
       return;
-    }
     }
     function receive() {
       const m = String(location.hash || "").match(/[#&]nexora_import=([^&]*)/);
@@ -2393,29 +2379,101 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
             const activeTrkId = getActiveTrilhaPreferida();
 
             if (!parsed.__isMusicPreviewDirect) {
-              // V53: SOMENTE trilhas MP3 locais da pasta tracks/ (custo zero), escolhidas automaticamente pelo nicho — nunca gera música por IA
+              // V53 + Alta Retencao: prioriza veo-01..62.mp3 (custo zero) e casa BPM/energia real com o nicho e produto
               const trkObj = state.trilhas.find((t) => t.id === activeTrkId);
               const localCandidates = localTrackCandidates(activeTrkId, trkObj);
+              const manualSel = document.getElementById("nxSelectFonteTrilha")?.value || "";
+              const hasManual = /^tracks\//.test(manualSel);
+              const nicheKeyNow = String(nicheProf?.id || state.ultimaCategoria || "universal").toLowerCase();
+              const prodTextNow = `${prod.nome || ""} ${prod.detalhes || ""}`.toLowerCase();
+              const isHighEnergyNiche = /^(eletronicos|tech|suplementos|fitness|calcados|automotivo|brinquedos|ferramentas)/.test(nicheKeyNow) || /\b(carro|moto|treino|fitness|gamer|tech|fone|led|esport|ferramenta|furadeira)\b/i.test(prodTextNow);
+              const isLuxuryNiche = /^(relogios|perfumes|oculos|moda_feminina|beleza)/.test(nicheKeyNow) || /\b(relogio|perfume|oculos|joia|bolsa|skincare|serum|luxo)\b/i.test(prodTextNow);
+              const targetBpm = isHighEnergyNiche ? 128 : (isLuxuryNiche ? 106 : 118);
+              const targetEnergy = isHighEnergyNiche ? 0.22 : (isLuxuryNiche ? 0.14 : 0.18);
+
+              const analyzeMusicBuffer = async (blob) => {
+                try {
+                  const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+                  if (!AC) return null;
+                  const ctx = new AC(1, 44100, 44100);
+                  const buf = await ctx.decodeAudioData(await blob.slice(0).arrayBuffer());
+                  const ch = buf.getChannelData(0);
+                  const sr = buf.sampleRate;
+                  const step = Math.max(1, Math.floor(sr * 0.02));
+                  const energies = [];
+                  let sumSq = 0;
+                  for (let i = 0; i < ch.length; i += step) {
+                    const e = Math.min(ch.length, i + step);
+                    let s = 0;
+                    for (let j = i; j < e; j++) s += ch[j] * ch[j];
+                    const rms = Math.sqrt(s / Math.max(1, e - i));
+                    energies.push(rms);
+                    sumSq += rms;
+                  }
+                  const avgE = sumSq / Math.max(1, energies.length);
+                  const peaks = [];
+                  for (let k = 2; k < energies.length - 2; k++) {
+                    if (energies[k] > avgE * 1.28 && energies[k] >= energies[k - 1] && energies[k] >= energies[k + 1]) {
+                      const t = k * 0.02;
+                      if (!peaks.length || t - peaks[peaks.length - 1] >= 0.34) peaks.push(t);
+                    }
+                  }
+                  let bpm = targetBpm;
+                  if (peaks.length >= 4) {
+                    const diffs = [];
+                    for (let k = 1; k < peaks.length; k++) {
+                      const dt = peaks[k] - peaks[k - 1];
+                      if (dt >= 0.36 && dt <= 0.85) diffs.push(60 / dt);
+                    }
+                    if (diffs.length) {
+                      diffs.sort((a, b) => a - b);
+                      bpm = Math.round(diffs[Math.floor(diffs.length / 2)]);
+                    }
+                  }
+                  const score = 100 - Math.abs(bpm - targetBpm) * 0.7 - Math.abs(avgE - targetEnergy) * 140 + Math.min(12, peaks.length * 0.6);
+                  return { bpm, energy: avgE, peaks, score };
+                } catch {
+                  return null;
+                }
+              };
+
+              let remaining = hasManual ? 1 : 4;
+              let chosen = null;
               for (const relPath of localCandidates) {
                 try {
                   const testRes = await origFetch(`./${relPath.replace(/^\/+/, "")}`);
                   const ct = String(testRes.headers.get("content-type") || "").toLowerCase();
                   if (testRes.ok && !ct.includes("text/html")) {
-                    const mp3OkUrl = URL.createObjectURL(await testRes.blob());
-                    pushUsedItem(STORAGE_USED_TRACKS, relPath);
-                    return new Response(JSON.stringify({
-                      status: "COMPLETED",
-                      engine: `Trilha Local Grátis (${relPath} • R$ 0,00)`,
-                      audioUrl: mp3OkUrl,
-                      audio_url: mp3OkUrl,
-                      url: mp3OkUrl,
-                      charged: 0
-                    }), { status: 200, headers: { "Content-Type": "application/json" } });
+                    const blob = await testRes.blob();
+                    const metrics = await analyzeMusicBuffer(blob);
+                    const candObj = { relPath, blob, metrics, score: metrics ? metrics.score : 50 };
+                    if (!chosen || candObj.score > chosen.score) chosen = candObj;
+                    remaining--;
+                    if (hasManual || !metrics || remaining <= 0) break;
                   }
                 } catch {}
               }
+              if (chosen) {
+                const mp3OkUrl = URL.createObjectURL(chosen.blob);
+                pushUsedItem(STORAGE_USED_TRACKS, chosen.relPath);
+                window.__nxTrackAnalysis = {
+                  file: chosen.relPath,
+                  bpm: chosen.metrics ? chosen.metrics.bpm : targetBpm,
+                  energy: chosen.metrics ? chosen.metrics.energy : targetEnergy,
+                  peaks: chosen.metrics ? chosen.metrics.peaks : []
+                };
+                return new Response(JSON.stringify({
+                  status: "COMPLETED",
+                  engine: `Trilha Alta Retenção (${chosen.relPath} • ${chosen.metrics ? chosen.metrics.bpm + " BPM" : "Auto"} • R$ 0,00)`,
+                  audioUrl: mp3OkUrl,
+                  audio_url: mp3OkUrl,
+                  url: mp3OkUrl,
+                  bpm: window.__nxTrackAnalysis.bpm,
+                  charged: 0
+                }), { status: 200, headers: { "Content-Type": "application/json" } });
+              }
               return new Response(JSON.stringify({
-                error: "Nenhuma trilha MP3 encontrada na pasta tracks/ — adicione os arquivos (ex.: tracks/hollywood-phonk-01.mp3). Nenhuma música por IA foi gerada.",
+                error: "Nenhuma trilha MP3 encontrada na pasta tracks/ — adicione os arquivos (ex.: tracks/veo-01.mp3). Nenhuma música por IA foi gerada.",
                 status: "FAILED"
               }), { status: 404, headers: { "Content-Type": "application/json" } });
             }
