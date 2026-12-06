@@ -1451,7 +1451,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }
           </style>
           
-<!-- NEXORA V112.7: Card 6 Angulos removido -->
+<!-- NEXORA V112.8: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
@@ -3427,7 +3427,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     inlineVoiceGender.addEventListener("change", () => populateVoiceSelectWithCloneLabel(inlineVoiceStyle, inlineVoiceGender.value));
     inlineVoiceScript.addEventListener("input", () => { savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; if (inlineVoiceScript.value.trim()) enableVideoVoiceover.checked = true; updateInlineVoiceUI(); });
     btnAutoInlineScript.addEventListener("click", () => {
-      const prod = requireProductNameForScript(inlineProductName, "inlineProdReqBox", "inlineProdErr");
+      const prod = (typeof requireProductNameForScript === "function" && requireProductNameForScript(inlineProductName, "inlineProdReqBox", "inlineProdErr")) || (inlineProductName && inlineProductName.value.trim());
       if (!prod) return;
       savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = "";
       enableVideoVoiceover.checked = true;
@@ -16169,103 +16169,31 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 
 
 
-<!-- NEXORA_V112_7_PIPELINE -->
+
+
+<!-- NEXORA_V112_8_FIX -->
 <script>
 (function(){
-  function ensureHeroBtnVisible() {
-    const btnHero = document.getElementById('btnGen3Angles');
-    if (btnHero) {
-      btnHero.style.display = 'inline-flex';
-      btnHero.style.visibility = 'visible';
-      btnHero.style.opacity = '1';
-      btnHero.disabled = false;
+  function keepControlsReady() {
+    const bHero = document.getElementById('btnGen3Angles');
+    if (bHero) {
+      bHero.style.display = 'inline-flex';
+      bHero.style.visibility = 'visible';
+      bHero.style.opacity = '1';
     }
-    const btnScript = document.getElementById('btnAutoInlineScript');
-    if (btnScript) {
-      btnScript.disabled = false;
-      btnScript.style.opacity = '1';
-      btnScript.style.pointerEvents = 'auto';
-    }
-  }
-
-  // Converte URL ou dataURL para dataURL limpo e registra via setUploadedProduct oficial
-  async function urlToDataUrl(src) {
-    if (!src) return null;
-    if (src.startsWith('data:image/')) return src;
-    try {
-      const resp = await fetch(src);
-      const blob = await resp.blob();
-      return await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(blob);
-      });
-    } catch (_) {
-      return null;
+    const bNar = document.getElementById('btnAutoInlineScript');
+    if (bNar) {
+      bNar.disabled = false;
+      bNar.style.opacity = '1';
+      bNar.style.pointerEvents = 'auto';
     }
   }
-
-  async function triggerHeroPngGenerationFromUrl(rawUrl) {
-    if (!rawUrl || window.__NEXORA_HERO_RUNNING__) return;
-    window.__NEXORA_HERO_RUNNING__ = true;
-    try {
-      const dataUrl = await urlToDataUrl(rawUrl);
-      if (dataUrl && typeof window.setUploadedProduct === 'function') {
-        const mime = (dataUrl.match(/^data:([^;]+);/) || [])[1] || 'image/jpeg';
-        const b64 = dataUrl.split(',')[1] || '';
-        // Registra a referencia escolhida pela IA com skipAuto=true para nao travar nos 6 angulos antigos
-        window.setUploadedProduct(dataUrl, b64, mime, true);
-      }
-      // Dispara automaticamente a geracao da 1 Unica Imagem Hero Frontal PNG (720x1280 sem fundo)
-      setTimeout(() => {
-        const btnHero = document.getElementById('btnGen3Angles');
-        if (btnHero) {
-          btnHero.style.display = 'inline-flex';
-          btnHero.disabled = false;
-          btnHero.click();
-        }
-      }, 250);
-    } finally {
-      setTimeout(() => { window.__NEXORA_HERO_RUNNING__ = false; }, 4000);
-    }
-  }
-
-  // Intercepta o retorno da importacao TikTok para disparar a recriacao da 1 Unica Imagem Hero PNG
-  const _origFetch = window.fetch;
-  window.fetch = async function(...args) {
-    const res = await _origFetch.apply(this, args);
-    try {
-      const u = String(args[0] || '');
-      if (/import|tiktok|extract|scrape/i.test(u)) {
-        const data = await res.clone().json();
-        const chosen = data.chosenImage || data.selectedImage || data.heroImage || data.image || (Array.isArray(data.images) && data.images[0]);
-        if (chosen) {
-          setTimeout(() => triggerHeroPngGenerationFromUrl(chosen), 300);
-        }
-      }
-    } catch (_) {}
-    return res;
-  };
-
-  // Garante que o botao Gerar Narracao Persuasiva (#btnAutoInlineScript) nunca fique travado
   document.addEventListener('DOMContentLoaded', () => {
-    ensureHeroBtnVisible();
-    setInterval(ensureHeroBtnVisible, 800);
-
-    const btnScript = document.getElementById('btnAutoInlineScript');
-    if (btnScript) {
-      btnScript.addEventListener('click', function() {
-        const prodInput = document.getElementById('inlineProductName');
-        const errBox = document.getElementById('inlineProdErr');
-        if (prodInput && prodInput.value.trim().length >= 2) {
-          if (errBox) errBox.style.display = 'none';
-        }
-      }, true);
-    }
+    keepControlsReady();
+    setInterval(keepControlsReady, 800);
   });
 })();
 </script>
-<!-- /NEXORA_V112_7_PIPELINE -->
+<!-- /NEXORA_V112_8_FIX -->
 </body>
 </html>

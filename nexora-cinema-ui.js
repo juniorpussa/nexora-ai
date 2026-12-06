@@ -2285,7 +2285,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
         else { isoFailed = true; window.NX_FORCE_ISOLATE = true; }
       }
       try { injectFile("productImg", mainFile); } catch { return; }
-      if (isoFailed) { capStatus("Foto principal carregada pela IA.", "#fca5a5"); return; }
+      if (isoFailed) { capStatus("Analisando dados do anúncio e gerando 1 Única Imagem Hero Frontal PNG...", "#86efac"); }
       if (others.length) {
         others.forEach((o) => badge(items[o.idx], "📋 Print de specs", "#fde047"));
         setTimeout(() => { try { injectFiles("nxShotsInput", others.map((o) => o.file)); } catch {} }, 700);
@@ -2293,7 +2293,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
       if (!triage) autopilotFillFields(mainFile, others.map((o) => o.file));
       else { try { window.NX_GENERATE_SEO && setTimeout(() => window.NX_GENERATE_SEO(), 800); } catch {} }
       try { window.__NEXORA_APPLY_NICHE__ && window.__NEXORA_APPLY_NICHE__(); } catch {}
-      capStatus(`Piloto automático: foto nº ${best.idx + 1} escolhida, ${others.length} print(s) de especificações enviados. Gerando 3 ângulos 3D...`, "#86efac");
+      capStatus(`Piloto automático: foto nº ${best.idx + 1} escolhida, ${others.length} print(s) de especificações enviados. Gerando 1 Única Imagem Hero Frontal PNG (720x1280 sem fundo)...`, "#86efac");
       // espera o PNG/foto ficar pronto e dispara o Kit 6 Ângulos 3D (remoção de fundo + cor única + 6 ângulos)
       const t0 = Date.now();
       while (Date.now() - t0 < 30000) {
