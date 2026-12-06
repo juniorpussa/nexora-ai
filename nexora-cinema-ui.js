@@ -883,8 +883,10 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
 
       renderScenarioBackdrop(g, W, H, elapsed, cutIdx, p, theme, particles);
 
-      const ease = 1 - Math.pow(1 - p, 3);
-      const smooth = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      const M = window.NEXORA_CINEMA_MOTION;
+      const ease = M ? M.easePower3Out(p) : (1 - Math.pow(1 - p, 3));
+      const expoIn = M ? M.easeExpoOut(p) : (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p));
+      const smooth = M ? M.easePower3InOut(p) : (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
 
       // Escolhe a foto certa para o plano atual (usa ângulos reais do Kit 6 se existirem!)
       let drawImg = state.previewAngleSlots.front;
@@ -902,9 +904,9 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
       let planTag = "1/3 HERO";
 
       if (cutIdx === 0) {
-        // Plano 1: Hero Frontal Grande com aproximação firme
+        // Plano 1: Hero Frontal Grande com aproximação firme (GSAP expo.out punch-in)
         planTag = "1/3 HERO";
-        const sc = 0.94 + ease * 0.06; // enquadramento aberto: produto inteiro nítido, sem excesso de zoom
+        const sc = 0.94 + expoIn * 0.06; // enquadramento aberto: produto inteiro nítido, sem excesso de zoom
         scX = sc; scY = sc;
         oy = (0.45 - ease) * 8;
         rot = Math.sin(p * Math.PI) * 0.03;
@@ -2762,4 +2764,195 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
     hint.after(a);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addExtLink); else addExtLink();
+
+  // =========================================================================
+  // MOTOR CINEMA GSAP (GREENSOCK) PARA HTML5 CANVAS — CUSTO ZERO
+  // Curvas cinematográficas power3.out, expo.out, back.out, speed-ramps nos
+  // cortes secos, entrada de legendas na zona segura 72,5% e sync com beatPeaks
+  // =========================================================================
+  (function initNexoraGsapCinemaMotion() {
+    const clamp01 = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x);
+    const cache = {};
+    function getGsapEase(name, fallbackFn) {
+      if (cache[name] && cache[name].gsap === window.gsap) return cache[name].fn;
+      if (window.gsap && typeof window.gsap.parseEase === "function") {
+        try {
+          const parsed = window.gsap.parseEase(name);
+          if (typeof parsed === "function") {
+            cache[name] = { gsap: window.gsap, fn: (t) => parsed(clamp01(t)) };
+            return cache[name].fn;
+          }
+        } catch {}
+      }
+      return (t) => fallbackFn(clamp01(t));
+    }
+
+    const fbPower3Out = (t) => 1 - Math.pow(1 - t, 3);
+    const fbPower3In = (t) => t * t * t;
+    const fbPower3InOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const fbExpoOut = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+    const fbExpoIn = (t) => (t <= 0 ? 0 : Math.pow(2, 10 * t - 10));
+    const fbBackOut = (t) => {
+      const c1 = 1.52;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
+
+    const easePower3Out = (t) => getGsapEase("power3.out", fbPower3Out)(t);
+    const easePower3In = (t) => getGsapEase("power3.in", fbPower3In)(t);
+    const easePower3InOut = (t) => getGsapEase("power3.inOut", fbPower3InOut)(t);
+    const easeExpoOut = (t) => getGsapEase("expo.out", fbExpoOut)(t);
+    const easeExpoIn = (t) => getGsapEase("expo.in", fbExpoIn)(t);
+    const easeBackOut = (t) => getGsapEase("back.out(1.52)", fbBackOut)(t);
+
+    // Pulso rítmico sincronizado ao milissegundo com beatPeaks da trilha (veo-01..62.mp3)
+    function computeBeatPulse(clockSec, beatPeaks, isHumanSeg) {
+      if (!Array.isArray(beatPeaks) || !beatPeaks.length) return 0;
+      let minDt = 99;
+      for (let i = 0; i < beatPeaks.length; i++) {
+        const dt = clockSec - beatPeaks[i];
+        if (dt >= -0.012 && dt <= 0.24 && dt < minDt) {
+          minDt = Math.max(0, dt);
+        }
+      }
+      if (minDt > 0.24) return 0;
+      // Ataque instantâneo (0..32ms) com expo.out e decaimento elástico suave (32..240ms)
+      const env = minDt < 0.032
+        ? easeExpoOut(minDt / 0.032)
+        : (1 - easePower3Out((minDt - 0.032) / 0.208));
+      const amp = isHumanSeg ? 0.008 : 0.022;
+      return Math.max(0, env) * amp;
+    }
+
+    // Speed-ramp cinematográfico nos cortes secos (aceleração expo.in na saída + pouso expo.out na entrada)
+    function computeCutSpeedRamp({ sIdx, cEl, cRem, isLastCut, isPullBackCut, isHumanSeg, zoomOutStrength, zoomInStrength, isElegantZoomNiche }) {
+      const outWindow = isElegantZoomNiche ? 0.24 : 0.26;
+      const inWindow = isPullBackCut ? 0.56 : (isElegantZoomNiche ? 0.48 : 0.52);
+      let scaleDelta = 0;
+      let blurDelta = 0;
+
+      // Abertura hero frame 0 com pouso expo.out
+      if (sIdx === 0 && cEl < 0.36) {
+        const openCurve = 1 - easeExpoOut(cEl / 0.36);
+        scaleDelta += openCurve * (zoomInStrength * 0.42);
+      }
+
+      // Saída do corte: speed-ramp power3.in acelerado para punch-in no whoosh
+      if (!isLastCut && cRem < outWindow) {
+        const outP = clamp01(1 - cRem / outWindow);
+        const outCurve = easePower3In(outP) * 0.65 + easeExpoIn(outP) * 0.35;
+        scaleDelta += outCurve * zoomOutStrength * 1.35;
+        blurDelta = Math.max(blurDelta, outCurve);
+      }
+
+      // Entrada do corte seguinte: desaceleração expo.out cinematográfica sem estalo
+      if (sIdx > 0 && cEl < inWindow) {
+        const inP = clamp01(cEl / inWindow);
+        const inCurve = 1 - easeExpoOut(inP);
+        scaleDelta += inCurve * zoomInStrength * 1.25;
+        blurDelta = Math.max(blurDelta, (1 - easePower3Out(clamp01(cEl / 0.20))) * 0.65);
+      }
+
+      if (isHumanSeg) scaleDelta *= 0.45;
+      return { scaleDelta, blurDelta };
+    }
+
+    // Entrada de legenda GSAP na zona segura 72,5% (back.out elástico + deslocamento vertical expo.out)
+    function computeCaptionEntrance(elapsedInBlock) {
+      const el = Math.max(0, Number(elapsedInBlock) || 0);
+      const dur = 0.145;
+      if (el >= dur) return { scale: 1.0, offsetY: 0, alpha: 1.0 };
+      const t = clamp01(el / dur);
+      const back = easeBackOut(t);
+      const expo = easeExpoOut(t);
+      return {
+        scale: 0.84 + back * 0.16,
+        offsetY: (1 - expo) * 11,
+        alpha: 0.25 + expo * 0.75
+      };
+    }
+
+    // Curva cinematográfica por estilo de corte (orbit_180, punch_zoom, macro_100mm, zenith_top, hero)
+    function computeStyleTransform(cutStyle, p, camDyn, isRevKin) {
+      const lp = clamp01(p);
+      const p3Out = easePower3Out(lp);
+      const expOut = easeExpoOut(lp);
+      const p3InOut = easePower3InOut(lp);
+      const breathe = Math.sin(lp * Math.PI);
+      const slowPull = 0.65 * lp + 0.35 * p3Out;
+
+      if (cutStyle === "orbit_180") {
+        return {
+          scale: 1.02 + p3Out * 0.09,
+          panX: (p3InOut - 0.5) * 18,
+          panY: Math.max(0, (p3Out * 0.09) * 12),
+          angle: 0.012 * Math.sin(lp * Math.PI)
+        };
+      }
+      if (cutStyle === "punch_zoom") {
+        return {
+          scale: 1.01 + expOut * 0.135,
+          panX: (0.5 - p3Out) * 10,
+          panY: Math.max(0, (expOut * 0.135) * 12),
+          angle: 0
+        };
+      }
+      if (cutStyle === "macro_100mm") {
+        return {
+          scale: 1.10 + p3Out * 0.045 + breathe * 0.015,
+          panX: (p3InOut - 0.5) * 12,
+          panY: Math.max(0, (0.06 + p3Out * 0.045) * 10),
+          angle: 0
+        };
+      }
+      if (cutStyle === "zenith_top") {
+        return {
+          scale: 1.07 - p3Out * 0.055,
+          panX: 0,
+          panY: (0.5 - p3InOut) * 9,
+          angle: -0.009 * (1 - p3Out)
+        };
+      }
+      if (cutStyle === "kinetic_showcase") {
+        const sc = isRevKin ? (1.13 - slowPull * 0.12) : (1.01 + p3Out * 0.115);
+        return {
+          scale: sc,
+          panX: -(p3InOut - 0.5) * Math.round(5 * camDyn),
+          panY: Math.max(0, (sc - 1.01) * 14),
+          angle: isRevKin ? -(0.020 * (1 - slowPull * 0.45)) : -(0.015 + breathe * 0.008)
+        };
+      }
+      if (cutStyle === "hero_close") {
+        const sc = 1.13 - slowPull * 0.12;
+        return {
+          scale: sc,
+          panX: (1 - slowPull) * Math.round(4 * camDyn),
+          panY: Math.max(0, (sc - 1.01) * 14),
+          angle: 0.018 * (1 - slowPull * 0.55)
+        };
+      }
+      const sc = 1.01 + expOut * 0.115;
+      return {
+        scale: sc,
+        panX: (p3InOut - 0.5) * Math.round(4 * camDyn),
+        panY: Math.max(0, (sc - 1.01) * 14),
+        angle: 0.015 + breathe * 0.008
+      };
+    }
+
+    window.NEXORA_CINEMA_MOTION = {
+      version: "gsap-cinema-1.0",
+      isGsapLoaded: () => Boolean(window.gsap && typeof window.gsap.parseEase === "function"),
+      easePower3Out,
+      easePower3In,
+      easePower3InOut,
+      easeExpoOut,
+      easeExpoIn,
+      easeBackOut,
+      computeBeatPulse,
+      computeCutSpeedRamp,
+      computeCaptionEntrance,
+      computeStyleTransform
+    };
+  })();
 })();

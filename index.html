@@ -948,6 +948,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
   } catch (e) {} })();
 </script>
 <link rel="stylesheet" href="./nexora-theme.css?v=115" />
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.4/build/mp4-muxer.min.js" defer></script>
 <style>
 [data-angles-grid], #angles3dSection { display: none !important; }
@@ -2415,7 +2416,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         const diff = Number((totalSec - durs.reduce((a, b) => a + b, 0)).toFixed(2));
         durs[durs.length - 1] = Number((durs[durs.length - 1] + diff).toFixed(2));
       }
-      // Sincroniza limites de corte com os picos de batida reais da trilha (preserva duracao total exata)
+      // Sincroniza limites de corte ao milissegundo com os picos de batida (beatPeaks) da trilha (preserva duracao total exata)
       if (Array.isArray(beatPeaks) && beatPeaks.length >= 3 && count >= 2) {
         let accT = 0;
         const snapped = [];
@@ -2430,11 +2431,11 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               bestBeat = b;
             }
           }
-          const segD = Number(Math.max(0.95, bestBeat - accT).toFixed(2));
+          const segD = Number(Math.max(0.95, bestBeat - accT).toFixed(3));
           snapped.push(segD);
-          accT = Number((accT + segD).toFixed(2));
+          accT = Number((accT + segD).toFixed(3));
         }
-        snapped.push(Number(Math.max(0.9, totalSec - accT).toFixed(2)));
+        snapped.push(Number(Math.max(0.9, totalSec - accT).toFixed(3)));
         return snapped;
       }
       return durs;
@@ -3594,6 +3595,9 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
     function buildNegative(allowPeople, isBox = false, allowLightBg = false, allowCyan = false, allowSmoke = false) {
       const parts = [
+        "split-screen", "multi-panel collage", "picture-in-picture", "divided frame", "grid layout", "side-by-side panels",
+        "balanced upright on thin handle tips", "standing on a single point",
+        "opening handles", "closing handles", "moving hinges", "bending parts",
         "static camera", "frozen frame", "slideshow", "still image", "no motion", "paused background",
         "camera rig", "crane arm", "robotic arm", "studio equipment", "lighting stand", "softbox", "overhead light bar", "lamp fixture", "tripod", "table legs", "studio ceiling",
         "movie theater seats", "auditorium", "plastic CGI", "3D render look",
@@ -3611,7 +3615,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       if (isBox) parts.push("closing lid", "closed box");
       if (allowPeople) parts.push("deformed hands", "extra fingers");
       else parts.push("people", "hands", "fingers");
-      return parts.join(", ").slice(0, 520);
+      return parts.join(", ").slice(0, 720);
     }
 
     function getProductSpec() {
@@ -3718,12 +3722,13 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
           ? `Consistent bright natural lighting (${m.lighting}) with airy luminous depth behind.`
           : `${dna.light.text}.`;
       const prompt = [
+        "SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO multi-panel collage, NO picture-in-picture.",
         leadMotion,
-        `Wide vigorous fluid front-lateral 3D orbital rotation sweeping smoothly from left three-quarter across the commanding straight front view to right three-quarter and continuous lively kinetic motion across both product and environment from the very first frame to the final frame. High-budget 9:16 flagship commercial cinema ${m.genre} commercial film, ultra-realistic physical optics, silent video.${smokeGuard}`,
+        `Active cinematic camera movement around the motionless product: smooth 180-degree orbital camera arc, dynamic dolly zoom-in, low-angle heroic sweep and 100mm macro detail pass with rapid clean hard cuts. Product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point; 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending. High-budget 9:16 flagship commercial cinema ${m.genre} commercial film, ultra-realistic physical optics, silent video.${smokeGuard}`,
         productAnchor,
         `Lighting: ${lightClause}`
       ].join(" ");
-      return clampPrompt(prompt, 1150);
+      return clampPrompt(prompt, 1300);
     }
 
     function buildStandaloneImagePrompt(m, dna) {
@@ -4686,9 +4691,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     function scheduleSubtleWhoosh(audioCtx, dest, noiseBuf, cutTime, variant = 0, gainScale = 1.0) {
       // Whoosh cinematográfico global v34 bem audível em todos os cortes (camada de ar nítida + corpo grave limpo sem encobrir a voz)
       const profiles = [
-        { fStart: 240, fPeak: 3800, fEnd: 300, q: 1.10, durBefore: 0.16, durAfter: 0.16, gAir: 0.86, gBody: 0.62 },
-        { fStart: 180, fPeak: 2900, fEnd: 240, q: 1.20, durBefore: 0.18, durAfter: 0.16, gAir: 0.82, gBody: 0.66 },
-        { fStart: 300, fPeak: 4400, fEnd: 360, q: 1.05, durBefore: 0.15, durAfter: 0.15, gAir: 0.90, gBody: 0.58 }
+        { fStart: 220, fPeak: 4100, fEnd: 280, q: 1.15, durBefore: 0.16, durAfter: 0.17, gAir: 0.94, gBody: 0.70 },
+        { fStart: 170, fPeak: 3200, fEnd: 230, q: 1.22, durBefore: 0.18, durAfter: 0.17, gAir: 0.90, gBody: 0.74 },
+        { fStart: 280, fPeak: 4600, fEnd: 340, q: 1.08, durBefore: 0.15, durAfter: 0.16, gAir: 0.98, gBody: 0.66 }
       ];
       const p = profiles[variant % profiles.length];
       const start = Math.max(audioCtx.currentTime, cutTime - p.durBefore);
@@ -5032,11 +5037,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const maxWidth = cw * 0.68;
 
       const elapsedInBlock = Math.max(0, curTime - activeBlock.start);
-      const popScale = elapsedInBlock < 0.075
-        ? 0.92 + easeOutCubic(elapsedInBlock / 0.075) * 0.10
-        : elapsedInBlock < 0.12
-          ? 1.02 - ((elapsedInBlock - 0.075) / 0.045) * 0.02
-          : 1.0;
+      const gsapCap = (window.NEXORA_CINEMA_MOTION && typeof window.NEXORA_CINEMA_MOTION.computeCaptionEntrance === "function")
+        ? window.NEXORA_CINEMA_MOTION.computeCaptionEntrance(elapsedInBlock)
+        : null;
+      const popScale = gsapCap
+        ? gsapCap.scale
+        : (elapsedInBlock < 0.075
+          ? 0.92 + easeOutCubic(elapsedInBlock / 0.075) * 0.10
+          : elapsedInBlock < 0.12
+            ? 1.02 - ((elapsedInBlock - 0.075) / 0.045) * 0.02
+            : 1.0);
+      const popOffsetY = gsapCap ? gsapCap.offsetY : 0;
+      const popAlpha = gsapCap ? gsapCap.alpha : 1.0;
 
       const isUpper = style !== "tiktok_native";
       const displayWords = activeBlock.words
@@ -5087,7 +5099,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         fontSize -= 1;
       }
 
-      c2d.translate(cw / 2, centerY);
+      if (popAlpha < 0.999) c2d.globalAlpha = popAlpha;
+      c2d.translate(cw / 2, centerY + popOffsetY);
       c2d.scale(popScale, popScale);
 
       const startX = -totalW / 2;
@@ -5572,9 +5585,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const mg = offCtx.createGain();
 
         const openVol = voiceMixedOk ? 0.72 : 0.94;
-        const duckVol = 0.25;
-        mg.gain.setValueAtTime(0.28, startAt);
-        mg.gain.linearRampToValueAtTime(openVol, startAt + 0.03);
+        const duckVol = 0.40;
+        mg.gain.setValueAtTime(0.46, startAt);
+        mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
         const fadeAt = Math.max(0.8, totalSec - 0.28);
         if (voiceMixedOk && Array.isArray(voiceEnvelope) && voiceEnvelope.length > 0) {
@@ -5585,17 +5598,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const isSpeaking = voiceEnvelope[i] > 0.032;
             const targetV = isSpeaking ? duckVol : openVol;
             if (Math.abs(targetV - prevTarget) > 0.02) {
-              mg.gain.setTargetAtTime(targetV, tEvt, isSpeaking ? 0.02 : 0.085);
+              mg.gain.setTargetAtTime(targetV, tEvt, isSpeaking ? 0.022 : 0.075);
               prevTarget = targetV;
             }
           }
           const endSpeechT = startAt + voiceEnvelope.length * voiceEnvStepSec;
           if (endSpeechT < fadeAt - 0.06) {
-            mg.gain.setTargetAtTime(Math.min(0.76, openVol + 0.08), endSpeechT, 0.05);
+            mg.gain.setTargetAtTime(Math.min(0.78, openVol + 0.06), endSpeechT, 0.045);
           }
         }
 
-        mg.gain.setValueAtTime(voiceMixedOk ? 0.56 : openVol, fadeAt);
+        mg.gain.setValueAtTime(voiceMixedOk ? 0.64 : openVol, fadeAt);
         mg.gain.linearRampToValueAtTime(0.005, totalSec);
         sSrc.connect(mg);
         mg.connect(comp);
@@ -5857,13 +5870,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       }
 
-      // Extrai batidas reais da trilha (ou do catalogo analisado) para sincronizar cortes secos
+      // Extrai picos de batida reais da trilha (resolução 10ms) para sincronia milimétrica GSAP + cortes secos
       let beatPeaks = [];
       if (soundtrackDecoded) {
         try {
           const ch = soundtrackDecoded.getChannelData(0);
           const sr = soundtrackDecoded.sampleRate;
-          const step = Math.max(1, Math.floor(sr * 0.02));
+          const step = Math.max(1, Math.floor(sr * 0.01));
           const maxSamples = Math.min(ch.length, Math.floor((totalSec + 0.5) * sr));
           const env = [];
           let sumE = 0;
@@ -5878,8 +5891,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const avg = sumE / Math.max(1, env.length);
           for (let k = 2; k < env.length - 2; k++) {
             if (env[k] > avg * 1.24 && env[k] >= env[k - 1] && env[k] >= env[k + 1]) {
-              const bt = Number((k * 0.02).toFixed(2));
-              if (!beatPeaks.length || bt - beatPeaks[beatPeaks.length - 1] >= 0.36) beatPeaks.push(bt);
+              const bt = Number((k * 0.01).toFixed(3));
+              if (!beatPeaks.length || bt - beatPeaks[beatPeaks.length - 1] >= 0.34) beatPeaks.push(bt);
             }
           }
         } catch {}
@@ -5966,9 +5979,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "high";
 
-        const smoothCurve = easeInOutQuad(p);
-        const fastIn = easeOutCubic(p);
-        const rushIn = easeOutQuart(p);
+        const gsapMotion = window.NEXORA_CINEMA_MOTION || null;
+        const smoothCurve = gsapMotion ? gsapMotion.easePower3InOut(p) : easeInOutQuad(p);
+        const fastIn = gsapMotion ? gsapMotion.easePower3Out(p) : easeOutCubic(p);
+        const rushIn = gsapMotion ? gsapMotion.easeExpoOut(p) : easeOutQuart(p);
         const dir = (sIdx % 2 === 0 ? 1 : -1) * dna.flipDir;
         const optBoost = (seg.isImg || activeDrawable === item.fallbackImg) ? 1.08 : 1.0;
         const isLastCut = sIdx === segments.length - 1;
@@ -5990,11 +6004,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         );
 
         if (!is4KLiveCut) {
-          // VÍDEO IA REAL (100% GPU):
-          // - Inclinação oposta travada (+direita no Hero / -esquerda no Cinético 2) SEM cancelamento por flipDir
-          // - Zoom intenso de aproximação nos cortes de avanço (com trava panY protegendo topo/conta-gotas)
-          // - Afastamento bem lento e contínuo ao longo de todo o movimento nos cortes de recuo (zero estalo seco!)
-          // - Zoom suave focado no rosto na Cena Humana 2 (DEPOIS no perfil contrário)
+          // VÍDEO IA REAL (100% GPU + CURVAS GSAP power3.out / expo.out):
           const camDyn = isElegantZoomNiche ? 1.32 : (isPerfumeZoomNiche ? 1.38 : 1.46);
           const isPersonCut = isPersonCutStyle(seg.cutStyle);
           const breatheWave = Math.sin(linearP * Math.PI);
@@ -6019,47 +6029,51 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               panY = (0.5 - linearP) * 8;
               angle = 0;
             }
+          } else if (gsapMotion && typeof gsapMotion.computeStyleTransform === "function") {
+            const styleKey = (seg.cutStyle === "hero_close" || isLastCut) ? "hero_close" : (seg.cutStyle || "hero_open");
+            const tf = gsapMotion.computeStyleTransform(styleKey, linearP, camDyn, Boolean(seg.reversedHero));
+            scale = tf.scale;
+            panX = tf.panX;
+            panY = tf.panY;
+            angle = tf.angle;
           } else if (seg.cutStyle === "orbit_180") {
-            scale = 1.02 + smoothCurve * 0.08;
-            panX = (linearP - 0.5) * 14;
-            panY = Math.max(0, (scale - 1.02) * 10);
-            angle = 0.010 * Math.sin(linearP * Math.PI);
+            scale = 1.02 + fastIn * 0.09;
+            panX = (smoothCurve - 0.5) * 18;
+            panY = Math.max(0, (scale - 1.02) * 12);
+            angle = 0.012 * Math.sin(linearP * Math.PI);
           } else if (seg.cutStyle === "punch_zoom") {
-            scale = 1.01 + Math.pow(smoothCurve, 0.72) * 0.12;
-            panX = (0.5 - linearP) * 8;
+            scale = 1.01 + rushIn * 0.135;
+            panX = (0.5 - fastIn) * 10;
             panY = Math.max(0, (scale - 1.01) * 12);
             angle = 0;
           } else if (seg.cutStyle === "macro_100mm") {
-            scale = 1.11 + breatheWave * 0.04;
-            panX = (linearP - 0.5) * 10;
+            scale = 1.10 + fastIn * 0.045 + breatheWave * 0.015;
+            panX = (smoothCurve - 0.5) * 12;
             panY = Math.max(0, (scale - 1.04) * 10);
             angle = 0;
           } else if (seg.cutStyle === "zenith_top") {
-            scale = 1.06 - ultraSlowPull * 0.05;
+            scale = 1.07 - fastIn * 0.055;
             panX = 0;
-            panY = (0.5 - linearP) * 8;
-            angle = -0.008 * (1 - linearP);
+            panY = (0.5 - smoothCurve) * 9;
+            angle = -0.009 * (1 - fastIn);
           } else if (seg.cutStyle === "kinetic_showcase") {
             const isRevKin = Boolean(seg.reversedHero);
-            // Clipe 3 (perfil oposto esquerda — Global v40): zoom dinâmico calibrado (1.01x -> 1.12x / recuo 1.13x -> 1.01x) mantendo 100% tampa e rótulo intactos!
             scale = isRevKin
               ? (1.13 - ultraSlowPull * 0.12)
-              : (1.01 + smoothCurve * 0.11);
-            panX = -(linearP - 0.5) * Math.round(4 * camDyn);
+              : (1.01 + fastIn * 0.115);
+            panX = -(smoothCurve - 0.5) * Math.round(5 * camDyn);
             panY = Math.max(0, (scale - 1.01) * 14);
             angle = isRevKin
               ? -(0.020 * (1 - ultraSlowPull * 0.45))
               : -(0.015 + breatheWave * 0.008);
           } else if (seg.cutStyle === "hero_close" || isLastCut) {
-            // Fechamento cinematográfico (Global v40): abre próximo nos detalhes reais e afasta suavemente (1.13x -> 1.01x) sem cortar tampa nem laterais!
             scale = 1.13 - ultraSlowPull * 0.12;
             panX = (1 - ultraSlowPull) * Math.round(4 * camDyn);
             panY = Math.max(0, (scale - 1.01) * 14);
             angle = 0.018 * (1 - ultraSlowPull * 0.55);
           } else {
-            // Abertura / Hero (Global v40): zoom dinâmico fluido (1.01x -> 1.12x) revelando detalhes reais com tampa e laterais 100% protegidas!
-            scale = 1.01 + smoothCurve * 0.11;
-            panX = (linearP - 0.5) * Math.round(4 * camDyn);
+            scale = 1.01 + rushIn * 0.115;
+            panX = (smoothCurve - 0.5) * Math.round(4 * camDyn);
             panY = Math.max(0, (scale - 1.01) * 14);
             angle = 0.015 + breatheWave * 0.008;
           }
@@ -6106,41 +6120,46 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         const isHumanSegNow = isPersonCutStyle(seg.cutStyle);
 
-        // ZOOMS CINEMATOGRÁFICOS NOS CORTES — APROXIMAÇÃO INTENSA NA SAÍDA + AFASTAMENTO LENTO E CONTÍNUO NA ENTRADA (SEM ESTALO SECO!)
-        // Sincronizados com o Whoosh • Zero flash branco • Legendas 100% estáveis na zona segura!
+        // SPEED-RAMPS GSAP NOS CORTES SECOS + PULSO MILIMÉTRICO NOS PICOS DE BATIDA (beatPeaks)
+        // Sincronizados com o Whoosh • Zero flash branco • Legendas 100% estáveis na zona segura 72,5%!
         if (fxOn && segments.length > 1) {
           const humanZoomDamp = isHumanSegNow ? 0.38 : 1.0;
           const humanBlurDamp = isHumanSegNow ? 0.32 : 1.0;
           const zoomOutStrength = baseCutZoomOut * humanZoomDamp;
           const zoomInStrength = (isPullBackCut ? baseCutZoomIn * 0.28 : baseCutZoomIn * 0.72) * humanZoomDamp;
           const blurPeak = baseCutBlur * humanBlurDamp;
-          const outWindow = isElegantZoomNiche ? 0.28 : 0.30;
-          const inWindow = isPullBackCut ? 0.86 : (isElegantZoomNiche ? 0.72 : 0.76);
 
-          // Abertura fluida no frame 0 (sem estalo)
-          if (sIdx === 0 && cEl < 0.42) {
-            const openP = Math.min(1, Math.max(0, cEl / 0.42));
-            const openCurve = 1 - easeInOutQuad(openP);
-            scale += openCurve * (zoomInStrength * 0.35);
-            zoomBlurIntensity = Math.max(zoomBlurIntensity, openCurve * blurPeak * 0.28);
+          if (gsapMotion && typeof gsapMotion.computeCutSpeedRamp === "function") {
+            const ramp = gsapMotion.computeCutSpeedRamp({
+              sIdx, cEl, cRem, isLastCut, isPullBackCut,
+              isHumanSeg: isHumanSegNow,
+              zoomOutStrength, zoomInStrength, isElegantZoomNiche
+            });
+            scale += ramp.scaleDelta;
+            zoomBlurIntensity = Math.max(zoomBlurIntensity, ramp.blurDelta * blurPeak);
+          } else {
+            const outWindow = isElegantZoomNiche ? 0.28 : 0.30;
+            const inWindow = isPullBackCut ? 0.86 : (isElegantZoomNiche ? 0.72 : 0.76);
+            if (sIdx === 0 && cEl < 0.42) {
+              const openP = Math.min(1, Math.max(0, cEl / 0.42));
+              const openCurve = 1 - easeInOutQuad(openP);
+              scale += openCurve * (zoomInStrength * 0.35);
+            }
+            if (!isLastCut && cRem < outWindow) {
+              const outP = Math.min(1, Math.max(0, 1 - cRem / outWindow));
+              scale += Math.pow(outP, 2.0) * zoomOutStrength;
+            }
+            if (sIdx > 0 && cEl < inWindow) {
+              const inP = Math.min(1, Math.max(0, cEl / inWindow));
+              scale += (1 - easeInOutQuad(inP)) * zoomInStrength;
+            }
           }
 
-          // Saída do corte: aproximação intensa acelerada (push-in profundo antes do corte)
-          if (!isLastCut && cRem < outWindow) {
-            const outP = Math.min(1, Math.max(0, 1 - cRem / outWindow));
-            const outCurve = Math.pow(outP, 2.0);
-            scale += outCurve * zoomOutStrength;
-            zoomBlurIntensity = Math.max(zoomBlurIntensity, outCurve * blurPeak);
+          // Micro punch-in sincronizado ao milissegundo com beatPeaks das trilhas locais
+          if (gsapMotion && typeof gsapMotion.computeBeatPulse === "function" && beatPeaks.length) {
+            scale += gsapMotion.computeBeatPulse(clockSec, beatPeaks, isHumanSegNow);
           }
 
-          // Entrada do corte seguinte: afastamento bem lento e contínuo ao longo do movimento (zero estalo seco!)
-          if (sIdx > 0 && cEl < inWindow) {
-            const inP = Math.min(1, Math.max(0, cEl / inWindow));
-            const inCurve = 1 - easeInOutQuad(inP);
-            scale += inCurve * zoomInStrength;
-            const blurFade = Math.max(0, 1 - (cEl / 0.26));
-            zoomBlurIntensity = Math.max(zoomBlurIntensity, blurFade * blurPeak * 0.65);
-          }
           if (!isHumanSegNow && scale > 1.05) {
             panY = Math.max(panY, (scale - 1.05) * 28);
           }
@@ -6541,10 +6560,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           sSrc.buffer = soundtrackDecoded;
           sSrc.loop = true;
           const mg = audioCtx.createGain();
-          const openVol = voiceMixedOk ? 0.62 : 0.86;
-          const duckVol = 0.24;
-          mg.gain.setValueAtTime(0.22, startAt);
-          mg.gain.linearRampToValueAtTime(openVol, startAt + 0.04);
+          const openVol = voiceMixedOk ? 0.72 : 0.94;
+          const duckVol = 0.40;
+          mg.gain.setValueAtTime(0.46, startAt);
+          mg.gain.linearRampToValueAtTime(openVol, startAt + 0.03);
           const fadeAt = startAt + Math.max(0.8, totalSec - 0.28);
           if (voiceMixedOk && Array.isArray(voiceEnvelope) && voiceEnvelope.length > 0) {
             let prevTarget = openVol;
@@ -6554,12 +6573,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const isSpeaking = voiceEnvelope[i] > 0.032;
               const targetV = isSpeaking ? duckVol : openVol;
               if (Math.abs(targetV - prevTarget) > 0.02) {
-                mg.gain.setTargetAtTime(targetV, tEvt, isSpeaking ? 0.02 : 0.085);
+                mg.gain.setTargetAtTime(targetV, tEvt, isSpeaking ? 0.022 : 0.075);
                 prevTarget = targetV;
               }
             }
           }
-          mg.gain.setValueAtTime(voiceMixedOk ? 0.56 : openVol, fadeAt);
+          mg.gain.setValueAtTime(voiceMixedOk ? 0.64 : openVol, fadeAt);
           mg.gain.linearRampToValueAtTime(0.01, startAt + totalSec + 0.10);
           sSrc.connect(mg); mg.connect(comp);
           sSrc.start(startAt, dropOffset);
@@ -9716,26 +9735,26 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
           const bass = off.createBiquadFilter();
           bass.type = "lowshelf";
-          bass.frequency.value = 72;
-          bass.gain.value = 5.2;
+          bass.frequency.value = 76;
+          bass.gain.value = 6.0;
 
           const pocket = off.createBiquadFilter();
           pocket.type = "peaking";
-          pocket.frequency.value = 2800;
-          pocket.Q.value = 0.95;
-          pocket.gain.value = hasVoice ? -5.5 : -0.8;
+          pocket.frequency.value = 2750;
+          pocket.Q.value = 1.05;
+          pocket.gain.value = hasVoice ? -4.2 : -0.6;
 
           const sheen = off.createBiquadFilter();
           sheen.type = "highshelf";
           sheen.frequency.value = 10500;
-          sheen.gain.value = 1.8;
+          sheen.gain.value = 2.2;
 
           const comp = off.createDynamicsCompressor();
-          comp.threshold.value = -13;
-          comp.knee.value = 8;
-          comp.ratio.value = 4.5;
+          comp.threshold.value = -14;
+          comp.knee.value = 7;
+          comp.ratio.value = 4.2;
           comp.attack.value = 0.004;
-          comp.release.value = 0.10;
+          comp.release.value = 0.085;
 
           src.connect(bass);
           bass.connect(pocket);
@@ -16036,7 +16055,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=117"></script>
-  <script src="./nexora-cinema-ui.js?v=117"></script>
+  <script src="./nexora-cinema-ui.js?v=118"></script>
 
 <script>
 (function(){
