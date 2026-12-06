@@ -2304,10 +2304,14 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
           fr.onerror = () => res(null);
           fr.readAsDataURL(mainFile);
         });
-        if (dUrl && typeof window.setUploadedProduct === "function") {
+        if (dUrl) {
+    const th = document.getElementById("thumbPreview");
+    if (th) { th.src = dUrl; th.style.display = "block"; th.style.maxHeight = "210px"; th.style.margin = "0 auto"; }
+    if (typeof window.setUploadedProduct === "function") {
           const b64 = String(dUrl).split(",")[1] || "";
           window.setUploadedProduct(dUrl, b64, mainFile.type || "image/jpeg", true);
-        }
+    }
+  }
       } catch {}
       await new Promise((r) => setTimeout(r, 250));
       const g3 = $("btnGen3Angles");

@@ -941,7 +941,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     }
   </style>
   <script>
-  // V107: auto-limpeza de Service Workers e caches antigos a cada carregamento (não toca em login/localStorage)
+  // V113.0: auto-limpeza de Service Workers e caches antigos a cada carregamento (não toca em login/localStorage)
   (function () { try {
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
     if (window.caches && caches.keys) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
@@ -1451,7 +1451,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }
           </style>
           
-<!-- NEXORA V112.9: Card 6 Angulos removido -->
+<!-- NEXORA V113.0: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
@@ -3079,7 +3079,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       return pools[activePlat] || pools.tiktok;
     }
 
-    function buildAidaScript(prodName, sec) {
+    window.buildAidaScript = buildAidaScript; function buildAidaScript(prodName, sec) {
       let cleanProd = String(prodName || "").replace(/\s+/g, " ").replace(/[,;:.\-–—]+$/g, "").trim();
       const _stopEnd = /(?:^|\s)(?:de|da|do|das|dos|em|na|no|com|e|ou|para|a|o|as|os|al|el|del|la|le|los|las|van|von|di|du|des|of|the|and)$/i;
       for (let _g = 0; _g < 4 && _stopEnd.test(cleanProd); _g++) cleanProd = cleanProd.replace(_stopEnd, "").trim();
@@ -3794,7 +3794,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
     let uploadedDataUrl = "";
     let uploadedIsTransparent = false;
-    function setUploadedProduct(dataUrl, base64, mime, isTransparent = false, hasWhiteBg = false) {
+    window.setUploadedProduct = setUploadedProduct; function setUploadedProduct(dataUrl, base64, mime, isTransparent = false, hasWhiteBg = false) {
       thumbPreview.src = dataUrl;
       thumbPreview.style.display = "block";
       thumbPreview.classList.toggle("checker-bg", isTransparent);
