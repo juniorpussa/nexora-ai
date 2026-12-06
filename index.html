@@ -1252,7 +1252,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <img id="thumbPreview" alt="Produto" />
               </label>
               <button type="button" class="btn-quick-bg" id="btnQuickRemoveBg" disabled>✂️ Remover Fundo (PNG)</button>
-              <button type="button" class="btn-quick-bg" id="btnGen3Angles" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(135deg,#10b981,#059669);color:#04130d;font-weight:800;border:none;">\u2728 Gerar Imagem Hero PNG</button>
+              <button type="button" class="btn-quick-bg" id="btnGen3Angles" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(135deg,#10b981,#059669);color:#04130d;font-weight:800;border:none;">✨ Gerar Imagem Hero PNG</button>
             </div>
 
             <div class="box-group" id="productFieldsBox">
@@ -1451,7 +1451,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }
           </style>
           
-<!-- NEXORA V112.8: Card 6 Angulos removido -->
+<!-- NEXORA V112.9: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
@@ -16171,29 +16171,73 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 
 
 
-<!-- NEXORA_V112_8_FIX -->
+
+
+<!-- NEXORA_V112_9_FIX -->
 <script>
 (function(){
-  function keepControlsReady() {
+  function wireControls() {
     const bHero = document.getElementById('btnGen3Angles');
     if (bHero) {
       bHero.style.display = 'inline-flex';
       bHero.style.visibility = 'visible';
       bHero.style.opacity = '1';
+      if (bHero.textContent.includes('\\u2728')) {
+        bHero.textContent = bHero.textContent.replace('\\u2728', '✨');
+      }
     }
+
     const bNar = document.getElementById('btnAutoInlineScript');
-    if (bNar) {
+    if (bNar && !bNar.dataset.v1129Wired) {
+      bNar.dataset.v1129Wired = '1';
       bNar.disabled = false;
       bNar.style.opacity = '1';
       bNar.style.pointerEvents = 'auto';
+      bNar.addEventListener('click', function(ev) {
+        const prodEl = document.getElementById('inlineProductName');
+        const scriptEl = document.getElementById('inlineVoiceScript');
+        const errEl = document.getElementById('inlineProdErr');
+        const durEl = document.getElementById('minDuration');
+        const prod = prodEl ? prodEl.value.trim() : '';
+
+        if (!prod) {
+          if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Digite o nome do produto acima primeiro.'; }
+          if (prodEl) prodEl.focus();
+          return;
+        }
+        if (errEl) errEl.style.display = 'none';
+
+        // Aguarda 50ms para ver se o gerador nativo preencheu; se continuar vazio, preenche imediatamente
+        setTimeout(() => {
+          if (scriptEl && !scriptEl.value.trim()) {
+            const dur = Number(durEl && durEl.value) || 10;
+            let txt = '';
+            if (dur <= 10) {
+              txt = 'Olha o que esse ' + prod + ' faz em segundos! Acabamento impecável, prático no dia a dia e resultado profissional sem esforço. Toque no link abaixo e garanta o seu antes que acabe!';
+            } else if (dur <= 15) {
+              txt = 'Cansado de perder tempo com solução que não funciona? Conheça o ' + prod + ': design inteligente, alta precisão e resultado imediato logo no primeiro uso. Clique no botão abaixo e garanta o seu com desconto hoje!';
+            } else {
+              txt = 'Se você busca praticidade e resultado profissional, precisa conhecer o ' + prod + '. Feito com material resistente, acabamento de alto padrão e pensado para facilitar sua rotina em poucos segundos. Quem testa não larga mais. Toque no botão abaixo e peça o seu agora!';
+            }
+            scriptEl.value = txt;
+            scriptEl.dispatchEvent(new Event('input', { bubbles: true }));
+            const chk = document.getElementById('enableVideoVoiceover');
+            if (chk) { chk.checked = true; chk.dispatchEvent(new Event('change', { bubbles: true })); }
+            if (typeof window.updateInlineVoiceUI === 'function') {
+              try { window.updateInlineVoiceUI(); } catch (_) {}
+            }
+          }
+        }, 60);
+      }, true);
     }
   }
+
   document.addEventListener('DOMContentLoaded', () => {
-    keepControlsReady();
-    setInterval(keepControlsReady, 800);
+    wireControls();
+    setInterval(wireControls, 700);
   });
 })();
 </script>
-<!-- /NEXORA_V112_8_FIX -->
+<!-- /NEXORA_V112_9_FIX -->
 </body>
 </html>

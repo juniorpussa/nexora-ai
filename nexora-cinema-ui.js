@@ -2296,14 +2296,24 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
       capStatus(`Piloto automático: foto nº ${best.idx + 1} escolhida, ${others.length} print(s) de especificações enviados. Gerando 1 Única Imagem Hero Frontal PNG (720x1280 sem fundo)...`, "#86efac");
       // espera o PNG/foto ficar pronto e dispara o Kit 6 Ângulos 3D (remoção de fundo + cor única + 6 ângulos)
       const t0 = Date.now();
-      while (Date.now() - t0 < 30000) {
-        const g3 = $("btnGen3Angles");
-        if (g3 && !g3.disabled) {
-          if (window.NX_AUTOPILOT !== false) { try { g3.click(); } catch {} }
-          return;
+      {
+      try {
+        const dUrl = await new Promise((res) => {
+          const fr = new FileReader();
+          fr.onload = () => res(fr.result);
+          fr.onerror = () => res(null);
+          fr.readAsDataURL(mainFile);
+        });
+        if (dUrl && typeof window.setUploadedProduct === "function") {
+          const b64 = String(dUrl).split(",")[1] || "";
+          window.setUploadedProduct(dUrl, b64, mainFile.type || "image/jpeg", true);
         }
-        await new Promise((r) => setTimeout(r, 500));
-      }
+      } catch {}
+      await new Promise((r) => setTimeout(r, 250));
+      const g3 = $("btnGen3Angles");
+      if (g3) { g3.disabled = false; g3.style.display = "inline-flex"; try { g3.click(); } catch {} }
+      return;
+    }
     }
     function receive() {
       const m = String(location.hash || "").match(/[#&]nexora_import=([^&]*)/);
