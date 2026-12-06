@@ -1461,6 +1461,17 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const precisionGuard = (d && d.precision) || perfilDinamico.precisao ? ` ${CLAUSULA_PRECISAO}.` : "";
 
   // 2) Arquitetura limpa de 6 blocos com timeline objetiva de 4 cortes secos (1.5s-2.0s cada — 100% integral sem truncamento!)
+  const dirScenes = Array.isArray(d && d.scenes) ? d.scenes.filter((s) => s && s.visual_prompt) : [];
+  const sceneOffset = (idxSafe * 4) % Math.max(1, dirScenes.length || 1);
+  const timelineBlock = dirScenes.length >= 4
+    ? `TIMELINE: ${[0, 1, 2, 3].map((k) => {
+        const sc = dirScenes[(sceneOffset + k) % dirScenes.length];
+        const t0 = (k * 2.0).toFixed(1);
+        const t1 = ((k + 1) * 2.0).toFixed(1);
+        return `Cut ${k + 1} (${t0}-${t1}s) ${cleanInlineText(sc.visual_prompt, 150)}`;
+      }).join("; ")}.${precisionGuard}`
+    : `TIMELINE: Cut 1 (0.0-2.0s) medium hero shot matching this PNG angle on ${restingSupport} with snappy punch zoom; Cut 2 (2.0-4.0s) clean straight cut with razor-sharp macro whip zoom on real details (${realDetails || "texture, contours, finish"}); Cut 3 (4.0-6.0s) clean straight cut with a ${nicheHand} (five natural fingers) showing ${perfilDinamico.usoReal} without deforming the item; Cut 4 (6.0-8.0s) clean straight cut to low-angle hero push-in revealing the full product firmly resting on ${restingSupport}.${precisionGuard}`;
+
   const rawSixBlocks = [
     // Block 1: Formato nativo vertical, ritmo, áudio base e foco nítido
     `Vertical portrait commercial video for ${audience}: fast clean straight cuts every 1.5-2.0s, crisp punch zooms and whip zooms, razor-sharp focus, NO excessive motion blur, crisp visual effects and punchy sound effects over an upbeat energetic commercial soundtrack.`,
@@ -1468,8 +1479,8 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     `LAW ZERO FIDELITY (${angleLock}): Keep 100% visual fidelity to the exact same ${identityAnchor} from this PNG; identical shape, colors, materials, and details; ZERO invented parts, buttons, scales, or accessories; ZERO product swaps or distortion; clean blank hub free of embossed micro-lettering.`,
     // Block 3: Física Real & Estabilidade (Zero Física Fantasma)
     `REAL PHYSICS: ZERO ghost physics (NEVER tips, falls, slides on its own, shakes, or floats); ${restingPosture} in ${sceneSet}, lit by ${lighting}, zero colored edge glow.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
-    // Block 4: Timeline de 4 Cortes Secos (1.5s–2.0s por cena — sem forçar 2 ângulos conflitantes)
-    `TIMELINE: Cut 1 (0.0-2.0s) medium hero shot matching this PNG angle on ${restingSupport} with snappy punch zoom; Cut 2 (2.0-4.0s) clean straight cut with razor-sharp macro whip zoom on real details (${realDetails || "texture, contours, finish"}); Cut 3 (4.0-6.0s) clean straight cut with a ${nicheHand} (five natural fingers) showing ${perfilDinamico.usoReal} without deforming the item; Cut 4 (6.0-8.0s) clean straight cut to low-angle hero push-in revealing the full product firmly resting on ${restingSupport}.${precisionGuard}`,
+    // Block 4: Timeline de 4 Cortes Secos (1.5s–2.0s por cena — do Diretor IA ou determinística, sem forçar 2 ângulos conflitantes)
+    timelineBlock,
     // Block 5: Correções de auditoria (se houver)
     fixText,
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ");
@@ -1500,47 +1511,132 @@ function cleanKitText(v, max) {
   return cutAtBoundary(t.replace(/\s{2,}/g, " "), max);
 }
 
+const DIRECTOR_COMPLIANCE_SYSTEM_PROMPT =
+  "Você é o Diretor Criativo de Performance e Auditor de Compliance do TikTok Shop. " +
+  "Analise o produto enviado e retorne ESTRITAMENTE um JSON válido, sem markdown, seguindo estas regras: " +
+  "1) Adapte cenário, iluminação e demonstração física ao nicho real do produto. " +
+  "2) Proibido incluir preços, descontos, marcas externas, promessas médicas/milagrosas ou textos na tela. " +
+  "3) Divida o vídeo em 6 a 8 cenas de 1.5s a 2.0s. " +
+  "4) Os prompts visuais em inglês devem exigir fidelidade geométrica absoluta ao PNG de referência, apoio físico estável (proibido flutuar ou cair sozinho) e incluir obrigatoriamente: " +
+  "'9:16 vertical commercial shot, clean straight cut, studio product lighting, photorealistic, locked product geometry, no text, no subtitles, no captions, no watermark, no gibberish, no voiceover'.";
+
+const DIRECTOR_SCENE_MANDATORY_SUFFIX =
+  "9:16 vertical commercial shot, clean straight cut, studio product lighting, photorealistic, locked product geometry, no text, no subtitles, no captions, no watermark, no gibberish, no voiceover";
+
+function normalizeDirectorScenes(rawScenes, fallbackIdentity, surfaceHint, handHint) {
+  const safeId = cleanInlineText(fallbackIdentity, 120) || "exact product from reference PNG";
+  const safeSurf = cleanInlineText(surfaceHint, 80) || "clean studio tabletop surface";
+  const safeHand = cleanInlineText(handHint, 40) || "clean natural hand";
+  const ensureSuffix = (txt) => {
+    const cleaned = sanitizeTrademarks(String(txt || ""), "en").text.replace(/\s+/g, " ").trim();
+    if (!cleaned) return "";
+    return cleaned.toLowerCase().includes("locked product geometry")
+      ? cleaned
+      : `${cleaned.replace(/[.]+$/, "")}, ${DIRECTOR_SCENE_MANDATORY_SUFFIX}`;
+  };
+  const valid = (Array.isArray(rawScenes) ? rawScenes : [])
+    .map((sc, idx) => {
+      const vp = ensureSuffix(sc && (sc.visual_prompt || sc.prompt || sc.description || ""));
+      if (!vp) return null;
+      const dur = Math.min(2.0, Math.max(1.5, Number(sc?.duration_sec || sc?.duration) || 1.7));
+      return {
+        scene: idx + 1,
+        duration_sec: Number(dur.toFixed(1)),
+        camera_move: cleanInlineText(sc?.camera_move || sc?.camera || "punch zoom", 48),
+        visual_prompt: vp.slice(0, 420),
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 8);
+  if (valid.length >= 6) return valid;
+
+  const defaultBeats = [
+    { camera_move: "punch zoom", desc: `Medium hero establishing view of ${safeId} resting stably on ${safeSurf} with grounded contact shadow and crisp punch zoom` },
+    { camera_move: "macro whip zoom", desc: `Razor-sharp macro close-up of real material texture and contour edges on ${safeId} resting stably on ${safeSurf}` },
+    { camera_move: "three-quarter glide", desc: `Elevated three-quarter studio view showcasing exact proportions and finish of ${safeId} resting flat on ${safeSurf}` },
+    { camera_move: "ergonomic demo", desc: `Natural ${safeHand} with five realistic fingers demonstrating steady ergonomic grip of ${safeId} without deforming the product` },
+    { camera_move: "macro detail pass", desc: `Tight macro detail pass highlighting authentic visible seams and craftsmanship of ${safeId} firmly supported on ${safeSurf}` },
+    { camera_move: "hero pull-back", desc: `Stabilized low-angle hero push-in revealing the complete uncropped ${safeId} firmly grounded on ${safeSurf}` },
+  ];
+  return defaultBeats.map((b, idx) => ({
+    scene: idx + 1,
+    duration_sec: idx < 2 ? 1.5 : 1.7,
+    camera_move: b.camera_move,
+    visual_prompt: `${b.desc}, ${DIRECTOR_SCENE_MANDATORY_SUFFIX}`,
+  }));
+}
+
 async function veoDirector(body, falKey) {
   const img = normalizeSingleImage(body?.image || body?.imageUrl || body?.directorImage, "image/jpeg");
   const nome = stripDemonstratives(sanitizeTrademarks(String(body?.productName || body?.nomeProduto || "").trim(), "pt").text) || "";
   const det = cutAtBoundary(sanitizeTrademarks(String(body?.visualDescription || body?.detalhesProduto || "").trim(), "pt").text, 240);
   const macro = cutAtBoundary(String(body?.macroDetail || body?.detalheMacro || ""), 160);
-  const fallback = {
-    audience: "",
-    identity: [nome, det].filter(Boolean).join(", "),
-    hand: "natural hand",
-    surface: "",
-    details: macro ? [macro] : [],
-  };
   const dirNiche = detectarCategoriaProduto(nome, det);
   const dirVar = variacaoPorSemente(String(body?.variationSeed || crypto.randomUUID()), 0, dirNiche);
+  const dirPerfil = extrairPerfilDinamicoProduto({ nomeProduto: nome, detalhesProduto: det, detalheMacro: macro, nichoForcado: dirNiche });
   const dirPrecision = ehProdutoDePrecisao(`${nome} ${det} ${macro}`);
-  const fb = () => ({ ok: true, fallback: true, fields: fallback, hashtags: finalThreeHashtags([], nome), prompt: buildVeoSixBlockPrompt(fallback, 0, 1) });
+  const fallback = {
+    audience: dirPerfil.publico,
+    identity: [nome, det].filter(Boolean).join(", "),
+    hand: dirPerfil.mao,
+    surface: dirVar.apoio || "",
+    details: macro ? [macro] : [],
+    scenes: normalizeDirectorScenes([], [nome, det].filter(Boolean).join(", "), dirVar.apoio, dirPerfil.mao),
+  };
+  const fb = () => ({ ok: true, fallback: true, fields: fallback, scenes: fallback.scenes, hashtags: finalThreeHashtags([], nome), prompt: buildVeoSixBlockPrompt(fallback, 0, 1) });
   if (!img) return fb();
   const prompt = [
-    "You are the commercial director of a TikTok Shop video studio. Look at the single clean product photo and describe it for an image-to-video model.",
+    "Analyze the clean reference product PNG and return ONLY a single valid JSON object (no markdown, no code fences):",
     nome ? `Product name (Portuguese): ${nome}.` : "",
-    det ? `Known description: ${det}.` : "",
-    "Return ONLY valid JSON (no markdown) with these English fields:",
-    '{"audience":"specific target buyer, max 12 words","identity":"exact physical description of EVERY visible part: color, texture, proportions, finish, max 60 words, no brand names or logos","hand":"which natural hand holds it, e.g. right hand with neutral nails","surface":"realistic real-world surface/set for this product niche where it rests flat on a stable base, max 14 words","details":["4 to 5 REAL technical details visible in the photo, each max 8 words"],"hashtags":["exactly 3 Brazilian Portuguese hashtags without spaces, ordered from LOWEST to HIGHEST search volume, no spam like fyp/viral, no false promises"],"niche":"one word","caption":"Brazilian Portuguese TikTok SEO caption, max 130 chars, benefit-led, no price, no false promise","pinnedComment":"Brazilian Portuguese pinned comment, max 110 chars, tells viewers to tap the product cart below (NEVER say carrinho laranja), no price, no urgency lies"}',
-    `Unique creative seed ${String(body?.variationSeed || "").slice(0, 8)}: invent a fresh, realistic set for this niche (inspiration: ${dirVar.cenario}); the caption must open with this style: ${dirVar.gancho}.`,
-    dirPrecision ? "PRECISION PRODUCT: describe only its real construction (materials, numbered disc, blade, finish); never any cutting, closing or fitting action." : "",
-    "Never mention logos, brands, text or prices. Never describe mechanical actions (cutting, inserting, pouring, snapping parts).",
+    det ? `Known physical description: ${det}.` : "",
+    macro ? `Key macro detail: ${macro}.` : "",
+    'Required JSON schema: {"audience":"neutral target buyer (do not assume unstated gender), max 10 words","identity":"exact physical description of EVERY visible part from the PNG (color, texture, proportions, finish), max 55 words, zero invented parts, no brand names","hand":"clean natural hand description matching the product","surface":"realistic niche surface where the product rests flat and stably with grounded contact shadow, max 14 words","details":["4 to 5 REAL visible physical details, each max 8 words"],"scenes":[{"scene":1,"duration_sec":1.5,"camera_move":"punch zoom | whip zoom | macro pass | hero push-in","visual_prompt":"English prompt with locked geometry to the reference PNG, stable physical support (never floating or tipping), ending with: 9:16 vertical commercial shot, clean straight cut, studio product lighting, photorealistic, locked product geometry, no text, no subtitles, no captions, no watermark, no gibberish, no voiceover"}],"hashtags":["exactly 3 Brazilian Portuguese hashtags without spaces, lowest to highest search volume, no spam"],"niche":"one word","caption":"Brazilian Portuguese SEO caption, max 130 chars, no price, no discounts, no medical/miracle promises","pinnedComment":"Brazilian Portuguese pinned comment, max 110 chars, no carrinho laranja, no price"}',
+    `Divide scenes into 6 to 8 cuts of 1.5s to 2.0s. Unique creative seed ${String(body?.variationSeed || "").slice(0, 8)} (niche inspiration: ${dirVar.cenario}; caption hook style: ${dirVar.gancho}).`,
+    dirPrecision ? "PRECISION PRODUCT: describe only its real visible construction; never any cutting, closing, bending or fitting simulation." : "",
   ].filter(Boolean).join("\n");
-  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, tier: "lite", image_urls: [img], prompt, temperature: 0.5, max_tokens: 800 }, 40000);
+  const r = await falSyncFetch(
+    "fal-ai/any-llm/vision",
+    falKey,
+    {
+      model: LLM_PRIMARY_MODEL,
+      tier: "lite",
+      system_prompt: DIRECTOR_COMPLIANCE_SYSTEM_PROMPT,
+      image_urls: [img],
+      prompt,
+      temperature: 0.45,
+      max_tokens: 1200,
+    },
+    40000
+  );
   const txt = r.ok ? extractTextOutput(r.data) : "";
   const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
   if (!m) return fb();
   try {
     const p = JSON.parse(m[0]);
+    const identityClean = String(p.identity || "") || fallback.identity;
+    const surfaceClean = String(p.surface || "") || fallback.surface;
+    const handClean = String(p.hand || "") || fallback.hand;
+    const scenes = normalizeDirectorScenes(p.scenes, identityClean, surfaceClean, handClean);
     const fields = {
-      audience: String(p.audience || ""),
-      identity: String(p.identity || "") || fallback.identity,
-      hand: String(p.hand || "natural hand"),
-      surface: String(p.surface || ""),
+      audience: String(p.audience || "") || fallback.audience,
+      identity: identityClean,
+      hand: handClean,
+      surface: surfaceClean,
       details: Array.isArray(p.details) ? p.details.map(String) : fallback.details,
+      scenes,
     };
-    return { ok: true, fallback: false, model: r.data?.model, niche: String(p.niche || ""), caption: cleanKitText(p.caption, 130), pinnedComment: cleanKitText(p.pinnedComment, 110), fields, hashtags: finalThreeHashtags(p.hashtags, nome), prompt: buildVeoSixBlockPrompt(fields, 0, 1) };
+    return {
+      ok: true,
+      fallback: false,
+      model: r.data?.model,
+      niche: String(p.niche || dirNiche),
+      caption: cleanKitText(p.caption, 130),
+      pinnedComment: cleanKitText(p.pinnedComment, 110),
+      fields,
+      scenes,
+      hashtags: finalThreeHashtags(p.hashtags, nome),
+      prompt: buildVeoSixBlockPrompt(fields, 0, 1),
+    };
   } catch (_) {
     return fb();
   }
