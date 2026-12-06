@@ -1246,6 +1246,7 @@ const VEO_NEGATIVE_PROMPT =
   "visible prices, discounts, call-to-action text, clica na sacolinha, shopping cart icon, buy now button, " +
   "graphic overlays, geometric rings, white arcs, circles drawn on screen, split-screen, multi-panel collage, mirror effect, " +
   "product swap, generic substitute, invented parts, extra buttons, fake dials, fake scales, shape distortion, conflicting dual angles, " +
+  "acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, " +
   "ghost physics, tipping over, falling product, sliding on its own, floating object, balanced upright on thin handle tips, " +
   "blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, embossed micro-lettering, " +
   "watermarks, brand logos, competitor brands, duplicate units, extra fingers, static frozen camera";
@@ -1322,8 +1323,8 @@ function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
 
 function buildVeoPayload({ prompt, negativePrompt, imageUrl, audio, seed }) {
   return {
-    prompt: sanitizeVideoPositivePrompt(prompt, 2500),
-    negative_prompt: String(negativePrompt || VEO_NEGATIVE_PROMPT).slice(0, 900),
+    prompt: sanitizeVideoPositivePrompt(prompt, 3200),
+    negative_prompt: String(negativePrompt || VEO_NEGATIVE_PROMPT).slice(0, 950),
     image_url: imageUrl,
     aspect_ratio: "9:16",
     duration: `${VEO_CLIP_SECONDS}s`,
@@ -1351,30 +1352,48 @@ const VEO_AUDIT_MIN_SCORE = 9.8;
 
 const PIPELINE_VERSION = "v106_kill_legacy_pipeline";
 
-// Passo B: keyframe de bancada limpa (flux-pro/kontext) — produto inteiro, deitado, plano médio, ZERO objetos extras
+// Passo B: keyframe de bancada limpa (flux-pro/kontext) — produto inteiro com apoio físico real do nicho, ZERO suportes inventados
 const KEYFRAME_VIEWS = [
-  "eye-level front three-quarter view",
-  "slightly higher three-quarter view from the left",
-  "slightly lower three-quarter view from the right",
-  "gentle high three-quarter view",
+  "medium commercial hero framing at a 30-degree eye-level angle with generous clean margin around the full product",
+  "distinct tight 45-degree lateral three-quarter detail close-up showcasing side profile depth, material finish, and real contours",
+  "distinct elevated high-angle commercial framing capturing full silhouette and realistic tabletop contact shadow",
+  "distinct low-angle three-quarter studio hero framing highlighting authentic craftsmanship and real grounded stability",
 ];
-function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnchor = "", shotAngleRole = "") {
-  const isLateralRole = shotAngleRole === "lateral_detail" || (Math.abs(Math.floor(shotIdx)) % 2 === 1 && shotAngleRole !== "frontal_hero");
+function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnchor = "", shotAngleRole = "", extra = {}) {
+  const idx = Math.abs(Math.floor(Number(shotIdx) || 0));
+  const opts = extra && typeof extra === "object" ? extra : {};
+  const isLateralRole = shotAngleRole === "lateral_detail" || (idx % 3 === 1 && shotAngleRole !== "frontal_hero");
+  const isActionMacroRole = shotAngleRole === "action_macro" || (idx % 3 === 2 && shotAngleRole !== "frontal_hero");
   const view = isLateralRole
-    ? "matching lateral three-quarter detail perspective faithful to this exact reference PNG (do NOT force conflicting angles)"
-    : KEYFRAME_VIEWS[Math.abs(Math.floor(shotIdx)) % KEYFRAME_VIEWS.length];
-  const anchorText = cleanInlineText(identityAnchor, 220) || "exact single commercial product";
-  const env = sceneHint
-    ? "Cinematic commercial studio scene matching this atmosphere (clean flat surface ONLY, zero pedestals, zero plastic bases): " + String(sceneHint).slice(0, 420) + ". "
-    : "Clean minimalist architectural stone or matte tabletop studio bench surface with natural neutral softbox daylight and soft shallow depth-of-field bokeh behind (NO pedestal, NO plastic base, zero colored border aura). ";
+    ? "distinct tighter 45-degree lateral three-quarter detail perspective faithful to this exact lateral reference PNG (clearly different framing and distance from a frontal hero shot, NEVER forcing conflicting angles)"
+    : isActionMacroRole
+      ? "distinct elevated three-quarter overhead commercial perspective showcasing full structure and tactile surface finish"
+      : KEYFRAME_VIEWS[idx % KEYFRAME_VIEWS.length];
+  const anchorText = cleanInlineText(opts.directorIdentity || identityAnchor, 240) || "exact single commercial product";
+  const dirSurface = cleanInlineText(opts.directorSurface || "", 150);
+  const dirPosture = cleanInlineText(opts.directorPosture || "", 160);
+  const dirScene = cleanInlineText(opts.directorScenePrompt || sceneHint || "", 320);
+  const elongated = typeof opts.elongatedOrHandled === "boolean"
+    ? opts.elongatedOrHandled
+    : hasElongatedHandleOrGrip(`${anchorText} ${dirSurface} ${dirScene}`);
+  const surfaceText = dirSurface || "clean matte architectural stone or natural tabletop matching the product niche";
+  const env = dirScene
+    ? `Cinematic commercial studio scene set directly on ${surfaceText} (${dirScene}). `
+    : `Cinematic commercial studio scene set directly on ${surfaceText} with clean neutral softbox daylight and soft shallow depth-of-field background bokeh (zero colored border aura). `;
+  const postureInstruction = dirPosture
+    ? `REAL PHYSICAL SUPPORT: ${dirPosture} directly on ${surfaceText} with authentic physical weight and grounded contact shadow.`
+    : elongated
+      ? `REAL PHYSICAL SUPPORT (ELONGATED/HANDLED ITEM): reorient and place this exact product LYING FLAT HORIZONTALLY on its broad side directly on ${surfaceText} with full body contact and crisp grounded contact shadow — even if the input PNG cutout is oriented vertically, lay it flat naturally on the surface; NEVER stand it upright on thin tips, NEVER prop it vertically.`
+      : `REAL PHYSICAL SUPPORT: place this exact product resting firmly on its own real widest stable base directly on ${surfaceText} with natural gravity and crisp grounded contact shadow.`;
   return sanitizeVideoPositivePrompt(
     env +
     `Single full-frame vertical portrait commercial photograph. LAW ZERO FIDELITY: Keep strict 100% visual fidelity to the exact same ${anchorText} shown in this reference PNG; ZERO invented parts, buttons, gears, blades, handles, wires, scales, labels, or accessories; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion. ` +
-    "Respect the exact angle and geometry of this single reference PNG without forcing conflicting dual-angle distortion. " +
-    "ZERO GHOST PHYSICS: place this exact single product firmly grounded and stable on the clean tabletop surface with real physical weight and contact shadow — product lying flat horizontally on its stable side or wide base (even if the Hero PNG is vertical, elongated/handled items rest flat horizontally; NEVER balanced upright on thin handle tips, NEVER tipping, NEVER falling, NEVER sliding, NEVER floating). " +
+    "Respect the exact geometry of this single reference PNG without forcing conflicting dual-angle distortion. " +
+    postureInstruction + " " +
+    "ZERO INVENTED SUPPORTS: STRICTLY NO acrylic stand, NO clear plastic stand, NO transparent pedestal, NO display stand, NO plastic holder, NO riser, NO vertical easel, NO floating prop, NEVER tipping, NEVER falling, NEVER sliding, NEVER floating. " +
     "SURFACE PURITY LOCK: clean blank hub free of any embossed text, micro-lettering, engraved gibberish, patent stamps, numbers, or watermarks. " +
-    "Medium shot, " + view + ": the ENTIRE product is razor-sharp in focus with generous empty space around it, never cropped, natural neutral commercial studio lighting only (zero blue glow, zero colored outline). Absolutely nothing else in the scene: no pedestals, no stands, no plastic bases, no bottles, no extra props, no packaging.",
-    1900
+    "Camera framing — " + view + ": the ENTIRE product is razor-sharp in focus, natural neutral commercial studio lighting only (zero blue glow, zero colored outline). Absolutely nothing else in the scene: no pedestals, no stands, no holders, no bottles, no extra props, no packaging.",
+    2100
   );
 }
 
@@ -1460,32 +1479,51 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     : `resting firmly on its widest stable base on ${restingSupport} with grounded contact shadow`;
   const precisionGuard = (d && d.precision) || perfilDinamico.precisao ? ` ${CLAUSULA_PRECISAO}.` : "";
 
-  // 2) Arquitetura limpa de 6 blocos com timeline objetiva de 4 cortes secos (1.5s-2.0s cada — 100% integral sem truncamento!)
+  // 2) Arquitetura limpa de 6 blocos com timeline integral (ZERO corte artificial de 150 chars por cena!)
+  const stripSceneBoilerplate = (rawPrompt) =>
+    String(rawPrompt || "")
+      .replace(/9:16\s+vertical\s+commercial\s+shot[^.]*/gi, "")
+      .replace(/\b(?:clean\s+straight\s+cut|studio\s+product\s+lighting|photorealistic|locked\s+product\s+geometry|no\s+text|no\s+subtitles|no\s+captions|no\s+watermark|no\s+gibberish|no\s+voiceover)\b\s*,?/gi, "")
+      .replace(/\s*,\s*,+/g, ", ")
+      .replace(/^[\s,;.:-]+|[\s,;.:-]+$/g, "")
+      .replace(/\s{2,}/g, " ")
+      .trim();
   const dirScenes = Array.isArray(d && d.scenes) ? d.scenes.filter((s) => s && s.visual_prompt) : [];
-  const sceneOffset = (idxSafe * 4) % Math.max(1, dirScenes.length || 1);
+  // Cada tomada base (Shot 0 = Frontal Hero, Shot 1 = Lateral/Detalhe 3D, Shot 2 = Macro/Uso) recebe fatias distintas das cenas do Diretor
+  const sceneStep = dirScenes.length >= 6 ? 3 : 2;
+  const sceneOffset = (idxSafe * sceneStep) % Math.max(1, dirScenes.length || 1);
+  const roleCameraBeat = shotAngleRole === "lateral_detail"
+    ? "LATERAL 3D DETAIL TAKE (45-degree side depth, tight macro whip zooms, tactile material inspection)"
+    : shotAngleRole === "action_macro"
+      ? "OVERHEAD & PRACTICAL DEMO TAKE (elevated flat-lay, natural hand ergonomics, low-angle hero sweep)"
+      : "FRONTAL HERO ESTABLISHING TAKE (snappy punch zooms, clean commercial hero framing, dynamic push-in)";
   const timelineBlock = dirScenes.length >= 4
-    ? `TIMELINE: ${[0, 1, 2, 3].map((k) => {
+    ? `TIMELINE (${roleCameraBeat}): ${[0, 1, 2, 3].map((k) => {
         const sc = dirScenes[(sceneOffset + k) % dirScenes.length];
         const t0 = (k * 2.0).toFixed(1);
         const t1 = ((k + 1) * 2.0).toFixed(1);
-        return `Cut ${k + 1} (${t0}-${t1}s) ${cleanInlineText(sc.visual_prompt, 150)}`;
+        const moveTag = cleanInlineText(sc.camera_move || "", 42);
+        const sceneCore = cutAtBoundary(stripSceneBoilerplate(sc.visual_prompt) || cleanInlineText(sc.visual_prompt, 320), 320);
+        return `Cut ${k + 1} (${t0}-${t1}s${moveTag ? ` | ${moveTag}` : ""}) ${sceneCore}`;
       }).join("; ")}.${precisionGuard}`
-    : `TIMELINE: Cut 1 (0.0-2.0s) medium hero shot matching this PNG angle on ${restingSupport} with snappy punch zoom; Cut 2 (2.0-4.0s) clean straight cut with razor-sharp macro whip zoom on real details (${realDetails || "texture, contours, finish"}); Cut 3 (4.0-6.0s) clean straight cut with a ${nicheHand} (five natural fingers) showing ${perfilDinamico.usoReal} without deforming the item; Cut 4 (6.0-8.0s) clean straight cut to low-angle hero push-in revealing the full product firmly resting on ${restingSupport}.${precisionGuard}`;
+    : shotAngleRole === "lateral_detail"
+      ? `TIMELINE (${roleCameraBeat}): Cut 1 (0.0-2.0s | punch zoom) tight 45-degree lateral three-quarter detail shot of ${identityAnchor} resting flat on ${restingSupport} with snappy punch zoom; Cut 2 (2.0-4.0s | macro whip zoom) razor-sharp macro whip zoom gliding along authentic side contours, seams, and real finish (${realDetails || "texture, contours, finish"}); Cut 3 (4.0-6.0s | lateral tracking) stabilized lateral tracking glide revealing authentic 3D thickness and craftsmanship with grounded contact shadow and zero invented stands; Cut 4 (6.0-8.0s | hero reveal) clean straight cut pulling back slightly to crisp three-quarter commercial framing on ${restingSupport}.${precisionGuard}`
+      : `TIMELINE (${roleCameraBeat}): Cut 1 (0.0-2.0s | punch zoom) medium hero shot matching this PNG angle on ${restingSupport} with snappy punch zoom; Cut 2 (2.0-4.0s | macro whip zoom) clean straight cut with razor-sharp macro whip zoom on real details (${realDetails || "texture, contours, finish"}); Cut 3 (4.0-6.0s | ergonomic demo) clean straight cut with a ${nicheHand} (five natural fingers) showing ${perfilDinamico.usoReal} without deforming the item; Cut 4 (6.0-8.0s | hero push-in) clean straight cut to low-angle hero push-in revealing the full product firmly resting on ${restingSupport}.${precisionGuard}`;
 
   const rawSixBlocks = [
     // Block 1: Formato nativo vertical, ritmo, áudio base e foco nítido
     `Vertical portrait commercial video for ${audience}: fast clean straight cuts every 1.5-2.0s, crisp punch zooms and whip zooms, razor-sharp focus, NO excessive motion blur, crisp visual effects and punchy sound effects over an upbeat energetic commercial soundtrack.`,
     // Block 2: Lei Zero — Âncora estrita de identidade e fidelidade ao PNG único desta tomada
     `LAW ZERO FIDELITY (${angleLock}): Keep 100% visual fidelity to the exact same ${identityAnchor} from this PNG; identical shape, colors, materials, and details; ZERO invented parts, buttons, scales, or accessories; ZERO product swaps or distortion; clean blank hub free of embossed micro-lettering.`,
-    // Block 3: Física Real & Estabilidade (Zero Física Fantasma)
-    `REAL PHYSICS: ZERO ghost physics (NEVER tips, falls, slides on its own, shakes, or floats); ${restingPosture} in ${sceneSet}, lit by ${lighting}, zero colored edge glow.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
-    // Block 4: Timeline de 4 Cortes Secos (1.5s–2.0s por cena — do Diretor IA ou determinística, sem forçar 2 ângulos conflitantes)
+    // Block 3: Física Real & Estabilidade (Zero Física Fantasma e Zero Suporte Inventado)
+    `REAL PHYSICS: ZERO ghost physics (NEVER tips, falls, slides on its own, shakes, or floats); ZERO invented acrylic stands, transparent pedestals, risers, or display holders; ${restingPosture} directly on ${sceneSet}, lit by ${lighting}, zero colored edge glow.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
+    // Block 4: Timeline integral de 4 Cortes Secos (1.5s–2.0s por cena — do Diretor IA ou determinística, sem truncar a ação)
     timelineBlock,
     // Block 5: Correções de auditoria (se houver)
     fixText,
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ");
 
-  return sanitizeVideoPositivePrompt(rawSixBlocks, 2450);
+  return sanitizeVideoPositivePrompt(rawSixBlocks, 3150);
 }
 
 const HASHTAG_SPAM_RX = /^(fyp|foryou|foryoupage|viral|viralvideo|parati|followforfollow|f4f|l4l|like4like|trending|explore|comprar|barato|gratis|promocao|promocaorelampago|ultimaunidade|urgente|oferta|fretegratis|desconto|imperdivel|liquidacao|melhorpreco)$/;
@@ -1575,23 +1613,29 @@ async function veoDirector(body, falKey) {
   const dirVar = variacaoPorSemente(String(body?.variationSeed || crypto.randomUUID()), 0, dirNiche);
   const dirPerfil = extrairPerfilDinamicoProduto({ nomeProduto: nome, detalhesProduto: det, detalheMacro: macro, nichoForcado: dirNiche });
   const dirPrecision = ehProdutoDePrecisao(`${nome} ${det} ${macro}`);
+  const dirElongated = Boolean(dirPerfil.alongadoOuComCabo || hasElongatedHandleOrGrip(`${nome} ${det} ${macro}`));
+  const defaultPosture = dirElongated
+    ? "lying flat horizontally on its broad side directly on the clean niche tabletop (NEVER standing upright, NEVER on any acrylic stand, pedestal, or display holder)"
+    : "resting firmly on its own real widest stable base directly on the clean niche surface (NEVER on any invented acrylic stand, pedestal, or riser)";
   const fallback = {
     audience: dirPerfil.publico,
     identity: [nome, det].filter(Boolean).join(", "),
     hand: dirPerfil.mao,
     surface: dirVar.apoio || "",
+    support_posture: defaultPosture,
+    elongatedOrHandled: dirElongated,
     details: macro ? [macro] : [],
     scenes: normalizeDirectorScenes([], [nome, det].filter(Boolean).join(", "), dirVar.apoio, dirPerfil.mao),
   };
   const fb = () => ({ ok: true, fallback: true, fields: fallback, scenes: fallback.scenes, hashtags: finalThreeHashtags([], nome), prompt: buildVeoSixBlockPrompt(fallback, 0, 1) });
   if (!img) return fb();
   const prompt = [
-    "Analyze the clean reference product PNG and return ONLY a single valid JSON object (no markdown, no code fences):",
+    "Analyze the CLEAN isolated reference product PNG (transparent/white cutout BEFORE scene composition) and return ONLY a single valid JSON object (no markdown, no code fences):",
     nome ? `Product name (Portuguese): ${nome}.` : "",
     det ? `Known physical description: ${det}.` : "",
     macro ? `Key macro detail: ${macro}.` : "",
-    'Required JSON schema: {"audience":"neutral target buyer (do not assume unstated gender), max 10 words","identity":"exact physical description of EVERY visible part from the PNG (color, texture, proportions, finish), max 55 words, zero invented parts, no brand names","hand":"clean natural hand description matching the product","surface":"realistic niche surface where the product rests flat and stably with grounded contact shadow, max 14 words","details":["4 to 5 REAL visible physical details, each max 8 words"],"scenes":[{"scene":1,"duration_sec":1.5,"camera_move":"punch zoom | whip zoom | macro pass | hero push-in","visual_prompt":"English prompt with locked geometry to the reference PNG, stable physical support (never floating or tipping), ending with: 9:16 vertical commercial shot, clean straight cut, studio product lighting, photorealistic, locked product geometry, no text, no subtitles, no captions, no watermark, no gibberish, no voiceover"}],"hashtags":["exactly 3 Brazilian Portuguese hashtags without spaces, lowest to highest search volume, no spam"],"niche":"one word","caption":"Brazilian Portuguese SEO caption, max 130 chars, no price, no discounts, no medical/miracle promises","pinnedComment":"Brazilian Portuguese pinned comment, max 110 chars, no carrinho laranja, no price"}',
-    `Divide scenes into 6 to 8 cuts of 1.5s to 2.0s. Unique creative seed ${String(body?.variationSeed || "").slice(0, 8)} (niche inspiration: ${dirVar.cenario}; caption hook style: ${dirVar.gancho}).`,
+    'Required JSON schema: {"audience":"neutral target buyer (do not assume unstated gender), max 10 words","identity":"exact physical description of EVERY visible part from the PNG (color, texture, proportions, finish), max 55 words, zero invented parts, no brand names","hand":"clean natural hand description matching the product","surface":"realistic flat niche surface where the product rests DIRECTLY with grounded contact shadow — NEVER mention stands, pedestals, acrylic holders, risers, or easels, max 16 words","support_posture":"realistic physical resting posture coherent with this exact product (elongated/handled items MUST lie flat horizontally on their broad side; never propped upright or on an invented stand), max 22 words","details":["4 to 5 REAL visible physical details, each max 8 words"],"scenes":[{"scene":1,"duration_sec":1.5,"camera_move":"punch zoom | whip zoom | macro close-up | three-quarter glide | low-angle push-in | ergonomic demo","visual_prompt":"Rich English commercial scene prompt with distinct angle/framing, locked geometry to the reference PNG, real physical support directly on the surface (ZERO acrylic stands, pedestals, floating, or tipping), ending with: 9:16 vertical commercial shot, clean straight cut, studio product lighting, photorealistic, locked product geometry, no text, no subtitles, no captions, no watermark, no gibberish, no voiceover"}],"hashtags":["exactly 3 Brazilian Portuguese hashtags without spaces, lowest to highest search volume, no spam"],"niche":"one word","caption":"Brazilian Portuguese SEO caption, max 130 chars, no price, no discounts, no medical/miracle promises","pinnedComment":"Brazilian Portuguese pinned comment, max 110 chars, no carrinho laranja, no price"}',
+    `Divide scenes into 6 to 8 DISTINCT commercial cuts of 1.5s to 2.0s alternating wide/medium hero, tight macro detail, lateral 45-degree angle, overhead/low-angle, and natural ergonomic presentation so every cut looks visually distinct. Unique creative seed ${String(body?.variationSeed || "").slice(0, 8)} (niche inspiration: ${dirVar.cenario}; caption hook style: ${dirVar.gancho}).`,
     dirPrecision ? "PRECISION PRODUCT: describe only its real visible construction; never any cutting, closing, bending or fitting simulation." : "",
   ].filter(Boolean).join("\n");
   const r = await falSyncFetch(
@@ -1604,7 +1648,7 @@ async function veoDirector(body, falKey) {
       image_urls: [img],
       prompt,
       temperature: 0.45,
-      max_tokens: 1200,
+      max_tokens: 1400,
     },
     40000
   );
@@ -1614,14 +1658,18 @@ async function veoDirector(body, falKey) {
   try {
     const p = JSON.parse(m[0]);
     const identityClean = String(p.identity || "") || fallback.identity;
-    const surfaceClean = String(p.surface || "") || fallback.surface;
+    const rawSurface = String(p.surface || "").replace(/\b(?:acrylic|clear|transparent|plastic)?\s*(?:display\s+)?(?:stand|pedestal|riser|holder|easel)\b/gi, "flat surface").trim();
+    const surfaceClean = rawSurface || fallback.surface;
     const handClean = String(p.hand || "") || fallback.hand;
+    const postureClean = cleanInlineText(String(p.support_posture || ""), 160) || defaultPosture;
     const scenes = normalizeDirectorScenes(p.scenes, identityClean, surfaceClean, handClean);
     const fields = {
       audience: String(p.audience || "") || fallback.audience,
       identity: identityClean,
       hand: handClean,
       surface: surfaceClean,
+      support_posture: postureClean,
+      elongatedOrHandled: dirElongated || hasElongatedHandleOrGrip(`${identityClean} ${nome} ${det}`),
       details: Array.isArray(p.details) ? p.details.map(String) : fallback.details,
       scenes,
     };
@@ -2932,18 +2980,25 @@ async function auditSceneFrame(body, falKey) {
   if (!img) return { ok: false, error: "envie image" };
   const prompt =
     (ref ? "Image 0 is the reference product. Image 1 is the frame to audit. " : "Audit this frame. ") +
-    "Answer ONLY with JSON: {\"has_cream_or_drop\": true/false (cream, lotion, white drop or liquid anywhere on a hand or surface), \"has_bottle_or_prop\": true/false (any bottle, tube, jar or extra object that is not the product), \"has_food_or_meat\": true/false, \"product_count\": integer (units of the main product, including copies lying down or reflected as separate objects), \"shape_altered\": true/false" +
+    "Answer ONLY with JSON: {\"has_cream_or_drop\": true/false (cream, lotion, white drop or liquid anywhere on a hand or surface), \"has_bottle_or_prop\": true/false (any bottle, tube, jar or extra object that is not the product), \"has_invented_stand\": true/false (any clear acrylic stand, plastic pedestal, display holder, easel, or riser supporting the product that is NOT part of Image 0), \"has_food_or_meat\": true/false, \"product_count\": integer (units of the main product, including copies lying down or reflected as separate objects), \"shape_altered\": true/false" +
     (ref ? " (true if the product geometry differs from Image 0: missing/changed wheel, disc, star points, guard or upside-down)" : " (true if the product looks deformed or upside down)") + "}";
   for (const model of LLM_MODELS) {
-    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, tier: "lite", image_urls: ref ? [ref, img] : [img], prompt, temperature: 0, max_tokens: 160 }, 25000);
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, tier: "lite", image_urls: ref ? [ref, img] : [img], prompt, temperature: 0, max_tokens: 180 }, 25000);
     const txt = r.ok ? extractTextOutput(r.data) : "";
     const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
     if (!m) continue;
     try {
       const p = JSON.parse(m[0]);
       const t = (v) => v === true || String(v).toLowerCase() === "true";
-      const out = { has_cream_or_drop: t(p.has_cream_or_drop), has_bottle_or_prop: t(p.has_bottle_or_prop), has_food_or_meat: t(p.has_food_or_meat), product_count: Math.floor(Number(p.product_count)) || 0, shape_altered: t(p.shape_altered) };
-      out.clean = !out.has_cream_or_drop && !out.has_bottle_or_prop && !out.has_food_or_meat && out.product_count === 1 && !out.shape_altered;
+      const out = {
+        has_cream_or_drop: t(p.has_cream_or_drop),
+        has_bottle_or_prop: t(p.has_bottle_or_prop),
+        has_invented_stand: t(p.has_invented_stand),
+        has_food_or_meat: t(p.has_food_or_meat),
+        product_count: Math.floor(Number(p.product_count)) || 0,
+        shape_altered: t(p.shape_altered),
+      };
+      out.clean = !out.has_cream_or_drop && !out.has_bottle_or_prop && !out.has_invented_stand && !out.has_food_or_meat && out.product_count === 1 && !out.shape_altered;
       return { ok: true, ...out, model };
     } catch (_) {}
   }
@@ -3873,16 +3928,38 @@ export async function onRequestPost(context) {
         else if (/Pure RIGHT side|facing\s+right|right[-\s]facing|right\s+3\/4/i.test(raw)) persp = "Right side profile view.";
         finalScenePrompt = `${persp} ${clientPrompt} Keep exactly 1 single unit with its single identical color and exact geometry; erase every logo, brand name, text and number; nothing else in the picture. Never an edge-on narrow view: open three-quarter view with every part visible.`.trim();
       } else {
-        // V106: TODA cena/keyframe = produto inteiro com âncora universal, deitado na superfície limpa do nicho, ZERO texto/arcos/9:16
+        // V106: TODA cena/keyframe = produto inteiro com âncora universal + direção do veoDirector (PNG limpo), apoio físico real, ZERO suportes inventados
         const kfAnchor = buildProductIdentityAnchor({
           productName: body.productName || body.nomeProduto || "",
           visualDescription: body.visualDescription || body.detalhesProduto || "",
           macroDetail: body.macroDetail || body.detalheMacro || "",
           specsSummary: body.specsSummary || "",
+          directorIdentity: body.directorIdentity || "",
         });
-        finalScenePrompt = buildCleanBenchKeyframePrompt(Number(body.shotIdx) || 0, clientPrompt, kfAnchor, String(body.shotAngleRole || ""));
+        const kfPerfil = extrairPerfilDinamicoProduto({
+          nomeProduto: body.productName || body.nomeProduto || "",
+          detalhesProduto: body.visualDescription || body.detalhesProduto || body.directorIdentity || "",
+          detalheMacro: body.macroDetail || body.detalheMacro || "",
+          nichoForcado: nicheKey,
+        });
+        finalScenePrompt = buildCleanBenchKeyframePrompt(
+          Number(body.shotIdx) || 0,
+          clientPrompt,
+          kfAnchor,
+          String(body.shotAngleRole || ""),
+          {
+            directorSurface: body.directorSurface || "",
+            directorIdentity: body.directorIdentity || "",
+            directorPosture: body.directorPosture || "",
+            directorScenePrompt: body.directorScenePrompt || "",
+            elongatedOrHandled: typeof body.elongatedOrHandled === "boolean"
+              ? body.elongatedOrHandled
+              : Boolean(kfPerfil.alongadoOuComCabo || hasElongatedHandleOrGrip(`${body.productName || ""} ${body.visualDescription || ""} ${body.directorIdentity || ""}`)),
+            nicheKey,
+          }
+        );
       }
-      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, 1900), 1900);
+      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, 2100), 2100);
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
       const safeScenePrompt = finalScenePrompt;
       const safeSceneRefs = resolvedImageList.slice(0, 1);
@@ -4077,9 +4154,9 @@ export async function onRequestPost(context) {
             Math.max(1, Math.floor(Number(body?.sceneTotal) || 1)),
             Array.isArray(body?.veoFixPillars) ? body.veoFixPillars.slice(0, 5) : []
           )}${promptFix ? ` Mandatory audit correction: ${promptFix}.` : ""}`,
-          2450
+          3150
         ),
-        2500
+        3200
       );
       // Veo bloqueado pelo content checker: o cliente recebe o erro e o crédito é estornado abaixo
       const attempts = [];

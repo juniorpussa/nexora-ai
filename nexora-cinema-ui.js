@@ -2799,10 +2799,19 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
       }
       if (cutStyle === "punch_zoom") {
         return {
-          scale: 1.01 + expOut * 0.135,
-          panX: (0.5 - p3Out) * 10,
-          panY: Math.max(0, (expOut * 0.135) * 12),
+          scale: 1.01 + expOut * 0.145,
+          panX: (0.5 - p3Out) * 14,
+          panY: Math.max(0, (expOut * 0.145) * 12),
           angle: 0
+        };
+      }
+      if (cutStyle === "whip_zoom") {
+        const snap = easeExpoOut(Math.min(1, lp * 1.45));
+        return {
+          scale: 1.155 - snap * 0.115 + breathe * 0.015,
+          panX: (1 - snap) * 26 - 10 * lp,
+          panY: Math.max(0, (1.155 - snap * 0.115 - 1.02) * 10),
+          angle: (1 - snap) * 0.014
         };
       }
       if (cutStyle === "macro_100mm") {
