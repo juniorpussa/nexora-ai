@@ -5556,7 +5556,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         vSrc.buffer = voiceDecodedForSubs;
         vSrc.playbackRate.value = 1.0;
         const vg = offCtx.createGain();
-        vg.gain.setValueAtTime(1.12, startAt);
+        vg.gain.setValueAtTime(1.22, startAt);
         vSrc.connect(vg);
         vg.connect(comp);
         vSrc.start(startAt, voiceTrimForSubs);
@@ -5570,10 +5570,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         sSrc.loop = true;
         const mg = offCtx.createGain();
 
-        const openVol = voiceMixedOk ? 0.62 : 0.86;
-        const duckVol = 0.24;
-        mg.gain.setValueAtTime(0.22, startAt);
-        mg.gain.linearRampToValueAtTime(openVol, startAt + 0.04);
+        const openVol = voiceMixedOk ? 0.72 : 0.94;
+        const duckVol = 0.25;
+        mg.gain.setValueAtTime(0.28, startAt);
+        mg.gain.linearRampToValueAtTime(openVol, startAt + 0.03);
 
         const fadeAt = Math.max(0.8, totalSec - 0.28);
         if (voiceMixedOk && Array.isArray(voiceEnvelope) && voiceEnvelope.length > 0) {
@@ -5627,7 +5627,29 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       }
 
-      return await offCtx.startRendering();
+      const mixedOut = await offCtx.startRendering();
+      // Normalizacao suave padrao referencia (-14/-15 dB RMS comercial com ceiling seguro -0.45 dB)
+      try {
+        let maxAbs = 0;
+        for (let chIdx = 0; chIdx < mixedOut.numberOfChannels; chIdx++) {
+          const d = mixedOut.getChannelData(chIdx);
+          for (let i = 0; i < d.length; i++) {
+            const a = Math.abs(d[i]);
+            if (a > maxAbs) maxAbs = a;
+          }
+        }
+        const gainBoost = maxAbs > 0.02 && maxAbs < 0.88 ? Math.min(2.2, 0.92 / maxAbs) : 1.0;
+        if (gainBoost > 1.02 || maxAbs > 0.97) {
+          for (let chIdx = 0; chIdx < mixedOut.numberOfChannels; chIdx++) {
+            const d = mixedOut.getChannelData(chIdx);
+            for (let i = 0; i < d.length; i++) {
+              const v = d[i] * gainBoost;
+              d[i] = Math.abs(v) > 0.92 ? Math.tanh(v * 0.98) * 0.95 : v;
+            }
+          }
+        }
+      } catch {}
+      return mixedOut;
     }
 
     async function pickSupportedWebCodecsVideoConfig(width, height, fps) {
@@ -5896,9 +5918,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       let captionBlocks = [];
       if (captionCfg && captionCfg.style && captionCfg.style !== "none" && captionCfg.text && voiceMixedOk) {
-        const cleanCaptionText = window.NEXORA_AUDIO_STUDIO && window.NEXORA_AUDIO_STUDIO.fixPtAccents
+        let cleanCaptionText = window.NEXORA_AUDIO_STUDIO && window.NEXORA_AUDIO_STUDIO.fixPtAccents
           ? window.NEXORA_AUDIO_STUDIO.fixPtAccents(captionCfg.text)
           : captionCfg.text;
+        if (typeof window.NX_SHIELD_TIKTOK_COPY === "function") {
+          cleanCaptionText = window.NX_SHIELD_TIKTOK_COPY(cleanCaptionText) || cleanCaptionText;
+        }
         captionBlocks = buildWordTimingsFromWhisperOrEstimate(cleanCaptionText, alignedWhisperChunks, voiceDecodedForSubs, 1.0, 0.0, voiceTrimForSubs);
       }
 
@@ -7010,12 +7035,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return 3;
     }
 
-    // Monta cortes secos multi-ângulo rápidos (~1,6s–2,2s cada) evitando início 0.00 e cauda escura (>0.92)
+    // Monta cortes secos multi-ângulo rápidos (~1,6s–2,1s cada) evitando início 0.00 e cauda escura (>0.92)
     function nxVeoAssemble(baseGenerated, totalSec) {
       const S = baseGenerated.length;
       if (!S) return [];
       const mk = (b, a, z, style, dur) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style, nxDur: dur });
-      const targetCuts = totalSec <= 12 ? 5 : totalSec <= 17 ? 7 : totalSec <= 24 ? 10 : 14;
+      const targetCuts = totalSec <= 12 ? 5 : totalSec <= 17 ? 8 : totalSec <= 24 ? 11 : 15;
       const perCut = Number((totalSec / targetCuts).toFixed(2));
       const windows = [
         [0.03, 0.24],
@@ -14142,15 +14167,27 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   const capFirst = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
   function shieldTikTokCta(text) {
-    return String(text || "")
+    let t = String(text || "")
       .replace(/\bcarrinho\s+laranja\b/gi, "carrinho")
       .replace(/\bsacolinha\s+laranja\b/gi, "sacolinha")
+      .replace(/\b(?:bot[ãa]o|selo)\s+laranja\b/gi, "botão")
+      .replace(/\b(?:shopee|mercado\s*livre|aliexpress|shein|temu|magalu|amazon|kwai|capcut)\b/gi, "")
+      .replace(/\s*,?\s*(?:enquanto|at[ée])\s+(?:ainda\s+)?(?:tem|tiver|houver|h[áa]|durar)\s+(?:o\s+)?estoque\b/gi, "")
+      .replace(/\s*,?\s*antes\s+que\s+(?:o\s+estoque\s+)?(?:acabe|esgote|termine|acaba)\b/gi, "")
+      .replace(/\s*,?\s*(?:[úu]ltimas?\s+(?:unidades?|pe[çc]as?)|[úu]ltimo\s+lote|estoque\s+(?:limitado|acabando|baixo)|corre\s+que\s+est[áa]\s+acabando|restam\s+poucas?\s+unidades?)/gi, "")
+      .replace(/\s*,?\s*(?:por\s+apenas\s+)?(?:R\$\s*\d[\d.,]*|\b\d{1,3}(?:[.,]\d{3})*\s*reais\b|\b\d{1,2}\s*%\s*(?:off|de\s+desconto)|compre\s+\d+\s+leve\s+\d+|frete\s+gr[áa]tis\b)/gi, "")
+      .replace(/\s*,?\s*(?:100%\s+garantid[oa]s?|resultados?\s+garantidos?|efeito\s+garantido|cura\s+definitiva|milagros[oa]s?|tratamento\s+m[ée]dico|sem\s+contraindica[çc][ãa]o|cientificamente\s+comprovad[oa]|aprovad[oa]\s+pel[oa]\s+anvisa)\b/gi, "")
+      .replace(/\s+([,.;:!?])/g, "$1")
+      .replace(/([,;])\s*([.!?])/g, "$2")
+      .replace(/,\s*,/g, ",")
       .replace(/\s{2,}/g, " ")
       .trim();
+    return t;
   }
+  window.NX_SHIELD_TIKTOK_COPY = shieldTikTokCta;
 
   function buildNicheScript(prodRaw, sec) {
-    const name = shortProductName(prodRaw);
+    const name = shieldTikTokCta(shortProductName(prodRaw));
     const f = fieldsText();
     const n = nicheFromText(prodRaw, `${prodRaw} ${f.desc} ${f.macro}`);
     const resolved = n.key === "universal" ? currentNiche() : n;
@@ -15976,8 +16013,8 @@ window.nxLockedEnvFor = function () {
 };
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
-<script src="./nexora-saas.js?v=115"></script>
-  <script src="./nexora-cinema-ui.js?v=115"></script>
+<script src="./nexora-saas.js?v=116"></script>
+  <script src="./nexora-cinema-ui.js?v=116"></script>
 
 <script>
 (function(){

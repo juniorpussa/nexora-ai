@@ -2386,10 +2386,11 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
               const hasManual = /^tracks\//.test(manualSel);
               const nicheKeyNow = String(nicheProf?.id || state.ultimaCategoria || "universal").toLowerCase();
               const prodTextNow = `${prod.nome || ""} ${prod.detalhes || ""}`.toLowerCase();
-              const isHighEnergyNiche = /^(eletronicos|tech|suplementos|fitness|calcados|automotivo|brinquedos|ferramentas)/.test(nicheKeyNow) || /\b(carro|moto|treino|fitness|gamer|tech|fone|led|esport|ferramenta|furadeira)\b/i.test(prodTextNow);
-              const isLuxuryNiche = /^(relogios|perfumes|oculos|moda_feminina|beleza)/.test(nicheKeyNow) || /\b(relogio|perfume|oculos|joia|bolsa|skincare|serum|luxo)\b/i.test(prodTextNow);
-              const targetBpm = isHighEnergyNiche ? 128 : (isLuxuryNiche ? 106 : 118);
-              const targetEnergy = isHighEnergyNiche ? 0.22 : (isLuxuryNiche ? 0.14 : 0.18);
+              const isCalmBaby = /\b(bebe|baby|recem|sono|dormir|meditac|relax|aromaterapia)\b/.test(prodTextNow);
+              const isHighEnergyNiche = /^(eletronicos|tech|suplementos|fitness|calcados|automotivo|brinquedos|ferramentas)/.test(nicheKeyNow) || /\b(carro|moto|treino|fitness|gamer|tech|fone|led|esport|ferramenta|furadeira|brinquedo)\b/i.test(prodTextNow);
+              const isLuxuryNiche = /^(relogios|perfumes|oculos|moda_feminina|beleza)/.test(nicheKeyNow) || /\b(relogio|perfume|oculos|joia|bolsa|skincare|serum|luxo|vestido|manicure|unha)\b/i.test(prodTextNow);
+              const targetBpm = isCalmBaby ? 92 : (isHighEnergyNiche ? 128 : (isLuxuryNiche ? 108 : 120));
+              const targetEnergy = isCalmBaby ? 0.12 : (isHighEnergyNiche ? 0.22 : (isLuxuryNiche ? 0.16 : 0.19));
 
               const analyzeMusicBuffer = async (blob) => {
                 try {
@@ -2437,7 +2438,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
                 }
               };
 
-              let remaining = hasManual ? 1 : 4;
+              let remaining = hasManual ? 1 : 5;
               let chosen = null;
               for (const relPath of localCandidates) {
                 try {
