@@ -941,7 +941,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     }
   </style>
   <script>
-  // V113.1: auto-limpeza de Service Workers e caches antigos a cada carregamento (não toca em login/localStorage)
+  // V114.0: auto-limpeza de Service Workers e caches antigos a cada carregamento (não toca em login/localStorage)
   (function () { try {
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
     if (window.caches && caches.keys) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
@@ -1451,7 +1451,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }
           </style>
           
-<!-- NEXORA V113.1: Card 6 Angulos removido -->
+<!-- NEXORA V114.0: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
@@ -8581,7 +8581,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           return true;
         };
         let preDesc = null;
-        let isMulti = !!window.NX_FORCE_ISOLATE;
+        let isMulti = true; // V114.0: sempre sintetiza 1 unica unidade frontal limpa antes do recorte PNG
         {
           if (angles3Status) angles3Status.textContent = "Identificando o produto e verificando se a foto tem 1 só unidade...";
           const triaged = !!window.NX_TRIAGE_DONE;
@@ -8604,7 +8604,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (angles3Status) angles3Status.textContent = "Kit com várias cores/unidades detectado — isolando 1 única unidade...";
           setAngleSlotState(0, "Isolando 1 unidade...", false);
           const isoSrc = dataUrl1.length > 3500000 ? await urlToCompactPngDataUrl(dataUrl1, 1024, 1024) : dataUrl1;
-          const isoPrompt = "Isolate ONLY ONE single main unit of the product centered on a clean pure white studio background, preserving 100% of its exact geometry, materials, buttons, blades, and single dominant color. Remove all duplicate units, color variants, hands, text, logos, and background clutter. Keep ONLY ONE single hero unit in the center (choose the primary black/dark unit), completely erase all other duplicate units and color variants, output 1 single isolated object on pure white background. VERTICAL 9:16 SINGLE-UNIT ISOLATION. Keep ONLY ONE single unit of the exact product, picking the darkest, sharpest and most prominent color variant, centered alone on a pure clean white seamless background with soft natural shadow. Delete every duplicate unit, every other color variant, and any box, packaging, blister, tag or label card from the picture: ONLY the bare product remains, one single unit. Preserve the exact geometry, proportions, materials and textures of that one unit, the entire unit fully visible, sharp and uncropped.";
+          const prodLabelForHero = (inlineProductName && inlineProductName.value.trim()) || "the advertised product";
+          const descLabelForHero = (productDetailHint && productDetailHint.value.trim()) || "";
+          const isoPrompt = "STUDIO HERO PNG SYNTHESIS — STRICTLY 1 SINGLE ISOLATED PRODUCT UNIT ONLY (ZERO duplicates, ZERO multiple color variations side by side, ZERO collage, ZERO packaging, ZERO hands, ZERO text). Generate ONE clean, ultra-sharp front-facing studio product photograph of " + prodLabelForHero + (descLabelForHero ? " (" + descLabelForHero + ")" : "") + " matching the exact design, materials, buttons and primary color from the reference photo, centered alone on a pure solid white #FFFFFF seamless background with soft studio lighting, entire product uncropped in vertical 9:16.";
           for (let t = 1; t <= 2 && !isolatedUrl; t++) {
             try {
               const qi = await callApi({ task: "generate_angle", aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: isoSrc, imagePrompt: isoPrompt }, 42000, sig);
@@ -16163,7 +16165,6 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   setInterval(syncProductFlow, 450);
 })();
 </script>
-<script id="nx-v112-1-hero-auto">eval(atob("KGZ1bmN0aW9uKCl7bGV0IGxhc3RUcmlnZ2VyPSIiO2Z1bmN0aW9uIGNoZWNrQW5kVHJpZ2dlckhlcm8oKXtjb25zdCBidG49ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImJ0bkdlbjNBbmdsZXMiKTtpZihidG4pe2J0bi5zdHlsZS5kaXNwbGF5PSJpbmxpbmUtZmxleCI7YnRuLmRpc2FibGVkPWZhbHNlO31jb25zdCBjcz1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCAibnhDYXB0dXJlU3RhdHVzIik7aWYoY3MmJmNzLnRleHRDb250ZW50JiYvaXNvbGFyIDEgXHUwMGZhbmljYSB1bmlkYWRlfE5cdTAwZTNvIGNvbnNlZ3VpIGlzb2xhci9pLnRlc3QoY3MudGV4dENvbnRlbnQpKXtjb25zdCBmaT1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCgicHJvZHVjdEltZyIpO2lmKGZpJiZmaS5maWxlcyYmZmkuZmlsZXNbMF0pe2NvbnN0IGs9ZmkuZmlsZXNbMF0ubmFtZSsifCIrZmkuZmlsZXNbMF0uc2l6ZTtpZihrIT09bGFzdFRyaWdnZXImJmJ0bil7bGFzdFRyaWdnZXI9aztjcy5zdHlsZS5jb2xvcj0iIzZlZTdiNyI7Y3MudGV4dENvbnRlbnQ9IkdlcmFuZG8gMSBcdTAwZGFuaWNhIEltYWdlbSBIZXJvIEZyb250YWwgUE5HIGZpZWwgYW8gcHJvZHV0by4uLiI7YnRuLmNsaWNrKCk7fX19fXNldEludGVydmFsKGNoZWNrQW5kVHJpZ2dlckhlcm8sNjAwKTt9KSgpOw=="))</script>
 
 
 
@@ -16175,45 +16176,42 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 
 
 
-<!-- NEXORA_V113_1_FIX -->
+
+
+
+<!-- NEXORA_V114_0_CORE -->
 <script>
 (function(){
-  // Intercepta chamadas de geracao de imagem Hero/3Angles para garantir prompt de APENAS 1 UNIDADE ISOLADA EM PNG
-  const _origFetch = window.fetch;
-  window.fetch = async function(input, init) {
+  function getAuthToken() {
     try {
-      const url = typeof input === 'string' ? input : (input && input.url) || '';
-      if (init && typeof init.body === 'string' && /angle|hero|cutout|remove-bg|image|generate/i.test(url)) {
-        const bodyObj = JSON.parse(init.body);
-        if (bodyObj && (bodyObj.mode === '3angles' || bodyObj.angles || bodyObj.singleHero || /3angles|hero/i.test(JSON.stringify(bodyObj)))) {
-          bodyObj.singleUnitOnly = true;
-          bodyObj.count = 1;
-          bodyObj.heroPromptOverride =
-            'SINGLE ISOLATED PRODUCT UNIT ONLY (1 unit centered, strictly NO duplicates, NO multiple color variations side by side, NO collage). ' +
-            'Front-facing studio product photography of the exact single product from reference, isolated on pure transparent background PNG (720x1280 vertical 9:16), crisp edges, studio lighting, 8k commercial quality.';
-          init = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
-        }
-      }
+      const k = Object.keys(localStorage).find(x => x.includes('auth-token'));
+      if (k) return JSON.parse(localStorage.getItem(k))?.access_token || '';
     } catch (_) {}
-    return _origFetch.call(this, input, init);
-  };
-
-  function generateAidaNarration(prod, dur) {
-    const cleanProd = String(prod || '').trim();
-    if (dur <= 10) {
-      return 'Olha o que esse ' + cleanProd + ' faz em segundos! Acabamento impecável, super prático no dia a dia e resultado profissional sem esforço. Toque no link abaixo e garanta o seu agora antes que acabe!';
-    }
-    if (dur <= 15) {
-      return 'Cansado de perder tempo com solução que não funciona? Conheça o ' + cleanProd + ': design inteligente, alta precisão e resultado imediato logo no primeiro uso. Quem testa não larga mais. Clique no botão abaixo e garanta o seu hoje!';
-    }
-    if (dur <= 20) {
-      return 'Se você quer resultado profissional sem complicação, precisa ver esse ' + cleanProd + '. Material resistente, encaixe perfeito e praticidade real em cada detalhe para facilitar sua rotina em segundos. Aproveite a oferta especial e peça o seu no botão abaixo!';
-    }
-    return 'Você já imaginou resolver isso em poucos segundos com qualidade profissional? Esse é o ' + cleanProd + ', desenvolvido com design ergonômico, alta durabilidade e precisão máxima desde o primeiro uso. Ideal para quem busca praticidade e acabamento perfeito todos os dias. Toque no botão abaixo e garanta o seu agora!';
+    return '';
   }
 
-  function applyV1131Controls() {
-    // 1. Mantem botao Gerar Imagem Hero PNG sempre visivel
+  function buildSmartPtBrNarration(prod, dur, platform) {
+    const clean = String(prod || '').replace(/^(este|esse|esta|essa|aquele|aquela)\s+/i, '').trim();
+    const specs = (window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) ? String(window.NX_PRODUCT_SPECS.specsSummary).slice(0, 120) : '';
+    const cta = platform === 'whatsapp'
+      ? 'Chama no WhatsApp agora e garanta o seu!'
+      : platform === 'instagram' || platform === 'facebook'
+        ? 'Toque em Saiba Mais aqui embaixo e garanta o seu!'
+        : 'Toque no botão abaixo e garanta o seu agora!';
+
+    if (dur <= 10) {
+      return 'Olha o nível real desse ' + clean + '! Acabamento impecável, prático no dia a dia e resultado profissional em segundos. ' + cta;
+    }
+    if (dur <= 15) {
+      return 'Cansado de perder tempo com solução que não entrega resultado? Conheça o ' + clean + ': design inteligente, alta precisão e praticidade imediata desde o primeiro uso. ' + cta;
+    }
+    if (dur <= 20) {
+      return 'Se você busca praticidade e acabamento profissional, precisa conhecer o ' + clean + '. ' + (specs ? specs + '. ' : 'Material resistente, encaixe perfeito e desempenho superior no dia a dia. ') + cta;
+    }
+    return 'Você já imaginou resolver isso em poucos segundos com acabamento profissional? Esse é o ' + clean + ', projetado com material de alta durabilidade, design ergonômico e precisão máxima desde o primeiro uso. ' + (specs ? specs + '. ' : '') + 'Quem testa não larga mais. ' + cta;
+  }
+
+  function setupV114() {
     const bHero = document.getElementById('btnGen3Angles');
     if (bHero) {
       bHero.style.setProperty('display', 'inline-flex', 'important');
@@ -16221,79 +16219,100 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
       bHero.style.setProperty('opacity', '1', 'important');
     }
 
-    // 2. Garante clique 100% funcional no botao Gerar Narracao Persuasiva
     const bNar = document.getElementById('btnAutoInlineScript');
-    if (bNar) {
+    if (bNar && !bNar.dataset.v114Ready) {
+      bNar.dataset.v114Ready = '1';
       bNar.disabled = false;
       bNar.style.setProperty('opacity', '1', 'important');
       bNar.style.setProperty('pointer-events', 'auto', 'important');
-      bNar.style.setProperty('cursor', 'pointer', 'important');
 
-      if (!bNar.dataset.v1131Bound) {
-        bNar.dataset.v1131Bound = '1';
-        bNar.addEventListener('click', function(e) {
-          e.preventDefault();
-          e.stopPropagation();
-          e.stopImmediatePropagation();
+      bNar.addEventListener('click', async function(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
 
-          const prodEl = document.getElementById('inlineProductName');
-          const scriptEl = document.getElementById('inlineVoiceScript');
-          const errEl = document.getElementById('inlineProdErr');
-          const durEl = document.getElementById('minDuration');
-          const prod = prodEl ? prodEl.value.trim() : '';
+        const prodEl = document.getElementById('inlineProductName');
+        const scriptEl = document.getElementById('inlineVoiceScript');
+        const errEl = document.getElementById('inlineProdErr');
+        const reqBox = document.getElementById('inlineProdReqBox');
+        const durEl = document.getElementById('minDuration');
+        const platEl = document.getElementById('selAdPlatformInline');
 
-          if (!prod) {
-            if (errEl) {
-              errEl.style.display = 'block';
-              errEl.textContent = 'Preencha o nome do produto acima para gerar a narração.';
-            }
-            if (prodEl) prodEl.focus();
-            return;
+        const prod = prodEl ? prodEl.value.trim() : '';
+        if (!prod || prod.length < 2) {
+          if (reqBox) reqBox.classList.add('err-shake');
+          if (errEl) {
+            errEl.style.display = 'block';
+            errEl.textContent = '⚠️ Digite o nome do produto acima antes de gerar a narração!';
           }
-          if (errEl) errEl.style.display = 'none';
+          if (prodEl) prodEl.focus();
+          return;
+        }
+        if (reqBox) { reqBox.classList.remove('err-shake'); reqBox.classList.add('filled'); }
+        if (errEl) errEl.style.display = 'none';
 
-          const dur = Number(durEl && durEl.value) || 10;
-          let text = '';
-          if (typeof window.buildAidaScript === 'function') {
-            try { text = window.buildAidaScript(prod, dur); } catch (_) {}
-          }
-          if (!text || !String(text).trim()) {
-            text = generateAidaNarration(prod, dur);
-          }
+        const dur = Number(durEl && durEl.value) || 10;
+        const platform = (platEl && platEl.value) || 'tiktok';
 
-          if (scriptEl) {
-            scriptEl.value = text;
+        // 1. Preenche IMEDIATAMENTE com roteiro persuasivo calibrado para a duracao (zero travamento!)
+        const instantText = buildSmartPtBrNarration(prod, dur, platform);
+        if (scriptEl) {
+          scriptEl.value = instantText;
+          scriptEl.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        const chk = document.getElementById('enableVideoVoiceover');
+        if (chk) { chk.checked = true; chk.dispatchEvent(new Event('change', { bubbles: true })); }
+        const cnt = document.getElementById('inlineCharCount');
+        if (cnt) cnt.textContent = instantText.length + ' caracteres';
+
+        // 2. Refina com IA em segundo plano se houver sessao autenticada
+        const origLabel = bNar.textContent;
+        bNar.textContent = '⏳ Refinando roteiro com IA...';
+        try {
+          const token = getAuthToken();
+          const res = await fetch('/api/generate', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { 'Authorization': 'Bearer ' + token } : {})
+            },
+            body: JSON.stringify({
+              action: 'generate_script',
+              productName: prod,
+              visualDescription: (document.getElementById('productDetailHint')?.value || '').trim(),
+              macroDetail: (document.getElementById('macroTarget')?.value || '').trim(),
+              specsSummary: (window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) || '',
+              durationSec: dur,
+              platform: platform
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          const aiText = (data && (data.narrationText || data.script || data.text)) || '';
+          if (aiText && aiText.trim().length > 40 && scriptEl) {
+            scriptEl.value = aiText.trim();
             scriptEl.dispatchEvent(new Event('input', { bubbles: true }));
-            scriptEl.dispatchEvent(new Event('change', { bubbles: true }));
+            if (cnt) cnt.textContent = aiText.trim().length + ' caracteres';
+            bNar.textContent = '✅ Roteiro IA Gerado!';
+          } else {
+            bNar.textContent = '✅ Narração Pronta!';
           }
-
-          const chk = document.getElementById('enableVideoVoiceover');
-          if (chk && !chk.checked) {
-            chk.checked = true;
-            chk.dispatchEvent(new Event('change', { bubbles: true }));
-          }
-
-          const counterEl = document.getElementById('inlineScriptCharCount') || document.querySelector('#inlineVoiceScript ~ div');
-          if (counterEl && /^d+s*caracteres/i.test(counterEl.textContent.trim())) {
-            counterEl.textContent = text.length + ' caracteres';
-          }
-
-          if (typeof window.updateInlineVoiceUI === 'function') {
-            try { window.updateInlineVoiceUI(); } catch (_) {}
-          }
-        }, true);
-      }
+        } catch (_) {
+          bNar.textContent = '✅ Narração Pronta!';
+        } finally {
+          setTimeout(() => { bNar.textContent = origLabel; }, 2200);
+        }
+      }, true);
     }
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', applyV1131Controls);
+    document.addEventListener('DOMContentLoaded', setupV114);
   } else {
-    applyV1131Controls();
+    setupV114();
   }
-  setInterval(applyV1131Controls, 600);
+  setInterval(setupV114, 700);
 })();
 </script>
-<!-- /NEXORA_V113_1_FIX -->
+<!-- /NEXORA_V114_0_CORE -->
 </body>
 </html>

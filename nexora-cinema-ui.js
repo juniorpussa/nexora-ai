@@ -2305,7 +2305,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
           fr.readAsDataURL(mainFile);
         });
         if (dUrl) {
-    /* V113.1: aguarda geracao da 1 Unica Imagem Hero PNG isolada antes de exibir no thumbPreview */
+    /* V114.0: aguarda geracao da 1 Unica Imagem Hero PNG isolada antes de exibir no thumbPreview */
     if (typeof window.setUploadedProduct === "function") {
           const b64 = String(dUrl).split(",")[1] || "";
           window.setUploadedProduct(dUrl, b64, mainFile.type || "image/jpeg", true);
