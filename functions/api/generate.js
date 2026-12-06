@@ -397,7 +397,6 @@ const DEMONSTRATIVE_WORD = "(?:est[ea]s?|ess[ea]s?|aquel(?:e|a|es|as))";
 const DUP_DEMONSTRATIVE_RX = new RegExp(String.raw`(?<![\p{L}])${DEMONSTRATIVE_WORD}(?:\s+${DEMONSTRATIVE_WORD})+(?![\p{L}])`, "giu");
 const SCARCITY_RXS = [
   /\s*(?:,|(?<![\p{L}])e(?![\p{L}]))?\s*(?:enquanto|até)\s+(?:ainda\s+)?(?:tem|tiver|houver|há|durar)\s+(?:o\s+)?estoque/giu,
-  /\s*(?:,|(?<![\p{L}])e(?![\p{L}]))?\s*antes\s+que\s+(?:o\s+estoque\s+)?(?:acabe|esgote|termine|acaba)(?:\s+o\s+estoque)?/giu,
   /\s*(?:,|(?<![\p{L}])e(?![\p{L}]))?\s*(?:[úu]ltimas?\s+unidades?|[úu]ltimas?\s+pe[çc]as?|[úu]ltimo\s+lote|estoque\s+(?:limitado|acabando|baixo|quase\s+esgotado)|quase\s+esgotad[oa]s?|corre\s+que\s+(?:est[áa]\s+)?acabando|restam\s+poucas?\s+unidades?|poucas?\s+unidades?\s+(?:restantes?|dispon[íi]veis?))/giu,
 ];
 const WATERPROOF_RX = /\s*(?:,|(?<![\p{L}])e(?![\p{L}]))?\s*(?:totalmente\s+|100%\s+)?(?:[àa]\s+prova\s+d['’´`]?\s*[áa]gua|resistente\s+[àa]\s+[áa]gua|imperme[áa]vel|waterproof)(?:\s+e(?![\p{L}]))?/giu;
@@ -1649,8 +1648,16 @@ async function generateNarrationScript(body, falKey) {
     .filter(Boolean)
     .slice(0, 6);
   const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.duration || 10) || 10));
-  const targetChars = Math.min(900, Math.max(120, Number(body.targetChars) || (sec <= 12 ? 205 : sec <= 17 ? 308 : sec <= 24 ? 410 : 615)));
+  const range = sec <= 12
+    ? { min: 195, target: 205, max: 215 }
+    : sec <= 17
+      ? { min: 290, target: 305, max: 320 }
+      : sec <= 24
+        ? { min: 390, target: 410, max: 430 }
+        : { min: 580, target: 605, max: 630 };
+  const targetChars = Math.min(range.max, Math.max(range.min, Number(body.targetChars) || range.target));
   const platform = String(body.platform || "tiktok").toLowerCase();
+  const isTikTokShop = !platform || platform.includes("tiktok");
   const nicho = detectarCategoriaProduto(`${nome} ${visual}`, "");
   const copy = sortearAnguloCopy(Array.isArray(body.usedCopyAngles) ? body.usedCopyAngles.slice(-4) : []);
   const vari = variacaoPorSemente(String(body.variationSeed || body.variationNonce || crypto.randomUUID()), 0, "universal");
@@ -1668,27 +1675,93 @@ async function generateNarrationScript(body, falKey) {
           ? "chame para mandar mensagem no WhatsApp aqui embaixo"
           : platform.includes("face")
             ? "chame para tocar em Saiba Mais aqui embaixo"
-            : "chame para tocar no carrinho ou na sacolinha aqui embaixo (PROIBIDO mencionar 'carrinho laranja')";
+            : "encerre OBRIGATORIAMENTE com uma variação natural e vibrante de: 'Clica na sacolinha aqui embaixo e garanta o seu agora antes que acabe!' (PROIBIDO mencionar 'carrinho laranja' ou 'sacolinha laranja')";
 
   const systemPrompt =
-    "Você é um copywriter brasileiro especialista em vídeos campeões de vendas do TikTok Shop. Escreve narrações curtas, naturais, faladas em português do Brasil, sem clichês robóticos.";
+    "Você é um locutor e copywriter brasileiro especialista em comerciais vibrantes de TV e vídeos campeões de vendas no TikTok Shop. Escreve narrações enérgicas, naturais, dinâmicas em português do Brasil, sem clichês robóticos e na contagem EXATA de caracteres solicitada.";
   const prompt = [
-    `Escreva UMA narração inédita em português do Brasil para um vídeo vertical de ${sec} segundos vendendo: "${curto}".`,
+    `Escreva UMA narração inédita em português do Brasil em RITMO VIBRANTE DE COMERCIAL DE TV para um vídeo vertical de ${sec} segundos vendendo: "${curto}".`,
     visual ? `Características físicas reais: ${visual}.` : "",
     macro ? `Detalhe físico de destaque: ${macro}.` : "",
     specs ? `Ficha técnica REAL do anúncio (use só estes fatos): ${specs}.` : "",
     restricoes.length ? `Restrições reais — NUNCA prometa o contrário: ${restricoes.join("; ")}.` : "",
     `Nicho: ${nicho}. Ângulo de copy obrigatório: ${copy.nome} — ${copy.instrucao}.`,
-    `Estilo de abertura (gancho): ${vari.gancho}. Estilo do CTA: ${sanitizeCopyClaims(vari.cta)}. Nunca cite preço.`,
+    `Estilo de abertura (gancho): ${vari.gancho}. Nunca cite preço.`,
     ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
-    `Estrutura: gancho forte na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova/desejo → CTA final que ${ctaPlat}.`,
-    `Tamanho: entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres.`,
-    "Regras: NUNCA cite marcas registradas nem nomes de modelos famosos; não invente preço, desconto, frete ou números de estoque; PROIBIDO escassez falsa (enquanto ainda tem estoque, últimas unidades, antes que acabe, estoque limitado); NUNCA afirme característica que não esteja na ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo de texto corrido pronto para locução.",
+    `Estrutura: gancho forte e vibrante na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova visual e desejo → CTA final que ${ctaPlat}.`,
+    `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres (alvo ideal ${targetChars} caracteres), sem ficar curto nem passar do limite.`,
+    "Regras: NUNCA cite marcas registradas nem nomes de modelos famosos; PROIBIDO citar 'carrinho laranja' ou 'sacolinha laranja'; não invente preço, desconto, frete ou números de estoque (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
     anteriores.length ? `Não repita ganchos nem frases destes roteiros anteriores: ${anteriores.map((t) => `«${t}»`).join(" ")}` : "",
     `Variação #${String(body.variationNonce || Date.now()).slice(-12)}. Responda SOMENTE com o texto da narração.`,
   ]
     .filter(Boolean)
     .join("\n");
+
+  const ensureCommercialLengthAndCta = (rawText) => {
+    let t = String(rawText || "").replace(/\s{2,}/g, " ").trim();
+    const ctaDefault = "Clica na sacolinha aqui embaixo e garanta o seu agora antes que acabe!";
+    if (isTikTokShop && !/sacolinha\s+aqui\s+embaixo/i.test(t)) {
+      t = t.replace(/[^.!?]*(?:carrinho|sacolinha|link|saiba\s+mais|confere|confira)[^.!?]*[.!?]?$/i, "").trim();
+      if (t && !/[.!?]$/.test(t)) t += ".";
+      t = `${t} ${ctaDefault}`.trim();
+    }
+    const fillers = [
+      "Acabamento de alto padrão que entrega presença real em cada detalhe.",
+      "Design firme, prático e pensado para facilitar sua rotina todos os dias.",
+      "Qualidade visível de perto que faz diferença já no primeiro uso.",
+      "Visual impecável que chama atenção e supera qualquer opção comum.",
+      "Qualidade que impressiona de perto.",
+      "Acabamento firme que faz diferença.",
+      "Visual impecável em cada detalhe.",
+      "Firmeza e precisão de verdade.",
+      "Praticidade que surpreende.",
+      "Qualidade real no detalhe.",
+      "Feito para usar todo dia.",
+      "Visual de alto padrão.",
+      "Qualidade que dura.",
+      "Padrão de vitrine.",
+    ];
+    const usedF = new Set();
+    let fg = 0;
+    while (t.length < range.min && fg++ < 8) {
+      const needMin = range.min - t.length - 1;
+      const needMax = range.max - t.length - 1;
+      const avail = fillers.filter((s) => !usedF.has(s) && !t.toLowerCase().includes(s.slice(0, 18).toLowerCase()));
+      if (!avail.length) break;
+      let pick = avail.find((s) => s.length >= needMin && s.length <= needMax);
+      if (!pick) {
+        const under = avail.filter((s) => s.length <= needMax).sort((a, b) => b.length - a.length);
+        pick = under[0] || avail.sort((a, b) => a.length - b.length)[0];
+      }
+      if (!pick) break;
+      usedF.add(pick);
+      const mCta = t.match(/([^.!?]*sacolinha[^.!?]*[.!?]?)$/i);
+      if (mCta) {
+        const bodyPart = t.slice(0, mCta.index).trim();
+        t = `${bodyPart} ${pick} ${mCta[1].trim()}`.replace(/\s{2,}/g, " ").trim();
+      } else {
+        t = `${t} ${pick}`.replace(/\s{2,}/g, " ").trim();
+      }
+    }
+    if (t.length > range.max) {
+      const mCta = isTikTokShop ? t.match(/([^.!?]*sacolinha[^.!?]*[.!?]?)$/i) : null;
+      const ctaPart = mCta ? mCta[1].trim() : "";
+      const maxBody = Math.max(80, range.max - (ctaPart ? ctaPart.length + 1 : 0));
+      let bodyPart = mCta ? t.slice(0, mCta.index).trim() : t;
+      if (bodyPart.length > maxBody) {
+        const cut = bodyPart.slice(0, maxBody);
+        const lastP = Math.max(cut.lastIndexOf("."), cut.lastIndexOf("!"), cut.lastIndexOf("?"));
+        if (lastP >= Math.floor(maxBody * 0.65)) {
+          bodyPart = cut.slice(0, lastP + 1).trim();
+        } else {
+          const sp = cut.lastIndexOf(" ");
+          bodyPart = `${(sp > 40 ? cut.slice(0, sp) : cut).replace(/[,;:\-–—]+$/, "").trim()}.`;
+        }
+      }
+      t = ctaPart ? `${bodyPart} ${ctaPart}`.trim() : bodyPart;
+    }
+    return t;
+  };
 
   let lastErr = "";
   for (const model of SCRIPT_LLM_MODELS) {
@@ -1707,7 +1780,7 @@ async function generateNarrationScript(body, falKey) {
     }
     const cleaned = cleanScriptOutput(raw);
     const scan = sanitizeTrademarks(cleaned, "pt");
-    const text = sanitizeCopyClaims(scan.text, { specs: specs }).replace(/\s{2,}/g, " ").trim();
+    const text = ensureCommercialLengthAndCta(sanitizeCopyClaims(scan.text, { specs: specs }).replace(/\s{2,}/g, " ").trim());
     if (text.length < 60) {
       lastErr = "roteiro curto demais";
       continue;
@@ -3913,7 +3986,7 @@ export async function onRequestPost(context) {
       const customVoiceId = String(body.customVoiceId || "").trim();
       const gender = String(body.gender || "male").toLowerCase();
       const engIdx = Number(body.engineIndex || 0);
-      const reqSpeed = Number(body.speed || 1.14);
+      const reqSpeed = Number(body.speed || 1.18);
 
       const ELEVEN_MAP = {
         roger: "Roger", brian: "Brian", charlie: "Charlie", liam: "Liam",

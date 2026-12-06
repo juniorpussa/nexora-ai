@@ -939,6 +939,68 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       .btn-rand { width: 100%; min-height: 44px; }
       .step-title { font-size: 13.5px; }
     }
+    .nx-dual-preview {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+      width: 100%;
+    }
+    .nx-dual-preview.show { display: grid; }
+    .nx-dual-card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 10px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+    .nx-dual-thumb-wrap {
+      width: 100%;
+      aspect-ratio: 9 / 12;
+      border-radius: 7px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #0f172a;
+      position: relative;
+    }
+    .nx-dual-thumb-wrap.checker-bg {
+      background-image: linear-gradient(45deg, #1e293b 25%, transparent 25%), linear-gradient(-45deg, #1e293b 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1e293b 75%), linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+      background-color: #0b1120;
+    }
+    .nx-dual-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .nx-dual-status {
+      font-size: 10px;
+      color: #fde047;
+      text-align: center;
+      padding: 6px;
+      line-height: 1.3;
+    }
+    .nx-dual-lbl {
+      font-size: 10px;
+      font-weight: 800;
+      color: #e2e8f0;
+      text-align: center;
+      line-height: 1.25;
+      letter-spacing: 0.01em;
+    }
+    .nx-dual-lbl span {
+      display: block;
+      font-size: 9px;
+      font-weight: 600;
+      color: #38bdf8;
+    }
   </style>
   <script>
   // V114.0: auto-limpeza de Service Workers e caches antigos a cada carregamento (não toca em login/localStorage)
@@ -1252,6 +1314,22 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <input type="file" id="productImg" accept="image/*" />
                 <img id="thumbPreview" alt="Produto" />
               </label>
+              <div id="nxDualAnglePreview" class="nx-dual-preview" aria-label="Pré-visualização dos 2 ângulos isolados">
+                <div class="nx-dual-card">
+                  <div class="nx-dual-thumb-wrap checker-bg" id="nxAngle1Wrap">
+                    <img id="nxAngle1Thumb" alt="Ângulo 1: Hero Frontal" style="display:none;" />
+                    <div class="nx-dual-status" id="nxAngle1Status">Aguardando Hero...</div>
+                  </div>
+                  <div class="nx-dual-lbl">Ângulo 1: Hero Frontal<span>PNG 720×1280 isolado</span></div>
+                </div>
+                <div class="nx-dual-card">
+                  <div class="nx-dual-thumb-wrap checker-bg" id="nxAngle2Wrap">
+                    <img id="nxAngle2Thumb" alt="Ângulo 2: Lateral / Detalhe 3D" style="display:none;" />
+                    <div class="nx-dual-status" id="nxAngle2Status">Aguardando 2º ângulo...</div>
+                  </div>
+                  <div class="nx-dual-lbl">Ângulo 2: Lateral / Detalhe 3D<span>Referência 3D do vídeo</span></div>
+                </div>
+              </div>
               <button type="button" class="btn-quick-bg" id="btnQuickRemoveBg" disabled>✂️ Remover Fundo (PNG)</button>
               <button type="button" class="btn-quick-bg" id="btnGen3Angles" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(135deg,#10b981,#059669);color:#04130d;font-weight:800;border:none;">✨ Gerar Imagem Hero PNG</button>
             </div>
@@ -1260,16 +1338,16 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               <div id="durFieldWrap">
                 <label for="minDuration">Duração do Vídeo (Toque para escolher)</label>
                 <div class="nx-dur-pills" id="nxDurationPills" role="group" aria-label="Duração do Vídeo">
-                  <button type="button" class="nx-dur-pill active" data-dur="10"><strong>10s</strong><span>4 Cenas • ~2,5s cada</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="15"><strong>15s</strong><span>6 Cenas • ~2,5s cada</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="20"><strong>20s</strong><span>8 Cenas • ~2,5s cada</span></button>
-                  <button type="button" class="nx-dur-pill" data-dur="30"><strong>30s</strong><span>12 Cenas • ~2,5s cada</span></button>
+                  <button type="button" class="nx-dur-pill active" data-dur="10"><strong>10s</strong><span>6 Cortes • ~1,6s cada</span></button>
+                  <button type="button" class="nx-dur-pill" data-dur="15"><strong>15s</strong><span>8-9 Cortes • ~1,7s cada</span></button>
+                  <button type="button" class="nx-dur-pill" data-dur="20"><strong>20s</strong><span>11-12 Cortes • ~1,7s cada</span></button>
+                  <button type="button" class="nx-dur-pill" data-dur="30"><strong>30s</strong><span>15-18 Cortes • ~1,8s cada</span></button>
                 </div>
                 <select id="minDuration" class="nx-sr-hidden" aria-hidden="true" tabindex="-1">
-                  <option value="10" selected>⚡ 10s (4 Cenas)</option>
-                  <option value="15">🔥 15s (6 Cenas)</option>
-                  <option value="20">💎 20s (8 Cenas)</option>
-                  <option value="30">🎬 30s (12 Cenas)</option>
+                  <option value="10" selected>⚡ 10s (6 Cortes)</option>
+                  <option value="15">🔥 15s (8-9 Cortes)</option>
+                  <option value="20">💎 20s (11-12 Cortes)</option>
+                  <option value="30">🎬 30s (15-18 Cortes)</option>
                 </select>
               </div>
 
@@ -1609,10 +1687,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                   <div>
                     <label for="inlineVoiceSpeed">Ritmo da Fala</label>
                     <select id="inlineVoiceSpeed">
-                      <option value="1.05">Comercial Natural (1.05x)</option>
-                      <option value="1.14" selected>⚡ Dinâmico TikTok (1.14x • Padrão)</option>
-                      <option value="1.18">🔥 Rápido Viral (1.18x)</option>
-                      <option value="1.20">🚀 Máximo ElevenLabs (1.20x)</option>
+                      <option value="1.08">Comercial Natural (1.08x)</option>
+                      <option value="1.14">⚡ Dinâmico TikTok (1.14x)</option>
+                      <option value="1.18" selected>🔥 Ritmo Comercial TV (1.18x • Padrão)</option>
+                      <option value="1.20">🚀 Máximo Vibrante (1.20x)</option>
                     </select>
                   </div>
                 </div>
@@ -1893,7 +1971,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         </section>
 
         <!-- PRIMARY ACTION BUTTONS -->
-        <button type="button" class="btn-generate" id="btnBuild">🎬 Gerar Superprodução Nível 10 (10s • 7 Cortes Cinema)</button>
+        <button type="button" class="btn-generate" id="btnBuild">🎬 Gerar Superprodução (10s • 6 Cortes Dinâmicos)</button>
         <button type="button" class="btn-generate hidden" id="btnRunVideoLab">🧪 Aplicar Narração + Legendas no Vídeo Importado (Zero Custo Vídeo)</button>
         <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar Imagem 9:16 Cinema (Nano Banana)</button>
         <button type="button" class="btn-generate hidden" id="btnGenVoice">🎙️ Gerar Narração PT-BR (10s • Voz Masculina)</button>
@@ -3068,33 +3146,34 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     }
 
     function getUrgencyPlatformCtaVariants(activePlat, meta) {
-      // V53: CTAs sem escassez falsa (nada de "enquanto tem estoque", "últimas unidades", "antes que acabe")
+      // CTAs blindadas TikTok Shop (sem "carrinho laranja", sem promessas proibidas)
+      const poss = (meta && meta.poss) ? meta.poss : "o seu";
       const pools = {
         tiktok: [
-          `Toque no carrinho aqui embaixo e conheça ${meta.poss} agora!`,
-          `Toque no carrinho aqui embaixo e veja ${meta.poss} de perto!`,
-          `Toque na sacolinha aqui embaixo e confira ${meta.poss} hoje!`,
-          `Clique no carrinho aqui embaixo e leve ${meta.poss} para você!`
+          `Clica na sacolinha aqui embaixo e garanta ${poss} agora antes que acabe!`,
+          `Toca na sacolinha aqui embaixo e garanta ${poss} agora antes que acabe!`,
+          `Clica na sacolinha aqui embaixo e garante ${poss} hoje antes que acabe!`,
+          `Aperta na sacolinha aqui embaixo e garanta ${poss} agora antes que acabe!`
         ],
         whatsapp: [
-          `Chama no WhatsApp agora e peça ${meta.poss}!`,
-          `Chama no WhatsApp aqui embaixo e tire suas dúvidas sobre ${meta.poss}!`,
-          `Envie mensagem no WhatsApp hoje e conheça ${meta.poss}!`
+          `Chama no WhatsApp agora e peça ${poss}!`,
+          `Chama no WhatsApp aqui embaixo e tire suas dúvidas sobre ${poss}!`,
+          `Envie mensagem no WhatsApp hoje e conheça ${poss}!`
         ],
         instagram: [
-          `Toque em Saiba Mais agora e conheça ${meta.poss}!`,
-          `Toque em Saiba Mais aqui embaixo e confira ${meta.poss}!`,
-          `Clique em Saiba Mais hoje e veja ${meta.poss} de perto!`
+          `Toque em Saiba Mais agora e conheça ${poss}!`,
+          `Toque em Saiba Mais aqui embaixo e confira ${poss}!`,
+          `Clique em Saiba Mais hoje e veja ${poss} de perto!`
         ],
         facebook: [
-          `Clique em Saiba Mais aqui embaixo e conheça ${meta.poss}!`,
-          `Toque em Saiba Mais agora e confira ${meta.poss}!`,
-          `Clique em Saiba Mais aqui embaixo e veja ${meta.poss} de perto!`
+          `Clique em Saiba Mais aqui embaixo e conheça ${poss}!`,
+          `Toque em Saiba Mais agora e confira ${poss}!`,
+          `Clique em Saiba Mais aqui embaixo e veja ${poss} de perto!`
         ],
         universal: [
-          `Clique no botão aqui embaixo e conheça ${meta.poss} agora!`,
-          `Toque no botão aqui embaixo e confira ${meta.poss}!`,
-          `Clique aqui embaixo hoje e veja ${meta.poss} de perto!`
+          `Clique no botão aqui embaixo e garanta ${poss} agora!`,
+          `Toque no botão aqui embaixo e confira ${poss}!`,
+          `Clique aqui embaixo hoje e veja ${poss} de perto!`
         ]
       };
       return pools[activePlat] || pools.tiktok;
@@ -3192,7 +3271,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       if (brIdx >= 0) hist.lastBridge = brIdx;
       hist.lastCta = cIdx;
       saveScriptHistory(hist);
-      return expandPtBrUnitsForSpeech(bestText);
+      const finalTxt = typeof window.NX_ENFORCE_TV_SCRIPT_RANGE === "function"
+        ? window.NX_ENFORCE_TV_SCRIPT_RANGE(bestText, dur, activePlat, meta, extraDesirePool)
+        : bestText;
+      return expandPtBrUnitsForSpeech(finalTxt);
     }
 
     function requireProductNameForScript(inputEl, boxId, errId) {
@@ -3493,12 +3575,19 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       refreshBtn();
     });
 
+    function getDynamicCutsUiInfo(sec) {
+      const d = Number(sec) || 10;
+      if (d <= 12) return { cuts: "6", pace: "~1,6s cada" };
+      if (d <= 17) return { cuts: "8-9", pace: "~1,7s cada" };
+      if (d <= 24) return { cuts: "11-12", pace: "~1,7s cada" };
+      return { cuts: "15-18", pace: "~1,8s cada" };
+    }
+    window.NX_GET_DYNAMIC_CUTS_INFO = getDynamicCutsUiInfo;
+
     function refreshBtn() {
       const sec = Number(minDuration.value) || 10;
-      const cuts = getCutCountForDuration(sec);
-      const prof = typeof window.NEXORA_GET_NICHE_PROFILE === "function" ? window.NEXORA_GET_NICHE_PROFILE() : null;
-      const paceTag = prof && prof.pacing === "gentle" ? "Cortes Suaves" : "Cortes Cinema";
-      btnBuild.textContent = `🎬 Gerar Superprodução (${sec}s • ${cuts} ${paceTag})`;
+      const info = getDynamicCutsUiInfo(sec);
+      btnBuild.textContent = `🎬 Gerar Superprodução (${sec}s • ${info.cuts} Cortes Dinâmicos)`;
       updateInlineVoiceUI();
       updateDirectorBanner();
     }
@@ -3819,6 +3908,41 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         img.src = dataUrl;
       });
     }
+
+    window.NX_UPDATE_DUAL_ANGLE_PREVIEW = function updateDualAnglePreview(heroUrl, sideUrl, sideLoading = false) {
+      const box = document.getElementById("nxDualAnglePreview");
+      const img1 = document.getElementById("nxAngle1Thumb");
+      const st1 = document.getElementById("nxAngle1Status");
+      const img2 = document.getElementById("nxAngle2Thumb");
+      const st2 = document.getElementById("nxAngle2Status");
+      if (!box) return;
+      if (!heroUrl && !sideUrl) {
+        box.classList.remove("show");
+        if (img1) { img1.style.display = "none"; img1.removeAttribute("src"); }
+        if (img2) { img2.style.display = "none"; img2.removeAttribute("src"); }
+        return;
+      }
+      box.classList.add("show");
+      if (heroUrl && img1) {
+        img1.src = heroUrl;
+        img1.style.display = "block";
+        if (st1) st1.style.display = "none";
+      } else if (st1) {
+        st1.style.display = "block";
+        st1.textContent = "Gerando Hero Frontal...";
+      }
+      if (sideUrl && img2) {
+        img2.src = sideUrl;
+        img2.style.display = "block";
+        if (st2) st2.style.display = "none";
+      } else {
+        if (img2) { img2.style.display = "none"; img2.removeAttribute("src"); }
+        if (st2) {
+          st2.style.display = "block";
+          st2.textContent = sideLoading ? "✨ Gerando 2º ângulo 3D..." : "Ângulo 2 pronto no vídeo";
+        }
+      }
+    };
 
     let uploadedDataUrl = "";
     let uploadedIsTransparent = false;
@@ -6797,7 +6921,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             voiceBuf = savedVoiceBuf;
           } else if (inlineVoiceScript.value.trim()) {
             stage.innerHTML = `<div class="status-msg"><strong>Gerando narração PT-BR...</strong><br/><span id="remixVoiceSt">conectando...</span></div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:65%"></div></div>`;
-            const vRes = await generateVoiceWithTripleFallback(inlineVoiceScript.value.trim(), inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.14, (st) => {
+            const vRes = await generateVoiceWithTripleFallback(inlineVoiceScript.value.trim(), inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, (st) => {
               const el = document.getElementById("remixVoiceSt"); if (el) el.textContent = st;
             }, null);
             if (vRes && vRes.audioUrl) {
@@ -7380,7 +7504,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let voicePromise = Promise.resolve(aiVoiceUrl);
       if (!preloadedVoiceBuf && !aiVoiceUrl && wantsVoice && !savedVoiceBuf && voiceScriptText) {
         voicePromise = (async () => {
-          const res = await generateVoiceWithTripleFallback(voiceScriptText, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.14, (st) => { aiVoiceStatus = st; }, runSignal);
+          const res = await generateVoiceWithTripleFallback(voiceScriptText, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, (st) => { aiVoiceStatus = st; }, runSignal);
           if (res && res.audioUrl) {
             aiVoiceUrl = res.audioUrl;
             aiVoiceEngine = res.engine;
@@ -8985,11 +9109,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           window.__nxSideAnglePngDataUrl = "";
           window.__nxSideAngleRemoteUrl = "";
           setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (720x1280 PNG)" />`, true);
+          if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
+            window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, "", true);
+          }
 
-          // 6B) DUPLA REFERÊNCIA GEOMÉTRICA INTERNA (NÃO altera #thumbPreview!):
+          // 6B) DUPLA REFERÊNCIA GEOMÉTRICA INTERNA + EXIBIÇÃO LADO A LADO NO PREVIEW:
           // Sintetiza automaticamente o Ângulo 2 (Lateral/Perfil 45°/Macro isolado, 1 unidade sem fundo) para fidelidade 3D real no vídeo
           try {
-            setCapMsg("✨ Hero PNG pronto! Gerando 2º ângulo geométrico interno (Lateral/Macro) para fidelidade 3D do vídeo...", "#fde047");
+            setCapMsg("✨ Hero PNG pronto! Gerando 2º ângulo geométrico (Lateral/Detalhe 3D) lado a lado...", "#fde047");
             const sidePrompt =
               "STUDIO 45-DEGREE LATERAL PROFILE / STRUCTURAL DETAIL SYNTHESIS — STRICTLY ONE (1) SINGLE ISOLATED PRODUCT UNIT ONLY. " +
               "Keep 100% identical geometry, single primary color, buttons, textures, and materials of " +
@@ -9017,7 +9144,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const sideEntry = {
                 key: "right_45",
                 angle: "right_45",
-                label: "2. Lateral/Macro 3D (Interno)",
+                label: "2. Lateral / Detalhe 3D",
                 url: sideCutUrl || sidePng916,
                 dataUrl: sidePng916,
                 studioUrl: sideWhite916,
@@ -9029,16 +9156,24 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               window.nexora6Angles = [heroEntry, sideEntry];
               window.__nxSideAnglePngDataUrl = sidePng916;
               window.__nxSideAngleRemoteUrl = sideCutUrl || rSide.imageUrl || "";
+              if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
+                window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, sidePng916, false);
+              }
+            } else if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
+              window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, transparent916DataUrl, false);
             }
           } catch (sideErr) {
             if (sideErr && sideErr.message === "ABORTED_RUN") throw sideErr;
+            if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
+              window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, "", false);
+            }
           }
 
           try { if (typeof window.__NEXORA_APPLY_NICHE__ === "function") window.__NEXORA_APPLY_NICHE__(); } catch {}
           try { if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") window.__NEXORA_VAULT_AUTOSAVE__("Hero PNG 720x1280"); } catch {}
 
-          setCapMsg("✅ Hero Frontal PNG (720x1280) no preview + 2º Ângulo Lateral 3D pronto internamente para o vídeo!", "#6ee7b7");
-          if (typeof showToast === "function") showToast("Hero Frontal PNG (720x1280) + Dupla Referência 3D prontos!", "ok");
+          setCapMsg("✅ Ângulo 1 (Hero Frontal) + Ângulo 2 (Lateral / Detalhe 3D) exibidos lado a lado e prontos para o vídeo!", "#6ee7b7");
+          if (typeof showToast === "function") showToast("2 Ângulos Isolados (Hero Frontal + Lateral 3D) prontos no preview!", "ok");
           return heroEntry;
         } catch (err) {
           setCapMsg(`Erro ao gerar Hero PNG: ${err.message}`, "#fca5a5");
@@ -13862,17 +13997,22 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   });
 
   // ---------------------------------------------------------------------
-  // 5) RÓTULOS DE CORTES SINCRONIZADOS COM O MOTOR REAL
+  // 5) RÓTULOS DE CORTES SINCRONIZADOS COM A ESCALA PROPORCIONAL REAL
   // ---------------------------------------------------------------------
-  function cutsFor(sec) {
-    try { return getCutCountForDuration(sec); } catch { return { 10: 4, 15: 6, 20: 8, 30: 12 }[sec] || 4; }
+  function cutsInfoFor(sec) {
+    if (typeof window.NX_GET_DYNAMIC_CUTS_INFO === "function") return window.NX_GET_DYNAMIC_CUTS_INFO(sec);
+    const d = Number(sec) || 10;
+    if (d <= 12) return { cuts: "6", pace: "~1,6s cada" };
+    if (d <= 17) return { cuts: "8-9", pace: "~1,7s cada" };
+    if (d <= 24) return { cuts: "11-12", pace: "~1,7s cada" };
+    return { cuts: "15-18", pace: "~1,8s cada" };
   }
   function syncCutLabels() {
     document.querySelectorAll(".nx-dur-pill").forEach((p) => {
       const span = p.querySelector("span");
       if (!span) return;
-      const tail = span.textContent.split("•")[1];
-      const want = `${cutsFor(Number(p.dataset.dur))} Cenas${tail ? " •" + tail : ""}`;
+      const info = cutsInfoFor(Number(p.dataset.dur));
+      const want = `${info.cuts} Cortes • ${info.pace}`;
       if (span.textContent !== want) span.textContent = want;
     });
   }
@@ -13880,16 +14020,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   if (qsDur) {
     new MutationObserver(() => {
       const sec = getTargetSec();
-      const want = `${sec}s (${cutsFor(sec)} Cenas)`;
+      const info = cutsInfoFor(sec);
+      const want = `${sec}s (${info.cuts} Cortes)`;
       if (qsDur.textContent !== want) qsDur.textContent = want;
     }).observe(qsDur, { childList: true, characterData: true, subtree: true });
   }
   const dock = document.getElementById("btnDockBuild");
   if (dock) {
     new MutationObserver(() => {
-      if (!/Gerar Vídeo \(/.test(dock.textContent)) return;
+      if (!/Gerar V[íi]deo \(/.test(dock.textContent)) return;
       const sec = getTargetSec();
-      const want = `🎬 Gerar Vídeo (${sec}s • ${cutsFor(sec)} Cenas)`;
+      const info = cutsInfoFor(sec);
+      const want = `🎬 Gerar Vídeo (${sec}s • ${info.cuts} Cortes)`;
       if (dock.textContent !== want) dock.textContent = want;
     }).observe(dock, { childList: true, characterData: true, subtree: true });
   }
@@ -14307,7 +14449,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       .replace(/\b(?:bot[ãa]o|selo)\s+laranja\b/gi, "botão")
       .replace(/\b(?:shopee|mercado\s*livre|aliexpress|shein|temu|magalu|amazon|kwai|capcut)\b/gi, "")
       .replace(/\s*,?\s*(?:enquanto|at[ée])\s+(?:ainda\s+)?(?:tem|tiver|houver|h[áa]|durar)\s+(?:o\s+)?estoque\b/gi, "")
-      .replace(/\s*,?\s*antes\s+que\s+(?:o\s+estoque\s+)?(?:acabe|esgote|termine|acaba)\b/gi, "")
       .replace(/\s*,?\s*(?:[úu]ltimas?\s+(?:unidades?|pe[çc]as?)|[úu]ltimo\s+lote|estoque\s+(?:limitado|acabando|baixo)|corre\s+que\s+est[áa]\s+acabando|restam\s+poucas?\s+unidades?)/gi, "")
       .replace(/\s*,?\s*(?:por\s+apenas\s+)?(?:R\$\s*\d[\d.,]*|\b\d{1,3}(?:[.,]\d{3})*\s*reais\b|\b\d{1,2}\s*%\s*(?:off|de\s+desconto)|compre\s+\d+\s+leve\s+\d+|frete\s+gr[áa]tis\b)/gi, "")
       .replace(/\s*,?\s*(?:100%\s+garantid[oa]s?|resultados?\s+garantidos?|efeito\s+garantido|cura\s+definitiva|milagros[oa]s?|tratamento\s+m[ée]dico|sem\s+contraindica[çc][ãa]o|cientificamente\s+comprovad[oa]|aprovad[oa]\s+pel[oa]\s+anvisa)\b/gi, "")
@@ -14320,6 +14461,93 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   }
   window.NX_SHIELD_TIKTOK_COPY = shieldTikTokCta;
 
+  function enforceTvCommercialRange(rawText, sec, plat, meta, extraFillers = []) {
+    const d = Number(sec) || 10;
+    const lim = d <= 12
+      ? { min: 195, target: 205, max: 215 }
+      : d <= 17
+        ? { min: 290, target: 305, max: 320 }
+        : d <= 24
+          ? { min: 390, target: 410, max: 430 }
+          : { min: 580, target: 605, max: 630 };
+    const isTikTok = !plat || String(plat).toLowerCase().includes("tiktok");
+    const poss = (meta && meta.poss) ? meta.poss : "o seu";
+    const defaultCta = `Clica na sacolinha aqui embaixo e garanta ${poss} agora antes que acabe!`;
+    let t = shieldTikTokCta(rawText);
+
+    if (isTikTok && !/sacolinha\s+aqui\s+embaixo/i.test(t)) {
+      t = t.replace(/[^.!?]*(?:carrinho|sacolinha|saiba\s+mais|confere|confira|link)[^.!?]*[.!?]?$/i, "").trim();
+      if (t && !/[.!?]$/.test(t)) t += ".";
+      t = `${t} ${defaultCta}`.trim();
+    }
+
+    const tvFillers = [
+      ...extraFillers,
+      "Acabamento de alto padrão que entrega presença real em cada detalhe.",
+      "Design firme, prático e pensado para facilitar sua rotina todos os dias.",
+      "Qualidade visível de perto que faz diferença já no primeiro uso.",
+      "Visual impecável que chama atenção e supera qualquer opção comum.",
+      "É o upgrade prático que eleva seu dia a dia sem complicação.",
+      "Qualidade que impressiona de perto.",
+      "Acabamento firme que faz diferença.",
+      "Prático, resistente e diferenciado.",
+      "Visual impecável em cada detalhe.",
+      "Conforto e precisão no dia a dia.",
+      "Firmeza e precisão de verdade.",
+      "Design que conquista de perto.",
+      "Praticidade que surpreende.",
+      "Qualidade real no detalhe.",
+      "Feito para usar todo dia.",
+      "Visual de alto padrão.",
+      "Qualidade que dura.",
+      "Padrão de vitrine."
+    ];
+    const usedFill = new Set();
+    let guard = 0;
+    while (t.length < lim.min && guard++ < 8) {
+      const needMin = lim.min - t.length - 1;
+      const needMax = lim.max - t.length - 1;
+      const avail = tvFillers.filter((x) => {
+        const s = String(x || "").trim();
+        return s && !usedFill.has(s) && !t.toLowerCase().includes(s.slice(0, 18).toLowerCase());
+      });
+      if (!avail.length) break;
+      let pick = avail.find((s) => s.length >= needMin && s.length <= needMax);
+      if (!pick) {
+        const under = avail.filter((s) => s.length <= needMax).sort((a, b) => b.length - a.length);
+        pick = under[0] || avail.sort((a, b) => a.length - b.length)[0];
+      }
+      if (!pick) break;
+      usedFill.add(pick);
+      const mCta = isTikTok ? t.match(/([^.!?]*sacolinha[^.!?]*[.!?]?)$/i) : null;
+      if (mCta) {
+        const bodyPart = t.slice(0, mCta.index).trim();
+        t = `${bodyPart} ${pick} ${mCta[1].trim()}`.replace(/\s{2,}/g, " ").trim();
+      } else {
+        t = `${t} ${pick}`.replace(/\s{2,}/g, " ").trim();
+      }
+    }
+    if (t.length > lim.max) {
+      const mCta = isTikTok ? t.match(/([^.!?]*sacolinha[^.!?]*[.!?]?)$/i) : null;
+      const ctaPart = mCta ? mCta[1].trim() : "";
+      const maxBody = Math.max(80, lim.max - (ctaPart ? ctaPart.length + 1 : 0));
+      let bodyPart = mCta ? t.slice(0, mCta.index).trim() : t;
+      if (bodyPart.length > maxBody) {
+        const cut = bodyPart.slice(0, maxBody);
+        const lastP = Math.max(cut.lastIndexOf("."), cut.lastIndexOf("!"), cut.lastIndexOf("?"));
+        if (lastP >= Math.floor(maxBody * 0.65)) {
+          bodyPart = cut.slice(0, lastP + 1).trim();
+        } else {
+          const sp = cut.lastIndexOf(" ");
+          bodyPart = `${(sp > 40 ? cut.slice(0, sp) : cut).replace(/[,;:\-–—]+$/, "").trim()}.`;
+        }
+      }
+      t = ctaPart ? `${bodyPart} ${ctaPart}`.trim() : bodyPart;
+    }
+    return shieldTikTokCta(t);
+  }
+  window.NX_ENFORCE_TV_SCRIPT_RANGE = enforceTvCommercialRange;
+
   function buildNicheScript(prodRaw, sec) {
     const name = shieldTikTokCta(shortProductName(prodRaw));
     const f = fieldsText();
@@ -14329,23 +14557,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const meta = inferPtMeta(name.replace(/^(mini|super|kit|novo|nova)\s+/i, "") || name);
     const fill = (t) => capFirst(t.replace(/\{DEM\}/g, meta.dem).replace(/\{N\}/g, name).replace(/\{POSS\}/g, meta.poss));
     const plat = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
-    const ctasRaw = typeof getUrgencyPlatformCtaVariants === "function" ? getUrgencyPlatformCtaVariants(plat, meta) : [`Toque no carrinho aqui embaixo e garanta ${meta.poss}!`];
+    const ctasRaw = typeof getUrgencyPlatformCtaVariants === "function"
+      ? getUrgencyPlatformCtaVariants(plat, meta)
+      : [`Clica na sacolinha aqui embaixo e garanta ${meta.poss} agora antes que acabe!`];
     const ctas = ctasRaw.map(shieldTikTokCta);
     const d = Number(sec) || 10;
-    const target = d <= 12 ? 205 : d <= 17 ? 308 : d <= 24 ? 410 : 615;
+    const target = d <= 12 ? 205 : d <= 17 ? 305 : d <= 24 ? 410 : 605;
     const specsRaw = String((window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) || f.desc || "").replace(/\s+/g, " ").trim();
     const cleanSpec = specsRaw && specsRaw.length >= 16 && specsRaw.length <= 120 && !/R\$\s*\d|http/i.test(specsRaw)
       ? `${specsRaw.replace(/[.!?]+$/, "")}.`
       : "";
     const extraPool = cleanSpec && d >= 15 ? [cleanSpec, ...EXTRA] : EXTRA;
     const shapes = d <= 12 ? [["P", "S", "C"], ["P", "S", "B", "C"]]
-      : d <= 17 ? [["P", "S", "B", "C"], ["P", "S", "B", "B", "C"], ["P", "S", "B", "R", "C"]]
-        : d <= 24 ? [["P", "S", "B", "B", "C"], ["P", "S", "B", "B", "R", "C"], ["P", "S", "B", "X", "C"]]
-          : [["P", "S", "B", "B", "B", "R", "C"], ["P", "S", "B", "B", "B", "R", "R", "C"], ["P", "S", "B", "B", "B", "R", "R", "X", "C"], ["P", "S", "B", "B", "B", "R", "X", "X", "C"]];
+      : d <= 17 ? [["P", "S", "B", "B", "C"], ["P", "S", "B", "R", "C"], ["P", "S", "B", "B", "R", "C"]]
+        : d <= 24 ? [["P", "S", "B", "B", "R", "C"], ["P", "S", "B", "B", "B", "R", "C"], ["P", "S", "B", "B", "R", "X", "C"]]
+          : [["P", "S", "B", "B", "B", "R", "R", "X", "C"], ["P", "S", "B", "B", "B", "R", "R", "X", "X", "C"], ["P", "S", "B", "B", "B", "R", "X", "X", "X", "C"]];
     let last = "";
     try { last = localStorage.getItem("nx_v45_last_script") || ""; } catch {}
     let best = "", bestScore = Infinity;
-    for (let attempt = 0; attempt < 40; attempt++) {
+    for (let attempt = 0; attempt < 48; attempt++) {
       const shape = shapes[rnd(shapes.length)];
       const bag = { P: shuffle(pool.pain), S: shuffle(pool.sol), B: shuffle(pool.ben), R: shuffle(pool.proof), X: shuffle(extraPool), C: shuffle(ctas) };
       const idx = { P: 0, S: 0, B: 0, R: 0, X: 0, C: 0 };
@@ -14353,11 +14583,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       for (const k of shape) { if (idx[k] < bag[k].length) parts.push(fill(bag[k][idx[k]++])); }
       let txt = parts.join(" ").replace(/\s+/g, " ").trim();
       if (typeof fixPtBrContractions === "function") txt = fixPtBrContractions(txt);
-      const score = Math.abs(txt.length - target) + (txt === last ? 300 : 0) + (txt.length > target * 1.18 ? txt.length - target : 0);
+      const score = Math.abs(txt.length - target) + (txt === last ? 300 : 0) + (txt.length > target + 12 ? (txt.length - target) * 2 : 0);
       if (score < bestScore) { bestScore = score; best = txt; }
-      if (score <= 8) break;
+      if (score <= 6) break;
     }
-    best = shieldTikTokCta(best);
+    best = enforceTvCommercialRange(best, d, plat, meta, pool.ben.map(fill));
     try { localStorage.setItem("nx_v45_last_script", best); } catch {}
     return typeof expandPtBrUnitsForSpeech === "function" ? expandPtBrUnitsForSpeech(best) : best;
   }
@@ -14726,7 +14956,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const aiText = await fetchBackendScript(prod, sec);
       if (myToken !== scriptToken) return;
       if (aiText && ta && ta.value === instantText) {
-        const cleanAi = shieldTikTokCta(aiText);
+        const platNow = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
+        const metaNow = typeof inferPtMeta === "function" ? inferPtMeta(shortProductName(prod)) : { poss: "o seu" };
+        const cleanAi = enforceTvCommercialRange(aiText, sec, platNow, metaNow);
         ta.value = cleanAi;
         ta.dataset.autoGen = "nx";
         ta.dispatchEvent(new Event("input", { bubbles: true }));
@@ -16132,7 +16364,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=117"></script>
-  <script src="./nexora-cinema-ui.js?v=119"></script>
+  <script src="./nexora-cinema-ui.js?v=120"></script>
 
 <script>
 (function(){

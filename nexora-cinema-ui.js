@@ -1427,21 +1427,27 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
   }
 
   function updateDurationPillsForNiche(profile) {
-    const realCutsMap = { 10: 4, 15: 6, 20: 8, 30: 12 }; // V53: ~2,5s por cena
-    const paceLbl = "~2,5s cada";
+    const realCutsLabelMap = {
+      10: { cuts: "6", pace: "~1,6s cada" },
+      15: { cuts: "8-9", pace: "~1,7s cada" },
+      20: { cuts: "11-12", pace: "~1,7s cada" },
+      30: { cuts: "15-18", pace: "~1,8s cada" }
+    };
     document.querySelectorAll(".nx-dur-pill").forEach((pill) => {
       const d = Number(pill.dataset.dur);
       const span = pill.querySelector("span");
-      if (span && realCutsMap[d]) {
-        span.textContent = `${realCutsMap[d]} Cenas • ${paceLbl}`;
+      const info = realCutsLabelMap[d];
+      if (span && info) {
+        span.textContent = `${info.cuts} Cortes • ${info.pace}`;
       }
     });
     const minDurSel = document.getElementById("minDuration");
     if (minDurSel) {
       Array.from(minDurSel.options).forEach((opt) => {
         const d = Number(opt.value);
-        if (realCutsMap[d]) {
-          opt.textContent = `${d}s (${realCutsMap[d]} Cenas)`;
+        const info = realCutsLabelMap[d];
+        if (info) {
+          opt.textContent = `${d}s (${info.cuts} Cortes)`;
         }
       });
     }
