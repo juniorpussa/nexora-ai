@@ -899,55 +899,45 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
         usedRealAltAngle = true;
       }
 
-      // Movimento 3D + troca de ângulo + PRODUTO BEM MAIOR (preenche ~82% da largura!)
-      let scX = 1.0, scY = 1.0, ox = 0, oy = 0, rot = 0, skewX = 0;
+      // Movimento 3D + troca de ângulo + PRODUTO BEM MAIOR (preenche ~82% da largura, ZERO skew/mirror!)
+      let scX = 1.0, scY = 1.0, ox = 0, oy = 0, rot = 0;
       let planTag = "1/3 HERO";
 
       if (cutIdx === 0) {
         // Plano 1: Hero Frontal Grande com aproximação firme (GSAP expo.out punch-in)
         planTag = "1/3 HERO";
-        const sc = 0.94 + expoIn * 0.06; // enquadramento aberto: produto inteiro nítido, sem excesso de zoom
+        const sc = 0.94 + expoIn * 0.08;
         scX = sc; scY = sc;
         oy = (0.45 - ease) * 8;
-        rot = Math.sin(p * Math.PI) * 0.03;
+        rot = Math.sin(p * Math.PI) * 0.02;
       } else if (cutIdx === 1) {
-        // Plano 2: Ângulo Lateral ou Super Macro inclinado com pan lateral
+        // Plano 2: Ângulo Lateral ou Super Macro com pan lateral limpo (GSAP power3)
         planTag = usedRealAltAngle ? "2/3 LATERAL" : "2/3 MACRO";
         if (usedRealAltAngle) {
-          const sc = 0.98 + smooth * 0.06;
+          const sc = 0.98 + smooth * 0.08;
           scX = sc; scY = sc;
           ox = (smooth - 0.5) * 14;
-          rot = -0.04 + smooth * 0.06;
+          rot = -0.025 + smooth * 0.04;
         } else {
-          const sc = 1.0 + smooth * 0.08; // detalhe controlado (médio close-up), nunca macro extremo que corta o produto
-          scX = sc * 0.98; scY = sc;
-          ox = (0.5 - smooth) * 18;
-          oy = (smooth - 0.5) * 10;
-          rot = -0.09 + smooth * 0.08;
-          skewX = -0.07;
+          const sc = 1.02 + expoIn * 0.08;
+          scX = sc; scY = sc;
+          ox = (0.5 - smooth) * 16;
+          oy = (smooth - 0.5) * 8;
+          rot = -0.025 + smooth * 0.03;
         }
       } else {
-        // Plano 3: Perspectiva Superior / Final Hero 3D
+        // Plano 3: Perspectiva Superior / Final Hero 3D limpo
         planTag = usedRealAltAngle ? "3/3 TOPO 3D" : "3/3 FINAL 3D";
-        if (usedRealAltAngle) {
-          const sc = 1.02 - ease * 0.04;
-          scX = sc; scY = sc;
-          oy = (ease - 0.5) * 8;
-          rot = 0.05 - ease * 0.05;
-        } else {
-          const sc = 1.02 - ease * 0.04;
-          scX = sc * (0.94 + ease * 0.06);
-          scY = sc * (0.96 + ease * 0.04);
-          ox = (ease - 0.5) * 12;
-          rot = 0.07 * (1 - ease);
-          skewX = 0.06 * (1 - ease);
-        }
+        const sc = 1.04 - ease * 0.05;
+        scX = sc; scY = sc;
+        ox = (ease - 0.5) * 10;
+        oy = (ease - 0.5) * 6;
+        rot = 0.025 * (1 - ease);
       }
 
       g.save();
       g.translate(W * 0.5 + ox, H * 0.44 + oy);
       if (rot) g.rotate(rot);
-      if (skewX) g.transform(1, 0, skewX, 1, 0, 0);
       g.scale(scX, scY);
 
       if (drawImg && (drawImg.width || drawImg.naturalWidth)) {

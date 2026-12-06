@@ -2416,26 +2416,31 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         const diff = Number((totalSec - durs.reduce((a, b) => a + b, 0)).toFixed(2));
         durs[durs.length - 1] = Number((durs[durs.length - 1] + diff).toFixed(2));
       }
-      // Sincroniza limites de corte ao milissegundo com os picos de batida (beatPeaks) da trilha (preserva duracao total exata)
+      // Sincroniza limites de corte ao milissegundo com os picos de batida (beatPeaks) da trilha (preserva duracao total exata e teto 2.20s/cena)
       if (Array.isArray(beatPeaks) && beatPeaks.length >= 3 && count >= 2) {
         let accT = 0;
         const snapped = [];
         for (let i = 0; i < count - 1; i++) {
           const targetEnd = accT + durs[i];
+          const isHookCut = i < 2;
+          const minSeg = isHookCut ? 1.15 : 1.10;
+          const maxSeg = isHookCut ? 1.55 : 2.15;
           let bestBeat = targetEnd;
-          let bestDist = 0.34;
+          let bestDist = 0.28;
           for (const b of beatPeaks) {
+            const segCandidate = b - accT;
             const dist = Math.abs(b - targetEnd);
-            if (dist < bestDist && b - accT >= 1.05 && totalSec - b >= (count - 1 - i) * 0.95) {
+            if (dist < bestDist && segCandidate >= minSeg && segCandidate <= maxSeg && totalSec - b >= (count - 1 - i) * 1.05) {
               bestDist = dist;
               bestBeat = b;
             }
           }
-          const segD = Number(Math.max(0.95, bestBeat - accT).toFixed(3));
+          const clampedEnd = Math.min(accT + maxSeg, Math.max(accT + minSeg, bestBeat));
+          const segD = Number(Math.max(1.05, Math.min(2.18, clampedEnd - accT)).toFixed(3));
           snapped.push(segD);
           accT = Number((accT + segD).toFixed(3));
         }
-        snapped.push(Number(Math.max(0.9, totalSec - accT).toFixed(3)));
+        snapped.push(Number(Math.max(1.0, totalSec - accT).toFixed(3)));
         return snapped;
       }
       return durs;
@@ -3596,8 +3601,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     function buildNegative(allowPeople, isBox = false, allowLightBg = false, allowCyan = false, allowSmoke = false) {
       const parts = [
         "split-screen", "multi-panel collage", "picture-in-picture", "divided frame", "grid layout", "side-by-side panels",
+        "mirror effect", "kaleidoscope", "mirrored edges", "reflection symmetry", "duplicated edges",
         "balanced upright on thin handle tips", "standing on a single point",
         "opening handles", "closing handles", "moving hinges", "bending parts",
+        "embossed text", "debossed letters", "micro-lettering", "engraved gibberish", "patent stamp", "PAT text", "serial numbers on product",
         "static camera", "frozen frame", "slideshow", "still image", "no motion", "paused background",
         "camera rig", "crane arm", "robotic arm", "studio equipment", "lighting stand", "softbox", "overhead light bar", "lamp fixture", "tripod", "table legs", "studio ceiling",
         "movie theater seats", "auditorium", "plastic CGI", "3D render look",
@@ -3615,7 +3622,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       if (isBox) parts.push("closing lid", "closed box");
       if (allowPeople) parts.push("deformed hands", "extra fingers");
       else parts.push("people", "hands", "fingers");
-      return parts.join(", ").slice(0, 720);
+      return parts.join(", ").slice(0, 820);
     }
 
     function getProductSpec() {
@@ -3722,13 +3729,13 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
           ? `Consistent bright natural lighting (${m.lighting}) with airy luminous depth behind.`
           : `${dna.light.text}.`;
       const prompt = [
-        "SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO multi-panel collage, NO picture-in-picture.",
+        "SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage, NO picture-in-picture.",
         leadMotion,
-        `Active cinematic camera movement around the motionless product: smooth 180-degree orbital camera arc, dynamic dolly zoom-in, low-angle heroic sweep and 100mm macro detail pass with rapid clean hard cuts. Product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point; 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending. High-budget 9:16 flagship commercial cinema ${m.genre} commercial film, ultra-realistic physical optics, silent video.${smokeGuard}`,
+        `Active cinematic camera movement around the motionless product: smooth 180-degree orbital camera arc, dynamic dolly zoom-in, whip-pan, low-angle heroic sweep and 100mm macro detail pass with rapid clean hard cuts. Product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point; 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending; clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks. High-budget 9:16 flagship commercial cinema ${m.genre} commercial film, ultra-realistic physical optics, silent video.${smokeGuard}`,
         productAnchor,
         `Lighting: ${lightClause}`
       ].join(" ");
-      return clampPrompt(prompt, 1300);
+      return clampPrompt(prompt, 1400);
     }
 
     function buildStandaloneImagePrompt(m, dna) {
@@ -4550,6 +4557,8 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     }
 
 function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, angleRad = 0, alpha = 1, filterStr = "none") {
+  // SINGLE FULL-FRAME 9:16 CINEMA RENDER — ZERO efeito mirror/caleidoscópio, ZERO faixas duplicadas nas bordas,
+  // e 100% fidelidade às curvas GSAP (punch-in zoom, speed-ramp, panX/panY e micro-pulso beatPeaks)
   const cw = canvas.width, ch = canvas.height;
   if (!mediaEl || mediaEl === canvas) return;
   c2d.save();
@@ -4567,42 +4576,42 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   const safeSy = Math.max(0, Number(crop && crop.sy) || 0);
   const sRatio = safeSw / safeSh;
 
-  // Escala fixa em 1.0 (sem Ken Burns / zoom contínuo) com margem segura para não cortar o produto
+  // Cover real edge-to-edge 9:16 (nunca deixa borda preta nem faixa borrada/espelhada lateral)
   let baseW = cw, baseH = ch;
-  if (sRatio > cRatio) { baseW = cw; baseH = cw / sRatio; }
-  else { baseH = ch; baseW = ch * sRatio; }
+  if (sRatio > cRatio) { baseH = ch; baseW = baseH * sRatio; }
+  else { baseW = cw; baseH = baseW / sRatio; }
 
-  const sc = 1.0;
+  const safeAngle = Math.max(-0.045, Math.min(0.045, Number(angleRad) || 0));
+  const clampedScale = Math.max(1.0, Math.min(1.18, Number(scale) || 1.0));
+  const cosA = Math.abs(Math.cos(safeAngle));
+  const sinA = Math.abs(Math.sin(safeAngle));
+  const safePanX = Math.max(-cw * 0.045, Math.min(cw * 0.045, Number(panX) || 0));
+  const safePanY = Math.max(-ch * 0.04, Math.min(ch * 0.04, Number(panY) || 0));
+  const reqScaleX = (cw + Math.abs(safePanX) * 2) / Math.max(1, baseW * cosA - baseH * sinA);
+  const reqScaleY = (ch + Math.abs(safePanY) * 2) / Math.max(1, baseH * cosA - baseW * sinA);
+  const minSafe = Math.max(1.01, reqScaleX, reqScaleY);
+  const sc = Math.min(1.20, Math.max(clampedScale, minSafe));
   const dw = baseW * sc, dh = baseH * sc;
-
-  // Fundo desfocado suave caso haja margem lateral/superior
-  if (dw < cw || dh < ch) {
-    c2d.save();
-    c2d.globalCompositeOperation = "source-over";
-    c2d.globalAlpha = alpha * 0.45;
-    try { c2d.filter = "blur(6px) brightness(0.92)"; } catch (_) {}
-    let bgW = cw, bgH = ch;
-    if (sRatio > cRatio) { bgH = ch; bgW = ch * sRatio; }
-    else { bgW = cw; bgH = cw / sRatio; }
-    c2d.drawImage(mediaEl, safeSx, safeSy, safeSw, safeSh, (cw - bgW) / 2, (ch - bgH) / 2, bgW, bgH);
-    c2d.restore();
-  }
 
   c2d.save();
   c2d.globalCompositeOperation = "source-over";
   c2d.globalAlpha = alpha;
   try { c2d.filter = filterStr || "none"; } catch (_) {}
-  c2d.translate(cw / 2, ch / 2);
-  if (angleRad !== 0) c2d.rotate(angleRad);
+  c2d.translate(cw / 2 + safePanX, ch / 2 + safePanY);
+  if (safeAngle !== 0) c2d.rotate(safeAngle);
   c2d.drawImage(mediaEl, safeSx, safeSy, safeSw, safeSh, -dw / 2, -dh / 2, dw, dh);
   c2d.restore();
 }
 
 
     function drawMirrorPunchIn(c2d, mediaEl, crop, progress, filterStr) {
-      /* NEXORA_V111_9_NO_BLUR_PUNCH: sem blur e sem corte do produto */
+      /* ZERO EFEITO MIRROR / CALEIDOSCÓPIO: punch-in limpo 100% full-frame 9:16 com curva GSAP expo.out */
       if (!mediaEl || mediaEl === canvas) return;
-      const z = 1 + Math.sin(Math.min(1, Math.max(0, progress)) * Math.PI) * 0.05;
+      const p = Math.min(1, Math.max(0, progress));
+      const curve = (window.NEXORA_CINEMA_MOTION && typeof window.NEXORA_CINEMA_MOTION.easeExpoOut === "function")
+        ? window.NEXORA_CINEMA_MOTION.easeExpoOut(p)
+        : Math.sin(p * Math.PI);
+      const z = 1.02 + curve * 0.09;
       drawCroppedCover(c2d, mediaEl, crop, z, 0, 0, 0, 1, filterStr || "none");
     }
 
@@ -7075,33 +7084,60 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return 3;
     }
 
-    // Monta cortes secos multi-ângulo rápidos (~1,5s–2,1s cada: frontal, 45°/180°, punch-zoom, macro 100mm, zenital)
+    // ESCALA PROPORCIONAL OBRIGATÓRIA DE CORTES INÉDITOS POR DURAÇÃO (ZERO LOOP / ZERO CENA ESTICADA > 2,2s):
+    // • 10s: 6 cortes inéditos (2 cortes rápidos no gancho <=3s + 3 detalhes/ângulos + 1 fechamento estável)
+    // • 15s: 9 cortes inéditos (1,5s–1,9s cada, combinando 2 clipes base distintos nos melhores ângulos)
+    // • 20s: 12 cortes inéditos (1,5s–1,9s cada, combinando 2 a 3 clipes base distintos)
+    // • 30s: 17 cortes inéditos (1,6s–2,0s cada, combinando 3 clipes base distintos)
     function nxVeoAssemble(baseGenerated, totalSec) {
       const S = baseGenerated.length;
       if (!S) return [];
+      const durSec = Math.max(8, Number(totalSec) || 10);
       const mk = (b, a, z, style, dur) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style, nxDur: dur });
-      const targetCuts = totalSec <= 12 ? 5 : totalSec <= 17 ? 8 : totalSec <= 24 ? 11 : 15;
-      const perCut = Number((totalSec / targetCuts).toFixed(2));
-      const windows = [
-        [0.03, 0.24],
-        [0.25, 0.46],
-        [0.47, 0.68],
-        [0.69, 0.90],
-        [0.14, 0.36],
-        [0.37, 0.59],
-        [0.60, 0.84],
+      const targetCuts = durSec <= 12 ? 6 : durSec <= 17 ? 9 : durSec <= 24 ? 12 : 17;
+
+      // Durações calibradas: SEMPRE 2 cortes rápidos nos primeiros 3s (1.42s + 1.43s = 2.85s) e nenhuma cena > 2.15s
+      const hook1 = 1.42;
+      const hook2 = 1.43;
+      const closeDur = durSec <= 12 ? 1.95 : durSec <= 17 ? 1.85 : 1.90;
+      const middleCount = Math.max(1, targetCuts - 3);
+      const middleRem = Math.max(1.2, durSec - hook1 - hook2 - closeDur);
+      const rawMid = middleRem / middleCount;
+      const durs = [hook1, hook2];
+      for (let m = 0; m < middleCount; m++) {
+        const microVar = (m % 2 === 0 ? -0.05 : 0.05);
+        durs.push(Number(Math.max(1.25, Math.min(2.10, rawMid + microVar)).toFixed(3)));
+      }
+      durs.push(closeDur);
+      const sumAll = durs.reduce((acc, x) => acc + x, 0);
+      durs[durs.length - 1] = Number(Math.max(1.25, Math.min(2.15, durs[durs.length - 1] + (durSec - sumAll))).toFixed(3));
+
+      // Janelas estritamente dentro de [0.02, 0.94] -> ZERO frame preto ou congelado em 0:06s ou nas viradas!
+      const uniqueWindows = [
+        [0.02, 0.17],
+        [0.18, 0.33],
+        [0.34, 0.49],
+        [0.50, 0.65],
+        [0.66, 0.80],
+        [0.80, 0.94],
+        [0.08, 0.24],
+        [0.26, 0.42],
+        [0.44, 0.60],
+        [0.62, 0.78],
+        [0.76, 0.92],
+        [0.12, 0.28],
       ];
-      const cutCycle = ["orbit_180", "punch_zoom", "macro_100mm", "zenith_top", "kinetic_showcase"];
+      const cutCycle = ["punch_zoom", "orbit_180", "macro_100mm", "zenith_top", "kinetic_showcase", "punch_zoom", "orbit_180", "macro_100mm"];
       const seq = [];
       for (let k = 0; k < targetCuts; k++) {
-        const clip = baseGenerated[k % S];
-        const winIdx = Math.floor(k / S) % windows.length;
-        const [a, z] = windows[winIdx];
+        const clipIdx = S === 1 ? 0 : (k === 0 ? 0 : (k === targetCuts - 1 ? 0 : (k % S)));
+        const clip = baseGenerated[clipIdx];
+        const passOnClip = Math.floor(k / S);
+        const winIdx = (passOnClip + clipIdx * 2) % uniqueWindows.length;
+        const [a, z] = uniqueWindows[winIdx];
         const style = k === 0 ? "hero_open" : (k === targetCuts - 1 ? "hero_close" : cutCycle[(k - 1) % cutCycle.length]);
-        seq.push(mk(clip, a, z, style, perCut));
+        seq.push(mk(clip, a, z, style, durs[k]));
       }
-      const sum = seq.reduce((acc, x) => acc + x.nxDur, 0);
-      seq[seq.length - 1].nxDur = Number((seq[seq.length - 1].nxDur + (totalSec - sum)).toFixed(2));
       return seq;
     }
 
@@ -7487,12 +7523,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           return angleSrc;
         };
 
-        // V106 Passo B: keyframe de bancada limpa (flux-pro/kontext no servidor) SEMPRE a partir da foto limpa de 1 unidade
+        // V106 Passo B: keyframe de bancada limpa com DUPLA REFERÊNCIA GEOMÉTRICA (Ângulo 1 Hero Frontal + Ângulo 2 Lateral/Macro)
         const nxVeoKeyframe = async (i, heroSrc) => {
           const flat = await nxFlat(heroSrc);
+          const kitNow = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
+          const sideEntry = kitNow.find((a) => a.key === "right_45" || a.key === "side_profile") || null;
+          const altRaw = (i % 2 === 1 ? (window.__nxHeroPngDataUrl || "") : (window.__nxSideAnglePngDataUrl || (sideEntry && (sideEntry.dataUrl || sideEntry.url)) || ""));
+          const flatAlt = altRaw && altRaw !== heroSrc ? await nxFlat(altRaw) : "";
+          const refs = flatAlt ? [flat, flatAlt] : [flat];
           for (let t = 0; t < 2; t++) {
             try {
-              const qa = await callApi({ task: "generate_angle", sceneKeyframe: true, aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: flat, shotIdx: i }, 42000, runSignal);
+              const qa = await callApi({ task: "generate_angle", sceneKeyframe: true, aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: flat, referenceImages: refs, shotIdx: i }, 42000, runSignal);
               const u = await nxPollKf(qa, runSignal);
               if (u) return u;
             } catch (e) { if (runSignal.aborted) throw e; }
@@ -7537,10 +7578,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           resolveCut1Photo(keyframeUrls[1] || null);
         }
 
-        // V53: escolhe a referência real (Kit 6 Ângulos PNG → foto original) para a cena; nunca gera imagem nova
-        const pickKitReferenceForAct = async (act) => {
+        // V53 + Dupla Referência Geométrica: alterna Ângulo 1 (Hero Frontal) e Ângulo 2 (Lateral/Perfil/Macro isolado) entre os clipes
+        const pickKitReferenceForAct = async (act, cutIdx = 0) => {
           const kit = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
-          const wanted = Array.isArray(act && act.kitKeys) ? act.kitKeys : ["frontal"];
+          const wanted = cutIdx % 2 === 1
+            ? ["right_45", "side_profile", ...(Array.isArray(act && act.kitKeys) ? act.kitKeys : []), "frontal"]
+            : (Array.isArray(act && act.kitKeys) ? act.kitKeys : ["frontal"]);
           let hit = null;
           for (const k of wanted) { hit = kit.find((a) => a.key === k); if (hit) break; }
           if (!hit) hit = kit.find((a) => a.key === "frontal") || kit[0] || null;
@@ -7577,10 +7620,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             personRefForAfter = await Promise.race([cut1PhotoReadyPromise, sleep(45000).then(() => keyframeUrls[1] || null)]);
           }
 
-          // V53: ZERO "Foto 4K" intermediária — o clipe parte direto do Kit 6 Ângulos PNG já salvo (sem regerar, sem custo extra)
+          // V53: ZERO "Foto 4K" intermediária — o clipe parte direto da Dupla Referência Geométrica PNG já salva (Ângulo 1 Frontal + Ângulo 2 Lateral/Macro)
           let kfUrl = keyframeUrls[i] || null;
           if (!kfUrl) {
-            kfUrl = await pickKitReferenceForAct(act);
+            kfUrl = await pickKitReferenceForAct(act, i);
             if (kfUrl && !isVeo) { pipeStates[i].status = "keyframe do cenario unico..."; renderPipelineUI(); kfUrl = (await nxSceneKeyframe(i, act, kfUrl)) || kfUrl; }
             if (kfUrl && isVeo) {
               pipeStates[i].status = "compondo cena cinematográfica 9:16 com Hero PNG fiel...";
@@ -8923,7 +8966,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const { transparent916DataUrl, whiteStudioBase916 } = await normalizeHeroPng720x1280(rawPngDataUrl, mediaSourceUrl);
           const b64_1 = transparent916DataUrl.split(",")[1] || "";
 
-          // 6) Carrega no #thumbPreview e no estado oficial do vídeo (uploadedDataUrl, uploadedBase64, nexora3Angles, nexora6Angles)
+          // 6) Carrega 1 Única Imagem Hero Frontal PNG no #thumbPreview e no estado oficial do vídeo
           setUploadedProduct(transparent916DataUrl, b64_1, "image/png", true, false);
           const heroEntry = {
             key: "frontal",
@@ -8939,13 +8982,63 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           window.nexora6Angles = [heroEntry];
           window.__nxHeroPngDataUrl = transparent916DataUrl;
           window.__nxHeroPngRemoteUrl = angle1Url || "";
+          window.__nxSideAnglePngDataUrl = "";
+          window.__nxSideAngleRemoteUrl = "";
           setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (720x1280 PNG)" />`, true);
+
+          // 6B) DUPLA REFERÊNCIA GEOMÉTRICA INTERNA (NÃO altera #thumbPreview!):
+          // Sintetiza automaticamente o Ângulo 2 (Lateral/Perfil 45°/Macro isolado, 1 unidade sem fundo) para fidelidade 3D real no vídeo
+          try {
+            setCapMsg("✨ Hero PNG pronto! Gerando 2º ângulo geométrico interno (Lateral/Macro) para fidelidade 3D do vídeo...", "#fde047");
+            const sidePrompt =
+              "STUDIO 45-DEGREE LATERAL PROFILE / STRUCTURAL DETAIL SYNTHESIS — STRICTLY ONE (1) SINGLE ISOLATED PRODUCT UNIT ONLY. " +
+              "Keep 100% identical geometry, single primary color, buttons, textures, and materials of " +
+              prodLabelForHero + (descLabelForHero ? " (" + descLabelForHero + ")" : "") +
+              " from the Frontal Hero reference, rotated smoothly to a clean 45-degree side-profile structural perspective showing side depth and craftsmanship, centered alone on pure solid white #FFFFFF seamless background. Clean blank hub free of any embossed text, micro-lettering, numbers, logos, or watermarks. Vertical 9:16.";
+            const qSide = await callApi({
+              task: "generate_angle",
+              sideAnglePng: true,
+              aspectRatio: "9:16",
+              aspect_ratio: "9:16",
+              imageUrl: whiteStudioBase916 || isolatedUrl,
+              referenceImages: [whiteStudioBase916 || isolatedUrl, refImages[0]].filter(Boolean).slice(0, 2),
+              productName: prodLabelForHero,
+              visualDescription: descLabelForHero,
+              specsSummary: specsLabelForHero,
+              imagePrompt: sidePrompt
+            }, 48000, sig);
+            const rSide = await pollFalJob(qSide, () => {}, sig);
+            if (rSide && rSide.imageUrl) {
+              const sideCutUrl = await removeBgFromUrl(rSide.imageUrl, () => {}, sig);
+              const sideSrcUrl = sideCutUrl || rSide.imageUrl;
+              const blob2 = await fetchMediaBlob(sideSrcUrl);
+              const rawSideDataUrl = await blobToDataUrl(blob2);
+              const { transparent916DataUrl: sidePng916, whiteStudioBase916: sideWhite916 } = await normalizeHeroPng720x1280(rawSideDataUrl, sideSrcUrl);
+              const sideEntry = {
+                key: "right_45",
+                angle: "right_45",
+                label: "2. Lateral/Macro 3D (Interno)",
+                url: sideCutUrl || sidePng916,
+                dataUrl: sidePng916,
+                studioUrl: sideWhite916,
+                internalVideoRef: true,
+                savedAt: Date.now(),
+                kitV: window.NX_KIT_V
+              };
+              window.nexora3Angles = [heroEntry, sideEntry];
+              window.nexora6Angles = [heroEntry, sideEntry];
+              window.__nxSideAnglePngDataUrl = sidePng916;
+              window.__nxSideAngleRemoteUrl = sideCutUrl || rSide.imageUrl || "";
+            }
+          } catch (sideErr) {
+            if (sideErr && sideErr.message === "ABORTED_RUN") throw sideErr;
+          }
 
           try { if (typeof window.__NEXORA_APPLY_NICHE__ === "function") window.__NEXORA_APPLY_NICHE__(); } catch {}
           try { if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") window.__NEXORA_VAULT_AUTOSAVE__("Hero PNG 720x1280"); } catch {}
 
-          setCapMsg("✅ 1 Única Imagem Hero Frontal PNG (720x1280 sem fundo) pronta e carregada no vídeo!", "#6ee7b7");
-          if (typeof showToast === "function") showToast("Imagem Hero Frontal PNG (720x1280) gerada e carregada!", "ok");
+          setCapMsg("✅ Hero Frontal PNG (720x1280) no preview + 2º Ângulo Lateral 3D pronto internamente para o vídeo!", "#6ee7b7");
+          if (typeof showToast === "function") showToast("Hero Frontal PNG (720x1280) + Dupla Referência 3D prontos!", "ok");
           return heroEntry;
         } catch (err) {
           setCapMsg(`Erro ao gerar Hero PNG: ${err.message}`, "#fca5a5");
@@ -15447,19 +15540,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     const isImg = Boolean(o.isImg);
     if (isImg) paintBackdrop(c, cw, ch, Boolean(o.isLightNiche));
-    // Escala FIXA 1.0 (contain): o produto nunca é cortado nas bordas
-    const s = isImg ? Math.min((cw * 0.84) / dm.sw, (ch * 0.7) / dm.sh) : Math.min(cw / dm.sw, ch / dm.sh);
+    // SINGLE FULL-FRAME 9:16 COVER (ZERO faixas duplicadas borradas e ZERO efeito mirror/caleidoscópio)
+    const s = isImg ? Math.min((cw * 0.84) / dm.sw, (ch * 0.7) / dm.sh) : Math.max(cw / dm.sw, ch / dm.sh);
     const dw = dm.sw * s, dh = dm.sh * s;
     const baseX = (cw - dw) / 2, baseY = isImg ? ch * 0.47 - dh / 2 : (ch - dh) / 2;
-
-    if (!isImg && (dw < cw - 1 || dh < ch - 1)) {
-      c.save();
-      c.globalAlpha = 0.5;
-      try { c.filter = "blur(24px) brightness(0.6)"; } catch {}
-      const cs = Math.max(cw / dm.sw, ch / dm.sh);
-      c.drawImage(el, dm.sx, dm.sy, dm.sw, dm.sh, (cw - dm.sw * cs) / 2, (ch - dm.sh * cs) / 2, dm.sw * cs, dm.sh * cs);
-      c.restore();
-    }
 
     const userFilter = o.renderFilter && o.renderFilter !== "none" ? o.renderFilter : "";
     const paint = (x, alpha, blurPx) => {
@@ -15475,10 +15559,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         c.fillRect(cw / 2 + x - dw * 0.45, baseY + dh * 0.9, dw * 0.9, dh * 0.18);
       }
       if (o.synth) {
-        // Corte sintetizado a partir de clipe já pronto: leve push-in + deriva lateral (máx. 1.05x, nunca corta o produto)
+        // Corte sintetizado com curva GSAP power3.out (push-in limpo máx. 1.07x, sem duplicação de borda)
         const prog = Math.min(1, Math.max(0, o.cEl / Math.max(0.001, o.cEl + o.cRem)));
-        const z = 1 + 0.05 * prog;
-        const cx = cw / 2 + x + (o.synthDir || 1) * (prog - 0.5) * 0.03 * cw;
+        const eased = (window.NEXORA_CINEMA_MOTION && typeof window.NEXORA_CINEMA_MOTION.easePower3Out === "function")
+          ? window.NEXORA_CINEMA_MOTION.easePower3Out(prog)
+          : prog;
+        const z = 1.01 + 0.06 * eased;
+        const cx = cw / 2 + x + (o.synthDir || 1) * (eased - 0.5) * 0.025 * cw;
         const cy = baseY + dh / 2;
         c.translate(cx, cy); c.scale(z, z); c.translate(-(cw / 2 + x), -cy);
       }
@@ -15486,17 +15573,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       c.restore();
     };
 
-    if (amt <= 0.001) { paint(0, 1, 0); return; }
-    const blurPx = amt * 14;
-    const sign = Math.sign(off) || 1;
-    const wrap = off - sign * cw;
-    paint(off, 1, blurPx);
-    paint(wrap, 1, blurPx);
-    for (let k = 1; k <= 3; k++) {
-      const g = sign * k * amt * 0.05 * cw;
-      paint(off + g, 0.2, blurPx * 1.3);
-      paint(wrap + g, 0.2, blurPx * 1.3);
-    }
+    paint(0, 1, 0);
   };
 
   log("Patch v48 ativo");
@@ -16055,7 +16132,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=117"></script>
-  <script src="./nexora-cinema-ui.js?v=118"></script>
+  <script src="./nexora-cinema-ui.js?v=119"></script>
 
 <script>
 (function(){

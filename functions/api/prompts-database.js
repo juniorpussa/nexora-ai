@@ -5,7 +5,7 @@
 // ============================================================================
 
 export const NEGATIVE_PROMPT_PADRAO =
-  "no turntable spinning, no robotic 360 rotation, no floating product, no product balanced on a narrow tip, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no extra fingers";
+  "no turntable spinning, no robotic 360 rotation, no floating product, no product balanced on a narrow tip, no standing upright on thin handle tips, no mirror effect, no kaleidoscope, no mirrored edges, no split-screen, no multi-panel collage, no picture-in-picture, no embossed text, no micro-lettering, no engraved gibberish, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no prices, no extra fingers";
 
 // Cenários reais por nicho. `apoio` = superfícies autênticas; `mao` = mão natural; `detalhes` = close-ups estruturais seguros.
 export const CENARIOS_NICHO = {
@@ -158,15 +158,15 @@ export function detectarCategoriaProduto(nomeProduto = "", detalhesProduto = "")
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-// Arquitetura Modular de 6 Blocos (texto fixo do Manual V104)
+// Arquitetura Modular de 6 Blocos (texto blindado V104 + Superprodução 6.000 Prompts)
 export function montarPrompt6Blocos({ publico, identidade, cenario, apoio, detalhes, tomada = "" }) {
   return [
-    `Ultra-dynamic vertical 9:16 product showcase commercial for TikTok Shop aimed at ${publico},`,
-    "fast-paced commercial editing with rapid dry cuts, sharp whip zooms and punch zooms onto product details, crisp visual transitions,",
-    `${identidade}, completely unbranded with zero logos,`,
-    `held firmly in a realistic human hand showing natural grip and five natural fingers, OR ${apoio} in ${cenario} — strictly never balanced upright on narrow tips and never floating,`,
-    `showcasing 4-5 real macro structural details (${detalhes}), metallic/matte textures and ergonomics through dynamic camera angles — strictly NO complex mechanical actions like cutting nails, pouring liquids, or assembling small parts,${tomada ? ` ${tomada},` : ""}`,
-    "natural hand anatomy with five natural fingers per hand, sharp product consistency across every cut, no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos.",
+    `SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY (STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage): Ultra-dynamic vertical 9:16 product showcase commercial for TikTok Shop aimed at ${publico},`,
+    "fast-paced commercial editing with rapid clean hard cuts, sharp whip zooms, smooth 180-degree orbital camera arc, dynamic dolly zoom-in and 100mm macro detail pass onto product details, crisp visual transitions,",
+    `${identidade}, completely unbranded with clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks, 100% frozen static object with handles and hinges locked motionless,`,
+    `product lying flat horizontally resting naturally on ${apoio} in ${cenario} with full contact shadow — strictly never balanced upright on thin handle tips, never standing on a single point, never floating,`,
+    `showcasing 4-5 real macro structural details (${detalhes}), metallic/matte textures and ergonomics through active cinema camera angles — strictly NO complex mechanical actions like cutting nails, opening/closing handles, pouring liquids, or assembling small parts,${tomada ? ` ${tomada},` : ""}`,
+    "natural hand anatomy with five natural fingers per hand if any hand appears, sharp product consistency across every cut, no turntable spinning, no robotic 360 rotation, no mirror symmetry, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no prices.",
   ].join(" ");
 }
 
@@ -285,9 +285,9 @@ export const GANCHOS_PTBR = [
   "provocação leve sobre o que todo mundo usa", "mini história de duas frases", "contraste entre trabalhoso e prático",
 ];
 export const CTAS_PTBR = [
-  "toca no carrinho laranja e confere", "dá uma olhada no carrinho laranja aqui embaixo", "clica no carrinho laranja e vê de perto",
-  "o carrinho laranja tá logo abaixo, é só tocar", "confere no carrinho laranja e escolhe o seu", "vai no carrinho laranja e vê os detalhes",
-  "bate o olho no carrinho laranja aqui embaixo", "toca na sacolinha laranja e descobre",
+  "toca no carrinho aqui embaixo e confere", "dá uma olhada no carrinho aqui embaixo", "clica no carrinho aqui embaixo e vê de perto",
+  "o carrinho tá logo abaixo, é só tocar", "confere no carrinho aqui embaixo e escolhe o seu", "vai no carrinho aqui embaixo e vê os detalhes",
+  "bate o olho na sacolinha aqui embaixo", "toca na sacolinha aqui embaixo e descobre",
 ];
 
 // PRNG determinístico por semente (mesma semente = mesmo cenário/luz travados nas tomadas do mesmo vídeo)
@@ -317,4 +317,356 @@ export function variacaoPorSemente(semente, tomada = 0, nicho = "universal") {
 export function contarCombinacoes(nicho = "universal") {
   const cfg = CENARIOS_NICHO[nicho] || CENARIOS_NICHO.universal;
   return cfg.cenarios.length * cfg.apoio.length * LUZES.length * ANGULOS.length * MOVIMENTOS.length * GANCHOS_PTBR.length * CTAS_PTBR.length;
+}
+
+// ============================================================================
+// BANCO INTEGRAL DE 6.000 PROMPTS BLINDADOS POR NICHO TIKTOK SHOP (20 CATEGORIAS × 300 VARIAÇÕES)
+// Seleção em Dupla Camada: Camada 1 (Nicho) -> Camada 2 (Produto Específico)
+// ============================================================================
+export const BANCO_6000_BLOCO_A = [
+  "Ultra-dynamic vertical 9:16 product showcase commercial for TikTok Shop aimed at {PUBLICO}, fast-paced editing with clean straight cuts, sharp punch zooms and quick whip zooms onto product details, crisp visual effects and punchy sound effects, driving high-energy upbeat soundtrack.",
+  "High-energy vertical 9:16 commercial showcase for TikTok Shop tailored for {PUBLICO}, rapid dry cuts, dynamic macro punch zooms and smooth whip transitions focusing strictly on the physical structure of the item from the reference image.",
+  "Fast-paced vertical 9:16 TikTok Shop product showcase commercial designed for high retention among {PUBLICO}, featuring rhythmic straight cuts, impactful close-up zooms, and crisp sound design over an energetic instrumental beat.",
+  "Sleek vertical 9:16 product spotlight commercial for TikTok Shop aimed at {PUBLICO}, utilizing snappy jump cuts, rapid camera push-ins onto structural details, and punchy audio cues with an upbeat modern track.",
+  "Engaging vertical 9:16 TikTok Shop commercial built for {PUBLICO}, combining rapid dry cuts, sharp detail zooms, and crisp transition whooshes over a lively commercial soundtrack.",
+  "Punchy vertical 9:16 video ad for TikTok Shop targeting {PUBLICO}, rapid beat-synced straight cuts, macro detail snaps, crisp kinetic sound effects, and high-tempo instrumental music.",
+  "Modern vertical 9:16 commercial product showcase for TikTok Shop made for {PUBLICO}, clean razor-sharp cuts, quick zoom-ins on build quality and textures, subtle studio light sweeps, and energetic background beat.",
+  "Crisp vertical 9:16 TikTok Shop detail showcase tailored to {PUBLICO}, ultra-clean straight transitions, fast close-up framing of material finishes, tactile sound accents, and upbeat commercial rhythm.",
+  "Dynamic vertical 9:16 product highlight reel for TikTok Shop aimed at {PUBLICO}, tight editorial cuts, sharp focus pulls across physical contours, punchy audio hits, and driving modern soundtrack.",
+  "High-retention vertical 9:16 TikTok Shop showcase commercial designed for {PUBLICO}, rapid alternating medium and macro shots, clean straight cuts, crisp whoosh audio effects, and lively instrumental groove.",
+];
+
+export const BANCO_6000_CAMERA_MOVES = [
+  "smooth 180-degree orbital camera arc gliding around the motionless product",
+  "dynamic dolly zoom-in into structural craftsmanship finish",
+  "low-angle heroic sweep across the tabletop surface",
+  "100mm Super Macro detail pass revealing authentic material texture",
+  "rapid whip-pan transition into 45-degree three-quarter studio angle",
+  "elevated overhead zenith flat-lay framing with crisp rim highlights",
+  "snappy punch-in zoom synced to energetic beat peaks",
+  "tight editorial push-in across matte and metallic contours",
+  "clean lateral tracking glide along the full horizontal silhouette",
+  "high-contrast studio rim light reveal pulling back to full 9:16 hero frame",
+  "crisp macro focus pull across seams, edges, and surface grain",
+  "speed-ramped orbital camera sweep showcasing authentic 3D depth",
+  "rapid alternating establishing medium shot and 100mm macro detail shot",
+  "fluid front-to-side three-quarter studio tracking move",
+  "heroic low-angle push-in highlighting solid physical weight and contact shadow",
+  "razor-sharp dry cut from side profile to clean front hero composition",
+  "architectural tabletop glide with creamy shallow f/1.8 background bokeh",
+  "dynamic macro edge pass with natural specular studio reflections",
+  "punchy medium-to-close zoom sequence keeping 100% uncropped product geometry",
+  "final stable 9:16 flagship hero pull-back on clean minimalist studio bench",
+];
+
+export const BANCO_6000_CATEGORIAS = [
+  {
+    id: "01_beleza_cuidados",
+    nome: "Beleza e Cuidados Pessoais",
+    nicho14: "beleza_manicure",
+    palavras: ["maquiagem", "skincare", "unha", "unhas", "manicure", "pedicure", "alicate", "cuticula", "cabelo", "escova", "chapinha", "secador", "estetica", "perfume", "batom", "creme", "serum", "pincel", "esmalte", "cilios", "sobrancelha", "depilador", "lixa"],
+    publico: "women and female beauty and skincare shoppers",
+    mao: "woman's manicured hand",
+    superficies: ["a clean white marble vanity desk", "a pastel manicure table", "a glossy acrylic cosmetic tray", "a bright bathroom countertop", "a soft velvet beauty organizer mat", "a clean travertine stone vanity"],
+    cenarios: ["a stylish feminine vanity setting with soft studio lighting", "a bright modern manicure studio background", "a clean minimalist skincare shelf environment", "a sunlit aesthetic dressing table setting", "a sleek salon countertop atmosphere"],
+    focoDetalhes: "real physical textures, sleek edges, caps, ergonomic contours, and clean unbranded surface finishes",
+  },
+  {
+    id: "02_moda_feminina",
+    nome: "Moda Feminina",
+    nicho14: "moda_acessorios",
+    palavras: ["vestido", "blusa", "saia", "conjunto feminino", "legging", "moda feminina", "calca feminina", "top fitness", "cropped", "macacao", "jaqueta feminina"],
+    publico: "women and female fashion shoppers",
+    mao: "woman's hand",
+    superficies: ["a clean wooden boutique display table", "a neutral linen dressing room bench", "a bright studio folding table", "a sleek minimalist clothing rack base", "a soft beige boucle ottoman"],
+    cenarios: ["a bright sunlit boutique dressing room setting", "a clean minimalist wardrobe studio environment", "a modern aesthetic bedroom corner", "a soft-lit fashion showroom background", "a clean neutral editorial studio"],
+    focoDetalhes: "fabric weave, stitching precision, buttons, zippers, seams, and tactile textile finish",
+  },
+  {
+    id: "03_moda_masculina",
+    nome: "Moda Masculina",
+    nicho14: "moda_acessorios",
+    palavras: ["camiseta", "camisa", "bermuda", "calca masculina", "jaqueta masculina", "moletom", "polo", "moda masculina", "terno", "casaco"],
+    publico: "men and male style shoppers",
+    mao: "man's hand",
+    superficies: ["a dark walnut wood dresser", "a matte slate studio table", "a clean concrete countertop", "a minimalist leather valet tray", "a structured oak wardrobe table"],
+    cenarios: ["a modern masculine wardrobe setting", "a clean architectural studio room", "a well-lit contemporary apartment dressing area", "a sleek menswear showroom environment", "a minimalist neutral studio background"],
+    focoDetalhes: "fabric texture, collar construction, reinforced seams, buttons, zippers, and garment drape",
+  },
+  {
+    id: "04_roupas_intimas_pijamas",
+    nome: "Roupas Íntimas e Pijamas",
+    nicho14: "moda_acessorios",
+    palavras: ["lingerie", "sutia", "calcinha", "cueca", "meia", "pijama", "robe", "modelador", "cinta", "camisola", "loungewear"],
+    publico: "adults and comfort loungewear shoppers",
+    mao: "clean natural hand",
+    superficies: ["a clean cotton-covered bed tray", "a soft neutral linen surface", "a smooth light oak dresser top", "a bright minimalist closet shelf", "a clean matte ceramic surface"],
+    cenarios: ["a bright serene bedroom setting with soft daylight", "a clean minimalist dressing room atmosphere", "a cozy aesthetic home interior", "a soft-focus neutral studio environment", "a tidy contemporary closet setting"],
+    focoDetalhes: "ultra-soft fabric weave, delicate elastic bands, flat seams, breathable mesh texture, and neat finishing",
+  },
+  {
+    id: "05_calcados",
+    nome: "Calçados",
+    nicho14: "calcados",
+    palavras: ["tenis", "sandalia", "salto", "bota", "chinelo", "sapato", "sapatenis", "calcado", "palmilha", "mocassim", "rasteirinha"],
+    publico: "footwear and fashion shoppers",
+    mao: "natural hand",
+    superficies: ["a clean travertine stone tabletop", "a smooth light oak floor", "a matte concrete studio surface", "a clean white shoe bench", "a neutral woven rug surface"],
+    cenarios: ["a bright contemporary entryway setting", "a clean minimalist sneaker and fashion studio", "a sunlit modern living space", "a sleek boutique display environment", "a clean architectural studio background"],
+    focoDetalhes: "sole tread pattern, stitching, upper material texture, eyelets, laces, and ergonomic heel structure",
+  },
+  {
+    id: "06_acessorios_bolsas_oculos",
+    nome: "Acessórios de Moda, Bolsas e Óculos",
+    nicho14: "moda_acessorios",
+    palavras: ["bolsa", "carteira", "oculos", "cinto", "relogio", "joia", "bijuteria", "colar", "pulseira", "anel", "brinco", "mochila", "smartwatch", "cronografo"],
+    publico: "style-conscious shoppers",
+    mao: "woman's manicured hand",
+    superficies: ["a polished marble console table", "a soft beige suede display pad", "a clean travertine tray", "a warm walnut vanity surface", "a minimalist linen table runner"],
+    cenarios: ["a chic sunlit boutique counter setting", "a bright luxury-inspired dressing area", "a clean editorial studio with soft shadows", "a modern aesthetic apartment table", "a sleek minimalist accessory display"],
+    focoDetalhes: "metallic clasps, zipper teeth, hinge mechanisms, leather grain, lens clarity, and polished hardware finishes",
+  },
+  {
+    id: "07_casa_organizacao",
+    nome: "Casa, Organização e Decoração",
+    nicho14: "casa_cozinha",
+    palavras: ["organizador", "caixa organizadora", "luminaria", "decoracao", "cama", "mesa", "banho", "toalha", "tapete", "cortina", "prateleira", "cabide", "casa"],
+    publico: "homeowners and home organization enthusiasts",
+    mao: "clean natural hand",
+    superficies: ["a clean light oak dining table", "a bright white quartz countertop", "a tidy wooden shelf", "a neutral linen sofa table", "a smooth ceramic tray"],
+    cenarios: ["a bright Scandinavian-style living room", "a clean organized modern home interior", "a sunlit aesthetic bedroom or hallway", "a tidy minimalist home office", "a contemporary cozy apartment background"],
+    focoDetalhes: "sturdy construction, clean edges, modular compartments, smooth textures, and neutral home-ready finishes",
+  },
+  {
+    id: "08_cozinha_utensilios",
+    nome: "Cozinha e Utensílios Domésticos",
+    nicho14: "casa_cozinha",
+    palavras: ["cozinha", "pote", "hermetico", "garrafa termica", "copo termico", "panela", "frigideira", "faca", "espatula", "ralador", "descascador", "airfryer", "utensilio", "marmita", "liquidificador", "mixer", "talher"],
+    publico: "home cooks and kitchen organization shoppers",
+    mao: "clean natural hand",
+    superficies: ["a clean white granite kitchen island", "a warm wooden butcher block", "a bright quartz countertop", "a clean tiled kitchen counter", "a sleek stainless steel prep surface"],
+    cenarios: ["a bright sunlit modern kitchen setting", "a clean minimalist culinary workspace", "a contemporary organized pantry environment", "a fresh morning kitchen counter scene", "a tidy domestic kitchen background"],
+    focoDetalhes: "food-grade material finish, silicone seals, ergonomic grips, stainless steel edges, and tight-fitting lids",
+  },
+  {
+    id: "09_limpeza_lavanderia",
+    nome: "Limpeza e Lavanderia",
+    nicho14: "casa_cozinha",
+    palavras: ["limpeza", "lavanderia", "mop", "rodo", "escova limpeza", "dispensador", "microfibra", "pano", "esponja", "aspirador", "vassoura", "balde", "sabao"],
+    publico: "practical home care shoppers",
+    mao: "clean natural hand",
+    superficies: ["a clean white utility countertop", "a bright tiled laundry bench", "a smooth light gray stone surface", "a clean wooden shelf", "a tidy sink ledge"],
+    cenarios: ["a bright spotless modern laundry room", "a clean minimalist bathroom or kitchen sink area", "a sunlit organized utility space", "a fresh contemporary home care setting", "a crisp neutral studio background"],
+    focoDetalhes: "dense bristles, ergonomic handle contours, durable plastic or metal joints, and functional nozzles and closures",
+  },
+  {
+    id: "10_saude_bem_estar",
+    nome: "Saúde e Bem-Estar",
+    nicho14: "saude_bem_estar",
+    palavras: ["massageador", "postura", "relaxamento", "autocuidado", "suplemento", "creatina", "whey", "vitamina", "coluna", "joelheira", "travesseiro", "ergonomico", "tens", "bem-estar"],
+    publico: "wellness and self-care shoppers",
+    mao: "clean natural hand",
+    superficies: ["a clean bamboo mat", "a soft neutral linen table", "a smooth white marble bedside table", "a light oak wellness tray", "a clean cork surface"],
+    cenarios: ["a serene sunlit self-care room", "a clean minimalist spa-inspired home setting", "a bright calm bedroom corner", "a peaceful contemporary living space", "a soft-lit wellness studio background"],
+    focoDetalhes: "ergonomic curves, soft-touch silicone and foam textures, smooth rollers, seams, and build quality",
+  },
+  {
+    id: "11_eletronicos_celular",
+    nome: "Eletrônicos e Acessórios de Celular",
+    nicho14: "tech_gadgets",
+    palavras: ["capinha", "suporte celular", "cabo", "carregador", "fone", "headset", "bluetooth", "tws", "power bank", "caixa de som", "camera", "gadget", "usb", "celular", "led", "projetor"],
+    publico: "tech and smartphone accessory shoppers",
+    mao: "clean natural hand",
+    superficies: ["a clean matte desk mat", "a light oak minimalist desk", "a smooth brushed aluminum surface", "a white modern workstation table", "a slate stone coaster"],
+    cenarios: ["a sleek modern home office desk setup", "a bright minimalist tech workspace", "a clean contemporary living room table", "a crisp studio desk with soft ambient lighting", "a tidy everyday carry table setting"],
+    focoDetalhes: "precision ports, braided cable weave, matte and glossy casing, hinge stability, and tactile buttons",
+  },
+  {
+    id: "12_informatica_escritorio",
+    nome: "Informática e Escritório",
+    nicho14: "tech_gadgets",
+    palavras: ["notebook", "teclado", "mouse", "webcam", "suporte notebook", "hub usb", "luminaria mesa", "setup", "escritorio", "monitor", "headphone", "microfone"],
+    publico: "remote workers, students, and desk setup enthusiasts",
+    mao: "clean natural hand",
+    superficies: ["a clean walnut office desk", "a bright white minimalist workstation", "a dark felt desk pad", "a smooth light birch table", "a clean architectural desk surface"],
+    cenarios: ["a productive sunlit home office setting", "a clean modern study room", "a sleek minimalist workstation environment", "a contemporary creative studio desk", "a tidy neutral office background"],
+    focoDetalhes: "anodized metal finish, anti-slip silicone pads, sturdy hinges, clean cable channels, and compact footprint",
+  },
+  {
+    id: "13_papelaria_criativo",
+    nome: "Papelaria e Material Criativo",
+    nicho14: "universal",
+    palavras: ["caneta", "marcador", "caderno", "estojo", "papelaria", "planner", "lapis", "agenda", "adesivo", "fichario", "marca texto"],
+    publico: "students, planners, and stationery lovers",
+    mao: "clean natural hand",
+    superficies: ["a clean white study desk", "a warm light wood table", "a pastel desk mat", "a crisp linen notebook pad", "a bright minimalist tabletop"],
+    cenarios: ["a bright aesthetic study corner", "a clean sunlit creative desk setup", "a tidy student workspace", "a soft pastel stationery studio", "a contemporary organized desk background"],
+    focoDetalhes: "pen nib precision, smooth barrel texture, binding quality, zipper pulls, and neat compartment dividers",
+  },
+  {
+    id: "14_esportes_fitness",
+    nome: "Esportes, Fitness e Lazer",
+    nicho14: "saude_bem_estar",
+    palavras: ["fitness", "academia", "treino", "elastico", "halter", "corda", "garrafa esportiva", "yoga", "pilates", "bicicleta", "esporte", "bolsa academia", "camping", "lazer"],
+    publico: "fitness and active lifestyle shoppers",
+    mao: "clean natural hand",
+    superficies: ["a clean matte gym mat", "a light wooden bench", "a smooth concrete studio surface", "a clean white countertop", "a neutral woven outdoor table"],
+    cenarios: ["a bright modern home workout space", "a sunlit active lifestyle setting", "a clean minimalist fitness studio", "a fresh contemporary patio or balcony", "a crisp neutral studio background"],
+    focoDetalhes: "textured non-slip grips, reinforced stitching, leak-proof caps, durable webbing, and rugged build quality",
+  },
+  {
+    id: "15_automotivo",
+    nome: "Automotivo e Utilidades Veiculares",
+    nicho14: "automotivo",
+    palavras: ["carro", "automotivo", "moto", "veicular", "painel", "porta-malas", "suporte veicular", "volante", "farol", "pneu", "aspirador carro", "detalhamento", "lixeira carro"],
+    publico: "car owners and drivers",
+    mao: "clean natural hand",
+    superficies: ["a clean matte dark slate table", "a smooth light gray studio bench", "a clean leather-textured pad", "a minimalist concrete counter", "a neutral garage workbench"],
+    cenarios: ["a clean modern automotive studio setting", "a bright contemporary showroom table", "a sleek minimalist utility workspace", "a sunlit clean driveway table", "a crisp neutral studio background"],
+    focoDetalhes: "heavy-duty clips, carbon-style or matte textures, reinforced seams, swivel joints, and compact hardware",
+  },
+  {
+    id: "16_pets",
+    nome: "Pets (Cães e Gatos)",
+    nicho14: "pet",
+    palavras: ["pet", "cachorro", "gato", "cao", "comedouro", "bebedouro", "coleira", "guia", "peitoral", "escova pet", "brinquedo pet", "arranhador", "cama pet"],
+    publico: "dog and cat owners",
+    mao: "clean natural hand",
+    superficies: ["a clean light oak floor", "a bright white ceramic tile surface", "a neutral woven pet mat", "a smooth wooden bench", "a clean quartz countertop"],
+    cenarios: ["a bright sunlit pet-friendly living room", "a clean modern home interior", "a tidy contemporary mudroom or kitchen corner", "a fresh minimalist studio setting", "a warm cozy apartment background"],
+    focoDetalhes: "safe rounded edges, silicone or stainless steel bowls, soft grooming bristles, sturdy buckles, and durable stitching",
+  },
+  {
+    id: "17_bebes_maternidade",
+    nome: "Bebês e Maternidade",
+    nicho14: "brinquedos",
+    palavras: ["bebe", "maternidade", "recem nascido", "babador", "mamadeira", "chupeta", "fralda", "trocador", "dosador", "infantil bebe", "enxoval"],
+    publico: "parents and expectant mothers",
+    mao: "woman's clean hand",
+    superficies: ["a clean soft pastel changing pad", "a bright white nursery dresser", "a warm light oak table", "a smooth ceramic countertop", "a clean cotton blanket surface"],
+    cenarios: ["a bright serene nursery room", "a clean sunlit modern family kitchen", "a soft pastel baby care corner", "a tidy minimalist home environment", "a gentle daylight studio setting"],
+    focoDetalhes: "soft BPA-free silicone texture, smooth rounded contours, secure snap closures, and easy-clean surfaces",
+  },
+  {
+    id: "18_brinquedos_hobbies",
+    nome: "Brinquedos e Hobbies",
+    nicho14: "brinquedos",
+    palavras: ["brinquedo", "blocos", "lego", "quebra-cabeca", "boneca", "carrinho brinquedo", "pelucia", "jogo", "hobby", "colecionavel", "crianca", "infantil"],
+    publico: "parents, gift buyers, and hobbyists",
+    mao: "clean natural hand",
+    superficies: ["a clean light wood play table", "a bright white studio tabletop", "a soft neutral felt mat", "a smooth pastel desk", "a tidy oak coffee table"],
+    cenarios: ["a bright cheerful playroom setting", "a sunlit modern living room table", "a clean creative hobby desk", "a tidy contemporary family room", "a crisp colorful studio background"],
+    focoDetalhes: "vibrant molded colors, smooth interlocking edges, fine surface details, and sturdy piece construction",
+  },
+  {
+    id: "19_ferramentas_casa",
+    nome: "Ferramentas e Melhorias para Casa",
+    nicho14: "ferramentas",
+    palavras: ["ferramenta", "chave", "lanterna", "furadeira", "parafusadeira", "martelo", "trena", "alicate ferramenta", "serra", "estilete", "gancho", "fita", "medidor", "nivel", "reparo"],
+    publico: "DIY enthusiasts and practical homeowners",
+    mao: "clean natural hand",
+    superficies: ["a clean light birch workbench", "a matte slate studio table", "a smooth concrete countertop", "a tidy oak utility table", "a neutral rubber work mat"],
+    cenarios: ["a bright organized home workshop", "a clean modern utility room", "a sunlit minimalist studio bench", "a tidy contemporary garage counter", "a crisp industrial-clean studio setting"],
+    focoDetalhes: "machined metal tips, textured rubberized grips, locking switches, smooth unbranded housing, and solid build",
+  },
+  {
+    id: "20_jardinagem_externa",
+    nome: "Jardinagem e Área Externa",
+    nicho14: "casa_cozinha",
+    palavras: ["jardim", "jardinagem", "vaso", "planta", "borrifador", "regador", "solar externa", "quintal", "varanda", "horta", "tesoura poda", "mangueira"],
+    publico: "plant lovers and home gardening enthusiasts",
+    mao: "clean natural hand",
+    superficies: ["a clean natural stone patio table", "a warm cedar wood bench", "a bright terracotta tray", "a smooth white balcony table", "a clean travertine counter"],
+    cenarios: ["a sunlit modern balcony garden", "a bright indoor plant corner", "a clean contemporary patio setting", "a fresh botanical studio background", "a serene sunlit home terrace"],
+    focoDetalhes: "matte planter finish, fine spray nozzle, ergonomic garden tool handle, drainage details, and weather-resistant materials",
+  },
+];
+
+// Detecta atributos físicos específicos do produto (Camada 2: Produto Específico)
+function extrairAtributosProduto(texto = "") {
+  const s = normalizarTexto(texto);
+  const materiais = [];
+  if (/\b(inox|aco|metal|aluminio|ferro|cromado|titanio|steel|metalico|dourado|prata)\b/.test(s)) materiais.push("brushed metallic finish and machined edges");
+  if (/\b(silicone|borracha|emborrachado|soft|antiderrapante|grip)\b/.test(s)) materiais.push("tactile soft-touch matte grip texture");
+  if (/\b(vidro|cristal|acrilico|transparente|glass)\b/.test(s)) materiais.push("crystal-clear refractive glass edges and smooth specular sheen");
+  if (/\b(couro|camurca|tecido|algodao|linho|malha|nylon|veludo|leather)\b/.test(s)) materiais.push("fine woven grain, precision stitching, and clean seam contours");
+  if (/\b(madeira|bambu|ceramica|porcelana|pedra|marmore)\b/.test(s)) materiais.push("organic natural surface grain and refined bevels");
+  if (/\b(led|digital|display|lcd|botao|botoes|usb|bateria|sensor)\b/.test(s)) materiais.push("precision tactile buttons, clean ports, and flush casing seams");
+  if (!materiais.length) materiais.push("authentic material grain, crisp structural bevels, and true original color finish");
+
+  const alongadoOuComCabo = /\b(alicate|ferramenta|tesoura|pinca|escova|pincel|cortador|aparador|barbeador|depilador|chapinha|secador|prancha|chave|martelo|faca|espatula|colher|garfo|concha|ralador|descascador|furadeira|parafusadeira|serra|lima|lixa|estilete|caneta|lapis|massageador|cabo|alca|haste|plier|scissor|tweezer|brush|tool|handle|clipper|trimmer|shaver|cutter|knife|wrench|screwdriver|hammer|wand)\b/.test(s);
+  return {
+    materiaisTexto: materiais.slice(0, 3).join(", "),
+    alongadoOuComCabo,
+    precisao: ehProdutoDePrecisao(s),
+  };
+}
+
+// Seleção em Dupla Camada (Camada 1: Nicho 20x300 = 6.000 moldes -> Camada 2: Produto Específico)
+export function selecionarMoldeDuplaCamada({
+  nomeProduto = "",
+  detalhesProduto = "",
+  detalheMacro = "",
+  categoriaForcada = null,
+  semente = "",
+  tomada = 0,
+} = {}) {
+  const textoCompleto = `${nomeProduto} ${detalhesProduto} ${detalheMacro}`.trim();
+  const txtNorm = normalizarTexto(textoCompleto);
+  const nicho14 = CENARIOS_NICHO[categoriaForcada] ? categoriaForcada : detectarCategoriaProduto(nomeProduto, detalhesProduto);
+
+  // Camada 1: encontra a categoria exata dentro das 20 matrizes do banco de 6.000 prompts
+  let melhorCat = BANCO_6000_CATEGORIAS.find((c) => c.nicho14 === nicho14) || BANCO_6000_CATEGORIAS[0];
+  let bestScore = 0;
+  for (const cat of BANCO_6000_CATEGORIAS) {
+    let score = cat.nicho14 === nicho14 ? 2 : 0;
+    for (const kw of cat.palavras) {
+      if (txtNorm.includes(normalizarTexto(kw))) score += kw.length > 5 ? 4 : 3;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      melhorCat = cat;
+    }
+  }
+
+  const rngBase = hashSemente(`${semente || "nx6000"}|${melhorCat.id}|base`);
+  const rngShot = hashSemente(`${semente || "nx6000"}|${melhorCat.id}|shot|${tomada}`);
+  const blocoATpl = escolher(BANCO_6000_BLOCO_A, rngBase());
+  const superficie = escolher(melhorCat.superficies, rngBase());
+  const cenario = escolher(melhorCat.cenarios, rngBase());
+  const cameraMove = escolher(BANCO_6000_CAMERA_MOVES, rngShot() + tomada * 3);
+
+  // Camada 2: adapta dinamicamente aos atributos físicos reais do produto específico
+  const atr = extrairAtributosProduto(textoCompleto);
+  const blocoA = blocoATpl.replace(/\{PUBLICO\}/g, melhorCat.publico);
+  const detalheProdutoReal = [detalheMacro, atr.materiaisTexto, melhorCat.focoDetalhes].filter(Boolean).join("; ");
+  const gravidadeRegra = atr.alongadoOuComCabo
+    ? `product lying flat horizontally resting naturally on ${superficie} with full contact shadow (even if the Hero PNG reference is vertical); NEVER balanced upright on thin handle tips, NEVER standing on a single point`
+    : `product lying flat horizontally or resting steadily on its widest stable base on ${superficie} with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point, NEVER floating`;
+
+  const promptMolde = [
+    `SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage, NO picture-in-picture.`,
+    blocoA,
+    `ACTIVE CAMERA ONLY: ${cameraMove}.`,
+    `STATIC RIGID PRODUCT & GRAVITY: Feature only the exact single ${nomeProduto || "product"} from the clean reference image — 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending; ${gravidadeRegra} in ${cenario}.`,
+    `PRODUCT-SPECIFIC MATERIAL FOCUS: ${detalheProdutoReal}. SURFACE PURITY LOCK: clean blank hub free of any embossed text, micro-lettering, engraved gibberish, numbers, or watermarks.${atr.precisao ? ` ${CLAUSULA_PRECISAO}.` : ""}`,
+    "Natural five-finger hand anatomy if any hand appears, sharp 100% product consistency across every cut, zero random text, zero gibberish, no spoken voiceover, no subtitles, no text overlays, no watermarks, no brand logos, no prices.",
+  ].join(" ");
+
+  return {
+    categoria6000Id: melhorCat.id,
+    categoria6000Nome: melhorCat.nome,
+    nicho14,
+    totalBancoBase: BANCO_6000_CATEGORIAS.length * BANCO_6000_BLOCO_A.length * BANCO_6000_CAMERA_MOVES.length * 1.5,
+    publico: melhorCat.publico,
+    mao: melhorCat.mao,
+    superficie,
+    cenario,
+    cameraMove,
+    focoDetalhes: detalheProdutoReal,
+    alongadoOuComCabo: atr.alongadoOuComCabo,
+    precisao: atr.precisao,
+    blocoA,
+    promptMolde,
+  };
 }

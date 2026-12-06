@@ -9,6 +9,7 @@ import {
   variacaoPorSemente,
   ehProdutoDePrecisao,
   CLAUSULA_PRECISAO,
+  selecionarMoldeDuplaCamada,
 } from "./prompts-database.js";
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
@@ -1242,8 +1243,10 @@ function cleanInlineText(text, max = 120) {
 // ============================================================================
 const VEO_NEGATIVE_PROMPT =
   "split-screen, multi-panel collage, picture-in-picture, divided frame, grid layout, side-by-side frames, " +
+  "mirror effect, kaleidoscope, mirrored edges, reflection symmetry, duplicated edges, " +
   "balanced upright on thin handle tips, standing on a single point, floating object, levitating product, " +
   "opening handles, closing handles, moving hinges, bending parts, spinning blades, moving buttons, " +
+  "embossed text, debossed letters, micro-lettering, engraved gibberish, patent stamp, serial numbers on product, tiny letters on hub, PAT text, " +
   "text overlays, watermarks, brand logos, subtitles, price tags, duplicate units, black bars, white borders, static frozen camera";
 
 function hasElongatedHandleOrGrip(text = "") {
@@ -1272,11 +1275,11 @@ function buildVeoPayload({ prompt, negativePrompt, imageUrl, audio, seed }) {
 // Monta os 6 blocos em inglês. `d` = campos do Diretor (ou fallback determinístico). Só a tomada muda entre os clipes.
 // V102: correções de prompt por pilar reprovado na auditoria (regeração automática; só chaves da whitelist chegam ao prompt)
 const VEO_PILLAR_FIXES = {
-  watermark_free: "Absolutely clean SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO multi-panel collage, NO picture-in-picture; keep all four corners and edges completely empty, with no watermark, logo, text, caption or UI element anywhere.",
-  product_fidelity: "Keep the bench completely empty (no bottles, nail polish, props or extra objects) and the product as a 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending, exactly identical to the reference image in every frame: same shape, proportions, colors and materials, a single unit only, nothing deformed, duplicated or morphing.",
+  watermark_free: "Absolutely clean SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage, NO picture-in-picture; clean blank hub free of any embossed text, micro-lettering, engraved gibberish, numbers, or watermarks; keep all four corners and product body 100% clean.",
+  product_fidelity: "Keep the bench completely empty (no bottles, nail polish, props or extra objects) and the product as a 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending, clean blank hub free of any embossed text or micro-lettering, identical to the reference image in every frame: a single unit only, nothing deformed, duplicated or morphing.",
   physics_ok: "Strict real-world gravity: product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point, never floating, levitating or drifting.",
   five_fingers: "Anatomically perfect hands: exactly five natural fingers on each visible hand, correct thumb position, no merged, missing or extra fingers.",
-  dynamic_pace: "SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY (STRICTLY NO split-screen, NO multi-panel collage, NO picture-in-picture); active camera movement around the motionless product: smooth 180-degree orbital camera arc, dynamic dolly zoom-in, low-angle heroic sweep and 100mm macro detail pass with rapid clean hard cuts, never a static shot.",
+  dynamic_pace: "SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY (STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage, NO picture-in-picture); active camera movement around the motionless product: smooth 180-degree orbital camera arc, dynamic dolly zoom-in, whip-pan, low-angle heroic sweep and 100mm macro detail pass with rapid clean hard cuts, never a static shot.",
 };
 const VEO_AUDIT_MIN_SCORE = 9.8;
 
@@ -1295,7 +1298,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "") {
   const env = sceneHint
     ? "Cinematic commercial studio scene matching this atmosphere (clean flat surface ONLY, zero pedestals, zero plastic bases): " + String(sceneHint).slice(0, 420) + ". "
     : "Clean minimalist dark stone or brushed architectural studio bench surface with natural directional studio rim light and soft shallow depth-of-field bokeh behind (NO pedestal, NO plastic base, NO glowing outline, NO neon aura). ";
-  return env + "SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO multi-panel collage, NO picture-in-picture. STATIC RIGID PRODUCT (100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending): place this exact single product, completely unchanged (same shape, single color, orientation without horizontal flip or mirror inversion, proportions and every part), with natural universal gravity — product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point (even if the reference Hero PNG is vertical, elongated or handled tools/brushes/pliers/scissors MUST lie flat horizontally with their full body supported on the tabletop), NEVER floating, NEVER hovering, centered hero composition. All internal and external parts, handles, hinges, gears, blades, buttons, lids, dials, and caps remain 100% frozen, locked, closed, stationary, and motionless (ZERO mechanical movement, ZERO spinning parts, ZERO opening/closing or bending). Medium shot, " + view + ": the ENTIRE product is fully visible with generous empty space around it, never cropped, natural commercial studio rim light only (NO glowing outline, NO neon aura). Vertical 9:16 commercial photograph. ABSOLUTELY nothing else in the scene: no pedestals, no stands, no plastic bases, no bottles, no nail polish, no jars, no extra props, no plants, no hands, no people. STRICTLY NO TEXT, NO NUMBERS, NO LETTERS, NO LABELS, NO WATERMARKS, no brand logos, no price tags. Exactly 1 single unit, identical orientation and color to the reference image.";
+  return env + "SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage, NO picture-in-picture. STATIC RIGID PRODUCT (100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending): place this exact single product, completely unchanged (same shape, single color, orientation without horizontal flip or mirror inversion, proportions and every part), with natural universal gravity — product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point (even if the reference Hero PNG is vertical, elongated or handled tools/brushes/pliers/scissors MUST lie flat horizontally with their full body supported on the tabletop), NEVER floating, NEVER hovering, centered hero composition. SURFACE PURITY LOCK: clean blank hub free of any embossed text, micro-lettering, engraved gibberish, patent stamps, numbers, or watermarks. All internal and external parts, handles, hinges, gears, blades, buttons, lids, dials, and caps remain 100% frozen, locked, closed, stationary, and motionless (ZERO mechanical movement, ZERO spinning parts, ZERO opening/closing or bending). Medium shot, " + view + ": the ENTIRE product is fully visible with generous empty space around it, never cropped, natural commercial studio rim light only (NO glowing outline, NO neon aura). Vertical 9:16 commercial photograph. ABSOLUTELY nothing else in the scene: no pedestals, no stands, no plastic bases, no bottles, no nail polish, no jars, no extra props, no plants, no hands, no people. STRICTLY NO TEXT, NO NUMBERS, NO LETTERS, NO LABELS, NO WATERMARKS, no brand logos, no price tags. Exactly 1 single unit, identical orientation and color to the reference image.";
 }
 
 // Passo D: PRODUTO 100% ESTÁTICO E RÍGIDO — todo o dinamismo vem EXCLUSIVAMENTE da câmera 180° de cinema ao redor do produto imóvel
@@ -1331,43 +1334,53 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const macroLens = MACRO_100MM_LENS_VARIATIONS[(idxSafe * 3 + seedBump) % MACRO_100MM_LENS_VARIATIONS.length];
   const lightSweep = CINEMA_LIGHT_SWEEPS[(idxSafe * 2 + seedBump) % CINEMA_LIGHT_SWEEPS.length];
 
-  const audience = cleanInlineText(d && d.audience, 90) || nicheCfg.publico;
+  const audience = cleanInlineText(d && d.audience, 90) || (d && d.mold6000 && d.mold6000.publico) || nicheCfg.publico;
   const identity = cleanInlineText(d && d.identity, 260) || "the exact single isolated product from the reference image";
+  const mold = (d && d.mold6000) || selecionarMoldeDuplaCamada({
+    nomeProduto: (d && d.nicheText) || identity,
+    detalhesProduto: identity,
+    detalheMacro: (d && d.macroDetail) || "",
+    categoriaForcada: nicheKey,
+    semente: `${nicheKey}|${seedBump}`,
+    tomada: idxSafe,
+  });
   const realDetails = [
     Array.isArray(d && d.details) ? d.details.filter(Boolean).join(", ") : "",
     cleanInlineText(d && d.macroDetail, 160),
+    cleanInlineText(mold && mold.focoDetalhes, 150),
     nicheCfg.detalhes ? nicheCfg.detalhes.slice(0, 3).join(", ") : "",
   ].filter(Boolean).join("; ");
   const sceneSet = [
     cleanInlineText(d && d.lockedEnvironment, 240),
     cleanInlineText(d && d.surface, 140),
     cleanInlineText(d && d.cenario, 140),
+    cleanInlineText(mold && mold.cenario, 140),
     v.cenario,
   ].filter(Boolean)[0] || nicheCfg.cenarios[0];
-  const restingSupport = cleanInlineText(v.apoio, 120) || nicheCfg.apoio[0] || "resting flat horizontally on its widest stable side on the bare surface";
+  const restingSupport = cleanInlineText(mold && mold.superficie, 110) || cleanInlineText(v.apoio, 120) || nicheCfg.apoio[0] || "resting flat horizontally on its widest stable side on the bare surface";
   const lighting = [cleanInlineText(d && d.iluminacao, 120), v.luz, lightSweep].filter(Boolean).join(", ");
-  const angleMove = [v.angulo, v.movimento, move].filter(Boolean).join(", ");
+  const angleMove = [v.angulo, v.movimento, mold && mold.cameraMove, move].filter(Boolean).join(", ");
   const precisionClause = d && d.precision ? CLAUSULA_PRECISAO : "";
-  const elongatedOrHandled = hasElongatedHandleOrGrip(`${d && d.nicheText ? d.nicheText : ""} ${identity} ${realDetails}`);
+  const elongatedOrHandled = Boolean((mold && mold.alongadoOuComCabo) || hasElongatedHandleOrGrip(`${d && d.nicheText ? d.nicheText : ""} ${identity} ${realDetails}`));
   const horizontalGravityRule = elongatedOrHandled
     ? "CRITICAL HORIZONTAL GRAVITY OVERRIDE (even if the reference Hero PNG is vertical): product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point, entire body and handles fully supported flat on the tabletop."
     : "NATURAL UNIVERSAL GRAVITY: product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow (if the item has any handle, grip, pincer, or elongated body, it MUST lie flat horizontally on the tabletop even if the Hero PNG is vertical); NEVER balanced upright on thin handle tips, NEVER standing on a single point, NEVER floating.";
 
   return [
-    // Block 1: Format, Full-Frame Lock & Active 180° Camera Mandate
-    `SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO multi-panel collage, NO picture-in-picture. Ultra-dynamic vertical 9:16 flagship TikTok Shop commercial (${nicheCfg.nome}) for ${audience}; ALL motion comes EXCLUSIVELY from active cinematic camera movement around the motionless product: smooth 180-degree orbital camera arc, dynamic dolly zoom-in, low-angle heroic sweep and 100mm macro detail pass with rapid clean hard cuts and zero blur transitions.`,
+    // Block 1: Format, Full-Frame Lock & Active 180° Camera Mandate (Camada 1 Nicho 6000 + Camada 2 Produto)
+    `SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage, NO picture-in-picture. Ultra-dynamic vertical 9:16 flagship TikTok Shop commercial (${mold ? mold.categoria6000Nome : nicheCfg.nome}) for ${audience}; ALL motion comes EXCLUSIVELY from active cinematic camera movement around the motionless product: smooth 180-degree orbital camera arc, dynamic dolly zoom-in, punch-in zoom, whip-pan, low-angle heroic sweep and 100mm macro detail pass with rapid clean hard cuts and zero blur transitions.`,
     // Block 2: Exact Camera Choreography
     `CINEMA CAMERA CHOREOGRAPHY: ${angleMove}; rapid clean hard cuts with zero disappearing or dark frames.`,
-    // Block 3: Static Rigid Product Identity (100% frozen, locked, motionless, zero flip/mirror)
-    `STATIC RIGID PRODUCT (1 SINGLE UNIT, ZERO HORIZONTAL FLIP / NO MIRROR): ${identity} — 100% identical silhouette, proportions, material, finish, and color to the single Hero PNG. RIGIDITY LOCK: 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending; all gears, blades, buttons, lids, and caps remain completely frozen and stationary.`,
+    // Block 3: Static Rigid Product Identity + Clean Blank Hub Anti-Micro-Text Lock
+    `STATIC RIGID PRODUCT (1 SINGLE UNIT, ZERO HORIZONTAL FLIP / NO MIRROR): ${identity} — 100% identical silhouette, proportions, material, finish, and color to the reference PNGs. RIGIDITY & SURFACE PURITY LOCK: 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending; clean blank hub free of any embossed text, micro-lettering, engraved gibberish, patent stamps, numbers, or watermarks.`,
     // Block 4: Universal Horizontal Natural Gravity, Bare Stone/Marble Surface & Zero Invented Pedestals/Neon
-    `REAL GRAVITY & CLEAN SURFACE: ${horizontalGravityRule} ${restingSupport} inside ${sceneSet}, lit by ${lighting}. NO invented pedestals, NO stands, NO plastic bases, NO extra props; natural commercial studio rim light only, NO glowing outline, NO neon aura.${forbiddenEnv ? ` Strictly exclude: ${forbiddenEnv}.` : ""}`,
+    `REAL GRAVITY & CLEAN SURFACE: ${horizontalGravityRule} Resting on ${restingSupport} inside ${sceneSet}, lit by ${lighting}. NO invented pedestals, NO stands, NO plastic bases, NO extra props; natural commercial studio rim light only, NO glowing outline, NO neon aura.${forbiddenEnv ? ` Strictly exclude: ${forbiddenEnv}.` : ""}`,
     // Block 5: Optical Multi-Lens Detail Scope
     `OPTICAL STRUCTURAL SCOPE: ${macroLens} highlighting static surface grain, finish, and build (${realDetails || "texture, edges, craftsmanship"}) without any mechanical cutting, inserting, pressing, or fitting simulation.${precisionClause ? ` ${precisionClause}.` : ""}`,
     // Block 6: Strict Anti-Ban & Full-Frame Negative Shield
-    "SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO multi-panel collage, NO picture-in-picture, NO TEXT, NO NUMBERS, NO LETTERS, NO LABELS, NO WATERMARKS, NO brand logos, NO price tags, NO spoken voiceover, NO subtitles, NO text overlays, NO duplicate units.",
+    "SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage, NO picture-in-picture, NO TEXT, NO NUMBERS, NO LETTERS, NO EMBOSSED MICRO-LETTERING, NO LABELS, NO WATERMARKS, NO brand logos, NO price tags, NO spoken voiceover, NO subtitles, NO text overlays, NO duplicate units.",
     fixText,
-  ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").slice(0, 2200);
+  ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").slice(0, 2350);
 }
 
 const HASHTAG_SPAM_RX = /^(fyp|foryou|foryoupage|viral|viralvideo|parati|followforfollow|f4f|l4l|like4like|trending|explore|comprar|barato|gratis|promocao|promocaorelampago|ultimaunidade|urgente|oferta|fretegratis|desconto|imperdivel|liquidacao|melhorpreco)$/;
@@ -1448,7 +1461,7 @@ async function auditVideoPillars(body, falKey) {
     ref ? "Image 1 is the REFERENCE product photo. The following images are frames from the generated product video." : "The images are frames from a generated product video.",
     "Audit the video frames and answer ONLY with JSON:",
     'Score each pillar from 0 to 10 (10 = flawless, be strict; any visible defect must be below 9):',
-    '{"watermark_free":0-10 (SINGLE FULL-FRAME 9:16 ONLY: STRICTLY NO split-screen, NO multi-panel collage, NO picture-in-picture, AND NO TEXT, NO NUMBERS, NO LETTERS, NO LABELS, NO WATERMARKS anywhere in all 4 corners or on product),"product_fidelity":0-10 (EXACTLY 1 frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending, identical orientation with NO horizontal flip/mirror, same color/shape, NO glowing outline, NO neon aura, NO pedestals/stands/plastic bases),"physics_ok":0-10 (product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point, never floating),"five_fingers":0-10 (every visible hand has strictly five natural fingers with natural joints; 10 if no hand visible),"dynamic_pace":0-10 (SINGLE FULL-FRAME 9:16 with active camera motion only: smooth 180-degree orbital camera arc, dynamic dolly zoom-in, low-angle heroic sweep and 100mm macro detail pass with rapid clean hard cuts, zero black/blurry frames),"issues":["short Portuguese notes, max 3"]}',
+    '{"watermark_free":0-10 (SINGLE FULL-FRAME 9:16 ONLY: STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage, NO picture-in-picture, AND clean blank hub free of any embossed text, micro-lettering, engraved gibberish like PAT.AT.IN.AL, numbers, labels, or watermarks),"product_fidelity":0-10 (EXACTLY 1 frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending, identical orientation with NO horizontal flip/mirror, same color/shape, NO glowing outline, NO neon aura, NO pedestals/stands/plastic bases),"physics_ok":0-10 (product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point, never floating),"five_fingers":0-10 (every visible hand has strictly five natural fingers with natural joints; 10 if no hand visible),"dynamic_pace":0-10 (SINGLE FULL-FRAME 9:16 with active camera motion only: smooth 180-degree orbital camera arc, dynamic dolly zoom-in, low-angle heroic sweep and 100mm macro detail pass with rapid clean hard cuts, zero black/blurry frames),"issues":["short Portuguese notes, max 3"]}',
   ].join("\n");
   const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, tier: "flash", image_urls: [...(ref ? [ref] : []), ...frames], prompt, temperature: 0, max_tokens: 600 }, 40000);
   const txt = r.ok ? extractTextOutput(r.data) : "";
@@ -3560,6 +3573,7 @@ export async function onRequestPost(context) {
       const epicSet = "";
       const promptHasEpic = false;
       const isHeroPng = action === "generate_angle" && !isSceneKeyframe && body.heroPng === true;
+      const isSideAnglePng = action === "generate_angle" && !isSceneKeyframe && body.sideAnglePng === true;
       const clientPrompt = sanitizeTrademarks(String(promptText || ""), "en").text;
       let finalScenePrompt;
       if (isHeroPng) {
@@ -3572,7 +3586,17 @@ export async function onRequestPost(context) {
           heroDesc ? `Exact physical details: ${heroDesc}.` : "",
           heroSpec ? `Verified listing specs: ${heroSpec.slice(0, 220)}.` : "",
           clientPrompt,
-          "MANDATORY SINGLE-UNIT ISOLATION RULE: Cross-analyze all provided reference photos and render STRICTLY ONE (1) single isolated product unit centered in the frame in ONE single primary color, completely unchanged in silhouette, materials, buttons, proportions, and finish, on a pure solid white #FFFFFF seamless background for transparent PNG cutout. NEVER show multiple color variants side by side, NEVER duplicate the product, NEVER show collage, boxes, packaging, blisters, hands, people, props, brand logos, text, numbers, or watermarks. Vertical 9:16."
+          "MANDATORY SINGLE-UNIT ISOLATION & CLEAN SURFACE RULE: Cross-analyze all provided reference photos and render STRICTLY ONE (1) single isolated product unit centered in the frame in ONE single primary color, completely unchanged in silhouette, materials, buttons, proportions, and finish, with clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks, on a pure solid white #FFFFFF seamless background for transparent PNG cutout. NEVER show multiple color variants side by side, NEVER duplicate the product, NEVER show collage, split-screen, mirror effect, boxes, packaging, blisters, hands, people, props, brand logos, text, numbers, or watermarks. Vertical 9:16."
+        ].filter(Boolean).join(" ").trim();
+      } else if (isSideAnglePng) {
+        const sideName = sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "en").text;
+        const sideDesc = sanitizeTrademarks(String(body.visualDescription || body.detalhesProduto || "").trim(), "en").text;
+        finalScenePrompt = [
+          "PURE 45-DEGREE LATERAL SIDE-PROFILE / STRUCTURAL DETAIL STUDIO PRODUCT PHOTOGRAPH (distinct secondary 3D angle showing side depth, material thickness, and craftsmanship, NEVER cropped).",
+          sideName ? `Product identity: ${sideName}.` : "",
+          sideDesc ? `Exact physical details: ${sideDesc}.` : "",
+          clientPrompt,
+          "MANDATORY SINGLE-UNIT 3D CONSISTENCY RULE: Keep 100% identical product geometry, proportions, single color, and materials from the Frontal Hero reference, rotated cleanly to a natural 45-degree side-profile/detail perspective, strictly ONE (1) single isolated unit centered alone on a pure solid white #FFFFFF seamless background for transparent PNG cutout. Clean blank hub free of any embossed text, micro-lettering, engraved gibberish, numbers, brand logos, or watermarks. NO split-screen, NO mirror effect, NO duplicate units, NO hands, NO packaging. Vertical 9:16."
         ].filter(Boolean).join(" ").trim();
       } else if (action === "generate_angle" && !isSceneKeyframe) {
         // Galeria 6 Ângulos (ferramenta MANUAL de imagem): mesma unidade, mesma cor, só muda o ponto de vista
@@ -3735,6 +3759,14 @@ export async function onRequestPost(context) {
       const nicheText = `${body?.nomeProduto || body?.productName || ""} ${body?.detalhesProduto || body?.visualDescription || ""}`;
       const nicheKey = detectarCategoriaProduto(nicheText, String(body?.detalheMacro || body?.macroDetail || ""));
       const variation = variacaoPorSemente(variationSeed, Math.max(0, Math.floor(stitch.cutIndex || 0)), nicheKey);
+      const mold6000 = selecionarMoldeDuplaCamada({
+        nomeProduto: body?.nomeProduto || body?.productName || "",
+        detalhesProduto: body?.detalhesProduto || body?.visualDescription || "",
+        detalheMacro: body?.detalheMacro || body?.macroDetail || "",
+        categoriaForcada: nicheKey,
+        semente: variationSeed,
+        tomada: Math.max(0, Math.floor(stitch.cutIndex || 0)),
+      });
       const chain = VIDEO_ENGINE_CHAINS[videoEngine] || VIDEO_ENGINE_CHAINS[VIDEO_ENGINE];
       const veoNativeAudio = videoEngine === "veo-3.1-native";
       const veoFields = body?.veoDirector && typeof body.veoDirector === "object" ? body.veoDirector : {};
@@ -3750,6 +3782,7 @@ export async function onRequestPost(context) {
             ...veoFields,
             nicheKey,
             variation,
+            mold6000,
             precision: ehProdutoDePrecisao(`${nicheText} ${body?.detalheMacro || body?.macroDetail || ""}`),
             nicheText,
             lockedEnvironment: sanitizeTrademarks(String(body?.lockedEnvironmentPrompt || ""), "en").text,
@@ -3772,12 +3805,12 @@ export async function onRequestPost(context) {
           "smooth 180-degree orbital camera arc gliding around the 100% frozen static object lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow (NEVER balanced upright on thin handle tips, NEVER standing on a single point), natural studio rim light only",
           "dynamic dolly zoom-in and low-angle heroic sweep across the stone/marble tabletop while the 100% frozen static object stays completely motionless with handles and hinges locked motionless and ZERO opening/closing or bending",
           "low-angle heroic sweep cutting cleanly into a 100mm macro detail pass revealing authentic material texture with creamy shallow depth-of-field bokeh; 100% frozen static object, handles and hinges locked motionless",
-          "smooth 180-degree orbital camera arc paired with dynamic dolly zoom-in and 100mm macro detail pass over the product lying flat horizontally on the clean stone/marble tabletop with ZERO text, numbers, labels, or watermarks"
+          "smooth 180-degree orbital camera arc paired with dynamic dolly zoom-in and 100mm macro detail pass over the product lying flat horizontally on the clean stone/marble tabletop with clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks"
         ][(cutIdxSafe + Math.abs(seed | 0)) % 4];
         const veoPromptEnhanced = [
           veoPromptFinal,
-          `SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO multi-panel collage, NO picture-in-picture. ACTIVE CAMERA MANDATE (${variation.angulo || "multi-angle"}): ${lensMoveBeat}. GRAVITY & RIGIDITY LOCK: product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point; 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending. ONLY the camera moves. STRICTLY NO TEXT, NO NUMBERS, NO LETTERS, NO LABELS, NO WATERMARKS, NO pedestals, NO plastic bases, NO horizontal flip, NO glowing outline, NO neon aura.`
-        ].filter(Boolean).join(" ").slice(0, 2650);
+          `SINGLE FULL-FRAME 9:16 CINEMA SHOT ONLY; STRICTLY NO split-screen, NO mirror effect, NO kaleidoscope, NO multi-panel collage, NO picture-in-picture. ACTIVE CAMERA MANDATE (${variation.angulo || "multi-angle"}): ${lensMoveBeat}. GRAVITY, RIGIDITY & SURFACE PURITY LOCK: product lying flat horizontally resting naturally on the stone/marble tabletop surface with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point; 100% frozen static object, handles and hinges locked motionless, ZERO opening/closing or bending; clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks. ONLY the camera moves. STRICTLY NO TEXT, NO NUMBERS, NO LETTERS, NO LABELS, NO WATERMARKS, NO pedestals, NO plastic bases, NO horizontal flip, NO glowing outline, NO neon aura.`
+        ].filter(Boolean).join(" ").slice(0, 2750);
       const payload = buildVeoPayload({ prompt: veoPromptEnhanced, negativePrompt: VEO_NEGATIVE_PROMPT, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed });
         upstream = await falFetch(model, falKey, "POST", payload);
         attempts.push({ model, ok: Boolean(upstream?.ok), status: upstream?.status, ...(upstream?.ok ? {} : { error: formatFalError(upstream?.data, "falha") }) });
