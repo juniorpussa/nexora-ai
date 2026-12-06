@@ -5,7 +5,7 @@
 // ============================================================================
 
 export const NEGATIVE_PROMPT_PADRAO =
-  "text, numbers, letters, graphic overlays, geometric rings, white arcs, circles drawn on screen, 9:16 watermark, turntable spinning, robotic rotation, floating product, ghost physics, tipping over, falling product, sliding on its own, unprovoked shaking, product balanced on a narrow tip, standing upright on thin handle tips, invented parts, extra buttons, fake dials, fake scales, conflicting dual angles, mirror effect, kaleidoscope, mirrored edges, split-screen, multi-panel collage, picture-in-picture, blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, product swap, generic substitute, shape distortion, embossed text, micro-lettering, engraved gibberish, spoken voiceover, narration, text overlays, subtitles, captions, visible prices, discounts, call-to-action text on screen, watermarks, brand logos, competitor brands, extra fingers";
+  "text, numbers, letters, graphic overlays, geometric rings, white arcs, circles drawn on screen, 9:16 watermark, turntable spinning, robotic rotation, floating product, ghost physics, tipping over, falling product, sliding on its own, unprovoked shaking, product balanced on a narrow tip, standing upright on thin handle tips, acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, invented parts, extra buttons, fake dials, fake scales, conflicting dual angles, mirror effect, kaleidoscope, mirrored edges, split-screen, multi-panel collage, picture-in-picture, blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, product swap, generic substitute, shape distortion, embossed text, micro-lettering, engraved gibberish, spoken voiceover, narration, text overlays, subtitles, captions, visible prices, discounts, call-to-action text on screen, clica na sacolinha, watermarks, brand logos, competitor brands, extra fingers";
 
 // Cenários reais por nicho. `apoio` = superfícies autênticas; `mao` = mão natural; `detalhes` = close-ups estruturais seguros.
 export const CENARIOS_NICHO = {
@@ -265,7 +265,7 @@ export const LUZES = [
   "bright natural morning light with airy fill",
   "soft diffused overcast light with true-to-life colors",
   "warm practical lamp glow with a soft cool fill",
-  "crisp backlight with a glowing edge and soft front fill",
+  "crisp neutral studio backlight with clean natural rim definition and soft front fill",
   "balanced three-point commercial lighting with clean whites",
 ];
 export const ANGULOS = [
@@ -367,7 +367,7 @@ export const BANCO_6000_CATEGORIAS = [
     palavras: ["maquiagem", "skincare", "unha", "unhas", "manicure", "pedicure", "alicate", "cuticula", "cabelo", "escova", "chapinha", "secador", "estetica", "perfume", "batom", "creme", "serum", "pincel", "esmalte", "cilios", "sobrancelha", "depilador", "lixa"],
     publico: "women and female beauty and skincare shoppers",
     mao: "woman's manicured hand",
-    superficies: ["a clean white marble vanity desk", "a pastel manicure table", "a glossy acrylic cosmetic tray", "a bright bathroom countertop", "a soft velvet beauty organizer mat", "a clean travertine stone vanity"],
+    superficies: ["a clean white marble vanity desk", "a pastel manicure table", "a honed cream stone vanity counter", "a bright bathroom countertop", "a soft matte beauty organizer mat", "a clean travertine stone vanity"],
     cenarios: ["a stylish feminine vanity setting with soft studio lighting", "a bright modern manicure studio background", "a clean minimalist skincare shelf environment", "a sunlit aesthetic dressing table setting", "a sleek salon countertop atmosphere"],
     focoDetalhes: "real physical textures, sleek edges, caps, ergonomic contours, and clean unbranded surface finishes",
   },

@@ -2553,31 +2553,34 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         const diff = Number((totalSec - durs.reduce((a, b) => a + b, 0)).toFixed(2));
         durs[durs.length - 1] = Number((durs[durs.length - 1] + diff).toFixed(2));
       }
-      // Sincroniza limites de corte ao milissegundo com os picos de batida (beatPeaks) da trilha (preserva duracao total exata e teto 2.20s/cena)
+      // Sincroniza limites de corte ao milissegundo com os picos de batida (beatPeaks) da trilha (preserva duracao total exata e faixa rigorosa 1.45s-2.00s/cena)
       if (Array.isArray(beatPeaks) && beatPeaks.length >= 3 && count >= 2) {
         let accT = 0;
         const snapped = [];
         for (let i = 0; i < count - 1; i++) {
+          const remAfter = count - 1 - i;
           const targetEnd = accT + durs[i];
           const isHookCut = i < 2;
-          const minSeg = isHookCut ? 1.15 : 1.10;
-          const maxSeg = isHookCut ? 1.55 : 2.15;
-          let bestBeat = targetEnd;
-          let bestDist = 0.28;
+          const minSeg = isHookCut ? 1.45 : 1.48;
+          const maxSeg = isHookCut ? 1.68 : 1.98;
+          const minEndByRem = totalSec - remAfter * 1.96;
+          const maxEndByRem = totalSec - remAfter * 1.48;
+          const effMinEnd = Math.max(accT + minSeg, minEndByRem);
+          const effMaxEnd = Math.min(accT + maxSeg, maxEndByRem);
+          let bestBeat = Math.min(effMaxEnd, Math.max(effMinEnd, targetEnd));
+          let bestDist = 0.24;
           for (const b of beatPeaks) {
-            const segCandidate = b - accT;
             const dist = Math.abs(b - targetEnd);
-            if (dist < bestDist && segCandidate >= minSeg && segCandidate <= maxSeg && totalSec - b >= (count - 1 - i) * 1.05) {
+            if (dist < bestDist && b >= effMinEnd && b <= effMaxEnd) {
               bestDist = dist;
               bestBeat = b;
             }
           }
-          const clampedEnd = Math.min(accT + maxSeg, Math.max(accT + minSeg, bestBeat));
-          const segD = Number(Math.max(1.05, Math.min(2.18, clampedEnd - accT)).toFixed(3));
+          const segD = Number(Math.max(1.40, Math.min(2.00, bestBeat - accT)).toFixed(3));
           snapped.push(segD);
           accT = Number((accT + segD).toFixed(3));
         }
-        snapped.push(Number(Math.max(1.0, totalSec - accT).toFixed(3)));
+        snapped.push(Number(Math.max(1.40, totalSec - accT).toFixed(3)));
         return snapped;
       }
       return durs;
@@ -4799,15 +4802,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   else { baseW = cw; baseH = baseW / sRatio; }
 
   const safeAngle = Math.max(-0.045, Math.min(0.045, Number(angleRad) || 0));
-  const clampedScale = Math.max(1.0, Math.min(1.18, Number(scale) || 1.0));
+  const clampedScale = Math.max(1.0, Math.min(1.34, Number(scale) || 1.0));
   const cosA = Math.abs(Math.cos(safeAngle));
   const sinA = Math.abs(Math.sin(safeAngle));
-  const safePanX = Math.max(-cw * 0.045, Math.min(cw * 0.045, Number(panX) || 0));
-  const safePanY = Math.max(-ch * 0.04, Math.min(ch * 0.04, Number(panY) || 0));
+  const safePanX = Math.max(-cw * 0.072, Math.min(cw * 0.072, Number(panX) || 0));
+  const safePanY = Math.max(-ch * 0.060, Math.min(ch * 0.060, Number(panY) || 0));
   const reqScaleX = (cw + Math.abs(safePanX) * 2) / Math.max(1, baseW * cosA - baseH * sinA);
   const reqScaleY = (ch + Math.abs(safePanY) * 2) / Math.max(1, baseH * cosA - baseW * sinA);
   const minSafe = Math.max(1.01, reqScaleX, reqScaleY);
-  const sc = Math.min(1.20, Math.max(clampedScale, minSafe));
+  const sc = Math.min(1.36, Math.max(clampedScale, minSafe));
   const dw = baseW * sc, dh = baseH * sc;
 
   c2d.save();
@@ -6197,9 +6200,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           /\b(brinquedo|infantil|crianca|fitness|academia|treino|fone|earbud|headphone|bluetooth|vr|gamer|gadget)\b/i.test(renderProdTxt)
         );
       // Regra Global v40 (todos os 13 nichos e 10s/15s/20s/30s): zoom ágil nas viradas com motion blur limpo + teto anti-corte que protege 100% tampa e laterais do rótulo!
-      const editZoomFactor = editMode === "hyper_viral" ? 1.06 : (editMode === "cinema_clean" ? 0.84 : 1.0);
-      const baseCutZoomOut = 0.025 * editZoomFactor;
-      const baseCutZoomIn = 0.020 * editZoomFactor;
+      const editZoomFactor = editMode === "hyper_viral" ? 1.12 : (editMode === "cinema_clean" ? 0.90 : 1.04);
+      const baseCutZoomOut = 0.052 * editZoomFactor;
+      const baseCutZoomIn = 0.048 * editZoomFactor;
       const baseCutBlur = 0; // Corte seco puro: zero desfoque em transicoes (especialmente 0:06s)
 
       const drawMasterFrame = (clockSec, sIdx, seg, cEl, p, item, activeDrawable, activeCrop) => {
@@ -6264,51 +6267,51 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             panY = tf.panY;
             angle = tf.angle;
           } else if (seg.cutStyle === "orbit_180") {
-            scale = 1.02 + fastIn * 0.09;
-            panX = (smoothCurve - 0.5) * 18;
-            panY = Math.max(0, (scale - 1.02) * 12);
-            angle = 0.012 * Math.sin(linearP * Math.PI);
+            scale = 1.03 + fastIn * 0.14;
+            panX = (smoothCurve - 0.5) * 32;
+            panY = Math.max(0, (scale - 1.03) * 14);
+            angle = 0.015 * Math.sin(linearP * Math.PI);
           } else if (seg.cutStyle === "punch_zoom") {
-            scale = 1.01 + rushIn * 0.145;
-            panX = (0.5 - fastIn) * 14;
-            panY = Math.max(0, (scale - 1.01) * 12);
+            scale = 1.02 + rushIn * 0.22;
+            panX = (0.5 - fastIn) * 22;
+            panY = Math.max(0, (scale - 1.02) * 14);
             angle = 0;
           } else if (seg.cutStyle === "whip_zoom") {
-            const snap = Math.min(1, 1 - Math.pow(2, -10 * Math.min(1, linearP * 1.45)));
-            scale = 1.155 - snap * 0.115 + breatheWave * 0.015;
-            panX = (1 - snap) * 26 - 10 * linearP;
-            panY = Math.max(0, (scale - 1.02) * 10);
-            angle = (1 - snap) * 0.014;
+            const snap = Math.min(1, 1 - Math.pow(2, -10 * Math.min(1, linearP * 1.65)));
+            scale = 1.26 - snap * 0.19 + breatheWave * 0.02;
+            panX = (1 - snap) * 42 - 14 * linearP;
+            panY = Math.max(0, (scale - 1.03) * 12);
+            angle = (1 - snap) * 0.018;
           } else if (seg.cutStyle === "macro_100mm") {
-            scale = 1.10 + fastIn * 0.045 + breatheWave * 0.015;
-            panX = (smoothCurve - 0.5) * 12;
-            panY = Math.max(0, (scale - 1.04) * 10);
+            scale = 1.18 + fastIn * 0.10 + breatheWave * 0.02;
+            panX = (smoothCurve - 0.5) * 24;
+            panY = Math.max(0, (scale - 1.06) * 12);
             angle = 0;
           } else if (seg.cutStyle === "zenith_top") {
-            scale = 1.07 - fastIn * 0.055;
+            scale = 1.16 - fastIn * 0.12;
             panX = 0;
-            panY = (0.5 - smoothCurve) * 9;
-            angle = -0.009 * (1 - fastIn);
+            panY = (0.5 - smoothCurve) * 14;
+            angle = -0.012 * (1 - fastIn);
           } else if (seg.cutStyle === "kinetic_showcase") {
             const isRevKin = Boolean(seg.reversedHero);
             scale = isRevKin
-              ? (1.13 - ultraSlowPull * 0.12)
-              : (1.01 + fastIn * 0.115);
-            panX = -(smoothCurve - 0.5) * Math.round(5 * camDyn);
-            panY = Math.max(0, (scale - 1.01) * 14);
+              ? (1.22 - ultraSlowPull * 0.18)
+              : (1.03 + fastIn * 0.19);
+            panX = -(smoothCurve - 0.5) * Math.round(9 * camDyn);
+            panY = Math.max(0, (scale - 1.02) * 14);
             angle = isRevKin
               ? -(0.020 * (1 - ultraSlowPull * 0.45))
-              : -(0.015 + breatheWave * 0.008);
+              : -(0.014 + breatheWave * 0.008);
           } else if (seg.cutStyle === "hero_close" || isLastCut) {
-            scale = 1.13 - ultraSlowPull * 0.12;
-            panX = (1 - ultraSlowPull) * Math.round(4 * camDyn);
-            panY = Math.max(0, (scale - 1.01) * 14);
-            angle = 0.018 * (1 - ultraSlowPull * 0.55);
+            scale = 1.20 - ultraSlowPull * 0.16;
+            panX = (1 - ultraSlowPull) * Math.round(6 * camDyn);
+            panY = Math.max(0, (scale - 1.02) * 14);
+            angle = 0.016 * (1 - ultraSlowPull * 0.55);
           } else {
-            scale = 1.01 + rushIn * 0.115;
-            panX = (smoothCurve - 0.5) * Math.round(4 * camDyn);
-            panY = Math.max(0, (scale - 1.01) * 14);
-            angle = 0.015 + breatheWave * 0.008;
+            scale = 1.02 + rushIn * 0.16;
+            panX = (smoothCurve - 0.5) * Math.round(6 * camDyn);
+            panY = Math.max(0, (scale - 1.02) * 14);
+            angle = 0.014 + breatheWave * 0.008;
           }
         } else if (isCleanMode || isGentleNiche) {
           if (isLastCut) {
@@ -7319,21 +7322,21 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const mk = (b, a, z, style, dur) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style, nxDur: dur });
       const targetCuts = durSec <= 12 ? 6 : durSec <= 17 ? 9 : durSec <= 24 ? 12 : 17;
 
-      // Durações calibradas: SEMPRE 2 cortes rápidos nos primeiros 3s (1.42s + 1.43s = 2.85s) e nenhuma cena > 2.15s
-      const hook1 = 1.42;
-      const hook2 = 1.43;
-      const closeDur = durSec <= 12 ? 1.95 : durSec <= 17 ? 1.85 : 1.90;
+      // Durações calibradas: cortes secos rigorosamente entre 1.50s e 2.00s (2 cortes rápidos no gancho <=3s e zero cena lenta)
+      const hook1 = 1.50;
+      const hook2 = 1.50;
+      const closeDur = durSec <= 12 ? 1.85 : durSec <= 17 ? 1.80 : 1.85;
       const middleCount = Math.max(1, targetCuts - 3);
-      const middleRem = Math.max(1.2, durSec - hook1 - hook2 - closeDur);
+      const middleRem = Math.max(1.5, durSec - hook1 - hook2 - closeDur);
       const rawMid = middleRem / middleCount;
       const durs = [hook1, hook2];
       for (let m = 0; m < middleCount; m++) {
         const microVar = (m % 2 === 0 ? -0.05 : 0.05);
-        durs.push(Number(Math.max(1.25, Math.min(2.10, rawMid + microVar)).toFixed(3)));
+        durs.push(Number(Math.max(1.45, Math.min(2.00, rawMid + microVar)).toFixed(3)));
       }
       durs.push(closeDur);
       const sumAll = durs.reduce((acc, x) => acc + x, 0);
-      durs[durs.length - 1] = Number(Math.max(1.25, Math.min(2.15, durs[durs.length - 1] + (durSec - sumAll))).toFixed(3));
+      durs[durs.length - 1] = Number(Math.max(1.45, Math.min(2.00, durs[durs.length - 1] + (durSec - sumAll))).toFixed(3));
 
       // Janelas distintas dentro de [0.02, 0.94] -> ZERO frame preto ou congelado + salto visual real entre cortes!
       const multiClipWindows = [
@@ -7765,7 +7768,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         };
 
         // V106 Passo B + Regra 2 PNGs sem conflito: cada tomada usa EXCLUSIVAMENTE o PNG correspondente ao seu ângulo + direção do veoDirector (analisado no PNG limpo!)
-        const nxVeoKeyframe = async (i, heroSrc, dirFields = null, roleOverride = "") => {
+        const nxVeoKeyframe = async (i, heroSrc, dirFields = null, roleOverride = "", samePngAsShot0 = false) => {
           const flat = await nxFlat(heroSrc);
           const shotAngleRole = roleOverride || (i % 3 === 1 ? "lateral_detail" : (i % 3 === 2 ? "action_macro" : "frontal_hero"));
           const dirScenes = Array.isArray(dirFields && dirFields.scenes) ? dirFields.scenes : [];
@@ -7781,6 +7784,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 referenceImages: [flat],
                 shotIdx: i,
                 shotAngleRole,
+                samePngAsShot0: Boolean(samePngAsShot0),
                 directorSurface: (dirFields && dirFields.surface) || "",
                 directorIdentity: (dirFields && dirFields.identity) || "",
                 directorPosture: (dirFields && dirFields.support_posture) || "",
@@ -7898,9 +7902,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             rawCleanPngUrl = kfUrl;
             if (kfUrl && !isVeo) { pipeStates[i].status = "keyframe do cenario unico..."; renderPipelineUI(); kfUrl = (await nxSceneKeyframe(i, act, kfUrl)) || kfUrl; }
             if (kfUrl && isVeo) {
+              const hasSecondDistinctPng = kitAllClean.some((a) => a.key === "right_45" || a.key === "side_profile");
+              const samePngAsShot0 = i > 0 && !hasSecondDistinctPng;
               pipeStates[i].status = `compondo cena 9:16 (${act.shotAngleRole || (i % 2 === 1 ? "lateral_detail" : "frontal_hero")}) com apoio real...`;
               renderPipelineUI();
-              const composedScene = (nxDirector && nxDirector.scene ? await nxSceneKeyframe(i, act, kfUrl) : "") || (await nxVeoKeyframe(i, kfUrl, veoDirectorFields, act.shotAngleRole || ""));
+              const composedScene = (nxDirector && nxDirector.scene ? await nxSceneKeyframe(i, act, kfUrl) : "") || (await nxVeoKeyframe(i, kfUrl, veoDirectorFields, act.shotAngleRole || "", samePngAsShot0));
               kfUrl = composedScene || kfUrl;
             }
             if (!kfUrl) {

@@ -2791,69 +2791,69 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
 
       if (cutStyle === "orbit_180") {
         return {
-          scale: 1.02 + p3Out * 0.09,
-          panX: (p3InOut - 0.5) * 18,
-          panY: Math.max(0, (p3Out * 0.09) * 12),
-          angle: 0.012 * Math.sin(lp * Math.PI)
+          scale: 1.03 + p3Out * 0.14,
+          panX: (p3InOut - 0.5) * 32,
+          panY: Math.max(0, (p3Out * 0.14) * 14),
+          angle: 0.015 * Math.sin(lp * Math.PI)
         };
       }
       if (cutStyle === "punch_zoom") {
         return {
-          scale: 1.01 + expOut * 0.145,
-          panX: (0.5 - p3Out) * 14,
-          panY: Math.max(0, (expOut * 0.145) * 12),
+          scale: 1.02 + expOut * 0.22,
+          panX: (0.5 - p3Out) * 22,
+          panY: Math.max(0, (expOut * 0.22) * 14),
           angle: 0
         };
       }
       if (cutStyle === "whip_zoom") {
-        const snap = easeExpoOut(Math.min(1, lp * 1.45));
+        const snap = easeExpoOut(Math.min(1, lp * 1.65));
         return {
-          scale: 1.155 - snap * 0.115 + breathe * 0.015,
-          panX: (1 - snap) * 26 - 10 * lp,
-          panY: Math.max(0, (1.155 - snap * 0.115 - 1.02) * 10),
-          angle: (1 - snap) * 0.014
+          scale: 1.26 - snap * 0.19 + breathe * 0.02,
+          panX: (1 - snap) * 42 - 14 * lp,
+          panY: Math.max(0, (1.26 - snap * 0.19 - 1.03) * 12),
+          angle: (1 - snap) * 0.018
         };
       }
       if (cutStyle === "macro_100mm") {
         return {
-          scale: 1.10 + p3Out * 0.045 + breathe * 0.015,
-          panX: (p3InOut - 0.5) * 12,
-          panY: Math.max(0, (0.06 + p3Out * 0.045) * 10),
+          scale: 1.18 + p3Out * 0.10 + breathe * 0.02,
+          panX: (p3InOut - 0.5) * 24,
+          panY: Math.max(0, (0.10 + p3Out * 0.08) * 12),
           angle: 0
         };
       }
       if (cutStyle === "zenith_top") {
         return {
-          scale: 1.07 - p3Out * 0.055,
+          scale: 1.16 - p3Out * 0.12,
           panX: 0,
-          panY: (0.5 - p3InOut) * 9,
-          angle: -0.009 * (1 - p3Out)
+          panY: (0.5 - p3InOut) * 14,
+          angle: -0.012 * (1 - p3Out)
         };
       }
       if (cutStyle === "kinetic_showcase") {
-        const sc = isRevKin ? (1.13 - slowPull * 0.12) : (1.01 + p3Out * 0.115);
+        const sc = isRevKin ? (1.22 - slowPull * 0.18) : (1.03 + p3Out * 0.19);
         return {
           scale: sc,
-          panX: -(p3InOut - 0.5) * Math.round(5 * camDyn),
-          panY: Math.max(0, (sc - 1.01) * 14),
-          angle: isRevKin ? -(0.020 * (1 - slowPull * 0.45)) : -(0.015 + breathe * 0.008)
+          panX: -(p3InOut - 0.5) * Math.round(9 * camDyn),
+          panY: Math.max(0, (sc - 1.02) * 14),
+          angle: isRevKin ? -(0.020 * (1 - slowPull * 0.45)) : -(0.014 + breathe * 0.008)
         };
       }
       if (cutStyle === "hero_close") {
-        const sc = 1.13 - slowPull * 0.12;
+        const sc = 1.20 - slowPull * 0.16;
         return {
           scale: sc,
-          panX: (1 - slowPull) * Math.round(4 * camDyn),
-          panY: Math.max(0, (sc - 1.01) * 14),
-          angle: 0.018 * (1 - slowPull * 0.55)
+          panX: (1 - slowPull) * Math.round(6 * camDyn),
+          panY: Math.max(0, (sc - 1.02) * 14),
+          angle: 0.016 * (1 - slowPull * 0.55)
         };
       }
-      const sc = 1.01 + expOut * 0.115;
+      const sc = 1.02 + expOut * 0.16;
       return {
         scale: sc,
-        panX: (p3InOut - 0.5) * Math.round(4 * camDyn),
-        panY: Math.max(0, (sc - 1.01) * 14),
-        angle: 0.015 + breathe * 0.008
+        panX: (p3InOut - 0.5) * Math.round(6 * camDyn),
+        panY: Math.max(0, (sc - 1.02) * 14),
+        angle: 0.014 + breathe * 0.008
       };
     }
 

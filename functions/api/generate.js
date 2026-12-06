@@ -1227,11 +1227,15 @@ async function resolveClipSourceImage(body, falKey, fallbackImageUrl) {
 // CONSTRUÇÃO DE PROMPT DE CLIPE
 // ============================================================================
 function cleanInlineText(text, max = 120) {
-  return String(text || "")
+  const normalized = String(text || "")
     .replace(/["“”`]/g, "")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max);
+    .trim();
+  if (!normalized || normalized.length <= max) return normalized;
+  const sliced = normalized.slice(0, max);
+  const lastSpace = sliced.lastIndexOf(" ");
+  const cut = lastSpace >= Math.floor(max * 0.6) ? sliced.slice(0, lastSpace) : sliced;
+  return cut.replace(/[,;:\-\s]+$/, "").trim();
 }
 
 
@@ -1271,21 +1275,22 @@ function buildProductIdentityAnchor({ productName = "", visualDescription = "", 
   pushClean(visualDescription, 140);
   pushClean(macroDetail, 110);
   if (parts.length < 2) pushClean(specsSummary, 110);
-  const anchor = parts.join(" — ").slice(0, 280).trim();
+  const anchor = cleanInlineText(parts.join(" — "), 280);
   return anchor || "exact single commercial product shown in the reference images";
 }
 
-// SANITIZADOR AUTOMÁTICO DE PROMPT POSITIVO (ZERO vazamento de "9:16", "16:9", "180-degree", "arc", "ring", "circle", "split-screen" no texto!)
+// SANITIZADOR AUTOMÁTICO DE PROMPT POSITIVO (ZERO vazamento de "9:16", "16:9", "180-degree", "arc", graphic rings, split-screen, CTA ou preços no texto!)
 const CLEAN_FRAME_SHIELD_CLAUSE =
-  "STRICTLY NO subtitles, NO captions, NO spoken voiceover, NO narration, NO text on screen, NO gibberish, NO numbers, NO letters, NO visible prices, NO discounts, NO call-to-action text on screen, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos.";
+  "Clean raw commercial footage: zero subtitles, zero voiceover, zero on-screen text, zero prices or CTA, zero watermarks, zero logos, zero graphic overlays.";
 
 function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
   let body = String(rawPrompt || "");
   // Remove qualquer cláusula repetida antes de sanitizar o corpo criativo
   body = body
     .replace(/STRICTLY NO subtitles,[\s\S]*?NO brand logos\.?/gi, " ")
+    .replace(/Clean raw commercial footage:[\s\S]*?zero graphic overlays\.?/gi, " ")
     .replace(/STRICTLY NO text, NO numbers, NO letters, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos\.?/gi, " ");
-  // Remove menções literais de proporção, graus, arcos, anéis, círculos, split-screen e neon/glow que modelos de vídeo desenham na tela
+  // Remove menções literais de proporção, graus, arcos, anéis gráficos, split-screen e neon/glow (preservando produtos reais como anéis de joalheria!)
   body = body
     .replace(/\b(?:vertical\s+)?9\s*[:x×\/]\s*16\b/gi, "vertical portrait")
     .replace(/\b16\s*[:x×\/]\s*9\b/gi, "widescreen")
@@ -1297,8 +1302,8 @@ function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
     .replace(/\b(?:orbital\s+camera\s+arcs?|camera\s+arcs?|orbital\s+arcs?)\b/gi, "smooth studio camera orbit")
     .replace(/\barcs?\b/gi, "smooth sweep")
     .replace(/\bring[-\s]*lights?\b/gi, "soft studio key light")
-    .replace(/\brings?\b/gi, "bezel")
-    .replace(/\bcircles?\b/gi, "round silhouette")
+    .replace(/\b(?:white|glowing|neon|graphic|overlay|floating|orbital|halo|circular)\s+rings?\b/gi, "clean studio space")
+    .replace(/\b(?:white|glowing|neon|graphic|overlay|drawn)\s+circles?\b/gi, "clean studio space")
     .replace(/\b(?:STRICTLY\s+)?(?:NO\s+)?split[-\s]*screen\b/gi, "single continuous full-frame view")
     .replace(/\b(?:NO\s+)?multi[-\s]*panel\s+collage\b/gi, "")
     .replace(/\b(?:NO\s+)?picture[-\s]*in[-\s]*picture\b/gi, "")
@@ -1307,11 +1312,11 @@ function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
     .replace(/\b(?:NO\s+)?(?:glowing\s+)?(?:blue|cyan|colored)?\s*neon(?:\s+(?:aura|glow|edge|rim|light|outline|contour))?\b/gi, "clean neutral studio light")
     .replace(/\b(?:NO\s+)?(?:blue|cyan|colored)\s+(?:glow|aura|halo|outline)\b/gi, "clean natural edge")
     .replace(/\b(?:NO\s+)?glowing\s+(?:outline|contour|edge|border|aura)\b/gi, "clean natural edge")
-    // Purga absoluta de qualquer copy de venda / CTA / plataforma vazada no prompt visual (camada bruta 100% limpa)
-    .replace(/\b(?:clica|toque|aperta|clique)\s+(?:na|no)\s+(?:sacolinha|carrinho)[^.;,]*/gi, "")
-    .replace(/\b(?:sacolinha|carrinho\s+laranja|compre\s+agora|garanta\s+o\s+seu|buy\s+now|shop\s+now|tap\s+below|click\s+below)\b/gi, "")
+    // Purga absoluta de qualquer copy de venda / CTA / preço / plataforma vazada no prompt visual (multiplataforma 100% limpa)
+    .replace(/\b(?:clica|toque|aperta|clique)\s+(?:na|no)\s+(?:sacolinha|carrinho|link)[^.;,]*/gi, "")
+    .replace(/\b(?:sacolinha|carrinho\s+laranja|link\s+na\s+bio|compre\s+agora|garanta\s+o\s+seu|frete\s+gr[aá]tis|oferta\s+rel[aâ]mpago|[uú]ltimas\s+unidades|promo[cç][aã]o\s+exclusiva|buy\s+now|shop\s+now|tap\s+below|click\s+below)\b/gi, "")
     .replace(/\b(?:R\$\s*\d[\d.,]*|\d+\s*%\s*(?:off|desconto))\b/gi, "")
-    .replace(/\bTikTok\s+Shop\b/gi, "social commerce")
+    .replace(/\b(?:TikTok\s+Shop|Mercado\s+Livre|Shopee)\b/gi, "social commerce")
     .replace(/\s+([.,;:])/g, "$1")
     .replace(/\s*[,;]\s*[,;]+/g, ", ")
     .replace(/\s{2,}/g, " ")
@@ -1364,10 +1369,13 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   const opts = extra && typeof extra === "object" ? extra : {};
   const isLateralRole = shotAngleRole === "lateral_detail" || (idx % 3 === 1 && shotAngleRole !== "frontal_hero");
   const isActionMacroRole = shotAngleRole === "action_macro" || (idx % 3 === 2 && shotAngleRole !== "frontal_hero");
+  const isSinglePngFallback = Boolean(opts.samePngAsShot0);
   const view = isLateralRole
-    ? "distinct tighter 45-degree lateral three-quarter detail perspective faithful to this exact lateral reference PNG (clearly different framing and distance from a frontal hero shot, NEVER forcing conflicting angles)"
+    ? (isSinglePngFallback
+      ? "distinct tight macro close-up camera framing from an elevated angled close distance highlighting surface craftsmanship, real contours, and tactile finish (dramatically closer and clearly different composition from a medium hero shot, keeping identical product geometry)"
+      : "distinct tighter lateral three-quarter detail perspective faithful to this exact lateral reference PNG (clearly different framing and distance from a frontal hero shot, preserving exact single-angle geometry)")
     : isActionMacroRole
-      ? "distinct elevated three-quarter overhead commercial perspective showcasing full structure and tactile surface finish"
+      ? "distinct elevated high-angle commercial studio perspective showcasing full silhouette, tactile texture, and realistic contact shadow"
       : KEYFRAME_VIEWS[idx % KEYFRAME_VIEWS.length];
   const anchorText = cleanInlineText(opts.directorIdentity || identityAnchor, 240) || "exact single commercial product";
   const dirSurface = cleanInlineText(opts.directorSurface || "", 150);
@@ -1436,7 +1444,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     publicoInformado: (d && d.audience) || "",
     nichoForcado: nicheKey,
   });
-  const audience = cleanInlineText(d && d.audience, 80) || perfilDinamico.publico;
+  const audience = cleanInlineText(d && d.audience, 100) || perfilDinamico.publico;
   const identityAnchor = buildProductIdentityAnchor({
     productName: (d && d.productName) || (d && d.nicheText) || "",
     visualDescription: (d && d.visualDescription) || "",
@@ -1455,31 +1463,33 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   });
 
   const realDetails = [
-    cleanInlineText(d && d.macroDetail, 120),
-    Array.isArray(d && d.details) ? d.details.filter(Boolean).slice(0, 3).join(", ") : "",
+    cleanInlineText(d && d.macroDetail, 180),
+    Array.isArray(d && d.details) ? d.details.filter(Boolean).slice(0, 4).join(", ") : "",
     perfilDinamico.materiaisTexto,
   ].filter(Boolean).join("; ");
   const sceneSet = [
-    cleanInlineText(d && d.lockedEnvironment, 180),
-    cleanInlineText(d && d.surface, 120),
-    cleanInlineText(d && d.cenario, 120),
-    cleanInlineText(mold && mold.cenario, 120),
+    cleanInlineText(d && d.lockedEnvironment, 200),
+    cleanInlineText(d && d.surface, 180),
+    cleanInlineText(d && d.cenario, 160),
+    cleanInlineText(mold && mold.cenario, 160),
     v.cenario,
   ].filter(Boolean)[0] || nicheCfg.cenarios[0];
-  const restingSupport = cleanInlineText(mold && mold.superficie, 95) || cleanInlineText(v.apoio, 100) || nicheCfg.apoio[0] || "a clean flat studio tabletop";
-  const lighting = [cleanInlineText(d && d.iluminacao, 80), v.luz || lightSweep].filter(Boolean).join(", ");
+  const restingSupport = cleanInlineText(d && d.surface, 150) || cleanInlineText(mold && mold.superficie, 130) || cleanInlineText(v.apoio, 130) || nicheCfg.apoio[0] || "a clean flat studio tabletop";
+  const lighting = [cleanInlineText(d && d.iluminacao, 120), v.luz || lightSweep].filter(Boolean).join(", ");
   const elongatedOrHandled = Boolean(perfilDinamico.alongadoOuComCabo || hasElongatedHandleOrGrip(`${d && d.nicheText ? d.nicheText : ""} ${identityAnchor}`));
-  const nicheHand = cleanInlineText(d && d.hand, 45) || perfilDinamico.mao;
-  const shotAngleRole = String((d && d.shotAngleRole) || (idxSafe % 2 === 1 ? "lateral_detail" : "frontal_hero"));
+  const nicheHand = cleanInlineText(d && d.hand, 90) || perfilDinamico.mao;
+  const shotAngleRole = String((d && d.shotAngleRole) || (idxSafe % 3 === 1 ? "lateral_detail" : (idxSafe % 3 === 2 ? "action_macro" : "frontal_hero")));
   const angleLock = shotAngleRole === "lateral_detail"
-    ? "anchored to this single lateral/detail reference PNG without forcing conflicting angles"
-    : "anchored to this single frontal hero reference PNG without forcing conflicting angles";
-  const restingPosture = elongatedOrHandled
-    ? `lying flat horizontally with full body support on ${restingSupport} and grounded contact shadow (NEVER balanced upright on thin handle tips)`
-    : `resting firmly on its widest stable base on ${restingSupport} with grounded contact shadow`;
+    ? "anchored exclusively to this single lateral/detail reference PNG"
+    : shotAngleRole === "action_macro"
+      ? "anchored exclusively to this single macro/action reference PNG"
+      : "anchored exclusively to this single frontal hero reference PNG";
+  const restingPosture = cleanInlineText(d && d.support_posture, 160) || (elongatedOrHandled
+    ? `lying flat horizontally with full stable body contact directly on ${restingSupport} and crisp grounded contact shadow`
+    : `resting firmly on its real widest base directly on ${restingSupport} with crisp grounded contact shadow`);
   const precisionGuard = (d && d.precision) || perfilDinamico.precisao ? ` ${CLAUSULA_PRECISAO}.` : "";
 
-  // 2) Arquitetura limpa de 6 blocos com timeline integral (ZERO corte artificial de 150 chars por cena!)
+  // 2) Arquitetura enxuta e cinética (foco positivo em movimento real + cortes secos de 1.5s–2.0s; proibições pesadas ficam no negative_prompt!)
   const stripSceneBoilerplate = (rawPrompt) =>
     String(rawPrompt || "")
       .replace(/9:16\s+vertical\s+commercial\s+shot[^.]*/gi, "")
@@ -1489,35 +1499,34 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
       .replace(/\s{2,}/g, " ")
       .trim();
   const dirScenes = Array.isArray(d && d.scenes) ? d.scenes.filter((s) => s && s.visual_prompt) : [];
-  // Cada tomada base (Shot 0 = Frontal Hero, Shot 1 = Lateral/Detalhe 3D, Shot 2 = Macro/Uso) recebe fatias distintas das cenas do Diretor
   const sceneStep = dirScenes.length >= 6 ? 3 : 2;
   const sceneOffset = (idxSafe * sceneStep) % Math.max(1, dirScenes.length || 1);
   const roleCameraBeat = shotAngleRole === "lateral_detail"
-    ? "LATERAL 3D DETAIL TAKE (45-degree side depth, tight macro whip zooms, tactile material inspection)"
+    ? "LATERAL DETAIL TAKE — crisp macro whip zooms, tactile close-ups, and dynamic side tracking"
     : shotAngleRole === "action_macro"
-      ? "OVERHEAD & PRACTICAL DEMO TAKE (elevated flat-lay, natural hand ergonomics, low-angle hero sweep)"
-      : "FRONTAL HERO ESTABLISHING TAKE (snappy punch zooms, clean commercial hero framing, dynamic push-in)";
+      ? "OVERHEAD & PRACTICAL DEMO TAKE — elevated flat-lay, natural hand ergonomics, and heroic push-in"
+      : "FRONTAL HERO TAKE — bold punch zooms, snappy commercial reframing, and sweeping studio reveal";
   const timelineBlock = dirScenes.length >= 4
     ? `TIMELINE (${roleCameraBeat}): ${[0, 1, 2, 3].map((k) => {
         const sc = dirScenes[(sceneOffset + k) % dirScenes.length];
         const t0 = (k * 2.0).toFixed(1);
         const t1 = ((k + 1) * 2.0).toFixed(1);
-        const moveTag = cleanInlineText(sc.camera_move || "", 42);
+        const moveTag = cleanInlineText(sc.camera_move || v.movimento || "punch zoom", 48);
         const sceneCore = cutAtBoundary(stripSceneBoilerplate(sc.visual_prompt) || cleanInlineText(sc.visual_prompt, 320), 320);
-        return `Cut ${k + 1} (${t0}-${t1}s${moveTag ? ` | ${moveTag}` : ""}) ${sceneCore}`;
+        return `Cut ${k + 1} (${t0}-${t1}s | ${moveTag}) ${sceneCore}`;
       }).join("; ")}.${precisionGuard}`
     : shotAngleRole === "lateral_detail"
-      ? `TIMELINE (${roleCameraBeat}): Cut 1 (0.0-2.0s | punch zoom) tight 45-degree lateral three-quarter detail shot of ${identityAnchor} resting flat on ${restingSupport} with snappy punch zoom; Cut 2 (2.0-4.0s | macro whip zoom) razor-sharp macro whip zoom gliding along authentic side contours, seams, and real finish (${realDetails || "texture, contours, finish"}); Cut 3 (4.0-6.0s | lateral tracking) stabilized lateral tracking glide revealing authentic 3D thickness and craftsmanship with grounded contact shadow and zero invented stands; Cut 4 (6.0-8.0s | hero reveal) clean straight cut pulling back slightly to crisp three-quarter commercial framing on ${restingSupport}.${precisionGuard}`
-      : `TIMELINE (${roleCameraBeat}): Cut 1 (0.0-2.0s | punch zoom) medium hero shot matching this PNG angle on ${restingSupport} with snappy punch zoom; Cut 2 (2.0-4.0s | macro whip zoom) clean straight cut with razor-sharp macro whip zoom on real details (${realDetails || "texture, contours, finish"}); Cut 3 (4.0-6.0s | ergonomic demo) clean straight cut with a ${nicheHand} (five natural fingers) showing ${perfilDinamico.usoReal} without deforming the item; Cut 4 (6.0-8.0s | hero push-in) clean straight cut to low-angle hero push-in revealing the full product firmly resting on ${restingSupport}.${precisionGuard}`;
+      ? `TIMELINE (${roleCameraBeat}): Cut 1 (0.0-2.0s | punch zoom) tight lateral three-quarter detail view of ${identityAnchor} resting flat on ${restingSupport} with snappy punch zoom; Cut 2 (2.0-4.0s | macro whip zoom) razor-sharp macro whip zoom gliding along authentic side contours, seams, and real finish (${realDetails || "texture, contours, finish"}); Cut 3 (4.0-6.0s | lateral tracking) crisp stabilized tracking glide showcasing real 3D build depth and grounded contact shadow; Cut 4 (6.0-8.0s | hero reveal) clean straight cut pulling slightly out to crisp commercial framing directly on ${restingSupport}.${precisionGuard}`
+      : `TIMELINE (${roleCameraBeat}): Cut 1 (0.0-2.0s | punch zoom) ${v.angulo || "medium hero view"} of ${identityAnchor} resting directly on ${restingSupport} with bold punch zoom; Cut 2 (2.0-4.0s | macro whip zoom) clean straight cut into razor-sharp macro whip zoom highlighting real details (${realDetails || "texture, contours, finish"}); Cut 3 (4.0-6.0s | ergonomic demo) clean straight cut with a ${nicheHand} (five natural fingers) demonstrating ${perfilDinamico.usoReal} smoothly; Cut 4 (6.0-8.0s | hero push-in) clean straight cut to dynamic low-angle push-in revealing the complete product firmly grounded on ${restingSupport}.${precisionGuard}`;
 
   const rawSixBlocks = [
-    // Block 1: Formato nativo vertical, ritmo, áudio base e foco nítido
-    `Vertical portrait commercial video for ${audience}: fast clean straight cuts every 1.5-2.0s, crisp punch zooms and whip zooms, razor-sharp focus, NO excessive motion blur, crisp visual effects and punchy sound effects over an upbeat energetic commercial soundtrack.`,
-    // Block 2: Lei Zero — Âncora estrita de identidade e fidelidade ao PNG único desta tomada
-    `LAW ZERO FIDELITY (${angleLock}): Keep 100% visual fidelity to the exact same ${identityAnchor} from this PNG; identical shape, colors, materials, and details; ZERO invented parts, buttons, scales, or accessories; ZERO product swaps or distortion; clean blank hub free of embossed micro-lettering.`,
-    // Block 3: Física Real & Estabilidade (Zero Física Fantasma e Zero Suporte Inventado)
-    `REAL PHYSICS: ZERO ghost physics (NEVER tips, falls, slides on its own, shakes, or floats); ZERO invented acrylic stands, transparent pedestals, risers, or display holders; ${restingPosture} directly on ${sceneSet}, lit by ${lighting}, zero colored edge glow.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
-    // Block 4: Timeline integral de 4 Cortes Secos (1.5s–2.0s por cena — do Diretor IA ou determinística, sem truncar a ação)
+    // Block 1: Direção cinematográfica vertical cinética (foco positivo em cortes secos, punch/whip zooms e nitidez)
+    `High-retention vertical commercial product film for ${audience}: crisp clean straight cuts every 1.5-2.0s, decisive punch zooms and controlled whip zooms, razor-sharp optical focus, kinetic studio energy.`,
+    // Block 2: Fidelidade geométrica absoluta ao PNG único desta tomada
+    `PRODUCT LOCK (${angleLock}): exact ${identityAnchor} keeping 100% identical geometry, proportions, colors, materials, and visible components from this PNG throughout every frame.`,
+    // Block 3: Cenário, iluminação e física real coerentes com o nicho (sem suportes artificiais)
+    `PHYSICAL SET & LIGHTING: product ${restingPosture} directly in ${sceneSet}, illuminated by ${lighting}, authentic weight and natural gravity with zero invented stands or pedestals.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
+    // Block 4: Timeline integral de 4 cortes secos (1.5s–2.0s cada)
     timelineBlock,
     // Block 5: Correções de auditoria (se houver)
     fixText,
@@ -3952,6 +3961,7 @@ export async function onRequestPost(context) {
             directorIdentity: body.directorIdentity || "",
             directorPosture: body.directorPosture || "",
             directorScenePrompt: body.directorScenePrompt || "",
+            samePngAsShot0: body.samePngAsShot0 === true,
             elongatedOrHandled: typeof body.elongatedOrHandled === "boolean"
               ? body.elongatedOrHandled
               : Boolean(kfPerfil.alongadoOuComCabo || hasElongatedHandleOrGrip(`${body.productName || ""} ${body.visualDescription || ""} ${body.directorIdentity || ""}`)),
