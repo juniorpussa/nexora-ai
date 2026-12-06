@@ -582,23 +582,64 @@ export const BANCO_6000_CATEGORIAS = [
   },
 ];
 
-// Detecta atributos físicos específicos do produto (Camada 2: Produto Específico)
-function extrairAtributosProduto(texto = "") {
+// Detecta atributos físicos específicos + uso real + público neutro/explícito (Camada 2: Produto Específico sem presunção de gênero)
+export function extrairPerfilDinamicoProduto({
+  nomeProduto = "",
+  detalhesProduto = "",
+  detalheMacro = "",
+  publicoInformado = "",
+  nichoForcado = null,
+} = {}) {
+  const texto = `${nomeProduto} ${detalhesProduto} ${detalheMacro}`.trim();
   const s = normalizarTexto(texto);
+  const nicho14 = CENARIOS_NICHO[nichoForcado] ? nichoForcado : detectarCategoriaProduto(nomeProduto, detalhesProduto);
+
+  // Público e mão 100% neutros por padrão — só usa gênero se explicitamente informado no pedido ou no nome do produto
+  const pubInf = normalizarTexto(publicoInformado);
+  const isExplFem = /\b(feminino|feminina|mulher|mulheres|women|female|lingerie|sutia|calcinha|vestido|maquiagem|batom|cilios)\b/.test(`${pubInf} ${s}`);
+  const isExplMasc = !isExplFem && /\b(masculino|masculina|homem|homens|men|male|cueca|barbeador|barba)\b/.test(`${pubInf} ${s}`);
+  const publico = String(publicoInformado || "").trim()
+    || (isExplFem ? "female shoppers" : isExplMasc ? "male shoppers" : "modern everyday shoppers");
+  const mao = isExplFem ? "natural feminine hand" : isExplMasc ? "natural masculine hand" : "clean natural hand";
+
   const materiais = [];
-  if (/\b(inox|aco|metal|aluminio|ferro|cromado|titanio|steel|metalico|dourado|prata)\b/.test(s)) materiais.push("brushed metallic finish and machined edges");
+  if (/\b(inox|aco|metal|aluminio|ferro|cromado|titanio|steel|metalico|dourado|prata)\b/.test(s)) materiais.push("authentic brushed metallic finish and machined edges");
   if (/\b(silicone|borracha|emborrachado|soft|antiderrapante|grip)\b/.test(s)) materiais.push("tactile soft-touch matte grip texture");
-  if (/\b(vidro|cristal|acrilico|transparente|glass)\b/.test(s)) materiais.push("crystal-clear refractive glass edges and smooth specular sheen");
+  if (/\b(vidro|cristal|acrilico|transparente|glass)\b/.test(s)) materiais.push("clear refractive glass contours and smooth specular sheen");
   if (/\b(couro|camurca|tecido|algodao|linho|malha|nylon|veludo|leather)\b/.test(s)) materiais.push("fine woven grain, precision stitching, and clean seam contours");
   if (/\b(madeira|bambu|ceramica|porcelana|pedra|marmore)\b/.test(s)) materiais.push("organic natural surface grain and refined bevels");
-  if (/\b(led|digital|display|lcd|botao|botoes|usb|bateria|sensor)\b/.test(s)) materiais.push("precision tactile buttons, clean ports, and flush casing seams");
-  if (!materiais.length) materiais.push("authentic material grain, crisp structural bevels, and true original color finish");
+  if (/\b(led|digital|display|lcd|botao|botoes|usb|bateria|sensor)\b/.test(s)) materiais.push("visible buttons, clean ports, and flush casing seams");
+  if (!materiais.length) materiais.push("authentic material grain, crisp structural contours, and true original color finish");
 
   const alongadoOuComCabo = /\b(alicate|ferramenta|tesoura|pinca|escova|pincel|cortador|aparador|barbeador|depilador|chapinha|secador|prancha|chave|martelo|faca|espatula|colher|garfo|concha|ralador|descascador|furadeira|parafusadeira|serra|lima|lixa|estilete|caneta|lapis|massageador|cabo|alca|haste|plier|scissor|tweezer|brush|tool|handle|clipper|trimmer|shaver|cutter|knife|wrench|screwdriver|hammer|wand)\b/.test(s);
+  const precisao = ehProdutoDePrecisao(s);
+
+  // Tipo de uso físico real adaptado ao produto/nicho sem misturar atributos de outros itens
+  let usoReal = "natural ergonomic grip and practical real-world positioning demonstrating usability without distorting the product";
+  if (precisao) {
+    usoReal = "steady ergonomic grip showing true proportions, alignment, and tactile control without simulating cutting, bending, or deforming the item";
+  } else if (nicho14 === "relogios") {
+    usoReal = "clean wrist presentation or steady two-finger display showcasing case thickness, strap texture, and natural reflections";
+  } else if (nicho14 === "oculos") {
+    usoReal = "gentle handling by the frame edges highlighting bridge contour, hinge solidity, and lens finish";
+  } else if (nicho14 === "calcados") {
+    usoReal = "steady angled presentation showing sole tread, upper stitching, and cushioning profile firmly grounded on the surface";
+  } else if (nicho14 === "moda_acessorios") {
+    usoReal = "natural tactile handling showing authentic fabric drape, stitching precision, and hardware finish";
+  } else if (nicho14 === "tech_gadgets" || nicho14 === "ferramentas" || nicho14 === "automotivo") {
+    usoReal = "controlled practical handling demonstrating ergonomic grip, port/control accessibility, and compact proportions";
+  } else if (nicho14 === "beleza_manicure" || nicho14 === "perfumes" || nicho14 === "saude_bem_estar") {
+    usoReal = "clean natural hand presentation highlighting authentic packaging contours, ergonomic comfort, and spotless studio clarity";
+  }
+
   return {
+    nicho14,
+    publico,
+    mao,
     materiaisTexto: materiais.slice(0, 3).join(", "),
     alongadoOuComCabo,
-    precisao: ehProdutoDePrecisao(s),
+    precisao,
+    usoReal,
   };
 }
 
@@ -607,6 +648,7 @@ export function selecionarMoldeDuplaCamada({
   nomeProduto = "",
   detalhesProduto = "",
   detalheMacro = "",
+  publicoInformado = "",
   categoriaForcada = null,
   semente = "",
   tomada = 0,
@@ -636,24 +678,28 @@ export function selecionarMoldeDuplaCamada({
   const cenario = escolher(melhorCat.cenarios, rngBase());
   const cameraMove = escolher(BANCO_6000_CAMERA_MOVES, rngShot() + tomada * 3);
 
-  // Camada 2: adapta dinamicamente aos atributos físicos reais do produto específico
-  const atr = extrairAtributosProduto(textoCompleto);
-  const blocoA = blocoATpl.replace(/\{PUBLICO\}/g, melhorCat.publico);
+  // Camada 2: adapta dinamicamente aos atributos físicos reais do produto (público e mão neutros salvo instrução explícita)
+  const atr = extrairPerfilDinamicoProduto({
+    nomeProduto,
+    detalhesProduto,
+    detalheMacro,
+    publicoInformado,
+    nichoForcado: nicho14,
+  });
+  const blocoA = blocoATpl.replace(/\{PUBLICO\}/g, atr.publico);
   const detalheProdutoReal = [detalheMacro, atr.materiaisTexto, melhorCat.focoDetalhes].filter(Boolean).join("; ");
   const gravidadeRegra = atr.alongadoOuComCabo
-    ? `product lying flat horizontally resting naturally on ${superficie} with full contact shadow (even if the Hero PNG reference is vertical); NEVER balanced upright on thin handle tips, NEVER standing on a single point`
-    : `product lying flat horizontally or resting steadily on its widest stable base on ${superficie} with full contact shadow; NEVER balanced upright on thin handle tips, NEVER standing on a single point, NEVER floating`;
+    ? `product resting firmly flat horizontally on ${superficie} with grounded contact shadow (even if the reference PNG is vertical); NEVER balanced upright on thin handle tips, NEVER standing on a single point`
+    : `product resting firmly flat or on its widest stable base on ${superficie} with grounded contact shadow; NEVER balanced upright on thin tips, NEVER floating`;
 
-  const anchorLabel = [nomeProduto, detalhesProduto].filter(Boolean).join(" — ").trim() || "exact product from reference images";
-  const demoInteracao = atr.precisao
-    ? `interleaved with a ${melhorCat.mao} (strictly five natural fingers) demonstrating ergonomic grip and comfortable natural holding position of the exact item with razor-sharp focus on build and alignment (no cutting or bending)`
-    : `interleaved with a ${melhorCat.mao} (strictly five natural fingers) demonstrating natural ergonomic handling and practical real-world positioning of the exact item with razor-sharp focus on fit and usability without deforming the product`;
+  const anchorLabel = [nomeProduto, detalhesProduto].filter(Boolean).join(" — ").trim() || "exact product from reference PNG";
+  const demoInteracao = `interleaved with a ${atr.mao} (strictly five natural fingers) showing ${atr.usoReal}`;
 
   const promptMolde = [
-    "Single full-frame vertical portrait cinema shot only.",
+    "Single full-frame vertical portrait commercial video.",
     blocoA,
-    `LAW ZERO FIDELITY: Keep strict 100% visual fidelity to the exact same ${anchorLabel} shown in the reference PNG in every single shot; ZERO invented parts, buttons, gears, blades, wires, scales, labels, or accessories; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion.`,
-    `ACTIVE CAMERA CHOREOGRAPHY: ${cameraMove}; razor-sharp focus on product details, clean crisp straight cuts every 1.5 seconds, controlled punch zooms and whip zooms onto key product features, crisp visual effects and punchy sound effects over an upbeat energetic commercial soundtrack, NO excessive motion blur.`,
+    `LAW ZERO FIDELITY: Keep strict 100% visual fidelity to the exact same ${anchorLabel} shown in the reference PNG in every single frame; ZERO invented parts, buttons, gears, blades, wires, scales, labels, or accessories; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion.`,
+    `ACTIVE CAMERA CHOREOGRAPHY: ${cameraMove}; clean crisp straight cuts every 1.5 to 2.0 seconds, controlled punch zooms and whip zooms onto key product features, crisp visual effects and punchy sound effects over an upbeat energetic commercial soundtrack, razor-sharp focus, NO excessive motion blur.`,
     `ZERO GHOST PHYSICS & NATURAL DEMONSTRATION: product NEVER tips over, falls, slides on its own, shakes without cause, or floats; ${gravidadeRegra} in ${cenario}, ${demoInteracao}.`,
     `PRODUCT-SPECIFIC MATERIAL FOCUS: ${detalheProdutoReal}. SURFACE PURITY LOCK: clean blank hub free of any embossed text, micro-lettering, engraved gibberish, numbers, or watermarks.${atr.precisao ? ` ${CLAUSULA_PRECISAO}.` : ""}`,
     "STRICTLY NO subtitles, NO captions, NO spoken voiceover, NO narration, NO text on screen, NO gibberish, NO numbers, NO letters, NO visible prices, NO discounts, NO call-to-action text on screen, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos.",
@@ -664,8 +710,9 @@ export function selecionarMoldeDuplaCamada({
     categoria6000Nome: melhorCat.nome,
     nicho14,
     totalBancoBase: BANCO_6000_CATEGORIAS.length * BANCO_6000_BLOCO_A.length * BANCO_6000_CAMERA_MOVES.length * 1.5,
-    publico: melhorCat.publico,
-    mao: melhorCat.mao,
+    publico: atr.publico,
+    mao: atr.mao,
+    usoReal: atr.usoReal,
     superficie,
     cenario,
     cameraMove,
