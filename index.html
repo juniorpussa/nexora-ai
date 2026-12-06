@@ -6939,6 +6939,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           <div class="dl-grid">
             <button type="button" id="btnDlVideo" class="dl-btn main">Baixar Superprodução (.${out.ext.toUpperCase()} • ${out.sec}s)</button>
             <button type="button" id="btnPlayAgain" class="dl-btn" style="grid-column:span 2;">Reproduzir com Som</button>
+            ${session.captionCfg ? `<button type="button" id="btnRemountCleanZeroCr" class="dl-btn" style="grid-column:span 2;background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.55);color:#bae6fd;">🎬 Gerar Versão 100% Limpa (Sem Legenda/CTA • 0 créditos)</button>` : ""}
             <button type="button" id="btnRemixAudio" class="dl-btn remix">🎵 Trocar Trilha / Narração / Re-mixar (Zero custo GPU)</button>
             <button type="button" id="btnNewVideoSameProd" class="dl-btn" style="grid-column:span 2;background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.45);color:#86efac;">🔄 Criar Outro Vídeo deste Produto (Outro Cenário/Voz • 0 cr nos PNGs)</button>
           </div>
@@ -6963,6 +6964,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         outPlayer.muted = false; outPlayer.currentTime = 0; outPlayer.play().catch(() => {});
       });
       document.getElementById("btnRemixAudio")?.addEventListener("click", () => remixLastSession());
+      document.getElementById("btnRemountCleanZeroCr")?.addEventListener("click", () => {
+        syncEmbeddedSubsUI(false);
+        retryMountLastSession();
+      });
       stage.querySelectorAll(".btn-redo-one-clip").forEach((btn) => {
         btn.addEventListener("click", () => {
           const cIdx = Number(btn.dataset.clipIdx);
@@ -7303,18 +7308,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // ===========================================================================
     // V101: VEO 3.1 — plano de tomadas, montagem rítmica, áudio nativo, auditoria dos 5 pilares e 3 hashtags
     // ===========================================================================
-    // 10s–15s = 2 tomadas distintas (Ângulo 1 Hero Frontal + Ângulo 2 Lateral/Detalhe 3D) | 20s–30s = 3 tomadas distintas
+    // Multi-Ângulo Real (4s por tomada no Veo 3.1): 10s = 4 tomadas (16s GPU) | 15s = 5 tomadas (20s GPU) | 20s–30s = 6 tomadas (24s GPU)
+    // Mesmo custo de GPU de 2–3×8s, mas com 4 a 6 ângulos, distâncias focais e movimentos de câmera REALMENTE distintos!
     function nxVeoShotCount(sec) {
       const d = Number(sec) || 10;
-      if (d <= 16) return 2;
-      return 3;
+      if (d <= 12) return 4;
+      if (d <= 17) return 5;
+      return 6;
     }
 
-    // ESCALA PROPORCIONAL OBRIGATÓRIA DE CORTES INÉDITOS POR DURAÇÃO (ZERO LOOP / ZERO CENA ESTICADA > 2,15s):
-    // • 10s: 6 cortes secos alternando 2 tomadas base distintas (Ângulo 1 Frontal ↔ Ângulo 2 Lateral/Detalhe 3D)
-    // • 15s: 9 cortes secos alternando 2 tomadas base distintas (1,5s–1,9s cada)
-    // • 20s: 12 cortes secos alternando 3 tomadas base distintas (1,5s–1,9s cada)
-    // • 30s: 17 cortes secos alternando 3 tomadas base distintas (1,6s–2,0s cada)
+    // ESCALA PROPORCIONAL OBRIGATÓRIA DE CORTES SECOS (1,5s–2,0s cada • ZERO repetição consecutiva):
+    // • 10s: 6 cortes secos combinando 4 tomadas multi-ângulo distintas (Frontal → Perfil Lateral → Macro 100mm → Elevado → ...)
+    // • 15s: 9 cortes secos combinando 5 tomadas multi-ângulo distintas
+    // • 20s: 12 cortes secos combinando 6 tomadas multi-ângulo distintas
+    // • 30s: 17 cortes secos combinando 6 tomadas multi-ângulo distintas
     function nxVeoAssemble(baseGenerated, totalSec) {
       const S = baseGenerated.length;
       if (!S) return [];
@@ -7338,36 +7345,45 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const sumAll = durs.reduce((acc, x) => acc + x, 0);
       durs[durs.length - 1] = Number(Math.max(1.45, Math.min(2.00, durs[durs.length - 1] + (durSec - sumAll))).toFixed(3));
 
-      // Janelas distintas dentro de [0.02, 0.94] -> ZERO frame preto ou congelado + salto visual real entre cortes!
+      // Janelas de movimento ativo em clipes de 4s (pula arranque inicial 0.00 e final congelado 0.96)
       const multiClipWindows = [
-        [0.03, 0.21],
-        [0.34, 0.54],
-        [0.66, 0.86],
-        [0.16, 0.35],
-        [0.50, 0.70],
-        [0.74, 0.93],
+        [0.06, 0.52],
+        [0.48, 0.92],
+        [0.18, 0.66],
+        [0.36, 0.84],
       ];
       // Se por fallback sobrar apenas 1 clipe (S===1), usa janelas não-lineares (jump-cuts reais) em vez de reprodução contínua
       const singleFallbackWindows = [
-        [0.02, 0.18],
-        [0.48, 0.65],
-        [0.20, 0.37],
-        [0.72, 0.89],
-        [0.34, 0.50],
-        [0.76, 0.93],
+        [0.04, 0.28],
+        [0.54, 0.80],
+        [0.24, 0.48],
+        [0.70, 0.94],
+        [0.38, 0.62],
+        [0.12, 0.36],
       ];
-      const cutCycle = ["punch_zoom", "whip_zoom", "macro_100mm", "orbit_180", "kinetic_showcase", "punch_zoom", "whip_zoom", "macro_100mm"];
+      const cutCycle = ["whip_zoom", "punch_zoom", "orbit_180", "macro_100mm", "whip_zoom", "punch_zoom", "kinetic_showcase", "macro_100mm"];
       const clipPassCount = new Array(S).fill(0);
       const seq = [];
       let prevClipIdx = -1;
       for (let k = 0; k < targetCuts; k++) {
-        let clipIdx = S === 1 ? 0 : (k % S);
-        if (S >= 2 && clipIdx === prevClipIdx) clipIdx = (prevClipIdx + 1) % S;
+        let clipIdx;
+        if (S === 1) {
+          clipIdx = 0;
+        } else if (k < S) {
+          // Primeiros S cortes percorrem TODOS os ângulos inéditos em sequência (Frontal → Lateral → Macro → Elevado...)
+          clipIdx = k;
+        } else if (k === targetCuts - 1) {
+          // Fechamento heroico no Shot 0 (ou Shot 1 se o penúltimo já era Shot 0)
+          clipIdx = prevClipIdx === 0 ? 1 : 0;
+        } else {
+          clipIdx = (k + 1) % S;
+          if (clipIdx === prevClipIdx) clipIdx = (prevClipIdx + 1) % S;
+        }
         prevClipIdx = clipIdx;
         const clip = baseGenerated[clipIdx];
         const passOnClip = clipPassCount[clipIdx]++;
         const winTable = S === 1 ? singleFallbackWindows : multiClipWindows;
-        const [a, z] = winTable[(passOnClip + clipIdx) % winTable.length];
+        const [a, z] = winTable[passOnClip % winTable.length];
         const style = k === 0 ? "hero_open" : (k === targetCuts - 1 ? "hero_close" : cutCycle[(k - 1) % cutCycle.length]);
         seq.push(mk(clip, a, z, style, durs[k]));
       }
@@ -7552,12 +7568,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const actPlan = retryState ? retryState.actPlan : (isVeo
         ? (() => {
             const n = nxVeoShotCount(targetSec);
+            const baseActs = buildCinematographyPlan(selectedVidModel, targetSec);
             const veoRoles = [
-              { shotAngleRole: "frontal_hero", kitKeys: ["frontal"], lbl: "Hero Frontal 9:16" },
-              { shotAngleRole: "lateral_detail", kitKeys: ["right_45", "side_profile", "frontal"], lbl: "Lateral / Detalhe 3D" },
-              { shotAngleRole: "action_macro", kitKeys: ["frontal", "right_45"], lbl: "Macro & Uso Real" },
+              { shotAngleRole: "frontal_hero", kitKeys: ["frontal"], lbl: "Hero Frontal + Órbita" },
+              { shotAngleRole: "lateral_detail", kitKeys: ["right_45", "side_profile", "frontal"], lbl: "Perfil Lateral 3D" },
+              { shotAngleRole: "macro_closeup", kitKeys: ["frontal", "right_45"], lbl: "Macro 100mm Detalhe" },
+              { shotAngleRole: "elevated_reveal", kitKeys: ["right_45", "side_profile", "frontal"], lbl: "Ângulo Elevado 60°" },
+              { shotAngleRole: "low_angle_orbit", kitKeys: ["frontal", "right_45"], lbl: "Contra-Plongée Hero" },
+              { shotAngleRole: "ergonomic_demo", kitKeys: ["right_45", "frontal"], lbl: "Uso Real / Dinâmico" },
             ];
-            return buildCinematographyPlan(selectedVidModel, targetSec).slice(0, n).map((a, k) => {
+            return Array.from({ length: n }, (_, k) => {
+              const a = baseActs[k % Math.max(1, baseActs.length)] || { key: `veo_shot_${k}`, editMove: "crashZoom", trans: "hardCut" };
               const vr = veoRoles[k % veoRoles.length];
               return { ...a, sceneTotal: n, sceneIndex: k, sceneIndices: [k], shotAngleRole: vr.shotAngleRole, kitKeys: vr.kitKeys, kitExclusive: false, isHuman: false, shortLabel: `Tomada ${k + 1}/${n} • ${vr.lbl}` };
             });
@@ -7580,7 +7601,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = retryState?.engineUsed || (isVeo ? `Veo 3.1 ${isVeoNative ? "Cinema Nativo (Fast + áudio nativo)" : "Econômico (Lite)"} • ${totalUnique}×8s 720p` : chosenEngine === "h3_max" ? `MiniMax H3-Max ${totalUnique} clipes • ${totalUnique * 2} Cenas (Reference → Image-to-Video)` : chosenEngine === "veo_lite"
+      let engineUsed = retryState?.engineUsed || (isVeo ? `Veo 3.1 ${isVeoNative ? "Cinema Nativo (Fast + áudio nativo)" : "Econômico (Lite)"} • ${totalUnique}×4s 720p Multi-Ângulo` : chosenEngine === "h3_max" ? `MiniMax H3-Max ${totalUnique} clipes • ${totalUnique * 2} Cenas (Reference → Image-to-Video)` : chosenEngine === "veo_lite"
         ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
         : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
@@ -7770,7 +7791,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // V106 Passo B + Regra 2 PNGs sem conflito: cada tomada usa EXCLUSIVAMENTE o PNG correspondente ao seu ângulo + direção do veoDirector (analisado no PNG limpo!)
         const nxVeoKeyframe = async (i, heroSrc, dirFields = null, roleOverride = "", samePngAsShot0 = false) => {
           const flat = await nxFlat(heroSrc);
-          const shotAngleRole = roleOverride || (i % 3 === 1 ? "lateral_detail" : (i % 3 === 2 ? "action_macro" : "frontal_hero"));
+          const shotAngleRole = roleOverride || ["frontal_hero", "lateral_detail", "macro_closeup", "elevated_reveal", "low_angle_orbit", "ergonomic_demo"][i % 6];
           const dirScenes = Array.isArray(dirFields && dirFields.scenes) ? dirFields.scenes : [];
           const dirScenePick = dirScenes.length ? dirScenes[(i * 2) % dirScenes.length] : null;
           for (let t = 0; t < 2; t++) {
@@ -7828,8 +7849,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           return veoDirectorPromise;
         };
 
-        const imgSem = createSemaphore(2);
-        const vidSem = createSemaphore(3);
+        const imgSem = createSemaphore(3);
+        const vidSem = createSemaphore(4);
 
         // Sincroniza a foto da Cena 2 (person_action_1) para que a Cena 4 (person_action_2) use a EXATA MESMA personagem no perfil contrário!
         let resolveCut1Photo = null;
@@ -7940,7 +7961,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               let verdict = true; // auditoria indisponivel nao bloqueia
               try {
                 const img = await prepareVisionImageForDescribe(u);
-                const ar = await callApi({ task: "audit_scene_frame", image: img, referenceImage: refVision || undefined }, 25000, runSignal);
+                const ar = await callApi({ task: "audit_scene_frame", image: img, referenceImage: refVision || undefined, shotAngleRole: act.shotAngleRole || "" }, 25000, runSignal);
                 if (ar && ar.ok && ar.clean === false) verdict = false;
               } catch (e) { if (runSignal.aborted) throw e; }
               window.__nxAuditCache.set(u, verdict);
@@ -8002,7 +8023,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                   const qVid = await callApi({
                     task: "submit_clip",
                     cutIndex: i,
-                    shotAngleRole: act.shotAngleRole || (i % 3 === 1 ? "lateral_detail" : (i % 3 === 2 ? "action_macro" : "frontal_hero")),
+                    shotAngleRole: act.shotAngleRole || ["frontal_hero", "lateral_detail", "macro_closeup", "elevated_reveal", "low_angle_orbit", "ergonomic_demo"][i % 6],
                     clipChainSkip: chainSkip,
                     sceneRole: act.role || "",
                     engine: chosenEngine,
@@ -8026,7 +8047,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneTotal: act.sceneTotal || totalUnique,
                     sceneTotalSeconds: targetSec,
                     totalDuration: targetSec,
-                    duration: isVeo ? "8" : (chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "4" : "5")),
+                    duration: isVeo ? "4" : (chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "4" : "5")),
                     generateAudio: isVeoNative,
                     motionPrompt: buildActMotionPrompt(selectedVidModel, act, dna),
                     negativePrompt: buildNegative(act.isHuman, isBox, isBrightOrDaytimeModel(selectedVidModel), NEON_CYAN_MODEL_IDS.has(selectedVidModel.id), hasModelSmoke(selectedVidModel))
