@@ -941,7 +941,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     }
   </style>
   <script>
-  // V113.0: auto-limpeza de Service Workers e caches antigos a cada carregamento (não toca em login/localStorage)
+  // V113.1: auto-limpeza de Service Workers e caches antigos a cada carregamento (não toca em login/localStorage)
   (function () { try {
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
     if (window.caches && caches.keys) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
@@ -1451,7 +1451,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }
           </style>
           
-<!-- NEXORA V113.0: Card 6 Angulos removido -->
+<!-- NEXORA V113.1: Card 6 Angulos removido -->
 
           <details class="adv-panel" id="slaBarWrap" style="margin-top:12px;">
             <summary>⚙️ Configurações Avançadas: Motor 3D, Coreografia, Edição &amp; Limite de Tempo (Padrão 10/10 ativo)</summary>
@@ -16173,71 +16173,127 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 
 
 
-<!-- NEXORA_V112_9_FIX -->
+
+
+<!-- NEXORA_V113_1_FIX -->
 <script>
 (function(){
-  function wireControls() {
+  // Intercepta chamadas de geracao de imagem Hero/3Angles para garantir prompt de APENAS 1 UNIDADE ISOLADA EM PNG
+  const _origFetch = window.fetch;
+  window.fetch = async function(input, init) {
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (init && typeof init.body === 'string' && /angle|hero|cutout|remove-bg|image|generate/i.test(url)) {
+        const bodyObj = JSON.parse(init.body);
+        if (bodyObj && (bodyObj.mode === '3angles' || bodyObj.angles || bodyObj.singleHero || /3angles|hero/i.test(JSON.stringify(bodyObj)))) {
+          bodyObj.singleUnitOnly = true;
+          bodyObj.count = 1;
+          bodyObj.heroPromptOverride =
+            'SINGLE ISOLATED PRODUCT UNIT ONLY (1 unit centered, strictly NO duplicates, NO multiple color variations side by side, NO collage). ' +
+            'Front-facing studio product photography of the exact single product from reference, isolated on pure transparent background PNG (720x1280 vertical 9:16), crisp edges, studio lighting, 8k commercial quality.';
+          init = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
+        }
+      }
+    } catch (_) {}
+    return _origFetch.call(this, input, init);
+  };
+
+  function generateAidaNarration(prod, dur) {
+    const cleanProd = String(prod || '').trim();
+    if (dur <= 10) {
+      return 'Olha o que esse ' + cleanProd + ' faz em segundos! Acabamento impecável, super prático no dia a dia e resultado profissional sem esforço. Toque no link abaixo e garanta o seu agora antes que acabe!';
+    }
+    if (dur <= 15) {
+      return 'Cansado de perder tempo com solução que não funciona? Conheça o ' + cleanProd + ': design inteligente, alta precisão e resultado imediato logo no primeiro uso. Quem testa não larga mais. Clique no botão abaixo e garanta o seu hoje!';
+    }
+    if (dur <= 20) {
+      return 'Se você quer resultado profissional sem complicação, precisa ver esse ' + cleanProd + '. Material resistente, encaixe perfeito e praticidade real em cada detalhe para facilitar sua rotina em segundos. Aproveite a oferta especial e peça o seu no botão abaixo!';
+    }
+    return 'Você já imaginou resolver isso em poucos segundos com qualidade profissional? Esse é o ' + cleanProd + ', desenvolvido com design ergonômico, alta durabilidade e precisão máxima desde o primeiro uso. Ideal para quem busca praticidade e acabamento perfeito todos os dias. Toque no botão abaixo e garanta o seu agora!';
+  }
+
+  function applyV1131Controls() {
+    // 1. Mantem botao Gerar Imagem Hero PNG sempre visivel
     const bHero = document.getElementById('btnGen3Angles');
     if (bHero) {
-      bHero.style.display = 'inline-flex';
-      bHero.style.visibility = 'visible';
-      bHero.style.opacity = '1';
-      if (bHero.textContent.includes('\\u2728')) {
-        bHero.textContent = bHero.textContent.replace('\\u2728', '✨');
-      }
+      bHero.style.setProperty('display', 'inline-flex', 'important');
+      bHero.style.setProperty('visibility', 'visible', 'important');
+      bHero.style.setProperty('opacity', '1', 'important');
     }
 
+    // 2. Garante clique 100% funcional no botao Gerar Narracao Persuasiva
     const bNar = document.getElementById('btnAutoInlineScript');
-    if (bNar && !bNar.dataset.v1129Wired) {
-      bNar.dataset.v1129Wired = '1';
+    if (bNar) {
       bNar.disabled = false;
-      bNar.style.opacity = '1';
-      bNar.style.pointerEvents = 'auto';
-      bNar.addEventListener('click', function(ev) {
-        const prodEl = document.getElementById('inlineProductName');
-        const scriptEl = document.getElementById('inlineVoiceScript');
-        const errEl = document.getElementById('inlineProdErr');
-        const durEl = document.getElementById('minDuration');
-        const prod = prodEl ? prodEl.value.trim() : '';
+      bNar.style.setProperty('opacity', '1', 'important');
+      bNar.style.setProperty('pointer-events', 'auto', 'important');
+      bNar.style.setProperty('cursor', 'pointer', 'important');
 
-        if (!prod) {
-          if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Digite o nome do produto acima primeiro.'; }
-          if (prodEl) prodEl.focus();
-          return;
-        }
-        if (errEl) errEl.style.display = 'none';
+      if (!bNar.dataset.v1131Bound) {
+        bNar.dataset.v1131Bound = '1';
+        bNar.addEventListener('click', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
 
-        // Aguarda 50ms para ver se o gerador nativo preencheu; se continuar vazio, preenche imediatamente
-        setTimeout(() => {
-          if (scriptEl && !scriptEl.value.trim()) {
-            const dur = Number(durEl && durEl.value) || 10;
-            let txt = '';
-            if (dur <= 10) {
-              txt = 'Olha o que esse ' + prod + ' faz em segundos! Acabamento impecável, prático no dia a dia e resultado profissional sem esforço. Toque no link abaixo e garanta o seu antes que acabe!';
-            } else if (dur <= 15) {
-              txt = 'Cansado de perder tempo com solução que não funciona? Conheça o ' + prod + ': design inteligente, alta precisão e resultado imediato logo no primeiro uso. Clique no botão abaixo e garanta o seu com desconto hoje!';
-            } else {
-              txt = 'Se você busca praticidade e resultado profissional, precisa conhecer o ' + prod + '. Feito com material resistente, acabamento de alto padrão e pensado para facilitar sua rotina em poucos segundos. Quem testa não larga mais. Toque no botão abaixo e peça o seu agora!';
+          const prodEl = document.getElementById('inlineProductName');
+          const scriptEl = document.getElementById('inlineVoiceScript');
+          const errEl = document.getElementById('inlineProdErr');
+          const durEl = document.getElementById('minDuration');
+          const prod = prodEl ? prodEl.value.trim() : '';
+
+          if (!prod) {
+            if (errEl) {
+              errEl.style.display = 'block';
+              errEl.textContent = 'Preencha o nome do produto acima para gerar a narração.';
             }
-            scriptEl.value = txt;
-            scriptEl.dispatchEvent(new Event('input', { bubbles: true }));
-            const chk = document.getElementById('enableVideoVoiceover');
-            if (chk) { chk.checked = true; chk.dispatchEvent(new Event('change', { bubbles: true })); }
-            if (typeof window.updateInlineVoiceUI === 'function') {
-              try { window.updateInlineVoiceUI(); } catch (_) {}
-            }
+            if (prodEl) prodEl.focus();
+            return;
           }
-        }, 60);
-      }, true);
+          if (errEl) errEl.style.display = 'none';
+
+          const dur = Number(durEl && durEl.value) || 10;
+          let text = '';
+          if (typeof window.buildAidaScript === 'function') {
+            try { text = window.buildAidaScript(prod, dur); } catch (_) {}
+          }
+          if (!text || !String(text).trim()) {
+            text = generateAidaNarration(prod, dur);
+          }
+
+          if (scriptEl) {
+            scriptEl.value = text;
+            scriptEl.dispatchEvent(new Event('input', { bubbles: true }));
+            scriptEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+
+          const chk = document.getElementById('enableVideoVoiceover');
+          if (chk && !chk.checked) {
+            chk.checked = true;
+            chk.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+
+          const counterEl = document.getElementById('inlineScriptCharCount') || document.querySelector('#inlineVoiceScript ~ div');
+          if (counterEl && /^d+s*caracteres/i.test(counterEl.textContent.trim())) {
+            counterEl.textContent = text.length + ' caracteres';
+          }
+
+          if (typeof window.updateInlineVoiceUI === 'function') {
+            try { window.updateInlineVoiceUI(); } catch (_) {}
+          }
+        }, true);
+      }
     }
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    wireControls();
-    setInterval(wireControls, 700);
-  });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', applyV1131Controls);
+  } else {
+    applyV1131Controls();
+  }
+  setInterval(applyV1131Controls, 600);
 })();
 </script>
-<!-- /NEXORA_V112_9_FIX -->
+<!-- /NEXORA_V113_1_FIX -->
 </body>
 </html>
