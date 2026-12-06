@@ -2021,7 +2021,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
     const CONTAINER_MODEL_IDS = new Set([3, 23, 37, 52, 67, 71, 77]);
     const LIGHT_STUDIO_MODEL_IDS = new Set([38, 88]);
-    const NEON_CYAN_MODEL_IDS = new Set([102, 6, 12, 35]);
+    const NEON_CYAN_MODEL_IDS = new Set([]);
 
     const RAW_VIDEO_MODELS = [
       [101,"Master10",false,false,true,"#101 Eclipse Vulcânico & Faíscas Ouro (Ref. Vídeo 1)","Rocha vulcânica + eclipse dourado + brilho estrela + super macro 100mm + faíscas","blockbuster volcanic-eclipse commercial","rugged raw matte-black volcanic basalt rock pedestal in a dramatic pitch-black void","Blazing golden solar eclipse corona glowing far behind with warm star-glint edge highlights and clean front key light","Golden eclipse corona radiates behind as floating golden fire sparks drift slowly through deep f/1.4 bokeh while warm specular light sweeps across the product","extreme 100mm macro filling 90% of the frame showing real surface grain, edges and warm golden rim glint"],
@@ -3598,9 +3598,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         "camera rig", "crane arm", "robotic arm", "studio equipment", "lighting stand", "softbox", "overhead light bar", "lamp fixture", "tripod", "table legs", "studio ceiling",
         "movie theater seats", "auditorium", "plastic CGI", "3D render look",
         "purple smoke", "pink smoke", "magenta fog", "violet mist",
-        "purple LED", "pink LED", "red LED strip", "RGB glow", "neon edge", "glowing seams", "underglow", "LED strip",
+        "purple LED", "pink LED", "red LED strip", "RGB glow", "neon edge", "glowing seams", "underglow", "LED strip", "neon aura", "glowing outline",
+        "pedestal", "plastic base", "horizontal flip", "mirror inversion",
         "standing upright on rear edge", "top-down pasted vertically", "tilting on toe",
-        "invented logo", "altered logo", "text", "wall text", "subtitles", "watermark",
+        "invented logo", "altered logo", "text", "numbers", "letters", "wall text", "subtitles", "watermark",
         "arrows", "black bars", "white bars", "catalog cutout",
         "morphing", "distorted product", "floating product", "cartoon", "blur"
       ];
@@ -6018,6 +6019,26 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               panY = (0.5 - linearP) * 8;
               angle = 0;
             }
+          } else if (seg.cutStyle === "orbit_180") {
+            scale = 1.02 + smoothCurve * 0.08;
+            panX = (linearP - 0.5) * 14;
+            panY = Math.max(0, (scale - 1.02) * 10);
+            angle = 0.010 * Math.sin(linearP * Math.PI);
+          } else if (seg.cutStyle === "punch_zoom") {
+            scale = 1.01 + Math.pow(smoothCurve, 0.72) * 0.12;
+            panX = (0.5 - linearP) * 8;
+            panY = Math.max(0, (scale - 1.01) * 12);
+            angle = 0;
+          } else if (seg.cutStyle === "macro_100mm") {
+            scale = 1.11 + breatheWave * 0.04;
+            panX = (linearP - 0.5) * 10;
+            panY = Math.max(0, (scale - 1.04) * 10);
+            angle = 0;
+          } else if (seg.cutStyle === "zenith_top") {
+            scale = 1.06 - ultraSlowPull * 0.05;
+            panX = 0;
+            panY = (0.5 - linearP) * 8;
+            angle = -0.008 * (1 - linearP);
           } else if (seg.cutStyle === "kinetic_showcase") {
             const isRevKin = Boolean(seg.reversedHero);
             // Clipe 3 (perfil oposto esquerda — Global v40): zoom dinâmico calibrado (1.01x -> 1.12x / recuo 1.13x -> 1.01x) mantendo 100% tampa e rótulo intactos!
@@ -7035,7 +7056,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return 3;
     }
 
-    // Monta cortes secos multi-ângulo rápidos (~1,6s–2,1s cada) evitando início 0.00 e cauda escura (>0.92)
+    // Monta cortes secos multi-ângulo rápidos (~1,5s–2,1s cada: frontal, 45°/180°, punch-zoom, macro 100mm, zenital)
     function nxVeoAssemble(baseGenerated, totalSec) {
       const S = baseGenerated.length;
       if (!S) return [];
@@ -7051,12 +7072,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         [0.37, 0.59],
         [0.60, 0.84],
       ];
+      const cutCycle = ["orbit_180", "punch_zoom", "macro_100mm", "zenith_top", "kinetic_showcase"];
       const seq = [];
       for (let k = 0; k < targetCuts; k++) {
         const clip = baseGenerated[k % S];
         const winIdx = Math.floor(k / S) % windows.length;
         const [a, z] = windows[winIdx];
-        const style = k === 0 ? "hero_open" : (k === targetCuts - 1 ? "hero_close" : "kinetic_showcase");
+        const style = k === 0 ? "hero_open" : (k === targetCuts - 1 ? "hero_close" : cutCycle[(k - 1) % cutCycle.length]);
         seq.push(mk(clip, a, z, style, perCut));
       }
       const sum = seq.reduce((acc, x) => acc + x.nxDur, 0);
@@ -7996,7 +8018,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           targetSec,
           dna,
           editStyle.value,
-          enableSfxHits.checked,
+          enableSfxHits ? enableSfxHits.checked : true,
           audioCtx,
           soundtrackBuf,
           voiceBuf,
@@ -16013,8 +16035,8 @@ window.nxLockedEnvFor = function () {
 };
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
-<script src="./nexora-saas.js?v=116"></script>
-  <script src="./nexora-cinema-ui.js?v=116"></script>
+<script src="./nexora-saas.js?v=117"></script>
+  <script src="./nexora-cinema-ui.js?v=117"></script>
 
 <script>
 (function(){

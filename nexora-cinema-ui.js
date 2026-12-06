@@ -1833,7 +1833,8 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
   };
   const NICHE_TO_TRACK_CATEGORY = {
     moda_feminina: "beleza", beleza: "beleza", perfumes: "luxo", relogios: "luxo", oculos: "luxo", calcados: "fitness",
-    eletronicos: "tech", suplementos: "fitness", casa: "cozinha-casa", pet: "cozinha-casa", brinquedos: "energetico", universal: "energetico"
+    eletronicos: "tech", tech: "tech", suplementos: "fitness", fitness: "fitness", ferramentas: "tech", automotivo: "automotivo",
+    cozinha: "cozinha-casa", casa: "cozinha-casa", pet: "cozinha-casa", brinquedos: "energetico", universal: "energetico"
   };
   function catalogTracks() {
     const c = window.NEXORA_TRACK_CATALOG;
@@ -1843,6 +1844,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
     const txt = `${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     if (/\b(carro|automotiv|moto|pneu|veicul|volante|farol|painel automotivo)/.test(txt)) return "automotivo";
     if (/\b(cozinha|panela|frigideira|utensilio|airfryer|air fryer|talher|marmita)/.test(txt)) return "cozinha-casa";
+    if (/\b(ferramenta|furadeira|parafusadeira|chaves?|alicate|serra|martelo)/.test(txt)) return "tech";
     return NICHE_TO_TRACK_CATEGORY[state.ultimaCategoria] || "energetico";
   }
   function renderCatalogSelect() {
@@ -2438,7 +2440,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
                 }
               };
 
-              let remaining = hasManual ? 1 : 5;
+              let remaining = hasManual ? 1 : 6;
               let chosen = null;
               for (const relPath of localCandidates) {
                 try {

@@ -1281,31 +1281,31 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "") {
   const __nxMasterHero = "MULTI-IMAGE REFERENCE ANALYSIS & SINGLE STUDIO HERO PNG SYNTHESIS: Cross-analyze ALL reference photos and product specifications from the listing to synthesize ONE brand-new, ultra-sharp front-facing commercial studio master image of the exact product on a clean isolated background for PNG cutout. STRICT FIDELITY MANDATE: Replicate 100% of the exact silhouette, mechanical joints, colors, buttons, transparent parts, textures, and proportions seen in the listing photos. ZERO hallucinations, ZERO invented parts, ZERO missing components, ZERO marketplace text or watermarks.";
   const view = KEYFRAME_VIEWS[Math.abs(Math.floor(shotIdx)) % KEYFRAME_VIEWS.length];
   const env = sceneHint
-    ? "Cinematic commercial studio scene matching this atmosphere: " + String(sceneHint).slice(0, 420) + ". "
-    : "Dramatic high-contrast dark luxury studio pedestal with cinematic rim lighting and subtle volumetric depth. ";
-  return env + "Place this exact single product, completely unchanged (same shape, single color, proportions and every part), resting solidly flat on its widest stable base with real physical weight and grounded contact shadows directly on the surface (NEVER floating, NEVER hovering, NEVER balanced upright on a thin tip or handle end), centered hero composition. All hinges, blades, lids, dials, caps, and internal or external parts remain completely locked, closed, stationary, and attached (ZERO moving, opening, or detaching parts). Medium shot, " + view + ": the ENTIRE product is fully visible with generous empty space around it, never cropped, no close-up, no macro, no zoom into details. Vertical 9:16 commercial photograph. ABSOLUTELY nothing else in the scene: no bottles, no nail polish, no jars, no props, no stands or holders, no plants, no hands, no people, no logos, no brand names, no text, no letters, no numbers, no labels, no watermarks, no price tags. Exactly 1 single unit, identical color to the reference image.";
+    ? "Cinematic commercial studio scene matching this atmosphere (clean flat surface ONLY, zero pedestals, zero plastic bases): " + String(sceneHint).slice(0, 420) + ". "
+    : "Clean minimalist dark stone or brushed architectural studio bench surface with natural directional studio rim light and soft shallow depth-of-field bokeh behind (NO pedestal, NO plastic base, NO glowing outline, NO neon aura). ";
+  return env + "STATIC RIGID PRODUCT: place this exact single product, completely unchanged (same shape, single color, orientation without horizontal flip or mirror inversion, proportions and every part), resting heavily and flat on its widest stable side or base with real physical weight and grounded contact shadow directly on the flat surface (if elongated or with a handle, it MUST rest lying flat horizontally on the surface — NEVER upright on its thin handle tip, NEVER floating, NEVER hovering), centered hero composition. All internal and external parts, gears, blades, buttons, lids, dials, caps, and handles remain 100% frozen, locked, closed, stationary, and motionless (ZERO mechanical movement, ZERO spinning parts, ZERO opening/closing). Medium shot, " + view + ": the ENTIRE product is fully visible with generous empty space around it, never cropped, natural commercial studio rim light only (NO glowing outline, NO neon aura). Vertical 9:16 commercial photograph. ABSOLUTELY nothing else in the scene: no pedestals, no stands, no plastic bases, no bottles, no nail polish, no jars, no extra props, no plants, no hands, no people. STRICTLY NO TEXT, NO NUMBERS, NO LETTERS, NO LABELS, NO WATERMARKS, no brand logos, no price tags. Exactly 1 single unit, identical orientation and color to the reference image.";
 }
 
-// Passo D: o vídeo é MOVIMENTO PURO DE CÂMERA sobre o keyframe — o produto nunca muda
+// Passo D: PRODUTO 100% ESTÁTICO E RÍGIDO — todo o dinamismo vem EXCLUSIVAMENTE da câmera de cinema ao redor do produto imóvel
 const VEO_CAMERA_MOVES = [
-  "35mm dynamic flagship vertical push-in with rapid whip-zoom beat onto hero curves, sweeping studio rim light, velvety shallow-DoF background bokeh, product locked dead-center in 9:16 safe frame",
-  "50mm prime fluid 18-degree commercial crane-orbit around the resting product inside the photorealistic 3D set, natural key-and-rim light bounce, crisp edge separation and tactile texture contrast",
-  "100mm super macro detail rack-focus punch-zoom across beveled edges, brushed surfaces, and mechanical contours with creamy studio bokeh behind and zero blown-out glare",
-  "35mm-to-50mm speed-ramped pull-back hero reveal showcasing the grounded single product inside the atmospheric commercial space with architectural specular reflections from first to last frame"
+  "180-degree orbital camera sweep smoothly gliding around the 100% frozen immobile product resting flat on the surface, rapid dry multi-angle rhythm (front wide, 45-degree side, profile, 100mm macro, overhead zenith), natural commercial studio rim light only, NO glowing outline, NO neon aura, NO horizontal flip",
+  "dramatic fast punch-in zoom and agile lateral tracking shot across the clean commercial set while the rigid product stays 100% motionless on its contact shadow, rich shallow-DoF background bokeh, true material finish, NO pedestals, NO invented stands",
+  "crisp rapid dry cuts cycling front establishing frame, 45-degree three-quarter tracking glide, 100mm macro structural texture close-up, and clean top-down overhead zenith shot over the completely stationary frozen object",
+  "speed-ramped 35mm-to-50mm studio camera orbit paired with whip-fast punch zoom into real craftsmanship finish and pull-back to full uncropped 9:16 hero framing, realistic lighting and grounded physical gravity at every frame"
 ];
 const MACRO_100MM_LENS_VARIATIONS = [
-  "100mm Super Macro cinema lens shallow depth-of-field glide across micro-textures, beveled seams, and surface grain",
-  "50mm flagship prime medium close-up capturing real specular metal/matte material transitions with natural studio bokeh",
-  "100mm razor-sharp architectural macro rack-focus from front contour to structural craftsmanship detail",
-  "35mm environmental commercial reveal transitioning via sharp punch zoom into 100mm material density detail",
-  "100mm high-contrast rim-lit detail sweep tracing the rigid silhouette and precision build without any distortion",
+  "100mm Super Macro close-up lens gliding across stationary surface texture, matte/metallic finish, and locked bevels (zero moving parts)",
+  "50mm commercial prime 45-degree three-quarter lateral tracking revealing full uncropped geometry resting flat on the bench",
+  "top-down overhead zenith shot switching cleanly into side profile view while the object remains 100% frozen on its contact shadow",
+  "35mm front wide establishing shot cutting fast into dramatic punch-in zoom on stationary structural details and finish",
+  "180-degree orbital camera sweep around the locked solid product highlighting authentic material build with creamy bokeh depth",
 ];
 const CINEMA_LIGHT_SWEEPS = [
-  "directional commercial key light paired with contrasting rim-light sweep and creamy shallow-DoF background bokeh",
-  "sculptural flagship studio softbox key with crisp rim halo and natural ambient occlusion directly under the product base",
-  "high-dynamic-range editorial spotlighting with authentic specular bounce and clean true-to-life material color temperature",
-  "architectural diffused key illumination with warm-cool rim accent and grounded contact shadows on the bench surface",
-  "flagship dark-and-crisp commercial studio contrast light with velvety bokeh depth highlights and zero washed-out glare",
+  "natural commercial studio rim light only paired with clean directional key fill and realistic contact shadow (NO glowing outline, NO neon aura)",
+  "sculptural commercial softbox key light with grounded ambient occlusion directly under the wide resting base and zero glowing contour",
+  "authentic HDR architectural lighting with smooth specular roll-off on original product surfaces and velvety background bokeh",
+  "clean diffused studio key illumination with soft natural rim separation and zero artificial neon or colored glow edges",
+  "flagship balanced commercial lighting preserving true product colors cleanly with realistic bench reflections and crisp depth",
 ];
 function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) {
   const fixText = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => VEO_PILLAR_FIXES[k]).join(" ");
@@ -1332,24 +1332,24 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     cleanInlineText(d && d.cenario, 140),
     v.cenario,
   ].filter(Boolean)[0] || nicheCfg.cenarios[0];
-  const restingSupport = cleanInlineText(v.apoio, 120) || nicheCfg.apoio[0] || "resting flat on its widest stable base on the surface";
+  const restingSupport = cleanInlineText(v.apoio, 120) || nicheCfg.apoio[0] || "resting flat horizontally on its widest stable side on the bare surface";
   const lighting = [cleanInlineText(d && d.iluminacao, 120), v.luz, lightSweep].filter(Boolean).join(", ");
   const angleMove = [v.angulo, v.movimento, move].filter(Boolean).join(", ");
   const precisionClause = d && d.precision ? CLAUSULA_PRECISAO : "";
 
   return [
-    // Block 1: Audience & Format (14 niches + 9:16 vertical)
-    `Ultra-dynamic vertical 9:16 flagship TikTok Shop commercial (${nicheCfg.nome}) for ${audience}; full product cleanly framed dead-center with generous margin, never cropped and never disappearing.`,
-    // Block 2: Fast Dry Multi-Angle Cuts, Whip/Punch Zooms & Multi-Lens Choreography
-    `RHYTHMIC MULTI-ANGLE CINEMATOGRAPHY: ${angleMove}; rapid dry cuts with crisp punch zooms and whip zooms, upbeat instrumental commercial pulse, zero motion-blur fades and zero object drift.`,
-    // Block 3: Exact Extracted Product Identity (Category, Material, Texture, Finish, Color)
-    `EXACT PRODUCT IDENTITY (1 SINGLE UNIT): ${identity}, 100% identical color, silhouette, proportions, material, and surface finish to the clean reference PNG, completely unbranded with neutral zero-logo appearance.`,
-    // Block 4: Real Physical Gravity & Locked 3D Studio Set
-    `GROUNDED 3D ENVIRONMENT & REAL GRAVITY: ${restingSupport} inside ${sceneSet}, lit by ${lighting}, with real physical weight and grounded contact shadows directly under its widest stable base — strictly NEVER floating in mid-air, NEVER balanced upright on a thin handle tip.${forbiddenEnv ? ` Strictly exclude: ${forbiddenEnv}.` : ""}`,
-    // Block 5: 35mm/50mm/100mm Macro Structural Details & Strict Zero-Mechanical-Simulation Lock
-    `OPTICAL LENS & STRUCTURAL SCOPE: ${macroLens} showcasing real structural details (${realDetails || "surface finish, seams, edges, ergonomics"}). STRICT RIGID-BODY & ZERO-SIMULATION LOCK: showcase structural craftsmanship only without any precision cutting, inserting, or fitting simulation; all internal and external parts (lids, blades, dials, caps, hinges, buttons) remain 100% closed, locked, attached, and motionless.`,
-    // Block 6: Anti-Ban & 9.8/10 Quality Shield (clean 4 corners, zero text/price/watermark/speech)
-    "Natural steady human posture when held, sharp product consistency, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos, no price tags, no discount badges, no turntable spinning, no duplicate units.",
+    // Block 1: Format, Audience & Dynamic Camera-Only Mandate
+    `Ultra-dynamic vertical 9:16 flagship TikTok Shop commercial (${nicheCfg.nome}) for ${audience}; ALL motion comes EXCLUSIVELY from agile cinema camera movement (180-degree orbital camera sweep, fast punch-in zoom, lateral tracking, rapid multi-angle dry cuts across front wide, 45-degree side, profile, 100mm macro, and overhead zenith views) with full product cleanly framed and zero blur transitions.`,
+    // Block 2: Exact Camera Choreography
+    `CINEMA CAMERA CHOREOGRAPHY: ${angleMove}; crisp fast dry cuts with zero disappearing or dark frames.`,
+    // Block 3: Static Rigid Product Identity (100% frozen, locked, motionless, zero flip/mirror)
+    `STATIC RIGID PRODUCT (1 SINGLE UNIT, ZERO HORIZONTAL FLIP / NO MIRROR): ${identity} — 100% identical orientation, silhouette, proportions, material, finish, and color to the single Hero PNG. STATIC RIGID PRODUCT LOCK: the product and all its internal/external parts, gears, blades, buttons, lids, and handles remain 100% frozen, locked, and motionless; ZERO mechanical movement, ZERO spinning parts, ZERO opening/closing.`,
+    // Block 4: Real Physical Gravity, Bare Clean Surface & Zero Invented Pedestals/Neon
+    `REAL GRAVITY & CLEAN SURFACE: ${restingSupport} inside ${sceneSet}, lit by ${lighting}, with real contact shadow directly on the flat surface (elongated/handle items rest horizontally flat on their wide side — NEVER upright on a thin handle tip, NEVER floating in mid-air). NO invented pedestals, NO stands, NO plastic bases, NO extra props; natural commercial studio rim light only, NO glowing outline, NO neon aura.${forbiddenEnv ? ` Strictly exclude: ${forbiddenEnv}.` : ""}`,
+    // Block 5: Optical Multi-Lens Detail Scope
+    `OPTICAL STRUCTURAL SCOPE: ${macroLens} highlighting static surface grain, finish, and build (${realDetails || "texture, edges, craftsmanship"}) without any mechanical cutting, inserting, pressing, or fitting simulation.${precisionClause ? ` ${precisionClause}.` : ""}`,
+    // Block 6: Strict Anti-Ban Negative Shield
+    "STRICTLY NO TEXT, NO NUMBERS, NO LETTERS, NO LABELS, NO WATERMARKS, NO brand logos, NO price tags, NO spoken voiceover, NO subtitles, NO text overlays, NO duplicate units.",
     fixText,
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").slice(0, 1980);
 }
@@ -1432,7 +1432,7 @@ async function auditVideoPillars(body, falKey) {
     ref ? "Image 1 is the REFERENCE product photo. The following images are frames from the generated product video." : "The images are frames from a generated product video.",
     "Audit the video frames and answer ONLY with JSON:",
     'Score each pillar from 0 to 10 (10 = flawless, be strict; any visible defect must be below 9):',
-    '{"watermark_free":0-10 (TikTok Shop PDF shielding: scan all 4 corners and edges — ZERO watermark, logo, external app badge, price tag, discount percent, invented text, invented numbers, subtitles or UI overlays anywhere),"product_fidelity":0-10 (EXACTLY 1 product, same color, finish and proportions as the clean reference PNG, nothing deformed or duplicated; zero internal or external parts opening, detaching, or moving unnaturally; no bottles, props or extra objects),"physics_ok":0-10 (product rests heavily and flat on a stable wide base with grounded contact shadow or is gripped steadily, never floating, never balanced upright on a narrow handle tip, ZERO glitchy micro-mechanical insertion/cutting simulation),"five_fingers":0-10 (every visible hand has strictly five natural fingers with natural nails and joints, no fused hand-to-object errors; 10 if no hand visible),"dynamic_pace":0-10 (frames show rapid crisp multi-angle dry cuts across 35mm/50mm/100mm lenses and punch/whip zooms with studio key+rim light + bokeh and zero disappearing or blurring of the product),"issues":["short Portuguese notes, max 3"]}',
+    '{"watermark_free":0-10 (TikTok Shop PDF shielding: STRICTLY NO TEXT, NO NUMBERS, NO LETTERS, NO LABELS, NO WATERMARKS anywhere in all 4 corners or on product),"product_fidelity":0-10 (EXACTLY 1 frozen rigid product, identical orientation with NO horizontal flip/mirror, same color/shape, NO glowing outline, NO neon aura, NO pedestals/stands/plastic bases, ZERO moving gears/blades/buttons/lids/handles),"physics_ok":0-10 (elongated/handle products rest horizontally flat on their wide side with real contact shadow directly on bare surface, never floating, never balanced upright on thin handle tip),"five_fingers":0-10 (every visible hand has strictly five natural fingers with natural joints; 10 if no hand visible),"dynamic_pace":0-10 (crisp multi-angle dry cuts via camera motion only: 180-degree orbital sweep, punch-in zoom, lateral tracking, 45-degree, profile, 100mm macro, overhead zenith, zero black/blurry frames),"issues":["short Portuguese notes, max 3"]}',
   ].join("\n");
   const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, tier: "flash", image_urls: [...(ref ? [ref] : []), ...frames], prompt, temperature: 0, max_tokens: 600 }, 40000);
   const txt = r.ok ? extractTextOutput(r.data) : "";
@@ -2567,7 +2567,7 @@ async function creativeDirector(body, falKey) {
     macroField ? `Detalhe tecnico para super macro: ${macroField}.` : "",
     specs ? `Ficha tecnica real: ${specs}.` : "",
     DIRECTOR_STYLE_DNA,
-    universe ? `O usuario escolheu manualmente o universo visual: "${universe}". O cenario unico DEVE usar esse universo.` : "O cenario unico deve ser sob medida para o produto visto na foto (ex.: bancada de marmore minimalista com luz natural de estudio para acessorios de precisao; mesa escura de madeira e metal escovado para relogios/tech; estudio dark neon para eletronicos/fitness).",
+    universe ? `O usuario escolheu manualmente o universo visual: "${universe}". O cenario unico DEVE usar esse universo.` : "O cenario unico deve ser sob medida para o produto visto na foto sobre uma superficie natural limpa (bancada de marmore, madeira escovada ou concreto polido), SEM pedestais, SEM suportes plasticos e SEM brilho ou aura neon artificial.",
     `Responda SOMENTE com JSON valido (sem markdown) com EXATAMENTE as chaves: {"productName": "nome comercial curto em portugues", "productCategoryType": "solid_tool_device" | "cosmetic_liquid" | "wearable_accessory" | "home_decor" | "food_beverage" | "automotive" | "pet" | "general", "macroDetail": "6 a 18 palavras em portugues com os 3 detalhes fisicos REAIS e visiveis deste produto para macro 100mm (material, mecanismo, acabamento, costura, lamina, LED...)", "visualDescription": "somente caracteristicas fisicas visiveis em portugues (formato, cor, materiais, partes)", "realProductEssence": "em portugues, 1 a 3 frases: o que o produto e, como funciona na pratica e seus beneficios reais; PROIBIDO inventar atributos de cosmetico, creme, comida ou roupa se o objeto nao for isso", "isCosmeticOrLiquid": true ou false (true SOMENTE se for creme, liquido, sérum, perfume ou cosmetico), "narrationScriptPTBR": "roteiro comercial persuasivo em portugues do Brasil, entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres, falando 100% das funcoes reais do produto visto na foto: gancho forte (ate 8 palavras) > beneficio concreto > prova > CTA final em que voce ${ctaPlat}. Sem marcas registradas, sem preco, sem escassez falsa", "singleUnifiedStudioScene": "(lockedStudioScene) em INGLES, 1 UNICO cenario cinematografico de estudio, com elementos fixos de primeiro plano e de segundo plano (fundo desfocado), sem pessoas, sem maos, SEM comida, carne, manteiga, prato, fogao, geladeira ou pia, sem outros produtos"}.`,
     rejected ? `ATENCAO: a versao anterior foi REJEITADA por conter palavras incompativeis com este objeto (${rejected}). Reescreva sem elas, falando so das funcoes reais do produto.` : "",
   ].filter(Boolean).join("\n");
@@ -3753,15 +3753,15 @@ export async function onRequestPost(context) {
       const chainSkip = Math.floor(clampNum(body?.clipChainSkip, 0, Math.max(0, chain.length - 1), 0));
       for (const model of chain.slice(chainSkip)) {
         const lensMoveBeat = [
-          "35mm hero three-quarter establishing push-in with rapid whip-zoom beat, key and rim studio lighting with soft bokeh behind the grounded product",
-          "50mm commercial side-profile arc revealing material finish and ergonomic geometry resting stably on its widest surface base",
-          "100mm Super Macro close-up rack-focus across structural seams, beveled edges, and surface texture with creamy depth-of-field bokeh",
-          "35mm-to-50mm opposite three-quarter speed-ramped hero reveal with crisp specular highlights and grounded contact shadows"
+          "180-degree orbital camera sweep around the 100% frozen rigid product resting flat on its bare surface, wide front framing to 45-degree three-quarter angle with natural studio rim light only (NO glowing outline, NO neon aura)",
+          "rapid lateral tracking shot and dramatic fast punch-in zoom onto the completely motionless rigid product lying solidly flat on its wide side with crisp contact shadow (NO horizontal flip, NO pedestals, NO stands)",
+          "side profile into 100mm Super Macro structural finish close-up with rich shallow depth-of-field bokeh; all gears, blades, buttons, lids, and handles remain 100% frozen, locked, and motionless",
+          "top-down overhead zenith flat-lay view pulling smoothly to 45-degree full-product framing on clean bare surface with ZERO invented text, numbers, letters, labels, or watermarks"
         ][(cutIdxSafe + Math.abs(seed | 0)) % 4];
         const veoPromptEnhanced = [
           veoPromptFinal,
-          `OPTICAL SHOT CHOREOGRAPHY (${variation.angulo || "multi-angle"}): ${lensMoveBeat}. Replace any plain white/transparent PNG background with the grounded 3D studio environment, keeping ONE completely rigid single unit resting with real weight on its widest base (never floating, never upright on a thin tip, zero moving internal/external parts, zero duplicate units, zero text/logos/watermarks).`
-        ].filter(Boolean).join(" ").slice(0, 2400);
+          `CINEMA CAMERA-ONLY MANDATE (${variation.angulo || "multi-angle"}): ${lensMoveBeat}. STATIC RIGID PRODUCT: the product and all its internal/external parts, gears, blades, buttons, lids, and handles remain 100% frozen, locked, and motionless; ZERO mechanical movement, ZERO spinning parts, ZERO opening/closing. ONLY the camera moves. STRICTLY NO TEXT, NO NUMBERS, NO LETTERS, NO LABELS, NO WATERMARKS, NO pedestals, NO plastic bases, NO horizontal flip, NO glowing outline, NO neon aura.`
+        ].filter(Boolean).join(" ").slice(0, 2450);
       const payload = buildVeoPayload({ prompt: veoPromptEnhanced, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed });
         upstream = await falFetch(model, falKey, "POST", payload);
         attempts.push({ model, ok: Boolean(upstream?.ok), status: upstream?.status, ...(upstream?.ok ? {} : { error: formatFalError(upstream?.data, "falha") }) });
