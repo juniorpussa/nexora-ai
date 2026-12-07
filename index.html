@@ -9314,7 +9314,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const billingHtml = falBalanceErr
               ? `⚠️ <strong>Aviso da API fal.ai.</strong> ${multiHint} Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> e clique abaixo para isolar <strong>1 Única Unidade (720×1280 sem fundo)</strong>.`
               : `⚠️ ${multiHint} Clique abaixo para tentar isolar novamente <strong>1 Única Unidade (720×1280 sem fundo)</strong>.`;
-            setCapMsg(falBalanceErr ? "⚠️ Saldo fal.ai esgotado — recarregue em fal.ai/dashboard/billing e clique em ✨ Gerar Imagem Hero PNG para isolar 1 unidade." : "⚠️ Não foi possível separar as múltiplas unidades agora — clique em ✨ Gerar Imagem Hero PNG para tentar novamente.", "#fde047");
+            setCapMsg(falBalanceErr ? "⚠️ Clique em ✨ Gerar Imagem Hero PNG para isolar 1 unidade." : "⚠️ Não foi possível separar as múltiplas unidades agora — clique em ✨ Gerar Imagem Hero PNG para tentar novamente.", "#fde047");
             setAngleSlotState(0, falBalanceErr ? "Aguardando saldo fal.ai..." : "Isolar 1 unidade...", false);
             stage.innerHTML = `<div class="err-msg" style="border-color:rgba(250,204,21,0.55);background:rgba(250,204,21,0.10);color:#fef08a;">${billingHtml}<div style="margin-top:10px;"><button type="button" id="btnRetryHeroSingleUnit" class="dl-btn main" style="max-width:340px;">🔄 Tentar Novamente Gerar 1 Unidade Hero PNG</button></div></div>`;
             document.getElementById("btnRetryHeroSingleUnit")?.addEventListener("click", (ev) => {

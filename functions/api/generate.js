@@ -1026,7 +1026,7 @@ function buildQueueUrlFromRequestId(endpoint, requestId) {
 
 const FAL_BALANCE_EXHAUSTED_RX = /exhausted\s+balance|user\s+is\s+locked|top\s+up\s+your\s+balance|insufficient\s+balance|fal\.ai\/dashboard\/billing/i;
 const FAL_BALANCE_BILLING_URL = "https://fal.ai/dashboard/billing";
-const FAL_BALANCE_FRIENDLY_MSG = "Saldo da conta fal.ai esgotado (Exhausted balance). Recarregue em fal.ai/dashboard/billing para continuar usando leitura de prints, SEO e geração de vídeo.";
+const `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` = "Saldo da conta fal.ai esgotado (Exhausted balance). Recarregue em fal.ai/dashboard/billing para continuar usando leitura de prints, SEO e geração de vídeo.";
 
 function isFalBalanceExhausted(input) {
   if (!input) return false;
@@ -1040,7 +1040,7 @@ function isFalBalanceExhausted(input) {
 
 function formatFalError(json, fallback = "Falha na geração fal.ai.") {
   if (!json || typeof json !== "object") {
-    return isFalBalanceExhausted(fallback) ? FAL_BALANCE_FRIENDLY_MSG : fallback;
+    return isFalBalanceExhausted(fallback) ? `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` : fallback;
   }
   let raw = "";
   if (typeof json.error === "string" && json.error.trim()) raw = json.error.trim();
@@ -1055,7 +1055,7 @@ function formatFalError(json, fallback = "Falha na geração fal.ai.") {
       .join(" | ");
   }
   const msg = raw || fallback;
-  return isFalBalanceExhausted(msg) ? FAL_BALANCE_FRIENDLY_MSG : msg;
+  return isFalBalanceExhausted(msg) ? `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` : msg;
 }
 
 // ============================================================================
@@ -2093,7 +2093,7 @@ async function generateNarrationScript(body, falKey) {
     });
     const raw = r.ok ? extractTextOutput(r.data) : "";
     if (!r.ok && isFalBalanceExhausted(r.data)) {
-      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
+      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` };
     }
     if (!raw) {
       lastErr = formatFalError(r.data, `HTTP ${r.status}`);
@@ -2201,7 +2201,7 @@ async function generateSeoPack(body, falKey) {
     }, 40000);
     const raw = r.ok ? extractTextOutput(r.data) : "";
     if (!r.ok && isFalBalanceExhausted(r.data)) {
-      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
+      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` };
     }
     const m = String(raw || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
     if (!m) {
@@ -3163,7 +3163,7 @@ async function analyzeProductScreenshots(body, falKey) {
     );
     const raw = r.ok ? extractTextOutput(r.data) : "";
     if (!r.ok && isFalBalanceExhausted(r.data)) {
-      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
+      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` };
     }
     if (!raw) {
       lastErr = formatFalError(r.data, `HTTP ${r.status}`);
@@ -4159,10 +4159,10 @@ export async function onRequestPost(context) {
     const hitFalBalance = !upstream?.ok && (isFalBalanceExhausted(upstream?.data) || tried.some((x) => x.balanceExhausted));
     if (hitFalBalance) {
       if (creditCost > 0) {
-        try { await refundUserCredits(env, user.id, creditCost, action, FAL_BALANCE_FRIENDLY_MSG); } catch {}
+        try { await refundUserCredits(env, user.id, creditCost, action, `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}`); } catch {}
       }
       return jsonResponse({
-        error: FAL_BALANCE_FRIENDLY_MSG,
+        error: `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}`,
         code: "FAL_BALANCE_EXHAUSTED",
         billingUrl: FAL_BALANCE_BILLING_URL,
         refunded: creditCost > 0,
