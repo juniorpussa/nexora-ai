@@ -33,3 +33,21 @@ Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prov
 - **HC4 Movimento contínuo:** cortes de 1,4–2,0s cobrindo 100% do áudio, sem frame congelado.
 - **HC5 Demonstração + fecho:** ≥1 plano (10s) / ≥2 (15s+) com mão de 5 dedos usando o produto; fecho com sacolinha/benefício (nunca "link abaixo") sem repetir expressão da abertura.
 - **Camadas:** 1 sujeito/geometria · 2 ação/demonstração · 3 câmera · 4 cenário/luz · 5 ritmo/continuidade · 6 Clean Mode Lock · 7 negativo blindado (≤900 chars).
+
+## Diretriz de fidelidade e modo limpo (prompt final)
+- A imagem/PNG de referência é a ÚNICA fonte de verdade: mesma silhueta, proporções, cores, acabamento, botões, engrenagens, tampas, encaixes; proibido inventar peças, mudar cor ou número/formato de dentes; 1 única unidade limpa.
+- Ordem do prompt: (1) produto exato ancorado na referência → (2) ação contínua + cortes curtos 9:16 com a mesma peça intacta → (3) NEGATIVE: altered product shape, extra parts, wrong colors, frozen last frame, black cutout background, neon rings, glowing outlines, burned-in subtitles, text, gibberish, watermark, embedded voice.
+- Camada bruta limpa: sem legenda/voz/preço/logo/"sacolinha"/"link abaixo" na imagem; movimento contínuo até o último frame; sem recorte com fundo preto chapado.
+
+## Dossiê Superprodução 9:16 (10s em 4 cortes) — pacote-referencia
+- **4 fases:** OPENING 0:00–0:02 (produto nítido, snap-zoom/push-in controlado que estabiliza sem distorcer) → 3D READ 0:02–0:04 (corte limpo para lateral/3-4 com orbit/pan sutil: espessura, volume, acabamento) → DETAIL 0:04–0:06 (materiais, encaixes, reflexos, interação próxima) → PROOF OF USE 0:06–0:10 (uso real ou movimento fluido, termina em movimento contínuo, NUNCA frame congelado). No servidor: `SUPER_PHASE_BY_ROLE` rotula cada tomada (frontal_hero→OPENING, lateral_detail→3D READ, macro_closeup→DETAIL, ergonomic_demo→PROOF OF USE).
+- **Decupagem por nicho (`SUPER_NICHE_DIRECTION`):** relógios/óculos = superfície escura/metal/pedra, luz lateral, fecho heroico lento; perfumes/beleza = mármore/vidro, reflexos naturais, detalhe do aplicador, afastamento suave; saúde/suplementos = estúdio limpo de alto contraste, rótulo real intocado; moda/calçados = ambiente claro, caimento real do tecido, cortes geral↔detalhe; demais (ferramentas, casa, tech, auto, brinquedos, pet, universal) = bancada real de uso com interação clara. Sem produto fixo: vale para qualquer item.
+- **Trava de fidelidade:** o PNG enviado é a única referência física; 1 única unidade limpa; ângulos Hero e Perfil Oposto do mesmo produto (ex.: roda estrelada/botão do lado oposto visível) preservam cor, peças e nº de dentes.
+- **Formato de resposta por produto:** (1) Diagnóstico do produto e nicho (partes críticas imutáveis, cenário/luz); (2) Roteiro visual 10s em 4 cortes 0:00–0:02, 0:02–0:04, 0:04–0:06, 0:06–0:10; (3) Prompt final em inglês técnico, modo limpo 9:16, com NEGATIVE (peças extras, geometria alterada, congelamento, anéis/contornos, texto/legenda, gibberish, marca d'água, voz embutida).
+- Modo limpo: nada de legenda, preço, CTA gráfico, gibberish, marca d'água ou voz embutida; sem fundo preto recortado, sem motion blur que esconda o produto.
+
+## Regra de ouro: o dossiê é referência, não lista fechada
+- Todos os exemplos, fases, superfícies, luzes, ações e grupos de nicho do dossiê (relógios, cosméticos, suplementos, moda, utilidades, alicate de unha etc.) servem **apenas como referência de qualidade e de arquitetura**. Nunca tratar como catálogo fechado nem copiar literalmente.
+- Para QUALQUER produto de QUALQUER nicho (inclusive os não citados): identificar o item na foto, escolher cenário/superfície/luz coerentes com o uso real, definir a ação de demonstração pela função real do produto e destacar os detalhes físicos que ele realmente tem (partes, encaixes, materiais), seguindo a mesma estrutura de 4 fases.
+- A adaptação NUNCA quebra as travas: fidelidade ao PNG (1 unidade, mesmas peças/cores/geometria), modo limpo 9:16 (sem texto/legenda/preço/marca d'água/voz embutida/anéis/contornos) e movimento contínuo até o último frame.
+- No servidor, `SUPER_NICHE_DIRECTION` é só ponto de partida e o prompt diz "quality reference only; adapt scene, action and details to this exact product".

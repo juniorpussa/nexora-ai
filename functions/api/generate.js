@@ -1314,10 +1314,10 @@ function cleanInlineText(text, max = 120) {
 const VEO_NEGATIVE_PROMPT =
   "subtitles, captions, text, gibberish, watermarks, brand logos, visible prices, call-to-action text, spoken voiceover, graphic overlays, " +
   "neon rings, glowing halos, glowing outline, white contour, glowing hexagon, light rectangle, neon frame, sparkles, star particles, light rays, lens flare, split-screen, product swap, " +
-  "invented parts, extra parts, extra tabs, shape morphing, bending, stretching, shape warping, spinning like a top, rotating product, self-moving pieces, " +
-  "invented stands, bases, mounts or sockets, holes or sockets in surface, cavities, acrylic or display stand, pedestal, holder, riser, easel, " +
-  "ghost physics, floating object, tipping over, tool standing upright on its handle tip, blue neon glow, colored outline aura, " +
-  "heavy motion blur, smeared transitions, camera shake, duplicate units, extra fingers, frozen frame, static dead shot";
+  "altered product shape, wrong colors, black cutout background, invented parts, extra parts, extra tabs, shape morphing, bending, stretching, shape warping, spinning like a top, rotating product, self-moving pieces, " +
+  "invented stands, bases, mounts or sockets, holes or sockets in surface, cavities, display stand, pedestal, holder, easel, " +
+  "ghost physics, floating object, tipping over, tool standing upright on its handle tip, blue neon glow, " +
+  "heavy motion blur, smeared transitions, camera shake, duplicate units, extra fingers, frozen last frame, static dead shot, embedded voice";
 
 function hasElongatedHandleOrGrip(text = "") {
   const s = normalizarTexto(String(text || ""));
@@ -1348,7 +1348,7 @@ function buildProductIdentityAnchor({ productName = "", visualDescription = "", 
 
 // SANITIZADOR AUTOMÁTICO DE PROMPT POSITIVO (ZERO vazamento de "9:16", "16:9", "180-degree", "arc", graphic rings, split-screen, CTA ou preços no texto!)
 const CLEAN_FRAME_SHIELD_CLAUSE =
-  "Clean raw commercial footage: zero subtitles, voiceover, on-screen text, prices, CTA, watermarks, logos or graphic overlays; NO glowing outline, NO white contour, NO glowing hexagon, NO light rectangle, NO neon circle frame, natural studio and tabletop lighting only.";
+  "Clean raw commercial footage: no subtitles, voiceover, text, prices, CTA, watermarks, logos or overlays; NO glowing outline, white contour, hexagon, light rectangle or neon circle frame; natural studio and tabletop lighting only.";
 
 function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
   let body = String(rawPrompt || "");
@@ -1445,7 +1445,7 @@ function buildKlingPayload({ prompt, negativePrompt, imageUrl }) {
 function buildVeoPayload({ prompt, negativePrompt, imageUrl, audio, seed, durationSeconds }) {
   const dur = [4, 6, 8].includes(Number(durationSeconds)) ? Number(durationSeconds) : VEO_CLIP_SECONDS;
   return {
-    prompt: sanitizeVideoPositivePrompt(prompt, 2850),
+    prompt: sanitizeVideoPositivePrompt(prompt, 3000),
     negative_prompt: String(negativePrompt || VEO_NEGATIVE_PROMPT).slice(0, 950),
     image_url: imageUrl,
     aspect_ratio: "9:16",
@@ -1485,6 +1485,36 @@ const KEYFRAME_VIEWS = [
 ];
 // MICRO-AMBIENTE 3D POR CORTE (compartilhado entre o prompt de vídeo e o keyframe de cena): 8 variantes por nicho em CENARIOS_NICHO,
 // índice muda a cada tomada (até 8 tomadas sem repetir). Só o entorno varia; a identidade do produto (Hero PNG) fica travada em outro bloco.
+// DOSSIÊ SUPERPRODUÇÃO 9:16 (10s em 4 cortes): fase de cada tomada + decupagem de referência por nicho.
+// IMPORTANTE: tudo abaixo (exemplos, superfícies, luzes, ações, nichos) é REFERÊNCIA DE QUALIDADE E ARQUITETURA, nunca lista fechada.
+// Para qualquer produto de qualquer nicho o cenário, a ação e os detalhes são adaptados ao produto enviado (identidade, partes reais, uso real),
+// sem nunca quebrar as travas: fidelidade ao PNG, unidade única, modo limpo 9:16 e movimento contínuo até o último frame.
+const SUPER_PHASE_BY_ROLE = {
+  frontal_hero: "OPENING 0:00-0:02",
+  lateral_detail: "3D READ 0:02-0:04",
+  macro_closeup: "DETAIL 0:04-0:06",
+  ergonomic_demo: "PROOF OF USE 0:06-0:10, ends in continuous motion",
+  elevated_reveal: "3D READ 0:02-0:04",
+  low_angle_orbit: "PROOF OF USE 0:06-0:10, ends in continuous motion",
+};
+const SUPER_NICHE_DIRECTION = {
+  premium: "dark metal or stone surface, side light marking shine and volume, slow heroic final move",
+  cosmetic: "elegant marble or glass surface, natural reflections, detail on the applicator or bottle, smooth continuous pull-back",
+  supplement: "clean high-contrast studio, real label and typography untouched, continuous motion",
+  fashion: "bright closet or clean studio, real fabric drape and movement, cuts between wide and finish detail",
+  utility: "real-use bench or surface, clear interaction (hands, fit, trigger), practical utility, never frozen",
+};
+const SUPER_NICHE_GROUP = {
+  relogios: "premium", oculos: "premium",
+  perfumes: "cosmetic", beleza_manicure: "cosmetic",
+  saude_bem_estar: "supplement",
+  moda_acessorios: "fashion", calcados: "fashion",
+};
+// Grupos são ponto de partida: nichos/produtos fora dos exemplos caem em "utility" (bancada real de uso) e a IA adapta ao item.
+function superNicheDirection(nicheKey) {
+  return SUPER_NICHE_DIRECTION[SUPER_NICHE_GROUP[nicheKey] || "utility"];
+}
+
 function microSceneFor(nicheKey, shotIdx = 0, role = "", seedBump = 0, baseScene = "") {
   const cfg = (CENARIOS_NICHO && CENARIOS_NICHO[nicheKey]) || CENARIOS_NICHO.universal;
   const variants = Array.isArray(cfg && cfg.cenarios) && cfg.cenarios.length ? cfg.cenarios : [baseScene || "a bright clean modern interior with soft daylight"];
@@ -1689,34 +1719,35 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     frontal_hero: `WIDE ESTABLISHING HOOK → ORBIT & PUNCH-IN (0.0-2.0s → 2.0-4.0s): opens on a wide establishing view of the product inside its immersive 3D set, then an immediate energetic studio orbit around the front three-quarter of ${shortSubject}, then accelerates into a crisp decisive punch zoom toward the opposite side contour with natural reflections`,
     lateral_detail: `OPPOSITE PROFILE WHIP-GLIDE (0.0-2.0s → 2.0-4.0s): brisk tabletop lateral whip tracking along the side profile of ${shortSubject}, smoothly tilting into a closer three-quarter contour pass highlighting 3D depth and sculpted finish (${realDetails || "contours, bevels, finish"})`,
     macro_closeup: `TIGHT 100MM MACRO RACK-FOCUS PUSH (0.0-2.0s → 2.0-4.0s): razor-sharp macro cinema lens gliding closely across real surface textures, seams, and physical details (${realDetails || "authentic material grain and craftsmanship"}), pushing tighter with crisp optical rack focus`,
-    ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (all five digits naturally shaped) ${precisionGuard ? `holds ${shortSubject} firmly by its real grip and slowly presents its construction and ergonomics in the palm, showing how it is used (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} correctly by its real grip and uses it exactly for its real function (${perfilDinamico.usoReal})`}, a naturally shaped hand actively demonstrating real use of the product (performing its function, never just resting on the still object), exact rigid product geometry, NO bending, NO stretching, NO shape warping, while a responsive camera pushes in cleanly`,
+    ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (all five digits naturally shaped) ${precisionGuard ? `holds ${shortSubject} firmly by its real grip and slowly presents its construction and ergonomics in the palm, showing how it is used (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} correctly by its real grip and uses it exactly for its real function (${perfilDinamico.usoReal})`}, actively demonstrating the function (never just resting on the still object), NO bending, NO stretching, NO shape warping, camera pushing in cleanly`,
     elevated_reveal: `ELEVATED OVERHEAD TO THREE-QUARTER SWEEP (0.0-2.0s → 2.0-4.0s): dynamic high-angle overhead camera descending smoothly while orbiting into an elevated three-quarter reveal of ${shortSubject} firmly grounded with crisp contact shadow`,
     low_angle_orbit: `LOW-ANGLE HEROIC DOLLY SWEEP (0.0-2.0s → 2.0-4.0s): dramatic tabletop-level low-angle dolly gliding upward and sideways around ${shortSubject}, pulling cleanly into a commanding flagship commercial silhouette`,
   };
   const primaryMotionBeat = shotDirectionMap[shotAngleRole] || shotDirectionMap.frontal_hero;
   const clipSecTarget = [4, 6, 8].includes(Number(d && d.clipSeconds)) ? Number(d.clipSeconds) : VEO_CLIP_SECONDS;
   const motionBlock = clipSecTarget <= 4
-    ? `CAMERA & MOTION (${shotAngleRole.toUpperCase()}): ${primaryMotionBeat}.${dirCore ? ` Scene focus: ${dirCore}.` : ""}${precisionGuard}`
-    : `CAMERA & TIMELINE (${shotAngleRole.toUpperCase()}): Beat 1 (0.0-${(clipSecTarget / 2).toFixed(1)}s) ${primaryMotionBeat}; Beat 2 (${(clipSecTarget / 2).toFixed(1)}-${clipSecTarget.toFixed(1)}s) ${dirCore || `crisp punch zoom transitioning smoothly into a contrasting close-up angle highlighting ${realDetails || "authentic build quality"}`}.${precisionGuard}`;
+    ? `CAMERA & MOTION (${shotAngleRole.toUpperCase()}, ${SUPER_PHASE_BY_ROLE[shotAngleRole] || SUPER_PHASE_BY_ROLE.frontal_hero}): ${primaryMotionBeat}.${dirCore ? ` Scene focus: ${dirCore}.` : ""}${precisionGuard}`
+    : `CAMERA & TIMELINE (${shotAngleRole.toUpperCase()}, ${SUPER_PHASE_BY_ROLE[shotAngleRole] || SUPER_PHASE_BY_ROLE.frontal_hero}): Beat 1 (0.0-${(clipSecTarget / 2).toFixed(1)}s) ${primaryMotionBeat}; Beat 2 (${(clipSecTarget / 2).toFixed(1)}-${clipSecTarget.toFixed(1)}s) ${dirCore || `crisp punch zoom transitioning smoothly into a contrasting close-up angle highlighting ${realDetails || "authentic build quality"}`}.${precisionGuard}`;
 
   const postureWords = new Set(normalizarTexto(restingPosture).split(/\s+/).filter((w) => w.length >= 4));
   const sceneOverlap = normalizarTexto(sceneSet).split(/\s+/).filter((w) => w.length >= 4 && postureWords.has(w)).length;
   // O universo 3D do nicho entra SEMPRE (antes era descartado quando dividia 2 palavras com a postura → fundo morto); só não duplica se já estiver literal na postura.
   const setNeedsScene = !normalizarTexto(restingPosture).includes(normalizarTexto(sceneSet).slice(0, 40));
   const rawSixBlocks = [
-    // Block 1: Direção cinematográfica cinética e contínua (zero câmera parada!)
-    `Dynamic high-retention vertical commercial shot for ${audience}: fast dry straight cuts, immediate camera motion from frame 1, decisive punch zooms, controlled whip glides, smooth studio orbit showing 3D depth, razor-sharp focus, clean frame with no particles, flares or graphics.`,
     // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
-    `PRODUCT LOCK (${angleLock}): strictly ONE (1) single isolated unit in ONE (1) single color/variation ONLY (never multiple units or mixed color variants together) — exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
+    `PRODUCT LOCK (${angleLock}): strictly ONE single isolated unit in ONE single color (never multiple units or mixed variants) — exact ${identityAnchor} preserving 100% identical silhouette, proportions, colors, finish, buttons, gears, caps, joints and every visible structural detail from this PNG on every frame; NEVER invent extra parts or change the number or shape of teeth or gears.`,
+    // Block 1: Direção cinematográfica cinética e contínua (zero câmera parada!)
+    `Dynamic high-retention vertical commercial shot for ${audience}: same intact piece, fast dry straight cuts, continuous smooth camera motion to the very last frame (never freezing), decisive punch zooms, smooth orbit showing 3D depth, razor-sharp focus, clean frame with no particles, flares or graphics.`,
     // Block 3: Física real, superfície do nicho e iluminação comercial (sem duplicar "directly on")
-    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key and gentle fill only), realistic weight and grounded contact shadow. LOCKS: strictly preserve exact original geometry, proportions, and parts from the reference image, rigid solid object, stationary product that NEVER spins or rotates like a top (only the camera moves), NO shape distortion, NO extra loose parts, NO altered mechanism, NO invented stands; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets in the surface, product simply rests on top; crisp sharp focus, NO heavy motion blur, NO smeared transitions, no halo or outline around the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
-    // Block 4: Movimento principal dedicado desta tomada (arco cinético em 2 fases)
+    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, in an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} (soft key, gentle fill), realistic weight and grounded contact shadow. LOCKS: strictly preserve exact original geometry, proportions, and parts from the reference image, rigid solid object, stationary product that NEVER spins or rotates like a top (only the camera moves), NO shape distortion, NO extra loose parts, NO altered mechanism, NO invented stands; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets in the surface, product simply rests on top; crisp sharp focus, NO heavy motion blur, NO smeared transitions, no halo or outline around the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
+    // Block 4: Movimento principal dedicado desta tomada (arco cinético em 2 fases) + decupagem de nicho do dossiê
     motionBlock,
+    `Niche direction (quality reference only; adapt scene, action and details to this exact product, never to a fixed list): ${superNicheDirection(nicheKey)}.`,
     // Block 5: Correções de auditoria (se houver)
     fixText,
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ");
 
-  return sanitizeVideoPositivePrompt(rawSixBlocks, 2800);
+  return sanitizeVideoPositivePrompt(rawSixBlocks, 3000);
 }
 
 const HASHTAG_SPAM_RX = /^(fyp|foryou|foryoupage|viral|viralvideo|parati|followforfollow|f4f|l4l|like4like|trending|explore|comprar|barato|gratis|promocao|promocaorelampago|ultimaunidade|urgente|oferta|fretegratis|desconto|imperdivel|liquidacao|melhorpreco)$/;
@@ -4461,7 +4492,7 @@ export async function onRequestPost(context) {
             Math.max(1, Math.floor(Number(body?.sceneTotal) || 1)),
             Array.isArray(body?.veoFixPillars) ? body.veoFixPillars.slice(0, 5) : []
           )}${promptFix ? ` Mandatory audit correction: ${promptFix}.` : ""}`;
-      const veoPromptFinal = toFalSafePrompt(sanitizeVideoPositivePrompt(veoPromptRaw, 2800), 2850);
+      const veoPromptFinal = toFalSafePrompt(sanitizeVideoPositivePrompt(veoPromptRaw, 3000), 3000);
       // Veo bloqueado pelo content checker: o cliente recebe o erro e o crédito é estornado abaixo
       const attempts = [];
       let usedModel = "";
