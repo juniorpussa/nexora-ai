@@ -2999,11 +2999,12 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         (m) => `Perfeito para usar todo dia ou presentear: ${m.pron} ${m.isPlural ? "entregam" : "entrega"} presença sem esforço.`
       ],
       ctasDynamic: [
-        (m) => `Toque no link abaixo e garanta o seu hoje!`,
+        (m) => `Garanta o seu direto na sacolinha aqui embaixo!`,
+        (m) => `Garanta o seu e tenha acabamento profissional em casa!`,
         (m) => `Garanta o seu agora e transforme sua rotina!`,
-        (m) => `Toque no link aqui embaixo e leve o seu para casa!`,
-        (m) => `Clique no link abaixo e transforme sua rotina agora!`,
-        (m) => `Garanta o seu hoje e sinta a diferença no dia a dia!`
+        (m) => `Toque na sacolinha aqui embaixo e garanta o seu hoje!`,
+        (m) => `Garanta o seu hoje e sinta a diferença no dia a dia!`,
+        (m) => `Garanta o seu e tenha praticidade de verdade em casa!`
       ]
     };
 
@@ -3220,11 +3221,12 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       const poss = (meta && meta.poss) ? meta.poss : "o seu";
       const pools = {
         tiktok: [
-          `Toque no link abaixo e garanta o seu hoje!`,
+          `Garanta o seu direto na sacolinha aqui embaixo!`,
+          `Garanta o seu e tenha acabamento profissional em casa!`,
           `Garanta o seu agora e transforme sua rotina!`,
-          `Toque no link aqui embaixo e leve o seu para casa!`,
-          `Clique no link abaixo e transforme sua rotina agora!`,
-          `Garanta o seu hoje e sinta a diferença no dia a dia!`
+          `Toque na sacolinha aqui embaixo e garanta o seu hoje!`,
+          `Garanta o seu hoje e sinta a diferença no dia a dia!`,
+          `Garanta o seu e tenha praticidade de verdade em casa!`
         ],
         whatsapp: [
           `Chama no WhatsApp agora e peça ${poss}!`,
@@ -14725,6 +14727,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
   function shieldTikTokCta(text) {
     let t = String(text || "")
+      .replace(/\b(?:toque|clique|clica|toca)\s+(?:no|em)\s+link\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "toque na sacolinha aqui embaixo")
+      .replace(/\blink\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "sacolinha aqui embaixo")
       .replace(/\bcarrinho\s+laranja\b/gi, "carrinho")
       .replace(/\bsacolinha\s+laranja\b/gi, "sacolinha")
       .replace(/\b(?:bot[ãa]o|selo)\s+laranja\b/gi, "botão")
@@ -14755,15 +14759,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const poss = (meta && meta.poss) ? meta.poss : "o seu";
     // CTA FORTE e direta no fim (sem sacolinha/carrinho laranja, sem escassez/preço). A ÚLTIMA frase é a CTA e não repete expressões da abertura.
     const nxClosings = [
-      "Toque no link abaixo e garanta o seu hoje!",
+      "Garanta o seu direto na sacolinha aqui embaixo!",
+      "Garanta o seu e tenha acabamento profissional em casa!",
       "Garanta o seu agora e transforme sua rotina!",
-      "Toque no link aqui embaixo e leve o seu para casa!",
+      "Toque na sacolinha aqui embaixo e garanta o seu hoje!",
       "Garanta o seu hoje e sinta a diferença no dia a dia!",
-      "Clique no link abaixo e transforme sua rotina agora!",
-      "Toque no link abaixo e comece a usar o seu hoje!",
-      "Toque abaixo e garanta o seu hoje mesmo!",
-      "Garanta o seu e tenha resultado profissional em casa!",
-    ];
+      "Garanta o seu e tenha praticidade de verdade em casa!",
+        ];
     const nxBigrams = (x) => {
       const w = String(x || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((y) => y.length > 1);
       const st = new Set();
@@ -14773,7 +14775,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const nxStopBg = /^(de |da |do |em |o |a |e |no |na |para |com |um |uma |seu |sua )|( de| da| do| em| o| a| e| no| na| para| com)$/;
     const nxShares = (c, rest) => { const rb = nxBigrams(rest); for (const g of nxBigrams(c)) if (rb.has(g) && !nxStopBg.test(g)) return true; return false; };
     const nxGoodCta = /(\btoque\b|\bclique\b|\bclica\b|\btoca\b|\bgaranta\b|\bgarante\b|\bleve\b|\bpegue\b)/i;
-    const nxBadCta = /(sacolinha|carrinho\s+laranja|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$)/i;
+    const nxBadCta = /(sacolinha\s+laranja|carrinho\s+laranja|\blink\b|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$)/i;
     const ctaStart = (String(rawText || "").length + d) % nxClosings.length;
     let t = shieldTikTokCta(rawText);
     if (isTikTok) {
@@ -14878,7 +14880,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const plat = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
     const ctasRaw = typeof getUrgencyPlatformCtaVariants === "function"
       ? getUrgencyPlatformCtaVariants(plat, meta)
-      : [`Toque no link abaixo e garanta o seu hoje!`];
+      : [`Garanta o seu direto na sacolinha aqui embaixo!`];
     const ctas = ctasRaw.map(shieldTikTokCta);
     const d = Number(sec) || 10;
     const target = d <= 12 ? 205 : d <= 17 ? 305 : d <= 24 ? 410 : 605;
@@ -16898,7 +16900,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
       ? 'Chama no WhatsApp agora e garanta o seu!'
       : platform === 'instagram' || platform === 'facebook'
         ? 'Toque em Saiba Mais aqui embaixo e garanta o seu!'
-        : 'Toque no link abaixo e garanta o seu hoje!';
+        : 'Garanta o seu direto na sacolinha aqui embaixo!';
 
     if (dur <= 10) {
       return 'Olha o nível real desse ' + clean + '! Acabamento impecável, prático no dia a dia e resultado profissional em segundos. ' + cta;

@@ -5,7 +5,7 @@
 // ============================================================================
 
 export const NEGATIVE_PROMPT_PADRAO =
-  "text, numbers, letters, graphic overlays, geometric rings, white arcs, circles drawn on screen, 9:16 watermark, turntable spinning, robotic rotation, floating product, ghost physics, tipping over, falling product, sliding on its own, unprovoked shaking, product balanced on a narrow tip, standing upright on thin handle tips, acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, holes in the surface, slots or cavities cut into the table or countertop, sockets, cutouts, recessed holder, product inserted or fitted into the surface, product clipped or mounted into anything, invented base, invented mount, invented socket, invented fitting, invented parts, invented parts, extra buttons, fake dials, fake scales, conflicting dual angles, mirror effect, kaleidoscope, mirrored edges, split-screen, multi-panel collage, picture-in-picture, blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, product swap, generic substitute, shape distortion, embossed text, micro-lettering, engraved gibberish, spoken voiceover, narration, text overlays, subtitles, captions, visible prices, discounts, call-to-action text on screen, clica na sacolinha, watermarks, brand logos, competitor brands, extra fingers, bending, stretching, shape warping, sparkles, star particles, light rays, lens flare";
+  "text, numbers, letters, graphic overlays, geometric rings, white arcs, circles drawn on screen, 9:16 watermark, turntable spinning, robotic rotation, floating product, ghost physics, tipping over, falling product, sliding on its own, unprovoked shaking, product balanced on a narrow tip, standing upright on thin handle tips, acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, holes in the surface, slots or cavities cut into the table or countertop, sockets, cutouts, recessed holder, product inserted or fitted into the surface, product clipped or mounted into anything, invented base, invented mount, invented socket, invented fitting, invented parts, invented parts, extra buttons, fake dials, fake scales, conflicting dual angles, mirror effect, kaleidoscope, mirrored edges, split-screen, multi-panel collage, picture-in-picture, blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, product swap, generic substitute, shape distortion, embossed text, micro-lettering, engraved gibberish, spoken voiceover, narration, text overlays, subtitles, captions, visible prices, discounts, call-to-action text on screen, clica na sacolinha, watermarks, brand logos, competitor brands, extra fingers, glowing outline, white contour, glowing hexagon, light rectangle, neon circle frame, bending, stretching, shape warping, sparkles, star particles, light rays, lens flare";
 
 // Cenários reais por nicho. `apoio` = superfícies autênticas; `mao` = mão natural; `detalhes` = close-ups estruturais seguros.
 export const CENARIOS_NICHO = {
@@ -37,7 +37,7 @@ export const CENARIOS_NICHO = {
     nome: "Tech & Gadgets",
     palavras: ["fone", "headset", "carregador", "cabo", "smartwatch", "relogio", "celular", "suporte celular", "mouse", "teclado", "led", "bluetooth", "caixa de som", "camera", "tablet", "gadget", "usb", "power bank"],
     publico: "tech-curious shoppers who love useful gadgets at a fair value",
-    cenarios: ["a clean desk setup with softly blurred monitor glow","a dark minimalist tech desk with soft rim light","a wooden desk with a blurred laptop and plant","a futuristic desk with a soft warm LED strip glowing in blurred bokeh","a matte black gaming desk with a blurred monitor wall behind","a white minimalist studio desk with a blurred plant and phone stand","a brushed aluminum workbench under soft top light","a cozy bedroom desk at night with warm lamp glow and blurred shelves"],
+    cenarios: ["a clean desk setup with softly blurred monitor glow","a dark minimalist tech desk with soft diffused light","a wooden desk with a blurred laptop and plant","a futuristic desk with a soft warm LED strip glowing in blurred bokeh","a matte black gaming desk with a blurred monitor wall behind","a white minimalist studio desk with a blurred plant and phone stand","a brushed aluminum workbench under soft top light","a cozy bedroom desk at night with warm lamp glow and blurred shelves"],
     apoio: ["resting flat on the desk", "held steadily in a hand over the desk"],
     detalhes: ["ports, buttons and seams", "screen or surface finish", "material and texture", "cable and strap quality", "slim proportions"],
   },
@@ -77,7 +77,7 @@ export const CENARIOS_NICHO = {
     nome: "Relógios",
     palavras: ["relogio", "smartwatch", "cronografo", "pulseira de relogio", "analogico", "digital"],
     publico: "men and women who value a sharp, confident wristwatch look",
-    cenarios: ["an architectural walnut bench in a refined studio","a dark slate surface with soft rim light","a clean concrete desk with a blurred leather notebook","a black marble pedestal with a soft golden spotlight","a leather desk mat in a refined office with blurred bookshelves","a polished glass tabletop with a clean reflection in a dark gallery","a mahogany wood table at a luxury lounge with warm bokeh","a sunlit city balcony ledge with a blurred skyline"],
+    cenarios: ["an architectural walnut bench in a refined studio","a dark slate surface with soft diffused light","a clean concrete desk with a blurred leather notebook","a black marble pedestal with a soft golden spotlight","a leather desk mat in a refined office with blurred bookshelves","a polished glass tabletop with a clean reflection in a dark gallery","a mahogany wood table at a luxury lounge with warm bokeh","a sunlit city balcony ledge with a blurred skyline"],
     apoio: ["resting flat on the bench with the dial facing up", "wrapped on a hand with a natural wrist"],
     detalhes: ["dial layout and hands", "case edges and crown", "strap texture and clasp", "glass reflections", "case thickness"],
   },
@@ -85,7 +85,7 @@ export const CENARIOS_NICHO = {
     nome: "Perfumes & Fragrâncias",
     palavras: ["perfume", "colonia", "fragrancia", "body splash", "deo"],
     publico: "shoppers who love an elegant signature scent and gift-worthy packaging",
-    cenarios: ["an illuminated marble vanity with soft golden light","a clean glass shelf with blurred flowers","a silk-draped surface in warm light","a black lacquer shelf with a soft golden rim glow","a bright windowsill with white orchids and soft daylight","a polished onyx slab with a warm spotlight and blurred flowers","a travertine bath ledge in soft diffused light","a boutique glass display counter with blurred bottles behind"],
+    cenarios: ["an illuminated marble vanity with soft golden light","a clean glass shelf with blurred flowers","a silk-draped surface in warm light","a black lacquer shelf with soft warm natural light","a bright windowsill with white orchids and soft daylight","a polished onyx slab with a warm spotlight and blurred flowers","a travertine bath ledge in soft diffused light","a boutique glass display counter with blurred bottles behind"],
     apoio: ["resting flat on its side on the marble", "standing on its wide stable base on the vanity"],
     detalhes: ["glass thickness and clarity", "cap and collar finish", "bottle proportions", "surface reflections", "color of the glass"],
   },
@@ -285,9 +285,12 @@ export const GANCHOS_PTBR = [
   "provocação leve sobre o que todo mundo usa", "mini história de duas frases", "contraste entre trabalhoso e prático",
 ];
 export const CTAS_PTBR = [
-  "toque no link abaixo e garanta o seu hoje", "garanta o seu agora e transforme sua rotina",
-  "toque no link aqui embaixo e leve o seu para casa", "garanta o seu hoje e sinta a diferença no dia a dia",
-  "clique no link abaixo e transforme sua rotina agora", "toque no link abaixo e comece a usar o seu hoje",
+  "garanta o seu direto na sacolinha aqui embaixo",
+  "garanta o seu e tenha acabamento profissional em casa",
+  "garanta o seu agora e transforme sua rotina",
+  "toque na sacolinha aqui embaixo e garanta o seu hoje",
+  "garanta o seu hoje e sinta a diferença no dia a dia",
+  "garanta o seu e tenha praticidade de verdade em casa",
 ];
 
 // PRNG determinístico por semente (mesma semente = mesmo cenário/luz travados nas tomadas do mesmo vídeo)

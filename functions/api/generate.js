@@ -433,7 +433,9 @@ function sanitizeCopyClaims(input, opts = {}) {
     .replace(/\bcarrinho\s+laranja\b/gi, "carrinho")
     .replace(/\bsacolinha\s+laranja\b/gi, "sacolinha")
     .replace(/\b(?:bot[ãa]o|selo)\s+laranja\b/gi, "botão")
-    .replace(PDF_COMPETITOR_RX, "");
+    .replace(PDF_COMPETITOR_RX, "")
+    .replace(/\b(?:toque|clique|clica|toca)\s+(?:no|em)\s+link\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "toque na sacolinha aqui embaixo")
+    .replace(/\blink\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "sacolinha aqui embaixo");
   for (const rx of SCARCITY_RXS) t = t.replace(rx, "");
   t = t.replace(PDF_PRICE_DISCOUNT_RX, "");
   if (!opts.allowMedical) t = t.replace(PDF_MIRACLE_MEDICAL_RX, "");
@@ -1271,7 +1273,7 @@ function cleanInlineText(text, max = 120) {
 // ============================================================================
 const VEO_NEGATIVE_PROMPT =
   "subtitles, captions, text, gibberish, watermarks, brand logos, visible prices, call-to-action text, spoken voiceover, graphic overlays, " +
-  "neon rings, glowing halos, glowing ring, sparkles, star particles, light rays, lens flare, split-screen, product swap, " +
+  "neon rings, glowing halos, glowing outline, white contour, glowing hexagon, light rectangle, neon frame, sparkles, star particles, light rays, lens flare, split-screen, product swap, " +
   "invented parts, extra parts, extra tabs, shape morphing, bending, stretching, shape warping, spinning like a top, rotating product, self-moving pieces, " +
   "invented stands, bases, mounts or sockets, holes or sockets in surface, cavities, acrylic or display stand, pedestal, holder, riser, easel, " +
   "ghost physics, floating object, tipping over, tool standing upright on its handle tip, blue neon glow, colored outline aura, " +
@@ -1306,14 +1308,14 @@ function buildProductIdentityAnchor({ productName = "", visualDescription = "", 
 
 // SANITIZADOR AUTOMÁTICO DE PROMPT POSITIVO (ZERO vazamento de "9:16", "16:9", "180-degree", "arc", graphic rings, split-screen, CTA ou preços no texto!)
 const CLEAN_FRAME_SHIELD_CLAUSE =
-  "Clean raw commercial footage: zero subtitles, zero voiceover, zero on-screen text, zero prices or CTA, zero watermarks, zero logos, zero graphic overlays.";
+  "Clean raw commercial footage: zero subtitles, voiceover, on-screen text, prices, CTA, watermarks, logos or graphic overlays; NO glowing outline, NO white contour, NO glowing hexagon, NO light rectangle, NO neon circle frame, natural studio and tabletop lighting only.";
 
 function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
   let body = String(rawPrompt || "");
   // Remove qualquer cláusula repetida antes de sanitizar o corpo criativo
   body = body
     .replace(/STRICTLY NO subtitles,[\s\S]*?NO brand logos\.?/gi, " ")
-    .replace(/Clean raw commercial footage:[\s\S]*?zero graphic overlays\.?/gi, " ")
+    .replace(/Clean raw commercial footage:[\s\S]*?(?:zero graphic overlays|tabletop lighting only)\.?/gi, " ")
     .replace(/STRICTLY NO text, NO numbers, NO letters, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos\.?/gi, " ");
   // Remove menções literais de proporção, graus, arcos, anéis gráficos, split-screen e neon/glow (preservando produtos reais como anéis de joalheria!)
   body = body
@@ -1341,6 +1343,9 @@ function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
     .replace(/\b(?:NO\s+)?(?:glowing\s+)?(?:blue|cyan|colored)?\s*neon(?:\s+(?:aura|glow|edge|rim|light|outline|contour))?\b/gi, "clean neutral studio light")
     .replace(/\b(?:NO\s+)?(?:blue|cyan|colored)\s+(?:glow|aura|halo|outline)\b/gi, "clean natural edge")
     .replace(/\b(?:NO\s+)?glowing\s+(?:outline|contour|edge|border|aura)\b/gi, "clean natural edge")
+    .replace(/\b(?:(?:crisp|soft|warm|cool|golden|directional|dual|subtle|neutral-white|white)\s+)*rim[-\s]*(?:edge\s+)?(?:light(?:ing|s)?|glow|glints?)\b/gi, "soft natural light")
+    .replace(/\b(?:dynamic\s+|crisp\s+|warm\s+)?specular\s+(?:light\s+)?sweeps?\b/gi, "natural reflections")
+    .replace(/\b(?:(?:glowing|rising|shimmering|tiny|drifting|golden)\s+)*(?:micro[-\s]*)?(?:sparks?(?!\s*plug)|embers?|gold[-\s]*dust|sparkles?|glints?)\b/gi, "")
     // Purga absoluta de qualquer copy de venda / CTA / preço / plataforma vazada no prompt visual (multiplataforma 100% limpa)
     .replace(/\b(?:clica|toque|aperta|clique)\s+(?:na|no)\s+(?:sacolinha|carrinho|link)[^.;,]*/gi, "")
     .replace(/\b(?:sacolinha|carrinho\s+laranja|link\s+na\s+bio|compre\s+agora|garanta\s+o\s+seu|frete\s+gr[aá]tis|oferta\s+rel[aâ]mpago|[uú]ltimas\s+unidades|promo[cç][aã]o\s+exclusiva|buy\s+now|shop\s+now|tap\s+below|click\s+below)\b/gi, "")
@@ -1478,7 +1483,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
     env +
     `Single full-frame vertical portrait commercial photograph. SINGLE-VARIATION LOCK: render STRICTLY ONE (1) single product unit in ONE (1) single primary color/variation ONLY — if the input shows multiple units, kits, sizes, or color variants side by side, isolate ONLY the single primary hero unit and completely remove all secondary units or color variations. PRODUCT FIDELITY: preserve 100% identical geometry, shape, colors, materials, buttons, and visible details of the exact same ${anchorText} from this reference PNG; zero invented parts, zero extra accessories, zero shape distortion. ` +
     postureInstruction + " " +
-    "LOCKS: exact product geometry lock from the Hero PNG, rigid solid structure, NO extra tabs, NO invented parts, stands, bases or fittings, NO shape morphing, NO self-moving pieces, NO invented springs or metal rods; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, product simply rests on top; crisp sharp focus across every cut, NO heavy motion blur, NO smeared transitions; NO circular light halo, NO glowing ring or neon circle behind the product. ZERO INVENTED SUPPORTS: no stand, pedestal, holder, riser, easel, floating prop or packaging. " +
+    "LOCKS: strictly preserve exact original geometry, proportions, and parts from the reference image, rigid solid object, NO shape distortion, NO extra loose parts, NO altered mechanism, NO extra tabs, NO invented stands or fittings, NO shape morphing, NO self-moving pieces, NO invented springs or metal rods; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, product simply rests on top; crisp sharp focus across every cut, NO heavy motion blur, NO smeared transitions; NO circular light halo, NO glowing ring or neon circle behind the product. ZERO INVENTED SUPPORTS: no stand, pedestal, holder, riser, easel, floating prop or packaging. " +
     "Camera setup — " + view + ". " + framingRule + " Natural neutral commercial studio lighting only.",
     2100
   );
@@ -1599,10 +1604,10 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
 
   const shortSubject = cleanInlineText(d && d.identity, 200) || cleanInlineText(d && d.productName, 80) || "this exact product";
   const shotDirectionMap = {
-    frontal_hero: `WIDE ESTABLISHING HOOK → ORBIT & PUNCH-IN (0.0-2.0s → 2.0-4.0s): opens on a wide establishing view of the product inside its immersive 3D set, then an immediate energetic studio orbit around the front three-quarter of ${shortSubject}, then accelerates into a crisp decisive punch zoom toward the opposite side contour with dynamic specular light sweep`,
+    frontal_hero: `WIDE ESTABLISHING HOOK → ORBIT & PUNCH-IN (0.0-2.0s → 2.0-4.0s): opens on a wide establishing view of the product inside its immersive 3D set, then an immediate energetic studio orbit around the front three-quarter of ${shortSubject}, then accelerates into a crisp decisive punch zoom toward the opposite side contour with natural reflections`,
     lateral_detail: `OPPOSITE PROFILE WHIP-GLIDE (0.0-2.0s → 2.0-4.0s): brisk tabletop lateral whip tracking along the side profile of ${shortSubject}, smoothly tilting into a closer three-quarter contour pass highlighting 3D depth and sculpted finish (${realDetails || "contours, bevels, finish"})`,
     macro_closeup: `TIGHT 100MM MACRO RACK-FOCUS PUSH (0.0-2.0s → 2.0-4.0s): razor-sharp macro cinema lens gliding closely across real surface textures, seams, and physical details (${realDetails || "authentic material grain and craftsmanship"}), pushing tighter with crisp optical rack focus`,
-    ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (strictly five natural realistic fingers) ${precisionGuard ? `holds ${shortSubject} firmly by its real grip and slowly presents its construction and ergonomics in the palm, showing how it is used (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} correctly by its real grip and uses it exactly for its real function (${perfilDinamico.usoReal})`}, an anatomically natural hand actively demonstrating the product function, exact rigid product geometry, NO bending, NO stretching, NO shape warping, while a responsive camera pushes in cleanly`,
+    ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (strictly five natural realistic fingers) ${precisionGuard ? `holds ${shortSubject} firmly by its real grip and slowly presents its construction and ergonomics in the palm, showing how it is used (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} correctly by its real grip and uses it exactly for its real function (${perfilDinamico.usoReal})`}, an anatomically natural hand actively demonstrating real use of the product (performing its function, never just resting on the still object), exact rigid product geometry, NO bending, NO stretching, NO shape warping, while a responsive camera pushes in cleanly`,
     elevated_reveal: `ELEVATED OVERHEAD TO THREE-QUARTER SWEEP (0.0-2.0s → 2.0-4.0s): dynamic high-angle overhead camera descending smoothly while orbiting into an elevated three-quarter reveal of ${shortSubject} firmly grounded with crisp contact shadow`,
     low_angle_orbit: `LOW-ANGLE HEROIC DOLLY SWEEP (0.0-2.0s → 2.0-4.0s): dramatic tabletop-level low-angle dolly gliding upward and sideways around ${shortSubject}, pulling cleanly into a commanding flagship commercial silhouette`,
   };
@@ -1622,7 +1627,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
     `PRODUCT LOCK (${angleLock}): strictly ONE (1) single isolated unit in ONE (1) single color/variation ONLY (never multiple units or mixed color variants together) — exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
     // Block 3: Física real, superfície do nicho e iluminação comercial (sem duplicar "directly on")
-    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key, gentle fill and a crisp neutral-white rim edge light separating the product from the background), realistic weight and grounded contact shadow. LOCKS: exact product geometry lock from the Hero PNG, rigid solid structure, NO extra tabs, NO invented parts, stands, bases or fittings, NO shape morphing, stationary product that NEVER spins or rotates like a top (only the camera moves), NO self-moving pieces; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, product simply rests on top; crisp sharp focus across every cut, NO heavy motion blur, NO smeared transitions; NO circular light halo, NO glowing ring or neon circle behind the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
+    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key and gentle fill only), realistic weight and grounded contact shadow. LOCKS: exact product geometry lock from the Hero PNG, rigid solid structure, NO extra tabs, NO invented parts, stands, bases or fittings, NO shape morphing, stationary product that NEVER spins or rotates like a top (only the camera moves), NO self-moving pieces; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, product simply rests on top; crisp sharp focus across every cut, NO heavy motion blur, NO smeared transitions; NO circular light halo, NO glowing ring or neon circle behind the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
     // Block 4: Movimento principal dedicado desta tomada (arco cinético em 2 fases)
     motionBlock,
     // Block 5: Correções de auditoria (se houver)
@@ -2025,7 +2030,7 @@ async function generateNarrationScript(body, falKey) {
           ? "chame para mandar mensagem no WhatsApp aqui embaixo"
           : platform.includes("face")
             ? "chame para tocar em Saiba Mais aqui embaixo"
-            : "encerre OBRIGATORIAMENTE com UMA última frase de CTA forte e direta, curta e natural (ex.: 'Toque no link abaixo e garanta o seu hoje!' ou 'Garanta o seu agora e transforme sua rotina!'), SEM citar 'sacolinha' nem 'carrinho laranja', SEM falsa escassez (nada de 'últimas unidades', 'antes que acabe'), SEM preço, e NUNCA repetindo na CTA expressões já usadas na abertura ou no corpo (ex.: não repita 'em segundos')";
+            : "encerre OBRIGATORIAMENTE com UMA última frase de CTA forte e direta, curta e natural (ex.: 'Garanta o seu direto na sacolinha aqui embaixo!' ou 'Garanta o seu agora e transforme sua rotina!'), PROIBIDO dizer 'link abaixo', 'link na bio', 'carrinho laranja' ou 'sacolinha laranja', SEM falsa escassez (nada de 'últimas unidades', 'antes que acabe'), SEM preço, e NUNCA repetindo na CTA expressões já usadas na abertura ou no corpo (ex.: não repita 'em segundos')";
 
   const systemPrompt =
     "Você é um locutor e copywriter brasileiro especialista em comerciais vibrantes de TV e vídeos campeões de vendas no TikTok Shop. Escreve narrações enérgicas, naturais, dinâmicas em português do Brasil, sem clichês robóticos e na contagem EXATA de caracteres solicitada.";
@@ -2052,17 +2057,15 @@ async function generateNarrationScript(body, falKey) {
     let t = String(rawText || "").replace(/\s{2,}/g, " ").trim();
     // CTA FORTE e direta no fim (compatível com o PDF anti-banimento: sem sacolinha/carrinho laranja, sem escassez, sem preço). A ÚLTIMA frase é a CTA.
     const closingBank = [
-      "Toque no link abaixo e garanta o seu hoje!",
+      "Garanta o seu direto na sacolinha aqui embaixo!",
+      "Garanta o seu e tenha acabamento profissional em casa!",
       "Garanta o seu agora e transforme sua rotina!",
-      "Toque no link aqui embaixo e leve o seu para casa!",
+      "Toque na sacolinha aqui embaixo e garanta o seu hoje!",
       "Garanta o seu hoje e sinta a diferença no dia a dia!",
-      "Clique no link abaixo e transforme sua rotina agora!",
-      "Toque no link abaixo e comece a usar o seu hoje!",
-      "Toque abaixo e garanta o seu hoje mesmo!",
-      "Garanta o seu e tenha resultado profissional em casa!",
-    ];
+      "Garanta o seu e tenha praticidade de verdade em casa!",
+        ];
     const GOOD_CTA_RX = /(\btoque\b|\bclique\b|\bclica\b|\btoca\b|\bgaranta\b|\bgarante\b|\bleve\b|\bpegue\b)/i;
-    const BAD_CTA_RX = /(sacolinha|carrinho\s+laranja|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$)/i;
+    const BAD_CTA_RX = /(sacolinha\s+laranja|carrinho\s+laranja|\blink\b|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$)/i;
     const bigramsOf = (s) => {
       const w = String(s || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x.length > 1);
       const set = new Set();
@@ -3060,7 +3063,7 @@ async function creativeDirector(body, falKey) {
   const sec = Number(body?.durationSec || body?.sec || 10) || 10;
   const targetChars = sec <= 12 ? 205 : sec <= 17 ? 308 : sec <= 24 ? 410 : 615;
   const universe = cleanInlineText(String(body?.universeScene || ""), 300);
-  const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "aponte para o carrinho da Shopee" : "termine com UMA CTA forte e direta (ex.: 'Toque no link abaixo e garanta o seu hoje!'; PROIBIDO 'carrinho laranja', 'sacolinha laranja', falsa escassez e repetir na CTA expressões da abertura)";
+  const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "aponte para o carrinho da Shopee" : "termine com UMA CTA forte e direta (ex.: 'Garanta o seu direto na sacolinha aqui embaixo!'; PROIBIDO 'link abaixo', 'link na bio', 'carrinho laranja', 'sacolinha laranja', falsa escassez e repetir na CTA expressões da abertura)";
   const extraImgs = (Array.isArray(body?.images) ? body.images : []).slice(0, 2).map((x) => normalizeSingleImage(x, "image/jpeg")).filter(Boolean);
   const imageUrls = [img, ...extraImgs];
 

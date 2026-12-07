@@ -869,12 +869,9 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
         g.drawImage(drawImg, -dw / 2, -dh / 2, dw, dh);
       } else {
         g.fillStyle = theme.lightText ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.09)";
-        g.strokeStyle = theme.accent;
-        g.lineWidth = 2.2;
         g.beginPath();
         g.roundRect(-42, -56, 84, 112, 16);
         g.fill();
-        g.stroke();
         g.fillStyle = theme.lightText ? "#0f172a" : "#f8fafc";
         g.font = "800 11px Inter, sans-serif";
         g.textAlign = "center";
