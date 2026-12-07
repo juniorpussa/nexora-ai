@@ -5847,7 +5847,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           ];
           beats.forEach((b, bi) => {
             if (b.t <= 0.35 || b.t >= totalSec - 0.25) return;
-            if (b.kind !== "cta_riser" && !hasRealCuts) return;
+            if (b.kind !== "cta_riser" && !hasRealCuts && b.kind !== "whoosh") return;
             if (b.kind === "cta_riser") {
               scheduleCinemaRiser(offCtx, comp, nBuf, b.t, 0.52, 1.08 * sfxScale);
               scheduleSubtleWhoosh(offCtx, comp, nBuf, b.t, 2, 1.18 * sfxScale);
@@ -17147,7 +17147,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=128"></script>
+  <script src="./nexora-cinema-ui.js?v=129"></script>
 
 <script>
 (function(){

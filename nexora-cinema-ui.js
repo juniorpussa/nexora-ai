@@ -12,7 +12,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v128_veo31_1img_rigid_short_clean_bypass"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v129_upbeat_track_visible_rotation_sfx_sync"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -1792,7 +1792,7 @@ window.NX_CACHE_VERSION = "v128_veo31_1img_rigid_short_clean_bypass"; // cache d
     // Trilha de comercial de TV: SOMENTE faixas alegres/dinâmicas; calmas apenas para bebê, sono ou meditação
     const calmNiche = /\b(bebe|baby|recem|sono|dormir|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(`${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
     // Só faixas alegres/comerciais (upbeat/happy/bright/commercial/energetic/pop). NUNCA suspense/dark/tension/mystery/horror/sad/ambient no sorteio automático.
-    const BAD_MOOD_RX = /deep.?house|bass|dark|trap|dramatic|suspense|heavy|drone|epic|boss|distort|metal|industrial|horror|sad|ambient|mystery|tension|creep|eerie|sombr|ghost|battle|doom|gloom|cinematic|orchestr|rock|aggress|intense|evil|fight|combat/i;
+    const BAD_MOOD_RX = /funeral|melancholic|slow|somber|velorio|lento|triste|sombrio|downbeat|lofi|deep.?house|bass|dark|trap|dramatic|suspense|heavy|drone|epic|boss|distort|metal|industrial|horror|sad|ambient|mystery|tension|creep|eerie|sombr|ghost|battle|doom|gloom|cinematic|orchestr|rock|aggress|intense|evil|fight|combat/i;
     const trackOk = (t) => !t.excluded && t.auto !== false && (!t.duration || Number(t.duration) >= 8.5) && !BAD_MOOD_RX.test(`${t.mood || ""} ${(t.tags || []).join(" ")} ${t.title || ""}`);
     const moodOk = (t) => trackOk(t) && (calmNiche ? t.mood === "calm" : (/^(upbeat|happy|bright|commercial|energetic|pop)$/.test(t.mood || "") || !t.mood));
     const inCat = catalogTracks().filter((t) => t.category === cat && moodOk(t)).map((t) => t.file);
