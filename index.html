@@ -6981,7 +6981,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     window.NX_ARE_DUAL_ANGLES_READY = function () {
       if (window.__nxHeroGenPromise) return false;
       const kit = Array.isArray(window.nexora3Angles) ? window.nexora3Angles.filter((a) => a && (a.dataUrl || a.url)) : [];
-      return kit.length >= 2 && Boolean(window.__nxHeroPngDataUrl) && Boolean(window.__nxSideAnglePngDataUrl);
+      // Fluxo padrão 1 imagem base limpa e real (Hero PNG de 1 única unidade, sem exigir 2º ângulo inventado por IA)
+      return kit.length >= 1 && Boolean(window.__nxHeroPngDataUrl);
     };
 
     function setAllButtonsDisabled(disabled) {
@@ -7678,15 +7679,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     btnBuild.addEventListener("click", async () => {
       if (window.__nxHeroGenPromise) {
-        stage.innerHTML = `<div class="err-msg">⏳ Aguarde o Hero PNG Frontal + 2º Ângulo PNG (1 única unidade sem fundo) terminarem antes de gerar o vídeo.</div>`;
+        stage.innerHTML = `<div class="err-msg">⏳ Aguarde o Hero PNG limpo de 1 única unidade terminar antes de gerar o vídeo.</div>`;
         return;
       }
       if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
-      // REGRA ABSOLUTA: bloqueia disparo de vídeo enquanto Hero PNG Frontal + 2º Ângulo PNG de 1 única unidade não estiverem prontos
+      // Garante Hero PNG limpo de 1 única unidade (1 imagem base real, sem gerar 2º ângulo sintético por IA)
       if (!window.NX_ARE_DUAL_ANGLES_READY()) {
-        stage.innerHTML = `<div class="status-msg"><strong>🛡️ Bloqueio de Fidelidade (1 Única Unidade + 2 Ângulos PNG)</strong><br/>Preparando automaticamente o Hero PNG Frontal + 2º Ângulo PNG (720×1280 sem fundo) antes de liberar a geração de vídeo...</div>`;
+        stage.innerHTML = `<div class="status-msg"><strong>🛡️ Preparando 1 Imagem Base Limpa e Real</strong><br/>Isolando 1 única unidade do produto (Hero PNG 720×1280 via birefnet) antes de liberar a geração de vídeo...</div>`;
         if (typeof window.NX_GENERATE_HERO_PNG === "function") {
-          generateSingleHeroPng({ forceFresh: true, requireDualAngles: true });
+          generateSingleHeroPng({ forceFresh: true });
         }
         return;
       }
@@ -8267,10 +8268,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 try {
                   pipeStates[i].status = att === 1 ? (isSeedance25 ? "Camada 2: Seedance 2.5 Reference-to-Video..." : "3D GPU: enviando...") : `3D GPU: retry ${att}/3...`;
                   renderPipelineUI();
-                  // RGB opaco (sem alpha) para o motor de vídeo: Hero/keyframes achatados sobre fundo sólido
-                  const kfSend = await window.NX_FLATTEN_OPAQUE(kfUrl);
+                  // 1 imagem base limpa e real composta sobre fundo claro/cenário neutro (720x1280 JPEG opaco, zero canal alfa e zero fundo preto)
+                  const kfSend = isVeoContinuous && typeof window.NX_COMPOSE_VEO_REF_720x1280 === "function"
+                    ? await window.NX_COMPOSE_VEO_REF_720x1280(kfUrl)
+                    : await window.NX_FLATTEN_OPAQUE(kfUrl);
                   let refsSend;
                   let keyframeImagesSend;
+                  let manualSecondImageFlag = false;
                   if (isSeedance25) {
                     const flat3 = [];
                     for (const ku of (nxSeedance3Keyframes || []).slice(0, 3)) {
@@ -8283,19 +8287,28 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     }
                     keyframeImagesSend = flat3.length ? flat3 : [kfSend];
                     refsSend = keyframeImagesSend;
-                  } else if (isVeoContinuous || chosenEngine === "h3_max") {
-                    // Multi-ângulo 720x1280 JPEG opaco (Hero Frontal + 2º Ângulo Lateral/Perfil de 1 única unidade) para fal-ai/veo3.1/reference-to-video (com fallback seguro para fast/image-to-video)
+                  } else if (isVeoContinuous) {
+                    // FLUXO PADRÃO: APENAS 1 imagem base real (kfSend). 2ª imagem entra SOMENTE se fornecida manualmente pelo usuário (com fallback automático para 1 imagem).
+                    const manualSecondSrc = String(window.__nxManualSecondRefUrl || "").trim();
+                    if (manualSecondSrc) {
+                      const composer = typeof window.NX_COMPOSE_VEO_REF_720x1280 === "function"
+                        ? window.NX_COMPOSE_VEO_REF_720x1280
+                        : window.NX_FLATTEN_OPAQUE;
+                      const manualFlat = await composer(manualSecondSrc);
+                      if (manualFlat && manualFlat !== kfSend) {
+                        refsSend = [kfSend, manualFlat];
+                        manualSecondImageFlag = true;
+                      }
+                    }
+                  } else if (chosenEngine === "h3_max") {
                     const ang = Array.isArray(window.nexora3Angles) ? window.nexora3Angles : [];
                     const pickRef = (e) => e ? (e.studioUrl || e.dataUrl || e.url || "") : "";
                     const heroSrc = window.__nxHeroPngDataUrl || pickRef(ang[0]) || "";
                     const sideSrc = window.__nxSideAnglePngDataUrl || pickRef(ang[1]) || "";
                     const rawRefs = [heroSrc, sideSrc].filter(Boolean);
                     const flat = [];
-                    const composer = (isVeoContinuous && typeof window.NX_COMPOSE_VEO_REF_720x1280 === "function")
-                      ? window.NX_COMPOSE_VEO_REF_720x1280
-                      : window.NX_FLATTEN_OPAQUE;
                     for (const r of rawRefs) {
-                      const composed = await composer(r);
+                      const composed = await window.NX_FLATTEN_OPAQUE(r);
                       if (composed && !flat.includes(composed)) flat.push(composed);
                     }
                     refsSend = flat.length ? flat : undefined;
@@ -8311,6 +8324,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     usedDirectionSignatures: Array.isArray(window.__nxUsedVeoSignatures) ? window.__nxUsedVeoSignatures.slice(-12) : undefined,
                     keyframeImages: keyframeImagesSend,
                     referenceImages: refsSend,
+                    manualSecondImage: manualSecondImageFlag,
                     veoDirector: isVeo ? (veoDirectorFields || undefined) : undefined,
                     productName: (inlineProductName?.value || "").trim(),
                     visualDescription: (document.getElementById("productDetailHint")?.value || "").trim(),
@@ -9722,12 +9736,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           nxHeroReady = true; clearTimeout(nxHeroWatchdog);
           setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (720x1280 PNG)" />`, true);
           if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
-            window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, "", true);
+            window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, window.__nxManualSecondRefUrl || "", false);
           }
 
-          // 6B) DUPLA REFERÊNCIA GEOMÉTRICA INTERNA + EXIBIÇÃO LADO A LADO NO PREVIEW:
-          // Sintetiza automaticamente o Ângulo 2 (Lateral/Perfil 45°/Macro isolado, 1 unidade sem fundo) para fidelidade 3D real no vídeo
-          try {
+          // 6B) FLUXO PADRÃO COM 1 IMAGEM BASE LIMPA E REAL (sem gerar 2º ângulo por IA automaticamente — evita fusão/mutação entre duas imagens)
+          // 2º ângulo por IA só roda se explicitamente solicitado via opts.forceAiSecondAngle === true
+          if (opts && opts.forceAiSecondAngle === true) try {
             setCapMsg("✨ Hero PNG pronto! Gerando 2º ângulo geométrico (Lateral/Detalhe 3D) lado a lado...", "#fde047");
             const sideBase =
               "STUDIO OPPOSITE REAR-SIDE 3/4 PROFILE SYNTHESIS — STRICTLY ONE (1) SINGLE ISOLATED PRODUCT UNIT ONLY. " +
@@ -17132,7 +17146,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=127"></script>
+  <script src="./nexora-cinema-ui.js?v=128"></script>
 
 <script>
 (function(){

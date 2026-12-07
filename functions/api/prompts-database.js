@@ -728,28 +728,26 @@ export function selecionarMoldeDuplaCamada({
 }
 
 // ============================================================================
-// V120 — MATRIZ COMBINATÓRIA DNA PRO3 MAGNÉSIO + ÂNGULOS SEGUROS + VEO 3.1 REF2V
-// Ritmo explosivo (staccato match-cuts, snap-zooms, whip-pans controlados em ângulos seguros),
-// fidelidade multi-peça sem fusão de cabos/letras inventadas e iluminação rim lighting de alto contraste.
+// V121 — REGRA UNIVERSAL ZERO MOVIMENTO MECÂNICO + PROMPT CURTO (4–5 LINHAS) VEO 3.1
+// Produto 100% rígido e fiel à 1 imagem base real; toda energia em CÂMERA e LUZ.
 // ============================================================================
 export const VEO31_NEGATIVE_PROMPT =
-  "no text, no captions, no subtitles, no on-screen typography, no watermarks, " +
-  "no random text, no gibberish engraving, no stamped letters or numbers on product, " +
-  "no blind rear rotation, no standing upright on handle tips, no mutated shape, " +
-  "no merged handles, no extra parts, no extra legs, no static camera, no frozen frame, no black cutout background";
+  "no text, no captions, no subtitles, no watermarks, no random text, no gibberish engraving, " +
+  "no moving parts, no opening or closing mechanism, no mutated shape, no extra parts, no extra legs, " +
+  "no standing upright on handle tips, no static camera, no frozen frame, no black cutout background";
 
 export const VEO31_INTERACTION_MODES = [
   {
-    id: "interacao_ergonomica_leve",
-    label: "Ação Funcional Explosiva (mão ergonômica segura + snap-zooms em ângulos seguros)",
+    id: "camera_snap_orbital",
+    label: "Snap-Zooms Dinâmicos + Órbita Suave + Rim Lighting",
     directive:
-      "staccato match-cuts and rhythmic snap-zooms on safe visible angles while a well-lit 5-finger hand holds ONLY the outer ergonomic handle area WITHOUT merging handles, covering the mechanism, or deforming parts, demonstrating crisp functional adjustment with zero blind rear rotation",
+      "fast-paced commercial camera work with dynamic snap-zooms, smooth orbital glides, and angled close-ups showing real textures and finishes",
   },
   {
-    id: "orbita_angular_bancada",
-    label: "Staccato Match-Cuts + Whip-Pans Controlados sobre Ângulos Seguros",
+    id: "camera_dolly_hero",
+    label: "Dolly-Glide Rápido + Closes Angulados + Hero Contínuo",
     directive:
-      "energetic staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans strictly across safe visible front/three-quarter/side angles matching both reference images (zero blind 180-degree rear rotation, zero artificial curtain wipe or white flash) with dramatic high-contrast rim lighting",
+      "energetic dolly-glide sweeps, crisp angled close-ups across authentic materials, and continuous hero camera tracking with dramatic rim lighting",
   },
 ];
 
@@ -1047,9 +1045,9 @@ export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProdut
     return {
       categoriaFisica: "ferramenta_articulado_precisao",
       direcaoMovimento:
-        "high-retention staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans strictly across safe visible front/side angles (zero blind rear rotation); preserve separate ergonomic handles (never merged), real button, selector disc, acrylic cover, and clean unmarked molded surface with zero invented letters/numbers; grip ONLY the outer handle without covering/crushing small mechanisms; no standing upright on handle tips, no mutated shape, zero extra legs",
+        "rigid solid static object, zero mechanical movement, parts never open, close, bend, fold or articulate; all motion comes strictly from fast-paced commercial camera work and dramatic rim lighting",
       posturaObrigatoria:
-        "resting naturally flat on its broad side on the lit workbench or held ergonomically by a 5-finger hand (no standing upright on handle tips, no blind rear rotation)",
+        "resting naturally flat on its broad side on the bench (never standing upright on handle tips)",
       rigidoEstrito: true,
     };
   }
@@ -1057,29 +1055,29 @@ export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProdut
     return {
       categoriaFisica: "frasco_cosmetico",
       direcaoMovimento:
-        "high-energy staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans across safe visible angles (no blind rear rotation) under dramatic high-contrast rim lighting, preserving exact bottle silhouette, clean unmarked molded surface on bare plastic/metal, and continuous closing hero push-in",
+        "rigid solid static object, zero mechanical movement, parts never open, close, bend, fold or articulate; all energy comes from dynamic snap-zooms, smooth orbital glides, and dramatic rim lighting",
       posturaObrigatoria:
-        "standing naturally on its wide flat base on the bench or held ergonomically by a 5-finger hand (no balancing vertically without support)",
-      rigidoEstrito: false,
+        "standing naturally on its wide flat base on the bench",
+      rigidoEstrito: true,
     };
   }
   if (isSuplementoEmbalagem) {
     return {
       categoriaFisica: "suplemento_embalagem",
       direcaoMovimento:
-        "explosive staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans strictly across safe front/three-quarter angles (no blind rear rotation) under dramatic high-contrast rim lighting, preserving untouched real label and clean unmarked molded cap",
+        "rigid solid static object, zero mechanical movement, parts never open, close, bend, fold or articulate; preserve untouched real packaging with dynamic camera glides and dramatic rim lighting",
       posturaObrigatoria:
-        "resting solidly on its flat base on the lit surface or held naturally by a 5-finger hand (no blind rear rotation)",
-      rigidoEstrito: false,
+        "standing naturally on its flat base on the bench",
+      rigidoEstrito: true,
     };
   }
   return {
     categoriaFisica: "vestuario_acessorio_solido",
     direcaoMovimento:
-      "explosive staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans across safe visible angles matching both references (no blind rear rotation) under dramatic high-contrast rim lighting, keeping separate components intact, clean unmarked molded surface, and outer-handle ergonomic grip without merging or mutating parts",
+      "rigid solid static object, zero mechanical movement, parts never open, close, bend, fold or articulate; all energy comes strictly from dynamic camera work, angled texture close-ups, and dramatic rim lighting",
     posturaObrigatoria:
-      "resting naturally on its widest stable side/base on the lit bench or held ergonomically by a 5-finger hand (no standing upright on handle tips, no blind rear rotation)",
-    rigidoEstrito: false,
+      "resting naturally on its widest stable side on the bench (never standing upright on handle tips)",
+    rigidoEstrito: true,
   };
 }
 
@@ -1186,27 +1184,19 @@ export function montarPromptContinuoVeo31({
   const macroFocus = String(detalhesMacro || "authentic surface texture, real finish, contours, and original build quality").trim();
   const usoFinal = String(usoReal || "").trim();
 
-  // Escala fiel da cadência 0.0s–3.0s / 3.0s–6.5s / 6.5s–10.0s (com fechamento dinâmico 7.5s–10.0s sem freeze)
-  const t1 = dur === 10 ? "3.0" : (dur === 8 ? "2.4" : (dur === 6 ? "1.8" : "1.2"));
-  const t2 = dur === 10 ? "6.5" : (dur === 8 ? "5.2" : (dur === 6 ? "3.9" : "2.6"));
   const tEnd = dur.toFixed(1);
+  const macroShort = macroFocus.slice(0, 80);
+  const anchorShort = prodAnchor.slice(0, 110);
 
-  const blocoAcaoMeio = comb.modoInteracao === "interacao_ergonomica_leve"
-    ? (pf.rigidoEstrito
-        ? `staccato match-cuts and rhythmic snap-zooms on safe angles while a ${mao} holds ONLY the outer handle area WITHOUT merging handles or covering the mechanism, showing functional adjustment over ${macroFocus}`
-        : `staccato match-cuts and rhythmic snap-zooms on safe angles while a ${mao} grips ONLY the outer ergonomic area WITHOUT obstructing key parts, showing functional use${usoFinal ? ` (${usoFinal})` : ""} over ${macroFocus}`)
-    : `staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans strictly across safe visible reference angles over ${macroFocus} (NO blind rear rotation, zero invented letters/numbers)`;
-
-  const prompt = [
-    `High-retention full-bleed vertical commercial shot${publico ? ` for ${publico}` : ""} on ${cenarioFinal} with dramatic high-contrast rim lighting (${luzFinal}) and bokeh. Frame 0 opens at 100% crisp opacity — zero curtain wipe, white flash, dissolve, or black background.`,
-    `STRUCTURAL LOCK: ONE (1) single unit of ${prodAnchor} matching both references (keep separate ergonomic handles clearly separated — NEVER merged, real buttons/discs/covers intact, clean unmarked surface with zero stamped letters or numbers); ${pf.posturaObrigatoria}.`,
-    `HIGH-RETENTION 3-BEAT ACTION (staccato match-cuts, snap-zooms, controlled whip-pans on SAFE VISIBLE ANGLES — NO blind rear rotation; camera: ${comb.movimento}): ` +
-      `0.0s-${t1}s punchy snap-zoom + dolly-glide opening alternating wide-to-medium framing; ` +
-      `${t1}s-${t2}s ${blocoAcaoMeio}; ` +
-      `${t2}s-${tEnd}s complementary safe-angle hero shot (smooth orbit glide or slow push-in, never repeating opening frame) moving continuously until ${tEnd}s — never static or frozen.`,
-    `SAFEGUARDS (${pf.categoriaFisica} • ${comb.modoInteracao}): ${pf.direcaoMovimento}. Silent raw visual layer: zero text, captions, watermarks, or audio.`,
-    correcaoAuditoria ? `AUDIT FIX: ${correcaoAuditoria}.` : "",
-  ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").trim();
+  // Prompt cinematográfico CURTO, DIRETO e LIMPO (5 linhas objetivas ~850-1050 chars: cena, fidelidade/rigidez, câmera, luz, fechamento contínuo)
+  const lines = [
+    `Vertical 9:16 commercial shot on ${cenarioFinal} with creamy bokeh; the single product is ${pf.posturaObrigatoria} with a natural contact shadow (no black cutout background).`,
+    `100% fidelity to ${anchorShort}: rigid solid static object, zero mechanical movement, parts never open, close, bend, fold or articulate; exact shape, colors, finishes, and unmarked surfaces.`,
+    `All energy in camera and light: fast-paced commercial camera work with dynamic snap-zooms, smooth orbital glides, and angled close-ups revealing ${macroShort}.`,
+    `Dramatic rim lighting (${luzFinal}) sculpting real textures, crisp edges, and depth.`,
+    `Continuous live camera motion until the very last frame at ${tEnd}s — never static, never frozen, zero burned text or audio.${correcaoAuditoria ? ` ${String(correcaoAuditoria).slice(0, 120)}` : ""}`,
+  ];
+  const prompt = lines.join("\n").replace(/[ \t]{2,}/g, " ").trim();
 
   return {
     prompt,

@@ -179,10 +179,11 @@ function resolveVeoClipSeconds(body) {
 
 // Cadeia de fallback por motor
 const VIDEO_ENGINE_CHAINS = {
-  // Padrão v120: Google Veo 3.1 Reference-to-Video (2 ângulos 720×1280 opacos, generate_audio:false) → fallback elegante Veo 3.1 Fast I2V → Veo 3.1 Lite → H3 Max
-  "veo-3.1": [CLIP_MODEL_VEO31_REF, CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE, CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX],
-  // Modo Ultra opcional: Google Veo 3.1 Reference-to-Video → Veo 3.1 Ultra I2V → Veo 3.1 Fast I2V → Veo 3.1 Lite
-  "veo-3.1-ultra": [CLIP_MODEL_VEO31_REF, CLIP_MODEL_VEO31_ULTRA, CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE],
+  // Padrão v121: 1 imagem base limpa e real no Google Veo 3.1 Fast I2V (generate_audio:false, aspect_ratio:"9:16") → Veo 3.1 Lite → H3 Max
+  // (2ª imagem via Veo 3.1 Reference-to-Video entra apenas quando fornecida manualmente pelo usuário, com fallback automático para Fast I2V)
+  "veo-3.1": [CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE, CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX],
+  // Modo Ultra opcional: 1 imagem base real no Google Veo 3.1 Ultra I2V (generate_audio:false) → Veo 3.1 Fast → Veo 3.1 Lite
+  "veo-3.1-ultra": [CLIP_MODEL_VEO31_ULTRA, CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE],
   // Motores alternativos preservados:
   "seedance-2.5": [CLIP_MODEL_SEEDANCE25_REF, CLIP_MODEL_SEEDANCE25_FLASH_REF, CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
   "h3-max": [CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
@@ -1386,7 +1387,8 @@ function buildProductIdentityAnchor({ productName = "", visualDescription = "", 
 const CLEAN_FRAME_SHIELD_CLAUSE =
   "Clean raw commercial footage: absolutely no text, no subtitles, no captions, no words, no numbers, no prices, no CTA, no watermarks, no logos or overlays burned into video; clean unmarked molded surface with zero stamped letters or numbers on product; keep separate handles clearly separated and never merged; safe visible angles only with NO blind rear rotation; product MUST rest naturally on the bench or be held ergonomically by a 5-finger hand (no standing upright on handle tips); no spoken voiceover; NO horizontal flip; frame 0 opens at 100% crisp opacity with zero curtain wipe, zero white flash, zero cross-dissolve; dramatic high-contrast rim lighting with continuous live motion until the very last frame.";
 
-function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
+function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600, opts = {}) {
+  const appendShield = opts && opts.appendShield === false ? false : true;
   let body = String(rawPrompt || "");
   // Remove qualquer cláusula repetida antes de sanitizar o corpo criativo
   body = body
@@ -1429,8 +1431,11 @@ function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
     .replace(/\b(?:TikTok\s+Shop|Mercado\s+Livre|Shopee)\b/gi, "social commerce")
     .replace(/\s+([.,;:])/g, "$1")
     .replace(/\s*[,;]\s*[,;]+/g, ", ")
-    .replace(/\s{2,}/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
     .trim();
+  if (!appendShield) {
+    return body.length > maxLen ? cutAtBoundary(body, maxLen) : body;
+  }
   const limitBody = Math.max(200, maxLen - CLEAN_FRAME_SHIELD_CLAUSE.length - 2);
   if (body.length > limitBody) body = cutAtBoundary(body, limitBody);
   return `${body} ${CLEAN_FRAME_SHIELD_CLAUSE}`.replace(/\s{2,}/g, " ").trim();
@@ -1566,14 +1571,13 @@ function buildKlingPayload({ prompt, negativePrompt, imageUrl }) {
 }
 
 
-// Google Veo 3.1 Reference-to-Video (schema oficial fal.ai: fal-ai/veo3.1/reference-to-video)
-// Envia 2 referências limpas 720x1280 opacas (Hero Frontal + 2º Ângulo Lateral) em `image_urls`, aspect_ratio:"9:16", duration:"8s", resolution:"720p", generate_audio:false
+// Google Veo 3.1 Reference-to-Video (opcional: usado APENAS quando o usuário fornece manualmente uma 2ª imagem, com fallback automático para 1 imagem)
 function buildVeoRefPayload({ prompt, negativePrompt, imageUrls, seed, durationSeconds }) {
   const dur = [4, 6, 8].includes(Number(durationSeconds)) ? Number(durationSeconds) : VEO_CLIP_SECONDS;
   const refs = (Array.isArray(imageUrls) ? imageUrls : []).filter((u) => typeof u === "string" && u.trim()).slice(0, 3);
   const negFinal = String(negativePrompt || VEO31_NEGATIVE_PROMPT).trim().slice(0, 600);
   return {
-    prompt: sanitizeVideoPositivePrompt(prompt, 3400),
+    prompt: sanitizeVideoPositivePrompt(prompt, 1400, { appendShield: false }),
     negative_prompt: negFinal,
     image_urls: refs,
     aspect_ratio: "9:16",
@@ -1584,13 +1588,13 @@ function buildVeoRefPayload({ prompt, negativePrompt, imageUrls, seed, durationS
   };
 }
 
-// Google Veo 3.1 Image-to-Video (Fast econômico: fal-ai/veo3.1/fast/image-to-video | Ultra opcional: fal-ai/veo3.1/image-to-video)
-// SEMPRE aspect_ratio:"9:16", generate_audio:false (100% mudo + 50% mais barato + Modo Limpo absoluto) e negative_prompt curto/objetivo em inglês
+// Google Veo 3.1 Image-to-Video (Fluxo padrão: 1 imagem base limpa e real — Fast econômico / Ultra opcional)
+// SEMPRE aspect_ratio:"9:16", generate_audio:false e prompt cinematográfico curto (4–5 linhas limpas) + negative_prompt objetivo
 function buildVeoPayload({ prompt, negativePrompt, imageUrl, seed, durationSeconds }) {
   const dur = [4, 6, 8].includes(Number(durationSeconds)) ? Number(durationSeconds) : VEO_CLIP_SECONDS;
   const negFinal = String(negativePrompt || VEO31_NEGATIVE_PROMPT).trim().slice(0, 600);
   return {
-    prompt: sanitizeVideoPositivePrompt(prompt, 3400),
+    prompt: sanitizeVideoPositivePrompt(prompt, 1400, { appendShield: false }),
     negative_prompt: negFinal,
     image_url: imageUrl,
     aspect_ratio: "9:16",
@@ -1622,7 +1626,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v120_veo31_ref2v_pro3_dna_clean_bypass";
+const PIPELINE_VERSION = "v121_veo31_1img_rigid_short_clean_bypass";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -4921,9 +4925,14 @@ export async function onRequestPost(context) {
       const refVideoUrls = refMotionGuide.videoUrl ? [refMotionGuide.videoUrl] : [];
       const auditCorrectiveEn = cleanInlineText(sanitizeTrademarks(String(body?.correctivePrompt || ""), "en").text, 420);
       const compactRaw = composeCompactVideoPrompt(veoPromptRaw);
+      // 2ª imagem no Veo 3.1 entra APENAS se fornecida manualmente pelo usuário (com fallback automático para 1 imagem base real)
+      const hasManualSecondImage = body?.manualSecondImage === true && refImages.length >= 2;
+      const effectiveChain = (hasManualSecondImage && (videoEngine === "veo-3.1" || videoEngine === "veo-3.1-ultra") && !chain.includes(CLIP_MODEL_VEO31_REF))
+        ? [CLIP_MODEL_VEO31_REF, ...chain]
+        : chain;
       let veoContinuousMeta = null;
       let veoRefUsedFallback = false;
-      for (const model of chain.slice(chainSkip)) {
+      for (const model of effectiveChain.slice(chainSkip)) {
         let payload;
         if (isVeoModel(model)) {
           veoClipSeconds = resolveVeoClipSeconds(body);
@@ -4964,7 +4973,7 @@ export async function onRequestPost(context) {
               continue;
             }
             payload = buildVeoRefPayload({
-              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 3400),
+              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 1400),
               negativePrompt: veoContinuousMeta.negativePrompt,
               imageUrls: veoRefs,
               seed,
@@ -4972,7 +4981,7 @@ export async function onRequestPost(context) {
             });
           } else {
             payload = buildVeoPayload({
-              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 3400),
+              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 1400),
               negativePrompt: veoContinuousMeta.negativePrompt,
               imageUrl: stitch.imageUrl,
               seed,
@@ -5080,12 +5089,12 @@ export async function onRequestPost(context) {
         pipelineAudit: {
           endpoint: usedEndpoint,
           fallbackChain: chain,
-          pngAnchorMode: isVeoRefModel(usedEndpoint) ? "veo31_reference_to_video_2angles_720x1280" : (isVeoModel(usedEndpoint) ? (veoRefUsedFallback ? "veo31_fast_i2v_safe_fallback" : "veo31_continuous_opaque_single_unit") : (isSeedanceModel(usedEndpoint) ? "flux3_3keyframes_reference_to_video" : "single_angle_per_shot")),
+          pngAnchorMode: isVeoRefModel(usedEndpoint) ? "veo31_manual_2refs_720x1280" : (isVeoModel(usedEndpoint) ? (veoRefUsedFallback ? "veo31_fast_1img_fallback" : "veo31_single_real_image_rigid") : (isSeedanceModel(usedEndpoint) ? "flux3_3keyframes_reference_to_video" : "single_angle_per_shot")),
           shotAngleRole,
           durationParam: `${veoClipSeconds}s`,
           imageParam: (isSeedanceModel(usedEndpoint) || isVeoRefModel(usedEndpoint)) ? "image_urls" : (usedEndpoint === CLIP_MODEL_H3_MAX_REF ? "reference_image_urls" : (usedEndpoint === CLIP_MODEL_KLING26_PRO ? "start_image_url" : "image_url")),
           aspectRatioParam: "9:16",
-          referenceImagesSent: isSeedanceModel(usedEndpoint) ? Math.min(4, Math.max(1, refImages.length)) : (isVeoRefModel(usedEndpoint) ? Math.min(3, Math.max(2, refImages.length)) : Math.min(2, refImages.length)),
+          referenceImagesSent: isSeedanceModel(usedEndpoint) ? Math.min(4, Math.max(1, refImages.length)) : (isVeoRefModel(usedEndpoint) ? Math.min(3, Math.max(2, refImages.length)) : 1),
           veoRefFallbackTriggered: veoRefUsedFallback,
           referenceVideoSent: refVideoUrls.length,
           generateAudioParam: false,

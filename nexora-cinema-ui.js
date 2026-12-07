@@ -12,7 +12,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v127_veo31_ref2v_pro3_dna_clean_bypass"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v128_veo31_1img_rigid_short_clean_bypass"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
