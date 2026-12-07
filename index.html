@@ -12906,7 +12906,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let lastSceneTime = 0;
       let lastClipTime = 0;
 
-      document.getElementById("productImg")?.addEventListener("change", () => { sceneCutCounter = 0; clipCutCounter = 0; });
+      document.getElementById("productImg")?.addEventListener("change", () => { sceneCutCounter = 0; clipCutCounter = 0; document.querySelectorAll("#stage .err-msg").forEach((n) => n.remove()); });
       document.getElementById("btnGen3Angles")?.addEventListener("click", () => { sceneCutCounter = 0; clipCutCounter = 0; });
 
       function getOrdered3Angles(cutNum) {

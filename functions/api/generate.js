@@ -1040,7 +1040,7 @@ function isFalBalanceExhausted(input) {
 
 function formatFalError(json, fallback = "Falha na geração fal.ai.") {
   if (!json || typeof json !== "object") {
-    return isFalBalanceExhausted(fallback) ? `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` : fallback;
+    return fallback;
   }
   let raw = "";
   if (typeof json.error === "string" && json.error.trim()) raw = json.error.trim();
@@ -1054,8 +1054,7 @@ function formatFalError(json, fallback = "Falha na geração fal.ai.") {
       })
       .join(" | ");
   }
-  const msg = raw || fallback;
-  return isFalBalanceExhausted(msg) ? `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` : msg;
+  return raw || fallback;
 }
 
 // ============================================================================
@@ -2093,7 +2092,7 @@ async function generateNarrationScript(body, falKey) {
     });
     const raw = r.ok ? extractTextOutput(r.data) : "";
     if (!r.ok && isFalBalanceExhausted(r.data)) {
-      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` };
+      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: `Falha fal.ai (${r?.status || 0}): ${r?.data?.detail || r?.data?.error || "verifique FAL_KEY/endpoint"}` };
     }
     if (!raw) {
       lastErr = formatFalError(r.data, `HTTP ${r.status}`);
@@ -2201,7 +2200,7 @@ async function generateSeoPack(body, falKey) {
     }, 40000);
     const raw = r.ok ? extractTextOutput(r.data) : "";
     if (!r.ok && isFalBalanceExhausted(r.data)) {
-      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` };
+      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: `Falha fal.ai (${r?.status || 0}): ${r?.data?.detail || r?.data?.error || "verifique FAL_KEY/endpoint"}` };
     }
     const m = String(raw || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
     if (!m) {
@@ -3163,7 +3162,7 @@ async function analyzeProductScreenshots(body, falKey) {
     );
     const raw = r.ok ? extractTextOutput(r.data) : "";
     if (!r.ok && isFalBalanceExhausted(r.data)) {
-      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` };
+      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: `Falha fal.ai (${r?.status || 0}): ${r?.data?.detail || r?.data?.error || "verifique FAL_KEY/endpoint"}` };
     }
     if (!raw) {
       lastErr = formatFalError(r.data, `HTTP ${r.status}`);
