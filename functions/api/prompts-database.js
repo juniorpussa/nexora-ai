@@ -5,7 +5,7 @@
 // ============================================================================
 
 export const NEGATIVE_PROMPT_PADRAO =
-  "text, numbers, letters, graphic overlays, geometric rings, white arcs, circles drawn on screen, 9:16 watermark, turntable spinning, robotic rotation, floating product, ghost physics, tipping over, falling product, sliding on its own, unprovoked shaking, product balanced on a narrow tip, standing upright on thin handle tips, acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, holes in the surface, slots or cavities cut into the table or countertop, sockets, cutouts, recessed holder, product inserted or fitted into the surface, product clipped or mounted into anything, invented base, invented mount, invented socket, invented fitting, invented parts, invented parts, extra buttons, fake dials, fake scales, conflicting dual angles, mirror effect, kaleidoscope, mirrored edges, split-screen, multi-panel collage, picture-in-picture, blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, product swap, generic substitute, shape distortion, embossed text, micro-lettering, engraved gibberish, spoken voiceover, narration, text overlays, subtitles, captions, visible prices, discounts, call-to-action text on screen, clica na sacolinha, watermarks, brand logos, competitor brands, extra fingers, glowing outline, white contour, glowing hexagon, light rectangle, neon circle frame, bending, stretching, shape warping, sparkles, star particles, light rays, lens flare";
+  "text, numbers, letters, graphic overlays, geometric rings, white arcs, circles drawn on screen, 9:16 watermark, turntable spinning, robotic rotation, floating product, ghost physics, tipping over, falling product, sliding on its own, unprovoked shaking, product balanced on a narrow tip, standing upright on thin handle tips, acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, holes in the surface, slots or cavities cut into the table or countertop, sockets, cutouts, recessed holder, product inserted or fitted into the surface, product clipped or mounted into anything, invented base, invented mount, invented socket, invented fitting, invented parts, invented parts, extra buttons, fake dials, fake scales, conflicting dual angles, mirror effect, kaleidoscope, mirrored edges, split-screen, multi-panel collage, picture-in-picture, blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, product swap, generic substitute, shape distortion, embossed text, micro-lettering, engraved gibberish, spoken voiceover, narration, text overlays, subtitles, captions, visible prices, discounts, call-to-action text on screen, watermarks, brand logos, competitor brands, extra fingers, glowing outline, white contour, glowing hexagon, light rectangle, neon circle frame, bending, stretching, shape warping, sparkles, star particles, light rays, lens flare";
 
 // Cenários reais por nicho. `apoio` = superfícies autênticas; `mao` = mão natural; `detalhes` = close-ups estruturais seguros.
 export const CENARIOS_NICHO = {
@@ -285,12 +285,12 @@ export const GANCHOS_PTBR = [
   "provocação leve sobre o que todo mundo usa", "mini história de duas frases", "contraste entre trabalhoso e prático",
 ];
 export const CTAS_PTBR = [
-  "garanta o seu direto na sacolinha aqui embaixo",
-  "garanta o seu e tenha acabamento profissional em casa",
   "garanta o seu agora e transforme sua rotina",
-  "toque na sacolinha aqui embaixo e garanta o seu hoje",
+  "garanta o seu e tenha acabamento profissional em casa",
   "garanta o seu hoje e sinta a diferença no dia a dia",
   "garanta o seu e tenha praticidade de verdade em casa",
+  "leve o seu para casa e eleve a sua rotina",
+  "garanta o seu e sinta a diferença desde o primeiro uso",
 ];
 
 // PRNG determinístico por semente (mesma semente = mesmo cenário/luz travados nas tomadas do mesmo vídeo)

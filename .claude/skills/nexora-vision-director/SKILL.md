@@ -19,7 +19,7 @@ audience, identity (cada peça, cor, textura, proporção, sem marca), hand, sur
 6. `natural hand anatomy with five natural fingers per hand, sharp product consistency across every cut, no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos.`
 
 ## Roteiro PT-BR (psicologia)
-Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prova de ergonomia/praticidade real → Fecho final direto de TikTok Shop com SACOLINHA ou benefício (ex.: "Garanta o seu direto na sacolinha aqui embaixo!" ou "Garanta o seu e tenha acabamento profissional em casa!"); PROIBIDO "link abaixo", "link na bio", "carrinho laranja", "sacolinha laranja" e falsa escassez; não repetir na CTA expressões da abertura (ex.: "em segundos").: "em segundos"). Mínimo de 1 plano de uso prático real (10s) e 2 (15s+) com mão humana usando o produto. ZERO preço. Tamanho: 10s≈205 chars, 15s≈308, 20s≈410, 30s≈615.
+Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prova de ergonomia/praticidade real → Fecho final direto de benefício (ex.: "Garanta o seu agora e transforme sua rotina!" ou "Garanta o seu e tenha acabamento profissional em casa!"); PROIBIDO citar "sacolinha", "carrinho", "link abaixo", "link na bio" e falsa escassez (sanitização pós-geração remove qualquer sentença com esses termos e entra fechamento de benefício); não repetir na CTA expressões da abertura (ex.: "em segundos").: "em segundos"). Mínimo de 1 plano de uso prático real (10s) e 2 (15s+) com mão humana usando o produto. ZERO preço. Tamanho: 10s≈205 chars, 15s≈308, 20s≈410, 30s≈615.
 
 ## Universo travado, micro-ambiente variável por corte
 - **Travado (identidade):** o produto da Hero PNG — forma, cor, peças, proporções — é idêntico em todos os cortes (bloco PRODUCT LOCK). Zero troca de produto, zero fundo cinza liso, gravidade natural (deitado/base larga em repouso, ou empunhado em uso).
@@ -31,7 +31,7 @@ Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prov
 - **HC2 Modo limpo:** prompt de vídeo sem legenda/gibberish/marca d'água/preço/voz; "9:16" só como parâmetro `aspect_ratio`, nunca no texto. Toggle de legenda desligado = mp4 sem legenda queimada.
 - **HC3 Zero efeito IA:** sem anéis neon, raios, partículas, flares, contorno branco, hexágono/retângulo/círculo luminoso nem motion blur destrutivo; luz natural de estúdio/bancada apenas.
 - **HC4 Movimento contínuo:** cortes de 1,4–2,0s cobrindo 100% do áudio, sem frame congelado.
-- **HC5 Demonstração + fecho:** ≥1 plano (10s) / ≥2 (15s+) com mão de 5 dedos usando o produto; fecho com sacolinha/benefício (nunca "link abaixo") sem repetir expressão da abertura.
+- **HC5 Demonstração + fecho:** ≥1 plano (10s) / ≥2 (15s+) com mão de 5 dedos usando o produto; fecho de benefício (nunca "sacolinha", "carrinho" ou "link abaixo") sem repetir expressão da abertura.
 - **Camadas:** 1 sujeito/geometria · 2 ação/demonstração · 3 câmera · 4 cenário/luz · 5 ritmo/continuidade · 6 Clean Mode Lock · 7 negativo blindado (≤900 chars).
 
 ## Diretriz de fidelidade e modo limpo (prompt final)
@@ -51,3 +51,11 @@ Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prov
 - Para QUALQUER produto de QUALQUER nicho (inclusive os não citados): identificar o item na foto, escolher cenário/superfície/luz coerentes com o uso real, definir a ação de demonstração pela função real do produto e destacar os detalhes físicos que ele realmente tem (partes, encaixes, materiais), seguindo a mesma estrutura de 4 fases.
 - A adaptação NUNCA quebra as travas: fidelidade ao PNG (1 unidade, mesmas peças/cores/geometria), modo limpo 9:16 (sem texto/legenda/preço/marca d'água/voz embutida/anéis/contornos) e movimento contínuo até o último frame.
 - No servidor, `SUPER_NICHE_DIRECTION` é só ponto de partida e o prompt diz "quality reference only; adapt scene, action and details to this exact product".
+
+## Travas de fidelidade estrutural, fundo e gravidade (auditoria crítica)
+- **Contagem exata de componentes:** a Visão (veo_director `identity`) deve informar a CONTAGEM EXATA de cada componente (ex.: exatamente 2 alças, 3 botões). O prompt do motor de vídeo traz "100% faithful to input product geometry, exact component count, no extra handles, no third leg, no duplicated parts, no mutated structure, rigid solid object, no morphing" e o negativo bloqueia extra handles / third leg / duplicated parts / mutated structure.
+- **Prints do anúncio = só texto** (ficha técnica e roteiro). Nunca entram como imagem de referência (Hero PNG, ângulo 2 ou vídeo).
+- **Nunca PNG transparente no motor de vídeo:** alpha vira fundo preto. O cliente achata (`NX_FLATTEN_OPAQUE`) Hero/keyframe/ângulo 2 sobre fundo sólido branco de estúdio antes de enviar.
+- **Hero PNG:** timeout de 25s com fallback para a foto original; "Gerar Vídeo" fica bloqueado até a imagem de referência terminar.
+- **Gravidade real:** produto apoiado sólido na bancada ou firme na mão, sem equilibrar em ponta fina, sem flutuar, ambiente consistente em todos os cortes.
+- **SEO:** parser tolerante de JSON (`parseLooseJson`: remove cercas markdown, vírgulas finais, aspas tipográficas e fecha JSON truncado) + retry automático no cliente.

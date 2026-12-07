@@ -1779,7 +1779,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                   <div style="margin-bottom:9px;">
                     <label for="selAdPlatformInline" style="color:#86efac;">📢 Onde você vai anunciar? (Amarra a chamada CTA da narração automaticamente)</label>
                     <select id="selAdPlatformInline" style="border-color:rgba(34,197,94,0.55);font-weight:700;">
-                      <option value="tiktok" selected>🛒 TikTok Shop — fecho natural de benefício (sem "sacolinha"/"carrinho")</option>
+                      <option value="tiktok" selected>🛒 TikTok Shop — fecho natural de benefício</option>
                       <option value="whatsapp">💬 WhatsApp — CTA: "Chama no WhatsApp agora e garanta o seu!"</option>
                       <option value="instagram">📲 Instagram (Reels / Stories) — CTA: "Toque em Saiba Mais agora e garanta o seu!"</option>
                       <option value="facebook">📘 Facebook Ads (Feed / Reels) — CTA: "Clique em Saiba Mais aqui embaixo e garanta o seu!"</option>
@@ -2047,7 +2047,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                   <path d="M18.5 15.5L28.5 22L18.5 28.5V15.5Z" fill="#22C55E" />
                 </svg>
                 <span style="font-size:10px;font-weight:800;color:#cbd5e1;letter-spacing:0.04em;">PREVIEW 9:16</span>
-                <div class="phone-safe-bar">ZONA CARRINHO LIVRE</div>
+                <div class="phone-safe-bar">ZONA SEGURA</div>
               </div>
               <ul class="feature-bullets">
                 <li><span>🎬</span><span><strong>105 Universos Cinema + 105 Imagens</strong> universais p/ qualquer produto físico.</span></li>
@@ -2993,12 +2993,12 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         (m) => `Perfeito para usar todo dia ou presentear: ${m.pron} ${m.isPlural ? "entregam" : "entrega"} presença sem esforço.`
       ],
       ctasDynamic: [
-        (m) => `Garanta o seu direto na sacolinha aqui embaixo!`,
-        (m) => `Garanta o seu e tenha acabamento profissional em casa!`,
         (m) => `Garanta o seu agora e transforme sua rotina!`,
-        (m) => `Toque na sacolinha aqui embaixo e garanta o seu hoje!`,
+        (m) => `Garanta o seu e tenha acabamento profissional em casa!`,
         (m) => `Garanta o seu hoje e sinta a diferença no dia a dia!`,
-        (m) => `Garanta o seu e tenha praticidade de verdade em casa!`
+        (m) => `Garanta o seu e tenha praticidade de verdade em casa!`,
+        (m) => `Leve o seu para casa e eleve a sua rotina!`,
+        (m) => `Garanta o seu e sinta a diferença desde o primeiro uso!`
       ]
     };
 
@@ -3215,12 +3215,12 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       const poss = (meta && meta.poss) ? meta.poss : "o seu";
       const pools = {
         tiktok: [
-          `Garanta o seu direto na sacolinha aqui embaixo!`,
-          `Garanta o seu e tenha acabamento profissional em casa!`,
           `Garanta o seu agora e transforme sua rotina!`,
-          `Toque na sacolinha aqui embaixo e garanta o seu hoje!`,
+          `Garanta o seu e tenha acabamento profissional em casa!`,
           `Garanta o seu hoje e sinta a diferença no dia a dia!`,
-          `Garanta o seu e tenha praticidade de verdade em casa!`
+          `Garanta o seu e tenha praticidade de verdade em casa!`,
+          `Leve o seu para casa e eleve a sua rotina!`,
+          `Garanta o seu e sinta a diferença desde o primeiro uso!`
         ],
         whatsapp: [
           `Chama no WhatsApp agora e peça ${poss}!`,
@@ -6806,6 +6806,35 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
     }
 
+    // Garante imagem RGB OPACA (alpha achatado sobre fundo branco de estúdio) antes de enviar ao motor de vídeo: transparência vira fundo preto (#000)
+    window.NX_FLATTEN_OPAQUE = async function (src) {
+      try {
+        if (!src || typeof src !== "string") return src;
+        const img = await new Promise((res, rej) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = rej; im.src = src; });
+        const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+        if (!W || !H) return src;
+        const probe = document.createElement("canvas");
+        probe.width = 90; probe.height = Math.max(1, Math.round(90 * H / W));
+        const pc = probe.getContext("2d", { willReadFrequently: true });
+        pc.clearRect(0, 0, probe.width, probe.height);
+        pc.drawImage(img, 0, 0, probe.width, probe.height);
+        const d = pc.getImageData(0, 0, probe.width, probe.height).data;
+        let hasAlpha = false;
+        for (let i = 3; i < d.length; i += 4) { if (d[i] < 250) { hasAlpha = true; break; } }
+        if (!hasAlpha) return src;
+        const s = Math.min(1, 1280 / Math.max(W, H));
+        const c = document.createElement("canvas");
+        c.width = Math.round(W * s); c.height = Math.round(H * s);
+        const cx = c.getContext("2d");
+        cx.fillStyle = "#ffffff";
+        cx.fillRect(0, 0, c.width, c.height);
+        cx.drawImage(img, 0, 0, c.width, c.height);
+        return c.toDataURL("image/jpeg", 0.93);
+      } catch (e) {
+        return src;
+      }
+    };
+
     function setAllButtonsDisabled(disabled) {
       btnOnlyImg.disabled = disabled;
       btnBuild.disabled = disabled;
@@ -7436,6 +7465,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     btnBuild.addEventListener("click", async () => {
+      if (window.__nxHeroGenPromise) { stage.innerHTML = `<div class="err-msg">⏳ Aguarde o Hero PNG (imagem de referência) terminar antes de gerar o vídeo.</div>`; return; }
       if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
 
       const targetSec = Number(minDuration.value) || 10;
@@ -7937,6 +7967,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 try {
                   pipeStates[i].status = att === 1 ? "3D GPU: enviando..." : `3D GPU: retry ${att}/3...`;
                   renderPipelineUI();
+                  // RGB opaco (sem alpha) para o motor de vídeo: Hero/keyframe/ângulo 2 achatados sobre fundo sólido
+                  const kfSend = await window.NX_FLATTEN_OPAQUE(kfUrl);
+                  let refsSend;
+                  if (chosenEngine === "h3_max") {
+                    const ang = Array.isArray(window.nexora3Angles) ? window.nexora3Angles : [];
+                    const pickRef = (e) => e ? (e.studioUrl || e.dataUrl || e.url || "") : "";
+                    const rawRefs = [pickRef(ang[0]), pickRef(ang[1])].filter(Boolean);
+                    const flat = [];
+                    for (const r of rawRefs) flat.push(await window.NX_FLATTEN_OPAQUE(r));
+                    refsSend = flat.length ? flat : undefined;
+                  }
                   const qVid = await callApi({
                     task: "submit_clip",
                     cutIndex: i,
@@ -7945,13 +7986,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneRole: act.role || "",
                     engine: chosenEngine,
                     videoEngine: chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? (isVeoNative ? "veo-3.1-native" : "veo-3.1") : undefined)),
-                    referenceImages: (() => {
-                      if (chosenEngine !== "h3_max") return undefined;
-                      const ang = Array.isArray(window.nexora3Angles) ? window.nexora3Angles : [];
-                      const pickRef = (e) => e ? ((/^https?:/.test(e.url || "") ? e.url : "") || e.dataUrl || e.url || "") : "";
-                      const refs = [pickRef(ang[0]), pickRef(ang[1])].filter(Boolean);
-                      return refs.length ? refs : undefined;
-                    })(),
+                    referenceImages: refsSend,
                     veoDirector: isVeo ? (veoDirectorFields || undefined) : undefined,
                     productName: (inlineProductName?.value || "").trim(),
                     visualDescription: (document.getElementById("productDetailHint")?.value || "").trim(),
@@ -7960,7 +7995,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     veoRegen: isVeo ? veoRegen : undefined,
                     veoFixPillars: isVeo && veoFix.length ? veoFix : undefined,
                     ...(isVeo && veoRegen > 0 ? { auditRetry: true, auditAttempt: veoRegen, seed: Math.floor(Math.random() * 2147483000) } : {}),
-                    imageUrl: kfUrl,
+                    imageUrl: kfSend,
                     sceneIndex: act.sceneIndex,
                     sceneIndices: act.sceneIndices,
                     sceneKitKeys: act.kitKeys,
@@ -9061,6 +9096,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         window.__nxLockedEnv = "";
         window.nexora3Angles = []; window.nexora6Angles = [];
         let nxKitReleased = false;
+        // Timeout do Hero PNG (máx. 25s): estourou => aborta a chamada e cai na foto original (nunca fica em loop infinito)
+        let nxHeroReady = false, nxHeroTimedOut = false;
+        const nxHeroWatchdog = setTimeout(() => { if (!nxHeroReady) { nxHeroTimedOut = true; try { myKitCtrl.abort(); } catch {} } }, 25000);
         setAllButtonsDisabled(true);
         if (btnGen3Angles) {
           btnGen3Angles.disabled = true;
@@ -9141,7 +9179,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             primaryCompact = dataUrl1;
           }
           const rawExtraRefs = [
-            ...((window.NexoraPrints && Array.isArray(window.NexoraPrints.items)) ? window.NexoraPrints.items.map((x) => x && x.dataUrl) : []),
+            // prints do anúncio = somente texto (ficha técnica/roteiro); nunca imagem de referência visual
             ...(Array.isArray(window.NX_LISTING_REF_IMAGES) ? window.NX_LISTING_REF_IMAGES : [])
           ].filter((u) => typeof u === "string" && u.length > 100 && u !== primaryCompact && u !== dataUrl1);
           const compactExtras = [];
@@ -9331,6 +9369,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           window.__nxHeroPngRemoteUrl = angle1Url || "";
           window.__nxSideAnglePngDataUrl = "";
           window.__nxSideAngleRemoteUrl = "";
+          nxHeroReady = true; clearTimeout(nxHeroWatchdog);
           setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (720x1280 PNG)" />`, true);
           if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
             window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, "", true);
@@ -9449,7 +9488,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             });
             return null;
           }
-          if (err && (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403)) {
+          if (err && !nxHeroTimedOut && (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403)) {
             setCapMsg(`Erro ao gerar Hero PNG: ${err.message}`, "#fca5a5");
             stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Cancelado." : err.message}</div>`;
             return null;
@@ -9473,13 +9512,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
               window.NX_UPDATE_DUAL_ANGLE_PREVIEW(sourceCandidate, "", false);
             }
-            setCapMsg("✅ Foto/PNG original mantida como referência principal — pode gerar o vídeo normalmente!", "#6ee7b7");
+            setCapMsg(nxHeroTimedOut ? "⏱️ Hero PNG passou de 25s — mantida a foto original como referência. Pode gerar o vídeo ou tentar o Hero PNG de novo." : "✅ Foto/PNG original mantida como referência principal — pode gerar o vídeo normalmente!", "#6ee7b7");
             return safeEntry;
           }
-          setCapMsg(`Erro ao gerar Hero PNG: ${err.message}`, "#fca5a5");
-          stage.innerHTML = `<div class="err-msg">${err.message}</div>`;
+          const nxHeroErrTxt = nxHeroTimedOut ? "Tempo esgotado (25s) ao gerar o Hero PNG — clique em ✨ Gerar Imagem Hero PNG para tentar de novo." : err.message;
+          setCapMsg(`Erro ao gerar Hero PNG: ${nxHeroErrTxt}`, "#fca5a5");
+          stage.innerHTML = `<div class="err-msg">${nxHeroErrTxt}</div>`;
           return null;
         } finally {
+          clearTimeout(nxHeroWatchdog);
           window.__nxKitRun = null;
           if (activeRunController === myKitCtrl) activeRunController = null;
           if (!nxKitReleased || !activeRunController) setAllButtonsDisabled(false);
@@ -12764,7 +12805,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             '  <div>' +
             '    <label for="selAdPlatform" style="color:#a7f3d0;font-size:10.5px;">📢 Plataforma do Anúncio (Adapta Roteiro)</label>' +
             '    <select id="selAdPlatform">' +
-            '      <option value="tiktok" selected>🛒 TikTok Shop (Anúncio p/ Carrinho Nativo)</option>' +
+            '      <option value="tiktok" selected>🛒 TikTok Shop (Anúncio de Produto)</option>' +
             '      <option value="instagram">📲 Instagram (Reels / Stories — Saiba Mais)</option>' +
             '      <option value="facebook">📘 Facebook Ads (Feed / Reels — Saiba Mais)</option>' +
             '      <option value="whatsapp">💬 WhatsApp / Venda Direta</option>' +
@@ -14729,10 +14770,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
   function shieldTikTokCta(text) {
     let t = String(text || "")
-      .replace(/\b(?:toque|clique|clica|toca)\s+(?:no|em)\s+link\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "toque na sacolinha aqui embaixo")
-      .replace(/\blink\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "sacolinha aqui embaixo")
-      .replace(/\bcarrinho\s+laranja\b/gi, "carrinho")
-      .replace(/\bsacolinha\s+laranja\b/gi, "sacolinha")
+      .replace(/\b(?:toque|clique|clica|toca)\s+(?:no|em)\s+link\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "garanta o seu agora")
+      .replace(/\blink\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "")
       .replace(/\b(?:bot[ãa]o|selo)\s+laranja\b/gi, "botão")
       .replace(/\b(?:shopee|mercado\s*livre|aliexpress|shein|temu|magalu|amazon|kwai|capcut)\b/gi, "")
       .replace(/\s*,?\s*(?:enquanto|at[ée])\s+(?:ainda\s+)?(?:tem|tiver|houver|h[áa]|durar)\s+(?:o\s+)?estoque\b/gi, "")
@@ -14759,15 +14798,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           : { min: 580, target: 605, max: 630 };
     const isTikTok = !plat || String(plat).toLowerCase().includes("tiktok");
     const poss = (meta && meta.poss) ? meta.poss : "o seu";
-    // CTA FORTE e direta no fim (sem sacolinha/carrinho laranja, sem escassez/preço). A ÚLTIMA frase é a CTA e não repete expressões da abertura.
+    // CTA FORTE e direta no fim (benefício; sem escassez/preço). A ÚLTIMA frase é a CTA e não repete expressões da abertura.
     const nxClosings = [
-      "Garanta o seu direto na sacolinha aqui embaixo!",
-      "Garanta o seu e tenha acabamento profissional em casa!",
       "Garanta o seu agora e transforme sua rotina!",
-      "Toque na sacolinha aqui embaixo e garanta o seu hoje!",
+      "Garanta o seu e tenha acabamento profissional em casa!",
       "Garanta o seu hoje e sinta a diferença no dia a dia!",
       "Garanta o seu e tenha praticidade de verdade em casa!",
-        ];
+      "Leve o seu para casa e eleve a sua rotina!",
+      "Garanta o seu e sinta a diferença desde o primeiro uso!",
+    ];
     const nxBigrams = (x) => {
       const w = String(x || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((y) => y.length > 1);
       const st = new Set();
@@ -14777,16 +14816,24 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const nxStopBg = /^(de |da |do |em |o |a |e |no |na |para |com |um |uma |seu |sua )|( de| da| do| em| o| a| e| no| na| para| com)$/;
     const nxShares = (c, rest) => { const rb = nxBigrams(rest); for (const g of nxBigrams(c)) if (rb.has(g) && !nxStopBg.test(g)) return true; return false; };
     const nxGoodCta = /(\btoque\b|\bclique\b|\bclica\b|\btoca\b|\bgaranta\b|\bgarante\b|\bleve\b|\bpegue\b)/i;
-    const nxBadCta = /(sacolinha\s+laranja|carrinho\s+laranja|\blink\b|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$)/i;
+    const nxBadCta = /(sacolinha|carrinho(?!\s+de\s)|\blink\b|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$)/i;
     const ctaStart = (String(rawText || "").length + d) % nxClosings.length;
     let t = shieldTikTokCta(rawText);
+    // PÓS-GERAÇÃO: qualquer sentença que ainda cite sacolinha/carrinho/link abaixo é removida (entra fechamento natural de benefício)
+    let nxCartTail = false;
+    {
+      const nxCartRx = /\b(?:sacolinha|carrinho(?!\s+de\s)|link\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o))/i;
+      const nxSents = t.split(/(?<=[.!?])\s+/);
+      if (nxSents.some((x) => nxCartRx.test(x))) nxCartTail = nxCartRx.test(nxSents[nxSents.length - 1]);
+      if (nxSents.some((x) => nxCartRx.test(x))) t = nxSents.filter((x) => !nxCartRx.test(x)).join(" ").trim();
+    }
     if (isTikTok) {
       const lastM = t.match(/([^.!?]+[.!?])\s*$/);
       const lastSent = lastM ? lastM[1] : "";
       const restT = lastM ? t.slice(0, lastM.index) : t;
       const lastGood = lastM && nxGoodCta.test(lastSent) && !nxBadCta.test(lastSent) && !nxShares(lastSent, restT);
       if (!lastGood) {
-        if (lastM) t = t.slice(0, lastM.index).trim();
+        if (lastM && !nxCartTail) t = t.slice(0, lastM.index).trim();
         if (t && !/[.!?]$/.test(t)) t += ".";
         let pick = nxClosings[ctaStart];
         for (let k = 0; k < nxClosings.length; k++) {
@@ -14882,7 +14929,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const plat = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
     const ctasRaw = typeof getUrgencyPlatformCtaVariants === "function"
       ? getUrgencyPlatformCtaVariants(plat, meta)
-      : [`Garanta o seu direto na sacolinha aqui embaixo!`];
+      : [`Garanta o seu agora e transforme sua rotina!`];
     const ctas = ctasRaw.map(shieldTikTokCta);
     const d = Number(sec) || 10;
     const target = d <= 12 ? 205 : d <= 17 ? 305 : d <= 24 ? 410 : 605;
@@ -16500,7 +16547,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     seoStatusMsg("Gerando SEO otimizado para TikTok Shop, Instagram Reels, YouTube Shorts e Facebook...", "#fde047");
     try {
       const specs = window.NX_PRODUCT_SPECS || {};
-      const data = await postAnalyze({
+      const seoPayload = {
         task: "generate_seo",
         action: "generate_seo",
         productName: name,
@@ -16509,7 +16556,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         specsSummary: specs.specsSummary || "",
         restrictions: Array.isArray(specs.restrictions) ? specs.restrictions : [],
         variationNonce: String(Date.now())
-      });
+      };
+      let data;
+      try {
+        data = await postAnalyze(seoPayload);
+      } catch (e1) {
+        if (/json|resposta sem/i.test(String((e1 && e1.message) || ""))) {
+          seoStatusMsg("Ajustando a resposta do SEO, tentando novamente...", "#fde047");
+          data = await postAnalyze({ ...seoPayload, variationNonce: String(Date.now() + 7) });
+        } else {
+          throw e1;
+        }
+      }
+      try { if (seoBody) seoBody.querySelectorAll(".err-msg").forEach((n) => n.remove()); } catch {}
       renderSeo(data.seo || {});
       seoStatusMsg("SEO pronto — edite se quiser e copie.", "#86efac");
     } catch (err) {
@@ -16902,7 +16961,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
       ? 'Chama no WhatsApp agora e garanta o seu!'
       : platform === 'instagram' || platform === 'facebook'
         ? 'Toque em Saiba Mais aqui embaixo e garanta o seu!'
-        : 'Garanta o seu direto na sacolinha aqui embaixo!';
+        : 'Garanta o seu agora e transforme sua rotina!';
 
     if (dur <= 10) {
       return 'Olha o nível real desse ' + clean + '! Acabamento impecável, prático no dia a dia e resultado profissional em segundos. ' + cta;
