@@ -1525,7 +1525,8 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     Array.isArray(d && d.details) ? d.details.filter(Boolean).slice(0, 4).join(", ") : "",
     perfilDinamico.materiaisTexto,
   ].filter(Boolean).join("; ");
-  const sceneSet = [
+  // Universo-base do vídeo (âncora de nicho/paleta). O micro-ambiente de CADA corte varia dentro dele (ver sceneSet abaixo).
+  const sceneBase = [
     cleanInlineText(d && d.lockedEnvironment, 200),
     cleanInlineText(d && d.surface, 180),
     cleanInlineText(d && d.cenario, 160),
@@ -1538,7 +1539,20 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const nicheHand = cleanInlineText(d && d.hand, 90) || perfilDinamico.mao;
   const defaultRoleCycle = ["frontal_hero", "lateral_detail", "macro_closeup", "ergonomic_demo", "elevated_reveal", "low_angle_orbit"];
   const shotAngleRole = String((d && d.shotAngleRole) || defaultRoleCycle[idxSafe % defaultRoleCycle.length]);
-  const angleLock = shotAngleRole === "lateral_detail"
+  // MICRO-AMBIENTE POR CORTE (como nas referências): enquadramento E ambiente 3D mudam a cada tomada, sempre dentro do mesmo nicho/universo.
+  // A identidade do produto fica travada no bloco PRODUCT LOCK (Hero PNG); só o entorno varia.
+  const microVariants = Array.isArray(nicheCfg.cenarios) && nicheCfg.cenarios.length ? nicheCfg.cenarios : [sceneBase];
+  const microPick = microVariants[(idxSafe + seedBump) % microVariants.length];
+  const microByRole = {
+    frontal_hero: `wide establishing view of a well-lit hero workbench in ${microPick}`,
+    lateral_detail: `glossy commercial surface giving a clean natural reflection of the product, with ${microPick} softly blurred behind`,
+    macro_closeup: `tight studio-lit macro set with creamy bokeh depth of field, ${microPick} dissolving in the background`,
+    ergonomic_demo: `real everyday-use setting: ${microPick}`,
+    elevated_reveal: `elevated overhead view over ${microPick}`,
+    low_angle_orbit: `low-angle commercial reflection on a polished surface with ${microPick} glowing softly behind`,
+  };
+  const sceneSet = `${microByRole[shotAngleRole] || microByRole.frontal_hero}; same overall universe, palette and mood as: ${cleanInlineText(sceneBase, 140)}`;
+  const angleLock =shotAngleRole === "lateral_detail"
     ? "anchored exclusively to this single lateral side-profile reference PNG"
     : shotAngleRole === "macro_closeup"
       ? "anchored exclusively to this single tight macro reference PNG"
@@ -1597,7 +1611,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
     `PRODUCT LOCK (${angleLock}): strictly ONE (1) single isolated unit in ONE (1) single color/variation ONLY (never multiple units or mixed color variants together) — exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
     // Block 3: Física real, superfície do nicho e iluminação comercial (sem duplicar "directly on")
-    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? ` in ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key, gentle fill and a crisp neutral-white rim edge light separating the product from the background), realistic weight and grounded contact shadow with zero invented stands or pedestals.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
+    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key, gentle fill and a crisp neutral-white rim edge light separating the product from the background), realistic weight and grounded contact shadow with zero invented stands or pedestals.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
     // Block 4: Movimento principal dedicado desta tomada (arco cinético em 2 fases)
     motionBlock,
     // Block 5: Correções de auditoria (se houver)
@@ -3002,7 +3016,7 @@ async function creativeDirector(body, falKey) {
     macroField ? `Detalhe tecnico para super macro: ${macroField}.` : "",
     specs ? `Ficha tecnica real: ${specs}.` : "",
     DIRECTOR_STYLE_DNA,
-    universe ? `O usuario escolheu manualmente o universo visual: "${universe}". O cenario unico DEVE usar esse universo.` : "O cenario unico deve ser sob medida para o produto visto na foto sobre uma superficie natural limpa (bancada de marmore, madeira escovada ou concreto polido), SEM pedestais, SEM suportes plasticos e SEM brilho ou aura neon artificial.",
+    universe ? `O usuario escolheu manualmente o universo visual: "${universe}". O cenario DEVE usar esse universo (ele e a ancora de universo/paleta; cada corte variara o micro-ambiente dentro dele).` : "O cenario unico deve ser sob medida para o produto visto na foto sobre uma superficie natural limpa (bancada de marmore, madeira escovada ou concreto polido), SEM pedestais, SEM suportes plasticos e SEM brilho ou aura neon artificial.",
     `Responda SOMENTE com JSON valido (sem markdown) com EXATAMENTE as chaves: {"productName": "nome comercial curto em portugues", "productCategoryType": "solid_tool_device" | "cosmetic_liquid" | "wearable_accessory" | "home_decor" | "food_beverage" | "automotive" | "pet" | "general", "macroDetail": "6 a 18 palavras em portugues com os 3 detalhes fisicos REAIS e visiveis deste produto para macro 100mm (material, mecanismo, acabamento, costura, lamina, LED...)", "visualDescription": "somente caracteristicas fisicas visiveis em portugues (formato, cor, materiais, partes)", "realProductEssence": "em portugues, 1 a 3 frases: o que o produto e, como funciona na pratica e seus beneficios reais; PROIBIDO inventar atributos de cosmetico, creme, comida ou roupa se o objeto nao for isso", "isCosmeticOrLiquid": true ou false (true SOMENTE se for creme, liquido, sérum, perfume ou cosmetico), "narrationScriptPTBR": "roteiro comercial persuasivo em portugues do Brasil, entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres, falando 100% das funcoes reais do produto visto na foto: gancho forte (ate 8 palavras) > beneficio concreto > prova > CTA final em que voce ${ctaPlat}. Sem marcas registradas, sem preco, sem escassez falsa", "singleUnifiedStudioScene": "(lockedStudioScene) em INGLES, 1 UNICO cenario cinematografico de estudio, com elementos fixos de primeiro plano e de segundo plano (fundo desfocado), sem pessoas, sem maos, SEM comida, carne, manteiga, prato, fogao, geladeira ou pia, sem outros produtos"}.`,
     rejected ? `ATENCAO: a versao anterior foi REJEITADA por conter palavras incompativeis com este objeto (${rejected}). Reescreva sem elas, falando so das funcoes reais do produto.` : "",
   ].filter(Boolean).join("\n");

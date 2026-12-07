@@ -21,5 +21,7 @@ audience, identity (cada peça, cor, textura, proporção, sem marca), hand, sur
 ## Roteiro PT-BR (psicologia)
 Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prova de ergonomia/praticidade real → CTA para o carrinho laranja. ZERO preço. Tamanho: 10s≈205 chars, 15s≈308, 20s≈410, 30s≈615.
 
-## Cenário único travado
-Mesmo cenário e luz em todas as tomadas do vídeo (derivados da seed da geração); só ângulo e movimento mudam por tomada.
+## Universo travado, micro-ambiente variável por corte
+- **Travado (identidade):** o produto da Hero PNG — forma, cor, peças, proporções — é idêntico em todos os cortes (bloco PRODUCT LOCK). Zero troca de produto, zero fundo cinza liso, gravidade natural (deitado/base larga em repouso, ou empunhado em uso).
+- **Âncora do vídeo:** o cenário do diretor (`singleUnifiedStudioScene`/`lockedEnvironmentPrompt`) define só o universo, a paleta e o clima do nicho.
+- **Variável por corte (1,5–2,0s):** enquadramento/câmera E micro-ambiente 3D mudam a cada tomada dentro do mesmo nicho, como nas superproduções de referência: `frontal_hero` = plano aberto na bancada iluminada; `lateral_detail` = superfície brilhante com reflexo comercial; `macro_closeup` = macro com luz de estúdio e bokeh; `ergonomic_demo` = ambiente real de uso; `elevated_reveal` = vista elevada; `low_angle_orbit` = contra-plongée com reflexo. Variantes vêm de `CENARIOS_NICHO[nicho].cenarios` (índice muda por tomada). Implementação: `microByRole`/`sceneSet` em `functions/api/generate.js`.

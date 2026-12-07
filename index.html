@@ -16717,7 +16717,7 @@ window.NX_IS_SOLID = function (t) {
   const s = String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   return window.NX_SOLID_RX.test(s) && !window.NX_LIQUID_ONLY_RX.test(s);
 };
-// v95: lockedEnvironmentPrompt gerado UMA vez por execucao e injetado identico em TODAS as cenas
+// v95/v97: lockedEnvironmentPrompt gerado UMA vez por execucao = ancora de universo/paleta do nicho. O servidor varia o micro-ambiente 3D por corte (microByRole em generate.js); a identidade do produto (Hero PNG) segue travada.
 window.nxLockedEnvFor = function () {
   if (window.__nxLockedEnv) return window.__nxLockedEnv;
   try {
