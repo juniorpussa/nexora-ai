@@ -13,6 +13,11 @@ Vale para qualquer agente (Claude Code, Elephant, Antigravity ou outro) que edit
    - SEO: remover cercas ```json antes de `JSON.parse` (usar `parseLooseJson`); nunca exibir "JSON inválido";
    - as imagens de anúncio/prints servem só como ficha de texto/especificação, nunca como referência visual;
    - o dossiê e a decupagem são referências de padrão cinematográfico/comercial, nunca lista fechada de produtos.
+4. **Blindagem absoluta do importador de links (1 única unidade + 2 ângulos PNG — nunca remover ou afrouxar):**
+   - ao importar qualquer link de anúncio (TikTok Shop ou outro), analisar **TODAS** as imagens da galeria (até 12 fotos) antes de escolher a imagem principal;
+   - descartar automaticamente qualquer foto com múltiplas unidades/cores lado a lado, mosaico de variações, kit com várias cores juntas ou colagem promocional, priorizando sempre a foto individual mais limpa de **APENAS 1 ÚNICA UNIDADE**; nunca preencher o preview principal nem `NX_LISTING_REF_IMAGES` com foto multi-variação se existir foto individual na galeria;
+   - quando o anúncio possuir apenas fotos com múltiplas variações, isolar automaticamente a unidade principal (central/destaque) via **FLUX 3 Image Edit (`blackforestlabs/flux-3/edit-image`) + `birefnet`** antes de exibir/concluir o Hero PNG frontal e o 2º ângulo PNG limpos (720×1280 sem fundo), sem exigir troca manual de foto pelo usuário;
+   - **bloquear obrigatoriamente** o disparo da geração de vídeo (`NX_ARE_DUAL_ANGLES_READY()`) enquanto o **Hero PNG frontal + 2º ângulo PNG de 1 única unidade** não estiverem ambos prontos.
 
 # NEXORA.AI — padrão do projeto
 

@@ -2108,17 +2108,28 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
       } catch (e) {}
       return false;
     };
-    // PILOTO AUTOMÁTICO: foto principal mais limpa → PNG sem fundo + cor única → até 3 prints com especificações → kit 6 ângulos 3D
-    // v99: isola 1 UNICA unidade (1 cor dominante) via flux-pro/kontext ANTES de mostrar a foto principal e antes do Kit 6 Angulos
-    const NX_ISO_PROMPT = "Keep ONLY ONE single main product unit in the center, completely remove all duplicate units, color variants, boxes and text overlays, pure clean studio background. Preserve 100% of its exact geometry, materials and single dominant color. Vertical 9:16, exactly 1 unit, 1 color, nothing else in the picture.";
+    // PILOTO AUTOMÁTICO (v116): varre TODA a galeria (até 12 fotos), descarta variações múltiplas lado a lado,
+    // isola 1 ÚNICA unidade via FLUX 3 Image Edit quando todas as fotos tiverem múltiplas variações, e gera Hero PNG + 2º Ângulo PNG (720x1280) sem intervenção do usuário
+    const NX_ISO_PROMPT = "CRITICAL SINGLE-UNIT ISOLATION: Keep ONLY ONE (1) single primary/central product unit in ONE single dominant color centered in the frame; COMPLETELY ERASE all other units, side-by-side color variations, kits, boxes, packaging, hands, and promotional text overlays. Preserve 100% of its exact geometry, component count, silhouette, and materials on a pure solid white #FFFFFF studio background. Vertical 9:16, strictly 1 unit, 1 color, no horizontal flip, nothing else in the picture.";
     async function isolateSingleUnitFile(file) {
       const src = await compactDataUrl(file, 1024);
       for (let t = 0; t < 2; t++) {
         try {
-          const q = await postJson({ task: "generate_angle", action: "generate_angle", aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: src, imagePrompt: NX_ISO_PROMPT });
+          const q = await postJson({
+            task: "generate_angle",
+            action: "generate_angle",
+            heroPng: true,
+            strictSingleUnitRequired: true,
+            aspectRatio: "9:16",
+            aspect_ratio: "9:16",
+            imageUrl: src,
+            referenceImages: [src],
+            imagePrompt: NX_ISO_PROMPT,
+            ...(t > 0 ? { kitRetry: true } : {}),
+          });
           const r = typeof window.pollFalJob === "function" ? await window.pollFalJob(q, null, null) : q;
           const u = r && (r.imageUrl || r.image_url);
-          if (u) return await imageUrlToFile(u, "produto-1-unidade.png", null);
+          if (u) return await imageUrlToFile(u, "produto-1-unidade-isolada.png", null);
         } catch (e) {}
       }
       return null;
@@ -2126,7 +2137,9 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
     async function autoPickMainPhoto(urls, inlineData) {
       const items = $("nxCaptureGallery") ? Array.from($("nxCaptureGallery").children) : [];
       const cand = [];
-      capStatus("Lendo fotos e especificações...", "#fde047");
+      const buildBtnEl = $("btnBuild");
+      if (buildBtnEl) { buildBtnEl.disabled = true; buildBtnEl.title = "Aguardando triagem de 1 única unidade + Hero PNG + 2º Ângulo PNG..."; }
+      capStatus(`Analisando TODAS as ${urls.length} foto(s) da galeria para descartar variações múltiplas...`, "#fde047");
       const got = await Promise.allSettled(urls.map(async (url, i) => {
         const f = await imageUrlToFile(url, `captura-${i + 1}.jpg`, inlineData && inlineData[i]);
         const a = await analyzeImage(f);
@@ -2136,37 +2149,45 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
       if (!cand.length) { capStatus("Não consegui baixar as fotos capturadas — escolha manualmente em \"Trocar foto escolhida pela IA\".", "#fbbf24"); return; }
       cand.sort((x, y) => y.a.clean - x.a.clean);
       let best = cand[0];
-      // UMA chamada Gemini 2.5 Flash: foto limpa (produto sozinho) + prints de specs + nome/macro/descrição visual
+      let multiSet = new Set();
+      let needsIso = false;
+      // UMA chamada Gemini 2.5 Flash em TODA a galeria: descarta variações múltiplas lado a lado + escolhe foto limpa de 1 única unidade + prints + campos
       let triage = null, triagePrints = [];
       try {
-        capStatus("IA analisando todas as fotos de uma vez (foto limpa, prints e campos)...", "#fde047");
+        capStatus(`IA inspecionando ${cand.length} fotos da galeria (descartando variações lado a lado)...`, "#fde047");
         const t = await triagePhotos(cand.map((c) => c.file));
         if (t && t.ok) {
           triage = t;
-          if (t.needsIsolation) window.NX_FORCE_ISOLATE = true; // v97: todas as fotos tem varias unidades -> isola 1 unidade via kontext antes de salvar/gerar angulos
+          (Array.isArray(t.multiUnitIndexes) ? t.multiUnitIndexes : []).forEach((mi) => {
+            if (cand[mi]) multiSet.add(cand[mi].idx);
+          });
+          if (t.needsIsolation) {
+            needsIso = true;
+            window.NX_FORCE_ISOLATE = true;
+          }
           const c = cand[t.cleanProductIndex];
           if (c) best = c;
           triagePrints = (t.printIndices || []).map((i) => cand[i]).filter((x) => x && x !== best);
-          // grava .value IMEDIATAMENTE nos ids reais (e trava contra reset/troca de nicho)
           forceSetField("inlineProductName", t.productName);
           forceSetField("productDetailHint", t.visualDescription);
           forceSetField("macroTarget", t.macroDetail);
           if (t.productName) window.NX_CAPTURE_NAME = t.productName;
           setTimeout(() => { try { window.NX_GENERATE_NARRATION && window.NX_GENERATE_NARRATION(); } catch {} }, 150);
-          window.NX_TRIAGE_DONE = true; // o kit 3D não repete o describe; só confirma 1 unidade/sem caixa antes do Frontal
-          // o Ângulo 1 sempre confirma 1 unidade (check multi) — a triagem já escolheu a mais limpa
+          window.NX_TRIAGE_DONE = true;
         }
       } catch {}
       if (!triage) {
-        // plano B: checagem antiga de unidade única
+        // plano B: checagem explícita de unidade única vs múltiplas variações
         try {
           const pick = await pickSingleUnit(cand.map((c) => c.file));
           if (pick && pick.ok) {
+            (pick.multiUnitIndexes || []).forEach((mi) => { if (cand[mi]) multiSet.add(cand[mi].idx); });
             const singles = (pick.singleUnitIndexes || []).map((i) => cand[i]).filter(Boolean);
             if (singles.length) {
               singles.sort((x, y) => y.a.clean - x.a.clean);
               best = (pick.bestIndex >= 0 && cand[pick.bestIndex] && singles.includes(cand[pick.bestIndex]) && cand[pick.bestIndex].a.clean > singles[0].a.clean - 12) ? cand[pick.bestIndex] : singles[0];
             } else {
+              needsIso = true;
               window.NX_FORCE_ISOLATE = true;
             }
           }
@@ -2179,18 +2200,17 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
         d.style.cssText = `font-size:9.5px;color:${color};text-align:center;`;
         el.insertBefore(d, el.firstChild);
       };
-      items.forEach((el, i) => { el.style.outline = i === best.idx ? "2px solid #22c55e" : ""; });
-      badge(items[best.idx], "✓ Principal (mais limpa)", "#86efac");
+      items.forEach((el, i) => {
+        el.style.outline = i === best.idx ? "2px solid #22c55e" : "";
+        if (multiSet.has(i) && i !== best.idx) {
+          el.style.opacity = "0.45";
+          badge(el, "🚫 Descartada (várias variações)", "#fca5a5");
+        }
+      });
+      badge(items[best.idx], needsIso ? "⚙️ Isolando 1 unidade (FLUX 3)..." : "✓ Principal (1 única unidade)", needsIso ? "#fde047" : "#86efac");
       const others = triage
         ? (triagePrints.length ? triagePrints : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 2)).slice(0, 3)
         : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 3);
-      // Guarda fotos limpas do anuncio para analise cruzada na sintese da 1 Unica Imagem Hero PNG
-      try {
-        const refFiles = [best.file, ...cand.filter((c) => c !== best && !others.includes(c)).slice(0, 3).map((c) => c.file)];
-        window.NX_LISTING_REF_IMAGES = (await Promise.all(refFiles.map((f) => compactDataUrl(f, 1024).catch(() => "")))).filter(Boolean);
-      } catch {
-        window.NX_LISTING_REF_IMAGES = [];
-      }
       if (others.length) {
         others.forEach((o) => badge(items[o.idx], "📋 Print de specs", "#fde047"));
         setTimeout(() => { try { injectFiles("nxShotsInput", others.map((o) => o.file)); } catch {} }, 150);
@@ -2198,27 +2218,60 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
       if (!triage) await autopilotFillFields(best.file, others.map((o) => o.file));
       else { try { window.NX_GENERATE_SEO && setTimeout(() => window.NX_GENERATE_SEO(), 600); } catch {} }
       try { window.__NEXORA_APPLY_NICHE__ && window.__NEXORA_APPLY_NICHE__(); } catch {}
-      capStatus(`Piloto automático: foto nº ${best.idx + 1} selecionada, ${others.length} print(s) de especificações enviados. Gerando 1 Única Imagem Hero Frontal PNG (720x1280 sem fundo)...`, "#86efac");
+
+      // REGRA ABSOLUTA: se TODAS as fotos da galeria têm variações múltiplas, isola automaticamente 1 única unidade via FLUX 3 Image Edit ANTES de preencher o preview principal e gerar os 2 ângulos PNG!
+      let mainFileForHero = best.file;
+      let preIsolatedOk = false;
+      if (needsIso) {
+        capStatus("🛡️ Todas as fotos têm múltiplas variações — isolando automaticamente 1 única unidade via FLUX 3 Edit...", "#fde047");
+        const isolatedFile = await isolateSingleUnitFile(best.file);
+        if (isolatedFile) {
+          mainFileForHero = isolatedFile;
+          preIsolatedOk = true;
+          capStatus("✓ 1 única unidade isolada via FLUX 3 Edit! Gerando Hero PNG + 2º Ângulo PNG (720x1280 sem fundo)...", "#86efac");
+        } else {
+          capStatus("⚙️ Enviando para isolamento rigoroso de 1 única unidade (FLUX 3 Edit + birefnet)...", "#fde047");
+        }
+      } else {
+        capStatus(`✓ Foto individual nº ${best.idx + 1} escolhida (${multiSet.size} foto(s) com variações descartada(s)). Gerando Hero PNG + 2º Ângulo PNG (720x1280)...`, "#86efac");
+      }
+
+      // Guarda APENAS referências limpas de 1 única unidade (nunca contamina NX_LISTING_REF_IMAGES com fotos descartadas de múltiplas variações!)
+      try {
+        const cleanExtraFiles = needsIso
+          ? []
+          : cand.filter((c) => c !== best && !others.includes(c) && !multiSet.has(c.idx)).slice(0, 2).map((c) => c.file);
+        const refFiles = [mainFileForHero, ...cleanExtraFiles];
+        window.NX_LISTING_REF_IMAGES = (await Promise.all(refFiles.map((f) => compactDataUrl(f, 1024).catch(() => "")))).filter(Boolean);
+      } catch {
+        window.NX_LISTING_REF_IMAGES = [];
+      }
+
       try {
         const dUrl = await new Promise((res) => {
           const fr = new FileReader();
           fr.onload = () => res(fr.result);
           fr.onerror = () => res(null);
-          fr.readAsDataURL(best.file);
+          fr.readAsDataURL(mainFileForHero);
         });
-        if (dUrl && typeof window.setUploadedProduct === "function") {
+        // Só preenche o preview principal com foto já limpa de 1 única unidade (se ainda precisar isolar, o preview só recebe o Hero PNG 1-unidade após FLUX 3 + birefnet!)
+        if (dUrl && (!needsIso || preIsolatedOk) && typeof window.setUploadedProduct === "function") {
           const b64 = String(dUrl).split(",")[1] || "";
-          window.setUploadedProduct(dUrl, b64, best.file.type || "image/jpeg", false, false);
+          window.setUploadedProduct(dUrl, b64, mainFileForHero.type || "image/png", false, false);
         }
         if (typeof window.NX_GENERATE_HERO_PNG === "function") {
-          await window.NX_GENERATE_HERO_PNG({ sourceDataUrl: dUrl || "" });
+          await window.NX_GENERATE_HERO_PNG({
+            sourceDataUrl: dUrl || "",
+            forceSingleUnitIsolation: needsIso && !preIsolatedOk,
+            requireDualAngles: true,
+          });
         } else {
           await new Promise((r) => setTimeout(r, 250));
           const g3 = $("btnGen3Angles");
           if (g3) { g3.disabled = false; g3.style.display = "inline-flex"; try { g3.click(); } catch {} }
         }
       } catch (heroErr) {
-        capStatus(`Foto carregada, mas a geração da Imagem Hero PNG falhou: ${(heroErr && heroErr.message) || "clique em '✨ Gerar Imagem Hero PNG'"}`, "#fbbf24");
+        capStatus(`Foto analisada, mas a geração dos 2 Ângulos PNG falhou: ${(heroErr && heroErr.message) || "clique em '✨ Gerar Imagem Hero PNG'"}`, "#fbbf24");
       }
       return;
     }
@@ -2233,7 +2286,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
     // payload {t,d,s,i,x} vindo do favorito, da extensão (aba oculta) ou de qualquer outra captura
     function handlePayload(p) {
       p.x = (Array.isArray(p.x) ? p.x : []).filter((_, k) => /^https:\/\//i.test(String((p.i || [])[k] || "")));
-      const urls = (Array.isArray(p.i) ? p.i : []).filter((u) => /^https:\/\//i.test(String(u))).slice(0, 8);
+      const urls = (Array.isArray(p.i) ? p.i : []).filter((u) => /^https:\/\//i.test(String(u))).slice(0, 12);
       const name = cleanText(p.t, 60);
       const visual = cleanText(p.d, 220);
       if (name) {

@@ -6844,9 +6844,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
     };
 
+    window.NX_ARE_DUAL_ANGLES_READY = function () {
+      if (window.__nxHeroGenPromise) return false;
+      const kit = Array.isArray(window.nexora3Angles) ? window.nexora3Angles.filter((a) => a && (a.dataUrl || a.url)) : [];
+      return kit.length >= 2 && Boolean(window.__nxHeroPngDataUrl) && Boolean(window.__nxSideAnglePngDataUrl);
+    };
+
     function setAllButtonsDisabled(disabled) {
       btnOnlyImg.disabled = disabled;
-      btnBuild.disabled = disabled;
+      const waitingDualAngles = Boolean(uploadedBase64) && !window.NX_ARE_DUAL_ANGLES_READY();
+      btnBuild.disabled = disabled || waitingDualAngles;
+      btnBuild.title = waitingDualAngles ? "Aguardando Hero PNG Frontal + 2º Ângulo PNG (1 única unidade sem fundo) ficarem prontos" : "";
       btnRunVideoLab.disabled = disabled;
       btnGenVoice.disabled = disabled;
       btnRunRemoveBg.disabled = disabled;
@@ -7509,8 +7517,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     btnBuild.addEventListener("click", async () => {
-      if (window.__nxHeroGenPromise) { stage.innerHTML = `<div class="err-msg">⏳ Aguarde o Hero PNG (imagem de referência) terminar antes de gerar o vídeo.</div>`; return; }
+      if (window.__nxHeroGenPromise) {
+        stage.innerHTML = `<div class="err-msg">⏳ Aguarde o Hero PNG Frontal + 2º Ângulo PNG (1 única unidade sem fundo) terminarem antes de gerar o vídeo.</div>`;
+        return;
+      }
       if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
+      // REGRA ABSOLUTA: bloqueia disparo de vídeo enquanto Hero PNG Frontal + 2º Ângulo PNG de 1 única unidade não estiverem prontos
+      if (!window.NX_ARE_DUAL_ANGLES_READY()) {
+        stage.innerHTML = `<div class="status-msg"><strong>🛡️ Bloqueio de Fidelidade (1 Única Unidade + 2 Ângulos PNG)</strong><br/>Preparando automaticamente o Hero PNG Frontal + 2º Ângulo PNG (720×1280 sem fundo) antes de liberar a geração de vídeo...</div>`;
+        if (typeof window.NX_GENERATE_HERO_PNG === "function") {
+          generateSingleHeroPng({ forceFresh: true, requireDualAngles: true });
+        }
+        return;
+      }
 
       const targetSec = Number(minDuration.value) || 10;
       const rawLimitSec = Number(maxWaitLimit.value) || 270;
@@ -9216,13 +9235,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         window.__nxLockedEnv = "";
         window.nexora3Angles = []; window.nexora6Angles = [];
         let nxKitReleased = false;
-        // Timeout do Hero PNG (máx. 25s): estourou => aborta a chamada e cai na foto original (nunca fica em loop infinito)
+        // Timeout do pipeline Hero PNG + 2º Ângulo (FLUX 3 Edit + birefnet): 65s para concluir os 2 ângulos sem abortar cedo
         let nxHeroReady = false, nxHeroTimedOut = false;
-        const nxHeroWatchdog = setTimeout(() => { if (!nxHeroReady) { nxHeroTimedOut = true; try { myKitCtrl.abort(); } catch {} } }, 25000);
+        const nxHeroWatchdog = setTimeout(() => { if (!nxHeroReady) { nxHeroTimedOut = true; try { myKitCtrl.abort(); } catch {} } }, 65000);
+        const forceSingleFromOpt = Boolean((opts && opts.forceSingleUnitIsolation) || window.NX_FORCE_ISOLATE);
         setAllButtonsDisabled(true);
         if (btnGen3Angles) {
           btnGen3Angles.disabled = true;
-          btnGen3Angles.textContent = "⏳ Gerando Hero PNG (720x1280)...";
+          btnGen3Angles.textContent = "⏳ Gerando Hero PNG + 2º Ângulo (720x1280)...";
         }
         const setCapMsg = (msg, col = "#fde047") => {
           if (angles3Status) { angles3Status.style.color = col; angles3Status.textContent = msg; }
@@ -9327,7 +9347,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           } catch (e) {
             if (e && e.message === "ABORTED_RUN") throw e;
           }
-          sourceHasMultipleUnits = sourceUnitCount > 1;
+          sourceHasMultipleUnits = forceSingleFromOpt || sourceUnitCount > 1;
 
           // 3) GERA 1 Única Imagem Hero Frontal isolada — separando variações quando houver múltiplos itens lado a lado (sem sobrescrever com vários itens juntos!)
           setCapMsg(
@@ -9545,7 +9565,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               return { rSide, sideCutUrl, sidePng916: norm.transparent916DataUrl, sideWhite916: norm.whiteStudioBase916 };
             };
             let sideRes = await genSide(sideBase);
-            if (sideRes && await nxAnglesTooSimilar(transparent916DataUrl, sideRes.sidePng916)) {
+            if (!sideRes) {
+              setCapMsg("🔁 Tentando novamente gerar o 2º ângulo geométrico PNG (720x1280 sem fundo)...", "#fde047");
+              sideRes = await genSide(sideBase + sideRetryExtra);
+            } else if (await nxAnglesTooSimilar(transparent916DataUrl, sideRes.sidePng916)) {
               setCapMsg("🔁 2º ângulo muito parecido com o frontal — refazendo com perfil 3/4 mais aberto...", "#fde047");
               const retry = await genSide(sideBase + sideRetryExtra);
               if (retry) sideRes = retry;
@@ -9571,7 +9594,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, sidePng916, false);
               }
             } else if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
-              setCapMsg("⚠️ 2º ângulo indisponível — tente gerar novamente (não duplicamos o frontal).", "#fca5a5");
+              setCapMsg("⚠️ 2º ângulo PNG obrigatório indisponível — clique em ✨ Gerar Imagem Hero PNG para concluir antes do vídeo.", "#fca5a5");
               window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, "", false);
             }
           } catch (sideErr) {
@@ -9643,12 +9666,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           clearTimeout(nxHeroWatchdog);
           window.__nxKitRun = null;
           if (activeRunController === myKitCtrl) activeRunController = null;
+          window.__nxHeroGenPromise = null;
           if (!nxKitReleased || !activeRunController) setAllButtonsDisabled(false);
           if (btnGen3Angles) {
             btnGen3Angles.textContent = "✨ Gerar Imagem Hero PNG";
             btnGen3Angles.disabled = !uploadedBase64;
           }
-          window.__nxHeroGenPromise = null;
         }
       })();
 
@@ -16748,7 +16771,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const payload = await window.NX_EXT_FETCH(/^https?:/i.test(url) ? url : `https://${url}`);
         if (payload) { window.NX_HANDLE_CAPTURE(payload); linkMsg("Produto capturado pela extensão — o vídeo começa a ser montado automaticamente.", "#86efac"); return; }
       }
-      const linkKey = "nx_link_" + url.replace(/^https?:\/\//i, "").replace(/[?#].*$/, "").slice(0, 160);
+      const linkKey = "nx_link_v2_" + url.replace(/^https?:\/\//i, "").replace(/[?#].*$/, "").slice(0, 160);
       let data = null;
       try { const c = JSON.parse(localStorage.getItem(linkKey) || "null"); if (c && Date.now() - c.at < 7 * 864e5 && c.d && !c.d.blocked) data = c.d; } catch {}
       if (data) linkMsg("Produto já lido antes — carregando do cache (0 s)...", "#86efac");
@@ -16779,26 +16802,36 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         $("productImg")?.closest("label")?.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
-      // Fluxo único: manda TODAS as fotos + título/descrição/specs para a triagem (1 chamada Gemini) e o piloto automático segue sozinho
+      // Fluxo único: manda TODAS as fotos (até 12) + título/descrição/specs para triagem estrita de 1 única unidade e o piloto automático segue sozinho
       if (typeof window.NX_HANDLE_CAPTURE === "function" && Array.isArray(data.images) && data.images.filter((u) => /^https:\/\//i.test(String(u))).length) {
-        const imgs = data.images.filter((u) => /^https:\/\//i.test(String(u))).slice(0, 8);
+        const imgs = data.images.filter((u) => /^https:\/\//i.test(String(u))).slice(0, 12);
         const x = imgs.map((u) => (u === data.imageUrl && data.imageDataUrl ? data.imageDataUrl : ""));
-        linkMsg("Lendo fotos e especificações...", "#fde047");
+        linkMsg("Analisando TODAS as fotos da galeria (descartando variações lado a lado)...", "#fde047");
         window.NX_HANDLE_CAPTURE({ t: data.productName || data.pageTitle || "", d: data.visualDescription || "", s: data.specsSummary || "", i: imgs, x });
         window.NX_PRODUCT_SPECS = { specsSummary: String(data.specsSummary || ""), restrictions: Array.isArray(data.restrictions) ? data.restrictions : [] };
-        linkMsg(`Importado: ${data.productName || "produto"} — IA analisando as fotos e carregando a foto principal do produto...`, "#86efac");
+        linkMsg(`Importado: ${data.productName || "produto"} — IA filtrando 1 única unidade e gerando os 2 ângulos PNG...`, "#86efac");
         return;
       }
-      linkMsg("Produto encontrado — carregando a melhor foto (fundo mais limpo e ângulo mais nítido)...", "#fde047");
+      const needsIsoDirect = Boolean(data.needsIsolation);
+      linkMsg(
+        needsIsoDirect
+          ? "Produto encontrado com múltiplas variações — isolando automaticamente 1 única unidade via FLUX 3 Edit + birefnet..."
+          : "Produto encontrado — carregando a foto limpa de 1 única unidade e gerando os 2 ângulos PNG...",
+        "#fde047"
+      );
       const fi = $("productImg");
       const gen3 = $("btnGen3Angles");
       window.NX_LISTING_REF_IMAGES = [data.imageDataUrl].filter(Boolean);
-      window.__NX_SKIP_NEXT_UPLOAD_RESET__ = true;
-      const dt = new DataTransfer();
-      dt.items.add(dataUrlToFile(data.imageDataUrl, "produto-link.jpg"));
-      fi.files = dt.files;
-      fi.dispatchEvent(new Event("change", { bubbles: true }));
-      await waitUntil(() => gen3 && !gen3.disabled, 30000);
+      if (needsIsoDirect) {
+        window.NX_FORCE_ISOLATE = true;
+      } else {
+        window.__NX_SKIP_NEXT_UPLOAD_RESET__ = true;
+        const dt = new DataTransfer();
+        dt.items.add(dataUrlToFile(data.imageDataUrl, "produto-link.jpg"));
+        fi.files = dt.files;
+        fi.dispatchEvent(new Event("change", { bubbles: true }));
+        await waitUntil(() => gen3 && !gen3.disabled, 30000);
+      }
 
       const nameEl = $("inlineProductName"), descEl = $("productDetailHint"), macroEl = $("macroTarget");
       const name = strip(data.productName || "");
@@ -16843,7 +16876,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         } catch (e) { log(e); }
       })();
       if (typeof window.NX_GENERATE_HERO_PNG === "function") {
-        setTimeout(() => { try { window.NX_GENERATE_HERO_PNG(); } catch (e) { log(e); } }, 300);
+        setTimeout(() => { try { window.NX_GENERATE_HERO_PNG({ sourceDataUrl: data.imageDataUrl || "", forceSingleUnitIsolation: needsIsoDirect, requireDualAngles: true }); } catch (e) { log(e); } }, 300);
       } else if (gen3 && !gen3.disabled) {
         setTimeout(() => { try { gen3.click(); } catch (e) { log(e); } }, 300);
       }
@@ -16885,7 +16918,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=122"></script>
+  <script src="./nexora-cinema-ui.js?v=123"></script>
 
 <script>
 (function(){

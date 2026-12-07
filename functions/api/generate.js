@@ -3191,25 +3191,26 @@ async function fetchProductLink(body, falKey, env = {}) {
   const { title, description, props, images } = data;
   const page = { finalUrl };
 
-  // Gemini Vision: escolhe a melhor foto (fundo mais limpo, ângulo mais nítido) e extrai os campos
+  // Gemini Vision: analisa TODAS as imagens da galeria (até 12), descarta automaticamente fotos com múltiplas unidades/cores lado a lado e escolhe a foto mais limpa de 1 ÚNICA UNIDADE
   const hint = stripDemonstratives(sanitizeTrademarks(title.slice(0, 140), "pt").text);
-  const candidates = images.slice(0, 6);
+  const candidates = images.slice(0, 12);
   const visionPrompt =
-    `Você recebeu ${candidates.length} fotos candidatas de um anúncio de produto (numeradas de 0 a ${candidates.length - 1}, na ordem enviada). ` +
+    `Você recebeu ${candidates.length} fotos da galeria completa de um anúncio de produto (numeradas de 0 a ${candidates.length - 1}, na ordem enviada). ` +
     `Título da página: "${hint}". Descrição: "${description.slice(0, 500)}". Especificações: "${props.slice(0, 500)}". ` +
-    "Escolha a MELHOR foto para recortar o produto: só o produto inteiro, fundo mais limpo, ângulo mais nítido, sem texto/colagem/modelo cobrindo o produto. " +
+    "REGRA ABSOLUTA DE TRIAGEM: inspecione TODAS as fotos e classifique cada uma com unit_count (quantas unidades/itens do produto aparecem), is_multi_variant (true se houver múltiplas unidades/cores lado a lado, mosaico de variações, kit/combo ou colagem promocional) e has_text_overlay (true se houver texto promocional/infográfico grande). " +
+    "Para bestIndex, DESCARTE obrigatoriamente qualquer foto com múltiplas unidades ou variações lado a lado (is_multi_variant=true ou unit_count>1) sempre que existir pelo menos 1 foto individual limpa de APENAS 1 ÚNICA UNIDADE na galeria. " +
     "Extraia SOMENTE fatos presentes nos dados; se uma característica aparece como Nenhum/Não, nunca a afirme (coloque em restrictions). " +
-    'Responda APENAS com JSON válido, em português do Brasil, com EXATAMENTE as chaves: {"bestIndex": 0, "productName": "2 a 6 palavras, sem marca registrada, sem preço, sem este/esse no início", "specsSummary": "ficha técnica real até 420 caracteres", "restrictions": [], "macroDetail": "60 a 140 caracteres com detalhes físicos reais para macro 100mm", "visualDescription": "80 a 220 caracteres, só características físicas visíveis, sem texto de venda"}';
+    'Responda APENAS com JSON válido, em português do Brasil, com EXATAMENTE as chaves: {"bestIndex": 0, "photos": [{"index": 0, "unit_count": 1, "is_multi_variant": false, "has_text_overlay": false}], "productName": "2 a 6 palavras, sem marca registrada, sem preço, sem este/esse no início", "specsSummary": "ficha técnica real até 420 caracteres", "restrictions": [], "macroDetail": "60 a 140 caracteres com detalhes físicos reais para macro 100mm", "visualDescription": "80 a 220 caracteres, só características físicas visíveis de 1 ÚNICA unidade, sem texto de venda"}';
 
   let parsed = null;
   let model = "";
   if (candidates.length) {
     for (const m of LLM_MODELS) {
-      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: m, image_urls: candidates, prompt: visionPrompt, temperature: 0.2, max_tokens: 450 }, 50000);
+      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: m, image_urls: candidates, prompt: visionPrompt, temperature: 0.1, max_tokens: 650 }, 55000);
       const txt = r.ok ? extractTextOutput(r.data) : "";
       const mm = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
       if (!mm) continue;
-      try { parsed = JSON.parse(mm[0]); model = m; break; } catch (_) {}
+      try { parsed = parseLooseJson(mm[0]) || JSON.parse(mm[0]); model = m; break; } catch (_) {}
     }
   }
 
@@ -3220,24 +3221,90 @@ async function fetchProductLink(body, falKey, env = {}) {
   const productName = cutAtBoundary(stripDemonstratives(scrub(parsed?.productName || title, 60)), 52);
   let macroDetail = cutAtBoundary(sanitizeCopyClaims(scrub(parsed?.macroDetail, 160), { specs: claimSpecs }), 140);
   let visualDescription = cutAtBoundary(sanitizeCopyClaims(scrub(parsed?.visualDescription || description, 240), { specs: claimSpecs }), 220);
+
+  // Classificação rigorosa de unidade única vs variações múltiplas lado a lado
+  const photoAudit = new Map();
+  (Array.isArray(parsed?.photos) ? parsed.photos : []).forEach((ph) => {
+    const idxVal = Math.floor(Number(ph?.index));
+    if (!Number.isFinite(idxVal) || idxVal < 0 || idxVal >= candidates.length) return;
+    const uCount = Math.max(0, Math.floor(Number(ph?.unit_count)) || 0);
+    const isMulti = ph?.is_multi_variant === true || String(ph?.is_multi_variant).toLowerCase() === "true" || uCount > 1;
+    const hasTxt = ph?.has_text_overlay === true || String(ph?.has_text_overlay).toLowerCase() === "true";
+    photoAudit.set(idxVal, { unit: uCount, multi: isMulti, text: hasTxt });
+  });
+  const singleCleanIndexes = [];
+  const singleAnyIndexes = [];
+  const multiUnitIndexes = [];
+  for (let i = 0; i < candidates.length; i++) {
+    const f = photoAudit.get(i);
+    if (!f) continue;
+    if (f.unit === 1 && !f.multi) {
+      singleAnyIndexes.push(i);
+      if (!f.text) singleCleanIndexes.push(i);
+    } else if (f.multi || f.unit > 1) {
+      multiUnitIndexes.push(i);
+    }
+  }
+  const rawBest = Math.min(Math.max(0, Math.floor(Number(parsed?.bestIndex) || 0)), Math.max(0, candidates.length - 1));
+  let bestIdx = rawBest;
+  let needsIsolation = false;
+  if (singleCleanIndexes.length) {
+    bestIdx = singleCleanIndexes.includes(rawBest) ? rawBest : singleCleanIndexes[0];
+  } else if (singleAnyIndexes.length) {
+    bestIdx = singleAnyIndexes.includes(rawBest) ? rawBest : singleAnyIndexes[0];
+  } else if (photoAudit.size) {
+    // Todas as imagens da galeria têm múltiplas unidades/variações -> sinaliza isolamento obrigatório via FLUX 3 Edit + birefnet
+    const noTextPool = [...photoAudit.keys()].filter((i) => !photoAudit.get(i).text);
+    bestIdx = noTextPool.length ? noTextPool[0] : rawBest;
+    needsIsolation = true;
+  }
+
   {
-    const fx = await ensureVisualFields({ macroDetail, visualDescription }, { title: productName || title, description, specs: specsSummary || props }, candidates.slice(0, 3), falKey);
+    const visualRefImgs = (singleCleanIndexes.length ? singleCleanIndexes : (singleAnyIndexes.length ? singleAnyIndexes : [bestIdx])).slice(0, 3).map((i) => candidates[i]).filter(Boolean);
+    const fx = await ensureVisualFields({ macroDetail, visualDescription }, { title: productName || title, description, specs: specsSummary || props }, visualRefImgs.length ? visualRefImgs : candidates.slice(0, 3), falKey);
     macroDetail = fx.macroDetail; visualDescription = fx.visualDescription;
   }
 
-  const bestIdx = Math.min(Math.max(0, Math.floor(Number(parsed?.bestIndex) || 0)), Math.max(0, candidates.length - 1));
-  const order = [bestIdx, ...candidates.map((_, i) => i).filter((i) => i !== bestIdx)].slice(0, 3);
+  // Tenta baixar primeiro as fotos individuais válidas (nunca baixa foto multi-variação se houver foto de 1 unidade acessível)
+  const downloadOrder = [
+    bestIdx,
+    ...singleCleanIndexes.filter((i) => i !== bestIdx),
+    ...singleAnyIndexes.filter((i) => i !== bestIdx && !singleCleanIndexes.includes(i)),
+    ...candidates.map((_, i) => i).filter((i) => i !== bestIdx && !singleAnyIndexes.includes(i)),
+  ].slice(0, 5);
   let imageUrl = "";
   let imageDataUrl = "";
+  let pickedFinalIdx = bestIdx;
   const referer = new URL(page.finalUrl).origin + "/";
-  for (const i of order) {
+  for (const i of downloadOrder) {
     imageDataUrl = await downloadImageAsDataUrl(candidates[i], referer);
-    if (imageDataUrl) { imageUrl = candidates[i]; break; }
+    if (imageDataUrl) { imageUrl = candidates[i]; pickedFinalIdx = i; break; }
   }
   if (!imageDataUrl) {
     return { ok: true, blocked: true, message: "Achei o produto, mas o servidor da loja não liberou o download das fotos. Use o upload de Foto + Prints logo abaixo." };
   }
-  return { ok: true, blocked: false, diagnostics: diag, finalUrl: page.finalUrl, pageTitle: title, productName, specsSummary, restrictions, macroDetail, visualDescription, images: candidates, imageUrl, imageDataUrl, model: model || "sem-visao", source };
+  if (multiUnitIndexes.includes(pickedFinalIdx)) needsIsolation = true;
+  return {
+    ok: true,
+    blocked: false,
+    diagnostics: diag,
+    finalUrl: page.finalUrl,
+    pageTitle: title,
+    productName,
+    specsSummary,
+    restrictions,
+    macroDetail,
+    visualDescription,
+    images: candidates,
+    bestIndex: pickedFinalIdx,
+    singleUnitIndexes: singleAnyIndexes,
+    multiUnitIndexes,
+    needsIsolation,
+    imageUrl,
+    imageDataUrl,
+    model: model || "sem-visao",
+    source,
+  };
 }
 
 // Gemini Vision: diz quais fotos mostram APENAS UMA unidade do produto (e quais são kits com várias unidades/cores)
@@ -3310,31 +3377,31 @@ async function ensureVisualFields(fields, ctx, imgs, falKey) {
   return { macroDetail, visualDescription };
 }
 
-// UMA chamada Gemini 2.5 Flash: escolhe a foto limpa (produto sozinho), os prints de specs e já devolve nome + macro + descrição visual
+// UMA chamada Gemini 2.5 Flash: varre TODA a galeria (até 12 fotos), descarta variações múltiplas lado a lado, escolhe a foto limpa de 1 ÚNICA UNIDADE, prints de specs e campos reais
 async function triageProductPhotos(body, falKey) {
   const mime = typeof body?.mimeType === "string" && body.mimeType.startsWith("image/") ? body.mimeType : "image/jpeg";
   const imgs = (Array.isArray(body?.images) ? body.images : [])
     .map((x) => normalizeSingleImage(x, mime))
     .filter(Boolean)
-    .slice(0, 8);
+    .slice(0, 12);
   if (!imgs.length) return { ok: false, error: "sem imagens" };
   const hint = stripDemonstratives(sanitizeTrademarks(String(body.productHint || "").slice(0, 120), "pt").text);
   const ctxTitle = String(body.pageTitle || "").slice(0, 160), ctxDesc = String(body.pageDescription || "").slice(0, 500), ctxSpecs = String(body.pageSpecs || "").slice(0, 400);
   const prompt =
-    `Você recebeu ${imgs.length} foto(s) de um anúncio do MESMO produto, numeradas de 0 a ${imgs.length - 1} na ordem enviada. ` +
+    `Você recebeu ${imgs.length} foto(s) da galeria completa de um anúncio do MESMO produto, numeradas de 0 a ${imgs.length - 1} na ordem enviada. ` +
     (hint ? `Dica do vendedor: "${hint}". ` : "") +
-    "Tarefas: (1) clean_product_index = índice da foto que mostra SOMENTE O PRODUTO SOZINHO, UMA única unidade, SEM caixa/embalagem, SEM texto sobreposto e SEM várias cores/unidades juntas (se nenhuma for perfeita, a mais próxima disso). " +
+    "Tarefas: (1) clean_product_index = índice da foto mais limpa que mostra SOMENTE APENAS 1 ÚNICA UNIDADE do produto sozinho, SEM várias cores/unidades lado a lado, SEM mosaico de variações, SEM colagem promocional e SEM caixa/embalagem (NUNCA escolha foto com múltiplas variações se existir qualquer foto individual na galeria). " +
     "(2) print_indices = até 3 índices (diferentes do clean_product_index) de fotos com texto, tabelas de especificações ou detalhes técnicos. " +
     "(3) product_name = nome comercial curto (2 a 6 palavras) em português, sem marcas registradas, sem preço, sem emojis. " +
     (ctxTitle || ctxDesc || ctxSpecs ? `Dados do anúncio — título: "${ctxTitle}"; descrição: "${ctxDesc}"; especificações: "${ctxSpecs}". ` : "") +
-    '(4) macro_detail = os 3 detalhes físicos reais mais impressionantes DESTE produto específico (materiais reais, acabamento, mecanismo, lâmina, engrenagem, costura, textura, LED etc.), separados por vírgula, 80 a 200 caracteres, NUNCA genérico como uma frase genérica que serviria para qualquer objeto. ' +
+    '(4) macro_detail = os 3 detalhes físicos reais mais impressionantes DESTE produto específico (materiais reais, acabamento, mecanismo, lâmina, engrenagem, costura, textura, LED etc.), separados por vírgula, 80 a 200 caracteres, NUNCA genérico. ' +
     "(5) visual_description = 200 a 340 caracteres descrevendo UMA ÚNICA unidade na cor principal: formato exato, peças, botões, proporções, materiais e funcionalidades vistos nas fotos e no anúncio; nunca descreva par, kit ou duplicata; nunca comece com \"A imagem mostra\"; sem texto de venda e sem marcas. " +
-    "Tudo em português do Brasil, frases completas. Responda APENAS com JSON válido, sem markdown, exatamente neste formato: " +
-    '(6) photos = para CADA foto (todas, pelo indice) conte unit_count (quantas unidades do produto aparecem: variacoes de cor lado a lado, kits e pares contam como varias) e has_text_overlay (true se tem texto, infografico, selo ou tabela sobreposta). ' +
-    '{"clean_product_index": 0, "print_indices": [1, 2], "product_name": "...", "macro_detail": "...", "visual_description": "...", "photos": [{"index": 0, "unit_count": 1, "has_text_overlay": false}]}';
+    "(6) photos = para CADA foto (todas de 0 a " + (imgs.length - 1) + ") informe unit_count (número exato de unidades visíveis), is_multi_variant (true se houver múltiplas unidades/cores lado a lado, mosaico de variações, kit/combo ou colagem promocional) e has_text_overlay (true se tem texto promocional, infográfico, selo ou tabela). " +
+    "Tudo em português do Brasil. Responda APENAS com JSON válido, sem markdown: " +
+    '{"clean_product_index": 0, "print_indices": [1, 2], "product_name": "...", "macro_detail": "...", "visual_description": "...", "photos": [{"index": 0, "unit_count": 1, "is_multi_variant": false, "has_text_overlay": false}]}';
   let lastErr = "";
   for (const model of LLM_MODELS) {
-    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 450 }, 45000);
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 700 }, 50000);
     const txt = r.ok ? extractTextOutput(r.data) : "";
     const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*/);
     if (!m) { lastErr = "resposta sem JSON"; continue; }
@@ -3353,27 +3420,59 @@ async function triageProductPhotos(body, falKey) {
       falKey
     );
     if (clean < 0 && !productName) { lastErr = "triagem vazia"; continue; }
-    // v97: ESCOLHA ESTRITA — proibido foto com unit_count > 1 ou has_text_overlay como principal; a maior resolucao (bytes) entre as validas
+    // v116: BLINDAGEM ABSOLUTA — descarta automaticamente qualquer foto com múltiplas unidades/cores lado a lado ou colagem promocional;
+    // hierarquia: (1) unit===1 && !multi && !text → (2) unit===1 && !multi → (3) se todas forem multi, needsIsolation=true (FLUX 3 Edit + birefnet).
     const info = new Map();
     (Array.isArray(p.photos) ? p.photos : []).forEach((ph) => {
       const i = idx(ph && ph.index);
-      if (i >= 0) info.set(i, { unit: Math.max(0, Math.floor(Number(ph.unit_count)) || 0), text: ph.has_text_overlay === true || String(ph.has_text_overlay).toLowerCase() === "true" });
+      if (i < 0) return;
+      const unit = Math.max(0, Math.floor(Number(ph.unit_count)) || 0);
+      const multi = ph.is_multi_variant === true || String(ph.is_multi_variant).toLowerCase() === "true" || unit > 1;
+      const text = ph.has_text_overlay === true || String(ph.has_text_overlay).toLowerCase() === "true";
+      info.set(i, { unit, multi, text });
     });
     const sizeOf = (i) => String(imgs[i] || "").length;
-    const valid = [];
-    for (let i = 0; i < imgs.length; i++) { const f = info.get(i); if (f && f.unit === 1 && !f.text) valid.push(i); }
-    let chosen = clean, needsIsolation = false;
-    if (valid.length) {
-      chosen = valid.slice().sort((a, b) => sizeOf(b) - sizeOf(a))[0];
+    const validClean = [];
+    const validSingleAny = [];
+    const multiUnitIndexes = [];
+    for (let i = 0; i < imgs.length; i++) {
+      const f = info.get(i);
+      if (!f) continue;
+      if (f.unit === 1 && !f.multi) {
+        validSingleAny.push(i);
+        if (!f.text) validClean.push(i);
+      } else if (f.multi || f.unit > 1) {
+        multiUnitIndexes.push(i);
+      }
+    }
+    let chosen = clean >= 0 ? clean : 0;
+    let needsIsolation = false;
+    if (validClean.length) {
+      chosen = validClean.slice().sort((a, b) => sizeOf(b) - sizeOf(a))[0];
+    } else if (validSingleAny.length) {
+      // Ainda assim é 1 única unidade (melhor que foto multi-variação lado a lado!)
+      chosen = validSingleAny.slice().sort((a, b) => sizeOf(b) - sizeOf(a))[0];
     } else if (info.size) {
-      // nenhuma foto perfeita: a mais nitida (maior) sem texto sobreposto, e o cliente isola 1 unidade via kontext ANTES de salvar e gerar os angulos
+      // TODAS as fotos da galeria têm múltiplas variações -> isola obrigatoriamente 1 unidade principal via FLUX 3 Edit + birefnet
       const noText = [...info.keys()].filter((i) => !info.get(i).text);
       const pool = noText.length ? noText : [...info.keys()];
       chosen = pool.slice().sort((a, b) => sizeOf(b) - sizeOf(a))[0];
       needsIsolation = true;
     }
     const unitCounts = imgs.map((_, i) => (info.get(i) ? info.get(i).unit : null));
-    return { ok: true, model, cleanProductIndex: chosen, printIndices: prints.filter((n) => n !== chosen), productName, macroDetail: fixed.macroDetail, visualDescription: fixed.visualDescription, needsIsolation, unitCounts };
+    return {
+      ok: true,
+      model,
+      cleanProductIndex: chosen,
+      singleUnitIndexes: validSingleAny,
+      multiUnitIndexes,
+      printIndices: prints.filter((n) => n !== chosen),
+      productName,
+      macroDetail: fixed.macroDetail,
+      visualDescription: fixed.visualDescription,
+      needsIsolation,
+      unitCounts,
+    };
   }
   return { ok: false, error: lastErr || "visão indisponível" };
 }
