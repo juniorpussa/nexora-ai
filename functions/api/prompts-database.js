@@ -1192,7 +1192,7 @@ export function montarPromptContinuoVeo31({
   const lines = [
     `Vertical 9:16 commercial shot on ${cenarioFinal} with creamy bokeh; the single product is ${pf.posturaObrigatoria} with a natural contact shadow (no black cutout background).`,
     `100% fidelity to ${anchorShort}: rigid solid static object, zero mechanical movement, parts never open, close, bend, fold or articulate; exact shape, colors, finishes, and unmarked surfaces.`,
-    `All energy in camera and light: controlled steady camera push-in and subtle smooth horizontal glide keeping the exact product geometry locked, revealing ${macroShort} without distorting or replacing parts.`,
+    `All energy in camera and light: subtle controlled rotation and smooth zoom-ins onto real surface details and finishes (${macroShort}) from 00:00 in the niche environment (never a plain white background at start), keeping 100% product geometry locked with no mechanical movement and no unstable tip balancing.`,
     `Clean balanced studio lighting (${luzFinal}) sculpting real surface texture and natural contact shadow with zero orange glow, zero light flare, and zero motion trail.`,
     `Continuous live camera motion until the very last frame at ${tEnd}s — never static, never frozen, zero burned text or audio.${correcaoAuditoria ? ` ${String(correcaoAuditoria).slice(0, 120)}` : ""}`,
   ];

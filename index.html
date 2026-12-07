@@ -5834,11 +5834,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const rawNicheSfx = (typeof window.NEXORA_GET_NICHE_PROFILE === "function" && Number(window.NEXORA_GET_NICHE_PROFILE()?.sfxScale)) || 1.0;
         const nicheSfxMult = Math.max(1.12, Math.min(1.28, rawNicheSfx < 1.12 ? 1.14 : rawNicheSfx));
         const sfxScale = (voiceMixedOk ? (fxOn ? 1.24 : 0.96) : (fxOn ? 1.34 : 1.08)) * nicheSfxMult;
-        scheduleSoftSubHit(offCtx, comp, 0.0, 1.04 * sfxScale);
-        scheduleCrispSnapHit(offCtx, comp, nBuf, 0.02, 0.85 * sfxScale);
+        const hasRealCuts = Array.isArray(segments) && segments.length > 1;
+        scheduleSoftSubHit(offCtx, comp, 0.0, 0.85 * sfxScale);
         const lastIdx = segments.length - 1;
         if (segments.length === 1 && totalSec >= 6) {
-          // Veo 3.1 contínuo no Modo Completo: SFX rápidos (whoosh + snap + impacto) sincronizados nos pontos de staccato/snap-zoom e entrada da CTA final
+          // Clipe único contínuo sem cortes: mantém apenas o pulso inicial discreto e o riser da CTA (zero whoosh órfão sem corte)
           const beats = [
             { t: totalSec * 0.22, kind: "snap" },
             { t: totalSec * 0.46, kind: "whoosh" },
@@ -5847,6 +5847,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           ];
           beats.forEach((b, bi) => {
             if (b.t <= 0.35 || b.t >= totalSec - 0.25) return;
+            if (b.kind !== "cta_riser" && !hasRealCuts) return;
             if (b.kind === "cta_riser") {
               scheduleCinemaRiser(offCtx, comp, nBuf, b.t, 0.52, 1.08 * sfxScale);
               scheduleSubtleWhoosh(offCtx, comp, nBuf, b.t, 2, 1.18 * sfxScale);
@@ -8175,7 +8176,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const samePngAsShot0 = i > 0 && !hasSecondDistinctPng;
               pipeStates[i].status = `compondo cena 9:16 (${act.shotAngleRole || (i % 2 === 1 ? "lateral_detail" : "frontal_hero")}) com apoio real...`;
               renderPipelineUI();
-              const composedScene = isVeoContinuous ? kfUrl : ((nxDirector && nxDirector.scene ? await nxSceneKeyframe(i, act, kfUrl) : "") || (await nxVeoKeyframe(i, kfUrl, veoDirectorFields, act.shotAngleRole || "", samePngAsShot0)));
+              const composedScene = isVeoContinuous ? ((nxDirector && nxDirector.scene ? await nxSceneKeyframe(i, act, kfUrl) : "") || kfUrl) : ((nxDirector && nxDirector.scene ? await nxSceneKeyframe(i, act, kfUrl) : "") || (await nxVeoKeyframe(i, kfUrl, veoDirectorFields, act.shotAngleRole || "", samePngAsShot0)));
               kfUrl = composedScene || kfUrl;
             }
             if (!kfUrl) {
