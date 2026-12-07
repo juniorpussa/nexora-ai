@@ -1588,14 +1588,8 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <div>
                   <label for="videoEngine">Motor de Vídeo 3D</label>
                   <select id="videoEngine">
-                    <option value="veo31" selected>⭐ Veo 3.1 Econômico (Lite • Menor Custo • Trilha real + Voz • Padrão)</option>
-                    <option value="veo31_native">🎬 Veo 3.1 Cinema Nativo (Fast • Trilha + SFX sincronizados pelo Veo)</option>
-                    <option value="h3_max">MiniMax H3-Max (Reference + Image-to-Video • Manual)</option>
-                    <option value="veo_lite" selected>Veo 3.1 Lite 720p (Manual)</option>
-                    <option value="seedance_lite">🎬 Seedance 1.0 Lite 5s 720p (Manual)</option>
-                    <option value="kling_std">⚡ Kling 2.1 Standard 5s (Manual)</option>
-                    <option value="kling">🏆 Kling v2.6 Pro 5s (Manual)</option>
-                    <option value="veo">💎 Veo 3.1 Fast 4s (Manual)</option>
+                    <option value="h3_max" selected>⚡ H3 Max Multi-Ângulo (Padrão • US$ 0,05/s) — Hero PNG + Perfil Oposto juntos, máxima fidelidade 3D</option>
+                    <option value="kling26">🎬 Kling 2.6 Pro Cinema (Superprodução • US$ 0,07/s) — realismo de mãos, luz editorial e câmera cinematográfica</option>
                   </select>
                 </div>
                 <div>
@@ -7450,8 +7444,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // Fôlego seguro para fila controlada (máx 2 simultâneos = 2 ondas sem estourar 429/502 na fal.ai)
       const minHeadroom = targetSec >= 30 ? 540 : targetSec >= 20 ? 480 : targetSec >= 15 ? 360 : 330;
       const limitSec = rawLimitSec === 270 ? Math.max(rawLimitSec, minHeadroom) : rawLimitSec;
-      const chosenEngine = videoEngine.value || "veo31";
-      const isVeo = /^veo31/.test(chosenEngine);
+      const chosenEngine = videoEngine.value || "h3_max";
+      // H3 Max (multi-ângulo) e Kling 2.6 Pro usam o mesmo pipeline de diretor/6 blocos/auditoria; o servidor escolhe o endpoint e bloqueia modelos > US$ 0,10/s
+      const isVeo = /^veo31/.test(chosenEngine) || chosenEngine === "h3_max" || chosenEngine === "kling26";
       const isVeoNative = chosenEngine === "veo31_native";
       const mKey = musicPreset.value;
       const wantsVoice = enableVideoVoiceover.checked;
@@ -7521,7 +7516,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = retryState?.engineUsed || (isVeo ? `Veo 3.1 ${isVeoNative ? "Cinema Nativo (Fast + áudio nativo)" : "Econômico (Lite)"} • ${totalUnique}×4s 720p Multi-Ângulo` : chosenEngine === "h3_max" ? `MiniMax H3-Max ${totalUnique} clipes • ${totalUnique * 2} Cenas (Reference → Image-to-Video)` : chosenEngine === "veo_lite"
+      let engineUsed = retryState?.engineUsed || (chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 ${isVeoNative ? "Cinema Nativo (Fast + áudio nativo)" : "Econômico (Lite)"} • ${totalUnique}×4s 720p Multi-Ângulo` : chosenEngine === "h3_max" ? `MiniMax H3-Max ${totalUnique} clipes • ${totalUnique * 2} Cenas (Reference → Image-to-Video)` : chosenEngine === "veo_lite"
         ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
         : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
@@ -7949,7 +7944,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     clipChainSkip: chainSkip,
                     sceneRole: act.role || "",
                     engine: chosenEngine,
-                    videoEngine: isVeo ? (isVeoNative ? "veo-3.1-native" : "veo-3.1") : (chosenEngine === "h3_max" ? "h3-max" : undefined),
+                    videoEngine: chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? (isVeoNative ? "veo-3.1-native" : "veo-3.1") : undefined)),
+                    referenceImages: (() => {
+                      if (chosenEngine !== "h3_max") return undefined;
+                      const ang = Array.isArray(window.nexora3Angles) ? window.nexora3Angles : [];
+                      const pickRef = (e) => e ? ((/^https?:/.test(e.url || "") ? e.url : "") || e.dataUrl || e.url || "") : "";
+                      const refs = [pickRef(ang[0]), pickRef(ang[1])].filter(Boolean);
+                      return refs.length ? refs : undefined;
+                    })(),
                     veoDirector: isVeo ? (veoDirectorFields || undefined) : undefined,
                     productName: (inlineProductName?.value || "").trim(),
                     visualDescription: (document.getElementById("productDetailHint")?.value || "").trim(),

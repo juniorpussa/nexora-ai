@@ -138,7 +138,7 @@ const ALLOWED_SCENE_MODELS = new Set([
 // ============================================================================
 // V53: motor padrão econômico = MiniMax H3-Max (reference-to-video → image-to-video → turbo → Wan 2.2)
 // V101: motor padrão = Veo 3.1 (econômico: lite sem áudio; "veo-3.1-native": fast com trilha+SFX nativos)
-const VIDEO_ENGINE = "veo-3.1";
+const VIDEO_ENGINE = "h3-max";
 
 const CLIP_MODEL_SEEDANCE25_REF = "bytedance/seedance-2.5/us/reference-to-video";
 const CLIP_MODEL_H3_MAX_REF = "minimax/h3-max/reference-to-video";
@@ -147,6 +147,11 @@ const CLIP_MODEL_H3_MAX_TURBO = "minimax/h3-max-turbo/image-to-video";
 const CLIP_MODEL_WAN22_A14B = "fal-ai/wan/v2.2-a14b/image-to-video";
 const CLIP_MODEL_VEO31_LITE = "fal-ai/veo3.1/lite/image-to-video";
 const CLIP_MODEL_VEO31_FAST = "fal-ai/veo3.1/fast/image-to-video";
+const CLIP_MODEL_KLING26_PRO = "fal-ai/kling-video/v2.6/pro/image-to-video";
+// PROTEÇÃO DE CUSTO: nenhum clipe acima de US$ 0,10/s (Seedance 2.5, Sora, Veo 3 Fast etc. ficam bloqueados no servidor)
+const MAX_CLIP_USD_PER_SEC = 0.10;
+const KLING_CLIP_SECONDS = 5;
+const H3_MAX_RESOLUTION = "768P";
 const VEO_CLIP_SECONDS = 4; // Multi-ângulo real: tomadas rápidas de 4s (suportado nativamente: 4s/6s/8s) com 1 direção cinética forte por clipe!
 function resolveVeoClipSeconds(body) {
   const raw = Number(String(body?.duration ?? body?.clipSeconds ?? body?.veoDuration ?? "").replace(/[^\d.]/g, ""));
@@ -156,6 +161,9 @@ function resolveVeoClipSeconds(body) {
 
 // Cadeia de fallback por motor (rede de segurança final: Wan 2.2 A14B)
 const VIDEO_ENGINE_CHAINS = {
+  // H3 Max multi-ângulo (Hero PNG + Perfil Oposto) → H3 image-to-video → Veo 3.1 Lite (motor anterior, barato)
+  "h3-max": [CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
+  "kling-2.6": [CLIP_MODEL_KLING26_PRO, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
   "veo-3.1": [CLIP_MODEL_VEO31_LITE, CLIP_MODEL_VEO31_FAST],
   "veo-3.1-native": [CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE],
 };
@@ -169,16 +177,18 @@ const CLIP_MODEL_TIERS = {
   [CLIP_MODEL_H3_MAX]: 3,
   [CLIP_MODEL_H3_MAX_TURBO]: 3,
   [CLIP_MODEL_WAN22_A14B]: 3,
+  [CLIP_MODEL_KLING26_PRO]: 3,
 };
 
 const CLIP_MODEL_LABELS = {
   [CLIP_MODEL_VEO31_LITE]: "Veo 3.1 Lite",
   [CLIP_MODEL_VEO31_FAST]: "Veo 3.1 Fast",
-  [CLIP_MODEL_SEEDANCE25_REF]: "Seedance 2.5 Reference (multi-corte)",
+  [CLIP_MODEL_SEEDANCE25_REF]: "Seedance 2.5 Reference (BLOQUEADO: custo)",
   [CLIP_MODEL_H3_MAX_REF]: "MiniMax H3-Max Reference",
   [CLIP_MODEL_H3_MAX]: "MiniMax H3-Max",
   [CLIP_MODEL_H3_MAX_TURBO]: "MiniMax H3-Max Turbo",
   [CLIP_MODEL_WAN22_A14B]: "Wan 2.2 A14B",
+  [CLIP_MODEL_KLING26_PRO]: "Kling 2.6 Pro (sem áudio)",
 };
 
 // Segundos por clipe de cada motor
@@ -196,6 +206,7 @@ const CLIP_COST_USD_PER_SEC_DEFAULT = {
   [CLIP_MODEL_H3_MAX]: 0.03, // V53: image-to-video US$ 0,03/s
   [CLIP_MODEL_H3_MAX_TURBO]: 0.03, // estimativa (ajuste via FAL_CLIP_COSTS_JSON)
   [CLIP_MODEL_WAN22_A14B]: 0.03,
+  [CLIP_MODEL_KLING26_PRO]: 0.07, // generate_audio:false → US$ 0,07/s
 };
 
 // TETOS POR VÍDEO COMPLETO (informativos; só bloqueiam se CLIP_ENFORCE_BUDGET=true)
@@ -1100,8 +1111,36 @@ function getRuntimeConfig(env) {
 
 function normalizeVideoEngine(raw) {
   const s = String(raw || "").trim().toLowerCase();
-  if (!s || !/veo/.test(s)) return "";
+  if (!s) return "";
+  if (/kling/.test(s)) return "kling-2.6";
+  if (/h3|minimax|hailuo/.test(s)) return "h3-max";
+  if (!/veo/.test(s)) return ""; // seedance / sora / qualquer outro: ignorado (custo) → motor padrão
   return /native|nativ|cinema|audio/.test(s) ? "veo-3.1-native" : "veo-3.1";
+}
+
+// Cadeia permitida: remove qualquer modelo acima do teto de custo por segundo (nunca devolve cadeia vazia)
+function allowedClipChain(engine, costTable) {
+  const raw = VIDEO_ENGINE_CHAINS[engine] || VIDEO_ENGINE_CHAINS[VIDEO_ENGINE];
+  const table = costTable || CLIP_COST_USD_PER_SEC_DEFAULT;
+  const ok = raw.filter((m) => Number(table[m] ?? 1) <= MAX_CLIP_USD_PER_SEC);
+  return ok.length ? ok : VIDEO_ENGINE_CHAINS[VIDEO_ENGINE].filter((m) => Number(table[m] ?? 1) <= MAX_CLIP_USD_PER_SEC);
+}
+
+// Prompt compacto (H3/Kling têm limite de caracteres menor que o Veo): reordena para que CÂMERA e TRAVAS fiquem sempre antes do cenário
+function composeCompactVideoPrompt(raw) {
+  const s = String(raw || "");
+  const iLock = s.indexOf("PRODUCT LOCK");
+  const iSet = s.indexOf("SET & REAL PHYSICS");
+  const iLocks = s.indexOf("LOCKS:", iSet);
+  const iCam = s.indexOf("CAMERA &", iLocks);
+  if (iLock < 0 || iSet < iLock || iLocks < iSet || iCam < iLocks) return s;
+  const head = s.slice(0, iLock).trim();
+  const plock = s.slice(iLock, iSet).trim();
+  const setPart = s.slice(iSet, iLocks).trim();
+  let locks = s.slice(iLocks, iCam).trim();
+  locks = locks.replace(/\s*Exclude:[^.]*\./i, "");
+  const cam = s.slice(iCam).trim();
+  return [head, cam, locks, plock, setPart].filter(Boolean).join(" ");
 }
 
 function resolveVideoEngine(body, cfg) {
@@ -1119,6 +1158,7 @@ const isVeoModel = (m) => m === CLIP_MODEL_VEO31_LITE || m === CLIP_MODEL_VEO31_
 const isH3Model = (m) => m === CLIP_MODEL_H3_MAX || m === CLIP_MODEL_H3_MAX_REF || m === CLIP_MODEL_H3_MAX_TURBO;
 
 function clipSecondsForModel(model, body, totalSeconds) {
+  if (model === CLIP_MODEL_KLING26_PRO) return KLING_CLIP_SECONDS;
   if (model === CLIP_MODEL_SEEDANCE25_REF) return Number(resolveSeedanceDuration(body, totalSeconds));
   if (isVeoModel(model)) return resolveVeoClipSeconds(body);
   if (isH3Model(model)) return H3_MAX_DURATION;
@@ -1360,6 +1400,48 @@ function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
   return `${body} ${CLEAN_FRAME_SHIELD_CLAUSE}`.replace(/\s{2,}/g, " ").trim();
 }
 
+// H3 Max reference-to-video (schema fal.ai): reference_image_urls (Image 1, Image 2…), image_url = 1º frame opcional, duration (float), aspect_ratio, resolution, prompt_expansion_mode
+function buildH3MaxRefPayload({ prompt, imageUrls, firstFrameUrl, seed }) {
+  const refs = (Array.isArray(imageUrls) ? imageUrls : []).filter((u) => typeof u === "string" && u.trim()).slice(0, 2);
+  return {
+    prompt,
+    reference_image_urls: refs,
+    ...(firstFrameUrl && !refs.includes(firstFrameUrl) ? { image_url: firstFrameUrl } : {}),
+    duration: H3_MAX_DURATION,
+    aspect_ratio: "9:16",
+    resolution: H3_MAX_RESOLUTION,
+    prompt_expansion_mode: "disabled",
+    enable_safety_checker: true,
+    ...(Number.isFinite(seed) ? { seed } : {}),
+  };
+}
+
+// H3 Max image-to-video (fallback)
+function buildH3MaxPayload({ prompt, imageUrl, seed }) {
+  return {
+    prompt,
+    image_url: imageUrl,
+    duration: H3_MAX_DURATION,
+    resolution: H3_MAX_RESOLUTION,
+    prompt_expansion_mode: "disabled",
+    enable_safety_checker: true,
+    ...(Number.isFinite(seed) ? { seed } : {}),
+  };
+}
+
+// Kling 2.6 Pro image-to-video (schema fal.ai): start_image_url, duration "5"|"10", negative_prompt, generate_audio:false (US$ 0,07/s). Sem aspect_ratio: o enquadramento 9:16 vem da imagem inicial.
+function buildKlingPayload({ prompt, negativePrompt, imageUrl }) {
+  return {
+    prompt,
+    start_image_url: imageUrl,
+    duration: String(KLING_CLIP_SECONDS),
+    negative_prompt: String(negativePrompt || VEO_NEGATIVE_PROMPT).slice(0, 900),
+    generate_audio: false,
+    enable_safety_checker: true,
+  };
+}
+
+
 function buildVeoPayload({ prompt, negativePrompt, imageUrl, audio, seed, durationSeconds }) {
   const dur = [4, 6, 8].includes(Number(durationSeconds)) ? Number(durationSeconds) : VEO_CLIP_SECONDS;
   return {
@@ -1483,7 +1565,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
     env +
     `Single full-frame vertical portrait commercial photograph. SINGLE-VARIATION LOCK: render STRICTLY ONE (1) single product unit in ONE (1) single primary color/variation ONLY — if the input shows multiple units, kits, sizes, or color variants side by side, isolate ONLY the single primary hero unit and completely remove all secondary units or color variations. PRODUCT FIDELITY: preserve 100% identical geometry, shape, colors, materials, buttons, and visible details of the exact same ${anchorText} from this reference PNG; zero invented parts, zero extra accessories, zero shape distortion. ` +
     postureInstruction + " " +
-    "LOCKS: strictly preserve exact original geometry, proportions, and parts from the reference image, rigid solid object, NO shape distortion, NO extra loose parts, NO altered mechanism, NO extra tabs, NO invented stands or fittings, NO shape morphing, NO self-moving pieces, NO invented springs or metal rods; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, product simply rests on top; crisp sharp focus across every cut, NO heavy motion blur, NO smeared transitions; NO circular light halo, NO glowing ring or neon circle behind the product. ZERO INVENTED SUPPORTS: no stand, pedestal, holder, riser, easel, floating prop or packaging. " +
+    "LOCKS: strictly preserve exact original geometry, proportions, and parts from the reference image, rigid solid object, stationary product that NEVER spins or rotates like a top (only the camera moves), NO shape distortion, NO extra loose parts, NO altered mechanism, NO invented stands; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets in the surface, product simply rests on top; crisp sharp focus, NO heavy motion blur, NO smeared transitions, no halo or outline around the product. ZERO INVENTED SUPPORTS: no stand, pedestal, holder, riser, easel, floating prop or packaging. " +
     "Camera setup — " + view + ". " + framingRule + " Natural neutral commercial studio lighting only.",
     2100
   );
@@ -1580,7 +1662,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
             ? "anchored exclusively to this single low-angle hero reference PNG"
             : "anchored exclusively to this single frontal hero reference PNG";
   const restingPosture = shotAngleRole === "ergonomic_demo"
-    ? `held naturally and steadily by a ${nicheHand} gripping the handle or body the way it is really used (strictly five realistic fingers) over ${restingSupport}`
+    ? `held naturally and steadily by a ${nicheHand} gripping the handle or body the way it is really used (all five digits naturally shaped) over ${restingSupport}`
     : (elongatedOrHandled
       // GRAVIDADE NATURAL: ferramenta/alicate/cortador/item com cabo ou alça NUNCA em pé na ponta do cabo — sempre deitado (ignora postura vinda do LLM)
       ? `lying flat horizontally on its side with full stable body contact directly on ${restingSupport} and crisp grounded contact shadow, NEVER standing upright or balanced on the thin tip of its handle, NEVER floating`
@@ -1607,7 +1689,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     frontal_hero: `WIDE ESTABLISHING HOOK → ORBIT & PUNCH-IN (0.0-2.0s → 2.0-4.0s): opens on a wide establishing view of the product inside its immersive 3D set, then an immediate energetic studio orbit around the front three-quarter of ${shortSubject}, then accelerates into a crisp decisive punch zoom toward the opposite side contour with natural reflections`,
     lateral_detail: `OPPOSITE PROFILE WHIP-GLIDE (0.0-2.0s → 2.0-4.0s): brisk tabletop lateral whip tracking along the side profile of ${shortSubject}, smoothly tilting into a closer three-quarter contour pass highlighting 3D depth and sculpted finish (${realDetails || "contours, bevels, finish"})`,
     macro_closeup: `TIGHT 100MM MACRO RACK-FOCUS PUSH (0.0-2.0s → 2.0-4.0s): razor-sharp macro cinema lens gliding closely across real surface textures, seams, and physical details (${realDetails || "authentic material grain and craftsmanship"}), pushing tighter with crisp optical rack focus`,
-    ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (strictly five natural realistic fingers) ${precisionGuard ? `holds ${shortSubject} firmly by its real grip and slowly presents its construction and ergonomics in the palm, showing how it is used (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} correctly by its real grip and uses it exactly for its real function (${perfilDinamico.usoReal})`}, an anatomically natural hand actively demonstrating real use of the product (performing its function, never just resting on the still object), exact rigid product geometry, NO bending, NO stretching, NO shape warping, while a responsive camera pushes in cleanly`,
+    ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (all five digits naturally shaped) ${precisionGuard ? `holds ${shortSubject} firmly by its real grip and slowly presents its construction and ergonomics in the palm, showing how it is used (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} correctly by its real grip and uses it exactly for its real function (${perfilDinamico.usoReal})`}, a naturally shaped hand actively demonstrating real use of the product (performing its function, never just resting on the still object), exact rigid product geometry, NO bending, NO stretching, NO shape warping, while a responsive camera pushes in cleanly`,
     elevated_reveal: `ELEVATED OVERHEAD TO THREE-QUARTER SWEEP (0.0-2.0s → 2.0-4.0s): dynamic high-angle overhead camera descending smoothly while orbiting into an elevated three-quarter reveal of ${shortSubject} firmly grounded with crisp contact shadow`,
     low_angle_orbit: `LOW-ANGLE HEROIC DOLLY SWEEP (0.0-2.0s → 2.0-4.0s): dramatic tabletop-level low-angle dolly gliding upward and sideways around ${shortSubject}, pulling cleanly into a commanding flagship commercial silhouette`,
   };
@@ -1623,11 +1705,11 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const setNeedsScene = !normalizarTexto(restingPosture).includes(normalizarTexto(sceneSet).slice(0, 40));
   const rawSixBlocks = [
     // Block 1: Direção cinematográfica cinética e contínua (zero câmera parada!)
-    `Dynamic high-retention vertical commercial shot for ${audience}: fast-paced editing with rapid dry straight cuts (clean frame: no particles, no sparkles, no light rays, no glowing rings, no flares, never text or graphics), immediate kinetic camera motion from frame 1, decisive punch zooms, controlled whip glides, smooth studio camera orbit revealing multiple angles and 3D depth, razor-sharp optical focus.`,
+    `Dynamic high-retention vertical commercial shot for ${audience}: fast dry straight cuts, immediate camera motion from frame 1, decisive punch zooms, controlled whip glides, smooth studio orbit showing 3D depth, razor-sharp focus, clean frame with no particles, flares or graphics.`,
     // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
     `PRODUCT LOCK (${angleLock}): strictly ONE (1) single isolated unit in ONE (1) single color/variation ONLY (never multiple units or mixed color variants together) — exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
     // Block 3: Física real, superfície do nicho e iluminação comercial (sem duplicar "directly on")
-    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key and gentle fill only), realistic weight and grounded contact shadow. LOCKS: exact product geometry lock from the Hero PNG, rigid solid structure, NO extra tabs, NO invented parts, stands, bases or fittings, NO shape morphing, stationary product that NEVER spins or rotates like a top (only the camera moves), NO self-moving pieces; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, product simply rests on top; crisp sharp focus across every cut, NO heavy motion blur, NO smeared transitions; NO circular light halo, NO glowing ring or neon circle behind the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
+    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key and gentle fill only), realistic weight and grounded contact shadow. LOCKS: strictly preserve exact original geometry, proportions, and parts from the reference image, rigid solid object, stationary product that NEVER spins or rotates like a top (only the camera moves), NO shape distortion, NO extra loose parts, NO altered mechanism, NO invented stands; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets in the surface, product simply rests on top; crisp sharp focus, NO heavy motion blur, NO smeared transitions, no halo or outline around the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
     // Block 4: Movimento principal dedicado desta tomada (arco cinético em 2 fases)
     motionBlock,
     // Block 5: Correções de auditoria (se houver)
@@ -4039,7 +4121,7 @@ export async function onRequestPost(context) {
     const totalVideoSeconds = resolveTotalVideoSeconds(body);
     if (action === "submit_clip") {
       videoEngine = resolveVideoEngine(body, runtimeCfg);
-      const primaryModel = VIDEO_ENGINE_CHAINS[videoEngine][0];
+      const primaryModel = allowedClipChain(videoEngine, runtimeCfg.costTable)[0];
       clipPlan = planClip(totalVideoSeconds, runtimeCfg, primaryModel, clipSecondsForModel(primaryModel, body, totalVideoSeconds));
       if (runtimeCfg.enforceBudget && !clipPlan.fits) {
         return jsonResponse({
@@ -4339,7 +4421,7 @@ export async function onRequestPost(context) {
         semente: variationSeed,
         tomada: Math.max(0, Math.floor(stitch.cutIndex || 0)),
       });
-      const chain = VIDEO_ENGINE_CHAINS[videoEngine] || VIDEO_ENGINE_CHAINS[VIDEO_ENGINE];
+      const chain = allowedClipChain(videoEngine, runtimeCfg.costTable);
       const veoNativeAudio = videoEngine === "veo-3.1-native";
       const veoFields = body?.veoDirector && typeof body.veoDirector === "object" ? body.veoDirector : {};
       const cutIdxSafe = Math.max(0, Math.floor(stitch.cutIndex || 0));
@@ -4356,10 +4438,8 @@ export async function onRequestPost(context) {
         specsSummary: body?.specsSummary || "",
         directorIdentity: veoFields.identity || "",
       });
-      const veoClipSeconds = resolveVeoClipSeconds(body);
-      const veoPromptFinal = toFalSafePrompt(
-        sanitizeVideoPositivePrompt(
-          `${buildVeoSixBlockPrompt(
+      let veoClipSeconds = resolveVeoClipSeconds(body);
+      const veoPromptRaw = `${buildVeoSixBlockPrompt(
             {
               ...veoFields,
               nicheKey,
@@ -4380,18 +4460,45 @@ export async function onRequestPost(context) {
             cutIdxSafe,
             Math.max(1, Math.floor(Number(body?.sceneTotal) || 1)),
             Array.isArray(body?.veoFixPillars) ? body.veoFixPillars.slice(0, 5) : []
-          )}${promptFix ? ` Mandatory audit correction: ${promptFix}.` : ""}`,
-          2800
-        ),
-        2850
-      );
+          )}${promptFix ? ` Mandatory audit correction: ${promptFix}.` : ""}`;
+      const veoPromptFinal = toFalSafePrompt(sanitizeVideoPositivePrompt(veoPromptRaw, 2800), 2850);
       // Veo bloqueado pelo content checker: o cliente recebe o erro e o crédito é estornado abaixo
       const attempts = [];
       let usedModel = "";
       let sentPayloadPrompt = "";
       const chainSkip = Math.floor(clampNum(body?.clipChainSkip, 0, Math.max(0, chain.length - 1), 0));
+      // Referências multi-ângulo: Hero PNG + Ângulo 2 (perfil oposto) enviados juntos ao H3 Max reference-to-video
+      const refImages = [];
+      for (const arr of [body?.referenceImages, body?.kitAngleUrls]) {
+        if (!Array.isArray(arr)) continue;
+        for (const v of arr) {
+          const n = normalizeSingleImage(v, "image/png");
+          if (n && !refImages.includes(n)) refImages.push(n);
+        }
+      }
+      const compactRaw = composeCompactVideoPrompt(veoPromptRaw);
       for (const model of chain.slice(chainSkip)) {
-        const payload = buildVeoPayload({ prompt: veoPromptFinal, negativePrompt: VEO_NEGATIVE_PROMPT, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed, durationSeconds: veoClipSeconds });
+        let payload;
+        if (model === CLIP_MODEL_H3_MAX_REF) {
+          const refs = (refImages.length ? refImages : [stitch.imageUrl]).slice(0, 2);
+          const lead = refs.length >= 2
+            ? "Image 1 is the frontal hero view and Image 2 is the opposite rear-side profile of the SAME single rigid product: keep its exact geometry, color and parts identical in both. "
+            : "Image 1 is the exact single rigid product: keep its geometry, color and parts identical. ";
+          const body1 = toFalSafePrompt(sanitizeVideoPositivePrompt(compactRaw, 1800), 1830);
+          payload = buildH3MaxRefPayload({ prompt: `${lead}${body1}`.slice(0, 2000), imageUrls: refs, firstFrameUrl: stitch.imageUrl, seed });
+          veoClipSeconds = H3_MAX_DURATION;
+        } else if (model === CLIP_MODEL_H3_MAX) {
+          const body1 = toFalSafePrompt(sanitizeVideoPositivePrompt(compactRaw, 1950), 1990);
+          payload = buildH3MaxPayload({ prompt: body1.slice(0, 2000), imageUrl: stitch.imageUrl, seed });
+          veoClipSeconds = H3_MAX_DURATION;
+        } else if (model === CLIP_MODEL_KLING26_PRO) {
+          const body1 = toFalSafePrompt(sanitizeVideoPositivePrompt(compactRaw, 2300), 2350);
+          payload = buildKlingPayload({ prompt: body1, negativePrompt: VEO_NEGATIVE_PROMPT, imageUrl: stitch.imageUrl });
+          veoClipSeconds = KLING_CLIP_SECONDS;
+        } else {
+          veoClipSeconds = resolveVeoClipSeconds(body);
+          payload = buildVeoPayload({ prompt: veoPromptFinal, negativePrompt: VEO_NEGATIVE_PROMPT, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed, durationSeconds: veoClipSeconds });
+        }
         sentPayloadPrompt = payload.prompt;
         upstream = await falFetch(model, falKey, "POST", payload);
         attempts.push({ model, ok: Boolean(upstream?.ok), status: upstream?.status, ...(upstream?.ok ? {} : { error: formatFalError(upstream?.data, "falha") }) });
@@ -4428,8 +4535,10 @@ export async function onRequestPost(context) {
           pngAnchorMode: "single_angle_per_shot",
           shotAngleRole,
           durationParam: `${veoClipSeconds}s`,
-          imageParam: "image_url",
+          imageParam: usedEndpoint === CLIP_MODEL_H3_MAX_REF ? "reference_image_urls" : (usedEndpoint === CLIP_MODEL_KLING26_PRO ? "start_image_url" : "image_url"),
           aspectRatioParam: "9:16",
+          referenceImagesSent: Math.min(2, refImages.length),
+          maxUsdPerSec: MAX_CLIP_USD_PER_SEC,
           promptChars: (sentPayloadPrompt || veoPromptFinal).length,
           negativePromptChars: VEO_NEGATIVE_PROMPT.length,
         },
