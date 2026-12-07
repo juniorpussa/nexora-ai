@@ -1591,7 +1591,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const setNeedsScene = sceneOverlap < 2;
   const rawSixBlocks = [
     // Block 1: Direção cinematográfica cinética e contínua (zero câmera parada!)
-    `Dynamic high-retention vertical commercial shot for ${audience}: immediate kinetic camera motion from frame 1, decisive punch zooms, controlled whip glides, smooth studio camera orbit revealing multiple angles and 3D depth, razor-sharp optical focus.`,
+    `Dynamic high-retention vertical commercial shot for ${audience}: fast-paced editing with rapid dry cuts and crisp visual effects (clean light and particle accents only, never text or graphics), immediate kinetic camera motion from frame 1, decisive punch zooms, controlled whip glides, smooth studio camera orbit revealing multiple angles and 3D depth, razor-sharp optical focus.`,
     // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
     `PRODUCT LOCK (${angleLock}): strictly ONE (1) single isolated unit in ONE (1) single color/variation ONLY (never multiple units or mixed color variants together) — exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
     // Block 3: Física real, superfície do nicho e iluminação comercial (sem duplicar "directly on")
