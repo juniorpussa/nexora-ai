@@ -4,6 +4,7 @@ Fonte: `../pacote-referencia` (pasta ao lado do repositório). Aqui ficam versio
 
 ## Arquivos de texto versionados
 - `DOSSIE_SUPERPRODUCAO_NEXORA_9_16.md` — dossiê de superprodução 9:16 (4 fases em 10s, decupagem por nicho, travas, formato de saída).
+- `DECUPAGEM_VIDEOS_REFERENCIA.md` — decupagem técnica completa segundo a segundo (1 fps + cortes `scdet` + áudio + câmera + iluminação + física + fórmula transferível) de todos os 19 vídeos `.mp4` (18 únicos + 1 duplicata) e 2 imagens `.png` de `../pacote-referencia`, gerada pela skill `.claude/skills/video-reference-auditor/SKILL.md`.
 
 ## Mídias de referência (não copiadas)
 - `0dc2a4b0-d4e4-4118-93e3-954abc0e87c6.mp4`

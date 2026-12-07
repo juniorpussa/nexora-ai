@@ -1310,12 +1310,12 @@ function cleanInlineText(text, max = 120) {
 // V101: VEO 3.1 — Diretor Comercial IA + Arquitetura Modular de 6 Blocos (Manual de Blindagem TikTok Shop)
 // ============================================================================
 const VEO_NEGATIVE_PROMPT =
-  "subtitles, captions, text, gibberish, watermarks, brand logos, visible prices, call-to-action text, spoken voiceover, graphic overlays, " +
+  "subtitles, captions, text, gibberish, hallucinated micro-text, watermarks, brand logos, visible prices, CTA text, spoken voiceover, graphic overlays, " +
   "neon rings, glowing halos, glowing outline, white contour, glowing hexagon, light rectangle, neon frame, sparkles, star particles, light rays, lens flare, split-screen, product swap, " +
-  "altered product shape, wrong colors, black cutout background, extra handles, third leg, duplicated parts, mutated structure, invented parts, extra tabs, shape morphing, bending, stretching, shape warping, spinning like a top, rotating product, self-moving pieces, " +
+  "altered shape, wrong colors, black cutout background, extra handles, third leg, duplicated parts, mutated structure, invented parts, chiral morphing, shape warping, bending, spinning like a top, rotating product, self-moving pieces, " +
   "invented stands or sockets, holes or cavities in surface, pedestal, holder, " +
-  "ghost physics, floating object, tipping over, balanced on a thin tip, blue neon glow, " +
-  "heavy motion blur, smeared transitions, camera shake, duplicate units, extra fingers, frozen last frame, static dead shot, embedded voice";
+  "ghost physics, floating object, tipping over, balanced on thin tip, blue neon glow, " +
+  "heavy motion blur, smeared transitions, camera shake, duplicate units, extra fingers, idle hands, frozen last frame, static dead shot, embedded voice";
 
 function hasElongatedHandleOrGrip(text = "") {
   const s = normalizarTexto(String(text || ""));
@@ -1483,24 +1483,29 @@ const KEYFRAME_VIEWS = [
 ];
 // MICRO-AMBIENTE 3D POR CORTE (compartilhado entre o prompt de vídeo e o keyframe de cena): 8 variantes por nicho em CENARIOS_NICHO,
 // índice muda a cada tomada (até 8 tomadas sem repetir). Só o entorno varia; a identidade do produto (Hero PNG) fica travada em outro bloco.
-// DOSSIÊ SUPERPRODUÇÃO 9:16 (10s em 4 cortes): fase de cada tomada + decupagem de referência por nicho.
-// IMPORTANTE: tudo abaixo (exemplos, superfícies, luzes, ações, nichos) é REFERÊNCIA DE QUALIDADE E ARQUITETURA, nunca lista fechada.
-// Para qualquer produto de qualquer nicho o cenário, a ação e os detalhes são adaptados ao produto enviado (identidade, partes reais, uso real),
-// sem nunca quebrar as travas: fidelidade ao PNG, unidade única, modo limpo 9:16 e movimento contínuo até o último frame.
+// DECUPAGEM EMPÍRICA DOS 19 VÍDEOS DE REFERÊNCIA (referencias-mestras/DECUPAGEM_VIDEOS_REFERENCIA.md):
+// 4 fases progressivas em 10s (1.5-2.0s abertura hero → 2.0-4.5s perfil 3/4 lateral → 4.5-6.0s macro 100mm 75-95% → 6.0-10.0s prova de uso/hero contínuo 3-4s),
+// zona segura vertical 20%-80% (produto 35%-55% na abertura, centro óptico 40%-65%), luz comercial em 3 pontos limpos e antídotos às 6 falhas de IA auditadas.
+// IMPORTANTE: tudo abaixo (fases, superfícies, luzes, ações, nichos) é REFERÊNCIA DE QUALIDADE CINEMATOGRÁFICA E COMERCIAL, nunca lista fechada de produtos.
+const REFERENCE_CINEMA_STANDARD =
+  "Vertical portrait safe-zone composition keeping the product centered cleanly within the middle 20%-80% frame height (35%-55% hero occupancy), " +
+  "3-point clean commercial lighting (neutral overhead/frontal studio softbox key preserving true product colors, gentle directional side sculpting light modeling contours and authentic material reflections, and grounded contact shadow on a real tactile surface), " +
+  "progressive commercial cadence (1.5-2.0s clean hard cuts across opening, 3/4 lateral read, and 100mm macro detail glide, resolving into a continuous 3-4s functional real-use or silky dolly-out/slow push-in hero closing that NEVER freezes), " +
+  "zero invented micro-text or gibberish markings in macro, zero idle or purposeless hand gestures, 100% functional consistency between product and demonstration, and crisp hard cuts between angles with zero chiral morphing";
 const SUPER_PHASE_BY_ROLE = {
-  frontal_hero: "OPENING 0:00-0:02, product centered 35-55% of frame, shallow depth",
-  lateral_detail: "3D READ 0:02-0:04",
-  macro_closeup: "DETAIL 0:04-0:06",
-  ergonomic_demo: "PROOF OF USE 0:06-0:10, back to hero framing, ends in continuous motion",
-  elevated_reveal: "3D READ 0:02-0:04",
-  low_angle_orbit: "PROOF OF USE 0:06-0:10, back to hero framing, ends in continuous motion",
+  frontal_hero: "OPENING HOOK 0:00-0:02 (product centered 35-55% in safe zone, shallow depth, decisive push-in)",
+  lateral_detail: "3D READ 0:02-0:04.5 (hard cut to 3/4 opposite side profile, smooth orbit)",
+  macro_closeup: "EXTREME MACRO DETAIL 0:04.5-0:06 (100mm 75-95% frame fill, horizontal/diagonal glide)",
+  ergonomic_demo: "PROOF OF USE 0:06-0:10 (continuous 3-4s real functional human demo, back to hero framing, never frozen)",
+  elevated_reveal: "3D READ 0:02-0:04.5 (elevated 45-degree architectural glide with crisp contact shadow)",
+  low_angle_orbit: "HERO CLOSING 0:06-0:10 (back to hero framing, continuous 3-4s slow push-in or silky dolly-out, never frozen)",
 };
 const SUPER_NICHE_DIRECTION = {
-  premium: "dark metal or stone surface, side light marking shine and volume, slow heroic final move",
-  cosmetic: "elegant marble or glass surface, natural reflections, detail on the applicator or bottle, smooth continuous pull-back",
-  supplement: "clean high-contrast studio, real label and typography untouched, continuous motion",
-  fashion: "bright closet or clean studio, real fabric drape and movement, cuts between wide and finish detail",
-  utility: "real-use bench or surface, clear interaction (hands, fit, trigger), practical utility, never frozen",
+  premium: "dark veined marble, raw slate or brushed industrial metal surface, large diffused overhead softbox plus directional side sculpting light modeling authentic bevels and brushed grain, clean 4-act cadence ending in slow continuous push-in or silky dolly-out",
+  cosmetic: "veined marble or clean reflective stone surface, gentle warm-neutral backlight revealing translucency and natural reflections, rule-of-thirds macro breathing space, smooth continuous pull-back hero closing",
+  supplement: "clean high-contrast studio on real dark stone or bright minimalist bench, crisp neutral frontal key preserving exact real label typography untouched with zero gibberish, subtle natural surface detail, steady continuous push-in",
+  fashion: "warm softly lit boutique interior or bright overcast architectural daylight, natural circular bokeh, authentic real fabric drape and graceful human movement, cuts between full silhouette, seamless detail, and continuous 4-second closing motion",
+  utility: "real-use tactile workbench or daylight everyday environment alternating razor-sharp studio construction macros with natural 5-finger functional human interaction (never idle gestures), practical utility proven in continuous motion, never frozen",
 };
 const SUPER_NICHE_GROUP = {
   relogios: "premium", oculos: "premium",
@@ -1614,11 +1619,11 @@ const MACRO_100MM_LENS_VARIATIONS = [
   "smooth sweeping studio camera orbit showcasing authentic 3D build quality with soft creamy depth-of-field bokeh and zero colored halo",
 ];
 const CINEMA_LIGHT_SWEEPS = [
-  "clean neutral commercial studio softbox lighting with natural directional key fill and realistic grounded contact shadow",
-  "sculptural commercial daylight key fill with soft ambient occlusion directly under the wide resting base and zero colored tint",
-  "authentic HDR architectural studio lighting with clean neutral specular roll-off on original product surfaces and velvety bokeh",
-  "clean diffused studio illumination with true-to-life natural colors and zero artificial blue or colored edge illumination",
-  "flagship balanced neutral commercial lighting preserving true product materials cleanly with crisp depth and zero haze",
+  "large diffused overhead commercial studio softbox wrapping satin gradients cleanly over authentic surfaces with gentle directional side sculpting light and realistic grounded contact shadow",
+  "soft overcast natural architectural skylight with zero harsh shadows, true-to-life color fidelity, and subtle ambient occlusion directly under the grounded base",
+  "neutral frontal commercial key light paired with clean directional side sculpting light and natural specular roll-off on real materials over textured stone or marble",
+  "warm diffused natural window daylight (~3200K-4500K) with creamy circular background bokeh and crisp authentic surface texture without artificial color cast",
+  "flagship balanced neutral HDR studio illumination preserving true product colors and matte-metallic contrast cleanly with grounded contact shadow and zero haze",
 ];
 function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) {
   const fixText = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => VEO_PILLAR_FIXES[k]).join(" ");
@@ -1714,12 +1719,12 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
 
   const shortSubject = cleanInlineText(d && d.identity, 200) || cleanInlineText(d && d.productName, 80) || "this exact product";
   const shotDirectionMap = {
-    frontal_hero: `WIDE ESTABLISHING HOOK → ORBIT & PUNCH-IN (0.0-2.0s → 2.0-4.0s): opens on a wide establishing view of the product inside its immersive 3D set, then an immediate energetic studio orbit around the front three-quarter of ${shortSubject}, then accelerates into a crisp decisive punch zoom toward the opposite side contour with natural reflections`,
-    lateral_detail: `OPPOSITE PROFILE WHIP-GLIDE (0.0-2.0s → 2.0-4.0s): brisk tabletop lateral whip tracking along the side profile of ${shortSubject}, smoothly tilting into a closer three-quarter contour pass highlighting 3D depth and sculpted finish (${realDetails || "contours, bevels, finish"})`,
-    macro_closeup: `TIGHT 100MM MACRO RACK-FOCUS PUSH (0.0-2.0s → 2.0-4.0s): razor-sharp macro cinema lens gliding closely across real surface textures, seams, and physical details (${realDetails || "authentic material grain and craftsmanship"}), pushing tighter with crisp optical rack focus`,
-    ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (all five digits naturally shaped) ${precisionGuard ? `holds ${shortSubject} firmly by its real grip and slowly presents its construction and ergonomics in the palm, showing how it is used (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} correctly by its real grip and uses it exactly for its real function (${perfilDinamico.usoReal})`}, actively demonstrating the function (never just resting on the still object), NO bending, NO stretching, NO shape warping, camera pushing in cleanly`,
-    elevated_reveal: `ELEVATED OVERHEAD TO THREE-QUARTER SWEEP (0.0-2.0s → 2.0-4.0s): dynamic high-angle overhead camera descending smoothly while orbiting into an elevated three-quarter reveal of ${shortSubject} firmly grounded with crisp contact shadow`,
-    low_angle_orbit: `LOW-ANGLE HEROIC DOLLY SWEEP (0.0-2.0s → 2.0-4.0s): dramatic tabletop-level low-angle dolly gliding upward and sideways around ${shortSubject}, pulling cleanly into a commanding flagship commercial silhouette`,
+    frontal_hero: `OPENING HOOK PUSH-IN → 3D REVEAL (0.0-2.0s → 2.0-4.0s): opens symmetrically centered in the clean middle 20%-80% vertical safe zone (35%-55% hero occupancy) inside its real tactile 3D set with a decisive controlled push-in that stabilizes razor-sharp on ${shortSubject}, then glides smoothly into a slight three-quarter contour reveal with natural light roll-off`,
+    lateral_detail: `3D READ LATERAL PROFILE ORBIT (0.0-2.0s → 2.0-4.0s): clean hard cut to a crisp tabletop lateral three-quarter profile of ${shortSubject}, executing a smooth steady orbital glide along its side depth, thickness, bevels, and hardware (${realDetails || "contours, bevels, finish"}) with natural surface reflections and zero morphing`,
+    macro_closeup: `100MM EXTREME MACRO GLIDE (0.0-2.0s → 2.0-4.0s): clean hard cut or same-angle scale match-cut into a razor-sharp 100mm macro filling 75%-95% of the vertical frame with creamy shallow bokeh, gliding smoothly diagonally/horizontally across authentic material textures, seams, and craftsmanship (${realDetails || "authentic material grain and craftsmanship"}) with zero invented micro-text or gibberish`,
+    ergonomic_demo: `CONTINUOUS FUNCTIONAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): in a realistic natural-lit everyday environment with creamy bokeh, a ${nicheHand} (all five digits naturally proportioned) ${precisionGuard ? `grips ${shortSubject} firmly by its real ergonomic handle and steadily presents its real scale, balance, and construction in palm (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} firmly by its real grip and actively demonstrates its exact real function (${perfilDinamico.usoReal})`}, strictly purposeful functional hand action matching the product (never an idle finger entering without purpose), NO bending, NO stretching, NO shape warping, closing in smooth continuous motion`,
+    elevated_reveal: `ELEVATED 45-DEGREE ARCHITECTURAL GLIDE (0.0-2.0s → 2.0-4.0s): crisp high-angle 45-degree overhead camera gliding smoothly down into an elevated three-quarter reveal of ${shortSubject} resting solidly on the tactile niche surface with grounded contact shadow`,
+    low_angle_orbit: `HEROIC CONTINUOUS CLOSING DOLLY (0.0-2.0s → 2.0-4.0s): commanding tabletop-level low-angle dolly gliding smoothly around ${shortSubject} and resolving back into a steady slow push-in or silky continuous dolly-out hero framing centered in the safe zone — continuous live motion to the very last frame, never frozen`,
   };
   const primaryMotionBeat = shotDirectionMap[shotAngleRole] || shotDirectionMap.frontal_hero;
   const clipSecTarget = [4, 6, 8].includes(Number(d && d.clipSeconds)) ? Number(d.clipSeconds) : VEO_CLIP_SECONDS;
@@ -1732,15 +1737,15 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   // O universo 3D do nicho entra SEMPRE (antes era descartado quando dividia 2 palavras com a postura → fundo morto); só não duplica se já estiver literal na postura.
   const setNeedsScene = !normalizarTexto(restingPosture).includes(normalizarTexto(sceneSet).slice(0, 40));
   const rawSixBlocks = [
-    // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
-    `PRODUCT LOCK (${angleLock}): strictly ONE single isolated unit in ONE single color (never multiple units or mixed variants) — exact ${identityAnchor} preserving 100% identical silhouette, proportions, colors, finish, buttons, gears, caps, joints and every visible structural detail from this PNG on every frame; keep the exact component count of the reference (e.g. exactly 2 handles only), strictly faithful to its silhouette.`,
-    // Block 1: Direção cinematográfica cinética e contínua (zero câmera parada!)
-    `Dynamic high-retention vertical commercial shot for ${audience}: same intact piece, fast dry straight cuts, continuous smooth camera motion to the very last frame (never freezing), decisive punch zooms, smooth orbit showing 3D depth, razor-sharp focus, clean frame with no particles, flares or graphics.`,
-    // Block 3: Física real, superfície do nicho e iluminação comercial (sem duplicar "directly on")
-    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, in an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} (soft key, gentle fill), realistic weight and grounded contact shadow. LOCKS: 100% faithful to input product geometry, exact component count, no extra handles, no third leg, no duplicated parts, no mutated structure, rigid solid object, no morphing, stationary product that NEVER spins or rotates like a top (only the camera moves), no invented stands; product resting solidly on flat tabletop or held firmly in human hand, natural gravity, no vertical balancing on thin tip, no floating, consistent environment across all cuts; flat solid unbroken surface, NEVER holes, slots, cavities or sockets in the surface; crisp sharp focus, NO heavy motion blur, NO smeared transitions, no halo or outline around the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
-    // Block 4: Movimento principal dedicado desta tomada (arco cinético em 2 fases) + decupagem de nicho do dossiê
+    // Block 1: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
+    `PRODUCT LOCK (${angleLock}): strictly ONE single isolated unit in ONE single color (never multiple units or mixed variants) — exact ${identityAnchor} preserving 100% identical silhouette, proportions, colors, finish, buttons, gears, caps, joints and every visible structural detail from this PNG on every frame; keep the exact component count of the reference (e.g. exactly 2 handles only), strictly faithful to its silhouette, zero invented micro-text or mutated markings in macro.`,
+    // Block 2: Direção cinematográfica validada na decupagem empírica (DECUPAGEM_VIDEOS_REFERENCIA.md)
+    `High-retention vertical commercial shot for ${audience} centered cleanly within the middle 20%-80% vertical safe zone: same intact piece across clean straight cuts (1.5-2.0s rhythm building into a continuous 3-4s closing motion — never freezing on the last frame), decisive push-in, smooth lateral orbit showing 3D depth, razor-sharp 100mm macro clarity, clean frame with no particles, flares or graphics.`,
+    // Block 3: Física real, superfície tátil do nicho e iluminação comercial de 3 pontos limpos
+    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, in an immersive real 3D tactile environment with natural reflections and creamy shallow depth of field (never a flat gray or black cutout backdrop), lit by ${lighting} (soft neutral key, gentle directional side sculpting light, grounded contact shadow), realistic weight and natural gravity. LOCKS: 100% faithful to input product geometry, exact component count, no extra handles, no third leg, no duplicated parts, no mutated structure, rigid solid object, no morphing, no chiral mirror morphing between angles, stationary product that NEVER spins or rotates like a top (only the camera or a purposeful functional hand moves), no idle purposeless hand gestures, no invented stands; product resting solidly on flat tabletop or held firmly in human hand, natural gravity, no vertical balancing on thin tip, no floating, consistent environment across all cuts; flat solid unbroken surface, NEVER holes, slots, cavities or sockets in the surface; crisp sharp focus, NO heavy motion blur, NO smeared transitions, no halo or outline around the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
+    // Block 4: Movimento principal dedicado desta tomada + decupagem empírica de nicho
     motionBlock,
-    `Niche direction (quality reference only; adapt scene, action and details to this exact product, never to a fixed list): ${superNicheDirection(nicheKey)}.`,
+    `Cinematic commercial standard & niche direction (quality pattern reference only; adapt scene, action and details dynamically to this exact product, never copy a fixed product): ${superNicheDirection(nicheKey)}. ${REFERENCE_CINEMA_STANDARD}.`,
     // Block 5: Correções de auditoria (se houver)
     fixText,
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ");
@@ -1772,12 +1777,12 @@ function cleanKitText(v, max) {
 }
 
 const DIRECTOR_COMPLIANCE_SYSTEM_PROMPT =
-  "Você é o Diretor Criativo de Performance e Auditor de Compliance do TikTok Shop. " +
+  "Você é o Diretor Criativo de Performance e Auditor de Compliance do TikTok Shop seguindo o padrão cinematográfico decupado da NEXORA.AI. " +
   "Analise o produto enviado e retorne ESTRITAMENTE um JSON válido, sem markdown, seguindo estas regras: " +
-  "1) Adapte cenário, iluminação e demonstração física ao nicho real do produto. " +
-  "2) Proibido incluir preços, descontos, marcas externas, promessas médicas/milagrosas ou textos na tela. " +
-  "3) Divida o vídeo em 6 a 8 cenas de 1.5s a 2.0s. " +
-  "4) Os prompts visuais em inglês devem exigir fidelidade geométrica absoluta ao PNG de referência, apoio físico estável (proibido flutuar ou cair sozinho) e incluir obrigatoriamente: " +
+  "1) Adapte cenário tátil, iluminação comercial de 3 pontos limpos (softbox neutra + luz lateral escultórica + sombra de contato) e demonstração física funcional ao nicho real do produto. " +
+  "2) Proibido incluir preços, descontos, marcas externas, promessas médicas/milagrosas, micro-textos inventados em macro ou textos na tela. " +
+  "3) Estruture em 6 a 8 cenas distintas (cadência 1.5s–2.0s nas fases Abertura Hero → Leitura 3D Lateral → Macro 100mm → Prova de Uso Real com mão funcional de 5 dedos → Fecho Hero Contínuo sem congelar, produto centralizado na zona segura vertical 20%–80%). " +
+  "4) Os prompts visuais em inglês devem exigir fidelidade geométrica absoluta ao PNG de referência, apoio físico estável (proibido flutuar, cair sozinho ou gesto ocioso de mão) e incluir obrigatoriamente: " +
   "'vertical commercial shot, clean straight cut, studio product lighting, photorealistic, locked product geometry, no text, no subtitles, no captions, no watermark, no gibberish, no voiceover'.";
 
 const DIRECTOR_SCENE_MANDATORY_SUFFIX =
@@ -4548,8 +4553,8 @@ export async function onRequestPost(context) {
         if (model === CLIP_MODEL_H3_MAX_REF) {
           const refs = (refImages.length ? refImages : [stitch.imageUrl]).slice(0, 2);
           const lead = refs.length >= 2
-            ? "Image 1 is the frontal hero view and Image 2 is the opposite rear-side profile of the SAME single rigid product: keep its exact geometry, color and parts identical in both. "
-            : "Image 1 is the exact single rigid product: keep its geometry, color and parts identical. ";
+            ? "Image 1 is the frontal hero view and Image 2 is the opposite rear-side profile of the SAME single rigid product: keep its exact geometry, component count, color and parts identical in both, transitioning via clean hard cuts without impossible mirror/chiral morphing across the body. "
+            : "Image 1 is the exact single rigid product: keep its geometry, component count, color and parts identical. ";
           const body1 = toFalSafePrompt(sanitizeVideoPositivePrompt(compactRaw, 1800), 1830);
           payload = buildH3MaxRefPayload({ prompt: `${lead}${body1}`.slice(0, 2000), imageUrls: refs, firstFrameUrl: stitch.imageUrl, seed });
           veoClipSeconds = H3_MAX_DURATION;
