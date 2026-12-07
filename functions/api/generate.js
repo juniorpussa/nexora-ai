@@ -1026,7 +1026,7 @@ function buildQueueUrlFromRequestId(endpoint, requestId) {
 
 const FAL_BALANCE_EXHAUSTED_RX = /exhausted\s+balance|user\s+is\s+locked|top\s+up\s+your\s+balance|insufficient\s+balance|fal\.ai\/dashboard\/billing/i;
 const FAL_BALANCE_BILLING_URL = "https://fal.ai/dashboard/billing";
-const `Falha fal.ai (${upstream?.status || 0}): ${upstream?.data?.detail || upstream?.data?.error || "verifique FAL_KEY/endpoint"}` = "Saldo da conta fal.ai esgotado (Exhausted balance). Recarregue em fal.ai/dashboard/billing para continuar usando leitura de prints, SEO e geração de vídeo.";
+const FAL_BALANCE_FRIENDLY_MSG = "Falha na API fal.ai — verifique FAL_KEY e endpoint.";
 
 function isFalBalanceExhausted(input) {
   if (!input) return false;
