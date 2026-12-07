@@ -1323,10 +1323,11 @@ function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
     .replace(/\b(?:vertical\s+)?9\s*[:x×\/]\s*16\b/gi, "vertical portrait")
     .replace(/\b16\s*[:x×\/]\s*9\b/gi, "widescreen")
     .replace(/\b(?:4\s*[:x×\/]\s*5|1\s*[:x×\/]\s*1)\b/gi, "portrait")
-    .replace(/\b180\s*[-–]?\s*degree(?:s)?\b/gi, "wide sweeping")
+    // termos técnicos de ângulo viram linguagem visual pura (a câmera se move, nada é desenhado na tela)
+    .replace(/\b180\s*[-–]?\s*degree(?:s)?(?:\s+(?:camera\s+)?(?:orbit|sweep|arc|turn|rotation|pan))?\b/gi, "smooth semicircular camera sweep around the stationary product")
     .replace(/\b360\s*[-–]?\s*degree(?:s)?\b/gi, "full sweeping")
     .replace(/\b(?:45|60|90|35)\s*[-–]?\s*degree(?:s)?\b/gi, "three-quarter")
-    .replace(/\b180\s*°/gi, "wide sweeping")
+    .replace(/\b180\s*°(?:\s+(?:camera\s+)?(?:orbit|sweep|arc|turn|rotation|pan))?/gi, "smooth semicircular camera sweep around the stationary product")
     .replace(/\b(?:orbital\s+camera\s+arcs?|camera\s+arcs?|orbital\s+arcs?)\b/gi, "smooth studio camera orbit")
     .replace(/\barcs?\b/gi, "smooth sweep")
     .replace(/\bring[-\s]*lights?\b/gi, "soft studio key light")
@@ -1573,7 +1574,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
 
   const shortSubject = cleanInlineText(d && d.identity, 200) || cleanInlineText(d && d.productName, 80) || "this exact product";
   const shotDirectionMap = {
-    frontal_hero: `HOOK ORBIT & PUNCH-IN (0.0-2.0s → 2.0-4.0s): starts with an immediate energetic studio orbit around the front three-quarter of ${shortSubject}, then accelerates into a crisp decisive punch zoom toward the opposite side contour with dynamic specular light sweep`,
+    frontal_hero: `WIDE ESTABLISHING HOOK → ORBIT & PUNCH-IN (0.0-2.0s → 2.0-4.0s): opens on a wide establishing view of the product inside its immersive 3D set, then an immediate energetic studio orbit around the front three-quarter of ${shortSubject}, then accelerates into a crisp decisive punch zoom toward the opposite side contour with dynamic specular light sweep`,
     lateral_detail: `OPPOSITE PROFILE WHIP-GLIDE (0.0-2.0s → 2.0-4.0s): brisk tabletop lateral whip tracking along the side profile of ${shortSubject}, smoothly tilting into a closer three-quarter contour pass highlighting 3D depth and sculpted finish (${realDetails || "contours, bevels, finish"})`,
     macro_closeup: `TIGHT 100MM MACRO RACK-FOCUS PUSH (0.0-2.0s → 2.0-4.0s): razor-sharp macro cinema lens gliding closely across real surface textures, seams, and physical details (${realDetails || "authentic material grain and craftsmanship"}), pushing tighter with crisp optical rack focus`,
     ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (strictly five natural realistic fingers) smoothly lifts, tilts, or presents ${shortSubject} demonstrating ${perfilDinamico.usoReal} while a responsive commercial camera pushes in cleanly without deforming the product`,
@@ -1588,14 +1589,15 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
 
   const postureWords = new Set(normalizarTexto(restingPosture).split(/\s+/).filter((w) => w.length >= 4));
   const sceneOverlap = normalizarTexto(sceneSet).split(/\s+/).filter((w) => w.length >= 4 && postureWords.has(w)).length;
-  const setNeedsScene = sceneOverlap < 2;
+  // O universo 3D do nicho entra SEMPRE (antes era descartado quando dividia 2 palavras com a postura → fundo morto); só não duplica se já estiver literal na postura.
+  const setNeedsScene = !normalizarTexto(restingPosture).includes(normalizarTexto(sceneSet).slice(0, 40));
   const rawSixBlocks = [
     // Block 1: Direção cinematográfica cinética e contínua (zero câmera parada!)
     `Dynamic high-retention vertical commercial shot for ${audience}: fast-paced editing with rapid dry cuts and crisp visual effects (clean light and particle accents only, never text or graphics), immediate kinetic camera motion from frame 1, decisive punch zooms, controlled whip glides, smooth studio camera orbit revealing multiple angles and 3D depth, razor-sharp optical focus.`,
     // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
     `PRODUCT LOCK (${angleLock}): strictly ONE (1) single isolated unit in ONE (1) single color/variation ONLY (never multiple units or mixed color variants together) — exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
     // Block 3: Física real, superfície do nicho e iluminação comercial (sem duplicar "directly on")
-    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? ` in ${sceneSet}` : ""}, lit by ${lighting} with classic three-point studio lighting (soft key, gentle fill and a crisp neutral-white rim edge light separating the product from the background), realistic weight and grounded contact shadow with zero invented stands or pedestals.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
+    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? ` in ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key, gentle fill and a crisp neutral-white rim edge light separating the product from the background), realistic weight and grounded contact shadow with zero invented stands or pedestals.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
     // Block 4: Movimento principal dedicado desta tomada (arco cinético em 2 fases)
     motionBlock,
     // Block 5: Correções de auditoria (se houver)
@@ -1865,6 +1867,7 @@ const OPENROUTER_FLASH_MODELS = [
   "google/gemini-2.0-flash-001",
 ];
 const OPENROUTER_MAX_TOKENS = 450; // teto: evita reserva excessiva de créditos no OpenRouter
+const OPENROUTER_MAX_TOKENS_SEO = 750; // exceção só para o JSON de SEO (multi-plataforma): em 450 o JSON era cortado ("JSON inválido")
 
 function isLlmEndpoint(endpointPath) {
   return /^\/?(?:fal-ai\/any-llm(\/vision)?|openrouter(\/.*)?)\/?$/.test(String(endpointPath || ""));
@@ -1897,7 +1900,7 @@ async function callOpenRouterVisionOrText(bodyObj, timeoutMs) {
           model,
           messages,
           temperature: typeof bodyObj?.temperature === "number" ? bodyObj.temperature : 0.4,
-          max_tokens: Math.min(OPENROUTER_MAX_TOKENS, Math.max(50, Number(bodyObj?.max_tokens) || 800)),
+          max_tokens: Math.min(bodyObj?.seo_json ? OPENROUTER_MAX_TOKENS_SEO : OPENROUTER_MAX_TOKENS, Math.max(50, Number(bodyObj?.max_tokens) || 800)),
         }),
         signal: ctrl.signal,
       });
@@ -2202,7 +2205,8 @@ async function generateSeoPack(body, falKey) {
       system_prompt: "Você é especialista em SEO de e-commerce e vídeos curtos no Brasil. Responde somente JSON válido.",
       prompt,
       temperature: Math.min(1.2, Math.max(0.3, Number(body.temperature ?? 0.8))),
-      max_tokens: 450,
+      seo_json: true,
+      max_tokens: 750,
     }, 40000);
     const raw = r.ok ? extractTextOutput(r.data) : "";
     if (!r.ok && isFalBalanceExhausted(r.data)) {
