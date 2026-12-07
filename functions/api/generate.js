@@ -1270,15 +1270,12 @@ function cleanInlineText(text, max = 120) {
 // V101: VEO 3.1 — Diretor Comercial IA + Arquitetura Modular de 6 Blocos (Manual de Blindagem TikTok Shop)
 // ============================================================================
 const VEO_NEGATIVE_PROMPT =
-  "subtitles, captions, spoken voiceover, narration, text on screen, gibberish, 9:16 watermark, " +
-  "visible prices, discounts, call-to-action text, clica na sacolinha, shopping cart icon, buy now button, " +
-  "graphic overlays, geometric rings, white arcs, circles drawn on screen, split-screen, multi-panel collage, mirror effect, " +
-  "product swap, generic substitute, invented parts, extra buttons, fake dials, fake scales, shape distortion, conflicting dual angles, " +
-  "acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, " +
-  "ghost physics, tipping over, falling product, sliding on its own, floating object, balanced upright on thin handle tips, " +
-  "holes in the surface, slots or cavities cut into the table or countertop, sockets, cutouts, recessed holder, product inserted or fitted into the surface, product clipped or mounted into anything, invented base, invented mount, invented socket, invented fitting, invented parts, tool standing on its handle end, pliers standing upright on the tip of the handle, cutter balanced vertically on its grip, tool or handled product impossibly balanced on a single point, levitating tool, " +
-  "blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, embossed micro-lettering, " +
-  "watermarks, brand logos, competitor brands, duplicate units, multiple units, multiple color variants, product assortment, side-by-side variations, multi-pack lineup, bundle display, extra fingers, static frozen camera";
+  "subtitles, captions, spoken voiceover, text on screen, gibberish, watermarks, brand logos, visible prices, discounts, call-to-action text, shopping cart icon, " +
+  "graphic overlays, circular light halo, glowing ring behind product, neon circle, split-screen, collage, mirror effect, " +
+  "product swap, generic substitute, invented parts, invented stands, bases, mounts or sockets, extra buttons, fake dials, shape distortion, self-moving parts, invented springs, metal rods, " +
+  "holes, slots, cavities or cutouts in the surface, product inserted or fitted into the surface, acrylic stand, clear plastic stand, transparent pedestal, display stand, holder, riser, easel, " +
+  "ghost physics, floating object, tipping over, tool standing upright on its handle tip, balanced on a single point, " +
+  "blue neon glow, colored outline aura, heavy motion blur, smeared transitions, camera shake, duplicate units, multiple units, extra fingers, static frozen camera";
 
 function hasElongatedHandleOrGrip(text = "") {
   const s = normalizarTexto(String(text || ""));
@@ -1481,7 +1478,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
     env +
     `Single full-frame vertical portrait commercial photograph. SINGLE-VARIATION LOCK: render STRICTLY ONE (1) single product unit in ONE (1) single primary color/variation ONLY — if the input shows multiple units, kits, sizes, or color variants side by side, isolate ONLY the single primary hero unit and completely remove all secondary units or color variations. PRODUCT FIDELITY: preserve 100% identical geometry, shape, colors, materials, buttons, and visible details of the exact same ${anchorText} from this reference PNG; zero invented parts, zero extra accessories, zero shape distortion. ` +
     postureInstruction + " " +
-    "SURFACE & FIDELITY LOCK: the product is 100% faithful to the Hero PNG reference with no invented parts, stands, bases or fittings; the countertop is a flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, and the product simply rests on top of it, never inserted, clipped or fitted into anything. ZERO INVENTED SUPPORTS: NO acrylic stand, NO clear plastic stand, NO transparent pedestal, NO display stand, NO plastic holder, NO riser, NO easel, NO floating prop, NO extra props or packaging. " +
+    "LOCKS: product 100% faithful to the Hero PNG, no invented parts, stands, bases or fittings; rigid solid product, NO self-moving parts, NO invented springs or metal rods; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, product simply rests on top; crisp sharp focus across every cut, NO heavy motion blur, NO smeared transitions; NO circular light halo, NO glowing ring or neon circle behind the product. ZERO INVENTED SUPPORTS: no stand, pedestal, holder, riser, easel, floating prop or packaging. " +
     "Camera setup — " + view + ". " + framingRule + " Natural neutral commercial studio lighting only.",
     2100
   );
@@ -1605,7 +1602,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     frontal_hero: `WIDE ESTABLISHING HOOK → ORBIT & PUNCH-IN (0.0-2.0s → 2.0-4.0s): opens on a wide establishing view of the product inside its immersive 3D set, then an immediate energetic studio orbit around the front three-quarter of ${shortSubject}, then accelerates into a crisp decisive punch zoom toward the opposite side contour with dynamic specular light sweep`,
     lateral_detail: `OPPOSITE PROFILE WHIP-GLIDE (0.0-2.0s → 2.0-4.0s): brisk tabletop lateral whip tracking along the side profile of ${shortSubject}, smoothly tilting into a closer three-quarter contour pass highlighting 3D depth and sculpted finish (${realDetails || "contours, bevels, finish"})`,
     macro_closeup: `TIGHT 100MM MACRO RACK-FOCUS PUSH (0.0-2.0s → 2.0-4.0s): razor-sharp macro cinema lens gliding closely across real surface textures, seams, and physical details (${realDetails || "authentic material grain and craftsmanship"}), pushing tighter with crisp optical rack focus`,
-    ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (strictly five natural realistic fingers) smoothly lifts, tilts, or presents ${shortSubject} demonstrating ${perfilDinamico.usoReal} while a responsive commercial camera pushes in cleanly without deforming the product`,
+    ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (strictly five natural realistic fingers) ${precisionGuard ? `holds ${shortSubject} firmly by its real grip and slowly presents its construction and ergonomics in the palm, showing how it is used (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} correctly by its real grip and uses it exactly for its real function (${perfilDinamico.usoReal}) in a clean, realistic, practical demonstration`}, while a responsive commercial camera pushes in cleanly; the product stays rigid and undeformed`,
     elevated_reveal: `ELEVATED OVERHEAD TO THREE-QUARTER SWEEP (0.0-2.0s → 2.0-4.0s): dynamic high-angle overhead camera descending smoothly while orbiting into an elevated three-quarter reveal of ${shortSubject} firmly grounded with crisp contact shadow`,
     low_angle_orbit: `LOW-ANGLE HEROIC DOLLY SWEEP (0.0-2.0s → 2.0-4.0s): dramatic tabletop-level low-angle dolly gliding upward and sideways around ${shortSubject}, pulling cleanly into a commanding flagship commercial silhouette`,
   };
@@ -1625,7 +1622,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
     `PRODUCT LOCK (${angleLock}): strictly ONE (1) single isolated unit in ONE (1) single color/variation ONLY (never multiple units or mixed color variants together) — exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
     // Block 3: Física real, superfície do nicho e iluminação comercial (sem duplicar "directly on")
-    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key, gentle fill and a crisp neutral-white rim edge light separating the product from the background), realistic weight and grounded contact shadow with zero invented stands or pedestals. SURFACE & FIDELITY LOCK: the product is 100% faithful to the Hero PNG reference with no invented parts, stands, bases or fittings; the countertop is a flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, and the product simply rests on top of it, never inserted, clipped or fitted into anything.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
+    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key, gentle fill and a crisp neutral-white rim edge light separating the product from the background), realistic weight and grounded contact shadow with zero invented stands or pedestals. LOCKS: product 100% faithful to the Hero PNG, no invented parts, stands, bases or fittings; rigid solid product, NO self-moving parts, NO invented springs or metal rods; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, product simply rests on top; crisp sharp focus across every cut, NO heavy motion blur, NO smeared transitions; NO circular light halo, NO glowing ring or neon circle behind the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
     // Block 4: Movimento principal dedicado desta tomada (arco cinético em 2 fases)
     motionBlock,
     // Block 5: Correções de auditoria (se houver)
@@ -2028,7 +2025,7 @@ async function generateNarrationScript(body, falKey) {
           ? "chame para mandar mensagem no WhatsApp aqui embaixo"
           : platform.includes("face")
             ? "chame para tocar em Saiba Mais aqui embaixo"
-            : "encerre OBRIGATORIAMENTE com uma variação natural e vibrante de: 'Clica na sacolinha aqui embaixo e garanta o seu agora!' (PROIBIDO mencionar 'carrinho laranja' ou 'sacolinha laranja')";
+            : "encerre com UMA frase final de fecho comercial natural, orgânica e de alta conversão, focada no benefício imediato e no desejo pelo produto específico (ex.: 'Praticidade e acabamento profissional na palma da sua mão em segundos.'), SEM mandar clicar, tocar ou comprar e SEM citar 'sacolinha', 'carrinho' ou 'link' (PROIBIDO 'carrinho laranja' e 'sacolinha laranja')";
 
   const systemPrompt =
     "Você é um locutor e copywriter brasileiro especialista em comerciais vibrantes de TV e vídeos campeões de vendas no TikTok Shop. Escreve narrações enérgicas, naturais, dinâmicas em português do Brasil, sem clichês robóticos e na contagem EXATA de caracteres solicitada.";
@@ -2053,11 +2050,27 @@ async function generateNarrationScript(body, falKey) {
 
   const ensureCommercialLengthAndCta = (rawText) => {
     let t = String(rawText || "").replace(/\s{2,}/g, " ").trim();
-    const ctaDefault = "Clica na sacolinha aqui embaixo e garanta o seu agora!";
-    if (isTikTokShop && !/sacolinha\s+aqui\s+embaixo/i.test(t)) {
-      t = t.replace(/[^.!?]*(?:carrinho|sacolinha|link|saiba\s+mais|confere|confira)[^.!?]*[.!?]?$/i, "").trim();
-      if (t && !/[.!?]$/.test(t)) t += ".";
-      t = `${t} ${ctaDefault}`.trim();
+    // Fecho comercial natural (benefício/desejo), sem "sacolinha"/"carrinho"/chamada artificial. A ÚLTIMA frase é o fecho.
+    const closingBank = [
+      "Praticidade e acabamento profissional na palma da sua mão em segundos.",
+      "Qualidade que você vê e sente desde o primeiro uso.",
+      "Acabamento firme e praticidade de verdade, todo dia.",
+      "Um upgrade real para a sua rotina, pronto para usar na hora.",
+      "Presença, firmeza e acabamento do jeito que você queria.",
+      "Tudo que você precisa, com o cuidado que faz diferença.",
+      "Detalhe por detalhe, feito para facilitar o seu dia.",
+      "Resultado profissional sem complicação, bem na sua mão.",
+    ];
+    const closingPick = closingBank[(String(curto).length + String(body.variationNonce || "").length + sec) % closingBank.length];
+    const BAD_CLOSE_RX = /(sacolinha|carrinho|\blink\b|saiba\s+mais|confere|confira|\bclica|\bclique|\btoque|\btoca\b|\baperta|\bcompre|\bcomprar|\bgaranta|\bgarante)/i;
+    if (isTikTokShop) {
+      const lastM = t.match(/([^.!?]+[.!?])\s*$/);
+      const lastBad = !lastM || BAD_CLOSE_RX.test(lastM[1]);
+      if (lastM && lastBad) t = t.slice(0, lastM.index).trim();
+      if (lastBad) {
+        if (t && !/[.!?]$/.test(t)) t += ".";
+        t = `${t} ${closingPick}`.trim();
+      }
     }
     const fillers = [
       "Acabamento de alto padrão que entrega presença real em cada detalhe.",
@@ -2089,7 +2102,7 @@ async function generateNarrationScript(body, falKey) {
       }
       if (!pick) break;
       usedF.add(pick);
-      const mCta = t.match(/([^.!?]*sacolinha[^.!?]*[.!?]?)$/i);
+      const mCta = isTikTokShop ? t.match(/([^.!?]+[.!?])\s*$/) : null;
       if (mCta) {
         const bodyPart = t.slice(0, mCta.index).trim();
         t = `${bodyPart} ${pick} ${mCta[1].trim()}`.replace(/\s{2,}/g, " ").trim();
@@ -2098,7 +2111,7 @@ async function generateNarrationScript(body, falKey) {
       }
     }
     if (t.length > range.max) {
-      const mCta = isTikTokShop ? t.match(/([^.!?]*sacolinha[^.!?]*[.!?]?)$/i) : null;
+      const mCta = isTikTokShop ? t.match(/([^.!?]+[.!?])\s*$/) : null;
       const ctaPart = mCta ? mCta[1].trim() : "";
       const maxBody = Math.max(80, range.max - (ctaPart ? ctaPart.length + 1 : 0));
       let bodyPart = mCta ? t.slice(0, mCta.index).trim() : t;
@@ -4067,6 +4080,7 @@ export async function onRequestPost(context) {
           heroDesc ? `Exact physical details: ${heroDesc}.` : "",
           heroSpec ? `Verified listing specs: ${heroSpec.slice(0, 220)}.` : "",
           clientPrompt,
+          "NATURAL STABLE POSTURE: a product with a handle, grip, strap or narrow base lies naturally flat on its stable side or rests on its widest base, never standing on the thin tip of its handle, never floating or spinning; rigid solid product, no invented parts.",
           "MANDATORY SINGLE-UNIT & SINGLE-VARIATION ISOLATION RULE: Cross-analyze the provided reference photo(s) and render STRICTLY ONE (1) single isolated product unit centered in the frame in ONE (1) single primary color/variation ONLY. If the reference image shows multiple units, kits, sizes, or color variants side by side, pick ONLY the single central/primary variation and COMPLETELY ERASE all other units and color variants. Keep silhouette, materials, buttons, proportions, and finish completely unchanged with clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks, on a pure solid white #FFFFFF seamless background for transparent PNG cutout. NEVER show multiple color variants side by side, NEVER duplicate the product, NEVER show collage, split-screen, mirror effect, boxes, packaging, blisters, hands, people, props, brand logos, text, numbers, or watermarks. Vertical 9:16."
         ].filter(Boolean).join(" ").trim();
       } else if (isSideAnglePng) {
@@ -4077,6 +4091,7 @@ export async function onRequestPost(context) {
           sideName ? `Product identity: ${sideName}.` : "",
           sideDesc ? `Exact physical details: ${sideDesc}.` : "",
           clientPrompt,
+          "NATURAL STABLE POSTURE: a product with a handle, grip, strap or narrow base lies naturally flat on its stable side or rests on its widest base, never standing on the thin tip of its handle, never floating or spinning; rigid solid product, no invented parts.",
           "MANDATORY SINGLE-UNIT 3D CONSISTENCY RULE: Keep 100% identical product geometry, proportions, single color, and materials from the Frontal Hero reference, rotated cleanly to a natural 45-degree side-profile/detail perspective, strictly ONE (1) single isolated unit centered alone on a pure solid white #FFFFFF seamless background for transparent PNG cutout. Clean blank hub free of any embossed text, micro-lettering, engraved gibberish, numbers, brand logos, or watermarks. NO split-screen, NO mirror effect, NO duplicate units, NO hands, NO packaging. Vertical 9:16."
         ].filter(Boolean).join(" ").trim();
       } else if (action === "generate_angle" && !isSceneKeyframe) {

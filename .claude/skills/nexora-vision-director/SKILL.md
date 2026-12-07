@@ -19,7 +19,7 @@ audience, identity (cada peça, cor, textura, proporção, sem marca), hand, sur
 6. `natural hand anatomy with five natural fingers per hand, sharp product consistency across every cut, no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos.`
 
 ## Roteiro PT-BR (psicologia)
-Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prova de ergonomia/praticidade real → CTA para o carrinho laranja. ZERO preço. Tamanho: 10s≈205 chars, 15s≈308, 20s≈410, 30s≈615.
+Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prova de ergonomia/praticidade real → fecho comercial natural focado em benefício e desejo (ex.: "Praticidade e acabamento profissional na palma da sua mão em segundos."), SEM "sacolinha", "carrinho" ou chamada artificial. Mínimo de 1 plano de uso prático real (10s) e 2 (15s+) com mão humana usando o produto. ZERO preço. Tamanho: 10s≈205 chars, 15s≈308, 20s≈410, 30s≈615.
 
 ## Universo travado, micro-ambiente variável por corte
 - **Travado (identidade):** o produto da Hero PNG — forma, cor, peças, proporções — é idêntico em todos os cortes (bloco PRODUCT LOCK). Zero troca de produto, zero fundo cinza liso, gravidade natural (deitado/base larga em repouso, ou empunhado em uso).

@@ -285,9 +285,10 @@ export const GANCHOS_PTBR = [
   "provocação leve sobre o que todo mundo usa", "mini história de duas frases", "contraste entre trabalhoso e prático",
 ];
 export const CTAS_PTBR = [
-  "toca no carrinho aqui embaixo e confere", "dá uma olhada no carrinho aqui embaixo", "clica no carrinho aqui embaixo e vê de perto",
-  "o carrinho tá logo abaixo, é só tocar", "confere no carrinho aqui embaixo e escolhe o seu", "vai no carrinho aqui embaixo e vê os detalhes",
-  "bate o olho na sacolinha aqui embaixo", "toca na sacolinha aqui embaixo e descobre",
+  "praticidade e acabamento profissional na palma da sua mão em segundos", "qualidade que você vê e sente desde o primeiro uso",
+  "acabamento firme e praticidade de verdade, todo dia", "um upgrade real para a sua rotina, pronto para usar na hora",
+  "presença, firmeza e acabamento do jeito que você queria", "tudo que você precisa, com o cuidado que faz diferença",
+  "detalhe por detalhe, feito para facilitar o seu dia", "resultado profissional sem complicação, bem na sua mão",
 ];
 
 // PRNG determinístico por semente (mesma semente = mesmo cenário/luz travados nas tomadas do mesmo vídeo)

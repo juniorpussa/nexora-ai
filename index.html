@@ -1784,7 +1784,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                   <div style="margin-bottom:9px;">
                     <label for="selAdPlatformInline" style="color:#86efac;">📢 Onde você vai anunciar? (Amarra a chamada CTA da narração automaticamente)</label>
                     <select id="selAdPlatformInline" style="border-color:rgba(34,197,94,0.55);font-weight:700;">
-                      <option value="tiktok" selected>🛒 TikTok Shop — CTA: "Clica na sacolinha aqui embaixo e garanta o seu agora!"</option>
+                      <option value="tiktok" selected>🛒 TikTok Shop — fecho natural de benefício (sem "sacolinha"/"carrinho")</option>
                       <option value="whatsapp">💬 WhatsApp — CTA: "Chama no WhatsApp agora e garanta o seu!"</option>
                       <option value="instagram">📲 Instagram (Reels / Stories) — CTA: "Toque em Saiba Mais agora e garanta o seu!"</option>
                       <option value="facebook">📘 Facebook Ads (Feed / Reels) — CTA: "Clique em Saiba Mais aqui embaixo e garanta o seu!"</option>
@@ -2988,14 +2988,14 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         (m) => `Perfeito para usar todo dia ou presentear: ${m.pron} ${m.isPlural ? "entregam" : "entrega"} presença sem esforço.`
       ],
       ctasDynamic: [
-        (m) => `Garanta ${m.poss} na sacolinha aqui embaixo!`,
-        (m) => `Toque na sacolinha aqui embaixo agora!`,
-        (m) => `Clique no carrinho aqui embaixo e conheça ${m.poss}!`,
-        (m) => `Toque na sacolinha aqui embaixo hoje!`,
-        (m) => `Toque no carrinho aqui embaixo e leve ${m.poss}!`,
-        (m) => `Veja de perto na sacolinha aqui embaixo!`,
-        (m) => `Clica no carrinho aqui embaixo e confira de perto!`,
-        (m) => `Aproveita agora na sacolinha aqui embaixo!`
+        (m) => `Praticidade e acabamento profissional na palma da sua mão em segundos.`,
+        (m) => `Qualidade que você vê e sente desde o primeiro uso.`,
+        (m) => `Acabamento firme e praticidade de verdade, todo dia.`,
+        (m) => `Um upgrade real para a sua rotina, pronto para usar na hora.`,
+        (m) => `Presença, firmeza e acabamento do jeito que você queria.`,
+        (m) => `Tudo que você precisa, com o cuidado que faz diferença.`,
+        (m) => `Detalhe por detalhe, feito para facilitar o seu dia.`,
+        (m) => `Resultado profissional sem complicação, bem na sua mão.`
       ]
     };
 
@@ -3212,10 +3212,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       const poss = (meta && meta.poss) ? meta.poss : "o seu";
       const pools = {
         tiktok: [
-          `Clica na sacolinha aqui embaixo e garanta ${poss} agora!`,
-          `Toca na sacolinha aqui embaixo e garanta ${poss} agora!`,
-          `Clica na sacolinha aqui embaixo e garante ${poss} hoje!`,
-          `Aperta na sacolinha aqui embaixo e garanta ${poss} agora!`
+          `Praticidade e acabamento profissional na palma da sua mão em segundos.`,
+          `Qualidade que você vê e sente desde o primeiro uso.`,
+          `Um upgrade real para a sua rotina, pronto para usar na hora.`,
+          `Resultado profissional sem complicação, bem na sua mão.`
         ],
         whatsapp: [
           `Chama no WhatsApp agora e peça ${poss}!`,
@@ -4491,7 +4491,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
           if (btn) { btn.disabled = true; btn.textContent = "🎙️ Gerando frase de teste..."; }
           try {
             const g = voiceKey === "female_natasha" ? "female" : "male";
-            const tRes = await generateVoiceWithTripleFallback("Para tudo e olha esse acabamento! Garanta o seu na sacolinha aqui embaixo!", g, voiceKey, 1.20, null, null);
+            const tRes = await generateVoiceWithTripleFallback("Para tudo e olha esse acabamento! Praticidade e qualidade na palma da sua mão!", g, voiceKey, 1.20, null, null);
             if (!tRes || !tRes.audioUrl) throw new Error(tRes?.error || "Falha ao testar voz.");
             const b = await fetchMediaBlob(tRes.audioUrl);
             const u = URL.createObjectURL(b);
@@ -5285,7 +5285,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const cleaned = String(w.text || "")
             .replace(/!{2,}/g, "!")
             .replace(/\?{2,}/g, "?")
-            .replace(/[.,;:—–\-]+$/g, "")
+            // Mantém vírgulas e pontuação gramatical (enumerações saem "REDONDOS, QUADRADOS"); remove só travessões soltos e repetições (",," → ",")
+            .replace(/[—–\-]+$/g, "")
+            .replace(/([,;:.])\1+/g, "$1")
             .replace(/^[—–\-]+/g, "")
             .trim();
           return {
@@ -7358,30 +7360,54 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const multiClipWindows = Array.from({ length: maxPasses }, (_, p) => [Number((0.04 + p * winW).toFixed(3)), Number((0.04 + (p + 1) * winW).toFixed(3))]);
       const singleFallbackWindows = multiClipWindows;
       const cutCycle = ["whip_zoom", "punch_zoom", "orbit_180", "macro_100mm", "whip_zoom", "punch_zoom", "kinetic_showcase", "macro_100mm"];
-      const clipPassCount = new Array(S).fill(0);
-      const seq = [];
+      // Fase 1: ordem dos clipes (primeiros S cortes percorrem todos os ângulos; depois rotação sem repetir consecutivo; fecho no Shot 0)
+      const clipOrder = [];
       let prevClipIdx = -1;
       for (let k = 0; k < targetCuts; k++) {
         let clipIdx;
         if (S === 1) {
           clipIdx = 0;
         } else if (k < S) {
-          // Primeiros S cortes percorrem TODOS os ângulos inéditos em sequência (Frontal → Lateral → Macro → Elevado...)
           clipIdx = k;
         } else if (k === targetCuts - 1) {
-          // Fechamento heroico no Shot 0 (ou Shot 1 se o penúltimo já era Shot 0)
           clipIdx = prevClipIdx === 0 ? 1 : 0;
         } else {
           clipIdx = (k + 1) % S;
           if (clipIdx === prevClipIdx) clipIdx = (prevClipIdx + 1) % S;
         }
         prevClipIdx = clipIdx;
+        clipOrder.push(clipIdx);
+      }
+      // Fase 2: PROVA VISUAL REAL — garante 1 plano de uso prático (mão humana usando o produto) em 10s e 2+ em 15s/20s/30s,
+      // identificando o clipe pelo PAPEL (ergonomic_demo), não pela posição (se algum clipe falhou na geração a posição muda).
+      const demoIdx = baseGenerated.findIndex((c) => String((c && c.act && c.act.shotAngleRole) || "") === "ergonomic_demo");
+      if (demoIdx >= 0 && S > 1) {
+        const requiredDemo = durSec <= 12 ? 1 : 2;
+        const countOf = (i) => clipOrder.filter((x) => x === i).length;
+        let guard = 0;
+        while (countOf(demoIdx) < requiredDemo && guard++ < targetCuts) {
+          let bestPos = -1, bestCnt = -1;
+          for (let pos = 2; pos < targetCuts - 1; pos++) {
+            const cur = clipOrder[pos];
+            if (cur === demoIdx || clipOrder[pos - 1] === demoIdx || clipOrder[pos + 1] === demoIdx) continue;
+            const cnt = countOf(cur);
+            if (cnt > bestCnt) { bestCnt = cnt; bestPos = pos; }
+          }
+          if (bestPos < 0) break;
+          clipOrder[bestPos] = demoIdx;
+        }
+      }
+      // Fase 3: janelas DISJUNTAS por reuso do mesmo clipe (zero repetição visual)
+      const clipPassCount = new Array(S).fill(0);
+      const seq = [];
+      for (let k = 0; k < targetCuts; k++) {
+        const clipIdx = clipOrder[k];
         const clip = baseGenerated[clipIdx];
         const passOnClip = clipPassCount[clipIdx]++;
         const winTable = S === 1 ? singleFallbackWindows : multiClipWindows;
-        const [a, z] = winTable[passOnClip % winTable.length];
+        const [wa, wz] = winTable[passOnClip % winTable.length];
         const style = k === 0 ? "hero_open" : (k === targetCuts - 1 ? "hero_close" : cutCycle[(k - 1) % cutCycle.length]);
-        seq.push(mk(clip, a, z, style, durs[k]));
+        seq.push(mk(clip, wa, wz, style, durs[k]));
       }
       return seq;
     }
@@ -14819,13 +14845,28 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           : { min: 580, target: 605, max: 630 };
     const isTikTok = !plat || String(plat).toLowerCase().includes("tiktok");
     const poss = (meta && meta.poss) ? meta.poss : "o seu";
-    const defaultCta = `Clica na sacolinha aqui embaixo e garanta ${poss} agora!`;
+    // Fecho comercial natural (benefício/desejo), sem "sacolinha"/"carrinho"/chamada artificial. A ÚLTIMA frase é o fecho.
+    const nxClosings = [
+      "Praticidade e acabamento profissional na palma da sua mão em segundos.",
+      "Qualidade que você vê e sente desde o primeiro uso.",
+      "Acabamento firme e praticidade de verdade, todo dia.",
+      "Um upgrade real para a sua rotina, pronto para usar na hora.",
+      "Presença, firmeza e acabamento do jeito que você queria.",
+      "Tudo que você precisa, com o cuidado que faz diferença.",
+      "Detalhe por detalhe, feito para facilitar o seu dia.",
+      "Resultado profissional sem complicação, bem na sua mão.",
+    ];
+    const defaultCta = nxClosings[(String(rawText || "").length + d) % nxClosings.length];
     let t = shieldTikTokCta(rawText);
-
-    if (isTikTok && !/sacolinha\s+aqui\s+embaixo/i.test(t)) {
-      t = t.replace(/[^.!?]*(?:carrinho|sacolinha|saiba\s+mais|confere|confira|link)[^.!?]*[.!?]?$/i, "").trim();
-      if (t && !/[.!?]$/.test(t)) t += ".";
-      t = `${t} ${defaultCta}`.trim();
+    const nxBadClose = /(sacolinha|carrinho|\blink\b|saiba\s+mais|confere|confira|\bclica|\bclique|\btoque|\btoca\b|\baperta|\bcompre|\bcomprar|\bgaranta|\bgarante)/i;
+    if (isTikTok) {
+      const lastM = t.match(/([^.!?]+[.!?])\s*$/);
+      const lastBad = !lastM || nxBadClose.test(lastM[1]);
+      if (lastM && lastBad) t = t.slice(0, lastM.index).trim();
+      if (lastBad) {
+        if (t && !/[.!?]$/.test(t)) t += ".";
+        t = `${t} ${defaultCta}`.trim();
+      }
     }
 
     const tvFillers = [
@@ -14866,7 +14907,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
       if (!pick) break;
       usedFill.add(pick);
-      const mCta = isTikTok ? t.match(/([^.!?]*sacolinha[^.!?]*[.!?]?)$/i) : null;
+      const mCta = isTikTok ? t.match(/([^.!?]+[.!?])\s*$/) : null;
       if (mCta) {
         const bodyPart = t.slice(0, mCta.index).trim();
         t = `${bodyPart} ${pick} ${mCta[1].trim()}`.replace(/\s{2,}/g, " ").trim();
@@ -14875,7 +14916,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
     }
     if (t.length > lim.max) {
-      const mCta = isTikTok ? t.match(/([^.!?]*sacolinha[^.!?]*[.!?]?)$/i) : null;
+      const mCta = isTikTok ? t.match(/([^.!?]+[.!?])\s*$/) : null;
       const ctaPart = mCta ? mCta[1].trim() : "";
       const maxBody = Math.max(80, lim.max - (ctaPart ? ctaPart.length + 1 : 0));
       let bodyPart = mCta ? t.slice(0, mCta.index).trim() : t;
@@ -14906,7 +14947,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const plat = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
     const ctasRaw = typeof getUrgencyPlatformCtaVariants === "function"
       ? getUrgencyPlatformCtaVariants(plat, meta)
-      : [`Clica na sacolinha aqui embaixo e garanta ${meta.poss} agora!`];
+      : [`Praticidade e acabamento profissional na palma da sua mão em segundos.`];
     const ctas = ctasRaw.map(shieldTikTokCta);
     const d = Number(sec) || 10;
     const target = d <= 12 ? 205 : d <= 17 ? 305 : d <= 24 ? 410 : 605;
@@ -16926,7 +16967,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
       ? 'Chama no WhatsApp agora e garanta o seu!'
       : platform === 'instagram' || platform === 'facebook'
         ? 'Toque em Saiba Mais aqui embaixo e garanta o seu!'
-        : 'Toque no botão abaixo e garanta o seu agora!';
+        : 'Praticidade e acabamento profissional na palma da sua mão em segundos.';
 
     if (dur <= 10) {
       return 'Olha o nível real desse ' + clean + '! Acabamento impecável, prático no dia a dia e resultado profissional em segundos. ' + cta;
