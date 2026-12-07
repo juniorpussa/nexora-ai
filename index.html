@@ -1749,9 +1749,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                     <input type="checkbox" id="nxToggleEmbeddedSubs" checked style="display:none;" aria-label="Incluir Legendas na Zona Segura (72,5%)" />
                   </div>
                   <div class="nx-sub-seg" role="group" aria-label="Modo de Legenda">
-                    <button type="button" class="nx-sub-btn active" id="nxBtnSubOn" data-sub-mode="on">🛡️ Incluir Legendas na Zona Segura (72,5%)</button>
-                    <button type="button" class="nx-sub-btn" id="nxBtnSubOff" data-sub-mode="off">🎬 Vídeo Limpo sem Legenda Embutida</button>
+                    <button type="button" class="nx-sub-btn active" id="nxBtnSubOn" data-sub-mode="on" aria-pressed="true">🛡️ Incluir Legendas na Zona Segura (72,5%)</button>
+                    <button type="button" class="nx-sub-btn" id="nxBtnSubOff" data-sub-mode="off" aria-pressed="false">🎬 Vídeo Limpo sem Legenda Embutida</button>
                   </div>
+                  <div id="nxSubModeStatus" role="status" aria-live="polite" style="margin-top:8px;font-size:12px;font-weight:700;color:#bbf7d0;"></div>
                 </div>
                 <div class="grid-3" id="nxSubOptionsGrid">
                   <div>
@@ -2553,7 +2554,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         const diff = Number((totalSec - durs.reduce((a, b) => a + b, 0)).toFixed(2));
         durs[durs.length - 1] = Number((durs[durs.length - 1] + diff).toFixed(2));
       }
-      // Sincroniza limites de corte ao milissegundo com os picos de batida (beatPeaks) da trilha (preserva duracao total exata e faixa rigorosa 1.45s-2.00s/cena)
+      // Sincroniza limites de corte ao milissegundo com os picos de batida (beatPeaks) da trilha (preserva duracao total exata e faixa rigorosa 1.20s-1.80s/cena)
       if (Array.isArray(beatPeaks) && beatPeaks.length >= 3 && count >= 2) {
         let accT = 0;
         const snapped = [];
@@ -2561,10 +2562,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
           const remAfter = count - 1 - i;
           const targetEnd = accT + durs[i];
           const isHookCut = i < 2;
-          const minSeg = isHookCut ? 1.45 : 1.48;
-          const maxSeg = isHookCut ? 1.68 : 1.98;
-          const minEndByRem = totalSec - remAfter * 1.96;
-          const maxEndByRem = totalSec - remAfter * 1.48;
+          const minSeg = 1.20;
+          const maxSeg = isHookCut ? 1.65 : 1.80;
+          const minEndByRem = totalSec - remAfter * 1.80;
+          const maxEndByRem = totalSec - remAfter * 1.20;
           const effMinEnd = Math.max(accT + minSeg, minEndByRem);
           const effMaxEnd = Math.min(accT + maxSeg, maxEndByRem);
           let bestBeat = Math.min(effMaxEnd, Math.max(effMinEnd, targetEnd));
@@ -2576,11 +2577,11 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               bestBeat = b;
             }
           }
-          const segD = Number(Math.max(1.40, Math.min(2.00, bestBeat - accT)).toFixed(3));
+          const segD = Number(Math.max(1.20, Math.min(1.80, bestBeat - accT)).toFixed(3));
           snapped.push(segD);
           accT = Number((accT + segD).toFixed(3));
         }
-        snapped.push(Number(Math.max(1.40, totalSec - accT).toFixed(3)));
+        snapped.push(Number(Math.max(1.20, Math.min(1.80, totalSec - accT)).toFixed(3)));
         return snapped;
       }
       return durs;
@@ -3395,8 +3396,19 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     const nxBtnSubOff = document.getElementById("nxBtnSubOff");
     const nxSubOptionsGrid = document.getElementById("nxSubOptionsGrid");
     let nxLastActiveSubStyle = "viral_yellow";
+    function updateSubModeStatus(on) {
+      const st = document.getElementById("nxSubModeStatus");
+      if (nxBtnSubOn) nxBtnSubOn.setAttribute("aria-pressed", on ? "true" : "false");
+      if (nxBtnSubOff) nxBtnSubOff.setAttribute("aria-pressed", on ? "false" : "true");
+      if (!st) return;
+      st.style.color = on ? "#bbf7d0" : "#fde68a";
+      st.textContent = on
+        ? "✅ Exportação atual: COM legenda dinâmica queimada na zona segura (72,5%)."
+        : "✅ Exportação atual: VÍDEO LIMPO — sem legenda queimada (narração e trilha mantidas).";
+    }
     function syncEmbeddedSubsUI(enabled) {
       const on = Boolean(enabled);
+      updateSubModeStatus(on);
       if (nxToggleEmbeddedSubs) nxToggleEmbeddedSubs.checked = on;
       if (nxBtnSubOn) nxBtnSubOn.className = `nx-sub-btn${on ? " active" : ""}`;
       if (nxBtnSubOff) nxBtnSubOff.className = `nx-sub-btn${!on ? " active-clean" : ""}`;
@@ -3415,6 +3427,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     }
     window.NX_IS_EMBEDDED_SUBS_ON = () => Boolean((!nxToggleEmbeddedSubs || nxToggleEmbeddedSubs.checked) && inlineSubtitleStyle && inlineSubtitleStyle.value !== "none");
     window.NX_IS_CLEAN_VIDEO_MODE = () => Boolean((nxToggleEmbeddedSubs && !nxToggleEmbeddedSubs.checked) || (inlineSubtitleStyle && inlineSubtitleStyle.value === "none"));
+    updateSubModeStatus(!(inlineSubtitleStyle && inlineSubtitleStyle.value === "none") && (!nxToggleEmbeddedSubs || nxToggleEmbeddedSubs.checked));
     nxBtnSubOn?.addEventListener("click", () => syncEmbeddedSubsUI(true));
     nxBtnSubOff?.addEventListener("click", () => syncEmbeddedSubsUI(false));
     inlineSubtitleStyle?.addEventListener("change", () => {
@@ -4835,70 +4848,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       drawCroppedCover(c2d, mediaEl, crop, z, 0, 0, 0, 1, filterStr || "none");
     }
 
-    function drawSpecularRadialFlash(c2d, cw, ch, intensity) {
-      if (intensity <= 0.01) return;
-      c2d.save();
-      c2d.globalCompositeOperation = "screen";
-      const grad = c2d.createRadialGradient(cw * 0.5, ch * 0.42, 10, cw * 0.5, ch * 0.42, cw * 0.92);
-      grad.addColorStop(0, `rgba(255,252,242,${(intensity * 0.72).toFixed(3)})`);
-      grad.addColorStop(0.45, `rgba(255,244,225,${(intensity * 0.30).toFixed(3)})`);
-      grad.addColorStop(1, "rgba(255,255,255,0)");
-      c2d.fillStyle = grad;
-      c2d.fillRect(0, 0, cw, ch);
-      c2d.restore();
-    }
-
-    function drawOpticalLightSweep(c2d, cw, ch, progress, alpha, dir = 1) {
-      if (alpha <= 0.01) return;
-      c2d.save();
-      c2d.globalCompositeOperation = "screen";
-      c2d.globalAlpha = alpha;
-      c2d.translate(cw / 2, ch / 2);
-      c2d.rotate(dir * 0.38);
-      const span = cw * 2.1;
-      const pos = (progress - 0.5) * span * dir;
-      const grad = c2d.createLinearGradient(pos - 150, 0, pos + 150, 0);
-      grad.addColorStop(0, "rgba(255,255,255,0)");
-      grad.addColorStop(0.5, "rgba(255,250,240,0.58)");
-      grad.addColorStop(1, "rgba(255,255,255,0)");
-      c2d.fillStyle = grad;
-      c2d.fillRect(-span, -ch, span * 2, ch * 2);
-      c2d.restore();
-    }
-
-    function drawOpticalStarGlint(c2d, x, y, radius, alpha, rotRad = 0.25) {
-      if (alpha <= 0.015) return;
-      c2d.save();
-      c2d.globalCompositeOperation = "screen";
-      c2d.globalAlpha = Math.min(1, alpha);
-      c2d.translate(x, y);
-      c2d.rotate(rotRad);
-
-      const core = c2d.createRadialGradient(0, 0, 1, 0, 0, radius * 0.42);
-      core.addColorStop(0, "rgba(255,255,255,0.95)");
-      core.addColorStop(0.35, "rgba(255,244,218,0.55)");
-      core.addColorStop(1, "rgba(255,220,160,0)");
-      c2d.fillStyle = core;
-      c2d.beginPath();
-      c2d.arc(0, 0, radius * 0.42, 0, Math.PI * 2);
-      c2d.fill();
-
-      for (let i = 0; i < 2; i++) {
-        c2d.save();
-        c2d.rotate((i * Math.PI) / 2);
-        const ray = c2d.createLinearGradient(-radius, 0, radius, 0);
-        ray.addColorStop(0, "rgba(255,255,255,0)");
-        ray.addColorStop(0.5, "rgba(255,252,240,0.88)");
-        ray.addColorStop(1, "rgba(255,255,255,0)");
-        c2d.fillStyle = ray;
-        c2d.beginPath();
-        c2d.ellipse(0, 0, radius, Math.max(1.8, radius * 0.032), 0, 0, Math.PI * 2);
-        c2d.fill();
-        c2d.restore();
-      }
-      c2d.restore();
-    }
-
+    // V98: efeitos graficos artificiais por cima do video (flash radial, feixe de luz, estrela/flare com ctx.arc) REMOVIDOS.
+    // Estetica comercial limpa: o brilho/reflexo vem da propria cena gerada, nunca desenhado no canvas. Stubs mantidos so por compatibilidade.
+    function drawSpecularRadialFlash() { return; }
+    function drawOpticalLightSweep() { return; }
+    function drawOpticalStarGlint() { return; }
     function drawZoomBlurBurst(c2d, mediaEl, crop, baseScale, panX, panY, angleRad, intensity, filterStr) {
   // Desativado para manter enquadramento limpo sem cortes ou zoom artificial sobre o produto
   return;
@@ -5940,75 +5894,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
 
-    function drawLivingBackdropFX(c2d, cw, ch, clockSec, segP, isLightTheme, is4KCut) {
-      // Camada viva 30fps contínua (custo R$ 0,00): garante movimento visível de partículas, névoa e feixes de luz em 100% do vídeo!
-      const intensity = is4KCut ? 1.28 : 0.85;
-      c2d.save();
-
-      // 1) Névoa / ondas volumétricas em movimento contínuo (evita cenário estático sobre mármore ou fundo escuro)
-      c2d.globalCompositeOperation = "screen";
-      for (let m = 0; m < 4; m++) {
-        const phase = clockSec * (0.52 + m * 0.16) + m * 1.75;
-        const mx = cw * (0.5 + Math.sin(phase) * 0.46);
-        const my = ch * (0.20 + m * 0.22 + Math.cos(phase * 0.85) * 0.10);
-        const rad = cw * (0.45 + m * 0.11);
-        const gMist = c2d.createRadialGradient(mx, my, 10, mx, my, rad);
-        if (isLightTheme) {
-          gMist.addColorStop(0, `rgba(255, 255, 255, ${(0.14 * intensity).toFixed(3)})`);
-          gMist.addColorStop(1, "rgba(255, 255, 255, 0)");
-        } else {
-          gMist.addColorStop(0, `rgba(255, 200, 105, ${(0.13 * intensity).toFixed(3)})`);
-          gMist.addColorStop(0.55, `rgba(255, 140, 45, ${(0.055 * intensity).toFixed(3)})`);
-          gMist.addColorStop(1, "rgba(0, 0, 0, 0)");
-        }
-        c2d.fillStyle = gMist;
-        c2d.fillRect(0, 0, cw, ch);
-      }
-
-      // 2) Partículas e faíscas subindo e derivando em tempo real a 30fps em todo o quadro
-      c2d.globalCompositeOperation = isLightTheme ? "lighter" : "screen";
-      // V53: faíscas/estrelinhas artificiais removidas da renderização final (anti-banimento TikTok Shop)
-      const pCount = 0;
-      for (let i = 0; i < pCount; i++) {
-        const seed = (i + 1) * 137.508;
-        const speedY = 0.18 + ((i * 29) % 19) * 0.022;
-        const yNorm = 1.10 - (((clockSec * speedY) + ((seed % 100) / 100)) % 1.20);
-        const drift = Math.sin(clockSec * (2.2 + (i % 5) * 0.45) + seed) * (28 + (i % 4) * 12);
-        const xBase = ((seed * 3.7) % 100) / 100;
-        const px = xBase * cw + drift;
-        const py = yNorm * ch;
-        const twinkle = 0.55 + 0.45 * Math.sin(clockSec * (4.2 + (i % 4)) + seed);
-        const radius = (2.0 + (i % 4) * 1.35) * (is4KCut ? 1.15 : 0.95);
-        const alpha = (isLightTheme ? 0.30 : 0.82) * twinkle * intensity;
-
-        const gSpark = c2d.createRadialGradient(px, py, 0.2, px, py, radius * 3.4);
-        if (isLightTheme) {
-          gSpark.addColorStop(0, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
-          gSpark.addColorStop(1, "rgba(255, 255, 255, 0)");
-        } else {
-          gSpark.addColorStop(0, `rgba(255, 250, 225, ${alpha.toFixed(3)})`);
-          gSpark.addColorStop(0.45, `rgba(255, 195, 70, ${(alpha * 0.72).toFixed(3)})`);
-          gSpark.addColorStop(1, "rgba(255, 115, 15, 0)");
-        }
-        c2d.fillStyle = gSpark;
-        c2d.beginPath();
-        c2d.arc(px, py, radius * 3.4, 0, Math.PI * 2);
-        c2d.fill();
-      }
-
-      // 3) Feixes de luz especular contínuos varrendo o produto e o cenário sem parar
-      const sweepPhase = ((clockSec * 0.55 + segP * 0.65) % 1.4) - 0.2;
-      drawOpticalLightSweep(c2d, cw, ch, sweepPhase, (is4KCut ? 0.24 : 0.14), (Math.floor(clockSec * 0.7) % 2 === 0 ? 1 : -1));
-
-      // 4) Brilho estrela contínuo percorrendo o produto
-      if (false) { // V53: brilho estrela (starburst fake) desativado
-        const gx = cw * (0.28 + ((clockSec * 0.22 + segP * 0.45) % 0.46));
-        const gy = ch * (0.36 + Math.sin(clockSec * 2.1 + segP * Math.PI) * 0.08);
-        const gAlpha = (0.35 + 0.35 * Math.sin(clockSec * 4.5)) * intensity;
-        drawOpticalStarGlint(c2d, gx, gy, 38, gAlpha, clockSec * 1.6);
-      }
-
-      c2d.restore();
+    function drawLivingBackdropFX() {
+      // V98: nevoa colorida em screen, particulas/faiscas, feixe de luz e estrela desenhados no canvas REMOVIDOS (zero grafico artificial sobre a cena).
+      return;
     }
 
     async function renderHollywoodMaster(mediaItems, totalSec, dna, editMode, withSfx, audioCtx, soundtrackArrayBuf, voiceoverArrayBuf = null, allowLightBg = false, captionCfg = null) {
@@ -7329,29 +7217,29 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // • 10s: 6 cortes secos combinando 4 tomadas multi-ângulo distintas (Frontal → Perfil Lateral → Macro 100mm → Elevado → ...)
     // • 15s: 9 cortes secos combinando 5 tomadas multi-ângulo distintas
     // • 20s: 12 cortes secos combinando 6 tomadas multi-ângulo distintas
-    // • 30s: 17 cortes secos combinando 6 tomadas multi-ângulo distintas
+    // • 30s: 18 cortes secos combinando 6 tomadas multi-ângulo distintas
     function nxVeoAssemble(baseGenerated, totalSec) {
       const S = baseGenerated.length;
       if (!S) return [];
       const durSec = Math.max(8, Number(totalSec) || 10);
       const mk = (b, a, z, style, dur) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style, nxDur: dur });
-      const targetCuts = durSec <= 12 ? 6 : durSec <= 17 ? 9 : durSec <= 24 ? 12 : 17;
+      const targetCuts = durSec <= 12 ? 6 : durSec <= 17 ? 9 : durSec <= 24 ? 12 : 18;
 
-      // Durações calibradas: cortes secos rigorosamente entre 1.50s e 2.00s (2 cortes rápidos no gancho <=3s e zero cena lenta)
+      // Durações calibradas: cortes secos rigorosamente entre 1.20s e 1.80s (2 cortes rápidos no gancho <=3s, zero take congelado e zero cena lenta)
       const hook1 = 1.50;
       const hook2 = 1.50;
-      const closeDur = durSec <= 12 ? 1.85 : durSec <= 17 ? 1.80 : 1.85;
+      const closeDur = 1.75;
       const middleCount = Math.max(1, targetCuts - 3);
       const middleRem = Math.max(1.5, durSec - hook1 - hook2 - closeDur);
       const rawMid = middleRem / middleCount;
       const durs = [hook1, hook2];
       for (let m = 0; m < middleCount; m++) {
         const microVar = (m % 2 === 0 ? -0.05 : 0.05);
-        durs.push(Number(Math.max(1.45, Math.min(2.00, rawMid + microVar)).toFixed(3)));
+        durs.push(Number(Math.max(1.20, Math.min(1.80, rawMid + microVar)).toFixed(3)));
       }
       durs.push(closeDur);
       const sumAll = durs.reduce((acc, x) => acc + x, 0);
-      durs[durs.length - 1] = Number(Math.max(1.45, Math.min(2.00, durs[durs.length - 1] + (durSec - sumAll))).toFixed(3));
+      durs[durs.length - 1] = Number(Math.max(1.20, Math.min(1.80, durs[durs.length - 1] + (durSec - sumAll))).toFixed(3));
 
       // Zero repetição visual: cada reuso do mesmo clipe ocupa uma janela DISJUNTA do trecho útil [0.04, 0.96]
       // (pula arranque inicial e final congelado). P = máximo de usos por clipe nesta duração.

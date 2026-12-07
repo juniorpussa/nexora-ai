@@ -883,7 +883,8 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
       }
       g.restore();
 
-      // Feixe de brilho correndo suavemente
+      // V98: feixe de brilho artificial removido (estetica comercial limpa, sem grafico por cima da cena)
+      if (false) {
       g.save();
       g.globalCompositeOperation = "screen";
       g.globalAlpha = (theme.lightText ? 0.14 : 0.22) * Math.sin(p * Math.PI);
@@ -895,6 +896,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
       g.fillStyle = lg;
       g.fillRect(0, 0, W, H);
       g.restore();
+      }
 
       // Corte seco limpo: sem flash branco nas trocas de angulo
       const FLASH_SEC = 0.11;
