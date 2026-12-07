@@ -1024,12 +1024,29 @@ function buildQueueUrlFromRequestId(endpoint, requestId) {
   return `${FAL_QUEUE_BASE}/${cleanEp}/requests/${cleanId}/status`;
 }
 
+const FAL_BALANCE_EXHAUSTED_RX = /exhausted\s+balance|user\s+is\s+locked|top\s+up\s+your\s+balance|insufficient\s+balance|fal\.ai\/dashboard\/billing/i;
+const FAL_BALANCE_BILLING_URL = "https://fal.ai/dashboard/billing";
+const FAL_BALANCE_FRIENDLY_MSG = "Saldo da conta fal.ai esgotado (Exhausted balance). Recarregue em fal.ai/dashboard/billing para continuar usando leitura de prints, SEO e geração de vídeo.";
+
+function isFalBalanceExhausted(input) {
+  if (!input) return false;
+  if (typeof input === "string") return FAL_BALANCE_EXHAUSTED_RX.test(input);
+  try {
+    return FAL_BALANCE_EXHAUSTED_RX.test(JSON.stringify(input));
+  } catch (_) {
+    return false;
+  }
+}
+
 function formatFalError(json, fallback = "Falha na geração fal.ai.") {
-  if (!json || typeof json !== "object") return fallback;
-  if (typeof json.error === "string" && json.error.trim()) return json.error.trim();
-  if (typeof json.detail === "string" && json.detail.trim()) return json.detail.trim();
-  if (Array.isArray(json.detail) && json.detail.length > 0) {
-    return json.detail
+  if (!json || typeof json !== "object") {
+    return isFalBalanceExhausted(fallback) ? FAL_BALANCE_FRIENDLY_MSG : fallback;
+  }
+  let raw = "";
+  if (typeof json.error === "string" && json.error.trim()) raw = json.error.trim();
+  else if (typeof json.detail === "string" && json.detail.trim()) raw = json.detail.trim();
+  else if (Array.isArray(json.detail) && json.detail.length > 0) {
+    raw = json.detail
       .map((d) => {
         const loc = Array.isArray(d?.loc) ? d.loc.join(".") : "";
         const msg = d?.msg || JSON.stringify(d);
@@ -1037,7 +1054,8 @@ function formatFalError(json, fallback = "Falha na geração fal.ai.") {
       })
       .join(" | ");
   }
-  return fallback;
+  const msg = raw || fallback;
+  return isFalBalanceExhausted(msg) ? FAL_BALANCE_FRIENDLY_MSG : msg;
 }
 
 // ============================================================================
@@ -1258,7 +1276,7 @@ const VEO_NEGATIVE_PROMPT =
   "acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, " +
   "ghost physics, tipping over, falling product, sliding on its own, floating object, balanced upright on thin handle tips, " +
   "blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, embossed micro-lettering, " +
-  "watermarks, brand logos, competitor brands, duplicate units, extra fingers, static frozen camera";
+  "watermarks, brand logos, competitor brands, duplicate units, multiple units, multiple color variants, product assortment, side-by-side variations, multi-pack lineup, bundle display, extra fingers, static frozen camera";
 
 function hasElongatedHandleOrGrip(text = "") {
   const s = normalizarTexto(String(text || ""));
@@ -1421,7 +1439,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       : `REAL PHYSICAL SUPPORT: place this exact product resting firmly on its own real widest stable base directly on ${surfaceText} with natural gravity and crisp grounded contact shadow.`;
   return sanitizeVideoPositivePrompt(
     env +
-    `Single full-frame vertical portrait commercial photograph. PRODUCT FIDELITY: preserve 100% identical geometry, shape, colors, materials, buttons, and visible details of the exact same ${anchorText} from this reference PNG; zero invented parts, zero extra accessories, zero shape distortion. ` +
+    `Single full-frame vertical portrait commercial photograph. SINGLE-VARIATION LOCK: render STRICTLY ONE (1) single product unit in ONE (1) single primary color/variation ONLY — if the input shows multiple units, kits, sizes, or color variants side by side, isolate ONLY the single primary hero unit and completely remove all secondary units or color variations. PRODUCT FIDELITY: preserve 100% identical geometry, shape, colors, materials, buttons, and visible details of the exact same ${anchorText} from this reference PNG; zero invented parts, zero extra accessories, zero shape distortion. ` +
     postureInstruction + " " +
     "ZERO INVENTED SUPPORTS: NO acrylic stand, NO clear plastic stand, NO transparent pedestal, NO display stand, NO plastic holder, NO riser, NO easel, NO floating prop, NO extra props or packaging. " +
     "Camera setup — " + view + ". " + framingRule + " Natural neutral commercial studio lighting only.",
@@ -1551,8 +1569,8 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const rawSixBlocks = [
     // Block 1: Direção cinematográfica cinética e contínua (zero câmera parada!)
     `Dynamic high-retention vertical commercial shot for ${audience}: active continuous cinema camera motion from frame 1, decisive punch zooms, controlled whip glides, smooth studio camera orbit revealing multiple angles and 3D depth, razor-sharp optical focus.`,
-    // Block 2: Fidelidade geométrica absoluta ao PNG único desta tomada
-    `PRODUCT LOCK (${angleLock}): exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
+    // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
+    `PRODUCT LOCK (${angleLock}): strictly ONE (1) single isolated unit in ONE (1) single color/variation ONLY (never multiple units or mixed color variants together) — exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
     // Block 3: Física real, superfície do nicho e iluminação comercial
     `SET & REAL PHYSICS: product ${restingPosture} directly on ${sceneSet}, lit by ${lighting}, realistic weight and grounded contact shadow with zero invented stands or pedestals.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
     // Block 4: Movimento principal dedicado desta tomada (sem conflito entre cortes!)
@@ -1668,7 +1686,7 @@ async function veoDirector(body, falKey) {
   const fb = () => ({ ok: true, fallback: true, fields: fallback, scenes: fallback.scenes, hashtags: finalThreeHashtags([], nome), prompt: buildVeoSixBlockPrompt(fallback, 0, 1) });
   if (!img) return fb();
   const prompt = [
-    "Analyze the CLEAN isolated reference product PNG (transparent/white cutout BEFORE scene composition) and return ONLY a single valid JSON object (no markdown, no code fences):",
+    "Analyze the CLEAN isolated reference product PNG (transparent/white cutout BEFORE scene composition) and return ONLY a single valid JSON object (no markdown, no code fences). SINGLE-VARIATION RULE: if multiple units or color variations appear, isolate and describe STRICTLY ONE (1) single primary unit in ONE (1) single color/variation only:",
     nome ? `Product name (Portuguese): ${nome}.` : "",
     det ? `Known physical description: ${det}.` : "",
     macro ? `Key macro detail: ${macro}.` : "",
@@ -2051,6 +2069,9 @@ async function generateNarrationScript(body, falKey) {
       max_tokens: 600,
     });
     const raw = r.ok ? extractTextOutput(r.data) : "";
+    if (!r.ok && isFalBalanceExhausted(r.data)) {
+      return { ok: false, status: 402, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
+    }
     if (!raw) {
       lastErr = formatFalError(r.data, `HTTP ${r.status}`);
       continue;
@@ -2156,6 +2177,9 @@ async function generateSeoPack(body, falKey) {
       max_tokens: 1200,
     }, 40000);
     const raw = r.ok ? extractTextOutput(r.data) : "";
+    if (!r.ok && isFalBalanceExhausted(r.data)) {
+      return { ok: false, status: 402, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
+    }
     const m = String(raw || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
     if (!m) {
       lastErr = formatFalError(r.data, "resposta sem JSON");
@@ -2872,7 +2896,7 @@ async function triageProductPhotos(body, falKey) {
 
 // v97: preenche DE VERDADE macro + descricao visual (PT-BR especificos) lendo a foto da unica unidade + titulo + prints
 // V107: a descrição descreve EXCLUSIVAMENTE a unidade única isolada — corta qualquer menção a várias unidades/cores/kit
-const MULTI_UNIT_RX = /(\b(dois|duas|tr[eê]s|quatro|cinco|seis|2|3|4|5|6)\s+(produtos?|unidades?|pe[cç]as?|cortadores?|itens?|cores|modelos?|op[cç][oõ]es)\b|\b(kit|conjunto|combo|par)\s+(com|de)\b|\b(v[aá]rias|diversas|m[uú]ltiplas)\s+(unidades?|cores|op[cç][oõ]es)\b|\blado a lado\b|\b(em|nas)\s+(v[aá]rias|diversas)\s+cores\b)/gi;
+const MULTI_UNIT_RX = /(\b(dois|duas|tr[eê]s|quatro|cinco|seis|2|3|4|5|6)\s+(produtos?|unidades?|pe[cç]as?|cortadores?|itens?|cores|modelos?|op[cç][oõ]es|varia[cç][oõ]es)\b|\b(kit|conjunto|combo|par)\s+(com|de)\b|\b(v[aá]rias|diversas|m[uú]ltiplas)\s+(unidades?|cores|op[cç][oõ]es|varia[cç][oõ]es)\b|\bvaria[cç][oõ]es\s+de\s+cor\b|\bop[cç][oõ]es\s+de\s+cores?\b|\bunidades?\s+coloridas?\b|\bmodelos?\s+diferentes\b|\blado a lado\b|\b(em|nas)\s+(v[aá]rias|diversas)\s+cores\b)/gi;
 function singleUnitText(text) {
   const t = String(text || "").split(/(?<=[.;!?])\s+/).filter((sn) => !(new RegExp(MULTI_UNIT_RX.source, "i")).test(sn)).join(" ").trim();
   return t;
@@ -3093,6 +3117,7 @@ async function analyzeProductScreenshots(body, falKey) {
   const visionPrompt =
     "Você recebeu de 1 a 3 PRINTS de uma página de anúncio de produto (TikTok Shop, Shopee, Mercado Livre ou similar). " +
     "Leia o título, a descrição, as tabelas de especificações e as fotos. Extraia SOMENTE fatos que aparecem nos prints; nunca invente. Se a tabela de especificações disser \"Nenhum\", \"Não\" ou equivalente para uma característica (ex.: resistência à água), NUNCA afirme essa característica e coloque-a em restrictions. " +
+    "REGRA DE VARIAÇÃO ÚNICA: se o anúncio ou os prints mostrarem múltiplas unidades, kits com várias peças ou várias cores/variações lado a lado, foque e descreva EXCLUSIVAMENTE UMA (1) única unidade/variação principal limpa (uma única cor principal), sem misturar múltiplas variações nem citar várias unidades juntas. " +
     (hint ? `Dica do vendedor sobre o produto: "${hint}". ` : "") +
     "Responda APENAS com JSON válido (sem markdown, sem crases, sem texto extra), tudo em português do Brasil (nunca misture idiomas), com EXATAMENTE estas chaves: " +
     '{"productName": "nome comercial limpo e curto (2 a 6 palavras, ex: Relógio Cronógrafo Prata). SEM marcas registradas (use termo genérico), SEM preço, SEM emojis e SEM pronomes demonstrativos no início (nada de este/esse/aquele)", ' +
@@ -3111,6 +3136,9 @@ async function analyzeProductScreenshots(body, falKey) {
       50000
     );
     const raw = r.ok ? extractTextOutput(r.data) : "";
+    if (!r.ok && isFalBalanceExhausted(r.data)) {
+      return { ok: false, status: 402, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
+    }
     if (!raw) {
       lastErr = formatFalError(r.data, `HTTP ${r.status}`);
       continue;
@@ -3135,8 +3163,8 @@ async function analyzeProductScreenshots(body, falKey) {
       .filter((x) => x.length > 2)
       .slice(0, 6);
     const claimSpecs = `${specsSummary} ${restrictions.join(" ")}`;
-    let macroDetail = cutAtBoundary(sanitizeCopyClaims(scrub(parsed.macroDetail ?? parsed.macro_detail, 160), { specs: claimSpecs }), 140);
-    let visualDescription = cutAtBoundary(sanitizeCopyClaims(scrub(parsed.visualDescription ?? parsed.visual_description, 240), { specs: claimSpecs }), 220);
+    let macroDetail = singleUnitText(cutAtBoundary(sanitizeCopyClaims(scrub(parsed.macroDetail ?? parsed.macro_detail, 160), { specs: claimSpecs }), 140)) || cutAtBoundary(sanitizeCopyClaims(scrub(parsed.macroDetail ?? parsed.macro_detail, 160), { specs: claimSpecs }), 140);
+    let visualDescription = singleUnitText(cutAtBoundary(sanitizeCopyClaims(scrub(parsed.visualDescription ?? parsed.visual_description, 240), { specs: claimSpecs }), 220)) || cutAtBoundary(sanitizeCopyClaims(scrub(parsed.visualDescription ?? parsed.visual_description, 240), { specs: claimSpecs }), 220);
     // mistura de idiomas / texto truncado → devolve vazio para o cliente completar com o padrão coerente do nicho
     {
       const fx = await ensureVisualFields({ macroDetail, visualDescription }, { title: productName || hint, description: "", specs: specsSummary }, images, falKey);
@@ -3543,7 +3571,11 @@ export async function onRequestPost(context) {
     if (action === "analyze_product_screenshots") {
       const out = await analyzeProductScreenshots(body, falKey);
       if (!out.ok) {
-        return jsonResponse({ error: out.error, code: "SCREENSHOTS_ANALYSIS_FAILED" }, out.status || 502);
+        return jsonResponse({
+          error: out.error,
+          code: out.code || "SCREENSHOTS_ANALYSIS_FAILED",
+          ...(out.billingUrl ? { billingUrl: out.billingUrl } : {}),
+        }, out.status || 502);
       }
       return jsonResponse({
         ok: true,
@@ -3624,7 +3656,13 @@ export async function onRequestPost(context) {
 
     if (action === "generate_seo") {
       const out = await generateSeoPack(body, falKey);
-      if (!out.ok) return jsonResponse({ error: out.error, code: "SEO_FAILED" }, 502);
+      if (!out.ok) {
+        return jsonResponse({
+          error: out.error,
+          code: out.code || "SEO_FAILED",
+          ...(out.billingUrl ? { billingUrl: out.billingUrl } : {}),
+        }, out.status || 502);
+      }
       return jsonResponse({ ok: true, status: "COMPLETED", seo: out.seo, engine: `fal-ai/any-llm:${out.model}`, charged: 0 });
     }
 
@@ -3948,7 +3986,7 @@ export async function onRequestPost(context) {
           heroDesc ? `Exact physical details: ${heroDesc}.` : "",
           heroSpec ? `Verified listing specs: ${heroSpec.slice(0, 220)}.` : "",
           clientPrompt,
-          "MANDATORY SINGLE-UNIT ISOLATION & CLEAN SURFACE RULE: Cross-analyze all provided reference photos and render STRICTLY ONE (1) single isolated product unit centered in the frame in ONE single primary color, completely unchanged in silhouette, materials, buttons, proportions, and finish, with clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks, on a pure solid white #FFFFFF seamless background for transparent PNG cutout. NEVER show multiple color variants side by side, NEVER duplicate the product, NEVER show collage, split-screen, mirror effect, boxes, packaging, blisters, hands, people, props, brand logos, text, numbers, or watermarks. Vertical 9:16."
+          "MANDATORY SINGLE-UNIT & SINGLE-VARIATION ISOLATION RULE: Cross-analyze the provided reference photo(s) and render STRICTLY ONE (1) single isolated product unit centered in the frame in ONE (1) single primary color/variation ONLY. If the reference image shows multiple units, kits, sizes, or color variants side by side, pick ONLY the single central/primary variation and COMPLETELY ERASE all other units and color variants. Keep silhouette, materials, buttons, proportions, and finish completely unchanged with clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks, on a pure solid white #FFFFFF seamless background for transparent PNG cutout. NEVER show multiple color variants side by side, NEVER duplicate the product, NEVER show collage, split-screen, mirror effect, boxes, packaging, blisters, hands, people, props, brand logos, text, numbers, or watermarks. Vertical 9:16."
         ].filter(Boolean).join(" ").trim();
       } else if (isSideAnglePng) {
         const sideName = sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "en").text;

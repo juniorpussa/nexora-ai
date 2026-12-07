@@ -4224,7 +4224,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         const txt = await res.text();
         let data;
         try { data = JSON.parse(txt); } catch { const e = new Error(`Resposta inválida (HTTP ${res.status}).`); e.status = res.status; throw e; }
-        if (!res.ok || data.error) { const e = new Error(data.error || `Erro HTTP ${res.status}`); e.status = res.status; throw e; }
+        if (!res.ok || data.error) { const e = new Error(data.error || `Erro HTTP ${res.status}`); e.status = res.status; e.code = data.code || ""; e.billingUrl = data.billingUrl || ""; throw e; }
         return data;
       } catch (err) {
         if (outerSignal && outerSignal.aborted) throw new Error("ABORTED_RUN");
@@ -16305,8 +16305,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     if (typeof callApi === "function") return callApi(payload, 75000);
     const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.error) { const e = new Error(data.error || `Erro HTTP ${res.status}`); e.status = res.status; throw e; }
+    if (!res.ok || data.error) { const e = new Error(data.error || `Erro HTTP ${res.status}`); e.status = res.status; e.code = data.code || ""; e.billingUrl = data.billingUrl || ""; throw e; }
     return data;
+  }
+
+  function isFalBalanceErr(err) {
+    const code = String((err && err.code) || "");
+    const msg = String((err && err.message) || err || "");
+    return code === "FAL_BALANCE_EXHAUSTED" || /exhausted\s+balance|user\s+is\s+locked|top\s+up\s+your\s+balance|insufficient\s+balance|saldo da conta fal\.ai|fal\.ai\/dashboard\/billing/i.test(msg);
+  }
+  function setFalBalanceNotice(el, contextTxt) {
+    if (!el) return;
+    el.style.color = "#fde047";
+    el.innerHTML = `⚠️ <strong>Saldo da conta fal.ai esgotado</strong> ao ${escapeHtml(contextTxt)}. Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> — o restante do estúdio continua livre para editar manualmente.`;
   }
 
   async function analyze() {
@@ -16354,11 +16365,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       setTimeout(() => { try { window.NX_GENERATE_NARRATION && window.NX_GENERATE_NARRATION(); } catch (e) { log(e); } }, 400);
       setTimeout(() => { try { window.NX_GENERATE_SEO && window.NX_GENERATE_SEO(); } catch (e) { log(e); } }, 900);
     } catch (err) {
-      const st = Number(err && err.status || 0);
-      const msg = st === 401 || st === 403
-        ? "Faça login para extrair os dados dos prints."
-        : (err && err.message === "TIMEOUT_REQ" ? "A leitura demorou demais. Tente de novo (ou use prints menores)." : `Não consegui ler os prints: ${(err && err.message) || "erro"}`);
-      status(msg, "#fca5a5");
+      if (isFalBalanceErr(err)) {
+        setFalBalanceNotice(statusEl, "ler os prints");
+      } else {
+        const st = Number(err && err.status || 0);
+        const msg = st === 401 || st === 403
+          ? "Faça login para extrair os dados dos prints."
+          : (err && err.message === "TIMEOUT_REQ" ? "A leitura demorou demais. Tente de novo (ou use prints menores)." : `Não consegui ler os prints: ${(err && err.message) || "erro"}`);
+        status(msg, "#fca5a5");
+      }
     } finally {
       if (myTok === runTok) busy = false;
       if (btnAnalyze) btnAnalyze.classList.remove("nx-btn-loading");
@@ -16444,7 +16459,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       renderSeo(data.seo || {});
       seoStatusMsg("SEO pronto — edite se quiser e copie.", "#86efac");
     } catch (err) {
-      seoStatusMsg(`Não consegui gerar o SEO: ${(err && err.message) || "erro"}`, "#fca5a5");
+      if (isFalBalanceErr(err)) {
+        setFalBalanceNotice(seoStatus, "gerar o SEO");
+      } else {
+        seoStatusMsg(`Não consegui gerar o SEO: ${(err && err.message) || "erro"}`, "#fca5a5");
+      }
     } finally {
       seoBusy = false;
       if (btnSeoRegen) btnSeoRegen.disabled = false;
