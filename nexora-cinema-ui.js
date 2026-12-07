@@ -2353,7 +2353,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
                 }
               };
 
-              let remaining = hasManual ? 1 : 6;
+              let remaining = hasManual ? 1 : 12;
               let chosen = null;
               for (const relPath of localCandidates) {
                 try {

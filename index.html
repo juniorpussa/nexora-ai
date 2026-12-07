@@ -5871,23 +5871,29 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
 
       const mixedOut = await offCtx.startRendering();
-      // Normalizacao suave padrao referencia (-14/-15 dB RMS comercial com ceiling seguro -0.45 dB)
+      // Normalizacao por RMS (alvo ~-13 LUFS, padrao dos videos de referencia TikTok: -10 a -13 LUFS) + soft-clip com ceiling seguro.
+      // Antes era so por pico e deixava mixagens com transientes fortes em -17/-22 LUFS (muito mais baixas que a referencia).
       try {
-        let maxAbs = 0;
+        let sumSq = 0, n = 0, maxAbs = 0;
         for (let chIdx = 0; chIdx < mixedOut.numberOfChannels; chIdx++) {
           const d = mixedOut.getChannelData(chIdx);
           for (let i = 0; i < d.length; i++) {
-            const a = Math.abs(d[i]);
-            if (a > maxAbs) maxAbs = a;
+            const v = d[i];
+            sumSq += v * v; n++;
+            const av = Math.abs(v);
+            if (av > maxAbs) maxAbs = av;
           }
         }
-        const gainBoost = maxAbs > 0.02 && maxAbs < 0.88 ? Math.min(2.2, 0.92 / maxAbs) : 1.0;
-        if (gainBoost > 1.02 || maxAbs > 0.97) {
+        const rms = n ? Math.sqrt(sumSq / n) : 0;
+        const TARGET_RMS = 0.24; // ~ -12.4 dBFS RMS  =>  ~ -13 LUFS
+        let gainNorm = 1.0;
+        if (rms > 0.004 && maxAbs > 0.02) gainNorm = Math.max(0.6, Math.min(3.2, TARGET_RMS / rms));
+        if (Math.abs(gainNorm - 1) > 0.03 || maxAbs > 0.97) {
           for (let chIdx = 0; chIdx < mixedOut.numberOfChannels; chIdx++) {
             const d = mixedOut.getChannelData(chIdx);
             for (let i = 0; i < d.length; i++) {
-              const v = d[i] * gainBoost;
-              d[i] = Math.abs(v) > 0.92 ? Math.tanh(v * 0.98) * 0.95 : v;
+              const v = d[i] * gainNorm;
+              d[i] = Math.abs(v) > 0.82 ? Math.sign(v) * (0.82 + 0.13 * Math.tanh((Math.abs(v) - 0.82) / 0.13)) : v;
             }
           }
         }
