@@ -1276,6 +1276,7 @@ const VEO_NEGATIVE_PROMPT =
   "product swap, generic substitute, invented parts, extra buttons, fake dials, fake scales, shape distortion, conflicting dual angles, " +
   "acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, " +
   "ghost physics, tipping over, falling product, sliding on its own, floating object, balanced upright on thin handle tips, " +
+  "tool standing on its handle end, pliers standing upright on the tip of the handle, cutter balanced vertically on its grip, tool or handled product impossibly balanced on a single point, levitating tool, " +
   "blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, embossed micro-lettering, " +
   "watermarks, brand logos, competitor brands, duplicate units, multiple units, multiple color variants, product assortment, side-by-side variations, multi-pack lineup, bundle display, extra fingers, static frozen camera";
 
@@ -1548,10 +1549,11 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
             ? "anchored exclusively to this single low-angle hero reference PNG"
             : "anchored exclusively to this single frontal hero reference PNG";
   const restingPosture = shotAngleRole === "ergonomic_demo"
-    ? `held naturally and steadily by a ${nicheHand} (strictly five realistic fingers) over ${restingSupport}`
-    : (cleanInlineText(d && d.support_posture, 160) || (elongatedOrHandled
-      ? `lying flat horizontally with full stable body contact directly on ${restingSupport} and crisp grounded contact shadow`
-      : `resting firmly on its real widest base directly on ${restingSupport} with crisp grounded contact shadow`));
+    ? `held naturally and steadily by a ${nicheHand} gripping the handle or body the way it is really used (strictly five realistic fingers) over ${restingSupport}`
+    : (elongatedOrHandled
+      // GRAVIDADE NATURAL: ferramenta/alicate/cortador/item com cabo ou alça NUNCA em pé na ponta do cabo — sempre deitado (ignora postura vinda do LLM)
+      ? `lying flat horizontally on its side with full stable body contact directly on ${restingSupport} and crisp grounded contact shadow, NEVER standing upright or balanced on the thin tip of its handle, NEVER floating`
+      : (cleanInlineText(d && d.support_posture, 160) || `resting firmly on its real widest base directly on ${restingSupport} with crisp grounded contact shadow`));
   const precisionGuard = (d && d.precision) || perfilDinamico.precisao
     ? " PRECISION LOCK: preserve exact real visible construction and alignment intact — never simulate cutting, slicing, bending, or mechanical deformation."
     : "";
@@ -1725,7 +1727,7 @@ async function veoDirector(body, falKey) {
       image_urls: [img],
       prompt,
       temperature: 0.45,
-      max_tokens: 1400,
+      max_tokens: 450,
     },
     40000
   );
@@ -1862,7 +1864,7 @@ const OPENROUTER_FLASH_MODELS = [
   "google/gemini-2.5-flash",
   "google/gemini-2.0-flash-001",
 ];
-const OPENROUTER_MAX_TOKENS = 1200; // teto: evita reserva excessiva de créditos no OpenRouter
+const OPENROUTER_MAX_TOKENS = 450; // teto: evita reserva excessiva de créditos no OpenRouter
 
 function isLlmEndpoint(endpointPath) {
   return /^\/?(?:fal-ai\/any-llm(\/vision)?|openrouter(\/.*)?)\/?$/.test(String(endpointPath || ""));
@@ -2007,6 +2009,7 @@ async function generateNarrationScript(body, falKey) {
     restricoes.length ? `Restrições reais — NUNCA prometa o contrário: ${restricoes.join("; ")}.` : "",
     `Nicho: ${nicho}. Ângulo de copy obrigatório: ${copy.nome} — ${copy.instrucao}.`,
     `Estilo de abertura (gancho): ${vari.gancho}. Nunca cite preço.`,
+    "ABERTURA ESPECÍFICA OBRIGATÓRIA: a primeira frase deve nomear a DOR REAL DE USO do produto identificado acima (o problema concreto que ele resolve na prática) e já citar o produto ou sua função. PROIBIDO gancho genérico ou de outro nicho, como 'pesa na pele', 'cansou de produto que não funciona', 'você merece o melhor' ou 'olha esse produto'. Para ferramentas, alicates, cortadores e acessórios, fale de corte, precisão, firmeza, pegada, acabamento e durabilidade — nunca de pele, hidratação ou cuidado facial. A narração termina com a CTA do TikTok Shop indicada acima.",
     ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
     `Estrutura: gancho forte e vibrante na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova visual e desejo → CTA final que ${ctaPlat}.`,
     `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres (alvo ideal ${targetChars} caracteres), sem ficar curto nem passar do limite.`,
@@ -2199,7 +2202,7 @@ async function generateSeoPack(body, falKey) {
       system_prompt: "Você é especialista em SEO de e-commerce e vídeos curtos no Brasil. Responde somente JSON válido.",
       prompt,
       temperature: Math.min(1.2, Math.max(0.3, Number(body.temperature ?? 0.8))),
-      max_tokens: 1200,
+      max_tokens: 450,
     }, 40000);
     const raw = r.ok ? extractTextOutput(r.data) : "";
     if (!r.ok && isFalBalanceExhausted(r.data)) {
@@ -2747,7 +2750,7 @@ async function fetchProductLink(body, falKey, env = {}) {
   let model = "";
   if (candidates.length) {
     for (const m of LLM_MODELS) {
-      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: m, image_urls: candidates, prompt: visionPrompt, temperature: 0.2, max_tokens: 1100 }, 50000);
+      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: m, image_urls: candidates, prompt: visionPrompt, temperature: 0.2, max_tokens: 450 }, 50000);
       const txt = r.ok ? extractTextOutput(r.data) : "";
       const mm = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
       if (!mm) continue;
@@ -2876,7 +2879,7 @@ async function triageProductPhotos(body, falKey) {
     '{"clean_product_index": 0, "print_indices": [1, 2], "product_name": "...", "macro_detail": "...", "visual_description": "...", "photos": [{"index": 0, "unit_count": 1, "has_text_overlay": false}]}';
   let lastErr = "";
   for (const model of LLM_MODELS) {
-    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 1100 }, 45000);
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 450 }, 45000);
     const txt = r.ok ? extractTextOutput(r.data) : "";
     const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
     if (!m) { lastErr = "resposta sem JSON"; continue; }
@@ -3006,7 +3009,7 @@ async function creativeDirector(body, falKey) {
     let parsed = null;
     let usedModel = "";
     for (const model of LLM_MODELS) {
-      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, tier: "flash", image_urls: imageUrls, prompt: build(rejected), temperature: attempt === 0 ? 0.6 : 0.9, max_tokens: 1100 }, 40000);
+      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, tier: "flash", image_urls: imageUrls, prompt: build(rejected), temperature: attempt === 0 ? 0.6 : 0.9, max_tokens: 450 }, 40000);
       const txt = r.ok ? extractTextOutput(r.data) : "";
       const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
       if (!m) continue;
@@ -3160,7 +3163,7 @@ async function analyzeProductScreenshots(body, falKey) {
     const r = await falSyncFetch(
       "fal-ai/any-llm/vision",
       falKey,
-      { model, image_urls: images, prompt: visionPrompt, temperature: 0.2, max_tokens: 1100 },
+      { model, image_urls: images, prompt: visionPrompt, temperature: 0.2, max_tokens: 450 },
       50000
     );
     const raw = r.ok ? extractTextOutput(r.data) : "";
