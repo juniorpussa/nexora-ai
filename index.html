@@ -3411,7 +3411,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       st.style.color = on ? "#bbf7d0" : "#fde68a";
       st.textContent = on
         ? "✅ Exportação atual: COM legenda dinâmica queimada na zona segura (72,5%) + narração PT-BR."
-        : "✅ Exportação atual: VÍDEO LIMPO 100% PURO — sem legenda queimada e sem voz embutida no MP4 (narração PT-BR e legendas disponíveis no modo completo).";
+        : "✅ Exportação atual: VÍDEO LIMPO 100% PURO E MUDO — sem legenda queimada e sem áudio/narração embutida no MP4 (pronto para CapCut / pós-produção).";
     }
     function syncEmbeddedSubsUI(enabled) {
       const on = Boolean(enabled);
@@ -5947,8 +5947,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const broadcastVoiceOn = !document.getElementById("chkBroadcastVoice") || document.getElementById("chkBroadcastVoice").checked;
       const cleanVideoMode = !captionCfg && typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
       if (cleanVideoMode) {
-        // Modo Vídeo Limpo 100% Puro: zero legendas queimadas e zero voz embutida sobre o MP4
+        // Modo Vídeo Limpo 100% Puro e Mudo: ZERO legendas queimadas, ZERO narração, ZERO trilha e ZERO SFX (pronto para CapCut / pós-produção)
         voiceoverArrayBuf = null;
+        soundtrackArrayBuf = null;
+        withSfx = false;
+        captionCfg = null;
       }
       const ctaMode = cleanVideoMode ? "none" : (document.getElementById("selNota1000Cta")?.value || "none");
       const endCardContact = cleanVideoMode ? "" : String(document.getElementById("nxEndCardContact")?.value || "").trim();
@@ -6599,7 +6602,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (f % 5 === 0) await sleep(0);
           }
 
-          if (secEl) secEl.textContent = `Finalizando MP4 H.264 + AAC (${totalSec}.0s)...`;
+          if (secEl) secEl.textContent = cleanVideoMode
+            ? `Finalizando MP4 H.264 100% Limpo e Mudo (${totalSec}.0s)...`
+            : `Finalizando MP4 H.264 + AAC (${totalSec}.0s)...`;
           await videoEncoder.flush();
           videoEncoder.close();
           if (audioEncoder) {
@@ -6617,12 +6622,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             videoUrl: activeVideoBlobUrl,
             videoBlob: outBlob,
             ext: "mp4",
-            label: `MP4 Pro H.264 (${totalFrames} quadros cravados)`,
+            label: cleanVideoMode
+              ? `MP4 Pro H.264 Limpo e Mudo (${totalFrames} quadros cravados)`
+              : `MP4 Pro H.264 (${totalFrames} quadros cravados)`,
             uniqueCount: n,
             gpuCount,
             sec: totalSec,
             musicMixedOk,
-            voiceMixedOk
+            voiceMixedOk,
+            isCleanMute: Boolean(cleanVideoMode)
           };
         }
       } catch (wcErr) {
@@ -6642,7 +6650,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let audioOriginCtxTime = 0;
 
       let dest = null, comp = null;
-      if (audioCtx && audioCtx.state === "running") {
+      const wantFallbackAudio = !cleanVideoMode && Boolean(voiceDecodedForSubs || soundtrackDecoded || withSfx);
+      if (wantFallbackAudio && audioCtx && audioCtx.state === "running") {
         dest = audioCtx.createMediaStreamDestination();
         comp = audioCtx.createDynamicsCompressor();
         comp.threshold.value = -7; comp.knee.value = 10; comp.ratio.value = 4.5;
@@ -6802,7 +6811,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (activeVideoBlobUrl) URL.revokeObjectURL(activeVideoBlobUrl);
       activeVideoBlobUrl = URL.createObjectURL(outBlob);
       const gpuCount = mediaItems.filter((x) => x.type === "video").length;
-      return { videoUrl: activeVideoBlobUrl, videoBlob: outBlob, ext: recProf.ext, label: `${recProf.label} HD`, uniqueCount: n, gpuCount, sec: totalSec, musicMixedOk, voiceMixedOk };
+      return { videoUrl: activeVideoBlobUrl, videoBlob: outBlob, ext: recProf.ext, label: cleanVideoMode ? `${recProf.label} HD Limpo e Mudo` : `${recProf.label} HD`, uniqueCount: n, gpuCount, sec: totalSec, musicMixedOk, voiceMixedOk, isCleanMute: Boolean(cleanVideoMode) };
     }
 
     function downloadBlob(blob, filename) {
@@ -6886,8 +6895,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           <div class="dl-dna">🛡️ ${session.dna.id} • Motor: ${session.engineUsed} • Luz: ${session.dna.light.tag} • ${out.label}</div>
           <div class="dl-grid">
             <button type="button" id="btnDlVideo" class="dl-btn main">Baixar Superprodução (.${out.ext.toUpperCase()} • ${out.sec}s)</button>
-            <button type="button" id="btnPlayAgain" class="dl-btn" style="grid-column:span 2;">Reproduzir com Som</button>
-            ${session.captionCfg ? `<button type="button" id="btnRemountCleanZeroCr" class="dl-btn" style="grid-column:span 2;background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.55);color:#bae6fd;">🎬 Gerar Versão 100% Limpa (Sem Legenda/CTA • 0 créditos)</button>` : ""}
+            <button type="button" id="btnPlayAgain" class="dl-btn" style="grid-column:span 2;">${out.isCleanMute ? "Reproduzir Vídeo Limpo (Mudo)" : "Reproduzir com Som"}</button>
+            ${!out.isCleanMute ? `<button type="button" id="btnRemountCleanZeroCr" class="dl-btn" style="grid-column:span 2;background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.55);color:#bae6fd;">🔇 Gerar Versão 100% Limpa & Muda (Sem Legenda/Áudio • CapCut • 0 créditos)</button>` : ""}
             <button type="button" id="btnRemixAudio" class="dl-btn remix">🎵 Trocar Trilha / Narração / Re-mixar (Zero custo GPU)</button>
             <button type="button" id="btnNewVideoSameProd" class="dl-btn" style="grid-column:span 2;background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.45);color:#86efac;">🔄 Criar Outro Vídeo deste Produto (Outro Cenário/Voz • 0 cr nos PNGs)</button>
           </div>
@@ -6992,7 +7001,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         stage.innerHTML = `<div class="status-msg"><strong>Re-mixando MP4 (<span id="renderProgressSec">0.0s / ${lastMasterSession.targetSec}.0s</span>)...</strong></div><div class="progress-bar-wrap"><div class="progress-bar-fill" id="renderProgressFill" style="width:12%"></div></div>`;
         lastMasterSession.dna = remixDna;
         let remixWhisper = savedWhisperChunks;
-        const wantsRemixSubs = enableVideoVoiceover.checked && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
+        const isCleanRemixNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+        const wantsRemixSubs = !isCleanRemixNow && enableVideoVoiceover.checked && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
         if (wantsRemixSubs && newVoiceUrl && !remixWhisper) {
           remixWhisper = await transcribeWordsWithWhisper(newVoiceUrl, null, null);
           savedWhisperChunks = remixWhisper;
@@ -7005,15 +7015,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           lastMasterSession.targetSec,
           remixDna,
           editStyle.value,
-          enableSfxHits.checked,
+          isCleanRemixNow ? false : enableSfxHits.checked,
           audioCtx,
-          soundtrackBuf,
-          voiceBuf,
+          isCleanRemixNow ? null : soundtrackBuf,
+          isCleanRemixNow ? null : voiceBuf,
           isBrightOrDaytimeModel(lastMasterSession.vidModel),
           remixCaptionCfg
         );
         const mLabel = mKey === "custom" ? `MP3: ${customAudioName}` : (out.musicMixedOk ? `${MUSIC_PROMPTS[mKey]?.label || newEngine}` : "Whoosh Sutil");
-        const audioSummary = out.voiceMixedOk ? `${mLabel} + 🎙️ Narração PT-BR` : mLabel;
+        const audioSummary = isCleanRemixNow
+          ? "🔇 Vídeo Limpo 100% Puro e Mudo (sem legenda e sem áudio/narração — pronto para CapCut)"
+          : (out.voiceMixedOk ? `${mLabel} + 🎙️ Narração PT-BR` : mLabel);
         renderResultStage(out, lastMasterSession, audioSummary, newMusicUrl, newVoiceUrl, warn);
       } catch (err) {
         stage.innerHTML = `<div class="err-msg">Erro no remix: ${err.message}</div>`;
@@ -7039,23 +7051,26 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           </div>
           <div class="progress-bar-wrap"><div class="progress-bar-fill" id="renderProgressFill" style="width:10%"></div></div>
         `;
-        const wantsRetrySubs = (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
+        const isCleanRetryNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+        const wantsRetrySubs = !isCleanRetryNow && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
         const effectiveRetryCaptionCfg = wantsRetrySubs ? (s.captionCfg || null) : null;
         const out = await renderHollywoodMaster(
           s.mediaItems,
           s.targetSec,
           s.dna,
           s.editMode || editStyle.value,
-          typeof s.withSfx === "boolean" ? s.withSfx : enableSfxHits.checked,
+          isCleanRetryNow ? false : (typeof s.withSfx === "boolean" ? s.withSfx : enableSfxHits.checked),
           audioCtx,
-          s.soundtrackBuf || null,
-          s.voiceBuf || null,
+          isCleanRetryNow ? null : (s.soundtrackBuf || s.preloadedMusicBuf || null),
+          isCleanRetryNow ? null : (s.voiceBuf || s.preloadedVoiceBuf || null),
           isBrightOrDaytimeModel(s.vidModel),
           effectiveRetryCaptionCfg
         );
         const mKeyUsed = s.mKey || musicPreset.value;
         const musicLabel = mKeyUsed === "custom" ? `MP3: ${customAudioName}` : (out.musicMixedOk ? `${MUSIC_PROMPTS[mKeyUsed]?.label || s.aiMusicEngine || "Trilha"} (${s.aiMusicEngine || "Áudio"})` : "Whoosh Sutil");
-        const audioSummary = out.voiceMixedOk ? `${musicLabel} + 🎙️ Narração PT-BR` : musicLabel;
+        const audioSummary = isCleanRetryNow
+          ? "🔇 Vídeo Limpo 100% Puro e Mudo (sem legenda e sem áudio/narração — pronto para CapCut)"
+          : (out.voiceMixedOk ? `${musicLabel} + 🎙️ Narração PT-BR` : musicLabel);
         renderResultStage(out, s, audioSummary, s.aiMusicUrl || null, s.aiVoiceUrl || null, s.noteMsg || "");
       } catch (err) {
         const msg = err?.message || "Erro ao montar MP4.";
@@ -7274,7 +7289,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const S = baseGenerated.length;
       if (!S) return [];
       const durSec = Math.max(8, Number(totalSec) || 10);
-      const mk = (b, a, z, style, dur) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style, nxDur: dur });
+      const isCleanAssemble = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+      const mk = (b, a, z, style, dur) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style, nxDur: dur, cleanMode: isCleanAssemble });
       // Veo 3.1 Contínuo (8s) ou Seedance 2.5 Contínuo (10s): reproduz 100% contínuo de 0.00 a 1.00 sem fatiamento picotado!
       if (S === 1 && baseGenerated[0] && baseGenerated[0].act && (baseGenerated[0].act.isSeedanceContinuous || baseGenerated[0].act.isVeoContinuous)) {
         return [mk(baseGenerated[0], 0.0, 1.0, "continuous_10s", durSec)];
@@ -8457,20 +8473,21 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           return { ...item, blob: mainBlob, fallbackBlob: fbBlob };
         }));
 
+        const isCleanExportNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+
         let soundtrackBuf = null;
         if (mKey === "custom" && customAudioBuf) soundtrackBuf = customAudioBuf;
         else if (preloadedMusicBuf) soundtrackBuf = preloadedMusicBuf;
-        else if (aiMusicUrl) {
+        else if (!isCleanExportNow && aiMusicUrl) {
           try { soundtrackBuf = await (await fetchMediaBlob(aiMusicUrl)).arrayBuffer(); } catch {}
         }
 
         let nativeAudioUsed = false;
-        if (isVeoNative && mKey !== "custom" && mKey !== "mute") {
+        if (!isCleanExportNow && isVeoNative && mKey !== "custom" && mKey !== "mute") {
           const nb = await nxVeoNativeSoundtrack(mediaItems.map((m) => m.blob), targetSec);
           if (nb) { soundtrackBuf = nb; nativeAudioUsed = true; }
         }
 
-        const isCleanExportNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
         let voiceBuf = null;
         if (wantsVoice && !isCleanExportNow) {
           if (savedVoiceBuf) voiceBuf = savedVoiceBuf;
@@ -8492,6 +8509,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           ? { style: inlineSubtitleStyle.value, pos: inlineSubtitlePos.value, size: inlineSubtitleSize.value, text: (typeof window.NX_V48_CAPTION_TEXT === "function" ? window.NX_V48_CAPTION_TEXT(voiceScriptText) : voiceScriptText), whisperChunks: buildWhisper }
           : null;
 
+        // No Modo Limpo, entregamos o MP4 100% PURO e MUDO (zero legenda, zero voz, zero trilha, zero SFX) — preservando buffers na sessão para re-mix 0 cr se o usuário quiser ativar o modo completo depois
+        const exportWithSfx = isCleanExportNow ? false : (enableSfxHits ? enableSfxHits.checked : true);
+        const exportSoundtrackBuf = isCleanExportNow ? null : soundtrackBuf;
+        const exportVoiceBuf = isCleanExportNow ? null : voiceBuf;
+
         lastMasterSession = {
           mediaItems,
           targetSec,
@@ -8501,8 +8523,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           dna,
           totalElapsedSec,
           engineUsed,
-          soundtrackBuf,
-          voiceBuf,
+          soundtrackBuf: exportSoundtrackBuf,
+          voiceBuf: exportVoiceBuf,
           preloadedMusicBuf: soundtrackBuf || preloadedMusicBuf || null,
           preloadedVoiceBuf: voiceBuf || preloadedVoiceBuf || null,
           preloadedMediaBlobs: [...preloadedMediaBlobs],
@@ -8515,7 +8537,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           noteMsg,
           mKey,
           editMode: editStyle.value,
-          withSfx: enableSfxHits.checked,
+          withSfx: exportWithSfx,
           readyClipUrls: [...readyClipUrls]
         };
 
@@ -8524,16 +8546,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           targetSec,
           dna,
           editStyle.value,
-          enableSfxHits ? enableSfxHits.checked : true,
+          exportWithSfx,
           audioCtx,
-          soundtrackBuf,
-          voiceBuf,
+          exportSoundtrackBuf,
+          exportVoiceBuf,
           isBrightOrDaytimeModel(selectedVidModel),
           buildCaptionCfg
         );
 
         const musicLabel = nativeAudioUsed ? "Trilha + SFX nativos Veo 3.1 (ducking na narração)" : mKey === "custom" ? `MP3: ${customAudioName}` : (out.musicMixedOk ? `${MUSIC_PROMPTS[mKey]?.label || aiMusicEngine} (${aiMusicEngine})` : "Whoosh Sutil");
-        const audioSummary = isCleanExportNow ? `${musicLabel} • 🎬 Vídeo Limpo 100% Puro (sem voz/legenda)` : (out.voiceMixedOk ? `${musicLabel} + 🎙️ Narração PT-BR` : musicLabel);
+        const audioSummary = isCleanExportNow
+          ? "🔇 Vídeo Limpo 100% Puro e Mudo (sem legenda e sem áudio/narração — pronto para CapCut / pós-produção)"
+          : (out.voiceMixedOk ? `${musicLabel} + 🎙️ Narração PT-BR` : musicLabel);
         renderResultStage(out, lastMasterSession, audioSummary, aiMusicUrl, aiVoiceUrl, noteMsg);
         if (isVeo) nxVeoPostAudit(mediaItems, veoReferenceUrl || keyframeUrls.find(Boolean) || "", veoHashtags, null, nxLastAuditReport, { engineLabel: engineUsed, attempts: nxLastAuditAttempts });
       } catch (err) {
@@ -16951,7 +16975,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=124"></script>
+  <script src="./nexora-cinema-ui.js?v=125"></script>
 
 <script>
 (function(){

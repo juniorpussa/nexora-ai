@@ -12,7 +12,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v125_veo31_clean_mute_3shot_ergonomics"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -2896,12 +2896,12 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
         };
       }
       if (cutStyle === "continuous_10s") {
-        // Seedance 2.5 10s contínuo: preserva 100% os cortes/câmera nativos com micro-respiração constante até 10.000s (nunca congela no fim)
-        const sc = 1.01 + lp * 0.032;
+        // Veo 3.1 Contínuo (3 planos dinâmicos) / Seedance 2.5 Contínuo: preserva 100% os ângulos e ação nativos com micro-dolly constante até 100% do tempo (nunca congela no fim)
+        const sc = 1.012 + lp * 0.036;
         return {
           scale: sc,
-          panX: (lp - 0.5) * 8,
-          panY: Math.max(0, (sc - 1.01) * 10),
+          panX: (lp - 0.5) * 10,
+          panY: Math.max(0, (sc - 1.012) * 11),
           angle: 0
         };
       }
@@ -2926,8 +2926,9 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
     }
 
     window.NEXORA_CINEMA_MOTION = {
-      version: "gsap-cinema-1.0",
+      version: "gsap-cinema-1.1",
       isGsapLoaded: () => Boolean(window.gsap && typeof window.gsap.parseEase === "function"),
+      isCleanMuteMode: () => typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE(),
       easePower3Out,
       easePower3In,
       easePower3InOut,

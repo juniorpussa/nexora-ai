@@ -728,15 +728,30 @@ export function selecionarMoldeDuplaCamada({
 }
 
 // ============================================================================
-// V117 — MATRIZ COMBINATÓRIA POR NICHO + PROTEÇÃO FÍSICA + PROMPT CONTÍNUO VEO 3.1
-// Arquitetura leve (câmera × cenário × iluminação × ritmo) com seleção aleatória real
-// e anti-repetição para que anunciantes diferentes do mesmo produto recebam vídeos distintos.
+// V118 — MATRIZ COMBINATÓRIA POR NICHO + PROTEÇÃO FÍSICA + PROMPT CONTÍNUO VEO 3.1
+// Arquitetura leve (câmera × cenário × iluminação × ritmo × modo de interação)
+// com ação real em 3 planos dinâmicos, ergonomia segura da mão e superfície limpa.
 // ============================================================================
 export const VEO31_NEGATIVE_PROMPT =
-  "no burned text, no subtitles, no captions, no words, no numbers, no watermarks, no brand logos, no visible prices, " +
-  "no extra parts, no extra legs, no extra handles, no mutated product, no incoherent disassembly, no fake supports, no acrylic stand, " +
-  "no static camera, no frozen frame, no static hold at end, no black cutout background, no cross-dissolve at start, no ghosting at 00:00, " +
-  "no horizontal flip, no mirrored framing, no split-screen, no neon rings, no glowing outline, no sparkles, no extra fingers, no embedded voice";
+  "no text, no captions, no subtitles, no on-screen typography, no watermarks, " +
+  "no random text, no gibberish engraving, no distorted serial numbers, no stamped letters on plastic or metal, " +
+  "no extra parts, no extra legs, no mutated product, no extra fingers, no crushed mechanism, " +
+  "no static camera, no frozen frame, no black cutout background";
+
+export const VEO31_INTERACTION_MODES = [
+  {
+    id: "interacao_ergonomica_leve",
+    label: "Toque/Pegada Ergonômica Leve (sem obstruir mecanismo)",
+    directive:
+      "a well-lit natural human hand (strictly five realistic fingers, natural anatomy) smoothly enters and holds ONLY the outer ergonomic handle or grip area WITHOUT covering the main mechanism or crushing/distorting small or articulated parts, performing a light, natural touch or gentle ergonomic adjustment while preserving 100% rigid geometry",
+  },
+  {
+    id: "orbita_angular_bancada",
+    label: "Órbita Angular Dinâmica + Micro-Iluminação sobre Bancada",
+    directive:
+      "dynamic orbital and angular tabletop camera trajectory with crisp directional micro-lighting sweeps gliding across the illuminated surface so small or articulated parts remain 100% unobstructed, razor-sharp, and geometrically faithful with zero finger distortion",
+  },
+];
 
 export const MATRIZ_COMBINATORIA_VEO31 = {
   casa_cozinha: {
@@ -750,11 +765,11 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "a clean matte stone breakfast bar with soft natural reflections and uncluttered home depth",
     ],
     movimentos: [
-      "smooth continuous dolly push-in curving gently into a three-quarter tabletop profile glide",
-      "steady stabilized lateral tracking sweep seamlessly approaching a crisp close-up material pass",
-      "fluid elevated 45-degree descending glide settling into an eye-level hero showcase",
-      "silky tabletop-level orbital sweep gliding smoothly from front three-quarter to opposite contour",
-      "controlled continuous push-in transitioning into a calm slow pull-back hero reveal",
+      "smooth dolly-glide with rising camera elevation curving seamlessly into a three-quarter tabletop orbit and complementary-angle closing hero sweep",
+      "stabilized lateral dolly-glide paired with subtle crane elevation transitioning into an angular tabletop detail pass and dynamic opposite-side hero glide",
+      "fluid low-to-high dolly-glide sweep arcing cleanly around the counter into a tactile close angle and continuous complementary hero tracking move",
+      "silky tabletop-level orbital dolly with gentle elevation change moving from front three-quarter to an angled craft inspection and live opposite-angle finale",
+      "dynamic continuous dolly-glide plus slight elevation lift flowing into an angular close pass and uninterrupted closing arc from a complementary perspective",
     ],
     iluminacoes: [
       "soft morning window daylight from the side with gentle natural fill and crisp grounded contact shadow",
@@ -764,10 +779,10 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "bright overcast architectural window light preserving authentic material texture without harsh glare",
     ],
     ritmos: [
-      "steady editorial flow: opening establishing push-in, smooth lateral 3D read, tactile macro glide, continuous closing pull-back",
-      "fluid single-take commercial cadence: decisive entry framing, calm continuous contour glide, practical close inspection, live-motion finale",
-      "progressive flagship rhythm: crisp hero introduction, smooth side-profile sweep, close craftsmanship focus, steady closing dolly",
-      "clean modern showcase tempo: balanced center reveal, natural ergonomic scale read, rich material detail pass, uninterrupted end glide",
+      "dynamic 3-shot continuous progression: smooth dolly-glide + elevation opening, active mid-clip ergonomic or orbital angle shift, complementary-angle closing hero with live motion to the last frame",
+      "fluid single-take commercial cadence: elevated tabletop glide entry, purposeful real-world interaction or angular micro-light sweep, distinct opposite-angle hero finale without stopping",
+      "progressive flagship rhythm: kinetic dolly + camera lift reveal, dynamic mid-section perspective change and detail focus, uninterrupted complementary hero tracking shot",
+      "high-retention showcase tempo: lively low-to-elevated counter entry, controlled mid-beat action or orbital pass, fresh-angle continuous closing glide",
     ],
   },
   beleza_cuidados: {
@@ -781,11 +796,11 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "a sleek satin-glass beauty counter under clean diffused daylight with velvety background blur",
     ],
     movimentos: [
-      "silky fluid camera orbit gliding smoothly around the centered piece with gentle depth-of-field roll",
-      "delicate continuous push-in sweeping cleanly over glossy/matte contours into a calm closing pull-back",
-      "graceful low tabletop arc-free lateral glide showcasing luminous surface reflections and authentic finish",
-      "smooth elevated three-quarter glide flowing effortlessly into an intimate macro material showcase",
-      "controlled continuous dolly-in paired with a soft specular light glide and silky dolly-out finale",
+      "smooth dolly-glide with gentle camera elevation arcing into a luminous three-quarter orbital sweep and complementary-angle hero finale",
+      "fluid elevated vanity dolly transitioning seamlessly into an intimate angled contour pass with micro-lighting shimmer and distinct closing hero glide",
+      "graceful low-to-high tabletop glide curving cleanly across glossy/matte contours into a complementary-angle continuous hero reveal",
+      "silky orbital dolly with subtle vertical crane lift flowing from establishing beauty angle to crisp detail sweep and fresh-angle live outro",
+      "dynamic stabilized dolly-glide paired with sweeping specular micro-light across marble and an uninterrupted opposite-angle closing tracking shot",
     ],
     iluminacoes: [
       "luminous diffused spa-studio softbox key with gentle warm-neutral backlight carving clean silhouettes",
@@ -795,10 +810,10 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "large overhead silk-diffused softbox with subtle directional side sculpting light and zero harsh glare",
     ],
     ritmos: [
-      "sensuous luxury beauty cadence: luminous opening reveal, fluid contour orbit, intimate surface close-up, silky continuous pull-back",
-      "editorial skincare flow: crisp centered hero push-in, gentle reflection glide, tactile finish study, unbroken closing motion",
-      "high-trust salon showcase rhythm: clean establishing beauty shot, smooth ergonomic presentation, close build detail, calm closing dolly",
-      "refined commercial glide: balanced safe-zone hero entry, continuous lateral depth pass, crisp macro detail, live-motion outro",
+      "dynamic 3-shot luxury beauty cadence: smooth dolly-glide + elevation entry, graceful ergonomic touch or orbital micro-light sweep, complementary-angle hero finale in live motion",
+      "fluid editorial skincare flow: rising counter glide opening, active mid-clip perspective shift over finish contours, distinct opposite-angle closing sweep",
+      "high-trust salon showcase rhythm: kinetic establishing dolly, controlled ergonomic handling or angular light orbit, uninterrupted complementary hero close",
+      "refined commercial progression: elevated vanity reveal, tactile mid-beat angle transition, fresh-angle continuous camera glide to the final frame",
     ],
   },
   saude_suplementos: {
@@ -812,11 +827,11 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "a pure off-white architectural stone counter bathed in crisp natural daylight",
     ],
     movimentos: [
-      "confident steady dolly push-in preserving razor-sharp untouched label clarity through a smooth three-quarter glide",
-      "stabilized lateral hero sweep gliding cleanly across cap, seal, and packaging contours without distorting text",
-      "controlled low-angle flagship push-in smoothly rising to eye-level with continuous subtle motion",
-      "crisp front-to-three-quarter studio glide showcasing authentic packaging structure and clean finish",
-      "steady continuous push-in flowing smoothly into a controlled slow dolly-out hero framing",
+      "confident dolly-glide with subtle camera elevation curving into a crisp three-quarter packaging orbit and complementary-angle hero close",
+      "stabilized lateral dolly-glide paired with smooth elevation rise transitioning into a clean angular seal/cap inspection and opposite-angle finale",
+      "dynamic low-to-eye-level dolly arc keeping real packaging razor-sharp before gliding into a complementary-angle closing hero sweep",
+      "precision tabletop orbital glide with gentle vertical crane travel and sweeping studio micro-light across clean stone into a fresh-angle outro",
+      "controlled continuous dolly-glide plus rising angle shift flowing smoothly into an uninterrupted complementary hero tracking finale",
     ],
     iluminacoes: [
       "crisp high-contrast neutral studio softbox preserving 100% authentic packaging typography with zero glare",
@@ -826,10 +841,10 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "soft overcast natural daylight keeping every color and real printed detail razor-sharp",
     ],
     ritmos: [
-      "high-trust clinical-commercial cadence: crisp centered opening, clean 3D packaging read, tactile cap/seal close-up, steady closing push-in",
-      "energetic wellness showcase: confident hero entry, smooth three-quarter orbit, natural hand scale proof, unbroken closing glide",
-      "clean performance flow: razor-sharp front reveal, controlled contour sweep, authentic texture inspection, continuous live ending",
-      "flagship nutrition tempo: balanced safe-zone hero framing, calm continuous camera travel, sharp detail focus, non-static outro",
+      "dynamic 3-shot wellness cadence: smooth dolly-glide + elevation opening, controlled ergonomic scale grip or orbital micro-light pass, distinct complementary-angle hero finale",
+      "energetic high-trust showcase: rising tabletop glide reveal, mid-clip angular depth transition keeping packaging crisp, live-motion opposite-angle outro",
+      "clean performance progression: decisive dolly + lift entry, purposeful mid-beat contour sweep, uninterrupted fresh-angle closing glide",
+      "flagship nutrition tempo: dynamic opening arc, smooth ergonomic touch or studio orbital pass, continuous complementary hero finish",
     ],
   },
   eletronicos: {
@@ -843,11 +858,11 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "a crisp light-gray architectural studio desk with soft natural daylight and subtle reflections",
     ],
     movimentos: [
-      "precision-stabilized linear dolly push-in transitioning seamlessly into a smooth lateral profile glide",
-      "controlled tabletop three-quarter orbit showcasing machined bevels, ports, and flush seams",
-      "crisp macro tracking glide moving steadily across authentic hardware textures and buttons",
-      "commanding low-angle hero dolly gliding upward and sideways in uninterrupted live motion",
-      "smooth elevated 45-degree glide descending gently into a centered flagship push-in",
+      "precision dolly-glide with smooth camera elevation curving into a three-quarter hardware orbit and complementary-angle flagship hero sweep",
+      "controlled low-to-high tabletop glide transitioning into an angular macro pass over machined bevels and a distinct opposite-angle closing move",
+      "dynamic orbital desk trajectory paired with crisp directional micro-light sweep and uninterrupted complementary-angle hero tracking finale",
+      "stabilized lateral dolly + gentle crane lift revealing 3D form before arcing into a fresh-angle live closing hero shot",
+      "fluid architectural dolly-glide shifting smoothly from front-low opening into an angled detail orbit and continuous complementary outro",
     ],
     iluminacoes: [
       "precision overhead studio softbox wrapping clean satin gradients across matte and metallic housing",
@@ -857,10 +872,10 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "refined editorial side lighting with soft frontal fill revealing authentic buttons and finish",
     ],
     ritmos: [
-      "flagship industrial-design cadence: bold centered hero push-in, smooth 3/4 profile read, 100mm hardware macro, continuous dolly-out",
-      "precision tech showcase: crisp establishing entry, steady lateral contour tracking, tactile button/port focus, live closing glide",
-      "quiet-luxury engineering flow: calm symmetrical approach, smooth angle sweep, sharp material study, uninterrupted hero outro",
-      "modern gadget rhythm: decisive center reveal, practical scale demonstration, clean detail pass, continuous slow push-in",
+      "dynamic 3-shot industrial-design cadence: smooth dolly-glide + elevation opening, tactile ergonomic touch or orbital micro-light sweep, distinct complementary-angle closing hero",
+      "precision tech progression: kinetic desk glide entry, mid-clip angular hardware perspective shift, continuous opposite-angle hero finale",
+      "quiet-luxury engineering flow: low-to-elevated opening arc, controlled ergonomic interaction or orbital contour sweep, uninterrupted fresh-angle outro",
+      "modern flagship tempo: decisive dolly + lift reveal, crisp mid-beat angle change over real build finish, live-motion complementary close",
     ],
   },
   automotivo: {
@@ -874,11 +889,11 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "a sunlit minimalist driveway stone ledge with blurred contemporary automotive architecture behind",
     ],
     movimentos: [
-      "steady low-angle hero dolly gliding smoothly along rugged contours and mounting hardware",
-      "controlled three-quarter tabletop orbit showcasing sturdy build thickness and functional controls",
-      "stabilized push-in smoothly revealing authentic surface grain, connectors, and compact proportions",
-      "clean lateral tracking pass transitioning seamlessly into a firm continuous closing reveal",
-      "measured elevated descent settling smoothly into a commanding eye-level hero glide",
+      "low-to-high dolly-glide with smooth camera elevation sweeping into a rugged three-quarter bench orbit and complementary-angle closing hero",
+      "stabilized lateral workbench glide paired with elevation shift moving into an angular build-detail pass and distinct opposite-angle outro",
+      "dynamic tabletop orbital sweep with directional detailing-bay micro-lighting and uninterrupted complementary-angle hero tracking",
+      "confident dolly-glide curving cleanly around heavy-duty contours into a fresh-angle continuous closing camera move",
+      "controlled crane-lift dolly arc opening low on the bench and transitioning into an angled inspection and live opposite-side finale",
     ],
     iluminacoes: [
       "crisp overcast automotive studio daylight with clean directional side sculpting and grounded shadow",
@@ -888,10 +903,10 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "balanced neutral commercial illumination highlighting durable construction cleanly",
     ],
     ritmos: [
-      "rugged automotive cadence: grounded hero opening, sturdy 3/4 profile sweep, functional hardware close-up, steady closing push-in",
-      "clean detailing-studio flow: decisive center reveal, smooth contour tracking, real ergonomic handling, continuous closing glide",
-      "precision upgrade rhythm: bold low-angle entry, calm orbital depth read, crisp material focus, live-motion outro",
-      "practical driver-focused tempo: clear establishing view, tactile build inspection, natural scale proof, uninterrupted finish",
+      "dynamic 3-shot automotive cadence: smooth dolly-glide + elevation opening, controlled outer-grip ergonomic interaction or orbital bench sweep, complementary-angle hero close",
+      "clean detailing-studio flow: rising bench glide entry, mid-clip angular contour and micro-light pass, continuous opposite-angle hero finale",
+      "precision upgrade progression: low-angle dolly + lift reveal, active mid-beat perspective shift, uninterrupted fresh-angle outro",
+      "practical driver-focused tempo: kinetic establishing glide, real ergonomic handling or orbital inspection, live-motion complementary finish",
     ],
   },
   moda_acessorios: {
@@ -905,11 +920,11 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "a clean off-white cyclorama boutique tabletop with subtle natural floor reflection",
     ],
     movimentos: [
-      "graceful continuous editorial push-in gliding into a refined three-quarter silhouette sweep",
-      "smooth lateral couture tracking revealing authentic stitching, hardware sheen, and natural drape",
-      "silky studio glide moving closely over material grain before pulling back into a poised hero close",
-      "gentle elevated 45-degree sweep settling smoothly into an intimate craftsmanship close-up",
-      "calm architectural dolly glide allowing soft natural daylight to roll cleanly across surfaces",
+      "graceful dolly-glide with subtle camera elevation sweeping into an editorial three-quarter orbit and complementary-angle hero closing shot",
+      "fluid boutique counter glide curving smoothly into an angular texture/stitching pass and distinct opposite-angle live finale",
+      "silky low-to-high tabletop arc paired with rolling natural micro-light and uninterrupted complementary hero tracking",
+      "dynamic lateral dolly + gentle lift transitioning from poised front reveal into a fresh-angle closing hero glide",
+      "calm architectural orbital dolly moving across surfaces with continuous perspective change all the way to the final frame",
     ],
     iluminacoes: [
       "soft overcast natural architectural skylight with zero harsh shadows and quiet-luxury fidelity",
@@ -919,10 +934,10 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "clean high-key fashion-studio lighting highlighting authentic weave, leather, or hardware finish",
     ],
     ritmos: [
-      "quiet-luxury editorial cadence: poised opening push-in, smooth silhouette sweep, tactile material close-up, slow continuous outro",
-      "modern boutique flow: bright establishing hero, gentle lateral contour pass, authentic handling proof, uninterrupted closing glide",
-      "refined fashion showcase: clean center reveal, close stitching/hardware study, natural scale presentation, live closing motion",
-      "aspirational lookbook tempo: calm continuous camera travel, rich surface texture focus, effortless hero pull-back",
+      "dynamic 3-shot quiet-luxury cadence: smooth dolly-glide + elevation opening, graceful ergonomic touch or orbital micro-light sweep, complementary-angle closing hero",
+      "modern boutique progression: rising counter glide reveal, mid-clip angular craftsmanship shift, uninterrupted opposite-angle outro",
+      "refined fashion showcase: kinetic opening arc, tactile mid-beat angle transition, fresh-angle continuous closing motion",
+      "aspirational lookbook tempo: fluid dolly + lift entry, active perspective change over authentic material grain, live-motion complementary finish",
     ],
   },
   utilidades: {
@@ -936,11 +951,11 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "a clean architectural concrete desk beside a bright daylight window",
     ],
     movimentos: [
-      "smooth stabilized tabletop push-in keeping rigid product geometry completely steady and sharp",
-      "calm controlled lateral slide revealing exact proportions, grip ergonomics, and real construction",
-      "steady elevated 45-degree tabletop glide descending smoothly toward authentic build details",
-      "gentle three-quarter studio sweep paired with calm continuous pull-back for clear utility read",
-      "measured eye-level dolly glide flowing seamlessly into a crisp close-up construction pass",
+      "smooth dolly-glide with controlled camera elevation over the illuminated workbench curving into an angular three-quarter pass and complementary-angle hero finale",
+      "stabilized lateral workbench glide paired with subtle elevation lift transitioning into a crisp orbital detail sweep and distinct opposite-angle closing shot",
+      "dynamic low-to-high tabletop dolly arc showcasing exact proportions and clean unmarked surfaces before gliding into a fresh-angle live hero close",
+      "controlled orbital and angular bench camera move with sweeping directional micro-light resolving into an uninterrupted complementary hero reveal",
+      "fluid three-beat workbench dolly-glide combining smooth opening elevation, mid-clip ergonomic or angular shift, and live opposite-side closing sweep",
     ],
     iluminacoes: [
       "clean bright neutral window daylight with soft fill and unmistakable grounded contact shadow",
@@ -950,10 +965,10 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "crisp high-clarity workbench lighting keeping exact component alignment unmistakable",
     ],
     ritmos: [
-      "high-clarity utility cadence: grounded hero opening, calm rigid 3/4 read, close build-quality pass, steady closing motion",
-      "practical commercial flow: clear center introduction, natural 5-finger ergonomic grip, real material detail, continuous outro",
-      "precision-safe showcase: smooth controlled push-in, stable side contour glide, razor-sharp craftsmanship focus, non-static ending",
-      "everyday problem-solver tempo: crisp safe-zone reveal, authentic scale presentation, tactile finish read, live closing glide",
+      "dynamic 3-shot precision-safe cadence: smooth dolly-glide + elevation opening on lit workbench, safe outer-handle ergonomic touch or orbital angular micro-light pass, distinct complementary-angle hero close",
+      "practical commercial flow: rising tabletop glide entry, controlled mid-clip interaction or angular contour orbit without obstructing small mechanisms, continuous opposite-angle outro",
+      "high-clarity utility progression: kinetic bench dolly + lift reveal, active mid-beat angle change with razor-sharp component integrity, fresh-angle live closing glide",
+      "everyday problem-solver tempo: lively elevated opening glide, safe ergonomic touch or dynamic orbital bench sweep, uninterrupted complementary hero finish",
     ],
   },
   universal: {
@@ -967,11 +982,11 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "a minimalist boutique surface in honed travertine with creamy shallow depth of field",
     ],
     movimentos: [
-      "smooth continuous dolly push-in gliding effortlessly into a clean three-quarter contour reveal",
-      "stabilized lateral studio sweep flowing smoothly into a sharp close-up material inspection",
-      "fluid elevated 45-degree glide settling into a commanding centered hero presentation",
-      "steady tabletop orbital pass resolving into a silky continuous dolly-out finale",
-      "controlled continuous push-in paired with gentle natural light roll-off until the very last frame",
+      "smooth dolly-glide with rising camera elevation curving smoothly into an angular three-quarter pass and complementary-angle closing hero sweep",
+      "stabilized lateral dolly-glide paired with gentle vertical lift flowing into an orbital tabletop detail pass and distinct opposite-angle finale",
+      "fluid low-to-high studio arc transitioning seamlessly from establishing angle into controlled mid-clip motion and fresh-angle live hero outro",
+      "dynamic orbital tabletop glide with crisp directional micro-lighting sweeps resolving into an uninterrupted complementary hero tracking shot",
+      "controlled continuous dolly-glide + elevation shift maintaining live multi-angle energy from 0.0s all the way to the very last frame",
     ],
     iluminacoes: [
       "balanced neutral three-point commercial studio lighting with soft key, gentle side sculpting, and grounded contact shadow",
@@ -981,10 +996,10 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "clean neutral HDR commercial illumination with crisp micro-contrast and zero artificial tint",
     ],
     ritmos: [
-      "flagship 9:16 commercial cadence: crisp hero push-in, smooth 3D lateral read, sharp macro texture pass, continuous live-motion closing",
-      "clean direct-to-consumer flow: balanced safe-zone opening, steady contour sweep, functional real-world proof, unbroken closing glide",
-      "editorial showcase tempo: decisive establishing approach, tactile craftsmanship detail, natural scale presentation, continuous slow pull-back",
-      "modern high-retention rhythm: smooth continuous camera motion across opening, 3D volume read, material detail, and live-action outro",
+      "dynamic 3-shot 9:16 commercial cadence: smooth dolly-glide + elevation opening, safe ergonomic touch or orbital angular micro-light pass, distinct complementary-angle hero close in live motion",
+      "clean direct-to-consumer flow: rising tabletop glide reveal, active mid-clip perspective shift and detail focus, uninterrupted opposite-angle closing sweep",
+      "editorial showcase tempo: kinetic dolly + lift approach, purposeful ergonomic interaction or angular orbital bench pass, fresh-angle continuous closing glide",
+      "modern high-retention rhythm: three distinct continuous camera movements with zero static zoom-only hold and uninterrupted motion to the last frame",
     ],
   },
 };
@@ -1032,9 +1047,9 @@ export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProdut
     return {
       categoriaFisica: "ferramenta_articulado_precisao",
       direcaoMovimento:
-        "smooth, ultra-stable, strictly controlled tabletop camera movements preserving 100% rigid solid geometry, exact component count, and fixed articulation; product rests firmly flat on its broad side or is held steadily in a calm five-finger human grip to display real ergonomics — strictly NO simulated cutting, snapping, bending, extra legs, extra handles, invented supports, or incoherent disassembly",
+        "dynamic 3-shot tabletop choreography (dolly-glide + camera elevation, orbital/angular sweep with micro-lighting or light outer-handle five-finger grip without covering/crushing small articulated mechanisms, and complementary-angle closing hero) keeping 100% rigid geometry, exact part count, and clean unmarked molded surface on plastic/metal parts — zero simulated cutting, bending, extra legs, extra handles, or disassembly",
       posturaObrigatoria:
-        "resting solidly flat on its broad side on the clean flat surface with crisp grounded contact shadow (or held calmly by a realistic five-finger hand), never balanced upright on thin tips and never floating",
+        "resting solidly flat on its broad side on the lit workbench with crisp contact shadow and clean unmarked molded surface (or lightly held strictly by the outer ergonomic handle by a 5-finger hand), never balanced on thin tips or floating",
       rigidoEstrito: true,
     };
   }
@@ -1042,9 +1057,9 @@ export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProdut
     return {
       categoriaFisica: "frasco_cosmetico",
       direcaoMovimento:
-        "fluid, graceful orbital camera glides with natural backlit translucency, clean light reflections sweeping across glass/packaging contours, and subtle realistic micro-droplets or fine backlit mist where coherent with the container — bottle stays firmly grounded on its real wide base with exact silhouette, cap, and proportions intact",
+        "fluid 3-shot choreography (dolly-glide + elevation, graceful orbital angular micro-light sweep or light outer-grip five-finger touch, and complementary-angle hero finale) preserving clean unmarked molded surface on bare plastic/metal parts, exact bottle silhouette, cap, and natural reflections on its grounded base",
       posturaObrigatoria:
-        "standing solidly on its real wide flat base directly on the marble or stone surface with natural reflections and grounded contact shadow, never floating or tilted unnaturally",
+        "standing solidly on its wide flat base on the marble/stone surface with grounded contact shadow, never floating or unnaturally tilted",
       rigidoEstrito: false,
     };
   }
@@ -1052,18 +1067,18 @@ export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProdut
     return {
       categoriaFisica: "suplemento_embalagem",
       direcaoMovimento:
-        "crisp, stable high-contrast studio camera push-in and gentle three-quarter sweep preserving 100% untouched real packaging label typography and cap proportions with zero gibberish, subtle natural condensation or studio reflections only, and solid tabletop grounding throughout",
+        "crisp 3-shot studio choreography (dolly-glide + elevation, orbital angular bench pass with micro-lighting or light five-finger grip without blocking the front label, and complementary-angle hero close) keeping real packaging label untouched and clean unmarked molded surface on cap/plastic parts",
       posturaObrigatoria:
-        "standing solidly on its flat base on the clean surface with crisp grounded contact shadow and fully legible untouched real label",
+        "standing solidly on its flat base on the clean surface with grounded contact shadow and crisp untouched real label",
       rigidoEstrito: false,
     };
   }
   return {
     categoriaFisica: "vestuario_acessorio_solido",
     direcaoMovimento:
-      "smooth, confident commercial camera sweep and controlled macro glide highlighting authentic surface grain, seams, hardware, and real-world proportions while maintaining rigid physical integrity, grounded gravity, and purposeful five-finger natural human presentation when hands appear",
+      "dynamic 3-shot commercial choreography (dolly-glide + elevation, light outer-grip five-finger touch or dynamic orbital/angular tabletop sweep with micro-lighting, and complementary-angle hero finale) showcasing authentic texture and clean unmarked molded surface with rigid physical integrity",
     posturaObrigatoria:
-      "resting solidly on its natural widest base directly on the flat niche surface with grounded contact shadow (or presented naturally by a five-finger human hand), never floating and never on invented stands",
+      "resting solidly on its widest base on the lit niche surface with grounded contact shadow and clean unmarked molded surface (or lightly held by the outer ergonomic grip without covering key mechanisms), never floating",
     rigidoEstrito: false,
   };
 }
@@ -1080,7 +1095,7 @@ function entropiaRealInt(max) {
   return Math.floor(Math.random() * m);
 }
 
-// Sorteio combinatório anti-repetição (câmera × cenário × iluminação × ritmo)
+// Sorteio combinatório anti-repetição (câmera × cenário × iluminação × ritmo × modo de interação)
 export function sortearCombinacaoVeo31({
   nicho = "universal",
   nomeProduto = "",
@@ -1088,12 +1103,14 @@ export function sortearCombinacaoVeo31({
   detalheMacro = "",
   semente = "",
   historicoAssinaturas = [],
+  modoInteracaoOverride = "",
 } = {}) {
   const nichoDet = CENARIOS_NICHO[nicho] ? nicho : detectarCategoriaProduto(nomeProduto, detalhesProduto);
   const grupo = mapearNichoMatrizVeo31(nichoDet);
   const mat = MATRIZ_COMBINATORIA_VEO31[grupo] || MATRIZ_COMBINATORIA_VEO31.universal;
   const usados = new Set(Array.isArray(historicoAssinaturas) ? historicoAssinaturas.map(String) : []);
   const protecaoFisica = detectarProtecaoFisicaProduto({ nomeProduto, detalhesProduto, detalheMacro, nicho: nichoDet });
+  const forcedIntIdx = VEO31_INTERACTION_MODES.findIndex((m) => m.id === String(modoInteracaoOverride || "").trim());
 
   // Mistura semente opcional com entropia real (usuários diferentes com o mesmo produto sempre recebem combinações distintas)
   let pick = null;
@@ -1104,7 +1121,11 @@ export function sortearCombinacaoVeo31({
     const iMov = (rng() + entropiaRealInt(mat.movimentos.length)) % mat.movimentos.length;
     const iLuz = (rng() + entropiaRealInt(mat.iluminacoes.length)) % mat.iluminacoes.length;
     const iRit = (rng() + entropiaRealInt(mat.ritmos.length)) % mat.ritmos.length;
-    const assinatura = `VEO31:${grupo}:C${iCen}-M${iMov}-L${iLuz}-R${iRit}`;
+    const iInt = forcedIntIdx >= 0
+      ? forcedIntIdx
+      : (rng() + entropiaRealInt(VEO31_INTERACTION_MODES.length)) % VEO31_INTERACTION_MODES.length;
+    const intMode = VEO31_INTERACTION_MODES[iInt];
+    const assinatura = `VEO31:${grupo}:C${iCen}-M${iMov}-L${iLuz}-R${iRit}-I${iInt}`;
     pick = {
       grupo,
       grupoNome: mat.nome,
@@ -1114,15 +1135,24 @@ export function sortearCombinacaoVeo31({
       movimento: mat.movimentos[iMov],
       iluminacao: mat.iluminacoes[iLuz],
       ritmo: mat.ritmos[iRit],
+      modoInteracao: intMode.id,
+      modoInteracaoLabel: intMode.label,
+      modoInteracaoDiretriz: intMode.directive,
       protecaoFisica,
-      totalCombinacoesGrupo: mat.cenarios.length * mat.movimentos.length * mat.iluminacoes.length * mat.ritmos.length,
+      totalCombinacoesGrupo:
+        mat.cenarios.length *
+        mat.movimentos.length *
+        mat.iluminacoes.length *
+        mat.ritmos.length *
+        VEO31_INTERACTION_MODES.length,
     };
     if (!usados.has(assinatura)) break;
   }
   return pick;
 }
 
-// Monta UM ÚNICO prompt cinematográfico contínuo 9:16 full-bleed para Google Veo 3.1 (sem cortes picotados, sem freeze final, sem áudio embutido)
+// Monta UM ÚNICO prompt cinematográfico contínuo 9:16 full-bleed para Google Veo 3.1
+// 3 planos dinâmicos contínuos (dolly-glide + elevação → interação ergonômica segura OU órbita angular + micro-iluminação → hero complementar contínuo)
 export function montarPromptContinuoVeo31({
   nomeProduto = "",
   identidade = "",
@@ -1133,12 +1163,13 @@ export function montarPromptContinuoVeo31({
   semente = "",
   cenarioOverride = "",
   iluminacaoOverride = "",
-  mao = "clean natural adult hand with strictly five realistic fingers",
+  mao = "well-lit natural adult hand with strictly five realistic fingers and natural anatomy",
   usoReal = "",
   historicoAssinaturas = [],
+  modoInteracaoOverride = "",
   correcaoAuditoria = "",
 } = {}) {
-  const dur = [4, 6, 8].includes(Number(duracaoSegundos)) ? Number(duracaoSegundos) : 8;
+  const dur = [4, 6, 8, 10].includes(Number(duracaoSegundos)) ? Number(duracaoSegundos) : 8;
   const comb = sortearCombinacaoVeo31({
     nicho,
     nomeProduto,
@@ -1146,6 +1177,7 @@ export function montarPromptContinuoVeo31({
     detalheMacro: detalhesMacro,
     semente,
     historicoAssinaturas,
+    modoInteracaoOverride,
   });
   const pf = comb.protecaoFisica;
   const cenarioFinal = String(cenarioOverride || "").trim() || comb.cenario;
@@ -1154,30 +1186,30 @@ export function montarPromptContinuoVeo31({
   const macroFocus = String(detalhesMacro || "authentic surface texture, real finish, contours, and original build quality").trim();
   const usoFinal = String(usoReal || "").trim();
 
-  // Faixas contínuas proporcionais até o último segundo do clipe (0.0s → dur)
-  const t1 = dur === 4 ? "1.3" : (dur === 6 ? "2.0" : "2.5");
-  const t2 = dur === 4 ? "2.7" : (dur === 6 ? "4.2" : "5.5");
+  // Escala fiel da cadência 0.0s–3.0s / 3.0s–6.5s / 6.5s–10.0s proporcional à duração do clipe (4s, 6s, 8s ou 10s)
+  const t1 = dur === 10 ? "3.0" : (dur === 8 ? "2.4" : (dur === 6 ? "1.8" : "1.2"));
+  const t2 = dur === 10 ? "6.5" : (dur === 8 ? "5.2" : (dur === 6 ? "3.9" : "2.6"));
   const tEnd = dur.toFixed(1);
 
-  const blocoAcaoMeio = pf.rigidoEstrito
-    ? `glides smoothly into a steady three-quarter profile and close material pass inspecting ${macroFocus} while keeping the rigid product completely intact and unaltered (or calmly presented in a ${mao} showing true scale without cutting, bending, or disassembling)`
-    : usoFinal
-      ? `flows smoothly into a three-quarter contour read and close material focus on ${macroFocus}, integrating natural real-world clarity (${usoFinal}) with a ${mao} when appropriate`
-      : `flows smoothly into a three-quarter contour reveal and crisp macro close-up gliding across ${macroFocus} with natural light reflections`;
+  const blocoAcaoMeio = comb.modoInteracao === "interacao_ergonomica_leve"
+    ? (pf.rigidoEstrito
+        ? `controlled ergonomic interaction: a ${mao} enters smoothly and grips ONLY the outer ergonomic handle WITHOUT covering the main mechanism or crushing/distorting small or articulated parts, making a light natural touch/adjustment as the camera glides to an angled view of ${macroFocus} and the clean unmarked molded surface`
+        : `controlled ergonomic interaction: a ${mao} enters smoothly and holds ONLY the outer ergonomic handle/body WITHOUT obstructing key parts, executing a light natural touch${usoFinal ? ` (${usoFinal})` : ""} as the camera shifts to an angled close view of ${macroFocus} and clean unmarked molded surfaces`)
+    : `dynamic orbital and angular tabletop camera trajectory with directional micro-lighting sweeps gliding across the lit surface and ${macroFocus}, keeping every small or articulated part unobstructed, sharp, and geometrically intact`;
 
   const prompt = [
     // 1) Direção visual, iluminação de estúdio/cenário real e enquadramento full-bleed vertical
-    `Continuous full-bleed vertical commercial cinema shot${publico ? ` tailored for ${publico}` : ""}, captured on a clean tactile real set (${cenarioFinal}) illuminated by ${luzFinal}. Frame 0 at 0.0s opens immediately at 100% crisp full opacity (zero cross-dissolve, zero fade-in, zero black cutout background), keeping the subject cleanly framed inside the middle 20%-80% vertical safe zone with creamy shallow depth of field.`,
-    // 2) Âncora estrita do produto exato da imagem de referência (1 única unidade, cor, formato e partes reais)
-    `EXACT PRODUCT ANCHOR: strictly ONE (1) single isolated unit of ${prodAnchor} in ONE single original color — preserve 100% identical silhouette, proportions, real components, exact component count, and surface finish from the reference image on every single frame; ${pf.posturaObrigatoria}.`,
-    // 3) Ação contínua por blocos de tempo até o último segundo (sem cortes picotados, sem freeze final)
-    `CONTINUOUS TIME-BLOCK CHOREOGRAPHY (${comb.ritmo}; primary camera move: ${comb.movimento}): ` +
-      `0.0s-${t1}s opens cleanly on the solidly grounded hero product with a decisive controlled push-in establishing real volume and contact shadow; ` +
+    `Continuous full-bleed vertical commercial cinema shot${publico ? ` for ${publico}` : ""} on ${cenarioFinal}, lit by ${luzFinal}. Frame 0 at 0.0s opens at 100% crisp opacity (no dissolve, no black cutout background), subject centered inside the 20%-80% vertical safe zone with shallow depth of field.`,
+    // 2) Âncora estrita do produto exato da imagem de referência (1 única unidade, superfície moldada limpa sem letras inventadas)
+    `PRODUCT ANCHOR: strictly ONE (1) single isolated unit of ${prodAnchor} in its exact original color, silhouette, proportions, part count, and clean unmarked molded surface (zero invented letters, gibberish engraving, or fake serial stamps on plastic, metal, or selector discs); ${pf.posturaObrigatoria}.`,
+    // 3) Sequência dinâmica em 3 planos contínuos (zero zoom estático; zero freeze final)
+    `DYNAMIC 3-SHOT CONTINUOUS ACTION (camera: ${comb.movimento}; NOT a static zoom-in/zoom-out): ` +
+      `0.0s-${t1}s dynamic opening with smooth dolly-glide + camera elevation over the lit bench showing 3D form and clean unmarked molded surface; ` +
       `${t1}s-${t2}s ${blocoAcaoMeio}; ` +
-      `${t2}s-${tEnd}s resolves seamlessly into a poised closing hero glide with live continuous camera motion all the way to ${tEnd}s — strictly NEVER freeze, NEVER hold a static pose, NEVER stop moving before the final frame.`,
-    // 4) Proteção física específica da categoria + modo limpo absoluto (sem texto/legenda/voz)
-    `PHYSICAL CATEGORY PROTECTION (${pf.categoriaFisica}): ${pf.direcaoMovimento}. Zero invented extra parts, zero additional legs or handles, zero fake stands or sockets, zero incoherent disassembly, zero horizontal flip or mirror swap, zero burned-in text/subtitles/watermarks/logos, zero spoken voiceover or embedded audio.`,
-    correcaoAuditoria ? `MANDATORY AUDIT REFINEMENT: ${correcaoAuditoria}.` : "",
+      `${t2}s-${tEnd}s dynamic hero shot at a distinct complementary angle (never repeating the opening frame) with continuous live camera motion all the way to ${tEnd}s — never pause or freeze.`,
+    // 4) Proteção física da categoria + modo limpo absoluto (100% mudo e sem texto)
+    `SAFEGUARDS (${pf.categoriaFisica} • ${comb.modoInteracao}): ${pf.direcaoMovimento}. Silent raw visual layer with zero text, captions, watermarks, or embedded audio.`,
+    correcaoAuditoria ? `AUDIT FIX: ${correcaoAuditoria}.` : "",
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").trim();
 
   return {

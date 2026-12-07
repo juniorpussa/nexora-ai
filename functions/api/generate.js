@@ -1378,7 +1378,7 @@ function buildProductIdentityAnchor({ productName = "", visualDescription = "", 
 
 // SANITIZADOR AUTOMÁTICO DE PROMPT POSITIVO (ZERO vazamento de "9:16", "16:9", "180-degree", "arc", graphic rings, split-screen, CTA ou preços no texto!)
 const CLEAN_FRAME_SHIELD_CLAUSE =
-  "Clean raw commercial footage: absolutely no text, no subtitles, no captions, no words, no numbers, no prices, no CTA, no watermarks, no logos or overlays burned into video; no spoken voiceover; NO horizontal flip or mirrored framing; frame 0 at 00:00 starts at 100% crisp full opacity with zero cross-dissolve or ghosting; continuous smooth camera motion and live action until the very last frame 10.0s, never freeze or hold static pose at the end; natural studio and tabletop lighting only.";
+  "Clean raw commercial footage: absolutely no text, no subtitles, no captions, no words, no numbers, no prices, no CTA, no watermarks, no logos or overlays burned into video; clean unmarked molded surface on bare plastic and metal parts with zero random engravings or stamped letters; no spoken voiceover; NO horizontal flip or mirrored framing; frame 0 at 00:00 starts at 100% crisp full opacity with zero cross-dissolve or ghosting; continuous smooth camera motion and live action until the very last frame, never freeze or hold static pose at the end; natural studio and tabletop lighting only.";
 
 function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
   let body = String(rawPrompt || "");
@@ -1561,10 +1561,10 @@ function buildKlingPayload({ prompt, negativePrompt, imageUrl }) {
 
 
 // Google Veo 3.1 (Fast econômico: fal-ai/veo3.1/fast/image-to-video | Ultra opcional: fal-ai/veo3.1/image-to-video)
-// SEMPRE aspect_ratio:"9:16" e generate_audio:false (50% mais barato + Modo Limpo absoluto) + negative_prompt objetivo em campo separado
+// SEMPRE aspect_ratio:"9:16", generate_audio:false (100% mudo + 50% mais barato + Modo Limpo absoluto) e negative_prompt curto/objetivo em inglês
 function buildVeoPayload({ prompt, negativePrompt, imageUrl, seed, durationSeconds }) {
   const dur = [4, 6, 8].includes(Number(durationSeconds)) ? Number(durationSeconds) : VEO_CLIP_SECONDS;
-  const negFinal = String(negativePrompt || VEO31_NEGATIVE_PROMPT || VEO_NEGATIVE_PROMPT).slice(0, 950);
+  const negFinal = String(negativePrompt || VEO31_NEGATIVE_PROMPT).trim().slice(0, 600);
   return {
     prompt: sanitizeVideoPositivePrompt(prompt, 3400),
     negative_prompt: negFinal,
@@ -1598,7 +1598,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v117_veo31_continuous_niche_matrix";
+const PIPELINE_VERSION = "v118_veo31_clean_mute_3shot_ergonomics";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -5006,6 +5006,7 @@ export async function onRequestPost(context) {
         cutIndex: stitch.cutIndex,
         seed,
         veoMatrixSignature: veoContinuousMeta?.assinatura || "",
+        veoInteractionMode: veoContinuousMeta?.combinacao?.modoInteracao || "",
         physicalProtectionCategory: veoContinuousMeta?.protecaoFisica?.categoriaFisica || "",
         referenceGuideFile: refMotionGuide.file,
         referenceVideoAttached: refVideoUrls.length > 0,
@@ -5022,6 +5023,7 @@ export async function onRequestPost(context) {
           referenceVideoSent: refVideoUrls.length,
           generateAudioParam: false,
           veoMatrixSignature: veoContinuousMeta?.assinatura || "",
+          veoInteractionMode: veoContinuousMeta?.combinacao?.modoInteracao || "",
           physicalCategory: veoContinuousMeta?.protecaoFisica?.categoriaFisica || "",
           maxUsdPerSec: videoEngine === "seedance-2.5" ? MAX_SEEDANCE_USD_PER_SEC : (videoEngine === "veo-3.1-ultra" ? MAX_VEO_ULTRA_USD_PER_SEC : MAX_CLIP_USD_PER_SEC),
           promptChars: (sentPayloadPrompt || veoPromptFinal).length,
