@@ -1257,7 +1257,9 @@ function cleanInlineText(text, max = 120) {
   if (!normalized || normalized.length <= max) return normalized;
   const sliced = normalized.slice(0, max);
   const lastSpace = sliced.lastIndexOf(" ");
-  const cut = lastSpace >= Math.floor(max * 0.6) ? sliced.slice(0, lastSpace) : sliced;
+  let cut = lastSpace >= Math.floor(max * 0.6) ? sliced.slice(0, lastSpace) : sliced;
+  cut = cut.replace(/[,;:\-\s]+$/, "").trim();
+  cut = cut.replace(/\s+\b(?:de|da|do|das|dos|com|em|para|por|e|a|o|the|of|with|and|in|on|for|to|at|by)$/i, "").trim();
   return cut.replace(/[,;:\-\s]+$/, "").trim();
 }
 
@@ -1283,8 +1285,11 @@ function hasElongatedHandleOrGrip(text = "") {
   return /\b(alicate|ferramenta|tesoura|pinca|escova|pincel|aparelho manual|cortador|aparador|barbeador|depilador|chapinha|secador|prancha|modelador|chave|martelo|faca|espatula|colher|garfo|concha|ralador|descascador|abridor|furadeira|parafusadeira|serra|lima|lixa|estilete|seringa|caneta|lapis|massageador|cabo|alca|haste|plier|pliers|scissor|scissors|tweezer|tweezers|brush|tool|handle|grip|clipper|trimmer|shaver|cutter|knife|spatula|wrench|screwdriver|hammer|wand|handheld|elongated)\b/i.test(s);
 }
 
-// ÂNCORA UNIVERSAL DE IDENTIDADE DO PRODUTO (100% paramétrica para todos os 14 nichos — nunca hardcoded)
+// ÂNCORA UNIVERSAL DE IDENTIDADE DO PRODUTO (100% paramétrica para todos os nichos — inglês limpo quando directorIdentity está disponível)
 function buildProductIdentityAnchor({ productName = "", visualDescription = "", macroDetail = "", specsSummary = "", directorIdentity = "" } = {}) {
+  const dirClean = cleanInlineText(sanitizeTrademarks(String(directorIdentity || ""), "en").text, 220);
+  const looksPureEnglishDir = dirClean.length >= 35 && !/[ãõáéíóúâêôç]/i.test(dirClean);
+  if (looksPureEnglishDir) return dirClean;
   const parts = [];
   const pushClean = (raw, maxLen) => {
     const cleaned = cleanInlineText(sanitizeTrademarks(String(raw || ""), "en").text, maxLen);
@@ -1293,12 +1298,12 @@ function buildProductIdentityAnchor({ productName = "", visualDescription = "", 
     if (parts.some((p) => normalizarTexto(p).includes(normLow) || normLow.includes(normalizarTexto(p)))) return;
     parts.push(cleaned);
   };
-  pushClean(directorIdentity, 170);
+  pushClean(dirClean, 180);
   pushClean(productName, 90);
   pushClean(visualDescription, 140);
   pushClean(macroDetail, 110);
   if (parts.length < 2) pushClean(specsSummary, 110);
-  const anchor = cleanInlineText(parts.join(" — "), 280);
+  const anchor = cleanInlineText(parts.join(" — "), 260);
   return anchor || "exact single commercial product shown in the reference images";
 }
 
@@ -1545,7 +1550,9 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     : (cleanInlineText(d && d.support_posture, 160) || (elongatedOrHandled
       ? `lying flat horizontally with full stable body contact directly on ${restingSupport} and crisp grounded contact shadow`
       : `resting firmly on its real widest base directly on ${restingSupport} with crisp grounded contact shadow`));
-  const precisionGuard = (d && d.precision) || perfilDinamico.precisao ? ` ${CLAUSULA_PRECISAO}.` : "";
+  const precisionGuard = (d && d.precision) || perfilDinamico.precisao
+    ? " PRECISION LOCK: preserve exact real visible construction and alignment intact — never simulate cutting, slicing, bending, or mechanical deformation."
+    : "";
 
   // 2) Arco cinético contínuo em 2 fases (0.0-2.0s → 2.0-4.0s) por tomada de 4s: garante 2 enquadramentos reais distintos sem congelar nem deformar!
   const stripSceneBoilerplate = (rawPrompt) =>
@@ -1560,7 +1567,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const chosenDirScene = dirScenes.length ? dirScenes[idxSafe % dirScenes.length] : null;
   const dirCore = chosenDirScene ? cutAtBoundary(stripSceneBoilerplate(chosenDirScene.visual_prompt), 260) : "";
 
-  const shortSubject = cleanInlineText(d && d.identity, 110) || cleanInlineText(d && d.productName, 70) || "the exact product";
+  const shortSubject = cleanInlineText(d && d.identity, 200) || cleanInlineText(d && d.productName, 80) || "this exact product";
   const shotDirectionMap = {
     frontal_hero: `HOOK ORBIT & PUNCH-IN (0.0-2.0s → 2.0-4.0s): starts with an immediate energetic studio orbit around the front three-quarter of ${shortSubject}, then accelerates into a crisp decisive punch zoom toward the opposite side contour with dynamic specular light sweep`,
     lateral_detail: `OPPOSITE PROFILE WHIP-GLIDE (0.0-2.0s → 2.0-4.0s): brisk tabletop lateral whip tracking along the side profile of ${shortSubject}, smoothly tilting into a closer three-quarter contour pass highlighting 3D depth and sculpted finish (${realDetails || "contours, bevels, finish"})`,
@@ -1575,7 +1582,9 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     ? `CAMERA & MOTION (${shotAngleRole.toUpperCase()}): ${primaryMotionBeat}.${dirCore ? ` Scene focus: ${dirCore}.` : ""}${precisionGuard}`
     : `CAMERA & TIMELINE (${shotAngleRole.toUpperCase()}): Beat 1 (0.0-${(clipSecTarget / 2).toFixed(1)}s) ${primaryMotionBeat}; Beat 2 (${(clipSecTarget / 2).toFixed(1)}-${clipSecTarget.toFixed(1)}s) ${dirCore || `crisp punch zoom transitioning smoothly into a contrasting close-up angle highlighting ${realDetails || "authentic build quality"}`}.${precisionGuard}`;
 
-  const setNeedsScene = !restingPosture.toLowerCase().includes(sceneSet.slice(0, 20).toLowerCase());
+  const postureWords = new Set(normalizarTexto(restingPosture).split(/\s+/).filter((w) => w.length >= 4));
+  const sceneOverlap = normalizarTexto(sceneSet).split(/\s+/).filter((w) => w.length >= 4 && postureWords.has(w)).length;
+  const setNeedsScene = sceneOverlap < 2;
   const rawSixBlocks = [
     // Block 1: Direção cinematográfica cinética e contínua (zero câmera parada!)
     `Dynamic high-retention vertical commercial shot for ${audience}: immediate kinetic camera motion from frame 1, decisive punch zooms, controlled whip glides, smooth studio camera orbit revealing multiple angles and 3D depth, razor-sharp optical focus.`,
