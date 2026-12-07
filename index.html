@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <script>
@@ -8101,7 +8101,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                   if (err.status === 402 || err.status === 403 || err.code === "FAL_BALANCE_EXHAUSTED") {
                     const isFalBal = err.code === "FAL_BALANCE_EXHAUSTED" || /exhausted\s+balance|fal\.ai\/dashboard\/billing|saldo da conta fal\.ai/i.test(String(err.message || ""));
                     fatalErrorMsg = isFalBal
-                      ? "Saldo da conta fal.ai esgotado. Recarregue em fal.ai/dashboard/billing para gerar novos clipes de vídeo (leitura de prints, SEO e roteiro continuam 100% livres no OpenRouter)."
+                      ? "Aviso da API fal.ai. Recarregue em fal.ai/dashboard/billing para gerar novos clipes de vídeo (leitura de prints, SEO e roteiro continuam 100% livres no OpenRouter)."
                       : err.message;
                     cutErrors[i] = isFalBal ? "Saldo fal.ai esgotado (fal.ai/dashboard/billing)" : "Saldo/créditos insuficientes";
                     pipeStates[i].status = "❌ saldo esgotado";
@@ -9312,7 +9312,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               ? `Sua foto original contém <strong>${sourceUnitCount} unidades/variações lado a lado</strong> — para não gerar vídeo misturando vários itens, é obrigatório isolar 1 única unidade via fal.ai.`
               : "A geração de imagem Hero PNG na fal.ai precisa de saldo ativo.";
             const billingHtml = falBalanceErr
-              ? `⚠️ <strong>Saldo da conta fal.ai esgotado.</strong> ${multiHint} Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> e clique abaixo para isolar <strong>1 Única Unidade (720×1280 sem fundo)</strong>.`
+              ? `⚠️ <strong>Aviso da API fal.ai.</strong> ${multiHint} Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> e clique abaixo para isolar <strong>1 Única Unidade (720×1280 sem fundo)</strong>.`
               : `⚠️ ${multiHint} Clique abaixo para tentar isolar novamente <strong>1 Única Unidade (720×1280 sem fundo)</strong>.`;
             setCapMsg(falBalanceErr ? "⚠️ Saldo fal.ai esgotado — recarregue em fal.ai/dashboard/billing e clique em ✨ Gerar Imagem Hero PNG para isolar 1 unidade." : "⚠️ Não foi possível separar as múltiplas unidades agora — clique em ✨ Gerar Imagem Hero PNG para tentar novamente.", "#fde047");
             setAngleSlotState(0, falBalanceErr ? "Aguardando saldo fal.ai..." : "Isolar 1 unidade...", false);
@@ -9488,8 +9488,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         } catch (err) {
           const isFalBal = err && (err.code === "FAL_BALANCE_EXHAUSTED" || /exhausted\s+balance|user\s+is\s+locked|fal\.ai\/dashboard\/billing|saldo da conta fal\.ai/i.test(String(err.message || "")));
           if (isFalBal) {
-            setCapMsg("⚠️ Saldo da conta fal.ai esgotado — recarregue em fal.ai/dashboard/billing e clique em ✨ Gerar Imagem Hero PNG.", "#fde047");
-            stage.innerHTML = `<div class="err-msg" style="border-color:rgba(250,204,21,0.55);background:rgba(250,204,21,0.10);color:#fef08a;">⚠️ <strong>Saldo da conta fal.ai esgotado.</strong> Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> e clique abaixo para gerar a <strong>Hero PNG (1 Unidade Isolada 720×1280)</strong>.<div style="margin-top:10px;"><button type="button" id="btnRetryHeroBalErr" class="dl-btn main" style="max-width:340px;">🔄 Tentar Novamente Gerar 1 Unidade Hero PNG</button></div></div>`;
+            setCapMsg("⚠️ Aviso da API fal.ai — recarregue em fal.ai/dashboard/billing e clique em ✨ Gerar Imagem Hero PNG.", "#fde047");
+            stage.innerHTML = `<div class="err-msg" style="border-color:rgba(250,204,21,0.55);background:rgba(250,204,21,0.10);color:#fef08a;">⚠️ <strong>Aviso da API fal.ai.</strong> Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> e clique abaixo para gerar a <strong>Hero PNG (1 Unidade Isolada 720×1280)</strong>.<div style="margin-top:10px;"><button type="button" id="btnRetryHeroBalErr" class="dl-btn main" style="max-width:340px;">🔄 Tentar Novamente Gerar 1 Unidade Hero PNG</button></div></div>`;
             document.getElementById("btnRetryHeroBalErr")?.addEventListener("click", (ev) => {
               ev.preventDefault(); ev.stopPropagation();
               generateSingleHeroPng({ ...opts, forceFresh: true });
@@ -16398,7 +16398,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   function setFalBalanceNotice(el, contextTxt) {
     if (!el) return;
     el.style.color = "#fde047";
-    el.innerHTML = `⚠️ <strong>Saldo da conta fal.ai esgotado</strong> ao ${escapeHtml(contextTxt)}. Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> — o restante do estúdio continua livre para editar manualmente.`;
+    el.innerHTML = `⚠️ <strong>Aviso da API fal.ai</strong> ao ${escapeHtml(contextTxt)}. Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> — o restante do estúdio continua livre para editar manualmente.`;
   }
 
   async function analyze() {

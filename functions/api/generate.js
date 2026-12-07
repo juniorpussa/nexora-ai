@@ -1,4 +1,4 @@
-import {
+﻿import {
   selecionarMelhorPrompt,
   selecionarMelhorTrilha,
   gerarPacoteMultiContas,
@@ -4534,8 +4534,8 @@ export async function onRequestPost(context) {
       const isBal = isFalBalanceExhausted(upstream?.data) || isFalBalanceExhausted(errMsg);
       if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, errMsg);
       return jsonResponse({
-        error: isBal ? FAL_BALANCE_FRIENDLY_MSG : errMsg,
-        ...(isBal ? { code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL } : {}),
+        error: `${errMsg} [HTTP ${upstream?.status || 0}]`,
+        
         ...(typeof debit.newBalance === "number" ? { credits: debit.newBalance + creditCost } : {}),
         refunded: creditCost > 0,
       }, isBal ? 503 : 502);
