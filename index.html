@@ -7573,9 +7573,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               { shotAngleRole: "frontal_hero", kitKeys: ["frontal"], lbl: "Hero Frontal + Órbita" },
               { shotAngleRole: "lateral_detail", kitKeys: ["right_45", "side_profile", "frontal"], lbl: "Perfil Lateral 3D" },
               { shotAngleRole: "macro_closeup", kitKeys: ["frontal", "right_45"], lbl: "Macro 100mm Detalhe" },
+              { shotAngleRole: "ergonomic_demo", kitKeys: ["frontal", "right_45"], lbl: "Uso Real / Interação" },
               { shotAngleRole: "elevated_reveal", kitKeys: ["right_45", "side_profile", "frontal"], lbl: "Ângulo Elevado 60°" },
               { shotAngleRole: "low_angle_orbit", kitKeys: ["frontal", "right_45"], lbl: "Contra-Plongée Hero" },
-              { shotAngleRole: "ergonomic_demo", kitKeys: ["right_45", "frontal"], lbl: "Uso Real / Dinâmico" },
             ];
             return Array.from({ length: n }, (_, k) => {
               const a = baseActs[k % Math.max(1, baseActs.length)] || { key: `veo_shot_${k}`, editMove: "crashZoom", trans: "hardCut" };
@@ -7791,7 +7791,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // V106 Passo B + Regra 2 PNGs sem conflito: cada tomada usa EXCLUSIVAMENTE o PNG correspondente ao seu ângulo + direção do veoDirector (analisado no PNG limpo!)
         const nxVeoKeyframe = async (i, heroSrc, dirFields = null, roleOverride = "", samePngAsShot0 = false) => {
           const flat = await nxFlat(heroSrc);
-          const shotAngleRole = roleOverride || ["frontal_hero", "lateral_detail", "macro_closeup", "elevated_reveal", "low_angle_orbit", "ergonomic_demo"][i % 6];
+          const shotAngleRole = roleOverride || ["frontal_hero", "lateral_detail", "macro_closeup", "ergonomic_demo", "elevated_reveal", "low_angle_orbit"][i % 6];
           const dirScenes = Array.isArray(dirFields && dirFields.scenes) ? dirFields.scenes : [];
           const dirScenePick = dirScenes.length ? dirScenes[(i * 2) % dirScenes.length] : null;
           for (let t = 0; t < 2; t++) {
@@ -7809,6 +7809,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 directorSurface: (dirFields && dirFields.surface) || "",
                 directorIdentity: (dirFields && dirFields.identity) || "",
                 directorPosture: (dirFields && dirFields.support_posture) || "",
+                directorHand: (dirFields && dirFields.hand) || "",
                 directorScenePrompt: (dirScenePick && dirScenePick.visual_prompt) || "",
                 elongatedOrHandled: typeof (dirFields && dirFields.elongatedOrHandled) === "boolean" ? dirFields.elongatedOrHandled : undefined,
                 productName: (inlineProductName?.value || "").trim(),
@@ -8023,7 +8024,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                   const qVid = await callApi({
                     task: "submit_clip",
                     cutIndex: i,
-                    shotAngleRole: act.shotAngleRole || ["frontal_hero", "lateral_detail", "macro_closeup", "elevated_reveal", "low_angle_orbit", "ergonomic_demo"][i % 6],
+                    shotAngleRole: act.shotAngleRole || ["frontal_hero", "lateral_detail", "macro_closeup", "ergonomic_demo", "elevated_reveal", "low_angle_orbit"][i % 6],
                     clipChainSkip: chainSkip,
                     sceneRole: act.role || "",
                     engine: chosenEngine,
@@ -8097,9 +8098,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                   if (err.message === "ABORTED_RUN") return;
                   clipErr = err;
                   lastClipErrorMsg = err.message || "Erro no motor 3D";
-                  if (err.status === 402 || err.status === 403) {
-                    fatalErrorMsg = err.message;
-                    cutErrors[i] = "Saldo/créditos insuficientes";
+                  if (err.status === 402 || err.status === 403 || err.code === "FAL_BALANCE_EXHAUSTED") {
+                    const isFalBal = err.code === "FAL_BALANCE_EXHAUSTED" || /exhausted\s+balance|fal\.ai\/dashboard\/billing|saldo da conta fal\.ai/i.test(String(err.message || ""));
+                    fatalErrorMsg = isFalBal
+                      ? "Saldo da conta fal.ai esgotado. Recarregue em fal.ai/dashboard/billing para gerar novos clipes de vídeo (leitura de prints, SEO e roteiro continuam 100% livres no OpenRouter)."
+                      : err.message;
+                    cutErrors[i] = isFalBal ? "Saldo fal.ai esgotado (fal.ai/dashboard/billing)" : "Saldo/créditos insuficientes";
                     pipeStates[i].status = "❌ saldo esgotado";
                     activeRunController?.abort();
                     return;
