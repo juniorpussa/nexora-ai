@@ -1488,12 +1488,12 @@ const KEYFRAME_VIEWS = [
 // Para qualquer produto de qualquer nicho o cenário, a ação e os detalhes são adaptados ao produto enviado (identidade, partes reais, uso real),
 // sem nunca quebrar as travas: fidelidade ao PNG, unidade única, modo limpo 9:16 e movimento contínuo até o último frame.
 const SUPER_PHASE_BY_ROLE = {
-  frontal_hero: "OPENING 0:00-0:02",
+  frontal_hero: "OPENING 0:00-0:02, product centered 35-55% of frame, shallow depth",
   lateral_detail: "3D READ 0:02-0:04",
   macro_closeup: "DETAIL 0:04-0:06",
-  ergonomic_demo: "PROOF OF USE 0:06-0:10, ends in continuous motion",
+  ergonomic_demo: "PROOF OF USE 0:06-0:10, back to hero framing, ends in continuous motion",
   elevated_reveal: "3D READ 0:02-0:04",
-  low_angle_orbit: "PROOF OF USE 0:06-0:10, ends in continuous motion",
+  low_angle_orbit: "PROOF OF USE 0:06-0:10, back to hero framing, ends in continuous motion",
 };
 const SUPER_NICHE_DIRECTION = {
   premium: "dark metal or stone surface, side light marking shine and volume, slow heroic final move",

@@ -29,3 +29,6 @@ Fonte: `../pacote-referencia` (pasta ao lado do repositório). Aqui ficam versio
 - `download - 2026-12-07T121301.323.png`
 
 As imagens PNG mostram o mesmo produto (alicate de unha rosa com roda estrelada) em dois ângulos opostos: referência do Ângulo 1 (frontal) e Ângulo 2 (perfil oposto).
+
+## Decupagem dos vídeos (gerada pela skill `video-reference-auditor`)
+- `DECUPAGEM_VIDEOS_REFERENCIA.md` — síntese do padrão ouro + fichas de 18 vídeos únicos (7 eixos). Regenerar com `node .claude/skills/video-reference-auditor/scripts/audit-reference-videos.mjs` sempre que entrarem novos vídeos.
