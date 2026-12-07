@@ -4928,6 +4928,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       osc.start(start); osc.stop(start + 0.36);
     }
 
+    // SFX rápido de snap / estalo comercial sincronizado com staccato match-cuts e snap-zooms (Modo Completo)
+    function scheduleCrispSnapHit(audioCtx, dest, noiseBuf, t, gainScale = 1.0) {
+      const start = Math.max(audioCtx.currentTime, t);
+      const s = audioCtx.createBufferSource();
+      s.buffer = noiseBuf;
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = "bandpass";
+      hp.frequency.setValueAtTime(2600, start);
+      hp.Q.value = 1.6;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, start);
+      g.gain.linearRampToValueAtTime(0.68 * gainScale, start + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, start + 0.085);
+      s.connect(hp); hp.connect(g); g.connect(dest);
+      s.start(start); s.stop(start + 0.095);
+    }
+
     function scheduleCinemaRiser(audioCtx, dest, noiseBuf, hitTime, dur = 0.60, gainScale = 1.0) {
       const start = Math.max(audioCtx.currentTime, hitTime - dur);
       const peak = Math.max(start + 0.08, hitTime - 0.01);
@@ -5818,17 +5835,43 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const nicheSfxMult = Math.max(1.12, Math.min(1.28, rawNicheSfx < 1.12 ? 1.14 : rawNicheSfx));
         const sfxScale = (voiceMixedOk ? (fxOn ? 1.24 : 0.96) : (fxOn ? 1.34 : 1.08)) * nicheSfxMult;
         scheduleSoftSubHit(offCtx, comp, 0.0, 1.04 * sfxScale);
+        scheduleCrispSnapHit(offCtx, comp, nBuf, 0.02, 0.85 * sfxScale);
         const lastIdx = segments.length - 1;
-        for (let idx = 1; idx < segments.length; idx++) {
-          const cutT = segments[idx].start;
-          if (idx === lastIdx && lastIdx >= 2) {
-            scheduleCinemaRiser(offCtx, comp, nBuf, cutT, 0.58, 1.14 * sfxScale);
-            scheduleSubtleWhoosh(offCtx, comp, nBuf, cutT, 2, 1.26 * sfxScale);
-            scheduleSoftSubHit(offCtx, comp, cutT, 1.08 * sfxScale);
-          } else {
-            const variant = idx % 3;
-            scheduleSubtleWhoosh(offCtx, comp, nBuf, cutT, variant, 1.18 * sfxScale);
-            scheduleSoftSubHit(offCtx, comp, cutT, (idx % 2 === 1 ? 0.92 : 0.72) * sfxScale);
+        if (segments.length === 1 && totalSec >= 6) {
+          // Veo 3.1 contínuo no Modo Completo: SFX rápidos (whoosh + snap + impacto) sincronizados nos pontos de staccato/snap-zoom e entrada da CTA final
+          const beats = [
+            { t: totalSec * 0.22, kind: "snap" },
+            { t: totalSec * 0.46, kind: "whoosh" },
+            { t: totalSec * 0.68, kind: "snap" },
+            { t: Math.max(totalSec - 2.0, totalSec * 0.78), kind: "cta_riser" }
+          ];
+          beats.forEach((b, bi) => {
+            if (b.t <= 0.35 || b.t >= totalSec - 0.25) return;
+            if (b.kind === "cta_riser") {
+              scheduleCinemaRiser(offCtx, comp, nBuf, b.t, 0.52, 1.08 * sfxScale);
+              scheduleSubtleWhoosh(offCtx, comp, nBuf, b.t, 2, 1.18 * sfxScale);
+              scheduleSoftSubHit(offCtx, comp, b.t, 1.02 * sfxScale);
+              scheduleCrispSnapHit(offCtx, comp, nBuf, b.t, 0.92 * sfxScale);
+            } else {
+              scheduleSubtleWhoosh(offCtx, comp, nBuf, b.t, bi % 3, 1.12 * sfxScale);
+              scheduleCrispSnapHit(offCtx, comp, nBuf, b.t, 0.96 * sfxScale);
+              scheduleSoftSubHit(offCtx, comp, b.t, (b.kind === "snap" ? 0.86 : 0.72) * sfxScale);
+            }
+          });
+        } else {
+          for (let idx = 1; idx < segments.length; idx++) {
+            const cutT = segments[idx].start;
+            if (idx === lastIdx && lastIdx >= 2) {
+              scheduleCinemaRiser(offCtx, comp, nBuf, cutT, 0.58, 1.14 * sfxScale);
+              scheduleSubtleWhoosh(offCtx, comp, nBuf, cutT, 2, 1.26 * sfxScale);
+              scheduleSoftSubHit(offCtx, comp, cutT, 1.08 * sfxScale);
+              scheduleCrispSnapHit(offCtx, comp, nBuf, cutT, 0.95 * sfxScale);
+            } else {
+              const variant = idx % 3;
+              scheduleSubtleWhoosh(offCtx, comp, nBuf, cutT, variant, 1.18 * sfxScale);
+              scheduleCrispSnapHit(offCtx, comp, nBuf, cutT, 0.90 * sfxScale);
+              scheduleSoftSubHit(offCtx, comp, cutT, (idx % 2 === 1 ? 0.92 : 0.72) * sfxScale);
+            }
           }
         }
       }
@@ -6895,6 +6938,46 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
     };
 
+    // Composição 720×1280 JPEG opaco (9:16 sem alpha e sem fundo preto) para fal-ai/veo3.1/reference-to-video (Hero Frontal + 2º Ângulo Lateral)
+    window.NX_COMPOSE_VEO_REF_720x1280 = async function (src) {
+      try {
+        if (!src || typeof src !== "string") return src;
+        const img = await new Promise((res, rej) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = rej; im.src = src; });
+        const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+        if (!W || !H) return src;
+        const TW = 720, TH = 1280;
+        const c = document.createElement("canvas");
+        c.width = TW; c.height = TH;
+        const cx = c.getContext("2d");
+        const bg = cx.createLinearGradient(0, 0, 0, TH);
+        bg.addColorStop(0, "#f5f7fa");
+        bg.addColorStop(0.68, "#e9eef5");
+        bg.addColorStop(1, "#dde4ee");
+        cx.fillStyle = bg;
+        cx.fillRect(0, 0, TW, TH);
+        const aspectDiff = Math.abs((W / H) - (TW / TH));
+        if (aspectDiff < 0.08 && W >= 540 && H >= 960) {
+          // Já é cena vertical 9:16 composta: desenha full-bleed sobre fundo neutro opaco
+          cx.drawImage(img, 0, 0, TW, TH);
+        } else {
+          // PNG isolado ou foto quadrada: centraliza na zona segura (68% altura) com sombra aterrada sutil
+          const scale = Math.min((TW * 0.80) / W, (TH * 0.66) / H);
+          const dw = Math.round(W * scale), dh = Math.round(H * scale);
+          const dx = Math.round((TW - dw) / 2);
+          const dy = Math.round((TH - dh) / 2);
+          const sh = cx.createRadialGradient(TW / 2, dy + dh * 0.96, 8, TW / 2, dy + dh * 0.96, dw * 0.44);
+          sh.addColorStop(0, "rgba(15,23,42,0.18)");
+          sh.addColorStop(1, "rgba(15,23,42,0)");
+          cx.fillStyle = sh;
+          cx.fillRect(dx - 20, dy + dh * 0.84, dw + 40, dh * 0.22);
+          cx.drawImage(img, dx, dy, dw, dh);
+        }
+        return c.toDataURL("image/jpeg", 0.92);
+      } catch (e) {
+        return typeof window.NX_FLATTEN_OPAQUE === "function" ? window.NX_FLATTEN_OPAQUE(src) : src;
+      }
+    };
+
     window.NX_ARE_DUAL_ANGLES_READY = function () {
       if (window.__nxHeroGenPromise) return false;
       const kit = Array.isArray(window.nexora3Angles) ? window.nexora3Angles.filter((a) => a && (a.dataUrl || a.url)) : [];
@@ -6913,12 +6996,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     function renderResultStage(out, session, audioSummary, aiMusicUrl, aiVoiceUrl, noteMsg) {
-      const fname = `nexora-${session.dna.id.toLowerCase()}-${out.sec}s.${out.ext}`;
+      const isCleanOut = Boolean(out && out.isCleanMute);
+      const fname = isCleanOut
+        ? `nexora-${session.dna.id.toLowerCase()}-${out.sec}s-limpo-puro.${out.ext}`
+        : `nexora-${session.dna.id.toLowerCase()}-${out.sec}s.${out.ext}`;
       const elapsedTxt = session.totalElapsedSec ? ` • Gerado em ${fmtClock(session.totalElapsedSec)}` : "";
       const cutBreak = out.gpuCount < out.uniqueCount ? `${out.uniqueCount} Cortes (${out.gpuCount} 3D + ${out.uniqueCount - out.gpuCount} 4K)` : `${out.uniqueCount} Cortes 3D Cinema`;
 
       stage.innerHTML = `
-        <video id="outPlayer" class="player-916" src="${out.videoUrl}" controls playsinline></video>
+        <video id="outPlayer" class="player-916" src="${out.videoUrl}" controls playsinline${isCleanOut ? " muted" : ""}></video>
         ${Array.isArray(session.actPlan) && session.actPlan.length > 0 ? `
         <div id="nxRedoOneClipBox" style="width:100%;padding:10px 11px;border-radius:12px;background:linear-gradient(135deg,rgba(30,41,59,0.96),rgba(15,23,42,0.96));border:1.5px solid rgba(245,158,11,0.68);text-align:left;box-shadow:0 8px 22px rgba(0,0,0,0.35);">
           <div style="font-size:11.5px;font-weight:900;color:#fde047;margin-bottom:7px;">⚡ Refazer SÓ 1 Clipe (~35s • reaproveita os outros 3 clipes + voz + trilha com 0 cr):</div>
@@ -6934,16 +7020,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           <div class="dl-title">${session.vidModel.name} • ${out.sec}s • ${cutBreak} • ${audioSummary}${elapsedTxt}</div>
           <div class="dl-dna">🛡️ ${session.dna.id} • Motor: ${session.engineUsed} • Luz: ${session.dna.light.tag} • ${out.label}</div>
           <div class="dl-grid">
-            <button type="button" id="btnDlVideo" class="dl-btn main">Baixar Superprodução (.${out.ext.toUpperCase()} • ${out.sec}s)</button>
-            <button type="button" id="btnPlayAgain" class="dl-btn" style="grid-column:span 2;">${out.isCleanMute ? "Reproduzir Vídeo Limpo (Mudo)" : "Reproduzir com Som"}</button>
-            ${!out.isCleanMute ? `<button type="button" id="btnRemountCleanZeroCr" class="dl-btn" style="grid-column:span 2;background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.55);color:#bae6fd;">🔇 Baixar / Gerar Vídeo Limpo Bruto (100% Puro & Mudo • CapCut • 0 cr)</button>` : ""}
+            <button type="button" id="btnDlVideo" class="dl-btn main">${isCleanOut ? `🔇 Baixar Vídeo Limpo Bruto (.${out.ext.toUpperCase()} • Mudo • ${out.sec}s)` : `Baixar Superprodução (.${out.ext.toUpperCase()} • ${out.sec}s)`}</button>
+            <button type="button" id="btnPlayAgain" class="dl-btn" style="grid-column:span 2;">${isCleanOut ? "Reproduzir Vídeo Limpo (100% Mudo)" : "Reproduzir com Som"}</button>
+            ${!isCleanOut ? `<button type="button" id="btnRemountCleanZeroCr" class="dl-btn" style="grid-column:span 2;background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.55);color:#bae6fd;">🔇 Baixar / Gerar Vídeo Limpo Bruto (100% Puro & Mudo • CapCut • 0 cr)</button>` : ""}
             <button type="button" id="btnRemixAudio" class="dl-btn remix">🎵 Trocar Trilha / Narração / Re-mixar (Zero custo GPU)</button>
             <button type="button" id="btnNewVideoSameProd" class="dl-btn" style="grid-column:span 2;background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.45);color:#86efac;">🔄 Criar Outro Vídeo deste Produto (Outro Cenário/Voz • 0 cr nos PNGs)</button>
           </div>
           <div class="clip-list">
             ${session.mediaItems.map((m, idx) => `<a class="clip-chip" href="${m.url}" target="_blank" rel="noopener noreferrer" download="corte-${idx + 1}.${m.type === "video" ? "mp4" : "jpg"}">${m.type === "video" ? `3D #${idx + 1}` : `4K #${idx + 1}`}</a>`).join("")}
-            ${aiMusicUrl ? `<a class="clip-chip" href="${aiMusicUrl}" target="_blank" rel="noopener noreferrer" download="trilha-${session.dna.id.toLowerCase()}.wav">🎵 Trilha</a>` : ""}
-            ${aiVoiceUrl ? `<a class="clip-chip" href="${aiVoiceUrl}" target="_blank" rel="noopener noreferrer" download="narracao-${session.dna.id.toLowerCase()}.mp3">🎙️ Narração</a>` : ""}
+            ${!isCleanOut && aiMusicUrl ? `<a class="clip-chip" href="${aiMusicUrl}" target="_blank" rel="noopener noreferrer" download="trilha-${session.dna.id.toLowerCase()}.wav">🎵 Trilha</a>` : ""}
+            ${!isCleanOut && aiVoiceUrl ? `<a class="clip-chip" href="${aiVoiceUrl}" target="_blank" rel="noopener noreferrer" download="narracao-${session.dna.id.toLowerCase()}.mp3">🎙️ Narração</a>` : ""}
           </div>
           ${noteMsg ? `<div class="warn-note">${noteMsg}</div>` : ""}
         </div>
@@ -6952,13 +7038,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const outPlayer = document.getElementById("outPlayer");
       if (outPlayer) {
-        outPlayer.muted = false;
+        outPlayer.muted = isCleanOut;
         outPlayer.play().catch(() => { outPlayer.muted = true; outPlayer.play().catch(() => {}); });
       }
       document.getElementById("btnDlVideo")?.addEventListener("click", () => downloadBlob(out.videoBlob, fname));
       document.getElementById("btnPlayAgain")?.addEventListener("click", () => {
         if (!outPlayer) return;
-        outPlayer.muted = false; outPlayer.currentTime = 0; outPlayer.play().catch(() => {});
+        outPlayer.muted = isCleanOut; outPlayer.currentTime = 0; outPlayer.play().catch(() => {});
       });
       document.getElementById("btnRemixAudio")?.addEventListener("click", () => remixLastSession());
       document.getElementById("btnRemountCleanZeroCr")?.addEventListener("click", () => {
@@ -7755,12 +7841,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let preloadedMusicBuf = retryState?.preloadedMusicBuf || null;
       let preloadedVoiceBuf = retryState?.preloadedVoiceBuf || null;
       let parallelWhisperChunks = retryState?.parallelWhisperChunks || savedWhisperChunks || null;
-      const wantsCaptionsEarly = wantsVoice && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none") && Boolean(voiceScriptText);
-      let aiMusicStatus = preloadedMusicBuf || aiMusicUrl ? `pronta ✓ (reaproveitada 0 cr)` : (mKey === "mute" ? "mudo" : (mKey === "custom" ? `MP3: ${customAudioName}` : "iniciando..."));
-      let aiVoiceStatus = preloadedVoiceBuf || aiVoiceUrl ? `pronta ✓ (reaproveitada 0 cr)` : (!wantsVoice ? "desativada" : (savedVoiceBuf ? `pronta ✓ (${savedVoiceMeta})` : "iniciando..."));
+      const isCleanBuildStart = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+      const wantsCaptionsEarly = !isCleanBuildStart && wantsVoice && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none") && Boolean(voiceScriptText);
+      let aiMusicStatus = isCleanBuildStart ? "mudo (Modo Limpo 100% Puro)" : (preloadedMusicBuf || aiMusicUrl ? `pronta ✓ (reaproveitada 0 cr)` : (mKey === "mute" ? "mudo" : (mKey === "custom" ? `MP3: ${customAudioName}` : "iniciando...")));
+      let aiVoiceStatus = isCleanBuildStart ? "desativada (Modo Limpo 100% Puro)" : (preloadedVoiceBuf || aiVoiceUrl ? `pronta ✓ (reaproveitada 0 cr)` : (!wantsVoice ? "desativada" : (savedVoiceBuf ? `pronta ✓ (${savedVoiceMeta})` : "iniciando...")));
 
-      let musicPromise = Promise.resolve(aiMusicUrl);
-      if (!preloadedMusicBuf && !aiMusicUrl && mKey !== "mute" && mKey !== "custom" && MUSIC_PROMPTS[mKey] && !isVeoNative) {
+      let musicPromise = Promise.resolve(isCleanBuildStart ? null : aiMusicUrl);
+      if (!isCleanBuildStart && !preloadedMusicBuf && !aiMusicUrl && mKey !== "mute" && mKey !== "custom" && MUSIC_PROMPTS[mKey] && !isVeoNative) {
         musicPromise = (async () => {
           const res = await generateMusicWithTripleFallback(mKey, dna, Math.min(36, Math.max(14, targetSec + 4)), (st) => { aiMusicStatus = st; }, runSignal);
           if (res && res.audioUrl) {
@@ -7772,8 +7859,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         })();
       }
 
-      let voicePromise = Promise.resolve(aiVoiceUrl);
-      if (!preloadedVoiceBuf && !aiVoiceUrl && wantsVoice && !savedVoiceBuf && voiceScriptText) {
+      let voicePromise = Promise.resolve(isCleanBuildStart ? null : aiVoiceUrl);
+      if (!isCleanBuildStart && !preloadedVoiceBuf && !aiVoiceUrl && wantsVoice && !savedVoiceBuf && voiceScriptText) {
         voicePromise = (async () => {
           const res = await generateVoiceWithTripleFallback(voiceScriptText, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, (st) => { aiVoiceStatus = st; }, runSignal);
           if (res && res.audioUrl) {
@@ -7791,7 +7878,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           return aiVoiceUrl;
         })();
-      } else if (wantsCaptionsEarly && (savedVoiceUrl || aiVoiceUrl) && !parallelWhisperChunks) {
+      } else if (!isCleanBuildStart && wantsCaptionsEarly && (savedVoiceUrl || aiVoiceUrl) && !parallelWhisperChunks) {
         voicePromise = (async () => {
           const wRes = await transcribeWordsWithWhisper(savedVoiceUrl || aiVoiceUrl, (st) => { aiVoiceStatus = `pronta ✓ | ${st}`; }, runSignal);
           if (wRes) { parallelWhisperChunks = wRes; savedWhisperChunks = wRes; }
@@ -8196,12 +8283,21 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     }
                     keyframeImagesSend = flat3.length ? flat3 : [kfSend];
                     refsSend = keyframeImagesSend;
-                  } else if (chosenEngine === "h3_max") {
+                  } else if (isVeoContinuous || chosenEngine === "h3_max") {
+                    // Multi-ângulo 720x1280 JPEG opaco (Hero Frontal + 2º Ângulo Lateral/Perfil de 1 única unidade) para fal-ai/veo3.1/reference-to-video (com fallback seguro para fast/image-to-video)
                     const ang = Array.isArray(window.nexora3Angles) ? window.nexora3Angles : [];
                     const pickRef = (e) => e ? (e.studioUrl || e.dataUrl || e.url || "") : "";
-                    const rawRefs = [pickRef(ang[0]), pickRef(ang[1])].filter(Boolean);
+                    const heroSrc = window.__nxHeroPngDataUrl || pickRef(ang[0]) || "";
+                    const sideSrc = window.__nxSideAnglePngDataUrl || pickRef(ang[1]) || "";
+                    const rawRefs = [heroSrc, sideSrc].filter(Boolean);
                     const flat = [];
-                    for (const r of rawRefs) flat.push(await window.NX_FLATTEN_OPAQUE(r));
+                    const composer = (isVeoContinuous && typeof window.NX_COMPOSE_VEO_REF_720x1280 === "function")
+                      ? window.NX_COMPOSE_VEO_REF_720x1280
+                      : window.NX_FLATTEN_OPAQUE;
+                    for (const r of rawRefs) {
+                      const composed = await composer(r);
+                      if (composed && !flat.includes(composed)) flat.push(composed);
+                    }
                     refsSend = flat.length ? flat : undefined;
                   }
                   const qVid = await callApi({
@@ -17036,7 +17132,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=126"></script>
+  <script src="./nexora-cinema-ui.js?v=127"></script>
 
 <script>
 (function(){

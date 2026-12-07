@@ -12,7 +12,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v126_veo31_raw_bypass_anti_balance_cta"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v127_veo31_ref2v_pro3_dna_clean_bypass"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -880,54 +880,33 @@ window.NX_CACHE_VERSION = "v126_veo31_raw_bypass_anti_balance_cta"; // cache de 
       }
       g.restore();
 
-      // V98: feixe de brilho artificial removido (estetica comercial limpa, sem grafico por cima da cena)
-      if (false) {
-      g.save();
-      g.globalCompositeOperation = "screen";
-      g.globalAlpha = (theme.lightText ? 0.14 : 0.22) * Math.sin(p * Math.PI);
-      const lx = (p - 0.3) * W * 1.8;
-      const lg = g.createLinearGradient(lx - 26, 0, lx + 26, H);
-      lg.addColorStop(0, "rgba(255,255,255,0)");
-      lg.addColorStop(0.5, "#ffffff");
-      lg.addColorStop(1, "rgba(255,255,255,0)");
-      g.fillStyle = lg;
-      g.fillRect(0, 0, W, H);
-      g.restore();
+      // ZERO cortina/wipe/feixe de brilho/clarão artificial na prévia (corte seco limpo)
+      // No Modo Limpo, não desenha overlays/textos queimados sobre a prévia 4s
+      const isCleanPreviewNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+      if (!isCleanPreviewNow) {
+        // Badge discreta no topo indicando o clima do cenário ativo
+        g.fillStyle = "rgba(5,8,15,0.62)";
+        g.fillRect(0, 0, W, 20);
+        g.fillStyle = "#e2e8f0";
+        g.font = "700 8.5px Inter, sans-serif";
+        g.textAlign = "center";
+        g.fillText(theme.tag.toUpperCase(), W * 0.5, 13);
+
+        // Rodapé com indicador de ângulo + barra de 4s
+        g.fillStyle = "rgba(5,8,15,0.78)";
+        g.fillRect(0, H - 28, W, 28);
+        g.fillStyle = "#f8fafc";
+        g.font = "800 8.8px Inter, sans-serif";
+        g.textAlign = "left";
+        g.fillText(`▶ ${planTag}`, 7, H - 11);
+        g.fillStyle = "#94a3b8";
+        g.textAlign = "right";
+        g.fillText(`${elapsed.toFixed(1)}s/4.0s`, W - 7, H - 11);
+        g.fillStyle = "rgba(148,163,184,0.28)";
+        g.fillRect(0, H - 3, W, 3);
+        g.fillStyle = theme.accent;
+        g.fillRect(0, H - 3, (elapsed / LOOP_SEC) * W, 3);
       }
-
-      // Corte seco limpo: sem flash branco nas trocas de angulo
-      const FLASH_SEC = 0.11;
-      if (false && cutIdx > 0 && localT < FLASH_SEC) {
-        const fp = 1 - localT / FLASH_SEC;
-        g.save();
-        g.globalCompositeOperation = "screen";
-        g.fillStyle = `rgba(255,255,255,${(fp * fp * (profile.pacing === "gentle" ? 0.14 : 0.24)).toFixed(2)})`;
-        g.fillRect(0, 0, W, H);
-        g.restore();
-      }
-
-      // Badge discreta no topo indicando o clima do cenário ativo
-      g.fillStyle = "rgba(5,8,15,0.62)";
-      g.fillRect(0, 0, W, 20);
-      g.fillStyle = "#e2e8f0";
-      g.font = "700 8.5px Inter, sans-serif";
-      g.textAlign = "center";
-      g.fillText(theme.tag.toUpperCase(), W * 0.5, 13);
-
-      // Rodapé com indicador de ângulo + barra de 4s
-      g.fillStyle = "rgba(5,8,15,0.78)";
-      g.fillRect(0, H - 28, W, 28);
-      g.fillStyle = "#f8fafc";
-      g.font = "800 8.8px Inter, sans-serif";
-      g.textAlign = "left";
-      g.fillText(`▶ ${planTag}`, 7, H - 11);
-      g.fillStyle = "#94a3b8";
-      g.textAlign = "right";
-      g.fillText(`${elapsed.toFixed(1)}s/4.0s`, W - 7, H - 11);
-      g.fillStyle = "rgba(148,163,184,0.28)";
-      g.fillRect(0, H - 3, W, 3);
-      g.fillStyle = theme.accent;
-      g.fillRect(0, H - 3, (elapsed / LOOP_SEC) * W, 3);
 
       state.previewRafId = requestAnimationFrame(drawFrame);
     };

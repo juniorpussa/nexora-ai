@@ -159,6 +159,7 @@ const CLIP_MODEL_H3_MAX_REF = "minimax/h3-max/reference-to-video";
 const CLIP_MODEL_H3_MAX = "minimax/h3-max/image-to-video";
 const CLIP_MODEL_H3_MAX_TURBO = "minimax/h3-max-turbo/image-to-video";
 const CLIP_MODEL_WAN22_A14B = "fal-ai/wan/v2.2-a14b/image-to-video";
+const CLIP_MODEL_VEO31_REF = "fal-ai/veo3.1/reference-to-video";
 const CLIP_MODEL_VEO31_LITE = "fal-ai/veo3.1/lite/image-to-video";
 const CLIP_MODEL_VEO31_FAST = "fal-ai/veo3.1/fast/image-to-video";
 const CLIP_MODEL_VEO31_ULTRA = "fal-ai/veo3.1/image-to-video";
@@ -178,10 +179,10 @@ function resolveVeoClipSeconds(body) {
 
 // Cadeia de fallback por motor
 const VIDEO_ENGINE_CHAINS = {
-  // Padrão econômico v117: Google Veo 3.1 Fast (sem áudio nativo) → Veo 3.1 Lite → H3 Max
-  "veo-3.1": [CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE, CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX],
-  // Modo Ultra opcional: Google Veo 3.1 Ultra (sem áudio nativo) → Veo 3.1 Fast → Veo 3.1 Lite
-  "veo-3.1-ultra": [CLIP_MODEL_VEO31_ULTRA, CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE],
+  // Padrão v120: Google Veo 3.1 Reference-to-Video (2 ângulos 720×1280 opacos, generate_audio:false) → fallback elegante Veo 3.1 Fast I2V → Veo 3.1 Lite → H3 Max
+  "veo-3.1": [CLIP_MODEL_VEO31_REF, CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE, CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX],
+  // Modo Ultra opcional: Google Veo 3.1 Reference-to-Video → Veo 3.1 Ultra I2V → Veo 3.1 Fast I2V → Veo 3.1 Lite
+  "veo-3.1-ultra": [CLIP_MODEL_VEO31_REF, CLIP_MODEL_VEO31_ULTRA, CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE],
   // Motores alternativos preservados:
   "seedance-2.5": [CLIP_MODEL_SEEDANCE25_REF, CLIP_MODEL_SEEDANCE25_FLASH_REF, CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
   "h3-max": [CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
@@ -190,6 +191,7 @@ const VIDEO_ENGINE_CHAINS = {
 
 // Créditos cobrados do usuário por clipe (mantido 3 — sistema de créditos intacto)
 const CLIP_MODEL_TIERS = {
+  [CLIP_MODEL_VEO31_REF]: 3,
   [CLIP_MODEL_VEO31_LITE]: 3,
   [CLIP_MODEL_VEO31_FAST]: 3,
   [CLIP_MODEL_VEO31_ULTRA]: 3,
@@ -203,6 +205,7 @@ const CLIP_MODEL_TIERS = {
 };
 
 const CLIP_MODEL_LABELS = {
+  [CLIP_MODEL_VEO31_REF]: "Google Veo 3.1 Reference-to-Video (2 Ângulos • Sem Áudio)",
   [CLIP_MODEL_VEO31_LITE]: "Google Veo 3.1 Lite (Sem Áudio)",
   [CLIP_MODEL_VEO31_FAST]: "Google Veo 3.1 Fast (Econômico • Sem Áudio)",
   [CLIP_MODEL_VEO31_ULTRA]: "Google Veo 3.1 Ultra (Opcional • Sem Áudio)",
@@ -222,6 +225,7 @@ const H3_MAX_DURATION = 6;
 
 // Custo US$ por SEGUNDO (tabela fal.ai; ajustável via env FAL_CLIP_COSTS_JSON; generate_audio:false reduz custo do Veo 3.1 pela metade)
 const CLIP_COST_USD_PER_SEC_DEFAULT = {
+  [CLIP_MODEL_VEO31_REF]: 0.20,
   [CLIP_MODEL_VEO31_LITE]: 0.05,
   [CLIP_MODEL_VEO31_FAST]: 0.10,
   [CLIP_MODEL_VEO31_ULTRA]: 0.20,
@@ -1144,15 +1148,15 @@ function normalizeVideoEngine(raw) {
   return "";
 }
 
-// Cadeia permitida: teto econômico (US$ 0,10/s) para Veo 3.1 Fast / H3 / Kling; Ultra (US$ 0,25/s); Seedance (US$ 0,60/s)
+// Cadeia permitida: Veo 3.1 Reference-to-Video (2 ângulos, sem áudio <= US$ 0,25/s) + fallbacks econômicos (<= US$ 0,10/s); Seedance (<= US$ 0,60/s)
 function allowedClipChain(engine, costTable) {
   const raw = VIDEO_ENGINE_CHAINS[engine] || VIDEO_ENGINE_CHAINS[VIDEO_ENGINE];
   const table = costTable || CLIP_COST_USD_PER_SEC_DEFAULT;
   const maxUsd = engine === "seedance-2.5"
     ? MAX_SEEDANCE_USD_PER_SEC
-    : (engine === "veo-3.1-ultra" ? MAX_VEO_ULTRA_USD_PER_SEC : MAX_CLIP_USD_PER_SEC);
+    : ((engine === "veo-3.1" || engine === "veo-3.1-ultra") ? MAX_VEO_ULTRA_USD_PER_SEC : MAX_CLIP_USD_PER_SEC);
   const ok = raw.filter((m) => Number(table[m] ?? 1) <= maxUsd);
-  return ok.length ? ok : VIDEO_ENGINE_CHAINS[VIDEO_ENGINE].filter((m) => Number(table[m] ?? 1) <= MAX_CLIP_USD_PER_SEC);
+  return ok.length ? ok : VIDEO_ENGINE_CHAINS[VIDEO_ENGINE].filter((m) => Number(table[m] ?? 1) <= MAX_VEO_ULTRA_USD_PER_SEC);
 }
 
 // Prompt compacto (H3/Kling têm limite de caracteres menor que o Veo): reordena para que CÂMERA e TRAVAS fiquem sempre antes do cenário
@@ -1185,7 +1189,8 @@ function resolveSeedanceDuration(body, totalSeconds) {
 }
 
 const isSeedanceModel = (m) => m === CLIP_MODEL_SEEDANCE25_REF || m === CLIP_MODEL_SEEDANCE25_FLASH_REF;
-const isVeoModel = (m) => m === CLIP_MODEL_VEO31_LITE || m === CLIP_MODEL_VEO31_FAST || m === CLIP_MODEL_VEO31_ULTRA;
+const isVeoRefModel = (m) => m === CLIP_MODEL_VEO31_REF;
+const isVeoModel = (m) => m === CLIP_MODEL_VEO31_REF || m === CLIP_MODEL_VEO31_LITE || m === CLIP_MODEL_VEO31_FAST || m === CLIP_MODEL_VEO31_ULTRA;
 const isH3Model = (m) => m === CLIP_MODEL_H3_MAX || m === CLIP_MODEL_H3_MAX_REF || m === CLIP_MODEL_H3_MAX_TURBO;
 
 function clipSecondsForModel(model, body, totalSeconds) {
@@ -1379,7 +1384,7 @@ function buildProductIdentityAnchor({ productName = "", visualDescription = "", 
 
 // SANITIZADOR AUTOMÁTICO DE PROMPT POSITIVO (ZERO vazamento de "9:16", "16:9", "180-degree", "arc", graphic rings, split-screen, CTA ou preços no texto!)
 const CLEAN_FRAME_SHIELD_CLAUSE =
-  "Clean raw commercial footage: absolutely no text, no subtitles, no captions, no words, no numbers, no prices, no CTA, no watermarks, no logos or overlays burned into video; clean unmarked molded surface on bare plastic and metal parts with zero random engravings or stamped letters; avoid extreme macro close-ups that invent stamped numbers or letters; product MUST rest naturally on the bench or be held ergonomically by a 5-finger hand (no standing upright on handle tips, no balancing vertically without support); no spoken voiceover; NO horizontal flip or mirrored framing; frame 0 at 00:00 starts at 100% crisp full opacity with zero cross-dissolve, zero iris/circle wipe, zero ghosting; continuous smooth orbit glide or slow push-in hero shot through 7.5s-10.0s until the very last frame, never freeze or hold static pose at the end; natural studio and tabletop lighting only.";
+  "Clean raw commercial footage: absolutely no text, no subtitles, no captions, no words, no numbers, no prices, no CTA, no watermarks, no logos or overlays burned into video; clean unmarked molded surface with zero stamped letters or numbers on product; keep separate handles clearly separated and never merged; safe visible angles only with NO blind rear rotation; product MUST rest naturally on the bench or be held ergonomically by a 5-finger hand (no standing upright on handle tips); no spoken voiceover; NO horizontal flip; frame 0 opens at 100% crisp opacity with zero curtain wipe, zero white flash, zero cross-dissolve; dramatic high-contrast rim lighting with continuous live motion until the very last frame.";
 
 function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
   let body = String(rawPrompt || "");
@@ -1414,7 +1419,7 @@ function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
     .replace(/\b(?:NO\s+)?(?:glowing\s+)?(?:blue|cyan|colored)?\s*neon(?:\s+(?:aura|glow|edge|rim|light|outline|contour))?\b/gi, "clean neutral studio light")
     .replace(/\b(?:NO\s+)?(?:blue|cyan|colored)\s+(?:glow|aura|halo|outline)\b/gi, "clean natural edge")
     .replace(/\b(?:NO\s+)?glowing\s+(?:outline|contour|edge|border|aura)\b/gi, "clean natural edge")
-    .replace(/\b(?:(?:crisp|soft|warm|cool|golden|directional|dual|subtle|neutral-white|white)\s+)*rim[-\s]*(?:edge\s+)?(?:light(?:ing|s)?|glow|glints?)\b/gi, "soft natural light")
+    .replace(/\b(?:(?:crisp|soft|warm|cool|golden|directional|dual|subtle|neutral-white|white)\s+)*rim[-\s]*(?:edge\s+)?(?:glow|glints?)\b/gi, "clean edge light")
     .replace(/\b(?:dynamic\s+|crisp\s+|warm\s+)?specular\s+(?:light\s+)?sweeps?\b/gi, "natural reflections")
     .replace(/\b(?:(?:glowing|rising|shimmering|tiny|drifting|golden)\s+)*(?:micro[-\s]*)?(?:sparks?(?!\s*plug)|embers?|gold[-\s]*dust|sparkles?|glints?)\b/gi, "")
     // Purga absoluta de qualquer copy de venda / CTA / preço / plataforma vazada no prompt visual (multiplataforma 100% limpa)
@@ -1561,7 +1566,25 @@ function buildKlingPayload({ prompt, negativePrompt, imageUrl }) {
 }
 
 
-// Google Veo 3.1 (Fast econômico: fal-ai/veo3.1/fast/image-to-video | Ultra opcional: fal-ai/veo3.1/image-to-video)
+// Google Veo 3.1 Reference-to-Video (schema oficial fal.ai: fal-ai/veo3.1/reference-to-video)
+// Envia 2 referências limpas 720x1280 opacas (Hero Frontal + 2º Ângulo Lateral) em `image_urls`, aspect_ratio:"9:16", duration:"8s", resolution:"720p", generate_audio:false
+function buildVeoRefPayload({ prompt, negativePrompt, imageUrls, seed, durationSeconds }) {
+  const dur = [4, 6, 8].includes(Number(durationSeconds)) ? Number(durationSeconds) : VEO_CLIP_SECONDS;
+  const refs = (Array.isArray(imageUrls) ? imageUrls : []).filter((u) => typeof u === "string" && u.trim()).slice(0, 3);
+  const negFinal = String(negativePrompt || VEO31_NEGATIVE_PROMPT).trim().slice(0, 600);
+  return {
+    prompt: sanitizeVideoPositivePrompt(prompt, 3400),
+    negative_prompt: negFinal,
+    image_urls: refs,
+    aspect_ratio: "9:16",
+    duration: `${dur}s`,
+    resolution: "720p",
+    generate_audio: false,
+    ...(Number.isFinite(seed) ? { seed } : {}),
+  };
+}
+
+// Google Veo 3.1 Image-to-Video (Fast econômico: fal-ai/veo3.1/fast/image-to-video | Ultra opcional: fal-ai/veo3.1/image-to-video)
 // SEMPRE aspect_ratio:"9:16", generate_audio:false (100% mudo + 50% mais barato + Modo Limpo absoluto) e negative_prompt curto/objetivo em inglês
 function buildVeoPayload({ prompt, negativePrompt, imageUrl, seed, durationSeconds }) {
   const dur = [4, 6, 8].includes(Number(durationSeconds)) ? Number(durationSeconds) : VEO_CLIP_SECONDS;
@@ -1599,7 +1622,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v119_veo31_raw_bypass_anti_balance_cta";
+const PIPELINE_VERSION = "v120_veo31_ref2v_pro3_dna_clean_bypass";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -4899,40 +4922,63 @@ export async function onRequestPost(context) {
       const auditCorrectiveEn = cleanInlineText(sanitizeTrademarks(String(body?.correctivePrompt || ""), "en").text, 420);
       const compactRaw = composeCompactVideoPrompt(veoPromptRaw);
       let veoContinuousMeta = null;
+      let veoRefUsedFallback = false;
       for (const model of chain.slice(chainSkip)) {
         let payload;
         if (isVeoModel(model)) {
           veoClipSeconds = resolveVeoClipSeconds(body);
-          const perfilClip = extrairPerfilDinamicoProduto({
-            nomeProduto: body?.nomeProduto || body?.productName || "",
-            detalhesProduto: body?.detalhesProduto || body?.visualDescription || "",
-            detalheMacro: body?.detalheMacro || body?.macroDetail || "",
-            publicoInformado: veoFields?.audience || "",
-            nichoForcado: nicheKey,
-          });
-          const veoContinuous = montarPromptContinuoVeo31({
-            nomeProduto: sanitizeTrademarks(String(body?.nomeProduto || body?.productName || ""), "en").text,
-            identidade: identityAnchorClip,
-            detalhesMacro: sanitizeTrademarks(String(body?.detalheMacro || body?.macroDetail || ""), "en").text
-              || (Array.isArray(veoFields?.details) ? veoFields.details.filter(Boolean).slice(0, 4).join(", ") : ""),
-            publico: veoFields?.audience || perfilClip.publico,
-            nicho: nicheKey,
-            duracaoSegundos: veoClipSeconds,
-            semente: variationSeed,
-            cenarioOverride: sanitizeTrademarks(String(body?.lockedEnvironmentPrompt || veoFields?.surface || ""), "en").text,
-            mao: veoFields?.hand || perfilClip.mao,
-            usoReal: perfilClip.usoReal,
-            historicoAssinaturas: Array.isArray(body?.usedDirectionSignatures) ? body.usedDirectionSignatures : [],
-            correcaoAuditoria: [promptFix, auditCorrectiveEn].filter(Boolean).join(" "),
-          });
-          veoContinuousMeta = veoContinuous;
-          payload = buildVeoPayload({
-            prompt: toFalSafePrompt(veoContinuous.prompt, 3400),
-            negativePrompt: veoContinuous.negativePrompt,
-            imageUrl: stitch.imageUrl,
-            seed,
-            durationSeconds: veoClipSeconds,
-          });
+          if (!veoContinuousMeta) {
+            const perfilClip = extrairPerfilDinamicoProduto({
+              nomeProduto: body?.nomeProduto || body?.productName || "",
+              detalhesProduto: body?.detalhesProduto || body?.visualDescription || "",
+              detalheMacro: body?.detalheMacro || body?.macroDetail || "",
+              publicoInformado: veoFields?.audience || "",
+              nichoForcado: nicheKey,
+            });
+            veoContinuousMeta = montarPromptContinuoVeo31({
+              nomeProduto: sanitizeTrademarks(String(body?.nomeProduto || body?.productName || ""), "en").text,
+              identidade: identityAnchorClip,
+              detalhesMacro: sanitizeTrademarks(String(body?.detalheMacro || body?.macroDetail || ""), "en").text
+                || (Array.isArray(veoFields?.details) ? veoFields.details.filter(Boolean).slice(0, 4).join(", ") : ""),
+              publico: veoFields?.audience || perfilClip.publico,
+              nicho: nicheKey,
+              duracaoSegundos: veoClipSeconds,
+              semente: variationSeed,
+              cenarioOverride: sanitizeTrademarks(String(body?.lockedEnvironmentPrompt || veoFields?.surface || ""), "en").text,
+              mao: veoFields?.hand || perfilClip.mao,
+              usoReal: perfilClip.usoReal,
+              historicoAssinaturas: Array.isArray(body?.usedDirectionSignatures) ? body.usedDirectionSignatures : [],
+              correcaoAuditoria: [promptFix, auditCorrectiveEn].filter(Boolean).join(" "),
+            });
+          }
+          if (isVeoRefModel(model)) {
+            // Monta exatamente 2 referências opacas 720x1280 (Hero Frontal + 2º Ângulo Lateral) para fal-ai/veo3.1/reference-to-video
+            const veoRefs = [];
+            for (const cand of [...refImages, stitch.imageUrl]) {
+              if (typeof cand === "string" && cand.trim() && !veoRefs.includes(cand)) veoRefs.push(cand);
+              if (veoRefs.length >= 2) break;
+            }
+            if (veoRefs.length < 2) {
+              attempts.push({ model, ok: false, status: 0, error: "Menos de 2 referências limpas disponíveis — seguindo para fallback Fast I2V" });
+              veoRefUsedFallback = true;
+              continue;
+            }
+            payload = buildVeoRefPayload({
+              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 3400),
+              negativePrompt: veoContinuousMeta.negativePrompt,
+              imageUrls: veoRefs,
+              seed,
+              durationSeconds: veoClipSeconds,
+            });
+          } else {
+            payload = buildVeoPayload({
+              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 3400),
+              negativePrompt: veoContinuousMeta.negativePrompt,
+              imageUrl: stitch.imageUrl,
+              seed,
+              durationSeconds: veoClipSeconds,
+            });
+          }
         } else if (isSeedanceModel(model)) {
           const refs = (refImages.length ? refImages : [stitch.imageUrl]).slice(0, 4);
           if (stitch.imageUrl && !refs.includes(stitch.imageUrl) && refs.length < 4) refs.unshift(stitch.imageUrl);
@@ -4980,12 +5026,28 @@ export async function onRequestPost(context) {
           payload = buildVeoPayload({ prompt: `${veoPromptFinal}${auditCorrectiveEn ? ` ${auditCorrectiveEn}` : ""}`, negativePrompt: VEO31_NEGATIVE_PROMPT, imageUrl: stitch.imageUrl, seed, durationSeconds: veoClipSeconds });
         }
         sentPayloadPrompt = payload.prompt;
-        upstream = await falFetch(model, falKey, "POST", payload);
-        attempts.push({ model, ok: Boolean(upstream?.ok), status: upstream?.status, ...(upstream?.ok ? {} : { error: formatFalError(upstream?.data, "falha") }) });
-        if (upstream && upstream.ok) {
+        try {
+          upstream = await falFetch(model, falKey, "POST", payload);
+        } catch (fetchErr) {
+          upstream = { ok: false, status: 502, data: { error: fetchErr?.message || "Erro de conexão fal.ai" } };
+        }
+        const validUpstreamResponse = Boolean(
+          upstream &&
+          upstream.ok &&
+          upstream.data &&
+          (upstream.data.request_id || upstream.data.video?.url || upstream.data.url || upstream.data.status_url)
+        );
+        attempts.push({
+          model,
+          ok: validUpstreamResponse,
+          status: upstream?.status || 0,
+          ...(validUpstreamResponse ? {} : { error: formatFalError(upstream?.data, "schema/endpoint recusado — aplicando fallback") }),
+        });
+        if (validUpstreamResponse) {
           usedModel = model;
           break;
         }
+        if (isVeoRefModel(model)) veoRefUsedFallback = true;
       }
       usedEndpoint = usedModel || chain[chain.length - 1];
       if (usedModel && usedModel !== clipPlan.model) {
@@ -5018,12 +5080,13 @@ export async function onRequestPost(context) {
         pipelineAudit: {
           endpoint: usedEndpoint,
           fallbackChain: chain,
-          pngAnchorMode: isVeoModel(usedEndpoint) ? "veo31_continuous_opaque_single_unit" : (isSeedanceModel(usedEndpoint) ? "flux3_3keyframes_reference_to_video" : "single_angle_per_shot"),
+          pngAnchorMode: isVeoRefModel(usedEndpoint) ? "veo31_reference_to_video_2angles_720x1280" : (isVeoModel(usedEndpoint) ? (veoRefUsedFallback ? "veo31_fast_i2v_safe_fallback" : "veo31_continuous_opaque_single_unit") : (isSeedanceModel(usedEndpoint) ? "flux3_3keyframes_reference_to_video" : "single_angle_per_shot")),
           shotAngleRole,
           durationParam: `${veoClipSeconds}s`,
-          imageParam: isSeedanceModel(usedEndpoint) ? "image_urls" : (usedEndpoint === CLIP_MODEL_H3_MAX_REF ? "reference_image_urls" : (usedEndpoint === CLIP_MODEL_KLING26_PRO ? "start_image_url" : "image_url")),
+          imageParam: (isSeedanceModel(usedEndpoint) || isVeoRefModel(usedEndpoint)) ? "image_urls" : (usedEndpoint === CLIP_MODEL_H3_MAX_REF ? "reference_image_urls" : (usedEndpoint === CLIP_MODEL_KLING26_PRO ? "start_image_url" : "image_url")),
           aspectRatioParam: "9:16",
-          referenceImagesSent: isSeedanceModel(usedEndpoint) ? Math.min(4, Math.max(1, refImages.length)) : Math.min(2, refImages.length),
+          referenceImagesSent: isSeedanceModel(usedEndpoint) ? Math.min(4, Math.max(1, refImages.length)) : (isVeoRefModel(usedEndpoint) ? Math.min(3, Math.max(2, refImages.length)) : Math.min(2, refImages.length)),
+          veoRefFallbackTriggered: veoRefUsedFallback,
           referenceVideoSent: refVideoUrls.length,
           generateAudioParam: false,
           veoMatrixSignature: veoContinuousMeta?.assinatura || "",

@@ -728,28 +728,28 @@ export function selecionarMoldeDuplaCamada({
 }
 
 // ============================================================================
-// V119 — MATRIZ COMBINATÓRIA POR NICHO + PROTEÇÃO FÍSICA + PROMPT CONTÍNUO VEO 3.1
-// Proibição de equilíbrio vertical impossível, 3 momentos contínuos sem macro gibberish,
-// movimento contínuo até o último frame (7.5s–10.0s) e negative_prompt curto em inglês.
+// V120 — MATRIZ COMBINATÓRIA DNA PRO3 MAGNÉSIO + ÂNGULOS SEGUROS + VEO 3.1 REF2V
+// Ritmo explosivo (staccato match-cuts, snap-zooms, whip-pans controlados em ângulos seguros),
+// fidelidade multi-peça sem fusão de cabos/letras inventadas e iluminação rim lighting de alto contraste.
 // ============================================================================
 export const VEO31_NEGATIVE_PROMPT =
   "no text, no captions, no subtitles, no on-screen typography, no watermarks, " +
-  "no random text, no gibberish engraving, no distorted serial numbers, no stamped letters on plastic or metal, " +
-  "no standing upright on handle tips, no extra parts, no extra legs, no mutated product, " +
-  "no extra fingers, no crushed mechanism, no static camera, no frozen frame, no black cutout background";
+  "no random text, no gibberish engraving, no stamped letters or numbers on product, " +
+  "no blind rear rotation, no standing upright on handle tips, no mutated shape, " +
+  "no merged handles, no extra parts, no extra legs, no static camera, no frozen frame, no black cutout background";
 
 export const VEO31_INTERACTION_MODES = [
   {
     id: "interacao_ergonomica_leve",
-    label: "Mão Ergonômica Segura (área externa do cabo sem obstruir mecanismo)",
+    label: "Ação Funcional Explosiva (mão ergonômica segura + snap-zooms em ângulos seguros)",
     directive:
-      "a well-lit natural human hand (strictly five realistic fingers, natural anatomy) smoothly enters and grips ONLY the outer ergonomic handle area WITHOUT covering the main mechanism or crushing/deforming the product, demonstrating natural functional handling/adjustment while avoiding extreme macro close-ups that invent stamped numbers or letters",
+      "staccato match-cuts and rhythmic snap-zooms on safe visible angles while a well-lit 5-finger hand holds ONLY the outer ergonomic handle area WITHOUT merging handles, covering the mechanism, or deforming parts, demonstrating crisp functional adjustment with zero blind rear rotation",
   },
   {
     id: "orbita_angular_bancada",
-    label: "Órbita Angular Dinâmica + Micro-Iluminação sobre Bancada (sem macro gibberish)",
+    label: "Staccato Match-Cuts + Whip-Pans Controlados sobre Ângulos Seguros",
     directive:
-      "dynamic orbital and angular tabletop camera trajectory with crisp directional micro-lighting sweeps gliding across the illuminated bench at clean medium-close commercial framing (avoiding extreme macro close-ups that invent stamped numbers or letters on metal/plastic) while the product rests flat naturally on the surface with zero upright balancing on handle tips",
+      "energetic staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans strictly across safe visible front/three-quarter/side angles matching both reference images (zero blind 180-degree rear rotation, zero artificial curtain wipe or white flash) with dramatic high-contrast rim lighting",
   },
 ];
 
@@ -765,18 +765,18 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "a clean matte stone breakfast bar with soft natural reflections and uncluttered home depth",
     ],
     movimentos: [
-      "smooth dolly-glide with rising camera elevation curving seamlessly into a three-quarter tabletop orbit and complementary-angle closing hero sweep",
-      "stabilized lateral dolly-glide paired with subtle crane elevation transitioning into an angular tabletop detail pass and dynamic opposite-side hero glide",
-      "fluid low-to-high dolly-glide sweep arcing cleanly around the counter into a tactile close angle and continuous complementary hero tracking move",
-      "silky tabletop-level orbital dolly with gentle elevation change moving from front three-quarter to an angled craft inspection and live opposite-angle finale",
-      "dynamic continuous dolly-glide plus slight elevation lift flowing into an angular close pass and uninterrupted closing arc from a complementary perspective",
+      "high-energy staccato match-cuts with rhythmic snap-zooms and controlled whip-pans across safe visible front and side angles",
+      "punchy alternating wide-to-tight snap-zooms paired with crisp dolly-glide elevation and safe-angle complementary hero sweep",
+      "aggressive commercial pace combining kinetic snap-zoom entry, tight-to-wide match-cuts on visible angles, and continuous closing hero push-in",
+      "dynamic whip-pan transitions strictly between safe front and three-quarter angles into rapid detail punches and uninterrupted hero glide",
+      "explosive staccato visual cadence alternating wide bench hero, medium-close ergonomic framing, and continuous live closing push-in",
     ],
     iluminacoes: [
-      "soft morning window daylight from the side with gentle natural fill and crisp grounded contact shadow",
-      "large diffused overhead studio softbox wrapping clean satin highlights across real surfaces",
-      "warm natural afternoon kitchen light with soft bounce fill and true-to-life color accuracy",
-      "balanced neutral three-point commercial daylight with clean whites and natural surface reflections",
-      "bright overcast architectural window light preserving authentic material texture without harsh glare",
+      "dramatic high-contrast studio rim lighting with crisp key sculpting real contours and grounded contact shadow",
+      "punchy high-contrast commercial key paired with dramatic rim lighting and clean natural depth bokeh",
+      "high-contrast architectural daylight enhanced with sharp rim lighting separating every distinct component cleanly",
+      "bold studio contrast with sculpted rim lighting and clean surface highlights without artificial glare or white flashes",
+      "crisp dramatic commercial rim lighting preserving authentic colors and unmarked molded surfaces",
     ],
     ritmos: [
       "dynamic 3-shot continuous progression: smooth dolly-glide + elevation opening, active mid-clip ergonomic or orbital angle shift, complementary-angle closing hero with live motion to the last frame",
@@ -951,18 +951,18 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "a clean architectural concrete desk beside a bright daylight window",
     ],
     movimentos: [
-      "smooth dolly-glide with controlled camera elevation over the illuminated workbench curving into an angular three-quarter pass and complementary-angle hero finale",
-      "stabilized lateral workbench glide paired with subtle elevation lift transitioning into a crisp orbital detail sweep and distinct opposite-angle closing shot",
-      "dynamic low-to-high tabletop dolly arc showcasing exact proportions and clean unmarked surfaces before gliding into a fresh-angle live hero close",
-      "controlled orbital and angular bench camera move with sweeping directional micro-light resolving into an uninterrupted complementary hero reveal",
-      "fluid three-beat workbench dolly-glide combining smooth opening elevation, mid-clip ergonomic or angular shift, and live opposite-side closing sweep",
+      "high-energy staccato match-cuts with rhythmic snap-zooms and controlled whip-pans strictly across safe visible front and lateral bench angles",
+      "punchy alternating wide-and-tight snap-zooms with crisp dolly-glide elevation and uninterrupted complementary-angle hero push-in",
+      "explosive commercial cadence combining kinetic snap-zoom hook, rapid safe-angle whip-pans, and continuous live closing hero sweep",
+      "aggressive high-retention pacing alternating medium-close hardware detail, ergonomic handling, and dynamic safe-angle hero pull-in",
+      "staccato match-cut rhythm with controlled whip-pans on visible reference angles and zero static slowdown through the final frame",
     ],
     iluminacoes: [
-      "clean bright neutral window daylight with soft fill and unmistakable grounded contact shadow",
-      "large diffused overhead studio softbox delivering razor-sharp visibility of every real part",
-      "balanced three-point neutral commercial lighting with zero artificial glare or color tint",
-      "soft overcast natural daylight preserving true plastic, metal, and grip textures cleanly",
-      "crisp high-clarity workbench lighting keeping exact component alignment unmistakable",
+      "dramatic high-contrast studio rim lighting carving crisp edges across matte, plastic, and metal parts with grounded contact shadow",
+      "bold commercial key light paired with sharp dramatic rim lighting revealing distinct separate components and clean unmarked surfaces",
+      "high-contrast workbench studio illumination with crisp rim lighting separating silhouette cleanly from creamy background bokeh",
+      "punchy directional commercial lighting with dramatic rim lighting and authentic material contrast (zero artificial flash or curtain wipe)",
+      "sculpted dramatic high-contrast rim lighting preserving true colors and exact component boundaries",
     ],
     ritmos: [
       "dynamic 3-shot precision-safe cadence: smooth dolly-glide + elevation opening on lit workbench, safe outer-handle ergonomic touch or orbital angular micro-light pass, distinct complementary-angle hero close",
@@ -982,18 +982,18 @@ export const MATRIZ_COMBINATORIA_VEO31 = {
       "a minimalist boutique surface in honed travertine with creamy shallow depth of field",
     ],
     movimentos: [
-      "smooth dolly-glide with rising camera elevation curving smoothly into an angular three-quarter pass and complementary-angle closing hero sweep",
-      "stabilized lateral dolly-glide paired with gentle vertical lift flowing into an orbital tabletop detail pass and distinct opposite-angle finale",
-      "fluid low-to-high studio arc transitioning seamlessly from establishing angle into controlled mid-clip motion and fresh-angle live hero outro",
-      "dynamic orbital tabletop glide with crisp directional micro-lighting sweeps resolving into an uninterrupted complementary hero tracking shot",
-      "controlled continuous dolly-glide + elevation shift maintaining live multi-angle energy from 0.0s all the way to the very last frame",
+      "high-retention staccato match-cuts with rhythmic snap-zooms and controlled whip-pans strictly across safe visible angles matching both references",
+      "explosive alternating wide-to-tight snap-zooms paired with crisp dolly-glide elevation and continuous complementary-angle closing hero push-in",
+      "aggressive commercial rhythm combining rapid snap-zoom hook, controlled safe-angle whip-pans, and uninterrupted closing hero glide",
+      "punchy staccato cadence alternating close-up construction reads and wide hero frames without blind 180-degree rear rotations",
+      "kinetic high-impact commercial camera choreography maintaining nonstop motion through snap-zooms and live hero push-in until the final frame",
     ],
     iluminacoes: [
-      "balanced neutral three-point commercial studio lighting with soft key, gentle side sculpting, and grounded contact shadow",
-      "soft overcast natural architectural skylight preserving 100% authentic colors and material grain",
-      "large diffused overhead commercial softbox wrapping smooth satin highlights across the product",
-      "bright natural window daylight with clean bounce fill and creamy circular background bokeh",
-      "clean neutral HDR commercial illumination with crisp micro-contrast and zero artificial tint",
+      "dramatic high-contrast studio rim lighting with crisp key light, clean edge separation, and grounded contact shadow",
+      "bold commercial high-contrast lighting paired with dramatic rim lighting and rich creamy background bokeh",
+      "sculpted neutral key light plus crisp dramatic rim lighting preserving true colors and unmarked molded surfaces",
+      "punchy editorial studio illumination with dramatic rim lighting and authentic material depth (zero artificial flash)",
+      "high-contrast flagship studio lighting with clean directional rim lighting and crisp micro-contrast",
     ],
     ritmos: [
       "dynamic 3-shot 9:16 commercial cadence: smooth dolly-glide + elevation opening, safe ergonomic touch or orbital angular micro-light pass, distinct complementary-angle hero close in live motion",
@@ -1047,9 +1047,9 @@ export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProdut
     return {
       categoriaFisica: "ferramenta_articulado_precisao",
       direcaoMovimento:
-        "dynamic 3-moment bench choreography keeping 100% rigid geometry, exact part count, and clean unmarked molded surface; grip ONLY the outer handle without covering/crushing small mechanisms; avoid extreme macro gibberish; no standing upright on handle tips, no balancing vertically without support, zero extra legs or disassembly",
+        "high-retention staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans strictly across safe visible front/side angles (zero blind rear rotation); preserve separate ergonomic handles (never merged), real button, selector disc, acrylic cover, and clean unmarked molded surface with zero invented letters/numbers; grip ONLY the outer handle without covering/crushing small mechanisms; no standing upright on handle tips, no mutated shape, zero extra legs",
       posturaObrigatoria:
-        "resting naturally flat on its broad side on the lit workbench or held ergonomically by a 5-finger hand (no standing upright on handle tips, no balancing vertically without support)",
+        "resting naturally flat on its broad side on the lit workbench or held ergonomically by a 5-finger hand (no standing upright on handle tips, no blind rear rotation)",
       rigidoEstrito: true,
     };
   }
@@ -1057,7 +1057,7 @@ export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProdut
     return {
       categoriaFisica: "frasco_cosmetico",
       direcaoMovimento:
-        "fluid 3-moment choreography keeping exact bottle silhouette, clean unmarked molded surface on bare plastic/metal, avoiding extreme macro gibberish, and staying grounded on its wide base with continuous closing orbit/push-in",
+        "high-energy staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans across safe visible angles (no blind rear rotation) under dramatic high-contrast rim lighting, preserving exact bottle silhouette, clean unmarked molded surface on bare plastic/metal, and continuous closing hero push-in",
       posturaObrigatoria:
         "standing naturally on its wide flat base on the bench or held ergonomically by a 5-finger hand (no balancing vertically without support)",
       rigidoEstrito: false,
@@ -1067,18 +1067,18 @@ export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProdut
     return {
       categoriaFisica: "suplemento_embalagem",
       direcaoMovimento:
-        "crisp 3-moment studio choreography preserving untouched real label and clean unmarked molded cap without blocking the front label, avoiding extreme macro gibberish, with continuous closing orbit/push-in",
+        "explosive staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans strictly across safe front/three-quarter angles (no blind rear rotation) under dramatic high-contrast rim lighting, preserving untouched real label and clean unmarked molded cap",
       posturaObrigatoria:
-        "resting solidly on its flat base on the lit surface or held naturally by a 5-finger hand (no balancing vertically without support)",
+        "resting solidly on its flat base on the lit surface or held naturally by a 5-finger hand (no blind rear rotation)",
       rigidoEstrito: false,
     };
   }
   return {
     categoriaFisica: "vestuario_acessorio_solido",
     direcaoMovimento:
-      "dynamic 3-moment commercial choreography with rigid physical integrity, clean unmarked molded surface, outer-handle ergonomic grip without deforming parts, avoiding extreme macro gibberish; no standing upright on handle tips or balancing vertically without support",
+      "explosive staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans across safe visible angles matching both references (no blind rear rotation) under dramatic high-contrast rim lighting, keeping separate components intact, clean unmarked molded surface, and outer-handle ergonomic grip without merging or mutating parts",
     posturaObrigatoria:
-      "resting naturally on its widest stable side/base on the lit bench or held ergonomically by a 5-finger hand (no standing upright on handle tips, no balancing vertically without support)",
+      "resting naturally on its widest stable side/base on the lit bench or held ergonomically by a 5-finger hand (no standing upright on handle tips, no blind rear rotation)",
     rigidoEstrito: false,
   };
 }
@@ -1193,17 +1193,17 @@ export function montarPromptContinuoVeo31({
 
   const blocoAcaoMeio = comb.modoInteracao === "interacao_ergonomica_leve"
     ? (pf.rigidoEstrito
-        ? `a ${mao} grips ONLY the outer handle area WITHOUT covering the mechanism or deforming parts, showing natural functional adjustment over ${macroFocus} in clean medium-close framing (avoiding extreme macro close-ups that invent stamped numbers/letters)`
-        : `a ${mao} grips ONLY the outer ergonomic area WITHOUT obstructing key parts, showing natural functional use${usoFinal ? ` (${usoFinal})` : ""} over ${macroFocus} in medium-close framing (avoiding extreme macro close-ups that invent stamped numbers/letters)`)
-    : `dynamic orbital tabletop sweep with directional micro-lighting over ${macroFocus} in clean medium-close framing (avoiding extreme macro close-ups that invent stamped numbers/letters on metal/plastic) while the product rests flat on the bench`;
+        ? `staccato match-cuts and rhythmic snap-zooms on safe angles while a ${mao} holds ONLY the outer handle area WITHOUT merging handles or covering the mechanism, showing functional adjustment over ${macroFocus}`
+        : `staccato match-cuts and rhythmic snap-zooms on safe angles while a ${mao} grips ONLY the outer ergonomic area WITHOUT obstructing key parts, showing functional use${usoFinal ? ` (${usoFinal})` : ""} over ${macroFocus}`)
+    : `staccato match-cuts, rhythmic snap-zooms, and controlled whip-pans strictly across safe visible reference angles over ${macroFocus} (NO blind rear rotation, zero invented letters/numbers)`;
 
   const prompt = [
-    `Continuous full-bleed vertical commercial shot${publico ? ` for ${publico}` : ""} on ${cenarioFinal} with soft bokeh, lit by ${luzFinal}. Frame 0 opens at 100% crisp opacity (no dissolve, no iris/circle wipe, no black background), centered in the 20%-80% vertical safe zone.`,
-    `PRODUCT ANCHOR: strictly ONE (1) single unit of ${prodAnchor} in its exact original color, silhouette, part count, and clean unmarked molded surface (zero invented numbers/letters/engravings); ${pf.posturaObrigatoria}.`,
-    `3-MOMENT CONTINUOUS ACTION (camera: ${comb.movimento}): ` +
-      `0.0s-${t1}s smooth dolly-glide over the lit bench with soft bokeh while the product rests naturally; ` +
+    `High-retention full-bleed vertical commercial shot${publico ? ` for ${publico}` : ""} on ${cenarioFinal} with dramatic high-contrast rim lighting (${luzFinal}) and bokeh. Frame 0 opens at 100% crisp opacity — zero curtain wipe, white flash, dissolve, or black background.`,
+    `STRUCTURAL LOCK: ONE (1) single unit of ${prodAnchor} matching both references (keep separate ergonomic handles clearly separated — NEVER merged, real buttons/discs/covers intact, clean unmarked surface with zero stamped letters or numbers); ${pf.posturaObrigatoria}.`,
+    `HIGH-RETENTION 3-BEAT ACTION (staccato match-cuts, snap-zooms, controlled whip-pans on SAFE VISIBLE ANGLES — NO blind rear rotation; camera: ${comb.movimento}): ` +
+      `0.0s-${t1}s punchy snap-zoom + dolly-glide opening alternating wide-to-medium framing; ` +
       `${t1}s-${t2}s ${blocoAcaoMeio}; ` +
-      `${t2}s-${tEnd}s complementary-angle dynamic hero shot (smooth orbit glide or slow push-in hero shot, never repeating opening frame) moving continuously through the closing 2.5s to ${tEnd}s — no static camera, no frozen pose.`,
+      `${t2}s-${tEnd}s complementary safe-angle hero shot (smooth orbit glide or slow push-in, never repeating opening frame) moving continuously until ${tEnd}s — never static or frozen.`,
     `SAFEGUARDS (${pf.categoriaFisica} • ${comb.modoInteracao}): ${pf.direcaoMovimento}. Silent raw visual layer: zero text, captions, watermarks, or audio.`,
     correcaoAuditoria ? `AUDIT FIX: ${correcaoAuditoria}.` : "",
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").trim();
