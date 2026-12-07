@@ -1997,7 +1997,7 @@ async function generateNarrationScript(body, falKey) {
           ? "chame para mandar mensagem no WhatsApp aqui embaixo"
           : platform.includes("face")
             ? "chame para tocar em Saiba Mais aqui embaixo"
-            : "encerre OBRIGATORIAMENTE com uma variação natural e vibrante de: 'Clica na sacolinha aqui embaixo e garanta o seu agora antes que acabe!' (PROIBIDO mencionar 'carrinho laranja' ou 'sacolinha laranja')";
+            : "encerre OBRIGATORIAMENTE com uma variação natural e vibrante de: 'Clica na sacolinha aqui embaixo e garanta o seu agora!' (PROIBIDO mencionar 'carrinho laranja' ou 'sacolinha laranja')";
 
   const systemPrompt =
     "Você é um locutor e copywriter brasileiro especialista em comerciais vibrantes de TV e vídeos campeões de vendas no TikTok Shop. Escreve narrações enérgicas, naturais, dinâmicas em português do Brasil, sem clichês robóticos e na contagem EXATA de caracteres solicitada.";
@@ -2022,7 +2022,7 @@ async function generateNarrationScript(body, falKey) {
 
   const ensureCommercialLengthAndCta = (rawText) => {
     let t = String(rawText || "").replace(/\s{2,}/g, " ").trim();
-    const ctaDefault = "Clica na sacolinha aqui embaixo e garanta o seu agora antes que acabe!";
+    const ctaDefault = "Clica na sacolinha aqui embaixo e garanta o seu agora!";
     if (isTikTokShop && !/sacolinha\s+aqui\s+embaixo/i.test(t)) {
       t = t.replace(/[^.!?]*(?:carrinho|sacolinha|link|saiba\s+mais|confere|confira)[^.!?]*[.!?]?$/i, "").trim();
       if (t && !/[.!?]$/.test(t)) t += ".";

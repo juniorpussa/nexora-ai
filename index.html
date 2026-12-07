@@ -1784,7 +1784,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                   <div style="margin-bottom:9px;">
                     <label for="selAdPlatformInline" style="color:#86efac;">📢 Onde você vai anunciar? (Amarra a chamada CTA da narração automaticamente)</label>
                     <select id="selAdPlatformInline" style="border-color:rgba(34,197,94,0.55);font-weight:700;">
-                      <option value="tiktok" selected>🛒 TikTok Shop — CTA: "Clica na sacolinha aqui embaixo e garanta o seu agora antes que acabe!"</option>
+                      <option value="tiktok" selected>🛒 TikTok Shop — CTA: "Clica na sacolinha aqui embaixo e garanta o seu agora!"</option>
                       <option value="whatsapp">💬 WhatsApp — CTA: "Chama no WhatsApp agora e garanta o seu!"</option>
                       <option value="instagram">📲 Instagram (Reels / Stories) — CTA: "Toque em Saiba Mais agora e garanta o seu!"</option>
                       <option value="facebook">📘 Facebook Ads (Feed / Reels) — CTA: "Clique em Saiba Mais aqui embaixo e garanta o seu!"</option>
@@ -3212,10 +3212,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       const poss = (meta && meta.poss) ? meta.poss : "o seu";
       const pools = {
         tiktok: [
-          `Clica na sacolinha aqui embaixo e garanta ${poss} agora antes que acabe!`,
-          `Toca na sacolinha aqui embaixo e garanta ${poss} agora antes que acabe!`,
-          `Clica na sacolinha aqui embaixo e garante ${poss} hoje antes que acabe!`,
-          `Aperta na sacolinha aqui embaixo e garanta ${poss} agora antes que acabe!`
+          `Clica na sacolinha aqui embaixo e garanta ${poss} agora!`,
+          `Toca na sacolinha aqui embaixo e garanta ${poss} agora!`,
+          `Clica na sacolinha aqui embaixo e garante ${poss} hoje!`,
+          `Aperta na sacolinha aqui embaixo e garanta ${poss} agora!`
         ],
         whatsapp: [
           `Chama no WhatsApp agora e peça ${poss}!`,
@@ -14818,7 +14818,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           : { min: 580, target: 605, max: 630 };
     const isTikTok = !plat || String(plat).toLowerCase().includes("tiktok");
     const poss = (meta && meta.poss) ? meta.poss : "o seu";
-    const defaultCta = `Clica na sacolinha aqui embaixo e garanta ${poss} agora antes que acabe!`;
+    const defaultCta = `Clica na sacolinha aqui embaixo e garanta ${poss} agora!`;
     let t = shieldTikTokCta(rawText);
 
     if (isTikTok && !/sacolinha\s+aqui\s+embaixo/i.test(t)) {
@@ -14905,7 +14905,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const plat = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
     const ctasRaw = typeof getUrgencyPlatformCtaVariants === "function"
       ? getUrgencyPlatformCtaVariants(plat, meta)
-      : [`Clica na sacolinha aqui embaixo e garanta ${meta.poss} agora antes que acabe!`];
+      : [`Clica na sacolinha aqui embaixo e garanta ${meta.poss} agora!`];
     const ctas = ctasRaw.map(shieldTikTokCta);
     const d = Number(sec) || 10;
     const target = d <= 12 ? 205 : d <= 17 ? 305 : d <= 24 ? 410 : 605;
