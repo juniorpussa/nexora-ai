@@ -9190,19 +9190,37 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           window.NX_TRIAGE_DONE = false;
           window.NX_FORCE_ISOLATE = false;
 
-          // 2) Prepara múltiplas referências limpas do anúncio (para análise cruzada e fidelidade 100%)
-          const primaryCompact = dataUrl1.length > 2500000 ? await urlToCompactPngDataUrl(dataUrl1, 1024, 1024) : dataUrl1;
-          const extraRefs = [
-            ...(Array.isArray(window.NX_LISTING_REF_IMAGES) ? window.NX_LISTING_REF_IMAGES : []),
-            ...((window.NexoraPrints && Array.isArray(window.NexoraPrints.items)) ? window.NexoraPrints.items.map((x) => x && x.dataUrl) : [])
-          ].filter((u) => typeof u === "string" && u.length > 100 && u !== primaryCompact);
-          const refImages = [primaryCompact, ...extraRefs.slice(0, 3)];
+          // 2) Prepara referências compactadas com segurança (evita 413/timeout com múltiplas imagens gigantes ou URLs externas bloqueadas)
+          let primaryCompact = dataUrl1;
+          try {
+            if (typeof window.NX_V48_COMPRESS_REF === "function") {
+              primaryCompact = (await window.NX_V48_COMPRESS_REF(dataUrl1)) || dataUrl1;
+            } else if (dataUrl1.length > 900000) {
+              primaryCompact = await urlToCompactPngDataUrl(dataUrl1, 1024, 1024);
+            }
+          } catch {
+            primaryCompact = dataUrl1;
+          }
+          const rawExtraRefs = [
+            ...((window.NexoraPrints && Array.isArray(window.NexoraPrints.items)) ? window.NexoraPrints.items.map((x) => x && x.dataUrl) : []),
+            ...(Array.isArray(window.NX_LISTING_REF_IMAGES) ? window.NX_LISTING_REF_IMAGES : [])
+          ].filter((u) => typeof u === "string" && u.length > 100 && u !== primaryCompact && u !== dataUrl1);
+          const compactExtras = [];
+          for (const ex of rawExtraRefs.slice(0, 1)) {
+            try {
+              if (ex.startsWith("data:image/")) {
+                const cEx = (typeof window.NX_V48_COMPRESS_REF === "function" ? await window.NX_V48_COMPRESS_REF(ex) : ex) || ex;
+                if (cEx && cEx.length < 1200000) compactExtras.push(cEx);
+              }
+            } catch {}
+          }
+          const refImages = [primaryCompact, ...compactExtras];
 
           const prodLabelForHero = (inlineProductName && inlineProductName.value.trim()) || "the advertised product";
           const descLabelForHero = (productDetailHint && productDetailHint.value.trim()) || "";
           const specsLabelForHero = (window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) ? String(window.NX_PRODUCT_SPECS.specsSummary).slice(0, 220) : "";
 
-          // 3) GERA obrigatoriamente 1 Única Imagem Hero Frontal isolada (apenas 1 unidade, 1 cor, nunca múltiplas lado a lado)
+          // 3) GERA 1 Única Imagem Hero Frontal isolada — com retry simplificado (1 foto) + fallback automático sem travar o vídeo!
           setCapMsg("✨ Sintetizando 1 Única Imagem Hero Frontal (unidade única isolada, sem duplicatas)...", "#fde047");
           setAngleSlotState(0, "Sintetizando 1 unidade Hero...", false);
           const baseHeroPrompt =
@@ -9212,66 +9230,94 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             " matching the exact silhouette, buttons, materials, and primary single color from the listing, centered alone on a pure solid white #FFFFFF seamless background with soft studio lighting, entire product uncropped in vertical 9:16.";
 
           let isolatedUrl = "";
+          let usedDirectHeroFallback = false;
           for (let t = 1; t <= 2 && !isolatedUrl; t++) {
             try {
+              // Tentativa 1 usa até 2 refs compactas; tentativa 2 usa EXCLUSIVAMENTE a imagem principal única (evita erro multi-imagem/payload)
+              const attemptRefs = t === 1 ? refImages : [primaryCompact];
               const qi = await callApi({
                 task: "generate_angle",
                 heroPng: true,
                 aspectRatio: "9:16",
                 aspect_ratio: "9:16",
-                imageUrl: refImages[0],
-                referenceImages: refImages,
+                imageUrl: attemptRefs[0],
+                referenceImages: attemptRefs,
                 productName: prodLabelForHero,
                 visualDescription: descLabelForHero,
                 specsSummary: specsLabelForHero,
                 imagePrompt: baseHeroPrompt,
                 ...(t > 1 ? { kitRetry: true } : {})
-              }, 48000, sig);
+              }, 55000, sig);
+              if (qi && qi.directPassthrough && qi.imageUrl) {
+                isolatedUrl = qi.imageUrl;
+                usedDirectHeroFallback = true;
+                break;
+              }
               const ri = await pollFalJob(qi, (st) => setAngleSlotState(0, `Hero Frontal: ${st}`, false), sig);
               if (ri && ri.imageUrl) isolatedUrl = ri.imageUrl;
             } catch (err) {
               if (err && (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403)) throw err;
             }
           }
-          if (!isolatedUrl) throw new Error("Não foi possível gerar a Imagem Hero Frontal única. Tente novamente.");
-
-          // 4) Auditoria obrigatória de unidade única: se a IA gerou 2+ unidades/cores lado a lado, regenera 1x (0 créditos)
-          try {
-            const cr = await callApi({ task: "count_products", image: isolatedUrl }, 22000, sig);
-            if (cr && cr.ok && Number(cr.product_count) > 1) {
-              setCapMsg("Corrigindo imagem para manter apenas 1 única unidade centralizada...", "#fde047");
-              setAngleSlotState(0, "Isolando 1 unidade...", false);
-              const strictRetryPrompt =
-                "CRITICAL SINGLE-UNIT CORRECTION: The previous render showed multiple units or color variants side by side. " +
-                "Render STRICTLY ONE (1) SINGLE ISOLATED UNIT ONLY in the primary color, centered alone on a pure #FFFFFF solid white background. " +
-                "COMPLETELY ERASE all duplicate units, second colors, boxes, hands, and text. " + baseHeroPrompt;
-              const q2 = await callApi({
-                task: "generate_angle",
-                heroPng: true,
-                kitRetry: true,
-                aspectRatio: "9:16",
-                aspect_ratio: "9:16",
-                imageUrl: refImages[0],
-                referenceImages: refImages,
-                productName: prodLabelForHero,
-                visualDescription: descLabelForHero,
-                specsSummary: specsLabelForHero,
-                imagePrompt: strictRetryPrompt
-              }, 48000, sig);
-              const r2 = await pollFalJob(q2, (st) => setAngleSlotState(0, `Hero 1x: ${st}`, false), sig);
-              if (r2 && r2.imageUrl) isolatedUrl = r2.imageUrl;
-            }
-          } catch (e) {
-            if (e && e.message === "ABORTED_RUN") throw e;
+          // FALLBACK AUTOMÁTICO OBRIGATÓRIO: se a síntese Hero falhar por qualquer instabilidade externa, usa a foto/PNG carregada pelo usuário sem travar!
+          if (!isolatedUrl) {
+            isolatedUrl = primaryCompact || sourceCandidate;
+            usedDirectHeroFallback = true;
+            setCapMsg("⚡ Síntese Hero indisponível no momento — seguindo automaticamente com sua foto/PNG carregada!", "#fde047");
+            setAngleSlotState(0, "Usando foto/PNG original...", false);
           }
 
-          // 5) Remoção de fundo obrigatória → PNG transparente 720x1280 centralizado
-          setCapMsg("✂️ Recortando fundo e centralizando PNG Hero 720x1280...", "#fde047");
-          setAngleSlotState(0, "Recortando PNG...", false);
-          let angle1Url = await removeBgFromUrl(isolatedUrl, (st) => { setAngleSlotState(0, `PNG: ${st}`, false); }, sig);
+          // 4) Auditoria obrigatória de unidade única (somente quando gerada pela IA; se fallback direto, preserva a foto/PNG original sem bloquear)
+          if (!usedDirectHeroFallback) {
+            try {
+              const cr = await callApi({ task: "count_products", image: isolatedUrl }, 22000, sig);
+              if (cr && cr.ok && Number(cr.product_count) > 1) {
+                setCapMsg("Corrigindo imagem para manter apenas 1 única unidade centralizada...", "#fde047");
+                setAngleSlotState(0, "Isolando 1 unidade...", false);
+                const strictRetryPrompt =
+                  "CRITICAL SINGLE-UNIT CORRECTION: The previous render showed multiple units or color variants side by side. " +
+                  "Render STRICTLY ONE (1) SINGLE ISOLATED UNIT ONLY in the primary color, centered alone on a pure #FFFFFF solid white background. " +
+                  "COMPLETELY ERASE all duplicate units, second colors, boxes, hands, and text. " + baseHeroPrompt;
+                const q2 = await callApi({
+                  task: "generate_angle",
+                  heroPng: true,
+                  kitRetry: true,
+                  aspectRatio: "9:16",
+                  aspect_ratio: "9:16",
+                  imageUrl: primaryCompact,
+                  referenceImages: [primaryCompact],
+                  productName: prodLabelForHero,
+                  visualDescription: descLabelForHero,
+                  specsSummary: specsLabelForHero,
+                  imagePrompt: strictRetryPrompt
+                }, 55000, sig);
+                const r2 = await pollFalJob(q2, (st) => setAngleSlotState(0, `Hero 1x: ${st}`, false), sig);
+                if (r2 && r2.imageUrl) isolatedUrl = r2.imageUrl;
+              }
+            } catch (e) {
+              if (e && e.message === "ABORTED_RUN") throw e;
+            }
+          }
+
+          // 5) Remoção de fundo (birefnet intacto!) → PNG transparente 720x1280 centralizado (se já for PNG limpo do usuário em fallback, reaproveita sem erro)
+          setCapMsg("✂️ Preparando PNG Hero 720x1280 pronto para o vídeo...", "#fde047");
+          setAngleSlotState(0, "Preparando PNG...", false);
+          let angle1Url = "";
+          const isAlreadyUserPngFallback = usedDirectHeroFallback && String(isolatedUrl || "").startsWith("data:image/png");
+          if (!isAlreadyUserPngFallback) {
+            try {
+              angle1Url = await removeBgFromUrl(isolatedUrl, (st) => { setAngleSlotState(0, `PNG: ${st}`, false); }, sig);
+            } catch (bgErr) {
+              if (bgErr && bgErr.message === "ABORTED_RUN") throw bgErr;
+              angle1Url = "";
+            }
+          }
           const mediaSourceUrl = angle1Url || isolatedUrl;
-          const blob1 = await fetchMediaBlob(mediaSourceUrl);
-          const rawPngDataUrl = await blobToDataUrl(blob1);
+          let rawPngDataUrl = mediaSourceUrl;
+          if (!String(mediaSourceUrl).startsWith("data:")) {
+            const blob1 = await fetchMediaBlob(mediaSourceUrl);
+            rawPngDataUrl = await blobToDataUrl(blob1);
+          }
 
           const { transparent916DataUrl, whiteStudioBase916 } = await normalizeHeroPng720x1280(rawPngDataUrl, mediaSourceUrl);
           const b64_1 = transparent916DataUrl.split(",")[1] || "";
@@ -9358,12 +9404,49 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           try { if (typeof window.__NEXORA_APPLY_NICHE__ === "function") window.__NEXORA_APPLY_NICHE__(); } catch {}
           try { if (typeof window.__NEXORA_VAULT_AUTOSAVE__ === "function") window.__NEXORA_VAULT_AUTOSAVE__("Hero PNG 720x1280"); } catch {}
 
-          setCapMsg("✅ Ângulo 1 (Hero Frontal) + Ângulo 2 (Lateral / Detalhe 3D) exibidos lado a lado e prontos para o vídeo!", "#6ee7b7");
-          if (typeof showToast === "function") showToast("2 Ângulos Isolados (Hero Frontal + Lateral 3D) prontos no preview!", "ok");
+          const hasSideReady = Array.isArray(window.nexora3Angles) && window.nexora3Angles.length > 1;
+          setCapMsg(
+            usedDirectHeroFallback
+              ? "✅ Foto/PNG original preparada como Hero Frontal (pronta para gerar o vídeo!)"
+              : (hasSideReady
+                ? "✅ Ângulo 1 (Hero Frontal) + Ângulo 2 (Lateral / Detalhe 3D) exibidos lado a lado e prontos para o vídeo!"
+                : "✅ Hero Frontal PNG pronta para gerar o vídeo!"),
+            "#6ee7b7"
+          );
+          if (typeof showToast === "function") {
+            showToast(usedDirectHeroFallback ? "Foto/PNG original pronta para gerar o vídeo!" : "Hero PNG pronto no preview!", "ok");
+          }
           return heroEntry;
         } catch (err) {
+          if (err && (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403)) {
+            setCapMsg(`Erro ao gerar Hero PNG: ${err.message}`, "#fca5a5");
+            stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Cancelado." : err.message}</div>`;
+            return null;
+          }
+          // Fallback final absoluto: garante que a foto/PNG carregada pelo usuário nunca fique bloqueada
+          if (sourceCandidate) {
+            const safeEntry = {
+              key: "frontal",
+              angle: "frontal",
+              label: "1. Frontal Hero (Original)",
+              url: sourceCandidate,
+              dataUrl: sourceCandidate,
+              studioUrl: sourceCandidate,
+              savedAt: Date.now(),
+              kitV: window.NX_KIT_V
+            };
+            window.nexora3Angles = [safeEntry];
+            window.nexora6Angles = [safeEntry];
+            window.__nxHeroPngDataUrl = sourceCandidate;
+            setAngleSlotState(0, `<img src="${sourceCandidate}" alt="1. Frontal Hero (Original)" />`, true);
+            if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
+              window.NX_UPDATE_DUAL_ANGLE_PREVIEW(sourceCandidate, "", false);
+            }
+            setCapMsg("✅ Foto/PNG original mantida como referência principal — pode gerar o vídeo normalmente!", "#6ee7b7");
+            return safeEntry;
+          }
           setCapMsg(`Erro ao gerar Hero PNG: ${err.message}`, "#fca5a5");
-          stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Cancelado." : err.message}</div>`;
+          stage.innerHTML = `<div class="err-msg">${err.message}</div>`;
           return null;
         } finally {
           window.__nxKitRun = null;

@@ -4030,11 +4030,11 @@ export async function onRequestPost(context) {
         const chainAll = isSceneKeyframe
           ? (resolvedImageList.length > 1 ? [ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT] : [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT])
           : isHeroPng
-            ? (resolvedImageList.length > 1 ? [ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_SEEDREAM_EDIT, SCENE_MODEL_NB_EDIT_LEGACY] : [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, ANGLE_MODEL_NB_PRO_EDIT, SCENE_MODEL_NB_EDIT_LEGACY])
+            ? (resolvedImageList.length > 1 ? [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_FLUX2_EDIT, SCENE_MODEL_NB_EDIT_LEGACY] : [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, SCENE_MODEL_NB_EDIT_LEGACY])
             : action === "generate_angle"
               ? [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, ANGLE_MODEL_NB_PRO_EDIT, SCENE_MODEL_NB_EDIT_LEGACY]
               : SCENE_EDIT_CHAIN;
-        const editImgs = isSceneKeyframe ? resolvedImageList.slice(0, 2) : isHeroPng ? resolvedImageList.slice(0, 4) : (action === "generate_angle" ? resolvedImageList.slice(0, 1) : resolvedImageList);
+        const editImgs = isSceneKeyframe ? resolvedImageList.slice(0, 2) : isHeroPng ? resolvedImageList.slice(0, 2) : (action === "generate_angle" ? resolvedImageList.slice(0, 1) : resolvedImageList);
         const startIdx = chainAll.indexOf(usedEndpoint);
         const chain = startIdx >= 0 ? chainAll.slice(startIdx) : chainAll;
         const tried = [];
@@ -4071,10 +4071,15 @@ export async function onRequestPost(context) {
           }
         }
         sceneMeta.engineChain = tried;
-    if (isSceneKeyframe && (!upstream || !upstream.ok)) {
-      const directImg = (Array.isArray(editImgs) && editImgs[editImgs.length - 1]) || resolvedImageUrl || "";
+    if ((isSceneKeyframe || isHeroPng) && (!upstream || !upstream.ok)) {
+      const directImg = isHeroPng
+        ? ((Array.isArray(editImgs) && editImgs[0]) || resolvedImageUrl || "")
+        : ((Array.isArray(editImgs) && editImgs[editImgs.length - 1]) || resolvedImageUrl || "");
       if (directImg) {
-        return jsonResponse({ ok: true, imageUrl: directImg, directPassthrough: true, sceneMeta });
+        if (isHeroPng && creditCost > 0) {
+          try { await refundUserCredits(env, user.id, creditCost, action, "Fallback automático Hero PNG (foto original mantida)"); } catch {}
+        }
+        return jsonResponse({ ok: true, imageUrl: directImg, directPassthrough: true, heroFallback: isHeroPng, sceneMeta });
       }
     }
 
