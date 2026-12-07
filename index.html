@@ -7345,22 +7345,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const sumAll = durs.reduce((acc, x) => acc + x, 0);
       durs[durs.length - 1] = Number(Math.max(1.45, Math.min(2.00, durs[durs.length - 1] + (durSec - sumAll))).toFixed(3));
 
-      // Janelas de movimento ativo em clipes de 4s (pula arranque inicial 0.00 e final congelado 0.96)
-      const multiClipWindows = [
-        [0.06, 0.52],
-        [0.48, 0.92],
-        [0.18, 0.66],
-        [0.36, 0.84],
-      ];
-      // Se por fallback sobrar apenas 1 clipe (S===1), usa janelas não-lineares (jump-cuts reais) em vez de reprodução contínua
-      const singleFallbackWindows = [
-        [0.04, 0.28],
-        [0.54, 0.80],
-        [0.24, 0.48],
-        [0.70, 0.94],
-        [0.38, 0.62],
-        [0.12, 0.36],
-      ];
+      // Zero repetição visual: cada reuso do mesmo clipe ocupa uma janela DISJUNTA do trecho útil [0.04, 0.96]
+      // (pula arranque inicial e final congelado). P = máximo de usos por clipe nesta duração.
+      const maxPasses = Math.max(1, Math.ceil(targetCuts / S));
+      const winW = 0.92 / maxPasses;
+      const multiClipWindows = Array.from({ length: maxPasses }, (_, p) => [Number((0.04 + p * winW).toFixed(3)), Number((0.04 + (p + 1) * winW).toFixed(3))]);
+      const singleFallbackWindows = multiClipWindows;
       const cutCycle = ["whip_zoom", "punch_zoom", "orbit_180", "macro_100mm", "whip_zoom", "punch_zoom", "kinetic_showcase", "macro_100mm"];
       const clipPassCount = new Array(S).fill(0);
       const seq = [];
