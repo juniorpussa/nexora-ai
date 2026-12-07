@@ -2582,6 +2582,16 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
           accT = Number((accT + segD).toFixed(3));
         }
         snapped.push(Number(Math.max(1.20, Math.min(1.80, totalSec - accT)).toFixed(3)));
+        // ANTI-FIM-CONGELADO: o teto de 1,8s por corte pode deixar a soma < áudio (ex.: 4 clipes em 10s => 7,2s) e o render segurava o último frame.
+        // Reescala proporcionalmente para que os cortes cubram 100% do áudio, com movimento contínuo até o último décimo de segundo.
+        const snapSum = snapped.reduce((a, b) => a + b, 0);
+        if (Math.abs(totalSec - snapSum) > 0.02) {
+          const k = totalSec / snapSum;
+          const scaled = snapped.map((d) => Number((d * k).toFixed(3)));
+          const dfx = Number((totalSec - scaled.reduce((a, b) => a + b, 0)).toFixed(3));
+          scaled[scaled.length - 1] = Number((scaled[scaled.length - 1] + dfx).toFixed(3));
+          return scaled;
+        }
         return snapped;
       }
       return durs;
@@ -2989,14 +2999,11 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         (m) => `Perfeito para usar todo dia ou presentear: ${m.pron} ${m.isPlural ? "entregam" : "entrega"} presença sem esforço.`
       ],
       ctasDynamic: [
-        (m) => `Praticidade e acabamento profissional na palma da sua mão em segundos.`,
-        (m) => `Qualidade que você vê e sente desde o primeiro uso.`,
-        (m) => `Acabamento firme e praticidade de verdade, todo dia.`,
-        (m) => `Um upgrade real para a sua rotina, pronto para usar na hora.`,
-        (m) => `Presença, firmeza e acabamento do jeito que você queria.`,
-        (m) => `Tudo que você precisa, com o cuidado que faz diferença.`,
-        (m) => `Detalhe por detalhe, feito para facilitar o seu dia.`,
-        (m) => `Resultado profissional sem complicação, bem na sua mão.`
+        (m) => `Toque no link abaixo e garanta o seu hoje!`,
+        (m) => `Garanta o seu agora e transforme sua rotina!`,
+        (m) => `Toque no link aqui embaixo e leve o seu para casa!`,
+        (m) => `Clique no link abaixo e transforme sua rotina agora!`,
+        (m) => `Garanta o seu hoje e sinta a diferença no dia a dia!`
       ]
     };
 
@@ -3213,10 +3220,11 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       const poss = (meta && meta.poss) ? meta.poss : "o seu";
       const pools = {
         tiktok: [
-          `Praticidade e acabamento profissional na palma da sua mão em segundos.`,
-          `Qualidade que você vê e sente desde o primeiro uso.`,
-          `Um upgrade real para a sua rotina, pronto para usar na hora.`,
-          `Resultado profissional sem complicação, bem na sua mão.`
+          `Toque no link abaixo e garanta o seu hoje!`,
+          `Garanta o seu agora e transforme sua rotina!`,
+          `Toque no link aqui embaixo e leve o seu para casa!`,
+          `Clique no link abaixo e transforme sua rotina agora!`,
+          `Garanta o seu hoje e sinta a diferença no dia a dia!`
         ],
         whatsapp: [
           `Chama no WhatsApp agora e peça ${poss}!`,
@@ -9328,30 +9336,59 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           // Sintetiza automaticamente o Ângulo 2 (Lateral/Perfil 45°/Macro isolado, 1 unidade sem fundo) para fidelidade 3D real no vídeo
           try {
             setCapMsg("✨ Hero PNG pronto! Gerando 2º ângulo geométrico (Lateral/Detalhe 3D) lado a lado...", "#fde047");
-            const sidePrompt =
-              "STUDIO 45-DEGREE LATERAL PROFILE / STRUCTURAL DETAIL SYNTHESIS — STRICTLY ONE (1) SINGLE ISOLATED PRODUCT UNIT ONLY. " +
+            const sideBase =
+              "STUDIO 3/4 SIDE-PROFILE STRUCTURAL DETAIL SYNTHESIS — STRICTLY ONE (1) SINGLE ISOLATED PRODUCT UNIT ONLY. " +
               "Keep 100% identical geometry, single primary color, buttons, textures, and materials of " +
               prodLabelForHero + (descLabelForHero ? " (" + descLabelForHero + ")" : "") +
-              " from the Frontal Hero reference, rotated smoothly to a clean 45-degree side-profile structural perspective showing side depth and craftsmanship, centered alone on pure solid white #FFFFFF seamless background. Clean blank hub free of any embossed text, micro-lettering, numbers, logos, or watermarks. Vertical 9:16.";
-            const qSide = await callApi({
-              task: "generate_angle",
-              sideAnglePng: true,
-              aspectRatio: "9:16",
-              aspect_ratio: "9:16",
-              imageUrl: whiteStudioBase916 || isolatedUrl,
-              referenceImages: [whiteStudioBase916 || isolatedUrl, refImages[0]].filter(Boolean).slice(0, 2),
-              productName: prodLabelForHero,
-              visualDescription: descLabelForHero,
-              specsSummary: specsLabelForHero,
-              imagePrompt: sidePrompt
-            }, 48000, sig);
-            const rSide = await pollFalJob(qSide, () => {}, sig);
-            if (rSide && rSide.imageUrl) {
+              " from the Frontal Hero reference, but show a distinct 3/4 side profile angle showing depth and functional detail, clearly different camera perspective from the front view (camera orbited about 45 degrees to the side, visible side thickness and lateral structure), centered alone on pure solid white #FFFFFF seamless background. Clean blank surfaces free of any embossed text, micro-lettering, numbers, logos, or watermarks. Vertical 9:16.";
+            const sideRetryExtra =
+              " RETRY: the previous result looked like the front view. Rotate the product clearly 60 degrees to the side and tilt the camera slightly above (high 3/4 view); the front face must NOT face the camera.";
+            // Similaridade silhueta/luma (miniatura 36x64): evita Ângulo 2 idêntico ao Hero
+            const nxAnglesTooSimilar = async (urlA, urlB) => {
+              const load = (u) => new Promise((res, rej) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = rej; im.src = u; });
+              try {
+                const [ia, ib] = await Promise.all([load(urlA), load(urlB)]);
+                const W = 36, H = 64;
+                const px = (im) => { const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.drawImage(im, 0, 0, W, H); return x.getImageData(0, 0, W, H).data; };
+                const A = px(ia), B = px(ib);
+                let diff = 0, n = 0;
+                for (let i = 0; i < A.length; i += 4) {
+                  const la = (A[i] + A[i + 1] + A[i + 2]) / 3, lb = (B[i] + B[i + 1] + B[i + 2]) / 3;
+                  diff += Math.abs(la - lb); n++;
+                }
+                return (diff / n) < 6;
+              } catch { return false; }
+            };
+            const genSide = async (promptTxt) => {
+              const qSide = await callApi({
+                task: "generate_angle",
+                sideAnglePng: true,
+                aspectRatio: "9:16",
+                aspect_ratio: "9:16",
+                imageUrl: whiteStudioBase916 || isolatedUrl,
+                referenceImages: [whiteStudioBase916 || isolatedUrl].filter(Boolean).slice(0, 1),
+                productName: prodLabelForHero,
+                visualDescription: descLabelForHero,
+                specsSummary: specsLabelForHero,
+                imagePrompt: promptTxt
+              }, 48000, sig);
+              const rSide = await pollFalJob(qSide, () => {}, sig);
+              if (!rSide || !rSide.imageUrl) return null;
               const sideCutUrl = await removeBgFromUrl(rSide.imageUrl, () => {}, sig);
               const sideSrcUrl = sideCutUrl || rSide.imageUrl;
               const blob2 = await fetchMediaBlob(sideSrcUrl);
               const rawSideDataUrl = await blobToDataUrl(blob2);
-              const { transparent916DataUrl: sidePng916, whiteStudioBase916: sideWhite916 } = await normalizeHeroPng720x1280(rawSideDataUrl, sideSrcUrl);
+              const norm = await normalizeHeroPng720x1280(rawSideDataUrl, sideSrcUrl);
+              return { rSide, sideCutUrl, sidePng916: norm.transparent916DataUrl, sideWhite916: norm.whiteStudioBase916 };
+            };
+            let sideRes = await genSide(sideBase);
+            if (sideRes && await nxAnglesTooSimilar(transparent916DataUrl, sideRes.sidePng916)) {
+              setCapMsg("🔁 2º ângulo muito parecido com o frontal — refazendo com perfil 3/4 mais aberto...", "#fde047");
+              const retry = await genSide(sideBase + sideRetryExtra);
+              if (retry) sideRes = retry;
+            }
+            if (sideRes) {
+              const { rSide, sideCutUrl, sidePng916, sideWhite916 } = sideRes;
               const sideEntry = {
                 key: "right_45",
                 angle: "right_45",
@@ -9371,7 +9408,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, sidePng916, false);
               }
             } else if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
-              window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, transparent916DataUrl, false);
+              setCapMsg("⚠️ 2º ângulo indisponível — tente gerar novamente (não duplicamos o frontal).", "#fca5a5");
+              window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, "", false);
             }
           } catch (sideErr) {
             if (sideErr && sideErr.message === "ABORTED_RUN") throw sideErr;
@@ -10326,17 +10364,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const pillGrad = c2d.createLinearGradient(-cardW / 2, -cardH / 2, cardW / 2, cardH / 2);
           pillGrad.addColorStop(0, "#16a34a");
           pillGrad.addColorStop(1, "#0ea5e9");
-          c2d.shadowColor = "rgba(34,197,94,0.55)";
-          c2d.shadowBlur = 26;
-          drawCtaRoundRect(c2d, -cardW / 2, -cardH / 2, cardW, cardH, 24);
+                    drawCtaRoundRect(c2d, -cardW / 2, -cardH / 2, cardW, cardH, 24);
           c2d.fillStyle = pillGrad;
           c2d.fill();
-          c2d.lineWidth = 3;
-          c2d.strokeStyle = "rgba(255,255,255,0.92)";
-          c2d.stroke();
-
-          c2d.shadowBlur = 0;
-          c2d.fillStyle = "#ffffff";
+          
+                    c2d.fillStyle = "#ffffff";
           c2d.textAlign = "center";
           c2d.textBaseline = "middle";
           const mainLabel = contactText || "GARANTA O SEU AGORA";
@@ -10355,17 +10387,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const grad = c2d.createLinearGradient(-boxW / 2, 0, boxW / 2, 0);
           grad.addColorStop(0, "#6366f1");
           grad.addColorStop(1, "#ec4899");
-          c2d.shadowColor = "rgba(236,72,153,0.60)";
-          c2d.shadowBlur = 22;
-          drawCtaRoundRect(c2d, -boxW / 2, -boxH / 2, boxW, boxH, boxH / 2);
+                    drawCtaRoundRect(c2d, -boxW / 2, -boxH / 2, boxW, boxH, boxH / 2);
           c2d.fillStyle = grad;
           c2d.fill();
-          c2d.lineWidth = 3;
-          c2d.strokeStyle = "rgba(255,255,255,0.94)";
-          c2d.stroke();
-
-          c2d.shadowBlur = 0;
-          c2d.fillStyle = "#ffffff";
+          
+                    c2d.fillStyle = "#ffffff";
           c2d.font = `900 ${Math.round(cw * 0.043)}px "Montserrat", "Plus Jakarta Sans", Arial, sans-serif`;
           c2d.textAlign = "center";
           c2d.textBaseline = "middle";
@@ -10379,17 +10405,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const grad = c2d.createLinearGradient(-boxW / 2, 0, boxW / 2, 0);
           grad.addColorStop(0, "#15803d");
           grad.addColorStop(1, "#22c55e");
-          c2d.shadowColor = "rgba(34,197,94,0.65)";
-          c2d.shadowBlur = 22;
-          drawCtaRoundRect(c2d, -boxW / 2, -boxH / 2, boxW, boxH, boxH / 2);
+                    drawCtaRoundRect(c2d, -boxW / 2, -boxH / 2, boxW, boxH, boxH / 2);
           c2d.fillStyle = grad;
           c2d.fill();
-          c2d.lineWidth = 3;
-          c2d.strokeStyle = "rgba(255,255,255,0.95)";
-          c2d.stroke();
-
-          c2d.shadowBlur = 0;
-          c2d.fillStyle = "#ffffff";
+          
+                    c2d.fillStyle = "#ffffff";
           c2d.font = `900 ${Math.round(cw * 0.040)}px "Montserrat", "Plus Jakarta Sans", Arial, sans-serif`;
           c2d.textAlign = "center";
           c2d.textBaseline = "middle";
@@ -14733,27 +14753,48 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           : { min: 580, target: 605, max: 630 };
     const isTikTok = !plat || String(plat).toLowerCase().includes("tiktok");
     const poss = (meta && meta.poss) ? meta.poss : "o seu";
-    // Fecho comercial natural (benefício/desejo), sem "sacolinha"/"carrinho"/chamada artificial. A ÚLTIMA frase é o fecho.
+    // CTA FORTE e direta no fim (sem sacolinha/carrinho laranja, sem escassez/preço). A ÚLTIMA frase é a CTA e não repete expressões da abertura.
     const nxClosings = [
-      "Praticidade e acabamento profissional na palma da sua mão em segundos.",
-      "Qualidade que você vê e sente desde o primeiro uso.",
-      "Acabamento firme e praticidade de verdade, todo dia.",
-      "Um upgrade real para a sua rotina, pronto para usar na hora.",
-      "Presença, firmeza e acabamento do jeito que você queria.",
-      "Tudo que você precisa, com o cuidado que faz diferença.",
-      "Detalhe por detalhe, feito para facilitar o seu dia.",
-      "Resultado profissional sem complicação, bem na sua mão.",
+      "Toque no link abaixo e garanta o seu hoje!",
+      "Garanta o seu agora e transforme sua rotina!",
+      "Toque no link aqui embaixo e leve o seu para casa!",
+      "Garanta o seu hoje e sinta a diferença no dia a dia!",
+      "Clique no link abaixo e transforme sua rotina agora!",
+      "Toque no link abaixo e comece a usar o seu hoje!",
     ];
-    const defaultCta = nxClosings[(String(rawText || "").length + d) % nxClosings.length];
+    const nxBigrams = (x) => {
+      const w = String(x || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((y) => y.length > 1);
+      const st = new Set();
+      for (let i = 0; i < w.length - 1; i++) st.add(w[i] + " " + w[i + 1]);
+      return st;
+    };
+    const nxStopBg = /^(de |da |do |em |o |a |e |no |na |para |com |um |uma |seu |sua )|( de| da| do| em| o| a| e| no| na| para| com)$/;
+    const nxShares = (c, rest) => { const rb = nxBigrams(rest); for (const g of nxBigrams(c)) if (rb.has(g) && !nxStopBg.test(g)) return true; return false; };
+    const nxGoodCta = /(\btoque\b|\bclique\b|\bclica\b|\btoca\b|\bgaranta\b|\bgarante\b|\bleve\b|\bpegue\b)/i;
+    const nxBadCta = /(sacolinha|carrinho\s+laranja|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$)/i;
+    const ctaStart = (String(rawText || "").length + d) % nxClosings.length;
     let t = shieldTikTokCta(rawText);
-    const nxBadClose = /(sacolinha|carrinho|\blink\b|saiba\s+mais|confere|confira|\bclica|\bclique|\btoque|\btoca\b|\baperta|\bcompre|\bcomprar|\bgaranta|\bgarante)/i;
     if (isTikTok) {
       const lastM = t.match(/([^.!?]+[.!?])\s*$/);
-      const lastBad = !lastM || nxBadClose.test(lastM[1]);
-      if (lastM && lastBad) t = t.slice(0, lastM.index).trim();
-      if (lastBad) {
+      const lastSent = lastM ? lastM[1] : "";
+      const restT = lastM ? t.slice(0, lastM.index) : t;
+      const lastGood = lastM && nxGoodCta.test(lastSent) && !nxBadCta.test(lastSent) && !nxShares(lastSent, restT);
+      if (!lastGood) {
+        if (lastM) t = t.slice(0, lastM.index).trim();
         if (t && !/[.!?]$/.test(t)) t += ".";
-        t = `${t} ${defaultCta}`.trim();
+        let pick = nxClosings[ctaStart];
+        for (let k = 0; k < nxClosings.length; k++) {
+          const cand = nxClosings[(ctaStart + k) % nxClosings.length];
+          if (!nxShares(cand, t)) { pick = cand; break; }
+        }
+        t = `${t} ${pick}`.trim();
+      }
+      const firstS = (t.match(/^[^.!?]+[.!?]/) || [""])[0].toLowerCase();
+      for (const ph of ["em segundos", "na palma da sua mão", "de verdade", "todo dia"]) {
+        const idx = t.toLowerCase().lastIndexOf(ph);
+        if (firstS.includes(ph) && idx > firstS.length) {
+          t = (t.slice(0, idx) + t.slice(idx + ph.length)).replace(/\s{2,}/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim();
+        }
       }
     }
 
@@ -14835,7 +14876,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const plat = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
     const ctasRaw = typeof getUrgencyPlatformCtaVariants === "function"
       ? getUrgencyPlatformCtaVariants(plat, meta)
-      : [`Praticidade e acabamento profissional na palma da sua mão em segundos.`];
+      : [`Toque no link abaixo e garanta o seu hoje!`];
     const ctas = ctasRaw.map(shieldTikTokCta);
     const d = Number(sec) || 10;
     const target = d <= 12 ? 205 : d <= 17 ? 305 : d <= 24 ? 410 : 605;
@@ -16855,7 +16896,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
       ? 'Chama no WhatsApp agora e garanta o seu!'
       : platform === 'instagram' || platform === 'facebook'
         ? 'Toque em Saiba Mais aqui embaixo e garanta o seu!'
-        : 'Praticidade e acabamento profissional na palma da sua mão em segundos.';
+        : 'Toque no link abaixo e garanta o seu hoje!';
 
     if (dur <= 10) {
       return 'Olha o nível real desse ' + clean + '! Acabamento impecável, prático no dia a dia e resultado profissional em segundos. ' + cta;

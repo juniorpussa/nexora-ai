@@ -5,7 +5,7 @@
 // ============================================================================
 
 export const NEGATIVE_PROMPT_PADRAO =
-  "text, numbers, letters, graphic overlays, geometric rings, white arcs, circles drawn on screen, 9:16 watermark, turntable spinning, robotic rotation, floating product, ghost physics, tipping over, falling product, sliding on its own, unprovoked shaking, product balanced on a narrow tip, standing upright on thin handle tips, acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, holes in the surface, slots or cavities cut into the table or countertop, sockets, cutouts, recessed holder, product inserted or fitted into the surface, product clipped or mounted into anything, invented base, invented mount, invented socket, invented fitting, invented parts, invented parts, extra buttons, fake dials, fake scales, conflicting dual angles, mirror effect, kaleidoscope, mirrored edges, split-screen, multi-panel collage, picture-in-picture, blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, product swap, generic substitute, shape distortion, embossed text, micro-lettering, engraved gibberish, spoken voiceover, narration, text overlays, subtitles, captions, visible prices, discounts, call-to-action text on screen, clica na sacolinha, watermarks, brand logos, competitor brands, extra fingers";
+  "text, numbers, letters, graphic overlays, geometric rings, white arcs, circles drawn on screen, 9:16 watermark, turntable spinning, robotic rotation, floating product, ghost physics, tipping over, falling product, sliding on its own, unprovoked shaking, product balanced on a narrow tip, standing upright on thin handle tips, acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, holes in the surface, slots or cavities cut into the table or countertop, sockets, cutouts, recessed holder, product inserted or fitted into the surface, product clipped or mounted into anything, invented base, invented mount, invented socket, invented fitting, invented parts, invented parts, extra buttons, fake dials, fake scales, conflicting dual angles, mirror effect, kaleidoscope, mirrored edges, split-screen, multi-panel collage, picture-in-picture, blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, product swap, generic substitute, shape distortion, embossed text, micro-lettering, engraved gibberish, spoken voiceover, narration, text overlays, subtitles, captions, visible prices, discounts, call-to-action text on screen, clica na sacolinha, watermarks, brand logos, competitor brands, extra fingers, bending, stretching, shape warping, sparkles, star particles, light rays, lens flare";
 
 // Cenários reais por nicho. `apoio` = superfícies autênticas; `mao` = mão natural; `detalhes` = close-ups estruturais seguros.
 export const CENARIOS_NICHO = {
@@ -162,7 +162,7 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 export function montarPrompt6Blocos({ publico, identidade, cenario, apoio, detalhes, tomada = "" }) {
   return [
     `Single full-frame vertical portrait cinema commercial for TikTok Shop aimed at ${publico || "modern everyday shoppers"},`,
-    "fast-paced commercial editing with clean crisp straight cuts every 1.5 seconds, controlled punch zooms and whip zooms onto key product features, crisp visual effects and punchy sound effects over an upbeat energetic commercial soundtrack, razor-sharp focus, NO excessive motion blur,",
+    "fast-paced commercial editing with clean crisp straight cuts every 1.5 seconds, controlled punch zooms and whip zooms onto key product features, clean frame with NO particles, NO sparkles, NO light rays, NO glowing rings over an upbeat energetic commercial soundtrack, razor-sharp focus, NO excessive motion blur,",
     `LAW ZERO FIDELITY: Keep strict 100% visual fidelity to the exact same ${identidade} shown in the reference PNG in every single shot; ZERO invented parts, buttons, gears, blades, wires, scales, labels, or accessories; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion; clean blank hub free of any embossed text or micro-lettering,`,
     `ZERO GHOST PHYSICS: the product NEVER tips over, falls, slides on its own, shakes without cause, or floats — alternating commercial shots of the product resting firmly flat on ${apoio} in ${cenario} with grounded contact shadow AND natural human hand ergonomic demonstration with five realistic fingers and undistorted product geometry,`,
     `showcasing only real visible structural details (${detalhes}), authentic textures and craftsmanship through crisp neutral studio lighting with zero blue or colored neon border glow,${tomada ? ` ${tomada},` : ""}`,
@@ -285,10 +285,9 @@ export const GANCHOS_PTBR = [
   "provocação leve sobre o que todo mundo usa", "mini história de duas frases", "contraste entre trabalhoso e prático",
 ];
 export const CTAS_PTBR = [
-  "praticidade e acabamento profissional na palma da sua mão em segundos", "qualidade que você vê e sente desde o primeiro uso",
-  "acabamento firme e praticidade de verdade, todo dia", "um upgrade real para a sua rotina, pronto para usar na hora",
-  "presença, firmeza e acabamento do jeito que você queria", "tudo que você precisa, com o cuidado que faz diferença",
-  "detalhe por detalhe, feito para facilitar o seu dia", "resultado profissional sem complicação, bem na sua mão",
+  "toque no link abaixo e garanta o seu hoje", "garanta o seu agora e transforme sua rotina",
+  "toque no link aqui embaixo e leve o seu para casa", "garanta o seu hoje e sinta a diferença no dia a dia",
+  "clique no link abaixo e transforme sua rotina agora", "toque no link abaixo e comece a usar o seu hoje",
 ];
 
 // PRNG determinístico por semente (mesma semente = mesmo cenário/luz travados nas tomadas do mesmo vídeo)
@@ -700,7 +699,7 @@ export function selecionarMoldeDuplaCamada({
     "Single full-frame vertical portrait commercial video.",
     blocoA,
     `LAW ZERO FIDELITY: Keep strict 100% visual fidelity to the exact same ${anchorLabel} shown in the reference PNG in every single frame; ZERO invented parts, buttons, gears, blades, wires, scales, labels, or accessories; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion.`,
-    `ACTIVE CAMERA CHOREOGRAPHY: ${cameraMove}; clean crisp straight cuts every 1.5 to 2.0 seconds, controlled punch zooms and whip zooms onto key product features, crisp visual effects and punchy sound effects over an upbeat energetic commercial soundtrack, razor-sharp focus, NO excessive motion blur.`,
+    `ACTIVE CAMERA CHOREOGRAPHY: ${cameraMove}; clean crisp straight cuts every 1.5 to 2.0 seconds, controlled punch zooms and whip zooms onto key product features, clean frame with NO particles, NO sparkles, NO light rays, NO glowing rings over an upbeat energetic commercial soundtrack, razor-sharp focus, NO excessive motion blur.`,
     `ZERO GHOST PHYSICS & NATURAL DEMONSTRATION: product NEVER tips over, falls, slides on its own, shakes without cause, or floats; ${gravidadeRegra} in ${cenario}, ${demoInteracao}.`,
     `PRODUCT-SPECIFIC MATERIAL FOCUS: ${detalheProdutoReal}. SURFACE PURITY LOCK: clean blank hub free of any embossed text, micro-lettering, engraved gibberish, numbers, or watermarks.${atr.precisao ? ` ${CLAUSULA_PRECISAO}.` : ""}`,
     "STRICTLY NO subtitles, NO captions, NO spoken voiceover, NO narration, NO text on screen, NO gibberish, NO numbers, NO letters, NO visible prices, NO discounts, NO call-to-action text on screen, NO graphic overlays, NO geometric rings or arcs drawn on screen, NO watermarks, NO brand logos.",

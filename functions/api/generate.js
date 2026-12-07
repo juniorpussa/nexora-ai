@@ -1270,12 +1270,12 @@ function cleanInlineText(text, max = 120) {
 // V101: VEO 3.1 — Diretor Comercial IA + Arquitetura Modular de 6 Blocos (Manual de Blindagem TikTok Shop)
 // ============================================================================
 const VEO_NEGATIVE_PROMPT =
-  "subtitles, captions, spoken voiceover, text on screen, watermarks, brand logos, visible prices, discounts, call-to-action text, shopping cart icon, " +
-  "graphic overlays, circular light halo, glowing ring behind product, neon circle, split-screen, mirror effect, " +
-  "product swap, generic substitute, invented parts, extra tabs, shape morphing, invented stands, bases, mounts or sockets, extra buttons, fake dials, shape distortion, self-moving pieces, invented springs, metal rods, " +
-  "holes, slots, cavities or cutouts in the surface, product inserted or fitted into the surface, acrylic stand, clear plastic stand, transparent pedestal, display stand, holder, riser, easel, " +
-  "ghost physics, floating object, tipping over, tool standing upright on its handle tip, balanced on a single point, " +
-  "blue neon glow, colored outline aura, heavy motion blur, smeared transitions, camera shake, duplicate units, multiple units, extra fingers, static frozen camera";
+  "subtitles, captions, spoken voiceover, text on screen, watermarks, brand logos, visible prices, discounts, call-to-action text, " +
+  "graphic overlays, circular light halo, glowing ring, neon circle, sparkles, star particles, light rays, lens flare, split-screen, " +
+  "product swap, generic substitute, invented parts, extra tabs, shape morphing, bending, stretching, shape warping, invented stands, bases, mounts or sockets, extra buttons, self-moving pieces, invented springs, metal rods, " +
+  "holes, slots, cavities or cutouts in the surface, product inserted into the surface, acrylic or display stand, pedestal, holder, riser, easel, " +
+  "ghost physics, floating object, tipping over, tool standing upright on its handle tip, " +
+  "blue neon glow, colored outline aura, heavy motion blur, smeared transitions, camera shake, duplicate units, extra fingers, static frozen camera";
 
 function hasElongatedHandleOrGrip(text = "") {
   const s = normalizarTexto(String(text || ""));
@@ -1602,7 +1602,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     frontal_hero: `WIDE ESTABLISHING HOOK → ORBIT & PUNCH-IN (0.0-2.0s → 2.0-4.0s): opens on a wide establishing view of the product inside its immersive 3D set, then an immediate energetic studio orbit around the front three-quarter of ${shortSubject}, then accelerates into a crisp decisive punch zoom toward the opposite side contour with dynamic specular light sweep`,
     lateral_detail: `OPPOSITE PROFILE WHIP-GLIDE (0.0-2.0s → 2.0-4.0s): brisk tabletop lateral whip tracking along the side profile of ${shortSubject}, smoothly tilting into a closer three-quarter contour pass highlighting 3D depth and sculpted finish (${realDetails || "contours, bevels, finish"})`,
     macro_closeup: `TIGHT 100MM MACRO RACK-FOCUS PUSH (0.0-2.0s → 2.0-4.0s): razor-sharp macro cinema lens gliding closely across real surface textures, seams, and physical details (${realDetails || "authentic material grain and craftsmanship"}), pushing tighter with crisp optical rack focus`,
-    ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (strictly five natural realistic fingers) ${precisionGuard ? `holds ${shortSubject} firmly by its real grip and slowly presents its construction and ergonomics in the palm, showing how it is used (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} correctly by its real grip and uses it exactly for its real function (${perfilDinamico.usoReal}) in a clean, realistic, practical demonstration`}, while a responsive commercial camera pushes in cleanly; the product stays rigid and undeformed`,
+    ergonomic_demo: `NATURAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): a ${nicheHand} (strictly five natural realistic fingers) ${precisionGuard ? `holds ${shortSubject} firmly by its real grip and slowly presents its construction and ergonomics in the palm, showing how it is used (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} correctly by its real grip and uses it exactly for its real function (${perfilDinamico.usoReal})`}, an anatomically natural hand actively demonstrating the product function, exact rigid product geometry, NO bending, NO stretching, NO shape warping, while a responsive camera pushes in cleanly`,
     elevated_reveal: `ELEVATED OVERHEAD TO THREE-QUARTER SWEEP (0.0-2.0s → 2.0-4.0s): dynamic high-angle overhead camera descending smoothly while orbiting into an elevated three-quarter reveal of ${shortSubject} firmly grounded with crisp contact shadow`,
     low_angle_orbit: `LOW-ANGLE HEROIC DOLLY SWEEP (0.0-2.0s → 2.0-4.0s): dramatic tabletop-level low-angle dolly gliding upward and sideways around ${shortSubject}, pulling cleanly into a commanding flagship commercial silhouette`,
   };
@@ -1618,7 +1618,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const setNeedsScene = !normalizarTexto(restingPosture).includes(normalizarTexto(sceneSet).slice(0, 40));
   const rawSixBlocks = [
     // Block 1: Direção cinematográfica cinética e contínua (zero câmera parada!)
-    `Dynamic high-retention vertical commercial shot for ${audience}: fast-paced editing with rapid dry cuts and crisp visual effects (clean light and particle accents only, never text or graphics), immediate kinetic camera motion from frame 1, decisive punch zooms, controlled whip glides, smooth studio camera orbit revealing multiple angles and 3D depth, razor-sharp optical focus.`,
+    `Dynamic high-retention vertical commercial shot for ${audience}: fast-paced editing with rapid dry straight cuts (clean frame: no particles, no sparkles, no light rays, no glowing rings, no flares, never text or graphics), immediate kinetic camera motion from frame 1, decisive punch zooms, controlled whip glides, smooth studio camera orbit revealing multiple angles and 3D depth, razor-sharp optical focus.`,
     // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
     `PRODUCT LOCK (${angleLock}): strictly ONE (1) single isolated unit in ONE (1) single color/variation ONLY (never multiple units or mixed color variants together) — exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
     // Block 3: Física real, superfície do nicho e iluminação comercial (sem duplicar "directly on")
@@ -2025,7 +2025,7 @@ async function generateNarrationScript(body, falKey) {
           ? "chame para mandar mensagem no WhatsApp aqui embaixo"
           : platform.includes("face")
             ? "chame para tocar em Saiba Mais aqui embaixo"
-            : "encerre com UMA frase final de fecho comercial natural, orgânica e de alta conversão, focada no benefício imediato e no desejo pelo produto específico (ex.: 'Praticidade e acabamento profissional na palma da sua mão em segundos.'), SEM mandar clicar, tocar ou comprar e SEM citar 'sacolinha', 'carrinho' ou 'link' (PROIBIDO 'carrinho laranja' e 'sacolinha laranja')";
+            : "encerre OBRIGATORIAMENTE com UMA última frase de CTA forte e direta, curta e natural (ex.: 'Toque no link abaixo e garanta o seu hoje!' ou 'Garanta o seu agora e transforme sua rotina!'), SEM citar 'sacolinha' nem 'carrinho laranja', SEM falsa escassez (nada de 'últimas unidades', 'antes que acabe'), SEM preço, e NUNCA repetindo na CTA expressões já usadas na abertura ou no corpo (ex.: não repita 'em segundos')";
 
   const systemPrompt =
     "Você é um locutor e copywriter brasileiro especialista em comerciais vibrantes de TV e vídeos campeões de vendas no TikTok Shop. Escreve narrações enérgicas, naturais, dinâmicas em português do Brasil, sem clichês robóticos e na contagem EXATA de caracteres solicitada.";
@@ -2050,26 +2050,52 @@ async function generateNarrationScript(body, falKey) {
 
   const ensureCommercialLengthAndCta = (rawText) => {
     let t = String(rawText || "").replace(/\s{2,}/g, " ").trim();
-    // Fecho comercial natural (benefício/desejo), sem "sacolinha"/"carrinho"/chamada artificial. A ÚLTIMA frase é o fecho.
+    // CTA FORTE e direta no fim (compatível com o PDF anti-banimento: sem sacolinha/carrinho laranja, sem escassez, sem preço). A ÚLTIMA frase é a CTA.
     const closingBank = [
-      "Praticidade e acabamento profissional na palma da sua mão em segundos.",
-      "Qualidade que você vê e sente desde o primeiro uso.",
-      "Acabamento firme e praticidade de verdade, todo dia.",
-      "Um upgrade real para a sua rotina, pronto para usar na hora.",
-      "Presença, firmeza e acabamento do jeito que você queria.",
-      "Tudo que você precisa, com o cuidado que faz diferença.",
-      "Detalhe por detalhe, feito para facilitar o seu dia.",
-      "Resultado profissional sem complicação, bem na sua mão.",
+      "Toque no link abaixo e garanta o seu hoje!",
+      "Garanta o seu agora e transforme sua rotina!",
+      "Toque no link aqui embaixo e leve o seu para casa!",
+      "Garanta o seu hoje e sinta a diferença no dia a dia!",
+      "Clique no link abaixo e transforme sua rotina agora!",
+      "Toque no link abaixo e comece a usar o seu hoje!",
     ];
-    const closingPick = closingBank[(String(curto).length + String(body.variationNonce || "").length + sec) % closingBank.length];
-    const BAD_CLOSE_RX = /(sacolinha|carrinho|\blink\b|saiba\s+mais|confere|confira|\bclica|\bclique|\btoque|\btoca\b|\baperta|\bcompre|\bcomprar|\bgaranta|\bgarante)/i;
+    const GOOD_CTA_RX = /(\btoque\b|\bclique\b|\bclica\b|\btoca\b|\bgaranta\b|\bgarante\b|\bleve\b|\bpegue\b)/i;
+    const BAD_CTA_RX = /(sacolinha|carrinho\s+laranja|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$)/i;
+    const bigramsOf = (s) => {
+      const w = String(s || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x.length > 1);
+      const set = new Set();
+      for (let i = 0; i < w.length - 1; i++) set.add(w[i] + " " + w[i + 1]);
+      return set;
+    };
+    const STOP_BIGRAM = /^(de |da |do |em |o |a |e |no |na |para |com |um |uma |seu |sua )|( de| da| do| em| o| a| e| no| na| para| com)$/;
+    const sharesPhrase = (closing, rest) => {
+      const rb = bigramsOf(rest);
+      for (const bg of bigramsOf(closing)) if (rb.has(bg) && !STOP_BIGRAM.test(bg)) return true;
+      return false;
+    };
+    const closingPick0 = (String(curto).length + String(body.variationNonce || "").length + sec) % closingBank.length;
     if (isTikTokShop) {
       const lastM = t.match(/([^.!?]+[.!?])\s*$/);
-      const lastBad = !lastM || BAD_CLOSE_RX.test(lastM[1]);
-      if (lastM && lastBad) t = t.slice(0, lastM.index).trim();
-      if (lastBad) {
+      const lastSent = lastM ? lastM[1] : "";
+      const restText = lastM ? t.slice(0, lastM.index) : t;
+      const lastGood = lastM && GOOD_CTA_RX.test(lastSent) && !BAD_CTA_RX.test(lastSent) && !sharesPhrase(lastSent, restText);
+      if (!lastGood) {
+        if (lastM) t = t.slice(0, lastM.index).trim();
         if (t && !/[.!?]$/.test(t)) t += ".";
-        t = `${t} ${closingPick}`.trim();
+        let pick = closingBank[closingPick0];
+        for (let k = 0; k < closingBank.length; k++) {
+          const cand = closingBank[(closingPick0 + k) % closingBank.length];
+          if (!sharesPhrase(cand, t)) { pick = cand; break; }
+        }
+        t = `${t} ${pick}`.trim();
+      }
+      // Anti-repetição abertura/fecho: "em segundos" etc. no começo E no fim -> remove do corpo final
+      const firstS = (t.match(/^[^.!?]+[.!?]/) || [""])[0];
+      for (const ph of ["em segundos", "na palma da sua mão", "de verdade", "todo dia"]) {
+        if (firstS.toLowerCase().includes(ph) && t.toLowerCase().lastIndexOf(ph) > firstS.length) {
+          const idx = t.toLowerCase().lastIndexOf(ph);
+          t = (t.slice(0, idx) + t.slice(idx + ph.length)).replace(/\s{2,}/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim();
+        }
       }
     }
     const fillers = [
@@ -3032,7 +3058,7 @@ async function creativeDirector(body, falKey) {
   const sec = Number(body?.durationSec || body?.sec || 10) || 10;
   const targetChars = sec <= 12 ? 205 : sec <= 17 ? 308 : sec <= 24 ? 410 : 615;
   const universe = cleanInlineText(String(body?.universeScene || ""), 300);
-  const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "aponte para o carrinho da Shopee" : "aponte para o carrinho do TikTok Shop (PROIBIDO dizer 'carrinho laranja')";
+  const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "aponte para o carrinho da Shopee" : "termine com UMA CTA forte e direta (ex.: 'Toque no link abaixo e garanta o seu hoje!'; PROIBIDO 'carrinho laranja', 'sacolinha laranja', falsa escassez e repetir na CTA expressões da abertura)";
   const extraImgs = (Array.isArray(body?.images) ? body.images : []).slice(0, 2).map((x) => normalizeSingleImage(x, "image/jpeg")).filter(Boolean);
   const imageUrls = [img, ...extraImgs];
 
@@ -4087,7 +4113,7 @@ export async function onRequestPost(context) {
         const sideName = sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "en").text;
         const sideDesc = sanitizeTrademarks(String(body.visualDescription || body.detalhesProduto || "").trim(), "en").text;
         finalScenePrompt = [
-          "PURE 45-DEGREE LATERAL SIDE-PROFILE / STRUCTURAL DETAIL STUDIO PRODUCT PHOTOGRAPH (distinct secondary 3D angle showing side depth, material thickness, and craftsmanship, NEVER cropped).",
+          "PURE 3/4 SIDE-PROFILE / STRUCTURAL DETAIL STUDIO PRODUCT PHOTOGRAPH: distinct 3/4 side profile angle showing depth and functional detail, clearly different camera perspective from the front view (camera orbited 45 to 60 degrees, the front face must NOT face the camera, side thickness and material craftsmanship visible, NEVER cropped).",
           sideName ? `Product identity: ${sideName}.` : "",
           sideDesc ? `Exact physical details: ${sideDesc}.` : "",
           clientPrompt,
