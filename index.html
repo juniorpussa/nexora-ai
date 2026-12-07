@@ -3218,11 +3218,11 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       const poss = (meta && meta.poss) ? meta.poss : "o seu";
       const pools = {
         tiktok: [
-          `Garanta o seu agora mesmo clicando no link abaixo!`,
+          `Garanta o seu agora mesmo no botão da tela!`,
           `Aproveite enquanto está disponível, toque no botão aqui embaixo!`,
           `Garanta o seu hoje mesmo tocando no botão aqui embaixo!`,
-          `Clique no link abaixo agora e garanta ${poss}!`,
-          `Garanta ${poss} agora clicando no link aqui embaixo!`,
+          `Toque no botão aqui embaixo agora e garanta ${poss}!`,
+          `Garanta ${poss} agora no botão aqui embaixo!`,
           `Aproveite agora e toque no botão aqui embaixo!`
         ],
         whatsapp: [
@@ -3241,7 +3241,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
           `Clique em Saiba Mais aqui embaixo e veja ${poss} de perto!`
         ],
         universal: [
-          `Garanta ${poss} agora mesmo clicando no link abaixo!`,
+          `Garanta ${poss} agora mesmo no botão aqui embaixo!`,
           `Aproveite enquanto está disponível, toque no botão aqui embaixo!`,
           `Clique no botão aqui embaixo e garanta ${poss} agora!`
         ]
@@ -8175,7 +8175,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const samePngAsShot0 = i > 0 && !hasSecondDistinctPng;
               pipeStates[i].status = `compondo cena 9:16 (${act.shotAngleRole || (i % 2 === 1 ? "lateral_detail" : "frontal_hero")}) com apoio real...`;
               renderPipelineUI();
-              const composedScene = (nxDirector && nxDirector.scene ? await nxSceneKeyframe(i, act, kfUrl) : "") || (await nxVeoKeyframe(i, kfUrl, veoDirectorFields, act.shotAngleRole || "", samePngAsShot0));
+              const composedScene = isVeoContinuous ? kfUrl : ((nxDirector && nxDirector.scene ? await nxSceneKeyframe(i, act, kfUrl) : "") || (await nxVeoKeyframe(i, kfUrl, veoDirectorFields, act.shotAngleRole || "", samePngAsShot0)));
               kfUrl = composedScene || kfUrl;
             }
             if (!kfUrl) {
@@ -15169,11 +15169,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // CTA OBRIGATÓRIA e segura nos últimos 2s (8.0s–10.0s) para TikTok Shop:
     // ZERO 'sacolinha', ZERO 'carrinho', ZERO preços, ZERO marcas externas.
     const nxClosings = [
-      "Garanta o seu agora mesmo clicando no link abaixo!",
+      "Garanta o seu agora mesmo no botão da tela!",
       "Aproveite enquanto está disponível, toque no botão aqui embaixo!",
       "Garanta o seu hoje mesmo tocando no botão aqui embaixo!",
-      "Clique no link abaixo agora e garanta o seu!",
-      "Garanta o seu agora clicando no link aqui embaixo!",
+      "toque no botão aqui embaixo agora e garanta o seu!",
+      "Aproveite enquanto está disponível, toque no botão aqui embaixo!",
       "Aproveite agora e toque no botão aqui embaixo!",
     ];
     const nxBigrams = (x) => {
@@ -15184,8 +15184,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     };
     const nxStopBg = /^(de |da |do |em |o |a |e |no |na |para |com |um |uma |seu |sua )|( de| da| do| em| o| a| e| no| na| para| com)$/;
     const nxShares = (c, rest) => { const rb = nxBigrams(rest); for (const g of nxBigrams(c)) if (rb.has(g) && !nxStopBg.test(g)) return true; return false; };
-    const nxGoodCta = /(?:clicando\s+no\s+link\s+(?:abaixo|aqui\s+embaixo)|clique\s+no\s+link\s+(?:abaixo|aqui\s+embaixo)|to(?:que|cando)\s+no\s+bot[ãa]o\s+aqui\s+embaixo)/i;
-    const nxBadCta = /(sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)/i;
+    const nxGoodCta = /(?:no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo)|to(?:que|cando)\s+no\s+bot[ãa]o\s+aqui\s+embaixo)/i;
+    const nxBadCta = /(sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
     const ctaStart = (String(rawText || "").length + d) % nxClosings.length;
     let t = shieldTikTokCta(rawText);
     // PÓS-GERAÇÃO: qualquer sentença que ainda cite sacolinha/carrinho/botão laranja/link na bio é removida (entra CTA segura obrigatória)

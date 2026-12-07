@@ -2419,7 +2419,7 @@ async function generateNarrationScript(body, falKey) {
           ? "encerre OBRIGATORIAMENTE nos últimos 2 segundos chamando para mandar mensagem no WhatsApp aqui embaixo"
           : platform.includes("face")
             ? "encerre OBRIGATORIAMENTE nos últimos 2 segundos chamando para tocar em Saiba Mais aqui embaixo"
-            : "encerre OBRIGATORIAMENTE nos últimos 2 segundos (8.0s–10.0s) com UMA frase final de CTA forte e segura para TikTok Shop (ex.: 'Garanta o seu agora mesmo clicando no link abaixo!' ou 'Aproveite enquanto está disponível, toque no botão aqui embaixo!'), PROIBIDO citar 'sacolinha', 'carrinho', 'botão laranja', preços, marcas externas ou falsa escassez (nada de 'últimas unidades', 'estoque limitado', 'antes que acabe')";
+            : "encerre OBRIGATORIAMENTE nos últimos 2 segundos (8.0s–10.0s) com UMA frase final de CTA forte e segura para TikTok Shop (ex.: 'Garanta o seu agora mesmo no botão da tela!' ou 'Aproveite enquanto está disponível, toque no botão aqui embaixo!'), PROIBIDO citar 'sacolinha', 'carrinho', 'botão laranja', preços, marcas externas ou falsa escassez (nada de 'últimas unidades', 'estoque limitado', 'antes que acabe')";
 
   const systemPrompt =
     "Você é um locutor e copywriter brasileiro especialista em comerciais vibrantes de TV e vídeos campeões de vendas no TikTok Shop. Escreve narrações enérgicas, naturais, dinâmicas em português do Brasil, sem clichês robóticos e na contagem EXATA de caracteres solicitada.";
@@ -2435,7 +2435,7 @@ async function generateNarrationScript(body, falKey) {
     ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
     `Estrutura: gancho forte e vibrante na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova visual e desejo → CTA final que ${ctaPlat}.`,
     `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres (alvo ideal ${targetChars} caracteres), sem ficar curto nem passar do limite.`,
-    "Regras: NUNCA cite marcas registradas nem nomes de marcas/lojas externas; PROIBIDO citar 'sacolinha', 'carrinho', 'botão laranja' ou 'link na bio'; NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE com CTA segura nos últimos 2 segundos (ex.: 'Garanta o seu agora mesmo clicando no link abaixo!' ou 'Aproveite enquanto está disponível, toque no botão aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
+    "Regras: NUNCA cite marcas registradas nem nomes de marcas/lojas externas; PROIBIDO citar 'sacolinha', 'carrinho', 'botão laranja' ou 'link na bio'; NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE com CTA segura nos últimos 2 segundos (ex.: 'Garanta o seu agora mesmo no botão da tela!' ou 'Aproveite enquanto está disponível, toque no botão aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
     anteriores.length ? `Não repita ganchos nem frases destes roteiros anteriores: ${anteriores.map((t) => `«${t}»`).join(" ")}` : "",
     `Variação #${String(body.variationNonce || Date.now()).slice(-12)}. Responda SOMENTE com o texto da narração.`,
   ]
@@ -2447,15 +2447,15 @@ async function generateNarrationScript(body, falKey) {
     // CTA OBRIGATÓRIA e segura nos últimos 2s (8.0s–10.0s) para TikTok Shop:
     // ZERO 'sacolinha', ZERO 'carrinho', ZERO preços, ZERO marcas externas, ZERO falsa escassez.
     const closingBank = [
-      "Garanta o seu agora mesmo clicando no link abaixo!",
+      "Garanta o seu agora mesmo no botão da tela!",
       "Aproveite enquanto está disponível, toque no botão aqui embaixo!",
       "Garanta o seu hoje mesmo tocando no botão aqui embaixo!",
-      "Clique no link abaixo agora e garanta o seu!",
-      "Garanta o seu agora clicando no link aqui embaixo!",
+      "Toque no botão aqui embaixo agora e garanta o seu!",
+      "Aproveite enquanto está disponível, toque no botão aqui embaixo!",
       "Aproveite agora e toque no botão aqui embaixo!",
     ];
-    const GOOD_CTA_RX = /(?:clicando\s+no\s+link\s+(?:abaixo|aqui\s+embaixo)|clique\s+no\s+link\s+(?:abaixo|aqui\s+embaixo)|to(?:que|cando)\s+no\s+bot[ãa]o\s+aqui\s+embaixo)/i;
-    const BAD_CTA_RX = /(sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)/i;
+    const GOOD_CTA_RX = /(?:no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo)|to(?:que|cando)\s+no\s+bot[ãa]o\s+aqui\s+embaixo)/i;
+    const BAD_CTA_RX = /(sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
     const bigramsOf = (s) => {
       const w = String(s || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x.length > 1);
       const set = new Set();

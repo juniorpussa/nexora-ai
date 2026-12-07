@@ -1192,8 +1192,8 @@ export function montarPromptContinuoVeo31({
   const lines = [
     `Vertical 9:16 commercial shot on ${cenarioFinal} with creamy bokeh; the single product is ${pf.posturaObrigatoria} with a natural contact shadow (no black cutout background).`,
     `100% fidelity to ${anchorShort}: rigid solid static object, zero mechanical movement, parts never open, close, bend, fold or articulate; exact shape, colors, finishes, and unmarked surfaces.`,
-    `All energy in camera and light: fast-paced commercial camera work with dynamic snap-zooms, smooth orbital glides, and angled close-ups revealing ${macroShort}.`,
-    `Dramatic rim lighting (${luzFinal}) sculpting real textures, crisp edges, and depth.`,
+    `All energy in camera and light: controlled steady camera push-in and subtle smooth horizontal glide keeping the exact product geometry locked, revealing ${macroShort} without distorting or replacing parts.`,
+    `Clean balanced studio lighting (${luzFinal}) sculpting real surface texture and natural contact shadow with zero orange glow, zero light flare, and zero motion trail.`,
     `Continuous live camera motion until the very last frame at ${tEnd}s — never static, never frozen, zero burned text or audio.${correcaoAuditoria ? ` ${String(correcaoAuditoria).slice(0, 120)}` : ""}`,
   ];
   const prompt = lines.join("\n").replace(/[ \t]{2,}/g, " ").trim();
