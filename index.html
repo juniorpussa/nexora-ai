@@ -9139,6 +9139,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (ls && ls.textContent) { ls.style.color = col; ls.textContent = msg; }
         };
 
+        let sourceHasMultipleUnits = false;
         try {
           reset3AnglesUI("Analisando dados do anúncio e sintetizando 1 Única Imagem Hero Frontal PNG (720x1280)...");
           setAngleSlotState(0, "Analisando produto...", false);
@@ -9220,17 +9221,39 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const descLabelForHero = (productDetailHint && productDetailHint.value.trim()) || "";
           const specsLabelForHero = (window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) ? String(window.NX_PRODUCT_SPECS.specsSummary).slice(0, 220) : "";
 
-          // 3) GERA 1 Única Imagem Hero Frontal isolada — com retry simplificado (1 foto) + fallback automático sem travar o vídeo!
-          setCapMsg("✨ Sintetizando 1 Única Imagem Hero Frontal (unidade única isolada, sem duplicatas)...", "#fde047");
-          setAngleSlotState(0, "Sintetizando 1 unidade Hero...", false);
+          // 2B) Triagem ultra-rápida via OpenRouter (google/gemini-2.5-flash-lite, R$ ~0,0001) para detectar se a foto original tem múltiplas unidades/variações lado a lado
+          let sourceUnitCount = 1;
+          try {
+            const srcCountRes = await callApi({ task: "count_products", image: primaryCompact }, 18000, sig);
+            if (srcCountRes && srcCountRes.ok && Number(srcCountRes.product_count) > 1) {
+              sourceUnitCount = Number(srcCountRes.product_count);
+            }
+          } catch (e) {
+            if (e && e.message === "ABORTED_RUN") throw e;
+          }
+          sourceHasMultipleUnits = sourceUnitCount > 1;
+
+          // 3) GERA 1 Única Imagem Hero Frontal isolada — separando variações quando houver múltiplos itens lado a lado (sem sobrescrever com vários itens juntos!)
+          setCapMsg(
+            sourceHasMultipleUnits
+              ? `✨ Detectadas ${sourceUnitCount} unidades/variações na foto — isolando obrigatoriamente 1 Única Unidade Hero (720x1280)...`
+              : "✨ Sintetizando 1 Única Imagem Hero Frontal (unidade única isolada, sem duplicatas)...",
+            "#fde047"
+          );
+          setAngleSlotState(0, sourceHasMultipleUnits ? `Separando 1 de ${sourceUnitCount} itens...` : "Sintetizando 1 unidade Hero...", false);
+          const multiUnitMandate = sourceHasMultipleUnits
+            ? `CRITICAL MULTI-UNIT ISOLATION MANDATE: The input photo contains ${sourceUnitCount} units/color variations side by side. Extract and render STRICTLY ONE (1) SINGLE PRIMARY UNIT centered alone in ONE single primary color, COMPLETELY ERASING the other ${sourceUnitCount - 1} units/variations. `
+            : "";
           const baseHeroPrompt =
+            multiUnitMandate +
             "STUDIO FRONT HERO SYNTHESIS — STRICTLY ONE (1) SINGLE ISOLATED PRODUCT UNIT ONLY (ZERO duplicates, ZERO multiple color variations side by side, ZERO collage, ZERO packaging/boxes, ZERO hands, ZERO text, ZERO watermarks). " +
-            "Cross-analyze all reference photos and generate ONE clean, ultra-sharp, straight-on 0-degree front-facing commercial studio photograph of " +
+            "Cross-analyze the reference photo(s) and generate ONE clean, ultra-sharp, straight-on 0-degree front-facing commercial studio photograph of " +
             prodLabelForHero + (descLabelForHero ? " (" + descLabelForHero + ")" : "") +
             " matching the exact silhouette, buttons, materials, and primary single color from the listing, centered alone on a pure solid white #FFFFFF seamless background with soft studio lighting, entire product uncropped in vertical 9:16.";
 
           let isolatedUrl = "";
           let usedDirectHeroFallback = false;
+          let falBalanceErr = null;
           for (let t = 1; t <= 2 && !isolatedUrl; t++) {
             try {
               // Tentativa 1 usa até 2 refs compactas; tentativa 2 usa EXCLUSIVAMENTE a imagem principal única (evita erro multi-imagem/payload)
@@ -9238,6 +9261,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const qi = await callApi({
                 task: "generate_angle",
                 heroPng: true,
+                strictSingleUnitRequired: sourceHasMultipleUnits,
                 aspectRatio: "9:16",
                 aspect_ratio: "9:16",
                 imageUrl: attemptRefs[0],
@@ -9249,6 +9273,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 ...(t > 1 ? { kitRetry: true } : {})
               }, 55000, sig);
               if (qi && qi.directPassthrough && qi.imageUrl) {
+                if (sourceHasMultipleUnits) break; // NUNCA aceita passthrough de foto com múltiplos itens lado a lado!
                 isolatedUrl = qi.imageUrl;
                 usedDirectHeroFallback = true;
                 break;
@@ -9256,31 +9281,53 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const ri = await pollFalJob(qi, (st) => setAngleSlotState(0, `Hero Frontal: ${st}`, false), sig);
               if (ri && ri.imageUrl) isolatedUrl = ri.imageUrl;
             } catch (err) {
-              if (err && (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403)) throw err;
+              if (err && err.message === "ABORTED_RUN") throw err;
+              const errTxt = String((err && err.message) || "");
+              if (err && (err.code === "FAL_BALANCE_EXHAUSTED" || /exhausted\s+balance|user\s+is\s+locked|fal\.ai\/dashboard\/billing|saldo da conta fal\.ai/i.test(errTxt))) {
+                falBalanceErr = err;
+                break;
+              }
+              if (err && (err.status === 402 || err.status === 403)) throw err;
             }
           }
-          // FALLBACK AUTOMÁTICO OBRIGATÓRIO: se a síntese Hero falhar por qualquer instabilidade externa, usa a foto/PNG carregada pelo usuário sem travar!
+          // Se falhou por saldo fal.ai OU se a foto original tem múltiplas unidades lado a lado, NUNCA sobrescreve com os vários itens juntos!
+          if (!isolatedUrl && (falBalanceErr || sourceHasMultipleUnits)) {
+            const multiHint = sourceHasMultipleUnits
+              ? `Sua foto original contém <strong>${sourceUnitCount} unidades/variações lado a lado</strong> — para não gerar vídeo misturando vários itens, é obrigatório isolar 1 única unidade via fal.ai.`
+              : "A geração de imagem Hero PNG na fal.ai precisa de saldo ativo.";
+            const billingHtml = falBalanceErr
+              ? `⚠️ <strong>Saldo da conta fal.ai esgotado.</strong> ${multiHint} Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> e clique abaixo para isolar <strong>1 Única Unidade (720×1280 sem fundo)</strong>.`
+              : `⚠️ ${multiHint} Clique abaixo para tentar isolar novamente <strong>1 Única Unidade (720×1280 sem fundo)</strong>.`;
+            setCapMsg(falBalanceErr ? "⚠️ Saldo fal.ai esgotado — recarregue em fal.ai/dashboard/billing e clique em ✨ Gerar Imagem Hero PNG para isolar 1 unidade." : "⚠️ Não foi possível separar as múltiplas unidades agora — clique em ✨ Gerar Imagem Hero PNG para tentar novamente.", "#fde047");
+            setAngleSlotState(0, falBalanceErr ? "Aguardando saldo fal.ai..." : "Isolar 1 unidade...", false);
+            stage.innerHTML = `<div class="err-msg" style="border-color:rgba(250,204,21,0.55);background:rgba(250,204,21,0.10);color:#fef08a;">${billingHtml}<div style="margin-top:10px;"><button type="button" id="btnRetryHeroSingleUnit" class="dl-btn main" style="max-width:340px;">🔄 Tentar Novamente Gerar 1 Unidade Hero PNG</button></div></div>`;
+            document.getElementById("btnRetryHeroSingleUnit")?.addEventListener("click", () => generateSingleHeroPng(opts));
+            return null;
+          }
+          // FALLBACK AUTOMÁTICO (apenas quando a foto original JÁ contém 1 única unidade limpa e houve instabilidade temporária):
           if (!isolatedUrl) {
             isolatedUrl = primaryCompact || sourceCandidate;
             usedDirectHeroFallback = true;
-            setCapMsg("⚡ Síntese Hero indisponível no momento — seguindo automaticamente com sua foto/PNG carregada!", "#fde047");
-            setAngleSlotState(0, "Usando foto/PNG original...", false);
+            setCapMsg("⚡ Síntese Hero indisponível no momento — seguindo automaticamente com sua foto/PNG única!", "#fde047");
+            setAngleSlotState(0, "Usando foto/PNG única...", false);
           }
 
-          // 4) Auditoria obrigatória de unidade única (somente quando gerada pela IA; se fallback direto, preserva a foto/PNG original sem bloquear)
+          // 4) Auditoria obrigatória de unidade única via OpenRouter (até 2 retries automáticos com 0 créditos se ainda houver 2+ unidades lado a lado!)
           if (!usedDirectHeroFallback) {
-            try {
-              const cr = await callApi({ task: "count_products", image: isolatedUrl }, 22000, sig);
-              if (cr && cr.ok && Number(cr.product_count) > 1) {
-                setCapMsg("Corrigindo imagem para manter apenas 1 única unidade centralizada...", "#fde047");
-                setAngleSlotState(0, "Isolando 1 unidade...", false);
+            for (let isoTry = 1; isoTry <= 2; isoTry++) {
+              try {
+                const cr = await callApi({ task: "count_products", image: isolatedUrl }, 22000, sig);
+                if (!cr || !cr.ok || Number(cr.product_count) <= 1) break;
+                setCapMsg(`Isolando apenas 1 única unidade centralizada (ajuste automático ${isoTry}/2)...`, "#fde047");
+                setAngleSlotState(0, `Isolando 1 unidade (${isoTry}/2)...`, false);
                 const strictRetryPrompt =
-                  "CRITICAL SINGLE-UNIT CORRECTION: The previous render showed multiple units or color variants side by side. " +
-                  "Render STRICTLY ONE (1) SINGLE ISOLATED UNIT ONLY in the primary color, centered alone on a pure #FFFFFF solid white background. " +
+                  "CRITICAL SINGLE-UNIT CORRECTION: The previous render still showed multiple units or color variants side by side. " +
+                  "Render STRICTLY ONE (1) SINGLE ISOLATED UNIT ONLY in ONE single primary color, centered alone on a pure #FFFFFF solid white background. " +
                   "COMPLETELY ERASE all duplicate units, second colors, boxes, hands, and text. " + baseHeroPrompt;
                 const q2 = await callApi({
                   task: "generate_angle",
                   heroPng: true,
+                  strictSingleUnitRequired: true,
                   kitRetry: true,
                   aspectRatio: "9:16",
                   aspect_ratio: "9:16",
@@ -9293,9 +9340,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 }, 55000, sig);
                 const r2 = await pollFalJob(q2, (st) => setAngleSlotState(0, `Hero 1x: ${st}`, false), sig);
                 if (r2 && r2.imageUrl) isolatedUrl = r2.imageUrl;
+                else break;
+              } catch (e) {
+                if (e && e.message === "ABORTED_RUN") throw e;
+                break;
               }
-            } catch (e) {
-              if (e && e.message === "ABORTED_RUN") throw e;
             }
           }
 
@@ -9418,13 +9467,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           return heroEntry;
         } catch (err) {
+          const isFalBal = err && (err.code === "FAL_BALANCE_EXHAUSTED" || /exhausted\s+balance|user\s+is\s+locked|fal\.ai\/dashboard\/billing|saldo da conta fal\.ai/i.test(String(err.message || "")));
+          if (isFalBal) {
+            setCapMsg("⚠️ Saldo da conta fal.ai esgotado — recarregue em fal.ai/dashboard/billing e clique em ✨ Gerar Imagem Hero PNG.", "#fde047");
+            stage.innerHTML = `<div class="err-msg" style="border-color:rgba(250,204,21,0.55);background:rgba(250,204,21,0.10);color:#fef08a;">⚠️ <strong>Saldo da conta fal.ai esgotado.</strong> Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> e clique abaixo para gerar a <strong>Hero PNG (1 Unidade Isolada 720×1280)</strong>.<div style="margin-top:10px;"><button type="button" id="btnRetryHeroBalErr" class="dl-btn main" style="max-width:340px;">🔄 Tentar Novamente Gerar Hero PNG</button></div></div>`;
+            document.getElementById("btnRetryHeroBalErr")?.addEventListener("click", () => generateSingleHeroPng(opts));
+            return null;
+          }
           if (err && (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403)) {
             setCapMsg(`Erro ao gerar Hero PNG: ${err.message}`, "#fca5a5");
             stage.innerHTML = `<div class="err-msg">${err.message === "ABORTED_RUN" ? "Cancelado." : err.message}</div>`;
             return null;
           }
-          // Fallback final absoluto: garante que a foto/PNG carregada pelo usuário nunca fique bloqueada
-          if (sourceCandidate) {
+          // Fallback final seguro (somente se não houver múltiplas unidades confirmadas na foto original)
+          if (sourceCandidate && !sourceHasMultipleUnits) {
             const safeEntry = {
               key: "frontal",
               angle: "frontal",

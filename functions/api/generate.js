@@ -1825,17 +1825,26 @@ const LLM_MODELS = [LLM_PRIMARY_MODEL];
 const SCRIPT_LLM_MODELS = LLM_MODELS;
 
 // ===========================================================================
-// v99: TODA IA de visao/texto passa EXCLUSIVAMENTE pelo OpenRouter (cascata de modelos) com OPENROUTER_API_KEY
+// v112: TODA IA de texto, visão analítica, prints, descrição, nicho, roteiro e SEO
+// passa 100% EXCLUSIVAMENTE pelo OpenRouter (google/gemini-2.5-flash-lite + fallback interno OpenRouter).
+// ZERO chamadas à fal.ai para tarefas de texto/visão/SEO/prints!
 // ===========================================================================
 let OPENROUTER_API_KEY = "";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-// V107: faixa LITE (triagem, prints, campos, SEO, contagem: ~10x mais barata) e faixa FLASH (só direção criativa, roteiro e QA Gate)
-const OPENROUTER_LITE_MODELS = ["google/gemini-2.5-flash-lite", "google/gemini-2.5-flash"];
-const OPENROUTER_FLASH_MODELS = ["google/gemini-2.5-flash", "google/gemini-2.5-flash-lite"];
+const OPENROUTER_LITE_MODELS = [
+  "google/gemini-2.5-flash-lite",
+  "google/gemini-2.5-flash",
+  "google/gemini-2.0-flash-001",
+];
+const OPENROUTER_FLASH_MODELS = [
+  "google/gemini-2.5-flash-lite",
+  "google/gemini-2.5-flash",
+  "google/gemini-2.0-flash-001",
+];
 const OPENROUTER_MAX_TOKENS = 1200; // teto: evita reserva excessiva de créditos no OpenRouter
 
 function isLlmEndpoint(endpointPath) {
-  return /^\/?fal-ai\/any-llm(\/vision)?\/?$/.test(String(endpointPath || ""));
+  return /^\/?(?:fal-ai\/any-llm(\/vision)?|openrouter(\/.*)?)\/?$/.test(String(endpointPath || ""));
 }
 async function callOpenRouterVisionOrText(bodyObj, timeoutMs) {
   if (!OPENROUTER_API_KEY) {
@@ -1872,14 +1881,13 @@ async function callOpenRouterVisionOrText(bodyObj, timeoutMs) {
       const json = await resp.json().catch(() => ({}));
       const txt = json?.choices?.[0]?.message?.content;
       const out = Array.isArray(txt) ? txt.map((x) => x?.text || "").join("") : String(txt || "");
-      if (resp.ok && out.trim()) return { ok: true, status: 200, data: { status: "COMPLETED", output: out.trim(), model } };
+      if (resp.ok && out.trim()) return { ok: true, status: 200, data: { status: "COMPLETED", output: out.trim(), model, provider: "openrouter" } };
       const msg = json?.error?.message || (resp.ok ? "resposta vazia do OpenRouter" : `HTTP ${resp.status}`);
-      last = { ok: false, status: resp.ok ? 502 : resp.status, data: { error: `${model}: ${msg}` } };
-      // chave invalida / sem credito valem para todos os modelos: nao adianta cascatear
+      last = { ok: false, status: resp.ok ? 502 : resp.status, data: { error: `OpenRouter (${model}): ${msg}` } };
+      // chave invalida / sem credito no OpenRouter: nao adianta cascatear outros modelos
       if (resp.status === 401 || resp.status === 402) break;
-      // modelo indisponivel (404/400/"no longer available") ou qualquer outra falha: segue para o proximo da lista
     } catch (err) {
-      last = { ok: false, status: 504, data: { error: `${model}: ${err?.message || "timeout"}` } };
+      last = { ok: false, status: 504, data: { error: `OpenRouter (${model}): ${err?.message || "timeout"}` } };
     } finally {
       clearTimeout(timer);
     }
@@ -1888,13 +1896,9 @@ async function callOpenRouterVisionOrText(bodyObj, timeoutMs) {
 }
 
 async function falSyncFetch(endpointPath, falKey, bodyObj, timeoutMs = 25000) {
-  // NEXORA_V111_3_FAL_VISION_FALLBACK
+  // ROTEAMENTO ESTRITO: 100% das tarefas LLM/visão analítica vão EXCLUSIVAMENTE ao OpenRouter (NUNCA caem para fal.ai!)
   if (isLlmEndpoint(endpointPath)) {
-    const orRes = await callOpenRouterVisionOrText(bodyObj, timeoutMs);
-    if (orRes && orRes.ok) return orRes;
-    // NEXORA_V111_6_MODEL_FIX
-    bodyObj = Object.assign({}, bodyObj, { model: 'google/gemini-2.5-flash-lite' });
-    delete bodyObj.tier;
+    return callOpenRouterVisionOrText(bodyObj, timeoutMs);
   }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -3521,9 +3525,26 @@ export async function onRequestPost(context) {
       });
     }
 
-    const falKey = env.FAL_KEY;
-    if (!falKey) {
-      return jsonResponse({ error: "Chave de geração não configurada no servidor." }, 500);
+    const OPENROUTER_ONLY_ACTIONS = new Set([
+      "generate_script",
+      "analyze_product_screenshots",
+      "triage_product_photos",
+      "fill_visual_fields",
+      "count_products",
+      "verify_angle",
+      "audit_scene_frame",
+      "verify_distinct_angle",
+      "creative_director",
+      "veo_director",
+      "audit_video_pillars",
+      "generate_seo",
+      "describe_product",
+      "fetch_product_link",
+      "proxy_image",
+    ]);
+    const falKey = String(env.FAL_KEY || "").trim();
+    if (!falKey && !OPENROUTER_ONLY_ACTIONS.has(action)) {
+      return jsonResponse({ error: "Chave de geração fal.ai não configurada no servidor." }, 500);
     }
 
     if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -3544,7 +3565,7 @@ export async function onRequestPost(context) {
       if (body.useCreativeDirector === true && (body.directorImage || body.image)) {
         const dir = await creativeDirector({ ...body, productName: body.productName || body.nomeProduto, description: body.visualDescription || body.description, macroDetail: body.macroDetail }, falKey);
         if (dir.ok && dir.narrationScriptPTBR) {
-          return jsonResponse({ ok: true, status: "COMPLETED", script: dir.narrationScriptPTBR, narrationText: dir.narrationScriptPTBR, text: dir.narrationScriptPTBR, engine: `fal-ai/any-llm/vision:${dir.model}`, director: true, realProductEssence: dir.realProductEssence, singleUnifiedStudioScene: dir.singleUnifiedStudioScene, isCosmeticOrLiquid: dir.isCosmeticOrLiquid, charged: 0 });
+          return jsonResponse({ ok: true, status: "COMPLETED", script: dir.narrationScriptPTBR, narrationText: dir.narrationScriptPTBR, text: dir.narrationScriptPTBR, engine: `openrouter:${dir.model}`, director: true, realProductEssence: dir.realProductEssence, singleUnifiedStudioScene: dir.singleUnifiedStudioScene, isCosmeticOrLiquid: dir.isCosmeticOrLiquid, charged: 0 });
         }
       }
       const gen = await generateNarrationScript(body, falKey);
@@ -3558,7 +3579,7 @@ export async function onRequestPost(context) {
         script: narrationText,
         narrationText,
         text: narrationText,
-        engine: `fal-ai/any-llm:${gen.model}`,
+        engine: `openrouter:${gen.model}`,
         temperature: gen.temperature,
         anguloCopy: gen.copy,
         nicho: gen.nicho,
@@ -3586,7 +3607,7 @@ export async function onRequestPost(context) {
         macroDetail: out.macroDetail,
         visualDescription: out.visualDescription,
         imagesRead: out.imagesRead,
-        engine: `fal-ai/any-llm/vision:${out.model}`,
+        engine: `openrouter:${out.model}`,
         charged: 0,
       });
     }
@@ -3663,7 +3684,7 @@ export async function onRequestPost(context) {
           ...(out.billingUrl ? { billingUrl: out.billingUrl } : {}),
         }, out.status || 502);
       }
-      return jsonResponse({ ok: true, status: "COMPLETED", seo: out.seo, engine: `fal-ai/any-llm:${out.model}`, charged: 0 });
+      return jsonResponse({ ok: true, status: "COMPLETED", seo: out.seo, engine: `openrouter:${out.model}`, charged: 0 });
     }
 
     if (action === "poll") {
@@ -4097,9 +4118,11 @@ export async function onRequestPost(context) {
           }
           upstream = await falFetch(ep, falKey, "POST", payload);
           const flagged = !upstream?.ok && isContentFlagged(upstream?.data);
-          tried.push({ endpoint: ep, ok: Boolean(upstream?.ok), status: upstream?.status, ...(flagged ? { flagged: true } : {}) });
+          const balExhaustedNow = !upstream?.ok && isFalBalanceExhausted(upstream?.data);
+          tried.push({ endpoint: ep, ok: Boolean(upstream?.ok), status: upstream?.status, ...(flagged ? { flagged: true } : {}), ...(balExhaustedNow ? { balanceExhausted: true } : {}) });
           usedEndpoint = ep;
           if (upstream && upstream.ok) break;
+          if (balExhaustedNow) break; // saldo fal.ai esgotado: não insiste em outros endpoints fal.ai!
           if (flagged) {
             usedEndpoint = SCENE_MODEL_NB_EDIT_LEGACY;
             upstream = await falFetch(usedEndpoint, falKey, "POST", buildLegacySafePayload());
@@ -4109,11 +4132,24 @@ export async function onRequestPost(context) {
           }
         }
         sceneMeta.engineChain = tried;
+    const hitFalBalance = !upstream?.ok && (isFalBalanceExhausted(upstream?.data) || tried.some((x) => x.balanceExhausted));
+    if (hitFalBalance) {
+      if (creditCost > 0) {
+        try { await refundUserCredits(env, user.id, creditCost, action, FAL_BALANCE_FRIENDLY_MSG); } catch {}
+      }
+      return jsonResponse({
+        error: FAL_BALANCE_FRIENDLY_MSG,
+        code: "FAL_BALANCE_EXHAUSTED",
+        billingUrl: FAL_BALANCE_BILLING_URL,
+        refunded: creditCost > 0,
+        sceneMeta,
+      }, 402);
+    }
     if ((isSceneKeyframe || isHeroPng) && (!upstream || !upstream.ok)) {
       const directImg = isHeroPng
         ? ((Array.isArray(editImgs) && editImgs[0]) || resolvedImageUrl || "")
         : ((Array.isArray(editImgs) && editImgs[editImgs.length - 1]) || resolvedImageUrl || "");
-      if (directImg) {
+      if (directImg && !(isHeroPng && body.strictSingleUnitRequired === true)) {
         if (isHeroPng && creditCost > 0) {
           try { await refundUserCredits(env, user.id, creditCost, action, "Fallback automático Hero PNG (foto original mantida)"); } catch {}
         }
@@ -4159,22 +4195,17 @@ export async function onRequestPost(context) {
           '"macro_detail": "6 a 18 palavras em português (60 a 140 caracteres, frase completa, sem cortes) com os melhores detalhes FÍSICOS para macro 100mm, coerentes com o tipo do produto. Exemplos: relógio → mostrador com subdiais, parafusos do bisel e coroa; eletrônico/fone → botões, portas e grade do alto-falante; perfume → facetas do vidro e válvula spray; tênis → costura do cabedal e solado; roupa → trama do tecido e costuras; joia → fecho e brilho do metal; pote/suplemento/cosmético → textura do produto, tampa e lacre. Use rótulo APENAS se for embalagem com rótulo impresso.", ' +
           '"multiple_units": "true se a foto mostra 2 ou mais unidades OU variações de cor do mesmo produto lado a lado (kit, combo, várias cores); caso contrário false"}';
 
-      if (engIdx <= 2) {
-        // Gemini 2.5 Flash → fallback Gemini 2.5 Flash Lite (formato image_urls e depois image_url)
-        usedEndpoint = "fal-ai/any-llm/vision";
-        for (const model of LLM_MODELS) {
-          upstream = await falFetch(usedEndpoint, falKey, "POST", { model, image_urls: [resolvedImageUrl], prompt: visionPrompt, max_tokens: 500 });
-          if (!upstream || !upstream.ok) {
-            upstream = await falFetch(usedEndpoint, falKey, "POST", { model, image_url: resolvedImageUrl, prompt: visionPrompt, max_tokens: 500 });
-          }
-          if (upstream && upstream.ok) break;
-        }
-      } else {
-        usedEndpoint = "fal-ai/florence-2-large/detailed-caption";
-        upstream = await falFetch(usedEndpoint, falKey, "POST", {
-          image_url: resolvedImageUrl,
-        });
-      }
+      // 100% OpenRouter (google/gemini-2.5-flash-lite + cascata interna OpenRouter — ZERO chamadas à fal.ai / florence-2!)
+      usedEndpoint = "openrouter/vision";
+      upstream = await callOpenRouterVisionOrText({
+        model: "google/gemini-2.5-flash-lite",
+        tier: "lite",
+        image_urls: [resolvedImageUrl],
+        prompt: visionPrompt,
+        temperature: 0.2,
+        max_tokens: 550,
+      }, 45000);
+      if (upstream?.data?.model) usedEndpoint = `openrouter:${upstream.data.model}`;
     } else if (action === "submit_clip") {
       // 1) Costura: último frame do clipe anterior, ou imagem-base (stitchMode "reanchor")
       const stitch = await resolveClipSourceImage(body, falKey, resolvedImageUrl);
@@ -4476,12 +4507,14 @@ export async function onRequestPost(context) {
 
     if (!upstream || !upstream.ok) {
       const errMsg = formatFalError(upstream?.data, "Falha ao iniciar geração na IA.");
+      const isBal = isFalBalanceExhausted(upstream?.data) || isFalBalanceExhausted(errMsg);
       if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, errMsg);
       return jsonResponse({
-        error: errMsg,
+        error: isBal ? FAL_BALANCE_FRIENDLY_MSG : errMsg,
+        ...(isBal ? { code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL } : {}),
         ...(typeof debit.newBalance === "number" ? { credits: debit.newBalance + creditCost } : {}),
         refunded: creditCost > 0,
-      }, 502);
+      }, isBal ? 402 : 502);
     }
 
     const upData = upstream.data || {};
