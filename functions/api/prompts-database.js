@@ -728,28 +728,28 @@ export function selecionarMoldeDuplaCamada({
 }
 
 // ============================================================================
-// V118 — MATRIZ COMBINATÓRIA POR NICHO + PROTEÇÃO FÍSICA + PROMPT CONTÍNUO VEO 3.1
-// Arquitetura leve (câmera × cenário × iluminação × ritmo × modo de interação)
-// com ação real em 3 planos dinâmicos, ergonomia segura da mão e superfície limpa.
+// V119 — MATRIZ COMBINATÓRIA POR NICHO + PROTEÇÃO FÍSICA + PROMPT CONTÍNUO VEO 3.1
+// Proibição de equilíbrio vertical impossível, 3 momentos contínuos sem macro gibberish,
+// movimento contínuo até o último frame (7.5s–10.0s) e negative_prompt curto em inglês.
 // ============================================================================
 export const VEO31_NEGATIVE_PROMPT =
   "no text, no captions, no subtitles, no on-screen typography, no watermarks, " +
   "no random text, no gibberish engraving, no distorted serial numbers, no stamped letters on plastic or metal, " +
-  "no extra parts, no extra legs, no mutated product, no extra fingers, no crushed mechanism, " +
-  "no static camera, no frozen frame, no black cutout background";
+  "no standing upright on handle tips, no extra parts, no extra legs, no mutated product, " +
+  "no extra fingers, no crushed mechanism, no static camera, no frozen frame, no black cutout background";
 
 export const VEO31_INTERACTION_MODES = [
   {
     id: "interacao_ergonomica_leve",
-    label: "Toque/Pegada Ergonômica Leve (sem obstruir mecanismo)",
+    label: "Mão Ergonômica Segura (área externa do cabo sem obstruir mecanismo)",
     directive:
-      "a well-lit natural human hand (strictly five realistic fingers, natural anatomy) smoothly enters and holds ONLY the outer ergonomic handle or grip area WITHOUT covering the main mechanism or crushing/distorting small or articulated parts, performing a light, natural touch or gentle ergonomic adjustment while preserving 100% rigid geometry",
+      "a well-lit natural human hand (strictly five realistic fingers, natural anatomy) smoothly enters and grips ONLY the outer ergonomic handle area WITHOUT covering the main mechanism or crushing/deforming the product, demonstrating natural functional handling/adjustment while avoiding extreme macro close-ups that invent stamped numbers or letters",
   },
   {
     id: "orbita_angular_bancada",
-    label: "Órbita Angular Dinâmica + Micro-Iluminação sobre Bancada",
+    label: "Órbita Angular Dinâmica + Micro-Iluminação sobre Bancada (sem macro gibberish)",
     directive:
-      "dynamic orbital and angular tabletop camera trajectory with crisp directional micro-lighting sweeps gliding across the illuminated surface so small or articulated parts remain 100% unobstructed, razor-sharp, and geometrically faithful with zero finger distortion",
+      "dynamic orbital and angular tabletop camera trajectory with crisp directional micro-lighting sweeps gliding across the illuminated bench at clean medium-close commercial framing (avoiding extreme macro close-ups that invent stamped numbers or letters on metal/plastic) while the product rests flat naturally on the surface with zero upright balancing on handle tips",
   },
 ];
 
@@ -1047,9 +1047,9 @@ export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProdut
     return {
       categoriaFisica: "ferramenta_articulado_precisao",
       direcaoMovimento:
-        "dynamic 3-shot tabletop choreography (dolly-glide + camera elevation, orbital/angular sweep with micro-lighting or light outer-handle five-finger grip without covering/crushing small articulated mechanisms, and complementary-angle closing hero) keeping 100% rigid geometry, exact part count, and clean unmarked molded surface on plastic/metal parts — zero simulated cutting, bending, extra legs, extra handles, or disassembly",
+        "dynamic 3-moment bench choreography keeping 100% rigid geometry, exact part count, and clean unmarked molded surface; grip ONLY the outer handle without covering/crushing small mechanisms; avoid extreme macro gibberish; no standing upright on handle tips, no balancing vertically without support, zero extra legs or disassembly",
       posturaObrigatoria:
-        "resting solidly flat on its broad side on the lit workbench with crisp contact shadow and clean unmarked molded surface (or lightly held strictly by the outer ergonomic handle by a 5-finger hand), never balanced on thin tips or floating",
+        "resting naturally flat on its broad side on the lit workbench or held ergonomically by a 5-finger hand (no standing upright on handle tips, no balancing vertically without support)",
       rigidoEstrito: true,
     };
   }
@@ -1057,9 +1057,9 @@ export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProdut
     return {
       categoriaFisica: "frasco_cosmetico",
       direcaoMovimento:
-        "fluid 3-shot choreography (dolly-glide + elevation, graceful orbital angular micro-light sweep or light outer-grip five-finger touch, and complementary-angle hero finale) preserving clean unmarked molded surface on bare plastic/metal parts, exact bottle silhouette, cap, and natural reflections on its grounded base",
+        "fluid 3-moment choreography keeping exact bottle silhouette, clean unmarked molded surface on bare plastic/metal, avoiding extreme macro gibberish, and staying grounded on its wide base with continuous closing orbit/push-in",
       posturaObrigatoria:
-        "standing solidly on its wide flat base on the marble/stone surface with grounded contact shadow, never floating or unnaturally tilted",
+        "standing naturally on its wide flat base on the bench or held ergonomically by a 5-finger hand (no balancing vertically without support)",
       rigidoEstrito: false,
     };
   }
@@ -1067,18 +1067,18 @@ export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProdut
     return {
       categoriaFisica: "suplemento_embalagem",
       direcaoMovimento:
-        "crisp 3-shot studio choreography (dolly-glide + elevation, orbital angular bench pass with micro-lighting or light five-finger grip without blocking the front label, and complementary-angle hero close) keeping real packaging label untouched and clean unmarked molded surface on cap/plastic parts",
+        "crisp 3-moment studio choreography preserving untouched real label and clean unmarked molded cap without blocking the front label, avoiding extreme macro gibberish, with continuous closing orbit/push-in",
       posturaObrigatoria:
-        "standing solidly on its flat base on the clean surface with grounded contact shadow and crisp untouched real label",
+        "resting solidly on its flat base on the lit surface or held naturally by a 5-finger hand (no balancing vertically without support)",
       rigidoEstrito: false,
     };
   }
   return {
     categoriaFisica: "vestuario_acessorio_solido",
     direcaoMovimento:
-      "dynamic 3-shot commercial choreography (dolly-glide + elevation, light outer-grip five-finger touch or dynamic orbital/angular tabletop sweep with micro-lighting, and complementary-angle hero finale) showcasing authentic texture and clean unmarked molded surface with rigid physical integrity",
+      "dynamic 3-moment commercial choreography with rigid physical integrity, clean unmarked molded surface, outer-handle ergonomic grip without deforming parts, avoiding extreme macro gibberish; no standing upright on handle tips or balancing vertically without support",
     posturaObrigatoria:
-      "resting solidly on its widest base on the lit niche surface with grounded contact shadow and clean unmarked molded surface (or lightly held by the outer ergonomic grip without covering key mechanisms), never floating",
+      "resting naturally on its widest stable side/base on the lit bench or held ergonomically by a 5-finger hand (no standing upright on handle tips, no balancing vertically without support)",
     rigidoEstrito: false,
   };
 }
@@ -1186,29 +1186,25 @@ export function montarPromptContinuoVeo31({
   const macroFocus = String(detalhesMacro || "authentic surface texture, real finish, contours, and original build quality").trim();
   const usoFinal = String(usoReal || "").trim();
 
-  // Escala fiel da cadência 0.0s–3.0s / 3.0s–6.5s / 6.5s–10.0s proporcional à duração do clipe (4s, 6s, 8s ou 10s)
+  // Escala fiel da cadência 0.0s–3.0s / 3.0s–6.5s / 6.5s–10.0s (com fechamento dinâmico 7.5s–10.0s sem freeze)
   const t1 = dur === 10 ? "3.0" : (dur === 8 ? "2.4" : (dur === 6 ? "1.8" : "1.2"));
   const t2 = dur === 10 ? "6.5" : (dur === 8 ? "5.2" : (dur === 6 ? "3.9" : "2.6"));
   const tEnd = dur.toFixed(1);
 
   const blocoAcaoMeio = comb.modoInteracao === "interacao_ergonomica_leve"
     ? (pf.rigidoEstrito
-        ? `controlled ergonomic interaction: a ${mao} enters smoothly and grips ONLY the outer ergonomic handle WITHOUT covering the main mechanism or crushing/distorting small or articulated parts, making a light natural touch/adjustment as the camera glides to an angled view of ${macroFocus} and the clean unmarked molded surface`
-        : `controlled ergonomic interaction: a ${mao} enters smoothly and holds ONLY the outer ergonomic handle/body WITHOUT obstructing key parts, executing a light natural touch${usoFinal ? ` (${usoFinal})` : ""} as the camera shifts to an angled close view of ${macroFocus} and clean unmarked molded surfaces`)
-    : `dynamic orbital and angular tabletop camera trajectory with directional micro-lighting sweeps gliding across the lit surface and ${macroFocus}, keeping every small or articulated part unobstructed, sharp, and geometrically intact`;
+        ? `a ${mao} grips ONLY the outer handle area WITHOUT covering the mechanism or deforming parts, showing natural functional adjustment over ${macroFocus} in clean medium-close framing (avoiding extreme macro close-ups that invent stamped numbers/letters)`
+        : `a ${mao} grips ONLY the outer ergonomic area WITHOUT obstructing key parts, showing natural functional use${usoFinal ? ` (${usoFinal})` : ""} over ${macroFocus} in medium-close framing (avoiding extreme macro close-ups that invent stamped numbers/letters)`)
+    : `dynamic orbital tabletop sweep with directional micro-lighting over ${macroFocus} in clean medium-close framing (avoiding extreme macro close-ups that invent stamped numbers/letters on metal/plastic) while the product rests flat on the bench`;
 
   const prompt = [
-    // 1) Direção visual, iluminação de estúdio/cenário real e enquadramento full-bleed vertical
-    `Continuous full-bleed vertical commercial cinema shot${publico ? ` for ${publico}` : ""} on ${cenarioFinal}, lit by ${luzFinal}. Frame 0 at 0.0s opens at 100% crisp opacity (no dissolve, no black cutout background), subject centered inside the 20%-80% vertical safe zone with shallow depth of field.`,
-    // 2) Âncora estrita do produto exato da imagem de referência (1 única unidade, superfície moldada limpa sem letras inventadas)
-    `PRODUCT ANCHOR: strictly ONE (1) single isolated unit of ${prodAnchor} in its exact original color, silhouette, proportions, part count, and clean unmarked molded surface (zero invented letters, gibberish engraving, or fake serial stamps on plastic, metal, or selector discs); ${pf.posturaObrigatoria}.`,
-    // 3) Sequência dinâmica em 3 planos contínuos (zero zoom estático; zero freeze final)
-    `DYNAMIC 3-SHOT CONTINUOUS ACTION (camera: ${comb.movimento}; NOT a static zoom-in/zoom-out): ` +
-      `0.0s-${t1}s dynamic opening with smooth dolly-glide + camera elevation over the lit bench showing 3D form and clean unmarked molded surface; ` +
+    `Continuous full-bleed vertical commercial shot${publico ? ` for ${publico}` : ""} on ${cenarioFinal} with soft bokeh, lit by ${luzFinal}. Frame 0 opens at 100% crisp opacity (no dissolve, no iris/circle wipe, no black background), centered in the 20%-80% vertical safe zone.`,
+    `PRODUCT ANCHOR: strictly ONE (1) single unit of ${prodAnchor} in its exact original color, silhouette, part count, and clean unmarked molded surface (zero invented numbers/letters/engravings); ${pf.posturaObrigatoria}.`,
+    `3-MOMENT CONTINUOUS ACTION (camera: ${comb.movimento}): ` +
+      `0.0s-${t1}s smooth dolly-glide over the lit bench with soft bokeh while the product rests naturally; ` +
       `${t1}s-${t2}s ${blocoAcaoMeio}; ` +
-      `${t2}s-${tEnd}s dynamic hero shot at a distinct complementary angle (never repeating the opening frame) with continuous live camera motion all the way to ${tEnd}s — never pause or freeze.`,
-    // 4) Proteção física da categoria + modo limpo absoluto (100% mudo e sem texto)
-    `SAFEGUARDS (${pf.categoriaFisica} • ${comb.modoInteracao}): ${pf.direcaoMovimento}. Silent raw visual layer with zero text, captions, watermarks, or embedded audio.`,
+      `${t2}s-${tEnd}s complementary-angle dynamic hero shot (smooth orbit glide or slow push-in hero shot, never repeating opening frame) moving continuously through the closing 2.5s to ${tEnd}s — no static camera, no frozen pose.`,
+    `SAFEGUARDS (${pf.categoriaFisica} • ${comb.modoInteracao}): ${pf.direcaoMovimento}. Silent raw visual layer: zero text, captions, watermarks, or audio.`,
     correcaoAuditoria ? `AUDIT FIX: ${correcaoAuditoria}.` : "",
   ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").trim();
 

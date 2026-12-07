@@ -3214,16 +3214,16 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     }
 
     function getUrgencyPlatformCtaVariants(activePlat, meta) {
-      // CTAs blindadas TikTok Shop (sem "carrinho laranja", sem promessas proibidas)
+      // CTAs obrigatórias e seguras TikTok Shop (nos últimos 2s • ZERO 'sacolinha', ZERO 'carrinho', ZERO preços/marcas externas)
       const poss = (meta && meta.poss) ? meta.poss : "o seu";
       const pools = {
         tiktok: [
-          `Garanta o seu agora e transforme sua rotina!`,
-          `Garanta o seu e tenha acabamento profissional em casa!`,
-          `Garanta o seu hoje e sinta a diferença no dia a dia!`,
-          `Garanta o seu e tenha praticidade de verdade em casa!`,
-          `Leve o seu para casa e eleve a sua rotina!`,
-          `Garanta o seu e sinta a diferença desde o primeiro uso!`
+          `Garanta o seu agora mesmo clicando no link abaixo!`,
+          `Aproveite enquanto está disponível, toque no botão aqui embaixo!`,
+          `Garanta o seu hoje mesmo tocando no botão aqui embaixo!`,
+          `Clique no link abaixo agora e garanta ${poss}!`,
+          `Garanta ${poss} agora clicando no link aqui embaixo!`,
+          `Aproveite agora e toque no botão aqui embaixo!`
         ],
         whatsapp: [
           `Chama no WhatsApp agora e peça ${poss}!`,
@@ -3241,9 +3241,9 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
           `Clique em Saiba Mais aqui embaixo e veja ${poss} de perto!`
         ],
         universal: [
-          `Clique no botão aqui embaixo e garanta ${poss} agora!`,
-          `Toque no botão aqui embaixo e confira ${poss}!`,
-          `Clique aqui embaixo hoje e veja ${poss} de perto!`
+          `Garanta ${poss} agora mesmo clicando no link abaixo!`,
+          `Aproveite enquanto está disponível, toque no botão aqui embaixo!`,
+          `Clique no botão aqui embaixo e garanta ${poss} agora!`
         ]
       };
       return pools[activePlat] || pools.tiktok;
@@ -5907,6 +5907,29 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     async function renderHollywoodMaster(mediaItems, totalSec, dna, editMode, withSfx, audioCtx, soundtrackArrayBuf, voiceoverArrayBuf = null, allowLightBg = false, captionCfg = null) {
+      const cleanVideoModeEarly = !captionCfg && typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+      const singleRawVeoClip = Array.isArray(mediaItems) && mediaItems.length === 1 && mediaItems[0] && mediaItems[0].type === "video" && mediaItems[0].blob;
+      if (cleanVideoModeEarly && singleRawVeoClip) {
+        // BYPASS TOTAL DO COMPOSITOR DE CANVAS/WEBCODECS NO MODO LIMPO:
+        // Entrega o .mp4 bruto retornado diretamente pelo Google Veo 3.1 (generate_audio: false) 100% puro, mudo, sem texto queimado, sem iris/circle wipe e sem cross-dissolve!
+        const rawBlob = mediaItems[0].blob;
+        if (activeVideoBlobUrl) URL.revokeObjectURL(activeVideoBlobUrl);
+        activeVideoBlobUrl = URL.createObjectURL(rawBlob);
+        return {
+          videoUrl: activeVideoBlobUrl,
+          videoBlob: rawBlob,
+          ext: "mp4",
+          label: "MP4 Bruto Nativo Veo 3.1 (Bypass 100% Puro e Mudo • Zero Canvas/Legenda)",
+          uniqueCount: 1,
+          gpuCount: 1,
+          sec: totalSec,
+          musicMixedOk: false,
+          voiceMixedOk: false,
+          isCleanMute: true,
+          rawBypass: true
+        };
+      }
+
       await ensureCaptionFontsLoaded();
       if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
 
@@ -6049,6 +6072,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const dur = durs[idx];
         const seg = {
           clipIdx: idx,
+          act,
+          noArtTransitions: Boolean(mediaItems[idx].noArtTransitions),
           start: acc,
           end: acc + dur,
           dur,
@@ -6147,7 +6172,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           (isLastCut && !isPersonCutStyle(seg.cutStyle))
         );
 
-        if (!is4KLiveCut) {
+        const isContinuousNative = !is4KLiveCut && (
+          seg.cutStyle === "continuous_10s" ||
+          Boolean(seg.noArtTransitions) ||
+          Boolean(seg.act && (seg.act.isVeoContinuous || seg.act.isSeedanceContinuous))
+        );
+
+        if (isContinuousNative) {
+          // Fluxo nativo contínuo Veo 3.1 / Seedance 2.5: ZERO zoom/pan artificial, ZERO circle wipe/iris mask, ZERO cross-dissolve fantasma
+          scale = 1.0;
+          panX = 0;
+          panY = 0;
+          angle = 0;
+        } else if (!is4KLiveCut) {
           // VÍDEO IA REAL (100% GPU + CURVAS GSAP power3.out / expo.out):
           const camDyn = isElegantZoomNiche ? 1.32 : (isPerfumeZoomNiche ? 1.38 : 1.46);
           const isPersonCut = isPersonCutStyle(seg.cutStyle);
@@ -6270,9 +6307,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         const isHumanSegNow = isPersonCutStyle(seg.cutStyle);
 
-        // SPEED-RAMPS GSAP NOS CORTES SECOS + PULSO MILIMÉTRICO NOS PICOS DE BATIDA (beatPeaks)
-        // Sincronizados com o Whoosh • Zero flash branco • Legendas 100% estáveis na zona segura 72,5%!
-        if (fxOn && segments.length > 1) {
+        // SPEED-RAMPS GSAP NOS CORTES SECOS + PULSO MILIMÉTRICO NOS PICOS DE BATIDA (desligado em clipes contínuos Veo/Seedance para fluxo nativo 100% limpo!)
+        if (fxOn && segments.length > 1 && !isContinuousNative) {
           const humanZoomDamp = isHumanSegNow ? 0.38 : 1.0;
           const humanBlurDamp = isHumanSegNow ? 0.32 : 1.0;
           const zoomOutStrength = baseCutZoomOut * humanZoomDamp;
@@ -6315,8 +6351,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         }
 
-        const finalPanX = panX + (isHumanSegNow ? 0 : jPan * dir);
-        if (seg.nxWhip && typeof window.NX_V48_DRAW_WHIP === "function") {
+        const finalPanX = isContinuousNative ? 0 : (panX + (isHumanSegNow ? 0 : jPan * dir));
+        if (!isContinuousNative && seg.nxWhip && typeof window.NX_V48_DRAW_WHIP === "function") {
           // v48: escala fixa 1.0 + whip-pan direcional nas viradas (sem cortar bordas)
           window.NX_V48_DRAW_WHIP(ctx, canvas, activeDrawable, activeCrop, {
             sIdx, cEl, cRem, isLastCut, renderFilter, isLightNiche,
@@ -6325,13 +6361,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             synth: seg.nxSynth, synthDir: seg.nxSynthDir
           });
         } else {
-          drawCroppedCover(ctx, activeDrawable, activeCrop, scale, finalPanX, panY, angle, 1, renderFilter);
+          drawCroppedCover(ctx, activeDrawable, activeCrop, scale, finalPanX, panY, angle, 1, isContinuousNative ? "none" : renderFilter);
         }
         if (false && zoomBlurIntensity > 0.03) { // corte seco limpo: sem burst de blur/flash entre cenas
           drawZoomBlurBurst(ctx, activeDrawable, activeCrop, scale, panX, panY, angle, Math.min(0.82, zoomBlurIntensity), renderFilter);
         }
-        // ZERO borrão artificial e ZERO brilho azul/vinheta pesada sobre o produto
-        if (!isLightNiche) {
+        // ZERO circle wipe / iris mask / vinheta radial artificial em clipes contínuos Veo 3.1
+        if (!isLightNiche && !isContinuousNative) {
           drawCinematicVignette(ctx, canvas.width, canvas.height, 0.06);
         }
 
@@ -6543,8 +6579,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (item.type === "video") {
               const isPersonCut = typeof seg.cutStyle === "string" && seg.cutStyle.startsWith("person_");
               const isWatchPersonCut = seg.cutStyle === "person_walk" || seg.cutStyle === "person_close";
-              const useZoomHold = !isPersonCut && fxOn && !isGentleNiche && segments.length > 1;
-              const clipT = computeSpeedRampClipTime(p, mediaEl.duration || 4, editMode, seg.sliceStart, seg.sliceEnd, seg.dur, useZoomHold, isPersonCut, !isWatchPersonCut);
+              const isContinuousSegNow = seg.cutStyle === "continuous_10s" || Boolean(seg.noArtTransitions) || Boolean(seg.act && (seg.act.isVeoContinuous || seg.act.isSeedanceContinuous));
+              const useZoomHold = !isContinuousSegNow && !isPersonCut && fxOn && !isGentleNiche && segments.length > 1;
+              const rawClipDur = Math.max(0.1, Number(mediaEl.duration) || 8);
+              const clipT = isContinuousSegNow
+                ? Math.min(Math.max(0, rawClipDur - 0.04), Math.max(0, (seg.sliceStart + (seg.sliceEnd - seg.sliceStart) * p) * rawClipDur))
+                : computeSpeedRampClipTime(p, mediaEl.duration || 4, editMode, seg.sliceStart, seg.sliceEnd, seg.dur, useZoomHold, isPersonCut, !isWatchPersonCut);
               let seekOk = await seekVideoExact(mediaEl, clipT);
               if (!seekOk && mediaEl.readyState < 2) {
                 await sleep(120);
@@ -6896,7 +6936,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           <div class="dl-grid">
             <button type="button" id="btnDlVideo" class="dl-btn main">Baixar Superprodução (.${out.ext.toUpperCase()} • ${out.sec}s)</button>
             <button type="button" id="btnPlayAgain" class="dl-btn" style="grid-column:span 2;">${out.isCleanMute ? "Reproduzir Vídeo Limpo (Mudo)" : "Reproduzir com Som"}</button>
-            ${!out.isCleanMute ? `<button type="button" id="btnRemountCleanZeroCr" class="dl-btn" style="grid-column:span 2;background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.55);color:#bae6fd;">🔇 Gerar Versão 100% Limpa & Muda (Sem Legenda/Áudio • CapCut • 0 créditos)</button>` : ""}
+            ${!out.isCleanMute ? `<button type="button" id="btnRemountCleanZeroCr" class="dl-btn" style="grid-column:span 2;background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.55);color:#bae6fd;">🔇 Baixar / Gerar Vídeo Limpo Bruto (100% Puro & Mudo • CapCut • 0 cr)</button>` : ""}
             <button type="button" id="btnRemixAudio" class="dl-btn remix">🎵 Trocar Trilha / Narração / Re-mixar (Zero custo GPU)</button>
             <button type="button" id="btnNewVideoSameProd" class="dl-btn" style="grid-column:span 2;background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.45);color:#86efac;">🔄 Criar Outro Vídeo deste Produto (Outro Cenário/Voz • 0 cr nos PNGs)</button>
           </div>
@@ -6922,6 +6962,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       });
       document.getElementById("btnRemixAudio")?.addEventListener("click", () => remixLastSession());
       document.getElementById("btnRemountCleanZeroCr")?.addEventListener("click", () => {
+        // BYPASS DIRETO NO MODO LIMPO: se já existe 1 .mp4 bruto do Veo 3.1 na sessão, baixa o arquivo bruto direto (0 Canvas, 0 transição, 100% puro e mudo)
+        const s = lastMasterSession;
+        if (s && Array.isArray(s.mediaItems) && s.mediaItems.length === 1 && s.mediaItems[0]?.type === "video" && s.mediaItems[0]?.blob) {
+          const rawName = `nexora-${(s.dna?.id || "limpo").toLowerCase()}-${out.sec}s-limpo-puro.mp4`;
+          downloadBlob(s.mediaItems[0].blob, rawName);
+          return;
+        }
         syncEmbeddedSubsUI(false);
         retryMountLastSession();
       });
@@ -7290,14 +7337,24 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (!S) return [];
       const durSec = Math.max(8, Number(totalSec) || 10);
       const isCleanAssemble = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
-      const mk = (b, a, z, style, dur) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style, nxDur: dur, cleanMode: isCleanAssemble });
-      // Veo 3.1 Contínuo (8s) ou Seedance 2.5 Contínuo (10s): reproduz 100% contínuo de 0.00 a 1.00 sem fatiamento picotado!
+      // ZERO transições artificiais (sem circle wipe, sem iris mask, sem cross-dissolve fantasma, sem whip)
+      const mk = (b, a, z, style, dur) => ({
+        ...b,
+        sliceStart: a,
+        sliceEnd: z,
+        cutStyle: style,
+        nxDur: dur,
+        nxWhip: false,
+        noArtTransitions: true,
+        cleanMode: isCleanAssemble
+      });
+      // Veo 3.1 Contínuo (8s) ou Seedance 2.5 Contínuo (10s): reproduz 100% contínuo de 0.00 a 1.00 sem fatiamento picotado nem transição artificial!
       if (S === 1 && baseGenerated[0] && baseGenerated[0].act && (baseGenerated[0].act.isSeedanceContinuous || baseGenerated[0].act.isVeoContinuous)) {
         return [mk(baseGenerated[0], 0.0, 1.0, "continuous_10s", durSec)];
       }
       if (S >= 2 && baseGenerated[0] && baseGenerated[0].act && (baseGenerated[0].act.isSeedanceContinuous || baseGenerated[0].act.isVeoContinuous)) {
         const perDur = Number((durSec / S).toFixed(3));
-        return baseGenerated.map((clip, idx) => mk(clip, 0.0, 1.0, idx === S - 1 ? "hero_close" : "continuous_10s", perDur));
+        return baseGenerated.map((clip) => mk(clip, 0.0, 1.0, "continuous_10s", perDur));
       }
       const targetCuts = durSec <= 12 ? 6 : durSec <= 17 ? 9 : durSec <= 24 ? 12 : 18;
 
@@ -14970,8 +15027,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
   function shieldTikTokCta(text) {
     let t = String(text || "")
-      .replace(/\b(?:toque|clique|clica|toca)\s+(?:no|em)\s+link\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "garanta o seu agora")
-      .replace(/\blink\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "")
+      .replace(/\b(?:sacolinha|carrinho(?!\s+de\s))\b/gi, "")
+      .replace(/\b(?:toque|clique|clica|toca)\s+(?:no|em)\s+link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "toque no botão aqui embaixo")
+      .replace(/\blink\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "")
       .replace(/\b(?:bot[ãa]o|selo)\s+laranja\b/gi, "botão")
       .replace(/\b(?:shopee|mercado\s*livre|aliexpress|shein|temu|magalu|amazon|kwai|capcut)\b/gi, "")
       .replace(/\s*,?\s*(?:enquanto|at[ée])\s+(?:ainda\s+)?(?:tem|tiver|houver|h[áa]|durar)\s+(?:o\s+)?estoque\b/gi, "")
@@ -14998,14 +15056,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           : { min: 580, target: 605, max: 630 };
     const isTikTok = !plat || String(plat).toLowerCase().includes("tiktok");
     const poss = (meta && meta.poss) ? meta.poss : "o seu";
-    // CTA FORTE e direta no fim (benefício; sem escassez/preço). A ÚLTIMA frase é a CTA e não repete expressões da abertura.
+    // CTA OBRIGATÓRIA e segura nos últimos 2s (8.0s–10.0s) para TikTok Shop:
+    // ZERO 'sacolinha', ZERO 'carrinho', ZERO preços, ZERO marcas externas.
     const nxClosings = [
-      "Garanta o seu agora e transforme sua rotina!",
-      "Garanta o seu e tenha acabamento profissional em casa!",
-      "Garanta o seu hoje e sinta a diferença no dia a dia!",
-      "Garanta o seu e tenha praticidade de verdade em casa!",
-      "Leve o seu para casa e eleve a sua rotina!",
-      "Garanta o seu e sinta a diferença desde o primeiro uso!",
+      "Garanta o seu agora mesmo clicando no link abaixo!",
+      "Aproveite enquanto está disponível, toque no botão aqui embaixo!",
+      "Garanta o seu hoje mesmo tocando no botão aqui embaixo!",
+      "Clique no link abaixo agora e garanta o seu!",
+      "Garanta o seu agora clicando no link aqui embaixo!",
+      "Aproveite agora e toque no botão aqui embaixo!",
     ];
     const nxBigrams = (x) => {
       const w = String(x || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((y) => y.length > 1);
@@ -15015,14 +15074,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     };
     const nxStopBg = /^(de |da |do |em |o |a |e |no |na |para |com |um |uma |seu |sua )|( de| da| do| em| o| a| e| no| na| para| com)$/;
     const nxShares = (c, rest) => { const rb = nxBigrams(rest); for (const g of nxBigrams(c)) if (rb.has(g) && !nxStopBg.test(g)) return true; return false; };
-    const nxGoodCta = /(\btoque\b|\bclique\b|\bclica\b|\btoca\b|\bgaranta\b|\bgarante\b|\bleve\b|\bpegue\b)/i;
-    const nxBadCta = /(sacolinha|carrinho(?!\s+de\s)|\blink\b|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$)/i;
+    const nxGoodCta = /(?:clicando\s+no\s+link\s+(?:abaixo|aqui\s+embaixo)|clique\s+no\s+link\s+(?:abaixo|aqui\s+embaixo)|to(?:que|cando)\s+no\s+bot[ãa]o\s+aqui\s+embaixo)/i;
+    const nxBadCta = /(sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)/i;
     const ctaStart = (String(rawText || "").length + d) % nxClosings.length;
     let t = shieldTikTokCta(rawText);
-    // PÓS-GERAÇÃO: qualquer sentença que ainda cite sacolinha/carrinho/link abaixo é removida (entra fechamento natural de benefício)
+    // PÓS-GERAÇÃO: qualquer sentença que ainda cite sacolinha/carrinho/botão laranja/link na bio é removida (entra CTA segura obrigatória)
     let nxCartTail = false;
     {
-      const nxCartRx = /\b(?:sacolinha|carrinho(?!\s+de\s)|link\s+(?:abaixo|aqui\s+embaixo|na\s+bio|da\s+bio|na\s+descri[cç][aã]o))/i;
+      const nxCartRx = /\b(?:sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o))/i;
       const nxSents = t.split(/(?<=[.!?])\s+/);
       if (nxSents.some((x) => nxCartRx.test(x))) nxCartTail = nxCartRx.test(nxSents[nxSents.length - 1]);
       if (nxSents.some((x) => nxCartRx.test(x))) t = nxSents.filter((x) => !nxCartRx.test(x)).join(" ").trim();
@@ -15033,7 +15092,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const restT = lastM ? t.slice(0, lastM.index) : t;
       const lastGood = lastM && nxGoodCta.test(lastSent) && !nxBadCta.test(lastSent) && !nxShares(lastSent, restT);
       if (!lastGood) {
-        if (lastM && !nxCartTail) t = t.slice(0, lastM.index).trim();
+        if (lastM && !nxCartTail && /(\bgaranta\b|\baproveite\b|\bclique\b|\btoque\b|\bleve\b|\bpegue\b)/i.test(lastSent)) {
+          t = t.slice(0, lastM.index).trim();
+        }
         if (t && !/[.!?]$/.test(t)) t += ".";
         let pick = nxClosings[ctaStart];
         for (let k = 0; k < nxClosings.length; k++) {
@@ -16975,7 +17036,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=125"></script>
+  <script src="./nexora-cinema-ui.js?v=126"></script>
 
 <script>
 (function(){
