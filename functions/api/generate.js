@@ -11,6 +11,10 @@
   CLAUSULA_PRECISAO,
   selecionarMoldeDuplaCamada,
   extrairPerfilDinamicoProduto,
+  VEO31_NEGATIVE_PROMPT,
+  sortearCombinacaoVeo31,
+  detectarProtecaoFisicaProduto,
+  montarPromptContinuoVeo31,
 } from "./prompts-database.js";
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
@@ -142,12 +146,12 @@ const ALLOWED_SCENE_MODELS = new Set([
 ]);
 
 // ============================================================================
-// MOTOR DE VÍDEO (v115 — AUTORIZAÇÃO CONCEDIDA):
-// Padrão: Seedance 2.5 Reference-to-Video (10s contínuo, generate_audio:false, 3 keyframes FLUX 3 Edit)
-// Fallback seguro: Seedance 2.5 Flash Reference → MiniMax H3-Max Reference → H3-Max → Veo 3.1 Lite
-// (override sem deploy: env VIDEO_ENGINE ou body.videoEngine)
+// MOTOR DE VÍDEO (v117 — GOOGLE VEO 3.1 CONTÍNUO + MATRIZ COMBINATÓRIA POR NICHO):
+// Padrão econômico: fal-ai/veo3.1/fast/image-to-video (aspect_ratio:"9:16", generate_audio:false → 50% mais barato + Modo Limpo)
+// Modo Ultra opcional: fal-ai/veo3.1/image-to-video (aspect_ratio:"9:16", generate_audio:false)
+// Fallbacks seguros preservados: Veo 3.1 Lite → MiniMax H3-Max → Seedance 2.5 / Kling 2.6 (opcionais)
 // ============================================================================
-const VIDEO_ENGINE = "seedance-2.5";
+const VIDEO_ENGINE = "veo-3.1";
 
 const CLIP_MODEL_SEEDANCE25_REF = "bytedance/seedance-2.5/us/reference-to-video";
 const CLIP_MODEL_SEEDANCE25_FLASH_REF = "bytedance/seedance-2.5/flash/reference-to-video";
@@ -157,13 +161,15 @@ const CLIP_MODEL_H3_MAX_TURBO = "minimax/h3-max-turbo/image-to-video";
 const CLIP_MODEL_WAN22_A14B = "fal-ai/wan/v2.2-a14b/image-to-video";
 const CLIP_MODEL_VEO31_LITE = "fal-ai/veo3.1/lite/image-to-video";
 const CLIP_MODEL_VEO31_FAST = "fal-ai/veo3.1/fast/image-to-video";
+const CLIP_MODEL_VEO31_ULTRA = "fal-ai/veo3.1/image-to-video";
 const CLIP_MODEL_KLING26_PRO = "fal-ai/kling-video/v2.6/pro/image-to-video";
-// Teto econômico padrão (US$ 0,10/s) para motores econômicos; Seedance 2.5 autorizado explicitamente com teto próprio (US$ 0,60/s)
+// Tetos por segundo: econômico padrão <= US$ 0,10/s (Veo 3.1 Fast sem áudio); Ultra opcional <= US$ 0,25/s; Seedance opcional <= US$ 0,60/s
 const MAX_CLIP_USD_PER_SEC = 0.10;
+const MAX_VEO_ULTRA_USD_PER_SEC = 0.25;
 const MAX_SEEDANCE_USD_PER_SEC = 0.60;
 const KLING_CLIP_SECONDS = 5;
 const H3_MAX_RESOLUTION = "768P";
-const VEO_CLIP_SECONDS = 4; // Multi-ângulo real: tomadas rápidas de 4s (suportado nativamente: 4s/6s/8s) com 1 direção cinética forte por clipe!
+const VEO_CLIP_SECONDS = 8; // Prompt contínuo 9:16 em 1 tomada de 8s (suportado nativamente: 4s/6s/8s) evitando cortes picotados!
 function resolveVeoClipSeconds(body) {
   const raw = Number(String(body?.duration ?? body?.clipSeconds ?? body?.veoDuration ?? "").replace(/[^\d.]/g, ""));
   if (raw === 4 || raw === 6 || raw === 8) return raw;
@@ -172,19 +178,21 @@ function resolveVeoClipSeconds(body) {
 
 // Cadeia de fallback por motor
 const VIDEO_ENGINE_CHAINS = {
-  // Padrão v115: Seedance 2.5 Reference-to-Video (multi-keyframe FLUX 3 Edit + referência de ritmo) → Flash → H3 Max fallback seguro
+  // Padrão econômico v117: Google Veo 3.1 Fast (sem áudio nativo) → Veo 3.1 Lite → H3 Max
+  "veo-3.1": [CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE, CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX],
+  // Modo Ultra opcional: Google Veo 3.1 Ultra (sem áudio nativo) → Veo 3.1 Fast → Veo 3.1 Lite
+  "veo-3.1-ultra": [CLIP_MODEL_VEO31_ULTRA, CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE],
+  // Motores alternativos preservados:
   "seedance-2.5": [CLIP_MODEL_SEEDANCE25_REF, CLIP_MODEL_SEEDANCE25_FLASH_REF, CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
-  // Opções manuais econômicas preservadas:
   "h3-max": [CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
   "kling-2.6": [CLIP_MODEL_KLING26_PRO, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
-  "veo-3.1": [CLIP_MODEL_VEO31_LITE, CLIP_MODEL_VEO31_FAST],
-  "veo-3.1-native": [CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE],
 };
 
 // Créditos cobrados do usuário por clipe (mantido 3 — sistema de créditos intacto)
 const CLIP_MODEL_TIERS = {
   [CLIP_MODEL_VEO31_LITE]: 3,
   [CLIP_MODEL_VEO31_FAST]: 3,
+  [CLIP_MODEL_VEO31_ULTRA]: 3,
   [CLIP_MODEL_SEEDANCE25_REF]: 3,
   [CLIP_MODEL_SEEDANCE25_FLASH_REF]: 3,
   [CLIP_MODEL_H3_MAX_REF]: 3,
@@ -195,8 +203,9 @@ const CLIP_MODEL_TIERS = {
 };
 
 const CLIP_MODEL_LABELS = {
-  [CLIP_MODEL_VEO31_LITE]: "Veo 3.1 Lite",
-  [CLIP_MODEL_VEO31_FAST]: "Veo 3.1 Fast",
+  [CLIP_MODEL_VEO31_LITE]: "Google Veo 3.1 Lite (Sem Áudio)",
+  [CLIP_MODEL_VEO31_FAST]: "Google Veo 3.1 Fast (Econômico • Sem Áudio)",
+  [CLIP_MODEL_VEO31_ULTRA]: "Google Veo 3.1 Ultra (Opcional • Sem Áudio)",
   [CLIP_MODEL_SEEDANCE25_REF]: "Seedance 2.5 Reference-to-Video (10s Limpo)",
   [CLIP_MODEL_SEEDANCE25_FLASH_REF]: "Seedance 2.5 Flash Reference (10s Limpo)",
   [CLIP_MODEL_H3_MAX_REF]: "MiniMax H3-Max Reference",
@@ -211,10 +220,11 @@ const CLIP_MODEL_LABELS = {
 const H3_MAX_DURATION = 6;
 
 
-// Custo US$ por SEGUNDO (tabela fal.ai; ajustável via env FAL_CLIP_COSTS_JSON)
+// Custo US$ por SEGUNDO (tabela fal.ai; ajustável via env FAL_CLIP_COSTS_JSON; generate_audio:false reduz custo do Veo 3.1 pela metade)
 const CLIP_COST_USD_PER_SEC_DEFAULT = {
   [CLIP_MODEL_VEO31_LITE]: 0.05,
-  [CLIP_MODEL_VEO31_FAST]: 0.15,
+  [CLIP_MODEL_VEO31_FAST]: 0.10,
+  [CLIP_MODEL_VEO31_ULTRA]: 0.20,
   [CLIP_MODEL_SEEDANCE25_REF]: 0.473,
   [CLIP_MODEL_SEEDANCE25_FLASH_REF]: 0.25,
   [CLIP_MODEL_H3_MAX_REF]: 0.05,
@@ -1125,20 +1135,23 @@ function getRuntimeConfig(env) {
 function normalizeVideoEngine(raw) {
   const s = String(raw || "").trim().toLowerCase();
   if (!s) return "";
+  if (/veo.*ultra/.test(s)) return "veo-3.1-ultra";
+  if (/veo/.test(s)) return "veo-3.1";
   if (/seedance/.test(s)) return "seedance-2.5";
   if (/kling/.test(s)) return "kling-2.6";
   if (/h3|minimax|hailuo/.test(s)) return "h3-max";
-  if (!/veo/.test(s)) return "";
-  return /native|nativ|cinema|audio/.test(s) ? "veo-3.1-native" : "veo-3.1";
+  return "";
 }
 
-// Cadeia permitida: respeita teto econômico (US$ 0,10/s) para motores econômicos e teto autorizado (US$ 0,60/s) para Seedance 2.5
+// Cadeia permitida: teto econômico (US$ 0,10/s) para Veo 3.1 Fast / H3 / Kling; Ultra (US$ 0,25/s); Seedance (US$ 0,60/s)
 function allowedClipChain(engine, costTable) {
   const raw = VIDEO_ENGINE_CHAINS[engine] || VIDEO_ENGINE_CHAINS[VIDEO_ENGINE];
   const table = costTable || CLIP_COST_USD_PER_SEC_DEFAULT;
-  const maxUsd = engine === "seedance-2.5" ? MAX_SEEDANCE_USD_PER_SEC : MAX_CLIP_USD_PER_SEC;
+  const maxUsd = engine === "seedance-2.5"
+    ? MAX_SEEDANCE_USD_PER_SEC
+    : (engine === "veo-3.1-ultra" ? MAX_VEO_ULTRA_USD_PER_SEC : MAX_CLIP_USD_PER_SEC);
   const ok = raw.filter((m) => Number(table[m] ?? 1) <= maxUsd);
-  return ok.length ? ok : VIDEO_ENGINE_CHAINS[VIDEO_ENGINE].filter((m) => Number(table[m] ?? 1) <= MAX_SEEDANCE_USD_PER_SEC);
+  return ok.length ? ok : VIDEO_ENGINE_CHAINS[VIDEO_ENGINE].filter((m) => Number(table[m] ?? 1) <= MAX_CLIP_USD_PER_SEC);
 }
 
 // Prompt compacto (H3/Kling têm limite de caracteres menor que o Veo): reordena para que CÂMERA e TRAVAS fiquem sempre antes do cenário
@@ -1171,7 +1184,7 @@ function resolveSeedanceDuration(body, totalSeconds) {
 }
 
 const isSeedanceModel = (m) => m === CLIP_MODEL_SEEDANCE25_REF || m === CLIP_MODEL_SEEDANCE25_FLASH_REF;
-const isVeoModel = (m) => m === CLIP_MODEL_VEO31_LITE || m === CLIP_MODEL_VEO31_FAST;
+const isVeoModel = (m) => m === CLIP_MODEL_VEO31_LITE || m === CLIP_MODEL_VEO31_FAST || m === CLIP_MODEL_VEO31_ULTRA;
 const isH3Model = (m) => m === CLIP_MODEL_H3_MAX || m === CLIP_MODEL_H3_MAX_REF || m === CLIP_MODEL_H3_MAX_TURBO;
 
 function clipSecondsForModel(model, body, totalSeconds) {
@@ -1547,16 +1560,19 @@ function buildKlingPayload({ prompt, negativePrompt, imageUrl }) {
 }
 
 
-function buildVeoPayload({ prompt, negativePrompt, imageUrl, audio, seed, durationSeconds }) {
+// Google Veo 3.1 (Fast econômico: fal-ai/veo3.1/fast/image-to-video | Ultra opcional: fal-ai/veo3.1/image-to-video)
+// SEMPRE aspect_ratio:"9:16" e generate_audio:false (50% mais barato + Modo Limpo absoluto) + negative_prompt objetivo em campo separado
+function buildVeoPayload({ prompt, negativePrompt, imageUrl, seed, durationSeconds }) {
   const dur = [4, 6, 8].includes(Number(durationSeconds)) ? Number(durationSeconds) : VEO_CLIP_SECONDS;
+  const negFinal = String(negativePrompt || VEO31_NEGATIVE_PROMPT || VEO_NEGATIVE_PROMPT).slice(0, 950);
   return {
     prompt: sanitizeVideoPositivePrompt(prompt, 3400),
-    negative_prompt: String(negativePrompt || VEO_NEGATIVE_PROMPT).slice(0, 950),
+    negative_prompt: negFinal,
     image_url: imageUrl,
     aspect_ratio: "9:16",
     duration: `${dur}s`,
     resolution: "720p",
-    generate_audio: audio === true,
+    generate_audio: false,
     ...(Number.isFinite(seed) ? { seed } : {}),
   };
 }
@@ -1582,7 +1598,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v115_flux3_seedance25_audit_gate";
+const PIPELINE_VERSION = "v117_veo31_continuous_niche_matrix";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -4878,9 +4894,42 @@ export async function onRequestPost(context) {
       const refVideoUrls = refMotionGuide.videoUrl ? [refMotionGuide.videoUrl] : [];
       const auditCorrectiveEn = cleanInlineText(sanitizeTrademarks(String(body?.correctivePrompt || ""), "en").text, 420);
       const compactRaw = composeCompactVideoPrompt(veoPromptRaw);
+      let veoContinuousMeta = null;
       for (const model of chain.slice(chainSkip)) {
         let payload;
-        if (isSeedanceModel(model)) {
+        if (isVeoModel(model)) {
+          veoClipSeconds = resolveVeoClipSeconds(body);
+          const perfilClip = extrairPerfilDinamicoProduto({
+            nomeProduto: body?.nomeProduto || body?.productName || "",
+            detalhesProduto: body?.detalhesProduto || body?.visualDescription || "",
+            detalheMacro: body?.detalheMacro || body?.macroDetail || "",
+            publicoInformado: veoFields?.audience || "",
+            nichoForcado: nicheKey,
+          });
+          const veoContinuous = montarPromptContinuoVeo31({
+            nomeProduto: sanitizeTrademarks(String(body?.nomeProduto || body?.productName || ""), "en").text,
+            identidade: identityAnchorClip,
+            detalhesMacro: sanitizeTrademarks(String(body?.detalheMacro || body?.macroDetail || ""), "en").text
+              || (Array.isArray(veoFields?.details) ? veoFields.details.filter(Boolean).slice(0, 4).join(", ") : ""),
+            publico: veoFields?.audience || perfilClip.publico,
+            nicho: nicheKey,
+            duracaoSegundos: veoClipSeconds,
+            semente: variationSeed,
+            cenarioOverride: sanitizeTrademarks(String(body?.lockedEnvironmentPrompt || veoFields?.surface || ""), "en").text,
+            mao: veoFields?.hand || perfilClip.mao,
+            usoReal: perfilClip.usoReal,
+            historicoAssinaturas: Array.isArray(body?.usedDirectionSignatures) ? body.usedDirectionSignatures : [],
+            correcaoAuditoria: [promptFix, auditCorrectiveEn].filter(Boolean).join(" "),
+          });
+          veoContinuousMeta = veoContinuous;
+          payload = buildVeoPayload({
+            prompt: toFalSafePrompt(veoContinuous.prompt, 3400),
+            negativePrompt: veoContinuous.negativePrompt,
+            imageUrl: stitch.imageUrl,
+            seed,
+            durationSeconds: veoClipSeconds,
+          });
+        } else if (isSeedanceModel(model)) {
           const refs = (refImages.length ? refImages : [stitch.imageUrl]).slice(0, 4);
           if (stitch.imageUrl && !refs.includes(stitch.imageUrl) && refs.length < 4) refs.unshift(stitch.imageUrl);
           const seedanceDur = Number(resolveSeedanceDuration(body, totalVideoSeconds));
@@ -4924,7 +4973,7 @@ export async function onRequestPost(context) {
           veoClipSeconds = KLING_CLIP_SECONDS;
         } else {
           veoClipSeconds = resolveVeoClipSeconds(body);
-          payload = buildVeoPayload({ prompt: `${veoPromptFinal}${auditCorrectiveEn ? ` ${auditCorrectiveEn}` : ""}`, negativePrompt: VEO_NEGATIVE_PROMPT, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed, durationSeconds: veoClipSeconds });
+          payload = buildVeoPayload({ prompt: `${veoPromptFinal}${auditCorrectiveEn ? ` ${auditCorrectiveEn}` : ""}`, negativePrompt: VEO31_NEGATIVE_PROMPT, imageUrl: stitch.imageUrl, seed, durationSeconds: veoClipSeconds });
         }
         sentPayloadPrompt = payload.prompt;
         upstream = await falFetch(model, falKey, "POST", payload);
@@ -4945,8 +4994,8 @@ export async function onRequestPost(context) {
         videoEngine,
         engineAttempts: attempts,
         pipeline: PIPELINE_VERSION,
-        veoNativeAudio: veoNativeAudio && usedEndpoint === CLIP_MODEL_VEO31_FAST,
-        generateAudio: isSeedanceModel(usedEndpoint) ? false : (veoNativeAudio && usedEndpoint === CLIP_MODEL_VEO31_FAST),
+        veoNativeAudio: false,
+        generateAudio: false,
         resolution: "720p",
         clipSeconds: veoClipSeconds,
         clipsNeeded: clipPlan.clipsNeeded,
@@ -4956,23 +5005,27 @@ export async function onRequestPost(context) {
         stitchSource: stitch.source,
         cutIndex: stitch.cutIndex,
         seed,
+        veoMatrixSignature: veoContinuousMeta?.assinatura || "",
+        physicalProtectionCategory: veoContinuousMeta?.protecaoFisica?.categoriaFisica || "",
         referenceGuideFile: refMotionGuide.file,
         referenceVideoAttached: refVideoUrls.length > 0,
         prompt: sentPayloadPrompt || veoPromptFinal,
         pipelineAudit: {
           endpoint: usedEndpoint,
           fallbackChain: chain,
-          pngAnchorMode: isSeedanceModel(usedEndpoint) ? "flux3_3keyframes_reference_to_video" : "single_angle_per_shot",
+          pngAnchorMode: isVeoModel(usedEndpoint) ? "veo31_continuous_opaque_single_unit" : (isSeedanceModel(usedEndpoint) ? "flux3_3keyframes_reference_to_video" : "single_angle_per_shot"),
           shotAngleRole,
           durationParam: `${veoClipSeconds}s`,
           imageParam: isSeedanceModel(usedEndpoint) ? "image_urls" : (usedEndpoint === CLIP_MODEL_H3_MAX_REF ? "reference_image_urls" : (usedEndpoint === CLIP_MODEL_KLING26_PRO ? "start_image_url" : "image_url")),
           aspectRatioParam: "9:16",
           referenceImagesSent: isSeedanceModel(usedEndpoint) ? Math.min(4, Math.max(1, refImages.length)) : Math.min(2, refImages.length),
           referenceVideoSent: refVideoUrls.length,
-          generateAudioParam: isSeedanceModel(usedEndpoint) ? false : (veoNativeAudio && usedEndpoint === CLIP_MODEL_VEO31_FAST),
-          maxUsdPerSec: videoEngine === "seedance-2.5" ? MAX_SEEDANCE_USD_PER_SEC : MAX_CLIP_USD_PER_SEC,
+          generateAudioParam: false,
+          veoMatrixSignature: veoContinuousMeta?.assinatura || "",
+          physicalCategory: veoContinuousMeta?.protecaoFisica?.categoriaFisica || "",
+          maxUsdPerSec: videoEngine === "seedance-2.5" ? MAX_SEEDANCE_USD_PER_SEC : (videoEngine === "veo-3.1-ultra" ? MAX_VEO_ULTRA_USD_PER_SEC : MAX_CLIP_USD_PER_SEC),
           promptChars: (sentPayloadPrompt || veoPromptFinal).length,
-          negativePromptChars: VEO_NEGATIVE_PROMPT.length,
+          negativePromptChars: (veoContinuousMeta?.negativePrompt || VEO31_NEGATIVE_PROMPT).length,
         },
       };
     } else if (action === "submit_music") {
@@ -5084,8 +5137,19 @@ export async function onRequestPost(context) {
         MINIMAX_MAP[voiceIdRaw] ||
         (gender === "female" ? "Lively_Girl" : "Deep_Voice_Man");
       const kokoroVoice = gender === "female" ? "pf_dora" : "pm_alex";
+      const wantsEconomicKokoro =
+        body.economicTts === true ||
+        String(body.ttsMode || "").toLowerCase() === "economic" ||
+        /^(kokoro|pf_|pm_)/i.test(voiceIdRaw);
 
-      if ((engIdx === 0 && isMiniMaxChoice) || (engIdx === 1 && !isMiniMaxChoice)) {
+      if (wantsEconomicKokoro && engIdx === 0 && !customVoiceId) {
+        usedEndpoint = "fal-ai/kokoro/brazilian-portuguese";
+        upstream = await falFetch(usedEndpoint, falKey, "POST", {
+          prompt: textClean,
+          voice: /^(pf_|pm_)/i.test(voiceIdRaw) ? voiceIdRaw : kokoroVoice,
+          speed: Math.min(1.35, Math.max(0.75, reqSpeed)),
+        });
+      } else if ((engIdx === 0 && isMiniMaxChoice) || (engIdx === 1 && !isMiniMaxChoice)) {
         usedEndpoint = "fal-ai/minimax/speech-02-hd";
         upstream = await falFetch(usedEndpoint, falKey, "POST", {
           text: textClean,

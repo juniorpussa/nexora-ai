@@ -1190,12 +1190,12 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
   function forceVeoDefault() {
     const ve = document.getElementById("videoEngine");
     if (!ve) return;
-    // V115: motor padrão = Seedance 2.5 Reference-to-Video + FLUX 3 Image Edit (H3-Max e Kling ficam como opções manuais)
-    const sdOpt = Array.from(ve.options).find((o) => o.value === "seedance_25");
-    if (sdOpt && !ve.dataset.nxUserPicked) ve.value = "seedance_25";
+    // V117: motor padrão econômico = Google Veo 3.1 Fast Contínuo (sem áudio nativo); Ultra/Seedance/H3/Kling ficam como opções
+    const veoOpt = Array.from(ve.options).find((o) => o.value === "veo31_fast");
+    if (veoOpt && !ve.dataset.nxUserPicked) ve.value = "veo31_fast";
     else {
-      const h3Opt = Array.from(ve.options).find((o) => o.value === "h3_max");
-      if (h3Opt && !ve.dataset.nxUserPicked) ve.value = "h3_max";
+      const sdOpt = Array.from(ve.options).find((o) => o.value === "seedance_25");
+      if (sdOpt && !ve.dataset.nxUserPicked) ve.value = "seedance_25";
     }
     if (!ve.dataset.nxBound) {
       ve.dataset.nxBound = "1";
@@ -2331,7 +2331,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
             const prod = getProductInfoFromDOM();
             parsed.usePromptDatabase = true;
             parsed.personaGender = document.getElementById("inlineVoiceGender")?.value || "";
-            parsed.engine = document.getElementById("videoEngine")?.value || "seedance_25";
+            parsed.engine = document.getElementById("videoEngine")?.value || "veo31_fast";
             parsed.nomeProduto = parsed.nomeProduto || prod.nome || "premium commercial product";
             parsed.detalhesProduto = parsed.detalhesProduto || prod.detalhes;
             parsed.detalheMacro = parsed.detalheMacro || prod.macro;

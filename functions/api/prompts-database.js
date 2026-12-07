@@ -726,3 +726,465 @@ export function selecionarMoldeDuplaCamada({
     promptMolde,
   };
 }
+
+// ============================================================================
+// V117 — MATRIZ COMBINATÓRIA POR NICHO + PROTEÇÃO FÍSICA + PROMPT CONTÍNUO VEO 3.1
+// Arquitetura leve (câmera × cenário × iluminação × ritmo) com seleção aleatória real
+// e anti-repetição para que anunciantes diferentes do mesmo produto recebam vídeos distintos.
+// ============================================================================
+export const VEO31_NEGATIVE_PROMPT =
+  "no burned text, no subtitles, no captions, no words, no numbers, no watermarks, no brand logos, no visible prices, " +
+  "no extra parts, no extra legs, no extra handles, no mutated product, no incoherent disassembly, no fake supports, no acrylic stand, " +
+  "no static camera, no frozen frame, no static hold at end, no black cutout background, no cross-dissolve at start, no ghosting at 00:00, " +
+  "no horizontal flip, no mirrored framing, no split-screen, no neon rings, no glowing outline, no sparkles, no extra fingers, no embedded voice";
+
+export const MATRIZ_COMBINATORIA_VEO31 = {
+  casa_cozinha: {
+    nome: "Casa & Cozinha",
+    cenarios: [
+      "a bright modern gourmet kitchen countertop in honed warm quartz with soft natural depth behind",
+      "a clean natural oak dining table inside a sunlit contemporary apartment with airy background bokeh",
+      "a sleek brushed stainless culinary prep island with ceramic accents softly blurred in the distance",
+      "a minimalist white-tiled kitchen counter beside a window with morning light and subtle greenery bokeh",
+      "a warm travertine home counter inside a tidy modern living space with creamy shallow depth of field",
+      "a clean matte stone breakfast bar with soft natural reflections and uncluttered home depth",
+    ],
+    movimentos: [
+      "smooth continuous dolly push-in curving gently into a three-quarter tabletop profile glide",
+      "steady stabilized lateral tracking sweep seamlessly approaching a crisp close-up material pass",
+      "fluid elevated 45-degree descending glide settling into an eye-level hero showcase",
+      "silky tabletop-level orbital sweep gliding smoothly from front three-quarter to opposite contour",
+      "controlled continuous push-in transitioning into a calm slow pull-back hero reveal",
+    ],
+    iluminacoes: [
+      "soft morning window daylight from the side with gentle natural fill and crisp grounded contact shadow",
+      "large diffused overhead studio softbox wrapping clean satin highlights across real surfaces",
+      "warm natural afternoon kitchen light with soft bounce fill and true-to-life color accuracy",
+      "balanced neutral three-point commercial daylight with clean whites and natural surface reflections",
+      "bright overcast architectural window light preserving authentic material texture without harsh glare",
+    ],
+    ritmos: [
+      "steady editorial flow: opening establishing push-in, smooth lateral 3D read, tactile macro glide, continuous closing pull-back",
+      "fluid single-take commercial cadence: decisive entry framing, calm continuous contour glide, practical close inspection, live-motion finale",
+      "progressive flagship rhythm: crisp hero introduction, smooth side-profile sweep, close craftsmanship focus, steady closing dolly",
+      "clean modern showcase tempo: balanced center reveal, natural ergonomic scale read, rich material detail pass, uninterrupted end glide",
+    ],
+  },
+  beleza_cuidados: {
+    nome: "Beleza & Cuidados Pessoais",
+    cenarios: [
+      "an illuminated Carrara white marble vanity counter with soft creamy bokeh and clean natural reflections",
+      "a polished dark veined marble beauty plinth inside a serene luxury spa studio",
+      "a refined travertine stone shelf with soft diffused morning window light and subtle botanical bokeh",
+      "a bright contemporary dressing table beside sheer sunlit curtains with soft mirror reflections",
+      "a smooth matte cream architectural vanity surface with warm boutique depth behind",
+      "a sleek satin-glass beauty counter under clean diffused daylight with velvety background blur",
+    ],
+    movimentos: [
+      "silky fluid camera orbit gliding smoothly around the centered piece with gentle depth-of-field roll",
+      "delicate continuous push-in sweeping cleanly over glossy/matte contours into a calm closing pull-back",
+      "graceful low tabletop arc-free lateral glide showcasing luminous surface reflections and authentic finish",
+      "smooth elevated three-quarter glide flowing effortlessly into an intimate macro material showcase",
+      "controlled continuous dolly-in paired with a soft specular light glide and silky dolly-out finale",
+    ],
+    iluminacoes: [
+      "luminous diffused spa-studio softbox key with gentle warm-neutral backlight carving clean silhouettes",
+      "soft golden morning window light wrapping delicate specular sheen across glass, metal and satin textures",
+      "balanced neutral high-key beauty studio lighting with crisp true-to-life color fidelity and grounded shadow",
+      "refined warm vanity lighting (~3400K) paired with clean neutral frontal fill and creamy circular bokeh",
+      "large overhead silk-diffused softbox with subtle directional side sculpting light and zero harsh glare",
+    ],
+    ritmos: [
+      "sensuous luxury beauty cadence: luminous opening reveal, fluid contour orbit, intimate surface close-up, silky continuous pull-back",
+      "editorial skincare flow: crisp centered hero push-in, gentle reflection glide, tactile finish study, unbroken closing motion",
+      "high-trust salon showcase rhythm: clean establishing beauty shot, smooth ergonomic presentation, close build detail, calm closing dolly",
+      "refined commercial glide: balanced safe-zone hero entry, continuous lateral depth pass, crisp macro detail, live-motion outro",
+    ],
+  },
+  saude_suplementos: {
+    nome: "Saúde & Suplementos",
+    cenarios: [
+      "a clean dark basalt stone studio surface with crisp architectural depth and high-contrast clarity",
+      "a bright minimalist wellness kitchen counter in light stone with soft morning daylight behind",
+      "a crisp modern laboratory-clean studio tabletop with subtle matte reflections and airy bokeh",
+      "a clean light-wood fitness corner bench with soft natural daylight and blurred modern interior",
+      "a honed dark slate plinth inside a spotless high-contrast commercial studio",
+      "a pure off-white architectural stone counter bathed in crisp natural daylight",
+    ],
+    movimentos: [
+      "confident steady dolly push-in preserving razor-sharp untouched label clarity through a smooth three-quarter glide",
+      "stabilized lateral hero sweep gliding cleanly across cap, seal, and packaging contours without distorting text",
+      "controlled low-angle flagship push-in smoothly rising to eye-level with continuous subtle motion",
+      "crisp front-to-three-quarter studio glide showcasing authentic packaging structure and clean finish",
+      "steady continuous push-in flowing smoothly into a controlled slow dolly-out hero framing",
+    ],
+    iluminacoes: [
+      "crisp high-contrast neutral studio softbox preserving 100% authentic packaging typography with zero glare",
+      "clean bright morning daylight with balanced frontal fill and realistic grounded contact shadow",
+      "large overhead commercial diffuser paired with gentle side sculpting light for crisp structural depth",
+      "neutral architectural studio key light with pure whites, clean contrast, and zero artificial color cast",
+      "soft overcast natural daylight keeping every color and real printed detail razor-sharp",
+    ],
+    ritmos: [
+      "high-trust clinical-commercial cadence: crisp centered opening, clean 3D packaging read, tactile cap/seal close-up, steady closing push-in",
+      "energetic wellness showcase: confident hero entry, smooth three-quarter orbit, natural hand scale proof, unbroken closing glide",
+      "clean performance flow: razor-sharp front reveal, controlled contour sweep, authentic texture inspection, continuous live ending",
+      "flagship nutrition tempo: balanced safe-zone hero framing, calm continuous camera travel, sharp detail focus, non-static outro",
+    ],
+  },
+  eletronicos: {
+    nome: "Eletrônicos",
+    cenarios: [
+      "a sleek matte dark slate tech studio desk with clean architectural depth and soft neutral bokeh",
+      "a minimalist brushed-aluminum creator workbench under soft diffused overhead lighting",
+      "a refined walnut-and-graphite modern desk setup with softly blurred ambient depth behind",
+      "a clean architectural concrete studio surface with precise directional side light",
+      "a dark obsidian matte tabletop inside a minimalist industrial design studio",
+      "a crisp light-gray architectural studio desk with soft natural daylight and subtle reflections",
+    ],
+    movimentos: [
+      "precision-stabilized linear dolly push-in transitioning seamlessly into a smooth lateral profile glide",
+      "controlled tabletop three-quarter orbit showcasing machined bevels, ports, and flush seams",
+      "crisp macro tracking glide moving steadily across authentic hardware textures and buttons",
+      "commanding low-angle hero dolly gliding upward and sideways in uninterrupted live motion",
+      "smooth elevated 45-degree glide descending gently into a centered flagship push-in",
+    ],
+    iluminacoes: [
+      "precision overhead studio softbox wrapping clean satin gradients across matte and metallic housing",
+      "neutral architectural skylight with crisp directional side light sculpting machined edges",
+      "balanced HDR commercial studio key light preserving true dark/metallic contrast without blown highlights",
+      "clean diffused cool-neutral studio lighting with realistic ambient occlusion under the base",
+      "refined editorial side lighting with soft frontal fill revealing authentic buttons and finish",
+    ],
+    ritmos: [
+      "flagship industrial-design cadence: bold centered hero push-in, smooth 3/4 profile read, 100mm hardware macro, continuous dolly-out",
+      "precision tech showcase: crisp establishing entry, steady lateral contour tracking, tactile button/port focus, live closing glide",
+      "quiet-luxury engineering flow: calm symmetrical approach, smooth angle sweep, sharp material study, uninterrupted hero outro",
+      "modern gadget rhythm: decisive center reveal, practical scale demonstration, clean detail pass, continuous slow push-in",
+    ],
+  },
+  automotivo: {
+    nome: "Automotivo",
+    cenarios: [
+      "a clean dark carbon-textured automotive studio bench with soft diffused garage skylight behind",
+      "a modern car interior center console in matte leather and dark trim under clean daylight",
+      "a polished dark stone automotive showroom surface with subtle natural reflections and deep bokeh",
+      "a tidy industrial steel workbench with soft overhead daylight and clean workshop depth",
+      "a clean matte basalt tabletop inside a crisp modern detailing studio",
+      "a sunlit minimalist driveway stone ledge with blurred contemporary automotive architecture behind",
+    ],
+    movimentos: [
+      "steady low-angle hero dolly gliding smoothly along rugged contours and mounting hardware",
+      "controlled three-quarter tabletop orbit showcasing sturdy build thickness and functional controls",
+      "stabilized push-in smoothly revealing authentic surface grain, connectors, and compact proportions",
+      "clean lateral tracking pass transitioning seamlessly into a firm continuous closing reveal",
+      "measured elevated descent settling smoothly into a commanding eye-level hero glide",
+    ],
+    iluminacoes: [
+      "crisp overcast automotive studio daylight with clean directional side sculpting and grounded shadow",
+      "large diffused overhead detailing-bay softbox wrapping smooth highlights across dark/metallic finishes",
+      "neutral natural cabin daylight with soft fill preserving true matte, rubber, and metal textures",
+      "high-contrast clean studio key light with subtle edge separation and zero artificial neon glare",
+      "balanced neutral commercial illumination highlighting durable construction cleanly",
+    ],
+    ritmos: [
+      "rugged automotive cadence: grounded hero opening, sturdy 3/4 profile sweep, functional hardware close-up, steady closing push-in",
+      "clean detailing-studio flow: decisive center reveal, smooth contour tracking, real ergonomic handling, continuous closing glide",
+      "precision upgrade rhythm: bold low-angle entry, calm orbital depth read, crisp material focus, live-motion outro",
+      "practical driver-focused tempo: clear establishing view, tactile build inspection, natural scale proof, uninterrupted finish",
+    ],
+  },
+  moda_acessorios: {
+    nome: "Moda & Acessórios",
+    cenarios: [
+      "a bright upscale boutique travertine counter bathed in soft natural window daylight",
+      "a warm minimalist dressing room vanity with soft architectural paneling and creamy bokeh",
+      "a sunlit natural linen studio surface with clean soft shadows and airy editorial depth",
+      "a refined dark walnut boutique plinth with soft warm directional spotlighting",
+      "a minimalist concrete-and-glass architectural gallery bathed in soft overcast skylight",
+      "a clean off-white cyclorama boutique tabletop with subtle natural floor reflection",
+    ],
+    movimentos: [
+      "graceful continuous editorial push-in gliding into a refined three-quarter silhouette sweep",
+      "smooth lateral couture tracking revealing authentic stitching, hardware sheen, and natural drape",
+      "silky studio glide moving closely over material grain before pulling back into a poised hero close",
+      "gentle elevated 45-degree sweep settling smoothly into an intimate craftsmanship close-up",
+      "calm architectural dolly glide allowing soft natural daylight to roll cleanly across surfaces",
+    ],
+    iluminacoes: [
+      "soft overcast natural architectural skylight with zero harsh shadows and quiet-luxury fidelity",
+      "warm diffused boutique window light (~3400K) creating flattering soft shadows and natural sheen",
+      "large diffused editorial studio softbox with true-to-life textile and metallic color accuracy",
+      "gentle golden-hour side daylight paired with clean neutral bounce fill and creamy bokeh",
+      "clean high-key fashion-studio lighting highlighting authentic weave, leather, or hardware finish",
+    ],
+    ritmos: [
+      "quiet-luxury editorial cadence: poised opening push-in, smooth silhouette sweep, tactile material close-up, slow continuous outro",
+      "modern boutique flow: bright establishing hero, gentle lateral contour pass, authentic handling proof, uninterrupted closing glide",
+      "refined fashion showcase: clean center reveal, close stitching/hardware study, natural scale presentation, live closing motion",
+      "aspirational lookbook tempo: calm continuous camera travel, rich surface texture focus, effortless hero pull-back",
+    ],
+  },
+  utilidades: {
+    nome: "Utilidades",
+    cenarios: [
+      "a bright clean light-wood everyday workbench with soft natural window daylight behind",
+      "a tidy modern home tabletop in matte off-white stone with airy indoor bokeh",
+      "a clean brushed-steel and oak practical workshop counter under soft neutral overhead light",
+      "a sunlit minimalist utility shelf with uncluttered modern interior depth",
+      "a solid matte slate workbench with crisp neutral studio lighting and grounded contact shadow",
+      "a clean architectural concrete desk beside a bright daylight window",
+    ],
+    movimentos: [
+      "smooth stabilized tabletop push-in keeping rigid product geometry completely steady and sharp",
+      "calm controlled lateral slide revealing exact proportions, grip ergonomics, and real construction",
+      "steady elevated 45-degree tabletop glide descending smoothly toward authentic build details",
+      "gentle three-quarter studio sweep paired with calm continuous pull-back for clear utility read",
+      "measured eye-level dolly glide flowing seamlessly into a crisp close-up construction pass",
+    ],
+    iluminacoes: [
+      "clean bright neutral window daylight with soft fill and unmistakable grounded contact shadow",
+      "large diffused overhead studio softbox delivering razor-sharp visibility of every real part",
+      "balanced three-point neutral commercial lighting with zero artificial glare or color tint",
+      "soft overcast natural daylight preserving true plastic, metal, and grip textures cleanly",
+      "crisp high-clarity workbench lighting keeping exact component alignment unmistakable",
+    ],
+    ritmos: [
+      "high-clarity utility cadence: grounded hero opening, calm rigid 3/4 read, close build-quality pass, steady closing motion",
+      "practical commercial flow: clear center introduction, natural 5-finger ergonomic grip, real material detail, continuous outro",
+      "precision-safe showcase: smooth controlled push-in, stable side contour glide, razor-sharp craftsmanship focus, non-static ending",
+      "everyday problem-solver tempo: crisp safe-zone reveal, authentic scale presentation, tactile finish read, live closing glide",
+    ],
+  },
+  universal: {
+    nome: "Universal",
+    cenarios: [
+      "a clean modern architectural stone tabletop with soft natural daylight and airy background bokeh",
+      "a warm minimalist oak surface inside a bright contemporary studio with subtle depth",
+      "a sleek matte honed-slate commercial plinth with soft diffused studio depth behind",
+      "a bright off-white studio counter with gentle natural reflections and clean breathing room",
+      "a refined concrete-and-wood modern interior tabletop bathed in soft overcast window light",
+      "a minimalist boutique surface in honed travertine with creamy shallow depth of field",
+    ],
+    movimentos: [
+      "smooth continuous dolly push-in gliding effortlessly into a clean three-quarter contour reveal",
+      "stabilized lateral studio sweep flowing smoothly into a sharp close-up material inspection",
+      "fluid elevated 45-degree glide settling into a commanding centered hero presentation",
+      "steady tabletop orbital pass resolving into a silky continuous dolly-out finale",
+      "controlled continuous push-in paired with gentle natural light roll-off until the very last frame",
+    ],
+    iluminacoes: [
+      "balanced neutral three-point commercial studio lighting with soft key, gentle side sculpting, and grounded contact shadow",
+      "soft overcast natural architectural skylight preserving 100% authentic colors and material grain",
+      "large diffused overhead commercial softbox wrapping smooth satin highlights across the product",
+      "bright natural window daylight with clean bounce fill and creamy circular background bokeh",
+      "clean neutral HDR commercial illumination with crisp micro-contrast and zero artificial tint",
+    ],
+    ritmos: [
+      "flagship 9:16 commercial cadence: crisp hero push-in, smooth 3D lateral read, sharp macro texture pass, continuous live-motion closing",
+      "clean direct-to-consumer flow: balanced safe-zone opening, steady contour sweep, functional real-world proof, unbroken closing glide",
+      "editorial showcase tempo: decisive establishing approach, tactile craftsmanship detail, natural scale presentation, continuous slow pull-back",
+      "modern high-retention rhythm: smooth continuous camera motion across opening, 3D volume read, material detail, and live-action outro",
+    ],
+  },
+};
+
+const NICHE_TO_VEO31_GROUP = {
+  casa_cozinha: "casa_cozinha",
+  beleza_manicure: "beleza_cuidados",
+  perfumes: "beleza_cuidados",
+  saude_bem_estar: "saude_suplementos",
+  tech_gadgets: "eletronicos",
+  relogios: "eletronicos",
+  automotivo: "automotivo",
+  moda_acessorios: "moda_acessorios",
+  oculos: "moda_acessorios",
+  calcados: "moda_acessorios",
+  ferramentas: "utilidades",
+  pet: "utilidades",
+  brinquedos: "utilidades",
+  universal: "universal",
+};
+
+export function mapearNichoMatrizVeo31(nicho = "universal") {
+  const k = String(nicho || "universal").trim().toLowerCase();
+  if (MATRIZ_COMBINATORIA_VEO31[k]) return k;
+  return NICHE_TO_VEO31_GROUP[k] || "universal";
+}
+
+// Proteção física automática por categoria física do produto identificado na foto
+export function detectarProtecaoFisicaProduto({ nomeProduto = "", detalhesProduto = "", detalheMacro = "", nicho = "universal" } = {}) {
+  const s = normalizarTexto(`${nomeProduto} ${detalhesProduto} ${detalheMacro}`);
+  const isFerramentaArticulada =
+    ehProdutoDePrecisao(s) ||
+    /\b(alicate|cortador|pinca|tesoura|estilete|lamina|chave|furadeira|parafusadeira|ferramenta|martelo|serra|descascador|abridor|ralador|espatula|faca|articulad|dobradica|engrenagem|mola|disco seletor|peca pequena|micro|cabo|alca|haste|plier|scissor|tweezer|cutter|tool|clipper|trimmer|blade|hinge)\b/.test(s);
+  const isFrascoCosmetico =
+    !isFerramentaArticulada &&
+    (nicho === "perfumes" ||
+      /\b(perfume|body splash|colonia|fragrancia|serum|oleo|creme|hidratante|shampoo|condicionador|tonico|sabonete liquido|bruma|spray|borrifador|frasco|vidro|pump|conta[- ]?gotas|cosmetico|skincare|lo[cç]ao|gel facial|gloss|batom liquido|bottle|flacon|mist)\b/.test(s));
+  const isSuplementoEmbalagem =
+    !isFerramentaArticulada &&
+    !isFrascoCosmetico &&
+    (nicho === "saude_bem_estar" ||
+      /\b(suplemento|creatina|whey|proteina|capsula|capsulas|vitamina|magnesio|colageno|omega|pre[- ]?treino|pote|frasco suplemento|rotulo|embalagem|supplement|capsules|jar)\b/.test(s));
+
+  if (isFerramentaArticulada) {
+    return {
+      categoriaFisica: "ferramenta_articulado_precisao",
+      direcaoMovimento:
+        "smooth, ultra-stable, strictly controlled tabletop camera movements preserving 100% rigid solid geometry, exact component count, and fixed articulation; product rests firmly flat on its broad side or is held steadily in a calm five-finger human grip to display real ergonomics — strictly NO simulated cutting, snapping, bending, extra legs, extra handles, invented supports, or incoherent disassembly",
+      posturaObrigatoria:
+        "resting solidly flat on its broad side on the clean flat surface with crisp grounded contact shadow (or held calmly by a realistic five-finger hand), never balanced upright on thin tips and never floating",
+      rigidoEstrito: true,
+    };
+  }
+  if (isFrascoCosmetico) {
+    return {
+      categoriaFisica: "frasco_cosmetico",
+      direcaoMovimento:
+        "fluid, graceful orbital camera glides with natural backlit translucency, clean light reflections sweeping across glass/packaging contours, and subtle realistic micro-droplets or fine backlit mist where coherent with the container — bottle stays firmly grounded on its real wide base with exact silhouette, cap, and proportions intact",
+      posturaObrigatoria:
+        "standing solidly on its real wide flat base directly on the marble or stone surface with natural reflections and grounded contact shadow, never floating or tilted unnaturally",
+      rigidoEstrito: false,
+    };
+  }
+  if (isSuplementoEmbalagem) {
+    return {
+      categoriaFisica: "suplemento_embalagem",
+      direcaoMovimento:
+        "crisp, stable high-contrast studio camera push-in and gentle three-quarter sweep preserving 100% untouched real packaging label typography and cap proportions with zero gibberish, subtle natural condensation or studio reflections only, and solid tabletop grounding throughout",
+      posturaObrigatoria:
+        "standing solidly on its flat base on the clean surface with crisp grounded contact shadow and fully legible untouched real label",
+      rigidoEstrito: false,
+    };
+  }
+  return {
+    categoriaFisica: "vestuario_acessorio_solido",
+    direcaoMovimento:
+      "smooth, confident commercial camera sweep and controlled macro glide highlighting authentic surface grain, seams, hardware, and real-world proportions while maintaining rigid physical integrity, grounded gravity, and purposeful five-finger natural human presentation when hands appear",
+    posturaObrigatoria:
+      "resting solidly on its natural widest base directly on the flat niche surface with grounded contact shadow (or presented naturally by a five-finger human hand), never floating and never on invented stands",
+    rigidoEstrito: false,
+  };
+}
+
+function entropiaRealInt(max) {
+  const m = Math.max(1, Math.floor(Number(max) || 1));
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      const a = new Uint32Array(1);
+      crypto.getRandomValues(a);
+      return a[0] % m;
+    }
+  } catch (_) {}
+  return Math.floor(Math.random() * m);
+}
+
+// Sorteio combinatório anti-repetição (câmera × cenário × iluminação × ritmo)
+export function sortearCombinacaoVeo31({
+  nicho = "universal",
+  nomeProduto = "",
+  detalhesProduto = "",
+  detalheMacro = "",
+  semente = "",
+  historicoAssinaturas = [],
+} = {}) {
+  const nichoDet = CENARIOS_NICHO[nicho] ? nicho : detectarCategoriaProduto(nomeProduto, detalhesProduto);
+  const grupo = mapearNichoMatrizVeo31(nichoDet);
+  const mat = MATRIZ_COMBINATORIA_VEO31[grupo] || MATRIZ_COMBINATORIA_VEO31.universal;
+  const usados = new Set(Array.isArray(historicoAssinaturas) ? historicoAssinaturas.map(String) : []);
+  const protecaoFisica = detectarProtecaoFisicaProduto({ nomeProduto, detalhesProduto, detalheMacro, nicho: nichoDet });
+
+  // Mistura semente opcional com entropia real (usuários diferentes com o mesmo produto sempre recebem combinações distintas)
+  let pick = null;
+  for (let tentativa = 0; tentativa < 10; tentativa++) {
+    const salt = `${semente || ""}|${Date.now()}|${entropiaRealInt(1e9)}|${tentativa}`;
+    const rng = hashSemente(salt);
+    const iCen = (rng() + entropiaRealInt(mat.cenarios.length)) % mat.cenarios.length;
+    const iMov = (rng() + entropiaRealInt(mat.movimentos.length)) % mat.movimentos.length;
+    const iLuz = (rng() + entropiaRealInt(mat.iluminacoes.length)) % mat.iluminacoes.length;
+    const iRit = (rng() + entropiaRealInt(mat.ritmos.length)) % mat.ritmos.length;
+    const assinatura = `VEO31:${grupo}:C${iCen}-M${iMov}-L${iLuz}-R${iRit}`;
+    pick = {
+      grupo,
+      grupoNome: mat.nome,
+      nichoOriginal: nichoDet,
+      assinatura,
+      cenario: mat.cenarios[iCen],
+      movimento: mat.movimentos[iMov],
+      iluminacao: mat.iluminacoes[iLuz],
+      ritmo: mat.ritmos[iRit],
+      protecaoFisica,
+      totalCombinacoesGrupo: mat.cenarios.length * mat.movimentos.length * mat.iluminacoes.length * mat.ritmos.length,
+    };
+    if (!usados.has(assinatura)) break;
+  }
+  return pick;
+}
+
+// Monta UM ÚNICO prompt cinematográfico contínuo 9:16 full-bleed para Google Veo 3.1 (sem cortes picotados, sem freeze final, sem áudio embutido)
+export function montarPromptContinuoVeo31({
+  nomeProduto = "",
+  identidade = "",
+  detalhesMacro = "",
+  publico = "",
+  nicho = "universal",
+  duracaoSegundos = 8,
+  semente = "",
+  cenarioOverride = "",
+  iluminacaoOverride = "",
+  mao = "clean natural adult hand with strictly five realistic fingers",
+  usoReal = "",
+  historicoAssinaturas = [],
+  correcaoAuditoria = "",
+} = {}) {
+  const dur = [4, 6, 8].includes(Number(duracaoSegundos)) ? Number(duracaoSegundos) : 8;
+  const comb = sortearCombinacaoVeo31({
+    nicho,
+    nomeProduto,
+    detalhesProduto: identidade,
+    detalheMacro: detalhesMacro,
+    semente,
+    historicoAssinaturas,
+  });
+  const pf = comb.protecaoFisica;
+  const cenarioFinal = String(cenarioOverride || "").trim() || comb.cenario;
+  const luzFinal = String(iluminacaoOverride || "").trim() || comb.iluminacao;
+  const prodAnchor = String(identidade || nomeProduto || "the exact single commercial product shown in the reference image").trim();
+  const macroFocus = String(detalhesMacro || "authentic surface texture, real finish, contours, and original build quality").trim();
+  const usoFinal = String(usoReal || "").trim();
+
+  // Faixas contínuas proporcionais até o último segundo do clipe (0.0s → dur)
+  const t1 = dur === 4 ? "1.3" : (dur === 6 ? "2.0" : "2.5");
+  const t2 = dur === 4 ? "2.7" : (dur === 6 ? "4.2" : "5.5");
+  const tEnd = dur.toFixed(1);
+
+  const blocoAcaoMeio = pf.rigidoEstrito
+    ? `glides smoothly into a steady three-quarter profile and close material pass inspecting ${macroFocus} while keeping the rigid product completely intact and unaltered (or calmly presented in a ${mao} showing true scale without cutting, bending, or disassembling)`
+    : usoFinal
+      ? `flows smoothly into a three-quarter contour read and close material focus on ${macroFocus}, integrating natural real-world clarity (${usoFinal}) with a ${mao} when appropriate`
+      : `flows smoothly into a three-quarter contour reveal and crisp macro close-up gliding across ${macroFocus} with natural light reflections`;
+
+  const prompt = [
+    // 1) Direção visual, iluminação de estúdio/cenário real e enquadramento full-bleed vertical
+    `Continuous full-bleed vertical commercial cinema shot${publico ? ` tailored for ${publico}` : ""}, captured on a clean tactile real set (${cenarioFinal}) illuminated by ${luzFinal}. Frame 0 at 0.0s opens immediately at 100% crisp full opacity (zero cross-dissolve, zero fade-in, zero black cutout background), keeping the subject cleanly framed inside the middle 20%-80% vertical safe zone with creamy shallow depth of field.`,
+    // 2) Âncora estrita do produto exato da imagem de referência (1 única unidade, cor, formato e partes reais)
+    `EXACT PRODUCT ANCHOR: strictly ONE (1) single isolated unit of ${prodAnchor} in ONE single original color — preserve 100% identical silhouette, proportions, real components, exact component count, and surface finish from the reference image on every single frame; ${pf.posturaObrigatoria}.`,
+    // 3) Ação contínua por blocos de tempo até o último segundo (sem cortes picotados, sem freeze final)
+    `CONTINUOUS TIME-BLOCK CHOREOGRAPHY (${comb.ritmo}; primary camera move: ${comb.movimento}): ` +
+      `0.0s-${t1}s opens cleanly on the solidly grounded hero product with a decisive controlled push-in establishing real volume and contact shadow; ` +
+      `${t1}s-${t2}s ${blocoAcaoMeio}; ` +
+      `${t2}s-${tEnd}s resolves seamlessly into a poised closing hero glide with live continuous camera motion all the way to ${tEnd}s — strictly NEVER freeze, NEVER hold a static pose, NEVER stop moving before the final frame.`,
+    // 4) Proteção física específica da categoria + modo limpo absoluto (sem texto/legenda/voz)
+    `PHYSICAL CATEGORY PROTECTION (${pf.categoriaFisica}): ${pf.direcaoMovimento}. Zero invented extra parts, zero additional legs or handles, zero fake stands or sockets, zero incoherent disassembly, zero horizontal flip or mirror swap, zero burned-in text/subtitles/watermarks/logos, zero spoken voiceover or embedded audio.`,
+    correcaoAuditoria ? `MANDATORY AUDIT REFINEMENT: ${correcaoAuditoria}.` : "",
+  ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").trim();
+
+  return {
+    prompt,
+    negativePrompt: VEO31_NEGATIVE_PROMPT,
+    combinacao: comb,
+    protecaoFisica: pf,
+    assinatura: comb.assinatura,
+  };
+}

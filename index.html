@@ -1588,9 +1588,11 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <div>
                   <label for="videoEngine">Motor de Vídeo 3D</label>
                   <select id="videoEngine">
-                    <option value="seedance_25" selected>🚀 Seedance 2.5 Reference-to-Video + FLUX 3 Edit (Padrão • 10s Contínuo Limpo) — 3 keyframes reais + Gate Gemini ≥ 9,8/10</option>
-                    <option value="h3_max">⚡ H3 Max Multi-Ângulo (Fallback Econômico • US$ 0,05/s) — Hero PNG + Perfil Oposto juntos</option>
-                    <option value="kling26">🎬 Kling 2.6 Pro Cinema (Manual • US$ 0,07/s) — realismo de mãos, luz editorial e câmera cinematográfica</option>
+                    <option value="veo31_fast" selected>⚡ Google Veo 3.1 Fast Contínuo (Padrão Econômico • Sem Áudio Nativo) — Matriz Combinatória + Modo Limpo 9:16</option>
+                    <option value="veo31_ultra">💎 Google Veo 3.1 Ultra Contínuo (Opcional • Máxima Qualidade • Sem Áudio Nativo)</option>
+                    <option value="seedance_25">🚀 Seedance 2.5 Reference-to-Video + FLUX 3 Edit (10s Multi-Keyframe)</option>
+                    <option value="h3_max">⚡ H3 Max Multi-Ângulo (Alternativo Econômico • US$ 0,05/s)</option>
+                    <option value="kling26">🎬 Kling 2.6 Pro Cinema (Manual • US$ 0,07/s)</option>
                   </select>
                 </div>
                 <div>
@@ -2084,7 +2086,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
   <footer class="site-footer">
     <div><strong>NEXORA.AI</strong> — Plataforma Comercial de Criação Audiovisual IA para E-commerce &amp; TikTok Shop</div>
-    <div>FLUX 3 Image Edit • Seedance 2.5 Reference-to-Video • Gate Gemini Vision • 60 Vozes PT-BR • Render 9:16 HD</div>
+    <div>Google Veo 3.1 Contínuo • Matriz Combinatória por Nicho • FLUX 3 Edit • Gate Gemini Vision • 60 Vozes PT-BR • Render 9:16 HD</div>
   </footer>
 
   <canvas id="renderCanvas" width="720" height="1280" style="display:none;"></canvas>
@@ -7273,12 +7275,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (!S) return [];
       const durSec = Math.max(8, Number(totalSec) || 10);
       const mk = (b, a, z, style, dur) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style, nxDur: dur });
-      // Seedance 2.5 10s contínuo (1 clipe completo 00:00–00:10 guiado por 3 keyframes FLUX 3 Edit):
-      // reproduz 100% contínuo de 0.00 a 1.00 sem fatiamento artificial, zero ghosting em 00:00 e movimento até 10.000s!
-      if (S === 1 && baseGenerated[0] && baseGenerated[0].act && baseGenerated[0].act.isSeedanceContinuous) {
+      // Veo 3.1 Contínuo (8s) ou Seedance 2.5 Contínuo (10s): reproduz 100% contínuo de 0.00 a 1.00 sem fatiamento picotado!
+      if (S === 1 && baseGenerated[0] && baseGenerated[0].act && (baseGenerated[0].act.isSeedanceContinuous || baseGenerated[0].act.isVeoContinuous)) {
         return [mk(baseGenerated[0], 0.0, 1.0, "continuous_10s", durSec)];
       }
-      if (S >= 2 && baseGenerated[0] && baseGenerated[0].act && baseGenerated[0].act.isSeedanceContinuous) {
+      if (S >= 2 && baseGenerated[0] && baseGenerated[0].act && (baseGenerated[0].act.isSeedanceContinuous || baseGenerated[0].act.isVeoContinuous)) {
         const perDur = Number((durSec / S).toFixed(3));
         return baseGenerated.map((clip, idx) => mk(clip, 0.0, 1.0, idx === S - 1 ? "hero_close" : "continuous_10s", perDur));
       }
@@ -7537,11 +7538,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // Fôlego seguro para fila controlada (máx 2 simultâneos = 2 ondas sem estourar 429/502 na fal.ai)
       const minHeadroom = targetSec >= 30 ? 540 : targetSec >= 20 ? 480 : targetSec >= 15 ? 360 : 330;
       const limitSec = rawLimitSec === 270 ? Math.max(rawLimitSec, minHeadroom) : rawLimitSec;
-      const chosenEngine = videoEngine.value || "seedance_25";
+      const chosenEngine = videoEngine.value || "veo31_fast";
+      const isVeoContinuous = chosenEngine === "veo31_fast" || chosenEngine === "veo31_ultra";
+      const isVeoUltra = chosenEngine === "veo31_ultra";
       const isSeedance25 = chosenEngine === "seedance_25";
-      // Seedance 2.5 Reference-to-Video (padrão v115), H3 Max e Kling 2.6 Pro usam o pipeline de diretor + FLUX 3 Edit + Gate Gemini Vision
-      const isVeo = isSeedance25 || /^veo31/.test(chosenEngine) || chosenEngine === "h3_max" || chosenEngine === "kling26";
-      const isVeoNative = chosenEngine === "veo31_native";
+      // Google Veo 3.1 Contínuo (Fast econômico / Ultra opcional), Seedance 2.5, H3 Max e Kling 2.6 Pro usam diretor + cena opaca limpa + Gate Gemini Vision
+      const isVeo = isVeoContinuous || isSeedance25 || /^veo31/.test(chosenEngine) || chosenEngine === "h3_max" || chosenEngine === "kling26";
+      const isVeoNative = false; // Modo Limpo absoluto: sempre generate_audio:false (narração PT-BR separada)
       const mKey = musicPreset.value;
       const wantsVoice = enableVideoVoiceover.checked;
       const voiceScriptText = inlineVoiceScript.value.trim();
@@ -7574,7 +7577,30 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (!retryState && typeof window.__NEXORA_ROLL_UNIQUE_RUN__ === "function") {
         window.__NEXORA_ROLL_UNIQUE_RUN__(dna.id);
       }
-      const actPlan = retryState ? retryState.actPlan : (isSeedance25
+      const actPlan = retryState ? retryState.actPlan : (isVeoContinuous
+        ? (() => {
+            const n = targetSec <= 12 ? 1 : (targetSec <= 22 ? 2 : 3);
+            const baseActs = buildCinematographyPlan(selectedVidModel, targetSec);
+            const roles = ["kf1_opening_bench", "kf2_real_use_demo", "kf3_hero_closing"];
+            return Array.from({ length: n }, (_, k) => {
+              const a = baseActs[k % Math.max(1, baseActs.length)] || { key: `veo31_cont_${k}`, editMove: "hardCut", trans: "hardCut" };
+              return {
+                ...a,
+                sceneTotal: n,
+                sceneIndex: k,
+                sceneIndices: [k],
+                isVeoContinuous: true,
+                shotAngleRole: roles[k % roles.length],
+                kitKeys: k % 2 === 1 ? ["right_45", "frontal"] : ["frontal", "right_45"],
+                kitExclusive: false,
+                isHuman: false,
+                shortLabel: n === 1
+                  ? `Veo 3.1 ${isVeoUltra ? "Ultra" : "Fast"} Contínuo 8s (Matriz Combinatória)`
+                  : `Veo 3.1 ${isVeoUltra ? "Ultra" : "Fast"} Bloco ${k + 1}/${n} (8s Contínuo)`
+              };
+            });
+          })()
+        : isSeedance25
         ? (() => {
             const n = targetSec <= 12 ? 1 : (targetSec <= 22 ? 2 : 3);
             const baseActs = buildCinematographyPlan(selectedVidModel, targetSec);
@@ -7632,7 +7658,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = retryState?.engineUsed || (isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 ${isVeoNative ? "Cinema Nativo (Fast + áudio nativo)" : "Econômico (Lite)"} • ${totalUnique}×4s 720p Multi-Ângulo` : chosenEngine === "veo_lite"
+      let engineUsed = retryState?.engineUsed || (isVeoContinuous ? `Google Veo 3.1 ${isVeoUltra ? "Ultra" : "Fast"} Contínuo (${totalUnique}×8s • Sem Áudio Nativo • Matriz Combinatória)` : isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 Econômico • ${totalUnique}×8s 720p` : chosenEngine === "veo_lite"
         ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
         : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
@@ -7723,8 +7749,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         document.getElementById("btnCancelNow")?.addEventListener("click", () => { userCancelled = true; activeRunController?.abort(); });
         document.getElementById("btnUseReady")?.addEventListener("click", () => { finishEarly = true; activeRunController?.abort(); });
 
-        // Blindagem: Seedance 2.5 gera 10s contínuos completos em 1 clipe (min 1); motores multi-clipe exigem min 2
-        const minRequiredClips = Math.min(isSeedance25 ? 1 : 2, gpuPriorityList.length);
+        // Blindagem: Veo 3.1 Contínuo (8s) e Seedance 2.5 (10s) entregam vídeo completo em 1 clipe contínuo (min 1); motores multi-clipe exigem min 2
+        const minRequiredClips = Math.min((isVeoContinuous || isSeedance25) ? 1 : 2, gpuPriorityList.length);
         let nxSeedance3KeyframesPromise = null;
         let nxSeedance3Keyframes = [];
         let nxLastAuditReport = null;
@@ -8112,7 +8138,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     clipChainSkip: chainSkip,
                     sceneRole: act.role || "",
                     engine: chosenEngine,
-                    videoEngine: isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? (isVeoNative ? "veo-3.1-native" : "veo-3.1") : undefined))),
+                    videoEngine: isVeoUltra ? "veo-3.1-ultra" : (isVeoContinuous ? "veo-3.1" : (isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? "veo-3.1" : undefined))))),
+                    usedDirectionSignatures: Array.isArray(window.__nxUsedVeoSignatures) ? window.__nxUsedVeoSignatures.slice(-12) : undefined,
                     keyframeImages: keyframeImagesSend,
                     referenceImages: refsSend,
                     veoDirector: isVeo ? (veoDirectorFields || undefined) : undefined,
@@ -8136,12 +8163,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneTotalSeconds: targetSec,
                     totalDuration: targetSec,
                     seedanceDuration: isSeedance25 ? "10" : undefined,
-                    duration: isSeedance25 ? "10" : (isVeo ? "4" : (chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "4" : "5"))),
-                    generateAudio: isSeedance25 ? false : isVeoNative,
+                    duration: isSeedance25 ? "10" : (isVeoContinuous ? "8" : (isVeo ? "8" : (chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "8" : "5")))),
+                    generateAudio: false,
                     motionPrompt: buildActMotionPrompt(selectedVidModel, act, dna),
                     negativePrompt: buildNegative(act.isHuman, isBox, isBrightOrDaytimeModel(selectedVidModel), NEON_CYAN_MODEL_IDS.has(selectedVidModel.id), hasModelSmoke(selectedVidModel))
                   }, 32000, attemptCtrl.signal);
                   if (qVid.engine) engineUsed = qVid.engine;
+                  if (qVid.clipMeta && qVid.clipMeta.veoMatrixSignature) {
+                    window.__nxUsedVeoSignatures = Array.isArray(window.__nxUsedVeoSignatures) ? window.__nxUsedVeoSignatures : [];
+                    if (!window.__nxUsedVeoSignatures.includes(qVid.clipMeta.veoMatrixSignature)) {
+                      window.__nxUsedVeoSignatures.push(qVid.clipMeta.veoMatrixSignature);
+                    }
+                  }
                   pipeStates[i].status = isSeedance25 ? "Seedance 2.5 GPU" : "3D GPU";
                   const rVid = await pollFalJob(qVid, (st) => { pipeStates[i].status = `${isSeedance25 ? "Seedance 2.5" : "3D"}${att > 1 ? ` (r${att})` : ""}: ${st}`; }, attemptCtrl.signal);
                   if (rVid && rVid.videoUrl && isVeo) {
@@ -16918,7 +16951,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=123"></script>
+  <script src="./nexora-cinema-ui.js?v=124"></script>
 
 <script>
 (function(){

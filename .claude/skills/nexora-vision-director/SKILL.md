@@ -52,6 +52,24 @@ Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prov
 - A adaptação NUNCA quebra as travas: fidelidade ao PNG (1 unidade, mesmas peças/cores/geometria), modo limpo 9:16 (sem texto/legenda/preço/marca d'água/voz embutida/anéis/contornos) e movimento contínuo até o último frame.
 - No servidor, `SUPER_NICHE_DIRECTION` é só ponto de partida e o prompt diz "quality reference only; adapt scene, action and details to this exact product".
 
+## Arquitetura Google Veo 3.1 Contínuo + Matriz Combinatória + Pipeline Econômico (v117)
+- **Endpoints oficiais na fal.ai:**
+  - **Padrão Econômico (`veo-3.1`):** `fal-ai/veo3.1/fast/image-to-video` com `aspect_ratio: "9:16"`, `duration: "8s"` (4s/6s/8s) e **`generate_audio: false`** (reduz custo pela metade e garante Modo Limpo absoluto sem voz/áudio embutido). Fallback: `fal-ai/veo3.1/lite/image-to-video` → `minimax/h3-max/*`.
+  - **Modo Ultra Opcional (`veo-3.1-ultra`):** `fal-ai/veo3.1/image-to-video` com `aspect_ratio: "9:16"` e **`generate_audio: false`**.
+- **Imagem de entrada (nunca canal alfa cru):** nunca enviar PNG transparente ao Veo 3.1; enviar sempre **1 única unidade isolada composta sobre superfície/cenário limpo** (RGB opaco 720×1280 via FLUX 3 Edit / `NX_FLATTEN_OPAQUE`), eliminando fundo preto chapado e variações múltiplas.
+- **Prompt único contínuo 9:16 full-bleed (`montarPromptContinuoVeo31` em `functions/api/prompts-database.js`):**
+  1. Direção visual, iluminação de estúdio/cenário real e enquadramento vertical full-bleed (frame 0 a 100% opacidade, zero ghosting);
+  2. Âncora exata do produto da imagem de referência (1 única unidade, cor, silhueta, contagem exata de componentes e partes reais);
+  3. Ação contínua por faixas de tempo até o último segundo (`0.0s–2.5s` → `2.5s–5.5s` → `5.5s–8.0s`, escalado para 4s/6s/8s), sem cortes picotados, sem legendas queimadas e sem frame congelado no final;
+  4. `negative_prompt` objetivo em campo separado (`VEO31_NEGATIVE_PROMPT`): `no burned text, no subtitles, no extra parts, no extra legs, no mutated product, no static camera, no frozen frame, no black cutout background, no embedded voice`.
+- **Matriz Combinatória por Nicho (`MATRIZ_COMBINATORIA_VEO31` + `sortearCombinacaoVeo31`):** 8 grupos leves (`casa_cozinha`, `beleza_cuidados`, `saude_suplementos`, `eletronicos`, `automotivo`, `moda_acessorios`, `utilidades`, `universal`) cruzando **cenário × movimento de câmera × iluminação × ritmo** com entropia real (`crypto.getRandomValues`) + anti-repetição (`usedDirectionSignatures`), garantindo vídeos distintos para anunciantes diferentes do mesmo produto sem arquivos estáticos gigantes.
+- **Proteção Física por Categoria (`detectarProtecaoFisicaProduto`):**
+  - `frasco_cosmetico`: órbitas fluidas, reflexos de luz naturais, micro-gotas/névoa coerentes, base firme.
+  - `ferramenta_articulado_precisao`: movimentos suaves, estáveis e rígidos preservando geometria exata, proibindo corte simulado, peças extras, pernas adicionais, apoios falsos ou desmontagem incoerente.
+  - `suplemento_embalagem`: alto contraste preservando rótulo real intocado sem gibberish.
+  - `vestuario_acessorio_solido`: uso/apresentação natural aterrada com 5 dedos reais e rigidez estrutural.
+- **Pipeline Econômico preservado:** `remove_bg` com `birefnet` intacto; narração PT-BR (60 vozes preservadas + rota econômica `fal-ai/kokoro/brazilian-portuguese` quando `economicTts`/`ttsMode:"economic"` ou voz Kokoro); filtro anti-bloqueio (zero `"sacolinha"`/`"carrinho"`); legendas leves na zona segura de 72,5%.
+
 ## Travas de fidelidade estrutural, fundo e gravidade (auditoria crítica)
 - **Contagem exata de componentes:** a Visão (veo_director `identity`) deve informar a CONTAGEM EXATA de cada componente (ex.: exatamente 2 alças, 3 botões). O prompt do motor de vídeo traz "100% faithful to input product geometry, exact component count, no extra handles, no third leg, no duplicated parts, no mutated structure, rigid solid object, no morphing" e o negativo bloqueia extra handles / third leg / duplicated parts / mutated structure.
 - **Prints do anúncio = só texto** (ficha técnica e roteiro). Nunca entram como imagem de referência (Hero PNG, ângulo 2 ou vídeo).
