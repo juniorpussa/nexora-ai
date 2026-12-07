@@ -1190,9 +1190,13 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
   function forceVeoDefault() {
     const ve = document.getElementById("videoEngine");
     if (!ve) return;
-    // V53: motor padrão econômico = MiniMax H3-Max (Veo/Kling ficam só como opções manuais)
-    const h3Opt = Array.from(ve.options).find((o) => o.value === "h3_max");
-    if (h3Opt && !ve.dataset.nxUserPicked) ve.value = "h3_max";
+    // V115: motor padrão = Seedance 2.5 Reference-to-Video + FLUX 3 Image Edit (H3-Max e Kling ficam como opções manuais)
+    const sdOpt = Array.from(ve.options).find((o) => o.value === "seedance_25");
+    if (sdOpt && !ve.dataset.nxUserPicked) ve.value = "seedance_25";
+    else {
+      const h3Opt = Array.from(ve.options).find((o) => o.value === "h3_max");
+      if (h3Opt && !ve.dataset.nxUserPicked) ve.value = "h3_max";
+    }
     if (!ve.dataset.nxBound) {
       ve.dataset.nxBound = "1";
       ve.addEventListener("change", () => { ve.dataset.nxUserPicked = "1"; });
@@ -2274,7 +2278,7 @@ window.NX_CACHE_VERSION = "v100_distinct_angles_locked_bg_hero_end"; // cache de
             const prod = getProductInfoFromDOM();
             parsed.usePromptDatabase = true;
             parsed.personaGender = document.getElementById("inlineVoiceGender")?.value || "";
-            parsed.engine = document.getElementById("videoEngine")?.value || "h3_max";
+            parsed.engine = document.getElementById("videoEngine")?.value || "seedance_25";
             parsed.nomeProduto = parsed.nomeProduto || prod.nome || "premium commercial product";
             parsed.detalhesProduto = parsed.detalhesProduto || prod.detalhes;
             parsed.detalheMacro = parsed.detalheMacro || prod.macro;
@@ -2838,13 +2842,25 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
           angle: isRevKin ? -(0.020 * (1 - slowPull * 0.45)) : -(0.014 + breathe * 0.008)
         };
       }
-      if (cutStyle === "hero_close") {
-        const sc = 1.20 - slowPull * 0.16;
+      if (cutStyle === "continuous_10s") {
+        // Seedance 2.5 10s contínuo: preserva 100% os cortes/câmera nativos com micro-respiração constante até 10.000s (nunca congela no fim)
+        const sc = 1.01 + lp * 0.032;
         return {
           scale: sc,
-          panX: (1 - slowPull) * Math.round(6 * camDyn),
+          panX: (lp - 0.5) * 8,
+          panY: Math.max(0, (sc - 1.01) * 10),
+          angle: 0
+        };
+      }
+      if (cutStyle === "hero_close") {
+        // Movimento contínuo garantido até lp = 1.0 (sem desaceleração morta nos últimos 2.5s)
+        const steadyPull = 0.85 * lp + 0.15 * p3InOut;
+        const sc = 1.19 - steadyPull * 0.15;
+        return {
+          scale: sc,
+          panX: (1 - steadyPull) * Math.round(7 * camDyn),
           panY: Math.max(0, (sc - 1.02) * 14),
-          angle: 0.016 * (1 - slowPull * 0.55)
+          angle: 0.014 * (1 - steadyPull * 0.65)
         };
       }
       const sc = 1.02 + expOut * 0.16;

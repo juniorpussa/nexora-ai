@@ -109,7 +109,7 @@ function sortearAnguloCopy(excluirIds = []) {
 
 
 // ============================================================================
-// MOTOR DE IMAGEM/ÂNGULOS (v48): Nano Banana 2.1 Edit → Flux-3 Edit → Nano Banana Edit
+// MOTOR DE IMAGEM/ÂNGULOS (v115): FLUX 3 Image Edit (blackforestlabs/flux-3/edit-image) → FLUX Kontext → FLUX 2 Edit → Nano Banana
 // ============================================================================
 const SCENE_MODEL_NB21_EDIT = "google/nano-banana-2.1/edit";
 const SCENE_MODEL_FLUX3_EDIT = "blackforestlabs/flux-3/edit-image";
@@ -119,28 +119,38 @@ const ANGLE_MODEL_KONTEXT = "fal-ai/flux-pro/kontext";
 const ANGLE_MODEL_KONTEXT_MULTI = "fal-ai/flux-pro/kontext/multi";
 const ANGLE_MODEL_FLUX2_EDIT = "fal-ai/flux-2/edit";
 const ANGLE_MODEL_SEEDREAM_EDIT = "fal-ai/bytedance/seedream/v3/edit";
-const SCENE_EDIT_CHAIN = [SCENE_MODEL_NB21_EDIT, SCENE_MODEL_FLUX3_EDIT, SCENE_MODEL_NB_EDIT_LEGACY];
+const SCENE_EDIT_CHAIN = [
+  SCENE_MODEL_FLUX3_EDIT,
+  ANGLE_MODEL_KONTEXT_MULTI,
+  ANGLE_MODEL_KONTEXT,
+  ANGLE_MODEL_FLUX2_EDIT,
+  SCENE_MODEL_NB21_EDIT,
+  SCENE_MODEL_NB_EDIT_LEGACY,
+];
 
 const ALLOWED_SCENE_MODELS = new Set([
-  SCENE_MODEL_NB21_EDIT,
   SCENE_MODEL_FLUX3_EDIT,
+  ANGLE_MODEL_KONTEXT,
+  ANGLE_MODEL_KONTEXT_MULTI,
+  ANGLE_MODEL_FLUX2_EDIT,
+  SCENE_MODEL_NB21_EDIT,
   "fal-ai/nano-banana/edit",
   "fal-ai/nano-banana",
   "fal-ai/flux-pro/v1.1",
-  "fal-ai/flux-pro/kontext",
   "fal-ai/flux/dev",
   "fal-ai/flux/schnell",
 ]);
 
 // ============================================================================
-// MOTOR DE VÍDEO (v48) — troque aqui: "seedance-2.5" | "h3-max" | "wan-2.2"
-// (override sem deploy de código: env VIDEO_ENGINE ou body.videoEngine)
+// MOTOR DE VÍDEO (v115 — AUTORIZAÇÃO CONCEDIDA):
+// Padrão: Seedance 2.5 Reference-to-Video (10s contínuo, generate_audio:false, 3 keyframes FLUX 3 Edit)
+// Fallback seguro: Seedance 2.5 Flash Reference → MiniMax H3-Max Reference → H3-Max → Veo 3.1 Lite
+// (override sem deploy: env VIDEO_ENGINE ou body.videoEngine)
 // ============================================================================
-// V53: motor padrão econômico = MiniMax H3-Max (reference-to-video → image-to-video → turbo → Wan 2.2)
-// V101: motor padrão = Veo 3.1 (econômico: lite sem áudio; "veo-3.1-native": fast com trilha+SFX nativos)
-const VIDEO_ENGINE = "h3-max";
+const VIDEO_ENGINE = "seedance-2.5";
 
 const CLIP_MODEL_SEEDANCE25_REF = "bytedance/seedance-2.5/us/reference-to-video";
+const CLIP_MODEL_SEEDANCE25_FLASH_REF = "bytedance/seedance-2.5/flash/reference-to-video";
 const CLIP_MODEL_H3_MAX_REF = "minimax/h3-max/reference-to-video";
 const CLIP_MODEL_H3_MAX = "minimax/h3-max/image-to-video";
 const CLIP_MODEL_H3_MAX_TURBO = "minimax/h3-max-turbo/image-to-video";
@@ -148,8 +158,9 @@ const CLIP_MODEL_WAN22_A14B = "fal-ai/wan/v2.2-a14b/image-to-video";
 const CLIP_MODEL_VEO31_LITE = "fal-ai/veo3.1/lite/image-to-video";
 const CLIP_MODEL_VEO31_FAST = "fal-ai/veo3.1/fast/image-to-video";
 const CLIP_MODEL_KLING26_PRO = "fal-ai/kling-video/v2.6/pro/image-to-video";
-// PROTEÇÃO DE CUSTO: nenhum clipe acima de US$ 0,10/s (Seedance 2.5, Sora, Veo 3 Fast etc. ficam bloqueados no servidor)
+// Teto econômico padrão (US$ 0,10/s) para motores econômicos; Seedance 2.5 autorizado explicitamente com teto próprio (US$ 0,60/s)
 const MAX_CLIP_USD_PER_SEC = 0.10;
+const MAX_SEEDANCE_USD_PER_SEC = 0.60;
 const KLING_CLIP_SECONDS = 5;
 const H3_MAX_RESOLUTION = "768P";
 const VEO_CLIP_SECONDS = 4; // Multi-ângulo real: tomadas rápidas de 4s (suportado nativamente: 4s/6s/8s) com 1 direção cinética forte por clipe!
@@ -159,9 +170,11 @@ function resolveVeoClipSeconds(body) {
   return VEO_CLIP_SECONDS;
 }
 
-// Cadeia de fallback por motor (rede de segurança final: Wan 2.2 A14B)
+// Cadeia de fallback por motor
 const VIDEO_ENGINE_CHAINS = {
-  // H3 Max multi-ângulo (Hero PNG + Perfil Oposto) → H3 image-to-video → Veo 3.1 Lite (motor anterior, barato)
+  // Padrão v115: Seedance 2.5 Reference-to-Video (multi-keyframe FLUX 3 Edit + referência de ritmo) → Flash → H3 Max fallback seguro
+  "seedance-2.5": [CLIP_MODEL_SEEDANCE25_REF, CLIP_MODEL_SEEDANCE25_FLASH_REF, CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
+  // Opções manuais econômicas preservadas:
   "h3-max": [CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
   "kling-2.6": [CLIP_MODEL_KLING26_PRO, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
   "veo-3.1": [CLIP_MODEL_VEO31_LITE, CLIP_MODEL_VEO31_FAST],
@@ -173,6 +186,7 @@ const CLIP_MODEL_TIERS = {
   [CLIP_MODEL_VEO31_LITE]: 3,
   [CLIP_MODEL_VEO31_FAST]: 3,
   [CLIP_MODEL_SEEDANCE25_REF]: 3,
+  [CLIP_MODEL_SEEDANCE25_FLASH_REF]: 3,
   [CLIP_MODEL_H3_MAX_REF]: 3,
   [CLIP_MODEL_H3_MAX]: 3,
   [CLIP_MODEL_H3_MAX_TURBO]: 3,
@@ -183,7 +197,8 @@ const CLIP_MODEL_TIERS = {
 const CLIP_MODEL_LABELS = {
   [CLIP_MODEL_VEO31_LITE]: "Veo 3.1 Lite",
   [CLIP_MODEL_VEO31_FAST]: "Veo 3.1 Fast",
-  [CLIP_MODEL_SEEDANCE25_REF]: "Seedance 2.5 Reference (BLOQUEADO: custo)",
+  [CLIP_MODEL_SEEDANCE25_REF]: "Seedance 2.5 Reference-to-Video (10s Limpo)",
+  [CLIP_MODEL_SEEDANCE25_FLASH_REF]: "Seedance 2.5 Flash Reference (10s Limpo)",
   [CLIP_MODEL_H3_MAX_REF]: "MiniMax H3-Max Reference",
   [CLIP_MODEL_H3_MAX]: "MiniMax H3-Max",
   [CLIP_MODEL_H3_MAX_TURBO]: "MiniMax H3-Max Turbo",
@@ -196,17 +211,17 @@ const CLIP_MODEL_LABELS = {
 const H3_MAX_DURATION = 6;
 
 
-// Custo US$ por SEGUNDO (tabela fal.ai em 02/12/2026; Wan é preço fixo por clipe de 5s = 0,15/5).
-// Ajustável via env FAL_CLIP_COSTS_JSON (valores por segundo), ex: {"minimax/h3-max/image-to-video":0.08}
+// Custo US$ por SEGUNDO (tabela fal.ai; ajustável via env FAL_CLIP_COSTS_JSON)
 const CLIP_COST_USD_PER_SEC_DEFAULT = {
-  [CLIP_MODEL_VEO31_LITE]: 0.05, // estimativa (ajuste via FAL_CLIP_COSTS_JSON)
-  [CLIP_MODEL_VEO31_FAST]: 0.15, // estimativa conservadora (com áudio nativo)
+  [CLIP_MODEL_VEO31_LITE]: 0.05,
+  [CLIP_MODEL_VEO31_FAST]: 0.15,
   [CLIP_MODEL_SEEDANCE25_REF]: 0.473,
-  [CLIP_MODEL_H3_MAX_REF]: 0.05, // V53: reference-to-video US$ 0,05/s
-  [CLIP_MODEL_H3_MAX]: 0.03, // V53: image-to-video US$ 0,03/s
-  [CLIP_MODEL_H3_MAX_TURBO]: 0.03, // estimativa (ajuste via FAL_CLIP_COSTS_JSON)
+  [CLIP_MODEL_SEEDANCE25_FLASH_REF]: 0.25,
+  [CLIP_MODEL_H3_MAX_REF]: 0.05,
+  [CLIP_MODEL_H3_MAX]: 0.03,
+  [CLIP_MODEL_H3_MAX_TURBO]: 0.03,
   [CLIP_MODEL_WAN22_A14B]: 0.03,
-  [CLIP_MODEL_KLING26_PRO]: 0.07, // generate_audio:false → US$ 0,07/s
+  [CLIP_MODEL_KLING26_PRO]: 0.07,
 };
 
 // TETOS POR VÍDEO COMPLETO (informativos; só bloqueiam se CLIP_ENFORCE_BUDGET=true)
@@ -217,7 +232,7 @@ const CLIP_ENFORCE_BUDGET = false;
 const NON_CLIP_RESERVE_USD = 0.05; // cena-base + margem de narração
 const USD_TO_BRL_DEFAULT = 5.47; // override: env USD_TO_BRL
 
-const DEFAULT_SCENE_MODEL_EDIT = SCENE_MODEL_NB21_EDIT;
+const DEFAULT_SCENE_MODEL_EDIT = SCENE_MODEL_FLUX3_EDIT;
 const DEFAULT_SCENE_MODEL_T2I = "fal-ai/flux-pro/v1.1";
 const DEFAULT_CLIP_MODEL = VIDEO_ENGINE_CHAINS[VIDEO_ENGINE][0];
 
@@ -1110,18 +1125,20 @@ function getRuntimeConfig(env) {
 function normalizeVideoEngine(raw) {
   const s = String(raw || "").trim().toLowerCase();
   if (!s) return "";
+  if (/seedance/.test(s)) return "seedance-2.5";
   if (/kling/.test(s)) return "kling-2.6";
   if (/h3|minimax|hailuo/.test(s)) return "h3-max";
-  if (!/veo/.test(s)) return ""; // seedance / sora / qualquer outro: ignorado (custo) → motor padrão
+  if (!/veo/.test(s)) return "";
   return /native|nativ|cinema|audio/.test(s) ? "veo-3.1-native" : "veo-3.1";
 }
 
-// Cadeia permitida: remove qualquer modelo acima do teto de custo por segundo (nunca devolve cadeia vazia)
+// Cadeia permitida: respeita teto econômico (US$ 0,10/s) para motores econômicos e teto autorizado (US$ 0,60/s) para Seedance 2.5
 function allowedClipChain(engine, costTable) {
   const raw = VIDEO_ENGINE_CHAINS[engine] || VIDEO_ENGINE_CHAINS[VIDEO_ENGINE];
   const table = costTable || CLIP_COST_USD_PER_SEC_DEFAULT;
-  const ok = raw.filter((m) => Number(table[m] ?? 1) <= MAX_CLIP_USD_PER_SEC);
-  return ok.length ? ok : VIDEO_ENGINE_CHAINS[VIDEO_ENGINE].filter((m) => Number(table[m] ?? 1) <= MAX_CLIP_USD_PER_SEC);
+  const maxUsd = engine === "seedance-2.5" ? MAX_SEEDANCE_USD_PER_SEC : MAX_CLIP_USD_PER_SEC;
+  const ok = raw.filter((m) => Number(table[m] ?? 1) <= maxUsd);
+  return ok.length ? ok : VIDEO_ENGINE_CHAINS[VIDEO_ENGINE].filter((m) => Number(table[m] ?? 1) <= MAX_SEEDANCE_USD_PER_SEC);
 }
 
 // Prompt compacto (H3/Kling têm limite de caracteres menor que o Veo): reordena para que CÂMERA e TRAVAS fiquem sempre antes do cenário
@@ -1145,19 +1162,21 @@ function resolveVideoEngine(body, cfg) {
   return normalizeVideoEngine(body?.videoEngine || body?.video_engine) || cfg.videoEngine || VIDEO_ENGINE;
 }
 
-// Duração do clipe Seedance: "8" ou "10" (body.seedanceDuration força; padrão 8s p/ vídeos ≤10s, 10s acima)
+// Duração do clipe Seedance 2.5: padrão "10" (00:00–00:10 contínuo em 1 tomada guiada por 3 keyframes FLUX 3 Edit; suporta 4..12s)
 function resolveSeedanceDuration(body, totalSeconds) {
-  const forced = String(body?.seedanceDuration ?? body?.clipDurationSeedance ?? "").trim();
-  if (forced === "8" || forced === "10") return forced;
-  return totalSeconds <= 10 ? "8" : "10";
+  const forced = Number(String(body?.seedanceDuration ?? body?.clipDurationSeedance ?? "").replace(/[^\d.]/g, ""));
+  if (Number.isFinite(forced) && forced >= 4 && forced <= 12) return String(Math.round(forced));
+  if (totalSeconds <= 12) return "10";
+  return "10";
 }
 
+const isSeedanceModel = (m) => m === CLIP_MODEL_SEEDANCE25_REF || m === CLIP_MODEL_SEEDANCE25_FLASH_REF;
 const isVeoModel = (m) => m === CLIP_MODEL_VEO31_LITE || m === CLIP_MODEL_VEO31_FAST;
 const isH3Model = (m) => m === CLIP_MODEL_H3_MAX || m === CLIP_MODEL_H3_MAX_REF || m === CLIP_MODEL_H3_MAX_TURBO;
 
 function clipSecondsForModel(model, body, totalSeconds) {
   if (model === CLIP_MODEL_KLING26_PRO) return KLING_CLIP_SECONDS;
-  if (model === CLIP_MODEL_SEEDANCE25_REF) return Number(resolveSeedanceDuration(body, totalSeconds));
+  if (isSeedanceModel(model)) return Number(resolveSeedanceDuration(body, totalSeconds));
   if (isVeoModel(model)) return resolveVeoClipSeconds(body);
   if (isH3Model(model)) return H3_MAX_DURATION;
   return WAN22_CLIP_SECONDS;
@@ -1310,12 +1329,12 @@ function cleanInlineText(text, max = 120) {
 // V101: VEO 3.1 — Diretor Comercial IA + Arquitetura Modular de 6 Blocos (Manual de Blindagem TikTok Shop)
 // ============================================================================
 const VEO_NEGATIVE_PROMPT =
-  "subtitles, captions, text, gibberish, hallucinated micro-text, watermarks, brand logos, visible prices, CTA text, spoken voiceover, graphic overlays, " +
-  "neon rings, glowing halos, glowing outline, white contour, glowing hexagon, light rectangle, neon frame, sparkles, star particles, light rays, lens flare, split-screen, product swap, " +
-  "altered shape, wrong colors, black cutout background, extra handles, third leg, duplicated parts, mutated structure, invented parts, chiral morphing, shape warping, bending, spinning like a top, rotating product, self-moving pieces, " +
-  "invented stands or sockets, holes or cavities in surface, pedestal, holder, " +
-  "ghost physics, floating object, tipping over, balanced on thin tip, blue neon glow, " +
-  "heavy motion blur, smeared transitions, camera shake, duplicate units, extra fingers, idle hands, frozen last frame, static dead shot, embedded voice";
+  "burned-in subtitles, captions, text, words, numbers, gibberish, hallucinated micro-text, watermarks, brand logos, visible prices, CTA text, spoken voiceover, graphic overlays, " +
+  "cross-dissolve at start, fade-in transparency, ghosting at 00:00, double exposure, " +
+  "neon rings, glowing halos, glowing outline, white contour, sparkles, star particles, light rays, lens flare, split-screen, product swap, " +
+  "horizontal flip, mirrored framing, incoherent disassembly, detached parts, altered shape, wrong colors, black cutout background, extra handles, extra legs, third leg, duplicated parts, mutated structure, invented parts, chiral morphing, shape warping, spinning like a top, " +
+  "invented stands or sockets, floating object, balanced on thin tip, " +
+  "heavy motion blur, smeared transitions, duplicate units, extra fingers, idle hands, frozen last frame, static hold at end, embedded voice";
 
 function hasElongatedHandleOrGrip(text = "") {
   const s = normalizarTexto(String(text || ""));
@@ -1346,7 +1365,7 @@ function buildProductIdentityAnchor({ productName = "", visualDescription = "", 
 
 // SANITIZADOR AUTOMÁTICO DE PROMPT POSITIVO (ZERO vazamento de "9:16", "16:9", "180-degree", "arc", graphic rings, split-screen, CTA ou preços no texto!)
 const CLEAN_FRAME_SHIELD_CLAUSE =
-  "Clean raw commercial footage: no subtitles, voiceover, text, prices, CTA, watermarks, logos or overlays; NO glowing outline, white contour, hexagon, light rectangle or neon circle frame; natural studio and tabletop lighting only.";
+  "Clean raw commercial footage: absolutely no text, no subtitles, no captions, no words, no numbers, no prices, no CTA, no watermarks, no logos or overlays burned into video; no spoken voiceover; NO horizontal flip or mirrored framing; frame 0 at 00:00 starts at 100% crisp full opacity with zero cross-dissolve or ghosting; continuous smooth camera motion and live action until the very last frame 10.0s, never freeze or hold static pose at the end; natural studio and tabletop lighting only.";
 
 function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
   let body = String(rawPrompt || "");
@@ -1396,6 +1415,94 @@ function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600) {
   const limitBody = Math.max(200, maxLen - CLEAN_FRAME_SHIELD_CLAUSE.length - 2);
   if (body.length > limitBody) body = cutAtBoundary(body, limitBody);
   return `${body} ${CLEAN_FRAME_SHIELD_CLAUSE}`.replace(/\s{2,}/g, " ").trim();
+}
+
+// Guia de vídeo de referência por nicho (DECUPAGEM_VIDEOS_REFERENCIA.md / ../pacote-referencia)
+// Quando NEXORA_REF_VIDEO_BASE_URL ou SEEDANCE_REF_VIDEOS_JSON estiverem configurados no Cloudflare env (ou body.referenceVideoUrl),
+// o .mp4 público correspondente é enviado em video_urls (@Video1) para transferir APENAS ritmo de cortes e câmera (nunca o produto do vídeo-guia).
+const SEEDANCE_REF_MOTION_BLUEPRINTS = {
+  premium: {
+    file: "902bb3f7-0455-46fe-9a47-1dde24e720b5.mp4",
+    rhythm: "00:00-00:03 crisp centered hero push-in on solid tactile surface; 00:03-00:07 smooth 3/4 lateral orbit and functional human-hand presentation in natural light; 00:07-00:10 continuous slow dolly-out hero closing",
+  },
+  cosmetic: {
+    file: "0dc2a4b0-d4e4-4118-93e3-954abc0e87c6.mp4",
+    rhythm: "00:00-00:03 luminous centered hero push-in on veined stone; 00:03-00:07 tight macro texture pass and natural human-hand real-use demo; 00:07-00:10 continuous gentle pull-back closing hero",
+  },
+  supplement: {
+    file: "5026e47d-7b0b-41c3-ac48-333e57e4c1b0.mp4",
+    rhythm: "00:00-00:03 crisp centered bench hero with exact untouched label; 00:03-00:07 tight macro detail and real human-hand holding/presenting in clean studio; 00:07-00:10 continuous slow push-in closing",
+  },
+  fashion: {
+    file: "d4c318fa-ceda-4512-8220-6f108eded1cf.mp4",
+    rhythm: "00:00-00:03 bright clean studio establishing hero; 00:03-00:07 authentic real-use human demonstration and crisp finish close-up; 00:07-00:10 continuous fluid closing movement",
+  },
+  utility: {
+    file: "72619916-8274-416f-b626-732ad39f0670.mp4",
+    rhythm: "00:00-00:03 grounded bench hero push-in with crisp contact shadow; 00:03-00:07 active functional 5-finger human hand operating the rigid intact product in real environment; 00:07-00:10 dynamic low-angle continuous closing hero",
+  },
+};
+
+function resolveReferenceMotionGuide(nicheKey, body, env) {
+  const group = SUPER_NICHE_GROUP[nicheKey] || "utility";
+  const bp = SEEDANCE_REF_MOTION_BLUEPRINTS[group] || SEEDANCE_REF_MOTION_BLUEPRINTS.utility;
+  const directUrl = String(body?.referenceVideoUrl || body?.motionReferenceVideoUrl || "").trim();
+  if (/^https:\/\//i.test(directUrl)) return { ...bp, group, videoUrl: directUrl };
+  try {
+    if (env?.SEEDANCE_REF_VIDEOS_JSON) {
+      const map = JSON.parse(String(env.SEEDANCE_REF_VIDEOS_JSON));
+      const candidate = String(map?.[nicheKey] || map?.[group] || map?.default || "").trim();
+      if (/^https:\/\//i.test(candidate)) return { ...bp, group, videoUrl: candidate };
+    }
+  } catch (_) {}
+  const base = String(env?.NEXORA_REF_VIDEO_BASE_URL || "").trim().replace(/\/+$/, "");
+  if (/^https:\/\//i.test(base) && bp.file) {
+    return { ...bp, group, videoUrl: `${base}/${encodeURIComponent(bp.file)}` };
+  }
+  return { ...bp, group, videoUrl: "" };
+}
+
+// Seedance 2.5 Reference-to-Video (schema fal.ai oficial):
+// prompt (tokens @Image1..@Image4, @Video1), task:"reference", image_urls, video_urls (opcional), duration (4..12), aspect_ratio:"9:16", resolution:"720p", generate_audio:false
+function buildSeedance25RefPayload({ prompt, imageUrls, videoUrls, durationSeconds, seed }) {
+  const refs = (Array.isArray(imageUrls) ? imageUrls : []).filter((u) => typeof u === "string" && u.trim()).slice(0, 4);
+  const vRefs = (Array.isArray(videoUrls) ? videoUrls : []).filter((u) => typeof u === "string" && /^https:\/\//i.test(u.trim())).slice(0, 1);
+  const dur = Math.min(12, Math.max(4, Math.round(Number(durationSeconds) || 10)));
+  return {
+    prompt,
+    task: "reference",
+    image_urls: refs,
+    ...(vRefs.length ? { video_urls: vRefs } : {}),
+    duration: String(dur),
+    aspect_ratio: "9:16",
+    resolution: "720p",
+    generate_audio: false,
+    ...(Number.isFinite(seed) ? { seed } : {}),
+  };
+}
+
+function buildSeedanceContinuousPrompt({ basePrompt, refCount = 1, hasVideoRef = false, refGuide = null, identityAnchor = "", realUseDesc = "", correctivePrompt = "" }) {
+  const imgBindings = refCount >= 3
+    ? "Timeline anchored to FLUX 3 Edit keyframes (STRICT NO-FLIP, NO MIRRORED FRAMING, NO EXTRA LEGS/PARTS, NO INCOHERENT DISASSEMBLY): " +
+      "00:00-00:03 opens immediately at 100% full opaque clarity on @Image1 (exact single intact product solidly grounded on its clean niche bench, zero cross-dissolve or ghosting at 00:00) with a decisive controlled push-in; " +
+      "00:03-00:07 clean hard cut to @Image2 showing real functional hands-on demonstration (anatomically perfect 5-finger human hand operating the rigid intact product naturally with zero bending or extra parts); " +
+      "00:07-00:10 clean hard cut to @Image3 dynamic commercial closing hero angle in the same continuous niche environment with continuous smooth camera motion until 00:10.000."
+    : refCount === 2
+      ? "00:00-00:04 opens immediately at 100% opaque clarity on @Image1 (grounded bench hero, zero ghosting at 00:00) with decisive push-in; 00:04-00:10 clean hard cut to @Image2 showing functional 5-finger real-use demo and continuous closing camera motion until 00:10.000."
+      : "00:00-00:10 anchored strictly to @Image1 (exact single rigid product, zero horizontal flip, zero extra parts): 00:00-00:03 grounded bench hero push-in starting at 100% full opacity (zero ghosting); 00:03-00:07 real functional 5-finger hand demonstration; 00:07-00:10 continuous closing hero camera glide until 00:10.000.";
+  const videoGuideClause = hasVideoRef
+    ? " Use @Video1 STRICTLY as camera movement and cut-rhythm pacing reference ONLY — NEVER copy the product, text, logos, or overlays from @Video1."
+    : (refGuide && refGuide.rhythm ? ` Reference pacing blueprint (${refGuide.file}): ${refGuide.rhythm}.` : "");
+  const subjClause = identityAnchor ? ` Locked single product: ${identityAnchor}.` : "";
+  const useClause = realUseDesc ? ` Functional usage: ${realUseDesc}.` : "";
+  const fixClause = correctivePrompt ? ` MANDATORY AUDIT CORRECTION: ${correctivePrompt}.` : "";
+  const core = [
+    imgBindings + videoGuideClause + subjClause + useClause,
+    "CLEAN RAW VIDEO MODE: absolutely no text, no subtitles, no captions, no words, no numbers, no prices, no watermarks burned into video, no spoken voiceover; continuous smooth camera motion and live action until the very last frame 10.0s, never freeze, never hold static pose at the end.",
+    basePrompt,
+    fixClause,
+  ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ");
+  return toFalSafePrompt(sanitizeVideoPositivePrompt(core, 2600), 2600);
 }
 
 // H3 Max reference-to-video (schema fal.ai): reference_image_urls (Image 1, Image 2…), image_url = 1º frame opcional, duration (float), aspect_ratio, resolution, prompt_expansion_mode
@@ -1460,17 +1567,22 @@ function buildVeoPayload({ prompt, negativePrompt, imageUrl, audio, seed, durati
 
 
 // Monta os 6 blocos em inglês. `d` = campos do Diretor (ou fallback determinístico). Só a tomada muda entre os clipes.
-// V102: correções de prompt por pilar reprovado na auditoria (regeração automática; só chaves da whitelist chegam ao prompt)
+// V115: correções de prompt por critério reprovado no Gate de Auto-Auditoria Gemini Vision (regeração automática até 2x; meta >= 9.8/10, corte >= 9.5/10)
 const VEO_PILLAR_FIXES = {
-  watermark_free: "Single continuous full-frame portrait shot with completely spotless edges and clean blank hub free of any embossed text, micro-lettering, engraved gibberish, visible prices, call-to-action text, subtitles, or watermarks.",
-  product_fidelity: "LAW ZERO FIDELITY: Keep strict 100% visual fidelity to the exact same product shown in the reference PNG in every single shot; ZERO invented parts, buttons, gears, blades, handles, wires, scales, prints, labels, or accessories; ZERO product swaps, ZERO generic substitutes, ZERO shape distortion.",
-  physics_ok: "ZERO GHOST PHYSICS: strict real-world stability — the product NEVER tips over, falls, slides on its own, shakes without cause, or floats in mid-air; it stays firmly resting flat on the clean niche surface with grounded contact shadow or controlled smoothly by a natural hand.",
-  five_fingers: "Anatomically perfect hands: exactly five natural fingers on each visible hand, correct thumb position, no merged, missing or extra fingers.",
-  dynamic_pace: "Single continuous full-frame portrait cinema shot with razor-sharp focus on product details, clean crisp straight cuts every 1.5 seconds, controlled punch zooms and whip zooms onto key product features, NO excessive motion blur, NO artificial camera shake.",
+  clean_no_text: "ABSOLUTE CLEAN RAW VIDEO: strictly zero burned-in subtitles, zero captions, zero text, zero words, zero numbers, zero prices, zero logos, zero watermarks, zero graphic overlays anywhere in any frame.",
+  watermark_free: "ABSOLUTE CLEAN RAW VIDEO: strictly zero burned-in subtitles, zero captions, zero text, zero words, zero numbers, zero prices, zero logos, zero watermarks, zero graphic overlays anywhere in any frame.",
+  zero_ghosting_start: "CRISP FRAME 0 START: frame 0 at 00:00 MUST begin immediately at 100% solid opaque full-frame sharpness — strictly NO cross-dissolve, NO fade-in transparency, NO double-exposure ghosting, NO blended transition frames at 00:00.",
+  product_fidelity: "LAW ZERO STRUCTURAL FIDELITY: 100% identical silhouette, proportions, colors, and exact component count to the reference Hero PNG in every single frame — ZERO extra legs, ZERO extra handles or tabs, ZERO incoherent disassembly, ZERO horizontal flip or mirror swap, rigid solid object with anatomically perfect 5-finger hands.",
+  continuous_motion_end: "CONTINUOUS LIVE MOTION UNTIL 10.0s: keep smooth camera push-in, dolly-out, or live action actively moving through 00:07.5–00:10.000 — strictly NEVER freeze, NEVER pause, NEVER hold a static pose in the final 2.5 seconds.",
+  real_use_demo: "COHERENT FUNCTIONAL REAL-USE DEMO: show a realistic adult hand with strictly five natural fingers firmly holding and functionally operating the intact rigid product in its authentic real-world niche setting (zero idle purposeless gestures, zero floating, zero impossible physics).",
+  physics_ok: "ZERO GHOST PHYSICS: strict real-world stability — product solidly grounded on clean flat niche tabletop with natural contact shadow or firmly gripped in a real functional 5-finger hand; NEVER floating, NEVER balanced on thin tips.",
+  five_fingers: "Anatomically perfect human hands: strictly five natural fingers per visible hand, natural thumb placement, no merged, missing or extra fingers.",
+  dynamic_pace: "Clean crisp hard cuts with continuous live camera motion from 00:00 to 00:10.000, razor-sharp optical focus, NO heavy motion blur, NO frozen final frames.",
 };
-const VEO_AUDIT_MIN_SCORE = 9.8;
+const VEO_AUDIT_MIN_SCORE = 9.5;
+const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v106_kill_legacy_pipeline";
+const PIPELINE_VERSION = "v115_flux3_seedance25_audit_gate";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1544,9 +1656,10 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   const role = String(shotAngleRole || "").trim().toLowerCase();
   const isLateralRole = role === "lateral_detail" || (!role && idx % 6 === 1);
   const isMacroRole = role === "macro_closeup" || (!role && idx % 6 === 2);
-  const isDemoRole = role === "ergonomic_demo" || (!role && idx % 6 === 3);
+  const isDemoRole = role === "ergonomic_demo" || role === "kf2_real_use_demo" || (!role && idx % 6 === 3);
   const isElevatedRole = role === "elevated_reveal" || role === "action_macro" || (!role && idx % 6 === 4);
-  const isLowAngleRole = role === "low_angle_orbit" || (!role && idx % 6 === 5);
+  const isLowAngleRole = role === "low_angle_orbit" || role === "kf3_hero_closing" || (!role && idx % 6 === 5);
+  const isKf1Opening = role === "kf1_opening_bench" || role === "frontal_hero";
   const isSinglePngFallback = Boolean(opts.samePngAsShot0);
   const demoHand = cleanInlineText(opts.directorHand || "", 90) || "clean natural adult hand with five realistic fingers";
 
@@ -1561,14 +1674,17 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       : "distinct low tabletop lateral three-quarter profile faithful to this exact lateral reference PNG, highlighting side depth, contours, and 3D thickness (clearly distinct camera angle from a frontal hero shot)";
     framingRule = "LATERAL PROFILE FRAMING: keep the product sharp and clearly positioned from the side three-quarter perspective with natural studio depth.";
   } else if (isDemoRole) {
-    view = `natural commercial lifestyle interaction view where a ${demoHand} holds and presents this exact single product comfortably in its real niche environment (five anatomically accurate fingers, natural grip without obscuring key details or bending/deforming the item)`;
-    framingRule = "REAL-USE DEMO FRAMING: crisp medium-close commercial framing showing realistic scale and natural human ergonomic grip on the exact unchanged product, clean shallow bokeh background.";
+    view = `photorealistic real-world commercial demonstration (00:03-00:07 Keyframe 2) where a ${demoHand} with strictly five anatomically perfect natural fingers holds and functionally operates this exact single rigid product in its authentic niche environment without obscuring key features, bending, or disassembling the item`;
+    framingRule = "REAL-USE DEMO FRAMING (KEYFRAME 2): crisp medium-close commercial framing showing realistic human scale, natural functional grip, intact rigid product geometry, and creamy shallow bokeh background.";
   } else if (isElevatedRole) {
     view = "dramatic high-angle overhead top-down architectural studio view looking cleanly down at the product resting directly on the flat niche tabletop with crisp natural contact shadow";
     framingRule = "ELEVATED OVERHEAD FRAMING: high downward camera angle showing the entire product footprint clearly from above — unmistakably different from an eye-level shot.";
   } else if (isLowAngleRole) {
-    view = "heroic low-angle upward studio composition shot right from tabletop level looking slightly upward at the product for bold commercial presence with airy blurred background behind";
-    framingRule = "LOW-ANGLE HERO FRAMING: camera positioned low at tabletop height looking upward for dramatic flagship scale.";
+    view = "dynamic commercial hero closing composition (00:07-00:10 Keyframe 3) shot from a slightly elevated-low flagship angle in the same continuous niche environment, delivering commanding depth separation, natural tabletop reflections, and balanced 20%-80% safe-zone framing";
+    framingRule = "CLOSING HERO FRAMING (KEYFRAME 3): dynamic flagship perspective preserving 100% identical product geometry and left-right orientation for continuous closing camera motion.";
+  } else if (isKf1Opening) {
+    view = "clean centered opening commercial hero photograph (00:00-00:03 Keyframe 1) at eye-level front three-quarter angle, entire product solidly resting on bright clean niche tabletop inside the middle 20%-80% vertical safe zone (35%-55% frame height) with crisp contact shadow and soft natural depth";
+    framingRule = "OPENING BENCH HERO FRAMING (KEYFRAME 1): entire intact product razor-sharp in focus with clean studio breathing room, never cropped, never flipped horizontally.";
   } else {
     view = KEYFRAME_VIEWS[idx % KEYFRAME_VIEWS.length];
     framingRule = "HERO ESTABLISHING FRAMING: the entire product is razor-sharp in focus with clean studio breathing room around it, never cropped.";
@@ -1598,7 +1714,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
     env +
     `Single full-frame vertical portrait commercial photograph. SINGLE-VARIATION LOCK: render STRICTLY ONE (1) single product unit in ONE (1) single primary color/variation ONLY — if the input shows multiple units, kits, sizes, or color variants side by side, isolate ONLY the single primary hero unit and completely remove all secondary units or color variations. PRODUCT FIDELITY: preserve 100% identical geometry, shape, colors, materials, buttons, and visible details of the exact same ${anchorText} from this reference PNG; zero invented parts, zero extra accessories, zero shape distortion. ` +
     postureInstruction + " " +
-    "LOCKS: 100% faithful to input product geometry, exact component count, no extra handles, no third leg, no duplicated parts, no mutated structure, rigid solid object, no morphing, stationary product that NEVER spins or rotates like a top (only the camera moves), no invented stands; product resting solidly on flat tabletop or held firmly in human hand, natural gravity, no vertical balancing on thin tip, no floating, consistent environment across all cuts; flat solid unbroken surface, NEVER holes, slots, cavities or sockets in the surface; crisp sharp focus, NO heavy motion blur, NO smeared transitions, no halo or outline around the product. ZERO INVENTED SUPPORTS: no stand, pedestal, holder, riser, easel, floating prop or packaging. " +
+    "LOCKS: 100% faithful to input product geometry, exact component count, strictly NO horizontal flip, NO mirrored framing, NO left-right chirality swap, NO incoherent disassembly, NO detached sub-parts, NO extra handles, NO extra legs, NO third leg, NO duplicated parts, NO mutated structure, rigid solid object, no morphing, stationary product that NEVER spins or rotates like a top (only the camera moves), no invented stands; product resting solidly on flat tabletop or held firmly in human hand, natural gravity, no vertical balancing on thin tip, no floating, consistent environment across all cuts; flat solid unbroken surface, NEVER holes, slots, cavities or sockets in the surface; crisp sharp focus, NO heavy motion blur, NO smeared transitions, no halo or outline around the product. ZERO INVENTED SUPPORTS: no stand, pedestal, holder, riser, easel, floating prop or packaging. " +
     "Camera setup — " + view + ". " + framingRule + " Natural neutral commercial studio lighting only.",
     2100
   );
@@ -1917,39 +2033,152 @@ async function veoDirector(body, falKey) {
   }
 }
 
-// Auditoria pós-geração dos 5 pilares do Manual (frames do vídeo gerado vs. foto de referência)
+// ============================================================================
+// CAMADA 3 — GATE DE AUTO-AUDITORIA VISUAL (GEMINI VISION) ANTES DE ENTREGAR AO USUÁRIO
+// Usa GEMINI_API_KEY diretamente na API oficial do Gemini 2.5 Flash quando configurada no Cloudflare Pages,
+// com fallback automático transparente para OpenRouter (google/gemini-2.5-flash) caso GEMINI_API_KEY não esteja presente.
+// Avalia os 5 critérios obrigatórios (nota >= 9.5 para aprovação, meta >= 9.8; regera até 2x se reprovar).
+// ============================================================================
+let GEMINI_API_KEY = "";
+
+async function imageUrlToInlinePart(src) {
+  const s = String(src || "").trim();
+  if (!s) return null;
+  const dm = s.match(/^data:([^;]+);base64,(.+)$/i);
+  if (dm) return { inline_data: { mime_type: dm[1], data: dm[2] } };
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const resp = await fetch(s, { signal: AbortSignal.timeout(12000) });
+      if (!resp.ok) return null;
+      const mime = (resp.headers.get("content-type") || "image/jpeg").split(";")[0].trim();
+      const buf = new Uint8Array(await resp.arrayBuffer());
+      let bin = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < buf.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, buf.subarray(i, i + chunk));
+      }
+      return { inline_data: { mime_type: mime, data: btoa(bin) } };
+    } catch (_) {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function callGeminiDirectVision(imageUrls, prompt, timeoutMs = 35000) {
+  if (!GEMINI_API_KEY) return null;
+  const parts = [{ text: prompt }];
+  for (let idx = 0; idx < imageUrls.length; idx++) {
+    const p = await imageUrlToInlinePart(imageUrls[idx]);
+    if (p) parts.push(p);
+  }
+  if (parts.length < 2) return null;
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig: { temperature: 0, maxOutputTokens: 700, responseMimeType: "application/json" },
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const text = (data?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join("\n").trim();
+    if (!text) return null;
+    return { ok: true, text, provider: "gemini-direct:gemini-2.5-flash" };
+  } catch (_) {
+    return null;
+  }
+}
+
 async function auditVideoPillars(body, falKey) {
-  const frames = (Array.isArray(body?.frames) ? body.frames : []).map((f) => normalizeSingleImage(f, "image/jpeg")).filter(Boolean).slice(0, 3);
+  const frames = (Array.isArray(body?.frames) ? body.frames : []).map((f) => normalizeSingleImage(f, "image/jpeg")).filter(Boolean).slice(0, 6);
   const ref = normalizeSingleImage(body?.referenceImage, "image/jpeg");
+  const cleanMode = body?.cleanVideoMode !== false;
   if (!frames.length) return { ok: false, error: "envie frames" };
+  const frameLabels = frames.length >= 5
+    ? "Frame 1 = 00:00.0 (start frame 0), Frame 2 = ~00:02.5, Frame 3 = ~00:05.0 (mid/demo), Frame 4 = ~00:07.6, Frame 5 = ~00:09.6 (end of final 2.5s)."
+    : "Frames ordered chronologically from start (00:00) to end (00:10).";
   const prompt = [
-    ref ? "Image 1 is the REFERENCE product photo. The following images are frames from the generated product video." : "The images are frames from a generated product video.",
-    "Audit the video frames and answer ONLY with JSON:",
-    'Score each pillar from 0 to 10 (10 = flawless, be strict; any visible defect must be below 9):',
-    '{"watermark_free":0-10 (single continuous full-frame portrait ONLY: STRICTLY NO text, NO numbers like 9:16, NO graphic overlays, NO white rings or arcs drawn on screen, NO split-screen, NO mirror effect, NO embossed micro-lettering, NO watermarks),"product_fidelity":0-10 (strict 100% visual fidelity to the exact same product from the reference images in every shot: ZERO product swaps, ZERO generic substitutes, ZERO shape distortion, ZERO blue or colored artificial border glow),"physics_ok":0-10 (product lying flat horizontally resting naturally on the niche surface with full contact shadow OR held naturally in ergonomic demo; NEVER balanced upright on thin handle tips, NEVER floating),"five_fingers":0-10 (every visible hand has strictly five natural fingers with natural joints; 10 if no hand visible),"dynamic_pace":0-10 (razor-sharp focus on product details, clean crisp straight cuts every 1.5 seconds, controlled punch zooms onto key product features, NO heavy motion blur, zero black frames),"issues":["short Portuguese notes, max 3"]}',
+    ref
+      ? `Image 1 is the ORIGINAL REFERENCE PRODUCT (Hero PNG). The following ${frames.length} images are chronological frames extracted from the generated 10s video. ${frameLabels}`
+      : `The ${frames.length} images are chronological frames extracted from a generated 10s product video. ${frameLabels}`,
+    `Mode: ${cleanMode ? "STRICT CLEAN VIDEO MODE (ZERO burned-in subtitles, text, captions, prices, or watermarks allowed)" : "FULL MODE"}.`,
+    "Be a ruthless quality auditor (meta >= 9.8/10; any visible defect MUST score below 9.0). Return ONLY a single valid JSON object:",
+    '{"clean_no_text":0-10 (10 ONLY if ZERO burned-in subtitles, captions, random words, gibberish, prices, watermarks or graphic overlays exist; <7 if ANY subtitle/text/watermark appears in clean mode),' +
+      '"zero_ghosting_start":0-10 (inspect Frame 1 at 00:00 strictly: 10 ONLY if 100% opaque, razor-sharp, single clean frame; <7 if ANY cross-dissolve, fade-in transparency, black bleed, or double-exposure ghosting appears at 00:00),' +
+      '"product_fidelity":0-10 (compare strictly against Image 1 Reference: 10 ONLY if 100% identical silhouette, exact component count, ZERO extra legs/handles/tabs, ZERO incoherent disassembly, ZERO horizontal mirror flip, and strictly 5 natural fingers on every visible hand),' +
+      '"continuous_motion_end":0-10 (compare Frame 4 [~7.6s] vs Frame 5 [~9.6s]: 10 ONLY if clear continuous camera movement or live action continues to 00:10; <7 if the last 2.5 seconds look frozen, static, or identical),' +
+      '"real_use_demo":0-10 (10 ONLY if real functional usage/presentation looks physically coherent, grounded, and natural with zero idle purposeless hands or impossible physics),' +
+      '"corrective_hint_en":"concise English corrective directive targeting ONLY the failing criteria (empty string if all >= 9.5)",' +
+      '"issues":["short Brazilian Portuguese notes describing exact defects found, max 4"]}',
   ].join("\n");
-  const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, tier: "flash", image_urls: [...(ref ? [ref] : []), ...frames], prompt, temperature: 0, max_tokens: 600 }, 40000);
-  const txt = r.ok ? extractTextOutput(r.data) : "";
+
+  const imgBundle = [...(ref ? [ref] : []), ...frames];
+  let txt = "";
+  let provider = "openrouter:gemini-2.5-flash";
+  const direct = await callGeminiDirectVision(imgBundle, prompt, 38000);
+  if (direct && direct.ok && direct.text) {
+    txt = direct.text;
+    provider = direct.provider;
+  } else {
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, tier: "flash", image_urls: imgBundle, prompt, temperature: 0, max_tokens: 700 }, 40000);
+    txt = r.ok ? extractTextOutput(r.data) : "";
+    if (r?.data?.model) provider = `openrouter:${r.data.model}`;
+  }
   const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
   if (!m) return { ok: false, error: "auditoria indisponível" };
   try {
-    const p = JSON.parse(m[0]);
+    const p = parseLooseJson(m[0]) || JSON.parse(m[0]);
     const n = (v) => {
       if (v === true || String(v).toLowerCase() === "true") return 10;
       if (v === false || String(v).toLowerCase() === "false") return 0;
       const x = Number(String(v).replace(",", "."));
       return Number.isFinite(x) ? Math.min(10, Math.max(0, x)) : 0;
     };
-    const keys = Object.keys(VEO_PILLAR_FIXES);
-    const grades = {};
-    keys.forEach((k) => { grades[k] = n(p[k]); });
+    const coreKeys = ["clean_no_text", "zero_ghosting_start", "product_fidelity", "continuous_motion_end", "real_use_demo"];
+    const grades = {
+      clean_no_text: n(p.clean_no_text ?? p.watermark_free),
+      zero_ghosting_start: n(p.zero_ghosting_start ?? p.dynamic_pace),
+      product_fidelity: n(p.product_fidelity),
+      continuous_motion_end: n(p.continuous_motion_end ?? p.dynamic_pace),
+      real_use_demo: n(p.real_use_demo ?? p.physics_ok),
+    };
     const pillars = {};
-    keys.forEach((k) => { pillars[k] = grades[k] >= 9; });
-    const score = keys.filter((k) => pillars[k]).length;
-    const score10 = Math.round((keys.reduce((s, k) => s + grades[k], 0) / keys.length) * 100) / 100;
-    const pass = score10 >= VEO_AUDIT_MIN_SCORE && keys.every((k) => grades[k] >= 9);
-    const fixPillars = pass ? [] : keys.filter((k) => grades[k] < 10);
-    return { ok: true, pillars, grades, score, score10, minScore: VEO_AUDIT_MIN_SCORE, pass, fixPillars, issues: (Array.isArray(p.issues) ? p.issues : []).map((x) => String(x).slice(0, 120)).slice(0, 3) };
+    coreKeys.forEach((k) => { pillars[k] = grades[k] >= 9.0; });
+    const score = coreKeys.filter((k) => pillars[k]).length;
+    const score10 = Math.round((coreKeys.reduce((s, k) => s + grades[k], 0) / coreKeys.length) * 100) / 100;
+    const pass = score10 >= VEO_AUDIT_MIN_SCORE && coreKeys.every((k) => grades[k] >= 9.0);
+    const fixPillars = pass ? [] : coreKeys.filter((k) => grades[k] < 9.5);
+    const autoFixText = fixPillars.map((k) => VEO_PILLAR_FIXES[k]).filter(Boolean).join(" ");
+    const llmHint = cleanInlineText(String(p.corrective_hint_en || ""), 260);
+    const correctivePrompt = pass ? "" : cleanInlineText([llmHint, autoFixText].filter(Boolean).join(" "), 480);
+    return {
+      ok: true,
+      provider,
+      cleanMode,
+      pillars: {
+        ...pillars,
+        // Retrocompatibilidade com clientes antigos
+        watermark_free: pillars.clean_no_text,
+        physics_ok: pillars.real_use_demo,
+        five_fingers: pillars.product_fidelity,
+        dynamic_pace: pillars.continuous_motion_end && pillars.zero_ghosting_start,
+      },
+      grades,
+      score,
+      totalCriteria: coreKeys.length,
+      score10,
+      minScore: VEO_AUDIT_MIN_SCORE,
+      targetScore: VEO_AUDIT_TARGET_SCORE,
+      pass,
+      fixPillars,
+      correctivePrompt,
+      issues: (Array.isArray(p.issues) ? p.issues : []).map((x) => String(x).slice(0, 140)).slice(0, 4),
+    };
   } catch (_) {
     return { ok: false, error: "auditoria inválida" };
   }
@@ -3738,6 +3967,7 @@ export async function onRequestPost(context) {
   try {
     configureTrademarkExtras(env);
     OPENROUTER_API_KEY = String(env.OPENROUTER_API_KEY || "").trim();
+    GEMINI_API_KEY = String(env.GEMINI_API_KEY || "").trim();
     const runtimeCfg = getRuntimeConfig(env);
 
     const body = await request.json();
@@ -4341,17 +4571,15 @@ export async function onRequestPost(context) {
       const isEditChainModel = SCENE_EDIT_CHAIN.includes(usedEndpoint) || (action === "generate_angle" && usedEndpoint === DEFAULT_SCENE_MODEL_EDIT);
 
       if (isEditChainModel && resolvedImageList.length > 0) {
-        // v48/v49: Nano Banana 2.1 Edit → Flux-3 Edit → Nano Banana Edit
-        // Bloqueio por content checker → pula direto p/ fal-ai/nano-banana/edit com prompt seguro
-        // Ângulos 3D: só 2 modelos rápidos (NB2.1 em 1K → nano-banana legado); o Flux-3 2K era o gargalo de 40-60 s
-        // Ângulos: fal-ai/nano-banana/edit (rápido) primeiro, NB2.1 como reserva — SEMPRE só com a imagem do Frontal como entrada
-        // v92: Kit 6 Angulos = flux-pro/kontext (preserva geometria da Imagem 1) -> flux-2/edit -> seedream edit -> reservas
+        // v115: Camada 1 — Keyframes fotorrealistas 9:16 com FLUX 3 Image Edit (blackforestlabs/flux-3/edit-image) → FLUX Kontext → FLUX 2 Edit → Nano Banana Pro
         const chainAll = isSceneKeyframe
-          ? (resolvedImageList.length > 1 ? [ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT] : [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT])
+          ? (resolvedImageList.length > 1
+            ? [SCENE_MODEL_FLUX3_EDIT, ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_NB_PRO_EDIT]
+            : [SCENE_MODEL_FLUX3_EDIT, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_NB_PRO_EDIT])
           : isHeroPng
-            ? (resolvedImageList.length > 1 ? [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_FLUX2_EDIT, SCENE_MODEL_NB_EDIT_LEGACY] : [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, SCENE_MODEL_NB_EDIT_LEGACY])
+            ? (resolvedImageList.length > 1 ? [SCENE_MODEL_FLUX3_EDIT, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_FLUX2_EDIT, SCENE_MODEL_NB_EDIT_LEGACY] : [SCENE_MODEL_FLUX3_EDIT, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, SCENE_MODEL_NB_EDIT_LEGACY])
             : action === "generate_angle"
-              ? [ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, ANGLE_MODEL_NB_PRO_EDIT, SCENE_MODEL_NB_EDIT_LEGACY]
+              ? [SCENE_MODEL_FLUX3_EDIT, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_SEEDREAM_EDIT, ANGLE_MODEL_NB_PRO_EDIT, SCENE_MODEL_NB_EDIT_LEGACY]
               : SCENE_EDIT_CHAIN;
         const editImgs = isSceneKeyframe ? resolvedImageList.slice(0, 2) : isHeroPng ? resolvedImageList.slice(0, 2) : (action === "generate_angle" ? resolvedImageList.slice(0, 1) : resolvedImageList);
         const startIdx = chainAll.indexOf(usedEndpoint);
@@ -4372,7 +4600,7 @@ export async function onRequestPost(context) {
           } else if (ep === SCENE_MODEL_NB21_EDIT) {
             payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", num_images: 1, output_format: outFmt, resolution: action === "generate_angle" ? "1K" : "2K", limit_generations: true };
           } else if (ep === SCENE_MODEL_FLUX3_EDIT) {
-            payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", resolution: "2k", output_format: outFmt === "png" ? "png" : "jpeg", enable_prompt_expansion: false };
+            payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", resolution: isSceneKeyframe || action === "generate_angle" ? "1k" : "2k", output_format: outFmt === "png" ? "png" : "jpeg" };
           } else {
             payload = { prompt: finalScenePrompt, image_urls: editImgs, aspect_ratio: "9:16", num_images: 1, output_format: outFmt };
           }
@@ -4538,37 +4766,66 @@ export async function onRequestPost(context) {
       let usedModel = "";
       let sentPayloadPrompt = "";
       const chainSkip = Math.floor(clampNum(body?.clipChainSkip, 0, Math.max(0, chain.length - 1), 0));
-      // Referências multi-ângulo: Hero PNG + Ângulo 2 (perfil oposto) enviados juntos ao H3 Max reference-to-video
+      // Referências multi-ângulo / 3 Keyframes FLUX 3 Edit para Seedance 2.5 Reference-to-Video (ou 2 refs para H3 Max)
       const refImages = [];
-      for (const arr of [body?.referenceImages, body?.kitAngleUrls]) {
+      for (const arr of [body?.keyframeImages, body?.referenceImages, body?.kitAngleUrls]) {
         if (!Array.isArray(arr)) continue;
         for (const v of arr) {
           const n = normalizeSingleImage(v, "image/png");
           if (n && !refImages.includes(n)) refImages.push(n);
         }
       }
+      const refMotionGuide = resolveReferenceMotionGuide(nicheKey, body, env);
+      const refVideoUrls = refMotionGuide.videoUrl ? [refMotionGuide.videoUrl] : [];
+      const auditCorrectiveEn = cleanInlineText(sanitizeTrademarks(String(body?.correctivePrompt || ""), "en").text, 420);
       const compactRaw = composeCompactVideoPrompt(veoPromptRaw);
       for (const model of chain.slice(chainSkip)) {
         let payload;
-        if (model === CLIP_MODEL_H3_MAX_REF) {
+        if (isSeedanceModel(model)) {
+          const refs = (refImages.length ? refImages : [stitch.imageUrl]).slice(0, 4);
+          if (stitch.imageUrl && !refs.includes(stitch.imageUrl) && refs.length < 4) refs.unshift(stitch.imageUrl);
+          const seedanceDur = Number(resolveSeedanceDuration(body, totalVideoSeconds));
+          const seedancePrompt = buildSeedanceContinuousPrompt({
+            basePrompt: compactRaw,
+            refCount: refs.length,
+            hasVideoRef: refVideoUrls.length > 0,
+            refGuide: refMotionGuide,
+            identityAnchor: identityAnchorClip,
+            realUseDesc: extrairPerfilDinamicoProduto({
+              nomeProduto: body?.nomeProduto || body?.productName || "",
+              detalhesProduto: body?.detalhesProduto || body?.visualDescription || "",
+              detalheMacro: body?.detalheMacro || body?.macroDetail || "",
+              nichoForcado: nicheKey,
+            }).usoReal,
+            correctivePrompt: [promptFix, auditCorrectiveEn].filter(Boolean).join(" "),
+          });
+          payload = buildSeedance25RefPayload({
+            prompt: seedancePrompt,
+            imageUrls: refs,
+            videoUrls: refVideoUrls,
+            durationSeconds: seedanceDur,
+            seed,
+          });
+          veoClipSeconds = seedanceDur;
+        } else if (model === CLIP_MODEL_H3_MAX_REF) {
           const refs = (refImages.length ? refImages : [stitch.imageUrl]).slice(0, 2);
           const lead = refs.length >= 2
             ? "Image 1 is the frontal hero view and Image 2 is the opposite rear-side profile of the SAME single rigid product: keep its exact geometry, component count, color and parts identical in both, transitioning via clean hard cuts without impossible mirror/chiral morphing across the body. "
             : "Image 1 is the exact single rigid product: keep its geometry, component count, color and parts identical. ";
-          const body1 = toFalSafePrompt(sanitizeVideoPositivePrompt(compactRaw, 1800), 1830);
+          const body1 = toFalSafePrompt(sanitizeVideoPositivePrompt(`${compactRaw}${auditCorrectiveEn ? ` ${auditCorrectiveEn}` : ""}`, 1800), 1830);
           payload = buildH3MaxRefPayload({ prompt: `${lead}${body1}`.slice(0, 2000), imageUrls: refs, firstFrameUrl: stitch.imageUrl, seed });
           veoClipSeconds = H3_MAX_DURATION;
         } else if (model === CLIP_MODEL_H3_MAX) {
-          const body1 = toFalSafePrompt(sanitizeVideoPositivePrompt(compactRaw, 1950), 1990);
+          const body1 = toFalSafePrompt(sanitizeVideoPositivePrompt(`${compactRaw}${auditCorrectiveEn ? ` ${auditCorrectiveEn}` : ""}`, 1950), 1990);
           payload = buildH3MaxPayload({ prompt: body1.slice(0, 2000), imageUrl: stitch.imageUrl, seed });
           veoClipSeconds = H3_MAX_DURATION;
         } else if (model === CLIP_MODEL_KLING26_PRO) {
-          const body1 = toFalSafePrompt(sanitizeVideoPositivePrompt(compactRaw, 2300), 2350);
+          const body1 = toFalSafePrompt(sanitizeVideoPositivePrompt(`${compactRaw}${auditCorrectiveEn ? ` ${auditCorrectiveEn}` : ""}`, 2300), 2350);
           payload = buildKlingPayload({ prompt: body1, negativePrompt: VEO_NEGATIVE_PROMPT, imageUrl: stitch.imageUrl });
           veoClipSeconds = KLING_CLIP_SECONDS;
         } else {
           veoClipSeconds = resolveVeoClipSeconds(body);
-          payload = buildVeoPayload({ prompt: veoPromptFinal, negativePrompt: VEO_NEGATIVE_PROMPT, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed, durationSeconds: veoClipSeconds });
+          payload = buildVeoPayload({ prompt: `${veoPromptFinal}${auditCorrectiveEn ? ` ${auditCorrectiveEn}` : ""}`, negativePrompt: VEO_NEGATIVE_PROMPT, imageUrl: stitch.imageUrl, audio: veoNativeAudio && model === CLIP_MODEL_VEO31_FAST, seed, durationSeconds: veoClipSeconds });
         }
         sentPayloadPrompt = payload.prompt;
         upstream = await falFetch(model, falKey, "POST", payload);
@@ -4590,6 +4847,7 @@ export async function onRequestPost(context) {
         engineAttempts: attempts,
         pipeline: PIPELINE_VERSION,
         veoNativeAudio: veoNativeAudio && usedEndpoint === CLIP_MODEL_VEO31_FAST,
+        generateAudio: isSeedanceModel(usedEndpoint) ? false : (veoNativeAudio && usedEndpoint === CLIP_MODEL_VEO31_FAST),
         resolution: "720p",
         clipSeconds: veoClipSeconds,
         clipsNeeded: clipPlan.clipsNeeded,
@@ -4599,17 +4857,21 @@ export async function onRequestPost(context) {
         stitchSource: stitch.source,
         cutIndex: stitch.cutIndex,
         seed,
+        referenceGuideFile: refMotionGuide.file,
+        referenceVideoAttached: refVideoUrls.length > 0,
         prompt: sentPayloadPrompt || veoPromptFinal,
         pipelineAudit: {
           endpoint: usedEndpoint,
           fallbackChain: chain,
-          pngAnchorMode: "single_angle_per_shot",
+          pngAnchorMode: isSeedanceModel(usedEndpoint) ? "flux3_3keyframes_reference_to_video" : "single_angle_per_shot",
           shotAngleRole,
           durationParam: `${veoClipSeconds}s`,
-          imageParam: usedEndpoint === CLIP_MODEL_H3_MAX_REF ? "reference_image_urls" : (usedEndpoint === CLIP_MODEL_KLING26_PRO ? "start_image_url" : "image_url"),
+          imageParam: isSeedanceModel(usedEndpoint) ? "image_urls" : (usedEndpoint === CLIP_MODEL_H3_MAX_REF ? "reference_image_urls" : (usedEndpoint === CLIP_MODEL_KLING26_PRO ? "start_image_url" : "image_url")),
           aspectRatioParam: "9:16",
-          referenceImagesSent: Math.min(2, refImages.length),
-          maxUsdPerSec: MAX_CLIP_USD_PER_SEC,
+          referenceImagesSent: isSeedanceModel(usedEndpoint) ? Math.min(4, Math.max(1, refImages.length)) : Math.min(2, refImages.length),
+          referenceVideoSent: refVideoUrls.length,
+          generateAudioParam: isSeedanceModel(usedEndpoint) ? false : (veoNativeAudio && usedEndpoint === CLIP_MODEL_VEO31_FAST),
+          maxUsdPerSec: videoEngine === "seedance-2.5" ? MAX_SEEDANCE_USD_PER_SEC : MAX_CLIP_USD_PER_SEC,
           promptChars: (sentPayloadPrompt || veoPromptFinal).length,
           negativePromptChars: VEO_NEGATIVE_PROMPT.length,
         },

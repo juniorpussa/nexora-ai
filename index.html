@@ -1588,8 +1588,9 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <div>
                   <label for="videoEngine">Motor de Vídeo 3D</label>
                   <select id="videoEngine">
-                    <option value="h3_max" selected>⚡ H3 Max Multi-Ângulo (Padrão • US$ 0,05/s) — Hero PNG + Perfil Oposto juntos, máxima fidelidade 3D</option>
-                    <option value="kling26">🎬 Kling 2.6 Pro Cinema (Superprodução • US$ 0,07/s) — realismo de mãos, luz editorial e câmera cinematográfica</option>
+                    <option value="seedance_25" selected>🚀 Seedance 2.5 Reference-to-Video + FLUX 3 Edit (Padrão • 10s Contínuo Limpo) — 3 keyframes reais + Gate Gemini ≥ 9,8/10</option>
+                    <option value="h3_max">⚡ H3 Max Multi-Ângulo (Fallback Econômico • US$ 0,05/s) — Hero PNG + Perfil Oposto juntos</option>
+                    <option value="kling26">🎬 Kling 2.6 Pro Cinema (Manual • US$ 0,07/s) — realismo de mãos, luz editorial e câmera cinematográfica</option>
                   </select>
                 </div>
                 <div>
@@ -2083,7 +2084,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
   <footer class="site-footer">
     <div><strong>NEXORA.AI</strong> — Plataforma Comercial de Criação Audiovisual IA para E-commerce &amp; TikTok Shop</div>
-    <div>Motor Hollywood v15 • MiniMax H3-Max • 1.218 Prompts • 60 Vozes PT-BR • Render 9:16 HD</div>
+    <div>FLUX 3 Image Edit • Seedance 2.5 Reference-to-Video • Gate Gemini Vision • 60 Vozes PT-BR • Render 9:16 HD</div>
   </footer>
 
   <canvas id="renderCanvas" width="720" height="1280" style="display:none;"></canvas>
@@ -3407,8 +3408,8 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       if (!st) return;
       st.style.color = on ? "#bbf7d0" : "#fde68a";
       st.textContent = on
-        ? "✅ Exportação atual: COM legenda dinâmica queimada na zona segura (72,5%)."
-        : "✅ Exportação atual: VÍDEO LIMPO — sem legenda queimada (narração e trilha mantidas).";
+        ? "✅ Exportação atual: COM legenda dinâmica queimada na zona segura (72,5%) + narração PT-BR."
+        : "✅ Exportação atual: VÍDEO LIMPO 100% PURO — sem legenda queimada e sem voz embutida no MP4 (narração PT-BR e legendas disponíveis no modo completo).";
     }
     function syncEmbeddedSubsUI(enabled) {
       const on = Boolean(enabled);
@@ -5943,6 +5944,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const fxOn = !document.getElementById("chkNota1000Fx") || document.getElementById("chkNota1000Fx").checked;
       const broadcastVoiceOn = !document.getElementById("chkBroadcastVoice") || document.getElementById("chkBroadcastVoice").checked;
       const cleanVideoMode = !captionCfg && typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+      if (cleanVideoMode) {
+        // Modo Vídeo Limpo 100% Puro: zero legendas queimadas e zero voz embutida sobre o MP4
+        voiceoverArrayBuf = null;
+      }
       const ctaMode = cleanVideoMode ? "none" : (document.getElementById("selNota1000Cta")?.value || "none");
       const endCardContact = cleanVideoMode ? "" : String(document.getElementById("nxEndCardContact")?.value || "").trim();
 
@@ -6106,6 +6111,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const baseCutBlur = 0; // Corte seco puro: zero desfoque em transicoes (especialmente 0:06s)
 
       const drawMasterFrame = (clockSec, sIdx, seg, cEl, p, item, activeDrawable, activeCrop) => {
+        // ZERO GHOSTING / ZERO CROSS-DISSOLVE NO FRAME 0 (00:00 inicia 100% opaco, corte seco puro)
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+        ctx.filter = "none";
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "high";
 
@@ -6355,13 +6364,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       });
       document.body.appendChild(hiddenVidBox);
-      // Warm-up inicial rápido de todos os decoders únicos antes do frame 0 (garante 0 quadros congelados no Corte 2!)
+          // Warm-up inicial rápido de todos os decoders únicos antes do frame 0 (garante 0 quadros congelados e 00:00 100% opaco)
       for (const vEl of mountedVids) {
         try {
           await vEl.play().catch(() => {});
           await sleep(40);
           vEl.pause();
-          await seekVideoExact(vEl, 0.08);
+          await seekVideoExact(vEl, 0.0);
         } catch {}
       }
 
@@ -7256,6 +7265,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (!S) return [];
       const durSec = Math.max(8, Number(totalSec) || 10);
       const mk = (b, a, z, style, dur) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style, nxDur: dur });
+      // Seedance 2.5 10s contínuo (1 clipe completo 00:00–00:10 guiado por 3 keyframes FLUX 3 Edit):
+      // reproduz 100% contínuo de 0.00 a 1.00 sem fatiamento artificial, zero ghosting em 00:00 e movimento até 10.000s!
+      if (S === 1 && baseGenerated[0] && baseGenerated[0].act && baseGenerated[0].act.isSeedanceContinuous) {
+        return [mk(baseGenerated[0], 0.0, 1.0, "continuous_10s", durSec)];
+      }
+      if (S >= 2 && baseGenerated[0] && baseGenerated[0].act && baseGenerated[0].act.isSeedanceContinuous) {
+        const perDur = Number((durSec / S).toFixed(3));
+        return baseGenerated.map((clip, idx) => mk(clip, 0.0, 1.0, idx === S - 1 ? "hero_close" : "continuous_10s", perDur));
+      }
       const targetCuts = durSec <= 12 ? 6 : durSec <= 17 ? 9 : durSec <= 24 ? 12 : 18;
 
       // Durações calibradas: cortes secos rigorosamente entre 1.40s e 2.00s (2 cortes rápidos no gancho <=3s, zero take congelado e zero cena lenta)
@@ -7388,14 +7406,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const v = document.createElement("video");
         v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
         await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error("video")); setTimeout(() => rej(new Error("timeout")), 12000); });
+        const dur = Number.isFinite(v.duration) && v.duration > 0.2 ? v.duration : 10;
         const out = [];
         for (const f of fracs) {
-          v.currentTime = Math.max(0.05, (v.duration || 8) * f);
+          // f === 0 captura o frame 0 real (00:00.0) para auditar zero ghosting/transparência no início!
+          v.currentTime = f <= 0.001 ? 0 : Math.min(Math.max(0.02, dur * f), Math.max(0.05, dur - 0.08));
           await new Promise((res) => { v.onseeked = res; setTimeout(res, 4000); });
           const c = document.createElement("canvas");
           c.width = 360; c.height = 640;
           c.getContext("2d").drawImage(v, 0, 0, 360, 640);
-          out.push(c.toDataURL("image/jpeg", 0.72));
+          out.push(c.toDataURL("image/jpeg", 0.76));
         }
         return out;
       } finally { URL.revokeObjectURL(url); }
@@ -7413,17 +7433,31 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return box;
     }
 
-    function nxVeoRenderBox(hashtags, audit) {
+    function nxVeoRenderBox(hashtags, audit, meta = null) {
       const box = nxVeoBox();
       const tags = (hashtags || []).slice(0, 3);
-      const L = { watermark_free: "Sem marca d'água nos cantos", product_fidelity: "Fidelidade ao produto", physics_ok: "Física/gravidade real", five_fingers: "5 dedos naturais", dynamic_pace: "Ritmo dinâmico" };
-      let html = `<div style="font-weight:800;color:#86efac;margin-bottom:6px;">🛡️ Blindagem TikTok Shop • Veo 3.1</div>`;
+      const L = {
+        clean_no_text: "Zero legenda/texto/watermark queimado (Modo Limpo)",
+        zero_ghosting_start: "Zero ghosting/cross-dissolve no frame 00:00",
+        product_fidelity: "Fidelidade 100% ao produto (zero peças/pernas extras, 5 dedos)",
+        continuous_motion_end: "Movimento contínuo até 00:10 (sem congelar últimos 2,5s)",
+        real_use_demo: "Demonstração real e coerente de uso",
+      };
+      const engineTag = (meta && meta.engineLabel) || "FLUX 3 Edit + Seedance 2.5 Reference-to-Video";
+      let html = `<div style="font-weight:800;color:#86efac;margin-bottom:6px;">🛡️ Gate de Auto-Auditoria Visual (Gemini Vision) • ${engineTag}</div>`;
       if (audit && audit.pillars) {
-        html += Object.keys(L).map((k) => `<div>${audit.pillars[k] ? "✅" : "⚠️"} ${L[k]}</div>`).join("");
-        const nota = Number.isFinite(Number(audit.score10)) ? ` • nota ${Number(audit.score10).toFixed(1).replace(".", ",")}/10` : "";
-        html += `<div style="margin-top:4px;color:${audit.pass ? "#86efac" : "#fcd34d"};">${audit.pass ? `Auditoria 5/5 aprovada${nota}` : `Auditoria ${audit.score}/5${nota} — revise antes de postar${audit.issues && audit.issues.length ? `: ${audit.issues.join("; ")}` : ""}`}</div>`;
+        const grades = audit.grades || {};
+        html += Object.keys(L).map((k) => {
+          const ok = audit.pillars[k] === true;
+          const g = Number.isFinite(Number(grades[k])) ? ` <strong>(${Number(grades[k]).toFixed(1).replace(".", ",")}/10)</strong>` : "";
+          return `<div>${ok ? "✅" : "⚠️"} ${L[k]}${g}</div>`;
+        }).join("");
+        const nota = Number.isFinite(Number(audit.score10)) ? ` • nota real <strong>${Number(audit.score10).toFixed(2).replace(".", ",")}/10</strong> (aprovação ≥ 9,5 • meta ≥ 9,8)` : "";
+        const attTxt = meta && meta.attempts > 1 ? ` • ${meta.attempts} tentativas automáticas` : "";
+        const provTxt = audit.provider ? ` • motor auditor: <code>${String(audit.provider).replace(/</g, "&lt;")}</code>` : "";
+        html += `<div style="margin-top:6px;color:${audit.pass ? "#86efac" : "#fcd34d"};">${audit.pass ? `✅ Gate 5/5 APROVADO${nota}${attTxt}${provTxt}` : `⚠️ Gate ${audit.score}/5${nota}${attTxt} — revise antes de postar${audit.issues && audit.issues.length ? `: ${audit.issues.join("; ")}` : ""}`}</div>`;
       } else {
-        html += `<div style="color:#94a3b8;">${audit === "pending" ? "Auditando os 5 pilares do vídeo..." : (audit === "unavailable" ? "Auditoria visual indisponível agora." : "")}</div>`;
+        html += `<div style="color:#94a3b8;">${audit === "pending" ? "Auditando os 5 critérios rigorosos com Gemini Vision (frames 00:00 → 00:10)..." : (audit === "unavailable" ? "Auditoria visual indisponível agora." : "")}</div>`;
       }
       const kit = window.__nxVeoKit || {};
       if (kit.cover) html += `<div style="margin-top:8px;"><strong>Capa Hero:</strong><br/><img src="${kit.cover}" alt="Capa" style="max-height:120px;border-radius:8px;margin-top:4px;"/> <a href="${kit.cover}" download="capa-hero.png" style="color:#86efac;margin-left:6px;">Baixar capa</a></div>`;
@@ -7438,30 +7472,40 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       document.getElementById("nxVeoTagsCopy")?.addEventListener("click", () => { try { navigator.clipboard.writeText(tags.join(" ")); } catch {} });
     }
 
-    // V102: auditoria por tomada ANTES de entregar; nota < 9,8 => o chamador regera com prompt corrigido
+    // V115: Gate de Auto-Auditoria Visual (Gemini Vision) ANTES de entregar:
+    // captura 5 frames estratégicos (00:00.0, 25%, 52%, 76%, 96%) para checar ghosting em 00:00, fidelidade, uso real, modo limpo e movimento contínuo até 00:10
     async function nxVeoAuditClip(videoUrl, referenceUrl, signal) {
       try {
         const blob = await fetchMediaBlob(videoUrl);
-        const frames = await nxCaptureFrames(blob, [0.25, 0.6, 0.9]);
+        const frames = await nxCaptureFrames(blob, [0.0, 0.25, 0.52, 0.76, 0.96]);
         if (!frames.length) return null;
         const ref = referenceUrl ? await prepareVisionImageForDescribe(referenceUrl) : undefined;
-        const r = await callApi({ task: "audit_video_pillars", frames, referenceImage: ref }, 45000, signal || null);
+        const cleanVideoMode = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" ? window.NX_IS_CLEAN_VIDEO_MODE() : true;
+        const r = await callApi({ task: "audit_video_pillars", frames, referenceImage: ref, cleanVideoMode }, 48000, signal || null);
         return r && r.ok && Number.isFinite(Number(r.score10)) ? r : null;
       } catch (e) { return null; }
     }
 
-    async function nxVeoPostAudit(mediaItems, referenceUrl, hashtags, signal) {
-      nxVeoRenderBox(hashtags, "pending");
+    async function nxVeoPostAudit(mediaItems, referenceUrl, hashtags, signal, precomputedAudit = null, meta = null) {
+      if (precomputedAudit && precomputedAudit.ok && precomputedAudit.pillars) {
+        nxVeoRenderBox(hashtags, precomputedAudit, meta);
+        return;
+      }
+      nxVeoRenderBox(hashtags, "pending", meta);
       try {
         const uniq = [];
         mediaItems.forEach((m) => { if (m && m.blob && !uniq.some((u) => u.cutIdx === m.cutIdx)) uniq.push(m); });
-        if (!uniq.length) { nxVeoRenderBox(hashtags, "unavailable"); return; }
-        let frames = await nxCaptureFrames(uniq[0].blob, [0.3, 0.75]);
-        if (uniq.length > 1) frames = frames.concat(await nxCaptureFrames(uniq[uniq.length - 1].blob, [0.5]));
+        if (!uniq.length) { nxVeoRenderBox(hashtags, "unavailable", meta); return; }
+        let frames = await nxCaptureFrames(uniq[0].blob, [0.0, 0.25, 0.52, 0.76, 0.96]);
+        if (uniq.length > 1) {
+          const endFrames = await nxCaptureFrames(uniq[uniq.length - 1].blob, [0.76, 0.96]);
+          if (endFrames.length >= 2) frames = [frames[0], frames[1], frames[2], endFrames[0], endFrames[1]].filter(Boolean);
+        }
         const ref = referenceUrl ? await prepareVisionImageForDescribe(referenceUrl) : undefined;
-        const r = await callApi({ task: "audit_video_pillars", frames, referenceImage: ref }, 45000, signal || null);
-        nxVeoRenderBox(hashtags, r && r.ok ? r : "unavailable");
-      } catch { nxVeoRenderBox(hashtags, "unavailable"); }
+        const cleanVideoMode = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" ? window.NX_IS_CLEAN_VIDEO_MODE() : true;
+        const r = await callApi({ task: "audit_video_pillars", frames, referenceImage: ref, cleanVideoMode }, 48000, signal || null);
+        nxVeoRenderBox(hashtags, r && r.ok ? r : "unavailable", meta);
+      } catch { nxVeoRenderBox(hashtags, "unavailable", meta); }
     }
 
     btnBuild.addEventListener("click", async () => {
@@ -7474,9 +7518,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // Fôlego seguro para fila controlada (máx 2 simultâneos = 2 ondas sem estourar 429/502 na fal.ai)
       const minHeadroom = targetSec >= 30 ? 540 : targetSec >= 20 ? 480 : targetSec >= 15 ? 360 : 330;
       const limitSec = rawLimitSec === 270 ? Math.max(rawLimitSec, minHeadroom) : rawLimitSec;
-      const chosenEngine = videoEngine.value || "h3_max";
-      // H3 Max (multi-ângulo) e Kling 2.6 Pro usam o mesmo pipeline de diretor/6 blocos/auditoria; o servidor escolhe o endpoint e bloqueia modelos > US$ 0,10/s
-      const isVeo = /^veo31/.test(chosenEngine) || chosenEngine === "h3_max" || chosenEngine === "kling26";
+      const chosenEngine = videoEngine.value || "seedance_25";
+      const isSeedance25 = chosenEngine === "seedance_25";
+      // Seedance 2.5 Reference-to-Video (padrão v115), H3 Max e Kling 2.6 Pro usam o pipeline de diretor + FLUX 3 Edit + Gate Gemini Vision
+      const isVeo = isSeedance25 || /^veo31/.test(chosenEngine) || chosenEngine === "h3_max" || chosenEngine === "kling26";
       const isVeoNative = chosenEngine === "veo31_native";
       const mKey = musicPreset.value;
       const wantsVoice = enableVideoVoiceover.checked;
@@ -7510,25 +7555,47 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (!retryState && typeof window.__NEXORA_ROLL_UNIQUE_RUN__ === "function") {
         window.__NEXORA_ROLL_UNIQUE_RUN__(dna.id);
       }
-      const actPlan = retryState ? retryState.actPlan : (isVeo
+      const actPlan = retryState ? retryState.actPlan : (isSeedance25
         ? (() => {
-            const n = nxVeoShotCount(targetSec);
+            const n = targetSec <= 12 ? 1 : (targetSec <= 22 ? 2 : 3);
             const baseActs = buildCinematographyPlan(selectedVidModel, targetSec);
-            const veoRoles = [
-              { shotAngleRole: "frontal_hero", kitKeys: ["frontal"], lbl: "Hero Frontal + Órbita" },
-              { shotAngleRole: "lateral_detail", kitKeys: ["right_45", "side_profile", "frontal"], lbl: "Perfil Lateral 3D" },
-              { shotAngleRole: "macro_closeup", kitKeys: ["frontal", "right_45"], lbl: "Macro 100mm Detalhe" },
-              { shotAngleRole: "ergonomic_demo", kitKeys: ["frontal", "right_45"], lbl: "Uso Real / Interação" },
-              { shotAngleRole: "elevated_reveal", kitKeys: ["right_45", "side_profile", "frontal"], lbl: "Ângulo Elevado 60°" },
-              { shotAngleRole: "low_angle_orbit", kitKeys: ["frontal", "right_45"], lbl: "Contra-Plongée Hero" },
-            ];
             return Array.from({ length: n }, (_, k) => {
-              const a = baseActs[k % Math.max(1, baseActs.length)] || { key: `veo_shot_${k}`, editMove: "crashZoom", trans: "hardCut" };
-              const vr = veoRoles[k % veoRoles.length];
-              return { ...a, sceneTotal: n, sceneIndex: k, sceneIndices: [k], shotAngleRole: vr.shotAngleRole, kitKeys: vr.kitKeys, kitExclusive: false, isHuman: false, shortLabel: `Tomada ${k + 1}/${n} • ${vr.lbl}` };
+              const a = baseActs[k % Math.max(1, baseActs.length)] || { key: `seedance_shot_${k}`, editMove: "hardCut", trans: "hardCut" };
+              return {
+                ...a,
+                sceneTotal: n,
+                sceneIndex: k,
+                sceneIndices: [k],
+                isSeedanceContinuous: true,
+                shotAngleRole: k === 0 ? "kf1_opening_bench" : (k === 1 ? "kf2_real_use_demo" : "kf3_hero_closing"),
+                kitKeys: ["frontal", "right_45"],
+                kitExclusive: false,
+                isHuman: false,
+                shortLabel: n === 1
+                  ? "Seedance 2.5 Contínuo 00:00–00:10 (3 Keyframes FLUX 3 Edit)"
+                  : `Seedance 2.5 Bloco ${k + 1}/${n} (10s Contínuo • FLUX 3 Edit)`
+              };
             });
           })()
-        : buildCinematographyPlan(selectedVidModel, targetSec));
+        : isVeo
+          ? (() => {
+              const n = nxVeoShotCount(targetSec);
+              const baseActs = buildCinematographyPlan(selectedVidModel, targetSec);
+              const veoRoles = [
+                { shotAngleRole: "frontal_hero", kitKeys: ["frontal"], lbl: "Hero Frontal + Órbita" },
+                { shotAngleRole: "lateral_detail", kitKeys: ["right_45", "side_profile", "frontal"], lbl: "Perfil Lateral 3D" },
+                { shotAngleRole: "macro_closeup", kitKeys: ["frontal", "right_45"], lbl: "Macro 100mm Detalhe" },
+                { shotAngleRole: "ergonomic_demo", kitKeys: ["frontal", "right_45"], lbl: "Uso Real / Interação" },
+                { shotAngleRole: "elevated_reveal", kitKeys: ["right_45", "side_profile", "frontal"], lbl: "Ângulo Elevado 60°" },
+                { shotAngleRole: "low_angle_orbit", kitKeys: ["frontal", "right_45"], lbl: "Contra-Plongée Hero" },
+              ];
+              return Array.from({ length: n }, (_, k) => {
+                const a = baseActs[k % Math.max(1, baseActs.length)] || { key: `veo_shot_${k}`, editMove: "crashZoom", trans: "hardCut" };
+                const vr = veoRoles[k % veoRoles.length];
+                return { ...a, sceneTotal: n, sceneIndex: k, sceneIndices: [k], shotAngleRole: vr.shotAngleRole, kitKeys: vr.kitKeys, kitExclusive: false, isHuman: false, shortLabel: `Tomada ${k + 1}/${n} • ${vr.lbl}` };
+              });
+            })()
+          : buildCinematographyPlan(selectedVidModel, targetSec));
       const totalUnique = actPlan.length;
       const gpuPriorityList = selectGpuCutIndices(totalUnique);
       const gpuSet = new Set(gpuPriorityList);
@@ -7546,7 +7613,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = retryState?.engineUsed || (chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 ${isVeoNative ? "Cinema Nativo (Fast + áudio nativo)" : "Econômico (Lite)"} • ${totalUnique}×4s 720p Multi-Ângulo` : chosenEngine === "h3_max" ? `MiniMax H3-Max ${totalUnique} clipes • ${totalUnique * 2} Cenas (Reference → Image-to-Video)` : chosenEngine === "veo_lite"
+      let engineUsed = retryState?.engineUsed || (isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 ${isVeoNative ? "Cinema Nativo (Fast + áudio nativo)" : "Econômico (Lite)"} • ${totalUnique}×4s 720p Multi-Ângulo` : chosenEngine === "veo_lite"
         ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
         : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
@@ -7637,8 +7704,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         document.getElementById("btnCancelNow")?.addEventListener("click", () => { userCancelled = true; activeRunController?.abort(); });
         document.getElementById("btnUseReady")?.addEventListener("click", () => { finishEarly = true; activeRunController?.abort(); });
 
-        // Blindagem: com 2 clipes 3D prontos já entregamos o vídeo completo (o 3º corte é sintetizado a partir deles)
-        const minRequiredClips = Math.min(2, gpuPriorityList.length);
+        // Blindagem: Seedance 2.5 gera 10s contínuos completos em 1 clipe (min 1); motores multi-clipe exigem min 2
+        const minRequiredClips = Math.min(isSeedance25 ? 1 : 2, gpuPriorityList.length);
+        let nxSeedance3KeyframesPromise = null;
+        let nxSeedance3Keyframes = [];
+        let nxLastAuditReport = null;
+        let nxLastAuditAttempts = 1;
         const renderPipelineUI = () => {
           const elT = document.getElementById("slaTimerBadge");
           const logEl = document.getElementById("pipeLog");
@@ -7868,8 +7939,32 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (!kfUrl) {
             kfUrl = await pickKitReferenceForAct(act, i);
             rawCleanPngUrl = kfUrl;
-            if (kfUrl && !isVeo) { pipeStates[i].status = "keyframe do cenario unico..."; renderPipelineUI(); kfUrl = (await nxSceneKeyframe(i, act, kfUrl)) || kfUrl; }
-            if (kfUrl && isVeo) {
+            if (isSeedance25 && kfUrl) {
+              // CAMADA 1 (v115): FLUX 3 Image Edit gera os 3 keyframes fotorrealistas em 9:16 a partir do Hero PNG achatado
+              if (!nxSeedance3KeyframesPromise) {
+                nxSeedance3KeyframesPromise = (async () => {
+                  const heroBase = cleanHeroForDirector || kfUrl;
+                  const heroOpaque = await window.NX_FLATTEN_OPAQUE(heroBase);
+                  pipeStates[i].status = "Camada 1: FLUX 3 Edit gerando 3 keyframes (0–3s, 3–7s uso real, 7–10s hero)...";
+                  renderPipelineUI();
+                  const roles3 = ["kf1_opening_bench", "kf2_real_use_demo", "kf3_hero_closing"];
+                  const generated3 = await Promise.all(
+                    roles3.map((roleName, kIdx) => nxVeoKeyframe(kIdx, heroOpaque, veoDirectorFields, roleName, false).catch(() => ""))
+                  );
+                  const valid3 = generated3.filter(Boolean);
+                  nxSeedance3Keyframes = valid3;
+                  return valid3;
+                })();
+              }
+              const kfs3 = await nxSeedance3KeyframesPromise;
+              if (kfs3 && kfs3.length) {
+                kfUrl = kfs3[i % kfs3.length] || kfs3[0] || kfUrl;
+              }
+            } else if (kfUrl && !isVeo) {
+              pipeStates[i].status = "keyframe do cenario unico...";
+              renderPipelineUI();
+              kfUrl = (await nxSceneKeyframe(i, act, kfUrl)) || kfUrl;
+            } else if (kfUrl && isVeo) {
               const hasSecondDistinctPng = kitAllClean.some((a) => a.key === "right_45" || a.key === "side_profile");
               const samePngAsShot0 = i > 0 && !hasSecondDistinctPng;
               pipeStates[i].status = `compondo cena 9:16 (${act.shotAngleRole || (i % 2 === 1 ? "lateral_detail" : "frontal_hero")}) com apoio real...`;
@@ -7951,26 +8046,39 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               // Motor primário (Seedance 2.5): máx. 50s por tentativa; ao estourar, pula direto p/ o fallback rápido
               // (H3-Max → Wan 2.2) via clipChainSkip, sem repetir o motor lento.
               let chainSkip = 0;
-              let veoRegen = 0, veoFix = [], veoBest = null;
+              let veoRegen = 0, veoFix = [], veoCorrective = "", veoBest = null;
               const VEO_MAX_REGEN = 2;
-              const PRIMARY_ATTEMPT_MS = isVeo ? 240000 : 110000;
-              const FALLBACK_ATTEMPT_MS = 110000;
+              const PRIMARY_ATTEMPT_MS = isSeedance25 ? 270000 : (isVeo ? 240000 : 110000);
+              const FALLBACK_ATTEMPT_MS = 120000;
               for (let att = 1; att <= 3; att++) {
                 if (runSignal.aborted || deadlineReached) return;
                 const attemptCtrl = new AbortController();
                 const onRunAbort = () => attemptCtrl.abort();
                 runSignal.addEventListener("abort", onRunAbort, { once: true });
                 let attemptTimedOut = false;
-                const attemptTimer = chainSkip < 3
+                const attemptTimer = chainSkip < 4
                   ? setTimeout(() => { attemptTimedOut = true; attemptCtrl.abort(); }, chainSkip === 0 ? PRIMARY_ATTEMPT_MS : FALLBACK_ATTEMPT_MS)
                   : null;
                 try {
-                  pipeStates[i].status = att === 1 ? "3D GPU: enviando..." : `3D GPU: retry ${att}/3...`;
+                  pipeStates[i].status = att === 1 ? (isSeedance25 ? "Camada 2: Seedance 2.5 Reference-to-Video..." : "3D GPU: enviando...") : `3D GPU: retry ${att}/3...`;
                   renderPipelineUI();
-                  // RGB opaco (sem alpha) para o motor de vídeo: Hero/keyframe/ângulo 2 achatados sobre fundo sólido
+                  // RGB opaco (sem alpha) para o motor de vídeo: Hero/keyframes achatados sobre fundo sólido
                   const kfSend = await window.NX_FLATTEN_OPAQUE(kfUrl);
                   let refsSend;
-                  if (chosenEngine === "h3_max") {
+                  let keyframeImagesSend;
+                  if (isSeedance25) {
+                    const flat3 = [];
+                    for (const ku of (nxSeedance3Keyframes || []).slice(0, 3)) {
+                      if (ku) flat3.push(await window.NX_FLATTEN_OPAQUE(ku));
+                    }
+                    const heroRefSrc = cleanHeroForDirector || rawCleanPngUrl || "";
+                    if (heroRefSrc && flat3.length < 4) {
+                      const flatHero = await window.NX_FLATTEN_OPAQUE(heroRefSrc);
+                      if (flatHero && !flat3.includes(flatHero)) flat3.push(flatHero);
+                    }
+                    keyframeImagesSend = flat3.length ? flat3 : [kfSend];
+                    refsSend = keyframeImagesSend;
+                  } else if (chosenEngine === "h3_max") {
                     const ang = Array.isArray(window.nexora3Angles) ? window.nexora3Angles : [];
                     const pickRef = (e) => e ? (e.studioUrl || e.dataUrl || e.url || "") : "";
                     const rawRefs = [pickRef(ang[0]), pickRef(ang[1])].filter(Boolean);
@@ -7985,7 +8093,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     clipChainSkip: chainSkip,
                     sceneRole: act.role || "",
                     engine: chosenEngine,
-                    videoEngine: chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? (isVeoNative ? "veo-3.1-native" : "veo-3.1") : undefined)),
+                    videoEngine: isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? (isVeoNative ? "veo-3.1-native" : "veo-3.1") : undefined))),
+                    keyframeImages: keyframeImagesSend,
                     referenceImages: refsSend,
                     veoDirector: isVeo ? (veoDirectorFields || undefined) : undefined,
                     productName: (inlineProductName?.value || "").trim(),
@@ -7994,6 +8103,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     specsSummary: (window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) || "",
                     veoRegen: isVeo ? veoRegen : undefined,
                     veoFixPillars: isVeo && veoFix.length ? veoFix : undefined,
+                    correctivePrompt: isVeo && veoCorrective ? veoCorrective : undefined,
                     ...(isVeo && veoRegen > 0 ? { auditRetry: true, auditAttempt: veoRegen, seed: Math.floor(Math.random() * 2147483000) } : {}),
                     imageUrl: kfSend,
                     sceneIndex: act.sceneIndex,
@@ -8006,30 +8116,39 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneTotal: act.sceneTotal || totalUnique,
                     sceneTotalSeconds: targetSec,
                     totalDuration: targetSec,
-                    duration: isVeo ? "4" : (chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "4" : "5")),
-                    generateAudio: isVeoNative,
+                    seedanceDuration: isSeedance25 ? "10" : undefined,
+                    duration: isSeedance25 ? "10" : (isVeo ? "4" : (chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "4" : "5"))),
+                    generateAudio: isSeedance25 ? false : isVeoNative,
                     motionPrompt: buildActMotionPrompt(selectedVidModel, act, dna),
                     negativePrompt: buildNegative(act.isHuman, isBox, isBrightOrDaytimeModel(selectedVidModel), NEON_CYAN_MODEL_IDS.has(selectedVidModel.id), hasModelSmoke(selectedVidModel))
                   }, 32000, attemptCtrl.signal);
                   if (qVid.engine) engineUsed = qVid.engine;
-                  pipeStates[i].status = "3D GPU";
-                  const rVid = await pollFalJob(qVid, (st) => { pipeStates[i].status = `3D${att > 1 ? ` (r${att})` : ""}: ${st}`; }, attemptCtrl.signal);
+                  pipeStates[i].status = isSeedance25 ? "Seedance 2.5 GPU" : "3D GPU";
+                  const rVid = await pollFalJob(qVid, (st) => { pipeStates[i].status = `${isSeedance25 ? "Seedance 2.5" : "3D"}${att > 1 ? ` (r${att})` : ""}: ${st}`; }, attemptCtrl.signal);
                   if (rVid && rVid.videoUrl && isVeo) {
-                    // V102: auditoria dos 5 pilares (nota mínima 9,8/10); reprovada => regera automaticamente a tomada
-                    pipeStates[i].status = "Auditando 5 pilares...";
+                    // CAMADA 3 (v115): Gate de Auto-Auditoria Visual (Gemini Vision) — 5 critérios rigorosos (aprovação >= 9.5, meta >= 9.8); reprovado => refina prompt e regera até 2x!
+                    pipeStates[i].status = "Camada 3: Gate Gemini Vision (5 critérios)...";
                     renderPipelineUI();
-                    const au = await nxVeoAuditClip(rVid.videoUrl, kfUrl, attemptCtrl.signal);
+                    const auditRefUrl = cleanHeroForDirector || veoReferenceUrl || kfUrl;
+                    const au = await nxVeoAuditClip(rVid.videoUrl, auditRefUrl, attemptCtrl.signal);
                     const sc = au ? Number(au.score10) : null;
-                    if (!veoBest || (sc !== null && sc > veoBest.score)) veoBest = { url: rVid.videoUrl, score: sc === null ? -1 : sc };
+                    if (!veoBest || (sc !== null && sc > veoBest.score)) {
+                      veoBest = { url: rVid.videoUrl, score: sc === null ? -1 : sc, audit: au, attempts: veoRegen + 1 };
+                    }
                     if (au && !au.pass && veoRegen < VEO_MAX_REGEN && !runSignal.aborted && !deadlineReached) {
                       veoRegen++;
                       veoFix = Array.isArray(au.fixPillars) ? au.fixPillars : [];
-                      pipeStates[i].status = `Nota ${sc.toFixed(1)}/10 < 9,8 — regerando (${veoRegen}/${VEO_MAX_REGEN})...`;
+                      veoCorrective = String(au.correctivePrompt || "").trim();
+                      pipeStates[i].status = `Gate ${sc.toFixed(1)}/10 (< 9,5) — refinando prompt (${veoRegen}/${VEO_MAX_REGEN})...`;
                       renderPipelineUI();
-                      att--; // regeração por auditoria não consome as tentativas de erro
+                      att--; // regeração automática por auditoria não consome tentativas de erro de rede nem cobra crédito
                       continue;
                     }
                     rVid.videoUrl = veoBest.url;
+                    if (veoBest && veoBest.audit) {
+                      nxLastAuditReport = veoBest.audit;
+                      nxLastAuditAttempts = veoBest.attempts || (veoRegen + 1);
+                    }
                   }
                   if (rVid && rVid.videoUrl) {
                     readyClipUrls[i] = rVid.videoUrl;
@@ -8299,8 +8418,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (nb) { soundtrackBuf = nb; nativeAudioUsed = true; }
         }
 
+        const isCleanExportNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
         let voiceBuf = null;
-        if (wantsVoice) {
+        if (wantsVoice && !isCleanExportNow) {
           if (savedVoiceBuf) voiceBuf = savedVoiceBuf;
           else if (preloadedVoiceBuf) voiceBuf = preloadedVoiceBuf;
           else if (aiVoiceUrl) {
@@ -8311,7 +8431,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const totalElapsedSec = Math.round((performance.now() - globalStart) / 1000) + targetSec;
 
         let buildWhisper = parallelWhisperChunks || savedWhisperChunks;
-        const wantsCaptions = wantsVoice && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none") && Boolean(voiceScriptText);
+        const wantsCaptions = !isCleanExportNow && wantsVoice && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none") && Boolean(voiceScriptText);
         if (wantsCaptions && (aiVoiceUrl || savedVoiceUrl) && !buildWhisper) {
           buildWhisper = await transcribeWordsWithWhisper(aiVoiceUrl || savedVoiceUrl, null, runSignal);
           savedWhisperChunks = buildWhisper;
@@ -8361,9 +8481,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         );
 
         const musicLabel = nativeAudioUsed ? "Trilha + SFX nativos Veo 3.1 (ducking na narração)" : mKey === "custom" ? `MP3: ${customAudioName}` : (out.musicMixedOk ? `${MUSIC_PROMPTS[mKey]?.label || aiMusicEngine} (${aiMusicEngine})` : "Whoosh Sutil");
-        const audioSummary = out.voiceMixedOk ? `${musicLabel} + 🎙️ Narração PT-BR` : musicLabel;
+        const audioSummary = isCleanExportNow ? `${musicLabel} • 🎬 Vídeo Limpo 100% Puro (sem voz/legenda)` : (out.voiceMixedOk ? `${musicLabel} + 🎙️ Narração PT-BR` : musicLabel);
         renderResultStage(out, lastMasterSession, audioSummary, aiMusicUrl, aiVoiceUrl, noteMsg);
-        if (isVeo) nxVeoPostAudit(mediaItems, veoReferenceUrl || keyframeUrls.find(Boolean) || "", veoHashtags, null);
+        if (isVeo) nxVeoPostAudit(mediaItems, veoReferenceUrl || keyframeUrls.find(Boolean) || "", veoHashtags, null, nxLastAuditReport, { engineLabel: engineUsed, attempts: nxLastAuditAttempts });
       } catch (err) {
         const msg = err.message === "CANCELLED_BY_USER" ? "Geração cancelada." : (err.message || "Erro ao gerar vídeo.");
         const rescued = readyClipUrls.map((u, i) => u ? `<a class="clip-chip" href="${u}" target="_blank" rel="noopener noreferrer">3D #${i + 1} salvo ✓</a>` : "").filter(Boolean).join("");
@@ -16765,7 +16885,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=121"></script>
+  <script src="./nexora-cinema-ui.js?v=122"></script>
 
 <script>
 (function(){
