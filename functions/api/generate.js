@@ -2093,7 +2093,7 @@ async function generateNarrationScript(body, falKey) {
     });
     const raw = r.ok ? extractTextOutput(r.data) : "";
     if (!r.ok && isFalBalanceExhausted(r.data)) {
-      return { ok: false, status: 402, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
+      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
     }
     if (!raw) {
       lastErr = formatFalError(r.data, `HTTP ${r.status}`);
@@ -2201,7 +2201,7 @@ async function generateSeoPack(body, falKey) {
     }, 40000);
     const raw = r.ok ? extractTextOutput(r.data) : "";
     if (!r.ok && isFalBalanceExhausted(r.data)) {
-      return { ok: false, status: 402, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
+      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
     }
     const m = String(raw || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
     if (!m) {
@@ -3163,7 +3163,7 @@ async function analyzeProductScreenshots(body, falKey) {
     );
     const raw = r.ok ? extractTextOutput(r.data) : "";
     if (!r.ok && isFalBalanceExhausted(r.data)) {
-      return { ok: false, status: 402, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
+      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: FAL_BALANCE_FRIENDLY_MSG };
     }
     if (!raw) {
       lastErr = formatFalError(r.data, `HTTP ${r.status}`);
@@ -3222,6 +3222,7 @@ function jsonResponse(payload, status = 200) {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store, no-cache, must-revalidate",
     },
   });
 }
@@ -4166,7 +4167,7 @@ export async function onRequestPost(context) {
         billingUrl: FAL_BALANCE_BILLING_URL,
         refunded: creditCost > 0,
         sceneMeta,
-      }, 402);
+      }, 503);
     }
     if ((isSceneKeyframe || isHeroPng) && (!upstream || !upstream.ok)) {
       const directImg = isHeroPng
@@ -4537,7 +4538,7 @@ export async function onRequestPost(context) {
         ...(isBal ? { code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL } : {}),
         ...(typeof debit.newBalance === "number" ? { credits: debit.newBalance + creditCost } : {}),
         refunded: creditCost > 0,
-      }, isBal ? 402 : 502);
+      }, isBal ? 503 : 502);
     }
 
     const upData = upstream.data || {};

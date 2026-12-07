@@ -4220,7 +4220,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       }
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
-        const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: ctrl.signal });
+        const res = await fetch("/api/generate", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" }, body: JSON.stringify(payload), signal: ctrl.signal });
         const txt = await res.text();
         let data;
         try { data = JSON.parse(txt); } catch { const e = new Error(`Resposta inválida (HTTP ${res.status}).`); e.status = res.status; throw e; }
@@ -9112,7 +9112,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     async function generateSingleHeroPng(opts = {}) {
       if (window.__NX_DISABLE_AUTO_6ANGLES__) return null;
+      if (opts && opts.forceFresh) window.__nxHeroGenPromise = null;
       if (window.__nxHeroGenPromise) return window.__nxHeroGenPromise;
+      try {
+        [localStorage, sessionStorage].forEach((st) => {
+          Object.keys(st).forEach((k) => {
+            if (/fal_balance|exhausted|hero_err|nx_hero_err|nx_fal_lock/i.test(k)) st.removeItem(k);
+          });
+        });
+      } catch {}
 
       const sourceCandidate = opts.sourceDataUrl || uploadedDataUrl || (uploadedBase64 ? `data:${uploadedMime || "image/jpeg"};base64,${uploadedBase64}` : "") || (Array.isArray(window.NX_LISTING_REF_IMAGES) && window.NX_LISTING_REF_IMAGES[0]) || "";
       if (!sourceCandidate) {
@@ -9146,6 +9154,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         let sourceHasMultipleUnits = false;
         try {
           reset3AnglesUI("Analisando dados do anúncio e sintetizando 1 Única Imagem Hero Frontal PNG (720x1280)...");
+          if (opts && opts.forceFresh && stage && stage.querySelector(".err-msg")) {
+            stage.innerHTML = `<div class="status-msg"><strong>✨ Gerando 1 Única Imagem Hero Frontal PNG (720×1280)...</strong><br/>Isolando apenas 1 unidade centralizada sem fundo</div>`;
+          }
           setAngleSlotState(0, "Analisando produto...", false);
           setCapMsg("🤖 IA analisando dados do anúncio e gerando 1 Única Imagem Hero Frontal PNG...", "#fde047");
 
@@ -9266,6 +9277,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 task: "generate_angle",
                 heroPng: true,
                 strictSingleUnitRequired: sourceHasMultipleUnits,
+                cacheBust: Date.now(),
                 aspectRatio: "9:16",
                 aspect_ratio: "9:16",
                 imageUrl: attemptRefs[0],
@@ -9305,7 +9317,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             setCapMsg(falBalanceErr ? "⚠️ Saldo fal.ai esgotado — recarregue em fal.ai/dashboard/billing e clique em ✨ Gerar Imagem Hero PNG para isolar 1 unidade." : "⚠️ Não foi possível separar as múltiplas unidades agora — clique em ✨ Gerar Imagem Hero PNG para tentar novamente.", "#fde047");
             setAngleSlotState(0, falBalanceErr ? "Aguardando saldo fal.ai..." : "Isolar 1 unidade...", false);
             stage.innerHTML = `<div class="err-msg" style="border-color:rgba(250,204,21,0.55);background:rgba(250,204,21,0.10);color:#fef08a;">${billingHtml}<div style="margin-top:10px;"><button type="button" id="btnRetryHeroSingleUnit" class="dl-btn main" style="max-width:340px;">🔄 Tentar Novamente Gerar 1 Unidade Hero PNG</button></div></div>`;
-            document.getElementById("btnRetryHeroSingleUnit")?.addEventListener("click", () => generateSingleHeroPng(opts));
+            document.getElementById("btnRetryHeroSingleUnit")?.addEventListener("click", (ev) => {
+              ev.preventDefault(); ev.stopPropagation();
+              generateSingleHeroPng({ ...opts, forceFresh: true });
+            });
             return null;
           }
           // FALLBACK AUTOMÁTICO (apenas quando a foto original JÁ contém 1 única unidade limpa e houve instabilidade temporária):
@@ -9474,8 +9489,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const isFalBal = err && (err.code === "FAL_BALANCE_EXHAUSTED" || /exhausted\s+balance|user\s+is\s+locked|fal\.ai\/dashboard\/billing|saldo da conta fal\.ai/i.test(String(err.message || "")));
           if (isFalBal) {
             setCapMsg("⚠️ Saldo da conta fal.ai esgotado — recarregue em fal.ai/dashboard/billing e clique em ✨ Gerar Imagem Hero PNG.", "#fde047");
-            stage.innerHTML = `<div class="err-msg" style="border-color:rgba(250,204,21,0.55);background:rgba(250,204,21,0.10);color:#fef08a;">⚠️ <strong>Saldo da conta fal.ai esgotado.</strong> Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> e clique abaixo para gerar a <strong>Hero PNG (1 Unidade Isolada 720×1280)</strong>.<div style="margin-top:10px;"><button type="button" id="btnRetryHeroBalErr" class="dl-btn main" style="max-width:340px;">🔄 Tentar Novamente Gerar Hero PNG</button></div></div>`;
-            document.getElementById("btnRetryHeroBalErr")?.addEventListener("click", () => generateSingleHeroPng(opts));
+            stage.innerHTML = `<div class="err-msg" style="border-color:rgba(250,204,21,0.55);background:rgba(250,204,21,0.10);color:#fef08a;">⚠️ <strong>Saldo da conta fal.ai esgotado.</strong> Recarregue em <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;text-decoration:underline;font-weight:700;">fal.ai/dashboard/billing</a> e clique abaixo para gerar a <strong>Hero PNG (1 Unidade Isolada 720×1280)</strong>.<div style="margin-top:10px;"><button type="button" id="btnRetryHeroBalErr" class="dl-btn main" style="max-width:340px;">🔄 Tentar Novamente Gerar 1 Unidade Hero PNG</button></div></div>`;
+            document.getElementById("btnRetryHeroBalErr")?.addEventListener("click", (ev) => {
+              ev.preventDefault(); ev.stopPropagation();
+              generateSingleHeroPng({ ...opts, forceFresh: true });
+            });
             return null;
           }
           if (err && (err.message === "ABORTED_RUN" || err.status === 402 || err.status === 403)) {
@@ -9525,7 +9543,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
     window.NX_GENERATE_HERO_PNG = generateSingleHeroPng;
 
-    btnGen3Angles?.addEventListener("click", () => generateSingleHeroPng());
+    btnGen3Angles?.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      generateSingleHeroPng({ forceFresh: true });
+    });
 
     // =========================================================================
     // BIBLIOTECA PERMANENTE "MEUS PRODUTOS SALVOS" (INDEXEDDB • 6 ÂNGULOS • 0 CRÉDITOS)
@@ -16711,7 +16732,7 @@ window.nxLockedEnvFor = function () {
 };
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
-<script src="./nexora-saas.js?v=117"></script>
+<script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=121"></script>
 
 <script>

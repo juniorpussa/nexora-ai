@@ -829,7 +829,7 @@
             renderTopBar();
           }
           if (resp.status === 401) openAuthModal("login");
-          else if (resp.status === 402 || payload?.code === "INSUFFICIENT_CREDITS") openPlansModal();
+          // Modal "Planos e Recarga de Créditos" NUNCA abre automaticamente — apenas quando o usuário clicar em #nxExecBtnPlans!
         }).catch(() => {});
       }
       return resp;
