@@ -25,3 +25,11 @@ Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prov
 - **Travado (identidade):** o produto da Hero PNG — forma, cor, peças, proporções — é idêntico em todos os cortes (bloco PRODUCT LOCK). Zero troca de produto, zero fundo cinza liso, gravidade natural (deitado/base larga em repouso, ou empunhado em uso).
 - **Âncora do vídeo:** o cenário do diretor (`singleUnifiedStudioScene`/`lockedEnvironmentPrompt`) define só o universo, a paleta e o clima do nicho.
 - **Variável por corte (1,5–2,0s):** enquadramento/câmera E micro-ambiente 3D mudam a cada tomada dentro do mesmo nicho, como nas superproduções de referência: `frontal_hero` = plano aberto na bancada iluminada; `lateral_detail` = superfície brilhante com reflexo comercial; `macro_closeup` = macro com luz de estúdio e bokeh; `ergonomic_demo` = ambiente real de uso; `elevated_reveal` = vista elevada; `low_angle_orbit` = contra-plongée com reflexo. Variantes vêm de `CENARIOS_NICHO[nicho].cenarios` (índice muda por tomada). Implementação: `microByRole`/`sceneSet` em `functions/api/generate.js`.
+
+## 5 Hard Constraints + 7 camadas do prompt de clipe
+- **HC1 Fidelidade/Perfil oposto:** Ângulo 2 = vista traseira-lateral 135°–180° (`opposite rear-side 3/4 profile view…`), 1 unidade isolada; produto rígido e estático — NUNCA gira como pião, só a câmera (ou a mão humana) se move.
+- **HC2 Modo limpo:** prompt de vídeo sem legenda/gibberish/marca d'água/preço/voz; "9:16" só como parâmetro `aspect_ratio`, nunca no texto. Toggle de legenda desligado = mp4 sem legenda queimada.
+- **HC3 Zero efeito IA:** sem anéis neon, raios, partículas, flares nem motion blur destrutivo.
+- **HC4 Movimento contínuo:** cortes de 1,4–2,0s cobrindo 100% do áudio, sem frame congelado.
+- **HC5 Demonstração + fecho:** ≥1 plano (10s) / ≥2 (15s+) com mão de 5 dedos usando o produto; CTA final direta sem repetir expressão da abertura.
+- **Camadas:** 1 sujeito/geometria · 2 ação/demonstração · 3 câmera · 4 cenário/luz · 5 ritmo/continuidade · 6 Clean Mode Lock · 7 negativo blindado (≤900 chars).

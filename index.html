@@ -2554,7 +2554,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         const diff = Number((totalSec - durs.reduce((a, b) => a + b, 0)).toFixed(2));
         durs[durs.length - 1] = Number((durs[durs.length - 1] + diff).toFixed(2));
       }
-      // Sincroniza limites de corte ao milissegundo com os picos de batida (beatPeaks) da trilha (preserva duracao total exata e faixa rigorosa 1.20s-1.80s/cena)
+      // Sincroniza limites de corte ao milissegundo com os picos de batida (beatPeaks) da trilha (preserva duracao total exata e faixa rigorosa 1.40s-2.00s/cena)
       if (Array.isArray(beatPeaks) && beatPeaks.length >= 3 && count >= 2) {
         let accT = 0;
         const snapped = [];
@@ -2562,10 +2562,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
           const remAfter = count - 1 - i;
           const targetEnd = accT + durs[i];
           const isHookCut = i < 2;
-          const minSeg = 1.20;
-          const maxSeg = isHookCut ? 1.65 : 1.80;
-          const minEndByRem = totalSec - remAfter * 1.80;
-          const maxEndByRem = totalSec - remAfter * 1.20;
+          const minSeg = 1.40;
+          const maxSeg = isHookCut ? 1.70 : 2.00;
+          const minEndByRem = totalSec - remAfter * 2.00;
+          const maxEndByRem = totalSec - remAfter * 1.40;
           const effMinEnd = Math.max(accT + minSeg, minEndByRem);
           const effMaxEnd = Math.min(accT + maxSeg, maxEndByRem);
           let bestBeat = Math.min(effMaxEnd, Math.max(effMinEnd, targetEnd));
@@ -2577,11 +2577,11 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               bestBeat = b;
             }
           }
-          const segD = Number(Math.max(1.20, Math.min(1.80, bestBeat - accT)).toFixed(3));
+          const segD = Number(Math.max(1.40, Math.min(2.00, bestBeat - accT)).toFixed(3));
           snapped.push(segD);
           accT = Number((accT + segD).toFixed(3));
         }
-        snapped.push(Number(Math.max(1.20, Math.min(1.80, totalSec - accT)).toFixed(3)));
+        snapped.push(Number(Math.max(1.40, Math.min(2.00, totalSec - accT)).toFixed(3)));
         // ANTI-FIM-CONGELADO: o teto de 1,8s por corte pode deixar a soma < áudio (ex.: 4 clipes em 10s => 7,2s) e o render segurava o último frame.
         // Reescala proporcionalmente para que os cortes cubram 100% do áudio, com movimento contínuo até o último décimo de segundo.
         const snapSum = snapped.reduce((a, b) => a + b, 0);
@@ -7233,7 +7233,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const mk = (b, a, z, style, dur) => ({ ...b, sliceStart: a, sliceEnd: z, cutStyle: style, nxDur: dur });
       const targetCuts = durSec <= 12 ? 6 : durSec <= 17 ? 9 : durSec <= 24 ? 12 : 18;
 
-      // Durações calibradas: cortes secos rigorosamente entre 1.20s e 1.80s (2 cortes rápidos no gancho <=3s, zero take congelado e zero cena lenta)
+      // Durações calibradas: cortes secos rigorosamente entre 1.40s e 2.00s (2 cortes rápidos no gancho <=3s, zero take congelado e zero cena lenta)
       const hook1 = 1.50;
       const hook2 = 1.50;
       const closeDur = 1.75;
@@ -7243,11 +7243,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const durs = [hook1, hook2];
       for (let m = 0; m < middleCount; m++) {
         const microVar = (m % 2 === 0 ? -0.05 : 0.05);
-        durs.push(Number(Math.max(1.20, Math.min(1.80, rawMid + microVar)).toFixed(3)));
+        durs.push(Number(Math.max(1.40, Math.min(2.00, rawMid + microVar)).toFixed(3)));
       }
       durs.push(closeDur);
       const sumAll = durs.reduce((acc, x) => acc + x, 0);
-      durs[durs.length - 1] = Number(Math.max(1.20, Math.min(1.80, durs[durs.length - 1] + (durSec - sumAll))).toFixed(3));
+      durs[durs.length - 1] = Number(Math.max(1.40, Math.min(2.00, durs[durs.length - 1] + (durSec - sumAll))).toFixed(3));
 
       // Zero repetição visual: cada reuso do mesmo clipe ocupa uma janela DISJUNTA do trecho útil [0.04, 0.96]
       // (pula arranque inicial e final congelado). P = máximo de usos por clipe nesta duração.
@@ -9337,12 +9337,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           try {
             setCapMsg("✨ Hero PNG pronto! Gerando 2º ângulo geométrico (Lateral/Detalhe 3D) lado a lado...", "#fde047");
             const sideBase =
-              "STUDIO 3/4 SIDE-PROFILE STRUCTURAL DETAIL SYNTHESIS — STRICTLY ONE (1) SINGLE ISOLATED PRODUCT UNIT ONLY. " +
+              "STUDIO OPPOSITE REAR-SIDE 3/4 PROFILE SYNTHESIS — STRICTLY ONE (1) SINGLE ISOLATED PRODUCT UNIT ONLY. " +
               "Keep 100% identical geometry, single primary color, buttons, textures, and materials of " +
               prodLabelForHero + (descLabelForHero ? " (" + descLabelForHero + ")" : "") +
-              " from the Frontal Hero reference, but show a distinct 3/4 side profile angle showing depth and functional detail, clearly different camera perspective from the front view (camera orbited about 45 degrees to the side, visible side thickness and lateral structure), centered alone on pure solid white #FFFFFF seamless background. Clean blank surfaces free of any embossed text, micro-lettering, numbers, logos, or watermarks. Vertical 9:16.";
+              " from the Frontal Hero reference, but show an opposite rear-side 3/4 profile view (camera orbited 135 to 180 degrees from the front), showing the opposite angle and functional depth of the exact same isolated product on pure clean background, clearly distinct perspective from the front view (visible side thickness and rear structure), centered alone on pure solid white #FFFFFF seamless background. Clean blank surfaces free of any embossed text, micro-lettering, numbers, logos, or watermarks. Vertical 9:16.";
             const sideRetryExtra =
-              " RETRY: the previous result looked like the front view. Rotate the product clearly 60 degrees to the side and tilt the camera slightly above (high 3/4 view); the front face must NOT face the camera.";
+              " RETRY: the previous result looked like the front view. Orbit the camera a full 160 degrees around the product (rear-side 3/4 view, slightly above); the front face must NOT face the camera.";
             // Similaridade silhueta/luma (miniatura 36x64): evita Ângulo 2 idêntico ao Hero
             const nxAnglesTooSimilar = async (urlA, urlB) => {
               const load = (u) => new Promise((res, rej) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = rej; im.src = u; });
@@ -14761,6 +14761,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       "Garanta o seu hoje e sinta a diferença no dia a dia!",
       "Clique no link abaixo e transforme sua rotina agora!",
       "Toque no link abaixo e comece a usar o seu hoje!",
+      "Toque abaixo e garanta o seu hoje mesmo!",
+      "Garanta o seu e tenha resultado profissional em casa!",
     ];
     const nxBigrams = (x) => {
       const w = String(x || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((y) => y.length > 1);

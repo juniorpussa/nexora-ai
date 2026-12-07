@@ -1270,12 +1270,12 @@ function cleanInlineText(text, max = 120) {
 // V101: VEO 3.1 — Diretor Comercial IA + Arquitetura Modular de 6 Blocos (Manual de Blindagem TikTok Shop)
 // ============================================================================
 const VEO_NEGATIVE_PROMPT =
-  "subtitles, captions, spoken voiceover, text on screen, watermarks, brand logos, visible prices, discounts, call-to-action text, " +
-  "graphic overlays, circular light halo, glowing ring, neon circle, sparkles, star particles, light rays, lens flare, split-screen, " +
-  "product swap, generic substitute, invented parts, extra tabs, shape morphing, bending, stretching, shape warping, invented stands, bases, mounts or sockets, extra buttons, self-moving pieces, invented springs, metal rods, " +
-  "holes, slots, cavities or cutouts in the surface, product inserted into the surface, acrylic or display stand, pedestal, holder, riser, easel, " +
-  "ghost physics, floating object, tipping over, tool standing upright on its handle tip, " +
-  "blue neon glow, colored outline aura, heavy motion blur, smeared transitions, camera shake, duplicate units, extra fingers, static frozen camera";
+  "subtitles, captions, text, gibberish, watermarks, brand logos, visible prices, call-to-action text, spoken voiceover, graphic overlays, " +
+  "neon rings, glowing halos, glowing ring, sparkles, star particles, light rays, lens flare, split-screen, product swap, " +
+  "invented parts, extra parts, extra tabs, shape morphing, bending, stretching, shape warping, spinning like a top, rotating product, self-moving pieces, " +
+  "invented stands, bases, mounts or sockets, holes or sockets in surface, cavities, acrylic or display stand, pedestal, holder, riser, easel, " +
+  "ghost physics, floating object, tipping over, tool standing upright on its handle tip, blue neon glow, colored outline aura, " +
+  "heavy motion blur, smeared transitions, camera shake, duplicate units, extra fingers, frozen frame, static dead shot";
 
 function hasElongatedHandleOrGrip(text = "") {
   const s = normalizarTexto(String(text || ""));
@@ -1587,7 +1587,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   // 2) Arco cinético contínuo em 2 fases (0.0-2.0s → 2.0-4.0s) por tomada de 4s: garante 2 enquadramentos reais distintos sem congelar nem deformar!
   const stripSceneBoilerplate = (rawPrompt) =>
     String(rawPrompt || "")
-      .replace(/9:16\s+vertical\s+commercial\s+shot[^.]*/gi, "")
+      .replace(/(?:9:16\s+)?vertical\s+commercial\s+shot[^.]*/gi, "")
       .replace(/\b(?:clean\s+straight\s+cut|studio\s+product\s+lighting|photorealistic|locked\s+product\s+geometry|no\s+text|no\s+subtitles|no\s+captions|no\s+watermark|no\s+gibberish|no\s+voiceover)\b\s*,?/gi, "")
       .replace(/\s*,\s*,+/g, ", ")
       .replace(/^[\s,;.:-]+|[\s,;.:-]+$/g, "")
@@ -1622,7 +1622,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
     `PRODUCT LOCK (${angleLock}): strictly ONE (1) single isolated unit in ONE (1) single color/variation ONLY (never multiple units or mixed color variants together) — exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
     // Block 3: Física real, superfície do nicho e iluminação comercial (sem duplicar "directly on")
-    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key, gentle fill and a crisp neutral-white rim edge light separating the product from the background), realistic weight and grounded contact shadow with zero invented stands or pedestals. LOCKS: exact product geometry lock from the Hero PNG, rigid solid structure, NO extra tabs, NO invented parts, stands, bases or fittings, NO shape morphing, NO self-moving pieces, NO invented springs or metal rods; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, product simply rests on top; crisp sharp focus across every cut, NO heavy motion blur, NO smeared transitions; NO circular light halo, NO glowing ring or neon circle behind the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
+    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key, gentle fill and a crisp neutral-white rim edge light separating the product from the background), realistic weight and grounded contact shadow. LOCKS: exact product geometry lock from the Hero PNG, rigid solid structure, NO extra tabs, NO invented parts, stands, bases or fittings, NO shape morphing, stationary product that NEVER spins or rotates like a top (only the camera moves), NO self-moving pieces; flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, product simply rests on top; crisp sharp focus across every cut, NO heavy motion blur, NO smeared transitions; NO circular light halo, NO glowing ring or neon circle behind the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
     // Block 4: Movimento principal dedicado desta tomada (arco cinético em 2 fases)
     motionBlock,
     // Block 5: Correções de auditoria (se houver)
@@ -1662,10 +1662,10 @@ const DIRECTOR_COMPLIANCE_SYSTEM_PROMPT =
   "2) Proibido incluir preços, descontos, marcas externas, promessas médicas/milagrosas ou textos na tela. " +
   "3) Divida o vídeo em 6 a 8 cenas de 1.5s a 2.0s. " +
   "4) Os prompts visuais em inglês devem exigir fidelidade geométrica absoluta ao PNG de referência, apoio físico estável (proibido flutuar ou cair sozinho) e incluir obrigatoriamente: " +
-  "'9:16 vertical commercial shot, clean straight cut, studio product lighting, photorealistic, locked product geometry, no text, no subtitles, no captions, no watermark, no gibberish, no voiceover'.";
+  "'vertical commercial shot, clean straight cut, studio product lighting, photorealistic, locked product geometry, no text, no subtitles, no captions, no watermark, no gibberish, no voiceover'.";
 
 const DIRECTOR_SCENE_MANDATORY_SUFFIX =
-  "9:16 vertical commercial shot, clean straight cut, studio product lighting, photorealistic, locked product geometry, no text, no subtitles, no captions, no watermark, no gibberish, no voiceover";
+  "vertical commercial shot, clean straight cut, studio product lighting, photorealistic, locked product geometry, no text, no subtitles, no captions, no watermark, no gibberish, no voiceover";
 
 function normalizeDirectorScenes(rawScenes, fallbackIdentity, surfaceHint, handHint) {
   const safeId = cleanInlineText(fallbackIdentity, 120) || "exact product from reference PNG";
@@ -2058,6 +2058,8 @@ async function generateNarrationScript(body, falKey) {
       "Garanta o seu hoje e sinta a diferença no dia a dia!",
       "Clique no link abaixo e transforme sua rotina agora!",
       "Toque no link abaixo e comece a usar o seu hoje!",
+      "Toque abaixo e garanta o seu hoje mesmo!",
+      "Garanta o seu e tenha resultado profissional em casa!",
     ];
     const GOOD_CTA_RX = /(\btoque\b|\bclique\b|\bclica\b|\btoca\b|\bgaranta\b|\bgarante\b|\bleve\b|\bpegue\b)/i;
     const BAD_CTA_RX = /(sacolinha|carrinho\s+laranja|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$)/i;
@@ -4113,7 +4115,7 @@ export async function onRequestPost(context) {
         const sideName = sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "en").text;
         const sideDesc = sanitizeTrademarks(String(body.visualDescription || body.detalhesProduto || "").trim(), "en").text;
         finalScenePrompt = [
-          "PURE 3/4 SIDE-PROFILE / STRUCTURAL DETAIL STUDIO PRODUCT PHOTOGRAPH: distinct 3/4 side profile angle showing depth and functional detail, clearly different camera perspective from the front view (camera orbited 45 to 60 degrees, the front face must NOT face the camera, side thickness and material craftsmanship visible, NEVER cropped).",
+          "OPPOSITE REAR-SIDE 3/4 PROFILE STUDIO PRODUCT PHOTOGRAPH: opposite rear-side 3/4 profile view (camera orbited 135 to 180 degrees from the front), showing the opposite angle and functional depth of the exact same isolated product on pure clean background, clearly distinct perspective from the front view; the front face must NOT face the camera, NEVER cropped.",
           sideName ? `Product identity: ${sideName}.` : "",
           sideDesc ? `Exact physical details: ${sideDesc}.` : "",
           clientPrompt,
