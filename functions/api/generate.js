@@ -1276,7 +1276,7 @@ const VEO_NEGATIVE_PROMPT =
   "product swap, generic substitute, invented parts, extra buttons, fake dials, fake scales, shape distortion, conflicting dual angles, " +
   "acrylic stand, clear plastic stand, transparent pedestal, display stand, plastic holder, vertical riser, easel, invented support, " +
   "ghost physics, tipping over, falling product, sliding on its own, floating object, balanced upright on thin handle tips, " +
-  "tool standing on its handle end, pliers standing upright on the tip of the handle, cutter balanced vertically on its grip, tool or handled product impossibly balanced on a single point, levitating tool, " +
+  "holes in the surface, slots or cavities cut into the table or countertop, sockets, cutouts, recessed holder, product inserted or fitted into the surface, product clipped or mounted into anything, invented base, invented mount, invented socket, invented fitting, invented parts, tool standing on its handle end, pliers standing upright on the tip of the handle, cutter balanced vertically on its grip, tool or handled product impossibly balanced on a single point, levitating tool, " +
   "blue neon glow, colored outline aura, excessive motion blur, artificial camera shake, embossed micro-lettering, " +
   "watermarks, brand logos, competitor brands, duplicate units, multiple units, multiple color variants, product assortment, side-by-side variations, multi-pack lineup, bundle display, extra fingers, static frozen camera";
 
@@ -1399,6 +1399,28 @@ const KEYFRAME_VIEWS = [
   "heroic low-angle upward studio composition from surface level giving bold flagship presence and clean depth separation",
   "dynamic three-quarter lifestyle presentation showing natural scale and realistic contact shadow on the clean niche surface",
 ];
+// MICRO-AMBIENTE 3D POR CORTE (compartilhado entre o prompt de vídeo e o keyframe de cena): 8 variantes por nicho em CENARIOS_NICHO,
+// índice muda a cada tomada (até 8 tomadas sem repetir). Só o entorno varia; a identidade do produto (Hero PNG) fica travada em outro bloco.
+function microSceneFor(nicheKey, shotIdx = 0, role = "", seedBump = 0, baseScene = "") {
+  const cfg = (CENARIOS_NICHO && CENARIOS_NICHO[nicheKey]) || CENARIOS_NICHO.universal;
+  const variants = Array.isArray(cfg && cfg.cenarios) && cfg.cenarios.length ? cfg.cenarios : [baseScene || "a bright clean modern interior with soft daylight"];
+  const idx = Math.abs(Math.floor(Number(shotIdx) || 0));
+  const pick = variants[(idx + (Number(seedBump) || 0)) % variants.length];
+  const byRole = {
+    frontal_hero: `wide establishing view of a well-lit hero workbench in ${pick}`,
+    lateral_detail: `glossy commercial surface giving a clean natural reflection of the product, with ${pick} softly blurred behind`,
+    macro_closeup: `tight studio-lit macro set with creamy bokeh depth of field, ${pick} dissolving in the background`,
+    ergonomic_demo: `real everyday-use setting: ${pick}`,
+    elevated_reveal: `elevated overhead view over ${pick}`,
+    low_angle_orbit: `low-angle commercial reflection on a polished surface with ${pick} glowing softly behind`,
+  };
+  const cycle = ["frontal_hero", "lateral_detail", "macro_closeup", "ergonomic_demo", "elevated_reveal", "low_angle_orbit"];
+  const r = String(role || "").trim().toLowerCase();
+  const key = byRole[r] ? r : (r === "action_macro" ? "elevated_reveal" : cycle[idx % cycle.length]);
+  const anchor = cleanInlineText(baseScene, 140);
+  return `${byRole[key]}${anchor ? `; same overall universe, palette and mood as: ${anchor}` : ""}`;
+}
+
 function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnchor = "", shotAngleRole = "", extra = {}) {
   const idx = Math.abs(Math.floor(Number(shotIdx) || 0));
   const opts = extra && typeof extra === "object" ? extra : {};
@@ -1438,7 +1460,9 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   const anchorText = cleanInlineText(opts.directorIdentity || identityAnchor, 240) || "exact single commercial product";
   const dirSurface = cleanInlineText(opts.directorSurface || "", 150);
   const dirPosture = cleanInlineText(opts.directorPosture || "", 160);
-  const dirScene = cleanInlineText(opts.directorScenePrompt || sceneHint || "", 320);
+  // Sem cena dirigida pelo veoDirector, o keyframe usa o micro-ambiente do nicho para ESTA tomada (antes herdava o texto cru do prompt do cliente = mesmo fundo sempre).
+  const dirScene = cleanInlineText(opts.directorScenePrompt || "", 320)
+    || cleanInlineText(microSceneFor(opts.nicheKey || "universal", idx, role, 0, dirSurface), 320);
   const elongated = typeof opts.elongatedOrHandled === "boolean"
     ? opts.elongatedOrHandled
     : hasElongatedHandleOrGrip(`${anchorText} ${dirSurface} ${dirScene}`);
@@ -1457,7 +1481,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
     env +
     `Single full-frame vertical portrait commercial photograph. SINGLE-VARIATION LOCK: render STRICTLY ONE (1) single product unit in ONE (1) single primary color/variation ONLY — if the input shows multiple units, kits, sizes, or color variants side by side, isolate ONLY the single primary hero unit and completely remove all secondary units or color variations. PRODUCT FIDELITY: preserve 100% identical geometry, shape, colors, materials, buttons, and visible details of the exact same ${anchorText} from this reference PNG; zero invented parts, zero extra accessories, zero shape distortion. ` +
     postureInstruction + " " +
-    "ZERO INVENTED SUPPORTS: NO acrylic stand, NO clear plastic stand, NO transparent pedestal, NO display stand, NO plastic holder, NO riser, NO easel, NO floating prop, NO extra props or packaging. " +
+    "SURFACE & FIDELITY LOCK: the product is 100% faithful to the Hero PNG reference with no invented parts, stands, bases or fittings; the countertop is a flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, and the product simply rests on top of it, never inserted, clipped or fitted into anything. ZERO INVENTED SUPPORTS: NO acrylic stand, NO clear plastic stand, NO transparent pedestal, NO display stand, NO plastic holder, NO riser, NO easel, NO floating prop, NO extra props or packaging. " +
     "Camera setup — " + view + ". " + framingRule + " Natural neutral commercial studio lighting only.",
     2100
   );
@@ -1541,17 +1565,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
   const shotAngleRole = String((d && d.shotAngleRole) || defaultRoleCycle[idxSafe % defaultRoleCycle.length]);
   // MICRO-AMBIENTE POR CORTE (como nas referências): enquadramento E ambiente 3D mudam a cada tomada, sempre dentro do mesmo nicho/universo.
   // A identidade do produto fica travada no bloco PRODUCT LOCK (Hero PNG); só o entorno varia.
-  const microVariants = Array.isArray(nicheCfg.cenarios) && nicheCfg.cenarios.length ? nicheCfg.cenarios : [sceneBase];
-  const microPick = microVariants[(idxSafe + seedBump) % microVariants.length];
-  const microByRole = {
-    frontal_hero: `wide establishing view of a well-lit hero workbench in ${microPick}`,
-    lateral_detail: `glossy commercial surface giving a clean natural reflection of the product, with ${microPick} softly blurred behind`,
-    macro_closeup: `tight studio-lit macro set with creamy bokeh depth of field, ${microPick} dissolving in the background`,
-    ergonomic_demo: `real everyday-use setting: ${microPick}`,
-    elevated_reveal: `elevated overhead view over ${microPick}`,
-    low_angle_orbit: `low-angle commercial reflection on a polished surface with ${microPick} glowing softly behind`,
-  };
-  const sceneSet = `${microByRole[shotAngleRole] || microByRole.frontal_hero}; same overall universe, palette and mood as: ${cleanInlineText(sceneBase, 140)}`;
+  const sceneSet = microSceneFor(nicheKey, idxSafe, shotAngleRole, seedBump, sceneBase);
   const angleLock =shotAngleRole === "lateral_detail"
     ? "anchored exclusively to this single lateral side-profile reference PNG"
     : shotAngleRole === "macro_closeup"
@@ -1611,7 +1625,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     // Block 2: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
     `PRODUCT LOCK (${angleLock}): strictly ONE (1) single isolated unit in ONE (1) single color/variation ONLY (never multiple units or mixed color variants together) — exact ${identityAnchor} preserving 100% identical shape, proportions, colors, materials, buttons, and visible details from this PNG on every frame.`,
     // Block 3: Física real, superfície do nicho e iluminação comercial (sem duplicar "directly on")
-    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key, gentle fill and a crisp neutral-white rim edge light separating the product from the background), realistic weight and grounded contact shadow with zero invented stands or pedestals.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
+    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, inside an immersive real 3D environment with natural reflections and shallow depth of field (never a flat gray backdrop), lit by ${lighting} with classic three-point studio lighting (soft key, gentle fill and a crisp neutral-white rim edge light separating the product from the background), realistic weight and grounded contact shadow with zero invented stands or pedestals. SURFACE & FIDELITY LOCK: the product is 100% faithful to the Hero PNG reference with no invented parts, stands, bases or fittings; the countertop is a flat solid unbroken surface, NEVER holes, slots, cavities, or sockets cut into the surface, and the product simply rests on top of it, never inserted, clipped or fitted into anything.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
     // Block 4: Movimento principal dedicado desta tomada (arco cinético em 2 fases)
     motionBlock,
     // Block 5: Correções de auditoria (se houver)

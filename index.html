@@ -7772,10 +7772,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (i === 0) return master;
             const flatAngle = await nxFlat(angleSrc);
             const ak = (Array.isArray(act.kitKeys) && act.kitKeys[0]) || "frontal";
-            const prompt = `Keep the EXACT SAME background room, lighting, surface, and out-of-focus background elements from the scene reference without changing a single object in the room; only rotate/reposition the single hero product to ${NX_ANGLE_LABEL[ak] || NX_ANGLE_LABEL.frontal} and adjust camera framing to ${NX_SHOT_TYPE[i % 4]}. No food, meat, butter, plates, stove, refrigerator, sink, hands or people anywhere. Image 1 is the scene reference (background anchor); Image 2 shows the exact product from the required angle.`;
+            // v97: micro-ambiente 3D varia por corte dentro do MESMO nicho (o servidor escolhe a variante por shotIdx/papel); universo/paleta vêm da cena mestre e o produto fica 100% fiel ao Hero PNG.
+            const prompt = `Same single hero product, exactly as in Image 2, shown at ${NX_ANGLE_LABEL[ak] || NX_ANGLE_LABEL.frontal} with camera framing ${NX_SHOT_TYPE[i % 4]}. Re-stage only the surrounding micro-environment as a different part of the same niche setting, keeping the universe, palette and mood of the scene reference (Image 1). Flat solid unbroken surface, no holes, slots or cavities. No invented parts or stands.`;
             for (let t = 0; t < 2; t++) {
               try {
-                const qa = await callApi({ task: "generate_angle", sceneKeyframe: true, aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: master, referenceImages: [master, flatAngle], imagePrompt: prompt }, 42000, runSignal);
+                const qa = await callApi({ task: "generate_angle", sceneKeyframe: true, aspectRatio: "9:16", aspect_ratio: "9:16", imageUrl: master, referenceImages: [master, flatAngle], imagePrompt: prompt, shotIdx: i, shotAngleRole: (act && act.shotAngleRole) || "", productName: (inlineProductName?.value || "").trim(), visualDescription: (document.getElementById("productDetailHint")?.value || "").trim(), directorIdentity: (nxDirector && nxDirector.essence) || "" }, 42000, runSignal);
                 const u = await nxPollKf(qa, runSignal);
                 if (u) return u;
               } catch (e) { if (runSignal.aborted) throw e; }
