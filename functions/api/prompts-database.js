@@ -1,13 +1,13 @@
 // [NEXORA_STRICT_ANTI_HALLUCINATION_V3]
 export const NEXORA_STRICT_ANTI_HALLUCINATION_V3 =
-  "STRICT FIDELITY LOCK: Never invent product colors, pink/red accents, extra buttons, fake dials, or garbled/invented text or symbols on the product. Keep stable support, controlled rotation up to 180 degrees, left/right profile views, and crisp zooms on real surface details without ghosting or white backgrounds.";
+  "STRICT FIDELITY LOCK: Never invent product colors, pink/red accents, extra buttons, fake dials, or garbled/invented text or symbols on the product. Keep the product stationary on a stable support with only the camera moving (slow dolly-in, gentle slider glide, subtle macro push-in on real surface details), without ghosting or white backgrounds.";
 
 // [NEXORA_UNIVERSAL_LOCK_V1]
 export const NEXORA_UNIVERSAL_VISUAL_LOCK =
   "STRICT UNIVERSAL RULES (ALL NICHES): Start at 00:00 directly inside the product niche scene (NO white background at start or mid-clip). " +
   "STRICTLY PROHIBITED any mechanical movement (never open, close, fold, bend, press, or move parts). " +
   "STRICTLY PROHIBITED inventing or adding any color, accent, button, stripe, or detail not present on the original product (keep exact real colors and finishes). " +
-  "Show controlled rotation up to 180 degrees, left/right profile views, and sharp zooms on real surface details and finishes while keeping product geometry 100% faithful.";
+  "Show only camera movement (smooth slow dolly-in, gentle horizontal slider glide, subtle macro push-in on real surface details and finishes) while the product stays motionless and its geometry 100% faithful.";
 
 // ============================================================================
 // NEXORA.AI V104 — BANCO DE CENÁRIOS CONTEXTUAIS + ARQUITETURA MODULAR DE 6 BLOCOS (reescrito do zero)
@@ -1203,7 +1203,7 @@ export function montarPromptContinuoVeo31({
   const lines = [
     `Vertical 9:16 commercial shot on ${cenarioFinal} with creamy bokeh; the single product is ${pf.posturaObrigatoria} with a natural contact shadow (no black cutout background).`,
     `100% fidelity to ${anchorShort}: ${NEXORA_UNIVERSAL_VISUAL_LOCK}`,
-    `All energy in camera and light: crisp zooms onto real surface details (${macroShort}), left/right profile views, and controlled rotation up to 180 degrees inside the niche environment. ${NEXORA_STRICT_ANTI_HALLUCINATION_V3}`,
+    `All energy in camera and light: smooth slow dolly-in toward the stationary product, gentle horizontal slider glide across the surface, and a subtle macro push-in focusing on real material texture (${macroShort}) inside the niche environment — only the camera moves, the product stays 100% motionless. ${NEXORA_STRICT_ANTI_HALLUCINATION_V3}`,
     `Clean balanced studio lighting (${luzFinal}) sculpting real surface texture and natural contact shadow with zero orange glow, zero light flare, and zero motion trail.`,
     `Continuous live camera motion until the very last frame at ${tEnd}s — never static, never frozen, zero burned text or audio.${correcaoAuditoria ? ` ${String(correcaoAuditoria).slice(0, 120)}` : ""}`,
   ];

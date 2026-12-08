@@ -4055,7 +4055,8 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         if (img2) { img2.style.display = "none"; img2.removeAttribute("src"); }
         if (st2) {
           st2.style.display = "block";
-          st2.textContent = sideLoading ? "✨ Gerando 2º ângulo 3D..." : "Ângulo 2 pronto no vídeo";
+          // Hero já pronto e sem 2º ângulo em geração: limpa qualquer "Gerando..." preso e mostra o estado pronto
+          st2.textContent = sideLoading ? "✨ Gerando 2º ângulo 3D..." : (heroUrl ? "Opcional: 2º ângulo manual ou clique direto em Gerar Vídeo" : "Aguardando 2º ângulo...");
         }
       }
     };
@@ -9759,6 +9760,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           window.__nxSideAngleRemoteUrl = "";
           nxHeroReady = true; clearTimeout(nxHeroWatchdog);
           setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (720x1280 PNG)" />`, true);
+          // Limpa o "Gerando 1 Única Imagem Hero Frontal PNG..." preso na prévia/slot do Ângulo 2 assim que o Ângulo 1 termina
+          try {
+            if (stage && /Gerando 1 Única Imagem Hero Frontal|Preparando 1 Imagem Base Limpa/.test(stage.textContent || "")) {
+              stage.innerHTML = `<div class="status-msg"><strong>✅ Hero Frontal PNG pronto</strong><br/>Opcional: 2º ângulo manual ou clique direto em Gerar Vídeo</div>`;
+            }
+            const nxA2Slot = document.getElementById("angleThumb1");
+            if (nxA2Slot && !window.__nxSideAnglePngDataUrl && !(opts && opts.forceAiSecondAngle === true)) {
+              nxA2Slot.textContent = "Opcional: 2º ângulo manual ou clique direto em Gerar Vídeo";
+            }
+          } catch {}
           if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
             window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, window.__nxManualSecondRefUrl || "", false);
           }
@@ -17168,7 +17179,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=131"></script>
+  <script src="./nexora-cinema-ui.js?v=132"></script>
 
 <script>
 (function(){

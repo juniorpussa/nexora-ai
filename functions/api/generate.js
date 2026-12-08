@@ -1587,7 +1587,7 @@ function buildVeoRefPayload({ prompt, negativePrompt, imageUrls, seed, durationS
   const refs = (Array.isArray(imageUrls) ? imageUrls : []).filter((u) => typeof u === "string" && u.trim()).slice(0, 3);
   const negFinal = String(negativePrompt || VEO31_NEGATIVE_PROMPT).trim().slice(0, 600);
   return {
-    prompt: sanitizeVideoPositivePrompt(prompt, 2200, { appendShield: false }),
+    prompt: sanitizeVideoPositivePrompt(prompt, 2200, { appendShield: false }) + VEO_EMBEDDED_NEGATIVE_RULES,
     negative_prompt: negFinal,
     image_urls: refs,
     aspect_ratio: "9:16",
@@ -1600,11 +1600,13 @@ function buildVeoRefPayload({ prompt, negativePrompt, imageUrls, seed, durationS
 
 // Google Veo 3.1 Image-to-Video (Fluxo padrão: 1 imagem base limpa e real — Fast econômico / Ultra opcional)
 // SEMPRE aspect_ratio:"9:16", generate_audio:false e prompt cinematográfico curto (4–5 linhas limpas) + negative_prompt objetivo
+// Veo 3.1 na fal.ai não aplica negative_prompt separado de forma confiável: as regras negativas também vão embutidas no fim do prompt principal.
+const VEO_EMBEDDED_NEGATIVE_RULES = " Strict negative rules: zero text, zero letters, zero cyrillic characters, zero numbers or engravings on product surfaces, zero mechanical movement, zero opening or closing parts, zero spinning or self-rotation, zero standing upright on handle tips, zero morphing or double-exposure ghosting.";
 function buildVeoPayload({ prompt, negativePrompt, imageUrl, seed, durationSeconds }) {
   const dur = [4, 6, 8].includes(Number(durationSeconds)) ? Number(durationSeconds) : VEO_CLIP_SECONDS;
   const negFinal = String(negativePrompt || VEO31_NEGATIVE_PROMPT).trim().slice(0, 600);
   return {
-    prompt: sanitizeVideoPositivePrompt(prompt, 2200, { appendShield: false }),
+    prompt: sanitizeVideoPositivePrompt(prompt, 2200, { appendShield: false }) + VEO_EMBEDDED_NEGATIVE_RULES,
     negative_prompt: negFinal,
     image_url: imageUrl,
     aspect_ratio: "9:16",
@@ -1868,8 +1870,8 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     ? `held naturally and steadily by a ${nicheHand} gripping the handle or body the way it is really used (all five digits naturally shaped) over ${restingSupport}`
     : (elongatedOrHandled
       // GRAVIDADE NATURAL: ferramenta/alicate/cortador/item com cabo ou alça NUNCA em pé na ponta do cabo — sempre deitado (ignora postura vinda do LLM)
-      ? `lying flat horizontally on its side with full stable body contact directly on ${restingSupport} and crisp grounded contact shadow, NEVER standing upright or balanced on the thin tip of its handle, NEVER floating`
-      : (cleanInlineText(d && d.support_posture, 160) || `resting firmly on its real widest base directly on ${restingSupport} with crisp grounded contact shadow`));
+      ? `lying flat horizontally on its side resting naturally with full contact on the tabletop surface (${restingSupport}) and crisp grounded contact shadow, zero vertical balancing, NEVER standing upright or balanced on the thin tip of its handle, NEVER floating`
+      : `lying flat horizontally on its side resting naturally with full contact on the tabletop surface (${restingSupport}) and crisp grounded contact shadow, zero vertical balancing`);
   const precisionGuard = (d && d.precision) || perfilDinamico.precisao
     ? " PRECISION LOCK: preserve exact real visible construction and alignment intact — never simulate cutting, slicing, bending, or mechanical deformation."
     : "";
@@ -1889,12 +1891,12 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
 
   const shortSubject = cleanInlineText(d && d.identity, 200) || cleanInlineText(d && d.productName, 80) || "this exact product";
   const shotDirectionMap = {
-    frontal_hero: `OPENING HOOK PUSH-IN → 3D REVEAL (0.0-2.0s → 2.0-4.0s): opens symmetrically centered in the clean middle 20%-80% vertical safe zone (35%-55% hero occupancy) inside its real tactile 3D set with a decisive controlled push-in that stabilizes razor-sharp on ${shortSubject}, then glides smoothly into a slight three-quarter contour reveal with natural light roll-off`,
-    lateral_detail: `3D READ LATERAL PROFILE ORBIT (0.0-2.0s → 2.0-4.0s): clean hard cut to a crisp tabletop lateral three-quarter profile of ${shortSubject}, executing a smooth steady orbital glide along its side depth, thickness, bevels, and hardware (${realDetails || "contours, bevels, finish"}) with natural surface reflections and zero morphing`,
-    macro_closeup: `100MM EXTREME MACRO GLIDE (0.0-2.0s → 2.0-4.0s): clean hard cut or same-angle scale match-cut into a razor-sharp 100mm macro filling 75%-95% of the vertical frame with creamy shallow bokeh, gliding smoothly diagonally/horizontally across authentic material textures, seams, and craftsmanship (${realDetails || "authentic material grain and craftsmanship"}) with zero invented micro-text or gibberish`,
+    frontal_hero: `OPENING HOOK DOLLY-IN → STEADY HERO (0.0-2.0s → 2.0-4.0s): opens symmetrically centered in the clean middle 20%-80% vertical safe zone (35%-55% hero occupancy) inside its real tactile 3D set with a smooth slow dolly-in toward the stationary product that stabilizes razor-sharp on ${shortSubject}, then settles into a steady angled commercial hero framing with a soft studio light sweep and natural light roll-off — the product stays 100% motionless on the tabletop, only the camera moves`,
+    lateral_detail: `3D READ SLIDER GLIDE (0.0-2.0s → 2.0-4.0s): clean hard cut to a crisp tabletop angled hero framing of the stationary ${shortSubject}, with a gentle horizontal slider glide across the surface revealing its side depth, thickness, bevels, and hardware (${realDetails || "contours, bevels, finish"}) with natural surface reflections and zero morphing — the product never turns, spins, or changes side, only the camera glides`,
+    macro_closeup: `100MM EXTREME MACRO PUSH-IN (0.0-2.0s → 2.0-4.0s): clean hard cut or same-angle scale match-cut into a razor-sharp 100mm macro filling 75%-95% of the vertical frame with creamy shallow bokeh, with a subtle macro push-in focusing on real material texture, seams, and craftsmanship (${realDetails || "authentic material grain and craftsmanship"}) of the stationary product, with zero invented micro-text or gibberish`,
     ergonomic_demo: `CONTINUOUS FUNCTIONAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): in a realistic natural-lit everyday environment with creamy bokeh, a ${nicheHand} (all five digits naturally proportioned) ${precisionGuard ? `grips ${shortSubject} firmly by its real ergonomic handle and steadily presents its real scale, balance, and construction in palm (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} firmly by its real grip and actively demonstrates its exact real function (${perfilDinamico.usoReal})`}, strictly purposeful functional hand action matching the product (never an idle finger entering without purpose), NO bending, NO stretching, NO shape warping, closing in smooth continuous motion`,
-    elevated_reveal: `ELEVATED 45-DEGREE ARCHITECTURAL GLIDE (0.0-2.0s → 2.0-4.0s): crisp high-angle 45-degree overhead camera gliding smoothly down into an elevated three-quarter reveal of ${shortSubject} resting solidly on the tactile niche surface with grounded contact shadow`,
-    low_angle_orbit: `HEROIC CONTINUOUS CLOSING DOLLY (0.0-2.0s → 2.0-4.0s): commanding tabletop-level low-angle dolly gliding smoothly around ${shortSubject} and resolving back into a steady slow push-in or silky continuous dolly-out hero framing centered in the safe zone — continuous live motion to the very last frame, never frozen`,
+    elevated_reveal: `ELEVATED 45-DEGREE ARCHITECTURAL GLIDE (0.0-2.0s → 2.0-4.0s): crisp high-angle 45-degree overhead camera gliding smoothly down into an elevated angled reveal of the stationary ${shortSubject} resting solidly on the tactile niche surface with grounded contact shadow`,
+    low_angle_orbit: `HEROIC CONTINUOUS CLOSING DOLLY (0.0-2.0s → 2.0-4.0s): commanding tabletop-level low-angle camera performing a smooth slow dolly-in toward the stationary ${shortSubject}, then resolving into a steady angled commercial hero framing or silky slow dolly-out centered in the safe zone with a soft studio light sweep — continuous live camera motion to the very last frame, never frozen`,
   };
   const primaryMotionBeat = shotDirectionMap[shotAngleRole] || shotDirectionMap.frontal_hero;
   const clipSecTarget = [4, 6, 8].includes(Number(d && d.clipSeconds)) ? Number(d.clipSeconds) : VEO_CLIP_SECONDS;
