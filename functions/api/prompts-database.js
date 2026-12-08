@@ -1,3 +1,7 @@
+// [NEXORA_STRICT_ANTI_HALLUCINATION_V3]
+export const NEXORA_STRICT_ANTI_HALLUCINATION_V3 =
+  "STRICT FIDELITY LOCK: Never invent product colors, pink/red accents, extra buttons, fake dials, or garbled/invented text or symbols on the product. Keep stable support, controlled rotation up to 180 degrees, left/right profile views, and crisp zooms on real surface details without ghosting or white backgrounds.";
+
 // [NEXORA_UNIVERSAL_LOCK_V1]
 export const NEXORA_UNIVERSAL_VISUAL_LOCK =
   "STRICT UNIVERSAL RULES (ALL NICHES): Start at 00:00 directly inside the product niche scene (NO white background at start or mid-clip). " +
@@ -1199,7 +1203,7 @@ export function montarPromptContinuoVeo31({
   const lines = [
     `Vertical 9:16 commercial shot on ${cenarioFinal} with creamy bokeh; the single product is ${pf.posturaObrigatoria} with a natural contact shadow (no black cutout background).`,
     `100% fidelity to ${anchorShort}: ${NEXORA_UNIVERSAL_VISUAL_LOCK}`,
-    `All energy in camera and light: crisp zooms onto real surface details (${macroShort}), left/right profile views, and controlled rotation up to 180 degrees inside the niche environment.`,
+    `All energy in camera and light: crisp zooms onto real surface details (${macroShort}), left/right profile views, and controlled rotation up to 180 degrees inside the niche environment. ${NEXORA_STRICT_ANTI_HALLUCINATION_V3}`,
     `Clean balanced studio lighting (${luzFinal}) sculpting real surface texture and natural contact shadow with zero orange glow, zero light flare, and zero motion trail.`,
     `Continuous live camera motion until the very last frame at ${tEnd}s — never static, never frozen, zero burned text or audio.${correcaoAuditoria ? ` ${String(correcaoAuditoria).slice(0, 120)}` : ""}`,
   ];

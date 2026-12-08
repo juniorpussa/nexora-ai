@@ -17,6 +17,10 @@
   montarPromptContinuoVeo31,
 } from "./prompts-database.js";
 
+// [NEXORA_HOOK_CTA_ENFORCED_V3]
+const NEXORA_HOOK_CTA_ENFORCED_V3 =
+  "HOOK & CTA LOCK: Opening sentence MUST start with pain/laziness hook (e.g. 'Se tem uma coisa que eu odeio é...' or 'Eu morro de preguiça de...'; never start with praise or product name; avoid offensive words like 'nojo'). Closing MUST use strong CTA on the screen button without 'link abaixo', 'sacolinha', 'carrinho', prices, or external brands.";
+
 // [NEXORA_HOOK_CTA_V1]
 const NEXORA_MANDATORY_HOOK_AND_CTA = `REGRA OBRIGATÓRIA DE ROTEIRO (UNIVERSAL):
 1) A PRIMEIRA FRASE deve começar obrigatoriamente com dor real / preguiça do dia a dia usando "Se tem uma coisa que eu odeio é..." ou "Eu morro de preguiça de..." (proibido "nojo" ou ofensas; proibido começar direto pelo elogio).
@@ -1583,7 +1587,7 @@ function buildVeoRefPayload({ prompt, negativePrompt, imageUrls, seed, durationS
   const refs = (Array.isArray(imageUrls) ? imageUrls : []).filter((u) => typeof u === "string" && u.trim()).slice(0, 3);
   const negFinal = String(negativePrompt || VEO31_NEGATIVE_PROMPT).trim().slice(0, 600);
   return {
-    prompt: sanitizeVideoPositivePrompt(prompt, 1800, { appendShield: false }),
+    prompt: sanitizeVideoPositivePrompt(prompt, 2200, { appendShield: false }),
     negative_prompt: negFinal,
     image_urls: refs,
     aspect_ratio: "9:16",
@@ -1600,7 +1604,7 @@ function buildVeoPayload({ prompt, negativePrompt, imageUrl, seed, durationSecon
   const dur = [4, 6, 8].includes(Number(durationSeconds)) ? Number(durationSeconds) : VEO_CLIP_SECONDS;
   const negFinal = String(negativePrompt || VEO31_NEGATIVE_PROMPT).trim().slice(0, 600);
   return {
-    prompt: sanitizeVideoPositivePrompt(prompt, 1800, { appendShield: false }),
+    prompt: sanitizeVideoPositivePrompt(prompt, 2200, { appendShield: false }),
     negative_prompt: negFinal,
     image_url: imageUrl,
     aspect_ratio: "9:16",
@@ -2437,6 +2441,7 @@ async function generateNarrationScript(body, falKey) {
     restricoes.length ? `Restrições reais — NUNCA prometa o contrário: ${restricoes.join("; ")}.` : "",
     `Nicho: ${nicho}. Ângulo de copy obrigatório: ${copy.nome} — ${copy.instrucao}.`,
     `Estilo de abertura (gancho): ${vari.gancho}. Nunca cite preço.`,
+    NEXORA_HOOK_CTA_ENFORCED_V3,
     NEXORA_MANDATORY_HOOK_AND_CTA,
     "REGRA N.º 1 DO ROTEIRO — GANCHO OBRIGATÓRIO DE DOR/PREGUIÇA: a primeiríssima frase da narração TEM de começar com 'Se tem uma coisa que eu odeio é...', 'Eu morro de preguiça de...' ou 'Como eu tenho preguiça de...' apontando a dor real do dia a dia (nunca comece direto pelo elogio ou nome do produto; proibido 'nojo' ou ofensas). Em seguida, apresente o produto resolvendo essa dor e feche com CTA forte sem falar 'link abaixo', 'sacolinha' ou 'carrinho'. PROIBIDO gancho genérico ou de outro nicho, como 'pesa na pele', 'cansou de produto que não funciona', 'você merece o melhor' ou 'olha esse produto'. Para ferramentas, alicates, cortadores e acessórios, fale de corte, precisão, firmeza, pegada, acabamento e durabilidade — nunca de pele, hidratação ou cuidado facial. A narração termina com a CTA do TikTok Shop indicada acima.",
     ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
@@ -4978,7 +4983,7 @@ export async function onRequestPost(context) {
               continue;
             }
             payload = buildVeoRefPayload({
-              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 1800),
+              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 2200),
               negativePrompt: veoContinuousMeta.negativePrompt,
               imageUrls: veoRefs,
               seed,
@@ -4986,7 +4991,7 @@ export async function onRequestPost(context) {
             });
           } else {
             payload = buildVeoPayload({
-              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 1800),
+              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 2200),
               negativePrompt: veoContinuousMeta.negativePrompt,
               imageUrl: stitch.imageUrl,
               seed,
