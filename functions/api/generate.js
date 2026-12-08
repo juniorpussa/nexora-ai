@@ -793,7 +793,6 @@ const ACTION_CREDIT_COSTS = {
   submit_tts: 1,
   transcribe_words: 0,
   remove_bg: 1,
-  generate_3d: 3, // v149: modelo 3D real (.glb) — substitui o custo dos clipes Image-to-Video
 };
 
 const ACTION_DESCRIPTIONS = {
@@ -822,7 +821,6 @@ const ACTION_DESCRIPTIONS = {
   submit_tts: "Narração de voz (TTS)",
   transcribe_words: "Sincronização de legendas",
   remove_bg: "Remoção de fundo de imagem",
-  generate_3d: "Modelo 3D real (.glb) a partir do Hero PNG",
 };
 
 const ACTION_ALIASES = {
@@ -886,8 +884,6 @@ const ACTION_ALIASES = {
   submit_music: "submit_music",
   music: "submit_music",
   clone_voice: "clone_voice",
-  generate_3d: "generate_3d",
-  image_to_3d: "generate_3d",
   poll: "poll",
   status: "poll",
   check_status: "poll",
@@ -1707,7 +1703,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v150_hollywood_3d_spin_studio_cyc";
+const PIPELINE_VERSION = "v151_photoreal_dual_scene_five_cuts";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1827,6 +1823,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   if (role === "kf_scene_float") {
     return sanitizeVideoPositivePrompt(
       "Cinematic commercial photograph, vertical portrait: the exact product from the reference image (" + anchorText + ") hovers perfectly still and stable in the foreground, " +
+      "DARK LUXURY CINEMATIC SET: a dark, high-contrast luxury environment (black glossy stone or dark polished surface, deep shadows, dramatic cinema lighting with a warm key and a cool rim light, real reflections on the surface, shallow depth of field with creamy bokeh) — NEVER a white, washed-out, flat or empty bright backdrop. Preserve 100% of the pixels, the exact geometry and the transparency of every clear/acrylic part of the reference. " +
       "WIDE ESTABLISHING SHOT (Keyframe A): the ENTIRE product, from its very tip to its very base, 100% inside the 9:16 frame and centered, occupying at most 55-60% of the frame HEIGHT and at most 60% of the frame width, with generous empty margin above and below (at least 18% of the frame height each) so no tip, top or edge is ever cropped, " +
       "placed in front of this real 3D environment: " + dirScene + ". " +
       "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
@@ -1860,6 +1857,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
     const detailText = cleanInlineText(opts.macroDetail || "", 120) || "the functional head, working end, joints and surface finish";
     return sanitizeVideoPositivePrompt(
       "Cinematic commercial close-up photograph, vertical portrait: a tighter, closer framing of the exact product from the reference image (" + anchorText + "), focused on its functional details and finish (" + detailText + "), " +
+      "DARK LUXURY CINEMATIC SET: a dark, high-contrast luxury environment (black glossy stone or dark polished surface, deep shadows, dramatic cinema lighting with a warm key and a cool rim light, real reflections on the surface, shallow depth of field with creamy bokeh) — NEVER a white, washed-out, flat or empty bright backdrop. Preserve 100% of the pixels, the exact geometry and the transparency of every clear/acrylic part of the reference. " +
       "shot in the SAME real 3D environment: " + dirScene + ", softly blurred with shallow depth of field and creamy bokeh. " +
       "The functional part is razor-sharp and centered in the middle 20%-80% vertical safe zone; the product stays perfectly still and stable, lit by sophisticated studio lighting with soft reflections and a cinematic rim light that traces the edges and finish. " +
       "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
@@ -1980,13 +1978,14 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const shot2Lead = "SHOT B — Locked static product, gentle horizontal camera slide left to right: close on the details of " + subject + " (" + detailsSafe + "), the camera glides in one continuous straight sideways move, shifting only slightly toward one side while staying on the face of the product that is already visible, across the functional part, the wheel, the blade and the ergonomic curve, while the product stays completely still, sharp and exact, with no invented text or numbers on its surface.";
   // v143: Clipe A recebe a MESMA trava física do Clipe B + negativos explícitos contra giro e cabo/partes abrindo sozinhos
   const CLIP_A_EXTRA_NEG = ", rotating object, spinning 360, spinning like a top, open handle, handle opening by itself, moving parts, opening and closing handle, orbiting camera, camera rotation";
-  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot1Lead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
+  const RIGID_LOCK = "100% rigid static product, zero shape deformation, zero moving parts, zero external objects; only the camera moves with fluid cinematic motion. ";
+  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shot1Lead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
   const shot2 = { key: "shot2_detail_arc", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
   // v148: 3 clipes (KF1 aberto, KF2 médio alternativo, KF3 macro) — produto rígido/imóvel, só câmera suave
   const shotMidLead = "SHOT MID — Locked static product, medium shot, gentle horizontal camera slide left to right: " + subject + " is 100% rigid and frozen in space, completely still, every part fixed, the entire product fully visible, the camera glides in one smooth straight sideways move with a very slight push-in, natural studio bokeh behind, no part opens, moves or changes.";
   const shotMacroLead = "SHOT MACRO — Locked static product, slow straight macro push-in camera movement only: close on the finish and functional details of " + subject + " (" + detailsSafe + "), the product is 100% rigid and frozen, completely still, cinematic rim light along its edges, shallow depth of field, nothing opens, rotates or moves.";
-  const shotMid = { key: "shot3_mid_slide", role: "mid_slide", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shotMidLead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
-  const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shotMacroLead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
+  const shotMid = { key: "shot3_mid_slide", role: "mid_slide", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMidLead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
+  const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMacroLead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
   return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shotMid, shotMacro], legacyShots: [shot1, shot2] };
 }
 
@@ -4602,7 +4601,6 @@ export async function onRequestPost(context) {
           video_url: media.videoUrl,
           audioUrl: media.audioUrl,
           audio_url: media.audioUrl,
-          modelUrl: String(resJson?.model_mesh?.url || resJson?.model_glb?.url || resJson?.glb?.url || resJson?.model_url || ""),
           textOutput: extractTextOutput(resJson),
           chunks: resJson?.chunks || null,
           customVoiceId: resJson?.custom_voice_id || resJson?.voice_id || null,
@@ -4618,7 +4616,7 @@ export async function onRequestPost(context) {
     }
 
     const isSceneKeyframe = action === "generate_angle" && body.sceneKeyframe === true; // v96: keyframe de cena (master + follow) via kontext
-    if ((action === "remove_bg" || action === "generate_angle" || action === "describe_product" || action === "generate_3d") && !resolvedImageUrl) {
+    if ((action === "remove_bg" || action === "generate_angle" || action === "describe_product") && !resolvedImageUrl) {
       return jsonResponse({ error: "Envie a imagem do produto primeiro." }, 400);
     }
 
@@ -5052,7 +5050,7 @@ export async function onRequestPost(context) {
             details: veoFields.details || [body?.detalheMacro || body?.macroDetail || ""].filter(Boolean),
             audience: veoFields?.audience || perfilClip.publico,
           }, [...(Array.isArray(body?.veoFixPillars) ? body.veoFixPillars.slice(0, 5) : [])]);
-          const dualShot = dualClips.shots[Math.min(2, Math.max(0, cutIdxSafe | 0))];
+          const dualShot = dualClips.shots[cutIdxSafe <= 0 ? 0 : 2]; // v151: 2 clipes (A aberto / B macro-detalhe)
           return {
             prompt: `${dualShot.prompt}${[dropRotationSentences(promptFix), dropRotationSentences(auditCorrectiveEn)].filter(Boolean).length ? ` Mandatory audit correction: ${[dropRotationSentences(promptFix), dropRotationSentences(auditCorrectiveEn)].filter(Boolean).join(" ")}.` : ""}`,
             negativePrompt: dualShot.veoNegative || dualClips.negativePrompt,
@@ -5400,20 +5398,6 @@ export async function onRequestPost(context) {
           image_url: resolvedImageUrl,
           output_format: "png",
         });
-      }
-    } else if (action === "generate_3d") {
-      // v149: Image-to-3D real. model3d="trellis" (padrão) | "hunyuan" (fallback). O front chama de novo com hunyuan se o Trellis falhar.
-      let src3d = resolvedImageUrl;
-      if (/^data:/i.test(src3d)) {
-        const hosted3d = await uploadDataUrlToFalStorage(falKey, src3d);
-        if (hosted3d) src3d = hosted3d;
-      }
-      if (String(body.model3d || "").toLowerCase() === "hunyuan") {
-        usedEndpoint = "fal-ai/hunyuan3d/v2";
-        upstream = await falFetch(usedEndpoint, falKey, "POST", { input_image_url: src3d, textured_mesh: true });
-      } else {
-        usedEndpoint = "fal-ai/trellis";
-        upstream = await falFetch(usedEndpoint, falKey, "POST", { image_url: src3d, texture_size: 1024, mesh_simplify: 0.95 });
       }
     } else {
       if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Ação desconhecida");
