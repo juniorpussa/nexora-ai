@@ -1703,7 +1703,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v154_hollywood_locked_product";
+const PIPELINE_VERSION = "v155_stable_scene_product_motion";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2207,12 +2207,12 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const scene = cutAtClause(stripRotationWords(sceneRaw), 240);
   const precision = (d && d.precision) || perfil.precisao ? " Never simulate cutting or bending." : "";
   const setLine = "Cinematic commercial set: " + scene + ", sophisticated studio lighting with soft reflections and a softly blurred bokeh background; never a plain white or gray empty backdrop.";
-  const rigid = "The product is a rigid, locked, completely static object: identical shape, color and every original part including every front component (selector wheel, buttons, protrusions, transparent parts) kept visible and unchanged, nothing on it moves; standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero hands, zero demonstration objects, completely untouched static rigid product; only the camera moves, in a straight line. Exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object." + precision;
+  const rigid = "The product is a rigid, structurally locked object (it may float or turn smoothly as ONE whole body, but no component ever moves relative to the rest): identical shape, color and every original part including every front component (selector wheel, buttons, protrusions, transparent parts) kept visible and unchanged, no part of it moves on its own; standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero hands, zero demonstration objects, completely untouched static rigid product; only the camera moves, in a straight line. Exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object." + precision;
   const clean = "No text, logos or watermarks.";
   // Extras (correções de auditoria / ambientes proibidos) entram SOMENTE inteiros e só se couberem; nunca são cortados no meio da frase.
-  const fit = (lead) => {
+  const fit = (lead, allowHand) => {
     const join = (parts) => parts.join(" ").replace(/\s{2,}/g, " ").trim();
-    let parts = [lead, setLine, rigid, clean];
+    let parts = [lead, setLine, allowHand ? rigid.replace("zero hands, ", "") : rigid, clean];
     const extras = [...fixList, forbiddenEnv && forbiddenEnv.length <= 80 ? "Exclude: " + forbiddenEnv + "." : ""].filter(Boolean);
     for (const ex of extras) {
       if (join([...parts, ex]).length <= DUAL_PROMPT_MAX) parts = [...parts, ex];
@@ -2223,28 +2223,29 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   // Clipe A (Keyframe A, plano aberto): Cena 1 (0–2,5s) push-in suave até o produto inteiro | Cena 4 (7,5–10s) hero final estável com leve zoom-out revelando produto + cenário.
   // Clipe B (Keyframe B, detalhes): Cena 2 (2,5–5s) close-up na cabeça funcional/detalhes com micro-movimento lateral | Cena 3 (5–7,5s) plano médio diagonal suave (arco <=15°).
   // v141: SOMENTE movimento linear de câmera (sem orbit/arc/360/rotate/turn/angles) — produto travado, nunca gira.
-  const shot1Lead = "SHOT A — Locked static product, slow straight dolly push-in camera movement only: " + subject + " is 100% rigid and frozen in space, completely still with every handle, lever and part fixed in its original position, fully visible and centered with generous empty margin above and below, the camera glides straight forward in one continuous move and then eases gently back so the whole product and the complete set are revealed; the product is never cropped by the frame.";
+  const shot1Lead = "SHOT 1 — Dark cinematic studio: the background and set stay rock-steady and perfectly still with real depth of field, while the product " + subject + " floats in mid-air and turns smoothly about 30 degrees around its vertical axis to reveal its front and side, fluid and independent of the background, with a slow gentle zoom-in toward the finish; the product is 100% rigid and keeps its exact shape, wheel completely frozen, no spinning dial, no opening handle, no moving parts.";
   const shot2Lead = "SHOT B — Locked static product, gentle horizontal camera slide left to right: close on the details of " + subject + " (" + detailsSafe + "), the camera glides in one continuous straight sideways move, shifting only slightly toward one side while staying on the face of the product that is already visible, across the functional part, the wheel, the blade and the ergonomic curve, while the product stays completely still, sharp and exact, with no invented text or numbers on its surface.";
   // v143: Clipe A recebe a MESMA trava física do Clipe B + negativos explícitos contra giro e cabo/partes abrindo sozinhos
-  const CLIP_A_EXTRA_NEG = ", rotating object, spinning 360, spinning like a top, open handle, handle opening by itself, moving parts, opening and closing handle, orbiting camera, camera rotation";
+  const CLIP_A_EXTRA_NEG = ", fast spinning, spinning like a top, endless rotation, 360 degree rotation, product tumbling, product falling over, open handle, handle opening by itself, moving parts, opening and closing handle, shaking background, shaking scene, handheld camera shake, jittery camera";
   const styleVis = d && d.styleVisual ? stripRotationWords(cleanInlineText(d.styleVisual, 130)) : "";
   const styleTail = styleVis ? " Look and mood: " + styleVis + "." : "";
-  const DRIFT_TAIL = " The camera pushes in toward the finish and details while drifting gently sideways in a smooth parallax; the product stays 100% solid and locked, wheel completely frozen, no mechanical movement, no spinning dial, no opening handle, no moving parts.";
-  const RIGID_LOCK = "100% rigid static product, zero shape deformation, zero moving parts, zero external objects; only the camera moves with fluid cinematic motion. ";
+  const DRIFT_TAIL = " The background never shakes or drifts: only the product moves, smoothly and independently, as one rigid body.";
+  const RIGID_LOCK = "100% rigid product, zero shape deformation, zero mechanical movement, zero external objects; the set stays rock-steady. ";
   const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shot1Lead + DRIFT_TAIL + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
   const shot2 = { key: "shot2_detail_arc", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
   // v148: 3 clipes (KF1 aberto, KF2 médio alternativo, KF3 macro) — produto rígido/imóvel, só câmera suave
   const shotMidLead = "SHOT MID — Locked static product, medium shot, gentle horizontal camera slide left to right: " + subject + " is 100% rigid and frozen in space, completely still, every part fixed, the entire product fully visible, the camera glides in one smooth straight sideways move with a very slight push-in, natural studio bokeh behind, no part opens, moves or changes.";
-  const shotMacroLead = "SHOT MACRO — Locked static product, slow straight macro push-in camera movement only: close on the finish and functional details of " + subject + " (" + detailsSafe + "), the product is 100% rigid and frozen, completely still, cinematic rim light along its edges, shallow depth of field, nothing opens, rotates or moves.";
+  const shotMacroLead = "SHOT 3 — Macro close-up from a different upper diagonal viewpoint: the background stays firm and steady with creamy bokeh while the product " + subject + " (" + detailsSafe + ") tilts and turns slightly and smoothly, revealing the gloss of the acrylic and the finish, with a slow gentle zoom-in; rigid product with a smooth clean surface exactly as in the reference, zero engraved text, no stamped letters, no gibberish markings on the wheel, wheel completely frozen, no moving parts.";
   const shotMid = { key: "shot3_mid_slide", role: "mid_slide", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMidLead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
-  const shotUseLead = "SHOT USE — real use context, camera-only movement: " + subject + " is held steadily in a natural real-world use context, the hand (exactly five natural fingers) and the product stay almost motionless in a firm functional grip, product rigid and unchanged, ONLY the camera glides with one slow smooth diagonal straight move, shallow depth of field, dramatic dark cinematic lighting, no part opens, moves or changes.";
-  const USE_RIGID = "100% rigid product, zero shape deformation, zero moving parts, no other external objects; only the camera moves with fluid cinematic motion. ";
+  const shotUseLead = "SHOT 2 — Real use: the background environment stays firm and steady with real depth of field; a natural human hand with exactly five fingers holding " + subject + " by its base smoothly tilts and turns the wrist to show the product from a different side and profile angle, slow and fluid; the product stays 100% rigid in the grip, wheel completely frozen, no spinning dial, no opening handle, no moving parts, and the hand never covers key parts.";
+  const USE_RIGID = "100% rigid product, zero shape deformation, zero mechanical movement, no other external objects; the environment stays rock-steady. ";
   const stripHands = (n) => String(n || "").replace(/\b(?:fingers?|hands?|people)\b,?\s*/gi, "").replace(/,\s*,/g, ",");
   const USE_NEG_EXTRA = ", extra fingers, six fingers, deformed hand, extra hands, floating hand, product slipping from the hand, face, person";
-  const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(USE_RIGID + shotUseLead + DRIFT_TAIL + styleTail), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
+  const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(USE_RIGID + shotUseLead + DRIFT_TAIL + styleTail, true), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
   const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMacroLead + DRIFT_TAIL + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
-  [shot1, shotUse, shotMacro].forEach((sh) => { sh.klingNegative = (MECH_NEG + ", " + (sh.klingNegative || KLING25_NEGATIVE_PROMPT)).slice(0, 1600); sh.veoNegative = (MECH_NEG + ", " + (sh.veoNegative || DUAL_VEO_NEGATIVE_PROMPT)).slice(0, 1600); });
-  return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: (MECH_NEG + ", " + DUAL_VEO_NEGATIVE_PROMPT).slice(0, 1600), klingNegativePrompt: (MECH_NEG + ", " + KLING25_NEGATIVE_PROMPT).slice(0, 1600), shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
+  const relaxSpin = (n) => String(n || "").split(",").map((x) => x.trim()).filter((x) => x && !["spinning", "rotating object", "rotating product", "self-rotation", "turntable", "product spinning on its axis", "flipped", "mirrored"].includes(x.toLowerCase())).join(", ");
+  [shot1, shotUse, shotMacro].forEach((sh) => { sh.klingNegative = (MECH_NEG + ", engraved text, stamped letters, gibberish markings on the wheel, " + relaxSpin(sh.klingNegative || KLING25_NEGATIVE_PROMPT)).slice(0, 1600); sh.veoNegative = (MECH_NEG + ", engraved text, stamped letters, gibberish markings on the wheel, " + relaxSpin(sh.veoNegative || DUAL_VEO_NEGATIVE_PROMPT)).slice(0, 1600); });
+  return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: (MECH_NEG + ", " + relaxSpin(DUAL_VEO_NEGATIVE_PROMPT)).slice(0, 1600), klingNegativePrompt: (MECH_NEG + ", " + relaxSpin(KLING25_NEGATIVE_PROMPT)).slice(0, 1600), shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
 }
 
 // Compat: prompt de 1 tomada (Diretor/fallback) = shot do índice informado (par = Shot 1, ímpar = Shot 2).

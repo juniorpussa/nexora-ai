@@ -5939,13 +5939,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const sfxScale = (voiceMixedOk ? (fxOn ? 1.24 : 0.96) : (fxOn ? 1.34 : 1.08)) * nicheSfxMult * (Array.isArray(segments) && segments.length > 1 ? 1.75 : 1); // v145 (reforço p/ a trilha mais alta; v143: whoosh/impacto bem audíveis em cada corte seco (2,5s / 5,0s / 7,5s)
         const hasRealCuts = Array.isArray(segments) && segments.length > 1;
         // v148: dual de 5 cortes — whoosh limpo (sem snap/clique, ganho contido sem clipar) nos cortes 2,0/4,0/6,0/8,0s
-        const isDualSfx = Array.isArray(segments) && (segments.length === 5 || segments.length === 8) && segments.some((sg) => sg && sg.dualScene >= 0);
+        const isDualSfx = Array.isArray(segments) && (segments.length === 5 || segments.length === 7 || segments.length === 8) && segments.some((sg) => sg && sg.dualScene >= 0);
         if (isDualSfx) {
           const cleanScale = (voiceMixedOk ? 0.98 : 1.10) * (fxOn ? 1 : 0.85); // v151: SFX bem audíveis em cada corte
           for (let idx = 1; idx < segments.length; idx++) {
             const cutT = segments[idx].start;
             scheduleCutWhoosh(offCtx, comp, nBuf, cutT, 0.95 * cleanScale); // v154: whoosh SÓ no instante do corte
-            if (segments.length !== 8 || idx === 2 || idx === 4 || idx === 7) scheduleSoftSubHit(offCtx, comp, cutT, 0.95 * cleanScale); // v152: sub-drop nos cortes principais + whoosh limpo em todos
+            if (segments.length < 7 || idx === 2 || idx === 4 || idx === 6) scheduleSoftSubHit(offCtx, comp, cutT, 0.95 * cleanScale); // v152: sub-drop nos cortes principais + whoosh limpo em todos
           }
         } else {
         scheduleSoftSubHit(offCtx, comp, 0.0, 0.85 * sfxScale);
@@ -6266,7 +6266,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           nxWhipDirOut: mediaItems[idx].nxWhipDirOut || -1,
           nxSynth: Boolean(mediaItems[idx].nxSynth),
           nxSynthDir: mediaItems[idx].nxSynthDir || 1,
-          dualScene: typeof mediaItems[idx].dualScene === "number" ? mediaItems[idx].dualScene : ((mediaItems[idx].cutStyle === "continuous_10s" && (mediaItems.length === 4 || mediaItems.length === 5 || mediaItems.length === 8)) ? idx : -1),
+          dualScene: typeof mediaItems[idx].dualScene === "number" ? mediaItems[idx].dualScene : ((mediaItems[idx].cutStyle === "continuous_10s" && (mediaItems.length === 4 || mediaItems.length === 5 || mediaItems.length === 7 || mediaItems.length === 8)) ? idx : -1),
           kfBDistinct: Boolean(mediaItems[idx].kfBDistinct),
           kfDistinct: Boolean(mediaItems[idx].kfDistinct)
         };
@@ -6543,17 +6543,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           // v147: edição de alta retenção — alterna plano/escala a cada corte + ZOOM PUNCH (easeOutExpo) e MICRO-FLASH branco (12%) nos primeiros 0,30s de cada corte (0,0 / 2,5 / 5,0 / 7,5s), sincronizados com os whooshes.
           // C1 Clipe A 3/4 aberto zoom-in explosivo 1.00→1.32 | C2 Clipe B macro 1.65x (cabeça/roda) + pan diagonal | C3 Clipe B médio 1.42x na curva ergonômica com tilt vertical subindo pela peça | C4 Clipe A hero zoom-out 1.30→1.00 na CTA
           const e = smoothCurve;
-          // v154: TODOS os 8 cortes combinam zoom-in rápido (impacto → acabamento) + deriva em arco com leve inclinação (órbita simulada só na câmera, produto nunca é distorcido)
-          const sc8 = seg.dualScene;
-          const Z0 = [1.00, 1.35, 1.05, 1.30, 1.04, 1.40, 1.10, 1.00];
-          const Z1 = [1.32, 1.70, 1.30, 1.58, 1.30, 1.78, 1.34, 1.22];
-          const FX0 = [0.50, 0.50, 0.50, 0.50, 0.50, 0.55, 0.50, 0.50];
-          const FY0 = [0.50, 0.32, 0.50, 0.50, 0.50, 0.58, 0.50, 0.50];
-          const kz = Math.max(0, Math.min(7, sc8));
-          const arcDir = kz % 2 === 0 ? 1 : -1;
-          const zs0 = Z0[kz] + (Z1[kz] - Z0[kz]) * rushIn;
-          let zs = zs0, fx = FX0[kz] + arcDir * (0.09 - 0.18 * e) * (zs0 > 1.2 ? 1 : 0.6), fy = FY0[kz] + 0.04 * Math.sin(e * Math.PI) * arcDir, ang = arcDir * (-0.018 + 0.036 * e);
-          const punchT = Math.min(1, Math.max(0, cEl / 0.30));
+          // v155: SOMENTE zoom óptico suave e contínuo, ponto de foco FIXO (zero deriva lateral, zero inclinação, zero shake); o movimento vem do produto no clipe
+          const kz = Math.max(0, Math.min(6, seg.dualScene));
+          const Z0 = [1.00, 1.30, 1.05, 1.30, 1.05, 1.35, 1.00];
+          const Z1 = [1.28, 1.55, 1.28, 1.55, 1.28, 1.65, 1.14];
+          const FY0 = [0.50, 0.42, 0.50, 0.46, 0.50, 0.50, 0.50];
+          let zs = Z0[kz] + (Z1[kz] - Z0[kz]) * e, fx = 0.5, fy = FY0[kz], ang = 0;
+          const punchT = 1; // v155: sem punch (trepidação)
           const punchEase = punchT >= 1 ? 1 : 1 - Math.pow(2, -10 * punchT); // easeOutExpo
           zs *= 1 + 0.14 * (1 - punchEase);       // golpe de zoom que assenta em 0,30s
           drawFocusedCover(ctx, activeDrawable, activeCrop, zs, fx, fy, ang);
@@ -6804,7 +6800,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const useZoomHold = !isContinuousSegNow && !isPersonCut && fxOn && !isGentleNiche && segments.length > 1;
               const rawClipDur = Math.max(0.1, Number(mediaEl.duration) || 8);
               const clipT = isContinuousSegNow
-                ? Math.min(Math.max(0, rawClipDur - 0.04), Math.max(0, (seg.sliceStart + (seg.sliceEnd - seg.sliceStart) * (seg.dualScene >= 0 ? (1 - Math.pow(1 - p, 1.6)) : p)) * rawClipDur)) // v148: speed-ramp — entrada acelerada que assenta no fim do corte
+                ? Math.min(Math.max(0, rawClipDur - 0.04), Math.max(0, (seg.sliceStart + (seg.sliceEnd - seg.sliceStart) * p) * rawClipDur)) // v148: speed-ramp — entrada acelerada que assenta no fim do corte
                 : computeSpeedRampClipTime(p, mediaEl.duration || 4, editMode, seg.sliceStart, seg.sliceEnd, seg.dur, useZoomHold, isPersonCut, !isWatchPersonCut);
               let seekOk = await seekVideoExact(mediaEl, clipT);
               if (!seekOk && mediaEl.readyState < 2) {
@@ -7668,9 +7664,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (isDualVeo) {
         // v152: 8 cortes secos de 1,25s (10s): Aberto → Macro → Uso → Detalhe → Aberto → Macro → Uso → Hero CTA. Janelas disjuntas dentro de cada clipe (sem repetir trecho).
         // clipe 0 = Hook aberto | clipe 1 = Uso real | clipe 2 = Super macro
-        const cuts = [[0, 0], [2, 0], [1, 0], [2, 1], [0, 1], [2, 2], [1, 1], [0, 2]]; // [clipe, janela]
-        const dualDurs = [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25];
-        const winByClip = { 0: [[0.0, 0.31], [0.34, 0.65], [0.68, 0.99]], 1: [[0.0, 0.31], [0.50, 0.81]], 2: [[0.0, 0.31], [0.34, 0.65], [0.68, 0.99]] };
+        // v155: 6 cortes secos (8,0s) + UM Hero contínuo de 2,0s (8,0–10,0s) sem corte aos 9,0s. Clipe 0 = estúdio escuro | 1 = uso real | 2 = macro. Janelas disjuntas.
+        const cuts = [[0, 0], [2, 0], [1, 0], [2, 1], [1, 1], [2, 2], [0, 1]]; // [clipe, janela]
+        const dualDurs = [1.3, 1.3, 1.3, 1.3, 1.4, 1.4, 2.0];
+        const winByClip = { 0: [[0.0, 0.325], [0.5, 1.0]], 1: [[0.0, 0.325], [0.5, 0.85]], 2: [[0.0, 0.325], [0.325, 0.65], [0.65, 1.0]] };
         const win = null;
         return cuts.map(([ci, wi], k) => {
           const clip = baseGenerated[ci % baseGenerated.length];
@@ -7996,8 +7993,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 kitExclusive: false,
                 isHuman: false,
                 shortLabel: k === 0
-                  ? `Veo 3.1 • Cena 1: Hook aberto no cenário do nicho (Cortes 1, 5 e 8)`
-                  : (k === 1 ? `Veo 3.1 • Cena 2: Demonstração / uso real (Cortes 3 e 7)` : `Veo 3.1 • Cena 3: Super macro e acabamento (Cortes 2, 4 e 6)`)
+                  ? `Veo 3.1 • Cena 1: Estúdio escuro: produto flutuando e girando ~30° (Corte 1 e Hero final contínuo 8–10s)`
+                  : (k === 1 ? `Veo 3.1 • Cena 2: Uso real: mão inclinando o pulso (Cortes 3 e 5)` : `Veo 3.1 • Cena 3: Macro diagonal superior (Cortes 2, 4 e 6)`)
               };
             });
           })()
@@ -17514,7 +17511,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=154"></script>
+  <script src="./nexora-cinema-ui.js?v=155"></script>
 
 <script>
 (function(){
