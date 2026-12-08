@@ -4979,7 +4979,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       osc.type = "sine";
       osc.frequency.setValueAtTime(108, start);
       osc.frequency.exponentialRampToValueAtTime(32, start + 0.28);
-      g.gain.setValueAtTime(0.50 * gainScale, start);
+      g.gain.setValueAtTime(0.001, start);
+      g.gain.linearRampToValueAtTime(0.50 * gainScale, start + 0.012); // v148: ataque suave (sem clique)
       g.gain.exponentialRampToValueAtTime(0.001, start + 0.34);
       osc.connect(g); g.connect(dest);
       osc.start(start); osc.stop(start + 0.36);
@@ -5914,6 +5915,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const nicheSfxMult = Math.max(1.12, Math.min(1.28, rawNicheSfx < 1.12 ? 1.14 : rawNicheSfx));
         const sfxScale = (voiceMixedOk ? (fxOn ? 1.24 : 0.96) : (fxOn ? 1.34 : 1.08)) * nicheSfxMult * (Array.isArray(segments) && segments.length > 1 ? 1.75 : 1); // v145 (reforço p/ a trilha mais alta; v143: whoosh/impacto bem audíveis em cada corte seco (2,5s / 5,0s / 7,5s)
         const hasRealCuts = Array.isArray(segments) && segments.length > 1;
+        // v148: dual de 5 cortes — whoosh limpo (sem snap/clique, ganho contido sem clipar) nos cortes 2,0/4,0/6,0/8,0s
+        const isDualSfx = Array.isArray(segments) && segments.length === 5 && segments.some((sg) => sg && sg.dualScene >= 0);
+        if (isDualSfx) {
+          const cleanScale = (voiceMixedOk ? 0.80 : 0.95) * (fxOn ? 1 : 0.8);
+          for (let idx = 1; idx < segments.length; idx++) {
+            const cutT = segments[idx].start;
+            scheduleSubtleWhoosh(offCtx, comp, nBuf, cutT, idx % 3, 0.9 * cleanScale);
+            scheduleSoftSubHit(offCtx, comp, cutT, 0.45 * cleanScale);
+          }
+        } else {
         scheduleSoftSubHit(offCtx, comp, 0.0, 0.85 * sfxScale);
         const lastIdx = segments.length - 1;
         if (segments.length === 1 && totalSec >= 6) {
@@ -5953,6 +5964,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               scheduleSoftSubHit(offCtx, comp, cutT, (idx % 2 === 1 ? 0.92 : 0.72) * sfxScale);
             }
           }
+        }
         }
       }
 
@@ -6231,8 +6243,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           nxWhipDirOut: mediaItems[idx].nxWhipDirOut || -1,
           nxSynth: Boolean(mediaItems[idx].nxSynth),
           nxSynthDir: mediaItems[idx].nxSynthDir || 1,
-          dualScene: typeof mediaItems[idx].dualScene === "number" ? mediaItems[idx].dualScene : ((mediaItems[idx].cutStyle === "continuous_10s" && mediaItems.length === 4) ? idx : -1),
-          kfBDistinct: Boolean(mediaItems[idx].kfBDistinct)
+          dualScene: typeof mediaItems[idx].dualScene === "number" ? mediaItems[idx].dualScene : ((mediaItems[idx].cutStyle === "continuous_10s" && (mediaItems.length === 4 || mediaItems.length === 5)) ? idx : -1),
+          kfBDistinct: Boolean(mediaItems[idx].kfBDistinct),
+          kfDistinct: Boolean(mediaItems[idx].kfDistinct)
         };
         acc += dur;
         return seg;
@@ -6507,19 +6520,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           // v147: edição de alta retenção — alterna plano/escala a cada corte + ZOOM PUNCH (easeOutExpo) e MICRO-FLASH branco (12%) nos primeiros 0,30s de cada corte (0,0 / 2,5 / 5,0 / 7,5s), sincronizados com os whooshes.
           // C1 Clipe A 3/4 aberto zoom-in explosivo 1.00→1.32 | C2 Clipe B macro 1.65x (cabeça/roda) + pan diagonal | C3 Clipe B médio 1.42x na curva ergonômica com tilt vertical subindo pela peça | C4 Clipe A hero zoom-out 1.30→1.00 na CTA
           const e = smoothCurve;
-          const bd = Boolean(seg.kfBDistinct);
+          const kd = Boolean(seg.kfDistinct); // v148: keyframe distinto gerado → o corte já muda de ângulo, zoom mais suave; senão recorte focado no Hero
           let zs = 1, fx = 0.5, fy = 0.5, ang = 0;
-          if (seg.dualScene === 0) { zs = 1.00 + 0.32 * rushIn; }
-          else if (seg.dualScene === 1) {
-            zs = bd ? 1.45 : 1.65;
-            fx = 0.38 + 0.24 * e;                 // pan diagonal dinâmico
-            fy = (bd ? 0.30 : 0.20) + 0.08 * e;   // terço superior: cabeça/roda
-          } else if (seg.dualScene === 2) {
-            zs = 1.42;
-            fx = 0.5;
-            fy = 0.80 - 0.42 * fastIn;            // tilt vertical rápido, subindo pela peça (base → corpo)
-          } else {
-            zs = 1.30 - 0.30 * rushIn;            // zoom-out impactante
+          if (seg.dualScene === 0) { zs = 1.00 + 0.26 * rushIn; }                       // C1 KF1 aberto 3/4: zoom-in explosivo que assenta
+          else if (seg.dualScene === 1) {                                                // C2 KF2 médio alternativo
+            zs = kd ? 1.06 + 0.16 * fastIn : 1.45;
+            fx = kd ? 0.5 : 0.38 + 0.24 * e; fy = kd ? 0.5 : 0.30 + 0.08 * e;
+          } else if (seg.dualScene === 2) {                                              // C3 KF3 macro rim light
+            zs = kd ? 1.00 + 0.30 * smoothCurve : 1.65;
+            fx = kd ? 0.5 : 0.5; fy = kd ? 0.5 : 0.80 - 0.42 * fastIn;
+          } else if (seg.dualScene === 3) {                                              // C4 KF2 de volta, zoom-out
+            zs = kd ? 1.24 - 0.14 * rushIn : 1.38 - 0.10 * e;
+            fx = kd ? 0.5 : 0.62 - 0.24 * e; fy = kd ? 0.5 : 0.36;
+          } else {                                                                        // C5 KF1 hero final na CTA, zoom-out
+            zs = 1.24 - 0.24 * rushIn;
             fx = 0.5; fy = 0.5;
           }
           const punchT = Math.min(1, Math.max(0, cEl / 0.30));
@@ -6758,7 +6772,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const useZoomHold = !isContinuousSegNow && !isPersonCut && fxOn && !isGentleNiche && segments.length > 1;
               const rawClipDur = Math.max(0.1, Number(mediaEl.duration) || 8);
               const clipT = isContinuousSegNow
-                ? Math.min(Math.max(0, rawClipDur - 0.04), Math.max(0, (seg.sliceStart + (seg.sliceEnd - seg.sliceStart) * p) * rawClipDur))
+                ? Math.min(Math.max(0, rawClipDur - 0.04), Math.max(0, (seg.sliceStart + (seg.sliceEnd - seg.sliceStart) * (seg.dualScene >= 0 ? (1 - Math.pow(1 - p, 1.6)) : p)) * rawClipDur)) // v148: speed-ramp — entrada acelerada que assenta no fim do corte
                 : computeSpeedRampClipTime(p, mediaEl.duration || 4, editMode, seg.sliceStart, seg.sliceEnd, seg.dur, useZoomHold, isPersonCut, !isWatchPersonCut);
               let seekOk = await seekVideoExact(mediaEl, clipT);
               if (!seekOk && mediaEl.readyState < 2) {
@@ -7609,15 +7623,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // Shot1[0–2,5s] → Shot2[0–2,5s] → Shot1[2,5–5s] → Shot2[2,5–5s]; 1x real, sem speed ramp, sem trecho repetido (janelas em fração do clipe real).
       const isDualVeo = baseGenerated[0] && baseGenerated[0].act && baseGenerated[0].act.isVeoContinuous;
       if (isDualVeo) {
-        const cuts = [[0, 0], [1, 0], [1, 1], [0, 1]]; // [clipe, janela] v146: C1=A aberto | C2=B macro cabeça | C3=B plano médio corpo | C4=A hero aberto (cada cena com escala/foco próprios)
-        const dualDurs = [2.5, 2.5, 2.5, 2.5]; // 4 × 2.5s = 10s reais em 1x
-        const win = [[0.0, 0.5], [0.5, 1.0]]; // 1ª e 2ª metades de um clipe de 5s (2,5s cada, sem sobreposição)
+        // v148: 5 cortes secos de 2,0s: KF1 → KF2 → KF3 → KF2 → KF1 (clipe 0 = aberto, clipe 1 = médio alternativo, clipe 2 = macro)
+        const cuts = [[0, 0], [1, 0], [2, 2], [1, 1], [0, 1]]; // [clipe, janela]
+        const dualDurs = [2.0, 2.0, 2.0, 2.0, 2.0]; // 5 × 2,0s = 10s
+        const win = [[0.0, 0.5], [0.5, 1.0], [0.08, 0.58]]; // 1ª/2ª metades do clipe e janela central do macro (pula o arranque)
         return cuts.map(([ci, wi], k) => {
           const clip = baseGenerated[ci % baseGenerated.length];
           const seg = mk(clip, win[wi][0], win[wi][1], "continuous_10s", dualDurs[k]);
           seg.dur = dualDurs[k];
-          seg.dualScene = k; // 0..3 = Cena 1..4
+          seg.dualScene = k; // 0..4 = Corte 1..5
           seg.kfBDistinct = Boolean(window.__nxKfBUsed);
+          seg.kfDistinct = Boolean(window.__nxKfDistinct && window.__nxKfDistinct[Math.min(2, ci)]);
           return seg;
         });
       }
@@ -7918,9 +7934,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const actPlan = retryState ? retryState.actPlan : (isVeoContinuous
         ? (() => {
             // v134 motor limpo dual: SEMPRE 2 clipes de 4s em paralelo (Shot 1 dolly-in frontal | Shot 2 slider glide 3/4 de textura)
-            const n = 2;
+            const n = 3; // v148: 3 clipes em paralelo, um por keyframe (KF1 aberto 3/4 | KF2 médio alternativo | KF3 macro)
             const baseActs = buildCinematographyPlan(selectedVidModel, targetSec);
-            const roles = ["dolly_in_frontal", "slider_glide_34_texture"];
+            const roles = ["dolly_in_frontal", "slider_glide_34_texture", "macro_push_finish"];
             return Array.from({ length: n }, (_, k) => {
               const a = baseActs[k % Math.max(1, baseActs.length)] || { key: `veo31_cont_${k}`, editMove: "hardCut", trans: "hardCut" };
               return {
@@ -7930,12 +7946,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 sceneIndices: [k],
                 isVeoContinuous: true,
                 shotAngleRole: roles[k % roles.length],
-                kitKeys: ["frontal"], // v134: 1 única imagem Hero limpa nos 2 shots
+                kitKeys: ["frontal"], // v134: 1 única imagem Hero limpa; v148: 1 keyframe distinto por clipe
                 kitExclusive: false,
                 isHuman: false,
                 shortLabel: k === 0
-                  ? `Veo 3.1 Fast • Clipe A: Plano Aberto (Cena 1 zoom-in + Cena 4 hero final)`
-                  : `Veo 3.1 Fast • Clipe B: Detalhes (Cena 2 macro + Cena 3 plano médio)`
+                  ? `Veo 3.1 • Clipe 1: Plano Aberto 3/4 (Cortes 1 e 5)`
+                  : (k === 1 ? `Veo 3.1 • Clipe 2: Plano Médio alternativo (Cortes 2 e 4)` : `Veo 3.1 • Clipe 3: Macro de acabamento (Corte 3)`)
               };
             });
           })()
@@ -8212,7 +8228,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 directorIdentity: (dirFields && dirFields.identity) || "",
                 directorPosture: (dirFields && dirFields.support_posture) || "",
                 directorHand: (dirFields && dirFields.hand) || "",
-                directorScenePrompt: roleOverride === "kf_scene_float" ? ((window.nxLockedEnvFor ? window.nxLockedEnvFor() : "") || "") : ((dirScenePick && dirScenePick.visual_prompt) || ""),
+                directorScenePrompt: (roleOverride === "kf_scene_float" || roleOverride === "kf_scene_mid" || roleOverride === "kf_scene_detail") ? ((window.nxLockedEnvFor ? window.nxLockedEnvFor() : "") || "") : ((dirScenePick && dirScenePick.visual_prompt) || ""),
                 elongatedOrHandled: typeof (dirFields && dirFields.elongatedOrHandled) === "boolean" ? dirFields.elongatedOrHandled : undefined,
                 productName: (inlineProductName?.value || "").trim(),
                 visualDescription: (document.getElementById("productDetailHint")?.value || "").trim(),
@@ -8327,28 +8343,31 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (!kfUrl) {
             if (isVeoContinuous) {
               if (!veoHeroKfPromise) {
-                window.__nxKfBUrl = ""; window.__nxKfBUsed = false;
+                window.__nxKfBUrl = ""; window.__nxKfBUsed = false; window.__nxKfDistinct = [false, false, false];
                 veoHeroKfPromise = (async () => {
                   const base = await pickKitReferenceForAct(actPlan[0], 0);
                   // v144: Keyframe A e B nascem em paralelo real (FLUX 3 Edit) e cada clipe só espera o SEU keyframe — o clipe A parte assim que o A fica pronto
-                  let pA = Promise.resolve(base);
-                  let pB = Promise.resolve("");
+                  // v148: 3 keyframes fotográficos distintos em paralelo (Nano Banana Pro Edit → Kontext → FLUX 3): KF1 aberto 3/4 | KF2 médio alternativo | KF3 macro com rim light
+                  const KF_ROLES = ["kf_scene_float", "kf_scene_mid", "kf_scene_detail"];
+                  window.__nxKfDistinct = [false, false, false];
+                  window.__nxKfUrls = ["", "", ""];
+                  let pK = [Promise.resolve(base), Promise.resolve(""), Promise.resolve("")];
                   if (base) {
                     try {
-                      pipeStates[i].status = "FLUX 3 Edit: compondo Keyframes A e B no cenário 3D...";
+                      pipeStates[i].status = "Nano Banana Pro Edit: compondo 3 Keyframes distintos no cenário 3D...";
                       renderPipelineUI();
                       const heroOpaque = await window.NX_FLATTEN_OPAQUE(base);
-                      pA = nxVeoKeyframe(0, heroOpaque, veoDirectorFields, "kf_scene_float", false).then((u) => u || base).catch((e) => { if (runSignal.aborted) throw e; return base; });
-                      pB = nxVeoKeyframe(1, heroOpaque, veoDirectorFields, "kf_scene_detail", false).then((u) => { window.__nxKfBUrl = u || ""; if (!u) console.warn("[v144] Keyframe B NAO gerado — Cenas 2/3 usam zoom ótico no Keyframe A."); return u || ""; }).catch((e) => { if (runSignal.aborted) throw e; return ""; });
+                      pK = KF_ROLES.map((role, k) => nxVeoKeyframe(k, heroOpaque, veoDirectorFields, role, false)
+                        .then((u) => { window.__nxKfUrls[k] = u || ""; window.__nxKfDistinct[k] = Boolean(u); if (!u) console.warn("[v148] Keyframe " + (k + 1) + " NAO gerado — usando fallback do Hero com zoom focado."); return k === 0 ? (u || base) : (u || ""); })
+                        .catch((e) => { if (runSignal.aborted) throw e; return k === 0 ? base : ""; }));
                     } catch (e) { if (runSignal.aborted) throw e; }
                   }
-                  return { base, pA, pB };
+                  return { base, pK, pA: pK[0], pB: pK[2] };
                 })();
               }
               const sharedHero = await veoHeroKfPromise;
               rawCleanPngUrl = sharedHero.base;
-              if (i % 2 === 1) { const kb = await sharedHero.pB; kfUrl = kb || (await sharedHero.pA); }
-              else kfUrl = await sharedHero.pA;
+              { const kk = await sharedHero.pK[Math.min(2, i)]; kfUrl = kk || (await sharedHero.pK[0]); }
             } else {
               kfUrl = await pickKitReferenceForAct(act, i);
               rawCleanPngUrl = kfUrl;
@@ -8420,7 +8439,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               let verdict = true; // auditoria indisponivel nao bloqueia
               try {
                 const img = await prepareVisionImageForDescribe(u);
-                const ar = await callApi({ task: "audit_scene_frame", image: img, referenceImage: refVision || undefined, shotAngleRole: isVeoContinuous ? (i % 2 === 1 ? "kf_scene_detail" : "kf_scene_float") : (act.shotAngleRole || "") }, 25000, runSignal);
+                const ar = await callApi({ task: "audit_scene_frame", image: img, referenceImage: refVision || undefined, shotAngleRole: isVeoContinuous ? (["kf_scene_float", "kf_scene_mid", "kf_scene_detail"][Math.min(2, i)]) : (act.shotAngleRole || "") }, 25000, runSignal);
                 if (ar && ar.ok && ar.clean === false) verdict = false;
               } catch (e) { if (runSignal.aborted) throw e; }
               window.__nxAuditCache.set(u, verdict);
@@ -8430,11 +8449,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (!okFrame && isVeo && rawCleanPngUrl) {
               pipeStates[i].status = "regerando keyframe limpo sem suporte inventado...";
               renderPipelineUI();
-              const retryKf = await nxVeoKeyframe(isVeoContinuous ? (i % 2) : i, isVeoContinuous ? await window.NX_FLATTEN_OPAQUE(rawCleanPngUrl) : rawCleanPngUrl, veoDirectorFields, isVeoContinuous ? (i % 2 === 1 ? "kf_scene_detail" : "kf_scene_float") : (act.shotAngleRole || ""));
-              if (retryKf && retryKf !== kfUrl && await auditUrl(retryKf)) {
-                kfUrl = retryKf;
-                keyframeUrls[i] = retryKf;
-                okFrame = true;
+              // v148: se o keyframe reprova na auditoria, REGERA o mesmo keyframe (até 2x) em vez de repetir o plano anterior
+              for (let kr = 0; kr < (isVeoContinuous ? 2 : 1) && !okFrame; kr++) {
+                const retryKf = await nxVeoKeyframe(isVeoContinuous ? Math.min(2, i) : i, isVeoContinuous ? await window.NX_FLATTEN_OPAQUE(rawCleanPngUrl) : rawCleanPngUrl, veoDirectorFields, isVeoContinuous ? (["kf_scene_float", "kf_scene_mid", "kf_scene_detail"][Math.min(2, i)]) : (act.shotAngleRole || ""));
+                if (retryKf && retryKf !== kfUrl && await auditUrl(retryKf)) {
+                  kfUrl = retryKf;
+                  keyframeUrls[i] = retryKf;
+                  okFrame = true;
+                  if (isVeoContinuous && window.__nxKfDistinct) { window.__nxKfDistinct[Math.min(2, i)] = true; window.__nxKfUrls[Math.min(2, i)] = retryKf; }
+                }
               }
             }
             if (!okFrame) {
@@ -8454,10 +8477,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           } catch (e) { if (runSignal.aborted) return; }
 
           if (isVeo && !veoDirectorFields) { try { await ensureVeoDirector(cleanHeroForDirector || kfUrl); } catch (e) { if (runSignal.aborted) return; } }
-          if (isVeoContinuous && i % 2 === 1) {
-            window.__nxKfBUsed = Boolean(window.__nxKfBUrl && kfUrl === window.__nxKfBUrl);
-            console.info("[v141] Clipe B usa Keyframe B distinto:", window.__nxKfBUsed);
-            if (!window.__nxKfBUsed) { pipeStates[i].status = "Keyframe B indisponível — usando zoom ótico focado no detalhe"; renderPipelineUI(); }
+          if (isVeoContinuous && i > 0) {
+            const kdi = Math.min(2, i);
+            const baseKf = (window.__nxKfUrls && window.__nxKfUrls[0]) || "";
+            window.__nxKfDistinct[kdi] = Boolean(kfUrl && kfUrl !== baseKf && kfUrl !== rawCleanPngUrl);
+            window.__nxKfBUsed = Boolean(window.__nxKfDistinct[1] || window.__nxKfDistinct[2]);
+            console.info("[v148] Clipe " + (i + 1) + " usa Keyframe distinto:", window.__nxKfDistinct[kdi]);
+            if (!window.__nxKfDistinct[kdi]) { pipeStates[i].status = "Keyframe " + (i + 1) + " indisponível — usando zoom ótico focado (Hero)"; renderPipelineUI(); }
           }
 
           try {
@@ -17432,7 +17458,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=147"></script>
+  <script src="./nexora-cinema-ui.js?v=148"></script>
 
 <script>
 (function(){

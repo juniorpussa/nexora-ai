@@ -13,7 +13,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v147_isolated_product_punch_zoom_bright_tracks"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v148_three_keyframes_five_cuts_pop_tracks"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -1743,6 +1743,59 @@ window.NX_CACHE_VERSION = "v147_isolated_product_punch_zoom_bright_tracks"; // c
     if (/\b(ferramenta|furadeira|parafusadeira|chaves?|alicate|serra|martelo)/.test(txt)) return "tech";
     return NICHE_TO_TRACK_CATEGORY[state.ultimaCategoria] || "energetico";
   }
+  // v148: modo automático TRAVADO em faixas comprovadamente rápidas/alegres/comerciais (pop/eletrônico): BPM medido 115–165, brilho (centroide ≥ 1150 Hz), batida marcada, sem orquestral/grave pesado/cinematográfico lento
+  const PROVEN_BAD_RX = /(orchestr|epic|dramatic|cinematic|slow|dark|bass|trap|heavy|drone|ambient|piano|strings|sad|funeral|suspense|tension|lofi|chill|calm|soft)/i;
+  function provenFastPool() {
+    const base = catalogTracks().filter((t) => t.energetic === true && !t.excluded && t.auto !== false && !PROVEN_BAD_RX.test(String((t.mood || "") + " " + (t.tags || []).join(" ") + " " + (t.title || ""))));
+    const strict = base.filter((t) => Number(t.bpm) >= 115 && Number(t.bpm) <= 165 && Number(t.centroid) >= 1150 && Number(t.punch) >= 1.1).map((t) => t.file);
+    return strict.length >= 8 ? strict : base.map((t) => t.file);
+  }
+  function isCalmProductNow() {
+    return /\b(bebe|baby|recem|sono|dormir|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(((document.getElementById("inlineProductName")?.value || "") + " " + (document.getElementById("productDetailHint")?.value || "")).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase());
+  }
+  function pickPreselectedTrack(forceNew) {
+    const pool = provenFastPool();
+    if (!pool.length) return "";
+    const cur = window.__nxPreselectedTrack || "";
+    if (cur && !forceNew && pool.includes(cur)) return cur;
+    const used = getUsedList(STORAGE_USED_TRACKS);
+    const fresh = pool.filter((p) => p !== cur && !used.includes(p));
+    const cand = fresh.length ? fresh : pool.filter((p) => p !== cur);
+    const pickFrom = cand.length ? cand : pool;
+    window.__nxPreselectedTrack = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+    return window.__nxPreselectedTrack;
+  }
+  function updateTrackPreview(forceNew) {
+    const sel = document.getElementById("nxSelectFonteTrilha");
+    if (!sel) return;
+    let box = document.getElementById("nxTrackPreview");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "nxTrackPreview";
+      box.className = "nx-audio-bar";
+      box.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;";
+      box.innerHTML = '<span id="nxTrackPreviewName" style="font-size:11.5px;color:#cbd5e1;flex:1 1 100%;"></span><audio id="nxTrackPreviewAudio" controls preload="none" style="flex:1;min-width:160px;height:34px;"></audio><button type="button" class="nx-btn-sm" id="nxBtnTrocarTrilha">🔄 Trocar trilha</button>';
+      const bar = sel.closest(".nx-audio-bar") || sel.parentElement;
+      bar.parentElement.insertBefore(box, bar.nextSibling);
+      box.querySelector("#nxBtnTrocarTrilha").addEventListener("click", () => { pickPreselectedTrack(true); updateTrackPreview(false); });
+      sel.addEventListener("change", () => updateTrackPreview(false));
+    }
+    const nameEl = box.querySelector("#nxTrackPreviewName");
+    const audio = box.querySelector("#nxTrackPreviewAudio");
+    const btn = box.querySelector("#nxBtnTrocarTrilha");
+    const v = sel.value;
+    let file = "";
+    if (v === "mute") { box.style.display = "none"; try { audio.pause(); } catch {} return; }
+    box.style.display = "flex";
+    if (String(v).startsWith("tracks/")) { file = v; btn.style.display = "none"; }
+    else if (isCalmProductNow()) { box.style.display = "none"; window.__nxPreselectedTrack = ""; return; }
+    else { file = pickPreselectedTrack(Boolean(forceNew)); btn.style.display = ""; }
+    if (!file) { box.style.display = "none"; return; }
+    const meta = catalogTracks().find((t) => t.file === file) || {};
+    nameEl.textContent = "🎵 Trilha desta geração: " + file.replace(/^tracks\//, "").replace(/\.mp3$/, "") + (meta.bpm ? " • " + Math.round(meta.bpm) + " BPM" : "") + " — ouça antes de gerar; use \"Trocar\" ou escolha outra no seletor";
+    if (audio.getAttribute("data-file") !== file) { try { audio.pause(); } catch {} audio.src = "./" + file; audio.setAttribute("data-file", file); }
+  }
+  window.NX_REPICK_TRACK = function () { if (document.getElementById("nxSelectFonteTrilha")?.value === "instant") { window.__nxPreselectedTrack = ""; updateTrackPreview(true); } };
   function renderCatalogSelect() {
     const sel = document.getElementById("nxSelectFonteTrilha");
     if (!sel) return;
@@ -1771,6 +1824,7 @@ window.NX_CACHE_VERSION = "v147_isolated_product_punch_zoom_bright_tracks"; // c
     mute.textContent = "🔇 Sem Música (Somente Voz / Efeitos)";
     sel.appendChild(mute);
     sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "instant";
+    try { updateTrackPreview(false); } catch (e) { console.warn("[v148] preview de trilha:", e); }
   }
   function loadTrackCatalog() {
     if (catalogTracks().length) { renderCatalogSelect(); return; }
@@ -1788,7 +1842,9 @@ window.NX_CACHE_VERSION = "v147_isolated_product_punch_zoom_bright_tracks"; // c
     const manual = document.getElementById("nxSelectFonteTrilha")?.value;
     const all = catalogTracks().filter((t) => !t.excluded && t.auto !== false).map((t) => t.file);
     const out = [];
-    if (manual && /^tracks\//.test(manual)) out.push(manual);
+    const preSel = (!(manual && String(manual).startsWith("tracks/")) && manual !== "mute" && !isCalmProductNow()) ? (window.__nxPreselectedTrack || "") : "";
+    if (manual && String(manual).startsWith("tracks/")) out.push(manual);
+    else if (preSel) out.push(preSel);
     const cat = trackCategoryForNiche();
     // Trilha de comercial de TV: SOMENTE faixas alegres/dinâmicas; calmas apenas para bebê, sono ou meditação
     const calmNiche = /\b(bebe|baby|recem|sono|dormir|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(`${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
@@ -1805,7 +1861,7 @@ window.NX_CACHE_VERSION = "v147_isolated_product_punch_zoom_bright_tracks"; // c
     const happyPool = catalogTracks().filter((t) => /^(upbeat|happy|bright|energetic|pop)$/.test(t.mood || "") && trackOk(t)).map((t) => t.file);
     const veoPool = catalogTracks().filter((t) => t.category === "veo" && trackOk(t)).map((t) => t.file);
     // v145: o catálogo foi MEDIDO (ffmpeg: RMS ≥ 0,20 e andamento ≥ 105 BPM) e as faixas agitadas ficaram marcadas com energetic:true — o automático usa SÓ elas (sem piano/ambient/suave)
-    const measuredPool = calmNiche ? [] : catalogTracks().filter((t) => t.energetic === true && !t.excluded && t.auto !== false).map((t) => t.file);
+    const measuredPool = calmNiche ? [] : provenFastPool(); // v148: pool travado em faixas rápidas/alegres/pop
     const strongPool = catalogTracks().filter((t) => trackOk(t) && /^(upbeat|happy|bright|energetic|pop)$/.test(t.mood || "") && ENERGETIC_TAG_RX.test(`${(t.tags || []).join(" ")} ${t.title || ""}`)).map((t) => t.file);
     const pool = measuredPool.length >= 8 ? measuredPool : strongPool.length >= 4 ? strongPool : happyPool.length >= 4 ? happyPool : (inCat.length >= 4 ? inCat : (veoPool.length >= 4 ? veoPool : (allMood.length ? allMood : all)));
     const notLast = pool.filter((p) => p !== last);
@@ -1814,7 +1870,7 @@ window.NX_CACHE_VERSION = "v147_isolated_product_punch_zoom_bright_tracks"; // c
     // v143: sem fallbacks cegos (trap-pesado etc.) — só faixas já filtradas como energéticas
     out.push(...shuffle(veoPool.filter((p) => !out.includes(p))));
     const bannedFiles = new Set(catalogTracks().filter((t) => !trackOk(t)).map((t) => t.file));
-    return [...new Set(out.filter((f) => f && (f === manual || !bannedFiles.has(f))))];
+    return [...new Set(out.filter((f) => f && (f === manual || f === preSel || !bannedFiles.has(f))))];
   }
 
   // ===========================================================================
@@ -2342,10 +2398,11 @@ window.NX_CACHE_VERSION = "v147_isolated_product_punch_zoom_bright_tracks"; // c
               const trkObj = state.trilhas.find((t) => t.id === activeTrkId);
               const localCandidates = localTrackCandidates(activeTrkId, trkObj);
               const manualSel = document.getElementById("nxSelectFonteTrilha")?.value || "";
-              const hasManual = /^tracks\//.test(manualSel);
+              let hasManual = String(manualSel).startsWith("tracks/");
               const nicheKeyNow = String(nicheProf?.id || state.ultimaCategoria || "universal").toLowerCase();
               const prodTextNow = `${prod.nome || ""} ${prod.detalhes || ""}`.toLowerCase();
               const isCalmBaby = /\b(bebe|baby|recem|sono|dormir|meditac|relax|aromaterapia)\b/.test(prodTextNow);
+              if (!hasManual && !isCalmBaby && manualSel === "instant" && window.__nxPreselectedTrack) hasManual = true; // v148: trilha pré-selecionada (ouvida antes de gerar)
               const isHighEnergyNiche = /^(eletronicos|tech|suplementos|fitness|calcados|automotivo|brinquedos|ferramentas)/.test(nicheKeyNow) || /\b(carro|moto|treino|fitness|gamer|tech|fone|led|esport|ferramenta|furadeira|brinquedo)\b/i.test(prodTextNow);
               const isLuxuryNiche = /^(relogios|perfumes|oculos|moda_feminina|beleza)/.test(nicheKeyNow) || /\b(relogio|perfume|oculos|joia|bolsa|skincare|serum|luxo|vestido|manicure|unha)\b/i.test(prodTextNow);
               const targetBpm = isCalmBaby ? 92 : (isHighEnergyNiche ? 128 : (isLuxuryNiche ? 108 : 120));
@@ -2421,8 +2478,9 @@ window.NX_CACHE_VERSION = "v147_isolated_product_punch_zoom_bright_tracks"; // c
               if (chosen) {
                 const mp3OkUrl = URL.createObjectURL(chosen.blob);
                 pushUsedItem(STORAGE_USED_TRACKS, chosen.relPath);
-                console.info("[v147] Trilha escolhida:", chosen.relPath, chosen.metrics ? Math.round(chosen.metrics.bpm) + " BPM" : "BPM n/d");
+                console.info("[v148] Trilha escolhida:", chosen.relPath, chosen.metrics ? Math.round(chosen.metrics.bpm) + " BPM" : "BPM n/d");
                 try { const stEl = document.getElementById("nxMusicStatus"); if (stEl) stEl.textContent = "🎵 Trilha escolhida: " + chosen.relPath.replace(/^tracks\//, "") + (chosen.metrics ? " • " + Math.round(chosen.metrics.bpm) + " BPM" : ""); } catch (_) {}
+                if (typeof window.NX_REPICK_TRACK === "function" && manualSel === "instant") setTimeout(() => { try { window.NX_REPICK_TRACK(); } catch {} }, 1500);
                 window.__nxTrackAnalysis = {
                   file: chosen.relPath,
                   bpm: chosen.metrics ? chosen.metrics.bpm : targetBpm,

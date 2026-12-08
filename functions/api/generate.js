@@ -1703,7 +1703,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v147_isolated_product_punch_zoom_bright_tracks";
+const PIPELINE_VERSION = "v148_three_keyframes_five_cuts_pop_tracks";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1836,13 +1836,28 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       { appendShield: false } // o escudo padrão manda "apoiar na bancada" e conflita com a apresentação flutuante
     );
   }
+  // v148: Keyframe 2 = plano médio de perspectiva alternativa (frontal / levemente à esquerda), produto inteiro, mesmas peças
+  if (role === "kf_scene_mid") {
+    return sanitizeVideoPositivePrompt(
+      "Cinematic commercial photograph, vertical portrait: MEDIUM SHOT (Keyframe 2) of the exact product from the reference image (" + anchorText + ") seen from a different real perspective — a straight frontal view or slightly from the left side (at most 30 degrees away from the reference view) — hovering perfectly still and stable, " +
+      "the ENTIRE product fully visible with real breathing room on every side (at most 70% of the frame height, no cropped or touching edges), centered in the middle 20%-80% vertical safe zone, " +
+      "set in the SAME real 3D environment: " + dirScene + ", softly blurred with shallow depth of field and creamy bokeh, sophisticated studio lighting with soft reflections and a soft diffuse shadow. " +
+      "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve 100% of the parts — every wheel, dial, button, knob, handle, leg, blade, pin and transparent or translucent part exactly as in the reference image, same count, same proportions, same colors and materials — never remove, merge, duplicate, hide or simplify any component. " +
+      "PRODUCT LOCK: exactly ONE unit in ONE color; only the camera viewpoint is different, the product itself is rigid, never mutated, never mirrored, never extended; the hidden sides are shown only as plausible continuation of the visible geometry and no new part is invented. " +
+      "ISOLATION: standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero springs, zero hands, zero demonstration objects, completely untouched static rigid product. " +
+      "exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object. " +
+      "No text, logos, watermarks, hands or people.",
+      2800,
+      { appendShield: false }
+    );
+  }
   // v140: Keyframe B = enquadramento focado nos detalhes funcionais / acabamento, MESMO cenário 3D, mesma peça (sem inventar texto/números)
   if (role === "kf_scene_detail") {
     const detailText = cleanInlineText(opts.macroDetail || "", 120) || "the functional head, working end, joints and surface finish";
     return sanitizeVideoPositivePrompt(
       "Cinematic commercial close-up photograph, vertical portrait: a tighter, closer framing of the exact product from the reference image (" + anchorText + "), focused on its functional details and finish (" + detailText + "), " +
       "shot in the SAME real 3D environment: " + dirScene + ", softly blurred with shallow depth of field and creamy bokeh. " +
-      "The functional part is razor-sharp and centered in the middle 20%-80% vertical safe zone; the product stays perfectly still and stable, lit by sophisticated studio lighting with soft reflections. " +
+      "The functional part is razor-sharp and centered in the middle 20%-80% vertical safe zone; the product stays perfectly still and stable, lit by sophisticated studio lighting with soft reflections and a cinematic rim light that traces the edges and finish. " +
       "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials and the exact component count of the reference image, in EXACTLY the SAME orientation, silhouette and proportions as the reference; zero invented parts, stands or supports; any surface text, numbers or markings stay exactly as in the reference and none is invented. " +
       "CAMERA (Keyframe B): a closer lateral view of the SAME product pose — the camera is moved slightly to the side by at most 20-25 degrees, staying entirely within the face already visible in the reference, with a longer focal length that highlights the side relief of the wheel, the blade and the ergonomic curve; the product itself is never rotated, turned, mirrored or opposite-side redrawn and its hidden back side is never invented, nothing is added or fused — exactly the original number of handles and legs, the selector wheel with all of its original symmetric points, the pin and the transparent cap intact. " +
@@ -1963,13 +1978,18 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const CLIP_A_EXTRA_NEG = ", rotating object, spinning 360, spinning like a top, open handle, handle opening by itself, moving parts, opening and closing handle, orbiting camera, camera rotation";
   const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot1Lead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
   const shot2 = { key: "shot2_detail_arc", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
-  return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shot2] };
+  // v148: 3 clipes (KF1 aberto, KF2 médio alternativo, KF3 macro) — produto rígido/imóvel, só câmera suave
+  const shotMidLead = "SHOT MID — Locked static product, medium shot, gentle horizontal camera slide left to right: " + subject + " is 100% rigid and frozen in space, completely still, every part fixed, the entire product fully visible, the camera glides in one smooth straight sideways move with a very slight push-in, natural studio bokeh behind, no part opens, moves or changes.";
+  const shotMacroLead = "SHOT MACRO — Locked static product, slow straight macro push-in camera movement only: close on the finish and functional details of " + subject + " (" + detailsSafe + "), the product is 100% rigid and frozen, completely still, cinematic rim light along its edges, shallow depth of field, nothing opens, rotates or moves.";
+  const shotMid = { key: "shot3_mid_slide", role: "mid_slide", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shotMidLead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
+  const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shotMacroLead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
+  return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shotMid, shotMacro], legacyShots: [shot1, shot2] };
 }
 
 // Compat: prompt de 1 tomada (Diretor/fallback) = shot do índice informado (par = Shot 1, ímpar = Shot 2).
 function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) {
   const dual = buildCleanDualVeoClips(d, fixPillars);
-  return dual.shots[Math.max(0, shotIdx | 0) % 2].prompt;
+  return dual.shots[Math.max(0, shotIdx | 0) % 3].prompt;
 }
 
 const HASHTAG_SPAM_RX = /^(fyp|foryou|foryoupage|viral|viralvideo|parati|followforfollow|f4f|l4l|like4like|trending|explore|comprar|barato|gratis|promocao|promocaorelampago|ultimaunidade|urgente|oferta|fretegratis|desconto|imperdivel|liquidacao|melhorpreco)$/;
@@ -3746,6 +3766,7 @@ async function auditSceneFrame(body, falKey) {
   const isDemoAudit = auditRole === "ergonomic_demo";
   const prompt =
     (ref ? "Image 0 is the reference product. Image 1 is the frame to audit. " : "Audit this frame. ") +
+    (auditRole === "kf_scene_mid" ? "NOTE: Image 1 is an intentional alternative viewpoint (frontal or slightly from the left side) of the same product, so a different perspective is expected and NOT shape_altered; still flag any missing, invented, duplicated or merged part. " : "") +
     (isMacroAudit ? "NOTE: Image 1 is an intentional tight macro close-up shot, so cropping edges of the product is expected and NOT shape_altered. " : "") +
     (isDemoAudit ? "NOTE: Image 1 is an intentional real-use demo shot, so a clean natural human hand with 5 realistic fingers holding the product is expected and NOT has_bottle_or_prop. " : "") +
     "Answer ONLY with JSON: {\"has_cream_or_drop\": true/false (cream, lotion, white drop or liquid anywhere on a hand or surface), \"has_bottle_or_prop\": true/false (any bottle, tube, jar or extra object that is not the product), \"has_invented_stand\": true/false (any clear acrylic stand, plastic pedestal, display holder, easel, or riser supporting the product that is NOT part of Image 0), \"has_food_or_meat\": true/false, \"product_count\": integer (units of the main product, including copies lying down or reflected as separate objects), \"shape_altered\": true/false" +
@@ -4769,7 +4790,7 @@ export async function onRequestPost(context) {
           }
         );
       }
-      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, ["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100, { appendShield: !["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) }), ["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100);
+      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, ["kf_scene_float", "kf_scene_mid", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100, { appendShield: !["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) }), ["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100);
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
       const safeScenePrompt = finalScenePrompt;
       const safeSceneRefs = resolvedImageList.slice(0, 1);
@@ -4789,7 +4810,10 @@ export async function onRequestPost(context) {
 
       if (isEditChainModel && resolvedImageList.length > 0) {
         // v115: Camada 1 — Keyframes fotorrealistas 9:16 com FLUX 3 Image Edit (blackforestlabs/flux-3/edit-image) → FLUX Kontext → FLUX 2 Edit → Nano Banana Pro
-        const chainAll = isSceneKeyframe
+        const isDualKfRole = isSceneKeyframe && ["kf_scene_float", "kf_scene_mid", "kf_scene_detail"].includes(String(body.shotAngleRole || ""));
+        const chainAll = isDualKfRole
+          ? [ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_KONTEXT, SCENE_MODEL_FLUX3_EDIT, ANGLE_MODEL_FLUX2_EDIT]
+          : isSceneKeyframe
           ? (resolvedImageList.length > 1
             ? [SCENE_MODEL_FLUX3_EDIT, ANGLE_MODEL_KONTEXT_MULTI, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_NB_PRO_EDIT]
             : [SCENE_MODEL_FLUX3_EDIT, ANGLE_MODEL_KONTEXT, ANGLE_MODEL_FLUX2_EDIT, ANGLE_MODEL_NB_PRO_EDIT])
@@ -5022,7 +5046,7 @@ export async function onRequestPost(context) {
             details: veoFields.details || [body?.detalheMacro || body?.macroDetail || ""].filter(Boolean),
             audience: veoFields?.audience || perfilClip.publico,
           }, [...(Array.isArray(body?.veoFixPillars) ? body.veoFixPillars.slice(0, 5) : [])]);
-          const dualShot = dualClips.shots[cutIdxSafe % 2];
+          const dualShot = dualClips.shots[Math.min(2, Math.max(0, cutIdxSafe | 0))];
           return {
             prompt: `${dualShot.prompt}${[dropRotationSentences(promptFix), dropRotationSentences(auditCorrectiveEn)].filter(Boolean).length ? ` Mandatory audit correction: ${[dropRotationSentences(promptFix), dropRotationSentences(auditCorrectiveEn)].filter(Boolean).join(" ")}.` : ""}`,
             negativePrompt: dualShot.veoNegative || dualClips.negativePrompt,
