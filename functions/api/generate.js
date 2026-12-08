@@ -202,6 +202,8 @@ const VIDEO_ENGINE_CHAINS = {
   "kling-2.5-turbo": [CLIP_MODEL_KLING25_TURBO_PRO], // v136: SEM fallback para Veo — se falhar, devolve o erro real da fal.ai
   // v144: motor rápido do modo dual = Veo 3.1 Fast image-to-video (4s) e, SÓ se falhar, Kling 2.5 Turbo Pro (5s)
   "dual-veo-fast": [CLIP_MODEL_VEO31_FAST, CLIP_MODEL_KLING25_TURBO_PRO],
+  // v157: modo econômico = Kling 2.5 Turbo Pro (5s) primeiro e, SÓ se falhar, Veo 3.1 Fast. Mesmos prompts/travas (buildDualMeta) nos dois motores.
+  "dual-kling-eco": [CLIP_MODEL_KLING25_TURBO_PRO, CLIP_MODEL_VEO31_FAST],
 };
 
 // Créditos cobrados do usuário por clipe (mantido 3 — sistema de créditos intacto)
@@ -1180,6 +1182,7 @@ function getRuntimeConfig(env) {
 function normalizeVideoEngine(raw) {
   const s = String(raw || "").trim().toLowerCase();
   if (!s) return "";
+  if (/dual.?kling|kling.?eco/.test(s)) return "dual-kling-eco";
   if (/dual.?(veo)?.?fast/.test(s)) return "dual-veo-fast";
   if (/veo.*ultra/.test(s)) return "veo-3.1-ultra";
   if (/veo/.test(s)) return "veo-3.1";
@@ -1703,7 +1706,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v156_distinct_angles_clean_macro";
+const PIPELINE_VERSION = "v157_two_keyframes_two_clips_cost_engine";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
