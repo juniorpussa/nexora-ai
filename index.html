@@ -6989,8 +6989,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         cx.fillStyle = glow; cx.fillRect(0, 0, TW, TH);
 
         const aspectDiff = Math.abs((W / H) - (TW / TH));
-        if (!isolated && aspectDiff < 0.08 && W >= 540 && H >= 960) {
-          // Já é cena vertical 9:16 composta (sem alpha): mantém full-bleed (não há caixa do produto para reenquadrar)
+        if (!isolated && aspectDiff < 0.08) {
+          // Já é cena vertical 9:16 composta (keyframe FLUX 3 Edit com o Hero dentro do cenário): mantém full-bleed (o cenário já tem o produto centralizado com margem)
           cx.drawImage(img, 0, 0, TW, TH);
         } else {
           // 3) v137: SEM rotação — Hero PNG centralizado, ocupando no máximo 68% da largura e 68% da altura (margem de segurança real, nunca encosta nas bordas)
@@ -8078,7 +8078,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 directorIdentity: (dirFields && dirFields.identity) || "",
                 directorPosture: (dirFields && dirFields.support_posture) || "",
                 directorHand: (dirFields && dirFields.hand) || "",
-                directorScenePrompt: (dirScenePick && dirScenePick.visual_prompt) || "",
+                directorScenePrompt: roleOverride === "kf_scene_float" ? ((window.nxLockedEnvFor ? window.nxLockedEnvFor() : "") || "") : ((dirScenePick && dirScenePick.visual_prompt) || ""),
                 elongatedOrHandled: typeof (dirFields && dirFields.elongatedOrHandled) === "boolean" ? dirFields.elongatedOrHandled : undefined,
                 productName: (inlineProductName?.value || "").trim(),
                 visualDescription: (document.getElementById("productDetailHint")?.value || "").trim(),
@@ -8196,7 +8196,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 veoHeroKfPromise = (async () => {
                   const base = await pickKitReferenceForAct(actPlan[0], 0);
                   let out = base;
-                  if (base && nxDirector && nxDirector.scene) out = (await nxSceneKeyframe(0, actPlan[0], base)) || base;
+                  // v138: FLUX 3 Edit (via generate_angle sceneKeyframe) compõe o Hero PNG DENTRO do cenário 3D escolhido, centralizado com margem segura, sem rotacionar/deformar
+                  if (base) {
+                    try {
+                      pipeStates[i].status = "FLUX 3 Edit: compondo o Hero dentro do cenário 3D...";
+                      renderPipelineUI();
+                      const heroOpaque = await window.NX_FLATTEN_OPAQUE(base);
+                      const sceneKf = await nxVeoKeyframe(0, heroOpaque, veoDirectorFields, "kf_scene_float", false);
+                      if (sceneKf) out = sceneKf;
+                    } catch (e) { if (runSignal.aborted) throw e; }
+                  }
                   return { base, out };
                 })();
               }
@@ -8281,7 +8290,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (!okFrame && isVeo && rawCleanPngUrl) {
               pipeStates[i].status = "regerando keyframe limpo sem suporte inventado...";
               renderPipelineUI();
-              const retryKf = await nxVeoKeyframe(isVeoContinuous ? 0 : i, rawCleanPngUrl, veoDirectorFields, (isVeoContinuous ? actPlan[0].shotAngleRole : act.shotAngleRole) || "");
+              const retryKf = await nxVeoKeyframe(isVeoContinuous ? 0 : i, isVeoContinuous ? await window.NX_FLATTEN_OPAQUE(rawCleanPngUrl) : rawCleanPngUrl, veoDirectorFields, isVeoContinuous ? "kf_scene_float" : (act.shotAngleRole || ""));
               if (retryKf && retryKf !== kfUrl && await auditUrl(retryKf)) {
                 kfUrl = retryKf;
                 keyframeUrls[i] = retryKf;
@@ -17216,7 +17225,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=138"></script>
+  <script src="./nexora-cinema-ui.js?v=138b"></script>
 
 <script>
 (function(){

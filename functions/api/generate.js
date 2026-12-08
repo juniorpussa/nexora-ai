@@ -1771,6 +1771,19 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   const postureInstruction = isDemoRole
     ? `REAL PHYSICAL INTERACTION: a ${demoHand} holds this exact single product steadily above ${surfaceText} with natural gravity, realistic finger placement, and zero distortion.`
     : `FULL FRAMING: the ENTIRE product is completely visible and centered in the 9:16 frame with a real safety margin (at most 68% of the frame width and height, never cropped or touching the edges), soft studio lighting, with every part and detail of the original Hero PNG intact and unchanged.`;
+  // v138: keyframe do VÍDEO = Hero PNG composto DENTRO do cenário 3D escolhido (FLUX 3 Edit), produto estável em primeiro plano, margem segura, sem rotação/deformação.
+  if (role === "kf_scene_float") {
+    return sanitizeVideoPositivePrompt(
+      "Cinematic commercial photograph, vertical portrait: the exact product from the reference image (" + anchorText + ") hovers perfectly still and stable in the foreground, " +
+      "the ENTIRE product fully visible and centered with a real safety margin (it occupies at most 68% of the frame width and 68% of the frame height and never touches or crosses the edges), " +
+      "placed in front of this real 3D environment: " + dirScene + ". " +
+      "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
+      "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, in the SAME orientation as the reference — not rotated, not flipped, not mirrored, with its rigid shape unchanged; zero invented parts, stands or supports. " +
+      "No text, logos, watermarks, hands or people.",
+      2100,
+      { appendShield: false } // o escudo padrão manda "apoiar na bancada" e conflita com a apresentação flutuante
+    );
+  }
   return sanitizeVideoPositivePrompt(
     env +
     `Single full-frame vertical portrait commercial photograph. SINGLE-VARIATION LOCK: render STRICTLY ONE (1) single product unit in ONE (1) single primary color/variation ONLY — if the input shows multiple units, kits, sizes, or color variants side by side, isolate ONLY the single primary hero unit and completely remove all secondary units or color variations. PRODUCT FIDELITY: preserve 100% identical geometry, shape, colors, materials, buttons, and visible details of the exact same ${anchorText} from this reference PNG; zero invented parts, zero extra accessories, zero shape distortion. ` +
@@ -4666,7 +4679,7 @@ export async function onRequestPost(context) {
           }
         );
       }
-      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, 2100), 2100);
+      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, 2100, { appendShield: String(body.shotAngleRole || "") !== "kf_scene_float" }), 2100);
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
       const safeScenePrompt = finalScenePrompt;
       const safeSceneRefs = resolvedImageList.slice(0, 1);
