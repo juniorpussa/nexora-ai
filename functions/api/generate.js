@@ -14,7 +14,6 @@
   VEO31_NEGATIVE_PROMPT,
   sortearCombinacaoVeo31,
   detectarProtecaoFisicaProduto,
-  montarPromptContinuoVeo31,
 } from "./prompts-database.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
@@ -1638,7 +1637,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v121_veo31_1img_rigid_short_clean_bypass";
+const PIPELINE_VERSION = "v134_clean_dual_veo31_fast_4s";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1660,14 +1659,6 @@ const REFERENCE_CINEMA_STANDARD =
   "3-point clean commercial lighting (neutral overhead/frontal studio softbox key preserving true product colors, gentle directional side sculpting light modeling contours and authentic material reflections, and grounded contact shadow on a real tactile surface), " +
   "progressive commercial cadence (1.5-2.0s clean hard cuts across opening, 3/4 lateral read, and 100mm macro detail glide, resolving into a continuous 3-4s functional real-use or silky dolly-out/slow push-in hero closing that NEVER freezes), " +
   "zero invented micro-text or gibberish markings in macro, zero idle or purposeless hand gestures, 100% functional consistency between product and demonstration, and crisp hard cuts between angles with zero chiral morphing";
-const SUPER_PHASE_BY_ROLE = {
-  frontal_hero: "OPENING HOOK 0:00-0:02 (product centered 35-55% in safe zone, shallow depth, decisive push-in)",
-  lateral_detail: "3D READ 0:02-0:04.5 (hard cut to 3/4 opposite side profile, smooth slider glide)",
-  macro_closeup: "EXTREME MACRO DETAIL 0:04.5-0:06 (100mm 75-95% frame fill, horizontal/diagonal glide)",
-  ergonomic_demo: "PROOF OF USE 0:06-0:10 (continuous 3-4s real functional human demo, back to hero framing, never frozen)",
-  elevated_reveal: "3D READ 0:02-0:04.5 (elevated 45-degree architectural glide with crisp contact shadow)",
-  low_angle_orbit: "HERO CLOSING 0:06-0:10 (back to hero framing, continuous 3-4s slow push-in or silky dolly-out, never frozen)",
-};
 const SUPER_NICHE_DIRECTION = {
   premium: "dark veined marble, raw slate or brushed industrial metal surface, large diffused overhead softbox plus directional side sculpting light modeling authentic bevels and brushed grain, clean 4-act cadence ending in slow continuous push-in or silky dolly-out",
   cosmetic: "veined marble or clean reflective stone surface, gentle warm-neutral backlight revealing translucency and natural reflections, rule-of-thirds macro breathing space, smooth continuous pull-back hero closing",
@@ -1697,9 +1688,8 @@ function microSceneFor(nicheKey, shotIdx = 0, role = "", seedBump = 0, baseScene
     macro_closeup: `tight studio-lit macro set with creamy bokeh depth of field, ${pick} dissolving in the background`,
     ergonomic_demo: `real everyday-use setting: ${pick}`,
     elevated_reveal: `elevated overhead view over ${pick}`,
-    low_angle_orbit: `low-angle commercial reflection on a polished surface with ${pick} glowing softly behind`,
   };
-  const cycle = ["frontal_hero", "lateral_detail", "macro_closeup", "ergonomic_demo", "elevated_reveal", "low_angle_orbit"];
+  const cycle = ["frontal_hero", "lateral_detail", "macro_closeup", "ergonomic_demo", "elevated_reveal"];
   const r = String(role || "").trim().toLowerCase();
   const key = byRole[r] ? r : (r === "action_macro" ? "elevated_reveal" : cycle[idx % cycle.length]);
   const anchor = cleanInlineText(baseScene, 140);
@@ -1714,7 +1704,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   const isMacroRole = role === "macro_closeup" || (!role && idx % 6 === 2);
   const isDemoRole = role === "ergonomic_demo" || role === "kf2_real_use_demo" || (!role && idx % 6 === 3);
   const isElevatedRole = role === "elevated_reveal" || role === "action_macro" || (!role && idx % 6 === 4);
-  const isLowAngleRole = role === "low_angle_orbit" || role === "kf3_hero_closing" || (!role && idx % 6 === 5);
+  const isLowAngleRole = role === "kf3_hero_closing";
   const isKf1Opening = role === "kf1_opening_bench" || role === "frontal_hero";
   const isSinglePngFallback = Boolean(opts.samePngAsShot0);
   const demoHand = cleanInlineText(opts.directorHand || "", 90) || "clean natural adult hand with five realistic fingers";
@@ -1797,25 +1787,34 @@ const CINEMA_LIGHT_SWEEPS = [
   "warm diffused natural window daylight (~3200K-4500K) with creamy circular background bokeh and crisp authentic surface texture without artificial color cast",
   "flagship balanced neutral HDR studio illumination preserving true product colors and matte-metallic contrast cleanly with grounded contact shadow and zero haze",
 ];
-function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) {
+// ============================================================================
+// v134 — MOTOR LIMPO DUAL VEO 3.1 FAST: 2 clipes de 4s em paralelo (fal-ai/veo3.1/fast/image-to-video) + compositor de 10s com 3 cortes secos reais.
+// Shot 1 = dolly-in frontal na bancada | Shot 2 = slider glide 3/4 de textura. Produto RÍGIDO e deitado na horizontal em ambos; só a câmera se move.
+// Substitui toda a lógica antiga (mapa de direção por papel, órbita, prompts de 6 blocos por papel de ângulo).
+// ============================================================================
+const DUAL_CLIP_SECONDS = 4;
+const DUAL_VEO_RIGID_RULES =
+  "RIGID PRODUCT LOCK: exactly ONE single unit in ONE single color, identical silhouette, proportions, colors, finish and exact component count of the reference image on every frame (no extra, missing or duplicated handles, legs, wheels, buttons or parts); " +
+  "solid rigid object lying flat horizontally with full tabletop contact and a crisp grounded contact shadow, 100% motionless (never spins, floats, balances on a tip, bends, opens or morphs); only the camera moves. " +
+  "Anti-deformation: no melting, no warping, no mutated geometry, no mirrored or chiral flipping of the shape.";
+const DUAL_VEO_NO_TEXT_RULES =
+  "Anti-text: zero text, zero letters, zero numbers, zero glyphs, zero logos, zero engravings or invented micro-markings on the product or scene, zero subtitles, captions, watermarks or UI overlays, no people, no hands.";
+const DUAL_VEO_NEGATIVE_PROMPT =
+  "text, letters, numbers, glyphs, gibberish, logo, watermark, subtitles, captions, hands, fingers, people, morphing, deformation, warping, melting, extra parts, duplicated parts, missing parts, spinning, rotating product, orbit, floating, standing upright on tip, mirrored flip, cross-dissolve, fade, double exposure, ghosting, motion blur, black background, transparent background, camera shake, zoom blur";
+
+function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const fixText = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => VEO_PILLAR_FIXES[k]).join(" ");
-  const v = (d && d.variation) || {};
   const nicheKey = (d && d.nicheKey && CENARIOS_NICHO[d.nicheKey]) ? d.nicheKey : "universal";
   const nicheCfg = CENARIOS_NICHO[nicheKey] || CENARIOS_NICHO.universal;
+  const v = (d && d.variation) || {};
   const forbiddenEnv = (NICHE_FORBIDDEN_ENV && NICHE_FORBIDDEN_ENV[nicheKey]) || "";
-  const idxSafe = Math.max(0, shotIdx | 0);
-  const seedBump = (v.movimento ? String(v.movimento).length : 0) + (v.luz ? String(v.luz).length : 0) + (d && d.identity ? String(d.identity).length : 0);
-  const lightSweep = CINEMA_LIGHT_SWEEPS[(idxSafe * 2 + seedBump) % CINEMA_LIGHT_SWEEPS.length];
-
-  // 1) Extração dinâmica por produto e nicho (sem preset engessado e sem presumir público/gênero)
-  const perfilDinamico = extrairPerfilDinamicoProduto({
+  const perfil = extrairPerfilDinamicoProduto({
     nomeProduto: (d && d.productName) || (d && d.nicheText) || "",
     detalhesProduto: (d && d.visualDescription) || (d && d.identity) || "",
     detalheMacro: (d && d.macroDetail) || "",
     publicoInformado: (d && d.audience) || "",
     nichoForcado: nicheKey,
   });
-  const audience = cleanInlineText(d && d.audience, 100) || perfilDinamico.publico;
   const identityAnchor = buildProductIdentityAnchor({
     productName: (d && d.productName) || (d && d.nicheText) || "",
     visualDescription: (d && d.visualDescription) || "",
@@ -1823,106 +1822,51 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     specsSummary: (d && d.specsSummary) || "",
     directorIdentity: (d && d.identity) || "",
   });
-  const mold = (d && d.mold6000) || selecionarMoldeDuplaCamada({
-    nomeProduto: (d && d.productName) || (d && d.nicheText) || identityAnchor,
-    detalhesProduto: (d && d.visualDescription) || identityAnchor,
-    detalheMacro: (d && d.macroDetail) || "",
-    publicoInformado: (d && d.audience) || "",
-    categoriaForcada: nicheKey,
-    semente: `${nicheKey}|${seedBump}`,
-    tomada: idxSafe,
-  });
-
+  const subject = cleanInlineText(d && d.identity, 200) || cleanInlineText(d && d.productName, 80) || "this exact product";
   const realDetails = [
     cleanInlineText(d && d.macroDetail, 180),
     Array.isArray(d && d.details) ? d.details.filter(Boolean).slice(0, 4).join(", ") : "",
-    perfilDinamico.materiaisTexto,
-  ].filter(Boolean).join("; ");
-  // Universo-base do vídeo (âncora de nicho/paleta). O micro-ambiente de CADA corte varia dentro dele (ver sceneSet abaixo).
-  const sceneBase = [
-    cleanInlineText(d && d.lockedEnvironment, 200),
-    cleanInlineText(d && d.surface, 180),
-    cleanInlineText(d && d.cenario, 160),
-    cleanInlineText(mold && mold.cenario, 160),
-    v.cenario,
-  ].filter(Boolean)[0] || nicheCfg.cenarios[0];
-  const restingSupport = cleanInlineText(d && d.surface, 150) || cleanInlineText(mold && mold.superficie, 130) || cleanInlineText(v.apoio, 130) || nicheCfg.apoio[0] || "a clean flat studio tabletop";
-  const lighting = [cleanInlineText(d && d.iluminacao, 120), v.luz || lightSweep].filter(Boolean).join(", ");
-  const elongatedOrHandled = Boolean(perfilDinamico.alongadoOuComCabo || hasElongatedHandleOrGrip(`${d && d.nicheText ? d.nicheText : ""} ${identityAnchor}`));
-  const nicheHand = cleanInlineText(d && d.hand, 90) || perfilDinamico.mao;
-  const defaultRoleCycle = ["frontal_hero", "lateral_detail", "macro_closeup", "ergonomic_demo", "elevated_reveal", "low_angle_orbit"];
-  const shotAngleRole = String((d && d.shotAngleRole) || defaultRoleCycle[idxSafe % defaultRoleCycle.length]);
-  // MICRO-AMBIENTE POR CORTE (como nas referências): enquadramento E ambiente 3D mudam a cada tomada, sempre dentro do mesmo nicho/universo.
-  // A identidade do produto fica travada no bloco PRODUCT LOCK (Hero PNG); só o entorno varia.
-  const sceneSet = microSceneFor(nicheKey, idxSafe, shotAngleRole, seedBump, sceneBase);
-  const angleLock =shotAngleRole === "lateral_detail"
-    ? "anchored exclusively to this single lateral side-profile reference PNG"
-    : shotAngleRole === "macro_closeup"
-      ? "anchored exclusively to this single tight macro reference PNG"
-      : shotAngleRole === "ergonomic_demo"
-        ? "anchored exclusively to this single product reference PNG during natural ergonomic demonstration"
-        : shotAngleRole === "elevated_reveal" || shotAngleRole === "action_macro"
-          ? "anchored exclusively to this single elevated overhead reference PNG"
-          : shotAngleRole === "low_angle_orbit"
-            ? "anchored exclusively to this single low-angle hero reference PNG"
-            : "anchored exclusively to this single frontal hero reference PNG";
-  const restingPosture = shotAngleRole === "ergonomic_demo"
-    ? `held naturally and steadily by a ${nicheHand} gripping the handle or body the way it is really used (all five digits naturally shaped) over ${restingSupport}`
-    : (elongatedOrHandled
-      // GRAVIDADE NATURAL: ferramenta/alicate/cortador/item com cabo ou alça NUNCA em pé na ponta do cabo — sempre deitado (ignora postura vinda do LLM)
-      ? `lying flat horizontally on its side resting naturally with full contact on the tabletop surface (${restingSupport}) and crisp grounded contact shadow, zero vertical balancing, NEVER standing upright or balanced on the thin tip of its handle, NEVER floating`
-      : `lying flat horizontally on its side resting naturally with full contact on the tabletop surface (${restingSupport}) and crisp grounded contact shadow, zero vertical balancing`);
-  const precisionGuard = (d && d.precision) || perfilDinamico.precisao
-    ? " PRECISION LOCK: preserve exact real visible construction and alignment intact — never simulate cutting, slicing, bending, or mechanical deformation."
+    perfil.materiaisTexto,
+  ].filter(Boolean).join("; ") || "authentic material grain, seams, bevels and finish";
+  const surface = cleanInlineText(d && d.surface, 150) || cleanInlineText(v.apoio, 130) || nicheCfg.apoio[0] || "a clean flat studio tabletop";
+  const sceneBase = [cleanInlineText(d && d.lockedEnvironment, 200), cleanInlineText(d && d.cenario, 160), v.cenario].filter(Boolean)[0] || nicheCfg.cenarios[0];
+  const lighting = [cleanInlineText(d && d.iluminacao, 120), v.luz].filter(Boolean).join(", ") || "soft neutral frontal softbox key with gentle directional side sculpting light";
+  const precision = (d && d.precision) || perfil.precisao
+    ? " PRECISION LOCK: preserve the exact real construction and alignment intact — never simulate cutting, slicing, bending or mechanical deformation."
     : "";
-
-  // 2) Arco cinético contínuo em 2 fases (0.0-2.0s → 2.0-4.0s) por tomada de 4s: garante 2 enquadramentos reais distintos sem congelar nem deformar!
-  const stripSceneBoilerplate = (rawPrompt) =>
-    String(rawPrompt || "")
-      .replace(/(?:9:16\s+)?vertical\s+commercial\s+shot[^.]*/gi, "")
-      .replace(/\b(?:clean\s+straight\s+cut|studio\s+product\s+lighting|photorealistic|locked\s+product\s+geometry|no\s+text|no\s+subtitles|no\s+captions|no\s+watermark|no\s+gibberish|no\s+voiceover)\b\s*,?/gi, "")
-      .replace(/\s*,\s*,+/g, ", ")
-      .replace(/^[\s,;.:-]+|[\s,;.:-]+$/g, "")
-      .replace(/\s{2,}/g, " ")
-      .trim();
-  const dirScenes = Array.isArray(d && d.scenes) ? d.scenes.filter((s) => s && s.visual_prompt) : [];
-  const chosenDirScene = dirScenes.length ? dirScenes[idxSafe % dirScenes.length] : null;
-  const dirCore = chosenDirScene ? cutAtBoundary(stripSceneBoilerplate(chosenDirScene.visual_prompt), 260) : "";
-
-  const shortSubject = cleanInlineText(d && d.identity, 200) || cleanInlineText(d && d.productName, 80) || "this exact product";
-  const shotDirectionMap = {
-    frontal_hero: `OPENING HOOK DOLLY-IN → STEADY HERO (0.0-2.0s → 2.0-4.0s): opens symmetrically centered in the clean middle 20%-80% vertical safe zone (35%-55% hero occupancy) inside its real tactile 3D set with a smooth slow dolly-in toward the stationary product that stabilizes razor-sharp on ${shortSubject}, then settles into a steady angled commercial hero framing with a soft studio light sweep and natural light roll-off — the product stays 100% motionless on the tabletop, only the camera moves`,
-    lateral_detail: `3D READ SLIDER GLIDE (0.0-2.0s → 2.0-4.0s): clean hard cut to a crisp tabletop angled hero framing of the stationary ${shortSubject}, with a gentle horizontal slider glide across the surface revealing its side depth, thickness, bevels, and hardware (${realDetails || "contours, bevels, finish"}) with natural surface reflections and zero morphing — the product never turns, spins, or changes side, only the camera glides`,
-    macro_closeup: `100MM EXTREME MACRO PUSH-IN (0.0-2.0s → 2.0-4.0s): clean hard cut or same-angle scale match-cut into a razor-sharp 100mm macro filling 75%-95% of the vertical frame with creamy shallow bokeh, with a subtle macro push-in focusing on real material texture, seams, and craftsmanship (${realDetails || "authentic material grain and craftsmanship"}) of the stationary product, with zero invented micro-text or gibberish`,
-    ergonomic_demo: `CONTINUOUS FUNCTIONAL REAL-USE DEMO (0.0-2.0s → 2.0-4.0s): in a realistic natural-lit everyday environment with creamy bokeh, a ${nicheHand} (all five digits naturally proportioned) ${precisionGuard ? `grips ${shortSubject} firmly by its real ergonomic handle and steadily presents its real scale, balance, and construction in palm (${perfilDinamico.usoReal}) WITHOUT simulating any cutting or insertion` : `holds ${shortSubject} firmly by its real grip and actively demonstrates its exact real function (${perfilDinamico.usoReal})`}, strictly purposeful functional hand action matching the product (never an idle finger entering without purpose), NO bending, NO stretching, NO shape warping, closing in smooth continuous motion`,
-    elevated_reveal: `ELEVATED 45-DEGREE ARCHITECTURAL GLIDE (0.0-2.0s → 2.0-4.0s): crisp high-angle 45-degree overhead camera gliding smoothly down into an elevated angled reveal of the stationary ${shortSubject} resting solidly on the tactile niche surface with grounded contact shadow`,
-    low_angle_orbit: `HEROIC CONTINUOUS CLOSING DOLLY (0.0-2.0s → 2.0-4.0s): commanding tabletop-level low-angle camera performing a smooth slow dolly-in toward the stationary ${shortSubject}, then resolving into a steady angled commercial hero framing or silky slow dolly-out centered in the safe zone with a soft studio light sweep — continuous live camera motion to the very last frame, never frozen`,
+  const shared =
+    `PRODUCT (anchored exclusively to the single reference image): ${identityAnchor}. ` +
+    `SET: placed on ${surface}, in an immersive real 3D tactile environment (${sceneBase}) with natural reflections and creamy shallow depth of field, never a flat gray or black cutout backdrop; lit by ${lighting} (clean 3-point commercial light: neutral key, sculpting side light, grounded contact shadow). `;
+  const tail = ` ${DUAL_VEO_RIGID_RULES} ${DUAL_VEO_NO_TEXT_RULES}${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}${precision} Crisp sharp focus, vertical 9:16, opens at frame 0 fully opaque and sharp (no fade-in, no cross-dissolve), single continuous camera move for the whole 4 seconds, never frozen.${fixText ? ` ${fixText}` : ""}`;
+  const shot1 = {
+    key: "shot1_dolly_in_frontal",
+    role: "dolly_in_frontal",
+    imageRole: "frontal",
+    seconds: DUAL_CLIP_SECONDS,
+    prompt: sanitizeVideoPositivePrompt(
+      `${shared}SHOT 1 — FRONTAL DOLLY-IN (4s): eye-level frontal tabletop camera, symmetric composition with ${subject} centered in the middle 20%-80% vertical safe zone (35%-55% occupancy), performing one smooth steady dolly-in toward the stationary product on the bench, ending on a tighter razor-sharp frontal hero framing.${tail}`,
+      2200,
+      { appendShield: false }
+    ),
   };
-  const primaryMotionBeat = shotDirectionMap[shotAngleRole] || shotDirectionMap.frontal_hero;
-  const clipSecTarget = [4, 6, 8].includes(Number(d && d.clipSeconds)) ? Number(d.clipSeconds) : VEO_CLIP_SECONDS;
-  const motionBlock = clipSecTarget <= 4
-    ? `CAMERA & MOTION (${shotAngleRole.toUpperCase()}, ${SUPER_PHASE_BY_ROLE[shotAngleRole] || SUPER_PHASE_BY_ROLE.frontal_hero}): ${primaryMotionBeat}.${dirCore ? ` Scene focus: ${dirCore}.` : ""}${precisionGuard}`
-    : `CAMERA & TIMELINE (${shotAngleRole.toUpperCase()}, ${SUPER_PHASE_BY_ROLE[shotAngleRole] || SUPER_PHASE_BY_ROLE.frontal_hero}): Beat 1 (0.0-${(clipSecTarget / 2).toFixed(1)}s) ${primaryMotionBeat}; Beat 2 (${(clipSecTarget / 2).toFixed(1)}-${clipSecTarget.toFixed(1)}s) ${dirCore || `crisp punch zoom transitioning smoothly into a contrasting close-up angle highlighting ${realDetails || "authentic build quality"}`}.${precisionGuard}`;
+  const shot2 = {
+    key: "shot2_slider_glide_34_texture",
+    role: "slider_glide_34_texture",
+    imageRole: "angle2",
+    seconds: DUAL_CLIP_SECONDS,
+    prompt: sanitizeVideoPositivePrompt(
+      `${shared}SHOT 2 — 3/4 TEXTURE SLIDER GLIDE (4s): low tabletop three-quarter angle with a gentle horizontal slider glide across the stationary ${subject}, close 100mm macro feel with creamy bokeh revealing real material texture, bevels and finish (${realDetails}); the product never turns, only the camera glides sideways.${tail}`,
+      2200,
+      { appendShield: false }
+    ),
+  };
+  return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, shots: [shot1, shot2] };
+}
 
-  const postureWords = new Set(normalizarTexto(restingPosture).split(/\s+/).filter((w) => w.length >= 4));
-  const sceneOverlap = normalizarTexto(sceneSet).split(/\s+/).filter((w) => w.length >= 4 && postureWords.has(w)).length;
-  // O universo 3D do nicho entra SEMPRE (antes era descartado quando dividia 2 palavras com a postura → fundo morto); só não duplica se já estiver literal na postura.
-  const setNeedsScene = !normalizarTexto(restingPosture).includes(normalizarTexto(sceneSet).slice(0, 40));
-  const rawSixBlocks = [
-    // Block 1: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
-    `PRODUCT LOCK (${angleLock}): strictly ONE single isolated unit in ONE single color (never multiple units or mixed variants) — exact ${identityAnchor} preserving 100% identical silhouette, proportions, colors, finish, buttons, gears, caps, joints and every visible structural detail from this PNG on every frame; keep the exact component count of the reference (e.g. exactly 2 handles only), strictly faithful to its silhouette, zero invented micro-text or mutated markings in macro.`,
-    // Block 2: Direção cinematográfica validada na decupagem empírica (DECUPAGEM_VIDEOS_REFERENCIA.md)
-    `High-retention vertical commercial shot for ${audience} centered cleanly within the middle 20%-80% vertical safe zone: same intact piece across clean straight cuts (1.5-2.0s rhythm building into a continuous 3-4s closing motion — never freezing on the last frame), decisive push-in, smooth lateral slider glide showing 3D depth, razor-sharp 100mm macro clarity, clean frame with no particles, flares or graphics.`,
-    // Block 3: Física real, superfície tátil do nicho e iluminação comercial de 3 pontos limpos
-    `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, in an immersive real 3D tactile environment with natural reflections and creamy shallow depth of field (never a flat gray or black cutout backdrop), lit by ${lighting} (soft neutral key, gentle directional side sculpting light, grounded contact shadow), realistic weight and natural gravity. LOCKS: 100% faithful to input product geometry, exact component count, no extra handles, no third leg, no duplicated parts, no mutated structure, rigid solid object, no morphing, no chiral mirror morphing between angles, stationary product that NEVER spins or rotates like a top (only the camera or a purposeful functional hand moves), no idle purposeless hand gestures, no invented stands; product resting solidly on flat tabletop or held firmly in human hand, natural gravity, no vertical balancing on thin tip, no floating, consistent environment across all cuts; flat solid unbroken surface, NEVER holes, slots, cavities or sockets in the surface; crisp sharp focus, NO heavy motion blur, NO smeared transitions, no halo or outline around the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
-    // Block 4: Movimento principal dedicado desta tomada + decupagem empírica de nicho
-    motionBlock,
-    `Cinematic commercial standard & niche direction (quality pattern reference only; adapt scene, action and details dynamically to this exact product, never copy a fixed product): ${superNicheDirection(nicheKey)}. ${REFERENCE_CINEMA_STANDARD}.`,
-    // Block 5: Correções de auditoria (se houver)
-    fixText,
-  ].filter(Boolean).join(" ").replace(/\s{2,}/g, " ");
-
-  return sanitizeVideoPositivePrompt(rawSixBlocks, 3400);
+// Compat: prompt de 1 tomada (Diretor/fallback) = shot do índice informado (par = Shot 1, ímpar = Shot 2).
+function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) {
+  const dual = buildCleanDualVeoClips(d, fixPillars);
+  return dual.shots[Math.max(0, shotIdx | 0) % 2].prompt;
 }
 
 const HASHTAG_SPAM_RX = /^(fyp|foryou|foryoupage|viral|viralvideo|parati|followforfollow|f4f|l4l|like4like|trending|explore|comprar|barato|gratis|promocao|promocaorelampago|ultimaunidade|urgente|oferta|fretegratis|desconto|imperdivel|liquidacao|melhorpreco)$/;
@@ -4887,7 +4831,7 @@ export async function onRequestPost(context) {
         [body?.nomeProduto || body?.productName, body?.detalhesProduto || body?.visualDescription, body?.specsSummary].filter(Boolean).join(", "),
         "en"
       ).text;
-      const shotAngleRole = String(body?.shotAngleRole || (cutIdxSafe % 2 === 1 ? "lateral_detail" : "frontal_hero"));
+      const shotAngleRole = cutIdxSafe % 2 === 1 ? "slider_glide_34_texture" : "dolly_in_frontal";
       const identityAnchorClip = buildProductIdentityAnchor({
         productName: body?.nomeProduto || body?.productName || "",
         visualDescription: body?.detalhesProduto || body?.visualDescription || "",
@@ -4937,17 +4881,18 @@ export async function onRequestPost(context) {
       const refVideoUrls = refMotionGuide.videoUrl ? [refMotionGuide.videoUrl] : [];
       const auditCorrectiveEn = cleanInlineText(sanitizeTrademarks(String(body?.correctivePrompt || ""), "en").text, 420);
       const compactRaw = composeCompactVideoPrompt(veoPromptRaw);
-      // 2ª imagem no Veo 3.1 entra APENAS se fornecida manualmente pelo usuário (com fallback automático para 1 imagem base real)
-      const hasManualSecondImage = body?.manualSecondImage === true && refImages.length >= 2;
-      const effectiveChain = (hasManualSecondImage && (videoEngine === "veo-3.1" || videoEngine === "veo-3.1-ultra") && !chain.includes(CLIP_MODEL_VEO31_REF))
-        ? [CLIP_MODEL_VEO31_REF, ...chain]
-        : chain;
+      const effectiveChain = chain;
       let veoContinuousMeta = null;
       let veoRefUsedFallback = false;
       for (const model of effectiveChain.slice(chainSkip)) {
         let payload;
         if (isVeoModel(model)) {
-          veoClipSeconds = resolveVeoClipSeconds(body);
+          // v134: motor limpo dual — cada chamada = 1 clipe de 4s (Shot 1 dolly-in frontal | Shot 2 slider glide 3/4 de textura), 1 imagem base, sem 2ª referência
+          veoClipSeconds = DUAL_CLIP_SECONDS;
+          if (isVeoRefModel(model)) {
+            attempts.push({ model, ok: false, status: 0, error: "Motor dual v134 usa apenas image-to-video — pulando reference-to-video" });
+            continue;
+          }
           if (!veoContinuousMeta) {
             const perfilClip = extrairPerfilDinamicoProduto({
               nomeProduto: body?.nomeProduto || body?.productName || "",
@@ -4956,50 +4901,35 @@ export async function onRequestPost(context) {
               publicoInformado: veoFields?.audience || "",
               nichoForcado: nicheKey,
             });
-            veoContinuousMeta = montarPromptContinuoVeo31({
-              nomeProduto: sanitizeTrademarks(String(body?.nomeProduto || body?.productName || ""), "en").text,
-              identidade: identityAnchorClip,
-              detalhesMacro: sanitizeTrademarks(String(body?.detalheMacro || body?.macroDetail || ""), "en").text
-                || (Array.isArray(veoFields?.details) ? veoFields.details.filter(Boolean).slice(0, 4).join(", ") : ""),
-              publico: veoFields?.audience || perfilClip.publico,
-              nicho: nicheKey,
-              duracaoSegundos: veoClipSeconds,
-              semente: variationSeed,
-              cenarioOverride: sanitizeTrademarks(String(body?.lockedEnvironmentPrompt || veoFields?.surface || ""), "en").text,
-              mao: veoFields?.hand || perfilClip.mao,
-              usoReal: perfilClip.usoReal,
-              historicoAssinaturas: Array.isArray(body?.usedDirectionSignatures) ? body.usedDirectionSignatures : [],
-              correcaoAuditoria: [promptFix, auditCorrectiveEn].filter(Boolean).join(" "),
-            });
+            const dualClips = buildCleanDualVeoClips({
+              ...veoFields,
+              nicheKey,
+              variation,
+              precision: ehProdutoDePrecisao(`${nicheText} ${body?.detalheMacro || body?.macroDetail || ""}`),
+              nicheText,
+              productName: body?.nomeProduto || body?.productName || "",
+              visualDescription: body?.detalhesProduto || body?.visualDescription || "",
+              specsSummary: body?.specsSummary || "",
+              lockedEnvironment: sanitizeTrademarks(String(body?.lockedEnvironmentPrompt || ""), "en").text,
+              macroDetail: sanitizeTrademarks(String(body?.detalheMacro || body?.macroDetail || ""), "en").text,
+              identity: identityAnchorClip,
+              details: veoFields.details || [body?.detalheMacro || body?.macroDetail || ""].filter(Boolean),
+              audience: veoFields?.audience || perfilClip.publico,
+            }, [...(Array.isArray(body?.veoFixPillars) ? body.veoFixPillars.slice(0, 5) : [])]);
+            const dualShot = dualClips.shots[cutIdxSafe % 2];
+            veoContinuousMeta = {
+              prompt: `${dualShot.prompt}${[promptFix, auditCorrectiveEn].filter(Boolean).length ? ` Mandatory audit correction: ${[promptFix, auditCorrectiveEn].filter(Boolean).join(" ")}.` : ""}`,
+              negativePrompt: dualClips.negativePrompt,
+              assinatura: dualShot.key,
+            };
           }
-          if (isVeoRefModel(model)) {
-            // Monta exatamente 2 referências opacas 720x1280 (Hero Frontal + 2º Ângulo Lateral) para fal-ai/veo3.1/reference-to-video
-            const veoRefs = [];
-            for (const cand of [...refImages, stitch.imageUrl]) {
-              if (typeof cand === "string" && cand.trim() && !veoRefs.includes(cand)) veoRefs.push(cand);
-              if (veoRefs.length >= 2) break;
-            }
-            if (veoRefs.length < 2) {
-              attempts.push({ model, ok: false, status: 0, error: "Menos de 2 referências limpas disponíveis — seguindo para fallback Fast I2V" });
-              veoRefUsedFallback = true;
-              continue;
-            }
-            payload = buildVeoRefPayload({
-              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 2200),
-              negativePrompt: veoContinuousMeta.negativePrompt,
-              imageUrls: veoRefs,
-              seed,
-              durationSeconds: veoClipSeconds,
-            });
-          } else {
-            payload = buildVeoPayload({
-              prompt: toFalSafePrompt(veoContinuousMeta.prompt, 2200),
-              negativePrompt: veoContinuousMeta.negativePrompt,
-              imageUrl: stitch.imageUrl,
-              seed,
-              durationSeconds: veoClipSeconds,
-            });
-          }
+          payload = buildVeoPayload({
+            prompt: toFalSafePrompt(veoContinuousMeta.prompt, 2200),
+            negativePrompt: veoContinuousMeta.negativePrompt,
+            imageUrl: stitch.imageUrl,
+            seed,
+            durationSeconds: DUAL_CLIP_SECONDS,
+          });
         } else if (isSeedanceModel(model)) {
           const refs = (refImages.length ? refImages : [stitch.imageUrl]).slice(0, 4);
           if (stitch.imageUrl && !refs.includes(stitch.imageUrl) && refs.length < 4) refs.unshift(stitch.imageUrl);
@@ -5093,9 +5023,7 @@ export async function onRequestPost(context) {
         cutIndex: stitch.cutIndex,
         seed,
         veoMatrixSignature: veoContinuousMeta?.assinatura || "",
-        veoInteractionMode: veoContinuousMeta?.combinacao?.modoInteracao || "",
-        physicalProtectionCategory: veoContinuousMeta?.protecaoFisica?.categoriaFisica || "",
-        referenceGuideFile: refMotionGuide.file,
+                referenceGuideFile: refMotionGuide.file,
         referenceVideoAttached: refVideoUrls.length > 0,
         prompt: sentPayloadPrompt || veoPromptFinal,
         pipelineAudit: {
@@ -5111,8 +5039,6 @@ export async function onRequestPost(context) {
           referenceVideoSent: refVideoUrls.length,
           generateAudioParam: false,
           veoMatrixSignature: veoContinuousMeta?.assinatura || "",
-          veoInteractionMode: veoContinuousMeta?.combinacao?.modoInteracao || "",
-          physicalCategory: veoContinuousMeta?.protecaoFisica?.categoriaFisica || "",
           maxUsdPerSec: videoEngine === "seedance-2.5" ? MAX_SEEDANCE_USD_PER_SEC : (videoEngine === "veo-3.1-ultra" ? MAX_VEO_ULTRA_USD_PER_SEC : MAX_CLIP_USD_PER_SEC),
           promptChars: (sentPayloadPrompt || veoPromptFinal).length,
           negativePromptChars: (veoContinuousMeta?.negativePrompt || VEO31_NEGATIVE_PROMPT).length,

@@ -7437,36 +7437,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         noArtTransitions: true,
         cleanMode: isCleanAssemble
       });
-      // 5 cortes rápidos dinâmicos com zooms alternados (frontal, perfil esquerdo, detalhes finos, perfil direito e giro/fechamento) + whoosh sincronizado no Modo Completo
-      // (No Modo Limpo preserva 1 clipe bruto contínuo para bypass total do compositor)
-      if (S === 1 && baseGenerated[0] && baseGenerated[0].act && (baseGenerated[0].act.isSeedanceContinuous || baseGenerated[0].act.isVeoContinuous)) {
-        if (isCleanAssemble) {
-          return [mk(baseGenerated[0], 0.0, 1.0, "continuous_10s", durSec)];
-        }
-        const baseClip = baseGenerated[0];
-        const durs5 = [1.8, 2.0, 2.0, 2.0, Math.max(1.8, Number((durSec - 7.8).toFixed(2)))];
-        const slices5 = [
-          { s: 0.16, e: 0.34, style: "punch_zoom", label: "Corte 1 • Gancho Zoom" },
-          { s: 0.34, e: 0.52, style: "whip_zoom", label: "Corte 2 • Perfil Esquerdo" },
-          { s: 0.52, e: 0.70, style: "macro_100mm", label: "Corte 3 • Detalhes Finos" },
-          { s: 0.70, e: 0.86, style: "orbit_180", label: "Corte 4 • Perfil Direito / Giro 180°" },
-          { s: 0.86, e: 0.99, style: "hero_close", label: "Corte 5 • Fechamento CTA" }
-        ];
-        return slices5.map((sl, k) => ({
-          ...baseClip,
-          dur: durs5[k],
-          nxDur: durs5[k],
-          sliceStart: sl.s,
-          sliceEnd: sl.e,
-          cutStyle: sl.style,
-          nxWhip: false,
-          noArtTransitions: false,
-          act: { ...baseClip.act, isVeoContinuous: false, shortLabel: sl.label }
-        }));
-      }
-      if (S >= 2 && baseGenerated[0] && baseGenerated[0].act && (baseGenerated[0].act.isSeedanceContinuous || baseGenerated[0].act.isVeoContinuous)) {
-        const perDur = Number((durSec / S).toFixed(3));
-        return baseGenerated.map((clip) => mk(clip, 0.0, 1.0, "continuous_10s", perDur));
+      // v134 COMPOSITOR LIMPO DE 10s: 2 clipes Veo de 4s → 4 segmentos com 3 CORTES SECOS reais (0ms, zero cross-dissolve, zero zoom/pan artificial):
+      // Shot1[0–2.5s] → Shot2[0–2.5s] → Shot1[2.5–4s +] → Shot2[1.5–4s]; cada segmento reproduz em 1x (sem speed ramp), janelas sempre dentro do clipe real.
+      const isDualVeo = baseGenerated[0] && baseGenerated[0].act && baseGenerated[0].act.isVeoContinuous;
+      if (isDualVeo) {
+        const cuts = [[0, 0], [1, 0], [0, 1], [1, 1]]; // [clipe, janela]
+        const dualDurs = [2.5, 2.5, 2.5, 2.5]; // 4 × 2.5s = 10s reais em 1x
+        const win = [[0.0, 0.625], [0.375, 1.0]]; // 2.5s de um clipe de 4s: início e fim (sobreposição de 1s separada por outro shot)
+        return cuts.map(([ci, wi], k) => {
+          const clip = baseGenerated[ci % baseGenerated.length];
+          const seg = mk(clip, win[wi][0], win[wi][1], "continuous_10s", dualDurs[k]);
+          seg.dur = dualDurs[k];
+          return seg;
+        });
       }
       const targetCuts = durSec <= 12 ? 6 : durSec <= 17 ? 9 : durSec <= 24 ? 12 : 18;
 
@@ -7764,9 +7747,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
       const actPlan = retryState ? retryState.actPlan : (isVeoContinuous
         ? (() => {
-            const n = targetSec <= 12 ? 1 : (targetSec <= 22 ? 2 : 3);
+            // v134 motor limpo dual: SEMPRE 2 clipes de 4s em paralelo (Shot 1 dolly-in frontal | Shot 2 slider glide 3/4 de textura)
+            const n = 2;
             const baseActs = buildCinematographyPlan(selectedVidModel, targetSec);
-            const roles = ["kf1_opening_bench", "kf2_real_use_demo", "kf3_hero_closing"];
+            const roles = ["dolly_in_frontal", "slider_glide_34_texture"];
             return Array.from({ length: n }, (_, k) => {
               const a = baseActs[k % Math.max(1, baseActs.length)] || { key: `veo31_cont_${k}`, editMove: "hardCut", trans: "hardCut" };
               return {
@@ -7776,12 +7760,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 sceneIndices: [k],
                 isVeoContinuous: true,
                 shotAngleRole: roles[k % roles.length],
-                kitKeys: k % 2 === 1 ? ["right_45", "frontal"] : ["frontal", "right_45"],
+                kitKeys: k % 2 === 1 ? ["right_45", "side_profile", "frontal"] : ["frontal"],
                 kitExclusive: false,
                 isHuman: false,
-                shortLabel: n === 1
-                  ? `Veo 3.1 ${isVeoUltra ? "Ultra" : "Fast"} Contínuo 8s (Matriz Combinatória)`
-                  : `Veo 3.1 ${isVeoUltra ? "Ultra" : "Fast"} Bloco ${k + 1}/${n} (8s Contínuo)`
+                shortLabel: k === 0
+                  ? `Veo 3.1 Fast • Shot 1/2 Dolly-in Frontal (4s)`
+                  : `Veo 3.1 Fast • Shot 2/2 Slider Glide 3/4 Textura (4s)`
               };
             });
           })()
@@ -7817,7 +7801,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 { shotAngleRole: "macro_closeup", kitKeys: ["frontal", "right_45"], lbl: "Macro 100mm Detalhe" },
                 { shotAngleRole: "ergonomic_demo", kitKeys: ["frontal", "right_45"], lbl: "Uso Real / Interação" },
                 { shotAngleRole: "elevated_reveal", kitKeys: ["right_45", "side_profile", "frontal"], lbl: "Ângulo Elevado 60°" },
-                { shotAngleRole: "low_angle_orbit", kitKeys: ["frontal", "right_45"], lbl: "Contra-Plongée Hero" },
               ];
               return Array.from({ length: n }, (_, k) => {
                 const a = baseActs[k % Math.max(1, baseActs.length)] || { key: `veo_shot_${k}`, editMove: "crashZoom", trans: "hardCut" };
@@ -7843,7 +7826,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = retryState?.engineUsed || (isVeoContinuous ? `Google Veo 3.1 ${isVeoUltra ? "Ultra" : "Fast"} Contínuo (${totalUnique}×8s • Sem Áudio Nativo • Matriz Combinatória)` : isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 Econômico • ${totalUnique}×8s 720p` : chosenEngine === "veo_lite"
+      let engineUsed = retryState?.engineUsed || (isVeoContinuous ? `Google Veo 3.1 ${isVeoUltra ? "Ultra" : "Fast"} Dual 2×4s (Dolly-in Frontal + Slider Glide 3/4 • 3 cortes secos • Sem Áudio Nativo)` : isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 Econômico • ${totalUnique}×8s 720p` : chosenEngine === "veo_lite"
         ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
         : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
@@ -8039,7 +8022,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // V106 Passo B + Regra 2 PNGs sem conflito: cada tomada usa EXCLUSIVAMENTE o PNG correspondente ao seu ângulo + direção do veoDirector (analisado no PNG limpo!)
         const nxVeoKeyframe = async (i, heroSrc, dirFields = null, roleOverride = "", samePngAsShot0 = false) => {
           const flat = await nxFlat(heroSrc);
-          const shotAngleRole = roleOverride || ["frontal_hero", "lateral_detail", "macro_closeup", "ergonomic_demo", "elevated_reveal", "low_angle_orbit"][i % 6];
+          const shotAngleRole = roleOverride || ["frontal_hero", "lateral_detail", "macro_closeup", "ergonomic_demo", "elevated_reveal"][i % 5];
           const dirScenes = Array.isArray(dirFields && dirFields.scenes) ? dirFields.scenes : [];
           const dirScenePick = dirScenes.length ? dirScenes[(i * 2) % dirScenes.length] : null;
           for (let t = 0; t < 2; t++) {
@@ -8341,7 +8324,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                   const qVid = await callApi({
                     task: "submit_clip",
                     cutIndex: i,
-                    shotAngleRole: act.shotAngleRole || ["frontal_hero", "lateral_detail", "macro_closeup", "ergonomic_demo", "elevated_reveal", "low_angle_orbit"][i % 6],
+                    shotAngleRole: act.shotAngleRole || ["frontal_hero", "lateral_detail", "macro_closeup", "ergonomic_demo", "elevated_reveal"][i % 5],
                     clipChainSkip: chainSkip,
                     sceneRole: act.role || "",
                     engine: chosenEngine,
@@ -8371,7 +8354,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneTotalSeconds: targetSec,
                     totalDuration: targetSec,
                     seedanceDuration: isSeedance25 ? "10" : undefined,
-                    duration: isSeedance25 ? "10" : (isVeoContinuous ? "8" : (isVeo ? "8" : (chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "8" : "5")))),
+                    duration: isSeedance25 ? "10" : (isVeoContinuous ? "4" : (isVeo ? "8" : (chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "8" : "5")))),
                     generateAudio: false,
                     motionPrompt: buildActMotionPrompt(selectedVidModel, act, dna),
                     negativePrompt: buildNegative(act.isHuman, isBox, isBrightOrDaytimeModel(selectedVidModel), NEON_CYAN_MODEL_IDS.has(selectedVidModel.id), hasModelSmoke(selectedVidModel))
@@ -17179,7 +17162,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=133"></script>
+  <script src="./nexora-cinema-ui.js?v=134"></script>
 
 <script>
 (function(){
