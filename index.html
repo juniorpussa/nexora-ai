@@ -1886,7 +1886,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <label for="labScriptDuration">8. Calibração de Duração</label>
                 <select id="labScriptDuration">
                   <option value="auto" selected>🤖 Automático (Duração exata do vídeo)</option>
-                  <option value="10">⚡ Vídeo 10s (~195–215 chars • Alvo 205)</option>
+                  <option value="10">⚡ Vídeo 10s (~208–228 chars • Alvo 218)</option>
                   <option value="15">🔥 Vídeo 15s (~295–320 chars • Alvo 308)</option>
                   <option value="20">💎 Vídeo 20s (~395–425 chars • Alvo 410)</option>
                   <option value="30">🎬 Vídeo 30s (~595–635 chars • Alvo 615)</option>
@@ -1954,7 +1954,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               <div>
                 <label for="studioVoiceDuration">2. Duração do Vídeo Alvo</label>
                 <select id="studioVoiceDuration">
-                  <option value="10" selected>Vídeo 10s (~195–215 chars • Alvo 205)</option>
+                  <option value="10" selected>Vídeo 10s (~208–228 chars • Alvo 218)</option>
                   <option value="15">Vídeo 15s (~295–320 chars • Alvo 308)</option>
                   <option value="20">Vídeo 20s (~395–425 chars • Alvo 410)</option>
                   <option value="30">Vídeo 30s (~595–635 chars • Alvo 615)</option>
@@ -1986,7 +1986,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               <label for="studioVoiceScript">Roteiro em Português (PT-BR)</label>
               <textarea id="studioVoiceScript" rows="4" placeholder="Digite o texto da sua narração aqui ou gere uma persuasiva acima..."></textarea>
               <div class="char-meta">
-                <span id="studioCharInfo">0 caracteres • Ideal para 10s: 195 a 215 caracteres (alvo 205)</span>
+                <span id="studioCharInfo">0 caracteres • Ideal para 10s: 208 a 228 caracteres (alvo 218)</span>
                 <span style="color:#7dd3fc;">ElevenLabs Multilingual v2 + MiniMax Speech-02 HD</span>
               </div>
             </div>
@@ -2737,7 +2737,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
     // Calibração Dinâmica Ritmo Anúncio Profissional (~20,5 chars/seg • 10s = ~205 chars | 15s = ~308 | 20s = ~410 | 30s = ~615)
     const DURATION_CHAR_GUIDE = {
-      10: { min: 195, max: 215, target: 205 },
+      10: { min: 208, max: 228, target: 218 },
       15: { min: 295, max: 320, target: 308 },
       20: { min: 395, max: 425, target: 410 },
       30: { min: 595, max: 635, target: 615 }
@@ -3280,7 +3280,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       const catPool = CATEGORY_BENEFITS[catKey] || CATEGORY_BENEFITS.universal;
       const univPool = CATEGORY_BENEFITS.universal;
       const dur = Number(sec) || 10;
-      const targetLen = dur <= 12 ? 205 : dur <= 17 ? 308 : dur <= 24 ? 410 : 615;
+      const targetLen = dur <= 12 ? 218 : dur <= 17 ? 308 : dur <= 24 ? 410 : 615;
       const hist = loadScriptHistory();
       const activePlat = document.getElementById("selAdPlatformInline")?.value || document.getElementById("selAdPlatform")?.value || "tiktok";
       const ctaList = getUrgencyPlatformCtaVariants(activePlat, meta);
@@ -5922,7 +5922,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           for (let idx = 1; idx < segments.length; idx++) {
             const cutT = segments[idx].start;
             scheduleSubtleWhoosh(offCtx, comp, nBuf, cutT, idx % 3, 0.9 * cleanScale);
-            scheduleSoftSubHit(offCtx, comp, cutT, 0.45 * cleanScale);
+            scheduleSoftSubHit(offCtx, comp, cutT, 0.78 * cleanScale); // v150: sub-drop grave + whoosh limpo
           }
         } else {
         scheduleSoftSubHit(offCtx, comp, 0.0, 0.85 * sfxScale);
@@ -11295,7 +11295,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const isPerfumeScript = /\b(perfume|parfum|eau\s*de|colonia|fragrancia|body\s*splash|essencia|desodorante|sabah\s*al\s*ward|lattafa|oud)\b/i.test(normProdDesc);
         const scriptCat = isPerfumeScript ? "perfume" : ((window.NX_IS_SOLID && window.NX_IS_SOLID(normProdDesc)) ? "solid_tool" : cat);
         const dur = Number(vidSec) || 10;
-        const targetLen = dur <= 12 ? 205 : dur <= 17 ? 308 : dur <= 24 ? 410 : 615;
+        const targetLen = dur <= 12 ? 218 : dur <= 17 ? 308 : dur <= 24 ? 410 : 615;
 
         const stripDanglingTailPt = (phrase) => {
           let p = String(phrase || "").replace(/\s+/g, " ").replace(/[,;:.\-–—]+$/g, "").trim();
@@ -15498,7 +15498,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   function enforceTvCommercialRange(rawText, sec, plat, meta, extraFillers = []) {
     const d = Number(sec) || 10;
     const lim = d <= 12
-      ? { min: 195, target: 205, max: 215 }
+      ? { min: 208, target: 218, max: 228 }
       : d <= 17
         ? { min: 290, target: 305, max: 320 }
         : d <= 24
@@ -15647,7 +15647,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       : [`Garanta o seu agora e transforme sua rotina!`];
     const ctas = ctasRaw.map(shieldTikTokCta);
     const d = Number(sec) || 10;
-    const target = d <= 12 ? 205 : d <= 17 ? 305 : d <= 24 ? 410 : 605;
+    const target = d <= 12 ? 218 : d <= 17 ? 305 : d <= 24 ? 410 : 605;
     const specsRaw = String((window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) || f.desc || "").replace(/\s+/g, " ").trim();
     const cleanSpec = specsRaw && specsRaw.length >= 16 && specsRaw.length <= 120 && !/R\$\s*\d|http/i.test(specsRaw)
       ? `${specsRaw.replace(/[.!?]+$/, "")}.`
@@ -15718,7 +15718,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         action: "generate_script", task: CFG.scriptTask, nicheId: n.v14, nicheKey: n.key, nicheSub: n.sub, nicheLabel: n.label,
         productName: prod, shortName: shortProductName(prod), visualDescription: f.desc, macroDetail: f.macro,
         specsSummary: specs.specsSummary || "", restrictions: specs.restrictions || [],
-        durationSec: d, targetChars: d <= 12 ? 205 : d <= 17 ? 308 : d <= 24 ? 410 : 615,
+        durationSec: d, targetChars: d <= 12 ? 218 : d <= 17 ? 308 : d <= 24 ? 410 : 615,
         platform: $("selAdPlatformInline")?.value || "tiktok", structure: "gancho > beneficio > prova > cta", language: "pt-BR",
         temperature: 0.95,
         useCreativeDirector: true, directorImage: window.__nxDirectorImg || "",
@@ -17522,7 +17522,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=149"></script>
+  <script src="./nexora-cinema-ui.js?v=150"></script>
 
 <script>
 (function(){

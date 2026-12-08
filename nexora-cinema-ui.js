@@ -13,7 +13,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v149_real_3d_glb_threejs_studio"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v150_hollywood_3d_spin_studio_cyc"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -1745,13 +1745,13 @@ window.NX_CACHE_VERSION = "v149_real_3d_glb_threejs_studio"; // cache de kit/cli
   }
   // v148: modo automático TRAVADO em faixas comprovadamente rápidas/alegres/comerciais (pop/eletrônico): BPM medido 115–165, brilho (centroide ≥ 1150 Hz), batida marcada, sem orquestral/grave pesado/cinematográfico lento
   const PROVEN_BAD_RX = /(orchestr|epic|dramatic|cinematic|slow|dark|bass|trap|heavy|drone|ambient|piano|strings|sad|funeral|suspense|tension|lofi|chill|calm|soft)/i;
+  // v150: blocklist dura (inclui veo-34) + pool restrito a batida percussiva rápida real (punch ≥ 1,8/s, BPM 115–165, brilho ≥ 1150 Hz)
+  const TRACK_BLOCKLIST = /(^|\/)(veo-34)\.mp3$/i;
   function provenFastPool() {
-    const base = catalogTracks().filter((t) => t.energetic === true && !t.excluded && t.auto !== false && !PROVEN_BAD_RX.test(String((t.mood || "") + " " + (t.tags || []).join(" ") + " " + (t.title || ""))));
-    const strict = base.filter((t) => Number(t.bpm) >= 115 && Number(t.bpm) <= 165 && Number(t.centroid) >= 1150 && Number(t.punch) >= 1.1).map((t) => t.file);
-    const pool = strict.length >= 8 ? strict : base.map((t) => t.file);
-    // v149: preferência por 120–135 BPM (batida pop/eletrônica limpa), se houver faixas suficientes
-    const tier = base.filter((t) => pool.includes(t.file) && Number(t.bpm) >= 120 && Number(t.bpm) <= 135).map((t) => t.file);
-    return tier.length >= 5 ? tier : pool;
+    const base = catalogTracks().filter((t) => t.energetic === true && !t.excluded && t.auto !== false && !TRACK_BLOCKLIST.test(String(t.file || "")) && !PROVEN_BAD_RX.test(String((t.mood || "") + " " + (t.tags || []).join(" ") + " " + (t.title || ""))));
+    const strict = base.filter((t) => Number(t.bpm) >= 115 && Number(t.bpm) <= 165 && Number(t.centroid) >= 1150 && Number(t.punch) >= 1.8).map((t) => t.file);
+    if (strict.length >= 4) return strict;
+    return base.filter((t) => Number(t.bpm) >= 115 && Number(t.punch) >= 1.4).map((t) => t.file);
   }
   function isCalmProductNow() {
     return /\b(bebe|baby|recem|sono|dormir|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(((document.getElementById("inlineProductName")?.value || "") + " " + (document.getElementById("productDetailHint")?.value || "")).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase());
@@ -3061,13 +3061,14 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
   }
 
   function gradientBackground(THREE) {
+    // v150: ciclorama de estúdio moderno (sem fundo preto "espacial"): topo claro suave → piso cinza-azulado
     const c = document.createElement("canvas"); c.width = 256; c.height = 512;
     const g = c.getContext("2d");
     const lg = g.createLinearGradient(0, 0, 0, 512);
-    lg.addColorStop(0, "#0a1020"); lg.addColorStop(0.55, "#0d1426"); lg.addColorStop(1, "#05070d");
+    lg.addColorStop(0, "#eef1f6"); lg.addColorStop(0.55, "#d3d9e3"); lg.addColorStop(1, "#c4cbd7");
     g.fillStyle = lg; g.fillRect(0, 0, 256, 512);
-    const rg = g.createRadialGradient(128, 230, 10, 128, 230, 230);
-    rg.addColorStop(0, "rgba(90,130,255,0.34)"); rg.addColorStop(0.6, "rgba(40,60,140,0.12)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+    const rg = g.createRadialGradient(128, 250, 10, 128, 250, 260);
+    rg.addColorStop(0, "rgba(255,255,255,0.55)"); rg.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = rg; g.fillRect(0, 0, 256, 512);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -3086,12 +3087,12 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
       renderer.setPixelRatio(1);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 1.0;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       const scene = new THREE.Scene();
       scene.background = gradientBackground(THREE);
-      scene.fog = new THREE.Fog(0x070a12, 5, 14);
+      scene.fog = new THREE.Fog(0xd0d6e0, 7, 17);
       if (RoomEnvironment) {
         const pm = new THREE.PMREMGenerator(renderer);
         scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -3112,51 +3113,46 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
         if (o.isMesh) {
           o.castShadow = true; o.receiveShadow = false;
           const mats = Array.isArray(o.material) ? o.material : [o.material];
-          mats.forEach((m) => { if (m) { m.side = THREE.DoubleSide; if ("envMapIntensity" in m) m.envMapIntensity = 0.95; } });
+          mats.forEach((m) => { if (m) { m.side = THREE.DoubleSide; if ("envMapIntensity" in m) m.envMapIntensity = 1.0; } });
         }
       });
       scene.add(holder);
-      // Reflexo no piso: clone espelhado (y invertido) sob um piso espelhado semitransparente
-      const mirror = holder.clone(true);
-      mirror.scale.y = -1;
-      scene.add(mirror);
+      // Ciclorama: piso claro fosco que se funde ao fundo pela névoa + sombra de contato realista
       const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(7, 64),
-        new THREE.MeshStandardMaterial({ color: 0x0a0d16, metalness: 0.85, roughness: 0.2, transparent: true, opacity: 0.84, envMapIntensity: 0.8 })
+        new THREE.CircleGeometry(12, 64),
+        new THREE.MeshStandardMaterial({ color: 0xd0d6e0, metalness: 0.0, roughness: 0.55, envMapIntensity: 0.5 })
       );
       floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
       scene.add(floor);
-      const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.38 }));
-      shadowCatcher.rotation.x = -Math.PI / 2; shadowCatcher.position.y = 0.002; shadowCatcher.receiveShadow = true;
-      scene.add(shadowCatcher);
-      // Iluminação cinematográfica: key suave + rim quente + rim neon frio + preenchimento
-      const key = new THREE.DirectionalLight(0xffffff, 2.3);
-      key.position.set(2.6, 4.2, 3.2); key.castShadow = true;
-      key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 7; key.shadow.bias = -0.0004;
+      const bc = document.createElement("canvas"); bc.width = bc.height = 128;
+      { const bg = bc.getContext("2d"); const gr = bg.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, "rgba(20,24,34,0.55)"); gr.addColorStop(0.5, "rgba(20,24,34,0.22)"); gr.addColorStop(1, "rgba(20,24,34,0)"); bg.fillStyle = gr; bg.fillRect(0, 0, 128, 128); }
+      const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bc), transparent: true, depthWrite: false }));
+      blob.rotation.x = -Math.PI / 2; blob.position.y = 0.004;
+      blob.scale.set(Math.max(dims.x, dims.z) * 1.9 + 0.2, Math.max(dims.x, dims.z) * 1.9 + 0.2, 1);
+      scene.add(blob);
+      // Iluminação de 3 pontos: Key suave + Rim dourado + Rim frio (+ preenchimento sutil)
+      const key = new THREE.DirectionalLight(0xfff3e4, 2.4);
+      key.position.set(2.4, 4.0, 3.2); key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 8; key.shadow.bias = -0.0004;
       key.shadow.camera.left = -3; key.shadow.camera.right = 3; key.shadow.camera.top = 3; key.shadow.camera.bottom = -3;
       scene.add(key);
-      const rimWarm = new THREE.PointLight(0xffa860, 38, 12, 2); rimWarm.position.set(-2.2, 1.6, -2.6); scene.add(rimWarm);
-      const rimNeon = new THREE.PointLight(0x4aa8ff, 34, 12, 2); rimNeon.position.set(2.6, 1.1, -2.2); scene.add(rimNeon);
-      scene.add(new THREE.HemisphereLight(0xaac4ff, 0x10131c, 0.5));
-      // Feixe de luz volumétrico sutil (cone aditivo)
-      const beam = new THREE.Mesh(
-        new THREE.ConeGeometry(1.5, 5, 32, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0x9cc2ff, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
-      );
-      beam.position.set(-0.6, 3.2, -1.2); beam.rotation.z = deg(14);
-      scene.add(beam);
-      // Partículas luminosas em profundidade real
-      const N = 280, base = new Float32Array(N * 3), pos = new Float32Array(N * 3), spd = new Float32Array(N);
+      const rimGold = new THREE.DirectionalLight(0xffd7a0, 2.0); rimGold.position.set(-2.6, 2.2, -3.0); scene.add(rimGold);
+      const rimCool = new THREE.DirectionalLight(0xbdd5ff, 1.7); rimCool.position.set(3.0, 1.8, -2.6); scene.add(rimCool);
+      const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(-3, 1.5, 3); scene.add(fill);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xaab1be, 0.5));
+      // Partículas luminosas de estúdio em profundidade 3D (douradas, sutis)
+      const N = 150, base = new Float32Array(N * 3), pos = new Float32Array(N * 3), spd = new Float32Array(N);
       let seed = 1337; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-      for (let i = 0; i < N; i++) { base[i * 3] = (rnd() - 0.5) * 6; base[i * 3 + 1] = rnd() * 3.2; base[i * 3 + 2] = -3.5 + rnd() * 5.5; spd[i] = 0.05 + rnd() * 0.12; }
+      for (let i = 0; i < N; i++) { base[i * 3] = (rnd() - 0.5) * 5; base[i * 3 + 1] = rnd() * 3.0; base[i * 3 + 2] = -3.0 + rnd() * 5.0; spd[i] = 0.04 + rnd() * 0.09; }
       const pg = new THREE.BufferGeometry();
       pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-      const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.05, map: softSprite(THREE), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffe2b8 }));
+      const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.03, map: softSprite(THREE), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffe0b0 }));
       pts.frustumCulled = false;
       scene.add(pts);
       const camera = new THREE.PerspectiveCamera(32, W / H, 0.02, 40);
-      Object.assign(S, { three: S.three, renderer, scene, camera, model: holder, dims, particles: { base, pos, spd, pg, N }, lights: { key, rimWarm, rimNeon, beam }, mode: "glb" });
+      Object.assign(S, { three: S.three, renderer, scene, camera, model: holder, dims, particles: { base, pos, spd, pg, N }, lights: { key, rimGold, rimCool }, mode: "glb" });
       S.three.THREE = THREE;
+      compose(S.canvas, 0);
       return true;
     } catch (e) {
       console.warn("[v149] NX_3D.prepare3D falhou:", e);
@@ -3165,53 +3161,77 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
     }
   }
 
-  // Câmera 3D real por corte (u = tempo local 0..2s)
+  // v150: ritmo de superprodução — 0,40s de zoom-in agressivo (easeOutExpo) até o close-up, depois 1,60s de desaceleração quase parando
+  // enquanto o produto GIRA continuamente no eixo. Cada corte muda ângulo, altura, perfil e sentido do giro.
+  const CUTS = [
+    { az: 38, el: 10, tyF: 0.5, close: 0.70, far: 1.9, drift: -0.06, rate: 28, y0: 0 },     // 1 Aberto 3/4 Direito → zoom-in
+    { az: 18, el: 42, tyF: 0.9, close: 0.34, far: 1.2, drift: -0.05, rate: 50, y0: 40 },    // 2 Super macro topo / roda seletora girando
+    { az: -90, el: 6, tyF: 0.5, close: 0.66, far: 1.8, drift: -0.06, rate: -34, y0: 0 },    // 3 Perfil esquerdo oposto girando
+    { az: 58, el: 3, tyF: 0.2, close: 0.46, far: 1.3, drift: -0.05, rate: 42, y0: -30 },    // 4 Close-up inferior / ergonomia / pino lateral
+    { az: 30, el: 11, tyF: 0.5, close: 0.62, far: 1.3, drift: 1.1, rate: 30, y0: 15 }       // 5 Hero final 3/4 girando em zoom-out
+  ];
+  function zoomPhase(u, close, far, drift, smoothOut) {
+    if (u < 0.4) return lerp(far, close, easeOutExpo(u / 0.4));
+    const s2 = clamp01((u - 0.4) / 1.6);
+    const e = smoothOut ? easeInOut(s2) : 1 - Math.pow(1 - s2, 3);
+    return close * (1 + drift * e);
+  }
   function shot3D(k, u, fov) {
-    const q = clamp01(u / CUT);
-    const d = S.dims;
-    const hy = d.y, w = Math.max(d.x, d.z);
+    const C = CUTS[k];
+    const d = S.dims, hy = d.y, w = Math.max(d.x, d.z);
     const tf = Math.tan(deg(fov) / 2);
-    const fitD = Math.max((hy * 1.4) / (2 * tf), (Math.max(w, 0.3) * 1.35) / (0.5625 * 2 * tf)) + Math.max(d.x, d.z) * 0.5;
-    let az, el, dist, tx = 0, ty = hy * 0.5, tz = 0;
-    if (k === 0) { // Plano Aberto 3/4 Direito, aproximação rápida
-      az = deg(38 - 6 * easeOutExpo(q)); el = deg(10); dist = lerp(1.7, 1.02, easeOutExpo(q * 1.1)) * fitD;
-    } else if (k === 1) { // Perfil Esquerdo, plano médio, órbita lateral suave (outro lado real do modelo)
-      az = deg(lerp(-96, -58, easeInOut(q))); el = deg(7); dist = 0.95 * fitD; ty = hy * 0.52;
-    } else if (k === 2) { // Super macro no topo/acabamento, movimento diagonal
-      az = deg(lerp(28, -8, easeInOut(q))); el = deg(lerp(40, 28, q)); dist = lerp(0.46, 0.36, q) * fitD;
-      ty = hy * 0.9; tx = lerp(-0.09, 0.09, easeInOut(q)) * Math.max(w, 0.4); ty += lerp(0.04, -0.04, q) * hy;
-    } else if (k === 3) { // Diagonal inferior / base, subindo em tilt
-      az = deg(lerp(62, 44, easeInOut(q))); el = deg(lerp(2, 20, easeInOut(q))); dist = lerp(0.68, 0.55, q) * fitD;
-      ty = lerp(hy * 0.14, hy * 0.7, easeOutExpo(q * 0.95));
-    } else { // Hero 3/4 final em zoom-out revelando produto + cenário
-      az = deg(30); el = deg(11); dist = lerp(0.78, 1.7, easeOutExpo(q)) * fitD;
-    }
-    return { az, el, dist, tx, ty, tz };
+    const fitD = Math.max((hy * 1.4) / (2 * tf), (Math.max(w, 0.3) * 1.35) / (0.5625 * 2 * tf)) + w * 0.5;
+    const dist = zoomPhase(u, C.close, C.far, C.drift, k === 4) * fitD;
+    let ty = hy * C.tyF, tx = 0;
+    if (k === 1) tx = lerp(-0.07, 0.07, easeInOut(u / CUT)) * Math.max(w, 0.4);
+    if (k === 3) ty = lerp(hy * 0.18, hy * 0.34, easeInOut(u / CUT));
+    return { az: deg(C.az), el: deg(C.el), dist, tx, ty, tz: 0, yaw: deg(C.y0 + C.rate * u) };
   }
 
   function render3D(t) {
-    const THREE = S.three.THREE;
     const { k, u } = cutOf(t);
-    const baseFov = 32;
-    const fov = baseFov / punchOf(u);
-    const s = shot3D(k, u, baseFov);
+    const fov = 32;
+    const s = shot3D(k, u, fov);
     const cam = S.camera;
     cam.fov = fov; cam.updateProjectionMatrix();
+    S.model.rotation.y = s.yaw; // produto SEMPRE em rotação contínua
     cam.position.set(s.tx + s.dist * Math.sin(s.az) * Math.cos(s.el), Math.max(0.03, s.ty + s.dist * Math.sin(s.el)), s.tz + s.dist * Math.cos(s.az) * Math.cos(s.el));
     cam.lookAt(s.tx, s.ty, s.tz);
-    // Luzes vivas: rim orbita devagar para brilho dinâmico nos cantos
-    const L = S.lights;
-    L.rimWarm.position.set(-2.2 * Math.cos(t * 0.5), 1.6, -2.6 + Math.sin(t * 0.5) * 0.8);
-    L.rimNeon.position.set(2.6 * Math.cos(t * 0.4 + 1), 1.1, -2.2 + Math.sin(t * 0.4) * 0.8);
-    // Partículas determinísticas por tempo
     const P = S.particles;
     for (let i = 0; i < P.N; i++) {
-      P.pos[i * 3] = P.base[i * 3] + Math.sin(t * 0.6 + i) * 0.06;
-      P.pos[i * 3 + 1] = (P.base[i * 3 + 1] + t * P.spd[i]) % 3.2;
+      P.pos[i * 3] = P.base[i * 3] + Math.sin(t * 0.6 + i) * 0.05;
+      P.pos[i * 3 + 1] = (P.base[i * 3 + 1] + t * P.spd[i]) % 3.0;
       P.pos[i * 3 + 2] = P.base[i * 3 + 2];
     }
     P.pg.attributes.position.needsUpdate = true;
     S.renderer.render(S.scene, cam);
+  }
+
+  // Pós-composição Hollywood (vale para 3D e foto): vinheta dinâmica nos cortes + feixe anamórfico sutil nas altas luzes
+  function compose(src, t) {
+    if (!S.ocanvas) { S.ocanvas = document.createElement("canvas"); S.ocanvas.width = W; S.ocanvas.height = H; }
+    const g = S.ocanvas.getContext("2d");
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+    g.drawImage(src, 0, 0, W, H);
+    const { k, u } = cutOf(t); const q = clamp01(u / CUT);
+    // vinheta: mais fechada no disparo do corte e relaxa em seguida
+    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, H * 0.78);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(8,10,16," + (0.20 + 0.22 * (1 - easeOutExpo(u / 0.5))).toFixed(3) + ")");
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    // flare anamórfico horizontal (azulado/dourado) que desliza pelas altas luzes
+    const fx = W * (0.22 + 0.56 * q) , fy = H * (0.20 + 0.07 * ((k * 37) % 5) / 4);
+    const pulse = 0.55 + 0.45 * Math.sin(t * 4.0 + k);
+    g.save(); g.globalCompositeOperation = "lighter";
+    g.translate(fx, fy); g.scale(1, 0.035);
+    const fg = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.55);
+    fg.addColorStop(0, "rgba(255,244,220," + (0.34 * pulse).toFixed(3) + ")"); fg.addColorStop(0.35, "rgba(150,190,255," + (0.14 * pulse).toFixed(3) + ")"); fg.addColorStop(1, "rgba(150,190,255,0)");
+    g.fillStyle = fg; g.fillRect(-W * 0.6, -W * 0.6, W * 1.2, W * 1.2);
+    g.restore();
+    g.save(); g.globalCompositeOperation = "lighter";
+    const core = g.createRadialGradient(fx, fy, 0, fx, fy, 26); core.addColorStop(0, "rgba(255,246,228," + (0.30 * pulse).toFixed(3) + ")"); core.addColorStop(1, "rgba(255,246,228,0)");
+    g.fillStyle = core; g.fillRect(fx - 30, fy - 30, 60, 60);
+    g.restore();
+    return S.ocanvas;
   }
 
   // ---------- Modo "Foto Original Preservada": 100% dos pixels do Hero PNG (+ 2ª foto opcional) sobre 3 cenários de estúdio + VFX sutis ----------
@@ -3237,6 +3257,7 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
       if (!S.pcanvas) { S.pcanvas = document.createElement("canvas"); S.pcanvas.width = W; S.pcanvas.height = H; }
       S.photo = { hero, heroBox: alphaBox(hero), second, secondBox: second ? alphaBox(second) : null };
       S.mode = "photo";
+      compose(S.pcanvas, 0);
       return true;
     } catch (e) { console.warn("[v149] NX_3D.preparePhoto falhou:", e); return false; }
   }
@@ -3275,7 +3296,7 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
     else if (k === 2) { sc = lerp(1.7, 2.1, easeInOut(q)); macro = true; ox = lerp(0.06, -0.06, easeInOut(q)); }
     else if (k === 3) { sc = 0.62; oy = lerp(0.08, -0.04, easeOutExpo(q)); ox = 0.02; }
     else sc = lerp(0.72, 0.46, easeOutExpo(q));
-    sc *= punchOf(u);
+    sc *= (u < 0.4 ? lerp(0.62, 1, easeOutExpo(u / 0.4)) : 1 + 0.05 * ((u - 0.4) / 1.6)); // v150: zoom-in 0,4s + desaceleração dramática
     let hpx = H * sc, wpx = hpx * ar;
     if (!macro && wpx > W * 0.9) { wpx = W * 0.9; hpx = wpx / ar; }
     const cx = W / 2 + ox * W;
@@ -3308,8 +3329,8 @@ window.postMessage({ type: "NEXORA_EXT_PONG" }, "*");
   window.NX_3D = {
     prepare3D, preparePhoto,
     get mode() { return S.mode; },
-    get canvas() { return S.mode === "photo" ? S.pcanvas : S.canvas; },
+    get canvas() { return S.ocanvas || (S.mode === "photo" ? S.pcanvas : S.canvas); },
     get width() { return W; }, get height() { return H; },
-    renderFrame(t) { if (S.mode === "glb") render3D(t); else if (S.mode === "photo") drawPhoto(t); return this.canvas; }
+    renderFrame(t) { if (S.mode === "glb") { render3D(t); return compose(S.canvas, t); } if (S.mode === "photo") { drawPhoto(t); return compose(S.pcanvas, t); } return this.canvas; }
   };
 })();
