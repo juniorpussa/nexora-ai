@@ -6941,6 +6941,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     };
 
     // Composição 720×1280 JPEG opaco (9:16 sem alpha e sem fundo preto) para fal-ai/veo3.1/reference-to-video (Hero Frontal + 2º Ângulo Lateral)
+    // v136: keyframe base PRÉ-ATERRADO — o Hero PNG isolado (com alpha) é rotacionado ~65° para ficar DEITADO sobre uma bancada de estúdio (mármore claro, nunca fundo branco estourado),
+    // inteiro no quadro 720x1280, com sombra de contato. O Kling recebe o produto já apoiado e só movimenta a câmera (nunca em pé na ponta do cabo).
     window.NX_COMPOSE_VEO_REF_720x1280 = async function (src) {
       try {
         if (!src || typeof src !== "string") return src;
@@ -6948,31 +6950,84 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
         if (!W || !H) return src;
         const TW = 720, TH = 1280;
+        // 1) Bounding box real do produto (alpha) + detecção de PNG isolado (cantos transparentes)
+        let bx = 0, by = 0, bw = W, bh = H, isolated = false, whiteBg = false;
+        try {
+          const k = Math.min(1, 320 / Math.max(W, H));
+          const sw = Math.max(1, Math.round(W * k)), sh0 = Math.max(1, Math.round(H * k));
+          const pc = document.createElement("canvas"); pc.width = sw; pc.height = sh0;
+          const px = pc.getContext("2d", { willReadFrequently: true });
+          px.drawImage(img, 0, 0, sw, sh0);
+          const d = px.getImageData(0, 0, sw, sh0).data;
+          const corner = [0, (sw - 1) * 4, (sh0 - 1) * sw * 4, ((sh0 - 1) * sw + sw - 1) * 4].map((o) => d[o + 3]);
+          isolated = corner.filter((a) => a < 40).length >= 3;
+          // recorte já achatado sobre branco (JPEG): trata como isolado (chave por cor) e compõe em "multiply" para o branco sumir na bancada
+          if (!isolated) {
+            const offs = [0, (sw - 1) * 4, (sh0 - 1) * sw * 4, ((sh0 - 1) * sw + sw - 1) * 4];
+            whiteBg = offs.every((o) => d[o + 3] >= 250 && d[o] >= 238 && d[o + 1] >= 238 && d[o + 2] >= 238);
+            isolated = whiteBg;
+          }
+          if (isolated) {
+            let x0 = sw, y0 = sh0, x1 = -1, y1 = -1;
+            for (let y = 0; y < sh0; y++) for (let x = 0; x < sw; x++) {
+              const o4 = (y * sw + x) * 4;
+              const solid = whiteBg ? (d[o4] < 236 || d[o4 + 1] < 236 || d[o4 + 2] < 236) : d[o4 + 3] > 24;
+              if (solid) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+            }
+            if (x1 >= x0 && y1 >= y0) { bx = Math.floor(x0 / k); by = Math.floor(y0 / k); bw = Math.min(W - bx, Math.ceil((x1 - x0 + 1) / k)); bh = Math.min(H - by, Math.ceil((y1 - y0 + 1) / k)); }
+          }
+        } catch (e) { isolated = false; }
+
+        // 2) Bancada de estúdio (parede suave + mármore claro com veios sutis) — nunca fundo branco estourado
         const c = document.createElement("canvas");
         c.width = TW; c.height = TH;
         const cx = c.getContext("2d");
-        const bg = cx.createLinearGradient(0, 0, 0, TH);
-        bg.addColorStop(0, "#f5f7fa");
-        bg.addColorStop(0.68, "#e9eef5");
-        bg.addColorStop(1, "#dde4ee");
-        cx.fillStyle = bg;
-        cx.fillRect(0, 0, TW, TH);
+        const wall = cx.createLinearGradient(0, 0, 0, TH * 0.34);
+        wall.addColorStop(0, "#9aa0a8"); wall.addColorStop(1, "#c3c7cc");
+        cx.fillStyle = wall; cx.fillRect(0, 0, TW, TH);
+        const top = cx.createLinearGradient(0, TH * 0.30, 0, TH);
+        top.addColorStop(0, "#d9d6d1"); top.addColorStop(0.5, "#cbc7c1"); top.addColorStop(1, "#b9b4ad");
+        cx.fillStyle = top; cx.fillRect(0, TH * 0.30, TW, TH * 0.70);
+        cx.save(); cx.lineCap = "round";
+        let seed = 1337; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        for (let v = 0; v < 9; v++) {
+          let x = rnd() * TW, y = TH * 0.30 + rnd() * TH * 0.7;
+          cx.beginPath(); cx.moveTo(x, y);
+          for (let s2 = 0; s2 < 6; s2++) { x += (rnd() - 0.4) * 110; y += (rnd() - 0.5) * 70; cx.lineTo(x, y); }
+          cx.strokeStyle = `rgba(110,105,100,${0.06 + rnd() * 0.08})`; cx.lineWidth = 0.8 + rnd() * 1.6; cx.stroke();
+        }
+        cx.restore();
+        const glow = cx.createRadialGradient(TW / 2, TH * 0.46, 40, TW / 2, TH * 0.46, TW * 0.9);
+        glow.addColorStop(0, "rgba(255,255,255,0.20)"); glow.addColorStop(1, "rgba(255,255,255,0)");
+        cx.fillStyle = glow; cx.fillRect(0, 0, TW, TH);
+
         const aspectDiff = Math.abs((W / H) - (TW / TH));
-        if (aspectDiff < 0.08 && W >= 540 && H >= 960) {
-          // Já é cena vertical 9:16 composta: desenha full-bleed sobre fundo neutro opaco
+        if (!isolated && aspectDiff < 0.08 && W >= 540 && H >= 960) {
+          // Já é cena vertical 9:16 composta (sem alpha): mantém full-bleed (não dá para deitar sem destruir a cena)
           cx.drawImage(img, 0, 0, TW, TH);
         } else {
-          // PNG isolado ou foto quadrada: centraliza na zona segura (68% altura) com sombra aterrada sutil
-          const scale = Math.min((TW * 0.80) / W, (TH * 0.66) / H);
-          const dw = Math.round(W * scale), dh = Math.round(H * scale);
-          const dx = Math.round((TW - dw) / 2);
-          const dy = Math.round((TH - dh) / 2);
-          const sh = cx.createRadialGradient(TW / 2, dy + dh * 0.96, 8, TW / 2, dy + dh * 0.96, dw * 0.44);
-          sh.addColorStop(0, "rgba(15,23,42,0.18)");
-          sh.addColorStop(1, "rgba(15,23,42,0)");
-          cx.fillStyle = sh;
-          cx.fillRect(dx - 20, dy + dh * 0.84, dw + 40, dh * 0.22);
-          cx.drawImage(img, dx, dy, dw, dh);
+          // 3) Deita o produto: objeto alto/vertical gira ~65° (fica quase horizontal, apoiado); já largo/horizontal permanece como está
+          const tall = bh > bw * 1.12;
+          const ang = tall ? (65 * Math.PI) / 180 : 0;
+          const cs = Math.abs(Math.cos(ang)), sn = Math.abs(Math.sin(ang));
+          const rw = bw * cs + bh * sn, rh = bw * sn + bh * cs;
+          const scale = Math.min((TW * 0.86) / rw, (TH * 0.50) / rh);
+          const cxp = TW / 2, cyp = TH * 0.52;
+          // sombra de contato aterrada sob o objeto deitado
+          cx.save();
+          cx.translate(cxp, cyp + rh * scale * 0.40);
+          cx.scale(1, 0.18);
+          const sg = cx.createRadialGradient(0, 0, 6, 0, 0, rw * scale * 0.52);
+          sg.addColorStop(0, "rgba(25,22,20,0.42)"); sg.addColorStop(1, "rgba(25,22,20,0)");
+          cx.fillStyle = sg; cx.beginPath(); cx.arc(0, 0, rw * scale * 0.52, 0, Math.PI * 2); cx.fill();
+          cx.restore();
+          cx.save();
+          cx.translate(cxp, cyp);
+          cx.rotate(ang); // rotação horária: preserva quiralidade (sem espelhar)
+          cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
+          if (whiteBg) cx.globalCompositeOperation = "multiply";
+          cx.drawImage(img, bx, by, bw, bh, -(bw * scale) / 2, -(bh * scale) / 2, bw * scale, bh * scale);
+          cx.restore();
         }
         return c.toDataURL("image/jpeg", 0.92);
       } catch (e) {
@@ -8104,7 +8159,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (!hit) hit = kit.find((a) => a.key === "frontal") || kit[0] || null;
           let src = hit ? (hit.dataUrl || hit.url) : "";
           if (!src && uploadedBase64) src = `data:${uploadedMime || "image/png"};base64,${uploadedBase64}`;
-          if (src && typeof window.NX_V48_COMPRESS_REF === "function") {
+          // v136: no Kling/Veo contínuo o PNG com alpha segue intacto até NX_COMPOSE_VEO_REF_720x1280 (que deita o produto na bancada)
+          if (!isVeoContinuous && src && typeof window.NX_V48_COMPRESS_REF === "function") {
             try { src = (await window.NX_V48_COMPRESS_REF(src)) || src; } catch {}
           }
           return src || null;
@@ -17178,7 +17234,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=135"></script>
+  <script src="./nexora-cinema-ui.js?v=136"></script>
 
 <script>
 (function(){

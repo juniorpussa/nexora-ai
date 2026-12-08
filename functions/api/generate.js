@@ -198,8 +198,8 @@ const VIDEO_ENGINE_CHAINS = {
   "seedance-2.5": [CLIP_MODEL_SEEDANCE25_REF, CLIP_MODEL_SEEDANCE25_FLASH_REF, CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
   "h3-max": [CLIP_MODEL_H3_MAX_REF, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
   "kling-2.6": [CLIP_MODEL_KLING26_PRO, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
-  // v135: motor limpo dual = Kling 2.5 Turbo Pro (5s, 9:16) → fallback Veo 3.1 Fast → Lite
-  "kling-2.5-turbo": [CLIP_MODEL_KLING25_TURBO_PRO, CLIP_MODEL_VEO31_FAST, CLIP_MODEL_VEO31_LITE],
+  // v135/v136: motor limpo dual = Kling 2.5 Turbo Pro (5s), sem fallback
+  "kling-2.5-turbo": [CLIP_MODEL_KLING25_TURBO_PRO], // v136: SEM fallback para Veo — se falhar, devolve o erro real da fal.ai
 };
 
 // Créditos cobrados do usuário por clipe (mantido 3 — sistema de créditos intacto)
@@ -1587,13 +1587,12 @@ function buildKlingPayload({ prompt, negativePrompt, imageUrl }) {
 }
 
 
-// v135 Kling 2.5 Turbo Pro image-to-video: image_url única (Hero limpo), duration "5", aspect_ratio "9:16", negative_prompt explícito, sem áudio.
+// v136 Kling 2.5 Turbo Pro image-to-video: image_url única (Hero 720x1280 deitado), duration "5", negative_prompt explícito. SEM aspect_ratio (herda 9:16 da imagem).
 function buildKling25TurboPayload({ prompt, negativePrompt, imageUrl }) {
   return {
     prompt: String(prompt || "").slice(0, 2400),
     image_url: imageUrl,
     duration: "5",
-    aspect_ratio: "9:16",
     negative_prompt: String(negativePrompt || KLING25_NEGATIVE_PROMPT).slice(0, 900),
     cfg_scale: 0.7,
   };
@@ -1656,7 +1655,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v135_kling25_turbo_dual_5s_horizontal";
+const PIPELINE_VERSION = "v136_kling25_strict_pregrounded_horizontal";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1810,7 +1809,7 @@ const CINEMA_LIGHT_SWEEPS = [
 // ============================================================================
 const DUAL_CLIP_SECONDS = 5; // Kling 2.5 Turbo Pro = 5s; no fallback Veo o clipe sai com 4s (o compositor usa frações do clipe real)
 const DUAL_VEO_FALLBACK_SECONDS = 4;
-const KLING25_NEGATIVE_PROMPT = "standing upright on handle tips, balancing on tip, spinning, rotating object, self-rotation, moving mechanical parts, deformed geometry, distorted plastic, floating, morphing, text, letters, watermark";
+const KLING25_NEGATIVE_PROMPT = "standing upright, falling over, tipping, bending, melting plastic, deformed blade, flipped, mirrored, spinning, rotating object, floating, text, watermark";
 const DUAL_VEO_RIGID_RULES =
   "RIGID PRODUCT LOCK: exactly ONE single unit in ONE single color, identical silhouette, proportions, colors, finish and exact component count of the reference image on every frame (no extra, missing or duplicated handles, legs, wheels, buttons or parts); " +
   "solid rigid object RESTING FLAT HORIZONTALLY ON ITS SIDE with full tabletop contact (never standing upright on its handle tips) and a crisp grounded contact shadow, 100% motionless (never spins, floats, balances on a tip, bends, opens or morphs); only the camera moves. " +
@@ -1862,7 +1861,7 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
     imageRole: "frontal",
     seconds: DUAL_CLIP_SECONDS,
     prompt: sanitizeVideoPositivePrompt(
-      `SHOT 1 — Full product shot lying flat horizontally on stone table, completely framed showing entire product and all details intact, slow smooth camera dolly-in, studio key light, product 100% static and rigid. ${shared}Composition: ${subject} entirely inside the frame, centered in the middle 20%-80% vertical safe zone, every front detail visible and unchanged; only the camera moves.${tail}`,
+      `SHOT 1 — Camera slowly pushes in toward the completely stationary product resting flat on the studio counter, intact front details and every original part clearly visible, studio lighting, zero object movement. ${shared}Composition: ${subject} entirely inside the frame, centered in the middle 20%-80% vertical safe zone; the object never changes posture, only the camera moves.${tail}`,
       2200,
       { appendShield: false }
     ),
@@ -1873,7 +1872,7 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
     imageRole: "angle2",
     seconds: DUAL_CLIP_SECONDS,
     prompt: sanitizeVideoPositivePrompt(
-      `SHOT 2 — Medium close-up detail shot focusing on the main functional details and surface texture of the product lying flat on table, slow subtle camera push-in and lateral slide with soft studio rim light, zero mechanical movement, 100% solid rigid object. ${shared}Details to showcase without altering them: ${realDetails}; the product never turns or deforms, only the camera moves.${tail}`,
+      `SHOT 2 — Close-up detail camera slowly gliding sideways across the completely stationary product lying flat on the studio counter, sharp functional details and front adjustment parts intact (${realDetails}), zero movement, no flipping, no morphing. ${shared}The object never changes posture or moves, only the camera glides.${tail}`,
       2200,
       { appendShield: false }
     ),
