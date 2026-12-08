@@ -1680,7 +1680,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v142_clip_errors_hook_sacolinha_cta";
+const PIPELINE_VERSION = "v143_energetic_tracks_clipA_lock_scene_cameras";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1926,9 +1926,11 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   // Clipe A (Keyframe A, plano aberto): Cena 1 (0–2,5s) push-in suave até o produto inteiro | Cena 4 (7,5–10s) hero final estável com leve zoom-out revelando produto + cenário.
   // Clipe B (Keyframe B, detalhes): Cena 2 (2,5–5s) close-up na cabeça funcional/detalhes com micro-movimento lateral | Cena 3 (5–7,5s) plano médio diagonal suave (arco <=15°).
   // v141: SOMENTE movimento linear de câmera (sem orbit/arc/360/rotate/turn/angles) — produto travado, nunca gira.
-  const shot1Lead = "SHOT A — Locked static product, slow straight dolly push-in camera movement only: " + subject + " stays completely still, fully visible and centered with generous empty margin above and below, the camera glides straight forward in one continuous move and then eases gently back so the whole product and the complete set are revealed; the product is never cropped by the frame.";
+  const shot1Lead = "SHOT A — Locked static product, slow straight dolly push-in camera movement only: " + subject + " is 100% rigid and frozen in space, completely still with every handle, lever and part fixed in its original position, fully visible and centered with generous empty margin above and below, the camera glides straight forward in one continuous move and then eases gently back so the whole product and the complete set are revealed; the product is never cropped by the frame.";
   const shot2Lead = "SHOT B — Locked static product, gentle horizontal camera slide left to right: close on the details of " + subject + " (" + detailsSafe + "), the camera glides in one continuous straight sideways move across the functional part and finish while the product stays completely still, sharp and exact, with no invented text or numbers on its surface.";
-  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot1Lead) };
+  // v143: Clipe A recebe a MESMA trava física do Clipe B + negativos explícitos contra giro e cabo/partes abrindo sozinhos
+  const CLIP_A_EXTRA_NEG = ", rotating object, spinning 360, spinning like a top, open handle, handle opening by itself, moving parts, opening and closing handle, orbiting camera, camera rotation";
+  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot1Lead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 900), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
   const shot2 = { key: "shot2_detail_arc", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
   return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shot2] };
 }
@@ -4992,8 +4994,8 @@ export async function onRequestPost(context) {
           const dualShot = dualClips.shots[cutIdxSafe % 2];
           return {
             prompt: `${dualShot.prompt}${[dropRotationSentences(promptFix), dropRotationSentences(auditCorrectiveEn)].filter(Boolean).length ? ` Mandatory audit correction: ${[dropRotationSentences(promptFix), dropRotationSentences(auditCorrectiveEn)].filter(Boolean).join(" ")}.` : ""}`,
-            negativePrompt: dualClips.negativePrompt,
-            klingNegativePrompt: dualClips.klingNegativePrompt,
+            negativePrompt: dualShot.veoNegative || dualClips.negativePrompt,
+            klingNegativePrompt: dualShot.klingNegative || dualClips.klingNegativePrompt,
             assinatura: dualShot.key,
           };
       };

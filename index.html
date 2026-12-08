@@ -5822,8 +5822,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const mg = offCtx.createGain();
 
         // v141: trilha do catálogo a 35% com ducking para 20% durante a narração
-        const openVol = 0.35; // v141: trilha a 35% (claramente audível no MP4)
-        const duckVol = 0.20; // 20% durante a narração (ducking)
+        const openVol = 0.38; // v143: trilha bem presente (~38%)
+        const duckVol = 0.22; // ~22% durante a narração (ducking)
         mg.gain.setValueAtTime(0.18, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
@@ -5842,7 +5842,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           const endSpeechT = startAt + voiceEnvelope.length * voiceEnvStepSec;
           if (endSpeechT < fadeAt - 0.06) {
-            mg.gain.setTargetAtTime(Math.min(0.40, openVol + 0.03), endSpeechT, 0.045);
+            mg.gain.setTargetAtTime(Math.min(0.42, openVol + 0.03), endSpeechT, 0.045);
           }
         }
 
@@ -5862,7 +5862,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // Regra Global v34 (todos os 13 nichos e 10s/15s/20s/30s): sem atenuação 0.78 — Whoosh cinematográfico bem audível em todo corte sem encobrir a voz PT-BR
         const rawNicheSfx = (typeof window.NEXORA_GET_NICHE_PROFILE === "function" && Number(window.NEXORA_GET_NICHE_PROFILE()?.sfxScale)) || 1.0;
         const nicheSfxMult = Math.max(1.12, Math.min(1.28, rawNicheSfx < 1.12 ? 1.14 : rawNicheSfx));
-        const sfxScale = (voiceMixedOk ? (fxOn ? 1.24 : 0.96) : (fxOn ? 1.34 : 1.08)) * nicheSfxMult;
+        const sfxScale = (voiceMixedOk ? (fxOn ? 1.24 : 0.96) : (fxOn ? 1.34 : 1.08)) * nicheSfxMult * (Array.isArray(segments) && segments.length > 1 ? 1.4 : 1); // v143: whoosh/impacto bem audíveis em cada corte seco (2,5s / 5,0s / 7,5s)
         const hasRealCuts = Array.isArray(segments) && segments.length > 1;
         scheduleSoftSubHit(offCtx, comp, 0.0, 0.85 * sfxScale);
         const lastIdx = segments.length - 1;
@@ -6454,18 +6454,22 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             synth: seg.nxSynth, synthDir: seg.nxSynthDir
           });
         } else if (isContinuousNative && seg.dualScene >= 0) {
-          // v141: 4 cenas com enquadramento/escala visivelmente distintos (sem rotação): C1 aberto 1.00→1.12 | C2 close no topo/detalhe + deslize lateral | C3 plano médio diagonal | C4 hero 1.12→1.00
+          // v143: 4 cenas com câmera virtual DISTINTA (sem rotação, sem espelhar o produto):
+          // C1 Clipe A aberto zoom-in 1.00→1.18 | C2 Clipe B macro 1.32x no topo/cabeça + pan lateral | C3 Clipe B plano médio 1.05→1.00 com deslocamento diagonal REVERSO | C4 Clipe A hero zoom-out 1.16→1.00
           const e = smoothCurve;
           const bd = Boolean(seg.kfBDistinct);
           let zs = 1, fx = 0.5, fy = 0.5;
-          if (seg.dualScene === 0) { zs = 1.00 + 0.12 * e; }
+          if (seg.dualScene === 0) { zs = 1.00 + 0.18 * e; }
           else if (seg.dualScene === 1) {
-            if (bd) { zs = 1.00 + 0.08 * e; fx = 0.46 + 0.08 * e; fy = 0.42; }
-            else { zs = 1.60 + 0.12 * e; fx = 0.40 + 0.20 * e; fy = 0.30; }
+            // com Keyframe B real o quadro já é um close: 1.15x; sem ele, macro óptico 1.32x focado no topo/cabeça
+            zs = bd ? 1.15 : 1.32;
+            fx = 0.40 + 0.20 * e; // pan lateral esquerda→direita
+            fy = bd ? 0.42 : 0.30; // foco no topo
           } else if (seg.dualScene === 2) {
-            if (bd) { zs = 1.00 + 0.10 * e; fx = 0.60 - 0.14 * e; fy = 0.55 - 0.05 * e; }
-            else { zs = 1.30 - 0.06 * e; fx = 0.66 - 0.22 * e; fy = 0.60 - 0.12 * e; }
-          } else { zs = 1.12 - 0.12 * e; }
+            zs = 1.05 - 0.05 * e;
+            fx = 0.58 - 0.08 * e; // deslocamento diagonal reverso (direita→centro, baixo→centro) vs Cena 2
+            fy = 0.58 - 0.08 * e;
+          } else { zs = 1.16 - 0.16 * e; }
           drawFocusedCover(ctx, activeDrawable, activeCrop, zs, fx, fy);
         } else {
           drawCroppedCover(ctx, activeDrawable, activeCrop, scale, finalPanX, panY, angle, 1, isContinuousNative ? "none" : renderFilter);
@@ -17369,7 +17373,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=142"></script>
+  <script src="./nexora-cinema-ui.js?v=143"></script>
 
 <script>
 (function(){

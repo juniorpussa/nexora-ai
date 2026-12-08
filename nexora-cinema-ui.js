@@ -13,7 +13,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v142_clip_errors_hook_sacolinha_cta"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v143_energetic_tracks_clipA_lock_scene_cameras"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -1794,18 +1794,23 @@ window.NX_CACHE_VERSION = "v142_clip_errors_hook_sacolinha_cta"; // cache de kit
     const calmNiche = /\b(bebe|baby|recem|sono|dormir|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(`${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
     // Só faixas alegres/comerciais (upbeat/happy/bright/commercial/energetic/pop). NUNCA suspense/dark/tension/mystery/horror/sad/ambient no sorteio automático.
     const BAD_MOOD_RX = /(funeral|sad|melancholic|slow|dark|horror|gloom|somber|velorio|lento|triste|sombrio|downbeat|lofi|dramatic|epic|orchestral|cinematic|suspense|ambient|deep.?house|bass|trap|heavy|drone|boss|distort|metal|industrial|mystery|tension|creep|eerie|sombr|ghost|battle|doom|rock|aggress|intense|evil|fight|combat)/i;
-    const trackOk = (t) => !t.excluded && t.auto !== false && (!t.duration || Number(t.duration) >= 8.5) && !BAD_MOOD_RX.test(`${t.mood || ""} ${(t.tags || []).join(" ")} ${t.title || ""}`);
+    // v143: modo automático = SÓ trilhas upbeat/energéticas/comerciais (115–130 BPM, batida marcada). Lentas/calmas/ambient/melancólicas/orquestrais ficam FORA do automático (exceto nicho bebê/sono).
+    const SLOW_TAG_RX = /(ambient|piano|strings|jazz|bells|fantasy|rpg|adventure|space|soft|calm|lofi|chill|acoustic|classical|relax|lullaby|meditat|slow|sleep|sad|melanchol|nostalg|romantic|waltz|folk|lento|suave)/i;
+    const trackOk = (t) => !t.excluded && t.auto !== false && (!t.duration || Number(t.duration) >= 8.5) && !BAD_MOOD_RX.test(`${t.mood || ""} ${(t.tags || []).join(" ")} ${t.title || ""}`) && (calmNiche || (t.mood !== "calm" && !SLOW_TAG_RX.test(`${(t.tags || []).join(" ")} ${t.title || ""}`)));
+    const ENERGETIC_TAG_RX = /(electronic|synth|beats?|techno|funky|house|edm|dance|pop|upbeat|happy|drums?|commercial|veo|groove|percussion|funk)/i;
     const moodOk = (t) => trackOk(t) && (calmNiche ? t.mood === "calm" : (/^(upbeat|happy|bright|commercial|energetic|pop)$/.test(t.mood || "") || !t.mood));
     const inCat = catalogTracks().filter((t) => t.category === cat && moodOk(t)).map((t) => t.file);
     const allMood = catalogTracks().filter(moodOk).map((t) => t.file);
     // V130: prioridade máxima para faixas alegres/upbeat/pop sem dramático/velório
     const happyPool = catalogTracks().filter((t) => /^(upbeat|happy|bright|energetic|pop)$/.test(t.mood || "") && trackOk(t)).map((t) => t.file);
     const veoPool = catalogTracks().filter((t) => t.category === "veo" && trackOk(t)).map((t) => t.file);
-    const pool = happyPool.length >= 4 ? happyPool : (inCat.length >= 4 ? inCat : (veoPool.length >= 4 ? veoPool : (allMood.length ? allMood : all)));
+    const strongPool = catalogTracks().filter((t) => trackOk(t) && /^(upbeat|happy|bright|energetic|pop)$/.test(t.mood || "") && ENERGETIC_TAG_RX.test(`${(t.tags || []).join(" ")} ${t.title || ""}`)).map((t) => t.file);
+    const pool = strongPool.length >= 4 ? strongPool : happyPool.length >= 4 ? happyPool : (inCat.length >= 4 ? inCat : (veoPool.length >= 4 ? veoPool : (allMood.length ? allMood : all)));
     const notLast = pool.filter((p) => p !== last);
     out.push(...shuffle(notLast.filter((p) => !used.includes(p))), ...shuffle(notLast.filter((p) => used.includes(p))));
     const slug = String(id || "").replace(/_/g, "-");
-    out.push(trk && trk.arquivoPreviewMp3, `tracks/${slug}-01.mp3`, "tracks/trap-pesado.mp3");
+    // v143: sem fallbacks cegos (trap-pesado etc.) — só faixas já filtradas como energéticas
+    out.push(...shuffle(veoPool.filter((p) => !out.includes(p))));
     const bannedFiles = new Set(catalogTracks().filter((t) => !trackOk(t)).map((t) => t.file));
     return [...new Set(out.filter((f) => f && (f === manual || !bannedFiles.has(f))))];
   }
@@ -2392,6 +2397,7 @@ window.NX_CACHE_VERSION = "v142_clip_errors_hook_sacolinha_cta"; // cache de kit
 
               let remaining = hasManual ? 1 : 12;
               let chosen = null;
+              let slowFallback = null;
               for (const relPath of localCandidates) {
                 try {
                   const testRes = await origFetch(`./${relPath.replace(/^\/+/, "")}`);
@@ -2400,12 +2406,16 @@ window.NX_CACHE_VERSION = "v142_clip_errors_hook_sacolinha_cta"; // cache de kit
                     const blob = await testRes.blob();
                     const metrics = await analyzeMusicBuffer(blob);
                     const candObj = { relPath, blob, metrics, score: metrics ? metrics.score : 50 };
+                    // v143: rejeita faixa lenta/sem energia (BPM medido < 104 ou energia fraca) no modo automático; guarda só como último recurso
+                    const tooSlow = !hasManual && !isCalmBaby && metrics && (metrics.bpm < 104 || metrics.energy < 0.05);
+                    if (tooSlow) { if (!slowFallback || candObj.score > slowFallback.score) slowFallback = candObj; remaining--; if (remaining <= 0) break; continue; }
                     if (!chosen || candObj.score > chosen.score) chosen = candObj;
                     remaining--;
                     if (hasManual || !metrics || remaining <= 0) break;
                   }
                 } catch {}
               }
+              if (!chosen && slowFallback) chosen = slowFallback;
               if (chosen) {
                 const mp3OkUrl = URL.createObjectURL(chosen.blob);
                 pushUsedItem(STORAGE_USED_TRACKS, chosen.relPath);
