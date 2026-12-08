@@ -1369,7 +1369,7 @@ const VEO_NEGATIVE_PROMPT =
   "cross-dissolve at start, fade-in transparency, ghosting at 00:00, double exposure, " +
   "neon rings, glowing halos, glowing outline, white contour, sparkles, star particles, light rays, lens flare, split-screen, product swap, " +
   "horizontal flip, mirrored framing, incoherent disassembly, detached parts, altered shape, wrong colors, black cutout background, extra handles, extra legs, third leg, duplicated parts, mutated structure, invented parts, chiral morphing, shape warping, spinning like a top, " +
-  "invented stands or sockets, floating object, balanced on thin tip, " +
+  "invented stands or sockets, balanced on thin tip, " +
   "heavy motion blur, smeared transitions, duplicate units, extra fingers, idle hands, frozen last frame, static hold at end, embedded voice";
 
 function hasElongatedHandleOrGrip(text = "") {
@@ -1647,8 +1647,8 @@ const VEO_PILLAR_FIXES = {
   zero_ghosting_start: "CRISP FRAME 0 START: frame 0 at 00:00 MUST begin immediately at 100% solid opaque full-frame sharpness — strictly NO cross-dissolve, NO fade-in transparency, NO double-exposure ghosting, NO blended transition frames at 00:00.",
   product_fidelity: "LAW ZERO STRUCTURAL FIDELITY: 100% identical silhouette, proportions, colors, and exact component count to the reference Hero PNG in every single frame — ZERO extra legs, ZERO extra handles or tabs, ZERO incoherent disassembly, ZERO horizontal flip or mirror swap, rigid solid object with anatomically perfect 5-finger hands.",
   continuous_motion_end: "CONTINUOUS LIVE MOTION UNTIL FINAL FRAME (7.5s-10.0s): keep smooth slider glide or slow push-in hero shot actively moving all the way through 00:07.5–00:10.000 — strictly NEVER freeze, NEVER pause, NEVER hold a static camera or pose in the closing 2.5 seconds.",
-  real_use_demo: "COHERENT FUNCTIONAL REAL-USE DEMO: show a realistic adult hand with strictly five natural fingers holding ONLY the outer ergonomic handle area without covering the mechanism or deforming small parts, demonstrating natural functional handling/adjustment (zero idle gestures, zero floating, zero balancing upright on handle tips).",
-  physics_ok: "ZERO GHOST PHYSICS: strict real-world stability — product ALWAYS resting naturally flat on clean lit niche workbench with grounded contact shadow or held ergonomically by a 5-finger hand; strictly NO standing upright on handle tips, NO balancing vertically without support, NEVER floating.",
+  real_use_demo: "COHERENT FUNCTIONAL REAL-USE DEMO: show a realistic adult hand with strictly five natural fingers holding ONLY the outer ergonomic handle area without covering the mechanism or deforming small parts, demonstrating natural functional handling/adjustment (zero idle gestures, zero balancing precariously on handle tips).",
+  physics_ok: "STABLE CLEAN PRESENTATION: the product stays perfectly still, rigid and stable — either floating/levitating cleanly in a soft-lit 3D studio, resting firmly on a surface, or held ergonomically by a 5-finger hand; strictly NO tipping, NO falling over, NO wobbling, NO spinning, NO deformation and NO balancing precariously on a thin tip.",
   five_fingers: "Anatomically perfect human hands: strictly five natural fingers per visible hand, natural thumb placement, no merged, missing or extra fingers.",
   dynamic_pace: "Clean crisp hard cuts with continuous live camera motion from 00:00 to 00:10.000, razor-sharp optical focus, NO heavy motion blur, NO frozen final frames.",
 };
@@ -1804,7 +1804,7 @@ const CINEMA_LIGHT_SWEEPS = [
 ];
 // ============================================================================
 // v134 — MOTOR LIMPO DUAL VEO 3.1 FAST: 2 clipes de 4s em paralelo (fal-ai/veo3.1/fast/image-to-video) + compositor de 10s com 3 cortes secos reais.
-// Shot 1 = dolly-in frontal na bancada | Shot 2 = slider glide 3/4 de textura. Produto RÍGIDO e deitado na horizontal em ambos; só a câmera se move.
+// v137: Shot 1 = push-in com produto inteiro | Shot 2 = glide/órbita leve nos detalhes. Produto RÍGIDO, estável e flutuando limpo em estúdio 3D em ambos; só a câmera se move.
 // Substitui toda a lógica antiga (mapa de direção por papel, órbita, prompts de 6 blocos por papel de ângulo).
 // ============================================================================
 const DUAL_CLIP_SECONDS = 5; // Kling 2.5 Turbo Pro = 5s; no fallback Veo o clipe sai com 4s (o compositor usa frações do clipe real)
@@ -2101,7 +2101,7 @@ async function auditVideoPillars(body, falKey) {
       '"zero_ghosting_start":0-10 (inspect Frame 1 at 00:00 strictly: 10 ONLY if 100% opaque, razor-sharp, single clean frame; <7 if ANY cross-dissolve, fade-in transparency, black bleed, or double-exposure ghosting appears at 00:00),' +
       '"product_fidelity":0-10 (compare strictly against Image 1 Reference: 10 ONLY if 100% identical silhouette, exact component count, ZERO extra legs/handles/tabs, ZERO incoherent disassembly, ZERO horizontal mirror flip, and strictly 5 natural fingers on every visible hand),' +
       '"continuous_motion_end":0-10 (compare Frame 4 [~7.6s] vs Frame 5 [~9.6s]: 10 ONLY if clear continuous camera movement or live action continues to 00:10; <7 if the last 2.5 seconds look frozen, static, or identical),' +
-      '"real_use_demo":0-10 (10 ONLY if real functional usage/presentation looks physically coherent, grounded, and natural with zero idle purposeless hands or impossible physics),' +
+      '"real_use_demo":0-10 (10 ONLY if the presentation looks stable, rigid and natural — a clean floating/levitating studio presentation is ALLOWED — with zero tipping, falling, wobbling, deformation, idle purposeless hands or impossible product behavior),' +
       '"corrective_hint_en":"concise English corrective directive targeting ONLY the failing criteria (empty string if all >= 9.5)",' +
       '"issues":["short Brazilian Portuguese notes describing exact defects found, max 4"]}',
   ].join("\n");
