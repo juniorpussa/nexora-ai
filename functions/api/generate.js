@@ -1587,6 +1587,30 @@ function buildKlingPayload({ prompt, negativePrompt, imageUrl }) {
 }
 
 
+// v139: data URL (JPEG 720x1280 em base64) -> fal storage (URL https). Evita payloads gigantes/recusa de data URI no image_url do Kling. Falhou? devolve "" e segue com a data URL.
+async function uploadDataUrlToFalStorage(falKey, dataUrl) {
+  try {
+    const m = /^data:([^;,]+);base64,(.+)$/is.exec(String(dataUrl || ""));
+    if (!m) return "";
+    const mime = m[1].toLowerCase();
+    const bin = Uint8Array.from(atob(m[2].replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+    const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
+    const init = await fetch("https://rest.alpha.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3", {
+      method: "POST",
+      headers: { Authorization: `Key ${falKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ content_type: mime, file_name: `nexora-keyframe.${ext}` }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!init.ok) return "";
+    const j = await init.json();
+    if (!j || !j.upload_url || !j.file_url) return "";
+    const put = await fetch(j.upload_url, { method: "PUT", headers: { "Content-Type": mime }, body: bin, signal: AbortSignal.timeout(20000) });
+    return put.ok ? String(j.file_url) : "";
+  } catch (_) {
+    return "";
+  }
+}
+
 // v136 Kling 2.5 Turbo Pro image-to-video: image_url única (Hero 720x1280 deitado), duration "5", negative_prompt explícito. SEM aspect_ratio (herda 9:16 da imagem).
 function buildKling25TurboPayload({ prompt, negativePrompt, imageUrl }) {
   return {
@@ -1594,7 +1618,6 @@ function buildKling25TurboPayload({ prompt, negativePrompt, imageUrl }) {
     image_url: imageUrl,
     duration: "5",
     negative_prompt: String(negativePrompt || KLING25_NEGATIVE_PROMPT).slice(0, 900),
-    cfg_scale: 0.7,
   };
 }
 
@@ -1655,7 +1678,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v138_scene3d_rigid_cta_fix";
+const PIPELINE_VERSION = "v139_kling_hosted_image_real_error";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -4941,17 +4964,32 @@ export async function onRequestPost(context) {
           };
       };
       let veoRefUsedFallback = false;
+      let klingDebug = null;
       for (const model of effectiveChain.slice(chainSkip)) {
         let payload;
         if (model === CLIP_MODEL_KLING25_TURBO_PRO) {
           // v135: Kling 2.5 Turbo Pro (5s, 9:16) — mesma imageUrl Hero única dos 2 shots; só a câmera se move
           if (!veoContinuousMeta) veoContinuousMeta = buildDualMeta();
           veoClipSeconds = DUAL_CLIP_SECONDS;
+          let klingImage = stitch.imageUrl;
+          let klingImageKind = /^data:/i.test(klingImage) ? "data_url" : "https_url";
+          if (klingImageKind === "data_url") {
+            const hosted = await uploadDataUrlToFalStorage(falKey, klingImage);
+            if (hosted) { klingImage = hosted; klingImageKind = "fal_storage_url"; }
+          }
           payload = buildKling25TurboPayload({
             prompt: toFalSafePrompt(veoContinuousMeta.prompt, 2480),
             negativePrompt: veoContinuousMeta.klingNegativePrompt,
-            imageUrl: stitch.imageUrl,
+            imageUrl: klingImage,
           });
+          klingDebug = {
+            imageKind: klingImageKind,
+            imageChars: String(klingImage).length,
+            promptChars: payload.prompt.length,
+            negativeChars: payload.negative_prompt.length,
+            duration: payload.duration,
+            fields: Object.keys(payload),
+          };
         } else if (isVeoModel(model)) {
           // fallback Veo 3.1 Fast/Lite do modo dual: clipe de 4s (Veo só aceita 4/6/8), 1 imagem base, sem 2ª referência
           veoClipSeconds = DUAL_VEO_FALLBACK_SECONDS;
@@ -5047,6 +5085,7 @@ export async function onRequestPost(context) {
         label: CLIP_MODEL_LABELS[usedEndpoint],
         videoEngine,
         engineAttempts: attempts,
+        klingDebug,
         pipeline: PIPELINE_VERSION,
         veoNativeAudio: false,
         generateAudio: false,
@@ -5274,12 +5313,15 @@ export async function onRequestPost(context) {
       const errMsg = formatFalError(upstream?.data, "Falha ao iniciar geração na IA.");
       const isBal = isFalBalanceExhausted(upstream?.data) || isFalBalanceExhausted(errMsg);
       if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, errMsg);
+      const upStatus = Number(upstream?.status || 0);
+      const outStatus = isBal ? 503 : (upStatus >= 400 && upStatus < 500 && ![401, 402, 403, 429].includes(upStatus) ? 422 : 502);
       return jsonResponse({
-        error: `${errMsg} [HTTP ${upstream?.status || 0}]`,
+        error: `${errMsg} [HTTP ${upStatus}]`,
+        ...(clipMeta ? { debug: { engineAttempts: clipMeta.engineAttempts, klingDebug: clipMeta.klingDebug || null, pipeline: clipMeta.pipeline } } : {}),
         
         ...(typeof debit.newBalance === "number" ? { credits: debit.newBalance + creditCost } : {}),
         refunded: creditCost > 0,
-      }, isBal ? 503 : 502);
+      }, outStatus);
     }
 
     const upData = upstream.data || {};

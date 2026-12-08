@@ -7742,7 +7742,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const isWatchBuild = isCurrentProductWatch();
       // Fôlego seguro para fila controlada (máx 2 simultâneos = 2 ondas sem estourar 429/502 na fal.ai)
       const minHeadroom = targetSec >= 30 ? 540 : targetSec >= 20 ? 480 : targetSec >= 15 ? 360 : 330;
-      const limitSec = rawLimitSec === 270 ? Math.max(rawLimitSec, minHeadroom) : rawLimitSec;
+      const limitSec = rawLimitSec === 270 ? Math.max(rawLimitSec, minHeadroom + ((videoEngine.value || "veo31_fast") === "veo31_fast" ? 90 : 0)) : rawLimitSec;
       const chosenEngine = videoEngine.value || "veo31_fast";
       const isVeoContinuous = chosenEngine === "veo31_fast" || chosenEngine === "veo31_ultra";
       const isVeoUltra = chosenEngine === "veo31_ultra";
@@ -8340,8 +8340,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                   pipeStates[i].status = att === 1 ? (isSeedance25 ? "Camada 2: Seedance 2.5 Reference-to-Video..." : "3D GPU: enviando...") : `3D GPU: retry ${att}/3...`;
                   renderPipelineUI();
                   // 1 imagem base limpa e real composta sobre fundo claro/cenário neutro (720x1280 JPEG opaco, zero canal alfa e zero fundo preto)
+                  let kfSrcForSend = kfUrl;
+                  if (isVeoContinuous && /^https?:\/\//i.test(String(kfUrl || ""))) {
+                    try { kfSrcForSend = await blobToDataUrl(await fetchMediaBlob(kfUrl)); } catch (e) { kfSrcForSend = kfUrl; }
+                  }
                   const kfSend = isVeoContinuous && typeof window.NX_COMPOSE_VEO_REF_720x1280 === "function"
-                    ? await window.NX_COMPOSE_VEO_REF_720x1280(kfUrl)
+                    ? await window.NX_COMPOSE_VEO_REF_720x1280(kfSrcForSend)
                     : await window.NX_FLATTEN_OPAQUE(kfUrl);
                   let refsSend;
                   let keyframeImagesSend;
@@ -8468,7 +8472,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 } catch (err) {
                   if (attemptTimedOut && !runSignal.aborted && !deadlineReached) {
                     // Timeout do motor: troca IMEDIATA para o próximo motor da cadeia (sem esperar backoff)
-                    chainSkip = Math.min(3, chainSkip + 1);
+                    chainSkip = (isVeoContinuous && !isVeoUltra) ? 0 : Math.min(3, chainSkip + 1); // Kling é motor único: mantém o limite longo
                     clipErr = new Error("Motor lento (timeout) — trocando para fallback rápido");
                     lastClipErrorMsg = clipErr.message;
                     if (att < 3) {
@@ -15755,7 +15759,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     const sec = Number($("minDuration")?.value || 10) || 10;
     // 1) Preenchimento INSTANTÂNEO (0ms) fiel ao produto, nicho, duração e CTA blindada (sem "carrinho laranja")
-    const instantText = shieldTikTokCta(buildNicheScript(prod, sec));
+    const instantText = nxNormalizeCtaImperative(shieldTikTokCta(buildNicheScript(prod, sec)));
     const ta = $("inlineVoiceScript");
     if (ta) {
       ta.value = instantText;
@@ -15778,7 +15782,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (aiText && ta && ta.value === instantText) {
         const platNow = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
         const metaNow = typeof inferPtMeta === "function" ? inferPtMeta(shortProductName(prod)) : { poss: "o seu" };
-        const cleanAi = enforceTvCommercialRange(aiText, sec, platNow, metaNow);
+        const cleanAi = nxNormalizeCtaImperative(enforceTvCommercialRange(aiText, sec, platNow, metaNow));
         ta.value = cleanAi;
         ta.dataset.autoGen = "nx";
         ta.dispatchEvent(new Event("input", { bubbles: true }));
@@ -15796,6 +15800,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
     }
   }
+  // v139: concordância do imperativo comercial ("você") na resposta do botão Gerar Narração Persuasiva:
+  // "garante o seu"→"garanta o seu", "não perde tempo"→"não perca tempo", "toca no botão"→"toque no botão", "clica"→"clique", "Para tudo e garante"→"Garanta".
+  function nxNormalizeCtaImperative(txt) {
+    return String(txt || "")
+      .replace(/\bpara\s+tudo\s+e\s+(?:garante|garanta)\b/gi, "Garanta")
+      .replace(/\b([Gg])arante\s+(o|a)\s+(seu|sua)\b/g, (m, c, a, b) => c + "aranta " + a + " " + b)
+      .replace(/\bn[ãa]o\s+perde\s+tempo\b/gi, (m) => m.replace(/perde/i, "perca"))
+      .replace(/\b([Tt])oca\s+(no|em)\s+bot[ãa]o\b/g, (m, c, p) => c + "oque " + p + " botão")
+      .replace(/\bclica\b/gi, (m) => (m[0] === "C" ? "Clique" : "clique"));
+  }
+  window.NX_NORMALIZE_CTA_IMPERATIVE = nxNormalizeCtaImperative;
   window.NX_GENERATE_NARRATION = () => { const b = $("btnAutoInlineScript"); if (b) return onGenerateNarration(b); };
 
   // Captura: bloqueia os geradores antigos (v14 sobrescrevia o roteiro 60ms depois)
@@ -17225,7 +17240,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=138b"></script>
+  <script src="./nexora-cinema-ui.js?v=139"></script>
 
 <script>
 (function(){
