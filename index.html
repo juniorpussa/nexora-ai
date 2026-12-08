@@ -3214,16 +3214,16 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     }
 
     function getUrgencyPlatformCtaVariants(activePlat, meta) {
-      // CTAs obrigatórias e seguras TikTok Shop (nos últimos 2s • ZERO 'sacolinha', ZERO 'carrinho', ZERO preços/marcas externas)
+      // v142: CTA padrão TikTok Shop nos últimos 2s = "clique na sacolinha aqui embaixo" (ZERO 'carrinho', ZERO 'link abaixo', ZERO preços/marcas externas)
       const poss = (meta && meta.poss) ? meta.poss : "o seu";
       const pools = {
         tiktok: [
-          `Garanta o seu agora mesmo no botão da tela!`,
-          `Aproveite enquanto está disponível, toque no botão aqui embaixo!`,
-          `Garanta o seu hoje mesmo tocando no botão aqui embaixo!`,
-          `Toque no botão aqui embaixo agora e garanta ${poss}!`,
-          `Garanta ${poss} agora no botão aqui embaixo!`,
-          `Aproveite agora e toque no botão aqui embaixo!`
+          `Garanta o seu agora, clique na sacolinha aqui embaixo!`,
+          `Aproveite agora e clique na sacolinha aqui embaixo!`,
+          `Garanta o seu hoje mesmo, clique na sacolinha aqui embaixo!`,
+          `Não perca tempo, clique na sacolinha aqui embaixo e garanta ${poss}!`,
+          `Garanta ${poss} agora, clique na sacolinha aqui embaixo!`,
+          `Aproveite e clique na sacolinha aqui embaixo agora!`
         ],
         whatsapp: [
           `Chama no WhatsApp agora e peça ${poss}!`,
@@ -4247,7 +4247,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         const txt = await res.text();
         let data;
         try { data = JSON.parse(txt); } catch { const e = new Error(`Resposta inválida (HTTP ${res.status}).`); e.status = res.status; throw e; }
-        if (!res.ok || data.error) { const e = new Error(data.error || `Erro HTTP ${res.status}`); e.status = res.status; e.code = data.code || ""; e.billingUrl = data.billingUrl || ""; throw e; }
+        if (!res.ok || data.error) { const baseMsg = String(data.error || `Erro HTTP ${res.status}`); const kdbg = data && data.debug && data.debug.klingDebug ? ` | payload Kling: ${JSON.stringify(data.debug.klingDebug).slice(0, 240)}` : ""; const e = new Error((/HTTPs*d{3}/i.test(baseMsg) ? baseMsg : `${baseMsg} [HTTP ${res.status}]`) + kdbg); e.status = res.status; e.debug = data.debug || null; e.code = data.code || ""; e.billingUrl = data.billingUrl || ""; throw e; }
         return data;
       } catch (err) {
         if (outerSignal && outerSignal.aborted) throw new Error("ABORTED_RUN");
@@ -8341,7 +8341,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             resolveCut1Photo(kfUrl);
           }
 
-          if (!kfUrl || !wantsGpu || runSignal.aborted || deadlineReached) return;
+          if (!kfUrl || !wantsGpu || runSignal.aborted || deadlineReached) {
+            if (deadlineReached && kfUrl && wantsGpu && !cutErrors[i]) cutErrors[i] = `Limite global de ${limitSec}s atingido antes de enviar o clipe (geração dos keyframes demorou)`;
+            return;
+          }
 
           // v91: AUDITORIA OBRIGATORIA do frame-base (Gemini 2.5 Flash) ANTES de qualquer GPU de video: nunca envia frame sujo ou com suporte inventado
           try {
@@ -8563,7 +8566,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     }
                     break;
                   }
-                  if (err.message === "ABORTED_RUN") return;
+                  if (err.message === "ABORTED_RUN") {
+                    // v142: nunca sair em silêncio — registra o motivo real e resgata o melhor clipe já gerado (ex.: regeração interrompida pelo limite global)
+                    if (veoBest && veoBest.url && !readyClipUrls[i]) {
+                      readyClipUrls[i] = veoBest.url;
+                      cutErrors[i] = "";
+                      pipeStates[i].done = true;
+                      fetchMediaBlob(veoBest.url).then((b) => { preloadedMediaBlobs[i] = b; }).catch(() => {});
+                      renderPipelineUI();
+                    } else if (deadlineReached) {
+                      cutErrors[i] = `Limite global de ${limitSec}s atingido durante: ${pipeStates[i].status || "geração"}${lastClipErrorMsg ? " | último erro: " + lastClipErrorMsg : ""}`;
+                      pipeStates[i].status = "❌ " + cutErrors[i].slice(0, 140);
+                      renderPipelineUI();
+                    } else if (!userCancelled && !finishEarly) {
+                      cutErrors[i] = `Interrompido durante: ${pipeStates[i].status || "geração"}${lastClipErrorMsg ? " | último erro: " + lastClipErrorMsg : ""}`;
+                    }
+                    return;
+                  }
                   clipErr = err;
                   lastClipErrorMsg = err.message || "Erro no motor 3D";
                   if (err.status === 402 || err.status === 403 || err.code === "FAL_BALANCE_EXHAUSTED") {
@@ -8591,7 +8610,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               }
               if (clipErr && !readyClipUrls[i]) {
                 cutErrors[i] = clipErr.message || "Falha ao gerar clipe 3D";
-                pipeStates[i].status = `❌ falhou 3D: ${cutErrors[i].slice(0, 42)}`;
+                pipeStates[i].status = `❌ falhou 3D: ${cutErrors[i].slice(0, 140)}`;
                 renderPipelineUI();
               }
             } finally {
@@ -8601,7 +8620,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (outerErr.message === "ABORTED_RUN") return;
             lastClipErrorMsg = outerErr.message || "Falha na GPU";
             cutErrors[i] = lastClipErrorMsg;
-            pipeStates[i].status = `❌ falhou 3D: ${lastClipErrorMsg.slice(0, 42)}`;
+            pipeStates[i].status = `❌ falhou 3D: ${lastClipErrorMsg.slice(0, 140)}`;
             renderPipelineUI();
           }
         };
@@ -8639,7 +8658,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (readyClipUrls[idx]) {
               return `<div style="color:#86efac;">✅ Corte ${idx + 1} (${act.shortLabel}): PRONTO (salvo — 0 créditos no retry)</div>`;
             }
-            const errDet = cutErrors[idx] || (keyframeUrls[idx] ? "Clipe 3D não concluiu após 3 retries" : "Foto 4K não concluiu após 3 retries");
+            const errDet = cutErrors[idx] || lastClipErrorMsg || (keyframeUrls[idx] ? "Clipe 3D não concluiu após 3 retries" : "Foto 4K não concluiu após 3 retries");
             return `<div style="color:#fca5a5;">❌ Corte ${idx + 1} (${act.shortLabel}): FALHOU — ${errDet}</div>`;
           }).join("");
           const rescuedChips = readyClipUrls
@@ -15303,7 +15322,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
   function shieldTikTokCta(text) {
     let t = String(text || "")
+      .replace(/\bclique\s+na\s+sacolinha\s+aqui\s+embaixo\b/gi, "\u0001NXCTA\u0001")
       .replace(/\b(?:sacolinha|carrinho(?!\s+de\s))\b/gi, "")
+      .replace(/\u0001NXCTA\u0001/g, "clique na sacolinha aqui embaixo")
       .replace(/\b(?:toque|clique|clica|toca)\s+(?:no|em)\s+link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "toque no botão aqui embaixo")
       .replace(/\blink\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "")
       .replace(/\b(?:bot[ãa]o|selo)\s+laranja\b/gi, "botão")
@@ -15335,10 +15356,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // CTA OBRIGATÓRIA e segura nos últimos 2s (8.0s–10.0s) para TikTok Shop:
     // ZERO 'sacolinha', ZERO 'carrinho', ZERO preços, ZERO marcas externas.
     const nxClosings = [
-      "Para tudo e garante o seu agora mesmo no botão da tela!",
-      "Não perde tempo, toca no botão aqui embaixo e garante o seu agora!",
-      "Garante o seu hoje mesmo tocando no botão da tela!",
-      "Toca no botão aqui embaixo agora e garante o seu!",
+      "Garanta o seu agora, clique na sacolinha aqui embaixo!",
+      "Aproveite agora e clique na sacolinha aqui embaixo!",
+      "Não perca tempo, clique na sacolinha aqui embaixo e garanta o seu!",
+      "Garanta o seu hoje mesmo, clique na sacolinha aqui embaixo!",
     ];
     const nxBigrams = (x) => {
       const w = String(x || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((y) => y.length > 1);
@@ -15348,14 +15369,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     };
     const nxStopBg = /^(de |da |do |em |o |a |e |no |na |para |com |um |uma |seu |sua )|( de| da| do| em| o| a| e| no| na| para| com)$/;
     const nxShares = (c, rest) => { const rb = nxBigrams(rest); for (const g of nxBigrams(c)) if (rb.has(g) && !nxStopBg.test(g)) return true; return false; };
-    const nxGoodCta = /(?:no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo)|to(?:ca|que|cando)\s+no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo))/i;
-    const nxBadCta = /(sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
+    const nxGoodCta = /clique\s+na\s+sacolinha\s+aqui\s+embaixo/i;
+    const nxBadCta = /(carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
     const ctaStart = (String(rawText || "").length + d) % nxClosings.length;
     let t = shieldTikTokCta(rawText);
+    if (isTikTok) {
+      // v142: padroniza qualquer variante de CTA ("toque no botão", "clique na sacolinha", "em baixo") para a expressão exata
+      t = t
+        .replace(/\b(?:clique|clica|toque|toca|aperte|aperta)\s+(?:na|no|em)\s+(?:sacolinha|bot[ãa]o)(?:\s+(?:da\s+tela|aqui\s+em\s?baixo|embaixo|abaixo))?/gi, "clique na sacolinha aqui embaixo")
+        .replace(/\bem\s+baixo\b/gi, "embaixo");
+    }
     // PÓS-GERAÇÃO: qualquer sentença que ainda cite sacolinha/carrinho/botão laranja/link na bio é removida (entra CTA segura obrigatória)
     let nxCartTail = false;
     {
-      const nxCartRx = /\b(?:sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o))/i;
+      const nxCartRx = /\b(?:carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o|abaixo))/i;
       const nxSents = t.split(/(?<=[.!?])\s+/);
       if (nxSents.some((x) => nxCartRx.test(x))) nxCartTail = nxCartRx.test(nxSents[nxSents.length - 1]);
       if (nxSents.some((x) => nxCartRx.test(x))) t = nxSents.filter((x) => !nxCartRx.test(x)).join(" ").trim();
@@ -15863,7 +15890,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (aiText && ta && ta.value === instantText) {
         const platNow = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
         const metaNow = typeof inferPtMeta === "function" ? inferPtMeta(shortProductName(prod)) : { poss: "o seu" };
-        const cleanAi = nxNormalizeCtaImperative(enforceTvCommercialRange(aiText, sec, platNow, metaNow));
+        const cleanAi = nxNormalizeCtaImperative(enforceTvCommercialRange(nxEnsureImpactHook(aiText, platNow), sec, platNow, metaNow));
         ta.value = cleanAi;
         ta.dataset.autoGen = "nx";
         ta.dispatchEvent(new Event("input", { bubbles: true }));
@@ -15881,6 +15908,27 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
     }
   }
+  // v142: GANCHO FORTÍSSIMO nos 2 primeiros segundos (TikTok Shop). Abertura morna/descritiva ("Apare suas unhas com precisão") ganha um gancho de quebra de padrão na frente.
+  const NX_IMPACT_HOOKS = [
+    "Chega de perder tempo com isso!",
+    "Pare tudo: isso resolve na hora!",
+    "Ninguém te contou esse truque!",
+    "Isso resolve o problema na hora!",
+    "Olha o que acaba com essa dor de cabeça!"
+  ];
+  function nxEnsureImpactHook(txt, plat) {
+    const t = String(txt || "").trim();
+    if (!t) return t;
+    if (plat && !String(plat).toLowerCase().includes("tiktok")) return t;
+    const first = (t.match(/^[^.!?]+[.!?]?/) || [""])[0].trim();
+    const STRONG = /^(chega\s+de|pare|para\s+de|cansou|cansad[oa]|quer\s|sabe\s+quando|imagina|aten[cç][aã]o|ningu[eé]m|se\s+tem\s+uma\s+coisa|eu\s+morro|como\s+eu\s+tenho|isso\s+(?:resolve|muda|acaba)|olha\s+(?:o\s+que|s[óo])|voc[eê]\s+(?:j[áa]|ainda|n[ãa]o)|nunca\s+mais|adeus|acabou|espera|segredo|se\s+liga)/i;
+    const words = first.split(/\s+/).filter(Boolean).length;
+    if (STRONG.test(first) && words <= 14) return t;
+    if (/[?!]$/.test(first) && words <= 10) return t;
+    const pick = NX_IMPACT_HOOKS[(t.length + words) % NX_IMPACT_HOOKS.length];
+    return pick + " " + t;
+  }
+  window.NX_ENSURE_IMPACT_HOOK = nxEnsureImpactHook;
   // v139: concordância do imperativo comercial ("você") na resposta do botão Gerar Narração Persuasiva:
   // "garante o seu"→"garanta o seu", "não perde tempo"→"não perca tempo", "toca no botão"→"toque no botão", "clica"→"clique", "Para tudo e garante"→"Garanta".
   function nxNormalizeCtaImperative(txt) {
@@ -17321,7 +17369,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=141"></script>
+  <script src="./nexora-cinema-ui.js?v=142"></script>
 
 <script>
 (function(){

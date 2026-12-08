@@ -18,13 +18,13 @@
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
 const NEXORA_HOOK_CTA_ENFORCED_V3 =
-  "HOOK & CTA LOCK: Opening sentence MUST start with pain/laziness hook (e.g. 'Se tem uma coisa que eu odeio é...' or 'Eu morro de preguiça de...'; never start with praise or product name; avoid offensive words like 'nojo'). Closing MUST use strong CTA on the screen button without 'link abaixo', 'sacolinha', 'carrinho', prices, or external brands.";
+  "HOOK & CTA LOCK (TikTok Shop): the FIRST sentence (spoken in the first 2 seconds, max 8 words) MUST be an immediate-impact hook — a pattern break or a direct pain that the product solves on the spot (e.g. 'Chega de perder tempo com isso!', 'Isso resolve aquele problema em segundos!'); NEVER lukewarm or descriptive openings like 'Apare suas unhas com precisão', never praise or the product name first; no offensive words. The LAST sentence (final 2 seconds) MUST contain exactly the phrase 'clique na sacolinha aqui embaixo' (correct spelling 'embaixo', never 'no botão'). Never use 'link abaixo', 'carrinho', prices or external brands.";
 
 // [NEXORA_HOOK_CTA_V1]
 const NEXORA_MANDATORY_HOOK_AND_CTA = `REGRA OBRIGATÓRIA DE ROTEIRO (UNIVERSAL):
-1) A PRIMEIRA FRASE deve começar obrigatoriamente com dor real / preguiça do dia a dia usando "Se tem uma coisa que eu odeio é..." ou "Eu morro de preguiça de..." (proibido "nojo" ou ofensas; proibido começar direto pelo elogio).
+1) A PRIMEIRA FRASE (2 primeiros segundos, até 8 palavras) deve ser um GANCHO FORTÍSSIMO de impacto imediato: quebra de padrão ou dor direta resolvida na hora (ex.: "Chega de sofrer com isso!", "Isso resolve em segundos o que você odeia!"). PROIBIDO abertura morna/descritiva (ex.: "Apare suas unhas com precisão"), elogio genérico, nome do produto primeiro ou ofensas.
 2) Apresente o produto resolvendo o problema na prática.
-3) Encerre com CTA forte e direta no botão da tela (EXEMPLO: "Garanta o seu agora mesmo no botão da tela!"; use sempre o imperativo comercial de "você": garanta, aproveite, clique, toque — NUNCA misture "para tudo" com "garante"). NUNCA use "link abaixo", "sacolinha", "carrinho", preços ou marcas externas.`;
+3) Encerre nos últimos 2 segundos com a CTA padrão do TikTok Shop contendo EXATAMENTE "clique na sacolinha aqui embaixo" (ex.: "Garanta o seu agora, clique na sacolinha aqui embaixo!"; grafia correta "embaixo"; imperativo comercial de "você": garanta, aproveite, clique — NUNCA misture "para tudo" com "garante"). NUNCA use "link abaixo", "carrinho", preços ou marcas externas.`;
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
 const FAL_SYNC_BASE = "https://fal.run";
@@ -488,7 +488,9 @@ function sanitizeCopyClaims(input, opts = {}) {
   t = t
     .replace(/\b(?:bot[ãa]o|selo)\s+laranja\b/gi, "botão")
     .replace(PDF_COMPETITOR_RX, "")
+    .replace(/\bclique\s+na\s+sacolinha\s+aqui\s+embaixo\b/gi, "\u0001NXCTA\u0001")
     .replace(/\b(?:sacolinha|carrinho(?!\s+de\s))\b/gi, "")
+    .replace(/\u0001NXCTA\u0001/g, "clique na sacolinha aqui embaixo")
     .replace(/\b(?:toque|clique|clica|toca)\s+(?:no|em)\s+link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "toque no botão aqui embaixo")
     .replace(/\blink\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "");
   for (const rx of SCARCITY_RXS) t = t.replace(rx, "");
@@ -1678,7 +1680,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v141_linear_camera_scene_zoom_music35";
+const PIPELINE_VERSION = "v142_clip_errors_hook_sacolinha_cta";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2443,7 +2445,7 @@ async function generateNarrationScript(body, falKey) {
           ? "encerre OBRIGATORIAMENTE nos últimos 2 segundos chamando para mandar mensagem no WhatsApp aqui embaixo"
           : platform.includes("face")
             ? "encerre OBRIGATORIAMENTE nos últimos 2 segundos chamando para tocar em Saiba Mais aqui embaixo"
-            : "encerre OBRIGATORIAMENTE nos últimos 2 segundos (8.0s–10.0s) com UMA frase final de CTA forte e segura para TikTok Shop (ex.: 'Garanta o seu agora mesmo no botão da tela!' ou 'Aproveite enquanto está disponível, toque no botão aqui embaixo!'), PROIBIDO citar 'sacolinha', 'carrinho', 'botão laranja', preços, marcas externas ou falsa escassez (nada de 'últimas unidades', 'estoque limitado', 'antes que acabe')";
+            : "encerre OBRIGATORIAMENTE nos últimos 2 segundos (8.0s–10.0s) com UMA frase final de CTA forte para TikTok Shop contendo EXATAMENTE a expressão 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'; grafia correta 'embaixo', nunca 'no botão'), PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo', preços, marcas externas ou falsa escassez (nada de 'últimas unidades', 'estoque limitado', 'antes que acabe')";
 
   const systemPrompt =
     "Você é um locutor e copywriter brasileiro especialista em comerciais vibrantes de TV e vídeos campeões de vendas no TikTok Shop. Escreve narrações enérgicas, naturais, dinâmicas em português do Brasil, sem clichês robóticos e na contagem EXATA de caracteres solicitada.";
@@ -2457,11 +2459,11 @@ async function generateNarrationScript(body, falKey) {
     `Estilo de abertura (gancho): ${vari.gancho}. Nunca cite preço.`,
     NEXORA_HOOK_CTA_ENFORCED_V3,
     NEXORA_MANDATORY_HOOK_AND_CTA,
-    "REGRA N.º 1 DO ROTEIRO — GANCHO OBRIGATÓRIO DE DOR/PREGUIÇA: a primeiríssima frase da narração TEM de começar com 'Se tem uma coisa que eu odeio é...', 'Eu morro de preguiça de...' ou 'Como eu tenho preguiça de...' apontando a dor real do dia a dia (nunca comece direto pelo elogio ou nome do produto; proibido 'nojo' ou ofensas). Em seguida, apresente o produto resolvendo essa dor e feche com CTA forte sem falar 'link abaixo', 'sacolinha' ou 'carrinho'. PROIBIDO gancho genérico ou de outro nicho, como 'pesa na pele', 'cansou de produto que não funciona', 'você merece o melhor' ou 'olha esse produto'. Para ferramentas, alicates, cortadores e acessórios, fale de corte, precisão, firmeza, pegada, acabamento e durabilidade — nunca de pele, hidratação ou cuidado facial. A narração termina com a CTA do TikTok Shop indicada acima.",
+    "REGRA N.º 1 DO ROTEIRO — GANCHO FORTÍSSIMO NOS 2 PRIMEIROS SEGUNDOS: a primeiríssima frase da narração (até 8 palavras) TEM de ser um gancho de impacto imediato — quebra de padrão ou dor direta resolvida na hora (ex.: 'Chega de perder tempo com isso!', 'Isso resolve em segundos o que você mais odeia!'). PROIBIDO abertura morna ou descritiva (ex.: 'Apare suas unhas com precisão'), elogio, nome do produto primeiro, 'nojo' ou ofensas. Em seguida, apresente o produto resolvendo essa dor e feche com a CTA padrão 'clique na sacolinha aqui embaixo'. PROIBIDO gancho genérico ou de outro nicho, como 'pesa na pele', 'cansou de produto que não funciona', 'você merece o melhor' ou 'olha esse produto'. Para ferramentas, alicates, cortadores e acessórios, fale de corte, precisão, firmeza, pegada, acabamento e durabilidade — nunca de pele, hidratação ou cuidado facial. A narração termina com a CTA do TikTok Shop indicada acima.",
     ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
     `Estrutura: gancho forte e vibrante na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova visual e desejo → CTA final que ${ctaPlat}.`,
     `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres (alvo ideal ${targetChars} caracteres), sem ficar curto nem passar do limite.`,
-    "Regras: NUNCA cite marcas registradas nem nomes de marcas/lojas externas; PROIBIDO citar 'sacolinha', 'carrinho', 'botão laranja' ou 'link na bio'; NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE com CTA segura nos últimos 2 segundos (ex.: 'Garanta o seu agora mesmo no botão da tela!' ou 'Aproveite enquanto está disponível, toque no botão aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
+    "Regras: NUNCA cite marcas registradas nem nomes de marcas/lojas externas; PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo' ou 'link na bio' (a ÚNICA menção permitida é a CTA final 'clique na sacolinha aqui embaixo'); NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE nos últimos 2 segundos com a CTA 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
     anteriores.length ? `Não repita ganchos nem frases destes roteiros anteriores: ${anteriores.map((t) => `«${t}»`).join(" ")}` : "",
     `Variação #${String(body.variationNonce || Date.now()).slice(-12)}. Responda SOMENTE com o texto da narração.`,
   ]
@@ -2479,14 +2481,18 @@ async function generateNarrationScript(body, falKey) {
     let t = normalizeCtaImperative(String(rawText || "").replace(/\s{2,}/g, " ").trim());
     // CTA OBRIGATÓRIA e segura nos últimos 2s (8.0s–10.0s) para TikTok Shop:
     // ZERO 'sacolinha', ZERO 'carrinho', ZERO preços, ZERO marcas externas, ZERO falsa escassez.
+    // v142: CTA padrão TikTok Shop com a expressão exata "clique na sacolinha aqui embaixo"
     const closingBank = [
-      "Garanta o seu agora mesmo no botão da tela!",
-      "Aproveite agora, toque no botão aqui embaixo e garanta o seu!",
-      "Garanta o seu hoje mesmo tocando no botão da tela!",
-      "Toque no botão aqui embaixo agora e garanta o seu!",
+      "Garanta o seu agora, clique na sacolinha aqui embaixo!",
+      "Aproveite agora e clique na sacolinha aqui embaixo!",
+      "Não perca tempo, clique na sacolinha aqui embaixo e garanta o seu!",
+      "Garanta o seu hoje mesmo, clique na sacolinha aqui embaixo!",
     ];
-    const GOOD_CTA_RX = /(?:no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo)|to(?:ca|que|cando)\s+no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo))/i;
-    const BAD_CTA_RX = /(sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
+    const GOOD_CTA_RX = /clique\s+na\s+sacolinha\s+aqui\s+embaixo/i;
+    t = t
+      .replace(/\b(?:clique|clica|toque|toca|aperte|aperta)\s+(?:na|no|em)\s+(?:sacolinha|bot[ãa]o)(?:\s+(?:da\s+tela|aqui\s+em\s?baixo|embaixo|abaixo))?/gi, "clique na sacolinha aqui embaixo")
+      .replace(/\bem\s+baixo\b/gi, "embaixo");
+    const BAD_CTA_RX = /(carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
     const bigramsOf = (s) => {
       const w = String(s || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x.length > 1);
       const set = new Set();
@@ -2503,7 +2509,7 @@ async function generateNarrationScript(body, falKey) {
     // PÓS-GERAÇÃO: qualquer sentença que ainda cite sacolinha/carrinho/botão laranja/link na bio é removida (entra CTA segura obrigatória)
     let cartTailRemoved = false;
     {
-      const CART_RX = /\b(?:sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o))/i;
+      const CART_RX = /\b(?:carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o|abaixo))/i;
       const sents = t.split(/(?<=[.!?])\s+/);
       if (sents.some((x) => CART_RX.test(x))) cartTailRemoved = CART_RX.test(sents[sents.length - 1]);
       if (sents.some((x) => CART_RX.test(x))) t = sents.filter((x) => !CART_RX.test(x)).join(" ").trim();
@@ -3620,7 +3626,7 @@ async function creativeDirector(body, falKey) {
   const sec = Number(body?.durationSec || body?.sec || 10) || 10;
   const targetChars = sec <= 12 ? 205 : sec <= 17 ? 308 : sec <= 24 ? 410 : 615;
   const universe = cleanInlineText(String(body?.universeScene || ""), 300);
-  const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "termine com UMA CTA forte de benefício" : "termine com UMA CTA forte e direta (ex.: 'Garanta o seu agora e transforme sua rotina!'; PROIBIDO 'sacolinha', 'carrinho', 'link abaixo', 'link na bio', falsa escassez e repetir na CTA expressões da abertura)";
+  const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "termine com UMA CTA forte de benefício" : "abra com um GANCHO FORTÍSSIMO nos 2 primeiros segundos (quebra de padrão ou dor direta resolvida na hora; nunca abertura morna/descritiva) e termine com UMA CTA contendo exatamente 'clique na sacolinha aqui embaixo' (PROIBIDO 'carrinho', 'link abaixo', 'link na bio', falsa escassez e repetir na CTA expressões da abertura)";
   const extraImgs = (Array.isArray(body?.images) ? body.images : []).slice(0, 2).map((x) => normalizeSingleImage(x, "image/jpeg")).filter(Boolean);
   const imageUrls = [img, ...extraImgs];
 

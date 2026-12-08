@@ -19,7 +19,7 @@ audience, identity (cada peça, cor, textura, proporção, sem marca), hand, sur
 6. `natural hand anatomy with five natural fingers per hand, sharp product consistency across every cut, no turntable spinning, no robotic 360 rotation, no spoken voiceover, no text overlays, no subtitles, no watermarks, no brand logos.`
 
 ## Roteiro PT-BR (psicologia)
-Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prova de ergonomia/praticidade real → Fecho final direto de benefício (ex.: "Garanta o seu agora e transforme sua rotina!" ou "Garanta o seu e tenha acabamento profissional em casa!"); PROIBIDO citar "sacolinha", "carrinho", "link abaixo", "link na bio" e falsa escassez (sanitização pós-geração remove qualquer sentença com esses termos e entra fechamento de benefício); não repetir na CTA expressões da abertura (ex.: "em segundos").: "em segundos"). Mínimo de 1 plano de uso prático real (10s) e 2 (15s+) com mão humana usando o produto. ZERO preço. Tamanho: 10s≈205 chars, 15s≈308, 20s≈410, 30s≈615.
+Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prova de ergonomia/praticidade real → Fecho final (TikTok Shop) com a CTA padrão "clique na sacolinha aqui embaixo" (ex.: "Garanta o seu agora, clique na sacolinha aqui embaixo!"); PROIBIDO "carrinho", "link abaixo", "link na bio" e falsa escassez (sanitização pós-geração remove qualquer sentença com esses termos e garante a CTA padrão); "sacolinha" só nessa CTA final e nunca em prompts de imagem/vídeo; não repetir na CTA expressões da abertura (ex.: "em segundos").: "em segundos"). Mínimo de 1 plano de uso prático real (10s) e 2 (15s+) com mão humana usando o produto. ZERO preço. Tamanho: 10s≈205 chars, 15s≈308, 20s≈410, 30s≈615.
 
 ## Universo travado, micro-ambiente variável por corte
 - **Travado (identidade):** o produto da Hero PNG — forma, cor, peças, proporções — é idêntico em todos os cortes (bloco PRODUCT LOCK). Zero troca de produto, zero fundo cinza liso, gravidade natural (deitado/base larga em repouso, ou empunhado em uso).
@@ -31,7 +31,7 @@ Gancho magnético nos 2 primeiros segundos → contraste dor × alívio → prov
 - **HC2 Modo limpo:** prompt de vídeo sem legenda/gibberish/marca d'água/preço/voz; "9:16" só como parâmetro `aspect_ratio`, nunca no texto. Toggle de legenda desligado = mp4 sem legenda queimada.
 - **HC3 Zero efeito IA:** sem anéis neon, raios, partículas, flares, contorno branco, hexágono/retângulo/círculo luminoso nem motion blur destrutivo; luz natural de estúdio/bancada apenas.
 - **HC4 Movimento contínuo:** cortes de 1,4–2,0s cobrindo 100% do áudio, sem frame congelado.
-- **HC5 Demonstração + fecho:** ≥1 plano (10s) / ≥2 (15s+) com mão de 5 dedos usando o produto; fecho de benefício (nunca "sacolinha", "carrinho" ou "link abaixo") sem repetir expressão da abertura.
+- **HC5 Demonstração + fecho:** ≥1 plano (10s) / ≥2 (15s+) com mão de 5 dedos usando o produto; fecho com a CTA padrão "clique na sacolinha aqui embaixo" (nunca "carrinho" ou "link abaixo") sem repetir expressão da abertura.
 - **Camadas:** 1 sujeito/geometria · 2 ação/demonstração · 3 câmera · 4 cenário/luz · 5 ritmo/continuidade · 6 Clean Mode Lock · 7 negativo blindado (≤900 chars).
 
 ## Diretriz de fidelidade e modo limpo (prompt final)
