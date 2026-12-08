@@ -24,7 +24,7 @@ const NEXORA_HOOK_CTA_ENFORCED_V3 =
 const NEXORA_MANDATORY_HOOK_AND_CTA = `REGRA OBRIGATÓRIA DE ROTEIRO (UNIVERSAL):
 1) A PRIMEIRA FRASE deve começar obrigatoriamente com dor real / preguiça do dia a dia usando "Se tem uma coisa que eu odeio é..." ou "Eu morro de preguiça de..." (proibido "nojo" ou ofensas; proibido começar direto pelo elogio).
 2) Apresente o produto resolvendo o problema na prática.
-3) Encerre com CTA forte e direta no botão da tela (EXEMPLO: "Para tudo e garante o seu agora mesmo no botão da tela!"). NUNCA use "link abaixo", "sacolinha", "carrinho", preços ou marcas externas.`;
+3) Encerre com CTA forte e direta no botão da tela (EXEMPLO: "Garanta o seu agora mesmo no botão da tela!"; use sempre o imperativo comercial de "você": garanta, aproveite, clique, toque — NUNCA misture "para tudo" com "garante"). NUNCA use "link abaixo", "sacolinha", "carrinho", preços ou marcas externas.`;
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
 const FAL_SYNC_BASE = "https://fal.run";
@@ -1655,7 +1655,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v137_floating_hero_short_prompt";
+const PIPELINE_VERSION = "v138_scene3d_rigid_cta_fix";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1809,15 +1809,28 @@ const CINEMA_LIGHT_SWEEPS = [
 // ============================================================================
 const DUAL_CLIP_SECONDS = 5; // Kling 2.5 Turbo Pro = 5s; no fallback Veo o clipe sai com 4s (o compositor usa frações do clipe real)
 const DUAL_VEO_FALLBACK_SECONDS = 4;
-const KLING25_NEGATIVE_PROMPT = "falling over, tipping, bending, melting plastic, deformed blade, flipped, mirrored, spinning, rotating object, text, watermark";
+const KLING25_NEGATIVE_PROMPT = "falling over, tipping, bending, melting plastic, deformed blade, deformed geometry, flipped, mirrored, spinning, rotating object, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, folding mechanism, plain white background, empty gray background, text, watermark";
 const DUAL_VEO_NEGATIVE_PROMPT =
-  "text, letters, numbers, glyphs, gibberish, logo, watermark, subtitles, captions, hands, fingers, people, morphing, deformation, warping, melting, extra parts, duplicated parts, missing parts, spinning, rotating product, mirrored flip, cross-dissolve, fade, double exposure, ghosting, motion blur, black background, transparent background, camera shake, zoom blur";
+  "text, letters, numbers, glyphs, gibberish, logo, watermark, subtitles, captions, hands, fingers, people, morphing, deformation, warping, melting, extra parts, duplicated parts, missing parts, spinning, rotating product, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, mirrored flip, cross-dissolve, fade, double exposure, ghosting, motion blur, black background, transparent background, plain white background, empty gray background, camera shake, zoom blur";
 
-// v137: prompts CURTOS (<= DUAL_PROMPT_MAX chars) e fiéis ao keyframe inicial: produto estável em estúdio 3D, só a câmera se move. Nunca cortados no meio da frase.
-const DUAL_PROMPT_MAX = 1100;
+// v138: prompts CURTOS (<= DUAL_PROMPT_MAX chars, nunca cortados no meio da frase), fiéis ao keyframe e com o CENÁRIO 3D REAL do nicho/universo escolhido.
+// O produto fica 100% rígido/estático (zero giro 360°, zero articulação fantasma); só a câmera se move.
+const DUAL_PROMPT_MAX = 1200;
+// Corta em limite de cláusula (vírgula/ponto e vírgula/ponto), nunca no meio de uma palavra.
+function cutAtClause(text, max) {
+  const s = String(text || "").replace(/\s+/g, " ").trim();
+  if (s.length <= max) return s;
+  const head = s.slice(0, max);
+  const cl = Math.max(head.lastIndexOf(","), head.lastIndexOf(";"), head.lastIndexOf("."));
+  if (cl > max * 0.4) return head.slice(0, cl).trim();
+  const sp = head.lastIndexOf(" ");
+  return (sp > 0 ? head.slice(0, sp) : head).trim();
+}
 function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const fixList = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => VEO_PILLAR_FIXES[k]);
   const nicheKey = (d && d.nicheKey && CENARIOS_NICHO[d.nicheKey]) ? d.nicheKey : "universal";
+  const nicheCfg = CENARIOS_NICHO[nicheKey] || CENARIOS_NICHO.universal;
+  const v = (d && d.variation) || {};
   const forbiddenEnv = (NICHE_FORBIDDEN_ENV && NICHE_FORBIDDEN_ENV[nicheKey]) || "";
   const perfil = extrairPerfilDinamicoProduto({
     nomeProduto: (d && d.productName) || (d && d.nicheText) || "",
@@ -1827,28 +1840,31 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
     nichoForcado: nicheKey,
   });
   const subject = cleanInlineText(d && d.identity, 150) || cleanInlineText(d && d.productName, 80) || "the exact product from the reference image";
-  const details = cutAtBoundary(
+  const details = cutAtClause(
     [cleanInlineText(d && d.macroDetail, 120), Array.isArray(d && d.details) ? d.details.filter(Boolean).slice(0, 3).join(", ") : "", perfil.materiaisTexto].filter(Boolean).join("; "),
-    140
+    130
   ) || "surface texture and finish";
+  // CENÁRIO 3D REAL: universo escolhido (lockedEnvironment) → cenário do diretor → variação por semente → cenário do nicho
+  const sceneRaw = [d && d.lockedEnvironment, d && d.cenario, v.cenario, nicheCfg.cenarios && nicheCfg.cenarios[0]].map((x) => cleanInlineText(x, 400)).find(Boolean) || "a sophisticated commercial studio set";
+  const scene = cutAtClause(sceneRaw, 240);
   const precision = (d && d.precision) || perfil.precisao ? " Never simulate cutting or bending." : "";
-  const look = "Soft studio key light with a gentle rim light, clean seamless 3D studio backdrop, shallow depth of field.";
-  const rigid = "The product stays perfectly still and rigid, with identical shape, color and every original part; no rotation, no deformation.";
-  const clean = "No text, logos, watermarks or people.";
+  const setLine = "Cinematic commercial set: " + scene + ", sophisticated studio lighting with soft reflections and a softly blurred bokeh background; never a plain white or gray empty backdrop.";
+  const rigid = "The product is 100% rigid, static and locked: zero self-rotation or 360-degree spin, zero opening or closing of handles, levers, springs or any moving part, no hands; all movement comes only from the camera. Identical shape, color and every original part, no deformation." + precision;
+  const clean = "No text, logos or watermarks.";
   // Extras (correções de auditoria / ambientes proibidos) entram SOMENTE inteiros e só se couberem; nunca são cortados no meio da frase.
   const fit = (lead) => {
-    const join = (parts) => parts.join(" ").replace(/s{2,}/g, " ").trim();
-    let parts = [lead, rigid + precision, look, clean];
+    const join = (parts) => parts.join(" ").replace(/\s{2,}/g, " ").trim();
+    let parts = [lead, setLine, rigid, clean];
     const extras = [...fixList, forbiddenEnv && forbiddenEnv.length <= 80 ? "Exclude: " + forbiddenEnv + "." : ""].filter(Boolean);
     for (const ex of extras) {
       if (join([...parts, ex]).length <= DUAL_PROMPT_MAX) parts = [...parts, ex];
     }
     return join(parts);
   };
-  const shot1Lead = "SHOT 1 — The camera slowly pushes in toward " + subject + ", floating stable in a soft-lit 3D studio, the whole product centered and fully visible, one smooth continuous camera move for the entire clip.";
-  const shot2Lead = "SHOT 2 — The camera glides gently around and across " + subject + " with a slight smooth orbit, floating stable in a soft-lit 3D studio, close on its details (" + details + "), one smooth continuous camera move for the entire clip.";
+  const shot1Lead = "SHOT 1 — Slow, smooth frontal dolly push-in toward " + subject + ", hovering steady and fully visible in the foreground of the set below, one continuous camera move for the entire clip.";
+  const shot2Lead = "SHOT 2 — Gentle 15-degree camera arc around " + subject + " with a subtle depth-of-field shift, hovering steady in the foreground of the set below, close on its details (" + details + "), one continuous camera move for the entire clip.";
   const shot1 = { key: "shot1_push_in_full", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot1Lead) };
-  const shot2 = { key: "shot2_orbit_detail", role: "orbit_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
+  const shot2 = { key: "shot2_arc_detail", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
   return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shot2] };
 }
 
@@ -2389,15 +2405,22 @@ async function generateNarrationScript(body, falKey) {
     .filter(Boolean)
     .join("\n");
 
+  // Concordância do imperativo comercial ("você"): corrige "Para tudo e garante o seu", "garante o seu", "toca no botão", "não perde tempo", "clica".
+  const normalizeCtaImperative = (txt) => String(txt || "")
+    .replace(/\bpara\s+tudo\s+e\s+(?:garante|garanta)\b/gi, "Garanta")
+    .replace(/\b([Gg])arante\s+(o|a)\s+(seu|sua)\b/g, (m, c, a, b) => c + "aranta " + a + " " + b)
+    .replace(/\bn[ãa]o\s+perde\s+tempo\b/gi, (m) => m.replace(/perde/i, "perca"))
+    .replace(/\b([Tt])oca\s+(no|em)\s+bot[ãa]o\b/g, (m, c, p) => c + "oque " + p + " botão")
+    .replace(/\bclica\b/gi, (m) => (m[0] === "C" ? "Clique" : "clique"));
   const ensureCommercialLengthAndCta = (rawText) => {
-    let t = String(rawText || "").replace(/\s{2,}/g, " ").trim();
+    let t = normalizeCtaImperative(String(rawText || "").replace(/\s{2,}/g, " ").trim());
     // CTA OBRIGATÓRIA e segura nos últimos 2s (8.0s–10.0s) para TikTok Shop:
     // ZERO 'sacolinha', ZERO 'carrinho', ZERO preços, ZERO marcas externas, ZERO falsa escassez.
     const closingBank = [
-      "Para tudo e garante o seu agora mesmo no botão da tela!",
-      "Não perde tempo, toca no botão aqui embaixo e garante o seu agora!",
-      "Garante o seu hoje mesmo tocando no botão da tela!",
-      "Toca no botão aqui embaixo agora e garante o seu!",
+      "Garanta o seu agora mesmo no botão da tela!",
+      "Aproveite agora, toque no botão aqui embaixo e garanta o seu!",
+      "Garanta o seu hoje mesmo tocando no botão da tela!",
+      "Toque no botão aqui embaixo agora e garanta o seu!",
     ];
     const GOOD_CTA_RX = /(?:no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo)|to(?:ca|que|cando)\s+no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo))/i;
     const BAD_CTA_RX = /(sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
