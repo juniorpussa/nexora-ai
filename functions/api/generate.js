@@ -904,6 +904,7 @@ function nxFixSpeechText(raw) {
     sn = sn.replace(DANGLE, "$1").replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").trim();
     if (!sn) continue;
     if (sn.replace(/[^\p{L}\s]/gu, "").trim().split(/\s+/).filter(Boolean).length < 2) continue; // sobrou frase de 1 palavra
+    sn = sn.charAt(0).toUpperCase() + sn.slice(1);
     outS.push(sn);
   }
   return outS.join(" ").replace(/\s{2,}/g, " ").trim();
