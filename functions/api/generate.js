@@ -2431,7 +2431,7 @@ async function generateNarrationScript(body, falKey) {
     restricoes.length ? `Restrições reais — NUNCA prometa o contrário: ${restricoes.join("; ")}.` : "",
     `Nicho: ${nicho}. Ângulo de copy obrigatório: ${copy.nome} — ${copy.instrucao}.`,
     `Estilo de abertura (gancho): ${vari.gancho}. Nunca cite preço.`,
-    "ABERTURA ESPECÍFICA OBRIGATÓRIA: a primeira frase deve nomear a DOR REAL DE USO do produto identificado acima (o problema concreto que ele resolve na prática) e já citar o produto ou sua função. PROIBIDO gancho genérico ou de outro nicho, como 'pesa na pele', 'cansou de produto que não funciona', 'você merece o melhor' ou 'olha esse produto'. Para ferramentas, alicates, cortadores e acessórios, fale de corte, precisão, firmeza, pegada, acabamento e durabilidade — nunca de pele, hidratação ou cuidado facial. A narração termina com a CTA do TikTok Shop indicada acima.",
+    "ABERTURA ESPECÍFICA OBRIGATÓRIA (GANCHO DE ALTA RETENÇÃO): comece a primeira frase com dor real e identificação imediata usando estruturas como 'Se tem uma coisa que eu odeio é...', 'Eu morro de preguiça de...' ou 'Como eu tenho preguiça de...' ligada ao problema prático que o produto resolve (proibido usar 'nojo' ou ofensas). Logo em seguida apresente o produto como solução imediata. PROIBIDO gancho genérico ou de outro nicho, como 'pesa na pele', 'cansou de produto que não funciona', 'você merece o melhor' ou 'olha esse produto'. Para ferramentas, alicates, cortadores e acessórios, fale de corte, precisão, firmeza, pegada, acabamento e durabilidade — nunca de pele, hidratação ou cuidado facial. A narração termina com a CTA do TikTok Shop indicada acima.",
     ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
     `Estrutura: gancho forte e vibrante na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova visual e desejo → CTA final que ${ctaPlat}.`,
     `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres (alvo ideal ${targetChars} caracteres), sem ficar curto nem passar do limite.`,
@@ -2447,14 +2447,12 @@ async function generateNarrationScript(body, falKey) {
     // CTA OBRIGATÓRIA e segura nos últimos 2s (8.0s–10.0s) para TikTok Shop:
     // ZERO 'sacolinha', ZERO 'carrinho', ZERO preços, ZERO marcas externas, ZERO falsa escassez.
     const closingBank = [
-      "Garanta o seu agora mesmo no botão da tela!",
-      "Aproveite enquanto está disponível, toque no botão aqui embaixo!",
-      "Garanta o seu hoje mesmo tocando no botão aqui embaixo!",
-      "Toque no botão aqui embaixo agora e garanta o seu!",
-      "Aproveite enquanto está disponível, toque no botão aqui embaixo!",
-      "Aproveite agora e toque no botão aqui embaixo!",
+      "Para tudo e garante o seu agora mesmo no botão da tela!",
+      "Não perde tempo, toca no botão aqui embaixo e garante o seu agora!",
+      "Garante o seu hoje mesmo tocando no botão da tela!",
+      "Toca no botão aqui embaixo agora e garante o seu!",
     ];
-    const GOOD_CTA_RX = /(?:no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo)|to(?:que|cando)\s+no\s+bot[ãa]o\s+aqui\s+embaixo)/i;
+    const GOOD_CTA_RX = /(?:no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo)|to(?:ca|que|cando)\s+no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo))/i;
     const BAD_CTA_RX = /(sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
     const bigramsOf = (s) => {
       const w = String(s || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x.length > 1);

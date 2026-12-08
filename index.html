@@ -7436,9 +7436,32 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         noArtTransitions: true,
         cleanMode: isCleanAssemble
       });
-      // Veo 3.1 Contínuo (8s) ou Seedance 2.5 Contínuo (10s): reproduz 100% contínuo de 0.00 a 1.00 sem fatiamento picotado nem transição artificial!
+      // 5 cortes rápidos dinâmicos com zooms alternados (frontal, perfil esquerdo, detalhes finos, perfil direito e giro/fechamento) + whoosh sincronizado no Modo Completo
+      // (No Modo Limpo preserva 1 clipe bruto contínuo para bypass total do compositor)
       if (S === 1 && baseGenerated[0] && baseGenerated[0].act && (baseGenerated[0].act.isSeedanceContinuous || baseGenerated[0].act.isVeoContinuous)) {
-        return [mk(baseGenerated[0], 0.0, 1.0, "continuous_10s", durSec)];
+        if (isCleanAssemble) {
+          return [mk(baseGenerated[0], 0.0, 1.0, "continuous_10s", durSec)];
+        }
+        const baseClip = baseGenerated[0];
+        const durs5 = [1.8, 2.0, 2.0, 2.0, Math.max(1.8, Number((durSec - 7.8).toFixed(2)))];
+        const slices5 = [
+          { s: 0.04, e: 0.24, style: "punch_zoom", label: "Corte 1 • Gancho Zoom" },
+          { s: 0.24, e: 0.46, style: "whip_zoom", label: "Corte 2 • Perfil Esquerdo" },
+          { s: 0.46, e: 0.68, style: "macro_100mm", label: "Corte 3 • Detalhes Finos" },
+          { s: 0.68, e: 0.88, style: "orbit_180", label: "Corte 4 • Perfil Direito / Giro 180°" },
+          { s: 0.82, e: 0.99, style: "hero_close", label: "Corte 5 • Fechamento CTA" }
+        ];
+        return slices5.map((sl, k) => ({
+          ...baseClip,
+          dur: durs5[k],
+          nxDur: durs5[k],
+          sliceStart: sl.s,
+          sliceEnd: sl.e,
+          cutStyle: sl.style,
+          nxWhip: false,
+          noArtTransitions: false,
+          act: { ...baseClip.act, isVeoContinuous: false, shortLabel: sl.label }
+        }));
       }
       if (S >= 2 && baseGenerated[0] && baseGenerated[0].act && (baseGenerated[0].act.isSeedanceContinuous || baseGenerated[0].act.isVeoContinuous)) {
         const perDur = Number((durSec / S).toFixed(3));
@@ -15170,12 +15193,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // CTA OBRIGATÓRIA e segura nos últimos 2s (8.0s–10.0s) para TikTok Shop:
     // ZERO 'sacolinha', ZERO 'carrinho', ZERO preços, ZERO marcas externas.
     const nxClosings = [
-      "Garanta o seu agora mesmo no botão da tela!",
-      "Aproveite enquanto está disponível, toque no botão aqui embaixo!",
-      "Garanta o seu hoje mesmo tocando no botão aqui embaixo!",
-      "toque no botão aqui embaixo agora e garanta o seu!",
-      "Aproveite enquanto está disponível, toque no botão aqui embaixo!",
-      "Aproveite agora e toque no botão aqui embaixo!",
+      "Para tudo e garante o seu agora mesmo no botão da tela!",
+      "Não perde tempo, toca no botão aqui embaixo e garante o seu agora!",
+      "Garante o seu hoje mesmo tocando no botão da tela!",
+      "Toca no botão aqui embaixo agora e garante o seu!",
     ];
     const nxBigrams = (x) => {
       const w = String(x || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((y) => y.length > 1);
@@ -15185,7 +15206,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     };
     const nxStopBg = /^(de |da |do |em |o |a |e |no |na |para |com |um |uma |seu |sua )|( de| da| do| em| o| a| e| no| na| para| com)$/;
     const nxShares = (c, rest) => { const rb = nxBigrams(rest); for (const g of nxBigrams(c)) if (rb.has(g) && !nxStopBg.test(g)) return true; return false; };
-    const nxGoodCta = /(?:no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo)|to(?:que|cando)\s+no\s+bot[ãa]o\s+aqui\s+embaixo)/i;
+    const nxGoodCta = /(?:no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo)|to(?:ca|que|cando)\s+no\s+bot[ãa]o\s+(?:da\s+tela|aqui\s+embaixo))/i;
     const nxBadCta = /(sacolinha|carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
     const ctaStart = (String(rawText || "").length + d) % nxClosings.length;
     let t = shieldTikTokCta(rawText);
@@ -17147,7 +17168,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=129"></script>
+  <script src="./nexora-cinema-ui.js?v=130"></script>
 
 <script>
 (function(){

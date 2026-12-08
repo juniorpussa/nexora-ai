@@ -12,7 +12,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v129_upbeat_track_visible_rotation_sfx_sync"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v130_5fast_cuts_180rot_upbeat_pain_hook"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -1792,14 +1792,15 @@ window.NX_CACHE_VERSION = "v129_upbeat_track_visible_rotation_sfx_sync"; // cach
     // Trilha de comercial de TV: SOMENTE faixas alegres/dinâmicas; calmas apenas para bebê, sono ou meditação
     const calmNiche = /\b(bebe|baby|recem|sono|dormir|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(`${document.getElementById("inlineProductName")?.value || ""} ${document.getElementById("productDetailHint")?.value || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
     // Só faixas alegres/comerciais (upbeat/happy/bright/commercial/energetic/pop). NUNCA suspense/dark/tension/mystery/horror/sad/ambient no sorteio automático.
-    const BAD_MOOD_RX = /funeral|melancholic|slow|somber|velorio|lento|triste|sombrio|downbeat|lofi|deep.?house|bass|dark|trap|dramatic|suspense|heavy|drone|epic|boss|distort|metal|industrial|horror|sad|ambient|mystery|tension|creep|eerie|sombr|ghost|battle|doom|gloom|cinematic|orchestr|rock|aggress|intense|evil|fight|combat/i;
+    const BAD_MOOD_RX = /(funeral|sad|melancholic|slow|dark|horror|gloom|somber|velorio|lento|triste|sombrio|downbeat|lofi|dramatic|epic|orchestral|cinematic|suspense|ambient|deep.?house|bass|trap|heavy|drone|boss|distort|metal|industrial|mystery|tension|creep|eerie|sombr|ghost|battle|doom|rock|aggress|intense|evil|fight|combat)/i;
     const trackOk = (t) => !t.excluded && t.auto !== false && (!t.duration || Number(t.duration) >= 8.5) && !BAD_MOOD_RX.test(`${t.mood || ""} ${(t.tags || []).join(" ")} ${t.title || ""}`);
     const moodOk = (t) => trackOk(t) && (calmNiche ? t.mood === "calm" : (/^(upbeat|happy|bright|commercial|energetic|pop)$/.test(t.mood || "") || !t.mood));
     const inCat = catalogTracks().filter((t) => t.category === cat && moodOk(t)).map((t) => t.file);
     const allMood = catalogTracks().filter(moodOk).map((t) => t.file);
-    // V101: trilhas comerciais reais do Veo (veo-01..62.mp3, >=8.5s, instrumentais, -14 LUFS) têm prioridade máxima em qualquer nicho
+    // V130: prioridade máxima para faixas alegres/upbeat/pop sem dramático/velório
+    const happyPool = catalogTracks().filter((t) => /^(upbeat|happy|bright|energetic|pop)$/.test(t.mood || "") && trackOk(t)).map((t) => t.file);
     const veoPool = catalogTracks().filter((t) => t.category === "veo" && trackOk(t)).map((t) => t.file);
-    const pool = veoPool.length >= 5 ? veoPool : (inCat.length >= 5 ? inCat : (allMood.length ? allMood : all));
+    const pool = happyPool.length >= 4 ? happyPool : (inCat.length >= 4 ? inCat : (veoPool.length >= 4 ? veoPool : (allMood.length ? allMood : all)));
     const notLast = pool.filter((p) => p !== last);
     out.push(...shuffle(notLast.filter((p) => !used.includes(p))), ...shuffle(notLast.filter((p) => used.includes(p))));
     const slug = String(id || "").replace(/_/g, "-");
