@@ -200,6 +200,8 @@ const VIDEO_ENGINE_CHAINS = {
   "kling-2.6": [CLIP_MODEL_KLING26_PRO, CLIP_MODEL_H3_MAX, CLIP_MODEL_VEO31_LITE],
   // v135/v136: motor limpo dual = Kling 2.5 Turbo Pro (5s), sem fallback
   "kling-2.5-turbo": [CLIP_MODEL_KLING25_TURBO_PRO], // v136: SEM fallback para Veo — se falhar, devolve o erro real da fal.ai
+  // v144: motor rápido do modo dual = Veo 3.1 Fast image-to-video (4s) e, SÓ se falhar, Kling 2.5 Turbo Pro (5s)
+  "dual-veo-fast": [CLIP_MODEL_VEO31_FAST, CLIP_MODEL_KLING25_TURBO_PRO],
 };
 
 // Créditos cobrados do usuário por clipe (mantido 3 — sistema de créditos intacto)
@@ -1158,6 +1160,7 @@ function getRuntimeConfig(env) {
 function normalizeVideoEngine(raw) {
   const s = String(raw || "").trim().toLowerCase();
   if (!s) return "";
+  if (/dual.?(veo)?.?fast/.test(s)) return "dual-veo-fast";
   if (/veo.*ultra/.test(s)) return "veo-3.1-ultra";
   if (/veo/.test(s)) return "veo-3.1";
   if (/seedance/.test(s)) return "seedance-2.5";
@@ -1680,7 +1683,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v143_energetic_tracks_clipA_lock_scene_cameras";
+const PIPELINE_VERSION = "v144_fast_veo_dual_fidelity_strong_zooms";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1803,9 +1806,10 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "WIDE ESTABLISHING SHOT (Keyframe A): the ENTIRE product, from its very tip to its very base, 100% inside the 9:16 frame and centered, occupying at most 55-60% of the frame HEIGHT and at most 60% of the frame width, with generous empty margin above and below (at least 18% of the frame height each) so no tip, top or edge is ever cropped, " +
       "placed in front of this real 3D environment: " + dirScene + ". " +
       "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
+      "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, in the SAME orientation as the reference — not rotated, not flipped, not mirrored, with its rigid shape unchanged; zero invented parts, stands or supports. " +
       "No text, logos, watermarks, hands or people.",
-      2100,
+      2800,
       { appendShield: false } // o escudo padrão manda "apoiar na bancada" e conflita com a apresentação flutuante
     );
   }
@@ -1816,9 +1820,10 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "Cinematic commercial close-up photograph, vertical portrait: a tighter, closer framing of the exact product from the reference image (" + anchorText + "), focused on its functional details and finish (" + detailText + "), " +
       "shot in the SAME real 3D environment: " + dirScene + ", softly blurred with shallow depth of field and creamy bokeh. " +
       "The functional part is razor-sharp and centered in the middle 20%-80% vertical safe zone; the product stays perfectly still and stable, lit by sophisticated studio lighting with soft reflections. " +
+      "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials and the exact component count of the reference image, in the SAME orientation — not rotated, not flipped, not mirrored; zero invented parts, stands or supports; any surface text, numbers or markings stay exactly as in the reference and none is invented. " +
       "No logos, watermarks, hands or people.",
-      2100,
+      2800,
       { appendShield: false }
     );
   }
@@ -1910,7 +1915,7 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const scene = cutAtClause(stripRotationWords(sceneRaw), 240);
   const precision = (d && d.precision) || perfil.precisao ? " Never simulate cutting or bending." : "";
   const setLine = "Cinematic commercial set: " + scene + ", sophisticated studio lighting with soft reflections and a softly blurred bokeh background; never a plain white or gray empty backdrop.";
-  const rigid = "The product is a rigid, locked, completely static object: identical shape, color and every original part, nothing on it moves, no hands; only the camera moves, in a straight line." + precision;
+  const rigid = "The product is a rigid, locked, completely static object: identical shape, color and every original part including every front component (selector wheel, buttons, protrusions, transparent parts) kept visible and unchanged, nothing on it moves, no hands; only the camera moves, in a straight line." + precision;
   const clean = "No text, logos or watermarks.";
   // Extras (correções de auditoria / ambientes proibidos) entram SOMENTE inteiros e só se couberem; nunca são cortados no meio da frase.
   const fit = (lead) => {
@@ -2182,7 +2187,7 @@ async function auditVideoPillars(body, falKey) {
     "Be a ruthless quality auditor (meta >= 9.8/10; any visible defect MUST score below 9.0). Return ONLY a single valid JSON object:",
     '{"clean_no_text":0-10 (10 ONLY if ZERO burned-in subtitles, captions, random words, gibberish, prices, watermarks or graphic overlays exist; <7 if ANY subtitle/text/watermark appears in clean mode),' +
       '"zero_ghosting_start":0-10 (inspect Frame 1 at 00:00 strictly: 10 ONLY if 100% opaque, razor-sharp, single clean frame; <7 if ANY cross-dissolve, fade-in transparency, black bleed, or double-exposure ghosting appears at 00:00),' +
-      '"product_fidelity":0-10 (compare strictly against Image 1 Reference: 10 ONLY if 100% identical silhouette, exact component count, ZERO extra legs/handles/tabs, ZERO incoherent disassembly, ZERO horizontal mirror flip, and strictly 5 natural fingers on every visible hand),' +
+      '"product_fidelity":0-10 (compare strictly against Image 1 Reference: 10 ONLY if 100% identical silhouette, exact component count, EVERY front component of the reference still present and unchanged (selector wheel, buttons, protrusions, transparent parts — any removed/smoothed/simplified component scores <=4), ZERO extra legs/handles/tabs, ZERO incoherent disassembly, ZERO horizontal mirror flip, and strictly 5 natural fingers on every visible hand),' +
       '"continuous_motion_end":0-10 (compare Frame 4 [~7.6s] vs Frame 5 [~9.6s]: 10 ONLY if clear continuous camera movement or live action continues to 00:10; <7 if the last 2.5 seconds look frozen, static, or identical),' +
       '"real_use_demo":0-10 (10 ONLY if the presentation looks stable, rigid and natural — a clean floating/levitating studio presentation is ALLOWED — with zero tipping, falling, wobbling, deformation, idle purposeless hands or impossible product behavior),' +
       '"corrective_hint_en":"concise English corrective directive targeting ONLY the failing criteria (empty string if all >= 9.5)",' +
@@ -3718,7 +3723,7 @@ async function auditSceneFrame(body, falKey) {
     (isMacroAudit ? "NOTE: Image 1 is an intentional tight macro close-up shot, so cropping edges of the product is expected and NOT shape_altered. " : "") +
     (isDemoAudit ? "NOTE: Image 1 is an intentional real-use demo shot, so a clean natural human hand with 5 realistic fingers holding the product is expected and NOT has_bottle_or_prop. " : "") +
     "Answer ONLY with JSON: {\"has_cream_or_drop\": true/false (cream, lotion, white drop or liquid anywhere on a hand or surface), \"has_bottle_or_prop\": true/false (any bottle, tube, jar or extra object that is not the product), \"has_invented_stand\": true/false (any clear acrylic stand, plastic pedestal, display holder, easel, or riser supporting the product that is NOT part of Image 0), \"has_food_or_meat\": true/false, \"product_count\": integer (units of the main product, including copies lying down or reflected as separate objects), \"shape_altered\": true/false" +
-    (ref ? " (true if the visible product geometry differs from Image 0: deformed structure, invented parts, missing key detail, or upside-down)" : " (true if the product looks deformed or upside down)") + "}";
+    (ref ? " (true if the visible product geometry differs from Image 0: deformed structure, invented parts, OR ANY component of Image 0 that is missing, removed, smoothed over, merged or simplified — e.g. a selector wheel, dial, button, protrusion, gear or transparent part present in Image 0 but absent or flattened in Image 1 — or upside-down)" : " (true if the product looks deformed or upside down)") + "}";
   for (const model of LLM_MODELS) {
     const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, tier: "lite", image_urls: ref ? [ref, img] : [img], prompt, temperature: 0, max_tokens: 180 }, 25000);
     const txt = r.ok ? extractTextOutput(r.data) : "";
@@ -4738,7 +4743,7 @@ export async function onRequestPost(context) {
           }
         );
       }
-      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, 2100, { appendShield: !["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) }), 2100);
+      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, ["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100, { appendShield: !["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) }), ["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100);
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
       const safeScenePrompt = finalScenePrompt;
       const safeSceneRefs = resolvedImageList.slice(0, 1);

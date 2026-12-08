@@ -4288,11 +4288,13 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       };
     }
 
-    async function pollFalJob(queued, onStateUpdate, outerSignal) {
+    async function pollFalJob(queued, onStateUpdate, outerSignal, opts = {}) {
       let errs = 0;
       const maxPolls = 140;
+      const pollT0 = performance.now();
       for (let i = 0; i < maxPolls; i++) {
         if (outerSignal && outerSignal.aborted) throw new Error("ABORTED_RUN");
+        if (opts.maxMs && performance.now() - pollT0 > opts.maxMs) throw new Error("TIMEOUT_CLIP_90S");
         try {
           const res = await callApi(
             { task: "poll", statusUrl: queued.statusUrl, responseUrl: queued.responseUrl },
@@ -4317,7 +4319,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
           if (errs >= 6) throw new Error(`Instabilidade na fila fal.ai: ${err.message}`);
         }
         if (outerSignal && outerSignal.aborted) throw new Error("ABORTED_RUN");
-        await sleep(i < 18 ? 700 : 1400);
+        await sleep(opts.intervalMs || (i < 18 ? 700 : 1400));
       }
       throw new Error("Fila da IA demorou além do limite rápido");
     }
@@ -4801,7 +4803,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
 // v141: cover 9:16 com ZOOM ÓTICO focado num ponto (fx,fy normalizados 0..1 da imagem já escalada) — usado nas 4 cenas distintas do modo dual.
 // Sem rotação; o recorte é sempre travado para cobrir 100% do quadro (nunca borda preta).
-function drawFocusedCover(c2d, mediaEl, crop, scale, fx, fy) {
+function drawFocusedCover(c2d, mediaEl, crop, scale, fx, fy, angleRad = 0) {
   const cw = canvas.width, ch = canvas.height;
   if (!mediaEl || mediaEl === canvas) return;
   c2d.save();
@@ -4815,12 +4817,18 @@ function drawFocusedCover(c2d, mediaEl, crop, scale, fx, fy) {
   const sRatio = sw / sh, cRatio = cw / ch;
   let baseW = cw, baseH = ch;
   if (sRatio > cRatio) { baseH = ch; baseW = baseH * sRatio; } else { baseW = cw; baseH = baseW / sRatio; }
-  const sc = Math.max(1, Number(scale) || 1);
+  const ang = Math.max(-0.4, Math.min(0.4, Number(angleRad) || 0)); // inclinação de câmera (roll) até ~23°, nunca giro do produto
+  const cosA = Math.abs(Math.cos(ang)), sinA = Math.abs(Math.sin(ang));
+  // área mínima da imagem para cobrir o quadro girado (sem bordas pretas)
+  const needW = cw * cosA + ch * sinA, needH = ch * cosA + cw * sinA;
+  const sc = Math.max(1, Number(scale) || 1, needW / baseW, needH / baseH);
   const dw = baseW * sc, dh = baseH * sc;
-  const maxOx = Math.max(0, (dw - cw) / 2), maxOy = Math.max(0, (dh - ch) / 2);
+  const maxOx = Math.max(0, (dw - needW) / 2), maxOy = Math.max(0, (dh - needH) / 2);
   const ox = Math.max(-maxOx, Math.min(maxOx, (0.5 - fx) * dw));
   const oy = Math.max(-maxOy, Math.min(maxOy, (0.5 - fy) * dh));
-  c2d.drawImage(mediaEl, sx, sy, sw, sh, cw / 2 - dw / 2 + ox, ch / 2 - dh / 2 + oy, dw, dh);
+  c2d.translate(cw / 2 + ox, ch / 2 + oy);
+  if (ang !== 0) c2d.rotate(ang);
+  c2d.drawImage(mediaEl, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
   c2d.restore();
 }
 
@@ -6454,23 +6462,24 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             synth: seg.nxSynth, synthDir: seg.nxSynthDir
           });
         } else if (isContinuousNative && seg.dualScene >= 0) {
-          // v143: 4 cenas com câmera virtual DISTINTA (sem rotação, sem espelhar o produto):
-          // C1 Clipe A aberto zoom-in 1.00→1.18 | C2 Clipe B macro 1.32x no topo/cabeça + pan lateral | C3 Clipe B plano médio 1.05→1.00 com deslocamento diagonal REVERSO | C4 Clipe A hero zoom-out 1.16→1.00
+          // v144: 4 cenas com cortes e zooms expressivos (sem girar o produto):
+          // C1 Clipe A aberto zoom-in forte 1.00→1.32 | C2 Clipe B super macro 1.45x TRAVADO na cabeça funcional (roda/lâmina) com inclinação de câmera de 20° (-10°→+10°)
+          // C3 corte seco p/ plano médio 1.25→1.00 com deslocamento vertical/diagonal revelando o corpo inteiro | C4 Clipe A hero estável zoom-in suave 1.00→1.18
           const e = smoothCurve;
           const bd = Boolean(seg.kfBDistinct);
-          let zs = 1, fx = 0.5, fy = 0.5;
-          if (seg.dualScene === 0) { zs = 1.00 + 0.18 * e; }
+          let zs = 1, fx = 0.5, fy = 0.5, ang = 0;
+          if (seg.dualScene === 0) { zs = 1.00 + 0.32 * e; }
           else if (seg.dualScene === 1) {
-            // com Keyframe B real o quadro já é um close: 1.15x; sem ele, macro óptico 1.32x focado no topo/cabeça
-            zs = bd ? 1.15 : 1.32;
-            fx = 0.40 + 0.20 * e; // pan lateral esquerda→direita
-            fy = bd ? 0.42 : 0.30; // foco no topo
+            zs = bd ? 1.25 : 1.45;           // com Keyframe B real o quadro já é close; sem ele, macro óptico 1.45x
+            fx = 0.5;                         // centralizado nos detalhes (nunca desliza para o cabo vazio)
+            fy = bd ? 0.42 : 0.30;            // topo/cabeça funcional
+            ang = (-10 + 20 * e) * Math.PI / 180; // inclinação cinematográfica total de 20°
           } else if (seg.dualScene === 2) {
-            zs = 1.05 - 0.05 * e;
-            fx = 0.58 - 0.08 * e; // deslocamento diagonal reverso (direita→centro, baixo→centro) vs Cena 2
-            fy = 0.58 - 0.08 * e;
-          } else { zs = 1.16 - 0.16 * e; }
-          drawFocusedCover(ctx, activeDrawable, activeCrop, zs, fx, fy);
+            zs = 1.25 - 0.25 * e;
+            fx = 0.56 - 0.06 * e;
+            fy = 0.34 + 0.20 * e;            // desliza de cima p/ baixo revelando o corpo ergonômico inteiro
+          } else { zs = 1.00 + 0.18 * e; }
+          drawFocusedCover(ctx, activeDrawable, activeCrop, zs, fx, fy, ang);
         } else {
           drawCroppedCover(ctx, activeDrawable, activeCrop, scale, finalPanX, panY, angle, 1, isContinuousNative ? "none" : renderFilter);
         }
@@ -7871,8 +7880,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 kitExclusive: false,
                 isHuman: false,
                 shortLabel: k === 0
-                  ? `Kling 2.5 Turbo Pro • Clipe A: Plano Aberto (Cena 1 push-in + Cena 4 hero final)`
-                  : `Kling 2.5 Turbo Pro • Clipe B: Detalhes (Cena 2 close-up + Cena 3 arco diagonal)`
+                  ? `Veo 3.1 Fast • Clipe A: Plano Aberto (Cena 1 zoom-in + Cena 4 hero final)`
+                  : `Veo 3.1 Fast • Clipe B: Detalhes (Cena 2 macro + Cena 3 plano médio)`
               };
             });
           })()
@@ -7933,7 +7942,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = retryState?.engineUsed || (isVeoContinuous ? `Kling 2.5 Turbo Pro Dual 2×5s (Produto Inteiro + Detalhes • 3 cortes secos • Sem Áudio)` : isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 Econômico • ${totalUnique}×8s 720p` : chosenEngine === "veo_lite"
+      let engineUsed = retryState?.engineUsed || (isVeoContinuous ? `Veo 3.1 Fast Dual 2×4s (fallback Kling 2.5 Turbo Pro • 3 cortes secos • Sem Áudio)` : isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 Econômico • ${totalUnique}×8s 720p` : chosenEngine === "veo_lite"
         ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
         : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
@@ -8267,31 +8276,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 window.__nxKfBUrl = ""; window.__nxKfBUsed = false;
                 veoHeroKfPromise = (async () => {
                   const base = await pickKitReferenceForAct(actPlan[0], 0);
-                  let out = base;
-                  let outB = "";
-                  // v138: FLUX 3 Edit (via generate_angle sceneKeyframe) compõe o Hero PNG DENTRO do cenário 3D escolhido, centralizado com margem segura, sem rotacionar/deformar
+                  // v144: Keyframe A e B nascem em paralelo real (FLUX 3 Edit) e cada clipe só espera o SEU keyframe — o clipe A parte assim que o A fica pronto
+                  let pA = Promise.resolve(base);
+                  let pB = Promise.resolve("");
                   if (base) {
                     try {
-                      pipeStates[i].status = "FLUX 3 Edit: compondo o Hero dentro do cenário 3D...";
+                      pipeStates[i].status = "FLUX 3 Edit: compondo Keyframes A e B no cenário 3D...";
                       renderPipelineUI();
                       const heroOpaque = await window.NX_FLATTEN_OPAQUE(base);
-                      // v140: 2 keyframes DISTINTOS em paralelo — A (plano aberto, corpo inteiro ≤58% da altura) e B (enquadramento nos detalhes funcionais/acabamento)
-                      const [sceneKf, sceneKfB] = await Promise.all([
-                        nxVeoKeyframe(0, heroOpaque, veoDirectorFields, "kf_scene_float", false).catch((e) => { if (runSignal.aborted) throw e; return ""; }),
-                        nxVeoKeyframe(1, heroOpaque, veoDirectorFields, "kf_scene_detail", false).catch((e) => { if (runSignal.aborted) throw e; return ""; })
-                      ]);
-                      if (sceneKf) out = sceneKf;
-                      outB = sceneKfB || "";
-                      window.__nxKfBUrl = outB;
-                      if (!outB) console.warn("[v141] Keyframe B (kf_scene_detail) NAO foi gerado pelo FLUX — Cenas 2/3 usarão zoom ótico focado no Keyframe A.");
+                      pA = nxVeoKeyframe(0, heroOpaque, veoDirectorFields, "kf_scene_float", false).then((u) => u || base).catch((e) => { if (runSignal.aborted) throw e; return base; });
+                      pB = nxVeoKeyframe(1, heroOpaque, veoDirectorFields, "kf_scene_detail", false).then((u) => { window.__nxKfBUrl = u || ""; if (!u) console.warn("[v144] Keyframe B NAO gerado — Cenas 2/3 usam zoom ótico no Keyframe A."); return u || ""; }).catch((e) => { if (runSignal.aborted) throw e; return ""; });
                     } catch (e) { if (runSignal.aborted) throw e; }
                   }
-                  return { base, out, outB };
+                  return { base, pA, pB };
                 })();
               }
               const sharedHero = await veoHeroKfPromise;
               rawCleanPngUrl = sharedHero.base;
-              kfUrl = (i % 2 === 1 && sharedHero.outB) ? sharedHero.outB : sharedHero.out;
+              if (i % 2 === 1) { const kb = await sharedHero.pB; kfUrl = kb || (await sharedHero.pA); }
+              else kfUrl = await sharedHero.pA;
             } else {
               kfUrl = await pickKitReferenceForAct(act, i);
               rawCleanPngUrl = kfUrl;
@@ -8412,9 +8415,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               // (H3-Max → Wan 2.2) via clipChainSkip, sem repetir o motor lento.
               let chainSkip = 0;
               let veoRegen = 0, veoFix = [], veoCorrective = "", veoBest = null;
-              const VEO_MAX_REGEN = 2;
-              const PRIMARY_ATTEMPT_MS = isSeedance25 ? 270000 : (isVeo ? 240000 : 110000);
-              const FALLBACK_ATTEMPT_MS = 120000;
+              const VEO_MAX_REGEN = isVeoContinuous ? 0 : 2; // v144: dual rápido — sem regeração por auditoria (cada regeração custava ~1–2 min)
+              const PRIMARY_ATTEMPT_MS = isSeedance25 ? 270000 : (isVeoContinuous ? 130000 : (isVeo ? 240000 : 110000));
+              const FALLBACK_ATTEMPT_MS = isVeoContinuous ? 130000 : 120000;
               for (let att = 1; att <= 3; att++) {
                 if (runSignal.aborted || deadlineReached) return;
                 const attemptCtrl = new AbortController();
@@ -8483,7 +8486,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     clipChainSkip: chainSkip,
                     sceneRole: act.role || "",
                     engine: chosenEngine,
-                    videoEngine: isVeoUltra ? "veo-3.1-ultra" : (isVeoContinuous ? "kling-2.5-turbo" : (isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? "veo-3.1" : undefined))))),
+                    videoEngine: isVeoUltra ? "veo-3.1-ultra" : (isVeoContinuous ? "dual-veo-fast" : (isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? "veo-3.1" : undefined))))),
                     usedDirectionSignatures: Array.isArray(window.__nxUsedVeoSignatures) ? window.__nxUsedVeoSignatures.slice(-12) : undefined,
                     keyframeImages: keyframeImagesSend,
                     referenceImages: refsSend,
@@ -8522,7 +8525,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     }
                   }
                   pipeStates[i].status = isSeedance25 ? "Seedance 2.5 GPU" : "3D GPU";
-                  const rVid = await pollFalJob(qVid, (st) => { pipeStates[i].status = `${isSeedance25 ? "Seedance 2.5" : "3D"}${att > 1 ? ` (r${att})` : ""}: ${st}`; }, attemptCtrl.signal);
+                  const rVid = await pollFalJob(qVid, (st) => { pipeStates[i].status = `${isSeedance25 ? "Seedance 2.5" : "3D"}${att > 1 ? ` (r${att})` : ""}: ${st}`; }, attemptCtrl.signal, isVeoContinuous ? { intervalMs: 2500, maxMs: 90000 } : undefined);
                   if (rVid && rVid.videoUrl && isVeo) {
                     // CAMADA 3 (v115): Gate de Auto-Auditoria Visual (Gemini Vision) — 5 critérios rigorosos (aprovação >= 9.5, meta >= 9.8); reprovado => refina prompt e regera até 2x!
                     pipeStates[i].status = "Camada 3: Gate Gemini Vision (5 critérios)...";
@@ -8558,9 +8561,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                   }
                   throw new Error("Clipe 3D retornou sem URL de vídeo.");
                 } catch (err) {
-                  if (attemptTimedOut && !runSignal.aborted && !deadlineReached) {
-                    // Timeout do motor: troca IMEDIATA para o próximo motor da cadeia (sem esperar backoff)
-                    chainSkip = (isVeoContinuous && !isVeoUltra) ? 0 : Math.min(3, chainSkip + 1); // Kling é motor único: mantém o limite longo
+                  const clipPoll90 = Boolean(err && err.message === "TIMEOUT_CLIP_90S");
+                  if ((attemptTimedOut || clipPoll90) && !runSignal.aborted && !deadlineReached) {
+                    // Timeout do motor (teto de 90s por clipe): troca IMEDIATA para o próximo motor da cadeia (Veo 3.1 Fast → Kling 2.5 Turbo Pro)
+                    chainSkip = (isVeoContinuous && !isVeoUltra) ? 1 : Math.min(3, chainSkip + 1);
                     clipErr = new Error("Motor lento (timeout) — trocando para fallback rápido");
                     lastClipErrorMsg = clipErr.message;
                     if (att < 3) {
@@ -8599,6 +8603,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     activeRunController?.abort();
                     return;
                   }
+                  if (isVeoContinuous && !isVeoUltra && chainSkip === 0) chainSkip = 1; // v144: qualquer falha do Veo Fast → fallback automático para o Kling
                   if (att < 3 && (isTransientErr(err) || !err.status || err.status >= 500 || err.status === 429)) {
                     const waitMs = [2500, 5000, 8000][att - 1] || 5000;
                     pipeStates[i].status = `3D falhou (${att}/3) — retry em ${(waitMs / 1000).toFixed(0)}s...`;
@@ -17373,7 +17378,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=143"></script>
+  <script src="./nexora-cinema-ui.js?v=144"></script>
 
 <script>
 (function(){
