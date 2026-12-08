@@ -13,7 +13,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v145_abab_opposite_sides_loud_energetic_tracks"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v146_no_hallucination_free_zoom_tts_fix_stem_mix"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;

@@ -890,6 +890,25 @@ const ACTION_ALIASES = {
 };
 
 // Conversor Global PT-BR de unidades de medida p/ TTS (evita leituras erradas como "300g" -> "300 raras")
+
+// v146: Kokoro TTS — siglas em inglês soletradas errado (UP, OK, VIP...) e frases truncadas ("...para um.")
+function nxFixSpeechText(raw) {
+  let t = String(raw || "");
+  if (!t.trim()) return t;
+  const ACR = { UP: "", OK: "certo", VIP: "exclusivo", WOW: "uau", SOS: "socorro", DIY: "faça você mesmo" };
+  t = t.replace(/\b(UP|OK|VIP|WOW|SOS|DIY)\b/g, (m) => ACR[m]).replace(/\b[Oo][Kk]\b/g, "certo");
+  const sents = t.split(/(?<=[.!?])\s+/);
+  const DANGLE = /(?:\s+(?:para|pra|de|do|da|dos|das|com|e|em|no|na|nos|nas|ao|por|que|se|ou|mas|um|uma|o|os|as|seu|sua|meu|minha))+\s*([.!?])$/i;
+  const outS = [];
+  for (let sn of sents) {
+    sn = sn.replace(DANGLE, "$1").replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").trim();
+    if (!sn) continue;
+    if (sn.replace(/[^\p{L}\s]/gu, "").trim().split(/\s+/).filter(Boolean).length < 2) continue; // sobrou frase de 1 palavra
+    outS.push(sn);
+  }
+  return outS.join(" ").replace(/\s{2,}/g, " ").trim();
+}
+
 function expandPtBrUnitsForSpeech(rawText) {
   let out = String(rawText || "").replace(/\s+/g, " ").trim();
   if (!out) return "";
@@ -908,7 +927,7 @@ function expandPtBrUnitsForSpeech(rawText) {
     .replace(/(\d+(?:[.,]\d+)?)\s*mm\b/gi, (_, n) => `${n} ${n === "1" ? "milímetro" : "milímetros"}`)
     .replace(/(\d+(?:[.,]\d+)?)\s*w\b/gi, (_, n) => `${n} ${n === "1" ? "watt" : "watts"}`)
     .replace(/(\d+(?:[.,]\d+)?)\s*hz\b/gi, (_, n) => `${n} hertz`);
-  return out.replace(/\s+/g, " ").trim();
+  return nxFixSpeechText(out.replace(/\s+/g, " ").trim());
 }
 
 // Remove siglas/letras literais (ex: R/L markings) de prompts de cena
@@ -1683,7 +1702,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v145_abab_opposite_sides_loud_energetic_tracks";
+const PIPELINE_VERSION = "v146_no_hallucination_free_zoom_tts_fix_stem_mix";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1807,8 +1826,9 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "placed in front of this real 3D environment: " + dirScene + ". " +
       "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
       "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
-      "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, with the SAME up/down orientation as the reference, its rigid shape unchanged; zero invented parts, stands or supports. " +
-      "VIEWPOINT (Keyframe A): photographed from a THREE-QUARTER angle on the product's RIGHT side, showing the complete front and the right-hand profile (camera placed to the right of the product); only the camera viewpoint changes — the object is never mirrored, flipped or deformed, and its left/right arrangement of parts stays exactly as in the reference. " +
+      "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, in EXACTLY the SAME orientation, silhouette and proportions as the reference — not rotated, not turned, not flipped, not mirrored, with its rigid shape unchanged; zero invented parts, stands or supports. " +
+      "CAMERA (Keyframe A): the SAME view of the product as the reference image; only the surrounding scene, the lighting and the focal distance change, never the product itself. " +
+      "exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object. " +
       "No text, logos, watermarks, hands or people.",
       2800,
       { appendShield: false } // o escudo padrão manda "apoiar na bancada" e conflita com a apresentação flutuante
@@ -1822,8 +1842,9 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "shot in the SAME real 3D environment: " + dirScene + ", softly blurred with shallow depth of field and creamy bokeh. " +
       "The functional part is razor-sharp and centered in the middle 20%-80% vertical safe zone; the product stays perfectly still and stable, lit by sophisticated studio lighting with soft reflections. " +
       "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
-      "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials and the exact component count of the reference image, with the SAME up/down orientation; zero invented parts, stands or supports; any surface text, numbers or markings stay exactly as in the reference and none is invented. " +
-      "VIEWPOINT (Keyframe B): show the OPPOSITE side of the product — the camera is placed to the LEFT of the product at a THREE-QUARTER LEFT profile, revealing its left-hand side, close on the functional details and finish. This is the same single real object seen from the other side, NOT a mirrored or flipped copy: every marking, selector wheel and part keeps its original handedness and no label is reversed; keep the geometry and every original part, never invent parts on the unseen side. " +
+      "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials and the exact component count of the reference image, in EXACTLY the SAME orientation, silhouette and proportions as the reference; zero invented parts, stands or supports; any surface text, numbers or markings stay exactly as in the reference and none is invented. " +
+      "CAMERA (Keyframe B): the SAME view and orientation as the reference image, only moved closer with a longer focal length onto the functional head and finish; the product itself is never rotated, turned, mirrored or opposite-side redrawn, nothing is added or fused — exactly the original number of handles and legs, the selector wheel with all of its original symmetric points, the pin and the transparent cap intact. " +
+      "exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object. " +
       "No logos, watermarks, hands or people.",
       2800,
       { appendShield: false }
@@ -1867,9 +1888,9 @@ const CINEMA_LIGHT_SWEEPS = [
 // ============================================================================
 const DUAL_CLIP_SECONDS = 5; // Kling 2.5 Turbo Pro = 5s; no fallback Veo o clipe sai com 4s (o compositor usa frações do clipe real)
 const DUAL_VEO_FALLBACK_SECONDS = 4;
-const KLING25_NEGATIVE_PROMPT = "spinning like a top, product spinning on its axis, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, gibberish markings, falling over, tipping, bending, melting plastic, deformed blade, deformed geometry, flipped, mirrored, spinning, rotating object, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, folding mechanism, plain white background, empty gray background, text, watermark";
+const KLING25_NEGATIVE_PROMPT = "extra handles, extra handle, fused handle, mutated parts, duplicate legs, third leg, warped wheel, deformed selector wheel, spinning like a top, product spinning on its axis, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, gibberish markings, falling over, tipping, bending, melting plastic, deformed blade, deformed geometry, flipped, mirrored, spinning, rotating object, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, folding mechanism, plain white background, empty gray background, text, watermark";
 const DUAL_VEO_NEGATIVE_PROMPT =
-  "spinning like a top, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, text, letters, numbers, glyphs, gibberish, logo, watermark, subtitles, captions, hands, fingers, people, morphing, deformation, warping, melting, extra parts, duplicated parts, missing parts, spinning, rotating product, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, mirrored flip, cross-dissolve, fade, double exposure, ghosting, motion blur, black background, transparent background, plain white background, empty gray background, camera shake, zoom blur";
+  "extra handles, extra handle, fused handle, mutated parts, duplicate legs, third leg, warped wheel, deformed selector wheel, spinning like a top, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, text, letters, numbers, glyphs, gibberish, logo, watermark, subtitles, captions, hands, fingers, people, morphing, deformation, warping, melting, extra parts, duplicated parts, missing parts, spinning, rotating product, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, mirrored flip, cross-dissolve, fade, double exposure, ghosting, motion blur, black background, transparent background, plain white background, empty gray background, camera shake, zoom blur";
 
 // v138: prompts CURTOS (<= DUAL_PROMPT_MAX chars, nunca cortados no meio da frase), fiéis ao keyframe e com o CENÁRIO 3D REAL do nicho/universo escolhido.
 // O produto fica 100% rígido/estático (zero giro 360°, zero articulação fantasma); só a câmera se move.
@@ -1917,7 +1938,7 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const scene = cutAtClause(stripRotationWords(sceneRaw), 240);
   const precision = (d && d.precision) || perfil.precisao ? " Never simulate cutting or bending." : "";
   const setLine = "Cinematic commercial set: " + scene + ", sophisticated studio lighting with soft reflections and a softly blurred bokeh background; never a plain white or gray empty backdrop.";
-  const rigid = "The product is a rigid, locked, completely static object: identical shape, color and every original part including every front component (selector wheel, buttons, protrusions, transparent parts) kept visible and unchanged, nothing on it moves, no hands; only the camera moves, in a straight line." + precision;
+  const rigid = "The product is a rigid, locked, completely static object: identical shape, color and every original part including every front component (selector wheel, buttons, protrusions, transparent parts) kept visible and unchanged, nothing on it moves, no hands; only the camera moves, in a straight line. Exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object." + precision;
   const clean = "No text, logos or watermarks.";
   // Extras (correções de auditoria / ambientes proibidos) entram SOMENTE inteiros e só se couberem; nunca são cortados no meio da frase.
   const fit = (lead) => {
@@ -2627,7 +2648,7 @@ async function generateNarrationScript(body, falKey) {
     }
     const cleaned = cleanScriptOutput(raw);
     const scan = sanitizeTrademarks(cleaned, "pt");
-    const text = ensureCommercialLengthAndCta(sanitizeCopyClaims(scan.text, { specs: specs }).replace(/\s{2,}/g, " ").trim());
+    const text = nxFixSpeechText(ensureCommercialLengthAndCta(sanitizeCopyClaims(scan.text, { specs: specs }).replace(/\s{2,}/g, " ").trim()));
     if (text.length < 60) {
       lastErr = "roteiro curto demais";
       continue;
@@ -3723,7 +3744,6 @@ async function auditSceneFrame(body, falKey) {
   const prompt =
     (ref ? "Image 0 is the reference product. Image 1 is the frame to audit. " : "Audit this frame. ") +
     (isMacroAudit ? "NOTE: Image 1 is an intentional tight macro close-up shot, so cropping edges of the product is expected and NOT shape_altered. " : "") +
-    ((auditRole === "kf_scene_float" || auditRole === "kf_scene_detail") ? "NOTE: Image 1 is intentionally photographed from a three-quarter SIDE viewpoint (right side or left side) that differs from Image 0, so a different viewing angle or visible side is expected and is NOT shape_altered; STILL set shape_altered true if any component of Image 0 is missing, smoothed over or simplified, if parts are invented or duplicated, or if the object looks horizontally mirrored (reversed handedness or reversed markings). " : "") +
     (isDemoAudit ? "NOTE: Image 1 is an intentional real-use demo shot, so a clean natural human hand with 5 realistic fingers holding the product is expected and NOT has_bottle_or_prop. " : "") +
     "Answer ONLY with JSON: {\"has_cream_or_drop\": true/false (cream, lotion, white drop or liquid anywhere on a hand or surface), \"has_bottle_or_prop\": true/false (any bottle, tube, jar or extra object that is not the product), \"has_invented_stand\": true/false (any clear acrylic stand, plastic pedestal, display holder, easel, or riser supporting the product that is NOT part of Image 0), \"has_food_or_meat\": true/false, \"product_count\": integer (units of the main product, including copies lying down or reflected as separate objects), \"shape_altered\": true/false" +
     (ref ? " (true if the visible product geometry differs from Image 0: deformed structure, invented parts, OR ANY component of Image 0 that is missing, removed, smoothed over, merged or simplified — e.g. a selector wheel, dial, button, protrusion, gear or transparent part present in Image 0 but absent or flattened in Image 1 — or upside-down)" : " (true if the product looks deformed or upside down)") + "}";

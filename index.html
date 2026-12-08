@@ -3030,6 +3030,26 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       return idx;
     }
 
+
+    // v146: Kokoro TTS — siglas em inglês soletradas errado (UP, OK, VIP...) e frases truncadas ("...para um.")
+    function nxFixSpeechText(raw) {
+      let t = String(raw || "");
+      if (!t.trim()) return t;
+      const ACR = { UP: "", OK: "certo", VIP: "exclusivo", WOW: "uau", SOS: "socorro", DIY: "faça você mesmo" };
+      t = t.replace(/\b(UP|OK|VIP|WOW|SOS|DIY)\b/g, (m) => ACR[m]).replace(/\b[Oo][Kk]\b/g, "certo");
+      const sents = t.split(/(?<=[.!?])\s+/);
+      const DANGLE = /(?:\s+(?:para|pra|de|do|da|dos|das|com|e|em|no|na|nos|nas|ao|por|que|se|ou|mas|um|uma|o|os|as|seu|sua|meu|minha))+\s*([.!?])$/i;
+      const outS = [];
+      for (let sn of sents) {
+        sn = sn.replace(DANGLE, "$1").replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").trim();
+        if (!sn) continue;
+        if (sn.replace(/[^\p{L}\s]/gu, "").trim().split(/\s+/).filter(Boolean).length < 2) continue;
+        outS.push(sn);
+      }
+      return outS.join(" ").replace(/\s{2,}/g, " ").trim();
+    }
+    window.NX_FIX_SPEECH_TEXT = nxFixSpeechText;
+
     function expandPtBrUnitsForSpeech(rawText) {
       let out = String(rawText || "").replace(/\s+/g, " ").trim();
       if (!out) return "";
@@ -3048,7 +3068,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         .replace(/(\d+(?:[.,]\d+)?)\s*mm\b/gi, (_, n) => `${n} ${n === "1" ? "milímetro" : "milímetros"}`)
         .replace(/(\d+(?:[.,]\d+)?)\s*w\b/gi, (_, n) => `${n} ${n === "1" ? "watt" : "watts"}`)
         .replace(/(\d+(?:[.,]\d+)?)\s*hz\b/gi, (_, n) => `${n} hertz`);
-      return out.replace(/\s+/g, " ").trim();
+      return nxFixSpeechText(out.replace(/\s+/g, " ").trim());
     }
 
     function fixPtBrContractions(text) {
@@ -4858,7 +4878,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   else { baseW = cw; baseH = baseW / sRatio; }
 
   const safeAngle = Math.max(-0.045, Math.min(0.045, Number(angleRad) || 0));
-  const clampedScale = Math.max(1.0, Math.min(1.34, Number(scale) || 1.0));
+  const clampedScale = Math.max(1.0, Math.min(1.9, Number(scale) || 1.0)); // v146: teto de zoom destravado (era 1.34)
   const cosA = Math.abs(Math.cos(safeAngle));
   const sinA = Math.abs(Math.sin(safeAngle));
   const safePanX = Math.max(-cw * 0.072, Math.min(cw * 0.072, Number(panX) || 0));
@@ -4866,7 +4886,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   const reqScaleX = (cw + Math.abs(safePanX) * 2) / Math.max(1, baseW * cosA - baseH * sinA);
   const reqScaleY = (ch + Math.abs(safePanY) * 2) / Math.max(1, baseH * cosA - baseW * sinA);
   const minSafe = Math.max(1.01, reqScaleX, reqScaleY);
-  const sc = Math.min(1.36, Math.max(clampedScale, minSafe));
+  const sc = Math.min(1.95, Math.max(clampedScale, minSafe));
   const dw = baseW * sc, dh = baseH * sc;
 
   c2d.save();
@@ -5794,6 +5814,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
     }
 
+    // RMS do canal 0 nos primeiros totalSec segundos (usado para normalizar cada stem antes da soma)
+    function nxStemRms(buf, totalSec) {
+      try {
+        const ch = buf.getChannelData(0);
+        const n = Math.min(ch.length, Math.floor((totalSec + 0.5) * buf.sampleRate));
+        let sum = 0;
+        for (let i = 0; i < n; i++) sum += ch[i] * ch[i];
+        return Math.sqrt(sum / Math.max(1, n));
+      } catch { return 0; }
+    }
+
     async function mixMasterAudioOffline({ totalSec, segments, voiceDecodedForSubs, voiceTrimForSubs, voiceEnvelope, voiceEnvStepSec, voiceMixedOk, soundtrackDecoded, soundtrackPreTrimmed, withSfx, fxOn }) {
       const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       if (!OfflineCtx) return null;
@@ -5816,6 +5847,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         vSrc.playbackRate.value = 1.0;
         const vg = offCtx.createGain();
         vg.gain.setValueAtTime(1.22, startAt);
+        // v146: voz normalizada ao seu alvo de RMS ANTES da soma (a normalização global final só mantém o equilíbrio voz × trilha)
+        const vRms = nxStemRms(voiceDecodedForSubs, totalSec);
+        if (vRms > 0.003) vg.gain.setValueAtTime(Math.max(0.5, Math.min(2.6, 0.17 / vRms)), startAt);
         vSrc.connect(vg);
         vg.connect(comp);
         vSrc.start(startAt, voiceTrimForSubs);
@@ -5856,8 +5890,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         mg.gain.setValueAtTime(openVol, fadeAt);
         mg.gain.linearRampToValueAtTime(0.005, totalSec);
+        // v146: trilha normalizada a RMS 0,22 ANTES da mixagem — 52% (aberta) / 32% (ducking) passam a ser níveis reais, sem a voz esmagar a trilha
+        const mRms = nxStemRms(soundtrackDecoded, totalSec);
+        const mNorm = mRms > 0.003 ? Math.max(0.5, Math.min(4, 0.22 / mRms)) : 1;
+        const mn = offCtx.createGain();
+        mn.gain.setValueAtTime(mNorm, startAt);
         sSrc.connect(mg);
-        mg.connect(comp);
+        mg.connect(mn);
+        mn.connect(comp);
+        console.info("[v146] trilha RMS", mRms.toFixed(3), "-> ganho de normalização", mNorm.toFixed(2));
         sSrc.start(startAt, dropOffset);
         sSrc.stop(totalSec + 0.04);
       }
@@ -6189,7 +6230,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           nxWhipDirOut: mediaItems[idx].nxWhipDirOut || -1,
           nxSynth: Boolean(mediaItems[idx].nxSynth),
           nxSynthDir: mediaItems[idx].nxSynthDir || 1,
-          dualScene: typeof mediaItems[idx].dualScene === "number" ? mediaItems[idx].dualScene : -1,
+          dualScene: typeof mediaItems[idx].dualScene === "number" ? mediaItems[idx].dualScene : ((mediaItems[idx].cutStyle === "continuous_10s" && mediaItems.length === 4) ? idx : -1),
           kfBDistinct: Boolean(mediaItems[idx].kfBDistinct)
         };
         acc += dur;
@@ -6462,22 +6503,24 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             synth: seg.nxSynth, synthDir: seg.nxSynthDir
           });
         } else if (isContinuousNative && seg.dualScene >= 0) {
-          // v145: ordem A→B→A→B, lados alternados (A perfil direito 3/4 | B perfil esquerdo 3/4), zooms expressivos (sem girar o produto):
-          // C1 Clipe A aberto zoom-in rápido 1.00→1.35 | C2 Clipe B macro 1.48→1.25 com pan diagonal dinâmico | C3 Clipe A plano médio zoom-out rápido 1.38→1.05 | C4 Clipe B hero/detalhe aproximação 1.15→1.38
+          // v146: 4 cenas com enquadramento/foco COMPLETAMENTE diferentes sobre o produto fiel (zero ângulo inventado, produto nunca gira):
+          // C1 aberto push-in rápido 1.00→1.28 | C2 super macro 1.65x no terço superior/cabeça funcional (cabo fora do quadro) + pan diagonal suave
+          // C3 plano médio 1.42x no corpo/base ergonômica com tilt vertical até o centro | C4 hero aberto final com zoom-out dinâmico 1.28→1.00
           const e = smoothCurve;
           const bd = Boolean(seg.kfBDistinct);
           let zs = 1, fx = 0.5, fy = 0.5, ang = 0;
-          if (seg.dualScene === 0) { zs = 1.00 + 0.35 * fastIn; }
+          if (seg.dualScene === 0) { zs = 1.00 + 0.28 * fastIn; }
           else if (seg.dualScene === 1) {
-            zs = bd ? 1.30 - 0.12 * e : 1.48 - 0.23 * e;   // com Keyframe B real o quadro já é close; sem ele, macro óptico
-            fx = 0.38 + 0.24 * e;                           // pan diagonal: esquerda→direita
-            fy = (bd ? 0.40 : 0.28) + 0.14 * e;             // e de cima→baixo, sempre nos detalhes (nunca no cabo vazio)
+            zs = bd ? 1.45 : 1.65;
+            fx = 0.42 + 0.16 * e;           // pan diagonal suave
+            fy = (bd ? 0.30 : 0.20) + 0.06 * e; // sempre no terço superior (cabeça funcional), nunca no cabo
           } else if (seg.dualScene === 2) {
-            zs = 1.38 - 0.33 * fastIn;                      // zoom-out rápido
-            fx = 0.5; fy = 0.42 + 0.08 * fastIn;
+            zs = 1.42;
+            fx = 0.5;
+            fy = 0.74 - 0.22 * e;           // corpo/base → centro (tilt vertical revelando o acabamento)
           } else {
-            zs = 1.15 + 0.23 * e;                           // aproximação dinâmica durante a CTA
-            fx = 0.5; fy = bd ? 0.46 : 0.40;
+            zs = 1.28 - 0.28 * e;           // zoom-out dinâmico durante a CTA
+            fx = 0.5; fy = 0.5;
           }
           drawFocusedCover(ctx, activeDrawable, activeCrop, zs, fx, fy, ang);
         } else {
@@ -7555,7 +7598,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // Shot1[0–2,5s] → Shot2[0–2,5s] → Shot1[2,5–5s] → Shot2[2,5–5s]; 1x real, sem speed ramp, sem trecho repetido (janelas em fração do clipe real).
       const isDualVeo = baseGenerated[0] && baseGenerated[0].act && baseGenerated[0].act.isVeoContinuous;
       if (isDualVeo) {
-        const cuts = [[0, 0], [1, 0], [0, 1], [1, 1]]; // [clipe, janela] v145: A → B → A → B (lados alternados, nunca 2 cenas seguidas do mesmo clipe)
+        const cuts = [[0, 0], [1, 0], [1, 1], [0, 1]]; // [clipe, janela] v146: C1=A aberto | C2=B macro cabeça | C3=B plano médio corpo | C4=A hero aberto (cada cena com escala/foco próprios)
         const dualDurs = [2.5, 2.5, 2.5, 2.5]; // 4 × 2.5s = 10s reais em 1x
         const win = [[0.0, 0.5], [0.5, 1.0]]; // 1ª e 2ª metades de um clipe de 5s (2,5s cada, sem sobreposição)
         return cuts.map(([ci, wi], k) => {
@@ -15941,7 +15984,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   // v139: concordância do imperativo comercial ("você") na resposta do botão Gerar Narração Persuasiva:
   // "garante o seu"→"garanta o seu", "não perde tempo"→"não perca tempo", "toca no botão"→"toque no botão", "clica"→"clique", "Para tudo e garante"→"Garanta".
   function nxNormalizeCtaImperative(txt) {
-    return String(txt || "")
+    return (typeof window.NX_FIX_SPEECH_TEXT === "function" ? window.NX_FIX_SPEECH_TEXT : (x) => x)(String(txt || ""))
       .replace(/\bpara\s+tudo\s+e\s+(?:garante|garanta)\b/gi, "Garanta")
       .replace(/\b([Gg])arante\s+(o|a)\s+(seu|sua)\b/g, (m, c, a, b) => c + "aranta " + a + " " + b)
       .replace(/\bn[ãa]o\s+perde\s+tempo\b/gi, (m) => m.replace(/perde/i, "perca"))
@@ -17378,7 +17421,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=145"></script>
+  <script src="./nexora-cinema-ui.js?v=146"></script>
 
 <script>
 (function(){
