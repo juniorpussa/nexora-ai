@@ -1,3 +1,10 @@
+// [NEXORA_UNIVERSAL_LOCK_V1]
+export const NEXORA_UNIVERSAL_VISUAL_LOCK =
+  "STRICT UNIVERSAL RULES (ALL NICHES): Start at 00:00 directly inside the product niche scene (NO white background at start or mid-clip). " +
+  "STRICTLY PROHIBITED any mechanical movement (never open, close, fold, bend, press, or move parts). " +
+  "STRICTLY PROHIBITED inventing or adding any color, accent, button, stripe, or detail not present on the original product (keep exact real colors and finishes). " +
+  "Show controlled rotation up to 180 degrees, left/right profile views, and sharp zooms on real surface details and finishes while keeping product geometry 100% faithful.";
+
 // ============================================================================
 // NEXORA.AI V104 — BANCO DE CENÁRIOS CONTEXTUAIS + ARQUITETURA MODULAR DE 6 BLOCOS (reescrito do zero)
 // Regras: produto sempre apoiado em mão humana realista (5 dedos) OU deitado/base larga em superfície real do nicho;
@@ -1188,11 +1195,11 @@ export function montarPromptContinuoVeo31({
   const macroShort = macroFocus.slice(0, 80);
   const anchorShort = prodAnchor.slice(0, 110);
 
-  // Prompt cinematográfico CURTO, DIRETO e LIMPO (5 linhas objetivas ~850-1050 chars: cena, fidelidade/rigidez, câmera, luz, fechamento contínuo)
+  // Prompt cinematográfico CURTO, DIRETO e LIMPO (5 linhas objetivas com NEXORA_UNIVERSAL_VISUAL_LOCK integrado)
   const lines = [
     `Vertical 9:16 commercial shot on ${cenarioFinal} with creamy bokeh; the single product is ${pf.posturaObrigatoria} with a natural contact shadow (no black cutout background).`,
-    `100% fidelity to ${anchorShort}: rigid solid static object, zero mechanical movement, parts never open, close, bend, fold or articulate; exact shape, colors, finishes, and unmarked surfaces.`,
-    `All energy in camera and light: stays 100% inside the niche environment from 00:00 to the final frame (strictly NO white background at 00:00 or mid-clip, no dissolve ghosting); commercial showcase with controlled subtle rotation and crisp zooms onto real surface details (${macroShort}); STRICTLY PROHIBITED any mechanical movement (never open, close, fold, bend, press, or animate internal parts) and STRICTLY PROHIBITED inventing or adding new colors, stripes, or accents not present on the original product.`,
+    `100% fidelity to ${anchorShort}: ${NEXORA_UNIVERSAL_VISUAL_LOCK}`,
+    `All energy in camera and light: crisp zooms onto real surface details (${macroShort}), left/right profile views, and controlled rotation up to 180 degrees inside the niche environment.`,
     `Clean balanced studio lighting (${luzFinal}) sculpting real surface texture and natural contact shadow with zero orange glow, zero light flare, and zero motion trail.`,
     `Continuous live camera motion until the very last frame at ${tEnd}s — never static, never frozen, zero burned text or audio.${correcaoAuditoria ? ` ${String(correcaoAuditoria).slice(0, 120)}` : ""}`,
   ];

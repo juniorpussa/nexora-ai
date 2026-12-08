@@ -1,3 +1,4 @@
+// [NEXORA_UPBEAT_TRACK_V1]
 /**
  * ============================================================================
  * NEXORA.AI — DIRETOR IA ADAPTATIVO POR NICHO + CENÁRIO AUTO + PRÉVIA 4s REAL
@@ -12,7 +13,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v130_5fast_cuts_180rot_upbeat_pain_hook"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v131_5why_universal_locks"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
