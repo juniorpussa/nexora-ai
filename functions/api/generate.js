@@ -897,6 +897,7 @@ const ACTION_ALIASES = {
 function nxFixSpeechText(raw) {
   let t = String(raw || "");
   if (!t.trim()) return t;
+  t = t.replace(/\b(e\s+)(?:garanta|garante)\s*([!.?])/gi, "$1garanta o seu$2").replace(/\b(e\s+)(?:garanta|garante)\s*$/i, "$1garanta o seu!"); // v158: nunca deixar o verbo sem complemento
   const ACR = { UP: "", OK: "certo", VIP: "exclusivo", WOW: "uau", SOS: "socorro", DIY: "faça você mesmo" };
   t = t.replace(/\b(UP|OK|VIP|WOW|SOS|DIY)\b/g, (m) => ACR[m]).replace(/\b[Oo][Kk]\b/g, "certo");
   const sents = t.split(/(?<=[.!?])\s+/);
@@ -1706,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v157_two_keyframes_two_clips_cost_engine";
+const PIPELINE_VERSION = "v158_real_scale_opposite_profiles";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2077,6 +2078,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "Ultra-realistic cinematic commercial photograph, vertical portrait: REAL USE / DEMONSTRATION CONTEXT (Scene 2) of the exact product from the reference image (" + anchorText + "): " + useCtx + ". " +
       "When the product is handheld, a clean natural human hand with exactly five realistic fingers holds it naturally by its base/grip in a functional, practical grip that supports it without covering key parts or touching any wheel, dial, button or moving-looking part; no other people, no face. " +
       "REAL LIT ENVIRONMENT with Hollywood cinematic lighting: a believable real-world setting of the niche, warm golden key and cool rim light, volumetric haze, real specular reflections, anamorphic bokeh — NEVER a white, washed-out or flat bright backdrop. " +
+      "TRUE-TO-LIFE REAL-WORLD PHYSICAL SCALE relative to the human hand and fingers: a wristwatch case is a realistic 42-45mm watch size, cosmetics and bottles are realistic hand-held size, tools and gadgets keep their real size — never oversized, never giant, never filling the whole palm. " +
       "CAMERA (Keyframe 2): a natural 3/4 LEFT / lateral viewpoint clearly different from Keyframe 1, showing the product in real use from another perspective, staying within the product faces that are consistent with the reference and keeping the correct, never-mirrored orientation of any marking. " +
       "The product is fully visible, centered in the middle 20%-80% vertical safe zone, occupying at most 70% of the frame height, never cropped by the edges. " +
       styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve 100% of the pixels, parts, proportions, colors, materials and the transparency of any clear/acrylic part exactly as in the reference — same component count, nothing removed, merged, duplicated or invented, no deformation. " +
@@ -2227,22 +2229,22 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   // Clipe A (Keyframe A, plano aberto): Cena 1 (0–2,5s) push-in suave até o produto inteiro | Cena 4 (7,5–10s) hero final estável com leve zoom-out revelando produto + cenário.
   // Clipe B (Keyframe B, detalhes): Cena 2 (2,5–5s) close-up na cabeça funcional/detalhes com micro-movimento lateral | Cena 3 (5–7,5s) plano médio diagonal suave (arco <=15°).
   // v141: SOMENTE movimento linear de câmera (sem orbit/arc/360/rotate/turn/angles) — produto travado, nunca gira.
-  const shot1Lead = "SHOT 1 — Dark cinematic studio: the background and set stay rock-steady and perfectly still with real depth of field, while the product " + subject + " floats in mid-air and turns smoothly about 30 degrees around its vertical axis to reveal its front and side, fluid and independent of the background, with a slow gentle zoom-in toward the finish; the product is 100% rigid and keeps its exact shape, wheel completely frozen, no spinning dial, no opening handle, no moving parts.";
+  const shot1Lead = "SHOT 1 — Dark cinematic studio: the background and set stay rock-steady and perfectly still with real depth of field, while the product " + subject + " starts in a 3/4 front view and floats in mid-air, turning smoothly about 35 degrees around its vertical axis to the RIGHT PROFILE to reveal its right side and depth, fluid and independent of the background, with a slow gentle zoom-in toward the finish; the product is 100% rigid and keeps its exact shape, wheel completely frozen, no spinning dial, no opening handle, no moving parts.";
   const shot2Lead = "SHOT B — Locked static product, gentle horizontal camera slide left to right: close on the details of " + subject + " (" + detailsSafe + "), the camera glides in one continuous straight sideways move, shifting only slightly toward one side while staying on the face of the product that is already visible, across the functional part, the wheel, the blade and the ergonomic curve, while the product stays completely still, sharp and exact, with no invented text or numbers on its surface.";
   // v143: Clipe A recebe a MESMA trava física do Clipe B + negativos explícitos contra giro e cabo/partes abrindo sozinhos
   const CLIP_A_EXTRA_NEG = ", fast spinning, spinning like a top, endless rotation, 360 degree rotation, product tumbling, product falling over, open handle, handle opening by itself, moving parts, opening and closing handle, shaking background, shaking scene, handheld camera shake, jittery camera";
   const styleVis = d && d.styleVisual ? stripRotationWords(cleanInlineText(d.styleVisual, 130)) : "";
   const styleTail = styleVis ? " Look and mood: " + styleVis + "." : "";
   const DRIFT_TAIL = " The background never shakes or drifts: only the product moves, smoothly and independently, as one rigid body.";
-  const RIGID_LOCK = "100% rigid product, zero shape deformation, zero mechanical movement, zero external objects; the set stays rock-steady. ";
+  const RIGID_LOCK = "100% rigid product, zero shape deformation, zero mechanical movement, zero external objects; the set stays rock-steady; never mirrored or flipped, any marking keeps its correct reading orientation. ";
   const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shot1Lead + DRIFT_TAIL + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
   const shot2 = { key: "shot2_detail_arc", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
   // v148: 3 clipes (KF1 aberto, KF2 médio alternativo, KF3 macro) — produto rígido/imóvel, só câmera suave
   const shotMidLead = "SHOT MID — Locked static product, medium shot, gentle horizontal camera slide left to right: " + subject + " is 100% rigid and frozen in space, completely still, every part fixed, the entire product fully visible, the camera glides in one smooth straight sideways move with a very slight push-in, natural studio bokeh behind, no part opens, moves or changes.";
   const shotMacroLead = "SHOT 3 — Macro close-up from a different upper diagonal viewpoint: the background stays firm and steady with creamy bokeh while the product " + subject + " (" + detailsSafe + ") tilts and turns slightly and smoothly, revealing the gloss of the acrylic and the finish, with a slow gentle zoom-in; rigid product with a smooth clean surface exactly as in the reference, completely clean smooth surface, zero engraved text, zero stamped codes, no stamped letters, no gibberish characters, no gibberish markings on the wheel, consistent transparent acrylic cover, wheel completely frozen, no moving parts.";
   const shotMid = { key: "shot3_mid_slide", role: "mid_slide", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMidLead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
-  const shotUseLead = "SHOT 2 — Real use: the background environment stays firm and steady with real depth of field; a natural human hand with exactly five fingers holding " + subject + " by its base smoothly tilts and turns the wrist to show the product from a different side and profile angle, slow and fluid; the product stays 100% rigid in the grip, wheel completely frozen, no spinning dial, no opening handle, no moving parts, and the hand never covers key parts.";
-  const USE_RIGID = "100% rigid product, zero shape deformation, zero mechanical movement, no other external objects; the environment stays rock-steady. ";
+  const shotUseLead = "SHOT 2 — Real use: the background environment stays firm and steady with real depth of field; a natural human hand with exactly five fingers holding " + subject + " by its base smoothly turns the wrist toward the OPPOSITE side, rotating about 35 degrees to the LEFT PROFILE to show the left side of the product, slow and fluid; the product stays 100% rigid in the grip, wheel completely frozen, no spinning dial, no opening handle, no moving parts, and the hand never covers key parts. The product keeps its true-to-life real-world physical scale relative to the hand and fingers (a wristwatch case is a realistic 42-45mm watch size, cosmetics and bottles are realistic hand-held size), never oversized or giant.";
+  const USE_RIGID = "100% rigid product, zero shape deformation, zero mechanical movement, no other external objects; the environment stays rock-steady; never mirrored or flipped, any marking keeps its correct reading orientation. ";
   const stripHands = (n) => String(n || "").replace(/\b(?:fingers?|hands?|people)\b,?\s*/gi, "").replace(/,\s*,/g, ",");
   const USE_NEG_EXTRA = ", extra fingers, six fingers, deformed hand, extra hands, floating hand, product slipping from the hand, face, person";
   const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(USE_RIGID + shotUseLead + DRIFT_TAIL + styleTail, true), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };

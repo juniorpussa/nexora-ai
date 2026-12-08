@@ -3049,6 +3049,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     function nxFixSpeechText(raw) {
       let t = String(raw || "");
       if (!t.trim()) return t;
+        t = t.replace(/\b(e\s+)(?:garanta|garante)\s*([!.?])/gi, "$1garanta o seu$2").replace(/\b(e\s+)(?:garanta|garante)\s*$/i, "$1garanta o seu!"); // v158: nunca deixar o verbo sem complemento
       const ACR = { UP: "", OK: "certo", VIP: "exclusivo", WOW: "uau", SOS: "socorro", DIY: "faça você mesmo" };
       t = t.replace(/\b(UP|OK|VIP|WOW|SOS|DIY)\b/g, (m) => ACR[m]).replace(/\b[Oo][Kk]\b/g, "certo");
       const sents = t.split(/(?<=[.!?])\s+/);
@@ -5897,8 +5898,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const mg = offCtx.createGain();
 
         // v141: trilha do catálogo a 35% com ducking para 20% durante a narração
-        const openVol = 0.63; // v154: -4 dB nas aberturas/cortes
-        const duckVol = 0.316; // v154: -10 dB sob a narração
+        const openVol = 0.89; // v158: +3 dB (0,63 × 1,41) nas aberturas/cortes
+        const duckVol = 0.446; // v158: +3 dB (0,316 × 1,41) sob a narração
         mg.gain.setValueAtTime(0.26, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
@@ -5917,7 +5918,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           const endSpeechT = startAt + voiceEnvelope.length * voiceEnvStepSec;
           if (endSpeechT < fadeAt - 0.06) {
-            mg.gain.setTargetAtTime(Math.min(0.66, openVol + 0.03), endSpeechT, 0.045);
+            mg.gain.setTargetAtTime(Math.min(0.92, openVol + 0.03), endSpeechT, 0.045);
           }
         }
 
@@ -17521,7 +17522,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=157"></script>
+  <script src="./nexora-cinema-ui.js?v=158"></script>
 
 <script>
 (function(){
