@@ -1678,7 +1678,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v140_four_scenes_two_keyframes_audio_mix";
+const PIPELINE_VERSION = "v141_linear_camera_scene_zoom_music35";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1875,8 +1875,17 @@ function cutAtClause(text, max) {
   const sp = head.lastIndexOf(" ");
   return (sp > 0 ? head.slice(0, sp) : head).trim();
 }
+// v141: o Kling NÃO pode ver palavras de rotação nos prompts positivos (faz o produto girar como pião): só movimento linear de câmera.
+const ROTATION_WORD_RX = /\b(orbit\w*|arcs?|arcing|360\w*|rotat\w*|turn\w*|angles?|spin\w*|swirl\w*|revolv\w*|twirl\w*|pivot\w*|circl\w*)\b/gi;
+function stripRotationWords(text) {
+  return String(text || "").replace(ROTATION_WORD_RX, "").replace(/\s{2,}/g, " ").replace(/\s+([,.;])/g, "$1").trim();
+}
+// Remove FRASES inteiras que citem rotação (correções de auditoria/pilares), preservando o resto.
+function dropRotationSentences(text) {
+  return String(text || "").split(/(?<=[.!?])\s+/).filter((x) => x && !new RegExp(ROTATION_WORD_RX.source, "i").test(x)).join(" ").trim();
+}
 function buildCleanDualVeoClips(d = {}, fixPillars = []) {
-  const fixList = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => VEO_PILLAR_FIXES[k]);
+  const fixList = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => dropRotationSentences(VEO_PILLAR_FIXES[k])).filter(Boolean);
   const nicheKey = (d && d.nicheKey && CENARIOS_NICHO[d.nicheKey]) ? d.nicheKey : "universal";
   const nicheCfg = CENARIOS_NICHO[nicheKey] || CENARIOS_NICHO.universal;
   const v = (d && d.variation) || {};
@@ -1888,17 +1897,18 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
     publicoInformado: (d && d.audience) || "",
     nichoForcado: nicheKey,
   });
-  const subject = cleanInlineText(d && d.identity, 150) || cleanInlineText(d && d.productName, 80) || "the exact product from the reference image";
+  const subject = stripRotationWords(cleanInlineText(d && d.identity, 150) || cleanInlineText(d && d.productName, 80) || "the exact product from the reference image") || "the exact product from the reference image";
   const details = cutAtClause(
     [cleanInlineText(d && d.macroDetail, 120), Array.isArray(d && d.details) ? d.details.filter(Boolean).slice(0, 3).join(", ") : "", perfil.materiaisTexto].filter(Boolean).join("; "),
     130
   ) || "surface texture and finish";
+  const detailsSafe = stripRotationWords(details) || "surface texture and finish";
   // CENÁRIO 3D REAL: universo escolhido (lockedEnvironment) → cenário do diretor → variação por semente → cenário do nicho
   const sceneRaw = [d && d.lockedEnvironment, d && d.cenario, v.cenario, nicheCfg.cenarios && nicheCfg.cenarios[0]].map((x) => cleanInlineText(x, 400)).find(Boolean) || "a sophisticated commercial studio set";
-  const scene = cutAtClause(sceneRaw, 240);
+  const scene = cutAtClause(stripRotationWords(sceneRaw), 240);
   const precision = (d && d.precision) || perfil.precisao ? " Never simulate cutting or bending." : "";
   const setLine = "Cinematic commercial set: " + scene + ", sophisticated studio lighting with soft reflections and a softly blurred bokeh background; never a plain white or gray empty backdrop.";
-  const rigid = "The product is 100% rigid, static and locked: zero self-rotation or 360-degree spin, zero opening or closing of handles, levers, springs or any moving part, no hands; all movement comes only from the camera. Identical shape, color and every original part, no deformation." + precision;
+  const rigid = "The product is a rigid, locked, completely static object: identical shape, color and every original part, nothing on it moves, no hands; only the camera moves, in a straight line." + precision;
   const clean = "No text, logos or watermarks.";
   // Extras (correções de auditoria / ambientes proibidos) entram SOMENTE inteiros e só se couberem; nunca são cortados no meio da frase.
   const fit = (lead) => {
@@ -1913,8 +1923,9 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   // v140: 4 CENAS REAIS em 10s (2 clipes de 5s, cada um fatiado em 2 cortes de 2,5s).
   // Clipe A (Keyframe A, plano aberto): Cena 1 (0–2,5s) push-in suave até o produto inteiro | Cena 4 (7,5–10s) hero final estável com leve zoom-out revelando produto + cenário.
   // Clipe B (Keyframe B, detalhes): Cena 2 (2,5–5s) close-up na cabeça funcional/detalhes com micro-movimento lateral | Cena 3 (5–7,5s) plano médio diagonal suave (arco <=15°).
-  const shot1Lead = "SHOT A — Wide establishing view of " + subject + ", the ENTIRE product always fully inside the frame with generous margin above and below. First half: slow, smooth push-in toward the product until it is fully and comfortably visible. Second half: a stable final hero view with a very slight zoom-out revealing the whole product together with the complete set; the product is never cropped by the frame and the camera never gets so close that any part leaves the frame.";
-  const shot2Lead = "SHOT B — Close view on the details of " + subject + " (" + details + "). First half: tight close-up on the functional head and finish with a tiny lateral micro-movement of the camera. Second half: cut to a smooth medium diagonal view with a gentle camera arc of at most 15 degrees showing ergonomics and finish; the product stays still, sharp and anatomically exact, with no invented text or numbers on its surface.";
+  // v141: SOMENTE movimento linear de câmera (sem orbit/arc/360/rotate/turn/angles) — produto travado, nunca gira.
+  const shot1Lead = "SHOT A — Locked static product, slow straight dolly push-in camera movement only: " + subject + " stays completely still, fully visible and centered with generous empty margin above and below, the camera glides straight forward in one continuous move and then eases gently back so the whole product and the complete set are revealed; the product is never cropped by the frame.";
+  const shot2Lead = "SHOT B — Locked static product, gentle horizontal camera slide left to right: close on the details of " + subject + " (" + detailsSafe + "), the camera glides in one continuous straight sideways move across the functional part and finish while the product stays completely still, sharp and exact, with no invented text or numbers on its surface.";
   const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot1Lead) };
   const shot2 = { key: "shot2_detail_arc", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
   return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shot2] };
@@ -4974,7 +4985,7 @@ export async function onRequestPost(context) {
           }, [...(Array.isArray(body?.veoFixPillars) ? body.veoFixPillars.slice(0, 5) : [])]);
           const dualShot = dualClips.shots[cutIdxSafe % 2];
           return {
-            prompt: `${dualShot.prompt}${[promptFix, auditCorrectiveEn].filter(Boolean).length ? ` Mandatory audit correction: ${[promptFix, auditCorrectiveEn].filter(Boolean).join(" ")}.` : ""}`,
+            prompt: `${dualShot.prompt}${[dropRotationSentences(promptFix), dropRotationSentences(auditCorrectiveEn)].filter(Boolean).length ? ` Mandatory audit correction: ${[dropRotationSentences(promptFix), dropRotationSentences(auditCorrectiveEn)].filter(Boolean).join(" ")}.` : ""}`,
             negativePrompt: dualClips.negativePrompt,
             klingNegativePrompt: dualClips.klingNegativePrompt,
             assinatura: dualShot.key,

@@ -4799,6 +4799,31 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       });
     }
 
+// v141: cover 9:16 com ZOOM ÓTICO focado num ponto (fx,fy normalizados 0..1 da imagem já escalada) — usado nas 4 cenas distintas do modo dual.
+// Sem rotação; o recorte é sempre travado para cobrir 100% do quadro (nunca borda preta).
+function drawFocusedCover(c2d, mediaEl, crop, scale, fx, fy) {
+  const cw = canvas.width, ch = canvas.height;
+  if (!mediaEl || mediaEl === canvas) return;
+  c2d.save();
+  c2d.globalCompositeOperation = "source-over";
+  c2d.globalAlpha = 1;
+  c2d.filter = "none";
+  c2d.fillStyle = "#000000";
+  c2d.fillRect(0, 0, cw, ch);
+  const sw = Math.max(1, Number(crop && crop.sw) || cw), sh = Math.max(1, Number(crop && crop.sh) || ch);
+  const sx = Math.max(0, Number(crop && crop.sx) || 0), sy = Math.max(0, Number(crop && crop.sy) || 0);
+  const sRatio = sw / sh, cRatio = cw / ch;
+  let baseW = cw, baseH = ch;
+  if (sRatio > cRatio) { baseH = ch; baseW = baseH * sRatio; } else { baseW = cw; baseH = baseW / sRatio; }
+  const sc = Math.max(1, Number(scale) || 1);
+  const dw = baseW * sc, dh = baseH * sc;
+  const maxOx = Math.max(0, (dw - cw) / 2), maxOy = Math.max(0, (dh - ch) / 2);
+  const ox = Math.max(-maxOx, Math.min(maxOx, (0.5 - fx) * dw));
+  const oy = Math.max(-maxOy, Math.min(maxOy, (0.5 - fy) * dh));
+  c2d.drawImage(mediaEl, sx, sy, sw, sh, cw / 2 - dw / 2 + ox, ch / 2 - dh / 2 + oy, dw, dh);
+  c2d.restore();
+}
+
 function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, angleRad = 0, alpha = 1, filterStr = "none") {
   // SINGLE FULL-FRAME 9:16 CINEMA RENDER — ZERO efeito mirror/caleidoscópio, ZERO faixas duplicadas nas bordas,
   // e 100% fidelidade às curvas GSAP (punch-in zoom, speed-ramp, panX/panY e micro-pulso beatPeaks)
@@ -5796,10 +5821,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         sSrc.loop = true;
         const mg = offCtx.createGain();
 
-        // v140: trilha do catálogo a ~22% (≈18–22%) com ducking forte (~10%) durante a narração
-        const openVol = voiceMixedOk ? 0.22 : 0.32;
-        const duckVol = 0.10;
-        mg.gain.setValueAtTime(0.12, startAt);
+        // v141: trilha do catálogo a 35% com ducking para 20% durante a narração
+        const openVol = 0.35; // v141: trilha a 35% (claramente audível no MP4)
+        const duckVol = 0.20; // 20% durante a narração (ducking)
+        mg.gain.setValueAtTime(0.18, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
         const fadeAt = Math.max(0.8, totalSec - 0.28);
@@ -5817,7 +5842,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           const endSpeechT = startAt + voiceEnvelope.length * voiceEnvStepSec;
           if (endSpeechT < fadeAt - 0.06) {
-            mg.gain.setTargetAtTime(Math.min(0.34, openVol + 0.03), endSpeechT, 0.045);
+            mg.gain.setTargetAtTime(Math.min(0.40, openVol + 0.03), endSpeechT, 0.045);
           }
         }
 
@@ -5955,7 +5980,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     async function renderHollywoodMaster(mediaItems, totalSec, dna, editMode, withSfx, audioCtx, soundtrackArrayBuf, voiceoverArrayBuf = null, allowLightBg = false, captionCfg = null) {
-      const cleanVideoModeEarly = !captionCfg && typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+      const cleanVideoModeEarly = !captionCfg && typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE(); // v141: bypass mudo só quando o áudio está explicitamente mudo
       const singleRawVeoClip = Array.isArray(mediaItems) && mediaItems.length === 1 && mediaItems[0] && mediaItems[0].type === "video" && mediaItems[0].blob;
       if (cleanVideoModeEarly && singleRawVeoClip) {
         // BYPASS TOTAL DO COMPOSITOR DE CANVAS/WEBCODECS NO MODO LIMPO:
@@ -6027,6 +6052,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         soundtrackArrayBuf = null;
         withSfx = false;
       }
+      // v141: garante o buffer da trilha local: se a pipeline não o entregou, baixa direto de tracks/ (mesma origem do Cloudflare Pages)
+      const nxMusicSelNow = document.getElementById("musicPreset")?.value || "";
+      window.__nxMixedTrackName = "";
+      const nxTrackFile = (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || "";
+      if (!audioMuteMode && !soundtrackArrayBuf && nxMusicSelNow !== "mute" && nxMusicSelNow !== "custom" && String(nxTrackFile).startsWith("tracks/")) {
+        try {
+          const tr = await fetch("./" + nxTrackFile);
+          const tct = String(tr.headers.get("content-type") || "").toLowerCase();
+          if (tr.ok && !tct.includes("text/html")) { soundtrackArrayBuf = await tr.arrayBuffer(); console.info("[v141] trilha recuperada direto de", nxTrackFile, soundtrackArrayBuf.byteLength, "bytes"); }
+          else console.warn("[v141] fetch da trilha falhou:", nxTrackFile, tr.status, tct);
+        } catch (e) { console.warn("[v141] fetch da trilha falhou:", nxTrackFile, e); }
+      }
+      if (!audioMuteMode && !soundtrackArrayBuf && nxMusicSelNow !== "mute") console.warn("[v141] ATENCAO: nenhuma trilha chegou ao mixer (sem buffer).");
       const ctaMode = cleanVideoMode ? "none" : (document.getElementById("selNota1000Cta")?.value || "none");
       const endCardContact = cleanVideoMode ? "" : String(document.getElementById("nxEndCardContact")?.value || "").trim();
 
@@ -6080,7 +6118,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               soundtrackDecoded = rawMusic;
               musicMixedOk = true;
             }
-          } catch {}
+            window.__nxMixedTrackName = nxTrackFile || (typeof customAudioName === "string" && customAudioName) || "trilha";
+            console.info("[v141] Trilha decodificada e enviada ao mixer:", window.__nxMixedTrackName, soundtrackDecoded ? soundtrackDecoded.duration.toFixed(1) + "s" : "");
+          } catch (e) { console.warn("[v141] FALHA ao decodificar a trilha:", e); window.__nxMusicDecodeError = String(e && e.message || e); }
         }
       }
 
@@ -6140,7 +6180,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           nxWhipDirIn: mediaItems[idx].nxWhipDirIn || 1,
           nxWhipDirOut: mediaItems[idx].nxWhipDirOut || -1,
           nxSynth: Boolean(mediaItems[idx].nxSynth),
-          nxSynthDir: mediaItems[idx].nxSynthDir || 1
+          nxSynthDir: mediaItems[idx].nxSynthDir || 1,
+          dualScene: typeof mediaItems[idx].dualScene === "number" ? mediaItems[idx].dualScene : -1,
+          kfBDistinct: Boolean(mediaItems[idx].kfBDistinct)
         };
         acc += dur;
         return seg;
@@ -6411,6 +6453,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             dirIn: seg.nxWhipDirIn, dirOut: seg.nxWhipDirOut,
             synth: seg.nxSynth, synthDir: seg.nxSynthDir
           });
+        } else if (isContinuousNative && seg.dualScene >= 0) {
+          // v141: 4 cenas com enquadramento/escala visivelmente distintos (sem rotação): C1 aberto 1.00→1.12 | C2 close no topo/detalhe + deslize lateral | C3 plano médio diagonal | C4 hero 1.12→1.00
+          const e = smoothCurve;
+          const bd = Boolean(seg.kfBDistinct);
+          let zs = 1, fx = 0.5, fy = 0.5;
+          if (seg.dualScene === 0) { zs = 1.00 + 0.12 * e; }
+          else if (seg.dualScene === 1) {
+            if (bd) { zs = 1.00 + 0.08 * e; fx = 0.46 + 0.08 * e; fy = 0.42; }
+            else { zs = 1.60 + 0.12 * e; fx = 0.40 + 0.20 * e; fy = 0.30; }
+          } else if (seg.dualScene === 2) {
+            if (bd) { zs = 1.00 + 0.10 * e; fx = 0.60 - 0.14 * e; fy = 0.55 - 0.05 * e; }
+            else { zs = 1.30 - 0.06 * e; fx = 0.66 - 0.22 * e; fy = 0.60 - 0.12 * e; }
+          } else { zs = 1.12 - 0.12 * e; }
+          drawFocusedCover(ctx, activeDrawable, activeCrop, zs, fx, fy);
         } else {
           drawCroppedCover(ctx, activeDrawable, activeCrop, scale, finalPanX, panY, angle, 1, isContinuousNative ? "none" : renderFilter);
         }
@@ -6522,7 +6578,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           // 1) Mixa TODO o áudio offline em 48kHz stereo com 0,000s de drift!
           let mixedAudioBuf = null;
           if (hasAudioNeed && aCfg) {
-            if (secEl) secEl.textContent = `Mixando áudio HD + Whooshes...`;
+            if (secEl) secEl.textContent = `Mixando áudio HD + Whooshes${soundtrackDecoded && window.__nxMixedTrackName ? " • trilha: " + window.__nxMixedTrackName : ""}...`;
+            console.info("[v141] mixando:", { trilha: window.__nxMixedTrackName || null, voz: Boolean(voiceDecodedForSubs), sfx: Boolean(withSfx) });
             mixedAudioBuf = await mixMasterAudioOffline({
               totalSec,
               segments,
@@ -6693,7 +6750,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (f % 5 === 0) await sleep(0);
           }
 
-          if (secEl) secEl.textContent = cleanVideoMode
+          if (secEl) secEl.textContent = audioMuteMode
             ? `Finalizando MP4 H.264 100% Limpo e Mudo (${totalSec}.0s)...`
             : `Finalizando MP4 H.264 + AAC (${totalSec}.0s)...`;
           await videoEncoder.flush();
@@ -6713,7 +6770,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             videoUrl: activeVideoBlobUrl,
             videoBlob: outBlob,
             ext: "mp4",
-            label: cleanVideoMode
+            label: audioMuteMode
               ? `MP4 Pro H.264 Limpo e Mudo (${totalFrames} quadros cravados)`
               : `MP4 Pro H.264 (${totalFrames} quadros cravados)`,
             uniqueCount: n,
@@ -6721,7 +6778,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             sec: totalSec,
             musicMixedOk,
             voiceMixedOk,
-            isCleanMute: Boolean(cleanVideoMode)
+            isCleanMute: Boolean(audioMuteMode)
           };
         }
       } catch (wcErr) {
@@ -6902,7 +6959,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (activeVideoBlobUrl) URL.revokeObjectURL(activeVideoBlobUrl);
       activeVideoBlobUrl = URL.createObjectURL(outBlob);
       const gpuCount = mediaItems.filter((x) => x.type === "video").length;
-      return { videoUrl: activeVideoBlobUrl, videoBlob: outBlob, ext: recProf.ext, label: cleanVideoMode ? `${recProf.label} HD Limpo e Mudo` : `${recProf.label} HD`, uniqueCount: n, gpuCount, sec: totalSec, musicMixedOk, voiceMixedOk, isCleanMute: Boolean(cleanVideoMode) };
+      return { videoUrl: activeVideoBlobUrl, videoBlob: outBlob, ext: recProf.ext, label: audioMuteMode ? `${recProf.label} HD Limpo e Mudo` : `${recProf.label} HD`, uniqueCount: n, gpuCount, sec: totalSec, musicMixedOk, voiceMixedOk, isCleanMute: Boolean(cleanVideoMode) };
     }
 
     function downloadBlob(blob, filename) {
@@ -7492,6 +7549,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const clip = baseGenerated[ci % baseGenerated.length];
           const seg = mk(clip, win[wi][0], win[wi][1], "continuous_10s", dualDurs[k]);
           seg.dur = dualDurs[k];
+          seg.dualScene = k; // 0..3 = Cena 1..4
+          seg.kfBDistinct = Boolean(window.__nxKfBUsed);
           return seg;
         });
       }
@@ -8201,6 +8260,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (!kfUrl) {
             if (isVeoContinuous) {
               if (!veoHeroKfPromise) {
+                window.__nxKfBUrl = ""; window.__nxKfBUsed = false;
                 veoHeroKfPromise = (async () => {
                   const base = await pickKitReferenceForAct(actPlan[0], 0);
                   let out = base;
@@ -8218,6 +8278,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                       ]);
                       if (sceneKf) out = sceneKf;
                       outB = sceneKfB || "";
+                      window.__nxKfBUrl = outB;
+                      if (!outB) console.warn("[v141] Keyframe B (kf_scene_detail) NAO foi gerado pelo FLUX — Cenas 2/3 usarão zoom ótico focado no Keyframe A.");
                     } catch (e) { if (runSignal.aborted) throw e; }
                   }
                   return { base, out, outB };
@@ -8328,6 +8390,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           } catch (e) { if (runSignal.aborted) return; }
 
           if (isVeo && !veoDirectorFields) { try { await ensureVeoDirector(cleanHeroForDirector || kfUrl); } catch (e) { if (runSignal.aborted) return; } }
+          if (isVeoContinuous && i % 2 === 1) {
+            window.__nxKfBUsed = Boolean(window.__nxKfBUrl && kfUrl === window.__nxKfBUrl);
+            console.info("[v141] Clipe B usa Keyframe B distinto:", window.__nxKfBUsed);
+            if (!window.__nxKfBUsed) { pipeStates[i].status = "Keyframe B indisponível — usando zoom ótico focado no detalhe"; renderPipelineUI(); }
+          }
 
           try {
             await vidSem.acquire(runSignal);
@@ -17254,7 +17321,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=140"></script>
+  <script src="./nexora-cinema-ui.js?v=141"></script>
 
 <script>
 (function(){
