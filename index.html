@@ -7437,13 +7437,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         noArtTransitions: true,
         cleanMode: isCleanAssemble
       });
-      // v134 COMPOSITOR LIMPO DE 10s: 2 clipes Veo de 4s → 4 segmentos com 3 CORTES SECOS reais (0ms, zero cross-dissolve, zero zoom/pan artificial):
-      // Shot1[0–2.5s] → Shot2[0–2.5s] → Shot1[2.5–4s +] → Shot2[1.5–4s]; cada segmento reproduz em 1x (sem speed ramp), janelas sempre dentro do clipe real.
+      // v135 COMPOSITOR LIMPO DE 10s: 2 clipes de 5s → 4 segmentos de 2,5s com 3 CORTES SECOS reais (0ms, zero cross-dissolve, zero zoom/pan artificial):
+      // Shot1[0–2,5s] → Shot2[0–2,5s] → Shot1[2,5–5s] → Shot2[2,5–5s]; 1x real, sem speed ramp, sem trecho repetido (janelas em fração do clipe real).
       const isDualVeo = baseGenerated[0] && baseGenerated[0].act && baseGenerated[0].act.isVeoContinuous;
       if (isDualVeo) {
         const cuts = [[0, 0], [1, 0], [0, 1], [1, 1]]; // [clipe, janela]
         const dualDurs = [2.5, 2.5, 2.5, 2.5]; // 4 × 2.5s = 10s reais em 1x
-        const win = [[0.0, 0.625], [0.375, 1.0]]; // 2.5s de um clipe de 4s: início e fim (sobreposição de 1s separada por outro shot)
+        const win = [[0.0, 0.5], [0.5, 1.0]]; // 1ª e 2ª metades de um clipe de 5s (2,5s cada, sem sobreposição)
         return cuts.map(([ci, wi], k) => {
           const clip = baseGenerated[ci % baseGenerated.length];
           const seg = mk(clip, win[wi][0], win[wi][1], "continuous_10s", dualDurs[k]);
@@ -7764,8 +7764,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 kitExclusive: false,
                 isHuman: false,
                 shortLabel: k === 0
-                  ? `Veo 3.1 Fast • Shot 1/2 Dolly-in Frontal (4s)`
-                  : `Veo 3.1 Fast • Shot 2/2 Slider Glide 3/4 Textura (4s)`
+                  ? `Kling 2.5 Turbo Pro • Shot 1/2 Produto Inteiro + Dolly-in (5s)`
+                  : `Kling 2.5 Turbo Pro • Shot 2/2 Detalhes + Push-in Lateral (5s)`
               };
             });
           })()
@@ -7826,7 +7826,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = retryState?.engineUsed || (isVeoContinuous ? `Google Veo 3.1 ${isVeoUltra ? "Ultra" : "Fast"} Dual 2×4s (Dolly-in Frontal + Slider Glide 3/4 • 3 cortes secos • Sem Áudio Nativo)` : isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 Econômico • ${totalUnique}×8s 720p` : chosenEngine === "veo_lite"
+      let engineUsed = retryState?.engineUsed || (isVeoContinuous ? `Kling 2.5 Turbo Pro Dual 2×5s (Produto Inteiro + Detalhes • 3 cortes secos • Sem Áudio)` : isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 Econômico • ${totalUnique}×8s 720p` : chosenEngine === "veo_lite"
         ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
         : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
@@ -8344,7 +8344,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     clipChainSkip: chainSkip,
                     sceneRole: act.role || "",
                     engine: chosenEngine,
-                    videoEngine: isVeoUltra ? "veo-3.1-ultra" : (isVeoContinuous ? "veo-3.1" : (isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? "veo-3.1" : undefined))))),
+                    videoEngine: isVeoUltra ? "veo-3.1-ultra" : (isVeoContinuous ? "kling-2.5-turbo" : (isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? "veo-3.1" : undefined))))),
                     usedDirectionSignatures: Array.isArray(window.__nxUsedVeoSignatures) ? window.__nxUsedVeoSignatures.slice(-12) : undefined,
                     keyframeImages: keyframeImagesSend,
                     referenceImages: refsSend,
@@ -8370,7 +8370,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneTotalSeconds: targetSec,
                     totalDuration: targetSec,
                     seedanceDuration: isSeedance25 ? "10" : undefined,
-                    duration: isSeedance25 ? "10" : (isVeoContinuous ? "4" : (isVeo ? "8" : (chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "8" : "5")))),
+                    duration: isSeedance25 ? "10" : (isVeoContinuous ? "5" : (isVeo ? "8" : (chosenEngine === "veo_lite" ? veoClipDurStr : (chosenEngine === "veo" ? "8" : "5")))),
                     generateAudio: false,
                     motionPrompt: buildActMotionPrompt(selectedVidModel, act, dna),
                     negativePrompt: buildNegative(act.isHuman, isBox, isBrightOrDaytimeModel(selectedVidModel), NEON_CYAN_MODEL_IDS.has(selectedVidModel.id), hasModelSmoke(selectedVidModel))
@@ -17178,7 +17178,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=134"></script>
+  <script src="./nexora-cinema-ui.js?v=135"></script>
 
 <script>
 (function(){
