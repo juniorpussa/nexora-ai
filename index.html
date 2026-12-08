@@ -6554,10 +6554,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const e = smoothCurve;
           // v155: SOMENTE zoom óptico suave e contínuo, ponto de foco FIXO (zero deriva lateral, zero inclinação, zero shake); o movimento vem do produto no clipe
           const kz = Math.max(0, Math.min(6, seg.dualScene));
-          const Z0 = [1.00, 1.70, 1.05, 1.75, 1.05, 1.80, 1.00];
-          const Z1 = [1.28, 2.00, 1.28, 2.05, 1.28, 2.10, 1.14];
-          const FY0 = [0.50, 0.42, 0.50, 0.56, 0.50, 0.50, 0.50];
-          const FX0 = [0.50, 0.50, 0.50, 0.50, 0.50, 0.54, 0.50];
+          const Z0 = [1.00, 1.80, 1.05, 1.75, 1.05, 1.80, 1.00];
+          const Z1 = [1.28, 2.05, 1.28, 2.05, 1.28, 2.10, 1.14];
+          const FY0 = [0.50, 0.50, 0.50, 0.56, 0.50, 0.50, 0.50];
+          const FX0 = [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50];
           let zs = Z0[kz] + (Z1[kz] - Z0[kz]) * e, fx = FX0[kz], fy = FY0[kz], ang = 0;
           const punchT = 1; // v155: sem punch (trepidação)
           const punchEase = punchT >= 1 ? 1 : 1 - Math.pow(2, -10 * punchT); // easeOutExpo
@@ -17522,7 +17522,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=158"></script>
+  <script src="./nexora-cinema-ui.js?v=159"></script>
 
 <script>
 (function(){
