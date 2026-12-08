@@ -7760,7 +7760,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 sceneIndices: [k],
                 isVeoContinuous: true,
                 shotAngleRole: roles[k % roles.length],
-                kitKeys: k % 2 === 1 ? ["right_45", "side_profile", "frontal"] : ["frontal"],
+                kitKeys: ["frontal"], // v134: 1 única imagem Hero limpa nos 2 shots
                 kitExclusive: false,
                 isHuman: false,
                 shortLabel: k === 0
@@ -8083,6 +8083,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         const imgSem = createSemaphore(3);
         const vidSem = createSemaphore(4);
+        // v134: os 2 shots Veo (4s) partem da MESMA imageUrl (1 única imagem Hero limpa); calculada 1x e compartilhada entre os 2 cortes paralelos.
+        let veoHeroKfPromise = null;
 
         // Sincroniza a foto da Cena 2 (person_action_1) para que a Cena 4 (person_action_2) use a EXATA MESMA personagem no perfil contrário!
         let resolveCut1Photo = null;
@@ -8151,8 +8153,22 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
 
           if (!kfUrl) {
-            kfUrl = await pickKitReferenceForAct(act, i);
-            rawCleanPngUrl = kfUrl;
+            if (isVeoContinuous) {
+              if (!veoHeroKfPromise) {
+                veoHeroKfPromise = (async () => {
+                  const base = await pickKitReferenceForAct(actPlan[0], 0);
+                  let out = base;
+                  if (base && nxDirector && nxDirector.scene) out = (await nxSceneKeyframe(0, actPlan[0], base)) || base;
+                  return { base, out };
+                })();
+              }
+              const sharedHero = await veoHeroKfPromise;
+              rawCleanPngUrl = sharedHero.base;
+              kfUrl = sharedHero.out;
+            } else {
+              kfUrl = await pickKitReferenceForAct(act, i);
+              rawCleanPngUrl = kfUrl;
+            }
             if (isSeedance25 && kfUrl) {
               // CAMADA 1 (v115): FLUX 3 Image Edit gera os 3 keyframes fotorrealistas em 9:16 a partir do Hero PNG achatado
               if (!nxSeedance3KeyframesPromise) {
@@ -8178,7 +8194,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               pipeStates[i].status = "keyframe do cenario unico...";
               renderPipelineUI();
               kfUrl = (await nxSceneKeyframe(i, act, kfUrl)) || kfUrl;
-            } else if (kfUrl && isVeo) {
+            } else if (kfUrl && isVeo && !isVeoContinuous) {
               const hasSecondDistinctPng = kitAllClean.some((a) => a.key === "right_45" || a.key === "side_profile");
               const samePngAsShot0 = i > 0 && !hasSecondDistinctPng;
               pipeStates[i].status = `compondo cena 9:16 (${act.shotAngleRole || (i % 2 === 1 ? "lateral_detail" : "frontal_hero")}) com apoio real...`;
@@ -8227,7 +8243,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (!okFrame && isVeo && rawCleanPngUrl) {
               pipeStates[i].status = "regerando keyframe limpo sem suporte inventado...";
               renderPipelineUI();
-              const retryKf = await nxVeoKeyframe(i, rawCleanPngUrl, veoDirectorFields, act.shotAngleRole || "");
+              const retryKf = await nxVeoKeyframe(isVeoContinuous ? 0 : i, rawCleanPngUrl, veoDirectorFields, (isVeoContinuous ? actPlan[0].shotAngleRole : act.shotAngleRole) || "");
               if (retryKf && retryKf !== kfUrl && await auditUrl(retryKf)) {
                 kfUrl = retryKf;
                 keyframeUrls[i] = retryKf;
