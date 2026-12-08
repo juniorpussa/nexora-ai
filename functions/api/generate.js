@@ -4585,7 +4585,7 @@ export async function onRequestPost(context) {
           heroDesc ? `Exact physical details: ${heroDesc}.` : "",
           heroSpec ? `Verified listing specs: ${heroSpec.slice(0, 220)}.` : "",
           clientPrompt,
-          "NATURAL STABLE POSTURE: a product with a handle, grip, strap or narrow base lies naturally flat on its stable side or rests on its widest base, never standing on the thin tip of its handle, never floating or spinning; rigid solid product, no invented parts.",
+          "ORIENTATION: keep the product in the same natural, stable orientation shown in the reference photo (no forced lying-down or standing pose), entire product fully visible and uncropped, rigid solid object, never tipping over or balanced precariously on a thin tip, no invented parts, stands or supports.",
           "MANDATORY SINGLE-UNIT & SINGLE-VARIATION ISOLATION RULE: Cross-analyze the provided reference photo(s) and render STRICTLY ONE (1) single isolated product unit centered in the frame in ONE (1) single primary color/variation ONLY. If the reference image shows multiple units, kits, sizes, or color variants side by side, pick ONLY the single central/primary variation and COMPLETELY ERASE all other units and color variants. Keep silhouette, materials, buttons, proportions, and finish completely unchanged with clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks, on a pure solid white #FFFFFF seamless background for transparent PNG cutout. NEVER show multiple color variants side by side, NEVER duplicate the product, NEVER show collage, split-screen, mirror effect, boxes, packaging, blisters, hands, people, props, brand logos, text, numbers, or watermarks. Vertical 9:16."
         ].filter(Boolean).join(" ").trim();
       } else if (isSideAnglePng) {
@@ -4596,7 +4596,7 @@ export async function onRequestPost(context) {
           sideName ? `Product identity: ${sideName}.` : "",
           sideDesc ? `Exact physical details: ${sideDesc}.` : "",
           clientPrompt,
-          "NATURAL STABLE POSTURE: a product with a handle, grip, strap or narrow base lies naturally flat on its stable side or rests on its widest base, never standing on the thin tip of its handle, never floating or spinning; rigid solid product, no invented parts.",
+          "ORIENTATION: keep the product in the same natural, stable orientation shown in the reference photo (no forced lying-down or standing pose), entire product fully visible and uncropped, rigid solid object, never tipping over or balanced precariously on a thin tip, no invented parts, stands or supports.",
           "MANDATORY SINGLE-UNIT 3D CONSISTENCY RULE: Keep 100% identical product geometry, proportions, single color, and materials from the Frontal Hero reference, rotated cleanly to a natural 45-degree side-profile/detail perspective, strictly ONE (1) single isolated unit centered alone on a pure solid white #FFFFFF seamless background for transparent PNG cutout. Clean blank hub free of any embossed text, micro-lettering, engraved gibberish, numbers, brand logos, or watermarks. NO split-screen, NO mirror effect, NO duplicate units, NO hands, NO packaging. Vertical 9:16."
         ].filter(Boolean).join(" ").trim();
       } else if (action === "generate_angle" && !isSceneKeyframe) {

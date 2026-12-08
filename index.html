@@ -6941,8 +6941,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     };
 
     // Composição 720×1280 JPEG opaco (9:16 sem alpha e sem fundo preto) para fal-ai/veo3.1/reference-to-video (Hero Frontal + 2º Ângulo Lateral)
-    // v136: keyframe base PRÉ-ATERRADO — o Hero PNG isolado (com alpha) é rotacionado ~65° para ficar DEITADO sobre uma bancada de estúdio (mármore claro, nunca fundo branco estourado),
-    // inteiro no quadro 720x1280, com sombra de contato. O Kling recebe o produto já apoiado e só movimenta a câmera (nunca em pé na ponta do cabo).
+    // v137: keyframe base — o Hero PNG isolado (com alpha) é centralizado SEM rotação, ocupando no máximo 68% da largura/altura do quadro 720x1280, flutuando limpo em estúdio com luz suave.
     window.NX_COMPOSE_VEO_REF_720x1280 = async function (src) {
       try {
         if (!src || typeof src !== "string") return src;
