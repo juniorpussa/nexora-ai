@@ -6554,12 +6554,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const e = smoothCurve;
           // v155: SOMENTE zoom óptico suave e contínuo, ponto de foco FIXO (zero deriva lateral, zero inclinação, zero shake); o movimento vem do produto no clipe
           const kz = Math.max(0, Math.min(6, seg.dualScene));
-          const Z0 = [1.00, 1.85, 1.05, 1.75, 1.05, 1.85, 1.00];
-          const Z1 = [1.28, 2.45, 1.28, 2.05, 1.28, 2.45, 1.14];
-          const FY0 = [0.50, 0.50, 0.50, 0.56, 0.50, 0.50, 0.50];
-          const FX0 = [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50];
+          const Z0 = [1.00, 2.30, 1.05, 1.75, 1.05, 2.30, 1.50];
+          const Z1 = [1.28, 2.55, 1.28, 1.90, 1.28, 2.55, 1.55];
+          const FY0 = [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50];
+          const FX0 = [0.50, 0.46, 0.50, 0.55, 0.50, 0.46, 0.54]; // v161: início do deslocamento horizontal
+          const FX1 = [0.50, 0.54, 0.50, 0.45, 0.50, 0.54, 0.46]; // fim: Z1 DIREITA, Z2 ESQUERDA, Z3 DIREITA, Z4 ESQUERDA (fx↑ = câmera para a direita)
           const eZ = (kz === 1 || kz === 5) ? (p >= 1 ? 1 : 1 - Math.pow(2, -10 * Math.max(0, p))) : e; // v160: golpe macro easeOutExpo nos cortes 2 e 6
-          let zs = Z0[kz] + (Z1[kz] - Z0[kz]) * eZ, fx = FX0[kz], fy = FY0[kz], ang = 0;
+          let zs = Z0[kz] + (Z1[kz] - Z0[kz]) * eZ, fx = FX0[kz] + (FX1[kz] - FX0[kz]) * e, fy = FY0[kz], ang = 0;
           const punchT = 1; // v155: sem punch (trepidação)
           const punchEase = punchT >= 1 ? 1 : 1 - Math.pow(2, -10 * punchT); // easeOutExpo
           zs *= 1 + 0.14 * (1 - punchEase);       // golpe de zoom que assenta em 0,30s
@@ -17523,7 +17524,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=160"></script>
+  <script src="./nexora-cinema-ui.js?v=161"></script>
 
 <script>
 (function(){
