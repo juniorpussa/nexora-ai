@@ -13,7 +13,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v132_static_product_camera_only"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v133_slider_glide"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;

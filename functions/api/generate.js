@@ -1457,7 +1457,7 @@ function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600, opts = {}) {
 const SEEDANCE_REF_MOTION_BLUEPRINTS = {
   premium: {
     file: "902bb3f7-0455-46fe-9a47-1dde24e720b5.mp4",
-    rhythm: "00:00-00:03 crisp centered hero push-in on solid tactile surface; 00:03-00:07 smooth 3/4 lateral orbit and functional human-hand presentation in natural light; 00:07-00:10 continuous slow dolly-out hero closing",
+    rhythm: "00:00-00:03 crisp centered hero push-in on solid tactile surface; 00:03-00:07 smooth 3/4 lateral slider glide and functional human-hand presentation in natural light; 00:07-00:10 continuous slow dolly-out hero closing",
   },
   cosmetic: {
     file: "0dc2a4b0-d4e4-4118-93e3-954abc0e87c6.mp4",
@@ -1629,7 +1629,7 @@ const VEO_PILLAR_FIXES = {
   watermark_free: "ABSOLUTE CLEAN RAW VIDEO: strictly zero burned-in subtitles, zero captions, zero text, zero words, zero numbers, zero prices, zero logos, zero watermarks, zero graphic overlays anywhere in any frame.",
   zero_ghosting_start: "CRISP FRAME 0 START: frame 0 at 00:00 MUST begin immediately at 100% solid opaque full-frame sharpness — strictly NO cross-dissolve, NO fade-in transparency, NO double-exposure ghosting, NO blended transition frames at 00:00.",
   product_fidelity: "LAW ZERO STRUCTURAL FIDELITY: 100% identical silhouette, proportions, colors, and exact component count to the reference Hero PNG in every single frame — ZERO extra legs, ZERO extra handles or tabs, ZERO incoherent disassembly, ZERO horizontal flip or mirror swap, rigid solid object with anatomically perfect 5-finger hands.",
-  continuous_motion_end: "CONTINUOUS LIVE MOTION UNTIL FINAL FRAME (7.5s-10.0s): keep smooth orbit glide or slow push-in hero shot actively moving all the way through 00:07.5–00:10.000 — strictly NEVER freeze, NEVER pause, NEVER hold a static camera or pose in the closing 2.5 seconds.",
+  continuous_motion_end: "CONTINUOUS LIVE MOTION UNTIL FINAL FRAME (7.5s-10.0s): keep smooth slider glide or slow push-in hero shot actively moving all the way through 00:07.5–00:10.000 — strictly NEVER freeze, NEVER pause, NEVER hold a static camera or pose in the closing 2.5 seconds.",
   real_use_demo: "COHERENT FUNCTIONAL REAL-USE DEMO: show a realistic adult hand with strictly five natural fingers holding ONLY the outer ergonomic handle area without covering the mechanism or deforming small parts, demonstrating natural functional handling/adjustment (zero idle gestures, zero floating, zero balancing upright on handle tips).",
   physics_ok: "ZERO GHOST PHYSICS: strict real-world stability — product ALWAYS resting naturally flat on clean lit niche workbench with grounded contact shadow or held ergonomically by a 5-finger hand; strictly NO standing upright on handle tips, NO balancing vertically without support, NEVER floating.",
   five_fingers: "Anatomically perfect human hands: strictly five natural fingers per visible hand, natural thumb placement, no merged, missing or extra fingers.",
@@ -1662,7 +1662,7 @@ const REFERENCE_CINEMA_STANDARD =
   "zero invented micro-text or gibberish markings in macro, zero idle or purposeless hand gestures, 100% functional consistency between product and demonstration, and crisp hard cuts between angles with zero chiral morphing";
 const SUPER_PHASE_BY_ROLE = {
   frontal_hero: "OPENING HOOK 0:00-0:02 (product centered 35-55% in safe zone, shallow depth, decisive push-in)",
-  lateral_detail: "3D READ 0:02-0:04.5 (hard cut to 3/4 opposite side profile, smooth orbit)",
+  lateral_detail: "3D READ 0:02-0:04.5 (hard cut to 3/4 opposite side profile, smooth slider glide)",
   macro_closeup: "EXTREME MACRO DETAIL 0:04.5-0:06 (100mm 75-95% frame fill, horizontal/diagonal glide)",
   ergonomic_demo: "PROOF OF USE 0:06-0:10 (continuous 3-4s real functional human demo, back to hero framing, never frozen)",
   elevated_reveal: "3D READ 0:02-0:04.5 (elevated 45-degree architectural glide with crisp contact shadow)",
@@ -1912,7 +1912,7 @@ function buildVeoSixBlockPrompt(d, shotIdx = 0, shotTotal = 1, fixPillars = []) 
     // Block 1: Fidelidade geométrica absoluta + variação única (1 unidade / 1 cor limpa por geração)
     `PRODUCT LOCK (${angleLock}): strictly ONE single isolated unit in ONE single color (never multiple units or mixed variants) — exact ${identityAnchor} preserving 100% identical silhouette, proportions, colors, finish, buttons, gears, caps, joints and every visible structural detail from this PNG on every frame; keep the exact component count of the reference (e.g. exactly 2 handles only), strictly faithful to its silhouette, zero invented micro-text or mutated markings in macro.`,
     // Block 2: Direção cinematográfica validada na decupagem empírica (DECUPAGEM_VIDEOS_REFERENCIA.md)
-    `High-retention vertical commercial shot for ${audience} centered cleanly within the middle 20%-80% vertical safe zone: same intact piece across clean straight cuts (1.5-2.0s rhythm building into a continuous 3-4s closing motion — never freezing on the last frame), decisive push-in, smooth lateral orbit showing 3D depth, razor-sharp 100mm macro clarity, clean frame with no particles, flares or graphics.`,
+    `High-retention vertical commercial shot for ${audience} centered cleanly within the middle 20%-80% vertical safe zone: same intact piece across clean straight cuts (1.5-2.0s rhythm building into a continuous 3-4s closing motion — never freezing on the last frame), decisive push-in, smooth lateral slider glide showing 3D depth, razor-sharp 100mm macro clarity, clean frame with no particles, flares or graphics.`,
     // Block 3: Física real, superfície tátil do nicho e iluminação comercial de 3 pontos limpos
     `SET & REAL PHYSICS: product ${restingPosture}${setNeedsScene ? `; scene: ${sceneSet}` : ""}, in an immersive real 3D tactile environment with natural reflections and creamy shallow depth of field (never a flat gray or black cutout backdrop), lit by ${lighting} (soft neutral key, gentle directional side sculpting light, grounded contact shadow), realistic weight and natural gravity. LOCKS: 100% faithful to input product geometry, exact component count, no extra handles, no third leg, no duplicated parts, no mutated structure, rigid solid object, no morphing, no chiral mirror morphing between angles, stationary product that NEVER spins or rotates like a top (only the camera or a purposeful functional hand moves), no idle purposeless hand gestures, no invented stands; product resting solidly on flat tabletop or held firmly in human hand, natural gravity, no vertical balancing on thin tip, no floating, consistent environment across all cuts; flat solid unbroken surface, NEVER holes, slots, cavities or sockets in the surface; crisp sharp focus, NO heavy motion blur, NO smeared transitions, no halo or outline around the product.${forbiddenEnv ? ` Exclude: ${forbiddenEnv}.` : ""}`,
     // Block 4: Movimento principal dedicado desta tomada + decupagem empírica de nicho
