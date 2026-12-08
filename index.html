@@ -3433,6 +3433,8 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       try { inlineSubtitleStyle?.dispatchEvent(new Event("input", { bubbles: true })); } catch {}
     }
     window.NX_IS_EMBEDDED_SUBS_ON = () => Boolean((!nxToggleEmbeddedSubs || nxToggleEmbeddedSubs.checked) && inlineSubtitleStyle && inlineSubtitleStyle.value !== "none");
+    // v140: modo limpo (sem legenda/overlay) NÃO silencia mais a trilha/SFX/narração; só o preset "mudo" explícito silencia o áudio.
+    window.NX_IS_AUDIO_MUTE_MODE = () => Boolean(typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE() && (document.getElementById("musicPreset")?.value === "mute"));
     window.NX_IS_CLEAN_VIDEO_MODE = () => Boolean((nxToggleEmbeddedSubs && !nxToggleEmbeddedSubs.checked) || (inlineSubtitleStyle && inlineSubtitleStyle.value === "none"));
     updateSubModeStatus(!(inlineSubtitleStyle && inlineSubtitleStyle.value === "none") && (!nxToggleEmbeddedSubs || nxToggleEmbeddedSubs.checked));
     nxBtnSubOn?.addEventListener("click", () => syncEmbeddedSubsUI(true));
@@ -5794,9 +5796,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         sSrc.loop = true;
         const mg = offCtx.createGain();
 
-        const openVol = voiceMixedOk ? 0.72 : 0.94;
-        const duckVol = 0.40;
-        mg.gain.setValueAtTime(0.46, startAt);
+        // v140: trilha do catálogo a ~22% (≈18–22%) com ducking forte (~10%) durante a narração
+        const openVol = voiceMixedOk ? 0.22 : 0.32;
+        const duckVol = 0.10;
+        mg.gain.setValueAtTime(0.12, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
         const fadeAt = Math.max(0.8, totalSec - 0.28);
@@ -5814,11 +5817,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           const endSpeechT = startAt + voiceEnvelope.length * voiceEnvStepSec;
           if (endSpeechT < fadeAt - 0.06) {
-            mg.gain.setTargetAtTime(Math.min(0.78, openVol + 0.06), endSpeechT, 0.045);
+            mg.gain.setTargetAtTime(Math.min(0.34, openVol + 0.03), endSpeechT, 0.045);
           }
         }
 
-        mg.gain.setValueAtTime(voiceMixedOk ? 0.64 : openVol, fadeAt);
+        mg.gain.setValueAtTime(openVol, fadeAt);
         mg.gain.linearRampToValueAtTime(0.005, totalSec);
         sSrc.connect(mg);
         mg.connect(comp);
@@ -6014,12 +6017,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const fxOn = !document.getElementById("chkNota1000Fx") || document.getElementById("chkNota1000Fx").checked;
       const broadcastVoiceOn = !document.getElementById("chkBroadcastVoice") || document.getElementById("chkBroadcastVoice").checked;
       const cleanVideoMode = !captionCfg && typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+      const audioMuteMode = typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE();
       if (cleanVideoMode) {
-        // Modo Vídeo Limpo 100% Puro e Mudo: ZERO legendas queimadas, ZERO narração, ZERO trilha e ZERO SFX (pronto para CapCut / pós-produção)
+        // Modo Limpo: ZERO legendas queimadas. v140: trilha MP3 + SFX + narração continuam; só o preset "mudo" explícito zera o áudio.
+        captionCfg = null;
+      }
+      if (audioMuteMode) {
         voiceoverArrayBuf = null;
         soundtrackArrayBuf = null;
         withSfx = false;
-        captionCfg = null;
       }
       const ctaMode = cleanVideoMode ? "none" : (document.getElementById("selNota1000Cta")?.value || "none");
       const endCardContact = cleanVideoMode ? "" : String(document.getElementById("nxEndCardContact")?.value || "").trim();
@@ -6735,7 +6741,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let audioOriginCtxTime = 0;
 
       let dest = null, comp = null;
-      const wantFallbackAudio = !cleanVideoMode && Boolean(voiceDecodedForSubs || soundtrackDecoded || withSfx);
+      const wantFallbackAudio = !audioMuteMode && Boolean(voiceDecodedForSubs || soundtrackDecoded || withSfx);
       if (wantFallbackAudio && audioCtx && audioCtx.state === "running") {
         dest = audioCtx.createMediaStreamDestination();
         comp = audioCtx.createDynamicsCompressor();
@@ -7188,10 +7194,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           lastMasterSession.targetSec,
           remixDna,
           editStyle.value,
-          isCleanRemixNow ? false : enableSfxHits.checked,
+          (window.NX_IS_AUDIO_MUTE_MODE && window.NX_IS_AUDIO_MUTE_MODE()) ? false : enableSfxHits.checked,
           audioCtx,
-          isCleanRemixNow ? null : soundtrackBuf,
-          isCleanRemixNow ? null : voiceBuf,
+          (window.NX_IS_AUDIO_MUTE_MODE && window.NX_IS_AUDIO_MUTE_MODE()) ? null : soundtrackBuf,
+          (window.NX_IS_AUDIO_MUTE_MODE && window.NX_IS_AUDIO_MUTE_MODE()) ? null : voiceBuf,
           isBrightOrDaytimeModel(lastMasterSession.vidModel),
           remixCaptionCfg
         );
@@ -7225,6 +7231,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           <div class="progress-bar-wrap"><div class="progress-bar-fill" id="renderProgressFill" style="width:10%"></div></div>
         `;
         const isCleanRetryNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+        const isMuteRetryNow = typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE();
         const wantsRetrySubs = !isCleanRetryNow && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
         const effectiveRetryCaptionCfg = wantsRetrySubs ? (s.captionCfg || null) : null;
         const out = await renderHollywoodMaster(
@@ -7232,10 +7239,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           s.targetSec,
           s.dna,
           s.editMode || editStyle.value,
-          isCleanRetryNow ? false : (typeof s.withSfx === "boolean" ? s.withSfx : enableSfxHits.checked),
+          isMuteRetryNow ? false : (typeof s.withSfx === "boolean" ? s.withSfx : enableSfxHits.checked),
           audioCtx,
-          isCleanRetryNow ? null : (s.soundtrackBuf || s.preloadedMusicBuf || null),
-          isCleanRetryNow ? null : (s.voiceBuf || s.preloadedVoiceBuf || null),
+          isMuteRetryNow ? null : (s.soundtrackBuf || s.preloadedMusicBuf || null),
+          isMuteRetryNow ? null : (s.voiceBuf || s.preloadedVoiceBuf || null),
           isBrightOrDaytimeModel(s.vidModel),
           effectiveRetryCaptionCfg
         );
@@ -7478,7 +7485,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // Shot1[0–2,5s] → Shot2[0–2,5s] → Shot1[2,5–5s] → Shot2[2,5–5s]; 1x real, sem speed ramp, sem trecho repetido (janelas em fração do clipe real).
       const isDualVeo = baseGenerated[0] && baseGenerated[0].act && baseGenerated[0].act.isVeoContinuous;
       if (isDualVeo) {
-        const cuts = [[0, 0], [1, 0], [0, 1], [1, 1]]; // [clipe, janela]
+        const cuts = [[0, 0], [1, 0], [1, 1], [0, 1]]; // [clipe, janela] v140: Cena1=A push-in | Cena2=B close-up | Cena3=B arco diagonal | Cena4=A hero final zoom-out
         const dualDurs = [2.5, 2.5, 2.5, 2.5]; // 4 × 2.5s = 10s reais em 1x
         const win = [[0.0, 0.5], [0.5, 1.0]]; // 1ª e 2ª metades de um clipe de 5s (2,5s cada, sem sobreposição)
         return cuts.map(([ci, wi], k) => {
@@ -7801,8 +7808,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 kitExclusive: false,
                 isHuman: false,
                 shortLabel: k === 0
-                  ? `Kling 2.5 Turbo Pro • Shot 1/2 Produto Inteiro + Dolly-in (5s)`
-                  : `Kling 2.5 Turbo Pro • Shot 2/2 Detalhes + Push-in Lateral (5s)`
+                  ? `Kling 2.5 Turbo Pro • Clipe A: Plano Aberto (Cena 1 push-in + Cena 4 hero final)`
+                  : `Kling 2.5 Turbo Pro • Clipe B: Detalhes (Cena 2 close-up + Cena 3 arco diagonal)`
               };
             });
           })()
@@ -7888,12 +7895,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let preloadedVoiceBuf = retryState?.preloadedVoiceBuf || null;
       let parallelWhisperChunks = retryState?.parallelWhisperChunks || savedWhisperChunks || null;
       const isCleanBuildStart = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+      const isMuteBuildStart = typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE();
       const wantsCaptionsEarly = !isCleanBuildStart && wantsVoice && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none") && Boolean(voiceScriptText);
-      let aiMusicStatus = isCleanBuildStart ? "mudo (Modo Limpo 100% Puro)" : (preloadedMusicBuf || aiMusicUrl ? `pronta ✓ (reaproveitada 0 cr)` : (mKey === "mute" ? "mudo" : (mKey === "custom" ? `MP3: ${customAudioName}` : "iniciando...")));
-      let aiVoiceStatus = isCleanBuildStart ? "desativada (Modo Limpo 100% Puro)" : (preloadedVoiceBuf || aiVoiceUrl ? `pronta ✓ (reaproveitada 0 cr)` : (!wantsVoice ? "desativada" : (savedVoiceBuf ? `pronta ✓ (${savedVoiceMeta})` : "iniciando...")));
+      let aiMusicStatus = isMuteBuildStart ? "mudo (Modo Limpo 100% Puro)" : (preloadedMusicBuf || aiMusicUrl ? `pronta ✓ (reaproveitada 0 cr)` : (mKey === "mute" ? "mudo" : (mKey === "custom" ? `MP3: ${customAudioName}` : "iniciando...")));
+      let aiVoiceStatus = isMuteBuildStart ? "desativada (Modo Limpo 100% Puro)" : (preloadedVoiceBuf || aiVoiceUrl ? `pronta ✓ (reaproveitada 0 cr)` : (!wantsVoice ? "desativada" : (savedVoiceBuf ? `pronta ✓ (${savedVoiceMeta})` : "iniciando...")));
 
-      let musicPromise = Promise.resolve(isCleanBuildStart ? null : aiMusicUrl);
-      if (!isCleanBuildStart && !preloadedMusicBuf && !aiMusicUrl && mKey !== "mute" && mKey !== "custom" && MUSIC_PROMPTS[mKey] && !isVeoNative) {
+      let musicPromise = Promise.resolve(isMuteBuildStart ? null : aiMusicUrl);
+      if (!isMuteBuildStart && !preloadedMusicBuf && !aiMusicUrl && mKey !== "mute" && mKey !== "custom" && MUSIC_PROMPTS[mKey] && !isVeoNative) {
         musicPromise = (async () => {
           const res = await generateMusicWithTripleFallback(mKey, dna, Math.min(36, Math.max(14, targetSec + 4)), (st) => { aiMusicStatus = st; }, runSignal);
           if (res && res.audioUrl) {
@@ -7905,8 +7913,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         })();
       }
 
-      let voicePromise = Promise.resolve(isCleanBuildStart ? null : aiVoiceUrl);
-      if (!isCleanBuildStart && !preloadedVoiceBuf && !aiVoiceUrl && wantsVoice && !savedVoiceBuf && voiceScriptText) {
+      let voicePromise = Promise.resolve(isMuteBuildStart ? null : aiVoiceUrl);
+      if (!isMuteBuildStart && !preloadedVoiceBuf && !aiVoiceUrl && wantsVoice && !savedVoiceBuf && voiceScriptText) {
         voicePromise = (async () => {
           const res = await generateVoiceWithTripleFallback(voiceScriptText, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, (st) => { aiVoiceStatus = st; }, runSignal);
           if (res && res.audioUrl) {
@@ -8196,22 +8204,28 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 veoHeroKfPromise = (async () => {
                   const base = await pickKitReferenceForAct(actPlan[0], 0);
                   let out = base;
+                  let outB = "";
                   // v138: FLUX 3 Edit (via generate_angle sceneKeyframe) compõe o Hero PNG DENTRO do cenário 3D escolhido, centralizado com margem segura, sem rotacionar/deformar
                   if (base) {
                     try {
                       pipeStates[i].status = "FLUX 3 Edit: compondo o Hero dentro do cenário 3D...";
                       renderPipelineUI();
                       const heroOpaque = await window.NX_FLATTEN_OPAQUE(base);
-                      const sceneKf = await nxVeoKeyframe(0, heroOpaque, veoDirectorFields, "kf_scene_float", false);
+                      // v140: 2 keyframes DISTINTOS em paralelo — A (plano aberto, corpo inteiro ≤58% da altura) e B (enquadramento nos detalhes funcionais/acabamento)
+                      const [sceneKf, sceneKfB] = await Promise.all([
+                        nxVeoKeyframe(0, heroOpaque, veoDirectorFields, "kf_scene_float", false).catch((e) => { if (runSignal.aborted) throw e; return ""; }),
+                        nxVeoKeyframe(1, heroOpaque, veoDirectorFields, "kf_scene_detail", false).catch((e) => { if (runSignal.aborted) throw e; return ""; })
+                      ]);
                       if (sceneKf) out = sceneKf;
+                      outB = sceneKfB || "";
                     } catch (e) { if (runSignal.aborted) throw e; }
                   }
-                  return { base, out };
+                  return { base, out, outB };
                 })();
               }
               const sharedHero = await veoHeroKfPromise;
               rawCleanPngUrl = sharedHero.base;
-              kfUrl = sharedHero.out;
+              kfUrl = (i % 2 === 1 && sharedHero.outB) ? sharedHero.outB : sharedHero.out;
             } else {
               kfUrl = await pickKitReferenceForAct(act, i);
               rawCleanPngUrl = kfUrl;
@@ -8290,7 +8304,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (!okFrame && isVeo && rawCleanPngUrl) {
               pipeStates[i].status = "regerando keyframe limpo sem suporte inventado...";
               renderPipelineUI();
-              const retryKf = await nxVeoKeyframe(isVeoContinuous ? 0 : i, isVeoContinuous ? await window.NX_FLATTEN_OPAQUE(rawCleanPngUrl) : rawCleanPngUrl, veoDirectorFields, isVeoContinuous ? "kf_scene_float" : (act.shotAngleRole || ""));
+              const retryKf = await nxVeoKeyframe(isVeoContinuous ? (i % 2) : i, isVeoContinuous ? await window.NX_FLATTEN_OPAQUE(rawCleanPngUrl) : rawCleanPngUrl, veoDirectorFields, isVeoContinuous ? (i % 2 === 1 ? "kf_scene_detail" : "kf_scene_float") : (act.shotAngleRole || ""));
               if (retryKf && retryKf !== kfUrl && await auditUrl(retryKf)) {
                 kfUrl = retryKf;
                 keyframeUrls[i] = retryKf;
@@ -8715,7 +8729,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           return { ...item, blob: mainBlob, fallbackBlob: fbBlob };
         }));
 
-        const isCleanExportNow = typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
+        const isCleanExportNow = typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE();
 
         let soundtrackBuf = null;
         if (mKey === "custom" && customAudioBuf) soundtrackBuf = customAudioBuf;
@@ -17240,7 +17254,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=139"></script>
+  <script src="./nexora-cinema-ui.js?v=140"></script>
 
 <script>
 (function(){

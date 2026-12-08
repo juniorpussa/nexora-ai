@@ -1678,7 +1678,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v139_kling_hosted_image_real_error";
+const PIPELINE_VERSION = "v140_four_scenes_two_keyframes_audio_mix";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1798,13 +1798,26 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   if (role === "kf_scene_float") {
     return sanitizeVideoPositivePrompt(
       "Cinematic commercial photograph, vertical portrait: the exact product from the reference image (" + anchorText + ") hovers perfectly still and stable in the foreground, " +
-      "the ENTIRE product fully visible and centered with a real safety margin (it occupies at most 68% of the frame width and 68% of the frame height and never touches or crosses the edges), " +
+      "WIDE ESTABLISHING SHOT (Keyframe A): the ENTIRE product, from its very tip to its very base, 100% inside the 9:16 frame and centered, occupying at most 55-60% of the frame HEIGHT and at most 60% of the frame width, with generous empty margin above and below (at least 18% of the frame height each) so no tip, top or edge is ever cropped, " +
       "placed in front of this real 3D environment: " + dirScene + ". " +
       "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, in the SAME orientation as the reference — not rotated, not flipped, not mirrored, with its rigid shape unchanged; zero invented parts, stands or supports. " +
       "No text, logos, watermarks, hands or people.",
       2100,
       { appendShield: false } // o escudo padrão manda "apoiar na bancada" e conflita com a apresentação flutuante
+    );
+  }
+  // v140: Keyframe B = enquadramento focado nos detalhes funcionais / acabamento, MESMO cenário 3D, mesma peça (sem inventar texto/números)
+  if (role === "kf_scene_detail") {
+    const detailText = cleanInlineText(opts.macroDetail || "", 120) || "the functional head, working end, joints and surface finish";
+    return sanitizeVideoPositivePrompt(
+      "Cinematic commercial close-up photograph, vertical portrait: a tighter, closer framing of the exact product from the reference image (" + anchorText + "), focused on its functional details and finish (" + detailText + "), " +
+      "shot in the SAME real 3D environment: " + dirScene + ", softly blurred with shallow depth of field and creamy bokeh. " +
+      "The functional part is razor-sharp and centered in the middle 20%-80% vertical safe zone; the product stays perfectly still and stable, lit by sophisticated studio lighting with soft reflections. " +
+      "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials and the exact component count of the reference image, in the SAME orientation — not rotated, not flipped, not mirrored; zero invented parts, stands or supports; any surface text, numbers or markings stay exactly as in the reference and none is invented. " +
+      "No logos, watermarks, hands or people.",
+      2100,
+      { appendShield: false }
     );
   }
   return sanitizeVideoPositivePrompt(
@@ -1845,13 +1858,13 @@ const CINEMA_LIGHT_SWEEPS = [
 // ============================================================================
 const DUAL_CLIP_SECONDS = 5; // Kling 2.5 Turbo Pro = 5s; no fallback Veo o clipe sai com 4s (o compositor usa frações do clipe real)
 const DUAL_VEO_FALLBACK_SECONDS = 4;
-const KLING25_NEGATIVE_PROMPT = "falling over, tipping, bending, melting plastic, deformed blade, deformed geometry, flipped, mirrored, spinning, rotating object, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, folding mechanism, plain white background, empty gray background, text, watermark";
+const KLING25_NEGATIVE_PROMPT = "spinning like a top, product spinning on its axis, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, gibberish markings, falling over, tipping, bending, melting plastic, deformed blade, deformed geometry, flipped, mirrored, spinning, rotating object, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, folding mechanism, plain white background, empty gray background, text, watermark";
 const DUAL_VEO_NEGATIVE_PROMPT =
-  "text, letters, numbers, glyphs, gibberish, logo, watermark, subtitles, captions, hands, fingers, people, morphing, deformation, warping, melting, extra parts, duplicated parts, missing parts, spinning, rotating product, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, mirrored flip, cross-dissolve, fade, double exposure, ghosting, motion blur, black background, transparent background, plain white background, empty gray background, camera shake, zoom blur";
+  "spinning like a top, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, text, letters, numbers, glyphs, gibberish, logo, watermark, subtitles, captions, hands, fingers, people, morphing, deformation, warping, melting, extra parts, duplicated parts, missing parts, spinning, rotating product, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, mirrored flip, cross-dissolve, fade, double exposure, ghosting, motion blur, black background, transparent background, plain white background, empty gray background, camera shake, zoom blur";
 
 // v138: prompts CURTOS (<= DUAL_PROMPT_MAX chars, nunca cortados no meio da frase), fiéis ao keyframe e com o CENÁRIO 3D REAL do nicho/universo escolhido.
 // O produto fica 100% rígido/estático (zero giro 360°, zero articulação fantasma); só a câmera se move.
-const DUAL_PROMPT_MAX = 1200;
+const DUAL_PROMPT_MAX = 1500; // v140: leads de 2 cenas por clipe são maiores; ainda bem abaixo do teto de 2500 do Kling, sem cortes no meio da frase
 // Corta em limite de cláusula (vírgula/ponto e vírgula/ponto), nunca no meio de uma palavra.
 function cutAtClause(text, max) {
   const s = String(text || "").replace(/\s+/g, " ").trim();
@@ -1897,10 +1910,13 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
     }
     return join(parts);
   };
-  const shot1Lead = "SHOT 1 — Slow, smooth frontal dolly push-in toward " + subject + ", hovering steady and fully visible in the foreground of the set below, one continuous camera move for the entire clip.";
-  const shot2Lead = "SHOT 2 — Gentle 15-degree camera arc around " + subject + " with a subtle depth-of-field shift, hovering steady in the foreground of the set below, close on its details (" + details + "), one continuous camera move for the entire clip.";
-  const shot1 = { key: "shot1_push_in_full", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot1Lead) };
-  const shot2 = { key: "shot2_arc_detail", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
+  // v140: 4 CENAS REAIS em 10s (2 clipes de 5s, cada um fatiado em 2 cortes de 2,5s).
+  // Clipe A (Keyframe A, plano aberto): Cena 1 (0–2,5s) push-in suave até o produto inteiro | Cena 4 (7,5–10s) hero final estável com leve zoom-out revelando produto + cenário.
+  // Clipe B (Keyframe B, detalhes): Cena 2 (2,5–5s) close-up na cabeça funcional/detalhes com micro-movimento lateral | Cena 3 (5–7,5s) plano médio diagonal suave (arco <=15°).
+  const shot1Lead = "SHOT A — Wide establishing view of " + subject + ", the ENTIRE product always fully inside the frame with generous margin above and below. First half: slow, smooth push-in toward the product until it is fully and comfortably visible. Second half: a stable final hero view with a very slight zoom-out revealing the whole product together with the complete set; the product is never cropped by the frame and the camera never gets so close that any part leaves the frame.";
+  const shot2Lead = "SHOT B — Close view on the details of " + subject + " (" + details + "). First half: tight close-up on the functional head and finish with a tiny lateral micro-movement of the camera. Second half: cut to a smooth medium diagonal view with a gentle camera arc of at most 15 degrees showing ergonomics and finish; the product stays still, sharp and anatomically exact, with no invented text or numbers on its surface.";
+  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot1Lead) };
+  const shot2 = { key: "shot2_detail_arc", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
   return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shot2] };
 }
 
@@ -4694,6 +4710,7 @@ export async function onRequestPost(context) {
             directorPosture: body.directorPosture || "",
             directorHand: body.directorHand || "",
             directorScenePrompt: body.directorScenePrompt || "",
+            macroDetail: body.macroDetail || body.detalheMacro || "",
             samePngAsShot0: body.samePngAsShot0 === true,
             elongatedOrHandled: typeof body.elongatedOrHandled === "boolean"
               ? body.elongatedOrHandled
@@ -4702,7 +4719,7 @@ export async function onRequestPost(context) {
           }
         );
       }
-      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, 2100, { appendShield: String(body.shotAngleRole || "") !== "kf_scene_float" }), 2100);
+      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, 2100, { appendShield: !["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) }), 2100);
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
       const safeScenePrompt = finalScenePrompt;
       const safeSceneRefs = resolvedImageList.slice(0, 1);
