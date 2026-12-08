@@ -1703,7 +1703,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v151_photoreal_dual_scene_five_cuts";
+const PIPELINE_VERSION = "v152_niche_three_scenes_eight_cuts";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1835,6 +1835,37 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "No text, logos, watermarks, hands or people.",
       2800,
       { appendShield: false } // o escudo padrão manda "apoiar na bancada" e conflita com a apresentação flutuante
+    );
+  }
+  // v152: Cena 2 = demonstração / contexto de uso real do nicho (produto rígido, geometria idêntica ao Hero PNG)
+  if (role === "kf_scene_use") {
+    const USE_CTX = {
+      beleza_manicure: "an elegant natural hand holds it with a precise practical grip over a dark premium vanity with soft golden bokeh",
+      casa_cozinha: "a natural hand holds it in practical use over a dark stone kitchen counter with fresh ingredients softly blurred",
+      automotivo: "it is shown in a dark premium garage or car-interior setting, held firmly by a natural hand in a practical grip",
+      tech_gadgets: "a natural hand holds it over a dark premium desk setup with soft cool bokeh lights",
+      moda_acessorios: "it is held or worn naturally against a dark luxury boutique background with warm bokeh",
+      saude_bem_estar: "a natural hand holds it in a dark spa-like wellness setting with warm candle bokeh",
+      pet: "a natural hand holds it in a dark cozy premium home setting with soft warm bokeh",
+      ferramentas: "a natural hand holds it firmly in practical use on a dark professional workbench with soft metallic bokeh",
+      relogios: "it is worn on a natural wrist over a dark luxury lounge background with soft bokeh",
+      perfumes: "an elegant natural hand holds it in front of a dark marble vanity with golden bokeh",
+      oculos: "an elegant natural hand holds it in a dark luxury lounge with soft warm bokeh",
+      calcados: "it is placed on a dark urban surface with dramatic side light and soft street bokeh",
+      brinquedos: "a natural hand holds it over a dark premium table with colorful soft bokeh",
+      universal: "it is shown in its natural real-world context of use over a dark professional themed surface with soft bokeh, held by a natural hand if it is a handheld product"
+    };
+    const useCtx = USE_CTX[opts.nicheKey] || USE_CTX.universal;
+    return sanitizeVideoPositivePrompt(
+      "Ultra-realistic cinematic commercial photograph, vertical portrait: REAL USE / DEMONSTRATION CONTEXT (Scene 2) of the exact product from the reference image (" + anchorText + "): " + useCtx + ". " +
+      "If a hand appears it is a clean natural human hand with exactly five realistic fingers holding the product steadily in a functional, practical grip that never covers key parts of the product; no other people, no face. " +
+      "DARK LUXURY CINEMATIC LIGHTING: dramatic high-contrast cinema lighting with a warm key and a cool rim light, real reflections, shallow depth of field — NEVER a white, washed-out or flat bright backdrop. " +
+      "The product is fully visible, centered in the middle 20%-80% vertical safe zone, occupying at most 70% of the frame height, never cropped by the edges. " +
+      "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve 100% of the pixels, parts, proportions, colors, materials and the transparency of any clear/acrylic part exactly as in the reference — same component count, nothing removed, merged, duplicated or invented, no deformation. " +
+      "PRODUCT LOCK: exactly ONE unit in ONE color, rigid solid object, zero extra handles, zero mutated parts, zero invented rods, springs or accessories. " +
+      "No text, no logos, no watermarks.",
+      2800,
+      { appendShield: false }
     );
   }
   // v148: Keyframe 2 = plano médio de perspectiva alternativa (frontal / levemente à esquerda), produto inteiro, mesmas peças
@@ -1985,8 +2016,13 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const shotMidLead = "SHOT MID — Locked static product, medium shot, gentle horizontal camera slide left to right: " + subject + " is 100% rigid and frozen in space, completely still, every part fixed, the entire product fully visible, the camera glides in one smooth straight sideways move with a very slight push-in, natural studio bokeh behind, no part opens, moves or changes.";
   const shotMacroLead = "SHOT MACRO — Locked static product, slow straight macro push-in camera movement only: close on the finish and functional details of " + subject + " (" + detailsSafe + "), the product is 100% rigid and frozen, completely still, cinematic rim light along its edges, shallow depth of field, nothing opens, rotates or moves.";
   const shotMid = { key: "shot3_mid_slide", role: "mid_slide", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMidLead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
+  const shotUseLead = "SHOT USE — real use context, camera-only movement: " + subject + " is held steadily in a natural real-world use context, the hand (exactly five natural fingers) and the product stay almost motionless in a firm functional grip, product rigid and unchanged, ONLY the camera glides with one slow smooth diagonal straight move, shallow depth of field, dramatic dark cinematic lighting, no part opens, moves or changes.";
+  const USE_RIGID = "100% rigid product, zero shape deformation, zero moving parts, no other external objects; only the camera moves with fluid cinematic motion. ";
+  const stripHands = (n) => String(n || "").replace(/\b(?:fingers?|hands?|people)\b,?\s*/gi, "").replace(/,\s*,/g, ",");
+  const USE_NEG_EXTRA = ", extra fingers, six fingers, deformed hand, extra hands, floating hand, product slipping from the hand, face, person";
+  const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(USE_RIGID + shotUseLead), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
   const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMacroLead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
-  return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shotMid, shotMacro], legacyShots: [shot1, shot2] };
+  return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
 }
 
 // Compat: prompt de 1 tomada (Diretor/fallback) = shot do índice informado (par = Shot 1, ímpar = Shot 2).
@@ -3767,7 +3803,7 @@ async function auditSceneFrame(body, falKey) {
   if (!img) return { ok: false, error: "envie image" };
   const auditRole = String(body?.shotAngleRole || "").toLowerCase();
   const isMacroAudit = auditRole === "macro_closeup" || auditRole === "kf_scene_detail"; // v140: Keyframe B é close intencional (recorte nas bordas esperado)
-  const isDemoAudit = auditRole === "ergonomic_demo";
+  const isDemoAudit = auditRole === "ergonomic_demo" || auditRole === "kf_scene_use"; // v152: mão natural de 5 dedos esperada na cena de uso
   const prompt =
     (ref ? "Image 0 is the reference product. Image 1 is the frame to audit. " : "Audit this frame. ") +
     (auditRole === "kf_scene_mid" ? "NOTE: Image 1 is an intentional alternative viewpoint (frontal or slightly from the left side) of the same product, so a different perspective is expected and NOT shape_altered; still flag any missing, invented, duplicated or merged part. " : "") +
@@ -4794,7 +4830,7 @@ export async function onRequestPost(context) {
           }
         );
       }
-      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, ["kf_scene_float", "kf_scene_mid", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100, { appendShield: !["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) }), ["kf_scene_float", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100);
+      finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, ["kf_scene_float", "kf_scene_mid", "kf_scene_use", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100, { appendShield: !["kf_scene_float", "kf_scene_mid", "kf_scene_use", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) }), ["kf_scene_float", "kf_scene_mid", "kf_scene_use", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100);
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
       const safeScenePrompt = finalScenePrompt;
       const safeSceneRefs = resolvedImageList.slice(0, 1);
@@ -4814,7 +4850,7 @@ export async function onRequestPost(context) {
 
       if (isEditChainModel && resolvedImageList.length > 0) {
         // v115: Camada 1 — Keyframes fotorrealistas 9:16 com FLUX 3 Image Edit (blackforestlabs/flux-3/edit-image) → FLUX Kontext → FLUX 2 Edit → Nano Banana Pro
-        const isDualKfRole = isSceneKeyframe && ["kf_scene_float", "kf_scene_mid", "kf_scene_detail"].includes(String(body.shotAngleRole || ""));
+        const isDualKfRole = isSceneKeyframe && ["kf_scene_float", "kf_scene_mid", "kf_scene_use", "kf_scene_detail"].includes(String(body.shotAngleRole || ""));
         const chainAll = isDualKfRole
           ? [ANGLE_MODEL_NB_PRO_EDIT, ANGLE_MODEL_KONTEXT, SCENE_MODEL_FLUX3_EDIT, ANGLE_MODEL_FLUX2_EDIT]
           : isSceneKeyframe
@@ -5050,7 +5086,7 @@ export async function onRequestPost(context) {
             details: veoFields.details || [body?.detalheMacro || body?.macroDetail || ""].filter(Boolean),
             audience: veoFields?.audience || perfilClip.publico,
           }, [...(Array.isArray(body?.veoFixPillars) ? body.veoFixPillars.slice(0, 5) : [])]);
-          const dualShot = dualClips.shots[cutIdxSafe <= 0 ? 0 : 2]; // v151: 2 clipes (A aberto / B macro-detalhe)
+          const dualShot = dualClips.shots[Math.min(2, Math.max(0, cutIdxSafe | 0))]; // v152: 0 hook aberto | 1 uso real | 2 macro
           return {
             prompt: `${dualShot.prompt}${[dropRotationSentences(promptFix), dropRotationSentences(auditCorrectiveEn)].filter(Boolean).length ? ` Mandatory audit correction: ${[dropRotationSentences(promptFix), dropRotationSentences(auditCorrectiveEn)].filter(Boolean).join(" ")}.` : ""}`,
             negativePrompt: dualShot.veoNegative || dualClips.negativePrompt,
