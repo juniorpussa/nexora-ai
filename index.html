@@ -1588,7 +1588,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <div>
                   <label for="videoEngine">Motor de Vídeo 3D</label>
                   <select id="videoEngine">
-                    <option value="veo31_fast" selected>⚡ Google Veo 3.1 Fast Contínuo (Padrão Econômico • Sem Áudio Nativo) — Matriz Combinatória + Modo Limpo 9:16</option>
+                    <option value="veo31_fast" selected>🧊 Estúdio 3D Real (Image-to-3D .glb + Three.js • 5 cortes de 2,0s • sem Image-to-Video) — Modo Limpo 9:16</option>
                     <option value="veo31_ultra">💎 Google Veo 3.1 Ultra Contínuo (Opcional • Máxima Qualidade • Sem Áudio Nativo)</option>
                     <option value="seedance_25">🚀 Seedance 2.5 Reference-to-Video + FLUX 3 Edit (10s Multi-Keyframe)</option>
                     <option value="h3_max">⚡ H3 Max Multi-Ângulo (Alternativo Econômico • US$ 0,05/s)</option>
@@ -5867,7 +5867,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // v141: trilha do catálogo a 35% com ducking para 20% durante a narração
         const openVol = 0.52; // v145: trilha com presença real (52%) nas aberturas/cortes
-        const duckVol = 0.32; // 32% durante a narração (ducking equilibrado)
+        const duckVol = 0.25; // v149: ≈ -10 dB sob a voz (voz RMS 0,17 × música RMS 0,22 × 0,25)
         mg.gain.setValueAtTime(0.26, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
@@ -6075,6 +6075,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let decodedUniqueCount = 0;
       const preSecEl = document.getElementById("renderProgressSec");
       for (const item of mediaItems) {
+        if (item.type === "glb3d") {
+          loaded.push({ type: "glb3d", glb3d: true, el: window.NX_3D.canvas, crop: { sx: 0, sy: 0, sw: window.NX_3D.width, sh: window.NX_3D.height } });
+          continue;
+        }
         if (item.type === "video") {
           const poolKey = item.url || `cut_${item.cutIdx}`;
           if (loadedVideoPool.has(poolKey)) {
@@ -6536,7 +6540,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             zs = 1.24 - 0.24 * rushIn;
             fx = 0.5; fy = 0.5;
           }
-          const punchT = Math.min(1, Math.max(0, cEl / 0.30));
+          if (item.glb3d) { zs = 1; fx = 0.5; fy = 0.5; } // v149: enquadramento e punch já vêm da câmera 3D / do palco
+          const punchT = item.glb3d ? 1 : Math.min(1, Math.max(0, cEl / 0.30));
           const punchEase = punchT >= 1 ? 1 : 1 - Math.pow(2, -10 * punchT); // easeOutExpo
           zs *= 1 + 0.14 * (1 - punchEase);       // golpe de zoom que assenta em 0,30s
           drawFocusedCover(ctx, activeDrawable, activeCrop, zs, fx, fy, ang);
@@ -6764,6 +6769,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
             let activeDrawable = mediaEl;
             let activeCrop = item.crop;
+            if (item.glb3d) { activeDrawable = window.NX_3D.renderFrame(t); activeCrop = { sx: 0, sy: 0, sw: window.NX_3D.width, sh: window.NX_3D.height }; } // v149: câmera 3D real por quadro
 
             if (item.type === "video") {
               const isPersonCut = typeof seg.cutStyle === "string" && seg.cutStyle.startsWith("person_");
@@ -7621,6 +7627,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       });
       // v135 COMPOSITOR LIMPO DE 10s: 2 clipes de 5s → 4 segmentos de 2,5s com 3 CORTES SECOS reais (0ms, zero cross-dissolve, zero zoom/pan artificial):
       // Shot1[0–2,5s] → Shot2[0–2,5s] → Shot1[2,5–5s] → Shot2[2,5–5s]; 1x real, sem speed ramp, sem trecho repetido (janelas em fração do clipe real).
+      if (baseGenerated[0] && baseGenerated[0].type === "glb3d") {
+        // v149: 5 cortes secos de 2,0s (0/2/4/6/8s) — a câmera 3D é calculada por tempo global em NX_3D.renderFrame
+        return [0, 1, 2, 3, 4].map((k) => {
+          const seg = mk(baseGenerated[0], 0, 1, "continuous_10s", 2.0);
+          seg.dur = 2.0; seg.dualScene = k; seg.glb3d = true; seg.kfDistinct = true;
+          return seg;
+        });
+      }
       const isDualVeo = baseGenerated[0] && baseGenerated[0].act && baseGenerated[0].act.isVeoContinuous;
       if (isDualVeo) {
         // v148: 5 cortes secos de 2,0s: KF1 → KF2 → KF3 → KF2 → KF1 (clipe 0 = aberto, clipe 1 = médio alternativo, clipe 2 = macro)
@@ -7934,9 +7948,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const actPlan = retryState ? retryState.actPlan : (isVeoContinuous
         ? (() => {
             // v134 motor limpo dual: SEMPRE 2 clipes de 4s em paralelo (Shot 1 dolly-in frontal | Shot 2 slider glide 3/4 de textura)
-            const n = 3; // v148: 3 clipes em paralelo, um por keyframe (KF1 aberto 3/4 | KF2 médio alternativo | KF3 macro)
+            const n = 1; // v149: UM palco 3D real (.glb + Three.js) ou Foto Original Preservada — sem Image-to-Video
             const baseActs = buildCinematographyPlan(selectedVidModel, targetSec);
-            const roles = ["dolly_in_frontal", "slider_glide_34_texture", "macro_push_finish"];
+            const roles = ["studio3d_real"];
             return Array.from({ length: n }, (_, k) => {
               const a = baseActs[k % Math.max(1, baseActs.length)] || { key: `veo31_cont_${k}`, editMove: "hardCut", trans: "hardCut" };
               return {
@@ -7950,8 +7964,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 kitExclusive: false,
                 isHuman: false,
                 shortLabel: k === 0
-                  ? `Veo 3.1 • Clipe 1: Plano Aberto 3/4 (Cortes 1 e 5)`
-                  : (k === 1 ? `Veo 3.1 • Clipe 2: Plano Médio alternativo (Cortes 2 e 4)` : `Veo 3.1 • Clipe 3: Macro de acabamento (Corte 3)`)
+                  ? `Estúdio 3D real (Image-to-3D .glb + Three.js • 5 cortes de 2,0s)`
+                  : `Estúdio 3D real`
               };
             });
           })()
@@ -8012,7 +8026,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = retryState?.engineUsed || (isVeoContinuous ? `Veo 3.1 Fast Dual 2×4s (fallback Kling 2.5 Turbo Pro • 3 cortes secos • Sem Áudio)` : isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 Econômico • ${totalUnique}×8s 720p` : chosenEngine === "veo_lite"
+      let engineUsed = retryState?.engineUsed || (isVeoContinuous ? `Estúdio 3D Real v149 (Trellis → Hunyuan3D v2 → Foto Original Preservada • Three.js • 5 cortes secos de 2,0s • Sem Image-to-Video)` : isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 Econômico • ${totalUnique}×8s 720p` : chosenEngine === "veo_lite"
         ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
         : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
@@ -8311,6 +8325,55 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             pipeStates[i].done = true;
             pipeStates[i].status = "3D PRONTO ✓ (reaproveitado)";
             if (i === 1 && resolveCut1Photo) resolveCut1Photo(keyframeUrls[1] || null);
+            renderPipelineUI();
+            return;
+          }
+
+          // v149: ESTÚDIO 3D REAL — Image-to-3D (.glb) renderizado com Three.js no navegador; fallback blindado "Foto Original Preservada". Sem Image-to-Video (Veo/Kling).
+          if (isVeoContinuous && wantsGpu) {
+            try {
+              pipeStates[i].status = "preparando Hero PNG para o estúdio 3D...";
+              renderPipelineUI();
+              const heroSrc3d = (await pickKitReferenceForAct(actPlan[0], 0)) || window.__nxHeroPngDataUrl || "";
+              if (!heroSrc3d) { cutErrors[i] = "Hero PNG indisponível para o estúdio 3D"; return; }
+              const kit3d = (Array.isArray(window.nexora3Angles) ? window.nexora3Angles : []).filter((a) => a && (a.dataUrl || a.url));
+              const second3d = String(window.__nxManualSecondRefUrl || "").trim() || ((kit3d[1] && (kit3d[1].dataUrl || kit3d[1].url)) || "");
+              const photoOnly = Boolean(window.NX_PHOTO_PRESERVED && window.NX_PHOTO_PRESERVED());
+              let ok3d = false, blocked3d = false;
+              if (!photoOnly) {
+                for (const m3d of ["trellis", "hunyuan"]) {
+                  if (ok3d || blocked3d || runSignal.aborted) break;
+                  try {
+                    pipeStates[i].status = "Image-to-3D (" + (m3d === "trellis" ? "Trellis" : "Hunyuan3D v2") + "): gerando modelo .glb...";
+                    renderPipelineUI();
+                    const q3 = await callApi({ task: "generate_3d", imageUrl: heroSrc3d, model3d: m3d }, 60000, runSignal);
+                    const r3 = await pollFalJob(q3, (st) => { pipeStates[i].status = "Image-to-3D " + m3d + ": " + st; renderPipelineUI(); }, runSignal, { intervalMs: 3000, maxMs: 240000 });
+                    const glb = (r3 && (r3.modelUrl || (r3.result && ((r3.result.model_mesh && r3.result.model_mesh.url) || (r3.result.model_glb && r3.result.model_glb.url))))) || "";
+                    if (glb) {
+                      pipeStates[i].status = "Carregando Three.js e montando o palco 3D...";
+                      renderPipelineUI();
+                      ok3d = await window.NX_3D.prepare3D(glb);
+                    }
+                  } catch (e3) {
+                    if (runSignal.aborted) throw e3;
+                    if (e3 && (e3.status === 401 || e3.status === 402 || e3.status === 403)) { blocked3d = true; cutErrors[i] = e3.message || "Sem créditos/autorização"; }
+                    console.warn("[v149] Image-to-3D", m3d, "falhou:", e3 && e3.message);
+                  }
+                }
+              }
+              if (blocked3d) { pipeStates[i].status = "⛔ " + cutErrors[i]; renderPipelineUI(); return; }
+              if (!ok3d) {
+                pipeStates[i].status = photoOnly ? "Foto Original Preservada: montando estúdio..." : "3D indisponível — usando Foto Original Preservada (100% dos pixels do Hero)";
+                renderPipelineUI();
+                ok3d = await window.NX_3D.preparePhoto(heroSrc3d, second3d);
+              }
+              if (!ok3d) { cutErrors[i] = "Falha ao montar o estúdio 3D/foto"; pipeStates[i].status = "⛔ estúdio indisponível"; renderPipelineUI(); return; }
+              window.__nxStudioMode = window.NX_3D.mode;
+              readyClipUrls[i] = "nx3d://studio";
+              keyframeUrls[i] = "";
+              pipeStates[i].done = true;
+              pipeStates[i].status = window.NX_3D.mode === "glb" ? "Palco 3D real pronto ✓ (modelo .glb)" : "Estúdio Foto Original Preservada pronto ✓";
+            } catch (e) { if (runSignal.aborted) return; cutErrors[i] = String((e && e.message) || e); pipeStates[i].status = "⛔ " + cutErrors[i]; }
             renderPipelineUI();
             return;
           }
@@ -8775,7 +8838,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         const baseGenerated = [];
         for (let i = 0; i < totalUnique; i++) {
-          if (readyClipUrls[i]) baseGenerated.push({ type: "video", url: readyClipUrls[i], keyframeUrl: keyframeUrls[i] || window.__nxHeroPngDataUrl || "", act: actPlan[i], cutIdx: i });
+          if (readyClipUrls[i]) baseGenerated.push({ type: readyClipUrls[i] === "nx3d://studio" ? "glb3d" : "video", url: readyClipUrls[i], keyframeUrl: keyframeUrls[i] || window.__nxHeroPngDataUrl || "", act: actPlan[i], cutIdx: i });
         }
 
         // MONTAGEM GLOBAL v40 (TODOS OS 13 NICHOS & 10s/15s/20s/30s — 100% VÍDEO REAL + JANELA ULTRA-SEGURA 0.44/0.43 ANTI-MUTAÇÃO + MÃOS 100% FIRMES NA CENA 5!)
@@ -8897,6 +8960,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         `;
 
         const mediaItems = await Promise.all(assembledPlan.map(async (item) => {
+          if (item.type === "glb3d") return { ...item, blob: null, fallbackBlob: null };
           const [mainBlob, fbBlob] = await Promise.all([
             (item.type === "video" && preloadedMediaBlobs[item.cutIdx]) ? Promise.resolve(preloadedMediaBlobs[item.cutIdx]) : fetchMediaBlob(item.url),
             (item.type === "video" && item.keyframeUrl) ? fetchMediaBlob(item.keyframeUrl).catch(() => null) : Promise.resolve(null)
@@ -17458,7 +17522,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=148"></script>
+  <script src="./nexora-cinema-ui.js?v=149"></script>
 
 <script>
 (function(){

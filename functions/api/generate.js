@@ -793,6 +793,7 @@ const ACTION_CREDIT_COSTS = {
   submit_tts: 1,
   transcribe_words: 0,
   remove_bg: 1,
+  generate_3d: 3, // v149: modelo 3D real (.glb) — substitui o custo dos clipes Image-to-Video
 };
 
 const ACTION_DESCRIPTIONS = {
@@ -821,6 +822,7 @@ const ACTION_DESCRIPTIONS = {
   submit_tts: "Narração de voz (TTS)",
   transcribe_words: "Sincronização de legendas",
   remove_bg: "Remoção de fundo de imagem",
+  generate_3d: "Modelo 3D real (.glb) a partir do Hero PNG",
 };
 
 const ACTION_ALIASES = {
@@ -884,6 +886,8 @@ const ACTION_ALIASES = {
   submit_music: "submit_music",
   music: "submit_music",
   clone_voice: "clone_voice",
+  generate_3d: "generate_3d",
+  image_to_3d: "generate_3d",
   poll: "poll",
   status: "poll",
   check_status: "poll",
@@ -1703,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v148_three_keyframes_five_cuts_pop_tracks";
+const PIPELINE_VERSION = "v149_real_3d_glb_threejs_studio";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -4597,6 +4601,7 @@ export async function onRequestPost(context) {
           video_url: media.videoUrl,
           audioUrl: media.audioUrl,
           audio_url: media.audioUrl,
+          modelUrl: String(resJson?.model_mesh?.url || resJson?.model_glb?.url || resJson?.glb?.url || resJson?.model_url || ""),
           textOutput: extractTextOutput(resJson),
           chunks: resJson?.chunks || null,
           customVoiceId: resJson?.custom_voice_id || resJson?.voice_id || null,
@@ -4612,7 +4617,7 @@ export async function onRequestPost(context) {
     }
 
     const isSceneKeyframe = action === "generate_angle" && body.sceneKeyframe === true; // v96: keyframe de cena (master + follow) via kontext
-    if ((action === "remove_bg" || action === "generate_angle" || action === "describe_product") && !resolvedImageUrl) {
+    if ((action === "remove_bg" || action === "generate_angle" || action === "describe_product" || action === "generate_3d") && !resolvedImageUrl) {
       return jsonResponse({ error: "Envie a imagem do produto primeiro." }, 400);
     }
 
@@ -5394,6 +5399,20 @@ export async function onRequestPost(context) {
           image_url: resolvedImageUrl,
           output_format: "png",
         });
+      }
+    } else if (action === "generate_3d") {
+      // v149: Image-to-3D real. model3d="trellis" (padrão) | "hunyuan" (fallback). O front chama de novo com hunyuan se o Trellis falhar.
+      let src3d = resolvedImageUrl;
+      if (/^data:/i.test(src3d)) {
+        const hosted3d = await uploadDataUrlToFalStorage(falKey, src3d);
+        if (hosted3d) src3d = hosted3d;
+      }
+      if (String(body.model3d || "").toLowerCase() === "hunyuan") {
+        usedEndpoint = "fal-ai/hunyuan3d/v2";
+        upstream = await falFetch(usedEndpoint, falKey, "POST", { input_image_url: src3d, textured_mesh: true });
+      } else {
+        usedEndpoint = "fal-ai/trellis";
+        upstream = await falFetch(usedEndpoint, falKey, "POST", { image_url: src3d, texture_size: "1024", mesh_simplify: 0.95, ss_guidance_strength: 7.5, slat_guidance_strength: 3, ss_sampling_steps: 12, slat_sampling_steps: 12 });
       }
     } else {
       if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Ação desconhecida");
