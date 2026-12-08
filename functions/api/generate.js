@@ -1703,7 +1703,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v153_28_creative_styles";
+const PIPELINE_VERSION = "v154_hollywood_locked_product";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2036,7 +2036,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   if (role === "kf_scene_float") {
     return sanitizeVideoPositivePrompt(
       "Cinematic commercial photograph, vertical portrait: the exact product from the reference image (" + anchorText + ") hovers perfectly still and stable in the foreground, " +
-      "DARK LUXURY CINEMATIC SET: a dark, high-contrast luxury environment (black glossy stone or dark polished surface, deep shadows, dramatic cinema lighting with a warm key and a cool rim light, real reflections on the surface, shallow depth of field with creamy bokeh) — NEVER a white, washed-out, flat or empty bright backdrop. Preserve 100% of the pixels, the exact geometry and the transparency of every clear/acrylic part of the reference. " +
+      "HOLLYWOOD BLOCKBUSTER LOOK FROM THE FIRST FRAME: a deep dark luxurious environment (black glossy stone or dark polished surface), volumetric cinema lighting with a golden/amber or cold blue rim light against the deep dark background, subtle atmospheric dust particles in real depth, real specular reflections on acrylic and metal, anamorphic lens bokeh with a very shallow depth of field — everything physically integrated in the scene, no overlays, no glow outlines, no light streaks crossing the product — NEVER a white, washed-out, flat or empty bright backdrop. Preserve 100% of the pixels, the exact geometry and the transparency of every clear/acrylic part of the reference. " +
       "WIDE ESTABLISHING SHOT (Keyframe A): the ENTIRE product, from its very tip to its very base, 100% inside the 9:16 frame and centered, occupying at most 55-60% of the frame HEIGHT and at most 60% of the frame width, with generous empty margin above and below (at least 18% of the frame height each) so no tip, top or edge is ever cropped, " +
       "placed in front of this real 3D environment: " + dirScene + ". " +
       "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
@@ -2045,6 +2045,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "CAMERA (Keyframe A): keep the product EXACTLY in the pose and view of the reference Hero PNG (three-quarter front-right); only the surrounding scene, the lighting and the focal distance change, never the product itself, and the hidden back side is never invented. " +
       "ISOLATION: standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero hands, zero demonstration objects, completely untouched static rigid product. " +
       "exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object. " +
+      "100% solid locked rigid product, zero mechanical movement, wheel completely frozen, no spinning dial, no opening handle, no moving parts. " +
       "No text, logos, watermarks, hands or people.",
       2800,
       { appendShield: false } // o escudo padrão manda "apoiar na bancada" e conflita com a apresentação flutuante
@@ -2071,11 +2072,12 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
     const useCtx = USE_CTX[opts.nicheKey] || USE_CTX.universal;
     return sanitizeVideoPositivePrompt(
       "Ultra-realistic cinematic commercial photograph, vertical portrait: REAL USE / DEMONSTRATION CONTEXT (Scene 2) of the exact product from the reference image (" + anchorText + "): " + useCtx + ". " +
-      "If a hand appears it is a clean natural human hand with exactly five realistic fingers holding the product steadily in a functional, practical grip that never covers key parts of the product; no other people, no face. " +
-      "DARK LUXURY CINEMATIC LIGHTING: dramatic high-contrast cinema lighting with a warm key and a cool rim light, real reflections, shallow depth of field — NEVER a white, washed-out or flat bright backdrop. " +
+      "When the product is handheld, a clean natural human hand with exactly five realistic fingers holds it naturally by its base/grip in a functional, practical grip that supports it without covering key parts or touching any wheel, dial, button or moving-looking part; no other people, no face. " +
+      "REAL LIT ENVIRONMENT with Hollywood cinematic lighting: a believable real-world setting of the niche, warm golden key and cool rim light, volumetric haze, real specular reflections, anamorphic bokeh — NEVER a white, washed-out or flat bright backdrop. " +
       "The product is fully visible, centered in the middle 20%-80% vertical safe zone, occupying at most 70% of the frame height, never cropped by the edges. " +
       styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve 100% of the pixels, parts, proportions, colors, materials and the transparency of any clear/acrylic part exactly as in the reference — same component count, nothing removed, merged, duplicated or invented, no deformation. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color, rigid solid object, zero extra handles, zero mutated parts, zero invented rods, springs or accessories. " +
+      "100% solid locked rigid product, zero mechanical movement, wheel completely frozen, no spinning dial, no opening handle, no moving parts. " +
       "No text, no logos, no watermarks.",
       2800,
       { appendShield: false }
@@ -2091,6 +2093,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "PRODUCT LOCK: exactly ONE unit in ONE color; only the camera viewpoint is different, the product itself is rigid, never mutated, never mirrored, never extended; the hidden sides are shown only as plausible continuation of the visible geometry and no new part is invented. " +
       "ISOLATION: standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero springs, zero hands, zero demonstration objects, completely untouched static rigid product. " +
       "exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object. " +
+      "100% solid locked rigid product, zero mechanical movement, wheel completely frozen, no spinning dial, no opening handle, no moving parts. " +
       "No text, logos, watermarks, hands or people.",
       2800,
       { appendShield: false }
@@ -2101,14 +2104,15 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
     const detailText = cleanInlineText(opts.macroDetail || "", 120) || "the functional head, working end, joints and surface finish";
     return sanitizeVideoPositivePrompt(
       "Cinematic commercial close-up photograph, vertical portrait: a tighter, closer framing of the exact product from the reference image (" + anchorText + "), focused on its functional details and finish (" + detailText + "), " +
-      "DARK LUXURY CINEMATIC SET: a dark, high-contrast luxury environment (black glossy stone or dark polished surface, deep shadows, dramatic cinema lighting with a warm key and a cool rim light, real reflections on the surface, shallow depth of field with creamy bokeh) — NEVER a white, washed-out, flat or empty bright backdrop. Preserve 100% of the pixels, the exact geometry and the transparency of every clear/acrylic part of the reference. " +
+      "HOLLYWOOD BLOCKBUSTER LOOK FROM THE FIRST FRAME: a deep dark luxurious environment (black glossy stone or dark polished surface), volumetric cinema lighting with a golden/amber or cold blue rim light against the deep dark background, subtle atmospheric dust particles in real depth, real specular reflections on acrylic and metal, anamorphic lens bokeh with a very shallow depth of field — everything physically integrated in the scene, no overlays, no glow outlines, no light streaks crossing the product — NEVER a white, washed-out, flat or empty bright backdrop. Preserve 100% of the pixels, the exact geometry and the transparency of every clear/acrylic part of the reference. " +
       "shot in the SAME real 3D environment: " + dirScene + ", softly blurred with shallow depth of field and creamy bokeh. " +
       "The functional part is razor-sharp and centered in the middle 20%-80% vertical safe zone; the product stays perfectly still and stable, lit by sophisticated studio lighting with soft reflections and a cinematic rim light that traces the edges and finish. " +
       styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials and the exact component count of the reference image, in EXACTLY the SAME orientation, silhouette and proportions as the reference; zero invented parts, stands or supports; any surface text, numbers or markings stay exactly as in the reference and none is invented. " +
-      "CAMERA (Keyframe B): a closer lateral view of the SAME product pose — the camera is moved slightly to the side by at most 20-25 degrees, staying entirely within the face already visible in the reference, with a longer focal length that highlights the side relief of the wheel, the blade and the ergonomic curve; the product itself is never rotated, turned, mirrored or opposite-side redrawn and its hidden back side is never invented, nothing is added or fused — exactly the original number of handles and legs, the selector wheel with all of its original symmetric points, the pin and the transparent cap intact. " +
+      "CAMERA (Keyframe B): a closer lateral view of the SAME product pose — the camera takes a diagonal lateral viewpoint clearly different from Keyframe 1, moved about 25-30 degrees to the side and slightly above, staying entirely within the face already visible in the reference, with a longer focal length that highlights the side relief of the wheel, the blade and the ergonomic curve; the product itself is never rotated, turned, mirrored or opposite-side redrawn and its hidden back side is never invented, nothing is added or fused — exactly the original number of handles and legs, the selector wheel with all of its original symmetric points, the pin and the transparent cap intact. " +
       "ISOLATION: standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero hands, zero demonstration objects, completely untouched static rigid product. " +
       "exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object. " +
+      "100% solid locked rigid product, zero mechanical movement, wheel completely frozen, no spinning dial, no opening handle, no moving parts. " +
       "No logos, watermarks, hands or people.",
       2800,
       { appendShield: false }
@@ -2152,6 +2156,7 @@ const CINEMA_LIGHT_SWEEPS = [
 // ============================================================================
 const DUAL_CLIP_SECONDS = 5; // Kling 2.5 Turbo Pro = 5s; no fallback Veo o clipe sai com 4s (o compositor usa frações do clipe real)
 const DUAL_VEO_FALLBACK_SECONDS = 4;
+const MECH_NEG = "spinning wheel, rotating dial, turning dial, wheel turning by itself, moving selector wheel, rotating knob, opening handle, handle opening, folding parts, articulating parts, moving parts, mechanical movement, glowing outline, neon outline, yellow outline, outline glow, white horizontal light streak across the product, horizontal light beam across the product, lens flare line across the product, white washed background, overexposed white background, flat white backdrop";
 const KLING25_NEGATIVE_PROMPT = "stick, rod, wand, white rod, pole, nail, finger, hands, hand, tool touching the product, demonstration object, object passing through the product, extra handles, extra handle, fused handle, mutated parts, duplicate legs, third leg, warped wheel, deformed selector wheel, spinning like a top, product spinning on its axis, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, gibberish markings, falling over, tipping, bending, melting plastic, deformed blade, deformed geometry, flipped, mirrored, spinning, rotating object, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, folding mechanism, plain white background, empty gray background, text, watermark";
 const DUAL_VEO_NEGATIVE_PROMPT =
   "stick, rod, wand, white rod, pole, nail, finger, hands, hand, tool touching the product, demonstration object, object passing through the product, extra handles, extra handle, fused handle, mutated parts, duplicate legs, third leg, warped wheel, deformed selector wheel, spinning like a top, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, text, letters, numbers, glyphs, gibberish, logo, watermark, subtitles, captions, hands, fingers, people, morphing, deformation, warping, melting, extra parts, duplicated parts, missing parts, spinning, rotating product, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, mirrored flip, cross-dissolve, fade, double exposure, ghosting, motion blur, black background, transparent background, plain white background, empty gray background, camera shake, zoom blur";
@@ -2224,8 +2229,9 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const CLIP_A_EXTRA_NEG = ", rotating object, spinning 360, spinning like a top, open handle, handle opening by itself, moving parts, opening and closing handle, orbiting camera, camera rotation";
   const styleVis = d && d.styleVisual ? stripRotationWords(cleanInlineText(d.styleVisual, 130)) : "";
   const styleTail = styleVis ? " Look and mood: " + styleVis + "." : "";
+  const DRIFT_TAIL = " The camera pushes in toward the finish and details while drifting gently sideways in a smooth parallax; the product stays 100% solid and locked, wheel completely frozen, no mechanical movement, no spinning dial, no opening handle, no moving parts.";
   const RIGID_LOCK = "100% rigid static product, zero shape deformation, zero moving parts, zero external objects; only the camera moves with fluid cinematic motion. ";
-  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shot1Lead + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
+  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shot1Lead + DRIFT_TAIL + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
   const shot2 = { key: "shot2_detail_arc", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
   // v148: 3 clipes (KF1 aberto, KF2 médio alternativo, KF3 macro) — produto rígido/imóvel, só câmera suave
   const shotMidLead = "SHOT MID — Locked static product, medium shot, gentle horizontal camera slide left to right: " + subject + " is 100% rigid and frozen in space, completely still, every part fixed, the entire product fully visible, the camera glides in one smooth straight sideways move with a very slight push-in, natural studio bokeh behind, no part opens, moves or changes.";
@@ -2235,9 +2241,10 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const USE_RIGID = "100% rigid product, zero shape deformation, zero moving parts, no other external objects; only the camera moves with fluid cinematic motion. ";
   const stripHands = (n) => String(n || "").replace(/\b(?:fingers?|hands?|people)\b,?\s*/gi, "").replace(/,\s*,/g, ",");
   const USE_NEG_EXTRA = ", extra fingers, six fingers, deformed hand, extra hands, floating hand, product slipping from the hand, face, person";
-  const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(USE_RIGID + shotUseLead + styleTail), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
-  const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMacroLead + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
-  return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
+  const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(USE_RIGID + shotUseLead + DRIFT_TAIL + styleTail), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
+  const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMacroLead + DRIFT_TAIL + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
+  [shot1, shotUse, shotMacro].forEach((sh) => { sh.klingNegative = (MECH_NEG + ", " + (sh.klingNegative || KLING25_NEGATIVE_PROMPT)).slice(0, 1600); sh.veoNegative = (MECH_NEG + ", " + (sh.veoNegative || DUAL_VEO_NEGATIVE_PROMPT)).slice(0, 1600); });
+  return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: (MECH_NEG + ", " + DUAL_VEO_NEGATIVE_PROMPT).slice(0, 1600), klingNegativePrompt: (MECH_NEG + ", " + KLING25_NEGATIVE_PROMPT).slice(0, 1600), shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
 }
 
 // Compat: prompt de 1 tomada (Diretor/fallback) = shot do índice informado (par = Shot 1, ímpar = Shot 2).
@@ -2713,6 +2720,17 @@ function cleanScriptOutput(raw) {
   return s;
 }
 
+// v154: remove contagens de ajustes/modos/funções que NÃO constam na ficha do produto (ex.: "3 ajustes" inventados)
+function stripInventedCounts(text, sourceText) {
+  const NUMW = "(?:\\d+|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|doze)";
+  const rx = new RegExp("\\b(" + NUMW + ")\\s+(?:diferentes\\s+)?(ajustes?|modos?|fun[cç][oõ]es|n[ií]veis|velocidades|programas|op[cç][oõ]es|posi[cç][oõ]es|intensidades|temperaturas)\\b", "gi");
+  const src = String(sourceText || "").toLowerCase();
+  return String(text || "").replace(rx, (m, num, noun) => {
+    const n = String(num).toLowerCase();
+    const found = new RegExp("\\b" + n + "\\s+(?:diferentes\\s+)?" + noun.toLowerCase().slice(0, 4), "i").test(src);
+    return found ? m : (noun.charAt(0) === noun.charAt(0).toUpperCase() ? noun.charAt(0).toUpperCase() + noun.slice(1) : noun);
+  });
+}
 async function generateNarrationScript(body, falKey) {
   // v51: nunca "esse este relógio" — remove demonstrativos iniciais antes de montar o roteiro
   const nome = stripDemonstratives(sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "pt").text) || "produto";
@@ -2770,6 +2788,9 @@ async function generateNarrationScript(body, falKey) {
     "REGRA N.º 1 DO ROTEIRO — GANCHO FORTÍSSIMO NOS 2 PRIMEIROS SEGUNDOS: a primeiríssima frase da narração (até 8 palavras) TEM de ser um gancho de impacto imediato — quebra de padrão ou dor direta resolvida na hora (ex.: 'Chega de perder tempo com isso!', 'Isso resolve em segundos o que você mais odeia!'). PROIBIDO abertura morna ou descritiva (ex.: 'Apare suas unhas com precisão'), elogio, nome do produto primeiro, 'nojo' ou ofensas. Em seguida, apresente o produto resolvendo essa dor e feche com a CTA padrão 'clique na sacolinha aqui embaixo'. PROIBIDO gancho genérico ou de outro nicho, como 'pesa na pele', 'cansou de produto que não funciona', 'você merece o melhor' ou 'olha esse produto'. Para ferramentas, alicates, cortadores e acessórios, fale de corte, precisão, firmeza, pegada, acabamento e durabilidade — nunca de pele, hidratação ou cuidado facial. A narração termina com a CTA do TikTok Shop indicada acima.",
     ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
     "ESTILO: comercial de cinema de superprodução — vocabulário épico, sensorial e de alta conversão (impacto, precisão, presença, acabamento, brilho), frases curtas e ritmadas, sem exageros proibidos.",
+    "GANCHO (0–2s): a PRIMEIRA frase (até 8 palavras) é um super gancho estratégico de QUEBRA DE PADRÃO que prende a atenção desde o frame 1 — nunca abertura morna, nunca saudação.",
+    "ZERO NÚMEROS INVENTADOS: NUNCA cite quantidades de ajustes, modos, funções, níveis, velocidades ou programas (ex.: '3 ajustes', '5 modos') se esse número NÃO constar literalmente na descrição/ficha do produto abaixo.",
+    "CTA (últimos 2s): fecha com uma chamada matadora, direta e emocional que contenha EXATAMENTE a expressão 'clique na sacolinha aqui embaixo'.",
     `ESTILO CRIATIVO «${estiloCriativo.name}»: gatilho psicológico = ${estiloCriativo.trigger}. Use esse gatilho para construir o gancho (primeira frase) e a estrutura da narração, sempre sem preços, sem marcas, sem falsa escassez e sem prometer resultados absolutos.`,
     `Estrutura: gancho forte e vibrante na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova visual e desejo → CTA final que ${ctaPlat}.`,
     `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres (alvo ideal ${targetChars} caracteres), sem ficar curto nem passar do limite.`,
@@ -2794,8 +2815,8 @@ async function generateNarrationScript(body, falKey) {
     // v142: CTA padrão TikTok Shop com a expressão exata "clique na sacolinha aqui embaixo"
     const closingBank = [
       "Garanta o seu agora, clique na sacolinha aqui embaixo!",
-      "Aproveite agora e clique na sacolinha aqui embaixo!",
-      "Não perca tempo, clique na sacolinha aqui embaixo e garanta o seu!",
+      "Chegou a sua vez: clique na sacolinha aqui embaixo e leve o seu hoje!",
+      "Não deixa pra depois: clique na sacolinha aqui embaixo e garanta o seu agora!",
       "Garanta o seu hoje mesmo, clique na sacolinha aqui embaixo!",
     ];
     const GOOD_CTA_RX = /clique\s+na\s+sacolinha\s+aqui\s+embaixo/i;
@@ -2928,7 +2949,7 @@ async function generateNarrationScript(body, falKey) {
     }
     const cleaned = cleanScriptOutput(raw);
     const scan = sanitizeTrademarks(cleaned, "pt");
-    const text = nxFixSpeechText(ensureCommercialLengthAndCta(sanitizeCopyClaims(scan.text, { specs: specs }).replace(/\s{2,}/g, " ").trim()));
+    const text = nxFixSpeechText(ensureCommercialLengthAndCta(stripInventedCounts(sanitizeCopyClaims(scan.text, { specs: specs }), `${nome} ${visual} ${macro} ${specs}`).replace(/\s{2,}/g, " ").trim()));
     if (text.length < 60) {
       lastErr = "roteiro curto demais";
       continue;

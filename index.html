@@ -4978,6 +4978,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       s2.start(start); s2.stop(end + 0.04);
     }
 
+    // v154: whoosh de corte — sobe e ASSENTA exatamente no frame do corte (pico em cutTime, sem cauda longa, sem repetição no meio do take)
+    function scheduleCutWhoosh(audioCtx, dest, noiseBuf, cutTime, gainScale = 1.0) {
+      const start = Math.max(audioCtx.currentTime, cutTime - 0.12);
+      const end = cutTime + 0.10;
+      const s1 = audioCtx.createBufferSource(); s1.buffer = noiseBuf;
+      const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.0;
+      bp.frequency.setValueAtTime(380, start);
+      bp.frequency.exponentialRampToValueAtTime(3600, cutTime);
+      bp.frequency.exponentialRampToValueAtTime(900, end);
+      const g1 = audioCtx.createGain();
+      g1.gain.setValueAtTime(0.0001, start);
+      g1.gain.linearRampToValueAtTime(0.62 * gainScale, cutTime);
+      g1.gain.exponentialRampToValueAtTime(0.0001, end);
+      s1.connect(bp); bp.connect(g1); g1.connect(dest);
+      s1.start(start); s1.stop(end + 0.03);
+    }
+
     function scheduleSoftSubHit(audioCtx, dest, t, gainScale = 1.0) {
       const start = Math.max(audioCtx.currentTime, t);
       const osc = audioCtx.createOscillator();
@@ -5872,8 +5889,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const mg = offCtx.createGain();
 
         // v141: trilha do catálogo a 35% com ducking para 20% durante a narração
-        const openVol = 0.56; // v151: -5 dB nas aberturas/cortes
-        const duckVol = 0.28; // v151: -11 dB durante a narração
+        const openVol = 0.63; // v154: -4 dB nas aberturas/cortes
+        const duckVol = 0.316; // v154: -10 dB sob a narração
         mg.gain.setValueAtTime(0.26, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
@@ -5892,7 +5909,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           const endSpeechT = startAt + voiceEnvelope.length * voiceEnvStepSec;
           if (endSpeechT < fadeAt - 0.06) {
-            mg.gain.setTargetAtTime(Math.min(0.60, openVol + 0.03), endSpeechT, 0.045);
+            mg.gain.setTargetAtTime(Math.min(0.66, openVol + 0.03), endSpeechT, 0.045);
           }
         }
 
@@ -5927,8 +5944,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const cleanScale = (voiceMixedOk ? 0.98 : 1.10) * (fxOn ? 1 : 0.85); // v151: SFX bem audíveis em cada corte
           for (let idx = 1; idx < segments.length; idx++) {
             const cutT = segments[idx].start;
-            scheduleSubtleWhoosh(offCtx, comp, nBuf, cutT, idx % 3, 0.95 * cleanScale);
-            if (segments.length !== 8 || idx % 2 === 1 || idx === 4) scheduleSoftSubHit(offCtx, comp, cutT, 0.95 * cleanScale); // v152: sub-drop nos cortes principais + whoosh limpo em todos
+            scheduleCutWhoosh(offCtx, comp, nBuf, cutT, 0.95 * cleanScale); // v154: whoosh SÓ no instante do corte
+            if (segments.length !== 8 || idx === 2 || idx === 4 || idx === 7) scheduleSoftSubHit(offCtx, comp, cutT, 0.95 * cleanScale); // v152: sub-drop nos cortes principais + whoosh limpo em todos
           }
         } else {
         scheduleSoftSubHit(offCtx, comp, 0.0, 0.85 * sfxScale);
@@ -6526,17 +6543,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           // v147: edição de alta retenção — alterna plano/escala a cada corte + ZOOM PUNCH (easeOutExpo) e MICRO-FLASH branco (12%) nos primeiros 0,30s de cada corte (0,0 / 2,5 / 5,0 / 7,5s), sincronizados com os whooshes.
           // C1 Clipe A 3/4 aberto zoom-in explosivo 1.00→1.32 | C2 Clipe B macro 1.65x (cabeça/roda) + pan diagonal | C3 Clipe B médio 1.42x na curva ergonômica com tilt vertical subindo pela peça | C4 Clipe A hero zoom-out 1.30→1.00 na CTA
           const e = smoothCurve;
-          // v152: 8 enquadramentos: C1 aberto 1.00→1.30 | C2 macro 1.62x | C3 uso 1.10→1.24 | C4 detalhe 1.50x | C5 aberto 1.06→1.28 | C6 macro 1.72x (outro foco) | C7 uso diagonal 1.30x | C8 hero CTA zoom-out 1.28→1.00
-          let zs = 1, fx = 0.5, fy = 0.5, ang = 0;
+          // v154: TODOS os 8 cortes combinam zoom-in rápido (impacto → acabamento) + deriva em arco com leve inclinação (órbita simulada só na câmera, produto nunca é distorcido)
           const sc8 = seg.dualScene;
-          if (sc8 === 0) { zs = 1.00 + 0.30 * rushIn; }
-          else if (sc8 === 1) { zs = 1.62; fx = 0.40 + 0.20 * e; fy = 0.28 + 0.06 * e; }
-          else if (sc8 === 2) { zs = 1.10 + 0.14 * fastIn; fx = 0.5; fy = 0.5; }
-          else if (sc8 === 3) { zs = 1.50; fx = 0.56 - 0.12 * e; fy = 0.50 + 0.08 * e; }
-          else if (sc8 === 4) { zs = 1.06 + 0.22 * fastIn; fx = 0.5; fy = 0.5; }
-          else if (sc8 === 5) { zs = 1.72; fx = 0.62 - 0.22 * e; fy = 0.62 - 0.20 * e; }
-          else if (sc8 === 6) { zs = 1.30 - 0.06 * e; fx = 0.34 + 0.30 * e; fy = 0.5; }
-          else { zs = 1.28 - 0.28 * rushIn; fx = 0.5; fy = 0.5; }
+          const Z0 = [1.00, 1.35, 1.05, 1.30, 1.04, 1.40, 1.10, 1.00];
+          const Z1 = [1.32, 1.70, 1.30, 1.58, 1.30, 1.78, 1.34, 1.22];
+          const FX0 = [0.50, 0.50, 0.50, 0.50, 0.50, 0.55, 0.50, 0.50];
+          const FY0 = [0.50, 0.32, 0.50, 0.50, 0.50, 0.58, 0.50, 0.50];
+          const kz = Math.max(0, Math.min(7, sc8));
+          const arcDir = kz % 2 === 0 ? 1 : -1;
+          const zs0 = Z0[kz] + (Z1[kz] - Z0[kz]) * rushIn;
+          let zs = zs0, fx = FX0[kz] + arcDir * (0.09 - 0.18 * e) * (zs0 > 1.2 ? 1 : 0.6), fy = FY0[kz] + 0.04 * Math.sin(e * Math.PI) * arcDir, ang = arcDir * (-0.018 + 0.036 * e);
           const punchT = Math.min(1, Math.max(0, cEl / 0.30));
           const punchEase = punchT >= 1 ? 1 : 1 - Math.pow(2, -10 * punchT); // easeOutExpo
           zs *= 1 + 0.14 * (1 - punchEase);       // golpe de zoom que assenta em 0,30s
@@ -6549,8 +6565,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const rx = (Math.sin(pi2 * 12.9898) * 43758.5453) % 1, ry = (Math.sin(pi2 * 78.233) * 43758.5453) % 1;
               const px2 = ((Math.abs(rx) * cw2) + clockSec * (6 + (pi2 % 5) * 3)) % cw2;
               const py2 = ch2 - ((Math.abs(ry) * ch2 + clockSec * (18 + (pi2 % 6) * 7)) % ch2);
-              ctx.globalAlpha = 0.10 + 0.16 * ((pi2 * 7) % 5) / 5;
-              ctx.fillStyle = "#ffe8c4";
+              if (px2 > cw2 * 0.22 && px2 < cw2 * 0.78 && py2 > ch2 * 0.22 && py2 < ch2 * 0.78) continue; // v154: nada por cima do produto
+              ctx.globalAlpha = 0.07 + 0.12 * ((pi2 * 7) % 5) / 5;
+              ctx.fillStyle = "#ffe0b0";
               ctx.beginPath(); ctx.arc(px2, py2, 1.3 + (pi2 % 3) * 0.9, 0, Math.PI * 2); ctx.fill();
             }
             ctx.restore();
@@ -6558,7 +6575,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (cEl < 0.30) { // micro-flash branco sutil (12% → 0) nos primeiros 0,30s do corte
             ctx.save();
             ctx.globalCompositeOperation = "source-over";
-            ctx.globalAlpha = 0.12 * (1 - cEl / 0.30);
+            ctx.globalAlpha = 0.07 * (1 - cEl / 0.30); // v154: micro-flash mais sutil
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.restore();
@@ -7090,8 +7107,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const c = document.createElement("canvas");
         c.width = Math.round(W * s); c.height = Math.round(H * s);
         const cx = c.getContext("2d");
-        cx.fillStyle = "#ffffff";
-        cx.fillRect(0, 0, c.width, c.height);
+        // v154: palco escuro de luxo (nunca branco): carvão azulado + brilho âmbar suave
+        const fg = cx.createLinearGradient(0, 0, 0, c.height); fg.addColorStop(0, "#1c212b"); fg.addColorStop(0.6, "#12151c"); fg.addColorStop(1, "#0b0d12");
+        cx.fillStyle = fg; cx.fillRect(0, 0, c.width, c.height);
+        const fgl = cx.createRadialGradient(c.width / 2, c.height * 0.5, 10, c.width / 2, c.height * 0.5, c.width * 0.8);
+        fgl.addColorStop(0, "rgba(255,190,110,0.16)"); fgl.addColorStop(1, "rgba(255,190,110,0)");
+        cx.fillStyle = fgl; cx.fillRect(0, 0, c.width, c.height);
         cx.drawImage(img, 0, 0, c.width, c.height);
         return c.toDataURL("image/jpeg", 0.93);
       } catch (e) {
@@ -7141,10 +7162,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         c.width = TW; c.height = TH;
         const cx = c.getContext("2d");
         const base = cx.createLinearGradient(0, 0, 0, TH);
-        base.addColorStop(0, "#c9ced6"); base.addColorStop(0.55, "#dfe3e8"); base.addColorStop(1, "#b9bec7");
+        base.addColorStop(0, "#1c212b"); base.addColorStop(0.55, "#12151c"); base.addColorStop(1, "#0b0d12"); // v154: palco escuro de luxo, sem branco lavado
         cx.fillStyle = base; cx.fillRect(0, 0, TW, TH);
         const glow = cx.createRadialGradient(TW / 2, TH * 0.46, 40, TW / 2, TH * 0.46, TW * 0.95);
-        glow.addColorStop(0, "rgba(255,255,255,0.38)"); glow.addColorStop(1, "rgba(255,255,255,0)");
+        glow.addColorStop(0, "rgba(255,190,110,0.20)"); glow.addColorStop(1, "rgba(255,190,110,0)");
         cx.fillStyle = glow; cx.fillRect(0, 0, TW, TH);
 
         const aspectDiff = Math.abs((W / H) - (TW / TH));
@@ -7161,13 +7182,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           cx.translate(TW / 2, dy + dh + Math.min(36, TH * 0.03));
           cx.scale(1, 0.14);
           const sg = cx.createRadialGradient(0, 0, 4, 0, 0, dw * 0.46);
-          sg.addColorStop(0, "rgba(30,34,42,0.26)"); sg.addColorStop(1, "rgba(30,34,42,0)");
+          sg.addColorStop(0, "rgba(0,0,0,0.55)"); sg.addColorStop(1, "rgba(0,0,0,0)");
           cx.fillStyle = sg; cx.beginPath(); cx.arc(0, 0, dw * 0.46, 0, Math.PI * 2); cx.fill();
           cx.restore();
           cx.save();
           cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
-          if (whiteBg) cx.globalCompositeOperation = "multiply";
-          cx.drawImage(img, bx, by, bw, bh, dx, dy, dw, dh);
+          if (whiteBg) {
+            const kc = document.createElement("canvas"); kc.width = Math.max(1, Math.round(dw)); kc.height = Math.max(1, Math.round(dh));
+            const kx = kc.getContext("2d", { willReadFrequently: true });
+            kx.drawImage(img, bx, by, bw, bh, 0, 0, kc.width, kc.height);
+            const kd = kx.getImageData(0, 0, kc.width, kc.height); const kp = kd.data;
+            for (let q = 0; q < kp.length; q += 4) { const mn = Math.min(kp[q], kp[q + 1], kp[q + 2]); kp[q + 3] = mn >= 248 ? 0 : (mn >= 232 ? Math.round((248 - mn) / 16 * 255) : 255); }
+            kx.putImageData(kd, 0, 0);
+            cx.drawImage(kc, dx, dy, dw, dh);
+          } else cx.drawImage(img, bx, by, bw, bh, dx, dy, dw, dh);
           cx.restore();
         }
         return c.toDataURL("image/jpeg", 0.92);
@@ -15473,8 +15501,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // ZERO 'sacolinha', ZERO 'carrinho', ZERO preços, ZERO marcas externas.
     const nxClosings = [
       "Garanta o seu agora, clique na sacolinha aqui embaixo!",
-      "Aproveite agora e clique na sacolinha aqui embaixo!",
-      "Não perca tempo, clique na sacolinha aqui embaixo e garanta o seu!",
+      "Chegou a sua vez: clique na sacolinha aqui embaixo e leve o seu hoje!",
+      "Não deixa pra depois: clique na sacolinha aqui embaixo e garanta o seu agora!",
       "Garanta o seu hoje mesmo, clique na sacolinha aqui embaixo!",
     ];
     const nxBigrams = (x) => {
@@ -17486,7 +17514,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=153"></script>
+  <script src="./nexora-cinema-ui.js?v=154"></script>
 
 <script>
 (function(){
