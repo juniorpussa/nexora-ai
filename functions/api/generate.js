@@ -3692,7 +3692,7 @@ async function auditSceneFrame(body, falKey) {
   const ref = normalizeSingleImage(body?.referenceImage, "image/jpeg");
   if (!img) return { ok: false, error: "envie image" };
   const auditRole = String(body?.shotAngleRole || "").toLowerCase();
-  const isMacroAudit = auditRole === "macro_closeup";
+  const isMacroAudit = auditRole === "macro_closeup" || auditRole === "kf_scene_detail"; // v140: Keyframe B é close intencional (recorte nas bordas esperado)
   const isDemoAudit = auditRole === "ergonomic_demo";
   const prompt =
     (ref ? "Image 0 is the reference product. Image 1 is the frame to audit. " : "Audit this frame. ") +
