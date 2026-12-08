@@ -1683,7 +1683,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v144_fast_veo_dual_fidelity_strong_zooms";
+const PIPELINE_VERSION = "v145_abab_opposite_sides_loud_energetic_tracks";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1807,7 +1807,8 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "placed in front of this real 3D environment: " + dirScene + ". " +
       "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
       "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
-      "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, in the SAME orientation as the reference — not rotated, not flipped, not mirrored, with its rigid shape unchanged; zero invented parts, stands or supports. " +
+      "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, with the SAME up/down orientation as the reference, its rigid shape unchanged; zero invented parts, stands or supports. " +
+      "VIEWPOINT (Keyframe A): photographed from a THREE-QUARTER angle on the product's RIGHT side, showing the complete front and the right-hand profile (camera placed to the right of the product); only the camera viewpoint changes — the object is never mirrored, flipped or deformed, and its left/right arrangement of parts stays exactly as in the reference. " +
       "No text, logos, watermarks, hands or people.",
       2800,
       { appendShield: false } // o escudo padrão manda "apoiar na bancada" e conflita com a apresentação flutuante
@@ -1821,7 +1822,8 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "shot in the SAME real 3D environment: " + dirScene + ", softly blurred with shallow depth of field and creamy bokeh. " +
       "The functional part is razor-sharp and centered in the middle 20%-80% vertical safe zone; the product stays perfectly still and stable, lit by sophisticated studio lighting with soft reflections. " +
       "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
-      "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials and the exact component count of the reference image, in the SAME orientation — not rotated, not flipped, not mirrored; zero invented parts, stands or supports; any surface text, numbers or markings stay exactly as in the reference and none is invented. " +
+      "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials and the exact component count of the reference image, with the SAME up/down orientation; zero invented parts, stands or supports; any surface text, numbers or markings stay exactly as in the reference and none is invented. " +
+      "VIEWPOINT (Keyframe B): show the OPPOSITE side of the product — the camera is placed to the LEFT of the product at a THREE-QUARTER LEFT profile, revealing its left-hand side, close on the functional details and finish. This is the same single real object seen from the other side, NOT a mirrored or flipped copy: every marking, selector wheel and part keeps its original handedness and no label is reversed; keep the geometry and every original part, never invent parts on the unseen side. " +
       "No logos, watermarks, hands or people.",
       2800,
       { appendShield: false }
@@ -3721,6 +3723,7 @@ async function auditSceneFrame(body, falKey) {
   const prompt =
     (ref ? "Image 0 is the reference product. Image 1 is the frame to audit. " : "Audit this frame. ") +
     (isMacroAudit ? "NOTE: Image 1 is an intentional tight macro close-up shot, so cropping edges of the product is expected and NOT shape_altered. " : "") +
+    ((auditRole === "kf_scene_float" || auditRole === "kf_scene_detail") ? "NOTE: Image 1 is intentionally photographed from a three-quarter SIDE viewpoint (right side or left side) that differs from Image 0, so a different viewing angle or visible side is expected and is NOT shape_altered; STILL set shape_altered true if any component of Image 0 is missing, smoothed over or simplified, if parts are invented or duplicated, or if the object looks horizontally mirrored (reversed handedness or reversed markings). " : "") +
     (isDemoAudit ? "NOTE: Image 1 is an intentional real-use demo shot, so a clean natural human hand with 5 realistic fingers holding the product is expected and NOT has_bottle_or_prop. " : "") +
     "Answer ONLY with JSON: {\"has_cream_or_drop\": true/false (cream, lotion, white drop or liquid anywhere on a hand or surface), \"has_bottle_or_prop\": true/false (any bottle, tube, jar or extra object that is not the product), \"has_invented_stand\": true/false (any clear acrylic stand, plastic pedestal, display holder, easel, or riser supporting the product that is NOT part of Image 0), \"has_food_or_meat\": true/false, \"product_count\": integer (units of the main product, including copies lying down or reflected as separate objects), \"shape_altered\": true/false" +
     (ref ? " (true if the visible product geometry differs from Image 0: deformed structure, invented parts, OR ANY component of Image 0 that is missing, removed, smoothed over, merged or simplified — e.g. a selector wheel, dial, button, protrusion, gear or transparent part present in Image 0 but absent or flattened in Image 1 — or upside-down)" : " (true if the product looks deformed or upside down)") + "}";

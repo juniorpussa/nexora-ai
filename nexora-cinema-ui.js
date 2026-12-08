@@ -13,7 +13,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v144_fast_veo_dual_fidelity_strong_zooms"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v145_abab_opposite_sides_loud_energetic_tracks"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -1804,8 +1804,10 @@ window.NX_CACHE_VERSION = "v144_fast_veo_dual_fidelity_strong_zooms"; // cache d
     // V130: prioridade máxima para faixas alegres/upbeat/pop sem dramático/velório
     const happyPool = catalogTracks().filter((t) => /^(upbeat|happy|bright|energetic|pop)$/.test(t.mood || "") && trackOk(t)).map((t) => t.file);
     const veoPool = catalogTracks().filter((t) => t.category === "veo" && trackOk(t)).map((t) => t.file);
+    // v145: o catálogo foi MEDIDO (ffmpeg: RMS ≥ 0,20 e andamento ≥ 105 BPM) e as faixas agitadas ficaram marcadas com energetic:true — o automático usa SÓ elas (sem piano/ambient/suave)
+    const measuredPool = calmNiche ? [] : catalogTracks().filter((t) => t.energetic === true && !t.excluded && t.auto !== false).map((t) => t.file);
     const strongPool = catalogTracks().filter((t) => trackOk(t) && /^(upbeat|happy|bright|energetic|pop)$/.test(t.mood || "") && ENERGETIC_TAG_RX.test(`${(t.tags || []).join(" ")} ${t.title || ""}`)).map((t) => t.file);
-    const pool = strongPool.length >= 4 ? strongPool : happyPool.length >= 4 ? happyPool : (inCat.length >= 4 ? inCat : (veoPool.length >= 4 ? veoPool : (allMood.length ? allMood : all)));
+    const pool = measuredPool.length >= 8 ? measuredPool : strongPool.length >= 4 ? strongPool : happyPool.length >= 4 ? happyPool : (inCat.length >= 4 ? inCat : (veoPool.length >= 4 ? veoPool : (allMood.length ? allMood : all)));
     const notLast = pool.filter((p) => p !== last);
     out.push(...shuffle(notLast.filter((p) => !used.includes(p))), ...shuffle(notLast.filter((p) => used.includes(p))));
     const slug = String(id || "").replace(/_/g, "-");
@@ -2407,7 +2409,7 @@ window.NX_CACHE_VERSION = "v144_fast_veo_dual_fidelity_strong_zooms"; // cache d
                     const metrics = await analyzeMusicBuffer(blob);
                     const candObj = { relPath, blob, metrics, score: metrics ? metrics.score : 50 };
                     // v143: rejeita faixa lenta/sem energia (BPM medido < 104 ou energia fraca) no modo automático; guarda só como último recurso
-                    const tooSlow = !hasManual && !isCalmBaby && metrics && (metrics.bpm < 104 || metrics.energy < 0.05);
+                    const tooSlow = !hasManual && !isCalmBaby && metrics && (metrics.bpm < 104 || metrics.energy < 0.1);
                     if (tooSlow) { if (!slowFallback || candObj.score > slowFallback.score) slowFallback = candObj; remaining--; if (remaining <= 0) break; continue; }
                     if (!chosen || candObj.score > chosen.score) chosen = candObj;
                     remaining--;
