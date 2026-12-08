@@ -13,7 +13,7 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v146_no_hallucination_free_zoom_tts_fix_stem_mix"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v147_isolated_product_punch_zoom_bright_tracks"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -2421,6 +2421,8 @@ window.NX_CACHE_VERSION = "v146_no_hallucination_free_zoom_tts_fix_stem_mix"; //
               if (chosen) {
                 const mp3OkUrl = URL.createObjectURL(chosen.blob);
                 pushUsedItem(STORAGE_USED_TRACKS, chosen.relPath);
+                console.info("[v147] Trilha escolhida:", chosen.relPath, chosen.metrics ? Math.round(chosen.metrics.bpm) + " BPM" : "BPM n/d");
+                try { const stEl = document.getElementById("nxMusicStatus"); if (stEl) stEl.textContent = "🎵 Trilha escolhida: " + chosen.relPath.replace(/^tracks\//, "") + (chosen.metrics ? " • " + Math.round(chosen.metrics.bpm) + " BPM" : ""); } catch (_) {}
                 window.__nxTrackAnalysis = {
                   file: chosen.relPath,
                   bpm: chosen.metrics ? chosen.metrics.bpm : targetBpm,

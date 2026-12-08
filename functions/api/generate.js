@@ -1642,7 +1642,7 @@ function buildKling25TurboPayload({ prompt, negativePrompt, imageUrl }) {
     prompt: String(prompt || "").slice(0, 2500),
     image_url: imageUrl,
     duration: "5",
-    negative_prompt: String(negativePrompt || KLING25_NEGATIVE_PROMPT).slice(0, 900),
+    negative_prompt: String(negativePrompt || KLING25_NEGATIVE_PROMPT).slice(0, 1600),
   };
 }
 
@@ -1703,7 +1703,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v146_no_hallucination_free_zoom_tts_fix_stem_mix";
+const PIPELINE_VERSION = "v147_isolated_product_punch_zoom_bright_tracks";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1828,7 +1828,8 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
       "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, in EXACTLY the SAME orientation, silhouette and proportions as the reference — not rotated, not turned, not flipped, not mirrored, with its rigid shape unchanged; zero invented parts, stands or supports. " +
-      "CAMERA (Keyframe A): the SAME view of the product as the reference image; only the surrounding scene, the lighting and the focal distance change, never the product itself. " +
+      "CAMERA (Keyframe A): keep the product EXACTLY in the pose and view of the reference Hero PNG (three-quarter front-right); only the surrounding scene, the lighting and the focal distance change, never the product itself, and the hidden back side is never invented. " +
+      "ISOLATION: standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero hands, zero demonstration objects, completely untouched static rigid product. " +
       "exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object. " +
       "No text, logos, watermarks, hands or people.",
       2800,
@@ -1844,7 +1845,8 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "The functional part is razor-sharp and centered in the middle 20%-80% vertical safe zone; the product stays perfectly still and stable, lit by sophisticated studio lighting with soft reflections. " +
       "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials and the exact component count of the reference image, in EXACTLY the SAME orientation, silhouette and proportions as the reference; zero invented parts, stands or supports; any surface text, numbers or markings stay exactly as in the reference and none is invented. " +
-      "CAMERA (Keyframe B): the SAME view and orientation as the reference image, only moved closer with a longer focal length onto the functional head and finish; the product itself is never rotated, turned, mirrored or opposite-side redrawn, nothing is added or fused — exactly the original number of handles and legs, the selector wheel with all of its original symmetric points, the pin and the transparent cap intact. " +
+      "CAMERA (Keyframe B): a closer lateral view of the SAME product pose — the camera is moved slightly to the side by at most 20-25 degrees, staying entirely within the face already visible in the reference, with a longer focal length that highlights the side relief of the wheel, the blade and the ergonomic curve; the product itself is never rotated, turned, mirrored or opposite-side redrawn and its hidden back side is never invented, nothing is added or fused — exactly the original number of handles and legs, the selector wheel with all of its original symmetric points, the pin and the transparent cap intact. " +
+      "ISOLATION: standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero hands, zero demonstration objects, completely untouched static rigid product. " +
       "exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object. " +
       "No logos, watermarks, hands or people.",
       2800,
@@ -1889,9 +1891,9 @@ const CINEMA_LIGHT_SWEEPS = [
 // ============================================================================
 const DUAL_CLIP_SECONDS = 5; // Kling 2.5 Turbo Pro = 5s; no fallback Veo o clipe sai com 4s (o compositor usa frações do clipe real)
 const DUAL_VEO_FALLBACK_SECONDS = 4;
-const KLING25_NEGATIVE_PROMPT = "extra handles, extra handle, fused handle, mutated parts, duplicate legs, third leg, warped wheel, deformed selector wheel, spinning like a top, product spinning on its axis, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, gibberish markings, falling over, tipping, bending, melting plastic, deformed blade, deformed geometry, flipped, mirrored, spinning, rotating object, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, folding mechanism, plain white background, empty gray background, text, watermark";
+const KLING25_NEGATIVE_PROMPT = "stick, rod, wand, white rod, pole, nail, finger, hands, hand, tool touching the product, demonstration object, object passing through the product, extra handles, extra handle, fused handle, mutated parts, duplicate legs, third leg, warped wheel, deformed selector wheel, spinning like a top, product spinning on its axis, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, gibberish markings, falling over, tipping, bending, melting plastic, deformed blade, deformed geometry, flipped, mirrored, spinning, rotating object, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, folding mechanism, plain white background, empty gray background, text, watermark";
 const DUAL_VEO_NEGATIVE_PROMPT =
-  "extra handles, extra handle, fused handle, mutated parts, duplicate legs, third leg, warped wheel, deformed selector wheel, spinning like a top, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, text, letters, numbers, glyphs, gibberish, logo, watermark, subtitles, captions, hands, fingers, people, morphing, deformation, warping, melting, extra parts, duplicated parts, missing parts, spinning, rotating product, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, mirrored flip, cross-dissolve, fade, double exposure, ghosting, motion blur, black background, transparent background, plain white background, empty gray background, camera shake, zoom blur";
+  "stick, rod, wand, white rod, pole, nail, finger, hands, hand, tool touching the product, demonstration object, object passing through the product, extra handles, extra handle, fused handle, mutated parts, duplicate legs, third leg, warped wheel, deformed selector wheel, spinning like a top, excessive zoom, extreme zoom cropping the product, product cut off by the frame, cropped tip, invented text, invented numbers, text, letters, numbers, glyphs, gibberish, logo, watermark, subtitles, captions, hands, fingers, people, morphing, deformation, warping, melting, extra parts, duplicated parts, missing parts, spinning, rotating product, 360 degree rotation, turntable, self-rotation, opening and closing handle, moving parts, articulating lever, mirrored flip, cross-dissolve, fade, double exposure, ghosting, motion blur, black background, transparent background, plain white background, empty gray background, camera shake, zoom blur";
 
 // v138: prompts CURTOS (<= DUAL_PROMPT_MAX chars, nunca cortados no meio da frase), fiéis ao keyframe e com o CENÁRIO 3D REAL do nicho/universo escolhido.
 // O produto fica 100% rígido/estático (zero giro 360°, zero articulação fantasma); só a câmera se move.
@@ -1916,7 +1918,7 @@ function dropRotationSentences(text) {
   return String(text || "").split(/(?<=[.!?])\s+/).filter((x) => x && !new RegExp(ROTATION_WORD_RX.source, "i").test(x)).join(" ").trim();
 }
 function buildCleanDualVeoClips(d = {}, fixPillars = []) {
-  const fixList = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => dropRotationSentences(VEO_PILLAR_FIXES[k])).filter(Boolean);
+  const fixList = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => dropRotationSentences(VEO_PILLAR_FIXES[k]).split(/(?<=[.!?])\s+/).filter((x) => !/\b(hands?|fingers?|thumb)\b/i.test(x)).join(" ").trim()).filter(Boolean);
   const nicheKey = (d && d.nicheKey && CENARIOS_NICHO[d.nicheKey]) ? d.nicheKey : "universal";
   const nicheCfg = CENARIOS_NICHO[nicheKey] || CENARIOS_NICHO.universal;
   const v = (d && d.variation) || {};
@@ -1939,7 +1941,7 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const scene = cutAtClause(stripRotationWords(sceneRaw), 240);
   const precision = (d && d.precision) || perfil.precisao ? " Never simulate cutting or bending." : "";
   const setLine = "Cinematic commercial set: " + scene + ", sophisticated studio lighting with soft reflections and a softly blurred bokeh background; never a plain white or gray empty backdrop.";
-  const rigid = "The product is a rigid, locked, completely static object: identical shape, color and every original part including every front component (selector wheel, buttons, protrusions, transparent parts) kept visible and unchanged, nothing on it moves, no hands; only the camera moves, in a straight line. Exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object." + precision;
+  const rigid = "The product is a rigid, locked, completely static object: identical shape, color and every original part including every front component (selector wheel, buttons, protrusions, transparent parts) kept visible and unchanged, nothing on it moves; standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero hands, zero demonstration objects, completely untouched static rigid product; only the camera moves, in a straight line. Exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object." + precision;
   const clean = "No text, logos or watermarks.";
   // Extras (correções de auditoria / ambientes proibidos) entram SOMENTE inteiros e só se couberem; nunca são cortados no meio da frase.
   const fit = (lead) => {
@@ -1956,10 +1958,10 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   // Clipe B (Keyframe B, detalhes): Cena 2 (2,5–5s) close-up na cabeça funcional/detalhes com micro-movimento lateral | Cena 3 (5–7,5s) plano médio diagonal suave (arco <=15°).
   // v141: SOMENTE movimento linear de câmera (sem orbit/arc/360/rotate/turn/angles) — produto travado, nunca gira.
   const shot1Lead = "SHOT A — Locked static product, slow straight dolly push-in camera movement only: " + subject + " is 100% rigid and frozen in space, completely still with every handle, lever and part fixed in its original position, fully visible and centered with generous empty margin above and below, the camera glides straight forward in one continuous move and then eases gently back so the whole product and the complete set are revealed; the product is never cropped by the frame.";
-  const shot2Lead = "SHOT B — Locked static product, gentle horizontal camera slide left to right: close on the details of " + subject + " (" + detailsSafe + "), the camera glides in one continuous straight sideways move across the functional part and finish while the product stays completely still, sharp and exact, with no invented text or numbers on its surface.";
+  const shot2Lead = "SHOT B — Locked static product, gentle horizontal camera slide left to right: close on the details of " + subject + " (" + detailsSafe + "), the camera glides in one continuous straight sideways move, shifting only slightly toward one side while staying on the face of the product that is already visible, across the functional part, the wheel, the blade and the ergonomic curve, while the product stays completely still, sharp and exact, with no invented text or numbers on its surface.";
   // v143: Clipe A recebe a MESMA trava física do Clipe B + negativos explícitos contra giro e cabo/partes abrindo sozinhos
   const CLIP_A_EXTRA_NEG = ", rotating object, spinning 360, spinning like a top, open handle, handle opening by itself, moving parts, opening and closing handle, orbiting camera, camera rotation";
-  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot1Lead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 900), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
+  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot1Lead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
   const shot2 = { key: "shot2_detail_arc", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
   return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shot2] };
 }
