@@ -13,7 +13,24 @@
  *    com troca dinâmica de 3 ângulos/planos dentro dos 4 segundos!
  * ============================================================================
  */
-window.NX_CACHE_VERSION = "v152_niche_three_scenes_eight_cuts"; // cache de kit/clipes/cenas invalidado
+// v153: dropdown compacto "Estilo Criativo TikTok Shop" (Automático por Nicho ou 1 dos 28 estilos)
+window.NX_CREATIVE_STYLE_NAMES = [[1,"UGC / Demonstração Real com Mãos",1],[2,"Superprodução Cinematográfica de Estúdio",1],[3,"Torture Test / Durabilidade Visual",1],[4,"Status vs. Preço (Contraste de Valor)",1],[5,"Review Cético (Quebra de Objeção)",1],[6,"Hard Sell de Cores / Variações",1],[7,"Unboxing Heroico",1],[8,"Padrão Hollywood (Coreografia & Alta Energia)",1],[9,"POV Primeira Pessoa",2],[10,"Antes vs. Depois",2],[11,"Macro ASMR Visual",2],[12,"3 Motivos Para Ter",2],[13,"Achadinho Viral / Não Sabia Que Precisava",2],[14,"Estética Clean Girl / Minimalista Pinterest",2],[15,"Dark Mode Tech / Cyberpunk Neon",2],[16,"Split-Screen Comparativo",2],[17,"Stop-Motion Rítmico",2],[18,"Vitrine 360° Orbital Controlada",2],[19,"Alerta de Escassez / Últimas Unidades",2],[20,"Presente Perfeito / Surpresa Ideal",2],[21,"Estilo Editorial de Revista / Lookbook",2],[22,"Problema Silencioso",2],[23,"Top 1 Favorito da Semana",2],[24,"Glow-Up de Ambiente / Bancada",2],[25,"Zoom-In de Revelação",2],[26,"Energia Esportiva / Alta Performance",2],[27,"Erro Que Todo Mundo Comete",2],[28,"Mini-Comercial 10s Ultra-Direto",2]];
+(function nxPopulateCreativeStyle() {
+  function fill() {
+    const sel = document.getElementById("nxSelectEstiloCriativo");
+    if (!sel || sel.dataset.filled) return Boolean(sel);
+    sel.dataset.filled = "1";
+    const mk = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; };
+    sel.appendChild(mk("auto", "✨ Automático por Nicho (estilos de maior conversão)"));
+    const g1 = document.createElement("optgroup"); g1.label = "Bloco 1 — Estilos Base";
+    const g2 = document.createElement("optgroup"); g2.label = "Bloco 2 — Virais TikTok Shop";
+    window.NX_CREATIVE_STYLE_NAMES.forEach(([id, name, block]) => (block === 1 ? g1 : g2).appendChild(mk(String(id), id + ". " + name)));
+    sel.appendChild(g1); sel.appendChild(g2);
+    return true;
+  }
+  if (!fill()) document.addEventListener("DOMContentLoaded", fill);
+})();
+window.NX_CACHE_VERSION = "v153_28_creative_styles"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -2373,6 +2390,11 @@ window.NX_CACHE_VERSION = "v152_niche_three_scenes_eight_cuts"; // cache de kit/
           const parsed = JSON.parse(init.body);
           const act = String(parsed.action || parsed.task || parsed.mode || "").toLowerCase();
           const nicheProf = window.NEXORA_GET_NICHE_PROFILE();
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && !parsed.creativeStyle) {
+            // v153: estilo criativo (Automático por nicho = servidor escolhe entre os de maior conversão) viaja em roteiro, keyframes e clipes
+            parsed.creativeStyle = document.getElementById("nxSelectEstiloCriativo")?.value || "auto";
+            init = { ...init, body: JSON.stringify(parsed) };
+          }
 
           if (act === "submit_clip" || act === "generate_video" || act === "video" || act === "clip") {
             const prod = getProductInfoFromDOM();

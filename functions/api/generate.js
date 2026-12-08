@@ -1703,7 +1703,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v152_niche_three_scenes_eight_cuts";
+const PIPELINE_VERSION = "v153_28_creative_styles";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1762,6 +1762,218 @@ function microSceneFor(nicheKey, shotIdx = 0, role = "", seedBump = 0, baseScene
   return `${byRole[key]}${anchor ? `; same overall universe, palette and mood as: ${anchor}` : ""}`;
 }
 
+// ============================================================================
+// v153 — BIBLIOTECA DE 28 ESTILOS DE ALTA CONVERSÃO (gatilho psicológico p/ roteiro + diretriz visual curta p/ cenas e clipes)
+// Regra Universal: fidelidade 100% ao Hero PNG, zero movimento mecânico interno, mãos só apoiando sem cobrir, nada de texto/CTA queimado no vídeo bruto.
+// ============================================================================
+const CREATIVE_STYLES = [
+  {
+    "id": 1,
+    "name": "UGC / Demonstração Real com Mãos",
+    "block": 1,
+    "trigger": "prova social espontânea: 'testei e olha o que aconteceu', tom de pessoa real mostrando na prática",
+    "visual": "authentic handheld UGC look, natural indoor light, hands only support the product without covering it"
+  },
+  {
+    "id": 2,
+    "name": "Superprodução Cinematográfica de Estúdio",
+    "block": 1,
+    "trigger": "autoridade e desejo: abertura grandiosa, linguagem de comercial de cinema",
+    "visual": "dark cinematic studio, dramatic rim light, glossy reflections, shallow depth of field"
+  },
+  {
+    "id": 3,
+    "name": "Torture Test / Durabilidade Visual",
+    "block": 1,
+    "trigger": "confiança pela robustez: 'feito pra aguentar a rotina de verdade', sem promessas absolutas",
+    "visual": "rugged dark workshop set, hard side light, pristine rigid product on a heavy surface, nothing touching it"
+  },
+  {
+    "id": 4,
+    "name": "Status vs. Preço (Contraste de Valor)",
+    "block": 1,
+    "trigger": "valor percebido: 'parece de alto padrão e entrega muito mais', sem citar valores",
+    "visual": "luxury boutique pedestal, black marble, warm spotlight, premium jewelry-store feel"
+  },
+  {
+    "id": 5,
+    "name": "Review Cético (Quebra de Objeção)",
+    "block": 1,
+    "trigger": "quebra de objeção: 'eu duvidei, mas olha só', resolvendo a dúvida principal",
+    "visual": "honest review desk, soft practical lamp, dark neutral backdrop, product held steady in sharp focus"
+  },
+  {
+    "id": 6,
+    "name": "Hard Sell de Cores / Variações",
+    "block": 1,
+    "trigger": "desejo e escolha: 'qual a sua cor?' falando da unidade mostrada, sem listar kits",
+    "visual": "single unit with bold color-accent rim light matching its own color, dark clean backdrop"
+  },
+  {
+    "id": 7,
+    "name": "Unboxing Heroico",
+    "block": 1,
+    "trigger": "expectativa e revelação: 'chegou, e olha esse acabamento'",
+    "visual": "dark premium table, soft reveal light, the single product centered, no box clutter"
+  },
+  {
+    "id": 8,
+    "name": "Padrão Hollywood (Coreografia & Alta Energia)",
+    "block": 1,
+    "trigger": "energia e impacto: ritmo de trailer, frases curtas e fortes",
+    "visual": "blockbuster look, teal-orange grade, strong rim light, haze and light streaks, rigid centered product"
+  },
+  {
+    "id": 9,
+    "name": "POV Primeira Pessoa",
+    "block": 2,
+    "trigger": "imersão: 'imagina pegando isso agora', fala direto com 'você'",
+    "visual": "first-person point of view framing, hand support below frame, product centered and sharp, soft room bokeh"
+  },
+  {
+    "id": 10,
+    "name": "Antes vs. Depois",
+    "block": 2,
+    "trigger": "transformação: o problema resolvido na hora, contraste claro entre antes e depois",
+    "visual": "one setting tidy and glowing around the product, problem-solved mood, product hero in focus"
+  },
+  {
+    "id": 11,
+    "name": "Macro ASMR Visual",
+    "block": 2,
+    "trigger": "sensorial: texturas e acabamento satisfatórios de ver",
+    "visual": "extreme macro of textures and finish, shallow depth of field, soft glints, slow satisfying light sweep"
+  },
+  {
+    "id": 12,
+    "name": "3 Motivos Para Ter",
+    "block": 2,
+    "trigger": "lista rápida: três benefícios concretos em sequência ('motivo 1, 2, 3')",
+    "visual": "clean confident studio, three distinct framings of the same product, bold contrast, bright accent light"
+  },
+  {
+    "id": 13,
+    "name": "Achadinho Viral / Não Sabia Que Precisava",
+    "block": 2,
+    "trigger": "curiosidade e descoberta: 'achei isso e não sabia que precisava'",
+    "visual": "cozy real-life setting, warm practical light, product revealed as a surprising everyday find"
+  },
+  {
+    "id": 14,
+    "name": "Estética Clean Girl / Minimalista Pinterest",
+    "block": 2,
+    "trigger": "estética e rotina: calma, organização e desejo de ter na rotina",
+    "visual": "soft warm greige minimalist set, tonal contrast and gentle shadows, airy window light, never washed out"
+  },
+  {
+    "id": 15,
+    "name": "Dark Mode Tech / Cyberpunk Neon",
+    "block": 2,
+    "trigger": "futuro e poder: tecnologia que impressiona, linguagem direta e moderna",
+    "visual": "dark tech set, subtle cyan and magenta neon rim lights, glossy black surface reflections"
+  },
+  {
+    "id": 16,
+    "name": "Split-Screen Comparativo",
+    "block": 2,
+    "trigger": "comparação: 'isso vs aquilo' destacando por que este é a melhor escolha",
+    "visual": "clear contrast between a dull muted corner and a vivid lit corner, product hero in the vivid area"
+  },
+  {
+    "id": 17,
+    "name": "Stop-Motion Rítmico",
+    "block": 2,
+    "trigger": "ritmo: frases curtas marcadas na batida, uma ideia por frase",
+    "visual": "crisp punchy staged set, hard-lit product, playful contrasty colors, distinct tidy framings of the same unit"
+  },
+  {
+    "id": 18,
+    "name": "Vitrine 360° Orbital Controlada",
+    "block": 2,
+    "trigger": "desejo de vitrine: mostrar o produto por inteiro, de todos os lados, com calma e brilho",
+    "visual": "premium display pedestal, soft light sweeps and mirror-like reflections, camera glides across the whole product"
+  },
+  {
+    "id": 19,
+    "name": "Alerta de Escassez / Últimas Unidades",
+    "block": 2,
+    "trigger": "urgência de oportunidade: 'hoje', 'agora', 'não deixa pra depois', SEM falar de estoque, unidades ou preço",
+    "visual": "bold dramatic spotlight, deep amber accent glow, high-contrast urgent mood, product centered"
+  },
+  {
+    "id": 20,
+    "name": "Presente Perfeito / Surpresa Ideal",
+    "block": 2,
+    "trigger": "emoção: 'o presente que ninguém espera', pensar em quem vai receber",
+    "visual": "warm gift-giving mood, soft golden bokeh lights, dark elegant table, product centered"
+  },
+  {
+    "id": 21,
+    "name": "Estilo Editorial de Revista / Lookbook",
+    "block": 2,
+    "trigger": "elegância e identidade: linguagem de moda, curadoria e assinatura de estilo",
+    "visual": "fashion editorial look, crisp flash-style key light, bold dark or solid backdrop, magazine composition"
+  },
+  {
+    "id": 22,
+    "name": "Problema Silencioso",
+    "block": 2,
+    "trigger": "dor escondida: 'o problema que você nem percebe' e a solução simples",
+    "visual": "moody quiet room, cool shadow on one side, warm clean light on the product as the solution"
+  },
+  {
+    "id": 23,
+    "name": "Top 1 Favorito da Semana",
+    "block": 2,
+    "trigger": "ranking pessoal: 'meu número 1 da semana', entusiasmo de quem recomenda",
+    "visual": "winner's spotlight on a dark pedestal, subtle gold accents, confident premium podium mood"
+  },
+  {
+    "id": 24,
+    "name": "Glow-Up de Ambiente / Bancada",
+    "block": 2,
+    "trigger": "transformação do espaço: 'olha como muda o ambiente com isso'",
+    "visual": "tidy upgraded counter or desk with warm ambient glow, product as centerpiece, soft depth of field"
+  },
+  {
+    "id": 25,
+    "name": "Zoom-In de Revelação",
+    "block": 2,
+    "trigger": "revelação: começa com mistério e descobre o produto aos poucos",
+    "visual": "product emerging from soft darkness into a pool of light, dramatic reveal lighting, deep contrast"
+  },
+  {
+    "id": 26,
+    "name": "Energia Esportiva / Alta Performance",
+    "block": 2,
+    "trigger": "performance: ritmo, disposição e impacto, verbos de ação",
+    "visual": "high-energy gym or street set, hard directional light, clean surfaces, dynamic contrast"
+  },
+  {
+    "id": 27,
+    "name": "Erro Que Todo Mundo Comete",
+    "block": 2,
+    "trigger": "alerta de erro comum: 'para de fazer isso' e a forma certa",
+    "visual": "clean confident set, bold light contrast between a dull wrong side and a bright right side, product hero"
+  },
+  {
+    "id": 28,
+    "name": "Mini-Comercial 10s Ultra-Direto",
+    "block": 2,
+    "trigger": "direto ao ponto: problema, solução, prova e chamada em 10 segundos",
+    "visual": "clean punchy commercial set, bright key with dark depth, product hero, no clutter"
+  }
+];
+const CREATIVE_STYLE_AUTO = {"tech_gadgets":[15,4,11],"relogios":[15,4,11],"beleza_manicure":[14,11,22],"casa_cozinha":[13,24,10],"ferramentas":[3,5,9],"automotivo":[3,5,9],"moda_acessorios":[21,14,20],"saude_bem_estar":[14,22,26],"pet":[13,20,12],"perfumes":[21,20,2],"oculos":[21,6,4],"calcados":[6,26,25],"brinquedos":[20,13,7],"universal":[2,12,28]};
+function resolveCreativeStyle(raw, nicheKey, seedText) {
+  const n = parseInt(raw, 10);
+  if (n >= 1 && n <= CREATIVE_STYLES.length) return CREATIVE_STYLES[n - 1];
+  const list = CREATIVE_STYLE_AUTO[nicheKey] || CREATIVE_STYLE_AUTO.universal;
+  let h = 7;
+  for (const ch of String(seedText || nicheKey || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return CREATIVE_STYLES[list[h % list.length] - 1];
+}
+
 function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnchor = "", shotAngleRole = "", extra = {}) {
   const idx = Math.abs(Math.floor(Number(shotIdx) || 0));
   const opts = extra && typeof extra === "object" ? extra : {};
@@ -1803,6 +2015,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   }
 
   const anchorText = cleanInlineText(opts.directorIdentity || identityAnchor, 240) || "exact single commercial product";
+  const styleLine = opts.styleVisual ? "STYLE DIRECTION (look and mood only, never changes the product): " + cleanInlineText(opts.styleVisual, 130) + ". " : "";
   const dirSurface = cleanInlineText(opts.directorSurface || "", 150);
   const dirPosture = cleanInlineText(opts.directorPosture || "", 160);
   // Sem cena dirigida pelo veoDirector, o keyframe usa o micro-ambiente do nicho para ESTA tomada (antes herdava o texto cru do prompt do cliente = mesmo fundo sempre).
@@ -1827,7 +2040,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "WIDE ESTABLISHING SHOT (Keyframe A): the ENTIRE product, from its very tip to its very base, 100% inside the 9:16 frame and centered, occupying at most 55-60% of the frame HEIGHT and at most 60% of the frame width, with generous empty margin above and below (at least 18% of the frame height each) so no tip, top or edge is ever cropped, " +
       "placed in front of this real 3D environment: " + dirScene + ". " +
       "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
-      "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
+      styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, in EXACTLY the SAME orientation, silhouette and proportions as the reference — not rotated, not turned, not flipped, not mirrored, with its rigid shape unchanged; zero invented parts, stands or supports. " +
       "CAMERA (Keyframe A): keep the product EXACTLY in the pose and view of the reference Hero PNG (three-quarter front-right); only the surrounding scene, the lighting and the focal distance change, never the product itself, and the hidden back side is never invented. " +
       "ISOLATION: standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero hands, zero demonstration objects, completely untouched static rigid product. " +
@@ -1861,7 +2074,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "If a hand appears it is a clean natural human hand with exactly five realistic fingers holding the product steadily in a functional, practical grip that never covers key parts of the product; no other people, no face. " +
       "DARK LUXURY CINEMATIC LIGHTING: dramatic high-contrast cinema lighting with a warm key and a cool rim light, real reflections, shallow depth of field — NEVER a white, washed-out or flat bright backdrop. " +
       "The product is fully visible, centered in the middle 20%-80% vertical safe zone, occupying at most 70% of the frame height, never cropped by the edges. " +
-      "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve 100% of the pixels, parts, proportions, colors, materials and the transparency of any clear/acrylic part exactly as in the reference — same component count, nothing removed, merged, duplicated or invented, no deformation. " +
+      styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve 100% of the pixels, parts, proportions, colors, materials and the transparency of any clear/acrylic part exactly as in the reference — same component count, nothing removed, merged, duplicated or invented, no deformation. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color, rigid solid object, zero extra handles, zero mutated parts, zero invented rods, springs or accessories. " +
       "No text, no logos, no watermarks.",
       2800,
@@ -1874,7 +2087,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "Cinematic commercial photograph, vertical portrait: MEDIUM SHOT (Keyframe 2) of the exact product from the reference image (" + anchorText + ") seen from a different real perspective — a straight frontal view or slightly from the left side (at most 30 degrees away from the reference view) — hovering perfectly still and stable, " +
       "the ENTIRE product fully visible with real breathing room on every side (at most 70% of the frame height, no cropped or touching edges), centered in the middle 20%-80% vertical safe zone, " +
       "set in the SAME real 3D environment: " + dirScene + ", softly blurred with shallow depth of field and creamy bokeh, sophisticated studio lighting with soft reflections and a soft diffuse shadow. " +
-      "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve 100% of the parts — every wheel, dial, button, knob, handle, leg, blade, pin and transparent or translucent part exactly as in the reference image, same count, same proportions, same colors and materials — never remove, merge, duplicate, hide or simplify any component. " +
+      styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve 100% of the parts — every wheel, dial, button, knob, handle, leg, blade, pin and transparent or translucent part exactly as in the reference image, same count, same proportions, same colors and materials — never remove, merge, duplicate, hide or simplify any component. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; only the camera viewpoint is different, the product itself is rigid, never mutated, never mirrored, never extended; the hidden sides are shown only as plausible continuation of the visible geometry and no new part is invented. " +
       "ISOLATION: standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero springs, zero hands, zero demonstration objects, completely untouched static rigid product. " +
       "exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object. " +
@@ -1891,7 +2104,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "DARK LUXURY CINEMATIC SET: a dark, high-contrast luxury environment (black glossy stone or dark polished surface, deep shadows, dramatic cinema lighting with a warm key and a cool rim light, real reflections on the surface, shallow depth of field with creamy bokeh) — NEVER a white, washed-out, flat or empty bright backdrop. Preserve 100% of the pixels, the exact geometry and the transparency of every clear/acrylic part of the reference. " +
       "shot in the SAME real 3D environment: " + dirScene + ", softly blurred with shallow depth of field and creamy bokeh. " +
       "The functional part is razor-sharp and centered in the middle 20%-80% vertical safe zone; the product stays perfectly still and stable, lit by sophisticated studio lighting with soft reflections and a cinematic rim light that traces the edges and finish. " +
-      "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
+      styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials and the exact component count of the reference image, in EXACTLY the SAME orientation, silhouette and proportions as the reference; zero invented parts, stands or supports; any surface text, numbers or markings stay exactly as in the reference and none is invented. " +
       "CAMERA (Keyframe B): a closer lateral view of the SAME product pose — the camera is moved slightly to the side by at most 20-25 degrees, staying entirely within the face already visible in the reference, with a longer focal length that highlights the side relief of the wheel, the blade and the ergonomic curve; the product itself is never rotated, turned, mirrored or opposite-side redrawn and its hidden back side is never invented, nothing is added or fused — exactly the original number of handles and legs, the selector wheel with all of its original symmetric points, the pin and the transparent cap intact. " +
       "ISOLATION: standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero hands, zero demonstration objects, completely untouched static rigid product. " +
@@ -2009,8 +2222,10 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const shot2Lead = "SHOT B — Locked static product, gentle horizontal camera slide left to right: close on the details of " + subject + " (" + detailsSafe + "), the camera glides in one continuous straight sideways move, shifting only slightly toward one side while staying on the face of the product that is already visible, across the functional part, the wheel, the blade and the ergonomic curve, while the product stays completely still, sharp and exact, with no invented text or numbers on its surface.";
   // v143: Clipe A recebe a MESMA trava física do Clipe B + negativos explícitos contra giro e cabo/partes abrindo sozinhos
   const CLIP_A_EXTRA_NEG = ", rotating object, spinning 360, spinning like a top, open handle, handle opening by itself, moving parts, opening and closing handle, orbiting camera, camera rotation";
+  const styleVis = d && d.styleVisual ? stripRotationWords(cleanInlineText(d.styleVisual, 130)) : "";
+  const styleTail = styleVis ? " Look and mood: " + styleVis + "." : "";
   const RIGID_LOCK = "100% rigid static product, zero shape deformation, zero moving parts, zero external objects; only the camera moves with fluid cinematic motion. ";
-  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shot1Lead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
+  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shot1Lead + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
   const shot2 = { key: "shot2_detail_arc", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
   // v148: 3 clipes (KF1 aberto, KF2 médio alternativo, KF3 macro) — produto rígido/imóvel, só câmera suave
   const shotMidLead = "SHOT MID — Locked static product, medium shot, gentle horizontal camera slide left to right: " + subject + " is 100% rigid and frozen in space, completely still, every part fixed, the entire product fully visible, the camera glides in one smooth straight sideways move with a very slight push-in, natural studio bokeh behind, no part opens, moves or changes.";
@@ -2020,8 +2235,8 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const USE_RIGID = "100% rigid product, zero shape deformation, zero moving parts, no other external objects; only the camera moves with fluid cinematic motion. ";
   const stripHands = (n) => String(n || "").replace(/\b(?:fingers?|hands?|people)\b,?\s*/gi, "").replace(/,\s*,/g, ",");
   const USE_NEG_EXTRA = ", extra fingers, six fingers, deformed hand, extra hands, floating hand, product slipping from the hand, face, person";
-  const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(USE_RIGID + shotUseLead), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
-  const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMacroLead), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
+  const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(USE_RIGID + shotUseLead + styleTail), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
+  const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMacroLead + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
   return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: DUAL_VEO_NEGATIVE_PROMPT, klingNegativePrompt: KLING25_NEGATIVE_PROMPT, shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
 }
 
@@ -2521,6 +2736,7 @@ async function generateNarrationScript(body, falKey) {
   const platform = String(body.platform || "tiktok").toLowerCase();
   const isTikTokShop = !platform || platform.includes("tiktok");
   const nicho = detectarCategoriaProduto(`${nome} ${visual}`, "");
+  const estiloCriativo = resolveCreativeStyle(body.creativeStyle, nicho, `${nome}|${nicho}`);
   const copy = sortearAnguloCopy(Array.isArray(body.usedCopyAngles) ? body.usedCopyAngles.slice(-4) : []);
   const vari = variacaoPorSemente(String(body.variationSeed || body.variationNonce || crypto.randomUUID()), 0, "universal");
   const anteriores = (Array.isArray(body.previousScripts) ? body.previousScripts : [])
@@ -2554,6 +2770,7 @@ async function generateNarrationScript(body, falKey) {
     "REGRA N.º 1 DO ROTEIRO — GANCHO FORTÍSSIMO NOS 2 PRIMEIROS SEGUNDOS: a primeiríssima frase da narração (até 8 palavras) TEM de ser um gancho de impacto imediato — quebra de padrão ou dor direta resolvida na hora (ex.: 'Chega de perder tempo com isso!', 'Isso resolve em segundos o que você mais odeia!'). PROIBIDO abertura morna ou descritiva (ex.: 'Apare suas unhas com precisão'), elogio, nome do produto primeiro, 'nojo' ou ofensas. Em seguida, apresente o produto resolvendo essa dor e feche com a CTA padrão 'clique na sacolinha aqui embaixo'. PROIBIDO gancho genérico ou de outro nicho, como 'pesa na pele', 'cansou de produto que não funciona', 'você merece o melhor' ou 'olha esse produto'. Para ferramentas, alicates, cortadores e acessórios, fale de corte, precisão, firmeza, pegada, acabamento e durabilidade — nunca de pele, hidratação ou cuidado facial. A narração termina com a CTA do TikTok Shop indicada acima.",
     ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
     "ESTILO: comercial de cinema de superprodução — vocabulário épico, sensorial e de alta conversão (impacto, precisão, presença, acabamento, brilho), frases curtas e ritmadas, sem exageros proibidos.",
+    `ESTILO CRIATIVO «${estiloCriativo.name}»: gatilho psicológico = ${estiloCriativo.trigger}. Use esse gatilho para construir o gancho (primeira frase) e a estrutura da narração, sempre sem preços, sem marcas, sem falsa escassez e sem prometer resultados absolutos.`,
     `Estrutura: gancho forte e vibrante na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova visual e desejo → CTA final que ${ctaPlat}.`,
     `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres (alvo ideal ${targetChars} caracteres), sem ficar curto nem passar do limite.`,
     "Regras: NUNCA cite marcas registradas nem nomes de marcas/lojas externas; PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo' ou 'link na bio' (a ÚNICA menção permitida é a CTA final 'clique na sacolinha aqui embaixo'); NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE nos últimos 2 segundos com a CTA 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
@@ -4827,6 +5044,7 @@ export async function onRequestPost(context) {
               ? body.elongatedOrHandled
               : Boolean(kfPerfil.alongadoOuComCabo || hasElongatedHandleOrGrip(`${body.productName || ""} ${body.visualDescription || ""} ${body.directorIdentity || ""}`)),
             nicheKey,
+            styleVisual: resolveCreativeStyle(body.creativeStyle, nicheKey, `${body.productName || body.nomeProduto || ""}|${nicheKey}`).visual,
           }
         );
       }
@@ -5023,6 +5241,7 @@ export async function onRequestPost(context) {
             {
               ...veoFields,
               nicheKey,
+              styleVisual: resolveCreativeStyle(body?.creativeStyle, nicheKey, `${body?.nomeProduto || body?.productName || ""}|${nicheKey}`).visual,
               variation,
               mold6000,
               shotAngleRole,
@@ -5074,6 +5293,7 @@ export async function onRequestPost(context) {
           const dualClips = buildCleanDualVeoClips({
             ...veoFields,
             nicheKey,
+            styleVisual: resolveCreativeStyle(body?.creativeStyle, nicheKey, `${body?.nomeProduto || body?.productName || ""}|${nicheKey}`).visual,
             variation,
             precision: ehProdutoDePrecisao(`${nicheText} ${body?.detalheMacro || body?.macroDetail || ""}`),
             nicheText,
