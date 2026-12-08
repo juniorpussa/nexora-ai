@@ -6978,55 +6978,38 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         } catch (e) { isolated = false; }
 
-        // 2) Bancada de estúdio (parede suave + mármore claro com veios sutis) — nunca fundo branco estourado
+        // 2) Estúdio 3D limpo com iluminação suave (gradiente neutro + brilho central suave) — sem fundo branco estourado
         const c = document.createElement("canvas");
         c.width = TW; c.height = TH;
         const cx = c.getContext("2d");
-        const wall = cx.createLinearGradient(0, 0, 0, TH * 0.34);
-        wall.addColorStop(0, "#9aa0a8"); wall.addColorStop(1, "#c3c7cc");
-        cx.fillStyle = wall; cx.fillRect(0, 0, TW, TH);
-        const top = cx.createLinearGradient(0, TH * 0.30, 0, TH);
-        top.addColorStop(0, "#d9d6d1"); top.addColorStop(0.5, "#cbc7c1"); top.addColorStop(1, "#b9b4ad");
-        cx.fillStyle = top; cx.fillRect(0, TH * 0.30, TW, TH * 0.70);
-        cx.save(); cx.lineCap = "round";
-        let seed = 1337; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-        for (let v = 0; v < 9; v++) {
-          let x = rnd() * TW, y = TH * 0.30 + rnd() * TH * 0.7;
-          cx.beginPath(); cx.moveTo(x, y);
-          for (let s2 = 0; s2 < 6; s2++) { x += (rnd() - 0.4) * 110; y += (rnd() - 0.5) * 70; cx.lineTo(x, y); }
-          cx.strokeStyle = `rgba(110,105,100,${0.06 + rnd() * 0.08})`; cx.lineWidth = 0.8 + rnd() * 1.6; cx.stroke();
-        }
-        cx.restore();
-        const glow = cx.createRadialGradient(TW / 2, TH * 0.46, 40, TW / 2, TH * 0.46, TW * 0.9);
-        glow.addColorStop(0, "rgba(255,255,255,0.20)"); glow.addColorStop(1, "rgba(255,255,255,0)");
+        const base = cx.createLinearGradient(0, 0, 0, TH);
+        base.addColorStop(0, "#c9ced6"); base.addColorStop(0.55, "#dfe3e8"); base.addColorStop(1, "#b9bec7");
+        cx.fillStyle = base; cx.fillRect(0, 0, TW, TH);
+        const glow = cx.createRadialGradient(TW / 2, TH * 0.46, 40, TW / 2, TH * 0.46, TW * 0.95);
+        glow.addColorStop(0, "rgba(255,255,255,0.38)"); glow.addColorStop(1, "rgba(255,255,255,0)");
         cx.fillStyle = glow; cx.fillRect(0, 0, TW, TH);
 
         const aspectDiff = Math.abs((W / H) - (TW / TH));
         if (!isolated && aspectDiff < 0.08 && W >= 540 && H >= 960) {
-          // Já é cena vertical 9:16 composta (sem alpha): mantém full-bleed (não dá para deitar sem destruir a cena)
+          // Já é cena vertical 9:16 composta (sem alpha): mantém full-bleed (não há caixa do produto para reenquadrar)
           cx.drawImage(img, 0, 0, TW, TH);
         } else {
-          // 3) Deita o produto: objeto alto/vertical gira ~65° (fica quase horizontal, apoiado); já largo/horizontal permanece como está
-          const tall = bh > bw * 1.12;
-          const ang = tall ? (65 * Math.PI) / 180 : 0;
-          const cs = Math.abs(Math.cos(ang)), sn = Math.abs(Math.sin(ang));
-          const rw = bw * cs + bh * sn, rh = bw * sn + bh * cs;
-          const scale = Math.min((TW * 0.86) / rw, (TH * 0.50) / rh);
-          const cxp = TW / 2, cyp = TH * 0.52;
-          // sombra de contato aterrada sob o objeto deitado
+          // 3) v137: SEM rotação — Hero PNG centralizado, ocupando no máximo 68% da largura e 68% da altura (margem de segurança real, nunca encosta nas bordas)
+          const scale = Math.min((TW * 0.68) / bw, (TH * 0.68) / bh);
+          const dw = bw * scale, dh = bh * scale;
+          const dx = (TW - dw) / 2, dy = (TH - dh) / 2;
+          // sombra suave difusa sob o produto (flutuando limpo em estúdio)
           cx.save();
-          cx.translate(cxp, cyp + rh * scale * 0.40);
-          cx.scale(1, 0.18);
-          const sg = cx.createRadialGradient(0, 0, 6, 0, 0, rw * scale * 0.52);
-          sg.addColorStop(0, "rgba(25,22,20,0.42)"); sg.addColorStop(1, "rgba(25,22,20,0)");
-          cx.fillStyle = sg; cx.beginPath(); cx.arc(0, 0, rw * scale * 0.52, 0, Math.PI * 2); cx.fill();
+          cx.translate(TW / 2, dy + dh + Math.min(36, TH * 0.03));
+          cx.scale(1, 0.14);
+          const sg = cx.createRadialGradient(0, 0, 4, 0, 0, dw * 0.46);
+          sg.addColorStop(0, "rgba(30,34,42,0.26)"); sg.addColorStop(1, "rgba(30,34,42,0)");
+          cx.fillStyle = sg; cx.beginPath(); cx.arc(0, 0, dw * 0.46, 0, Math.PI * 2); cx.fill();
           cx.restore();
           cx.save();
-          cx.translate(cxp, cyp);
-          cx.rotate(ang); // rotação horária: preserva quiralidade (sem espelhar)
           cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
           if (whiteBg) cx.globalCompositeOperation = "multiply";
-          cx.drawImage(img, bx, by, bw, bh, -(bw * scale) / 2, -(bh * scale) / 2, bw * scale, bh * scale);
+          cx.drawImage(img, bx, by, bw, bh, dx, dy, dw, dh);
           cx.restore();
         }
         return c.toDataURL("image/jpeg", 0.92);
@@ -17234,7 +17217,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=136"></script>
+  <script src="./nexora-cinema-ui.js?v=137"></script>
 
 <script>
 (function(){
