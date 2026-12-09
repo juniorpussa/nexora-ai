@@ -30,7 +30,7 @@ window.NX_CREATIVE_STYLE_NAMES = [[1,"UGC / Demonstração Real com Mãos",1],[2
   }
   if (!fill()) document.addEventListener("DOMContentLoaded", fill);
 })();
-window.NX_CACHE_VERSION = "v167_full_cinema_fitness"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v168_100_real_tracks_and_ugc"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -1766,6 +1766,7 @@ window.NX_CACHE_VERSION = "v167_full_cinema_fitness"; // cache de kit/clipes/cen
   // v150: blocklist dura (inclui veo-34) + pool restrito a batida percussiva rápida real (punch ≥ 1,8/s, BPM 115–165, brilho ≥ 1150 Hz)
   const TRACK_BLOCKLIST = /(^|\/)(veo-34)\.mp3$/i;
   function provenFastPool() {
+    if (v168Tracks().length) return v168Tracks().map((t) => t.file); // v168: catálogo novo já vetado (energia/BPM medidos no script)
     const base = catalogTracks().filter((t) => t.energetic === true && !t.excluded && t.auto !== false && !TRACK_BLOCKLIST.test(String(t.file || "")) && !PROVEN_BAD_RX.test(String((t.mood || "") + " " + (t.tags || []).join(" ") + " " + (t.title || ""))));
     const strict = base.filter((t) => Number(t.bpm) >= 122 && Number(t.bpm) <= 135 && Number(t.centroid) >= 1150 && Number(t.punch) >= 1.8).map((t) => t.file); // v164: só 122–135 BPM, pop/eletrônico vibrante
     if (strict.length >= 4) return strict;
@@ -1775,7 +1776,36 @@ window.NX_CACHE_VERSION = "v167_full_cinema_fitness"; // cache de kit/clipes/cen
   }
   // v167: trilhas comerciais novas (tools/gen-tracks.cjs): Fitness/Academia/Esporte → gym/sport (126–130 BPM); relógios/tech/beleza → Luxury Groove (124 BPM)
   function productTextNorm() { return ((document.getElementById("inlineProductName")?.value || "") + " " + (document.getElementById("productDetailHint")?.value || "")).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+  // v168: biblioteca de 100 trilhas (track-001..100): pool por nicho (campo niches), nunca fora do catálogo vetado
+  function v168Tracks() { return catalogTracks().filter((t) => t.v168 === true && t.auto !== false && !t.excluded); }
+  function v168NicheKey() {
+    const txt = productTextNorm(), cat = String(state.ultimaCategoria || "");
+    if (/(suplement|whey|creatina|vitamina|colageno|proteina)/.test(txt)) return "suplementos";
+    if (/(tenis|sapato|sapatilha|sandalia|chinelo|bota|calcado)/.test(txt)) return "calcados";
+    if (/(legging|macaquinho|top fitness|conjunto|vestido|camiseta|blusa|roupa|biquini|moletom|jaqueta)/.test(txt)) return "moda_feminina";
+    if (/(fitness|academia|treino|esport|corrida|yoga|gym|workout)/.test(txt)) return "fitness";
+    if (/(relogio|watch)/.test(txt)) return "relogios";
+    if (/(perfume|colonia)/.test(txt)) return "perfumes";
+    if (/(oculos)/.test(txt)) return "oculos";
+    if (/(maquiagem|skincare|beleza|unha|cabelo|batom|esmalte|alicate)/.test(txt)) return "beleza";
+    if (/(liquidific|cozinha|panela|cafeteira|garrafa|airfryer|air fryer|mixer)/.test(txt)) return "cozinha";
+    if (/(pet|cachorro|gato)/.test(txt)) return "pet";
+    if (/(brinquedo|infantil)/.test(txt)) return "brinquedos";
+    if (/(ferramenta|furadeira|parafusadeira)/.test(txt)) return "ferramentas";
+    if (/(carro|automotiv|moto|pneu)/.test(txt)) return "automotivo";
+    if (/(fone|gadget|smart|tech|eletronic|carregador)/.test(txt)) return "tech";
+    return NICHE_TO_TRACK_CATEGORY[cat] ? (cat === "universal" ? "universal" : cat) : "universal";
+  }
+  function v168NichePool() {
+    const all = v168Tracks(); if (!all.length) return [];
+    const key = v168NicheKey();
+    let pool = all.filter((t) => (t.niches || []).includes(key));
+    if (pool.length < 8) pool = all.filter((t) => (t.niches || []).includes("universal") || pool.includes(t));
+    if (pool.length < 8) pool = all;
+    return pool.map((t) => t.file);
+  }
   function v167NichePool() {
+    if (v168Tracks().length) return v168NichePool();
     const txt = productTextNorm(), cat = String(state.ultimaCategoria || "");
     const ok = (t) => t.v167 === true && !t.excluded && t.auto !== false;
     let want = "";
@@ -1839,17 +1869,19 @@ window.NX_CACHE_VERSION = "v167_full_cinema_fitness"; // cache de kit/clipes/cen
     sel.innerHTML = "";
     const auto = document.createElement("option");
     auto.value = "instant";
-    auto.textContent = `💿 Trilha Local Grátis (escolhida pelo nicho • sorteia entre ${list.length} • R$ 0,00)`;
+    auto.textContent = v168Tracks().length ? `🎲 Automático Inteligente por Nicho (${v168Tracks().length} Trilhas em Alta • R$ 0,00)` : `💿 Trilha Local Grátis (escolhida pelo nicho • sorteia entre ${list.length} • R$ 0,00)`;
     sel.appendChild(auto);
-    Object.keys(TRACK_CATEGORY_LABELS).forEach((cat) => {
-      const items = list.filter((t) => (t.mood === "calm" ? "calma" : t.category) === cat);
+    const v168List = v168Tracks();
+    const catKeys = v168List.length ? [...new Set(v168List.map((t) => t.category))] : Object.keys(TRACK_CATEGORY_LABELS);
+    catKeys.forEach((cat) => {
+      const items = v168List.length ? v168List.filter((t) => t.category === cat) : list.filter((t) => (t.mood === "calm" ? "calma" : t.category) === cat);
       if (!items.length) return;
       const og = document.createElement("optgroup");
-      og.label = `${TRACK_CATEGORY_LABELS[cat]} (${items.length})`;
+      og.label = `${TRACK_CATEGORY_LABELS[cat] || ("🎵 " + cat)} (${items.length})`;
       items.forEach((t) => {
         const o = document.createElement("option");
         o.value = t.file;
-        o.textContent = `${t.file.replace(/^tracks\//, "").replace(/\.mp3$/, "")} — ${String(t.title || "").slice(0, 38)}`;
+        o.textContent = t.v168 ? `${String(t.id || "").replace("track-", "#")} · ${String(t.title || "").slice(0, 36)}${t.bpm ? " · " + t.bpm + " BPM" : ""}` : `${t.file.replace(/^tracks\//, "").replace(/\.mp3$/, "")} — ${String(t.title || "").slice(0, 38)}`;
         og.appendChild(o);
       });
       sel.appendChild(og);
@@ -1905,7 +1937,7 @@ window.NX_CACHE_VERSION = "v167_full_cinema_fitness"; // cache de kit/clipes/cen
     const slug = String(id || "").replace(/_/g, "-");
     // v143: sem fallbacks cegos (trap-pesado etc.) — só faixas já filtradas como energéticas
     out.push(...shuffle(veoPool.filter((p) => !out.includes(p))));
-    const bannedFiles = new Set(catalogTracks().filter((t) => !trackOk(t)).map((t) => t.file));
+    const bannedFiles = new Set(catalogTracks().filter((t) => !t.v168 && !trackOk(t)).map((t) => t.file)); // v168: faixas novas já vetadas
     return [...new Set(out.filter((f) => f && (f === manual || f === preSel || !bannedFiles.has(f))))];
   }
 

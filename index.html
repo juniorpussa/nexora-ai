@@ -5902,8 +5902,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const mg = offCtx.createGain();
 
         // v141: trilha do catálogo a 35% com ducking para 20% durante a narração
-        const openVol = 1.41; // v164: +4 dB (0,89 × 1,585) nas aberturas/cortes
-        const duckVol = openVol * 0.316; // v167: ducking automático de -10 dB sob a locução PT-BR (suave: 22ms ataque / 75ms soltura)
+        const openVol = 1.33; // v168: +3,5 dB sobre a base v163 (0,89 × 1,496), sem abafar a narração
+        const duckVol = openVol * 0.562; // v168: ducking de -5 dB apenas enquanto a locução PT-BR fala (22ms ataque / 75ms soltura)
         mg.gain.setValueAtTime(0.26, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
@@ -5912,7 +5912,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           let prevTarget = openVol;
           for (let i = 0; i < voiceEnvelope.length; i++) {
             const tEvt = startAt + i * voiceEnvStepSec;
-            if (tEvt < 0.06 || tEvt >= fadeAt - 0.05) continue;
+            if (tEvt < 0.06 || tEvt >= fadeAt - 0.05 || tEvt >= totalSec - 2.0) continue; // v168: sem ducking nos 2s finais
             const isSpeaking = voiceEnvelope[i] > 0.032;
             const targetV = isSpeaking ? duckVol : openVol;
             if (Math.abs(targetV - prevTarget) > 0.02) {
@@ -5920,6 +5920,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               prevTarget = targetV;
             }
           }
+          mg.gain.setTargetAtTime(openVol, Math.max(startAt + 0.1, totalSec - 2.0), 0.09); // v168: sobe nos 2s finais do CTA
           const endSpeechT = startAt + voiceEnvelope.length * voiceEnvStepSec;
           if (endSpeechT < fadeAt - 0.06) {
             mg.gain.setTargetAtTime(Math.min(1.62, openVol * 1.12), endSpeechT, 0.045); // v167: batida sobe no impacto final após a locução
@@ -7202,7 +7203,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (typeof window.__nxModelIdx !== "number") window.__nxModelIdx = Math.floor(Math.random() * 1000);
       return window.__nxModelIdx;
     };
+    // v168: utilidades portáteis de casa/cozinha/gadgets → bancada real + mulher interagindo (nunca fundo preto/abstrato)
+    window.NX_PRODUCT_IS_UTILITY = function (extra) {
+      try {
+        if (window.NX_PRODUCT_IS_APPAREL && window.NX_PRODUCT_IS_APPAREL(extra)) return false;
+        const g = (id) => (document.getElementById(id)?.value || "");
+        const blob = (g("inlineProductName") + " " + g("productDetailHint") + " " + String(extra || "")).toLowerCase();
+        return /(?<![a-zà-ú])(liquidificador(?:es)?|mini liquidificador|blender|mixer|batedor|espremedor|garrafa t[ée]rmica|copo t[ée]rmico|cafeteira|chaleira|escova|aspirador|massageador|pistola de massagem|lumin[áa]ria|abajur|umidificador|ventilador port[áa]til|mini processador|processador|moedor|secador|chapinha|barbeador)(?![a-zà-ú])/i.test(blob);
+      } catch (e) { return false; }
+    };
     window.NX_ALT_SIDES_ON = function (extra) {
+      if (window.NX_PRODUCT_IS_UTILITY && window.NX_PRODUCT_IS_UTILITY(extra)) return false; // v168: o lado oposto vem do prompt (mulher à esquerda), nunca de espelhar rótulo
       if (window.NX_PRODUCT_IS_APPAREL && window.NX_PRODUCT_IS_APPAREL(extra)) return false; // v166: modelo real não é espelhada
       const el = document.getElementById("nxAlternarLados");
       const on = !el || el.checked;
@@ -8370,6 +8381,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 elongatedOrHandled: typeof (dirFields && dirFields.elongatedOrHandled) === "boolean" ? dirFields.elongatedOrHandled : undefined,
                 largeProduct: window.NX_PRODUCT_IS_LARGE(),
                 apparelProduct: window.NX_PRODUCT_IS_APPAREL(),
+                utilityProduct: window.NX_PRODUCT_IS_UTILITY(),
                 footwearProduct: window.NX_PRODUCT_IS_FOOTWEAR(),
                 modelProfileIdx: window.NX_MODEL_PROFILE_IDX(),
                 productName: (inlineProductName?.value || "").trim(),
@@ -8712,6 +8724,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     engine: chosenEngine,
                     largeProduct: window.NX_PRODUCT_IS_LARGE(),
                 apparelProduct: window.NX_PRODUCT_IS_APPAREL(),
+                utilityProduct: window.NX_PRODUCT_IS_UTILITY(),
                 footwearProduct: window.NX_PRODUCT_IS_FOOTWEAR(),
                 modelProfileIdx: window.NX_MODEL_PROFILE_IDX(),
                     videoEngine: isVeoUltra ? "veo-3.1-ultra" : (isVeoContinuous ? (document.getElementById("nxSelectMotorCusto")?.value === "eco" ? "dual-kling-eco" : "dual-veo-fast") : (isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? "veo-3.1" : undefined))))),

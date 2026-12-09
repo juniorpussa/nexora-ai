@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v167_full_cinema_fitness";
+const PIPELINE_VERSION = "v168_100_real_tracks_and_ugc";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2007,6 +2007,25 @@ const FABRIC_ACTIVE = "FABRIC LOCK: authentic matte ribbed / suplex activewear f
 const FABRIC_GENERIC = "FABRIC LOCK: authentic real textile matching the exact color and texture of the reference image; strictly NO rubber, NO latex, NO leather, NO vinyl, NO wet glossy shine. ";
 const UGC_ACTION_RULE = "NEVER looking at the camera lens — candid UGC workout video: she is doing real exercise or looking at her mirror reflection or the path ahead. ";
 const TWO_POSE_RULE = "If the reference photo shows two poses side by side, extract ONLY the garment and dress it on ONE single model. ";
+// v168: utilidades portáteis de casa/cozinha (liquidificador, mixer, garrafa térmica, cafeteira, escova, aspirador, massageador, luminária...) → bancada real iluminada (KF1/Clipe 1, lado direito) + mulher brasileira interagindo (KF2/Clipe 2, lado esquerdo). Nunca fundo preto/abstrato.
+function isUtilityText(t) { return /(?<![a-zà-ú])(liquidificador(?:es)?|mini liquidificador|blender|mixer|batedor|espremedor|garrafa t[ée]rmica|copo t[ée]rmico|cafeteira|chaleira|escova(?: el[ée]trica| alisadora| secadora| girat[óo]ria)?|aspirador(?: port[áa]til| de p[óo])?|massageador|pistola de massagem|lumin[áa]ria|abajur|umidificador|ventilador port[áa]til|mini processador|processador|moedor|secador|chapinha|barbeador)(?![a-zà-ú])/i.test(String(t || "")); }
+function utilitySceneFor(t) {
+  const x = String(t || "").toLowerCase();
+  if (/liquidific|blender|mixer|batedor|espremedor|cafeteira|chaleira|garrafa|copo|processador|moedor/.test(x)) return { counter: "a bright, clean modern kitchen countertop in daylight with fresh fruits and a ready blended drink beside it", woman: "a bright modern kitchen (or a sunny balcony / post-workout moment)" };
+  if (/aspirador|escova|secador|chapinha|barbeador/.test(x)) return { counter: "a bright modern bathroom vanity or clean living-room table in soft daylight", woman: "a bright modern living room, home or bathroom with natural window light" };
+  if (/massage/.test(x)) return { counter: "a bright modern table with a folded towel and a plant in soft daylight", woman: "a sunny balcony or bright living room right after a workout" };
+  return { counter: "a modern bright desk or table in a real home or office, soft daylight, a plant softly blurred behind", woman: "a bright modern home or office space with natural window light" };
+}
+function buildUtilityUgcKeyframePrompt(role, anchorText, styleLine, productName, modelIdx, LARGE) {
+  const isKf1 = role === "kf_scene_float";
+  const name = cleanInlineText(productName || "", 80) || "the exact product";
+  const sc = utilitySceneFor(productName + " " + anchorText);
+  const lock = "PRODUCT LOCK: exactly ONE unit, 100% identical geometry, shape, color, proportions, buttons, label and every part of the reference Hero PNG (" + anchorText + "), rigid, nothing invented or removed, never mirrored or flipped, no extra text, logos, prices or watermarks. NEVER a black, dark or abstract background, no light rays or light beams.";
+  const body = isKf1
+    ? "Ultra-realistic vertical 9:16 commercial photograph (Keyframe 1): " + name + " standing upright on " + sc.counter + ", real lit environment with soft natural daylight and a gentle softbox, airy bright colors and a softly blurred real background, the product in front-right three-quarter view facing RIGHT, centered inside the 20%-80% vertical safe zone" + (LARGE ? ", about 48-55% of the frame height with breathing room, upright and stable" : ", 35-55% of the frame height") + ", crisp soft contact shadow on the surface, nobody in the frame. "
+    : "Ultra-realistic vertical 9:16 UGC photograph (Keyframe 2): " + pickApparelModel(modelIdx, productName).replace("the SAME creator in every keyframe and clip", "the SAME woman in every keyframe and clip") + ", in " + sc.woman + ", naturally holding and using " + name + " (for example holding it with a ready drink or pressing its button) with a natural grip, hand with exactly five fingers, the hand never covering the main body, label or key features of the product, realistic product scale, camera positioned on the opposite left side, subject angled toward the left of the frame (three-quarter view facing LEFT), candid and relaxed, NEVER looking at the camera lens (she looks at the product or her task), warm natural daylight, soft bokeh, the whole product clearly visible in the middle 20%-80% vertical safe zone. ";
+  return sanitizeVideoPositivePrompt(body + styleLine + lock, 2800, { appendShield: false });
+}
 function buildApparelUgcKeyframePrompt(role, anchorText, dirScene, styleLine, productName, footwear, modelIdx, fitness) {
   const isKf1 = role === "kf_scene_float";
   const garment = cleanInlineText(productName || "", 80) || "the exact garment";
@@ -2083,6 +2102,10 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   const postureInstruction = isDemoRole
     ? `REAL PHYSICAL INTERACTION: a ${demoHand} holds this exact single product steadily above ${surfaceText} with natural gravity, realistic finger placement, and zero distortion.`
     : `FULL FRAMING: the ENTIRE product is completely visible and centered in the 9:16 frame with a real safety margin (at most 68% of the frame width and height, never cropped or touching the edges), soft studio lighting, with every part and detail of the original Hero PNG intact and unchanged.`;
+  // v168: utilidades portáteis → bancada real (KF1) + mulher interagindo (KF2); nunca fundo preto/abstrato
+  if (!APPAREL && (role === "kf_scene_float" || role === "kf_scene_use") && (typeof opts.utilityProduct === "boolean" ? opts.utilityProduct : isUtilityText(`${opts.productName || ""} ${opts.visualDescription || ""}`))) {
+    return buildUtilityUgcKeyframePrompt(role, anchorText, styleLine, opts.productName, opts.modelProfileIdx, LARGE);
+  }
   // v166: vestuário → KF1 (espelho) e KF2 (movimento) com modelo real UGC vestindo a peça
   if (APPAREL && (role === "kf_scene_float" || role === "kf_scene_use")) {
     return buildApparelUgcKeyframePrompt(role, anchorText, dirScene, styleLine, opts.productName, typeof opts.footwearProduct === "boolean" ? opts.footwearProduct : isFootwearText(`${opts.productName || ""} ${opts.visualDescription || ""}`), opts.modelProfileIdx, isFitnessWearText(`${opts.productName || ""} ${opts.visualDescription || ""}`));
@@ -2277,6 +2300,13 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
     }
     return join(parts);
   };
+  const fitFree = (lead) => {
+    const join = (parts) => parts.join(" ").replace(/\s{2,}/g, " ").trim();
+    let parts = [lead, "Rigid product: identical shape, color and label, every part unchanged, never mirrored.", clean];
+    const extras = [...fixList, forbiddenEnv && forbiddenEnv.length <= 80 ? "Exclude: " + forbiddenEnv + "." : ""].filter(Boolean);
+    for (const ex of extras) { if (join([...parts, ex]).length <= DUAL_PROMPT_MAX) parts = [...parts, ex]; }
+    return join(parts);
+  };
   // v140: 4 CENAS REAIS em 10s (2 clipes de 5s, cada um fatiado em 2 cortes de 2,5s).
   // Clipe A (Keyframe A, plano aberto): Cena 1 (0–2,5s) push-in suave até o produto inteiro | Cena 4 (7,5–10s) hero final estável com leve zoom-out revelando produto + cenário.
   // Clipe B (Keyframe B, detalhes): Cena 2 (2,5–5s) close-up na cabeça funcional/detalhes com micro-movimento lateral | Cena 3 (5–7,5s) plano médio diagonal suave (arco <=15°).
@@ -2312,11 +2342,24 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
     const MODEL = pickApparelModel(d && d.modelProfileIdx, (d && d.productName) || "");
     const UGC_LOCK = "A real authentic UGC creator model (" + MODEL + ") wears the exact garment from the keyframe (same color, cut and details, no logos or text). " + TWO_POSE_RULE + (FITNESS ? FIT_SNUG + FABRIC_ACTIVE : FABRIC_GENERIC) + UGC_ACTION_RULE + "Natural motion, perfect anatomy, garment always visible, never a mannequin or floating garment, never a bedroom or home. ";
     const UGC_NEG = ", mannequin, invisible body, floating garment, empty clothes in the air, disembodied hand, hand holding clothes without a body, extra limbs, extra fingers, deformed face, deformed body, changed garment color, garment morphing, fabric melting, extra clothing layers, rubber, latex, leather, vinyl, wet glossy shine, shiny plastic fabric, looking at the camera, staring at the lens, bedroom, bed, home interior, text, logos, mirrored, flipped horizontally" + TURN_RIGHT_NEG;
-    shot1.prompt = fit(RIGHT_CLIP_TXT + UGC_LOCK + "SHOT 1 — Gym mirror UGC: modern gym locker-room or fitness studio with a wide mirror, professional fitness lighting and blurred machines behind; the model stretches lightly or adjusts the waistband while looking at her reflection, a slow gentle push-in from full body toward the outfit, steady background." + DRIFT_TAIL + styleTail, true);
-    shotUse.prompt = fit(LEFT_CLIP_TXT + UGC_LOCK + (FOOTWEAR ? "SHOT 2 — Footwear run: medium-low framing from the waist or knees down, the model walks or jogs lightly along a sunny park path or running track, the footwear stays razor-sharp inside the 30%-75% vertical zone, smooth low tracking glide, never a floating shoe." : "SHOT 2 — Outdoor workout: she jogs lightly or trains in a sunny park, track or outdoor gym area looking ahead, smooth gentle camera glide at medium-full framing showing the fit of the fabric, sunlight, soft bokeh.") + DRIFT_TAIL + styleTail, true);
-    shotMacro.prompt = fit(UGC_LOCK + "SHOT 3 — Fabric detail: smooth slow push-in on the garment worn by the model during light exercise, showing the real matte texture, stitching and snug fit of the fabric, shallow depth of field, steady background, the model stays natural and never looks at the lens." + DRIFT_TAIL + styleTail, true);
+    shot1.prompt = fitFree(RIGHT_CLIP_TXT + UGC_LOCK + "SHOT 1 — Gym mirror UGC: modern gym locker-room or fitness studio with a wide mirror, professional fitness lighting and blurred machines behind; the model stretches lightly or adjusts the waistband while looking at her reflection, a slow gentle push-in from full body toward the outfit, steady background." + DRIFT_TAIL + styleTail);
+    shotUse.prompt = fitFree(LEFT_CLIP_TXT + UGC_LOCK + (FOOTWEAR ? "SHOT 2 — Footwear run: medium-low framing from the waist or knees down, the model walks or jogs lightly along a sunny park path or running track, the footwear stays razor-sharp inside the 30%-75% vertical zone, smooth low tracking glide, never a floating shoe." : "SHOT 2 — Outdoor workout: she jogs lightly or trains in a sunny park, track or outdoor gym area looking ahead, smooth gentle camera glide at medium-full framing showing the fit of the fabric, sunlight, soft bokeh.") + DRIFT_TAIL + styleTail);
+    shotMacro.prompt = fitFree(UGC_LOCK + "SHOT 3 — Fabric detail: smooth slow push-in on the garment worn by the model during light exercise, showing the real matte texture, stitching and snug fit of the fabric, shallow depth of field, steady background, the model stays natural and never looks at the lens." + DRIFT_TAIL + styleTail);
     [shot1, shotUse, shotMacro].forEach((sh) => { sh.klingNegative = ((sh.klingNegative || KLING25_NEGATIVE_PROMPT) + UGC_NEG).slice(0, 1600); sh.veoNegative = ((sh.veoNegative || DUAL_VEO_NEGATIVE_PROMPT) + UGC_NEG).slice(0, 1600); });
     return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: (DUAL_VEO_NEGATIVE_PROMPT + UGC_NEG).slice(0, 1600), klingNegativePrompt: (KLING25_NEGATIVE_PROMPT + UGC_NEG).slice(0, 1600), shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
+  }
+  // v168: utilidades portáteis → Clipe 1 bancada real (direita) / Clipe 2 mulher interagindo (esquerda)
+  const UTILITY = !APPAREL && (typeof (d && d.utilityProduct) === "boolean" ? d.utilityProduct : isUtilityText(`${(d && d.productName) || ""} ${(d && d.visualDescription) || ""}`));
+  if (UTILITY) {
+    const usc = utilitySceneFor(`${(d && d.productName) || ""} ${(d && d.identity) || ""}`);
+    const WOMAN = pickApparelModel(d && d.modelProfileIdx, (d && d.productName) || "").replace("the SAME creator in every keyframe and clip", "the SAME woman");
+    const U_LOCK = "Rigid product, 100% identical shape, color, buttons and label from the keyframe, never changing, never mirrored. NEVER a black, dark or abstract background, no light rays. ";
+    const U_NEG = ", black background, dark abstract background, light rays, light beams, glowing streaks, product floating alone in the void, mannequin, disembodied hand, hand covering the product, extra fingers, deformed hand, looking at the camera, staring at the lens, changed product color, product morphing, extra parts, text, logos, mirrored, flipped horizontally";
+    shot1.prompt = fitFree(RIGHT_CLIP_TXT + U_LOCK + "SHOT 1 — Real countertop: the product stands on " + usc.counter + ", bright daylight, the camera does a slow gentle push-in and a small slide with real depth of field, natural life in the background (soft steam or fresh fruit), the product itself stays perfectly still." + DRIFT_TAIL + styleTail);
+    shotUse.prompt = fitFree(LEFT_CLIP_TXT + U_LOCK + "SHOT 2 — UGC interaction: " + WOMAN + " is in " + usc.woman + " naturally holding and using the product (lifting it with a ready drink or pressing its button), looking at the product or her task and never at the lens, her hand never covering its main body or label, smooth gentle handheld-free camera glide at medium framing, warm daylight and soft bokeh." + DRIFT_TAIL + styleTail);
+    shotMacro.prompt = fitFree(U_LOCK + "SHOT 3 — Close-up: smooth slow push-in on the product detail and finish on the bright real countertop, shallow depth of field, steady scene, nobody in the frame." + DRIFT_TAIL + styleTail);
+    [shot1, shotUse, shotMacro].forEach((sh) => { sh.klingNegative = ((sh.klingNegative || KLING25_NEGATIVE_PROMPT) + U_NEG + (sh === shotUse ? TURN_RIGHT_NEG : "")).slice(0, 1600); sh.veoNegative = ((sh.veoNegative || DUAL_VEO_NEGATIVE_PROMPT) + U_NEG + (sh === shotUse ? TURN_RIGHT_NEG : "")).slice(0, 1600); });
+    return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: (DUAL_VEO_NEGATIVE_PROMPT + U_NEG).slice(0, 1600), klingNegativePrompt: (KLING25_NEGATIVE_PROMPT + U_NEG).slice(0, 1600), shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
   }
   const relaxSpin = (n) => String(n || "").split(",").map((x) => x.trim()).filter((x) => x && !["spinning", "rotating object", "rotating product", "self-rotation", "turntable", "product spinning on its axis"].includes(x.toLowerCase())).join(", ");
   const FLAT_NEG = (LARGE ? "product tilted sideways, toppling over, falling sideways, leaning 40 degrees, product crowding the frame edges, product too close to camera, " : "") + "edge-on view, flat thin side profile, 90 degree side view, stretched, elongated ruler-like shape, squashed, flattened product, ";
@@ -5151,6 +5194,7 @@ export async function onRequestPost(context) {
             samePngAsShot0: body.samePngAsShot0 === true,
             largeProduct: typeof body.largeProduct === "boolean" ? body.largeProduct : undefined,
             apparelProduct: typeof body.apparelProduct === "boolean" ? body.apparelProduct : undefined,
+            utilityProduct: typeof body.utilityProduct === "boolean" ? body.utilityProduct : undefined,
             modelProfileIdx: body.modelProfileIdx,
             footwearProduct: typeof body.footwearProduct === "boolean" ? body.footwearProduct : undefined,
             productName: body.productName || body.nomeProduto || "",
@@ -5414,6 +5458,7 @@ export async function onRequestPost(context) {
             nicheText,
             largeProduct: typeof body?.largeProduct === "boolean" ? body.largeProduct : undefined,
             apparelProduct: typeof body?.apparelProduct === "boolean" ? body.apparelProduct : undefined,
+            utilityProduct: typeof body?.utilityProduct === "boolean" ? body.utilityProduct : undefined,
             modelProfileIdx: body?.modelProfileIdx,
             footwearProduct: typeof body?.footwearProduct === "boolean" ? body.footwearProduct : undefined,
             productName: body?.nomeProduto || body?.productName || "",

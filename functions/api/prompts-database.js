@@ -181,8 +181,8 @@ export function montarPrompt6Blocos({ publico, identidade, cenario, apoio, detal
   ].join(" ");
 }
 
-// Trilhas reais extraídas dos vídeos Veo (tracks/veo-01..62.mp3)
-const TRILHAS_VEO = Array.from({ length: 62 }, (_, i) => `tracks/veo-${String(i + 1).padStart(2, "0")}.mp3`);
+// v168: biblioteca de trilhas reais CC0 normalizadas (tracks/track-001..088.mp3, 40 s, -14 LUFS, 128 kbps); substitui as antigas veo-*
+const TRILHAS_VEO = Array.from({ length: 88 }, (_, i) => `tracks/track-${String(i + 1).padStart(3, "0")}.mp3`);
 
 export function selecionarMelhorTrilha({ arquivosJaUsados = [] } = {}) {
   const usados = new Set(Array.isArray(arquivosJaUsados) ? arquivosJaUsados : []);
@@ -191,8 +191,8 @@ export function selecionarMelhorTrilha({ arquivosJaUsados = [] } = {}) {
   return {
     modoTrilha: "melhor_opcao",
     trilhaId: arquivoMp3.replace(/^tracks\/|\.mp3$/g, ""),
-    trilhaNome: "Veo Comercial (instrumental real)",
-    trilhaDescricao: "Trilha instrumental comercial extraída de vídeos Veo, sem voz, -14 LUFS",
+    trilhaNome: "Trilha Comercial em Alta (instrumental real CC0)",
+    trilhaDescricao: "Trilha instrumental energética (CC0), sem voz, recorte de 40 s normalizado em -14 LUFS",
     arquivoMp3,
   };
 }
@@ -252,7 +252,7 @@ export function listarOpcoesInterface() {
     nichosCinema: Object.entries(CENARIOS_NICHO).map(([id, n]) => ({ id, nome: n.nome })),
     combinacoesPorNicho: Object.fromEntries(Object.keys(CENARIOS_NICHO).map((k) => [k, contarCombinacoes(k)])),
     modelos: [],
-    trilhas: TRILHAS_VEO.slice(0, 8).map((f) => ({ id: f.replace(/^tracks\/|\.mp3$/g, ""), nome: "Veo Comercial", descricao: "Instrumental real", arquivoPreviewMp3: f, modelosIdeais: [] })),
+    trilhas: TRILHAS_VEO.slice(0, 8).map((f) => ({ id: f.replace(/^tracks\/|\.mp3$/g, ""), nome: "Trilha Comercial em Alta", descricao: "Instrumental real CC0", arquivoPreviewMp3: f, modelosIdeais: [] })),
   };
 }
 
