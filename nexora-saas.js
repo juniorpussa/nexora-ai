@@ -462,7 +462,7 @@
     await loadScript(SUPABASE_CDN);
     const cfg = await fetchPublicConfig();
     if (!cfg?.supabaseUrl || !cfg?.supabaseAnonKey) return null;
-    state.sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+    state.sb = window.supabase.createClient(String(cfg.supabaseUrl).trim().replace(/\/+$/, ""), String(cfg.supabaseAnonKey).trim());
     return state.sb;
   }
 

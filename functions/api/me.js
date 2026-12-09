@@ -109,8 +109,8 @@ export async function onRequestGet(context) {
     }
 
     const publicConfig = {
-      supabaseUrl: env.SUPABASE_URL,
-      supabaseAnonKey: env.SUPABASE_ANON_KEY,
+      supabaseUrl: String(env.SUPABASE_URL || "").trim().replace(/\/+$/, ""), // sanitiza quebra de linha/espaço/barra final colados na variável de ambiente
+      supabaseAnonKey: String(env.SUPABASE_ANON_KEY || "").trim(),
     };
 
     const token = getBearerToken(request);
