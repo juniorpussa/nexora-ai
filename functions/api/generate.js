@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v177_hollywood_sports_9scenes_master";
+const PIPELINE_VERSION = "v177b_safe_hero_decode";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [

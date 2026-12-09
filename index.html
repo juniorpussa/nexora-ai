@@ -4831,6 +4831,23 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       throw lastErr || new Error("Timeout ao decodificar MP4.");
     }
 
+    // v177b: decodificação segura do Hero PNG (sem img.decode(); crossOrigin anônimo com fallback sem; redimensiona em canvas auxiliar <= 1080x1920; qualquer falha lança para o fallback do Clipe 1)
+    async function nxSafeHeroLoad(blob, allowLightBg) {
+      if (!blob) throw new Error("hero sem blob");
+      const loadImg = (url, cors) => new Promise((res, rej) => { const im = new Image(); if (cors) im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = () => rej(new Error("img")); im.src = url; });
+      const url = URL.createObjectURL(blob);
+      try {
+        let im;
+        try { im = await loadImg(url, true); } catch (e1) { im = await loadImg(url, false); }
+        const W = im.naturalWidth || im.width, H0 = im.naturalHeight || im.height;
+        if (!W || !H0) throw new Error("hero vazio");
+        const sc = Math.min(1, 1080 / W, 1920 / H0);
+        const c = document.createElement("canvas"); c.width = Math.max(2, Math.round(W * sc)); c.height = Math.max(2, Math.round(H0 * sc));
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        const safeBlob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/png"));
+        return await loadImageElement(safeBlob, allowLightBg);
+      } finally { try { URL.revokeObjectURL(url); } catch (e) {} }
+    }
     function loadImageElement(blob, allowLightBg = false) {
       return new Promise((resolve, reject) => {
         const url = URL.createObjectURL(blob);
@@ -6196,6 +6213,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
 
       // REUTILIZA O MESMO <video> POR CLIPE ÚNICO (3–4 decoders no Chrome em vez de 8 -> elimina 100% travamento/congelamento de cena!)
+      // v177b: Cena 09 (Hero PNG) — decodifica com segurança; se falhar por qualquer motivo, vira o trecho estabilizado do Clipe 1 (a montagem do MP4 nunca aborta)
+      for (const it of mediaItems) {
+        if (!it || !it.sportReveal) continue;
+        try {
+          let hb = it.blob;
+          if (!hb && it.heroUrl) { const r = await fetch(it.heroUrl, { mode: "cors" }); if (!r.ok) throw new Error("hero http " + r.status); hb = await r.blob(); }
+          it.__preloaded = await nxSafeHeroLoad(hb, allowLightBg);
+        } catch (e) {
+          console.warn("[v177b] Hero PNG não decodificou; Cena 09 usa o Clipe 1 estabilizado:", e && e.message || e);
+          if (it.heroFallback) Object.assign(it, it.heroFallback, { sportReveal: false, sportScene: 8, dualScene: 8 });
+          else { it.sportReveal = false; }
+        }
+      }
       const loaded = [];
       const loadedVideoPool = new Map();
       const uniqueVideoTotal = new Set(mediaItems.filter((it) => it.type === "video").map((it) => it.url || `cut_${it.cutIdx}`)).size;
@@ -6224,7 +6254,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             loaded.push(vObj);
           }
         } else {
-          loaded.push(await loadImageElement(item.blob, allowLightBg));
+          loaded.push(item.__preloaded || await loadImageElement(item.blob, allowLightBg));
         }
       }
 
@@ -7909,8 +7939,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           try { const mm = /^data:([^;]+);base64,(.*)$/.exec(window.__nxHeroPngDataUrl || ""); if (mm) { const bin = atob(mm[2]), u8 = new Uint8Array(bin.length); for (let q = 0; q < bin.length; q++) u8[q] = bin.charCodeAt(q); heroBlob = new Blob([u8], { type: mm[1] }); } } catch (e) { heroBlob = null; }
           return SC9.map(([ci0, st0], i) => {
             const dur = Number((((B9[i + 1] - B9[i]) / 15) * durSec).toFixed(4));
-            if (i === 8 && heroBlob) {
-              return { type: "image", blob: heroBlob, act: baseGenerated[0].act, cutStyle: "continuous_10s", sliceStart: 0, sliceEnd: 1, nxDur: dur, nxWhip: false, noArtTransitions: true, cleanMode: isCleanAssemble, dur, dualScene: 8, sportScene: 8, sportReveal: true };
+            const heroRemote = (!heroBlob && /^https?:/i.test(String(window.__nxHeroPngDataUrl || window.__nxHeroPngRemoteUrl || ""))) ? String(window.__nxHeroPngDataUrl || window.__nxHeroPngRemoteUrl) : (!heroBlob && window.__nxHeroPngRemoteUrl ? String(window.__nxHeroPngRemoteUrl) : "");
+            if (i === 8 && (heroBlob || heroRemote)) {
+              const fw = Math.min(0.9, dur / 5), fst = Math.max(0, Math.min(1 - fw, two ? 0.60 : 0.88));
+              return { type: "image", blob: heroBlob, heroUrl: heroRemote, heroFallback: mk(baseGenerated[0], Number(fst.toFixed(3)), Number((fst + fw).toFixed(3)), "continuous_10s", dur), act: baseGenerated[0].act, cutStyle: "continuous_10s", sliceStart: 0, sliceEnd: 1, nxDur: dur, nxWhip: false, noArtTransitions: true, cleanMode: isCleanAssemble, dur, dualScene: 8, sportScene: 8, sportReveal: true };
             }
             const ci = two ? ci0 : 0;
             const w = Math.min(0.9, dur / 5);
