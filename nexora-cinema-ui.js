@@ -30,7 +30,7 @@ window.NX_CREATIVE_STYLE_NAMES = [[1,"UGC / Demonstração Real com Mãos",1],[2
   }
   if (!fill()) document.addEventListener("DOMContentLoaded", fill);
 })();
-window.NX_CACHE_VERSION = "v163_zoom_cap_auto_nomirror_no_invented_dosage"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v164_breathing_room_vfx_sfx_fast_music"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -1766,9 +1766,11 @@ window.NX_CACHE_VERSION = "v163_zoom_cap_auto_nomirror_no_invented_dosage"; // c
   const TRACK_BLOCKLIST = /(^|\/)(veo-34)\.mp3$/i;
   function provenFastPool() {
     const base = catalogTracks().filter((t) => t.energetic === true && !t.excluded && t.auto !== false && !TRACK_BLOCKLIST.test(String(t.file || "")) && !PROVEN_BAD_RX.test(String((t.mood || "") + " " + (t.tags || []).join(" ") + " " + (t.title || ""))));
-    const strict = base.filter((t) => Number(t.bpm) >= 115 && Number(t.bpm) <= 165 && Number(t.centroid) >= 1150 && Number(t.punch) >= 1.8).map((t) => t.file);
+    const strict = base.filter((t) => Number(t.bpm) >= 122 && Number(t.bpm) <= 135 && Number(t.centroid) >= 1150 && Number(t.punch) >= 1.8).map((t) => t.file); // v164: só 122–135 BPM, pop/eletrônico vibrante
     if (strict.length >= 4) return strict;
-    return base.filter((t) => Number(t.bpm) >= 115 && Number(t.punch) >= 1.4).map((t) => t.file);
+    const mid = base.filter((t) => Number(t.bpm) >= 122 && Number(t.bpm) <= 135 && Number(t.punch) >= 1.4).map((t) => t.file);
+    if (mid.length >= 4) return mid;
+    return base.filter((t) => Number(t.bpm) >= 118 && Number(t.bpm) <= 140 && Number(t.punch) >= 1.4).map((t) => t.file);
   }
   function isCalmProductNow() {
     return /\b(bebe|baby|recem|sono|dormir|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(((document.getElementById("inlineProductName")?.value || "") + " " + (document.getElementById("productDetailHint")?.value || "")).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase());
