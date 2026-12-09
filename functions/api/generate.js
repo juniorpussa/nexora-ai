@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v168_100_real_tracks_and_ugc";
+const PIPELINE_VERSION = "v168b_ugc_gate_and_clean_ui";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -4173,10 +4173,13 @@ async function auditSceneFrame(body, falKey) {
   const auditRole = String(body?.shotAngleRole || "").toLowerCase();
   const isMacroAudit = auditRole === "macro_closeup" || auditRole === "kf_scene_detail"; // v140: Keyframe B é close intencional (recorte nas bordas esperado)
   const isDemoAudit = auditRole === "ergonomic_demo" || auditRole === "kf_scene_use"; // v152: mão natural de 5 dedos esperada na cena de uso
+  // v168b: KF2 UGC de utilidades portáteis — valida SÓ a identidade estrutural; mão, cozinha/bancada e conteúdo natural (suco/frutas em copo transparente) são esperados
+  const isUtilityUgc = auditRole === "kf_scene_use" && !isApparelText(`${body?.productName || ""} ${body?.visualDescription || ""}`) && (typeof body?.utilityProduct === "boolean" ? body.utilityProduct : isUtilityText(`${body?.productName || ""} ${body?.visualDescription || ""}`));
   const prompt =
     (ref ? "Image 0 is the reference product. Image 1 is the frame to audit. " : "Audit this frame. ") +
     (auditRole === "kf_scene_mid" ? "NOTE: Image 1 is an intentional alternative viewpoint (frontal or slightly from the left side) of the same product, so a different perspective is expected and NOT shape_altered; still flag any missing, invented, duplicated or merged part. " : "") +
     (isMacroAudit ? "NOTE: Image 1 is an intentional tight macro close-up shot, so cropping edges of the product is expected and NOT shape_altered. " : "") +
+    (isUtilityUgc ? "NOTE: Image 1 is an intentional UGC real-use scene of a portable utility product: a young woman's natural hand holding or using the product in a real kitchen, countertop or home setting, with natural content such as juice, fruit or a drink inside a transparent cup or jar, is EXPECTED and is NOT has_bottle_or_prop, NOT has_cream_or_drop, NOT has_food_or_meat and NOT shape_altered. Judge ONLY the structural identity against Image 0 (same overall shape, lid, base and color of the product). Set product_count above 1 only if the product itself is truly duplicated, and shape_altered true only for a severe structural deformation or mirrored/inverted text on the product. " : "") +
     (isDemoAudit ? "NOTE: Image 1 is an intentional real-use demo shot, so a clean natural human hand with 5 realistic fingers holding the product is expected and NOT has_bottle_or_prop. " : "") +
     "Answer ONLY with JSON: {\"has_cream_or_drop\": true/false (cream, lotion, white drop or liquid anywhere on a hand or surface), \"has_bottle_or_prop\": true/false (any bottle, tube, jar or extra object that is not the product), \"has_invented_stand\": true/false (any clear acrylic stand, plastic pedestal, display holder, easel, or riser supporting the product that is NOT part of Image 0), \"has_food_or_meat\": true/false, \"product_count\": integer (units of the main product, including copies lying down or reflected as separate objects), \"shape_altered\": true/false" +
     (ref ? " (true if the visible product geometry differs from Image 0: deformed structure, invented parts, OR ANY component of Image 0 that is missing, removed, smoothed over, merged or simplified — e.g. a selector wheel, dial, button, protrusion, gear or transparent part present in Image 0 but absent or flattened in Image 1 — or upside-down)" : " (true if the product looks deformed or upside down)") + "}";
@@ -4196,7 +4199,9 @@ async function auditSceneFrame(body, falKey) {
         product_count: Math.floor(Number(p.product_count)) || 0,
         shape_altered: t(p.shape_altered),
       };
-      out.clean = !out.has_cream_or_drop && !out.has_bottle_or_prop && !out.has_invented_stand && !out.has_food_or_meat && out.product_count === 1 && !out.shape_altered;
+      out.clean = isUtilityUgc
+        ? (!out.has_invented_stand && out.product_count === 1 && !out.shape_altered) // v168b: mão, cenário e conteúdo natural não reprovam
+        : (!out.has_cream_or_drop && !out.has_bottle_or_prop && !out.has_invented_stand && !out.has_food_or_meat && out.product_count === 1 && !out.shape_altered);
       return { ok: true, ...out, model };
     } catch (_) {}
   }
