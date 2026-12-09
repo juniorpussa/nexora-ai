@@ -4601,9 +4601,15 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     }
 
     async function fetchMediaBlob(url) {
+      // v178c: valida o corpo (tamanho mínimo e tipo) — página de erro/JSON nunca vira "MP4"; log claro do motivo de cada tentativa; direto (CORS) -> proxy do servidor (mesma origem, sem CORS)
+      const okBlob = (b, via) => {
+        if (!b || b.size < 512) { console.warn("[v178c] download inválido (" + via + "): " + (b ? b.size : 0) + " bytes"); return false; }
+        if (/^(text\/|application\/json)/i.test(b.type || "")) { console.warn("[v178c] download inválido (" + via + "): tipo " + b.type + " (resposta de erro, não mídia)"); return false; }
+        return true;
+      };
       for (let a = 0; a < 2; a++) {
-        try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 25000); const d = await fetch(url, { mode: "cors", signal: c.signal }); clearTimeout(t); if (d.ok) return await d.blob(); } catch {}
-        try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 25000); const p = await fetch(`/api/generate?proxyUrl=${encodeURIComponent(url)}`, { signal: c.signal }); clearTimeout(t); if (p.ok) return await p.blob(); } catch {}
+        try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 30000); const d = await fetch(url, { mode: "cors", signal: c.signal }); clearTimeout(t); if (d.ok) { const b = await d.blob(); if (okBlob(b, "direto")) return b; } else console.warn("[v178c] download direto HTTP " + d.status); } catch (e) { console.warn("[v178c] download direto falhou (CORS/rede):", e && e.message || e); }
+        try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 30000); const p = await fetch(`/api/generate?proxyUrl=${encodeURIComponent(url)}`, { signal: c.signal }); clearTimeout(t); if (p.ok) { const b = await p.blob(); if (okBlob(b, "proxy")) return b; } else console.warn("[v178c] download via proxy HTTP " + p.status); } catch (e) { console.warn("[v178c] download via proxy falhou:", e && e.message || e); }
         await sleep(700);
       }
       throw new Error("Falha ao baixar mídia da fal.ai.");
@@ -4707,8 +4713,8 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         throw new Error("Arquivo MP4 vazio ou inválido.");
       }
 
-      const loadOnce = (timeoutMs) => new Promise((resolve, reject) => {
-        const url = URL.createObjectURL(blob);
+      const loadOnce = (timeoutMs, mode, blobIn) => new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blobIn || blob);
         const tempHost = document.createElement("div");
         tempHost.style.cssText = "position:fixed;left:0;top:0;width:90px;height:160px;opacity:0.01;z-index:-1;overflow:hidden;pointer-events:none;";
         const vid = document.createElement("video");
@@ -4812,20 +4818,31 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             }).catch(() => {});
           }, 1000);
         };
-        vid.onerror = () => fail("Erro ao decodificar MP4.");
+        vid.onerror = () => {
+          // v178c: motivo técnico real (MediaError) em vez de mensagem genérica
+          const ME = vid.error || {}, NAMES = { 1: "ABORTED", 2: "NETWORK", 3: "DECODE (stream corrompido ou resolução/codec acima do que o decoder aceita)", 4: "SRC_NOT_SUPPORTED (tipo/codec não suportado ou blob inválido)" };
+          const why = "MediaError " + (ME.code || "?") + " " + (NAMES[ME.code] || "") + (ME.message ? " — " + ME.message : "") + " | blob " + ((blobIn || blob).size || 0) + " bytes, tipo '" + ((blobIn || blob).type || "vazio") + "', modo " + mode + ", " + (vid.videoWidth || 0) + "x" + (vid.videoHeight || 0);
+          console.error("[v178c] Erro ao decodificar MP4 →", why);
+          window.__nxLastMp4Error = why;
+          fail("Erro ao decodificar MP4. (" + why + ")");
+        };
 
-        vid.src = url;
+        if (mode === "source") { const sEl = document.createElement("source"); sEl.src = url; sEl.type = "video/mp4"; vid.appendChild(sEl); } else vid.src = url;
         try { vid.load(); } catch {}
         if (vid.readyState >= 2) onFrameReady();
       });
 
+      // v178c: tentativas em cascata — (1) blob como veio; (2) blob re-tipado como video/mp4 via <video src>; (3) <source type="video/mp4"> (fallback do elemento <video>; o decoder 1080p é o do navegador, não há VideoDecoder neste ponto)
+      const retyped = (blob.type && /^video\//i.test(blob.type)) ? blob : new Blob([blob], { type: "video/mp4" });
+      const plan = [[35000, "direto", blob], [35000, "retipado", retyped], [45000, "source", retyped]];
       let lastErr = null;
-      for (let attempt = 1; attempt <= 2; attempt++) {
+      for (let attempt = 0; attempt < plan.length; attempt++) {
         try {
-          return await loadOnce(35000);
+          return await loadOnce(plan[attempt][0], plan[attempt][1], plan[attempt][2]);
         } catch (err) {
           lastErr = err;
-          if (attempt < 2) await sleep(400);
+          console.warn("[v178c] tentativa " + (attempt + 1) + "/" + plan.length + " (" + plan[attempt][1] + ") falhou:", err && err.message || err);
+          if (attempt < plan.length - 1) await sleep(400);
         }
       }
       throw lastErr || new Error("Timeout ao decodificar MP4.");
