@@ -2024,21 +2024,22 @@ const PRODUCT_CONVERSION_BLUEPRINTS = [
     kf1: "a dark premium studio macro setup on polished stone with soft rim light, the watch standing with its dial facing the camera, nobody in the frame",
     kf2: "the watch worn on a real human wrist, the dial/screen completely visible and unobstructed (no finger, sleeve or thumb covering it), the arm in a natural elegant pose in soft daylight or a luxury lounge",
     clip2: "the watch worn on a real wrist, the dial fully visible and free, the wrist turning only slightly in natural light, nothing covering the dial" },
-  { key: "manicure", re: /(?<![a-zà-ú])(cortador de unhas?|alicate de unhas?|cortador de cut[íi]cula|alicate de cut[íi]cula|lixa el[ée]trica|manicure)(?![a-zà-ú])/i,
+  { key: "manicure", re: /(?<![a-zà-ú])(cortador de unhas?|alicate de unhas?|cortador de cut[íi]cula|alicate de cut[íi]cula|alicate manicure|lixa el[ée]trica|manicure)(?![a-zà-ú])/i,
     kf1: "a clean bright minimalist surface (white marble or light wood) with soft diffused light, the product resting neatly, nobody in the frame",
     kf2: "a clean close-up of a natural hand with a neat manicure positioning the tool precisely at the edge of the nail, calm precise grip, healthy fingertip, no cuts, no blood, no deformation of nail or finger",
     clip2: "close-up of a natural hand positioning the nail tool precisely at the edge of the nail, slow controlled movement, clean fingertip, nothing cut or deformed" },
-  { key: "bebidas", re: /(?<![a-zà-ú])(liquidificador(?:es)?|mini liquidificador|blender|mixer|shaker|coqueteleira)(?![a-zà-ú])/i,
+  { key: "bebidas", re: /(?<![a-zà-ú])(liquidificador(?:es)?|mini liquidificador|blender|mixer|processador|mini processador|shaker|coqueteleira)(?![a-zà-ú])/i,
     kf1: "a gourmet kitchen countertop in premium soft light, the product standing upright and closed, nobody in the frame",
     kf2: "a glass or the product jar with fruits and liquid in visible blending motion in a bright modern kitchen or gym, vivid colorful smoothie, the product body unchanged",
     clip2: "fruits and liquid swirling and mixing inside the glass or jar in a bright kitchen or gym, vivid motion of the drink only, product body rigid" },
-  { key: "ferramenta", re: /(?<![a-zà-ú])(parafusadeira|furadeira|chave de fenda|chave el[ée]trica|ferramentas?|serra|esmerilhadeira|lixadeira|martelete|alicate)(?![a-zà-ú])/i,
+  { key: "ferramenta", re: /(?<![a-zà-ú])(parafusadeira|furadeira|chave de fenda|chave inglesa|serra|trena|n[ií]vel|solda)(?![a-zà-ú])/i,
     kf1: "a clean technical workbench with metallic soft light and tidy wood boards, the tool standing stable on the bench, nobody in the frame",
     kf2: "a natural hand operating the tool over real wood or a real work surface (driving a screw, drilling or cutting), safe practical grip, visible wood shavings or screw, the tool shape unchanged",
     clip2: "a natural hand operates the tool over real wood or a work surface (driving a screw or drilling), steady practical use, tool body rigid and fully visible" },
 ];
 function conversionBlueprintFor(t) {
   const s = String(t || "");
+  if (/alicate de (?:unhas?|cut[íi]cula)|cortador de (?:unhas?|cut[íi]cula)/i.test(s)) return PRODUCT_CONVERSION_BLUEPRINTS.find((b) => b.key === "manicure"); // v172b: nunca cai em ferramentas
   for (const b of PRODUCT_CONVERSION_BLUEPRINTS) if (b.re.test(s)) return b;
   return null;
 }
@@ -2052,11 +2053,12 @@ function utilitySceneFor(t) {
 }
 function buildUtilityUgcKeyframePrompt(role, anchorText, styleLine, productName, modelIdx, LARGE) {
   const isKf1 = role === "kf_scene_float";
+  const DRINK = (conversionBlueprintFor(String(productName || "")) || {}).key === "bebidas"; // v172b: bebidas ativam copo com frutas/líquido em movimento no KF2
   const name = cleanInlineText(productName || "", 80) || "the exact product";
   const lock = "PRODUCT LOCK: exactly ONE unit of the product from the reference Hero PNG (" + anchorText + "), rigid, nothing invented or removed, never mirrored or flipped, no extra text, logos, prices or watermarks. " + UTIL_FIDELITY + UTIL_SOLID;
   const body = isKf1
     ? "Ultra-realistic Hollywood commercial macro photograph, vertical 9:16 (Keyframe 1): " + name + " standing upright on " + UTIL_STUDIO + ", the product in front-right three-quarter view facing RIGHT, centered inside the 20%-80% vertical safe zone" + (LARGE ? ", about 48-55% of the frame height, upright and stable" : ", 35-55% of the frame height") + ", crisp contact reflection on the polished surface, nothing else on the counter — no knives, no boards, no tools, no loose parts — and nobody in the frame. "
-    : "Ultra-realistic lifestyle photograph, vertical 9:16 (Keyframe 2): only an elegant feminine hand with a natural manicure and exactly five fingers holds " + name + " by its body or base in " + utilitySceneFor(productName).hand + ", camera positioned on the opposite left side, subject angled toward the left of the frame (three-quarter view facing LEFT), no face visible and nobody looking at the camera, the hand never covering the label or main features, realistic product scale, the whole product clearly visible in the middle 20%-80% vertical safe zone, and absolutely no other objects — zero knives, zero cutting boards, zero fruit being cut, zero loose lids. ";
+    : "Ultra-realistic lifestyle photograph, vertical 9:16 (Keyframe 2): only an elegant feminine hand with a natural manicure and exactly five fingers holds " + name + " by its body or base in " + utilitySceneFor(productName).hand + ", camera positioned on the opposite left side, subject angled toward the left of the frame (three-quarter view facing LEFT), no face visible and nobody looking at the camera, the hand never covering the label or main features, realistic product scale, the whole product clearly visible in the middle 20%-80% vertical safe zone, and " + (DRINK ? "next to it a glass of colorful fruit smoothie with fruits and liquid visibly swirling and mixing in motion in a bright modern kitchen or gym; the product itself stays closed and unchanged; zero knives, zero cutting boards, zero loose lids. " : "absolutely no other objects — zero knives, zero cutting boards, zero fruit being cut, zero loose lids. ");
   return sanitizeVideoPositivePrompt(body + styleLine + lock, 2800, { appendShield: false });
 }
 function buildApparelUgcKeyframePrompt(role, anchorText, dirScene, styleLine, productName, footwear, modelIdx, fitness) {
@@ -2389,13 +2391,14 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const UTILITY = !APPAREL && (typeof (d && d.utilityProduct) === "boolean" ? d.utilityProduct : isUtilityText(`${(d && d.productName) || ""} ${(d && d.visualDescription) || ""}`));
   if (UTILITY) {
     const usc = utilitySceneFor(`${(d && d.productName) || ""} ${(d && d.identity) || ""}`);
+    const U_DRINK = (conversionBlueprintFor(`${(d && d.productName) || ""} ${(d && d.identity) || ""}`) || {}).key === "bebidas";
     const U_LOCK = UTIL_FIDELITY + UTIL_SOLID + "Rigid product, identical shape, color, buttons and label from the keyframe, never mirrored. ";
     const U_NEG = ", open lid, lid removed, removed lid, loose lid, detached parts, disassembled product, opened product, separate pieces, exploded view, invented parts, generic white bottle, redesigned product, knife, knives, cutting board, chopping fruit, kitchen tools, extra objects, mannequin, extra fingers, deformed hand, changed product color, product morphing, text, logos, mirrored, flipped horizontally";
     const U_NEG_HAND = ", face, woman looking at the camera, staring at the lens, hand covering the label, hand covering the product, home video, slow amateur video";
     shot1.prompt = fitFree(RIGHT_CLIP_TXT + CAM1_TXT + U_LOCK + "SHOT 1 — Hollywood macro studio: the exact product stands perfectly still on " + usc.counter + ", the camera moves and the product stays frozen, no hands, no people, razor-sharp macro detail, rich contrast." + DRIFT_TAIL + styleTail);
-    shotUse.prompt = fitFree(LEFT_CLIP_TXT + CAM2_TXT + U_LOCK + "SHOT 2 — Elegant lifestyle: only a feminine hand with a natural manicure holds the exact product by its body or base in " + usc.hand + ", no face, nobody looking at the lens, the hand never covering the label, nothing else in the scene." + DRIFT_TAIL + styleTail);
+    shotUse.prompt = fitFree(LEFT_CLIP_TXT + CAM2_TXT + U_LOCK + "SHOT 2 — Elegant lifestyle: only a feminine hand with a natural manicure holds the exact product by its body or base in " + usc.hand + ", no face, nobody looking at the lens, the hand never covering the label, " + (U_DRINK ? "a glass beside it with fruits and liquid visibly swirling and mixing in motion (only the drink moves, the product stays rigid and closed)." : "nothing else in the scene.") + DRIFT_TAIL + styleTail);
     shotMacro.prompt = fitFree(U_LOCK + "SHOT 3 — Macro close-up: smooth fast push-in on the finish and detail of the exact product on " + usc.counter + ", shallow depth of field, steady scene, nobody in the frame." + DRIFT_TAIL + styleTail);
-    [shot1, shotUse, shotMacro].forEach((sh) => { const extra = U_NEG + (sh === shotUse ? U_NEG_HAND + TURN_RIGHT_NEG : ""); sh.klingNegative = ((sh.klingNegative || KLING25_NEGATIVE_PROMPT) + extra).slice(0, 1600); sh.veoNegative = ((sh.veoNegative || DUAL_VEO_NEGATIVE_PROMPT) + extra).slice(0, 1600); });
+    [shot1, shotUse, shotMacro].forEach((sh) => { const extra = U_NEG + (sh === shotUse ? U_NEG_HAND + TURN_RIGHT_NEG : ""); sh.klingNegative = ((sh.klingNegative || KLING25_NEGATIVE_PROMPT) + extra).slice(0, 1600); sh.veoNegative = ((sh.veoNegative || DUAL_VEO_NEGATIVE_PROMPT) + extra).slice(0, 1600); if (U_DRINK && sh === shotUse) { sh.klingNegative = sh.klingNegative.replace(", extra objects", ""); sh.veoNegative = sh.veoNegative.replace(", extra objects", ""); } });
     return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: (DUAL_VEO_NEGATIVE_PROMPT + U_NEG).slice(0, 1600), klingNegativePrompt: (KLING25_NEGATIVE_PROMPT + U_NEG).slice(0, 1600), shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
   }
   const relaxSpin = (n) => String(n || "").split(",").map((x) => x.trim()).filter((x) => x && !["spinning", "rotating object", "rotating product", "self-rotation", "turntable", "product spinning on its axis"].includes(x.toLowerCase())).join(", ");
