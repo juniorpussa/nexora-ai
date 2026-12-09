@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v165_adaptive_size_zoom_framing";
+const PIPELINE_VERSION = "v166_apparel_ugc_real_model";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1980,11 +1980,25 @@ function resolveCreativeStyle(raw, nicheKey, seedText) {
 
 // v165: produtos grandes/altos (potes, garrafas, roupas, eletroportáteis, móveis) usam enquadramento afastado e eixo vertical firme; relógios/acessórios pequenos mantêm o comportamento aprovado
 function isLargeProductText(t) { return /(?<![a-zà-ú])(pote|potes|suplemento|creatina|whey|prote[íi]na|garrafa|squeeze|galão|galao|frasco grande|camiseta|camisa|vestido|jaqueta|moletom|casaco|cal[çc]a|roupa|bolsa|mochila|liquidificador|air ?fryer|fritadeira|ventilador|aspirador|batedeira|cafeteira|panela|cadeira|mesa|sof[áa]|m[óo]vel|colch[ãa]o|travesseiro|caixa de som|bottle|jar|supplement|shirt|dress|jacket|backpack|blender|vacuum|chair|sofa|furniture)(?![a-zà-ú])/i.test(String(t || "")); }
+// v166: Moda/Vestuário/Roupas → UGC com modelo real vestindo a peça (nunca peça flutuando vazia nem mão tocando manequim invisível). Outros nichos intactos.
+function isApparelText(t) { return /(?<![a-zà-ú])(roupa|roupas|vestu[áa]rio|conjunto fitness|conjunto de academia|conjunto de treino|legging|top fitness|shorts?|vestido|camiseta|camisa|blusa|cropped|regata|saia|cal[çc]a|jeans|jaqueta|casaco|moletom|macac[ãa]o|biqu[íi]ni|mai[ôo]|sunga|cal[çc]ado|t[êe]nis|sand[áa]lia|chinelo|bota|sapatilha|sapato|dress|t-shirt|hoodie|jacket|leggings|bikini|swimsuit|sneakers?|apparel|outfit)(?![a-zà-ú])/i.test(String(t || "")); }
+function buildApparelUgcKeyframePrompt(role, anchorText, dirScene, styleLine, productName) {
+  const isKf1 = role === "kf_scene_float";
+  const garment = cleanInlineText(productName || "", 80) || "the exact garment";
+  const lockTail = "GARMENT LOCK: the real model wears EXACTLY the garment from the reference Hero PNG (" + anchorText + ") — preserve 100% of its color, fabric, texture, cut, fit, seams, straps, neckline, length and every design detail; exactly ONE garment piece (plus only the matching pieces of the same set when the reference shows a set), nothing invented, no extra layers, no changed color, no added logos, brands, prints or readable text. " +
+    "MODEL: a natural, authentic UGC creator (real skin texture, natural unposed expression, everyday realistic body proportions, anatomically perfect face, hands with exactly five fingers, two arms, two legs), looks like a genuine social-media creator video still, photorealistic, never a mannequin, never an invisible body, never a floating empty garment, never a loose disembodied hand. " +
+    "ORIENTATION: never mirror or flip the image horizontally. No text, no logos, no watermarks, no subtitles, no price.";
+  const body = isKf1
+    ? "Ultra-realistic vertical 9:16 UGC photograph (Keyframe 1): a real model wearing " + garment + " stands in front of a full-length mirror in a bright, well-lit real bedroom or gym (" + (dirScene || "clean bright lifestyle interior") + "), shown full body from head to feet, centered in the middle 20%-80% vertical safe zone with breathing room and never cropped, natural relaxed confident pose with the garment as the clear hero of the frame, soft natural window light plus a gentle rim light, shallow depth of field, authentic creator look (phone, if any, never covering the garment, no phone logo). "
+    : "Ultra-realistic vertical 9:16 UGC photograph (Keyframe 2): the same real model wearing " + garment + " in natural movement (walking, turning slightly or adjusting the fit) outdoors in a bright urban street or a clean lifestyle studio (" + (dirScene || "clean lifestyle studio") + "), a 3/4 viewpoint different from Keyframe 1, medium-full framing showing the fit and drape of the fabric, face and body natural, garment clearly in the spotlight, golden natural light, soft creamy bokeh background, the garment never hidden by arms, hair or props. ";
+  return sanitizeVideoPositivePrompt(body + styleLine + lockTail, 2800, { appendShield: false });
+}
 function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnchor = "", shotAngleRole = "", extra = {}) {
   const idx = Math.abs(Math.floor(Number(shotIdx) || 0));
   const opts = extra && typeof extra === "object" ? extra : {};
   const role = String(shotAngleRole || "").trim().toLowerCase();
   const LARGE = typeof opts.largeProduct === "boolean" ? opts.largeProduct : isLargeProductText(`${opts.productName || ""} ${opts.visualDescription || ""} ${opts.directorIdentity || ""} ${identityAnchor || ""}`);
+  const APPAREL = typeof opts.apparelProduct === "boolean" ? opts.apparelProduct : isApparelText(`${opts.productName || ""} ${opts.visualDescription || ""}`);
   const isLateralRole = role === "lateral_detail" || (!role && idx % 6 === 1);
   const isMacroRole = role === "macro_closeup" || (!role && idx % 6 === 2);
   const isDemoRole = role === "ergonomic_demo" || role === "kf2_real_use_demo" || (!role && idx % 6 === 3);
@@ -2039,6 +2053,10 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   const postureInstruction = isDemoRole
     ? `REAL PHYSICAL INTERACTION: a ${demoHand} holds this exact single product steadily above ${surfaceText} with natural gravity, realistic finger placement, and zero distortion.`
     : `FULL FRAMING: the ENTIRE product is completely visible and centered in the 9:16 frame with a real safety margin (at most 68% of the frame width and height, never cropped or touching the edges), soft studio lighting, with every part and detail of the original Hero PNG intact and unchanged.`;
+  // v166: vestuário → KF1 (espelho) e KF2 (movimento) com modelo real UGC vestindo a peça
+  if (APPAREL && (role === "kf_scene_float" || role === "kf_scene_use")) {
+    return buildApparelUgcKeyframePrompt(role, anchorText, dirScene, styleLine, opts.productName);
+  }
   // v138: keyframe do VÍDEO = Hero PNG composto DENTRO do cenário 3D escolhido (FLUX 3 Edit), produto estável em primeiro plano, margem segura, sem rotação/deformação.
   if (role === "kf_scene_float") {
     return sanitizeVideoPositivePrompt(
@@ -2253,6 +2271,17 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const USE_NEG_EXTRA = ", extra fingers, six fingers, deformed hand, extra hands, floating hand, product slipping from the hand, face, person";
   const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(USE_RIGID + shotUseLead + DRIFT_TAIL + styleTail, true), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
   const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMacroLead + DRIFT_TAIL + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
+  // v166: vestuário → clipes com modelo real UGC (movimento natural da modelo, câmera suave); demais nichos inalterados
+  const APPAREL = typeof (d && d.apparelProduct) === "boolean" ? d.apparelProduct : isApparelText(`${(d && d.productName) || ""} ${(d && d.visualDescription) || ""}`);
+  if (APPAREL) {
+    const UGC_LOCK = "A real authentic UGC creator model wears the exact garment from the keyframe (same color, fabric, cut and details, never changing, no new layers, no logos or text); natural human motion only (breathing, small weight shift, slight turn, hair moving gently), anatomically perfect body with five-finger hands, the garment always clearly visible and never hidden by arms or hair, never a mannequin, never an invisible body, never a floating empty garment, never a loose hand. ";
+    const UGC_NEG = ", mannequin, invisible body, floating garment, empty clothes in the air, disembodied hand, hand holding clothes without a body, extra limbs, extra fingers, deformed face, deformed body, changed garment color, garment morphing, fabric melting, extra clothing layers, text, logos, mirrored, flipped horizontally";
+    shot1.prompt = fit(UGC_LOCK + "SHOT 1 — Mirror UGC: full-length mirror in a bright real room or gym, the model stands with a relaxed confident pose, a slow gentle push-in from full body toward the outfit, steady background with real depth of field." + DRIFT_TAIL + styleTail, true);
+    shotUse.prompt = fit(UGC_LOCK + "SHOT 2 — Lifestyle movement: the model walks or turns slowly outdoors or in a lifestyle studio showing the fit and drape of the fabric, the camera follows with a smooth gentle glide at medium-full framing, natural light and creamy bokeh." + DRIFT_TAIL + styleTail, true);
+    shotMacro.prompt = fit(UGC_LOCK + "SHOT 3 — Fabric detail: smooth slow push-in on the garment worn by the model, showing the real texture, stitching and fit of the fabric, shallow depth of field, steady background, the model stays natural and relaxed." + DRIFT_TAIL + styleTail, true);
+    [shot1, shotUse, shotMacro].forEach((sh) => { sh.klingNegative = ((sh.klingNegative || KLING25_NEGATIVE_PROMPT) + UGC_NEG).slice(0, 1600); sh.veoNegative = ((sh.veoNegative || DUAL_VEO_NEGATIVE_PROMPT) + UGC_NEG).slice(0, 1600); });
+    return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: (DUAL_VEO_NEGATIVE_PROMPT + UGC_NEG).slice(0, 1600), klingNegativePrompt: (KLING25_NEGATIVE_PROMPT + UGC_NEG).slice(0, 1600), shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
+  }
   const relaxSpin = (n) => String(n || "").split(",").map((x) => x.trim()).filter((x) => x && !["spinning", "rotating object", "rotating product", "self-rotation", "turntable", "product spinning on its axis"].includes(x.toLowerCase())).join(", ");
   const FLAT_NEG = (LARGE ? "product tilted sideways, toppling over, falling sideways, leaning 40 degrees, product crowding the frame edges, product too close to camera, " : "") + "edge-on view, flat thin side profile, 90 degree side view, stretched, elongated ruler-like shape, squashed, flattened product, ";
   const HAND_NEG = "thumb over the screen, thumb on the dial, finger covering the dial, fingers over the glass, hand covering the front face, hand covering the product, fingers in front of the product, ";
@@ -5085,6 +5114,7 @@ export async function onRequestPost(context) {
             macroDetail: body.macroDetail || body.detalheMacro || "",
             samePngAsShot0: body.samePngAsShot0 === true,
             largeProduct: typeof body.largeProduct === "boolean" ? body.largeProduct : undefined,
+            apparelProduct: typeof body.apparelProduct === "boolean" ? body.apparelProduct : undefined,
             productName: body.productName || body.nomeProduto || "",
             visualDescription: body.visualDescription || body.detalhesProduto || "",
             elongatedOrHandled: typeof body.elongatedOrHandled === "boolean"
@@ -5345,6 +5375,7 @@ export async function onRequestPost(context) {
             precision: ehProdutoDePrecisao(`${nicheText} ${body?.detalheMacro || body?.macroDetail || ""}`),
             nicheText,
             largeProduct: typeof body?.largeProduct === "boolean" ? body.largeProduct : undefined,
+            apparelProduct: typeof body?.apparelProduct === "boolean" ? body.apparelProduct : undefined,
             productName: body?.nomeProduto || body?.productName || "",
             visualDescription: body?.detalhesProduto || body?.visualDescription || "",
             specsSummary: body?.specsSummary || "",

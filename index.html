@@ -7180,7 +7180,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         return /(?<![a-zà-ú])(pote|potes|suplemento|creatina|whey|prote[íi]na|garrafa|squeeze|galão|galao|frasco grande|camiseta|camisa|vestido|jaqueta|moletom|casaco|cal[çc]a|roupa|bolsa|mochila|liquidificador|air ?fryer|fritadeira|ventilador|aspirador|batedeira|cafeteira|panela|cadeira|mesa|sof[áa]|m[óo]vel|colch[ãa]o|travesseiro|caixa de som|bottle|jar|supplement|shirt|dress|jacket|backpack|blender|vacuum|chair|sofa|furniture)(?![a-zà-ú])/i.test(blob);
       } catch (e) { return false; }
     };
+    // v166: vestuário/moda → UGC com modelo real (modelo nunca é espelhada; padrão = false para proteger os demais nichos)
+    window.NX_PRODUCT_IS_APPAREL = function (extra) {
+      try {
+        const g = (id) => (document.getElementById(id)?.value || "");
+        const blob = (g("inlineProductName") + " " + g("productDetailHint") + " " + String(extra || "")).toLowerCase();
+        return /(?<![a-zà-ú])(roupa|roupas|vestu[áa]rio|conjunto fitness|conjunto de academia|conjunto de treino|legging|top fitness|shorts?|vestido|camiseta|camisa|blusa|cropped|regata|saia|cal[çc]a|jeans|jaqueta|casaco|moletom|macac[ãa]o|biqu[íi]ni|mai[ôo]|sunga|cal[çc]ado|t[êe]nis|sand[áa]lia|chinelo|bota|sapatilha|sapato|dress|t-shirt|hoodie|jacket|leggings|bikini|swimsuit|sneakers?|apparel|outfit)(?![a-zà-ú])/i.test(blob);
+      } catch (e) { return false; }
+    };
     window.NX_ALT_SIDES_ON = function (extra) {
+      if (window.NX_PRODUCT_IS_APPAREL && window.NX_PRODUCT_IS_APPAREL(extra)) return false; // v166: modelo real não é espelhada
       const el = document.getElementById("nxAlternarLados");
       const on = !el || el.checked;
       if (on && window.NX_PRODUCT_HAS_TEXT(extra)) { console.info("[v163] Alternar Lados desligado automaticamente: texto/rótulo detectado no produto."); return false; }
@@ -8346,6 +8355,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 directorScenePrompt: (roleOverride === "kf_scene_float" || roleOverride === "kf_scene_mid" || roleOverride === "kf_scene_use" || roleOverride === "kf_scene_detail") ? ((window.nxLockedEnvFor ? window.nxLockedEnvFor() : "") || "") : ((dirScenePick && dirScenePick.visual_prompt) || ""),
                 elongatedOrHandled: typeof (dirFields && dirFields.elongatedOrHandled) === "boolean" ? dirFields.elongatedOrHandled : undefined,
                 largeProduct: window.NX_PRODUCT_IS_LARGE(),
+                apparelProduct: window.NX_PRODUCT_IS_APPAREL(),
                 productName: (inlineProductName?.value || "").trim(),
                 visualDescription: (document.getElementById("productDetailHint")?.value || "").trim(),
                 macroDetail: (document.getElementById("macroTarget")?.value || "").trim()
@@ -8684,6 +8694,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     sceneRole: act.role || "",
                     engine: chosenEngine,
                     largeProduct: window.NX_PRODUCT_IS_LARGE(),
+                apparelProduct: window.NX_PRODUCT_IS_APPAREL(),
                     videoEngine: isVeoUltra ? "veo-3.1-ultra" : (isVeoContinuous ? (document.getElementById("nxSelectMotorCusto")?.value === "eco" ? "dual-kling-eco" : "dual-veo-fast") : (isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? "veo-3.1" : undefined))))),
                     usedDirectionSignatures: Array.isArray(window.__nxUsedVeoSignatures) ? window.__nxUsedVeoSignatures.slice(-12) : undefined,
                     keyframeImages: keyframeImagesSend,
