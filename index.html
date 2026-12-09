@@ -7185,7 +7185,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       try {
         const g = (id) => (document.getElementById(id)?.value || "");
         const blob = (g("inlineProductName") + " " + g("productDetailHint") + " " + String(extra || "")).toLowerCase();
-        return /(?<![a-zà-ú])(roupa|roupas|vestu[áa]rio|conjunto fitness|conjunto de academia|conjunto de treino|legging|top fitness|shorts?|vestido|camiseta|camisa|blusa|cropped|regata|saia|cal[çc]a|jeans|jaqueta|casaco|moletom|macac[ãa]o|biqu[íi]ni|mai[ôo]|sunga|cal[çc]ado|t[êe]nis|sand[áa]lia|chinelo|bota|sapatilha|sapato|dress|t-shirt|hoodie|jacket|leggings|bikini|swimsuit|sneakers?|apparel|outfit)(?![a-zà-ú])/i.test(blob);
+        return /(?<![a-zà-ú])(roupa|roupas|vestu[áa]rio|conjunto fitness|conjunto de academia|conjunto de treino|legging|top fitness|shorts|short (?:fitness|saia|jeans|academia)|vestido|camiseta|camisa|blusa|cropped|regata|saia|cal[çc]a|jeans|jaqueta|casaco|moletom|macac[ãa]o|biqu[íi]ni|mai[ôo]|lingerie|pijama|sunga|cal[çc]ado|t[êe]nis|sand[áa]lia|chinelo|bota|sapatilha|sapato|dress|t-shirt|hoodie|jacket|leggings|bikini|swimsuit|sneakers?|apparel|outfit)(?![a-zà-ú])/i.test(blob);
+      } catch (e) { return false; }
+    };
+    // v166b: calçado (tênis, bota, sandália, sapato) → KF2 plano médio-baixo
+    window.NX_PRODUCT_IS_FOOTWEAR = function (extra) {
+      try {
+        const g = (id) => (document.getElementById(id)?.value || "");
+        const blob = (g("inlineProductName") + " " + g("productDetailHint") + " " + String(extra || "")).toLowerCase();
+        return /(?<![a-zà-ú])(t[êe]nis|cal[çc]ados?|botas?|sand[áa]lias?|sapatos?|sapatilhas?|chinelos?|sneakers?|shoes?|boots?|sandals?)(?![a-zà-ú])/i.test(blob);
       } catch (e) { return false; }
     };
     window.NX_ALT_SIDES_ON = function (extra) {
@@ -8356,6 +8364,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 elongatedOrHandled: typeof (dirFields && dirFields.elongatedOrHandled) === "boolean" ? dirFields.elongatedOrHandled : undefined,
                 largeProduct: window.NX_PRODUCT_IS_LARGE(),
                 apparelProduct: window.NX_PRODUCT_IS_APPAREL(),
+                footwearProduct: window.NX_PRODUCT_IS_FOOTWEAR(),
                 productName: (inlineProductName?.value || "").trim(),
                 visualDescription: (document.getElementById("productDetailHint")?.value || "").trim(),
                 macroDetail: (document.getElementById("macroTarget")?.value || "").trim()
@@ -8695,6 +8704,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     engine: chosenEngine,
                     largeProduct: window.NX_PRODUCT_IS_LARGE(),
                 apparelProduct: window.NX_PRODUCT_IS_APPAREL(),
+                footwearProduct: window.NX_PRODUCT_IS_FOOTWEAR(),
                     videoEngine: isVeoUltra ? "veo-3.1-ultra" : (isVeoContinuous ? (document.getElementById("nxSelectMotorCusto")?.value === "eco" ? "dual-kling-eco" : "dual-veo-fast") : (isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? "veo-3.1" : undefined))))),
                     usedDirectionSignatures: Array.isArray(window.__nxUsedVeoSignatures) ? window.__nxUsedVeoSignatures.slice(-12) : undefined,
                     keyframeImages: keyframeImagesSend,
