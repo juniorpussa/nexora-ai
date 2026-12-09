@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v177b_safe_hero_decode";
+const PIPELINE_VERSION = "v178_manifest_9scenes_1080p_budget_lock";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2065,7 +2065,7 @@ const UNBRANDED_NEG = ", brand name, invented brand, fake logo, invented logo, r
 function isGroundedProduct(t) {
   const s = String(t || "");
   const bp = conversionBlueprintFor(s);
-  return Boolean((bp && (bp.key === "aspirador" || bp.key === "ferramenta" || bp.key === "suplemento")) || /(?<![a-zà-ú])(automotiv\w*|carro|ve[ií]cul\w*|interior do carro)(?![a-zà-ú])/i.test(s));
+  return Boolean((bp && (bp.key === "aspirador" || bp.key === "ferramenta")) || /(?<![a-zà-ú])(automotiv\w*|carro|ve[ií]cul\w*|interior do carro)(?![a-zà-ú])/i.test(s));
 }
 function groundedSurfaceFor(t) {
   const bp = conversionBlueprintFor(t);
@@ -2075,8 +2075,21 @@ function groundedSurfaceFor(t) {
 // v176: trava absoluta da frente do rótulo (potes/frascos/produtos com rótulo; nunca vestuário)
 const LABEL_RULE = "FRONT LABEL ALWAYS FACING THE CAMERA (max +/- 15 degrees gentle angle), the main front brand name and label must remain 100% centered, crisp, upright and completely readable at all times; strictly NO turning to the back or blank side. ";
 const LABEL_NEG = ", back of the product, blank back side, nutrition facts table, turning to the back, orbital sweep, 360 turn, spinning around, rotating product, label turned away, unreadable label";
+function isSportSuppText(t) { const bp = conversionBlueprintFor(String(t || "")); return Boolean(bp && bp.key === "suplemento"); }
+const SPORT_LOOK_TXT = "photorealistic big-budget sports commercial look, deep black #080808, industrial graphite #25282D, intense red #D50924 backlight, metallic silver #BFC5CC reflections and luminous white #F5F5F5 highlights, volumetric lighting, discreet low ground smoke, never cartoon, never video-game, never plastic 3D";
+const SPORT_NOPROD = "ABSOLUTELY NO product, supplement tub, jar, packaging, label or container of the product anywhere in the frame, the floor and surroundings completely free of loose objects (nothing fallen, nothing rolling), ignore the reference product completely, no text, no logos, no watermarks. ";
+const SPORT_NEG = ", supplement tub, product jar, product packaging, product label, letters, text, logo, container on the floor, fallen container, rolling container, objects on the floor";
+const SPORT_CLIP1 = "Clip 1 — adult female athlete running on a treadmill, low camera tracking from the running shoes rising to her focused face, then an impact cut to a technical deadlift from the floor with a barbell and metallic plates, low camera, nothing on the floor besides the barbell and plates; dark luxurious industrial gym, strong red #D50924 backlight, natural sweat, discreet chalk particles, dynamic tracking camera and selective slow motion, correct technique and perfect anatomy; " + SPORT_LOOK_TXT + "; " + SPORT_NOPROD;
+const SPORT_CLIP2 = "Clip 2 — adult female athlete in the same dark industrial gym creating powerful waves with naval battle ropes, then a fast close-up of her hands adjusting a wrist wrap and her concentrated gaze, then white powder falling into an empty transparent shaker bottle (no label, no text), then boxing punches on a heavy bag as the climax; strong red #D50924 backlight, natural sweat, discreet chalk particles, dynamic low-angle and tracking camera, correct technique and perfect anatomy; " + SPORT_LOOK_TXT + "; " + SPORT_NOPROD;
+function sportSupplementScript(nome, sec) {
+  const n = String(nome || "").trim() || "Creatina";
+  const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
+  const mid = sec <= 12 ? "" : sec <= 17 ? " Cada dia é uma escolha, e quem escolhe constância constrói a própria rotina. " + n + " acompanha o seu treino." : sec <= 24 ? " Cada dia é uma escolha, e quem escolhe constância constrói a própria rotina. Foco no processo, um treino de cada vez, sem desculpas. " + n + " acompanha o seu treino." : " Cada dia é uma escolha, e quem escolhe constância constrói a própria rotina. Foco no processo, um treino de cada vez, sem desculpas. Quem aparece todos os dias vai mais longe. Mentalidade de campeão se treina na repetição. " + n + " acompanha o seu treino, da primeira à última série.";
+  return (base + (mid || " " + n + ".") + " Clique na sacolinha aqui embaixo.").replace(/\s{2,}/g, " ").trim();
+}
 function isLabeledProduct(t, hasText, apparel) {
   if (apparel) return false;
+  if (isSportSuppText(t)) return false; // v178: campanha esportiva — produto só aparece via Hero PNG no Canvas
   const bp = conversionBlueprintFor(t);
   return hasText === true || Boolean(bp && bp.key === "suplemento");
 }
@@ -2176,7 +2189,7 @@ function buildCleanBenchKeyframePromptCore(shotIdx = 0, sceneHint = "", identity
   }
 
   const anchorText = cleanInlineText(opts.directorIdentity || identityAnchor, 240) || "exact single commercial product";
-  const styleLine = (!isLabeledProduct(`${opts.productName || ""} ${opts.visualDescription || ""}`, opts.hasText, APPAREL) ? UNBRANDED_RULE : "") + (opts.styleVisual ? "STYLE DIRECTION (look and mood only, never changes the product): " + cleanInlineText(opts.styleVisual, 130) + ". " : "") + assembledRuleFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
+  const styleLine = ((!isLabeledProduct(`${opts.productName || ""} ${opts.visualDescription || ""}`, opts.hasText, APPAREL) && !isSportSuppText(`${opts.productName || ""} ${opts.visualDescription || ""}`)) ? UNBRANDED_RULE : "") + (opts.styleVisual ? "STYLE DIRECTION (look and mood only, never changes the product): " + cleanInlineText(opts.styleVisual, 130) + ". " : "") + assembledRuleFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
   const dirSurface = cleanInlineText(opts.directorSurface || "", 150);
   const dirPosture = cleanInlineText(opts.directorPosture || "", 160);
   // Sem cena dirigida pelo veoDirector, o keyframe usa o micro-ambiente do nicho para ESTA tomada (antes herdava o texto cru do prompt do cliente = mesmo fundo sempre).
@@ -2203,6 +2216,15 @@ function buildCleanBenchKeyframePromptCore(shotIdx = 0, sceneHint = "", identity
   }
   // v138: keyframe do VÍDEO = Hero PNG composto DENTRO do cenário 3D escolhido (FLUX 3 Edit), produto estável em primeiro plano, margem segura, sem rotação/deformação.
   const BP = conversionBlueprintFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
+  if (BP && BP.key === "suplemento" && (role === "kf_scene_float" || role === "kf_scene_use")) { // v178: KF1/KF2 = atletas em treino, ZERO produto (o Hero PNG real entra só nas cenas 1, 2 e 9 do Canvas)
+    return sanitizeVideoPositivePrompt(
+      role === "kf_scene_float"
+        ? "Ultra-realistic cinematic vertical portrait (Keyframe 1): an adult female athlete running on a treadmill in a dark luxurious industrial gym, LOW camera angle starting at the running shoes and rising toward her focused face, strong red #D50924 backlight and white spotlights, natural sweat, discreet low smoke, correct running form, anatomically perfect (two legs, five-finger hands), centered in the 20%-80% vertical safe zone. " + SPORT_LOOK_TXT + ". " + SPORT_NOPROD
+        : "Ultra-realistic cinematic vertical portrait (Keyframe 2): an adult female athlete in the same dark industrial gym whipping heavy naval battle ropes into powerful waves, strong red #D50924 backlight, natural sweat, discreet magnesium chalk particles, dynamic low-angle framing, correct technique, anatomically perfect (two arms, five-finger hands), centered in the 20%-80% vertical safe zone. " + SPORT_LOOK_TXT + ". " + SPORT_NOPROD,
+      2400,
+      { appendShield: false }
+    );
+  }
   if (role === "kf_scene_float" && isGroundedProduct(`${opts.productName || ""} ${opts.visualDescription || ""}`)) {
     const GS = groundedSurfaceFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
     return sanitizeVideoPositivePrompt(
@@ -2382,6 +2404,12 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
       shot1.klingNegative = (GROUND_NEG.slice(2) + ", " + (shot1.klingNegative || "")).slice(0, 1600);
       shot1.veoNegative = (GROUND_NEG.slice(2) + ", " + (shot1.veoNegative || "")).slice(0, 1600);
     }
+    const SUPP = !APP && isSportSuppText(txt);
+    if (SUPP && out.shots && out.shots[0] && out.shots[1]) { // v178: no máximo 2 clipes fal.ai; ambos de atletas, zero produto
+      out.shots[0].prompt = SPORT_CLIP1.slice(0, 1480);
+      out.shots[1].prompt = SPORT_CLIP2.slice(0, 1480);
+      [out.shots[0], out.shots[1]].forEach((sh) => { sh.klingNegative = (SPORT_NEG.slice(2) + ", " + (sh.klingNegative || "")).slice(0, 1600); sh.veoNegative = (SPORT_NEG.slice(2) + ", " + (sh.veoNegative || "")).slice(0, 1600); });
+    }
     const LABELED = isLabeledProduct(txt, d && d.hasText, APP);
     if (LABELED) { // v176: trava da frente do rótulo + sem órbita/giro nos clipes de potes, frascos e produtos com rótulo
       const L = " " + LABEL_RULE.trim();
@@ -2395,7 +2423,7 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
         sh.veoNegative = (LABEL_NEG.slice(2) + ", " + (sh.veoNegative || "")).slice(0, 1600);
       });
     }
-    if (!d || (d.hasText !== true && !LABELED)) {
+    if (!SUPP && (!d || (d.hasText !== true && !LABELED))) {
       const U = " " + UNBRANDED_RULE.trim();
       (out.shots || []).forEach((sh) => {
         let p = String(sh.prompt || "");
@@ -3239,7 +3267,7 @@ async function generateNarrationScript(body, falKey) {
     }
     const cleaned = cleanScriptOutput(raw);
     const scan = sanitizeTrademarks(cleaned, "pt");
-    const text = nxFixSpeechText(ensureCommercialLengthAndCta(stripInventedDosages(stripInventedCounts(sanitizeCopyClaims(scan.text, { specs: specs }), `${nome} ${visual} ${macro} ${specs}`), `${nome} ${visual} ${macro} ${specs}`).replace(/\s{2,}/g, " ").trim()));
+    const text = isSportSuppText(`${nome} ${visual}`) ? nxFixSpeechText(sportSupplementScript(nome, sec)) : nxFixSpeechText(ensureCommercialLengthAndCta(stripInventedDosages(stripInventedCounts(sanitizeCopyClaims(scan.text, { specs: specs }), `${nome} ${visual} ${macro} ${specs}`), `${nome} ${visual} ${macro} ${specs}`).replace(/\s{2,}/g, " ").trim()));
     if (text.length < 60) {
       lastErr = "roteiro curto demais";
       continue;

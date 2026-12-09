@@ -4873,6 +4873,62 @@ function nxHeroBox(img) {
   } catch (e) { /* mantém caixa total */ }
   img.__nxBox = box; return box;
 }
+function nxSportBg(c2d, W, H, glow) {
+  let g = c2d.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#080808"); g.addColorStop(0.62, "#25282D"); g.addColorStop(1, "#080808"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, H);
+  g = c2d.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.42, H * 0.5); g.addColorStop(0, "rgba(213,9,36," + (0.58 * glow).toFixed(3) + ")"); g.addColorStop(0.5, "rgba(213,9,36," + (0.18 * glow).toFixed(3) + ")"); g.addColorStop(1, "rgba(213,9,36,0)"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, H);
+}
+// v178 Cena 1 (0–1,2s): superzoom macro fechado só nas letras metálicas do rótulo ORIGINAL do Hero PNG (nunca mostra o pote inteiro), feixe vermelho e partículas sobre #080808
+function nxDrawSportMacro(c2d, img, cEl, dur) {
+  const W = canvas.width, H = canvas.height, p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur)));
+  c2d.save(); c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1; c2d.filter = "none";
+  c2d.fillStyle = "#080808"; c2d.fillRect(0, 0, W, H);
+  const b = nxHeroBox(img), cw0 = b.w * (0.46 - 0.08 * (1 - Math.pow(1 - p, 3))), ch0 = cw0 * H / W;
+  const sx = b.x + b.w * 0.5 - cw0 / 2, sy = Math.max(b.y, Math.min(b.y + b.h - ch0, b.y + b.h * 0.40 - ch0 / 2));
+  c2d.drawImage(img, sx, sy, cw0, ch0, 0, 0, W, H);
+  c2d.globalCompositeOperation = "lighter";
+  const bx = -W * 0.5 + p * W * 2.0, bg = c2d.createLinearGradient(bx - W * 0.2, 0, bx + W * 0.2, H * 0.3); bg.addColorStop(0, "rgba(213,9,36,0)"); bg.addColorStop(0.5, "rgba(213,9,36,0.42)"); bg.addColorStop(1, "rgba(213,9,36,0)"); c2d.fillStyle = bg; c2d.fillRect(0, 0, W, H);
+  for (let i = 0; i < 22; i++) { const px = ((Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1) * W + cEl * (14 + (i % 5) * 6)) % W, py = H - ((Math.abs(Math.sin(i * 78.233) * 43758.5453) % 1) * H + cEl * (40 + (i % 6) * 14)) % H; c2d.globalAlpha = 0.25 + 0.3 * ((i * 5) % 4) / 4; c2d.fillStyle = "#F5F5F5"; c2d.beginPath(); c2d.arc(px, py, 1 + (i % 3) * 0.8, 0, Math.PI * 2); c2d.fill(); }
+  c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1;
+  const vg = c2d.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.55)"); c2d.fillStyle = vg; c2d.fillRect(0, 0, W, H);
+  c2d.restore();
+}
+// v178 Cena 2 (1,2–2,6s): plataforma circular de aço escuro com holofotes acendendo e a embalagem só em SILHUETA contraluz (sem revelar o rótulo)
+function nxDrawSportSilhouette(c2d, img, cEl, dur) {
+  const W = canvas.width, H = canvas.height, p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur))), lit = Math.min(1, p * 1.6);
+  c2d.save(); c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1; c2d.filter = "none";
+  nxSportBg(c2d, W, H, 0.35 + 0.65 * lit);
+  const py = H * 0.70;
+  c2d.save(); c2d.globalCompositeOperation = "lighter";
+  [[0.12, 0], [0.88, 0]].forEach(([sx0]) => { const x0 = W * sx0, g = c2d.createLinearGradient(x0, 0, W / 2, py); g.addColorStop(0, "rgba(245,245,245," + (0.34 * lit).toFixed(3) + ")"); g.addColorStop(1, "rgba(213,9,36," + (0.10 * lit).toFixed(3) + ")"); c2d.fillStyle = g; c2d.beginPath(); c2d.moveTo(x0 - W * 0.04, 0); c2d.lineTo(x0 + W * 0.04, 0); c2d.lineTo(W / 2 + W * 0.22, py); c2d.lineTo(W / 2 - W * 0.22, py); c2d.closePath(); c2d.fill(); });
+  c2d.restore();
+  c2d.save(); c2d.translate(W / 2, py + H * 0.012); c2d.scale(1, 0.2);
+  const pg = c2d.createRadialGradient(0, 0, 10, 0, 0, W * 0.5); pg.addColorStop(0, "#25282D"); pg.addColorStop(0.7, "#7b8189"); pg.addColorStop(0.92, "#BFC5CC"); pg.addColorStop(1, "#25282D"); c2d.fillStyle = pg; c2d.beginPath(); c2d.arc(0, 0, W * 0.5, 0, Math.PI * 2); c2d.fill();
+  c2d.strokeStyle = "rgba(213,9,36," + (0.7 * lit).toFixed(2) + ")"; c2d.lineWidth = 6; c2d.beginPath(); c2d.arc(0, 0, W * 0.44, 0, Math.PI * 2); c2d.stroke(); c2d.restore();
+  const b = nxHeroBox(img); let th = H * 0.50, k = th / b.h, tw = b.w * k; if (tw > W * 0.78) { k = (W * 0.78) / b.w; tw = b.w * k; th = b.h * k; }
+  if (!img.__nxSil) { try { const c = document.createElement("canvas"); c.width = Math.max(2, Math.round(b.w)); c.height = Math.max(2, Math.round(b.h)); const g = c.getContext("2d"); g.drawImage(img, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height); g.globalCompositeOperation = "source-in"; g.fillStyle = "#050505"; g.fillRect(0, 0, c.width, c.height); img.__nxSil = c; } catch (e) { img.__nxSil = null; } }
+  const dx = W / 2 - tw / 2, dy = py - th;
+  c2d.save(); c2d.shadowColor = "rgba(213,9,36," + (0.85 * lit).toFixed(2) + ")"; c2d.shadowBlur = 46; if (img.__nxSil) c2d.drawImage(img.__nxSil, 0, 0, img.__nxSil.width, img.__nxSil.height, dx, dy, tw, th); c2d.restore();
+  c2d.save(); c2d.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 5; i++) { const x = ((i * 0.27 + cEl * 0.03 * (i % 2 ? 1 : -1)) % 1.3 + 1.3) % 1.3 * W - W * 0.15, sg = c2d.createRadialGradient(x, py, 4, x, py, W * 0.34); sg.addColorStop(0, "rgba(191,197,204,0.08)"); sg.addColorStop(1, "rgba(191,197,204,0)"); c2d.fillStyle = sg; c2d.fillRect(0, py - H * 0.08, W, H * 0.16); }
+  c2d.restore(); c2d.restore();
+}
+// v178: tipografia de pós-produção nítida na zona segura (topo), sem alpha/cross-fade: DISCIPLINA TODOS OS DIAS. (treino) | SUPERE SEUS LIMITES. (clímax) | CTA padrão (cena 9, antes do cartão final da CTA)
+function nxDrawSportType(c2d, seg, cEl, clockSec, totalSec) {
+  const q = seg.sportScene; let txt = "";
+  if (q >= 2 && q <= 6) txt = "DISCIPLINA TODOS OS DIAS.";
+  else if (q === 7) txt = "SUPERE SEUS LIMITES.";
+  else if (q === 8 && clockSec < Math.max(0.5, totalSec - 2.15)) txt = "CLIQUE NA SACOLINHA AQUI EMBAIXO.";
+  if (!txt || cEl < 0.12) return;
+  const W = canvas.width, H = canvas.height;
+  c2d.save(); c2d.globalAlpha = 1; c2d.globalCompositeOperation = "source-over"; c2d.textAlign = "center"; c2d.textBaseline = "middle";
+  const fs = Math.round(W * (txt.length > 26 ? 0.056 : 0.066)); c2d.font = '900 ' + fs + 'px "Montserrat", "Plus Jakarta Sans", Arial, sans-serif';
+  const y = H * 0.15, tw = c2d.measureText(txt).width;
+  c2d.fillStyle = "rgba(8,8,8,0.62)"; c2d.fillRect(W / 2 - tw / 2 - 22, y - fs * 0.8, tw + 44, fs * 1.6);
+  c2d.fillStyle = "#D50924"; c2d.fillRect(W / 2 - tw / 2 - 22, y + fs * 0.8 - 5, tw + 44, 5);
+  c2d.lineWidth = Math.max(3, fs * 0.08); c2d.strokeStyle = "rgba(0,0,0,0.85)"; c2d.strokeText(txt, W / 2, y);
+  c2d.fillStyle = "#F5F5F5"; c2d.fillText(txt, W / 2, y);
+  c2d.restore();
+}
 function nxDrawSportReveal(c2d, img, cEl, dur) {
   const W = canvas.width, H = canvas.height, p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur)));
   c2d.save(); c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1; c2d.filter = "none";
@@ -5965,7 +6021,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       if (!OfflineCtx) return null;
       const sr = 48000;
-      const totalSamples = Math.max(sr, Math.ceil((totalSec + 0.05) * sr));
+      const totalSamples = Math.max(sr, Math.round(totalSec * sr)); // v178: áudio cortado exatamente na duração do vídeo (< 1 quadro)
       const offCtx = new OfflineCtx(2, totalSamples, sr);
 
       const comp = offCtx.createDynamicsCompressor();
@@ -6143,7 +6199,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return mixedOut;
     }
 
-    async function pickSupportedWebCodecsVideoConfig(width, height, fps) {
+    async function pickSupportedWebCodecsVideoConfig(width, height, fps, bitrate = 7500000) {
       if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return null;
       const codecs = ["avc1.640028", "avc1.4d0028", "avc1.42E028", "avc1.420028", "avc1.42001f"];
       const accels = ["no-preference", "prefer-software"];
@@ -6153,7 +6209,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             codec,
             width,
             height,
-            bitrate: 7500000,
+            bitrate,
             framerate: fps,
             hardwareAcceleration: hw,
             avc: { format: "avc" }
@@ -6219,10 +6275,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         try {
           let hb = it.blob;
           if (!hb && it.heroUrl) { const r = await fetch(it.heroUrl, { mode: "cors" }); if (!r.ok) throw new Error("hero http " + r.status); hb = await r.blob(); }
-          it.__preloaded = await nxSafeHeroLoad(hb, allowLightBg);
+          it.__preloaded = window.__nxHeroLoadedOnce && window.__nxHeroLoadedOnce.blob === hb ? window.__nxHeroLoadedOnce.obj : await nxSafeHeroLoad(hb, allowLightBg);
+          if (hb) window.__nxHeroLoadedOnce = { blob: hb, obj: it.__preloaded };
         } catch (e) {
           console.warn("[v177b] Hero PNG não decodificou; Cena 09 usa o Clipe 1 estabilizado:", e && e.message || e);
-          if (it.heroFallback) Object.assign(it, it.heroFallback, { sportReveal: false, sportScene: 8, dualScene: 8 });
+          if (it.heroFallback) { const sc = it.sportScene; Object.assign(it, it.heroFallback, { sportReveal: false, sportScene: sc, dualScene: sc }); }
           else { it.sportReveal = false; }
         }
       }
@@ -6670,7 +6727,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         const finalPanX = isContinuousNative ? 0 : (panX + (isHumanSegNow ? 0 : jPan * dir));
         if (seg.sportReveal && activeDrawable) {
-          nxDrawSportReveal(ctx, activeDrawable, cEl, seg.dur); // v177: Grande Revelação — Hero PNG real estabilizado até o último quadro
+          if (seg.sportScene === 0) nxDrawSportMacro(ctx, activeDrawable, cEl, seg.dur);
+          else if (seg.sportScene === 1) nxDrawSportSilhouette(ctx, activeDrawable, cEl, seg.dur);
+          else nxDrawSportReveal(ctx, activeDrawable, cEl, seg.dur); // v177: Grande Revelação — Hero PNG real estabilizado até o último quadro
         } else if (!isContinuousNative && seg.nxWhip && typeof window.NX_V48_DRAW_WHIP === "function") {
           // v48: escala fixa 1.0 + whip-pan direcional nas viradas (sem cortar bordas)
           window.NX_V48_DRAW_WHIP(ctx, canvas, activeDrawable, activeCrop, {
@@ -6709,7 +6768,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const punchT = 1; // v155: sem punch (trepidação)
           const punchEase = punchT >= 1 ? 1 : 1 - Math.pow(2, -10 * punchT); // easeOutExpo
           zs *= 1 + 0.14 * (1 - punchEase);       // golpe de zoom que assenta em 0,30s
-          const UTIL_CUT = typeof window.NX_PRODUCT_IS_UTILITY === "function" && window.NX_PRODUCT_IS_UTILITY(); // v170: feixe diagonal desligado em utilidades
+          const UTIL_CUT = (typeof window.NX_PRODUCT_IS_UTILITY === "function" && window.NX_PRODUCT_IS_UTILITY()) || seg.sportScene >= 0; // v178: sem feixe/overlay fantasma nas cenas esportivas // v170: feixe diagonal desligado em utilidades
           drawFocusedCover(ctx, activeDrawable, activeCrop, zs, fx, fy, ang);
           { // v151: partículas luminosas suaves (camada 2D, sem tocar nos pixels do produto além de um brilho aditivo sutil)
             ctx.save();
@@ -6774,6 +6833,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // CTA Animado / Placa Final Limpa (bloqueado 100% no Modo Limpo)
         const ctaWindow = ctaMode === "endcard" ? 1.85 : 2.15;
+        if (seg.sportScene >= 0) nxDrawSportType(ctx, seg, cEl, clockSec, totalSec); // v178: tipografia de pós-produção (corte seco, sem alpha)
         const ctaActiveNow = !cleanVideoMode && ctaMode !== "none" && clockSec >= Math.max(0.5, totalSec - ctaWindow);
         if (ctaActiveNow && window.NEXORA_UI_OVERLAY && typeof window.NEXORA_UI_OVERLAY.drawCtaOrEndCard === "function") {
           window.NEXORA_UI_OVERLAY.drawCtaOrEndCard(ctx, canvas.width, canvas.height, clockSec, totalSec, ctaMode, endCardContact);
@@ -6863,8 +6923,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const FPS = 30;
         const [muxerLib, vCfg] = await Promise.all([
           ensureMp4MuxerLoaded(),
-          pickSupportedWebCodecsVideoConfig(canvas.width, canvas.height, FPS)
+          (async () => (await pickSupportedWebCodecsVideoConfig(1080, 1920, FPS, 12000000)) || (await pickSupportedWebCodecsVideoConfig(canvas.width, canvas.height, FPS)))() // v178: Full HD 1080x1920 nativo no MP4 (fallback: tamanho do canvas)
         ]);
+        const ENC_W = (vCfg && vCfg.width) || canvas.width, ENC_H = (vCfg && vCfg.height) || canvas.height;
+        const encCanvas = (ENC_W !== canvas.width || ENC_H !== canvas.height) ? Object.assign(document.createElement("canvas"), { width: ENC_W, height: ENC_H }) : null;
+        const encCtx = encCanvas ? encCanvas.getContext("2d") : null;
+        if (encCtx) { encCtx.imageSmoothingEnabled = true; encCtx.imageSmoothingQuality = "high"; }
         const hasAudioNeed = Boolean(voiceDecodedForSubs || soundtrackDecoded || withSfx);
         const aCfg = hasAudioNeed ? await pickSupportedWebCodecsAudioConfig(48000, 2) : null;
 
@@ -6892,7 +6956,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const target = new muxerLib.ArrayBufferTarget();
           const muxer = new muxerLib.Muxer({
             target,
-            video: { codec: "avc", width: canvas.width, height: canvas.height },
+            video: { codec: "avc", width: ENC_W, height: ENC_H },
             audio: (mixedAudioBuf && aCfg) ? { codec: "aac", numberOfChannels: 2, sampleRate: 48000 } : undefined,
             fastStart: "in-memory",
             firstTimestampBehavior: "offset"
@@ -7025,7 +7089,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               miniCtx.drawImage(canvas, 0, 0, 135, 240);
             }
 
-            const vf = new VideoFrame(canvas, {
+            if (encCtx) encCtx.drawImage(canvas, 0, 0, ENC_W, ENC_H);
+            const vf = new VideoFrame(encCanvas || canvas, {
               timestamp: Math.round((f * 1000000) / FPS),
               duration: frameDurUs
             });
@@ -7934,24 +7999,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP()) {
           // v177: 9 cenas cronológicas (proporcionais a qualquer duração; em 15s = 0/1,2/2,6/4,0/5,4/6,8/8,1/9,6/11,8/15,0). Cena 9 = Hero PNG real recortado estabilizado até o último quadro
           const B9 = [0, 1.2, 2.6, 4.0, 5.4, 6.8, 8.1, 9.6, 11.8, 15];
-          const SC9 = [[0, 0.0], [0, 0.35], [1, 0.0], [1, 0.30], [1, 0.55], [1, 0.15], [0, 0.55], [1, 0.45], [0, 0.60]];
+          const dS = B9.slice(1).map((e, i) => Number((((e - B9[i]) / 15) * durSec).toFixed(4)));
           let heroBlob = null;
           try { const mm = /^data:([^;]+);base64,(.*)$/.exec(window.__nxHeroPngDataUrl || ""); if (mm) { const bin = atob(mm[2]), u8 = new Uint8Array(bin.length); for (let q = 0; q < bin.length; q++) u8[q] = bin.charCodeAt(q); heroBlob = new Blob([u8], { type: mm[1] }); } } catch (e) { heroBlob = null; }
-          return SC9.map(([ci0, st0], i) => {
-            const dur = Number((((B9[i + 1] - B9[i]) / 15) * durSec).toFixed(4));
-            const heroRemote = (!heroBlob && /^https?:/i.test(String(window.__nxHeroPngDataUrl || window.__nxHeroPngRemoteUrl || ""))) ? String(window.__nxHeroPngDataUrl || window.__nxHeroPngRemoteUrl) : (!heroBlob && window.__nxHeroPngRemoteUrl ? String(window.__nxHeroPngRemoteUrl) : "");
-            if (i === 8 && (heroBlob || heroRemote)) {
-              const fw = Math.min(0.9, dur / 5), fst = Math.max(0, Math.min(1 - fw, two ? 0.60 : 0.88));
-              return { type: "image", blob: heroBlob, heroUrl: heroRemote, heroFallback: mk(baseGenerated[0], Number(fst.toFixed(3)), Number((fst + fw).toFixed(3)), "continuous_10s", dur), act: baseGenerated[0].act, cutStyle: "continuous_10s", sliceStart: 0, sliceEnd: 1, nxDur: dur, nxWhip: false, noArtTransitions: true, cleanMode: isCleanAssemble, dur, dualScene: 8, sportScene: 8, sportReveal: true };
+          const heroRemote = (!heroBlob) ? String((/^https?:/i.test(String(window.__nxHeroPngDataUrl || "")) ? window.__nxHeroPngDataUrl : window.__nxHeroPngRemoteUrl) || "") : "";
+          const haveHero = Boolean(heroBlob || heroRemote);
+          // janelas sequenciais dentro de cada clipe (clipe 1 = cenas 3-4 | clipe 2 = cenas 5-8): tempo real quando cabe, senão proporcional (câmera lenta leve)
+          const grp = (idxs) => { const tot = idxs.reduce((s, i) => s + dS[i], 0); const real = tot <= 4.6; let acc = 0; return idxs.map((i) => { const w = real ? dS[i] / 5 : (dS[i] / tot) * 0.96; const st = real ? Math.min(1 - w, acc / 5 + (idxs.indexOf(i) * 0.04)) : acc; acc += real ? dS[i] : w; return [Number(Math.max(0, st).toFixed(3)), Number(Math.min(1, Math.max(0, st) + w).toFixed(3))]; }); };
+          const W1 = grp([2, 3]), W2 = grp([4, 5, 6, 7]);
+          const clipFor = (i) => baseGenerated[(two && i >= 4 && i <= 7) ? 1 : 0];
+          const winFor = (i) => (i === 2 ? W1[0] : i === 3 ? W1[1] : i >= 4 && i <= 7 ? W2[i - 4] : (i === 0 ? [0.0, Math.min(0.9, dS[0] / 5)] : i === 1 ? [0.10, 0.10 + Math.min(0.85, dS[1] / 5)] : [0.55, 0.55 + Math.min(0.4, dS[8] / 5)]));
+          const mkSeg = (i) => { const w = winFor(i); const seg = mk(clipFor(i), w[0], w[1], "continuous_10s", dS[i]); seg.dur = dS[i]; seg.dualScene = i; seg.sportScene = i; seg.kfBDistinct = Boolean(window.__nxKfBUsed); seg.kfDistinct = Boolean(window.__nxKfDistinct && window.__nxKfDistinct[Math.min(1, (two && i >= 4 && i <= 7) ? 1 : 0)]); return seg; };
+          return dS.map((dur, i) => {
+            if ((i === 0 || i === 1 || i === 8) && haveHero) {
+              // v178: cenas 1, 2 e 9 = composição 2.5D determinística do Hero PNG real (custo zero de API, rótulo 100% original); falha de decodificação => trecho do clipe
+              return { type: "image", blob: heroBlob, heroUrl: heroRemote, heroFallback: mkSeg(i), act: baseGenerated[0].act, cutStyle: "continuous_10s", sliceStart: 0, sliceEnd: 1, nxDur: dur, nxWhip: false, noArtTransitions: true, cleanMode: isCleanAssemble, dur, dualScene: i, sportScene: i, sportReveal: true };
             }
-            const ci = two ? ci0 : 0;
-            const w = Math.min(0.9, dur / 5);
-            const st = Math.max(0, Math.min(1 - w, two ? st0 : (i * 0.11)));
-            const seg = mk(baseGenerated[ci % baseGenerated.length], Number(st.toFixed(3)), Number((st + w).toFixed(3)), "continuous_10s", dur);
-            seg.dur = dur; seg.dualScene = i; seg.sportScene = i;
-            seg.kfBDistinct = Boolean(window.__nxKfBUsed);
-            seg.kfDistinct = Boolean(window.__nxKfDistinct && window.__nxKfDistinct[Math.min(1, ci)]);
-            return seg;
+            return mkSeg(i);
           });
         }
         if (!two) console.warn("[v171] só 1 clipe disponível: 8 janelas disjuntas do mesmo clipe (sem trecho repetido)");
