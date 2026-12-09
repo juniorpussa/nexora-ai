@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v174_grounded_no_fake_brand";
+const PIPELINE_VERSION = "v175_duration_and_regression_shield";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2043,9 +2043,18 @@ function conversionBlueprintFor(t) {
   for (const b of PRODUCT_CONVERSION_BLUEPRINTS) if (b.re.test(s)) return b;
   return null;
 }
-const ACCESSORY_CUE_RX = /(?<![a-zà-ú])(bocal|bocais|bico|bicos|escova|escovas|extensor|2 ?em ?1|dois em um|acess[óo]rios?|ponteira|ponteiras|encaix\w*|acopl\w*)(?![a-zà-ú])/i;
+const ACCESSORY_CUE_RX = /(?<![a-zà-ú])(bocal|bocais|bico|bicos|escova|escovas|extensor|2 ?em ?1|dois em um|ponteira|ponteiras)(?![a-zà-ú])/i;
+// v175: isolamento — relógio, manicure, suplemento e vestuário/fitness NUNCA recebem a regra de acessório acoplado (fluxos aprovados intactos)
+function accessoryCueFor(t) {
+  const s = String(t || "");
+  if (!ACCESSORY_CUE_RX.test(s)) return false;
+  const bp = conversionBlueprintFor(s);
+  if (bp && (bp.key === "relogio" || bp.key === "manicure")) return false;
+  if (isApparelText(s) || /(?<![a-zà-ú])(creatina|whey|suplemento|prote[íi]na|vitamina|col[áa]geno|bcaa)(?![a-zà-ú])/i.test(s)) return false;
+  return true;
+}
 // v173: quando o texto cita bocal/escova/2 em 1 mas nenhuma foto mostra o acessório acoplado, o KF1/KF2 renderiza o produto completo montado
-function assembledRuleFor(t) { return ACCESSORY_CUE_RX.test(String(t || "")) ? "COMPLETE ASSEMBLED PRODUCT: render the full product exactly as sold with its main standard accessory (nozzle, extension, brush or attachment) properly fitted on, never the bare body alone, with the exact component count and no invented parts. " : ""; }
+function assembledRuleFor(t) { return accessoryCueFor(t) ? "COMPLETE ASSEMBLED PRODUCT: render the full product exactly as sold with its main standard accessory (nozzle, extension, brush or attachment) properly fitted on, never the bare body alone, with the exact component count and no invented parts. " : ""; }
 // v174: produtos apoiados (aspirador/automotivo/ferramentas) NUNCA flutuam: KF1/Clipe 1 em superfície sólida + push-in suave (máx. 15 graus), sem órbita
 const UNBRANDED_RULE = "clean smooth unbranded product housing; strictly NO invented brand names, NO fake logos, NO random letters or text stamped on the product. ";
 const UNBRANDED_NEG = ", brand name, invented brand, fake logo, invented logo, random letters, stamped text, text on the product housing";
@@ -3000,7 +3009,7 @@ async function generateNarrationScript(body, falKey) {
           ? "encerre OBRIGATORIAMENTE nos últimos 2 segundos chamando para mandar mensagem no WhatsApp aqui embaixo"
           : platform.includes("face")
             ? "encerre OBRIGATORIAMENTE nos últimos 2 segundos chamando para tocar em Saiba Mais aqui embaixo"
-            : "encerre OBRIGATORIAMENTE nos últimos 2 segundos (8.0s–10.0s) com UMA frase final de CTA forte para TikTok Shop contendo EXATAMENTE a expressão 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'; grafia correta 'embaixo', nunca 'no botão'), PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo', preços, marcas externas ou falsa escassez (nada de 'últimas unidades', 'estoque limitado', 'antes que acabe')";
+            : "encerre OBRIGATORIAMENTE nos últimos 2 segundos (" + (sec - 2).toFixed(1) + "s–" + sec.toFixed(1) + "s) com UMA frase final de CTA forte para TikTok Shop contendo EXATAMENTE a expressão 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'; grafia correta 'embaixo', nunca 'no botão'), PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo', preços, marcas externas ou falsa escassez (nada de 'últimas unidades', 'estoque limitado', 'antes que acabe')";
 
   const systemPrompt =
     "Você é um locutor e copywriter brasileiro especialista em comerciais vibrantes de TV e vídeos campeões de vendas no TikTok Shop. Escreve narrações enérgicas, naturais, dinâmicas em português do Brasil, sem clichês robóticos e na contagem EXATA de caracteres solicitada.";
@@ -4122,7 +4131,7 @@ async function triageProductPhotos(body, falKey) {
     const unitCounts = imgs.map((_, i) => (info.get(i) ? info.get(i).unit : null));
     // v173: nenhuma foto com acessório acoplado, mas o anúncio cita bocal/escova/2 em 1 → descrição pede o produto completo montado (ativa a regra no KF1/KF2)
     let visDesc = fixed.visualDescription;
-    if (!anyAssembled && ACCESSORY_CUE_RX.test(`${ctxTitle} ${ctxDesc} ${ctxSpecs} ${productName}`) && !ACCESSORY_CUE_RX.test(String(visDesc || ""))) visDesc = cutAtBoundary(String(visDesc || "") + " Produto completo com o bocal/acessório padrão encaixado.", 340);
+    if (!anyAssembled && accessoryCueFor(`${ctxTitle} ${ctxDesc} ${ctxSpecs} ${productName}`) && !ACCESSORY_CUE_RX.test(String(visDesc || ""))) visDesc = cutAtBoundary(String(visDesc || "") + " Produto completo com o bocal/acessório padrão encaixado.", 340);
     return {
       ok: true,
       model,
