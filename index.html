@@ -6617,7 +6617,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           // v171: 8 cortes 100% distintos — 1 crash-zoom | 2 plano médio + pan lateral | 3 macro superior | 4 pegada/interação | 5 pull-back estúdio | 6 macro base/acabamento | 7 zoom punch dinâmico | 8 impacto final CTA
           const ZS0 = [1.34, 1.03, 1.28, 1.18, 1.30, 1.25, 1.06, 1.24]; // v171 broadcast: crash-zoom / push-in / close-up / aperto / pull-back / macro base / punch / impacto
           const ZS1 = [1.03, 1.22, 1.40, 1.32, 1.02, 1.38, 1.28, 1.04];
-          const lrgZ = (z) => Math.min(1.24, 1 + (z - 1) * 0.6); // v175: teto seguro p/ produtos grandes/altos (<= 1.24x): nunca corta rótulo/tampa/base
+          const lrgZ = (z) => Math.max(1, Math.min(1.16, 0.96 + (z - 1.02) * (0.20 / 0.38))); // v176: produtos altos/potes = 0.96x-1.16x mapeado (o compositor cobre o quadro: piso efetivo 1.00x) // v175: teto seguro p/ produtos grandes/altos (<= 1.24x): nunca corta rótulo/tampa/base
           const Z0 = ZS0.map((z) => (LRG ? lrgZ(z) : z)), Z1 = ZS1.map((z) => (LRG ? lrgZ(z) : z));
           const FY0 = [0.50, 0.50, 0.38, 0.55, 0.50, 0.64, 0.50, 0.50], FY1 = [0.50, 0.50, 0.34, 0.57, 0.50, 0.68, 0.50, 0.50];
           const FX0 = [0.50, 0.57, 0.50, 0.44, 0.50, 0.56, 0.42, 0.50], FX1 = [0.50, 0.43, 0.50, 0.50, 0.50, 0.50, 0.58, 0.50]; // fx↓ = câmera p/ a esquerda (cortes 2/4 lado oposto)

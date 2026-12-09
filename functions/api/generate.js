@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v175_duration_and_regression_shield";
+const PIPELINE_VERSION = "v176_front_label_lock_and_supplement_hand";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2016,6 +2016,10 @@ const PRODUCT_CONVERSION_BLUEPRINTS = [
     kf1: "a cozy warm lit home living room with soft natural light, the product placed on the floor or a rug, nobody in the frame",
     kf2: "a real dog or cat (natural breed, anatomically correct) interacting naturally with the product in the same cozy home — eating from it, resting on it, playing with it or being brushed — the product clearly visible, no human face",
     clip2: "a real dog or cat interacts naturally with the exact product in a cozy home (eating, resting, playing or being groomed), calm natural animal motion, product rigid and fully visible" },
+  { key: "suplemento", re: /(?<![a-zà-ú])(creatina|whey|suplementos?|prote[íi]na|pr[ée]-?treino|bcaa|col[áa]geno|hipercal[óo]rico|termog[êe]nico|multivitam[íi]nico|pote de (?:creatina|whey|suplemento))(?![a-zà-ú])/i,
+    kf1: "a medium-wide shot on a modern bright gym bench or fitness counter, the whole tub fully visible, standing upright and stable with its front label sharp and facing the camera, a shaker and a scoop softly blurred nearby, nobody in the frame",
+    kf2: "an athletic masculine or feminine hand holds the tub firmly by its side or base (camera on the left side, fingers never covering the front label) in a bright training area or fitness kitchen, with a shaker bottle or measuring scoop in the other hand or on the counter for real visual variety, the front label upright and readable",
+    clip2: "an athletic hand holds the tub firmly by its side or base without covering the front label, in a bright training area or fitness kitchen, a shaker or scoop in the other hand or on the counter, natural small movements, the tub rigid and its front label facing the camera" },
   { key: "aspirador", re: /(?<![a-zà-ú])(aspirador(?:es)?|mini aspirador|vacuum|soprador)(?![a-zà-ú])/i,
     kf1: "the interior of a modern bright car (dashboard/center console, clean leather seats, soft daylight through the windows) or a clean modern living room, the product resting upright and stable on the console or seat, nobody in the frame",
     kf2: "a natural hand with five fingers holds it by the handle and vacuums crumbs and dust from a car seat or floor mat (or a sofa), the extension nozzle and brush attachment both fitted on and pressed against the fabric, small crumbs visibly disappearing, modern car interior in soft daylight",
@@ -2061,11 +2065,20 @@ const UNBRANDED_NEG = ", brand name, invented brand, fake logo, invented logo, r
 function isGroundedProduct(t) {
   const s = String(t || "");
   const bp = conversionBlueprintFor(s);
-  return Boolean((bp && (bp.key === "aspirador" || bp.key === "ferramenta")) || /(?<![a-zà-ú])(automotiv\w*|carro|ve[ií]cul\w*|interior do carro)(?![a-zà-ú])/i.test(s));
+  return Boolean((bp && (bp.key === "aspirador" || bp.key === "ferramenta" || bp.key === "suplemento")) || /(?<![a-zà-ú])(automotiv\w*|carro|ve[ií]cul\w*|interior do carro)(?![a-zà-ú])/i.test(s));
 }
 function groundedSurfaceFor(t) {
   const bp = conversionBlueprintFor(t);
+  if (bp && bp.key === "suplemento") return "a modern bright gym bench or fitness counter with soft daylight";
   return bp && bp.key === "ferramenta" ? "a clean technical workbench under soft metallic light" : "a clean central car console or a bright lit automotive seat in a modern car interior with soft daylight";
+}
+// v176: trava absoluta da frente do rótulo (potes/frascos/produtos com rótulo; nunca vestuário)
+const LABEL_RULE = "FRONT LABEL ALWAYS FACING THE CAMERA (max +/- 15 degrees gentle angle), the main front brand name and label must remain 100% centered, crisp, upright and completely readable at all times; strictly NO turning to the back or blank side. ";
+const LABEL_NEG = ", back of the product, blank back side, nutrition facts table, turning to the back, orbital sweep, 360 turn, spinning around, rotating product, label turned away, unreadable label";
+function isLabeledProduct(t, hasText, apparel) {
+  if (apparel) return false;
+  const bp = conversionBlueprintFor(t);
+  return hasText === true || Boolean(bp && bp.key === "suplemento");
 }
 const GROUND_NEG = ", floating product, levitating, hovering in mid-air, orbital camera sweep, camera orbit, extra handle, extra top handle, extra nozzle, extra spout, duplicate parts, mutated silhouette";
 const AUTO_USE_RULE = "REAL USE SCENE: decide automatically the real-world place and the exact practical action a customer performs when using this product, and show exactly that action — never a hand holding the product in empty space or on a black background. ";
@@ -2082,7 +2095,7 @@ function buildUtilityUgcKeyframePrompt(role, anchorText, styleLine, productName,
   const name = cleanInlineText(productName || "", 80) || "the exact product";
   const lock = "PRODUCT LOCK: exactly ONE unit of the product from the reference Hero PNG (" + anchorText + "), rigid, nothing invented or removed, never mirrored or flipped, no extra text, logos, prices or watermarks. " + UTIL_FIDELITY + UTIL_SOLID;
   const body = isKf1
-    ? "Ultra-realistic Hollywood commercial macro photograph, vertical 9:16 (Keyframe 1): " + name + " standing upright on " + UTIL_STUDIO + ", the product in front-right three-quarter view facing RIGHT, centered inside the 20%-80% vertical safe zone" + (LARGE ? ", about 48-55% of the frame height, upright and stable" : ", 35-55% of the frame height") + ", crisp contact reflection on the polished surface, nothing else on the counter — no knives, no boards, no tools, no loose parts — and nobody in the frame. "
+    ? "Ultra-realistic Hollywood commercial macro photograph, vertical 9:16 (Keyframe 1): " + name + " standing upright on " + UTIL_STUDIO + ", the product in front-right three-quarter view facing RIGHT, centered inside the 20%-80% vertical safe zone" + (LARGE ? ", about 52-58% of the frame height, upright and stable" : ", 35-55% of the frame height") + ", crisp contact reflection on the polished surface, nothing else on the counter — no knives, no boards, no tools, no loose parts — and nobody in the frame. "
     : "Ultra-realistic lifestyle photograph, vertical 9:16 (Keyframe 2): only an elegant feminine hand with a natural manicure and exactly five fingers holds " + name + " by its body or base in " + utilitySceneFor(productName).hand + ", camera positioned on the opposite left side, subject angled toward the left of the frame (three-quarter view facing LEFT), no face visible and nobody looking at the camera, the hand never covering the label or main features, realistic product scale, the whole product clearly visible in the middle 20%-80% vertical safe zone, and " + (DRINK ? "next to it a glass of colorful fruit smoothie with fruits and liquid visibly swirling and mixing in motion in a bright modern kitchen or gym; the product itself stays closed and unchanged; zero knives, zero cutting boards, zero loose lids. " : "absolutely no other objects — zero knives, zero cutting boards, zero fruit being cut, zero loose lids. ");
   return sanitizeVideoPositivePrompt(body + styleLine + lock, 2800, { appendShield: false });
 }
@@ -2103,6 +2116,24 @@ function buildApparelUgcKeyframePrompt(role, anchorText, dirScene, styleLine, pr
   return sanitizeVideoPositivePrompt(body + styleLine + lockTail, 3000, { appendShield: false });
 }
 function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnchor = "", shotAngleRole = "", extra = {}) {
+  let p = buildCleanBenchKeyframePromptCore(shotIdx, sceneHint, identityAnchor, shotAngleRole, extra);
+  try {
+    const o = extra && typeof extra === "object" ? extra : {};
+    const role = String(shotAngleRole || "").trim().toLowerCase();
+    const txt = `${o.productName || ""} ${o.visualDescription || ""}`;
+    const app = typeof o.apparelProduct === "boolean" ? o.apparelProduct : isApparelText(txt);
+    if ((role === "kf_scene_float" || role === "kf_scene_use") && isLabeledProduct(txt, o.hasText, app)) {
+      p = p
+        .replace(/\(?three-quarter view facing LEFT,? showing the opposite side of the product\)?/gi, "(camera on the left side, product turned at most 15 degrees, front label facing the camera)")
+        .replace(/Front-right three-quarter view facing RIGHT/gi, "Front view with the label facing the camera (turned at most 15 degrees)");
+      p = p.replace(/TRUE-TO-LIFE REAL-WORLD PHYSICAL SCALE[^.]*. /i, "").replace(/100% solid locked rigid product, zero mechanical movement, wheel completely frozen[^.]*. /i, "100% rigid product. "); // abre espaço p/ a trava do rótulo sem cortar a cauda
+      p = LABEL_RULE + p;
+      if (p.length > 2900) { p = p.slice(0, 2900); const k = p.lastIndexOf(". "); if (k > 1500) p = p.slice(0, k + 1); }
+    }
+  } catch (e) { /* mantém o prompt do core */ }
+  return p;
+}
+function buildCleanBenchKeyframePromptCore(shotIdx = 0, sceneHint = "", identityAnchor = "", shotAngleRole = "", extra = {}) {
   const idx = Math.abs(Math.floor(Number(shotIdx) || 0));
   const opts = extra && typeof extra === "object" ? extra : {};
   const role = String(shotAngleRole || "").trim().toLowerCase();
@@ -2145,7 +2176,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   }
 
   const anchorText = cleanInlineText(opts.directorIdentity || identityAnchor, 240) || "exact single commercial product";
-  const styleLine = (opts.hasText !== true ? UNBRANDED_RULE : "") + (opts.styleVisual ? "STYLE DIRECTION (look and mood only, never changes the product): " + cleanInlineText(opts.styleVisual, 130) + ". " : "") + assembledRuleFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
+  const styleLine = (!isLabeledProduct(`${opts.productName || ""} ${opts.visualDescription || ""}`, opts.hasText, APPAREL) ? UNBRANDED_RULE : "") + (opts.styleVisual ? "STYLE DIRECTION (look and mood only, never changes the product): " + cleanInlineText(opts.styleVisual, 130) + ". " : "") + assembledRuleFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
   const dirSurface = cleanInlineText(opts.directorSurface || "", 150);
   const dirPosture = cleanInlineText(opts.directorPosture || "", 160);
   // Sem cena dirigida pelo veoDirector, o keyframe usa o micro-ambiente do nicho para ESTA tomada (antes herdava o texto cru do prompt do cliente = mesmo fundo sempre).
@@ -2177,7 +2208,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
     return sanitizeVideoPositivePrompt(
       "Ultra-realistic cinematic commercial photograph, vertical portrait (Keyframe 1): the exact COMPLETE ASSEMBLED product from the reference image (" + anchorText + ") rests FIRMLY and stably on " + GS + ", obeying gravity with real contact shadows and reflections on the solid surface — NEVER floating, levitating or hovering in mid-air. " +
       (BP ? "REAL-LIFE SCENE: " + BP.kf1 + ". " : "") +
-      "Front-right three-quarter view facing RIGHT, the entire product 100% inside the frame and centered in the 20%-80% vertical safe zone, occupying about " + (LARGE ? "48-55%" : "35-55%") + " of the frame height, upright and stable, nobody in the frame. " +
+      "Front-right three-quarter view facing RIGHT, the entire product 100% inside the frame and centered in the 20%-80% vertical safe zone, occupying about " + (LARGE ? "52-58%" : "35-55%") + " of the frame height, upright and stable, nobody in the frame. " +
       styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: keep the exact original silhouette, proportions, colors and every component (handle, body, nozzle, attachments) with the same component count — no extra handles, no extra nozzles, nothing invented, nothing removed. " +
       "PRODUCT LOCK: exactly ONE unit, rigid solid object, never mirrored or flipped. No text, no logos, no watermarks, no hands, no people.",
       2800,
@@ -2193,7 +2224,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
       styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, in EXACTLY the SAME orientation, silhouette and proportions as the reference — not rotated, not turned, not flipped, not mirrored, with its rigid shape unchanged; zero invented parts, stands or supports. " +
-      "CAMERA (Keyframe 1 — wide open 3/4 right shot with real depth): keep the product EXACTLY in the pose and view of the reference Hero PNG (three-quarter front-right) with visible depth in front of and behind it; only the surrounding scene, the lighting and the focal distance change, never the product itself, and the hidden back side is never invented. " + (LARGE ? "FRAMING: pull the camera back so the whole product occupies only about 48-55% of the frame height, centered, with generous visible scenery and breathing room all around (never touching or crowding the frame edges); the product keeps its natural upright vertical axis perfectly stable and aligned, never leaning, tilted or toppling sideways at 35-45 degrees as if falling in mid-air. " : "") +
+      "CAMERA (Keyframe 1 — wide open 3/4 right shot with real depth): keep the product EXACTLY in the pose and view of the reference Hero PNG (three-quarter front-right) with visible depth in front of and behind it; only the surrounding scene, the lighting and the focal distance change, never the product itself, and the hidden back side is never invented. " + (LARGE ? "FRAMING: pull the camera back so the whole product occupies only about 52-58% of the frame height, centered, with generous visible scenery and breathing room all around (never touching or crowding the frame edges); the product keeps its natural upright vertical axis perfectly stable and aligned, never leaning, tilted or toppling sideways at 35-45 degrees as if falling in mid-air. " : "") +
       "ISOLATION: standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero hands, zero demonstration objects, completely untouched static rigid product. " +
       "exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object. " +
       "100% solid locked rigid product, zero mechanical movement, wheel completely frozen, no spinning dial, no opening handle, no moving parts. ORIENTATION: never mirror or flip the image horizontally; any marking that exists on the reference keeps its correct reading orientation and none is invented. " +
@@ -2350,7 +2381,20 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
       shot1.klingNegative = (GROUND_NEG.slice(2) + ", " + (shot1.klingNegative || "")).slice(0, 1600);
       shot1.veoNegative = (GROUND_NEG.slice(2) + ", " + (shot1.veoNegative || "")).slice(0, 1600);
     }
-    if (!d || d.hasText !== true) {
+    const LABELED = isLabeledProduct(txt, d && d.hasText, APP);
+    if (LABELED) { // v176: trava da frente do rótulo + sem órbita/giro nos clipes de potes, frascos e produtos com rótulo
+      const L = " " + LABEL_RULE.trim();
+      (out.shots || []).forEach((sh) => {
+        let p = String(sh.prompt || "")
+          .replace(/Camera: fast dynamic commercial dolly-in[^.]*\./i, "Camera: smooth gentle commercial push-in with at most 15 degrees of camera movement, never an orbital sweep, never a 360 turn.")
+          .replace(/three-quarter view facing LEFT showing the opposite side\./i, "camera on the left side, product turned at most 15 degrees, front label facing the camera.");
+        if (p.length + L.length > 2480) { p = p.slice(0, 2480 - L.length); const k = p.lastIndexOf(". "); if (k > 600) p = p.slice(0, k + 1); }
+        sh.prompt = p + L;
+        sh.klingNegative = (LABEL_NEG.slice(2) + ", " + (sh.klingNegative || "")).slice(0, 1600);
+        sh.veoNegative = (LABEL_NEG.slice(2) + ", " + (sh.veoNegative || "")).slice(0, 1600);
+      });
+    }
+    if (!d || (d.hasText !== true && !LABELED)) {
       const U = " " + UNBRANDED_RULE.trim();
       (out.shots || []).forEach((sh) => {
         let p = String(sh.prompt || "");
@@ -2414,7 +2458,7 @@ function buildCleanDualVeoClipsCore(d = {}, fixPillars = []) {
   // Clipe A (Keyframe A, plano aberto): Cena 1 (0–2,5s) push-in suave até o produto inteiro | Cena 4 (7,5–10s) hero final estável com leve zoom-out revelando produto + cenário.
   // Clipe B (Keyframe B, detalhes): Cena 2 (2,5–5s) close-up na cabeça funcional/detalhes com micro-movimento lateral | Cena 3 (5–7,5s) plano médio diagonal suave (arco <=15°).
   // v141: SOMENTE movimento linear de câmera (sem orbit/arc/360/rotate/turn/angles) — produto travado, nunca gira.
-  const shot1Lead = "SHOT 1 — Dark cinematic studio: the background and set stay rock-steady and perfectly still with real depth of field, " + (LARGE ? "the camera keeps a wider distance so the product fills only about 48-55% of the frame height with lots of visible scenery around it, and " : "while ") + "the product " + subject + (LARGE ? " keeps its natural upright vertical axis stable (never leaning, tilted or toppling sideways like falling in the air) and starts" : " starts") + " in a 3/4 front view and floats in mid-air, turning smoothly to the RIGHT by about +18 degrees around its vertical axis (never more than 20) to reveal a little of its right side and natural curvature, with a dynamic specular reflection sweeping across the glass and finish as it turns, never reaching a 90 degree side view or an edge-on thin profile, fluid and independent of the background, with a slow gentle zoom-in toward the finish; the product is 100% rigid and keeps its exact shape, wheel completely frozen, no spinning dial, no opening handle, no moving parts.";
+  const shot1Lead = "SHOT 1 — Dark cinematic studio: the background and set stay rock-steady and perfectly still with real depth of field, " + (LARGE ? "the camera keeps a wider distance so the product fills only about 52-58% of the frame height with lots of visible scenery around it, and " : "while ") + "the product " + subject + (LARGE ? " keeps its natural upright vertical axis stable (never leaning, tilted or toppling sideways like falling in the air) and starts" : " starts") + " in a 3/4 front view and floats in mid-air, turning smoothly to the RIGHT by about +18 degrees around its vertical axis (never more than 20) to reveal a little of its right side and natural curvature, with a dynamic specular reflection sweeping across the glass and finish as it turns, never reaching a 90 degree side view or an edge-on thin profile, fluid and independent of the background, with a slow gentle zoom-in toward the finish; the product is 100% rigid and keeps its exact shape, wheel completely frozen, no spinning dial, no opening handle, no moving parts.";
   const shot2Lead = "SHOT B — Locked static product, gentle horizontal camera slide left to right: close on the details of " + subject + " (" + detailsSafe + "), the camera glides in one continuous straight sideways move, shifting only slightly toward one side while staying on the face of the product that is already visible, across the functional part, the wheel, the blade and the ergonomic curve, while the product stays completely still, sharp and exact, with no invented text or numbers on its surface.";
   // v143: Clipe A recebe a MESMA trava física do Clipe B + negativos explícitos contra giro e cabo/partes abrindo sozinhos
   const CLIP_A_EXTRA_NEG = ", fast spinning, spinning like a top, endless rotation, 360 degree rotation, product tumbling, product falling over, open handle, handle opening by itself, moving parts, opening and closing handle, shaking background, shaking scene, handheld camera shake, jittery camera";
