@@ -15356,10 +15356,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       music: `IMMEDIATE WARM GROOVE AT 0:00. Warm playful feel-good light pop, bouncy bass, soft percussion, heartwarming energy, no trap, no 808, ${MUSIC_TAIL}`
     },
     automotivo: {
-      emoji: "🚗", label: "Automotivo", v14: "automotivo", mainCat: "home_auto", scenario: 70, track: "rock_acao", preset: "action_trailer",
+      emoji: "🚗", label: "Automotivo & Limpeza", v14: "automotivo", mainCat: "home_auto", scenario: 70, track: "rock_acao", preset: "action_trailer",
       voice: ["male", "m02_brian_impacto"], pacing: "dynamic", light: true,
-      rx: /\b(automotiv\w*|veicular|carro|carros|moto|motocicleta|capacete|volante|retrovisor|pneus?|farol|para.?brisa|car|vehicle|dashboard)\b/,
-      env: { surface: "a clean dark car center console", surface2: "a modern car dashboard", setting: "a modern car interior in daylight", light: "Natural daylight through the windshield", atm: "Soft passing reflections glide on the glass" },
+      rx: /\b(automotiv\w*|veicular|aspirador(?:es)?|mini aspirador|carro|carros|moto|motocicleta|capacete|volante|retrovisor|pneus?|farol|para.?brisa|car|vehicle|dashboard)\b/,
+      env: { surface: "a clean dark car center console", surface2: "a modern car dashboard", setting: "a modern car interior with clean upholstered seats and floor mats in daylight", light: "Natural daylight through the windshield", atm: "Soft passing reflections glide on the glass" },
       wardrobe: "a casual jacket sleeve",
       hands: { ctx: "inside a clean modern car interior in daylight with the dashboard softly blurred", a1: "hands installing or using the exact product in its real place inside the car", a2: "one hand on the steering wheel while the other hand uses the exact product naturally" },
       music: `IMMEDIATE DRIVING RIFF AT 0:00. Energetic automotive rock commercial, crunchy guitar riff, stomping drums, bold driving energy, ${MUSIC_TAIL}`
@@ -15380,7 +15380,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     casa: {
       emoji: "🍳", label: "Casa/Cozinha/Utilidades", v14: "casa", mainCat: "home_auto", scenario: 58, track: "varejo_tv", preset: "viral_euphoria",
       voice: ["female", "f06_matilda_vendas"], pacing: "gentle", light: true,
-      rx: /\b(cozinha|processador|triturador|picador|liquidificador|mixer|batedeira|panelas?|frigideira|air.?fryer|fritadeira|cafeteira|chaleira|tabua|faca|facas|ralador|descascador|espremedor|cortador|fatiador|pote|potes|marmita|garrafa|garrafas|copo|copos|caneca|tempero|temperos|alho|organizador|aspirador|mop|vassoura|rodo|limpeza|umidificador|difusor|luminaria|ventilador|toalha|lencol|travesseiro|almofada|cortina|cabide|varal|ferramenta|parafusadeira|furadeira|lixeira|kitchen|chopper|blender|food processor|cookware|mug|bottle|blades?)\b/,
+      rx: /\b(cozinha|processador|triturador|picador|liquidificador|mixer|batedeira|panelas?|frigideira|air.?fryer|fritadeira|cafeteira|chaleira|tabua|faca|facas|ralador|descascador|espremedor|cortador|fatiador|pote|potes|marmita|garrafa|garrafas|copo|copos|caneca|tempero|temperos|alho|organizador|mop|vassoura|rodo|limpeza|umidificador|difusor|luminaria|ventilador|toalha|lencol|travesseiro|almofada|cortina|cabide|varal|ferramenta|parafusadeira|furadeira|lixeira|kitchen|chopper|blender|food processor|cookware|mug|bottle|blades?)\b/,
       subs: {
         picar: { label: "Cozinha (Picar/Triturar)", scenario: 58, scriptKey: "casa_picar",
           rx: /\b(processador|triturador|picador|mixer|chopper|cortador|fatiador|ralador|liquidificador|blender|food processor|alho)\b/,
@@ -16081,6 +16081,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     el.style.display = "block";
     let scenName = `#${n.scenario}`;
     try { const m = RAW_VIDEO_MODELS.find((x) => x.id === n.scenario); if (m) scenName = m.name; } catch {}
+    if (n.key === "automotivo") scenName = "Interior Automotivo / Estofados"; // v173
     let voiceName = n.voice[1];
     try { const v = (VOICE_STYLES[n.voice[0]] || []).find((x) => x.id === n.voice[1]); if (v) voiceName = v.label.replace(/^\S+\s+#\d+\s+/, ""); } catch {}
     const tag = (on) => (on ? " (manual)" : "");

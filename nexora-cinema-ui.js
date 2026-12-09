@@ -30,7 +30,7 @@ window.NX_CREATIVE_STYLE_NAMES = [[1,"UGC / Demonstração Real com Mãos",1],[2
   }
   if (!fill()) document.addEventListener("DOMContentLoaded", fill);
 })();
-window.NX_CACHE_VERSION = "v172_real_use_blueprints_and_assembled"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v173_full_gallery_assembled_hero"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -286,6 +286,12 @@ window.NX_CACHE_VERSION = "v172_real_use_blueprints_and_assembled"; // cache de 
     }
   };
 
+  // v173: Automotivo & Limpeza (aspirador portátil/automotivo) — voz masculina, nunca quarto minimalista/voz feminina
+  NICHE_PROFILES.automotivo = Object.assign({}, NICHE_PROFILES.eletronicos, {
+    id: "automotivo", nome: "Automotivo & Limpeza", badge: "🚗 Automotivo & Limpeza • Interior Automotivo / Estofados",
+    cenarioNome: "#70 POV Dentro do Carro", cenarioId: 70, voiceGender: "male", voiceStyleId: "m02_brian_impacto",
+    summaryHint: "Cenas de ~2,5s • Interior automotivo / estofados • Voz masculina firme",
+  });
   // v97: perfil proprio para utensilios/cuidados solidos (mesma estetica clara, sem vocabulario de cosmetico)
   NICHE_PROFILES.utensilios = Object.assign({}, NICHE_PROFILES.beleza, {
     id: "utensilios", nome: "Utensílios & Cuidados Sólidos", badge: "🛠️ Utensílios • Precisão & Estúdio",
@@ -298,6 +304,7 @@ window.NX_CACHE_VERSION = "v172_real_use_blueprints_and_assembled"; // cache de 
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
+    if (/\baspirador(es)?\b|\bmini\s*aspirador\b/.test(s)) return "automotivo"; // v173: qualquer aspirador = Automotivo & Limpeza
     // v97: solido/mecanico NUNCA e Beleza & Skincare
     if (window.NX_IS_SOLID && window.NX_IS_SOLID(s)) return "utensilios";
     // higiene, unhas, barba, cabelo, pele e cuidados pessoais (liquidos/cosmeticos) → Beleza (nunca cozinha/casa)
@@ -2065,7 +2072,7 @@ window.NX_CACHE_VERSION = "v172_real_use_blueprints_and_assembled"; // cache de 
     // Triagem em 1 chamada (Gemini 2.5 Flash): foto limpa + prints + nome + macro + descrição visual
     async function triagePhotos(files) {
       const images = [];
-      const imgs = await Promise.allSettled(files.map((f) => compactDataUrl(f, 1024))); // até 1024px JPEG, em paralelo
+      const imgs = await Promise.allSettled(files.slice(0, 8).map((f) => compactDataUrl(f, 512))); // v173: até 8 miniaturas 512px JPEG (triagem barata, payload leve), em paralelo
       imgs.forEach((r) => { if (r.status === "fulfilled") images.push(r.value); });
       const nm = $("inlineProductName");
       const pc = window.NX_PAGE_CTX || {};

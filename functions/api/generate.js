@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v172_real_use_blueprints_and_assembled";
+const PIPELINE_VERSION = "v173_full_gallery_assembled_hero";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2043,6 +2043,9 @@ function conversionBlueprintFor(t) {
   for (const b of PRODUCT_CONVERSION_BLUEPRINTS) if (b.re.test(s)) return b;
   return null;
 }
+const ACCESSORY_CUE_RX = /(?<![a-zà-ú])(bocal|bocais|bico|bicos|escova|escovas|extensor|2 ?em ?1|dois em um|acess[óo]rios?|ponteira|ponteiras|encaix\w*|acopl\w*)(?![a-zà-ú])/i;
+// v173: quando o texto cita bocal/escova/2 em 1 mas nenhuma foto mostra o acessório acoplado, o KF1/KF2 renderiza o produto completo montado
+function assembledRuleFor(t) { return ACCESSORY_CUE_RX.test(String(t || "")) ? "COMPLETE ASSEMBLED PRODUCT: render the full product exactly as sold with its main standard accessory (nozzle, extension, brush or attachment) properly fitted on, never the bare body alone, with the exact component count and no invented parts. " : ""; }
 const AUTO_USE_RULE = "REAL USE SCENE: decide automatically the real-world place and the exact practical action a customer performs when using this product, and show exactly that action — never a hand holding the product in empty space or on a black background. ";
 // v170: utilidades/cozinha/gadgets = Superprodução Hollywood (estúdio macro, bancada escura/mármore gourmet, rim light) + mão feminina elegante em ambiente moderno iluminado
 const UTIL_STUDIO = "a dark polished black marble gourmet countertop in a premium studio, dramatic cinematic lighting with a golden/amber and cold blue rim light tracing the edges, shallow depth of field, fresh water/juice splashes frozen in slow motion softly blurred far behind the product";
@@ -2120,7 +2123,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   }
 
   const anchorText = cleanInlineText(opts.directorIdentity || identityAnchor, 240) || "exact single commercial product";
-  const styleLine = opts.styleVisual ? "STYLE DIRECTION (look and mood only, never changes the product): " + cleanInlineText(opts.styleVisual, 130) + ". " : "";
+  const styleLine = (opts.styleVisual ? "STYLE DIRECTION (look and mood only, never changes the product): " + cleanInlineText(opts.styleVisual, 130) + ". " : "") + assembledRuleFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
   const dirSurface = cleanInlineText(opts.directorSurface || "", 150);
   const dirPosture = cleanInlineText(opts.directorPosture || "", 160);
   // Sem cena dirigida pelo veoDirector, o keyframe usa o micro-ambiente do nicho para ESTA tomada (antes herdava o texto cru do prompt do cliente = mesmo fundo sempre).
@@ -3976,7 +3979,7 @@ async function triageProductPhotos(body, falKey) {
   const imgs = (Array.isArray(body?.images) ? body.images : [])
     .map((x) => normalizeSingleImage(x, mime))
     .filter(Boolean)
-    .slice(0, 12);
+    .slice(0, 8); // v173: até 8 miniaturas (512px no navegador) numa única chamada de visão
   if (!imgs.length) return { ok: false, error: "sem imagens" };
   const hint = stripDemonstratives(sanitizeTrademarks(String(body.productHint || "").slice(0, 120), "pt").text);
   const ctxTitle = String(body.pageTitle || "").slice(0, 160), ctxDesc = String(body.pageDescription || "").slice(0, 500), ctxSpecs = String(body.pageSpecs || "").slice(0, 400);
@@ -3990,9 +3993,9 @@ async function triageProductPhotos(body, falKey) {
     (ctxTitle || ctxDesc || ctxSpecs ? `Dados do anúncio — título: "${ctxTitle}"; descrição: "${ctxDesc}"; especificações: "${ctxSpecs}". ` : "") +
     '(4) macro_detail = os 3 detalhes físicos reais mais impressionantes DESTE produto específico (materiais reais, acabamento, mecanismo, lâmina, engrenagem, costura, textura, LED etc.), separados por vírgula, 80 a 200 caracteres, NUNCA genérico. ' +
     "(5) visual_description = 200 a 340 caracteres descrevendo UMA ÚNICA unidade na cor principal: formato exato, peças, botões, proporções, materiais e funcionalidades vistos nas fotos e no anúncio; nunca descreva par, kit ou duplicata; nunca comece com \"A imagem mostra\"; sem texto de venda e sem marcas. " +
-    "(6) photos = para CADA foto (todas de 0 a " + (imgs.length - 1) + ") informe unit_count (número exato de unidades visíveis), is_multi_variant (true se houver múltiplas unidades/cores lado a lado, mosaico de variações, kit/combo ou colagem promocional) e has_text_overlay (true se tem texto promocional, infográfico, selo ou tabela). " +
+    "(6) photos = para CADA foto (todas de 0 a " + (imgs.length - 1) + ") informe unit_count (número exato de unidades visíveis), is_multi_variant (true se houver múltiplas unidades/cores lado a lado, mosaico de variações, kit/combo ou colagem promocional) e has_text_overlay (true se tem texto promocional, infográfico, selo ou tabela) e is_assembled (true se o produto aparece COMPLETO, inteiro e MONTADO com o acessório principal encaixado/acoplado; false se for só o corpo desmontado ou só o acessório solto). " +
     "Tudo em português do Brasil. Responda APENAS com JSON válido, sem markdown: " +
-    '{"clean_product_index": 0, "print_indices": [1, 2], "product_name": "...", "macro_detail": "...", "visual_description": "...", "photos": [{"index": 0, "unit_count": 1, "is_multi_variant": false, "has_text_overlay": false}]}';
+    '{"clean_product_index": 0, "print_indices": [1, 2], "product_name": "...", "macro_detail": "...", "visual_description": "...", "photos": [{"index": 0, "unit_count": 1, "is_multi_variant": false, "has_text_overlay": false, "is_assembled": true}]}';
   let lastErr = "";
   for (const model of LLM_MODELS) {
     const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 700 }, 50000);
@@ -4023,7 +4026,8 @@ async function triageProductPhotos(body, falKey) {
       const unit = Math.max(0, Math.floor(Number(ph.unit_count)) || 0);
       const multi = ph.is_multi_variant === true || String(ph.is_multi_variant).toLowerCase() === "true" || unit > 1;
       const text = ph.has_text_overlay === true || String(ph.has_text_overlay).toLowerCase() === "true";
-      info.set(i, { unit, multi, text });
+      const asm = ph.is_assembled === true || String(ph.is_assembled).toLowerCase() === "true";
+      info.set(i, { unit, multi, text, asm });
     });
     const sizeOf = (i) => String(imgs[i] || "").length;
     const validClean = [];
@@ -4041,7 +4045,14 @@ async function triageProductPhotos(body, falKey) {
     }
     let chosen = clean >= 0 ? clean : 0;
     let needsIsolation = false;
-    if (validClean.length) {
+    // v173: foto MONTADA (acessório encaixado) de 1 única unidade tem prioridade absoluta sobre o critério de tamanho
+    const asmClean = validClean.filter((i) => info.get(i).asm), asmAny = validSingleAny.filter((i) => info.get(i).asm);
+    const anyAssembled = [...info.values()].some((f) => f.asm);
+    if (asmClean.length) {
+      chosen = asmClean.slice().sort((a, b) => sizeOf(b) - sizeOf(a))[0];
+    } else if (asmAny.length) {
+      chosen = asmAny.slice().sort((a, b) => sizeOf(b) - sizeOf(a))[0];
+    } else if (validClean.length) {
       chosen = validClean.slice().sort((a, b) => sizeOf(b) - sizeOf(a))[0];
     } else if (validSingleAny.length) {
       // Ainda assim é 1 única unidade (melhor que foto multi-variação lado a lado!)
@@ -4054,6 +4065,9 @@ async function triageProductPhotos(body, falKey) {
       needsIsolation = true;
     }
     const unitCounts = imgs.map((_, i) => (info.get(i) ? info.get(i).unit : null));
+    // v173: nenhuma foto com acessório acoplado, mas o anúncio cita bocal/escova/2 em 1 → descrição pede o produto completo montado (ativa a regra no KF1/KF2)
+    let visDesc = fixed.visualDescription;
+    if (!anyAssembled && ACCESSORY_CUE_RX.test(`${ctxTitle} ${ctxDesc} ${ctxSpecs} ${productName}`) && !ACCESSORY_CUE_RX.test(String(visDesc || ""))) visDesc = cutAtBoundary(String(visDesc || "") + " Produto completo com o bocal/acessório padrão encaixado.", 340);
     return {
       ok: true,
       model,
@@ -4063,9 +4077,10 @@ async function triageProductPhotos(body, falKey) {
       printIndices: prints.filter((n) => n !== chosen),
       productName,
       macroDetail: fixed.macroDetail,
-      visualDescription: fixed.visualDescription,
+      visualDescription: visDesc,
       needsIsolation,
       unitCounts,
+      assembledFound: anyAssembled,
     };
   }
   return { ok: false, error: lastErr || "visão indisponível" };
