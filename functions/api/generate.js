@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v164_breathing_room_vfx_sfx_fast_music";
+const PIPELINE_VERSION = "v165_adaptive_size_zoom_framing";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1978,10 +1978,13 @@ function resolveCreativeStyle(raw, nicheKey, seedText) {
   return CREATIVE_STYLES[list[h % list.length] - 1];
 }
 
+// v165: produtos grandes/altos (potes, garrafas, roupas, eletroportáteis, móveis) usam enquadramento afastado e eixo vertical firme; relógios/acessórios pequenos mantêm o comportamento aprovado
+function isLargeProductText(t) { return /(?<![a-zà-ú])(pote|potes|suplemento|creatina|whey|prote[íi]na|garrafa|squeeze|galão|galao|frasco grande|camiseta|camisa|vestido|jaqueta|moletom|casaco|cal[çc]a|roupa|bolsa|mochila|liquidificador|air ?fryer|fritadeira|ventilador|aspirador|batedeira|cafeteira|panela|cadeira|mesa|sof[áa]|m[óo]vel|colch[ãa]o|travesseiro|caixa de som|bottle|jar|supplement|shirt|dress|jacket|backpack|blender|vacuum|chair|sofa|furniture)(?![a-zà-ú])/i.test(String(t || "")); }
 function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnchor = "", shotAngleRole = "", extra = {}) {
   const idx = Math.abs(Math.floor(Number(shotIdx) || 0));
   const opts = extra && typeof extra === "object" ? extra : {};
   const role = String(shotAngleRole || "").trim().toLowerCase();
+  const LARGE = typeof opts.largeProduct === "boolean" ? opts.largeProduct : isLargeProductText(`${opts.productName || ""} ${opts.visualDescription || ""} ${opts.directorIdentity || ""} ${identityAnchor || ""}`);
   const isLateralRole = role === "lateral_detail" || (!role && idx % 6 === 1);
   const isMacroRole = role === "macro_closeup" || (!role && idx % 6 === 2);
   const isDemoRole = role === "ergonomic_demo" || role === "kf2_real_use_demo" || (!role && idx % 6 === 3);
@@ -2046,7 +2049,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
       styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, in EXACTLY the SAME orientation, silhouette and proportions as the reference — not rotated, not turned, not flipped, not mirrored, with its rigid shape unchanged; zero invented parts, stands or supports. " +
-      "CAMERA (Keyframe 1 — wide open 3/4 right shot with real depth): keep the product EXACTLY in the pose and view of the reference Hero PNG (three-quarter front-right) with visible depth in front of and behind it; only the surrounding scene, the lighting and the focal distance change, never the product itself, and the hidden back side is never invented. FRAMING: pull the camera back so the whole product occupies only about 48-55% of the frame height, centered, with generous visible scenery and breathing room all around (never touching or crowding the frame edges); the product keeps its natural upright vertical axis perfectly stable and aligned, never leaning, tilted or toppling sideways at 35-45 degrees as if falling in mid-air. " +
+      "CAMERA (Keyframe 1 — wide open 3/4 right shot with real depth): keep the product EXACTLY in the pose and view of the reference Hero PNG (three-quarter front-right) with visible depth in front of and behind it; only the surrounding scene, the lighting and the focal distance change, never the product itself, and the hidden back side is never invented. " + (LARGE ? "FRAMING: pull the camera back so the whole product occupies only about 48-55% of the frame height, centered, with generous visible scenery and breathing room all around (never touching or crowding the frame edges); the product keeps its natural upright vertical axis perfectly stable and aligned, never leaning, tilted or toppling sideways at 35-45 degrees as if falling in mid-air. " : "") +
       "ISOLATION: standalone isolated product only, nothing touching or passing through the product, zero sticks, zero rods, zero hands, zero demonstration objects, completely untouched static rigid product. " +
       "exact original product geometry, zero extra handles, zero mutated parts, no duplicate legs, no warped wheel, rigid solid object. " +
       "100% solid locked rigid product, zero mechanical movement, wheel completely frozen, no spinning dial, no opening handle, no moving parts. ORIENTATION: never mirror or flip the image horizontally; any marking that exists on the reference keeps its correct reading orientation and none is invented. " +
@@ -2193,6 +2196,7 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const fixList = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => dropRotationSentences(VEO_PILLAR_FIXES[k]).split(/(?<=[.!?])\s+/).filter((x) => !/\b(hands?|fingers?|thumb)\b/i.test(x)).join(" ").trim()).filter(Boolean);
   const nicheKey = (d && d.nicheKey && CENARIOS_NICHO[d.nicheKey]) ? d.nicheKey : "universal";
   const nicheCfg = CENARIOS_NICHO[nicheKey] || CENARIOS_NICHO.universal;
+  const LARGE = typeof (d && d.largeProduct) === "boolean" ? d.largeProduct : isLargeProductText(`${(d && d.productName) || ""} ${(d && d.visualDescription) || ""} ${(d && d.identity) || ""}`);
   const v = (d && d.variation) || {};
   const forbiddenEnv = (NICHE_FORBIDDEN_ENV && NICHE_FORBIDDEN_ENV[nicheKey]) || "";
   const perfil = extrairPerfilDinamicoProduto({
@@ -2229,7 +2233,7 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   // Clipe A (Keyframe A, plano aberto): Cena 1 (0–2,5s) push-in suave até o produto inteiro | Cena 4 (7,5–10s) hero final estável com leve zoom-out revelando produto + cenário.
   // Clipe B (Keyframe B, detalhes): Cena 2 (2,5–5s) close-up na cabeça funcional/detalhes com micro-movimento lateral | Cena 3 (5–7,5s) plano médio diagonal suave (arco <=15°).
   // v141: SOMENTE movimento linear de câmera (sem orbit/arc/360/rotate/turn/angles) — produto travado, nunca gira.
-  const shot1Lead = "SHOT 1 — Dark cinematic studio: the background and set stay rock-steady and perfectly still with real depth of field, the camera keeps a wider distance so the product fills only about 48-55% of the frame height with lots of visible scenery around it, and the product " + subject + " keeps its natural upright vertical axis stable (never leaning, tilted or toppling sideways like falling in the air) and starts in a 3/4 front view and floats in mid-air, turning smoothly to the RIGHT by about +18 degrees around its vertical axis (never more than 20) to reveal a little of its right side and natural curvature, with a dynamic specular reflection sweeping across the glass and finish as it turns, never reaching a 90 degree side view or an edge-on thin profile, fluid and independent of the background, with a slow gentle zoom-in toward the finish; the product is 100% rigid and keeps its exact shape, wheel completely frozen, no spinning dial, no opening handle, no moving parts.";
+  const shot1Lead = "SHOT 1 — Dark cinematic studio: the background and set stay rock-steady and perfectly still with real depth of field, " + (LARGE ? "the camera keeps a wider distance so the product fills only about 48-55% of the frame height with lots of visible scenery around it, and " : "while ") + "the product " + subject + (LARGE ? " keeps its natural upright vertical axis stable (never leaning, tilted or toppling sideways like falling in the air) and starts" : " starts") + " in a 3/4 front view and floats in mid-air, turning smoothly to the RIGHT by about +18 degrees around its vertical axis (never more than 20) to reveal a little of its right side and natural curvature, with a dynamic specular reflection sweeping across the glass and finish as it turns, never reaching a 90 degree side view or an edge-on thin profile, fluid and independent of the background, with a slow gentle zoom-in toward the finish; the product is 100% rigid and keeps its exact shape, wheel completely frozen, no spinning dial, no opening handle, no moving parts.";
   const shot2Lead = "SHOT B — Locked static product, gentle horizontal camera slide left to right: close on the details of " + subject + " (" + detailsSafe + "), the camera glides in one continuous straight sideways move, shifting only slightly toward one side while staying on the face of the product that is already visible, across the functional part, the wheel, the blade and the ergonomic curve, while the product stays completely still, sharp and exact, with no invented text or numbers on its surface.";
   // v143: Clipe A recebe a MESMA trava física do Clipe B + negativos explícitos contra giro e cabo/partes abrindo sozinhos
   const CLIP_A_EXTRA_NEG = ", fast spinning, spinning like a top, endless rotation, 360 degree rotation, product tumbling, product falling over, open handle, handle opening by itself, moving parts, opening and closing handle, shaking background, shaking scene, handheld camera shake, jittery camera";
@@ -2250,7 +2254,7 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(USE_RIGID + shotUseLead + DRIFT_TAIL + styleTail, true), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
   const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMacroLead + DRIFT_TAIL + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
   const relaxSpin = (n) => String(n || "").split(",").map((x) => x.trim()).filter((x) => x && !["spinning", "rotating object", "rotating product", "self-rotation", "turntable", "product spinning on its axis"].includes(x.toLowerCase())).join(", ");
-  const FLAT_NEG = "product tilted sideways, toppling over, falling sideways, leaning 40 degrees, product crowding the frame edges, product too close to camera, edge-on view, flat thin side profile, 90 degree side view, stretched, elongated ruler-like shape, squashed, flattened product, ";
+  const FLAT_NEG = (LARGE ? "product tilted sideways, toppling over, falling sideways, leaning 40 degrees, product crowding the frame edges, product too close to camera, " : "") + "edge-on view, flat thin side profile, 90 degree side view, stretched, elongated ruler-like shape, squashed, flattened product, ";
   const HAND_NEG = "thumb over the screen, thumb on the dial, finger covering the dial, fingers over the glass, hand covering the front face, hand covering the product, fingers in front of the product, ";
   [shot1, shotUse, shotMacro].forEach((sh) => { const PRE = (sh === shotUse ? HAND_NEG : "") + FLAT_NEG; sh.klingNegative = (PRE + MECH_NEG + ", engraved text, stamped letters, stamped codes, codes, scribbles, gibberish characters, gibberish markings on the wheel, inconsistent acrylic cover, acrylic cover changing shape, mirrored, flipped horizontally, reversed text, " + relaxSpin(sh.klingNegative || KLING25_NEGATIVE_PROMPT)).slice(0, 1600); sh.veoNegative = (PRE + MECH_NEG + ", engraved text, stamped letters, stamped codes, codes, scribbles, gibberish characters, gibberish markings on the wheel, inconsistent acrylic cover, acrylic cover changing shape, mirrored, flipped horizontally, reversed text, " + relaxSpin(sh.veoNegative || DUAL_VEO_NEGATIVE_PROMPT)).slice(0, 1600); });
   return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: (MECH_NEG + ", " + relaxSpin(DUAL_VEO_NEGATIVE_PROMPT)).slice(0, 1600), klingNegativePrompt: (MECH_NEG + ", " + relaxSpin(KLING25_NEGATIVE_PROMPT)).slice(0, 1600), shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
@@ -5080,6 +5084,9 @@ export async function onRequestPost(context) {
             directorScenePrompt: body.directorScenePrompt || "",
             macroDetail: body.macroDetail || body.detalheMacro || "",
             samePngAsShot0: body.samePngAsShot0 === true,
+            largeProduct: typeof body.largeProduct === "boolean" ? body.largeProduct : undefined,
+            productName: body.productName || body.nomeProduto || "",
+            visualDescription: body.visualDescription || body.detalhesProduto || "",
             elongatedOrHandled: typeof body.elongatedOrHandled === "boolean"
               ? body.elongatedOrHandled
               : Boolean(kfPerfil.alongadoOuComCabo || hasElongatedHandleOrGrip(`${body.productName || ""} ${body.visualDescription || ""} ${body.directorIdentity || ""}`)),
@@ -5337,6 +5344,7 @@ export async function onRequestPost(context) {
             variation,
             precision: ehProdutoDePrecisao(`${nicheText} ${body?.detalheMacro || body?.macroDetail || ""}`),
             nicheText,
+            largeProduct: typeof body?.largeProduct === "boolean" ? body.largeProduct : undefined,
             productName: body?.nomeProduto || body?.productName || "",
             visualDescription: body?.detalhesProduto || body?.visualDescription || "",
             specsSummary: body?.specsSummary || "",
