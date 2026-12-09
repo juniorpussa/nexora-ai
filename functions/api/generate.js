@@ -1,4 +1,4 @@
-﻿import {
+﻿﻿﻿import {
   selecionarMelhorPrompt,
   selecionarMelhorTrilha,
   gerarPacoteMultiContas,
@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v166b_apparel_footwear_fix";
+const PIPELINE_VERSION = "v167_full_cinema_fitness";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -1983,20 +1983,45 @@ function isLargeProductText(t) { return /(?<![a-zà-ú])(pote|potes|suplemento|c
 // v166: Moda/Vestuário/Roupas → UGC com modelo real vestindo a peça (nunca peça flutuando vazia nem mão tocando manequim invisível). Outros nichos intactos.
 function isApparelText(t) { return /(?<![a-zà-ú])(roupa|roupas|vestu[áa]rio|conjunto fitness|conjunto de academia|conjunto de treino|legging|top fitness|shorts|short (?:fitness|saia|jeans|academia)|vestido|camiseta|camisa|blusa|cropped|regata|saia|cal[çc]a|jeans|jaqueta|casaco|moletom|macac[ãa]o|biqu[íi]ni|mai[ôo]|lingerie|pijama|sunga|cal[çc]ado|t[êe]nis|sand[áa]lia|chinelo|bota|sapatilha|sapato|dress|t-shirt|hoodie|jacket|leggings|bikini|swimsuit|sneakers?|apparel|outfit)(?![a-zà-ú])/i.test(String(t || "")); }
 function isFootwearText(t) { return /(?<![a-zà-ú])(t[êe]nis|cal[çc]ados?|botas?|sand[áa]lias?|sapatos?|sapatilhas?|chinelos?|sneakers?|shoes?|boots?|sandals?)(?![a-zà-ú])/i.test(String(t || "")); }
-// v166b: descrição física IDÊNTICA da modelo em KF1, KF2 e clipes (mesmo rosto/tom de pele/cabelo entre os cortes)
-const APPAREL_MODEL_DESC = "the SAME creator in every keyframe and clip: a young adult Brazilian woman, about 25 years old, warm medium olive-tan skin tone, long dark-brown wavy hair worn loose past the shoulders, dark-brown eyes, light natural makeup, athletic-slim natural build";
-function buildApparelUgcKeyframePrompt(role, anchorText, dirScene, styleLine, productName, footwear) {
+// v167: pool rotativo de 8 perfis de modelos brasileiras (tom de pele, cabelo, biotipo). O índice é sorteado UMA vez por geração no cliente,
+// então KF1, KF2 e clipes usam EXATAMENTE a mesma descrição (mesma modelo dentro do vídeo; modelos diferentes entre vídeos).
+const APPAREL_MODEL_POOL = [
+  "a young adult Brazilian woman, about 25 years old, warm medium olive-tan skin, long dark-brown wavy hair worn loose past the shoulders, dark-brown eyes, athletic-slim build",
+  "a young adult Brazilian woman, about 28 years old, deep brown skin, voluminous natural curly hair in a high puff, dark-brown eyes, toned athletic build with defined glutes and legs",
+  "a young adult Brazilian woman, about 23 years old, fair light skin with light freckles, straight light-brown hair in a high ponytail, hazel eyes, lean athletic build",
+  "a young adult Brazilian woman, about 30 years old, tanned golden skin, long straight black hair worn loose, brown eyes, strong athletic build with toned shoulders",
+  "a young adult Brazilian woman, about 26 years old, medium brown skin, shoulder-length defined curls worn loose, dark eyes, curvy athletic build",
+  "a young adult Brazilian woman, about 27 years old, light olive skin, dark-brown hair in a tight braided bun, green-brown eyes, slim toned build",
+  "a young adult Brazilian woman, about 24 years old, dark brown skin, long box braids tied half-up, dark eyes, tall athletic build",
+  "a young adult Brazilian woman, about 29 years old, warm beige skin, honey-blonde wavy hair tied in a low ponytail, light-brown eyes, athletic-curvy build"
+];
+function pickApparelModel(idx, seedText) {
+  let n = Number(idx);
+  if (!Number.isFinite(n) || n < 0) { n = 7; for (const ch of String(seedText || "")) n = (n * 31 + ch.charCodeAt(0)) >>> 0; }
+  return "the SAME creator in every keyframe and clip: " + APPAREL_MODEL_POOL[Math.floor(n) % APPAREL_MODEL_POOL.length];
+}
+// v167: moda fitness feminina (legging, top, macaquinho, conjunto) → caimento justo e tecido fosco fiel (zero borracha/látex)
+function isFitnessWearText(t) { return /(?<![a-zà-ú])(legging|leggings|top fitness|top|macaquinho|macac[ãa]o|conjunto|fitness|academia|treino|short fitness|shorts|suplex|cal[çc]a)(?![a-zà-ú])/i.test(String(t || "")); }
+const FIT_SNUG = "snug, form-fitting athletic compression fit that hugs and accentuates the woman's natural athletic curves and silhouette (tasteful, commercial, fully covered). ";
+const FABRIC_ACTIVE = "FABRIC LOCK: authentic matte ribbed / suplex activewear fabric matching the exact color and texture of the reference image; strictly NO rubber, NO latex, NO leather, NO vinyl, NO wet glossy shine. ";
+const FABRIC_GENERIC = "FABRIC LOCK: authentic real textile matching the exact color and texture of the reference image; strictly NO rubber, NO latex, NO leather, NO vinyl, NO wet glossy shine. ";
+const UGC_ACTION_RULE = "NEVER looking at the camera lens — candid UGC workout video: she is doing real exercise or looking at her mirror reflection or the path ahead. ";
+const TWO_POSE_RULE = "If the reference photo shows two poses side by side, extract ONLY the garment and dress it on ONE single model. ";
+function buildApparelUgcKeyframePrompt(role, anchorText, dirScene, styleLine, productName, footwear, modelIdx, fitness) {
   const isKf1 = role === "kf_scene_float";
   const garment = cleanInlineText(productName || "", 80) || "the exact garment";
-  const lockTail = "GARMENT LOCK: the real model wears EXACTLY the garment from the reference Hero PNG (" + anchorText + ") — preserve 100% of its color, fabric, texture, cut, fit, seams, straps, neckline, length and every design detail; exactly ONE garment piece (plus only the matching pieces of the same set when the reference shows a set), nothing invented, no extra layers, no changed color, no added logos, brands, prints or readable text. " +
-    "MODEL (identical in both keyframes): " + APPAREL_MODEL_DESC + "; a natural, authentic UGC creator (real skin texture, natural unposed expression, everyday realistic body proportions, anatomically perfect face, hands with exactly five fingers, two arms, two legs), looks like a genuine social-media creator video still, photorealistic, never a mannequin, never an invisible body, never a floating empty garment, never a loose disembodied hand. " +
-    "ORIENTATION: never mirror or flip the image horizontally. No text, no logos, no watermarks, no subtitles, no price.";
+  const MODEL = pickApparelModel(modelIdx, productName);
+  const fabric = fitness ? FABRIC_ACTIVE : FABRIC_GENERIC;
+  const fit = fitness ? FIT_SNUG : "";
+  const lockTail = "GARMENT LOCK: the real model wears EXACTLY the garment from the reference Hero PNG (" + anchorText + ") — preserve 100% of its color, texture, cut, seams, straps, neckline, length and every design detail; exactly ONE garment piece (plus only the matching pieces of the same set when the reference shows a set), nothing invented, no extra layers, no changed color, no added logos, brands, prints or readable text. " + TWO_POSE_RULE + fit + fabric +
+    "MODEL (identical in both keyframes): " + MODEL + "; a natural, authentic UGC creator (real skin texture, natural unposed expression, anatomically perfect face, hands with exactly five fingers, two arms, two legs), photorealistic, never a mannequin, never an invisible body, never a floating empty garment, never a loose disembodied hand. " + UGC_ACTION_RULE +
+    "NEVER a bedroom, bed, sofa or home interior. ORIENTATION: never mirror or flip the image horizontally. No text, no logos, no watermarks, no subtitles, no price.";
   const body = (!isKf1 && footwear)
-    ? "Ultra-realistic vertical 9:16 UGC photograph (Keyframe 2): MEDIUM-LOW framing from the waist or knees down of " + APPAREL_MODEL_DESC + " walking naturally on a clean urban pavement or a clean bright gym floor (" + (dirScene || "clean urban or gym floor") + "), wearing " + garment + "; the footwear is the razor-sharp hero, fully visible and placed inside the 30%-75% vertical zone of the frame, both shoes with the exact same color, sole, laces and shape as the reference, never floating alone, natural stride, soft golden daylight, creamy bokeh, legs and skin tone natural. "
+    ? "Ultra-realistic vertical 9:16 UGC photograph (Keyframe 2): MEDIUM-LOW framing from the waist or knees down of " + MODEL + " walking naturally along a sunny outdoor park path or running track (or a clean bright gym floor), wearing " + garment + "; the footwear is the razor-sharp hero, fully visible inside the 30%-75% vertical zone of the frame, both shoes with the exact same color, sole, laces and shape as the reference, never floating alone, natural stride, camera positioned on the opposite left side, subject angled toward the left of the frame (three-quarter view facing LEFT), soft golden daylight, creamy bokeh. "
     : isKf1
-    ? "Ultra-realistic vertical 9:16 UGC photograph (Keyframe 1): " + APPAREL_MODEL_DESC + ", wearing " + garment + " stands in front of a full-length mirror in a bright, well-lit real bedroom or gym (" + (dirScene || "clean bright lifestyle interior") + "), shown full body from head to feet, centered in the middle 20%-80% vertical safe zone with breathing room and never cropped, natural relaxed confident pose with the garment as the clear hero of the frame, soft natural window light plus a gentle rim light, shallow depth of field, authentic creator look (phone, if any, never covering the garment, no phone logo). "
-    : "Ultra-realistic vertical 9:16 UGC photograph (Keyframe 2): " + APPAREL_MODEL_DESC + ", wearing " + garment + " in natural movement (walking, turning slightly or adjusting the fit) outdoors in a bright urban street or a clean lifestyle studio (" + (dirScene || "clean lifestyle studio") + "), a 3/4 viewpoint different from Keyframe 1, medium-full framing showing the fit and drape of the fabric, face and body natural, garment clearly in the spotlight, golden natural light, soft creamy bokeh background, the garment never hidden by arms, hair or props. ";
-  return sanitizeVideoPositivePrompt(body + styleLine + lockTail, 2800, { appendShield: false });
+    ? "Ultra-realistic vertical 9:16 UGC photograph (Keyframe 1): " + MODEL + ", wearing " + garment + ", in a modern gym locker-room / fitness studio with a wide wall mirror, professional fitness lighting and blurred gym machines in the background; she stands front or slightly angled toward the RIGHT (three-quarter facing right), full body head to feet, centered in the middle 20%-80% vertical safe zone with breathing room and never cropped, looking at her mirror reflection while adjusting the waistband or doing a light stretch, garment as the clear hero of the frame, shallow depth of field, authentic creator look (phone, if any, never covering the garment, no phone logo). "
+    : "Ultra-realistic vertical 9:16 UGC photograph (Keyframe 2): " + MODEL + ", wearing " + garment + ", doing a light jog or active walk (or functional training on the outdoor area of a gym) in a sunny park or running track, camera positioned on the opposite left side, subject angled toward the left of the frame (three-quarter view facing LEFT, showing the opposite side), medium-full framing showing the fit and drape of the fabric, looking ahead along the path and never at the lens, garment clearly in the spotlight, golden natural sunlight, soft creamy bokeh background, the garment never hidden by arms, hair or props. ";
+  return sanitizeVideoPositivePrompt(body + styleLine + lockTail, 3000, { appendShield: false });
 }
 function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnchor = "", shotAngleRole = "", extra = {}) {
   const idx = Math.abs(Math.floor(Number(shotIdx) || 0));
@@ -2060,7 +2085,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
     : `FULL FRAMING: the ENTIRE product is completely visible and centered in the 9:16 frame with a real safety margin (at most 68% of the frame width and height, never cropped or touching the edges), soft studio lighting, with every part and detail of the original Hero PNG intact and unchanged.`;
   // v166: vestuário → KF1 (espelho) e KF2 (movimento) com modelo real UGC vestindo a peça
   if (APPAREL && (role === "kf_scene_float" || role === "kf_scene_use")) {
-    return buildApparelUgcKeyframePrompt(role, anchorText, dirScene, styleLine, opts.productName, typeof opts.footwearProduct === "boolean" ? opts.footwearProduct : isFootwearText(`${opts.productName || ""} ${opts.visualDescription || ""}`));
+    return buildApparelUgcKeyframePrompt(role, anchorText, dirScene, styleLine, opts.productName, typeof opts.footwearProduct === "boolean" ? opts.footwearProduct : isFootwearText(`${opts.productName || ""} ${opts.visualDescription || ""}`), opts.modelProfileIdx, isFitnessWearText(`${opts.productName || ""} ${opts.visualDescription || ""}`));
   }
   // v138: keyframe do VÍDEO = Hero PNG composto DENTRO do cenário 3D escolhido (FLUX 3 Edit), produto estável em primeiro plano, margem segura, sem rotação/deformação.
   if (role === "kf_scene_float") {
@@ -2105,7 +2130,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       "When the product is handheld, a clean natural human hand with exactly five realistic fingers holds it strictly by the strap or the outer edges from behind, so the front dial/face stays 100% unobstructed and fully visible; no thumb over the screen or glass, no finger on the dial, no hand covering the product, no finger touching any wheel, dial, button or moving-looking part; no other people, no face. " +
       "REAL LIT ENVIRONMENT with Hollywood cinematic lighting: a believable real-world setting of the niche, warm golden key and cool rim light, volumetric haze, real specular reflections, anamorphic bokeh — NEVER a white, washed-out or flat bright backdrop. " +
       "TRUE-TO-LIFE REAL-WORLD PHYSICAL SCALE relative to the human hand and fingers: a wristwatch case is a realistic 42-45mm watch size, cosmetics and bottles are realistic hand-held size, tools and gadgets keep their real size — never oversized, never giant, never filling the whole palm. " +
-      "CAMERA (Keyframe 2): a natural 3/4 LEFT / lateral viewpoint clearly different from Keyframe 1, showing the product in real use from another perspective, staying within the product faces that are consistent with the reference and keeping the correct, never-mirrored orientation of any marking. " +
+      "MANDATORY OPPOSITE ANGLE: camera positioned on the opposite left side, subject angled toward the left of the frame (three-quarter view facing LEFT, showing the opposite side of the product), clearly different from Keyframe 1 which faces right. CAMERA (Keyframe 2): a natural 3/4 LEFT / lateral viewpoint clearly different from Keyframe 1, showing the product in real use from another perspective, staying within the product faces that are consistent with the reference and keeping the correct, never-mirrored orientation of any marking. " +
       "The product is fully visible, centered in the middle 20%-80% vertical safe zone, occupying at most 70% of the frame height, never cropped by the edges. " +
       styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve 100% of the pixels, parts, proportions, colors, materials and the transparency of any clear/acrylic part exactly as in the reference — same component count, nothing removed, merged, duplicated or invented, no deformation. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color, rigid solid object, zero extra handles, zero mutated parts, zero invented rods, springs or accessories. " +
@@ -2118,7 +2143,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   // v148: Keyframe 2 = plano médio de perspectiva alternativa (frontal / levemente à esquerda), produto inteiro, mesmas peças
   if (role === "kf_scene_mid") {
     return sanitizeVideoPositivePrompt(
-      "Cinematic commercial photograph, vertical portrait: MEDIUM SHOT (Keyframe 2) of the exact product from the reference image (" + anchorText + ") seen from a different real perspective — a straight frontal view or slightly from the left side (at most 30 degrees away from the reference view) — hovering perfectly still and stable, " +
+      "MANDATORY OPPOSITE ANGLE: camera positioned on the opposite left side, subject angled toward the left of the frame (three-quarter view facing LEFT, showing the opposite side of the product), clearly different from Keyframe 1 which faces right. Cinematic commercial photograph, vertical portrait: MEDIUM SHOT (Keyframe 2) of the exact product from the reference image (" + anchorText + ") seen from a different real perspective — a straight frontal view or slightly from the left side (at most 30 degrees away from the reference view) — hovering perfectly still and stable, " +
       "the ENTIRE product fully visible with real breathing room on every side (at most 70% of the frame height, no cropped or touching edges), centered in the middle 20%-80% vertical safe zone, " +
       "set in the SAME real 3D environment: " + dirScene + ", softly blurred with shallow depth of field and creamy bokeh, sophisticated studio lighting with soft reflections and a soft diffuse shadow. " +
       styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve 100% of the parts — every wheel, dial, button, knob, handle, leg, blade, pin and transparent or translucent part exactly as in the reference image, same count, same proportions, same colors and materials — never remove, merge, duplicate, hide or simplify any component. " +
@@ -2264,7 +2289,10 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const styleTail = styleVis ? " Look and mood: " + styleVis + "." : "";
   const DRIFT_TAIL = " The background never shakes or drifts: only the product moves, smoothly and independently, as one rigid body.";
   const RIGID_LOCK = "100% rigid product, zero shape deformation, zero mechanical movement, zero external objects; the set stays rock-steady; never mirrored or flipped, any marking keeps its correct reading orientation. ";
-  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shot1Lead + DRIFT_TAIL + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
+  const RIGHT_CLIP_TXT = "Clip 1 angle: front or slightly three-quarter facing RIGHT. ";
+  const LEFT_CLIP_TXT = "Clip 2 angle: camera positioned on the opposite left side, subject angled toward the left of the frame, three-quarter view facing LEFT showing the opposite side. ";
+  const TURN_RIGHT_NEG = ", turn right, turning right, facing right, rotating to the right";
+  const shot1 = { key: "shot1_wide_pushin_hero", role: "push_in_full", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGHT_CLIP_TXT + RIGID_LOCK + shot1Lead + DRIFT_TAIL + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG };
   const shot2 = { key: "shot2_detail_arc", role: "arc_detail", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(shot2Lead) };
   // v148: 3 clipes (KF1 aberto, KF2 médio alternativo, KF3 macro) — produto rígido/imóvel, só câmera suave
   const shotMidLead = "SHOT MID — Locked static product, medium shot, gentle horizontal camera slide left to right: " + subject + " is 100% rigid and frozen in space, completely still, every part fixed, the entire product fully visible, the camera glides in one smooth straight sideways move with a very slight push-in, natural studio bokeh behind, no part opens, moves or changes.";
@@ -2273,18 +2301,20 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const shotUseLead = "SHOT 2 — Real use: the background environment stays firm and steady with real depth of field; a natural human hand with exactly five fingers holds " + subject + " strictly by the strap or the outer edges from behind (fingers never in front), and gently tilts the wrist by only a few degrees toward the LEFT side (at most 10 degrees, no forced rotation, no finger ever crossing in front of the product), with a soft specular reflection sliding across the glass and finish, keeping the natural curvature and never reaching a 90 degree side view or edge-on flat profile, slow and fluid; the product stays 100% rigid in the grip, wheel completely frozen, no spinning dial, no opening handle, no moving parts, and the front dial/face stays 100% unobstructed and visible: no thumb over the screen/glass, no hand covering the product. The product keeps its true-to-life real-world physical scale relative to the hand and fingers (a wristwatch case is a realistic 42-45mm watch size, cosmetics and bottles are realistic hand-held size), never oversized or giant.";
   const USE_RIGID = "100% rigid product, zero shape deformation, zero mechanical movement, no other external objects; the environment stays rock-steady; never mirrored or flipped, any marking keeps its correct reading orientation. ";
   const stripHands = (n) => String(n || "").replace(/\b(?:fingers?|hands?|people)\b,?\s*/gi, "").replace(/,\s*,/g, ",");
-  const USE_NEG_EXTRA = ", extra fingers, six fingers, deformed hand, extra hands, floating hand, product slipping from the hand, face, person";
-  const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(USE_RIGID + shotUseLead + DRIFT_TAIL + styleTail, true), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
+  const USE_NEG_EXTRA = ", extra fingers, six fingers, deformed hand, extra hands, floating hand, product slipping from the hand, face, person" + TURN_RIGHT_NEG;
+  const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(LEFT_CLIP_TXT + USE_RIGID + shotUseLead + DRIFT_TAIL + styleTail, true), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
   const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMacroLead + DRIFT_TAIL + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
   // v166: vestuário → clipes com modelo real UGC (movimento natural da modelo, câmera suave); demais nichos inalterados
   const APPAREL = typeof (d && d.apparelProduct) === "boolean" ? d.apparelProduct : isApparelText(`${(d && d.productName) || ""} ${(d && d.visualDescription) || ""}`);
   if (APPAREL) {
     const FOOTWEAR = typeof (d && d.footwearProduct) === "boolean" ? d.footwearProduct : isFootwearText(`${(d && d.productName) || ""} ${(d && d.visualDescription) || ""}`);
-    const UGC_LOCK = "A real authentic UGC creator model (" + APPAREL_MODEL_DESC + ") wears the exact garment from the keyframe (same color, fabric, cut and details, never changing, no new layers, no logos or text); natural human motion only (breathing, small weight shift, slight turn, hair moving gently), anatomically perfect body with five-finger hands, the garment always clearly visible and never hidden by arms or hair, never a mannequin, never an invisible body, never a floating empty garment, never a loose hand. ";
-    const UGC_NEG = ", mannequin, invisible body, floating garment, empty clothes in the air, disembodied hand, hand holding clothes without a body, extra limbs, extra fingers, deformed face, deformed body, changed garment color, garment morphing, fabric melting, extra clothing layers, text, logos, mirrored, flipped horizontally";
-    shot1.prompt = fit(UGC_LOCK + "SHOT 1 — Mirror UGC: full-length mirror in a bright real room or gym, the model stands with a relaxed confident pose, a slow gentle push-in from full body toward the outfit, steady background with real depth of field." + DRIFT_TAIL + styleTail, true);
-    shotUse.prompt = fit(UGC_LOCK + (FOOTWEAR ? "SHOT 2 — Footwear walk: medium-low framing from the waist or knees down, the model walks naturally on clean urban pavement or a clean bright gym floor, the footwear stays razor-sharp inside the 30%-75% vertical zone, the camera follows with a smooth gentle low glide, never a floating shoe." : "SHOT 2 — Lifestyle movement: the model walks or turns slowly outdoors or in a lifestyle studio showing the fit and drape of the fabric, the camera follows with a smooth gentle glide at medium-full framing, natural light and creamy bokeh.") + DRIFT_TAIL + styleTail, true);
-    shotMacro.prompt = fit(UGC_LOCK + "SHOT 3 — Fabric detail: smooth slow push-in on the garment worn by the model, showing the real texture, stitching and fit of the fabric, shallow depth of field, steady background, the model stays natural and relaxed." + DRIFT_TAIL + styleTail, true);
+    const FITNESS = isFitnessWearText(`${(d && d.productName) || ""} ${(d && d.visualDescription) || ""}`);
+    const MODEL = pickApparelModel(d && d.modelProfileIdx, (d && d.productName) || "");
+    const UGC_LOCK = "A real authentic UGC creator model (" + MODEL + ") wears the exact garment from the keyframe (same color, cut and details, no logos or text). " + TWO_POSE_RULE + (FITNESS ? FIT_SNUG + FABRIC_ACTIVE : FABRIC_GENERIC) + UGC_ACTION_RULE + "Natural motion, perfect anatomy, garment always visible, never a mannequin or floating garment, never a bedroom or home. ";
+    const UGC_NEG = ", mannequin, invisible body, floating garment, empty clothes in the air, disembodied hand, hand holding clothes without a body, extra limbs, extra fingers, deformed face, deformed body, changed garment color, garment morphing, fabric melting, extra clothing layers, rubber, latex, leather, vinyl, wet glossy shine, shiny plastic fabric, looking at the camera, staring at the lens, bedroom, bed, home interior, text, logos, mirrored, flipped horizontally" + TURN_RIGHT_NEG;
+    shot1.prompt = fit(RIGHT_CLIP_TXT + UGC_LOCK + "SHOT 1 — Gym mirror UGC: modern gym locker-room or fitness studio with a wide mirror, professional fitness lighting and blurred machines behind; the model stretches lightly or adjusts the waistband while looking at her reflection, a slow gentle push-in from full body toward the outfit, steady background." + DRIFT_TAIL + styleTail, true);
+    shotUse.prompt = fit(LEFT_CLIP_TXT + UGC_LOCK + (FOOTWEAR ? "SHOT 2 — Footwear run: medium-low framing from the waist or knees down, the model walks or jogs lightly along a sunny park path or running track, the footwear stays razor-sharp inside the 30%-75% vertical zone, smooth low tracking glide, never a floating shoe." : "SHOT 2 — Outdoor workout: she jogs lightly or trains in a sunny park, track or outdoor gym area looking ahead, smooth gentle camera glide at medium-full framing showing the fit of the fabric, sunlight, soft bokeh.") + DRIFT_TAIL + styleTail, true);
+    shotMacro.prompt = fit(UGC_LOCK + "SHOT 3 — Fabric detail: smooth slow push-in on the garment worn by the model during light exercise, showing the real matte texture, stitching and snug fit of the fabric, shallow depth of field, steady background, the model stays natural and never looks at the lens." + DRIFT_TAIL + styleTail, true);
     [shot1, shotUse, shotMacro].forEach((sh) => { sh.klingNegative = ((sh.klingNegative || KLING25_NEGATIVE_PROMPT) + UGC_NEG).slice(0, 1600); sh.veoNegative = ((sh.veoNegative || DUAL_VEO_NEGATIVE_PROMPT) + UGC_NEG).slice(0, 1600); });
     return { clipSeconds: DUAL_CLIP_SECONDS, negativePrompt: (DUAL_VEO_NEGATIVE_PROMPT + UGC_NEG).slice(0, 1600), klingNegativePrompt: (KLING25_NEGATIVE_PROMPT + UGC_NEG).slice(0, 1600), shots: [shot1, shotUse, shotMacro], legacyShots: [shot1, shot2] };
   }
@@ -5121,6 +5151,7 @@ export async function onRequestPost(context) {
             samePngAsShot0: body.samePngAsShot0 === true,
             largeProduct: typeof body.largeProduct === "boolean" ? body.largeProduct : undefined,
             apparelProduct: typeof body.apparelProduct === "boolean" ? body.apparelProduct : undefined,
+            modelProfileIdx: body.modelProfileIdx,
             footwearProduct: typeof body.footwearProduct === "boolean" ? body.footwearProduct : undefined,
             productName: body.productName || body.nomeProduto || "",
             visualDescription: body.visualDescription || body.detalhesProduto || "",
@@ -5383,6 +5414,7 @@ export async function onRequestPost(context) {
             nicheText,
             largeProduct: typeof body?.largeProduct === "boolean" ? body.largeProduct : undefined,
             apparelProduct: typeof body?.apparelProduct === "boolean" ? body.apparelProduct : undefined,
+            modelProfileIdx: body?.modelProfileIdx,
             footwearProduct: typeof body?.footwearProduct === "boolean" ? body.footwearProduct : undefined,
             productName: body?.nomeProduto || body?.productName || "",
             visualDescription: body?.detalhesProduto || body?.visualDescription || "",

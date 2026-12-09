@@ -5903,7 +5903,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // v141: trilha do catálogo a 35% com ducking para 20% durante a narração
         const openVol = 1.41; // v164: +4 dB (0,89 × 1,585) nas aberturas/cortes
-        const duckVol = 0.707; // v164: +4 dB (0,446 × 1,585) sob a narração
+        const duckVol = openVol * 0.316; // v167: ducking automático de -10 dB sob a locução PT-BR (suave: 22ms ataque / 75ms soltura)
         mg.gain.setValueAtTime(0.26, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
@@ -5922,7 +5922,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           const endSpeechT = startAt + voiceEnvelope.length * voiceEnvStepSec;
           if (endSpeechT < fadeAt - 0.06) {
-            mg.gain.setTargetAtTime(Math.min(1.46, openVol + 0.03), endSpeechT, 0.045);
+            mg.gain.setTargetAtTime(Math.min(1.62, openVol * 1.12), endSpeechT, 0.045); // v167: batida sobe no impacto final após a locução
           }
         }
 
@@ -6557,16 +6557,17 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           // C1 Clipe A 3/4 aberto zoom-in explosivo 1.00→1.32 | C2 Clipe B macro 1.65x (cabeça/roda) + pan diagonal | C3 Clipe B médio 1.42x na curva ergonômica com tilt vertical subindo pela peça | C4 Clipe A hero zoom-out 1.30→1.00 na CTA
           const e = smoothCurve;
           // v155: SOMENTE zoom óptico suave e contínuo, ponto de foco FIXO (zero deriva lateral, zero inclinação, zero shake); o movimento vem do produto no clipe
-          const kz = Math.max(0, Math.min(6, seg.dualScene));
+          const kz = Math.max(0, Math.min(7, seg.dualScene));
           const LRG = window.NX_PRODUCT_IS_LARGE ? window.NX_PRODUCT_IS_LARGE() : false;
           // v165: pequenos/acessórios = comportamento aprovado (macro até 2.15x); grandes/altos = teto 1.42x, 1.00x nos cortes 5 e 8
-          const Z0 = LRG ? [1.00, 1.18, 1.00, 1.15, 1.00, 1.18, 1.00] : [1.00, 1.70, 1.05, 1.55, 1.05, 1.70, 1.30];
-          const Z1 = LRG ? [1.05, 1.42, 1.20, 1.38, 1.12, 1.42, 1.06] : [1.28, 2.15, 1.28, 1.90, 1.28, 2.15, 1.55];
-          const FY0 = [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50];
-          const FX0 = [0.50, 0.46, 0.50, 0.55, 0.50, 0.46, 0.54]; // v161: início do deslocamento horizontal
-          const FX1 = [0.50, 0.54, 0.50, 0.45, 0.50, 0.54, 0.46]; // fim: Z1 DIREITA, Z2 ESQUERDA, Z3 DIREITA, Z4 ESQUERDA (fx↑ = câmera para a direita)
-          const eZ = (!LRG && (kz === 1 || kz === 5)) ? (p >= 1 ? 1 : 1 - Math.pow(2, -10 * Math.max(0, p))) : e; // v160: golpe macro easeOutExpo nos cortes 2 e 6
-          let zs = Z0[kz] + (Z1[kz] - Z0[kz]) * eZ, fx = FX0[kz] + (FX1[kz] - FX0[kz]) * e, fy = FY0[kz], ang = 0;
+          // v167: 0 intro médio-aberto | 1 lado esquerdo em movimento | 2 médio aproximado (caimento/detalhe) | 3 lado esquerdo, ação diferente | 4 diagonal em movimento | 5 close-up textura | 6 ação contínua (esquerda) | 7 impacto final CTA
+          const Z0 = LRG ? [1.00, 1.00, 1.08, 1.00, 1.00, 1.18, 1.00, 1.00] : [1.00, 1.05, 1.20, 1.10, 1.10, 1.70, 1.05, 1.30];
+          const Z1 = LRG ? [1.06, 1.12, 1.28, 1.14, 1.16, 1.42, 1.12, 1.06] : [1.22, 1.30, 1.55, 1.34, 1.42, 2.15, 1.32, 1.55];
+          const FY0 = [0.50, 0.50, 0.48, 0.50, 0.58, 0.50, 0.50, 0.50];
+          const FX0 = [0.50, 0.54, 0.50, 0.54, 0.42, 0.50, 0.56, 0.50]; // v167: cortes de lado esquerdo (2/4/7) varrem da direita para a esquerda; corte 5 diagonal
+          const FX1 = [0.50, 0.46, 0.50, 0.45, 0.58, 0.50, 0.44, 0.50];
+          const eZ = (!LRG && kz === 5)
+          let zs = Z0[kz] + (Z1[kz] - Z0[kz]) * eZ, fx = FX0[kz] + (FX1[kz] - FX0[kz]) * e, fy = FY0[kz] + (kz === 4 ? -0.16 * e : 0), ang = 0;
           const punchT = 1; // v155: sem punch (trepidação)
           const punchEase = punchT >= 1 ? 1 : 1 - Math.pow(2, -10 * punchT); // easeOutExpo
           zs *= 1 + 0.14 * (1 - punchEase);       // golpe de zoom que assenta em 0,30s
@@ -7196,6 +7197,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         return /(?<![a-zà-ú])(t[êe]nis|cal[çc]ados?|botas?|sand[áa]lias?|sapatos?|sapatilhas?|chinelos?|sneakers?|shoes?|boots?|sandals?)(?![a-zà-ú])/i.test(blob);
       } catch (e) { return false; }
     };
+    // v167: perfil de modelo sorteado UMA vez por geração (mesma modelo em KF1, KF2 e clipes); resetado a cada nova geração
+    window.NX_MODEL_PROFILE_IDX = function () {
+      if (typeof window.__nxModelIdx !== "number") window.__nxModelIdx = Math.floor(Math.random() * 1000);
+      return window.__nxModelIdx;
+    };
     window.NX_ALT_SIDES_ON = function (extra) {
       if (window.NX_PRODUCT_IS_APPAREL && window.NX_PRODUCT_IS_APPAREL(extra)) return false; // v166: modelo real não é espelhada
       const el = document.getElementById("nxAlternarLados");
@@ -7754,9 +7760,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // clipe 0 = Hook aberto | clipe 1 = Uso real | clipe 2 = Super macro
         // v155: 6 cortes secos (8,0s) + UM Hero contínuo de 2,0s (8,0–10,0s) sem corte aos 9,0s. Clipe 0 = estúdio escuro | 1 = uso real | 2 = macro. Janelas disjuntas.
         // v157: 2 clipes (0 = estúdio de luxo | 1 = uso real). Os 3 cortes Macro usam zoom óptico sobre o Clipe 0 (sem 3ª imagem/vídeo). 6 cortes (8,0s) + Hero contínuo de 2,0s.
-        const cuts = [[0, 0], [0, 1], [1, 0], [0, 2], [1, 1], [0, 3], [0, 4]]; // [clipe, janela]
-        const dualDurs = [1.3, 1.3, 1.3, 1.3, 1.4, 1.4, 2.0];
-        const winByClip = { 0: [[0.0, 0.325], [0.325, 0.65], [0.675, 1.0], [0.2, 0.55], [0.5, 1.0]], 1: [[0.0, 0.325], [0.5, 0.85]] };
+        const cuts = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2], [1, 3], [0, 3]]; // v167: 8 cortes únicos — Corte 1 clipe 1 (frente-direita), 2/4/6/7 clipe 2 (lado ESQUERDO), 3/5/8 clipe 1; cada janela é usada UMA vez
+        const dualDurs = [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25];
+        const winByClip = { 0: [[0.00, 0.24], [0.25, 0.49], [0.50, 0.74], [0.75, 0.99]], 1: [[0.00, 0.24], [0.25, 0.49], [0.50, 0.74], [0.75, 0.99]] }; // v167: 4 janelas disjuntas por clipe (sem sobreposição de frames)
         const win = null;
         return cuts.map(([ci, wi], k) => {
           const clip = baseGenerated[ci % baseGenerated.length];
@@ -8365,6 +8371,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 largeProduct: window.NX_PRODUCT_IS_LARGE(),
                 apparelProduct: window.NX_PRODUCT_IS_APPAREL(),
                 footwearProduct: window.NX_PRODUCT_IS_FOOTWEAR(),
+                modelProfileIdx: window.NX_MODEL_PROFILE_IDX(),
                 productName: (inlineProductName?.value || "").trim(),
                 visualDescription: (document.getElementById("productDetailHint")?.value || "").trim(),
                 macroDetail: (document.getElementById("macroTarget")?.value || "").trim()
@@ -8478,6 +8485,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (!kfUrl) {
             if (isVeoContinuous) {
               if (!veoHeroKfPromise) {
+                window.__nxModelIdx = undefined; // v167: nova modelo sorteada a cada geração
                 window.__nxKfBUrl = ""; window.__nxKfBUsed = false; window.__nxKfDistinct = [false, false];
                 veoHeroKfPromise = (async () => {
                   const base = await pickKitReferenceForAct(actPlan[0], 0);
@@ -8705,6 +8713,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     largeProduct: window.NX_PRODUCT_IS_LARGE(),
                 apparelProduct: window.NX_PRODUCT_IS_APPAREL(),
                 footwearProduct: window.NX_PRODUCT_IS_FOOTWEAR(),
+                modelProfileIdx: window.NX_MODEL_PROFILE_IDX(),
                     videoEngine: isVeoUltra ? "veo-3.1-ultra" : (isVeoContinuous ? (document.getElementById("nxSelectMotorCusto")?.value === "eco" ? "dual-kling-eco" : "dual-veo-fast") : (isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? "veo-3.1" : undefined))))),
                     usedDirectionSignatures: Array.isArray(window.__nxUsedVeoSignatures) ? window.__nxUsedVeoSignatures.slice(-12) : undefined,
                     keyframeImages: keyframeImagesSend,

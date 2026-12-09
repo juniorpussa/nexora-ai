@@ -30,7 +30,7 @@ window.NX_CREATIVE_STYLE_NAMES = [[1,"UGC / Demonstração Real com Mãos",1],[2
   }
   if (!fill()) document.addEventListener("DOMContentLoaded", fill);
 })();
-window.NX_CACHE_VERSION = "v166b_apparel_footwear_fix"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v167_full_cinema_fitness"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -1740,6 +1740,7 @@ window.NX_CACHE_VERSION = "v166b_apparel_footwear_fix"; // cache de kit/clipes/c
   // V54: catálogo local de 200 trilhas livres (CC0 / Domínio Público) agrupadas por categoria — tracks/catalog.js
   const TRACK_CATEGORY_LABELS = {
     veo: "🎬 Veo Comercial (instrumentais reais • sem voz)",
+    gym: "🏋️ Academia & Treino (Tech-House / Phonk-House)", sport: "🏃 Esporte ao Ar Livre (Electro-Pop)",
     luxo: "💎 Luxo & Cinemático", energetico: "⚡ Energético & Pop", tech: "🤖 Tech & Eletrônico", beleza: "💄 Beleza & Moda",
     "cozinha-casa": "🏠 Cozinha & Casa", fitness: "🏋️ Fitness & Suplementos", automotivo: "🏎️ Automotivo & Phonk",
     calma: "🌙 Calmas (somente bebê / sono / meditação)"
@@ -1772,11 +1773,23 @@ window.NX_CACHE_VERSION = "v166b_apparel_footwear_fix"; // cache de kit/clipes/c
     if (mid.length >= 4) return mid;
     return base.filter((t) => Number(t.bpm) >= 118 && Number(t.bpm) <= 140 && Number(t.punch) >= 1.4).map((t) => t.file);
   }
+  // v167: trilhas comerciais novas (tools/gen-tracks.cjs): Fitness/Academia/Esporte → gym/sport (126–130 BPM); relógios/tech/beleza → Luxury Groove (124 BPM)
+  function productTextNorm() { return ((document.getElementById("inlineProductName")?.value || "") + " " + (document.getElementById("productDetailHint")?.value || "")).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+  function v167NichePool() {
+    const txt = productTextNorm(), cat = String(state.ultimaCategoria || "");
+    const ok = (t) => t.v167 === true && !t.excluded && t.auto !== false;
+    let want = "";
+    if (/(fitness|academia|treino|esport|corrida|running|legging|macaquinho|suplex|conjunto de treino|top fitness|yoga|gym|workout|tenis|sapatilha)/.test(txt) || cat === "fitness" || cat === "calcados") want = "fit";
+    else if (/(relogio|watch|perfume|beleza|maquiagem|skincare|gadget|smartwatch|fone)/.test(txt) || ["relogios", "beleza", "tech", "eletronicos", "perfumes", "oculos"].includes(cat)) want = "lux";
+    if (!want) return [];
+    return catalogTracks().filter((t) => ok(t) && (want === "fit" ? (t.category === "gym" || t.category === "sport") : t.category === "luxo")).map((t) => t.file);
+  }
   function isCalmProductNow() {
     return /\b(bebe|baby|recem|sono|dormir|meditac\w*|relax\w*|aromaterapia|mindful)\b/.test(((document.getElementById("inlineProductName")?.value || "") + " " + (document.getElementById("productDetailHint")?.value || "")).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase());
   }
   function pickPreselectedTrack(forceNew) {
-    const pool = provenFastPool();
+    const v167 = isCalmProductNow() ? [] : v167NichePool();
+    const pool = v167.length ? v167 : provenFastPool();
     if (!pool.length) return "";
     const cur = window.__nxPreselectedTrack || "";
     if (cur && !forceNew && pool.includes(cur)) return cur;
@@ -1883,9 +1896,10 @@ window.NX_CACHE_VERSION = "v166b_apparel_footwear_fix"; // cache de kit/clipes/c
     const happyPool = catalogTracks().filter((t) => /^(upbeat|happy|bright|energetic|pop)$/.test(t.mood || "") && trackOk(t)).map((t) => t.file);
     const veoPool = catalogTracks().filter((t) => t.category === "veo" && trackOk(t)).map((t) => t.file);
     // v145: o catálogo foi MEDIDO (ffmpeg: RMS ≥ 0,20 e andamento ≥ 105 BPM) e as faixas agitadas ficaram marcadas com energetic:true — o automático usa SÓ elas (sem piano/ambient/suave)
-    const measuredPool = calmNiche ? [] : provenFastPool(); // v148: pool travado em faixas rápidas/alegres/pop
+    const v167Pool = calmNiche ? [] : v167NichePool();
+    const measuredPool = calmNiche ? [] : (v167Pool.length ? v167Pool : provenFastPool()); // v148: pool travado em faixas rápidas/alegres/pop
     const strongPool = catalogTracks().filter((t) => trackOk(t) && /^(upbeat|happy|bright|energetic|pop)$/.test(t.mood || "") && ENERGETIC_TAG_RX.test(`${(t.tags || []).join(" ")} ${t.title || ""}`)).map((t) => t.file);
-    const pool = measuredPool.length >= 8 ? measuredPool : strongPool.length >= 4 ? strongPool : happyPool.length >= 4 ? happyPool : (inCat.length >= 4 ? inCat : (veoPool.length >= 4 ? veoPool : (allMood.length ? allMood : all)));
+    const pool = (v167Pool.length && measuredPool.length) ? measuredPool : measuredPool.length >= 8 ? measuredPool : strongPool.length >= 4 ? strongPool : happyPool.length >= 4 ? happyPool : (inCat.length >= 4 ? inCat : (veoPool.length >= 4 ? veoPool : (allMood.length ? allMood : all)));
     const notLast = pool.filter((p) => p !== last);
     out.push(...shuffle(notLast.filter((p) => !used.includes(p))), ...shuffle(notLast.filter((p) => used.includes(p))));
     const slug = String(id || "").replace(/_/g, "-");
