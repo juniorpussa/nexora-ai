@@ -6558,8 +6558,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const e = smoothCurve;
           // v155: SOMENTE zoom óptico suave e contínuo, ponto de foco FIXO (zero deriva lateral, zero inclinação, zero shake); o movimento vem do produto no clipe
           const kz = Math.max(0, Math.min(6, seg.dualScene));
-          const Z0 = [1.00, 2.30, 1.05, 1.75, 1.05, 2.30, 1.50];
-          const Z1 = [1.28, 2.55, 1.28, 1.90, 1.28, 2.55, 1.55];
+          const Z0 = [1.00, 1.40, 1.05, 1.30, 1.05, 1.40, 1.30]; // v163: teto 1.75x (produtos grandes mantêm contorno/tampa reconhecíveis)
+          const Z1 = [1.28, 1.75, 1.28, 1.55, 1.28, 1.75, 1.55];
           const FY0 = [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50];
           const FX0 = [0.50, 0.46, 0.50, 0.55, 0.50, 0.46, 0.54]; // v161: início do deslocamento horizontal
           const FX1 = [0.50, 0.54, 0.50, 0.45, 0.50, 0.54, 0.46]; // fim: Z1 DIREITA, Z2 ESQUERDA, Z3 DIREITA, Z4 ESQUERDA (fx↑ = câmera para a direita)
@@ -7146,7 +7146,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         return c.toDataURL("image/png");
       } catch (e) { return src; }
     };
-    window.NX_ALT_SIDES_ON = function () { const el = document.getElementById("nxAlternarLados"); return !el || el.checked; };
+    window.NX_PRODUCT_HAS_TEXT = function (extra) {
+      try {
+        const g = (id) => (document.getElementById(id)?.value || "");
+        const blob = (g("inlineProductName") + " " + g("productDetailHint") + " " + g("macroTarget") + " " + String(extra || "")).toLowerCase();
+        return /r[óo]tulo|rotulo|label|texto|escrit|letras?|inscri|marca impressa|embalagem|pote|frasco|garrafa|squeeze|suplemento|creatina|whey|prote[íi]na|vitamina|c[áa]psula|shampoo|condicionador|creme|hidratante|s[ée]rum|perfume|desodorante|sabonete|tubo|lata|sach[êe]|livro|caderno|camiseta|camisa|moletom|estampa|boné|bone|pelúcia|brinquedo/.test(blob);
+      } catch (e) { return false; }
+    };
+    // v163: mirrorEnabled = checkbox && sem texto/rótulo detectado (rótulos nunca aparecem escritos ao contrário)
+    window.NX_ALT_SIDES_ON = function (extra) {
+      const el = document.getElementById("nxAlternarLados");
+      const on = !el || el.checked;
+      if (on && window.NX_PRODUCT_HAS_TEXT(extra)) { console.info("[v163] Alternar Lados desligado automaticamente: texto/rótulo detectado no produto."); return false; }
+      return on;
+    };
 
     // Composição 720×1280 JPEG opaco (9:16 sem alpha e sem fundo preto) para fal-ai/veo3.1/reference-to-video (Hero Frontal + 2º Ângulo Lateral)
     // v137: keyframe base — o Hero PNG isolado (com alpha) é centralizado SEM rotação, ocupando no máximo 68% da largura/altura do quadro 720x1280, flutuando limpo em estúdio com luz suave.
@@ -8433,7 +8446,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                       pipeStates[i].status = "Nano Banana Pro Edit: compondo 3 Keyframes distintos no cenário 3D...";
                       renderPipelineUI();
                       const heroOpaque = await window.NX_FLATTEN_OPAQUE(base);
-                      const heroMirror = window.NX_ALT_SIDES_ON() ? await window.NX_MIRROR_H(heroOpaque) : heroOpaque;
+                      const heroMirror = window.NX_ALT_SIDES_ON(String((veoDirectorFields && veoDirectorFields.identity) || '')) ? await window.NX_MIRROR_H(heroOpaque) : heroOpaque;
                       pK = KF_ROLES.map((role, k) => nxVeoKeyframe(k, k === 1 ? heroMirror : heroOpaque, veoDirectorFields, role, false)
                         .then((u) => { window.__nxKfUrls[k] = u || ""; window.__nxKfDistinct[k] = Boolean(u); if (!u) console.warn("[v148] Keyframe " + (k + 1) + " NAO gerado — usando fallback do Hero com zoom focado."); return k === 0 ? (u || base) : (u || ""); })
                         .catch((e) => { if (runSignal.aborted) throw e; return k === 0 ? base : ""; }));
@@ -8528,7 +8541,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               renderPipelineUI();
               // v148: se o keyframe reprova na auditoria, REGERA o mesmo keyframe (até 2x) em vez de repetir o plano anterior
               for (let kr = 0; kr < (isVeoContinuous ? 2 : 1) && !okFrame; kr++) {
-                const retryKf = await nxVeoKeyframe(isVeoContinuous ? Math.min(1, i) : i, isVeoContinuous ? (Math.min(1, i) === 1 && window.NX_ALT_SIDES_ON() ? await window.NX_MIRROR_H(await window.NX_FLATTEN_OPAQUE(rawCleanPngUrl)) : await window.NX_FLATTEN_OPAQUE(rawCleanPngUrl)) : rawCleanPngUrl, veoDirectorFields, isVeoContinuous ? (["kf_scene_float", "kf_scene_use"][Math.min(1, i)]) : (act.shotAngleRole || ""));
+                const retryKf = await nxVeoKeyframe(isVeoContinuous ? Math.min(1, i) : i, isVeoContinuous ? (Math.min(1, i) === 1 && window.NX_ALT_SIDES_ON(String((veoDirectorFields && veoDirectorFields.identity) || '')) ? await window.NX_MIRROR_H(await window.NX_FLATTEN_OPAQUE(rawCleanPngUrl)) : await window.NX_FLATTEN_OPAQUE(rawCleanPngUrl)) : rawCleanPngUrl, veoDirectorFields, isVeoContinuous ? (["kf_scene_float", "kf_scene_use"][Math.min(1, i)]) : (act.shotAngleRole || ""));
                 if (retryKf && retryKf !== kfUrl && await auditUrl(retryKf)) {
                   kfUrl = retryKf;
                   keyframeUrls[i] = retryKf;
@@ -17545,7 +17558,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=162"></script>
+  <script src="./nexora-cinema-ui.js?v=163"></script>
 
 <script>
 (function(){

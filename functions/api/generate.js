@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v162_alternate_sides_mirrored_kf2";
+const PIPELINE_VERSION = "v163_zoom_cap_auto_nomirror_no_invented_dosage";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2740,6 +2740,16 @@ function stripInventedCounts(text, sourceText) {
     return found ? m : (noun.charAt(0) === noun.charAt(0).toUpperCase() ? noun.charAt(0).toUpperCase() + noun.slice(1) : noun);
   });
 }
+// v163: nunca inventar dosagem/tabela nutricional/especificação numérica que não esteja escrita na descrição real do produto
+function stripInventedDosages(text, sourceText) {
+  const src = String(sourceText || "").toLowerCase();
+  let out = String(text || "");
+  const rxNum = /\b\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|g|kg|ml|l|kcal|cal|%|porções?|doses?|cápsulas?|capsulas?|gramas?|miligramas?)\b/gi;
+  out = out.replace(rxNum, (m) => (src.includes(m.toLowerCase().replace(/\s+/g, "")) || src.includes(m.toLowerCase()) ? m : ""));
+  const rxClaim = /\b(?:zero|sem|0)\s+(?:de\s+)?(?:s[óo]dio|a[çc][úu]car|gordura|lactose|gl[úu]ten|calorias?|carboidratos?)\b/gi;
+  out = out.replace(rxClaim, (m) => (src.includes(m.toLowerCase()) ? m : ""));
+  return out.replace(/\s+,/g, ",").replace(/,\s*,/g, ",").replace(/\s{2,}/g, " ").trim();
+}
 async function generateNarrationScript(body, falKey) {
   // v51: nunca "esse este relógio" — remove demonstrativos iniciais antes de montar o roteiro
   const nome = stripDemonstratives(sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "pt").text) || "produto";
@@ -2803,7 +2813,7 @@ async function generateNarrationScript(body, falKey) {
     `ESTILO CRIATIVO «${estiloCriativo.name}»: gatilho psicológico = ${estiloCriativo.trigger}. Use esse gatilho para construir o gancho (primeira frase) e a estrutura da narração, sempre sem preços, sem marcas, sem falsa escassez e sem prometer resultados absolutos.`,
     `Estrutura: gancho forte e vibrante na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova visual e desejo → CTA final que ${ctaPlat}.`,
     `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres (alvo ideal ${targetChars} caracteres), sem ficar curto nem passar do limite.`,
-    "Regras: NUNCA cite marcas registradas nem nomes de marcas/lojas externas; PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo' ou 'link na bio' (a ÚNICA menção permitida é a CTA final 'clique na sacolinha aqui embaixo'); NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE nos últimos 2 segundos com a CTA 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
+    "Regras: NUNCA invente dosagens, tabela nutricional ou especificações numéricas (ex.: '5000mg', 'zero sódio', '100% puro', quantidades de ingrediente) que não estejam escritas explicitamente na descrição real do produto — na dúvida, fale só do benefício geral sem número; NUNCA cite marcas registradas nem nomes de marcas/lojas externas; PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo' ou 'link na bio' (a ÚNICA menção permitida é a CTA final 'clique na sacolinha aqui embaixo'); NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE nos últimos 2 segundos com a CTA 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
     anteriores.length ? `Não repita ganchos nem frases destes roteiros anteriores: ${anteriores.map((t) => `«${t}»`).join(" ")}` : "",
     `Variação #${String(body.variationNonce || Date.now()).slice(-12)}. Responda SOMENTE com o texto da narração.`,
   ]
@@ -2958,7 +2968,7 @@ async function generateNarrationScript(body, falKey) {
     }
     const cleaned = cleanScriptOutput(raw);
     const scan = sanitizeTrademarks(cleaned, "pt");
-    const text = nxFixSpeechText(ensureCommercialLengthAndCta(stripInventedCounts(sanitizeCopyClaims(scan.text, { specs: specs }), `${nome} ${visual} ${macro} ${specs}`).replace(/\s{2,}/g, " ").trim()));
+    const text = nxFixSpeechText(ensureCommercialLengthAndCta(stripInventedDosages(stripInventedCounts(sanitizeCopyClaims(scan.text, { specs: specs }), `${nome} ${visual} ${macro} ${specs}`), `${nome} ${visual} ${macro} ${specs}`).replace(/\s{2,}/g, " ").trim()));
     if (text.length < 60) {
       lastErr = "roteiro curto demais";
       continue;
