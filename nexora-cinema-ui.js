@@ -30,7 +30,7 @@ window.NX_CREATIVE_STYLE_NAMES = [[1,"UGC / Demonstração Real com Mãos",1],[2
   }
   if (!fill()) document.addEventListener("DOMContentLoaded", fill);
 })();
-window.NX_CACHE_VERSION = "v168b_ugc_gate_and_clean_ui"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v169_clean_cuts_and_solid_ugc"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;

@@ -5953,7 +5953,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const sfxScale = (voiceMixedOk ? (fxOn ? 1.24 : 0.96) : (fxOn ? 1.34 : 1.08)) * nicheSfxMult * (Array.isArray(segments) && segments.length > 1 ? 1.75 : 1); // v145 (reforço p/ a trilha mais alta; v143: whoosh/impacto bem audíveis em cada corte seco (2,5s / 5,0s / 7,5s)
         const hasRealCuts = Array.isArray(segments) && segments.length > 1;
         // v148: dual de 5 cortes — whoosh limpo (sem snap/clique, ganho contido sem clipar) nos cortes 2,0/4,0/6,0/8,0s
-        const isDualSfx = Array.isArray(segments) && (segments.length === 5 || segments.length === 7 || segments.length === 8) && segments.some((sg) => sg && sg.dualScene >= 0);
+        const isDualSfx = Array.isArray(segments) && (segments.length === 5 || segments.length === 6 || segments.length === 7 || segments.length === 8) && segments.some((sg) => sg && sg.dualScene >= 0);
         if (isDualSfx) {
           const cleanScale = (voiceMixedOk ? 0.98 : 1.10) * (fxOn ? 1 : 0.85); // v151: SFX bem audíveis em cada corte
           for (let idx = 1; idx < segments.length; idx++) {
@@ -6572,6 +6572,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const punchT = 1; // v155: sem punch (trepidação)
           const punchEase = punchT >= 1 ? 1 : 1 - Math.pow(2, -10 * punchT); // easeOutExpo
           zs *= 1 + 0.14 * (1 - punchEase);       // golpe de zoom que assenta em 0,30s
+          const UTIL_CUT = typeof window.NX_PRODUCT_IS_UTILITY === "function" && window.NX_PRODUCT_IS_UTILITY();
+          if (UTIL_CUT) { // v169: corte seco 0 ms + zoom punch suave 1.00→1.08 easeOutExpo (zero flip/rotação/scaleX)
+            const pp = Math.min(1, Math.max(0, cEl / 0.30));
+            zs *= 1 + 0.08 * (pp >= 1 ? 1 : 1 - Math.pow(2, -10 * pp));
+            if (LRG) zs = Math.min(zs, 1.50);
+            ang = 0;
+          }
           drawFocusedCover(ctx, activeDrawable, activeCrop, zs, fx, fy, ang);
           { // v151: partículas luminosas suaves (camada 2D, sem tocar nos pixels do produto além de um brilho aditivo sutil)
             ctx.save();
@@ -6603,10 +6610,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             ctx.fillRect(-cw3 * 0.09, -ch3 * 0.3, cw3 * 0.18, ch3 * 1.6);
             ctx.restore();
           }
-          if (cEl < 0.30) { // micro-flash branco sutil (12% → 0) nos primeiros 0,30s do corte
+          if (UTIL_CUT ? cEl < 2 / 30 : cEl < 0.30) { // micro-flash: utilidades = 2 frames (~67 ms); demais nichos = 0,30s como na v168
             ctx.save();
             ctx.globalCompositeOperation = "source-over";
-            ctx.globalAlpha = 0.13 * (1 - cEl / 0.30); // v164: micro-flash limpo mais presente
+            ctx.globalAlpha = UTIL_CUT ? 0.16 : 0.13 * (1 - cEl / 0.30); // v164: micro-flash limpo mais presente
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.restore();
@@ -7771,6 +7778,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // clipe 0 = Hook aberto | clipe 1 = Uso real | clipe 2 = Super macro
         // v155: 6 cortes secos (8,0s) + UM Hero contínuo de 2,0s (8,0–10,0s) sem corte aos 9,0s. Clipe 0 = estúdio escuro | 1 = uso real | 2 = macro. Janelas disjuntas.
         // v157: 2 clipes (0 = estúdio de luxo | 1 = uso real). Os 3 cortes Macro usam zoom óptico sobre o Clipe 0 (sem 3ª imagem/vídeo). 6 cortes (8,0s) + Hero contínuo de 2,0s.
+        // v169: utilidades/cozinha (UGC) = 6 cortes secos intercalando OBRIGATORIAMENTE Clipe 1 (produto/bancada, lado direito) e Clipe 2 (UGC humano, lado esquerdo)
+        const isUtilCuts = typeof window.NX_PRODUCT_IS_UTILITY === "function" && window.NX_PRODUCT_IS_UTILITY();
+        if (isUtilCuts) {
+          const two = baseGenerated.length >= 2;
+          if (!two) console.warn("[v169] só 1 clipe disponível: usando 6 janelas disjuntas do mesmo clipe (sem trecho repetido)");
+          const uCuts = two ? [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]] : [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5]];
+          const uWin = two ? [[0.00, 0.32], [0.34, 0.66], [0.68, 1.00]] : [[0.00, 0.16], [0.17, 0.33], [0.34, 0.50], [0.51, 0.67], [0.68, 0.84], [0.85, 1.00]];
+          const uKz = [2, 1, 5, 3, 4, 7]; // 1 close-up produto | 2 UGC lado esquerdo | 3 zoom detalhe | 4 plano médio UGC | 5 ângulo dinâmico | 6 plano final UGC (CTA)
+          const uDur = [1.6, 1.7, 1.7, 1.6, 1.7, 1.7];
+          return uCuts.map(([ci, wi], k) => {
+            const clip = baseGenerated[ci % baseGenerated.length];
+            const seg = mk(clip, uWin[wi][0], uWin[wi][1], "continuous_10s", uDur[k]);
+            seg.dur = uDur[k];
+            seg.dualScene = uKz[k];
+            seg.kfBDistinct = Boolean(window.__nxKfBUsed);
+            seg.kfDistinct = Boolean(window.__nxKfDistinct && window.__nxKfDistinct[Math.min(1, ci)]);
+            return seg;
+          });
+        }
         const cuts = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2], [1, 3], [0, 3]]; // v167: 8 cortes únicos — Corte 1 clipe 1 (frente-direita), 2/4/6/7 clipe 2 (lado ESQUERDO), 3/5/8 clipe 1; cada janela é usada UMA vez
         const dualDurs = [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25];
         const winByClip = { 0: [[0.00, 0.24], [0.25, 0.49], [0.50, 0.74], [0.75, 0.99]], 1: [[0.00, 0.24], [0.25, 0.49], [0.50, 0.74], [0.75, 0.99]] }; // v167: 4 janelas disjuntas por clipe (sem sobreposição de frames)
