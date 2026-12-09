@@ -8455,7 +8455,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                 elongatedOrHandled: typeof (dirFields && dirFields.elongatedOrHandled) === "boolean" ? dirFields.elongatedOrHandled : undefined,
                 largeProduct: window.NX_PRODUCT_IS_LARGE(),
                 apparelProduct: window.NX_PRODUCT_IS_APPAREL(),
-                utilityProduct: window.NX_PRODUCT_IS_UTILITY(),
+                utilityProduct: window.NX_PRODUCT_IS_UTILITY(), hasText: window.NX_PRODUCT_HAS_TEXT(),
                 footwearProduct: window.NX_PRODUCT_IS_FOOTWEAR(),
                 modelProfileIdx: window.NX_MODEL_PROFILE_IDX(),
                 productName: (inlineProductName?.value || "").trim(),
@@ -8669,7 +8669,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               let verdict = true; // auditoria indisponivel nao bloqueia
               try {
                 const img = await prepareVisionImageForDescribe(u);
-                const ar = await callApi({ task: "audit_scene_frame", image: img, referenceImage: refVision || undefined, shotAngleRole: isVeoContinuous ? (["kf_scene_float", "kf_scene_use"][Math.min(1, i)]) : (act.shotAngleRole || ""), utilityProduct: window.NX_PRODUCT_IS_UTILITY(), productName: (document.getElementById("inlineProductName")?.value || "").trim(), visualDescription: (document.getElementById("productDetailHint")?.value || "").trim() }, 25000, runSignal);
+                const ar = await callApi({ task: "audit_scene_frame", image: img, referenceImage: refVision || undefined, shotAngleRole: isVeoContinuous ? (["kf_scene_float", "kf_scene_use"][Math.min(1, i)]) : (act.shotAngleRole || ""), utilityProduct: window.NX_PRODUCT_IS_UTILITY(), hasText: window.NX_PRODUCT_HAS_TEXT(), productName: (document.getElementById("inlineProductName")?.value || "").trim(), visualDescription: (document.getElementById("productDetailHint")?.value || "").trim() }, 25000, runSignal);
                 if (ar && ar.ok && ar.clean === false) verdict = false;
               } catch (e) { if (runSignal.aborted) throw e; }
               window.__nxAuditCache.set(u, verdict);
@@ -8798,7 +8798,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     engine: chosenEngine,
                     largeProduct: window.NX_PRODUCT_IS_LARGE(),
                 apparelProduct: window.NX_PRODUCT_IS_APPAREL(),
-                utilityProduct: window.NX_PRODUCT_IS_UTILITY(),
+                utilityProduct: window.NX_PRODUCT_IS_UTILITY(), hasText: window.NX_PRODUCT_HAS_TEXT(),
                 footwearProduct: window.NX_PRODUCT_IS_FOOTWEAR(),
                 modelProfileIdx: window.NX_MODEL_PROFILE_IDX(),
                     videoEngine: isVeoUltra ? "veo-3.1-ultra" : (isVeoContinuous ? (document.getElementById("nxSelectMotorCusto")?.value === "eco" ? "dual-kling-eco" : "dual-veo-fast") : (isSeedance25 ? "seedance-2.5" : (chosenEngine === "kling26" ? "kling-2.6" : (chosenEngine === "h3_max" ? "h3-max" : (isVeo ? "veo-3.1" : undefined))))),

@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v173_full_gallery_assembled_hero";
+const PIPELINE_VERSION = "v174_grounded_no_fake_brand";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2018,8 +2018,8 @@ const PRODUCT_CONVERSION_BLUEPRINTS = [
     clip2: "a real dog or cat interacts naturally with the exact product in a cozy home (eating, resting, playing or being groomed), calm natural animal motion, product rigid and fully visible" },
   { key: "aspirador", re: /(?<![a-zà-ú])(aspirador(?:es)?|mini aspirador|vacuum|soprador)(?![a-zà-ú])/i,
     kf1: "the interior of a modern bright car (dashboard/center console, clean leather seats, soft daylight through the windows) or a clean modern living room, the product resting upright and stable on the console or seat, nobody in the frame",
-    kf2: "a natural hand with five fingers holds it by the handle and vacuums crumbs and dust from a car seat or floor mat (or a sofa), the crevice/extension nozzle mounted and pressed against the fabric, small crumbs visibly disappearing, modern car interior in soft daylight",
-    clip2: "a natural hand holds the vacuum by its handle and passes the mounted nozzle over crumbs and dust on a car seat or floor mat (or sofa), real suction use, crumbs disappearing, steady product body" },
+    kf2: "a natural hand with five fingers holds it by the handle and vacuums crumbs and dust from a car seat or floor mat (or a sofa), the extension nozzle and brush attachment both fitted on and pressed against the fabric, small crumbs visibly disappearing, modern car interior in soft daylight",
+    clip2: "a natural hand holds the vacuum by its handle and passes the mounted extension nozzle and brush over crumbs and dust on a car seat or floor mat (or sofa), real suction use, crumbs disappearing, steady product body" },
   { key: "relogio", re: /(?<![a-zà-ú])(rel[óo]gios?|smart ?watch|pulseira inteligente|band inteligente)(?![a-zà-ú])/i,
     kf1: "a dark premium studio macro setup on polished stone with soft rim light, the watch standing with its dial facing the camera, nobody in the frame",
     kf2: "the watch worn on a real human wrist, the dial/screen completely visible and unobstructed (no finger, sleeve or thumb covering it), the arm in a natural elegant pose in soft daylight or a luxury lounge",
@@ -2046,6 +2046,19 @@ function conversionBlueprintFor(t) {
 const ACCESSORY_CUE_RX = /(?<![a-zà-ú])(bocal|bocais|bico|bicos|escova|escovas|extensor|2 ?em ?1|dois em um|acess[óo]rios?|ponteira|ponteiras|encaix\w*|acopl\w*)(?![a-zà-ú])/i;
 // v173: quando o texto cita bocal/escova/2 em 1 mas nenhuma foto mostra o acessório acoplado, o KF1/KF2 renderiza o produto completo montado
 function assembledRuleFor(t) { return ACCESSORY_CUE_RX.test(String(t || "")) ? "COMPLETE ASSEMBLED PRODUCT: render the full product exactly as sold with its main standard accessory (nozzle, extension, brush or attachment) properly fitted on, never the bare body alone, with the exact component count and no invented parts. " : ""; }
+// v174: produtos apoiados (aspirador/automotivo/ferramentas) NUNCA flutuam: KF1/Clipe 1 em superfície sólida + push-in suave (máx. 15 graus), sem órbita
+const UNBRANDED_RULE = "clean smooth unbranded product housing; strictly NO invented brand names, NO fake logos, NO random letters or text stamped on the product. ";
+const UNBRANDED_NEG = ", brand name, invented brand, fake logo, invented logo, random letters, stamped text, text on the product housing";
+function isGroundedProduct(t) {
+  const s = String(t || "");
+  const bp = conversionBlueprintFor(s);
+  return Boolean((bp && (bp.key === "aspirador" || bp.key === "ferramenta")) || /(?<![a-zà-ú])(automotiv\w*|carro|ve[ií]cul\w*|interior do carro)(?![a-zà-ú])/i.test(s));
+}
+function groundedSurfaceFor(t) {
+  const bp = conversionBlueprintFor(t);
+  return bp && bp.key === "ferramenta" ? "a clean technical workbench under soft metallic light" : "a clean central car console or a bright lit automotive seat in a modern car interior with soft daylight";
+}
+const GROUND_NEG = ", floating product, levitating, hovering in mid-air, orbital camera sweep, camera orbit, extra handle, extra top handle, extra nozzle, extra spout, duplicate parts, mutated silhouette";
 const AUTO_USE_RULE = "REAL USE SCENE: decide automatically the real-world place and the exact practical action a customer performs when using this product, and show exactly that action — never a hand holding the product in empty space or on a black background. ";
 // v170: utilidades/cozinha/gadgets = Superprodução Hollywood (estúdio macro, bancada escura/mármore gourmet, rim light) + mão feminina elegante em ambiente moderno iluminado
 const UTIL_STUDIO = "a dark polished black marble gourmet countertop in a premium studio, dramatic cinematic lighting with a golden/amber and cold blue rim light tracing the edges, shallow depth of field, fresh water/juice splashes frozen in slow motion softly blurred far behind the product";
@@ -2123,7 +2136,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   }
 
   const anchorText = cleanInlineText(opts.directorIdentity || identityAnchor, 240) || "exact single commercial product";
-  const styleLine = (opts.styleVisual ? "STYLE DIRECTION (look and mood only, never changes the product): " + cleanInlineText(opts.styleVisual, 130) + ". " : "") + assembledRuleFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
+  const styleLine = (opts.hasText !== true ? UNBRANDED_RULE : "") + (opts.styleVisual ? "STYLE DIRECTION (look and mood only, never changes the product): " + cleanInlineText(opts.styleVisual, 130) + ". " : "") + assembledRuleFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
   const dirSurface = cleanInlineText(opts.directorSurface || "", 150);
   const dirPosture = cleanInlineText(opts.directorPosture || "", 160);
   // Sem cena dirigida pelo veoDirector, o keyframe usa o micro-ambiente do nicho para ESTA tomada (antes herdava o texto cru do prompt do cliente = mesmo fundo sempre).
@@ -2150,6 +2163,18 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
   }
   // v138: keyframe do VÍDEO = Hero PNG composto DENTRO do cenário 3D escolhido (FLUX 3 Edit), produto estável em primeiro plano, margem segura, sem rotação/deformação.
   const BP = conversionBlueprintFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
+  if (role === "kf_scene_float" && isGroundedProduct(`${opts.productName || ""} ${opts.visualDescription || ""}`)) {
+    const GS = groundedSurfaceFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
+    return sanitizeVideoPositivePrompt(
+      "Ultra-realistic cinematic commercial photograph, vertical portrait (Keyframe 1): the exact COMPLETE ASSEMBLED product from the reference image (" + anchorText + ") rests FIRMLY and stably on " + GS + ", obeying gravity with real contact shadows and reflections on the solid surface — NEVER floating, levitating or hovering in mid-air. " +
+      (BP ? "REAL-LIFE SCENE: " + BP.kf1 + ". " : "") +
+      "Front-right three-quarter view facing RIGHT, the entire product 100% inside the frame and centered in the 20%-80% vertical safe zone, occupying about " + (LARGE ? "48-55%" : "35-55%") + " of the frame height, upright and stable, nobody in the frame. " +
+      styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: keep the exact original silhouette, proportions, colors and every component (handle, body, nozzle, attachments) with the same component count — no extra handles, no extra nozzles, nothing invented, nothing removed. " +
+      "PRODUCT LOCK: exactly ONE unit, rigid solid object, never mirrored or flipped. No text, no logos, no watermarks, no hands, no people.",
+      2800,
+      { appendShield: false }
+    );
+  }
   if (role === "kf_scene_float") {
     return sanitizeVideoPositivePrompt(
       "Cinematic commercial photograph, vertical portrait: the exact product from the reference image (" + anchorText + ") hovers perfectly still and stable in the foreground, " +
@@ -2303,6 +2328,36 @@ function dropRotationSentences(text) {
   return String(text || "").split(/(?<=[.!?])\s+/).filter((x) => x && !new RegExp(ROTATION_WORD_RX.source, "i").test(x)).join(" ").trim();
 }
 function buildCleanDualVeoClips(d = {}, fixPillars = []) {
+  const out = buildCleanDualVeoClipsCore(d, fixPillars);
+  try {
+    const txt = `${(d && d.productName) || ""} ${(d && d.visualDescription) || ""} ${(d && d.identity) || ""}`;
+    const APP = typeof (d && d.apparelProduct) === "boolean" ? d.apparelProduct : isApparelText(txt);
+    const UT = typeof (d && d.utilityProduct) === "boolean" ? d.utilityProduct : isUtilityText(txt);
+    const shot1 = out.shots && out.shots[0];
+    if (shot1 && !APP && !UT && isGroundedProduct(txt)) {
+      const subj = stripRotationWords(cleanInlineText((d && d.identity) || (d && d.productName), 150)) || "the exact product from the keyframe";
+      const lead = RIGHT_CLIP_TXT_G + "Camera: smooth gentle commercial push-in with at most 15 degrees of total camera movement, never an orbital sweep. SHOT 1 — Grounded studio: the complete assembled product (" + subj + ") rests firmly and stably on " + groundedSurfaceFor(txt) + ", obeying gravity, fully visible, rigid, with its original silhouette unchanged, nothing floating, no extra handles or nozzles, product and set completely still while only the camera pushes in softly with crisp focus and soft rim light. " + (d && d.styleVisual ? "Look and mood: " + stripRotationWords(cleanInlineText(d.styleVisual, 130)) + "." : "");
+      shot1.prompt = lead.replace(/\s{2,}/g, " ").trim().slice(0, 1450);
+      shot1.klingNegative = (GROUND_NEG.slice(2) + ", " + (shot1.klingNegative || "")).slice(0, 1600);
+      shot1.veoNegative = (GROUND_NEG.slice(2) + ", " + (shot1.veoNegative || "")).slice(0, 1600);
+    }
+    if (!d || d.hasText !== true) {
+      const U = " " + UNBRANDED_RULE.trim();
+      (out.shots || []).forEach((sh) => {
+        let p = String(sh.prompt || "");
+        if (p.length + U.length > 2480) { p = p.slice(0, 2480 - U.length); const k = p.lastIndexOf(". "); if (k > 600) p = p.slice(0, k + 1); }
+        sh.prompt = p + U;
+        sh.klingNegative = (UNBRANDED_NEG.slice(2) + ", " + (sh.klingNegative || "")).slice(0, 1600);
+        sh.veoNegative = (UNBRANDED_NEG.slice(2) + ", " + (sh.veoNegative || "")).slice(0, 1600);
+      });
+      out.negativePrompt = (UNBRANDED_NEG.slice(2) + ", " + String(out.negativePrompt || "")).slice(0, 1600);
+      out.klingNegativePrompt = (UNBRANDED_NEG.slice(2) + ", " + String(out.klingNegativePrompt || "")).slice(0, 1600);
+    }
+  } catch (e) { /* mantém clipes do core */ }
+  return out;
+}
+const RIGHT_CLIP_TXT_G = "Clip 1 angle: front or slightly three-quarter facing RIGHT. ";
+function buildCleanDualVeoClipsCore(d = {}, fixPillars = []) {
   const fixList = (Array.isArray(fixPillars) ? fixPillars : []).filter((k, i, a) => VEO_PILLAR_FIXES[k] && a.indexOf(k) === i).map((k) => dropRotationSentences(VEO_PILLAR_FIXES[k]).split(/(?<=[.!?])\s+/).filter((x) => !/\b(hands?|fingers?|thumb)\b/i.test(x)).join(" ").trim()).filter(Boolean);
   const nicheKey = (d && d.nicheKey && CENARIOS_NICHO[d.nicheKey]) ? d.nicheKey : "universal";
   const nicheCfg = CENARIOS_NICHO[nicheKey] || CENARIOS_NICHO.universal;
@@ -5264,6 +5319,7 @@ export async function onRequestPost(context) {
             largeProduct: typeof body.largeProduct === "boolean" ? body.largeProduct : undefined,
             apparelProduct: typeof body.apparelProduct === "boolean" ? body.apparelProduct : undefined,
             utilityProduct: typeof body.utilityProduct === "boolean" ? body.utilityProduct : undefined,
+            hasText: typeof body.hasText === "boolean" ? body.hasText : undefined,
             modelProfileIdx: body.modelProfileIdx,
             footwearProduct: typeof body.footwearProduct === "boolean" ? body.footwearProduct : undefined,
             productName: body.productName || body.nomeProduto || "",
@@ -5528,6 +5584,7 @@ export async function onRequestPost(context) {
             largeProduct: typeof body?.largeProduct === "boolean" ? body.largeProduct : undefined,
             apparelProduct: typeof body?.apparelProduct === "boolean" ? body.apparelProduct : undefined,
             utilityProduct: typeof body?.utilityProduct === "boolean" ? body.utilityProduct : undefined,
+            hasText: typeof body?.hasText === "boolean" ? body.hasText : undefined,
             modelProfileIdx: body?.modelProfileIdx,
             footwearProduct: typeof body?.footwearProduct === "boolean" ? body.footwearProduct : undefined,
             productName: body?.nomeProduto || body?.productName || "",
