@@ -30,7 +30,7 @@ window.NX_CREATIVE_STYLE_NAMES = [[1,"UGC / Demonstração Real com Mãos",1],[2
   }
   if (!fill()) document.addEventListener("DOMContentLoaded", fill);
 })();
-window.NX_CACHE_VERSION = "v171_tv_commercial_grade_engine"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v171_broadcast_tv_commercial"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -1851,6 +1851,7 @@ window.NX_CACHE_VERSION = "v171_tv_commercial_grade_engine"; // cache de kit/cli
     const v = sel.value;
     let file = "";
     if (v === "mute") { box.style.display = "none"; try { audio.pause(); } catch {} return; }
+    if (String(v).startsWith("nxproc:") || (v === "instant" && !isCalmProductNow())) { box.style.display = "none"; try { audio.pause(); } catch {} window.__nxPreselectedTrack = ""; return; } // v171: trilha procedural é gerada na hora
     box.style.display = "flex";
     if (String(v).startsWith("tracks/")) { file = v; btn.style.display = "none"; }
     else if (isCalmProductNow()) { box.style.display = "none"; window.__nxPreselectedTrack = ""; return; }
@@ -1869,8 +1870,13 @@ window.NX_CACHE_VERSION = "v171_tv_commercial_grade_engine"; // cache de kit/cli
     sel.innerHTML = "";
     const auto = document.createElement("option");
     auto.value = "instant";
-    auto.textContent = v168Tracks().length ? `🎲 Automático Inteligente por Nicho (${v168Tracks().length} Trilhas em Alta • R$ 0,00)` : `💿 Trilha Local Grátis (escolhida pelo nicho • sorteia entre ${list.length} • R$ 0,00)`;
+    auto.textContent = "🎛️ Automático por Nicho (12 Presets de Comercial TV • R$ 0,00)"; const _legacyAuto = v168Tracks().length ? `🎲 Automático Inteligente por Nicho (${v168Tracks().length} Trilhas em Alta • R$ 0,00)` : `💿 Trilha Local Grátis (escolhida pelo nicho • sorteia entre ${list.length} • R$ 0,00)`;
     sel.appendChild(auto);
+    { // v171: 12 presets procedurais de comercial de TV (48 kHz estéreo)
+      const pg = document.createElement("optgroup"); pg.label = "🎛️ Presets de Comercial TV (procedural 48 kHz)";
+      Object.keys(TV_PRESETS).forEach((k) => { const o = document.createElement("option"); o.value = "nxproc:" + k; o.textContent = TV_PRESETS[k].name + " · " + TV_PRESETS[k].bpm + " BPM"; pg.appendChild(o); });
+      sel.appendChild(pg);
+    }
     const v168List = v168Tracks();
     const catKeys = v168List.length ? [...new Set(v168List.map((t) => t.category))] : Object.keys(TRACK_CATEGORY_LABELS);
     catKeys.forEach((cat) => {
@@ -2481,6 +2487,19 @@ window.NX_CACHE_VERSION = "v171_tv_commercial_grade_engine"; // cache de kit/cli
               const targetBpm = isCalmBaby ? 92 : (isHighEnergyNiche ? 128 : (isLuxuryNiche ? 108 : 120));
               const targetEnergy = isCalmBaby ? 0.12 : (isHighEnergyNiche ? 0.22 : (isLuxuryNiche ? 0.16 : 0.19));
 
+              // v171: automático por nicho (ou preset escolhido) = motor procedural de comercial de TV; MP3 do catálogo só quando escolhido manualmente
+              const procKey = String(manualSel).startsWith("nxproc:") ? String(manualSel).slice(7) : ((manualSel === "instant" && !isCalmBaby) ? pickTvPreset(nicheKeyNow, prodTextNow) : "");
+              if (procKey && TV_PRESETS[procKey]) {
+                try {
+                  const tv = await renderTvTrack(procKey, 32);
+                  const tvUrl = tvBufferToWavUrl(tv.buffer);
+                  pushUsedItem(STORAGE_USED_TRACKS, "nxproc:" + procKey);
+                  console.info("[v171] trilha procedural de comercial TV:", tv.name, tv.bpm + " BPM");
+                  try { const stEl = document.getElementById("nxMusicStatus"); if (stEl) stEl.textContent = "🎛️ Trilha de comercial TV: " + tv.name + " • " + tv.bpm + " BPM"; } catch {}
+                  window.__nxTrackAnalysis = { file: "nxproc:" + procKey, bpm: tv.bpm, energy: 0.24, peaks: tv.peaks };
+                  return new Response(JSON.stringify({ status: "COMPLETED", engine: "Trilha TV (" + tv.name + " • " + tv.bpm + " BPM • R$ 0,00)", audioUrl: tvUrl, audio_url: tvUrl, url: tvUrl, bpm: tv.bpm, charged: 0 }), { status: 200, headers: { "Content-Type": "application/json" } });
+                } catch (e) { console.warn("[v171] motor procedural falhou; usando MP3 do catálogo:", e); }
+              }
               const analyzeMusicBuffer = async (blob) => {
                 try {
                   const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -2628,6 +2647,178 @@ window.NX_CACHE_VERSION = "v171_tv_commercial_grade_engine"; // cache de kit/cli
       return origFetch(input, init);
     };
   }
+
+  // ===========================================================================
+  // v171: MOTOR PROCEDURAL DE ÁUDIO DE COMERCIAL DE TV (OfflineAudioContext 48 kHz estéreo) — 12 presets por nicho
+  // Kick punchy + sub-bass 808 (50–65 Hz) + linha de baixo rítmica + hi-hats de 16 semicolcheias com swing + clap/snare estalado
+  // + plucks/arpejos modernos + acordes com reverb curto. Sidechain real: baixo, acordes e plucks abaixam a cada kick.
+  // ===========================================================================
+  const TV_NOTE = { Gs1: 51.91, A1: 55.0, As1: 58.27, B1: 61.74, C2: 65.41 };
+  const TV_PRESETS = {
+    tvhouse_a: { name: "Commercial Tech-House A", cat: "tech", bpm: 124, sub: [TV_NOTE.A1, TV_NOTE.A1, TV_NOTE.C2, TV_NOTE.As1], types: ["min", "min", "maj", "maj"], swing: 0.12, kick: [0, 4, 8, 12], clap: [4, 12], bass: [2, 6, 10, 14], open: [2, 6, 10, 14], arp: [0, 3, 6, 10, 12, 15], cutoff: 4200, long808: false, cow: false, pumpBass: false },
+    tvhouse_b: { name: "Commercial Tech-House B", cat: "tech", bpm: 126, sub: [TV_NOTE.B1, TV_NOTE.As1, TV_NOTE.A1, TV_NOTE.Gs1], types: ["min", "maj", "min", "maj"], swing: 0.14, kick: [0, 4, 8, 12], clap: [4, 12], bass: [3, 7, 11, 14], open: [2, 6, 10, 14], arp: [1, 4, 7, 9, 12, 14], cutoff: 3800, long808: false, cow: false, pumpBass: false },
+    luxbass_a: { name: "Luxury Bass Groove A", cat: "lux", bpm: 116, sub: [TV_NOTE.A1, TV_NOTE.As1, TV_NOTE.A1, TV_NOTE.Gs1], types: ["min", "maj", "min", "maj"], swing: 0.16, kick: [0, 6, 8, 14], clap: [4, 12], bass: [0, 3, 6, 8, 11, 14], open: [6, 14], arp: [0, 5, 8, 13], cutoff: 2600, long808: true, cow: false, pumpBass: false },
+    luxbass_b: { name: "Luxury Bass Groove B", cat: "lux", bpm: 118, sub: [TV_NOTE.B1, TV_NOTE.A1, TV_NOTE.C2, TV_NOTE.A1], types: ["min", "min", "maj", "min"], swing: 0.15, kick: [0, 4, 10, 12], clap: [4, 12], bass: [0, 2, 6, 10, 12, 15], open: [6, 14], arp: [2, 6, 10, 15], cutoff: 2400, long808: true, cow: false, pumpBass: false },
+    trap808_a: { name: "Sport Trap 808 A", cat: "trap", bpm: 140, sub: [TV_NOTE.A1, TV_NOTE.A1, TV_NOTE.As1, TV_NOTE.Gs1], types: ["min", "min", "maj", "min"], swing: 0.0, kick: [0, 7, 10], clap: [8], bass: [0, 7, 10], open: [14], arp: [0, 3, 6, 8, 11, 14], cutoff: 3600, long808: true, cow: false, pumpBass: false, rolls: true },
+    trap808_b: { name: "Sport Trap 808 B", cat: "trap", bpm: 144, sub: [TV_NOTE.B1, TV_NOTE.B1, TV_NOTE.A1, TV_NOTE.C2], types: ["min", "min", "maj", "maj"], swing: 0.0, kick: [0, 6, 11], clap: [8], bass: [0, 6, 11], open: [15], arp: [1, 4, 7, 9, 12, 15], cutoff: 3400, long808: true, cow: false, pumpBass: false, rolls: true },
+    beautypop_a: { name: "Beauty Pop Modern A", cat: "pop", bpm: 118, sub: [TV_NOTE.As1, TV_NOTE.C2, TV_NOTE.A1, TV_NOTE.As1], types: ["maj", "maj", "min", "maj"], swing: 0.08, kick: [0, 6, 8, 12], clap: [4, 12], bass: [0, 6, 8, 14], open: [2, 10], arp: [0, 2, 4, 6, 8, 10, 12, 14], cutoff: 5200, long808: false, cow: false, pumpBass: false },
+    beautypop_b: { name: "Beauty Pop Modern B", cat: "pop", bpm: 122, sub: [TV_NOTE.C2, TV_NOTE.As1, TV_NOTE.A1, TV_NOTE.As1], types: ["maj", "maj", "min", "maj"], swing: 0.1, kick: [0, 4, 8, 12], clap: [4, 12], bass: [2, 6, 10, 14], open: [2, 6, 10, 14], arp: [0, 2, 3, 6, 8, 10, 11, 14], cutoff: 5000, long808: false, cow: false, pumpBass: false },
+    phonk_a: { name: "Viral Phonk Drive A", cat: "phonk", bpm: 130, sub: [TV_NOTE.A1, TV_NOTE.A1, TV_NOTE.As1, TV_NOTE.Gs1], types: ["min", "min", "min", "maj"], swing: 0.06, kick: [0, 4, 7, 10, 12], clap: [4, 12], bass: [0, 3, 6, 10], open: [14], arp: [0, 3, 6, 10, 13], cutoff: 3000, long808: true, cow: true, pumpBass: false, drive: 3.2 },
+    phonk_b: { name: "Viral Phonk Drive B", cat: "phonk", bpm: 135, sub: [TV_NOTE.B1, TV_NOTE.A1, TV_NOTE.B1, TV_NOTE.C2], types: ["min", "min", "min", "maj"], swing: 0.05, kick: [0, 3, 6, 10, 12], clap: [4, 12], bass: [0, 3, 7, 10], open: [14], arp: [1, 4, 7, 11, 14], cutoff: 2800, long808: true, cow: true, pumpBass: false, drive: 3.6 },
+    electro_a: { name: "Electro Action A", cat: "action", bpm: 128, sub: [TV_NOTE.A1, TV_NOTE.A1, TV_NOTE.C2, TV_NOTE.As1], types: ["min", "min", "maj", "maj"], swing: 0.0, kick: [0, 4, 8, 12], clap: [4, 12], bass: [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15], open: [2, 6, 10, 14], arp: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], cutoff: 4800, long808: false, cow: false, pumpBass: true },
+    electro_b: { name: "Electro Action B", cat: "action", bpm: 132, sub: [TV_NOTE.B1, TV_NOTE.B1, TV_NOTE.A1, TV_NOTE.C2], types: ["min", "min", "maj", "maj"], swing: 0.0, kick: [0, 4, 8, 12], clap: [4, 12], bass: [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15], open: [2, 6, 10, 14], arp: [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15], cutoff: 5200, long808: false, cow: false, pumpBass: true }
+  };
+  const TV_CAT_BY_NICHE = [
+    [/^(relogios|perfumes|oculos)|\b(relogio|watch|perfume|oculos|joia|luxo)\b/, "lux"],
+    [/^(beleza|moda_feminina|pet|brinquedos)|\b(maquiagem|skincare|serum|vestido|unha|manicure|pet|brinquedo|batom|cabelo)\b/, "pop"],
+    [/^(fitness|calcados|suplementos)|\b(treino|academia|fitness|tenis|legging|whey|creatina|suplemento|esport)\b/, "sport"],
+    [/^(automotivo)|\b(carro|moto|pneu|automotiv|veicul)\b/, "phonk"],
+    [/^(eletronicos|tech|ferramentas|casa|cozinha)|\b(fone|gadget|tech|liquidificador|cozinha|ferramenta|furadeira|cafeteira|aspirador)\b/, "tech"]
+  ];
+  function pickTvPreset(nicheKey, text) {
+    const key = String(nicheKey || "").toLowerCase(), txt = String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    let cat = "tech";
+    for (const [rx, c] of TV_CAT_BY_NICHE) { if (rx.test(key) || rx.test(txt)) { cat = c; break; } }
+    let pool = cat === "sport" ? ["trap", "action"] : cat === "tech" ? ["tech", "action"] : [cat];
+    const all = Object.keys(TV_PRESETS).filter((k) => pool.includes(TV_PRESETS[k].cat));
+    const used = (typeof getUsedList === "function" ? getUsedList(STORAGE_USED_TRACKS) : []).filter((x) => String(x).startsWith("nxproc:")).map((x) => String(x).slice(7));
+    const last = used[used.length - 1];
+    const fresh = all.filter((k) => k !== last && !used.slice(-3).includes(k));
+    const cand = fresh.length ? fresh : all.filter((k) => k !== last);
+    const arr = cand.length ? cand : all;
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+  async function renderTvTrack(key, seconds) {
+    const P = TV_PRESETS[key];
+    if (!P) throw new Error("preset inválido");
+    const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!AC) throw new Error("OfflineAudioContext indisponível");
+    const SR = 48000, dur = Math.max(8, Number(seconds) || 32);
+    const ctx = new AC(2, Math.ceil(dur * SR), SR);
+    const beat = 60 / P.bpm, step = beat / 4, bars = Math.floor(dur / (beat * 4));
+    const steps = Math.floor(dur / step);
+    // --- cadeia master: bus de bateria + bus musical (sidechain) -> compressor -> saturação leve
+    const master = ctx.createGain(); master.gain.value = 0.9;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 3.2; comp.attack.value = 0.004; comp.release.value = 0.14;
+    master.connect(comp); comp.connect(ctx.destination);
+    const drumBus = ctx.createGain(); drumBus.gain.value = 1; drumBus.connect(master);
+    const musicBus = ctx.createGain(); musicBus.gain.value = 1; musicBus.connect(master);
+    const curve = (k) => { const n = 2048, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); } return c; };
+    const sat = (k) => { const w = ctx.createWaveShaper(); w.curve = curve(k); w.oversample = "2x"; return w; };
+    // ruído e reverb sintético curto (acordes/plucks)
+    const noise = ctx.createBuffer(1, SR, SR); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const irLen = Math.floor(SR * 0.9), ir = ctx.createBuffer(2, irLen, SR);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < irLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.6); }
+    const verb = ctx.createConvolver(); verb.buffer = ir; const verbG = ctx.createGain(); verbG.gain.value = 0.22; verb.connect(verbG); verbG.connect(musicBus);
+    const dly = ctx.createDelay(1.0); dly.delayTime.value = beat * 0.75; const dlyFb = ctx.createGain(); dlyFb.gain.value = 0.28; const dlyLp = ctx.createBiquadFilter(); dlyLp.type = "lowpass"; dlyLp.frequency.value = 3200;
+    const dlyG = ctx.createGain(); dlyG.gain.value = 0.3; dly.connect(dlyLp); dlyLp.connect(dlyFb); dlyFb.connect(dly); dlyLp.connect(dlyG); dlyG.connect(musicBus);
+    const pan = (v) => { try { const p = ctx.createStereoPanner(); p.pan.value = v; return p; } catch (e) { return ctx.createGain(); } };
+    const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+    const kickTimes = [];
+    // --- instrumentos
+    const kick = (t, v) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), w = sat(1.8); o.type = "sine";
+      o.frequency.setValueAtTime(165, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.12);
+      env(g, t, 0.003, 0.95 * v, 0.30); o.connect(w); w.connect(g); g.connect(drumBus); o.start(t); o.stop(t + 0.36);
+      const n = ctx.createBufferSource(); n.buffer = noise; const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 2800; const ng = ctx.createGain(); env(ng, t, 0.001, 0.32 * v, 0.012);
+      n.connect(hp); hp.connect(ng); ng.connect(drumBus); n.start(t); n.stop(t + 0.03);
+      // sidechain real: tudo que é musical cede ao kick e volta suavemente
+      musicBus.gain.setValueAtTime(0.22, t); musicBus.gain.setTargetAtTime(1, t + 0.025, 0.075);
+      kickTimes.push(t);
+    };
+    const sub808 = (t, f, len, v) => {
+      const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), w = sat(P.drive || 2.0), g2 = ctx.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(f * 1.6, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
+      o2.type = "triangle"; o2.frequency.setValueAtTime(f * 2, t); g2.gain.value = 0.18;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.8 * v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(w); o2.connect(g2); g2.connect(w); w.connect(g); g.connect(musicBus); o.start(t); o2.start(t); o.stop(t + len + 0.03); o2.stop(t + len + 0.03);
+    };
+    const bassLine = (t, f, len, v) => { // linha de baixo rítmica moderna (serra filtrada, uma oitava acima do sub)
+      const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = "sawtooth"; o.frequency.value = f * 2;
+      lp.type = "lowpass"; lp.Q.value = 4; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(180, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.26 * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(lp); lp.connect(g); g.connect(musicBus); o.start(t); o.stop(t + len + 0.03);
+    };
+    const hat = (t, open, v, p) => {
+      const n = ctx.createBufferSource(); n.buffer = noise; const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = open ? 7000 : 8500; const g = ctx.createGain(), pn = pan(p);
+      env(g, t, 0.001, (open ? 0.2 : 0.16) * v, open ? 0.13 : 0.035); n.connect(hp); hp.connect(g); g.connect(pn); pn.connect(drumBus); n.start(t); n.stop(t + (open ? 0.16 : 0.06));
+    };
+    const clap = (t, v) => {
+      [0, 0.011, 0.023].forEach((dt, i) => {
+        const n = ctx.createBufferSource(); n.buffer = noise; const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1600; bp.Q.value = 1.1; const g = ctx.createGain();
+        env(g, t + dt, 0.001, 0.5 * v, i === 2 ? 0.16 : 0.02); n.connect(bp); bp.connect(g); g.connect(drumBus); n.start(t + dt); n.stop(t + dt + 0.2);
+      });
+      const o = ctx.createOscillator(), g2 = ctx.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(150, t + 0.08); env(g2, t, 0.002, 0.22 * v, 0.1);
+      o.connect(g2); g2.connect(drumBus); o.start(t); o.stop(t + 0.14);
+    };
+    const cowbell = (t, v) => { // sino de phonk (dois tons filtrados, curto)
+      const g = ctx.createGain(), bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 780; bp.Q.value = 2.2; env(g, t, 0.001, 0.12 * v, 0.14);
+      [545, 815].forEach((f) => { const o = ctx.createOscillator(); o.type = "square"; o.frequency.value = f; o.connect(bp); o.start(t); o.stop(t + 0.18); });
+      bp.connect(g); g.connect(musicBus);
+    };
+    const pluck = (t, f, len, v, p) => { // pluck moderno: 2 serras destunadas + filtro com varredura rápida + delay sincronizado
+      const lp = ctx.createBiquadFilter(), g = ctx.createGain(), pn = pan(p); lp.type = "lowpass"; lp.Q.value = 3.5;
+      lp.frequency.setValueAtTime(P.cutoff, t); lp.frequency.exponentialRampToValueAtTime(650, t + Math.min(0.22, len));
+      env(g, t, 0.003, 0.12 * v, len);
+      [-7, 7].forEach((d) => { const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + len + 0.05); });
+      lp.connect(g); g.connect(pn); pn.connect(musicBus); const send = ctx.createGain(); send.gain.value = 0.5; g.connect(send); send.connect(dly);
+    };
+    const chord = (t, freqs, len, v) => { // acorde largo (supersaw filtrada) com reverb
+      const lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = "lowpass"; lp.frequency.setValueAtTime(P.cutoff * 0.55, t); lp.Q.value = 0.8;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.055 * v, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      freqs.forEach((f) => [-9, 0, 9].forEach((d) => { const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + len + 0.05); }));
+      lp.connect(g); g.connect(musicBus); const s = ctx.createGain(); s.gain.value = 0.6; g.connect(s); s.connect(verb);
+    };
+    // --- sequenciamento
+    const third = (type) => (type === "min" ? 1.1892 : 1.2599);
+    for (let s = 0; s < steps; s++) {
+      const bar = Math.floor(s / 16), sb = s % 16, ci = bar % 4;
+      const sw = (sb % 2 === 1) ? P.swing * step : 0;
+      const t = s * step, tSw = t + sw;
+      const root = P.sub[ci], type = P.types[ci];
+      const lastBarFill = (bar % 4 === 3) && sb >= 12;
+      if (P.kick.includes(sb)) kick(t, sb === 0 ? 1.0 : 0.88);
+      if (P.clap.includes(sb)) clap(t, 0.95);
+      if (lastBarFill && sb >= 13 && !P.clap.includes(sb)) clap(t, 0.5 + 0.12 * (sb - 12)); // virada de compasso (fill)
+      const vel = (sb % 4 === 0) ? 0.55 : (sb % 2 === 0 ? 0.9 : 0.55);
+      if (P.open.includes(sb)) hat(tSw, true, 0.9, (sb % 4 === 2) ? 0.35 : -0.35);
+      else hat(tSw, false, vel, (sb % 2 ? 0.28 : -0.28));
+      if (P.rolls && (sb === 14 || sb === 15 || (bar % 2 === 1 && sb >= 12))) hat(t + step / 2, false, 0.6, 0.2); // rolls de trap (32avos)
+      if (P.bass.includes(sb)) {
+        const len = P.long808 ? beat * 1.1 : beat * 0.42;
+        sub808(t, root, len, sb === 0 ? 1.0 : 0.85);
+        if (!P.long808 || sb % 4 === 2) bassLine(t, root, Math.min(len, beat * 0.45), 0.8);
+      }
+      if (P.pumpBass && !P.kick.includes(sb) && !P.bass.includes(sb)) { /* já coberto: bass 16ths em P.bass */ }
+      if (sb === 0) chord(t, [1, third(type), 1.4983, 1.7818].map((r) => root * 4 * r), beat * 3.6, 1.0);
+      if (P.cow && [2, 6, 10, 14].includes(sb)) cowbell(t, 0.9);
+      const ai = P.arp.indexOf(sb);
+      if (ai >= 0) {
+        const degs = [1, third(type), 1.4983, 2, third(type) * 2, 1.4983 * 2];
+        pluck(tSw, root * 8 * degs[(ai + bar) % degs.length], step * 1.6, 0.9, (ai % 2 ? 0.4 : -0.4));
+      }
+    }
+    // --- render + normalização
+    const buf = await ctx.startRendering();
+    let peak = 0;
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; } }
+    const g = peak > 0 ? 0.92 / peak : 1;
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; }
+    return { buffer: buf, bpm: P.bpm, peaks: kickTimes.filter((t) => t < dur), name: P.name, key };
+  }
+  function tvBufferToWavUrl(buf) {
+    const n = buf.length, ch = buf.numberOfChannels, sr = buf.sampleRate, out = new ArrayBuffer(44 + n * ch * 2), v = new DataView(out);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * ch * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * ch * 2, true);
+    const chans = []; for (let c = 0; c < ch; c++) chans.push(buf.getChannelData(c));
+    let o = 44; for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const x = Math.max(-1, Math.min(1, chans[c][i])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+    return URL.createObjectURL(new Blob([out], { type: "audio/wav" }));
+  }
+  window.NX_TV_PRESETS = TV_PRESETS;
+  window.NX_RENDER_COMMERCIAL_TRACK = renderTvTrack;
+  window.NX_PICK_TV_PRESET = pickTvPreset;
 
   async function init() {
     injectStyles();

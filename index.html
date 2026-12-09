@@ -5024,15 +5024,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     // v171: SFX de comercial de TV (estéreo, sintetizados)
     function scheduleTvWhoosh(audioCtx, dest, noiseBuf, cutTime, gainScale = 1.0, panDir = 1) {
-      const start = Math.max(0, cutTime - 0.15), dur = 0.22, end = start + dur;
+      const start = Math.max(0, cutTime - 0.10), dur = 0.20, end = start + dur;
       const s = audioCtx.createBufferSource(); s.buffer = noiseBuf;
       const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.1;
-      bp.frequency.setValueAtTime(180, start);
-      bp.frequency.exponentialRampToValueAtTime(3200, start + dur * 0.5);
-      bp.frequency.exponentialRampToValueAtTime(250, end);
-      const g = audioCtx.createGain(); // -3 dB (0,708) no pico, cravado no corte
+      bp.frequency.setValueAtTime(150, start);
+      bp.frequency.exponentialRampToValueAtTime(4200, start + dur * 0.5);
+      bp.frequency.exponentialRampToValueAtTime(200, end);
+      const g = audioCtx.createGain(); // -2 dB (0,794) no pico, cravado no corte
       g.gain.setValueAtTime(0.0001, start);
-      g.gain.linearRampToValueAtTime(0.708 * gainScale, Math.max(start + 0.02, Math.min(cutTime, end - 0.02)));
+      g.gain.linearRampToValueAtTime(0.794 * gainScale, Math.max(start + 0.02, Math.min(cutTime, end - 0.02)));
       g.gain.exponentialRampToValueAtTime(0.0001, end);
       let node = g;
       try { const pn = audioCtx.createStereoPanner(); pn.pan.setValueAtTime(-0.6 * panDir, start); pn.pan.linearRampToValueAtTime(0.6 * panDir, end); g.connect(pn); node = pn; } catch (e) { /* sem panner: mono */ }
@@ -5047,7 +5047,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(peak * gainScale, start + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, start + dur + 0.02);
         o.connect(g); g.connect(dest); o.start(start); o.stop(start + dur + 0.04);
       };
-      mkOsc(55, 32, "sine", 0.95);       // impacto grave seco
+      mkOsc(58, 28, "sine", 0.841); // -1,5 dB       // impacto grave seco
       mkOsc(110, 64, "triangle", 0.30);  // 2º harmônico: audível também em alto-falante de celular
     }
     function scheduleTvRiser(audioCtx, dest, startT, endT, gainScale = 1.0) {
@@ -5947,7 +5947,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // v141: trilha do catálogo a 35% com ducking para 20% durante a narração
         const openVol = 1.33; // v168: +3,5 dB sobre a base v163 (0,89 × 1,496), sem abafar a narração
-        const duckVol = openVol * 0.501; // v171: ducking de -6 dB sob a fala; 0 dB nos respiros e nos 2s finais do CTA apenas enquanto a locução PT-BR fala (22ms ataque / 75ms soltura)
+        const duckVol = openVol * 0.562; // v171 broadcast: ducking de -5 dB sob a fala; 0 dB nos respiros e nos 2s finais do CTA apenas enquanto a locução PT-BR fala (22ms ataque / 75ms soltura)
         mg.gain.setValueAtTime(0.26, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
@@ -6011,7 +6011,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             scheduleTvSubDrop(offCtx, comp, cutT, (strong ? 1.15 : 0.80) * cleanScale);
           }
           if (totalSec >= 6) { // riser de tensão nos 1,2s finais, culminando em impacto grave logo antes do fim
-            scheduleTvRiser(offCtx, comp, totalSec - 1.2, totalSec - 0.25, cleanScale);
+            scheduleTvRiser(offCtx, comp, totalSec - 1.25, totalSec - 0.25, cleanScale);
             scheduleTvSubDrop(offCtx, comp, totalSec - 0.25, 1.0 * cleanScale);
           }
         } else {
@@ -6615,14 +6615,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const LRG = window.NX_PRODUCT_IS_LARGE ? window.NX_PRODUCT_IS_LARGE() : false;
           // v165: pequenos/acessórios = comportamento aprovado (macro até 2.15x); grandes/altos = teto 1.42x, 1.00x nos cortes 5 e 8
           // v171: 8 cortes 100% distintos — 1 crash-zoom | 2 plano médio + pan lateral | 3 macro superior | 4 pegada/interação | 5 pull-back estúdio | 6 macro base/acabamento | 7 zoom punch dinâmico | 8 impacto final CTA
-          const ZS0 = [1.28, 1.04, 1.26, 1.15, 1.24, 1.22, 1.05, 1.18];
-          const ZS1 = [1.04, 1.18, 1.38, 1.28, 1.02, 1.35, 1.24, 1.03];
+          const ZS0 = [1.34, 1.03, 1.28, 1.18, 1.30, 1.25, 1.06, 1.24]; // v171 broadcast: crash-zoom / push-in / close-up / aperto / pull-back / macro base / punch / impacto
+          const ZS1 = [1.03, 1.22, 1.40, 1.32, 1.02, 1.38, 1.28, 1.04];
           const lrgZ = (z) => 1 + (z - 1) * 0.75; // teto seguro p/ produtos grandes/altos (máx. ~1.29x)
           const Z0 = ZS0.map((z) => (LRG ? lrgZ(z) : z)), Z1 = ZS1.map((z) => (LRG ? lrgZ(z) : z));
           const FY0 = [0.50, 0.50, 0.38, 0.55, 0.50, 0.64, 0.50, 0.50], FY1 = [0.50, 0.50, 0.34, 0.57, 0.50, 0.68, 0.50, 0.50];
           const FX0 = [0.50, 0.57, 0.50, 0.44, 0.50, 0.56, 0.42, 0.50], FX1 = [0.50, 0.43, 0.50, 0.50, 0.50, 0.50, 0.58, 0.50]; // fx↓ = câmera p/ a esquerda (cortes 2/4 lado oposto)
-          const eZ = (kz === 0 || kz === 4 || kz === 6 || kz === 7) ? (p >= 1 ? 1 : 1 - Math.pow(2, -10 * Math.max(0, p))) : e; // v171: easeOutExpo nos cortes de impacto (corrige eZ truncado desde a v167)
+          const eZ = (p >= 1 ? 1 : 1 - Math.pow(2, -10 * Math.max(0, p))); // v171 broadcast: easeOutExpo em TODOS os 8 cortes // v171: easeOutExpo nos cortes de impacto (corrige eZ truncado desde a v167)
           let zs = Z0[kz] + (Z1[kz] - Z0[kz]) * eZ, fx = FX0[kz] + (FX1[kz] - FX0[kz]) * e, fy = FY0[kz] + (FY1[kz] - FY0[kz]) * e, ang = 0;
+          if (kz === 0 && cEl < 3 / 30) { const sf = Math.floor(cEl * 30); fx += (sf % 2 ? -0.007 : 0.007); fy += (sf === 1 ? 0.006 : -0.004); } // v171: micro-shake de 3 frames no impacto do corte 1
           const punchT = 1; // v155: sem punch (trepidação)
           const punchEase = punchT >= 1 ? 1 : 1 - Math.pow(2, -10 * punchT); // easeOutExpo
           zs *= 1 + 0.14 * (1 - punchEase);       // golpe de zoom que assenta em 0,30s
@@ -7845,7 +7846,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const cuts = two ? [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [0, 3], [1, 2], [0, 4]] : [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7]];
         const dualDurs = [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25];
         const winByClip = two
-          ? { 0: [[0.00, 0.25], [0.24, 0.49], [0.48, 0.73], [0.62, 0.87], [0.72, 0.97]], 1: [[0.04, 0.29], [0.42, 0.67], [0.64, 0.89]] }
+          ? { 0: [[0.00, 0.25], [0.26, 0.51], [0.50, 0.75], [0.62, 0.87], [0.70, 0.95]], 1: [[0.04, 0.29], [0.36, 0.61], [0.58, 0.83]] }
           : { 0: [0, 1, 2, 3, 4, 5, 6, 7].map((q) => [Number((q * 0.125).toFixed(3)), Number((q * 0.125 + 0.12).toFixed(3))]) };
         const win = null;
         return cuts.map(([ci, wi], k) => {
@@ -14744,8 +14745,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (qsStyle && st) {
           const mLbl = st.modoModelo === "manual" ? `Modelo #${st.modeloManualId}` : "⭐ Melhor Opção";
           const nTr = ((window.NEXORA_TRACK_CATALOG && window.NEXORA_TRACK_CATALOG.tracks) || []).filter((t) => t.v168).length || 88;
-          const tLbl = st.fonteTrilha === "mute" ? "Sem música" : st.fonteTrilha === "instant" ? `${nTr} Trilhas HD` : st.fonteTrilha === "fast" ? "IA Rápida" : "Lyria 2";
-          qsStyle.textContent = (st.modoModelo !== "manual" && st.fonteTrilha === "instant") ? `★ Automático por Nicho • ${nTr} Trilhas HD` : `${mLbl} • ${tLbl}`;
+          const tLbl = st.fonteTrilha === "mute" ? "Sem música" : st.fonteTrilha === "instant" ? "12 Presets TV" : st.fonteTrilha === "fast" ? "IA Rápida" : "Lyria 2";
+          qsStyle.textContent = (st.modoModelo !== "manual" && st.fonteTrilha === "instant") ? "★ Automático por Nicho • 12 Presets de Comercial TV" : `${mLbl} • ${tLbl}`;
         }
 
         const qsVoice = document.getElementById("nxQsVoice");
