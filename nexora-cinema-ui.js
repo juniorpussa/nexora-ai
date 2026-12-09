@@ -30,7 +30,7 @@ window.NX_CREATIVE_STYLE_NAMES = [[1,"UGC / Demonstração Real com Mãos",1],[2
   }
   if (!fill()) document.addEventListener("DOMContentLoaded", fill);
 })();
-window.NX_CACHE_VERSION = "v176_front_label_lock_and_supplement_hand"; // cache de kit/clipes/cenas invalidado
+window.NX_CACHE_VERSION = "v177_hollywood_sports_9scenes_master"; // cache de kit/clipes/cenas invalidado
 (function () {
   if (window.__NEXORA_CINEMA_UI_V15__) return;
   window.__NEXORA_CINEMA_UI_V15__ = true;
@@ -2495,10 +2495,11 @@ window.NX_CACHE_VERSION = "v176_front_label_lock_and_supplement_hand"; // cache 
               const targetEnergy = isCalmBaby ? 0.12 : (isHighEnergyNiche ? 0.22 : (isLuxuryNiche ? 0.16 : 0.19));
 
               // v171: automático por nicho (ou preset escolhido) = motor procedural de comercial de TV; MP3 do catálogo só quando escolhido manualmente
+              const nxReqDur = Math.max(8, Math.min(45, Number(parsed && (parsed.duration || parsed.durationSec)) || 15));
               const procKey = String(manualSel).startsWith("nxproc:") ? String(manualSel).slice(7) : ((manualSel === "instant" && !isCalmBaby) ? pickTvPreset(nicheKeyNow, prodTextNow) : "");
               if (procKey && TV_PRESETS[procKey]) {
                 try {
-                  const tv = await renderTvTrack(procKey, 32);
+                  const tv = await renderTvTrack(procKey, procKey === "sport_industrial" ? nxReqDur + 3 : 32, procKey === "sport_industrial" ? { sport: { total: nxReqDur } } : undefined);
                   const tvUrl = tvBufferToWavUrl(tv.buffer);
                   pushUsedItem(STORAGE_USED_TRACKS, "nxproc:" + procKey);
                   console.info("[v171] trilha procedural de comercial TV:", tv.name, tv.bpm + " BPM");
@@ -2662,6 +2663,7 @@ window.NX_CACHE_VERSION = "v176_front_label_lock_and_supplement_hand"; // cache 
   // ===========================================================================
   const TV_NOTE = { Gs1: 51.91, A1: 55.0, As1: 58.27, B1: 61.74, C2: 65.41 };
   const TV_PRESETS = {
+    sport_industrial: { name: "Industrial Trap Performance", cat: "master", bpm: 140, sub: [TV_NOTE.A1, TV_NOTE.A1, TV_NOTE.As1, TV_NOTE.Gs1], types: ["min", "min", "maj", "min"], swing: 0.0, kick: [0, 6, 10], clap: [8], bass: [0, 6, 10], open: [14], arp: [0, 3, 6, 8, 11, 14], cutoff: 2200, long808: true, cow: false, pumpBass: false, rolls: true, drive: 2.8, metal: [4, 12] },
     tvhouse_a: { name: "Commercial Tech-House A", cat: "tech", bpm: 124, sub: [TV_NOTE.A1, TV_NOTE.A1, TV_NOTE.C2, TV_NOTE.As1], types: ["min", "min", "maj", "maj"], swing: 0.12, kick: [0, 4, 8, 12], clap: [4, 12], bass: [2, 6, 10, 14], open: [2, 6, 10, 14], arp: [0, 3, 6, 10, 12, 15], cutoff: 4200, long808: false, cow: false, pumpBass: false },
     tvhouse_b: { name: "Commercial Tech-House B", cat: "tech", bpm: 126, sub: [TV_NOTE.B1, TV_NOTE.As1, TV_NOTE.A1, TV_NOTE.Gs1], types: ["min", "maj", "min", "maj"], swing: 0.14, kick: [0, 4, 8, 12], clap: [4, 12], bass: [3, 7, 11, 14], open: [2, 6, 10, 14], arp: [1, 4, 7, 9, 12, 14], cutoff: 3800, long808: false, cow: false, pumpBass: false },
     luxbass_a: { name: "Luxury Bass Groove A", cat: "lux", bpm: 116, sub: [TV_NOTE.A1, TV_NOTE.As1, TV_NOTE.A1, TV_NOTE.Gs1], types: ["min", "maj", "min", "maj"], swing: 0.16, kick: [0, 6, 8, 14], clap: [4, 12], bass: [0, 3, 6, 8, 11, 14], open: [6, 14], arp: [0, 5, 8, 13], cutoff: 2600, long808: true, cow: false, pumpBass: false },
@@ -2684,6 +2686,7 @@ window.NX_CACHE_VERSION = "v176_front_label_lock_and_supplement_hand"; // cache 
   ];
   function pickTvPreset(nicheKey, text) {
     const key = String(nicheKey || "").toLowerCase(), txt = String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    if (/\b(creatina|whey|suplementos?|proteina|pre.?treino|bcaa|hipercalorico|termogenico)\b/.test(txt)) return "sport_industrial"; // v177: suplementos = trilha industrial/trap com arco dramático
     let cat = "tech";
     for (const [rx, c] of TV_CAT_BY_NICHE) { if (rx.test(key) || rx.test(txt)) { cat = c; break; } }
     let pool = cat === "sport" ? ["trap", "action"] : cat === "tech" ? ["tech", "action"] : [cat];
@@ -2695,12 +2698,14 @@ window.NX_CACHE_VERSION = "v176_front_label_lock_and_supplement_hand"; // cache 
     const arr = cand.length ? cand : all;
     return arr[Math.floor(Math.random() * arr.length)];
   }
-  async function renderTvTrack(key, seconds) {
+  async function renderTvTrack(key, seconds, opts) {
     const P = TV_PRESETS[key];
     if (!P) throw new Error("preset inválido");
     const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!AC) throw new Error("OfflineAudioContext indisponível");
     const SR = 48000, dur = Math.max(8, Number(seconds) || 32);
+    const SPT = opts && opts.sport && Number(opts.sport.total) > 6 ? Number(opts.sport.total) : 0; // v177: duração do vídeo (arco dramático cravado em frações dela)
+    const tDrop = SPT ? SPT * (11.8 / 15) : 1e9, tBrk = SPT ? SPT * (10.4 / 15) : 1e9;
     const ctx = new AC(2, Math.ceil(dur * SR), SR);
     const beat = 60 / P.bpm, step = beat / 4, bars = Math.floor(dur / (beat * 4));
     const steps = Math.floor(dur / step);
@@ -2759,6 +2764,11 @@ window.NX_CACHE_VERSION = "v176_front_label_lock_and_supplement_hand"; // cache 
       const o = ctx.createOscillator(), g2 = ctx.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(150, t + 0.08); env(g2, t, 0.002, 0.22 * v, 0.1);
       o.connect(g2); g2.connect(drumBus); o.start(t); o.stop(t + 0.14);
     };
+    const metal = (t, v) => { // impacto metálico industrial: parciais inarmônicos + estalo de ruído
+      [523, 1187, 1831, 2750, 4173].forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = i % 2 ? "triangle" : "sine"; o.frequency.value = f; env(g, t, 0.002, 0.07 * v / (1 + i * 0.35), 0.55 - i * 0.05); o.connect(g); g.connect(drumBus); o.start(t); o.stop(t + 0.7); });
+      const n = ctx.createBufferSource(); n.buffer = noise; const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 5200; bp.Q.value = 1.4; const ng = ctx.createGain(); env(ng, t, 0.001, 0.16 * v, 0.09); n.connect(bp); bp.connect(ng); ng.connect(drumBus); n.start(t); n.stop(t + 0.12);
+    };
+    const thump = (t, f, v) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.setValueAtTime(f * 1.6, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.08); env(g, t, 0.006, 0.7 * v, 0.2); o.connect(g); g.connect(drumBus); o.start(t); o.stop(t + 0.3); };
     const cowbell = (t, v) => { // sino de phonk (dois tons filtrados, curto)
       const g = ctx.createGain(), bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 780; bp.Q.value = 2.2; env(g, t, 0.001, 0.12 * v, 0.14);
       [545, 815].forEach((f) => { const o = ctx.createOscillator(); o.type = "square"; o.frequency.value = f; o.connect(bp); o.start(t); o.stop(t + 0.18); });
@@ -2783,10 +2793,12 @@ window.NX_CACHE_VERSION = "v176_front_label_lock_and_supplement_hand"; // cache 
       const bar = Math.floor(s / 16), sb = s % 16, ci = bar % 4;
       const sw = (sb % 2 === 1) ? P.swing * step : 0;
       const t = s * step, tSw = t + sw;
+      if (SPT && t >= tBrk && t < tDrop - 0.001) continue; // v177: pausa de tensão antes da Grande Revelação
       const root = P.sub[ci], type = P.types[ci];
       const lastBarFill = (bar % 4 === 3) && sb >= 12;
       if (P.kick.includes(sb)) kick(t, sb === 0 ? 1.0 : 0.88);
       if (P.clap.includes(sb)) clap(t, 0.95);
+      if (P.metal && SPT && P.metal.includes(sb) && bar % 2 === 1) metal(t, 0.55); // efeitos metálicos sincronizados nos cortes de treino
       if (lastBarFill && sb >= 13 && !P.clap.includes(sb)) clap(t, 0.5 + 0.12 * (sb - 12)); // virada de compasso (fill)
       const vel = (sb % 4 === 0) ? 0.55 : (sb % 2 === 0 ? 0.9 : 0.55);
       if (P.open.includes(sb)) hat(tSw, true, 0.9, (sb % 4 === 2) ? 0.35 : -0.35);
@@ -2805,6 +2817,14 @@ window.NX_CACHE_VERSION = "v176_front_label_lock_and_supplement_hand"; // cache 
         const degs = [1, third(type), 1.4983, 2, third(type) * 2, 1.4983 * 2];
         pluck(tSw, root * 8 * degs[(ai + bar) % degs.length], step * 1.6, 0.9, (ai % 2 ? 0.4 : -0.4));
       }
+    }
+    if (SPT) { // v177: arco dramático — impacto grave em 0,0s | pausa com batimento cardíaco | explosão + assinatura final
+      sub808(0, 55, 1.6, 1.15); metal(0.0, 1.1);
+      for (let hb = tBrk + 0.2, k = 0; hb < tDrop - 0.35; hb += 0.8, k++) { const v = 0.8 + 0.5 * (hb - tBrk) / Math.max(0.5, tDrop - tBrk); thump(hb, 60, v); thump(hb + 0.2, 50, v * 0.7); }
+      { const n = ctx.createBufferSource(); n.buffer = noise; n.loop = true; const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 2; bp.frequency.setValueAtTime(400, tBrk); bp.frequency.exponentialRampToValueAtTime(6000, tDrop); const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, tBrk); g.gain.exponentialRampToValueAtTime(0.16, tDrop - 0.05); g.gain.linearRampToValueAtTime(0.0001, tDrop + 0.02); n.connect(bp); bp.connect(g); g.connect(musicBus); n.start(tBrk); n.stop(tDrop + 0.05); }
+      kick(tDrop, 1.0); clap(tDrop, 1.0); sub808(tDrop, 55, 2.4, 1.2); metal(tDrop, 1.4);
+      [1, 1.5, 2].forEach((r, i) => pluck(Math.max(tDrop + 0.5, SPT - 1.7) + i * 0.3, P.sub[0] * 16 * r, 0.7, 1.0, i % 2 ? 0.3 : -0.3)); // assinatura sonora final
+      metal(SPT - 0.28, 1.2); sub808(SPT - 0.28, 55, 0.5, 1.1);
     }
     // --- render + normalização
     const buf = await ctx.startRendering();
