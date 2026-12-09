@@ -7277,7 +7277,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (window.NX_PRODUCT_IS_APPAREL && window.NX_PRODUCT_IS_APPAREL(extra)) return false;
         const g = (id) => (document.getElementById(id)?.value || "");
         const blob = (g("inlineProductName") + " " + g("productDetailHint") + " " + String(extra || "")).toLowerCase();
-        return /(?<![a-zà-ú])(liquidificador(?:es)?|mini liquidificador|blender|mixer|batedor|espremedor|garrafa t[ée]rmica|copo t[ée]rmico|cafeteira|chaleira|escova|aspirador|massageador|pistola de massagem|lumin[áa]ria|abajur|umidificador|ventilador port[áa]til|mini processador|processador|moedor|secador|chapinha|barbeador)(?![a-zà-ú])/i.test(blob);
+        return /(?<![a-zà-ú])(liquidificador(?:es)?|mini liquidificador|blender|mixer|batedor|espremedor|garrafa t[ée]rmica|copo t[ée]rmico|cafeteira|chaleira|mini processador|processador|moedor|air ?fryer|fritadeira|utens[íi]lio(?:s)? de cozinha|panela el[ée]trica|sanduicheira)(?![a-zà-ú])/i.test(blob);
       } catch (e) { return false; }
     };
     window.NX_ALT_SIDES_ON = function (extra) {

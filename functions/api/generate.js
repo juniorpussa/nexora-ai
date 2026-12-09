@@ -1707,7 +1707,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v171_broadcast_tv_commercial";
+const PIPELINE_VERSION = "v172_real_use_blueprints_and_assembled";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2008,7 +2008,41 @@ const FABRIC_GENERIC = "FABRIC LOCK: authentic real textile matching the exact c
 const UGC_ACTION_RULE = "NEVER looking at the camera lens — candid UGC workout video: she is doing real exercise or looking at her mirror reflection or the path ahead. ";
 const TWO_POSE_RULE = "If the reference photo shows two poses side by side, extract ONLY the garment and dress it on ONE single model. ";
 // v168: utilidades portáteis de casa/cozinha (liquidificador, mixer, garrafa térmica, cafeteira, escova, aspirador, massageador, luminária...) → bancada real iluminada (KF1/Clipe 1, lado direito) + mulher brasileira interagindo (KF2/Clipe 2, lado esquerdo). Nunca fundo preto/abstrato.
-function isUtilityText(t) { return /(?<![a-zà-ú])(liquidificador(?:es)?|mini liquidificador|blender|mixer|batedor|espremedor|garrafa t[ée]rmica|copo t[ée]rmico|cafeteira|chaleira|escova(?: el[ée]trica| alisadora| secadora| girat[óo]ria)?|aspirador(?: port[áa]til| de p[óo])?|massageador|pistola de massagem|lumin[áa]ria|abajur|umidificador|ventilador port[áa]til|mini processador|processador|moedor|secador|chapinha|barbeador)(?![a-zà-ú])/i.test(String(t || "")); }
+// v172: cenário de cozinha/suco EXCLUSIVAMENTE para itens culinários (aspirador, ferramenta, secador etc. NÃO entram aqui; usam PRODUCT_CONVERSION_BLUEPRINTS)
+function isUtilityText(t) { return /(?<![a-zà-ú])(liquidificador(?:es)?|mini liquidificador|blender|mixer|batedor|espremedor|garrafa t[ée]rmica|copo t[ée]rmico|cafeteira|chaleira|mini processador|processador|moedor|air ?fryer|fritadeira|utens[íi]lio(?:s)? de cozinha|panela el[ée]trica|sanduicheira)(?![a-zà-ú])/i.test(String(t || "")); }
+// v172: base de conhecimento de uso real por categoria (conversão no TikTok Shop). kf1 = cenário do KF1, kf2 = cena de uso do KF2, clip2 = ação do Clipe 2.
+const PRODUCT_CONVERSION_BLUEPRINTS = [
+  { key: "pet", re: /(?<![a-zà-ú])(pet|pets|cachorro|c[ãa]o|cães|gato|gatos|cama (?:para|pet)|comedouro|bebedouro pet|coleira|arranhador|brinquedo (?:para|de) (?:c[ãa]o|cachorro|gato|pet)|escova (?:para|pet)|caminha)(?![a-zà-ú])/i,
+    kf1: "a cozy warm lit home living room with soft natural light, the product placed on the floor or a rug, nobody in the frame",
+    kf2: "a real dog or cat (natural breed, anatomically correct) interacting naturally with the product in the same cozy home — eating from it, resting on it, playing with it or being brushed — the product clearly visible, no human face",
+    clip2: "a real dog or cat interacts naturally with the exact product in a cozy home (eating, resting, playing or being groomed), calm natural animal motion, product rigid and fully visible" },
+  { key: "aspirador", re: /(?<![a-zà-ú])(aspirador(?:es)?|mini aspirador|vacuum|soprador)(?![a-zà-ú])/i,
+    kf1: "the interior of a modern bright car (dashboard/center console, clean leather seats, soft daylight through the windows) or a clean modern living room, the product resting upright and stable on the console or seat, nobody in the frame",
+    kf2: "a natural hand with five fingers holds it by the handle and vacuums crumbs and dust from a car seat or floor mat (or a sofa), the crevice/extension nozzle mounted and pressed against the fabric, small crumbs visibly disappearing, modern car interior in soft daylight",
+    clip2: "a natural hand holds the vacuum by its handle and passes the mounted nozzle over crumbs and dust on a car seat or floor mat (or sofa), real suction use, crumbs disappearing, steady product body" },
+  { key: "relogio", re: /(?<![a-zà-ú])(rel[óo]gios?|smart ?watch|pulseira inteligente|band inteligente)(?![a-zà-ú])/i,
+    kf1: "a dark premium studio macro setup on polished stone with soft rim light, the watch standing with its dial facing the camera, nobody in the frame",
+    kf2: "the watch worn on a real human wrist, the dial/screen completely visible and unobstructed (no finger, sleeve or thumb covering it), the arm in a natural elegant pose in soft daylight or a luxury lounge",
+    clip2: "the watch worn on a real wrist, the dial fully visible and free, the wrist turning only slightly in natural light, nothing covering the dial" },
+  { key: "manicure", re: /(?<![a-zà-ú])(cortador de unhas?|alicate de unhas?|cortador de cut[íi]cula|alicate de cut[íi]cula|lixa el[ée]trica|manicure)(?![a-zà-ú])/i,
+    kf1: "a clean bright minimalist surface (white marble or light wood) with soft diffused light, the product resting neatly, nobody in the frame",
+    kf2: "a clean close-up of a natural hand with a neat manicure positioning the tool precisely at the edge of the nail, calm precise grip, healthy fingertip, no cuts, no blood, no deformation of nail or finger",
+    clip2: "close-up of a natural hand positioning the nail tool precisely at the edge of the nail, slow controlled movement, clean fingertip, nothing cut or deformed" },
+  { key: "bebidas", re: /(?<![a-zà-ú])(liquidificador(?:es)?|mini liquidificador|blender|mixer|shaker|coqueteleira)(?![a-zà-ú])/i,
+    kf1: "a gourmet kitchen countertop in premium soft light, the product standing upright and closed, nobody in the frame",
+    kf2: "a glass or the product jar with fruits and liquid in visible blending motion in a bright modern kitchen or gym, vivid colorful smoothie, the product body unchanged",
+    clip2: "fruits and liquid swirling and mixing inside the glass or jar in a bright kitchen or gym, vivid motion of the drink only, product body rigid" },
+  { key: "ferramenta", re: /(?<![a-zà-ú])(parafusadeira|furadeira|chave de fenda|chave el[ée]trica|ferramentas?|serra|esmerilhadeira|lixadeira|martelete|alicate)(?![a-zà-ú])/i,
+    kf1: "a clean technical workbench with metallic soft light and tidy wood boards, the tool standing stable on the bench, nobody in the frame",
+    kf2: "a natural hand operating the tool over real wood or a real work surface (driving a screw, drilling or cutting), safe practical grip, visible wood shavings or screw, the tool shape unchanged",
+    clip2: "a natural hand operates the tool over real wood or a work surface (driving a screw or drilling), steady practical use, tool body rigid and fully visible" },
+];
+function conversionBlueprintFor(t) {
+  const s = String(t || "");
+  for (const b of PRODUCT_CONVERSION_BLUEPRINTS) if (b.re.test(s)) return b;
+  return null;
+}
+const AUTO_USE_RULE = "REAL USE SCENE: decide automatically the real-world place and the exact practical action a customer performs when using this product, and show exactly that action — never a hand holding the product in empty space or on a black background. ";
 // v170: utilidades/cozinha/gadgets = Superprodução Hollywood (estúdio macro, bancada escura/mármore gourmet, rim light) + mão feminina elegante em ambiente moderno iluminado
 const UTIL_STUDIO = "a dark polished black marble gourmet countertop in a premium studio, dramatic cinematic lighting with a golden/amber and cold blue rim light tracing the edges, shallow depth of field, fresh water/juice splashes frozen in slow motion softly blurred far behind the product";
 const UTIL_SOLID = "Strictly keep the product completely closed and intact as a single solid unit, NEVER open or remove the lid, NEVER detach parts, match exact color and shape from the reference photo. ";
@@ -2110,12 +2144,13 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
     return buildApparelUgcKeyframePrompt(role, anchorText, dirScene, styleLine, opts.productName, typeof opts.footwearProduct === "boolean" ? opts.footwearProduct : isFootwearText(`${opts.productName || ""} ${opts.visualDescription || ""}`), opts.modelProfileIdx, isFitnessWearText(`${opts.productName || ""} ${opts.visualDescription || ""}`));
   }
   // v138: keyframe do VÍDEO = Hero PNG composto DENTRO do cenário 3D escolhido (FLUX 3 Edit), produto estável em primeiro plano, margem segura, sem rotação/deformação.
+  const BP = conversionBlueprintFor(`${opts.productName || ""} ${opts.visualDescription || ""}`);
   if (role === "kf_scene_float") {
     return sanitizeVideoPositivePrompt(
       "Cinematic commercial photograph, vertical portrait: the exact product from the reference image (" + anchorText + ") hovers perfectly still and stable in the foreground, " +
       "HOLLYWOOD BLOCKBUSTER LOOK FROM THE FIRST FRAME: a deep dark luxurious environment (black glossy stone or dark polished surface), volumetric cinema lighting with a golden/amber or cold blue rim light against the deep dark background, subtle atmospheric dust particles in real depth, real specular reflections on acrylic and metal, anamorphic lens bokeh with a very shallow depth of field — everything physically integrated in the scene, no overlays, no glow outlines, no light streaks crossing the product — NEVER a white, washed-out, flat or empty bright backdrop. Preserve 100% of the pixels, the exact geometry and the transparency of every clear/acrylic part of the reference. " +
       "WIDE ESTABLISHING SHOT (Keyframe A): the ENTIRE product, from its very tip to its very base, 100% inside the 9:16 frame and centered, occupying at most 55-60% of the frame HEIGHT and at most 60% of the frame width, with generous empty margin above and below (at least 18% of the frame height each) so no tip, top or edge is ever cropped, " +
-      "placed in front of this real 3D environment: " + dirScene + ". " +
+      "placed in front of this real 3D environment: " + dirScene + ". " + (BP ? "REAL-LIFE SCENE FOR THIS PRODUCT TYPE (overrides any unrelated kitchen/juice setting): " + BP.kf1 + ". " : "") +
       "The environment lights the product naturally: sophisticated studio lighting with soft reflections on the product, a softly blurred bokeh background and a soft diffuse shadow; never a plain white or gray empty backdrop. " +
       styleLine + "ABSOLUTE GEOMETRIC FIDELITY TO THE REFERENCE: preserve EVERY front component exactly as in the reference image — selector wheels, dials, buttons, knobs, protrusions, gears, cutting edges and transparent or translucent parts — never remove, smooth over, merge, hide or simplify any component, and the same number of parts must be visible as in the reference. " +
       "PRODUCT LOCK: exactly ONE unit in ONE color; keep 100% identical geometry, shape, proportions, colors, materials, buttons and every visible detail and the exact component count of the reference image, in EXACTLY the SAME orientation, silhouette and proportions as the reference — not rotated, not turned, not flipped, not mirrored, with its rigid shape unchanged; zero invented parts, stands or supports. " +
@@ -2146,7 +2181,7 @@ function buildCleanBenchKeyframePrompt(shotIdx = 0, sceneHint = "", identityAnch
       brinquedos: "a natural hand holds it over a dark premium table with colorful soft bokeh",
       universal: "it is shown in its natural real-world context of use over a dark professional themed surface with soft bokeh, held by a natural hand if it is a handheld product"
     };
-    const useCtx = USE_CTX[opts.nicheKey] || USE_CTX.universal;
+    const useCtx = BP ? BP.kf2 : (USE_CTX[opts.nicheKey] || USE_CTX.universal) + ". " + AUTO_USE_RULE;
     return sanitizeVideoPositivePrompt(
       "Ultra-realistic cinematic commercial photograph, vertical portrait: REAL USE / DEMONSTRATION CONTEXT (Scene 2) of the exact product from the reference image (" + anchorText + "): " + useCtx + ". " +
       "When the product is handheld, a clean natural human hand with exactly five realistic fingers holds it strictly by the strap or the outer edges from behind, so the front dial/face stays 100% unobstructed and fully visible; no thumb over the screen or glass, no finger on the dial, no hand covering the product, no finger touching any wheel, dial, button or moving-looking part; no other people, no face. " +
@@ -2334,6 +2369,7 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
   const stripHands = (n) => String(n || "").replace(/\b(?:fingers?|hands?|people)\b,?\s*/gi, "").replace(/,\s*,/g, ",");
   const USE_NEG_EXTRA = ", extra fingers, six fingers, deformed hand, extra hands, floating hand, product slipping from the hand, face, person" + TURN_RIGHT_NEG;
   const shotUse = { key: "shot2_use_context", role: "use_context", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(LEFT_CLIP_TXT + CAM2_TXT + USE_RIGID + shotUseLead + DRIFT_TAIL + styleTail, true), klingNegative: (stripHands(KLING25_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600), veoNegative: (stripHands(DUAL_VEO_NEGATIVE_PROMPT) + CLIP_A_EXTRA_NEG + USE_NEG_EXTRA).slice(0, 1600) };
+  { const BPC = conversionBlueprintFor(`${(d && d.productName) || ""} ${(d && d.visualDescription) || ""}`); if (BPC && !isUtilityText(`${(d && d.productName) || ""} ${(d && d.visualDescription) || ""}`)) shotUse.prompt = fitFree(LEFT_CLIP_TXT + CAM2_TXT + USE_RIGID + "SHOT 2 — Real use: " + BPC.clip2 + ", the exact product from the keyframe shown fully, never mirrored, nothing else invented." + DRIFT_TAIL + styleTail); }
   const shotMacro = { key: "shot4_macro_push", role: "macro_push", imageRole: "frontal", seconds: DUAL_CLIP_SECONDS, prompt: fit(RIGID_LOCK + shotMacroLead + DRIFT_TAIL + styleTail), klingNegative: (KLING25_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600), veoNegative: (DUAL_VEO_NEGATIVE_PROMPT + CLIP_A_EXTRA_NEG).slice(0, 1600) };
   // v166: vestuário → clipes com modelo real UGC (movimento natural da modelo, câmera suave); demais nichos inalterados
   const APPAREL = typeof (d && d.apparelProduct) === "boolean" ? d.apparelProduct : isApparelText(`${(d && d.productName) || ""} ${(d && d.visualDescription) || ""}`);
@@ -3945,6 +3981,7 @@ async function triageProductPhotos(body, falKey) {
     `Você recebeu ${imgs.length} foto(s) da galeria completa de um anúncio do MESMO produto, numeradas de 0 a ${imgs.length - 1} na ordem enviada. ` +
     (hint ? `Dica do vendedor: "${hint}". ` : "") +
     "Tarefas: (1) clean_product_index = índice da foto mais limpa que mostra SOMENTE APENAS 1 ÚNICA UNIDADE do produto sozinho, SEM várias cores/unidades lado a lado, SEM mosaico de variações, SEM colagem promocional e SEM caixa/embalagem (NUNCA escolha foto com múltiplas variações se existir qualquer foto individual na galeria). " +
+    "PRIORIDADE PRODUTO MONTADO: se existirem fotos com o produto COMPLETO/MONTADO com seu acessório principal encaixado (ex.: aspirador com bocal extensor montado, ferramenta com broca/ponteira, copo com tampa e canudo), escolha essa foto como clean_product_index (ainda de 1 única unidade); NUNCA escolha só o corpo desmontado quando houver foto montada. " +
     "(2) print_indices = até 3 índices (diferentes do clean_product_index) de fotos com texto, tabelas de especificações ou detalhes técnicos. " +
     "(3) product_name = nome comercial curto (2 a 6 palavras) em português, sem marcas registradas, sem preço, sem emojis. " +
     (ctxTitle || ctxDesc || ctxSpecs ? `Dados do anúncio — título: "${ctxTitle}"; descrição: "${ctxDesc}"; especificações: "${ctxSpecs}". ` : "") +
@@ -4264,6 +4301,7 @@ async function analyzeProductScreenshots(body, falKey) {
   const visionPrompt =
     "Você recebeu de 1 a 3 PRINTS de uma página de anúncio de produto (TikTok Shop, Shopee, Mercado Livre ou similar). " +
     "Leia o título, a descrição, as tabelas de especificações e as fotos. Extraia SOMENTE fatos que aparecem nos prints; nunca invente. Se a tabela de especificações disser \"Nenhum\", \"Não\" ou equivalente para uma característica (ex.: resistência à água), NUNCA afirme essa característica e coloque-a em restrictions. " +
+    "REGRA DO PRODUTO MONTADO: se os prints mostrarem múltiplas vistas, descreva o produto COMPLETO e MONTADO com o acessório principal encaixado (ex.: aspirador com bocal extensor montado), nunca apenas o corpo desmontado. " +
     "REGRA DE VARIAÇÃO ÚNICA: se o anúncio ou os prints mostrarem múltiplas unidades, kits com várias peças ou várias cores/variações lado a lado, foque e descreva EXCLUSIVAMENTE UMA (1) única unidade/variação principal limpa (uma única cor principal), sem misturar múltiplas variações nem citar várias unidades juntas. " +
     (hint ? `Dica do vendedor sobre o produto: "${hint}". ` : "") +
     "Responda APENAS com JSON válido (sem markdown, sem crases, sem texto extra), tudo em português do Brasil (nunca misture idiomas), com EXATAMENTE estas chaves: " +
