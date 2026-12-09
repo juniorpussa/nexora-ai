@@ -5022,6 +5022,50 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       osc.start(start); osc.stop(start + 0.36);
     }
 
+    // v171: SFX de comercial de TV (estéreo, sintetizados)
+    function scheduleTvWhoosh(audioCtx, dest, noiseBuf, cutTime, gainScale = 1.0, panDir = 1) {
+      const start = Math.max(0, cutTime - 0.15), dur = 0.22, end = start + dur;
+      const s = audioCtx.createBufferSource(); s.buffer = noiseBuf;
+      const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.1;
+      bp.frequency.setValueAtTime(180, start);
+      bp.frequency.exponentialRampToValueAtTime(3200, start + dur * 0.5);
+      bp.frequency.exponentialRampToValueAtTime(250, end);
+      const g = audioCtx.createGain(); // -3 dB (0,708) no pico, cravado no corte
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(0.708 * gainScale, Math.max(start + 0.02, Math.min(cutTime, end - 0.02)));
+      g.gain.exponentialRampToValueAtTime(0.0001, end);
+      let node = g;
+      try { const pn = audioCtx.createStereoPanner(); pn.pan.setValueAtTime(-0.6 * panDir, start); pn.pan.linearRampToValueAtTime(0.6 * panDir, end); g.connect(pn); node = pn; } catch (e) { /* sem panner: mono */ }
+      s.connect(bp); bp.connect(g); node.connect(dest);
+      s.start(start); s.stop(end + 0.02);
+    }
+    function scheduleTvSubDrop(audioCtx, dest, t, gainScale = 1.0) {
+      const start = Math.max(0, t), dur = 0.18;
+      const mkOsc = (f0, f1, type, peak) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type; o.frequency.setValueAtTime(f0, start); o.frequency.exponentialRampToValueAtTime(f1, start + dur);
+        g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(peak * gainScale, start + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, start + dur + 0.02);
+        o.connect(g); g.connect(dest); o.start(start); o.stop(start + dur + 0.04);
+      };
+      mkOsc(55, 32, "sine", 0.95);       // impacto grave seco
+      mkOsc(110, 64, "triangle", 0.30);  // 2º harmônico: audível também em alto-falante de celular
+    }
+    function scheduleTvRiser(audioCtx, dest, startT, endT, gainScale = 1.0) {
+      const len = Math.max(0.3, endT - startT);
+      const lp = audioCtx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.8;
+      lp.frequency.setValueAtTime(600, startT); lp.frequency.exponentialRampToValueAtTime(6500, startT + len);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.0001, startT); g.gain.exponentialRampToValueAtTime(0.20 * gainScale, startT + len * 0.92); g.gain.linearRampToValueAtTime(0.0001, startT + len + 0.02);
+      [1, 1.5, 2].forEach((h, i) => {
+        const o = audioCtx.createOscillator(); o.type = "sawtooth";
+        o.frequency.setValueAtTime(220 * h, startT); o.frequency.exponentialRampToValueAtTime(880 * h, startT + len);
+        o.detune.value = (i - 1) * 6;
+        const og = audioCtx.createGain(); og.gain.value = i === 0 ? 0.5 : 0.28;
+        o.connect(og); og.connect(lp); o.start(startT); o.stop(startT + len + 0.04);
+      });
+      lp.connect(g); g.connect(dest);
+    }
+
     // SFX rápido de snap / estalo comercial sincronizado com staccato match-cuts e snap-zooms (Modo Completo)
     function scheduleCrispSnapHit(audioCtx, dest, noiseBuf, t, gainScale = 1.0) {
       const start = Math.max(audioCtx.currentTime, t);
@@ -5903,7 +5947,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // v141: trilha do catálogo a 35% com ducking para 20% durante a narração
         const openVol = 1.33; // v168: +3,5 dB sobre a base v163 (0,89 × 1,496), sem abafar a narração
-        const duckVol = openVol * 0.562; // v168: ducking de -5 dB apenas enquanto a locução PT-BR fala (22ms ataque / 75ms soltura)
+        const duckVol = openVol * 0.501; // v171: ducking de -6 dB sob a fala; 0 dB nos respiros e nos 2s finais do CTA apenas enquanto a locução PT-BR fala (22ms ataque / 75ms soltura)
         mg.gain.setValueAtTime(0.26, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
@@ -5936,7 +5980,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         mn.gain.setValueAtTime(mNorm, startAt);
         sSrc.connect(mg);
         mg.connect(mn);
-        mn.connect(comp);
+        // v171: EQ de comercial de TV na trilha — grave +3 dB em 70 Hz e brilho +2 dB em 8 kHz
+        const eqLow = offCtx.createBiquadFilter(); eqLow.type = "peaking"; eqLow.frequency.value = 70; eqLow.Q.value = 0.9; eqLow.gain.value = 3;
+        const eqHigh = offCtx.createBiquadFilter(); eqHigh.type = "highshelf"; eqHigh.frequency.value = 8000; eqHigh.gain.value = 2;
+        mn.connect(eqLow); eqLow.connect(eqHigh); eqHigh.connect(comp);
         console.info("[v146] trilha RMS", mRms.toFixed(3), "-> ganho de normalização", mNorm.toFixed(2));
         sSrc.start(startAt, dropOffset);
         sSrc.stop(totalSec + 0.04);
@@ -5956,10 +6003,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const isDualSfx = Array.isArray(segments) && (segments.length === 5 || segments.length === 6 || segments.length === 7 || segments.length === 8) && segments.some((sg) => sg && sg.dualScene >= 0);
         if (isDualSfx) {
           const cleanScale = (voiceMixedOk ? 0.98 : 1.10) * (fxOn ? 1 : 0.85); // v151: SFX bem audíveis em cada corte
-          for (let idx = 1; idx < segments.length; idx++) {
-            const cutT = segments[idx].start;
-            scheduleCutWhoosh(offCtx, comp, nBuf, cutT, 1.08 * cleanScale); // v164: whoosh mais forte SÓ no instante do corte
-            scheduleSoftSubHit(offCtx, comp, cutT, 1.05 * cleanScale); // v164: sub-impacto limpo em TODAS as trocas; // v152: sub-drop nos cortes principais + whoosh limpo em todos
+          // v171: whoosh estéreo + sub-drop cravados em TODAS as trocas (0,0 / 1,25 / 2,5 / 3,75 / 5,0 / 6,25 / 7,5 / 8,75 s); sub mais forte em 0,0 / 3,75 / 8,75 s
+          for (let idx = 0; idx < segments.length; idx++) {
+            const cutT = idx === 0 ? 0 : segments[idx].start;
+            const strong = idx === 0 || idx === 3 || idx === segments.length - 1;
+            scheduleTvWhoosh(offCtx, comp, nBuf, cutT, cleanScale, idx % 2 === 0 ? 1 : -1);
+            scheduleTvSubDrop(offCtx, comp, cutT, (strong ? 1.15 : 0.80) * cleanScale);
+          }
+          if (totalSec >= 6) { // riser de tensão nos 1,2s finais, culminando em impacto grave logo antes do fim
+            scheduleTvRiser(offCtx, comp, totalSec - 1.2, totalSec - 0.25, cleanScale);
+            scheduleTvSubDrop(offCtx, comp, totalSec - 0.25, 1.0 * cleanScale);
           }
         } else {
         scheduleSoftSubHit(offCtx, comp, 0.0, 0.85 * sfxScale);
@@ -6561,24 +6614,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const kz = Math.max(0, Math.min(7, seg.dualScene));
           const LRG = window.NX_PRODUCT_IS_LARGE ? window.NX_PRODUCT_IS_LARGE() : false;
           // v165: pequenos/acessórios = comportamento aprovado (macro até 2.15x); grandes/altos = teto 1.42x, 1.00x nos cortes 5 e 8
-          // v167: 0 intro médio-aberto | 1 lado esquerdo em movimento | 2 médio aproximado (caimento/detalhe) | 3 lado esquerdo, ação diferente | 4 diagonal em movimento | 5 close-up textura | 6 ação contínua (esquerda) | 7 impacto final CTA
-          const Z0 = LRG ? [1.00, 1.00, 1.08, 1.00, 1.00, 1.18, 1.00, 1.00] : [1.00, 1.05, 1.20, 1.10, 1.10, 1.70, 1.05, 1.30];
-          const Z1 = LRG ? [1.06, 1.12, 1.28, 1.14, 1.16, 1.42, 1.12, 1.06] : [1.22, 1.30, 1.55, 1.34, 1.42, 2.15, 1.32, 1.55];
-          const FY0 = [0.50, 0.50, 0.48, 0.50, 0.58, 0.50, 0.50, 0.50];
-          const FX0 = [0.50, 0.54, 0.50, 0.54, 0.42, 0.50, 0.56, 0.50]; // v167: cortes de lado esquerdo (2/4/7) varrem da direita para a esquerda; corte 5 diagonal
-          const FX1 = [0.50, 0.46, 0.50, 0.45, 0.58, 0.50, 0.44, 0.50];
-          const eZ = (!LRG && kz === 5)
-          let zs = Z0[kz] + (Z1[kz] - Z0[kz]) * eZ, fx = FX0[kz] + (FX1[kz] - FX0[kz]) * e, fy = FY0[kz] + (kz === 4 ? -0.16 * e : 0), ang = 0;
+          // v171: 8 cortes 100% distintos — 1 crash-zoom | 2 plano médio + pan lateral | 3 macro superior | 4 pegada/interação | 5 pull-back estúdio | 6 macro base/acabamento | 7 zoom punch dinâmico | 8 impacto final CTA
+          const ZS0 = [1.28, 1.04, 1.26, 1.15, 1.24, 1.22, 1.05, 1.18];
+          const ZS1 = [1.04, 1.18, 1.38, 1.28, 1.02, 1.35, 1.24, 1.03];
+          const lrgZ = (z) => 1 + (z - 1) * 0.75; // teto seguro p/ produtos grandes/altos (máx. ~1.29x)
+          const Z0 = ZS0.map((z) => (LRG ? lrgZ(z) : z)), Z1 = ZS1.map((z) => (LRG ? lrgZ(z) : z));
+          const FY0 = [0.50, 0.50, 0.38, 0.55, 0.50, 0.64, 0.50, 0.50], FY1 = [0.50, 0.50, 0.34, 0.57, 0.50, 0.68, 0.50, 0.50];
+          const FX0 = [0.50, 0.57, 0.50, 0.44, 0.50, 0.56, 0.42, 0.50], FX1 = [0.50, 0.43, 0.50, 0.50, 0.50, 0.50, 0.58, 0.50]; // fx↓ = câmera p/ a esquerda (cortes 2/4 lado oposto)
+          const eZ = (kz === 0 || kz === 4 || kz === 6 || kz === 7) ? (p >= 1 ? 1 : 1 - Math.pow(2, -10 * Math.max(0, p))) : e; // v171: easeOutExpo nos cortes de impacto (corrige eZ truncado desde a v167)
+          let zs = Z0[kz] + (Z1[kz] - Z0[kz]) * eZ, fx = FX0[kz] + (FX1[kz] - FX0[kz]) * e, fy = FY0[kz] + (FY1[kz] - FY0[kz]) * e, ang = 0;
           const punchT = 1; // v155: sem punch (trepidação)
           const punchEase = punchT >= 1 ? 1 : 1 - Math.pow(2, -10 * punchT); // easeOutExpo
           zs *= 1 + 0.14 * (1 - punchEase);       // golpe de zoom que assenta em 0,30s
-          const UTIL_CUT = typeof window.NX_PRODUCT_IS_UTILITY === "function" && window.NX_PRODUCT_IS_UTILITY();
-          if (UTIL_CUT) { // v169: corte seco 0 ms + zoom punch suave 1.00→1.08 easeOutExpo (zero flip/rotação/scaleX)
-            const pp = Math.min(1, Math.max(0, cEl / 0.22));
-            zs *= 1 + 0.08 * (pp >= 1 ? 1 : 1 - Math.pow(2, -10 * pp));
-            if (LRG) zs = Math.min(zs, 1.50);
-            ang = 0;
-          }
+          const UTIL_CUT = typeof window.NX_PRODUCT_IS_UTILITY === "function" && window.NX_PRODUCT_IS_UTILITY(); // v170: feixe diagonal desligado em utilidades
           drawFocusedCover(ctx, activeDrawable, activeCrop, zs, fx, fy, ang);
           { // v151: partículas luminosas suaves (camada 2D, sem tocar nos pixels do produto além de um brilho aditivo sutil)
             ctx.save();
@@ -6610,10 +6658,22 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             ctx.fillRect(-cw3 * 0.09, -ch3 * 0.3, cw3 * 0.18, ch3 * 1.6);
             ctx.restore();
           }
-          if (UTIL_CUT ? cEl < 2 / 30 : cEl < 0.30) { // micro-flash: utilidades = 2 frames (~67 ms); demais nichos = 0,30s como na v168
+          if (kz === 7) { // v171: corte 8 — vinheta contrastada + brilho sutil que cresce até a CTA
+            const cw8 = canvas.width, ch8 = canvas.height, pr = Math.min(1, cEl / 1.25);
+            ctx.save();
+            const vg = ctx.createRadialGradient(cw8 / 2, ch8 / 2, ch8 * 0.28, cw8 / 2, ch8 / 2, ch8 * 0.78);
+            vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.42)");
+            ctx.fillStyle = vg; ctx.fillRect(0, 0, cw8, ch8);
+            ctx.globalCompositeOperation = "lighter";
+            const gl = ctx.createRadialGradient(cw8 / 2, ch8 * 0.46, 4, cw8 / 2, ch8 * 0.46, ch8 * 0.34);
+            gl.addColorStop(0, "rgba(255,238,205,0.16)"); gl.addColorStop(1, "rgba(255,238,205,0)");
+            ctx.globalAlpha = 0.35 + 0.65 * pr; ctx.fillStyle = gl; ctx.fillRect(0, 0, cw8, ch8);
+            ctx.restore();
+          }
+          if (cEl < 2 / 30) { // v171: micro-flash branco de 2 frames (~67 ms) em todos os cortes
             ctx.save();
             ctx.globalCompositeOperation = "source-over";
-            ctx.globalAlpha = UTIL_CUT ? 0.16 : 0.13 * (1 - cEl / 0.30); // v164: micro-flash limpo mais presente
+            ctx.globalAlpha = 0.17;
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.restore();
@@ -7779,28 +7839,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // v155: 6 cortes secos (8,0s) + UM Hero contínuo de 2,0s (8,0–10,0s) sem corte aos 9,0s. Clipe 0 = estúdio escuro | 1 = uso real | 2 = macro. Janelas disjuntas.
         // v157: 2 clipes (0 = estúdio de luxo | 1 = uso real). Os 3 cortes Macro usam zoom óptico sobre o Clipe 0 (sem 3ª imagem/vídeo). 6 cortes (8,0s) + Hero contínuo de 2,0s.
         // v169: utilidades/cozinha (UGC) = 6 cortes secos intercalando OBRIGATORIAMENTE Clipe 1 (produto/bancada, lado direito) e Clipe 2 (UGC humano, lado esquerdo)
-        const isUtilCuts = typeof window.NX_PRODUCT_IS_UTILITY === "function" && window.NX_PRODUCT_IS_UTILITY();
-        if (isUtilCuts) {
-          const two = baseGenerated.length >= 2;
-          if (!two) console.warn("[v169] só 1 clipe disponível: usando 6 janelas disjuntas do mesmo clipe (sem trecho repetido)");
-          const uCuts = two ? [[0, 0], [1, 0], [0, 1], [0, 2], [1, 1], [0, 3]] : /* v170: 65% Clipe 1 (estúdio macro, 6,5s) / 35% Clipe 2 (mão, 3,5s) */ [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5]];
-          const uWin = two ? [[0.00, 0.24], [0.25, 0.49], [0.50, 0.74], [0.75, 0.99]] : [[0.00, 0.16], [0.17, 0.33], [0.34, 0.50], [0.51, 0.67], [0.68, 0.84], [0.85, 1.00]];
-          const uKz = [0, 1, 5, 4, 3, 7]; // 1 close-up produto | 2 UGC lado esquerdo | 3 zoom detalhe | 4 plano médio UGC | 5 ângulo dinâmico | 6 plano final UGC (CTA)
-          const uDur = [1.8, 1.7, 1.7, 1.6, 1.8, 1.4];
-          return uCuts.map(([ci, wi], k) => {
-            const clip = baseGenerated[ci % baseGenerated.length];
-            const uw = (two && ci === 1) ? [[0.00, 0.45], [0.50, 0.95]][wi] : uWin[wi]; // Clipe 2: 2 janelas disjuntas largas
-            const seg = mk(clip, uw[0], uw[1], "continuous_10s", uDur[k]);
-            seg.dur = uDur[k];
-            seg.dualScene = uKz[k];
-            seg.kfBDistinct = Boolean(window.__nxKfBUsed);
-            seg.kfDistinct = Boolean(window.__nxKfDistinct && window.__nxKfDistinct[Math.min(1, ci)]);
-            return seg;
-          });
-        }
-        const cuts = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2], [1, 3], [0, 3]]; // v167: 8 cortes únicos — Corte 1 clipe 1 (frente-direita), 2/4/6/7 clipe 2 (lado ESQUERDO), 3/5/8 clipe 1; cada janela é usada UMA vez
+        // v171: coreografia TV de 8 cortes secos de 1,25s. Clipe 1 = 0,0 / 1,2 / 2,4 / 3,1 / 3,6s ; Clipe 2 = 0,2 / 2,1 / 3,2s (janela de 1,25s sobre clipes nominais de 5s)
+        const two = baseGenerated.length >= 2;
+        if (!two) console.warn("[v171] só 1 clipe disponível: 8 janelas disjuntas do mesmo clipe (sem trecho repetido)");
+        const cuts = two ? [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [0, 3], [1, 2], [0, 4]] : [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7]];
         const dualDurs = [1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25];
-        const winByClip = { 0: [[0.00, 0.24], [0.25, 0.49], [0.50, 0.74], [0.75, 0.99]], 1: [[0.00, 0.24], [0.25, 0.49], [0.50, 0.74], [0.75, 0.99]] }; // v167: 4 janelas disjuntas por clipe (sem sobreposição de frames)
+        const winByClip = two
+          ? { 0: [[0.00, 0.25], [0.24, 0.49], [0.48, 0.73], [0.62, 0.87], [0.72, 0.97]], 1: [[0.04, 0.29], [0.42, 0.67], [0.64, 0.89]] }
+          : { 0: [0, 1, 2, 3, 4, 5, 6, 7].map((q) => [Number((q * 0.125).toFixed(3)), Number((q * 0.125 + 0.12).toFixed(3))]) };
         const win = null;
         return cuts.map(([ci, wi], k) => {
           const clip = baseGenerated[ci % baseGenerated.length];
