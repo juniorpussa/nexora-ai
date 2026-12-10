@@ -11481,9 +11481,9 @@ const manifest = nxBuildV187Manifest(durSec, B9); // v187: manifesto por job (sc
             } else if (i >= totalWins) {
               segments.push({ startWin: st, endWin: Math.min(totalWins, st + 15) });
             } else if (len <= MAX_SIL_WINS) {
-              segments.push({ startWin: st, endWin: i });
+              segments.push({ startWin: st, endWin: i, silLen: len * winSize / sr });
             } else {
-              segments.push({ startWin: st, endWin: st + BREATH_WINS });
+              segments.push({ startWin: st, endWin: st + BREATH_WINS, silLen: len * winSize / sr });
             }
           }
         }
@@ -11506,7 +11506,8 @@ const manifest = nxBuildV187Manifest(durSec, B9); // v187: manifesto por job (sc
             origStart: sIdx / sr,
             origEnd: eIdx / sr,
             newStart: outLen / sr,
-            newEnd: (outLen + count) / sr
+            newEnd: (outLen + count) / sr,
+            ...(seg.silLen ? { silLen: seg.silLen } : {}) // v187: pausa interna original (s) — base para detectar fim de sentença
           });
           outLen += count;
         }
@@ -11594,16 +11595,111 @@ const manifest = nxBuildV187Manifest(durSec, B9); // v187: manifesto por job (sc
         return env;
       }
 
+      // v187: reorganiza a locução — 0,45s de silêncio exato entre sentenças e bloco final (CTA "Clique na sacolinha aqui embaixo") ancorado
+      // em 11,8s (vídeos de ~15s; nas demais durações a CTA fecha rente ao limite) e encerrado até (duração - 0,5s) = 14,5s em 15s.
+      // O silêncio extra absorve a folga (a voz NÃO é acelerada); só se o corpo não couber é que `rate` > 1 (mínimo necessário).
+      // Retorna null quando não acha ≥2 blocos (cai no fluxo legado).
+      function nxLayoutVoiceTiming(samples, sr, timeMap, whisperChunks, targetSec) {
+        try {
+          const T = Number(targetSec) || 10;
+          const tm = Object.assign({ sentenceGapSec: 0.45, ctaStartRatio: 11.8 / 15, endMarginSec: 0.5 }, (window.__nxVoiceTiming && typeof window.__nxVoiceTiming === "object") ? window.__nxVoiceTiming : {});
+          const GAP = Math.min(1.2, Math.max(0.1, Number(tm.sentenceGapSec) || 0.45));
+          const MARGIN = Math.max(0.2, Number(tm.endMarginSec) || 0.5);
+          const SIL_SENT = 0.19, THRESH = 0.014, PAD = 0.04, TAIL = 0.04;
+          const win = Math.max(1, Math.floor(sr * 0.01));
+          const rmsAt = (i) => { const e = Math.min(samples.length, i + win); let s = 0; for (let k = i; k < e; k++) s += samples[k] * samples[k]; return Math.sqrt(s / Math.max(1, e - i)); };
+          const lastSpeechBefore = (m, floor) => { for (let i = Math.min(m, samples.length - win); i > floor; i -= win) { if (rmsAt(i) >= THRESH) return Math.min(samples.length, i + win); } return m; };
+          const firstSpeechAfter = (m, ceil) => { for (let i = Math.max(0, m); i < ceil; i += win) { if (rmsAt(i) >= THRESH) return i; } return m; };
+          const sils = (Array.isArray(timeMap) ? timeMap : []).filter((e) => e && e.silLen > 0);
+          const midOf = (e) => Math.round(((e.newStart + e.newEnd) / 2) * sr);
+          // 1) ponto de corte da CTA: palavra "clique" (+ "sacolinha" logo depois) no Whisper; senão a última pausa de fim de sentença
+          let ctaMid = -1;
+          if (Array.isArray(whisperChunks) && whisperChunks.length) {
+            const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z]/g, "");
+            for (let i = whisperChunks.length - 1; i >= 0; i--) {
+              if (!/^cliqu/.test(norm(whisperChunks[i] && whisperChunks[i].text))) continue;
+              if (!whisperChunks.slice(i + 1, i + 4).some((w) => /sacolinh/.test(norm(w && w.text)))) continue;
+              const ts = Number(whisperChunks[i].timestamp && whisperChunks[i].timestamp[0]);
+              if (!Number.isFinite(ts)) break;
+              const tNew = mapTimeThroughMap(ts, timeMap, 1.0);
+              let best = null, bd = 0.5;
+              for (const e of sils) { const d = Math.abs(e.newEnd - tNew); if (e.newEnd <= tNew + 0.15 && d < bd) { bd = d; best = e; } }
+              if (best) ctaMid = midOf(best);
+              break;
+            }
+          }
+          if (ctaMid < 0) { const big = sils.filter((e) => e.silLen >= SIL_SENT); if (big.length) ctaMid = midOf(big[big.length - 1]); }
+          if (ctaMid <= sr * 0.6 || ctaMid >= samples.length - sr * 0.3) return null;
+          // 2) fronteiras de sentença do corpo (pausas internas >= 0,19s (já descontada a dilatação de fala) antes da CTA)
+          const mids = sils.filter((e) => e.silLen >= SIL_SENT).map(midOf).filter((m) => m > sr * 0.3 && m < ctaMid - sr * 0.3);
+          const cuts = mids.concat([ctaMid]);
+          const padN = Math.round(PAD * sr);
+          const pieces = [];
+          let from = 0;
+          for (let c = 0; c < cuts.length; c++) {
+            const endIdx = Math.min(cuts[c], lastSpeechBefore(cuts[c], from) + padN);
+            const nextFloor = c + 1 < cuts.length ? cuts[c + 1] : samples.length;
+            const startIdx = Math.max(endIdx, firstSpeechAfter(cuts[c], nextFloor) - padN);
+            pieces.push({ a: from, b: endIdx });
+            from = startIdx;
+          }
+          let ctaEnd = lastSpeechBefore(samples.length, from) + Math.round(TAIL * sr);
+          ctaEnd = Math.min(samples.length, Math.max(from + sr * 0.3, ctaEnd));
+          const cta = { a: from, b: ctaEnd };
+          const ctaSpeechDur = Math.max(0.3, (cta.b - cta.a) / sr - PAD);
+          const bodyDur = pieces.reduce((s, p) => s + (p.b - p.a) / sr, 0);
+          // 3) escolhe silêncio entre sentenças e rate mínimo: 1º tenta 0,45s exatos com rate 1; depois pausa natural curta; só então acelera o necessário
+          const gapZ = Math.max(0, GAP - 2 * PAD); // zeros inseridos (o resto do 0,45s vem das bordas de ±0,04s ao redor)
+          const pinned = (T >= 14 && T <= 16) ? tm.ctaStartRatio * T : Infinity;
+          let plan = null;
+          for (const gz of [gapZ, 0.04]) {
+            for (let r = 1; r <= 1.62 + 1e-9 && !plan; r += 0.02) {
+              const ctaStart = Math.min(pinned, T - MARGIN - ctaSpeechDur / r);
+              if (ctaStart < 0.8) continue;
+              const bodyOut = bodyDur + gz * (pieces.length - 1);
+              const dstCta = ctaStart * r - PAD;
+              const minZ = gz === gapZ ? gapZ : 0.12;
+              if (dstCta - bodyOut >= minZ - 1e-6) plan = { gz, r: Number(r.toFixed(3)), dstCta, ctaStart };
+            }
+            if (plan) break;
+          }
+          if (!plan) return null;
+          // 4) monta a saída
+          const dstSamples = (s) => Math.round(s * sr);
+          const total = dstSamples(plan.dstCta) + (cta.b - cta.a);
+          const out = new Float32Array(total);
+          const shifts = [];
+          let cur = 0;
+          pieces.forEach((p, idx) => {
+            out.set(samples.subarray(p.a, p.b), cur);
+            shifts.push({ srcA: p.a, srcB: p.b, delta: cur - p.a });
+            cur += p.b - p.a;
+            if (idx < pieces.length - 1) cur += dstSamples(plan.gz);
+          });
+          out.set(samples.subarray(cta.a, cta.b), dstSamples(plan.dstCta));
+          shifts.push({ srcA: cta.a, srcB: cta.b, delta: dstSamples(plan.dstCta) - cta.a });
+          const sh = (sec) => { const s = sec * sr; let d = shifts[0].delta; for (const z of shifts) { if (s >= z.srcA) d = z.delta; else break; } return (s + d) / sr; };
+          const newMap = timeMap.map((e) => { const ns = Math.min(total / sr, Math.max(0, sh(e.newStart))), ne = Math.min(total / sr, Math.max(ns, sh(e.newEnd))); return { ...e, newStart: ns, newEnd: ne }; });
+          newMap[newMap.length - 1].newEnd = total / sr;
+          console.info("[v187] locução reorganizada:", { sentencas: pieces.length + 1, silencioEntreSentencasSeg: Number((plan.gz + 2 * PAD).toFixed(2)), ctaInicioSeg: Number(plan.ctaStart.toFixed(2)), ctaFimSeg: Number((plan.ctaStart + ctaSpeechDur / plan.r).toFixed(2)), rate: plan.r, alvoSeg: T });
+          return { samples: out, timeMap: newMap, rate: plan.r };
+        } catch (e) { console.warn("[v187] layout da locução ignorado:", e); return null; }
+      }
+
       async function processBroadcastVoice(rawAudioBuffer, whisperChunks, targetSec) {
         try {
           const sr = rawAudioBuffer.sampleRate;
-          const { samples: trimmed, timeMap } = trimDeadSilencesWithMap(rawAudioBuffer);
+          let { samples: trimmed, timeMap } = trimDeadSilencesWithMap(rawAudioBuffer);
+          const laid = nxLayoutVoiceTiming(trimmed, sr, timeMap, whisperChunks, targetSec);
+          if (laid) { trimmed = laid.samples; timeMap = laid.timeMap; }
           const trimmedDur = trimmed.length / sr;
           // Encerra a fala completa ~0.50s antes do fim (deixa impacto final limpo — NUNCA corta o final da locução!)
           const targetMaxDur = Math.max(2.5, (Number(targetSec) || 10) - 0.50);
 
           let speedRate = 1.0;
-          if (trimmedDur > targetMaxDur) {
+          if (laid) {
+            speedRate = laid.rate; // v187: layout já calculou o rate mínimo (1,0 = voz natural, sem acelerar)
+          } else if (trimmedDur > targetMaxDur) {
             speedRate = Math.min(1.62, trimmedDur / targetMaxDur);
           } else if (trimmedDur >= (Number(targetSec) || 10) * 0.90) {
             speedRate = 1.04;
@@ -17501,6 +17597,7 @@ const manifest = nxBuildV187Manifest(durSec, B9); // v187: manifesto por job (sc
         if (kind === "clip" && d.clipMeta && d.clipMeta.direcao) pushDirHistory(d.clipMeta.direcao.assinatura);
         if (kind === "tts" && typeof d.narrationText === "string" && d.narrationText.trim() && ttsSrc) {
           const clean = d.narrationText.trim();
+          if (d.ttsMeta && d.ttsMeta.timing && typeof d.ttsMeta.timing === "object") window.__nxVoiceTiming = d.ttsMeta.timing; // v187: timing da locução vindo do servidor
           ttsCleanMap.set(speechKey(ttsSrc), clean);
           const ta = $("inlineVoiceScript");
           // Sincroniza o campo SEM disparar "input" (preserva a voz já gerada)

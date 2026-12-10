@@ -28,6 +28,8 @@ const NEXORA_MANDATORY_HOOK_AND_CTA = `REGRA OBRIGATÓRIA DE ROTEIRO (UNIVERSAL)
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
 const FAL_SYNC_BASE = "https://fal.run";
+// v187: timing da locução (lido pelo compositor via ttsMeta.timing): 0,45s de silêncio entre sentenças, CTA final ancorada em 11,8s/15s (proporcional em outras durações) e fala encerrada 0,5s antes do fim (14,5s em 15s) — sem acelerar a voz
+const NX_VOICE_TIMING = { sentenceGapSec: 0.45, ctaStartRatio: 11.8 / 15, endMarginSec: 0.5 };
 
 // ============================================================================
 // v48 (embutido): gerador combinatório local — NÃO depende de novos exports
@@ -6114,7 +6116,7 @@ export async function onRequestPost(context) {
           refunded: creditCost > 0,
         }, 400);
       }
-      ttsMeta = { narrationText: textClean, brandsRemoved: brandScan.removed };
+      ttsMeta = { narrationText: textClean, brandsRemoved: brandScan.removed, timing: NX_VOICE_TIMING };
 
       const voiceIdRaw = String(body.voiceId || body.voice || "").trim();
       const customVoiceId = String(body.customVoiceId || "").trim();
