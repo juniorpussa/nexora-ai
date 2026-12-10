@@ -1809,6 +1809,12 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
     let pool = all.filter((t) => (t.niches || []).includes(key));
     if (pool.length < 8) pool = all.filter((t) => (t.niches || []).includes("universal") || pool.includes(t));
     if (pool.length < 8) pool = all;
+    // v186: suplementos/fitness/calçados esportivos → trap esportivo / rock industrial percussivo, 128–142 BPM, gancho imediato (energética + punch alto)
+    if (key === "suplementos" || key === "fitness" || key === "calcados") {
+      const hot = pool.filter((t) => Number(t.bpm) >= 128 && Number(t.bpm) <= 142 && t.energetic === true && Number(t.punch || 0) >= 6);
+      const hot2 = hot.length >= 3 ? hot : pool.filter((t) => Number(t.bpm) >= 128 && Number(t.bpm) <= 142 && t.energetic === true);
+      if (hot2.length >= 3) pool = hot2;
+    }
     return pool.map((t) => t.file);
   }
   function v167NichePool() {

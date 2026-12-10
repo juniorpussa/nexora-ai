@@ -5098,7 +5098,7 @@ function nxProductSprite(img) {
 // v185: headlines curtas por bloco narrativo com AUTO-FIT (largura <= 86% do quadro e margem lateral >= 70px)
 const NX_SPORT_HEADLINES = {
   2: ["TREINO PESADO.", "SEM ATALHOS."], 3: ["FORÇA DE VERDADE.", "PESO NO CHÃO."], 4: ["RESISTÊNCIA TOTAL.", "NO LIMITE."],
-  5: ["MISTURA PERFEITA.", "PUREZA EM CADA DOSE."], 6: ["FOCO EM CADA GOLPE.", "RITMO DE CAMPEÃO."], 7: ["SUPERE SEUS LIMITES.", "SEM DESCULPAS."]
+  5: ["MISTURA PERFEITA.", "DOSE NA MEDIDA."], 6: ["FOCO EM CADA GOLPE.", "RITMO DE CAMPEÃO."], 7: ["SUPERE SEUS LIMITES.", "SEM DESCULPAS."]
 };
 function nxSportHeadline(q) {
   const pool = NX_SPORT_HEADLINES[q]; if (!pool) return "";
@@ -5118,44 +5118,72 @@ function nxFitHeadline(c2d, W, lines, startFs, minFs) {
   c2d.font = fontOf(fs); widths = lines.map((l) => c2d.measureText(l).width);
   const mw = Math.max.apply(null, widths); return { fs, font: fontOf(fs), lines, widths, maxW, x0: W / 2 - mw / 2, x1: W / 2 + mw / 2 };
 }
-// v185 Cena 1 (0–1,2s): superzoom macro suave na área FRONTAL central/superior (logotipo/nome + tampa), nunca no rodapé legal/verso; brilho prateado dinâmico cruzando o rótulo
+// v186: produto sempre desenhado pelo RECORTE (sprite) sobre fundo grafite/vermelho/prata — nunca foto retangular, nunca transparência fantasma. nxSportFit = escala que mostra o produto frontal INTEIRO (largura <= 74% e altura <= 52% do quadro)
+function nxSportFit(sp, W, H) { return Math.min((W * 0.74) / sp.width, (H * 0.52) / sp.height); }
+let __nxLitScratch = null;
+// Produto iluminado de lit 0..1 (exposição real do sprite, não silhueta preta) + rim light nas bordas do recorte + sombra de contato sobre o pódio
+function nxDrawLitSprite(c2d, sp, dx, dy, tw, th, lit, baseY, rimStr) {
+  c2d.save(); c2d.translate(dx + tw / 2, baseY + 4); c2d.scale(1, 0.13); const cs = c2d.createRadialGradient(0, 0, 2, 0, 0, tw * 0.62); cs.addColorStop(0, "rgba(0,0,0," + (0.78 * (0.4 + 0.6 * lit)).toFixed(3) + ")"); cs.addColorStop(0.6, "rgba(0,0,0,0.3)"); cs.addColorStop(1, "rgba(0,0,0,0)"); c2d.fillStyle = cs; c2d.beginPath(); c2d.arc(0, 0, tw * 0.62, 0, Math.PI * 2); c2d.fill(); c2d.restore();
+  const w = Math.max(2, Math.round(tw)), h = Math.max(2, Math.round(th));
+  if (!__nxLitScratch) __nxLitScratch = document.createElement("canvas");
+  if (__nxLitScratch.width !== w || __nxLitScratch.height !== h) { __nxLitScratch.width = w; __nxLitScratch.height = h; }
+  const g = __nxLitScratch.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w, h); g.drawImage(sp, 0, 0, w, h);
+  if (lit < 0.999) { g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(6,6,9," + (1 - lit).toFixed(3) + ")"; g.fillRect(0, 0, w, h); }
+  g.globalCompositeOperation = "source-over";
+  c2d.save(); c2d.shadowColor = "rgba(191,197,204," + (0.12 + 0.2 * lit).toFixed(2) + ")"; c2d.shadowBlur = 26 * lit; c2d.drawImage(__nxLitScratch, dx, dy, w, h); c2d.restore();
+  if (rimStr > 0) { // rim light fina pelas bordas reais do recorte (cache por tamanho)
+    const key = w + "x" + h; sp.__nxRimMap = sp.__nxRimMap || {};
+    if (sp.__nxRimMap[key] === undefined) { try { const r = nxMkCanvas(w, h), rg = r.getContext("2d"), off = Math.max(3, Math.round(w * 0.012)); rg.drawImage(sp, 0, 0, w, h); rg.globalCompositeOperation = "source-in"; rg.fillStyle = "rgb(225,232,255)"; rg.fillRect(0, 0, w, h); rg.globalCompositeOperation = "destination-out"; rg.drawImage(sp, off, off, w, h); sp.__nxRimMap[key] = r; } catch (e) { sp.__nxRimMap[key] = null; } }
+    const rm = sp.__nxRimMap[key]; if (rm) { c2d.save(); c2d.globalCompositeOperation = "lighter"; c2d.globalAlpha = Math.min(1, rimStr); c2d.drawImage(rm, dx, dy, w, h); c2d.restore(); }
+  }
+}
+// v186 Cena 1 (0–1,2s): macro frontal de no máx. 1,65x SÓ nos primeiros 0,30s (25% da cena) e dolly-out suave até mostrar o produto frontal inteiro (nome sem corte) aos 1,2s
 function nxDrawSportMacro(c2d, img, cEl, dur) {
-  const W = canvas.width, H = canvas.height, p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur))), ease = 1 - Math.pow(1 - p, 3);
+  const W = canvas.width, H = canvas.height, p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur)));
   c2d.save(); c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1; c2d.filter = "none";
-  c2d.fillStyle = "#080808"; c2d.fillRect(0, 0, W, H);
-  const b = nxHeroBox(img), cw0 = b.w * (0.42 - 0.10 * ease), ch0 = cw0 * H / W; // janela 9:16 que nunca desce além de ~72% da altura do produto
-  const cyN = 0.36 - 0.03 * ease; // 33–36% do topo = marca/logotipo/nome e tampa
-  const sx = b.x + b.w * 0.5 - cw0 / 2, sy = Math.max(b.y, Math.min(b.y + b.h - ch0, b.y + b.h * cyN - ch0 / 2));
-  c2d.drawImage(img, sx, sy, cw0, ch0, 0, 0, W, H);
+  nxSportBg(c2d, W, H, 0.55);
+  const sp = nxProductSprite(img);
+  if (sp) {
+    const q = p < 0.25 ? 0 : (p - 0.25) / 0.75, e = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2, z = 1.65 - 0.65 * e, zn = (z - 1) / 0.65;
+    const k = nxSportFit(sp, W, H) * z, tw = sp.width * k, th = sp.height * k, f = 0.5 - 0.12 * zn; // zoom ancorado na região frontal superior (nome/tampa)
+    const dy = H * 0.46 - f * th, dx = W / 2 - tw / 2;
+    nxDrawLitSprite(c2d, sp, dx, dy, tw, th, 1, dy + th, 0.45);
+  }
   c2d.globalCompositeOperation = "lighter";
-  const gx = -W * 0.35 + p * W * 1.7, gg = c2d.createLinearGradient(gx - W * 0.2, H * 0.22, gx + W * 0.2, H * 0.5); gg.addColorStop(0, "rgba(255,255,255,0)"); gg.addColorStop(0.5, "rgba(255,255,255,0.34)"); gg.addColorStop(1, "rgba(255,255,255,0)"); c2d.fillStyle = gg; c2d.fillRect(0, H * 0.16, W, H * 0.42);
-  const sg = c2d.createRadialGradient(W / 2, H * 0.36, 10, W / 2, H * 0.36, W * 0.62); sg.addColorStop(0, "rgba(191,197,204," + (0.10 + 0.10 * Math.sin(p * Math.PI)).toFixed(3) + ")"); sg.addColorStop(1, "rgba(191,197,204,0)"); c2d.fillStyle = sg; c2d.fillRect(0, 0, W, H);
+  const gx = -W * 0.35 + p * W * 1.7, gg = c2d.createLinearGradient(gx - W * 0.2, H * 0.22, gx + W * 0.2, H * 0.5); gg.addColorStop(0, "rgba(255,255,255,0)"); gg.addColorStop(0.5, "rgba(255,255,255,0.22)"); gg.addColorStop(1, "rgba(255,255,255,0)"); c2d.fillStyle = gg; c2d.fillRect(0, H * 0.16, W, H * 0.42);
   for (let i = 0; i < 22; i++) { const px = ((Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1) * W + cEl * (14 + (i % 5) * 6)) % W, py = H - ((Math.abs(Math.sin(i * 78.233) * 43758.5453) % 1) * H + cEl * (40 + (i % 6) * 14)) % H; c2d.globalAlpha = 0.25 + 0.3 * ((i * 5) % 4) / 4; c2d.fillStyle = "#F5F5F5"; c2d.beginPath(); c2d.arc(px, py, 1 + (i % 3) * 0.8, 0, Math.PI * 2); c2d.fill(); }
   c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1;
   const vg = c2d.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.55)"); c2d.fillStyle = vg; c2d.fillRect(0, 0, W, H);
   c2d.restore();
 }
-// v185 Cena 2 (1,2–2,6s): plataforma com holofotes e a embalagem em SILHUETA REAL pelo canal alfa (source-in escuro + rim light nas bordas reais). Sem recorte confiável => nenhum retângulo é desenhado
+// v186 Cena 2 (1,2–2,6s): revelação progressiva ILUMINADA (exposição de 18% a 100%) com rim light e sombra de contato sobre pódio realista — nunca silhueta toda preta
 function nxDrawSportSilhouette(c2d, img, cEl, dur, cv) {
-  const cvs = cv || canvas, W = cvs.width, H = cvs.height, p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur))), lit = Math.min(1, p * 1.6);
+  const cvs = cv || canvas, W = cvs.width, H = cvs.height, p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur))), lit = 0.18 + 0.82 * (1 - Math.pow(1 - p, 2));
   c2d.save(); c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1; c2d.filter = "none";
   nxSportBg(c2d, W, H, 0.35 + 0.65 * lit);
   const py = H * 0.70;
   c2d.save(); c2d.globalCompositeOperation = "lighter";
-  [[0.12, 0], [0.88, 0]].forEach(([sx0]) => { const x0 = W * sx0, g = c2d.createLinearGradient(x0, 0, W / 2, py); g.addColorStop(0, "rgba(245,245,245," + (0.34 * lit).toFixed(3) + ")"); g.addColorStop(1, "rgba(213,9,36," + (0.10 * lit).toFixed(3) + ")"); c2d.fillStyle = g; c2d.beginPath(); c2d.moveTo(x0 - W * 0.04, 0); c2d.lineTo(x0 + W * 0.04, 0); c2d.lineTo(W / 2 + W * 0.22, py); c2d.lineTo(W / 2 - W * 0.22, py); c2d.closePath(); c2d.fill(); });
+  [[0.12], [0.88]].forEach(([sx0]) => { const x0 = W * sx0, g = c2d.createLinearGradient(x0, 0, W / 2, py); g.addColorStop(0, "rgba(245,245,245," + (0.34 * lit).toFixed(3) + ")"); g.addColorStop(1, "rgba(213,9,36," + (0.10 * lit).toFixed(3) + ")"); c2d.fillStyle = g; c2d.beginPath(); c2d.moveTo(x0 - W * 0.04, 0); c2d.lineTo(x0 + W * 0.04, 0); c2d.lineTo(W / 2 + W * 0.22, py); c2d.lineTo(W / 2 - W * 0.22, py); c2d.closePath(); c2d.fill(); });
   c2d.restore();
   c2d.save(); c2d.translate(W / 2, py + H * 0.012); c2d.scale(1, 0.2);
   const pg = c2d.createRadialGradient(0, 0, 10, 0, 0, W * 0.5); pg.addColorStop(0, "#25282D"); pg.addColorStop(0.7, "#7b8189"); pg.addColorStop(0.92, "#BFC5CC"); pg.addColorStop(1, "#25282D"); c2d.fillStyle = pg; c2d.beginPath(); c2d.arc(0, 0, W * 0.5, 0, Math.PI * 2); c2d.fill();
   c2d.strokeStyle = "rgba(213,9,36," + (0.7 * lit).toFixed(2) + ")"; c2d.lineWidth = 6; c2d.beginPath(); c2d.arc(0, 0, W * 0.44, 0, Math.PI * 2); c2d.stroke(); c2d.restore();
-  const sil = window.__nxSilhouetteBlocked ? null : nxBuildAlphaSilhouetteCanvas(img, W * 0.78, H * 0.50);
-  if (sil) {
-    const dx = W / 2 - sil.width / 2, dy = py - sil.height;
-    c2d.save(); c2d.translate(W / 2, py + H * 0.006); c2d.scale(1, 0.12); const cs = c2d.createRadialGradient(0, 0, 2, 0, 0, sil.width * 0.6); cs.addColorStop(0, "rgba(0,0,0,0.7)"); cs.addColorStop(1, "rgba(0,0,0,0)"); c2d.fillStyle = cs; c2d.beginPath(); c2d.arc(0, 0, sil.width * 0.6, 0, Math.PI * 2); c2d.fill(); c2d.restore(); // sombra de contato elíptica
-    c2d.save(); c2d.shadowColor = "rgba(213,9,36," + (0.85 * lit).toFixed(2) + ")"; c2d.shadowBlur = 46; c2d.drawImage(sil, dx, dy); c2d.restore(); // o brilho acompanha 100% o contorno real
-  }
+  const sp = nxProductSprite(img);
+  if (sp) { const k = nxSportFit(sp, W, H) * 1.04, tw = sp.width * k, th = sp.height * k; nxDrawLitSprite(c2d, sp, W / 2 - tw / 2, py - th, tw, th, lit, py, 0.35 + 0.65 * lit); }
   c2d.save(); c2d.globalCompositeOperation = "lighter";
   for (let i = 0; i < 5; i++) { const x = ((i * 0.27 + cEl * 0.03 * (i % 2 ? 1 : -1)) % 1.3 + 1.3) % 1.3 * W - W * 0.15, sg = c2d.createRadialGradient(x, py, 4, x, py, W * 0.34); sg.addColorStop(0, "rgba(191,197,204,0.08)"); sg.addColorStop(1, "rgba(191,197,204,0)"); c2d.fillStyle = sg; c2d.fillRect(0, py - H * 0.08, W, H * 0.16); }
   c2d.restore(); c2d.restore();
+}
+// v186 Cena 7 (8,1–9,6s): Hero PNG recortado limpo AO LADO do shaker (lado direito, base dentro da zona segura), entrando por corte seco no último ~70% da cena (~1s de produto visível)
+function nxDrawSportHeroBeside(c2d, img, cEl, dur) {
+  if (!img) return;
+  const p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur))); if (p < 0.3) return;
+  const W = canvas.width, H = canvas.height, sp = nxProductSprite(img); if (!sp) return;
+  const k = Math.min((H * 0.30) / sp.height, (W * 0.26) / sp.width), tw = sp.width * k, h2 = sp.height * k, cx = W * 0.77, base = H * 0.70;
+  c2d.save(); c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1; c2d.filter = "none";
+  c2d.save(); c2d.translate(cx, base + 3); c2d.scale(1, 0.14); const pg = c2d.createRadialGradient(0, 0, 4, 0, 0, tw * 0.75); pg.addColorStop(0, "rgba(191,197,204,0.55)"); pg.addColorStop(1, "rgba(37,40,45,0)"); c2d.fillStyle = pg; c2d.beginPath(); c2d.arc(0, 0, tw * 0.75, 0, Math.PI * 2); c2d.fill(); c2d.restore();
+  nxDrawLitSprite(c2d, sp, cx - tw / 2, base - h2, tw, h2, 1, base, 0.5);
+  c2d.restore();
 }
 // v185: tipografia nítida na zona segura (topo) com AUTO-FIT. Cenas 3–8 = headline curta por bloco; cena 9 (Hero final, estável, sem animação) = CTA em 2 linhas acima do produto, fora da UI lateral/inferior do TikTok
 function nxDrawSportType(c2d, seg, cEl, clockSec, totalSec) {
@@ -5185,7 +5213,7 @@ function nxDrawSportReveal(c2d, img, cEl, dur, cv) {
   let g = c2d.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#080808"); g.addColorStop(0.6, "#25282D"); g.addColorStop(1, "#080808"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, H);
   g = c2d.createRadialGradient(W / 2, H * 0.4, 10, W / 2, H * 0.4, H * 0.5); g.addColorStop(0, "rgba(213,9,36,0.36)"); g.addColorStop(0.5, "rgba(213,9,36,0.12)"); g.addColorStop(1, "rgba(213,9,36,0)"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, H);
   g = c2d.createRadialGradient(W / 2, 0, 5, W / 2, 0, H * 0.5); g.addColorStop(0, "rgba(245,245,245,0.2)"); g.addColorStop(1, "rgba(245,245,245,0)"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, H);
-  const py = H * 0.68; // base do produto; topo ~22% (CTA fica acima) e acima da zona da legenda/UI do TikTok
+  const py = H * 0.745; // base do produto (topo >= ~24%, abaixo do CTA) e acima da zona da legenda/UI do TikTok
   c2d.save(); c2d.translate(W / 2, py + H * 0.012); c2d.scale(1, 0.2);
   g = c2d.createRadialGradient(0, 0, 10, 0, 0, W * 0.5); g.addColorStop(0, "#25282D"); g.addColorStop(0.7, "#7b8189"); g.addColorStop(0.92, "#BFC5CC"); g.addColorStop(1, "#25282D");
   c2d.fillStyle = g; c2d.beginPath(); c2d.arc(0, 0, W * 0.5, 0, Math.PI * 2); c2d.fill();
@@ -5193,8 +5221,10 @@ function nxDrawSportReveal(c2d, img, cEl, dur, cv) {
   c2d.restore();
   const sp = nxProductSprite(img);
   if (sp) {
-    let th = H * 0.46 * (1 + 0.035 * p), k = th / sp.height, tw = sp.width * k; if (tw > W * 0.7) { k = (W * 0.7) / sp.width; tw = sp.width * k; th = sp.height * k; }
-    const dx = W / 2 - tw / 2, dy = py - th;
+    // v186: produto = 52–62% da altura útil (85% do quadro); movimento curto SÓ nos 1,2s iniciais (52%→59%), estabilização nítida e imóvel nos ~2,0s finais
+    const u = Math.min(1.2, (cEl / Math.max(0.2, dur)) * 3.2), eu = 1 - Math.pow(1 - u / 1.2, 3), fracH = 0.52 + 0.07 * eu;
+    let th = H * 0.85 * fracH, k = th / sp.height, tw = sp.width * k; if (tw > W * 0.7) { k = (W * 0.7) / sp.width; tw = sp.width * k; th = sp.height * k; }
+    const dx = W / 2 - tw / 2 + (1 - eu) * W * 0.015, dy = py - th;
     c2d.save(); c2d.translate(W / 2, py + H * 0.004); c2d.scale(1, 0.13); const cs = c2d.createRadialGradient(0, 0, 2, 0, 0, tw * 0.62); cs.addColorStop(0, "rgba(0,0,0,0.78)"); cs.addColorStop(0.6, "rgba(0,0,0,0.35)"); cs.addColorStop(1, "rgba(0,0,0,0)"); c2d.fillStyle = cs; c2d.beginPath(); c2d.arc(0, 0, tw * 0.62, 0, Math.PI * 2); c2d.fill(); c2d.restore(); // sombra de contato elíptica
     if (sp.__nxRefl) c2d.drawImage(sp.__nxRefl, dx, py, tw, th * 0.4); // reflexo especular discreto no piso
     c2d.save(); c2d.shadowColor = "rgba(191,197,204,0.28)"; c2d.shadowBlur = 30; c2d.drawImage(sp, dx, dy, tw, th); c2d.restore();
@@ -6323,7 +6353,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (voiceDecodedForSubs) {
         const vSrc = offCtx.createBufferSource();
         vSrc.buffer = voiceDecodedForSubs;
-        vSrc.playbackRate.value = 1.0;
+        vSrc.playbackRate.value = window.__nxVoiceRate || 1.0; // v186: fala antecipada em 0,25s
         const vg = offCtx.createGain();
         vg.gain.setValueAtTime(1.22, startAt);
         // v146: voz normalizada ao seu alvo de RMS ANTES da soma (a normalização global final só mantém o equilíbrio voz × trilha)
@@ -6572,6 +6602,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
       { // v185: auditoria automática pré-render (alfa do Hero, silhueta sem retângulo preto, headlines sem corte) com fallback seguro e sem cobrar créditos
         const heroIt = mediaItems.find((it) => it && it.sportReveal && it.__preloaded && it.__preloaded.el);
+        window.__nxSportHeroEl = heroIt ? heroIt.__preloaded.el : null; // v186: Hero PNG recortado também na Cena 07 (ao lado do shaker)
         if (heroIt) { try { nxAuditSportKeyframes(heroIt.__preloaded.el); } catch (e) { console.warn("[v185] auditoria pré-render falhou:", e && e.message || e); } }
       }
       const loaded = [];
@@ -6740,6 +6771,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // voz processada (broadcast) já vem aparada: vale a duração do buffer mixado; sem processamento vale audio.duration - trim inicial
         const rawSec = (elDur > 0.3 ? elDur : bufDur) - voiceTrimForSubs;
         nxVoiceRealSec = Number(Math.max(0.5, (voiceTrimForSubs === 0 && Math.abs(bufDur - elDur) > 0.05) ? bufDur : rawSec).toFixed(3));
+        // v186: antecipa a fala em 0,25s (leve aceleração, sem cortar palavras) quando ela terminaria nos últimos 0,4s do vídeo — fecha antes do fim
+        window.__nxVoiceRate = 1;
+        if (nxVoiceRealSec >= 3 && nxVoiceRealSec > totalSec - 0.4) {
+          const rate = Math.min(1.05, nxVoiceRealSec / (nxVoiceRealSec - 0.25));
+          window.__nxVoiceRate = rate; nxVoiceRealSec = Number((nxVoiceRealSec / rate).toFixed(3));
+        }
         window.__nxVoiceRealSec = nxVoiceRealSec;
         console.info("[v185] duração real da narração:", { audioDuration: elDur, buffer: bufDur, trim: voiceTrimForSubs, travada: nxVoiceRealSec, totalSec });
         if (nxVoiceRealSec + 0.2 > totalSec) totalSec = Number((nxVoiceRealSec + 0.35).toFixed(2)); // nunca cortar a fala no meio
@@ -6788,7 +6825,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (typeof window.NX_SHIELD_TIKTOK_COPY === "function") {
           cleanCaptionText = window.NX_SHIELD_TIKTOK_COPY(cleanCaptionText) || cleanCaptionText;
         }
-        captionBlocks = buildWordTimingsFromWhisperOrEstimate(cleanCaptionText, alignedWhisperChunks, voiceDecodedForSubs, 1.0, 0.0, voiceTrimForSubs);
+        captionBlocks = buildWordTimingsFromWhisperOrEstimate(cleanCaptionText, alignedWhisperChunks, voiceDecodedForSubs, window.__nxVoiceRate || 1.0, 0.0, voiceTrimForSubs);
         if (nxVoiceRealSec > 0) { // v185: janela das legendas travada em [0, duração real do MP3]
           captionBlocks = captionBlocks.filter((b) => b && b.start < nxVoiceRealSec).map((b) => (b.end > nxVoiceRealSec ? { ...b, end: Math.max(b.start + 0.06, nxVoiceRealSec) } : b));
         }
@@ -7147,17 +7184,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // CTA Animado / Placa Final Limpa (bloqueado 100% no Modo Limpo)
         const ctaWindow = ctaMode === "endcard" ? 1.85 : 2.15;
+        if (seg.sportScene === 6 && window.__nxSportHeroEl) nxDrawSportHeroBeside(ctx, window.__nxSportHeroEl, cEl, seg.dur); // v186: Cena 07 — Hero PNG limpo ao lado do shaker/dosador
         if (seg.sportScene >= 0) nxDrawSportType(ctx, seg, cEl, clockSec, totalSec); // v178: tipografia de pós-produção (corte seco, sem alpha)
+        const sportCtaOwn = seg.sportScene === 8; // v186: a cena final já traz o CTA estável na zona segura — sem 2º CTA/legenda inferior duplicando a mesma frase
         // v185: cena final/CTA trava na duração real da narração (CTA falada = últimos ~2s do MP3)
         const ctaStartLock = Math.max(0.5, Math.min(totalSec - ctaWindow, nxVoiceRealSec > 0 ? nxVoiceRealSec - ctaWindow : Infinity));
-        const ctaActiveNow = !cleanVideoMode && ctaMode !== "none" && clockSec >= ctaStartLock;
+        const ctaActiveNow = !cleanVideoMode && ctaMode !== "none" && clockSec >= ctaStartLock && !sportCtaOwn;
         if (ctaActiveNow && window.NEXORA_UI_OVERLAY && typeof window.NEXORA_UI_OVERLAY.drawCtaOrEndCard === "function") {
           window.NEXORA_UI_OVERLAY.drawCtaOrEndCard(ctx, canvas.width, canvas.height, clockSec, totalSec, ctaMode, endCardContact);
         }
 
         // Legendas cravadas no tempo matemático exato do quadro (0,000s de drift • ZERO sobreposição • 100% omitidas no Modo Limpo!)
         const hideCapForEndCard = ctaMode === "endcard" && ctaActiveNow;
-        if (!cleanVideoMode && !hideCapForEndCard && captionBlocks.length > 0 && captionCfg) {
+        if (!cleanVideoMode && !hideCapForEndCard && !sportCtaOwn && captionBlocks.length > 0 && captionCfg) {
           drawTikTokCaption(ctx, canvas.width, canvas.height, captionBlocks, clockSec, captionCfg.style, captionCfg.pos || "safe_tiktok", captionCfg.size || "normal", ctaActiveNow);
         }
       };
@@ -7526,6 +7565,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           vSrc.buffer = voiceDecodedForSubs;
           const vg = audioCtx.createGain();
           vg.gain.setValueAtTime(1.12, startAt);
+          vSrc.playbackRate.value = window.__nxVoiceRate || 1.0;
           vSrc.connect(vg); vg.connect(comp);
           vSrc.start(startAt, voiceTrimForSubs);
           vSrc.stop(startAt + totalSec + 0.20);
@@ -9313,6 +9353,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     veoFixPillars: isVeo && veoFix.length ? veoFix : undefined,
                     correctivePrompt: isVeo && veoCorrective ? veoCorrective : undefined,
                     ...(isVeo && veoRegen > 0 ? { auditRetry: true, auditAttempt: veoRegen, seed: Math.floor(Math.random() * 2147483000) } : {}),
+                    ...(function () { const rk = (window.nxGenerationRunId || "run") + ":" + (Number.isFinite(Number(act.sceneIndex)) ? Number(act.sceneIndex) : 0), tk = (window.__nxRegenTokens || {})[rk]; return tk ? { regenKey: rk, regenToken: tk } : { regenKey: rk }; })(), // v186: regeração seletiva sem cobrança duplicada
                     imageUrl: kfSend,
                     sceneIndex: act.sceneIndex,
                     sceneIndices: act.sceneIndices,
@@ -9331,6 +9372,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     negativePrompt: buildNegative(act.isHuman, isBox, isBrightOrDaytimeModel(selectedVidModel), NEON_CYAN_MODEL_IDS.has(selectedVidModel.id), hasModelSmoke(selectedVidModel))
                   }, 32000, attemptCtrl.signal);
                   if (qVid.engine) engineUsed = qVid.engine;
+                  if (qVid.regenToken && qVid.regenKey) { window.__nxRegenTokens = window.__nxRegenTokens || {}; window.__nxRegenTokens[qVid.regenKey] = qVid.regenToken; } // v186
                   if (qVid.clipMeta && qVid.clipMeta.veoMatrixSignature) {
                     window.__nxUsedVeoSignatures = Array.isArray(window.__nxUsedVeoSignatures) ? window.__nxUsedVeoSignatures : [];
                     if (!window.__nxUsedVeoSignatures.includes(qVid.clipMeta.veoMatrixSignature)) {
@@ -9368,6 +9410,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                     readyClipUrls[i] = rVid.videoUrl;
                     cutErrors[i] = "";
                     pipeStates[i].done = true;
+                    { window.__nxApprovedClips = window.__nxApprovedClips || {}; window.__nxApprovedClips[(window.nxGenerationRunId || "run") + ":" + (Number.isFinite(Number(act.sceneIndex)) ? Number(act.sceneIndex) : i)] = { url: rVid.videoUrl, score: (veoBest && veoBest.score) || null, ts: Date.now() }; } // v186: clipe aprovado guardado na sessão — regerar só o corte reprovado, reaproveitando os demais sem nova cobrança
                     fetchMediaBlob(rVid.videoUrl).then((b) => { preloadedMediaBlobs[i] = b; }).catch(() => {});
                     renderPipelineUI();
                     return;

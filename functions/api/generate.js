@@ -685,6 +685,23 @@ async function signFallbackPlan(env, plan) {
   return `${body}.${await hmacHex(secret, body)}`;
 }
 
+// v186: regeração seletiva SEM cobrança duplicada — token assinado emitido no 1º submit_clip pago de cada corte (uid + run + corte); a regeração auditada (máx. 2x) só sai a custo 0 com token válido
+async function signRegenToken(env, uid, key) {
+  const secret = fallbackSecret(env);
+  if (!secret) return "";
+  const body = b64urlEncode(JSON.stringify({ uid, k: "regen", key, exp: Math.floor(Date.now() / 1000) + 3600 }));
+  return `${body}.${await hmacHex(secret, body)}`;
+}
+async function verifyRegenToken(env, token, uid, key) {
+  try {
+    const [body, sig] = String(token || "").split(".");
+    const secret = fallbackSecret(env);
+    if (!body || !sig || !secret || (await hmacHex(secret, body)) !== sig) return false;
+    const p = JSON.parse(b64urlDecode(body));
+    return Boolean(p && p.k === "regen" && p.uid === uid && p.key === key && Number(p.exp) >= Date.now() / 1000);
+  } catch (_) { return false; }
+}
+
 async function verifyFallbackPlan(env, token, userId) {
   try {
     const [body, sig] = String(token || "").split(".");
@@ -2090,11 +2107,12 @@ const LABEL_NEG = ", back of the product, blank back side, nutrition facts table
 function isSportSuppText(t) { const bp = conversionBlueprintFor(String(t || "")); return Boolean(bp && bp.key === "suplemento"); }
 const SPORT_LOOK_TXT = "photorealistic big-budget sports commercial look, deep black #080808, industrial graphite #25282D, intense red #D50924 backlight, metallic silver #BFC5CC reflections and luminous white #F5F5F5 highlights, volumetric lighting, discreet low ground smoke, never cartoon, never video-game, never plastic 3D";
 const SPORT_NOPROD = "ABSOLUTELY NO product, supplement tub, jar, packaging, label or container of the product anywhere in the frame, the floor and surroundings completely free of loose objects (nothing fallen, nothing rolling), ignore the reference product completely, no text, no logos, no watermarks. ";
-const SPORT_NEG = ", supplement tub, product jar, product packaging, product label, letters, text, logo, container on the floor, fallen container, rolling container, objects on the floor";
-// v185: SEMPRE 2 clipes fal.ai (teto absoluto). Cada clipe entrega 3 planos distintos (6 cenas de ação + 3 cenas Hero PNG no Canvas = 9 cenas únicas), com luz/enquadramento/câmera variados (sem vermelho uniforme)
-const SPORT_LOOK_VARIED = "photorealistic big-budget sports commercial look, rich contrast, varied per-shot lighting (cool white, warm amber, teal and silver) with only occasional red accents, volumetric light, never cartoon, never video-game, never plastic 3D";
-const SPORT_CLIP1 = "Clip A — three hard-cut shots in different gyms and lighting, adult female athlete, correct technique and perfect anatomy. SHOT 1: running on a treadmill in a modern bright gym, cool blue-white fluorescent key light against warm amber window backlight, low tracking camera from the shoes rising to her focused face. SHOT 2: low-angle floor-level close-up of a technical barbell deadlift with metallic plates, magnesium chalk dust floating in a hard side light beam, warm tungsten amber rim light, nothing else on the floor. SHOT 3: lateral dynamic side view of naval battle ropes whipping powerful waves, moving tracking camera gliding along the ropes, cool teal fill against a soft sunset-orange backlight, natural sweat; no uniform red lighting; " + SPORT_LOOK_VARIED + "; " + SPORT_NOPROD;
-const SPORT_CLIP2 = "Clip B — three hard-cut shots, correct technique and perfect anatomy. SHOT 4: dedicated clean extreme macro photography (no athlete in frame) of a plain measuring scoop pouring fine white powder into crystal-clear water inside an empty transparent shaker bottle with no label and no text, bright neutral white studio softbox light with a subtle cool rim light, slow motion, shallow depth of field. SHOT 5: adult female athlete boxing on a heavy punching bag, dynamic handheld-stabilized camera with a speed-ramp from slow motion to fast, warm golden overhead light with cool blue shadows, natural sweat. SHOT 6: fast multi-angle climax of quick cuts of explosive effort in the gym ending on a hard cut, high-contrast white-silver key light with an amber accent, no uniform red wash; " + SPORT_LOOK_VARIED + "; " + SPORT_NOPROD;
+const SPORT_NEG = ", double exposure, ghosting, cross-dissolve, translucent overlay, semi-transparent label, invented words, hardcore text, supplement tub, product jar, product packaging, product label, letters, text, logo, container on the floor, fallen container, rolling container, objects on the floor";
+// v186: SEMPRE 2 clipes fal.ai (teto absoluto). Cada clipe = 3 sub-planos distintos (6 cenas de ação) + 3 cenas de produto (Hero PNG no Canvas) = 9 funções narrativas. Cortes SEMPRE opacos (corte seco / whip-pan com flash de luz), nunca dissolve/alpha residual
+const SPORT_LOOK_UNIFIED = "photorealistic big-budget sports commercial with ONE unified cinematic grade across every shot: graphite #25282D shadows, controlled red #D50924 accents and metallic silver #BFC5CC highlights, coherent high contrast, volumetric light, never cartoon, never video-game, never plastic 3D";
+const SPORT_CUTS = "Shots are joined ONLY by opaque hard cuts or an opaque whip-pan with a flash of light, never a dissolve, never a cross-fade, never a double exposure, never a translucent overlay of one shot over the next; each shot enters and leaves with a subtle speed-ramp. ";
+const SPORT_CLIP1 = "Clip A — three shots, adult female athlete, correct technique and perfect anatomy. " + SPORT_CUTS + "SHOT 1: running on a treadmill in a modern gym, low tracking camera on the running shoes that rises smoothly up the body to her focused face. SHOT 2: floor-level low-angle close-up of a technical barbell deadlift with metallic plates, magnesium chalk dust floating in a hard side light beam, cut on the movement of the bar leaving the floor, nothing else on the floor. SHOT 3: lateral low-angle side view of naval battle ropes whipping powerful waves, camera gliding along the rope wave, natural sweat; " + SPORT_LOOK_UNIFIED + "; " + SPORT_NOPROD;
+const SPORT_CLIP2 = "Clip B — three shots, correct technique and perfect anatomy. " + SPORT_CUTS + "SHOT 4: quick close-up of preparation and concentration, the adult female athlete adjusts her wrist wraps and locks her focused gaze before the dose, nothing in her hands. SHOT 5: dedicated clean extreme macro (no athlete in frame) of a plain measuring scoop tilted pouring fine white powder into crystal-clear moving water inside an empty transparent shaker bottle with no label and no text, slow motion, shallow depth of field, bright neutral softbox with a silver rim light. SHOT 6: accelerated climax of exactly three dynamic micro-cuts of boxing on a heavy punching bag (jab, cross, final impact with sweat spray) ending on a hard cut; " + SPORT_LOOK_UNIFIED + "; " + SPORT_NOPROD;
 // v179: manifesto esportivo intenso (rotina, disciplina, constância, pureza da fórmula) — zero alegação médica/terapêutica; comprimento ajustado ao alvo de caracteres de cada duração
 function sportSupplementScript(nome, sec) {
   const n = String(nome || "").trim() || "Creatina";
@@ -2105,7 +2123,6 @@ function sportSupplementScript(nome, sec) {
   const pool = [
     "Cada dia é uma escolha, e quem escolhe constância constrói a própria rotina.",
     "Foco no processo, um treino de cada vez, sem desculpas.",
-    "Pureza na fórmula, dose prática e compromisso com a rotina.",
     "Quem aparece todos os dias vai mais longe.",
     "Mentalidade de campeão se treina na repetição.",
     "Quando o treino pesa, a disciplina carrega.",
@@ -5447,6 +5464,9 @@ export async function onRequestPost(context) {
     if ((action === "generate_angle" || action === "remove_bg") && body.kitRetry === true) creditCost = 0;
     if (isSceneKeyframe) creditCost = 0; // keyframes fazem parte do custo do clipe
     if (action === "submit_clip" && body.auditRetry === true && Number(body.auditAttempt) <= 2) creditCost = 0; // V104: regeração automática da auditoria (máx. 2x) já está no preço do clipe
+    // v186: regeração seletiva de um corte já pago na sessão (token assinado uid+corte, validade 1h) não cobra duas vezes
+    const regenKey = action === "submit_clip" ? String(body.regenKey || `${body.generationRunId || "run"}:${Number.isFinite(Number(body.sceneIndex)) ? Number(body.sceneIndex) : 0}`).slice(0, 80) : "";
+    if (action === "submit_clip" && body.regenToken && await verifyRegenToken(env, body.regenToken, user.id, regenKey)) creditCost = 0;
 
     if (action === "submit_clip" && clipPlan) {
       const baseTier = CLIP_MODEL_TIERS[clipPlan.model] || 3;
@@ -6214,8 +6234,10 @@ export async function onRequestPost(context) {
     // v49: token do plano seguro viaja no statusUrl (o frontend o devolve em cada poll)
     const statusUrlOut = fallbackToken ? attachFallbackToken(statusUrl, fallbackToken) : statusUrl;
 
+    const regenTokenOut = action === "submit_clip" ? await signRegenToken(env, user.id, regenKey) : "";
     return jsonResponse({
       ...upData,
+      ...(regenTokenOut ? { regenToken: regenTokenOut, regenKey } : {}),
       engine: usedEndpoint,
       statusUrl: statusUrlOut,
       ...(fallbackToken ? { status_url: statusUrlOut, safeFallbackArmed: true } : {}),
