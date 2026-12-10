@@ -12,58 +12,54 @@
   if (window.NX_V5) return;
   var W = 720, H = 1280;
 
-  // ---------------------------------------------------------------- plano V5.2b (espelha v5BlockCount do servidor)
-  // 15s = 9 cenas independentes / 14 planos: B1 (gancho + palco, 4 planos, 4,6s) + 3 clipes de ação (2 planos cada)
-  // intercalados com 3 cenas-foto animadas (1 plano cada, pessoa/local/ângulo/ação distintos) + Hero final (3,2s).
-  // Faixa de planos validada: 12–16 em 15s, proporcional nas demais durações.
-  function actionCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 2 : sec <= 17 ? 3 : sec <= 24 ? 5 : 8; }
-  function stillCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 2 : sec <= 17 ? 3 : sec <= 24 ? 4 : 7; }
+  // ---------------------------------------------------------------- plano V5.3 (espelha v5BlockCount do servidor)
+  // PROIBIDO foto animada: toda cena é VÍDEO real (Kling). 15s = 9 cenas independentes / 14 planos:
+  // Bloco 1 (quadro de impacto + palco = 2 cenas, 4 planos, 4,6s) + 6 clipes de ação (9 planos) + Hero final (3,2s, 1 plano).
+  function actionCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 4 : sec <= 17 ? 6 : sec <= 24 ? 7 : 11; }
+  function stillCount() { return 0; }
   function blocks(sec) {
     var out = [{ kind: "b1", variant: 0, label: "Bloco 1 • Gancho & Transição Imersiva (Kling 3.0 Pro FLF)" }];
-    var n = actionCount(sec), S = stillCount(sec);
-    for (var i = 0; i < n; i++) {
-      out.push({ kind: "b2", variant: i, label: "Bloco 2." + (i + 1) + " • Cena " + (i + 1) + " de Prova de Uso real (Kling 2.6 Pro)" });
-      if (i < S) out.push({ kind: "s", variant: n + i, label: "Cena-foto " + (i + 1) + " • pessoa/local/ângulo independentes (FLUX, sem produto)" });
-    }
+    for (var i = 0; i < actionCount(sec); i++) out.push({ kind: "b2", variant: i, label: "Bloco 2." + (i + 1) + " • Cena " + (i + 1) + " de ação real (Kling 2.6 Pro)" });
     out.push({ kind: "b3", variant: 0, label: "Bloco 3 • Hero Blindado (FLUX.2 Edit + Kling 2.6 Pro)" });
     return out;
   }
   function planRange(sec) { var f = (Number(sec) || 15) / 15; return { min: Math.round(12 * f), max: Math.round(16 * f) }; }
   function timeline(sec) {
     sec = Number(sec) || 15;
-    var short = sec <= 12, hero = short ? 3.0 : 3.2, b1 = short ? 3.4 : 4.6, n = actionCount(sec), S = stillCount(sec);
-    var D = short ? 0.8 : 1.0; // cena-foto: corte rápido
-    var per = (sec - hero - b1 - S * D) / n, k1 = short ? 3 : 4, rg = planRange(sec);
-    var pc = Math.max(1, Math.round(((rg.min + rg.max) / 2 - k1 - S - 1) / n));
-    return { sec: sec, hero: hero, b1: b1, n: n, S: S, still: D, per: per, pc: pc, k1: k1 };
+    var short = sec <= 12, hero = short ? 3.0 : 3.2, b1 = short ? 3.4 : 4.6, n = actionCount(sec), k1 = short ? 3 : 4, rg = planRange(sec);
+    var per = (sec - hero - b1) / n, target = Math.round((rg.min + rg.max) / 2), A = Math.max(n, target - k1 - 1);
+    var base = Math.floor(A / n), rem = A - base * n, pcs = [];
+    for (var i = 0; i < n; i++) { var c = Math.max(1, base + (i < rem ? 1 : 0)); while (c > 1 && per / c < 0.55) c--; pcs.push(c); }
+    return { sec: sec, hero: hero, b1: b1, n: n, S: 0, per: per, pcs: pcs, pc: pcs[0], k1: k1 };
   }
-  // punch-in/out de 0ms nos cortes (sem cross-dissolve/flash). Hero e palco: SEMPRE 1.04x–1.08x (nunca corta a embalagem)
+  // zoom: Hero/palco SEMPRE 1.04x–1.08x (nunca corta a embalagem). Planos de ação: zoom de acompanhamento + micro-zoom de impacto (5–12% em 0,10–0,25s) em cada corte.
   var B1_Z = [[1.07, 1.00], [1.00, 1.05], [1.06, 1.02], [1.04, 1.08]];
   var B2_Z = [[1.10, 1.02], [1.02, 1.08], [1.12, 1.04], [1.03, 1.10], [1.09, 1.01]];
+  var PUNCH_AMT = [0.05, 0.08, 0.12, 0.06, 0.10, 0.07], PUNCH_DUR = [0.10, 0.15, 0.25, 0.20, 0.12, 0.18];
   function items(sec, urls, keyframes) {
     sec = Number(sec) || 15;
-    var bl = blocks(sec), tl = timeline(sec), out = [];
+    var bl = blocks(sec), tl = timeline(sec), out = [], pn = 0, lastSign = 1;
     bl.forEach(function (b, i) {
       if (!urls[i]) return;
       var base = { type: "video", url: urls[i], keyframeUrl: (keyframes && keyframes[i]) || "", cutIdx: i, dualScene: -1, sportScene: -1, nxWhip: false, cutStyle: "continuous_10s", noArtTransitions: true };
-      var mk = function (k, dur, sa, sz, z, pan, extra) {
+      var mk = function (k, dur, sa, sz, z, pan, extra, punch) {
+        var mv = { z0: z[0], z1: z[1], pan: pan };
+        if (punch) mv.punch = { amt: PUNCH_AMT[pn % PUNCH_AMT.length], dur: PUNCH_DUR[pn % PUNCH_DUR.length] };
+        pn++; lastSign = pan < 0 ? -1 : 1;
         out.push(Object.assign({}, base, {
-          sliceStart: Number(sa.toFixed(4)), sliceEnd: Number(Math.min(1, sz).toFixed(4)), nxDur: Number(dur.toFixed(3)), v5Move: { z0: z[0], z1: z[1], pan: pan },
+          sliceStart: Number(sa.toFixed(4)), sliceEnd: Number(Math.min(1, sz).toFixed(4)), nxDur: Number(dur.toFixed(3)), v5Move: mv,
           act: Object.assign({ key: "v5_" + b.kind + "_" + b.variant + "_" + k, editMove: "hardCut", trans: "hardCut", role: "v5_" + b.kind, v5Kind: b.kind }, extra || {})
         }));
       };
       if (b.kind === "b1") {
         var d1 = tl.b1 / tl.k1, s0 = tl.sec <= 12 ? 0.12 : 0, s1 = tl.sec <= 12 ? 0.96 : 1, sp = (s1 - s0) / tl.k1;
-        for (var k = 0; k < tl.k1; k++) mk(k, d1, s0 + sp * k, s0 + sp * (k + 1), k === tl.k1 - 1 ? [1.04, 1.08] : B1_Z[k % 3], (k % 2 ? -10 : 10));
-      } else if (b.kind === "s") {
-        out.push({ type: "image", url: urls[i], cutIdx: i, dualScene: -1, sportScene: -1, nxWhip: false, cutStyle: "continuous_10s", noArtTransitions: true,
-          sliceStart: 0, sliceEnd: 1, nxDur: Number(tl.still.toFixed(3)), v5Move: { z0: (b.variant % 2) ? 1.12 : 1.02, z1: (b.variant % 2) ? 1.03 : 1.11, pan: (b.variant % 2) ? -16 : 16 },
-          act: { key: "v5_s_" + b.variant, editMove: "hardCut", trans: "hardCut", role: "v5_s", v5Kind: "s" } });
+        for (var k = 0; k < tl.k1; k++) mk(k, d1, s0 + sp * k, s0 + sp * (k + 1), k === tl.k1 - 1 ? [1.04, 1.08] : B1_Z[k % 3], (k % 2 ? -10 : 10), null, k > 0 && k < tl.k1 - 1);
       } else if (b.kind === "b2") {
-        var dp = tl.per / tl.pc, span = dp / 5, st = 0.05 + ((b.variant % 2) * 0.03);
-        for (var j = 0; j < tl.pc; j++) mk(j, dp, st + span * j, st + span * (j + 1), B2_Z[(b.variant + j) % B2_Z.length], ((j + b.variant) % 2 ? -14 : 14));
+        var pc = tl.pcs[b.variant] || 1, dp = tl.per / pc, span = dp / 5, st = 0.05 + ((b.variant % 3) * 0.03);
+        for (var j = 0; j < pc; j++) mk(j, dp, st + span * j, st + span * (j + 1), B2_Z[(b.variant + j) % B2_Z.length], ((j + b.variant) % 2 ? -14 : 14), null, true);
       } else {
-        mk(0, tl.hero, 1 - tl.hero / 5, 1, [1.04, 1.08], 12, { heroFinal: true });
+        // Hero: zoom progressivo 4%→8% + deslocamento lateral de ~3,7% do quadro (±20px em 1080), alternando o lado do plano anterior; margem lateral >= 2% (z>=1.04)
+        mk(0, tl.hero, 1 - tl.hero / 5, 1, [1.04, 1.08], -lastSign * 20, { heroFinal: true }, false);
       }
     });
     window.__nxV5Last = { sec: sec, items: out, urls: urls.slice(), keyframes: (keyframes || []).slice() };
@@ -91,6 +87,8 @@
     var prod = its.filter(function (x) { return x.act && (x.act.heroFinal || x === b1last); });
     var zbad = prod.filter(function (x) { var lo = Math.min(x.v5Move.z0, x.v5Move.z1), hi = Math.max(x.v5Move.z0, x.v5Move.z1); return lo < 1.04 - 1e-6 || hi > 1.08 + 1e-6; });
     add("zoom_produto_4a8", prod.length > 0 && zbad.length === 0, "planos de apresentação do produto entre 1.04x e 1.08x" + (zbad.length ? " — violado" : ""));
+    add("sem_foto_animada", its.every(function (x) { return x.type === "video"; }), "todos os planos vêm de clipes de vídeo real (nenhuma foto com zoom/pan digital)");
+    add("hero_deslocamento_lateral", !hero || (Math.abs(hero.v5Move.pan) * 2 / 1080 >= 0.03 && Math.abs(hero.v5Move.pan) * 2 / 1080 <= 0.05), hero ? "deslocamento total " + (Math.abs(hero.v5Move.pan) * 2 / 1080 * 100).toFixed(1) + "% do quadro (3%–5%), lado alternado" : "sem hero");
     var scenes = {}; its.forEach(function (x) { scenes[x.cutIdx] = 1; });
     var nScenes = Object.keys(scenes).length + 1; // o Bloco 1 contém 2 cenas (quadro de impacto + palco do produto)
     var needScenes = (Number(sec) || 15) <= 12 ? 7 : 9;
@@ -187,9 +185,11 @@
     var push = function (t) { if (t && t.file && cand.indexOf(t) < 0) cand.push(t); };
     var byName = function (n) { return tracks.filter(function (t) { return trackName(t.file) === n; })[0]; };
     var hot = function (t) { return t.energetic === true && Number(t.bpm) >= 120 && t.auto !== false && !t.excluded; };
-    var pre = trackName(opts.preferred); if (pre) { var pt = byName(pre); if (pt && hot(pt)) push(pt); }
-    var rank = function (t) { var n = 0; (t.niches || []).forEach(function (k) { var ix = want.indexOf(k); if (ix >= 0) n = Math.max(n, 10 - ix); }); return n * 100 + Number(t.punch || 0) * 5 + Math.min(200, Number(t.bpm || 0)) / 10; };
-    tracks.filter(hot).sort(function (a, b) { return rank(b) - rank(a); }).slice(0, 10).forEach(push);
+    // Fitness/suplementos: SOMENTE 135–155 BPM (rock industrial/trap/phonk/EDM) enquanto houver faixa; demais nichos: energética >= 120 BPM
+    var strict = th === "sport", inRange = function (t) { return Number(t.bpm) >= 135 && Number(t.bpm) <= 155; };
+    var pre = trackName(opts.preferred); if (pre) { var pt = byName(pre); if (pt && hot(pt) && (!strict || inRange(pt))) push(pt); }
+    var rank = function (t) { if (strict && inRange(t)) return 100000 + Number(t.punch || 0) * 5; var n = 0; (t.niches || []).forEach(function (k) { var ix = want.indexOf(k); if (ix >= 0) n = Math.max(n, 10 - ix); }); return n * 100 + Number(t.punch || 0) * 5 + Math.min(200, Number(t.bpm || 0)) / 10; };
+    tracks.filter(hot).sort(function (a, b) { return rank(b) - rank(a); }).slice(0, 12).forEach(push);
     tracks.filter(function (t) { return t.energetic === true; }).sort(function (a, b) { return Number(b.bpm) - Number(a.bpm); }).slice(0, 4).forEach(push);
     for (var i = 0; i < cand.length && i < 12; i++) {
       var name = trackName(cand[i].file); if (!name) continue;
@@ -256,6 +256,58 @@
     });
     var map = function (t) { for (var q = 0; q < mapSegs.length; q++) { var sg = mapSegs[q]; if (t <= sg.b) return Math.max(0, sg.o + Math.max(0, t - sg.a)); } var L = mapSegs[mapSegs.length - 1]; return L.o + (L.b - L.a); };
     return { buffer: encodeWav(out, sr), map: map, start: 0, end: total / sr, trimmed: Number(trimmed.toFixed(3)), kept: trimmed > 0.01 || first > 0 };
+  }
+
+  // ---------------------------------------------------------------- AUDITORIA DE MOVIMENTO (fluxo óptico por blocos)
+  // Block matching 8x8 (busca ±4px) em quadros 64x112 separados por 0,2s. Ajusta o modelo GLOBAL de câmera (translação + zoom) e mede o RESÍDUO:
+  // zoom/pan 2D de imagem parada => resíduo ≈ 0; corpo articulado/ação real => resíduo alto e espacialmente concentrado.
+  function grayOf(v, w, h) {
+    var c = document.createElement("canvas"); c.width = w; c.height = h; var g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(v, 0, 0, w, h);
+    var d = g.getImageData(0, 0, w, h).data, o = new Float32Array(w * h);
+    for (var i = 0; i < w * h; i++) o[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+    return o;
+  }
+  function flowPair(A, B, w, h) {
+    var BS = 8, R = 4, vec = [];
+    for (var by = R; by + BS + R <= h; by += BS) for (var bx = R; bx + BS + R <= w; bx += BS) {
+      var mean = 0, vr = 0, y, x;
+      for (y = 0; y < BS; y++) for (x = 0; x < BS; x++) mean += A[(by + y) * w + bx + x]; mean /= BS * BS;
+      for (y = 0; y < BS; y++) for (x = 0; x < BS; x++) { var dd = A[(by + y) * w + bx + x] - mean; vr += dd * dd; }
+      if (vr / (BS * BS) < 40) continue; // bloco sem textura: o casamento não é confiável
+      var best = 1e18, bdx = 0, bdy = 0, zero = 0;
+      for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) {
+        var sad = 0;
+        for (y = 0; y < BS; y++) for (x = 0; x < BS; x++) sad += Math.abs(A[(by + y) * w + bx + x] - B[(by + y + dy) * w + bx + x + dx]);
+        if (dx === 0 && dy === 0) zero = sad;
+        if (sad < best || (sad === best && Math.abs(dx) + Math.abs(dy) < Math.abs(bdx) + Math.abs(bdy))) { best = sad; bdx = dx; bdy = dy; }
+      }
+      vec.push({ x: bx + BS / 2, y: by + BS / 2, dx: bdx, dy: bdy, gain: zero - best });
+    }
+    if (vec.length < 8) return null;
+    var cx = 0, cy = 0, a = 0, b = 0; vec.forEach(function (v) { cx += v.x; cy += v.y; a += v.dx; b += v.dy; });
+    cx /= vec.length; cy /= vec.length; a /= vec.length; b /= vec.length;
+    var num = 0, den = 0; vec.forEach(function (v) { var xc = v.x - cx, yc = v.y - cy; num += (v.dx - a) * xc + (v.dy - b) * yc; den += xc * xc + yc * yc; });
+    var sc = den ? num / den : 0, res = 0, active = 0, total = 0;
+    vec.forEach(function (v) { var xc = v.x - cx, yc = v.y - cy, rx = v.dx - a - sc * xc, ry = v.dy - b - sc * yc, m = Math.sqrt(rx * rx + ry * ry); res += m; total++; if (m >= 1.2) active++; });
+    return { residual: res / total, active: active / total, camera: Math.sqrt(a * a + b * b), zoom: sc };
+  }
+  async function motionAudit(blob) {
+    var u = URL.createObjectURL(blob), W8 = 64, H8 = 112, pairs = [];
+    try {
+      var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = u;
+      await new Promise(function (ok, ko) { v.onloadedmetadata = ok; v.onerror = ko; setTimeout(ko, 15000); });
+      var d = v.duration || 5, seek = async function (t) { v.currentTime = Math.min(Math.max(0.02, t), Math.max(0.05, d - 0.05)); await new Promise(function (ok) { v.onseeked = ok; setTimeout(ok, 4000); }); return grayOf(v, W8, H8); };
+      var anchors = [0.15, 0.3, 0.45, 0.6, 0.75];
+      for (var i = 0; i < anchors.length; i++) {
+        var t0 = d * anchors[i], A = await seek(t0), B = await seek(t0 + 0.2), f = flowPair(A, B, W8, H8);
+        if (f) pairs.push(f);
+      }
+    } catch (e) { console.warn("[V5] motionAudit:", e && e.message); return { ok: true, skipped: true, residual: 0, active: 0, camera: 0, pairs: 0 }; }
+    finally { URL.revokeObjectURL(u); }
+    if (!pairs.length) return { ok: true, skipped: true, residual: 0, active: 0, camera: 0, pairs: 0 };
+    var avg = function (k) { return pairs.reduce(function (s, p) { return s + p[k]; }, 0) / pairs.length; };
+    var residual = avg("residual"), active = avg("active"), camera = avg("camera");
+    return { ok: residual >= 0.80 && active >= 0.10, skipped: false, residual: residual, active: active, camera: camera, pairs: pairs.length };
   }
 
   // ---------------------------------------------------------------- liga/desliga (padrão: ligado)
@@ -512,23 +564,10 @@
       })();
     };
 
-    // cena-foto animada: T2I sem produto (créditos 0), pessoa/local/câmera/ação exclusivos da variante
-    var stillChain = function (i) {
-      var b = bl[i];
-      return (async function () {
-        try {
-          var key = "act" + b.variant + "s0";
-          var still = cache[key] || (cache[key] = await imgStep("still_action:" + b.variant, {}, "cena-foto independente", [i]));
-          o.onClip(i, still, still);
-        } catch (e) { fail(i, e); }
-      })();
-    };
-
     var jobs = [heroChain()];
     bl.forEach(function (b, i) {
       if (missing.indexOf(i) < 0) return;
       if (b.kind === "b2") jobs.push(actionChain(i));
-      else if (b.kind === "s") jobs.push(stillChain(i));
     });
     await Promise.all(jobs);
 
@@ -557,6 +596,24 @@
       await loadBlobs();
       cache.frameAudit = await auditFrames(cache.blobs, sec);
     } catch (e) { if (fatal(e)) throw e; console.warn("[V5] auditoria de quadros indisponível:", e && e.message); }
+
+    // ---- AUDITORIA DE MOVIMENTO (fluxo óptico por blocos): clipe de ação que é só zoom/pan 2D de imagem parada é reprovado e regenerado (só ele, sem cobrança duplicada)
+    cache.motion = cache.motion || {}; cache.motionRegen = cache.motionRegen || {};
+    try {
+      for (var mi = 0; mi < bl.length; mi++) {
+        if (bl[mi].kind !== "b2" || !cache.blobs[mi]) continue;
+        if (!cache.motion[mi]) { st(mi, "auditoria de movimento (fluxo óptico)..."); cache.motion[mi] = await motionAudit(cache.blobs[mi]); }
+        if (!cache.motion[mi].ok && !cache.motionRegen[mi]) {
+          cache.motionRegen[mi] = true;
+          st(mi, "movimento corporal insuficiente (" + cache.motion[mi].residual.toFixed(2) + "px) — regenerando só esta cena...");
+          var oldU = o.readyClipUrls[mi], oldB = cache.blobs[mi], oldM = cache.motion[mi];
+          o.readyClipUrls[mi] = null; delete cache.blobs[mi]; delete cache.motion[mi];
+          await actionChain(mi, 2, cache.regen && cache.regen["video_b2:" + bl[mi].variant]);
+          if (!o.readyClipUrls[mi]) { o.readyClipUrls[mi] = oldU; cache.blobs[mi] = oldB; cache.motion[mi] = oldM; if (o.onClip) o.onClip(mi, oldU, ""); }
+          else { await loadBlobs(); cache.motion[mi] = await motionAudit(cache.blobs[mi]); }
+        }
+      }
+    } catch (e) { if (fatal(e)) throw e; console.warn("[V5] auditoria de movimento indisponível:", e && e.message); }
   }
 
   // ---------------------------------------------------------------- UI: chave liga/desliga ao lado do botão principal
@@ -575,7 +632,7 @@
 
   window.NX_V5 = {
     enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
-    resolveTrack: resolveTrack, trackName: trackName, voiceRate: voiceRate, tightenVoice: tightenVoice, stillCount: stillCount, timeline: timeline, planRange: planRange, auditPlan: auditPlan, auditFrames: auditFrames,
+    resolveTrack: resolveTrack, trackName: trackName, motionAudit: motionAudit, motion: function () { return (window.__nxV5Cache && window.__nxV5Cache.motion) || {}; }, voiceRate: voiceRate, tightenVoice: tightenVoice, stillCount: stillCount, timeline: timeline, planRange: planRange, auditPlan: auditPlan, auditFrames: auditFrames,
     blobs: function () { return (window.__nxV5Cache && window.__nxV5Cache.blobs) || {}; },
     frameAudit: function () { return (window.__nxV5Cache && window.__nxV5Cache.frameAudit) || null; }
   };

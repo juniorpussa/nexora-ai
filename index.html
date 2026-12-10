@@ -5656,21 +5656,30 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     // v171: SFX de comercial de TV (estéreo, sintetizados)
-    function scheduleTvWhoosh(audioCtx, dest, noiseBuf, cutTime, gainScale = 1.0, panDir = 1) {
-      const start = Math.max(0, cutTime - 0.10), dur = 0.20, end = start + dur;
+    // V5.3: 5 timbres de whoosh (0 rápido, 1 grave, 2 metálico, 3 ascendente, 4 reverso) — nunca o mesmo som em todos os cortes
+    const NX_WHOOSH_KINDS = ["rapido", "grave", "metalico", "ascendente", "reverso"];
+    function scheduleTvWhoosh(audioCtx, dest, noiseBuf, cutTime, gainScale = 1.0, panDir = 1, kind = 0) {
+      const K = ((kind % 5) + 5) % 5;
+      const dur = [0.20, 0.34, 0.24, 0.46, 0.34][K];
+      const start = Math.max(0, K === 4 ? cutTime - dur : K === 3 ? cutTime - dur * 0.85 : cutTime - 0.10), end = start + dur;
+      const peakT = K === 4 ? cutTime : K === 3 ? Math.min(end - 0.03, cutTime + dur * 0.15) : Math.max(start + 0.02, Math.min(cutTime, end - 0.02));
       const s = audioCtx.createBufferSource(); s.buffer = noiseBuf;
-      const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.1;
-      bp.frequency.setValueAtTime(150, start);
-      bp.frequency.exponentialRampToValueAtTime(4200, start + dur * 0.5);
-      bp.frequency.exponentialRampToValueAtTime(200, end);
-      const g = audioCtx.createGain(); // -2 dB (0,794) no pico, cravado no corte
+      const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass";
+      const f = [[150, 4200, 200], [60, 900, 80], [2200, 6500, 2800], [300, 7000, 7000], [6000, 1800, 200]][K];
+      bp.Q.value = [1.1, 0.8, 7, 1.4, 1.3][K];
+      bp.frequency.setValueAtTime(f[0], start);
+      bp.frequency.exponentialRampToValueAtTime(f[1], start + dur * 0.5);
+      bp.frequency.exponentialRampToValueAtTime(f[2], end);
+      const g = audioCtx.createGain(); // pico -2 dB (0,794) cravado no corte
+      const peak = 0.794 * gainScale * (K === 1 ? 1.25 : K === 2 ? 0.8 : 1);
       g.gain.setValueAtTime(0.0001, start);
-      g.gain.linearRampToValueAtTime(0.794 * gainScale, Math.max(start + 0.02, Math.min(cutTime, end - 0.02)));
-      g.gain.exponentialRampToValueAtTime(0.0001, end);
+      if (K === 4) { g.gain.exponentialRampToValueAtTime(peak, peakT); g.gain.linearRampToValueAtTime(0.0001, peakT + 0.03); }
+      else { g.gain.linearRampToValueAtTime(peak, peakT); g.gain.exponentialRampToValueAtTime(0.0001, end); }
       let node = g;
-      try { const pn = audioCtx.createStereoPanner(); pn.pan.setValueAtTime(-0.6 * panDir, start); pn.pan.linearRampToValueAtTime(0.6 * panDir, end); g.connect(pn); node = pn; } catch (e) { /* sem panner: mono */ }
+      try { const pn = audioCtx.createStereoPanner(); pn.pan.setValueAtTime(-0.6 * panDir, start); pn.pan.linearRampToValueAtTime(0.6 * panDir, end); g.connect(pn); node = pn; } catch (e) { /* sem panner: segue mono */ }
       s.connect(bp); bp.connect(g); node.connect(dest);
-      s.start(start); s.stop(end + 0.02);
+      s.start(start); s.stop(end + 0.04);
+      window.__nxV5WhooshKinds = window.__nxV5WhooshKinds || {}; window.__nxV5WhooshKinds[NX_WHOOSH_KINDS[K]] = (window.__nxV5WhooshKinds[NX_WHOOSH_KINDS[K]] || 0) + 1;
     }
     function scheduleTvSubDrop(audioCtx, dest, t, gainScale = 1.0) {
       const start = Math.max(0, t), dur = 0.18;
@@ -6649,8 +6658,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const strong = isV5Sfx
               ? (idx === 0 || idx === segments.length - 1 || (segments[idx].act && segments[idx - 1].act && segments[idx].act.v5Kind !== segments[idx - 1].act.v5Kind))
               : (idx === 0 || idx % 8 === 3 || idx === segments.length - 1);
-            if (isV5Sfx) window.__nxV5SfxN = (idx === 0 ? 0 : (window.__nxV5SfxN || 0)) + 1;
-            scheduleTvWhoosh(offCtx, comp, nBuf, cutT, cleanScale, idx % 2 === 0 ? 1 : -1);
+            if (isV5Sfx) { window.__nxV5SfxN = (idx === 0 ? 0 : (window.__nxV5SfxN || 0)) + 1; if (idx === 0) window.__nxV5WhooshKinds = {}; }
+            scheduleTvWhoosh(offCtx, comp, nBuf, cutT, cleanScale, idx % 2 === 0 ? 1 : -1, isV5Sfx ? (idx * 2) % 5 : 0);
             scheduleTvSubDrop(offCtx, comp, cutT, (strong ? 1.15 : 0.80) * cleanScale);
           }
           if (totalSec >= 6) { // riser de tensão nos 1,2s finais, culminando em impacto grave logo antes do fim
@@ -6811,12 +6820,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return out;
     }
     window.NX_V5_VOICE_GAPS = nxVoiceGaps;
-    function nxV5ShowAudit(out, plan, sec, capCfg) {
+    async function nxV5ShowAudit(out, plan, sec, capCfg) {
       const items = (plan || []).filter((x) => x && x.act && x.act.v5Kind);
       const pa = window.NX_V5.auditPlan(sec, items), fa = window.NX_V5.frameAudit(), a = window.__nxV5Audio || null;
       const rows = pa.checks.map((c) => ({ ok: c.ok, t: c.id.replace(/_/g, " "), i: c.info }));
       rows.push({ ok: !fa || !fa.pairs.some((x) => x.dist < 10), t: "quadros repetidos entre cenas", i: fa ? fa.pairs.length + " pares comparados (aHash ≥ 10/64)" : "não medido" });
       rows.push({ ok: Boolean(a) && a.maxGap <= 0.4 && !a.overflow && !a.tooEarly && Math.abs(a.speechStart - 0.1) <= 0.06, t: "locução 0,10s → " + (sec - 1.4).toFixed(1) + "–" + (sec - 0.6).toFixed(1) + "s sem buracos mudos", i: a ? "fala " + a.speechStart.toFixed(2) + "–" + a.speechEnd.toFixed(2) + "s • maior pausa " + a.maxGap.toFixed(2) + "s • taxa " + a.rate.toFixed(2) + "x • pausas aparadas " + (a.trimmedPauses || 0).toFixed(2) + "s" : "sem locução medida" });
+      // V5.3: movimento corporal real (fluxo óptico), variedade de whooshes e duração real do arquivo final
+      const mo = window.NX_V5.motion ? window.NX_V5.motion() : {}, moK = Object.keys(mo);
+      if (moK.length) { const bad = moK.filter((k) => mo[k] && !mo[k].ok); rows.push({ ok: bad.length === 0, t: "movimento corporal real (fluxo óptico)", i: moK.length + " clipes analisados • resíduo médio " + (moK.reduce((s2, k) => s2 + (mo[k].residual || 0), 0) / moK.length).toFixed(2) + "px" + (bad.length ? " • reprovados: " + bad.map((k) => "#" + (Number(k) + 1)).join(",") : "") }); }
+      const wk = window.__nxV5WhooshKinds || {}, wkN = Object.keys(wk).length;
+      rows.push({ ok: wkN >= 4, t: "whooshes variados", i: wkN + " timbres (" + Object.keys(wk).join(", ") + ")" });
+      try {
+        const vb = out && (out.videoBlob || null); let dur = 0;
+        if (vb) dur = await new Promise((res) => { const u2 = URL.createObjectURL(vb), v2 = document.createElement("video"); v2.preload = "metadata"; v2.onloadedmetadata = () => { res(v2.duration || 0); URL.revokeObjectURL(u2); }; v2.onerror = () => { res(0); URL.revokeObjectURL(u2); }; v2.src = u2; setTimeout(() => res(0), 6000); });
+        if (dur > 0 && Number.isFinite(dur)) rows.push({ ok: Math.abs(dur - sec) <= 0.25, t: "duração real do MP4 final", i: dur.toFixed(2) + "s de " + sec + "s" });
+        window.__nxV5Evidence = { durationReal: dur || null };
+      } catch (e) {}
       const trk = window.__nxV5Track;
       rows.push({ ok: Boolean(out && out.musicMixedOk), t: "trilha mixada na faixa final", i: out && out.musicMixedOk ? "sim (ducking sob a voz)" + (trk ? " • " + trk.file + (trk.duration ? " (" + trk.duration.toFixed(1) + "s" + (trk.bpm ? ", " + trk.bpm + " BPM" : "") + ")" : "") : "") : "NÃO mixada" });
       rows.push({ ok: Boolean(out && out.voiceMixedOk), t: "narração mixada", i: out && out.voiceMixedOk ? "sim" : "NÃO mixada" });
@@ -6834,12 +6854,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const comp = off.createDynamicsCompressor(); comp.connect(off.destination);
       const tmp = new (window.AudioContext || window.webkitAudioContext)();
       let vBuf, tBuf = null;
-      try { vBuf = await tmp.decodeAudioData(o.voiceBuf.slice(0)); if (o.trackBuf) tBuf = await tmp.decodeAudioData(o.trackBuf.slice(0)); } finally { try { await tmp.close(); } catch (e) {} }
-      const gp = nxVoiceGaps(vBuf), rate = Math.max(1, Math.min(1.24, Number(o.rate) || 1));
-      const vStart = 0.1, vs = off.createBufferSource(); vs.buffer = vBuf; vs.playbackRate.value = rate;
-      const vg = off.createGain(); vs.connect(vg); vg.connect(comp);
-      vs.start(vStart, Math.max(0, gp.start));
-      const speechEnd = vStart + (gp.end - gp.start) / rate;
+      try { if (o.voiceBuf) vBuf = await tmp.decodeAudioData(o.voiceBuf.slice(0)); if (o.trackBuf) tBuf = await tmp.decodeAudioData(o.trackBuf.slice(0)); } finally { try { await tmp.close(); } catch (e) {} }
+      const gp = vBuf ? nxVoiceGaps(vBuf) : { start: 0, end: 0, maxGap: 0, gaps: [], windows: [] }, rate = Math.max(1, Math.min(1.24, Number(o.rate) || 1));
+      const vStart = 0.1;
+      if (vBuf) { const vs = off.createBufferSource(); vs.buffer = vBuf; vs.playbackRate.value = rate; const vg = off.createGain(); vs.connect(vg); vg.connect(comp); vs.start(vStart, Math.max(0, gp.start)); }
+      const speechEnd = vBuf ? vStart + (gp.end - gp.start) / rate : 0;
       if (tBuf) {
         const ts = off.createBufferSource(); ts.buffer = tBuf; ts.loop = true; const tg = off.createGain(), open = 0.42, duck = open * 0.562; tg.gain.setValueAtTime(open, 0);
         gp.windows.forEach((w) => { const a = vStart + (w[0] - gp.start) / rate, b = vStart + (w[1] - gp.start) / rate; tg.gain.setTargetAtTime(duck, Math.max(0, a - 0.03), 0.022); tg.gain.setTargetAtTime(open, b, 0.075); });
@@ -6847,7 +6866,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
       const nBuf = off.createBuffer(1, Math.floor(sr * 1.4), sr), d = nBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const cuts = (o.cutTimes || []).filter((t) => t >= 0 && t < total);
-      cuts.forEach((t, idx) => { scheduleTvWhoosh(off, comp, nBuf, t, 0.98, idx % 2 === 0 ? 1 : -1); scheduleTvSubDrop(off, comp, t, 0.9); });
+      cuts.forEach((t, idx) => { scheduleTvWhoosh(off, comp, nBuf, t, 0.98, idx % 2 === 0 ? 1 : -1, (idx * 2) % 5); scheduleTvSubDrop(off, comp, t, 0.9); });
       scheduleTvRiser(off, comp, total - 2.0, total - 0.25, 0.98); scheduleTvSubDrop(off, comp, total - 0.25, 1.0);
       const buffer = await off.startRendering();
       const rmsOf = (b, secs) => { const c = b.getChannelData(0), n = Math.min(c.length, Math.floor(b.sampleRate * secs)); let a = 0; for (let i = 0; i < n; i += 3) a += c[i] * c[i]; return Math.sqrt(a / Math.max(1, n / 3)); };
@@ -7419,6 +7438,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (seg.v5Move) { // V5.2: punch-in/out controlado + pan horizontal suave (0ms, sem cross-dissolve/flash); produto de apresentação fica em 1.04x–1.08x
           const mv = seg.v5Move, ee = smoothCurve;
           scale = mv.z0 + (mv.z1 - mv.z0) * ee; panX = mv.pan * (ee * 2 - 1); panY = 0; angle = 0;
+          if (mv.punch && mv.punch.amt > 0) { const tl = (typeof p === "number" ? p : 0) * (seg.dur || 1); scale *= 1 + mv.punch.amt * Math.pow(Math.max(0, 1 - tl / mv.punch.dur), 2); } // micro-zoom de impacto no corte
         }
         const finalPanX = seg.v5Move ? panX : (isContinuousNative ? 0 : (panX + (isHumanSegNow ? 0 : jPan * dir)));
         if (seg.sportReveal && activeDrawable) {
@@ -9010,6 +9030,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
 
       const targetSec = Number(minDuration.value) || 10;
+      // V5.3: conta de homologação só libera o comercial completo depois dos 5 testes obrigatórios
+      if (!(window.__NEXORA_PARTIAL_BUILD__ && window.__NEXORA_PARTIAL_BUILD__.useNow) && window.NX_HOMOLOG_V53 && window.NX_HOMOLOG_V53.isGateActive() && window.NX_V5 && window.NX_V5.enabled(targetSec) && !window.NX_HOMOLOG_V53.allPassed()) {
+        const pz = window.NX_HOMOLOG_V53.passes();
+        stage.innerHTML = `<div class="err-msg"><strong>🧪 Comercial completo bloqueado</strong><br/>Conclua os 5 Testes Obrigatórios V5.3 no painel de Homologação (aprovados: ${[1, 2, 3, 4, 5].filter((n) => pz[n]).map((n) => "T0" + n).join(", ") || "nenhum"}).</div>`;
+        return;
+      }
       const rawLimitSec = Number(maxWaitLimit.value) || 270;
       const isWatchBuild = isCurrentProductWatch();
       // Fôlego seguro para fila controlada (máx 2 simultâneos = 2 ondas sem estourar 429/502 na fal.ai)
@@ -10096,7 +10122,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // V5.2b: trilha local ENERGÉTICA coerente com o nicho (URL absoluta + buffer validado com duração > 0). Nunca renderiza sem trilha por falha de caminho.
         window.__nxV5Track = null;
-        if (nxV5On && !isCleanExportNow && mKey !== "custom" && mKey !== "mute" && !soundtrackBuf && window.NX_V5 && typeof window.NX_V5.resolveTrack === "function") {
+        const nxV5Sport = nxV5On && window.NX_V5 && typeof window.NX_V5.theme === "function" && window.NX_V5.theme() === "sport";
+        if (nxV5On && !isCleanExportNow && mKey !== "custom" && mKey !== "mute" && (!soundtrackBuf || nxV5Sport) && window.NX_V5 && typeof window.NX_V5.resolveTrack === "function") {
           try {
             const rt = await window.NX_V5.resolveTrack({ theme: window.NX_V5.theme(), preferred: (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || window.__nxPreselectedTrack || "" });
             if (rt && rt.buf) { soundtrackBuf = rt.buf; window.__nxV5Track = { file: rt.file, duration: rt.duration, bpm: rt.bpm, title: rt.title }; console.info("[V5.2b] trilha local carregada:", window.__nxV5Track); }

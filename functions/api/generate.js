@@ -3254,7 +3254,15 @@ function fitSentencesToMax(text, max) {
   }
   return sents.join(" ");
 }
-function scriptIntegrityIssues(text, range) {
+// V5.3: nome comercial real do produto (ex.: "Creatina Hardcore Integralmédica") — tokens distintivos que a locução precisa citar
+function commercialNameTokens(nome) {
+  const stop = /^(?:de|da|do|das|dos|em|com|para|por|sem|e|ou|a|o|as|os|um|uma|po|pote|kg|g|gr|mg|ml|un|und|sabor|original|oficial|novo|nova|kit|unidade|unidades|\d+[a-z]*)$/;
+  const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ");
+  return norm(nome).split(/\s+/).filter((w) => w.length >= 3 && !stop.test(w)).slice(0, 3);
+}
+const SCRIPT_GENERIC_PACK_RX = /(?:pote|embalagem|frasco|tubo|caixa)\s+(?:vermelh[oa]|preto|preta|branc[oa]|azul|amarel[oa]|verde|laranja|intens[oa]|dourad[oa]|prateado|prateada)|selo\s+de\s+qualidade|embalagem\s+(?:marcante|chamativa|exclusiva)/i;
+const SCRIPT_FALSE_SCARCITY_RX = /[úu]ltimas?\s+unidades|enquanto\s+(?:tem|houver)\s+estoque|estoque\s+(?:limitado|acabando)|antes\s+que\s+acabe|acaba\s+hoje|[úu]ltimas?\s+pe[çc]as|s[óo]\s+hoje|lote\s+limitado|promo[çc][ãa]o\s+rel[âa]mpago/i;
+function scriptIntegrityIssues(text, range, nome) {
   const t = String(text || "").trim(), issues = [];
   if (!t) return ["vazio"];
   if (range && t.length < range.min) issues.push("curto");
@@ -3262,6 +3270,13 @@ function scriptIntegrityIssues(text, range) {
   if (!/[.!?]$/.test(t)) issues.push("sem_pontuacao_final");
   const sents = t.match(/[^.!?]+[.!?]+/g) || [];
   if (sents.some((x) => SCRIPT_DANGLING_RX.test(x.replace(/[.!?]+$/, "").trim()))) issues.push("frase_cortada");
+  if (SCRIPT_GENERIC_PACK_RX.test(t)) issues.push("descricao_generica_da_embalagem");
+  if (SCRIPT_FALSE_SCARCITY_RX.test(t)) issues.push("falsa_escassez");
+  if (nome) {
+    const toks = commercialNameTokens(nome), nt = t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const hit = toks.filter((w) => nt.includes(w)).length;
+    if (toks.length && hit < Math.min(2, toks.length)) issues.push("sem_nome_comercial");
+  }
   return issues;
 }
 
@@ -3324,7 +3339,7 @@ async function generateNarrationScript(body, falKey) {
     `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres contando espaços (alvo ideal ${targetChars}), já com folga de ~0,5s no fim — sem ficar curto nem passar do limite.`,
     "ESTRUTURA EM 3 ATOS (obrigatória): ATO 1 — SUPER GANCHO nos primeiros 2,5s: pergunta ou afirmação de quebra de padrão ligada à dor ou ao desejo REAL do nicho (ex.: 'Cansado de treinar pesado e sentir que a força trava na metade da série?'); PROIBIDO abrir com clichê vazio como 'Cada treino conta', 'Você merece', 'Descubra'. ATO 2 — PROVA E BENEFÍCIO DIRETO no meio: o diferencial concreto do produto em linguagem falada natural do Brasil, sem preço. ATO 3 — SUPER CTA nos últimos 2,5s: chamada urgente, direta e natural, terminando com a expressão exata 'clique na sacolinha aqui embaixo'.",
     "INTEGRIDADE: frases completas, cada uma terminando em ponto, exclamação ou interrogação; NUNCA termine frase em artigo/preposição (ex.: 'garanta a', 'escolha a').",
-    "Regras: NUNCA invente dosagens, tabela nutricional ou especificações numéricas (ex.: '5000mg', 'zero sódio', '100% puro', quantidades de ingrediente) que não estejam escritas explicitamente na descrição real do produto — na dúvida, fale só do benefício geral sem número; NUNCA cite marcas registradas nem nomes de marcas/lojas externas; PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo' ou 'link na bio' (a ÚNICA menção permitida é a CTA final 'clique na sacolinha aqui embaixo'); NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE nos últimos 2 segundos com a CTA 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
+    "Regras: NUNCA invente dosagens, tabela nutricional ou especificações numéricas (ex.: '5000mg', 'zero sódio', '100% puro', quantidades de ingrediente) que não estejam escritas explicitamente na descrição real do produto — na dúvida, fale só do benefício geral sem número; USE OBRIGATORIAMENTE o nome comercial real do produto exatamente como informado (produto + marca/linha que constem no nome, ex.: 'Creatina Hardcore Integralmédica'), nunca um termo genérico como 'creatina monohidratada em pó'; NUNCA cite marcas de concorrentes nem lojas externas; PROIBIDO descrever a embalagem de forma genérica (ex.: 'pote vermelho intenso', 'selo de qualidade') e inventar selos, certificações ou benefícios; PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo' ou 'link na bio' (a ÚNICA menção permitida é a CTA final 'clique na sacolinha aqui embaixo'); NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE nos últimos 2 segundos com a CTA 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
     anteriores.length ? `Não repita ganchos nem frases destes roteiros anteriores: ${anteriores.map((t) => `«${t}»`).join(" ")}` : "",
     `Variação #${String(body.variationNonce || Date.now()).slice(-12)}. Responda SOMENTE com o texto da narração.`,
   ]
@@ -3474,7 +3489,7 @@ async function generateNarrationScript(body, falKey) {
       const cleaned = cleanScriptOutput(raw);
       const scan = sanitizeTrademarks(cleaned, "pt");
       const base = stripInventedDosages(stripInventedCounts(sanitizeCopyClaims(scan.text, { specs: specs }), `${nome} ${visual} ${macro} ${specs}`), `${nome} ${visual} ${macro} ${specs}`).replace(/\s{2,}/g, " ").trim();
-      const rawIssues = scriptIntegrityIssues(base, range);
+      const rawIssues = scriptIntegrityIssues(base, range, nome);
       const dist = base.length < range.min ? range.min - base.length : base.length > range.max ? base.length - range.max : 0;
       if (base.length >= 60 && dist < bestDist) { bestDist = dist; bestText = base; removedBrandsLast = scan.removed; }
       if (!rawIssues.length) { bestText = base; removedBrandsLast = scan.removed; break; }
@@ -3491,7 +3506,7 @@ async function generateNarrationScript(body, falKey) {
       lastErr = "roteiro curto demais";
       continue;
     }
-    return { ok: true, text, model, copy, nicho, removedBrands: removedBrandsLast, temperature, issues: scriptIntegrityIssues(text, range) };
+    return { ok: true, text, model, copy, nicho, removedBrands: removedBrandsLast, temperature, issues: scriptIntegrityIssues(text, range, nome) };
   }
   return { ok: false, error: lastErr || "Falha ao gerar roteiro na IA." };
 }
@@ -5391,8 +5406,8 @@ const V5_CAMERAS = [
   "over-the-shoulder shot with parallax depth", "high-angle three-quarter shot with a gentle orbit", "side tracking shot at walking speed with shallow depth of field",
 ];
 const V5_MOVES = [
-  "walking confidently toward the camera", "stretching both arms overhead and breathing in", "laughing candidly while looking away from the camera", "turning quickly toward the camera with a smile",
-  "leaning on a railing and looking into the distance", "adjusting hair or collar with empty hands", "jumping lightly in celebration", "sitting down and relaxing with a satisfied expression",
+  "mid-stride sprinting toward the camera with arms pumping", "swinging a heavy rope or pulling a strap with the whole body engaged", "pushing hard against a wall or equipment with a determined expression", "turning sharply and lunging forward with a powerful step",
+  "lifting or carrying a generic object of the setting with visible effort", "climbing or vaulting over a railing in one fluid motion", "jumping high with arms driving upward", "throwing a fast combination of punches at a generic training bag",
 ];
 // cada cena (vi) combina pessoa × local × câmera × ação de forma diferente: nunca repete personagem na mesma ação/posição/enquadramento
 function v5Variant(vi) {
@@ -5413,15 +5428,15 @@ function v5Prompts(themeKey, actionIdx, salt) {
     })(),
     hand: "Photo edit, strictly minimal: remove ONLY the human hand, fingers and fingernails touching or holding the product (if there is none, change nothing), and reconstruct the small hidden part of the container behind them (same color, material and curvature as the visible side). Keep EVERY other pixel of the product identical: front label, brand name, product name, typography, colors, seals, lid and proportions must stay exactly as photographed; do not redraw, repaint, translate, blur, restyle, recolor or move anything. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
     video_b1: "One continuous immersive cinematic transition from the first frame to the last frame: the camera pushes forward through the energy of the first scene; the particles, motion and light streaks sweep across the lens and turn into volumetric light beams that reveal a polished metal stage; the camera then settles into a slow gentle push-in on the stage where the product stands rigid, unchanged and centered, label facing the camera. Particles and light only travel through the scene and never cover, distort or alter the product or its label. Smooth, no flicker, no strobe, no cross-dissolve ghosting.",
-    video_b2: "One single continuous shot of real, natural human motion: the person moves with correct anatomy, perfect hands with five fingers, and natural weight; the camera performs a real dynamic tracking move with subtle handheld energy and real depth parallax, shallow depth of field, cinematic rim lighting. The hands are empty: no object, product, jar or packaging appears anywhere. No cuts, no flicker.",
+    video_b2: "One single continuous shot of real, powerful human motion: the person interacts continuously and physically with the equipment or the environment of the setting (for example gym equipment, a rope, a railing, a door, fabric, a strap or a surface) with visible full-body or arm movement the entire time, never standing still, never only blinking or smiling; correct anatomy, perfect hands with five fingers, natural weight and momentum; the camera performs a real dynamic tracking move with subtle handheld energy and real depth parallax, shallow depth of field, cinematic rim lighting. Only generic unbranded equipment appears: no commercial product, jar, bottle, packaging, logo or text anywhere. No cuts, no flicker.",
     video_b3: "Premium commercial hero product shot. The product container is a rigid object that stays perfectly still, upright and centered with its front label facing the camera the whole time; its label, brand text, colors and geometry never change and the label stays sharp and readable until the last frame. ONLY the camera moves: a slow, smooth push-in of about 5 percent with an orbit of no more than 8 degrees that never hides the front label, while a soft light sweep and a dynamic rim light glide across the studio background and the steel surface, with a few floating dust particles in the background only. Cinematic shallow depth of field, stable, no flicker, no cuts, ends on a calm stable frontal hero frame.",
   };
 }
-// plano de blocos por duração: 10s (3 blocos aparados), 15s (3×5s), 20s (4×5s), 30s (6×5s)
+// V5.3: PROIBIDO foto animada. 9 cenas independentes em 15s = Bloco 1 (quadro de impacto + palco = 2 cenas) + 6 clipes de ação (vídeo real) + Hero.
+// 10s: 7 cenas (4 clipes) | 15s: 9 cenas (6 clipes) | 20s: 10 cenas (7 clipes) | 30s: 14 cenas (11 clipes)
 function v5BlockCount(sec) {
   const s = Number(sec) || 15;
-  // V5.2b: 9 cenas independentes em 15s = Bloco 1 (gancho + palco) + 3 clipes de ação + 3 cenas-foto animadas + Hero. Cenas-foto não geram vídeo (T2I grátis em créditos)
-  return s <= 12 ? { actions: 2, stills: 2 } : s <= 17 ? { actions: 3, stills: 3 } : s <= 24 ? { actions: 5, stills: 4 } : { actions: 8, stills: 7 };
+  return { actions: s <= 12 ? 4 : s <= 17 ? 6 : s <= 24 ? 7 : 11, stills: 0 };
 }
 function v5TotalCredits(sec) {
   return V5_CREDITS.video_b1 + V5_CREDITS.video_b3 + V5_CREDITS.video_b2 * v5BlockCount(sec).actions;

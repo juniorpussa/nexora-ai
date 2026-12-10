@@ -31,6 +31,16 @@
     '<button type="button" id="nxHmBtn3" class="btn-generate" style="flex:1;min-width:210px;">TESTE 03 — Transição Imersiva (≤ $0,85)</button>' +
     '<button type="button" id="nxHmCancel" style="padding:8px 14px;border-radius:10px;border:1px solid #ef4444;background:transparent;color:#fca5a5;display:none;">Cancelar</button>' +
     '</div>' +
+    '<div style="margin-top:10px;font-weight:800;color:#fde047;">✅ 5 TESTES OBRIGATÓRIOS V5.3 — liberam o comercial completo</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">' +
+    '<button type="button" id="nxHm53b1" class="btn-generate" style="flex:1;min-width:200px;">TESTE 01 — Personagem em movimento</button>' +
+    '<button type="button" id="nxHm53b2" class="btn-generate" style="flex:1;min-width:200px;">TESTE 02 — Produto em movimento</button>' +
+    '<button type="button" id="nxHm53b3" class="btn-generate" style="flex:1;min-width:200px;">TESTE 03 — Cortes e transições</button>' +
+    '<button type="button" id="nxHm53b4" class="btn-generate" style="flex:1;min-width:200px;">TESTE 04 — Direção musical</button>' +
+    '<button type="button" id="nxHm53b5" class="btn-generate" style="flex:1;min-width:200px;">TESTE 05 — Locução publicitária</button>' +
+    '</div>' +
+    '<div id="nxHmV53St" style="margin-top:6px;font-size:12px;"></div>' +
+    '<div id="nxHmEvid"></div>' +
     '<div style="margin-top:10px;font-weight:700;color:#fde047;">Validações individuais V5.2 (antes do render completo)</div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">' +
     '<button type="button" id="nxHmVal1" class="btn-generate" style="flex:1;min-width:230px;">VALIDAR Locução + Roteiro + Trilha + Whooshes (15s)</button>' +
@@ -46,6 +56,10 @@
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(panel, anchor.nextSibling);
     else document.body.appendChild(panel);
     [1, 2, 3].forEach(function (n) { document.getElementById("nxHmBtn" + n).addEventListener("click", function () { runTest(n); }); });
+    [1, 2, 3, 4, 5].forEach(function (n) { document.getElementById("nxHm53b" + n).addEventListener("click", function () { runV53(n); }); });
+    v53status();
+    // detecta conta admin de homologação (sem custo): ativa o bloqueio do comercial completo até os 5 testes passarem
+    setTimeout(function () { api({ task: "homolog_start", test: 1 }).then(function () { try { localStorage.setItem("nxHomologAdmin", "1"); } catch (e) {} }).catch(function () { try { localStorage.removeItem("nxHomologAdmin"); } catch (e) {} }); }, 4000);
     document.getElementById("nxHmVal1").addEventListener("click", function () { runV52(validateAudio); });
     document.getElementById("nxHmVal2").addEventListener("click", function () { runV52(validateMotion); });
     document.getElementById("nxHmCancel").addEventListener("click", function () { if (ctrl) ctrl.abort(); log("⛔ Cancelado pelo usuário (jobs já enviados continuam cobrados na fal.ai)."); });
@@ -53,7 +67,7 @@
   function q(id) { return document.getElementById(id); }
   function log(m) { var p = q("nxHmLog"); if (!p) return; p.textContent += "[" + new Date().toLocaleTimeString() + "] " + m + "\n"; p.scrollTop = p.scrollHeight; }
   function meter(spent, cap) { q("nxHmMeter").textContent = "Gasto estimado: US$ " + Number(spent).toFixed(2) + " / teto US$ " + Number(cap).toFixed(2); }
-  function setRunning(on) { running = on; [1, 2, 3].forEach(function (n) { q("nxHmBtn" + n).disabled = on; }); q("nxHmVal1").disabled = on; q("nxHmVal2").disabled = on; q("nxHmCancel").style.display = on ? "inline-block" : "none"; }
+  function setRunning(on) { running = on; [1, 2, 3].forEach(function (n) { q("nxHmBtn" + n).disabled = on; }); q("nxHmVal1").disabled = on; q("nxHmVal2").disabled = on; [1, 2, 3, 4, 5].forEach(function (n) { q("nxHm53b" + n).disabled = on; }); q("nxHmCancel").style.display = on ? "inline-block" : "none"; }
   function card(title) { var c = el("div", "width:230px;"); c.appendChild(el("div", "font-weight:700;color:#cbd5e1;margin-bottom:4px;", title)); q("nxHmOut").appendChild(c); return c; }
   function showImg(title, src, checker) { var c = card(title); var i = el("img", "width:230px;border-radius:8px;" + (checker ? "background:repeating-conic-gradient(#374151 0% 25%,#1f2937 0% 50%) 50%/16px 16px;" : "background:#111;")); i.src = src; c.appendChild(i); return c; }
   function showVideo(title, src) { var c = card(title); var v = el("video", "width:230px;border-radius:8px;background:#000;"); v.src = src; v.controls = true; v.loop = true; v.muted = true; v.playsInline = true; c.appendChild(v); c.appendChild(el("div", "margin-top:4px;", '<a href="' + src + '" download="homologacao.mp4" style="color:#93c5fd;">baixar MP4</a>')); return v; }
@@ -243,7 +257,7 @@
     });
     frame();
   }
-  async function validateAudio() {
+  async function validateAudio(strict) {
     var box = q("nxHmV52"); box.innerHTML = ""; log("▶ V5.2 • Validar Locução + Roteiro + Trilha + Whooshes (15s)");
     var hooks = window.NX_V5_HOOKS;
     if (!hooks || !window.NX_V5) throw new Error("Módulo V5.2 não carregado (recarregue a página).");
@@ -253,6 +267,12 @@
     var script = String(d.narrationText || d.script || d.text || "").trim();
     log("  roteiro: " + script.length + " caracteres");
     var rows = scriptIssues(script, 260, 290);
+    var nrm = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " "); };
+    var stopW = /^(?:de|da|do|das|dos|em|com|para|por|sem|e|ou|po|pote|kg|g|gr|mg|ml|sabor|original|oficial|novo|nova|kit|\d+[a-z]*)$/;
+    var toks = nrm(product).split(/\s+/).filter(function (w) { return w.length >= 3 && !stopW.test(w); }).slice(0, 3), ns = nrm(script), hits = toks.filter(function (w) { return ns.indexOf(w) >= 0; });
+    rows.push({ ok: toks.length === 0 || hits.length >= Math.min(2, toks.length), t: "nome comercial real do produto", i: "\"" + product + "\" → citou " + hits.length + "/" + toks.length + " termos (" + hits.join(", ") + ")" });
+    rows.push({ ok: !/\b(?:pote|embalagem|frasco|tubo|caixa)\s+(?:vermelh[oa]|preto|preta|branc[oa]|azul|amarel[oa]|verde|laranja|intens[oa]|dourad[oa])\b|selo\s+de\s+qualidade/i.test(script), t: "sem descrição genérica da embalagem", i: "pote/selo inventado" });
+    rows.push({ ok: !/[úu]ltimas?\s+unidades|enquanto\s+(?:tem|houver)\s+estoque|estoque\s+(?:limitado|acabando)|antes\s+que\s+acabe|lote\s+limitado|s[óo]\s+hoje/i.test(script), t: "sem falsa escassez", i: "últimas unidades / estoque limitado" });
     if (!S.v52Voice || S.v52Voice.text !== script) { log("  gerando locução (1 geração; fica em cache para repetir a validação sem custo)..."); var url = await hooks.genVoice(script); if (!url) throw new Error("Locução indisponível agora."); S.v52Voice = { text: script, buf: await (await urlToBlob(url)).arrayBuffer() }; }
     log("  carregando trilha energética local (URL absoluta + validação do buffer)...");
     var trk = await window.NX_V5.resolveTrack({ theme: window.NX_V5.theme(), preferred: hooks.trackFile() }), trackBuf = trk && trk.buf ? trk.buf : null, trackFile = trk ? trk.file : "";
@@ -275,6 +295,12 @@
     playWithCaptions(box, res, blocks, script, gp0);
     var pre = el("pre", "white-space:pre-wrap;font-size:11px;color:#cbd5e1;margin-top:6px;", script.replace(/</g, "&lt;")); box.appendChild(pre);
     log("✅ Validação de áudio concluída — ouça o mix e confira as legendas na zona segura.");
+    var allOk = rows.every(function (r) { return r.ok; });
+    return { ok: allOk, evidence: [
+      "narração: " + script.length + " caracteres • nome informado: \"" + product + "\"",
+      "duração medida da voz: " + raw.toFixed(2) + "s (após aparar pausas " + (tv && tv.trimmed ? tv.trimmed.toFixed(2) : "0.00") + "s) • taxa " + rate.toFixed(2) + "x • fala " + res.voiceStart.toFixed(2) + "s → " + res.voiceEnd.toFixed(2) + "s",
+      "trilha: " + trackFile + (trk && trk.bpm ? " (" + trk.bpm + " BPM)" : "") + " • SFX: " + res.sfxCount + " • legenda: 1 bloco por vez na zona segura 72,5%"
+    ] };
   }
   async function validateMotion() {
     var box = q("nxHmV52"); box.innerHTML = ""; log("▶ V5.2 • Validar Multi-Planos & Movimento Hero (sem custo de créditos)");
@@ -308,6 +334,147 @@
     })();
     var tl = el("div", "margin-top:6px;font-size:11px;color:#94a3b8;", "Linha do tempo: " + plan.map(function (it) { return it.act.v5Kind.toUpperCase() + " " + it.nxDur.toFixed(2) + "s " + it.v5Move.z0.toFixed(2) + "→" + it.v5Move.z1.toFixed(2) + "x"; }).join(" | ")); box.appendChild(tl);
     log("✅ Validação de movimento concluída (" + plan.length + " planos).");
+  }
+  // ---------------------------------------------------------------- V5.3 • 5 TESTES OBRIGATÓRIOS (liberam o comercial completo)
+  var V53 = { version: "V5.3 • 2026-12-10", files: ["nexora-v5-commercial.js", "index.html", "functions/api/generate.js", "nexora-homologacao.js"] };
+  var V53_KEY = "nxHomologV53", V53_NAMES = { 1: "PERSONAGEM EM MOVIMENTO", 2: "PRODUTO EM MOVIMENTO", 3: "CORTES E TRANSIÇÕES", 4: "DIREÇÃO MUSICAL", 5: "LOCUÇÃO PUBLICITÁRIA" };
+  function v53passes() { try { return JSON.parse(localStorage.getItem(V53_KEY) || "{}"); } catch (e) { return {}; } }
+  function v53set(n, ok, ev) { var p = v53passes(); if (ok) p[n] = { ts: Date.now(), ev: ev }; else delete p[n]; try { localStorage.setItem(V53_KEY, JSON.stringify(p)); } catch (e) {} v53status(); }
+  window.NX_HOMOLOG_V53 = {
+    passes: v53passes,
+    allPassed: function () { var p = v53passes(); return [1, 2, 3, 4, 5].every(function (n) { return p[n]; }); },
+    isGateActive: function () { try { return localStorage.getItem("nxHomologAdmin") === "1"; } catch (e) { return false; } }
+  };
+  function v53status() {
+    var b = q("nxHmV53St"); if (!b) return; var p = v53passes();
+    b.innerHTML = [1, 2, 3, 4, 5].map(function (n) { return (p[n] ? "✅" : "⬜") + " T0" + n + " " + V53_NAMES[n]; }).join(" &nbsp;•&nbsp; ") +
+      '<br/><b style="color:' + (window.NX_HOMOLOG_V53.allPassed() ? "#86efac" : "#fca5a5") + '">' + (window.NX_HOMOLOG_V53.allPassed() ? "Comercial completo LIBERADO" : "Comercial completo BLOQUEADO até os 5 testes passarem (vale para a conta admin de homologação)") + "</b>";
+  }
+  function v53evidence(n, ok, lines) {
+    var box = q("nxHmEvid"); if (!box) return;
+    var d = el("div", "margin-top:8px;padding:8px;border-radius:8px;border:1px solid " + (ok ? "#22c55e" : "#f59e0b") + ";font-size:12px;line-height:1.5;background:rgba(2,6,23,.55);");
+    d.innerHTML = "<b>" + (ok ? "✅" : "⚠️") + " Evidências • TESTE 0" + n + " — " + V53_NAMES[n] + "</b><br/>versão publicada: " + V53.version + "<br/>arquivos/funções: " + V53.files.join(", ") + "<br/>" + lines.map(function (l) { return "• " + l; }).join("<br/>");
+    box.insertBefore(d, box.firstChild);
+  }
+  function modelName() { var v = q("nxHmVid") ? q("nxHmVid").value : "kling26"; return v === "kling3" ? "Kling 3.0 Pro" : "Kling 2.6 Pro"; }
+  function silentWav(sec) { var sr = 8000, n = Math.round(sr * sec), ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab), o = 0; var ws = function (t) { for (var i = 0; i < t.length; i++) v.setUint8(o++, t.charCodeAt(i)); }; ws("RIFF"); v.setUint32(o, 36 + n * 2, true); o += 4; ws("WAVEfmt "); v.setUint32(o, 16, true); o += 4; v.setUint16(o, 1, true); o += 2; v.setUint16(o, 1, true); o += 2; v.setUint32(o, sr, true); o += 4; v.setUint32(o, sr * 2, true); o += 4; v.setUint16(o, 2, true); o += 2; v.setUint16(o, 16, true); o += 2; ws("data"); v.setUint32(o, n * 2, true); return ab; }
+  function videoDuration(blob) { return new Promise(function (res) { var u = URL.createObjectURL(blob), v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = function () { res(v.duration || 0); URL.revokeObjectURL(u); }; v.onerror = function () { res(0); URL.revokeObjectURL(u); }; v.src = u; setTimeout(function () { res(0); }, 6000); }); }
+
+  // TESTE 01 — personagem em movimento: 1 clipe REAL (Kling) + auditoria de fluxo óptico (corpo articulado ≠ zoom/pan 2D)
+  async function v53t1(box) {
+    await test2();
+    var blob = await urlToBlob(S.t2.videoUrl), m = await window.NX_V5.motionAudit(blob), dur = await videoDuration(blob);
+    var cam = m.camera >= 0.25;
+    var rows = [
+      { ok: !m.skipped && m.ok, t: "movimento corporal articulado (fluxo óptico)", i: m.skipped ? "não foi possível analisar o vídeo" : "resíduo " + m.residual.toFixed(2) + "px (mín. 0,80) • blocos ativos " + (m.active * 100).toFixed(0) + "% (mín. 10%)" },
+      { ok: cam, t: "câmera em movimento simultâneo", i: "deslocamento global " + m.camera.toFixed(2) + "px/0,2s (mín. 0,25)" },
+      { ok: dur >= 4.5, t: "clipe de vídeo real (não foto animada)", i: modelName() + " • " + dur.toFixed(2) + "s" }
+    ];
+    var ok = rows.every(function (r) { return r.ok; });
+    verdict(box, ok, "TESTE 01 — Personagem em movimento", rows);
+    v53evidence(1, ok, ["modelo de vídeo: " + modelName() + " (frame inicial FLUX T2I sem produto)", "movimento: resíduo " + m.residual.toFixed(2) + "px, blocos ativos " + (m.active * 100).toFixed(0) + "%, câmera " + m.camera.toFixed(2) + "px, pares analisados " + m.pairs, "duração do clipe: " + dur.toFixed(2) + "s"]);
+    return ok;
+  }
+  // TESTE 02 — produto em movimento: foto original protegida (FLUX.2 Edit + birefnet + Kling) + zoom 4–8% e deslocamento lateral 3–5% sem cortar bordas
+  async function v53t2(box) {
+    await test1();
+    var hero = window.NX_V5.items(15, window.NX_V5.blocks(15).map(function (_, i) { return "u" + i; }), []).filter(function (x) { return x.act && x.act.heroFinal; })[0];
+    var mv = hero.v5Move, shiftPct = Math.abs(mv.pan) * 2 / 1080 * 100, marginPct = (Math.min(mv.z0, mv.z1) - 1) / 2 * 100, halfShiftPct = Math.abs(mv.pan) / 1080 * 100;
+    var rows = [
+      { ok: !!(S.t1 && S.t1.videoUrl && S.t1.composedDataUrl), t: "foto original protegida (FLUX.2 Edit + birefnet) com vídeo gerado", i: S.t1 && S.t1.videoUrl ? modelName() + " a partir do Hero PNG composto" : "sem vídeo" },
+      { ok: mv.z0 >= 1.04 && mv.z1 <= 1.08, t: "zoom progressivo 4%–8%", i: mv.z0 + "x → " + mv.z1 + "x" },
+      { ok: shiftPct >= 3 && shiftPct <= 5, t: "deslocamento lateral 3%–5%", i: shiftPct.toFixed(1) + "% do quadro (alternando o lado do plano anterior)" },
+      { ok: marginPct >= halfShiftPct, t: "sem cortar bordas", i: "margem lateral " + marginPct.toFixed(1) + "% ≥ deslocamento " + halfShiftPct.toFixed(1) + "%" }
+    ];
+    var ok = rows.every(function (r) { return r.ok; });
+    verdict(box, ok, "TESTE 02 — Produto em movimento", rows);
+    var cv = el("canvas", "width:216px;height:384px;border-radius:8px;background:#0b1220;display:block;margin-top:8px;"); cv.width = W; cv.height = H; box.appendChild(cv);
+    var img = new Image(); img.src = S.t1.composedDataUrl; try { await img.decode(); } catch (e) {}
+    var t0 = performance.now(), dur = 3200;
+    (function frame(now) {
+      var p = (((now || performance.now()) - t0) % (dur * 2)) / dur; if (p > 1) p = 2 - p; var e2 = p * p * (3 - 2 * p), z = mv.z0 + (mv.z1 - mv.z0) * e2, px = mv.pan * (e2 * 2 - 1) * (W / 1080), g = cv.getContext("2d");
+      g.fillStyle = "#0b1220"; g.fillRect(0, 0, W, H); g.save(); g.translate(W / 2 + px, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2); g.drawImage(img, 0, 0, W, H); g.restore();
+      if (document.body.contains(cv)) requestAnimationFrame(frame);
+    })();
+    v53evidence(2, ok, ["modelos: FLUX.2 Edit (limpeza de mão) → birefnet (recorte) → FLUX T2I (estúdio) → " + modelName(), "zoom " + mv.z0 + "x→" + mv.z1 + "x • deslocamento " + shiftPct.toFixed(1) + "% • margem " + marginPct.toFixed(1) + "%", "rótulo original: pixels do PNG (sem redesenho); conferir o OCR do Teste 01"]);
+    return ok;
+  }
+  // TESTE 03 — cortes e transições: 3 ações diferentes (clipes dos testes 01/02 + transição), cortes rápidos, zooms de impacto e whooshes variados sincronizados
+  async function v53t3(box) {
+    if (!(S.t2 && S.t2.videoUrl) || !(S.t1 && S.t1.videoUrl)) throw new Error("Rode o TESTE 01 e o TESTE 02 antes: os 3 clipes diferentes da sequência vêm deles (+ a transição).");
+    if (!(S.t3 && S.t3.videoUrl)) await test3();
+    var urls = [S.t2.videoUrl, S.t1.videoUrl, S.t3.videoUrl], blobs = [];
+    for (var i = 0; i < 3; i++) blobs.push(await urlToBlob(urls[i]));
+    var cuts = [0, 0.7, 1.4, 2.1, 2.8, 3.5], total = 4.2;
+    window.__nxV5WhooshKinds = {};
+    var res = await window.NX_V5_HOOKS.mix({ voiceBuf: null, trackBuf: null, cutTimes: cuts, totalSec: total, rate: 1 });
+    var kinds = Object.keys(window.__nxV5WhooshKinds || {}).length;
+    var plan = window.NX_V5.items(15, window.NX_V5.blocks(15).map(function (_, i) { return "u" + i; }), []), punches = plan.filter(function (x) { return x.v5Move && x.v5Move.punch; });
+    var punchOk = punches.length >= 6 && punches.every(function (x) { return x.v5Move.punch.amt >= 0.05 && x.v5Move.punch.amt <= 0.12 && x.v5Move.punch.dur >= 0.10 && x.v5Move.punch.dur <= 0.25; });
+    var rows = [
+      { ok: urls[0] !== urls[1] && urls[1] !== urls[2] && urls[0] !== urls[2], t: "3 ações/clipes diferentes", i: "personagem (T01) • produto (T02) • transição imersiva (T03)" },
+      { ok: cuts.length >= 5, t: "cortes rápidos", i: cuts.length + " cortes em " + total + "s (planos de 0,7s)" },
+      { ok: punchOk, t: "micro-zooms de impacto 5%–12% em 0,10–0,25s", i: punches.length + " planos do plano de 15s com punch-in" },
+      { ok: kinds >= 3 && res.sfxCount >= cuts.length, t: "whooshes variados sincronizados", i: kinds + " timbres distintos (" + Object.keys(window.__nxV5WhooshKinds || {}).join(", ") + ") em " + cuts.length + " cortes" }
+    ];
+    var ok = rows.every(function (r) { return r.ok; });
+    verdict(box, ok, "TESTE 03 — Cortes e transições", rows);
+    var cv = el("canvas", "width:216px;height:384px;border-radius:8px;background:#000;display:block;margin-top:8px;"); cv.width = 270; cv.height = 480; box.appendChild(cv);
+    var vids = blobs.map(function (b) { var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.src = URL.createObjectURL(b); return v; });
+    var btn = el("button", "margin-top:6px;padding:6px 12px;border-radius:8px;border:1px solid #38bdf8;background:transparent;color:#7dd3fc;", "▶ Tocar sequência + whooshes (" + total + "s)"); btn.type = "button"; box.appendChild(btn);
+    btn.addEventListener("click", function () {
+      var AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), src = ac.createBufferSource(); src.buffer = res.buffer; src.connect(ac.destination);
+      vids.forEach(function (v) { v.currentTime = 0; v.play().catch(function () {}); });
+      var t0 = ac.currentTime; src.start(0);
+      (function frame() {
+        var t = ac.currentTime - t0, idx = Math.max(0, Math.min(5, cuts.filter(function (c) { return c <= t; }).length - 1)), vid = vids[Math.floor(idx / 2)], local = t - cuts[idx];
+        var z = 1 + [0.12, 0.08, 0.1, 0.06, 0.09, 0.07][idx] * Math.pow(Math.max(0, 1 - local / 0.18), 2) + 0.04 * (local / 0.7), g = cv.getContext("2d");
+        g.fillStyle = "#000"; g.fillRect(0, 0, 270, 480); g.save(); g.translate(135, 240); g.scale(z, z); g.translate(-135, -240); try { g.drawImage(vid, 0, 0, 270, 480); } catch (e) {} g.restore();
+        if (t < total) requestAnimationFrame(frame); else { vids.forEach(function (v) { v.pause(); }); try { ac.close(); } catch (e) {} }
+      })();
+    });
+    v53evidence(3, ok, ["clipes: " + modelName() + " (T01/T02) + transição " + (q("nxHmFlf") ? q("nxHmFlf").value : "kling3"), "eventos SFX: " + res.sfxCount + " (whoosh + sub-drop por corte + riser final)", "timbres de whoosh: " + Object.keys(window.__nxV5WhooshKinds || {}).join(", ")]);
+    return ok;
+  }
+  // TESTE 04 — direção musical: trilha local 135–155 BPM, grade de batidas, cortes alinhados às batidas, mix com ducking/whooshes
+  async function v53t4(box) {
+    var trk = await window.NX_V5.resolveTrack({ theme: "sport", preferred: "" });
+    if (!trk || !trk.buf) throw new Error("Nenhuma trilha local carregou: " + (trk && trk.tried ? trk.tried.slice(0, 2).join(" | ") : ""));
+    var bpm = Number(trk.bpm) || 0, beat = bpm ? 60 / bpm : 0;
+    var plan = window.NX_V5.items(15, window.NX_V5.blocks(15).map(function (_, i) { return "u" + i; }), []), acc = 0, raw = [];
+    plan.forEach(function (it) { raw.push(acc); acc += it.nxDur; });
+    var shift = [], snapped = raw.map(function (t) { if (!beat || t === 0) return t; var s = Math.round(t / beat) * beat; shift.push(Math.abs(s - t)); return s; });
+    var within = shift.filter(function (d) { return d <= 0.15; }).length, ratio = shift.length ? within / shift.length : 0, maxShift = shift.length ? Math.max.apply(null, shift) : 0;
+    window.__nxV5WhooshKinds = {};
+    var res = await window.NX_V5_HOOKS.mix({ voiceBuf: null, trackBuf: trk.buf, cutTimes: snapped.filter(function (t) { return t < 15; }), totalSec: 15, rate: 1 });
+    var rows = [
+      { ok: bpm >= 135 && bpm <= 155, t: "trilha esportiva energética 135–155 BPM", i: trk.file + " • " + (trk.title || "") + " • " + bpm + " BPM" },
+      { ok: res.hasTrack && res.trackDuration > 0 && res.trackRms > 0.003, t: "trilha carregada e mixada", i: res.trackDuration.toFixed(1) + "s • RMS " + res.trackRms.toFixed(3) },
+      { ok: ratio >= 0.8, t: "cortes sincronizados às batidas", i: within + "/" + shift.length + " cortes a ≤ 150ms de uma batida (batida a cada " + (beat * 1000).toFixed(0) + "ms) • ajuste máx " + (maxShift * 1000).toFixed(0) + "ms" },
+      { ok: res.sfxCount >= plan.length, t: "impactos e whooshes sobre a trilha", i: res.sfxCount + " eventos • timbres: " + Object.keys(window.__nxV5WhooshKinds || {}).join(", ") }
+    ];
+    var ok = rows.every(function (r) { return r.ok; });
+    verdict(box, ok, "TESTE 04 — Direção musical", rows);
+    var btn = el("button", "margin-top:6px;padding:6px 12px;border-radius:8px;border:1px solid #38bdf8;background:transparent;color:#7dd3fc;", "▶ Ouvir mix (trilha + impactos, 15s)"); btn.type = "button"; box.appendChild(btn);
+    btn.addEventListener("click", function () { var AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), s = ac.createBufferSource(); s.buffer = res.buffer; s.connect(ac.destination); s.start(0); });
+    v53evidence(4, ok, ["trilha: " + trk.file + " (" + bpm + " BPM, " + trk.duration.toFixed(1) + "s)", "cortes alinhados: " + within + "/" + shift.length + " • SFX: " + res.sfxCount, "tentativas de caminho que falharam: " + (trk.tried ? trk.tried.length : 0)]);
+    return ok;
+  }
+  async function v53t5(box) {
+    var r = await validateAudio(true);
+    v53evidence(5, r.ok, r.evidence);
+    return r.ok;
+  }
+  async function runV53(n) {
+    if (running) return;
+    setRunning(true); ctrl = new AbortController();
+    var box = q("nxHmV52"); box.innerHTML = ""; q("nxHmOut").innerHTML = "";
+    try {
+      var ok = await [null, v53t1, v53t2, v53t3, v53t4, v53t5][n](box);
+      v53set(n, !!ok, V53.version);
+      log(ok ? "✅ TESTE 0" + n + " APROVADO." : "⚠️ TESTE 0" + n + " reprovado — veja as linhas em ⚠️.");
+    } catch (e) { v53set(n, false); log("❌ " + (e && e.code ? "[" + e.code + "] " : "") + String(e && e.message || e)); }
+    finally { setRunning(false); ctrl = null; }
   }
   async function runV52(fn) {
     if (running) return;
