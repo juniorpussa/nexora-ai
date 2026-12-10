@@ -1904,7 +1904,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <select id="labScriptDuration">
                   <option value="auto" selected>🤖 Automático (Duração exata do vídeo)</option>
                   <option value="10">⚡ Vídeo 10s (~185–215 chars • Alvo 200)</option>
-                  <option value="15">🔥 Vídeo 15s (~285–325 chars • Alvo 305)</option>
+                  <option value="15">🔥 Vídeo 15s (~260–290 chars • Alvo 275)</option>
                   <option value="20">💎 Vídeo 20s (~390–435 chars • Alvo 412)</option>
                   <option value="30">🎬 Vídeo 30s (~590–650 chars • Alvo 620)</option>
                 </select>
@@ -1972,7 +1972,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <label for="studioVoiceDuration">2. Duração do Vídeo Alvo</label>
                 <select id="studioVoiceDuration">
                   <option value="10" selected>Vídeo 10s (~185–215 chars • Alvo 200)</option>
-                  <option value="15">Vídeo 15s (~285–325 chars • Alvo 305)</option>
+                  <option value="15">Vídeo 15s (~260–290 chars • Alvo 275)</option>
                   <option value="20">Vídeo 20s (~390–435 chars • Alvo 412)</option>
                   <option value="30">Vídeo 30s (~590–650 chars • Alvo 620)</option>
                 </select>
@@ -2770,7 +2770,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     // Calibração Dinâmica Ritmo Anúncio Profissional (~20,5 chars/seg • 10s = ~205 chars | 15s = ~308 | 20s = ~410 | 30s = ~615)
     const DURATION_CHAR_GUIDE = {
       10: { min: 185, max: 215, target: 200 },
-      15: { min: 285, max: 325, target: 305 },
+      15: { min: 260, max: 290, target: 275 },
       20: { min: 390, max: 435, target: 412 },
       30: { min: 590, max: 650, target: 620 }
     };
@@ -3119,7 +3119,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     window.NX_SPORT_MANIFEST_SCRIPT = function (nome, sec) {
       const n = String(nome || "").trim() || "Creatina";
       const d = Number(sec) || 10;
-      const range = d <= 12 ? { min: 185, target: 200, max: 215 } : d <= 17 ? { min: 285, target: 305, max: 325 } : d <= 24 ? { min: 390, target: 412, max: 435 } : { min: 590, target: 620, max: 650 };
+      const range = d <= 12 ? { min: 185, target: 200, max: 215 } : d <= 17 ? { min: 260, target: 275, max: 290 } : d <= 24 ? { min: 390, target: 412, max: 435 } : { min: 590, target: 620, max: 650 };
       const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
       const cta = " Clique na sacolinha aqui embaixo.";
       const prod = " " + n + " acompanha o seu treino, da primeira à última série.";
@@ -3383,7 +3383,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       const catPool = CATEGORY_BENEFITS[catKey] || CATEGORY_BENEFITS.universal;
       const univPool = CATEGORY_BENEFITS.universal;
       const dur = Number(sec) || 10;
-      const targetLen = dur <= 12 ? 200 : dur <= 17 ? 305 : dur <= 24 ? 412 : 620;
+      const targetLen = dur <= 12 ? 200 : dur <= 17 ? 275 : dur <= 24 ? 412 : 620;
       const hist = loadScriptHistory();
       const activePlat = document.getElementById("selAdPlatformInline")?.value || document.getElementById("selAdPlatform")?.value || "tiktok";
       const ctaList = getUrgencyPlatformCtaVariants(activePlat, meta);
@@ -3431,7 +3431,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         } else if (dur <= 17) {
           // 15s alvo ~308 chars (faixa 295–320)
           const raw15 = `${hook} ${ben1} ${proof} ${cta}`;
-          candidate = raw15.length < 285 ? `${hook} ${ben1} ${proof} ${te1} ${cta}` : raw15;
+          candidate = raw15.length < 260 ? `${hook} ${ben1} ${proof} ${te1} ${cta}` : raw15;
           sig = `15-${catKey}-${th}-${tb}-${tp}-${tc}`;
         } else if (dur <= 24) {
           // 20s alvo ~410 chars (faixa 395–425)
@@ -6567,7 +6567,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (vRms > 0.003) vg.gain.setValueAtTime(Math.max(0.5, Math.min(2.6, 0.17 / vRms)), startAt);
         vSrc.connect(vg);
         vg.connect(comp);
-        vSrc.start(startAt, voiceTrimForSubs);
+        vSrc.start(startAt + (window.__nxVoiceOffset || 0), voiceTrimForSubs);
         vSrc.stop(totalSec + 0.04);
       }
 
@@ -6815,8 +6815,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const pa = window.NX_V5.auditPlan(sec, items), fa = window.NX_V5.frameAudit(), a = window.__nxV5Audio || null;
       const rows = pa.checks.map((c) => ({ ok: c.ok, t: c.id.replace(/_/g, " "), i: c.info }));
       rows.push({ ok: !fa || !fa.pairs.some((x) => x.dist < 10), t: "quadros repetidos entre cenas", i: fa ? fa.pairs.length + " pares comparados (aHash ≥ 10/64)" : "não medido" });
-      rows.push({ ok: Boolean(a) && a.maxGap <= 0.4 && !a.overflow && a.voiceRealSec >= sec * 0.75, t: "locução cobre o vídeo sem buracos mudos", i: a ? "áudio real " + a.voiceRealSec.toFixed(2) + "s • fala " + a.speechStart.toFixed(2) + "–" + a.speechEnd.toFixed(2) + "s • maior pausa " + a.maxGap.toFixed(2) + "s • taxa " + a.rate.toFixed(2) + "x" : "sem locução medida" });
-      rows.push({ ok: Boolean(out && out.musicMixedOk), t: "trilha mixada na faixa final", i: out && out.musicMixedOk ? "sim (ducking sob a voz)" : "NÃO mixada" });
+      rows.push({ ok: Boolean(a) && a.maxGap <= 0.4 && !a.overflow && !a.tooEarly && Math.abs(a.speechStart - 0.1) <= 0.06, t: "locução 0,10s → " + (sec - 1.4).toFixed(1) + "–" + (sec - 0.6).toFixed(1) + "s sem buracos mudos", i: a ? "fala " + a.speechStart.toFixed(2) + "–" + a.speechEnd.toFixed(2) + "s • maior pausa " + a.maxGap.toFixed(2) + "s • taxa " + a.rate.toFixed(2) + "x • pausas aparadas " + (a.trimmedPauses || 0).toFixed(2) + "s" : "sem locução medida" });
+      const trk = window.__nxV5Track;
+      rows.push({ ok: Boolean(out && out.musicMixedOk), t: "trilha mixada na faixa final", i: out && out.musicMixedOk ? "sim (ducking sob a voz)" + (trk ? " • " + trk.file + (trk.duration ? " (" + trk.duration.toFixed(1) + "s" + (trk.bpm ? ", " + trk.bpm + " BPM" : "") + ")" : "") : "") : "NÃO mixada" });
       rows.push({ ok: Boolean(out && out.voiceMixedOk), t: "narração mixada", i: out && out.voiceMixedOk ? "sim" : "NÃO mixada" });
       rows.push({ ok: (window.__nxV5SfxN || 0) >= items.length - 1, t: "whooshes/impactos renderizados em cada corte", i: (window.__nxV5SfxN || 0) + " SFX para " + items.length + " planos" });
       rows.push({ ok: !capCfg || capCfg.pos !== "top", t: "legenda única na zona segura 72,5% (sem topo, sem simultâneas)", i: capCfg ? "posição " + capCfg.pos + " • 1 bloco ativo por vez • CTA completa até o último quadro" : "sem legenda" });
@@ -6833,10 +6834,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const tmp = new (window.AudioContext || window.webkitAudioContext)();
       let vBuf, tBuf = null;
       try { vBuf = await tmp.decodeAudioData(o.voiceBuf.slice(0)); if (o.trackBuf) tBuf = await tmp.decodeAudioData(o.trackBuf.slice(0)); } finally { try { await tmp.close(); } catch (e) {} }
-      const gp = nxVoiceGaps(vBuf), rate = Math.max(1, Math.min(1.12, Number(o.rate) || 1));
+      const gp = nxVoiceGaps(vBuf), rate = Math.max(1, Math.min(1.24, Number(o.rate) || 1));
       const vStart = 0.1, vs = off.createBufferSource(); vs.buffer = vBuf; vs.playbackRate.value = rate;
       const vg = off.createGain(); vs.connect(vg); vg.connect(comp);
-      vs.start(vStart, Math.max(0, gp.start - 0.02));
+      vs.start(vStart, Math.max(0, gp.start));
       const speechEnd = vStart + (gp.end - gp.start) / rate;
       if (tBuf) {
         const ts = off.createBufferSource(); ts.buffer = tBuf; ts.loop = true; const tg = off.createGain(), open = 0.42, duck = open * 0.562; tg.gain.setValueAtTime(open, 0);
@@ -6848,13 +6849,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       cuts.forEach((t, idx) => { scheduleTvWhoosh(off, comp, nBuf, t, 0.98, idx % 2 === 0 ? 1 : -1); scheduleTvSubDrop(off, comp, t, 0.9); });
       scheduleTvRiser(off, comp, total - 2.0, total - 0.25, 0.98); scheduleTvSubDrop(off, comp, total - 0.25, 1.0);
       const buffer = await off.startRendering();
-      return { buffer, voiceStart: vStart, voiceEnd: speechEnd, maxGap: gp.maxGap / rate, gaps: gp.gaps.length, rate, sfxCount: cuts.length + 2, totalSec: total, hasTrack: Boolean(tBuf) };
+      const rmsOf = (b, secs) => { const c = b.getChannelData(0), n = Math.min(c.length, Math.floor(b.sampleRate * secs)); let a = 0; for (let i = 0; i < n; i += 3) a += c[i] * c[i]; return Math.sqrt(a / Math.max(1, n / 3)); };
+      return { buffer, voiceStart: vStart, voiceEnd: speechEnd, maxGap: gp.maxGap / rate, gaps: gp.gaps.length, rate, sfxCount: cuts.length + 2, totalSec: total, hasTrack: Boolean(tBuf), trackDuration: tBuf ? tBuf.duration : 0, trackRms: tBuf ? rmsOf(tBuf, Math.min(total, tBuf.duration)) : 0, mixRms: rmsOf(buffer, total) };
     }
     window.NX_V5_HOOKS = {
       mix: nxV5MixPreview,
       genVoice: async (text) => { const r = await generateVoiceWithTripleFallback(text, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, () => {}, null); return r && r.audioUrl ? r.audioUrl : ""; },
       captionBlocks: (text, buf) => buildWordTimingsFromWhisperOrEstimate(text, null, buf, 1, 0, 0),
       trackFile: () => (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || window.__nxPreselectedTrack || "",
+      tighten: (ab) => window.NX_V5.tightenVoice(ab, 0.28),
     };
 
     async function renderHollywoodMaster(mediaItems, totalSec, dna, editMode, withSfx, audioCtx, soundtrackArrayBuf, voiceoverArrayBuf = null, allowLightBg = false, captionCfg = null) {
@@ -6982,7 +6985,20 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (decodeCtx) {
         if (voiceoverArrayBuf) {
           try {
-            const rawVoice = await decodeCtx.decodeAudioData(voiceoverArrayBuf.slice(0));
+            let nxVab = voiceoverArrayBuf;
+            window.__nxVoiceOffset = 0; window.__nxV5Tighten = null;
+            if (window.__nxV5Active && window.NX_V5 && typeof window.NX_V5.tightenVoice === "function") {
+              try {
+                const tv = await window.NX_V5.tightenVoice(voiceoverArrayBuf, 0.28);
+                if (tv && tv.kept && tv.buffer) {
+                  nxVab = tv.buffer;
+                  if (Array.isArray(alignedWhisperChunks)) alignedWhisperChunks = alignedWhisperChunks.map((c) => (c && Array.isArray(c.timestamp) ? { ...c, timestamp: [typeof c.timestamp[0] === "number" ? tv.map(c.timestamp[0]) : c.timestamp[0], typeof c.timestamp[1] === "number" ? tv.map(c.timestamp[1]) : c.timestamp[1]] } : c));
+                  window.__nxV5Tighten = { trimmed: tv.trimmed };
+                  console.info("[V5.2b] pausas internas > 0,28s aparadas:", tv.trimmed + "s removidos");
+                }
+              } catch (tvErr) { console.warn("[V5.2b] aparo de pausas indisponível:", tvErr && tvErr.message); }
+            }
+            const rawVoice = await decodeCtx.decodeAudioData(nxVab.slice(0));
             if (broadcastVoiceOn && window.NEXORA_AUDIO_STUDIO && typeof window.NEXORA_AUDIO_STUDIO.processBroadcastVoice === "function") {
               const proc = await window.NEXORA_AUDIO_STUDIO.processBroadcastVoice(rawVoice, alignedWhisperChunks, totalSec);
               if (proc && proc.buffer) {
@@ -7075,12 +7091,21 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // v186: antecipa a fala em 0,25s (leve aceleração, sem cortar palavras) quando ela terminaria nos últimos 0,4s do vídeo — fecha antes do fim
         window.__nxVoiceRate = 1;
         const nxSportLock = Boolean(window.__nxV5Active) || (typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP()); // V5.0 + v187: modo esportivo = 450 frames / 15,000s cravados (a fala acelera, a duração nunca estica)
-        if (nxVoiceRealSec >= 3 && nxVoiceRealSec > totalSec - 0.4) {
+        if (window.__nxV5Active && window.NX_V5 && typeof window.NX_V5.voiceRate === "function") {
+          // V5.2b: mede só a fala (sem silêncio de borda); início exato em 0,10s e fim em totalSec-1,4 … totalSec-0,6 (15s: 13,6–14,4s)
+          const gpv = nxVoiceGaps(voiceDecodedForSubs), spoken = Math.max(0, gpv.end - gpv.start);
+          if (spoken > 1) {
+            const rate = window.NX_V5.voiceRate(spoken, totalSec);
+            window.__nxVoiceRate = rate;
+            window.__nxVoiceOffset = Number(Math.max(0, 0.10 - Math.max(0, gpv.start - voiceTrimForSubs) / rate).toFixed(3));
+            nxVoiceRealSec = Number((window.__nxVoiceOffset + Math.max(0.5, gpv.end - voiceTrimForSubs) / rate).toFixed(3));
+          }
+        } else if (nxVoiceRealSec >= 3 && nxVoiceRealSec > totalSec - 0.4) {
           const rate = nxSportLock ? Math.min(1.12, nxVoiceRealSec / Math.max(1, totalSec - 0.45)) : Math.min(1.05, nxVoiceRealSec / (nxVoiceRealSec - 0.25));
           window.__nxVoiceRate = rate; nxVoiceRealSec = Number((nxVoiceRealSec / rate).toFixed(3));
         }
         window.__nxVoiceRealSec = nxVoiceRealSec;
-        if (window.__nxV5Active) { const gp = nxVoiceGaps(voiceDecodedForSubs); window.__nxV5Audio = { voiceRealSec: nxVoiceRealSec, speechStart: gp.start, speechEnd: gp.end, maxGap: gp.maxGap, gaps: gp.gaps.length, rate: window.__nxVoiceRate || 1, totalSec, overflow: nxVoiceRealSec > totalSec - 0.3 }; console.info("[V5.2] locução medida:", window.__nxV5Audio); }
+        if (window.__nxV5Active) { const gp = nxVoiceGaps(voiceDecodedForSubs), rt = window.__nxVoiceRate || 1, vo = window.__nxVoiceOffset || 0; window.__nxV5Audio = { voiceRealSec: nxVoiceRealSec, speechStart: vo + Math.max(0, gp.start - voiceTrimForSubs) / rt, speechEnd: nxVoiceRealSec, maxGap: gp.maxGap / rt, gaps: gp.gaps.length, rate: rt, totalSec, trimmedPauses: (window.__nxV5Tighten && window.__nxV5Tighten.trimmed) || 0, overflow: nxVoiceRealSec > totalSec - 0.6 + 0.001, tooEarly: nxVoiceRealSec < totalSec - 1.4 - 0.001 }; console.info("[V5.2b] locução medida:", window.__nxV5Audio); }
         console.info("[v185] duração real da narração:", { audioDuration: elDur, buffer: bufDur, trim: voiceTrimForSubs, travada: nxVoiceRealSec, totalSec });
         if (!nxSportLock && nxVoiceRealSec + 0.2 > totalSec) totalSec = Number((nxVoiceRealSec + 0.35).toFixed(2)); // nunca cortar a fala no meio
       }
@@ -7130,7 +7155,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (typeof window.NX_SHIELD_TIKTOK_COPY === "function") {
           cleanCaptionText = window.NX_SHIELD_TIKTOK_COPY(cleanCaptionText) || cleanCaptionText;
         }
-        captionBlocks = buildWordTimingsFromWhisperOrEstimate(cleanCaptionText, alignedWhisperChunks, voiceDecodedForSubs, window.__nxVoiceRate || 1.0, 0.0, voiceTrimForSubs);
+        captionBlocks = buildWordTimingsFromWhisperOrEstimate(cleanCaptionText, alignedWhisperChunks, voiceDecodedForSubs, window.__nxVoiceRate || 1.0, window.__nxVoiceOffset || 0.0, voiceTrimForSubs);
         if (nxVoiceRealSec > 0) { // v185: janela das legendas travada em [0, duração real do MP3]
           captionBlocks = captionBlocks.filter((b) => b && b.start < nxVoiceRealSec).map((b) => (b.end > nxVoiceRealSec ? { ...b, end: Math.max(b.start + 0.06, nxVoiceRealSec) } : b));
         }
@@ -7893,7 +7918,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           vg.gain.setValueAtTime(1.12, startAt);
           vSrc.playbackRate.value = window.__nxVoiceRate || 1.0;
           vSrc.connect(vg); vg.connect(comp);
-          vSrc.start(startAt, voiceTrimForSubs);
+          vSrc.start(startAt + (window.__nxVoiceOffset || 0), voiceTrimForSubs);
           vSrc.stop(startAt + totalSec + 0.20);
         }
         if (soundtrackDecoded) {
@@ -9032,7 +9057,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         window.__NEXORA_ROLL_UNIQUE_RUN__(dna.id);
       }
       const actPlan = retryState ? retryState.actPlan : (nxV5On
-        ? window.NX_V5.blocks(targetSec).map((b, k, arr) => ({ key: `v5_${b.kind}_${k}`, editMove: "hardCut", trans: "hardCut", role: b.kind === "b2" ? "person_action_1" : "v5_" + b.kind, sceneTotal: arr.length, sceneIndex: k, sceneIndices: [k], kitKeys: ["frontal"], kitExclusive: false, isHuman: b.kind === "b2", v5Kind: b.kind, shortLabel: b.label }))
+        ? window.NX_V5.blocks(targetSec).map((b, k, arr) => ({ key: `v5_${b.kind}_${k}`, editMove: "hardCut", trans: "hardCut", role: (b.kind === "b2" || b.kind === "s") ? "person_action_1" : "v5_" + b.kind, sceneTotal: arr.length, sceneIndex: k, sceneIndices: [k], kitKeys: ["frontal"], kitExclusive: false, isHuman: (b.kind === "b2" || b.kind === "s"), v5Kind: b.kind, shortLabel: b.label }))
         : isVeoContinuous
         ? (() => {
             // v134 motor limpo dual: SEMPRE 2 clipes de 4s em paralelo (Shot 1 dolly-in frontal | Shot 2 slider glide 3/4 de textura)
@@ -10067,6 +10092,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         else if (!isCleanExportNow && aiMusicUrl) {
           try { soundtrackBuf = await (await fetchMediaBlob(aiMusicUrl)).arrayBuffer(); } catch {}
         }
+
+        // V5.2b: trilha local ENERGÉTICA coerente com o nicho (URL absoluta + buffer validado com duração > 0). Nunca renderiza sem trilha por falha de caminho.
+        window.__nxV5Track = null;
+        if (nxV5On && !isCleanExportNow && mKey !== "custom" && mKey !== "mute" && !soundtrackBuf && window.NX_V5 && typeof window.NX_V5.resolveTrack === "function") {
+          try {
+            const rt = await window.NX_V5.resolveTrack({ theme: window.NX_V5.theme(), preferred: (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || window.__nxPreselectedTrack || "" });
+            if (rt && rt.buf) { soundtrackBuf = rt.buf; window.__nxV5Track = { file: rt.file, duration: rt.duration, bpm: rt.bpm, title: rt.title }; console.info("[V5.2b] trilha local carregada:", window.__nxV5Track); }
+            else console.warn("[V5.2b] nenhuma trilha local carregou:", rt && rt.tried);
+          } catch (trErr) { console.warn("[V5.2b] resolveTrack falhou:", trErr && trErr.message); }
+        } else if (nxV5On && soundtrackBuf) { window.__nxV5Track = { file: (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || "trilha selecionada", duration: 0, bpm: 0, title: "" }; }
 
         let nativeAudioUsed = false;
         if (!isCleanExportNow && isVeoNative && mKey !== "custom" && mKey !== "mute") {
@@ -12492,7 +12527,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const isPerfumeScript = /\b(perfume|parfum|eau\s*de|colonia|fragrancia|body\s*splash|essencia|desodorante|sabah\s*al\s*ward|lattafa|oud)\b/i.test(normProdDesc);
         const scriptCat = isPerfumeScript ? "perfume" : ((window.NX_IS_SOLID && window.NX_IS_SOLID(normProdDesc)) ? "solid_tool" : cat);
         const dur = Number(vidSec) || 10;
-        const targetLen = dur <= 12 ? 200 : dur <= 17 ? 305 : dur <= 24 ? 412 : 620;
+        const targetLen = dur <= 12 ? 200 : dur <= 17 ? 275 : dur <= 24 ? 412 : 620;
 
         const stripDanglingTailPt = (phrase) => {
           let p = String(phrase || "").replace(/\s+/g, " ").replace(/[,;:.\-–—]+$/g, "").trim();
@@ -16727,7 +16762,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const lim = d <= 12
       ? { min: 185, target: 200, max: 215 }
       : d <= 17
-        ? { min: 285, target: 305, max: 325 }
+        ? { min: 260, target: 275, max: 290 }
         : d <= 24
           ? { min: 390, target: 412, max: 435 }
           : { min: 590, target: 620, max: 650 };
@@ -16868,7 +16903,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       : [`Garanta o seu agora e transforme sua rotina!`];
     const ctas = ctasRaw.map(shieldTikTokCta);
     const d = Number(sec) || 10;
-    const target = d <= 12 ? 200 : d <= 17 ? 305 : d <= 24 ? 412 : 620;
+    const target = d <= 12 ? 200 : d <= 17 ? 275 : d <= 24 ? 412 : 620;
     const specsRaw = String((window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) || f.desc || "").replace(/\s+/g, " ").trim();
     const cleanSpec = specsRaw && specsRaw.length >= 16 && specsRaw.length <= 120 && !/R\$\s*\d|http/i.test(specsRaw)
       ? `${specsRaw.replace(/[.!?]+$/, "")}.`
@@ -16939,7 +16974,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         action: "generate_script", task: CFG.scriptTask, nicheId: n.v14, nicheKey: n.key, nicheSub: n.sub, nicheLabel: n.label,
         productName: prod, shortName: shortProductName(prod), visualDescription: f.desc, macroDetail: f.macro,
         specsSummary: specs.specsSummary || "", restrictions: specs.restrictions || [],
-        durationSec: d, targetChars: d <= 12 ? 200 : d <= 17 ? 305 : d <= 24 ? 412 : 620,
+        durationSec: d, targetChars: d <= 12 ? 200 : d <= 17 ? 275 : d <= 24 ? 412 : 620,
         platform: $("selAdPlatformInline")?.value || "tiktok", structure: "gancho > beneficio > prova > cta", language: "pt-BR",
         temperature: 0.95,
         useCreativeDirector: true, directorImage: window.__nxDirectorImg || "",

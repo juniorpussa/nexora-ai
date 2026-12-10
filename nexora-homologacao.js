@@ -252,20 +252,23 @@
     var d = await api({ task: "generate_script", action: "generate_script", productName: product, durationSec: 15, platform: "tiktok", variationNonce: String(Date.now()) });
     var script = String(d.narrationText || d.script || d.text || "").trim();
     log("  roteiro: " + script.length + " caracteres");
-    var rows = scriptIssues(script, 285, 325);
+    var rows = scriptIssues(script, 260, 290);
     if (!S.v52Voice || S.v52Voice.text !== script) { log("  gerando locução (1 geração; fica em cache para repetir a validação sem custo)..."); var url = await hooks.genVoice(script); if (!url) throw new Error("Locução indisponível agora."); S.v52Voice = { text: script, buf: await (await urlToBlob(url)).arrayBuffer() }; }
-    var trackFile = hooks.trackFile(), trackBuf = null;
-    if (!trackFile && window.NEXORA_TRACK_CATALOG) { var tr = window.NEXORA_TRACK_CATALOG.tracks.filter(function (x) { return x.energetic && x.bpm >= 120; })[0]; trackFile = tr ? tr.file : ""; }
-    if (trackFile && /^tracks\//.test(trackFile)) { try { var rt = await fetch("./" + trackFile); if (rt.ok) trackBuf = await rt.arrayBuffer(); } catch (e) {} }
+    log("  carregando trilha energética local (URL absoluta + validação do buffer)...");
+    var trk = await window.NX_V5.resolveTrack({ theme: window.NX_V5.theme(), preferred: hooks.trackFile() }), trackBuf = trk && trk.buf ? trk.buf : null, trackFile = trk ? trk.file : "";
+    if (trk && trk.tried && trk.tried.length) log("  tentativas de trilha que falharam: " + trk.tried.slice(0, 3).join(" | "));
     var plan = window.NX_V5.items(15, window.NX_V5.blocks(15).map(function (_, i) { return "u" + i; }), []), acc = 0, cuts = [];
     plan.forEach(function (it) { cuts.push(Number(acc.toFixed(3))); acc += it.nxDur; });
-    var AC = window.AudioContext || window.webkitAudioContext, tmp = new AC(), vBuf = await tmp.decodeAudioData(S.v52Voice.buf.slice(0)); try { await tmp.close(); } catch (e) {}
-    var gp0 = window.NX_V5_VOICE_GAPS(vBuf), raw = gp0.end - gp0.start, rate = raw > 14.2 ? Math.min(1.12, raw / 14.2) : 1;
-    var res = await hooks.mix({ voiceBuf: S.v52Voice.buf, trackBuf: trackBuf, cutTimes: cuts, totalSec: 15, rate: rate });
-    rows.push({ ok: res.voiceStart <= 0.6, t: "locução começa cedo", i: "início em " + res.voiceStart.toFixed(2) + "s" });
-    rows.push({ ok: res.voiceEnd <= 14.5, t: "locução termina com folga", i: "fim em " + res.voiceEnd.toFixed(2) + "s (limite 14,5s) • duração medida " + raw.toFixed(2) + "s • taxa " + rate.toFixed(2) + "x" });
+    // 1) apara pausas internas > 0,28s  2) mede só a fala  3) taxa 1.15–1.24x quando > 14,3s  4) início 0,10s e fim 13,6–14,4s
+    var tv = await window.NX_V5.tightenVoice(S.v52Voice.buf, 0.28), voiceAb = tv && tv.buffer ? tv.buffer : S.v52Voice.buf;
+    var AC = window.AudioContext || window.webkitAudioContext, tmp = new AC(), vBuf = await tmp.decodeAudioData(voiceAb.slice(0)); try { await tmp.close(); } catch (e) {}
+    var gp0 = window.NX_V5_VOICE_GAPS(vBuf), raw = gp0.end - gp0.start, rate = window.NX_V5.voiceRate(raw, 15);
+    var res = await hooks.mix({ voiceBuf: voiceAb, trackBuf: trackBuf, cutTimes: cuts, totalSec: 15, rate: rate });
+    rows.push({ ok: Math.abs(res.voiceStart - 0.1) <= 0.05, t: "locução começa em 0,10s", i: "início em " + res.voiceStart.toFixed(2) + "s" });
+    rows.push({ ok: res.voiceEnd >= 13.6 - 0.001 && res.voiceEnd <= 14.4 + 0.001, t: "locução termina entre 13,6s e 14,4s", i: "fim em " + res.voiceEnd.toFixed(2) + "s • fala medida " + raw.toFixed(2) + "s • taxa " + rate.toFixed(2) + "x (pausas aparadas: " + (tv && tv.trimmed ? tv.trimmed.toFixed(2) : "0.00") + "s)" });
     rows.push({ ok: res.maxGap <= 0.4, t: "sem buracos mudos > 0,4s", i: "maior pausa " + res.maxGap.toFixed(2) + "s" });
-    rows.push({ ok: res.hasTrack, t: "trilha na faixa", i: res.hasTrack ? trackFile + " (ducking sob a voz)" : "SEM trilha (arquivo local não encontrado)" });
+    rows.push({ ok: Boolean(trackBuf) && res.hasTrack && res.trackDuration > 0, t: "trilha carregada (duração > 0s)", i: res.hasTrack ? trackFile + " • " + res.trackDuration.toFixed(1) + "s" + (trk && trk.bpm ? " • " + trk.bpm + " BPM energético" : "") : "SEM trilha — nenhuma faixa local carregou" + (trk && trk.tried && trk.tried.length ? " (" + trk.tried[0] + ")" : "") });
+    rows.push({ ok: res.hasTrack && res.trackRms > 0.003 && res.mixRms > 0.01, t: "trilha efetivamente mixada", i: res.hasTrack ? "RMS da faixa " + res.trackRms.toFixed(3) + " • RMS do mix " + res.mixRms.toFixed(3) + " (ducking sob a voz)" : "não mixada" });
     rows.push({ ok: res.sfxCount >= plan.length, t: "whooshes/impactos", i: res.sfxCount + " eventos para " + plan.length + " planos (+ riser final)" });
     verdict(box, rows.every(function (r) { return r.ok; }), "Locução + Roteiro + Trilha + Whooshes (15s)", rows);
     var blocks = hooks.captionBlocks(script, vBuf);

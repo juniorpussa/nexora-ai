@@ -12,22 +12,30 @@
   if (window.NX_V5) return;
   var W = 720, H = 1280;
 
-  // ---------------------------------------------------------------- plano V5.2 (espelha v5BlockCount do servidor)
-  // 15s = 13 planos: B1 4 planos (4,6s) + B2 8 planos (2 cenas independentes, 7,2s) + B3 Hero final (3,2s).
+  // ---------------------------------------------------------------- plano V5.2b (espelha v5BlockCount do servidor)
+  // 15s = 9 cenas independentes / 14 planos: B1 (gancho + palco, 4 planos, 4,6s) + 3 clipes de ação (2 planos cada)
+  // intercalados com 3 cenas-foto animadas (1 plano cada, pessoa/local/ângulo/ação distintos) + Hero final (3,2s).
   // Faixa de planos validada: 12–16 em 15s, proporcional nas demais durações.
-  function actionCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 2 : sec <= 17 ? 2 : sec <= 24 ? 3 : 5; }
+  function actionCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 2 : sec <= 17 ? 3 : sec <= 24 ? 5 : 8; }
+  function stillCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 2 : sec <= 17 ? 3 : sec <= 24 ? 4 : 7; }
   function blocks(sec) {
     var out = [{ kind: "b1", variant: 0, label: "Bloco 1 • Gancho & Transição Imersiva (Kling 3.0 Pro FLF)" }];
-    for (var i = 0; i < actionCount(sec); i++) out.push({ kind: "b2", variant: i, label: "Bloco 2." + (i + 1) + " • Cena " + (i + 1) + " de Prova de Uso real (Kling 2.6 Pro)" });
+    var n = actionCount(sec), S = stillCount(sec);
+    for (var i = 0; i < n; i++) {
+      out.push({ kind: "b2", variant: i, label: "Bloco 2." + (i + 1) + " • Cena " + (i + 1) + " de Prova de Uso real (Kling 2.6 Pro)" });
+      if (i < S) out.push({ kind: "s", variant: n + i, label: "Cena-foto " + (i + 1) + " • pessoa/local/ângulo independentes (FLUX, sem produto)" });
+    }
     out.push({ kind: "b3", variant: 0, label: "Bloco 3 • Hero Blindado (FLUX.2 Edit + Kling 2.6 Pro)" });
     return out;
   }
   function planRange(sec) { var f = (Number(sec) || 15) / 15; return { min: Math.round(12 * f), max: Math.round(16 * f) }; }
   function timeline(sec) {
     sec = Number(sec) || 15;
-    var short = sec <= 12, hero = short ? 3.0 : 3.2, b1 = short ? 3.4 : 4.6, n = actionCount(sec);
-    var per = (sec - hero - b1) / n, pc = Math.max(2, Math.round(per / 0.9));
-    return { sec: sec, hero: hero, b1: b1, n: n, per: per, pc: pc, k1: short ? 3 : 4 };
+    var short = sec <= 12, hero = short ? 3.0 : 3.2, b1 = short ? 3.4 : 4.6, n = actionCount(sec), S = stillCount(sec);
+    var D = short ? 0.8 : 1.0; // cena-foto: corte rápido
+    var per = (sec - hero - b1 - S * D) / n, k1 = short ? 3 : 4, rg = planRange(sec);
+    var pc = Math.max(1, Math.round(((rg.min + rg.max) / 2 - k1 - S - 1) / n));
+    return { sec: sec, hero: hero, b1: b1, n: n, S: S, still: D, per: per, pc: pc, k1: k1 };
   }
   // punch-in/out de 0ms nos cortes (sem cross-dissolve/flash). Hero e palco: SEMPRE 1.04x–1.08x (nunca corta a embalagem)
   var B1_Z = [[1.07, 1.00], [1.00, 1.05], [1.06, 1.02], [1.04, 1.08]];
@@ -47,6 +55,10 @@
       if (b.kind === "b1") {
         var d1 = tl.b1 / tl.k1, s0 = tl.sec <= 12 ? 0.12 : 0, s1 = tl.sec <= 12 ? 0.96 : 1, sp = (s1 - s0) / tl.k1;
         for (var k = 0; k < tl.k1; k++) mk(k, d1, s0 + sp * k, s0 + sp * (k + 1), k === tl.k1 - 1 ? [1.04, 1.08] : B1_Z[k % 3], (k % 2 ? -10 : 10));
+      } else if (b.kind === "s") {
+        out.push({ type: "image", url: urls[i], cutIdx: i, dualScene: -1, sportScene: -1, nxWhip: false, cutStyle: "continuous_10s", noArtTransitions: true,
+          sliceStart: 0, sliceEnd: 1, nxDur: Number(tl.still.toFixed(3)), v5Move: { z0: (b.variant % 2) ? 1.12 : 1.02, z1: (b.variant % 2) ? 1.03 : 1.11, pan: (b.variant % 2) ? -16 : 16 },
+          act: { key: "v5_s_" + b.variant, editMove: "hardCut", trans: "hardCut", role: "v5_s", v5Kind: "s" } });
       } else if (b.kind === "b2") {
         var dp = tl.per / tl.pc, span = dp / 5, st = 0.05 + ((b.variant % 2) * 0.03);
         for (var j = 0; j < tl.pc; j++) mk(j, dp, st + span * j, st + span * (j + 1), B2_Z[(b.variant + j) % B2_Z.length], ((j + b.variant) % 2 ? -14 : 14));
@@ -80,7 +92,9 @@
     var zbad = prod.filter(function (x) { var lo = Math.min(x.v5Move.z0, x.v5Move.z1), hi = Math.max(x.v5Move.z0, x.v5Move.z1); return lo < 1.04 - 1e-6 || hi > 1.08 + 1e-6; });
     add("zoom_produto_4a8", prod.length > 0 && zbad.length === 0, "planos de apresentação do produto entre 1.04x e 1.08x" + (zbad.length ? " — violado" : ""));
     var scenes = {}; its.forEach(function (x) { scenes[x.cutIdx] = 1; });
-    add("cenas_independentes", Object.keys(scenes).length >= Math.min(4, blocks(sec).length), Object.keys(scenes).length + " cenas/blocos independentes");
+    var nScenes = Object.keys(scenes).length + 1; // o Bloco 1 contém 2 cenas (quadro de impacto + palco do produto)
+    var needScenes = (Number(sec) || 15) <= 12 ? 7 : 9;
+    add("cenas_independentes", nScenes >= needScenes, nScenes + " cenas independentes (exigido " + needScenes + "+)");
     return { ok: checks.every(function (c) { return c.ok; }), checks: checks };
   }
 
@@ -123,6 +137,125 @@
       }
     }
     return { pairs: res, similar: similar };
+  }
+
+  // ---------------------------------------------------------------- TRILHA LOCAL (V5.2b): caminho absoluto + validação de buffer
+  // Resolve uma faixa ENERGÉTICA do catálogo local coerente com o nicho, baixa por URL ABSOLUTA (funciona em
+  // nexora-ai-czd.pages.dev e em qualquer subcaminho), valida que não é HTML/arquivo vazio e que decodifica com duração > 0.
+  var TRACK_NICHES = {
+    sport: ["fitness", "suplementos", "calcados", "universal"], beauty: ["beleza", "moda_feminina", "universal"], tech: ["tech", "ferramentas", "universal"],
+    fashion: ["moda_feminina", "calcados", "universal"], home: ["casa", "cozinha", "universal"], auto: ["automotivo", "ferramentas", "universal"],
+    pet: ["pet", "brinquedos", "universal"], generic: ["universal", "fitness"]
+  };
+  function trackName(v) { var m = /(?:^|[\/:])(?:tracks\/)?([A-Za-z0-9._-]+\.mp3)(?:[?#].*)?$/i.exec(String(v || "")); return m ? m[1] : ""; }
+  function trackUrls(name) {
+    var o = (typeof location !== "undefined" && location.origin && location.origin !== "null") ? location.origin : "";
+    var list = []; if (o) list.push(o + "/tracks/" + name); list.push("/tracks/" + name, "./tracks/" + name, "tracks/" + name);
+    return list.filter(function (u, i) { return list.indexOf(u) === i; });
+  }
+  async function ensureCatalog() {
+    if (window.NEXORA_TRACK_CATALOG && window.NEXORA_TRACK_CATALOG.tracks && window.NEXORA_TRACK_CATALOG.tracks.length) return window.NEXORA_TRACK_CATALOG.tracks;
+    await new Promise(function (ok) {
+      var sc = document.createElement("script"); sc.src = "/tracks/catalog.js?v=" + Date.now(); sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); setTimeout(ok, 8000);
+    });
+    return (window.NEXORA_TRACK_CATALOG && window.NEXORA_TRACK_CATALOG.tracks) || [];
+  }
+  async function loadTrackFile(name, tried) {
+    var urls = trackUrls(name);
+    for (var i = 0; i < urls.length; i++) {
+      try {
+        var r = await fetch(urls[i], { cache: "force-cache" });
+        var ct = String(r.headers.get("content-type") || "");
+        if (!r.ok || /text\/html|json/i.test(ct)) { tried.push(urls[i] + " → HTTP " + r.status + " " + ct); continue; }
+        var ab = await r.arrayBuffer();
+        if (ab.byteLength < 20000) { tried.push(urls[i] + " → arquivo pequeno (" + ab.byteLength + " B)"); continue; }
+        var AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
+        try {
+          var dec = await ac.decodeAudioData(ab.slice(0));
+          if (!(dec && dec.duration > 0)) { tried.push(urls[i] + " → duração 0"); continue; }
+          return { url: urls[i], buf: ab, duration: dec.duration };
+        } finally { try { await ac.close(); } catch (e) {} }
+      } catch (e) { tried.push(urls[i] + " → " + String(e && e.message || e).slice(0, 80)); }
+    }
+    return null;
+  }
+  // devolve { file, url, buf, duration, bpm, energetic, tried[] } ou { file:"", tried[] } se nada carregar
+  async function resolveTrack(opts) {
+    opts = opts || {};
+    var tried = [], tracks = await ensureCatalog(), th = opts.theme || theme(), want = TRACK_NICHES[th] || TRACK_NICHES.generic;
+    var cand = [];
+    var push = function (t) { if (t && t.file && cand.indexOf(t) < 0) cand.push(t); };
+    var byName = function (n) { return tracks.filter(function (t) { return trackName(t.file) === n; })[0]; };
+    var hot = function (t) { return t.energetic === true && Number(t.bpm) >= 120 && t.auto !== false && !t.excluded; };
+    var pre = trackName(opts.preferred); if (pre) { var pt = byName(pre); if (pt && hot(pt)) push(pt); }
+    var rank = function (t) { var n = 0; (t.niches || []).forEach(function (k) { var ix = want.indexOf(k); if (ix >= 0) n = Math.max(n, 10 - ix); }); return n * 100 + Number(t.punch || 0) * 5 + Math.min(200, Number(t.bpm || 0)) / 10; };
+    tracks.filter(hot).sort(function (a, b) { return rank(b) - rank(a); }).slice(0, 10).forEach(push);
+    tracks.filter(function (t) { return t.energetic === true; }).sort(function (a, b) { return Number(b.bpm) - Number(a.bpm); }).slice(0, 4).forEach(push);
+    for (var i = 0; i < cand.length && i < 12; i++) {
+      var name = trackName(cand[i].file); if (!name) continue;
+      var got = await loadTrackFile(name, tried);
+      if (got) return { file: "tracks/" + name, url: got.url, buf: got.buf, duration: got.duration, bpm: cand[i].bpm, title: cand[i].title || name, energetic: true, tried: tried };
+    }
+    return { file: "", url: "", buf: null, duration: 0, tried: tried };
+  }
+
+  // ---------------------------------------------------------------- LOCUÇÃO (V5.2b): taxa 1.15–1.24 quando > 14.3s, janela de fala 0.10s → 13.6–14.4s
+  // measured = duração real da fala (sem silêncio inicial/final), já sem pausas internas > 0.28s.
+  function voiceRate(measured, sec) {
+    sec = Number(sec) || 15; measured = Number(measured) || 0;
+    var START = 0.10, endMax = sec - 0.6, endMin = sec - 1.4; // 15s: termina entre 13,6s e 14,4s
+    var span = Math.max(1, endMax - START);
+    if (measured <= 0) return 1;
+    var r = measured > sec - 0.7 ? Math.max(1.15, measured / span) : measured / span; // > 14.3s ⇒ mínimo 1.15x
+    r = Math.min(1.24, r);
+    if (measured <= sec - 0.7 && r < 1) r = 1; // fala curta: nunca desacelera (evita voz arrastada)
+    // se a taxa mínima encurtaria demais a fala (< endMin), usa a menor taxa que ainda fecha em endMin
+    var end = START + measured / r;
+    if (end < endMin) r = Math.max(1, measured / Math.max(1, endMin - START + 0.0001));
+    return Number(r.toFixed(3));
+  }
+  function encodeWav(chs, sr) {
+    var n = chs[0].length, nc = chs.length, ab = new ArrayBuffer(44 + n * nc * 2), v = new DataView(ab), o = 0;
+    var ws = function (t) { for (var i = 0; i < t.length; i++) v.setUint8(o++, t.charCodeAt(i)); };
+    ws("RIFF"); v.setUint32(o, 36 + n * nc * 2, true); o += 4; ws("WAVEfmt "); v.setUint32(o, 16, true); o += 4; v.setUint16(o, 1, true); o += 2; v.setUint16(o, nc, true); o += 2;
+    v.setUint32(o, sr, true); o += 4; v.setUint32(o, sr * nc * 2, true); o += 4; v.setUint16(o, nc * 2, true); o += 2; v.setUint16(o, 16, true); o += 2; ws("data"); v.setUint32(o, n * nc * 2, true); o += 4;
+    for (var i = 0; i < n; i++) for (var c = 0; c < nc; c++) { var x = Math.max(-1, Math.min(1, chs[c][i])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+    return ab;
+  }
+  // apara silêncio inicial/final e comprime pausas internas > maxGap (padrão 0.28s) para ~0.16s. Devolve { buffer(ArrayBuffer WAV), map(t)->t', start, end, trimmed }
+  async function tightenVoice(arrayBuf, maxGap) {
+    maxGap = maxGap || 0.28;
+    var AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), buf;
+    try { buf = await ac.decodeAudioData(arrayBuf.slice(0)); } finally { try { await ac.close(); } catch (e) {} }
+    var sr = buf.sampleRate, ch0 = buf.getChannelData(0), step = Math.max(1, Math.round(sr * 0.01)), rms = [], peak = 0, i;
+    for (i = 0; i + step <= ch0.length; i += step) { var a = 0; for (var k = 0; k < step; k += 2) a += ch0[i + k] * ch0[i + k]; var r = Math.sqrt(a / (step / 2)); rms.push(r); if (r > peak) peak = r; }
+    var thr = Math.max(0.004, peak * 0.05), dt = step / sr, sp = rms.map(function (x) { return x > thr; });
+    var first = sp.indexOf(true), last = sp.lastIndexOf(true);
+    if (first < 0) return { buffer: arrayBuf, map: function (t) { return t; }, start: 0, end: 0, trimmed: 0, kept: false };
+    var pad = 0.03, keepGap = 0.16, segs = [], j = Math.max(0, first - Math.round(pad / dt));
+    // segmentos [ini, fim] em quadros a manter; pausas > maxGap viram keepGap
+    var cur = Math.max(0, first - Math.round(pad / dt)), trimmed = 0, run = 0, runStart = -1;
+    var gapFrames = Math.round(maxGap / dt), keepFrames = Math.round(keepGap / dt), padFrames = Math.round(pad / dt);
+    var endF = Math.min(rms.length, last + 1 + padFrames);
+    for (i = first; i <= last; i++) {
+      if (!sp[i]) { if (runStart < 0) runStart = i; }
+      else if (runStart >= 0) {
+        run = i - runStart;
+        if (run > gapFrames) { segs.push([cur, runStart + Math.round(keepFrames / 2)]); cur = i - Math.round(keepFrames / 2); trimmed += (run - keepFrames) * dt; }
+        runStart = -1;
+      }
+    }
+    segs.push([cur, endF]);
+    var total = 0; segs.forEach(function (sg) { total += (sg[1] - sg[0]) * step; });
+    var nc = buf.numberOfChannels, out = []; for (var c = 0; c < nc; c++) out.push(new Float32Array(total));
+    var pos = 0, mapSegs = [];
+    segs.forEach(function (sg) {
+      var from = sg[0] * step, len = (sg[1] - sg[0]) * step;
+      for (var c2 = 0; c2 < nc; c2++) { var src = buf.getChannelData(c2); for (var m = 0; m < len; m++) { var f = 1; if (m < 64) f = m / 64; else if (m > len - 64) f = (len - m) / 64; out[c2][pos + m] = src[from + m] * f; } }
+      mapSegs.push({ a: from / sr, b: (from + len) / sr, o: pos / sr }); pos += len;
+    });
+    var map = function (t) { for (var q = 0; q < mapSegs.length; q++) { var sg = mapSegs[q]; if (t <= sg.b) return Math.max(0, sg.o + Math.max(0, t - sg.a)); } var L = mapSegs[mapSegs.length - 1]; return L.o + (L.b - L.a); };
+    return { buffer: encodeWav(out, sr), map: map, start: 0, end: total / sr, trimmed: Number(trimmed.toFixed(3)), kept: trimmed > 0.01 || first > 0 };
   }
 
   // ---------------------------------------------------------------- liga/desliga (padrão: ligado)
@@ -338,8 +471,24 @@
       })();
     };
 
+    // cena-foto animada: T2I sem produto (créditos 0), pessoa/local/câmera/ação exclusivos da variante
+    var stillChain = function (i) {
+      var b = bl[i];
+      return (async function () {
+        try {
+          var key = "act" + b.variant + "s0";
+          var still = cache[key] || (cache[key] = await imgStep("still_action:" + b.variant, {}, "cena-foto independente", [i]));
+          o.onClip(i, still, still);
+        } catch (e) { fail(i, e); }
+      })();
+    };
+
     var jobs = [heroChain()];
-    bl.forEach(function (b, i) { if (b.kind === "b2" && missing.indexOf(i) >= 0) jobs.push(actionChain(i)); });
+    bl.forEach(function (b, i) {
+      if (missing.indexOf(i) < 0) return;
+      if (b.kind === "b2") jobs.push(actionChain(i));
+      else if (b.kind === "s") jobs.push(stillChain(i));
+    });
     await Promise.all(jobs);
 
     // ---- download único dos clipes (reaproveitado pela montagem) + AUDITORIA de quadros repetidos + regeneração SELETIVA
@@ -385,7 +534,7 @@
 
   window.NX_V5 = {
     enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
-    timeline: timeline, planRange: planRange, auditPlan: auditPlan, auditFrames: auditFrames,
+    resolveTrack: resolveTrack, trackName: trackName, voiceRate: voiceRate, tightenVoice: tightenVoice, stillCount: stillCount, timeline: timeline, planRange: planRange, auditPlan: auditPlan, auditFrames: auditFrames,
     blobs: function () { return (window.__nxV5Cache && window.__nxV5Cache.blobs) || {}; },
     frameAudit: function () { return (window.__nxV5Cache && window.__nxV5Cache.frameAudit) || null; }
   };

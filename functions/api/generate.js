@@ -2209,7 +2209,7 @@ function sportSupplementScriptV189(nome, sec) {
 function sportSupplementScriptV188(nome, sec) { return sportSupplementScriptV189(nome, sec); } // v189: compat.
 function sportSupplementScript(nome, sec) {
   const n = String(nome || "").trim() || "Creatina";
-  const range = scriptRangeFor(sec); // tabela por duração (10s 185–215 | 15s 285–325 | 20s 390–435 | 30s 590–650)
+  const range = scriptRangeFor(sec); // tabela por duração (10s 185–215 | 15s 260–290 | 20s 390–435 | 30s 590–650)
   const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
   const cta = " Clique na sacolinha aqui embaixo.";
   const prod = " " + n + " acompanha o seu treino, da primeira à última série.";
@@ -3215,12 +3215,12 @@ function stripInventedDosages(text, sourceText) {
 }
 // ============================================================================
 // CALIBRAÇÃO DE ROTEIRO POR DURAÇÃO (ritmo comercial 1,18x, folga de ~0,5s no fim) + INTEGRIDADE DO TEXTO
-// 10s: 185–215 | 15s: 285–325 | 20s: 390–435 | 30s: 590–650 caracteres. Estrutura: SUPER GANCHO (2,5s) → PROVA/BENEFÍCIO → SUPER CTA (2,5s).
+// 10s: 185–215 | 15s: 260–290 | 20s: 390–435 | 30s: 590–650 caracteres. Estrutura: SUPER GANCHO (2,5s) → PROVA/BENEFÍCIO → SUPER CTA (2,5s).
 // ============================================================================
 function scriptRangeFor(sec) {
   const s = Number(sec) || 10;
   return s <= 12 ? { min: 185, target: 200, max: 215 }
-    : s <= 17 ? { min: 285, target: 305, max: 325 }
+    : s <= 17 ? { min: 260, target: 275, max: 290 } // 15s: ritmo de TV, fala termina entre 13,6s e 14,4s
     : s <= 24 ? { min: 390, target: 412, max: 435 }
     : { min: 590, target: 620, max: 650 };
 }
@@ -3276,7 +3276,7 @@ async function generateNarrationScript(body, falKey) {
     .filter(Boolean)
     .slice(0, 6);
   const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.duration || 10) || 10));
-  const range = scriptRangeFor(sec); // 10s 185–215 | 15s 285–325 | 20s 390–435 | 30s 590–650
+  const range = scriptRangeFor(sec); // 10s 185–215 | 15s 260–290 | 20s 390–435 | 30s 590–650
   const targetChars = range.target;
   const platform = String(body.platform || "tiktok").toLowerCase();
   const isTikTokShop = !platform || platform.includes("tiktok");
@@ -5377,14 +5377,27 @@ const V5_THEMES = {
   },
 };
 // V5.2: cada clipe de ação é uma CENA independente (pessoa, local, luz e câmera diferentes) — nunca repete cena/personagem/ação/enquadramento
-const V5_VARIANTS = [
-  { person: "an adult woman in her late 20s with dark curly hair", setting: "bright modern interior with large windows and soft morning light", camera: "dynamic medium tracking shot at eye level" },
-  { person: "an adult man in his 30s with a short beard", setting: "urban street at dusk with warm neon reflections", camera: "low-angle wide shot with a slow push-in" },
-  { person: "an adult woman in her 40s with short silver-blonde hair", setting: "clean minimal studio with a colored seamless backdrop", camera: "tight close-up on the face and shoulders with subtle handheld motion" },
-  { person: "a young adult man with a shaved head and a relaxed smile", setting: "sunlit rooftop terrace with city skyline bokeh", camera: "over-the-shoulder shot with parallax depth" },
-  { person: "an adult woman with long straight black hair", setting: "cozy warm-lit room with wooden textures", camera: "high-angle three-quarter shot with a gentle orbit" },
-  { person: "a middle-aged man with grey temples and a confident expression", setting: "outdoor park in golden hour backlight", camera: "side tracking shot at walking speed with shallow depth of field" },
+const V5_PERSONS = [
+  "an adult woman in her late 20s with dark curly hair", "an adult man in his 30s with a short beard", "an adult woman in her 40s with short silver-blonde hair",
+  "a young adult man with a shaved head and a relaxed smile", "an adult woman with long straight black hair", "a middle-aged man with grey temples and a confident expression",
 ];
+const V5_SETTINGS = [
+  "bright modern interior with large windows and soft morning light", "urban street at dusk with warm neon reflections", "clean minimal studio with a colored seamless backdrop",
+  "sunlit rooftop terrace with city skyline bokeh", "cozy warm-lit room with wooden textures", "outdoor park in golden hour backlight",
+];
+const V5_CAMERAS = [
+  "dynamic medium tracking shot at eye level", "low-angle wide shot with a slow push-in", "tight close-up on the face and shoulders with subtle handheld motion",
+  "over-the-shoulder shot with parallax depth", "high-angle three-quarter shot with a gentle orbit", "side tracking shot at walking speed with shallow depth of field",
+];
+const V5_MOVES = [
+  "walking confidently toward the camera", "stretching both arms overhead and breathing in", "laughing candidly while looking away from the camera", "turning quickly toward the camera with a smile",
+  "leaning on a railing and looking into the distance", "adjusting hair or collar with empty hands", "jumping lightly in celebration", "sitting down and relaxing with a satisfied expression",
+];
+// cada cena (vi) combina pessoa × local × câmera × ação de forma diferente: nunca repete personagem na mesma ação/posição/enquadramento
+function v5Variant(vi) {
+  vi = Math.abs(vi | 0);
+  return { person: V5_PERSONS[vi % 6], setting: V5_SETTINGS[(vi + Math.floor(vi / 6)) % 6], camera: V5_CAMERAS[(vi * 5 + 1) % 6], move: V5_MOVES[vi % 8] };
+}
 function v5Theme(key) { return V5_THEMES[String(key || "")] ? String(key) : "generic"; }
 function v5Prompts(themeKey, actionIdx, salt) {
   const t = V5_THEMES[v5Theme(themeKey)];
@@ -5394,8 +5407,8 @@ function v5Prompts(themeKey, actionIdx, salt) {
     still_stage: "Photorealistic 9:16 vertical empty premium stage: a polished dark metal podium with a mirror-like reflection in the lower third, two soft volumetric spotlight beams from above, subtle " + t.accent + " rim light, gentle haze, calm EMPTY center of the podium reserved for a product, nothing on the surface. No product, no people, no hands, no text, no letters, no logos, no watermark.",
     still_studio: "Photorealistic 9:16 vertical empty premium product photography studio: seamless dark graphite backdrop and a brushed-steel tabletop in the lower third, large soft key light from the upper left, subtle cool rim light on the right with " + t.accent + " accents, gentle volumetric haze, shallow depth of field, calm EMPTY center area on the tabletop reserved for a product, nothing on the surface. No product, no jar, no people, no hands, no text, no letters, no logos, no watermark.",
     still_action: (() => {
-      const vi = (Math.abs(actionIdx | 0) + 3 * Math.abs(salt | 0)) % V5_VARIANTS.length, v = V5_VARIANTS[vi];
-      return "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2. Activity and mood: " + acts[Math.abs(actionIdx | 0) % acts.length] + " OVERRIDE the subject and place so this shot is visually distinct from every other shot of the commercial: the person is " + v.person + "; location: " + v.setting + "; camera: " + v.camera + ". Natural skin texture, authentic lifestyle moment." + V5_STILL_TAIL;
+      const v = v5Variant((Math.abs(actionIdx | 0) + 7 * Math.abs(salt | 0)));
+      return "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2. Overall mood of the commercial (inspiration only): " + acts[Math.abs(actionIdx | 0) % acts.length] + " THIS shot must be visually distinct from every other shot of the commercial, so use exactly: the person is " + v.person + "; action: " + v.move + "; location: " + v.setting + "; camera: " + v.camera + ". Natural skin texture, authentic lifestyle moment." + V5_STILL_TAIL;
     })(),
     hand: "Photo edit, strictly minimal: remove ONLY the human hand, fingers and fingernails touching or holding the product (if there is none, change nothing), and reconstruct the small hidden part of the container behind them (same color, material and curvature as the visible side). Keep EVERY other pixel of the product identical: front label, brand name, product name, typography, colors, seals, lid and proportions must stay exactly as photographed; do not redraw, repaint, translate, blur, restyle, recolor or move anything. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
     video_b1: "One continuous immersive cinematic transition from the first frame to the last frame: the camera pushes forward through the energy of the first scene; the particles, motion and light streaks sweep across the lens and turn into volumetric light beams that reveal a polished metal stage; the camera then settles into a slow gentle push-in on the stage where the product stands rigid, unchanged and centered, label facing the camera. Particles and light only travel through the scene and never cover, distort or alter the product or its label. Smooth, no flicker, no strobe, no cross-dissolve ghosting.",
@@ -5406,16 +5419,18 @@ function v5Prompts(themeKey, actionIdx, salt) {
 // plano de blocos por duração: 10s (3 blocos aparados), 15s (3×5s), 20s (4×5s), 30s (6×5s)
 function v5BlockCount(sec) {
   const s = Number(sec) || 15;
-  return { actions: s <= 12 ? 2 : s <= 17 ? 2 : s <= 24 ? 3 : 5 }; // V5.2: 1 cena independente por clipe (12–16 planos em 15s)
+  // V5.2b: 9 cenas independentes em 15s = Bloco 1 (gancho + palco) + 3 clipes de ação + 3 cenas-foto animadas + Hero. Cenas-foto não geram vídeo (T2I grátis em créditos)
+  return s <= 12 ? { actions: 2, stills: 2 } : s <= 17 ? { actions: 3, stills: 3 } : s <= 24 ? { actions: 5, stills: 4 } : { actions: 8, stills: 7 };
 }
 function v5TotalCredits(sec) {
   return V5_CREDITS.video_b1 + V5_CREDITS.video_b3 + V5_CREDITS.video_b2 * v5BlockCount(sec).actions;
 }
 function v5StepAllowed(step, sec) {
-  const n = v5BlockCount(sec).actions;
+  const bc = v5BlockCount(sec);
   if (["hand", "cutout", "still_hook", "still_stage", "still_studio", "video_b1", "video_b3"].includes(step)) return true;
   const m = /^(still_action|video_b2):(\d+)$/.exec(step);
-  return Boolean(m && Number(m[2]) < n);
+  if (!m) return false;
+  return m[1] === "video_b2" ? Number(m[2]) < bc.actions : Number(m[2]) < bc.actions + bc.stills;
 }
 async function signV5Token(env, payload) {
   const secret = fallbackSecret(env);
