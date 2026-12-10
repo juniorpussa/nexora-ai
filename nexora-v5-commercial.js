@@ -32,7 +32,7 @@
     out.push({ kind: "b3", variant: 0, label: "Bloco 3 • Hero Superstar (FLUX.2 Edit + Kling 2.6 Pro)" });
     return out;
   }
-  function planRange(sec) { var f = (Number(sec) || 15) / 15; return { min: Math.round(12 * f), max: Math.round(16 * f) }; }
+  function planRange(sec) { var f = (Number(sec) || 15) / 15; return { min: Math.round(14 * f), max: Math.round(18 * f) }; }
   var PRODUCT_TARGET = 0.6;
   function timeline(sec) {
     sec = Number(sec) || 15;
@@ -40,8 +40,18 @@
     var b1prod = Number((b1 * 0.6).toFixed(2)), bpTotal = Math.max(P * 0.9, sec * PRODUCT_TARGET - hero - b1prod), bpDur = bpTotal / P;
     var per = (sec - hero - b1 - bpTotal) / n;
     var pcs = [], c = Math.max(1, Math.min(3, Math.floor(per / 0.7))), i;
-    for (i = 0; i < n; i++) pcs.push(c);
+    // V5.6: microcortes — cada clipe de ação (exceto a demonstração, contínua) vira 2 planos de >= ~0,5s sincronizados à batida de 140 BPM
+    for (i = 0; i < n; i++) pcs.push(i === demoVariant(sec) ? 1 : Math.max(c, per / 2 >= 0.5 ? 2 : 1));
     var bpc = bpDur >= 1.2 ? Math.max(2, Math.round(bpDur / 1.2)) : 1;
+    // garante a faixa de planos do ritmo V5.6 (14–18 em 15s, proporcional): reparte microcortes extras sem plano < ~0,45s
+    var rgT = planRange(sec), tot = function () { return k1 + pcs.reduce(function (x, y) { return x + y; }, 0) + P * bpc + 1; }, guard = 0;
+    while (tot() < rgT.min && guard++ < 40) {
+      var bi = -1, bd = 0; pcs.forEach(function (v, j) { if (j !== demoVariant(sec) && per / (v + 1) >= 0.45 && per / v > bd) { bd = per / v; bi = j; } });
+      if (bi >= 0) { pcs[bi]++; continue; }
+      if (bpDur / (bpc + 1) >= 0.4) { bpc++; continue; }
+      var di = demoVariant(sec); if (di < pcs.length && per / (pcs[di] + 1) >= 0.45) { pcs[di]++; continue; }
+      break;
+    }
     return { sec: sec, hero: hero, b1: b1, b1prod: b1prod, n: n, P: P, S: 0, per: per, pcs: pcs, pc: pcs[0], k1: k1, bpDur: bpDur, bpTotal: bpTotal, bpc: bpc };
   }
   // zoom: produto SEMPRE 1.04x–1.08x (nunca corta a embalagem); aproximação macro do rótulo 1.04x→1.15x (+8–15%); planos de ação: zoom de acompanhamento + micro-zoom de impacto (5–12% em 0,10–0,25s) em cada corte.
@@ -636,19 +646,19 @@
     return c.toDataURL("image/jpeg", 0.92);
   }
   // compõe o recorte HIGIENIZADO (alfa) sobre a plataforma premium: sombra de contato dupla + reflexo suave na superfície -> JPEG 720x1280 opaco (rótulo = pixels do PNG, sem redesenho)
-  async function compose(bgBlob, cutDataUrl, heightFrac, baseFrac) {
+  async function compose(bgBlob, cutDataUrl, heightFrac, baseFrac, side) {
     var bg = await loadBitmap(bgBlob), cutBmp = await loadBitmap(await (await fetch(cutDataUrl)).blob());
     var cut = cropToAlpha(cutBmp, 0.01);
     var c = document.createElement("canvas"); c.width = W; c.height = H; var g = c.getContext("2d");
     var s = Math.max(W / bg.width, H / bg.height); g.drawImage(bg, (W - bg.width * s) / 2, (H - bg.height * s) / 2, bg.width * s, bg.height * s);
-    var ch = H * heightFrac, cs = ch / cut.height; if (cut.width * cs > W * 0.7) cs = (W * 0.7) / cut.width;
+    var ch = H * heightFrac, cs = ch / cut.height; var capW = side ? W * (side.maxW || 0.3) : W * 0.7; if (cut.width * cs > capW) cs = capW / cut.width;
     var cw = cut.width * cs; ch = cut.height * cs;
-    var x = (W - cw) / 2, base = H * baseFrac, y = base - ch;
+    var x = side ? W * side.cx - cw / 2 : (W - cw) / 2, base = H * baseFrac, y = base - ch, mx = x + cw / 2;
     // reflexo (cópia espelhada com fade) na superfície polida logo abaixo da base
     g.save(); g.beginPath(); g.rect(0, base, W, ch * 0.30); g.clip(); g.globalAlpha = 0.20; g.translate(0, base * 2); g.scale(1, -1); g.drawImage(cut, x, y, cw, ch); g.restore();
     // sombras de contato: larga e suave + curta e densa (produto apoiado, nunca flutuando)
-    g.save(); g.filter = "blur(18px)"; g.fillStyle = "rgba(0,0,0,0.42)"; g.beginPath(); g.ellipse(W / 2, base + 8, cw * 0.55, 22, 0, 0, Math.PI * 2); g.fill(); g.restore();
-    g.save(); g.filter = "blur(6px)"; g.fillStyle = "rgba(0,0,0,0.70)"; g.beginPath(); g.ellipse(W / 2, base + 2, cw * 0.44, 8, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    g.save(); g.filter = "blur(18px)"; g.fillStyle = "rgba(0,0,0,0.42)"; g.beginPath(); g.ellipse(mx, base + 8, cw * 0.55, 22, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    g.save(); g.filter = "blur(6px)"; g.fillStyle = "rgba(0,0,0,0.70)"; g.beginPath(); g.ellipse(mx, base + 2, cw * 0.44, 8, 0, 0, Math.PI * 2); g.fill(); g.restore();
     g.drawImage(cut, x, y, cw, ch);
     return c.toDataURL("image/jpeg", 0.95);
   }
@@ -857,6 +867,15 @@
           Object.keys(cache.activities).forEach(function (k) { if (Number(k) !== i && cache.activities[k]) avoid.push(cache.activities[k]); });
           var still = cache[key];
           if (!still) { still = cache[key] = await imgStep("still_action:" + b.variant, { salt: salt, avoid: avoid }, b.demo ? "demonstração real de uso" : (salt ? "nova cena independente (regeneração seletiva)" : "cena humana sem produto"), [i], 2, meta); if (meta.activity) cache["actId" + key] = meta.activity; }
+          // V5.6: na DEMONSTRAÇÃO a embalagem original (recorte higienizado, rótulo intacto) entra no quadro, apoiada na bancada, ao lado da ação
+          if (b.demo) {
+            var dkey = key + "_pack";
+            if (!cache[dkey]) {
+              try { var cutD = await getCut(); cache[dkey] = await compose(await dataOrUrlToBlob(still), cutD, 0.30, 0.80, { cx: 0.78, maxW: 0.30 }); }
+              catch (ce) { if (fatal(ce)) throw ce; console.warn("[V5] demo sem embalagem integrada:", ce && ce.message); cache[dkey] = still; }
+            }
+            still = cache[dkey];
+          }
           var actId = cache["actId" + key] || "";
           if (actId) cache.activities[i] = actId;
           var extra = { imageUrl: still, salt: salt, activity: actId, avoid: avoid };

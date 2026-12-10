@@ -6190,10 +6190,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (isAct) c2d.scale(1.04, 1.04);
           c2d.lineJoin = "round";
           c2d.miterLimit = 2;
-          c2d.lineWidth = Math.max(4, Math.round(fontSize * 0.20));
+          const nxCtaBoost = Boolean(activeBlock.hold); // v5.6: CTA final com contorno e sombra reforçados
+          c2d.lineWidth = Math.max(4, Math.round(fontSize * (nxCtaBoost ? 0.28 : 0.20)));
           c2d.strokeStyle = "#000000";
-          c2d.shadowColor = "rgba(0,0,0,0.78)";
-          c2d.shadowBlur = 6;
+          c2d.shadowColor = nxCtaBoost ? "rgba(0,0,0,0.95)" : "rgba(0,0,0,0.78)";
+          c2d.shadowBlur = nxCtaBoost ? 10 : 6;
           c2d.shadowOffsetY = 2;
           c2d.strokeText(w.label, -widths[i] / 2, 0);
           c2d.shadowBlur = 0;
@@ -7241,9 +7242,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         for (let i = captionBlocks.length - 1; i >= 0; i--) { if (/CLIQUE|TOQUE/i.test((captionBlocks[i].words || []).map((w) => w.text).join(" "))) { ci = i; break; } }
         if (ci < 0) ci = captionBlocks.length - 1;
         const holdWords = captionBlocks.slice(ci).reduce((a, b) => a.concat(b.words || []), []);
-        const lastB = captionBlocks[captionBlocks.length - 1], holdStart = Math.min(totalSec - 0.3, Math.max(lastB.end - 0.25, lastB.start + 0.05));
-        lastB.end = Math.min(lastB.end, holdStart);
-        if (holdWords.length) captionBlocks.push({ start: holdStart, end: totalSec + 0.5, words: holdWords.map((w) => ({ ...w, start: holdStart, end: holdStart + 0.01 })), hold: true });
+        // v5.6: a CTA completa fica visível ~3 s até o último quadro (15.00s); camada ÚNICA: os blocos falados da CTA são substituídos pelo bloco de reforço
+        const prevEnd = ci > 0 ? captionBlocks[ci - 1].end : 0;
+        const holdStart = Math.max(prevEnd, Math.min(totalSec - 3.0, captionBlocks[ci].start));
+        captionBlocks = captionBlocks.slice(0, ci);
+        if (captionBlocks.length) { const lb = captionBlocks[captionBlocks.length - 1]; lb.end = Math.min(lb.end, holdStart); }
+        if (holdWords.length) captionBlocks.push({ start: holdStart, end: totalSec + 0.5, words: holdWords.map((w) => ({ ...w, start: Math.max(holdStart, w.start || 0), end: Math.max(holdStart, w.start || 0) + 0.01 })), hold: true });
       }
       const isBlockbuster = editMode === "cinema_blockbuster";
       const isCleanMode = editMode === "cinema_clean";
