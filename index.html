@@ -5021,10 +5021,19 @@ function nxHeroBox(img) {
   } catch (e) { /* mantém caixa total */ }
   img.__nxBox = box; return box;
 }
-function nxSportBg(c2d, W, H, glow) {
-  let g = c2d.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#080808"); g.addColorStop(0.62, "#25282D"); g.addColorStop(1, "#080808"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, H);
-  g = c2d.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.42, H * 0.5); g.addColorStop(0, "rgba(213,9,36," + (0.58 * glow).toFixed(3) + ")"); g.addColorStop(0.5, "rgba(213,9,36," + (0.18 * glow).toFixed(3) + ")"); g.addColorStop(1, "rgba(213,9,36,0)"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, H);
+// v187: palco = BANCADA FÍSICA grafite/aço escovado (parede grafite + tampo com veios, borda frontal com brilho) — sem feixes triangulares, sem círculo neon, sem glow vermelho. sweep(0..1) = varredura de luz sobre o tampo
+const NX_BENCH_TOP = 0.66, NX_BENCH_BASE = 0.745;
+function nxSportBg(c2d, W, H, glow, sweep) {
+  const by = H * NX_BENCH_TOP; let g = c2d.createLinearGradient(0, 0, 0, by); g.addColorStop(0, "#0b0c0e"); g.addColorStop(1, "#25282D"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, by + 1);
+  g = c2d.createRadialGradient(W / 2, H * 0.30, 10, W / 2, H * 0.30, H * 0.46); g.addColorStop(0, "rgba(245,245,245," + (0.05 + 0.10 * (glow == null ? 0.6 : glow)).toFixed(3) + ")"); g.addColorStop(1, "rgba(245,245,245,0)"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, by);
+  g = c2d.createLinearGradient(0, by, 0, H); g.addColorStop(0, "#565b63"); g.addColorStop(0.18, "#3b3f45"); g.addColorStop(1, "#131518"); c2d.fillStyle = g; c2d.fillRect(0, by, W, H - by);
+  c2d.save(); c2d.beginPath(); c2d.rect(0, by, W, H - by); c2d.clip();
+  for (let i = 0; i < 60; i++) { const r = Math.abs(Math.sin(i * 91.7) * 43758.5453) % 1, y = by + 2 + r * (H - by - 4), r2 = Math.abs(Math.sin(i * 17.3) * 12543.7) % 1; c2d.fillStyle = (i % 2 ? "rgba(255,255,255," : "rgba(0,0,0,") + (0.025 + 0.05 * r2).toFixed(3) + ")"; c2d.fillRect(W * (r2 * 0.25), y, W * (0.55 + 0.45 * r), 1 + (i % 3 === 0 ? 1 : 0)); }
+  if (typeof sweep === "number") { const gx = -W * 0.4 + sweep * W * 1.8, sg = c2d.createLinearGradient(gx - W * 0.22, by, gx + W * 0.22, by + (H - by) * 0.5); sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(0.5, "rgba(255,255,255,0.22)"); sg.addColorStop(1, "rgba(255,255,255,0)"); c2d.globalCompositeOperation = "lighter"; c2d.fillStyle = sg; c2d.fillRect(0, by, W, H - by); }
+  c2d.restore();
+  c2d.fillStyle = "rgba(191,197,204,0.45)"; c2d.fillRect(0, by, W, 2); c2d.fillStyle = "rgba(0,0,0,0.35)"; c2d.fillRect(0, by + 2, W, 3);
 }
+function nxRR(c2d, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c2d.beginPath(); c2d.moveTo(x + r, y); c2d.arcTo(x + w, y, x + w, y + h, r); c2d.arcTo(x + w, y + h, x, y + h, r); c2d.arcTo(x, y + h, x, y, r); c2d.arcTo(x, y, x + w, y, r); c2d.closePath(); }
 // v185: utilidades de recorte (alpha real) — o Hero PNG nunca é desenhado como retângulo opaco
 function nxMkCanvas(w, h) { const c = document.createElement("canvas"); c.width = Math.max(2, Math.round(w)); c.height = Math.max(2, Math.round(h)); return c; }
 // Remove fundo uniforme ligado às bordas (fallback quando o "PNG" chega opaco); devolve false se não houver fundo uniforme confiável
@@ -5096,10 +5105,46 @@ function nxProductSprite(img) {
   img.__nxSprite = sp; return sp;
 }
 // v185: headlines curtas por bloco narrativo com AUTO-FIT (largura <= 86% do quadro e margem lateral >= 70px)
-const NX_SPORT_HEADLINES = {
-  2: ["TREINO PESADO.", "SEM ATALHOS."], 3: ["FORÇA DE VERDADE.", "PESO NO CHÃO."], 4: ["RESISTÊNCIA TOTAL.", "NO LIMITE."],
-  5: ["MISTURA PERFEITA.", "DOSE NA MEDIDA."], 6: ["FOCO EM CADA GOLPE.", "RITMO DE CAMPEÃO."], 7: ["SUPERE SEUS LIMITES.", "SEM DESCULPAS."]
+const NX_SPORT_HEADLINES = { // v187: chave = índice da cena (scene_id-1); texto coerente com a ação — 0 abertura | 1 esteira | 2 terra | 3 dosagem | 4 cordas | 5 munhequeira | 6 bancada | 7 boxe
+  0: ["O TREINO COMEÇA ANTES."], 1: ["TREINO PESADO.", "SEM ATALHOS."], 2: ["FORÇA DE VERDADE.", "LEVANTA E REPETE."], 3: ["MISTURA PERFEITA.", "DOSE NA MEDIDA."],
+  4: ["RESISTÊNCIA TOTAL.", "NO LIMITE."], 5: ["FOCO EM CADA SÉRIE.", "MENTE FRIA."], 6: ["PRESENTE EM TODO TREINO.", "NA SUA BOLSA."], 7: ["FOCO EM CADA GOLPE.", "SUPERE SEUS LIMITES."]
 };
+// v187: MANIFESTO por job — 9 cenas, 450 frames (30fps), overlay preso ao scene_id, source_clip_id ÚNICO por cena (FAL_A1–A3 / FAL_B1–B3 = sub-planos dos 2 clipes fal.ai; HERO_* = Hero PNG no Canvas). Teto: 2 clipes fal.ai.
+const NX_V187_SCENES = [
+  { action: "abertura: produto frontal inteiro sobre bancada grafite, microaproximação 8% e varredura de luz", camera: "frontal estático + push-in 8%", src: "HERO_OPEN", kind: "hero_canvas" },
+  { action: "atleta corre na esteira (plano baixo nos tênis sobe para lateral)", camera: "plano baixo → lateral", src: "FAL_A1", kind: "fal_clip", clip: "A", shot: 0 },
+  { action: "levantamento terra em ângulo baixo com poeira de magnésio (4K/parallax)", camera: "ângulo baixo + parallax", src: "FAL_A2", kind: "fal_clip", clip: "A", shot: 1 },
+  { action: "demonstração do produto na bancada: pó caindo na água do shaker", camera: "macro raso", src: "FAL_B2", kind: "fal_clip", clip: "B", shot: 1 },
+  { action: "cordas navais em plano lateral baixo (4K/parallax)", camera: "lateral baixo + parallax", src: "FAL_A3", kind: "fal_clip", clip: "A", shot: 2 },
+  { action: "close das mãos ajustando a munhequeira e olhar concentrado (4K/parallax)", camera: "close + parallax", src: "FAL_B1", kind: "fal_clip", clip: "B", shot: 0 },
+  { action: "produto frontal real apoiado na bancada com bolsa esportiva e toalha", camera: "dolly lateral curto", src: "HERO_BENCH", kind: "hero_canvas" },
+  { action: "clímax de boxe: golpe único no saco com impacto e pausa musical", camera: "speed-ramp no impacto", src: "FAL_B3", kind: "fal_clip", clip: "B", shot: 2 },
+  { action: "Hero Shot inédito em palco de aço escovado: travelling curto até o quadro 375 e estabilização nítida", camera: "travelling curto → estático", src: "HERO_FINAL", kind: "hero_canvas" }
+];
+function nxBuildV187Manifest(durSec, B9) {
+  const FPS = 30, total = Math.round(durSec * FPS), end = B9[B9.length - 1];
+  const edges = B9.map((t) => Math.round((t / end) * total));
+  const ctaLines = nxSportCtaLines();
+  const scenes = NX_V187_SCENES.map((d, i) => ({
+    scene_id: i + 1, action: d.action, camera: d.camera, start_frame: edges[i], end_frame: edges[i + 1] - 1,
+    overlay: { scene_id: i + 1, text: i === 8 ? ctaLines.join(" / ") : nxSportHeadline(i) },
+    source_clip_id: d.src, source_type: d.kind, fal_clip: d.clip || null, fal_shot: d.shot == null ? null : d.shot
+  }));
+  const m = { version: "v187", fps: FPS, total_frames: total, duration_s: Number((total / FPS).toFixed(3)), max_fal_clips: 2, scenes };
+  const ids = new Set(); let prev = -1;
+  scenes.forEach((sc) => {
+    if (ids.has(sc.source_clip_id)) throw new Error("[v187] source_clip_id repetido: " + sc.source_clip_id);
+    ids.add(sc.source_clip_id);
+    if (sc.start_frame !== prev + 1 || sc.end_frame < sc.start_frame) throw new Error("[v187] frames não contíguos na cena " + sc.scene_id);
+    if (sc.overlay.scene_id !== sc.scene_id) throw new Error("[v187] overlay desvinculado da cena " + sc.scene_id);
+    prev = sc.end_frame;
+  });
+  if (prev !== total - 1) throw new Error("[v187] manifesto não fecha " + total + " frames");
+  if (new Set(scenes.filter((x) => x.fal_clip).map((x) => x.fal_clip)).size > 2) throw new Error("[v187] mais de 2 clipes fal.ai");
+  window.__nxV187Manifest = m;
+  try { console.info("[v187] manifesto:", JSON.stringify(m)); } catch (e) {}
+  return m;
+}
 function nxSportHeadline(q) {
   const pool = NX_SPORT_HEADLINES[q]; if (!pool) return "";
   let h = 0; try { const el = document.getElementById("inlineProductName"); const s = String((el && el.value) || ""); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; } catch (e) {}
@@ -5124,6 +5169,7 @@ let __nxLitScratch = null;
 // Produto iluminado de lit 0..1 (exposição real do sprite, não silhueta preta) + rim light nas bordas do recorte + sombra de contato sobre o pódio
 function nxDrawLitSprite(c2d, sp, dx, dy, tw, th, lit, baseY, rimStr) {
   c2d.save(); c2d.translate(dx + tw / 2, baseY + 4); c2d.scale(1, 0.13); const cs = c2d.createRadialGradient(0, 0, 2, 0, 0, tw * 0.62); cs.addColorStop(0, "rgba(0,0,0," + (0.78 * (0.4 + 0.6 * lit)).toFixed(3) + ")"); cs.addColorStop(0.6, "rgba(0,0,0,0.3)"); cs.addColorStop(1, "rgba(0,0,0,0)"); c2d.fillStyle = cs; c2d.beginPath(); c2d.arc(0, 0, tw * 0.62, 0, Math.PI * 2); c2d.fill(); c2d.restore();
+  if (sp.__nxRefl) { c2d.save(); c2d.globalAlpha = 0.6 * lit; c2d.drawImage(sp.__nxRefl, dx, baseY, tw, th * 0.4); c2d.restore(); } // v187: reflexo real no aço escovado
   const w = Math.max(2, Math.round(tw)), h = Math.max(2, Math.round(th));
   if (!__nxLitScratch) __nxLitScratch = document.createElement("canvas");
   if (__nxLitScratch.width !== w || __nxLitScratch.height !== h) { __nxLitScratch.width = w; __nxLitScratch.height = h; }
@@ -5137,54 +5183,38 @@ function nxDrawLitSprite(c2d, sp, dx, dy, tw, th, lit, baseY, rimStr) {
     const rm = sp.__nxRimMap[key]; if (rm) { c2d.save(); c2d.globalCompositeOperation = "lighter"; c2d.globalAlpha = Math.min(1, rimStr); c2d.drawImage(rm, dx, dy, w, h); c2d.restore(); }
   }
 }
-// v186 Cena 1 (0–1,2s): macro frontal de no máx. 1,65x SÓ nos primeiros 0,30s (25% da cena) e dolly-out suave até mostrar o produto frontal inteiro (nome sem corte) aos 1,2s
+// v187 Cena 1 (0–1,5s): produto frontal INTEIRO desde o quadro 0 (65–72% da largura útil, nome sem corte), microaproximação de 8% e varredura de luz sobre a bancada grafite
 function nxDrawSportMacro(c2d, img, cEl, dur) {
   const W = canvas.width, H = canvas.height, p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur)));
   c2d.save(); c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1; c2d.filter = "none";
-  nxSportBg(c2d, W, H, 0.55);
+  nxSportBg(c2d, W, H, 0.65, p);
   const sp = nxProductSprite(img);
   if (sp) {
-    const q = p < 0.25 ? 0 : (p - 0.25) / 0.75, e = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2, z = 1.65 - 0.65 * e, zn = (z - 1) / 0.65;
-    const k = nxSportFit(sp, W, H) * z, tw = sp.width * k, th = sp.height * k, f = 0.5 - 0.12 * zn; // zoom ancorado na região frontal superior (nome/tampa)
-    const dy = H * 0.46 - f * th, dx = W / 2 - tw / 2;
-    nxDrawLitSprite(c2d, sp, dx, dy, tw, th, 1, dy + th, 0.45);
+    let k = (W * 0.65) / sp.width; if (sp.height * k > H * 0.56) k = (H * 0.56) / sp.height;
+    const z = 1 + 0.08 * (p * p * (3 - 2 * p)), tw = sp.width * k * z, th = sp.height * k * z, base = H * NX_BENCH_BASE;
+    nxDrawLitSprite(c2d, sp, W / 2 - tw / 2, base - th, tw, th, 1, base, 0.4);
   }
-  c2d.globalCompositeOperation = "lighter";
-  const gx = -W * 0.35 + p * W * 1.7, gg = c2d.createLinearGradient(gx - W * 0.2, H * 0.22, gx + W * 0.2, H * 0.5); gg.addColorStop(0, "rgba(255,255,255,0)"); gg.addColorStop(0.5, "rgba(255,255,255,0.22)"); gg.addColorStop(1, "rgba(255,255,255,0)"); c2d.fillStyle = gg; c2d.fillRect(0, H * 0.16, W, H * 0.42);
-  for (let i = 0; i < 22; i++) { const px = ((Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1) * W + cEl * (14 + (i % 5) * 6)) % W, py = H - ((Math.abs(Math.sin(i * 78.233) * 43758.5453) % 1) * H + cEl * (40 + (i % 6) * 14)) % H; c2d.globalAlpha = 0.25 + 0.3 * ((i * 5) % 4) / 4; c2d.fillStyle = "#F5F5F5"; c2d.beginPath(); c2d.arc(px, py, 1 + (i % 3) * 0.8, 0, Math.PI * 2); c2d.fill(); }
-  c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1;
-  const vg = c2d.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.55)"); c2d.fillStyle = vg; c2d.fillRect(0, 0, W, H);
+  const vg = c2d.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, H * 0.78); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.5)"); c2d.fillStyle = vg; c2d.fillRect(0, 0, W, H);
   c2d.restore();
 }
-// v186 Cena 2 (1,2–2,6s): revelação progressiva ILUMINADA (exposição de 18% a 100%) com rim light e sombra de contato sobre pódio realista — nunca silhueta toda preta
-function nxDrawSportSilhouette(c2d, img, cEl, dur, cv) {
-  const cvs = cv || canvas, W = cvs.width, H = cvs.height, p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur))), lit = 0.18 + 0.82 * (1 - Math.pow(1 - p, 2));
+// v187 Cena 7 (8,7–10,1s): produto frontal REAL apoiado na bancada com bolsa esportiva e toalha dobrada (planos de profundidade) e dolly lateral curto. Sem sticker/miniatura flutuante
+function nxDrawSportBench(c2d, img, cEl, dur, cv) {
+  const cvs = cv || canvas, W = cvs.width, H = cvs.height, p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur))), dolly = (p - 0.5) * W * 0.07;
   c2d.save(); c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1; c2d.filter = "none";
-  nxSportBg(c2d, W, H, 0.35 + 0.65 * lit);
-  const py = H * 0.70;
-  c2d.save(); c2d.globalCompositeOperation = "lighter";
-  [[0.12], [0.88]].forEach(([sx0]) => { const x0 = W * sx0, g = c2d.createLinearGradient(x0, 0, W / 2, py); g.addColorStop(0, "rgba(245,245,245," + (0.34 * lit).toFixed(3) + ")"); g.addColorStop(1, "rgba(213,9,36," + (0.10 * lit).toFixed(3) + ")"); c2d.fillStyle = g; c2d.beginPath(); c2d.moveTo(x0 - W * 0.04, 0); c2d.lineTo(x0 + W * 0.04, 0); c2d.lineTo(W / 2 + W * 0.22, py); c2d.lineTo(W / 2 - W * 0.22, py); c2d.closePath(); c2d.fill(); });
-  c2d.restore();
-  c2d.save(); c2d.translate(W / 2, py + H * 0.012); c2d.scale(1, 0.2);
-  const pg = c2d.createRadialGradient(0, 0, 10, 0, 0, W * 0.5); pg.addColorStop(0, "#25282D"); pg.addColorStop(0.7, "#7b8189"); pg.addColorStop(0.92, "#BFC5CC"); pg.addColorStop(1, "#25282D"); c2d.fillStyle = pg; c2d.beginPath(); c2d.arc(0, 0, W * 0.5, 0, Math.PI * 2); c2d.fill();
-  c2d.strokeStyle = "rgba(213,9,36," + (0.7 * lit).toFixed(2) + ")"; c2d.lineWidth = 6; c2d.beginPath(); c2d.arc(0, 0, W * 0.44, 0, Math.PI * 2); c2d.stroke(); c2d.restore();
+  nxSportBg(c2d, W, H, 0.7, p);
+  const sh = (cx, y, w) => { c2d.save(); c2d.translate(cx, y + 3); c2d.scale(1, 0.12); const g = c2d.createRadialGradient(0, 0, 2, 0, 0, w * 0.6); g.addColorStop(0, "rgba(0,0,0,0.7)"); g.addColorStop(1, "rgba(0,0,0,0)"); c2d.fillStyle = g; c2d.beginPath(); c2d.arc(0, 0, w * 0.6, 0, Math.PI * 2); c2d.fill(); c2d.restore(); };
+  const bx = W * 0.05 - dolly * 1.6, bw = W * 0.40, bh = H * 0.17, bb = H * 0.715, bTop = bb - bh;
+  sh(bx + bw / 2, bb, bw); c2d.save(); c2d.strokeStyle = "#0e0f11"; c2d.lineWidth = 7; c2d.beginPath(); c2d.moveTo(bx + bw * 0.30, bTop + 2); c2d.bezierCurveTo(bx + bw * 0.30, bTop - bh * 0.5, bx + bw * 0.70, bTop - bh * 0.5, bx + bw * 0.70, bTop + 2); c2d.stroke();
+  let g = c2d.createLinearGradient(0, bTop, 0, bb); g.addColorStop(0, "#32363c"); g.addColorStop(1, "#16181b"); c2d.fillStyle = g; nxRR(c2d, bx, bTop, bw, bh, 26); c2d.fill();
+  c2d.strokeStyle = "rgba(191,197,204,0.45)"; c2d.lineWidth = 2; c2d.beginPath(); c2d.moveTo(bx + 12, bTop + bh * 0.32); c2d.lineTo(bx + bw - 12, bTop + bh * 0.32); c2d.stroke(); c2d.fillStyle = "rgba(255,255,255,0.10)"; nxRR(c2d, bx + 8, bTop + 5, bw - 16, bh * 0.14, 8); c2d.fill(); c2d.restore();
+  const tx = W * 0.68 - dolly * 1.25, tw2 = W * 0.28, tb = H * NX_BENCH_BASE + 4; sh(tx + tw2 / 2, tb, tw2);
+  [["#d4d8dd", 0], ["#bfc5cc", 1], ["#e3e6ea", 2]].forEach(([col, n]) => { const th2 = H * 0.032, y = tb - th2 * (n + 1); c2d.fillStyle = col; nxRR(c2d, tx + n * 3, y, tw2 - n * 6, th2, 8); c2d.fill(); c2d.fillStyle = "rgba(0,0,0,0.12)"; c2d.fillRect(tx + n * 3 + 10, y + th2 - 4, tw2 - n * 6 - 20, 3); });
   const sp = nxProductSprite(img);
-  if (sp) { const k = nxSportFit(sp, W, H) * 1.04, tw = sp.width * k, th = sp.height * k; nxDrawLitSprite(c2d, sp, W / 2 - tw / 2, py - th, tw, th, lit, py, 0.35 + 0.65 * lit); }
-  c2d.save(); c2d.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 5; i++) { const x = ((i * 0.27 + cEl * 0.03 * (i % 2 ? 1 : -1)) % 1.3 + 1.3) % 1.3 * W - W * 0.15, sg = c2d.createRadialGradient(x, py, 4, x, py, W * 0.34); sg.addColorStop(0, "rgba(191,197,204,0.08)"); sg.addColorStop(1, "rgba(191,197,204,0)"); c2d.fillStyle = sg; c2d.fillRect(0, py - H * 0.08, W, H * 0.16); }
-  c2d.restore(); c2d.restore();
-}
-// v186 Cena 7 (8,1–9,6s): Hero PNG recortado limpo AO LADO do shaker (lado direito, base dentro da zona segura), entrando por corte seco no último ~70% da cena (~1s de produto visível)
-function nxDrawSportHeroBeside(c2d, img, cEl, dur) {
-  if (!img) return;
-  const p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur))); if (p < 0.3) return;
-  const W = canvas.width, H = canvas.height, sp = nxProductSprite(img); if (!sp) return;
-  const k = Math.min((H * 0.30) / sp.height, (W * 0.26) / sp.width), tw = sp.width * k, h2 = sp.height * k, cx = W * 0.77, base = H * 0.70;
-  c2d.save(); c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1; c2d.filter = "none";
-  c2d.save(); c2d.translate(cx, base + 3); c2d.scale(1, 0.14); const pg = c2d.createRadialGradient(0, 0, 4, 0, 0, tw * 0.75); pg.addColorStop(0, "rgba(191,197,204,0.55)"); pg.addColorStop(1, "rgba(37,40,45,0)"); c2d.fillStyle = pg; c2d.beginPath(); c2d.arc(0, 0, tw * 0.75, 0, Math.PI * 2); c2d.fill(); c2d.restore();
-  nxDrawLitSprite(c2d, sp, cx - tw / 2, base - h2, tw, h2, 1, base, 0.5);
+  if (sp) { const k = Math.min((H * 0.42) / sp.height, (W * 0.46) / sp.width), tw = sp.width * k, th = sp.height * k, base = H * NX_BENCH_BASE; nxDrawLitSprite(c2d, sp, W / 2 - tw / 2 - dolly * 0.7, base - th, tw, th, 1, base, 0.4); }
+  const vg = c2d.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, H * 0.78); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.5)"); c2d.fillStyle = vg; c2d.fillRect(0, 0, W, H);
   c2d.restore();
 }
+function nxDrawSportSilhouette(c2d, img, cEl, dur, cv) { nxDrawSportBench(c2d, img, cEl, dur, cv); } // v187: compat. da auditoria pré-render
 // v185: tipografia nítida na zona segura (topo) com AUTO-FIT. Cenas 3–8 = headline curta por bloco; cena 9 (Hero final, estável, sem animação) = CTA em 2 linhas acima do produto, fora da UI lateral/inferior do TikTok
 function nxDrawSportType(c2d, seg, cEl, clockSec, totalSec) {
   const q = seg.sportScene, W = canvas.width, H = canvas.height, minFs = window.__nxHeadlineMinFs || 30;
@@ -5197,8 +5227,8 @@ function nxDrawSportType(c2d, seg, cEl, clockSec, totalSec) {
     [y1, y2].forEach((y, i) => { c2d.strokeText(L.lines[i], W / 2, y); c2d.fillStyle = "#F5F5F5"; c2d.fillText(L.lines[i], W / 2, y); });
     c2d.restore(); return;
   }
-  const txt = nxSportHeadline(q);
-  if (!txt || cEl < 0.12) { c2d.restore(); return; }
+  const mf = window.__nxV187Manifest, mScene = mf && mf.scenes && mf.scenes[q], txt = (mScene && mScene.overlay && mScene.overlay.scene_id === q + 1) ? mScene.overlay.text : nxSportHeadline(q); // v187: overlay preso ao scene_id
+  if (!txt || cEl < (q === 0 ? 0 : 0.12)) { c2d.restore(); return; }
   const L = nxFitHeadline(c2d, W, [txt], W * 0.066, minFs), y = H * 0.15, tw = L.widths[0];
   c2d.fillStyle = "rgba(8,8,8,0.62)"; c2d.fillRect(Math.max(24, W / 2 - tw / 2 - 22), y - L.fs * 0.8, Math.min(W - 48, tw + 44), L.fs * 1.6);
   c2d.fillStyle = "#D50924"; c2d.fillRect(Math.max(24, W / 2 - tw / 2 - 22), y + L.fs * 0.8 - 5, Math.min(W - 48, tw + 44), 5);
@@ -5210,19 +5240,13 @@ function nxDrawSportType(c2d, seg, cEl, clockSec, totalSec) {
 function nxDrawSportReveal(c2d, img, cEl, dur, cv) {
   const cvs = cv || canvas, W = cvs.width, H = cvs.height, p = Math.max(0, Math.min(1, cEl / Math.max(0.2, dur)));
   c2d.save(); c2d.globalCompositeOperation = "source-over"; c2d.globalAlpha = 1; c2d.filter = "none";
-  let g = c2d.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#080808"); g.addColorStop(0.6, "#25282D"); g.addColorStop(1, "#080808"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, H);
-  g = c2d.createRadialGradient(W / 2, H * 0.4, 10, W / 2, H * 0.4, H * 0.5); g.addColorStop(0, "rgba(213,9,36,0.36)"); g.addColorStop(0.5, "rgba(213,9,36,0.12)"); g.addColorStop(1, "rgba(213,9,36,0)"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, H);
-  g = c2d.createRadialGradient(W / 2, 0, 5, W / 2, 0, H * 0.5); g.addColorStop(0, "rgba(245,245,245,0.2)"); g.addColorStop(1, "rgba(245,245,245,0)"); c2d.fillStyle = g; c2d.fillRect(0, 0, W, H);
-  const py = H * 0.745; // base do produto (topo >= ~24%, abaixo do CTA) e acima da zona da legenda/UI do TikTok
-  c2d.save(); c2d.translate(W / 2, py + H * 0.012); c2d.scale(1, 0.2);
-  g = c2d.createRadialGradient(0, 0, 10, 0, 0, W * 0.5); g.addColorStop(0, "#25282D"); g.addColorStop(0.7, "#7b8189"); g.addColorStop(0.92, "#BFC5CC"); g.addColorStop(1, "#25282D");
-  c2d.fillStyle = g; c2d.beginPath(); c2d.arc(0, 0, W * 0.5, 0, Math.PI * 2); c2d.fill();
-  c2d.strokeStyle = "rgba(213,9,36,0.55)"; c2d.lineWidth = 6; c2d.beginPath(); c2d.arc(0, 0, W * 0.44, 0, Math.PI * 2); c2d.stroke();
-  c2d.restore();
+  nxSportBg(c2d, W, H, 0.85); // v187: palco de aço escovado/grafite (sem pedestal circular, sem anel neon, sem glow vermelho)
+  const py = H * NX_BENCH_BASE; // base do produto (topo >= ~24%, abaixo do CTA) e acima da zona da legenda/UI do TikTok
+  let g;
   const sp = nxProductSprite(img);
   if (sp) {
     // v186: produto = 52–62% da altura útil (85% do quadro); movimento curto SÓ nos 1,2s iniciais (52%→59%), estabilização nítida e imóvel nos ~2,0s finais
-    const u = Math.min(1.2, (cEl / Math.max(0.2, dur)) * 3.2), eu = 1 - Math.pow(1 - u / 1.2, 3), fracH = 0.52 + 0.07 * eu;
+    const eu = 1 - Math.pow(1 - Math.min(1, cEl / Math.max(0.2, 0.7 * dur / 3.2)), 3), fracH = 0.52 + 0.07 * eu; // v187: travelling curto até o quadro 375 (0,7s) + estabilização nítida nos 2,5s finais
     let th = H * 0.85 * fracH, k = th / sp.height, tw = sp.width * k; if (tw > W * 0.7) { k = (W * 0.7) / sp.width; tw = sp.width * k; th = sp.height * k; }
     const dx = W / 2 - tw / 2 + (1 - eu) * W * 0.015, dy = py - th;
     c2d.save(); c2d.translate(W / 2, py + H * 0.004); c2d.scale(1, 0.13); const cs = c2d.createRadialGradient(0, 0, 2, 0, 0, tw * 0.62); cs.addColorStop(0, "rgba(0,0,0,0.78)"); cs.addColorStop(0.6, "rgba(0,0,0,0.35)"); cs.addColorStop(1, "rgba(0,0,0,0)"); c2d.fillStyle = cs; c2d.beginPath(); c2d.arc(0, 0, tw * 0.62, 0, Math.PI * 2); c2d.fill(); c2d.restore(); // sombra de contato elíptica
@@ -5246,10 +5270,10 @@ function nxAuditSportKeyframes(heroEl) {
     if (!rep.alphaOk) rep.fallbacks.push(cut ? "hero sem transparência real: recorte por fundo uniforme" : "hero sem recorte: máscara elíptica suave / silhueta omitida");
     const oc = nxMkCanvas(W, H), og = oc.getContext("2d", { willReadFrequently: true });
     nxDrawSportSilhouette(og, heroEl, 0.7, 1.4, oc);
-    const sil = nxBuildAlphaSilhouetteCanvas(heroEl, W * 0.78, H * 0.50);
+    const sil = nxBuildAlphaSilhouetteCanvas(heroEl, W * 0.46, H * 0.42);
     if (!sil) rep.silhouetteBlocked = true;
     else {
-      const bx = Math.round(W / 2 - sil.width / 2), by = Math.round(H * 0.70 - sil.height), bw = sil.width, bh = sil.height, vals = [];
+      const bx = Math.round(W / 2 - sil.width / 2), by = Math.round(H * NX_BENCH_BASE - sil.height), bw = sil.width, bh = sil.height, vals = [];
       const d = og.getImageData(Math.max(0, bx), Math.max(0, by), Math.min(W - Math.max(0, bx), bw), Math.min(H - Math.max(0, by), bh));
       for (let gy = 0; gy < 12; gy++) for (let gx = 0; gx < 12; gx++) { const x = Math.min(d.width - 1, Math.floor((gx + 0.5) * d.width / 12)), y = Math.min(d.height - 1, Math.floor((gy + 0.5) * d.height / 12)), i = (y * d.width + x) * 4; vals.push(0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2]); }
       const mean = vals.reduce((a, b) => a + b, 0) / vals.length, variance = vals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / vals.length;
@@ -6486,33 +6510,31 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
 
       const mixedOut = await offCtx.startRendering();
-      // Normalizacao por RMS (alvo ~-13 LUFS, padrao dos videos de referencia TikTok: -10 a -13 LUFS) + soft-clip com ceiling seguro.
-      // Antes era so por pico e deixava mixagens com transientes fortes em -17/-22 LUFS (muito mais baixas que a referencia).
+      // v187: MASTER a -13 LUFS integrados (BS.1770: K-weighting + gate -70/-10 LU) com teto de pico -1 dBTP (amostra <= 0,85 + margem de inter-sample) — até 4 passes de ganho + limitador
       try {
-        let sumSq = 0, n = 0, maxAbs = 0;
-        for (let chIdx = 0; chIdx < mixedOut.numberOfChannels; chIdx++) {
-          const d = mixedOut.getChannelData(chIdx);
-          for (let i = 0; i < d.length; i++) {
-            const v = d[i];
-            sumSq += v * v; n++;
-            const av = Math.abs(v);
-            if (av > maxAbs) maxAbs = av;
-          }
-        }
-        const rms = n ? Math.sqrt(sumSq / n) : 0;
-        const TARGET_RMS = 0.24; // ~ -12.4 dBFS RMS  =>  ~ -13 LUFS
-        let gainNorm = 1.0;
-        if (rms > 0.004 && maxAbs > 0.02) gainNorm = Math.max(0.6, Math.min(3.2, TARGET_RMS / rms));
-        if (Math.abs(gainNorm - 1) > 0.03 || maxAbs > 0.97) {
-          for (let chIdx = 0; chIdx < mixedOut.numberOfChannels; chIdx++) {
-            const d = mixedOut.getChannelData(chIdx);
-            for (let i = 0; i < d.length; i++) {
-              const v = d[i] * gainNorm;
-              d[i] = Math.abs(v) > 0.82 ? Math.sign(v) * (0.82 + 0.13 * Math.tanh((Math.abs(v) - 0.82) / 0.13)) : v;
-            }
-          }
-        }
-      } catch {}
+        const sr = mixedOut.sampleRate, nch = mixedOut.numberOfChannels, len = mixedOut.length;
+        const bq = (b, a1, a2, x) => { const y = new Float32Array(x.length); let z1 = 0, z2 = 0; for (let i = 0; i < x.length; i++) { const v = x[i], o = b[0] * v + z1; z1 = b[1] * v - a1 * o + z2; z2 = b[2] * v - a2 * o; y[i] = o; } return y; };
+        const kw = (x) => {
+          let K = Math.tan(Math.PI * 1681.974450955533 / sr), Vh = Math.pow(10, 3.999843853973347 / 20), Vb = Math.pow(Vh, 0.4996667741545416), Q = 0.7071752369554196, a0 = 1 + K / Q + K * K;
+          let y = bq([(Vh + Vb * K / Q + K * K) / a0, 2 * (K * K - Vh) / a0, (Vh - Vb * K / Q + K * K) / a0], 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0, x);
+          K = Math.tan(Math.PI * 38.13547087602444 / sr); Q = 0.5003270373238773; a0 = 1 + K / Q + K * K;
+          return bq([1, -2, 1], 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0, y);
+        };
+        const lufs = () => {
+          const ch = []; for (let c = 0; c < nch; c++) ch.push(kw(mixedOut.getChannelData(c)));
+          const blk = Math.round(0.4 * sr), hop = Math.round(0.1 * sr), ms = [];
+          for (let st = 0; st + blk <= len; st += hop) { let sum = 0; for (let c = 0; c < nch; c++) { let q = 0; const d = ch[c]; for (let i = st; i < st + blk; i++) q += d[i] * d[i]; sum += q / blk; } ms.push(sum); }
+          const L1 = (z) => -0.691 + 10 * Math.log10(Math.max(z, 1e-12)), abs = ms.filter((z) => L1(z) > -70); if (!abs.length) return -70;
+          const rel = L1(abs.reduce((a, b) => a + b, 0) / abs.length) - 10, g2 = abs.filter((z) => L1(z) > rel); return L1(g2.reduce((a, b) => a + b, 0) / Math.max(1, g2.length));
+        };
+        const CEIL = 0.85, lim = () => { for (let c = 0; c < nch; c++) { const d = mixedOut.getChannelData(c); for (let i = 0; i < len; i++) { const v = d[i], av = Math.abs(v); if (av > 0.7) d[i] = Math.sign(v) * (0.7 + (CEIL - 0.7) * Math.tanh((av - 0.7) / (CEIL - 0.7))); } } };
+        let meas = lufs(), passes = 0;
+        while (meas > -69 && Math.abs(meas + 13) > 0.4 && passes < 4) { const gn = Math.pow(10, (-13 - meas) / 20); for (let c = 0; c < nch; c++) { const d = mixedOut.getChannelData(c); for (let i = 0; i < len; i++) d[i] *= gn; } lim(); meas = lufs(); passes++; }
+        let pk = 0; for (let c = 0; c < nch; c++) { const d = mixedOut.getChannelData(c); for (let i = 0; i < len; i++) { const av = Math.abs(d[i]); if (av > pk) pk = av; } }
+        window.__nxMasterReport = { lufs: Number(meas.toFixed(2)), samplePeakDb: Number((20 * Math.log10(Math.max(pk, 1e-6))).toFixed(2)), passes, targetLufs: -13, ceilingDbTP: -1 };
+        console.info("[v187] master:", JSON.stringify(window.__nxMasterReport));
+      } catch (e) { console.warn("[v187] normalização de loudness falhou:", e && e.message); }
+      
       return mixedOut;
     }
 
@@ -6773,13 +6795,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         nxVoiceRealSec = Number(Math.max(0.5, (voiceTrimForSubs === 0 && Math.abs(bufDur - elDur) > 0.05) ? bufDur : rawSec).toFixed(3));
         // v186: antecipa a fala em 0,25s (leve aceleração, sem cortar palavras) quando ela terminaria nos últimos 0,4s do vídeo — fecha antes do fim
         window.__nxVoiceRate = 1;
+        const nxSportLock = typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP(); // v187: modo esportivo = 450 frames / 15,000s cravados (a fala acelera, a duração nunca estica)
         if (nxVoiceRealSec >= 3 && nxVoiceRealSec > totalSec - 0.4) {
-          const rate = Math.min(1.05, nxVoiceRealSec / (nxVoiceRealSec - 0.25));
+          const rate = nxSportLock ? Math.min(1.12, nxVoiceRealSec / Math.max(1, totalSec - 0.45)) : Math.min(1.05, nxVoiceRealSec / (nxVoiceRealSec - 0.25));
           window.__nxVoiceRate = rate; nxVoiceRealSec = Number((nxVoiceRealSec / rate).toFixed(3));
         }
         window.__nxVoiceRealSec = nxVoiceRealSec;
         console.info("[v185] duração real da narração:", { audioDuration: elDur, buffer: bufDur, trim: voiceTrimForSubs, travada: nxVoiceRealSec, totalSec });
-        if (nxVoiceRealSec + 0.2 > totalSec) totalSec = Number((nxVoiceRealSec + 0.35).toFixed(2)); // nunca cortar a fala no meio
+        if (!nxSportLock && nxVoiceRealSec + 0.2 > totalSec) totalSec = Number((nxVoiceRealSec + 0.35).toFixed(2)); // nunca cortar a fala no meio
       }
       const n = loaded.length;
       const durs = buildCinemaCutDurations(totalSec, mediaItems, dna, beatPeaks);
@@ -7079,7 +7102,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const finalPanX = isContinuousNative ? 0 : (panX + (isHumanSegNow ? 0 : jPan * dir));
         if (seg.sportReveal && activeDrawable) {
           if (seg.sportScene === 0) nxDrawSportMacro(ctx, activeDrawable, cEl, seg.dur);
-          else if (seg.sportScene === 1) nxDrawSportSilhouette(ctx, activeDrawable, cEl, seg.dur);
+          else if (seg.sportScene === 6) nxDrawSportBench(ctx, activeDrawable, cEl, seg.dur); // v187: cena 7 = produto real na bancada (bolsa + toalha + dolly lateral)
           else nxDrawSportReveal(ctx, activeDrawable, cEl, seg.dur); // v177: Grande Revelação — Hero PNG real estabilizado até o último quadro
         } else if (!isContinuousNative && seg.nxWhip && typeof window.NX_V48_DRAW_WHIP === "function") {
           // v48: escala fixa 1.0 + whip-pan direcional nas viradas (sem cortar bordas)
@@ -7184,7 +7207,6 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // CTA Animado / Placa Final Limpa (bloqueado 100% no Modo Limpo)
         const ctaWindow = ctaMode === "endcard" ? 1.85 : 2.15;
-        if (seg.sportScene === 6 && window.__nxSportHeroEl) nxDrawSportHeroBeside(ctx, window.__nxSportHeroEl, cEl, seg.dur); // v186: Cena 07 — Hero PNG limpo ao lado do shaker/dosador
         if (seg.sportScene >= 0) nxDrawSportType(ctx, seg, cEl, clockSec, totalSec); // v178: tipografia de pós-produção (corte seco, sem alpha)
         const sportCtaOwn = seg.sportScene === 8; // v186: a cena final já traz o CTA estável na zona segura — sem 2º CTA/legenda inferior duplicando a mesma frase
         // v185: cena final/CTA trava na duração real da narração (CTA falada = últimos ~2s do MP3)
@@ -8355,20 +8377,24 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const two = baseGenerated.length >= 2;
         if (typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP()) {
           // v177: 9 cenas cronológicas (proporcionais a qualquer duração; em 15s = 0/1,2/2,6/4,0/5,4/6,8/8,1/9,6/11,8/15,0). Cena 9 = Hero PNG real recortado estabilizado até o último quadro
-          const B9 = [0, 1.2, 2.6, 4.0, 5.4, 6.8, 8.1, 9.6, 11.8, 15];
+          const B9 = [0, 1.5, 2.9, 4.3, 6.0, 7.4, 8.7, 10.1, 11.8, 15]; // v187: frames 0/45/87/129/180/222/261/303/354/450 (30fps) — Cena 9 = Hero 3,2s (11,8–15,0s)
           const dS = B9.slice(1).map((e, i) => Number((((e - B9[i]) / 15) * durSec).toFixed(4)));
           let heroBlob = null;
           try { const mm = /^data:([^;]+);base64,(.*)$/.exec(window.__nxHeroPngDataUrl || ""); if (mm) { const bin = atob(mm[2]), u8 = new Uint8Array(bin.length); for (let q = 0; q < bin.length; q++) u8[q] = bin.charCodeAt(q); heroBlob = new Blob([u8], { type: mm[1] }); } } catch (e) { heroBlob = null; }
           const heroRemote = (!heroBlob) ? String((/^https?:/i.test(String(window.__nxHeroPngDataUrl || "")) ? window.__nxHeroPngDataUrl : window.__nxHeroPngRemoteUrl) || "") : "";
           const haveHero = Boolean(heroBlob || heroRemote);
           // janelas sequenciais dentro de cada clipe (clipe 1 = cenas 3-5 | clipe 2 = cenas 6-8): tempo real quando cabe, senão proporcional (câmera lenta leve)
-          const grp = (idxs) => { const tot = idxs.reduce((s, i) => s + dS[i], 0); const real = tot <= 4.6; let acc = 0; return idxs.map((i) => { const w = real ? dS[i] / 5 : (dS[i] / tot) * 0.96; const st = real ? Math.min(1 - w, acc / 5 + (idxs.indexOf(i) * 0.04)) : acc; acc += real ? dS[i] : w; return [Number(Math.max(0, st).toFixed(3)), Number(Math.min(1, Math.max(0, st) + w).toFixed(3))]; }); };
-          const W1 = grp([2, 3, 4]), W2 = grp([5, 6, 7]); // v185: teto de 2 clipes fal.ai — Clipe A = cenas 3-5 | Clipe B = cenas 6-8 (3 planos distintos cada)
-          const clipFor = (i) => baseGenerated[(two && i >= 5 && i <= 7) ? 1 : 0];
-          const winFor = (i) => (i >= 2 && i <= 4 ? W1[i - 2] : i >= 5 && i <= 7 ? W2[i - 5] : (i === 0 ? [0.0, Math.min(0.9, dS[0] / 5)] : i === 1 ? [0.10, 0.10 + Math.min(0.85, dS[1] / 5)] : [0.55, 0.55 + Math.min(0.4, dS[8] / 5)]));
-          const mkSeg = (i) => { const w = winFor(i); const seg = mk(clipFor(i), w[0], w[1], "continuous_10s", dS[i]); seg.dur = dS[i]; seg.dualScene = i; seg.sportScene = i; seg.kfBDistinct = Boolean(window.__nxKfBUsed); seg.kfDistinct = Boolean(window.__nxKfDistinct && window.__nxKfDistinct[Math.min(1, (two && i >= 5 && i <= 7) ? 1 : 0)]); return seg; };
+const manifest = nxBuildV187Manifest(durSec, B9); // v187: manifesto por job (scene_id 1..9, source_clip_id único, overlay preso à cena)
+          // v187: cada cena de ação usa um SUB-PLANO próprio (A1–A3 do Clipe 1, B1–B3 do Clipe 2) — nenhuma janela de clipe é reutilizada em 2 cenas
+          const clipFor = (i) => baseGenerated[(two && manifest.scenes[i].fal_clip === "B") ? 1 : 0];
+          const winFor = (i) => {
+            const sc = manifest.scenes[i];
+            if (sc.fal_clip) { const slots = two ? 3 : 6, n = two ? sc.fal_shot : (sc.fal_clip === "B" ? 3 : 0) + sc.fal_shot, w = Math.min(0.31, dS[i] / 5, 0.97 / slots), st = n / slots + 0.015; return [Number(st.toFixed(3)), Number(Math.min(1, st + w).toFixed(3))]; }
+            return i === 0 ? [0.0, Math.min(0.9, dS[0] / 5)] : i === 6 ? [0.55, 0.55 + Math.min(0.4, dS[6] / 5)] : [0.55, 0.55 + Math.min(0.4, dS[8] / 5)]; // fallback (só se o Hero PNG falhar)
+          };
+          const mkSeg = (i) => { const w = winFor(i); const seg = mk(clipFor(i), w[0], w[1], "continuous_10s", dS[i]); seg.dur = dS[i]; seg.dualScene = i; seg.sportScene = i; seg.sceneId = i + 1; seg.sourceClipId = manifest.scenes[i].source_clip_id; seg.kfBDistinct = Boolean(window.__nxKfBUsed); seg.kfDistinct = Boolean(window.__nxKfDistinct && window.__nxKfDistinct[Math.min(1, (two && manifest.scenes[i].fal_clip === "B") ? 1 : 0)]); return seg; };
           return dS.map((dur, i) => {
-            if ((i === 0 || i === 1 || i === 8) && haveHero) {
+            if ((i === 0 || i === 6 || i === 8) && haveHero) {
               // v178: cenas 1, 2 e 9 = composição 2.5D determinística do Hero PNG real (custo zero de API, rótulo 100% original); falha de decodificação => trecho do clipe
               return { type: "image", blob: heroBlob, heroUrl: heroRemote, heroFallback: mkSeg(i), act: baseGenerated[0].act, cutStyle: "continuous_10s", sliceStart: 0, sliceEnd: 1, nxDur: dur, nxWhip: false, noArtTransitions: true, cleanMode: isCleanAssemble, dur, dualScene: i, sportScene: i, sportReveal: true };
             }

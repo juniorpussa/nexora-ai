@@ -2108,13 +2108,45 @@ function isSportSuppText(t) { const bp = conversionBlueprintFor(String(t || ""))
 const SPORT_LOOK_TXT = "photorealistic big-budget sports commercial look, deep black #080808, industrial graphite #25282D, intense red #D50924 backlight, metallic silver #BFC5CC reflections and luminous white #F5F5F5 highlights, volumetric lighting, discreet low ground smoke, never cartoon, never video-game, never plastic 3D";
 const SPORT_NOPROD = "ABSOLUTELY NO product, supplement tub, jar, packaging, label or container of the product anywhere in the frame, the floor and surroundings completely free of loose objects (nothing fallen, nothing rolling), ignore the reference product completely, no text, no logos, no watermarks. ";
 const SPORT_NEG = ", double exposure, ghosting, cross-dissolve, translucent overlay, semi-transparent label, invented words, hardcore text, supplement tub, product jar, product packaging, product label, letters, text, logo, container on the floor, fallen container, rolling container, objects on the floor";
+// v187: manifesto de 9 cenas (450 frames) — cada cena com source_clip_id único (shots A1,A2,A3,B1,B2,B3 + 3 cenas de Hero no Canvas); teto absoluto de 2 clipes fal.ai preservado.
 // v186: SEMPRE 2 clipes fal.ai (teto absoluto). Cada clipe = 3 sub-planos distintos (6 cenas de ação) + 3 cenas de produto (Hero PNG no Canvas) = 9 funções narrativas. Cortes SEMPRE opacos (corte seco / whip-pan com flash de luz), nunca dissolve/alpha residual
 const SPORT_LOOK_UNIFIED = "photorealistic big-budget sports commercial with ONE unified cinematic grade across every shot: graphite #25282D shadows, controlled red #D50924 accents and metallic silver #BFC5CC highlights, coherent high contrast, volumetric light, never cartoon, never video-game, never plastic 3D";
 const SPORT_CUTS = "Shots are joined ONLY by opaque hard cuts or an opaque whip-pan with a flash of light, never a dissolve, never a cross-fade, never a double exposure, never a translucent overlay of one shot over the next; each shot enters and leaves with a subtle speed-ramp. ";
 const SPORT_CLIP1 = "Clip A — three shots, adult female athlete, correct technique and perfect anatomy. " + SPORT_CUTS + "SHOT 1: running on a treadmill in a modern gym, low tracking camera on the running shoes that rises smoothly up the body to her focused face. SHOT 2: floor-level low-angle close-up of a technical barbell deadlift with metallic plates, magnesium chalk dust floating in a hard side light beam, cut on the movement of the bar leaving the floor, nothing else on the floor. SHOT 3: lateral low-angle side view of naval battle ropes whipping powerful waves, camera gliding along the rope wave, natural sweat; " + SPORT_LOOK_UNIFIED + "; " + SPORT_NOPROD;
-const SPORT_CLIP2 = "Clip B — three shots, correct technique and perfect anatomy. " + SPORT_CUTS + "SHOT 4: quick close-up of preparation and concentration, the adult female athlete adjusts her wrist wraps and locks her focused gaze before the dose, nothing in her hands. SHOT 5: dedicated clean extreme macro (no athlete in frame) of a plain measuring scoop tilted pouring fine white powder into crystal-clear moving water inside an empty transparent shaker bottle with no label and no text, slow motion, shallow depth of field, bright neutral softbox with a silver rim light. SHOT 6: accelerated climax of exactly three dynamic micro-cuts of boxing on a heavy punching bag (jab, cross, final impact with sweat spray) ending on a hard cut; " + SPORT_LOOK_UNIFIED + "; " + SPORT_NOPROD;
+const SPORT_CLIP2 = "Clip B — three shots, correct technique and perfect anatomy. " + SPORT_CUTS + "SHOT 4: quick close-up of preparation and concentration, the adult female athlete adjusts her wrist wraps and locks her focused gaze before the dose, nothing in her hands. SHOT 5: dedicated clean realistic product-demonstration macro (no athlete in frame) on a real graphite and brushed-steel workbench: a plain measuring scoop tilted pouring fine white powder that falls into crystal-clear moving water inside an empty transparent shaker bottle standing on the bench, no label and no text, no floating sticker, no floating miniature, nothing hovering, slow motion, shallow depth of field, bright neutral softbox with a soft rim light. SHOT 6: boxing climax with ONE single powerful punch on a heavy punching bag, clear impact with a small sweat spray, followed by a brief held beat of the bag swinging back (a musical pause), then a hard cut; " + SPORT_LOOK_UNIFIED + "; " + SPORT_NOPROD;
 // v179: manifesto esportivo intenso (rotina, disciplina, constância, pureza da fórmula) — zero alegação médica/terapêutica; comprimento ajustado ao alvo de caracteres de cada duração
+// v187: locução específica de 20–26 palavras (10/15s) — nomeia o produto e a categoria real, sem promessa não verificável (zero alegação médica/resultado), termina na CTA padronizada
+function sportCategoryLabelV187(t) {
+  const s = String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  if (/creatina/.test(s)) return "suplemento de creatina";
+  if (/whey|proteina|protein/.test(s)) return "suplemento de proteína";
+  if (/pre[- ]?treino|pre[- ]?workout/.test(s)) return "pré-treino";
+  if (/bcaa|aminoacido/.test(s)) return "suplemento de aminoácidos";
+  if (/glutamina/.test(s)) return "suplemento de glutamina";
+  if (/colageno/.test(s)) return "suplemento de colágeno";
+  if (/hipercalorico|massa/.test(s)) return "hipercalórico";
+  return "suplemento esportivo";
+}
+function sportSupplementScriptV187(nome) {
+  const wc = (x) => String(x).trim().split(/\s+/).filter(Boolean).length;
+  const words = String(nome || "").replace(/[.,;:!?]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  const cat = sportCategoryLabelV187(nome);
+  const cta = "Clique na sacolinha aqui embaixo.";
+  const mids = ["Sem atalhos, sem desculpas.", "Foco total.", "Disciplina em cada repetição.", "Rotina firme, mente fria."];
+  const opens = ["O treino começa antes da primeira série.", "O treino começa antes."];
+  for (const take of [4, 3, 2, 1]) {
+    const nm = words.slice(0, take).join(" ") || "Creatina";
+    const prod = nm + ", " + cat + ", na sua rotina de treino.";
+    for (const op of opens) {
+      let parts = [op, prod]; let n = wc(parts.join(" ")) + wc(cta);
+      for (const m of mids) { if (n >= 20) break; if (n + wc(m) <= 26) { parts.push(m); n += wc(m); } }
+      if (n >= 20 && n <= 26) return parts.concat([cta]).join(" ");
+    }
+  }
+  return "O treino começa antes. " + words.slice(0, 2).join(" ") + ", " + cat + ", na sua rotina de treino. Foco total. " + cta;
+}
 function sportSupplementScript(nome, sec) {
+  if (sec <= 17) return sportSupplementScriptV187(nome); // v187
   const n = String(nome || "").trim() || "Creatina";
   const range = sec <= 12 ? { min: 208, target: 218, max: 228 } : sec <= 17 ? { min: 302, target: 308, max: 315 } : sec <= 24 ? { min: 390, target: 410, max: 430 } : { min: 580, target: 605, max: 630 };
   const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
