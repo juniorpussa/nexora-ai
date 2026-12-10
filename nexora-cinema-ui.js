@@ -1811,10 +1811,10 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
     if (pool.length < 8) pool = all;
     // v186: suplementos/fitness/calçados esportivos → trap esportivo / rock industrial percussivo, 128–142 BPM, gancho imediato (energética + punch alto)
     if (key === "suplementos" || key === "fitness" || key === "calcados") {
-      // v188: 140–150 BPM (gancho em 0s); cai para 128–150 só se o nicho não tiver 3 faixas
-      const hot = pool.filter((t) => Number(t.bpm) >= 140 && Number(t.bpm) <= 150 && t.energetic === true && Number(t.punch || 0) >= 6);
-      const hot2 = hot.length >= 3 ? hot : pool.filter((t) => Number(t.bpm) >= 140 && Number(t.bpm) <= 150 && t.energetic === true);
-      const hot3 = hot2.length >= 3 ? hot2 : pool.filter((t) => Number(t.bpm) >= 128 && Number(t.bpm) <= 150 && t.energetic === true);
+      // v189: 135–155 BPM (gancho em 0s); cai para 128–155 só se o nicho não tiver 3 faixas
+      const hot = pool.filter((t) => Number(t.bpm) >= 135 && Number(t.bpm) <= 155 && t.energetic === true && Number(t.punch || 0) >= 6);
+      const hot2 = hot.length >= 3 ? hot : pool.filter((t) => Number(t.bpm) >= 135 && Number(t.bpm) <= 155 && t.energetic === true);
+      const hot3 = hot2.length >= 3 ? hot2 : pool.filter((t) => Number(t.bpm) >= 128 && Number(t.bpm) <= 155 && t.energetic === true);
       if (hot3.length >= 3) pool = hot3;
     }
     return pool.map((t) => t.file);

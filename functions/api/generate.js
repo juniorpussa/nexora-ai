@@ -847,6 +847,7 @@ const ACTION_DESCRIPTIONS = {
 };
 
 const ACTION_ALIASES = {
+  sport_scene_still: "submit_scene", // v189: stills fotorrealistas das cenas esportivas (prompt montado no servidor, allowlist de 6 chaves)
   get_options: "get_options",
   list_options: "get_options",
   opcoes_interface: "get_options",
@@ -2117,8 +2118,19 @@ const SPORT_NEG = ", same face in two shots, repeated athlete, repeated pose, to
 const SPORT_LOOK_UNIFIED = "photorealistic big-budget sports commercial with ONE unified cinematic grade across every shot: graphite #25282D shadows, controlled red #D50924 accents and metallic silver #BFC5CC highlights, coherent high contrast, volumetric light, never cartoon, never video-game, never plastic 3D";
 const SPORT_CUTS = "Shots are joined ONLY by opaque hard cuts or an opaque whip-pan with a flash of light, never a dissolve, never a cross-fade, never a double exposure, never a translucent overlay of one shot over the next; each shot enters and leaves with a subtle speed-ramp. ";
 // v188: 5 atletas DISTINTOS (A mulher loira de rabo de cavalo | B homem negro de barba curta | C mulher ruiva de cabelo curto, distinta de A | D homem de cabeça raspada, distinto de B | E mulher morena de tranças, distinta de A/C) — dentro do teto de 2 clipes fal.ai (A = 3 sub-planos, B = 2 sub-planos); nenhuma pose, rosto ou sub-plano se repete.
-const SPORT_CLIP1 = "Clip A — three hard-cut shots, each with a DIFFERENT adult athlete (different face, hair and outfit), correct technique and perfect anatomy. " + SPORT_CUTS + "SHOT 1 (Athlete A, a woman with a blonde ponytail and black top): running on a treadmill in a modern gym, low tracking camera on the running shoes that rises smoothly up the body to her focused face. SHOT 2 (Athlete B, a man with short beard and dark skin, grey tank top): floor-level low-angle close-up of a technical barbell deadlift with metallic plates, magnesium chalk dust floating in a hard side light beam, cut on the movement of the bar leaving the floor, nothing else on the floor. SHOT 3 (Athlete C, a woman with short red hair and navy top, clearly different from Athlete A): lateral low-angle side view of naval battle ropes whipping powerful waves, camera gliding along the rope wave, natural sweat; " + SPORT_LOOK_UNIFIED + "; " + SPORT_NOPROD;
-const SPORT_CLIP2 = "Clip B — two hard-cut shots, each with a DIFFERENT adult athlete, correct technique and perfect anatomy. " + SPORT_CUTS + "SHOT 4 (Athlete D, a bald man with a trimmed beard and olive tank top, clearly different from the deadlift athlete): quick close-up of preparation, he adjusts his wrist wraps and locks a focused gaze, nothing in his hands. SHOT 5 (Athlete E, a woman with dark braids and a grey sports bra, clearly different from the other women): boxing climax, ONE single powerful punch on a heavy punching bag with a speed ramp, clear impact, small sweat spray and chalk particles, followed by a brief held beat of the bag swinging back (a musical pause), then a hard cut; " + SPORT_LOOK_UNIFIED + "; " + SPORT_NOPROD;
+const SPORT_CLIP1 = "Clip A — ONE single continuous shot with ONE adult athlete only (Athlete A, a woman with a blonde ponytail and black top), correct technique and perfect anatomy, no cut inside the clip: she runs on a treadmill in a modern gym, low tracking camera on the running shoes that rises smoothly up the body to her focused face, natural sweat, steady stride. " + SPORT_LOOK_UNIFIED + "; " + SPORT_NOPROD;
+const SPORT_CLIP2 = "Clip B — ONE single continuous shot with ONE adult athlete only (Athlete E, a woman with dark braids and a grey sports bra), correct technique and perfect anatomy, no cut inside the clip: boxing climax, ONE single powerful punch on a heavy punching bag with a speed ramp, clear impact, small sweat spray and chalk particles, followed by a brief held beat of the bag swinging back, camera tracking slightly around the bag. " + SPORT_LOOK_UNIFIED + "; " + SPORT_NOPROD;
+// v189: teto de 2 clipes fal.ai (Cena 02 = Atleta A na esteira | Cena 08 = Atleta E no boxe). Cenas 03/05/06 (atletas B/C/D) e fundos das cenas 04/07/09 = stills fotorrealistas FLUX (T2I, sem produto) com movimento multicamadas no Canvas.
+const SPORT_STILL_BASE = "Photorealistic 9:16 vertical commercial photograph, shot on a full-frame camera, natural skin texture, real materials, cinematic grade with graphite #25282D shadows, controlled red #D50924 accents and metallic silver highlights, never cartoon, never illustration, never vector, never 3D render. NO text, NO letters, NO logos, NO watermarks, NO brand names anywhere in the image. ";
+const SPORT_STILLS = {
+  athlete_b_deadlift: SPORT_STILL_BASE + "Athlete B: a man with short beard and dark skin, grey tank top, performing a technical barbell deadlift with metallic plates, floor-level low-angle close-up, magnesium chalk dust floating in a hard side light beam, industrial gym, nothing else on the floor, perfect anatomy, five-finger hands gripping the bar. No supplement tub, no jar, no package.",
+  athlete_c_ropes: SPORT_STILL_BASE + "Athlete C: a woman with short red hair and a navy top, clearly a different person from a blonde woman, whipping thick naval battle ropes into powerful waves, lateral low-angle side view, natural sweat, dramatic rim light, industrial gym background with depth. No supplement tub, no jar, no package.",
+  athlete_d_wraps: SPORT_STILL_BASE + "Athlete D: a bald man with a trimmed beard and an olive tank top, close-up of him adjusting the strap of his wrist wrap with focused eyes, perfect anatomy and five-finger hands, shallow depth of field, gym lights bokeh. No supplement tub, no jar, no package.",
+  bg_scene4_bench: SPORT_STILL_BASE + "Empty premium industrial workbench of brushed dark steel and concrete in a modern gym, a clear transparent plastic protein shaker bottle with water standing on the right side of the bench (completely plain, no printing), fine white powder suspended in the air and drifting in a hard side light beam, soft red backlight, shallow depth of field, a large EMPTY clean area on the left-center of the bench for a product to be placed later. No product tub, no jar, no package.",
+  bg_scene7_locker: SPORT_STILL_BASE + "Realistic gym locker room: a wooden bench with a black sports duffel bag open on the left side (plain, no print) and a textured grey cotton towel folded on the right side, metal lockers softly out of focus behind, warm and cool mixed light, a large EMPTY clean area in the center of the bench for a product to be placed later. No product tub, no jar, no package.",
+  bg_scene9_stage: SPORT_STILL_BASE + "Premium dark stage podium of polished brushed metal with a mirror-like reflective steel floor, REAL physical spotlights and a metal truss visible at the top casting soft realistic light cones with volumetric haze, intense red backlight and white key light, a large EMPTY clean central area on the podium for a product to be placed later, lower third of the frame calm and dark. No product tub, no jar, no package."
+};
+const SPORT_STILL_KEYS = Object.keys(SPORT_STILLS);
 // v179: manifesto esportivo intenso (rotina, disciplina, constância, pureza da fórmula) — zero alegação médica/terapêutica; comprimento ajustado ao alvo de caracteres de cada duração
 // v187: locução específica de 20–26 palavras (10/15s) — nomeia o produto e a categoria real, sem promessa não verificável (zero alegação médica/resultado), termina na CTA padronizada
 function sportCategoryLabelV187(t) {
@@ -2157,28 +2169,46 @@ function sportBrandTokenV188(nome) {
   const hit = ws.find((w) => w.length >= 3 && !stop.test(w) && !/^\d/.test(w));
   return hit ? hit.charAt(0).toUpperCase() + hit.slice(1).toLowerCase() : "agora";
 }
-function sportSupplementScriptV188(nome, sec) {
-  const wc = (x) => String(x).trim().split(/\s+/).filter(Boolean).length;
-  const short = sec <= 12, lo = short ? 17 : 24, hi = short ? 22 : 29;
-  const words = String(nome || "").replace(/[.,;:!?]+/g, " ").trim().split(/\s+/).filter(Boolean);
-  const cat = sportCategoryLabelV187(nome);
-  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const brand = sportBrandTokenV188(nome);
-  const specLine = /creatina/i.test(String(nome || "")) ? cap(cat.replace(/^suplemento de /, "")) + " monohidratada para a sua rotina." : cap(cat) + " para a sua rotina.";
-  const cta = "Toque na sacolinha e garanta a sua!";
-  const mids = ["Disciplina em cada repetição.", "Sem atalhos, sem desculpas.", "Foco total."];
-  for (const take of [4, 3, 2, 1]) {
-    const nm = words.slice(0, take).join(" ") || "Creatina";
-    const head = short ? ["Qual é a sua escolha?", "Conheça " + nm + ".", specLine] : ["Treino é compromisso.", "Qual é a sua escolha?", "Conheça " + nm + ".", specLine];
-    const tail = ["Escolha " + brand + ".", cta];
-    let parts = head.concat(tail), n = wc(parts.join(" "));
-    for (const m of mids) { if (n >= lo) break; if (n + wc(m) <= hi) { parts.splice(parts.length - 2, 0, m); n += wc(m); } }
-    if (n >= lo && n <= hi) return parts.join(" ");
-  }
-  return "Treino é compromisso. Qual é a sua escolha? Conheça " + words.slice(0, 2).join(" ") + ". " + specLine + " Escolha " + brand + ". " + cta;
+// v189: extrai MARCA (ex.: Integralmedica) e LINHA do produto (ex.: Hardcore) do nome do anúncio; a locução cita ambas (22–25 palavras em 15s)
+const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Titanium", "Dark Lab", "Probiotica", "Black Skull", "Optimum Nutrition", "Universal Nutrition", "Essential Nutrition", "Dux Nutrition", "Atlhetica", "Vitafor", "New Millen", "Midway", "Nutrata", "Haze", "Adaptogen", "BodyAction", "Soldiers Nutrition", "Under Labz", "Iridium Labs", "Gaspari", "Muscletech", "Dymatize", "Bpi Sports", "Cellucor", "Nutrilatina", "Neo Nutri"];
+function sportBrandInfoV189(nome) {
+  const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  const raw = String(nome || "").replace(/[.,;:!?()\-–—|/]+/g, " ").replace(/\s+/g, " ").trim();
+  const n = norm(raw);
+  let brand = "", brandNorm = "";
+  for (const b of SPORT_KNOWN_BRANDS_V189) { if (n.includes(norm(b))) { brand = b; brandNorm = norm(b); break; } }
+  const stop = /^(?:creatina|creatine|whey|protein|proteina|suplemento|pre|treino|workout|bcaa|glutamina|colageno|hipercalorico|massa|monohidratada|monohidratado|pote|de|da|do|dos|das|com|para|e|em|sabor|natural|puro|pura|kg|g|gr|mg|ml|po|isolado|concentrado|caps|capsulas|original|oficial|novo|nova|premium|pro)$/;
+  const toks = raw.split(" ").filter(Boolean);
+  if (!brand) { const m = /(?:da|by|marca)\s+([A-Za-zÀ-ú][\wÀ-ú]{2,})/i.exec(raw); if (m && !stop.test(norm(m[1]))) { brand = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(); brandNorm = norm(brand); } }
+  const free = toks.filter((w) => { const k = norm(w); return k.length >= 3 && !stop.test(k) && !/\d/.test(k) && !(brandNorm && brandNorm.split(" ").includes(k)); });
+  if (!brand && free.length >= 2) { const w = free[free.length - 1]; brand = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); brandNorm = norm(brand); free.pop(); }
+  const lineTok = free.find((w) => norm(w) !== brandNorm) || "";
+  const line = lineTok ? lineTok.charAt(0).toUpperCase() + lineTok.slice(1).toLowerCase() : "";
+  const catWord = /creatin/.test(n) ? "Creatina" : /whey/.test(n) ? "Whey Protein" : /prote/.test(n) ? "Proteína" : /pre ?treino|pre ?workout/.test(n) ? "Pré-treino" : /bcaa/.test(n) ? "BCAA" : /glutamin/.test(n) ? "Glutamina" : /colageno/.test(n) ? "Colágeno" : /hipercal/.test(n) ? "Hipercalórico" : "";
+  const product = (catWord && line ? catWord + " " + line : (line || catWord || "Suplemento")).trim();
+  return { brand, line, product, catWord };
 }
+// v189: locução de TV completa (22–25 palavras em 15s; 16–21 em 10s) — cita produto + marca reais, "Escolha <linha>" e CTA "Toque na sacolinha e garanta a sua!" (fecha antes de 14,2s com rate 1,00–1,05, nunca corta a última palavra).
+function sportSupplementScriptV189(nome, sec) {
+  const wc = (x) => String(x).trim().split(/\s+/).filter(Boolean).length;
+  const short = sec <= 12, lo = short ? 16 : 22, hi = short ? 21 : 25;
+  const bi = sportBrandInfoV189(nome), n = String(nome || "").toLowerCase();
+  const spec = /creatin/.test(n) ? "Creatina monohidratada em pó." : /whey/.test(n) ? "Whey protein em pó." : /prote/.test(n) ? "Proteína em pó." : /pr[eé]-?treino/.test(n) ? "Pré-treino em pó." : "Suplemento esportivo para a sua rotina.";
+  const head = bi.brand ? bi.product + ", da " + bi.brand + "." : bi.product + ".";
+  const pick = bi.line || bi.brand || "a sua";
+  const cta = "Toque na sacolinha e garanta a sua!";
+  const opts = short ? [["Cada treino conta.", head, spec, "Escolha " + pick + ".", cta], ["Sua escolha também!", head, "Escolha " + pick + ".", cta]] : [["Cada treino conta.", "Sua escolha também!", head, spec, "Escolha " + pick + ".", cta]];
+  const mids = ["Foco total.", "Disciplina em cada repetição.", "Sem atalhos, sem desculpas."];
+  for (const base of opts) {
+    const parts = base.slice(); let cnt = wc(parts.join(" "));
+    for (const m of mids) { if (cnt >= lo) break; if (cnt + wc(m) <= hi) { parts.splice(parts.length - 2, 0, m); cnt += wc(m); } }
+    if (cnt >= lo && cnt <= hi) return parts.join(" ");
+  }
+  return ["Cada treino conta.", "Sua escolha também!", head, spec, "Escolha " + pick + ".", cta].join(" ");
+}
+function sportSupplementScriptV188(nome, sec) { return sportSupplementScriptV189(nome, sec); } // v189: compat.
 function sportSupplementScript(nome, sec) {
-  if (sec <= 17) return sportSupplementScriptV188(nome, sec); // v188
+  if (sec <= 17) return sportSupplementScriptV189(nome, sec); // v189
   const n = String(nome || "").trim() || "Creatina";
   const range = sec <= 12 ? { min: 208, target: 218, max: 228 } : sec <= 17 ? { min: 302, target: 308, max: 315 } : sec <= 24 ? { min: 390, target: 410, max: 430 } : { min: 580, target: 605, max: 630 };
   const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
@@ -5055,6 +5085,8 @@ export async function onRequestPost(context) {
     const body = await request.json();
     const rawAction = String(body.action || body.mode || body.task || "").trim().toLowerCase();
     const action = ACTION_ALIASES[rawAction] || rawAction;
+    const sportStillKey = rawAction === "sport_scene_still" ? String(body.stillKey || "").trim() : ""; // v189: allowlist — o cliente só escolhe a chave, o prompt é montado aqui
+    if (rawAction === "sport_scene_still" && !SPORT_STILLS[sportStillKey]) return jsonResponse({ error: "stillKey inválida.", code: "BAD_STILL_KEY" }, 400);
 
     // AÇÕES GRATUITAS (0 CRÉDITOS)
     if (action === "get_options") {
@@ -5500,7 +5532,7 @@ export async function onRequestPost(context) {
       });
     }
 
-    const resolvedSceneModel = resolveAllowedSceneModel(body, resolvedImageList.length > 0);
+    const resolvedSceneModel = sportStillKey ? DEFAULT_SCENE_MODEL_T2I : resolveAllowedSceneModel(body, resolvedImageList.length > 0); // v189: stills esportivos = FLUX T2I puro (sem produto)
     const promptText = resolvePromptCandidate(body);
 
     // Planejamento do clipe (v48): motor primário do VIDEO_ENGINE (orçamento apenas informativo, salvo enforce=true)
@@ -5527,6 +5559,7 @@ export async function onRequestPost(context) {
     // retry automático do Kit 3D (mesmo ângulo / mesmo recorte): não cobra de novo — o kit é cobrado 1x
     if ((action === "generate_angle" || action === "remove_bg") && body.kitRetry === true) creditCost = 0;
     if (isSceneKeyframe) creditCost = 0; // keyframes fazem parte do custo do clipe
+    if (sportStillKey) creditCost = 0; // v189: stills fotorrealistas (allowlist de 6 chaves, prompt do servidor) fazem parte do custo do vídeo esportivo — a cobrança de créditos dos clipes não muda
     if (action === "submit_clip" && body.auditRetry === true && Number(body.auditAttempt) <= 2) creditCost = 0; // V104: regeração automática da auditoria (máx. 2x) já está no preço do clipe
     // v186: regeração seletiva de um corte já pago na sessão (token assinado uid+corte, validade 1h) não cobra duas vezes
     const regenKey = action === "submit_clip" ? String(body.regenKey || `${body.generationRunId || "run"}:${Number.isFinite(Number(body.sceneIndex)) ? Number(body.sceneIndex) : 0}`).slice(0, 80) : "";
@@ -5574,7 +5607,9 @@ export async function onRequestPost(context) {
       const isSideAnglePng = action === "generate_angle" && !isSceneKeyframe && body.sideAnglePng === true;
       const clientPrompt = sanitizeTrademarks(String(promptText || ""), "en").text;
       let finalScenePrompt;
-      if (isHeroPng) {
+      if (sportStillKey) {
+        finalScenePrompt = SPORT_STILLS[sportStillKey];
+      } else if (isHeroPng) {
         const heroName = sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "en").text;
         const heroDesc = sanitizeTrademarks(String(body.visualDescription || body.detalhesProduto || "").trim(), "en").text;
         const heroSpec = sanitizeTrademarks(String(body.specsSummary || "").trim(), "en").text;
@@ -5652,7 +5687,11 @@ export async function onRequestPost(context) {
           }
         );
       }
+      if (isHeroPng && body.preserveLabel === true) { // v189: produto rotulado (suplemento) — rótulo ORIGINAL preservado pixel a pixel, sem redesenho, sem tarja
+        finalScenePrompt = finalScenePrompt.replace(/clean blank hub free of any embossed text, micro-lettering, numbers, or watermarks/i, "LABEL INTEGRITY MANDATE: copy the original front label, brand name, product name, seals, weight text and artwork PIXEL-IDENTICAL from the reference photo; never redraw, repaint, blur, translate or replace the label; never add black bars or strips; keep the exact container geometry") + " Keep every printed word, seal and logo of the original packaging exactly as photographed; do not erase or invent any text.";
+      }
       finalScenePrompt = toFalSafePrompt(sanitizeVideoPositivePrompt(finalScenePrompt, ["kf_scene_float", "kf_scene_mid", "kf_scene_use", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100, { appendShield: !["kf_scene_float", "kf_scene_mid", "kf_scene_use", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) }), ["kf_scene_float", "kf_scene_mid", "kf_scene_use", "kf_scene_detail"].includes(String(body.shotAngleRole || "")) ? 2800 : 2100);
+      if (sportStillKey) finalScenePrompt = SPORT_STILLS[sportStillKey]; // v189: prompt do servidor, sem escudos/sanitização de produto
       // Prompt de emergência 100% focado no produto (usado se o content checker bloquear)
       const safeScenePrompt = finalScenePrompt;
       const safeSceneRefs = resolvedImageList.slice(0, 1);
