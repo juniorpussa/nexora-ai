@@ -897,9 +897,9 @@ const ACTION_ALIASES = {
 // v179: frases genéricas/alegações proibidas em suplementos/fitness → tom manifesto esportivo sem promessa médica
 function nxScrubGenericSportClaims(txt) {
   return String(txt || "")
-    .replace(/(ganhe|ganhar|tenha|ter|sinta|sentir)\s+mais\s+(for[çc]a|energia|disposi[çc][ãa]o)(\s+e\s+(for[çc]a|energia|disposi[çc][ãa]o|resist[êe]ncia))?/gi, "Treine com disciplina e constância")
-    .replace(/(for[çc]a e energia|energia e for[çc]a|energia extra|energia de sobra|turbine (?:o )?(?:seu )?(?:treino|desempenho))/gi, "disciplina e constância")
-    .replace(/(cura|curar|trata(?:r|mento)?|previne|prevenir|emagre[çc]a(?:\s+r[áa]pido)?|queima(?:r)? gordura|milagr\w+)/gi, "rotina");
+    .replace(/\b(ganhe|ganhar|tenha|ter|sinta|sentir)\s+mais\s+(for[çc]a|energia|disposi[çc][ãa]o)(\s+e\s+(for[çc]a|energia|disposi[çc][ãa]o|resist[êe]ncia))?/gi, "Treine com disciplina e constância")
+    .replace(/\b(for[çc]a e energia|energia e for[çc]a|energia extra|energia de sobra|turbine (?:o )?(?:seu )?(?:treino|desempenho))\b/gi, "disciplina e constância")
+    .replace(/\b(cura\s+doen[çc]as|trata\s+les[õo]es|previne\s+doen[çc]as|emagre[çc]a\s+r[áa]pido|queima(?:r)?\s+gordura|milagr\w+)/gi, "constância no treino"); // v179b: só alegações médicas completas; "trata" isolado preservado
 }
 function nxFixSpeechText(raw) {
   let t = String(raw || "");
@@ -1715,7 +1715,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v178d_fast_mp4_decode";
+const PIPELINE_VERSION = "v179b";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -2092,7 +2092,7 @@ const SPORT_CLIP2 = "Clip 2 — adult female athlete in the same dark industrial
 // v179: manifesto esportivo intenso (rotina, disciplina, constância, pureza da fórmula) — zero alegação médica/terapêutica; comprimento ajustado ao alvo de caracteres de cada duração
 function sportSupplementScript(nome, sec) {
   const n = String(nome || "").trim() || "Creatina";
-  const range = sec <= 12 ? { min: 208, target: 218, max: 228 } : sec <= 17 ? { min: 290, target: 305, max: 320 } : sec <= 24 ? { min: 390, target: 410, max: 430 } : { min: 580, target: 605, max: 630 };
+  const range = sec <= 12 ? { min: 208, target: 218, max: 228 } : sec <= 17 ? { min: 302, target: 308, max: 315 } : sec <= 24 ? { min: 390, target: 410, max: 430 } : { min: 580, target: 605, max: 630 };
   const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
   const cta = " Clique na sacolinha aqui embaixo.";
   const prod = " " + n + " acompanha o seu treino, da primeira à última série.";
@@ -2111,7 +2111,11 @@ function sportSupplementScript(nome, sec) {
     "Hoje o peso é o mesmo, mas você escolhe ser mais forte que a desculpa.",
     "Ritmo firme, mente fria e fórmula pura na sua rotina de treino.",
     "Disciplina é repetir o treino quando ninguém está olhando.",
-    "O processo é diário, o compromisso é seu e a próxima série começa agora."
+    "O processo é diário, o compromisso é seu e a próxima série começa agora.",
+    "Foco total.",
+    "Sem desculpas, só treino.",
+    "Repita, evolua, repita.",
+    "Todo dia conta."
   ];
   const used = new Set();
   let mid = "";
@@ -2123,6 +2127,12 @@ function sportSupplementScript(nome, sec) {
       if ((base + mid + add + prod + cta).length <= lim) { mid += add; used.add(i); }
     }
     if (total() >= range.min) break;
+  }
+  // v179b: passe final de ajuste fino — completa até a faixa mínima com qualquer frase que caiba no máximo
+  for (let i = 0; i < pool.length && total() < range.min; i++) {
+    if (used.has(i)) continue;
+    const add = " " + pool[i];
+    if ((base + mid + add + prod + cta).length <= range.max) { mid += add; used.add(i); }
   }
   return (base + mid + prod + cta).replace(/\s{2,}/g, " ").trim();
 }
