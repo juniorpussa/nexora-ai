@@ -4607,8 +4607,9 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         if (/^(text\/|application\/json)/i.test(b.type || "")) { console.warn("[v178c] download inválido (" + via + "): tipo " + b.type + " (resposta de erro, não mídia)"); return false; }
         return true;
       };
+      let directBad = false; // v178d: se a rota direta (IPv4 externa) falhou/estourou 5s, as próximas tentativas vão direto ao proxy da mesma origem
       for (let a = 0; a < 2; a++) {
-        try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 30000); const d = await fetch(url, { mode: "cors", signal: c.signal }); clearTimeout(t); if (d.ok) { const b = await d.blob(); if (okBlob(b, "direto")) return b; } else console.warn("[v178c] download direto HTTP " + d.status); } catch (e) { console.warn("[v178c] download direto falhou (CORS/rede):", e && e.message || e); }
+        if (!directBad) try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 5000); const d = await fetch(url, { mode: "cors", signal: c.signal }); clearTimeout(t); if (d.ok) { const b = await d.blob(); if (okBlob(b, "direto")) return b; } else console.warn("[v178c] download direto HTTP " + d.status); directBad = true; } catch (e) { directBad = true; console.warn("[v178d] download direto falhou/estourou 5s (CORS/rede) — usando proxy:", e && e.message || e); }
         try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 30000); const p = await fetch(`/api/generate?proxyUrl=${encodeURIComponent(url)}`, { signal: c.signal }); clearTimeout(t); if (p.ok) { const b = await p.blob(); if (okBlob(b, "proxy")) return b; } else console.warn("[v178c] download via proxy HTTP " + p.status); } catch (e) { console.warn("[v178c] download via proxy falhou:", e && e.message || e); }
         await sleep(700);
       }
@@ -4833,8 +4834,9 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       });
 
       // v178c: tentativas em cascata — (1) blob como veio; (2) blob re-tipado como video/mp4 via <video src>; (3) <source type="video/mp4"> (fallback do elemento <video>; o decoder 1080p é o do navegador, não há VideoDecoder neste ponto)
-      const retyped = (blob.type && /^video\//i.test(blob.type)) ? blob : new Blob([blob], { type: "video/mp4" });
-      const plan = [[35000, "direto", blob], [35000, "retipado", retyped], [45000, "source", retyped]];
+      // v178d: Blob já tipado como video/mp4 na 1ª tentativa; timeout global de 30s; sem cascata lenta (timeout aborta na hora; só erro rápido de codec tenta o modo <source>)
+      const retyped = (blob.type === "video/mp4") ? blob : new Blob([blob], { type: "video/mp4" });
+      const plan = [[30000, "direto", retyped], [30000, "source", retyped]];
       let lastErr = null;
       for (let attempt = 0; attempt < plan.length; attempt++) {
         try {
@@ -4842,6 +4844,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         } catch (err) {
           lastErr = err;
           console.warn("[v178c] tentativa " + (attempt + 1) + "/" + plan.length + " (" + plan[attempt][1] + ") falhou:", err && err.message || err);
+          if (/^Timeout/.test(String(err && err.message))) break; // timeout: repetir só queimaria mais 30s
           if (attempt < plan.length - 1) await sleep(400);
         }
       }
