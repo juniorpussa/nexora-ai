@@ -2057,7 +2057,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         <div class="card">
           <div class="step-header">
             <div class="step-title" id="previewTitle">Preview 9:16 &amp; Download MP4</div>
-            <span class="step-meta" style="color:#86efac;">● 720×1280 HD</span>
+            <span class="step-meta" style="color:#86efac;">● 1080×1920 Full HD</span>
           </div>
           <div class="preview-stage" id="stage">
             <div class="empty-hero">
@@ -2889,13 +2889,13 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       },
       supplement: {
         short: [
-          (m) => `Fórmula pura de rápida absorção para mais energia e resultado real.`,
+          (m) => `Fórmula pura e dose prática para sustentar a disciplina do treino.`,
           (m) => `Dissolve fácil, sabor incrível e nutrição exata para evoluir todo dia.`,
-          (m) => `Alta concentração em cada dose para turbinar treino e disposição.`,
+          (m) => `Dose prática em cada porção para acompanhar a sua rotina de treino.`,
           (m) => `Praticidade imediata e qualidade confiável que faz diferença na rotina.`
         ],
         proof: [
-          (m) => `Quem inclui ${m.dem} ${m.name} na rotina sente a disposição subir rápido.`,
+          (m) => `Quem inclui ${m.dem} ${m.name} na rotina mantém a constância em cada treino.`,
           (m) => `Rendimento excelente em cada pote e absorção muito acima do comum.`
         ]
       },
@@ -3050,9 +3050,39 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
 
     // v146: Kokoro TTS — siglas em inglês soletradas errado (UP, OK, VIP...) e frases truncadas ("...para um.")
+    // v180: filtro de alegações genéricas de suplemento (espelha o do servidor) + roteiro manifesto esportivo — TODOS os geradores de roteiro do front passam por aqui
+    function nxScrubGenericSportClaims(txt) {
+      return String(txt || "")
+        .replace(/cansad[oa]\s+de\s+n[ãa]o\s+ter\s+(?:a\s+)?energia\s+que\s+(?:voc[êe]\s+)?precisa\s*\?/gi, "Treino sério pede disciplina.")
+        .replace(/potencialize\s+(?:o\s+|os\s+)?(?:seus?\s+)?treinos?(?:\s+com\s+[^.!?,]*)?/gi, "Reforce a sua rotina de treino")
+        .replace(/aumente\s+(?:a\s+|o\s+)?(?:sua\s+|seu\s+)?(?:for[çc]a|performance|desempenho)(?:\s+e\s+(?:a\s+|o\s+)?(?:sua\s+|seu\s+)?(?:performance|for[çc]a|desempenho))?/gi, "Mantenha a constância no treino")
+        .replace(/(?:a\s+)?energia\s+que\s+(?:voc[êe]\s+)?precisa/gi, "a disciplina que o treino pede")
+        .replace(/(ganhe|ganhar|tenha|ter|sinta|sentir)\s+mais\s+(for[çc]a|energia|disposi[çc][ãa]o)(\s+e\s+(for[çc]a|energia|disposi[çc][ãa]o|resist[êe]ncia))?/gi, "Treine com disciplina e constância")
+        .replace(/(for[çc]a e energia|energia e for[çc]a|energia extra|energia de sobra|turbine (?:o )?(?:seu )?(?:treino|desempenho))/gi, "disciplina e constância")
+        .replace(/(cura\s+doen[çc]as|trata\s+les[õo]es|previne\s+doen[çc]as|emagre[çc]a\s+r[áa]pido|queima(?:r)?\s+gordura|milagr\w+)/gi, "constância no treino");
+    }
+    window.NX_SCRUB_SPORT_CLAIMS = nxScrubGenericSportClaims;
+    window.NX_IS_SPORT_SUPP = (t) => /(?<![a-zà-ú])(creatina|creatine|whey|suplementos?|prote[íi]na|pr[ée]-?treino|bcaa|glutamina|hipercal[óo]rico|termog[êe]nico)(?![a-zà-ú])/i.test(String(t || ""));
+    window.NX_SPORT_MANIFEST_SCRIPT = function (nome, sec) {
+      const n = String(nome || "").trim() || "Creatina";
+      const d = Number(sec) || 10;
+      const range = d <= 12 ? { min: 208, target: 218, max: 228 } : d <= 17 ? { min: 302, target: 308, max: 315 } : d <= 24 ? { min: 390, target: 410, max: 430 } : { min: 580, target: 605, max: 630 };
+      const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
+      const cta = " Clique na sacolinha aqui embaixo.";
+      const prod = " " + n + " acompanha o seu treino, da primeira à última série.";
+      const pool = ["Cada dia é uma escolha, e quem escolhe constância constrói a própria rotina.", "Foco no processo, um treino de cada vez, sem desculpas.", "Pureza na fórmula, dose prática e compromisso com a rotina.", "Quem aparece todos os dias vai mais longe.", "Mentalidade de campeão se treina na repetição.", "Quando o treino pesa, a disciplina carrega.", "Não existe dia perfeito, existe o dia em que você aparece e cumpre.", "Constância não é talento, é decisão repetida.", "Cada série concluída é uma promessa cumprida com você mesmo.", "Suor, foco e rotina: o tripé de quem não negocia com o treino.", "Quem treina por orgulho próprio não depende de aplauso.", "Hoje o peso é o mesmo, mas você escolhe ser mais forte que a desculpa.", "Ritmo firme, mente fria e fórmula pura na sua rotina de treino.", "Disciplina é repetir o treino quando ninguém está olhando.", "O processo é diário, o compromisso é seu e a próxima série começa agora.", "Foco total.", "Sem desculpas, só treino.", "Repita, evolua, repita.", "Todo dia conta."];
+      const used = new Set(); let mid = "";
+      const len = () => (base + mid + prod + cta).length;
+      for (const lim of [range.target, range.max]) {
+        for (let i = 0; i < pool.length; i++) { if (used.has(i)) continue; if ((base + mid + " " + pool[i] + prod + cta).length <= lim) { mid += " " + pool[i]; used.add(i); } }
+        if (len() >= range.min) break;
+      }
+      return nxScrubGenericSportClaims((base + mid + prod + cta).replace(/\s{2,}/g, " ").trim());
+    };
     function nxFixSpeechText(raw) {
       let t = String(raw || "");
       if (!t.trim()) return t;
+      t = nxScrubGenericSportClaims(t); // v180
         t = t.replace(/\b(e\s+)(?:garanta|garante)\s*([!.?])/gi, "$1garanta o seu$2").replace(/\b(e\s+)(?:garanta|garante)\s*$/i, "$1garanta o seu!"); // v158: nunca deixar o verbo sem complemento
       const ACR = { UP: "", OK: "certo", VIP: "exclusivo", WOW: "uau", SOS: "socorro", DIY: "faça você mesmo" };
       t = t.replace(/\b(UP|OK|VIP|WOW|SOS|DIY)\b/g, (m) => ACR[m]).replace(/\b[Oo][Kk]\b/g, "certo");
@@ -4709,9 +4739,27 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       return { sx, sy, sw: Math.min(vw - sx, sw), sh: Math.min(vh - sy, sh) };
     }
 
+    // v180: inspeciona os 32 primeiros bytes (hex/ASCII) — MP4 válido tem o box 'ftyp' nos bytes 4..8; JSON/HTML/erro do proxy é rejeitado com o conteúdo real
+    async function nxSniffMp4(blob) {
+      const buf = await blob.slice(0, 32).arrayBuffer();
+      const u8 = new Uint8Array(buf);
+      const hex = Array.from(u8).map((b) => b.toString(16).padStart(2, "0")).join(" ");
+      const ascii = Array.from(u8).map((b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : ".")).join("");
+      const box = ascii.slice(4, 8);
+      const ok = box === "ftyp" || box === "moov" || box === "mdat" || box === "free" || box === "wide" || box === "styp";
+      return { ok, hex, ascii, box };
+    }
     async function loadVideoElement(blob, allowLightBg = false) {
       if (!blob || blob.size < 512) {
         throw new Error("Arquivo MP4 vazio ou inválido.");
+      }
+      const sniff = await nxSniffMp4(blob);
+      if (!sniff.ok) {
+        let preview = "";
+        try { preview = (await blob.slice(0, 200).text()).replace(/\s+/g, " ").slice(0, 160); } catch {}
+        console.error("[v180] corpo não é MP4 (sem box ftyp). hex:", sniff.hex, "ascii:", sniff.ascii, "início:", preview);
+        window.__nxLastMp4Error = "corpo não é MP4: hex " + sniff.hex + " | ascii " + sniff.ascii + " | " + preview;
+        throw new Error("Arquivo baixado não é um MP4 válido (proxy/CDN devolveu outro conteúdo: " + (preview || sniff.ascii) + ")");
       }
 
       const loadOnce = (timeoutMs, mode, blobIn) => new Promise((resolve, reject) => {
@@ -4828,15 +4876,16 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
           fail("Erro ao decodificar MP4. (" + why + ")");
         };
 
-        if (mode === "source") { const sEl = document.createElement("source"); sEl.src = url; sEl.type = "video/mp4"; vid.appendChild(sEl); } else vid.src = url;
+        vid.src = url; // v180: sempre src direto no <video> (<source> filho dinâmico causa networkState 3 / NETWORK_NO_SOURCE no Chrome)
         try { vid.load(); } catch {}
         if (vid.readyState >= 2) onFrameReady();
       });
 
       // v178c: tentativas em cascata — (1) blob como veio; (2) blob re-tipado como video/mp4 via <video src>; (3) <source type="video/mp4"> (fallback do elemento <video>; o decoder 1080p é o do navegador, não há VideoDecoder neste ponto)
       // v178d: Blob já tipado como video/mp4 na 1ª tentativa; timeout global de 30s; sem cascata lenta (timeout aborta na hora; só erro rápido de codec tenta o modo <source>)
-      const retyped = (blob.type === "video/mp4") ? blob : new Blob([blob], { type: "video/mp4" });
-      const plan = [[35000, "direto", retyped], [35000, "source", retyped]]; // v179: 35s
+      // v180: Blob recriado explicitamente a partir do ArrayBuffer com type video/mp4 (type vazio/octet-stream do proxy faz o Chrome ficar em networkState 3)
+      const retyped = new Blob([await blob.arrayBuffer()], { type: "video/mp4" });
+      const plan = [[35000, "direto", retyped], [35000, "direto-2", new Blob([retyped], { type: "video/mp4" })]];
       let lastErr = null;
       for (let attempt = 0; attempt < plan.length; attempt++) {
         try {
@@ -15811,7 +15860,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     utensilios_solidos: { pain: ["Cansou de ferramenta que falha e não corta direito?", "Quer precisão e praticidade num item que realmente dura?"], sol: ["{DEM} {N} tem mecanismo preciso, corte limpo e acabamento firme.", "Com {DEM} {N} o uso fica prático, seguro e com resultado profissional."], ben: ["A ergonomia deixa a pegada confortável e firme.", "O material é resistente e mantém a precisão por muito tempo.", "É compacto, fácil de guardar e de levar para qualquer lugar."], proof: ["Acabamento caprichado e durabilidade que você percebe logo no primeiro uso."] },
     beleza: { pain: ["Cansou de produto de beleza que promete muito e não mostra resultado real?", "Sua rotina de cuidados é longa demais e você nem sente resultado?"], sol: ["{DEM} {N} foi pensado para encaixar na sua rotina de cuidados.", "Com {DEM} {N} sua rotina de cuidados fica simples e rápida."], ben: ["A pele fica com toque macio, sem aquela sensação grudenta.", "Rende muito e cabe na nécessaire para levar a qualquer lugar.", "Encaixa fácil na rotina da manhã ou da noite."], proof: ["Quem inclui na rotina sente a diferença no toque.", "Virou queridinho de quem quer cuidado prático sem complicação."] },
     tech: { pain: ["Cansou de aparelho que trava, falha ou para no meio do uso?", "Seu setup vive bagunçado e nada funciona do jeito que deveria?"], sol: ["{DEM} {N} conecta rápido e funciona sem complicação desde o primeiro uso.", "Com {DEM} {N} você resolve o dia a dia com mais agilidade e menos dor de cabeça."], ben: ["É compacto, leve e cabe em qualquer mesa ou mochila.", "A construção é firme e bonita de ver de perto.", "É fácil de configurar: tira da caixa e já usa."], proof: ["Quem usa no trabalho ou no jogo percebe a diferença rapidinho.", "É aquele upgrade simples que muda a sua rotina."] },
-    suplementos: { pain: ["Chega no treino sem energia e sente que não evolui?", "Treina pesado, mas a recuperação não acompanha?"], sol: ["{DEM} {N} entra na sua rotina para dar aquele reforço que faltava no treino.", "Com {DEM} {N} você completa a nutrição de forma prática: prepara e vai."], ben: ["É prático para tomar antes ou depois do treino.", "Mistura fácil no shaker, sem empelotar.", "Ajuda a manter a constância, que é o que traz resultado."], proof: ["Quem treina sério não abre mão de um bom suplemento na rotina.", "Constância e boa nutrição: é assim que o resultado aparece."] },
+    suplementos: { pain: ["Treina pesado, mas falta constância na rotina?", "Treina pesado, mas a recuperação não acompanha?"], sol: ["{DEM} {N} entra na sua rotina para dar aquele reforço que faltava no treino.", "Com {DEM} {N} você completa a nutrição de forma prática: prepara e vai."], ben: ["É prático para tomar antes ou depois do treino.", "Mistura fácil no shaker, sem empelotar.", "Ajuda a manter a constância, que é o que traz resultado."], proof: ["Quem treina sério não abre mão de um bom suplemento na rotina.", "Constância e boa nutrição: é assim que o resultado aparece."] },
     oculos: { pain: ["Cansou de sair no sol e ficar com os olhos apertados o tempo todo?", "Quer um acessório que mude o visual em um segundo?"], sol: ["{DEM} {N} protege do sol forte e ainda deixa o rosto muito mais estiloso.", "Com {DEM} {N} você enxerga com conforto no sol e ganha presença na hora."], ben: ["A armação é leve e não aperta atrás da orelha.", "Combina com roupa casual, praia ou cidade.", "As lentes deixam a visão confortável no dia claro."], proof: ["É aquele acessório que faz todo mundo reparar.", "Ótimo para dirigir, caminhar ou curtir o fim de semana."] },
     calcados: { pain: ["Chega no fim do dia com os pés doendo e cansados?", "Cansou de calçado bonito que machuca no primeiro passo?"], sol: ["{DEM} {N} é confortável desde o primeiro passo e acompanha a sua rotina inteira.", "Com {DEM} {N} você anda o dia todo com leveza e estilo."], ben: ["O solado é macio e firme no chão.", "Combina com calça, bermuda ou roupa de treino.", "É leve no pé e fácil de calçar."], proof: ["Quem calça uma vez não quer mais tirar.", "Bonito de longe e confortável de perto."] },
     moda: { pain: ["Abre o guarda-roupa cheio e sente que não tem nada para vestir?", "Cansou de peça que perde o caimento depois de duas lavagens?"], sol: ["{DEM} {N} veste bem, tem caimento bonito e combina com tudo.", "Com {DEM} {N} você monta um look arrumado em segundos."], ben: ["O tecido é gostoso no corpo e confortável o dia inteiro.", "Vai do trabalho ao passeio sem esforço.", "É peça coringa: combina com várias outras do seu armário."], proof: ["É aquela peça que rende elogio toda vez.", "Fácil de cuidar e fica bonita por muito tempo."] },
@@ -16022,6 +16071,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   window.NX_ENFORCE_TV_SCRIPT_RANGE = enforceTvCommercialRange;
 
   function buildNicheScript(prodRaw, sec) {
+    if (typeof window.NX_IS_SPORT_SUPP === "function" && window.NX_IS_SPORT_SUPP(prodRaw) && typeof window.NX_SPORT_MANIFEST_SCRIPT === "function") return window.NX_SPORT_MANIFEST_SCRIPT(shortProductName(prodRaw), sec); // v180: todos os chamadores caem no manifesto esportivo
     const name = shieldTikTokCta(shortProductName(prodRaw));
     const f = fieldsText();
     const n = nicheFromText(prodRaw, `${prodRaw} ${f.desc} ${f.macro}`);
@@ -16410,7 +16460,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     const sec = Number($("minDuration")?.value || 10) || 10;
     // 1) Preenchimento INSTANTÂNEO (0ms) fiel ao produto, nicho, duração e CTA blindada (sem "carrinho laranja")
-    const instantText = nxNormalizeCtaImperative(shieldTikTokCta(buildNicheScript(prod, sec)));
+    const nxSportSupp = typeof window.NX_IS_SPORT_SUPP === "function" && window.NX_IS_SPORT_SUPP(prod); // v180: suplemento = manifesto esportivo sem alegações
+    const instantText = nxSportSupp ? nxNormalizeCtaImperative(shieldTikTokCta(window.NX_SPORT_MANIFEST_SCRIPT(shortProductName(prod), sec))) : nxNormalizeCtaImperative(shieldTikTokCta(buildNicheScript(prod, sec)));
     const ta = $("inlineVoiceScript");
     if (ta) {
       ta.value = instantText;
@@ -16428,7 +16479,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     // 2) Refinamento inédito via IA (google/gemini-2.5-flash-lite via OpenRouter) sem travar a tela
     try {
-      const aiText = await fetchBackendScript(prod, sec);
+      const aiText = nxSportSupp ? "" : await fetchBackendScript(prod, sec); // v180: suplemento mantém o manifesto (IA livre gerava "Cansado de não ter a energia que precisa?")
       if (myToken !== scriptToken) return;
       if (aiText && ta && ta.value === instantText) {
         const platNow = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
@@ -17912,7 +17963,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=165"></script>
+  <script src="./nexora-cinema-ui.js?v=180"></script>
 
 <script>
 (function(){
@@ -18103,6 +18154,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 
   function buildSmartPtBrNarration(prod, dur, platform) {
     const clean = String(prod || '').replace(/^(este|esse|esta|essa|aquele|aquela)\s+/i, '').trim();
+    if (typeof window.NX_IS_SPORT_SUPP === 'function' && window.NX_IS_SPORT_SUPP(clean) && typeof window.NX_SPORT_MANIFEST_SCRIPT === 'function') return window.NX_SPORT_MANIFEST_SCRIPT(clean, dur); // v180
     const specs = (window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) ? String(window.NX_PRODUCT_SPECS.specsSummary).slice(0, 120) : '';
     const cta = platform === 'whatsapp'
       ? 'Chama no WhatsApp agora e garanta o seu!'

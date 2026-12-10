@@ -897,6 +897,10 @@ const ACTION_ALIASES = {
 // v179: frases genéricas/alegações proibidas em suplementos/fitness → tom manifesto esportivo sem promessa médica
 function nxScrubGenericSportClaims(txt) {
   return String(txt || "")
+    .replace(/cansad[oa]\s+de\s+n[ãa]o\s+ter\s+(?:a\s+)?energia\s+que\s+(?:voc[êe]\s+)?precisa\s*\?/gi, "Treino sério pede disciplina.") // v180
+    .replace(/potencialize\s+(?:o\s+|os\s+)?(?:seus?\s+)?treinos?(?:\s+com\s+[^.!?,]*)?/gi, "Reforce a sua rotina de treino") // v180
+    .replace(/aumente\s+(?:a\s+|o\s+)?(?:sua\s+|seu\s+)?(?:for[çc]a|performance|desempenho)(?:\s+e\s+(?:a\s+|o\s+)?(?:sua\s+|seu\s+)?(?:performance|for[çc]a|desempenho))?/gi, "Mantenha a constância no treino") // v180
+    .replace(/(?:a\s+)?energia\s+que\s+(?:voc[êe]\s+)?precisa/gi, "a disciplina que o treino pede") // v180
     .replace(/\b(ganhe|ganhar|tenha|ter|sinta|sentir)\s+mais\s+(for[çc]a|energia|disposi[çc][ãa]o)(\s+e\s+(for[çc]a|energia|disposi[çc][ãa]o|resist[êe]ncia))?/gi, "Treine com disciplina e constância")
     .replace(/\b(for[çc]a e energia|energia e for[çc]a|energia extra|energia de sobra|turbine (?:o )?(?:seu )?(?:treino|desempenho))\b/gi, "disciplina e constância")
     .replace(/\b(cura\s+doen[çc]as|trata\s+les[õo]es|previne\s+doen[çc]as|emagre[çc]a\s+r[áa]pido|queima(?:r)?\s+gordura|milagr\w+)/gi, "constância no treino"); // v179b: só alegações médicas completas; "trata" isolado preservado
@@ -1715,7 +1719,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v179b";
+const PIPELINE_VERSION = "v180";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
