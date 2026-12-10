@@ -4717,7 +4717,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       const loadOnce = (timeoutMs, mode, blobIn) => new Promise((resolve, reject) => {
         const url = URL.createObjectURL(blobIn || blob);
         const tempHost = document.createElement("div");
-        tempHost.style.cssText = "position:fixed;left:0;top:0;width:90px;height:160px;opacity:0.01;z-index:-1;overflow:hidden;pointer-events:none;";
+        tempHost.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;overflow:hidden;pointer-events:none;"; // v179: fora da tela, anexado ao body
         const vid = document.createElement("video");
         vid.muted = true;
         vid.defaultMuted = true;
@@ -4726,7 +4726,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         vid.preload = "auto";
         vid.setAttribute("muted", "");
         vid.setAttribute("playsinline", "");
-        vid.style.cssText = "width:90px;height:160px;object-fit:cover;";
+        vid.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none;";
         tempHost.appendChild(vid);
         document.body.appendChild(tempHost);
 
@@ -4804,7 +4804,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
           seekTimer = setTimeout(finish, 900);
         };
 
-        const t = setTimeout(() => fail("Timeout ao decodificar MP4."), timeoutMs);
+        const t = setTimeout(() => { const ME0 = vid.error || {}; fail("Timeout ao decodificar MP4. (modo " + mode + ", status " + (settled ? "settled" : "aguardando frame") + ", readyState " + vid.readyState + ", networkState " + vid.networkState + ", videoWidth " + vid.videoWidth + ", videoHeight " + vid.videoHeight + ", error.code " + (ME0.code || 0) + ", blob " + ((blobIn || blob).size || 0) + " bytes, " + timeoutMs + "ms)"); }, timeoutMs);
 
         vid.onloadeddata = onFrameReady;
         vid.oncanplay = onFrameReady;
@@ -4836,7 +4836,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       // v178c: tentativas em cascata — (1) blob como veio; (2) blob re-tipado como video/mp4 via <video src>; (3) <source type="video/mp4"> (fallback do elemento <video>; o decoder 1080p é o do navegador, não há VideoDecoder neste ponto)
       // v178d: Blob já tipado como video/mp4 na 1ª tentativa; timeout global de 30s; sem cascata lenta (timeout aborta na hora; só erro rápido de codec tenta o modo <source>)
       const retyped = (blob.type === "video/mp4") ? blob : new Blob([blob], { type: "video/mp4" });
-      const plan = [[30000, "direto", retyped], [30000, "source", retyped]];
+      const plan = [[35000, "direto", retyped], [35000, "source", retyped]]; // v179: 35s
       let lastErr = null;
       for (let attempt = 0; attempt < plan.length; attempt++) {
         try {
@@ -11748,44 +11748,43 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const BANK = {
           supplement: {
             hooks: [
-              `Quer mais força e explosão nos treinos? Olha ${meta.dem} ${prodName}!`,
-              `Para tudo e olha o poder ${meta.prepCom} ${prodName} no seu treino!`,
-              `Chega de treinar sem energia — conheça ${meta.dem} ${prodName}!`,
-              `É por isso que quem treina sério usa ${meta.dem} ${prodName}!`,
-              `Quer evolução real na academia? Olha ${meta.dem} ${prodName}!`,
-              `Mais disposição e resultado de verdade com ${meta.dem} ${prodName}!`
+              `Sem atalhos. Sem desculpas. Só treino, disciplina e ${prodName}.`,
+              `O treino não perdoa, e a constância separa quem fala de quem faz. Conheça ${meta.dem} ${prodName}.`,
+              `Disciplina vence motivação. Esse é o ritmo ${meta.prepCom} ${prodName}.`,
+              `Cada repetição conta. Quem leva o treino a sério já conhece ${meta.dem} ${prodName}.`,
+              `Pare de prometer e comece a cumprir: ${prodName} acompanha a sua rotina de treino.`
             ],
             b10: [
-              `Fórmula pura de rápida absorção para dar mais força, foco e rendimento real.`,
-              `Alta concentração em cada dose para turbinar sua força, energia e recuperação.`,
-              `Dissolve fácil, rende muito e entrega potência de verdade em cada série.`,
-              `Pureza máxima para acelerar seus resultados, resistência e disposição diária.`,
-              `Nutrição direta para ganhar desempenho, carga e constância em todo treino.`,
-              `Qualidade confiável e absorção rápida para você sentir a diferença na prática.`
+              `Fórmula pura, dose certa e disciplina em cada série.`,
+              `Pureza na fórmula, constância na rotina e foco em cada repetição.`,
+              `Dissolve fácil, entra na rotina fácil e acompanha cada treino.`,
+              `Rotina de treino pede constância, e a pureza da fórmula faz parte do processo.`,
+              `Cada dose entra na rotina de quem não negocia com o treino.`,
+              `Sem atalhos: fórmula pura, treino pesado e constância todos os dias.`
             ],
             b1: [
-              `Com fórmula pura de rápida absorção e alta concentração por dose, entrega mais força explosiva e resistência real do começo ao fim do treino.`,
-              `Desenvolvido para quem leva o treino a sério, dissolve fácil sem empelotar e fornece energia limpa para você subir suas cargas com constância.`,
-              `Combina pureza máxima, rendimento excelente e absorção imediata para turbinar seu desempenho físico na academia ou na corrida.`,
-              `Traz nutrição direta de alto padrão para aumentar sua disposição, sustentar séries mais intensas e acelerar a evolução dos resultados.`
+              `Fórmula pura e fácil de dissolver para quem mantém a rotina de treino sem falhar um dia.`,
+              `Feita para quem leva o treino a sério: pureza na fórmula, dose prática e constância em cada série.`,
+              `Disciplina é repetir o treino quando ninguém está olhando, e uma fórmula pura acompanha esse compromisso.`,
+              `Rotina forte pede compromisso, e cada dose entra no seu ritual de treino com praticidade e pureza.`
             ],
             b2: [
-              `Ajuda a reduzir a fadiga muscular entre as séries, melhora a recuperação pós-treino e mantém o ritmo forte todos os dias da semana.`,
-              `Fácil de incluir na sua rotina diária, rende dezenas de doses com qualidade consistente e resultado que você percebe no espelho e na performance.`,
-              `Ideal para musculação, corrida ou funcional: garante mais gás nos momentos decisivos e ajuda seu corpo a responder muito mais rápido.`,
-              `Pureza confiável que entrega rendimento real em cada scoop, sem complicação e com praticidade imediata no seu dia a dia.`
+              `Cada treino, cada repetição, cada dia: a constância constrói a rotina que você escolheu.`,
+              `Fácil de incluir na rotina, rende muitas doses e acompanha treino de musculação, corrida ou funcional.`,
+              `Quem escolhe constância não espera o dia perfeito, treina no dia que tem, e a fórmula pura acompanha.`,
+              `Pureza confiável na fórmula, praticidade no scoop e foco total no processo, um treino de cada vez.`
             ],
             b3: [
-              `Quem coloca na rotina sente a diferença na força e na recuperação já nas primeiras semanas de treino consistente.`,
-              `Virou escolha favorita de atletas e praticantes que exigem pureza verdadeira e resultado sólido sem perder tempo.`,
-              `Quando você compara o rendimento e a disposição no treino, entende na hora por que esse pote some tão rápido.`,
-              `É o reforço inteligente que transforma esforço diário em evolução visível, mais energia e muito mais confiança.`
+              `Quem coloca disciplina na rotina de treino constrói o próprio padrão, e a fórmula pura entra nesse padrão.`,
+              `Atletas e praticantes que exigem pureza na fórmula e constância na rotina escolhem produtos assim.`,
+              `Sem atalhos e sem desculpas: o que muda o jogo é o treino repetido com disciplina todos os dias.`,
+              `Constância é o que sustenta a rotina, e uma fórmula pura facilita manter o compromisso com o treino.`
             ],
             b4: [
-              `Um investimento certeiro na sua saúde, performance e constância para bater novas metas todos os dias.`,
-              `Qualidade rigorosa em cada dose pensada para acompanhar sua jornada do primeiro treino até os melhores resultados.`,
-              `Prático, puro e eficiente: tudo o que seu corpo precisa para treinar mais forte e recuperar muito melhor.`,
-              `Chegou a hora de destravar seu próximo nível físico com um suplemento confiável que entrega resultado de verdade.`
+              `Disciplina, dedicação e constância: o que você faz hoje no treino constrói a sua rotina amanhã.`,
+              `Pureza na fórmula, dose prática e foco no processo para quem treina com seriedade.`,
+              `Treino pesado pede compromisso de verdade, e cada dose acompanha a sua rotina com pureza.`,
+              `Chegou a hora de assumir o compromisso com a sua rotina de treino, sem atalhos e sem desculpas.`
             ]
           },
           women_fashion: {

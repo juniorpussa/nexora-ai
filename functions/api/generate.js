@@ -894,9 +894,17 @@ const ACTION_ALIASES = {
 // Conversor Global PT-BR de unidades de medida p/ TTS (evita leituras erradas como "300g" -> "300 raras")
 
 // v146: Kokoro TTS — siglas em inglês soletradas errado (UP, OK, VIP...) e frases truncadas ("...para um.")
+// v179: frases genéricas/alegações proibidas em suplementos/fitness → tom manifesto esportivo sem promessa médica
+function nxScrubGenericSportClaims(txt) {
+  return String(txt || "")
+    .replace(/(ganhe|ganhar|tenha|ter|sinta|sentir)\s+mais\s+(for[çc]a|energia|disposi[çc][ãa]o)(\s+e\s+(for[çc]a|energia|disposi[çc][ãa]o|resist[êe]ncia))?/gi, "Treine com disciplina e constância")
+    .replace(/(for[çc]a e energia|energia e for[çc]a|energia extra|energia de sobra|turbine (?:o )?(?:seu )?(?:treino|desempenho))/gi, "disciplina e constância")
+    .replace(/(cura|curar|trata(?:r|mento)?|previne|prevenir|emagre[çc]a(?:\s+r[áa]pido)?|queima(?:r)? gordura|milagr\w+)/gi, "rotina");
+}
 function nxFixSpeechText(raw) {
   let t = String(raw || "");
   if (!t.trim()) return t;
+  t = nxScrubGenericSportClaims(t); // v179
   t = t.replace(/\b(e\s+)(?:garanta|garante)\s*([!.?])/gi, "$1garanta o seu$2").replace(/\b(e\s+)(?:garanta|garante)\s*$/i, "$1garanta o seu!"); // v158: nunca deixar o verbo sem complemento
   const ACR = { UP: "", OK: "certo", VIP: "exclusivo", WOW: "uau", SOS: "socorro", DIY: "faça você mesmo" };
   t = t.replace(/\b(UP|OK|VIP|WOW|SOS|DIY)\b/g, (m) => ACR[m]).replace(/\b[Oo][Kk]\b/g, "certo");
@@ -2081,11 +2089,42 @@ const SPORT_NOPROD = "ABSOLUTELY NO product, supplement tub, jar, packaging, lab
 const SPORT_NEG = ", supplement tub, product jar, product packaging, product label, letters, text, logo, container on the floor, fallen container, rolling container, objects on the floor";
 const SPORT_CLIP1 = "Clip 1 — adult female athlete running on a treadmill, low camera tracking from the running shoes rising to her focused face, then an impact cut to a technical deadlift from the floor with a barbell and metallic plates, low camera, nothing on the floor besides the barbell and plates; dark luxurious industrial gym, strong red #D50924 backlight, natural sweat, discreet chalk particles, dynamic tracking camera and selective slow motion, correct technique and perfect anatomy; " + SPORT_LOOK_TXT + "; " + SPORT_NOPROD;
 const SPORT_CLIP2 = "Clip 2 — adult female athlete in the same dark industrial gym creating powerful waves with naval battle ropes, then a fast close-up of her hands adjusting a wrist wrap and her concentrated gaze, then white powder falling into an empty transparent shaker bottle (no label, no text), then boxing punches on a heavy bag as the climax; strong red #D50924 backlight, natural sweat, discreet chalk particles, dynamic low-angle and tracking camera, correct technique and perfect anatomy; " + SPORT_LOOK_TXT + "; " + SPORT_NOPROD;
+// v179: manifesto esportivo intenso (rotina, disciplina, constância, pureza da fórmula) — zero alegação médica/terapêutica; comprimento ajustado ao alvo de caracteres de cada duração
 function sportSupplementScript(nome, sec) {
   const n = String(nome || "").trim() || "Creatina";
+  const range = sec <= 12 ? { min: 208, target: 218, max: 228 } : sec <= 17 ? { min: 290, target: 305, max: 320 } : sec <= 24 ? { min: 390, target: 410, max: 430 } : { min: 580, target: 605, max: 630 };
   const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
-  const mid = sec <= 12 ? "" : sec <= 17 ? " Cada dia é uma escolha, e quem escolhe constância constrói a própria rotina. " + n + " acompanha o seu treino." : sec <= 24 ? " Cada dia é uma escolha, e quem escolhe constância constrói a própria rotina. Foco no processo, um treino de cada vez, sem desculpas. " + n + " acompanha o seu treino." : " Cada dia é uma escolha, e quem escolhe constância constrói a própria rotina. Foco no processo, um treino de cada vez, sem desculpas. Quem aparece todos os dias vai mais longe. Mentalidade de campeão se treina na repetição. " + n + " acompanha o seu treino, da primeira à última série.";
-  return (base + (mid || " " + n + ".") + " Clique na sacolinha aqui embaixo.").replace(/\s{2,}/g, " ").trim();
+  const cta = " Clique na sacolinha aqui embaixo.";
+  const prod = " " + n + " acompanha o seu treino, da primeira à última série.";
+  const pool = [
+    "Cada dia é uma escolha, e quem escolhe constância constrói a própria rotina.",
+    "Foco no processo, um treino de cada vez, sem desculpas.",
+    "Pureza na fórmula, dose prática e compromisso com a rotina.",
+    "Quem aparece todos os dias vai mais longe.",
+    "Mentalidade de campeão se treina na repetição.",
+    "Quando o treino pesa, a disciplina carrega.",
+    "Não existe dia perfeito, existe o dia em que você aparece e cumpre.",
+    "Constância não é talento, é decisão repetida.",
+    "Cada série concluída é uma promessa cumprida com você mesmo.",
+    "Suor, foco e rotina: o tripé de quem não negocia com o treino.",
+    "Quem treina por orgulho próprio não depende de aplauso.",
+    "Hoje o peso é o mesmo, mas você escolhe ser mais forte que a desculpa.",
+    "Ritmo firme, mente fria e fórmula pura na sua rotina de treino.",
+    "Disciplina é repetir o treino quando ninguém está olhando.",
+    "O processo é diário, o compromisso é seu e a próxima série começa agora."
+  ];
+  const used = new Set();
+  let mid = "";
+  const total = () => (base + mid + prod + cta).length;
+  for (const lim of [range.target, range.max]) {
+    for (let i = 0; i < pool.length; i++) {
+      if (used.has(i)) continue;
+      const add = " " + pool[i];
+      if ((base + mid + add + prod + cta).length <= lim) { mid += add; used.add(i); }
+    }
+    if (total() >= range.min) break;
+  }
+  return (base + mid + prod + cta).replace(/\s{2,}/g, " ").trim();
 }
 function isLabeledProduct(t, hasText, apparel) {
   if (apparel) return false;
