@@ -1719,7 +1719,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v182";
+const PIPELINE_VERSION = "v183";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -4614,6 +4614,13 @@ export async function onRequestGet(context) {
 
 // v182: proxy de mídia compartilhado (GET legado ?proxyUrl= e POST action:"proxy_media" { url }) — só hosts externos allowlisted, nunca o próprio origin
 async function proxyMediaResponse(proxyUrl) {
+  // v183: desembrulha '/api/generate?proxyUrl=https%3A%2F%2F...' recebido por engano
+  for (let i = 0; i < 3 && proxyUrl && !/^https:\/\//i.test(proxyUrl) && /[?&](proxyUrl|url)=/i.test(proxyUrl); i++) {
+    try {
+      const q = new URL(proxyUrl, "https://x.invalid").searchParams;
+      proxyUrl = q.get("proxyUrl") || q.get("url") || "";
+    } catch { break; }
+  }
   if (!proxyUrl) {
     return jsonResponse({ error: "Parâmetro proxyUrl ausente." }, 400);
   }

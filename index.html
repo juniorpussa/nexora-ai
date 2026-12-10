@@ -4633,8 +4633,24 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
     // v182: download de mídia SEM fallback SPA — 1) fetch direto na URL externa https (fal.media/fal.run); 2) POST /api/generate {action:"proxy_media", url}. Nunca GET em rota relativa/do próprio origin (o Pages devolveria o index.html).
     async function nxFetchMediaV182(url, tmo) {
-      const s = String(url || "").trim();
-      if (s.startsWith("blob:") || s.startsWith("data:")) return await (await fetch(s)).blob();
+      let s = String(url || "").trim();
+      // v183: desembrulha '/api/generate?proxyUrl=https%3A%2F%2F...' (ou ?url=) até obter a URL real (https/blob/data)
+      for (let i = 0; i < 3 && !/^(https:\/\/|blob:|data:)/i.test(s); i++) {
+        if (!/[?&](proxyUrl|url)=/i.test(s)) break;
+        try {
+          const q = new URL(s, window.location.href).searchParams;
+          let inner = q.get("proxyUrl") || q.get("url") || "";
+          if (/^https?%3A/i.test(inner)) { try { inner = decodeURIComponent(inner); } catch {} }
+          if (!inner) break;
+          s = inner.trim();
+        } catch { break; }
+      }
+      if (s.startsWith("blob:") || s.startsWith("data:")) {
+        const lb = await (await fetch(s)).blob();
+        if (!lb || lb.size < 512) throw new Error("Mídia local vazia: " + s.slice(0, 80));
+        if (/^(text\/|application\/json)/i.test(lb.type || "")) throw new Error("Mídia local inválida (" + lb.type + "): " + s.slice(0, 80));
+        return lb;
+      }
       let parsed = null;
       try { parsed = new URL(s, window.location.href); } catch {}
       const isExternalHttps = !!parsed && /^https:$/i.test(parsed.protocol) && /^https:\/\//i.test(s) && parsed.origin !== window.location.origin;
@@ -18006,7 +18022,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=182"></script>
+  <script src="./nexora-cinema-ui.js?v=183"></script>
 
 <script>
 (function(){
