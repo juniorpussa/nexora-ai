@@ -248,7 +248,7 @@
       }
       if (act) {
         var tx = act.words.map(function (w) { return w.text; }).join(" ").toUpperCase();
-        g.font = "bold 22px sans-serif"; g.textAlign = "center"; g.lineWidth = 5; g.strokeStyle = "#000"; g.strokeText(tx, W / 2, H * 0.725); g.fillStyle = "#fde047"; g.fillText(tx, W / 2, H * 0.725); g.textAlign = "left";
+        g.font = "bold 22px sans-serif"; g.textAlign = "center"; g.lineWidth = 5; g.strokeStyle = "#000"; g.strokeText(tx, W / 2, H * 0.65); g.fillStyle = "#fde047"; g.fillText(tx, W / 2, H * 0.65); g.textAlign = "left";
       }
       if (playing && t < res.totalSec + 0.2) raf = requestAnimationFrame(frame); else { playing = false; btn.textContent = "▶ Tocar de novo"; }
     }

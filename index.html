@@ -4388,7 +4388,18 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       }
     }
 
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    // v5.6: timers de polling/montagem em Web Worker dedicado (blob URL) — o navegador NÃO reduz a velocidade quando o usuário troca de aba
+    window.NX_WSLEEP = window.NX_WSLEEP || (function () {
+      let wk = null, seq = 0; const pend = new Map();
+      try {
+        const u = URL.createObjectURL(new Blob(["onmessage=function(e){var d=e.data;setTimeout(function(){postMessage(d.id)},d.ms)}"], { type: "application/javascript" }));
+        wk = new Worker(u);
+        wk.onmessage = (e) => { const r = pend.get(e.data); if (r) { pend.delete(e.data); r(); } };
+        wk.onerror = () => { wk = null; pend.forEach((r) => r()); pend.clear(); };
+      } catch { wk = null; }
+      return (ms) => new Promise((r) => { if (!wk) return setTimeout(r, ms); const id = ++seq; pend.set(id, r); try { wk.postMessage({ id, ms: Math.max(0, ms | 0) }); } catch { pend.delete(id); setTimeout(r, ms); } });
+    })();
+    const sleep = (ms) => window.NX_WSLEEP(ms);
 
     function createSemaphore(maxCount) {
       let active = 0;
@@ -6035,7 +6046,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       // Altura fixa idêntica à anterior (0.725 zona segura / 0.52 centro / 0.22 topo) — sem pulo!
       const yRatio = posKey === "top" ? 0.22 : posKey === "center" ? 0.52 : 0.725;
-      const centerY = Math.round(ch * 0.725);
+      // v5.6: legenda 64–66% da altura (centro 65%) = acima do card âncora/descrição do TikTok Shop; fora do modo V5/esportivo mantém 72,5%
+      const centerY = Math.round(ch * ((window.__nxV5Active || (typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP())) ? 0.65 : 0.725));
       const nxSp = typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP(), uu = cw / 1080; // v188: modo esportivo = legenda única 48–60px (em 1080)
       const maxWidth = cw * ((nxSp || window.__nxV5Active) ? 0.9 : 0.68);
 
@@ -6085,7 +6097,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // Tamanho original compacto TikTok Shop (19px / 23px padrão / 28px média)
       const sizeScale = sizeKey === "small" ? 0.83 : sizeKey === "medium" ? 1.22 : 1.0;
       const rawBase = style === "viral_yellow" ? 23 : style === "capcut_pill" ? 21 : 20;
-      const baseFontSize = nxSp ? Math.round(56 * uu) : Math.round(rawBase * sizeScale);
+      const baseFontSize = nxSp ? Math.round(45 * uu) : Math.round(rawBase * sizeScale); // v5.6: 56px -> 45px (-20%) em 1080
       const fontFamily = style === "tiktok_native"
         ? '700 {SZ}px "Poppins", "Montserrat", Inter, sans-serif'
         : '800 {SZ}px "Montserrat", Inter, Arial, sans-serif';
@@ -6095,7 +6107,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let widths = [];
       let totalW = 0;
 
-      while (fontSize >= (nxSp ? Math.round(48 * uu) : 15)) {
+      while (fontSize >= (nxSp ? Math.round(38 * uu) : 15)) {
         c2d.font = fontFamily.replace("{SZ}", String(fontSize));
         spaceW = Math.max(8, Math.round(fontSize * (style === "tiktok_native" ? 0.34 : 0.45)));
         widths = displayWords.map((w) => c2d.measureText(w.label).width);
@@ -18971,8 +18983,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=552"></script>
-  <script src="./nexora-homologacao.js?v=552"></script>
+  <script src="./nexora-v5-commercial.js?v=560"></script>
+  <script src="./nexora-homologacao.js?v=560"></script>
 
 <script>
 (function(){

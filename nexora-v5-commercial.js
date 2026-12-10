@@ -475,20 +475,23 @@
     }
     return data;
   }
-  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  // V5.6: espera via Web Worker (index.html: NX_WSLEEP) — sem throttling quando a aba fica em segundo plano
+  function sleep(ms) { return typeof window.NX_WSLEEP === "function" ? window.NX_WSLEEP(ms) : new Promise(function (r) { setTimeout(r, ms); }); }
   function aborted(signal) { if (signal && signal.aborted) throw new Error("ABORTED_RUN"); }
   function fatal(e) { return e && (e.code === "INSUFFICIENT_CREDITS" || e.code === "V5_BAD_TOKEN" || e.code === "FAL_BALANCE_EXHAUSTED" || e.message === "ABORTED_RUN"); }
 
   // poll próprio: repassa `charged` para o servidor estornar os créditos se o job falhar na fila
   async function poll(r, signal, onState) {
     if (r.imageUrl || r.videoUrl) return r;
-    var t0 = Date.now(), errs = 0, i = 0;
-    while (Date.now() - t0 < 540000) {
-      aborted(signal);
+    // V5.6: sessão de até 600s; job já IN_PROGRESS na fal.ai NUNCA é abortado (já está pago e rodando) — só jobs ainda na fila respondem ao cancelamento
+    var t0 = Date.now(), errs = 0, i = 0, inProg = false;
+    while (Date.now() - t0 < 600000) {
+      if (!inProg) aborted(signal);
       try {
-        var res = await api({ task: "poll", statusUrl: r.statusUrl, responseUrl: r.responseUrl, charged: r.charged || 0 }, signal);
+        var res = await api({ task: "poll", statusUrl: r.statusUrl, responseUrl: r.responseUrl, charged: r.charged || 0 }, inProg ? undefined : signal);
         errs = 0;
         var st = String(res.status || "").toUpperCase();
+        inProg = st === "IN_PROGRESS";
         if (st === "COMPLETED") return res;
         if (onState) onState(st === "IN_QUEUE" ? "fila • " + Math.round((Date.now() - t0) / 1000) + "s" : "GPU • " + Math.round((Date.now() - t0) / 1000) + "s");
       } catch (e) {
@@ -499,7 +502,7 @@
       i++;
       await sleep(i < 40 ? 2000 : 3000); // polling curto (2–3s) na fila queue.fal.run
     }
-    var te = new Error("Timeout: o fal.ai não concluiu o job em 540s (fila queue.fal.run, status_url " + String(r.statusUrl || "").slice(-60) + ")"); te.timeout = true; throw te;
+    var te = new Error("Timeout: o fal.ai não concluiu o job em 600s (fila queue.fal.run, status_url " + String(r.statusUrl || "").slice(-60) + ")"); te.timeout = true; throw te;
   }
 
   // ---------------------------------------------------------------- V5.5: HIGIENIZAÇÃO + VALIDAÇÃO DE MÁSCARA (mão/dedos/unhas e rótulo)
