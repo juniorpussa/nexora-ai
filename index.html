@@ -1903,10 +1903,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <label for="labScriptDuration">8. Calibração de Duração</label>
                 <select id="labScriptDuration">
                   <option value="auto" selected>🤖 Automático (Duração exata do vídeo)</option>
-                  <option value="10">⚡ Vídeo 10s (~208–228 chars • Alvo 218)</option>
-                  <option value="15">🔥 Vídeo 15s (~295–320 chars • Alvo 308)</option>
-                  <option value="20">💎 Vídeo 20s (~395–425 chars • Alvo 410)</option>
-                  <option value="30">🎬 Vídeo 30s (~595–635 chars • Alvo 615)</option>
+                  <option value="10">⚡ Vídeo 10s (~185–215 chars • Alvo 200)</option>
+                  <option value="15">🔥 Vídeo 15s (~285–325 chars • Alvo 305)</option>
+                  <option value="20">💎 Vídeo 20s (~390–435 chars • Alvo 412)</option>
+                  <option value="30">🎬 Vídeo 30s (~590–650 chars • Alvo 620)</option>
                 </select>
               </div>
             </div>
@@ -1971,10 +1971,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               <div>
                 <label for="studioVoiceDuration">2. Duração do Vídeo Alvo</label>
                 <select id="studioVoiceDuration">
-                  <option value="10" selected>Vídeo 10s (~208–228 chars • Alvo 218)</option>
-                  <option value="15">Vídeo 15s (~295–320 chars • Alvo 308)</option>
-                  <option value="20">Vídeo 20s (~395–425 chars • Alvo 410)</option>
-                  <option value="30">Vídeo 30s (~595–635 chars • Alvo 615)</option>
+                  <option value="10" selected>Vídeo 10s (~185–215 chars • Alvo 200)</option>
+                  <option value="15">Vídeo 15s (~285–325 chars • Alvo 305)</option>
+                  <option value="20">Vídeo 20s (~390–435 chars • Alvo 412)</option>
+                  <option value="30">Vídeo 30s (~590–650 chars • Alvo 620)</option>
                 </select>
               </div>
               <div>
@@ -2003,7 +2003,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               <label for="studioVoiceScript">Roteiro em Português (PT-BR)</label>
               <textarea id="studioVoiceScript" rows="4" placeholder="Digite o texto da sua narração aqui ou gere uma persuasiva acima..."></textarea>
               <div class="char-meta">
-                <span id="studioCharInfo">0 caracteres • Ideal para 10s: 208 a 228 caracteres (alvo 218)</span>
+                <span id="studioCharInfo">0 caracteres • Ideal para 10s: 185 a 215 caracteres (alvo 200)</span>
                 <span style="color:#7dd3fc;">ElevenLabs Multilingual v2 + MiniMax Speech-02 HD</span>
               </div>
             </div>
@@ -2755,10 +2755,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 
     // Calibração Dinâmica Ritmo Anúncio Profissional (~20,5 chars/seg • 10s = ~205 chars | 15s = ~308 | 20s = ~410 | 30s = ~615)
     const DURATION_CHAR_GUIDE = {
-      10: { min: 208, max: 228, target: 218 },
-      15: { min: 295, max: 320, target: 308 },
-      20: { min: 395, max: 425, target: 410 },
-      30: { min: 595, max: 635, target: 615 }
+      10: { min: 185, max: 215, target: 200 },
+      15: { min: 285, max: 325, target: 305 },
+      20: { min: 390, max: 435, target: 412 },
+      30: { min: 590, max: 650, target: 620 }
     };
 
     // =========================================================================
@@ -3105,11 +3105,11 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     window.NX_SPORT_MANIFEST_SCRIPT = function (nome, sec) {
       const n = String(nome || "").trim() || "Creatina";
       const d = Number(sec) || 10;
-      const range = d <= 12 ? { min: 208, target: 218, max: 228 } : d <= 17 ? { min: 302, target: 308, max: 315 } : d <= 24 ? { min: 390, target: 410, max: 430 } : { min: 580, target: 605, max: 630 };
+      const range = d <= 12 ? { min: 185, target: 200, max: 215 } : d <= 17 ? { min: 285, target: 305, max: 325 } : d <= 24 ? { min: 390, target: 412, max: 435 } : { min: 590, target: 620, max: 650 };
       const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
       const cta = " Clique na sacolinha aqui embaixo.";
       const prod = " " + n + " acompanha o seu treino, da primeira à última série.";
-      if (d <= 17) { let full = n; try { const el = document.getElementById("inlineProductName"); if (el && String(el.value || "").trim()) full = String(el.value).trim(); } catch (e) {} return sportSupplementScriptV189(full, d); } // v189: locução completa 22–25 palavras (produto + marca reais, CTA 'Toque na sacolinha e garanta a sua!')
+      // calibração por duração: o roteiro esportivo segue a mesma tabela de caracteres (sem o modelo curto de 22–25 palavras)
       const pool = ["Cada dia é uma escolha, e quem escolhe constância constrói a própria rotina.", "Foco no processo, um treino de cada vez, sem desculpas.", "Pureza na fórmula, dose prática e compromisso com a rotina.", "Quem aparece todos os dias vai mais longe.", "Mentalidade de campeão se treina na repetição.", "Quando o treino pesa, a disciplina carrega.", "Não existe dia perfeito, existe o dia em que você aparece e cumpre.", "Constância não é talento, é decisão repetida.", "Cada série concluída é uma promessa cumprida com você mesmo.", "Suor, foco e rotina: o tripé de quem não negocia com o treino.", "Quem treina por orgulho próprio não depende de aplauso.", "Hoje o peso é o mesmo, mas você escolhe ser mais forte que a desculpa.", "Ritmo firme, mente fria e fórmula pura na sua rotina de treino.", "Disciplina é repetir o treino quando ninguém está olhando.", "O processo é diário, o compromisso é seu e a próxima série começa agora.", "Foco total.", "Sem desculpas, só treino.", "Repita, evolua, repita.", "Todo dia conta."];
       const used = new Set(); let mid = "";
       const len = () => (base + mid + prod + cta).length;
@@ -3369,7 +3369,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       const catPool = CATEGORY_BENEFITS[catKey] || CATEGORY_BENEFITS.universal;
       const univPool = CATEGORY_BENEFITS.universal;
       const dur = Number(sec) || 10;
-      const targetLen = dur <= 12 ? 218 : dur <= 17 ? 308 : dur <= 24 ? 410 : 615;
+      const targetLen = dur <= 12 ? 200 : dur <= 17 ? 305 : dur <= 24 ? 412 : 620;
       const hist = loadScriptHistory();
       const activePlat = document.getElementById("selAdPlatformInline")?.value || document.getElementById("selAdPlatform")?.value || "tiktok";
       const ctaList = getUrgencyPlatformCtaVariants(activePlat, meta);
@@ -12373,7 +12373,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const isPerfumeScript = /\b(perfume|parfum|eau\s*de|colonia|fragrancia|body\s*splash|essencia|desodorante|sabah\s*al\s*ward|lattafa|oud)\b/i.test(normProdDesc);
         const scriptCat = isPerfumeScript ? "perfume" : ((window.NX_IS_SOLID && window.NX_IS_SOLID(normProdDesc)) ? "solid_tool" : cat);
         const dur = Number(vidSec) || 10;
-        const targetLen = dur <= 12 ? 218 : dur <= 17 ? 308 : dur <= 24 ? 410 : 615;
+        const targetLen = dur <= 12 ? 200 : dur <= 17 ? 305 : dur <= 24 ? 412 : 620;
 
         const stripDanglingTailPt = (phrase) => {
           let p = String(phrase || "").replace(/\s+/g, " ").replace(/[,;:.\-–—]+$/g, "").trim();
@@ -16580,15 +16580,38 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   }
   window.NX_SHIELD_TIKTOK_COPY = shieldTikTokCta;
 
+  // INTEGRIDADE (espelha o servidor): nada de frase cortada por slice(); só corta em fronteira de frase e sempre termina em pontuação
+  const NX_DANGLING_RX = /(?:^|\s)(?:a|o|as|os|e|ou|de|da|do|das|dos|em|na|no|nas|nos|com|sem|para|pra|por|que|um|uma|seu|sua|seus|suas|ao|aos|mas)$/i;
+  function nxDropBrokenSentences(text) {
+    const t = String(text || "").replace(/\s{2,}/g, " ").trim();
+    if (!t) return t;
+    const sents = (t.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [t]).map((x) => x.trim()).filter(Boolean);
+    const ok = sents.filter((x, i) => { const b = x.replace(/[.!?]+$/, "").trim(); return b && !NX_DANGLING_RX.test(b) && (/[.!?]$/.test(x) || i === sents.length - 1); });
+    let out = (ok.length ? ok : sents).join(" ").trim();
+    if (out && !/[.!?]$/.test(out)) out = out.replace(/[,;:\-–—\s]+$/, "") + ".";
+    return out;
+  }
+  function nxFitSentencesToMax(text, max) {
+    const sents = (String(text || "").match(/[^.!?]+[.!?]+/g) || []).map((x) => x.trim());
+    if (!sents.length) return String(text || "").trim();
+    while (sents.join(" ").length > max && sents.length > 2) {
+      let drop = 1, longest = 0;
+      for (let i = 1; i < sents.length - 1; i++) if (sents[i].length > longest) { longest = sents[i].length; drop = i; }
+      sents.splice(drop, 1);
+    }
+    return sents.join(" ");
+  }
+  window.NX_SCRIPT_DROP_BROKEN = nxDropBrokenSentences;
+  window.NX_SCRIPT_FIT_SENTENCES = nxFitSentencesToMax;
   function enforceTvCommercialRange(rawText, sec, plat, meta, extraFillers = []) {
     const d = Number(sec) || 10;
     const lim = d <= 12
-      ? { min: 208, target: 218, max: 228 }
+      ? { min: 185, target: 200, max: 215 }
       : d <= 17
-        ? { min: 290, target: 305, max: 320 }
+        ? { min: 285, target: 305, max: 325 }
         : d <= 24
-          ? { min: 390, target: 410, max: 430 }
-          : { min: 580, target: 605, max: 630 };
+          ? { min: 390, target: 412, max: 435 }
+          : { min: 590, target: 620, max: 650 };
     const isTikTok = !plat || String(plat).toLowerCase().includes("tiktok");
     const poss = (meta && meta.poss) ? meta.poss : "o seu";
     // CTA OBRIGATÓRIA e segura nos últimos 2s (8.0s–10.0s) para TikTok Shop:
@@ -16697,23 +16720,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         t = `${t} ${pick}`.replace(/\s{2,}/g, " ").trim();
       }
     }
-    if (t.length > lim.max) {
-      const mCta = isTikTok ? t.match(/([^.!?]+[.!?])\s*$/) : null;
-      const ctaPart = mCta ? mCta[1].trim() : "";
-      const maxBody = Math.max(80, lim.max - (ctaPart ? ctaPart.length + 1 : 0));
-      let bodyPart = mCta ? t.slice(0, mCta.index).trim() : t;
-      if (bodyPart.length > maxBody) {
-        const cut = bodyPart.slice(0, maxBody);
-        const lastP = Math.max(cut.lastIndexOf("."), cut.lastIndexOf("!"), cut.lastIndexOf("?"));
-        if (lastP >= Math.floor(maxBody * 0.65)) {
-          bodyPart = cut.slice(0, lastP + 1).trim();
-        } else {
-          const sp = cut.lastIndexOf(" ");
-          bodyPart = `${(sp > 40 ? cut.slice(0, sp) : cut).replace(/[,;:\-–—]+$/, "").trim()}.`;
-        }
-      }
-      t = ctaPart ? `${bodyPart} ${ctaPart}`.trim() : bodyPart;
-    }
+    if (t.length > lim.max) t = nxFitSentencesToMax(t, lim.max); // só em fronteira de frase
     t = shieldTikTokCta(t);
     if (isTikTok && !/toque\s+na\s+sacolinha/i.test(t)) { // v188: CTA 'Toque na sacolinha e garanta a sua!' preservada // v170: última frase absoluta = "Clique na sacolinha aqui embaixo." (nada depois)
       const mC = t.match(/clique\s+na\s+sacolinha\s+aqui\s+embaixo/i);
@@ -16721,6 +16728,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (head && !/[.!?]$/.test(head)) head += ".";
       t = (head + " Clique na sacolinha aqui embaixo.").trim();
     }
+    t = nxDropBrokenSentences(t);
+    if (t.length > lim.max) t = nxFitSentencesToMax(t, lim.max);
     return t;
   }
   window.NX_ENFORCE_TV_SCRIPT_RANGE = enforceTvCommercialRange;
@@ -16740,7 +16749,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       : [`Garanta o seu agora e transforme sua rotina!`];
     const ctas = ctasRaw.map(shieldTikTokCta);
     const d = Number(sec) || 10;
-    const target = d <= 12 ? 218 : d <= 17 ? 305 : d <= 24 ? 410 : 605;
+    const target = d <= 12 ? 200 : d <= 17 ? 305 : d <= 24 ? 412 : 620;
     const specsRaw = String((window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) || f.desc || "").replace(/\s+/g, " ").trim();
     const cleanSpec = specsRaw && specsRaw.length >= 16 && specsRaw.length <= 120 && !/R\$\s*\d|http/i.test(specsRaw)
       ? `${specsRaw.replace(/[.!?]+$/, "")}.`
@@ -16811,7 +16820,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         action: "generate_script", task: CFG.scriptTask, nicheId: n.v14, nicheKey: n.key, nicheSub: n.sub, nicheLabel: n.label,
         productName: prod, shortName: shortProductName(prod), visualDescription: f.desc, macroDetail: f.macro,
         specsSummary: specs.specsSummary || "", restrictions: specs.restrictions || [],
-        durationSec: d, targetChars: d <= 12 ? 218 : d <= 17 ? 325 : d <= 24 ? 410 : 615,
+        durationSec: d, targetChars: d <= 12 ? 200 : d <= 17 ? 305 : d <= 24 ? 412 : 620,
         platform: $("selAdPlatformInline")?.value || "tiktok", structure: "gancho > beneficio > prova > cta", language: "pt-BR",
         temperature: 0.95,
         useCreativeDirector: true, directorImage: window.__nxDirectorImg || "",

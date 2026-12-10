@@ -2208,9 +2208,8 @@ function sportSupplementScriptV189(nome, sec) {
 }
 function sportSupplementScriptV188(nome, sec) { return sportSupplementScriptV189(nome, sec); } // v189: compat.
 function sportSupplementScript(nome, sec) {
-  if (sec <= 17) return sportSupplementScriptV189(nome, sec); // v189
   const n = String(nome || "").trim() || "Creatina";
-  const range = sec <= 12 ? { min: 208, target: 218, max: 228 } : sec <= 17 ? { min: 302, target: 308, max: 315 } : sec <= 24 ? { min: 390, target: 410, max: 430 } : { min: 580, target: 605, max: 630 };
+  const range = scriptRangeFor(sec); // tabela por duração (10s 185–215 | 15s 285–325 | 20s 390–435 | 30s 590–650)
   const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
   const cta = " Clique na sacolinha aqui embaixo.";
   const prod = " " + n + " acompanha o seu treino, da primeira à última série.";
@@ -3214,6 +3213,57 @@ function stripInventedDosages(text, sourceText) {
   out = out.replace(rxClaim, (m) => (src.includes(m.toLowerCase()) ? m : ""));
   return out.replace(/\s+,/g, ",").replace(/,\s*,/g, ",").replace(/\s{2,}/g, " ").trim();
 }
+// ============================================================================
+// CALIBRAÇÃO DE ROTEIRO POR DURAÇÃO (ritmo comercial 1,18x, folga de ~0,5s no fim) + INTEGRIDADE DO TEXTO
+// 10s: 185–215 | 15s: 285–325 | 20s: 390–435 | 30s: 590–650 caracteres. Estrutura: SUPER GANCHO (2,5s) → PROVA/BENEFÍCIO → SUPER CTA (2,5s).
+// ============================================================================
+function scriptRangeFor(sec) {
+  const s = Number(sec) || 10;
+  return s <= 12 ? { min: 185, target: 200, max: 215 }
+    : s <= 17 ? { min: 285, target: 305, max: 325 }
+    : s <= 24 ? { min: 390, target: 412, max: 435 }
+    : { min: 590, target: 620, max: 650 };
+}
+const SCRIPT_DANGLING_RX = /(?:^|\s)(?:a|o|as|os|e|ou|de|da|do|das|dos|em|na|no|nas|nos|com|sem|para|pra|por|que|um|uma|seu|sua|seus|suas|ao|aos|mas)$/i;
+// remove sentenças truncadas (terminam em artigo/preposição, ex.: "Escolha a." / "garanta a!") e sentenças sem pontuação final
+function dropBrokenSentences(text) {
+  const t = String(text || "").replace(/\s{2,}/g, " ").trim();
+  if (!t) return t;
+  const sents = (t.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [t]).map((x) => x.trim()).filter(Boolean);
+  const ok = sents.filter((x, i) => {
+    const body = x.replace(/[.!?]+$/, "").trim();
+    if (!body) return false;
+    if (SCRIPT_DANGLING_RX.test(body)) return false;
+    if (!/[.!?]$/.test(x) && i < sents.length - 1) return false;
+    return true;
+  });
+  let out = (ok.length ? ok : sents).join(" ").trim();
+  if (out && !/[.!?]$/.test(out)) out = out.replace(/[,;:\-–—\s]+$/, "") + ".";
+  return out;
+}
+// corta SOMENTE em fronteira de frase (nunca no meio); preserva a primeira frase (gancho) e a última (CTA)
+function fitSentencesToMax(text, max) {
+  const sents = (String(text || "").match(/[^.!?]+[.!?]+/g) || []).map((x) => x.trim());
+  if (!sents.length) return String(text || "").trim();
+  const len = () => sents.join(" ").length;
+  while (len() > max && sents.length > 2) {
+    let drop = 1, longest = 0;
+    for (let i = 1; i < sents.length - 1; i++) if (sents[i].length > longest) { longest = sents[i].length; drop = i; }
+    sents.splice(drop, 1);
+  }
+  return sents.join(" ");
+}
+function scriptIntegrityIssues(text, range) {
+  const t = String(text || "").trim(), issues = [];
+  if (!t) return ["vazio"];
+  if (range && t.length < range.min) issues.push("curto");
+  if (range && t.length > range.max) issues.push("longo");
+  if (!/[.!?]$/.test(t)) issues.push("sem_pontuacao_final");
+  const sents = t.match(/[^.!?]+[.!?]+/g) || [];
+  if (sents.some((x) => SCRIPT_DANGLING_RX.test(x.replace(/[.!?]+$/, "").trim()))) issues.push("frase_cortada");
+  return issues;
+}
+
 async function generateNarrationScript(body, falKey) {
   // v51: nunca "esse este relógio" — remove demonstrativos iniciais antes de montar o roteiro
   const nome = stripDemonstratives(sanitizeTrademarks(String(body.productName || body.nomeProduto || "").trim(), "pt").text) || "produto";
@@ -3226,14 +3276,8 @@ async function generateNarrationScript(body, falKey) {
     .filter(Boolean)
     .slice(0, 6);
   const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.duration || 10) || 10));
-  const range = sec <= 12
-    ? { min: 208, target: 218, max: 228 } // v150: +13 caracteres (comercial de cinema)
-    : sec <= 17
-      ? { min: 310, target: 325, max: 340 } // V5.0: 15s = ~310–340 caracteres (inicia em 0,1s e fecha até 14,5s)
-      : sec <= 24
-        ? { min: 390, target: 410, max: 430 }
-        : { min: 580, target: 605, max: 630 };
-  const targetChars = Math.min(range.max, Math.max(range.min, Number(body.targetChars) || range.target));
+  const range = scriptRangeFor(sec); // 10s 185–215 | 15s 285–325 | 20s 390–435 | 30s 590–650
+  const targetChars = range.target;
   const platform = String(body.platform || "tiktok").toLowerCase();
   const isTikTokShop = !platform || platform.includes("tiktok");
   const nicho = detectarCategoriaProduto(`${nome} ${visual}`, "");
@@ -3276,7 +3320,9 @@ async function generateNarrationScript(body, falKey) {
     "CTA (últimos 2s): fecha com uma chamada matadora, direta e emocional que contenha EXATAMENTE a expressão 'clique na sacolinha aqui embaixo'.",
     `ESTILO CRIATIVO «${estiloCriativo.name}»: gatilho psicológico = ${estiloCriativo.trigger}. Use esse gatilho para construir o gancho (primeira frase) e a estrutura da narração, sempre sem preços, sem marcas, sem falsa escassez e sem prometer resultados absolutos.`,
     `Estrutura: gancho forte e vibrante na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova visual e desejo → CTA final que ${ctaPlat}.`,
-    `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres (alvo ideal ${targetChars} caracteres), sem ficar curto nem passar do limite.`,
+    `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres contando espaços (alvo ideal ${targetChars}), já com folga de ~0,5s no fim — sem ficar curto nem passar do limite.`,
+    "ESTRUTURA EM 3 ATOS (obrigatória): ATO 1 — SUPER GANCHO nos primeiros 2,5s: pergunta ou afirmação de quebra de padrão ligada à dor ou ao desejo REAL do nicho (ex.: 'Cansado de treinar pesado e sentir que a força trava na metade da série?'); PROIBIDO abrir com clichê vazio como 'Cada treino conta', 'Você merece', 'Descubra'. ATO 2 — PROVA E BENEFÍCIO DIRETO no meio: o diferencial concreto do produto em linguagem falada natural do Brasil, sem preço. ATO 3 — SUPER CTA nos últimos 2,5s: chamada urgente, direta e natural, terminando com a expressão exata 'clique na sacolinha aqui embaixo'.",
+    "INTEGRIDADE: frases completas, cada uma terminando em ponto, exclamação ou interrogação; NUNCA termine frase em artigo/preposição (ex.: 'garanta a', 'escolha a').",
     "Regras: NUNCA invente dosagens, tabela nutricional ou especificações numéricas (ex.: '5000mg', 'zero sódio', '100% puro', quantidades de ingrediente) que não estejam escritas explicitamente na descrição real do produto — na dúvida, fale só do benefício geral sem número; NUNCA cite marcas registradas nem nomes de marcas/lojas externas; PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo' ou 'link na bio' (a ÚNICA menção permitida é a CTA final 'clique na sacolinha aqui embaixo'); NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE nos últimos 2 segundos com a CTA 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
     anteriores.length ? `Não repita ganchos nem frases destes roteiros anteriores: ${anteriores.map((t) => `«${t}»`).join(" ")}` : "",
     `Variação #${String(body.variationNonce || Date.now()).slice(-12)}. Responda SOMENTE com o texto da narração.`,
@@ -3392,23 +3438,7 @@ async function generateNarrationScript(body, falKey) {
         t = `${t} ${pick}`.replace(/\s{2,}/g, " ").trim();
       }
     }
-    if (t.length > range.max) {
-      const mCta = isTikTokShop ? t.match(/([^.!?]+[.!?])\s*$/) : null;
-      const ctaPart = mCta ? mCta[1].trim() : "";
-      const maxBody = Math.max(80, range.max - (ctaPart ? ctaPart.length + 1 : 0));
-      let bodyPart = mCta ? t.slice(0, mCta.index).trim() : t;
-      if (bodyPart.length > maxBody) {
-        const cut = bodyPart.slice(0, maxBody);
-        const lastP = Math.max(cut.lastIndexOf("."), cut.lastIndexOf("!"), cut.lastIndexOf("?"));
-        if (lastP >= Math.floor(maxBody * 0.65)) {
-          bodyPart = cut.slice(0, lastP + 1).trim();
-        } else {
-          const sp = cut.lastIndexOf(" ");
-          bodyPart = `${(sp > 40 ? cut.slice(0, sp) : cut).replace(/[,;:\-–—]+$/, "").trim()}.`;
-        }
-      }
-      t = ctaPart ? `${bodyPart} ${ctaPart}`.trim() : bodyPart;
-    }
+    if (t.length > range.max) t = fitSentencesToMax(t, range.max); // só em fronteira de frase (gancho e CTA preservados)
     // v170: no TikTok Shop a ÚLTIMA frase absoluta do roteiro é SEMPRE "Clique na sacolinha aqui embaixo." (nada depois dela)
     if (isTikTokShop) {
       const mC = t.match(GOOD_CTA_RX);
@@ -3416,35 +3446,51 @@ async function generateNarrationScript(body, falKey) {
       if (head && !/[.!?]$/.test(head)) head += ".";
       t = `${head} Clique na sacolinha aqui embaixo.`.trim();
     }
+    if (t.length > range.max) t = fitSentencesToMax(t, range.max);
     return t;
   };
 
   let lastErr = "";
+  let removedBrandsLast = [];
   for (const model of SCRIPT_LLM_MODELS) {
-    const r = await falSyncFetch("fal-ai/any-llm", falKey, {
-      model,
-      tier: "lite",
-      system_prompt: systemPrompt,
-      prompt,
-      temperature,
-      max_tokens: 600,
-    });
-    const raw = r.ok ? extractTextOutput(r.data) : "";
-    if (!r.ok && isFalBalanceExhausted(r.data)) {
-      return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: `Falha fal.ai (${r?.status || 0}): ${r?.data?.detail || r?.data?.error || "verifique FAL_KEY/endpoint"}` };
+    let feedback = "";
+    let bestText = "", bestDist = Infinity;
+    // até 3 tentativas por modelo: a 1ª + 2 reescritas se vier abaixo do mínimo, acima do máximo ou com frase cortada
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r = await falSyncFetch("fal-ai/any-llm", falKey, {
+        model,
+        tier: "lite",
+        system_prompt: systemPrompt,
+        prompt: feedback ? `${prompt}\n${feedback}` : prompt,
+        temperature,
+        max_tokens: 700,
+      });
+      const raw = r.ok ? extractTextOutput(r.data) : "";
+      if (!r.ok && isFalBalanceExhausted(r.data)) {
+        return { ok: false, status: 503, code: "FAL_BALANCE_EXHAUSTED", billingUrl: FAL_BALANCE_BILLING_URL, error: `Falha fal.ai (${r?.status || 0}): ${r?.data?.detail || r?.data?.error || "verifique FAL_KEY/endpoint"}` };
+      }
+      if (!raw) { lastErr = formatFalError(r.data, `HTTP ${r.status}`); break; }
+      const cleaned = cleanScriptOutput(raw);
+      const scan = sanitizeTrademarks(cleaned, "pt");
+      const base = stripInventedDosages(stripInventedCounts(sanitizeCopyClaims(scan.text, { specs: specs }), `${nome} ${visual} ${macro} ${specs}`), `${nome} ${visual} ${macro} ${specs}`).replace(/\s{2,}/g, " ").trim();
+      const rawIssues = scriptIntegrityIssues(base, range);
+      const dist = base.length < range.min ? range.min - base.length : base.length > range.max ? base.length - range.max : 0;
+      if (base.length >= 60 && dist < bestDist) { bestDist = dist; bestText = base; removedBrandsLast = scan.removed; }
+      if (!rawIssues.length) { bestText = base; removedBrandsLast = scan.removed; break; }
+      if (attempt < 2) {
+        feedback = `CORREÇÃO OBRIGATÓRIA: sua versão anterior tinha ${base.length} caracteres (${rawIssues.join(", ")}). Reescreva do zero com entre ${range.min} e ${range.max} caracteres, frases completas terminando em pontuação, mantendo gancho, prova e CTA. Responda SOMENTE com o texto.`;
+      }
     }
-    if (!raw) {
-      lastErr = formatFalError(r.data, `HTTP ${r.status}`);
-      continue;
-    }
-    const cleaned = cleanScriptOutput(raw);
-    const scan = sanitizeTrademarks(cleaned, "pt");
-    const text = isSportSuppText(`${nome} ${visual}`) ? nxFixSpeechText(sportSupplementScript(nome, sec)) : nxFixSpeechText(ensureCommercialLengthAndCta(stripInventedDosages(stripInventedCounts(sanitizeCopyClaims(scan.text, { specs: specs }), `${nome} ${visual} ${macro} ${specs}`), `${nome} ${visual} ${macro} ${specs}`).replace(/\s{2,}/g, " ").trim()));
+    if (!bestText) continue;
+    // ajuste final determinístico (só em fronteira de frase) — vale também para produtos esportivos
+    let text = nxFixSpeechText(ensureCommercialLengthAndCta(dropBrokenSentences(bestText)));
+    text = nxFixSpeechText(dropBrokenSentences(text));
+    if (text.length > range.max) text = fitSentencesToMax(text, range.max);
     if (text.length < 60) {
       lastErr = "roteiro curto demais";
       continue;
     }
-    return { ok: true, text, model, copy, nicho, removedBrands: scan.removed, temperature };
+    return { ok: true, text, model, copy, nicho, removedBrands: removedBrandsLast, temperature, issues: scriptIntegrityIssues(text, range) };
   }
   return { ok: false, error: lastErr || "Falha ao gerar roteiro na IA." };
 }
@@ -4494,7 +4540,7 @@ async function creativeDirector(body, falKey) {
   const specs = cleanInlineText(String(body?.specsSummary || ""), 500);
   const macroField = cleanInlineText(String(body?.macroDetail || ""), 240);
   const sec = Number(body?.durationSec || body?.sec || 10) || 10;
-  const targetChars = sec <= 12 ? 218 : sec <= 17 ? 325 : sec <= 24 ? 410 : 615;
+  const targetChars = scriptRangeFor(sec).target;
   const universe = cleanInlineText(String(body?.universeScene || ""), 300);
   const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "termine com UMA CTA forte de benefício" : "abra com um GANCHO FORTÍSSIMO nos 2 primeiros segundos (quebra de padrão ou dor direta resolvida na hora; nunca abertura morna/descritiva) e termine com UMA CTA contendo exatamente 'clique na sacolinha aqui embaixo' (PROIBIDO 'carrinho', 'link abaixo', 'link na bio', falsa escassez e repetir na CTA expressões da abertura)";
   const extraImgs = (Array.isArray(body?.images) ? body.images : []).slice(0, 2).map((x) => normalizeSingleImage(x, "image/jpeg")).filter(Boolean);
@@ -5576,6 +5622,15 @@ export async function onRequestPost(context) {
     if (action === "generate_script") {
       if (body.useCreativeDirector === true && (body.directorImage || body.image)) {
         const dir = await creativeDirector({ ...body, productName: body.productName || body.nomeProduto, description: body.visualDescription || body.description, macroDetail: body.macroDetail }, falKey);
+        const dirRange = scriptRangeFor(Number(body.durationSec || body.duration || 10) || 10);
+        if (dir.ok && dir.narrationScriptPTBR && scriptIntegrityIssues(dir.narrationScriptPTBR, dirRange).length) {
+          // roteiro do diretor fora da faixa/truncado: reescreve com a calibração por duração (até 3 tentativas) e mantém os dados do diretor
+          const regen = await generateNarrationScript(body, falKey);
+          if (regen.ok) {
+            const nt = expandPtBrUnitsForSpeech(regen.text);
+            return jsonResponse({ ok: true, status: "COMPLETED", script: nt, narrationText: nt, text: nt, engine: `openrouter:${regen.model}`, director: true, realProductEssence: dir.realProductEssence, singleUnifiedStudioScene: dir.singleUnifiedStudioScene, isCosmeticOrLiquid: dir.isCosmeticOrLiquid, anguloCopy: regen.copy, charged: 0 });
+          }
+        }
         if (dir.ok && dir.narrationScriptPTBR) {
           return jsonResponse({ ok: true, status: "COMPLETED", script: dir.narrationScriptPTBR, narrationText: dir.narrationScriptPTBR, text: dir.narrationScriptPTBR, engine: `openrouter:${dir.model}`, director: true, realProductEssence: dir.realProductEssence, singleUnifiedStudioScene: dir.singleUnifiedStudioScene, isCosmeticOrLiquid: dir.isCosmeticOrLiquid, charged: 0 });
         }
