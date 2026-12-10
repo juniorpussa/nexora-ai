@@ -4632,8 +4632,26 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     }
 
     // v182: download de mídia SEM fallback SPA — 1) fetch direto na URL externa https (fal.media/fal.run); 2) POST /api/generate {action:"proxy_media", url}. Nunca GET em rota relativa/do próprio origin (o Pages devolveria o index.html).
+    // v184: aceita string ou objeto (url, videoUrl, video_url, proxyUrl, src, heroUrl, video.url, videos[0], result, data)
+    window.nxPickMediaUrl = function nxPickMediaUrl(x, _d) {
+      _d = _d || 0;
+      if (typeof x === "string") return x.trim();
+      if (x && typeof x === "object" && _d < 4) {
+        const cands = [x.url, x.videoUrl, x.video_url, x.proxyUrl, x.src, x.heroUrl, x.video && x.video.url, Array.isArray(x.videos) ? x.videos[0] : null, x.result, x.data];
+        for (const c of cands) {
+          if (!c) continue;
+          const r = nxPickMediaUrl(c, _d + 1);
+          if (r) return r;
+        }
+      }
+      return "";
+    };
     async function nxFetchMediaV182(url, tmo) {
-      let s = String(url || "").trim();
+      let s = window.nxPickMediaUrl(url);
+      if (!s) {
+        const keys = url && typeof url === "object" ? Object.keys(url).join(",") : typeof url;
+        throw new Error("[v184] URL de mídia vazia (tipo/chaves: " + keys + ") stack: " + (new Error().stack || "").split("\n").slice(1, 4).join(" <- "));
+      }
       // v183: desembrulha '/api/generate?proxyUrl=https%3A%2F%2F...' (ou ?url=) até obter a URL real (https/blob/data)
       for (let i = 0; i < 3 && !/^(https:\/\/|blob:|data:)/i.test(s); i++) {
         if (!/[?&](proxyUrl|url)=/i.test(s)) break;
@@ -4663,7 +4681,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         if (/^(text\/|application\/json)/i.test(b.type || "")) { why.push(via + ": tipo " + b.type + " (não é mídia)"); return false; }
         if (wantsMp4 || /^video\//i.test(b.type || "")) {
           const sn = await nxSniffMp4(b);
-          if (!sn.ok) { why.push(via + ": sem ftyp, ascii: " + sn.ascii); console.warn("[v182] download inválido (" + via + "): sem ftyp, ascii:", sn.ascii); return false; }
+          if (!sn.ok) { why.push(via + ": sem ftyp, ascii: " + sn.ascii); console.warn("[v184] download inválido (" + via + "): sem ftyp, ascii:", sn.ascii); return false; }
         }
         return true;
       };
@@ -9443,6 +9461,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         `;
 
         const mediaItems = await Promise.all(assembledPlan.map(async (item) => {
+          // v184: sportReveal com blob/heroUrl já pronto não é rebaixado nem sobrescrito; sem blob -> heroFallback
+          if (item && item.sportReveal) {
+            if (item.blob) return { ...item, fallbackBlob: item.fallbackBlob || null };
+            const hu = item.heroUrl && typeof item.heroUrl === "string" ? item.heroUrl : "";
+            if (hu) return { ...item, url: item.url || hu, fallbackBlob: null };
+            if (item.heroFallback) {
+              const sc = item.sportScene;
+              const fbItem = { ...item.heroFallback, sportReveal: false, sportScene: sc, dualScene: sc };
+              const fbMain = await fetchMediaBlob(window.nxPickMediaUrl(fbItem));
+              return { ...fbItem, blob: fbMain, fallbackBlob: null };
+            }
+          }
           const [mainBlob, fbBlob] = await Promise.all([
             (item.type === "video" && preloadedMediaBlobs[item.cutIdx])
               ? window.nxBlobIsValidMp4(preloadedMediaBlobs[item.cutIdx]).then((ok) => { if (ok) return preloadedMediaBlobs[item.cutIdx]; console.warn("[v181] blob em cache sem ftyp — descartado, rebaixando da URL original (0 créditos)"); preloadedMediaBlobs[item.cutIdx] = null; return fetchMediaBlob(item.url); })
@@ -9451,6 +9481,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           ]);
           return { ...item, blob: mainBlob, fallbackBlob: fbBlob };
         }));
+        console.log("[v184] mediaItems prontos:", mediaItems.length);
 
         const isCleanExportNow = typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE();
 
@@ -18022,7 +18053,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=183"></script>
+  <script src="./nexora-cinema-ui.js?v=184"></script>
 
 <script>
 (function(){
