@@ -9107,7 +9107,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const isWatchBuild = isCurrentProductWatch();
       // Fôlego seguro para fila controlada (máx 2 simultâneos = 2 ondas sem estourar 429/502 na fal.ai)
       const minHeadroom = targetSec >= 30 ? 540 : targetSec >= 20 ? 480 : targetSec >= 15 ? 360 : 330;
-      const limitSec = rawLimitSec === 270 ? Math.max(rawLimitSec, minHeadroom + ((videoEngine.value || "veo31_fast") === "veo31_fast" ? 90 : 0)) : rawLimitSec;
+      // v5.6.2: Comercial V5 = teto de 900s (15 min) para a execução completa — o relógio global nunca derruba jobs ativos/na fila da fal.ai
+      const limitSecBase = rawLimitSec === 270 ? Math.max(rawLimitSec, minHeadroom + ((videoEngine.value || "veo31_fast") === "veo31_fast" ? 90 : 0)) : rawLimitSec;
       const chosenEngine = videoEngine.value || "veo31_fast";
       const isVeoContinuous = chosenEngine === "veo31_fast" || chosenEngine === "veo31_ultra";
       const isVeoUltra = chosenEngine === "veo31_ultra";
@@ -9143,6 +9144,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (retryState) retryState.useNow = false;
       // COMERCIAL V5.0 (3 blocos): Kling 3.0 FLF (gancho) + Kling 2.6 (ação real) + FLUX.2 Edit/Kling 2.6 (hero blindado). Em retry parcial mantém o motor da sessão.
       const nxV5On = retryState ? Boolean(retryState.nxV5On) : Boolean(window.NX_V5 && window.NX_V5.enabled(targetSec));
+      const limitSec = nxV5On ? Math.max(900, limitSecBase) : limitSecBase; // v5.6.2: teto de 900s no Comercial V5
       window.__nxV5Active = nxV5On;
       // V5.5 FONTE ÚNICA DE VERDADE: finalSpokenScript = a string EXATA enviada ao TTS e a mesma que gera a legenda do Canvas 2D (sincronizada pelos timestamps reais do áudio)
       if (nxV5On && window.NX_V5 && typeof window.NX_V5.finalSpokenScript === "function" && voiceScriptText) {
@@ -9246,11 +9248,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let fatalErrorMsg = "";
       let lastClipErrorMsg = "";
 
-      const deadlineTimer = setTimeout(() => {
+      // v5.6.2: no V5 o teto só vale quando NÃO há job ativo nem na fila (fal.ai); enquanto houver, reagenda a verificação (cada job tem seu próprio teto de 600s no polling)
+      const nxV5JobsBusy = () => { const g = window.__nxV5Sem; return Boolean(nxV5On && g && (g.active > 0 || (g.q && g.q.length > 0))); };
+      let deadlineTimer = null;
+      const nxArmDeadline = (ms) => { deadlineTimer = setTimeout(() => {
+        if (nxV5JobsBusy() && performance.now() - globalStart < (limitSec + 600) * 1000) { nxArmDeadline(15000); return; }
         deadlineReached = true;
         finishEarly = true;
         activeRunController?.abort();
-      }, limitSec * 1000);
+      }, ms); };
+      nxArmDeadline(limitSec * 1000);
 
       const keyframeUrls = retryState ? [...retryState.keyframeUrls] : new Array(totalUnique).fill(null);
       const readyClipUrls = retryState ? [...retryState.readyClipUrls] : new Array(totalUnique).fill(null);
@@ -10841,6 +10848,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       });
     }
 
+    // v5.6.2: garante o NOME COMERCIAL REAL (rótulo, via Vision AI) em #inlineProductName ANTES de gerar a narração — nunca "Creatina Monohidratada em Pó"
+    window.NX_ENSURE_COMMERCIAL_NAME = async function (fallbackName) {
+      try {
+        if (!window.NX_COMMERCIAL_NAME) {
+          const src = window.__nxHandCleanedSource || window.__nxHeroPngDataUrl || uploadedDataUrl;
+          if (src) {
+            const r = await Promise.race([describeProductAuto(src, null), new Promise((res) => setTimeout(() => res(null), 25000))]);
+            if (r && r.commercialName && window.NX_V5 && window.NX_V5.applyCommercialName) window.NX_V5.applyCommercialName(r.commercialName);
+          }
+        }
+        const n = window.NX_COMMERCIAL_NAME;
+        if (n) {
+          const el = document.getElementById("inlineProductName");
+          if (el && String(el.value || "").trim() !== n) { el.value = n; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }
+          return n;
+        }
+      } catch {}
+      return fallbackName;
+    };
     async function describeProductAuto(imageUrl, signal) {
       const visionImg = await prepareVisionImageForDescribe(imageUrl);
       let fallbackEnglish = "";
@@ -11567,7 +11593,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       nxAutoCleanSig = sig;
       // nova foto: derruba o ativo anterior e qualquer cache que possa conter mão; o botão de gerar fica bloqueado até a limpeza terminar
       try { window.NX_V5 && window.NX_V5.purgeHandCaches && window.NX_V5.purgeHandCaches(); } catch {}
-      window.__nxCleanAsset = null; window.__nxHeroCleanOk = false; window.__nxHandCleanState = "running";
+      window.__nxCleanAsset = null; window.__nxHeroCleanOk = false; window.__nxHandCleanState = "running"; window.NX_COMMERCIAL_NAME = ""; // foto nova = produto novo: descarta o nome comercial anterior
       try { setAllButtonsDisabled(false); } catch {}
       clearTimeout(nxAutoCleanTimer);
       nxAutoCleanTimer = setTimeout(() => {
@@ -17158,6 +17184,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   }
   let lastScriptAngle = "";
   async function fetchBackendScript(prod, sec) {
+    try { if (typeof window.NX_ENSURE_COMMERCIAL_NAME === "function") prod = (await window.NX_ENSURE_COMMERCIAL_NAME(prod)) || prod; } catch {} // v5.6.2: nome comercial real do rótulo antes do roteiro
     if (!CFG.backendScript || backendScriptOff || typeof callApi !== "function") return "";
     const n = currentNiche();
     const f = fieldsText();
@@ -17854,7 +17881,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       btn.innerHTML = "⏳ Criando gancho inédito...";
 
       try {
-        const cleanName = scrub(rawName);
+        const cleanName = scrub((typeof window.NX_ENSURE_COMMERCIAL_NAME === "function" ? await window.NX_ENSURE_COMMERCIAL_NAME(rawName) : rawName) || rawName); // v5.6.2: nome comercial real antes do roteiro
         if (prodInput) prodInput.value = cleanName;
 
         const durBtn = document.querySelector(".dur-pill.active, [data-duration].active");
@@ -18987,8 +19014,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=561"></script>
-  <script src="./nexora-homologacao.js?v=560"></script>
+  <script src="./nexora-v5-commercial.js?v=562"></script>
+  <script src="./nexora-homologacao.js?v=562"></script>
 
 <script>
 (function(){
