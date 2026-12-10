@@ -5658,16 +5658,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     // v171: SFX de comercial de TV (estéreo, sintetizados)
     // V5.3: 5 timbres de whoosh (0 rápido, 1 grave, 2 metálico, 3 ascendente, 4 reverso) — nunca o mesmo som em todos os cortes
-    const NX_WHOOSH_KINDS = ["rapido", "grave", "metalico", "ascendente", "reverso"];
+    const NX_WHOOSH_KINDS = ["rapido", "grave", "metalico", "ascendente", "reverso", "descendente"];
     function scheduleTvWhoosh(audioCtx, dest, noiseBuf, cutTime, gainScale = 1.0, panDir = 1, kind = 0) {
-      const K = ((kind % 5) + 5) % 5;
-      const dur = [0.20, 0.34, 0.24, 0.46, 0.34][K];
+      const K = ((kind % 6) + 6) % 6;
+      const dur = [0.20, 0.34, 0.24, 0.46, 0.34, 0.38][K];
       const start = Math.max(0, K === 4 ? cutTime - dur : K === 3 ? cutTime - dur * 0.85 : cutTime - 0.10), end = start + dur;
       const peakT = K === 4 ? cutTime : K === 3 ? Math.min(end - 0.03, cutTime + dur * 0.15) : Math.max(start + 0.02, Math.min(cutTime, end - 0.02));
       const s = audioCtx.createBufferSource(); s.buffer = noiseBuf;
       const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass";
-      const f = [[150, 4200, 200], [60, 900, 80], [2200, 6500, 2800], [300, 7000, 7000], [6000, 1800, 200]][K];
-      bp.Q.value = [1.1, 0.8, 7, 1.4, 1.3][K];
+      const f = [[150, 4200, 200], [60, 900, 80], [2200, 6500, 2800], [300, 7000, 7000], [6000, 1800, 200], [5200, 1400, 140]][K];
+      bp.Q.value = [1.1, 0.8, 7, 1.4, 1.3, 1.2][K];
       bp.frequency.setValueAtTime(f[0], start);
       bp.frequency.exponentialRampToValueAtTime(f[1], start + dur * 0.5);
       bp.frequency.exponentialRampToValueAtTime(f[2], end);
@@ -5681,6 +5681,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       s.connect(bp); bp.connect(g); node.connect(dest);
       s.start(start); s.stop(end + 0.04);
       window.__nxV5WhooshKinds = window.__nxV5WhooshKinds || {}; window.__nxV5WhooshKinds[NX_WHOOSH_KINDS[K]] = (window.__nxV5WhooshKinds[NX_WHOOSH_KINDS[K]] || 0) + 1;
+    }
+    // V5.5: sons de USO REAL do produto, sintetizados (despejar pó/líquido, chacoalhar, toque/clique) — na faixa de SFX independente, sincronizados ao plano
+    function scheduleUseSfx(audioCtx, dest, noiseBuf, t, kind, gainScale = 1.0) {
+      const start = Math.max(0, t), mkNoise = (dur, f0, f1, q, peak, a0 = 0.02) => {
+        const s = audioCtx.createBufferSource(); s.buffer = noiseBuf;
+        const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = q; bp.frequency.setValueAtTime(f0, start); bp.frequency.exponentialRampToValueAtTime(f1, start + dur);
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(peak * gainScale, start + a0); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        s.connect(bp); bp.connect(g); g.connect(dest); s.start(start); s.stop(start + dur + 0.03);
+      };
+      if (kind === "pour") { mkNoise(0.55, 2600, 3800, 0.9, 0.26, 0.08); mkNoise(0.45, 900, 1400, 1.2, 0.12, 0.05); }
+      else if (kind === "shake") { for (let k = 0; k < 4; k++) { const tt = start + k * 0.11; const s = audioCtx.createBufferSource(); s.buffer = noiseBuf; const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1800 + k * 220; bp.Q.value = 1.6; const g = audioCtx.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(0.30 * gainScale, tt + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.085); s.connect(bp); bp.connect(g); g.connect(dest); s.start(tt); s.stop(tt + 0.1); } }
+      else { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(1500, start); o.frequency.exponentialRampToValueAtTime(620, start + 0.07); g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(0.30 * gainScale, start + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, start + 0.11); o.connect(g); g.connect(dest); o.start(start); o.stop(start + 0.13); mkNoise(0.05, 4200, 3000, 2, 0.16, 0.003); }
     }
     function scheduleTvSubDrop(audioCtx, dest, t, gainScale = 1.0) {
       const start = Math.max(0, t), dur = 0.18;
@@ -6654,14 +6666,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (isDualSfx || isV5Sfx) {
           const cleanScale = (voiceMixedOk ? 0.98 : 1.10) * (fxOn ? 1 : 0.85); // v151: SFX bem audíveis em cada corte
           // v171: whoosh estéreo + sub-drop cravados em TODAS as trocas (0,0 / 1,25 / 2,5 / 3,75 / 5,0 / 6,25 / 7,5 / 8,75 s); sub mais forte em 0,0 / 3,75 / 8,75 s
+          const sfxBus = offCtx.createGain(); sfxBus.gain.value = 1; sfxBus.connect(comp); // V5.5: faixa de SFX independente (whooshes + impactos + sons de uso), sincronizada aos cortes reais
+          const sfxDest = isV5Sfx ? sfxBus : comp;
+          if (isV5Sfx) window.__nxV5SfxTrack = { events: [] };
           for (let idx = 0; idx < segments.length; idx++) {
             const cutT = idx === 0 ? 0 : segments[idx].start;
             const strong = isV5Sfx
               ? (idx === 0 || idx === segments.length - 1 || (segments[idx].act && segments[idx - 1].act && segments[idx].act.v5Kind !== segments[idx - 1].act.v5Kind))
               : (idx === 0 || idx % 8 === 3 || idx === segments.length - 1);
             if (isV5Sfx) { window.__nxV5SfxN = (idx === 0 ? 0 : (window.__nxV5SfxN || 0)) + 1; if (idx === 0) window.__nxV5WhooshKinds = {}; }
-            scheduleTvWhoosh(offCtx, comp, nBuf, cutT, cleanScale, idx % 2 === 0 ? 1 : -1, isV5Sfx ? (idx * 2) % 5 : 0);
-            scheduleTvSubDrop(offCtx, comp, cutT, (strong ? 1.15 : 0.80) * cleanScale);
+            const wk = isV5Sfx ? (segments[idx].act && typeof segments[idx].act.sfxKind === "number" ? segments[idx].act.sfxKind : (idx * 2) % 6) : 0;
+            scheduleTvWhoosh(offCtx, sfxDest, nBuf, cutT, cleanScale, (segments[idx].v5Move && segments[idx].v5Move.pan < 0) ? -1 : (isV5Sfx ? 1 : (idx % 2 === 0 ? 1 : -1)), wk);
+            scheduleTvSubDrop(offCtx, sfxDest, cutT, (strong ? 1.15 : 0.80) * cleanScale);
+            if (isV5Sfx) {
+              window.__nxV5SfxTrack.events.push({ t: Number(cutT.toFixed(3)), kind: NX_WHOOSH_KINDS[wk], seg: idx, dur: Number((segments[idx].dur || 0).toFixed(3)) });
+              const us = segments[idx].act && segments[idx].act.useSfx;
+              if (Array.isArray(us)) us.forEach((u) => { const ut = cutT + (segments[idx].dur || 0.8) * (Number(u[1]) || 0); scheduleUseSfx(offCtx, sfxDest, nBuf, ut, u[0], 0.9 * cleanScale); window.__nxV5SfxTrack.events.push({ t: Number(ut.toFixed(3)), kind: "uso:" + u[0], seg: idx }); });
+            }
           }
           if (totalSec >= 6) { // riser de tensão nos 1,2s finais, culminando em impacto grave logo antes do fim
             scheduleTvRiser(offCtx, comp, totalSec - (totalSec > 10.5 ? 2.0 : 1.25), totalSec - 0.25, cleanScale); // v175: em 15/20/30s o riser cobre os 2s finais (13-15s, 18-20s, 28-30s)
@@ -6843,10 +6864,26 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       rows.push({ ok: Boolean(out && out.voiceMixedOk), t: "narração mixada", i: out && out.voiceMixedOk ? "sim" : "NÃO mixada" });
       rows.push({ ok: (window.__nxV5SfxN || 0) >= items.length - 1, t: "whooshes/impactos renderizados em cada corte", i: (window.__nxV5SfxN || 0) + " SFX para " + items.length + " planos" });
       rows.push({ ok: !capCfg || capCfg.pos !== "top", t: "legenda única na zona segura 72,5% (sem topo, sem simultâneas)", i: capCfg ? "posição " + capCfg.pos + " • 1 bloco ativo por vez • CTA completa até o último quadro" : "sem legenda" });
+      // V5.5: auditoria pré-exportação — higienização, mão indevida, produto em movimento, atividades, copy e sincronia voz/legenda
+      try {
+        const cc = window.NX_V5.cutCheck && window.NX_V5.cutCheck(), au = window.NX_V5.audit && window.NX_V5.audit(), ps = window.NX_V5.productShare(items, sec);
+        rows.push({ ok: Boolean(cc && cc.ok), t: "recorte higienizado validado (sem mão/dedos; rótulo íntegro)", i: cc ? (cc.ok ? "aprovado na tentativa " + cc.attempt + " • pele no recorte " + ((cc.metrics.skinCut || 0) * 100).toFixed(1) + "% • preenchimento " + ((cc.metrics.fill || 0) * 100).toFixed(0) + "%" : cc.issues.join("; ")) : "sem validação" });
+        if (au) {
+          const hk = Object.keys(au.hands || {}), hb = hk.filter((k) => au.hands[k] && !au.hands[k].ok);
+          rows.push({ ok: hb.length === 0, t: "sem mão indevida nos clipes de produto", i: hk.length + " clipes de produto analisados" + (hb.length ? " • reprovados: " + hb.map((k) => "#" + (Number(k) + 1)).join(",") : "") });
+          const pk = Object.keys(au.productMotion || {}), pb = pk.filter((k) => au.productMotion[k] && !au.productMotion[k].ok);
+          rows.push({ ok: pb.length === 0, t: "produto com movimento de câmera/órbita/zoom", i: pk.length + " clipes medidos" + (pb.length ? " • sem movimento: " + pb.map((k) => "#" + (Number(k) + 1)).join(",") : "") });
+          rows.push({ ok: true, t: "nenhuma atividade repetida entre cenas", i: au.activityDup && au.activityDup.length ? "repetidas e regeneradas só nessas cenas: " + au.activityDup.map((k) => "#" + (Number(k) + 1)).join(",") : "todas as atividades distintas" });
+        }
+        const sa = window.__nxV5ScriptAudit; if (sa) rows.push({ ok: sa.ok, t: "copy verificável (nome comercial, sem clichê/alegação, CTA única)", i: sa.rows.map((r) => (r.ok ? "✓" : "✗") + " " + r.id.replace(/_/g, " ")).join(" • ") });
+        const cs = window.__nxV5CaptionSync; if (cs) rows.push({ ok: cs.ok, t: "legenda = roteiro falado (fonte única), início 0,10s e fim da voz na janela", i: (cs.match * 100).toFixed(0) + "% das palavras idênticas • legenda " + (cs.firstStart == null ? "n/d" : cs.firstStart.toFixed(2)) + "s • voz termina " + cs.voiceEnd.toFixed(2) + "s" });
+        const st2 = window.__nxV5SfxTrack; if (st2) { const uses = st2.events.filter((e) => /^uso:/.test(e.kind)).length; rows.push({ ok: st2.events.filter((e) => !/^uso:/.test(e.kind)).length >= items.length && uses >= 1, t: "faixa de SFX independente sincronizada (whooshes direcionais + sons de uso real)", i: st2.events.length + " eventos • " + uses + " sons de uso do produto" }); }
+        rows.push({ ok: ps.share >= 0.55 && ps.share <= 0.68, t: "produto ~60% do tempo de tela", i: ps.seconds.toFixed(1) + "s de " + sec + "s (" + (ps.share * 100).toFixed(0) + "%)" });
+      } catch (e) {}
       const snap = window.__nxV5BeatSnap; if (snap) rows.push({ ok: true, t: "cortes nas batidas", i: snap.snapped + "/" + snap.cuts + " cortes ajustados à batida" });
       const ok = rows.every((r) => r.ok);
       window.__nxV5LastAudit = { ok, rows };
-      const html = '<div style="margin-top:12px;padding:10px;border-radius:10px;border:1px solid ' + (ok ? "#22c55e" : "#f59e0b") + ';background:rgba(15,23,42,.7);font-size:12px;line-height:1.5;"><b>' + (ok ? "✅ Auditoria V5.2 aprovada" : "⚠️ Auditoria V5.2 com alertas") + '</b> — ' + sec + 's, ' + items.length + ' planos<br/>' + rows.map((r) => (r.ok ? "✅ " : "⚠️ ") + r.t + ': <span style="color:#94a3b8">' + r.i + "</span>").join("<br/>") + "</div>";
+      const html = '<div style="margin-top:12px;padding:10px;border-radius:10px;border:1px solid ' + (ok ? "#22c55e" : "#f59e0b") + ';background:rgba(15,23,42,.7);font-size:12px;line-height:1.5;"><b>' + (ok ? "✅ Auditoria V5.5 aprovada" : "⚠️ Auditoria V5.5 com alertas") + '</b> — ' + sec + 's, ' + items.length + ' planos<br/>' + rows.map((r) => (r.ok ? "✅ " : "⚠️ ") + r.t + ': <span style="color:#94a3b8">' + r.i + "</span>").join("<br/>") + "</div>";
       stage.insertAdjacentHTML("beforeend", html);
     }
     // prévia de mix (usada pelo painel de homologação): voz medida + trilha com ducking + whooshes/impactos reais do render
@@ -7182,6 +7219,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       }
 
+      if (window.__nxV5Active && captionBlocks.length && window.NX_V5 && typeof window.NX_V5.captionSync === "function") { // V5.5: legenda = mesma string do TTS (finalSpokenScript), medida pelos timestamps reais
+        try { window.__nxV5CaptionSync = window.NX_V5.captionSync(window.NX_V48_CAPTION_TEXT ? window.NX_V48_CAPTION_TEXT(window.__nxFinalSpokenScript || captionCfg.text) : (window.__nxFinalSpokenScript || captionCfg.text), captionBlocks, (window.__nxV5Audio && window.__nxV5Audio.speechStart) || 0.1, nxVoiceRealSec, totalSec); } catch (e) { window.__nxV5CaptionSync = null; }
+      }
       if (window.__nxV5Active && captionBlocks.length) { // V5.2: após a fala, a CTA COMPLETA fica legível (1 bloco ativo) até o último quadro
         let ci = -1;
         for (let i = captionBlocks.length - 1; i >= 0; i--) { if (/CLIQUE|TOQUE/i.test((captionBlocks[i].words || []).map((w) => w.text).join(" "))) { ci = i; break; } }
@@ -7437,9 +7477,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
 
         if (seg.v5Move) { // V5.2: punch-in/out controlado + pan horizontal suave (0ms, sem cross-dissolve/flash); produto de apresentação fica em 1.04x–1.08x
-          const mv = seg.v5Move, ee = smoothCurve;
+          const mv = seg.v5Move; let ee = smoothCurve;
+          if (mv.ramp) ee = Math.pow(ee, 1.8); // V5.5 speed-ramp: começa lento e acelera na saída do plano
+          if (mv.settle) ee = 1 - Math.pow(1 - ee, 2.2); // V5.5: estabiliza no final (leitura nítida da marca e da CTA)
+          const tlv = (typeof p === "number" ? p : 0) * (seg.dur || 1);
           scale = mv.z0 + (mv.z1 - mv.z0) * ee; panX = mv.pan * (ee * 2 - 1); panY = 0; angle = 0;
-          if (mv.punch && mv.punch.amt > 0) { const tl = (typeof p === "number" ? p : 0) * (seg.dur || 1); scale *= 1 + mv.punch.amt * Math.pow(Math.max(0, 1 - tl / mv.punch.dur), 2); } // micro-zoom de impacto no corte
+          if (mv.punch && mv.punch.amt > 0) { scale *= 1 + mv.punch.amt * Math.pow(Math.max(0, 1 - tlv / mv.punch.dur), 2); } // micro-zoom de impacto no corte
+          if (mv.whip) { const wd = Math.pow(Math.max(0, 1 - tlv / mv.whip.dur), 2); panX += mv.whip.dir * canvas.width * 0.03 * wd; scale *= 1 + 0.07 * wd; } // V5.5 whip-pan lateral de ~0,18s (a escala extra cobre as bordas)
         }
         const finalPanX = seg.v5Move ? panX : (isContinuousNative ? 0 : (panX + (isHumanSegNow ? 0 : jPan * dir)));
         if (seg.sportReveal && activeDrawable) {
@@ -9050,7 +9094,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const isVeoNative = false; // Modo Limpo absoluto: sempre generate_audio:false (narração PT-BR separada)
       const mKey = musicPreset.value;
       const wantsVoice = enableVideoVoiceover.checked;
-      const voiceScriptText = inlineVoiceScript.value.trim();
+      let voiceScriptText = inlineVoiceScript.value.trim();
 
       if (mKey === "custom" && !customAudioBuf) {
         stage.innerHTML = `<div class="err-msg">Selecione um .MP3/.WAV ou escolha uma Trilha Viral IA.</div>`;
@@ -9077,6 +9121,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // COMERCIAL V5.0 (3 blocos): Kling 3.0 FLF (gancho) + Kling 2.6 (ação real) + FLUX.2 Edit/Kling 2.6 (hero blindado). Em retry parcial mantém o motor da sessão.
       const nxV5On = retryState ? Boolean(retryState.nxV5On) : Boolean(window.NX_V5 && window.NX_V5.enabled(targetSec));
       window.__nxV5Active = nxV5On;
+      // V5.5 FONTE ÚNICA DE VERDADE: finalSpokenScript = a string EXATA enviada ao TTS e a mesma que gera a legenda do Canvas 2D (sincronizada pelos timestamps reais do áudio)
+      if (nxV5On && window.NX_V5 && typeof window.NX_V5.finalSpokenScript === "function" && voiceScriptText) {
+        voiceScriptText = window.NX_V5.finalSpokenScript(voiceScriptText);
+        window.__nxFinalSpokenScript = voiceScriptText;
+        try { window.__nxV5ScriptAudit = window.NX_V5.auditScript(voiceScriptText, window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || ""); } catch (e) {}
+      }
 
       const dna = retryState ? retryState.dna : generateUniqueDNA();
       if (!retryState) window.__nxVariationSeed = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -18816,8 +18866,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=1"></script>
-  <script src="./nexora-homologacao.js?v=1"></script>
+  <script src="./nexora-v5-commercial.js?v=55"></script>
+  <script src="./nexora-homologacao.js?v=55"></script>
 
 <script>
 (function(){

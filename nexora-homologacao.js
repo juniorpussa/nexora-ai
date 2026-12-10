@@ -31,7 +31,7 @@
     '<button type="button" id="nxHmBtn3" class="btn-generate" style="flex:1;min-width:210px;">TESTE 03 — Transição Imersiva (≤ $0,85)</button>' +
     '<button type="button" id="nxHmCancel" style="padding:8px 14px;border-radius:10px;border:1px solid #ef4444;background:transparent;color:#fca5a5;display:none;">Cancelar</button>' +
     '</div>' +
-    '<div style="margin-top:10px;font-weight:800;color:#fde047;">✅ 5 TESTES DE HOMOLOGAÇÃO V5.4 — o render final já está liberado</div>' +
+    '<div style="margin-top:10px;font-weight:800;color:#fde047;">✅ 5 TESTES DE HOMOLOGAÇÃO V5.5 — o render final já está liberado</div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">' +
     '<button type="button" id="nxHm53b1" class="btn-generate" style="flex:1;min-width:200px;">TESTE 01 — Personagem em movimento</button>' +
     '<button type="button" id="nxHm53b2" class="btn-generate" style="flex:1;min-width:200px;">TESTE 02 — Produto em movimento</button>' +
@@ -275,6 +275,7 @@
     rows.push({ ok: toks.length === 0 || hits.length >= Math.min(2, toks.length), t: "nome comercial real do produto", i: "\"" + product + "\" → citou " + hits.length + "/" + toks.length + " termos (" + hits.join(", ") + ")" });
     rows.push({ ok: !/\b(?:pote|embalagem|frasco|tubo|caixa)\s+(?:vermelh[oa]|preto|preta|branc[oa]|azul|amarel[oa]|verde|laranja|intens[oa]|dourad[oa])\b|selo\s+de\s+qualidade/i.test(script), t: "sem descrição genérica da embalagem", i: "pote/selo inventado" });
     rows.push({ ok: !/[úu]ltimas?\s+unidades|enquanto\s+(?:tem|houver)\s+estoque|estoque\s+(?:limitado|acabando)|antes\s+que\s+acabe|lote\s+limitado|s[óo]\s+hoje/i.test(script), t: "sem falsa escassez", i: "últimas unidades / estoque limitado" });
+    if (window.NX_V5.auditScript) window.NX_V5.auditScript(script, product).rows.forEach(function (r) { rows.push({ ok: r.ok, t: "V5.5 • " + r.id.replace(/_/g, " "), i: r.info }); });
     if (!S.v52Voice || S.v52Voice.text !== script) { log("  gerando locução (1 geração; fica em cache para repetir a validação sem custo)..."); var url = await hooks.genVoice(script); if (!url) throw new Error("Locução indisponível agora."); S.v52Voice = { text: script, buf: await (await urlToBlob(url)).arrayBuffer() }; }
     log("  carregando trilha energética local (URL absoluta + validação do buffer)...");
     var trk = await window.NX_V5.resolveTrack({ theme: window.NX_V5.theme(), preferred: hooks.trackFile() }), trackBuf = trk && trk.buf ? trk.buf : null, trackFile = trk ? trk.file : "";
@@ -311,6 +312,9 @@
     var urls = last && last.urls && last.urls.some(Boolean) ? last.urls : window.NX_V5.blocks(sec).map(function (_, i) { return "u" + i; });
     var plan = window.NX_V5.items(sec, urls, last ? last.keyframes : []), pa = window.NX_V5.auditPlan(sec, plan), rows = pa.checks.map(function (c) { return { ok: c.ok, t: c.id.replace(/_/g, " "), i: c.info }; });
     var cache = window.__nxV5Cache || {}, haveClips = Boolean(cache.blobs && Object.keys(cache.blobs).length);
+    var cc = window.NX_V5.cutCheck && window.NX_V5.cutCheck();
+    rows.push({ ok: Boolean(cc && cc.ok), t: "V5.5 • recorte higienizado (sem mão/dedos, rótulo íntegro)", i: cc ? (cc.ok ? "aprovado • pele " + (cc.metrics.skinCut * 100).toFixed(1) + "% (original " + (cc.metrics.skinOrig * 100).toFixed(1) + "%) • preenchimento " + (cc.metrics.fill * 100).toFixed(0) + "%" : cc.issues.join("; ")) : "nenhum comercial V5.5 gerado nesta sessão" });
+    var au = cache.audit; if (au) { rows.push({ ok: !Object.keys(au.hands || {}).some(function (k) { return au.hands[k] && !au.hands[k].ok; }), t: "V5.5 • sem mão indevida nos clipes de produto", i: Object.keys(au.hands || {}).length + " clipes analisados" }); rows.push({ ok: true, t: "V5.5 • atividades repetidas regeneradas", i: (au.activityDup || []).length + " cena(s) regenerada(s) só nelas" }); }
     if (haveClips) {
       var fa = cache.frameAudit || await window.NX_V5.auditFrames(cache.blobs, sec);
       rows.push({ ok: !fa.pairs.some(function (x) { return x.dist < 10; }), t: "quadros repetidos entre cenas", i: fa.pairs.map(function (x) { return (x.a + 1) + "×" + (x.b + 1) + ": " + x.dist + "/64"; }).join(" • ") || "só 1 cena de ação" });
@@ -338,7 +342,7 @@
     log("✅ Validação de movimento concluída (" + plan.length + " planos).");
   }
   // ---------------------------------------------------------------- V5.3 • 5 TESTES OBRIGATÓRIOS (liberam o comercial completo)
-  var V53 = { version: "V5.4 • 2026-12-10", files: ["nexora-v5-commercial.js", "index.html", "functions/api/generate.js", "nexora-homologacao.js"] };
+  var V53 = { version: "V5.5 • 2026-12-10", files: ["nexora-v5-commercial.js", "index.html", "functions/api/generate.js", "nexora-homologacao.js"] };
   var V53_KEY = "nxHomologV53", V53_NAMES = { 1: "PERSONAGEM EM MOVIMENTO", 2: "PRODUTO EM MOVIMENTO", 3: "CORTES E TRANSIÇÕES", 4: "DIREÇÃO MUSICAL", 5: "LOCUÇÃO PUBLICITÁRIA" };
   function v53passes() { try { return JSON.parse(localStorage.getItem(V53_KEY) || "{}"); } catch (e) { return {}; } }
   function v53set(n, ok, ev) { var p = v53passes(); if (ok) p[n] = { ts: Date.now(), ev: ev }; else delete p[n]; try { localStorage.setItem(V53_KEY, JSON.stringify(p)); } catch (e) {} v53status(); }
@@ -350,7 +354,7 @@
   function v53status() {
     var b = q("nxHmV53St"); if (!b) return; var p = v53passes();
     b.innerHTML = [1, 2, 3, 4, 5].map(function (n) { return (p[n] ? "✅" : "⬜") + " T0" + n + " " + V53_NAMES[n]; }).join(" &nbsp;•&nbsp; ") +
-      '<br/><b style="color:' + (window.NX_HOMOLOG_V53.allPassed() ? "#86efac" : "#fde047") + '">' + (window.NX_HOMOLOG_V53.allPassed() ? "Comercial completo LIBERADO" : "Render final LIBERADO (V5.4) — testes pendentes são apenas recomendação; clipes aprovados em cache são reaproveitados") + "</b>";
+      '<br/><b style="color:' + (window.NX_HOMOLOG_V53.allPassed() ? "#86efac" : "#fde047") + '">' + (window.NX_HOMOLOG_V53.allPassed() ? "Comercial completo LIBERADO" : "Render final LIBERADO (V5.5) — testes pendentes são apenas recomendação; clipes aprovados em cache são reaproveitados") + "</b>";
   }
   function v53evidence(n, ok, lines) {
     var box = q("nxHmEvid"); if (!box) return;

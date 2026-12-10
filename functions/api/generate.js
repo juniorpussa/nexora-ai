@@ -2232,7 +2232,7 @@ function sportSupplementScript(nome, sec) {
     "Foco total.",
     "Sem desculpas, só treino.",
     "Repita, evolua, repita.",
-    "Todo dia conta."
+    "A próxima série começa agora."
   ];
   const used = new Set();
   let mid = "";
@@ -3262,6 +3262,16 @@ function commercialNameTokens(nome) {
 }
 const SCRIPT_GENERIC_PACK_RX = /(?:pote|embalagem|frasco|tubo|caixa)\s+(?:vermelh[oa]|preto|preta|branc[oa]|azul|amarel[oa]|verde|laranja|intens[oa]|dourad[oa]|prateado|prateada)|selo\s+de\s+qualidade|embalagem\s+(?:marcante|chamativa|exclusiva)/i;
 const SCRIPT_FALSE_SCARCITY_RX = /[úu]ltimas?\s+unidades|enquanto\s+(?:tem|houver)\s+estoque|estoque\s+(?:limitado|acabando)|antes\s+que\s+acabe|acaba\s+hoje|[úu]ltimas?\s+pe[çc]as|s[óo]\s+hoje|lote\s+limitado|promo[çc][ãa]o\s+rel[âa]mpago/i;
+// V5.5: clichês proibidos e alegações sem respaldo (ex.: creatina NÃO é estimulante de efeito imediato nem "pura energia")
+const SCRIPT_CLICHE_RX = /todos+dias+conta|sems+atalhos|cadas+treinos+conta|qualidades+ques+impressiona|voc[êe]s+mereces+os+melhor/i;
+const SCRIPT_UNSUPPORTED_CLAIM_RX = /(?:pura|muita|explos[ãa]os+de|doses+de)s+energia|energias+(?:imediata|instant[âa]nea|nas+hora)|efeitos+(?:imediato|instant[âa]neo)|resultados+(?:garantido|imediato|ems+d+s+dias)|estimulante|queimas+gordura|emagrece/i;
+// remove determinísticamente frases com clichê/alegação sem respaldo (mantém sempre >= 3 frases, a CTA final e o gancho)
+function stripClichesAndClaims(text) {
+  const sents = String(text || "").match(/[^.!?]+[.!?]+/g);
+  if (!sents || sents.length < 4) return text;
+  const keep = sents.filter((x, i) => i === 0 || i === sents.length - 1 || !(SCRIPT_CLICHE_RX.test(x) || SCRIPT_UNSUPPORTED_CLAIM_RX.test(x)));
+  return keep.length >= 3 ? keep.map((x) => x.trim()).join(" ") : text;
+}
 function scriptIntegrityIssues(text, range, nome) {
   const t = String(text || "").trim(), issues = [];
   if (!t) return ["vazio"];
@@ -3272,6 +3282,8 @@ function scriptIntegrityIssues(text, range, nome) {
   if (sents.some((x) => SCRIPT_DANGLING_RX.test(x.replace(/[.!?]+$/, "").trim()))) issues.push("frase_cortada");
   if (SCRIPT_GENERIC_PACK_RX.test(t)) issues.push("descricao_generica_da_embalagem");
   if (SCRIPT_FALSE_SCARCITY_RX.test(t)) issues.push("falsa_escassez");
+  if (SCRIPT_CLICHE_RX.test(t)) issues.push("cliche_proibido");
+  if (SCRIPT_UNSUPPORTED_CLAIM_RX.test(t)) issues.push("alegacao_sem_respaldo");
   if (nome) {
     const toks = commercialNameTokens(nome), nt = t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     const hit = toks.filter((w) => nt.includes(w)).length;
@@ -3503,7 +3515,7 @@ async function generateNarrationScript(body, falKey) {
     }
     if (!bestText) continue;
     // ajuste final determinístico (só em fronteira de frase) — vale também para produtos esportivos
-    let text = nxFixSpeechText(ensureCommercialLengthAndCta(dropBrokenSentences(bestText)));
+    let text = nxFixSpeechText(ensureCommercialLengthAndCta(dropBrokenSentences(stripClichesAndClaims(bestText))));
     text = nxFixSpeechText(dropBrokenSentences(text));
     if (text.length > range.max) text = fitSentencesToMax(text, range.max);
     if (text.length < 60) {
@@ -5326,9 +5338,10 @@ async function handleHomologAction(action, body, ctx) {
 // e `charged` devolvido para o estorno do poll. Passos de imagem são gratuitos, mas exigem token assinado (uid + plano) emitido
 // em v5_start, que só sai com saldo suficiente para o comercial inteiro.
 // ============================================================================
-const V5_CREDITS = { video_b1: 5, video_b2: 3, video_b3: 3 };
-const V5_NEG_HERO = "text changes, new text, morphing, deformed label, mirrored text, extra objects, hands, fingers, people, spinning product, wobble, tilting, flicker, strobe, blur, distort, low quality, watermark, logo, subtitles";
-const V5_NEG_ACTION = "product, jar, bottle, tub, container, packaging, box, label, text, letters, logos, watermark, subtitles, extra limbs, extra fingers, deformed hands, fused fingers, morphing, flicker, strobe, blur, distort, low quality, cross-dissolve";
+const V5_CREDITS = { video_b1: 5, video_b2: 3, video_bp: 3, video_b3: 3 };
+const V5_NEG_HERO = "floating product, levitating, pasted flat photo, sticker look, text changes, new text, morphing, deformed label, mirrored text, extra objects, hands, fingers, people, spinning product, wobble, tilting, flicker, strobe, blur, distort, low quality, watermark, logo, subtitles";
+const V5_NEG_DEMO = "text, letters, logos, brand names, watermark, subtitles, price, extra limbs, extra fingers, deformed hands, fused fingers, morphing, flicker, strobe, blur, distort, low quality, cross-dissolve, hanging cables, floating objects";
+const V5_NEG_ACTION = "cables, wires, ropes hanging in the air, floating rods, floating equipment, product, jar, bottle, tub, container, packaging, box, label, text, letters, logos, watermark, subtitles, extra limbs, extra fingers, deformed hands, fused fingers, morphing, flicker, strobe, blur, distort, low quality, cross-dissolve";
 const V5_STILL_TAIL = " Photorealistic 9:16 vertical cinematic frame, correct human anatomy with five fingers per hand when hands are visible, shallow depth of field. No text, no letters, no logos, no watermark, no products, no packaging, no jar, no bottle.";
 const V5_THEMES = {
   sport: {
@@ -5396,61 +5409,183 @@ const V5_THEMES = {
     ],
   },
 };
-// V5.2: cada clipe de ação é uma CENA independente (pessoa, local, luz e câmera diferentes) — nunca repete cena/personagem/ação/enquadramento
+// V5.5: catálogo de ATIVIDADES por nicho — cada cena de ação usa UMA atividade, local, câmera e composição próprias (nunca repete a mesma atividade em cenas diferentes).
+// Física limpa: equipamento sempre apoiado/segurado de forma realista (barra livre com anilhas dos dois lados, sem cabos/hastes/fios suspensos).
+const V5_ACTIVITIES = {
+  sport: [
+    { id: "sp_deadlift", move: "pulling a free barbell with loaded plates on both ends from the floor in a powerful deadlift, back straight, chalk dust rising (a free barbell only: NO cables, NO wires, NO rods or poles hanging, nothing suspended)", setting: "dark industrial gym with a rubber floor and warm side light", camera: "low-angle wide shot with a slow push-in" },
+    { id: "sp_boxing", move: "throwing a fast combination of punches at a heavy bag, sweat spray frozen in the rim light", setting: "gritty boxing gym with a heavy bag on a solid chain and a red accent light", camera: "tight close-up on the face and shoulders with subtle handheld motion" },
+    { id: "sp_kettlebell", move: "swinging a kettlebell between the legs and up to chest height with a full hip drive", setting: "bright modern functional-training box with large windows", camera: "side tracking shot at eye level with shallow depth of field" },
+    { id: "sp_ropes", move: "slamming two thick battle ropes anchored to a post in alternating waves with the whole body engaged", setting: "outdoor training yard at golden hour", camera: "high-angle three-quarter shot with a gentle orbit" },
+    { id: "sp_pullup", move: "doing explosive pull-ups on a fixed steel pull-up rig, chin clearing the bar", setting: "urban calisthenics park at dawn with cool backlight", camera: "low-angle shot looking up with parallax depth" },
+    { id: "sp_boxjump", move: "exploding into a high box jump onto a solid wooden plyo box and landing softly", setting: "clean white cross-training hall with soft top light", camera: "dynamic medium tracking shot at eye level" },
+    { id: "sp_cycling", move: "pedaling hard on a stationary spin bike out of the saddle with a determined expression", setting: "dark spinning studio with neon blue strip lights", camera: "over-the-shoulder shot with parallax depth" },
+    { id: "sp_stretch", move: "flowing through a deep dynamic warm-up lunge-and-twist sequence on a mat", setting: "calm sunlit studio with wooden floor", camera: "wide shot with a very slow orbiting dolly" },
+    { id: "sp_medball", move: "slamming a medicine ball hard onto the floor and catching the rebound", setting: "raw concrete warehouse gym with hard window light", camera: "low front shot with a quick push-in" },
+    { id: "sp_rowing", move: "driving a full stroke on a rowing machine with the legs, back and arms in sequence", setting: "modern gym with a glass wall and city skyline at dusk", camera: "side tracking shot with a slow glide" },
+  ],
+  beauty: [
+    { id: "bt_mirror", move: "smiling at herself in a vanity mirror and softly pressing her fingertips on her cheek", setting: "warm vanity mirror with bulb lights", camera: "tight close-up with subtle handheld motion" },
+    { id: "bt_hair", move: "brushing the hair back with one hand and turning her head toward the window light", setting: "bright elegant bedroom with sheer curtains", camera: "side tracking shot with shallow depth of field" },
+    { id: "bt_robe", move: "walking out of a steamy bathroom in a robe and stretching with a relaxed smile", setting: "marble bathroom with soft morning light", camera: "dynamic medium tracking shot" },
+    { id: "bt_towel", move: "patting the face dry with a plain towel and looking at the camera", setting: "clean white spa interior", camera: "high-angle three-quarter shot with a gentle orbit" },
+    { id: "bt_dance", move: "dancing lightly while getting ready, spinning once with the hair flowing", setting: "sunlit loft with large windows", camera: "low-angle wide shot with a slow push-in" },
+    { id: "bt_garden", move: "walking through a blooming garden touching the petals of a flower", setting: "outdoor garden in golden hour backlight", camera: "over-the-shoulder shot with parallax depth" },
+    { id: "bt_pose", move: "turning slowly in a three-quarter portrait pose with natural glowing skin", setting: "colored seamless studio backdrop with soft light", camera: "slow orbit around the subject" },
+    { id: "bt_laugh", move: "laughing with friends on a rooftop and tucking the hair behind the ear", setting: "sunlit rooftop terrace with skyline bokeh", camera: "handheld medium shot" },
+  ],
+  tech: [
+    { id: "th_walk", move: "walking through a neon-lit city street at night with a natural stride", setting: "wet asphalt with neon reflections", camera: "side tracking shot at walking speed" },
+    { id: "th_desk", move: "typing fast on a laptop and glancing at a glowing monitor", setting: "dim creative studio with a monitor glow", camera: "over-the-shoulder shot with parallax depth" },
+    { id: "th_gamer", move: "playing an intense game with a controller, leaning forward with excitement", setting: "dark gaming room with colored LED strips", camera: "tight close-up with subtle handheld motion" },
+    { id: "th_train", move: "riding a subway escalator while looking at the city lights", setting: "modern subway station with cool light", camera: "low-angle wide shot with a slow push-in" },
+    { id: "th_bike", move: "riding a bicycle through a park path with the sun flickering through the trees", setting: "green park in golden hour", camera: "side tracking shot with shallow depth of field" },
+    { id: "th_cafe", move: "working at a window table and stretching the arms with a satisfied smile", setting: "bright coffee shop with big windows", camera: "high-angle three-quarter shot" },
+    { id: "th_run", move: "jogging along a riverside at sunrise with a steady rhythm", setting: "riverside promenade at sunrise", camera: "dynamic medium tracking shot at eye level" },
+    { id: "th_studio", move: "making music at a desk, nodding to the beat and moving the hands over a keyboard", setting: "dark home studio with warm lamps", camera: "slow orbit around the subject" },
+  ],
+  fashion: [
+    { id: "fs_runway", move: "walking confidently toward the camera with a fluid stride", setting: "minimalist loft with soft window light", camera: "low-angle wide shot with a slow push-in" },
+    { id: "fs_jacket", move: "turning and adjusting a jacket collar in front of a clean concrete wall", setting: "concrete wall in golden hour", camera: "dynamic three-quarter angle" },
+    { id: "fs_street", move: "crossing a busy crosswalk with a relaxed swagger", setting: "urban street at dusk with warm neon", camera: "side tracking shot at walking speed" },
+    { id: "fs_spin", move: "spinning once so the fabric flows and laughing", setting: "colored seamless studio backdrop", camera: "slow orbit around the subject" },
+    { id: "fs_stairs", move: "going up a stylish staircase with a light step looking over the shoulder", setting: "modern architectural stairs with hard light", camera: "high-angle three-quarter shot" },
+    { id: "fs_cafe", move: "sitting down at a cafe table and crossing the legs with a confident look", setting: "cozy warm-lit cafe with wood textures", camera: "tight close-up with subtle handheld motion" },
+    { id: "fs_roof", move: "walking along a rooftop railing with the hair moving in the wind", setting: "sunlit rooftop terrace with city skyline bokeh", camera: "over-the-shoulder shot with parallax depth" },
+    { id: "fs_park", move: "strolling and twirling through a park in warm backlight", setting: "outdoor park in golden hour backlight", camera: "wide shot with a slow glide" },
+  ],
+  home: [
+    { id: "hm_window", move: "opening a large window to the morning light and breathing in with a smile", setting: "bright modern kitchen with clean counters", camera: "fluid tracking shot" },
+    { id: "hm_cook", move: "stirring a pot on a stove and tasting with a happy expression", setting: "warm cozy kitchen with wooden textures", camera: "tight close-up with subtle handheld motion" },
+    { id: "hm_sofa", move: "stretching and relaxing on a sofa then laughing", setting: "cozy sunlit living room", camera: "low-angle shot with a slow push-in" },
+    { id: "hm_clean", move: "mopping a shiny floor with long fluid strokes and dancing a little", setting: "bright open-plan living room", camera: "high-angle three-quarter shot with a gentle orbit" },
+    { id: "hm_laundry", move: "folding a fresh white towel and hugging it", setting: "clean laundry room with soft window light", camera: "side tracking shot with shallow depth of field" },
+    { id: "hm_plants", move: "watering plants on a balcony with a calm smile", setting: "sunlit balcony with greenery", camera: "over-the-shoulder shot with parallax depth" },
+    { id: "hm_family", move: "playing with a child on the living room rug and tossing a soft ball", setting: "cozy living room with warm lamps", camera: "dynamic medium shot" },
+    { id: "hm_bed", move: "tossing a clean sheet over a bed in one fluid motion", setting: "bright bedroom with sheer curtains", camera: "wide shot with a slow dolly" },
+  ],
+  auto: [
+    { id: "au_door", move: "walking toward a parked dark car and opening the door with a smile", setting: "empty road at golden hour", camera: "low tracking angle" },
+    { id: "au_garage", move: "closing a car door and smiling in a clean modern garage", setting: "clean modern garage with warm light", camera: "dynamic three-quarter angle" },
+    { id: "au_wash", move: "polishing the car hood with long circular strokes", setting: "sunlit driveway", camera: "tight close-up with subtle handheld motion" },
+    { id: "au_road", move: "driving along a coastal road with the wind in the hair and a relaxed grin", setting: "coastal road at sunset", camera: "side tracking shot at car speed" },
+    { id: "au_hood", move: "checking under an open hood with a flashlight", setting: "dim garage with a hard side light", camera: "over-the-shoulder shot with parallax depth" },
+    { id: "au_night", move: "walking through a neon-lit parking garage toward the car", setting: "concrete parking garage with neon", camera: "low-angle wide shot with a slow push-in" },
+    { id: "au_moto", move: "putting on a helmet and starting a motorcycle", setting: "urban street at dawn", camera: "high-angle three-quarter shot" },
+    { id: "au_trip", move: "loading a trunk and closing it with a satisfied look before a road trip", setting: "sunlit suburban street", camera: "wide shot with a slow glide" },
+  ],
+  pet: [
+    { id: "pt_run", move: "running joyfully with a golden retriever across a field", setting: "sunny park", camera: "low tracking side view" },
+    { id: "pt_pet", move: "crouching and petting a calm happy dog on the floor", setting: "sunlit living room floor", camera: "close warm light shot" },
+    { id: "pt_walk", move: "walking a dog on a leash along a tree-lined street", setting: "autumn street with golden light", camera: "side tracking shot at walking speed" },
+    { id: "pt_play", move: "throwing a plain ball for a dog to chase", setting: "green backyard", camera: "wide shot with a slow glide" },
+    { id: "pt_cat", move: "stroking a relaxed cat on the sofa while it stretches", setting: "cozy warm-lit room", camera: "tight close-up with shallow depth of field" },
+    { id: "pt_beach", move: "playing in the shallow water with a dog on a beach", setting: "beach at golden hour", camera: "dynamic medium tracking shot" },
+    { id: "pt_trick", move: "teaching a dog to sit and giving a high five", setting: "bright modern interior with large windows", camera: "low-angle shot with a slow push-in" },
+    { id: "pt_hug", move: "hugging a dog warmly and laughing", setting: "outdoor park in golden hour backlight", camera: "over-the-shoulder shot" },
+  ],
+  generic: [
+    { id: "gn_walk", move: "walking confidently through a bright modern space", setting: "bright modern interior with large windows and soft morning light", camera: "dynamic medium tracking shot at eye level" },
+    { id: "gn_city", move: "crossing a city street at dusk with a relaxed smile", setting: "urban street at dusk with warm neon reflections", camera: "side tracking shot at walking speed" },
+    { id: "gn_roof", move: "stretching the arms wide and breathing deep on a rooftop", setting: "sunlit rooftop terrace with city skyline bokeh", camera: "low-angle wide shot with a slow push-in" },
+    { id: "gn_cafe", move: "laughing and turning a page while seated at a cafe table", setting: "cozy warm-lit room with wooden textures", camera: "tight close-up with subtle handheld motion" },
+    { id: "gn_park", move: "jogging lightly and then jumping over a small step with joy", setting: "outdoor park in golden hour backlight", camera: "over-the-shoulder shot with parallax depth" },
+    { id: "gn_studio", move: "dancing freely and spinning once with confidence", setting: "clean minimal studio with a colored seamless backdrop", camera: "slow orbit around the subject" },
+    { id: "gn_stairs", move: "climbing a staircase two steps at a time with energy", setting: "modern architectural stairs with hard light", camera: "high-angle three-quarter shot" },
+    { id: "gn_friends", move: "high-fiving a friend and laughing on a sunny terrace", setting: "sunny terrace with greenery", camera: "handheld medium shot" },
+  ],
+};
+// V5.5: DEMONSTRAÇÃO REAL contextualizada ao nicho (1 cena por comercial). Só objetos GENÉRICOS e sem marca/texto — nunca inventa propriedade do produto.
+const V5_DEMOS = {
+  powder: { still: "a close dynamic shot of an adult athlete's hands pouring a level scoop of plain white powder into a plain translucent unbranded shaker bottle, powder falling in the air in a hard side light", motion: "the hands pour the powder from a plain scoop into the plain shaker, a splash of water joins, the lid closes and the shaker is shaken vigorously with real fluid and powder motion" },
+  capsule: { still: "a close shot of an adult's hand pouring plain water from a plain glass pitcher into a plain glass beside a small plain dish, bright kitchen morning light", motion: "the hand lifts the plain glass, water pours and splashes, the person drinks with a satisfied expression, natural motion" },
+  liquid: { still: "a close shot of an adult's hands pouring a clear plain liquid into a plain glass on a counter with sparkling droplets in a hard side light", motion: "the liquid pours in a continuous stream, the glass fills with splashes and the hand lifts it" },
+  cream: { still: "a close shot of an adult's fingertips gently smoothing a plain white cream on the back of the hand in soft window light", motion: "the fingertips smooth the plain cream in slow circular motions until it is absorbed, the skin gleams softly" },
+  device: { still: "a close shot of an adult's hands pressing and sliding on a plain unbranded device with a blank dark screen on a desk, soft rim light", motion: "the thumbs and fingers operate the plain device with real continuous precise gestures, a soft light reflection moves over it" },
+  apparel: { still: "a close shot of an adult pulling and adjusting a plain unbranded fabric garment on the shoulders in front of a clean wall, soft window light", motion: "the person tugs, smooths and turns showing the fabric flowing and fitting naturally" },
+  tool: { still: "a close shot of an adult's hands using a plain unbranded hand tool on a clean wooden workbench with a hard side light", motion: "the hands operate the plain tool with real continuous functional motion and wood dust particles flying" },
+  food: { still: "a close shot of an adult's hands preparing food on a wooden board with steam and sunlight, plain unbranded ingredients", motion: "the hands chop and mix the plain ingredients with real continuous motion and rising steam" },
+  pet: { still: "a close shot of an adult's hands pouring plain pet food into a plain bowl while a happy dog waits, warm indoor light", motion: "the hands pour the food, the dog's tail wags and it starts eating with natural motion" },
+  generic: { still: "a close shot of an adult's hands interacting with a plain unbranded everyday object on a clean table in soft window light", motion: "the hands operate and handle the plain object with real continuous purposeful motion" },
+};
+const V5_DEMO_BY_THEME = { sport: "powder", beauty: "cream", tech: "device", fashion: "apparel", home: "tool", auto: "tool", pet: "pet", generic: "generic" };
+function v5Theme(key) { return V5_THEMES[String(key || "")] ? String(key) : "generic"; }
+function v5DemoKey(themeKey, demoKey) {
+  const k = String(demoKey || "");
+  return V5_DEMOS[k] ? k : V5_DEMO_BY_THEME[v5Theme(themeKey)] || "generic";
+}
+// atividade da cena: determinística por índice; em regeneração evita as atividades já usadas (`avoid`) para nunca repetir
+function v5PickActivity(themeKey, idx, salt, avoid) {
+  const list = V5_ACTIVITIES[v5Theme(themeKey)] || V5_ACTIVITIES.generic;
+  const used = new Set((Array.isArray(avoid) ? avoid : []).map((x) => String(x || "")));
+  const start = (Math.abs(idx | 0) + 3 * Math.abs(salt | 0)) % list.length;
+  for (let k = 0; k < list.length; k++) { const a = list[(start + k) % list.length]; if (!used.has(a.id)) return a; }
+  return list[start];
+}
+function v5FindActivity(themeKey, id) {
+  const list = V5_ACTIVITIES[v5Theme(themeKey)] || V5_ACTIVITIES.generic;
+  return list.find((a) => a.id === String(id || "")) || null;
+}
+// V5.2: pessoa diferente por cena
 const V5_PERSONS = [
   "an adult woman in her late 20s with dark curly hair", "an adult man in his 30s with a short beard", "an adult woman in her 40s with short silver-blonde hair",
   "a young adult man with a shaved head and a relaxed smile", "an adult woman with long straight black hair", "a middle-aged man with grey temples and a confident expression",
 ];
-const V5_SETTINGS = [
-  "bright modern interior with large windows and soft morning light", "urban street at dusk with warm neon reflections", "clean minimal studio with a colored seamless backdrop",
-  "sunlit rooftop terrace with city skyline bokeh", "cozy warm-lit room with wooden textures", "outdoor park in golden hour backlight",
+// V5.5: plataformas premium (produto sempre APOIADO em superfície com sombra de contato — zero flutuando)
+const V5_PLATFORMS = [
+  "a polished black marble pedestal with fine gold veining and a mirror-like reflective top",
+  "a brushed-titanium plinth with thin amber edge-light lines and a softly reflective satin top",
+  "a frosted-glass podium with a glowing edge light and a glossy dark reflective base",
+  "a dark slate slab with a thin film of water mirroring the light and a brushed-steel border",
 ];
-const V5_CAMERAS = [
-  "dynamic medium tracking shot at eye level", "low-angle wide shot with a slow push-in", "tight close-up on the face and shoulders with subtle handheld motion",
-  "over-the-shoulder shot with parallax depth", "high-angle three-quarter shot with a gentle orbit", "side tracking shot at walking speed with shallow depth of field",
-];
-const V5_MOVES = [
-  "mid-stride sprinting toward the camera with arms pumping", "swinging a heavy rope or pulling a strap with the whole body engaged", "pushing hard against a wall or equipment with a determined expression", "turning sharply and lunging forward with a powerful step",
-  "lifting or carrying a generic object of the setting with visible effort", "climbing or vaulting over a railing in one fluid motion", "jumping high with arms driving upward", "throwing a fast combination of punches at a generic training bag",
-];
-// cada cena (vi) combina pessoa × local × câmera × ação de forma diferente: nunca repete personagem na mesma ação/posição/enquadramento
-function v5Variant(vi) {
-  vi = Math.abs(vi | 0);
-  return { person: V5_PERSONS[vi % 6], setting: V5_SETTINGS[(vi + Math.floor(vi / 6)) % 6], camera: V5_CAMERAS[(vi * 5 + 1) % 6], move: V5_MOVES[vi % 8] };
-}
-function v5Theme(key) { return V5_THEMES[String(key || "")] ? String(key) : "generic"; }
-function v5Prompts(themeKey, actionIdx, salt) {
+function v5Prompts(themeKey, actionIdx, salt, opts) {
+  opts = opts || {};
   const t = V5_THEMES[v5Theme(themeKey)];
-  const acts = t.action;
+  const act = opts.activity || v5PickActivity(themeKey, actionIdx, salt, opts.avoid);
+  const isDemo = Boolean(opts.demo), demo = V5_DEMOS[v5DemoKey(themeKey, opts.demoKey)];
+  const plat = V5_PLATFORMS[(Math.abs(actionIdx | 0) + Math.abs(salt | 0)) % V5_PLATFORMS.length];
+  const person = V5_PERSONS[(Math.abs(actionIdx | 0) + 7 * Math.abs(salt | 0)) % V5_PERSONS.length];
   return {
+    activityId: isDemo ? "demo_" + v5DemoKey(themeKey, opts.demoKey) : act.id,
     still_hook: "Photorealistic 9:16 vertical cinematic frame of " + t.hook + " Palette: " + t.accent + "." + V5_STILL_TAIL,
     still_stage: "Photorealistic 9:16 vertical empty premium stage: a polished dark metal podium with a mirror-like reflection in the lower third, two soft volumetric spotlight beams from above, subtle " + t.accent + " rim light, gentle haze, calm EMPTY center of the podium reserved for a product, nothing on the surface. No product, no people, no hands, no text, no letters, no logos, no watermark.",
-    still_studio: "Photorealistic 9:16 vertical empty premium product photography studio: seamless dark graphite backdrop and a brushed-steel tabletop in the lower third, large soft key light from the upper left, subtle cool rim light on the right with " + t.accent + " accents, gentle volumetric haze, shallow depth of field, calm EMPTY center area on the tabletop reserved for a product, nothing on the surface. No product, no jar, no people, no hands, no text, no letters, no logos, no watermark.",
-    still_action: (() => {
-      const v = v5Variant((Math.abs(actionIdx | 0) + 7 * Math.abs(salt | 0)));
-      return "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2. Overall mood of the commercial (inspiration only): " + acts[Math.abs(actionIdx | 0) % acts.length] + " THIS shot must be visually distinct from every other shot of the commercial, so use exactly: the person is " + v.person + "; action: " + v.move + "; location: " + v.setting + "; camera: " + v.camera + ". Natural skin texture, authentic lifestyle moment." + V5_STILL_TAIL;
-    })(),
+    still_studio: "Photorealistic 9:16 vertical empty ultra-premium product photography set: " + plat + " in the lower third on a seamless dark graphite backdrop, large soft key light from the upper left, cool rim light on the right with " + t.accent + " accents, volumetric haze shafts, mirror-like reflections, a few discreet golden dust particles in the background only, shallow depth of field, calm EMPTY center area on the surface reserved for a product, nothing on it. No product, no jar, no people, no hands, no text, no letters, no logos, no watermark.",
+    still_platform: "Photorealistic 9:16 vertical empty luxury product stage: " + plat + " in the lower half, soft volumetric spotlight beams from above, rim light with " + t.accent + " accents, realistic glossy reflections on the surface, subtle haze and a few discreet floating particles in the background only, shallow depth of field, calm EMPTY center of the surface reserved for a product, nothing on it. No product, no people, no hands, no text, no letters, no logos, no watermark.",
+    still_action: isDemo
+      ? "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2. REAL PRODUCT-USE DEMONSTRATION: " + demo.still + ". Only plain generic unbranded objects, correct hand anatomy with five fingers per hand. No text, no letters, no logos, no watermark, no brand, no price, no packaging graphics, no hanging cables."
+      : "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2. Mood of the commercial (inspiration only): " + t.hook + " THIS shot must be visually distinct from every other shot of the commercial, so use exactly: the person is " + person + "; activity: " + act.move + "; location: " + act.setting + "; camera: " + act.camera + ". Natural skin texture, authentic lifestyle moment. Clean physics: equipment is always properly supported or held, no cables, no wires, no rods or poles hanging in the air, nothing floating." + V5_STILL_TAIL,
     hand: "Photo edit, strictly minimal: remove ONLY the human hand, fingers and fingernails touching or holding the product (if there is none, change nothing), and reconstruct the small hidden part of the container behind them (same color, material and curvature as the visible side). Keep EVERY other pixel of the product identical: front label, brand name, product name, typography, colors, seals, lid and proportions must stay exactly as photographed; do not redraw, repaint, translate, blur, restyle, recolor or move anything. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
+    hand_strict: "Photo edit, second and STRICT pass: the product MUST end up completely free of any human skin. Remove every hand, finger, thumb, fingernail, palm, wrist and arm part, including every shadow or skin-colored patch they leave on the product, and reconstruct the hidden part of the container behind them with the same color, material and curvature as the visible side, with the label continuing naturally. Keep the front label, brand name, product name, typography, colors, seals, lid and proportions exactly as photographed; do not redraw or restyle anything else. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
     video_b1: "One continuous immersive cinematic transition from the first frame to the last frame: the camera pushes forward through the energy of the first scene; the particles, motion and light streaks sweep across the lens and turn into volumetric light beams that reveal a polished metal stage; the camera then settles into a slow gentle push-in on the stage where the product stands rigid, unchanged and centered, label facing the camera. Particles and light only travel through the scene and never cover, distort or alter the product or its label. Smooth, no flicker, no strobe, no cross-dissolve ghosting.",
-    video_b2: "One single continuous shot of real, powerful human motion: the person interacts continuously and physically with the equipment or the environment of the setting (for example gym equipment, a rope, a railing, a door, fabric, a strap or a surface) with visible full-body or arm movement the entire time, never standing still, never only blinking or smiling; correct anatomy, perfect hands with five fingers, natural weight and momentum; the camera performs a real dynamic tracking move with subtle handheld energy and real depth parallax, shallow depth of field, cinematic rim lighting. Only generic unbranded equipment appears: no commercial product, jar, bottle, packaging, logo or text anywhere. No cuts, no flicker.",
-    video_b3: "Premium commercial hero product shot. The product container is a rigid object that stays perfectly still, upright and centered with its front label facing the camera the whole time; its label, brand text, colors and geometry never change and the label stays sharp and readable until the last frame. ONLY the camera moves: a slow, smooth push-in of about 5 percent with an orbit of no more than 8 degrees that never hides the front label, while a soft light sweep and a dynamic rim light glide across the studio background and the steel surface, with a few floating dust particles in the background only. Cinematic shallow depth of field, stable, no flicker, no cuts, ends on a calm stable frontal hero frame.",
+    video_b2: isDemo
+      ? "One single continuous shot of a REAL product-use demonstration: " + demo.motion + ". Real continuous functional hand and object motion the entire time, correct anatomy with five fingers per hand, natural physics, dynamic camera with subtle handheld energy and shallow depth of field. Only plain unbranded generic objects: no text, no logos, no packaging graphics anywhere. No cuts, no flicker."
+      : "One single continuous shot of real, powerful human motion: the person performs this activity: " + act.move + "; visible full-body or arm movement the entire time, never standing still, never only blinking or smiling; correct anatomy, perfect hands with five fingers, natural weight and momentum; clean physics, equipment properly supported or held, no cables, wires, rods or poles hanging or floating; the camera performs a real dynamic move (" + act.camera + ") with subtle handheld energy and real depth parallax, shallow depth of field, cinematic rim lighting. Only generic unbranded equipment appears: no commercial product, jar, bottle, packaging, logo or text anywhere. No cuts, no flicker.",
+    video_bp: Math.abs(actionIdx | 0) % 2 === 0
+      ? "Premium luxury commercial product shot. The product container is a rigid object resting firmly on the premium platform with a realistic soft contact shadow and glossy reflections; it stays perfectly still, upright, with its front label readable and its geometry, label text and colors never changing. ONLY the camera moves: a controlled orbital arc of 5 to 12 degrees around the product with a slow 4 to 8 percent push-in, never hiding the front label, while volumetric light shafts glide across the background and a few discreet particles drift behind the product. Cinematic shallow depth of field, stable, no flicker, no cuts, ends settling toward the front label."
+      : "Premium luxury commercial macro product shot. The product container is a rigid object resting firmly on the premium platform with a realistic soft contact shadow and glossy reflections; it stays perfectly still, with its label text, colors and geometry never changing. ONLY the camera moves: a smooth macro approach that closes 8 to 15 percent toward the front label with a slight lateral drift of about 4 percent, shallow depth of field with the label sharp and readable, volumetric light sweeping across the surface, a few discreet particles behind the product. No flicker, no cuts, no morphing of any text.",
+    video_b3: "Premium luxury commercial hero product shot. The product container is a rigid object resting firmly on the premium platform with a realistic soft contact shadow and glossy reflections (never floating, never a pasted photo); it stays perfectly still, upright and centered with its front label facing the camera, and its label, brand text, colors and geometry never change; the label stays sharp and readable until the last frame. ONLY the camera moves: a smooth push-in of 4 to 8 percent with a controlled orbital arc of 5 to 12 degrees that never hides the front label, then the camera slowly stabilizes on a calm frontal hero frame for the final second, while volumetric light shafts glide across the studio and a few discreet golden particles drift in the background only. Cinematic shallow depth of field, no flicker, no cuts.",
   };
 }
-// V5.3: PROIBIDO foto animada. 9 cenas independentes em 15s = Bloco 1 (quadro de impacto + palco = 2 cenas) + 6 clipes de ação (vídeo real) + Hero.
-// 10s: 7 cenas (4 clipes) | 15s: 9 cenas (6 clipes) | 20s: 10 cenas (7 clipes) | 30s: 14 cenas (11 clipes)
+// V5.5: PRODUTO = ~60% do tempo de tela. 15s = Bloco 1 (impacto + palco do produto) + clipes de ação (vídeo real) + clipes de PRODUTO (plataforma premium) + Hero.
+// O total de clipes pagos por duração é o mesmo da V5.4 (4/6/7/11), apenas redistribuído: custo em créditos inalterado.
 function v5BlockCount(sec) {
   const s = Number(sec) || 15;
-  return { actions: s <= 12 ? 4 : s <= 17 ? 6 : s <= 24 ? 7 : 11, stills: 0 };
+  const total = s <= 12 ? 4 : s <= 17 ? 6 : s <= 24 ? 7 : 11;
+  const products = s <= 12 ? 1 : s <= 17 ? 2 : s <= 24 ? 3 : 4;
+  return { actions: total - products, products, stills: 0, total };
 }
+function v5DemoVariant(sec) { return Math.floor(v5BlockCount(sec).actions / 2); }
 function v5TotalCredits(sec) {
-  return V5_CREDITS.video_b1 + V5_CREDITS.video_b3 + V5_CREDITS.video_b2 * v5BlockCount(sec).actions;
+  const bc = v5BlockCount(sec);
+  return V5_CREDITS.video_b1 + V5_CREDITS.video_b3 + V5_CREDITS.video_b2 * bc.actions + V5_CREDITS.video_bp * bc.products;
 }
 function v5StepAllowed(step, sec) {
   const bc = v5BlockCount(sec);
   if (["hand", "cutout", "still_hook", "still_stage", "still_studio", "video_b1", "video_b3"].includes(step)) return true;
-  const m = /^(still_action|video_b2):(\d+)$/.exec(step);
+  const m = /^(still_action|video_b2|still_platform|video_bp):(\d+)$/.exec(step);
   if (!m) return false;
-  return m[1] === "video_b2" ? Number(m[2]) < bc.actions : Number(m[2]) < bc.actions + bc.stills;
+  if (m[1] === "still_platform" || m[1] === "video_bp") return Number(m[2]) < bc.products;
+  return Number(m[2]) < bc.actions;
 }
 // V5.2c: validade da sessão 6h (mínimo exigido: 60 min) — o cliente ainda renova a sessão sem custo se ela expirar
 const V5_SESSION_TTL_SEC = 6 * 3600;
@@ -5501,7 +5636,12 @@ async function handleV5Action(action, body, ctx) {
   const base = step.split(":")[0];
   const idx = Number(step.split(":")[1] || 0) || 0;
   const salt = Math.min(5, Math.max(0, Number(body.salt) || 0));
-  const P = v5Prompts(body.theme, idx, salt);
+  // V5.5: atividade distinta por cena (o cliente repassa a atividade já escolhida ao passo de vídeo e as já usadas em `avoid`); demo real = 1 cena por comercial
+  const idRx = /^[a-z0-9_]{2,24}$/;
+  const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((x) => String(x || "")).filter((x) => idRx.test(x)).slice(0, 16);
+  const isDemoScene = (base === "still_action" || base === "video_b2") && idx === v5DemoVariant(tk.sec);
+  const chosen = v5FindActivity(body.theme, body.activity);
+  const P = v5Prompts(body.theme, idx, salt, { avoid, activity: chosen || undefined, demo: isDemoScene, demoKey: body.demoKey });
   const isVideo = base.startsWith("video_");
   let creditCost = isVideo ? V5_CREDITS[base] : 0;
   // regeração seletiva de UM bloco reprovado na auditoria: sem cobrança duplicada (token assinado uid+sessão+bloco, emitido no 1º envio pago)
@@ -5514,7 +5654,7 @@ async function handleV5Action(action, body, ctx) {
     const img = homologImg(body.imageUrl);
     if (!img) return jsonResponse({ error: "Envie a foto frontal do produto.", code: "V5_BAD_INPUT" }, 400);
     endpoint = ANGLE_MODEL_FLUX2_EDIT; // sem image_size: preserva a proporção/rótulo da foto original
-    payload = { prompt: P.hand, image_urls: [img], num_images: 1, output_format: "png" };
+    payload = { prompt: salt > 0 || body.strict ? P.hand_strict : P.hand, image_urls: [img], num_images: 1, output_format: "png" };
   } else if (base === "cutout") {
     const img = homologImg(body.imageUrl);
     if (!img) return jsonResponse({ error: "Imagem sem mão ausente.", code: "V5_BAD_INPUT" }, 400);
@@ -5542,9 +5682,9 @@ async function handleV5Action(action, body, ctx) {
       const [f, l] = await Promise.all([homologHostImage(falKey, homologImg(body.firstFrameUrl)), homologHostImage(falKey, homologImg(body.lastFrameUrl))]);
       endpoint = HOMOLOG_VIDEO_ENGINES.kling3.endpoint;
       payload = { prompt: P.video_b1, start_image_url: f, end_image_url: l, duration: "5", generate_audio: false, negative_prompt: V5_NEG_HERO };
-    } else if (base === "video_b2" || base === "video_b3") {
+    } else if (base === "video_b2" || base === "video_b3" || base === "video_bp") {
       endpoint = CLIP_MODEL_KLING26_PRO;
-      payload = { prompt: base === "video_b2" ? P.video_b2 : P.video_b3, start_image_url: await homologHostImage(falKey, homologImg(body.imageUrl)), duration: "5", generate_audio: false, negative_prompt: base === "video_b2" ? V5_NEG_ACTION : V5_NEG_HERO };
+      payload = { prompt: base === "video_b2" ? P.video_b2 : base === "video_bp" ? P.video_bp : P.video_b3, start_image_url: await homologHostImage(falKey, homologImg(body.imageUrl)), duration: "5", generate_audio: false, negative_prompt: base === "video_b2" ? (isDemoScene ? V5_NEG_DEMO : V5_NEG_ACTION) : V5_NEG_HERO };
     }
     const up = await falFetch(endpoint, falKey, "POST", payload);
     if (!up || !up.ok) {
@@ -5560,7 +5700,7 @@ async function handleV5Action(action, body, ctx) {
     return jsonResponse({
       ...upData, ok: true, step, engine: endpoint, statusUrl, responseUrl,
       ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}), ...(media.videoUrl ? { videoUrl: media.videoUrl } : {}),
-      charged: debited, creditCost: debited,
+      charged: debited, creditCost: debited, activity: P.activityId, demo: isDemoScene,
       ...(isVideo ? { regenToken: await signRegenToken(env, user.id, regenKey) } : {}),
     });
   } catch (e) {

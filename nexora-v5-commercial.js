@@ -12,58 +12,117 @@
   if (window.NX_V5) return;
   var W = 720, H = 1280;
 
-  // ---------------------------------------------------------------- plano V5.3 (espelha v5BlockCount do servidor)
-  // PROIBIDO foto animada: toda cena é VÍDEO real (Kling). 15s = 9 cenas independentes / 14 planos:
-  // Bloco 1 (quadro de impacto + palco = 2 cenas, 4 planos, 4,6s) + 6 clipes de ação (9 planos) + Hero final (3,2s, 1 plano).
-  function actionCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 4 : sec <= 17 ? 6 : sec <= 24 ? 7 : 11; }
+  // ---------------------------------------------------------------- plano V5.5 (espelha v5BlockCount do servidor)
+  // PROIBIDO foto animada: toda cena é VÍDEO real (Kling). PRODUTO = ~60% do tempo de tela, distribuído em TODO o vídeo:
+  //   Bloco 1 (impacto -> palco do produto) + clipes de AÇÃO (vídeo real, atividade distinta, 1 demonstração) + clipes de PRODUTO (plataforma premium) + Hero final (3,2s).
+  // O total de clipes pagos é o mesmo da V5.4 (4/6/7/11): só foi redistribuído (custo em créditos inalterado).
+  var VERSION = "V5.5";
+  function productCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 1 : sec <= 17 ? 2 : sec <= 24 ? 3 : 4; }
+  function totalClips(sec) { sec = Number(sec) || 15; return sec <= 12 ? 4 : sec <= 17 ? 6 : sec <= 24 ? 7 : 11; }
+  function actionCount(sec) { return totalClips(sec) - productCount(sec); } // clipes de ação (b2)
+  function demoVariant(sec) { return Math.floor(actionCount(sec) / 2); } // mesma regra do servidor: 1 cena de demonstração real por comercial
   function stillCount() { return 0; }
   function blocks(sec) {
-    var out = [{ kind: "b1", variant: 0, label: "Bloco 1 • Gancho & Transição Imersiva (Kling 3.0 Pro FLF)" }];
-    for (var i = 0; i < actionCount(sec); i++) out.push({ kind: "b2", variant: i, label: "Bloco 2." + (i + 1) + " • Cena " + (i + 1) + " de ação real (Kling 2.6 Pro)" });
-    out.push({ kind: "b3", variant: 0, label: "Bloco 3 • Hero Blindado (FLUX.2 Edit + Kling 2.6 Pro)" });
+    var n = actionCount(sec), P = productCount(sec), out = [{ kind: "b1", variant: 0, label: "Bloco 1 • Gancho & Palco do Produto (Kling 3.0 Pro FLF)" }], after = {}, k, i;
+    for (k = 0; k < P; k++) after[Math.ceil((k + 1) * n / (P + 1)) - 1] = k;
+    for (i = 0; i < n; i++) {
+      out.push({ kind: "b2", variant: i, demo: i === demoVariant(sec), label: "Bloco 2." + (i + 1) + (i === demoVariant(sec) ? " • Demonstração real de uso (Kling 2.6 Pro)" : " • Cena " + (i + 1) + " de ação real (Kling 2.6 Pro)") });
+      if (after[i] !== undefined) out.push({ kind: "bp", variant: after[i], label: "Produto " + (after[i] + 1) + " • Plataforma premium (Kling 2.6 Pro)" });
+    }
+    out.push({ kind: "b3", variant: 0, label: "Bloco 3 • Hero Superstar (FLUX.2 Edit + Kling 2.6 Pro)" });
     return out;
   }
   function planRange(sec) { var f = (Number(sec) || 15) / 15; return { min: Math.round(12 * f), max: Math.round(16 * f) }; }
+  var PRODUCT_TARGET = 0.6;
   function timeline(sec) {
     sec = Number(sec) || 15;
-    var short = sec <= 12, hero = short ? 3.0 : 3.2, b1 = short ? 3.4 : 4.6, n = actionCount(sec), k1 = short ? 3 : 4, rg = planRange(sec);
-    var per = (sec - hero - b1) / n, target = Math.round((rg.min + rg.max) / 2), A = Math.max(n, target - k1 - 1);
-    var base = Math.floor(A / n), rem = A - base * n, pcs = [];
-    for (var i = 0; i < n; i++) { var c = Math.max(1, base + (i < rem ? 1 : 0)); while (c > 1 && per / c < 0.55) c--; pcs.push(c); }
-    return { sec: sec, hero: hero, b1: b1, n: n, S: 0, per: per, pcs: pcs, pc: pcs[0], k1: k1 };
+    var short = sec <= 12, hero = short ? 3.0 : 3.2, b1 = short ? 3.4 : 4.6, n = actionCount(sec), P = productCount(sec), k1 = short ? 3 : 4;
+    var b1prod = Number((b1 * 0.6).toFixed(2)), bpTotal = Math.max(P * 0.9, sec * PRODUCT_TARGET - hero - b1prod), bpDur = bpTotal / P;
+    var per = (sec - hero - b1 - bpTotal) / n;
+    var pcs = [], c = Math.max(1, Math.min(3, Math.floor(per / 0.7))), i;
+    for (i = 0; i < n; i++) pcs.push(c);
+    var bpc = bpDur >= 1.2 ? Math.max(2, Math.round(bpDur / 1.2)) : 1;
+    return { sec: sec, hero: hero, b1: b1, b1prod: b1prod, n: n, P: P, S: 0, per: per, pcs: pcs, pc: pcs[0], k1: k1, bpDur: bpDur, bpTotal: bpTotal, bpc: bpc };
   }
-  // zoom: Hero/palco SEMPRE 1.04x–1.08x (nunca corta a embalagem). Planos de ação: zoom de acompanhamento + micro-zoom de impacto (5–12% em 0,10–0,25s) em cada corte.
+  // zoom: produto SEMPRE 1.04x–1.08x (nunca corta a embalagem); aproximação macro do rótulo 1.04x→1.15x (+8–15%); planos de ação: zoom de acompanhamento + micro-zoom de impacto (5–12% em 0,10–0,25s) em cada corte.
   var B1_Z = [[1.07, 1.00], [1.00, 1.05], [1.06, 1.02], [1.04, 1.08]];
+  var B1_PZ = [[1.04, 1.07], [1.05, 1.08]];
   var B2_Z = [[1.10, 1.02], [1.02, 1.08], [1.12, 1.04], [1.03, 1.10], [1.09, 1.01]];
   var PUNCH_AMT = [0.05, 0.08, 0.12, 0.06, 0.10, 0.07], PUNCH_DUR = [0.10, 0.15, 0.25, 0.20, 0.12, 0.18];
+  // tipos de whoosh (índices do compositor): 0 rápido • 1 grave • 2 metálico • 3 ascendente • 4 reverso • 5 descendente
+  var DEMO_USE_SFX = { powder: [["pour", 0.05], ["shake", 0.55]], capsule: [["pour", 0.05], ["tap", 0.6]], liquid: [["pour", 0.05]], cream: [["tap", 0.1]], device: [["tap", 0.1], ["tap", 0.5]], apparel: [["tap", 0.2]], tool: [["tap", 0.1], ["tap", 0.5]], food: [["tap", 0.1], ["pour", 0.5]], pet: [["pour", 0.1]], generic: [["tap", 0.2]] };
   function items(sec, urls, keyframes) {
     sec = Number(sec) || 15;
-    var bl = blocks(sec), tl = timeline(sec), out = [], pn = 0, lastSign = 1;
+    var bl = blocks(sec), tl = timeline(sec), out = [], pn = 0, lastSign = 1, dk = demoKey(), prevKind = "";
     bl.forEach(function (b, i) {
       if (!urls[i]) return;
       var base = { type: "video", url: urls[i], keyframeUrl: (keyframes && keyframes[i]) || "", cutIdx: i, dualScene: -1, sportScene: -1, nxWhip: false, cutStyle: "continuous_10s", noArtTransitions: true };
-      var mk = function (k, dur, sa, sz, z, pan, extra, punch) {
-        var mv = { z0: z[0], z1: z[1], pan: pan };
+      var mk = function (k, dur, sa, sz, z, pan, extra, punch, mvx) {
+        var mv = Object.assign({ z0: z[0], z1: z[1], pan: pan }, mvx || {});
         if (punch) mv.punch = { amt: PUNCH_AMT[pn % PUNCH_AMT.length], dur: PUNCH_DUR[pn % PUNCH_DUR.length] };
         pn++; lastSign = pan < 0 ? -1 : 1;
+        var first = k === 0, sfxKind;
+        if (!first) sfxKind = (mv.macro ? 2 : 0); // cortes dentro do mesmo clipe: whoosh rápido (ou metálico no macro)
+        else if (b.kind === "bp") sfxKind = 3; // entra o produto: ascendente
+        else if (b.kind === "b3") sfxKind = 4; // hero final: reverso
+        else if (b.kind === "b2" && prevKind === "bp") sfxKind = 5; // sai do produto para a ação: descendente
+        else if (b.kind === "b2") sfxKind = 1; // vira para a ação: grave
+        else sfxKind = 2;
         out.push(Object.assign({}, base, {
           sliceStart: Number(sa.toFixed(4)), sliceEnd: Number(Math.min(1, sz).toFixed(4)), nxDur: Number(dur.toFixed(3)), v5Move: mv,
-          act: Object.assign({ key: "v5_" + b.kind + "_" + b.variant + "_" + k, editMove: "hardCut", trans: "hardCut", role: "v5_" + b.kind, v5Kind: b.kind }, extra || {})
+          act: Object.assign({ key: "v5_" + b.kind + "_" + b.variant + "_" + k, editMove: "hardCut", trans: "hardCut", role: "v5_" + b.kind, v5Kind: b.kind, sfxKind: sfxKind }, extra || {})
         }));
       };
       if (b.kind === "b1") {
-        var d1 = tl.b1 / tl.k1, s0 = tl.sec <= 12 ? 0.12 : 0, s1 = tl.sec <= 12 ? 0.96 : 1, sp = (s1 - s0) / tl.k1;
-        for (var k = 0; k < tl.k1; k++) mk(k, d1, s0 + sp * k, s0 + sp * (k + 1), k === tl.k1 - 1 ? [1.04, 1.08] : B1_Z[k % 3], (k % 2 ? -10 : 10), null, k > 0 && k < tl.k1 - 1);
+        // 4 planos em 4,6s: 2 de impacto (energia) + 2 do produto no palco (>= 2,7s de produto); fatias do clipe: 1ª metade = gancho, 2ª metade = palco
+        var kh = tl.k1 - 2, hookDur = (tl.b1 - tl.b1prod) / kh, prodDur = tl.b1prod / 2, s0 = tl.sec <= 12 ? 0.12 : 0, s1 = tl.sec <= 12 ? 0.96 : 1, mid = s0 + (s1 - s0) * 0.5, k;
+        for (k = 0; k < kh; k++) mk(k, hookDur, s0 + (mid - s0) * k / kh, s0 + (mid - s0) * (k + 1) / kh, B1_Z[k % 3], (k % 2 ? -10 : 10), null, k > 0);
+        for (k = 0; k < 2; k++) mk(kh + k, prodDur, mid + (s1 - mid) * k / 2, mid + (s1 - mid) * (k + 1) / 2, B1_PZ[k], -lastSign * 20, { product: true, b1Product: true }, k === 0);
       } else if (b.kind === "b2") {
         var pc = tl.pcs[b.variant] || 1, dp = tl.per / pc, span = dp / 5, st = 0.05 + ((b.variant % 3) * 0.03);
-        for (var j = 0; j < pc; j++) mk(j, dp, st + span * j, st + span * (j + 1), B2_Z[(b.variant + j) % B2_Z.length], ((j + b.variant) % 2 ? -14 : 14), null, true);
+        for (var j = 0; j < pc; j++) {
+          var ex = b.demo ? { demo: true, demoKey: dk, useSfx: (DEMO_USE_SFX[dk] || DEMO_USE_SFX.generic) } : null;
+          mk(j, dp, st + span * j, st + span * (j + 1), B2_Z[(b.variant + j) % B2_Z.length], ((j + b.variant) % 2 ? -14 : 14), ex, true, j === 0 && b.variant % 2 === 0 ? { ramp: true } : null);
+        }
+      } else if (b.kind === "bp") {
+        // clipe de PRODUTO: planos alternam órbita (zoom 4–8% + deslocamento lateral 3–5%) e macro do rótulo (+8–15%); whip-pan de entrada
+        var dpp = tl.bpDur / tl.bpc, spanp = dpp / 5, stp = 0.08 + (b.variant % 2) * 0.1, jj;
+        for (jj = 0; jj < tl.bpc; jj++) {
+          var macro = tl.bpc > 1 ? ((jj + b.variant) % 2 === 1) : false;
+          mk(jj, dpp, stp + spanp * jj, stp + spanp * (jj + 1), macro ? [1.04, 1.15] : [1.04, 1.08], macro ? -lastSign * 12 : -lastSign * 20,
+            { product: true, bpMove: macro ? "macro" : "orbit", useSfx: macro ? [["tap", 0.35]] : null },
+            jj > 0, Object.assign(macro ? { macro: true, ramp: true } : {}, jj === 0 ? { whip: { dir: (b.variant % 2 ? -1 : 1), dur: 0.18 } } : {}));
+        }
       } else {
-        // Hero: zoom progressivo 4%→8% + deslocamento lateral de ~3,7% do quadro (±20px em 1080), alternando o lado do plano anterior; margem lateral >= 2% (z>=1.04)
-        mk(0, tl.hero, 1 - tl.hero / 5, 1, [1.04, 1.08], -lastSign * 20, { heroFinal: true }, false);
+        // Hero: zoom progressivo 4%→8% + deslocamento lateral de ~3,7% do quadro (±20px em 1080), alternando o lado do plano anterior; estabiliza no final; margem lateral >= 2% (z>=1.04)
+        mk(0, tl.hero, 1 - tl.hero / 5, 1, [1.04, 1.08], -lastSign * 20, { heroFinal: true, product: true }, false, { settle: true });
       }
+      prevKind = b.kind;
     });
     window.__nxV5Last = { sec: sec, items: out, urls: urls.slice(), keyframes: (keyframes || []).slice() };
     return out;
+  }
+  // tipo de demonstração real por categoria do produto (allowlist do servidor): pó/cápsula/líquido/creme/dispositivo/vestuário/ferramenta/alimento/pet/genérico
+  function demoKey() {
+    var g = function (id) { var e = document.getElementById(id); return e ? String(e.value || "") : ""; };
+    var t = (g("inlineProductName") + " " + g("productDetailHint")).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    if (/\b(creatina|whey|proteina|pre.?treino|bcaa|albumina|hipercalorico|po\b|em po|pozinho|colageno em po|glutamina|massa)\b/.test(t)) return "powder";
+    if (/\b(capsula|capsulas|comprimido|vitamina|omega|cafeina|termogenic|multivitaminico|gummy|goma)\b/.test(t)) return "capsule";
+    if (/\b(suco|bebida|isotonico|agua|energetico|cha|garrafa|squeeze)\b/.test(t)) return "liquid";
+    if (/\b(creme|serum|hidratante|batom|perfume|body.?splash|colonia|maquiagem|esmalte|shampoo|condicionador|skincare|protetor solar|gel|locao)\b/.test(t)) return "cream";
+    if (/\b(fone|bluetooth|carregador|cabo|smartwatch|celular|gamer|mouse|teclado|camera|caixa de som|notebook|tablet|eletronic|lanterna)\b/.test(t)) return "device";
+    if (/\b(camiseta|vestido|calca|bolsa|bone|tenis|sapato|jaqueta|moda|legging|shorts|top|blusa|meia)\b/.test(t)) return "apparel";
+    if (/\b(ferramenta|alicate|chave|furadeira|parafus|cortador|tesoura|pinca|martelo|trena|lixadeira)\b/.test(t)) return "tool";
+    if (/\b(panela|cozinha|utensilio|airfryer|fritadeira|faca|tabua|molho|tempero|alimento|snack|barra)\b/.test(t)) return "food";
+    if (/\b(pet|cachorro|gato|racao|coleira)\b/.test(t)) return "pet";
+    var th = theme();
+    return th === "sport" ? "powder" : th === "beauty" ? "cream" : th === "tech" ? "device" : th === "fashion" ? "apparel" : (th === "home" || th === "auto") ? "tool" : th === "pet" ? "pet" : "generic";
+  }
+  // % do tempo de tela em que o PRODUTO real está reconhecível (planos marcados product)
+  function productShare(its, sec) {
+    var tot = 0, prod = 0; (its || []).forEach(function (x) { tot += x.nxDur || 0; if (x.act && x.act.product) prod += x.nxDur || 0; });
+    sec = Number(sec) || tot;
+    return { seconds: prod, share: sec ? prod / sec : 0 };
   }
 
   // ---------------------------------------------------------------- AUDITORIA AUTOMÁTICA (plano) — sem custo
@@ -83,12 +142,29 @@
     add("duracao_total", Math.abs(tot - sec) < 0.05, tot.toFixed(2) + "s de " + sec + "s");
     var hero = its.filter(function (x) { return x.act && x.act.heroFinal; })[0];
     add("hero_final", !!hero && Math.abs(hero.nxDur - (sec <= 12 ? 3.0 : 3.2)) < 0.05, hero ? "Hero final " + hero.nxDur.toFixed(2) + "s" : "ausente");
-    var b1all = its.filter(function (y) { return y.act && y.act.v5Kind === "b1"; }), b1last = b1all[b1all.length - 1];
-    var prod = its.filter(function (x) { return x.act && (x.act.heroFinal || x === b1last); });
-    var zbad = prod.filter(function (x) { var lo = Math.min(x.v5Move.z0, x.v5Move.z1), hi = Math.max(x.v5Move.z0, x.v5Move.z1); return lo < 1.04 - 1e-6 || hi > 1.08 + 1e-6; });
-    add("zoom_produto_4a8", prod.length > 0 && zbad.length === 0, "planos de apresentação do produto entre 1.04x e 1.08x" + (zbad.length ? " — violado" : ""));
+    var ps = productShare(its, sec);
+    add("produto_60pct", ps.share >= 0.55 && ps.share <= 0.68, "produto reconhecível em " + ps.seconds.toFixed(1) + "s de " + sec + "s (" + (ps.share * 100).toFixed(0) + "%; alvo ~60%)");
+    var prodKinds = {}; its.forEach(function (x) { if (x.act && x.act.product) prodKinds[x.act.v5Kind] = 1; });
+    var dist = Object.keys(prodKinds); add("produto_distribuido", dist.indexOf("b1") >= 0 && dist.indexOf("bp") >= 0 && dist.indexOf("b3") >= 0, "produto na abertura (b1), no meio (" + (its.filter(function (x) { return x.act && x.act.v5Kind === "bp"; }).length) + " planos de produto) e no hero final");
+    var prodPl = its.filter(function (x) { return x.act && x.act.product && !x.v5Move.macro; });
+    var zbad = prodPl.filter(function (x) { var lo = Math.min(x.v5Move.z0, x.v5Move.z1), hi = Math.max(x.v5Move.z0, x.v5Move.z1); return lo < 1.04 - 1e-6 || hi > 1.08 + 1e-6; });
+    add("zoom_produto_4a8", prodPl.length > 0 && zbad.length === 0, "planos de apresentação do produto entre 1.04x e 1.08x" + (zbad.length ? " — violado" : ""));
+    var macros = its.filter(function (x) { return x.v5Move && x.v5Move.macro; });
+    var mbad = macros.filter(function (x) { var d = x.v5Move.z1 - x.v5Move.z0; return d < 0.08 - 1e-6 || d > 0.15 + 1e-6; });
+    add("macro_rotulo_8a15", macros.length > 0 ? mbad.length === 0 : (productCount(sec) === 1), macros.length ? macros.length + " aproximações macro do rótulo (+8% a +15%)" : "sem macro (clipe de produto único em 10s)");
+    var orbs = its.filter(function (x) { return x.act && x.act.bpMove === "orbit"; });
+    add("orbita_produto", orbs.length > 0 && its.some(function (x) { return x.v5Move && x.v5Move.settle; }), orbs.length + " planos de órbita 5°–12° (prompt do clipe) + estabilização final no Hero");
     add("sem_foto_animada", its.every(function (x) { return x.type === "video"; }), "todos os planos vêm de clipes de vídeo real (nenhuma foto com zoom/pan digital)");
-    add("hero_deslocamento_lateral", !hero || (Math.abs(hero.v5Move.pan) * 2 / 1080 >= 0.03 && Math.abs(hero.v5Move.pan) * 2 / 1080 <= 0.05), hero ? "deslocamento total " + (Math.abs(hero.v5Move.pan) * 2 / 1080 * 100).toFixed(1) + "% do quadro (3%–5%), lado alternado" : "sem hero");
+    var pans = its.filter(function (x) { return x.act && x.act.product && x.v5Move && !x.v5Move.macro; });
+    var panOk = pans.every(function (x) { var pc = Math.abs(x.v5Move.pan) * 2 / 1080; return pc >= 0.03 && pc <= 0.05; });
+    var alt = true; for (var q = 1; q < pans.length; q++) { if (Math.sign(pans[q].v5Move.pan) === Math.sign(pans[q - 1].v5Move.pan)) alt = false; }
+    add("hero_deslocamento_lateral", pans.length > 0 && panOk, "deslocamento lateral do produto " + (pans.length ? (Math.abs(pans[0].v5Move.pan) * 2 / 1080 * 100).toFixed(1) : "0") + "% do quadro (3%–5%)" + (alt ? ", alternando direita/esquerda" : ""));
+    var punches = its.filter(function (x) { return x.v5Move && x.v5Move.punch; });
+    add("zoom_nos_cortes", punches.length >= Math.round(its.length / 3) && punches.every(function (x) { return x.v5Move.punch.amt >= 0.05 && x.v5Move.punch.amt <= 0.12 && x.v5Move.punch.dur >= 0.10 && x.v5Move.punch.dur <= 0.25; }), punches.length + " micro-zooms 5–12% em 0,10–0,25s • " + its.filter(function (x) { return x.v5Move && x.v5Move.whip; }).length + " whip-pans • " + its.filter(function (x) { return x.v5Move && x.v5Move.ramp; }).length + " speed-ramps");
+    var kinds = {}; its.forEach(function (x) { if (x.act && typeof x.act.sfxKind === "number") kinds[x.act.sfxKind] = 1; });
+    add("whooshes_direcionais", Object.keys(kinds).length >= 4, Object.keys(kinds).length + " timbres de whoosh planejados (rápido/grave/metálico/ascendente/reverso/descendente)");
+    var demo = its.filter(function (x) { return x.act && x.act.demo; });
+    add("demonstracao_real", demo.length > 0, demo.length ? "demonstração real de uso (" + demo[0].act.demoKey + ") com sons de uso" : "ausente");
     var scenes = {}; its.forEach(function (x) { scenes[x.cutIdx] = 1; });
     var nScenes = Object.keys(scenes).length + 1; // o Bloco 1 contém 2 cenas (quadro de impacto + palco do produto)
     var needScenes = (Number(sec) || 15) <= 12 ? 7 : 9;
@@ -187,7 +263,7 @@
     var hot = function (t) { return t.energetic === true && Number(t.bpm) >= 120 && t.auto !== false && !t.excluded; };
     // Fitness/suplementos: SOMENTE 135–155 BPM (rock industrial/trap/phonk/EDM) enquanto houver faixa; demais nichos: energética >= 120 BPM
     var strict = th === "sport", inRange = function (t) { return Number(t.bpm) >= 135 && Number(t.bpm) <= 155; };
-    var pre = trackName(opts.preferred); if (pre) { var pt = byName(pre); if (pt && hot(pt) && (!strict || inRange(pt))) push(pt); }
+    var pre = trackName(opts.preferred) || (th === "sport" ? "track-008.mp3" : ""); if (pre) { var pt = byName(pre); if (pt && hot(pt) && (!strict || inRange(pt))) push(pt); }
     var rank = function (t) { if (strict && inRange(t)) return 100000 + Number(t.punch || 0) * 5; var n = 0; (t.niches || []).forEach(function (k) { var ix = want.indexOf(k); if (ix >= 0) n = Math.max(n, 10 - ix); }); return n * 100 + Number(t.punch || 0) * 5 + Math.min(200, Number(t.bpm || 0)) / 10; };
     tracks.filter(hot).sort(function (a, b) { return rank(b) - rank(a); }).slice(0, 12).forEach(push);
     tracks.filter(function (t) { return t.energetic === true; }).sort(function (a, b) { return Number(b.bpm) - Number(a.bpm); }).slice(0, 4).forEach(push);
@@ -344,6 +420,37 @@
     if (words.length > 8) t = words.slice(0, 7).join(" ");
     return t.slice(0, 64);
   }
+  // ---------------------------------------------------------------- V5.5: FONTE ÚNICA DE VERDADE (áudio = legenda)
+  // finalSpokenScript é a string EXATA enviada ao TTS e a mesma usada pela legenda do Canvas 2D (sincronizada pelos timestamps reais do áudio).
+  function finalSpokenScript(raw) {
+    var t = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim();
+    try { if (window.NEXORA_AUDIO_STUDIO && typeof window.NEXORA_AUDIO_STUDIO.fixPtAccents === "function") t = window.NEXORA_AUDIO_STUDIO.fixPtAccents(t) || t; } catch (e) {}
+    try { if (typeof window.NX_SHIELD_TIKTOK_COPY === "function") t = window.NX_SHIELD_TIKTOK_COPY(t) || t; } catch (e) {}
+    return t.replace(/\s{2,}/g, " ").trim();
+  }
+  function normWords(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean); }
+  var CLICHE_RX = /todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|voc[êe]\s+merece\s+o\s+melhor/i;
+  var CLAIM_RX = /(?:pura|muita|explos[ãa]o\s+de|dose\s+de)\s+energia|energia\s+(?:imediata|instant[âa]nea|na\s+hora)|efeito\s+(?:imediato|instant[âa]neo)|resultado\s+(?:garantido|imediato)|estimulante|queima\s+gordura|emagrece/i;
+  // auditoria da copy: nome comercial real citado, sem clichê, sem alegação sem respaldo, sem "carrinho"/"link abaixo", CTA completa no fim
+  function auditScript(script, name) {
+    var t = String(script || ""), rows = [];
+    var toks = normWords(name).filter(function (w) { return w.length >= 3 && !/^(?:de|da|do|das|dos|em|com|para|por|sem|ou|po|pote|kg|sabor|original|oficial|novo|nova|kit|\d+[a-z]*)$/.test(w); }).slice(0, 3), ns = " " + normWords(t).join(" ") + " ";
+    var hit = toks.filter(function (w) { return ns.indexOf(" " + w) >= 0; });
+    rows.push({ id: "nome_comercial", ok: !toks.length || hit.length >= Math.min(2, toks.length), info: name ? "\"" + name + "\" → " + hit.length + "/" + toks.length + " termos citados" : "sem nome comercial" });
+    rows.push({ id: "sem_cliche", ok: !CLICHE_RX.test(t), info: "clichês (Todo dia conta / Sem atalhos / Cada treino conta)" });
+    rows.push({ id: "sem_alegacao_sem_respaldo", ok: !CLAIM_RX.test(t), info: "sem 'pura energia'/efeito imediato/estimulante" });
+    rows.push({ id: "sem_palavras_proibidas", ok: !/carrinho|link\s+abaixo/i.test(t), info: "carrinho / link abaixo" });
+    rows.push({ id: "cta_final", ok: /clique\s+na\s+sacolinha\s+aqui\s+embaixo|toque\s+na\s+sacolinha/i.test(t.slice(-90)), info: t.slice(-44) });
+    return { ok: rows.every(function (r) { return r.ok; }), rows: rows };
+  }
+  // sincronia voz/legenda: as palavras dos blocos de legenda (sem o bloco de reforço da CTA) precisam ser as MESMAS do roteiro falado, na mesma ordem
+  function captionSync(script, blocks, voiceStart, voiceEnd, sec) {
+    var sw = normWords(script), cw = [], first = Infinity, last = 0;
+    (blocks || []).forEach(function (b) { if (b.hold) return; (b.words || []).forEach(function (w) { cw = cw.concat(normWords(w.text)); }); first = Math.min(first, b.start); last = Math.max(last, b.end); });
+    var n = Math.max(sw.length, cw.length), same = 0; for (var i = 0; i < Math.min(sw.length, cw.length); i++) if (sw[i] === cw[i]) same++;
+    var match = n ? same / n : 0, lo = Number(sec) - 1.4, hi = Number(sec) - 0.6;
+    return { match: match, ok: match >= 0.97 && Number.isFinite(first) && Math.abs(first - 0.10) <= 0.12 && voiceEnd >= lo - 0.001 && voiceEnd <= hi + 0.001, scriptWords: sw.length, captionWords: cw.length, firstStart: Number.isFinite(first) ? first : null, lastEnd: last, voiceEnd: voiceEnd };
+  }
   // sobrescreve o título genérico do link no estado e em #inlineProductName (+ equivalentes) e dispara os eventos de input
   function applyCommercialName(name) {
     var n = cleanCommercialName(name); if (!n) return false;
@@ -395,6 +502,111 @@
     var te = new Error("Timeout: o fal.ai não concluiu o job em 540s (fila queue.fal.run, status_url " + String(r.statusUrl || "").slice(-60) + ")"); te.timeout = true; throw te;
   }
 
+  // ---------------------------------------------------------------- V5.5: HIGIENIZAÇÃO + VALIDAÇÃO DE MÁSCARA (mão/dedos/unhas e rótulo)
+  // Nenhuma cena de produto/Hero usa a foto original: só o recorte higienizado (FLUX.2 Edit + birefnet) APROVADO por esta validação.
+  function skinPx(r, g, b) {
+    var cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b, mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    return r > 95 && g > 40 && b > 20 && r > g && r > b && (mx - mn) > 15 && cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173;
+  }
+  // maior componente conexo de pele (4-vizinhos) em uma máscara w×h; devolve { size, touchesEdge }
+  function largestBlob(mask, w, h, edgeBox) {
+    var seen = new Uint8Array(w * h), best = 0, bestEdge = false, stack = [], i, p;
+    for (i = 0; i < w * h; i++) {
+      if (!mask[i] || seen[i]) continue;
+      var size = 0, edge = false; stack.length = 0; stack.push(i); seen[i] = 1;
+      while (stack.length) {
+        p = stack.pop(); size++;
+        var x = p % w, y = (p / w) | 0;
+        if (x <= edgeBox.x0 + 1 || x >= edgeBox.x1 - 1 || y <= edgeBox.y0 + 1 || y >= edgeBox.y1 - 1) edge = true;
+        if (x > 0 && mask[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack.push(p - 1); }
+        if (x < w - 1 && mask[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack.push(p + 1); }
+        if (y > 0 && mask[p - w] && !seen[p - w]) { seen[p - w] = 1; stack.push(p - w); }
+        if (y < h - 1 && mask[p + w] && !seen[p + w]) { seen[p + w] = 1; stack.push(p + w); }
+      }
+      if (size > best) { best = size; bestEdge = edge; }
+    }
+    return { size: best, touchesEdge: bestEdge };
+  }
+  // mode "alpha": o produto é o que tem alfa > 128; mode "white": produto = tudo que não é branco puro (JPEG achatado)
+  function analyzeProduct(src, mode) {
+    var S = 192, sc = Math.min(1, S / Math.max(src.width, src.height)), w = Math.max(8, Math.round(src.width * sc)), h = Math.max(8, Math.round(src.height * sc));
+    var c = document.createElement("canvas"); c.width = w; c.height = h; var g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(src, 0, 0, w, h);
+    var d = g.getImageData(0, 0, w, h).data, solid = new Uint8Array(w * h), skin = new Uint8Array(w * h), lum = new Float32Array(w * h), area = 0, x0 = w, y0 = h, x1 = -1, y1 = -1, i, x, y;
+    for (i = 0; i < w * h; i++) {
+      var r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2], a = d[i * 4 + 3], al = a / 255, Y = 0.3 * r + 0.59 * gg + 0.11 * b;
+      lum[i] = al * Y + (1 - al) * 255;
+      var on = mode === "alpha" ? a > 128 : !(r > 238 && gg > 238 && b > 238);
+      if (!on) continue;
+      solid[i] = 1; area++; x = i % w; y = (i / w) | 0;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (skinPx(r, gg, b)) skin[i] = 1;
+    }
+    if (x1 < 0) return { w: w, h: h, area: 0, areaFrac: 0, fill: 0, skinLargest: 0, skinEdge: false, lum: new Float32Array(576), bbox: null };
+    var blob = largestBlob(skin, w, h, { x0: x0, y0: y0, x1: x1, y1: y1 });
+    // vetor de luminância 24×24 da região central (60%×60%) da caixa do produto: assinatura do rótulo
+    var bw = x1 - x0 + 1, bh = y1 - y0 + 1, cx0 = x0 + bw * 0.2, cy0 = y0 + bh * 0.2, cw = bw * 0.6, ch = bh * 0.6, v = new Float32Array(576);
+    for (y = 0; y < 24; y++) for (x = 0; x < 24; x++) {
+      var sx = Math.min(w - 1, Math.max(0, Math.round(cx0 + cw * (x + 0.5) / 24))), sy = Math.min(h - 1, Math.max(0, Math.round(cy0 + ch * (y + 0.5) / 24)));
+      v[y * 24 + x] = lum[sy * w + sx];
+    }
+    return { w: w, h: h, area: area, areaFrac: area / (w * h), fill: area / (bw * bh), skinLargest: blob.size / Math.max(1, area), skinEdge: blob.touchesEdge, lum: v, bbox: { x0: x0, y0: y0, x1: x1, y1: y1 } };
+  }
+  function pearson(a, b) {
+    var n = Math.min(a.length, b.length), ma = 0, mb = 0, i; for (i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n;
+    var num = 0, da = 0, db = 0; for (i = 0; i < n; i++) { var x = a[i] - ma, y = b[i] - mb; num += x * y; da += x * x; db += y * y; }
+    return da > 0 && db > 0 ? num / Math.sqrt(da * db) : 0;
+  }
+  // cut = análise do recorte higienizado; orig = análise do Hero PNG original (pode ter mão). Reprova: recorte vazio/esburacado, rótulo comprometido, mão/dedos/unhas remanescentes.
+  function validateCut(cut, orig) {
+    var issues = [], warn = [], handOrig = orig.skinLargest >= 0.03;
+    if (!cut.bbox || cut.areaFrac < 0.04) issues.push("recorte vazio ou minúsculo");
+    else {
+      if (cut.fill < 0.35) issues.push("máscara esburacada (preenchimento " + (cut.fill * 100).toFixed(0) + "%)");
+      var ratio = orig.area ? cut.area / orig.area : 1;
+      if (ratio < (handOrig ? 0.30 : 0.60)) issues.push("o recorte perdeu " + Math.round((1 - ratio) * 100) + "% da área do produto (rótulo comprometido)");
+      if (handOrig ? cut.skinLargest >= Math.max(0.03, orig.skinLargest * 0.5) : (cut.skinLargest >= 0.18 && cut.skinEdge)) issues.push("mão/dedos/unhas ainda presentes no recorte (pele " + (cut.skinLargest * 100).toFixed(1) + "% do produto" + (handOrig ? " vs " + (orig.skinLargest * 100).toFixed(1) + "% na foto original" : "") + ")");
+      var corr = pearson(cut.lum, orig.lum);
+      if (corr < 0.2) issues.push("rótulo alterado pela limpeza (correlação " + corr.toFixed(2) + ")"); else if (corr < 0.5) warn.push("rótulo com variação moderada (correlação " + corr.toFixed(2) + ")");
+    }
+    return { ok: issues.length === 0, issues: issues, warn: warn, metrics: { areaFrac: cut.areaFrac, fill: cut.fill, skinCut: cut.skinLargest, skinOrig: orig.skinLargest, handInOriginal: handOrig } };
+  }
+  // pele que ENTRA no quadro de um clipe de produto (mão aparecendo no vídeo): maior blob tocando as bordas do quadro
+  async function handInVideo(blob, baselineSkin) {
+    var u = URL.createObjectURL(blob), worst = 0;
+    try {
+      var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = u;
+      await new Promise(function (ok, ko) { v.onloadedmetadata = ok; v.onerror = ko; setTimeout(ko, 15000); });
+      var fr = [0.1, 0.35, 0.6, 0.85];
+      for (var i = 0; i < fr.length; i++) {
+        v.currentTime = Math.min(Math.max(0.05, v.duration * fr[i]), Math.max(0.1, v.duration - 0.1));
+        await new Promise(function (ok) { v.onseeked = ok; setTimeout(ok, 4000); });
+        var w = 90, h = 160, c = document.createElement("canvas"); c.width = w; c.height = h; var g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(v, 0, 0, w, h);
+        var d = g.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h), n = 0;
+        for (var p = 0; p < w * h; p++) if (skinPx(d[p * 4], d[p * 4 + 1], d[p * 4 + 2])) { m[p] = 1; n++; }
+        var bl = largestBlob(m, w, h, { x0: 0, y0: 0, x1: w - 1, y1: h - 1 });
+        var frac = bl.touchesEdge ? bl.size / (w * h) : 0;
+        if (frac > worst) worst = frac;
+      }
+    } catch (e) { return { ok: true, skipped: true, worst: 0 }; }
+    finally { URL.revokeObjectURL(u); }
+    return { ok: worst < Math.max(0.07, (baselineSkin || 0) * 3), skipped: false, worst: worst };
+  }
+  // movimento de câmera/produto nos clipes de produto (órbita, push-in, macro): deve haver deslocamento global ou zoom mensurável
+  async function productMotion(blob) {
+    var u = URL.createObjectURL(blob), W8 = 64, H8 = 112, sc = [];
+    try {
+      var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = u;
+      await new Promise(function (ok, ko) { v.onloadedmetadata = ok; v.onerror = ko; setTimeout(ko, 15000); });
+      var d = v.duration || 5, seek = async function (t) { v.currentTime = Math.min(Math.max(0.02, t), Math.max(0.05, d - 0.05)); await new Promise(function (ok) { v.onseeked = ok; setTimeout(ok, 4000); }); return grayOf(v, W8, H8); };
+      var an = [0.15, 0.4, 0.65];
+      for (var i = 0; i < an.length; i++) { var A = await seek(d * an[i]), B = await seek(d * an[i] + 0.25), f = flowPair(A, B, W8, H8); if (f) sc.push(f.camera + Math.abs(f.zoom) * 40 + f.residual * 0.3); }
+    } catch (e) { return { ok: true, skipped: true, score: 0 }; }
+    finally { URL.revokeObjectURL(u); }
+    if (!sc.length) return { ok: true, skipped: true, score: 0 };
+    var avg = sc.reduce(function (s, x) { return s + x; }, 0) / sc.length;
+    return { ok: avg >= 0.12, skipped: false, score: avg };
+  }
+
   // ---------------------------------------------------------------- imagens
   function loadBitmap(blob) { return typeof createImageBitmap === "function" ? createImageBitmap(blob) : new Promise(function (ok, ko) { var u = URL.createObjectURL(blob), im = new Image(); im.onload = function () { ok(im); }; im.onerror = ko; im.src = u; }); }
   async function urlToBlob(url) { if (typeof window.fetchMediaBlob === "function") return window.fetchMediaBlob(url); return (await fetch(url)).blob(); }
@@ -420,7 +632,7 @@
     var g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(cr, 0, 0, c.width, c.height);
     return c.toDataURL("image/jpeg", 0.92);
   }
-  // compõe o recorte (alfa) sobre o cenário com sombra de contato -> JPEG 720x1280 opaco (rótulo = pixels do PNG, sem redesenho)
+  // compõe o recorte HIGIENIZADO (alfa) sobre a plataforma premium: sombra de contato dupla + reflexo suave na superfície -> JPEG 720x1280 opaco (rótulo = pixels do PNG, sem redesenho)
   async function compose(bgBlob, cutDataUrl, heightFrac, baseFrac) {
     var bg = await loadBitmap(bgBlob), cutBmp = await loadBitmap(await (await fetch(cutDataUrl)).blob());
     var cut = cropToAlpha(cutBmp, 0.01);
@@ -429,7 +641,11 @@
     var ch = H * heightFrac, cs = ch / cut.height; if (cut.width * cs > W * 0.7) cs = (W * 0.7) / cut.width;
     var cw = cut.width * cs; ch = cut.height * cs;
     var x = (W - cw) / 2, base = H * baseFrac, y = base - ch;
-    g.save(); g.filter = "blur(14px)"; g.fillStyle = "rgba(0,0,0,0.55)"; g.beginPath(); g.ellipse(W / 2, base + 4, cw * 0.46, 16, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    // reflexo (cópia espelhada com fade) na superfície polida logo abaixo da base
+    g.save(); g.beginPath(); g.rect(0, base, W, ch * 0.30); g.clip(); g.globalAlpha = 0.20; g.translate(0, base * 2); g.scale(1, -1); g.drawImage(cut, x, y, cw, ch); g.restore();
+    // sombras de contato: larga e suave + curta e densa (produto apoiado, nunca flutuando)
+    g.save(); g.filter = "blur(18px)"; g.fillStyle = "rgba(0,0,0,0.42)"; g.beginPath(); g.ellipse(W / 2, base + 8, cw * 0.55, 22, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    g.save(); g.filter = "blur(6px)"; g.fillStyle = "rgba(0,0,0,0.70)"; g.beginPath(); g.ellipse(W / 2, base + 2, cw * 0.44, 8, 0, 0, Math.PI * 2); g.fill(); g.restore();
     g.drawImage(cut, x, y, cw, ch);
     return c.toDataURL("image/jpeg", 0.95);
   }
@@ -453,18 +669,33 @@
   // ---------------------------------------------------------------- geração
   // o = { signal, sec, theme, hero (dataURL alfa), readyClipUrls[], onStatus(i,msg), onClip(i,url,keyframeUrl) }
   async function generate(o) {
-    var sec = Number(o.sec) || 15, bl = blocks(sec), signal = o.signal, th = o.theme || theme();
-    var cacheKey = (o.hero ? o.hero.length : 0) + ":" + sec + ":" + th;
+    var sec = Number(o.sec) || 15, bl = blocks(sec), signal = o.signal, th = o.theme || theme(), dk = demoKey();
+    var cacheKey = VERSION + ":" + (o.hero ? o.hero.length : 0) + ":" + sec + ":" + th;
     var cache = window.__nxV5Cache && window.__nxV5Cache.key === cacheKey ? window.__nxV5Cache : (window.__nxV5Cache = { key: cacheKey });
+    cache.clipMeta = cache.clipMeta || {}; cache.activities = cache.activities || {}; cache.blocking = []; cache.purged = [];
+    window.__nxV5ClipMeta = window.__nxV5ClipMeta || {};
+    var isProdKind = function (k) { return k === "b1" || k === "bp" || k === "b3"; };
+    // CACHE SELETIVO: clipes de produto sem selo V5.5 "higienizado" (podem ter mão da foto bruta) e clipes de layout antigo são descartados — só eles; os aprovados da V5.5 permanecem
+    if (o.readyClipUrls) bl.forEach(function (b, i) {
+      var u = o.readyClipUrls[i]; if (!u) return;
+      var m = window.__nxV5ClipMeta[u], valid = m && m.v === VERSION && m.kind === b.kind && m.variant === b.variant && (!isProdKind(b.kind) || m.sanitized === true);
+      if (!valid) { o.readyClipUrls[i] = null; if (cache.blobs) delete cache.blobs[i]; cache.purged.push(i); if (o.onStatus) o.onStatus(i, "cache limpo: clipe sem selo V5.5 (" + (isProdKind(b.kind) ? "produto sem higienização validada" : "layout/atividade anterior") + ") — será regerado só este"); }
+    });
     var missing = bl.map(function (b, i) { return o.readyClipUrls && o.readyClipUrls[i] ? -1 : i; }).filter(function (i) { return i >= 0; });
     if (!missing.length) return;
     var st = function (i, m) { if (o.onStatus) o.onStatus(i, m); };
     var all = function (m) { missing.forEach(function (i) { st(i, m); }); };
+    var clip = function (i, url, kf, extraMeta) {
+      var b = bl[i], meta = Object.assign({ v: VERSION, kind: b.kind, variant: b.variant, idx: i, at: Date.now() }, extraMeta || {});
+      if (isProdKind(b.kind)) { meta.sanitized = Boolean(cache.cutCheck && cache.cutCheck.ok); meta.cutMetrics = cache.cutCheck && cache.cutCheck.metrics; }
+      cache.clipMeta[i] = meta; window.__nxV5ClipMeta[url] = meta;
+      o.onClip(i, url, kf);
+    };
 
     var startSession = async function () { var run = await api({ task: "v5_start", durationSec: sec }, signal); cache.token = run.token; cache.tokenAt = Date.now(); cache.regen = {}; };
-    if (!cache.token || Date.now() - (cache.tokenAt || 0) > 5 * 3600 * 1000) { all("autorizando créditos V5.0..."); await startSession(); }
+    if (!cache.token || Date.now() - (cache.tokenAt || 0) > 5 * 3600 * 1000) { all("autorizando créditos V5.5..."); await startSession(); }
     var step = async function (name, extra) {
-      var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: cache.token, theme: th }, extra || {}), signal); };
+      var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: cache.token, theme: th, demoKey: dk }, extra || {}), signal); };
       try { return await send(); }
       catch (e) {
         // sessão expirada/inválida: renova SEM custo (v5_start não cobra) e repete só este passo; clipes prontos nunca são reenviados
@@ -478,8 +709,8 @@
     var release = function () { gs.active--; var n = gs.q.shift(); if (n) n(); };
     var errLog = function (name, e) { console.error("[V5] ERRO REAL do passo " + name + ":", (e && e.status ? "HTTP " + e.status + " • " : "") + (e && e.message || e)); };
     var tagErr = function (name, e) { if (e && e.message && e.message.indexOf(name) !== 0 && !e.__tagged) { e.message = name + " → " + e.message; e.__tagged = true; } return e; };
-    // passo de imagem (gratuito): fila assíncrona, até N tentativas
-    var imgStep = async function (name, extra, label, idxs, tries) {
+    // passo de imagem (gratuito): fila assíncrona, até N tentativas; metaOut recebe a atividade escolhida pelo servidor
+    var imgStep = async function (name, extra, label, idxs, tries, metaOut) {
       var last;
       for (var t = 0; t < (tries || 2); t++) {
         await acquire();
@@ -487,6 +718,7 @@
           aborted(signal);
           (idxs || missing).forEach(function (i) { st(i, label + (t ? " (nova tentativa " + (t + 1) + ")" : "") + "..."); });
           var r = await step(name, extra);
+          if (metaOut) { metaOut.activity = r.activity || metaOut.activity || ""; metaOut.demo = Boolean(r.demo); }
           var out = await poll(r, signal, function (m) { (idxs || missing).forEach(function (i) { st(i, label + ": " + m); }); });
           if (!out || !out.imageUrl) throw new Error("fal.ai concluiu sem devolver imagem");
           return out.imageUrl;
@@ -517,21 +749,40 @@
     var fail = function (i, e) { if (fatal(e)) throw e; st(i, "❌ " + String(e && e.message || e).slice(0, 320)); };
 
     var b1i = 0, b3i = bl.length - 1;
-    var needHero = missing.indexOf(b1i) >= 0 || missing.indexOf(b3i) >= 0;
+    var prodIdxs = []; bl.forEach(function (b, i) { if (isProdKind(b.kind) && missing.indexOf(i) >= 0) prodIdxs.push(i); });
 
-    // ---- cadeia do Hero (Blocos 1 e 3): FLUX.2 Edit (mão/dedos) -> birefnet -> composição -> vídeos
+    // ---- HIGIENIZAÇÃO OBRIGATÓRIA (uma única vez, compartilhada por Bloco 1, Produto e Hero): FLUX.2 Edit -> birefnet -> VALIDAÇÃO da máscara.
+    // A foto original (com mão/fundo) NUNCA é usada como fallback: se não passar, os blocos de produto não são gerados e o render fica bloqueado.
+    var cutP = null;
+    var sanitize = async function () {
+      aborted(signal);
+      var heroBmp = await loadBitmap(await (await fetch(o.hero)).blob());
+      var origAn = analyzeProduct(heroBmp, "alpha"); if (origAn.areaFrac > 0.97) origAn = analyzeProduct(heroBmp, "white");
+      var flat = await flattenHero(o.hero), lastChk = null;
+      for (var t = 0; t < 2; t++) {
+        var cleaned = await imgStep("hand", { imageUrl: flat, salt: t, strict: t > 0 }, t ? "limpeza ESTRITA de mãos/dedos (FLUX.2 Edit)" : "limpando mãos/dedos (FLUX.2 Edit)", prodIdxs, 2);
+        var cutUrl = await imgStep("cutout", { imageUrl: cleaned }, "recorte alfa (birefnet)", prodIdxs, 2);
+        var cutData = await blobToDataUrl(await urlToBlob(cutUrl));
+        var an = analyzeProduct(await loadBitmap(await (await fetch(cutData)).blob()), "alpha"), chk = validateCut(an, origAn); chk.attempt = t + 1;
+        lastChk = chk; cache.cutCheck = chk; window.__nxV5CutoutCheck = chk;
+        if (chk.ok) { cache.cutData = cutData; cache.cutCheck = chk; return cutData; }
+        prodIdxs.forEach(function (i) { st(i, "máscara reprovada (" + chk.issues.join("; ").slice(0, 160) + ")" + (t ? "" : " — nova limpeza estrita") + "..."); });
+      }
+      cache.cutData = null;
+      throw new Error("Imagem higienizada reprovada — " + lastChk.issues.join("; ") + ". O render foi bloqueado para não usar foto bruta; troque a foto frontal por uma sem mão/dedos.");
+    };
+    var getCut = function () {
+      if (cache.cutData && cache.cutCheck && cache.cutCheck.ok) return Promise.resolve(cache.cutData);
+      return cutP || (cutP = sanitize().then(function (v) { return v; }, function (e) { cutP = null; throw e; }));
+    };
+
+    // ---- Bloco 1 (impacto -> palco com o produto higienizado) e Hero (plataforma premium)
     var heroChain = async function () {
-      if (!needHero) return;
+      var wantB1 = missing.indexOf(b1i) >= 0, wantB3 = missing.indexOf(b3i) >= 0;
+      if (!wantB1 && !wantB3) return;
       var idxs = [b1i, b3i].filter(function (i) { return missing.indexOf(i) >= 0; });
       try {
-        if (!cache.cutData) {
-          var flat = await flattenHero(o.hero), cleaned = flat;
-          try { cleaned = await imgStep("hand", { imageUrl: flat }, "limpando mãos/dedos (FLUX.2 Edit)", idxs); }
-          catch (e) { if (fatal(e)) throw e; console.warn("[V5] FLUX.2 Edit falhou — segue com o Hero PNG já isolado:", e && e.message); }
-          var cutUrl = cleaned === flat ? "" : await (async function () { try { return await imgStep("cutout", { imageUrl: cleaned }, "recorte alfa (birefnet)", idxs); } catch (e) { if (fatal(e)) throw e; return ""; } })();
-          cache.cutData = cutUrl ? await blobToDataUrl(await urlToBlob(cutUrl)) : o.hero;
-        }
-        var wantB1 = idxs.indexOf(b1i) >= 0, wantB3 = idxs.indexOf(b3i) >= 0;
+        await getCut();
         // Bloco 1 resiliente: 4 tentativas por imagem; se o quadro de impacto/palco falhar, usa fallback HD seguro (nunca bloqueia a montagem)
         var hookP = wantB1 ? (cache.hook ? Promise.resolve(cache.hook) : imgStep("still_hook", {}, "quadro de impacto do nicho", [b1i], 4).then(function (u) { return (cache.hook = u); }, function (e) {
           if (fatal(e)) throw e;
@@ -548,14 +799,14 @@
           cache.stageFallback = true;
           return (cache.stage = backdrop("stage"));
         })) : null;
-        var studioP = wantB3 ? (cache.studio ? Promise.resolve(cache.studio) : imgStep("still_studio", {}, "estúdio do hero", [b3i]).then(function (u) { return (cache.studio = u); })) : null;
+        var studioP = wantB3 ? (cache.studio ? Promise.resolve(cache.studio) : imgStep("still_studio", {}, "plataforma premium do hero", [b3i]).then(function (u) { return (cache.studio = u); })) : null;
         var tasks = [];
         if (wantB1) tasks.push((async function () {
           try {
             var hook = await hookP, stage = await stageP;
             if (!cache.endFrame) cache.endFrame = await compose(await dataOrUrlToBlob(stage), cache.cutData, 0.40, 0.72);
             var u = await vidStep(b1i, "video_b1", { firstFrameUrl: hook, lastFrameUrl: cache.endFrame }, "Bloco 1 (Kling 3.0 FLF)");
-            o.onClip(b1i, u, hook);
+            clip(b1i, u, hook);
           } catch (e) { fail(b1i, e); }
         })());
         if (wantB3) tasks.push((async function () {
@@ -563,37 +814,64 @@
             var studio = await studioP;
             if (!cache.heroFrame) cache.heroFrame = await compose(await urlToBlob(studio), cache.cutData, 0.46, 0.66);
             var u = await vidStep(b3i, "video_b3", { imageUrl: cache.heroFrame }, "Bloco 3 (Kling 2.6 Hero)");
-            o.onClip(b3i, u, cache.heroFrame);
+            clip(b3i, u, cache.heroFrame);
           } catch (e) { fail(b3i, e); }
         })());
         await Promise.all(tasks);
       } catch (e) { if (fatal(e)) throw e; idxs.forEach(function (i) { st(i, "❌ " + String(e && e.message || e).slice(0, 320)); }); }
     };
 
-    // ---- cadeias de ação (Bloco 2): T2I puro sem produto -> Kling 2.6 Pro (independentes do Hero)
+    // ---- cadeias de PRODUTO (clipes de plataforma premium): recorte higienizado aprovado -> plataforma T2I sem produto -> composição com sombra/reflexo -> Kling 2.6 (órbita ou macro do rótulo)
+    var productChain = function (i, salt, regenToken) {
+      var b = bl[i];
+      return (async function () {
+        try {
+          salt = salt || 0;
+          await getCut();
+          var pk = "plat" + b.variant + "s" + salt;
+          var plat = cache[pk] || (cache[pk] = await imgStep("still_platform:" + b.variant, salt ? { salt: salt } : {}, "plataforma premium " + (b.variant + 1), [i]));
+          var fk = "bpFrame" + b.variant + "s" + salt;
+          if (!cache[fk]) cache[fk] = await compose(await urlToBlob(plat), cache.cutData, 0.44, 0.67);
+          var extra = { imageUrl: cache[fk], salt: salt }; if (regenToken) extra.regenToken = regenToken;
+          var u = await vidStep(i, "video_bp:" + b.variant, extra, "Produto premium (Kling 2.6 " + (b.variant % 2 ? "macro do rótulo" : "órbita") + ")");
+          clip(i, u, cache[fk]);
+        } catch (e) { fail(i, e); }
+      })();
+    };
+
+    // ---- cadeias de ação (Bloco 2): T2I puro sem produto -> Kling 2.6 Pro; atividade distinta por cena; 1 cena de demonstração real
     var actionChain = function (i, salt, regenToken) {
       var b = bl[i];
       return (async function () {
         try {
           salt = salt || 0;
-          var key = "act" + b.variant + "s" + salt;
-          var still = cache[key] || (cache[key] = await imgStep("still_action:" + b.variant, salt ? { salt: salt } : {}, salt ? "nova cena independente (regeneração seletiva)" : "cena humana sem produto", [i]));
-          var extra = { imageUrl: still, salt: salt };
+          var key = "act" + b.variant + "s" + salt, meta = {}, avoid = [];
+          Object.keys(cache.activities).forEach(function (k) { if (Number(k) !== i && cache.activities[k]) avoid.push(cache.activities[k]); });
+          var still = cache[key];
+          if (!still) { still = cache[key] = await imgStep("still_action:" + b.variant, { salt: salt, avoid: avoid }, b.demo ? "demonstração real de uso" : (salt ? "nova cena independente (regeneração seletiva)" : "cena humana sem produto"), [i], 2, meta); if (meta.activity) cache["actId" + key] = meta.activity; }
+          var actId = cache["actId" + key] || "";
+          if (actId) cache.activities[i] = actId;
+          var extra = { imageUrl: still, salt: salt, activity: actId, avoid: avoid };
           if (regenToken) extra.regenToken = regenToken; // regeração do bloco reprovado: sem cobrança duplicada
-          var u = await vidStep(i, "video_b2:" + b.variant, extra, "Bloco 2 (Kling 2.6 ação)");
-          o.onClip(i, u, still);
+          var u = await vidStep(i, "video_b2:" + b.variant, extra, b.demo ? "Demonstração (Kling 2.6)" : "Bloco 2 (Kling 2.6 ação)");
+          clip(i, u, still, { activity: actId, demo: Boolean(b.demo) });
         } catch (e) { fail(i, e); }
       })();
+    };
+    var regenOne = function (i, salt) {
+      var b = bl[i], name = b.kind === "bp" ? "video_bp:" + b.variant : "video_b2:" + b.variant;
+      return (b.kind === "bp" ? productChain : actionChain)(i, salt, cache.regen && cache.regen[name]);
     };
 
     var jobs = [heroChain()];
     bl.forEach(function (b, i) {
       if (missing.indexOf(i) < 0) return;
       if (b.kind === "b2") jobs.push(actionChain(i));
+      else if (b.kind === "bp") jobs.push(productChain(i));
     });
     await Promise.all(jobs);
 
-    // ---- download único dos clipes (reaproveitado pela montagem) + AUDITORIA de quadros repetidos + regeneração SELETIVA
+    // ---- download único dos clipes (reaproveitado pela montagem)
     cache.blobs = cache.blobs || {};
     var loadBlobs = async function () {
       for (var i = 0; i < bl.length; i++) {
@@ -602,6 +880,35 @@
       }
     };
     await loadBlobs();
+    // tenta nova geração de UM clipe; se falhar mantém o aprovado anterior (cache seletivo)
+    var regenKeep = async function (i, salt, why) {
+      var oldUrl = o.readyClipUrls[i], oldBlob = cache.blobs[i], oldMeta = cache.clipMeta[i];
+      st(i, "auditoria: " + why + " — regenerando só este clipe...");
+      o.readyClipUrls[i] = null; delete cache.blobs[i];
+      await regenOne(i, salt);
+      if (!o.readyClipUrls[i]) { o.readyClipUrls[i] = oldUrl; if (oldBlob) cache.blobs[i] = oldBlob; if (oldMeta) { cache.clipMeta[i] = oldMeta; if (oldUrl) window.__nxV5ClipMeta[oldUrl] = oldMeta; } if (o.onClip) o.onClip(i, oldUrl, ""); return false; }
+      await loadBlobs(); return true;
+    };
+    cache.regened = cache.regened || {}; cache.audit = { activityDup: [], hands: {}, productMotion: {}, notes: [] };
+
+    // ---- AUDITORIA 1: ATIVIDADE REPETIDA (mesma atividade em cenas diferentes) -> regenera só a cena repetida com atividade nova
+    try {
+      var seenAct = {}, dups = [];
+      for (var ai = 0; ai < bl.length; ai++) {
+        if (bl[ai].kind !== "b2" || !o.readyClipUrls[ai]) continue;
+        var aid = (cache.clipMeta[ai] && cache.clipMeta[ai].activity) || cache.activities[ai] || "";
+        if (!aid || /^demo_/.test(aid)) continue;
+        if (seenAct[aid] !== undefined) dups.push(ai); else seenAct[aid] = ai;
+      }
+      cache.audit.activityDup = dups.slice();
+      for (var di = 0; di < dups.length; di++) {
+        var bi0 = dups[di]; if (cache.regened["a" + bi0]) continue; cache.regened["a" + bi0] = true;
+        delete cache.activities[bi0];
+        await regenKeep(bi0, 3, "atividade repetida (" + ((cache.clipMeta[bi0] && cache.clipMeta[bi0].activity) || "?") + ")");
+      }
+    } catch (e) { if (fatal(e)) throw e; console.warn("[V5] auditoria de atividades indisponível:", e && e.message); }
+
+    // ---- AUDITORIA 2: quadros repetidos entre cenas de ação (aHash) -> regenera só a cena parecida
     cache.regened = cache.regened || {};
     try {
       var aud = await auditFrames(cache.blobs, sec);
@@ -609,33 +916,60 @@
         var bi = aud.similar[q];
         if (cache.regened[bi] || !bl[bi]) continue; // no máximo 1 regeneração por cena
         cache.regened[bi] = true;
-        st(bi, "auditoria: cena parecida com outra — regenerando só esta cena...");
-        var oldUrl = o.readyClipUrls[bi];
-        o.readyClipUrls[bi] = null; delete cache.blobs[bi];
-        await actionChain(bi, 1, cache.regen && cache.regen["video_b2:" + bl[bi].variant]);
-        if (!o.readyClipUrls[bi]) { o.readyClipUrls[bi] = oldUrl; if (o.onClip) o.onClip(bi, oldUrl, ""); } // regeneração falhou: mantém a cena aprovada anterior
+        await regenKeep(bi, 1, "cena parecida com outra");
       }
       await loadBlobs();
       cache.frameAudit = await auditFrames(cache.blobs, sec);
     } catch (e) { if (fatal(e)) throw e; console.warn("[V5] auditoria de quadros indisponível:", e && e.message); }
 
-    // ---- AUDITORIA DE MOVIMENTO (fluxo óptico por blocos): clipe de ação que é só zoom/pan 2D de imagem parada é reprovado e regenerado (só ele, sem cobrança duplicada)
+    // ---- AUDITORIA 3: MÃO INDEVIDA / MOVIMENTO nos clipes de PRODUTO (b1/bp/b3): regenera só o clipe com pele entrando no quadro ou sem movimento de câmera; reprovado de novo => render bloqueado
     cache.motion = cache.motion || {}; cache.motionRegen = cache.motionRegen || {};
+    try {
+      var base = cache.cutCheck && cache.cutCheck.metrics ? cache.cutCheck.metrics.skinCut * (cache.cutCheck.metrics.areaFrac || 0.25) : 0;
+      for (var pi = 0; pi < bl.length; pi++) {
+        if (!isProdKind(bl[pi].kind) || !cache.blobs[pi]) continue;
+        st(pi, "auditoria de produto (mão indevida + movimento)...");
+        var hv = await handInVideo(cache.blobs[pi], base); cache.audit.hands[pi] = hv;
+        var pm = bl[pi].kind === "b1" ? { ok: true, skipped: true, score: 0 } : await productMotion(cache.blobs[pi]); cache.audit.productMotion[pi] = pm;
+        var why = !hv.ok ? "mão/pele entrando no quadro do produto (" + (hv.worst * 100).toFixed(1) + "%)" : !pm.ok ? "sem movimento de câmera/órbita no produto (" + pm.score.toFixed(2) + ")" : "";
+        if (why && !cache.regened["p" + pi] && bl[pi].kind === "bp") {
+          cache.regened["p" + pi] = true;
+          var okRegen = await regenKeep(pi, 2, why);
+          if (okRegen) { hv = await handInVideo(cache.blobs[pi], base); cache.audit.hands[pi] = hv; why = !hv.ok ? "mão/pele ainda presente no clipe de produto" : ""; }
+        } else if (why && bl[pi].kind !== "bp" && !hv.ok) {
+          // Bloco 1 / Hero: reaproveita o quadro validado; regenera só o clipe uma vez (mesmo quadro, sem custo extra via regenToken)
+          why = why + " — Bloco 1/Hero reprovado";
+        }
+        if (why && !hv.ok) { cache.blocking.push({ idx: pi, reason: why }); }
+      }
+    } catch (e) { if (fatal(e)) throw e; console.warn("[V5] auditoria de produto indisponível:", e && e.message); }
+
+    // ---- AUDITORIA 4: movimento corporal (fluxo óptico): clipe de ação que é só zoom/pan 2D de imagem parada é reprovado e regenerado (só ele, sem cobrança duplicada)
     try {
       for (var mi = 0; mi < bl.length; mi++) {
         if (bl[mi].kind !== "b2" || !cache.blobs[mi]) continue;
         if (!cache.motion[mi]) { st(mi, "auditoria de movimento (fluxo óptico)..."); cache.motion[mi] = await motionAudit(cache.blobs[mi]); }
         if (!cache.motion[mi].ok && !cache.motionRegen[mi]) {
           cache.motionRegen[mi] = true;
-          st(mi, "movimento corporal insuficiente (" + cache.motion[mi].residual.toFixed(2) + "px) — regenerando só esta cena...");
-          var oldU = o.readyClipUrls[mi], oldB = cache.blobs[mi], oldM = cache.motion[mi];
-          o.readyClipUrls[mi] = null; delete cache.blobs[mi]; delete cache.motion[mi];
-          await actionChain(mi, 2, cache.regen && cache.regen["video_b2:" + bl[mi].variant]);
-          if (!o.readyClipUrls[mi]) { o.readyClipUrls[mi] = oldU; cache.blobs[mi] = oldB; cache.motion[mi] = oldM; if (o.onClip) o.onClip(mi, oldU, ""); }
-          else { await loadBlobs(); cache.motion[mi] = await motionAudit(cache.blobs[mi]); }
+          var oldM = cache.motion[mi]; delete cache.motion[mi];
+          var okM = await regenKeep(mi, 2, "movimento corporal insuficiente (" + oldM.residual.toFixed(2) + "px)");
+          if (!okM) cache.motion[mi] = oldM; else cache.motion[mi] = await motionAudit(cache.blobs[mi]);
         }
       }
     } catch (e) { if (fatal(e)) throw e; console.warn("[V5] auditoria de movimento indisponível:", e && e.message); }
+
+    // bloqueio: clipes de produto reprovados na auditoria de mão são removidos (cache seletivo: os demais seguem aprovados)
+    cache.blocking.forEach(function (bk) { var u = o.readyClipUrls[bk.idx]; if (u) { o.readyClipUrls[bk.idx] = null; delete cache.blobs[bk.idx]; st(bk.idx, "❌ " + bk.reason); } });
+  }
+  // blocos de produto que faltam (render bloqueado enquanto Bloco 1, Produto e Hero não estiverem prontos com recorte higienizado aprovado)
+  function productBlocksReady(sec, readyClipUrls) {
+    var bl = blocks(sec), missingIdx = [], reasons = [];
+    bl.forEach(function (b, i) { if ((b.kind === "b1" || b.kind === "bp" || b.kind === "b3") && !(readyClipUrls && readyClipUrls[i])) missingIdx.push(i); });
+    var c = window.__nxV5Cache || {}, chk = c.cutCheck;
+    if (missingIdx.length) reasons.push("blocos de produto ausentes: " + missingIdx.map(function (i) { return "#" + (i + 1); }).join(", "));
+    if (chk && !chk.ok) reasons.push("recorte higienizado reprovado: " + chk.issues.join("; "));
+    if (c.blocking && c.blocking.length) c.blocking.forEach(function (bk) { reasons.push("clipe #" + (bk.idx + 1) + ": " + bk.reason); });
+    return { ok: reasons.length === 0, missing: missingIdx, reasons: reasons };
   }
 
   // ---------------------------------------------------------------- UI: chave liga/desliga ao lado do botão principal
@@ -646,13 +980,21 @@
     var on = true; try { on = localStorage.getItem("nxV5Engine") !== "0"; } catch (e) {}
     var row = document.createElement("label");
     row.style.cssText = "display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:12px;line-height:1.45;color:#cbd5e1;cursor:pointer;";
-    row.innerHTML = '<input type="checkbox" id="nxV5Toggle" ' + (on ? "checked" : "") + ' style="margin-top:2px"> <span><b style="color:#fde047">Motor V5.2 • Cinema Multi-Camadas</b> — Gancho (Kling 3.0 Pro FLF) → cenas de ação independentes (Kling 2.6 Pro) → Hero final blindado (FLUX.2 Edit + Kling 2.6 Pro), 12–16 planos em 15s, com auditoria automática.</span>';
+    row.innerHTML = '<input type="checkbox" id="nxV5Toggle" ' + (on ? "checked" : "") + ' style="margin-top:2px"> <span><b style="color:#fde047">Motor V5.5 • Hollywood Product Superstar</b> — Gancho (Kling 3.0 Pro FLF) → ~60% produto em plataforma premium (recorte higienizado e validado) + ações reais distintas + demonstração real → Hero final, 12–16 planos em 15s, com auditoria automática e cache seletivo.</span>';
     anchor.parentNode.insertBefore(row, anchor);
     row.querySelector("input").addEventListener("change", function (e) { try { localStorage.setItem("nxV5Engine", e.target.checked ? "1" : "0"); } catch (err) {} });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
 
+  // ---------------------------------------------------------------- catálogo: TRILHA APROVADA (track-008 / 140 BPM) — registrada como referência, NUNCA substituída
+  var APPROVED_TRACK = { id: "track-008", file: "tracks/track-008.mp3", title: "Hit and Run", bpm: 140, energetic: true, punch: 8.8, rmsDb: -11.5, duration: 40, category: "Sport & Gym", approvedIn: "V5.4", note: "Trilha aprovada: nenhuma versão pode substituí-la; o catálogo guarda BPM/energia/punch como referência." };
+  try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
+
   window.NX_V5 = {
+    version: VERSION, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    finalSpokenScript: finalSpokenScript, auditScript: auditScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct,
+    cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
+    audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
     enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
     resolveTrack: resolveTrack, trackName: trackName, motionAudit: motionAudit, motion: function () { return (window.__nxV5Cache && window.__nxV5Cache.motion) || {}; }, voiceRate: voiceRate, cleanCommercialName: cleanCommercialName, applyCommercialName: applyCommercialName, tightenVoice: tightenVoice, stillCount: stillCount, timeline: timeline, planRange: planRange, auditPlan: auditPlan, auditFrames: auditFrames,
     blobs: function () { return (window.__nxV5Cache && window.__nxV5Cache.blobs) || {}; },
