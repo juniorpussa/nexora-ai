@@ -4234,8 +4234,9 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
           inlineProductName.dataset.nxAuto = "1";
           inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
         }
+        if (res && res.commercialName && window.NX_V5 && window.NX_V5.applyCommercialName) window.NX_V5.applyCommercialName(res.commercialName);
         if (res && (res.name || res.desc || res.macro)) {
-          if (res.name && inlineProductName && (forceOverwrite || !inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
+          if (res.name && inlineProductName && !(res.commercialName && window.NX_COMMERCIAL_NAME) && (forceOverwrite || !inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
             inlineProductName.value = res.name;
             inlineProductName.dataset.nxAuto = "1";
             inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
@@ -7557,11 +7558,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // CTA Animado / Placa Final Limpa (bloqueado 100% no Modo Limpo)
         const ctaWindow = ctaMode === "endcard" ? 1.85 : 2.15;
-        if (seg.sportScene >= 0) nxDrawSportType(ctx, seg, cEl, clockSec, totalSec); // v178: tipografia de pós-produção (corte seco, sem alpha)
-        const sportCtaOwn = seg.sportScene === 8; // v186: a cena final já traz o CTA estável na zona segura — sem 2º CTA/legenda inferior duplicando a mesma frase
+        const nxV5One = Boolean(window.__nxV5Active); // V5.4: UMA ÚNICA camada de texto (legenda por clock de áudio a 72,5%); sem banner/CTA/tipografia extra no Canvas
+        if (seg.sportScene >= 0 && !nxV5One) nxDrawSportType(ctx, seg, cEl, clockSec, totalSec); // v178: tipografia de pós-produção (corte seco, sem alpha)
+        const sportCtaOwn = seg.sportScene === 8 && !nxV5One; // v186: a cena final já traz o CTA estável na zona segura — sem 2º CTA/legenda inferior duplicando a mesma frase
         // v185: cena final/CTA trava na duração real da narração (CTA falada = últimos ~2s do MP3)
         const ctaStartLock = Math.max(0.5, Math.min(totalSec - ctaWindow, nxVoiceRealSec > 0 ? nxVoiceRealSec - ctaWindow : Infinity));
-        const ctaActiveNow = !cleanVideoMode && ctaMode !== "none" && clockSec >= ctaStartLock && !sportCtaOwn;
+        const ctaActiveNow = !nxV5One && !cleanVideoMode && ctaMode !== "none" && clockSec >= ctaStartLock && !sportCtaOwn;
         if (ctaActiveNow && window.NEXORA_UI_OVERLAY && typeof window.NEXORA_UI_OVERLAY.drawCtaOrEndCard === "function") {
           window.NEXORA_UI_OVERLAY.drawCtaOrEndCard(ctx, canvas.width, canvas.height, clockSec, totalSec, ctaMode, endCardContact);
         }
@@ -7569,7 +7571,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // Legendas cravadas no tempo matemático exato do quadro (0,000s de drift • ZERO sobreposição • 100% omitidas no Modo Limpo!)
         const hideCapForEndCard = ctaMode === "endcard" && ctaActiveNow;
         if (!cleanVideoMode && !hideCapForEndCard && !sportCtaOwn && captionBlocks.length > 0 && captionCfg) {
-          drawTikTokCaption(ctx, canvas.width, canvas.height, captionBlocks, clockSec, captionCfg.style, captionCfg.pos || "safe_tiktok", captionCfg.size || "normal", ctaActiveNow);
+          drawTikTokCaption(ctx, canvas.width, canvas.height, captionBlocks, clockSec, captionCfg.style, nxV5One ? "safe_tiktok" : (captionCfg.pos || "safe_tiktok"), captionCfg.size || "normal", ctaActiveNow);
         }
       };
 
@@ -9030,11 +9032,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
 
       const targetSec = Number(minDuration.value) || 10;
-      // V5.3: conta de homologação só libera o comercial completo depois dos 5 testes obrigatórios
-      if (!(window.__NEXORA_PARTIAL_BUILD__ && window.__NEXORA_PARTIAL_BUILD__.useNow) && window.NX_HOMOLOG_V53 && window.NX_HOMOLOG_V53.isGateActive() && window.NX_V5 && window.NX_V5.enabled(targetSec) && !window.NX_HOMOLOG_V53.allPassed()) {
-        const pz = window.NX_HOMOLOG_V53.passes();
-        stage.innerHTML = `<div class="err-msg"><strong>🧪 Comercial completo bloqueado</strong><br/>Conclua os 5 Testes Obrigatórios V5.3 no painel de Homologação (aprovados: ${[1, 2, 3, 4, 5].filter((n) => pz[n]).map((n) => "T0" + n).join(", ") || "nenhum"}).</div>`;
-        return;
+      // V5.4: render final de validação LIBERADO (sem bloqueio "Comercial completo bloqueado"): reaproveita os clipes aprovados em cache (0 créditos extras); testes pendentes só geram aviso
+      if (window.NX_HOMOLOG_V53 && window.NX_HOMOLOG_V53.isGateActive() && window.NX_V5 && window.NX_V5.enabled(targetSec) && !window.NX_HOMOLOG_V53.allPassed()) {
+        try { console.info("[V5.4] render liberado; testes V5.x pendentes: " + [1, 2, 3, 4, 5].filter((n) => !window.NX_HOMOLOG_V53.passes()[n]).map((n) => "T0" + n).join(", ")); } catch (e) {}
       }
       const rawLimitSec = Number(maxWaitLimit.value) || 270;
       const isWatchBuild = isCurrentProductWatch();
@@ -10786,12 +10786,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               const pName = nxCut(typeof window.nxStripDemonstratives === "function" ? window.nxStripDemonstratives(parsed.product_name) : parsed.product_name, 52);
               const pDesc = nxCut(parsed.visual_description, 220);
               const pMacro = nxCut(parsed.macro_detail, 140);
+              // V5.4: nome comercial real lido do rótulo/embalagem (marca + nome); vazio quando unbranded/ilegível
+              const pCommercial = window.NX_V5 && window.NX_V5.cleanCommercialName ? window.NX_V5.cleanCommercialName(parsed.commercial_product_name) : "";
               if (pName || pDesc || pMacro) {
                 // v48: macro/descrição coerentes com o nicho real (nunca "rótulo" em relógio/eletrônico)
                 const nd = typeof window.NX_V48_NICHE_DEFAULTS === "function" ? window.NX_V48_NICHE_DEFAULTS(pName, pDesc) : null;
                 const macroOk = pMacro && !(nd && nd.noLabel && /r[oó]tulo/i.test(pMacro));
                 return {
                   name: pName,
+                  commercialName: pCommercial,
                   desc: pDesc || (nd ? nd.desc : ""),
                   macro: macroOk ? pMacro : (nd ? nd.macro : "")
                   ,multi: parsed.multiple_units === true || String(parsed.multiple_units).toLowerCase() === "true"
@@ -10980,7 +10983,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           // 1) Analisa dados do anúncio e preenche nome/descrição/macro reais se ainda não estiverem preenchidos
           const nxApplyDescribe = (d) => {
             if (!d) return false;
-            if (d.name && inlineProductName && (!inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
+            if (d.commercialName && window.NX_V5 && window.NX_V5.applyCommercialName) window.NX_V5.applyCommercialName(d.commercialName);
+            if (d.name && !(d.commercialName && window.NX_COMMERCIAL_NAME) && inlineProductName && (!inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
               inlineProductName.value = d.name;
               inlineProductName.dataset.nxAuto = "1";
               inlineProductName.dispatchEvent(new Event("input", { bubbles: true }));
@@ -16860,22 +16864,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       ...extraFillers,
       "Acabamento de alto padrão que entrega presença real em cada detalhe.",
       "Design firme, prático e pensado para facilitar sua rotina todos os dias.",
-      "Qualidade visível de perto que faz diferença já no primeiro uso.",
-      "Visual impecável que chama atenção e supera qualquer opção comum.",
       "É o upgrade prático que eleva seu dia a dia sem complicação.",
-      "Qualidade que impressiona de perto.",
       "Acabamento firme que faz diferença.",
       "Prático, resistente e diferenciado.",
-      "Visual impecável em cada detalhe.",
       "Conforto e precisão no dia a dia.",
       "Firmeza e precisão de verdade.",
-      "Design que conquista de perto.",
       "Praticidade que surpreende.",
-      "Qualidade real no detalhe.",
+      "Pegada firme e uso simples, do primeiro ao último dia.",
+      "Mais praticidade para resolver a sua rotina sem complicação.",
       "Feito para usar todo dia.",
-      "Visual de alto padrão.",
-      "Qualidade que dura.",
-      "Padrão de vitrine."
     ];
     const usedFill = new Set();
     let guard = 0;

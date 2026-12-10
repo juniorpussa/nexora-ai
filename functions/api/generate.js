@@ -3338,6 +3338,7 @@ async function generateNarrationScript(body, falKey) {
     `Estrutura: gancho forte e vibrante na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova visual e desejo → CTA final que ${ctaPlat}.`,
     `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres contando espaços (alvo ideal ${targetChars}), já com folga de ~0,5s no fim — sem ficar curto nem passar do limite.`,
     "ESTRUTURA EM 3 ATOS (obrigatória): ATO 1 — SUPER GANCHO nos primeiros 2,5s: pergunta ou afirmação de quebra de padrão ligada à dor ou ao desejo REAL do nicho (ex.: 'Cansado de treinar pesado e sentir que a força trava na metade da série?'); PROIBIDO abrir com clichê vazio como 'Cada treino conta', 'Você merece', 'Descubra'. ATO 2 — PROVA E BENEFÍCIO DIRETO no meio: o diferencial concreto do produto em linguagem falada natural do Brasil, sem preço. ATO 3 — SUPER CTA nos últimos 2,5s: chamada urgente, direta e natural, terminando com a expressão exata 'clique na sacolinha aqui embaixo'.",
+    "V5.4 — LOCUÇÃO DE COMERCIAL DE TV: tom vibrante e persuasivo; benefícios reais e concretos do produto (função, pegada, resultado percebido) — PROIBIDO frases vagas como 'Qualidade que impressiona de perto', clichês como 'Sem atalhos' e 'Cada treino conta', descrição genérica de embalagem (cor do pote, selo) e falsa escassez; a CTA completa fecha o texto.",
     "INTEGRIDADE: frases completas, cada uma terminando em ponto, exclamação ou interrogação; NUNCA termine frase em artigo/preposição (ex.: 'garanta a', 'escolha a').",
     "Regras: NUNCA invente dosagens, tabela nutricional ou especificações numéricas (ex.: '5000mg', 'zero sódio', '100% puro', quantidades de ingrediente) que não estejam escritas explicitamente na descrição real do produto — na dúvida, fale só do benefício geral sem número; USE OBRIGATORIAMENTE o nome comercial real do produto exatamente como informado (produto + marca/linha que constem no nome, ex.: 'Creatina Hardcore Integralmédica'), nunca um termo genérico como 'creatina monohidratada em pó'; NUNCA cite marcas de concorrentes nem lojas externas; PROIBIDO descrever a embalagem de forma genérica (ex.: 'pote vermelho intenso', 'selo de qualidade') e inventar selos, certificações ou benefícios; PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo' ou 'link na bio' (a ÚNICA menção permitida é a CTA final 'clique na sacolinha aqui embaixo'); NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE nos últimos 2 segundos com a CTA 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
     anteriores.length ? `Não repita ganchos nem frases destes roteiros anteriores: ${anteriores.map((t) => `«${t}»`).join(" ")}` : "",
@@ -3416,21 +3417,24 @@ async function generateNarrationScript(body, falKey) {
         }
       }
     }
+    // V5.4: remove frases-clichê/vagas/escassez falsa e descrição genérica de embalagem (o preenchimento abaixo recompõe o tamanho)
+    {
+      const BAN_SENT = /sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|selo\s+de\s+qualidade|(?:pote|embalagem|frasco|tubo)\s+(?:vermelh|pret|branc|azul|amarel|verd|laranj|intens|dourad)\w*|[úu]ltimas?\s+unidades|enquanto\s+(?:tem|houver)\s+estoque|estoque\s+(?:limitado|acabando)|antes\s+que\s+acabe|lote\s+limitado|s[óo]\s+hoje/i;
+      const parts = t.match(/[^.!?]+[.!?]+/g);
+      if (parts && parts.length > 2) {
+        const kept = parts.filter((x, i) => i === 0 || i === parts.length - 1 || !BAN_SENT.test(x));
+        if (kept.length >= 2) t = kept.join(" ").replace(/\s{2,}/g, " ").trim();
+      }
+    }
     const fillers = [
       "Acabamento de alto padrão que entrega presença real em cada detalhe.",
       "Design firme, prático e pensado para facilitar sua rotina todos os dias.",
-      "Qualidade visível de perto que faz diferença já no primeiro uso.",
-      "Visual impecável que chama atenção e supera qualquer opção comum.",
-      "Qualidade que impressiona de perto.",
       "Acabamento firme que faz diferença.",
-      "Visual impecável em cada detalhe.",
       "Firmeza e precisão de verdade.",
       "Praticidade que surpreende.",
-      "Qualidade real no detalhe.",
+      "Pegada firme e uso simples, do primeiro ao último dia.",
+      "Mais praticidade para resolver a sua rotina sem complicação.",
       "Feito para usar todo dia.",
-      "Visual de alto padrão.",
-      "Qualidade que dura.",
-      "Padrão de vitrine.",
     ];
     const usedF = new Set();
     let fg = 0;
@@ -6330,11 +6334,12 @@ export async function onRequestPost(context) {
       // v48: exemplos de macro POR NICHO — "rótulo" só para embalagens com rótulo (nunca relógios/eletrônicos)
       const visionPrompt =
         promptText ||
-        "Analyze the exact physical product in this image (identify its product type first). Return ONLY valid JSON with four keys (the first three in Brazilian Portuguese) (no markdown, no code fences, no extra text): " +
+        "Analyze the exact physical product in this image (identify its product type first). Return ONLY valid JSON with five keys (the text keys in Brazilian Portuguese) (no markdown, no code fences, no extra text): " +
           '{"product_name": "nome comercial curto e claro em português com tipo de produto e peso/volume se visível (2 a 6 palavras, ex: Creatina 300g, Relógio Cronógrafo Prata, Fone Bluetooth TWS). NUNCA inclua marcas registradas (Invicta, Rolex, Apple, Nike, Dior etc.) — use termo genérico", ' +
           '"visual_description": "SOMENTE características físicas visíveis em português: formato, cores, materiais, partes (ex.: caixa, bisel, mostrador, botões, portas, tampa, alças, solado) em 80 a 200 caracteres (frase completa, sem cortes, sem misturar idiomas), sem texto de venda e sem marcas", ' +
           '"macro_detail": "6 a 18 palavras em português (60 a 140 caracteres, frase completa, sem cortes) com os melhores detalhes FÍSICOS para macro 100mm, coerentes com o tipo do produto. Exemplos: relógio → mostrador com subdiais, parafusos do bisel e coroa; eletrônico/fone → botões, portas e grade do alto-falante; perfume → facetas do vidro e válvula spray; tênis → costura do cabedal e solado; roupa → trama do tecido e costuras; joia → fecho e brilho do metal; pote/suplemento/cosmético → textura do produto, tampa e lacre. Use rótulo APENAS se for embalagem com rótulo impresso.", ' +
-          '"multiple_units": "true se a foto mostra 2 ou mais unidades OU variações de cor do mesmo produto lado a lado (kit, combo, várias cores); caso contrário false"}';
+          '"multiple_units": "true se a foto mostra 2 ou mais unidades OU variações de cor do mesmo produto lado a lado (kit, combo, várias cores); caso contrário false", ' +
+          '"commercial_product_name": "V5.4: LEIA o rótulo, a embalagem ou a gravação física impressa no produto e devolva a MARCA + NOME COMERCIAL EXATO como está escrito (ex.: Creatina Hardcore Integralmédica; Fone Bluetooth JBL Tune 510BT) em 2 a 7 palavras, em Title Case, sem peso/preço/claims. Só preencha se a marca/nome estiver LEGÍVEL na imagem; se o produto não tiver marca ou o texto estiver ilegível/ambíguo devolva string vazia — NUNCA invente nem deduza marca a partir do formato."}';
 
       // 100% OpenRouter (google/gemini-2.5-flash-lite + cascata interna OpenRouter — ZERO chamadas à fal.ai / florence-2!)
       usedEndpoint = "openrouter/vision";
@@ -6344,7 +6349,7 @@ export async function onRequestPost(context) {
         image_urls: [resolvedImageUrl],
         prompt: visionPrompt,
         temperature: 0.2,
-        max_tokens: 550,
+        max_tokens: 700,
       }, 45000);
       if (upstream?.data?.model) usedEndpoint = `openrouter:${upstream.data.model}`;
     } else if (action === "submit_clip") {

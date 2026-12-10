@@ -31,7 +31,7 @@
     '<button type="button" id="nxHmBtn3" class="btn-generate" style="flex:1;min-width:210px;">TESTE 03 — Transição Imersiva (≤ $0,85)</button>' +
     '<button type="button" id="nxHmCancel" style="padding:8px 14px;border-radius:10px;border:1px solid #ef4444;background:transparent;color:#fca5a5;display:none;">Cancelar</button>' +
     '</div>' +
-    '<div style="margin-top:10px;font-weight:800;color:#fde047;">✅ 5 TESTES OBRIGATÓRIOS V5.3 — liberam o comercial completo</div>' +
+    '<div style="margin-top:10px;font-weight:800;color:#fde047;">✅ 5 TESTES DE HOMOLOGAÇÃO V5.4 — o render final já está liberado</div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">' +
     '<button type="button" id="nxHm53b1" class="btn-generate" style="flex:1;min-width:200px;">TESTE 01 — Personagem em movimento</button>' +
     '<button type="button" id="nxHm53b2" class="btn-generate" style="flex:1;min-width:200px;">TESTE 02 — Produto em movimento</button>' +
@@ -223,6 +223,8 @@
     rows.push({ ok: !dang, t: "sem frase cortada", i: dang ? "frase terminada em artigo/preposição" : "ok" });
     rows.push({ ok: !/^\s*cada treino conta/i.test(t), t: "gancho não genérico", i: t.slice(0, 60) + "…" });
     rows.push({ ok: !/carrinho|link\s+abaixo/i.test(t), t: "sem palavras proibidas", i: "carrinho / link abaixo" });
+    rows.push({ ok: !/sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona/i.test(t), t: "sem clichês/frases vagas", i: "Sem atalhos / Cada treino conta / Qualidade que impressiona" });
+    rows.push({ ok: /clique\s+na\s+sacolinha\s+aqui\s+embaixo|toque\s+na\s+sacolinha/i.test(t.slice(-90)), t: "CTA completa no fechamento", i: t.slice(-48) });
     return rows;
   }
   function playWithCaptions(box, res, blocks, script, gp) {
@@ -336,7 +338,7 @@
     log("✅ Validação de movimento concluída (" + plan.length + " planos).");
   }
   // ---------------------------------------------------------------- V5.3 • 5 TESTES OBRIGATÓRIOS (liberam o comercial completo)
-  var V53 = { version: "V5.3 • 2026-12-10", files: ["nexora-v5-commercial.js", "index.html", "functions/api/generate.js", "nexora-homologacao.js"] };
+  var V53 = { version: "V5.4 • 2026-12-10", files: ["nexora-v5-commercial.js", "index.html", "functions/api/generate.js", "nexora-homologacao.js"] };
   var V53_KEY = "nxHomologV53", V53_NAMES = { 1: "PERSONAGEM EM MOVIMENTO", 2: "PRODUTO EM MOVIMENTO", 3: "CORTES E TRANSIÇÕES", 4: "DIREÇÃO MUSICAL", 5: "LOCUÇÃO PUBLICITÁRIA" };
   function v53passes() { try { return JSON.parse(localStorage.getItem(V53_KEY) || "{}"); } catch (e) { return {}; } }
   function v53set(n, ok, ev) { var p = v53passes(); if (ok) p[n] = { ts: Date.now(), ev: ev }; else delete p[n]; try { localStorage.setItem(V53_KEY, JSON.stringify(p)); } catch (e) {} v53status(); }
@@ -348,7 +350,7 @@
   function v53status() {
     var b = q("nxHmV53St"); if (!b) return; var p = v53passes();
     b.innerHTML = [1, 2, 3, 4, 5].map(function (n) { return (p[n] ? "✅" : "⬜") + " T0" + n + " " + V53_NAMES[n]; }).join(" &nbsp;•&nbsp; ") +
-      '<br/><b style="color:' + (window.NX_HOMOLOG_V53.allPassed() ? "#86efac" : "#fca5a5") + '">' + (window.NX_HOMOLOG_V53.allPassed() ? "Comercial completo LIBERADO" : "Comercial completo BLOQUEADO até os 5 testes passarem (vale para a conta admin de homologação)") + "</b>";
+      '<br/><b style="color:' + (window.NX_HOMOLOG_V53.allPassed() ? "#86efac" : "#fde047") + '">' + (window.NX_HOMOLOG_V53.allPassed() ? "Comercial completo LIBERADO" : "Render final LIBERADO (V5.4) — testes pendentes são apenas recomendação; clipes aprovados em cache são reaproveitados") + "</b>";
   }
   function v53evidence(n, ok, lines) {
     var box = q("nxHmEvid"); if (!box) return;

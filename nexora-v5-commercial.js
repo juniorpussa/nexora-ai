@@ -207,11 +207,11 @@
     var span = Math.max(1, endMax - START);
     if (measured <= 0) return 1;
     var r = measured > sec - 0.7 ? Math.max(1.15, measured / span) : measured / span; // > 14.3s ⇒ mínimo 1.15x
-    r = Math.min(1.24, r);
-    if (measured <= sec - 0.7 && r < 1) r = 1; // fala curta: nunca desacelera (evita voz arrastada)
+    r = Math.min(1.30, r); // V5.4: teto 1.30x para manter o fim da voz em 13,6–14,4s mesmo com fala longa
+    if (r < 0.94) r = 0.94; // fala curta: desacelera no máximo 6% (V5.4: fecha a janela 13,6–14,4s sem voz arrastada)
     // se a taxa mínima encurtaria demais a fala (< endMin), usa a menor taxa que ainda fecha em endMin
     var end = START + measured / r;
-    if (end < endMin) r = Math.max(1, measured / Math.max(1, endMin - START + 0.0001));
+    if (end < endMin) r = Math.max(0.94, measured / Math.max(1, endMin - START + 0.0001));
     return Number(r.toFixed(3));
   }
   function encodeWav(chs, sr) {
@@ -332,6 +332,28 @@
     if (/\b(carro|auto|moto|veicular|automotivo|pneu|som automotivo|farol)\b/.test(txt)) return "auto";
     if (/\b(pet|cachorro|gato|racao|coleira|brinquedo pet)\b/.test(txt)) return "pet";
     return "generic";
+  }
+
+  // ---------------------------------------------------------------- V5.4: nome comercial real lido do rótulo (Vision AI)
+  // Aceita só texto de marca+nome plausível (2–7 palavras); vazio/"unbranded"/genérico => "" (não bloqueia produtos sem marca).
+  function cleanCommercialName(v) {
+    var t = String(v == null ? "" : v).replace(/```json|```/gi, "").replace(/["“”<>{}\[\]]/g, " ").replace(/\s+/g, " ").trim();
+    if (!t || t.length < 4 || /^(?:n\/?a|null|none|nenhum[ao]?|unbranded|sem marca|ileg[ií]vel|desconhecid[ao]|unknown|false|-+)$/i.test(t)) return "";
+    if (/ileg[ií]vel|sem marca|unbranded|n[aã]o (?:foi poss|identific|leg)|not (?:visible|legible)/i.test(t)) return "";
+    var words = t.split(" ");
+    if (words.length > 8) t = words.slice(0, 7).join(" ");
+    return t.slice(0, 64);
+  }
+  // sobrescreve o título genérico do link no estado e em #inlineProductName (+ equivalentes) e dispara os eventos de input
+  function applyCommercialName(name) {
+    var n = cleanCommercialName(name); if (!n) return false;
+    window.NX_COMMERCIAL_NAME = n;
+    ["inlineProductName", "productName", "nomeProduto"].forEach(function (id) {
+      var e = document.getElementById(id); if (!e || String(e.value || "").trim() === n) return;
+      if (e.dataset) { e.dataset.nxPrevName = e.value || ""; e.dataset.nxAuto = "1"; e.dataset.nxCommercial = "1"; }
+      e.value = n; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    return true;
   }
 
   // ---------------------------------------------------------------- API (o fetch autenticado vem do nexora-saas.js)
@@ -632,7 +654,7 @@
 
   window.NX_V5 = {
     enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
-    resolveTrack: resolveTrack, trackName: trackName, motionAudit: motionAudit, motion: function () { return (window.__nxV5Cache && window.__nxV5Cache.motion) || {}; }, voiceRate: voiceRate, tightenVoice: tightenVoice, stillCount: stillCount, timeline: timeline, planRange: planRange, auditPlan: auditPlan, auditFrames: auditFrames,
+    resolveTrack: resolveTrack, trackName: trackName, motionAudit: motionAudit, motion: function () { return (window.__nxV5Cache && window.__nxV5Cache.motion) || {}; }, voiceRate: voiceRate, cleanCommercialName: cleanCommercialName, applyCommercialName: applyCommercialName, tightenVoice: tightenVoice, stillCount: stillCount, timeline: timeline, planRange: planRange, auditPlan: auditPlan, auditFrames: auditFrames,
     blobs: function () { return (window.__nxV5Cache && window.__nxV5Cache.blobs) || {}; },
     frameAudit: function () { return (window.__nxV5Cache && window.__nxV5Cache.frameAudit) || null; }
   };
