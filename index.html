@@ -3105,14 +3105,14 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       const head = bi.brand ? bi.product + ", da " + bi.brand + "." : bi.product + ".";
       const pick = bi.line || bi.brand || "a sua";
       const cta = "Toque na sacolinha e garanta a sua!";
-      const opts = short ? [["Cada treino conta.", head, spec, "Escolha " + pick + ".", cta], ["Sua escolha também!", head, "Escolha " + pick + ".", cta]] : [["Cada treino conta.", "Sua escolha também!", head, spec, "Escolha " + pick + ".", cta]];
-      const mids = ["Foco total.", "Disciplina em cada repetição.", "Sem atalhos, sem desculpas."];
+      const opts = short ? [["Seu treino rende menos do que deveria?", head, spec, "Escolha " + pick + ".", cta], ["Sua escolha também!", head, "Escolha " + pick + ".", cta]] : [["Seu treino rende menos do que deveria?", "Sua escolha também!", head, spec, "Escolha " + pick + ".", cta]];
+      const mids = ["Foco total.", "Disciplina em cada repetição.", "Constância faz a diferença."];
       for (const base of opts) {
         const parts = base.slice(); let cnt = wc(parts.join(" "));
         for (const m of mids) { if (cnt >= lo) break; if (cnt + wc(m) <= hi) { parts.splice(parts.length - 2, 0, m); cnt += wc(m); } }
         if (cnt >= lo && cnt <= hi) return parts.join(" ");
       }
-      return ["Cada treino conta.", "Sua escolha também!", head, spec, "Escolha " + pick + ".", cta].join(" ");
+      return ["Seu treino rende menos do que deveria?", "Sua escolha também!", head, spec, "Escolha " + pick + ".", cta].join(" ");
     }
     
     window.sportBrandInfoV189 = sportBrandInfoV189;
@@ -3120,7 +3120,8 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       const n = String(nome || "").trim() || "Creatina";
       const d = Number(sec) || 10;
       const range = d <= 12 ? { min: 185, target: 200, max: 215 } : d <= 17 ? { min: 260, target: 275, max: 290 } : d <= 24 ? { min: 390, target: 412, max: 435 } : { min: 590, target: 620, max: 650 };
-      const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
+      const hooks = ["Cansado de treinar pesado e sentir que a sua força trava no meio da série?", "Seu treino rende menos do que deveria e você não sabe por quê?", "Você treina firme e o resultado simplesmente não aparece?", "E se o seu próximo treino pudesse render o dobro?"];
+      const base = hooks[Math.floor(Math.random() * hooks.length)];
       const cta = " Clique na sacolinha aqui embaixo.";
       const prod = " " + n + " acompanha o seu treino, da primeira à última série.";
       // calibração por duração: o roteiro esportivo segue a mesma tabela de caracteres (sem o modelo curto de 22–25 palavras)
@@ -12608,7 +12609,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const BANK = {
           supplement: {
             hooks: [
-              `Sem atalhos. Sem desculpas. Só treino, disciplina e ${prodName}.`,
+              `Foco total no resultado: treino firme, constância e ${prodName}.`,
               `O treino não perdoa, e a constância separa quem fala de quem faz. Conheça ${meta.dem} ${prodName}.`,
               `Disciplina vence motivação. Esse é o ritmo ${meta.prepCom} ${prodName}.`,
               `Cada repetição conta. Quem leva o treino a sério já conhece ${meta.dem} ${prodName}.`,
@@ -12620,7 +12621,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               `Dissolve fácil, entra na rotina fácil e acompanha cada treino.`,
               `Rotina de treino pede constância, e a pureza da fórmula faz parte do processo.`,
               `Cada dose entra na rotina de quem não negocia com o treino.`,
-              `Sem atalhos: fórmula pura, treino pesado e constância todos os dias.`
+              `Fórmula pura, treino pesado e constância todos os dias.`
             ],
             b1: [
               `Fórmula pura e fácil de dissolver para quem mantém a rotina de treino sem falhar um dia.`,
@@ -12629,7 +12630,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               `Rotina forte pede compromisso, e cada dose entra no seu ritual de treino com praticidade e pureza.`
             ],
             b2: [
-              `Cada treino, cada repetição, cada dia: a constância constrói a rotina que você escolheu.`,
+              `Dia após dia, a constância constrói a rotina que você escolheu.`,
               `Fácil de incluir na rotina, rende muitas doses e acompanha treino de musculação, corrida ou funcional.`,
               `Quem escolhe constância não espera o dia perfeito, treina no dia que tem, e a fórmula pura acompanha.`,
               `Pureza confiável na fórmula, praticidade no scoop e foco total no processo, um treino de cada vez.`
@@ -12637,7 +12638,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             b3: [
               `Quem coloca disciplina na rotina de treino constrói o próprio padrão, e a fórmula pura entra nesse padrão.`,
               `Atletas e praticantes que exigem pureza na fórmula e constância na rotina escolhem produtos assim.`,
-              `Sem atalhos e sem desculpas: o que muda o jogo é o treino repetido com disciplina todos os dias.`,
+              `O que muda o jogo é o treino repetido com disciplina todos os dias.`,
               `Constância é o que sustenta a rotina, e uma fórmula pura facilita manter o compromisso com o treino.`
             ],
             b4: [
@@ -16989,7 +16990,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const work = (async () => {
-          const data = await callApi(buildPayload(), 30000);
+          const data = await callApi(buildPayload(), 58000);
           lastScriptAngle = (data && data.anguloCopy && data.anguloCopy.nome) || "";
           if (data && data.director && data.singleUnifiedStudioScene) { window.__nxDirector = { key: "script", essence: data.realProductEssence || "", scene: data.singleUnifiedStudioScene, script: data.narrationText || "", cosmetic: data.isCosmeticOrLiquid === true }; window.__nxLockedEnv = data.singleUnifiedStudioScene; window.nxProductEssence = data.realProductEssence || ""; }
           if (data && data.anguloCopy && data.anguloCopy.id) pushScriptHistory(pickScriptText(data), data.anguloCopy.id);
@@ -16998,7 +16999,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           return txt;
         })();
         work.catch(() => {});
-        const txt = await Promise.race([work, new Promise((r) => setTimeout(() => r(""), 32000))]);
+        const txt = await Promise.race([work, new Promise((r) => setTimeout(() => r(""), 60000))]);
         if (!validateScript(txt, prod, attempt > 0)) continue;
         const fixed = shieldTikTokCta(window.NEXORA_AUDIO_STUDIO?.fixPtAccents ? window.NEXORA_AUDIO_STUDIO.fixPtAccents(txt) : txt);
         return typeof expandPtBrUnitsForSpeech === "function" ? expandPtBrUnitsForSpeech(fixed) : fixed;
@@ -17297,9 +17298,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     // 2) Refinamento inédito via IA (google/gemini-2.5-flash-lite via OpenRouter) sem travar a tela
     try {
-      const aiText = nxSportSupp ? "" : await fetchBackendScript(prod, sec); // v180: suplemento mantém o manifesto (IA livre gerava "Cansado de não ter a energia que precisa?")
+      const aiText = await fetchBackendScript(prod, sec); // V5.2c: SEMPRE uma nova chamada limpa (inclusive após link TikTok Shop ou erro de vídeo); o manifesto local é só o preenchimento instantâneo/fallback
       if (myToken !== scriptToken) return;
-      if (aiText && ta && ta.value === instantText) {
+      if (aiText && ta && (ta.value === instantText || ta.dataset.autoGen === "nx")) {
         const platNow = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
         const metaNow = typeof inferPtMeta === "function" ? inferPtMeta(shortProductName(prod)) : { poss: "o seu" };
         const cleanAi = nxNormalizeCtaImperative(enforceTvCommercialRange(nxEnsureImpactHook(aiText, platNow), sec, platNow, metaNow));
@@ -17360,7 +17361,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     if (!b) return;
     e.stopImmediatePropagation();
     e.preventDefault();
-    onGenerateNarration(b);
+    try { b.disabled = false; b.style.pointerEvents = "auto"; b.style.opacity = "1"; b.removeAttribute("aria-busy"); } catch (_) {}
+    Promise.resolve().then(() => onGenerateNarration(b)).catch((err) => { try { log(err); b.disabled = false; b.textContent = "✨ Gerar Narração Persuasiva"; } catch (_) {} });
   }, true);
 
   // Captura: troca de plataforma não reescreve mais com o template antigo

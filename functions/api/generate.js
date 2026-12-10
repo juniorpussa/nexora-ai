@@ -693,7 +693,7 @@ async function signFallbackPlan(env, plan) {
 async function signRegenToken(env, uid, key) {
   const secret = fallbackSecret(env);
   if (!secret) return "";
-  const body = b64urlEncode(JSON.stringify({ uid, k: "regen", key, exp: Math.floor(Date.now() / 1000) + 3600 }));
+  const body = b64urlEncode(JSON.stringify({ uid, k: "regen", key, exp: Math.floor(Date.now() / 1000) + 6 * 3600 }));
   return `${body}.${await hmacHex(secret, body)}`;
 }
 async function verifyRegenToken(env, token, uid, key) {
@@ -2149,7 +2149,7 @@ function sportSupplementScriptV187(nome) {
   const words = String(nome || "").replace(/[.,;:!?]+/g, " ").trim().split(/\s+/).filter(Boolean);
   const cat = sportCategoryLabelV187(nome);
   const cta = "Clique na sacolinha aqui embaixo.";
-  const mids = ["Sem atalhos, sem desculpas.", "Foco total.", "Disciplina em cada repetição.", "Rotina firme, mente fria."];
+  const mids = ["Constância faz a diferença.", "Foco total.", "Disciplina em cada repetição.", "Rotina firme, mente fria."];
   const opens = ["O treino começa antes da primeira série.", "O treino começa antes."];
   for (const take of [4, 3, 2, 1]) {
     const nm = words.slice(0, take).join(" ") || "Creatina";
@@ -2197,20 +2197,21 @@ function sportSupplementScriptV189(nome, sec) {
   const head = bi.brand ? bi.product + ", da " + bi.brand + "." : bi.product + ".";
   const pick = bi.line || bi.brand || "a sua";
   const cta = "Toque na sacolinha e garanta a sua!";
-  const opts = short ? [["Cada treino conta.", head, spec, "Escolha " + pick + ".", cta], ["Sua escolha também!", head, "Escolha " + pick + ".", cta]] : [["Cada treino conta.", "Sua escolha também!", head, spec, "Escolha " + pick + ".", cta]];
-  const mids = ["Foco total.", "Disciplina em cada repetição.", "Sem atalhos, sem desculpas."];
+  const opts = short ? [["Seu treino rende menos do que deveria?", head, spec, "Escolha " + pick + ".", cta], ["Sua escolha também!", head, "Escolha " + pick + ".", cta]] : [["Seu treino rende menos do que deveria?", "Sua escolha também!", head, spec, "Escolha " + pick + ".", cta]];
+  const mids = ["Foco total.", "Disciplina em cada repetição.", "Constância faz a diferença."];
   for (const base of opts) {
     const parts = base.slice(); let cnt = wc(parts.join(" "));
     for (const m of mids) { if (cnt >= lo) break; if (cnt + wc(m) <= hi) { parts.splice(parts.length - 2, 0, m); cnt += wc(m); } }
     if (cnt >= lo && cnt <= hi) return parts.join(" ");
   }
-  return ["Cada treino conta.", "Sua escolha também!", head, spec, "Escolha " + pick + ".", cta].join(" ");
+  return ["Seu treino rende menos do que deveria?", "Sua escolha também!", head, spec, "Escolha " + pick + ".", cta].join(" ");
 }
 function sportSupplementScriptV188(nome, sec) { return sportSupplementScriptV189(nome, sec); } // v189: compat.
 function sportSupplementScript(nome, sec) {
   const n = String(nome || "").trim() || "Creatina";
   const range = scriptRangeFor(sec); // tabela por duração (10s 185–215 | 15s 260–290 | 20s 390–435 | 30s 590–650)
-  const base = "Sem atalhos. Disciplina. Dedicação. Cada treino, cada repetição.";
+  const hooks = ["Cansado de treinar pesado e sentir que a sua força trava no meio da série?", "Seu treino rende menos do que deveria e você não sabe por quê?", "Você treina firme e o resultado simplesmente não aparece?", "E se o seu próximo treino pudesse render o dobro?"];
+  const base = hooks[Math.floor(Math.random() * hooks.length)];
   const cta = " Clique na sacolinha aqui embaixo.";
   const prod = " " + n + " acompanha o seu treino, da primeira à última série.";
   const pool = [
@@ -5432,10 +5433,12 @@ function v5StepAllowed(step, sec) {
   if (!m) return false;
   return m[1] === "video_b2" ? Number(m[2]) < bc.actions : Number(m[2]) < bc.actions + bc.stills;
 }
+// V5.2c: validade da sessão 6h (mínimo exigido: 60 min) — o cliente ainda renova a sessão sem custo se ela expirar
+const V5_SESSION_TTL_SEC = 6 * 3600;
 async function signV5Token(env, payload) {
   const secret = fallbackSecret(env);
   if (!secret) return "";
-  const body = b64urlEncode(JSON.stringify({ ...payload, k: "v5", exp: Math.floor(Date.now() / 1000) + 3600 }));
+  const body = b64urlEncode(JSON.stringify({ ...payload, k: "v5", exp: Math.floor(Date.now() / 1000) + V5_SESSION_TTL_SEC }));
   return `${body}.${await hmacHex(secret, body)}`;
 }
 async function verifyV5Token(env, token, uid) {

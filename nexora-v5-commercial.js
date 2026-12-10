@@ -360,6 +360,22 @@
     return c.toDataURL("image/jpeg", 0.95);
   }
 
+  // fallback HD gerado localmente (720x1280 opaco): quadro de impacto (rubro-energético) e palco de estúdio (aço escuro com spot)
+  function backdrop(kind) {
+    var c = document.createElement("canvas"); c.width = W; c.height = H; var g = c.getContext("2d");
+    var bg = g.createLinearGradient(0, 0, 0, H);
+    if (kind === "hook") { bg.addColorStop(0, "#0b0b10"); bg.addColorStop(0.6, "#2a0a0d"); bg.addColorStop(1, "#050507"); }
+    else { bg.addColorStop(0, "#0d0f14"); bg.addColorStop(1, "#1d2128"); }
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    var rg = g.createRadialGradient(W / 2, H * (kind === "hook" ? 0.45 : 0.55), 20, W / 2, H * (kind === "hook" ? 0.45 : 0.55), H * 0.55);
+    rg.addColorStop(0, kind === "hook" ? "rgba(213,9,36,0.55)" : "rgba(235,240,255,0.40)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    if (kind === "stage") { g.fillStyle = "rgba(190,197,204,0.10)"; g.beginPath(); g.ellipse(W / 2, H * 0.74, W * 0.42, 46, 0, 0, Math.PI * 2); g.fill(); }
+    else { g.strokeStyle = "rgba(255,255,255,0.10)"; g.lineWidth = 3; for (var i = 0; i < 14; i++) { g.beginPath(); g.moveTo(W * 0.5, H * 0.45); g.lineTo(W * (i / 13), i % 2 ? 0 : H); g.stroke(); } }
+    return c.toDataURL("image/jpeg", 0.92);
+  }
+  async function dataOrUrlToBlob(u) { if (/^data:/.test(u)) return (await fetch(u)).blob(); return urlToBlob(u); }
+
   // ---------------------------------------------------------------- geração
   // o = { signal, sec, theme, hero (dataURL alfa), readyClipUrls[], onStatus(i,msg), onClip(i,url,keyframeUrl) }
   async function generate(o) {
@@ -371,15 +387,21 @@
     var st = function (i, m) { if (o.onStatus) o.onStatus(i, m); };
     var all = function (m) { missing.forEach(function (i) { st(i, m); }); };
 
-    if (!cache.token) { all("autorizando créditos V5.0..."); var run = await api({ task: "v5_start", durationSec: sec }, signal); cache.token = run.token; }
+    var startSession = async function () { var run = await api({ task: "v5_start", durationSec: sec }, signal); cache.token = run.token; cache.tokenAt = Date.now(); cache.regen = {}; };
+    if (!cache.token || Date.now() - (cache.tokenAt || 0) > 5 * 3600 * 1000) { all("autorizando créditos V5.0..."); await startSession(); }
     var step = async function (name, extra) {
-      var r = await api(Object.assign({ task: "v5_step", step: name, token: cache.token, theme: th }, extra || {}), signal);
-      return r;
+      var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: cache.token, theme: th }, extra || {}), signal); };
+      try { return await send(); }
+      catch (e) {
+        // sessão expirada/inválida: renova SEM custo (v5_start não cobra) e repete só este passo; clipes prontos nunca são reenviados
+        if (e && e.code === "V5_BAD_TOKEN") { console.warn("[V5] sessão renovada automaticamente para o retry"); var ex = Object.assign({}, extra || {}); delete ex.regenToken; extra = ex; await startSession(); return await send(); }
+        throw e;
+      }
     };
     // passo de imagem (gratuito): até 2 tentativas
-    var imgStep = async function (name, extra, label, idxs) {
+    var imgStep = async function (name, extra, label, idxs, tries) {
       var last;
-      for (var t = 0; t < 2; t++) {
+      for (var t = 0; t < (tries || 2); t++) {
         try {
           aborted(signal);
           (idxs || missing).forEach(function (i) { st(i, label + (t ? " (nova tentativa)" : "") + "..."); });
@@ -387,7 +409,7 @@
           var out = await poll(r, signal, function (m) { (idxs || missing).forEach(function (i) { st(i, label + ": " + m); }); });
           if (!out || !out.imageUrl) throw new Error("sem imagem");
           return out.imageUrl;
-        } catch (e) { last = e; if (fatal(e)) throw e; }
+        } catch (e) { last = e; if (fatal(e)) throw e; if (t + 1 < (tries || 2)) await sleep(1500 * (t + 1)); }
       }
       throw last;
     };
@@ -431,14 +453,28 @@
           cache.cutData = cutUrl ? await blobToDataUrl(await urlToBlob(cutUrl)) : o.hero;
         }
         var wantB1 = idxs.indexOf(b1i) >= 0, wantB3 = idxs.indexOf(b3i) >= 0;
-        var hookP = wantB1 ? (cache.hook ? Promise.resolve(cache.hook) : imgStep("still_hook", {}, "quadro de impacto do nicho", [b1i]).then(function (u) { return (cache.hook = u); })) : null;
-        var stageP = wantB1 ? (cache.stage ? Promise.resolve(cache.stage) : imgStep("still_stage", {}, "palco do produto", [b1i]).then(function (u) { return (cache.stage = u); })) : null;
+        // Bloco 1 resiliente: 4 tentativas por imagem; se o quadro de impacto/palco falhar, usa fallback HD seguro (nunca bloqueia a montagem)
+        var hookP = wantB1 ? (cache.hook ? Promise.resolve(cache.hook) : imgStep("still_hook", {}, "quadro de impacto do nicho", [b1i], 4).then(function (u) { return (cache.hook = u); }, function (e) {
+          if (fatal(e)) throw e;
+          console.warn("[V5] quadro de impacto 4K falhou — fallback HD:", e && e.message);
+          st(b1i, "quadro 4K indisponível — usando quadro HD de impacto (fallback)...");
+          var alt = cache.act0s0 || cache.act1s0;
+          cache.hookFallback = true;
+          return (cache.hook = alt || backdrop("hook"));
+        })) : null;
+        var stageP = wantB1 ? (cache.stage ? Promise.resolve(cache.stage) : imgStep("still_stage", {}, "palco do produto", [b1i], 4).then(function (u) { return (cache.stage = u); }, function (e) {
+          if (fatal(e)) throw e;
+          console.warn("[V5] palco 4K falhou — fallback HD:", e && e.message);
+          st(b1i, "palco 4K indisponível — usando palco HD de estúdio (fallback)...");
+          cache.stageFallback = true;
+          return (cache.stage = backdrop("stage"));
+        })) : null;
         var studioP = wantB3 ? (cache.studio ? Promise.resolve(cache.studio) : imgStep("still_studio", {}, "estúdio do hero", [b3i]).then(function (u) { return (cache.studio = u); })) : null;
         var tasks = [];
         if (wantB1) tasks.push((async function () {
           try {
             var hook = await hookP, stage = await stageP;
-            if (!cache.endFrame) cache.endFrame = await compose(await urlToBlob(stage), cache.cutData, 0.40, 0.72);
+            if (!cache.endFrame) cache.endFrame = await compose(await dataOrUrlToBlob(stage), cache.cutData, 0.40, 0.72);
             var u = await vidStep(b1i, "video_b1", { firstFrameUrl: hook, lastFrameUrl: cache.endFrame }, "Bloco 1 (Kling 3.0 FLF)");
             o.onClip(b1i, u, hook);
           } catch (e) { fail(b1i, e); }
