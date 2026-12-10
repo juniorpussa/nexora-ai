@@ -16,7 +16,7 @@
   // PROIBIDO foto animada: toda cena é VÍDEO real (Kling). PRODUTO = ~60% do tempo de tela, distribuído em TODO o vídeo:
   //   Bloco 1 (impacto -> palco do produto) + clipes de AÇÃO (vídeo real, atividade distinta, 1 demonstração) + clipes de PRODUTO (plataforma premium) + Hero final (3,2s).
   // O total de clipes pagos é o mesmo da V5.4 (4/6/7/11): só foi redistribuído (custo em créditos inalterado).
-  var VERSION = "V5.5.1";
+  var VERSION = "V5.5.2";
   function productCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 1 : sec <= 17 ? 2 : sec <= 24 ? 3 : 4; }
   function totalClips(sec) { sec = Number(sec) || 15; return sec <= 12 ? 4 : sec <= 17 ? 6 : sec <= 24 ? 7 : 11; }
   function actionCount(sec) { return totalClips(sec) - productCount(sec); } // clipes de ação (b2)
@@ -987,21 +987,38 @@
     var prep = window.__nxV5Prep || (window.__nxV5Prep = {});
     if (!prep.token || Date.now() - (prep.at || 0) > 5 * 3600 * 1000) { var run = await api({ task: "v5_start", durationSec: 10 }, signal); prep.token = run.token; prep.at = Date.now(); }
     var gs = window.__nxV5Sem || (window.__nxV5Sem = { active: 0, q: [] });
+    // V5.5.2: cada passo tem AbortController PRÓPRIO (timeout generoso de 150s). Só o cancelamento explícito do chamador (signal) é definitivo;
+    // AbortError por timeout/disparo concorrente é retentado automaticamente (até 3x) sem derrubar a higienização.
+    var userAborted = function () { return Boolean(signal && signal.aborted); };
+    var isAbortLike = function (e) { return e && (e.name === "AbortError" || e.message === "ABORTED_RUN" || /aborted/i.test(String(e.message || ""))); };
     var step = async function (name, extra) {
       await new Promise(function (res) { var go = function () { gs.active++; res(); }; if (gs.active < 2) go(); else gs.q.push(go); });
+      var ctl = new AbortController(), link = function () { try { ctl.abort(); } catch (e) {} }, to = setTimeout(link, o.stepTimeoutMs || 150000);
+      if (signal) signal.addEventListener("abort", link);
       try {
-        aborted(signal);
-        var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: prep.token, theme: theme() }, extra), signal); };
+        aborted(ctl.signal);
+        var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: prep.token, theme: theme() }, extra), ctl.signal); };
         var r;
         try { r = await send(); }
-        catch (e) { if (e && e.code === "V5_BAD_TOKEN") { var rn = await api({ task: "v5_start", durationSec: 10 }, signal); prep.token = rn.token; prep.at = Date.now(); r = await send(); } else throw e; }
-        var out = await poll(r, signal, null);
+        catch (e) { if (e && e.code === "V5_BAD_TOKEN") { var rn = await api({ task: "v5_start", durationSec: 10 }, ctl.signal); prep.token = rn.token; prep.at = Date.now(); r = await send(); } else throw e; }
+        var out = await poll(r, ctl.signal, null);
         if (!out || !out.imageUrl) throw new Error("fal.ai concluiu sem devolver imagem");
         return out.imageUrl;
-      } finally { gs.active--; var n = gs.q.shift(); if (n) n(); }
+      } finally { clearTimeout(to); if (signal) signal.removeEventListener("abort", link); gs.active--; var n = gs.q.shift(); if (n) n(); }
     };
     var retry = async function (name, extra) {
-      var last; for (var t = 0; t < 2; t++) { try { return await step(name, extra); } catch (e) { last = e; if (fatal(e)) throw e; await sleep(1500); } } throw last;
+      var last;
+      for (var t = 0; t < 3; t++) {
+        try { return await step(name, extra); }
+        catch (e) {
+          last = e;
+          if (userAborted()) throw new Error("ABORTED_RUN");
+          if (e && (e.code === "INSUFFICIENT_CREDITS" || e.code === "V5_BAD_TOKEN" || e.code === "FAL_BALANCE_EXHAUSTED")) throw e;
+          if (isAbortLike(e)) console.warn("[V5] AbortError em " + name + " (timeout/concorrência) — retentando automaticamente (" + (t + 1) + "/3)");
+          await sleep(1500 * (t + 1));
+        }
+      }
+      throw last;
     };
     var heroBmp = await loadBitmap(await (await fetch(srcDataUrl)).blob());
     var origAn = analyzeProduct(heroBmp, "alpha"); if (origAn.areaFrac > 0.97) origAn = analyzeProduct(heroBmp, "white");

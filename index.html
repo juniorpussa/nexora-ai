@@ -10978,6 +10978,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     async function generateSingleHeroPng(opts = {}) {
       if (window.__NX_DISABLE_AUTO_6ANGLES__) return null;
+      const nxPrevFlight = window.__nxHeroGenPromise, nxPrevFlightSig = window.__nxHeroGenSig;
       if (opts && opts.forceFresh) window.__nxHeroGenPromise = null;
       if (window.__nxHeroGenPromise) return window.__nxHeroGenPromise;
       try {
@@ -10994,6 +10995,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         return null;
       }
 
+      // v5.5.2 SINGLE-FLIGHT por hash da imagem: o mesmo arquivo/link (importação dispara várias chamadas) nunca abre uma 2ª higienização em paralelo
+      const nxImgSig = String(sourceCandidate.length) + ":" + String(sourceCandidate).slice(-48);
+      if (nxPrevFlight && nxPrevFlightSig === nxImgSig) { window.__nxHeroGenPromise = nxPrevFlight; return nxPrevFlight; }
+      const nxMyRunId = (window.__nxHeroRunSeq = (window.__nxHeroRunSeq || 0) + 1);
+      window.__nxHeroRunId = nxMyRunId; window.__nxHeroGenSig = nxImgSig;
+      const nxIsCurrentRun = () => window.__nxHeroRunId === nxMyRunId;
       const runTask = (async () => {
         activeRunController = new AbortController();
         const sig = activeRunController.signal;
@@ -11006,7 +11013,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         let nxKitReleased = false;
         // Timeout do pipeline Hero PNG + 2º Ângulo (FLUX 3 Edit + birefnet): 65s para concluir os 2 ângulos sem abortar cedo
         let nxHeroReady = false, nxHeroTimedOut = false;
-        const nxHeroWatchdog = setTimeout(() => { if (!nxHeroReady) { nxHeroTimedOut = true; try { myKitCtrl.abort(); } catch {} } }, 150000);
+        const nxHeroWatchdog = setTimeout(() => { if (!nxHeroReady) { nxHeroTimedOut = true; try { myKitCtrl.abort(); } catch {} } }, 240000);
         const forceSingleFromOpt = Boolean((opts && opts.forceSingleUnitIsolation) || window.NX_FORCE_ISOLATE);
         setAllButtonsDisabled(true);
         if (btnGen3Angles) {
@@ -11098,9 +11105,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               stage.innerHTML = `<div class="status-msg"><strong>🧼 Higienizando embalagem e removendo mãos...</strong><br/>FLUX.2 Edit + recorte de fundo — rótulo, marca e formato preservados</div>`;
               let res = null;
               try {
-                res = await window.NX_V5.autoClean(dataUrl1, { signal: sig, onStatus: (m) => { setCapMsg("🧼 " + m, "#fde047"); setAngleSlotState(0, m, false); } });
+                // AbortController PRÓPRIO da limpeza (não é derrubado por Cancelar/novo clique/watchdog do pipeline); single-flight por hash da imagem
+                let flight = window.__nxCleanFlight;
+                if (!flight || flight.sig !== srcSig) {
+                  try { if (flight && flight.ctl) flight.ctl.abort(); } catch {}
+                  const ctl = new AbortController();
+                  const pr = window.NX_V5.autoClean(dataUrl1, { signal: ctl.signal, stepTimeoutMs: 150000, onStatus: (m) => { if (nxIsCurrentRun()) { setCapMsg("🧼 " + m, "#fde047"); setAngleSlotState(0, m, false); } } })
+                    .then((r) => { if (r && r.ok) window.__nxCleanAsset = { ok: true, srcSig, cleaned: r.cleaned, cutData: r.cutData, check: r.check }; return r; })
+                    .finally(() => { if (window.__nxCleanFlight && window.__nxCleanFlight.sig === srcSig) window.__nxCleanFlight = null; });
+                  flight = window.__nxCleanFlight = { sig: srcSig, ctl, promise: pr };
+                }
+                res = await flight.promise;
+                if (sig.aborted && !(res && res.ok)) throw new Error("ABORTED_RUN");
               } catch (ce) {
-                if (ce && (ce.message === "ABORTED_RUN" || ce.code === "INSUFFICIENT_CREDITS" || ce.code === "FAL_BALANCE_EXHAUSTED")) throw ce;
+                if (ce && (ce.message === "ABORTED_RUN" || ce.name === "AbortError" || ce.code === "INSUFFICIENT_CREDITS" || ce.code === "FAL_BALANCE_EXHAUSTED")) {
+                  if (ce.name === "AbortError" && !sig.aborted) { const e3 = new Error("A higienização foi interrompida — tente novamente."); e3.code = "HAND_CLEAN_FAILED"; throw e3; }
+                  throw ce;
+                }
                 const e1 = new Error("Falha ao higienizar a foto (" + String((ce && ce.message) || ce).slice(0, 160) + ")."); e1.code = "HAND_CLEAN_FAILED"; throw e1;
               }
               if (!res || !res.ok) {
@@ -11448,6 +11469,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           return heroEntry;
         } catch (err) {
+          if (!nxIsCurrentRun()) return null; // execução substituída por outra foto: sai em silêncio (sem "Cancelado"/erro por cima do novo status)
           if (err && err.code === "HAND_CLEAN_FAILED") {
             window.__nxHeroCleanOk = false; window.__nxHandCleanState = "failed";
             setCapMsg("🚫 " + err.message, "#fca5a5");
@@ -11499,12 +11521,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           return null;
         } finally {
           clearTimeout(nxHeroWatchdog);
-          window.__nxHookSkip = false;
-          if (window.__nxHeroCleanOk !== true && window.__nxHandCleanState === "running") window.__nxHandCleanState = "failed";
+          if (nxIsCurrentRun()) {
+            window.__nxHookSkip = false;
+            if (window.__nxHeroCleanOk !== true && window.__nxHandCleanState === "running") window.__nxHandCleanState = "failed";
+            window.__nxHeroGenPromise = null;
+          }
           window.__nxKitRun = null;
           if (activeRunController === myKitCtrl) activeRunController = null;
-          window.__nxHeroGenPromise = null;
-          if (!nxKitReleased || !activeRunController) setAllButtonsDisabled(false);
+          if (nxIsCurrentRun() && (!nxKitReleased || !activeRunController)) setAllButtonsDisabled(false);
           if (btnGen3Angles) {
             btnGen3Angles.textContent = "✨ Gerar Imagem Hero PNG";
             btnGen3Angles.disabled = !uploadedBase64;
@@ -11522,7 +11546,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (window.__nxHookSkip || window.__NX_DISABLE_AUTO_6ANGLES__ || !dataUrl) return;
       if (dataUrl === window.__nxHeroPngDataUrl || dataUrl === window.__nxHandCleanedSource) return; // já é o ativo higienizado
       const sig = String(dataUrl.length) + ":" + String(dataUrl).slice(-48);
-      if (sig === nxAutoCleanSig && window.__nxHandCleanState === "running") return;
+      if (sig === nxAutoCleanSig && (window.__nxHandCleanState === "running" || window.__nxHandCleanState === "ok")) return; // mesma imagem (importação de link dispara várias vezes)
+      if (window.__nxHeroGenPromise && window.__nxHeroGenSig === sig) return;
       nxAutoCleanSig = sig;
       // nova foto: derruba o ativo anterior e qualquer cache que possa conter mão; o botão de gerar fica bloqueado até a limpeza terminar
       try { window.NX_V5 && window.NX_V5.purgeHandCaches && window.NX_V5.purgeHandCaches(); } catch {}
@@ -11530,6 +11555,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       try { setAllButtonsDisabled(false); } catch {}
       clearTimeout(nxAutoCleanTimer);
       nxAutoCleanTimer = setTimeout(() => {
+        // só chega aqui para uma foto DIFERENTE da que está em andamento: a execução antiga é cancelada de forma silenciosa (nxIsCurrentRun)
+        try { if (window.__nxCleanFlight && window.__nxCleanFlight.sig !== sig && window.__nxCleanFlight.ctl) window.__nxCleanFlight.ctl.abort(); } catch {}
         try { if (activeRunController) activeRunController.abort(); } catch {}
         window.__nxHeroGenPromise = null;
         generateSingleHeroPng({ forceFresh: true, auto: true });
@@ -18944,8 +18971,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=551"></script>
-  <script src="./nexora-homologacao.js?v=551"></script>
+  <script src="./nexora-v5-commercial.js?v=552"></script>
+  <script src="./nexora-homologacao.js?v=552"></script>
 
 <script>
 (function(){
