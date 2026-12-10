@@ -3583,6 +3583,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     let activeVideoBlobUrl = "";
     let activeRunController = null;
     let lastMasterSession = null;
+    window.__nxHasMasterSession = function () { return !!(lastMasterSession && Array.isArray(lastMasterSession.mediaItems) && lastMasterSession.mediaItems.length); };
     let importedLabFile = null;
     let importedLabArrayBuf = null;
     let importedLabPreviewUrl = "";
@@ -4630,29 +4631,65 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
       return { imageUrl: null, engine: "", error: lastErr };
     }
 
-    async function fetchMediaBlob(url) {
-      // v178c: valida o corpo (tamanho mínimo e tipo) — página de erro/JSON nunca vira "MP4"; log claro do motivo de cada tentativa; direto (CORS) -> proxy do servidor (mesma origem, sem CORS)
-      const okBlob = (b, via) => {
-        if (!b || b.size < 512) { console.warn("[v178c] download inválido (" + via + "): " + (b ? b.size : 0) + " bytes"); return false; }
-        if (/^(text\/|application\/json)/i.test(b.type || "")) { console.warn("[v178c] download inválido (" + via + "): tipo " + b.type + " (resposta de erro, não mídia)"); return false; }
-        return true;
-      };
-      const okBlobAsync = async (b, via) => { // v181: valida 'ftyp' antes de aceitar vídeo
-        if (!okBlob(b, via)) return false;
-        if (/^video\//i.test(b.type || "") || /\.mp4(\?|#|$)/i.test(String(url))) {
+    // v182: download de mídia SEM fallback SPA — 1) fetch direto na URL externa https (fal.media/fal.run); 2) POST /api/generate {action:"proxy_media", url}. Nunca GET em rota relativa/do próprio origin (o Pages devolveria o index.html).
+    async function nxFetchMediaV182(url, tmo) {
+      const s = String(url || "").trim();
+      if (s.startsWith("blob:") || s.startsWith("data:")) return await (await fetch(s)).blob();
+      let parsed = null;
+      try { parsed = new URL(s, window.location.href); } catch {}
+      const isExternalHttps = !!parsed && /^https:$/i.test(parsed.protocol) && /^https:\/\//i.test(s) && parsed.origin !== window.location.origin;
+      const isAudioImg = /\.(png|jpe?g|webp|gif|mp3|wav|m4a|ogg)(\?|#|$)/i.test(s);
+      const wantsMp4 = /\.mp4(\?|#|$)/i.test(s) || (/fal\.media|fal\.run|v\d*\.fal/i.test(s) && !isAudioImg);
+      const timeout = tmo || 60000;
+      const why = [];
+      const validate = async (b, via) => {
+        if (!b || b.size < 512) { why.push(via + ": corpo vazio/pequeno (" + (b ? b.size : 0) + "B)"); return false; }
+        if (/^(text\/|application\/json)/i.test(b.type || "")) { why.push(via + ": tipo " + b.type + " (não é mídia)"); return false; }
+        if (wantsMp4 || /^video\//i.test(b.type || "")) {
           const sn = await nxSniffMp4(b);
-          if (!sn.ok) { console.warn("[v181] download inválido (" + via + "): sem ftyp, ascii:", sn.ascii); return false; }
+          if (!sn.ok) { why.push(via + ": sem ftyp, ascii: " + sn.ascii); console.warn("[v182] download inválido (" + via + "): sem ftyp, ascii:", sn.ascii); return false; }
         }
         return true;
       };
-      let directBad = false; // v178d: se a rota direta (IPv4 externa) falhou/estourou 5s, as próximas tentativas vão direto ao proxy da mesma origem
-      for (let a = 0; a < 2; a++) {
-        if (!directBad) try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 5000); const d = await fetch(url, { mode: "cors", signal: c.signal }); clearTimeout(t); if (d.ok) { const b = await d.blob(); if (await okBlobAsync(b, "direto")) return b; } else console.warn("[v178c] download direto HTTP " + d.status); directBad = true; } catch (e) { directBad = true; console.warn("[v178d] download direto falhou/estourou 5s (CORS/rede) — usando proxy:", e && e.message || e); }
-        try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 30000); const p = await fetch(`/api/generate?proxyUrl=${encodeURIComponent(url)}`, { signal: c.signal }); clearTimeout(t); if (p.ok) { const b = await p.blob(); if (await okBlobAsync(b, "proxy")) return b; } else console.warn("[v178c] download via proxy HTTP " + p.status); } catch (e) { console.warn("[v178c] download via proxy falhou:", e && e.message || e); }
-        await sleep(700);
+      if (!isExternalHttps) {
+        // v182: URL relativa/do próprio origin NUNCA é baixada como vídeo (cairia no index.html do SPA)
+        if (wantsMp4 || !isAudioImg) {
+          window.__nxLastMp4Error = "URL de vídeo não-externa bloqueada: " + s.slice(0, 120);
+          console.error("[v182] bloqueado download de vídeo em URL relativa/same-origin:", s.slice(0, 160));
+          throw new Error("URL de mídia inválida (não é https externa): " + s.slice(0, 80));
+        }
+        const r = await fetch(s);
+        if (!r.ok) throw new Error("Falha ao baixar mídia local (HTTP " + r.status + ").");
+        const b = await r.blob();
+        if (!(await validate(b, "local"))) throw new Error("Falha ao baixar mídia local: " + why.join(" | "));
+        return b;
       }
-      throw new Error("Falha ao baixar mídia da fal.ai.");
+      for (let a = 0; a < 3; a++) {
+        // 1ª tentativa: fetch direto na URL externa (CORS)
+        try {
+          const c = new AbortController(); const t = setTimeout(() => c.abort(), a === 0 ? Math.min(timeout, 20000) : timeout);
+          try {
+            const d = await fetch(s, { mode: "cors", signal: c.signal });
+            if (d.ok) { const b = await d.blob(); if (await validate(b, "direto")) return b; } else why.push("direto: HTTP " + d.status);
+          } finally { clearTimeout(t); }
+        } catch (e) { why.push("direto: " + (e && e.message || e)); }
+        // 2ª tentativa: POST /api/generate (proxy_media) — POST nunca cai no fallback HTML
+        try {
+          const c = new AbortController(); const t = setTimeout(() => c.abort(), timeout);
+          try {
+            const p = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "proxy_media", url: s }), signal: c.signal });
+            if (p.ok) { const b = await p.blob(); if (await validate(b, "proxy")) return b; }
+            else { let det = ""; try { det = (await p.text()).slice(0, 200); } catch {} why.push("proxy: HTTP " + p.status + " " + det); }
+          } finally { clearTimeout(t); }
+        } catch (e) { why.push("proxy: " + (e && e.message || e)); }
+        await sleep(700 * (a + 1));
+      }
+      window.__nxLastMp4Error = why.join(" | ");
+      console.warn("[v182] falha no download:", why);
+      throw new Error("Falha ao baixar mídia da fal.ai. " + why.slice(-2).join(" | "));
     }
+    window.nxFetchMediaV182 = nxFetchMediaV182;
+    async function fetchMediaBlob(url) { return nxFetchMediaV182(url, 60000); }
 
     function blobToDataUrl(blob) {
       return new Promise((resolve, reject) => {
@@ -14071,7 +14108,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               if (r1.ok) blob = await r1.blob();
             } catch {}
             if (!blob) {
-              const r2 = await rawFetch(`/api/generate?proxyUrl=${encodeURIComponent(rawSrc)}`);
+              const r2 = await rawFetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "proxy_media", url: rawSrc }) });
               if (r2.ok) blob = await r2.blob();
             }
             if (!blob) return rawSrc;
@@ -15299,36 +15336,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     } catch { return false; }
   };
   window.fetchMediaBlob = async function (url) {
-    const s = String(url || "");
-    if (s.startsWith("blob:") || s.startsWith("data:")) return await (await fetch(s)).blob();
-    const tmo = getTargetSec() >= 20 ? 90000 : 60000;
-    const wantsMp4 = /\.mp4(\?|#|$)/i.test(s) || /fal\.media|v\d*\.fal/i.test(s) && !/\.(png|jpe?g|webp|mp3|wav|m4a)(\?|#|$)/i.test(s);
-    const why = [];
-    for (let a = 0; a < 3; a++) {
-      // v181: direto (CORS) primeiro; se vier conteúdo inválido, cai no proxy (e vice-versa)
-      for (const u of [s, `/api/generate?proxyUrl=${encodeURIComponent(s)}`]) {
-        const c = new AbortController();
-        const t = setTimeout(() => c.abort(), tmo);
-        const via = u === s ? "direto" : "proxy";
-        try {
-          const r = await fetch(u, u === s ? { mode: "cors", signal: c.signal } : { signal: c.signal });
-          if (r.ok) {
-            const b = await r.blob();
-            if (b.size > 0 && (!wantsMp4 || await window.nxBlobIsValidMp4(b))) return b;
-            why.push(via + ": corpo inválido (" + b.size + "B, " + (b.type || "?") + ")");
-            console.warn("[v181] " + via + " devolveu corpo que não é MP4 (sem ftyp)");
-          } else {
-            let detail = "";
-            try { detail = (await r.text()).slice(0, 200); } catch {}
-            why.push(via + ": HTTP " + r.status + " " + detail);
-            console.warn("[v181] " + via + " HTTP " + r.status, detail);
-          }
-        } catch (e) { why.push(via + ": " + (e && e.message || e)); } finally { clearTimeout(t); }
-      }
-      await wait(800 * (a + 1));
-    }
-    window.__nxLastMp4Error = why.join(" | ");
-    throw new Error("Falha ao baixar mídia da fal.ai. " + why.slice(-2).join(" | "));
+    // v182: delega ao download seguro (direto externo -> POST proxy_media); sem GET em rota do próprio origin
+    return window.nxFetchMediaV182(url, getTargetSec() >= 20 ? 90000 : 60000);
   };
 
   // ---------------------------------------------------------------------
@@ -17997,7 +18006,7 @@ window.nxLockedEnvFor = function () {
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
 <script src="./nexora-saas.js?v=118"></script>
-  <script src="./nexora-cinema-ui.js?v=180"></script>
+  <script src="./nexora-cinema-ui.js?v=182"></script>
 
 <script>
 (function(){
@@ -18242,6 +18251,52 @@ window.NEXORA_FIVE_CUT_CONFIG = {
   requirePainHook: true,
   strongCtaRequired: true
 };
+</script>
+<script>
+/* v182: limpa URLs relativas/HTML salvas (3D #N salvo) e liga o botão "Tentar Montar MP4 Novamente" após F5 */
+(function () {
+  var okUrl = function (u) { return typeof u === "string" && /^https:\/\/[^\s<>"']+$/i.test(u) && u.indexOf("<") < 0; };
+  var cleanArr = function (a) { return Array.isArray(a) ? a.map(function (u) { return u == null ? u : (okUrl(u) || /^(blob|data):/i.test(u) ? u : null); }) : a; };
+  function cleanValue(v) { // percorre JSON salvo e anula URLs de clipe inválidas
+    if (!v || typeof v !== "object") return v;
+    ["readyClipUrls", "keyframeUrls", "clipUrls", "videoUrls"].forEach(function (k) { if (k in v) v[k] = cleanArr(v[k]); });
+    Object.keys(v).forEach(function (k) { if (v[k] && typeof v[k] === "object") cleanValue(v[k]); });
+    return v;
+  }
+  function purgeStore(st) {
+    try {
+      for (var i = st.length - 1; i >= 0; i--) {
+        var k = st.key(i); if (!k || !/nx|nexora/i.test(k)) continue;
+        var raw = st.getItem(k); if (!raw) continue;
+        if (/<!doctype html|<html/i.test(raw.slice(0, 200))) { st.removeItem(k); continue; }
+        if (/readyClipUrls|keyframeUrls|clipUrls|videoUrls/.test(raw)) {
+          try { var o = JSON.parse(raw), before = raw, after = JSON.stringify(cleanValue(o)); if (after !== before) st.setItem(k, after); } catch (e) {}
+        }
+      }
+    } catch (e) {}
+  }
+  function purgeAll() {
+    purgeStore(window.localStorage); purgeStore(window.sessionStorage);
+    try { var s = window.lastMasterSession; if (s) { s.readyClipUrls = cleanArr(s.readyClipUrls); s.keyframeUrls = cleanArr(s.keyframeUrls); } } catch (e) {}
+    document.querySelectorAll("a.clip-chip").forEach(function (a) { if (!okUrl(a.getAttribute("href") || "")) a.remove(); });
+  }
+  window.nxPurgeInvalidClipUrlsV182 = purgeAll;
+  document.addEventListener("DOMContentLoaded", function () {
+    purgeAll();
+    // delegação: funciona para o botão renderizado a qualquer momento (inclusive após F5)
+    document.addEventListener("click", function (ev) {
+      var b = ev.target && ev.target.closest && ev.target.closest("#btnRetryMountZeroCr");
+      if (!b || b.dataset.nxV182Bound === "1") return;
+      b.dataset.nxV182Bound = "";
+      try {
+        if (typeof retryMountLastSession === "function" && window.__nxHasMasterSession && window.__nxHasMasterSession()) return; // já tratado pelo listener original
+      } catch (e) {}
+      ev.preventDefault();
+      var st = document.getElementById("stage");
+      if (st && !(window.__nxHasMasterSession && window.__nxHasMasterSession())) st.insertAdjacentHTML("afterbegin", '<div class="err-msg">A sessão anterior foi perdida ao recarregar a página. Gere o vídeo novamente (cortes salvos no cache são reaproveitados).</div>');
+    });
+  });
+})();
 </script>
 </body>
 </html>

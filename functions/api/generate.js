@@ -1719,7 +1719,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v181";
+const PIPELINE_VERSION = "v182";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -4609,12 +4609,19 @@ export async function onRequestGet(context) {
     });
   }
 
-  const proxyUrl = urlObj.searchParams.get("proxyUrl");
+  return proxyMediaResponse(urlObj.searchParams.get("proxyUrl"));
+}
+
+// v182: proxy de mídia compartilhado (GET legado ?proxyUrl= e POST action:"proxy_media" { url }) — só hosts externos allowlisted, nunca o próprio origin
+async function proxyMediaResponse(proxyUrl) {
   if (!proxyUrl) {
     return jsonResponse({ error: "Parâmetro proxyUrl ausente." }, 400);
   }
   try {
     const parsed = new URL(proxyUrl);
+    if (parsed.protocol !== "https:") {
+      return jsonResponse({ error: "Somente URLs https externas são permitidas no proxy." }, 400);
+    }
     const allowedHosts = ["fal.media", "storage.googleapis.com", "queue.fal.run", "fal.run"];
     const okHost = allowedHosts.some(
       (h) => parsed.hostname === h || parsed.hostname.endsWith(`.${h}`)
@@ -4926,6 +4933,11 @@ export async function onRequestPost(context) {
         clipBudget: budgetSummary(env),
         ...listarOpcoesInterface(),
       });
+    }
+
+    // v182: download de mídia (fal.media/fal.run) via POST — POST nunca cai no fallback SPA (index.html) do Pages
+    if (action === "proxy_media") {
+      return proxyMediaResponse(String(body.url || body.proxyUrl || "").trim());
     }
 
     if (action === "sanitize_script") {
