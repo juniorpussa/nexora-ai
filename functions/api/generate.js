@@ -3229,7 +3229,7 @@ async function generateNarrationScript(body, falKey) {
   const range = sec <= 12
     ? { min: 208, target: 218, max: 228 } // v150: +13 caracteres (comercial de cinema)
     : sec <= 17
-      ? { min: 290, target: 305, max: 320 }
+      ? { min: 310, target: 325, max: 340 } // V5.0: 15s = ~310–340 caracteres (inicia em 0,1s e fecha até 14,5s)
       : sec <= 24
         ? { min: 390, target: 410, max: 430 }
         : { min: 580, target: 605, max: 630 };
@@ -4494,7 +4494,7 @@ async function creativeDirector(body, falKey) {
   const specs = cleanInlineText(String(body?.specsSummary || ""), 500);
   const macroField = cleanInlineText(String(body?.macroDetail || ""), 240);
   const sec = Number(body?.durationSec || body?.sec || 10) || 10;
-  const targetChars = sec <= 12 ? 218 : sec <= 17 ? 308 : sec <= 24 ? 410 : 615;
+  const targetChars = sec <= 12 ? 218 : sec <= 17 ? 325 : sec <= 24 ? 410 : 615;
   const universe = cleanInlineText(String(body?.universeScene || ""), 300);
   const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "termine com UMA CTA forte de benefício" : "abra com um GANCHO FORTÍSSIMO nos 2 primeiros segundos (quebra de padrão ou dor direta resolvida na hora; nunca abertura morna/descritiva) e termine com UMA CTA contendo exatamente 'clique na sacolinha aqui embaixo' (PROIBIDO 'carrinho', 'link abaixo', 'link na bio', falsa escassez e repetir na CTA expressões da abertura)";
   const extraImgs = (Array.isArray(body?.images) ? body.images : []).slice(0, 2).map((x) => normalizeSingleImage(x, "image/jpeg")).filter(Boolean);
@@ -5250,6 +5250,225 @@ async function handleHomologAction(action, body, ctx) {
   });
 }
 
+// ============================================================================
+// COMERCIAL V5.0 — 3 BLOCOS (motores homologados nos Testes 01/02/03 ligados ao fluxo principal "Gerar Vídeo")
+//   Bloco 1 (gancho + transição imersiva): Kling 3.0 Pro first-last-frame (quadro temático do nicho -> Hero PNG limpo no palco)
+//   Bloco 2 (prova de uso): Kling 2.6 Pro image-to-video, cena humana/lifestyle 100% SEM produto (T2I puro, nenhuma foto do produto enviada)
+//   Bloco 3 (hero blindado): FLUX.2 Edit (remove só mão/dedos) + birefnet + Kling 2.6 Pro; rótulo = pixels do Hero PNG
+// Ações: v5_start | v5_step. Prompts 100% do servidor (o cliente só escolhe passo/tema da allowlist).
+// Créditos: debitados SÓ nos passos de vídeo (mesma função/RPC do fluxo atual) com estorno automático se o envio à fila falhar
+// e `charged` devolvido para o estorno do poll. Passos de imagem são gratuitos, mas exigem token assinado (uid + plano) emitido
+// em v5_start, que só sai com saldo suficiente para o comercial inteiro.
+// ============================================================================
+const V5_CREDITS = { video_b1: 5, video_b2: 3, video_b3: 3 };
+const V5_NEG_HERO = "text changes, new text, morphing, deformed label, mirrored text, extra objects, hands, fingers, people, spinning product, wobble, tilting, flicker, strobe, blur, distort, low quality, watermark, logo, subtitles";
+const V5_NEG_ACTION = "product, jar, bottle, tub, container, packaging, box, label, text, letters, logos, watermark, subtitles, extra limbs, extra fingers, deformed hands, fused fingers, morphing, flicker, strobe, blur, distort, low quality, cross-dissolve";
+const V5_STILL_TAIL = " Photorealistic 9:16 vertical cinematic frame, correct human anatomy with five fingers per hand when hands are visible, shallow depth of field. No text, no letters, no logos, no watermark, no products, no packaging, no jar, no bottle.";
+const V5_THEMES = {
+  sport: {
+    accent: "graphite and red",
+    hook: "explosive athletic energy: an adult woman boxer throwing a powerful punch toward the camera in a dark gym, sweat spray, chalk dust and warm sparks frozen in a hard side light beam.",
+    action: [
+      "a muscular adult woman athlete mid-stride sprinting forward inside a dark industrial gym hall, dynamic three-quarter side view, natural skin texture and sweat, strong side rim light plus warm key light, volumetric haze.",
+      "a fit adult man performing a powerful barbell deadlift in a dark gym with chalk dust rising, dynamic low angle, strong side rim light, volumetric haze.",
+    ],
+  },
+  beauty: {
+    accent: "soft rose and champagne gold",
+    hook: "a sensory burst of glowing luminous droplets and silky light particles splashing in mid-air against a soft blurred rose-gold bokeh, a luxurious beauty commercial moment.",
+    action: [
+      "a radiant adult woman with healthy glowing skin smiling and softly touching her cheek with bare hands in a bright elegant bathroom with soft window light, empty hands, nothing held.",
+      "a close portrait of an adult woman brushing her hair back and looking at the camera with a confident smile in warm vanity mirror light, empty hands, nothing held.",
+    ],
+  },
+  tech: {
+    accent: "electric blue and violet",
+    hook: "an energetic burst of cyan and violet light streaks and glowing particles exploding toward the camera in a dark futuristic studio, sharp lens flares, a high-tech commercial impact moment.",
+    action: [
+      "an adult person walking through a modern city street at night with neon reflections on wet asphalt, tracking side view, natural motion, empty hands, nothing held.",
+      "an adult person at a modern desk typing on a laptop with a monitor glow in a dim creative studio, close dynamic angle, nothing else on the desk.",
+    ],
+  },
+  fashion: {
+    accent: "warm cream and deep black",
+    hook: "a burst of fabric-like flowing light ribbons and golden dust particles sweeping across a dark elegant fashion studio with a hard side light beam, a luxury runway impact moment.",
+    action: [
+      "an adult model walking confidently toward the camera in a bright minimalist loft with soft window light, fluid movement, empty hands, nothing held.",
+      "an adult woman turning and adjusting her jacket in front of a clean concrete wall in golden hour light, dynamic three-quarter angle, empty hands.",
+    ],
+  },
+  home: {
+    accent: "warm wood and soft white",
+    hook: "a burst of warm sunlight rays and floating dust particles sweeping through a cozy modern living room, light beams and gentle golden sparkles, a home lifestyle impact moment.",
+    action: [
+      "an adult person happily walking through a bright modern kitchen opening a window to morning light, fluid tracking movement, empty hands, nothing held, clean uncluttered counters.",
+      "an adult person relaxing on a sofa in a cozy sunlit living room, stretching and smiling, close dynamic angle, nothing else in frame.",
+    ],
+  },
+  auto: {
+    accent: "steel grey and amber",
+    hook: "a burst of amber light streaks and sparks sweeping across a dark garage studio with a hard side light beam and metallic reflections, a high-performance automotive impact moment.",
+    action: [
+      "an adult driver walking toward a parked dark car at golden hour on an empty road, low tracking angle, empty hands, nothing held.",
+      "an adult person closing a car door and smiling in a clean modern garage with warm light, dynamic three-quarter angle, empty hands.",
+    ],
+  },
+  pet: {
+    accent: "warm green and sunlight yellow",
+    hook: "a burst of sunlit golden particles and floating grass seeds sweeping through a bright park with a strong side light beam, a joyful pet lifestyle impact moment.",
+    action: [
+      "an adult person running joyfully with a happy golden retriever across a sunny park, low tracking side view, natural motion, empty hands.",
+      "an adult person crouching and petting a calm happy dog on a sunlit living room floor, close warm light, empty hands.",
+    ],
+  },
+  generic: {
+    accent: "graphite and warm gold",
+    hook: "a burst of light streaks, glowing dust and sparks sweeping toward the camera in a dark premium studio with a hard side light beam, a high-impact commercial opening moment.",
+    action: [
+      "an adult person smiling and walking confidently through a bright modern space with soft window light, fluid tracking movement, empty hands, nothing held.",
+      "an adult person in a lively everyday lifestyle moment, dynamic three-quarter close angle with natural light, empty hands, nothing held.",
+    ],
+  },
+};
+function v5Theme(key) { return V5_THEMES[String(key || "")] ? String(key) : "generic"; }
+function v5Prompts(themeKey, actionIdx) {
+  const t = V5_THEMES[v5Theme(themeKey)];
+  const acts = t.action;
+  return {
+    still_hook: "Photorealistic 9:16 vertical cinematic frame of " + t.hook + " Palette: " + t.accent + "." + V5_STILL_TAIL,
+    still_stage: "Photorealistic 9:16 vertical empty premium stage: a polished dark metal podium with a mirror-like reflection in the lower third, two soft volumetric spotlight beams from above, subtle " + t.accent + " rim light, gentle haze, calm EMPTY center of the podium reserved for a product, nothing on the surface. No product, no people, no hands, no text, no letters, no logos, no watermark.",
+    still_studio: "Photorealistic 9:16 vertical empty premium product photography studio: seamless dark graphite backdrop and a brushed-steel tabletop in the lower third, large soft key light from the upper left, subtle cool rim light on the right with " + t.accent + " accents, gentle volumetric haze, shallow depth of field, calm EMPTY center area on the tabletop reserved for a product, nothing on the surface. No product, no jar, no people, no hands, no text, no letters, no logos, no watermark.",
+    still_action: "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2: " + acts[Math.abs(actionIdx | 0) % acts.length] + " Natural skin texture, authentic lifestyle moment." + V5_STILL_TAIL,
+    hand: "Photo edit, strictly minimal: remove ONLY the human hand, fingers and fingernails touching or holding the product (if there is none, change nothing), and reconstruct the small hidden part of the container behind them (same color, material and curvature as the visible side). Keep EVERY other pixel of the product identical: front label, brand name, product name, typography, colors, seals, lid and proportions must stay exactly as photographed; do not redraw, repaint, translate, blur, restyle, recolor or move anything. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
+    video_b1: "One continuous immersive cinematic transition from the first frame to the last frame: the camera pushes forward through the energy of the first scene; the particles, motion and light streaks sweep across the lens and turn into volumetric light beams that reveal a polished metal stage; the camera then settles into a slow gentle push-in on the stage where the product stands rigid, unchanged and centered, label facing the camera. Particles and light only travel through the scene and never cover, distort or alter the product or its label. Smooth, no flicker, no strobe, no cross-dissolve ghosting.",
+    video_b2: "One single continuous shot of real, natural human motion: the person moves with correct anatomy, perfect hands with five fingers, and natural weight; the camera performs a real dynamic tracking move with subtle handheld energy and real depth parallax, shallow depth of field, cinematic rim lighting. The hands are empty: no object, product, jar or packaging appears anywhere. No cuts, no flicker.",
+    video_b3: "Premium commercial hero product shot. The product container is a rigid object that stays perfectly still, upright and centered with its front label facing the camera the whole time; its label, brand text, colors and geometry never change and the label stays sharp and readable until the last frame. ONLY the camera moves: a slow, smooth push-in of about 5 percent with an orbit of no more than 8 degrees that never hides the front label, while a soft light sweep and a dynamic rim light glide across the studio background and the steel surface, with a few floating dust particles in the background only. Cinematic shallow depth of field, stable, no flicker, no cuts, ends on a calm stable frontal hero frame.",
+  };
+}
+// plano de blocos por duração: 10s (3 blocos aparados), 15s (3×5s), 20s (4×5s), 30s (6×5s)
+function v5BlockCount(sec) {
+  const s = Number(sec) || 15;
+  return { actions: s <= 12 ? 1 : s <= 17 ? 1 : s <= 24 ? 2 : 4 };
+}
+function v5TotalCredits(sec) {
+  return V5_CREDITS.video_b1 + V5_CREDITS.video_b3 + V5_CREDITS.video_b2 * v5BlockCount(sec).actions;
+}
+function v5StepAllowed(step, sec) {
+  const n = v5BlockCount(sec).actions;
+  if (["hand", "cutout", "still_hook", "still_stage", "still_studio", "video_b1", "video_b3"].includes(step)) return true;
+  const m = /^(still_action|video_b2):(\d+)$/.exec(step);
+  return Boolean(m && Number(m[2]) < n);
+}
+async function signV5Token(env, payload) {
+  const secret = fallbackSecret(env);
+  if (!secret) return "";
+  const body = b64urlEncode(JSON.stringify({ ...payload, k: "v5", exp: Math.floor(Date.now() / 1000) + 3600 }));
+  return `${body}.${await hmacHex(secret, body)}`;
+}
+async function verifyV5Token(env, token, uid) {
+  try {
+    const [body, sig] = String(token || "").split(".");
+    const secret = fallbackSecret(env);
+    if (!body || !sig || !secret || (await hmacHex(secret, body)) !== sig) return null;
+    const p = JSON.parse(b64urlDecode(body));
+    return p && p.k === "v5" && p.uid === uid && Number(p.exp) >= Date.now() / 1000 ? p : null;
+  } catch (_) { return null; }
+}
+async function readUserCredits(env, userId) {
+  try {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=credits`, {
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
+    });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    const n = Number(rows?.[0]?.credits);
+    return Number.isFinite(n) ? n : null;
+  } catch (_) { return null; }
+}
+
+async function handleV5Action(action, body, ctx) {
+  const { env, falKey, user } = ctx;
+  if (action === "v5_start") {
+    const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.sec) || 15));
+    const need = v5TotalCredits(sec);
+    const bal = await readUserCredits(env, user.id);
+    if (bal !== null && bal < need) {
+      return jsonResponse({ error: `Seus créditos não cobrem o comercial V5.0 de ${sec}s (necessário: ${need}, saldo: ${bal}). Recarregue seu saldo ou assine um plano.`, code: "INSUFFICIENT_CREDITS", credits: bal }, 402);
+    }
+    const token = await signV5Token(env, { uid: user.id, sec, id: crypto.randomUUID() });
+    if (!token) return jsonResponse({ error: "Segredo de assinatura ausente no servidor.", code: "V5_NO_SECRET" }, 500);
+    return jsonResponse({ ok: true, token, sec, actions: v5BlockCount(sec).actions, creditsNeeded: need, charged: 0 });
+  }
+  const tk = await verifyV5Token(env, body.token, user.id);
+  if (!tk) return jsonResponse({ error: "Sessão do comercial V5.0 inválida ou expirada — gere novamente.", code: "V5_BAD_TOKEN" }, 400);
+  const step = String(body.step || "").trim();
+  if (!v5StepAllowed(step, tk.sec)) return jsonResponse({ error: "Passo V5.0 não permitido.", code: "V5_BAD_STEP" }, 400);
+  const base = step.split(":")[0];
+  const idx = Number(step.split(":")[1] || 0) || 0;
+  const P = v5Prompts(body.theme, idx);
+  const isVideo = base.startsWith("video_");
+  const creditCost = isVideo ? V5_CREDITS[base] : 0;
+
+  let endpoint = "";
+  let payload = null;
+  if (base === "hand") {
+    const img = homologImg(body.imageUrl);
+    if (!img) return jsonResponse({ error: "Envie a foto frontal do produto.", code: "V5_BAD_INPUT" }, 400);
+    endpoint = ANGLE_MODEL_FLUX2_EDIT; // sem image_size: preserva a proporção/rótulo da foto original
+    payload = { prompt: P.hand, image_urls: [img], num_images: 1, output_format: "png" };
+  } else if (base === "cutout") {
+    const img = homologImg(body.imageUrl);
+    if (!img) return jsonResponse({ error: "Imagem sem mão ausente.", code: "V5_BAD_INPUT" }, 400);
+    endpoint = "fal-ai/birefnet"; // birefnet travado
+    payload = { image_url: img, output_format: "png" };
+  } else if (base.startsWith("still_")) {
+    endpoint = DEFAULT_SCENE_MODEL_T2I; // T2I puro: nunca recebe foto do produto
+    payload = { prompt: P[base], image_size: "portrait_16_9", num_images: 1, output_format: "jpeg" };
+  } else if (base === "video_b1") {
+    const first = homologImg(body.firstFrameUrl), last = homologImg(body.lastFrameUrl);
+    if (!first || !last) return jsonResponse({ error: "Envie o quadro inicial e o final do Bloco 1.", code: "V5_BAD_INPUT" }, 400);
+  } else {
+    const img = homologImg(body.imageUrl);
+    if (!img) return jsonResponse({ error: "Imagem inicial ausente.", code: "V5_BAD_INPUT" }, 400);
+  }
+
+  let debited = 0;
+  if (creditCost > 0) {
+    const debit = await deductUserCredits(env, user.id, creditCost, "v5_" + base, "Comercial V5.0 (" + base + ")");
+    if (!debit.ok) return jsonResponse({ error: "Seus créditos acabaram! Recarregue seu saldo ou assine um plano para continuar gerando.", code: "INSUFFICIENT_CREDITS", credits: debit.newBalance }, 402);
+    debited = creditCost;
+  }
+  try {
+    if (base === "video_b1") {
+      const [f, l] = await Promise.all([homologHostImage(falKey, homologImg(body.firstFrameUrl)), homologHostImage(falKey, homologImg(body.lastFrameUrl))]);
+      endpoint = HOMOLOG_VIDEO_ENGINES.kling3.endpoint;
+      payload = { prompt: P.video_b1, start_image_url: f, end_image_url: l, duration: "5", generate_audio: false, negative_prompt: V5_NEG_HERO };
+    } else if (base === "video_b2" || base === "video_b3") {
+      endpoint = CLIP_MODEL_KLING26_PRO;
+      payload = { prompt: base === "video_b2" ? P.video_b2 : P.video_b3, start_image_url: await homologHostImage(falKey, homologImg(body.imageUrl)), duration: "5", generate_audio: false, negative_prompt: base === "video_b2" ? V5_NEG_ACTION : V5_NEG_HERO };
+    }
+    const up = await falFetch(endpoint, falKey, "POST", payload);
+    if (!up || !up.ok) {
+      if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Falha ao iniciar passo V5.0");
+      const errMsg = formatFalError(up?.data, "Falha ao iniciar passo do comercial V5.0.");
+      const bal = isFalBalanceExhausted(up?.data);
+      return jsonResponse({ error: `${errMsg} [HTTP ${Number(up?.status || 0)}]`, code: bal ? "FAL_BALANCE_EXHAUSTED" : "V5_UPSTREAM", refunded: debited > 0 }, bal ? 503 : 502);
+    }
+    const upData = up.data || {};
+    const statusUrl = normalizeFalQueueUrl(upData.status_url || upData.statusUrl) || buildQueueUrlFromRequestId(endpoint, upData.request_id || upData.requestId);
+    const responseUrl = normalizeFalQueueUrl(upData.response_url || upData.responseUrl) || (statusUrl ? statusUrl.replace(/\/status\/?$/, "") : "");
+    const media = extractMediaUrls(upData);
+    return jsonResponse({
+      ...upData, ok: true, step, engine: endpoint, statusUrl, responseUrl,
+      ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}), ...(media.videoUrl ? { videoUrl: media.videoUrl } : {}),
+      charged: debited, creditCost: debited,
+    });
+  } catch (e) {
+    if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Erro inesperado V5.0");
+    return jsonResponse({ error: "Falha ao iniciar passo do comercial V5.0: " + String(e && e.message || e).slice(0, 200), code: "V5_ERROR", refunded: debited > 0 }, 502);
+  }
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
 
@@ -5346,6 +5565,11 @@ export async function onRequestPost(context) {
     // HOMOLOGAÇÃO V5.0: ações isoladas, tratadas ANTES de qualquer débito e sem tocar no fluxo do comercial completo
     if (action === "homolog_start" || action === "homolog_step" || action === "homolog_ocr") {
       return handleHomologAction(action, body, { env, falKey, user });
+    }
+
+    // COMERCIAL V5.0 (3 blocos): passos tratados aqui; débito de créditos só nos vídeos, com estorno
+    if (action === "v5_start" || action === "v5_step") {
+      return handleV5Action(action, body, { env, falKey, user });
     }
 
     // v48: roteiro de narração inédito (0 créditos, exige login)

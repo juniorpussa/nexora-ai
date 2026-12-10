@@ -6625,12 +6625,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const hasRealCuts = Array.isArray(segments) && segments.length > 1;
         // v148: dual de 5 cortes — whoosh limpo (sem snap/clique, ganho contido sem clipar) nos cortes 2,0/4,0/6,0/8,0s
         const isDualSfx = Array.isArray(segments) && segments.length >= 5 && segments.some((sg) => sg && sg.dualScene >= 0) /* v175: 10/15/20/30s */;
-        if (isDualSfx) {
+        const isV5Sfx = Boolean(window.__nxV5Active) && Array.isArray(segments) && segments.length >= 3; // V5.0: whoosh + sub-drop em TODO corte; impacto mais forte nas viradas de bloco (5,0s e 10,0s)
+        if (isDualSfx || isV5Sfx) {
           const cleanScale = (voiceMixedOk ? 0.98 : 1.10) * (fxOn ? 1 : 0.85); // v151: SFX bem audíveis em cada corte
           // v171: whoosh estéreo + sub-drop cravados em TODAS as trocas (0,0 / 1,25 / 2,5 / 3,75 / 5,0 / 6,25 / 7,5 / 8,75 s); sub mais forte em 0,0 / 3,75 / 8,75 s
           for (let idx = 0; idx < segments.length; idx++) {
             const cutT = idx === 0 ? 0 : segments[idx].start;
-            const strong = idx === 0 || idx % 8 === 3 || idx === segments.length - 1;
+            const strong = isV5Sfx
+              ? (idx === 0 || idx === segments.length - 1 || (segments[idx].act && segments[idx - 1].act && segments[idx].act.v5Kind !== segments[idx - 1].act.v5Kind))
+              : (idx === 0 || idx % 8 === 3 || idx === segments.length - 1);
             scheduleTvWhoosh(offCtx, comp, nBuf, cutT, cleanScale, idx % 2 === 0 ? 1 : -1);
             scheduleTvSubDrop(offCtx, comp, cutT, (strong ? 1.15 : 0.80) * cleanScale);
           }
@@ -6970,7 +6973,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         nxVoiceRealSec = Number(Math.max(0.5, (voiceTrimForSubs === 0 && Math.abs(bufDur - elDur) > 0.05) ? bufDur : rawSec).toFixed(3));
         // v186: antecipa a fala em 0,25s (leve aceleração, sem cortar palavras) quando ela terminaria nos últimos 0,4s do vídeo — fecha antes do fim
         window.__nxVoiceRate = 1;
-        const nxSportLock = typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP(); // v187: modo esportivo = 450 frames / 15,000s cravados (a fala acelera, a duração nunca estica)
+        const nxSportLock = Boolean(window.__nxV5Active) || (typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP()); // V5.0 + v187: modo esportivo = 450 frames / 15,000s cravados (a fala acelera, a duração nunca estica)
         if (nxVoiceRealSec >= 3 && nxVoiceRealSec > totalSec - 0.4) {
           const rate = nxSportLock ? Math.min(1.12, nxVoiceRealSec / Math.max(1, totalSec - 0.45)) : Math.min(1.05, nxVoiceRealSec / (nxVoiceRealSec - 0.25));
           window.__nxVoiceRate = rate; nxVoiceRealSec = Number((nxVoiceRealSec / rate).toFixed(3));
@@ -8256,6 +8259,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const remixCaptionCfg = wantsRemixSubs
           ? { style: inlineSubtitleStyle.value, pos: inlineSubtitlePos.value, size: inlineSubtitleSize.value, text: inlineVoiceScript.value.trim(), whisperChunks: remixWhisper }
           : null;
+        window.__nxV5Active = Boolean(lastMasterSession.nxV5On); // V5.0: remix de áudio mantém o travamento de 15s
         const out = await renderHollywoodMaster(
           lastMasterSession.mediaItems,
           lastMasterSession.targetSec,
@@ -8301,6 +8305,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const isMuteRetryNow = typeof window.NX_IS_AUDIO_MUTE_MODE === "function" && window.NX_IS_AUDIO_MUTE_MODE();
         const wantsRetrySubs = !isCleanRetryNow && (typeof window.NX_IS_EMBEDDED_SUBS_ON === "function" ? window.NX_IS_EMBEDDED_SUBS_ON() : inlineSubtitleStyle.value !== "none");
         const effectiveRetryCaptionCfg = wantsRetrySubs ? (s.captionCfg || null) : null;
+        window.__nxV5Active = Boolean(s.nxV5On);
         const out = await renderHollywoodMaster(
           s.mediaItems,
           s.targetSec,
@@ -8900,13 +8905,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         ? window.__NEXORA_PARTIAL_BUILD__
         : null;
       if (retryState) retryState.useNow = false;
+      // COMERCIAL V5.0 (3 blocos): Kling 3.0 FLF (gancho) + Kling 2.6 (ação real) + FLUX.2 Edit/Kling 2.6 (hero blindado). Em retry parcial mantém o motor da sessão.
+      const nxV5On = retryState ? Boolean(retryState.nxV5On) : Boolean(window.NX_V5 && window.NX_V5.enabled(targetSec));
+      window.__nxV5Active = nxV5On;
 
       const dna = retryState ? retryState.dna : generateUniqueDNA();
       if (!retryState) window.__nxVariationSeed = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
       if (!retryState && typeof window.__NEXORA_ROLL_UNIQUE_RUN__ === "function") {
         window.__NEXORA_ROLL_UNIQUE_RUN__(dna.id);
       }
-      const actPlan = retryState ? retryState.actPlan : (isVeoContinuous
+      const actPlan = retryState ? retryState.actPlan : (nxV5On
+        ? window.NX_V5.blocks(targetSec).map((b, k, arr) => ({ key: `v5_${b.kind}_${k}`, editMove: "hardCut", trans: "hardCut", role: b.kind === "b2" ? "person_action_1" : "v5_" + b.kind, sceneTotal: arr.length, sceneIndex: k, sceneIndices: [k], kitKeys: ["frontal"], kitExclusive: false, isHuman: b.kind === "b2", v5Kind: b.kind, shortLabel: b.label }))
+        : isVeoContinuous
         ? (() => {
             // v134 motor limpo dual: SEMPRE 2 clipes de 4s em paralelo (Shot 1 dolly-in frontal | Shot 2 slider glide 3/4 de textura)
             const n = 2; // v157: 2 keyframes + 2 clipes (estúdio de luxo / uso real); o macro vem do zoom óptico sobre o Clipe 1; v148: 3 clipes em paralelo, um por keyframe (KF1 aberto 3/4 | KF2 médio alternativo | KF3 macro)
@@ -8971,7 +8981,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             })()
           : buildCinematographyPlan(selectedVidModel, targetSec));
       const totalUnique = actPlan.length;
-      if (typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP() && typeof window.NX_START_SPORT_STILLS === "function") { try { window.NX_START_SPORT_STILLS(null, !retryState); } catch (e) { console.warn("[v189] stills FLUX:", e && e.message || e); } } // v189: 3 atletas + 3 fundos fotográficos gerados em paralelo aos 2 clipes fal.ai
+      if (!nxV5On && typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP() && typeof window.NX_START_SPORT_STILLS === "function") { try { window.NX_START_SPORT_STILLS(null, !retryState); } catch (e) { console.warn("[v189] stills FLUX:", e && e.message || e); } } // v189: 3 atletas + 3 fundos fotográficos gerados em paralelo aos 2 clipes fal.ai
       const gpuPriorityList = selectGpuCutIndices(totalUnique);
       const gpuSet = new Set(gpuPriorityList);
       const opticalOnlyList = Array.from({ length: totalUnique }, (_, i) => i).filter((i) => !gpuSet.has(i));
@@ -8988,7 +8998,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       const globalStart = performance.now();
       let userCancelled = false, finishEarly = false, deadlineReached = false, uiClock = null;
-      let engineUsed = retryState?.engineUsed || (isVeoContinuous ? `Veo 3.1 Fast Dual 2×4s (fallback Kling 2.5 Turbo Pro • 3 cortes secos • Sem Áudio)` : isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 Econômico • ${totalUnique}×8s 720p` : chosenEngine === "veo_lite"
+      let engineUsed = retryState?.engineUsed || (nxV5On ? `Comercial V5.0 • 3 Blocos (Kling 3.0 Pro FLF + Kling 2.6 Pro + FLUX.2 Edit) • ${totalUnique} clipes de 5s sem áudio` : isVeoContinuous ? `Veo 3.1 Fast Dual 2×4s (fallback Kling 2.5 Turbo Pro • 3 cortes secos • Sem Áudio)` : isSeedance25 ? `FLUX 3 Edit (3 Keyframes) + Seedance 2.5 Reference-to-Video (${totalUnique}×10s Limpo)` : chosenEngine === "h3_max" ? `MiniMax H3 Max Multi-Ângulo ${totalUnique} clipes • Hero PNG + Perfil Oposto` : chosenEngine === "kling26" ? `Kling 2.6 Pro Cinema ${totalUnique}×5s sem áudio` : isVeo ? `Veo 3.1 Econômico • ${totalUnique}×8s 720p` : chosenEngine === "veo_lite"
         ? `Veo 3.1 Lite ${totalUnique}×${veoClipDurStr}s 720p (100% Vídeo Real)`
         : (chosenEngine === "seedance_lite" ? "Seedance Lite 5s 720p" : (chosenEngine === "kling_std" ? "Kling 2.1 Std 5s" : (chosenEngine === "veo" ? "Veo 3.1 Fast 4s" : "Kling v2.6 Pro"))));
       let fatalErrorMsg = "";
@@ -9082,7 +9092,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         document.getElementById("btnUseReady")?.addEventListener("click", () => { finishEarly = true; activeRunController?.abort(); });
 
         // Blindagem: Veo 3.1 Contínuo (8s) e Seedance 2.5 (10s) entregam vídeo completo em 1 clipe contínuo (min 1); motores multi-clipe exigem min 2
-        const minRequiredClips = Math.min((isVeoContinuous || isSeedance25) ? 1 : 2, gpuPriorityList.length);
+        const minRequiredClips = nxV5On ? totalUnique : Math.min((isVeoContinuous || isSeedance25) ? 1 : 2, gpuPriorityList.length); // V5.0: os blocos são obrigatórios (retry só dos que faltarem, 0 cr nos prontos)
         let nxSeedance3KeyframesPromise = null;
         let nxSeedance3Keyframes = [];
         let nxLastAuditReport = null;
@@ -9129,7 +9139,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // v96: Diretor Criativo IA — cenario unico sob medida (ou universo manual) + essencia real, gerado UMA vez e travado em todas as cenas
         pipeStates.forEach((ps) => { if (ps && !ps.done) ps.status = "diretor criativo IA..."; });
         renderPipelineUI();
-        const nxDirector = isVeo ? { scene: "" } : await nxEnsureDirector(targetSec, runSignal); // V106: Veo não usa o diretor de cenário legado
+        const nxDirector = (isVeo || nxV5On) ? { scene: "" } : await nxEnsureDirector(targetSec, runSignal); // V106: Veo não usa o diretor de cenário legado
 
         // v96: keyframes de cena — Cena 1 (master) isola o produto no cenario unico; Cenas 2..N usam kontext/multi com [master + angulo]
         const NX_ANGLE_LABEL = {
@@ -9705,7 +9715,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         };
 
-        await Promise.all(executionOrder.map((cutIdx) => runSingleCut(cutIdx)));
+        if (nxV5On) {
+          // V5.0: blocos já prontos (retry) são reaproveitados; erros fatais (créditos/abort) sobem, falhas de bloco ficam para o "Retentar só os que falharam"
+          try {
+            await window.NX_V5.generate({
+              signal: runSignal, sec: targetSec, hero: window.__nxHeroPngDataUrl || "", readyClipUrls,
+              onStatus: (i, msg) => { if (pipeStates[i]) { pipeStates[i].status = msg; if (/^❌/.test(msg)) { cutErrors[i] = msg; lastClipErrorMsg = msg; } } },
+              onClip: (i, url, kf) => { readyClipUrls[i] = url; if (kf) keyframeUrls[i] = kf; if (pipeStates[i]) { pipeStates[i].done = true; pipeStates[i].status = "3D PRONTO ✓"; } renderPipelineUI(); }
+            });
+          } catch (v5err) {
+            if (v5err && v5err.message === "ABORTED_RUN") { if (!userCancelled && !finishEarly) fatalErrorMsg = "Geração interrompida."; }
+            else fatalErrorMsg = (v5err && v5err.message) || "Falha no Comercial V5.0.";
+          }
+          // baixa cada bloco 1x (os cortes internos do Bloco 2 compartilham o mesmo MP4)
+          await Promise.all(readyClipUrls.map(async (u, i) => { if (u && !preloadedMediaBlobs[i]) { try { preloadedMediaBlobs[i] = await fetchMediaBlob(u); } catch (e) { console.warn("[V5] download do bloco " + (i + 1) + " falhou:", e && e.message || e); } } }));
+        } else {
+          await Promise.all(executionOrder.map((cutIdx) => runSingleCut(cutIdx)));
+        }
         clearInterval(uiClock); uiClock = null;
 
         if (fatalErrorMsg) throw new Error(fatalErrorMsg);
@@ -9732,7 +9758,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             aiVoiceEngine,
             preloadedVoiceBuf,
             parallelWhisperChunks,
-            engineUsed
+            engineUsed,
+            nxV5On
           };
           const diagHtml = actPlan.map((act, idx) => {
             if (readyClipUrls[idx]) {
@@ -9773,7 +9800,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const assembledPlan = [];
         const isSupplementBuild = isCurrentProductSupplement();
         const hasTwoDistinctHumans = baseGenerated.length === 4 && baseGenerated[3]?.act?.role === "person_action_2";
-        if (isSupplementBuild && hasTwoDistinctHumans && targetSec <= 12) {
+        if (nxV5On) {
+          // V5.0: B1 (gancho FLF) -> B2 (ação real em cortes secos 0ms) -> B3 (hero blindado); 15s = 3 clipes de 5s exatos
+          assembledPlan.push(...window.NX_V5.items(targetSec, readyClipUrls, keyframeUrls));
+        } else if (isSupplementBuild && hasTwoDistinctHumans && targetSec <= 12) {
           // Suplementos 10s (5 cortes • v40): Produto janela ultra-segura 0.0->0.44 (recuo 0.43->0.03) -> Atleta ação SEM frasco -> Produto oposto -> Produto recuo -> ÚLTIMA CENA: Atleta com mãos 100% firmes!
           assembledPlan.push({ ...baseGenerated[0], sliceStart: 0.0, sliceEnd: 0.44, cutStyle: "hero_open" });
           assembledPlan.push({ ...baseGenerated[1], sliceStart: 0.02, sliceEnd: 0.80, cutStyle: "person_mirror" });
@@ -9857,7 +9887,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
         }
 
-        if (isVeo && baseGenerated.length) {
+        if (isVeo && !nxV5On && baseGenerated.length) {
           if (typeof window.NX_AWAIT_SPORT_STILLS === "function" && window.__nxSportStillsJob) { await window.NX_AWAIT_SPORT_STILLS(); } // v189: stills FLUX prontos antes de montar o plano
           const veoPlan = nxVeoAssemble(baseGenerated, targetSec);
           assembledPlan.length = 0;
@@ -9865,7 +9895,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
 
         // v48: remonta alternando TODOS os ângulos do Kit 3D PNG + cenas de ação (whip-pan 1,1–1,5s, sem repetir o 1º clipe no fim)
-        if (!isVeo && typeof window.NX_V48_REBUILD_PLAN === "function") {
+        if (!isVeo && !nxV5On && typeof window.NX_V48_REBUILD_PLAN === "function") {
           try {
             const rebuilt = window.NX_V48_REBUILD_PLAN(assembledPlan, baseGenerated, targetSec);
             if (Array.isArray(rebuilt) && rebuilt.length >= 2) {
@@ -9953,6 +9983,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const exportVoiceBuf = isCleanExportNow ? null : voiceBuf;
 
         lastMasterSession = {
+          nxV5On,
           mediaItems,
           targetSec,
           keyframeUrls: [...keyframeUrls],
@@ -9997,7 +10028,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           ? "🔇 Vídeo Limpo 100% Puro e Mudo (sem legenda e sem áudio/narração — pronto para CapCut / pós-produção)"
           : (out.voiceMixedOk ? `${musicLabel} + 🎙️ Narração PT-BR` : musicLabel);
         renderResultStage(out, lastMasterSession, audioSummary, aiMusicUrl, aiVoiceUrl, noteMsg);
-        if (isVeo) nxVeoPostAudit(mediaItems, veoReferenceUrl || keyframeUrls.find(Boolean) || "", veoHashtags, null, nxLastAuditReport, { engineLabel: engineUsed, attempts: nxLastAuditAttempts });
+        if (isVeo && !nxV5On) nxVeoPostAudit(mediaItems, veoReferenceUrl || keyframeUrls.find(Boolean) || "", veoHashtags, null, nxLastAuditReport, { engineLabel: engineUsed, attempts: nxLastAuditAttempts });
       } catch (err) {
         const msg = err.message === "CANCELLED_BY_USER" ? "Geração cancelada." : (err.message || "Erro ao gerar vídeo.");
         const rescued = readyClipUrls.map((u, i) => u ? `<a class="clip-chip" href="${u}" target="_blank" rel="noopener noreferrer">3D #${i + 1} salvo ✓</a>` : "").filter(Boolean).join("");
@@ -10014,6 +10045,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         clearTimeout(deadlineTimer);
         if (uiClock) clearInterval(uiClock);
         activeRunController = null;
+        window.__nxV5Active = false;
         if (audioCtx) { try { await audioCtx.close(); } catch {} }
         setAllButtonsDisabled(false);
       }
@@ -16779,7 +16811,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         action: "generate_script", task: CFG.scriptTask, nicheId: n.v14, nicheKey: n.key, nicheSub: n.sub, nicheLabel: n.label,
         productName: prod, shortName: shortProductName(prod), visualDescription: f.desc, macroDetail: f.macro,
         specsSummary: specs.specsSummary || "", restrictions: specs.restrictions || [],
-        durationSec: d, targetChars: d <= 12 ? 218 : d <= 17 ? 308 : d <= 24 ? 410 : 615,
+        durationSec: d, targetChars: d <= 12 ? 218 : d <= 17 ? 325 : d <= 24 ? 410 : 615,
         platform: $("selAdPlatformInline")?.value || "tiktok", structure: "gancho > beneficio > prova > cta", language: "pt-BR",
         temperature: 0.95,
         useCreativeDirector: true, directorImage: window.__nxDirectorImg || "",
@@ -18595,6 +18627,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
+  <script src="./nexora-v5-commercial.js?v=1"></script>
   <script src="./nexora-homologacao.js?v=1"></script>
 
 <script>
