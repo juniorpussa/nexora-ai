@@ -6724,6 +6724,26 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         beatPeaks = window.__nxTrackAnalysis.peaks;
       }
 
+      // v185 (Ação 10): mede a duração REAL do MP3 da narração (audio.duration) e trava legendas + cena final (CTA) nela, antes de fechar o MP4
+      let nxVoiceRealSec = 0;
+      if (voiceMixedOk && voiceDecodedForSubs) {
+        let elDur = 0;
+        try {
+          elDur = await new Promise((resolve) => {
+            const au = new Audio(), u = URL.createObjectURL(new Blob([voiceoverArrayBuf], { type: "audio/mpeg" }));
+            const done = (v) => { clearTimeout(tm); try { URL.revokeObjectURL(u); } catch (e) {} au.src = ""; resolve(v); };
+            const tm = setTimeout(() => done(0), 2000);
+            au.preload = "metadata"; au.onloadedmetadata = () => done(Number.isFinite(au.duration) ? au.duration : 0); au.onerror = () => done(0); au.src = u;
+          });
+        } catch (e) { elDur = 0; }
+        const bufDur = voiceDecodedForSubs.duration || 0;
+        // voz processada (broadcast) já vem aparada: vale a duração do buffer mixado; sem processamento vale audio.duration - trim inicial
+        const rawSec = (elDur > 0.3 ? elDur : bufDur) - voiceTrimForSubs;
+        nxVoiceRealSec = Number(Math.max(0.5, (voiceTrimForSubs === 0 && Math.abs(bufDur - elDur) > 0.05) ? bufDur : rawSec).toFixed(3));
+        window.__nxVoiceRealSec = nxVoiceRealSec;
+        console.info("[v185] duração real da narração:", { audioDuration: elDur, buffer: bufDur, trim: voiceTrimForSubs, travada: nxVoiceRealSec, totalSec });
+        if (nxVoiceRealSec + 0.2 > totalSec) totalSec = Number((nxVoiceRealSec + 0.35).toFixed(2)); // nunca cortar a fala no meio
+      }
       const n = loaded.length;
       const durs = buildCinemaCutDurations(totalSec, mediaItems, dna, beatPeaks);
       let acc = 0;
@@ -6769,6 +6789,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           cleanCaptionText = window.NX_SHIELD_TIKTOK_COPY(cleanCaptionText) || cleanCaptionText;
         }
         captionBlocks = buildWordTimingsFromWhisperOrEstimate(cleanCaptionText, alignedWhisperChunks, voiceDecodedForSubs, 1.0, 0.0, voiceTrimForSubs);
+        if (nxVoiceRealSec > 0) { // v185: janela das legendas travada em [0, duração real do MP3]
+          captionBlocks = captionBlocks.filter((b) => b && b.start < nxVoiceRealSec).map((b) => (b.end > nxVoiceRealSec ? { ...b, end: Math.max(b.start + 0.06, nxVoiceRealSec) } : b));
+        }
       }
 
       const isBlockbuster = editMode === "cinema_blockbuster";
@@ -7125,7 +7148,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // CTA Animado / Placa Final Limpa (bloqueado 100% no Modo Limpo)
         const ctaWindow = ctaMode === "endcard" ? 1.85 : 2.15;
         if (seg.sportScene >= 0) nxDrawSportType(ctx, seg, cEl, clockSec, totalSec); // v178: tipografia de pós-produção (corte seco, sem alpha)
-        const ctaActiveNow = !cleanVideoMode && ctaMode !== "none" && clockSec >= Math.max(0.5, totalSec - ctaWindow);
+        // v185: cena final/CTA trava na duração real da narração (CTA falada = últimos ~2s do MP3)
+        const ctaStartLock = Math.max(0.5, Math.min(totalSec - ctaWindow, nxVoiceRealSec > 0 ? nxVoiceRealSec - ctaWindow : Infinity));
+        const ctaActiveNow = !cleanVideoMode && ctaMode !== "none" && clockSec >= ctaStartLock;
         if (ctaActiveNow && window.NEXORA_UI_OVERLAY && typeof window.NEXORA_UI_OVERLAY.drawCtaOrEndCard === "function") {
           window.NEXORA_UI_OVERLAY.drawCtaOrEndCard(ctx, canvas.width, canvas.height, clockSec, totalSec, ctaMode, endCardContact);
         }
