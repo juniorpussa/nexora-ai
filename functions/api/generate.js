@@ -5073,6 +5073,183 @@ async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
   return lastResult;
 }
 
+// ============================================================================
+// HOMOLOGAÇÃO V5.0 — 3 TESTES ISOLADOS (não gera comercial; fluxo do comercial completo INTOCADO)
+// Ações: homolog_start | homolog_step | homolog_ocr. Prompts 100% do servidor (o cliente só escolhe step/engine).
+// Teto de custo TRAVADO por teste via token HMAC (uid + teste + gasto acumulado + passos feitos): cada passo reserva
+// o custo dos passos obrigatórios restantes, então um teste nunca excede o teto nem fica incompleto.
+// Sem débito de créditos do usuário (custo do dono): exige login + e-mail em env.HOMOLOG_ADMIN_EMAILS (lista separada por vírgula).
+// Preços USD (fal.ai/pricing, conservadores) sobrescrevíveis por env.HOMOLOG_PRICES_JSON.
+// ============================================================================
+const HOMOLOG_CAPS_USD = { 1: 0.50, 2: 0.70, 3: 0.85 };
+const HOMOLOG_PRICE_DEFAULT = { flux2_edit: 0.03, nbp_edit: 0.15, birefnet: 0.01, t2i: 0.05, ocr: 0.01, kling26_s: 0.07, kling3_s: 0.14, veo31fast_s: 0.15 };
+const HOMOLOG_PLAN = { 1: ["t1_hand", "t1_cutout", "t1_bg", "t1_video"], 2: ["t2_frame", "t2_video"], 3: ["t3_start", "t3_stage", "t3_video"] };
+const HOMOLOG_VIDEO_ENGINES = {
+  kling26: { endpoint: CLIP_MODEL_KLING26_PRO, seconds: 5, priceKey: "kling26_s", flf: "end_image_url" },
+  kling3: { endpoint: "fal-ai/kling-video/v3/pro/image-to-video", seconds: 5, priceKey: "kling3_s", flf: "end_image_url" },
+  veo31fast: { endpoint: "fal-ai/veo3.1/fast/first-last-frame-to-video", seconds: 4, priceKey: "veo31fast_s", flf: "native" },
+};
+const HOMOLOG_NEG_VIDEO = "text changes, new text, morphing, deformed label, extra objects, hands, fingers, people, spinning product, wobble, flicker, strobe, blur, distort, low quality, watermark, logo";
+const HOMOLOG_PROMPTS = {
+  t1_hand: "Photo edit, strictly minimal: remove ONLY the human hand, fingers and fingernails touching or holding the product, and reconstruct the small hidden part of the container behind them (same color, material and curvature as the visible side of the container). Keep EVERY other pixel of the product identical: front label, brand name, product name, typography, colors, seals, lid and proportions must stay exactly as photographed; do not redraw, repaint, translate, blur, restyle, recolor or move anything. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
+  t1_bg: "Photorealistic 9:16 vertical empty premium product photography studio: seamless dark graphite backdrop and a brushed-steel tabletop in the lower third, large soft key light from the upper left, subtle cool rim light on the right, gentle volumetric haze, shallow depth of field, calm EMPTY center area on the tabletop reserved for a product, nothing on the surface. No product, no jar, no people, no hands, no text, no letters, no logos, no watermark.",
+  t1_video: "Premium commercial product shot. The product container is a rigid object that stays perfectly still, upright and centered; its label, brand text, colors and geometry never change. ONLY the camera moves: a slow, smooth, very limited orbit of about 12 degrees around the product with a gentle push-in of about 4 percent, while a soft moving light sweep and a dynamic rim light glide across the studio background and the steel surface, with a few floating dust particles in the background only. Cinematic shallow depth of field, stable, no flicker, no cuts.",
+  t2_frame: "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2: a muscular adult woman athlete mid-stride sprinting forward inside a dark industrial gym hall, dynamic three-quarter side view, correct anatomy, five fingers per hand, natural skin texture and sweat, strong side rim light plus warm key light, volumetric haze, background rack lights as soft bokeh, graphite and red accents. No text, no letters, no logos, no watermark, no products, no packaging, no jar.",
+  t2_video: "One single continuous shot of a real sprint: the athlete runs forward with a natural arm and leg cycle, correct technique and perfect anatomy; the camera performs a real parallel tracking move at her speed, keeping her in frame, with subtle handheld energy; background lights streak with real depth parallax, shallow depth of field, cinematic rim lighting, sweat particles in the air. No cuts, no flicker.",
+  t3_start: "Photorealistic 9:16 vertical cinematic frame of explosive athletic energy: an adult woman boxer throwing a powerful punch toward the camera in a dark gym, sweat spray, chalk dust and warm sparks frozen in a hard side light beam, strong motion energy, correct anatomy, five fingers per hand, shallow depth of field, graphite and red accents. No text, no letters, no logos, no watermark, no products, no packaging.",
+  t3_video: "One continuous immersive cinematic transition from the first frame to the last frame: the camera pushes forward through the energy of the first scene; the punch motion, chalk particles and light streaks sweep across the lens and turn into volumetric light beams that reveal a polished metal stage; the camera then settles into a slow gentle push-in on the stage where the product stands rigid, unchanged and centered. Particles and light only travel through the scene and never cover, distort or alter the product or its label. Smooth, no flicker, no strobe, no cross-dissolve ghosting.",
+  ocr: "Image 1 is the ORIGINAL product photo. The remaining images are frames extracted from a generated video of the same product. For EACH image, transcribe ALL legible text printed on the product label exactly as seen (one line per text line, keep accents). If no text is legible write an empty string. Return ONLY a single valid JSON object: {\"images\":[{\"index\":1,\"text\":\"...\"},{\"index\":2,\"text\":\"...\"}]}",
+};
+
+function homologPrices(env) {
+  let extra = {};
+  try { extra = JSON.parse(String(env?.HOMOLOG_PRICES_JSON || "{}")) || {}; } catch (_) { extra = {}; }
+  const out = { ...HOMOLOG_PRICE_DEFAULT };
+  for (const k of Object.keys(out)) { const n = Number(extra[k]); if (Number.isFinite(n) && n >= 0) out[k] = n; }
+  return out;
+}
+function homologAllowed(env, user) {
+  const list = String(env?.HOMOLOG_ADMIN_EMAILS || "").toLowerCase().split(/[,;\s]+/).filter(Boolean);
+  return list.length > 0 && list.includes(String(user?.email || "").toLowerCase());
+}
+function homologStepCost(step, engine, P) {
+  if (step === "t1_hand") return engine === "nbp" ? P.nbp_edit : P.flux2_edit;
+  if (step === "t1_cutout") return P.birefnet;
+  if (step === "t1_bg" || step === "t2_frame" || step === "t3_start" || step === "t3_stage") return P.t2i;
+  if (step === "t1_video" || step === "t2_video" || step === "t3_video") {
+    const v = HOMOLOG_VIDEO_ENGINES[engine];
+    return v ? Number((P[v.priceKey] * v.seconds).toFixed(4)) : NaN;
+  }
+  if (step === "ocr") return P.ocr;
+  return NaN;
+}
+// custo mínimo dos passos obrigatórios ainda não feitos (exclui o passo atual): motores mais baratos
+function homologReserve(test, done, current, P) {
+  let sum = 0;
+  for (const s of HOMOLOG_PLAN[test] || []) {
+    if (s === current || done.includes(s)) continue;
+    sum += homologStepCost(s, s === "t1_hand" ? "flux2" : "kling26", P);
+  }
+  return sum;
+}
+async function signHomologToken(env, payload) {
+  const secret = fallbackSecret(env);
+  if (!secret) return "";
+  const body = b64urlEncode(JSON.stringify({ ...payload, k: "homolog", exp: Math.floor(Date.now() / 1000) + 3600 }));
+  return `${body}.${await hmacHex(secret, body)}`;
+}
+async function verifyHomologToken(env, token, uid) {
+  try {
+    const [body, sig] = String(token || "").split(".");
+    const secret = fallbackSecret(env);
+    if (!body || !sig || !secret || (await hmacHex(secret, body)) !== sig) return null;
+    const p = JSON.parse(b64urlDecode(body));
+    return p && p.k === "homolog" && p.uid === uid && Number(p.exp) >= Date.now() / 1000 ? p : null;
+  } catch (_) { return null; }
+}
+async function homologHostImage(falKey, src) {
+  const s = String(src || "");
+  if (/^data:/i.test(s)) { const hosted = await uploadDataUrlToFalStorage(falKey, s); return hosted || s; }
+  return s;
+}
+function homologImg(v) { return normalizeSingleImage(v, "image/png") || ""; }
+
+async function handleHomologAction(action, body, ctx) {
+  const { env, falKey, user } = ctx;
+  if (!homologAllowed(env, user)) {
+    return jsonResponse({ error: "Modo de homologação restrito: defina HOMOLOG_ADMIN_EMAILS (e-mails autorizados, separados por vírgula) nas variáveis do Cloudflare Pages.", code: "HOMOLOG_FORBIDDEN" }, 403);
+  }
+  const P = homologPrices(env);
+  if (action === "homolog_start") {
+    const test = Math.floor(Number(body.test));
+    if (!HOMOLOG_CAPS_USD[test]) return jsonResponse({ error: "Teste inválido (1, 2 ou 3).", code: "HOMOLOG_BAD_TEST" }, 400);
+    const token = await signHomologToken(env, { uid: user.id, test, cap: HOMOLOG_CAPS_USD[test], spent: 0, done: [], id: crypto.randomUUID() });
+    if (!token) return jsonResponse({ error: "Segredo de assinatura ausente no servidor.", code: "HOMOLOG_NO_SECRET" }, 500);
+    return jsonResponse({ ok: true, test, token, capUsd: HOMOLOG_CAPS_USD[test], spentUsd: 0, plan: HOMOLOG_PLAN[test], prices: P });
+  }
+  const tk = await verifyHomologToken(env, body.token, user.id);
+  if (!tk) return jsonResponse({ error: "Token de homologação inválido ou expirado — reinicie o teste.", code: "HOMOLOG_BAD_TOKEN" }, 400);
+  const step = String(body.step || (action === "homolog_ocr" ? "ocr" : "")).trim();
+  const engine = String(body.engine || "").trim();
+  const plan = HOMOLOG_PLAN[tk.test] || [];
+  if (step !== "ocr" && !plan.includes(step)) return jsonResponse({ error: "Passo não pertence a este teste.", code: "HOMOLOG_BAD_STEP" }, 400);
+  if (step === "ocr" && tk.test === 2) return jsonResponse({ error: "OCR não se aplica ao Teste 02.", code: "HOMOLOG_BAD_STEP" }, 400);
+  if (tk.done.includes(step)) return jsonResponse({ error: "Passo já executado neste teste (reinicie para repetir).", code: "HOMOLOG_STEP_DONE" }, 409);
+  if (step !== "ocr") { const idx = plan.indexOf(step); if (plan.slice(0, idx).some((s) => !tk.done.includes(s))) return jsonResponse({ error: "Execute os passos anteriores primeiro.", code: "HOMOLOG_ORDER" }, 409); }
+  else if (!tk.done.includes(plan[plan.length - 1])) return jsonResponse({ error: "OCR só após o vídeo do teste.", code: "HOMOLOG_ORDER" }, 409);
+
+  const isVideo = step.endsWith("_video");
+  const okEngines = step === "t3_video" ? ["kling3", "kling26", "veo31fast"] : isVideo ? ["kling26", "kling3"] : step === "t1_hand" ? ["flux2", "nbp"] : [""];
+  const eng = isVideo ? (engine || (step === "t3_video" ? "kling3" : "kling26")) : step === "t1_hand" ? (engine || "flux2") : "";
+  if (!okEngines.includes(eng)) return jsonResponse({ error: "Motor não permitido neste passo.", code: "HOMOLOG_BAD_ENGINE" }, 400);
+  const cost = homologStepCost(step, eng, P);
+  const reserve = step === "ocr" ? 0 : homologReserve(tk.test, tk.done, step, P);
+  if (!Number.isFinite(cost) || tk.spent + cost + reserve > tk.cap + 1e-9) {
+    return jsonResponse({ error: `Teto de custo do Teste ${tk.test} (US$ ${tk.cap.toFixed(2)}) seria excedido: gasto US$ ${tk.spent.toFixed(2)} + passo US$ ${cost.toFixed(2)} + reserva dos passos restantes US$ ${reserve.toFixed(2)}. Escolha um motor mais barato.`, code: "HOMOLOG_CAP", capUsd: tk.cap, spentUsd: tk.spent }, 402);
+  }
+
+  const done = (r) => ({ spent: Number((tk.spent + cost).toFixed(4)), done: [...tk.done, step], ...r });
+  const nextToken = async () => signHomologToken(env, { uid: user.id, test: tk.test, cap: tk.cap, spent: Number((tk.spent + cost).toFixed(4)), done: [...tk.done, step], id: tk.id });
+
+  if (step === "ocr") {
+    const imgs = (Array.isArray(body.images) ? body.images : []).map((f) => normalizeSingleImage(f, "image/jpeg")).filter(Boolean).slice(0, 4);
+    if (imgs.length < 2) return jsonResponse({ error: "Envie a foto original e ao menos 1 frame.", code: "HOMOLOG_BAD_INPUT" }, 400);
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model: LLM_PRIMARY_MODEL, tier: "flash", image_urls: imgs, prompt: HOMOLOG_PROMPTS.ocr, temperature: 0, max_tokens: 700 }, 45000);
+    const txt = r && r.ok ? extractTextOutput(r.data) : "";
+    let parsed = null;
+    try { const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/); parsed = m ? (parseLooseJson(m[0]) || JSON.parse(m[0])) : null; } catch (_) { parsed = null; }
+    if (!parsed || !Array.isArray(parsed.images)) return jsonResponse({ error: "OCR indisponível agora.", code: "HOMOLOG_OCR_FAIL" }, 502);
+    return jsonResponse({ ok: true, images: parsed.images.map((x) => ({ index: Number(x.index) || 0, text: String(x.text || "").slice(0, 600) })), token: await nextToken(), spentUsd: Number((tk.spent + cost).toFixed(4)), capUsd: tk.cap, stepCostUsd: cost });
+  }
+
+  let endpoint = "";
+  let payload = null;
+  if (step === "t1_hand") {
+    const img = homologImg(body.imageUrl);
+    if (!img) return jsonResponse({ error: "Envie a foto frontal do produto.", code: "HOMOLOG_BAD_INPUT" }, 400);
+    // image_size/aspect_ratio omitidos de propósito: preserva a proporção da foto original (rótulo sem reenquadrar)
+    if (eng === "nbp") { endpoint = ANGLE_MODEL_NB_PRO_EDIT; payload = { prompt: HOMOLOG_PROMPTS.t1_hand, image_urls: [img], num_images: 1, output_format: "png", resolution: "1K" }; }
+    else { endpoint = ANGLE_MODEL_FLUX2_EDIT; payload = { prompt: HOMOLOG_PROMPTS.t1_hand, image_urls: [img], num_images: 1, output_format: "png" }; }
+  } else if (step === "t1_cutout") {
+    const img = homologImg(body.imageUrl);
+    if (!img) return jsonResponse({ error: "Imagem sem mão ausente.", code: "HOMOLOG_BAD_INPUT" }, 400);
+    endpoint = "fal-ai/birefnet"; // birefnet travado (mesmo payload do remove_bg padrão)
+    payload = { image_url: img, output_format: "png" };
+  } else if (step === "t1_bg" || step === "t2_frame" || step === "t3_start" || step === "t3_stage") {
+    endpoint = DEFAULT_SCENE_MODEL_T2I; // T2I puro: NUNCA recebe foto do produto (zero contaminação de rótulo)
+    const prompt = step === "t3_stage" ? SPORT_STILLS.bg_scene9_stage : HOMOLOG_PROMPTS[step];
+    payload = { prompt, image_size: "portrait_16_9", num_images: 1, output_format: "jpeg" };
+  } else {
+    const v = HOMOLOG_VIDEO_ENGINES[eng];
+    endpoint = v.endpoint;
+    if (step === "t3_video") {
+      const first = homologImg(body.firstFrameUrl), last = homologImg(body.lastFrameUrl);
+      if (!first || !last) return jsonResponse({ error: "Envie o quadro inicial e o final.", code: "HOMOLOG_BAD_INPUT" }, 400);
+      const [f, l] = await Promise.all([homologHostImage(falKey, first), homologHostImage(falKey, last)]);
+      if (eng === "veo31fast") payload = { prompt: HOMOLOG_PROMPTS.t3_video, first_frame_url: f, last_frame_url: l, aspect_ratio: "9:16", duration: "4s", resolution: "720p", generate_audio: false, negative_prompt: HOMOLOG_NEG_VIDEO };
+      else payload = { prompt: HOMOLOG_PROMPTS.t3_video, start_image_url: f, end_image_url: l, duration: "5", generate_audio: false, negative_prompt: HOMOLOG_NEG_VIDEO };
+    } else {
+      const img = homologImg(body.imageUrl);
+      if (!img) return jsonResponse({ error: "Imagem inicial ausente.", code: "HOMOLOG_BAD_INPUT" }, 400);
+      payload = { prompt: HOMOLOG_PROMPTS[step], start_image_url: await homologHostImage(falKey, img), duration: "5", generate_audio: false, negative_prompt: step === "t2_video" ? "extra limbs, extra fingers, deformed hands, morphing, text, logos, watermark, product, jar, cut, flicker, blur, distort, low quality" : HOMOLOG_NEG_VIDEO };
+    }
+  }
+  const up = await falFetch(endpoint, falKey, "POST", payload);
+  if (!up || !up.ok) {
+    const errMsg = formatFalError(up?.data, "Falha ao iniciar passo de homologação.");
+    return jsonResponse({ error: `${errMsg} [HTTP ${Number(up?.status || 0)}]`, code: isFalBalanceExhausted(up?.data) ? "FAL_BALANCE_EXHAUSTED" : "HOMOLOG_UPSTREAM", capUsd: tk.cap, spentUsd: tk.spent }, isFalBalanceExhausted(up?.data) ? 503 : 502);
+  }
+  const upData = up.data || {};
+  const statusUrl = normalizeFalQueueUrl(upData.status_url || upData.statusUrl) || buildQueueUrlFromRequestId(endpoint, upData.request_id || upData.requestId);
+  const responseUrl = normalizeFalQueueUrl(upData.response_url || upData.responseUrl) || (statusUrl ? statusUrl.replace(/\/status\/?$/, "") : "");
+  const media = extractMediaUrls(upData);
+  return jsonResponse({
+    ...upData, ok: true, step, engine: endpoint, statusUrl, responseUrl,
+    ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}), ...(media.videoUrl ? { videoUrl: media.videoUrl } : {}),
+    token: await nextToken(), spentUsd: done({}).spent, capUsd: tk.cap, stepCostUsd: cost, charged: 0,
+  });
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
 
@@ -5165,6 +5342,11 @@ export async function onRequestPost(context) {
 
     const resolvedImageList = extractImageInputList(body);
     const resolvedImageUrl = resolvedImageList[0] || "";
+
+    // HOMOLOGAÇÃO V5.0: ações isoladas, tratadas ANTES de qualquer débito e sem tocar no fluxo do comercial completo
+    if (action === "homolog_start" || action === "homolog_step" || action === "homolog_ocr") {
+      return handleHomologAction(action, body, { env, falKey, user });
+    }
 
     // v48: roteiro de narração inédito (0 créditos, exige login)
     if (action === "generate_script") {
