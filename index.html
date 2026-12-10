@@ -9909,7 +9909,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (readyClipUrls[idx]) {
               return `<div style="color:#86efac;">✅ Corte ${idx + 1} (${act.shortLabel}): PRONTO (salvo — 0 créditos no retry)</div>`;
             }
-            const errDet = cutErrors[idx] || lastClipErrorMsg || (keyframeUrls[idx] ? "Clipe 3D não concluiu após 3 retries" : "Foto 4K não concluiu após 3 retries");
+            const errDet = cutErrors[idx] || lastClipErrorMsg || (nxV5On ? "o motor V5 não registrou erro para este bloco (abra o console do navegador e filtre por [V5])" : (keyframeUrls[idx] ? "Clipe 3D não concluiu após 3 retries" : "Foto 4K não concluiu após 3 retries"));
             return `<div style="color:#fca5a5;">❌ Corte ${idx + 1} (${act.shortLabel}): FALHOU — ${errDet}</div>`;
           }).join("");
           const rescuedChips = readyClipUrls

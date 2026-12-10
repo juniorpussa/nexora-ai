@@ -288,7 +288,7 @@
     var txt = await res.text(), data;
     try { data = JSON.parse(txt); } catch (e) { var er0 = new Error("Resposta inválida (HTTP " + res.status + ")"); er0.status = res.status; er0.transient = true; throw er0; }
     if (!res.ok || data.error) {
-      var er = new Error(String(data.error || "HTTP " + res.status));
+      var er = new Error(String(data.error || "HTTP " + res.status) + (/\[HTTP \d+\]/.test(String(data.error || "")) ? "" : " [HTTP " + res.status + "]"));
       er.code = data.code || ""; er.status = res.status; er.failed = String(data.status || "") === "FAILED";
       throw er;
     }
@@ -316,9 +316,9 @@
         if (++errs >= 8) throw new Error("Instabilidade na fila: " + e.message);
       }
       i++;
-      await sleep(i < 15 ? 1000 : i < 60 ? 1600 : 2500);
+      await sleep(i < 40 ? 2000 : 3000); // polling curto (2–3s) na fila queue.fal.run
     }
-    throw new Error("A IA demorou além do limite.");
+    var te = new Error("Timeout: o fal.ai não concluiu o job em 540s (fila queue.fal.run, status_url " + String(r.statusUrl || "").slice(-60) + ")"); te.timeout = true; throw te;
   }
 
   // ---------------------------------------------------------------- imagens
@@ -398,44 +398,49 @@
         throw e;
       }
     };
-    // passo de imagem (gratuito): até 2 tentativas
+    // concorrência GLOBAL máxima de 2 jobs no fal.ai (imagem + vídeo): cada job (submit + polling) ocupa 1 vaga
+    var gs = window.__nxV5Sem || (window.__nxV5Sem = { active: 0, q: [] });
+    var acquire = function () { return new Promise(function (res) { var go = function () { gs.active++; res(); }; if (gs.active < 2) go(); else gs.q.push(go); }); };
+    var release = function () { gs.active--; var n = gs.q.shift(); if (n) n(); };
+    var errLog = function (name, e) { console.error("[V5] ERRO REAL do passo " + name + ":", (e && e.status ? "HTTP " + e.status + " • " : "") + (e && e.message || e)); };
+    var tagErr = function (name, e) { if (e && e.message && e.message.indexOf(name) !== 0 && !e.__tagged) { e.message = name + " → " + e.message; e.__tagged = true; } return e; };
+    // passo de imagem (gratuito): fila assíncrona, até N tentativas
     var imgStep = async function (name, extra, label, idxs, tries) {
       var last;
       for (var t = 0; t < (tries || 2); t++) {
+        await acquire();
         try {
           aborted(signal);
-          (idxs || missing).forEach(function (i) { st(i, label + (t ? " (nova tentativa)" : "") + "..."); });
+          (idxs || missing).forEach(function (i) { st(i, label + (t ? " (nova tentativa " + (t + 1) + ")" : "") + "..."); });
           var r = await step(name, extra);
           var out = await poll(r, signal, function (m) { (idxs || missing).forEach(function (i) { st(i, label + ": " + m); }); });
-          if (!out || !out.imageUrl) throw new Error("sem imagem");
+          if (!out || !out.imageUrl) throw new Error("fal.ai concluiu sem devolver imagem");
           return out.imageUrl;
-        } catch (e) { last = e; if (fatal(e)) throw e; if (t + 1 < (tries || 2)) await sleep(1500 * (t + 1)); }
+        } catch (e) { last = tagErr(name, e); errLog(name, e); if (fatal(e)) throw e; }
+        finally { release(); }
+        if (t + 1 < (tries || 2)) await sleep(1500 * (t + 1));
       }
       throw last;
     };
-    // vídeo: semáforo de 2 simultâneos; 2 tentativas (a falha na fila estorna os créditos do job; a nova tentativa cobra de novo)
-    var vidSlots = o.__sem || (o.__sem = { active: 0, q: [] });
-    var acquire = function () { return new Promise(function (res) { var go = function () { vidSlots.active++; res(); }; if (vidSlots.active < 2) go(); else vidSlots.q.push(go); }); };
-    var release = function () { vidSlots.active--; var n = vidSlots.q.shift(); if (n) n(); };
+    // vídeo: fila assíncrona; 2 tentativas (a falha na fila estorna os créditos do job; a nova tentativa cobra de novo)
     var vidStep = async function (blockIdx, name, extra, label) {
-      await acquire();
-      try {
-        var last;
-        for (var t = 0; t < 2; t++) {
-          try {
-            aborted(signal);
-            st(blockIdx, label + (t ? " (nova tentativa)" : "") + ": enviando...");
-            var r = await step(name, extra);
-            if (r.regenToken) { cache.regen = cache.regen || {}; cache.regen[name] = r.regenToken; }
-            var out = await poll(r, signal, function (m) { st(blockIdx, label + ": " + m); });
-            if (!out || !out.videoUrl) throw new Error("sem vídeo");
-            return out.videoUrl;
-          } catch (e) { last = e; if (fatal(e)) throw e; }
-        }
-        throw last;
-      } finally { release(); }
+      var last;
+      for (var t = 0; t < 2; t++) {
+        await acquire();
+        try {
+          aborted(signal);
+          st(blockIdx, label + (t ? " (nova tentativa)" : "") + ": enviando...");
+          var r = await step(name, extra);
+          if (r.regenToken) { cache.regen = cache.regen || {}; cache.regen[name] = r.regenToken; }
+          var out = await poll(r, signal, function (m) { st(blockIdx, label + ": " + m); });
+          if (!out || !out.videoUrl) throw new Error("fal.ai concluiu sem devolver vídeo");
+          return out.videoUrl;
+        } catch (e) { last = tagErr(name, e); errLog(name, e); if (fatal(e)) throw e; }
+        finally { release(); }
+      }
+      throw last;
     };
-    var fail = function (i, e) { if (fatal(e)) throw e; st(i, "❌ " + String(e && e.message || e).slice(0, 140)); };
+    var fail = function (i, e) { if (fatal(e)) throw e; st(i, "❌ " + String(e && e.message || e).slice(0, 320)); };
 
     var b1i = 0, b3i = bl.length - 1;
     var needHero = missing.indexOf(b1i) >= 0 || missing.indexOf(b3i) >= 0;
@@ -488,7 +493,7 @@
           } catch (e) { fail(b3i, e); }
         })());
         await Promise.all(tasks);
-      } catch (e) { if (fatal(e)) throw e; idxs.forEach(function (i) { st(i, "❌ " + String(e && e.message || e).slice(0, 140)); }); }
+      } catch (e) { if (fatal(e)) throw e; idxs.forEach(function (i) { st(i, "❌ " + String(e && e.message || e).slice(0, 320)); }); }
     };
 
     // ---- cadeias de ação (Bloco 2): T2I puro sem produto -> Kling 2.6 Pro (independentes do Hero)
