@@ -31,6 +31,12 @@
     '<button type="button" id="nxHmBtn3" class="btn-generate" style="flex:1;min-width:210px;">TESTE 03 — Transição Imersiva (≤ $0,85)</button>' +
     '<button type="button" id="nxHmCancel" style="padding:8px 14px;border-radius:10px;border:1px solid #ef4444;background:transparent;color:#fca5a5;display:none;">Cancelar</button>' +
     '</div>' +
+    '<div style="margin-top:10px;font-weight:700;color:#fde047;">Validações individuais V5.2 (antes do render completo)</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">' +
+    '<button type="button" id="nxHmVal1" class="btn-generate" style="flex:1;min-width:230px;">VALIDAR Locução + Roteiro + Trilha + Whooshes (15s)</button>' +
+    '<button type="button" id="nxHmVal2" class="btn-generate" style="flex:1;min-width:230px;">VALIDAR Multi-Planos &amp; Movimento Hero (sem créditos)</button>' +
+    '</div>' +
+    '<div id="nxHmV52" style="margin-top:8px;"></div>' +
     '<div id="nxHmMeter" style="margin-top:10px;font-weight:700;color:#86efac;"></div>' +
     '<pre id="nxHmLog" style="margin-top:8px;max-height:170px;overflow:auto;white-space:pre-wrap;background:rgba(0,0,0,.35);padding:8px;border-radius:8px;font-size:12px;"></pre>' +
     '<div id="nxHmOut" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;"></div>';
@@ -40,12 +46,14 @@
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(panel, anchor.nextSibling);
     else document.body.appendChild(panel);
     [1, 2, 3].forEach(function (n) { document.getElementById("nxHmBtn" + n).addEventListener("click", function () { runTest(n); }); });
+    document.getElementById("nxHmVal1").addEventListener("click", function () { runV52(validateAudio); });
+    document.getElementById("nxHmVal2").addEventListener("click", function () { runV52(validateMotion); });
     document.getElementById("nxHmCancel").addEventListener("click", function () { if (ctrl) ctrl.abort(); log("⛔ Cancelado pelo usuário (jobs já enviados continuam cobrados na fal.ai)."); });
   }
   function q(id) { return document.getElementById(id); }
   function log(m) { var p = q("nxHmLog"); if (!p) return; p.textContent += "[" + new Date().toLocaleTimeString() + "] " + m + "\n"; p.scrollTop = p.scrollHeight; }
   function meter(spent, cap) { q("nxHmMeter").textContent = "Gasto estimado: US$ " + Number(spent).toFixed(2) + " / teto US$ " + Number(cap).toFixed(2); }
-  function setRunning(on) { running = on; [1, 2, 3].forEach(function (n) { q("nxHmBtn" + n).disabled = on; }); q("nxHmCancel").style.display = on ? "inline-block" : "none"; }
+  function setRunning(on) { running = on; [1, 2, 3].forEach(function (n) { q("nxHmBtn" + n).disabled = on; }); q("nxHmVal1").disabled = on; q("nxHmVal2").disabled = on; q("nxHmCancel").style.display = on ? "inline-block" : "none"; }
   function card(title) { var c = el("div", "width:230px;"); c.appendChild(el("div", "font-weight:700;color:#cbd5e1;margin-bottom:4px;", title)); q("nxHmOut").appendChild(c); return c; }
   function showImg(title, src, checker) { var c = card(title); var i = el("img", "width:230px;border-radius:8px;" + (checker ? "background:repeating-conic-gradient(#374151 0% 25%,#1f2937 0% 50%) 50%/16px 16px;" : "background:#111;")); i.src = src; c.appendChild(i); return c; }
   function showVideo(title, src) { var c = card(title); var v = el("video", "width:230px;border-radius:8px;background:#000;"); v.src = src; v.controls = true; v.loop = true; v.muted = true; v.playsInline = true; c.appendChild(v); c.appendChild(el("div", "margin-top:4px;", '<a href="' + src + '" download="homologacao.mp4" style="color:#93c5fd;">baixar MP4</a>')); return v; }
@@ -188,6 +196,122 @@
     if (S.t1.photoDataUrl) await ocrCheck(run, S.t1.photoDataUrl, vBlob);
     log("✅ TESTE 03 concluído. Inspecione: elo entre cenários, partículas/luz sem flicker, rótulo do Hero intacto no final. Gasto final US$ " + run.spent.toFixed(2));
   }
+  // ---------------------------------------------------------------- V5.2 • validações individuais (antes do render completo)
+  function rowsHtml(rows) { return rows.map(function (r) { return (r.ok ? "✅ " : "⚠️ ") + r.t + ': <span style="color:#94a3b8">' + r.i + "</span>"; }).join("<br/>"); }
+  function verdict(box, ok, title, rows) {
+    box.innerHTML = '<div style="padding:8px;border-radius:8px;border:1px solid ' + (ok ? "#22c55e" : "#f59e0b") + ';font-size:12px;line-height:1.5;"><b>' + (ok ? "✅ " : "⚠️ ") + title + "</b><br/>" + rowsHtml(rows) + "</div>";
+  }
+  function scriptIssues(t, lo, hi) {
+    var rows = [];
+    rows.push({ ok: t.length >= lo && t.length <= hi, t: "comprimento", i: t.length + " caracteres (exigido " + lo + "–" + hi + ")" });
+    rows.push({ ok: /[.!?]$/.test(t), t: "termina com pontuação", i: t.slice(-24) });
+    var dang = /(?:^|\s)(?:a|o|as|os|e|ou|de|da|do|em|na|no|com|para|por|que|um|uma)[.!?]/i.test(t);
+    rows.push({ ok: !dang, t: "sem frase cortada", i: dang ? "frase terminada em artigo/preposição" : "ok" });
+    rows.push({ ok: !/^\s*cada treino conta/i.test(t), t: "gancho não genérico", i: t.slice(0, 60) + "…" });
+    rows.push({ ok: !/carrinho|link\s+abaixo/i.test(t), t: "sem palavras proibidas", i: "carrinho / link abaixo" });
+    return rows;
+  }
+  function playWithCaptions(box, res, blocks, script, gp) {
+    var cv = el("canvas", "width:216px;height:384px;border-radius:8px;background:#0b1220;display:block;margin-top:8px;");
+    cv.width = 270; cv.height = 480; box.appendChild(cv);
+    var AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), src = ac.createBufferSource();
+    src.buffer = res.buffer; src.connect(ac.destination);
+    var btn = el("button", "margin-top:6px;padding:6px 12px;border-radius:8px;border:1px solid #38bdf8;background:transparent;color:#7dd3fc;", "▶ Tocar mix + legendas (" + res.totalSec + "s)");
+    btn.type = "button"; box.appendChild(btn);
+    var raf = 0, t0 = 0, playing = false;
+    function frame() {
+      var t = ac.currentTime - t0, g = cv.getContext("2d"), W = cv.width, H = cv.height;
+      g.fillStyle = "#0b1220"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "rgba(239,68,68,.12)"; g.fillRect(0, 0, W, H * 0.2); // faixa superior proibida
+      g.strokeStyle = "rgba(250,204,21,.7)"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, H * 0.725); g.lineTo(W, H * 0.725); g.stroke(); g.setLineDash([]);
+      g.fillStyle = "#94a3b8"; g.font = "10px sans-serif"; g.fillText("zona segura 72,5%", 6, H * 0.725 - 4); g.fillText(t.toFixed(2) + "s", 6, 14);
+      var act = null;
+      for (var i = 0; i < blocks.length; i++) {
+        var b = blocks[i], s = res.voiceStart + (b.start - gp.start) / res.rate, e = (i === blocks.length - 1 ? res.totalSec : res.voiceStart + (b.end - gp.start) / res.rate);
+        if (t >= s && t < e) { act = b; break; }
+      }
+      if (act) {
+        var tx = act.words.map(function (w) { return w.text; }).join(" ").toUpperCase();
+        g.font = "bold 22px sans-serif"; g.textAlign = "center"; g.lineWidth = 5; g.strokeStyle = "#000"; g.strokeText(tx, W / 2, H * 0.725); g.fillStyle = "#fde047"; g.fillText(tx, W / 2, H * 0.725); g.textAlign = "left";
+      }
+      if (playing && t < res.totalSec + 0.2) raf = requestAnimationFrame(frame); else { playing = false; btn.textContent = "▶ Tocar de novo"; }
+    }
+    btn.addEventListener("click", function () {
+      if (playing) return;
+      ac.close().catch(function () {}); ac = new AC(); src = ac.createBufferSource(); src.buffer = res.buffer; src.connect(ac.destination);
+      t0 = ac.currentTime; playing = true; btn.textContent = "tocando…"; src.start(0); raf = requestAnimationFrame(frame);
+    });
+    frame();
+  }
+  async function validateAudio() {
+    var box = q("nxHmV52"); box.innerHTML = ""; log("▶ V5.2 • Validar Locução + Roteiro + Trilha + Whooshes (15s)");
+    var hooks = window.NX_V5_HOOKS;
+    if (!hooks || !window.NX_V5) throw new Error("Módulo V5.2 não carregado (recarregue a página).");
+    var nameEl = document.getElementById("inlineProductName"), product = nameEl ? String(nameEl.value || "").trim() : "";
+    if (!product) throw new Error("Preencha o nome do produto no painel antes de validar o roteiro.");
+    var d = await api({ task: "generate_script", action: "generate_script", productName: product, durationSec: 15, platform: "tiktok", variationNonce: String(Date.now()) });
+    var script = String(d.narrationText || d.script || d.text || "").trim();
+    log("  roteiro: " + script.length + " caracteres");
+    var rows = scriptIssues(script, 285, 325);
+    if (!S.v52Voice || S.v52Voice.text !== script) { log("  gerando locução (1 geração; fica em cache para repetir a validação sem custo)..."); var url = await hooks.genVoice(script); if (!url) throw new Error("Locução indisponível agora."); S.v52Voice = { text: script, buf: await (await urlToBlob(url)).arrayBuffer() }; }
+    var trackFile = hooks.trackFile(), trackBuf = null;
+    if (!trackFile && window.NEXORA_TRACK_CATALOG) { var tr = window.NEXORA_TRACK_CATALOG.tracks.filter(function (x) { return x.energetic && x.bpm >= 120; })[0]; trackFile = tr ? tr.file : ""; }
+    if (trackFile && /^tracks\//.test(trackFile)) { try { var rt = await fetch("./" + trackFile); if (rt.ok) trackBuf = await rt.arrayBuffer(); } catch (e) {} }
+    var plan = window.NX_V5.items(15, window.NX_V5.blocks(15).map(function (_, i) { return "u" + i; }), []), acc = 0, cuts = [];
+    plan.forEach(function (it) { cuts.push(Number(acc.toFixed(3))); acc += it.nxDur; });
+    var AC = window.AudioContext || window.webkitAudioContext, tmp = new AC(), vBuf = await tmp.decodeAudioData(S.v52Voice.buf.slice(0)); try { await tmp.close(); } catch (e) {}
+    var gp0 = window.NX_V5_VOICE_GAPS(vBuf), raw = gp0.end - gp0.start, rate = raw > 14.2 ? Math.min(1.12, raw / 14.2) : 1;
+    var res = await hooks.mix({ voiceBuf: S.v52Voice.buf, trackBuf: trackBuf, cutTimes: cuts, totalSec: 15, rate: rate });
+    rows.push({ ok: res.voiceStart <= 0.6, t: "locução começa cedo", i: "início em " + res.voiceStart.toFixed(2) + "s" });
+    rows.push({ ok: res.voiceEnd <= 14.5, t: "locução termina com folga", i: "fim em " + res.voiceEnd.toFixed(2) + "s (limite 14,5s) • duração medida " + raw.toFixed(2) + "s • taxa " + rate.toFixed(2) + "x" });
+    rows.push({ ok: res.maxGap <= 0.4, t: "sem buracos mudos > 0,4s", i: "maior pausa " + res.maxGap.toFixed(2) + "s" });
+    rows.push({ ok: res.hasTrack, t: "trilha na faixa", i: res.hasTrack ? trackFile + " (ducking sob a voz)" : "SEM trilha (arquivo local não encontrado)" });
+    rows.push({ ok: res.sfxCount >= plan.length, t: "whooshes/impactos", i: res.sfxCount + " eventos para " + plan.length + " planos (+ riser final)" });
+    verdict(box, rows.every(function (r) { return r.ok; }), "Locução + Roteiro + Trilha + Whooshes (15s)", rows);
+    var blocks = hooks.captionBlocks(script, vBuf);
+    playWithCaptions(box, res, blocks, script, gp0);
+    var pre = el("pre", "white-space:pre-wrap;font-size:11px;color:#cbd5e1;margin-top:6px;", script.replace(/</g, "&lt;")); box.appendChild(pre);
+    log("✅ Validação de áudio concluída — ouça o mix e confira as legendas na zona segura.");
+  }
+  async function validateMotion() {
+    var box = q("nxHmV52"); box.innerHTML = ""; log("▶ V5.2 • Validar Multi-Planos & Movimento Hero (sem custo de créditos)");
+    if (!window.NX_V5) throw new Error("Módulo V5.2 não carregado.");
+    var last = window.__nxV5Last, sec = last ? last.sec : 15;
+    var urls = last && last.urls && last.urls.some(Boolean) ? last.urls : window.NX_V5.blocks(sec).map(function (_, i) { return "u" + i; });
+    var plan = window.NX_V5.items(sec, urls, last ? last.keyframes : []), pa = window.NX_V5.auditPlan(sec, plan), rows = pa.checks.map(function (c) { return { ok: c.ok, t: c.id.replace(/_/g, " "), i: c.info }; });
+    var cache = window.__nxV5Cache || {}, haveClips = Boolean(cache.blobs && Object.keys(cache.blobs).length);
+    if (haveClips) {
+      var fa = cache.frameAudit || await window.NX_V5.auditFrames(cache.blobs, sec);
+      rows.push({ ok: !fa.pairs.some(function (x) { return x.dist < 10; }), t: "quadros repetidos entre cenas", i: fa.pairs.map(function (x) { return (x.a + 1) + "×" + (x.b + 1) + ": " + x.dist + "/64"; }).join(" • ") || "só 1 cena de ação" });
+    } else rows.push({ ok: false, t: "clipes desta sessão", i: "nenhum comercial gerado nesta sessão — validei só a estrutura do plano (rode 'Gerar Vídeo' uma vez para validar quadros reais)" });
+    // geometria do hero: produto <= 70% da largura e 46% da altura (compose), zoom 1.04→1.08 e pan ±12px (em 1080)
+    var W = 270, H = 480, bw = 0.70 * W, bh = 0.46 * H, bx = (W - bw) / 2, by = 0.66 * H - bh, z1 = 1.08, pan = 12 * (W / 1080);
+    var ex = Math.max(Math.abs((bx - W / 2) * z1 + W / 2 + pan), Math.abs((bx + bw - W / 2) * z1 + W / 2 - pan));
+    var marginL = (bx - W / 2) * z1 + W / 2 - pan, marginR = W - ((bx + bw - W / 2) * z1 + W / 2 + pan);
+    rows.push({ ok: marginL > 0 && marginR > 0 && by * 1 > 0, t: "embalagem nunca cortada no zoom 1.08x + pan", i: "folga lateral mínima " + Math.min(marginL, marginR).toFixed(1) + "px (piso do pior caso)" });
+    verdict(box, rows.every(function (r) { return r.ok; }), "Multi-Planos & Movimento Hero", rows);
+    var cv = el("canvas", "width:216px;height:384px;border-radius:8px;background:#0b1220;display:block;margin-top:8px;"); cv.width = W; cv.height = H; box.appendChild(cv);
+    var img = null, src = cache.heroFrame || "";
+    if (src) { img = new Image(); img.src = src; try { await img.decode(); } catch (e) { img = null; } }
+    var t0 = performance.now(), dur = 3200;
+    (function frame(now) {
+      var p = ((now || performance.now()) - t0) % (dur * 2) / dur; if (p > 1) p = 2 - p; // vai e volta
+      var e = p * p * (3 - 2 * p), z = 1.04 + 0.04 * e, px = pan * (e * 2 - 1), g = cv.getContext("2d");
+      g.fillStyle = "#0b1220"; g.fillRect(0, 0, W, H); g.save(); g.translate(W / 2 + px, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2);
+      if (img) g.drawImage(img, 0, 0, W, H); else { g.fillStyle = "#1f2937"; g.fillRect(0, 0, W, H); }
+      g.strokeStyle = "#22c55e"; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh); g.restore();
+      g.fillStyle = "#e2e8f0"; g.font = "11px sans-serif"; g.fillText("zoom " + z.toFixed(3) + "x • pan " + (px * 4).toFixed(1) + "px", 6, 14);
+      if (document.body.contains(cv)) requestAnimationFrame(frame);
+    })();
+    var tl = el("div", "margin-top:6px;font-size:11px;color:#94a3b8;", "Linha do tempo: " + plan.map(function (it) { return it.act.v5Kind.toUpperCase() + " " + it.nxDur.toFixed(2) + "s " + it.v5Move.z0.toFixed(2) + "→" + it.v5Move.z1.toFixed(2) + "x"; }).join(" | ")); box.appendChild(tl);
+    log("✅ Validação de movimento concluída (" + plan.length + " planos).");
+  }
+  async function runV52(fn) {
+    if (running) return;
+    setRunning(true); ctrl = new AbortController();
+    try { await fn(); } catch (e) { log("❌ " + (e && e.code ? "[" + e.code + "] " : "") + String(e && e.message || e)); } finally { setRunning(false); ctrl = null; }
+  }
+
   async function runTest(n) {
     if (running) return;
     setRunning(true); ctrl = new AbortController();

@@ -5376,15 +5376,27 @@ const V5_THEMES = {
     ],
   },
 };
+// V5.2: cada clipe de ação é uma CENA independente (pessoa, local, luz e câmera diferentes) — nunca repete cena/personagem/ação/enquadramento
+const V5_VARIANTS = [
+  { person: "an adult woman in her late 20s with dark curly hair", setting: "bright modern interior with large windows and soft morning light", camera: "dynamic medium tracking shot at eye level" },
+  { person: "an adult man in his 30s with a short beard", setting: "urban street at dusk with warm neon reflections", camera: "low-angle wide shot with a slow push-in" },
+  { person: "an adult woman in her 40s with short silver-blonde hair", setting: "clean minimal studio with a colored seamless backdrop", camera: "tight close-up on the face and shoulders with subtle handheld motion" },
+  { person: "a young adult man with a shaved head and a relaxed smile", setting: "sunlit rooftop terrace with city skyline bokeh", camera: "over-the-shoulder shot with parallax depth" },
+  { person: "an adult woman with long straight black hair", setting: "cozy warm-lit room with wooden textures", camera: "high-angle three-quarter shot with a gentle orbit" },
+  { person: "a middle-aged man with grey temples and a confident expression", setting: "outdoor park in golden hour backlight", camera: "side tracking shot at walking speed with shallow depth of field" },
+];
 function v5Theme(key) { return V5_THEMES[String(key || "")] ? String(key) : "generic"; }
-function v5Prompts(themeKey, actionIdx) {
+function v5Prompts(themeKey, actionIdx, salt) {
   const t = V5_THEMES[v5Theme(themeKey)];
   const acts = t.action;
   return {
     still_hook: "Photorealistic 9:16 vertical cinematic frame of " + t.hook + " Palette: " + t.accent + "." + V5_STILL_TAIL,
     still_stage: "Photorealistic 9:16 vertical empty premium stage: a polished dark metal podium with a mirror-like reflection in the lower third, two soft volumetric spotlight beams from above, subtle " + t.accent + " rim light, gentle haze, calm EMPTY center of the podium reserved for a product, nothing on the surface. No product, no people, no hands, no text, no letters, no logos, no watermark.",
     still_studio: "Photorealistic 9:16 vertical empty premium product photography studio: seamless dark graphite backdrop and a brushed-steel tabletop in the lower third, large soft key light from the upper left, subtle cool rim light on the right with " + t.accent + " accents, gentle volumetric haze, shallow depth of field, calm EMPTY center area on the tabletop reserved for a product, nothing on the surface. No product, no jar, no people, no hands, no text, no letters, no logos, no watermark.",
-    still_action: "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2: " + acts[Math.abs(actionIdx | 0) % acts.length] + " Natural skin texture, authentic lifestyle moment." + V5_STILL_TAIL,
+    still_action: (() => {
+      const vi = (Math.abs(actionIdx | 0) + 3 * Math.abs(salt | 0)) % V5_VARIANTS.length, v = V5_VARIANTS[vi];
+      return "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2. Activity and mood: " + acts[Math.abs(actionIdx | 0) % acts.length] + " OVERRIDE the subject and place so this shot is visually distinct from every other shot of the commercial: the person is " + v.person + "; location: " + v.setting + "; camera: " + v.camera + ". Natural skin texture, authentic lifestyle moment." + V5_STILL_TAIL;
+    })(),
     hand: "Photo edit, strictly minimal: remove ONLY the human hand, fingers and fingernails touching or holding the product (if there is none, change nothing), and reconstruct the small hidden part of the container behind them (same color, material and curvature as the visible side). Keep EVERY other pixel of the product identical: front label, brand name, product name, typography, colors, seals, lid and proportions must stay exactly as photographed; do not redraw, repaint, translate, blur, restyle, recolor or move anything. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
     video_b1: "One continuous immersive cinematic transition from the first frame to the last frame: the camera pushes forward through the energy of the first scene; the particles, motion and light streaks sweep across the lens and turn into volumetric light beams that reveal a polished metal stage; the camera then settles into a slow gentle push-in on the stage where the product stands rigid, unchanged and centered, label facing the camera. Particles and light only travel through the scene and never cover, distort or alter the product or its label. Smooth, no flicker, no strobe, no cross-dissolve ghosting.",
     video_b2: "One single continuous shot of real, natural human motion: the person moves with correct anatomy, perfect hands with five fingers, and natural weight; the camera performs a real dynamic tracking move with subtle handheld energy and real depth parallax, shallow depth of field, cinematic rim lighting. The hands are empty: no object, product, jar or packaging appears anywhere. No cuts, no flicker.",
@@ -5394,7 +5406,7 @@ function v5Prompts(themeKey, actionIdx) {
 // plano de blocos por duração: 10s (3 blocos aparados), 15s (3×5s), 20s (4×5s), 30s (6×5s)
 function v5BlockCount(sec) {
   const s = Number(sec) || 15;
-  return { actions: s <= 12 ? 1 : s <= 17 ? 1 : s <= 24 ? 2 : 4 };
+  return { actions: s <= 12 ? 2 : s <= 17 ? 2 : s <= 24 ? 3 : 5 }; // V5.2: 1 cena independente por clipe (12–16 planos em 15s)
 }
 function v5TotalCredits(sec) {
   return V5_CREDITS.video_b1 + V5_CREDITS.video_b3 + V5_CREDITS.video_b2 * v5BlockCount(sec).actions;
@@ -5451,9 +5463,13 @@ async function handleV5Action(action, body, ctx) {
   if (!v5StepAllowed(step, tk.sec)) return jsonResponse({ error: "Passo V5.0 não permitido.", code: "V5_BAD_STEP" }, 400);
   const base = step.split(":")[0];
   const idx = Number(step.split(":")[1] || 0) || 0;
-  const P = v5Prompts(body.theme, idx);
+  const salt = Math.min(5, Math.max(0, Number(body.salt) || 0));
+  const P = v5Prompts(body.theme, idx, salt);
   const isVideo = base.startsWith("video_");
-  const creditCost = isVideo ? V5_CREDITS[base] : 0;
+  let creditCost = isVideo ? V5_CREDITS[base] : 0;
+  // regeração seletiva de UM bloco reprovado na auditoria: sem cobrança duplicada (token assinado uid+sessão+bloco, emitido no 1º envio pago)
+  const regenKey = `${tk.id}:${step}`;
+  if (isVideo && body.regenToken && await verifyRegenToken(env, body.regenToken, user.id, regenKey)) creditCost = 0;
 
   let endpoint = "";
   let payload = null;
@@ -5508,6 +5524,7 @@ async function handleV5Action(action, body, ctx) {
       ...upData, ok: true, step, engine: endpoint, statusUrl, responseUrl,
       ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}), ...(media.videoUrl ? { videoUrl: media.videoUrl } : {}),
       charged: debited, creditCost: debited,
+      ...(isVideo ? { regenToken: await signRegenToken(env, user.id, regenKey) } : {}),
     });
   } catch (e) {
     if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Erro inesperado V5.0");
