@@ -2091,8 +2091,10 @@ function isSportSuppText(t) { const bp = conversionBlueprintFor(String(t || ""))
 const SPORT_LOOK_TXT = "photorealistic big-budget sports commercial look, deep black #080808, industrial graphite #25282D, intense red #D50924 backlight, metallic silver #BFC5CC reflections and luminous white #F5F5F5 highlights, volumetric lighting, discreet low ground smoke, never cartoon, never video-game, never plastic 3D";
 const SPORT_NOPROD = "ABSOLUTELY NO product, supplement tub, jar, packaging, label or container of the product anywhere in the frame, the floor and surroundings completely free of loose objects (nothing fallen, nothing rolling), ignore the reference product completely, no text, no logos, no watermarks. ";
 const SPORT_NEG = ", supplement tub, product jar, product packaging, product label, letters, text, logo, container on the floor, fallen container, rolling container, objects on the floor";
-const SPORT_CLIP1 = "Clip 1 — adult female athlete running on a treadmill, low camera tracking from the running shoes rising to her focused face, then an impact cut to a technical deadlift from the floor with a barbell and metallic plates, low camera, nothing on the floor besides the barbell and plates; dark luxurious industrial gym, strong red #D50924 backlight, natural sweat, discreet chalk particles, dynamic tracking camera and selective slow motion, correct technique and perfect anatomy; " + SPORT_LOOK_TXT + "; " + SPORT_NOPROD;
-const SPORT_CLIP2 = "Clip 2 — adult female athlete in the same dark industrial gym creating powerful waves with naval battle ropes, then a fast close-up of her hands adjusting a wrist wrap and her concentrated gaze, then white powder falling into an empty transparent shaker bottle (no label, no text), then boxing punches on a heavy bag as the climax; strong red #D50924 backlight, natural sweat, discreet chalk particles, dynamic low-angle and tracking camera, correct technique and perfect anatomy; " + SPORT_LOOK_TXT + "; " + SPORT_NOPROD;
+// v185: SEMPRE 2 clipes fal.ai (teto absoluto). Cada clipe entrega 3 planos distintos (6 cenas de ação + 3 cenas Hero PNG no Canvas = 9 cenas únicas), com luz/enquadramento/câmera variados (sem vermelho uniforme)
+const SPORT_LOOK_VARIED = "photorealistic big-budget sports commercial look, rich contrast, varied per-shot lighting (cool white, warm amber, teal and silver) with only occasional red accents, volumetric light, never cartoon, never video-game, never plastic 3D";
+const SPORT_CLIP1 = "Clip A — three hard-cut shots in different gyms and lighting, adult female athlete, correct technique and perfect anatomy. SHOT 1: running on a treadmill in a modern bright gym, cool blue-white fluorescent key light against warm amber window backlight, low tracking camera from the shoes rising to her focused face. SHOT 2: low-angle floor-level close-up of a technical barbell deadlift with metallic plates, magnesium chalk dust floating in a hard side light beam, warm tungsten amber rim light, nothing else on the floor. SHOT 3: lateral dynamic side view of naval battle ropes whipping powerful waves, moving tracking camera gliding along the ropes, cool teal fill against a soft sunset-orange backlight, natural sweat; no uniform red lighting; " + SPORT_LOOK_VARIED + "; " + SPORT_NOPROD;
+const SPORT_CLIP2 = "Clip B — three hard-cut shots, correct technique and perfect anatomy. SHOT 4: dedicated clean extreme macro photography (no athlete in frame) of a plain measuring scoop pouring fine white powder into crystal-clear water inside an empty transparent shaker bottle with no label and no text, bright neutral white studio softbox light with a subtle cool rim light, slow motion, shallow depth of field. SHOT 5: adult female athlete boxing on a heavy punching bag, dynamic handheld-stabilized camera with a speed-ramp from slow motion to fast, warm golden overhead light with cool blue shadows, natural sweat. SHOT 6: fast multi-angle climax of quick cuts of explosive effort in the gym ending on a hard cut, high-contrast white-silver key light with an amber accent, no uniform red wash; " + SPORT_LOOK_VARIED + "; " + SPORT_NOPROD;
 // v179: manifesto esportivo intenso (rotina, disciplina, constância, pureza da fórmula) — zero alegação médica/terapêutica; comprimento ajustado ao alvo de caracteres de cada duração
 function sportSupplementScript(nome, sec) {
   const n = String(nome || "").trim() || "Creatina";
@@ -2459,9 +2461,15 @@ function buildCleanDualVeoClips(d = {}, fixPillars = []) {
     }
     const SUPP = !APP && isSportSuppText(txt);
     if (SUPP && out.shots && out.shots[0] && out.shots[1]) { // v178: no máximo 2 clipes fal.ai; ambos de atletas, zero produto
-      out.shots[0].prompt = SPORT_CLIP1.slice(0, 1480);
-      out.shots[1].prompt = SPORT_CLIP2.slice(0, 1480);
+      out.shots[0].prompt = SPORT_CLIP1.slice(0, 1900);
+      out.shots[1].prompt = SPORT_CLIP2.slice(0, 1900);
       [out.shots[0], out.shots[1]].forEach((sh) => { sh.klingNegative = (SPORT_NEG.slice(2) + ", " + (sh.klingNegative || "")).slice(0, 1600); sh.veoNegative = (SPORT_NEG.slice(2) + ", " + (sh.veoNegative || "")).slice(0, 1600); });
+    }
+    if (!APP && !SUPP && out.shots && out.shots[0] && out.shots[1]) { // v185: demais nichos — 3 sub-planos por clipe (6 distintos), luz/enquadramento/câmera variados, sempre só 2 clipes
+      const TRI_A = " THREE HARD-CUT SUB-SHOTS inside this clip (the exact same rigid product, never changing shape): (1) wide hero framing, cool neutral key light, slow push-in; (2) low three-quarter side angle, warm amber rim light, gentle lateral camera slide; (3) diagonal close detail, soft diffused light, shallow depth of field. Vary light color and framing per sub-shot, no uniform color wash.";
+      const TRI_B = " THREE HARD-CUT SUB-SHOTS inside this clip (the exact same rigid product, never changing shape): (4) extreme macro on a real material or functional detail, shallow depth of field; (5) real use by a natural five-finger hand in a distinct, different environment, stabilized dynamic camera; (6) closing hero pull-back with a different light tint and background tone. Vary light and camera per sub-shot, no uniform color wash.";
+      out.shots[0].prompt = (String(out.shots[0].prompt || "") + TRI_A).slice(0, 1900);
+      out.shots[1].prompt = (String(out.shots[1].prompt || "") + TRI_B).slice(0, 1900);
     }
     const LABELED = isLabeledProduct(txt, d && d.hasText, APP);
     if (LABELED) { // v176: trava da frente do rótulo + sem órbita/giro nos clipes de potes, frascos e produtos com rótulo
@@ -3983,10 +3991,10 @@ async function fetchProductLink(body, falKey, env = {}) {
   const visionPrompt =
     `Você recebeu ${candidates.length} fotos da galeria completa de um anúncio de produto (numeradas de 0 a ${candidates.length - 1}, na ordem enviada). ` +
     `Título da página: "${hint}". Descrição: "${description.slice(0, 500)}". Especificações: "${props.slice(0, 500)}". ` +
-    "REGRA ABSOLUTA DE TRIAGEM: inspecione TODAS as fotos e classifique cada uma com unit_count (quantas unidades/itens do produto aparecem), is_multi_variant (true se houver múltiplas unidades/cores lado a lado, mosaico de variações, kit/combo ou colagem promocional) e has_text_overlay (true se houver texto promocional/infográfico grande). " +
+    "REGRA ABSOLUTA DE TRIAGEM: inspecione TODAS as fotos e classifique cada uma com unit_count (quantas unidades/itens do produto aparecem), is_multi_variant (true se houver múltiplas unidades/cores lado a lado, mosaico de variações, kit/combo ou colagem promocional) e has_text_overlay (true se houver texto promocional/infográfico grande), além de face e back_dominant. " + NX_FACE_PROMPT_RULE +
     "Para bestIndex, DESCARTE obrigatoriamente qualquer foto com múltiplas unidades ou variações lado a lado (is_multi_variant=true ou unit_count>1) sempre que existir pelo menos 1 foto individual limpa de APENAS 1 ÚNICA UNIDADE na galeria. " +
     "Extraia SOMENTE fatos presentes nos dados; se uma característica aparece como Nenhum/Não, nunca a afirme (coloque em restrictions). " +
-    'Responda APENAS com JSON válido, em português do Brasil, com EXATAMENTE as chaves: {"bestIndex": 0, "photos": [{"index": 0, "unit_count": 1, "is_multi_variant": false, "has_text_overlay": false}], "productName": "2 a 6 palavras, sem marca registrada, sem preço, sem este/esse no início", "specsSummary": "ficha técnica real até 420 caracteres", "restrictions": [], "macroDetail": "60 a 140 caracteres com detalhes físicos reais para macro 100mm", "visualDescription": "80 a 220 caracteres, só características físicas visíveis de 1 ÚNICA unidade, sem texto de venda"}';
+    'Responda APENAS com JSON válido, em português do Brasil, com EXATAMENTE as chaves: {"bestIndex": 0, "photos": [{"index": 0, "unit_count": 1, "is_multi_variant": false, "has_text_overlay": false, "face": "front", "back_dominant": false}], "productName": "2 a 6 palavras, sem marca registrada, sem preço, sem este/esse no início", "specsSummary": "ficha técnica real até 420 caracteres", "restrictions": [], "macroDetail": "60 a 140 caracteres com detalhes físicos reais para macro 100mm", "visualDescription": "80 a 220 caracteres, só características físicas visíveis de 1 ÚNICA unidade, sem texto de venda"}';
 
   let parsed = null;
   let model = "";
@@ -4016,7 +4024,7 @@ async function fetchProductLink(body, falKey, env = {}) {
     const uCount = Math.max(0, Math.floor(Number(ph?.unit_count)) || 0);
     const isMulti = ph?.is_multi_variant === true || String(ph?.is_multi_variant).toLowerCase() === "true" || uCount > 1;
     const hasTxt = ph?.has_text_overlay === true || String(ph?.has_text_overlay).toLowerCase() === "true";
-    photoAudit.set(idxVal, { unit: uCount, multi: isMulti, text: hasTxt });
+    photoAudit.set(idxVal, { unit: uCount, multi: isMulti, text: hasTxt, back: nxIsBackPhoto(ph) });
   });
   const singleCleanIndexes = [];
   const singleAnyIndexes = [];
@@ -4031,6 +4039,12 @@ async function fetchProductLink(body, falKey, env = {}) {
       multiUnitIndexes.push(i);
     }
   }
+  // v185: verso/tabela nutricional penalizado — sai dos pools se existir foto frontal equivalente
+  const anyFrontAudited = [...photoAudit.values()].some((f) => !f.back);
+  const dropBack = (arr) => { const f = arr.filter((i) => !(photoAudit.get(i) && photoAudit.get(i).back)); return f.length ? f : arr; };
+  singleCleanIndexes.splice(0, singleCleanIndexes.length, ...dropBack(singleCleanIndexes));
+  singleAnyIndexes.splice(0, singleAnyIndexes.length, ...dropBack(singleAnyIndexes));
+  const needsFrontPhoto = photoAudit.size > 0 && !anyFrontAudited;
   const rawBest = Math.min(Math.max(0, Math.floor(Number(parsed?.bestIndex) || 0)), Math.max(0, candidates.length - 1));
   let bestIdx = rawBest;
   let needsIsolation = false;
@@ -4085,7 +4099,9 @@ async function fetchProductLink(body, falKey, env = {}) {
     bestIndex: pickedFinalIdx,
     singleUnitIndexes: singleAnyIndexes,
     multiUnitIndexes,
-    needsIsolation,
+    needsIsolation: needsIsolation && !needsFrontPhoto,
+    needsFrontPhoto,
+    frontPhotoWarning: needsFrontPhoto ? NX_FRONT_PHOTO_WARNING : "",
     imageUrl,
     imageDataUrl,
     model: model || "sem-visao",
@@ -4105,7 +4121,8 @@ async function pickSingleUnitPhoto(body, falKey) {
     `Você recebeu ${imgs.length} foto(s) do MESMO produto, numeradas de 0 a ${imgs.length - 1} na ordem enviada. ` +
     "Para CADA foto, diga se ela mostra EXATAMENTE UMA única unidade do produto (single) ou se mostra 2 ou mais unidades, variações de cor lado a lado, kit, combo ou colagem (multi). " +
     "Fotos com o produto sozinho, inteiro e nítido, mesmo com fundo branco, são single só se houver UM produto, SEM caixa, embalagem, blister ou cartela ao lado; se aparecerem 2 ou mais produtos (ex.: um preto, um rosa e um branco juntos) OU o produto junto da caixa/embalagem, é multi. " +
-    'Responda APENAS com JSON válido: {"single":[índices],"multi":[índices],"best":índice da melhor foto single (produto inteiro, único, nítido, sem texto promocional grande) ou -1}.';
+    NX_FACE_PROMPT_RULE +
+    'Responda APENAS com JSON válido: {"single":[índices],"multi":[índices],"back":[índices de fotos de verso/tabela nutricional],"best":índice da melhor foto single FRONTAL (produto inteiro, único, nítido, sem texto promocional grande) ou -1}.';
   for (const model of LLM_MODELS) {
     const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 300 }, 40000);
     const txt = r.ok ? extractTextOutput(r.data) : "";
@@ -4116,9 +4133,13 @@ async function pickSingleUnitPhoto(body, falKey) {
       const clean = (a) => (Array.isArray(a) ? a.map((n) => Math.floor(Number(n))).filter((n) => Number.isFinite(n) && n >= 0 && n < imgs.length) : []);
       const single = clean(p.single);
       const multi = clean(p.multi).filter((n) => !single.includes(n));
+      const backIdx = clean(p.back);
+      const frontSingles = single.filter((n) => !backIdx.includes(n));
       let best = Math.floor(Number(p.best));
-      if (!single.includes(best)) best = single.length ? single[0] : -1;
-      return { ok: true, singleUnitIndexes: single, multiUnitIndexes: multi, bestIndex: best, model };
+      const pool = frontSingles.length ? frontSingles : single;
+      if (!pool.includes(best)) best = pool.length ? pool[0] : -1;
+      const needsFrontPhoto = backIdx.length > 0 && imgs.every((_, n) => backIdx.includes(n) || multi.includes(n)); // v185: só verso/tabela enviada
+      return { ok: true, singleUnitIndexes: single, multiUnitIndexes: multi, backIndexes: backIdx, frontIndexes: frontSingles, bestIndex: best, needsFrontPhoto, frontPhotoWarning: needsFrontPhoto ? NX_FRONT_PHOTO_WARNING : "", model };
     } catch (_) {}
   }
   return { ok: false, singleUnitIndexes: [], multiUnitIndexes: [], bestIndex: -1, error: "visão indisponível" };
@@ -4164,6 +4185,18 @@ async function ensureVisualFields(fields, ctx, imgs, falKey) {
 }
 
 // UMA chamada Gemini 2.5 Flash: varre TODA a galeria (até 12 fotos), descarta variações múltiplas lado a lado, escolhe a foto limpa de 1 ÚNICA UNIDADE, prints de specs e campos reais
+// v185: TRIAGEM FRONTAL OBRIGATÓRIA — face frontal (marca/logotipo/nome) vs verso/lateral (tabela nutricional, código de barras, bula, ANVISA, texto legal)
+const NX_FACE_PROMPT_RULE =
+  "CLASSIFIQUE a FACE de cada foto em face: \"front\" (frente principal com marca/logotipo/nome do produto em destaque), \"back\" (verso/lateral dominado por tabela nutricional, código de barras, bula, registro ANVISA, lista de ingredientes ou texto legal) ou \"side\" (lateral sem marca) e informe back_dominant (true se tabela nutricional/código de barras/bula/texto legal domina a imagem). " +
+  "NUNCA escolha como foto principal uma foto de verso/tabela nutricional se existir qualquer foto frontal do produto. ";
+function nxIsBackPhoto(ph) {
+  if (!ph) return false;
+  const face = String(ph.face || "").toLowerCase();
+  const bd = ph.back_dominant === true || String(ph.back_dominant).toLowerCase() === "true";
+  return bd || /^(back|verso|rear|traseira|costas|legal)/.test(face);
+}
+const NX_FRONT_PHOTO_WARNING = "Só encontrei foto do VERSO/tabela nutricional do produto. Envie a foto FRONTAL (com marca/logotipo/nome do produto) antes de gerar o Hero PNG — a NEXORA não inventa rótulo.";
+
 async function triageProductPhotos(body, falKey) {
   const mime = typeof body?.mimeType === "string" && body.mimeType.startsWith("image/") ? body.mimeType : "image/jpeg";
   const imgs = (Array.isArray(body?.images) ? body.images : [])
@@ -4183,9 +4216,9 @@ async function triageProductPhotos(body, falKey) {
     (ctxTitle || ctxDesc || ctxSpecs ? `Dados do anúncio — título: "${ctxTitle}"; descrição: "${ctxDesc}"; especificações: "${ctxSpecs}". ` : "") +
     '(4) macro_detail = os 3 detalhes físicos reais mais impressionantes DESTE produto específico (materiais reais, acabamento, mecanismo, lâmina, engrenagem, costura, textura, LED etc.), separados por vírgula, 80 a 200 caracteres, NUNCA genérico. ' +
     "(5) visual_description = 200 a 340 caracteres descrevendo UMA ÚNICA unidade na cor principal: formato exato, peças, botões, proporções, materiais e funcionalidades vistos nas fotos e no anúncio; nunca descreva par, kit ou duplicata; nunca comece com \"A imagem mostra\"; sem texto de venda e sem marcas. " +
-    "(6) photos = para CADA foto (todas de 0 a " + (imgs.length - 1) + ") informe unit_count (número exato de unidades visíveis), is_multi_variant (true se houver múltiplas unidades/cores lado a lado, mosaico de variações, kit/combo ou colagem promocional) e has_text_overlay (true se tem texto promocional, infográfico, selo ou tabela) e is_assembled (true se o produto aparece COMPLETO, inteiro e MONTADO com o acessório principal encaixado/acoplado; false se for só o corpo desmontado ou só o acessório solto). " +
+    "(6) photos = para CADA foto (todas de 0 a " + (imgs.length - 1) + ") informe unit_count (número exato de unidades visíveis), is_multi_variant (true se houver múltiplas unidades/cores lado a lado, mosaico de variações, kit/combo ou colagem promocional) e has_text_overlay (true se tem texto promocional, infográfico, selo ou tabela) e is_assembled (true se o produto aparece COMPLETO, inteiro e MONTADO com o acessório principal encaixado/acoplado; false se for só o corpo desmontado ou só o acessório solto), além de face e back_dominant. " + NX_FACE_PROMPT_RULE +
     "Tudo em português do Brasil. Responda APENAS com JSON válido, sem markdown: " +
-    '{"clean_product_index": 0, "print_indices": [1, 2], "product_name": "...", "macro_detail": "...", "visual_description": "...", "photos": [{"index": 0, "unit_count": 1, "is_multi_variant": false, "has_text_overlay": false, "is_assembled": true}]}';
+    '{"clean_product_index": 0, "print_indices": [1, 2], "product_name": "...", "macro_detail": "...", "visual_description": "...", "photos": [{"index": 0, "unit_count": 1, "is_multi_variant": false, "has_text_overlay": false, "is_assembled": true, "face": "front", "back_dominant": false}]}';
   let lastErr = "";
   for (const model of LLM_MODELS) {
     const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0.1, max_tokens: 700 }, 50000);
@@ -4217,7 +4250,7 @@ async function triageProductPhotos(body, falKey) {
       const multi = ph.is_multi_variant === true || String(ph.is_multi_variant).toLowerCase() === "true" || unit > 1;
       const text = ph.has_text_overlay === true || String(ph.has_text_overlay).toLowerCase() === "true";
       const asm = ph.is_assembled === true || String(ph.is_assembled).toLowerCase() === "true";
-      info.set(i, { unit, multi, text, asm });
+      info.set(i, { unit, multi, text, asm, back: nxIsBackPhoto(ph) });
     });
     const sizeOf = (i) => String(imgs[i] || "").length;
     const validClean = [];
@@ -4233,7 +4266,11 @@ async function triageProductPhotos(body, falKey) {
         multiUnitIndexes.push(i);
       }
     }
-    let chosen = clean >= 0 ? clean : 0;
+    // v185: penalização severa de verso/tabela nutricional — só entra nos pools se NÃO houver nenhuma foto frontal equivalente
+    const frontOnly = (arr) => { const f = arr.filter((i) => !(info.get(i) && info.get(i).back)); return f.length ? f : arr; };
+    const frontClean = frontOnly(validClean), frontSingle = frontOnly(validSingleAny);
+    validClean.splice(0, validClean.length, ...frontClean); validSingleAny.splice(0, validSingleAny.length, ...frontSingle);
+    let chosen = clean >= 0 && !(info.get(clean) && info.get(clean).back && [...info.values()].some((f) => !f.back)) ? clean : 0;
     let needsIsolation = false;
     // v173: foto MONTADA (acessório encaixado) de 1 única unidade tem prioridade absoluta sobre o critério de tamanho
     const asmClean = validClean.filter((i) => info.get(i).asm), asmAny = validSingleAny.filter((i) => info.get(i).asm);
@@ -4255,6 +4292,9 @@ async function triageProductPhotos(body, falKey) {
       needsIsolation = true;
     }
     const unitCounts = imgs.map((_, i) => (info.get(i) ? info.get(i).unit : null));
+    const frontIndexes = [...info.keys()].filter((i) => !info.get(i).back), backIndexes = [...info.keys()].filter((i) => info.get(i).back);
+    const needsFrontPhoto = info.size > 0 && frontIndexes.length === 0 && backIndexes.length > 0; // v185: só verso/tabela enviada → pedir a frontal
+    if (needsFrontPhoto) needsIsolation = false;
     // v173: nenhuma foto com acessório acoplado, mas o anúncio cita bocal/escova/2 em 1 → descrição pede o produto completo montado (ativa a regra no KF1/KF2)
     let visDesc = fixed.visualDescription;
     if (!anyAssembled && accessoryCueFor(`${ctxTitle} ${ctxDesc} ${ctxSpecs} ${productName}`) && !ACCESSORY_CUE_RX.test(String(visDesc || ""))) visDesc = cutAtBoundary(String(visDesc || "") + " Produto completo com o bocal/acessório padrão encaixado.", 340);
@@ -4271,6 +4311,10 @@ async function triageProductPhotos(body, falKey) {
       needsIsolation,
       unitCounts,
       assembledFound: anyAssembled,
+      frontIndexes,
+      backIndexes,
+      needsFrontPhoto,
+      frontPhotoWarning: needsFrontPhoto ? NX_FRONT_PHOTO_WARNING : "",
     };
   }
   return { ok: false, error: lastErr || "visão indisponível" };

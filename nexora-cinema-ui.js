@@ -2067,7 +2067,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
     window.NX_LOCK_SET = forceSetField;
     window.NX_UNLOCK_FIELDS = () => NX_FIELD_IDS.forEach((id) => { const el = $(id); if (el) el.__nxLockUntil = 0; });
     document.addEventListener("input", (e) => { if (e.isTrusted && e.target && NX_FIELD_IDS.includes(e.target.id)) e.target.__nxLockUntil = 0; }, true);
-    document.addEventListener("change", (e) => { if (e.isTrusted && e.target && e.target.id === "productImg") window.NX_UNLOCK_FIELDS(); }, true);
+    document.addEventListener("change", (e) => { if (e.isTrusted && e.target && e.target.id === "productImg") { window.NX_UNLOCK_FIELDS(); window.NX_NEEDS_FRONT_PHOTO = false; } }, true);
     document.addEventListener("click", (e) => { if (e.isTrusted && e.target && e.target.closest && e.target.closest(".nx-vault-card")) window.NX_UNLOCK_FIELDS(); }, true);
     // Triagem em 1 chamada (Gemini 2.5 Flash): foto limpa + prints + nome + macro + descrição visual
     async function triagePhotos(files) {
@@ -2276,6 +2276,8 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
       let best = cand[0];
       let multiSet = new Set();
       let needsIso = false;
+      window.NX_NEEDS_FRONT_PHOTO = false; // v185: triagem frontal obrigatória (verso/tabela nutricional nunca vira Hero PNG)
+      let frontWarn = "";
       // UMA chamada Gemini 2.5 Flash em TODA a galeria: descarta variações múltiplas lado a lado + escolhe foto limpa de 1 única unidade + prints + campos
       let triage = null, triagePrints = [];
       try {
@@ -2290,6 +2292,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
             needsIso = true;
             window.NX_FORCE_ISOLATE = true;
           }
+          if (t.needsFrontPhoto) { window.NX_NEEDS_FRONT_PHOTO = true; frontWarn = t.frontPhotoWarning || "Envie a foto FRONTAL do produto (marca/logotipo/nome)."; }
           const c = cand[t.cleanProductIndex];
           if (c) best = c;
           triagePrints = (t.printIndices || []).map((i) => cand[i]).filter((x) => x && x !== best);
@@ -2307,6 +2310,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
           const pick = await pickSingleUnit(cand.map((c) => c.file));
           if (pick && pick.ok) {
             (pick.multiUnitIndexes || []).forEach((mi) => { if (cand[mi]) multiSet.add(cand[mi].idx); });
+            if (pick.needsFrontPhoto) { window.NX_NEEDS_FRONT_PHOTO = true; frontWarn = pick.frontPhotoWarning || "Envie a foto FRONTAL do produto (marca/logotipo/nome)."; }
             const singles = (pick.singleUnitIndexes || []).map((i) => cand[i]).filter(Boolean);
             if (singles.length) {
               singles.sort((x, y) => y.a.clean - x.a.clean);
@@ -2317,6 +2321,12 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
             }
           }
         } catch {}
+      }
+      if (window.NX_NEEDS_FRONT_PHOTO) { // v185: só verso/tabela nutricional — pede a frontal e NÃO gera Hero PNG nem inventa rótulo
+        capStatus("⚠️ " + frontWarn, "#fbbf24");
+        try { window.dispatchEvent(new CustomEvent("nx-front-photo-required", { detail: { message: frontWarn } })); } catch {}
+        try { window.alert("⚠️ " + frontWarn); } catch {}
+        return;
       }
       const badge = (el, text, color) => {
         if (!el) return;
