@@ -16,7 +16,7 @@
   // PROIBIDO foto animada: toda cena é VÍDEO real (Kling). PRODUTO = ~60% do tempo de tela, distribuído em TODO o vídeo:
   //   Bloco 1 (impacto -> palco do produto) + clipes de AÇÃO (vídeo real, atividade distinta, 1 demonstração) + clipes de PRODUTO (plataforma premium) + Hero final (3,2s).
   // O total de clipes pagos é o mesmo da V5.4 (4/6/7/11): só foi redistribuído (custo em créditos inalterado).
-  var VERSION = "V5.5";
+  var VERSION = "V5.5.1";
   function productCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 1 : sec <= 17 ? 2 : sec <= 24 ? 3 : 4; }
   function totalClips(sec) { sec = Number(sec) || 15; return sec <= 12 ? 4 : sec <= 17 ? 6 : sec <= 24 ? 7 : 11; }
   function actionCount(sec) { return totalClips(sec) - productCount(sec); } // clipes de ação (b2)
@@ -758,6 +758,11 @@
       aborted(signal);
       var heroBmp = await loadBitmap(await (await fetch(o.hero)).blob());
       var origAn = analyzeProduct(heroBmp, "alpha"); if (origAn.areaFrac > 0.97) origAn = analyzeProduct(heroBmp, "white");
+      // V5.5.1: o Hero PNG já foi higienizado e aprovado no upload/importação (autoClean) — reaproveita sem repetir FLUX.2 Edit
+      if (window.__nxHeroCleanOk === true && o.hero && o.hero === window.__nxHeroPngDataUrl && !(origAn.skinLargest >= 0.12)) {
+        var chk0 = { ok: true, issues: [], warn: [], attempt: 0, precleaned: true, metrics: { areaFrac: origAn.areaFrac, fill: origAn.fill, skinCut: origAn.skinLargest, skinOrig: 0, handInOriginal: false } };
+        cache.cutData = o.hero; cache.cutCheck = chk0; window.__nxV5CutoutCheck = chk0; return o.hero;
+      }
       var flat = await flattenHero(o.hero), lastChk = null;
       for (var t = 0; t < 2; t++) {
         var cleaned = await imgStep("hand", { imageUrl: flat, salt: t, strict: t > 0 }, t ? "limpeza ESTRITA de mãos/dedos (FLUX.2 Edit)" : "limpando mãos/dedos (FLUX.2 Edit)", prodIdxs, 2);
@@ -972,6 +977,54 @@
     return { ok: reasons.length === 0, missing: missingIdx, reasons: reasons };
   }
 
+  // ---------------------------------------------------------------- V5.5.1: HIGIENIZAÇÃO AUTOMÁTICA NO UPLOAD/IMPORTAÇÃO
+  // Sequência única e automática: FLUX.2 Edit (remove mão/dedos/unhas/braços/objetos) -> birefnet (recorte alfa) -> validação de máscara/rótulo.
+  // Devolve { ok, cleaned (JPEG opaco sem mão), cutData (PNG alfa sem mão), check }. A foto original NUNCA é devolvida como "limpa".
+  // Os passos "hand"/"cutout" não cobram crédito; a sessão de preparo (v5_start, 10s) só autoriza. Limite global: máx. 2 jobs simultâneos no fal.ai.
+  async function autoClean(srcDataUrl, o) {
+    o = o || {};
+    var signal = o.signal, say = function (m) { if (o.onStatus) o.onStatus(m); };
+    var prep = window.__nxV5Prep || (window.__nxV5Prep = {});
+    if (!prep.token || Date.now() - (prep.at || 0) > 5 * 3600 * 1000) { var run = await api({ task: "v5_start", durationSec: 10 }, signal); prep.token = run.token; prep.at = Date.now(); }
+    var gs = window.__nxV5Sem || (window.__nxV5Sem = { active: 0, q: [] });
+    var step = async function (name, extra) {
+      await new Promise(function (res) { var go = function () { gs.active++; res(); }; if (gs.active < 2) go(); else gs.q.push(go); });
+      try {
+        aborted(signal);
+        var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: prep.token, theme: theme() }, extra), signal); };
+        var r;
+        try { r = await send(); }
+        catch (e) { if (e && e.code === "V5_BAD_TOKEN") { var rn = await api({ task: "v5_start", durationSec: 10 }, signal); prep.token = rn.token; prep.at = Date.now(); r = await send(); } else throw e; }
+        var out = await poll(r, signal, null);
+        if (!out || !out.imageUrl) throw new Error("fal.ai concluiu sem devolver imagem");
+        return out.imageUrl;
+      } finally { gs.active--; var n = gs.q.shift(); if (n) n(); }
+    };
+    var retry = async function (name, extra) {
+      var last; for (var t = 0; t < 2; t++) { try { return await step(name, extra); } catch (e) { last = e; if (fatal(e)) throw e; await sleep(1500); } } throw last;
+    };
+    var heroBmp = await loadBitmap(await (await fetch(srcDataUrl)).blob());
+    var origAn = analyzeProduct(heroBmp, "alpha"); if (origAn.areaFrac > 0.97) origAn = analyzeProduct(heroBmp, "white");
+    var flat = await flattenHero(srcDataUrl), lastChk = null;
+    for (var t = 0; t < 2; t++) {
+      say(t ? "Reforçando a remoção de mãos (limpeza estrita)..." : "Higienizando embalagem e removendo mãos...");
+      var cleanedUrl = await retry("hand", { imageUrl: flat, salt: t, strict: t > 0 });
+      say("Recortando o fundo da embalagem limpa...");
+      var cutUrl = await retry("cutout", { imageUrl: cleanedUrl });
+      var cleaned = await blobToDataUrl(await urlToBlob(cleanedUrl)), cutData = await blobToDataUrl(await urlToBlob(cutUrl));
+      var an = analyzeProduct(await loadBitmap(await (await fetch(cutData)).blob()), "alpha"), chk = validateCut(an, origAn); chk.attempt = t + 1; lastChk = chk;
+      if (chk.ok) { window.__nxV5CutoutCheck = chk; return { ok: true, cleaned: cleaned, cutData: cutData, check: chk }; }
+    }
+    window.__nxV5CutoutCheck = lastChk;
+    return { ok: false, cleaned: "", cutData: "", check: lastChk };
+  }
+  // limpa TODO cache residual que possa conter a foto com mão (clipes/quadros V5 e sinalizadores): força o uso exclusivo do ativo higienizado
+  function purgeHandCaches() {
+    try { window.__nxV5Cache = null; window.__nxV5ClipMeta = {}; window.__nxAuditCache = new Map(); } catch (e) {}
+    try { window.__nxHeroPngDataUrl = ""; window.__nxHeroPngRemoteUrl = ""; window.__nxSideAnglePngDataUrl = ""; window.__nxSideAngleRemoteUrl = ""; window.nexora3Angles = []; window.nexora6Angles = []; window.__nxHeroCleanOk = false; } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent("nx-hand-caches-purged")); } catch (e) {}
+  }
+
   // ---------------------------------------------------------------- UI: chave liga/desliga ao lado do botão principal
   function mount() {
     if (document.getElementById("nxV5Toggle")) return;
@@ -992,7 +1045,7 @@
 
   window.NX_V5 = {
     version: VERSION, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
-    finalSpokenScript: finalSpokenScript, auditScript: auditScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct,
+    finalSpokenScript: finalSpokenScript, auditScript: auditScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
     enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,

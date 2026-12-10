@@ -4199,6 +4199,8 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       uploadedBase64 = base64;
       uploadedMime = mime;
       uploadedIsTransparent = Boolean(isTransparent);
+      // v5.5.1: qualquer foto nova (upload, link, cofre, remoção de fundo) dispara a higienização automática (FLUX.2 Edit -> birefnet) antes de virar Hero PNG
+      try { if (typeof window.NX_AUTO_CLEAN_TRIGGER === "function") window.NX_AUTO_CLEAN_TRIGGER(dataUrl); } catch {}
       btnQuickRemoveBg.disabled = false;
       const saveBtn = document.getElementById("btnVaultSaveNow");
       if (saveBtn) saveBtn.disabled = !base64;
@@ -8306,14 +8308,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (window.NX_NEEDS_FRONT_PHOTO) return false; // v185: só havia foto de verso/tabela nutricional — aguarda a foto frontal
       const kit = Array.isArray(window.nexora3Angles) ? window.nexora3Angles.filter((a) => a && (a.dataUrl || a.url)) : [];
       // Fluxo padrão 1 imagem base limpa e real (Hero PNG de 1 única unidade, sem exigir 2º ângulo inventado por IA)
-      return kit.length >= 1 && Boolean(window.__nxHeroPngDataUrl);
+      // v5.5.1: só libera com o Hero PNG HIGIENIZADO (sem mãos) e com a máscara aprovada
+      return kit.length >= 1 && Boolean(window.__nxHeroPngDataUrl) && window.__nxHeroCleanOk === true;
     };
 
     function setAllButtonsDisabled(disabled) {
       btnOnlyImg.disabled = disabled;
       const waitingDualAngles = Boolean(uploadedBase64) && !window.NX_ARE_DUAL_ANGLES_READY();
       btnBuild.disabled = disabled || waitingDualAngles;
-      btnBuild.title = waitingDualAngles ? "Aguardando Hero PNG Frontal + 2º Ângulo PNG (1 única unidade sem fundo) ficarem prontos" : "";
+      btnBuild.title = !waitingDualAngles ? "" : window.__nxHandCleanState === "failed"
+        ? "🚫 Higienização reprovada (mão/dedos ou rótulo comprometido) — envie outra foto frontal ou tente novamente"
+        : window.__nxHandCleanState === "running"
+          ? "Higienizando embalagem e removendo mãos... aguarde"
+          : "Aguardando Hero PNG Frontal higienizado (sem mãos, 1 única unidade sem fundo) ficar pronto";
       btnRunVideoLab.disabled = disabled;
       btnGenVoice.disabled = disabled;
       btnRunRemoveBg.disabled = disabled;
@@ -10999,7 +11006,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         let nxKitReleased = false;
         // Timeout do pipeline Hero PNG + 2º Ângulo (FLUX 3 Edit + birefnet): 65s para concluir os 2 ângulos sem abortar cedo
         let nxHeroReady = false, nxHeroTimedOut = false;
-        const nxHeroWatchdog = setTimeout(() => { if (!nxHeroReady) { nxHeroTimedOut = true; try { myKitCtrl.abort(); } catch {} } }, 65000);
+        const nxHeroWatchdog = setTimeout(() => { if (!nxHeroReady) { nxHeroTimedOut = true; try { myKitCtrl.abort(); } catch {} } }, 150000);
         const forceSingleFromOpt = Boolean((opts && opts.forceSingleUnitIsolation) || window.NX_FORCE_ISOLATE);
         setAllButtonsDisabled(true);
         if (btnGen3Angles) {
@@ -11015,6 +11022,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         };
 
         let sourceHasMultipleUnits = false;
+        let nxCleanAsset = null;
+        window.__nxHookSkip = true; window.__nxHeroCleanOk = false; window.__nxHandCleanState = "running";
         try {
           reset3AnglesUI("Analisando dados do anúncio e sintetizando 1 Única Imagem Hero Frontal PNG (720x1280)...");
           if (opts && opts.forceFresh && stage && stage.querySelector(".err-msg")) {
@@ -11069,6 +11078,44 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           window.NX_TRIAGE_DONE = false;
           window.NX_FORCE_ISOLATE = false;
+
+          // 1B) v5.5.1 HIGIENIZAÇÃO AUTOMÁTICA: FLUX.2 Edit (remove mãos/dedos/unhas/braços/objetos) -> birefnet -> validação de máscara/rótulo.
+          // A foto original com mão é DESCARTADA do pipeline: dataUrl1, preview e todas as referências passam a ser o ativo higienizado.
+          {
+            const sigOf = (u) => String(u.length) + ":" + String(u).slice(-48);
+            const srcSig = sigOf(dataUrl1);
+            const cached = window.__nxCleanAsset;
+            if (cached && cached.ok && cached.srcSig === srcSig) {
+              nxCleanAsset = cached;
+            } else {
+              if (!window.NX_V5 || typeof window.NX_V5.autoClean !== "function") {
+                const e0 = new Error("Módulo de higienização indisponível — recarregue a página (Ctrl+F5)."); e0.code = "HAND_CLEAN_FAILED"; throw e0;
+              }
+              try { window.NX_V5.purgeHandCaches(); window.__nxHeroCleanOk = false; window.__nxHandCleanState = "running"; } catch {}
+              const msgRun = "🧼 Higienizando embalagem e removendo mãos...";
+              setCapMsg(msgRun, "#fde047");
+              setAngleSlotState(0, "Higienizando embalagem e removendo mãos...", false);
+              stage.innerHTML = `<div class="status-msg"><strong>🧼 Higienizando embalagem e removendo mãos...</strong><br/>FLUX.2 Edit + recorte de fundo — rótulo, marca e formato preservados</div>`;
+              let res = null;
+              try {
+                res = await window.NX_V5.autoClean(dataUrl1, { signal: sig, onStatus: (m) => { setCapMsg("🧼 " + m, "#fde047"); setAngleSlotState(0, m, false); } });
+              } catch (ce) {
+                if (ce && (ce.message === "ABORTED_RUN" || ce.code === "INSUFFICIENT_CREDITS" || ce.code === "FAL_BALANCE_EXHAUSTED")) throw ce;
+                const e1 = new Error("Falha ao higienizar a foto (" + String((ce && ce.message) || ce).slice(0, 160) + ")."); e1.code = "HAND_CLEAN_FAILED"; throw e1;
+              }
+              if (!res || !res.ok) {
+                const why = res && res.check && res.check.issues ? res.check.issues.join("; ") : "validação reprovada";
+                const e2 = new Error("Higienização reprovada — " + why + ". A foto original NÃO será usada; envie uma foto frontal sem mão/dedos ou tente novamente."); e2.code = "HAND_CLEAN_FAILED"; throw e2;
+              }
+              nxCleanAsset = { ok: true, srcSig, cleaned: res.cleaned, cutData: res.cutData, check: res.check };
+              window.__nxCleanAsset = nxCleanAsset;
+            }
+            // sobrescreve a referência: daqui em diante só existe a embalagem limpa (sem mãos)
+            dataUrl1 = nxCleanAsset.cleaned;
+            window.NX_LISTING_REF_IMAGES = [nxCleanAsset.cleaned];
+            window.__nxHandCleanedSource = nxCleanAsset.cleaned;
+            setCapMsg("✅ Embalagem limpa e isolada sem mãos", "#6ee7b7");
+          }
 
           // 2) Prepara referências compactadas com segurança (evita 413/timeout com múltiplas imagens gigantes ou URLs externas bloqueadas)
           let primaryCompact = dataUrl1;
@@ -11135,7 +11182,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           let isolatedUrl = "";
           let usedDirectHeroFallback = false;
           let falBalanceErr = null;
-          if (nxLabelOriginal && !sourceHasMultipleUnits) { isolatedUrl = primaryCompact || sourceCandidate; usedDirectHeroFallback = true; setCapMsg("🛡️ Produto rotulado: usando a foto frontal ORIGINAL (rótulo sem redesenho) + recorte birefnet...", "#fde047"); } // v189: zero custo FLUX e zero síntese de rótulo
+          if (nxLabelOriginal && !sourceHasMultipleUnits) { isolatedUrl = primaryCompact || (nxCleanAsset && nxCleanAsset.cleaned) || ""; usedDirectHeroFallback = true; setCapMsg("🛡️ Produto rotulado: usando a foto frontal ORIGINAL (rótulo sem redesenho) + recorte birefnet...", "#fde047"); } // v189: zero custo FLUX e zero síntese de rótulo
           for (let t = 1; t <= 2 && !isolatedUrl; t++) {
             try {
               // Tentativa 1 usa até 2 refs compactas; tentativa 2 usa EXCLUSIVAMENTE a imagem principal única (evita erro multi-imagem/payload)
@@ -11193,7 +11240,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           // FALLBACK AUTOMÁTICO (apenas quando a foto original JÁ contém 1 única unidade limpa e houve instabilidade temporária):
           if (!isolatedUrl) {
-            isolatedUrl = primaryCompact || sourceCandidate;
+            isolatedUrl = primaryCompact || (nxCleanAsset && nxCleanAsset.cleaned) || "";
             usedDirectHeroFallback = true;
             setCapMsg("⚡ Síntese Hero indisponível no momento — seguindo automaticamente com sua foto/PNG única!", "#fde047");
             setAngleSlotState(0, "Usando foto/PNG única...", false);
@@ -11277,6 +11324,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           window.__nxHeroPngRemoteUrl = angle1Url || "";
           window.__nxSideAnglePngDataUrl = "";
           window.__nxSideAngleRemoteUrl = "";
+          window.__nxHeroCleanOk = true; window.__nxHandCleanState = "ok";
+          setCapMsg("✅ Embalagem limpa e isolada sem mãos", "#6ee7b7");
           nxHeroReady = true; clearTimeout(nxHeroWatchdog);
           setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (720x1280 PNG)" />`, true);
           // Limpa o "Gerando 1 Única Imagem Hero Frontal PNG..." preso na prévia/slot do Ângulo 2 assim que o Ângulo 1 termina
@@ -11399,6 +11448,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           return heroEntry;
         } catch (err) {
+          if (err && err.code === "HAND_CLEAN_FAILED") {
+            window.__nxHeroCleanOk = false; window.__nxHandCleanState = "failed";
+            setCapMsg("🚫 " + err.message, "#fca5a5");
+            setAngleSlotState(0, "Higienização reprovada", false);
+            stage.innerHTML = `<div class="err-msg"><strong>🚫 Geração bloqueada:</strong> ${err.message}</div>`;
+            return null;
+          }
           const isFalBal = err && (err.code === "FAL_BALANCE_EXHAUSTED" || /exhausted\s+balance|user\s+is\s+locked|fal\.ai\/dashboard\/billing|saldo da conta fal\.ai/i.test(String(err.message || "")));
           if (isFalBal) {
             setCapMsg("⚠️ Aviso da API fal.ai — recarregue em fal.ai/dashboard/billing e clique em ✨ Gerar Imagem Hero PNG.", "#fde047");
@@ -11415,25 +11471,26 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             return null;
           }
           // Fallback final seguro (somente se não houver múltiplas unidades confirmadas na foto original)
-          if (sourceCandidate && !sourceHasMultipleUnits) {
+          if (nxCleanAsset && nxCleanAsset.ok && nxCleanAsset.cutData && !sourceHasMultipleUnits) {
+            const nxSafeNorm = await normalizeHeroPng720x1280(nxCleanAsset.cutData, nxCleanAsset.cutData); const nxSafeUrl = (nxSafeNorm && nxSafeNorm.transparent916DataUrl) || nxCleanAsset.cutData; // v5.5.1: o fallback usa SOMENTE o recorte higienizado (nunca a foto original com mão)
             const safeEntry = {
               key: "frontal",
               angle: "frontal",
-              label: "1. Frontal Hero (Original)",
-              url: sourceCandidate,
-              dataUrl: sourceCandidate,
-              studioUrl: sourceCandidate,
+              label: "1. Frontal Hero (Higienizado)",
+              url: nxSafeUrl,
+              dataUrl: nxSafeUrl,
+              studioUrl: nxSafeUrl,
               savedAt: Date.now(),
               kitV: window.NX_KIT_V
             };
             window.nexora3Angles = [safeEntry];
             window.nexora6Angles = [safeEntry];
-            window.__nxHeroPngDataUrl = sourceCandidate;
-            setAngleSlotState(0, `<img src="${sourceCandidate}" alt="1. Frontal Hero (Original)" />`, true);
+            window.__nxHeroPngDataUrl = nxSafeUrl; window.__nxHeroCleanOk = true; window.__nxHandCleanState = "ok";
+            setAngleSlotState(0, `<img src="${nxSafeUrl}" alt="1. Frontal Hero (Higienizado)" />`, true);
             if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
-              window.NX_UPDATE_DUAL_ANGLE_PREVIEW(sourceCandidate, "", false);
+              window.NX_UPDATE_DUAL_ANGLE_PREVIEW(nxSafeUrl, "", false);
             }
-            setCapMsg(nxHeroTimedOut ? "⏱️ Hero PNG passou de 25s — mantida a foto original como referência. Pode gerar o vídeo ou tentar o Hero PNG de novo." : "✅ Foto/PNG original mantida como referência principal — pode gerar o vídeo normalmente!", "#6ee7b7");
+            setCapMsg(nxHeroTimedOut ? "⏱️ Hero PNG passou de 25s — mantida a embalagem higienizada como referência. Pode gerar o vídeo ou tentar o Hero PNG de novo." : "✅ Embalagem higienizada mantida como referência principal — pode gerar o vídeo normalmente!", "#6ee7b7");
             return safeEntry;
           }
           const nxHeroErrTxt = nxHeroTimedOut ? "Tempo esgotado (25s) ao gerar o Hero PNG — clique em ✨ Gerar Imagem Hero PNG para tentar de novo." : err.message;
@@ -11442,6 +11499,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           return null;
         } finally {
           clearTimeout(nxHeroWatchdog);
+          window.__nxHookSkip = false;
+          if (window.__nxHeroCleanOk !== true && window.__nxHandCleanState === "running") window.__nxHandCleanState = "failed";
           window.__nxKitRun = null;
           if (activeRunController === myKitCtrl) activeRunController = null;
           window.__nxHeroGenPromise = null;
@@ -11457,6 +11516,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return runTask;
     }
     window.NX_GENERATE_HERO_PNG = generateSingleHeroPng;
+    // v5.5.1: disparo AUTOMÁTICO da higienização ao subir/importar qualquer foto (sem botão e sem etapa extra para o usuário)
+    let nxAutoCleanTimer = null, nxAutoCleanSig = "";
+    window.NX_AUTO_CLEAN_TRIGGER = function (dataUrl) {
+      if (window.__nxHookSkip || window.__NX_DISABLE_AUTO_6ANGLES__ || !dataUrl) return;
+      if (dataUrl === window.__nxHeroPngDataUrl || dataUrl === window.__nxHandCleanedSource) return; // já é o ativo higienizado
+      const sig = String(dataUrl.length) + ":" + String(dataUrl).slice(-48);
+      if (sig === nxAutoCleanSig && window.__nxHandCleanState === "running") return;
+      nxAutoCleanSig = sig;
+      // nova foto: derruba o ativo anterior e qualquer cache que possa conter mão; o botão de gerar fica bloqueado até a limpeza terminar
+      try { window.NX_V5 && window.NX_V5.purgeHandCaches && window.NX_V5.purgeHandCaches(); } catch {}
+      window.__nxCleanAsset = null; window.__nxHeroCleanOk = false; window.__nxHandCleanState = "running";
+      try { setAllButtonsDisabled(false); } catch {}
+      clearTimeout(nxAutoCleanTimer);
+      nxAutoCleanTimer = setTimeout(() => {
+        try { if (activeRunController) activeRunController.abort(); } catch {}
+        window.__nxHeroGenPromise = null;
+        generateSingleHeroPng({ forceFresh: true, auto: true });
+      }, 450);
+    };
 
     btnGen3Angles?.addEventListener("click", (ev) => {
       ev.preventDefault();
@@ -18866,8 +18944,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=55"></script>
-  <script src="./nexora-homologacao.js?v=55"></script>
+  <script src="./nexora-v5-commercial.js?v=551"></script>
+  <script src="./nexora-homologacao.js?v=551"></script>
 
 <script>
 (function(){
