@@ -4637,10 +4637,18 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         if (/^(text\/|application\/json)/i.test(b.type || "")) { console.warn("[v178c] download inválido (" + via + "): tipo " + b.type + " (resposta de erro, não mídia)"); return false; }
         return true;
       };
+      const okBlobAsync = async (b, via) => { // v181: valida 'ftyp' antes de aceitar vídeo
+        if (!okBlob(b, via)) return false;
+        if (/^video\//i.test(b.type || "") || /\.mp4(\?|#|$)/i.test(String(url))) {
+          const sn = await nxSniffMp4(b);
+          if (!sn.ok) { console.warn("[v181] download inválido (" + via + "): sem ftyp, ascii:", sn.ascii); return false; }
+        }
+        return true;
+      };
       let directBad = false; // v178d: se a rota direta (IPv4 externa) falhou/estourou 5s, as próximas tentativas vão direto ao proxy da mesma origem
       for (let a = 0; a < 2; a++) {
-        if (!directBad) try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 5000); const d = await fetch(url, { mode: "cors", signal: c.signal }); clearTimeout(t); if (d.ok) { const b = await d.blob(); if (okBlob(b, "direto")) return b; } else console.warn("[v178c] download direto HTTP " + d.status); directBad = true; } catch (e) { directBad = true; console.warn("[v178d] download direto falhou/estourou 5s (CORS/rede) — usando proxy:", e && e.message || e); }
-        try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 30000); const p = await fetch(`/api/generate?proxyUrl=${encodeURIComponent(url)}`, { signal: c.signal }); clearTimeout(t); if (p.ok) { const b = await p.blob(); if (okBlob(b, "proxy")) return b; } else console.warn("[v178c] download via proxy HTTP " + p.status); } catch (e) { console.warn("[v178c] download via proxy falhou:", e && e.message || e); }
+        if (!directBad) try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 5000); const d = await fetch(url, { mode: "cors", signal: c.signal }); clearTimeout(t); if (d.ok) { const b = await d.blob(); if (await okBlobAsync(b, "direto")) return b; } else console.warn("[v178c] download direto HTTP " + d.status); directBad = true; } catch (e) { directBad = true; console.warn("[v178d] download direto falhou/estourou 5s (CORS/rede) — usando proxy:", e && e.message || e); }
+        try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 30000); const p = await fetch(`/api/generate?proxyUrl=${encodeURIComponent(url)}`, { signal: c.signal }); clearTimeout(t); if (p.ok) { const b = await p.blob(); if (await okBlobAsync(b, "proxy")) return b; } else console.warn("[v178c] download via proxy HTTP " + p.status); } catch (e) { console.warn("[v178c] download via proxy falhou:", e && e.message || e); }
         await sleep(700);
       }
       throw new Error("Falha ao baixar mídia da fal.ai.");
@@ -9383,7 +9391,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         const mediaItems = await Promise.all(assembledPlan.map(async (item) => {
           const [mainBlob, fbBlob] = await Promise.all([
-            (item.type === "video" && preloadedMediaBlobs[item.cutIdx]) ? Promise.resolve(preloadedMediaBlobs[item.cutIdx]) : fetchMediaBlob(item.url),
+            (item.type === "video" && preloadedMediaBlobs[item.cutIdx])
+              ? window.nxBlobIsValidMp4(preloadedMediaBlobs[item.cutIdx]).then((ok) => { if (ok) return preloadedMediaBlobs[item.cutIdx]; console.warn("[v181] blob em cache sem ftyp — descartado, rebaixando da URL original (0 créditos)"); preloadedMediaBlobs[item.cutIdx] = null; return fetchMediaBlob(item.url); })
+              : fetchMediaBlob(item.url),
             (item.type === "video" && item.keyframeUrl) ? fetchMediaBlob(item.keyframeUrl).catch(() => null) : Promise.resolve(null)
           ]);
           return { ...item, blob: mainBlob, fallbackBlob: fbBlob };
@@ -15279,22 +15289,46 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   // ---------------------------------------------------------------------
   // 3) DOWNLOAD DE MP4 LONGO (timeout 60–90s + proxy + 3 tentativas)
   // ---------------------------------------------------------------------
+  // v181: MP4 válido = box ftyp/moov/mdat/free/wide/styp nos bytes 4..8
+  window.nxBlobIsValidMp4 = async function (b) {
+    try {
+      if (!b || b.size < 512) return false;
+      const u8 = new Uint8Array(await b.slice(0, 12).arrayBuffer());
+      const box = String.fromCharCode(u8[4], u8[5], u8[6], u8[7]);
+      return ["ftyp", "moov", "mdat", "free", "wide", "styp"].includes(box);
+    } catch { return false; }
+  };
   window.fetchMediaBlob = async function (url) {
     const s = String(url || "");
     if (s.startsWith("blob:") || s.startsWith("data:")) return await (await fetch(s)).blob();
     const tmo = getTargetSec() >= 20 ? 90000 : 60000;
+    const wantsMp4 = /\.mp4(\?|#|$)/i.test(s) || /fal\.media|v\d*\.fal/i.test(s) && !/\.(png|jpe?g|webp|mp3|wav|m4a)(\?|#|$)/i.test(s);
+    const why = [];
     for (let a = 0; a < 3; a++) {
+      // v181: direto (CORS) primeiro; se vier conteúdo inválido, cai no proxy (e vice-versa)
       for (const u of [s, `/api/generate?proxyUrl=${encodeURIComponent(s)}`]) {
         const c = new AbortController();
         const t = setTimeout(() => c.abort(), tmo);
+        const via = u === s ? "direto" : "proxy";
         try {
           const r = await fetch(u, u === s ? { mode: "cors", signal: c.signal } : { signal: c.signal });
-          if (r.ok) { const b = await r.blob(); if (b.size > 0) return b; }
-        } catch {} finally { clearTimeout(t); }
+          if (r.ok) {
+            const b = await r.blob();
+            if (b.size > 0 && (!wantsMp4 || await window.nxBlobIsValidMp4(b))) return b;
+            why.push(via + ": corpo inválido (" + b.size + "B, " + (b.type || "?") + ")");
+            console.warn("[v181] " + via + " devolveu corpo que não é MP4 (sem ftyp)");
+          } else {
+            let detail = "";
+            try { detail = (await r.text()).slice(0, 200); } catch {}
+            why.push(via + ": HTTP " + r.status + " " + detail);
+            console.warn("[v181] " + via + " HTTP " + r.status, detail);
+          }
+        } catch (e) { why.push(via + ": " + (e && e.message || e)); } finally { clearTimeout(t); }
       }
       await wait(800 * (a + 1));
     }
-    throw new Error("Falha ao baixar mídia da fal.ai.");
+    window.__nxLastMp4Error = why.join(" | ");
+    throw new Error("Falha ao baixar mídia da fal.ai. " + why.slice(-2).join(" | "));
   };
 
   // ---------------------------------------------------------------------

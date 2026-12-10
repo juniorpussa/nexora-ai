@@ -1719,7 +1719,7 @@ const VEO_PILLAR_FIXES = {
 const VEO_AUDIT_MIN_SCORE = 9.5;
 const VEO_AUDIT_TARGET_SCORE = 9.8;
 
-const PIPELINE_VERSION = "v180";
+const PIPELINE_VERSION = "v181";
 
 // Passo B: keyframe multi-ângulo (flux-pro/kontext) — cada tomada cria um enquadramento, distância focal e perspectiva REALMENTE distintos!
 const KEYFRAME_VIEWS = [
@@ -4622,11 +4622,49 @@ export async function onRequestGet(context) {
     if (!okHost) {
       return jsonResponse({ error: "Host não permitido no proxy." }, 403);
     }
-    const resp = await fetch(proxyUrl);
-    return new Response(resp.body, {
-      status: resp.status,
+    // v181: UA moderno + Accept de mídia, segue redirects e valida o corpo (ftyp p/ MP4) antes de repassar
+    const resp = await fetch(proxyUrl, {
+      redirect: "follow",
       headers: {
-        "Content-Type": resp.headers.get("Content-Type") || "application/octet-stream",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "video/mp4,video/*;q=0.9,audio/*;q=0.9,image/*;q=0.8,*/*;q=0.5",
+      },
+    });
+    const ctype = resp.headers.get("Content-Type") || "application/octet-stream";
+    const diag = (reason, headBytes) => {
+      let preview = "";
+      try { preview = new TextDecoder().decode(headBytes || new Uint8Array(0)).replace(/\s+/g, " ").slice(0, 200); } catch {}
+      return jsonResponse({ error: reason, upstreamStatus: resp.status, contentType: ctype, bodyPreview: preview, url: parsed.hostname + parsed.pathname }, 502);
+    };
+    const reader = resp.body ? resp.body.getReader() : null;
+    let first = new Uint8Array(0);
+    if (reader) {
+      const r = await reader.read();
+      if (r.value) first = r.value;
+    }
+    if (!resp.ok) { try { reader && reader.cancel(); } catch {} return diag("Upstream respondeu HTTP " + resp.status, first); }
+    const wantsMp4 = /^video\//i.test(ctype) || /\.mp4(\?|$)/i.test(parsed.pathname + parsed.search);
+    if (/^(text\/|application\/json)/i.test(ctype)) { try { reader && reader.cancel(); } catch {} return diag("Upstream devolveu " + ctype + " (não é mídia)", first); }
+    if (wantsMp4) {
+      const box = String.fromCharCode(...Array.from(first.slice(4, 8)));
+      if (!["ftyp", "moov", "mdat", "free", "wide", "styp"].includes(box)) {
+        try { reader && reader.cancel(); } catch {}
+        return diag("Conteúdo recebido não é MP4 válido (sem box ftyp)", first);
+      }
+    }
+    const rest = new ReadableStream({
+      start(controller) { if (first.length) controller.enqueue(first); },
+      async pull(controller) {
+        if (!reader) { controller.close(); return; }
+        const { done, value } = await reader.read();
+        if (done) controller.close(); else controller.enqueue(value);
+      },
+      cancel() { try { reader && reader.cancel(); } catch {} },
+    });
+    return new Response(rest, {
+      status: 200,
+      headers: {
+        "Content-Type": ctype,
         "Access-Control-Allow-Origin": "*",
         "Cache-Control": "public, max-age=3600",
       },
