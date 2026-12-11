@@ -528,10 +528,53 @@
     return t.replace(/\s{2,}/g, " ").trim();
   }
   function normWords(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean); }
-  var CLICHE_RX = /todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|acabamento\s+firme|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor|monohidratad[ao]\s+em\s+p[óo]/i;
+  var CLICHE_RX = /acabamento\s+firme|todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|acabamento\s+firme|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor|monohidratad[ao]\s+em\s+p[óo]/i;
   var CLAIM_RX = /(?:pura|muita|explos[ãa]o\s+de|dose\s+de)\s+energia|energia\s+(?:imediata|instant[âa]nea|na\s+hora)|efeito\s+(?:imediato|instant[âa]neo)|resultado\s+(?:garantido|imediato)|estimulante|queima\s+gordura|emagrece/i;
+  // V5.8: COERÊNCIA SEMÂNTICA produto × argumento. Vocabulário "assinatura" por categoria: termo de OUTRA categoria que não aparece no anúncio/rótulo do produto reprova a frase;
+  // alegações verificáveis (impermeável, potência, garantido...) só passam se constarem do texto do produto. Não é filtro de palavra isolada: depende do produto.
+  var SEM_SIG = {
+    supplement: "massa muscular|treino|dosador|shaker|whey|creatina|proteina|performance|suplement",
+    tech: "bateria|conectividade|bluetooth|processador|autonomia|carregamento|tela|wi-?fi",
+    fashion: "tecido|caimento|costura|modelagem|vestir|estilo|elegancia|pulseira|mostrador|relogio",
+    beauty: "hidrata|fragrancia|aroma|perfume|maquiagem|cabelo|pele|skincare",
+    home: "cozinha|limpeza|organiza|utensilio|antiaderente|decoracao",
+    tool: "furadeira|ferramenta|resistencia do aco|torque|parafus",
+    pet: "cachorro|gato|pet\b|racao"
+  };
+  var SEM_CLAIM = /impermeab|[àa]\s+prova\s+d.?\s*[áa]gua|resistente\s+[àa]\s+[áa]gua|pot[êe]ncia|garantid[oa]|certificad[oa]|aprovad[oa]\s+pel|cl[íi]nicamente|dermatologicamente|\d+\s*(?:g|mg|ml|w|watts|horas|h)\b/i;
+  var SEM_GENERIC = /acabamento\s+(?:firme|de\s+alto\s+padr[ãa]o)|design\s+firme|praticidade\s+que\s+surpreende|pegada\s+firme|firmeza\s+e\s+precis[ãa]o|qualidade\s+que\s+impressiona|faz\s+diferen[çc]a/i;
+  function semCategory(txt) {
+    var t = String(txt || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(), best = "generic", bn = 0;
+    Object.keys(SEM_SIG).forEach(function (k) { var m = t.match(new RegExp("\\b(?:" + SEM_SIG[k] + ")", "g")); if (m && m.length > bn) { bn = m.length; best = k; } });
+    if (/\b(creatina|whey|suplement|proteina|pre.?treino|bcaa|termogenic|colageno)\b/.test(t)) return "supplement";
+    if (/\b(relogio|smartwatch|pulseira)\b/.test(t)) return /smartwatch/.test(t) ? "tech" : "fashion";
+    if (/\b(perfume|colonia|body.?splash|fragrancia)\b/.test(t)) return "beauty";
+    return best;
+  }
+  function semanticIssues(script, productText) {
+    var cat = semCategory(productText), pt = String(productText || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(), out = [];
+    String(script || "").split(/(?<=[.!?])\s+/).forEach(function (sent, i) {
+      var n = sent.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(), why = "";
+      if (SEM_GENERIC.test(n)) why = "frase genérica de preenchimento";
+      Object.keys(SEM_SIG).forEach(function (k) {
+        if (why || k === cat) return;
+        var m = n.match(new RegExp("\\b(?:" + SEM_SIG[k] + ")"));
+        if (m && pt.indexOf(m[0]) < 0) why = "argumento de outra categoria (" + k + ": \"" + m[0] + "\") em produto de " + cat;
+      });
+      var c = n.match(SEM_CLAIM); if (!why && c && pt.indexOf(c[0].trim()) < 0) why = "alegação sem respaldo no anúncio (\"" + c[0].trim() + "\")";
+      if (why) out.push({ i: i, sent: sent, why: why });
+    });
+    return { category: cat, issues: out };
+  }
+  // remove só as frases reprovadas (preserva a abertura, o nome comercial e a CTA final)
+  function sanitizeScript(script, productText) {
+    var sents = String(script || "").split(/(?<=[.!?])\s+/), si = semanticIssues(script, productText), bad = {};
+    si.issues.forEach(function (x) { bad[x.i] = 1; });
+    var kept = sents.filter(function (x, i) { return !bad[i] || i === sents.length - 1 || /sacolinha/i.test(x); });
+    return { text: kept.join(" ").replace(/\s{2,}/g, " ").trim(), removed: si.issues };
+  }
   // auditoria da copy: nome comercial real citado, sem clichê, sem alegação sem respaldo, sem "carrinho"/"link abaixo", CTA completa no fim
-  function auditScript(script, name) {
+  function auditScript(script, name, productText) {
     var t = String(script || ""), rows = [];
     var toks = normWords(name).filter(function (w) { return w.length >= 3 && !/^(?:de|da|do|das|dos|em|com|para|por|sem|ou|po|pote|kg|sabor|original|oficial|novo|nova|kit|\d+[a-z]*)$/.test(w); }).slice(0, 3), ns = " " + normWords(t).join(" ") + " ";
     var hit = toks.filter(function (w) { return ns.indexOf(" " + w) >= 0; });
@@ -539,6 +582,7 @@
     rows.push({ id: "sem_cliche", ok: !CLICHE_RX.test(t), info: "clichês (Todo dia conta / Sem atalhos / Cada treino conta)" });
     rows.push({ id: "sem_alegacao_sem_respaldo", ok: !CLAIM_RX.test(t), info: "sem 'pura energia'/efeito imediato/estimulante" });
     rows.push({ id: "sem_palavras_proibidas", ok: !/carrinho|link\s+abaixo/i.test(t), info: "carrinho / link abaixo" });
+    var sem = semanticIssues(t, productText || name || ""); rows.push({ id: "coerencia_semantica", ok: sem.issues.length === 0, info: sem.issues.length ? sem.issues.map(function (x) { return x.why; }).join("; ") : "argumentos coerentes com a categoria " + sem.category });
     rows.push({ id: "cta_final", ok: /clique\s+na\s+sacolinha\s+aqui\s+embaixo|toque\s+na\s+sacolinha/i.test(t.slice(-90)), info: t.slice(-44) });
     return { ok: rows.every(function (r) { return r.ok; }), rows: rows };
   }
@@ -1243,7 +1287,7 @@
 
   window.NX_V5 = {
     version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
-    finalSpokenScript: finalSpokenScript, auditScript: auditScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
+    finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
     enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,

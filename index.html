@@ -3071,9 +3071,9 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         .replace(/potencialize\s+(?:o\s+|os\s+)?(?:seus?\s+)?treinos?(?:\s+com\s+[^.!?,]*)?/gi, "Reforce a sua rotina de treino")
         .replace(/aumente\s+(?:a\s+|o\s+)?(?:sua\s+|seu\s+)?(?:for[çc]a|performance|desempenho)(?:\s+e\s+(?:a\s+|o\s+)?(?:sua\s+|seu\s+)?(?:performance|for[çc]a|desempenho))?/gi, "Mantenha a constância no treino")
         .replace(/(?:a\s+)?energia\s+que\s+(?:voc[êe]\s+)?precisa/gi, "a disciplina que o treino pede")
-        .replace(/(ganhe|ganhar|tenha|ter|sinta|sentir)\s+mais\s+(for[çc]a|energia|disposi[çc][ãa]o)(\s+e\s+(for[çc]a|energia|disposi[çc][ãa]o|resist[êe]ncia))?/gi, "Treine com disciplina e constância")
-        .replace(/(for[çc]a e energia|energia e for[çc]a|energia extra|energia de sobra|turbine (?:o )?(?:seu )?(?:treino|desempenho))/gi, "disciplina e constância")
-        .replace(/(cura\s+doen[çc]as|trata\s+les[õo]es|previne\s+doen[çc]as|emagre[çc]a\s+r[áa]pido|queima(?:r)?\s+gordura|milagr\w+)/gi, "constância no treino");
+        .replace(/\b(ganhe|ganhar|tenha|ter|sinta|sentir)\s+mais\s+(for[çc]a|energia|disposi[çc][ãa]o)(\s+e\s+(for[çc]a|energia|disposi[çc][ãa]o|resist[êe]ncia))?/gi, "Treine com disciplina e constância")
+        .replace(/\b(for[çc]a e energia|energia e for[çc]a|energia extra|energia de sobra|turbine (?:o )?(?:seu )?(?:treino|desempenho))\b/gi, "disciplina e constância")
+        .replace(/\b(cura\s+doen[çc]as|trata\s+les[õo]es|previne\s+doen[çc]as|emagre[çc]a\s+r[áa]pido|queima(?:r)?\s+gordura|milagr\w+)/gi, "constância no treino");
     }
     window.NX_SCRUB_SPORT_CLAIMS = nxScrubGenericSportClaims;
     window.NX_IS_SPORT_SUPP = (t) => /(?<![a-zà-ú])(creatina|creatine|whey|suplementos?|prote[íi]na|pr[ée]-?treino|bcaa|glutamina|hipercal[óo]rico|termog[êe]nico)(?![a-zà-ú])/i.test(String(t || ""));
@@ -3087,7 +3087,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       for (const b of SPORT_KNOWN_BRANDS_V189) { if (n.includes(norm(b))) { brand = b; brandNorm = norm(b); break; } }
       const stop = /^(?:creatina|creatine|whey|protein|proteina|suplemento|pre|treino|workout|bcaa|glutamina|colageno|hipercalorico|massa|monohidratada|monohidratado|pote|de|da|do|dos|das|com|para|e|em|sabor|natural|puro|pura|kg|g|gr|mg|ml|po|isolado|concentrado|caps|capsulas|original|oficial|novo|nova|premium|pro)$/;
       const toks = raw.split(" ").filter(Boolean);
-      if (!brand) { const m = /(?:da|by|marca)\s+([A-Za-zÀ-ú][\wÀ-ú]{2,})/i.exec(raw); if (m && !stop.test(norm(m[1]))) { brand = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(); brandNorm = norm(brand); } }
+      if (!brand) { const m = /\b(?:da|by|marca)\s+([A-Za-zÀ-ú][\wÀ-ú]{2,})/i.exec(raw); if (m && !stop.test(norm(m[1]))) { brand = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(); brandNorm = norm(brand); } }
       const free = toks.filter((w) => { const k = norm(w); return k.length >= 3 && !stop.test(k) && !/\d/.test(k) && !(brandNorm && brandNorm.split(" ").includes(k)); });
       if (!brand && free.length >= 2) { const w = free[free.length - 1]; brand = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); brandNorm = norm(brand); free.pop(); }
       const lineTok = free.find((w) => norm(w) !== brandNorm) || "";
@@ -9204,8 +9204,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // V5.5 FONTE ÚNICA DE VERDADE: finalSpokenScript = a string EXATA enviada ao TTS e a mesma que gera a legenda do Canvas 2D (sincronizada pelos timestamps reais do áudio)
       if (nxV5On && window.NX_V5 && typeof window.NX_V5.finalSpokenScript === "function" && voiceScriptText) {
         voiceScriptText = window.NX_V5.finalSpokenScript(voiceScriptText);
+        try { // V5.8: coerência semântica produto × argumento — frases de outra categoria/genéricas/alegações sem respaldo são removidas ANTES do TTS (abertura e CTA preservadas)
+          const nxPt = ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "") + " " + (window.NX_COMMERCIAL_NAME || "");
+          const sz = window.NX_V5.sanitizeScript(voiceScriptText, nxPt);
+          if (sz.removed.length && sz.text.length > 40) { console.warn("[V5.8] frases removidas da locução:", sz.removed); window.__nxV5ScriptSanitized = sz.removed; voiceScriptText = sz.text; }
+        } catch (e) {}
         window.__nxFinalSpokenScript = voiceScriptText;
-        try { window.__nxV5ScriptAudit = window.NX_V5.auditScript(voiceScriptText, window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || ""); } catch (e) {}
+        try { window.__nxV5ScriptAudit = window.NX_V5.auditScript(voiceScriptText, window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || "", ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "")); } catch (e) {}
       }
 
       const dna = retryState ? retryState.dna : generateUniqueDNA();
@@ -19076,8 +19081,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=573"></script>
-  <script src="./nexora-homologacao.js?v=573"></script>
+  <script src="./nexora-v5-commercial.js?v=580"></script>
+  <script src="./nexora-homologacao.js?v=580"></script>
 
 <script>
 (function(){
