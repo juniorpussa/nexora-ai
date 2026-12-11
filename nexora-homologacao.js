@@ -416,11 +416,11 @@
     var res = await window.NX_V5_HOOKS.mix({ voiceBuf: null, trackBuf: null, cutTimes: cuts, totalSec: total, rate: 1 });
     var kinds = Object.keys(window.__nxV5WhooshKinds || {}).length;
     var plan = window.NX_V5.items(15, window.NX_V5.blocks(15).map(function (_, i) { return "u" + i; }), []), punches = plan.filter(function (x) { return x.v5Move && x.v5Move.punch; });
-    var punchOk = punches.length >= 6 && punches.every(function (x) { return x.v5Move.punch.amt >= 0.05 && x.v5Move.punch.amt <= 0.12 && x.v5Move.punch.dur >= 0.10 && x.v5Move.punch.dur <= 0.25; });
+    var punchOk = punches.length === plan.length && punches.every(function (x) { var m = x.v5Move.punch.micro; return x.v5Move.punch.amt >= (m ? 0.02 : 0.05) && x.v5Move.punch.amt <= (m ? 0.04 : 0.12) && x.v5Move.punch.dur >= 0.10 && x.v5Move.punch.dur <= 0.27; });
     var rows = [
       { ok: urls[0] !== urls[1] && urls[1] !== urls[2] && urls[0] !== urls[2], t: "3 ações/clipes diferentes", i: "personagem (T01) • produto (T02) • transição imersiva (T03)" },
       { ok: cuts.length >= 5, t: "cortes rápidos", i: cuts.length + " cortes em " + total + "s (planos de 0,7s)" },
-      { ok: punchOk, t: "micro-zooms de impacto 5%–12% em 0,10–0,25s", i: punches.length + " planos do plano de 15s com punch-in" },
+      { ok: punchOk, t: "zoom de entrada em TODO plano (5–12%; microcortes 2–4%; 0,10–0,27s)", i: punches.length + "/" + plan.length + " planos do plano de 15s com punch-in" },
       { ok: kinds >= 3 && res.sfxCount >= cuts.length, t: "whooshes variados sincronizados", i: kinds + " timbres distintos (" + Object.keys(window.__nxV5WhooshKinds || {}).join(", ") + ") em " + cuts.length + " cortes" }
     ];
     var ok = rows.every(function (r) { return r.ok; });

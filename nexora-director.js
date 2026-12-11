@@ -189,7 +189,7 @@
     hook: "o pet corre ao ver o produto", acts: ["pet cheira e se interessa pelo produto", "tutor oferece/usa o produto", "passeio no parque com luz dourada", "pet descansa/brinca satisfeito", "macro do material do produto", "produto no cantinho do pet na sala"],
     macro: "material e acabamento em macro", hero: "produto em cenário doméstico quente com luz suave", cam: ["câmera baixa", "travelling", "push-in", "macro glide"], trans: "corte no movimento do pet", fx: "luz dourada",
     music: { style: "pop acústico alegre", bpm: [100, 120], tags: ["pet", "universal"] }, voice: "carinhosa e animada",
-    arg: "bem-estar e diversão do pet conforme anúncio", n: ["Quem tem pet sabe o valor de um bom momento. {p}.", "Pensado para o conforto e a diversão do seu amigo.", "Ele vai agradecer."], spin: "sem giro", demo: "uso real com pet real", hero3d: "produto rígido, componentes exatos" });
+    arg: "bem-estar e diversão do pet conforme anúncio", n: ["Quem tem pet sabe o valor de um bom momento. {p}.", "Pensado para o conforto do seu melhor amigo.", "Ele vai agradecer."], spin: "sem giro", demo: "uso real com pet real", hero3d: "produto rígido, componentes exatos" });
   D("fitness_eq", { name: "Equipamentos de treino", tags: ["demo", "sport", "energy", "rugged"], allow: "gym muscle sport wellness pack", benefit: "gym muscle sport", theme: "sport",
     pal: "preto, aço e acento vermelho/laranja", style: "academia crua, luz dura", chars: "atleta adulto(a)", ward: "roupa de treino sem logos",
     hook: "primeira repetição em câmera lenta com impacto", acts: ["série pesada em academia escura", "macro de empunhadura/mecanismo", "treino em casa com o equipamento", "ajuste de carga com mão firme", "respiração e suor entre séries", "equipamento arrumado no canto da academia"],
@@ -421,7 +421,7 @@
     pet: ["Mais alegria para o seu melhor amigo.", "Ele vai pedir mais, é só olhar."],
     fitness_eq: ["Treine em casa ou na academia, no seu ritmo.", "Evolução se constrói repetição por repetição."],
     outdoor: ["Pronto para o frio da manhã e o calor da trilha.", "Leve e prático para qualquer aventura."],
-    health: ["Pequenos hábitos fazem diferença no seu bem-estar.", "Mais conforto para a sua rotina de descanso."],
+    health: ["Hábitos simples fazem diferença no seu bem-estar.", "Mais conforto para a sua rotina de descanso."],
     office: ["Mais organização para estudar e trabalhar.", "Detalhes que facilitam a sua rotina."],
     garden: ["Cuidar das plantas ficou mais simples.", "Seu cantinho verde mais bonito a cada semana."],
     music: ["Cada nota soa como você imaginou.", "Do primeiro acorde ao show completo."],
@@ -432,8 +432,40 @@
   function wordRange(sec) { sec = Number(sec) || 15; var span = Math.max(3, sec - 1.5); return { min: Math.round(WPS * 0.94 * span), max: Math.round(WPS * 1.3 * span), alvo: Math.round(WPS * 1.1 * span) }; }
   function estSpeechSec(text, rate) { return Number((countWords(text) / (WPS * (rate || 1))).toFixed(2)); }
   var CTA_TEXT = "Clique na sacolinha aqui embaixo.";
+  var HOOK_RX = /[?!]\s*$|^(?:pare|olha|olhe|presta|antes\s+de|quer\s+saber|conhe[cç]a|se\s+voc[eê]|chega|imagina|cansou|n[aã]o\s+escolha|aten[cç][aã]o|sem\s+enrola)/i;
   var BAD_WORDS = /\b(carrinho|link abaixo|link na bio)\b/i;
   function productShort(input) { return shortName(input); }
+  // v7.4 — BIBLIOTECA DE SUPERGANCHOS (estruturas adaptáveis; NÃO é ranking de eficácia: nenhuma estatística de desempenho foi consultada/inventada — a seleção por dados reais do TikTok Creative Center exige acesso autorizado).
+  // Tipos: interrupção de padrão, curiosidade, identificação, descoberta, desejo/aspiração, objeção, revelação de detalhe. Nenhum gancho promete resultado, preço ou escassez.
+  var HOOK_CTX = { supplement: "o treino", activewear: "o treino", apparel: "estilo", swim: "o verão", watch: "detalhes de verdade", fragrance: "um bom perfume", beauty: "cuidar de você", tech: "tecnologia", audio: "som de qualidade", footwear: "conforto", bags: "praticidade", jewelry: "acessórios bonitos", eyewear: "estilo", food: "sabor", coffee: "um bom café", appliance: "praticidade na cozinha", tools: "ferramenta de qualidade", kids: "o melhor para as crianças", baby: "o conforto do bebê", cleaning: "a casa limpa", auto: "cuidar do carro", home: "a casa bem cuidada", pet: "o seu pet", fitness_eq: "treinar em casa", outdoor: "aventura", health: "bem-estar", office: "organização", garden: "o jardim", music: "música", generic: "qualidade" };
+  var HOOKS = [
+    { id: "pare-tudo", tipo: "interrupcao", t: "Pare tudo! Olha só {p}." },
+    { id: "preste-atencao", tipo: "interrupcao", t: "Presta atenção neste detalhe!" },
+    { id: "antes-de-comprar", tipo: "objecao", t: "Antes de comprar, veja isso!" },
+    { id: "diferencial", tipo: "curiosidade", t: "Quer saber o diferencial de {p}?" },
+    { id: "procurando", tipo: "descoberta", t: "É isso que você estava procurando!" },
+    { id: "proximo-favorito", tipo: "desejo", t: "Conheça o seu próximo favorito!" },
+    { id: "se-leva-a-serio", tipo: "identificacao", t: "Se você leva {c} a sério, olha isso!" },
+    { id: "nao-escolha", tipo: "objecao", t: "Não escolha sem conferir estes detalhes!" },
+    { id: "rotina", tipo: "aspiracao", t: "Quer mudar a sua rotina com {c}? Então olha isso!" },
+    { id: "olha-isso", tipo: "interrupcao", t: "Olha isso! {P} chegou para quem valoriza {c}." },
+    { id: "ja-viu", tipo: "curiosidade", t: "Você já viu {p} de perto?" },
+    { id: "qualidade", tipo: "identificacao", t: "Se você gosta de qualidade, olha isso!" },
+    { id: "revele", tipo: "revelacao", t: "Repara nos detalhes de {p}!" },
+    { id: "sem-enrolar", tipo: "interrupcao", t: "Sem enrolação: veja {p}!" }
+  ];
+  function pickHook(input, domain, seed, used) {
+    var p = productShort(input), c = HOOK_CTX[domain] || HOOK_CTX.generic, usedSet = {}; (used || []).forEach(function (u) { usedSet[u] = 1; });
+    var pool = HOOKS.filter(function (h) { return !usedSet[h.id]; }); if (!pool.length) pool = HOOKS;
+    var h = pool[hash(String(seed == null ? p : seed) + String(domain) + p) % pool.length];
+    return { id: h.id, tipo: h.tipo, texto: h.t.replace("{p}", p).replace("{c}", c).replace("{P}", p) };
+  }
+  // metas iniciais de densidade comercial (caracteres COM espaços) por duração — referência, não preenchimento obrigatório
+  function charRange(sec) { sec = Number(sec) || 15; return sec <= 12 ? { min: 130, max: 175 } : sec <= 17 ? { min: 220, max: 280 } : sec <= 24 ? { min: 290, max: 370 } : { min: 430, max: 550 }; }
+  // CTA persuasiva (TikTok Shop): sempre exatamente 1 "sacolinha"; termina em "sacolinha aqui embaixo." para a legenda/CTA finais
+  var CTA_VARIANTS = ["Faça a sua escolha e garanta a sua: clique na sacolinha aqui embaixo.", "Leve para a sua rotina agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo."];
+  // vocabulário de DESCRIÇÃO VISUAL da embalagem (pertence ao prompt de imagem, nunca ao argumento de venda)
+  var VISUAL_ONLY = /\b(pote|r[oó]tulo|alto[- ]relevo|prateado|dourado\s+brilhante|vibrante|embalagem\s+(?:premium|luxuosa|vibrante)|textura\s+da\s+embalagem)\b/i;
   // roteiro final do diretor: gancho + (características VERIFICADAS do anúncio) + argumentos do domínio, encaixado na janela de palavras da duração + CTA única
   function scriptFor(input, sec, opts) {
     opts = opts || {}; input = typeof input === "string" ? { title: input } : (input || {});
@@ -444,11 +476,12 @@
     var rot = (opts.seed == null ? 0 : hash(String(opts.seed) + cls.domain)) % 2;
     var bridge = ["Repare nos detalhes, um por um.", "Pense na sua rotina com " + p + " por perto.", "Tudo pensado para o seu dia a dia.", "Olhe de perto e compare por você mesmo.", "Escolher bem faz toda a diferença.", "Mais um motivo para conhecer " + p + "."];
     var cands = [base[0], feat, base[1], extra[rot], base[2], extra[1 - rot]].concat(rg.alvo > 50 ? bridge : []).filter(Boolean);
-    var cta = tiktok ? CTA_TEXT : "Confira agora.", must = [cands[0]], optional = cands.slice(1), lines = must.slice(), i;
+    var hk = opts.hook === false ? null : pickHook(input, cls.domain, opts.seed, opts.usedHooks), ctaV = CTA_VARIANTS[hash(String(opts.seed == null ? p : opts.seed) + "cta") % CTA_VARIANTS.length];
+    var cta = tiktok ? (opts.ctaPadrao || Number(sec) <= 12 ? CTA_TEXT : ctaV) : "Confira agora.", must = hk ? [hk.texto, cands[0]] : [cands[0]], optional = cands.slice(1), lines = must.slice(), i;
     var words = function (ls) { return countWords(ls.concat([cta]).join(" ")); };
-    for (i = 0; i < optional.length && words(lines) < rg.alvo; i++) { var t = lines.concat([optional[i]]); if (words(t) <= rg.max) lines = t; }
+    var cr = charRange(sec); for (i = 0; i < optional.length && words(lines) < rg.alvo; i++) { var t = lines.concat([optional[i]]); if (words(t) <= rg.max && t.concat([cta]).join(" ").length <= cr.max) lines = t; }
     var text = lines.concat([cta]).join(" ");
-    return { text: text, lines: lines.concat([cta]), palavras: countWords(text), faixa: rg, duracaoEstimadaS: estSpeechSec(text, 1.1), dominio: cls.domain, nicho: cls.niche && cls.niche.name, nomeProduto: p, caracteristicasIgnoradas: allF.filter(function (f) { return feats.indexOf(f) < 0; }), fonte: "diretor", cta: cta, tom: dom.voice, interpretacao: "locução de comercial de TV: " + dom.voice + ", ritmo firme, ênfase no nome do produto e na CTA" };
+    return { text: text, lines: lines.concat([cta]), gancho: hk, caracteres: text.length, faixaCaracteres: charRange(sec), palavras: countWords(text), faixa: rg, duracaoEstimadaS: estSpeechSec(text, 1.1), dominio: cls.domain, nicho: cls.niche && cls.niche.name, nomeProduto: p, caracteristicasIgnoradas: allF.filter(function (f) { return feats.indexOf(f) < 0; }), fonte: "diretor", cta: cta, tom: dom.voice, interpretacao: "locução de comercial de TV: " + dom.voice + ", ritmo firme, ênfase no nome do produto e na CTA" };
   }
   // aprova (ou substitui) um roteiro candidato — o texto aprovado é o ÚNICO que segue para voz, legenda e CTA
   function approveScript(candidate, input, sec, opts) {
@@ -459,6 +492,8 @@
     else {
       var w = countWords(cand); if (!opts.skipWindow && (w < rg.min - 4 || w > rg.max + 4)) why.push("fora da janela de duração (" + w + " palavras; esperado " + rg.min + "–" + rg.max + ")");
       if (BAD_WORDS.test(cand)) why.push("termo proibido (carrinho/link abaixo)");
+      if (!opts.skipWindow && VISUAL_ONLY.test((function () { var x = norm(cand); [norm(input.title || input.name || ""), norm(productShort(input))].forEach(function (n) { if (n) x = x.split(n).join(" "); }); return x; })())) why.push("descrição visual da embalagem usada como argumento de venda (pote/rótulo/relevo/cor)");
+      if (!opts.skipWindow && !HOOK_RX.test((cand.match(/^[^.!?]+[.!?]?/) || [""])[0])) why.push("sem supergancho na primeira frase");
       var sac = (cand.match(/sacolinha/gi) || []).length; if (opts.tiktokShop !== false && sac !== 1) why.push("CTA da sacolinha deve aparecer exatamente 1 vez (achou " + sac + ")");
       if (opts.tiktokShop === false && sac > 0) why.push("sacolinha fora do modo TikTok Shop");
       var tk = ocrWordsOf(productShort(input)); if (tk.length && !tk.some(function (t) { return norm(cand).indexOf(t) >= 0; })) why.push("não cita o nome do produto");
@@ -519,7 +554,7 @@
   }
   function kindOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.kind || "rigid"; }
   function themeOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.theme || "generic"; }
-  var API = { voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "6.5" };
+  var API = { HOOKS: HOOKS, HOOK_CTX: HOOK_CTX, pickHook: pickHook, charRange: charRange, CTA_VARIANTS: CTA_VARIANTS, VISUAL_ONLY: VISUAL_ONLY, voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "7.4" };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   if (root) root.NX_DIRECTOR = API;
 })(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));

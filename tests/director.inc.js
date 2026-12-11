@@ -81,3 +81,29 @@ section("Diretor universal — integração servidor/cliente (temas, atividades,
   ok("kind=timepiece: mostrador/caixa no lugar do rótulo, ponteiros imutáveis", /dial and case/.test(t) && /hands, markers and crown stay exactly/.test(t) && !/front label/.test(t), t);
   ok("o servidor aplica kind só a video_bp/video_b3 e a tabela de créditos não foi tocada", /out\.video_bp = v5KindAdapt\(out\.video_bp, kd\); out\.video_b3 = v5KindAdapt\(out\.video_b3, kd\)/.test(G) && /V5_CREDITS = \{ video_b1: 5, video_b2: 3, video_bp: 3, video_b3: 3 \}/.test(G));
 }
+
+section("v7.4 — superganchos, densidade comercial em caracteres e roteiro sem descrição visual");
+{
+  const NXD = require(path.join(root, "nexora-director.js"));
+  const P = ["Creatina Hardcore Integralmedica 300g", "Calça Jeans Masculina Slim Azul", "Relógio Masculino Aço Inox", "Perfume Importado 100ml", "Liquidificador 1200W", "Fone Bluetooth Sem Fio", "Biquíni Cortininha Verão", "Ração Premium para Cães 10kg", "Mochila Escolar Impermeável", "Vela Aromática de Soja", "Smartphone 128GB", "Tênis de Corrida Masculino"];
+  ok("biblioteca de superganchos: ≥ 14 estruturas de ≥ 5 tipos, nenhuma com preço/escassez/promessa", NXD.HOOKS.length >= 14 && new Set(NXD.HOOKS.map((h) => h.tipo)).size >= 5 && NXD.HOOKS.every((h) => !/r\$|\d+\s*%|desconto|garantid|[úu]ltim[ao]s?\s+unidades|s[oó]\s+hoje|milagre/i.test(h.t)));
+  ok("os 12 produtos recebem superganchos DIFERENTES entre si (não começam todos com a mesma expressão) e a 1ª frase sempre é gancho", (() => { const f = P.map((t) => NXD.scriptFor({ title: t }, 15, { seed: t }).text.split(/(?<=[.!?])\s+/)[0]); return new Set(f).size >= 7 && f.every((x) => /[?!]$/.test(x)); })());
+  ok("anti-repetição: com histórico de ganchos usados o próximo gancho é outro", (() => { const a = NXD.scriptFor({ title: P[0] }, 15, { seed: 5 }).gancho.id, b = NXD.scriptFor({ title: P[0] }, 15, { seed: 5, usedHooks: [a] }).gancho.id; return a !== b; })());
+  const ranges = [10, 15, 20, 30].map((s) => [s, NXD.charRange(s)]);
+  ok("faixas de caracteres do usuário: 10s 130–175, 15s 220–280, 20s 290–370, 30s 430–550", ranges.map((r) => r[1].min + "-" + r[1].max).join() === "130-175,220-280,290-370,430-550");
+  const dens = [];
+  [10, 15, 20, 30].forEach((s) => P.forEach((t) => { const x = NXD.scriptFor({ title: t }, s, { seed: 7 }), r = NXD.charRange(s); dens.push({ s, t, n: x.caracteres, okf: x.caracteres >= r.min * 0.9 && x.caracteres <= r.max * 1.03 }); }));
+  ok("densidade: ≥ 90% dos 48 roteiros (12 produtos × 4 durações) ficam dentro da faixa de caracteres da duração", dens.filter((d) => d.okf).length >= 43, dens.filter((d) => !d.okf).map((d) => d.s + "s " + d.t + " " + d.n).join(" | "));
+  ok("todo roteiro do diretor passa na própria aprovação (nome do produto, supergancho, sem descrição visual, 1 CTA) nas 4 durações", [10, 15, 20, 30].every((s) => P.every((t) => NXD.approveScript(NXD.scriptFor({ title: t }, s, { seed: 11 }).text, { title: t }, s, { fonte: "diretor" }).ok)));
+  const bad = "Energia que trava no treino? Pote vibrante e rótulo em alto relevo prateado. Creatina Hardcore Integralmedica entra na sua rotina. Medida certa e preparo rápido. Clique na sacolinha aqui embaixo.";
+  const ap = NXD.approveScript(bad, { title: P[0] }, 15, { fonte: "gerador" });
+  ok("narração que descreve a embalagem (pote/rótulo/relevo/prateado) é REPROVADA e substituída pelo roteiro comercial do diretor", !ap.ok && ap.motivos.some((m) => /descrição visual/.test(m)) && !/Pote vibrante/i.test(ap.texto));
+  ok("narração sem supergancho na 1ª frase é reprovada", !NXD.approveScript("A creatina hardcore integralmedica entra na sua rotina de treino com medida certa e preparo rápido sem complicação alguma. Clique na sacolinha aqui embaixo.", { title: P[0] }, 10, { fonte: "gerador" }).ok);
+  ok("nome do produto com a palavra 'Pote' no título NÃO é tratado como descrição visual", NXD.approveScript(NXD.scriptFor({ title: "Creatina Monohidratada 300g Pote" }, 15).text, { title: "Creatina Monohidratada 300g Pote" }, 15, { fonte: "diretor" }).ok);
+  ok("CTA persuasiva varia por produção mas sempre tem 'sacolinha' exatamente 1x e termina em 'sacolinha aqui embaixo.'", (() => { const set = new Set(); for (let i = 0; i < 12; i++) { const t = NXD.scriptFor({ title: P[1] }, 20, { seed: "c" + i }).text; if ((t.match(/sacolinha/gi) || []).length !== 1 || !/sacolinha aqui embaixo\.$/.test(t)) return false; set.add(t.split(/(?<=[.!?])\s+/).pop()); } return set.size >= 2; })());
+}
+{
+  const NXD = require(path.join(root, "nexora-director.js")); let n = 0, bad = [];
+  NXD.NICHES.forEach((ni) => [10, 15, 20, 30].forEach((s) => [1, 2, 3].forEach((seed) => { const i = { title: ni.name }; if (NXD.classify(i).status !== "ok") return; n++; const a = NXD.approveScript(NXD.scriptFor(i, s, { seed }).text, i, s, { fonte: "diretor" }); if (!a.ok) bad.push(ni.name + " " + s + "s: " + a.motivos.join(";")); })));
+  ok("varredura universal: os " + NXD.NICHES.length + " nichos × 4 durações × 3 sementes (" + n + " roteiros) passam na própria aprovação do diretor (supergancho, sem descrição visual, compatível, 1 CTA)", n >= 900 && bad.length === 0, bad.slice(0, 5).join(" | "));
+}

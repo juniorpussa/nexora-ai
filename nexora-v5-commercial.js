@@ -162,6 +162,13 @@
   var B1_PZ = [[1.04, 1.07], [1.05, 1.08]];
   var B2_Z = [[1.10, 1.02], [1.02, 1.08], [1.12, 1.04], [1.03, 1.10], [1.09, 1.01]];
   var PUNCH_AMT = [0.05, 0.08, 0.12, 0.06, 0.10, 0.07], PUNCH_DUR = [0.10, 0.15, 0.25, 0.20, 0.12, 0.18];
+  // v7.4: TODO plano começa com zoom de entrada. Corte principal (início de cada cena/clipe): 5–12% (produto em destaque limitado a 8% para nunca cortar rótulo/tampa); microcorte (corte dentro da mesma cena): 2–4% (sem fadiga visual); duração 3–8 quadros (0,10–0,27 s).
+  var MICRO_AMT = [0.02, 0.03, 0.04];
+  function entryPunch(n, dur, isProduct, isMain) {
+    if (!isMain && dur < 1.5) return { amt: MICRO_AMT[n % MICRO_AMT.length], dur: PUNCH_DUR[n % PUNCH_DUR.length], micro: true };
+    var a = PUNCH_AMT[n % PUNCH_AMT.length]; if (isProduct) a = Math.min(a, 0.08);
+    return { amt: a, dur: PUNCH_DUR[n % PUNCH_DUR.length], micro: false };
+  }
   // tipos de whoosh (índices do compositor): 0 rápido • 1 grave • 2 metálico • 3 ascendente • 4 reverso • 5 descendente
   var DEMO_USE_SFX = { powder: [["pour", 0.05], ["shake", 0.55]], capsule: [["pour", 0.05], ["tap", 0.6]], liquid: [["pour", 0.05]], cream: [["tap", 0.1]], device: [["tap", 0.1], ["tap", 0.5]], apparel: [["tap", 0.2]], tool: [["tap", 0.1], ["tap", 0.5]], food: [["tap", 0.1], ["pour", 0.5]], pet: [["pour", 0.1]], generic: [["tap", 0.2]] };
   function items(sec, urls, keyframes) {
@@ -172,7 +179,7 @@
       var base = { type: "video", url: urls[i], keyframeUrl: (keyframes && keyframes[i]) || "", cutIdx: i, dualScene: -1, sportScene: -1, nxWhip: false, cutStyle: "continuous_10s", noArtTransitions: true };
       var mk = function (k, dur, sa, sz, z, pan, extra, punch, mvx) {
         var mv = Object.assign({ z0: z[0], z1: z[1], pan: pan }, mvx || {});
-        if (punch) mv.punch = { amt: PUNCH_AMT[pn % PUNCH_AMT.length], dur: PUNCH_DUR[pn % PUNCH_DUR.length] };
+        mv.punch = entryPunch(pn, dur, !!(extra && extra.product), k === 0); // v7.4: zoom de entrada em TODO plano (o parâmetro `punch` antigo deixou de limitar)
         pn++; lastSign = pan < 0 ? -1 : 1;
         var first = k === 0, sfxKind;
         if (mv.whip) sfxKind = 6; // whip pan: whoosh lateral panorâmico
@@ -425,6 +432,21 @@
   // V5.10: POSICIONAMENTO INTELIGENTE DA LEGENDA (função pura). Estima a zona do rótulo/marca no plano atual e escolhe a altura da legenda que não a cobre,
   // sempre dentro do limite inferior seguro (72,5%) e abaixo da área da interface superior do TikTok (18%). it = plano (act + v5Move); bandH = altura da faixa de texto (fração do quadro).
   var CAP_SAFE_BOTTOM = 0.725, CAP_SAFE_TOP = 0.18, CAP_MARGIN = 0.012, CAP_DEFAULT = 0.65;
+  // v7.4 — SAFE ZONE ENGINE. Só entram margens com FONTE: TikTok = regra travada do projeto (CLAUDE.md: legenda dentro de 72,5% da altura; topo 18% do card/UI); Instagram Reels Ads = valores informados pelo usuário como referência oficial inicial (topo ~14%, base ~35%, laterais ~6%).
+  // Shorts/Kwai/Facebook/Stories: SEM margem oficial verificada ⇒ listadas em naoVerificadas e tratadas com a interseção conservadora das conhecidas (nenhuma margem é inventada). Versão das máscaras registrada para auditoria.
+  var SAFE_ZONES = { versao: "2026-12-11", plataformas: {
+    tiktok: { top: 0.18, bottom: 0.275, side: 0.06, fonte: "CLAUDE.md (legenda ≤ 72,5% da altura; topo 18%); laterais assumidas = Reels", verificada: true },
+    tiktok_shop: { top: 0.18, bottom: 0.275, side: 0.06, fonte: "CLAUDE.md + sacolinha/âncora comercial na base", verificada: true },
+    instagram_reels_ads: { top: 0.14, bottom: 0.35, side: 0.06, fonte: "referência oficial inicial informada pelo usuário (269 px topo / 672 px base / 65 px laterais em 1080×1920)", verificada: true },
+    youtube_shorts: { fonte: "consultar zonas seguras/prévias oficiais do Google Ads", verificada: false }, kwai: { fonte: "sem especificação oficial verificada", verificada: false },
+    instagram_stories: { fonte: "sem especificação oficial verificada", verificada: false }, facebook_reels: { fonte: "sem especificação oficial verificada", verificada: false }, facebook_stories: { fonte: "sem especificação oficial verificada", verificada: false } } };
+  function safeZone(list) {
+    list = (list && list.length ? list : ["tiktok_shop"]); var z = { top: 0, bottom: 0, side: 0 }, usadas = [], naoVerificadas = [];
+    list.forEach(function (k) { var p = SAFE_ZONES.plataformas[k]; if (!p) { naoVerificadas.push(k); return; } if (!p.verificada) { naoVerificadas.push(k); return; } usadas.push(k); z.top = Math.max(z.top, p.top); z.bottom = Math.max(z.bottom, p.bottom); z.side = Math.max(z.side, p.side); });
+    if (!usadas.length) { z = { top: 0.18, bottom: 0.275, side: 0.06 }; }
+    return { top: z.top, bottom: z.bottom, side: z.side, areaUtil: { y0: z.top, y1: 1 - z.bottom, x0: z.side, x1: 1 - z.side }, pixels1080x1920: { topo: Math.round(z.top * 1920), base: Math.round(z.bottom * 1920), lateral: Math.round(z.side * 1080) }, plataformasUsadas: usadas, naoVerificadas: naoVerificadas, versao: SAFE_ZONES.versao };
+  }
+  function setSafePlatforms(list) { var z = safeZone(list); CAP_SAFE_BOTTOM = Number((1 - z.bottom).toFixed(4)); CAP_SAFE_TOP = z.top; CAP_DEFAULT = Math.min(CAP_DEFAULT, CAP_SAFE_BOTTOM - 0.075); try { window.__nxSafeZone = z; } catch (e) {} return z; }
   function labelZone(it) {
     var a = (it && it.act) || {}, mv = (it && it.v5Move) || {};
     if (!a.product) return null; // plano sem o produto em destaque: sem rótulo a proteger
@@ -716,7 +738,8 @@
     var alt = true; for (var q = 1; q < pans.length; q++) { if (Math.sign(pans[q].v5Move.pan) === Math.sign(pans[q - 1].v5Move.pan)) alt = false; }
     add("hero_deslocamento_lateral", pans.length > 0 && panOk, "deslocamento lateral do produto " + (pans.length ? (Math.abs(pans[0].v5Move.pan) * 2 / 1080 * 100).toFixed(1) : "0") + "% do quadro (3%–5%)" + (alt ? ", alternando direita/esquerda" : ""));
     var punches = its.filter(function (x) { return x.v5Move && x.v5Move.punch; });
-    add("zoom_nos_cortes", punches.length >= Math.round(its.length / 3) && punches.every(function (x) { return x.v5Move.punch.amt >= 0.05 && x.v5Move.punch.amt <= 0.12 && x.v5Move.punch.dur >= 0.10 && x.v5Move.punch.dur <= 0.25; }), punches.length + " micro-zooms 5–12% em 0,10–0,25s • " + its.filter(function (x) { return x.v5Move && x.v5Move.whip; }).length + " whip-pans • " + its.filter(function (x) { return x.v5Move && x.v5Move.ramp; }).length + " speed-ramps");
+    var punchOkAll = its.length > 0 && its.every(function (x) { var pu = x.v5Move && x.v5Move.punch; if (!pu) return false; var micro = !!pu.micro, lo = micro ? 0.02 : 0.05, hi = micro ? 0.04 : (x.act && x.act.product ? 0.08 : 0.12); return pu.amt >= lo - 1e-9 && pu.amt <= hi + 1e-9 && pu.dur >= 0.10 && pu.dur <= 0.27; });
+    add("zoom_nos_cortes", punchOkAll, punches.length + "/" + its.length + " planos com zoom de ENTRADA (principais 5–12%, produto ≤ 8%, microcortes 2–4%; 0,10–0,27s) • " + its.filter(function (x) { return x.v5Move && x.v5Move.whip; }).length + " whip-pans • " + its.filter(function (x) { return x.v5Move && x.v5Move.ramp; }).length + " speed-ramps");
     var kinds = {}; its.forEach(function (x) { if (x.act && typeof x.act.sfxKind === "number") kinds[x.act.sfxKind] = 1; });
     add("whooshes_direcionais", Object.keys(kinds).length >= 4, Object.keys(kinds).length + " timbres de whoosh planejados (rápido/grave/metálico/ascendente/reverso/descendente)");
     add("whoosh_em_cada_corte", its.length > 0 && its.every(function (x) { return x.act && typeof x.act.sfxKind === "number"; }), "whoosh cravado no frame de CADA troca de plano (" + its.length + " cortes, pico em t=corte)");
@@ -1827,7 +1850,7 @@
 
   window.NX_V5 = {
     version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
-    finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
+    finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
     enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,

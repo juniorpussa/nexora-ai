@@ -1,7 +1,7 @@
 # PENDÊNCIAS — COMANDO MESTRE (62 módulos) · NEXORA ABSOLUTE CINEMATIC EXCELLENCE
 
 Arquivo de controle. Atualizado a cada etapa para permitir retomar exatamente do ponto atual.
-Build do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=730` (v5) · `?v=710` (modular) · `?v=670` (demais).
+Build do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=740` (v5, director, homologação) · `?v=710` (modular) · `?v=670` (demais).
 Testes locais: `node tests/run.js` (245 testes, sem rede/créditos; inclui FASHN simulado e Supabase em Postgres real em memória) e `node tests/browser.cjs` (47 testes em Chrome real, inclui OCR Tesseract real se `NX_TESS`/`%TEMP%	ess` existir, incluindo fila/recuperação com API simulada via playwright-core; define `NX_CHROME`/`NX_PW` se necessário).
 Banco: aplicar `supabase/nx_v5_jobs.sql` (reversão: `supabase/nx_v5_jobs_rollback.sql`) para habilitar a fila persistente no servidor (o app funciona sem ela). Ferramentas: `tools/audit-mp4.cjs`, `tools/homologar-mp4.cjs` (checklist de 20 critérios), `tests/bench.cjs`.
 
@@ -148,3 +148,20 @@ Checkpoint recuperável: tag git `checkpoint-v6.7-estavel` (= c983cbd). Para vol
 **Testes (`tests/browser.cjs` §7, Chrome real, produto sintético com fundo colorido + mão):** fiel no mesmo quadro (corr 1,00), deslocado (0,83), reenquadrado (0,37) aprovados; adulterado reprovado; regra antiga reprovava (era o bloqueio).
 **Créditos:** passos `hand`/`cutout` têm `creditCost = 0` no servidor (só custo fal.ai de FLUX.2 Edit + birefnet, ≈ US$ 0,03+0,01 por tentativa, até 2 tentativas por foto). Nenhum crédito NEXORA é debitado por higienização reprovada; clipes de vídeo é que cobram.
 **Pendente (honesto):** troca automática para outra foto da galeria após reprovação NÃO implementada (troca manual funciona: o estado de reprovação é zerado ao enviar nova foto, linha ~11687); OCR como verificação complementar da higienização não implementado (OCR existe só no auditor de clipes). Não testado com a foto real da creatina (não tenho o arquivo): validado com produto sintético que reproduz a falha.
+
+## v7.4 — Correção cinematográfica pós-auditoria do vídeo `nexora-dna-4ad2-3860-15s.mp4` (nota visual do usuário 7,0/10)
+**Auditoria técnica local (`tools/audit-mp4.cjs`, 15,019 s, 450 q, 1080×1920, 30 fps, -13,0 LUFS, pico -1,7 dBFS):** whoosh com transiente em 8/10 cortes e sincronia ±1 quadro em 4/8 (mediana -17 ms). Quadros do vídeo (contact sheet): 3 cenas de boxe/luvas, pessoa estática com faíscas, produto "flutuando" em pedestal circular repetido ×5, legendas sobre o produto, starburst exagerado.
+**Causas raiz identificadas (com evidência no código):**
+1. Narração de suplemento vinha do `NX_SPORT_MANIFEST_SCRIPT` (travado, sem diretor) e a IA recebia `visualDescription` (descrição da embalagem) ⇒ "Pote vibrante e rótulo em alto relevo prateado". 
+2. Só ~1/3 dos planos tinha zoom de entrada (regra antiga `zoom_nos_cortes`).
+3. Prompts de vídeo/still pediam "light streaks/particles/sparks" (starburst) e partículas/feixe/micro-flash fortes no compositor.
+4. Luvas/boxe apareciam em cenas que não eram de combate (nenhum negativo no prompt).
+5. Caminhos legados coexistem: o manifesto esportivo v177–v189 (`nxVeoAssemble`, `!nxV5On`) usa STILLS de atletas (foto animada) e Hero 2.5D — viola a regra de personagens em movimento real; NÃO removido nesta versão (ver pendências).
+**Implementado e testado (280 + 60 testes, 0 falhas):**
+- `nexora-director.js`: biblioteca de superganchos (14 estruturas, 7 tipos, sem repetição por histórico), estrutura em 7 partes, CTA persuasiva variável (1× "sacolinha"), `charRange` (metas do usuário), `approveScript` reprova descrição visual da embalagem e texto sem supergancho; varredura 120 nichos × 4 durações × 3 sementes = 960 roteiros aprovados; corrigidos 2 bugs antigos (pet→"kids", saúde→"kids").
+- `index.html`: suplementos passam pelo diretor (manifesto vira contingência), IA sem `visualDescription`, ciclo de locução também para suplementos, partículas 64→14, feixe de luz −65%, micro-flash desligado.
+- `nexora-v5-commercial.js`: zoom de entrada em TODO plano (principal 5–12%, produto ≤ 8%, micro 2–4%, 0,10–0,27 s) + verificação; Safe Zone Engine (`safeZone`, `setSafePlatforms`, máscaras versionadas; só margens com fonte).
+- `functions/api/generate.js`: prompts sem starburst/flash/faíscas; negativo "NOT a combat sport: no boxing gloves…" fora de combate.
+- CLAUDE.md: levitação deixa de ser permitida; regras permanentes v7.4.
+**Pesquisa de ganchos (fonte oficial lida: ads.tiktok.com blog "creative best practices"):** proposta de valor logo no início; 90% do impacto de lembrança nos 6 primeiros s; até 15 s tende a render melhor; legendas e respeitar safe zones; som vital; músicas rápidas/energéticas ~2× melhor no Brasil. NÃO consultado: Creative Center/Top Ads/Keyword Insights (exigem sessão/dados de desempenho) ⇒ nenhuma frase foi declarada "mais eficiente"; a biblioteca é de estruturas, não de ranking.
+**NÃO feito (pendente real):** remover/trocar os stills de pessoas do manifesto legado e a composição 2.5D do Hero; posição do produto vs. plataforma (produto parece flutuar: `compose` usa base fixa 0,66–0,72 e a plataforma gerada varia) e plataformas circulares repetidas; legenda fora do corpo do produto (hoje só protege a zona do rótulo); avaliação/troca de modelo de voz (ElevenLabs etc.); validação de whoosh ≤ 33 ms no MP4 novo (precisa de nova exportação); regeneração/reedição do vídeo auditado (clipes originais não disponíveis neste ambiente).

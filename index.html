@@ -3117,6 +3117,9 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     
     window.sportBrandInfoV189 = sportBrandInfoV189;
     window.NX_SPORT_MANIFEST_SCRIPT = function (nome, sec) {
+      try { // v7.4: roteiro comercial do diretor (supergancho + identificação + produto + argumento + diferencial + emoção + CTA); o manifesto abaixo é só contingência
+        if (window.NX_DIRECTOR) { const r = window.NX_DIRECTOR.scriptFor({ title: String(nome || "") }, Number(sec) || 15, { seed: (window.__nxVariationSeed || Date.now()), usedHooks: window.__nxUsedHooks || [] }); if (r && r.text) { window.__nxUsedHooks = (window.__nxUsedHooks || []).concat(r.gancho ? [r.gancho.id] : []).slice(-6); return r.text; } }
+      } catch (e) {}
       const n = String(nome || "").trim() || "Creatina";
       const d = Number(sec) || 10;
       const range = d <= 12 ? { min: 185, target: 200, max: 215 } : d <= 17 ? { min: 260, target: 275, max: 290 } : d <= 24 ? { min: 390, target: 412, max: 435 } : { min: 590, target: 620, max: 650 };
@@ -7571,12 +7574,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             ctx.save();
             ctx.globalCompositeOperation = "lighter";
             const cw2 = canvas.width, ch2 = canvas.height;
-            for (let pi2 = 0; pi2 < 64; pi2++) {
+            for (let pi2 = 0; pi2 < 14; pi2++) { // v7.4: efeitos contidos (antes 64 partículas)
               const rx = (Math.sin(pi2 * 12.9898) * 43758.5453) % 1, ry = (Math.sin(pi2 * 78.233) * 43758.5453) % 1;
               const px2 = ((Math.abs(rx) * cw2) + clockSec * (6 + (pi2 % 5) * 3)) % cw2;
               const py2 = ch2 - ((Math.abs(ry) * ch2 + clockSec * (18 + (pi2 % 6) * 7)) % ch2);
               if (px2 > cw2 * 0.22 && px2 < cw2 * 0.78 && py2 > ch2 * 0.22 && py2 < ch2 * 0.78) continue; // v154: nada por cima do produto
-              ctx.globalAlpha = 0.12 + 0.20 * ((pi2 * 7) % 5) / 5; // v164: partículas mais presentes
+              ctx.globalAlpha = 0.06 + 0.10 * ((pi2 * 7) % 5) / 5; // v7.4: partículas discretas
               ctx.fillStyle = "#ffe0b0";
               ctx.beginPath(); ctx.arc(px2, py2, 1.3 + (pi2 % 3) * 0.9, 0, Math.PI * 2); ctx.fill();
             }
@@ -7593,7 +7596,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const bg = ctx.createLinearGradient(-cw3 * 0.09, 0, cw3 * 0.09, 0);
             bg.addColorStop(0, "rgba(255,236,200,0)"); bg.addColorStop(0.5, "rgba(255,236,200,0.20)"); bg.addColorStop(1, "rgba(255,236,200,0)");
             ctx.fillStyle = bg;
-            ctx.globalAlpha = Math.sin(bp * Math.PI) * 0.85;
+            ctx.globalAlpha = Math.sin(bp * Math.PI) * 0.30; // v7.4: feixe de luz discreto (antes 0,85)
             ctx.fillRect(-cw3 * 0.09, -ch3 * 0.3, cw3 * 0.18, ch3 * 1.6);
             ctx.restore();
           }
@@ -7609,7 +7612,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             ctx.globalAlpha = 0.35 + 0.65 * pr; ctx.fillStyle = gl; ctx.fillRect(0, 0, cw8, ch8);
             ctx.restore();
           }
-          if (cEl < 2 / 30 && !(seg.sportScene >= 0)) { // v188: sem flash/alpha no corte seco esportivo (zero fantasma) // v171: micro-flash branco de 2 frames (~67 ms) em todos os cortes
+          if (false && cEl < 2 / 30 && !(seg.sportScene >= 0)) { // v7.4: sem micro-flash branco nos cortes (flash repetitivo reprovado) // v188: sem flash/alpha no corte seco esportivo (zero fantasma) // v171: micro-flash branco de 2 frames (~67 ms) em todos os cortes
             ctx.save();
             ctx.globalCompositeOperation = "source-over";
             ctx.globalAlpha = 0.17;
@@ -9183,7 +9186,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const limitSec = nxV5On ? Math.max(900, limitSecBase) : limitSecBase; // v5.6.2: teto de 900s no Comercial V5
       window.__nxV5Active = nxV5On;
       // V5.5 FONTE ÚNICA DE VERDADE: finalSpokenScript = a string EXATA enviada ao TTS e a mesma que gera a legenda do Canvas 2D (sincronizada pelos timestamps reais do áudio)
-      if (nxV5On && window.NX_DIRECTOR && voiceScriptText && inlineVoiceScript.dataset.autoGen === "nx" && !(typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP())) {
+      if (nxV5On && window.NX_DIRECTOR && voiceScriptText && inlineVoiceScript.dataset.autoGen === "nx") {
         try { // v6.6: roteiro automático passa pelo diretor antes da locução; texto digitado pelo usuário nunca é alterado
           const dIn = { title: ((document.getElementById("inlineProductName") || {}).value || ""), description: ((document.getElementById("productDetailHint") || {}).value || "") };
           if (window.NX_DIRECTOR.classify(dIn).status === "ok") {
@@ -9348,7 +9351,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const nxEndVoz = window.NX_STAGE ? window.NX_STAGE("Locução") : () => {};
           let res, nxLoopBuf = null;
           const nxAp = window.__nxApprovedScript;
-          if (nxV5On && window.NX_DIRECTOR && window.NX_V5 && inlineVoiceScript.dataset.autoGen === "nx" && nxAp && nxAp.aprovado && !(typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP())) {
+          if (nxV5On && window.NX_DIRECTOR && window.NX_V5 && inlineVoiceScript.dataset.autoGen === "nx" && nxAp && nxAp.aprovado) {
             // v6.6: FLUXO AUTOMÁTICO DA LOCUÇÃO — sintetiza → mede a fala real → ajusta o roteiro por linhas inteiras → REVALIDA no diretor → regenera (máx. 2 sínteses = +1 crédito de TTS) → confere. Nunca troca o roteiro aprovado por texto genérico; nunca corta palavras
             const dIn = { title: ((document.getElementById("inlineProductName") || {}).value || ""), description: ((document.getElementById("productDetailHint") || {}).value || "") };
             const lr = await window.NX_DIRECTOR.voiceLoop({
@@ -17287,9 +17290,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const hist = scriptHistory();
       return {
         action: "generate_script", task: CFG.scriptTask, nicheId: n.v14, nicheKey: n.key, nicheSub: n.sub, nicheLabel: n.label,
-        productName: prod, shortName: shortProductName(prod), visualDescription: f.desc, macroDetail: f.macro,
+        productName: prod, shortName: shortProductName(prod), visualDescription: "", macroDetail: "", /* v7.4: descrição visual/macro pertencem ao prompt de imagem; a narração usa só nome + fatos comerciais verificados */
+        commercialFacts: (specs.specsSummary || ""), hookLibrary: true, requiredStructure: "supergancho > identificação > produto > argumento verificado > diferencial real > emoção > CTA", forbiddenTopics: "descrição da embalagem (pote, rótulo, relevo, cor), preço, desconto, promessa de resultado",
         specsSummary: specs.specsSummary || "", restrictions: specs.restrictions || [],
-        durationSec: d, targetChars: d <= 12 ? 200 : d <= 17 ? 275 : d <= 24 ? 412 : 620,
+        durationSec: d, targetChars: d <= 12 ? 152 : d <= 17 ? 250 : d <= 24 ? 330 : 490,
         platform: $("selAdPlatformInline")?.value || "tiktok", structure: "gancho > beneficio > prova > cta", language: "pt-BR",
         temperature: 0.95,
         useCreativeDirector: true, directorImage: window.__nxDirectorImg || "",
@@ -17597,12 +17601,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // v6.6: FONTE ÚNICA — se o diretor identifica o nicho com confiança, o roteiro dele é o texto aprovado (voz, legenda e CTA leem o MESMO texto); suplemento esportivo mantém o manifesto travado
     let nxDirInput = null, nxDirScript = null;
     try {
-      if (!nxSportSupp && window.NX_DIRECTOR) {
+      if (window.NX_DIRECTOR) { // v7.4: inclui suplementos (antes o manifesto travado deixava a IA sem aprovação)
         nxDirInput = { title: prod, description: (($("productDetailHint") || {}).value || "") };
-        if (window.NX_DIRECTOR.classify(nxDirInput).status === "ok") nxDirScript = window.NX_DIRECTOR.scriptFor(nxDirInput, sec, { seed: window.__nxVariationSeed });
+        if (window.NX_DIRECTOR.classify(nxDirInput).status === "ok") { nxDirScript = window.NX_DIRECTOR.scriptFor(nxDirInput, sec, { seed: window.__nxVariationSeed, usedHooks: window.__nxUsedHooks || [] }); if (nxDirScript.gancho) window.__nxUsedHooks = (window.__nxUsedHooks || []).concat([nxDirScript.gancho.id]).slice(-6); }
       }
     } catch (e) { nxDirScript = null; }
-    const instantText = nxSportSupp ? nxNormalizeCtaImperative(shieldTikTokCta(window.NX_SPORT_MANIFEST_SCRIPT(shortProductName(prod), sec))) : nxDirScript ? nxNormalizeCtaImperative(shieldTikTokCta(nxDirScript.text)) : nxNormalizeCtaImperative(shieldTikTokCta(buildNicheScript(prod, sec)));
+    const instantText = (nxSportSupp && !nxDirScript) ? nxNormalizeCtaImperative(shieldTikTokCta(window.NX_SPORT_MANIFEST_SCRIPT(shortProductName(prod), sec))) : nxDirScript ? nxNormalizeCtaImperative(shieldTikTokCta(nxDirScript.text)) : nxNormalizeCtaImperative(shieldTikTokCta(buildNicheScript(prod, sec)));
     window.__nxApprovedScript = { texto: instantText, fonte: nxSportSupp ? "manifesto esportivo (travado)" : nxDirScript ? "diretor" : "gerador de nicho (sem diretor)", aprovado: !!nxDirScript, motivos: [], palavras: window.NX_DIRECTOR ? window.NX_DIRECTOR.countWords(instantText) : null };
     const ta = $("inlineVoiceScript");
     if (ta) {
@@ -19120,11 +19124,11 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=670"></script>
+  <script src="./nexora-director.js?v=740"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=710"></script>
-  <script src="./nexora-v5-commercial.js?v=730"></script>
-  <script src="./nexora-homologacao.js?v=670"></script>
+  <script src="./nexora-v5-commercial.js?v=740"></script>
+  <script src="./nexora-homologacao.js?v=740"></script>
 
 <script>
 (function(){
