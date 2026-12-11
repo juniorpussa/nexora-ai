@@ -57,6 +57,8 @@ if (pcm && pcm.length > 3200) {
   const withFx = lag.filter((x) => x.defasagemMs !== null);
   /* INDICATIVO: a banda 1,5–9 kHz também contém voz e chimbal da trilha; não separa o whoosh das demais faixas */
   chk("whoosh_em_cada_corte", cuts.length > 0 && withFx.length / cuts.length >= 0.85, withFx.length + "/" + cuts.length + " cortes com transiente audível (>2,2x a média de 1,5–9 kHz)", true);
+  const medOf = (a) => (a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)] : null);
+  R.medidasRemix = { whooshLagMs: medOf(withFx.map((x) => x.defasagemMs)), whooshPresence: medOf(lag.map((x) => x.forcaVsMedia)) }; // cole no console do app: NX_REMIX_SELETIVO(null, <este objeto>) => re-mixa sem créditos
   const ok1f = withFx.filter((x) => Math.abs(x.defasagemMs) <= 34);
   chk("whoosh_sincronia_<=1_quadro", withFx.length > 0 && ok1f.length / withFx.length >= 0.8, ok1f.length + "/" + withFx.length + " dentro de ±33 ms; defasagem mediana " + (withFx.length ? withFx.map((x) => x.defasagemMs).sort((x, y) => x - y)[Math.floor(withFx.length / 2)] : "?") + " ms");
 } else chk("whoosh_analise", false, "áudio indisponível");
@@ -74,6 +76,7 @@ else {
   console.log(JSON.stringify(R.tecnico));
   R.achados.forEach((x) => console.log((x.ok ? "  ✔ " : "  ✘ ") + x.id + " — " + x.info));
   if (R.sincroniaWhoosh) console.log("\ncorte(s) × transiente:\n" + R.sincroniaWhoosh.map((x) => "  q" + x.quadro + " (" + x.corte + "s) → " + (x.defasagemMs === null ? "sem transiente" : x.defasagemMs + " ms") + "  força " + x.forcaVsMedia + "x").join("\n"));
+  if (R.medidasRemix) console.log("\nRe-mixagem sem créditos (indicativo): NX_REMIX_SELETIVO(null, " + JSON.stringify(R.medidasRemix) + ")");
   console.log("\nFalhas críticas: " + (R.criticos.join(", ") || "nenhuma") + "\n(medição técnica; não substitui revisão audiovisual humana)");
 }
 process.exit(R.criticos.length ? 1 : 0);

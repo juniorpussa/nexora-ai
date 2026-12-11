@@ -150,6 +150,70 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   ok("index.html carrega o motor V5 (versão " + info.version + ", " + info.stem + " pistas) e a interface", info.v5 && info.btn && info.stem === 7, info);
   ok("nenhum erro de execução próprio na carga (" + perr.length + " erros de rede/serviço externo ignorados)", real.length === 0, real);
   await pg2.close(); srv.close();
+  console.log("\n5. Fila persistente e recuperação de produção interrompida (API simulada, 0 créditos reais)");
+  {
+    const http2 = require("http"), srv2 = http2.createServer((q, s) => { s.writeHead(200, { "Content-Type": "text/html" }); s.end("<!doctype html><body></body>"); });
+    await new Promise((r) => srv2.listen(0, "127.0.0.1", r));
+    const qp = await browser.newPage(), base2 = "http://127.0.0.1:" + srv2.address().port, qerr = [];
+    qp.on("pageerror", (e) => qerr.push(String(e).slice(0, 160)));
+    await qp.goto(base2 + "/"); await qp.addScriptTag({ path: path.join(ROOT, "nexora-v5-commercial.js") });
+    const png = await qp.evaluate(() => { const c = document.createElement("canvas"); c.width = 300; c.height = 480; const g = c.getContext("2d"); const gr = g.createLinearGradient(0, 0, 0, 480); gr.addColorStop(0, "#fff"); gr.addColorStop(1, "#889"); g.fillStyle = gr; g.fillRect(0, 0, 300, 480); return c.toDataURL("image/png"); });
+    const pngBuf = Buffer.from(png.split(",")[1], "base64");
+    const state = { calls: [], stall: false, savedRows: [], charge: { video_b1: 5, video_b2: 3, video_bp: 3, video_b3: 3 } };
+    await qp.route("**/mock/**", (r) => r.fulfill({ status: 200, contentType: r.request().url().endsWith(".mp4") ? "video/mp4" : "image/png", body: r.request().url().endsWith(".mp4") ? Buffer.from("not-a-real-video") : pngBuf }));
+    await qp.route("**/api/generate", async (r) => {
+      const b = JSON.parse(r.request().postData() || "{}"), J = (o, s) => r.fulfill({ status: s || 200, contentType: "application/json", body: JSON.stringify(o) });
+      state.calls.push(b);
+      if (b.task === "v5_start") return J({ ok: true, token: "tok", charged: 0 });
+      if (b.task === "v5_jobs") return J({ ok: true, jobs: state.savedRows });
+      if (b.task === "v5_job_mark") return J({ ok: true });
+      if (b.task === "v5_step") {
+        const base = String(b.step).split(":")[0];
+        if (base.startsWith("video_")) return J({ ok: true, statusUrl: "https://queue.fal.run/m/" + b.step + "/status", responseUrl: "https://queue.fal.run/m/" + b.step, charged: state.charge[base], regenToken: "rt" });
+        return J({ ok: true, imageUrl: base2 + "/mock/" + base + ".png", activity: "act_" + String(b.step).replace(/[^a-z0-9]/g, "_"), charged: 0 });
+      }
+      if (b.task === "poll") {
+        const stalled = state.stall && /video_b2:1/.test(b.statusUrl || "");
+        if (stalled) return J({ status: "IN_QUEUE" });
+        return J({ status: "COMPLETED", videoUrl: base2 + "/mock/" + encodeURIComponent((b.statusUrl || "x").split("/").slice(-2, -1)[0]) + ".mp4" });
+      }
+      return J({ error: "tarefa não simulada: " + b.task }, 400);
+    });
+    const run = (stall, abortMs, extraSetup) => qp.evaluate(async ({ stall, abortMs }) => {
+      window.__nxV5Cache = null; window.__nxV5Inflight = null; window.__nxV5Sem = null;
+      const c = document.createElement("canvas"); c.width = 300; c.height = 480; const g = c.getContext("2d"); g.fillStyle = "#2255cc"; g.fillRect(60, 80, 180, 320);
+      const hero = c.toDataURL("image/png"); window.__nxHeroPngDataUrl = hero; window.__nxHeroCleanOk = true;
+      const got = {}, bad = [], ready = [], ac = new AbortController(); window.__nxAC = ac;
+      let err = ""; try { await window.NX_V5.generate({ signal: ac.signal, sec: 15, theme: "sport", hero, readyClipUrls: ready, onStatus(i, m) { if (/❌|falh|erro/i.test(String(m))) bad.push(i + ": " + String(m).slice(0, 200)); }, onClip(i, u) { got[i] = u; ready[i] = u; } }); } catch (e) { err = String(e && e.message || e); }
+      return { clips: Object.keys(got).length, err, bad: bad.slice(0, 5) };
+    }, { stall, abortMs });
+    const vsteps = () => state.calls.filter((x) => x.task === "v5_step" && /^video_/.test(x.step)).length;
+    // A) produção interrompida: os clipes de ação ficam presos na fila e o usuário cancela / recarrega a página
+    state.stall = true; await qp.evaluate(() => localStorage.removeItem("nxV5Jobs"));
+    const pA = run(true, 0); const t0A = Date.now(); while (Date.now() - t0A < 120000) { const pc = state.calls.filter((x) => x.task === "poll"), st = pc.filter((x) => /video_b2:1/.test(x.statusUrl || "")).length, fin = pc.filter((x) => !/video_b2:1/.test(x.statusUrl || "")).length; if (st >= 2 && fin >= 5) break; await new Promise((r) => setTimeout(r, 300)); } if (process.env.NX_DEBUG) console.log("DEBUG A calls:", state.calls.map((x) => x.task + (x.step ? ":" + x.step : "") + (x.statusUrl ? "@" + x.statusUrl.split("/").slice(-2, -1)[0] : "")).join(" | ")); await qp.evaluate(() => window.__nxAC.abort()); const A = await pA;
+    const sentA = vsteps(), credA = state.calls.filter((x) => x.task === "v5_step" && /^video_/.test(x.step)).reduce((s, x) => s + state.charge[x.step.split(":")[0]], 0);
+    const saved = await qp.evaluate(() => JSON.parse(localStorage.getItem("nxV5Jobs") || "{}"));
+    const keysA = Object.keys(saved.jobs || {}), doneA = keysA.filter((k) => saved.jobs[k].videoUrl), pendA = keysA.filter((k) => !saved.jobs[k].videoUrl && saved.jobs[k].statusUrl);
+    ok("A: jobs de vídeo foram enviados e persistidos (" + sentA + " enviados, " + doneA.length + " concluídos, " + pendA.length + " na fila)", sentA >= 3 && keysA.length >= 3 && doneA.length >= 1 && pendA.length >= 1, { sentA, keysA, err: A.err, bad: A.bad });
+    // B) recarregou a página: nova execução retoma pelo localStorage SEM reenviar vídeo (0 créditos novos)
+    const before = vsteps(); state.stall = false;
+    const B = await run(false, 0);
+    const resentB = vsteps() - before; if (process.env.NX_DEBUG) console.log("DEBUG B reenviados:", JSON.stringify(state.calls.filter((x) => x.task === "v5_step" && /^video_/.test(x.step)).slice(before).map((x) => [x.step, x.salt, !!x.regenToken])));
+    ok("B (retomada local): 0 vídeos reenviados e 0 créditos novos; todos os " + (sentA) + " clipes de vídeo entregues (" + B.clips + " clipes recebidos)", resentB === 0 && B.clips >= sentA, { resentB, clips: B.clips, err: B.err, bad: B.bad });
+    const TB = await qp.evaluate(() => window.NX_V5.telemetria());
+    ok("telemetria: retomada registrou créditos cobrados = 0, clipes reaproveitados, tentativas e jobs Kling individuais (fila/geração)", TB.creditos.cobrados === 0 && TB.creditos.reaproveitados >= 7 && TB.tentativas.total >= 8 && TB.geracaoKling.n >= 1 && typeof TB.totalMs === "number" && TB.geracaoKling.porClipe.every((j) => typeof j.filaMs === "number" && typeof j.geracaoMs === "number"), TB);    // C) outro dispositivo/localStorage limpo: o servidor devolve os jobs registrados
+    const savedAfter = await qp.evaluate(() => JSON.parse(localStorage.getItem("nxV5Jobs") || "{}"));
+    state.savedRows = Object.keys(savedAfter.jobs || {}).map((k) => ({ step: k, state: savedAfter.jobs[k].videoUrl ? "done" : "submitted", video_url: savedAfter.jobs[k].videoUrl || null, status_url: savedAfter.jobs[k].statusUrl || null, response_url: savedAfter.jobs[k].responseUrl || null, charged: savedAfter.jobs[k].charged || 0 }));
+    await qp.evaluate(() => localStorage.removeItem("nxV5Jobs"));
+    const before2 = vsteps(), jobsCalls = state.calls.filter((x) => x.task === "v5_jobs").length;
+    const C = await run(false, 0);
+    ok("C (retomada pelo servidor, localStorage limpo): consulta v5_jobs e reenvia 0 vídeos", state.calls.filter((x) => x.task === "v5_jobs").length > jobsCalls && vsteps() - before2 === 0 && C.clips >= sentA, { reenviados: vsteps() - before2, clips: C.clips, err: C.err, linhas: state.savedRows.length });
+    // D) duas execuções sem recuperação cobrariam tudo de novo: prova de que o cenário A+B gastou exatamente 1 envio por passo
+    ok("D: cada passo de vídeo foi cobrado uma única vez em todo o cenário (" + credA + " créditos simulados)", new Set(state.calls.filter((x) => x.task === "v5_step" && /^video_/.test(x.step)).map((x) => x.step)).size === vsteps(), { total: vsteps() });
+    ok("sem erros de execução na página durante a recuperação", qerr.length === 0, qerr);
+    await qp.close(); srv2.close();
+  }
+
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");
   process.exit(fail ? 1 : 0);

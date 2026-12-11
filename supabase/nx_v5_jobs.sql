@@ -1,19 +1,41 @@
 -- NEXORA.AI V5 — fila persistente de jobs de vídeo (observabilidade + retomada entre dispositivos/recargas).
--- Aplicar no SQL Editor do Supabase. O backend funciona SEM esta tabela (falhas são silenciosas): ela só habilita a retomada de jobs no servidor.
--- NÃO altera débito, estorno nem créditos: apenas registra o job devolvido pela fila fal.ai e o estado informado pelo cliente.
+-- ESCOPO: cria SOMENTE a tabela public.nx_v5_jobs (+ 1 índice e 1 função de limpeza). Não altera, lê nem apaga nenhuma tabela existente
+-- (profiles, créditos, pagamentos, tiktok_link_cache ficam intactas). Não mexe em débito/estorno: o backend só registra e lista jobs.
+-- O backend funciona SEM esta tabela (falhas são silenciosas): aplicar é opcional e reversível (ver nx_v5_jobs_rollback.sql).
+-- SEGURANÇA: RLS ligado e NENHUMA policy => anon/authenticated não leem nem escrevem; só a service role (Pages Functions) acessa, e o
+-- servidor sempre filtra por user_id do usuário autenticado (isolamento entre usuários garantido no backend, nunca por parâmetro do cliente).
+-- IDEMPOTENTE: pode ser executado mais de uma vez sem efeito colateral.
+begin;
+
 create table if not exists public.nx_v5_jobs (
-  user_id      uuid        not null,
-  client_run   text        not null,            -- duração|tema|hash do recorte (mesma chave local do navegador)
-  step         text        not null,            -- ex.: video_bp:0
-  status_url   text,
-  response_url text,
-  charged      integer     not null default 0,
+  user_id      uuid        not null,            -- mesmo tipo de profiles.id; sem FK de propósito (não acoplar ao esquema de auth existente)
+  client_run   text        not null check (char_length(client_run) between 1 and 80),   -- duração|tema|hash do recorte
+  step         text        not null check (char_length(step) between 1 and 40),         -- ex.: video_bp:0
+  status_url   text        check (status_url   is null or char_length(status_url)   <= 600),
+  response_url text        check (response_url is null or char_length(response_url) <= 600),
+  charged      integer     not null default 0 check (charged between 0 and 100),
   regen_token  text,
-  video_url    text,
+  video_url    text        check (video_url is null or char_length(video_url) <= 600),
   state        text        not null default 'submitted' check (state in ('submitted','done','failed')),
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   primary key (user_id, client_run, step)
 );
+
 create index if not exists nx_v5_jobs_recent on public.nx_v5_jobs (user_id, updated_at desc);
-alter table public.nx_v5_jobs enable row level security;  -- acesso só pela service role (Pages Functions)
+
+alter table public.nx_v5_jobs enable row level security;   -- sem policies: negado por padrão para anon/authenticated
+alter table public.nx_v5_jobs force row level security;
+revoke all on table public.nx_v5_jobs from anon, authenticated;   -- defesa em profundidade (a service role ignora RLS e mantém acesso)
+
+-- limpeza opcional de registros com mais de 7 dias (chame manualmente ou agende via pg_cron/Supabase Scheduled Function)
+create or replace function public.nx_v5_jobs_purge() returns integer language sql security invoker as
+$$ with d as (delete from public.nx_v5_jobs where updated_at < now() - interval '7 days' returning 1) select count(*)::int from d $$;
+revoke all on function public.nx_v5_jobs_purge() from public, anon, authenticated;
+
+commit;
+
+-- VERIFICAÇÃO (execute depois, cada linha deve dar o resultado indicado):
+--   select count(*) from public.nx_v5_jobs;                                          -- 0
+--   select relrowsecurity, relforcerowsecurity from pg_class where oid = 'public.nx_v5_jobs'::regclass;   -- t | t
+--   select count(*) from pg_policies where tablename = 'nx_v5_jobs';                 -- 0 (nenhuma policy = acesso só da service role)

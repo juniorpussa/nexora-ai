@@ -1,9 +1,9 @@
 # PENDÊNCIAS — COMANDO MESTRE (62 módulos) · NEXORA ABSOLUTE CINEMATIC EXCELLENCE
 
 Arquivo de controle. Atualizado a cada etapa para permitir retomar exatamente do ponto atual.
-Build do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=630`.
-Testes locais: `node tests/run.js` (96 testes, sem rede/créditos) e `node tests/browser.cjs` (24 testes em Chrome real via playwright-core; define `NX_CHROME`/`NX_PW` se necessário).
-Banco: aplicar `supabase/nx_v5_jobs.sql` para habilitar a fila persistente no servidor (o app funciona sem ela).
+Build do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=640`.
+Testes locais: `node tests/run.js` (105 testes, sem rede/créditos) e `node tests/browser.cjs` (30 testes em Chrome real, incluindo fila/recuperação com API simulada via playwright-core; define `NX_CHROME`/`NX_PW` se necessário).
+Banco: aplicar `supabase/nx_v5_jobs.sql` (reversão: `supabase/nx_v5_jobs_rollback.sql`) para habilitar a fila persistente no servidor (o app funciona sem ela). Ferramentas: `tools/audit-mp4.cjs`, `tools/homologar-mp4.cjs` (checklist de 20 critérios), `tests/bench.cjs`.
 
 Legenda: **IT** = Implementado e testado · **IH** = Implementado, aguardando homologação externa (geração real/créditos ou revisão humana) · **PI** = Parcialmente implementado · **NI** = Não implementado · **BD** = Bloqueado por dependência externa.
 
@@ -59,6 +59,17 @@ Regra de honestidade: testes verdes ≠ 62 módulos prontos. "Testado" = coberto
 | Otimização do tempo (metas 8→5→3 min) | **PI** — medido localmente (`node tests/bench.cjs`, Chrome headless): mixagem das pistas ≈ 0,4 s; codificação H.264 1080×1920 de 450 quadros ≈ 4,8 s. A montagem local NÃO é o gargalo; o tempo total é dominado pela fila/GPU do fal.ai (só mensurável com geração real). Instrumentação, paralelismo (3→2 jobs), música/voz em paralelo e cache já implementados |
 | Funções travadas (birefnet, 60 vozes, zona segura, login/créditos/estorno, chaves) | **IT** (testes de regras travadas; nada alterado) |
 
+## Fase final pré-homologação (v6.4)
+| Item | Status | Evidência |
+|---|---|---|
+| Re-mixagem seletiva automática (ganho por pista, whoosh ±ms, trilha, voz; reaproveita clipes/voz/trilha; 0 créditos) — `NX_REMIX_SELETIVO`, painel de botões, `remixPlan(medidas)` | **IT** (lógica + integração estática) · efeito audível **IH** | tests/run.js; `audit-mp4` imprime o comando com as medidas |
+| Recuperação de produção interrompida (local e pelo servidor) | **IT** (API simulada em Chrome: 8 envios, 0 reenvios na retomada, 1 cobrança por passo) | tests/browser.cjs §5 — achou e corrigiu bug real: cancelar apagava o registro do job pendente (erro `ABORTED_RUN` prefixado deixava de ser fatal) |
+| Telemetria individual (fila fal, geração Kling, FLUX, fotografia, narração, mixagem, montagem, auditoria, exportação, total, créditos, tentativas/falhas) | **IT** (estrutura/retomada) · valores reais **IH** | `NX_V5.telemetria()`, painel + JSON copiável |
+| Relatório de homologação do app + checklist de 20 critérios do MP4 | **IT** (MP4 sintético) | `NX_V5.relatorioHomologacao()`, `tools/homologar-mp4.cjs` |
+| SQL `nx_v5_jobs`: revisado (RLS forçado, sem policies, revoke anon/authenticated, checks, função de limpeza, rollback) | **IT** (revisão) · aplicação **BD** (sem acesso ao banco neste ambiente; instruções entregues) | `supabase/` |
+
+## Decisão pendente do dono do produto (afeta custo)
+- **"Nove cenas independentes"**: o desenho atual de 15 s gera **8** clipes pagos independentes (1 gancho/palco + 4 ação + 2 produto + Hero), com 16 planos. Chegar a 9 exige +1 clipe (+3 créditos e +tempo). O checklist marca esse critério como FALHA até haver decisão (manter 8 e ajustar a meta, ou pagar o 9º clipe).
 ## Pendências externas (não resolvíveis sem créditos/humano)
 1. Aplicar `supabase/nx_v5_jobs.sql` (opcional) no Supabase.
 2. Gerar 1 comercial real para homologar: abertura (produto em 1,2 s), whoosh audível, rótulo legível, Hero, legenda/CTA fora do rótulo, assinatura sonora, tempos.

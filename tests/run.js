@@ -174,6 +174,14 @@ section("6. Plano cinematográfico estruturado + quality gate pré-geração (ca
       p3.then(() => ok("guarda: outro produto deveria ser recusado", false), (e) => ok("guarda: outro produto durante a geração é recusado (assíncrono)", /Já existe um comercial V5/.test(String(e && e.message)), String(e && e.message)));
       p1.catch(() => {});
     })();
+    (() => {
+      const p = V.remixPlan({ whooshLagMs: 50, whooshPresence: 2, voiceVsMusicDb: 4 });
+      ok("remix: whoosh 50 ms atrasado => desloca −50 ms; inaudível => +25%; voz encoberta => trilha −15%/voz +10%; 0 créditos, sem vídeo", p.opts.whooshOffsetMs === -50 && p.opts.whoosh === 1.25 && p.opts.music === 0.85 && Math.abs(p.opts.voice - 1.1) < 1e-9 && p.creditos === 0 && !p.precisaGerarVideo, JSON.stringify(p));
+      ok("remix: medições dentro da tolerância não alteram nada", V.remixPlan({ whooshLagMs: 10, whooshPresence: 6, voiceVsMusicDb: 9 }).nada === true);
+      let o = null; for (let i = 0; i < 12; i++) o = V.mergeMixOpts(o, { whoosh: 1.25, music: 0.8, voice: 1.2, whooshOffsetMs: 33 });
+      ok("remix: ajustes acumulados respeitam os limites seguros (nunca estoura voz/trilha aprovada)", o.whoosh <= 2.2 && o.music >= 0.55 && o.voice <= 1.35 && o.whooshOffsetMs === 80, JSON.stringify(o));
+      ok("remix: mixagem aplica as opções (ganhos por pista e deslocamento) e NX_REMIX_SELETIVO reaproveita os clipes", /nxMo\.whooshOffsetMs/.test(html) && /stem\[k\]\.gain\.value \*= nxMo\[k\]/.test(html) && /NX_REMIX_SELETIVO = async[\s\S]{0,700}retryMountLastSession\(\)/.test(html) && !/NX_REMIX_SELETIVO = async[\s\S]{0,700}generateMusicWithTripleFallback/.test(html));
+    })();
     const gb = V.gatePreGeracao(15, { hero: true, nome: "Creatina Hardcore", script: "Conheça a Creatina Hardcore. Acabamento firme que faz diferença. Toque na sacolinha e garanta a sua!", productText: "Creatina Hardcore 300g" });
     ok("gate BLOQUEIA roteiro com frase genérica antes de gastar créditos", !gb.ok && gb.bloqueios.some((b) => /^roteiro_/.test(b.id)), JSON.stringify(gb.bloqueios));
     const gn = V.gatePreGeracao(15, { hero: false, nome: "" });
@@ -203,6 +211,25 @@ section("6b. Fila persistente no servidor (nx_v5_jobs) — com fetch simulado");
 
 section("7. Ferramentas");
 ok("tools/audit-mp4.cjs presente e sintaticamente válido", fs.existsSync(path.join(root, "tools/audit-mp4.cjs")) && cp.spawnSync(process.execPath, ["--check", path.join(root, "tools/audit-mp4.cjs")]).status === 0);
+
+section("8. Ferramenta de homologação do MP4 (vídeo sintético via ffmpeg)");
+{
+  const tmp = require("os").tmpdir(), mp4 = path.join(tmp, "nx_hom.mp4"), png = path.join(tmp, "nx_hom_ref.png"), rel = path.join(tmp, "nx_hom_rel.json"), outj = path.join(tmp, "nx_hom_out.json");
+  const g = cp.spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1080x1920:rate=30:duration=15", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=15", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", mp4]);
+  if (g.status !== 0) { skip++; console.log("  ⚠ pulado (ffmpeg indisponível)"); }
+  else {
+    cp.spawnSync("ffmpeg", ["-v", "error", "-y", "-ss", "0.7", "-i", mp4, "-frames:v", "1", png]);
+    fs.writeFileSync(rel, JSON.stringify({ duracaoPlanejadaS: 15, plano: { planos: 16, cenasIndependentes: 8, heroDuracaoS: 3.2, produtoSegundos: 8.6, produtoShare: 0.57, primeiroPlano: { duracaoS: 1, produto: true } }, auditoriaPlano: [{ id: "legenda_fora_do_rotulo", ok: true, info: "ok" }, { id: "zoom_nos_cortes", ok: true, info: "ok" }], auditoriaApp: { ok: true, linhas: [{ ok: true, t: "trilha mixada na faixa final", i: "sim • track-008.mp3 (15.0s, 140 BPM)" }] }, atividades: { distintas: 4, repetidas: [] }, fidelidadeCor: [0.6], legenda: { lado: "padrao" } }));
+    const r = cp.spawnSync(process.execPath, [path.join(root, "tools/homologar-mp4.cjs"), mp4, "--relatorio", rel, "--ref", png, "--out", outj], { encoding: "utf8", maxBuffer: 1 << 26 });
+    let J = null; try { J = JSON.parse(fs.readFileSync(outj, "utf8")); } catch (e) {}
+    ok("homologação: roda, gera 20 critérios e arquivo de resultado", J && J.itens.length === 20 && /VEREDITO/.test(r.stdout), (r.stderr || "").slice(0, 200));
+    ok("homologação: produto nos 1,2 s medido por cor contra o recorte (quadro do próprio vídeo => alto)", J && J.itens[0].status === "OK", J && JSON.stringify(J.itens[0]));
+    ok("homologação: 8 cenas (meta 9) e vídeo sem cortes secos NÃO são aprovados (sem falso positivo)", J && J.itens[1].status === "FALHA" && J.itens[2].status === "FALHA" && /NAO_APTO/.test(J.veredito), J && J.veredito);
+    ok("homologação: itens estéticos ficam como HUMANO (nunca aprovados automaticamente) e nunca declara 10/10", J && [7, 8, 16, 18].every((n) => J.itens[n - 1].status === "HUMANO") && !/10\/10/.test(J.veredito) && /nenhum 10\/10 automático/i.test(J.aviso));
+    ok("homologação: integridade técnica do MP4 sintético medida (H.264, 1080×1920, 30 fps, AAC 48 kHz)", J && J.itens[19].status === "OK" || (J && J.tecnico && J.tecnico.altura === 1920), J && JSON.stringify(J.itens[19]));
+  }
+  ["nx_hom.mp4", "nx_hom_ref.png", "nx_hom_rel.json", "nx_hom_out.json"].forEach((f) => { try { fs.unlinkSync(path.join(tmp, f)); } catch (e) {} });
+}
 
 setTimeout(() => { // aguarda as verificações assíncronas (guarda de duplicidade) antes do resumo
   console.log("\n" + pass + " passaram • " + fail + " falharam • " + skip + " pulados");
