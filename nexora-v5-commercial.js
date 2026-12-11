@@ -16,7 +16,7 @@
   // PROIBIDO foto animada: toda cena é VÍDEO real (Kling). PRODUTO = ~60% do tempo de tela, distribuído em TODO o vídeo:
   //   Bloco 1 (impacto -> palco do produto) + clipes de AÇÃO (vídeo real, atividade distinta, 1 demonstração) + clipes de PRODUTO (plataforma premium) + Hero final (3,2s).
   // O total de clipes pagos é o mesmo da V5.4 (4/6/7/11): só foi redistribuído (custo em créditos inalterado).
-  var VERSION = "V5.5.2";
+  var VERSION = "V5.6.4";
   function productCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 1 : sec <= 17 ? 2 : sec <= 24 ? 3 : 4; }
   function totalClips(sec) { sec = Number(sec) || 15; return sec <= 12 ? 4 : sec <= 17 ? 6 : sec <= 24 ? 7 : 11; }
   function actionCount(sec) { return totalClips(sec) - productCount(sec); } // clipes de ação (b2)
@@ -173,6 +173,8 @@
     add("zoom_nos_cortes", punches.length >= Math.round(its.length / 3) && punches.every(function (x) { return x.v5Move.punch.amt >= 0.05 && x.v5Move.punch.amt <= 0.12 && x.v5Move.punch.dur >= 0.10 && x.v5Move.punch.dur <= 0.25; }), punches.length + " micro-zooms 5–12% em 0,10–0,25s • " + its.filter(function (x) { return x.v5Move && x.v5Move.whip; }).length + " whip-pans • " + its.filter(function (x) { return x.v5Move && x.v5Move.ramp; }).length + " speed-ramps");
     var kinds = {}; its.forEach(function (x) { if (x.act && typeof x.act.sfxKind === "number") kinds[x.act.sfxKind] = 1; });
     add("whooshes_direcionais", Object.keys(kinds).length >= 4, Object.keys(kinds).length + " timbres de whoosh planejados (rápido/grave/metálico/ascendente/reverso/descendente)");
+    add("whoosh_em_cada_corte", its.length > 0 && its.every(function (x) { return x.act && typeof x.act.sfxKind === "number"; }), "whoosh cravado no frame de CADA troca de plano (" + its.length + " cortes, pico em t=corte)");
+    add("movimento_em_todo_plano", its.every(function (x) { return x.v5Move && (Math.abs(x.v5Move.z1 - x.v5Move.z0) > 0.005 || x.v5Move.pan || x.v5Move.punch || x.v5Move.whip); }), "todo plano tem zoom/deslocamento/punch (nenhum corte seco sem reforço)");
     var demo = its.filter(function (x) { return x.act && x.act.demo; });
     add("demonstracao_real", demo.length > 0, demo.length ? "demonstração real de uso (" + demo[0].act.demoKey + ") com sons de uso" : "ausente");
     var scenes = {}; its.forEach(function (x) { scenes[x.cutIdx] = 1; });
@@ -439,7 +441,7 @@
     return t.replace(/\s{2,}/g, " ").trim();
   }
   function normWords(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean); }
-  var CLICHE_RX = /todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|voc[êe]\s+merece\s+o\s+melhor/i;
+  var CLICHE_RX = /todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|acabamento\s+firme|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor|monohidratad[ao]\s+em\s+p[óo]/i;
   var CLAIM_RX = /(?:pura|muita|explos[ãa]o\s+de|dose\s+de)\s+energia|energia\s+(?:imediata|instant[âa]nea|na\s+hora)|efeito\s+(?:imediato|instant[âa]neo)|resultado\s+(?:garantido|imediato)|estimulante|queima\s+gordura|emagrece/i;
   // auditoria da copy: nome comercial real citado, sem clichê, sem alegação sem respaldo, sem "carrinho"/"link abaixo", CTA completa no fim
   function auditScript(script, name) {
@@ -683,6 +685,22 @@
     // sombras de contato: larga e suave + curta e densa (produto apoiado, nunca flutuando)
     g.save(); g.filter = "blur(18px)"; g.fillStyle = "rgba(0,0,0,0.42)"; g.beginPath(); g.ellipse(mx, base + 8, cw * 0.55, 22, 0, 0, Math.PI * 2); g.fill(); g.restore();
     g.save(); g.filter = "blur(6px)"; g.fillStyle = "rgba(0,0,0,0.70)"; g.beginPath(); g.ellipse(mx, base + 2, cw * 0.44, 8, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    if (side) { // V5.6.4: demonstração — produto INTEGRADO à bancada (nunca overlay 2D colado): luz/cor da cena, sombra projetada com perspectiva e oclusão de contato
+      var ambient = [128, 128, 128], lum = 0.5;
+      try { var sx0 = Math.max(0, Math.round(x - cw * 0.4)), sw0 = Math.min(W - sx0, Math.round(cw * 1.8)), sy0 = Math.max(0, Math.round(base - ch * 0.5)), sh0 = Math.min(H - sy0, Math.round(ch * 0.7)); var px = g.getImageData(sx0, sy0, Math.max(1, sw0), Math.max(1, sh0)).data, n = 0, ar = 0, ag = 0, ab = 0; for (var i = 0; i < px.length; i += 16) { ar += px[i]; ag += px[i + 1]; ab += px[i + 2]; n++; } if (n) { ambient = [ar / n, ag / n, ab / n]; lum = (0.2126 * ambient[0] + 0.7152 * ambient[1] + 0.0722 * ambient[2]) / 255; } } catch (e) {}
+      var lit = document.createElement("canvas"); lit.width = Math.max(1, Math.round(cw)); lit.height = Math.max(1, Math.round(ch)); var lg = lit.getContext("2d");
+      lg.drawImage(cut, 0, 0, lit.width, lit.height);
+      lg.globalCompositeOperation = "source-atop";
+      lg.fillStyle = "rgba(" + Math.round(ambient[0]) + "," + Math.round(ambient[1]) + "," + Math.round(ambient[2]) + ",0.10)"; lg.fillRect(0, 0, lit.width, lit.height); // luz ambiente da cena (leve: rótulo/tipografia preservados)
+      var rim = lg.createLinearGradient(0, 0, lit.width, 0); rim.addColorStop(0, "rgba(0,0,0,0.14)"); rim.addColorStop(0.55, "rgba(0,0,0,0)"); rim.addColorStop(1, "rgba(255,255,255,0.10)"); lg.fillStyle = rim; lg.fillRect(0, 0, lit.width, lit.height); // sombra lateral + borda de luz
+      var floorG = lg.createLinearGradient(0, lit.height * 0.82, 0, lit.height); floorG.addColorStop(0, "rgba(0,0,0,0)"); floorG.addColorStop(1, "rgba(0,0,0," + (0.10 + (1 - lum) * 0.10).toFixed(2) + ")"); lg.fillStyle = floorG; lg.fillRect(0, 0, lit.width, lit.height); // oclusão ambiente junto à base
+      // sombra projetada com perspectiva: cópia achatada da silhueta, inclinada para o lado oposto à luz, sobre a bancada
+      var sil = document.createElement("canvas"); sil.width = lit.width; sil.height = lit.height; var sg = sil.getContext("2d"); sg.drawImage(cut, 0, 0, sil.width, sil.height); sg.globalCompositeOperation = "source-in"; sg.fillStyle = "#000"; sg.fillRect(0, 0, sil.width, sil.height);
+      g.save(); g.filter = "blur(9px)"; g.globalAlpha = 0.30 + (1 - lum) * 0.15; g.translate(x - cw * 0.15, base); g.transform(1, 0, -0.75, 0.22, 0, 0); g.scale(1, -1); g.drawImage(sil, 0, 0); g.restore();
+      g.save(); g.filter = "blur(4px)"; g.fillStyle = "rgba(0,0,0,0.55)"; g.beginPath(); g.ellipse(mx, base + 1, cw * 0.46, 6, 0, 0, Math.PI * 2); g.fill(); g.restore(); // oclusão de contato
+      g.drawImage(lit, x, y, cw, ch);
+      return c.toDataURL("image/jpeg", 0.95);
+    }
     g.drawImage(cut, x, y, cw, ch);
     return c.toDataURL("image/jpeg", 0.95);
   }
