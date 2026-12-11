@@ -284,6 +284,30 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     await qp.close(); srv2.close();
   }
 
+  console.log("\n7. Higienização: correlação de rótulo ALINHADA e mascarada (causa raiz do bloqueio 0.19)");
+  const H = await page.evaluate(async () => {
+    const V = window.NX_V5, W = 360, Hh = 640, mkc = () => { const c = document.createElement("canvas"); c.width = W; c.height = Hh; return c; };
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const rects = Array.from({ length: 40 }, () => ({ x: 120 + rnd() * 100, y: 200 + rnd() * 260, w: 8 + rnd() * 40, h: 5 + rnd() * 18, v: Math.floor(30 + rnd() * 200) })); // "rótulo": blocos de texto/logotipo
+    const rects2 = Array.from({ length: 40 }, () => ({ x: 120 + rnd() * 100, y: 200 + rnd() * 260, w: 8 + rnd() * 40, h: 5 + rnd() * 18, v: Math.floor(30 + rnd() * 200) })); // rótulo DIFERENTE (adulterado)
+    const drawProduct = (g, R, ox, oy) => { g.fillStyle = "#1b2a49"; g.fillRect(100 + ox, 150 + oy, 160, 340); R.forEach((r) => { g.fillStyle = "rgb(" + r.v + "," + r.v + "," + r.v + ")"; g.fillRect(r.x + ox, r.y + oy, r.w, r.h); }); };
+    // original: fundo colorido (não branco) + produto + MÃO (pele) cobrindo parte do rótulo
+    const orig = mkc(), go = orig.getContext("2d"); go.fillStyle = "#7a5230"; go.fillRect(0, 0, W, Hh); for (let i = 0; i < 300; i++) { go.fillStyle = "rgba(" + Math.floor(rnd() * 255) + ",90,60,0.25)"; go.fillRect(rnd() * W, rnd() * Hh, 20, 20); }
+    drawProduct(go, rects, 0, 0); go.fillStyle = "rgb(224,172,132)"; go.fillRect(150, 330, 130, 90);
+    const mkCut = (R, ox, oy, scale) => { const c = mkc(), g = c.getContext("2d"); g.clearRect(0, 0, W, Hh); g.save(); g.translate(W / 2, Hh / 2); g.scale(scale, scale); g.translate(-W / 2, -Hh / 2); drawProduct(g, R, ox, oy); g.restore(); return c; };
+    const origAn = V.analyzeProduct(orig, "white"), out = {};
+    const run = (name, cut) => { const an = V.analyzeProduct(cut, "alpha"), al = V.labelAlign(orig, cut), chk = V.validateCut(an, origAn, al), leg = V.validateCut(an, origAn, null); out[name] = { alinhada: al.corr, n: al.n, reenq: !!al.reenquadrado, ok: chk.ok, issues: chk.issues, legacyIssues: leg.issues, legacyOk: leg.ok }; };
+    const orig2 = orig; run("fiel_mesmo_quadro", mkCut(rects, 0, 0, 1));
+    run("fiel_deslocada_5px", mkCut(rects, 5, -4, 1));
+    run("fiel_reenquadrada_zoom_1.35", mkCut(rects, 0, 0, 1.35));
+    run("rotulo_adulterado", mkCut(rects2, 0, 0, 1));
+    return out;
+  });
+  ["fiel_mesmo_quadro", "fiel_deslocada_5px"].forEach((k) => ok("rótulo FIEL (" + k + ") com fundo colorido e mão na original: aprovado (correlação alinhada " + H[k].alinhada.toFixed(2) + ", " + H[k].n + " px)", H[k].ok && H[k].alinhada >= 0.5, H[k]));
+  ok("recorte reenquadrado (caixa justa, zoom 1,35) com rótulo fiel também é aprovado pela 2ª hipótese (" + H["fiel_reenquadrada_zoom_1.35"].alinhada.toFixed(2) + ")", H["fiel_reenquadrada_zoom_1.35"].ok, H["fiel_reenquadrada_zoom_1.35"]);
+  ok("a regra ANTIGA reprovaria ao menos um caso fiel com 'rótulo alterado pela limpeza' (era o bloqueio)", ["fiel_mesmo_quadro", "fiel_deslocada_5px", "fiel_reenquadrada_zoom_1.35"].some((k) => !H[k].legacyOk && H[k].legacyIssues.some((i) => /rótulo alterado/.test(i))), ["fiel_mesmo_quadro", "fiel_deslocada_5px", "fiel_reenquadrada_zoom_1.35"].map((k) => H[k].legacyIssues));
+  ok("rótulo REALMENTE adulterado (outro desenho) continua REPROVADO pela correlação alinhada (proteção preservada, limite 0,2 inalterado)", !H.rotulo_adulterado.ok && H.rotulo_adulterado.issues.some((i) => /rótulo alterado/.test(i)), H.rotulo_adulterado);
+
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");
   process.exit(fail ? 1 : 0);

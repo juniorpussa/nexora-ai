@@ -1174,19 +1174,70 @@
     var num = 0, da = 0, db = 0; for (i = 0; i < n; i++) { var x = a[i] - ma, y = b[i] - mb; num += x * y; da += x * x; db += y * y; }
     return da > 0 && db > 0 ? num / Math.sqrt(da * db) : 0;
   }
+  // v7.3 — CORRELAÇÃO DE RÓTULO ALINHADA E MASCARADA. A versão anterior comparava a luminância 24×24 do centro da CAIXA de cada imagem: se a foto original tinha fundo
+  // colorido (caixa = imagem inteira), mão/braço dentro da caixa, ou o produto foi reenquadrado, as duas assinaturas cobriam regiões DIFERENTES e a correlação caía (0,19) mesmo com rótulo intacto.
+  // Agora: ambas na MESMA grade; só pixels do produto (alfa do recorte), sem pele (mão) em nenhuma das imagens e longe da borda do recorte (halo de fundo removido); busca de deslocamento/escala pequena; limites de aprovação INALTERADOS.
+  function labelCorrCore(cutLum, cutMask, origLum, w, h) {
+    var x0 = w, y0 = h, x1 = -1, y1 = -1, i, x, y;
+    for (i = 0; i < w * h; i++) if (cutMask[i]) { x = i % w; y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return { corr: 0, n: 0 };
+    var bw = x1 - x0 + 1, bh = y1 - y0 + 1, rx0 = Math.round(x0 + bw * 0.15), rx1 = Math.round(x1 - bw * 0.15), ry0 = Math.round(y0 + bh * 0.15), ry1 = Math.round(y1 - bh * 0.15);
+    var pts = []; for (y = ry0; y <= ry1; y++) for (x = rx0; x <= rx1; x++) if (cutMask[y * w + x]) pts.push(y * w + x);
+    if (pts.length < 300) return { corr: 0, n: pts.length };
+    var best = { corr: -1, n: 0, dx: 0, dy: 0, s: 1 }, cx = w / 2, cy = h / 2, S = [0.92, 1, 1.08], D = [-6, -4, -2, 0, 2, 4, 6], si, dxi, dyi, k;
+    for (si = 0; si < S.length; si++) for (dyi = 0; dyi < D.length; dyi++) for (dxi = 0; dxi < D.length; dxi++) {
+      var sc = S[si], dx = D[dxi], dy = D[dyi], sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0, n = 0;
+      for (k = 0; k < pts.length; k++) {
+        var p = pts[k], px = p % w, py = (p / w) | 0, ox = Math.round((px - cx) / sc + cx + dx), oy = Math.round((py - cy) / sc + cy + dy);
+        if (ox < 0 || oy < 0 || ox >= w || oy >= h) continue;
+        var ov = origLum[oy * w + ox]; if (ov < 0) continue; // < 0 = pixel inválido (pele na original)
+        var a = cutLum[p]; n++; sa += a; sb += ov; saa += a * a; sbb += ov * ov; sab += a * ov;
+      }
+      if (n < pts.length * 0.6) continue;
+      var va = saa - sa * sa / n, vb = sbb - sb * sb / n, cv = sab - sa * sb / n, r = va > 1e-6 && vb > 1e-6 ? cv / Math.sqrt(va * vb) : 0;
+      if (r > best.corr) best = { corr: r, n: n, dx: dx, dy: dy, s: sc };
+    }
+    if (best.corr < -0.99) return { corr: 0, n: 0 };
+    return best;
+  }
+  // wrapper de navegador: origSrc (imagem enviada ao FLUX, achatada) e cutSrc (recorte higienizado com alfa) → mesma grade 128 px de largura
+  function labelAlign(origSrc, cutSrc) {
+    try {
+      var W = 128, H = Math.max(16, Math.round(W * cutSrc.height / cutSrc.width));
+      var mk = function (src, flat) { var c = document.createElement("canvas"); c.width = W; c.height = H; var g = c.getContext("2d", { willReadFrequently: true }); if (flat) { g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); } g.drawImage(src, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
+      var cd = mk(cutSrc, false), od = mk(origSrc, true), cl = new Float32Array(W * H), ol = new Float32Array(W * H), cm = new Uint8Array(W * H), i;
+      for (i = 0; i < W * H; i++) {
+        var r = cd[i * 4], g2 = cd[i * 4 + 1], b = cd[i * 4 + 2], a = cd[i * 4 + 3]; cl[i] = 0.3 * r + 0.59 * g2 + 0.11 * b; cm[i] = a > 200 && !skinPx(r, g2, b) ? 1 : 0;
+        var R = od[i * 4], G = od[i * 4 + 1], B = od[i * 4 + 2]; ol[i] = skinPx(R, G, B) ? -1 : 0.3 * R + 0.59 * G + 0.11 * B;
+      }
+      var er = new Uint8Array(W * H), x, y, dx, dy; // erosão de 2 px: descarta o halo de borda do recorte
+      for (y = 2; y < H - 2; y++) for (x = 2; x < W - 2; x++) { var ok = cm[y * W + x] === 1; for (dy = -2; ok && dy <= 2; dy += 2) for (dx = -2; ok && dx <= 2; dx += 2) if (!cm[(y + dy) * W + x + dx]) ok = false; er[y * W + x] = ok ? 1 : 0; }
+      var best = labelCorrCore(cl, er, ol, W, H);
+      if (best.corr < 0.5) { // 2ª hipótese: o recorte foi reenquadrado (caixa justa) — mapeia a caixa do produto na original (não-branco, sem pele) sobre a caixa do recorte e refaz a busca fina
+        var cx0 = W, cy0 = H, cx1 = -1, cy1 = -1, ox0 = W, oy0 = H, ox1 = -1, oy1 = -1;
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) { i = y * W + x; if (er[i]) { if (x < cx0) cx0 = x; if (x > cx1) cx1 = x; if (y < cy0) cy0 = y; if (y > cy1) cy1 = y; } var R2 = od[i * 4], G2 = od[i * 4 + 1], B2 = od[i * 4 + 2]; if (!(R2 > 238 && G2 > 238 && B2 > 238) && ol[i] >= 0) { if (x < ox0) ox0 = x; if (x > ox1) ox1 = x; if (y < oy0) oy0 = y; if (y > oy1) oy1 = y; } }
+        if (cx1 > cx0 && ox1 > ox0 && oy1 > oy0 && cy1 > cy0) {
+          var mp = new Float32Array(W * H).fill(-1), fx = (ox1 - ox0 + 1) / (cx1 - cx0 + 1), fy = (oy1 - oy0 + 1) / (cy1 - cy0 + 1);
+          for (y = cy0; y <= cy1; y++) for (x = cx0; x <= cx1; x++) { var qx = Math.round(ox0 + (x - cx0) * fx), qy = Math.round(oy0 + (y - cy0) * fy); if (qx >= 0 && qy >= 0 && qx < W && qy < H) mp[y * W + x] = ol[qy * W + qx]; }
+          var alt = labelCorrCore(cl, er, mp, W, H); if (alt.corr > best.corr) { alt.reenquadrado = true; best = alt; }
+        }
+      }
+      return best;
+    } catch (e) { return { corr: 0, n: 0, erro: String(e && e.message || e) }; }
+  }
   // cut = análise do recorte higienizado; orig = análise do Hero PNG original (pode ter mão). Reprova: recorte vazio/esburacado, rótulo comprometido, mão/dedos/unhas remanescentes.
-  function validateCut(cut, orig) {
+  function validateCut(cut, orig, aligned) {
     var issues = [], warn = [], handOrig = orig.skinLargest >= 0.03;
     if (!cut.bbox || cut.areaFrac < 0.04) issues.push("recorte vazio ou minúsculo");
     else {
       if (cut.fill < 0.35) issues.push("máscara esburacada (preenchimento " + (cut.fill * 100).toFixed(0) + "%)");
-      var ratio = orig.area ? cut.area / orig.area : 1;
+      var ratio = orig.area && orig.areaFrac < 0.9 ? cut.area / orig.area : 1; // v7.3: original com fundo NÃO branco ocupa ~100% do quadro (fundo contado como produto): razão de área inválida, não reprova (rótulo/pele/máscara seguem validados)
       if (ratio < (handOrig ? 0.30 : 0.60)) issues.push("o recorte perdeu " + Math.round((1 - ratio) * 100) + "% da área do produto (rótulo comprometido)");
       if (handOrig ? cut.skinLargest >= Math.max(0.03, orig.skinLargest * 0.5) : (cut.skinLargest >= 0.18 && cut.skinEdge)) issues.push("mão/dedos/unhas ainda presentes no recorte (pele " + (cut.skinLargest * 100).toFixed(1) + "% do produto" + (handOrig ? " vs " + (orig.skinLargest * 100).toFixed(1) + "% na foto original" : "") + ")");
-      var corr = pearson(cut.lum, orig.lum);
-      if (corr < 0.2) issues.push("rótulo alterado pela limpeza (correlação " + corr.toFixed(2) + ")"); else if (corr < 0.5) warn.push("rótulo com variação moderada (correlação " + corr.toFixed(2) + ")");
+      var legacy = pearson(cut.lum, orig.lum), useAl = aligned && aligned.n >= 300, corr = useAl ? aligned.corr : legacy; // limites 0,2/0,5 INALTERADOS
+      if (corr < 0.2) issues.push("rótulo alterado pela limpeza (correlação " + corr.toFixed(2) + (useAl ? " alinhada, " + aligned.n + " px comparados" : "") + ")"); else if (corr < 0.5) warn.push("rótulo com variação moderada (correlação " + corr.toFixed(2) + ")");
     }
-    return { ok: issues.length === 0, issues: issues, warn: warn, metrics: { areaFrac: cut.areaFrac, fill: cut.fill, skinCut: cut.skinLargest, skinOrig: orig.skinLargest, handInOriginal: handOrig } };
+    return { ok: issues.length === 0, issues: issues, warn: warn, metrics: { areaFrac: cut.areaFrac, fill: cut.fill, skinCut: cut.skinLargest, skinOrig: orig.skinLargest, handInOriginal: handOrig, labelCorr: aligned && aligned.n >= 300 ? Number(aligned.corr.toFixed(3)) : null, labelCorrLegacy: Number(pearson(cut.lum, orig.lum).toFixed(3)) } };
   }
   // pele que ENTRA no quadro de um clipe de produto (mão aparecendo no vídeo): maior blob tocando as bordas do quadro
   async function handInVideo(blob, baselineSkin) {
@@ -1438,7 +1489,7 @@
         var cleaned = await imgStep("hand", { imageUrl: flat, salt: t, strict: t > 0 }, t ? "limpeza ESTRITA de mãos/dedos (FLUX.2 Edit)" : "limpando mãos/dedos (FLUX.2 Edit)", prodIdxs, 2);
         var cutUrl = await imgStep("cutout", { imageUrl: cleaned }, "recorte alfa (birefnet)", prodIdxs, 2);
         var cutData = await blobToDataUrl(await urlToBlob(cutUrl));
-        var an = analyzeProduct(await loadBitmap(await (await fetch(cutData)).blob()), "alpha"), chk = validateCut(an, origAn); chk.attempt = t + 1;
+        var cutBmp = await loadBitmap(await (await fetch(cutData)).blob()), an = analyzeProduct(cutBmp, "alpha"), flatBmp = await loadBitmap(await (await fetch(flat)).blob()), chk = validateCut(an, origAn, labelAlign(flatBmp, cutBmp)); chk.attempt = t + 1;
         lastChk = chk; cache.cutCheck = chk; window.__nxV5CutoutCheck = chk;
         if (chk.ok) { cache.cutData = cutData; cache.cutCheck = chk; return cutData; }
         prodIdxs.forEach(function (i) { st(i, "máscara reprovada (" + chk.issues.join("; ").slice(0, 160) + ")" + (t ? "" : " — nova limpeza estrita") + "..."); });
@@ -1743,7 +1794,7 @@
       say("Recortando o fundo da embalagem limpa...");
       var cutUrl = await retry("cutout", { imageUrl: cleanedUrl });
       var cleaned = await blobToDataUrl(await urlToBlob(cleanedUrl)), cutData = await blobToDataUrl(await urlToBlob(cutUrl));
-      var an = analyzeProduct(await loadBitmap(await (await fetch(cutData)).blob()), "alpha"), chk = validateCut(an, origAn); chk.attempt = t + 1; lastChk = chk;
+      var cutBmp = await loadBitmap(await (await fetch(cutData)).blob()), an = analyzeProduct(cutBmp, "alpha"), flatBmp = await loadBitmap(await (await fetch(flat)).blob()), chk = validateCut(an, origAn, labelAlign(flatBmp, cutBmp)); chk.attempt = t + 1; lastChk = chk;
       if (chk.ok) { window.__nxV5CutoutCheck = chk; return { ok: true, cleaned: cleaned, cutData: cutData, check: chk }; }
     }
     window.__nxV5CutoutCheck = lastChk;
@@ -1776,7 +1827,7 @@
 
   window.NX_V5 = {
     version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
-    finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
+    finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
     enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
