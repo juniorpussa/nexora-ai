@@ -6025,7 +6025,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
       if (window.__nxV5Active && activeBlock.hold) { // v5.6.4: CTA final GRANDE (2 linhas, ~2x o tamanho da legenda), alto contraste, substitui totalmente a legenda nos últimos ~3s
         const half = Math.ceil(displayWords.length / 2), lines = displayWords.length > 2 ? [displayWords.slice(0, half), displayWords.slice(half)] : [displayWords];
-        let fz = Math.round(92 * uu), sp = 0, lw = [];
+        let fz = Math.round(92 * uu), sp = 0, lw = [], ctaCenterY = centerY;
+        if (window.__nxCapSeg) { // v5.10: CTA grande também respeita o rótulo: reduz a fonte só o necessário e reposiciona dentro dos 72,5%
+          const need = (lines.length * 1.12 * fz) / ch, pl0 = window.NX_V5.captionPlacement(window.__nxCapSeg, Math.min(need, 0.12));
+          if (need > pl0.maxBandH) fz = Math.max(Math.round(40 * uu), Math.floor((pl0.maxBandH * ch) / (lines.length * 1.12)));
+          const pl1 = window.NX_V5.captionPlacement(window.__nxCapSeg, (lines.length * 1.12 * fz) / ch); ctaCenterY = Math.round(ch * pl1.center); window.__nxCapLast = pl1;
+        }
         const fam = '900 {SZ}px "Montserrat", Inter, Arial, sans-serif';
         for (; fz >= Math.round(40 * uu); fz -= 2) {
           c2d.font = fam.replace("{SZ}", String(fz)); sp = Math.round(fz * 0.28);
@@ -6035,7 +6040,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const lh = Math.round(fz * 1.12), tipo = Math.min(1, Math.max(0.9, 0.9 + elapsedInBlock * 1.2));
         c2d.save();
         c2d.textBaseline = "middle"; c2d.textAlign = "left"; c2d.font = fam.replace("{SZ}", String(fz));
-        c2d.translate(cw / 2, centerY); c2d.scale(popScale * tipo, popScale * tipo);
+        c2d.translate(cw / 2, ctaCenterY); c2d.scale(popScale * tipo, popScale * tipo);
         c2d.lineJoin = "round"; c2d.miterLimit = 2; c2d.lineWidth = Math.max(8, Math.round(fz * 0.24)); c2d.strokeStyle = "#000000";
         const y0 = -((lines.length - 1) * lh) / 2;
         lines.forEach((ln, li) => {
@@ -6081,7 +6086,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
 
       if (popAlpha < 0.999) c2d.globalAlpha = popAlpha;
-      c2d.translate(cw / 2, centerY + popOffsetY);
+      let capCenterY = centerY;
+      if (window.__nxV5Active && window.__nxCapSeg && !nxSp) { const cpl = window.NX_V5.captionPlacement(window.__nxCapSeg, (fontSize * 1.9) / ch); capCenterY = Math.round(ch * cpl.center); window.__nxCapLast = cpl; } // v5.10: legenda fora da zona do rótulo
+      c2d.translate(cw / 2, capCenterY + popOffsetY);
       c2d.scale(popScale, popScale);
 
       const startX = -totalW / 2;
@@ -7606,6 +7613,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // Legendas cravadas no tempo matemático exato do quadro (0,000s de drift • ZERO sobreposição • 100% omitidas no Modo Limpo!)
         const hideCapForEndCard = ctaMode === "endcard" && ctaActiveNow;
         if (!cleanVideoMode && !hideCapForEndCard && !sportCtaOwn && captionBlocks.length > 0 && captionCfg) {
+          window.__nxCapSeg = nxV5One ? seg : null; // v5.10: plano atual → legenda inteligente (fora do rótulo/marca)
           drawTikTokCaption(ctx, canvas.width, canvas.height, captionBlocks, clockSec, captionCfg.style, nxV5One ? "safe_tiktok" : (captionCfg.pos || "safe_tiktok"), captionCfg.size || "normal", ctaActiveNow);
         }
       };
@@ -19014,8 +19022,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=610"></script>
-  <script src="./nexora-homologacao.js?v=610"></script>
+  <script src="./nexora-v5-commercial.js?v=620"></script>
+  <script src="./nexora-homologacao.js?v=620"></script>
 
 <script>
 (function(){

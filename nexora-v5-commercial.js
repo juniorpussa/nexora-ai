@@ -84,6 +84,15 @@
         if (mx < 1.0) issues.push("congelamento / foto estática (diferença máxima entre quadros " + mx.toFixed(2) + "/255)");
         info = vw + "x" + vh + ", " + d.toFixed(1) + "s, Δquadros " + mx.toFixed(1);
       }
+      if (isProd && !issues.length && window.__nxHeroPngDataUrl) { // v5.10: fidelidade de cor do produto (consultiva — não reprova nem gasta crédito)
+        try {
+          var im = await new Promise(function (ok, ko) { var I = new Image(); I.onload = function () { ok(I); }; I.onerror = ko; I.src = window.__nxHeroPngDataUrl; setTimeout(ko, 5000); });
+          var rc = document.createElement("canvas"); rc.width = 96; rc.height = 170; var rx = rc.getContext("2d", { willReadFrequently: true }); rx.drawImage(im, 0, 0, 96, 170);
+          var ref = rx.getImageData(0, 0, 96, 170); rx.clearRect(0, 0, 96, 170); rx.drawImage(v, 0, 0, 96, 170); var fm = rx.getImageData(0, 0, 96, 170);
+          var lf = labelFidelity({ data: ref.data, w: 96, h: 170 }, { data: fm.data, w: 96, h: 170 });
+          window.__nxV5Fidelity = window.__nxV5Fidelity || []; window.__nxV5Fidelity.push(lf); info += (lf.score === null ? "" : ", fidelidade de cor " + lf.score + (lf.ok ? " ✓" : " ⚠ revisar o rótulo"));
+        } catch (e2) { /* sem recorte decodificável: segue sem a métrica */ }
+      }
       if (isProd && !issues.length) { var hh = await handInVideo(blob, 0); if (!hh.ok) issues.push("mão/pele entrando pela borda do quadro (" + (hh.worst * 100).toFixed(1) + "%)"); }
     } catch (e) { return { ok: true, skipped: true, issues: [], info: "auditoria indisponível" }; }
     finally { URL.revokeObjectURL(u); }
@@ -405,6 +414,47 @@
       return { pista: which, picos: picos, picoAmostra: Number(pk.toFixed(4)), rms: Number(Math.sqrt(rms / a.length).toFixed(5)) };
     });
   }
+  // V5.10: POSICIONAMENTO INTELIGENTE DA LEGENDA (função pura). Estima a zona do rótulo/marca no plano atual e escolhe a altura da legenda que não a cobre,
+  // sempre dentro do limite inferior seguro (72,5%) e abaixo da área da interface superior do TikTok (18%). it = plano (act + v5Move); bandH = altura da faixa de texto (fração do quadro).
+  var CAP_SAFE_BOTTOM = 0.725, CAP_SAFE_TOP = 0.18, CAP_MARGIN = 0.012, CAP_DEFAULT = 0.65;
+  function labelZone(it) {
+    var a = (it && it.act) || {}, mv = (it && it.v5Move) || {};
+    if (!a.product) return null; // plano sem o produto em destaque: sem rótulo a proteger
+    var zm = ((mv.z0 || 1) + (mv.z1 || mv.z0 || 1)) / 2, half = (mv.macro ? 0.14 : 0.11) * zm, cy = 0.5;
+    return { top: cy - half, bottom: cy + half, tipo: mv.macro ? "macro" : a.v5Kind === "b3" ? "hero" : "produto" };
+  }
+  function captionPlacement(it, bandH) {
+    bandH = Math.max(0.01, Number(bandH) || 0.03); var z = labelZone(it), half = bandH / 2;
+    if (!z) return { center: CAP_DEFAULT, zona: null, lado: "padrao", maxBandH: CAP_SAFE_BOTTOM - CAP_SAFE_TOP, sobrepoe: false };
+    var minTop = z.bottom + CAP_MARGIN, belowCenter = Math.max(CAP_DEFAULT, minTop + half);
+    if (belowCenter + half <= CAP_SAFE_BOTTOM + 1e-9) return { center: Number(belowCenter.toFixed(4)), zona: z, lado: belowCenter > CAP_DEFAULT + 1e-9 ? "abaixo_deslocada" : "padrao", maxBandH: Math.max(0.02, (CAP_SAFE_BOTTOM - minTop)), sobrepoe: false };
+    var fit = CAP_SAFE_BOTTOM - minTop; // faixa grande (CTA): prefere ficar ABAIXO do rótulo com a fonte reduzida a saltar para cima do produto
+    if (fit >= 0.075 && bandH > fit) return { center: Number((minTop + fit / 2).toFixed(4)), zona: z, lado: "abaixo_reduzida", maxBandH: Number(fit.toFixed(4)), sobrepoe: false };
+    var aboveCenter = Math.min(z.top - CAP_MARGIN - half, CAP_DEFAULT);
+    if (aboveCenter - half >= CAP_SAFE_TOP - 1e-9) return { center: Number(aboveCenter.toFixed(4)), zona: z, lado: "acima", maxBandH: Math.max(0.02, (z.top - CAP_MARGIN - CAP_SAFE_TOP)), sobrepoe: false };
+    var c = Math.min(CAP_SAFE_BOTTOM - half, Math.max(CAP_DEFAULT, minTop + half));
+    return { center: Number(c.toFixed(4)), zona: z, lado: "melhor_esforco", maxBandH: Math.max(0.02, CAP_SAFE_BOTTOM - minTop), sobrepoe: c - half < z.bottom };
+  }
+  // V5.10: FIDELIDADE DE COR DO PRODUTO (função pura; consultiva). Compara o histograma de cor do recorte original (pixels opacos) com a região central de um quadro do clipe
+  // (descartando o fundo escuro do palco). 1 = mesma paleta; < 0,35 = o produto do clipe provavelmente mudou de cor/rótulo. NÃO substitui OCR nem revisão humana.
+  function colorHist(img, opt) {
+    opt = opt || {}; var d = img.data, w = img.w, h = img.h, hist = new Float64Array(64), n = 0, x0 = opt.box ? Math.floor(w * opt.box[0]) : 0, x1 = opt.box ? Math.ceil(w * opt.box[2]) : w, y0 = opt.box ? Math.floor(h * opt.box[1]) : 0, y1 = opt.box ? Math.ceil(h * opt.box[3]) : h, x, y;
+    for (y = y0; y < y1; y++) for (x = x0; x < x1; x++) {
+      var i = (y * w + x) * 4, a = d[i + 3];
+      if (opt.alpha && a < 200) continue;
+      var r = d[i], g = d[i + 1], b = d[i + 2], L = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (opt.skipDark && L < 34) continue;
+      hist[(r >> 6) * 16 + (g >> 6) * 4 + (b >> 6)]++; n++;
+    }
+    if (n) for (var k = 0; k < 64; k++) hist[k] /= n;
+    return { hist: hist, n: n };
+  }
+  function labelFidelity(ref, frame) {
+    var a = colorHist(ref, { alpha: true }), b = colorHist(frame, { box: [0.2, 0.25, 0.8, 0.75], skipDark: true });
+    if (a.n < 50 || b.n < 50) return { score: null, motivo: "amostra insuficiente" };
+    var s = 0; for (var k = 0; k < 64; k++) s += Math.min(a.hist[k], b.hist[k]);
+    return { score: Number(s.toFixed(3)), ok: s >= 0.35 };
+  }
   function auditPlan(sec, its) {
     its = its || [];
     var rg = planRange(sec), checks = [];
@@ -445,6 +495,8 @@
     add("whoosh_em_cada_corte", its.length > 0 && its.every(function (x) { return x.act && typeof x.act.sfxKind === "number"; }), "whoosh cravado no frame de CADA troca de plano (" + its.length + " cortes, pico em t=corte)");
     add("movimento_em_todo_plano", its.every(function (x) { return x.v5Move && (Math.abs(x.v5Move.z1 - x.v5Move.z0) > 0.005 || x.v5Move.pan || x.v5Move.punch || x.v5Move.whip); }), "todo plano tem zoom/deslocamento/punch (nenhum corte seco sem reforço)");
     add("abertura_com_produto", its.length > 0 && !!(its[0].act && its[0].act.product) && its[0].nxDur <= 1.2 + 1e-6, its.length ? "1º plano " + its[0].nxDur.toFixed(2) + "s " + (its[0].act && its[0].act.product ? "com o produto" : "SEM produto") + " (exigido: produto reconhecível nos primeiros 1,2 s)" : "sem planos");
+    var capBad = its.filter(function (x) { var n = captionPlacement(x, 0.035), c = captionPlacement(x, 0.085); return n.sobrepoe || c.sobrepoe || n.center + 0.0175 > CAP_SAFE_BOTTOM + 1e-6 || c.center + 0.0425 > CAP_SAFE_BOTTOM + 1e-6; });
+    add("legenda_fora_do_rotulo", capBad.length === 0, capBad.length ? capBad.length + " plano(s) sem posição de legenda livre do rótulo" : "legenda e CTA sempre fora da zona do rótulo e dentro de 72,5%");
     var demo = its.filter(function (x) { return x.act && x.act.demo; });
     add("demonstracao_real", demo.length > 0, demo.length ? "demonstração real de uso (" + demo[0].act.demoKey + ") com sons de uso" : "ausente");
     var scenes = {}; its.forEach(function (x) { scenes[x.cutIdx] = 1; });
@@ -1471,7 +1523,7 @@
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },

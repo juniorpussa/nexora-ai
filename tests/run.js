@@ -134,6 +134,32 @@ section("6. Plano cinematográfico estruturado + quality gate pré-geração (ca
       ok("câmera: whip desloca lateralmente no corte e volta ao pan base", a.panX > -20 + 1 && Math.abs(cam(mv, 0.5, 0.5, 1080).panX) < 1e-9);
       ok("câmera: settle estabiliza (derivada final ≈ 0)", (() => { const s = Object.assign({}, mv, { settle: true, punch: null, whip: null }); return Math.abs(cam(s, 1, 1, 1080).scale - cam(s, 1, 0.99, 1080).scale) < 0.003; })());
     })();
+    (() => {
+      const mk = (kind, macro, z0, z1) => ({ act: { product: true, v5Kind: kind }, v5Move: { z0, z1, macro } });
+      const cases = [["macro", mk("bp", true, 1.0, 1.12)], ["orbita", mk("bp", false, 1.04, 1.08)], ["hero", mk("b3", false, 1.04, 1.08)], ["palco", mk("b1", false, 1.04, 1.08)]];
+      cases.forEach(([n, it]) => [0.035, 0.085, 0.107].forEach((bh) => { const r = V.captionPlacement(it, bh), z = V.labelZone(it), eb = Math.min(bh, r.maxBandH), top = r.center - eb / 2, bot = r.center + eb / 2; /* faixa maior que o espaço livre: o chamador reduz a fonte até maxBandH */ ok("legenda " + n + " (faixa " + bh + (eb < bh ? " → reduzida a " + eb : "") + "): fora do rótulo, entre 18% e 72,5%", !r.sobrepoe && bot <= 0.725 + 1e-6 && top >= 0.18 && (top >= z.bottom || bot <= z.top), JSON.stringify([r, z])); }));
+      const r0 = V.captionPlacement({ act: { product: false }, v5Move: {} }, 0.05);
+      ok("legenda em plano sem produto fica nos 65% padrão", r0.center === 0.65 && r0.lado === "padrao");
+      ok("CTA grande (2 linhas) no Hero é reduzida só o necessário para não cobrir o rótulo", (() => { const r = V.captionPlacement(mk("b3", false, 1.04, 1.08), 0.107); return r.maxBandH < 0.107 && r.maxBandH > 0.07; })());
+    })();
+    (() => {
+      const W = 96, H = 170, mkImg = (fn) => { const d = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = fn(x, y), i = (y * W + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = c[3] === undefined ? 255 : c[3]; } return { data: d, w: W, h: H }; };
+      const can = (col) => (x, y) => (x > 24 && x < 72 && y > 30 && y < 140 ? col : [0, 0, 0, 0]);          // recorte: lata colorida sobre fundo transparente
+      const scene = (col) => (x, y) => (x > 24 && x < 72 && y > 30 && y < 140 ? col : [14, 14, 18]);         // clipe: mesma lata no palco escuro
+      const ref = mkImg(can([200, 40, 30]));
+      const same = V.labelFidelity(ref, mkImg(scene([196, 44, 34]))), other = V.labelFidelity(ref, mkImg(scene([30, 70, 200]))), empty = V.labelFidelity(ref, mkImg(() => [10, 10, 10]));
+      ok("fidelidade de cor: mesmo produto no palco escuro pontua alto (" + same.score + ")", same.score >= 0.7 && same.ok);
+      ok("fidelidade de cor: produto de outra cor pontua baixo e alerta (" + other.score + ")", other.score < 0.2 && !other.ok);
+      ok("fidelidade de cor: quadro sem produto não inventa nota", empty.score === null);
+    })();
+    (() => {
+      const mod = new Function("const V5_THEMES = { sport: 1, beauty: 1, tech: 1, fashion: 1, home: 1, auto: 1, pet: 1, generic: 1 };\n" + grab(gen, /function v5Theme\(/, /\n}\n/) + "\n}\n" + grab(gen, /const V5_SURFACES = \[/, /\nfunction v5Prompts/) + "; return { v5Surface, V5_SURFACES };");
+      let bad = [], M = null; try { M = mod(); } catch (e) { bad.push("extração: " + e.message); }
+      if (M) ["sport", "beauty", "tech", "generic"].forEach((th) => [0, 1, 2, 5].forEach((salt) => { const set = [M.v5Surface(th, "stage", 0, salt), M.v5Surface(th, "studio", 0, salt)]; for (let i = 0; i < 4; i++) set.push(M.v5Surface(th, "platform", i, salt)); if (new Set(set).size !== set.length) bad.push(th + "/" + salt); }));
+      ok("ambientes: palco, estúdio e as 4 plataformas são sempre superfícies distintas (4 temas × 4 sementes)", M && bad.length === 0, bad.join(","));
+      ok("nenhuma superfície é circular/pódio redondo", M && M.V5_SURFACES.every((x) => !/\b(round|circular|podium|disc|cylindrical)\b/i.test(x)));
+      ok("Hero: prompt exige preservar todos os detalhes originais do produto + Sony A7 IV 85mm f/1.4", /Preserve every original detail[\s\S]*no extra text or glyph/.test(gen) && /Sony A7 IV with an 85mm f\/1\.4[\s\S]{0,400}final hero frame calm and sharp/.test(gen));
+    })();
     const gb = V.gatePreGeracao(15, { hero: true, nome: "Creatina Hardcore", script: "Conheça a Creatina Hardcore. Acabamento firme que faz diferença. Toque na sacolinha e garanta a sua!", productText: "Creatina Hardcore 300g" });
     ok("gate BLOQUEIA roteiro com frase genérica antes de gastar créditos", !gb.ok && gb.bloqueios.some((b) => /^roteiro_/.test(b.id)), JSON.stringify(gb.bloqueios));
     const gn = V.gatePreGeracao(15, { hero: false, nome: "" });
