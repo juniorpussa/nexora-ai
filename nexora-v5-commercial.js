@@ -16,7 +16,12 @@
   // PROIBIDO foto animada: toda cena é VÍDEO real (Kling). PRODUTO = ~60% do tempo de tela, distribuído em TODO o vídeo:
   //   Bloco 1 (impacto -> palco do produto) + clipes de AÇÃO (vídeo real, atividade distinta, 1 demonstração) + clipes de PRODUTO (plataforma premium) + Hero final (3,2s).
   // O total de clipes pagos é o mesmo da V5.4 (4/6/7/11): só foi redistribuído (custo em créditos inalterado).
-  var VERSION = "V5.6.4";
+  var VERSION = "V5.5.2"; // chave INTERNA de cache dos clipes/locução: NUNCA alterar (preserva os clipes salvos)
+  var BUILD = "V5.7";
+  // V5.7: cronometragem real de cada etapa (gargalos de API/fila/download/montagem) — sem porcentagens fictícias
+  var TM = window.__nxV5Timings = window.__nxV5Timings || [];
+  function tmMark(name, ms) { TM.push({ etapa: name, ms: Math.round(ms), em: new Date().toISOString().slice(11, 23) }); if (TM.length > 200) TM.shift(); }
+  function tmReport() { var by = {}; TM.forEach(function (x) { var k = x.etapa.replace(/\s*\d+$/, ""); by[k] = by[k] || { n: 0, ms: 0, max: 0 }; by[k].n++; by[k].ms += x.ms; by[k].max = Math.max(by[k].max, x.ms); }); return by; }
   function productCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 1 : sec <= 17 ? 2 : sec <= 24 ? 3 : 4; }
   function totalClips(sec) { sec = Number(sec) || 15; return sec <= 12 ? 4 : sec <= 17 ? 6 : sec <= 24 ? 7 : 11; }
   function actionCount(sec) { return totalClips(sec) - productCount(sec); } // clipes de ação (b2)
@@ -512,7 +517,7 @@
         if (++errs >= 8) throw new Error("Instabilidade na fila: " + e.message);
       }
       i++;
-      await sleep(i < 40 ? 2000 : 3000); // polling curto (2–3s) na fila queue.fal.run
+      await sleep(i < 12 ? 1200 : i < 40 ? 2000 : 3000); // V5.7: polling adaptativo (1,2s no início → 2s → 3s) na fila queue.fal.run
     }
     var te = new Error("Timeout: o fal.ai não concluiu o job em 600s (fila queue.fal.run, status_url " + String(r.statusUrl || "").slice(-60) + ")"); te.timeout = true; throw te;
   }
@@ -760,8 +765,11 @@
     };
     // concorrência GLOBAL máxima de 2 jobs no fal.ai (imagem + vídeo): cada job (submit + polling) ocupa 1 vaga
     var gs = window.__nxV5Sem || (window.__nxV5Sem = { active: 0, q: [] });
-    var acquire = function () { return new Promise(function (res) { var go = function () { gs.active++; res(); }; if (gs.active < 2) go(); else gs.q.push(go); }); };
-    var release = function () { gs.active--; var n = gs.q.shift(); if (n) n(); };
+    if (!gs.limit) gs.limit = 3; // V5.7: concorrência adaptativa — começa em 3 jobs simultâneos; recua para 2 (permanente na sessão) ao detectar rate-limit/instabilidade
+    var acquire = function () { return new Promise(function (res) { var go = function () { gs.active++; res(); }; if (gs.active < gs.limit) go(); else gs.q.push(go); }); };
+    var release = function () { gs.active--; while (gs.q.length && gs.active < gs.limit) { var n = gs.q.shift(); n(); } };
+    var noteLimit = function (e) { if (gs.limit > 2 && e && (e.status === 429 || /429|rate.?limit|too many|concurren|exhausted concurrent/i.test(String(e.message || "")))) { gs.limit = 2; console.warn("[V5.7] rate-limit detectado — concorrência reduzida para 2 jobs"); } };
+    var timed = function (name, fn) { var t0 = Date.now(); return fn().then(function (r) { tmMark(name, Date.now() - t0); return r; }, function (e) { tmMark(name + " (falha)", Date.now() - t0); throw e; }); };
     var errLog = function (name, e) { console.error("[V5] ERRO REAL do passo " + name + ":", (e && e.status ? "HTTP " + e.status + " • " : "") + (e && e.message || e)); };
     var tagErr = function (name, e) { if (e && e.message && e.message.indexOf(name) !== 0 && !e.__tagged) { e.message = name + " → " + e.message; e.__tagged = true; } return e; };
     // passo de imagem (gratuito): fila assíncrona, até N tentativas; metaOut recebe a atividade escolhida pelo servidor
@@ -772,12 +780,12 @@
         try {
           aborted(signal);
           (idxs || missing).forEach(function (i) { st(i, label + (t ? " (nova tentativa " + (t + 1) + ")" : "") + "..."); });
-          var r = await step(name, extra);
+          var tT = Date.now(), r = await step(name, extra); tmMark("api submit " + name, Date.now() - tT);
           if (metaOut) { metaOut.activity = r.activity || metaOut.activity || ""; metaOut.demo = Boolean(r.demo); }
-          var out = await poll(r, signal, function (m) { (idxs || missing).forEach(function (i) { st(i, label + ": " + m); }); });
+          var tP = Date.now(), out = await poll(r, signal, function (m) { (idxs || missing).forEach(function (i) { st(i, label + ": " + m); }); }); tmMark("fila+GPU " + name, Date.now() - tP);
           if (!out || !out.imageUrl) throw new Error("fal.ai concluiu sem devolver imagem");
           return out.imageUrl;
-        } catch (e) { last = tagErr(name, e); errLog(name, e); if (fatal(e)) throw e; }
+        } catch (e) { last = tagErr(name, e); errLog(name, e); noteLimit(e); if (fatal(e)) throw e; }
         finally { release(); }
         if (t + 1 < (tries || 2)) await sleep(1500 * (t + 1));
       }
@@ -791,12 +799,12 @@
         try {
           aborted(signal);
           st(blockIdx, label + (t ? " (nova tentativa)" : "") + ": enviando...");
-          var r = await step(name, extra);
+          var tT = Date.now(), r = await step(name, extra); tmMark("api submit " + name, Date.now() - tT);
           if (r.regenToken) { cache.regen = cache.regen || {}; cache.regen[name] = r.regenToken; }
-          var out = await poll(r, signal, function (m) { st(blockIdx, label + ": " + m); });
+          var tP = Date.now(), out = await poll(r, signal, function (m) { st(blockIdx, label + ": " + m); }); tmMark("fila+GPU " + name, Date.now() - tP);
           if (!out || !out.videoUrl) throw new Error("fal.ai concluiu sem devolver vídeo");
           return out.videoUrl;
-        } catch (e) { last = tagErr(name, e); errLog(name, e); if (fatal(e)) throw e; }
+        } catch (e) { last = tagErr(name, e); errLog(name, e); noteLimit(e); if (fatal(e)) throw e; }
         finally { release(); }
       }
       throw last;
@@ -1151,7 +1159,7 @@
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
   window.NX_V5 = {
-    version: VERSION, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },

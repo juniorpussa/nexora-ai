@@ -10010,15 +10010,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (nxV5On) {
           // V5.0: blocos já prontos (retry) são reaproveitados; erros fatais (créditos/abort) sobem, falhas de bloco ficam para o "Retentar só os que falharam"
           try {
+            const nxDl = (window.__nxV5Dl = {}); // v5.7: download/auditoria progressiva — cada clipe é baixado assim que conclui, em paralelo aos demais
             await window.NX_V5.generate({
               signal: runSignal, sec: targetSec, hero: window.__nxHeroPngDataUrl || "", readyClipUrls,
               onStatus: (i, msg) => { if (pipeStates[i]) { pipeStates[i].status = msg; if (/^❌/.test(msg)) { cutErrors[i] = msg; lastClipErrorMsg = msg; } } },
-              onClip: (i, url, kf) => { readyClipUrls[i] = url; if (kf) keyframeUrls[i] = kf; if (pipeStates[i]) { pipeStates[i].done = true; pipeStates[i].status = "3D PRONTO ✓"; } renderPipelineUI(); }
+              onClip: (i, url, kf) => { readyClipUrls[i] = url; if (kf) keyframeUrls[i] = kf; if (!preloadedMediaBlobs[i] && !nxDl[i] && window.NX_V5.mark) { const t0 = Date.now(); nxDl[i] = fetchMediaBlob(url).then((b) => { preloadedMediaBlobs[i] = b; window.NX_V5.mark("download clipe " + (i + 1), Date.now() - t0); }).catch(() => {}); } if (pipeStates[i]) { pipeStates[i].done = true; pipeStates[i].status = "3D PRONTO ✓"; } renderPipelineUI(); }
             });
           } catch (v5err) {
             if (v5err && v5err.message === "ABORTED_RUN") { if (!userCancelled && !finishEarly) fatalErrorMsg = "Geração interrompida."; }
             else fatalErrorMsg = (v5err && v5err.message) || "Falha no Comercial V5.0.";
           }
+          try { await Promise.all(Object.values(window.__nxV5Dl || {})); } catch (e) {}
+          try { console.info('[V5.7] tempos reais por etapa (ms):'); console.table(window.NX_V5.timingReport()); } catch (e) {}
           { const nxB = window.NX_V5.blobs(); readyClipUrls.forEach((u, i) => { if (u && nxB[i] && !preloadedMediaBlobs[i]) preloadedMediaBlobs[i] = nxB[i]; }); }
           // baixa cada bloco 1x (os cortes internos do Bloco 2 compartilham o mesmo MP4)
           await Promise.all(readyClipUrls.map(async (u, i) => { if (u && !preloadedMediaBlobs[i]) { try { preloadedMediaBlobs[i] = await fetchMediaBlob(u); } catch (e) { console.warn("[V5] download do bloco " + (i + 1) + " falhou:", e && e.message || e); } } }));
@@ -19058,8 +19061,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=564"></script>
-  <script src="./nexora-homologacao.js?v=564"></script>
+  <script src="./nexora-v5-commercial.js?v=570"></script>
+  <script src="./nexora-homologacao.js?v=570"></script>
 
 <script>
 (function(){
