@@ -8815,6 +8815,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         noArtTransitions: true,
         cleanMode: isCleanAssemble
       });
+      // v7.1 MODO MODULAR 5×2s (opt-in, desligado por padrão): 5 clipes independentes de 2,0 s → 4 cortes secos EXATOS em 2/4/6/8 s (whoosh do compositor em cada corte), sem reuso de clipe
+      if (window.NX_MODULAR_10S === true && baseGenerated.length >= 5 && Math.round(durSec) === 10) {
+        return Array.from({ length: 5 }, (_, i) => { const seg = mk(baseGenerated[i], 0, 1, "hard_cut_2s", 2.0); seg.dur = 2.0; seg.dualScene = i; seg.modularShot = i + 1; return seg; });
+      }
       // v135 COMPOSITOR LIMPO DE 10s: 2 clipes de 5s → 4 segmentos de 2,5s com 3 CORTES SECOS reais (0ms, zero cross-dissolve, zero zoom/pan artificial):
       // Shot1[0–2,5s] → Shot2[0–2,5s] → Shot1[2,5–5s] → Shot2[2,5–5s]; 1x real, sem speed ramp, sem trecho repetido (janelas em fração do clipe real).
       const isDualVeo = baseGenerated[0] && baseGenerated[0].act && baseGenerated[0].act.isVeoContinuous;
@@ -19116,6 +19120,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-cinema-ui.js?v=189"></script>
   <script src="./nexora-director.js?v=670"></script>
   <script src="./nexora-router.js?v=670"></script>
+  <script src="./nexora-modular.js?v=710"></script>
   <script src="./nexora-v5-commercial.js?v=670"></script>
   <script src="./nexora-homologacao.js?v=670"></script>
 

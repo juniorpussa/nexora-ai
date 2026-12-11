@@ -241,6 +241,7 @@ section("8. Ferramenta de homologação do MP4 (vídeo sintético via ffmpeg)");
 eval(fs.readFileSync(path.join(__dirname, "director.inc.js"), "utf8")); // seção do Diretor Universal
 eval(fs.readFileSync(path.join(__dirname, "router.inc.js"), "utf8")); // roteador de modelos + roteiro aprovado
 eval(fs.readFileSync(path.join(__dirname, "quality.inc.js"), "utf8")); // matriz 100 pts / storyboard
+eval(fs.readFileSync(path.join(__dirname, "modular.inc.js"), "utf8")); // modular 5x2s
 section("Supabase nx_v5_jobs — SQL real em Postgres em memória (RLS, papéis, isolamento, duplicidade, rollback)");
 {
   const r = cp.spawnSync(process.execPath, [path.join(__dirname, "rls.cjs")], { encoding: "utf8", timeout: 120000 });
