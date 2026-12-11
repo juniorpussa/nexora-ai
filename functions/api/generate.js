@@ -2207,7 +2207,7 @@ function sportSupplementScriptV189(nome, sec) {
 function sportSupplementScriptV188(nome, sec) { return sportSupplementScriptV189(nome, sec); } // v189: compat.
 function sportSupplementScript(nome, sec) {
   const n = String(nome || "").trim() || "Creatina";
-  const range = scriptRangeFor(sec); // tabela por duração (10s 185–215 | 15s 260–290 | 20s 390–435 | 30s 590–650)
+  const range = scriptRangeFor(sec); // tabela por duração (10s 130–175 | 15s 220–280 | 20s 290–370 | 30s 430–550 (v7.6: igual ao diretor))
   const hooks = ["Cansado de treinar pesado e sentir que a sua força trava no meio da série?", "Seu treino rende menos do que deveria e você não sabe por quê?", "Você treina firme e o resultado simplesmente não aparece?", "E se o seu próximo treino pudesse render o dobro?"];
   const base = hooks[Math.floor(Math.random() * hooks.length)];
   const cta = " Clique na sacolinha aqui embaixo.";
@@ -3214,14 +3214,14 @@ function stripInventedDosages(text, sourceText) {
 }
 // ============================================================================
 // CALIBRAÇÃO DE ROTEIRO POR DURAÇÃO (ritmo comercial 1,18x, folga de ~0,5s no fim) + INTEGRIDADE DO TEXTO
-// 10s: 185–215 | 15s: 260–290 | 20s: 390–435 | 30s: 590–650 caracteres. Estrutura: SUPER GANCHO (2,5s) → PROVA/BENEFÍCIO → SUPER CTA (2,5s).
+// 10s: 130–175 | 15s: 220–280 | 20s: 290–370 | 30s: 430–550 caracteres. Estrutura: SUPER GANCHO (2,5s) → PROVA/BENEFÍCIO → SUPER CTA (2,5s).
 // ============================================================================
 function scriptRangeFor(sec) {
   const s = Number(sec) || 10;
-  return s <= 12 ? { min: 185, target: 200, max: 215 }
-    : s <= 17 ? { min: 260, target: 275, max: 290 } // 15s: ritmo de TV, fala termina entre 13,6s e 14,4s
-    : s <= 24 ? { min: 390, target: 412, max: 435 }
-    : { min: 590, target: 620, max: 650 };
+  return s <= 12 ? { min: 130, target: 152, max: 175 }
+    : s <= 17 ? { min: 220, target: 250, max: 280 } // 15s: ritmo de TV, fala termina entre 13,6s e 14,4s
+    : s <= 24 ? { min: 290, target: 330, max: 370 }
+    : { min: 430, target: 490, max: 550 };
 }
 const SCRIPT_DANGLING_RX = /(?:^|\s)(?:a|o|as|os|e|ou|de|da|do|das|dos|em|na|no|nas|nos|com|sem|para|pra|por|que|um|uma|seu|sua|seus|suas|ao|aos|mas)$/i;
 // remove sentenças truncadas (terminam em artigo/preposição, ex.: "Escolha a." / "garanta a!") e sentenças sem pontuação final
@@ -3302,7 +3302,7 @@ async function generateNarrationScript(body, falKey) {
     .filter(Boolean)
     .slice(0, 6);
   const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.duration || 10) || 10));
-  const range = scriptRangeFor(sec); // 10s 185–215 | 15s 260–290 | 20s 390–435 | 30s 590–650
+  const range = scriptRangeFor(sec); // 10s 130–175 | 15s 220–280 | 20s 290–370 | 30s 430–550 (v7.6: igual ao diretor)
   const targetChars = range.target;
   const platform = String(body.platform || "tiktok").toLowerCase();
   const isTikTokShop = !platform || platform.includes("tiktok");

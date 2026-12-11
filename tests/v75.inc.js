@@ -4,7 +4,7 @@ const v75Sandbox = () => {
   const win = { localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} }, addEventListener() {} }; win.window = win;
   const doc = { readyState: "complete", getElementById: () => null, createElement: () => el(), body: el(), addEventListener() {}, querySelector: () => null }; win.document = doc;
   const ctx = vm.createContext(Object.assign(win, { document: doc, console, setTimeout, clearTimeout, setInterval, clearInterval, Date, Math, JSON, Object, Array, String, Number, Promise, URL, Uint8Array, Float32Array, Error, RegExp, Event: function () {}, navigator: {} }));
-  vm.runInContext(v5, ctx); return ctx.NX_V5;
+  vm.runInContext(read("nexora-director.js"), ctx); vm.runInContext(v5, ctx); ctx.__D = ctx.NX_DIRECTOR; return ctx.NX_V5;
 };
 section("V7.5 — personagens SEMPRE em vídeo (sem foto estática de pessoa, nem como contingência)");
 {
@@ -65,3 +65,39 @@ section("V7.5 — zoom + whoosh em TODOS os cortes (código real)");
   });
   ok("o renderizador aplica o punch (cameraAt) e agenda o whoosh por act.sfxKind", /cameraAt\(mv, tlv/.test(html) && /sfxKind/.test(html));
 }
+section("V7.6 — roteiro: auditor × gerador × reparo automático (caso real da captura: creatina)");
+{
+  const V = v75Sandbox(), D = V && (function () { return new Function("return this")(); })() && require("../nexora-director.js");
+  const NAME = "Creatina Monohidratada em Pó", PT = NAME + " 300g suplemento treino";
+  // roteiro fraco da captura: nome repetido 2x, frases genéricas e NENHUM dos 3 clichês citados na mensagem
+  const SHOT = "Presta atenção neste detalhe! Creatina Monohidratada em Pó para quem treina com foco. Creatina Monohidratada em Pó, medida certa e preparo rápido, sem complicação. Escolha com confiança e clique na sacolinha aqui embaixo.";
+  const old = /acabamento\s+firme|todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|acabamento\s+firme|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor|monohidratad[ao]\s+em\s+p[óo]/i;
+  ok("REPRODUÇÃO: a regra antiga reprovava o roteiro por 'monohidratada em pó' (o NOME do produto), sem nenhum dos 3 clichês da mensagem", old.test(SHOT) && !/todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta/i.test(SHOT));
+  const a = V.auditScript(SHOT, NAME, PT, 15), cl = a.rows.find((r) => r.id === "sem_cliche"), nr = a.rows.find((r) => r.id === "nome_sem_repeticao");
+  ok("falso positivo eliminado: o nome do produto não é clichê; a repetição do nome é apontada com a causa exata", cl.ok && !nr.ok && /2x/.test(nr.info), JSON.stringify([cl.info, nr.info]));
+  const real = V.auditScript("Sem atalhos e todo dia conta. " + SHOT, NAME, PT, 15).rows.find((r) => r.id === "sem_cliche");
+  ok("clichê REAL é reprovado e a mensagem traz a(s) expressão(ões) exata(s), não a lista fixa", !real.ok && /“sem atalhos”/.test(real.info) && /“todo dia conta”/.test(real.info) && !/Cada treino conta/.test(real.info), real.info);
+  ok("expressão 'cada treino conta' no próprio nome/ficha não gera falso positivo quando faz parte do nome", V.clicheHits("Linha Cada Treino Conta é ótima.", "Linha Cada Treino Conta").length === 0 && V.clicheHits("Cada treino conta.", "Outro").length === 1);
+  const rr = V.repairScript(SHOT, { nome: NAME, productText: PT, sec: 15, input: { title: NAME }, seed: "t" });
+  ok("CORREÇÃO AUTOMÁTICA: nome repetido é reduzido, roteiro reaprovado, CTA preservada (1× sacolinha)", rr.ok && rr.alterado && (rr.text.match(/sacolinha/gi) || []).length === 1 && /sacolinha aqui embaixo\.$/.test(rr.text) && V.auditScript(rr.text, NAME, PT, 15).rows.every((r) => r.ok || !/sem_cliche|nome_sem_repeticao|palavras/.test(r.id)), JSON.stringify(rr));
+  const rr2 = V.repairScript("Sem atalhos. Cada treino conta. Todo dia conta. Clique na sacolinha aqui embaixo.", { nome: NAME, productText: PT, sec: 15, input: { title: NAME }, seed: "t" });
+  ok("clichês reais: o reparo remove ou substitui pelo roteiro do diretor e termina aprovado (sem laço)", rr2.ok && !V.clicheHits(rr2.text, NAME).length && rr2.passos.length >= 1 && rr2.passos.length <= 5 && rr2.text.length >= 176, JSON.stringify(rr2));
+  const mk = (sec, name, seed) => D.scriptFor({ title: name }, sec, { seed });
+  // o GERADOR não pode produzir texto que o PRÓPRIO auditor rejeita: 120 nichos × 4 durações × 2 sementes
+  let bad = [], n = 0;
+  D.NICHES.filter((x) => !/carrinho/i.test(x.name + x.kw.join(" "))).forEach((nc) => { const nm = nc.kw[0].charAt(0).toUpperCase() + nc.kw[0].slice(1) + " " + nc.name; [10, 15, 20, 30].forEach((sec) => ["a", "b"].forEach((sd) => { const r = mk(sec, nm, sd); n++; const au = V.auditScript(r.text, nm, nm + " " + nc.kw.join(" "), sec), hard = au.rows.filter((x) => !x.ok && /sem_cliche|nome_sem_repeticao|palavras_proibidas|sem_alegacao/.test(x.id)), ap = D.approveScript(r.text, { title: nm }, sec); if (hard.length || !ap.ok) bad.push(nc.id + "/" + sec + "/" + sd + ": " + hard.map((x) => x.info).concat(ap.motivos).join(" ; ")); })); });
+  ok("gerador ⇄ auditor: " + n + " roteiros (120 nichos × 4 durações × 2 sementes) — nenhum reprovado por clichê/repetição/proibidos nem pelo diretor", bad.length === 0, bad.slice(0, 3).join(" | "));
+  const ranges = [10, 15, 20, 30].map((s) => D.charRange(s)), srv = grab(gen, /function scriptRangeFor/, /\n}\n/), ui = html;
+  ok("metas de caracteres unificadas (diretor = servidor = interface = homologação): 130–175 | 220–280 | 290–370 | 430–550", [[10, 130, 175], [15, 220, 280], [20, 290, 370], [30, 430, 550]].every(([s, lo, hi], i) => ranges[i].min === lo && ranges[i].max === hi && new RegExp("min: " + lo + ", target: [0-9]+, max: " + hi).test(srv) && new RegExp("Vídeo " + s + "s [(]~" + lo + "–" + hi + " chars").test(ui)) && !/260–290|185–215/.test(ui) && /scriptIssues\(script, 220, 280\)/.test(read("nexora-homologacao.js")));
+  // gate: manual = aviso; roteiro da IA com clichê real = bloqueio com expressão exata
+  const g1 = V.gatePreGeracao(15, { script: "Sem atalhos. " + SHOT, nome: NAME, productText: PT, manual: false }), g2 = V.gatePreGeracao(15, { script: "Sem atalhos. " + SHOT, nome: NAME, productText: PT, manual: true }), g3 = V.gatePreGeracao(15, { script: "Prefiro assim. carrinho laranja. Clique na sacolinha aqui embaixo.", nome: NAME, productText: PT, manual: true });
+  ok("gate: roteiro da IA com clichê bloqueia citando a expressão; roteiro MANUAL só avisa (respeitado); palavra proibida bloqueia sempre", g1.bloqueios.some((b) => b.id === "roteiro_sem_cliche" && /sem atalhos/.test(b.info)) && !g2.bloqueios.some((b) => /cliche/.test(b.id)) && g2.avisos.some((x) => /cliche/.test(x.id)) && g3.bloqueios.some((b) => /palavras_proibidas/.test(b.id)));
+  const rpOk = V.repairScript(rr.text, { nome: NAME, productText: PT, sec: 15, input: { title: NAME }, seed: "t" });
+  ok("idempotência: roteiro já aprovado não é alterado pelo reparo", rpOk.ok && !rpOk.alterado && rpOk.text === rr.text);
+  // ordem: reparo e validação ANTES da síntese paga de voz; a tela recebe o texto corrigido (fonte única)
+  const iRep = html.indexOf("window.NX_V5.repairScript"), iVoice = html.indexOf("let voicePromise = Promise.resolve(isMuteBuildStart"), iGate = html.indexOf("window.NX_V5.gatePreGeracao(targetSec");
+  ok("ordem: reparo do roteiro vem ANTES da criação da locução paga e do gate; locução NÃO é sintetizada se o roteiro continuar reprovado", iRep > 0 && iRep < iVoice && iVoice < iGate && /!savedVoiceBuf && voiceScriptText && !window\.__nxScriptPreBlock/.test(html));
+  ok("fonte única: o texto reparado volta ao campo da tela e ao roteiro aprovado; o gate usa o mesmo texto final (__nxFinalSpokenScript) e a regra manual", /inlineVoiceScript\.value = rr\.text/.test(html) && /__nxApprovedScript\.texto = rr\.text/.test(html) && /manual: Boolean\(window\.__nxScriptManual\)/.test(html));
+  ok("a auditoria NÃO foi desativada: continua listando sem_cliche, coerência, palavras proibidas, alegações e CTA", ["sem_cliche", "coerencia_semantica", "sem_palavras_proibidas", "sem_alegacao_sem_respaldo", "cta_final"].every((id) => a.rows.some((r) => r.id === id)));
+}
+ok("cache: quando o reparo muda o texto, a narração/legendas salvas do texto antigo são descartadas", /rr\.text; savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null/.test(html));

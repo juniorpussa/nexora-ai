@@ -50,3 +50,8 @@ SaaS de vídeos 9:16 para TikTok Shop. Front: `index.html` + `nexora-cinema-ui.j
 - Mockup luxuoso: direção Sony A7 IV, 85mm f/1.4, softboxes + contraluz no prompt de cenários; o produto original é ativo protegido (nunca redesenhado).
 - Zoom de entrada + whoosh em TODO plano (verificado por teste sobre `NX_V5.items`); validação perceptiva em MP4 real continua obrigatória (`tools/audit-mp4.cjs`).
 - Testes anti-regressão: `tests/v75.inc.js` (run.js) e §9 de `tests/browser.cjs`.
+
+## Regras permanentes v7.6 (prevalecem sobre instruções antigas em caso de conflito)
+- **Gerador e auditor de roteiro nunca divergem:** lista ÚNICA de clichês em `NX_DIRECTOR.CLICHE_RX`; o nome comercial do produto NUNCA é clichê; a mensagem de bloqueio cita a(s) expressão(ões) EXATA(s) encontrada(s) (nunca uma lista fixa de exemplos).
+- **Correção automática antes de qualquer chamada paga:** `NX_V5.repairScript` (máx. 3 passes + 1 substituição pelo roteiro do diretor) roda antes da locução e do gate; o texto corrigido volta ao campo da tela (fonte única) e descarta narração/legenda salvas do texto antigo. Roteiro DIGITADO pelo usuário é respeitado (clichê/repetição = aviso; proibidos/incoerência continuam bloqueando). Roteiro reprovado não dispara a síntese paga de voz. A auditoria nunca é desligada.
+- Metas de caracteres únicas (diretor = servidor = interface = homologação): 10 s 130–175 • 15 s 220–280 • 20 s 290–370 • 30 s 430–550; a duração real da locução (voiceLoop) é o critério final. Nome de 2+ palavras: no máx. 1 menção (≤17 s), 2 (≤24 s), 3 (30 s).

@@ -291,8 +291,8 @@
     add("hero_com_cta", plano.planos[plano.planos.length - 1].tipoCena === "hero_final", "último plano não é o Hero");
     if ("hero" in ctx) add("recorte_aprovado", Boolean(ctx.hero), "Hero PNG higienizado ausente (aprove o recorte antes das gerações pagas)");
     if ("nome" in ctx) add("produto_identificado", String(ctx.nome || "").trim().length >= 3, "nome comercial do produto ausente");
-    if (ctx.script) { var sa = auditScript(ctx.script, ctx.nome || "", ctx.productText || ctx.nome || ""); sa.rows.forEach(function (r) { if (!r.ok && /sem_cliche|coerencia_semantica|sem_palavras_proibidas|sem_alegacao/.test(r.id)) add("roteiro_" + r.id, false, r.info); }); }
-    return { ok: bl.length === 0, bloqueios: bl, plano: plano };
+    var avisos = []; if (ctx.script) { var sa = auditScript(ctx.script, ctx.nome || "", ctx.productText || ctx.nome || "", sec); sa.rows.forEach(function (r) { if (r.ok) return; if (ctx.manual && /sem_cliche|nome_sem_repeticao/.test(r.id)) { avisos.push({ id: "roteiro_" + r.id, info: r.info }); return; } if (/sem_cliche|coerencia_semantica|sem_palavras_proibidas|sem_alegacao/.test(r.id)) add("roteiro_" + r.id, false, r.info); }); }
+    return { ok: bl.length === 0, bloqueios: bl, avisos: avisos, plano: plano };
   }
   // matriz de 100 pontos: pontua SÓ o que é mensurável por código; o restante fica explicitamente pendente de revisão humana (nunca preenchido automaticamente)
   function matrizQualidade(ev) {
@@ -1026,7 +1026,14 @@
     return t.replace(/\s{2,}/g, " ").trim();
   }
   function normWords(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean); }
-  var CLICHE_RX = /acabamento\s+firme|todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|acabamento\s+firme|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor|monohidratad[ao]\s+em\s+p[óo]/i;
+  // v7.6: lista ÚNICA de clichês = a do diretor (o gerador e o auditor nunca divergem); "monohidratada em pó" saiu: é o NOME do produto, não clichê.
+  var CLICHE_FALLBACK = /acabamento\s+firme|todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor/i;
+  function clicheList() { try { return (window.NX_DIRECTOR && window.NX_DIRECTOR.CLICHE_RX) || CLICHE_FALLBACK; } catch (e) { return CLICHE_FALLBACK; } }
+  function clicheHits(t, name) {
+    var x = String(t || ""), n = String(name || "").trim(); if (n.length > 2) x = x.replace(new RegExp(n.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&"), "ig"), " ");
+    var seen = {}, out = []; (x.match(new RegExp(clicheList().source, "gi")) || []).forEach(function (m) { m = m.toLowerCase().replace(/\s+/g, " "); if (!seen[m]) { seen[m] = 1; out.push(m); } }); return out;
+  }
+  function nameRepeats(t, name, sec) { var n = normWords(name).join(" "); if (!n || n.split(" ").length < 2) return 0; var c = (" " + normWords(t).join(" ") + " ").split(" " + n + " ").length - 1, mx = Number(sec) <= 17 ? 1 : Number(sec) <= 24 ? 2 : 3; return c > mx ? c : 0; }
   var CLAIM_RX = /(?:pura|muita|explos[ãa]o\s+de|dose\s+de)\s+energia|energia\s+(?:imediata|instant[âa]nea|na\s+hora)|efeito\s+(?:imediato|instant[âa]neo)|resultado\s+(?:garantido|imediato)|estimulante|queima\s+gordura|emagrece/i;
   // V5.8: COERÊNCIA SEMÂNTICA produto × argumento. Vocabulário "assinatura" por categoria: termo de OUTRA categoria que não aparece no anúncio/rótulo do produto reprova a frase;
   // alegações verificáveis (impermeável, potência, garantido...) só passam se constarem do texto do produto. Não é filtro de palavra isolada: depende do produto.
@@ -1072,17 +1079,41 @@
     return { text: kept.join(" ").replace(/\s{2,}/g, " ").trim(), removed: si.issues };
   }
   // auditoria da copy: nome comercial real citado, sem clichê, sem alegação sem respaldo, sem "carrinho"/"link abaixo", CTA completa no fim
-  function auditScript(script, name, productText) {
+  function auditScript(script, name, productText, sec) {
     var t = String(script || ""), rows = [];
     var toks = normWords(name).filter(function (w) { return w.length >= 3 && !/^(?:de|da|do|das|dos|em|com|para|por|sem|ou|po|pote|kg|sabor|original|oficial|novo|nova|kit|\d+[a-z]*)$/.test(w); }).slice(0, 3), ns = " " + normWords(t).join(" ") + " ";
     var hit = toks.filter(function (w) { return ns.indexOf(" " + w) >= 0; });
     rows.push({ id: "nome_comercial", ok: !toks.length || hit.length >= Math.min(2, toks.length), info: name ? "\"" + name + "\" → " + hit.length + "/" + toks.length + " termos citados" : "sem nome comercial" });
-    rows.push({ id: "sem_cliche", ok: !CLICHE_RX.test(t), info: "clichês (Todo dia conta / Sem atalhos / Cada treino conta)" });
+    var ch = clicheHits(t, name); rows.push({ id: "sem_cliche", ok: ch.length === 0, info: ch.length ? "clichê(s) no roteiro: “" + ch.join("”, “") + "”" : "sem clichês", hits: ch });
+    var rp = nameRepeats(t, name, sec); rows.push({ id: "nome_sem_repeticao", ok: !rp, info: rp ? "o nome comercial aparece " + rp + "x (repetição desnecessária)" : "nome citado sem repetição" });
     rows.push({ id: "sem_alegacao_sem_respaldo", ok: !CLAIM_RX.test(t), info: "sem 'pura energia'/efeito imediato/estimulante" });
     rows.push({ id: "sem_palavras_proibidas", ok: !/carrinho|link\s+abaixo/i.test(t), info: "carrinho / link abaixo" });
     var sem = semanticIssues(t, productText || name || ""); rows.push({ id: "coerencia_semantica", ok: sem.issues.length === 0, info: sem.issues.length ? sem.issues.map(function (x) { return x.why; }).join("; ") : "argumentos coerentes com a categoria " + sem.category });
     rows.push({ id: "cta_final", ok: /clique\s+na\s+sacolinha\s+aqui\s+embaixo|toque\s+na\s+sacolinha/i.test(t.slice(-90)), info: t.slice(-44) });
     return { ok: rows.every(function (r) { return r.ok; }), rows: rows };
+  }
+
+  // v7.6: CORREÇÃO AUTOMÁTICA do roteiro gerado pela própria IA (máx. 3 passes + 1 substituição pelo diretor; nunca laço infinito; a auditoria NÃO é desligada).
+  // ctx: { nome, productText, sec, input, seed }. Roteiro digitado pelo usuário NÃO passa por aqui (é respeitado).
+  var HARD_ROWS = /sem_cliche|coerencia_semantica|sem_palavras_proibidas|sem_alegacao|nome_sem_repeticao/;
+  function repairScript(script, ctx) {
+    ctx = ctx || {}; var name = ctx.nome || "", pt = ctx.productText || name, sec = ctx.sec || 15, passos = [], t = finalSpokenScript(script), D = null;
+    try { D = window.NX_DIRECTOR || null; } catch (e) {}
+    var bad = function (x) { return auditScript(x, name, pt, sec).rows.filter(function (r) { return !r.ok && HARD_ROWS.test(r.id); }); };
+    var sents = function (x) { return x.split(/(?<=[.!?])\s+/); };
+    var first = bad(t), pass = 0;
+    while (pass < 3) {
+      var b = bad(t); if (!b.length) break; pass++; var before = t, cta = /sacolinha/i;
+      if (b.some(function (r) { return r.id === "sem_cliche"; })) { var ss = sents(t); t = ss.filter(function (x, i) { return i === ss.length - 1 || cta.test(x) || !clicheHits(x, name).length; }).join(" "); passos.push("removida(s) frase(s) com clichê"); }
+      if (b.some(function (r) { return r.id === "nome_sem_repeticao"; }) && D && D.limitNameMentions) { t = D.limitNameMentions(t, (ctx.input && D.productShort ? D.productShort(ctx.input) : name), Number(sec) <= 17 ? 1 : Number(sec) <= 24 ? 2 : 3); passos.push("menções repetidas do nome reduzidas"); }
+      if (b.some(function (r) { return /coerencia_semantica|sem_alegacao/.test(r.id); })) { var sz = sanitizeScript(t, pt); if (sz.removed.length && sz.text.length > 40) { t = sz.text; passos.push("removida(s) " + sz.removed.length + " frase(s) incoerente(s)"); } }
+      if (b.some(function (r) { return r.id === "sem_palavras_proibidas"; })) { var s3 = sents(t); t = s3.filter(function (x, i) { return i === s3.length - 1 || !/carrinho|link\s+abaixo/i.test(x); }).join(" "); passos.push("removido termo proibido"); }
+      t = t.replace(/\s{2,}/g, " ").trim(); if (t === before) break;
+    }
+    var short = false; try { var cr = D && D.charRange ? D.charRange(sec) : null; short = !!(cr && t.length < cr.min * 0.8); } catch (e) {}
+    if ((bad(t).length || short) && D && D.scriptFor && ctx.input) { try { var alt = D.scriptFor(ctx.input, sec, { seed: (ctx.seed || "r") + ":v76" }); if (alt && alt.text) { t = finalSpokenScript(alt.text); passos.push(short ? "texto curto demais após a limpeza: roteiro substituído pelo do diretor" : "substituído pelo roteiro aprovado do diretor"); } } catch (e) {} }
+    var rest = bad(t);
+    return { text: t, ok: rest.length === 0, passos: passos, inicial: first.map(function (r) { return r.id + ": " + r.info; }), restantes: rest.map(function (r) { return r.id + ": " + r.info; }), alterado: passos.length > 0 };
   }
   // sincronia voz/legenda: as palavras dos blocos de legenda (sem o bloco de reforço da CTA) precisam ser as MESMAS do roteiro falado, na mesma ordem
   function captionSync(script, blocks, voiceStart, voiceEnd, sec) {
@@ -1893,7 +1924,7 @@
 
   window.NX_V5 = {
     version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
-    finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
+    finalSpokenScript: finalSpokenScript, auditScript: auditScript, repairScript: repairScript, clicheHits: clicheHits, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
     compose: compose, anchorFromRows: anchorFromRows, STUDIO_BASE: STUDIO_BASE, enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,

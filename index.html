@@ -1903,10 +1903,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <label for="labScriptDuration">8. Calibração de Duração</label>
                 <select id="labScriptDuration">
                   <option value="auto" selected>🤖 Automático (Duração exata do vídeo)</option>
-                  <option value="10">⚡ Vídeo 10s (~185–215 chars • Alvo 200)</option>
-                  <option value="15">🔥 Vídeo 15s (~260–290 chars • Alvo 275)</option>
-                  <option value="20">💎 Vídeo 20s (~390–435 chars • Alvo 412)</option>
-                  <option value="30">🎬 Vídeo 30s (~590–650 chars • Alvo 620)</option>
+                  <option value="10">⚡ Vídeo 10s (~130–175 chars • Alvo 152)</option>
+                  <option value="15">🔥 Vídeo 15s (~220–280 chars • Alvo 250)</option>
+                  <option value="20">💎 Vídeo 20s (~290–370 chars • Alvo 330)</option>
+                  <option value="30">🎬 Vídeo 30s (~430–550 chars • Alvo 490)</option>
                 </select>
               </div>
             </div>
@@ -1971,10 +1971,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               <div>
                 <label for="studioVoiceDuration">2. Duração do Vídeo Alvo</label>
                 <select id="studioVoiceDuration">
-                  <option value="10" selected>Vídeo 10s (~185–215 chars • Alvo 200)</option>
-                  <option value="15">Vídeo 15s (~260–290 chars • Alvo 275)</option>
-                  <option value="20">Vídeo 20s (~390–435 chars • Alvo 412)</option>
-                  <option value="30">Vídeo 30s (~590–650 chars • Alvo 620)</option>
+                  <option value="10" selected>Vídeo 10s (~130–175 chars • Alvo 152)</option>
+                  <option value="15">Vídeo 15s (~220–280 chars • Alvo 250)</option>
+                  <option value="20">Vídeo 20s (~290–370 chars • Alvo 330)</option>
+                  <option value="30">Vídeo 30s (~430–550 chars • Alvo 490)</option>
                 </select>
               </div>
               <div>
@@ -9192,7 +9192,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (window.NX_DIRECTOR.classify(dIn).status === "ok") {
             const ap = window.NX_DIRECTOR.approveScript(voiceScriptText, dIn, targetSec, { fonte: "roteiro da tela" });
             window.__nxApprovedScript = { texto: ap.texto, fonte: ap.fonte, aprovado: ap.ok, motivos: ap.motivos, palavras: ap.palavras, substituido: ap.substituido };
-            if (!ap.ok) { voiceScriptText = ap.texto; inlineVoiceScript.value = ap.texto; }
+            if (!ap.ok) { voiceScriptText = ap.texto; inlineVoiceScript.value = ap.texto; console.info("[v7.6] roteiro da tela substituído pelo diretor:", ap.motivos); }
           }
         } catch (e) {}
       }
@@ -9203,6 +9203,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const sz = window.NX_V5.sanitizeScript(voiceScriptText, nxPt);
           if (sz.removed.length && sz.text.length > 40) { console.warn("[V5.8] frases removidas da locução:", sz.removed); window.__nxV5ScriptSanitized = sz.removed; voiceScriptText = sz.text; }
         } catch (e) {}
+        { // v7.6: CORREÇÃO AUTOMÁTICA ANTES DE QUALQUER CHAMADA PAGA (voz inclusive). Roteiro gerado pela IA é reparado (máx. 3 passes + diretor); roteiro digitado pelo usuário é RESPEITADO (só avisos de estilo).
+          const nxAuto = inlineVoiceScript.dataset.autoGen === "nx"; window.__nxScriptManual = !nxAuto; window.__nxScriptPreBlock = null; window.__nxScriptRepair = null;
+          try {
+            const rIn = { title: ((document.getElementById("inlineProductName") || {}).value || ""), description: ((document.getElementById("productDetailHint") || {}).value || "") };
+            if (nxAuto && typeof window.NX_V5.repairScript === "function") {
+              const rr = window.NX_V5.repairScript(voiceScriptText, { nome: window.NX_COMMERCIAL_NAME || rIn.title, productText: rIn.title + " " + rIn.description + " " + (window.NX_COMMERCIAL_NAME || ""), sec: targetSec, input: rIn, seed: window.__nxVariationSeed || String(Date.now()) });
+              window.__nxScriptRepair = rr;
+              if (rr.alterado) { console.info("[v7.6] roteiro corrigido automaticamente:", rr.passos.join(" | "), "| antes:", rr.inicial); voiceScriptText = rr.text; try { inlineVoiceScript.value = rr.text; } catch (e) {} if (window.__nxApprovedScript) window.__nxApprovedScript.texto = rr.text; savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; /* v7.6: texto mudou ⇒ nunca reutilizar a narração/legenda do texto antigo */ }
+              if (!rr.ok) { window.__nxScriptPreBlock = rr.restantes; console.warn("[v7.6] roteiro ainda reprovado após correção automática:", rr.restantes); }
+            }
+          } catch (e) { console.warn("[v7.6] reparo do roteiro indisponível:", e && e.message || e); }
+        }
         window.__nxFinalSpokenScript = voiceScriptText;
         try { window.__nxV5ScriptAudit = window.NX_V5.auditScript(voiceScriptText, window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || "", ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "")); } catch (e) {}
       }
@@ -9346,7 +9358,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
 
       let voicePromise = Promise.resolve(isMuteBuildStart ? null : aiVoiceUrl);
-      if (!isMuteBuildStart && !preloadedVoiceBuf && !aiVoiceUrl && wantsVoice && !savedVoiceBuf && voiceScriptText) {
+      if (!isMuteBuildStart && !preloadedVoiceBuf && !aiVoiceUrl && wantsVoice && !savedVoiceBuf && voiceScriptText && !window.__nxScriptPreBlock) { // v7.6: roteiro reprovado NÃO dispara a síntese paga de voz
         voicePromise = (async () => {
           const nxEndVoz = window.NX_STAGE ? window.NX_STAGE("Locução") : () => {};
           let res, nxLoopBuf = null;
@@ -10055,7 +10067,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const nxDl = (window.__nxV5Dl = {}); // v5.7: download/auditoria progressiva — cada clipe é baixado assim que conclui, em paralelo aos demais
             { // v5.9: QUALITY GATE pré-geração — roteiro incoerente/genérico ou recorte ausente bloqueia ANTES de qualquer chamada paga
               const nxPt = ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "") + " " + (window.NX_COMMERCIAL_NAME || "");
-              const nxGate = window.NX_V5.gatePreGeracao(targetSec, { hero: window.__nxHeroPngDataUrl || "", script: window.__nxFinalSpokenScript || "", productText: nxPt, nome: window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || "" });
+              const nxGate = window.NX_V5.gatePreGeracao(targetSec, { hero: window.__nxHeroPngDataUrl || "", script: window.__nxFinalSpokenScript || "", manual: Boolean(window.__nxScriptManual), sec: targetSec, productText: nxPt, nome: window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || "" });
               window.__nxV5Gate = nxGate;
               if (!nxGate.ok) throw new Error("Plano bloqueado antes de gastar créditos: " + nxGate.bloqueios.map((x) => x.id + (x.info ? " (" + String(x.info).slice(0, 90) + ")" : "")).join("; "));
             }
@@ -19124,11 +19136,11 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=750"></script>
+  <script src="./nexora-director.js?v=760"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=710"></script>
-  <script src="./nexora-v5-commercial.js?v=750"></script>
-  <script src="./nexora-homologacao.js?v=750"></script>
+  <script src="./nexora-v5-commercial.js?v=760"></script>
+  <script src="./nexora-homologacao.js?v=760"></script>
 
 <script>
 (function(){

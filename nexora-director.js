@@ -396,13 +396,13 @@
 
   // ------------------------------------------------------------ v6.6: ROTEIRO APROVADO = fonte única da locução (voz, legenda e CTA leem o MESMO texto)
   var EXTRA_LINES = {
-    supplement: ["Use na medida certa e mantenha a constância.", "Disciplina todo dia, sem atalhos e sem promessas mágicas."],
+    supplement: ["Use na medida certa e mantenha a constância.", "Constância na rotina, sem promessas mágicas."],
     activewear: ["Respira, estica e acompanha cada repetição.", "Do aquecimento ao último treino, você se move livre."],
     apparel: ["Modelagem pensada para valorizar o seu corpo.", "Acabamento que você nota assim que veste."],
     swim: ["Modelagem pensada para o seu conforto no sol.", "Do check-in à última tarde de verão."],
     watch: ["Um detalhe no pulso que diz muito sobre você.", "Elegante nas reuniões e marcante nos grandes momentos."],
     fragrance: ["Cada borrifada conta uma história diferente.", "Elegância que se percebe antes mesmo de você chegar."],
-    beauty: ["Uma rotina simples faz diferença no seu dia.", "Textura leve e aplicação sem complicação."],
+    beauty: ["Uma rotina simples cuida de você todos os dias.", "Textura leve e aplicação sem complicação."],
     tech: ["Tudo o que você precisa, ao alcance das mãos.", "Design moderno que combina com a sua rotina."],
     audio: ["Do grave ao agudo, tudo no volume certo.", "Música boa em qualquer lugar do seu dia."],
     footwear: ["Cada pisada com mais firmeza e estilo.", "Do primeiro passo ao último quilômetro."],
@@ -461,6 +461,25 @@
     return { id: h.id, tipo: h.tipo, texto: h.t.replace("{p}", p).replace("{c}", c).replace("{P}", p) };
   }
   // metas iniciais de densidade comercial (caracteres COM espaços) por duração — referência, não preenchimento obrigatório
+  // v7.6 — CLICHÊS (fonte única; o auditor do V5 usa ESTA lista) e limite de menções do nome comercial. O nome do produto NUNCA conta como clichê.
+  var CLICHE_RX = /acabamento\s+firme|todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor/i;
+  function escRx(n) { return String(n).replace(/[.*+?^$()|[\]{}\\]/g, "\\$&"); }
+  function clicheHits(text, name) {
+    var x = String(text || ""), n = String(name || "").trim(); if (n.length > 2) x = x.replace(new RegExp(escRx(n), "ig"), " ");
+    var seen = {}, out = []; (x.match(new RegExp(CLICHE_RX.source, "gi")) || []).forEach(function (m) { m = m.toLowerCase().replace(/\s+/g, " "); if (!seen[m]) { seen[m] = 1; out.push(m); } }); return out;
+  }
+  function nameMax(sec) { sec = Number(sec) || 15; return sec <= 17 ? 1 : sec <= 24 ? 2 : 3; }
+  function nameCount(text, name) { var n = norm(name); return n && n.split(" ").length >= 2 ? norm(text).split(n).length - 1 : 0; } // só nomes de 2+ palavras: um nome de 1 palavra ("Pré-treino") é a própria categoria e repete naturalmente
+  // mantém as primeiras max menções do nome; as demais viram "o produto" (nada é inventado)
+  function limitNameMentions(text, name, max) {
+    var n = String(name || "").trim(); if (n.length < 3 || norm(n).split(" ").length < 2) return text; var rx = new RegExp(escRx(n), "ig"), k = 0, sents = String(text).split(/(?<=[.!?])\s+/), out = [];
+    sents.forEach(function (st) {
+      var only = st.replace(/[.!?\s]+$/, "").trim().toLowerCase() === n.toLowerCase(), hasN = rx.test(st); rx.lastIndex = 0;
+      if (only && k >= max) return; // frase que é SÓ o nome, além do limite: descarta
+      out.push(st.replace(rx, function (m) { k++; return k <= max ? m : "o produto"; }).replace(/\bde o produto\b/g, "do produto").replace(/\bem o produto\b/g, "no produto").replace(/\ba o produto\b/g, "ao produto").replace(/^o produto\b/, "O produto"));
+    });
+    return out.join(" ");
+  }
   function charRange(sec) { sec = Number(sec) || 15; return sec <= 12 ? { min: 130, max: 175 } : sec <= 17 ? { min: 220, max: 280 } : sec <= 24 ? { min: 290, max: 370 } : { min: 430, max: 550 }; }
   // CTA persuasiva (TikTok Shop): sempre exatamente 1 "sacolinha"; termina em "sacolinha aqui embaixo." para a legenda/CTA finais
   var CTA_VARIANTS = ["Faça a sua escolha e garanta a sua: clique na sacolinha aqui embaixo.", "Leve para a sua rotina agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo."];
@@ -478,9 +497,9 @@
     var cands = [base[0], feat, base[1], extra[rot], base[2], extra[1 - rot]].concat(rg.alvo > 50 ? bridge : []).filter(Boolean);
     var hk = opts.hook === false ? null : pickHook(input, cls.domain, opts.seed, opts.usedHooks), ctaV = CTA_VARIANTS[hash(String(opts.seed == null ? p : opts.seed) + "cta") % CTA_VARIANTS.length];
     var cta = tiktok ? (opts.ctaPadrao || Number(sec) <= 12 ? CTA_TEXT : ctaV) : "Confira agora.", must = hk ? [hk.texto, cands[0]] : [cands[0]], optional = cands.slice(1), lines = must.slice(), i;
-    var words = function (ls) { return countWords(ls.concat([cta]).join(" ")); };
-    var cr = charRange(sec); for (i = 0; i < optional.length && words(lines) < rg.alvo; i++) { var t = lines.concat([optional[i]]); if (words(t) <= rg.max && t.concat([cta]).join(" ").length <= cr.max) lines = t; }
-    var text = lines.concat([cta]).join(" ");
+    var words = function (ls) { return countWords(limitNameMentions(ls.concat([cta]).join(" "), p, nameMax(sec))); };
+    var cr = charRange(sec), nmx = nameMax(sec); for (i = 0; i < optional.length && words(lines) < rg.alvo; i++) { var t = lines.concat([optional[i]]); if (words(t) <= rg.max && limitNameMentions(t.concat([cta]).join(" "), p, nmx).length <= cr.max) lines = t; }
+    var text = limitNameMentions(lines.concat([cta]).join(" "), p, nameMax(sec)); // v7.6: nome comercial sem repetição desnecessária (rede de segurança)
     return { text: text, lines: lines.concat([cta]), gancho: hk, caracteres: text.length, faixaCaracteres: charRange(sec), palavras: countWords(text), faixa: rg, duracaoEstimadaS: estSpeechSec(text, 1.1), dominio: cls.domain, nicho: cls.niche && cls.niche.name, nomeProduto: p, caracteristicasIgnoradas: allF.filter(function (f) { return feats.indexOf(f) < 0; }), fonte: "diretor", cta: cta, tom: dom.voice, interpretacao: "locução de comercial de TV: " + dom.voice + ", ritmo firme, ênfase no nome do produto e na CTA" };
   }
   // aprova (ou substitui) um roteiro candidato — o texto aprovado é o ÚNICO que segue para voz, legenda e CTA
@@ -494,6 +513,8 @@
       if (BAD_WORDS.test(cand)) why.push("termo proibido (carrinho/link abaixo)");
       if (!opts.skipWindow && VISUAL_ONLY.test((function () { var x = norm(cand); [norm(input.title || input.name || ""), norm(productShort(input))].forEach(function (n) { if (n) x = x.split(n).join(" "); }); return x; })())) why.push("descrição visual da embalagem usada como argumento de venda (pote/rótulo/relevo/cor)");
       if (!opts.skipWindow && !HOOK_RX.test((cand.match(/^[^.!?]+[.!?]?/) || [""])[0])) why.push("sem supergancho na primeira frase");
+      var ch = clicheHits(cand, input.title || input.name || productShort(input)); if (ch.length) why.push("clichê: “" + ch.join("”, “") + "”");
+      if (nameCount(cand, productShort(input)) > nameMax(sec)) why.push("repete o nome do produto " + nameCount(cand, productShort(input)) + "x (máx. " + nameMax(sec) + ")");
       var sac = (cand.match(/sacolinha/gi) || []).length; if (opts.tiktokShop !== false && sac !== 1) why.push("CTA da sacolinha deve aparecer exatamente 1 vez (achou " + sac + ")");
       if (opts.tiktokShop === false && sac > 0) why.push("sacolinha fora do modo TikTok Shop");
       var tk = ocrWordsOf(productShort(input)); if (tk.length && !tk.some(function (t) { return norm(cand).indexOf(t) >= 0; })) why.push("não cita o nome do produto");
@@ -554,7 +575,7 @@
   }
   function kindOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.kind || "rigid"; }
   function themeOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.theme || "generic"; }
-  var API = { HOOKS: HOOKS, HOOK_CTX: HOOK_CTX, pickHook: pickHook, charRange: charRange, CTA_VARIANTS: CTA_VARIANTS, VISUAL_ONLY: VISUAL_ONLY, voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "7.4" };
+  var API = { productShort: productShort, CLICHE_RX: CLICHE_RX, clicheHits: clicheHits, nameMax: nameMax, nameCount: nameCount, limitNameMentions: limitNameMentions, HOOKS: HOOKS, HOOK_CTX: HOOK_CTX, pickHook: pickHook, charRange: charRange, CTA_VARIANTS: CTA_VARIANTS, VISUAL_ONLY: VISUAL_ONLY, voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "7.6" };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   if (root) root.NX_DIRECTOR = API;
 })(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));
