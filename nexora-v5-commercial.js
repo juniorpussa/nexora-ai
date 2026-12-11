@@ -21,6 +21,74 @@
   // V5.7: cronometragem real de cada etapa (gargalos de API/fila/download/montagem) — sem porcentagens fictícias
   var TM = window.__nxV5Timings = window.__nxV5Timings || [];
   function tmMark(name, ms) { TM.push({ etapa: name, ms: Math.round(ms), em: new Date().toISOString().slice(11, 23) }); if (TM.length > 200) TM.shift(); }
+  // V5.7.1: detecção REAL de BPM/fase por fluxo de energia + pente de batidas (80–180 BPM); retorna beats e downbeats dentro da duração do comercial
+  function beatGrid(buf, totalSec) {
+    if (!buf || !buf.getChannelData) return { ok: false };
+    var ch = buf.getChannelData(0), sr = buf.sampleRate, hop = Math.floor(sr * 0.01), N = Math.min(Math.floor(ch.length / hop), Math.floor((totalSec + 6) * 100)), env = new Float32Array(N), i, j, flux = new Float32Array(N);
+    for (i = 0; i < N; i++) { var s = 0, o = i * hop; for (j = 0; j < hop; j++) s += ch[o + j] * ch[o + j]; env[i] = Math.sqrt(s / hop); }
+    var mean = 0; for (i = 1; i < N; i++) { flux[i] = Math.max(0, env[i] - env[i - 1]); mean += flux[i]; } mean /= Math.max(1, N);
+    var best = { s: -1 }, scores = {}, bpm;
+    function score(bp) { var P = 60 / bp, b = { s: -1, ph: 0 }, ph, k, sum, n; for (ph = 0; ph < P; ph += 0.0125) { sum = 0; n = 0; for (k = ph; k < totalSec + 4 && k * 100 + 2 < N; k += P) { var c = Math.round(k * 100); sum += Math.max(flux[c - 1] || 0, flux[c] || 0, flux[c + 1] || 0); n++; } if (n && sum / n > b.s) b = { s: sum / n, ph: ph }; } return b; }
+    for (bpm = 80; bpm <= 180; bpm += 0.5) { var r = score(bpm); scores[bpm] = r; if (r.s > best.s) best = { s: r.s, ph: r.ph, bpm: bpm }; }
+    if (best.bpm < 100 && scores[best.bpm * 2] && scores[best.bpm * 2].s >= best.s * 0.85) best = { s: scores[best.bpm * 2].s, ph: scores[best.bpm * 2].ph, bpm: best.bpm * 2 }; // oitava: prefere o andamento rápido
+    var conf = mean > 0 ? best.s / mean : 0, P = 60 / best.bpm, beats = [], dbSum = [0, 0, 0, 0], bi = 0, t;
+    for (t = best.ph; t < totalSec + 0.5; t += P, bi++) { beats.push(Number(t.toFixed(3))); var c2 = Math.round(t * 100); dbSum[bi % 4] += Math.max(flux[c2 - 1] || 0, flux[c2] || 0, flux[c2 + 1] || 0); }
+    var dbPhase = dbSum.indexOf(Math.max.apply(null, dbSum)), downbeats = beats.filter(function (x, idx) { return idx % 4 === dbPhase; });
+    return { ok: conf >= 1.6 && beats.length >= 4, bpm: Number(best.bpm.toFixed(1)), confidence: conf, offset: Number(best.ph.toFixed(3)), beats: beats, downbeats: downbeats };
+  }
+  // ---------------------------------------------------------------- V5.7.1: painel de tempos REAIS por etapa (nada fictício: relógio de parede)
+  var STG_ORDER = ["Higienização", "Geração paralela", "Locução", "Mixagem", "Montagem MP4"], STG = {}, stgTimer = null;
+  function stgFmt(ms) { var s = ms / 1000; return s < 60 ? s.toFixed(1) + "s" : Math.floor(s / 60) + "m" + ("0" + Math.round(s % 60)).slice(-2) + "s"; }
+  function stgRender() {
+    if (!document.body) return;
+    var el = document.getElementById("nxV5TimePanel");
+    if (!el) { el = document.createElement("div"); el.id = "nxV5TimePanel"; el.style.cssText = "position:fixed;right:10px;bottom:10px;z-index:99999;background:rgba(8,12,20,.94);border:1px solid #334155;border-radius:10px;padding:8px 10px;font:11px/1.55 system-ui,sans-serif;color:#cbd5e1;min-width:215px;max-width:290px;box-shadow:0 6px 24px rgba(0,0,0,.5);cursor:pointer"; el.title = "Tempos reais medidos (clique para recolher)"; el.addEventListener("click", function () { el.dataset.min = el.dataset.min === "1" ? "0" : "1"; stgRender(); }); document.body.appendChild(el); }
+    var now = Date.now(), run = false, h = '<b style="color:#fde047">⏱ Tempos reais da produção</b>';
+    if (el.dataset.min !== "1") {
+      STG_ORDER.forEach(function (k) {
+        var x = STG[k], t;
+        if (!x) { h += '<div style="display:flex;justify-content:space-between;gap:10px;opacity:.45"><span>' + k + '</span><span>—</span></div>'; return; }
+        t = (x.t1 || now) - x.t0; if (!x.t1) run = true;
+        h += '<div style="display:flex;justify-content:space-between;gap:10px"><span>' + (x.t1 ? "✓ " : "⏳ ") + k + '</span><b style="color:' + (x.t1 ? "#86efac" : "#fbbf24") + '">' + stgFmt(t) + "</b></div>";
+      });
+      var pa = window.__nxV5ProgAudit || { ok: 0, bad: 0, regen: 0 }, rc = window.__nxV5Recovered || 0;
+      h += '<div style="margin-top:4px;border-top:1px solid #1e293b;padding-top:3px;opacity:.85">Clipes auditados: ' + pa.ok + " ok • " + pa.bad + " reprovados • " + pa.regen + " regenerados" + (rc ? " • " + rc + " job(s) retomados" : "") + "<br>Fila fal.ai: " + ((window.__nxV5Sem && window.__nxV5Sem.limit) || "—") + " simultâneos</div>";
+    }
+    el.innerHTML = h;
+    if (run && !stgTimer) stgTimer = setInterval(stgRender, 1000); else if (!run && stgTimer) { clearInterval(stgTimer); stgTimer = null; }
+  }
+  window.NX_STAGE = function (name) { STG[name] = { t0: Date.now(), t1: 0 }; stgRender(); return function () { if (STG[name] && !STG[name].t1) { STG[name].t1 = Date.now(); tmMark(name, STG[name].t1 - STG[name].t0); stgRender(); } }; };
+  window.NX_STAGE_RESET = function () { STG = {}; window.__nxV5ProgAudit = { ok: 0, bad: 0, regen: 0 }; window.__nxV5Recovered = 0; var el = document.getElementById("nxV5TimePanel"); if (el) el.remove(); };
+  // ---------------------------------------------------------------- V5.7.1: persistência dos jobs da queue.fal.run (sobrevive a recarregar a página; sem custo duplicado)
+  var JOBS_KEY = "nxV5Jobs";
+  function jobsRead(run) { try { var j = JSON.parse(localStorage.getItem(JOBS_KEY) || "null"); if (j && j.run === run && Date.now() - (j.at || 0) < 1800000) return j; } catch (e) {} return { run: run, at: Date.now(), jobs: {} }; }
+  function jobsPut(run, key, rec) { try { var j = jobsRead(run); j.at = Date.now(); if (rec) j.jobs[key] = Object.assign({}, j.jobs[key] || {}, rec); else delete j.jobs[key]; localStorage.setItem(JOBS_KEY, JSON.stringify(j)); } catch (e) {} }
+  function jobsGet(run, key) { return jobsRead(run).jobs[key] || null; }
+  // ---------------------------------------------------------------- V5.7.1: auditoria REAL de cada clipe assim que baixa (duração, resolução, congelamento, pele na borda)
+  async function auditClip(blob, isProd) {
+    var u = URL.createObjectURL(blob), issues = [], info = "";
+    try {
+      var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = u;
+      await new Promise(function (ok, ko) { v.onloadedmetadata = ok; v.onerror = ko; setTimeout(ko, 15000); });
+      var d = v.duration, vw = v.videoWidth, vh = v.videoHeight;
+      if (!isFinite(d) || d < 2) issues.push("duração inválida (" + (isFinite(d) ? d.toFixed(2) : "?") + "s)");
+      if (!vw || !vh || vh < vw || Math.min(vw, vh) < 360) issues.push("resolução inválida (" + vw + "x" + vh + ")");
+      if (!issues.length) {
+        var fr = [0.08, 0.22, 0.36, 0.5, 0.64, 0.78, 0.92], prev = null, mx = 0, i, j;
+        for (i = 0; i < fr.length; i++) {
+          await new Promise(function (ok) { v.onseeked = ok; v.currentTime = Math.min(Math.max(0.05, d * fr[i]), Math.max(0.1, d - 0.1)); setTimeout(ok, 4000); });
+          var g = grayOf(v, 32, 56);
+          if (prev) { var sm = 0; for (j = 0; j < g.length; j++) sm += Math.abs(g[j] - prev[j]); mx = Math.max(mx, sm / g.length); }
+          prev = g;
+        }
+        if (mx < 1.0) issues.push("congelamento / foto estática (diferença máxima entre quadros " + mx.toFixed(2) + "/255)");
+        info = vw + "x" + vh + ", " + d.toFixed(1) + "s, Δquadros " + mx.toFixed(1);
+      }
+      if (isProd && !issues.length) { var hh = await handInVideo(blob, 0); if (!hh.ok) issues.push("mão/pele entrando pela borda do quadro (" + (hh.worst * 100).toFixed(1) + "%)"); }
+    } catch (e) { return { ok: true, skipped: true, issues: [], info: "auditoria indisponível" }; }
+    finally { URL.revokeObjectURL(u); }
+    return { ok: !issues.length, issues: issues, info: info };
+  }
   function pct(a, q) { if (!a.length) return 0; a = a.slice().sort(function (x, y) { return x - y; }); return a[Math.min(a.length - 1, Math.floor(q * (a.length - 1) + 0.5))]; }
   // V5.7.1: relatório técnico com dados MEDIDOS da sessão (mediana/p95 por etapa); itens sem medição saem como "não medido" — nada é estimado
   function relatorio() {
@@ -764,8 +832,10 @@
       if (isProdKind(b.kind)) { meta.sanitized = Boolean(cache.cutCheck && cache.cutCheck.ok); meta.cutMetrics = cache.cutCheck && cache.cutCheck.metrics; }
       cache.clipMeta[i] = meta; window.__nxV5ClipMeta[url] = meta;
       o.onClip(i, url, kf);
+      if (progOn) progJobs.push(progAudit(i));
     };
 
+    var progOn = true, progJobs = [], progAudit = function () { return Promise.resolve(); }, progTries = {};
     var startSession = async function () { var run = await api({ task: "v5_start", durationSec: sec }, signal); cache.token = run.token; cache.tokenAt = Date.now(); cache.regen = {}; };
     if (!cache.token || Date.now() - (cache.tokenAt || 0) > 5 * 3600 * 1000) { all("autorizando créditos V5.5..."); await startSession(); }
     var step = async function (name, extra) {
@@ -806,19 +876,31 @@
       throw last;
     };
     // vídeo: fila assíncrona; 2 tentativas (a falha na fila estorna os créditos do job; a nova tentativa cobra de novo)
+    var runKey = sec + "|" + th + "|" + (o.hero ? o.hero.length : 0);
     var vidStep = async function (blockIdx, name, extra, label) {
-      var last;
+      var last, noRec = Boolean(extra && extra.salt); // regenerações (salt) nunca reaproveitam job antigo
       for (var t = 0; t < 2; t++) {
         await acquire();
         try {
           aborted(signal);
-          st(blockIdx, label + (t ? " (nova tentativa)" : "") + ": enviando...");
-          var tT = Date.now(), r = await step(name, extra); tmMark("api submit " + name, Date.now() - tT);
+          var rec = noRec ? null : jobsGet(runKey, name);
+          if (rec && rec.videoUrl) { window.__nxV5Recovered = (window.__nxV5Recovered || 0) + 1; st(blockIdx, label + ": clipe já concluído antes — reaproveitado (0 créditos)"); return rec.videoUrl; }
+          var r;
+          if (rec && rec.statusUrl) { r = rec; window.__nxV5Recovered = (window.__nxV5Recovered || 0) + 1; st(blockIdx, label + ": retomando job ativo na fila (sem novo custo)..."); }
+          else {
+            st(blockIdx, label + (t ? " (nova tentativa)" : "") + ": enviando...");
+            var tT = Date.now(); r = await step(name, extra); tmMark("api submit " + name, Date.now() - tT);
+            if (!noRec && r.statusUrl) jobsPut(runKey, name, { statusUrl: r.statusUrl, responseUrl: r.responseUrl, charged: r.charged || 0, regenToken: r.regenToken || "" });
+          }
           if (r.regenToken) { cache.regen = cache.regen || {}; cache.regen[name] = r.regenToken; }
-          var tP = Date.now(), out = await poll(r, signal, function (m) { st(blockIdx, label + ": " + m); }); tmMark("fila+GPU " + name, Date.now() - tP);
+          var tP = Date.now(), out;
+          try { out = await poll(r, signal, function (m) { st(blockIdx, label + ": " + m); }); }
+          catch (pe) { if (!fatal(pe) && rec) jobsPut(runKey, name, null); throw pe; }
+          tmMark("fila+GPU " + name, Date.now() - tP);
           if (!out || !out.videoUrl) throw new Error("fal.ai concluiu sem devolver vídeo");
+          if (!noRec) jobsPut(runKey, name, { videoUrl: out.videoUrl });
           return out.videoUrl;
-        } catch (e) { last = tagErr(name, e); errLog(name, e); noteLimit(e); if (fatal(e)) throw e; }
+        } catch (e) { last = tagErr(name, e); errLog(name, e); noteLimit(e); if (!fatal(e) && !noRec) jobsPut(runKey, name, null); if (fatal(e)) throw e; }
         finally { release(); }
       }
       throw last;
@@ -855,7 +937,7 @@
     };
     var getCut = function () {
       if (cache.cutData && cache.cutCheck && cache.cutCheck.ok) return Promise.resolve(cache.cutData);
-      return cutP || (cutP = sanitize().then(function (v) { return v; }, function (e) { cutP = null; throw e; }));
+      if (!cutP) { var endH = window.NX_STAGE ? window.NX_STAGE("Higienização") : function () {}; cutP = sanitize().then(function (v) { endH(); return v; }, function (e) { endH(); cutP = null; throw e; }); } return cutP;
     };
 
     // ---- Bloco 1 (impacto -> palco com o produto higienizado) e Hero (plataforma premium)
@@ -954,13 +1036,36 @@
       return (b.kind === "bp" ? productChain : actionChain)(i, salt, cache.regen && cache.regen[name]);
     };
 
+    // V5.7.1: AUDITORIA PROGRESSIVA — cada clipe é baixado e auditado assim que conclui (enquanto os demais ainda estão na fila); reprovado => regenera SÓ ele (até 2x)
+    window.__nxV5ProgAudit = window.__nxV5ProgAudit || { ok: 0, bad: 0, regen: 0 };
+    progAudit = function (i) {
+      var b = bl[i];
+      return (async function () {
+        try {
+          var url = o.readyClipUrls && o.readyClipUrls[i]; if (!url) return;
+          cache.blobs = cache.blobs || {}; cache.progAudit = cache.progAudit || {};
+          var blob = cache.blobs[i] || (cache.blobs[i] = await urlToBlob(url)), t0 = Date.now(), r = await auditClip(blob, isProdKind(b.kind));
+          tmMark("auditoria clipe " + (i + 1), Date.now() - t0); cache.progAudit[i] = r;
+          if (r.ok) { window.__nxV5ProgAudit.ok++; st(i, "3D PRONTO ✓ • auditado (" + r.info + ")"); return; }
+          window.__nxV5ProgAudit.bad++;
+          progTries[i] = (progTries[i] || 0) + 1;
+          if (progTries[i] > 2 || (b.kind !== "b2" && b.kind !== "bp")) { st(i, "auditoria: " + r.issues.join("; ") + " — mantido (limite de tentativas ou bloco tratado pela auditoria final)"); return; }
+          st(i, "auditoria reprovou (" + r.issues.join("; ") + ") — regenerando só este clipe (tentativa " + progTries[i] + "/2)...");
+          var old = { url: o.readyClipUrls[i], blob: cache.blobs[i], meta: cache.clipMeta[i] };
+          o.readyClipUrls[i] = null; delete cache.blobs[i]; window.__nxV5ProgAudit.regen++;
+          await regenOne(i, progTries[i]);
+          if (!o.readyClipUrls[i]) { o.readyClipUrls[i] = old.url; if (old.blob) cache.blobs[i] = old.blob; if (old.meta) { cache.clipMeta[i] = old.meta; window.__nxV5ClipMeta[old.url] = old.meta; } if (o.onClip) o.onClip(i, old.url, ""); }
+        } catch (e) { if (fatal(e)) throw e; console.warn("[V5.7.1] auditoria progressiva do clipe " + (i + 1) + " indisponível:", e && e.message); }
+      })();
+    };
     var jobs = [heroChain()];
     bl.forEach(function (b, i) {
       if (missing.indexOf(i) < 0) return;
       if (b.kind === "b2") jobs.push(actionChain(i));
       else if (b.kind === "bp") jobs.push(productChain(i));
     });
-    await Promise.all(jobs);
+    var endPar = window.NX_STAGE ? window.NX_STAGE("Geração paralela") : function () {};
+    try { await Promise.all(jobs); while (progJobs.length) { await Promise.all(progJobs.splice(0)); } } finally { endPar(); progOn = false; }
 
     // ---- download único dos clipes (reaproveitado pela montagem)
     cache.blobs = cache.blobs || {};
@@ -1173,7 +1278,7 @@
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },

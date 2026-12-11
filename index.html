@@ -6625,6 +6625,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       comp.attack.value = 0.003;
       comp.release.value = 0.09;
       comp.connect(offCtx.destination);
+      // v5.7.1: faixas (stems) INDEPENDENTES com ganho próprio, todas somadas no mesmo compressor/master (nível total inalterado: todas em 1,0)
+      const stem = {};
+      ["voice", "music", "whoosh", "impact", "sfx"].forEach((k) => { const g = offCtx.createGain(); g.gain.value = 1; g.connect(comp); stem[k] = g; });
+      window.__nxStems = { faixas: ["narracao", "musica", "whooshes", "impactos", "sfx_ambiente"], ganho: { narracao: 1, musica: 1, whooshes: 1, impactos: 1, sfx_ambiente: 1 }, ducking: "musica: -5 dB sob a voz (22ms/75ms) + -3 dB em cada corte" };
 
       const startAt = 0.0;
       if (voiceDecodedForSubs) {
@@ -6637,7 +6641,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const vRms = nxStemRms(voiceDecodedForSubs, totalSec);
         if (vRms > 0.003) vg.gain.setValueAtTime(Math.max(0.5, Math.min(2.6, 0.17 / vRms)), startAt);
         vSrc.connect(vg);
-        vg.connect(comp);
+        vg.connect(stem.voice);
         vSrc.start(startAt + (window.__nxVoiceOffset || 0), voiceTrimForSubs);
         vSrc.stop(totalSec + 0.04);
       }
@@ -6698,7 +6702,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           for (let si = 1; si < segments.length; si++) { const ct = segments[si].start; if (!(ct > 0.2) || ct >= totalSec - 0.3) continue; md.gain.setTargetAtTime(0.7, Math.max(0, ct - 0.06), 0.025); md.gain.setTargetAtTime(1, ct + 0.09, 0.11); }
           mn.connect(md); md.connect(eqLow);
         } else mn.connect(eqLow);
-        eqLow.connect(eqHigh); eqHigh.connect(comp);
+        eqLow.connect(eqHigh); eqHigh.connect(stem.music);
         console.info("[v146] trilha RMS", mRms.toFixed(3), "-> ganho de normalização", mNorm.toFixed(2));
         sSrc.start(startAt, dropOffset);
         sSrc.stop(totalSec + 0.04);
@@ -6720,7 +6724,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (isDualSfx || isV5Sfx) {
           const cleanScale = (voiceMixedOk ? 0.98 : 1.10) * (fxOn ? 1 : 0.85); // v151: SFX bem audíveis em cada corte
           // v171: whoosh estéreo + sub-drop cravados em TODAS as trocas (0,0 / 1,25 / 2,5 / 3,75 / 5,0 / 6,25 / 7,5 / 8,75 s); sub mais forte em 0,0 / 3,75 / 8,75 s
-          const sfxBus = offCtx.createGain(); sfxBus.gain.value = 1; sfxBus.connect(comp); // V5.5: faixa de SFX independente (whooshes + impactos + sons de uso), sincronizada aos cortes reais
+          const sfxBus = stem.whoosh; // V5.5: faixa de SFX independente (whooshes + impactos + sons de uso), sincronizada aos cortes reais
           const sfxDest = isV5Sfx ? sfxBus : comp;
           if (isV5Sfx) window.__nxV5SfxTrack = { events: [] };
           for (let idx = 0; idx < segments.length; idx++) {
@@ -6731,16 +6735,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (isV5Sfx) { window.__nxV5SfxN = (idx === 0 ? 0 : (window.__nxV5SfxN || 0)) + 1; if (idx === 0) window.__nxV5WhooshKinds = {}; }
             const wk = isV5Sfx ? (segments[idx].act && typeof segments[idx].act.sfxKind === "number" ? segments[idx].act.sfxKind : (idx * 2) % 6) : 0;
             scheduleTvWhoosh(offCtx, sfxDest, nBuf, cutT, cleanScale * (isV5Sfx ? 1.3 : 1), (segments[idx].v5Move && segments[idx].v5Move.pan < 0) ? -1 : (isV5Sfx ? 1 : (idx % 2 === 0 ? 1 : -1)), wk);
-            scheduleTvSubDrop(offCtx, sfxDest, cutT, (strong ? 1.15 : 0.80) * cleanScale);
+            scheduleTvSubDrop(offCtx, isV5Sfx ? stem.impact : sfxDest, cutT, (strong ? 1.15 : 0.80) * cleanScale);
             if (isV5Sfx) {
               window.__nxV5SfxTrack.events.push({ t: Number(cutT.toFixed(3)), kind: NX_WHOOSH_KINDS[wk], seg: idx, dur: Number((segments[idx].dur || 0).toFixed(3)) });
               const us = segments[idx].act && segments[idx].act.useSfx;
-              if (Array.isArray(us)) us.forEach((u) => { const ut = cutT + (segments[idx].dur || 0.8) * (Number(u[1]) || 0); scheduleUseSfx(offCtx, sfxDest, nBuf, ut, u[0], 0.9 * cleanScale); window.__nxV5SfxTrack.events.push({ t: Number(ut.toFixed(3)), kind: "uso:" + u[0], seg: idx }); });
+              if (Array.isArray(us)) us.forEach((u) => { const ut = cutT + (segments[idx].dur || 0.8) * (Number(u[1]) || 0); scheduleUseSfx(offCtx, isV5Sfx ? stem.sfx : sfxDest, nBuf, ut, u[0], 0.9 * cleanScale); window.__nxV5SfxTrack.events.push({ t: Number(ut.toFixed(3)), kind: "uso:" + u[0], seg: idx }); });
             }
           }
           if (totalSec >= 6) { // riser de tensão nos 1,2s finais, culminando em impacto grave logo antes do fim
-            scheduleTvRiser(offCtx, comp, totalSec - (totalSec > 10.5 ? 2.0 : 1.25), totalSec - 0.25, cleanScale); // v175: em 15/20/30s o riser cobre os 2s finais (13-15s, 18-20s, 28-30s)
-            scheduleTvSubDrop(offCtx, comp, totalSec - 0.25, 1.0 * cleanScale);
+            scheduleTvRiser(offCtx, isV5Sfx ? stem.impact : comp, totalSec - (totalSec > 10.5 ? 2.0 : 1.25), totalSec - 0.25, cleanScale); // v175: em 15/20/30s o riser cobre os 2s finais (13-15s, 18-20s, 28-30s)
+            scheduleTvSubDrop(offCtx, isV5Sfx ? stem.impact : comp, totalSec - 0.25, 1.0 * cleanScale);
           }
         } else {
         scheduleSoftSubHit(offCtx, comp, 0.0, 0.85 * sfxScale);
@@ -7179,6 +7183,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             }
           }
         } catch {}
+      }
+      if (window.__nxV5Active && soundtrackDecoded && window.NX_V5 && typeof window.NX_V5.beatGrid === "function") { // v5.7.1: grade REAL de batidas (BPM + fase) — os cortes pousam em beats; a duração total não muda
+        try { const bg = window.NX_V5.beatGrid(soundtrackDecoded, totalSec); window.__nxV5BeatGrid = bg; if (bg && bg.ok) { beatPeaks = bg.beats; console.info("[v5.7.1] grade musical:", bg.bpm + " BPM", "confiança", bg.confidence.toFixed(2), "downbeats", bg.downbeats.length); } } catch (e) { console.warn("[v5.7.1] grade de batidas indisponível:", e && e.message); }
       }
       if (!beatPeaks.length && window.__nxTrackAnalysis && Array.isArray(window.__nxTrackAnalysis.peaks)) {
         beatPeaks = window.__nxTrackAnalysis.peaks;
@@ -7768,6 +7775,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           if (hasAudioNeed && aCfg) {
             if (secEl) secEl.textContent = `Mixando áudio HD + Whooshes${soundtrackDecoded && window.__nxMixedTrackName ? " • trilha: " + window.__nxMixedTrackName : ""}...`;
             console.info("[v141] mixando:", { trilha: window.__nxMixedTrackName || null, voz: Boolean(voiceDecodedForSubs), sfx: Boolean(withSfx) });
+            const nxEndMix = window.NX_STAGE ? window.NX_STAGE("Mixagem") : () => {};
             mixedAudioBuf = await mixMasterAudioOffline({
               totalSec,
               segments,
@@ -7781,7 +7789,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               withSfx,
               fxOn
             });
+            nxEndMix();
           }
+          try { window.__nxEndMont = window.NX_STAGE ? window.NX_STAGE("Montagem MP4") : null; } catch (e) {}
 
           const target = new muxerLib.ArrayBufferTarget();
           const muxer = new muxerLib.Muxer({
@@ -7949,11 +7959,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             audioEncoder.close();
           }
           muxer.finalize();
+          try { if (window.__nxEndMont) window.__nxEndMont(); } catch (e) {}
 
           const outBlob = new Blob([target.buffer], { type: "video/mp4" });
           { // v5.6.3: saída final precisa ser MP4 verdadeiro (ftyp nos bytes 4..8)
             const h = new Uint8Array(target.buffer, 0, 12);
             if (String.fromCharCode(h[4], h[5], h[6], h[7]) !== "ftyp") throw new Error("Exportação inválida: o MP4 final não contém o box ftyp.");
+            try { if (window.NX_V5 && window.NX_V5.clearJobs) window.NX_V5.clearJobs(); } catch (e) {} // v5.7.1: produção concluída — jobs persistidos não são mais necessários
           }
           cleanupLoaded();
           if (activeVideoBlobUrl) URL.revokeObjectURL(activeVideoBlobUrl);
@@ -9320,6 +9332,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let aiMusicStatus = isMuteBuildStart ? "mudo (Modo Limpo 100% Puro)" : (preloadedMusicBuf || aiMusicUrl ? `pronta ✓ (reaproveitada 0 cr)` : (mKey === "mute" ? "mudo" : (mKey === "custom" ? `MP3: ${customAudioName}` : "iniciando...")));
       let aiVoiceStatus = isMuteBuildStart ? "desativada (Modo Limpo 100% Puro)" : (preloadedVoiceBuf || aiVoiceUrl ? `pronta ✓ (reaproveitada 0 cr)` : (!wantsVoice ? "desativada" : (savedVoiceBuf ? `pronta ✓ (${savedVoiceMeta})` : "iniciando...")));
 
+      try { if (window.NX_STAGE_RESET && window.__nxV5Active !== false) window.NX_STAGE_RESET(); } catch (e) {}
       let musicPromise = Promise.resolve(isMuteBuildStart ? null : aiMusicUrl);
       if (!isMuteBuildStart && !preloadedMusicBuf && !aiMusicUrl && mKey !== "mute" && mKey !== "custom" && MUSIC_PROMPTS[mKey] && !isVeoNative) {
         musicPromise = (async () => {
@@ -9336,6 +9349,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let voicePromise = Promise.resolve(isMuteBuildStart ? null : aiVoiceUrl);
       if (!isMuteBuildStart && !preloadedVoiceBuf && !aiVoiceUrl && wantsVoice && !savedVoiceBuf && voiceScriptText) {
         voicePromise = (async () => {
+          const nxEndVoz = window.NX_STAGE ? window.NX_STAGE("Locução") : () => {};
           const res = await generateVoiceWithTripleFallback(voiceScriptText, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, (st) => { aiVoiceStatus = st; }, runSignal);
           if (res && res.audioUrl) {
             aiVoiceUrl = res.audioUrl;
@@ -9350,6 +9364,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           } else if (res && res.error) {
             noteMsg += ` | Aviso voz: ${res.error}`;
           }
+          nxEndVoz();
           return aiVoiceUrl;
         })();
       } else if (!isCleanBuildStart && wantsCaptionsEarly && (savedVoiceUrl || aiVoiceUrl) && !parallelWhisperChunks) {
@@ -10014,7 +10029,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             await window.NX_V5.generate({
               signal: runSignal, sec: targetSec, hero: window.__nxHeroPngDataUrl || "", readyClipUrls,
               onStatus: (i, msg) => { if (pipeStates[i]) { pipeStates[i].status = msg; if (/^❌/.test(msg)) { cutErrors[i] = msg; lastClipErrorMsg = msg; } } },
-              onClip: (i, url, kf) => { readyClipUrls[i] = url; if (kf) keyframeUrls[i] = kf; if (!preloadedMediaBlobs[i] && !nxDl[i] && window.NX_V5.mark) { const t0 = Date.now(); nxDl[i] = fetchMediaBlob(url).then((b) => { preloadedMediaBlobs[i] = b; window.NX_V5.mark("download clipe " + (i + 1), Date.now() - t0); }).catch(() => {}); } if (pipeStates[i]) { pipeStates[i].done = true; pipeStates[i].status = "3D PRONTO ✓"; } renderPipelineUI(); }
+              onClip: (i, url, kf) => { readyClipUrls[i] = url; if (kf) keyframeUrls[i] = kf; if (window.NX_V5.mark) { const t0 = Date.now(); nxDl[i] = fetchMediaBlob(url).then((b) => { if (readyClipUrls[i] !== url) return; preloadedMediaBlobs[i] = b; window.NX_V5.mark("download clipe " + (i + 1), Date.now() - t0); }).catch(() => {}); } if (pipeStates[i]) { pipeStates[i].done = true; pipeStates[i].status = "3D PRONTO ✓"; } renderPipelineUI(); }
             });
           } catch (v5err) {
             if (v5err && v5err.message === "ABORTED_RUN") { if (!userCancelled && !finishEarly) fatalErrorMsg = "Geração interrompida."; }
@@ -10022,7 +10037,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           try { await Promise.all(Object.values(window.__nxV5Dl || {})); } catch (e) {}
           try { console.info('[V5.7] tempos reais por etapa (ms):'); console.table(window.NX_V5.timingReport()); } catch (e) {}
-          { const nxB = window.NX_V5.blobs(); readyClipUrls.forEach((u, i) => { if (u && nxB[i] && !preloadedMediaBlobs[i]) preloadedMediaBlobs[i] = nxB[i]; }); }
+          { const nxB = window.NX_V5.blobs(); readyClipUrls.forEach((u, i) => { if (u && nxB[i]) preloadedMediaBlobs[i] = nxB[i]; }); /* v5.7.1: o blob auditado/atual (inclusive regenerado) sempre prevalece */ }
           // baixa cada bloco 1x (os cortes internos do Bloco 2 compartilham o mesmo MP4)
           await Promise.all(readyClipUrls.map(async (u, i) => { if (u && !preloadedMediaBlobs[i]) { try { preloadedMediaBlobs[i] = await fetchMediaBlob(u); } catch (e) { console.warn("[V5] download do bloco " + (i + 1) + " falhou:", e && e.message || e); } } }));
         } else {
@@ -19061,8 +19076,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=571"></script>
-  <script src="./nexora-homologacao.js?v=571"></script>
+  <script src="./nexora-v5-commercial.js?v=572"></script>
+  <script src="./nexora-homologacao.js?v=572"></script>
 
 <script>
 (function(){
