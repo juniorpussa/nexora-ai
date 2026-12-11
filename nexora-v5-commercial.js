@@ -695,28 +695,6 @@
     finally { URL.revokeObjectURL(u); }
     return { ok: worst < 0.03, skipped: false, worst: worst, edgeOnly: true };
   }
-  // V5.6.1: FALLBACK SEGURO — clipe de 5s a partir do quadro higienizado (recorte sobre a plataforma, sem mão) com movimento 3D controlado:
-  // zoom 4–8% (macro 4–15%), deslocamento lateral ~3,7%, giro orbital simulado (cisalhamento/escala horizontal ~5–10°) e estabilização final. Nunca bloqueia a montagem.
-  async function safeMotionClip(frameUrl, macro, dir) {
-    var bmp = await loadBitmap(await dataOrUrlToBlob(frameUrl));
-    var c = document.createElement("canvas"); c.width = W; c.height = H; var g = c.getContext("2d");
-    var stream = c.captureStream(24), mt = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].filter(function (m) { return window.MediaRecorder && MediaRecorder.isTypeSupported(m); })[0] || "";
-    var rec = new MediaRecorder(stream, mt ? { mimeType: mt, videoBitsPerSecond: 6000000 } : { videoBitsPerSecond: 6000000 }), parts = [];
-    rec.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
-    var done = new Promise(function (ok) { rec.onstop = ok; });
-    var DUR = 5, FPS = 24, N = DUR * FPS, sleepF = function (ms) { return typeof window.NX_WSLEEP === "function" ? window.NX_WSLEEP(ms) : new Promise(function (r) { setTimeout(r, ms); }); };
-    rec.start(); var t0 = performance.now();
-    for (var f = 0; f < N; f++) {
-      var t = f / (N - 1), e = t < 0.8 ? t / 0.8 : 1, k = e * e * (3 - 2 * e); // estabiliza no último 1s
-      var z = 1 + (macro ? 0.15 : 0.08) * k, ang = (macro ? 0.05 : 0.09) * Math.sin(Math.PI * k) * (dir || 1), dx = (dir || 1) * W * 0.037 * (k - 0.5);
-      g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-      g.translate(W / 2 + dx, macro ? H * 0.56 : H / 2); g.transform(Math.cos(ang), Math.sin(ang) * 0.06, 0, 1, 0, 0); g.scale(z, z);
-      g.drawImage(bmp, -W / 2, macro ? -H * 0.56 : -H / 2, W, H);
-      var wait = t0 + (f + 1) * (1000 / FPS) - performance.now(); if (wait > 0) await sleepF(wait);
-    }
-    rec.stop(); await done;
-    return new Blob(parts, { type: (mt || "video/webm").split(";")[0] });
-  }
   // movimento de câmera/produto nos clipes de produto (órbita, push-in, macro): deve haver deslocamento global ou zoom mensurável
   async function productMotion(blob) {
     var u = URL.createObjectURL(blob), W8 = 64, H8 = 112, sc = [];
@@ -1097,20 +1075,6 @@
       if (!o.readyClipUrls[pi]) { o.readyClipUrls[pi] = oldUrl; if (oldBlob) cache.blobs[pi] = oldBlob; if (oldMeta) { cache.clipMeta[pi] = oldMeta; if (oldUrl) window.__nxV5ClipMeta[oldUrl] = oldMeta; } if (o.onClip) o.onClip(pi, oldUrl, ""); return false; }
       await loadBlobs(); return true;
     };
-    // V5.6.1: FALLBACK SEGURO — recorte higienizado sobre a plataforma com movimento 3D controlado (nunca bloqueia a montagem final)
-    var useSafe = async function (pi) {
-      var b = bl[pi], frame = b.kind === "b3" ? cache.heroFrame : b.kind === "b1" ? cache.endFrame : (cache["bpFrame" + b.variant + "s2"] || cache["bpFrame" + b.variant + "s0"]);
-      if (!frame) return false;
-      try {
-        st(pi, "fallback seguro: recorte higienizado com movimento 3D controlado...");
-        var blob = await safeMotionClip(frame, b.kind === "bp" && b.variant % 2 === 1, b.variant % 2 ? -1 : 1), url = URL.createObjectURL(blob);
-        var meta = { v: VERSION, kind: b.kind, variant: b.variant, idx: pi, at: Date.now(), sanitized: true, safeFallback: true };
-        cache.clipMeta[pi] = meta; window.__nxV5ClipMeta[url] = meta; cache.blobs[pi] = blob; o.readyClipUrls[pi] = url;
-        if (o.onClip) o.onClip(pi, url, frame);
-        cache.audit.hands[pi] = { ok: true, fallback: true, worst: 0 };
-        return true;
-      } catch (e) { console.warn("[V5] fallback seguro indisponível:", e && e.message); return false; }
-    };
     cache.regened = cache.regened || {}; cache.audit = { activityDup: [], hands: {}, productMotion: {}, notes: [] };
 
     // ---- AUDITORIA 1: ATIVIDADE REPETIDA (mesma atividade em cenas diferentes) -> regenera só a cena repetida com atividade nova
@@ -1160,8 +1124,8 @@
           if (okRegen) { hv = await handInVideo(cache.blobs[pi], base); cache.audit.hands[pi] = hv; why = !hv.ok ? "mão/pele ainda presente na borda do clipe de produto" : ""; }
         }
         if (why && !hv.ok) {
-          // ainda acusa pele na borda externa: usa o recorte higienizado + movimento 3D controlado (nunca bloqueia a montagem); só bloqueia se nem o quadro higienizado existir
-          if (!(await useSafe(pi))) cache.blocking.push({ idx: pi, reason: why });
+          // V5.7.2: SEM fallback de foto animada — vídeo reprovado após a retentativa bloqueia a montagem (só este clipe pode ser regenerado pelo usuário)
+          cache.blocking.push({ idx: pi, reason: why });
         }
       }
     } catch (e) { if (fatal(e)) throw e; console.warn("[V5] auditoria de produto indisponível:", e && e.message); }
