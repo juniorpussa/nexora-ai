@@ -56,7 +56,7 @@ Regra de honestidade: testes verdes ≠ 62 módulos prontos. "Testado" = coberto
 | Premium Product Studio (Sony A7 IV 85 mm f/1.4, label lock), Macro Engine, zoom de rótulo, órbita suave | **IH** (prompts e câmera testados; resultado visual precisa de clipe real) |
 | Hero Shot luxuoso com preservação dos detalhes originais | **IH** (prompt testado) |
 | Movimento real dos personagens (auditoria de fluxo óptico) | **IH** |
-| Otimização do tempo (metas 8→5→3 min) | **PI** (instrumentação e paralelismo feitos; meta só mensurável em produção) |
+| Otimização do tempo (metas 8→5→3 min) | **PI** — medido localmente (`node tests/bench.cjs`, Chrome headless): mixagem das pistas ≈ 0,4 s; codificação H.264 1080×1920 de 450 quadros ≈ 4,8 s. A montagem local NÃO é o gargalo; o tempo total é dominado pela fila/GPU do fal.ai (só mensurável com geração real). Instrumentação, paralelismo (3→2 jobs), música/voz em paralelo e cache já implementados |
 | Funções travadas (birefnet, 60 vozes, zona segura, login/créditos/estorno, chaves) | **IT** (testes de regras travadas; nada alterado) |
 
 ## Pendências externas (não resolvíveis sem créditos/humano)
