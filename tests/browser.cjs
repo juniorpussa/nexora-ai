@@ -320,6 +320,24 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   ok("plataformas SEM margem oficial verificada (Shorts, Kwai…) são listadas em 'naoVerificadas' e não recebem margem inventada", SZ.unk.naoVerificadas.join() === "youtube_shorts,kwai" && SZ.unk.plataformasUsadas.length === 0 && SZ.mix.naoVerificadas.join() === "kwai" && SZ.mix.plataformasUsadas.join() === "tiktok", [SZ.unk, SZ.mix]);
   const SP = await page.evaluate(() => { const V = window.NX_V5, it = { act: { product: true, v5Kind: "b3" }, v5Move: { z0: 1.05, z1: 1.08 } }; const a = V.captionPlacement(it, 0.04); V.setSafePlatforms(["tiktok_shop", "instagram_reels_ads"]); const b = V.captionPlacement(it, 0.04); V.setSafePlatforms(["tiktok_shop"]); return { a, b, z: window.__nxSafeZone }; });
   ok("a legenda respeita a zona escolhida: com Reels+TikTok o centro da legenda sobe e sua base nunca passa de 65% da altura", SP.b.center + 0.02 <= 0.65 + 1e-6 && SP.b.center <= SP.a.center + 1e-9, SP);
+  console.log("\n9. Ancoragem do produto na superfície REAL (compose no Chrome, superfícies de alturas diferentes)");
+  const AN = await page.evaluate(async () => {
+    const V = window.NX_V5, W = 720, Hh = 1280, out = [];
+    const bgBlob = (edgeY, podium) => new Promise((res) => { const c = document.createElement("canvas"); c.width = W; c.height = Hh; const g = c.getContext("2d"); g.fillStyle = "#14171d"; g.fillRect(0, 0, W, edgeY); g.fillStyle = "#9aa0a8"; g.fillRect(0, edgeY, W, podium ? 0.12 * Hh : Hh - edgeY); if (podium) { g.fillStyle = "#3a3d44"; g.fillRect(0, edgeY + 0.12 * Hh, W, Hh); } c.toBlob(res, "image/png"); });
+    const cutC = document.createElement("canvas"); cutC.width = 200; cutC.height = 400; const cg = cutC.getContext("2d"); cg.fillStyle = "#c0392b"; cg.fillRect(0, 0, 200, 400); const cut = cutC.toDataURL("image/png");
+    const bottomOf = async (dataUrl) => { const im = new Image(); im.src = dataUrl; await im.decode(); const c = document.createElement("canvas"); c.width = W; c.height = Hh; const g = c.getContext("2d"); g.drawImage(im, 0, 0, W, Hh); const px = g.getImageData(W / 2 - 40, 0, 80, Hh).data; let last = -1, first = -1; for (let y = 0; y < Hh; y++) { const i = (y * 80 + 40) * 4; if (px[i] > 170 && px[i + 1] < 90 && px[i + 2] < 80) { if (first < 0) first = y; last = y; } } return { first, last, h: last - first + 1 }; };
+    const last = () => window.__nxV5Anchors[window.__nxV5Anchors.length - 1];
+    for (const e of [0.50, 0.58, 0.66, 0.74]) { const url = await V.compose(await bgBlob(Math.round(e * Hh), false), cut, 0.44, 0.67), b = await bottomOf(url); out.push({ edge: e, bottom: b.last / Hh, top: b.first / Hh, h: b.h / Hh, anchor: last() }); }
+    const url2 = await V.compose(await bgBlob(Math.round(0.60 * Hh), true), cut, 0.44, 0.67), b2 = await bottomOf(url2); out.push({ edge: "podium", bottom: b2.last / Hh, top: b2.first / Hh, h: b2.h / Hh, anchor: last() });
+    const flat = document.createElement("canvas"); flat.width = W; flat.height = Hh; const fg = flat.getContext("2d"); fg.fillStyle = "#555"; fg.fillRect(0, 0, W, Hh); const fb = await new Promise((r) => flat.toBlob(r, "image/png")); const url3 = await V.compose(fb, cut, 0.44, 0.67), b3 = await bottomOf(url3); out.push({ edge: "liso", bottom: b3.last / Hh, top: b3.first / Hh, h: b3.h / Hh, anchor: last() });
+    return out;
+  });
+  AN.slice(0, 3).forEach((r) => ok("superfície em " + Math.round(r.edge * 100) + "% da altura: produto apoiado na base-alvo (60%), modo " + r.anchor.mode + ", detectada " + r.anchor.detectada, Math.abs(r.bottom - 0.60) < 0.015 && r.anchor.mode === "counter" && r.h <= 0.405, JSON.stringify(r)));
+  ok("superfície muito baixa (74%): reenquadrar exigiria >1,45× — NÃO força: cai no estúdio controlado e o produto continua apoiado em 60%", AN[3].anchor.mode === "studio" && Math.abs(AN[3].bottom - 0.60) < 0.015, JSON.stringify(AN[3]));
+  ok("pódio de borda dupla: produto apoiado em 60% sobre o topo (modo " + AN[4].anchor.mode + ")", Math.abs(AN[4].bottom - 0.60) < 0.015 && AN[4].anchor.mode === "podium", JSON.stringify(AN[4]));
+  ok("fundo liso (sem superfície identificável): estúdio controlado com piso conhecido e produto apoiado em 60%", AN[5].anchor.mode === "studio" && Math.abs(AN[5].bottom - 0.60) < 0.015, JSON.stringify(AN[5]));
+  ok("a superfície detectada MUDA entre os casos e o fundo é reenquadrado de forma diferente (não há altura fixa)", new Set(AN.slice(0, 3).map((r) => r.anchor.escalaFundo)).size >= 2 && new Set(AN.slice(0, 3).map((r) => r.anchor.detectada)).size === 3, JSON.stringify(AN.slice(0, 3).map((r) => [r.anchor.detectada, r.anchor.escalaFundo])));
+
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");
   process.exit(fail ? 1 : 0);

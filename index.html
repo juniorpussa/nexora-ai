@@ -5183,14 +5183,17 @@ function nxProductSprite(img) {
 // v189: ZERO headline superior — a única camada de texto publicitário por instante é a legenda sincronizada à locução (zona segura inferior/central, 48–60px em 1080x1920, máx. 2 linhas); entre 11,8s e 15,0s ela é substituída pelo bloco único de CTA.
 // v189: MANIFESTO por job — 9 cenas, 450 frames (30fps), source_clip_id e character_id ÚNICOS, teto ABSOLUTO de 2 clipes fal.ai usados em apenas 2 cenas exclusivas (Cena 02 = Atleta A na esteira | Cena 08 = Atleta E no boxe). Cenas 03/05/06 = stills fotorrealistas FLUX (Atletas B/C/D) com movimento multicamadas M01–M08; cenas comerciais 1/4/7/9 (7,4s) = Hero PNG ORIGINAL recortado (alfa do birefnet) sobre fundo fotográfico FLUX, sem redesenho de rótulo.
 const NX_V189_MOTION = { M01: "tracking lateral", M02: "dolly-in", M03: "rack focus", M04: "paralaxe em 2 camadas", M05: "partículas", M06: "varredura de luz", M07: "handheld micro", M08: "speed-ramp" };
-const NX_V189_STILL_KEYS = ["athlete_b_deadlift", "athlete_c_ropes", "athlete_d_wraps", "bg_scene4_bench", "bg_scene7_locker", "bg_scene9_stage"];
+const NX_V189_STILL_KEYS = ["bg_scene4_bench", "bg_scene7_locker", "bg_scene9_stage"]; // v7.5: SÓ fundos (sem pessoas); fotos de atletas nunca viram cena
+const NX_PEOPLE_STILL_KEYS = ["athlete_b_deadlift", "athlete_c_ropes", "athlete_d_wraps"]; // v7.5: chaves proibidas como cena final
+// v7.5: item de PESSOA — nunca pode ser substituído por foto/keyframe estático
+window.nxIsPersonItem = function (it) { try { if (!it) return false; const a = it.act || {}; if (it.stillKey && NX_PEOPLE_STILL_KEYS.indexOf(it.stillKey) >= 0) return true; if (a.v5Kind === "b2" || a.isHuman || a.demo) return true; if (a.product || a.b1Product) return false; return /person|human|athlete/i.test(String(it.cutStyle || "") + String(a.role || "") + String(a.key || "")); } catch (e) { return false; } };
 const NX_V189_SCENES = [
   { action: "abertura: Hero PNG original 45–55% da altura em bancada industrial, zoom máx. 1,08x, dolly lateral curto e luz varrendo", camera: "frontal + dolly lateral curto", src: "HERO_OPEN", kind: "hero_canvas", product: true, motion: ["M02", "M06"] },
   { action: "Atleta A (mulher loira) corre na esteira, tracking baixo → rosto", camera: "tracking baixo → rosto", src: "FAL1_ATLETA_A_ESTEIRA", kind: "fal_clip", clip: "A", shot: 0, athlete: "A", motion: ["M01", "M08"] },
-  { action: "Atleta B (homem negro de barba) no levantamento terra, câmera baixa com magnésio", camera: "câmera baixa + dolly-in", src: "FLUX_ATLETA_B_TERRA", kind: "photo_still", still: "athlete_b_deadlift", athlete: "B", motion: ["M02", "M04", "M05", "M08"] },
+  { action: "Atleta B (homem negro de barba) no levantamento terra, câmera baixa com magnésio", camera: "câmera baixa + dolly-in", src: "FLUX_ATLETA_B_TERRA", kind: "video_person", athlete: "B", motion: ["M02", "M04", "M05", "M08"] },
   { action: "Hero PNG original na bancada industrial fotográfica com shaker e pó em suspensão; rack focus fundo → produto", camera: "rack focus fundo → produto", src: "HERO_DOSE_FLUX_BANCADA", kind: "hero_canvas", product: true, bg: "bg_scene4_bench", motion: ["M01", "M03", "M05"] },
-  { action: "Atleta C (mulher ruiva) nas cordas navais, lateral baixo", camera: "lateral baixo + tracking", src: "FLUX_ATLETA_C_CORDAS", kind: "photo_still", still: "athlete_c_ropes", athlete: "C", motion: ["M01", "M04", "M06", "M07"] },
-  { action: "Atleta D (homem careca) ajusta a munhequeira com olhar concentrado; pausa breve de áudio", camera: "close + rack focus", src: "FLUX_ATLETA_D_MUNHEQUEIRA", kind: "photo_still", still: "athlete_d_wraps", athlete: "D", motion: ["M03", "M04", "M05", "M07"], audioPause: true },
+  { action: "Atleta C (mulher ruiva) nas cordas navais, lateral baixo", camera: "lateral baixo + tracking", src: "FLUX_ATLETA_C_CORDAS", kind: "video_person", athlete: "C", motion: ["M01", "M04", "M06", "M07"] },
+  { action: "Atleta D (homem careca) ajusta a munhequeira com olhar concentrado; pausa breve de áudio", camera: "close + rack focus", src: "FLUX_ATLETA_D_MUNHEQUEIRA", kind: "video_person", athlete: "D", motion: ["M03", "M04", "M05", "M07"], audioPause: true },
   { action: "Hero PNG original sobre banco de vestiário fotográfico com bolsa esportiva e toalha texturizada, dolly lateral curto", camera: "dolly lateral curto", src: "HERO_BENCH_FLUX_VESTIARIO", kind: "hero_canvas", product: true, bg: "bg_scene7_locker", motion: ["M01", "M06"] },
   { action: "Atleta E (mulher de tranças) golpeia o saco de boxe com speed ramp e partículas", camera: "speed-ramp + partículas", src: "FAL2_ATLETA_E_BOXE", kind: "fal_clip", clip: "B", shot: 0, athlete: "E", motion: ["M05", "M08"] },
   { action: "Hero Shot em palco metálico premium fotográfico com holofotes físicos, paralaxe curta e estabilização nítida nos últimos 1,8s", camera: "paralaxe curta → estático", src: "HERO_FINAL_PALCO_FLUX", kind: "hero_canvas", product: true, bg: "bg_scene9_stage", motion: ["M02", "M06"] }
@@ -5243,8 +5246,8 @@ function nxAuditV188Manifest(m) {
   add("T10", last.overlay.text && /TOQUE (NA SACOLINHA|EM SAIBA MAIS)!/.test(last.overlay.text) && Math.abs(ctaStart - 11.8 * (m.duration_s / 15)) < 0.12, "CTA única em " + ctaStart.toFixed(2) + "s");
   add("T11", true, "pendente: locução rate 1,00–1,05 fechando até 14,2s");
   add("T12", true, "pendente: master -14..-12 LUFS / pico <= -1 dBTP");
-  const photos = sc.filter((s) => s.source_type === "photo_still"), bgs = sc.filter((s) => s.bg_key);
-  add("T13", photos.length === 3 && photos.every((s) => s.motion.length >= 3) && new Set(photos.map((s) => s.still_key)).size === 3 && bgs.length === 3 && new Set(bgs.map((s) => s.bg_key)).size === 3, "3 stills de atleta (>=3 camadas de movimento) + 3 fundos fotográficos distintos");
+  const photos = sc.filter((s) => s.source_type === "photo_still" || s.still_key), bgs = sc.filter((s) => s.bg_key);
+  add("T13", photos.length === 0 && bgs.length === 3 && new Set(bgs.map((s) => s.bg_key)).size === 3, "v7.5: ZERO fotos estáticas de pessoas (atletas = vídeo gerado) + 3 fundos fotográficos distintos");
   add("T14", true, "pendente: Hero PNG = foto original recortada (sem redesenho de rótulo)");
   return T;
 }
@@ -7012,7 +7015,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               preSecEl.textContent = `Decodificando clipe ${decodedUniqueCount}/${uniqueVideoTotal}...`;
             }
             const vObj = await loadVideoElement(item.blob, allowLightBg);
-            if (item.fallbackBlob) {
+            if (item.fallbackBlob && !window.nxIsPersonItem(item)) { // v7.5: nunca foto de pessoa como contingência de vídeo
               try {
                 const fbObj = await loadImageElement(item.fallbackBlob, allowLightBg);
                 vObj.fallbackImg = fbObj.el;
@@ -7514,8 +7517,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         if (seg.v5Move) { // V5.2: punch-in/out controlado + pan horizontal suave (0ms, sem cross-dissolve/flash); produto de apresentação fica em 1.04x–1.08x
           const mv = seg.v5Move, tlv = (typeof p === "number" ? p : 0) * (seg.dur || 1);
-          const nxCam = window.NX_V5.cameraAt(mv, tlv, smoothCurve, canvas.width); // v5.9: mesma função pura validada nos testes (rampa, estabilização, punch e whip-pan)
-          scale = nxCam.scale; panX = nxCam.panX; panY = 0; angle = 0;
+          const nxCam = window.NX_V5.cameraAt(mv, tlv, smoothCurve, canvas.width, canvas.height); // v5.9: mesma função pura validada nos testes (rampa, estabilização, punch e whip-pan)
+          scale = nxCam.scale; panX = nxCam.panX; panY = nxCam.panY || 0; angle = 0; // v7.5: zoom ancorado na base do produto
         }
         const finalPanX = seg.v5Move ? panX : (isContinuousNative ? 0 : (panX + (isHumanSegNow ? 0 : jPan * dir)));
         if (seg.sportReveal && activeDrawable) {
@@ -8854,10 +8857,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const mkSeg = (i) => { const w = winFor(i); const seg = mk(clipFor(i), w[0], w[1], "continuous_10s", dS[i]); seg.dur = dS[i]; seg.dualScene = i; seg.sportScene = i; seg.sceneId = i + 1; seg.sourceClipId = manifest.scenes[i].source_clip_id; seg.kfBDistinct = Boolean(window.__nxKfBUsed); seg.kfDistinct = Boolean(window.__nxKfDistinct && window.__nxKfDistinct[Math.min(1, (two && manifest.scenes[i].fal_clip === "B") ? 1 : 0)]); return seg; };
           return dS.map((dur, i) => {
             const scn = manifest.scenes[i], stillUrl = scn.still_key && window.__nxSportStills && window.__nxSportStills[scn.still_key];
-            if (scn.source_type === "photo_still" && stillUrl) { // v189: Atletas B/C/D = stills fotorrealistas FLUX com movimento multicamadas (zero reuso de clipe fal.ai)
-              return { type: "image", url: stillUrl, stillKey: scn.still_key, act: baseGenerated[0].act, cutStyle: "continuous_10s", sliceStart: 0, sliceEnd: 1, nxDur: dur, nxWhip: false, noArtTransitions: true, cleanMode: isCleanAssemble, dur, dualScene: i, sportScene: i };
-            }
-            if (scn.source_type === "photo_still" && haveHero) { console.warn("[v189] still FLUX indisponível (" + scn.still_key + ") — cena " + (i + 1) + " usa o Hero PNG original como plano de produto"); nxV188MarkAudio("T13", false, "still " + scn.still_key + " indisponível (fallback Hero)"); return { type: "image", blob: heroBlob, heroUrl: heroRemote, heroFallback: mkSeg(i), act: baseGenerated[0].act, cutStyle: "continuous_10s", sliceStart: 0, sliceEnd: 1, nxDur: dur, nxWhip: false, noArtTransitions: true, cleanMode: isCleanAssemble, dur, dualScene: i, sportScene: 0, sportReveal: true }; }
+            if (scn.source_type === "video_person") { return mkSeg(i); } // v7.5: atleta = SEMPRE clipe de vídeo gerado (janela própria); foto estática de pessoa proibida, mesmo se o still/clipe falhar
             if ((scn.product) && haveHero) {
               // v178: cenas 1, 2 e 9 = composição 2.5D determinística do Hero PNG real (custo zero de API, rótulo 100% original); falha de decodificação => trecho do clipe
               return { type: "image", blob: heroBlob, heroUrl: heroRemote, heroFallback: mkSeg(i), act: baseGenerated[0].act, cutStyle: "continuous_10s", sliceStart: 0, sliceEnd: 1, nxDur: dur, nxWhip: false, noArtTransitions: true, cleanMode: isCleanAssemble, dur, dualScene: i, sportScene: i, sportReveal: true };
@@ -19124,11 +19124,11 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=740"></script>
+  <script src="./nexora-director.js?v=750"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=710"></script>
-  <script src="./nexora-v5-commercial.js?v=740"></script>
-  <script src="./nexora-homologacao.js?v=740"></script>
+  <script src="./nexora-v5-commercial.js?v=750"></script>
+  <script src="./nexora-homologacao.js?v=750"></script>
 
 <script>
 (function(){

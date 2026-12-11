@@ -180,7 +180,7 @@
       var mk = function (k, dur, sa, sz, z, pan, extra, punch, mvx) {
         var mv = Object.assign({ z0: z[0], z1: z[1], pan: pan }, mvx || {});
         mv.punch = entryPunch(pn, dur, !!(extra && extra.product), k === 0); // v7.4: zoom de entrada em TODO plano (o parâmetro `punch` antigo deixou de limitar)
-        pn++; lastSign = pan < 0 ? -1 : 1;
+        if (extra && extra.product) mv.anchorY = TARGET_BASE; pn++; lastSign = pan < 0 ? -1 : 1;
         var first = k === 0, sfxKind;
         if (mv.whip) sfxKind = 6; // whip pan: whoosh lateral panorâmico
         else if (mv.ramp && !first) sfxKind = 7; // speed ramp: whoosh acelerado
@@ -316,14 +316,16 @@
   }
   // V5.9: TRANSFORMAÇÃO DE CÂMERA (função PURA usada pelo renderizador e pelos testes): escala + deslocamento por plano, com rampa, estabilização, punch e whip
   // mv = plano.v5Move; tl = tempo decorrido no plano (s); ee = progresso suavizado 0..1 do plano; canvasW = largura do canvas
-  function cameraAt(mv, tl, ee, canvasW) {
+  function cameraAt(mv, tl, ee, canvasW, canvasH) {
     ee = Math.min(1, Math.max(0, ee));
     if (mv.ramp) ee = Math.pow(ee, 1.8); // speed-ramp: começa lento e acelera
     if (mv.settle) ee = 1 - Math.pow(1 - ee, 2.2); // estabiliza no final (leitura da marca)
     var scale = mv.z0 + (mv.z1 - mv.z0) * ee, panX = mv.pan * (ee * 2 - 1);
     if (mv.punch && mv.punch.amt > 0) scale *= 1 + mv.punch.amt * Math.pow(Math.max(0, 1 - tl / mv.punch.dur), 2);
     if (mv.whip) { var wd = Math.pow(Math.max(0, 1 - tl / mv.whip.dur), 2); panX += mv.whip.dir * canvasW * 0.03 * wd; scale *= 1 + 0.07 * wd; }
-    return { scale: scale, panX: panX };
+    // v7.5: zoom ANCORADO no ponto de apoio (TARGET_BASE): o produto cresce para cima e a base/sombra de contato não sobe nem desce — nunca "descola" da superfície
+    var panY = (mv.anchorY != null && canvasH) ? (mv.anchorY - 0.5) * canvasH * (1 - scale) : 0;
+    return { scale: scale, panX: panX, panY: panY };
   }
   // V5.10: GEOMETRIA DE DESENHO (pura): o mesmo cálculo de drawCroppedCover (cover 9:16, limites de pan 7,2%/6%, escala 1,0–1,9 com piso anti-borda)
   function coverGeometry(cw, ch, crop, scale, panX, panY, angleRad) {
@@ -447,11 +449,12 @@
     return { top: z.top, bottom: z.bottom, side: z.side, areaUtil: { y0: z.top, y1: 1 - z.bottom, x0: z.side, x1: 1 - z.side }, pixels1080x1920: { topo: Math.round(z.top * 1920), base: Math.round(z.bottom * 1920), lateral: Math.round(z.side * 1080) }, plataformasUsadas: usadas, naoVerificadas: naoVerificadas, versao: SAFE_ZONES.versao };
   }
   function setSafePlatforms(list) { var z = safeZone(list); CAP_SAFE_BOTTOM = Number((1 - z.bottom).toFixed(4)); CAP_SAFE_TOP = z.top; CAP_DEFAULT = Math.min(CAP_DEFAULT, CAP_SAFE_BOTTOM - 0.075); try { window.__nxSafeZone = z; } catch (e) {} return z; }
+  // v7.5: zona protegida = PRODUTO INTEIRO (do topo da embalagem até a sombra de contato), não só o rótulo; segue o zoom ancorado na base. Plano sem o produto: nada a proteger.
   function labelZone(it) {
     var a = (it && it.act) || {}, mv = (it && it.v5Move) || {};
-    if (!a.product) return null; // plano sem o produto em destaque: sem rótulo a proteger
-    var zm = ((mv.z0 || 1) + (mv.z1 || mv.z0 || 1)) / 2, half = (mv.macro ? 0.14 : 0.11) * zm, cy = 0.5;
-    return { top: cy - half, bottom: cy + half, tipo: mv.macro ? "macro" : a.v5Kind === "b3" ? "hero" : "produto" };
+    if (!a.product) return null;
+    var zmax = Math.max(mv.z0 || 1, mv.z1 || mv.z0 || 1) * (1 + ((mv.punch && mv.punch.amt) || 0)), base = mv.anchorY != null ? mv.anchorY : TARGET_BASE, top = base - PROD_H_MAX * zmax, bottom = base + 0.012 * zmax;
+    return { top: Math.max(0, top), bottom: Math.min(1, bottom), tipo: mv.macro ? "macro" : a.v5Kind === "b3" ? "hero" : "produto", produtoInteiro: true };
   }
   function captionPlacement(it, bandH) {
     bandH = Math.max(0.01, Number(bandH) || 0.03); var z = labelZone(it), half = bandH / 2;
@@ -1327,13 +1330,53 @@
     return c.toDataURL("image/jpeg", 0.92);
   }
   // compõe o recorte HIGIENIZADO (alfa) sobre a plataforma premium: sombra de contato dupla + reflexo suave na superfície -> JPEG 720x1280 opaco (rótulo = pixels do PNG, sem redesenho)
+  // v7.5: ANCORAGEM NA SUPERFÍCIE REAL — nada de altura vertical fixa. A partir do perfil de luminância das linhas (faixa central do fundo gerado)
+  // acha as bordas da superfície de apoio (pódio/bancada): 2 bordas = topo do pódio (base a 65% do caminho traseira→frontal); 1 borda = bancada (base logo à frente da borda).
+  // Sem evidência segura => estúdio controlado com piso de posição conhecida (STUDIO_BASE). Função pura: testável sem DOM.
+  var TARGET_BASE = 0.60, STUDIO_BASE = TARGET_BASE, PROD_H_MAX = 0.40; // base fixa SÓ do estúdio controlado; no fundo gerado o FUNDO é reenquadrado para a superfície detectada cair em TARGET_BASE (deixa 11% de respiro sob o produto p/ legenda)
+  function anchorFromRows(rows, Hh) {
+    var n = rows.length || Hh, lo = Math.round(n * 0.46), hi = Math.round(n * 0.88), d = [], y, k;
+    var avg = function (a, b) { var t = 0, c = 0; for (var q = Math.max(0, a); q < Math.min(n, b); q++) { t += rows[q]; c++; } return c ? t / c : 0; };
+    for (y = lo; y < hi; y++) d.push({ y: y, v: avg(y + 1, y + 5) - avg(y - 4, y) });
+    var abs = d.map(function (e) { return Math.abs(e.v); }).sort(function (a, b) { return a - b; }), med = abs.length ? abs[Math.floor(abs.length / 2)] : 0;
+    var peaks = [], thr = Math.max(9, med * 5), minGap = Math.round(n * 0.03);
+    d.slice().sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); }).forEach(function (e) { if (Math.abs(e.v) < thr) return; if (peaks.every(function (q) { return Math.abs(q.y - e.y) >= minGap; })) peaks.push(e); });
+    peaks = peaks.slice(0, 2).sort(function (a, b) { return a.y - b.y; });
+    if (!peaks.length) return { ok: false, mode: "studio", base: STUDIO_BASE, conf: 0, why: "sem borda de superfície confiável" };
+    var conf = Math.abs(peaks[0].v) / (med + 2), base, mode;
+    if (peaks.length === 2 && peaks[1].y - peaks[0].y >= n * 0.04) { mode = "podium"; base = (peaks[0].y + 0.65 * (peaks[1].y - peaks[0].y)) / n; }
+    else { mode = "counter"; base = (peaks[0].y + n * 0.04) / n; }
+    if (base < 0.52 || base > 0.86) return { ok: false, mode: "studio", base: STUDIO_BASE, conf: conf, why: "borda fora da faixa plausível (" + base.toFixed(2) + ")" };
+    return { ok: true, mode: mode, base: Number(base.toFixed(4)), conf: Number(conf.toFixed(1)), edges: peaks.map(function (e) { return e.y / n; }) };
+  }
+  function rowsOf(g, w, h) { var x0 = Math.round(w * 0.30), cw = Math.round(w * 0.40), px = g.getImageData(x0, 0, cw, h).data, rows = new Array(h), y, x, t; for (y = 0; y < h; y++) { t = 0; for (x = 0; x < cw; x++) { var i = (y * cw + x) * 4; t += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; } rows[y] = t / cw; } return rows; }
+  // piso de estúdio controlado (opaco, 720x1280): parede escura + bancada com borda nítida em STUDIO_BASE-0.04 e gradiente de profundidade
+  function studioSurface() {
+    var c = document.createElement("canvas"); c.width = W; c.height = H; var g = c.getContext("2d"), top = H * (STUDIO_BASE - 0.07);
+    var wl = g.createLinearGradient(0, 0, 0, top); wl.addColorStop(0, "#0c0e13"); wl.addColorStop(1, "#1b1f27"); g.fillStyle = wl; g.fillRect(0, 0, W, top);
+    var fl = g.createLinearGradient(0, top, 0, H); fl.addColorStop(0, "#6d737d"); fl.addColorStop(0.35, "#434850"); fl.addColorStop(1, "#16181d"); g.fillStyle = fl; g.fillRect(0, top, W, H - top);
+    var rg = g.createRadialGradient(W / 2, top + H * 0.05, 10, W / 2, top + H * 0.05, W * 0.6); rg.addColorStop(0, "rgba(255,255,255,0.22)"); rg.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = rg; g.fillRect(0, top, W, H - top);
+    return c;
+  }
   async function compose(bgBlob, cutDataUrl, heightFrac, baseFrac, side) { var t0 = Date.now(); try { return await composeRaw(bgBlob, cutDataUrl, heightFrac, baseFrac, side); } finally { tmMark("compose", Date.now() - t0); } }
   async function composeRaw(bgBlob, cutDataUrl, heightFrac, baseFrac, side) {
     var bg = await loadBitmap(bgBlob), cutBmp = await loadBitmap(await (await fetch(cutDataUrl)).blob());
     var cut = cropToAlpha(cutBmp, 0.01);
     var c = document.createElement("canvas"); c.width = W; c.height = H; var g = c.getContext("2d");
-    var s = Math.max(W / bg.width, H / bg.height); g.drawImage(bg, (W - bg.width * s) / 2, (H - bg.height * s) / 2, bg.width * s, bg.height * s);
-    var ch = H * heightFrac, cs = ch / cut.height; var capW = side ? W * (side.maxW || 0.3) : W * 0.7; if (cut.width * cs > capW) cs = capW / cut.width;
+    var bc = document.createElement("canvas"); bc.width = W; bc.height = H; var bg2 = bc.getContext("2d"), s = Math.max(W / bg.width, H / bg.height); bg2.drawImage(bg, (W - bg.width * s) / 2, (H - bg.height * s) / 2, bg.width * s, bg.height * s);
+    // v7.5: a base do produto vem da SUPERFÍCIE detectada (não de número fixo): o fundo é reenquadrado (escala/translação em torno da borda) p/ o ponto de apoio cair em TARGET_BASE
+    var anc = null; try { anc = anchorFromRows(rowsOf(bg2, W, H), H); } catch (ae) { anc = null; }
+    var hint = baseFrac;
+    if (side) { baseFrac = (anc && anc.ok) ? anc.base : hint; g.drawImage(bc, 0, 0); anc = { ok: !!(anc && anc.ok), mode: anc && anc.ok ? anc.mode : "demo_hint", base: baseFrac, conf: anc ? anc.conf : 0 }; } // demonstração: cena humana intacta, o produto acompanha a bancada
+    else {
+      var kk = 1, ye = anc && anc.ok ? anc.base * H : 0, yt = TARGET_BASE * H;
+      if (anc && anc.ok) kk = Math.max(1, yt / ye, (H - yt) / (H - ye));
+      if (!anc || !anc.ok || kk > 1.45) { g.drawImage(studioSurface(), 0, 0); anc = { ok: false, mode: "studio", base: STUDIO_BASE, conf: anc ? anc.conf : 0, why: anc && anc.why || "reenquadramento excessivo" }; }
+      else { g.save(); g.translate(W / 2, yt); g.scale(kk, kk); g.translate(-W / 2, -ye); g.drawImage(bc, 0, 0); g.restore(); anc = { ok: true, mode: anc.mode, base: TARGET_BASE, conf: anc.conf, detectada: anc.base, escalaFundo: Number(kk.toFixed(3)) }; }
+      baseFrac = TARGET_BASE;
+    }
+    window.__nxV5Anchors = (window.__nxV5Anchors || []).concat([{ mode: anc.mode, base: anc.base, detectada: anc.detectada, escalaFundo: anc.escalaFundo, conf: anc.conf, hint: hint }]).slice(-12);
+    var ch = H * Math.min(heightFrac, side ? heightFrac : PROD_H_MAX), cs = ch / cut.height; var capW = side ? W * (side.maxW || 0.3) : W * 0.7; if (cut.width * cs > capW) cs = capW / cut.width;
     var cw = cut.width * cs; ch = cut.height * cs;
     var x = side ? W * side.cx - cw / 2 : (W - cw) / 2, base = H * baseFrac, y = base - ch, mx = x + cw / 2;
     // reflexo (cópia espelhada com fade) na superfície polida logo abaixo da base
@@ -1853,7 +1896,7 @@
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
-    enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
+    compose: compose, anchorFromRows: anchorFromRows, STUDIO_BASE: STUDIO_BASE, enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
     resolveTrack: resolveTrack, trackName: trackName, motionAudit: motionAudit, motion: function () { return (window.__nxV5Cache && window.__nxV5Cache.motion) || {}; }, voiceRate: voiceRate, cleanCommercialName: cleanCommercialName, applyCommercialName: applyCommercialName, tightenVoice: tightenVoice, stillCount: stillCount, timeline: timeline, planRange: planRange, auditPlan: auditPlan, auditFrames: auditFrames,
     blobs: function () { return (window.__nxV5Cache && window.__nxV5Cache.blobs) || {}; },
     frameAudit: function () { return (window.__nxV5Cache && window.__nxV5Cache.frameAudit) || null; }

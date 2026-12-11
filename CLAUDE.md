@@ -42,3 +42,11 @@ SaaS de vídeos 9:16 para TikTok Shop. Front: `index.html` + `nexora-cinema-ui.j
 - Zonas seguras: `NX_V5.safeZone`/`setSafePlatforms` (TikTok 72,5%; Reels Ads 14%/35%/6%; plataformas sem margem oficial verificada ficam como "não verificadas"). Sem legenda superior, sem 2 camadas de texto, CTA substitui a legenda no final.
 - Atividades: só a cena de combate pode ter luvas/boxe; nunca repetir atividade/categoria; pessoas sempre em vídeo real (nunca foto animada).
 - Higienização: correlação de rótulo alinhada e mascarada (limites 0,2/0,5 inalterados).
+
+## Regras permanentes v7.5 (prevalecem sobre instruções antigas em caso de conflito)
+- **Pessoas só em VÍDEO gerado.** Foto estática de pessoa (still/keyframe/Hero 2.5D) nunca é cena final nem contingência de vídeo; stills servem só como referência para gerar clipes. O caminho legado (`NX_V189_SCENES`) usa `video_person`; `NX_START_SPORT_STILLS` gera só fundos `bg_*`; o servidor não aceita `athlete_*`; `nxIsPersonItem` bloqueia o fallback por keyframe. Falha de clipe ⇒ regerar/abortar, nunca animar foto.
+- **Produto ancorado na superfície real.** `compose` detecta a(s) borda(s) da superfície (`anchorFromRows`), reenquadra o fundo para o apoio cair em `TARGET_BASE = 0,60` e, sem detecção segura (ou reenquadramento >1,45×), usa o estúdio controlado (`studioSurface`). Altura vertical fixa é proibida. O zoom do compositor é ancorado na base (`cameraAt` → `panY` com `anchorY`), então a linha de contato não se move.
+- **Legenda/CTA nunca sobre o produto inteiro** (`labelZone` = topo da embalagem → sombra de contato), sempre em 18%–72,5% (ou interseção das plataformas escolhidas). Sem espaço ⇒ corrigir a composição (base-alvo e altura máx. do produto 40%).
+- Mockup luxuoso: direção Sony A7 IV, 85mm f/1.4, softboxes + contraluz no prompt de cenários; o produto original é ativo protegido (nunca redesenhado).
+- Zoom de entrada + whoosh em TODO plano (verificado por teste sobre `NX_V5.items`); validação perceptiva em MP4 real continua obrigatória (`tools/audit-mp4.cjs`).
+- Testes anti-regressão: `tests/v75.inc.js` (run.js) e §9 de `tests/browser.cjs`.
