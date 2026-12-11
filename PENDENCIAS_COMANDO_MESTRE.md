@@ -1,8 +1,8 @@
 # PENDÊNCIAS — COMANDO MESTRE (62 módulos) · NEXORA ABSOLUTE CINEMATIC EXCELLENCE
 
 Arquivo de controle. Atualizado a cada etapa para permitir retomar exatamente do ponto atual.
-Build do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=640`.
-Testes locais: `node tests/run.js` (105 testes, sem rede/créditos) e `node tests/browser.cjs` (30 testes em Chrome real, incluindo fila/recuperação com API simulada via playwright-core; define `NX_CHROME`/`NX_PW` se necessário).
+Build do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=650`.
+Testes locais: `node tests/run.js` (186 testes, sem rede/créditos) e `node tests/browser.cjs` (35+ testes em Chrome real, inclui OCR Tesseract real se `NX_TESS`/`%TEMP%	ess` existir, incluindo fila/recuperação com API simulada via playwright-core; define `NX_CHROME`/`NX_PW` se necessário).
 Banco: aplicar `supabase/nx_v5_jobs.sql` (reversão: `supabase/nx_v5_jobs_rollback.sql`) para habilitar a fila persistente no servidor (o app funciona sem ela). Ferramentas: `tools/audit-mp4.cjs`, `tools/homologar-mp4.cjs` (checklist de 20 critérios), `tests/bench.cjs`.
 
 Legenda: **IT** = Implementado e testado · **IH** = Implementado, aguardando homologação externa (geração real/créditos ou revisão humana) · **PI** = Parcialmente implementado · **NI** = Não implementado · **BD** = Bloqueado por dependência externa.
@@ -50,7 +50,7 @@ Regra de honestidade: testes verdes ≠ 62 módulos prontos. "Testado" = coberto
 | Concorrência adaptativa (3→2), polling adaptativo, música/voz em paralelo aos clipes | **IH** |
 | Painel de etapas com tempos reais / relatório técnico | **IH** |
 | Legenda inteligente (fora da zona do rótulo, 18 %–72,5 %; CTA reduz a fonte só o necessário) | **IT** (geometria) · aparência final **IH** |
-| Fidelidade de cor do produto vs. foto original (consultiva, nunca reprova nem cobra) | **IT** (sintético) · OCR do rótulo **NI** |
+| Fidelidade de cor do produto vs. foto original (consultiva, nunca reprova nem cobra) | **IT** (sintético) · OCR do rótulo: ver seção v6.5 |
 | Planner de atividades por categoria + gate semântico da narração | **IT** |
 | Superfícies de apresentação (10 não circulares; palco/estúdio/4 plataformas sempre distintos) | **IT** |
 | Premium Product Studio (Sony A7 IV 85 mm f/1.4, label lock), Macro Engine, zoom de rótulo, órbita suave | **IH** (prompts e câmera testados; resultado visual precisa de clipe real) |
@@ -70,11 +70,27 @@ Regra de honestidade: testes verdes ≠ 62 módulos prontos. "Testado" = coberto
 
 ## Decisão do dono do produto (v6.5) — nove cenas
 - **Implementado (IT):** 15 s = 9 clipes independentes (gancho + 5 ação + 2 produto + Hero), 14 planos, 450 quadros, produto ≈ 9,3 s. Custo extra: **+3 créditos** por comercial de 15 s. Com concorrência 3 não há onda extra (ceil(8/3)=ceil(9/3)=3); com limite 2 passa de 4 para 5 ondas. Tempo real só se mede em produção.
+
+## v6.5 — Diretor Universal, nove cenas, OCR (esta etapa)
+| Item | Status | Evidência |
+|---|---|---|
+| 15 s = **9 cenas independentes** (gancho + 5 ação + 2 produto + Hero), 14 planos, 450 quadros, produto ≈ 9,3 s. Custo **+3 créditos** (sem onda extra de fila com concorrência 3; com limite 2 passa de 4 para 5 ondas) | **IT** · tempo real **IH** | tests/run.js, browser.cjs (9 clipes na fila) |
+| **120 nichos** (30 domínios de direção) e **20 formatos** em `nexora-director.js`; antes só existiam 14 perfis + matriz 13 nichos (não havia registro de 120 nichos nem de 20 formatos) | **IT** | tests/run.js: contagem, ids únicos, mapeamento a domínio |
+| Classificador (palavras-chave ponderadas; baixa confiança => "inconclusivo", plano neutro, nada inventado) | **IT** (20 produtos sintéticos + desconhecido/vazio) · precisão em anúncios reais **IH** | tests/run.js |
+| Seleção automática de formato; formatos 7/8/9 (prova real) NUNCA automáticos e bloqueados sem prova fornecida; formatos incompatíveis bloqueados (ex.: resistência p/ perfume, luxo p/ ferramentas) | **IT** | tests/run.js |
+| Planejador de campanha (nicho, formato, conceito, arte, paleta, elenco, figurino, atividades, 9 cenas com câmera/zoom, transições, efeitos, whoosh, música, voz, narração, argumento, demonstração, Hero, CTA, política de giro) | **IT** (planos distintos entre famílias) · a narração do plano é BRIEF/rascunho; a locução final continua sendo gerada pelo gerador existente | `node tools/plano-diretor.cjs` |
+| Auditor semântico de compatibilidade por **conceitos** (taxonomia 30 conceitos × domínio), não por lista de produto; 5 regressões exigidas + sinônimos/flexões | **IT** | tests/run.js |
+| Integração: `theme()`/`productKind()` usam o diretor; servidor ganhou 6 temas (luxo, alimento, eletrodoméstico, ferramentas, infantil, outdoor) com 6 atividades cada e política `kind` (wear/timepiece/fragrance/rigid) que reescreve só `video_bp`/`video_b3`; créditos/estorno intocados | **IT** (estático + Chrome) · efeito visual real **IH** (precisa de clipe) | tests/run.js, browser.cjs |
+| **Limite honesto**: os clipes de ação (b2) são cenas T2I sem o produto real; provador/produto no corpo/pulso com fidelidade exigem modelo de vídeo condicionado ao produto — não existe no motor atual; o diretor evita prometer isso (demonstração marcada como "simulada") | **BD** (capacidade externa) | — |
+| OCR local gratuito do rótulo (Tesseract.js sob demanda, `labelOCR`/`ocrCompare`): ok / divergente / **inconclusivo** + revisão visual; nunca inventa palavras; roda em segundo plano nos clipes de produto, consultivo, não reprova nem cobra; aparece na auditoria final e no relatório de homologação | **IT** (Chrome real com Tesseract + canvas sintético) · rótulos reais **IH** | tests/browser.cjs §4b |
+| NÃO coberto pelo OCR (só revisão humana): tipografia exata, logotipo, proporções/deformação finas | **IH** | — |
+| SQL `nx_v5_jobs`: revisão concluída (ver resposta final); **aplicação no Supabase: BD** | **BD** | supabase/ |
+
 ## Pendências externas (não resolvíveis sem créditos/humano)
 1. Aplicar `supabase/nx_v5_jobs.sql` (opcional) no Supabase.
 2. Gerar 1 comercial real para homologar: abertura (produto em 1,2 s), whoosh audível, rótulo legível, Hero, legenda/CTA fora do rótulo, assinatura sonora, tempos.
 3. Rodar `node tools/audit-mp4.cjs arquivo.mp4` nesse MP4 e revisão humana de fidelidade e estética.
-4. OCR/comparação de texto do rótulo (não implementado; exigiria modelo de visão pago).
+4. OCR em produção: o Tesseract.js é baixado do CDN público no navegador do usuário (grátis; ~17 MB de idioma na 1ª vez). Rótulos reais (curvos, brilhantes, pequenos) podem dar "inconclusivo" — só um MP4 real mostra a taxa de acerto.
 
 ## Próximos passos locais possíveis
 - Medição de custo/tempo em produção após a homologação.

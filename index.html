@@ -6883,6 +6883,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const stm = window.__nxStems; if (stm) rows.push({ ok: stm.faixas.length === 7, t: "mixagem em 7 pistas independentes", i: stm.faixas.join(", ") });
         const cl = window.__nxCapLast; if (cl) rows.push({ ok: !cl.sobrepoe, t: "legenda fora da zona do rótulo/marca", i: "última posição: " + cl.lado + " (centro " + (cl.center * 100).toFixed(1) + "% da altura)" });
         const fid = window.__nxV5Fidelity || []; const fidOk = fid.filter((x) => x && x.score !== null); if (fidOk.length) rows.push({ ok: fidOk.every((x) => x.ok), t: "fidelidade de cor do produto vs. foto original (consultiva)", i: fidOk.map((x) => x.score).join(" / ") + " (≥ 0,35 = paleta preservada; não substitui revisão humana)" });
+        const ocr = window.__nxV5Ocr || []; if (ocr.length) rows.push({ ok: ocr.every((x) => x.status === "ok"), t: "OCR local do rótulo (consultivo; 'inconclusivo' exige revisão visual)", i: ocr.map((x) => x.status + (x.ratio != null ? " " + x.ratio : "") + (x.revisaoVisual ? " ⚠ revisar" : "")).join(" / ") });
         const cst = window.NX_V5.costReport(); rows.push({ ok: true, t: "custo desta geração", i: cst.totalCobrado + " crédito(s) cobrado(s) em " + cst.envios + " envio(s) • " + cst.reaproveitados + " reaproveitado(s) (" + cst.creditosEconomizados + " cr poupados) • " + cst.regeneracoesSemCobranca + " regeneração(ões) sem nova cobrança" });
       } catch (e) {}
       const ok = rows.every((r) => r.ok);
@@ -19061,8 +19062,9 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=640"></script>
-  <script src="./nexora-homologacao.js?v=640"></script>
+  <script src="./nexora-director.js?v=650"></script>
+  <script src="./nexora-v5-commercial.js?v=650"></script>
+  <script src="./nexora-homologacao.js?v=650"></script>
 
 <script>
 (function(){

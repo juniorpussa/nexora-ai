@@ -5405,6 +5405,54 @@ const V5_THEMES = {
       "an adult person crouching and petting a calm happy dog on a sunlit living room floor, close warm light, empty hands.",
     ],
   },
+  luxury: {
+    accent: "deep black, brushed steel and warm gold",
+    hook: "a burst of slow golden light flares and glittering dust drifting across a dark polished-stone studio with a hard raking side light and mirror-like reflections, an ultra-premium luxury campaign opening moment.",
+    action: [
+      "an adult person in an elegant dark tailored outfit walking slowly through a minimalist marble lobby with soft raking light, refined movement, empty hands, nothing held.",
+      "an adult person adjusting a plain dark jacket cuff in front of a tall window at dusk with warm city bokeh, close elegant angle, empty hands, nothing held.",
+    ],
+  },
+  food: {
+    accent: "warm wood, tomato red and herb green",
+    hook: "a burst of warm steam, golden crumbs and glistening droplets sweeping across a rustic wooden table in soft window light, a mouth-watering gastronomic commercial opening moment.",
+    action: [
+      "an adult cook's hands arranging fresh plain ingredients on a rustic wooden board in a sunny kitchen, steam rising, close dynamic angle, no branded packaging.",
+      "an adult person smiling and savoring a plain plated dish at a sunlit table, shallow depth of field, warm light, nothing branded in frame.",
+    ],
+  },
+  appliance: {
+    accent: "brushed steel and bright white",
+    hook: "a burst of rising steam and bright warm light sweeping across a spotless modern kitchen counter with sparkling highlights on steel surfaces, a premium television-commercial opening moment.",
+    action: [
+      "an adult person happily preparing fresh plain ingredients on a bright modern kitchen counter, fluid tracking movement, no appliance in frame, clean uncluttered counters.",
+      "an adult family sharing a freshly cooked plain meal at a bright dining table, warm natural light, dynamic three-quarter angle, nothing branded.",
+    ],
+  },
+  tools: {
+    accent: "steel grey and safety orange",
+    hook: "a burst of golden sparks, wood dust and metal glints flying toward the camera in a gritty workshop with a hard side light beam, a rugged industrial commercial opening moment.",
+    action: [
+      "an adult craftsperson in plain work clothes sanding a wooden plank on a sturdy workbench with dust in the hard side light, low dynamic angle, no branded tools in frame.",
+      "an adult person measuring and marking a plain wooden board in a tidy garage workshop, close handheld angle, warm tungsten light, nothing branded.",
+    ],
+  },
+  kids: {
+    accent: "bright primary colors and warm sunlight",
+    hook: "a burst of colorful confetti and soft glitter floating in a bright playful living room with warm sun rays, a joyful family commercial opening moment.",
+    action: [
+      "an adult sitting on a bright play-room rug with a small child (shown from behind or out of focus), building with plain colorful blocks, low camera at the child's eye level, warm light.",
+      "an adult and a small child laughing together in a sunlit living room tossing a plain soft ball, camera low and playful, faces soft and out of focus.",
+    ],
+  },
+  outdoor: {
+    accent: "forest green and sunrise amber",
+    hook: "a burst of golden sunrise rays, floating mist and drifting pollen across a mountain trail with a strong side light beam, an epic adventure commercial opening moment.",
+    action: [
+      "an adult hiker in plain technical clothes walking along a ridge trail at sunrise with mist below, wide tracking shot, empty hands, nothing branded.",
+      "an adult person warming their hands by a small campfire beside a tent at dusk, warm firelight, close intimate angle, nothing branded.",
+    ],
+  },
   generic: {
     accent: "graphite and warm gold",
     hook: "a burst of light streaks, glowing dust and sparks sweeping toward the camera in a dark premium studio with a hard side light beam, a high-impact commercial opening moment.",
@@ -5489,6 +5537,54 @@ const V5_ACTIVITIES = {
     { id: "pt_trick", move: "teaching a dog to sit and giving a high five", setting: "bright modern interior with large windows", camera: "low-angle shot with a slow push-in" },
     { id: "pt_hug", move: "hugging a dog warmly and laughing", setting: "outdoor park in golden hour backlight", camera: "over-the-shoulder shot" },
   ],
+  luxury: [
+    { id: "lx_lobby", move: "walking slowly through a marble lobby with a composed elegant stride", setting: "minimalist marble hotel lobby with raking light", camera: "low-angle wide shot with a slow push-in" },
+    { id: "lx_window", move: "turning toward a tall window and adjusting a jacket cuff", setting: "penthouse window at dusk with city bokeh", camera: "tight close-up with a slow lateral glide" },
+    { id: "lx_car", move: "stepping out of a dark car under a covered entrance and buttoning a jacket", setting: "evening entrance with warm lanterns", camera: "side tracking shot at walking speed" },
+    { id: "lx_stairs", move: "ascending a grand staircase with a light unhurried step", setting: "classic stone staircase with hard window light", camera: "high-angle three-quarter shot" },
+    { id: "lx_lounge", move: "sitting down in a leather armchair and settling back calmly", setting: "dim lounge with warm amber lamps", camera: "slow orbit around the subject" },
+    { id: "lx_gallery", move: "pausing in front of a large abstract painting with a composed posture", setting: "quiet gallery with soft overhead light", camera: "wide shot with a slow dolly" },
+  ],
+  food: [
+    { id: "fd_board", move: "arranging fresh ingredients on a wooden board with quick precise hands", setting: "sunny rustic kitchen", camera: "top-down shot with a slow glide" },
+    { id: "fd_serve", move: "serving a plated dish onto a table with steam rising", setting: "sunlit dining table with linen", camera: "tight close-up with subtle handheld motion" },
+    { id: "fd_bite", move: "taking a first bite and closing the eyes with a satisfied smile", setting: "warm cozy kitchen counter", camera: "low-angle close shot with shallow depth of field" },
+    { id: "fd_toast", move: "clinking two plain glasses at a laid table with friends", setting: "garden table in golden hour", camera: "dynamic medium shot" },
+    { id: "fd_market", move: "choosing fresh produce at a colorful open-air market", setting: "morning farmers market", camera: "side tracking shot at walking speed" },
+    { id: "fd_stir", move: "stirring a simmering pot and tasting from a wooden spoon", setting: "warm kitchen with copper textures", camera: "over-the-shoulder shot with parallax depth" },
+  ],
+  appliance: [
+    { id: "ap_prep", move: "chopping fresh vegetables on a counter in a fluid rhythm", setting: "bright modern kitchen", camera: "side tracking shot with shallow depth of field" },
+    { id: "ap_table", move: "carrying a hot dish to a family table while everyone reacts happily", setting: "sunlit dining room", camera: "dynamic medium shot" },
+    { id: "ap_window", move: "opening a kitchen window to morning light and breathing in with a smile", setting: "airy white kitchen", camera: "fluid tracking shot" },
+    { id: "ap_taste", move: "tasting from a spoon and nodding with approval", setting: "warm kitchen island with wood textures", camera: "tight close-up with subtle handheld motion" },
+    { id: "ap_clean", move: "wiping a shiny steel counter with one smooth stroke", setting: "spotless modern kitchen", camera: "low-angle shot with a slow push-in" },
+    { id: "ap_family", move: "kids and an adult laughing while setting the table", setting: "cozy dining area with warm lamps", camera: "wide shot with a slow dolly" },
+  ],
+  tools: [
+    { id: "tl_sand", move: "sanding a wooden plank with long even strokes, dust rising", setting: "workshop bench with hard side light", camera: "low-angle close shot" },
+    { id: "tl_measure", move: "measuring and marking a board with a pencil", setting: "tidy garage workshop", camera: "over-the-shoulder shot with parallax depth" },
+    { id: "tl_carry", move: "carrying a wooden beam across a construction site at golden hour", setting: "building site with scaffolding", camera: "side tracking shot at walking speed" },
+    { id: "tl_clamp", move: "tightening a clamp on a workpiece with firm determination", setting: "industrial workshop with warm tungsten lamps", camera: "tight close-up with subtle handheld motion" },
+    { id: "tl_paint", move: "rolling paint onto a wall in smooth vertical strokes", setting: "bright renovated room with plastic sheets", camera: "dynamic medium shot" },
+    { id: "tl_done", move: "stepping back to admire finished woodwork with satisfaction", setting: "workshop at dusk with warm light", camera: "slow orbit around the subject" },
+  ],
+  kids: [
+    { id: "kd_blocks", move: "building a colorful tower of blocks on a rug with a child", setting: "bright playroom with soft daylight", camera: "low camera at the child eye level" },
+    { id: "kd_ball", move: "tossing a soft ball back and forth and laughing", setting: "sunlit living room", camera: "dynamic medium shot with playful motion" },
+    { id: "kd_read", move: "reading a picture book together on a cozy bean bag", setting: "warm reading corner with fairy lights", camera: "slow push-in" },
+    { id: "kd_park", move: "running across a green park lawn with a child, hands joined", setting: "sunny city park", camera: "low tracking side view" },
+    { id: "kd_draw", move: "drawing on a big sheet of paper on the floor with colored crayons", setting: "playroom with big windows", camera: "top-down shot with a slow glide" },
+    { id: "kd_bubbles", move: "blowing soap bubbles in a garden while a child chases them", setting: "garden in golden hour backlight", camera: "wide shot with a slow glide" },
+  ],
+  outdoor: [
+    { id: "od_ridge", move: "hiking along a ridge trail with a steady stride", setting: "mountain ridge at sunrise with mist", camera: "wide tracking shot with a slow push" },
+    { id: "od_tent", move: "pitching a tent in a forest clearing with quick coordinated movements", setting: "forest clearing in morning light", camera: "side tracking shot at eye level" },
+    { id: "od_fire", move: "warming the hands by a small campfire and smiling", setting: "campsite at dusk with warm firelight", camera: "tight close-up with subtle handheld motion" },
+    { id: "od_river", move: "crossing a shallow stream by stepping across stones", setting: "clear mountain stream in golden light", camera: "low-angle shot with a gentle orbit" },
+    { id: "od_summit", move: "reaching a summit and raising the arms to the horizon", setting: "rocky summit with wide valley view", camera: "slow orbit around the subject" },
+    { id: "od_bike", move: "riding a mountain bike down a dirt trail with dust behind", setting: "forest single track at golden hour", camera: "side tracking shot with shallow depth of field" },
+  ],
   generic: [
     { id: "gn_walk", move: "walking confidently through a bright modern space", setting: "bright modern interior with large windows and soft morning light", camera: "dynamic medium tracking shot at eye level" },
     { id: "gn_city", move: "crossing a city street at dusk with a relaxed smile", setting: "urban street at dusk with warm neon reflections", camera: "side tracking shot at walking speed" },
@@ -5513,7 +5609,7 @@ const V5_DEMOS = {
   pet: { still: "a close shot of an adult's hands pouring plain pet food into a plain bowl while a happy dog waits, warm indoor light", motion: "the hands pour the food, the dog's tail wags and it starts eating with natural motion" },
   generic: { still: "a close shot of an adult's hands interacting with a plain unbranded everyday object on a clean table in soft window light", motion: "the hands operate and handle the plain object with real continuous purposeful motion" },
 };
-const V5_DEMO_BY_THEME = { sport: "powder", beauty: "cream", tech: "device", fashion: "apparel", home: "tool", auto: "tool", pet: "pet", generic: "generic" };
+const V5_DEMO_BY_THEME = { sport: "powder", beauty: "cream", tech: "device", fashion: "apparel", home: "tool", auto: "tool", pet: "pet", luxury: "generic", food: "food", appliance: "food", tools: "tool", kids: "generic", outdoor: "tool", generic: "generic" };
 function v5Theme(key) { return V5_THEMES[String(key || "")] ? String(key) : "generic"; }
 function v5DemoKey(themeKey, demoKey) {
   const k = String(demoKey || "");
@@ -5572,6 +5668,28 @@ function v5Surface(themeKey, kind, idx, salt) {
   const off = { stage: 0, studio: 3, platform: 5 }[kind] || 0;
   return V5_SURFACES[(h + off + 3 * Math.abs(idx | 0) + Math.abs(salt | 0)) % V5_SURFACES.length] + ", a wide flat surface (never a round or circular podium)";
 }
+// v6.5: politica por TIPO de produto (allowlist do diretor). "rigid" = embalagem/frasco (padrao, nada muda); "wear" = peca de roupa (sem orbita, sem "rotulo");
+// "timepiece" = relogio/joia (dial e detalhes, orbita curta); "fragrance" = frasco de vidro. So reescreve o texto dos prompts de produto (bp/b3).
+const V5_KINDS = { rigid: 1, wear: 1, timepiece: 1, fragrance: 1 };
+function v5Kind(k) { return V5_KINDS[String(k || "")] ? String(k) : "rigid"; }
+function v5KindAdapt(prompt, kind) {
+  kind = v5Kind(kind);
+  if (kind === "rigid") return prompt;
+  let out = String(prompt);
+  if (kind === "wear") {
+    out = out.replace(/The product container is a rigid object resting firmly on the premium platform/g, "The garment is presented neatly and still on the premium platform")
+      .replace(/a controlled orbital arc of 5 to 12 degrees around the product with a slow 4 to 8 percent push-in, never hiding the front label/g, "a slow 4 to 8 percent push-in with a slight lateral glide of about 3 percent, no orbit")
+      .replace(/with a controlled orbital arc of 5 to 12 degrees that never hides the front label, then/g, "with a slight lateral glide, then")
+      .replace(/the front label|its front label|the label|label text|label geometry|its label/g, "the fabric and front details").replace(/brand text, /g, "")
+      .replace(/ONLY the camera moves:/g, "ONLY the camera moves (the garment keeps its exact shape, never morphing, never gaining or losing seams, buttons, pockets or straps):");
+  } else if (kind === "timepiece") {
+    out = out.replace(/The product container is a rigid object/g, "The timepiece is a rigid object").replace(/the front label|its front label|the label/g, "the dial and case").replace(/label text|label geometry|its label/g, "dial markings and hands")
+      .replace(/ONLY the camera moves:/g, "ONLY the camera moves (the hands, markers and crown stay exactly as in the reference, nothing animated):");
+  } else if (kind === "fragrance") {
+    out = out.replace(/The product container is a rigid object/g, "The glass bottle is a rigid object").replace(/ONLY the camera moves:/g, "ONLY the camera moves (the glass, cap and sprayer stay exactly as in the reference):");
+  }
+  return out;
+}
 function v5Prompts(themeKey, actionIdx, salt, opts) {
   opts = opts || {};
   const t = V5_THEMES[v5Theme(themeKey)];
@@ -5579,7 +5697,8 @@ function v5Prompts(themeKey, actionIdx, salt, opts) {
   const isDemo = Boolean(opts.demo), demo = V5_DEMOS[v5DemoKey(themeKey, opts.demoKey)];
   const platStage = v5Surface(themeKey, "stage", 0, salt), platStudio = v5Surface(themeKey, "studio", 0, salt), platPlat = v5Surface(themeKey, "platform", actionIdx, salt);
   const person = V5_PERSONS[(Math.abs(actionIdx | 0) + 7 * Math.abs(salt | 0)) % V5_PERSONS.length];
-  return {
+  const kd = v5Kind(opts.kind);
+  const out = {
     activityId: isDemo ? "demo_" + v5DemoKey(themeKey, opts.demoKey) : act.id,
     still_hook: "Photorealistic 9:16 vertical cinematic frame of " + t.hook + " Palette: " + t.accent + "." + V5_STILL_TAIL,
     still_stage: "Photorealistic 9:16 vertical empty premium stage: " + platStage + " in the lower third, two soft volumetric spotlight beams from above, subtle " + t.accent + " rim light, gentle haze, calm EMPTY center of the surface reserved for a product, nothing on the surface. No product, no people, no hands, no text, no letters, no logos, no watermark.",
@@ -5599,6 +5718,8 @@ function v5Prompts(themeKey, actionIdx, salt, opts) {
       : "Premium luxury commercial macro product shot. The product container is a rigid object resting firmly on the premium platform with a realistic soft contact shadow and glossy reflections; it stays perfectly still, with its label text, colors and geometry never changing. ONLY the camera moves: a smooth macro approach that closes 8 to 15 percent toward the front label with a slight lateral drift of about 4 percent, shallow depth of field with the label sharp and readable, volumetric light sweeping across the surface, a few discreet particles behind the product. No flicker, no cuts, no morphing of any text. Look: Sony A7 IV with an 85mm f/1.4 lens, creamy bokeh, a specular highlight sweeping across the label, locked label geometry with no lateral distortion of letters or logo."),
     video_b3: V5_EMPTY_SCENE + "Premium luxury commercial hero product shot. The product container is a rigid object resting firmly on the premium platform with a realistic soft contact shadow and glossy reflections (never floating, never a pasted photo); it stays perfectly still, upright and centered with its front label facing the camera, and its label, brand text, colors and geometry never change; the label stays sharp and readable until the last frame. ONLY the camera moves: a smooth push-in of 4 to 8 percent with a controlled orbital arc of 5 to 12 degrees that never hides the front label, then the camera slowly stabilizes on a calm frontal hero frame for the final second, while volumetric light shafts glide across the studio and a few discreet golden particles drift in the background only. Cinematic shallow depth of field, no flicker, no cuts. Look: Sony A7 IV with an 85mm f/1.4 lens, international luxury campaign finish, volumetric studio light, elegant specular reflections gliding over the label, a slow progressive approach toward the label, the label geometry locked (no lateral distortion of letters or logo), final hero frame calm and sharp. Preserve every original detail of the product exactly as in the reference image: every printed marking, color, texture, seam, cap, seal and proportion stays identical, nothing is redrawn, restyled, simplified or invented, and no extra text or glyph appears anywhere.",
   };
+  out.video_bp = v5KindAdapt(out.video_bp, kd); out.video_b3 = v5KindAdapt(out.video_b3, kd);
+  return out;
 }
 // V5.5: PRODUTO = ~60% do tempo de tela. 15s = Bloco 1 (impacto + palco do produto) + clipes de ação (vídeo real) + clipes de PRODUTO (plataforma premium) + Hero.
 // O total de clipes pagos por duração é o mesmo da V5.4 (4/6/7/11), apenas redistribuído: custo em créditos inalterado.
@@ -5705,7 +5826,7 @@ async function handleV5Action(action, body, ctx) {
   const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((x) => String(x || "")).filter((x) => idRx.test(x)).slice(0, 16);
   const isDemoScene = (base === "still_action" || base === "video_b2") && idx === v5DemoVariant(tk.sec);
   const chosen = v5FindActivity(body.theme, body.activity);
-  const P = v5Prompts(body.theme, idx, salt, { avoid, activity: chosen || undefined, demo: isDemoScene, demoKey: body.demoKey });
+  const P = v5Prompts(body.theme, idx, salt, { avoid, activity: chosen || undefined, demo: isDemoScene, demoKey: body.demoKey, kind: body.kind });
   const isVideo = base.startsWith("video_");
   let creditCost = isVideo ? V5_CREDITS[base] : 0;
   // regeração seletiva de UM bloco reprovado na auditoria: sem cobrança duplicada (token assinado uid+sessão+bloco, emitido no 1º envio pago)

@@ -93,6 +93,14 @@
           window.__nxV5Fidelity = window.__nxV5Fidelity || []; window.__nxV5Fidelity.push(lf); info += (lf.score === null ? "" : ", fidelidade de cor " + lf.score + (lf.ok ? " ✓" : " ⚠ revisar o rótulo"));
         } catch (e2) { /* sem recorte decodificável: segue sem a métrica */ }
       }
+      if (isProd && !issues.length && window.NX_COMMERCIAL_NAME && window.NX_OCR_ENABLED !== false && !window.__nxOcrBusy && (window.__nxV5Ocr || []).length < 3) { // OCR do rótulo em segundo plano: consultivo, nunca atrasa nem reprova o clipe
+        try {
+          var oc = document.createElement("canvas"); oc.width = 720; oc.height = 640; var ox = oc.getContext("2d", { willReadFrequently: true });
+          ox.drawImage(v, 0, v.videoHeight * 0.22, v.videoWidth, v.videoHeight * 0.5, 0, 0, 720, 640);
+          window.__nxOcrBusy = true; var exp = window.NX_COMMERCIAL_NAME;
+          labelOCR(oc, exp).then(function (r) { (window.__nxV5Ocr = window.__nxV5Ocr || []).push(r); }).then(function () { window.__nxOcrBusy = false; }, function () { window.__nxOcrBusy = false; });
+        } catch (e3) { window.__nxOcrBusy = false; }
+      }
       if (isProd && !issues.length) { var hh = await handInVideo(blob, 0); if (!hh.ok) issues.push("mão/pele entrando pela borda do quadro (" + (hh.worst * 100).toFixed(1) + "%)"); }
     } catch (e) { return { ok: true, skipped: true, issues: [], info: "auditoria indisponível" }; }
     finally { URL.revokeObjectURL(u); }
@@ -225,7 +233,7 @@
     if (/\b(panela|cozinha|utensilio|airfryer|fritadeira|faca|tabua|molho|tempero|alimento|snack|barra)\b/.test(t)) return "food";
     if (/\b(pet|cachorro|gato|racao|coleira)\b/.test(t)) return "pet";
     var th = theme();
-    return th === "sport" ? "powder" : th === "beauty" ? "cream" : th === "tech" ? "device" : th === "fashion" ? "apparel" : (th === "home" || th === "auto") ? "tool" : th === "pet" ? "pet" : "generic";
+    return th === "sport" ? "powder" : th === "beauty" ? "cream" : th === "tech" ? "device" : th === "fashion" ? "apparel" : (th === "home" || th === "auto" || th === "tools" || th === "outdoor") ? "tool" : (th === "food" || th === "appliance") ? "food" : th === "pet" ? "pet" : "generic";
   }
   // % do tempo de tela em que o PRODUTO real está reconhecível (planos marcados product)
   function productShare(its, sec) {
@@ -455,6 +463,59 @@
     var s = 0; for (var k = 0; k < 64; k++) s += Math.min(a.hist[k], b.hist[k]);
     return { score: Number(s.toFixed(3)), ok: s >= 0.35 };
   }
+
+  // ---------------------------------------------------------------- v6.5: OCR local e gratuito do rótulo (Tesseract.js carregado sob demanda) — CONSULTIVO
+  // Compara as palavras do nome comercial lido do rótulo da foto original com as palavras reconhecidas no quadro do clipe.
+  // Nunca inventa palavras, nunca aprova sozinho: baixa confiança / OCR indisponível => "inconclusivo" + revisão visual obrigatória.
+  // Não cobre (só revisão humana): tipografia exata, logotipo, proporções e deformações finas.
+  var OCR_CFG = { script: "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", langs: "por+eng", timeoutMs: 30000 };
+  function ocrTokens(t) {
+    var seen = {}, out = [];
+    String(t == null ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).forEach(function (w) { if (w.length >= 3 && !seen[w]) { seen[w] = 1; out.push(w); } });
+    return out;
+  }
+  function lev1(a, b) { // distância de edição <= 1 (tolerância a 1 letra errada do OCR em palavras >= 5 letras)
+    if (a === b) return true; if (a.length < 5 || Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, d = 0;
+    while (i < a.length && j < b.length) {
+      if (a.charAt(i) === b.charAt(j)) { i++; j++; continue; }
+      if (++d > 1) return false;
+      if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; }
+    }
+    return d + (a.length - i) + (b.length - j) <= 1;
+  }
+  function ocrCompare(expected, found, conf) {
+    var exp = ocrTokens(expected), fnd = ocrTokens(found); conf = Number(conf);
+    if (!exp.length) return { status: "inconclusivo", motivo: "sem texto esperado (o nome comercial não foi lido do rótulo)", ratio: null, revisaoVisual: true };
+    if (!fnd.length) return { status: "inconclusivo", motivo: "OCR não reconheceu texto no quadro", ratio: 0, ausentes: exp, encontradas: [], confianca: isFinite(conf) ? conf : null, revisaoVisual: true };
+    var hit = [], miss = [];
+    exp.forEach(function (w) { (fnd.some(function (f) { return f === w || lev1(w, f); }) ? hit : miss).push(w); });
+    var ratio = hit.length / exp.length, c = isFinite(conf) ? conf : null, status;
+    if (ratio >= 0.6) status = "ok";
+    else if (ratio <= 0.15 && c !== null && c >= 60 && fnd.length >= 3) status = "divergente";
+    else status = "inconclusivo";
+    return { status: status, ratio: Number(ratio.toFixed(2)), encontradas: hit, ausentes: miss, confianca: c, revisaoVisual: status !== "ok", motivo: status === "ok" ? "" : status === "divergente" ? "texto legível no quadro não corresponde ao nome esperado" : "confiança/legibilidade insuficiente para concluir" };
+  }
+  function loadTesseract(cfg) {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return new Promise(function (ok, ko) { var sc = document.createElement("script"); sc.src = cfg.script; sc.async = true; sc.onload = function () { window.Tesseract ? ok(window.Tesseract) : ko(new Error("Tesseract ausente")); }; sc.onerror = function () { ko(new Error("falha ao carregar Tesseract")); }; document.head.appendChild(sc); });
+  }
+  // source: canvas/img/video já desenhado; expected: nome comercial. Nunca lança: erros viram "inconclusivo".
+  async function labelOCR(source, expected, opts) {
+    var cfg = Object.assign({}, OCR_CFG, window.NX_OCR_CFG || {}, opts || {}), t0 = Date.now();
+    try {
+      var T = await loadTesseract(cfg);
+      var wopt = { logger: function () {} }; if (cfg.workerPath) wopt.workerPath = cfg.workerPath; if (cfg.corePath) wopt.corePath = cfg.corePath; if (cfg.langPath) wopt.langPath = cfg.langPath; if (cfg.gzip === false) wopt.gzip = false;
+      var work = (async function () {
+        var w = window.__nxOcrWorker && window.__nxOcrWorker.langs === cfg.langs ? window.__nxOcrWorker.w : null;
+        if (!w) { w = await T.createWorker(cfg.langs, 1, wopt); window.__nxOcrWorker = { w: w, langs: cfg.langs }; }
+        var r = await w.recognize(source);
+        return r && r.data ? r.data : {};
+      })();
+      var data = await Promise.race([work, new Promise(function (_, ko) { setTimeout(function () { ko(new Error("tempo esgotado")); }, cfg.timeoutMs); })]);
+      var res = ocrCompare(expected, data.text || "", data.confidence); res.ms = Date.now() - t0; res.texto = String(data.text || "").replace(/\s+/g, " ").trim().slice(0, 160); return res;
+    } catch (e) { return { status: "inconclusivo", motivo: "OCR indisponível (" + String(e && e.message || e).slice(0, 60) + ")", ratio: null, revisaoVisual: true, ms: Date.now() - t0 }; }
+  }
   // V5.10: hash curto e estável do recorte (FNV-1a em até ~1,5 M amostras). A chave de cache/jobs deixa de depender só do TAMANHO do arquivo: trocar a imagem invalida os clipes antigos.
   function heroHash(u) { u = String(u || ""); var h = 2166136261, n = u.length, step = n > 1500000 ? Math.ceil(n / 1500000) : 1, i; for (i = 0; i < n; i += step) { h ^= u.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return n + "-" + h.toString(36); }
   var STEP_CREDITS = { video_b1: 5, video_b2: 3, video_bp: 3, video_b3: 3 };
@@ -527,6 +588,15 @@
     };
   }
   // V5.11: RELATÓRIO DE HOMOLOGAÇÃO (evidências do APP para cruzar com a auditoria objetiva do MP4: tools/homologar-mp4.cjs). Só leitura; nada é gerado nem cobrado.
+  // v6.5: plano do diretor universal para o produto atual (nicho, formato, conceito, cenas) — só leitura, sem rede
+  function diretorPlano() {
+    try {
+      var g = function (id) { var e = document.getElementById(id); return e ? String(e.value || "") : ""; };
+      if (!window.NX_DIRECTOR) return null;
+      var pl = window.NX_DIRECTOR.planCampaign({ title: g("inlineProductName"), description: g("productDetailHint") }, {});
+      return { nicho: pl.classificacao, formato: pl.formato, conceito: pl.conceito, cenarios: pl.cenarios, musica: pl.musica, auditoria: pl.auditoria.ok, avisos: pl.avisos };
+    } catch (e) { return null; }
+  }
   function relatorioHomologacao() {
     var last = window.__nxV5Last || {}, its = last.items || [], sec = last.sec || 15, plano = planoCinematografico(sec), ps = its.length ? productShare(its, sec) : null, au = its.length ? auditPlan(sec, its) : null;
     var firstDur = its.length ? its[0].nxDur : null, ids = {}, acts = (window.__nxV5Cache && window.__nxV5Cache.activities) || {}; Object.keys(acts).forEach(function (k) { if (acts[k]) ids[acts[k]] = (ids[acts[k]] || 0) + 1; });
@@ -540,7 +610,7 @@
       atividades: { distintas: Object.keys(ids).length, repetidas: Object.keys(ids).filter(function (k) { return ids[k] > 1; }) },
       pistasAudio: window.__nxStems || null, legenda: window.__nxCapLast || null, fidelidadeCor: fid.filter(function (x) { return x && x.score !== null; }).map(function (x) { return x.score; }),
       remix: { opcoes: window.__nxMixOpts || null, historico: window.__nxRemixLog || [] }, triagem: window.__nxV5Triagem || null,
-      custo: costReport(), telemetria: telemetria()
+      custo: costReport(), telemetria: telemetria(), diretor: diretorPlano(), ocrRotulo: (window.__nxV5Ocr || []).map(function (x) { return { status: x.status, ratio: x.ratio, confianca: x.confianca, motivo: x.motivo, revisaoVisual: x.revisaoVisual }; })
     };
   }
   function auditPlan(sec, its) {
@@ -641,7 +711,8 @@
   var TRACK_NICHES = {
     sport: ["fitness", "suplementos", "calcados", "universal"], beauty: ["beleza", "moda_feminina", "universal"], tech: ["tech", "ferramentas", "universal"],
     fashion: ["moda_feminina", "calcados", "universal"], home: ["casa", "cozinha", "universal"], auto: ["automotivo", "ferramentas", "universal"],
-    pet: ["pet", "brinquedos", "universal"], generic: ["universal", "fitness"]
+    pet: ["pet", "brinquedos", "universal"], generic: ["universal", "fitness"],
+    luxury: ["universal", "beleza"], food: ["cozinha", "universal"], appliance: ["cozinha", "casa", "universal"], tools: ["ferramentas", "universal"], kids: ["brinquedos", "universal"], outdoor: ["fitness", "universal"]
   };
   function trackName(v) { var m = /(?:^|[\/:])(?:tracks\/)?([A-Za-z0-9._-]+\.mp3)(?:[?#].*)?$/i.exec(String(v || "")); return m ? m[1] : ""; }
   function trackUrls(name) {
@@ -817,11 +888,20 @@
     } catch (e) { return Boolean(window.__nxHeroPngDataUrl); }
   }
 
+  // v6.5: tipo de produto para a política de prompts de produto (allowlist do servidor): rigid | wear | timepiece | fragrance
+  function productKind() {
+    try {
+      var g = function (id) { var e = document.getElementById(id); return e ? String(e.value || "") : ""; };
+      var dc = window.NX_DIRECTOR && window.NX_DIRECTOR.classify({ title: g("inlineProductName"), description: g("productDetailHint") });
+      return dc && dc.status === "ok" ? window.NX_DIRECTOR.kindOf(dc.domain) : "rigid";
+    } catch (e) { return "rigid"; }
+  }
   // ---------------------------------------------------------------- tema do nicho (allowlist do servidor)
   function theme() {
     var g = function (id) { var e = document.getElementById(id); return e ? String(e.value || "") : ""; };
     var txt = (g("inlineProductName") + " " + g("productDetailHint")).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     try { if (typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP()) return "sport"; } catch (e) {}
+    try { var dc = window.NX_DIRECTOR && window.NX_DIRECTOR.classify({ title: g("inlineProductName"), description: g("productDetailHint") }); if (dc && dc.status === "ok") return window.NX_DIRECTOR.themeOf(dc.domain); } catch (e) {} // v6.5: diretor universal (120 nichos); baixa confiança cai nas regex abaixo
     if (/\b(whey|creatina|suplement|proteina|pre.?treino|bcaa|termogenic|colageno|academia|fitness|treino|halter|esportiv)\b/.test(txt)) return "sport";
     if (/\b(creme|serum|hidratante|batom|perfume|body.?splash|colonia|maquiagem|esmalte|shampoo|condicionador|skincare|cosmetic|beleza|unha|alicate|cabelo|protetor solar)\b/.test(txt)) return "beauty";
     if (/\b(fone|bluetooth|carregador|cabo|smartwatch|relogio inteligente|celular|gamer|mouse|teclado|camera|caixa de som|tech|eletronic|notebook|tablet)\b/.test(txt)) return "tech";
@@ -1195,7 +1275,7 @@
     var startSession = async function () { var run = await api({ task: "v5_start", durationSec: sec }, signal); cache.token = run.token; cache.tokenAt = Date.now(); cache.regen = {}; };
     if (!cache.token || Date.now() - (cache.tokenAt || 0) > 5 * 3600 * 1000) { all("autorizando créditos V5.5..."); await startSession(); }
     var step = async function (name, extra) {
-      var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: cache.token, theme: th, demoKey: dk }, extra || {}), signal); };
+      var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: cache.token, theme: th, demoKey: dk, kind: productKind() }, extra || {}), signal); };
       try { return await send(); }
       catch (e) {
         // sessão expirada/inválida: renova SEM custo (v5_start não cobra) e repete só este passo; clipes prontos nunca são reenviados
@@ -1562,7 +1642,7 @@
       if (signal) signal.addEventListener("abort", link);
       try {
         aborted(ctl.signal);
-        var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: prep.token, theme: theme() }, extra), ctl.signal); };
+        var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: prep.token, theme: theme(), kind: productKind() }, extra), ctl.signal); };
         var r;
         try { r = await send(); }
         catch (e) { if (e && e.code === "V5_BAD_TOKEN") { var rn = await api({ task: "v5_start", durationSec: 10 }, ctl.signal); prep.token = rn.token; prep.at = Date.now(); r = await send(); } else throw e; }
@@ -1626,7 +1706,7 @@
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },

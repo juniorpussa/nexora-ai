@@ -149,7 +149,46 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   const real = perr.filter((e) => !/Supabase|supabase|fetch|Failed to load|NetworkError|net::|ERR_|importScripts|Script error|Cannot read properties of undefined \(reading 'auth'\)|createClient|not defined: supabase|supabase is not defined/i.test(e));
   ok("index.html carrega o motor V5 (versão " + info.version + ", " + info.stem + " pistas) e a interface", info.v5 && info.btn && info.stem === 7, info);
   ok("nenhum erro de execução próprio na carga (" + perr.length + " erros de rede/serviço externo ignorados)", real.length === 0, real);
+  const dir = await pg2.evaluate(() => {
+    const set = (id, v) => { let e = document.getElementById(id); if (!e) { e = document.createElement("input"); e.id = id; document.body.appendChild(e); } e.value = v; };
+    const out = {}; const T = (n, d, h) => { set("inlineProductName", n); set("productDetailHint", h || ""); out[n] = { theme: window.NX_V5.theme(), kind: window.NX_V5.productKind(), demo: window.NX_V5.demoKey() }; };
+    T("Calça Jeans Masculina Slim Azul"); T("Relógio Masculino Automático Aço Inoxidável"); T("Perfume Feminino Eau de Parfum 50ml"); T("Furadeira de Impacto 650W"); T("Forno Elétrico 48L Inox"); T("Biquíni Cortininha Verão Praia"); T("Creatina Monohidratada 300g Pote");
+    out.has = !!window.NX_DIRECTOR && window.NX_DIRECTOR.NICHES.length === 120; out.rel = !!(window.NX_V5.relatorioHomologacao().diretor);
+    return out;
+  });
+  ok("index.html carrega o diretor universal (120 nichos) e o relatório de homologação inclui o plano do diretor", dir.has && dir.rel, dir);
+  ok("tema/tipo por produto no navegador: jeans=moda/vestuário, relógio=luxo/relojoaria, perfume=luxo/frasco, furadeira=ferramentas, forno=eletrodoméstico, biquíni=moda/vestuário, creatina=esporte", dir["Calça Jeans Masculina Slim Azul"].theme === "fashion" && dir["Calça Jeans Masculina Slim Azul"].kind === "wear" && dir["Relógio Masculino Automático Aço Inoxidável"].theme === "luxury" && dir["Relógio Masculino Automático Aço Inoxidável"].kind === "timepiece" && dir["Perfume Feminino Eau de Parfum 50ml"].kind === "fragrance" && dir["Furadeira de Impacto 650W"].theme === "tools" && dir["Forno Elétrico 48L Inox"].theme === "appliance" && dir["Biquíni Cortininha Verão Praia"].kind === "wear" && dir["Creatina Monohidratada 300g Pote"].theme === "sport", dir);
   await pg2.close(); srv.close();
+  console.log("\n4b. OCR local e gratuito do rótulo (Tesseract.js sob demanda; consultivo, nunca aprova sozinho)");
+  {
+    const pc = await browser.newPage(); await pc.goto("about:blank"); await pc.addScriptTag({ path: path.join(ROOT, "nexora-v5-commercial.js") });
+    const pure = await pc.evaluate(() => { const C = window.NX_V5.ocrCompare; return {
+      ok: C("Creatina Monohidratada 300g", "CREATINA MONOHIDRATADA 300G\nNEXORA", 88), lev: C("Creatina Monohidratada", "CREATINA MONOHIDRATADA", 80), typo: C("Monohidratada", "MONOHIORATADA", 80),
+      div: C("Whey Protein Chocolate", "PERFUME MASCULINO EAU DE PARFUM CEDRO", 90), vazio: C("Creatina", "", 0), sem: C("", "ABC DEF GHI", 90), baixa: C("Creatina Monohidratada Pura", "xx yy zz CREA", 20), tok: window.NX_V5.ocrTokens("Pré-Treino 300g — Açaí!") }; });
+    ok("ocrCompare: texto esperado presente => 'ok' (acentos/caixa ignorados)", pure.ok.status === "ok" && pure.ok.ratio >= 0.6 && pure.lev.status === "ok", pure);
+    ok("ocrCompare: uma letra errada do OCR em palavra longa é tolerada; palavras ausentes são listadas e nada é inventado", pure.typo.status === "ok" && pure.ok.ausentes.length === 0 && Array.isArray(pure.div.ausentes) && !("extras" in pure.div));
+    ok("ocrCompare: texto legível diferente => 'divergente'; sem texto, sem referência ou baixa confiança => 'inconclusivo' com revisão visual obrigatória", pure.div.status === "divergente" && pure.vazio.status === "inconclusivo" && pure.sem.status === "inconclusivo" && pure.baixa.status === "inconclusivo" && pure.vazio.revisaoVisual && pure.sem.revisaoVisual && pure.baixa.revisaoVisual, pure);
+    ok("ocrCompare: tokens normalizados (sem acento, >= 3 caracteres)", JSON.stringify(pure.tok) === JSON.stringify(["pre", "treino", "300g", "acai"]), pure.tok);
+    const off = await pc.evaluate(async () => { window.NX_OCR_CFG = { script: "http://127.0.0.1:1/nao-existe.js", timeoutMs: 3000 }; const c = document.createElement("canvas"); c.width = 50; c.height = 50; const r = await window.NX_V5.labelOCR(c, "Creatina"); delete window.NX_OCR_CFG; return r; });
+    ok("OCR indisponível (sem rede/arquivo) => 'inconclusivo' com revisão visual, sem lançar erro", off.status === "inconclusivo" && off.revisaoVisual === true && /indispon/.test(off.motivo), off);
+    const TESS = process.env.NX_TESS || path.join(require("os").tmpdir(), "tess");
+    if (fs.existsSync(path.join(TESS, "node_modules", "tesseract.js", "dist", "tesseract.min.js")) && fs.existsSync(path.join(TESS, "lang", "eng.traineddata.gz"))) {
+      const http3 = require("http"), srv3 = http3.createServer((q, s2) => { const u = decodeURIComponent(q.url.split("?")[0]); const f = path.join(TESS, u.replace(/^\/+/, "")); if (u === "/") { s2.writeHead(200, { "Content-Type": "text/html" }); return s2.end("<!doctype html><body></body>"); } if (!f.startsWith(TESS) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { s2.writeHead(404); return s2.end(); } const ty = /\.js$/.test(f) ? "application/javascript" : /\.wasm$/.test(f) ? "application/wasm" : "application/octet-stream"; s2.writeHead(200, { "Content-Type": ty, "Access-Control-Allow-Origin": "*" }); fs.createReadStream(f).pipe(s2); });
+      await new Promise((r) => srv3.listen(0, "127.0.0.1", r)); const b3 = "http://127.0.0.1:" + srv3.address().port;
+      const po = await browser.newPage(); await po.goto(b3 + "/"); await po.addScriptTag({ path: path.join(ROOT, "nexora-v5-commercial.js") });
+      const real = await po.evaluate(async (b) => {
+        window.NX_OCR_CFG = { script: b + "/node_modules/tesseract.js/dist/tesseract.min.js", workerPath: b + "/node_modules/tesseract.js/dist/worker.min.js", corePath: b + "/node_modules/tesseract.js-core", langPath: b + "/lang", langs: "eng", timeoutMs: 90000 };
+        const mk = (lines) => { const c = document.createElement("canvas"); c.width = 720; c.height = 640; const g = c.getContext("2d"); g.fillStyle = "#101820"; g.fillRect(0, 0, 720, 640); g.fillStyle = "#fff"; g.font = "bold 64px Arial"; lines.forEach((t, i) => g.fillText(t, 40, 160 + i * 110)); return c; };
+        const lab = mk(["CREATINE", "MONOHYDRATE", "300 G"]);
+        return { certo: await window.NX_V5.labelOCR(lab, "Creatine Monohydrate"), errado: await window.NX_V5.labelOCR(lab, "Whey Protein Chocolate Cookies"), vazio: await window.NX_V5.labelOCR(mk([]), "Creatine Monohydrate") };
+      }, b3);
+      ok("Tesseract real no Chrome: rótulo sintético legível confere com o nome esperado ('ok')", real.certo.status === "ok" && real.certo.ratio >= 0.6, real.certo);
+      ok("Tesseract real: nome diferente do rótulo nunca é aprovado (divergente/inconclusivo + revisão visual)", real.errado.status !== "ok" && real.errado.revisaoVisual === true, real.errado);
+      ok("Tesseract real: quadro sem texto => 'inconclusivo', nada inventado", real.vazio.status === "inconclusivo" && real.vazio.revisaoVisual === true, real.vazio);
+      await po.close(); srv3.close();
+    } else console.log("  ○ OCR real pulado: coloque tesseract.js + lang/eng.traineddata.gz em " + TESS + " (ou NX_TESS) — ver PENDENCIAS_COMANDO_MESTRE.md");
+    await pc.close();
+  }
   console.log("\n5. Fila persistente e recuperação de produção interrompida (API simulada, 0 créditos reais)");
   {
     const http2 = require("http"), srv2 = http2.createServer((q, s) => { s.writeHead(200, { "Content-Type": "text/html" }); s.end("<!doctype html><body></body>"); });

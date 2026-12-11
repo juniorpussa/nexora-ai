@@ -52,3 +52,32 @@ section("Diretor universal — 120 nichos, 20 formatos, classificação, formato
   ok("o mesmo texto vale num domínio e é inválido em outro (relação produto×ação, não lista banida)", !bad("treino pesado na academia", "supplement") && bad("treino pesado na academia", "fragrance") && !bad("receita na cozinha", "appliance") && bad("receita na cozinha", "bags"));
 }
 
+section("Diretor universal — integração servidor/cliente (temas, atividades, política por tipo de produto)");
+{
+  const NXD = require(path.join(root, "nexora-director.js"));
+  const LF = (t) => t.replace(/\r/g, "");
+  const G = LF(gen), V = LF(v5);
+  const srvThemes = [...G.slice(G.indexOf("const V5_THEMES = {"), G.indexOf("const V5_ACTIVITIES")).matchAll(/^ {2}([a-z]+): \{$/gm)].map((m) => m[1]);
+  const actBlock = G.slice(G.indexOf("const V5_ACTIVITIES = {"), G.indexOf("const V5_DEMOS"));
+  const actKeys = [...actBlock.matchAll(/^ {2}([a-z]+): \[$/gm)].map((m) => m[1]);
+  const demoMap = {}; [...G.match(/const V5_DEMO_BY_THEME = \{([^}]*)\}/)[1].matchAll(/([a-z]+): "([a-z]+)"/g)].forEach((m) => { demoMap[m[1]] = m[2]; });
+  const demoKeys = [...G.slice(G.indexOf("const V5_DEMOS = {"), G.indexOf("const V5_DEMO_BY_THEME")).matchAll(/^ {2}([a-z]+): \{ still/gm)].map((m) => m[1]);
+  ok("todo domínio do diretor aponta para um tema que EXISTE no servidor (temas, atividades, demonstração)", Object.keys(NXD.DOMAINS).every((d) => { const t = NXD.themeOf(d); return srvThemes.indexOf(t) >= 0 && actKeys.indexOf(t) >= 0 && demoKeys.indexOf(demoMap[t]) >= 0; }), JSON.stringify({ srvThemes, actKeys, demoMap }));
+  ok("cada tema do servidor tem >= 6 atividades e todos os ids de atividade são únicos", (() => {
+    const ids = [...actBlock.matchAll(/\{ id: "([a-z]{2}_[a-z0-9]+)"/g)].map((m) => m[1]);
+    const per = {}; let cur = null; actBlock.split("\n").forEach((l) => { const m = /^ {2}([a-z]+): \[$/.exec(l); if (m) { cur = m[1]; per[cur] = 0; } else if (cur && /\{ id: "/.test(l)) per[cur]++; });
+    return new Set(ids).size === ids.length && srvThemes.every((t) => per[t] >= 6);
+  })());
+  const TN = V.slice(V.indexOf("var TRACK_NICHES"), V.indexOf("function trackName"));
+  ok("cliente: TRACK_NICHES cobre todos os temas do servidor", srvThemes.every((t) => new RegExp("\\b" + t + ": \\[").test(TN)));
+  const kinds = G.match(/const V5_KINDS = \{([^}]*)\}/)[1];
+  ok("tipos de produto (kind) do diretor estão na allowlist do servidor", [...new Set(Object.keys(NXD.DOMAINS).map((d) => NXD.kindOf(d)))].every((k) => new RegExp("\\b" + k + ": 1").test(kinds)));
+  const a0 = G.indexOf("const V5_KINDS"), a1 = G.indexOf("function v5Prompts(");
+  const adapt = new Function(G.slice(a0, a1) + "; return { v5KindAdapt, v5Kind };")();
+  const sample = "The product container is a rigid object resting firmly on the premium platform. ONLY the camera moves: a controlled orbital arc of 5 to 12 degrees around the product with a slow 4 to 8 percent push-in, never hiding the front label, while light glides. The label geometry stays locked.";
+  const w = adapt.v5KindAdapt(sample, "wear"), t = adapt.v5KindAdapt(sample, "timepiece");
+  ok("kind=rigid (e valores inválidos) não altera o prompt: embalagens continuam idênticas", adapt.v5KindAdapt(sample, "rigid") === sample && adapt.v5KindAdapt(sample, "lixo") === sample && adapt.v5Kind("x") === "rigid");
+  ok("kind=wear: sem órbita, sem 'rótulo', a peça mantém costuras/botões/bolsos", !/orbital arc|label|container/.test(w) && /no orbit/.test(w) && /seams, buttons, pockets/.test(w), w);
+  ok("kind=timepiece: mostrador/caixa no lugar do rótulo, ponteiros imutáveis", /dial and case/.test(t) && /hands, markers and crown stay exactly/.test(t) && !/front label/.test(t), t);
+  ok("o servidor aplica kind só a video_bp/video_b3 e a tabela de créditos não foi tocada", /out\.video_bp = v5KindAdapt\(out\.video_bp, kd\); out\.video_b3 = v5KindAdapt\(out\.video_b3, kd\)/.test(G) && /V5_CREDITS = \{ video_b1: 5, video_b2: 3, video_bp: 3, video_b3: 3 \}/.test(G));
+}
