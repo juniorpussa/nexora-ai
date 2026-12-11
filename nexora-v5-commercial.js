@@ -223,6 +223,70 @@
   }
 
   // ---------------------------------------------------------------- AUDITORIA AUTOMÁTICA (plano) — sem custo
+  // ---------------------------------------------------------------- V5.9: PLANO CINEMATOGRÁFICO ESTRUTURADO (precisão de quadro) + QUALITY GATE PRÉ-GERAÇÃO + MATRIZ DE QUALIDADE
+  var WHOOSH_NAMES = ["rapido", "grave", "metalico", "ascendente", "reverso", "descendente", "lateral", "acelerado"], WHOOSH_DUR = [0.20, 0.34, 0.24, 0.46, 0.34, 0.38, 0.30, 0.22];
+  var KIND_INFO = {
+    b1: { tipo: "gancho_e_palco", objetivo: "supergancho visual + identificação antecipada do produto", modelo: "Kling 3.0 Pro (first-last-frame)" },
+    b2: { tipo: "acao_real", objetivo: "contexto de uso com personagem em movimento real (produto é a estrela, a ação o valoriza)", modelo: "Kling 2.6 Pro (imagem→vídeo)" },
+    bp: { tipo: "apresentacao_produto", objetivo: "produto reconhecível em ambiente premium (órbita/macro do rótulo)", modelo: "Kling 2.6 Pro (imagem→vídeo)" },
+    b3: { tipo: "hero_final", objetivo: "ápice comercial: marca legível + CTA até o último quadro", modelo: "Kling 2.6 Pro (imagem→vídeo)" }
+  };
+  function planoCinematografico(sec, urls, grid) {
+    sec = Number(sec) || 15;
+    var n = blocks(sec).length, us = urls && urls.length ? urls : Array.from({ length: n }, function (_, i) { return "plan:" + i; });
+    var its = items(sec, us, []), total = Math.round(sec * 30), t = 0, fi = 0, out = [], beats = grid && grid.ok ? grid.beats : null;
+    its.forEach(function (it, k) {
+      var dur = it.nxDur, f0 = fi, f1 = k === its.length - 1 ? total - 1 : Math.round((t + dur) * 30) - 1, mv = it.v5Move || {}, a = it.act || {}, K = typeof a.sfxKind === "number" ? a.sfxKind : 0, info = KIND_INFO[a.v5Kind] || KIND_INFO.b2;
+      var wd = WHOOSH_DUR[K] || 0.25, lead = K === 4 ? wd : K === 3 ? wd * 0.85 : 0.10, cutMs = Math.round(f0 / 30 * 1000);
+      var trans = mv.whip ? "whip_pan" : mv.ramp ? "speed_ramp" : mv.punch ? "punch_zoom" : (mv.z1 > mv.z0 ? "push_in" : "zoom_out");
+      var bd = null; if (beats && beats.length) { var cs = f0 / 30, b = beats.reduce(function (m, x) { return Math.abs(x - cs) < Math.abs(m - cs) ? x : m; }, beats[0]); bd = Math.round((cs - b) * 1000); }
+      out.push({
+        id: "P" + ("0" + (k + 1)).slice(-2), clipe: it.cutIdx, tipoCena: info.tipo, objetivoComercial: info.objetivo, modelo: info.modelo,
+        quadros: [f0, f1], duracaoS: Number(dur.toFixed(3)), produtoReconhecivel: Boolean(a.product), macro: Boolean(mv.macro),
+        camera: { escalaInicial: mv.z0, escalaFinal: mv.z1, deslocamentoPx1080: mv.pan, direcao: mv.pan < 0 ? "esquerda" : "direita", curva: "easeInOutCubic", punch: mv.punch || null, whipPan: mv.whip || null, speedRamp: Boolean(mv.ramp), estabiliza: Boolean(mv.settle) },
+        transicaoDeEntrada: trans,
+        whoosh: { id: "W" + ("0" + (k + 1)).slice(-2), tipo: WHOOSH_NAMES[K], quadroDoCorte: f0, corteMs: cutMs, inicioMs: Math.max(0, cutMs - Math.round(lead * 1000)), impactoMs: cutMs, duracaoMs: Math.round(wd * 1000), pan: mv.pan < 0 ? "esq→dir" : "dir→esq" },
+        distanciaBatidaMs: bd,
+        criteriosAprovacao: ["movimento real mensurável", "sem congelamento (>0,4s)", a.product ? "rótulo/marca legíveis e sem deformação" : "sem produto adulterado/alucinado", "sem mão indevida na borda", "sem personagem estático"]
+      });
+      t += dur; fi = f1 + 1;
+    });
+    return { sec: sec, quadrosTotal: total, planos: out, cenasIndependentes: Object.keys(its.reduce(function (m, x) { m[x.cutIdx] = 1; return m; }, {})).length };
+  }
+  // quality gate ANTES de qualquer chamada paga: só o que o motor já sabe validar sem custo
+  function gatePreGeracao(sec, ctx) {
+    ctx = ctx || {}; var plano = planoCinematografico(sec), its = items(sec, Array.from({ length: blocks(sec).length }, function (_, i) { return "gate:" + i; }), []), au = auditPlan(sec, its), bl = [];
+    var add = function (id, ok, info) { if (!ok) bl.push({ id: id, info: info }); };
+    add("plano_auditado", au.ok, au.checks.filter(function (c) { return !c.ok; }).map(function (c) { return c.id; }).join(", "));
+    add("quadros_totais", plano.planos.length && plano.planos[plano.planos.length - 1].quadros[1] === plano.quadrosTotal - 1, "a timeline não fecha em " + plano.quadrosTotal + " quadros");
+    add("whoosh_em_toda_troca", plano.planos.every(function (p) { return p.whoosh && p.whoosh.tipo; }), "troca sem whoosh planejado");
+    add("movimento_em_todo_plano", plano.planos.every(function (p) { return p.camera.escalaFinal !== p.camera.escalaInicial || p.camera.deslocamentoPx1080 || p.camera.punch || p.camera.whipPan; }), "plano sem movimento planejado");
+    add("hero_com_cta", plano.planos[plano.planos.length - 1].tipoCena === "hero_final", "último plano não é o Hero");
+    if ("hero" in ctx) add("recorte_aprovado", Boolean(ctx.hero), "Hero PNG higienizado ausente (aprove o recorte antes das gerações pagas)");
+    if ("nome" in ctx) add("produto_identificado", String(ctx.nome || "").trim().length >= 3, "nome comercial do produto ausente");
+    if (ctx.script) { var sa = auditScript(ctx.script, ctx.nome || "", ctx.productText || ctx.nome || ""); sa.rows.forEach(function (r) { if (!r.ok && /sem_cliche|coerencia_semantica|sem_palavras_proibidas|sem_alegacao/.test(r.id)) add("roteiro_" + r.id, false, r.info); }); }
+    return { ok: bl.length === 0, bloqueios: bl, plano: plano };
+  }
+  // matriz de 100 pontos: pontua SÓ o que é mensurável por código; o restante fica explicitamente pendente de revisão humana (nunca preenchido automaticamente)
+  function matrizQualidade(ev) {
+    ev = ev || {}; var linhas = [], add = function (cat, max, auto, nota, pend) { linhas.push({ categoria: cat, max: max, automatico: auto, pontos: auto ? Math.round(nota * max * 10) / 10 : null, pendenteHumano: pend }); };
+    var pl = ev.plano, mp = ev.mp4;
+    add("Fidelidade e identidade do produto", 18, false, 0, "comparar rótulo/marca com a foto original (OCR é só apoio)");
+    add("Apresentação luxuosa e fotografia", 15, false, 0, "avaliar iluminação, reflexos, profundidade e sombras de contato");
+    add("Dinamismo, movimento e câmera", 15, !!(ev.motion && ev.motion.length), ev.motion && ev.motion.length ? ev.motion.filter(function (m) { return m && m.ok; }).length / ev.motion.length : 0, "confirmar movimento corporal real e ausência de personagem estático");
+    add("Cortes, zooms e transições", 12, !!pl, pl ? pl.checks.filter(function (c) { return c.ok; }).length / pl.checks.length : 0, "ver se os zooms são perceptíveis no vídeo renderizado");
+    var som = mp && mp.achados ? mp.achados.filter(function (a) { return /^(loudness|true_peak|whoosh)/.test(a.id); }) : [];
+    add("Trilha, whooshes e design sonoro", 12, som.length > 0, som.length ? som.filter(function (a) { return a.ok; }).length / som.length : 0, "escuta comparativa dos whooshes e da mixagem");
+    var sr = ev.script ? ev.script.rows : [];
+    add("Narração e persuasão", 10, sr.length > 0, sr.length ? sr.filter(function (r) { return r.ok; }).length / sr.length : 0, "avaliar interpretação vocal e energia");
+    var hc = pl ? pl.checks.filter(function (c) { return /hero_final|zoom_produto|macro/.test(c.id); }) : [];
+    add("Hero Shot e CTA", 8, hc.length > 0, hc.length ? hc.filter(function (c) { return c.ok; }).length / hc.length : 0, "ver legibilidade da CTA e composição do Hero");
+    add("Originalidade e diversidade", 5, !!(ev.atividadesOk !== undefined), ev.atividadesOk ? 1 : 0, "conferir enquadramentos e ambientes diferentes");
+    var tec = mp && mp.achados ? mp.achados.filter(function (a) { return /^(contêiner|h264|1080|30fps|aac|duracao|quadros)/.test(a.id); }) : [];
+    add("Integridade técnica", 5, tec.length > 0, tec.length ? tec.filter(function (a) { return a.ok; }).length / tec.length : 0, "");
+    var ganho = 0, maxAuto = 0, pend = []; linhas.forEach(function (l) { if (l.automatico) { ganho += l.pontos; maxAuto += l.max; } else pend.push(l.categoria + " (" + l.max + " pts)"); });
+    return { linhas: linhas, pontosAutomaticos: Math.round(ganho * 10) / 10, maximoAutomatico: maxAuto, pendenteRevisaoHumana: pend, criticos: (mp && mp.criticos) || [], aviso: "estimativa técnica parcial; NÃO é a nota final nem prova de excelência artística" };
+  }
   function auditPlan(sec, its) {
     its = its || [];
     var rg = planRange(sec), checks = [];
@@ -858,6 +922,8 @@
     };
 
     var progOn = true, progJobs = [], progAudit = function () { return Promise.resolve(); }, progTries = {};
+    var gateR = gatePreGeracao(sec, {}); window.__nxV5Gate = gateR;
+    if (!gateR.ok) throw new Error("Plano cinematográfico bloqueado ANTES de gastar créditos: " + gateR.bloqueios.map(function (b) { return b.id + (b.info ? " (" + b.info + ")" : ""); }).join("; "));
     var startSession = async function () { var run = await api({ task: "v5_start", durationSec: sec }, signal); cache.token = run.token; cache.tokenAt = Date.now(); cache.regen = {}; };
     if (!cache.token || Date.now() - (cache.tokenAt || 0) > 5 * 3600 * 1000) { all("autorizando créditos V5.5..."); await startSession(); }
     var step = async function (name, extra) {
@@ -1286,7 +1352,7 @@
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },

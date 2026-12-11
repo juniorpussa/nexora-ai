@@ -97,5 +97,41 @@ ok("CTA de 2 linhas na faixa de legenda (hold)", /activeBlock\.hold\) \{ \/\/ v5
 ok("legenda a 65% da altura no modo V5", /\? 0\.65 : 0\.725/.test(html));
 ok("trilha aprovada track-008 / 140 BPM registrada", /id: "track-008"[^}]*bpm: 140/.test(v5));
 
+section("6. Plano cinematográfico estruturado + quality gate pré-geração (carrega o motor real em sandbox)");
+{
+  const vm = require("vm");
+  const el = () => ({ style: {}, dataset: {}, appendChild() {}, addEventListener() {}, querySelector: () => el(), insertBefore() {}, setAttribute() {}, value: "" });
+  const win = { localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} }, addEventListener() {} };
+  const doc = { readyState: "complete", getElementById: () => null, createElement: () => el(), body: el(), addEventListener() {}, querySelector: () => null };
+  win.window = win; win.document = doc;
+  const ctx = vm.createContext(Object.assign(win, { document: doc, console, setTimeout, clearTimeout, setInterval, clearInterval, Date, Math, JSON, Object, Array, String, Number, Promise, URL, Uint8Array, Float32Array, Error, RegExp, Event: function () {}, navigator: {} }));
+  let V = null; try { vm.runInContext(v5, ctx); V = ctx.NX_V5; } catch (e) { console.log("  (sandbox falhou: " + e.message + ")"); }
+  ok("motor V5 carregado em sandbox", !!V);
+  if (V) {
+    [10, 15, 20, 30].forEach((sec) => {
+      const P = V.planoCinematografico(sec), tot = sec * 30;
+      let gaps = 0, sum = 0; P.planos.forEach((p, i) => { if (i && p.quadros[0] !== P.planos[i - 1].quadros[1] + 1) gaps++; sum += p.quadros[1] - p.quadros[0] + 1; });
+      ok(sec + "s: " + P.planos.length + " planos cobrem exatamente " + tot + " quadros, sem lacunas", sum === tot && gaps === 0 && P.planos[0].quadros[0] === 0, "soma " + sum + " lacunas " + gaps);
+      ok(sec + "s: todo plano tem whoosh com impacto no quadro do corte e movimento planejado", P.planos.every((p) => p.whoosh.impactoMs === p.whoosh.corteMs && p.whoosh.inicioMs <= p.whoosh.impactoMs && (p.camera.escalaFinal !== p.camera.escalaInicial || p.camera.deslocamentoPx1080 || p.camera.punch || p.camera.whipPan)));
+      const g = V.gatePreGeracao(sec, { hero: true, nome: "Creatina Hardcore Integralmedica" });
+      ok(sec + "s: gate pré-geração aprova o plano padrão", g.ok, JSON.stringify(g.bloqueios));
+    });
+    const P15 = V.planoCinematografico(15);
+    ok("15s: Hero final começa no quadro 354 (3,2 s finais) e é 'hero_final'", P15.planos[P15.planos.length - 1].quadros[0] === 354 && P15.planos[P15.planos.length - 1].tipoCena === "hero_final");
+    ok("15s: 12–18 planos e ≥ 8 cenas independentes", P15.planos.length >= 12 && P15.planos.length <= 18 && P15.cenasIndependentes >= 8, P15.planos.length + " planos / " + P15.cenasIndependentes + " cenas");
+    ok("15s: ≥ 4 timbres de whoosh distintos", new Set(P15.planos.map((p) => p.whoosh.tipo)).size >= 4);
+    ok("15s: produto reconhecível 55–68% do tempo", (() => { const x = P15.planos.filter((p) => p.produtoReconhecivel).reduce((a, p) => a + p.duracaoS, 0) / 15; return x >= 0.55 && x <= 0.68; })());
+    const gb = V.gatePreGeracao(15, { hero: true, nome: "Creatina Hardcore", script: "Conheça a Creatina Hardcore. Acabamento firme que faz diferença. Toque na sacolinha e garanta a sua!", productText: "Creatina Hardcore 300g" });
+    ok("gate BLOQUEIA roteiro com frase genérica antes de gastar créditos", !gb.ok && gb.bloqueios.some((b) => /^roteiro_/.test(b.id)), JSON.stringify(gb.bloqueios));
+    const gn = V.gatePreGeracao(15, { hero: false, nome: "" });
+    ok("gate BLOQUEIA sem recorte aprovado e sem nome do produto", !gn.ok && gn.bloqueios.some((b) => b.id === "recorte_aprovado") && gn.bloqueios.some((b) => b.id === "produto_identificado"));
+    const mz = V.matrizQualidade({ plano: V.auditPlan(15, V.items(15, Array.from({ length: V.blocks(15).length }, (_, i) => "u" + i), [])) });
+    ok("matriz NÃO inventa nota: fidelidade/fotografia ficam pendentes de revisão humana", mz.pendenteRevisaoHumana.length >= 2 && mz.linhas[0].pontos === null && mz.maximoAutomatico < 100);
+  }
+}
+
+section("7. Ferramentas");
+ok("tools/audit-mp4.cjs presente e sintaticamente válido", fs.existsSync(path.join(root, "tools/audit-mp4.cjs")) && cp.spawnSync(process.execPath, ["--check", path.join(root, "tools/audit-mp4.cjs")]).status === 0);
+
 console.log("\n" + pass + " passaram • " + fail + " falharam • " + skip + " pulados");
 process.exit(fail ? 1 : 0);

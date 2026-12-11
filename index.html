@@ -10031,6 +10031,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           // V5.0: blocos já prontos (retry) são reaproveitados; erros fatais (créditos/abort) sobem, falhas de bloco ficam para o "Retentar só os que falharam"
           try {
             const nxDl = (window.__nxV5Dl = {}); // v5.7: download/auditoria progressiva — cada clipe é baixado assim que conclui, em paralelo aos demais
+            { // v5.9: QUALITY GATE pré-geração — roteiro incoerente/genérico ou recorte ausente bloqueia ANTES de qualquer chamada paga
+              const nxPt = ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "") + " " + (window.NX_COMMERCIAL_NAME || "");
+              const nxGate = window.NX_V5.gatePreGeracao(targetSec, { hero: window.__nxHeroPngDataUrl || "", script: window.__nxFinalSpokenScript || "", productText: nxPt, nome: window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || "" });
+              window.__nxV5Gate = nxGate;
+              if (!nxGate.ok) throw new Error("Plano bloqueado antes de gastar créditos: " + nxGate.bloqueios.map((x) => x.id + (x.info ? " (" + String(x.info).slice(0, 90) + ")" : "")).join("; "));
+            }
             await window.NX_V5.generate({
               signal: runSignal, sec: targetSec, hero: window.__nxHeroPngDataUrl || "", readyClipUrls,
               onStatus: (i, msg) => { if (pipeStates[i]) { pipeStates[i].status = msg; if (/^❌/.test(msg)) { cutErrors[i] = msg; lastClipErrorMsg = msg; } } },
@@ -19081,8 +19087,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=580"></script>
-  <script src="./nexora-homologacao.js?v=580"></script>
+  <script src="./nexora-v5-commercial.js?v=590"></script>
+  <script src="./nexora-homologacao.js?v=590"></script>
 
 <script>
 (function(){
