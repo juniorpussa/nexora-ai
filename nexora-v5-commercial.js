@@ -21,6 +21,18 @@
   // V5.7: cronometragem real de cada etapa (gargalos de API/fila/download/montagem) — sem porcentagens fictícias
   var TM = window.__nxV5Timings = window.__nxV5Timings || [];
   function tmMark(name, ms) { TM.push({ etapa: name, ms: Math.round(ms), em: new Date().toISOString().slice(11, 23) }); if (TM.length > 200) TM.shift(); }
+  function pct(a, q) { if (!a.length) return 0; a = a.slice().sort(function (x, y) { return x - y; }); return a[Math.min(a.length - 1, Math.floor(q * (a.length - 1) + 0.5))]; }
+  // V5.7.1: relatório técnico com dados MEDIDOS da sessão (mediana/p95 por etapa); itens sem medição saem como "não medido" — nada é estimado
+  function relatorio() {
+    var by = {}; TM.forEach(function (x) { var k = x.etapa.replace(/\s*\d+$/, ""); (by[k] = by[k] || []).push(x.ms); });
+    var etapas = Object.keys(by).map(function (k) { var a = by[k]; return { etapa: k, amostras: a.length, medianaMs: pct(a, 0.5), p95Ms: pct(a, 0.95), maxMs: Math.max.apply(null, a), falhas: /falha/.test(k) ? a.length : 0 }; }).sort(function (a, b) { return b.medianaMs - a.medianaMs; });
+    var gs = window.__nxV5Sem || {}, last = window.__nxV5Last || {}, au = null;
+    try { au = last.items ? auditPlan(last.sec, last.items) : null; } catch (e) {}
+    return { build: BUILD, cacheVersion: VERSION, concorrenciaFal: gs.limit || "não iniciada", gargaloPrincipal: etapas[0] ? etapas[0].etapa : "não medido", etapas: etapas,
+      planos: last.items ? last.items.length : "não medido", auditoriaPlano: au ? au.checks.map(function (c) { return (c.ok ? "OK " : "FALHA ") + c.id; }) : "não medido",
+      whooshes: window.__nxV5WhooshKinds || "não medido", sfxTrack: window.__nxV5SfxTrack ? window.__nxV5SfxTrack.events.length + " eventos" : "não medido",
+      tempoTotalAnteriorMin: "~15 (relato do usuário; não reproduzido aqui)", observacao: "amostras com cache/clipes reaproveitados são mais rápidas; compare só execuções equivalentes" };
+  }
   function tmReport() { var by = {}; TM.forEach(function (x) { var k = x.etapa.replace(/\s*\d+$/, ""); by[k] = by[k] || { n: 0, ms: 0, max: 0 }; by[k].n++; by[k].ms += x.ms; by[k].max = Math.max(by[k].max, x.ms); }); return by; }
   function productCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 1 : sec <= 17 ? 2 : sec <= 24 ? 3 : 4; }
   function totalClips(sec) { sec = Number(sec) || 15; return sec <= 12 ? 4 : sec <= 17 ? 6 : sec <= 24 ? 7 : 11; }
@@ -77,7 +89,9 @@
         if (punch) mv.punch = { amt: PUNCH_AMT[pn % PUNCH_AMT.length], dur: PUNCH_DUR[pn % PUNCH_DUR.length] };
         pn++; lastSign = pan < 0 ? -1 : 1;
         var first = k === 0, sfxKind;
-        if (!first) sfxKind = (mv.macro ? 2 : 0); // cortes dentro do mesmo clipe: whoosh rápido (ou metálico no macro)
+        if (mv.whip) sfxKind = 6; // whip pan: whoosh lateral panorâmico
+        else if (mv.ramp && !first) sfxKind = 7; // speed ramp: whoosh acelerado
+        else if (!first) sfxKind = (mv.macro ? 2 : 0); // cortes dentro do mesmo clipe: whoosh rápido (ou metálico no macro)
         else if (b.kind === "bp") sfxKind = 3; // entra o produto: ascendente
         else if (b.kind === "b3") sfxKind = 4; // hero final: reverso
         else if (b.kind === "b2" && prevKind === "bp") sfxKind = 5; // sai do produto para a ação: descendente
@@ -1159,7 +1173,7 @@
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },

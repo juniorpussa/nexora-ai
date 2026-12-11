@@ -5673,16 +5673,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     // v171: SFX de comercial de TV (estéreo, sintetizados)
     // V5.3: 5 timbres de whoosh (0 rápido, 1 grave, 2 metálico, 3 ascendente, 4 reverso) — nunca o mesmo som em todos os cortes
-    const NX_WHOOSH_KINDS = ["rapido", "grave", "metalico", "ascendente", "reverso", "descendente"];
+    const NX_WHOOSH_KINDS = ["rapido", "grave", "metalico", "ascendente", "reverso", "descendente", "lateral", "acelerado"];
     function scheduleTvWhoosh(audioCtx, dest, noiseBuf, cutTime, gainScale = 1.0, panDir = 1, kind = 0) {
-      const K = ((kind % 6) + 6) % 6;
-      const dur = [0.20, 0.34, 0.24, 0.46, 0.34, 0.38][K];
+      const K = ((kind % 8) + 8) % 8; // v5.7.1: + lateral (whip pan) e acelerado (speed ramp)
+      const dur = [0.20, 0.34, 0.24, 0.46, 0.34, 0.38, 0.30, 0.22][K];
       const start = Math.max(0, K === 4 ? cutTime - dur : K === 3 ? cutTime - dur * 0.85 : cutTime - 0.10), end = start + dur;
       const peakT = K === 4 ? cutTime : K === 3 ? Math.min(end - 0.03, cutTime) : Math.max(start + 0.02, Math.min(cutTime, end - 0.02));
       const s = audioCtx.createBufferSource(); s.buffer = noiseBuf;
       const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass";
-      const f = [[150, 4200, 200], [60, 900, 80], [2200, 6500, 2800], [300, 7000, 7000], [6000, 1800, 200], [5200, 1400, 140]][K];
-      bp.Q.value = [1.1, 0.8, 7, 1.4, 1.3, 1.2][K];
+      const f = [[150, 4200, 200], [60, 900, 80], [2200, 6500, 2800], [300, 7000, 7000], [6000, 1800, 200], [5200, 1400, 140], [700, 5400, 900], [200, 7600, 3200]][K];
+      bp.Q.value = [1.1, 0.8, 7, 1.4, 1.3, 1.2, 1.0, 1.7][K];
       bp.frequency.setValueAtTime(f[0], start);
       bp.frequency.exponentialRampToValueAtTime(f[1], start + dur * 0.5);
       bp.frequency.exponentialRampToValueAtTime(f[2], end);
@@ -5692,7 +5692,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (K === 4) { g.gain.exponentialRampToValueAtTime(peak, peakT); g.gain.linearRampToValueAtTime(0.0001, peakT + 0.03); }
       else { g.gain.linearRampToValueAtTime(peak, peakT); g.gain.exponentialRampToValueAtTime(0.0001, end); }
       let node = g;
-      try { const pn = audioCtx.createStereoPanner(); pn.pan.setValueAtTime(-0.6 * panDir, start); pn.pan.linearRampToValueAtTime(0.6 * panDir, end); g.connect(pn); node = pn; } catch (e) { /* sem panner: segue mono */ }
+      try { const pn = audioCtx.createStereoPanner(); const pw = K === 6 ? 0.95 : 0.6; pn.pan.setValueAtTime(-pw * panDir, start); pn.pan.linearRampToValueAtTime(pw * panDir, end); g.connect(pn); node = pn; } catch (e) { /* sem panner: segue mono */ }
       s.connect(bp); bp.connect(g); node.connect(dest);
       s.start(start); s.stop(end + 0.04);
       window.__nxV5WhooshKinds = window.__nxV5WhooshKinds || {}; window.__nxV5WhooshKinds[NX_WHOOSH_KINDS[K]] = (window.__nxV5WhooshKinds[NX_WHOOSH_KINDS[K]] || 0) + 1;
@@ -19061,8 +19061,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=570"></script>
-  <script src="./nexora-homologacao.js?v=570"></script>
+  <script src="./nexora-v5-commercial.js?v=571"></script>
+  <script src="./nexora-homologacao.js?v=571"></script>
 
 <script>
 (function(){
