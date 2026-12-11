@@ -3637,6 +3637,8 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     let savedWhisperChunks = null;
     let activeVideoBlobUrl = "";
     let activeRunController = null;
+    // v7.2: toda interrupção da execução registra a CAUSA (cancelamento do usuário, teto de tempo, saldo, troca de foto) — ABORTED_RUN deixa de ser um erro mudo
+    const nxAbortRun = (reason) => { try { window.__nxAbortReason = { reason: String(reason || "desconhecida"), t: Date.now() }; console.warn("[NEXORA] execução interrompida: " + reason); activeRunController?.abort(); } catch (e) {} };
     let lastMasterSession = null;
     window.__nxHasMasterSession = function () { return !!(lastMasterSession && Array.isArray(lastMasterSession.mediaItems) && lastMasterSession.mediaItems.length); };
     let importedLabFile = null;
@@ -9304,7 +9306,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (nxV5JobsBusy() && performance.now() - globalStart < (limitSec + 600) * 1000) { nxArmDeadline(15000); return; }
         deadlineReached = true;
         finishEarly = true;
-        activeRunController?.abort();
+        nxAbortRun("teto de tempo da execução atingido");
       }, ms); };
       nxArmDeadline(limitSec * 1000);
 
@@ -9417,8 +9419,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             <button type="button" class="btn-cancel" id="btnCancelNow">Cancelar</button>
           </div>
         `;
-        document.getElementById("btnCancelNow")?.addEventListener("click", () => { userCancelled = true; activeRunController?.abort(); });
-        document.getElementById("btnUseReady")?.addEventListener("click", () => { finishEarly = true; activeRunController?.abort(); });
+        document.getElementById("btnCancelNow")?.addEventListener("click", () => { userCancelled = true; nxAbortRun("cancelado pelo usuário"); });
+        document.getElementById("btnUseReady")?.addEventListener("click", () => { finishEarly = true; nxAbortRun("usuário optou por usar os clipes já prontos"); });
 
         // Blindagem: Veo 3.1 Contínuo (8s) e Seedance 2.5 (10s) entregam vídeo completo em 1 clipe contínuo (min 1); motores multi-clipe exigem min 2
         const minRequiredClips = nxV5On ? totalUnique : Math.min((isVeoContinuous || isSeedance25) ? 1 : 2, gpuPriorityList.length); // V5.0: os blocos são obrigatórios (retry só dos que faltarem, 0 cr nos prontos)
@@ -10010,7 +10012,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
                       : err.message;
                     cutErrors[i] = isFalBal ? "Saldo fal.ai esgotado (fal.ai/dashboard/billing)" : "Saldo/créditos insuficientes";
                     pipeStates[i].status = "❌ saldo esgotado";
-                    activeRunController?.abort();
+                    nxAbortRun("saldo/créditos insuficientes");
                     return;
                   }
                   if (isVeoContinuous && !isVeoUltra && chainSkip === 0) chainSkip = 1; // v144: qualquer falha do Veo Fast → fallback automático para o Kling
@@ -10060,7 +10062,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               onClip: (i, url, kf) => { readyClipUrls[i] = url; if (kf) keyframeUrls[i] = kf; if (window.NX_V5.mark) { const t0 = Date.now(); nxDl[i] = fetchMediaBlob(url).then((b) => { if (readyClipUrls[i] !== url) return; preloadedMediaBlobs[i] = b; window.NX_V5.mark("download clipe " + (i + 1), Date.now() - t0); }).catch(() => {}); } if (pipeStates[i]) { pipeStates[i].done = true; pipeStates[i].status = "3D PRONTO ✓"; } renderPipelineUI(); }
             });
           } catch (v5err) {
-            if (v5err && v5err.message === "ABORTED_RUN") { if (!userCancelled && !finishEarly) fatalErrorMsg = "Geração interrompida."; }
+            if (v5err && v5err.message === "ABORTED_RUN") { if (!userCancelled && !finishEarly) fatalErrorMsg = "Geração interrompida" + (window.__nxAbortReason ? " (" + window.__nxAbortReason.reason + "). Os clipes já concluídos foram preservados e a tarefa original continua sendo consultada antes de qualquer nova chamada." : "."); }
             else fatalErrorMsg = (v5err && v5err.message) || "Falha no Comercial V5.0.";
           }
           try { await Promise.all(Object.values(window.__nxV5Dl || {})); } catch (e) {}
@@ -11688,7 +11690,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       nxAutoCleanTimer = setTimeout(() => {
         // só chega aqui para uma foto DIFERENTE da que está em andamento: a execução antiga é cancelada de forma silenciosa (nxIsCurrentRun)
         try { if (window.__nxCleanFlight && window.__nxCleanFlight.sig !== sig && window.__nxCleanFlight.ctl) window.__nxCleanFlight.ctl.abort(); } catch {}
-        try { if (activeRunController) activeRunController.abort(); } catch {}
+        try { if (activeRunController) nxAbortRun("foto do produto trocada durante a execução"); } catch {}
         window.__nxHeroGenPromise = null;
         generateSingleHeroPng({ forceFresh: true, auto: true });
       }, 450);
