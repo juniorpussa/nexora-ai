@@ -13,8 +13,10 @@ const html = read("index.html"), v5 = read("nexora-v5-commercial.js"), gen = rea
 
 section("1. Whoosh — pico perceptivo no quadro do corte (tolerância: 1 quadro = 33,33 ms)");
 {
-  const fnSrc = grab(html, /function scheduleTvWhoosh\(/, /\n    \/\/ V5\.5: sons de USO REAL/);
-  const NX = grab(html, /const NX_WHOOSH_KINDS =/, /\n/);
+  // v5.10: a síntese do whoosh vive em NX_V5.audio (nexora-v5-commercial.js); index.html apenas delega
+  const fnSrc = grab(v5, /  function auWhoosh\(/, /\n  function auSubDrop/).replace("function auWhoosh(", "function scheduleTvWhoosh(").replace(/\n\s*$/, "");
+  const NX = grab(v5, /  var WH_DUR =/, /\n/);
+  ok("index.html delega o whoosh a NX_V5.audio.whoosh", /function scheduleTvWhoosh[\s\S]{0,200}NX_V5\.audio\.whoosh/.test(html));
   const run = (kind, cutTime) => {
     const peaks = [];
     const mkParam = (tag) => ({ setValueAtTime() {}, exponentialRampToValueAtTime(v, t) { if (tag === "gain" && v > 0.01) peaks.push(t); }, linearRampToValueAtTime(v, t) { if (tag === "gain" && v > 0.01) peaks.push(t); } });

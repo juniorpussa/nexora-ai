@@ -301,6 +301,110 @@
     if (mv.whip) { var wd = Math.pow(Math.max(0, 1 - tl / mv.whip.dur), 2); panX += mv.whip.dir * canvasW * 0.03 * wd; scale *= 1 + 0.07 * wd; }
     return { scale: scale, panX: panX };
   }
+  // V5.10: GEOMETRIA DE DESENHO (pura): o mesmo cálculo de drawCroppedCover (cover 9:16, limites de pan 7,2%/6%, escala 1,0–1,9 com piso anti-borda)
+  function coverGeometry(cw, ch, crop, scale, panX, panY, angleRad) {
+    var sw = Math.max(1, Number(crop && crop.sw) || cw), sh = Math.max(1, Number(crop && crop.sh) || ch), sRatio = sw / sh, cRatio = cw / ch, baseW = cw, baseH = ch;
+    if (sRatio > cRatio) { baseH = ch; baseW = baseH * sRatio; } else { baseW = cw; baseH = baseW / sRatio; }
+    var ang = Math.max(-0.045, Math.min(0.045, Number(angleRad) || 0)), cosA = Math.abs(Math.cos(ang)), sinA = Math.abs(Math.sin(ang));
+    var cs = Math.max(1.0, Math.min(1.9, Number(scale) || 1.0)), px = Math.max(-cw * 0.072, Math.min(cw * 0.072, Number(panX) || 0)), py = Math.max(-ch * 0.060, Math.min(ch * 0.060, Number(panY) || 0));
+    var rx = (cw + Math.abs(px) * 2) / Math.max(1, baseW * cosA - baseH * sinA), ry = (ch + Math.abs(py) * 2) / Math.max(1, baseH * cosA - baseW * sinA);
+    var sc = Math.min(1.95, Math.max(cs, Math.max(1.01, rx, ry)));
+    return { dw: baseW * sc, dh: baseH * sc, tx: cw / 2 + px, ty: ch / 2 + py, angle: ang, scale: sc, panX: px, panY: py };
+  }
+  // ===== V5.10 — MÓDULO DE ÁUDIO (síntese dos cues + 7 pistas independentes). Usado pela mixagem do index.html E pelos testes de navegador =====
+  // 7 pistas: voz, música, whoosh, impacto, sfx de uso, ambiente (cama de ar) e assinatura sonora final. Ganhos só nos cues sintetizados; voz e música aprovadas ficam em 1,0.
+  var STEM_LAYOUT = [
+    { id: "voice", nome: "narracao", ganho: 1.0 }, { id: "music", nome: "musica", ganho: 1.0 }, { id: "whoosh", nome: "whooshes", ganho: 1.18 },
+    { id: "impact", nome: "impactos", ganho: 1.0 }, { id: "sfx", nome: "sfx_uso", ganho: 1.0 }, { id: "ambient", nome: "ambiente", ganho: 1.0 }, { id: "signature", nome: "assinatura_sonora", ganho: 1.0 }
+  ];
+  var WH_DUR = [0.20, 0.34, 0.24, 0.46, 0.34, 0.38, 0.30, 0.22];
+  function mulberry(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function createNoise(ctx, sr, seed) { var len = Math.floor(sr * 1.4), b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0), r = seed === undefined ? Math.random : mulberry(seed); for (var i = 0; i < len; i++) d[i] = r() * 2 - 1; return b; }
+  function buildStemGraph(ctx, dest, gains) {
+    var st = {}; STEM_LAYOUT.forEach(function (L) { var g = ctx.createGain(); g.gain.value = gains && typeof gains[L.id] === "number" ? gains[L.id] : L.ganho; g.connect(dest); st[L.id] = g; }); return st;
+  }
+  function auWhoosh(ctx, dest, noise, cutTime, gainScale, panDir, kind) {
+    var K = ((kind % 8) + 8) % 8, dur = WH_DUR[K], start = Math.max(0, K === 4 ? cutTime - dur : K === 3 ? cutTime - dur * 0.85 : cutTime - 0.10), end = start + dur;
+    var peakT = K === 4 ? cutTime : K === 3 ? Math.min(end - 0.03, cutTime) : Math.max(start + 0.02, Math.min(cutTime, end - 0.02));
+    var src = ctx.createBufferSource(); src.buffer = noise;
+    var bp = ctx.createBiquadFilter(); bp.type = "bandpass";
+    var f = [[150, 4200, 200], [60, 900, 80], [2200, 6500, 2800], [300, 7000, 7000], [6000, 1800, 200], [5200, 1400, 140], [700, 5400, 900], [200, 7600, 3200]][K];
+    bp.Q.value = [1.1, 0.8, 7, 1.4, 1.3, 1.2, 1.0, 1.7][K];
+    bp.frequency.setValueAtTime(f[0], start); bp.frequency.exponentialRampToValueAtTime(f[1], start + dur * 0.5); bp.frequency.exponentialRampToValueAtTime(f[2], end);
+    var g = ctx.createGain(), peak = 0.794 * (gainScale || 1) * (K === 1 ? 1.25 : K === 2 ? 0.95 : 1);
+    g.gain.setValueAtTime(0.0001, start);
+    if (K === 4) { g.gain.exponentialRampToValueAtTime(peak, peakT); g.gain.linearRampToValueAtTime(0.0001, peakT + 0.03); }
+    else { g.gain.linearRampToValueAtTime(peak, peakT); g.gain.exponentialRampToValueAtTime(0.0001, end); }
+    var node = g;
+    try { var pn = ctx.createStereoPanner(), pw = K === 6 ? 0.95 : 0.6; pn.pan.setValueAtTime(-pw * panDir, start); pn.pan.linearRampToValueAtTime(pw * panDir, end); g.connect(pn); node = pn; } catch (e) { /* sem panner: mono */ }
+    src.connect(bp); bp.connect(g); node.connect(dest); src.start(start); src.stop(end + 0.04);
+  }
+  function auSubDrop(ctx, dest, t, gainScale) {
+    var start = Math.max(0, t), dur = 0.18;
+    [[58, 28, "sine", 0.841], [110, 64, "triangle", 0.30]].forEach(function (o) {
+      var os = ctx.createOscillator(), g = ctx.createGain(); os.type = o[2]; os.frequency.setValueAtTime(o[0], start); os.frequency.exponentialRampToValueAtTime(o[1], start + dur);
+      g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(o[3] * (gainScale || 1), start + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, start + dur + 0.02);
+      os.connect(g); g.connect(dest); os.start(start); os.stop(start + dur + 0.04);
+    });
+  }
+  function auRiser(ctx, dest, startT, endT, gainScale) {
+    var len = Math.max(0.3, endT - startT), lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.8;
+    lp.frequency.setValueAtTime(600, startT); lp.frequency.exponentialRampToValueAtTime(6500, startT + len);
+    var g = ctx.createGain(); g.gain.setValueAtTime(0.0001, startT); g.gain.exponentialRampToValueAtTime(0.20 * (gainScale || 1), startT + len * 0.92); g.gain.linearRampToValueAtTime(0.0001, startT + len + 0.02);
+    [1, 1.5, 2].forEach(function (h, i) { var o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(220 * h, startT); o.frequency.exponentialRampToValueAtTime(880 * h, startT + len); o.detune.value = (i - 1) * 6; var og = ctx.createGain(); og.gain.value = i === 0 ? 0.5 : 0.28; o.connect(og); og.connect(lp); o.start(startT); o.stop(startT + len + 0.04); });
+    lp.connect(g); g.connect(dest);
+  }
+  function auUse(ctx, dest, noise, t, kind, gainScale) {
+    var start = Math.max(0, t), gs = gainScale || 1, mkNoise = function (dur, f0, f1, q, peak, a0) {
+      var s = ctx.createBufferSource(); s.buffer = noise; var bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = q; bp.frequency.setValueAtTime(f0, start); bp.frequency.exponentialRampToValueAtTime(f1, start + dur);
+      var g = ctx.createGain(); g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(peak * gs, start + (a0 === undefined ? 0.02 : a0)); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      s.connect(bp); bp.connect(g); g.connect(dest); s.start(start); s.stop(start + dur + 0.03);
+    };
+    if (kind === "pour") { mkNoise(0.55, 2600, 3800, 0.9, 0.26, 0.08); mkNoise(0.45, 900, 1400, 1.2, 0.12, 0.05); }
+    else if (kind === "shake") { for (var k = 0; k < 4; k++) { var tt = start + k * 0.11, s = ctx.createBufferSource(); s.buffer = noise; var bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1800 + k * 220; bp.Q.value = 1.6; var g = ctx.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(0.30 * gs, tt + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.085); s.connect(bp); bp.connect(g); g.connect(dest); s.start(tt); s.stop(tt + 0.1); } }
+    else { var o = ctx.createOscillator(), g2 = ctx.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(1500, start); o.frequency.exponentialRampToValueAtTime(620, start + 0.07); g2.gain.setValueAtTime(0.0001, start); g2.gain.linearRampToValueAtTime(0.30 * gs, start + 0.004); g2.gain.exponentialRampToValueAtTime(0.0001, start + 0.11); o.connect(g2); g2.connect(dest); o.start(start); o.stop(start + 0.13); mkNoise(0.05, 4200, 3000, 2, 0.16, 0.003); }
+  }
+  // cama de ar de estúdio: ruído rosado filtrado, ~-30 dB, só dá "sala" ao silêncio entre sons; nunca compete com voz/trilha
+  function auAmbient(ctx, dest, noise, total, gainScale) {
+    var src = ctx.createBufferSource(); src.buffer = noise; src.loop = true;
+    var hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 140; var lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1100; lp.Q.value = 0.5;
+    var g = ctx.createGain(), pk = 0.030 * (gainScale || 1); g.gain.setValueAtTime(0.0001, 0); g.gain.linearRampToValueAtTime(pk, 0.6); g.gain.linearRampToValueAtTime(pk * 0.7, total * 0.5); g.gain.linearRampToValueAtTime(pk, Math.max(0.7, total - 1.2)); g.gain.linearRampToValueAtTime(0.0001, total);
+    src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(dest); src.start(0); src.stop(total + 0.05);
+  }
+  // assinatura sonora NEXORA: acorde de sinos (Mi6/Si5/Sol#6) em arpejo de 45 ms, ~0,5 s, baixa o suficiente para não encobrir a CTA falada
+  function auSignature(ctx, dest, t, gainScale) {
+    [987.77, 1318.51, 1661.22].forEach(function (fr, i) {
+      var st = Math.max(0, t) + i * 0.045, o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = fr;
+      g.gain.setValueAtTime(0.0001, st); g.gain.linearRampToValueAtTime(0.11 * (gainScale || 1), st + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, st + 0.46);
+      o.connect(g); g.connect(dest); o.start(st); o.stop(st + 0.5);
+    });
+  }
+  // agenda TODOS os cues sintetizados nas pistas certas. cues = [{t, kind, pan, strong, use:[[nome,fração]], dur}]
+  function scheduleCues(ctx, st, noise, cues, total, scale) {
+    cues.forEach(function (c) {
+      auWhoosh(ctx, st.whoosh, noise, c.t, scale * 1.3, c.pan < 0 ? -1 : 1, c.kind);
+      auSubDrop(ctx, st.impact, c.t, (c.strong ? 1.15 : 0.80) * scale);
+      (c.use || []).forEach(function (u) { auUse(ctx, st.sfx, noise, c.t + (c.dur || 0.8) * (Number(u[1]) || 0), u[0], 0.9 * scale); });
+    });
+    if (total >= 6) { auRiser(ctx, st.impact, total - (total > 10.5 ? 2.0 : 1.25), total - 0.25, scale); auSubDrop(ctx, st.impact, total - 0.25, scale); auSignature(ctx, st.signature, total - 0.62, scale); }
+    auAmbient(ctx, st.ambient, noise, total, 1);
+  }
+  // renderiza UMA pista isolada (whoosh|impact|sfx|ambient|signature) em OfflineAudioContext e mede o pico de cada corte em ms (só navegador)
+  function renderCueStem(which, sec, planos, opt) {
+    opt = opt || {}; var OC = typeof OfflineAudioContext !== "undefined" ? OfflineAudioContext : null; if (!OC) return Promise.reject(new Error("sem OfflineAudioContext"));
+    var sr = 48000, ctx = new OC(2, Math.round(sec * sr), sr), st = buildStemGraph(ctx, ctx.destination), noise = createNoise(ctx, sr, opt.seed === undefined ? 1234 : opt.seed);
+    STEM_LAYOUT.forEach(function (L) { if (L.id !== which) st[L.id].gain.value = 0; });
+    var cues = planos.map(function (p, i) { var ix = WHOOSH_NAMES.indexOf(p.whoosh.tipo); return { t: p.quadros[0] / 30, kind: ix < 0 ? 0 : ix, pan: p.camera.deslocamentoPx1080, strong: i === 0 || p.tipoCena !== (planos[i - 1] || {}).tipoCena, use: [], dur: p.duracaoS }; });
+    scheduleCues(ctx, st, noise, cues, sec, 1.0);
+    return ctx.startRendering().then(function (buf) {
+      var a = buf.getChannelData(0), b = buf.numberOfChannels > 1 ? buf.getChannelData(1) : a, w = 48, env = []; // janela de 1 ms
+      for (var i = 0; i + w <= a.length; i += w) { var e = 0; for (var j = 0; j < w; j++) e += a[i + j] * a[i + j] + b[i + j] * b[i + j]; env.push(Math.sqrt(e / (2 * w))); }
+      var sm = env.map(function (_, i) { var x = 0, n = 0; for (var k = -1; k <= 1; k++) if (env[i + k] !== undefined) { x += env[i + k]; n++; } return x / n; });
+      var pk = 0, rms = 0; for (var q = 0; q < a.length; q++) { var m = Math.max(Math.abs(a[q]), Math.abs(b[q])); if (m > pk) pk = m; rms += a[q] * a[q]; }
+      var picos = cues.map(function (c) { var lo = Math.max(0, Math.floor((c.t - 0.08) * 1000)), hi = Math.min(sm.length - 1, Math.ceil((c.t + 0.12) * 1000)), bi = lo; for (var i2 = lo; i2 <= hi; i2++) if (sm[i2] > sm[bi]) bi = i2; return { corteMs: Math.round(c.t * 1000 * 10) / 10, picoMs: bi + 0.5, defasagemMs: Math.round((bi + 0.5 - c.t * 1000) * 10) / 10, nivel: Number(sm[bi].toFixed(4)) }; });
+      return { pista: which, picos: picos, picoAmostra: Number(pk.toFixed(4)), rms: Number(Math.sqrt(rms / a.length).toFixed(5)) };
+    });
+  }
   function auditPlan(sec, its) {
     its = its || [];
     var rg = planRange(sec), checks = [];
@@ -1367,7 +1471,7 @@
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },

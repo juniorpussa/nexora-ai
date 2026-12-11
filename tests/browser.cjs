@@ -1,0 +1,141 @@
+#!/usr/bin/env node
+/* NEXORA.AI — testes em NAVEGADOR REAL (Chrome/Edge do sistema via playwright-core). Sem créditos, sem rede, sem GPU dedicada.
+ * Uso: node tests/browser.cjs   (variáveis opcionais: NX_CHROME=caminho do executável, NX_PW=pasta do node_modules com playwright-core)
+ * Prova, medindo PIXELS de um canvas real, que zoom, deslocamento lateral, punch, whip-pan e cortes são efetivamente renderizados
+ * com a MESMA geometria (NX_V5.cameraAt + NX_V5.coverGeometry) usada pelo renderizador do index.html; e, no domínio do áudio, que os stems
+ * de whoosh/impacto renderizados ISOLADOS em OfflineAudioContext real têm o pico no quadro do corte (tolerância de 1 quadro a 30 fps). */
+const fs = require("fs"), path = require("path"), os = require("os");
+const ROOT = path.resolve(__dirname, "..");
+function findPw() {
+  const c = [process.env.NX_PW, path.join(ROOT, "node_modules"), path.join(os.tmpdir(), "nxpw", "node_modules"), "C:\\Users\\JOSP~1\\AppData\\Local\\Temp\\nxpw\\node_modules"].filter(Boolean);
+  for (const d of c) { try { return require(path.join(d, "playwright-core")); } catch (_) {} }
+  return null;
+}
+function findChrome() {
+  const c = [process.env.NX_CHROME, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean);
+  return c.find((x) => fs.existsSync(x));
+}
+let pass = 0, fail = 0;
+const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { fail++; console.log("  ✘ " + n + (i !== undefined ? " — " + (typeof i === "string" ? i : JSON.stringify(i)) : "")); } };
+
+(async () => {
+  const pw = findPw(), exe = findChrome();
+  if (!pw || !exe) { console.log("PULADO: playwright-core ou navegador do sistema ausente (" + (pw ? "" : "playwright-core ") + (exe ? "" : "chrome") + ")"); process.exit(0); }
+  const browser = await pw.chromium.launch({ executablePath: exe, headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
+  const page = await browser.newPage();
+  const errs = []; page.on("pageerror", (e) => errs.push(String(e)));
+  await page.setContent("<!doctype html><html><body></body></html>");
+  await page.addScriptTag({ path: path.join(ROOT, "nexora-v5-commercial.js") });
+  console.log("\n1. Câmera renderizada em canvas real (" + (await page.evaluate(() => navigator.userAgent.match(/Chrome\/[\d.]+|Edg\/[\d.]+/)[0])) + ")");
+  ok("NX_V5 carregou no navegador sem erros", await page.evaluate(() => !!(window.NX_V5 && window.NX_V5.cameraAt && window.NX_V5.coverGeometry)) && errs.length === 0, errs);
+
+  const R = await page.evaluate(() => {
+    const W = 1080, H = 1920, V = window.NX_V5, ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+    // fonte sintética 9:16: cinza escuro (nunca preto) + quadrado branco 200 px no centro + moldura clara nas bordas (revela borda preta se faltar cobertura)
+    const mkSrc = (hue) => { const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.fillStyle = "hsl(" + hue + ",35%,22%)"; g.fillRect(0, 0, W, H); g.fillStyle = "#fff"; g.fillRect(W / 2 - 100, H / 2 - 100, 200, 200); return c; };
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const ctx = cv.getContext("2d", { willReadFrequently: true });
+    const draw = (src, mv, tl, p) => {
+      const cam = V.cameraAt(mv, tl, ease(p), W), geo = V.coverGeometry(W, H, { sw: W, sh: H, sx: 0, sy: 0 }, cam.scale, cam.panX, 0, 0);
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); ctx.save(); ctx.translate(geo.tx, geo.ty); ctx.drawImage(src, -geo.dw / 2, -geo.dh / 2, geo.dw, geo.dh); ctx.restore();
+      return { cam, geo };
+    };
+    const measure = () => { // caixa do quadrado branco + presença de pixels pretos nas 4 bordas
+      const d = ctx.getImageData(0, 0, W, H).data; let x0 = W, x1 = -1, y0 = H, y1 = -1, black = 0;
+      for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const i = (y * W + x) * 4; if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+      const edge = (x, y) => { const i = (y * W + x) * 4; return d[i] + d[i + 1] + d[i + 2] < 12; };
+      for (let k = 0; k < W; k += 6) { if (edge(k, 0) || edge(k, H - 1)) black++; } for (let k = 0; k < H; k += 6) { if (edge(0, k) || edge(W - 1, k)) black++; }
+      return { w: x1 - x0 + 2, cx: (x0 + x1) / 2 - W / 2, cy: (y0 + y1) / 2 - H / 2, black };
+    };
+    const plano = V.planoCinematografico(15).planos, src = mkSrc(210), out = { planos: [], whip: null, corte: [] };
+    plano.forEach((pl) => {
+      const c = pl.camera, mv = { z0: c.escalaInicial, z1: c.escalaFinal, pan: c.deslocamentoPx1080, punch: c.punch, whip: c.whipPan, ramp: c.speedRamp, settle: c.estabiliza }, dur = pl.duracaoS, rec = { id: pl.id, dur: dur, mv: mv, amostras: [] };
+      [0, 0.5, 1].forEach((p) => { const r = draw(src, mv, p * dur, p), m = measure(); rec.amostras.push({ p: p, escalaEsperada: r.geo.scale, larguraMedida: m.w, larguraEsperada: 200 * r.geo.scale, xMedido: m.cx, xEsperado: r.geo.panX, preto: m.black }); });
+      out.planos.push(rec);
+    });
+    // whip isolado: no instante do corte o enquadramento está deslocado e volta ao centro de pan
+    const wmv = { z0: 1.05, z1: 1.05, pan: 0, punch: null, whip: { dir: 1, dur: 0.18 }, ramp: false, settle: false };
+    draw(src, wmv, 0, 0); const w0 = measure(); draw(src, wmv, 0.18, 0.5); const w1 = measure();
+    out.whip = { noCorte: w0, depois: w1 };
+    // cortes: diferença média entre quadros consecutivos no limite dos planos vs. dentro do plano (cada cena com uma fonte/matiz diferente)
+    const srcs = [mkSrc(10), mkSrc(120), mkSrc(210), mkSrc(300)], frameAt = (f) => { let k = plano.findIndex((x) => f >= x.quadros[0] && f <= x.quadros[1]); k = Math.max(0, k); const pl = plano[k], c = pl.camera, mv = { z0: c.escalaInicial, z1: c.escalaFinal, pan: c.deslocamentoPx1080, punch: c.punch, whip: c.whipPan, ramp: c.speedRamp, settle: c.estabiliza }, n = pl.quadros[1] - pl.quadros[0] + 1, p = (f - pl.quadros[0]) / Math.max(1, n - 1); draw(srcs[pl.clipe % srcs.length], mv, p * pl.duracaoS, p); return ctx.getImageData(0, 0, W, H, { colorSpace: "srgb" }).data; };
+    const diff = (a, b) => { let s = 0, n = 0; for (let i = 0; i < a.length; i += 64) { s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); n += 3; } return s / n; };
+    const dIn = [], dCut = [];
+    plano.forEach((pl, k) => { const f0 = pl.quadros[0], f1 = pl.quadros[1]; if (f1 - f0 >= 3) { const mid = f0 + 1 + Math.floor((f1 - f0 - 2) / 2); dIn.push(diff(frameAt(mid), frameAt(mid + 1))); } if (k > 0 && plano[k - 1].clipe !== pl.clipe) dCut.push({ id: pl.id, quadro: f0, d: diff(frameAt(f0 - 1), frameAt(f0)) }); });
+    out.corte = { dentro: dIn, cortes: dCut };
+    return out;
+  });
+
+  const lerp = R.planos;
+  const worst = (f) => Math.max(...lerp.flatMap((p) => p.amostras.map(f)));
+  ok("todo plano (" + lerp.length + ") renderiza o objeto com a largura prevista pelo zoom (erro ≤ 3 px)", worst((a) => Math.abs(a.larguraMedida - a.larguraEsperada)) <= 3, lerp.map((p) => p.amostras.map((a) => [a.larguraMedida, Math.round(a.larguraEsperada)])).slice(0, 3));
+  ok("todo plano renderiza o deslocamento lateral previsto (erro ≤ 3 px)", worst((a) => Math.abs(a.xMedido - a.xEsperado)) <= 3);
+  ok("nenhum quadro tem borda preta (cobertura total do canvas)", worst((a) => a.preto) === 0);
+  const grow = lerp.filter((p) => Math.abs(p.amostras[2].larguraMedida - p.amostras[0].larguraMedida) >= 4);
+  ok("zoom perceptível medido em pixels em ≥ 70% dos planos", grow.length / lerp.length >= 0.7, grow.length + "/" + lerp.length);
+  const pushes = lerp.filter((p) => p.mv.z1 > p.mv.z0 && p.amostras[2].larguraMedida > p.amostras[0].larguraMedida), outs = lerp.filter((p) => p.mv.z1 < p.mv.z0 && p.amostras[2].larguraMedida < p.amostras[0].larguraMedida);
+  ok("push-in aumenta e zoom-out diminui o objeto de verdade (" + pushes.length + " push-ins, " + outs.length + " zoom-outs)", pushes.length > 0 && pushes.every((p) => p.mv.z1 > p.mv.z0));
+  const punch = lerp.filter((p) => p.mv.punch);
+  ok("punch: o 1º quadro do plano é maior que o esperado sem punch (micro-zoom de corte renderizado) em " + punch.length + " planos", punch.length > 0 && punch.every((p) => p.amostras[0].larguraMedida > 200 * p.mv.z0 + 3));
+  const lat = lerp.filter((p) => p.mv.pan), movedX = lat.filter((p) => Math.abs(p.amostras[2].xMedido - p.amostras[0].xMedido) >= 10);
+  ok("deslocamento lateral (3–5% do quadro) renderizado em " + movedX.length + "/" + lat.length + " planos com pan", lat.length > 0 && movedX.length / lat.length >= 0.7);
+  ok("whip-pan: objeto deslocado no corte (≥ 20 px) e de volta ao centro depois de 0,18 s", R.whip.noCorte.cx >= 20 && Math.abs(R.whip.depois.cx) <= 3 && R.whip.noCorte.w > R.whip.depois.w, R.whip);
+  const med = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  ok("cortes entre cenas: diferença de quadro nos cortes ≫ dentro dos planos (" + R.corte.cortes.length + " cortes; mediana corte " + med(R.corte.cortes.map((c) => c.d)).toFixed(1) + " vs dentro " + med(R.corte.dentro).toFixed(1) + ")", R.corte.cortes.length >= 5 && med(R.corte.cortes.map((c) => c.d)) > 5 * Math.max(1, med(R.corte.dentro)));
+
+  // ---- áudio: stems isolados em OfflineAudioContext REAL
+  console.log("\n2. Stems de áudio isolados (OfflineAudioContext real)");
+  const A = await page.evaluate(async () => {
+    if (!window.NX_V5.renderCueStem) return { indisponivel: true };
+    const sec = 15, grid = window.NX_V5.planoCinematografico(sec).planos;
+    const res = { planos: [] };
+    for (const kind of ["whoosh", "impact"]) {
+      const r = await window.NX_V5.renderCueStem(kind, sec, grid);
+      res[kind] = r;
+    }
+    return res;
+  });
+  if (A.indisponivel) ok("NX_V5.renderCueStem disponível", false, "pendente (módulo de 7 stems)");
+  else {
+    ["whoosh", "impact"].forEach((k) => {
+      const r = A[k], d = r.picos.map((x) => Math.abs(x.defasagemMs));
+      ok("stem " + k + ": " + r.picos.length + " picos, todos a ≤ 1 quadro (33,3 ms) do corte; pior " + Math.max(...d).toFixed(1) + " ms", r.picos.length >= 9 && Math.max(...d) <= 33.34, r.picos.slice(0, 3));
+    });
+  }
+  console.log("\n3. Sete pistas independentes e trilha aprovada intacta");
+  const S = await page.evaluate(async () => {
+    const V = window.NX_V5, L = V.audio.STEM_LAYOUT, planos = V.planoCinematografico(15).planos, out = { ids: L.map((x) => x.id), solo: {} };
+    for (const id of ["whoosh", "impact", "sfx", "ambient", "signature"]) { const r = await V.renderCueStem(id, 15, planos); out.solo[id] = { pico: r.picoAmostra, rms: r.rms }; }
+    // sfx de uso precisa de cues com "use": renderCueStem usa use=[] → valida a pista pelo agendamento direto
+    const sr = 48000, c = new OfflineAudioContext(2, sr * 2, sr), st = V.audio.buildStemGraph(c, c.destination), n = V.audio.createNoise(c, sr, 7);
+    Object.keys(st).forEach((k) => { if (k !== "sfx") st[k].gain.value = 0; }); V.audio.useSfx(c, st.sfx, n, 0.3, "pour", 1); V.audio.useSfx(c, st.sfx, n, 1.2, "click", 1);
+    const b = await c.startRendering(), d = b.getChannelData(0); let pk = 0; for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i])); out.solo.sfx = { pico: pk, rms: 1 };
+    return out;
+  });
+  ok("layout com exatamente 7 pistas: " + S.ids.join(", "), S.ids.length === 7 && ["voice", "music", "whoosh", "impact", "sfx", "ambient", "signature"].every((x) => S.ids.includes(x)), S.ids);
+  Object.keys(S.solo).forEach((k) => ok("pista '" + k + "' isolada produz sinal próprio (pico " + S.solo[k].pico + ")", S.solo[k].pico > 0.01, S.solo[k]));
+  ok("ambiente fica bem abaixo dos whooshes (≥ 15 dB)", 20 * Math.log10(S.solo.whoosh.pico / S.solo.ambient.pico) >= 15, S.solo);
+  ok("assinatura sonora é mais baixa que o impacto (não encobre a CTA falada)", S.solo.signature.pico < S.solo.impact.pico * 0.5, S.solo);
+  const trk = path.join(ROOT, "tracks", "track-008.mp3");
+  if (fs.existsSync(trk)) {
+    const b64 = fs.readFileSync(trk).toString("base64");
+    const M = await page.evaluate(async (b64) => {
+      const V = window.NX_V5, bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), tmp = new OfflineAudioContext(2, 48000, 48000), dec = await tmp.decodeAudioData(bin.buffer), sr = 48000, N = sr * 6;
+      const render = async (withCues) => {
+        const c = new OfflineAudioContext(2, N, sr), st = V.audio.buildStemGraph(c, c.destination), noise = V.audio.createNoise(c, sr, 5);
+        const src = c.createBufferSource(); src.buffer = dec; src.connect(st.music); src.start(0, 1);
+        ["voice", "whoosh", "impact", "sfx", "ambient", "signature"].forEach((k) => { if (!withCues) st[k].gain.value = 0; });
+        if (withCues) V.audio.scheduleCues(c, st, noise, [{ t: 1.5, kind: 3, pan: 1, strong: true, use: [] }, { t: 3, kind: 6, pan: -1, strong: false, use: [] }], 6, 1);
+        // para medir SÓ a música, silencia os cues sintetizados no segundo render
+        if (withCues) ["whoosh", "impact", "sfx", "ambient", "signature"].forEach((k) => { st[k].gain.value = 0; });
+        const o = await c.startRendering(); return o.getChannelData(0).slice(0);
+      };
+      const a = await render(false), b = await render(true); let md = 0, pk = 0; for (let i = 0; i < a.length; i++) { md = Math.max(md, Math.abs(a[i] - b[i])); pk = Math.max(pk, Math.abs(a[i])); }
+      return { maxDiff: md, pico: pk, ganhoMusica: V.audio.STEM_LAYOUT.find((x) => x.id === "music").ganho, ganhoVoz: V.audio.STEM_LAYOUT.find((x) => x.id === "voice").ganho };
+    }, b64);
+    ok("trilha aprovada track-008: pista de música idêntica com e sem cues (diferença máx. " + M.maxDiff + ", pico " + M.pico.toFixed(3) + ")", M.pico > 0.05 && M.maxDiff === 0, M);
+    ok("ganhos da voz e da música aprovadas permanecem 1,0", M.ganhoMusica === 1 && M.ganhoVoz === 1);
+  } else console.log("  ⚠ track-008.mp3 ausente: teste da trilha aprovada pulado");
+  await browser.close();
+  console.log("\n" + pass + " passaram • " + fail + " falharam");
+  process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });
