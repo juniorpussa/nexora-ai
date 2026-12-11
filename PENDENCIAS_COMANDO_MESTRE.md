@@ -1,8 +1,8 @@
 # PENDÊNCIAS — COMANDO MESTRE (62 módulos) · NEXORA ABSOLUTE CINEMATIC EXCELLENCE
 
 Arquivo de controle. Atualizado a cada etapa para permitir retomar exatamente do ponto atual.
-Build do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=660`.
-Testes locais: `node tests/run.js` (228 testes, sem rede/créditos) e `node tests/browser.cjs` (47 testes em Chrome real, inclui OCR Tesseract real se `NX_TESS`/`%TEMP%	ess` existir, incluindo fila/recuperação com API simulada via playwright-core; define `NX_CHROME`/`NX_PW` se necessário).
+Build do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=670`.
+Testes locais: `node tests/run.js` (245 testes, sem rede/créditos; inclui FASHN simulado e Supabase em Postgres real em memória) e `node tests/browser.cjs` (47 testes em Chrome real, inclui OCR Tesseract real se `NX_TESS`/`%TEMP%	ess` existir, incluindo fila/recuperação com API simulada via playwright-core; define `NX_CHROME`/`NX_PW` se necessário).
 Banco: aplicar `supabase/nx_v5_jobs.sql` (reversão: `supabase/nx_v5_jobs_rollback.sql`) para habilitar a fila persistente no servidor (o app funciona sem ela). Ferramentas: `tools/audit-mp4.cjs`, `tools/homologar-mp4.cjs` (checklist de 20 critérios), `tests/bench.cjs`.
 
 Legenda: **IT** = Implementado e testado · **IH** = Implementado, aguardando homologação externa (geração real/créditos ou revisão humana) · **PI** = Parcialmente implementado · **NI** = Não implementado · **BD** = Bloqueado por dependência externa.
@@ -101,6 +101,17 @@ Regra de honestidade: testes verdes ≠ 62 módulos prontos. "Testado" = coberto
 | **Roteiro = fonte única**: o diretor gera o roteiro (nome, características verificadas, argumento do nicho, gancho, CTA única, janela de duração); o gerador de IA só substitui se o roteiro dele for APROVADO (nicho, duração, nome, CTA, termos proibidos); texto automático reprovado é substituído antes da voz; texto digitado pelo usuário nunca é alterado; suplemento esportivo mantém o manifesto travado | **IT** (lógica + integração estática) · efeito na locução real **IH** | tests (20 produtos × 4 durações), `relatorioHomologacao().roteiroAprovado/roteiroFalado` |
 | Medir a duração REAL e re-ajustar: `refitScript` devolve roteiro encurtado/alongado para NOVA validação; a reexecução do TTS depende de acionamento (não automático) | **PI** | tests (lógica) |
 | Texto falado = roteiro aprovado: verificação pelo cruzamento Whisper↔script já existente (≥ 97 %) + registro do texto falado no relatório | **IT**/**IH** | `__nxFinalSpokenScript` |
+
+
+## v6.7 — Locução automática, roteador multimodelos, homologação econômica FASHN, Supabase validado
+| Item | Status | Evidência |
+|---|---|---|
+| **Locução automática completa**: sintetiza → mede a fala real → ajusta o roteiro por LINHAS inteiras (nunca corta palavras) → REVALIDA no diretor → regenera → confere (janela 0,94–1,22x) → legenda/CTA/voz leem o mesmo texto final. Máx. 2 sínteses (+1 crédito de TTS por regeneração, `submit_tts`=1). Texto digitado pelo usuário e manifesto esportivo nunca são alterados; ajuste reprovado NÃO vira texto genérico | **IT** (respostas simuladas: curta, longa, falha, sem convergência, texto incompatível) · com TTS real **IH** | tests/router.inc.js; `NX_DIRECTOR.voiceLoop`; relatório `locucaoAutomatica` |
+| Roteador multimodelos com ranking multicritério (fidelidade, interação, custo documentado, referências, estabilidade; velocidade NÃO pontuada por falta de dado oficial): FASHN para tops/bottoms/one-pieces; Nano Banana Pro para composição geral/biquíni/calçado/acessórios; FLUX.2 Edit (US$ 0,012/MP) e Kontext como reservas; Kling 2.6 por padrão (US$ 0,07/s) e Kling 3.0 só com recurso exclusivo (quadro final, multi-plano, elementos, 3–15 s) | **IT** (planejamento) | tests/router.inc.js |
+| **Passos de try-on dentro do app (servidor)**: NÃO implementados de propósito — dependem da homologação do FASHN e de definir preço em créditos (cobrança travada). Até lá, cenas C/D usam a contingência (B + A/F/G) | **NI** (intencional) · **BD** | `status: pendente_autorizacao` |
+| **Homologação econômica FASHN → 1 clipe Kling** (`tools/homologar-fashn.cjs`): plano com custo exato, 4 etapas, travas (só `--executar` + `--autorizo-usd` ≥ custo; sem FAL_KEY não chama; etapa 3 só após aprovação visual humana; repetir a etapa exige `--refazer`), auditoria temporal local | **IT** (servidor fal simulado, 13 verificações) · execução real **BD** (sua autorização + FAL_KEY + fotos) | tests/fashn.cjs |
+| Custo documentado do teste: FASHN US$ 0,075 + Kling 2.6 5 s US$ 0,35 = **US$ 0,425** (Kling 3.0: US$ 0,56 → total US$ 0,635). Exclui foto de modelo (sua), novas tentativas, câmbio/impostos | — | `node tools/homologar-fashn.cjs plano` |
+| **Supabase**: o SQL REAL foi executado num Postgres em memória (PGlite) com papéis anon/authenticated/service_role(BYPASSRLS): idempotente, RLS forçado sem policies, service_role grava/lista (caminho autorizado do servidor), anon/authenticated negados, defesa em profundidade se privilégios forem reconcedidos, isolamento entre usuários, upsert sem duplicar, limpeza 7 dias, CHECKs, rollback e reaplicação | **IT** (15 verificações) · aplicação no projeto real **BD** | tests/rls.cjs |
 
 ## Pendências externas (não resolvíveis sem créditos/humano)
 1. Aplicar `supabase/nx_v5_jobs.sql` (opcional) no Supabase.

@@ -679,7 +679,7 @@
       atividades: { distintas: Object.keys(ids).length, repetidas: Object.keys(ids).filter(function (k) { return ids[k] > 1; }) },
       pistasAudio: window.__nxStems || null, legenda: window.__nxCapLast || null, fidelidadeCor: fid.filter(function (x) { return x && x.score !== null; }).map(function (x) { return x.score; }),
       remix: { opcoes: window.__nxMixOpts || null, historico: window.__nxRemixLog || [] }, triagem: window.__nxV5Triagem || null,
-      custo: costReport(), telemetria: telemetria(), diretor: diretorPlano(), roteiroAprovado: window.__nxApprovedScript || null, roteiroFalado: window.__nxFinalSpokenScript || null, ocrRotulo: (window.__nxV5Ocr || []).map(function (x) { return { status: x.status, ratio: x.ratio, confianca: x.confianca, motivo: x.motivo, revisaoVisual: x.revisaoVisual }; })
+      custo: costReport(), telemetria: telemetria(), diretor: diretorPlano(), roteiroAprovado: window.__nxApprovedScript || null, locucaoAutomatica: window.__nxVoiceLoop || null, roteiroFalado: window.__nxFinalSpokenScript || null, ocrRotulo: (window.__nxV5Ocr || []).map(function (x) { return { status: x.status, ratio: x.ratio, confianca: x.confianca, motivo: x.motivo, revisaoVisual: x.revisaoVisual }; })
     };
   }
   function auditPlan(sec, its) {

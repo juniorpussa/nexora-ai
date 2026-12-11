@@ -9340,12 +9340,40 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       if (!isMuteBuildStart && !preloadedVoiceBuf && !aiVoiceUrl && wantsVoice && !savedVoiceBuf && voiceScriptText) {
         voicePromise = (async () => {
           const nxEndVoz = window.NX_STAGE ? window.NX_STAGE("Locução") : () => {};
-          const res = await generateVoiceWithTripleFallback(voiceScriptText, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, (st) => { aiVoiceStatus = st; }, runSignal);
+          let res, nxLoopBuf = null;
+          const nxAp = window.__nxApprovedScript;
+          if (nxV5On && window.NX_DIRECTOR && window.NX_V5 && inlineVoiceScript.dataset.autoGen === "nx" && nxAp && nxAp.aprovado && !(typeof window.NX_PRODUCT_IS_SPORT_SUPP === "function" && window.NX_PRODUCT_IS_SPORT_SUPP())) {
+            // v6.6: FLUXO AUTOMÁTICO DA LOCUÇÃO — sintetiza → mede a fala real → ajusta o roteiro por linhas inteiras → REVALIDA no diretor → regenera (máx. 2 sínteses = +1 crédito de TTS) → confere. Nunca troca o roteiro aprovado por texto genérico; nunca corta palavras
+            const dIn = { title: ((document.getElementById("inlineProductName") || {}).value || ""), description: ((document.getElementById("productDetailHint") || {}).value || "") };
+            const lr = await window.NX_DIRECTOR.voiceLoop({
+              script: voiceScriptText, input: dIn, sec: targetSec, maxSynth: 2,
+              synth: async (text) => {
+                const r = await generateVoiceWithTripleFallback(text, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, (st) => { aiVoiceStatus = st; }, runSignal);
+                if (!r || !r.audioUrl) { if (r && r.error) noteMsg += ` | Aviso voz: ${r.error}`; return null; }
+                const ab = await fetchMediaBlob(r.audioUrl).then((b) => b.arrayBuffer()).catch(() => null);
+                return ab ? { url: r.audioUrl, engine: r.engine, buf: ab } : null;
+              },
+              measure: async (a) => { const tv = await window.NX_V5.tightenVoice(a.buf, 0.28); return Number(tv && tv.end) || 0; },
+              onStep: (e) => { aiVoiceStatus = e.etapa === "medida" ? `fala ${Number(e.duracaoS).toFixed(1)}s (taxa ${e.taxa}x)` : e.etapa === "revalidacao" ? (e.aprovado ? "roteiro ajustado e revalidado ✓ — regenerando locução" : "ajuste reprovado — mantendo roteiro") : `locução (tentativa ${e.tentativa})...`; }
+            });
+            window.__nxVoiceLoop = { ok: lr.ok, motivo: lr.motivo || "", tentativas: lr.tentativas, taxa: lr.taxa, ctaUnica: lr.ctaUnica };
+            if (lr.audio) {
+              res = { audioUrl: lr.audio.url, engine: lr.audio.engine }; nxLoopBuf = lr.audio.buf;
+              if (lr.texto && lr.texto !== voiceScriptText) {
+                voiceScriptText = window.NX_V5.finalSpokenScript ? window.NX_V5.finalSpokenScript(lr.texto) : lr.texto; // legenda, CTA e voz passam a ler o MESMO texto final
+                try { inlineVoiceScript.value = voiceScriptText; } catch (e) {}
+                window.__nxFinalSpokenScript = voiceScriptText;
+                window.__nxApprovedScript = Object.assign({}, window.__nxApprovedScript || {}, { texto: voiceScriptText, ajustadoPelaDuracao: true, tentativas: lr.tentativas.length });
+              }
+            } else res = { audioUrl: null, engine: "", error: lr.motivo || "falha na narração" };
+          } else {
+            res = await generateVoiceWithTripleFallback(voiceScriptText, inlineVoiceGender.value, inlineVoiceStyle.value, Number(inlineVoiceSpeed?.value) || 1.18, (st) => { aiVoiceStatus = st; }, runSignal);
+          }
           if (res && res.audioUrl) {
             aiVoiceUrl = res.audioUrl;
             aiVoiceEngine = res.engine;
             const [vBufRes, wRes] = await Promise.all([
-              fetchMediaBlob(aiVoiceUrl).then((b) => b.arrayBuffer()).catch(() => null),
+              nxLoopBuf ? Promise.resolve(nxLoopBuf) : fetchMediaBlob(aiVoiceUrl).then((b) => b.arrayBuffer()).catch(() => null),
               wantsCaptionsEarly ? transcribeWordsWithWhisper(aiVoiceUrl, (st) => { aiVoiceStatus = `voz ✓ | ${st}`; }, runSignal) : Promise.resolve(null)
             ]);
             if (vBufRes) preloadedVoiceBuf = vBufRes;
@@ -19086,10 +19114,10 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=660"></script>
-  <script src="./nexora-router.js?v=660"></script>
-  <script src="./nexora-v5-commercial.js?v=660"></script>
-  <script src="./nexora-homologacao.js?v=660"></script>
+  <script src="./nexora-director.js?v=670"></script>
+  <script src="./nexora-router.js?v=670"></script>
+  <script src="./nexora-v5-commercial.js?v=670"></script>
+  <script src="./nexora-homologacao.js?v=670"></script>
 
 <script>
 (function(){

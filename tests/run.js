@@ -240,6 +240,18 @@ section("8. Ferramenta de homologação do MP4 (vídeo sintético via ffmpeg)");
 
 eval(fs.readFileSync(path.join(__dirname, "director.inc.js"), "utf8")); // seção do Diretor Universal
 eval(fs.readFileSync(path.join(__dirname, "router.inc.js"), "utf8")); // roteador de modelos + roteiro aprovado
+section("Supabase nx_v5_jobs — SQL real em Postgres em memória (RLS, papéis, isolamento, duplicidade, rollback)");
+{
+  const r = cp.spawnSync(process.execPath, [path.join(__dirname, "rls.cjs")], { encoding: "utf8", timeout: 120000 });
+  const m = /(\d+) passaram • (\d+) falharam/.exec(r.stdout || ""), pulado = /RLS pulado/.test(r.stdout || "");
+  if (pulado) { skip++; console.log("  ○ pulado: PGlite ausente (npm i @electric-sql/pglite em %TEMP%/pg)"); } else ok("supabase/nx_v5_jobs.sql + rollback validados num Postgres real em memória (" + (m ? m[1] : "?") + " verificações)", !!m && Number(m[2]) === 0 && Number(m[1]) >= 15, (r.stdout || r.stderr || "").slice(-500));
+}
+section("Homologação econômica FASHN → Kling (servidor fal simulado; 0 gasto)");
+{
+  const r = cp.spawnSync(process.execPath, [path.join(__dirname, "fashn.cjs")], { encoding: "utf8", timeout: 170000 });
+  const m = /(\d+) passaram • (\d+) falharam/.exec(r.stdout || "");
+  ok("tools/homologar-fashn.cjs: 4 etapas, travas de autorização/gasto duplicado e auditoria temporal (" + (m ? m[1] : "?") + " verificações)", !!m && Number(m[2]) === 0 && Number(m[1]) >= 13, (r.stdout || r.stderr || "").slice(-600));
+}
 
 setTimeout(() => { // aguarda as verificações assíncronas (guarda de duplicidade) antes do resumo
   console.log("\n" + pass + " passaram • " + fail + " falharam • " + skip + " pulados");

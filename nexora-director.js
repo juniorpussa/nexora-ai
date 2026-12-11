@@ -457,7 +457,7 @@
     var fallback = scriptFor(input, sec, opts);
     if (!cand) why.push("roteiro vazio");
     else {
-      var w = countWords(cand); if (w < rg.min - 4 || w > rg.max + 4) why.push("fora da janela de duração (" + w + " palavras; esperado " + rg.min + "–" + rg.max + ")");
+      var w = countWords(cand); if (!opts.skipWindow && (w < rg.min - 4 || w > rg.max + 4)) why.push("fora da janela de duração (" + w + " palavras; esperado " + rg.min + "–" + rg.max + ")");
       if (BAD_WORDS.test(cand)) why.push("termo proibido (carrinho/link abaixo)");
       var sac = (cand.match(/sacolinha/gi) || []).length; if (opts.tiktokShop !== false && sac !== 1) why.push("CTA da sacolinha deve aparecer exatamente 1 vez (achou " + sac + ")");
       if (opts.tiktokShop === false && sac > 0) why.push("sacolinha fora do modo TikTok Shop");
@@ -467,18 +467,59 @@
     return { ok: why.length === 0, motivos: why, texto: why.length ? fallback.text : cand, fonte: why.length ? "diretor" : (opts.fonte || "gerador"), substituido: why.length > 0, faixa: rg, palavras: countWords(why.length ? fallback.text : cand), duracaoEstimadaS: estSpeechSec(why.length ? fallback.text : cand, 1.1), dominio: cls.domain };
   }
   function ocrWordsOf(t) { return norm(t).split(" ").filter(function (w) { return w.length >= 4; }).slice(0, 3); }
-  // após medir a fala REAL: se a taxa necessária ficar fora de 0.94–1.30, devolve um roteiro encurtado/alongado para NOVA validação (nunca corta palavras na exportação)
+  // ---- janela de taxa da locução: aceita 0.94x–1.22x (acima disso soa acelerada); a taxa é dur_medida / (sec - 0.8)
+  var RATE_MIN = 0.94, RATE_MAX = 1.22, RATE_IDEAL = 1.08;
+  function speechSpan(sec) { return Math.max(1, (Number(sec) || 15) - 0.7 - 0.1); }
+  function rateNeeded(measuredSec, sec) { return Number((measuredSec / speechSpan(sec)).toFixed(3)); }
+  function sentences(t) { return String(t || "").split(/(?<=[.!?])\s+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  // Após medir a fala REAL: se a taxa necessária sair de 0.94–1.22, devolve um roteiro AJUSTADO por LINHAS INTEIRAS (nunca corta palavras no meio de uma frase)
+  // para nova validação e nova locução. Ordem de descarte: linhas opcionais do meio, de trás para frente; preserva gancho, linha do nome do produto e CTA.
   function refitScript(input, sec, text, measuredSpeechSec, opts) {
-    var span = Math.max(1, (Number(sec) || 15) - 0.7 - 0.1), need = measuredSpeechSec / span;
-    if (need >= 0.94 && need <= 1.30) return { ok: true, taxa: Number(need.toFixed(3)), texto: text, ajustado: false };
-    var lines = String(text).split(/(?<=[.!?])\s+/).filter(Boolean), cta = lines.filter(function (l) { return /sacolinha/i.test(l); }), body = lines.filter(function (l) { return !/sacolinha/i.test(l); });
-    if (need > 1.30) { while (body.length > 2 && measuredSpeechSec * (countWords(body.concat(cta).join(" ")) / Math.max(1, countWords(lines.join(" ")))) / span > 1.30) body.splice(body.length - 1 - (body.length > 3 ? 1 : 0), 1); return { ok: false, taxa: Number(need.toFixed(3)), ajustado: true, texto: body.concat(cta).join(" "), acao: "encurtar e REVALIDAR/ressintetizar antes de exportar" }; }
-    var more = EXTRA_LINES[classify(typeof input === "string" ? { title: input } : input).domain] || EXTRA_LINES.generic;
-    return { ok: false, taxa: Number(need.toFixed(3)), ajustado: true, texto: body.concat([more[0]], cta).join(" "), acao: "alongar e REVALIDAR/ressintetizar antes de exportar" };
+    opts = opts || {}; input = typeof input === "string" ? { title: input } : (input || {});
+    var need = rateNeeded(measuredSpeechSec, sec);
+    if (need >= RATE_MIN && need <= RATE_MAX) return { ok: true, taxa: need, texto: text, ajustado: false };
+    var ls = sentences(text), cta = ls.filter(function (l) { return /sacolinha/i.test(l); }), body = ls.filter(function (l) { return !/sacolinha/i.test(l); });
+    var w = countWords(ls.join(" ")) || 1, secPerWord = measuredSpeechSec / w, targetWords = Math.round((speechSpan(sec) * RATE_IDEAL) / secPerWord);
+    var nameTok = ocrWordsOf(productShort(input)), keep = function (l, i) { return i === 0 || nameTok.some(function (t) { return norm(l).indexOf(t) >= 0; }); };
+    var cur = function () { return countWords(body.concat(cta).join(" ")); }, acao;
+    if (need > RATE_MAX) {
+      acao = "encurtar por linhas inteiras e REVALIDAR/regenerar a locução";
+      for (var i = body.length - 1; i > 0 && cur() > targetWords + 2; i--) if (!keep(body[i], i)) body.splice(i, 1);
+    } else {
+      acao = "alongar com linhas aprovadas do nicho e REVALIDAR/regenerar a locução";
+      var cls = classify(input), pool = (EXTRA_LINES[cls.domain] || EXTRA_LINES.generic).slice(), p = productShort(input);
+      pool = pool.concat(["Repare nos detalhes, um por um.", "Pense na sua rotina com " + p + " por perto.", "Tudo pensado para o seu dia a dia."]);
+      pool.forEach(function (l) { if (cur() + countWords(l) <= targetWords + 3 && body.indexOf(l) < 0 && cur() < targetWords - 2) body.splice(Math.max(1, body.length - 1), 0, l); });
+    }
+    var novo = body.concat(cta).join(" ");
+    return { ok: false, taxa: need, ajustado: novo !== text, texto: novo, acao: acao, palavrasAntes: w, palavrasDepois: countWords(novo), taxaEstimadaDepois: Number((secPerWord * countWords(novo) / speechSpan(sec)).toFixed(3)) };
+  }
+  // Fluxo automático da locução (injetado => testável sem créditos): sintetiza → mede → ajusta o roteiro → REVALIDA → regenera → confere.
+  // deps: synth(text) → {url, buf, ...}|null ; measure(audio) → segundos de fala; input; sec; maxSynth (padrão 2 = no máximo 1 regeneração, +1 crédito de TTS); onStep(evt)
+  async function voiceLoop(o) {
+    var text = String(o.script || ""), maxSynth = Math.max(1, o.maxSynth || 2), tent = [], audio = null, ap, k, step = o.onStep || function () {};
+    var input = typeof o.input === "string" ? { title: o.input } : (o.input || {}), sec = o.sec || 15, canAdjust = o.adjust !== false;
+    for (k = 1; k <= maxSynth; k++) {
+      step({ etapa: "locucao", tentativa: k });
+      var t0 = Date.now(); audio = await o.synth(text); var msSint = Date.now() - t0;
+      if (!audio) return { ok: false, motivo: "sem áudio sintetizado", texto: text, tentativas: tent, audio: null, sincronizar: false };
+      var dur = await o.measure(audio), need = rateNeeded(dur, sec);
+      tent.push({ tentativa: k, msSintese: msSint, palavras: countWords(text), duracaoS: Number(dur.toFixed(2)), taxaNecessaria: need, dentroDaJanela: need >= RATE_MIN && need <= RATE_MAX });
+      step({ etapa: "medida", tentativa: k, duracaoS: dur, taxa: need });
+      if (need >= RATE_MIN && need <= RATE_MAX) return { ok: true, texto: text, audio: audio, tentativas: tent, taxa: need, sincronizar: true, ctaUnica: (text.match(/sacolinha/gi) || []).length <= 1 };
+      if (!canAdjust || k === maxSynth) break;
+      var fit = refitScript(input, sec, text, dur), cand = fit.texto;
+      if (!fit.ajustado) break;
+      ap = approveScript(cand, input, sec, { skipWindow: true, fonte: "ajuste por duração", tiktokShop: o.tiktokShop });
+      step({ etapa: "revalidacao", tentativa: k, aprovado: ap.ok, motivos: ap.motivos });
+      if (!ap.ok) break; // nunca troca por texto genérico: mantém o roteiro e o áudio atuais e sinaliza
+      text = ap.texto;
+    }
+    return { ok: false, motivo: "taxa fora de " + RATE_MIN + "–" + RATE_MAX + "x após " + tent.length + " síntese(s); mantido o último áudio e o roteiro aprovado (nenhuma palavra cortada)", texto: text, audio: audio, tentativas: tent, taxa: tent.length ? tent[tent.length - 1].taxaNecessaria : null, sincronizar: !!audio, ctaUnica: (text.match(/sacolinha/gi) || []).length <= 1 };
   }
   function kindOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.kind || "rigid"; }
   function themeOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.theme || "generic"; }
-  var API = { scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "6.5" };
+  var API = { voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "6.5" };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   if (root) root.NX_DIRECTOR = API;
 })(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));
