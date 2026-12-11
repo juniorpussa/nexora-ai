@@ -160,6 +160,20 @@ section("6. Plano cinematográfico estruturado + quality gate pré-geração (ca
       ok("nenhuma superfície é circular/pódio redondo", M && M.V5_SURFACES.every((x) => !/\b(round|circular|podium|disc|cylindrical)\b/i.test(x)));
       ok("Hero: prompt exige preservar todos os detalhes originais do produto + Sony A7 IV 85mm f/1.4", /Preserve every original detail[\s\S]*no extra text or glyph/.test(gen) && /Sony A7 IV with an 85mm f\/1\.4[\s\S]{0,400}final hero frame calm and sharp/.test(gen));
     })();
+    (() => {
+      const a = "data:image/png;base64," + "A".repeat(5000) + "B" + "A".repeat(100), b = "data:image/png;base64," + "A".repeat(5000) + "C" + "A".repeat(100);
+      ok("cache: duas imagens de MESMO tamanho e conteúdo diferente geram chaves diferentes (invalidação ao trocar a foto)", a.length === b.length && V.heroHash(a) !== V.heroHash(b) && V.heroHash(a) === V.heroHash(a));
+      const t = V.triagemCorrecao(["loudness_-15..-11", "whoosh_sincronia_<=1_quadro", "legenda_fora_do_rotulo", "sem_congelamento_>0,4s"]), t0 = V.triagemCorrecao(["true_peak<=-1", "abertura_com_produto"]);
+      ok("triagem: falha só de áudio => re-mixar sem GPU e sem créditos", t0.plano.remixar_audio.length === 1 && t0.plano.rerenderizar_edicao.length === 1 && t0.creditosMax === 0 && !t0.precisaGerarVideo, JSON.stringify(t0));
+      ok("triagem: congelamento => regerar SÓ o clipe (custo explícito), áudio e edição não geram vídeo", t.plano.regerar_clipe.length === 1 && t.creditosMax === 3 && t.plano.remixar_audio.length === 2, JSON.stringify(t));
+      ok("custo: relatório inicia zerado e serializável", (() => { const c = V.costReport(); return c.totalCobrado === 0 && c.reaproveitados === 0; })());
+      const hero = "data:image/png;base64," + "Q".repeat(300), o = { sec: 15, theme: "sport", hero, onClip() {}, onStatus() {}, signal: undefined };
+      const p1 = V.generate(o), p2 = V.generate(o), p3 = V.generate(Object.assign({}, o, { hero: hero + "Z" }));
+      ok("guarda de duplicidade: mesma geração em andamento reaproveita a execução (sem novo débito)", p1 === p2);
+      ok("guarda: outro produto durante a geração devolve promessa (recusa verificada abaixo, de forma assíncrona)", typeof p3.then === "function");
+      p3.then(() => ok("guarda: outro produto deveria ser recusado", false), (e) => ok("guarda: outro produto durante a geração é recusado (assíncrono)", /Já existe um comercial V5/.test(String(e && e.message)), String(e && e.message)));
+      p1.catch(() => {});
+    })();
     const gb = V.gatePreGeracao(15, { hero: true, nome: "Creatina Hardcore", script: "Conheça a Creatina Hardcore. Acabamento firme que faz diferença. Toque na sacolinha e garanta a sua!", productText: "Creatina Hardcore 300g" });
     ok("gate BLOQUEIA roteiro com frase genérica antes de gastar créditos", !gb.ok && gb.bloqueios.some((b) => /^roteiro_/.test(b.id)), JSON.stringify(gb.bloqueios));
     const gn = V.gatePreGeracao(15, { hero: false, nome: "" });
@@ -169,8 +183,28 @@ section("6. Plano cinematográfico estruturado + quality gate pré-geração (ca
   }
 }
 
+section("6b. Fila persistente no servidor (nx_v5_jobs) — com fetch simulado");
+{
+  const src = grab(gen, /const V5_JOB_TTL_MS/, /\nasync function handleV5Action/);
+  const calls = [], fakeFetch = async (url, init) => { calls.push({ url, init }); return { ok: true, json: async () => [{ step: "video_bp:0", status_url: "https://queue.fal.run/x/status", state: "submitted" }] }; };
+  const M = new Function("fetch", "AbortSignal", src + "; return { v5JobPut, v5JobList, v5RunId };")(fakeFetch, { timeout: () => undefined });
+  const env = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "k" };
+  (async () => {
+    const put = await M.v5JobPut(env, "u1", "15|sport|123-abc", "video_bp:0", { status_url: "https://queue.fal.run/x/status", state: "submitted" });
+    ok("servidor: grava job com upsert por (user, execução, passo)", put === true && /on_conflict=user_id,client_run,step/.test(calls[0].url) && JSON.parse(calls[0].init.body).step === "video_bp:0" && JSON.parse(calls[0].init.body).user_id === "u1");
+    const list = await M.v5JobList(env, "u1", "15|sport|123-abc");
+    ok("servidor: lista só jobs recentes e não falhos do usuário", list.length === 1 && /state=neq\.failed/.test(calls[1].url) && /updated_at=gte\./.test(calls[1].url) && /user_id=eq\.u1/.test(calls[1].url));
+    ok("servidor: sem Supabase configurado ou execução inválida => silencioso (nunca lança)", (await M.v5JobPut({}, "u1", "x", "s", {})) === false && (await M.v5JobList(env, "u1", "")).length === 0);
+    ok("servidor: id de execução é sanitizado", M.v5RunId("15|sp<script>ort|1;DROP") === "15|spscriptort|1DROP");
+  })().catch((e) => ok("fila do servidor", false, String(e)));
+  ok("SQL da fila presente e sem acesso público (RLS)", fs.existsSync(path.join(root, "supabase/nx_v5_jobs.sql")) && /enable row level security/.test(read("supabase/nx_v5_jobs.sql")));
+  ok("rotas v5_jobs/v5_job_mark roteadas e débito/estorno intactos", /action === "v5_jobs" \|\| action === "v5_job_mark"/.test(gen) && /deductUserCredits\(env, user\.id, creditCost/.test(gen) && /refundUserCredits\(env, user\.id, debited/.test(gen));
+}
+
 section("7. Ferramentas");
 ok("tools/audit-mp4.cjs presente e sintaticamente válido", fs.existsSync(path.join(root, "tools/audit-mp4.cjs")) && cp.spawnSync(process.execPath, ["--check", path.join(root, "tools/audit-mp4.cjs")]).status === 0);
 
-console.log("\n" + pass + " passaram • " + fail + " falharam • " + skip + " pulados");
-process.exit(fail ? 1 : 0);
+setTimeout(() => { // aguarda as verificações assíncronas (guarda de duplicidade) antes do resumo
+  console.log("\n" + pass + " passaram • " + fail + " falharam • " + skip + " pulados");
+  process.exit(fail || process.exitCode ? 1 : 0);
+}, 80);

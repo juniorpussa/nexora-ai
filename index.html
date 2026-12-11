@@ -6877,8 +6877,15 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         rows.push({ ok: ps.share >= 0.55 && ps.share <= 0.68, t: "produto ~60% do tempo de tela", i: ps.seconds.toFixed(1) + "s de " + sec + "s (" + (ps.share * 100).toFixed(0) + "%)" });
       } catch (e) {}
       const snap = window.__nxV5BeatSnap; if (snap) rows.push({ ok: true, t: "cortes nas batidas", i: snap.snapped + "/" + snap.cuts + " cortes ajustados à batida" });
+      try { // v5.10: pistas de áudio, legenda inteligente, fidelidade de cor (consultiva), custo e triagem de correção
+        const stm = window.__nxStems; if (stm) rows.push({ ok: stm.faixas.length === 7, t: "mixagem em 7 pistas independentes", i: stm.faixas.join(", ") });
+        const cl = window.__nxCapLast; if (cl) rows.push({ ok: !cl.sobrepoe, t: "legenda fora da zona do rótulo/marca", i: "última posição: " + cl.lado + " (centro " + (cl.center * 100).toFixed(1) + "% da altura)" });
+        const fid = window.__nxV5Fidelity || []; const fidOk = fid.filter((x) => x && x.score !== null); if (fidOk.length) rows.push({ ok: fidOk.every((x) => x.ok), t: "fidelidade de cor do produto vs. foto original (consultiva)", i: fidOk.map((x) => x.score).join(" / ") + " (≥ 0,35 = paleta preservada; não substitui revisão humana)" });
+        const cst = window.NX_V5.costReport(); rows.push({ ok: true, t: "custo desta geração", i: cst.totalCobrado + " crédito(s) cobrado(s) em " + cst.envios + " envio(s) • " + cst.reaproveitados + " reaproveitado(s) (" + cst.creditosEconomizados + " cr poupados) • " + cst.regeneracoesSemCobranca + " regeneração(ões) sem nova cobrança" });
+      } catch (e) {}
       const ok = rows.every((r) => r.ok);
       window.__nxV5LastAudit = { ok, rows };
+      try { if (!ok) { const tri = window.NX_V5.triagemCorrecao(pa.checks.filter((c) => !c.ok).map((c) => c.id)); window.__nxV5Triagem = tri; if (tri.passos.length) rows.push({ ok: false, t: "correção mínima sugerida", i: tri.passos.join(" → ") + (tri.creditosMax ? " (até " + tri.creditosMax + " cr)" : " (0 cr)") }); } } catch (e) {}
       const html = '<div style="margin-top:12px;padding:10px;border-radius:10px;border:1px solid ' + (ok ? "#22c55e" : "#f59e0b") + ';background:rgba(15,23,42,.7);font-size:12px;line-height:1.5;"><b>' + (ok ? "✅ Auditoria V5.5 aprovada" : "⚠️ Auditoria V5.5 com alertas") + '</b> — ' + sec + 's, ' + items.length + ' planos<br/>' + rows.map((r) => (r.ok ? "✅ " : "⚠️ ") + r.t + ': <span style="color:#94a3b8">' + r.i + "</span>").join("<br/>") + "</div>";
       stage.insertAdjacentHTML("beforeend", html);
     }
@@ -19022,8 +19029,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=620"></script>
-  <script src="./nexora-homologacao.js?v=620"></script>
+  <script src="./nexora-v5-commercial.js?v=630"></script>
+  <script src="./nexora-homologacao.js?v=630"></script>
 
 <script>
 (function(){

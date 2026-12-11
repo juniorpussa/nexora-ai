@@ -5650,6 +5650,30 @@ async function readUserCredits(env, userId) {
   } catch (_) { return null; }
 }
 
+// V5.10: FILA PERSISTENTE NO SERVIDOR (tabela nx_v5_jobs; ver supabase/nx_v5_jobs.sql). Só REGISTRA e LISTA jobs — nunca altera débito/estorno. Qualquer falha é silenciosa.
+const V5_JOB_TTL_MS = 30 * 60 * 1000;
+const v5RunId = (x) => String(x || "").replace(/[^A-Za-z0-9_|:.\-]/g, "").slice(0, 80);
+function v5JobHeaders(env, extra) { return { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(extra || {}) }; }
+async function v5JobPut(env, userId, clientRun, step, fields) {
+  try {
+    const run = v5RunId(clientRun);
+    if (!run || !userId || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return false;
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/nx_v5_jobs?on_conflict=user_id,client_run,step`, {
+      method: "POST", headers: v5JobHeaders(env, { Prefer: "resolution=merge-duplicates,return=minimal" }), signal: AbortSignal.timeout(2500),
+      body: JSON.stringify({ user_id: userId, client_run: run, step: String(step).slice(0, 40), updated_at: new Date().toISOString(), ...fields }),
+    });
+    return r.ok;
+  } catch (_) { return false; }
+}
+async function v5JobList(env, userId, clientRun) {
+  try {
+    const run = v5RunId(clientRun);
+    if (!run || !userId || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return [];
+    const since = new Date(Date.now() - V5_JOB_TTL_MS).toISOString();
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/nx_v5_jobs?user_id=eq.${encodeURIComponent(userId)}&client_run=eq.${encodeURIComponent(run)}&updated_at=gte.${encodeURIComponent(since)}&state=neq.failed&select=step,status_url,response_url,charged,regen_token,video_url,state`, { headers: v5JobHeaders(env), signal: AbortSignal.timeout(3000) });
+    return r.ok ? await r.json() : [];
+  } catch (_) { return []; }
+}
 async function handleV5Action(action, body, ctx) {
   const { env, falKey, user } = ctx;
   if (action === "v5_start") {
@@ -5665,8 +5689,14 @@ async function handleV5Action(action, body, ctx) {
   }
   const tk = await verifyV5Token(env, body.token, user.id);
   if (!tk) return jsonResponse({ error: "Sessão do comercial V5.0 inválida ou expirada — gere novamente.", code: "V5_BAD_TOKEN" }, 400);
+  if (action === "v5_jobs") return jsonResponse({ ok: true, jobs: await v5JobList(env, user.id, body.clientRun), charged: 0 });
   const step = String(body.step || "").trim();
   if (!v5StepAllowed(step, tk.sec)) return jsonResponse({ error: "Passo V5.0 não permitido.", code: "V5_BAD_STEP" }, 400);
+  if (action === "v5_job_mark") { // o cliente informa o desfecho do job (concluído com a URL do vídeo, ou falho) — só informativo
+    const done = body.state === "done" && /^https:\/\/[a-z0-9.-]*fal\.(media|run|ai)\//i.test(String(body.videoUrl || ""));
+    await v5JobPut(env, user.id, body.clientRun, step, done ? { state: "done", video_url: String(body.videoUrl).slice(0, 600) } : { state: "failed" });
+    return jsonResponse({ ok: true, charged: 0 });
+  }
   const base = step.split(":")[0];
   const idx = Number(step.split(":")[1] || 0) || 0;
   const salt = Math.min(5, Math.max(0, Number(body.salt) || 0));
@@ -5731,6 +5761,7 @@ async function handleV5Action(action, body, ctx) {
     const statusUrl = normalizeFalQueueUrl(upData.status_url || upData.statusUrl) || buildQueueUrlFromRequestId(endpoint, upData.request_id || upData.requestId);
     const responseUrl = normalizeFalQueueUrl(upData.response_url || upData.responseUrl) || (statusUrl ? statusUrl.replace(/\/status\/?$/, "") : "");
     const media = extractMediaUrls(upData);
+    if (isVideo && statusUrl && body.clientRun) await v5JobPut(env, user.id, body.clientRun, step, { status_url: statusUrl, response_url: responseUrl || null, charged: debited, state: "submitted", video_url: null });
     return jsonResponse({
       ...upData, ok: true, step, engine: endpoint, statusUrl, responseUrl,
       ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}), ...(media.videoUrl ? { videoUrl: media.videoUrl } : {}),
@@ -5842,7 +5873,7 @@ export async function onRequestPost(context) {
     }
 
     // COMERCIAL V5.0 (3 blocos): passos tratados aqui; débito de créditos só nos vídeos, com estorno
-    if (action === "v5_start" || action === "v5_step") {
+    if (action === "v5_start" || action === "v5_step" || action === "v5_jobs" || action === "v5_job_mark") {
       return handleV5Action(action, body, { env, falKey, user });
     }
 

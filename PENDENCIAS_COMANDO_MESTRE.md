@@ -1,61 +1,70 @@
 # PENDÊNCIAS — COMANDO MESTRE (62 módulos) · NEXORA ABSOLUTE CINEMATIC EXCELLENCE
 
 Arquivo de controle. Atualizado a cada etapa para permitir retomar exatamente do ponto atual.
-Versão do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=600`.
-Último commit publicado antes desta etapa: `76cf05c` (v5.9).
+Build do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=630`.
+Testes locais: `node tests/run.js` (96 testes, sem rede/créditos) e `node tests/browser.cjs` (24 testes em Chrome real via playwright-core; define `NX_CHROME`/`NX_PW` se necessário).
+Banco: aplicar `supabase/nx_v5_jobs.sql` para habilitar a fila persistente no servidor (o app funciona sem ela).
 
-Legenda: **IT** = Implementado e testado · **IH** = Implementado, aguardando homologação externa (precisa de geração real/créditos ou revisão humana) · **PI** = Parcialmente implementado · **NI** = Não implementado · **BD** = Bloqueado por dependência externa.
+Legenda: **IT** = Implementado e testado · **IH** = Implementado, aguardando homologação externa (geração real/créditos ou revisão humana) · **PI** = Parcialmente implementado · **NI** = Não implementado · **BD** = Bloqueado por dependência externa.
 
-Regra de honestidade: nenhuma nota automática 10/10. "Testado" = coberto por `node tests/run.js` (62 testes) ou `tools/audit-mp4.cjs`; qualidade artística real só se prova com MP4 gerado e revisão humana.
+Regra de honestidade: testes verdes ≠ 62 módulos prontos. "Testado" = coberto por teste automatizado local; qualidade artística real só se prova com MP4 gerado e revisão humana. Nenhuma nota 10/10 automática.
+
+## Histórico de commits desta etapa
+| Commit | Conteúdo |
+|---|---|
+| `0b1e6b6` | Abertura com produto ≤ 1,2 s, `cameraAt`, `abertura_com_produto`, este arquivo |
+| `b5e9df9` | Testes em Chrome real, 7 pistas de áudio, `NX_V5.audio`, `coverGeometry` |
+| `6e21310` | Legenda inteligente fora do rótulo, fidelidade de cor (consultiva), prompt do Hero, diversidade de superfícies |
+| (este) | Fila persistente no servidor, guarda de duplicidade, custo, invalidação de cache por hash, triagem de correção, smoke do `index.html` |
 
 ## Prioridade 02 — Abertura com produto (≤ 1,2 s)
 | Item | Status | Evidência |
 |---|---|---|
-| 1º plano = teaser do produto no palco, 0,9–1,0 s (10/15/20/30 s) | **IT** | testes "1º plano mostra o produto reconhecível e dura ≤ 1,2 s" ×4; check `abertura_com_produto` em `auditPlan` |
-| Presença do produto 55–68 % do tempo | **IT** | teste "produto reconhecível 55–68%" |
-| Clipe real mostra o produto nos primeiros 1,2 s | **IH** | depende do clipe Kling gerado; auditar com `tools/audit-mp4.cjs` num MP4 real |
+| 1º plano = teaser do produto no palco, 0,9–1,0 s (10/15/20/30 s) | **IT** | 4 testes + check `abertura_com_produto` |
+| Presença do produto 55–68 % | **IT** | teste |
+| Clipe real mostra o produto nos primeiros 1,2 s | **IH** | exige clipe Kling real + `tools/audit-mp4.cjs` |
 
 ## Prioridade 03/04 — Câmera, whoosh, testes sem crédito
 | Item | Status | Evidência |
 |---|---|---|
-| Câmera como função pura `NX_V5.cameraAt` usada pelo renderizador | **IT** | 3 testes (zoom z0→z1, punch/whip, settle) |
-| Prova de renderização real de zoom em canvas (browser) | **PI** | falta `tests/browser.cjs` (playwright-core + Chrome do sistema) |
-| Pico do whoosh = quadro do corte (≤ 33 ms), 8 timbres, stems independentes | **IT** | testes com WebAudio simulado (1600 amostras/quadro) |
-| Prova por stem isolado em OfflineAudioContext real (browser) | **NI** | exige expor `__nxMixMaster` + browser headless |
-| Whoosh mais audível sem ferir trilha/narração | **PI** | ganho de whoosh ainda não ajustado; precisa de medição por stem |
-| BPM da trilha aprovada (track-008, 140 BPM) | **IT** | teste com ffmpeg |
-| Planejamento estruturado quadro a quadro + gate pré-geração + matriz parcial | **IT** | `planoCinematografico`, `gatePreGeracao`, `matrizQualidade` |
-| Auditoria técnica de MP4 exportado | **IT** | `tools/audit-mp4.cjs` (sintaxe testada; execução real depende de um MP4) |
+| Zoom, deslocamento lateral, punch, whip-pan e cortes **renderizados e medidos em pixels** num canvas real (Chrome), com a mesma geometria do renderizador | **IT** | `tests/browser.cjs` §1 (16 planos; erro ≤ 3 px; sem borda preta) |
+| Pico do whoosh e do impacto vs. quadro do corte, stems isolados em OfflineAudioContext real | **IT** | `tests/browser.cjs` §2: 16 picos; pior defasagem whoosh 21,5 ms, impacto 4,5 ms (≤ 33,3 ms = 1 quadro) |
+| Sincronia do whoosh dentro do MP4 final | **IH** | `tools/audit-mp4.cjs` num MP4 real (análise indicativa; não separa stems) |
+| Whoosh mais audível sem ferir trilha/voz | **IT** (ganho da pista whoosh 1,0→1,18; voz/música em 1,0) | teste de ganhos; **IH** (escuta humana) |
+| Trilha aprovada (track-008, 140 BPM) preservada | **IT** | pista de música idêntica com e sem cues (diferença 0) + BPM |
+| `index.html` real carrega sem erro de execução | **IT** | `tests/browser.cjs` §4 |
 
-## Prioridade 01 — Módulos do motor (agrupados)
+## Módulos do motor
 | Módulo | Status |
 |---|---|
-| Export MP4 válido (ftyp), H.264/AAC, 1080×1920, 30 fps | **IH** (assert + auditor; validar em exportação real) |
-| Mixagem multi-stem (voz, música, whoosh, impacto, sfx), ducking, master -13 LUFS | **IT** parcial: 5 stems; 7 stems (ambiente + assinatura sonora) **NI** |
+| 7 pistas independentes (voz, música, whoosh, impacto, sfx de uso, ambiente, assinatura sonora) | **IT** (cada pista isolada produz sinal; ambiente ≥ 15 dB abaixo do whoosh; assinatura < 50 % do impacto) · timbre da assinatura **IH** |
 | Beat grid / sincronia de cortes | **IT** |
-| Auditoria progressiva por clipe + regeneração seletiva (≤2) | **IH** |
+| Export MP4 válido (ftyp), H.264/AAC, 1080×1920, 30 fps | **IH** (assert + auditor; validar em exportação real) |
+| Auditoria progressiva por clipe + regeneração seletiva (≤ 2, sem nova cobrança com regenToken) | **IH** |
+| Triagem de correção mínima (áudio → re-mixar; edição → re-renderizar; só clipe → regerar) com custo explícito | **IT** (lógica pura; exibida na auditoria final) · acionamento automático da re-mixagem **PI** (botão "Re-mixar" já existe, manual) |
 | Fila persistente local (recuperação de job) | **IH** |
-| Fila persistente no servidor (Supabase `nx_v5_jobs`) | **NI** |
-| Concorrência adaptativa (3→2), polling adaptativo | **IH** |
-| Painel de etapas com tempos reais (`NX_STAGE`) / relatório técnico | **IH** |
-| Cache inteligente por chave imutável; invalidação por troca de imagem/variante | **PI** (invalidação explícita **NI**) |
-| Controle de custo (`__nxV5Cost`) e guarda de duplicidade em voo | **NI** |
+| Fila persistente no servidor (`nx_v5_jobs`: grava, lista, marca; sem tocar em débito/estorno) | **IT** (fetch simulado) · migração **IH** (aplicar o SQL no Supabase) |
+| Guarda de duplicidade em voo (mesma geração reaproveita; outro produto é recusado) | **IT** |
+| Controle de custo (`costReport`: cobrado, reaproveitado, créditos poupados) | **IT** (unidade) · valores reais **IH** |
+| Cache invalidado ao trocar a imagem (hash do recorte; antes só o tamanho) | **IT** |
+| Concorrência adaptativa (3→2), polling adaptativo, música/voz em paralelo aos clipes | **IH** |
+| Painel de etapas com tempos reais / relatório técnico | **IH** |
+| Legenda inteligente (fora da zona do rótulo, 18 %–72,5 %; CTA reduz a fonte só o necessário) | **IT** (geometria) · aparência final **IH** |
+| Fidelidade de cor do produto vs. foto original (consultiva, nunca reprova nem cobra) | **IT** (sintético) · OCR do rótulo **NI** |
 | Planner de atividades por categoria + gate semântico da narração | **IT** |
-| Superfícies de apresentação variadas (10 não circulares) | **IT** (teste de diversidade stage/studio/platform **NI**) |
-| Premium Product Studio (Sony A7 IV 85 mm f/1.4, label lock) nos prompts | **IH** |
-| Macro Engine / zoom de rótulo / lateral shift + órbita suave | **IH** |
-| Hero Shot luxuoso | **IH** |
-| Posição inteligente da legenda evitando marca/rótulo (geometria) | **PI** |
-| Verificação de fidelidade do rótulo vs foto original | **NI** |
-| Regeneração seletiva só de áudio/edição | **NI** |
-| Otimização de tempo de produção (metas 8→5→3 min) | **PI** (instrumentação feita; meta não medida em produção) |
+| Superfícies de apresentação (10 não circulares; palco/estúdio/4 plataformas sempre distintos) | **IT** |
+| Premium Product Studio (Sony A7 IV 85 mm f/1.4, label lock), Macro Engine, zoom de rótulo, órbita suave | **IH** (prompts e câmera testados; resultado visual precisa de clipe real) |
+| Hero Shot luxuoso com preservação dos detalhes originais | **IH** (prompt testado) |
+| Movimento real dos personagens (auditoria de fluxo óptico) | **IH** |
+| Otimização do tempo (metas 8→5→3 min) | **PI** (instrumentação e paralelismo feitos; meta só mensurável em produção) |
 | Funções travadas (birefnet, 60 vozes, zona segura, login/créditos/estorno, chaves) | **IT** (testes de regras travadas; nada alterado) |
 
 ## Pendências externas (não resolvíveis sem créditos/humano)
-- Gerar 1 comercial real para homologar: abertura, whoosh audível, rótulo legível, Hero, tempos.
-- Revisão humana de fidelidade do produto e qualidade artística.
+1. Aplicar `supabase/nx_v5_jobs.sql` (opcional) no Supabase.
+2. Gerar 1 comercial real para homologar: abertura (produto em 1,2 s), whoosh audível, rótulo legível, Hero, legenda/CTA fora do rótulo, assinatura sonora, tempos.
+3. Rodar `node tools/audit-mp4.cjs arquivo.mp4` nesse MP4 e revisão humana de fidelidade e estética.
+4. OCR/comparação de texto do rótulo (não implementado; exigiria modelo de visão pago).
 
-## Próximos passos (ordem)
-1. `tests/browser.cjs` (playwright-core + Chrome): zoom renderizado e stems isolados.
-2. 7 stems + ajuste do whoosh.
-3. Geometria da legenda × rótulo; fidelidade do rótulo; custo/duplicidade; fila no servidor.
+## Próximos passos locais possíveis
+- Medição de custo/tempo em produção após a homologação.
+- Acionar a re-mixagem automática a partir da triagem (hoje é sugerida, não automática).

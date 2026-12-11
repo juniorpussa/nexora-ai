@@ -455,6 +455,26 @@
     var s = 0; for (var k = 0; k < 64; k++) s += Math.min(a.hist[k], b.hist[k]);
     return { score: Number(s.toFixed(3)), ok: s >= 0.35 };
   }
+  // V5.10: hash curto e estável do recorte (FNV-1a em até ~1,5 M amostras). A chave de cache/jobs deixa de depender só do TAMANHO do arquivo: trocar a imagem invalida os clipes antigos.
+  function heroHash(u) { u = String(u || ""); var h = 2166136261, n = u.length, step = n > 1500000 ? Math.ceil(n / 1500000) : 1, i; for (i = 0; i < n; i += step) { h ^= u.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return n + "-" + h.toString(36); }
+  var STEP_CREDITS = { video_b1: 5, video_b2: 3, video_bp: 3, video_b3: 3 };
+  function costReset() { window.__nxV5Cost = { totalCobrado: 0, porPasso: {}, envios: 0, reaproveitados: 0, creditosEconomizados: 0, regeneracoesSemCobranca: 0 }; return window.__nxV5Cost; }
+  function costAdd(name, charged, o) { var c = window.__nxV5Cost || costReset(), base = String(name).split(":")[0]; o = o || {}; c.envios++; c.totalCobrado += Number(charged) || 0; c.porPasso[name] = (c.porPasso[name] || 0) + (Number(charged) || 0); if (o.regen && !charged) c.regeneracoesSemCobranca++; }
+  function costReuse(name) { var c = window.__nxV5Cost || costReset(); c.reaproveitados++; c.creditosEconomizados += STEP_CREDITS[String(name).split(":")[0]] || 0; }
+  function costReport() { var c = window.__nxV5Cost || costReset(); return JSON.parse(JSON.stringify(c)); }
+  // triagem de correção: define o MENOR retrabalho que resolve cada falha de auditoria (áudio => re-mixar; edição => re-renderizar; só clipe => regerar aquele clipe). Custo em créditos explícito.
+  var FIX_RULES = [
+    { rx: /^(loudness|true_peak|whoosh|sincronia|mix|stems?)/, acao: "remixar_audio", creditos: 0, escopo: "Re-mixar áudio (sem GPU)" },
+    { rx: /^(legenda|caption|cta|abertura_com_produto|hero_deslocamento|zoom_nos_cortes|movimento_em_todo_plano|orbita|macro|cortes?_|primeiro_corte|duracao|quadros|30fps|1080|aac|contêiner|h264)/, acao: "rerenderizar_edicao", creditos: 0, escopo: "Re-renderizar a edição com os clipes em cache (sem créditos)" },
+    { rx: /^(sem_congelamento|sem_tela_preta|fidelidade|produto_|mao_|mão_|rotulo|rótulo)/, acao: "regerar_clipe", creditos: 3, escopo: "Regenerar SÓ o clipe afetado (até 2x; reprovado não cobra de novo com regenToken)" }
+  ];
+  function triagemCorrecao(falhas) {
+    var plano = { remixar_audio: [], rerenderizar_edicao: [], regerar_clipe: [], desconhecido: [] }, custo = 0;
+    (falhas || []).forEach(function (id) { var r = FIX_RULES.filter(function (x) { return x.rx.test(String(id)); })[0]; if (!r) plano.desconhecido.push(id); else plano[r.acao].push(id); });
+    if (plano.regerar_clipe.length) custo = 3;
+    var passos = []; if (plano.remixar_audio.length) passos.push(FIX_RULES[0].escopo); if (plano.rerenderizar_edicao.length) passos.push(FIX_RULES[1].escopo); if (plano.regerar_clipe.length) passos.push(FIX_RULES[2].escopo);
+    return { plano: plano, creditosMax: custo, passos: passos, precisaGerarVideo: plano.regerar_clipe.length > 0 || plano.desconhecido.length > 0 };
+  }
   function auditPlan(sec, its) {
     its = its || [];
     var rg = planRange(sec), checks = [];
@@ -1067,9 +1087,17 @@
 
   // ---------------------------------------------------------------- geração
   // o = { signal, sec, theme, hero (dataURL alfa), readyClipUrls[], onStatus(i,msg), onClip(i,url,keyframeUrl) }
-  async function generate(o) {
+  // V5.10: GUARDA DE DUPLICIDADE — um 2º clique/chamada com o MESMO recorte/duração/tema enquanto a geração roda reaproveita a execução em curso (sem novo débito); recorte diferente é recusado
+  function generate(o) {
+    var key = (Number(o && o.sec) || 15) + "|" + ((o && o.theme) || theme()) + "|" + heroHash(o && o.hero), cur = window.__nxV5Inflight;
+    if (cur) { if (cur.key === key) { console.warn("[V5.10] geração idêntica já em andamento — reaproveitando a execução atual (sem novo custo)"); return cur.p; } return Promise.reject(new Error("Já existe um comercial V5 em geração com outro produto/duração. Aguarde terminar ou cancele antes de iniciar outro (evita cobrança duplicada).")); }
+    costReset();
+    var p = generateInner(o).then(function (r) { window.__nxV5Inflight = null; return r; }, function (e) { window.__nxV5Inflight = null; throw e; });
+    window.__nxV5Inflight = { key: key, p: p }; return p;
+  }
+  async function generateInner(o) {
     var sec = Number(o.sec) || 15, bl = blocks(sec), signal = o.signal, th = o.theme || theme(), dk = demoKey();
-    var cacheKey = VERSION + ":" + (o.hero ? o.hero.length : 0) + ":" + sec + ":" + th;
+    var hHash = heroHash(o.hero), cacheKey = VERSION + ":" + hHash + ":" + sec + ":" + th;
     var cache = window.__nxV5Cache && window.__nxV5Cache.key === cacheKey ? window.__nxV5Cache : (window.__nxV5Cache = { key: cacheKey });
     cache.clipMeta = cache.clipMeta || {}; cache.activities = cache.activities || {}; cache.blocking = []; cache.purged = [];
     window.__nxV5ClipMeta = window.__nxV5ClipMeta || {};
@@ -1135,20 +1163,26 @@
       throw last;
     };
     // vídeo: fila assíncrona; 2 tentativas (a falha na fila estorna os créditos do job; a nova tentativa cobra de novo)
-    var runKey = sec + "|" + th + "|" + (o.hero ? o.hero.length : 0);
+    var runKey = sec + "|" + th + "|" + hHash;
+    var syncOnce = async function () { // v5.10: jobs registrados no servidor (nx_v5_jobs) são trazidos para a fila local — retomada entre dispositivos/recargas; sem tabela/rota o fluxo segue igual
+      if (cache.syncedRun === runKey) return; cache.syncedRun = runKey;
+      try { var sr = await api({ task: "v5_jobs", token: cache.token, clientRun: runKey }, signal); ((sr && sr.jobs) || []).forEach(function (j) { if (!jobsGet(runKey, j.step)) jobsPut(runKey, j.step, j.video_url ? { videoUrl: j.video_url } : { statusUrl: j.status_url, responseUrl: j.response_url, charged: j.charged || 0 }); }); } catch (e) { /* servidor antigo ou tabela ausente */ }
+    };
+    var markServer = function (name, state, url) { try { api({ task: "v5_job_mark", token: cache.token, clientRun: runKey, step: name, state: state, videoUrl: url || "" }, signal).catch(function () {}); } catch (e) {} };
     var vidStep = async function (blockIdx, name, extra, label) {
       var last, noRec = Boolean(extra && extra.salt); // regenerações (salt) nunca reaproveitam job antigo
+      if (!noRec) { await syncOnce(); extra = Object.assign({ clientRun: runKey }, extra || {}); }
       for (var t = 0; t < 2; t++) {
         await acquire();
         try {
           aborted(signal);
           var rec = noRec ? null : jobsGet(runKey, name);
-          if (rec && rec.videoUrl) { window.__nxV5Recovered = (window.__nxV5Recovered || 0) + 1; st(blockIdx, label + ": clipe já concluído antes — reaproveitado (0 créditos)"); return rec.videoUrl; }
+          if (rec && rec.videoUrl) { window.__nxV5Recovered = (window.__nxV5Recovered || 0) + 1; costReuse(name); st(blockIdx, label + ": clipe já concluído antes — reaproveitado (0 créditos)"); return rec.videoUrl; }
           var r;
           if (rec && rec.statusUrl) { r = rec; window.__nxV5Recovered = (window.__nxV5Recovered || 0) + 1; st(blockIdx, label + ": retomando job ativo na fila (sem novo custo)..."); }
           else {
             st(blockIdx, label + (t ? " (nova tentativa)" : "") + ": enviando...");
-            var tT = Date.now(); r = await step(name, extra); tmMark("api submit " + name, Date.now() - tT);
+            var tT = Date.now(); r = await step(name, extra); tmMark("api submit " + name, Date.now() - tT); costAdd(name, r.charged, { regen: Boolean(extra && extra.regenToken) });
             if (!noRec && r.statusUrl) jobsPut(runKey, name, { statusUrl: r.statusUrl, responseUrl: r.responseUrl, charged: r.charged || 0, regenToken: r.regenToken || "" });
           }
           if (r.regenToken) { cache.regen = cache.regen || {}; cache.regen[name] = r.regenToken; }
@@ -1157,9 +1191,9 @@
           catch (pe) { if (!fatal(pe) && rec) jobsPut(runKey, name, null); throw pe; }
           tmMark("fila+GPU " + name, Date.now() - tP);
           if (!out || !out.videoUrl) throw new Error("fal.ai concluiu sem devolver vídeo");
-          if (!noRec) jobsPut(runKey, name, { videoUrl: out.videoUrl });
+          if (!noRec) { jobsPut(runKey, name, { videoUrl: out.videoUrl }); markServer(name, "done", out.videoUrl); }
           return out.videoUrl;
-        } catch (e) { last = tagErr(name, e); errLog(name, e); noteLimit(e); if (!fatal(e) && !noRec) jobsPut(runKey, name, null); if (fatal(e)) throw e; }
+        } catch (e) { last = tagErr(name, e); errLog(name, e); noteLimit(e); if (!fatal(e) && !noRec) { jobsPut(runKey, name, null); markServer(name, "failed"); } if (fatal(e)) throw e; }
         finally { release(); }
       }
       throw last;
@@ -1523,7 +1557,7 @@
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
