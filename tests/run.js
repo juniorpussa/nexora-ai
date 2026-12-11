@@ -120,7 +120,14 @@ section("6. Plano cinematográfico estruturado + quality gate pré-geração (ca
     });
     const P15 = V.planoCinematografico(15);
     ok("15s: Hero final começa no quadro 354 (3,2 s finais) e é 'hero_final'", P15.planos[P15.planos.length - 1].quadros[0] === 354 && P15.planos[P15.planos.length - 1].tipoCena === "hero_final");
-    ok("15s: 12–18 planos e ≥ 8 cenas independentes", P15.planos.length >= 12 && P15.planos.length <= 18 && P15.cenasIndependentes >= 8, P15.planos.length + " planos / " + P15.cenasIndependentes + " cenas");
+    ok("15s: 12–16 planos e EXATAMENTE 9 cenas independentes (clipes distintos; microcortes não contam)", P15.planos.length >= 12 && P15.planos.length <= 16 && P15.cenasIndependentes === 9 && new Set(P15.planos.map((p) => p.clipe)).size === 9, P15.planos.length + " planos / " + P15.cenasIndependentes + " cenas");
+    (() => {
+      const bl = V.blocks(15), urls = bl.map((_, i) => "https://clip.test/" + i + ".mp4"), its = V.items(15, urls, []), ps = V.productShare(its, 15);
+      ok("15s: 9 blocos = 1 gancho + 5 ação + 2 produto + 1 Hero, cada um com URL própria (sem reutilizar clipe para simular cena)", bl.length === 9 && bl.filter((b) => b.kind === "b2").length === 5 && bl.filter((b) => b.kind === "bp").length === 2 && new Set(its.map((x) => x.url)).size === 9);
+      ok("15s: produto reconhecível ≈ 8–9,6 s (medido " + ps.seconds.toFixed(2) + " s)", ps.seconds >= 7.8 && ps.seconds <= 9.6, ps.seconds);
+      ok("15s: 450 quadros a 30 fps, Hero final ≈ 3,2 s e 1º plano com produto ≤ 1,2 s", P15.quadrosTotal === 450 && Math.abs(P15.planos[P15.planos.length - 1].duracaoS - 3.2) < 0.05 && P15.planos[0].produtoReconhecivel && P15.planos[0].duracaoS <= 1.2);
+      ok("custo da 9ª cena: +1 clipe b2 = +3 créditos (servidor e cliente de acordo)", /s <= 17 \? 7/.test(gen) && /sec <= 17 \? 7/.test(v5));
+    })();
     ok("15s: ≥ 4 timbres de whoosh distintos", new Set(P15.planos.map((p) => p.whoosh.tipo)).size >= 4);
     ok("15s: produto reconhecível 55–68% do tempo", (() => { const x = P15.planos.filter((p) => p.produtoReconhecivel).reduce((a, p) => a + p.duracaoS, 0) / 15; return x >= 0.55 && x <= 0.68; })());
     [10, 15, 20, 30].forEach((sec) => {

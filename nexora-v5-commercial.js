@@ -112,7 +112,7 @@
   }
   function tmReport() { var by = {}; TM.forEach(function (x) { var k = x.etapa.replace(/\s*\d+$/, ""); by[k] = by[k] || { n: 0, ms: 0, max: 0 }; by[k].n++; by[k].ms += x.ms; by[k].max = Math.max(by[k].max, x.ms); }); return by; }
   function productCount(sec) { sec = Number(sec) || 15; return sec <= 12 ? 1 : sec <= 17 ? 2 : sec <= 24 ? 3 : 4; }
-  function totalClips(sec) { sec = Number(sec) || 15; return sec <= 12 ? 4 : sec <= 17 ? 6 : sec <= 24 ? 7 : 11; }
+  function totalClips(sec) { sec = Number(sec) || 15; return sec <= 12 ? 4 : sec <= 17 ? 7 : sec <= 24 ? 7 : 11; } /* v6.5: 15 s = 9 cenas independentes (gancho + 5 ação + 2 produto + Hero) */
   function actionCount(sec) { return totalClips(sec) - productCount(sec); } // clipes de ação (b2)
   function demoVariant(sec) { return Math.floor(actionCount(sec) / 2); } // mesma regra do servidor: 1 cena de demonstração real por comercial
   function stillCount() { return 0; }
@@ -126,7 +126,7 @@
     out.push({ kind: "b3", variant: 0, label: "Bloco 3 • Hero Superstar (FLUX.2 Edit + Kling 2.6 Pro)" });
     return out;
   }
-  function planRange(sec) { var f = (Number(sec) || 15) / 15; return { min: Math.round(14 * f), max: Math.round(18 * f) }; }
+  function planRange(sec) { var f = (Number(sec) || 15) / 15; return { min: Math.round(12 * f), max: Math.round(16 * f) }; } /* v6.5: meta 12–16 planos em 15 s */
   var PRODUCT_TARGET = 0.62;
   function timeline(sec) {
     sec = Number(sec) || 15;

@@ -68,8 +68,8 @@ Regra de honestidade: testes verdes ≠ 62 módulos prontos. "Testado" = coberto
 | Relatório de homologação do app + checklist de 20 critérios do MP4 | **IT** (MP4 sintético) | `NX_V5.relatorioHomologacao()`, `tools/homologar-mp4.cjs` |
 | SQL `nx_v5_jobs`: revisado (RLS forçado, sem policies, revoke anon/authenticated, checks, função de limpeza, rollback) | **IT** (revisão) · aplicação **BD** (sem acesso ao banco neste ambiente; instruções entregues) | `supabase/` |
 
-## Decisão pendente do dono do produto (afeta custo)
-- **"Nove cenas independentes"**: o desenho atual de 15 s gera **8** clipes pagos independentes (1 gancho/palco + 4 ação + 2 produto + Hero), com 16 planos. Chegar a 9 exige +1 clipe (+3 créditos e +tempo). O checklist marca esse critério como FALHA até haver decisão (manter 8 e ajustar a meta, ou pagar o 9º clipe).
+## Decisão do dono do produto (v6.5) — nove cenas
+- **Implementado (IT):** 15 s = 9 clipes independentes (gancho + 5 ação + 2 produto + Hero), 14 planos, 450 quadros, produto ≈ 9,3 s. Custo extra: **+3 créditos** por comercial de 15 s. Com concorrência 3 não há onda extra (ceil(8/3)=ceil(9/3)=3); com limite 2 passa de 4 para 5 ondas. Tempo real só se mede em produção.
 ## Pendências externas (não resolvíveis sem créditos/humano)
 1. Aplicar `supabase/nx_v5_jobs.sql` (opcional) no Supabase.
 2. Gerar 1 comercial real para homologar: abertura (produto em 1,2 s), whoosh audível, rótulo legível, Hero, legenda/CTA fora do rótulo, assinatura sonora, tempos.

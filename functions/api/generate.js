@@ -1,4 +1,4 @@
-﻿﻿﻿import {
+﻿﻿import {
   selecionarMelhorPrompt,
   selecionarMelhorTrilha,
   gerarPacoteMultiContas,
@@ -5604,7 +5604,7 @@ function v5Prompts(themeKey, actionIdx, salt, opts) {
 // O total de clipes pagos por duração é o mesmo da V5.4 (4/6/7/11), apenas redistribuído: custo em créditos inalterado.
 function v5BlockCount(sec) {
   const s = Number(sec) || 15;
-  const total = s <= 12 ? 4 : s <= 17 ? 6 : s <= 24 ? 7 : 11;
+  const total = s <= 12 ? 4 : s <= 17 ? 7 : s <= 24 ? 7 : 11; // v6.5: 15 s = 9 cenas independentes (b1 + 5 ação + 2 produto + b3) = +1 clipe b2 (+3 créditos)
   const products = s <= 12 ? 1 : s <= 17 ? 2 : s <= 24 ? 3 : 4;
   return { actions: total - products, products, stills: 0, total };
 }
