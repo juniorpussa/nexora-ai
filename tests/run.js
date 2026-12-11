@@ -239,6 +239,7 @@ section("8. Ferramenta de homologação do MP4 (vídeo sintético via ffmpeg)");
 }
 
 eval(fs.readFileSync(path.join(__dirname, "director.inc.js"), "utf8")); // seção do Diretor Universal
+eval(fs.readFileSync(path.join(__dirname, "router.inc.js"), "utf8")); // roteador de modelos + roteiro aprovado
 
 setTimeout(() => { // aguarda as verificações assíncronas (guarda de duplicidade) antes do resumo
   console.log("\n" + pass + " passaram • " + fail + " falharam • " + skip + " pulados");

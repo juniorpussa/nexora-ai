@@ -516,6 +516,74 @@
       var res = ocrCompare(expected, data.text || "", data.confidence); res.ms = Date.now() - t0; res.texto = String(data.text || "").replace(/\s+/g, " ").trim().slice(0, 160); return res;
     } catch (e) { return { status: "inconclusivo", motivo: "OCR indisponível (" + String(e && e.message || e).slice(0, 60) + ")", ratio: null, revisaoVisual: true, ms: Date.now() - t0 }; }
   }
+
+  // ---------------------------------------------------------------- v6.6: Product Identity Lock em SÉRIE TEMPORAL (cenas com personagem: vestir/manipular)
+  // Rastreia o produto por cor dominante do recorte original (máscara + maior componente conexo em grade) e mede presença, deriva de proporção,
+  // saltos de área (descontinuidade/morphing) e cor ao longo de TODOS os quadros amostrados. Consultivo: "aprovada" nunca vira prova de fidelidade
+  // absoluta; sem evidência suficiente => "inconclusiva". OCR (opcional) pode reprovar/rebaixar. Não valida só o 1º quadro.
+  function refBins(ref) {
+    var h = colorHist(ref, { alpha: true }), idx = [], k;
+    for (k = 0; k < 64; k++) idx.push(k); idx.sort(function (a, b) { return h.hist[b] - h.hist[a]; });
+    var set = {}, acc = 0, i; for (i = 0; i < idx.length && acc < 0.75; i++) { set[idx[i]] = 1; acc += h.hist[idx[i]]; }
+    var d = ref.data, minx = ref.w, miny = ref.h, maxx = -1, maxy = -1, x, y;
+    for (y = 0; y < ref.h; y++) for (x = 0; x < ref.w; x++) if (d[(y * ref.w + x) * 4 + 3] >= 200) { if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; }
+    return { set: set, hist: h.hist, n: h.n, aspect: maxx > minx && maxy > miny ? (maxx - minx + 1) / (maxy - miny + 1) : null };
+  }
+  function trackFrame(fr, bins) {
+    var GW = 24, GH = 42, cw = Math.max(1, Math.floor(fr.w / GW)), ch = Math.max(1, Math.floor(fr.h / GH)), cell = new Float32Array(GW * GH), tot = new Float32Array(GW * GH), x, y;
+    for (y = 0; y < fr.h; y++) for (x = 0; x < fr.w; x++) {
+      var gi = Math.min(GH - 1, Math.floor(y / ch)) * GW + Math.min(GW - 1, Math.floor(x / cw)), i = (y * fr.w + x) * 4, r = fr.data[i], g = fr.data[i + 1], b = fr.data[i + 2];
+      tot[gi]++; if (bins.set[(r >> 6) * 16 + (g >> 6) * 4 + (b >> 6)]) cell[gi]++;
+    }
+    var act = new Uint8Array(GW * GH), a; for (a = 0; a < act.length; a++) act[a] = tot[a] && cell[a] / tot[a] >= 0.5 ? 1 : 0;
+    var seen = new Uint8Array(GW * GH), best = [], q, c;
+    for (a = 0; a < act.length; a++) {
+      if (!act[a] || seen[a]) continue; q = [a]; seen[a] = 1; c = [];
+      while (q.length) { var u = q.pop(); c.push(u); var ux = u % GW, uy = (u / GW) | 0, nb = [ux > 0 ? u - 1 : -1, ux < GW - 1 ? u + 1 : -1, uy > 0 ? u - GW : -1, uy < GH - 1 ? u + GW : -1]; for (var t = 0; t < 4; t++) { var v = nb[t]; if (v >= 0 && act[v] && !seen[v]) { seen[v] = 1; q.push(v); } } }
+      if (c.length > best.length) best = c;
+    }
+    if (!best.length) return { area: 0, aspect: null };
+    var x0 = GW, x1 = -1, y0 = GH, y1 = -1; best.forEach(function (u) { var ux = u % GW, uy = (u / GW) | 0; if (ux < x0) x0 = ux; if (ux > x1) x1 = ux; if (uy < y0) y0 = uy; if (uy > y1) y1 = uy; });
+    var bw = (x1 - x0 + 1) * cw, bh = (y1 - y0 + 1) * ch;
+    return { area: best.length / (GW * GH), aspect: bw / bh, box: [x0 / GW, y0 / GH, (x1 + 1) / GW, (y1 + 1) / GH] };
+  }
+  function fidelitySeries(ref, frames, opts) {
+    opts = opts || {}; var minArea = opts.minArea || 0.02, n = (frames || []).length;
+    if (!ref || !ref.data || n < 4) return { status: "inconclusiva", motivo: "quadros insuficientes para análise temporal (" + n + ")", quadros: n, revisaoVisual: true };
+    var bins = refBins(ref); if (bins.n < 50) return { status: "inconclusiva", motivo: "recorte de referência insuficiente", quadros: n, revisaoVisual: true };
+    var rows = frames.map(function (f) { return trackFrame(f, bins); }), pres = rows.filter(function (r) { return r.area >= minArea && r.aspect; });
+    var presence = pres.length / n, asp = pres.map(function (r) { return r.aspect; }).sort(function (a, b) { return a - b; }), med = asp.length ? asp[Math.floor(asp.length / 2)] : null, drift = 1, jump = 0, i;
+    pres.forEach(function (r) { var d = Math.max(r.aspect / med, med / r.aspect); if (d > drift) drift = d; });
+    for (i = 1; i < rows.length; i++) { var A = rows[i - 1].area, B = rows[i].area, m = Math.max(A, B); if (m >= minArea && Math.min(A, B) >= minArea) jump = Math.max(jump, Math.abs(A - B) / m); else if (m >= minArea && Math.min(A, B) < minArea) jump = Math.max(jump, 1); }
+    var cs = [];
+    frames.forEach(function (f, k) { var r = rows[k]; if (r.area < minArea) return; var hh = colorHist(f, { box: r.box }), s = 0, j; if (hh.n < 30) return; for (j = 0; j < 64; j++) s += Math.min(hh.hist[j], bins.hist[j]); cs.push(s); });
+    var color = cs.length ? cs.reduce(function (a, b) { return a + b; }, 0) / cs.length : null;
+    var out = { quadros: n, presenca: Number(presence.toFixed(2)), derivaProporcao: Number(drift.toFixed(2)), saltoDeArea: Number(jump.toFixed(2)), cor: color === null ? null : Number(color.toFixed(2)), aspectoRef: bins.aspect ? Number(bins.aspect.toFixed(2)) : null, aspectoMedio: med ? Number(med.toFixed(2)) : null };
+    var oc = opts.ocr && opts.ocr.status;
+    if (presence < 0.5) { out.status = "reprovada"; out.motivo = "produto ausente em " + Math.round((1 - presence) * 100) + "% dos quadros"; }
+    else if (drift > 1.6 || jump > 0.65) { out.status = "reprovada"; out.motivo = drift > 1.6 ? "deformação de proporção ao longo do vídeo (×" + out.derivaProporcao + ")" : "descontinuidade/morphing (salto de área " + out.saltoDeArea + ")"; }
+    else if (color !== null && color < 0.45) { out.status = "reprovada"; out.motivo = "cor do produto diverge da referência (" + out.cor + ")"; }
+    else if (oc === "divergente") { out.status = "reprovada"; out.motivo = "OCR: texto do rótulo diverge do esperado"; }
+    else if (presence >= 0.8 && drift <= 1.35 && jump <= 0.45 && color !== null && color >= 0.55 && oc !== "inconclusivo") { out.status = "aprovada_consultiva"; out.motivo = "consistente nos quadros amostrados (não é prova de fidelidade absoluta)"; }
+    else { out.status = "inconclusiva"; out.motivo = "evidência insuficiente para concluir" + (oc === "inconclusivo" ? " (OCR inconclusivo)" : ""); }
+    out.revisaoVisual = out.status !== "aprovada_consultiva" ? true : true; // sempre exige revisão humana final
+    out.acao = out.status === "reprovada" ? "REPROVAR a cena e usar a contingência (B + A/F/G); nunca publicar produto incorreto" : out.status === "inconclusiva" ? "não declarar fidelidade; revisar visualmente ou usar a contingência" : "seguir para revisão humana";
+    return out;
+  }
+  // amostra N quadros de um vídeo (blob) e roda a série temporal contra o recorte original (data URL). Nunca lança.
+  async function auditIntegrationClip(blob, refDataUrl, opts) {
+    var u = URL.createObjectURL(blob);
+    try {
+      var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = u;
+      await new Promise(function (ok, ko) { v.onloadedmetadata = ok; v.onerror = ko; setTimeout(ko, 15000); });
+      var im = await new Promise(function (ok, ko) { var I = new Image(); I.onload = function () { ok(I); }; I.onerror = ko; I.src = refDataUrl; setTimeout(ko, 8000); });
+      var W = 96, H = 170, c = document.createElement("canvas"); c.width = W; c.height = H; var x = c.getContext("2d", { willReadFrequently: true });
+      x.drawImage(im, 0, 0, W, H); var rd = x.getImageData(0, 0, W, H), ref = { data: rd.data, w: W, h: H }, frames = [], N = (opts && opts.amostras) || 10, k;
+      for (k = 0; k < N; k++) { await new Promise(function (ok) { v.onseeked = ok; v.currentTime = Math.min(Math.max(0.05, v.duration * (0.04 + 0.92 * k / (N - 1))), Math.max(0.1, v.duration - 0.05)); setTimeout(ok, 3000); }); x.clearRect(0, 0, W, H); x.drawImage(v, 0, 0, W, H); var fd = x.getImageData(0, 0, W, H); frames.push({ data: fd.data, w: W, h: H }); }
+      return fidelitySeries(ref, frames, opts);
+    } catch (e) { return { status: "inconclusiva", motivo: "auditoria temporal indisponível", revisaoVisual: true }; }
+    finally { URL.revokeObjectURL(u); }
+  }
   // V5.10: hash curto e estável do recorte (FNV-1a em até ~1,5 M amostras). A chave de cache/jobs deixa de depender só do TAMANHO do arquivo: trocar a imagem invalida os clipes antigos.
   function heroHash(u) { u = String(u || ""); var h = 2166136261, n = u.length, step = n > 1500000 ? Math.ceil(n / 1500000) : 1, i; for (i = 0; i < n; i += step) { h ^= u.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return n + "-" + h.toString(36); }
   var STEP_CREDITS = { video_b1: 5, video_b2: 3, video_bp: 3, video_b3: 3 };
@@ -594,7 +662,8 @@
       var g = function (id) { var e = document.getElementById(id); return e ? String(e.value || "") : ""; };
       if (!window.NX_DIRECTOR) return null;
       var pl = window.NX_DIRECTOR.planCampaign({ title: g("inlineProductName"), description: g("productDetailHint") }, {});
-      return { nicho: pl.classificacao, formato: pl.formato, conceito: pl.conceito, cenarios: pl.cenarios, musica: pl.musica, auditoria: pl.auditoria.ok, avisos: pl.avisos };
+      var ro = null; try { ro = window.NX_ROUTER ? window.NX_ROUTER.planProduction({ title: g("inlineProductName"), description: g("productDetailHint") }, 15, {}) : null; } catch (e2) {}
+      return { integracao: ro ? { padrao: ro.padraoDeCenas, tipos: ro.tiposUsados, cenas: ro.cenas.map(function (c) { return { n: c.n, planejado: c.tipoPlanejado, efetivo: c.tipoEfetivo, status: c.status }; }) } : null, nicho: pl.classificacao, formato: pl.formato, conceito: pl.conceito, cenarios: pl.cenarios, musica: pl.musica, auditoria: pl.auditoria.ok, avisos: pl.avisos };
     } catch (e) { return null; }
   }
   function relatorioHomologacao() {
@@ -610,7 +679,7 @@
       atividades: { distintas: Object.keys(ids).length, repetidas: Object.keys(ids).filter(function (k) { return ids[k] > 1; }) },
       pistasAudio: window.__nxStems || null, legenda: window.__nxCapLast || null, fidelidadeCor: fid.filter(function (x) { return x && x.score !== null; }).map(function (x) { return x.score; }),
       remix: { opcoes: window.__nxMixOpts || null, historico: window.__nxRemixLog || [] }, triagem: window.__nxV5Triagem || null,
-      custo: costReport(), telemetria: telemetria(), diretor: diretorPlano(), ocrRotulo: (window.__nxV5Ocr || []).map(function (x) { return { status: x.status, ratio: x.ratio, confianca: x.confianca, motivo: x.motivo, revisaoVisual: x.revisaoVisual }; })
+      custo: costReport(), telemetria: telemetria(), diretor: diretorPlano(), roteiroAprovado: window.__nxApprovedScript || null, roteiroFalado: window.__nxFinalSpokenScript || null, ocrRotulo: (window.__nxV5Ocr || []).map(function (x) { return { status: x.status, ratio: x.ratio, confianca: x.confianca, motivo: x.motivo, revisaoVisual: x.revisaoVisual }; })
     };
   }
   function auditPlan(sec, its) {
@@ -1706,7 +1775,7 @@
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },

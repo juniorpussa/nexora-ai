@@ -1,8 +1,8 @@
 # PENDÊNCIAS — COMANDO MESTRE (62 módulos) · NEXORA ABSOLUTE CINEMATIC EXCELLENCE
 
 Arquivo de controle. Atualizado a cada etapa para permitir retomar exatamente do ponto atual.
-Build do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=650`.
-Testes locais: `node tests/run.js` (186 testes, sem rede/créditos) e `node tests/browser.cjs` (35+ testes em Chrome real, inclui OCR Tesseract real se `NX_TESS`/`%TEMP%	ess` existir, incluindo fila/recuperação com API simulada via playwright-core; define `NX_CHROME`/`NX_PW` se necessário).
+Build do app (BUILD): V5.7 · chave de cache (VERSION, imutável): V5.5.2 · cache-bust do front: `?v=660`.
+Testes locais: `node tests/run.js` (228 testes, sem rede/créditos) e `node tests/browser.cjs` (47 testes em Chrome real, inclui OCR Tesseract real se `NX_TESS`/`%TEMP%	ess` existir, incluindo fila/recuperação com API simulada via playwright-core; define `NX_CHROME`/`NX_PW` se necessário).
 Banco: aplicar `supabase/nx_v5_jobs.sql` (reversão: `supabase/nx_v5_jobs_rollback.sql`) para habilitar a fila persistente no servidor (o app funciona sem ela). Ferramentas: `tools/audit-mp4.cjs`, `tools/homologar-mp4.cjs` (checklist de 20 critérios), `tests/bench.cjs`.
 
 Legenda: **IT** = Implementado e testado · **IH** = Implementado, aguardando homologação externa (geração real/créditos ou revisão humana) · **PI** = Parcialmente implementado · **NI** = Não implementado · **BD** = Bloqueado por dependência externa.
@@ -85,6 +85,22 @@ Regra de honestidade: testes verdes ≠ 62 módulos prontos. "Testado" = coberto
 | OCR local gratuito do rótulo (Tesseract.js sob demanda, `labelOCR`/`ocrCompare`): ok / divergente / **inconclusivo** + revisão visual; nunca inventa palavras; roda em segundo plano nos clipes de produto, consultivo, não reprova nem cobra; aparece na auditoria final e no relatório de homologação | **IT** (Chrome real com Tesseract + canvas sintético) · rótulos reais **IH** | tests/browser.cjs §4b |
 | NÃO coberto pelo OCR (só revisão humana): tipografia exata, logotipo, proporções/deformação finas | **IH** | — |
 | SQL `nx_v5_jobs`: revisão concluída (ver resposta final); **aplicação no Supabase: BD** | **BD** | supabase/ |
+
+
+## v6.6 — Integração produto×personagem, roteador de modelos, roteiro único (esta etapa)
+**Correção de dado:** o custo do fluxo de 9 cenas é **29 créditos** (5 + 15 + 6 + 3), não 31 como informado antes (verificado contra `V5_CREDITS`/`v5TotalCredits` do servidor por teste).
+
+| Item | Status | Evidência |
+|---|---|---|
+| Documentação real consultada (2026-12-11): `nano-banana-pro/edit` (image_urls, até 14 refs no total, 9:16), `veo3.1/reference-to-video` (image_urls, 9:16), FASHN try-on v1.6 (US$ 0,075/geração; tops/bottoms/one-pieces), `image-apps-v2/virtual-try-on` (US$ 0,04/imagem), Kling O1 reference-to-video (elements + até 7 refs, 3–10 s, 9:16, US$ 0,112/s). Preços não publicados ficam `null` (nada estimado). Acesso da CONTA a cada endpoint não foi verificado (sem credenciais) | **IT** (registro) · acesso da conta **BD** | `nexora-router.js` `MODELS`, teste confere `inInfra` contra `generate.js` |
+| Roteador de modelos por tipo de cena (A produto isolado, B ação, C vestindo, D manipulando, E demonstração, F macro, G hero) com rota, etapas, risco, custo documentado e contingência | **IT** (planejamento, 20 produtos) | tests/router.inc.js, `node tools/plano-producao.cjs` |
+| Padrões de cena por produto (vestuário/calçado/óculos/bolsa → C; relógio/joia/perfume → D; ferramenta/eletrônico → D/E; suplemento/casa/pet → B) — nenhum produto usa os 7 tipos | **IT** | tests |
+| **Cenas C/D/E (personagem vestindo/manipulando o produto REAL): NÃO ativas no fluxo pago.** Exigem passo pago novo (still integrado por edição multi-referência → validação → vídeo). Sem autorização + homologação, o plano aplica a CONTINGÊNCIA (B + A/F/G; nunca produto inventado, nunca foto estática de personagem). A cobrança/estorno (travados) NÃO foi alterada e não existe preço de crédito para o still integrado | **BD** (autorização de custo + homologação real) | tests (status `pendente_autorizacao`; com autorização simulada a rota fica `pronto`) |
+| Try-on dedicado FASHN/image-apps-v2 e Kling O1: documentados, **não** existem na infraestrutura e só entram com autorização | **BD** | — |
+| Product Identity Lock em SÉRIE TEMPORAL (`fidelitySeries`/`auditIntegrationClip`): presença, deriva de proporção, salto de área (morphing), cor, OCR; reprova/inconclusiva/aprovada_consultiva; sempre exige revisão humana | **IT** (quadros sintéticos em Chrome) · aplicação em vídeo real **IH** · ligado somente a clipes de integração (inexistentes até a autorização) | tests/browser.cjs §4c |
+| **Roteiro = fonte única**: o diretor gera o roteiro (nome, características verificadas, argumento do nicho, gancho, CTA única, janela de duração); o gerador de IA só substitui se o roteiro dele for APROVADO (nicho, duração, nome, CTA, termos proibidos); texto automático reprovado é substituído antes da voz; texto digitado pelo usuário nunca é alterado; suplemento esportivo mantém o manifesto travado | **IT** (lógica + integração estática) · efeito na locução real **IH** | tests (20 produtos × 4 durações), `relatorioHomologacao().roteiroAprovado/roteiroFalado` |
+| Medir a duração REAL e re-ajustar: `refitScript` devolve roteiro encurtado/alongado para NOVA validação; a reexecução do TTS depende de acionamento (não automático) | **PI** | tests (lógica) |
+| Texto falado = roteiro aprovado: verificação pelo cruzamento Whisper↔script já existente (≥ 97 %) + registro do texto falado no relatório | **IT**/**IH** | `__nxFinalSpokenScript` |
 
 ## Pendências externas (não resolvíveis sem créditos/humano)
 1. Aplicar `supabase/nx_v5_jobs.sql` (opcional) no Supabase.

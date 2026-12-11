@@ -153,10 +153,11 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     const set = (id, v) => { let e = document.getElementById(id); if (!e) { e = document.createElement("input"); e.id = id; document.body.appendChild(e); } e.value = v; };
     const out = {}; const T = (n, d, h) => { set("inlineProductName", n); set("productDetailHint", h || ""); out[n] = { theme: window.NX_V5.theme(), kind: window.NX_V5.productKind(), demo: window.NX_V5.demoKey() }; };
     T("Calça Jeans Masculina Slim Azul"); T("Relógio Masculino Automático Aço Inoxidável"); T("Perfume Feminino Eau de Parfum 50ml"); T("Furadeira de Impacto 650W"); T("Forno Elétrico 48L Inox"); T("Biquíni Cortininha Verão Praia"); T("Creatina Monohidratada 300g Pote");
-    out.has = !!window.NX_DIRECTOR && window.NX_DIRECTOR.NICHES.length === 120; out.rel = !!(window.NX_V5.relatorioHomologacao().diretor);
+    out.has = !!window.NX_DIRECTOR && window.NX_DIRECTOR.NICHES.length === 120; out.rel = !!(window.NX_V5.relatorioHomologacao().diretor); const rh = window.NX_V5.relatorioHomologacao(); out.integ = !!window.NX_ROUTER && !!(rh.diretor && rh.diretor.integracao && rh.diretor.integracao.cenas.length === 9) && "roteiroAprovado" in rh;
     return out;
   });
   ok("index.html carrega o diretor universal (120 nichos) e o relatório de homologação inclui o plano do diretor", dir.has && dir.rel, dir);
+  ok("index.html carrega o roteador de modelos; o relatório traz as 9 cenas por tipo (planejado/efetivo) e o roteiro aprovado/falado", dir.integ, dir);
   ok("tema/tipo por produto no navegador: jeans=moda/vestuário, relógio=luxo/relojoaria, perfume=luxo/frasco, furadeira=ferramentas, forno=eletrodoméstico, biquíni=moda/vestuário, creatina=esporte", dir["Calça Jeans Masculina Slim Azul"].theme === "fashion" && dir["Calça Jeans Masculina Slim Azul"].kind === "wear" && dir["Relógio Masculino Automático Aço Inoxidável"].theme === "luxury" && dir["Relógio Masculino Automático Aço Inoxidável"].kind === "timepiece" && dir["Perfume Feminino Eau de Parfum 50ml"].kind === "fragrance" && dir["Furadeira de Impacto 650W"].theme === "tools" && dir["Forno Elétrico 48L Inox"].theme === "appliance" && dir["Biquíni Cortininha Verão Praia"].kind === "wear" && dir["Creatina Monohidratada 300g Pote"].theme === "sport", dir);
   await pg2.close(); srv.close();
   console.log("\n4b. OCR local e gratuito do rótulo (Tesseract.js sob demanda; consultivo, nunca aprova sozinho)");
@@ -188,6 +189,36 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
       await po.close(); srv3.close();
     } else console.log("  ○ OCR real pulado: coloque tesseract.js + lang/eng.traineddata.gz em " + TESS + " (ou NX_TESS) — ver PENDENCIAS_COMANDO_MESTRE.md");
     await pc.close();
+  }
+  console.log("\n4c. Product Identity Lock em série temporal (cenas com personagem) — quadros sintéticos");
+  {
+    const pf = await browser.newPage(); await pf.goto("about:blank"); await pf.addScriptTag({ path: path.join(ROOT, "nexora-v5-commercial.js") });
+    const R = await pf.evaluate(() => {
+      const W = 96, H = 170, mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return [c, c.getContext("2d", { willReadFrequently: true })]; };
+      const img = (g) => { const d = g.getImageData(0, 0, W, H); return { data: d.data, w: W, h: H }; };
+      const [rc, rg] = mk(); rg.clearRect(0, 0, W, H); rg.fillStyle = "#1d4ed8"; rg.fillRect(30, 30, 36, 110); rg.fillStyle = "#facc15"; rg.fillRect(30, 70, 36, 14); const ref = img(rg);
+      const bg = (g, k) => { g.fillStyle = "#6b7280"; g.fillRect(0, 0, W, H); for (let i = 0; i < 40; i++) { g.fillStyle = "hsl(" + ((i * 47 + k * 13) % 360) + ",15%,45%)"; g.fillRect((i * 31 + k * 7) % W, (i * 17 + k * 5) % H, 9, 7); } };
+      const series = (n, draw) => { const out = []; for (let k = 0; k < n; k++) { const [c, g] = mk(); bg(g, k); draw(g, k); out.push(img(g)); } return out; };
+      const prod = (g, x, y, w, h, col) => { g.fillStyle = col || "#1d4ed8"; g.fillRect(x, y, w, h); g.fillStyle = "#facc15"; g.fillRect(x, y + h * 0.36, w, h * 0.12); };
+      const N = window.NX_V5.fidelitySeries;
+      return {
+        bom: N(ref, series(10, (g, k) => prod(g, 28 + k * 2, 26 + (k % 3), 36 + (k % 2), 108))),
+        deforma: N(ref, series(10, (g, k) => prod(g, 20, 30, 36 + k * 7, 108))),
+        some: N(ref, series(10, (g, k) => { if (k < 3) prod(g, 30, 30, 36, 108); })),
+        cor: N(ref, series(10, (g, k) => prod(g, 30, 30, 36, 108, "#b91c1c"))),
+        pulo: N(ref, series(10, (g, k) => { if (k % 2) prod(g, 30, 30, 36, 108); else prod(g, 30, 30, 36, 40); })),
+        poucos: N(ref, series(3, (g, k) => prod(g, 30, 30, 36, 108))),
+        ocrDiv: N(ref, series(10, (g, k) => prod(g, 30, 30, 36, 108)), { ocr: { status: "divergente" } }),
+        ocrInc: N(ref, series(10, (g, k) => prod(g, 30, 30, 36, 108)), { ocr: { status: "inconclusivo" } })
+      };
+    });
+    ok("série temporal: produto consistente nos 10 quadros => 'aprovada_consultiva' (sempre com revisão humana final)", R.bom.status === "aprovada_consultiva" && R.bom.presenca >= 0.8 && R.bom.revisaoVisual === true, R.bom);
+    ok("série temporal: deformação progressiva da proporção é REPROVADA", R.deforma.status === "reprovada" && /deforma/.test(R.deforma.motivo), R.deforma);
+    ok("série temporal: produto que some da cena é REPROVADO (não valida só o 1º quadro)", R.some.status === "reprovada" && /ausente/.test(R.some.motivo), R.some);
+    ok("série temporal: cor diferente da referência é REPROVADA e descontinuidade (morphing) é REPROVADA", R.cor.status !== "aprovada_consultiva" && R.cor.status === "reprovada" && R.pulo.status === "reprovada", { cor: R.cor, pulo: R.pulo });
+    ok("série temporal: poucos quadros => 'inconclusiva'; OCR divergente reprova; OCR inconclusivo nunca aprova", R.poucos.status === "inconclusiva" && R.ocrDiv.status === "reprovada" && R.ocrInc.status === "inconclusiva", { p: R.poucos, d: R.ocrDiv, i: R.ocrInc });
+    ok("série temporal: ação para reprovada = usar contingência, nunca publicar produto incorreto", /contingência|nunca publicar/.test(R.deforma.acao), R.deforma.acao);
+    await pf.close();
   }
   console.log("\n5. Fila persistente e recuperação de produção interrompida (API simulada, 0 créditos reais)");
   {

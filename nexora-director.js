@@ -393,9 +393,92 @@
     return plan;
   }
 
+
+  // ------------------------------------------------------------ v6.6: ROTEIRO APROVADO = fonte única da locução (voz, legenda e CTA leem o MESMO texto)
+  var EXTRA_LINES = {
+    supplement: ["Use na medida certa e mantenha a constância.", "Disciplina todo dia, sem atalhos e sem promessas mágicas."],
+    activewear: ["Respira, estica e acompanha cada repetição.", "Do aquecimento ao último treino, você se move livre."],
+    apparel: ["Modelagem pensada para valorizar o seu corpo.", "Acabamento que você nota assim que veste."],
+    swim: ["Modelagem pensada para o seu conforto no sol.", "Do check-in à última tarde de verão."],
+    watch: ["Um detalhe no pulso que diz muito sobre você.", "Elegante nas reuniões e marcante nos grandes momentos."],
+    fragrance: ["Cada borrifada conta uma história diferente.", "Elegância que se percebe antes mesmo de você chegar."],
+    beauty: ["Uma rotina simples faz diferença no seu dia.", "Textura leve e aplicação sem complicação."],
+    tech: ["Tudo o que você precisa, ao alcance das mãos.", "Design moderno que combina com a sua rotina."],
+    audio: ["Do grave ao agudo, tudo no volume certo.", "Música boa em qualquer lugar do seu dia."],
+    footwear: ["Cada pisada com mais firmeza e estilo.", "Do primeiro passo ao último quilômetro."],
+    bags: ["Compartimentos que mantêm tudo no lugar.", "Estilo que acompanha você do trabalho ao passeio."],
+    jewelry: ["Brilho que valoriza qualquer ocasião.", "Um presente que atravessa o tempo."],
+    eyewear: ["Estilo que combina com o seu rosto e com o seu dia.", "Leve de usar, difícil de esquecer."],
+    food: ["Ingredientes que fazem a diferença no sabor.", "Pronto para servir e compartilhar à mesa."],
+    coffee: ["Aquele cheirinho que acorda a casa inteira.", "Prepare do seu jeito, saboreie sem pressa."],
+    appliance: ["Mais praticidade do preparo até a mesa.", "Fácil de usar e fácil de limpar depois."],
+    tools: ["Pegada firme e trabalho mais rápido.", "Feita para quem gosta de serviço bem feito."],
+    kids: ["Imaginação em cada peça e diversão em cada minuto.", "Momentos que a família guarda para sempre."],
+    baby: ["Conforto e cuidado no dia a dia dos pequenos.", "Mais tranquilidade para quem cuida."],
+    cleaning: ["Aplicação simples e rotina mais leve.", "Sua casa organizada e com cheirinho de cuidado."],
+    auto: ["Praticidade no dia a dia de quem dirige.", "Visual mais bonito e mais conforto na estrada."],
+    home: ["Conforto que transforma o seu ambiente.", "Detalhes que fazem a casa ter a sua cara."],
+    pet: ["Mais alegria para o seu melhor amigo.", "Ele vai pedir mais, é só olhar."],
+    fitness_eq: ["Treine em casa ou na academia, no seu ritmo.", "Evolução se constrói repetição por repetição."],
+    outdoor: ["Pronto para o frio da manhã e o calor da trilha.", "Leve e prático para qualquer aventura."],
+    health: ["Pequenos hábitos fazem diferença no seu bem-estar.", "Mais conforto para a sua rotina de descanso."],
+    office: ["Mais organização para estudar e trabalhar.", "Detalhes que facilitam a sua rotina."],
+    garden: ["Cuidar das plantas ficou mais simples.", "Seu cantinho verde mais bonito a cada semana."],
+    music: ["Cada nota soa como você imaginou.", "Do primeiro acorde ao show completo."],
+    generic: ["Veja os detalhes e decida com calma.", "Confira o produto de perto."]
+  };
+  var WPS = 2.7; // palavras por segundo da locução PT-BR a 1.0x (referência; a duração REAL é medida depois pelo áudio)
+  function countWords(t) { return (String(t || "").match(/[A-Za-zÀ-ÿ0-9]+/g) || []).length; }
+  function wordRange(sec) { sec = Number(sec) || 15; var span = Math.max(3, sec - 1.5); return { min: Math.round(WPS * 0.94 * span), max: Math.round(WPS * 1.3 * span), alvo: Math.round(WPS * 1.1 * span) }; }
+  function estSpeechSec(text, rate) { return Number((countWords(text) / (WPS * (rate || 1))).toFixed(2)); }
+  var CTA_TEXT = "Clique na sacolinha aqui embaixo.";
+  var BAD_WORDS = /\b(carrinho|link abaixo|link na bio)\b/i;
+  function productShort(input) { return shortName(input); }
+  // roteiro final do diretor: gancho + (características VERIFICADAS do anúncio) + argumentos do domínio, encaixado na janela de palavras da duração + CTA única
+  function scriptFor(input, sec, opts) {
+    opts = opts || {}; input = typeof input === "string" ? { title: input } : (input || {});
+    var cls = classify(input), dom = DOM[cls.domain] || DOM.generic, p = productShort(input), rg = wordRange(sec);
+    var allF = (input.features || []).filter(Boolean), feats = allF.filter(function (f) { return cls.status !== "ok" || auditCompat({ narration: f }, cls.domain).ok; }).slice(0, 3), tiktok = opts.tiktokShop !== false;
+    var base = dom.n.map(function (l) { return l.replace("{p}", p); }), extra = EXTRA_LINES[cls.domain] || EXTRA_LINES.generic;
+    var feat = feats.length ? "Com " + feats.join(", ") + "." : "";
+    var rot = (opts.seed == null ? 0 : hash(String(opts.seed) + cls.domain)) % 2;
+    var bridge = ["Repare nos detalhes, um por um.", "Pense na sua rotina com " + p + " por perto.", "Tudo pensado para o seu dia a dia.", "Olhe de perto e compare por você mesmo.", "Escolher bem faz toda a diferença.", "Mais um motivo para conhecer " + p + "."];
+    var cands = [base[0], feat, base[1], extra[rot], base[2], extra[1 - rot]].concat(rg.alvo > 50 ? bridge : []).filter(Boolean);
+    var cta = tiktok ? CTA_TEXT : "Confira agora.", must = [cands[0]], optional = cands.slice(1), lines = must.slice(), i;
+    var words = function (ls) { return countWords(ls.concat([cta]).join(" ")); };
+    for (i = 0; i < optional.length && words(lines) < rg.alvo; i++) { var t = lines.concat([optional[i]]); if (words(t) <= rg.max) lines = t; }
+    var text = lines.concat([cta]).join(" ");
+    return { text: text, lines: lines.concat([cta]), palavras: countWords(text), faixa: rg, duracaoEstimadaS: estSpeechSec(text, 1.1), dominio: cls.domain, nicho: cls.niche && cls.niche.name, nomeProduto: p, caracteristicasIgnoradas: allF.filter(function (f) { return feats.indexOf(f) < 0; }), fonte: "diretor", cta: cta, tom: dom.voice, interpretacao: "locução de comercial de TV: " + dom.voice + ", ritmo firme, ênfase no nome do produto e na CTA" };
+  }
+  // aprova (ou substitui) um roteiro candidato — o texto aprovado é o ÚNICO que segue para voz, legenda e CTA
+  function approveScript(candidate, input, sec, opts) {
+    opts = opts || {}; input = typeof input === "string" ? { title: input } : (input || {});
+    var cls = classify(input), rg = wordRange(sec), cand = String(candidate || "").replace(/\s+/g, " ").trim(), why = [];
+    var fallback = scriptFor(input, sec, opts);
+    if (!cand) why.push("roteiro vazio");
+    else {
+      var w = countWords(cand); if (w < rg.min - 4 || w > rg.max + 4) why.push("fora da janela de duração (" + w + " palavras; esperado " + rg.min + "–" + rg.max + ")");
+      if (BAD_WORDS.test(cand)) why.push("termo proibido (carrinho/link abaixo)");
+      var sac = (cand.match(/sacolinha/gi) || []).length; if (opts.tiktokShop !== false && sac !== 1) why.push("CTA da sacolinha deve aparecer exatamente 1 vez (achou " + sac + ")");
+      if (opts.tiktokShop === false && sac > 0) why.push("sacolinha fora do modo TikTok Shop");
+      var tk = ocrWordsOf(productShort(input)); if (tk.length && !tk.some(function (t) { return norm(cand).indexOf(t) >= 0; })) why.push("não cita o nome do produto");
+      if (cls.status === "ok") { var scan = norm(cand), nm = norm(productShort(input)), full = norm(input.title || input.name || ""); [full, nm].forEach(function (x) { if (x) scan = scan.split(x).join(" "); }); var a = auditCompat({ narration: scan }, cls.domain); /* o NOME do produto é dado do anúncio, não alegação do roteiro */ if (!a.ok) why.push("incompatível com o nicho (" + a.violacoes.map(function (v) { return v.conceito; }).join(", ") + ")"); }
+    }
+    return { ok: why.length === 0, motivos: why, texto: why.length ? fallback.text : cand, fonte: why.length ? "diretor" : (opts.fonte || "gerador"), substituido: why.length > 0, faixa: rg, palavras: countWords(why.length ? fallback.text : cand), duracaoEstimadaS: estSpeechSec(why.length ? fallback.text : cand, 1.1), dominio: cls.domain };
+  }
+  function ocrWordsOf(t) { return norm(t).split(" ").filter(function (w) { return w.length >= 4; }).slice(0, 3); }
+  // após medir a fala REAL: se a taxa necessária ficar fora de 0.94–1.30, devolve um roteiro encurtado/alongado para NOVA validação (nunca corta palavras na exportação)
+  function refitScript(input, sec, text, measuredSpeechSec, opts) {
+    var span = Math.max(1, (Number(sec) || 15) - 0.7 - 0.1), need = measuredSpeechSec / span;
+    if (need >= 0.94 && need <= 1.30) return { ok: true, taxa: Number(need.toFixed(3)), texto: text, ajustado: false };
+    var lines = String(text).split(/(?<=[.!?])\s+/).filter(Boolean), cta = lines.filter(function (l) { return /sacolinha/i.test(l); }), body = lines.filter(function (l) { return !/sacolinha/i.test(l); });
+    if (need > 1.30) { while (body.length > 2 && measuredSpeechSec * (countWords(body.concat(cta).join(" ")) / Math.max(1, countWords(lines.join(" ")))) / span > 1.30) body.splice(body.length - 1 - (body.length > 3 ? 1 : 0), 1); return { ok: false, taxa: Number(need.toFixed(3)), ajustado: true, texto: body.concat(cta).join(" "), acao: "encurtar e REVALIDAR/ressintetizar antes de exportar" }; }
+    var more = EXTRA_LINES[classify(typeof input === "string" ? { title: input } : input).domain] || EXTRA_LINES.generic;
+    return { ok: false, taxa: Number(need.toFixed(3)), ajustado: true, texto: body.concat([more[0]], cta).join(" "), acao: "alongar e REVALIDAR/ressintetizar antes de exportar" };
+  }
   function kindOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.kind || "rigid"; }
   function themeOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.theme || "generic"; }
-  var API = { kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "6.5" };
+  var API = { scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "6.5" };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   if (root) root.NX_DIRECTOR = API;
 })(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));
