@@ -238,6 +238,8 @@ section("8. Ferramenta de homologação do MP4 (vídeo sintético via ffmpeg)");
   ["nx_hom.mp4", "nx_hom_ref.png", "nx_hom_rel.json", "nx_hom_out.json"].forEach((f) => { try { fs.unlinkSync(path.join(tmp, f)); } catch (e) {} });
 }
 
+eval(fs.readFileSync(path.join(__dirname, "director.inc.js"), "utf8")); // seção do Diretor Universal
+
 setTimeout(() => { // aguarda as verificações assíncronas (guarda de duplicidade) antes do resumo
   console.log("\n" + pass + " passaram • " + fail + " falharam • " + skip + " pulados");
   process.exit(fail || process.exitCode ? 1 : 0);

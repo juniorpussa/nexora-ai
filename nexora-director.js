@@ -1,0 +1,399 @@
+/* NEXORA.AI — Diretor Cinematográfico Universal (v6.5)
+ * 120 nichos · 20 formatos publicitários · classificador · seletor de formato · planejador de campanha · auditor semântico de compatibilidade.
+ * Puro (sem rede, sem créditos). Funciona no navegador (window.NX_DIRECTOR) e em Node (module.exports).
+ * HONESTIDADE: classificação por palavras-chave é heurística. Baixa confiança => "inconclusivo" (plano neutro, sem inventar características).
+ * Compatibilidade NÃO é lista de palavras proibidas por produto: cada texto do plano é convertido em CONCEITOS (taxonomia) e cada domínio
+ * declara os conceitos que aceita. Conceito específico fora do domínio => incompatível. */
+(function (root) {
+  "use strict";
+  function norm(s) { return String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9+ ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+  // ------------------------------------------------------------ taxonomia de conceitos (palavras normalizadas, sem acento)
+  var CONCEPTS = {
+    supl: "creatina|whey|suplement*|proteina|shaker|scoop|dose diaria|pre treino|vitamina|capsula|ingerir|misturar o po|batido",
+    gym: "academia|treino|halter|boxe|musculacao|supino|agachamento|crossfit|saco de pancada",
+    muscle: "massa muscular|hipertrofia|ganho de massa|musculo|ganhar forca|definicao muscular|recuperacao muscular",
+    sport: "esporte|corrida|correr|atleta|maratona|futebol|performance esportiva",
+    kitchen: "cozinha|fogao|panela|receita|culinaria|chef|cozinh*|assar|forno|ingredientes|frigideira|air fryer|fritar|bancada da cozinha",
+    food: "comer|sabor|degustar|prato|mordida|gourmet|bebida|refeicao|saborear|paladar",
+    industrial: "oficina|obra|parafuso|furadeira|serra|industrial|soldar|martelo|chave de fenda|parafusar|canteiro",
+    textile: "tecido|caimento|costura|modelagem|jeans|vestir|provador|algodao|brim|barra da calca|cintura",
+    fragrance: "perfume|fragrancia|borrifa*|notas de|colonia|spray de perfume",
+    skin: "pele|hidrat*|maquiagem|creme|batom|skincare|serum|poros",
+    water: "piscina|praia|mar|biquini|resort|areia|verao|maio|sunga|beira d agua|banho de sol",
+    tech: "tela|processador|camera do celular|camera frontal|megapixel*|bateria|aplicativo|wi fi|5g|tecnologia|software|gigabytes|resolucao 4k|carregamento rapido",
+    audio: "som|graves|musica|volume|audio|fone|alto falante|microfone|equalizador",
+    time: "relogio|ponteiro|mostrador|cronografo|caixa de aco|movimento automatico|pulseira de relogio|pulso",
+    jewel: "joia|ouro|prata|gema|quilate|pedra preciosa|anel|colar|brinco|alianca",
+    kids: "crianca|brincar|infantil|brinquedo|diversao|brincadeira|pequenos",
+    baby: "recem nascido|fralda|mamadeira|chupeta|berco|para bebe|do bebe|de bebe|bebes",
+    vehicle: "carro|automotivo|volante|estrada|pneu|motor|para brisa|painel do carro|moto|capacete",
+    pet: "cachorro|gato|pet|animal de estimacao|focinho|coleira",
+    clean: "limpeza|sujeira|mancha|desinfet*|faxina|detergente|esfregar|higieniz*",
+    outdoor: "trilha|camping|acampar|montanha|pescaria|ao ar livre|barraca",
+    home: "sala de estar|decoracao|sofa|quarto|movel|ambiente da casa|tapete|cortina",
+    pack: "embalagem|acabamento da embalagem|lacre|frasco|rotulo|caixa do produto",
+    footwear: "tenis|sapato|pisada|solado|calcado|sandalia|chinelo|bota",
+    bag: "bolsa|mochila|compartimento|alca|mala|carteira",
+    eyewear: "oculos|lente|armacao|uv400|haste",
+    wellness: "dormir|colchao|travesseiro|massagem|relaxar|postura|bem estar|sono",
+    garden: "jardim|planta|regar|horta|jardinagem|vaso",
+    office: "caderno|caneta|escritorio|papelaria|mesa de trabalho|agenda",
+    music: "violao|guitarra|teclado musical|instrumento|afinar|toque musical"
+  };
+  var CONCEPT_RE = {}; Object.keys(CONCEPTS).forEach(function (k) {
+    var alts = CONCEPTS[k].split("|").map(function (t) { t = t.trim(); var pre = t.charAt(t.length - 1) === "*"; if (pre) t = t.slice(0, -1); return pre ? t + "\w*" : t + "(?:s|es)?"; });
+    CONCEPT_RE[k] = new RegExp("(?:^| )(?:" + alts.join("|") + ")(?= |$)", "i");
+  });
+  var TOLERATED = { pack: 1 }; // citado de passagem, não é incompatível; só conta se for o ARGUMENTO principal
+  function conceitos(text) { var t = " " + norm(text) + " ", out = []; Object.keys(CONCEPT_RE).forEach(function (k) { if (CONCEPT_RE[k].test(t)) out.push(k); }); return out; }
+
+  // ------------------------------------------------------------ domínios (perfil de direção por família de produto)
+  var DOM = {};
+  function D(key, o) { o.key = key; DOM[key] = o; }
+  D("supplement", { name: "Suplementos e nutrição esportiva", tags: ["consumable", "sport", "energy", "ingest"], allow: "supl gym muscle sport food pack wellness", benefit: "supl muscle sport wellness gym", theme: "supplement",
+    pal: "grafite, preto fosco, laranja/vermelho energético e brilho metálico", style: "estúdio esportivo de alto contraste, luz lateral dura", chars: "atleta adulto de treino", ward: "regata e shorts de treino técnicos, sem logos",
+    hook: "atleta abre o produto sobre a bancada da academia, impacto imediato", acts: ["preparo da dose com colher medida e shaker na bancada da academia", "treino pesado: levantamento com respiração forte em academia escura", "pós-treino: atleta bebe o shake, suor e luz lateral", "rotina: dose medida pela manhã na bancada clara de casa", "corrida de rua ao amanhecer com respiração controlada", "boxe no saco de pancada em câmera lenta"],
+    macro: "pó/embalagem em macro: textura do pó e rótulo nítido", hero: "pote/embalagem em pedestal escuro com luz de contorno laranja, névoa leve", cam: ["push-in firme", "whip-pan", "órbita lenta", "punch-in no impacto"], trans: "corte seco com impacto grave", fx: "partículas de pó, suor em câmera lenta",
+    music: { style: "trap/eletrônico motivacional pesado", bpm: [130, 150], tags: ["fitness", "suplementos", "universal"] }, voice: "enérgica, firme, motivacional",
+    arg: "constância no treino e rotina de suplementação (sem prometer resultado médico)", n: ["Treino sério pede constância. {p} entra na sua rotina.", "Medida certa, preparo rápido, sem complicação.", "Foco, disciplina e a sua dose de todo dia."], spin: "sem giro: apresentação em pedestal e órbita de câmera", demo: "preparo e uso reais da dose", hero3d: "frasco/pote rígido, rótulo legível" });
+  D("activewear", { name: "Moda fitness e esportiva", tags: ["wear", "sport", "energy"], allow: "textile gym sport muscle", benefit: "textile gym sport", theme: "fashion",
+    pal: "preto, grafite e um acento néon, luz de academia moderna", style: "editorial esportivo com movimento", chars: "atleta adulto(a) em movimento", ward: "a própria peça do produto, combinada com itens neutros sem marca",
+    hook: "peça em movimento: o tecido acompanha o agachamento", acts: ["agachamento: o tecido estica sem marcar, câmera baixa", "corrida na esteira com travelling lateral", "alongamento no tatame, luz de janela", "treino funcional com cordas, câmera de ombro", "saída da academia, caminhada urbana", "espelho: ajuste da peça antes do treino"],
+    macro: "trama do tecido e costura em macro", hero: "peça suspensa/dobrada em estúdio com luz de contorno", cam: ["travelling lateral", "push-in", "câmera baixa", "órbita curta"], trans: "corte no movimento", fx: "suor, tecido em câmera lenta",
+    music: { style: "eletrônico/pop de academia", bpm: [125, 145], tags: ["fitness", "moda_feminina", "universal"] }, voice: "dinâmica e confiante",
+    arg: "conforto, caimento e liberdade de movimento", n: ["Treinar bem começa pelo que você veste. {p}.", "Tecido que acompanha cada movimento.", "Conforto do primeiro ao último treino."], spin: "tecido/modelo/câmera em movimento; sem girar a peça como objeto rígido", demo: "movimento do tecido no corpo (modelo real necessária)", hero3d: "peça com caimento natural" });
+  D("apparel", { name: "Moda e vestuário", tags: ["wear", "fashion", "visual"], allow: "textile walk", benefit: "textile", theme: "fashion",
+    pal: "tons terrosos/neutros, azul-índigo quando jeans, luz natural suave", style: "editorial de moda premium, profundidade rasa", chars: "modelo adulto(a) em ambiente urbano elegante", ward: "a peça do produto + calçado e acessórios neutros sem marca",
+    hook: "câmera sobe do detalhe da barra até o look completo, corte de impacto", acts: ["caminhada em rua urbana charmosa, luz dourada, travelling", "modelo ajusta a peça diante do espelho do provador, close no caimento", "sentada em café elegante: o tecido em repouso", "passos em câmera lenta em galeria/loft com luz lateral", "giro suave do corpo da modelo mostrando a modelagem", "detalhe do bolso/cós/costura com a mão da modelo"],
+    macro: "trama do tecido, costura e botão em macro", hero: "peça dobrada ou em cabide sobre superfície nobre, luz de softbox e contraluz", cam: ["travelling lateral", "tilt up do detalhe ao look", "push-in lento", "câmera 85mm de perfil"], trans: "match cut por movimento de tecido", fx: "tecido ao vento, luz dourada",
+    music: { style: "pop/house elegante e moderno", bpm: [105, 125], tags: ["moda_feminina", "universal"] }, voice: "elegante, segura, editorial",
+    arg: "caimento, modelagem e estilo no dia a dia", n: ["Tem peça que muda o look inteiro. {p}.", "Caimento que acompanha o seu corpo e o seu estilo.", "Do dia a noite, sem esforço."], spin: "NÃO girar a peça como objeto; mover tecido/modelo/câmera", demo: "caimento no corpo (modelo real necessária)", hero3d: "peça com caimento natural, sem deformar" });
+  D("swim", { name: "Moda praia e resort", tags: ["wear", "fashion", "visual", "summer"], allow: "textile water", benefit: "textile water", theme: "fashion",
+    pal: "turquesa, areia, branco e luz dourada de fim de tarde", style: "editorial de resort ensolarado", chars: "modelo adulto(a) em cenário de resort", ward: "a peça do produto + saída de praia neutra",
+    hook: "modelo caminha até a beira da piscina, câmera acompanha em câmera lenta", acts: ["beira de piscina de resort, brilho da água no tecido", "passos na areia ao pôr do sol", "mergulho de borda e saída da água em câmera lenta", "deck de madeira com drink e luz lateral", "giro leve da modelo com vento nos cabelos", "detalhe do tecido/amarração com gotas d'água"],
+    macro: "textura do tecido e costura com gotas de água", hero: "peça sobre toalha branca e areia clara com luz dourada", cam: ["travelling", "câmera baixa", "órbita lenta", "push-in suave"], trans: "wipe por luz solar", fx: "reflexos de água, lens flare suave",
+    music: { style: "tropical house leve/lounge de verão", bpm: [100, 120], tags: ["moda_feminina", "universal"] }, voice: "leve, sensual-elegante, relaxada",
+    arg: "estilo, conforto e modelagem para o verão", n: ["O verão pede uma peça especial. {p}.", "Modelagem pensada para o seu conforto na praia e na piscina.", "Pronta para a sua próxima viagem."], spin: "sem giro de objeto; movimento da modelo e câmera", demo: "caimento no corpo (modelo real necessária)", hero3d: "peça apresentada com caimento natural" });
+  D("watch", { name: "Relojoaria", tags: ["luxury", "precision", "visual", "wear"], allow: "time jewel", benefit: "time jewel", theme: "luxury",
+    pal: "preto profundo, aço escovado, dourado quente e reflexos controlados", style: "luxo macro, luz de lapidação e reflexo em superfície escura", chars: "mão e pulso de adulto(a), camisa social", ward: "punho de camisa social/blazer neutro",
+    hook: "mostrador em macro: ponteiros e reflexo, corte para o pulso", acts: ["pulso ajusta o relógio no punho da camisa, aproximação do mostrador", "macro dos ponteiros e índices com micro-glide", "mão levanta o relógio contra luz lateral, reflexo na caixa", "close na coroa e na pulseira com bokeh raso", "olhar rápido ao mostrador em reunião elegante", "órbita lenta ao redor do relógio sobre pedestal escuro"],
+    macro: "mostrador, ponteiros e bisel em macro extremo 100mm", hero: "relógio em pedestal de pedra escura com luz de contorno e reflexo", cam: ["macro com micro-glide", "órbita controlada", "push-in lento", "rack focus"], trans: "dissolve de reflexo", fx: "reflexos de luz no vidro, brilho do aço",
+    music: { style: "cinemático sofisticado, cordas e pulso discreto", bpm: [90, 110], tags: ["universal"] }, voice: "grave, calma, sofisticada",
+    arg: "design, acabamento e presença no pulso", n: ["Tempo é o único luxo que não se compra. {p}.", "Cada detalhe do mostrador foi pensado para durar.", "Presença no pulso, elegância em qualquer ocasião."], spin: "órbita de câmera controlada; no pulso, aproximação ao mostrador; sem giro do objeto solto", demo: "uso no pulso (mão real)", hero3d: "relógio rígido, ponteiros e índices exatos" });
+  D("fragrance", { name: "Perfumaria", tags: ["luxury", "sensory", "visual"], allow: "fragrance jewel pack", benefit: "fragrance pack", theme: "luxury",
+    pal: "âmbar, champanhe, preto glossy e névoa dourada", style: "sensorial elegante, reflexos e névoa", chars: "mão elegante e figura em silhueta", ward: "tons escuros sofisticados, tecido fluido",
+    hook: "borrifada em câmera lenta, a névoa captura a luz", acts: ["borrifada em câmera lenta contra fundo escuro", "frasco gira em órbita de câmera com reflexos no vidro", "mão pega o frasco sobre superfície espelhada", "silhueta caminha em corredor de luz âmbar", "macro do atomizador e do líquido", "véu de seda fluido e névoa dourada atrás do frasco"],
+    macro: "vidro, líquido e atomizador em macro com bokeh", hero: "frasco sobre espelho escuro, luz de contorno e névoa dourada", cam: ["órbita controlada", "macro com micro-glide", "push-in lento", "rack focus"], trans: "dissolve de névoa", fx: "névoa de perfume, reflexos no vidro",
+    music: { style: "cinemático sensual, sintetizador suave", bpm: [85, 105], tags: ["beleza", "universal"] }, voice: "suave, envolvente e sensorial",
+    arg: "identidade olfativa, presença e elegância do frasco", n: ["Uma fragrância fala antes de você. {p}.", "Notas que deixam marca por onde você passa.", "Presença que se lembra."], spin: "órbita controlada de câmera ao redor do frasco", demo: "borrifada real (simulada só se declarada)", hero3d: "frasco de vidro rígido, rótulo nítido" });
+  D("beauty", { name: "Beleza e cuidados pessoais", tags: ["sensory", "visual", "consumable", "skin"], allow: "skin pack wellness", benefit: "skin wellness", theme: "beauty",
+    pal: "rosé, branco leitoso, pêssego e luz de espelho suave", style: "beauty macro limpo, pele natural", chars: "modelo adulto(a), pele natural", ward: "roupão/blusa neutra clara",
+    hook: "textura do produto em macro ao toque dos dedos", acts: ["aplicação no rosto diante do espelho com luz suave", "textura sendo espalhada em macro", "rotina da manhã no banheiro claro", "mão mostra o produto junto à pele em luz lateral", "detalhe da embalagem no balcão de mármore", "antes de sair: toque final e sorriso discreto"],
+    macro: "textura e cor do produto em macro extremo", hero: "produto em pedestal de mármore claro com gotas e luz suave", cam: ["macro com micro-glide", "push-in suave", "rack focus", "órbita curta"], trans: "dissolve suave", fx: "gotas, textura cremosa",
+    music: { style: "pop acústico/lo-fi suave", bpm: [95, 115], tags: ["beleza", "universal"] }, voice: "acolhedora e próxima",
+    arg: "textura, rotina de cuidado e sensação na pele (sem promessas médicas)", n: ["Seu momento de cuidado merece o produto certo. {p}.", "Textura agradável, aplicação simples.", "Faça parte da sua rotina."], spin: "sem giro; macro e pedestal", demo: "aplicação real (modelo real necessária)", hero3d: "embalagem rígida, rótulo nítido" });
+  D("tech", { name: "Tecnologia e eletrônicos", tags: ["tech", "demo", "visual", "futuristic"], allow: "tech audio time office pack", benefit: "tech", theme: "tech",
+    pal: "azul-gelo, grafite, ciano e luz de tela", style: "estúdio tech limpo com reflexos frios", chars: "mão de adulto(a) usando o aparelho", ward: "roupa neutra escura",
+    hook: "tela acende e a interface ocupa o quadro", acts: ["mão usa o aparelho em mesa de trabalho moderna", "macro da tela e das bordas, reflexo frio", "demonstração da função principal em uso real", "câmera passa por trás do aparelho mostrando o design", "uso em movimento na cidade à noite com luzes de bokeh", "detalhe de porta/botão com micro-glide"],
+    macro: "bordas, câmeras/botões e tela em macro", hero: "aparelho flutuando em estúdio com luz ciano e sombra suave", cam: ["órbita suave", "push-in", "macro glide", "whip-pan"], trans: "glitch sutil/wipe de luz", fx: "reflexos de tela, linhas de luz",
+    music: { style: "eletrônico futurista, synth moderno", bpm: [110, 130], tags: ["tech", "universal"] }, voice: "clara, moderna e objetiva",
+    arg: "desempenho e funções que o anúncio informa", n: ["Tecnologia que simplifica o seu dia. {p}.", "Design e desempenho na palma da mão.", "Veja como funciona na prática."], spin: "órbita de câmera; objeto estável (rotação suave só se for apresentação flutuante)", demo: "uso real do aparelho", hero3d: "aparelho rígido, sem texto alucinado na tela" });
+  D("audio", { name: "Áudio", tags: ["tech", "sensory", "demo", "futuristic"], allow: "audio tech music pack", benefit: "audio tech", theme: "tech",
+    pal: "preto, grafite e acento de cor vibrante, luz de palco", style: "estúdio de áudio com reflexos e ritmo visual", chars: "pessoa curtindo música (sem rosto em destaque)", ward: "streetwear neutro",
+    hook: "graves visíveis: poeira/água vibra ao lado do produto", acts: ["mão toca e o aparelho responde ao ritmo", "ambiente de festa íntima com luzes ao fundo", "close nos controles e nos alto-falantes", "uso na rua com batida ao fundo", "macro da malha/almofada e do acabamento", "pessoa de costas curtindo música em luz de neon"],
+    macro: "malha do alto-falante/almofadas e controles em macro", hero: "produto em pedestal escuro, anéis de luz pulsando", cam: ["push-in no ritmo", "órbita lenta", "whip-pan", "macro glide"], trans: "corte na batida", fx: "ondas visuais, luz pulsante",
+    music: { style: "eletrônico/hip-hop com graves", bpm: [110, 140], tags: ["tech", "universal"] }, voice: "moderna e rítmica",
+    arg: "qualidade de som e praticidade (conforme a descrição)", n: ["Música muda tudo. {p}.", "Som que você sente e design que você vê.", "Leve a sua playlist para qualquer lugar."], spin: "órbita de câmera", demo: "uso real", hero3d: "produto rígido, sem texto alucinado" });
+  D("footwear", { name: "Calçados", tags: ["wear", "sport", "visual", "rugged"], allow: "footwear walk sport textile", benefit: "footwear sport walk", theme: "fashion",
+    pal: "concreto urbano, luz de contorno e acento de cor da própria cor do produto", style: "street/sport editorial, câmera baixa", chars: "pessoa de pernas e pés em movimento", ward: "calça neutra sem marca",
+    hook: "pisada em câmera lenta no concreto, câmera ao nível do chão", acts: ["pisada em poça e asfalto, câmera baixa", "caminhada urbana com travelling de pés", "amarração do cadarço em close", "corrida leve em pista, câmera lateral", "salto/transição e aterrissagem em câmera lenta", "detalhe do solado e da costura com micro-glide"],
+    macro: "solado, costuras e malha em macro", hero: "calçado em pedestal de concreto claro com luz de contorno", cam: ["câmera baixa", "travelling lateral", "órbita curta", "punch-in na pisada"], trans: "corte na pisada", fx: "poeira, respingos em câmera lenta",
+    music: { style: "hip-hop/eletrônico urbano", bpm: [100, 130], tags: ["calcados", "fitness", "universal"] }, voice: "urbana e confiante",
+    arg: "conforto, pisada e estilo", n: ["O passo certo faz toda a diferença. {p}.", "Conforto que você sente a cada pisada.", "Estilo para cada caminho."], spin: "órbita de câmera ou calçado preso em pedestal; sem rolar solto", demo: "uso real com pés", hero3d: "calçado rígido, solado e costuras exatos" });
+  D("bags", { name: "Bolsas, mochilas e acessórios", tags: ["wear", "fashion", "visual", "rugged"], allow: "bag textile walk pack", benefit: "bag", theme: "fashion",
+    pal: "couro/lona em tons naturais, luz dourada de cidade", style: "editorial urbano, lifestyle", chars: "pessoa em deslocamento urbano", ward: "look neutro",
+    hook: "alça é ajustada e a bolsa se encaixa no ombro", acts: ["abre o zíper e mostra compartimentos arrumados", "caminhada urbana com a peça no ombro", "mão pega a peça de cima da mesa do café", "macro do zíper e da costura", "viagem: peça sobre a mala em aeroporto claro", "câmera 85mm de perfil da peça no ombro"],
+    macro: "couro/lona, zíper e costura em macro", hero: "peça sobre pedestal claro com luz de contorno, 3/4", cam: ["push-in", "travelling", "macro glide", "tilt"], trans: "match cut", fx: "luz dourada",
+    music: { style: "pop/house lifestyle", bpm: [105, 125], tags: ["moda_feminina", "universal"] }, voice: "elegante e prática",
+    arg: "organização, resistência e estilo", n: ["Praticidade com estilo. {p}.", "Espaço para tudo que importa.", "Do trabalho ao fim de semana."], spin: "sem giro solto; órbita curta de câmera", demo: "uso real", hero3d: "peça rígida, contagem de zíperes e bolsos exata" });
+  D("jewelry", { name: "Joias e bijuterias", tags: ["luxury", "visual", "sensory", "precision"], allow: "jewel pack", benefit: "jewel", theme: "luxury",
+    pal: "preto veludo, dourado, brilho de contorno", style: "macro luxuoso com faíscas de luz", chars: "mão e pescoço elegantes", ward: "decote/blusa neutra escura",
+    hook: "faísca de luz percorre a peça em macro", acts: ["mão coloca a peça com cuidado", "macro das pedras com faíscas e bokeh", "peça sobre veludo com luz em movimento", "pescoço e punho em luz lateral suave", "caixa abrindo e a peça aparecendo", "órbita lenta ao redor da peça em pedestal"],
+    macro: "metal, pedras e fecho em macro extremo", hero: "peça sobre veludo escuro com luz de contorno e brilho", cam: ["macro glide", "órbita controlada", "rack focus", "push-in lento"], trans: "dissolve com brilho", fx: "faíscas de luz, bokeh dourado",
+    music: { style: "cinemático delicado, piano e cordas", bpm: [80, 100], tags: ["beleza", "universal"] }, voice: "suave e sofisticada",
+    arg: "design, brilho e acabamento", n: ["Alguns detalhes brilham sozinhos. {p}.", "Acabamento pensado em cada milímetro.", "Para presentear ou se presentear."], spin: "órbita de câmera; nunca girar a peça solta", demo: "uso real", hero3d: "peça rígida, pedras e elos exatos" });
+  D("eyewear", { name: "Óculos", tags: ["wear", "fashion", "visual"], allow: "eyewear outdoor water walk", benefit: "eyewear", theme: "fashion",
+    pal: "azul-céu, dourado e luz solar", style: "lifestyle ensolarado com reflexos", chars: "pessoa de perfil", ward: "look de verão neutro",
+    hook: "óculos entram no rosto e refletem a cidade", acts: ["mão coloca os óculos, reflexo na lente", "caminhada ao sol com brilho nas hastes", "perfil lateral em luz dourada", "macro da dobradiça e da armação", "óculos sobre superfície clara com sombra nítida", "olhar para o horizonte em câmera lenta"],
+    macro: "dobradiça, lente e armação em macro", hero: "óculos sobre pedestal claro com luz solar e sombra suave", cam: ["push-in", "órbita curta", "perfil 85mm", "macro glide"], trans: "wipe de luz solar", fx: "reflexos nas lentes, lens flare",
+    music: { style: "indie pop ensolarado", bpm: [100, 120], tags: ["moda_feminina", "universal"] }, voice: "leve e estilosa",
+    arg: "estilo e proteção conforme especificação do anúncio", n: ["O olhar muda com o óculos certo. {p}.", "Armação leve e lente com reflexo estiloso.", "Pronto para o sol."], spin: "órbita de câmera ou mão girando levemente; sem rolar solto", demo: "uso real", hero3d: "armação rígida, hastes exatas" });
+  D("food", { name: "Alimentos e gastronomia", tags: ["consumable", "sensory", "visual"], allow: "food kitchen pack wellness", benefit: "food kitchen", theme: "food",
+    pal: "tons quentes de madeira, vermelho-tomate, verde-ervas, luz de janela", style: "food photography com vapor e textura", chars: "mãos de cozinheiro(a) e quem prova", ward: "avental neutro",
+    hook: "primeira mordida/porção em câmera lenta com vapor", acts: ["mão serve a porção em prato rústico com vapor", "macro da textura e do brilho", "preparo simples na bancada, mãos em ação", "mesa posta com luz de janela", "primeira mordida em câmera lenta", "embalagem ao lado do prato finalizado"],
+    macro: "textura, vapor e brilho em macro extremo", hero: "produto e prato finalizado em madeira rústica com vapor e luz lateral", cam: ["macro glide", "push-in suave", "top-down", "rack focus"], trans: "corte no movimento da colher", fx: "vapor, gotas, farelos em câmera lenta",
+    music: { style: "acústico/groove leve, sabor caseiro", bpm: [95, 115], tags: ["cozinha", "universal"] }, voice: "calorosa e apetitosa",
+    arg: "sabor, praticidade e momento à mesa (sem alegações de saúde não informadas)", n: ["Sabor que dá vontade de repetir. {p}.", "Fácil de preparar, difícil de resistir.", "Leve para a sua mesa."], spin: "sem giro; macro e top-down", demo: "preparo e servir reais", hero3d: "embalagem rígida, rótulo nítido" });
+  D("coffee", { name: "Café, chás e bebidas", tags: ["consumable", "sensory", "visual"], allow: "food kitchen pack wellness", benefit: "food kitchen", theme: "food",
+    pal: "marrom-café, creme, cobre e luz de manhã", style: "ritual de manhã, vapor e luz lateral", chars: "mãos de quem prepara", ward: "suéter/avental neutro",
+    hook: "primeiro fio de bebida caindo na xícara em câmera lenta", acts: ["água/leite caindo na xícara com vapor", "macro dos grãos/folhas e do aroma", "mãos preparam a bebida na bancada de manhã", "xícara sobre a mesa junto à janela", "primeiro gole em câmera lenta", "embalagem ao lado dos acessórios do preparo"],
+    macro: "grãos/folhas e vapor em macro", hero: "embalagem e xícara fumegando em madeira com luz de janela", cam: ["macro glide", "push-in", "top-down", "rack focus"], trans: "corte no pingar", fx: "vapor, respingos, grãos",
+    music: { style: "jazz lo-fi/acústico suave", bpm: [85, 105], tags: ["cozinha", "universal"] }, voice: "calma e acolhedora",
+    arg: "ritual, aroma e sabor", n: ["Seu dia começa melhor com {p}.", "Aroma que preenche a casa.", "Um ritual simples, um prazer diário."], spin: "sem giro", demo: "preparo real", hero3d: "embalagem rígida, rótulo nítido" });
+  D("appliance", { name: "Eletrodomésticos e cozinha", tags: ["demo", "utility", "kitchen", "visual"], allow: "kitchen food clean pack home", benefit: "kitchen food", theme: "appliance",
+    pal: "inox escovado, branco limpo, madeira clara, luz de cozinha moderna", style: "comercial de TV, cozinha de revista", chars: "pessoa cozinhando com naturalidade", ward: "avental/camisa neutra",
+    hook: "alimento entra e sai pronto: resultado em 2 segundos de câmera lenta", acts: ["mão carrega o aparelho com ingredientes frescos", "painel/controles em uso, close nos botões", "o preparo acontece com vapor e brilho", "porção servida à mesa da família", "câmera lateral mostra tamanho e capacidade com a mão ao lado", "limpeza prática depois do uso"],
+    macro: "painel, controles e acabamento em macro", hero: "aparelho em bancada de cozinha de revista, luz de janela e contraluz", cam: ["push-in", "travelling lateral", "top-down", "órbita curta"], trans: "corte no movimento da porta/tampa", fx: "vapor, brilho do inox",
+    music: { style: "pop/groove positivo de comercial", bpm: [100, 120], tags: ["cozinha", "casa", "universal"] }, voice: "clara, simpática e confiante",
+    arg: "praticidade, rapidez e funções informadas no anúncio", n: ["Cozinhar ficou mais prático. {p}.", "Menos tempo na cozinha, mais tempo à mesa.", "Resultado que a família percebe."], spin: "sem giro solto; órbita curta de câmera", demo: "uso real", hero3d: "aparelho rígido, botões e painel exatos" });
+  D("tools", { name: "Ferramentas e construção", tags: ["demo", "utility", "rugged", "industrial"], allow: "industrial home vehicle pack", benefit: "industrial", theme: "tools",
+    pal: "aço, laranja de segurança, concreto e madeira bruta", style: "industrial cru, luz dura e poeira", chars: "profissional de oficina/obra", ward: "macacão/camisa de trabalho sem marca",
+    hook: "faísca/serragem voa em câmera lenta no primeiro uso", acts: ["ferramenta entra em ação sobre a madeira/metal", "close na empunhadura firme da mão", "bancada de oficina organizada com luz dura", "macro do mecanismo/encaixe", "câmera lateral mostrando o trabalho concluído", "troca/ajuste de acessório com mão ágil"],
+    macro: "mecanismo, encaixe e acabamento em macro", hero: "ferramenta em bancada de aço com luz lateral e poeira em suspensão", cam: ["push-in", "câmera baixa", "órbita curta", "punch-in"], trans: "corte seco com impacto", fx: "serragem, faíscas, poeira",
+    music: { style: "rock/eletrônico pesado industrial", bpm: [110, 135], tags: ["ferramentas", "universal"] }, voice: "firme e direta",
+    arg: "robustez e praticidade conforme especificação", n: ["Serviço bem feito começa com a ferramenta certa. {p}.", "Pegada firme, acabamento limpo.", "Pronta para o trabalho pesado."], spin: "sem giro solto; câmera orbita a bancada", demo: "uso real", hero3d: "ferramenta rígida, componentes exatos" });
+  D("kids", { name: "Brinquedos e infantil", tags: ["demo", "kids", "visual", "playful"], allow: "kids baby home pack", benefit: "kids", theme: "kids",
+    pal: "cores vivas e primárias, luz de sala ensolarada", style: "lúdico e colorido, câmera na altura da criança", chars: "criança acompanhada de adulto (sem rosto em destaque)", ward: "roupas coloridas sem marca",
+    hook: "mãos pequenas abrem e o brinquedo ganha vida", acts: ["mãos pequenas montam/usam o brinquedo no tapete", "adulto e criança brincam juntos na sala clara", "close da diversão: sorrisos fora de foco, mãos em ação", "câmera baixa na altura da criança", "macro das peças coloridas", "brinquedo exibido sobre a prateleira organizada"],
+    macro: "peças, cores e encaixes em macro", hero: "brinquedo em palco colorido e luz suave", cam: ["câmera baixa", "push-in", "travelling lateral", "órbita curta"], trans: "corte colorido/wipe lúdico", fx: "confete sutil, brilho",
+    music: { style: "pop alegre infantil moderno", bpm: [110, 130], tags: ["brinquedos", "universal"] }, voice: "alegre e carinhosa",
+    arg: "diversão e interação (indicar faixa etária do anúncio)", n: ["A brincadeira que une a família. {p}.", "Cores, encaixes e muita imaginação.", "Diversão garantida."], spin: "sem giro solto", demo: "uso real com mãos", hero3d: "peças exatas, sem inventar componentes" });
+  D("baby", { name: "Bebê e maternidade", tags: ["emotional", "visual", "care"], allow: "baby kids home wellness pack", benefit: "baby wellness", theme: "kids",
+    pal: "branco, bege, azul/rosé suave, luz de manhã", style: "afetivo, luz suave", chars: "adulto cuidando (sem rosto em destaque)", ward: "tons claros",
+    hook: "mão adulta pega o produto com cuidado", acts: ["quarto do bebê organizado em luz de manhã", "mãos de adulto usam o produto com carinho", "macro do material macio", "passeio leve ao ar livre", "detalhe de segurança/ajuste", "produto exposto sobre móvel claro"],
+    macro: "material e acabamento macios em macro", hero: "produto em quarto claro com luz suave", cam: ["push-in lento", "travelling suave", "macro glide", "órbita curta"], trans: "dissolve suave", fx: "luz difusa",
+    music: { style: "piano/acústico delicado", bpm: [80, 100], tags: ["brinquedos", "universal"] }, voice: "calma e afetuosa",
+    arg: "cuidado, conforto e praticidade conforme o anúncio", n: ["Cuidado começa nos detalhes. {p}.", "Pensado para a rotina de quem cuida.", "Conforto para toda a família."], spin: "sem giro", demo: "uso real com mãos", hero3d: "produto rígido, componentes exatos" });
+  D("cleaning", { name: "Limpeza e organização", tags: ["demo", "utility", "measurable", "home"], allow: "clean home pack kitchen", benefit: "clean home", theme: "home",
+    pal: "branco, azul-claro, limão e luz de janela", style: "comercial de utilidade, claro e limpo", chars: "pessoa fazendo limpeza (sem rosto em destaque)", ward: "roupa casual clara",
+    hook: "uma passada e a mancha some em câmera lenta", acts: ["aplicação na superfície suja, close em ação", "esfregar/limpar com mão firme", "antes e depois lado a lado só se houver prova real fornecida", "macro da espuma/ação do produto", "ambiente limpo e brilhando em luz de janela", "guardar o produto no armário organizado"],
+    macro: "espuma, textura e gotas em macro", hero: "produto em bancada limpa, luz de janela e reflexos", cam: ["push-in", "top-down", "travelling lateral", "macro glide"], trans: "wipe por passada de pano", fx: "espuma, brilho",
+    music: { style: "pop animado de comercial", bpm: [105, 125], tags: ["casa", "universal"] }, voice: "enérgica e prática",
+    arg: "praticidade e limpeza conforme o que o anúncio informa (sem promessas não informadas)", n: ["Limpar ficou mais fácil. {p}.", "Aplicação simples, resultado que você vê.", "Casa em ordem sem esforço."], spin: "sem giro", demo: "uso real; antes/depois só com prova real", hero3d: "embalagem rígida, rótulo nítido" });
+  D("auto", { name: "Automotivo e motos", tags: ["demo", "utility", "rugged", "futuristic"], allow: "vehicle clean tech industrial pack", benefit: "vehicle", theme: "auto",
+    pal: "grafite, vermelho esportivo, reflexo de carenagem e luz de garagem", style: "garagem/estrada cinematográfica, reflexos", chars: "motorista/adulto (sem rosto em destaque)", ward: "roupa casual escura",
+    hook: "produto aplicado ao veículo com reflexo da carenagem no quadro", acts: ["mão instala/aplica o produto no veículo", "close no resultado sobre a pintura/painel", "estrada ao entardecer vista pelo retrovisor", "garagem com luz lateral e reflexos", "macro do acabamento e do encaixe", "detalhe de uso durante a condução (câmera fixa, sem distrair)"],
+    macro: "acabamento, texturas e encaixe em macro", hero: "produto sobre capô/painel limpo com luz de contorno", cam: ["travelling lateral", "push-in", "câmera baixa", "órbita curta"], trans: "corte com whoosh de passagem", fx: "reflexos de pintura, poeira de estrada",
+    music: { style: "eletrônico/rock de estrada", bpm: [110, 135], tags: ["automotivo", "universal"] }, voice: "firme e confiante",
+    arg: "praticidade e acabamento conforme anúncio", n: ["Seu veículo merece o melhor cuidado. {p}.", "Instalação simples, visual de outro nível.", "Pronto para a estrada."], spin: "sem giro solto", demo: "uso real", hero3d: "produto rígido, encaixes exatos" });
+  D("home", { name: "Casa, decoração e conforto", tags: ["visual", "home", "emotional"], allow: "home textile wellness clean kitchen pack", benefit: "home wellness", theme: "home",
+    pal: "madeira clara, off-white, verde-oliva e luz natural", style: "revista de decoração, luz de janela", chars: "pessoa relaxando em casa", ward: "roupa casual clara",
+    hook: "o ambiente se transforma com a peça no lugar", acts: ["peça colocada no ambiente, câmera revela a sala", "luz de fim de tarde sobre a peça", "mão ajusta/usa a peça em momento de conforto", "macro do material e do acabamento", "cena de família/leitura com a peça ao fundo", "visão ampla do ambiente finalizado"],
+    macro: "material e acabamento em macro", hero: "peça em ambiente de revista com luz natural lateral", cam: ["travelling lento", "push-in", "macro glide", "tilt"], trans: "dissolve suave", fx: "luz de janela, poeira dourada",
+    music: { style: "lo-fi/acústico acolhedor", bpm: [85, 105], tags: ["casa", "universal"] }, voice: "acolhedora",
+    arg: "conforto, estilo e transformação do ambiente", n: ["O lar muda com os detalhes. {p}.", "Conforto e estilo no mesmo lugar.", "Do jeito que a sua casa merece."], spin: "sem giro", demo: "uso real", hero3d: "peça rígida, dimensões exatas" });
+  D("pet", { name: "Pet", tags: ["emotional", "playful", "visual"], allow: "pet outdoor pack clean", benefit: "pet", theme: "pet",
+    pal: "tons quentes, verde de parque, luz de tarde", style: "afetivo e leve", chars: "tutor(a) e pet (sem rosto humano em destaque)", ward: "roupa casual",
+    hook: "o pet corre ao ver o produto", acts: ["pet cheira e se interessa pelo produto", "tutor oferece/usa o produto", "passeio no parque com luz dourada", "pet descansa/brinca satisfeito", "macro do material do produto", "produto no cantinho do pet na sala"],
+    macro: "material e acabamento em macro", hero: "produto em cenário doméstico quente com luz suave", cam: ["câmera baixa", "travelling", "push-in", "macro glide"], trans: "corte no movimento do pet", fx: "luz dourada",
+    music: { style: "pop acústico alegre", bpm: [100, 120], tags: ["pet", "universal"] }, voice: "carinhosa e animada",
+    arg: "bem-estar e diversão do pet conforme anúncio", n: ["Quem tem pet sabe o valor de um bom momento. {p}.", "Pensado para o conforto e a diversão do seu amigo.", "Ele vai agradecer."], spin: "sem giro", demo: "uso real com pet real", hero3d: "produto rígido, componentes exatos" });
+  D("fitness_eq", { name: "Equipamentos de treino", tags: ["demo", "sport", "energy", "rugged"], allow: "gym muscle sport wellness pack", benefit: "gym muscle sport", theme: "supplement",
+    pal: "preto, aço e acento vermelho/laranja", style: "academia crua, luz dura", chars: "atleta adulto(a)", ward: "roupa de treino sem logos",
+    hook: "primeira repetição em câmera lenta com impacto", acts: ["série pesada em academia escura", "macro de empunhadura/mecanismo", "treino em casa com o equipamento", "ajuste de carga com mão firme", "respiração e suor entre séries", "equipamento arrumado no canto da academia"],
+    macro: "mecanismo, material e empunhadura em macro", hero: "equipamento em pedestal escuro com luz de contorno", cam: ["câmera baixa", "push-in", "whip-pan", "órbita lenta"], trans: "corte com impacto", fx: "suor, poeira de magnésio",
+    music: { style: "trap/eletrônico motivacional", bpm: [130, 150], tags: ["fitness", "universal"] }, voice: "enérgica",
+    arg: "resistência e praticidade no treino", n: ["Treino em casa de verdade. {p}.", "Resistência para a sua evolução.", "Foco e constância."], spin: "sem giro solto; órbita de câmera", demo: "uso real", hero3d: "equipamento rígido, componentes exatos" });
+  D("outdoor", { name: "Outdoor, camping e aventura", tags: ["demo", "rugged", "energy", "visual"], allow: "outdoor sport water vehicle pack", benefit: "outdoor sport", theme: "outdoor",
+    pal: "verde-floresta, terra e céu de amanhecer", style: "aventura épica com luz natural", chars: "aventureiro(a) adulto(a)", ward: "roupa técnica sem logos",
+    hook: "amanhecer na montanha e o produto em uso", acts: ["montagem rápida no acampamento ao amanhecer", "travessia de trilha com travelling", "uso do produto sob chuva leve", "mão firme na empunhadura em rocha", "fogueira ao anoitecer com luz quente", "macro do material resistente"],
+    macro: "material e costuras resistentes em macro", hero: "produto sobre rocha/madeira com neblina de manhã", cam: ["drone-like push", "travelling", "câmera baixa", "órbita lenta"], trans: "wipe por névoa", fx: "névoa, poeira",
+    music: { style: "épico orquestral moderno", bpm: [100, 125], tags: ["universal"] }, voice: "inspiradora",
+    arg: "resistência e praticidade em campo", n: ["Aventura pede equipamento confiável. {p}.", "Resiste a onde você for.", "Leve para a próxima trilha."], spin: "sem giro solto", demo: "uso real ao ar livre", hero3d: "produto rígido, componentes exatos" });
+  D("health", { name: "Saúde e bem-estar", tags: ["care", "emotional", "visual"], allow: "wellness skin pack home", benefit: "wellness", theme: "beauty",
+    pal: "azul-claro, branco e verde-sálvia", style: "calmo e acolhedor", chars: "adulto relaxando (sem rosto em destaque)", ward: "roupa de casa neutra",
+    hook: "pessoa respira fundo ao usar o produto", acts: ["uso no sofá/cama em luz suave", "close do conforto no corpo", "rotina da noite com luz quente", "macro do material", "manhã descansada na janela", "produto exposto no quarto organizado"],
+    macro: "material e acabamento em macro", hero: "produto em quarto claro com luz suave", cam: ["push-in lento", "macro glide", "travelling suave", "tilt"], trans: "dissolve suave", fx: "luz difusa",
+    music: { style: "ambient/acústico calmo", bpm: [75, 95], tags: ["beleza", "universal"] }, voice: "calma e tranquilizadora",
+    arg: "conforto e rotina de bem-estar (sem promessa médica)", n: ["Seu bem-estar começa nos detalhes. {p}.", "Conforto que faz parte da rotina.", "Cuide de você."], spin: "sem giro", demo: "uso real", hero3d: "produto rígido, componentes exatos" });
+  D("office", { name: "Papelaria e escritório", tags: ["utility", "visual"], allow: "office tech pack home", benefit: "office", theme: "home",
+    pal: "branco, madeira clara e acento de cor", style: "mesa de trabalho clean", chars: "mãos escrevendo/organizando", ward: "camisa neutra",
+    hook: "caneta/objeto deslizando sobre o papel em macro", acts: ["mão escreve/organiza sobre a mesa limpa", "macro do traço/encaixe", "mesa de trabalho com luz de janela", "uso em reunião/estudo", "organização antes/depois só com prova", "produto ao lado do notebook"],
+    macro: "traço, material e acabamento em macro", hero: "produto em mesa clara com luz suave", cam: ["top-down", "macro glide", "push-in", "travelling lateral"], trans: "corte no movimento da mão", fx: "luz de janela",
+    music: { style: "lo-fi/pop leve", bpm: [90, 110], tags: ["universal"] }, voice: "clara e amigável",
+    arg: "praticidade e organização", n: ["Organização que rende. {p}.", "Detalhes que facilitam o dia.", "Para estudar e trabalhar melhor."], spin: "sem giro", demo: "uso real", hero3d: "produto rígido, componentes exatos" });
+  D("garden", { name: "Jardim e plantas", tags: ["demo", "visual", "home"], allow: "garden outdoor home industrial pack", benefit: "garden", theme: "outdoor",
+    pal: "verdes vivos, terra e luz de manhã", style: "natural, luz suave", chars: "jardineiro(a) amador(a)", ward: "roupa casual com avental",
+    hook: "gotas de água caem sobre as folhas ao primeiro uso", acts: ["mão usa o produto no jardim", "macro das folhas e da terra", "rotina de cuidado das plantas", "luz de fim de tarde no quintal", "colheita/flor aberta", "produto guardado na bancada do jardim"],
+    macro: "folhas, gotas e material em macro", hero: "produto sobre bancada de madeira com plantas ao fundo", cam: ["macro glide", "travelling", "push-in", "top-down"], trans: "dissolve", fx: "gotas, luz entre as folhas",
+    music: { style: "acústico solar", bpm: [90, 110], tags: ["casa", "universal"] }, voice: "tranquila e alegre",
+    arg: "praticidade no cuidado das plantas", n: ["Jardim bonito dá trabalho, mas pode ser fácil. {p}.", "Cuidado simples, resultado vivo.", "Leve a natureza para casa."], spin: "sem giro", demo: "uso real", hero3d: "produto rígido, componentes exatos" });
+  D("music", { name: "Instrumentos musicais", tags: ["sensory", "demo", "visual"], allow: "music audio pack", benefit: "music audio", theme: "tech",
+    pal: "madeira quente, preto e luz de palco", style: "estúdio/ensaio com luz de palco", chars: "músico(a) (sem rosto em destaque)", ward: "roupa casual escura",
+    hook: "primeiro acorde em câmera lenta, a corda vibra", acts: ["mãos tocam em luz de palco", "macro das cordas/teclas", "ensaio com luz quente", "afinação e ajuste", "câmera lateral da performance", "instrumento em pedestal"],
+    macro: "cordas/teclas e acabamento em macro", hero: "instrumento em palco escuro com luz de contorno", cam: ["push-in", "macro glide", "órbita lenta", "travelling"], trans: "corte na batida", fx: "luz de palco, poeira",
+    music: { style: "rock/blues cinematográfico", bpm: [90, 125], tags: ["universal"] }, voice: "apaixonada",
+    arg: "som e acabamento", n: ["Música é sentimento. {p}.", "Som que você sente nas mãos.", "Pronto para o seu palco."], spin: "órbita de câmera", demo: "uso real", hero3d: "instrumento rígido, componentes exatos" });
+  D("generic", { name: "Categoria não identificada (plano neutro)", tags: ["visual", "utility"], allow: "pack", benefit: "pack", theme: "generic",
+    pal: "paleta neutra derivada da própria cor do produto", style: "estúdio comercial limpo e neutro", chars: "mãos neutras (sem rosto)", ward: "neutro",
+    hook: "produto em destaque no estúdio com push-in firme", acts: ["mão apresenta o produto em estúdio neutro", "macro do material e do acabamento", "produto em superfície limpa com luz lateral", "mão segura o produto em ângulo 3/4", "detalhe do rótulo/identificação sem texto inventado", "produto flutuando em estúdio com sombra suave"],
+    macro: "material e acabamento em macro", hero: "produto em pedestal limpo com luz de 3 pontos", cam: ["push-in", "órbita curta", "macro glide"], trans: "corte seco", fx: "luz suave",
+    music: { style: "pop/eletrônico neutro", bpm: [100, 125], tags: ["universal"] }, voice: "clara e neutra",
+    arg: "apenas o que consta no anúncio (nada inventado)", n: ["Conheça {p}.", "Veja os detalhes de perto.", "Confira."], spin: "órbita curta de câmera", demo: "somente o que for visível no produto", hero3d: "produto rígido, sem inventar componentes" });
+  Object.keys(DOM).forEach(function (k) { var d = DOM[k]; d.allowSet = {}; String(d.allow).split(" ").forEach(function (c) { if (c) d.allowSet[c] = 1; }); d.benefitSet = {}; String(d.benefit).split(" ").forEach(function (c) { if (c) d.benefitSet[c] = 1; }); });
+
+  // ------------------------------------------------------------ 120 nichos: [domínio, nome, palavras-chave]
+  var NICHES = (
+    "supplement|Creatina|creatina,monohidratada;supplement|Whey protein|whey,proteina,protein,isolado;supplement|Pré-treino|pre treino,pre-treino,cafeina;supplement|Vitaminas e minerais|vitamina,multivitaminico,omega,magnesio;supplement|Colágeno e suplementos de beleza|colageno,biotina;supplement|Barras e snacks proteicos|barra proteica,barra de proteina;" +
+    "activewear|Roupas de academia|legging,top fitness,dry fit,roupa de treino,conjunto fitness;activewear|Moda esportiva masculina|camiseta esportiva,bermuda de treino,regata de treino;activewear|Meias e acessórios esportivos|meia esportiva,munhequeira,bandana esportiva;activewear|Roupas de yoga e pilates|yoga,pilates;" +
+    "apparel|Calça jeans|jeans,brim,calca jeans;apparel|Camisetas e básicos|camiseta,basica,regata;apparel|Vestidos|vestido;apparel|Jaquetas e casacos|jaqueta,casaco,blazer,moletom;apparel|Alfaiataria e moda social|camisa social,alfaiataria,terno;apparel|Lingerie e moda íntima|lingerie,sutia,calcinha,cueca;apparel|Saias, shorts e bermudas|saia,short,bermuda;" +
+    "swim|Biquíni e maiô|biquini,maio,maiô;swim|Sunga e moda praia masculina|sunga,bermuda de praia;swim|Saídas de praia e acessórios de verão|canga,saida de praia,chapeu de praia;" +
+    "watch|Relógios masculinos|relogio masculino,relogio;watch|Relógios femininos|relogio feminino;watch|Relógios automáticos e de luxo|relogio automatico,cronografo,automatico;" +
+    "fragrance|Perfume masculino|perfume masculino,eau de parfum masculino;fragrance|Perfume feminino|perfume feminino,eau de parfum;fragrance|Body splash e colônias|body splash,colonia,eau de toilette;fragrance|Perfumaria árabe e de nicho|perfume arabe,decant,extrait;" +
+    "beauty|Maquiagem facial|base,corretivo,po compacto,blush,maquiagem;beauty|Batons e lábios|batom,gloss,lip tint;beauty|Skincare facial|serum,hidratante facial,limpeza facial,skincare,vitamina c;beauty|Cuidados com cabelo|shampoo,condicionador,mascara capilar,cabelo,capilar;beauty|Barba e cuidados masculinos|barba,pos barba,barbeador;beauty|Protetor solar e corpo|protetor solar,hidratante corporal,bronzeador;beauty|Aparelhos de beleza|escova secadora,prancha,babyliss,chapinha,depilador;" +
+    "tech|Smartphone|smartphone,celular,iphone,galaxy;tech|Tablets e notebooks|tablet,notebook,laptop;tech|Acessórios para celular|capinha,carregador,cabo usb,pelicula;tech|Smartwatch e wearables|smartwatch,smartband,pulseira inteligente;tech|Câmeras e ação|camera de acao,gopro,webcam;tech|Games e consoles|console,videogame,controle gamer,joystick;tech|Periféricos e informática|teclado,mouse,monitor,ssd,roteador,headset gamer;" +
+    "audio|Fones de ouvido|fone de ouvido,fone bluetooth,earbuds,headphone,airpods;audio|Caixas de som|caixa de som,speaker,caixinha bluetooth;audio|Microfones|microfone,lapela;audio|Soundbar e home theater|soundbar,home theater;" +
+    "footwear|Tênis|tenis,sneaker,running;footwear|Chinelos e sandálias|chinelo,sandalia,rasteira,slide;footwear|Botas e coturnos|bota,coturno;footwear|Sapatos sociais e scarpins|sapato social,scarpin,mocassim,sapatilha;" +
+    "bags|Bolsas femininas|bolsa,clutch,tote;bags|Mochilas|mochila;bags|Malas e viagem|mala de viagem,mala,necessaire;bags|Carteiras e acessórios de couro|carteira,cinto de couro,porta cartoes;" +
+    "jewelry|Joias de ouro e prata|joia,ouro,prata 925,semijoia;jewelry|Bijuterias|bijuteria,brinco,argola;jewelry|Colares e pulseiras|colar,pulseira,pingente;jewelry|Alianças e anéis|alianca,anel;" +
+    "eyewear|Óculos de sol|oculos de sol;eyewear|Óculos de grau e armações|oculos de grau,armacao;" +
+    "food|Chocolates e doces|chocolate,doce,bombom,brigadeiro;food|Snacks salgados|snack,salgadinho,castanha,biscoito;food|Molhos e temperos|molho,tempero,pimenta;food|Azeites e gourmet|azeite,gourmet,vinagre;food|Mel e naturais|mel,granola,natural;food|Bebidas e sucos|suco,refrigerante,energetico,agua com gas;" +
+    "coffee|Café em grãos e moído|cafe,grao,cafe moido;coffee|Chás e infusões|cha,infusao,mate;coffee|Cápsulas e cafeteiras manuais|capsula de cafe,coador,prensa francesa;" +
+    "appliance|Air fryer e fornos|air fryer,fritadeira,forno eletrico,forno;appliance|Cooktop e fogões|cooktop,fogao,fogareiro;appliance|Liquidificadores e processadores|liquidificador,processador,batedeira,mixer;appliance|Cafeteiras elétricas|cafeteira;appliance|Panelas e utensílios|panela,frigideira,faca de cozinha,utensilio;" +
+    "tools|Ferramentas elétricas|furadeira,parafusadeira,serra,esmerilhadeira,lixadeira;tools|Ferramentas manuais|martelo,alicate,chave inglesa,jogo de chaves;tools|Parafusos e fixação|parafuso,bucha,fixacao;tools|Equipamentos de proteção|epi,luva de seguranca,capacete de seguranca;" +
+    "kids|Brinquedos educativos|educativo,quebra cabeca,montessori;kids|Bonecas e personagens|boneca,action figure,pelucia;kids|Jogos de tabuleiro|jogo de tabuleiro,jogo de cartas;kids|Brinquedos de montar|blocos de montar,lego,encaixe;kids|Brinquedos ao ar livre|bola,patinete,piscina infantil,bolha de sabao;" +
+    "baby|Produtos para bebê|mamadeira,chupeta,babador;baby|Carrinhos e cadeirinhas|carrinho de bebe,cadeirinha,bebe conforto;baby|Higiene infantil|fralda,lenco umedecido,banheira de bebe;" +
+    "cleaning|Produtos de limpeza|detergente,desinfetante,limpa,sabao liquido;cleaning|Lavanderia|amaciante,lava roupas,tira manchas;cleaning|Aspiradores e robôs|aspirador,robo aspirador,mop;cleaning|Organização e utilidades|organizador,cesto,caixa organizadora;" +
+    "auto|Acessórios automotivos|suporte veicular,capa de volante,tapete automotivo,acessorio automotivo;auto|Cuidados automotivos|cera automotiva,polidor,lavagem automotiva;auto|Peças e performance|filtro de ar,vela de ignicao,pastilha de freio;auto|Motos e capacetes|capacete,luva de moto,moto;" +
+    "home|Decoração|quadro,vaso decorativo,decoracao,espelho;home|Cama, mesa e banho|lencol,toalha,edredom,cobertor;home|Iluminação|luminaria,abajur,pendente,fita led;home|Móveis|sofa,mesa,estante,cadeira,movel;home|Velas e aromas para casa|vela aromatica,difusor,incenso;" +
+    "pet|Rações e petiscos|racao,petisco;pet|Brinquedos para pet|brinquedo para cachorro,brinquedo pet;pet|Camas e acessórios pet|cama pet,coleira,caixa de transporte;" +
+    "fitness_eq|Halteres e musculação|halter,anilha,barra,kettlebell;fitness_eq|Cardio|esteira,bicicleta ergometrica,bike indoor;fitness_eq|Acessórios de treino|corda de pular,faixa elastica,luva de treino,strap;" +
+    "outdoor|Camping|barraca,saco de dormir,camping;outdoor|Ciclismo|bicicleta,ciclismo,capacete de bike;outdoor|Trilha e mochilas técnicas|trilha,mochila de trilha,bastao de caminhada;" +
+    "health|Colchões e travesseiros|colchao,travesseiro,pillow;health|Massageadores|massageador,pistola de massagem;health|Postura e ortopédicos|corretor de postura,joelheira,ortopedico;" +
+    "office|Papelaria|caneta,caderno,agenda;office|Material escolar|material escolar,estojo,mochila escolar;" +
+    "garden|Jardinagem|tesoura de poda,mangueira,regador;garden|Plantas e hortas|semente,muda,horta,vaso de planta;" +
+    "music|Instrumentos musicais|violao,guitarra,teclado musical,ukulele;music|Acessórios musicais|corda de violao,palheta,afinador;" +
+    "tech|Drones|drone;beauty|Unhas e esmaltes|esmalte,unha,gel para unhas;generic|Livros e hobbies|livro,artesanato,colecionavel;generic|Festas e presentes|decoracao de festa,kit presente,balao"
+  ).split(";").map(function (s, i) { var p = s.split("|"); return { id: i + 1, domain: p[0], name: p[1], kw: p[2].split(",").map(norm).filter(Boolean) }; });
+
+  // ------------------------------------------------------------ 20 formatos publicitários
+  var FORMATS = [
+    { id: 1, name: "Demonstração em ação", w: { demo: 3, utility: 2, kitchen: 1, rugged: 1 }, blk: [], proof: false, pace: "médio-rápido", cam: "câmera fixa/ombro seguindo a mão em ação" },
+    { id: 2, name: "Macro cinematográfico e ASMR", w: { sensory: 3, luxury: 1, consumable: 1, precision: 2 }, blk: [], proof: false, pace: "lento", cam: "macro 100mm com micro-glide" },
+    { id: 3, name: "POV sem rosto", w: { wear: 1, utility: 1, rugged: 1, tech: 1, demo: 1 }, blk: ["luxury"], proof: false, pace: "rápido", cam: "câmera subjetiva, mãos em primeiro plano" },
+    { id: 4, name: "UGC Review honesto", w: { consumable: 2, skin: 2, utility: 1 }, blk: ["luxury"], proof: false, pace: "natural", cam: "câmera de mão estável, tom conversado" },
+    { id: 5, name: "UGC Lifestyle", w: { wear: 2, home: 2, fashion: 1, care: 1 }, blk: [], proof: false, pace: "natural", cam: "câmera de mão em rotina real" },
+    { id: 6, name: "Problema–agitação–solução", w: { utility: 2, care: 2, home: 1 }, blk: ["luxury"], proof: false, pace: "médio", cam: "contraste dor→solução" },
+    { id: 7, name: "Antes e depois comprovável", w: { measurable: 3 }, blk: ["luxury", "sensory", "fashion", "wear"], proof: true, pace: "médio", cam: "enquadramento idêntico antes/depois" },
+    { id: 8, name: "Comparação lado a lado", w: { measurable: 1, utility: 2, tech: 1 }, blk: ["luxury", "emotional"], proof: true, pace: "médio", cam: "tela dividida/enquadramento idêntico" },
+    { id: 9, name: "Teste de resistência real", w: { rugged: 3 }, blk: ["luxury", "consumable", "sensory", "skin"], proof: true, pace: "rápido", cam: "câmera lenta no impacto" },
+    { id: 10, name: "Unboxing cinematográfico", w: { tech: 2, luxury: 2, playful: 2, skin: 1, fashion: 1 }, blk: [], proof: false, pace: "médio-lento", cam: "top-down e macro de abertura" },
+    { id: 11, name: "Quebra de objeções", w: { energy: 2, utility: 2, tech: 1, consumable: 1 }, blk: ["luxury"], proof: false, pace: "rápido", cam: "perguntas diretas com respostas visuais" },
+    { id: 12, name: "Descoberta viral", w: { visual: 1, playful: 2, wear: 1, home: 1 }, blk: [], proof: false, pace: "rápido", cam: "revelação surpresa" },
+    { id: 13, name: "Superprodução Hollywood", w: { energy: 3, sport: 2, visual: 2, rugged: 1 }, blk: [], proof: false, pace: "rápido", cam: "câmera épica e variada" },
+    { id: 14, name: "Comercial premium de televisão", w: { kitchen: 3, home: 2, utility: 1, tech: 1, care: 1 }, blk: [], proof: false, pace: "médio", cam: "plano limpo, luz de comercial" },
+    { id: 15, name: "Trailer cinematográfico épico", w: { energy: 2, sport: 2, rugged: 2, futuristic: 1 }, blk: ["care", "kids"], proof: false, pace: "rápido", cam: "câmera épica, impactos e silêncio" },
+    { id: 16, name: "Luxury Premium", w: { luxury: 4, precision: 1 }, blk: ["rugged", "playful"], proof: false, pace: "lento", cam: "órbitas lentas, reflexos controlados" },
+    { id: 17, name: "Storytelling emocional", w: { emotional: 3, care: 2, home: 1 }, blk: [], proof: false, pace: "lento", cam: "câmera humana, luz suave" },
+    { id: 18, name: "Humor cinematográfico", w: { playful: 3, kids: 1 }, blk: ["luxury"], proof: false, pace: "rápido", cam: "timing cômico e cortes secos" },
+    { id: 19, name: "Tecnologia futurista", w: { futuristic: 3, tech: 3 }, blk: [], proof: false, pace: "rápido", cam: "órbitas e luz ciano" },
+    { id: 20, name: "Hero Shot cinematográfico", w: { luxury: 2, visual: 2, precision: 2 }, blk: [], proof: false, pace: "médio-lento", cam: "hero em pedestal com push-in" }
+  ];
+
+  // ------------------------------------------------------------ classificador
+  function classify(input) {
+    input = typeof input === "string" ? { title: input } : (input || {});
+    var text = " " + norm([input.title, input.name, input.category, input.description, (input.features || []).join(" ")].filter(Boolean).join(" ")) + " ";
+    var titleText = " " + norm([input.title, input.name, input.category].filter(Boolean).join(" ")) + " ";
+    var scores = [];
+    NICHES.forEach(function (n) {
+      var s = 0, hits = [];
+      n.kw.forEach(function (k) {
+        var re = new RegExp("(?:^| )" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:s|es)?(?= |$)");
+        var inTitle = re.test(titleText), inAll = re.test(text);
+        if (inTitle) { s += 3 + Math.min(2, k.split(" ").length); hits.push(k); } else if (inAll) { s += 1; hits.push(k); }
+      });
+      if (s > 0) scores.push({ niche: n, score: s, hits: hits });
+    });
+    scores.sort(function (a, b) { return b.score - a.score || a.niche.id - b.niche.id; });
+    var top = scores[0], second = scores[1];
+    if (!top) return { niche: null, domain: "generic", confidence: 0, status: "inconclusivo", motivo: "nenhuma palavra do anúncio corresponde a um nicho conhecido", alternatives: [] };
+    var margin = second ? (top.score - second.score) / top.score : 1;
+    var conf = Math.min(1, (top.score / 6) * 0.6 + margin * 0.4);
+    var status = conf >= 0.5 ? "ok" : "inconclusivo";
+    return { niche: top.niche, domain: status === "ok" ? top.niche.domain : "generic", domainSugerido: top.niche.domain, confidence: Number(conf.toFixed(2)), status: status, hits: top.hits, motivo: status === "ok" ? "" : "baixa confiança: revisão visual necessária", alternatives: scores.slice(1, 4).map(function (x) { return { id: x.niche.id, name: x.niche.name, domain: x.niche.domain, score: x.score }; }) };
+  }
+
+  // ------------------------------------------------------------ seletor de formato
+  function scoreFormat(f, dom) {
+    var tags = dom.tags, blocked = f.blk.filter(function (b) { return tags.indexOf(b) >= 0; });
+    var s = 0; tags.forEach(function (t) { s += f.w[t] || 0; });
+    return { blocked: blocked, score: s };
+  }
+  function selectFormat(domainKey, opts) {
+    opts = opts || {}; var dom = DOM[domainKey] || DOM.generic, seed = opts.seed == null ? 0 : opts.seed;
+    function check(f) {
+      var r = scoreFormat(f, dom);
+      if (r.blocked.length) return { ok: false, reason: "formato \"" + f.name + "\" é incompatível com a natureza do produto (" + r.blocked.join(", ") + ")" };
+      if (f.proof && !opts.realProof) return { ok: false, reason: "formato \"" + f.name + "\" exige PROVA REAL fornecida pelo usuário (fotos/vídeos verdadeiros); demonstração simulada não pode ser apresentada como prova" };
+      return { ok: true, score: r.score };
+    }
+    if (opts.format) {
+      var req = FORMATS.filter(function (f) { return f.id === Number(opts.format); })[0];
+      if (!req) return { ok: false, reason: "formato inexistente" };
+      var c = check(req); if (!c.ok) return { ok: false, requested: req.id, reason: c.reason, sugestao: selectFormat(domainKey, { seed: seed, realProof: opts.realProof }).format };
+      return { ok: true, format: req, auto: false, score: c.score };
+    }
+    var ranked = FORMATS.map(function (f) { var c = check(f); return { f: f, ok: c.ok, score: c.score || 0 }; }).filter(function (x) { return x.ok; }).sort(function (a, b) { return b.score - a.score || a.f.id - b.f.id; });
+    var best = ranked[0].score, pool = ranked.filter(function (x) { return x.score >= best - 1; });
+    var pick = pool[hash(String(seed) + domainKey) % pool.length];
+    return { ok: true, format: pick.f, auto: true, score: pick.score, candidatos: pool.map(function (x) { return x.f.id; }) };
+  }
+
+  // ------------------------------------------------------------ auditor semântico de compatibilidade
+  function auditCompat(parts, domainKey) {
+    var dom = DOM[domainKey] || DOM.generic, viol = [];
+    function scan(label, text, isArgument) {
+      conceitos(text).forEach(function (c) {
+        if (!dom.allowSet[c] && !(TOLERATED[c] && !isArgument)) viol.push({ parte: label, conceito: c, trecho: String(text).slice(0, 90) });
+      });
+    }
+    ["activities", "scenarios", "narration", "direction"].forEach(function (k) {
+      var v = parts[k]; if (!v) return; (Array.isArray(v) ? v : [v]).forEach(function (t) { scan(k, t, false); });
+    });
+    if (parts.argument) conceitos(parts.argument).forEach(function (c) { if (!dom.benefitSet[c]) viol.push({ parte: "argument", conceito: c, trecho: String(parts.argument).slice(0, 90) }); });
+    if (parts.format) { var f = FORMATS.filter(function (x) { return x.id === Number(parts.format); })[0]; if (f && scoreFormat(f, dom).blocked.length) viol.push({ parte: "format", conceito: f.name, trecho: f.name }); }
+    return { ok: viol.length === 0, violacoes: viol, dominio: domainKey };
+  }
+
+  // ------------------------------------------------------------ planejador de campanha (9 cenas)
+  function shortName(input) { var t = String((input && (input.title || input.name)) || "o produto").replace(/\s+/g, " ").trim(); return t.split(/[-–|,(]/)[0].trim().split(" ").slice(0, 5).join(" ") || "o produto"; }
+  function planCampaign(input, opts) {
+    opts = opts || {}; input = typeof input === "string" ? { title: input } : (input || {});
+    var cls = classify(input), dom = DOM[cls.domain] || DOM.generic, seed = opts.seed == null ? hash(JSON.stringify([input.title, input.category])) : opts.seed;
+    var fmt = selectFormat(cls.domain, { format: opts.format, seed: seed, realProof: opts.realProof });
+    var fmtUsed = fmt.ok ? fmt.format : (fmt.sugestao || selectFormat(cls.domain, { seed: seed }).format);
+    var rot = hash(String(seed) + cls.domain) % dom.acts.length, acts = [];
+    for (var i = 0; i < 5; i++) acts.push(dom.acts[(rot + i) % dom.acts.length]);
+    var p = shortName(input), features = (input.features || []).filter(Boolean).slice(0, 4);
+    var beats = [
+      { n: 1, tipo: "gancho", cena: dom.hook, camera: dom.cam[0], zoom: "push-in 1.0→1.12" }
+    ].concat(acts.map(function (a, k) { return { n: k + 2, tipo: "acao", cena: a, camera: dom.cam[(k + 1) % dom.cam.length], zoom: k % 2 ? "punch-in 1.0→1.18 no impacto" : "push-in 1.0→1.10" }; }))
+      .concat([{ n: 7, tipo: "produto", cena: dom.macro, camera: "macro 100mm com micro-glide", zoom: "macro 75–95% do quadro" }, { n: 8, tipo: "produto", cena: "apresentação 3/4 em palco " + dom.pal.split(",")[0] + " com órbita lenta", camera: "órbita suave", zoom: "push-in lento" }, { n: 9, tipo: "hero", cena: dom.hero, camera: "push-in lento (Sony A7 IV, 85mm f/1.4)", zoom: "hero 3,2 s" }]);
+    var narr = dom.n.map(function (l) { return l.replace("{p}", p); });
+    narr = [narr[0]].concat(features.length ? ["Destaques: " + features.join("; ") + "."] : [], narr.slice(1)).concat(["clique na sacolinha aqui embaixo"]);
+    var plan = {
+      produto: p, classificacao: { nicho: cls.niche && cls.niche.name, nichoId: cls.niche && cls.niche.id, dominio: cls.domain, dominioNome: dom.name, confianca: cls.confidence, status: cls.status, motivo: cls.motivo },
+      formato: { id: fmtUsed.id, nome: fmtUsed.name, automatico: fmt.ok ? !!fmt.auto : true, ritmo: fmtUsed.pace, camera: fmtUsed.cam, pedido: opts.format || null, bloqueio: fmt.ok ? null : fmt.reason },
+      conceito: fmtUsed.name + " — " + dom.style, direcaoDeArte: dom.style, identidadeVisual: dom.pal, paleta: dom.pal,
+      personagens: dom.chars, figurino: dom.ward, atividades: acts, cenarios: beats.map(function (b) { return b.cena; }),
+      cenas: beats, movimentosDeCamera: dom.cam, transicoes: dom.trans, efeitos: dom.fx,
+      whoosh: "um whoosh por corte, sincronizado ao quadro do corte (≤ 1 quadro), timbre conforme a transição: " + dom.trans,
+      musica: dom.music, interpretacaoVocal: dom.voice, narracao: narr, argumento: dom.arg,
+      demonstracao: { tipo: dom.demo, simulada: /modelo real|simulada|real necessária/i.test(dom.demo), apresentarComoProvaReal: false }, heroShot: dom.hero, politicaDeGiro: dom.spin, cta: "clique na sacolinha aqui embaixo",
+      temaServidor: dom.theme, fidelidade: dom.hero3d + " · luxuoso: mockups Sony A7 IV 85mm f/1.4 · sem inventar peças/texto",
+      avisos: []
+    };
+    if (cls.status !== "ok") plan.avisos.push("Categoria não confirmada: plano NEUTRO, sem inventar características; revisão visual obrigatória.");
+    if (!fmt.ok) plan.avisos.push("Formato pedido bloqueado: " + fmt.reason + " — usando " + fmtUsed.name + ".");
+    plan.auditoria = auditCompat({ activities: acts, scenarios: beats.map(function (b) { return b.cena; }), narration: dom.n.map(function (l) { return l.replace("{p}", ""); }).join(" "), argument: dom.arg, format: fmtUsed.id }, cls.domain);
+    plan.directorBrief = { dominio: cls.domain, tema: dom.theme, formato: fmtUsed.id, argumento: dom.arg, tom: dom.voice, musica: dom.music.style, giro: dom.spin };
+    return plan;
+  }
+
+  var API = { norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "6.5" };
+  if (typeof module !== "undefined" && module.exports) module.exports = API;
+  if (root) root.NX_DIRECTOR = API;
+})(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));

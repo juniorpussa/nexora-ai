@@ -1,0 +1,54 @@
+/* Seção de testes do Diretor Universal — incluída por tests/run.js (usa ok/section/read/root/path do runner). */
+section("Diretor universal — 120 nichos, 20 formatos, classificação, formato automático e compatibilidade semântica");
+{
+  const NXD = require(path.join(root, "nexora-director.js"));
+  ok("120 nichos comerciais registrados, todos mapeados a um domínio de direção existente e com palavras-chave", NXD.NICHES.length === 120 && NXD.NICHES.every((n) => NXD.DOMAINS[n.domain] && n.kw.length > 0 && n.name));
+  ok("ids de nicho únicos", new Set(NXD.NICHES.map((n) => n.id)).size === 120);
+  ok("20 formatos publicitários na ordem da ordem final (1..20)", NXD.FORMATS.length === 20 && NXD.FORMATS.every((f, i) => f.id === i + 1) && /Demonstra/.test(NXD.FORMATS[0].name) && /Hero Shot/.test(NXD.FORMATS[19].name) && /Superprodu/.test(NXD.FORMATS[12].name));
+  const P = [
+    ["Creatina Monohidratada 300g Pote", "supplement"], ["Calça Jeans Masculina Slim Azul", "apparel"], ["Relógio Masculino Automático Aço Inoxidável", "watch"],
+    ["Perfume Masculino Eau de Parfum 100ml", "fragrance"], ["Biquíni Cortininha Verão Praia", "swim"], ["Smartphone Galaxy 128GB 5G", "tech"],
+    ["Tênis Running Masculino Amortecimento", "footwear"], ["Bolsa Feminina Tote Couro", "bags"], ["Forno Elétrico 48L Inox", "appliance"],
+    ["Cooktop 5 Bocas Vidro Temperado", "appliance"], ["Brinquedo Educativo Quebra-cabeça Infantil", "kids"], ["Furadeira de Impacto 650W", "tools"],
+    ["Sérum Facial Vitamina C Skincare", "beauty"], ["Café Especial em Grãos 500g", "coffee"], ["Brinco Argola Folheado a Ouro", "jewelry"],
+    ["Óculos de Sol Polarizado Unissex", "eyewear"], ["Fone de Ouvido Bluetooth sem fio", "audio"], ["Caixa de Som Bluetooth Portátil", "audio"],
+    ["Detergente Desinfetante Limpeza Pesada", "cleaning"], ["Suporte Veicular Magnético Acessório Automotivo", "auto"]
+  ];
+  const plans = P.map(([t, d]) => ({ t, d, c: NXD.classify({ title: t }), p: NXD.planCampaign({ title: t }, { seed: 1 }) }));
+  plans.forEach((x) => ok("classificação: " + x.t + " → " + x.d, x.c.status === "ok" && x.c.domain === x.d, JSON.stringify({ d: x.c.domain, s: x.c.confidence, n: x.c.niche && x.c.niche.name })));
+  plans.forEach((x) => ok("plano completo sem incompatibilidades: " + x.t, x.p.auditoria.ok && x.p.cenas.length === 9 && x.p.atividades.length === 5 && x.p.narracao.length >= 4 && x.p.formato.id >= 1 && !x.p.formato.bloqueio, JSON.stringify(x.p.auditoria.violacoes)));
+  const sig = (x) => x.p.cenarios.join("|");
+  ok("planos de famílias diferentes são distintos (cenários, música, figurino)", (() => { const fam = {}; plans.forEach((x) => { fam[x.p.classificacao.dominio] = fam[x.p.classificacao.dominio] || x; }); const L = Object.values(fam); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (sig(L[i]) === sig(L[j]) || (L[i].p.musica.style === L[j].p.musica.style && L[i].p.figurino === L[j].p.figurino)) return false; return L.length >= 15; })());
+  const get = (t) => plans.filter((x) => x.t === t)[0].p;
+  const jeans = get("Calça Jeans Masculina Slim Azul"), perf = get("Perfume Masculino Eau de Parfum 100ml"), rel = get("Relógio Masculino Automático Aço Inoxidável"), bik = get("Biquíni Cortininha Verão Praia"), cre = get("Creatina Monohidratada 300g Pote");
+  ok("jeans: editorial de moda, sem academia/boxe/shaker, sem girar a peça como objeto", !/academia|boxe|shaker|saco de pancada|treino/i.test(NXD.norm(JSON.stringify(jeans.cenas))) && /NÃO girar/.test(jeans.politicaDeGiro));
+  ok("relógio: macro do mostrador + pulso + órbita controlada; formato premium", /mostrador/.test(rel.cenarios.join(" ")) && /pulso/.test(rel.cenarios.join(" ")) && [16, 20, 2].indexOf(rel.formato.id) >= 0, rel.formato.nome);
+  ok("perfume: sensorial elegante com borrifada/órbita e reflexos", /borrifada/.test(perf.cenarios.join(" ")) && /órbita/.test(perf.politicaDeGiro) && [16, 20, 2].indexOf(perf.formato.id) >= 0, perf.formato.nome);
+  ok("biquíni: resort/piscina, sem ferramentas nem cozinha", /piscina|praia|resort/.test(NXD.norm(bik.cenarios.join(" "))) && !/oficina|furadeira|forno/.test(NXD.norm(JSON.stringify(bik.cenas))));
+  ok("creatina continua esportiva (academia/treino) — e é só mais um produto", /academia|treino/.test(NXD.norm(cre.cenarios.join(" "))) && cre.classificacao.dominio === "supplement");
+  ok("câmera/zoom/efeito/transição/música/voz/Hero/CTA presentes em todos os planos", plans.every((x) => x.p.movimentosDeCamera.length >= 3 && x.p.transicoes && x.p.efeitos && x.p.musica.style && x.p.musica.bpm.length === 2 && x.p.interpretacaoVocal && x.p.heroShot && /sacolinha aqui embaixo/.test(x.p.cta) && x.p.cenas.every((c) => c.zoom && c.camera)));
+  ok("variação por semente mantém a coerência (20 sementes × 20 produtos, zero incompatibilidades)", P.every(([t]) => { for (let s = 0; s < 20; s++) if (!NXD.planCampaign({ title: t }, { seed: s }).auditoria.ok) return false; return true; }));
+  const fam = (t) => NXD.classify({ title: t }).domain;
+  const selAuto = (t) => NXD.selectFormat(fam(t), { seed: 3 });
+  ok("seleção automática de formato sem escolha do usuário (≥ 5 formatos distintos entre os 20 produtos)", new Set(P.map(([t]) => selAuto(t).format.id)).size >= 5 && P.every(([t]) => selAuto(t).ok && selAuto(t).auto), JSON.stringify(P.map(([t]) => selAuto(t).format.id)));
+  ok("formatos que exigem prova real (7, 8, 9) nunca são escolhidos automaticamente", P.every(([t]) => [7, 8, 9].indexOf(selAuto(t).format.id) < 0));
+  ok("pedido de prova real sem prova fornecida é BLOQUEADO (demonstração simulada nunca vira prova)", [7, 8, 9].every((f) => { const r = NXD.selectFormat("cleaning", { format: f }); return r.ok === false && /PROVA REAL/.test(r.reason) && r.sugestao; }));
+  ok("com prova real fornecida, antes/depois vale para limpeza e continua bloqueado para perfume", NXD.selectFormat("cleaning", { format: 7, realProof: true }).ok === true && NXD.selectFormat("fragrance", { format: 7, realProof: true }).ok === false);
+  ok("teste de resistência bloqueado para joia/perfume/alimento mesmo com prova; permitido para ferramentas", ["jewelry", "fragrance", "food"].every((d) => !NXD.selectFormat(d, { format: 9, realProof: true }).ok) && NXD.selectFormat("tools", { format: 9, realProof: true }).ok);
+  ok("luxury premium bloqueado para ferramentas; humor bloqueado para relojoaria e perfumaria", NXD.selectFormat("tools", { format: 16 }).ok === false && NXD.selectFormat("watch", { format: 18 }).ok === false && NXD.selectFormat("fragrance", { format: 18 }).ok === false);
+  ok("formato incompatível pedido => o plano usa alternativa e registra o bloqueio", (() => { const p = NXD.planCampaign({ title: "Perfume Feminino Eau de Parfum 50ml" }, { format: 9, seed: 2 }); return p.formato.id !== 9 && /incompat|PROVA/.test(p.formato.bloqueio || "") && p.avisos.length > 0; })());
+  ok("os 20 formatos são alcançáveis (cada um aceito por ao menos um domínio)", NXD.FORMATS.every((f) => Object.keys(NXD.DOMAINS).some((d) => NXD.selectFormat(d, { format: f.id, realProof: true }).ok)), JSON.stringify(NXD.FORMATS.filter((f) => !Object.keys(NXD.DOMAINS).some((d) => NXD.selectFormat(d, { format: f.id, realProof: true }).ok)).map((f) => f.id)));
+  const unk = NXD.planCampaign({ title: "Zorblax X9" }, { seed: 1 }), emp = NXD.planCampaign({}, { seed: 1 });
+  ok("categoria desconhecida: 'inconclusivo', domínio genérico neutro, revisão visual exigida, nada inventado", unk.classificacao.status === "inconclusivo" && unk.classificacao.dominio === "generic" && unk.avisos.some((a) => /revisão visual/.test(a)) && /nada inventado/.test(unk.argumento));
+  ok("informação incompleta (vazio) não quebra e não inventa características", emp.classificacao.status === "inconclusivo" && !/Destaques:/.test(emp.narracao.join(" ")) && emp.auditoria.ok);
+  ok("características só entram na narração quando fornecidas pelo anúncio", /Destaques: bateria 5000mAh/.test(NXD.planCampaign({ title: "Smartphone Galaxy", features: ["bateria 5000mAh"] }, { seed: 1 }).narracao.join(" ")) && !/Destaques/.test(NXD.planCampaign({ title: "Smartphone Galaxy" }, { seed: 1 }).narracao.join(" ")));
+  const bad = (txt, dom, key) => { const o = {}; o[key || "activities"] = [txt]; return !NXD.auditCompat(o, dom).ok; };
+  ok("regressão: calça jeans + preparo de suplemento/shaker é rejeitada", bad("preparo da dose com shaker na bancada da academia", "apparel"));
+  ok("regressão: perfume + narração de ganho de massa muscular é rejeitada", bad("ganho de massa muscular em poucas semanas", "fragrance", "narration"));
+  ok("regressão: relógio + demonstração culinária é rejeitada", bad("mão cozinha na frigideira e assa no forno", "watch", "scenarios"));
+  ok("regressão: creatina + 'acabamento firme da embalagem' como benefício principal é rejeitada", !NXD.auditCompat({ argument: "acabamento firme da embalagem" }, "supplement").ok && NXD.auditCompat({ argument: "constância no treino com suplementação" }, "supplement").ok);
+  ok("regressão: biquíni + direção de ferramentas industriais é rejeitada", bad("oficina com furadeira e serra na bancada industrial", "swim", "direction"));
+  ok("o auditor é semântico: sinônimos e flexões fora dos exemplos também são detectados", bad("treinando muito para hipertrofia", "watch") && bad("usando a panela e o fogão", "jewelry") && bad("aplicando creatina no copo", "apparel") && !bad("tecido com ótimo caimento", "apparel"));
+  ok("o mesmo texto vale num domínio e é inválido em outro (relação produto×ação, não lista banida)", !bad("treino pesado na academia", "supplement") && bad("treino pesado na academia", "fragrance") && !bad("receita na cozinha", "appliance") && bad("receita na cozinha", "bags"));
+}
+
