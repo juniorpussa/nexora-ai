@@ -121,6 +121,17 @@ section("6. Plano cinematográfico estruturado + quality gate pré-geração (ca
     ok("15s: 12–18 planos e ≥ 8 cenas independentes", P15.planos.length >= 12 && P15.planos.length <= 18 && P15.cenasIndependentes >= 8, P15.planos.length + " planos / " + P15.cenasIndependentes + " cenas");
     ok("15s: ≥ 4 timbres de whoosh distintos", new Set(P15.planos.map((p) => p.whoosh.tipo)).size >= 4);
     ok("15s: produto reconhecível 55–68% do tempo", (() => { const x = P15.planos.filter((p) => p.produtoReconhecivel).reduce((a, p) => a + p.duracaoS, 0) / 15; return x >= 0.55 && x <= 0.68; })());
+    [10, 15, 20, 30].forEach((sec) => {
+      const pl = V.planoCinematografico(sec).planos;
+      ok(sec + "s: 1º plano mostra o produto reconhecível e dura ≤ 1,2 s", pl[0].produtoReconhecivel && pl[0].duracaoS <= 1.2 + 1e-6, pl[0].duracaoS + "s");
+    });
+    (() => {
+      const cam = V.cameraAt, mv = { z0: 1, z1: 1.2, pan: 20, punch: { amt: 0.06, dur: 0.2 }, whip: { dir: 1, dur: 0.18 }, ramp: false, settle: false };
+      const a = cam(mv, 0, 0, 1080), b = cam(mv, 1, 1, 1080);
+      ok("câmera: zoom realmente cresce de z0 a z1 e o punch/whip decaem a zero", a.scale > 1 && Math.abs(b.scale - 1.2) < 1e-9 && b.panX === 20, JSON.stringify([a, b]));
+      ok("câmera: whip desloca lateralmente no corte e volta ao pan base", a.panX > -20 + 1 && Math.abs(cam(mv, 0.5, 0.5, 1080).panX) < 1e-9);
+      ok("câmera: settle estabiliza (derivada final ≈ 0)", (() => { const s = Object.assign({}, mv, { settle: true, punch: null, whip: null }); return Math.abs(cam(s, 1, 1, 1080).scale - cam(s, 1, 0.99, 1080).scale) < 0.003; })());
+    })();
     const gb = V.gatePreGeracao(15, { hero: true, nome: "Creatina Hardcore", script: "Conheça a Creatina Hardcore. Acabamento firme que faz diferença. Toque na sacolinha e garanta a sua!", productText: "Creatina Hardcore 300g" });
     ok("gate BLOQUEIA roteiro com frase genérica antes de gastar créditos", !gb.ok && gb.bloqueios.some((b) => /^roteiro_/.test(b.id)), JSON.stringify(gb.bloqueios));
     const gn = V.gatePreGeracao(15, { hero: false, nome: "" });

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <script>
@@ -7541,13 +7541,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
 
         if (seg.v5Move) { // V5.2: punch-in/out controlado + pan horizontal suave (0ms, sem cross-dissolve/flash); produto de apresentação fica em 1.04x–1.08x
-          const mv = seg.v5Move; let ee = smoothCurve;
-          if (mv.ramp) ee = Math.pow(ee, 1.8); // V5.5 speed-ramp: começa lento e acelera na saída do plano
-          if (mv.settle) ee = 1 - Math.pow(1 - ee, 2.2); // V5.5: estabiliza no final (leitura nítida da marca e da CTA)
-          const tlv = (typeof p === "number" ? p : 0) * (seg.dur || 1);
-          scale = mv.z0 + (mv.z1 - mv.z0) * ee; panX = mv.pan * (ee * 2 - 1); panY = 0; angle = 0;
-          if (mv.punch && mv.punch.amt > 0) { scale *= 1 + mv.punch.amt * Math.pow(Math.max(0, 1 - tlv / mv.punch.dur), 2); } // micro-zoom de impacto no corte
-          if (mv.whip) { const wd = Math.pow(Math.max(0, 1 - tlv / mv.whip.dur), 2); panX += mv.whip.dir * canvas.width * 0.03 * wd; scale *= 1 + 0.07 * wd; } // V5.5 whip-pan lateral de ~0,18s (a escala extra cobre as bordas)
+          const mv = seg.v5Move, tlv = (typeof p === "number" ? p : 0) * (seg.dur || 1);
+          const nxCam = window.NX_V5.cameraAt(mv, tlv, smoothCurve, canvas.width); // v5.9: mesma função pura validada nos testes (rampa, estabilização, punch e whip-pan)
+          scale = nxCam.scale; panX = nxCam.panX; panY = 0; angle = 0;
         }
         const finalPanX = seg.v5Move ? panX : (isContinuousNative ? 0 : (panX + (isHumanSegNow ? 0 : jPan * dir)));
         if (seg.sportReveal && activeDrawable) {
@@ -19087,8 +19083,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-v5-commercial.js?v=590"></script>
-  <script src="./nexora-homologacao.js?v=590"></script>
+  <script src="./nexora-v5-commercial.js?v=600"></script>
+  <script src="./nexora-homologacao.js?v=600"></script>
 
 <script>
 (function(){

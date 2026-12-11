@@ -118,11 +118,12 @@
     return out;
   }
   function planRange(sec) { var f = (Number(sec) || 15) / 15; return { min: Math.round(14 * f), max: Math.round(18 * f) }; }
-  var PRODUCT_TARGET = 0.6;
+  var PRODUCT_TARGET = 0.62;
   function timeline(sec) {
     sec = Number(sec) || 15;
-    var short = sec <= 12, hero = short ? 3.0 : 3.2, b1 = short ? 3.4 : 4.6, n = actionCount(sec), P = productCount(sec), k1 = short ? 3 : 4;
-    var b1prod = Number((b1 * 0.6).toFixed(2)), bpTotal = Math.max(P * 0.9, sec * PRODUCT_TARGET - hero - b1prod), bpDur = bpTotal / P;
+    var short = sec <= 12, hero = short ? 3.0 : 3.2, b1 = short ? 3.8 : 4.6, n = actionCount(sec), P = productCount(sec), k1 = 4;
+    // V5.9: ABERTURA COM O PRODUTO — o 1º plano é um "teaser" do palco (fatia final do clipe do Bloco 1, produto já em cena) de 0,9–1,0 s (< 1,2 s); depois vêm 1 plano de impacto e 2 planos do produto no palco
+    var teaser = short ? 0.9 : 1.0, b1prod = Number((b1 * 0.5).toFixed(2)), b1prodAll = b1prod + teaser, bpTotal = Math.max(P * 0.9, sec * PRODUCT_TARGET - hero - b1prodAll), bpDur = bpTotal / P;
     var per = (sec - hero - b1 - bpTotal) / n;
     var pcs = [], c = Math.max(1, Math.min(3, Math.floor(per / 0.7))), i;
     // V5.6: microcortes — cada clipe de ação (exceto a demonstração, contínua) vira 2 planos de >= ~0,5s sincronizados à batida de 140 BPM
@@ -137,7 +138,7 @@
       var di = demoVariant(sec); if (di < pcs.length && per / (pcs[di] + 1) >= 0.45) { pcs[di]++; continue; }
       break;
     }
-    return { sec: sec, hero: hero, b1: b1, b1prod: b1prod, n: n, P: P, S: 0, per: per, pcs: pcs, pc: pcs[0], k1: k1, bpDur: bpDur, bpTotal: bpTotal, bpc: bpc };
+    return { sec: sec, hero: hero, b1: b1, b1prod: b1prod, teaser: teaser, n: n, P: P, S: 0, per: per, pcs: pcs, pc: pcs[0], k1: k1, bpDur: bpDur, bpTotal: bpTotal, bpc: bpc };
   }
   // zoom: produto SEMPRE 1.04x–1.08x (nunca corta a embalagem); aproximação macro do rótulo 1.04x→1.15x (+8–15%); planos de ação: zoom de acompanhamento + micro-zoom de impacto (5–12% em 0,10–0,25s) em cada corte.
   var B1_Z = [[1.07, 1.00], [1.00, 1.05], [1.06, 1.02], [1.04, 1.08]];
@@ -172,9 +173,11 @@
       };
       if (b.kind === "b1") {
         // 4 planos em 4,6s: 2 de impacto (energia) + 2 do produto no palco (>= 2,7s de produto); fatias do clipe: 1ª metade = gancho, 2ª metade = palco
-        var kh = tl.k1 - 2, hookDur = (tl.b1 - tl.b1prod) / kh, prodDur = tl.b1prod / 2, s0 = tl.sec <= 12 ? 0.12 : 0, s1 = tl.sec <= 12 ? 0.96 : 1, mid = s0 + (s1 - s0) * 0.5, k;
-        for (k = 0; k < kh; k++) mk(k, hookDur, s0 + (mid - s0) * k / kh, s0 + (mid - s0) * (k + 1) / kh, B1_Z[k % 3], (k % 2 ? -10 : 10), null, k > 0);
-        for (k = 0; k < 2; k++) mk(kh + k, prodDur, mid + (s1 - mid) * k / 2, mid + (s1 - mid) * (k + 1) / 2, B1_PZ[k], -lastSign * 20, { product: true, b1Product: true }, k === 0);
+        // V5.9: [teaser do produto 0–1,0s] + [impacto] + 2 planos do produto no palco. Fatias do clipe: impacto = início; produto = meio→3/4; teaser = fim (palco assentado com o produto), sem sobreposição
+        var hookDur = tl.b1 - tl.b1prod - tl.teaser, prodDur = tl.b1prod / 2, s0 = tl.sec <= 12 ? 0.12 : 0, s1 = tl.sec <= 12 ? 0.96 : 1, mid = s0 + (s1 - s0) * 0.46, midEnd = s0 + (s1 - s0) * 0.78, tz0 = s0 + (s1 - s0) * 0.80, tz1 = s1 - (s1 - s0) * 0.02, k;
+        mk(0, tl.teaser, tz0, tz1, [1.04, 1.08], 20, { product: true, b1Product: true, b1Teaser: true }, false);
+        mk(1, hookDur, s0, s0 + (mid - s0) * 0.9, B1_Z[0], -10, null, true);
+        for (k = 0; k < 2; k++) mk(2 + k, prodDur, mid + (midEnd - mid) * k / 2, mid + (midEnd - mid) * (k + 1) / 2, B1_PZ[k], (k % 2 ? 20 : -20), { product: true, b1Product: true }, k === 0);
       } else if (b.kind === "b2") {
         var pc = tl.pcs[b.variant] || 1, dp = tl.per / pc, span = dp / 5, st = 0.05 + ((b.variant % 3) * 0.03);
         for (var j = 0; j < pc; j++) {
@@ -287,6 +290,17 @@
     var ganho = 0, maxAuto = 0, pend = []; linhas.forEach(function (l) { if (l.automatico) { ganho += l.pontos; maxAuto += l.max; } else pend.push(l.categoria + " (" + l.max + " pts)"); });
     return { linhas: linhas, pontosAutomaticos: Math.round(ganho * 10) / 10, maximoAutomatico: maxAuto, pendenteRevisaoHumana: pend, criticos: (mp && mp.criticos) || [], aviso: "estimativa técnica parcial; NÃO é a nota final nem prova de excelência artística" };
   }
+  // V5.9: TRANSFORMAÇÃO DE CÂMERA (função PURA usada pelo renderizador e pelos testes): escala + deslocamento por plano, com rampa, estabilização, punch e whip
+  // mv = plano.v5Move; tl = tempo decorrido no plano (s); ee = progresso suavizado 0..1 do plano; canvasW = largura do canvas
+  function cameraAt(mv, tl, ee, canvasW) {
+    ee = Math.min(1, Math.max(0, ee));
+    if (mv.ramp) ee = Math.pow(ee, 1.8); // speed-ramp: começa lento e acelera
+    if (mv.settle) ee = 1 - Math.pow(1 - ee, 2.2); // estabiliza no final (leitura da marca)
+    var scale = mv.z0 + (mv.z1 - mv.z0) * ee, panX = mv.pan * (ee * 2 - 1);
+    if (mv.punch && mv.punch.amt > 0) scale *= 1 + mv.punch.amt * Math.pow(Math.max(0, 1 - tl / mv.punch.dur), 2);
+    if (mv.whip) { var wd = Math.pow(Math.max(0, 1 - tl / mv.whip.dur), 2); panX += mv.whip.dir * canvasW * 0.03 * wd; scale *= 1 + 0.07 * wd; }
+    return { scale: scale, panX: panX };
+  }
   function auditPlan(sec, its) {
     its = its || [];
     var rg = planRange(sec), checks = [];
@@ -326,6 +340,7 @@
     add("whooshes_direcionais", Object.keys(kinds).length >= 4, Object.keys(kinds).length + " timbres de whoosh planejados (rápido/grave/metálico/ascendente/reverso/descendente)");
     add("whoosh_em_cada_corte", its.length > 0 && its.every(function (x) { return x.act && typeof x.act.sfxKind === "number"; }), "whoosh cravado no frame de CADA troca de plano (" + its.length + " cortes, pico em t=corte)");
     add("movimento_em_todo_plano", its.every(function (x) { return x.v5Move && (Math.abs(x.v5Move.z1 - x.v5Move.z0) > 0.005 || x.v5Move.pan || x.v5Move.punch || x.v5Move.whip); }), "todo plano tem zoom/deslocamento/punch (nenhum corte seco sem reforço)");
+    add("abertura_com_produto", its.length > 0 && !!(its[0].act && its[0].act.product) && its[0].nxDur <= 1.2 + 1e-6, its.length ? "1º plano " + its[0].nxDur.toFixed(2) + "s " + (its[0].act && its[0].act.product ? "com o produto" : "SEM produto") + " (exigido: produto reconhecível nos primeiros 1,2 s)" : "sem planos");
     var demo = its.filter(function (x) { return x.act && x.act.demo; });
     add("demonstracao_real", demo.length > 0, demo.length ? "demonstração real de uso (" + demo[0].act.demoKey + ") com sons de uso" : "ausente");
     var scenes = {}; its.forEach(function (x) { scenes[x.cutIdx] = 1; });
@@ -1352,7 +1367,7 @@
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
