@@ -122,3 +122,12 @@ Regra de honestidade: testes verdes ≠ 62 módulos prontos. "Testado" = coberto
 ## Próximos passos locais possíveis
 - Medição de custo/tempo em produção após a homologação.
 - Acionar a re-mixagem automática a partir da triagem (hoje é sugerida, não automática).
+
+## v7.0 — QUALITY FIRST (comando supremo "Hollywood Absolute Masterpiece")
+Checkpoint recuperável: tag git `checkpoint-v6.7-estavel` (= c983cbd). Para voltar: `git checkout checkpoint-v6.7-estavel`.
+
+**Implementado e testado localmente (planejamento, não prova audiovisual):**
+- `nexora-quality.js`: matriz de 100 pontos (12 critérios), falha crítica limita a nota a 79, critério sem evidência = 0 ("não avaliado"), nunca 10/10 automático (exige revisão humana nominal); storyboard por cena derivado do plano (campos sem fonte = `a_definir_na_geracao`, nada inventado) + validação Nível 1 (9 cenas, gancho, Hero, repetição, produto protagonista); mapa dos 20 papéis da agência para módulos reais (lacunas marcadas "parcial"); orçamento consolidado de homologação multinicho (só USD documentado). Testes: seção em `tests/quality.inc.js` (10 verificações).
+- Ainda NÃO ligado ao index.html/fluxo de produção (módulo isolado até haver evidências reais para alimentá-lo).
+
+**Pendente / bloqueado (não declarado como feito):** auditoria atualizada de modelos externos (Veo, Runway, Seedance, Sora, Luma, Hailuo, Wan, ElevenLabs etc.) com preços/disponibilidade na conta; testes audiovisuais pagos (aguardam autorização financeira: jeans US$ 0,425; demais no `orcamentoHomologacao`); homologação multinicho (5 categorias); whoosh sincronizado ao quadro validado no MP4; revisão auditiva humana; Quality Lock (só após 10/10 humano); fase de otimização de custo (só depois). Etapas 17–24 da ordem dependem de geração real.
