@@ -5861,6 +5861,7 @@ async function readUserCredits(env, userId) {
 
 // V5.10: FILA PERSISTENTE NO SERVIDOR (tabela nx_v5_jobs; ver supabase/nx_v5_jobs.sql). Só REGISTRA e LISTA jobs — nunca altera débito/estorno. Qualquer falha é silenciosa.
 const V5_JOB_TTL_MS = 30 * 60 * 1000;
+const V5_RESUME_TTL_MS = 7 * 24 * 3600 * 1000; // v8.2: janela de RETOMADA explícita (só jobs 'done' do mesmo usuário e da mesma produção)
 const v5RunId = (x) => String(x || "").replace(/[^A-Za-z0-9_|:.\-]/g, "").slice(0, 80);
 function v5JobHeaders(env, extra) { return { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(extra || {}) }; }
 async function v5JobPut(env, userId, clientRun, step, fields) {
@@ -5874,13 +5875,25 @@ async function v5JobPut(env, userId, clientRun, step, fields) {
     return r.ok;
   } catch (_) { return false; }
 }
-async function v5JobList(env, userId, clientRun) {
+async function v5JobList(env, userId, clientRun, resume) {
   try {
     const run = v5RunId(clientRun);
     if (!run || !userId || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return [];
-    const since = new Date(Date.now() - V5_JOB_TTL_MS).toISOString();
-    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/nx_v5_jobs?user_id=eq.${encodeURIComponent(userId)}&client_run=eq.${encodeURIComponent(run)}&updated_at=gte.${encodeURIComponent(since)}&state=neq.failed&select=step,status_url,response_url,charged,regen_token,video_url,state`, { headers: v5JobHeaders(env), signal: AbortSignal.timeout(3000) });
+    const since = new Date(Date.now() - (resume ? V5_RESUME_TTL_MS : V5_JOB_TTL_MS)).toISOString();
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/nx_v5_jobs?user_id=eq.${encodeURIComponent(userId)}&client_run=eq.${encodeURIComponent(run)}&updated_at=gte.${encodeURIComponent(since)}&state=${resume ? "eq.done" : "neq.failed"}&select=step,status_url,response_url,charged,regen_token,video_url,state`, { headers: v5JobHeaders(env), signal: AbortSignal.timeout(3000) });
     return r.ok ? await r.json() : [];
+  } catch (_) { return []; }
+}
+// v8.2: produções recuperáveis do PRÓPRIO usuário (7 dias): agrupa jobs 'done' por client_run. Nunca lista outro usuário, nunca 'usdpool', nunca registros de regeneração.
+async function v5RunList(env, userId) {
+  try {
+    if (!userId || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return [];
+    const since = new Date(Date.now() - V5_RESUME_TTL_MS).toISOString();
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/nx_v5_jobs?user_id=eq.${encodeURIComponent(userId)}&updated_at=gte.${encodeURIComponent(since)}&state=eq.done&client_run=neq.usdpool&select=client_run,step,charged,updated_at&limit=2000`, { headers: v5JobHeaders(env), signal: AbortSignal.timeout(3500) });
+    if (!r.ok) return [];
+    const by = {};
+    for (const x of await r.json()) { if (/\|regen$/.test(x.client_run)) continue; const g = by[x.client_run] || (by[x.client_run] = { clientRun: x.client_run, clips: 0, credits: 0, updatedAt: x.updated_at }); g.clips++; g.credits += Number(x.charged) || 0; if (x.updated_at > g.updatedAt) g.updatedAt = x.updated_at; }
+    return Object.values(by).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, 10);
   } catch (_) { return []; }
 }
 // ============================================================================
@@ -5932,7 +5945,8 @@ async function handleV5Action(action, body, ctx) {
   }
   const tk = await verifyV5Token(env, body.token, user.id);
   if (!tk) return jsonResponse({ error: "Sessão do comercial V5.0 inválida ou expirada — gere novamente.", code: "V5_BAD_TOKEN" }, 400);
-  if (action === "v5_jobs") return jsonResponse({ ok: true, jobs: await v5JobList(env, user.id, body.clientRun), charged: 0 });
+  if (action === "v5_jobs") return jsonResponse({ ok: true, jobs: await v5JobList(env, user.id, body.clientRun, body.resume === true), charged: 0 });
+  if (action === "v5_runs") return jsonResponse({ ok: true, runs: await v5RunList(env, user.id), charged: 0 });
   const step = String(body.step || "").trim();
   if (!v5StepAllowed(step, tk.sec)) return jsonResponse({ error: "Passo V5.0 não permitido.", code: "V5_BAD_STEP" }, 400);
   if (action === "v5_job_mark") { // o cliente informa o desfecho do job (concluído com a URL do vídeo, ou falho) — só informativo
@@ -6018,7 +6032,8 @@ async function handleV5Action(action, body, ctx) {
     const statusUrl = normalizeFalQueueUrl(upData.status_url || upData.statusUrl) || buildQueueUrlFromRequestId(endpoint, upData.request_id || upData.requestId);
     const responseUrl = normalizeFalQueueUrl(upData.response_url || upData.responseUrl) || (statusUrl ? statusUrl.replace(/\/status\/?$/, "") : "");
     const media = extractMediaUrls(upData);
-    if (isVideo && statusUrl && body.clientRun) await v5JobPut(env, user.id, body.clientRun, step, { status_url: statusUrl, response_url: responseUrl || null, charged: debited, state: "submitted", video_url: null });
+    if (isVideo && statusUrl && body.clientRun && salt > 0) await v5JobPut(env, user.id, v5RunId(body.clientRun).slice(0, 73) + "|regen", step.slice(0, 22) + "#" + Date.now().toString(36), { status_url: statusUrl, response_url: responseUrl || null, charged: debited, state: "submitted", video_url: null }); // v8.2: regeneração (salt) registrada em livro SEPARADO — nunca sobrescreve o job original
+    else if (isVideo && statusUrl && body.clientRun) await v5JobPut(env, user.id, body.clientRun, step, { status_url: statusUrl, response_url: responseUrl || null, charged: debited, state: "submitted", video_url: null });
     return jsonResponse({
       ...upData, ok: true, step, engine: endpoint, statusUrl, responseUrl,
       ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}), ...(media.videoUrl ? { videoUrl: media.videoUrl } : {}),
@@ -6134,7 +6149,7 @@ export async function onRequestPost(context) {
     }
 
     // COMERCIAL V5.0 (3 blocos): passos tratados aqui; débito de créditos só nos vídeos, com estorno
-    if (action === "v5_start" || action === "v5_step" || action === "v5_jobs" || action === "v5_job_mark") {
+    if (action === "v5_start" || action === "v5_step" || action === "v5_jobs" || action === "v5_runs" || action === "v5_job_mark") {
       return handleV5Action(action, body, { env, falKey, user });
     }
 

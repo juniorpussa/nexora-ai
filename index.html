@@ -9309,7 +9309,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let lastClipErrorMsg = "";
 
       // v5.6.2: no V5 o teto só vale quando NÃO há job ativo nem na fila (fal.ai); enquanto houver, reagenda a verificação (cada job tem seu próprio teto de 600s no polling)
-      const nxV5JobsBusy = () => { const g = window.__nxV5Sem; return Boolean(nxV5On && g && (g.active > 0 || (g.q && g.q.length > 0))); };
+      const nxV5JobsBusy = () => { const g = window.__nxV5Sem; return Boolean(nxV5On && g && (g.active > 0 || (g.aux || 0) > 0 || (g.q && g.q.length > 0))); };
       let deadlineTimer = null;
       const nxArmDeadline = (ms) => { deadlineTimer = setTimeout(() => {
         if (nxV5JobsBusy() && performance.now() - globalStart < (limitSec + 600) * 1000) { nxArmDeadline(15000); return; }
@@ -10065,6 +10065,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               window.__nxV5Gate = nxGate;
               if (!nxGate.ok) throw new Error("Plano bloqueado antes de gastar créditos: " + nxGate.bloqueios.map((x) => x.id + (x.info ? " (" + String(x.info).slice(0, 90) + ")" : "")).join("; "));
             }
+            { const rr = window.__nxV5ResumeRun; if (rr && rr.sec === targetSec && Array.isArray(rr.urls)) { rr.urls.forEach((u, i) => { if (u && !readyClipUrls[i]) readyClipUrls[i] = u; }); window.__nxV5ResumeRun = null; /* v8.2: uso ÚNICO — um novo comercial nunca reaproveita clipes antigos automaticamente */ } }
             await window.NX_V5.generate({
               signal: runSignal, sec: targetSec, hero: window.__nxHeroPngDataUrl || "", readyClipUrls,
               onStatus: (i, msg) => { if (pipeStates[i]) { pipeStates[i].status = msg; if (/^❌/.test(msg)) { cutErrors[i] = msg; lastClipErrorMsg = msg; } } },
@@ -19143,7 +19144,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=820"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=830"></script>
+  <script src="./nexora-v5-commercial.js?v=831"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>

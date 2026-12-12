@@ -49,6 +49,7 @@
       el.addEventListener("click", function () { el.dataset.min = el.dataset.min === "1" ? "0" : "1"; el.setAttribute("aria-expanded", el.dataset.min === "1" ? "false" : "true"); stgRender(); });
       var st = document.getElementById("stage"), host = st && st.closest ? (st.closest(".card") || st.parentNode) : null;
       if (host && host.parentNode) host.parentNode.insertBefore(el, host.nextSibling); else document.body.appendChild(el);
+      try { resumeUI(); } catch (e) {}
     }
     var now = Date.now(), run = false, h = '<b style="color:#fde047">' + (el.dataset.min === "1" ? "▸" : "▾") + ' ⏱ Tempos reais da produção</b>';
     if (el.dataset.min !== "1") {
@@ -1576,7 +1577,7 @@
     var markServer = function (name, state, url) { try { api({ task: "v5_job_mark", token: cache.token, clientRun: runKey, step: name, state: state, videoUrl: url || "" }, signal).catch(function () {}); } catch (e) {} };
     var vidStep = async function (blockIdx, name, extra, label) {
       var last, noRec = Boolean(extra && extra.salt); // regenerações (salt) nunca reaproveitam job antigo
-      if (!noRec) { await syncOnce(); extra = Object.assign({ clientRun: runKey }, extra || {}); }
+      if (!noRec) { await syncOnce(); extra = Object.assign({ clientRun: runKey }, extra || {}); } else extra = Object.assign({ clientRun: runKey }, extra || {}); /* v8.2: o servidor grava a regeneração (salt) num livro separado, sem tocar no job original */
       for (var t = 0; t < 2; t++) {
         teleTry(name); await acquire();
         try {
@@ -1664,7 +1665,7 @@
         var src = await getMockSrc(), res = null;
         for (var t = 0; t < 2 && !res; t++) {
           var u = await imgStep("mockup:" + dir, { imageUrl: src, salt: (salt || 0) + t * 3, strict: t > 0 }, "mockup premium " + MOCK_NAMES[dir] + " (Nano Banana Pro)" + (t ? " — identidade estrita" : ""), idxs, 2);
-          var chk = null; try { chk = await api({ task: "mockup_fidelity_check", original: src, result: u }, signal); } catch (ce) { if (fatal(ce)) throw ce; }
+          var chk = null; gs.aux = (gs.aux || 0) + 1; /* v8.2: auditoria de fidelidade conta como trabalho ativo (o teto global não dispara no intervalo entre jobs) */ try { chk = await api({ task: "mockup_fidelity_check", original: src, result: u }, signal); } catch (ce) { if (fatal(ce)) throw ce; } finally { gs.aux--; }
           rec.tentativas.push({ ok: !chk || chk.ok !== false, inconclusivo: !chk || chk.inconclusive === true, problemas: chk && chk.issues || [], textoOriginal: chk && chk.originalText || "", textoGerado: chk && chk.resultText || "" });
           if (!chk || chk.ok !== false) res = u; else idxs.forEach(function (i) { st(i, "mockup reprovado na fidelidade (" + (chk.issues || []).join("; ").slice(0, 140) + ")" + (t ? "" : " — nova tentativa estrita")); });
         }
@@ -2009,8 +2010,41 @@
   var APPROVED_TRACK = { id: "track-008", file: "tracks/track-008.mp3", title: "Hit and Run", bpm: 140, energetic: true, punch: 8.8, rmsDb: -11.5, duration: 40, category: "Sport & Gym", approvedIn: "V5.4", note: "Trilha aprovada: nenhuma versão pode substituí-la; o catálogo guarda BPM/energia/punch como referência." };
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
+  // ---------------------------------------------------------------- V8.2: RETOMAR PRODUÇÃO INTERROMPIDA × CRIAR NOVO COMERCIAL ORIGINAL (sem custo; só clipes 'done' do MESMO usuário e da MESMA produção, janela de 7 dias)
+  async function v82Token(sec) { var r = await api({ task: "v5_start", durationSec: sec }); return r.token; }
+  async function listRecoverable() { var tk = await v82Token(15), r = await api({ task: "v5_runs", token: tk }); return (r && r.runs) || []; }
+  async function resumeRun(runKey) {
+    var sec = Number(String(runKey).split("|")[0]) || 15, bl = blocks(sec), tk = await v82Token(sec);
+    var r = await api({ task: "v5_jobs", token: tk, clientRun: runKey, resume: true }), urls = new Array(bl.length).fill(null), n = 0;
+    ((r && r.jobs) || []).forEach(function (j) {
+      if (!j.video_url || !/^https:\/\/[a-z0-9.-]*fal\.(media|run|ai)\//i.test(j.video_url)) return;
+      bl.forEach(function (b, i) { var nm = b.kind === "b1" ? "video_b1" : b.kind === "b3" ? "video_b3" : "video_" + b.kind + ":" + b.variant; if (nm === j.step && !urls[i]) { urls[i] = j.video_url; n++; window.__nxV5ClipMeta = window.__nxV5ClipMeta || {}; window.__nxV5ClipMeta[j.video_url] = { v: VERSION, kind: b.kind, variant: b.variant, sanitized: true, resumed: true }; } });
+    });
+    window.__nxV5ResumeRun = { runKey: runKey, sec: sec, urls: urls, count: n, total: bl.length, at: Date.now() };
+    return window.__nxV5ResumeRun;
+  }
+  function newOriginal() { window.__nxV5ResumeRun = null; try { localStorage.removeItem(JOBS_KEY); } catch (e) {} window.__nxV5Cache = null; return true; }
+  function resumeUI() {
+    if (document.getElementById("nxV82Resume")) return;
+    var host = document.getElementById("nxV5TimePanel"); if (!host || !host.parentNode) return;
+    var box = document.createElement("div"); box.id = "nxV82Resume";
+    box.style.cssText = "display:block;width:100%;box-sizing:border-box;margin-top:8px;background:rgba(8,12,20,.94);border:1px solid #334155;border-radius:10px;padding:8px 12px;font:11px/1.55 system-ui,sans-serif;color:#cbd5e1";
+    box.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" id="nxV82BtnResume" style="flex:1 1 150px;padding:6px 8px;border-radius:8px;border:1px solid #22c55e;background:#052e16;color:#bbf7d0;font-weight:700;cursor:pointer">♻ Retomar produção interrompida</button><button type="button" id="nxV82BtnNew" style="flex:1 1 150px;padding:6px 8px;border-radius:8px;border:1px solid #38bdf8;background:#082f49;color:#bae6fd;font-weight:700;cursor:pointer">✨ Criar novo comercial original</button></div><div id="nxV82Msg" style="margin-top:6px;opacity:.9"></div>';
+    host.parentNode.insertBefore(box, host.nextSibling);
+    var msg = function (h) { document.getElementById("nxV82Msg").innerHTML = h; };
+    document.getElementById("nxV82BtnNew").addEventListener("click", function () { newOriginal(); msg("Novo comercial original: nenhum clipe antigo será reutilizado."); });
+    document.getElementById("nxV82BtnResume").addEventListener("click", async function () {
+      msg("Procurando produções recuperáveis (7 dias, sem custo)...");
+      try {
+        var runs = await listRecoverable();
+        if (!runs.length) { msg("Nenhuma produção com clipes concluídos nos últimos 7 dias."); return; }
+        msg(runs.map(function (x, k) { return '<button type="button" data-run="' + String(x.clientRun).replace(/"/g, "") + '" style="margin:2px 4px 2px 0;padding:4px 8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;cursor:pointer">' + x.clientRun.split("|").slice(0, 2).join(" • ") + " — " + x.clips + " clipes — " + new Date(x.updatedAt).toLocaleString() + "</button>"; }).join(""));
+        document.getElementById("nxV82Msg").querySelectorAll("button[data-run]").forEach(function (b) { b.addEventListener("click", async function () { try { var r = await resumeRun(b.getAttribute("data-run")); msg("Retomada armada: " + r.count + "/" + r.total + " clipes recuperados (0 créditos). Clique em Gerar Vídeo para montar com eles; o botão “Criar novo comercial original” cancela."); } catch (e) { msg("Falha ao armar a retomada: " + (e && e.message || e)); } }); });
+      } catch (e) { msg("Não foi possível listar (" + (e && e.message || e) + ")."); }
+    });
+  }
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, repairScript: repairScript, clicheHits: clicheHits, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
@@ -2019,4 +2053,5 @@
     blobs: function () { return (window.__nxV5Cache && window.__nxV5Cache.blobs) || {}; },
     frameAudit: function () { return (window.__nxV5Cache && window.__nxV5Cache.frameAudit) || null; }
   };
+  try { document.addEventListener("DOMContentLoaded", function () { try { stgRender(); } catch (e) {} }); if (document.readyState !== "loading") stgRender(); } catch (e) {} // v8.2: seção de tempos/retomada visível desde o carregamento
 })();

@@ -213,7 +213,7 @@ section("6b. Fila persistente no servidor (nx_v5_jobs) — com fetch simulado");
     ok("servidor: id de execução é sanitizado", M.v5RunId("15|sp<script>ort|1;DROP") === "15|spscriptort|1DROP");
   })().catch((e) => ok("fila do servidor", false, String(e)));
   ok("SQL da fila presente e sem acesso público (RLS)", fs.existsSync(path.join(root, "supabase/nx_v5_jobs.sql")) && /enable row level security/.test(read("supabase/nx_v5_jobs.sql")));
-  ok("rotas v5_jobs/v5_job_mark roteadas e débito/estorno intactos", /action === "v5_jobs" \|\| action === "v5_job_mark"/.test(gen) && /deductUserCredits\(env, user\.id, creditCost/.test(gen) && /refundUserCredits\(env, user\.id, debited/.test(gen));
+  ok("rotas v5_jobs/v5_job_mark roteadas e débito/estorno intactos", /action === "v5_jobs" \|\| action === "v5_runs" \|\| action === "v5_job_mark"/.test(gen) && /deductUserCredits\(env, user\.id, creditCost/.test(gen) && /refundUserCredits\(env, user\.id, debited/.test(gen));
 }
 
 section("7. Ferramentas");
