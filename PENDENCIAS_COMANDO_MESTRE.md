@@ -277,3 +277,8 @@ Sem expor chave: botão "TESTE 04" no painel de homologação (conta em `HOMOLOG
 - Causas-raiz: (1) higienização automática disparada ao restaurar a foto (sem gate); (2) retomada parcial pegava a duração do seletor (revertia a 10 s) e consumia os marcadores no clique; (3) painel de retomada só existia junto do painel de tempos; (4) `resumeComplete` era chamado ao fim de `generate()`, antes do MP4 exportado.
 - Corrigido: trava paga cliente+servidor, painel permanente + motor de recuperação, duração original, marcadores persistentes, conclusão só após export. Teste: `tests/e2e-recovery.cjs`.
 - Pendente/não medido: o snapshot local (foto/hero/mockups) só existe para produções feitas a partir da V8.5.2; produções anteriores exigem reenviar a MESMA foto (higienização + recorte + mockup do clipe pendente, custo informado antes). Custos continuam ESTIMADOS.
+
+## V8.6 — pendências que exigem NOVOS CLIPES (não feitos: sem geração paga nesta etapa)
+- Excesso de pó em demonstrações, feixes luminosos artificiais, repetição de composições, supergancho visual fraco e hero final previsível dependem do conteúdo dos clipes; só foram tratadas as partes de edição (transições, whoosh, CTA fora do produto já existente). Registrar para homologação futura.
+- Direção vocal (style/emotion) e a qualidade das transições/whoosh no MP4 real exigem validação humana (nenhuma nota artística declarada).
+- Direção musical/ducking: mantidos como na V8.5.x (BPM fitness 135–155, ducking existente); nenhuma mudança nova validada nesta etapa.

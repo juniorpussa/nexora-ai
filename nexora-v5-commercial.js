@@ -179,6 +179,58 @@
   }
   // tipos de whoosh (índices do compositor): 0 rápido • 1 grave • 2 metálico • 3 ascendente • 4 reverso • 5 descendente
   var DEMO_USE_SFX = { powder: [["pour", 0.05], ["shake", 0.55]], capsule: [["pour", 0.05], ["tap", 0.6]], liquid: [["pour", 0.05]], cream: [["tap", 0.1]], device: [["tap", 0.1], ["tap", 0.5]], apparel: [["tap", 0.2]], tool: [["tap", 0.1], ["tap", 0.5]], food: [["tap", 0.1], ["pour", 0.5]], pet: [["pour", 0.1]], generic: [["tap", 0.2]] };
+  // ===== v8.6 — HOLLYWOOD TRANSITION ENGINE (12 estratégias) + TIMELINE ÚNICA DE CORTES (usada pela imagem E pelo áudio) =====
+  // Cada corte recebe UMA transição (mv.tr) escolhida por nicho/energia/enquadramento/tipo de plano, sem repetir seguidamente. A MESMA decisão define o efeito visual (cameraAt) e o som (nível de whoosh,
+  // impacto grave): nem todo corte tem whoosh; hard cut / match cut / corte por movimento são silenciosos. Efeito digital NÃO conta como plano independente.
+  // frames: janela da transição (3–9 quadros a 30 fps); w: nível do whoosh (0 = sem whoosh); k: timbre (índice WHOOSH_NAMES); prod: permitido em plano de produto (cenário travado)
+  var TR_LIB = {
+    punch_in: { nome: "Punch Zoom In", f: [3, 5], w: 0.45, k: 0, prod: true },
+    punch_out: { nome: "Punch Zoom Out", f: [4, 7], w: 0.5, k: 5, prod: true },
+    whip_h: { nome: "Whip Pan lateral", f: [4, 8], w: 0.95, k: 6, prod: false },
+    whip_v: { nome: "Whip Pan vertical", f: [4, 8], w: 0.85, k: 3, prod: false },
+    motion_blur: { nome: "Motion Blur Transition", f: [5, 9], w: 0.8, k: 2, prod: false },
+    speed_ramp: { nome: "Speed Ramp", f: [6, 9], w: 0.75, k: 7, prod: false },
+    match_cut: { nome: "Match Cut", f: [0, 0], w: 0, k: 0, prod: true },
+    light_sweep: { nome: "Light Sweep discreto", f: [6, 9], w: 0.3, k: 4, prod: true },
+    macro_reveal: { nome: "Macro Reveal", f: [5, 8], w: 0.7, k: 2, prod: true },
+    cut_on_motion: { nome: "Corte por movimento", f: [3, 6], w: 0, k: 0, prod: false },
+    beat_cut: { nome: "Corte sincronizado com batida", f: [3, 4], w: 0.35, k: 0, prod: true },
+    hard_cut: { nome: "Hard Cut cinematográfico", f: [0, 0], w: 0, k: 0, prod: true }
+  };
+  var TR_ENERGY = { sport: 1, tech: 0.9, auto: 0.9, tools: 0.8, outdoor: 0.8, food: 0.6, appliance: 0.6, kids: 0.6, pet: 0.6, home: 0.4, fashion: 0.4, beauty: 0.3, luxury: 0.25, generic: 0.6 };
+  function trHash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function assignTransitions(out, sec, th) {
+    th = th || "generic"; var en = TR_ENERGY[th] === undefined ? 0.6 : TR_ENERGY[th], seed = trHash(sec + "|" + th + "|" + (out.length ? out[0].url || "" : "")), hist = [], t = 0, lastW = -9, nW = 0, fr = 0;
+    out.forEach(function (it, k) {
+      var mv = it.v5Move || (it.v5Move = {}), a = it.act || (it.act = {}), prev = out[k - 1], newClip = !prev || prev.cutIdx !== it.cutIdx, kindChg = !prev || prev.act.v5Kind !== a.v5Kind, isLast = k === out.length - 1, pool;
+      if (k === 0) pool = ["hard_cut"];
+      else if (a.product && mv.macro) pool = ["macro_reveal", "light_sweep"];
+      else if (a.product) pool = ["match_cut", "light_sweep", "hard_cut", "punch_in", "beat_cut"];
+      else if (newClip) pool = en >= 0.7 ? ["whip_h", "whip_v", "motion_blur", "punch_out", "speed_ramp", "hard_cut"] : en >= 0.4 ? ["whip_h", "punch_out", "light_sweep", "motion_blur", "hard_cut"] : ["light_sweep", "punch_out", "whip_h", "match_cut", "hard_cut"];
+      else pool = en >= 0.7 ? ["punch_in", "cut_on_motion", "beat_cut", "hard_cut", "match_cut", "punch_out"] : ["punch_in", "beat_cut", "match_cut", "hard_cut", "cut_on_motion"];
+      var cand = pool.filter(function (x) { return x !== hist[hist.length - 1] && x !== hist[hist.length - 2]; }); if (!cand.length) cand = pool.filter(function (x) { return x !== hist[hist.length - 1]; }); if (!cand.length) cand = pool;
+      var id = cand[(seed + k * 7919) % cand.length], L = TR_LIB[id], frames = L.f[1] ? L.f[0] + ((seed >>> 3) + k) % (L.f[1] - L.f[0] + 1) : 0, dir = ((seed >>> 5) + k) % 2 ? -1 : 1;
+      var cutF = Math.round(t * 30), cutT = cutF / 30, w = L.w, impact = k === 0 || (kindChg && !a.product) || isLast;
+      if (w > 0 && cutT - lastW < 0.85) w = 0; // intervalo mínimo sem whoosh (respiro) — evita som contínuo
+      if (w > 0) { lastW = cutT; nW++; }
+      var tr = { id: id, nome: L.nome, frames: frames, dur: frames / 30, dir: dir, amt: id === "punch_in" ? 0.04 : 0.06, quadro: cutF, t: Number(cutT.toFixed(4)) };
+      mv.tr = tr; if (id === "whip_h") mv.whip = { dir: dir, dur: Math.max(0.12, frames / 30) }; else if (id !== "whip_h" && mv.whip && k > 0 && !a.product) mv.whip = null;
+      if (id === "speed_ramp") mv.ramp = true;
+      a.whooshLevel = Number(w.toFixed(2)); a.sfxKind = L.k; a.impact = Boolean(impact); a.transitionId = id;
+      hist.push(id); t += it.nxDur || 0;
+    });
+    return out;
+  }
+  // timeline única: UMA lista de eventos (transição, quadro do corte, whoosh, impacto) lida pela renderização visual E pela mixagem de áudio
+  function cueTimeline(segments) {
+    var ev = [], last = -9; (segments || []).forEach(function (sg, idx) {
+      var mv = (sg && sg.v5Move) || {}, a = (sg && sg.act) || {}, tr = mv.tr || { id: "hard_cut", frames: 0 }, start = idx === 0 ? 0 : Math.round(Number(sg.start || 0) * 30) / 30, lvl = typeof a.whooshLevel === "number" ? a.whooshLevel : 1;
+      var e = { idx: idx, t: Number(start.toFixed(4)), quadro: Math.round(start * 30), transicao: tr.id, frames: tr.frames || 0, whoosh: lvl > 0 ? { nivel: lvl, kind: typeof a.sfxKind === "number" ? a.sfxKind : 0, dur: WH_DUR[(typeof a.sfxKind === "number" ? a.sfxKind : 0) % 8] } : null, impacto: typeof a.impact === "boolean" ? a.impact : idx === 0, pan: mv.pan < 0 ? -1 : 1 };
+      if (e.whoosh && e.t - last < 0.5 && idx > 0) e.whoosh = null; if (e.whoosh) last = e.t; ev.push(e);
+    });
+    return ev;
+  }
+  function whooshStats(ev, total) { var w = ev.filter(function (e) { return e.whoosh; }), cov = w.reduce(function (s, e) { return s + e.whoosh.dur; }, 0), gaps = []; for (var i = 1; i < w.length; i++) gaps.push(w[i].t - w[i - 1].t); return { whooshes: w.length, cortes: ev.length, impactos: ev.filter(function (e) { return e.impacto; }).length, coberturaS: Number(cov.toFixed(2)), coberturaFracao: Number((cov / Math.max(1, total || 1)).toFixed(3)), menorIntervaloS: gaps.length ? Number(Math.min.apply(null, gaps).toFixed(2)) : null, transicoesDistintas: Object.keys(ev.reduce(function (m, e) { m[e.transicao] = 1; return m; }, {})).length }; }
   function items(sec, urls, keyframes) {
     sec = Number(sec) || 15;
     var bl = blocks(sec), tl = timeline(sec), out = [], pn = 0, lastSign = 1, dk = demoKey(), prevKind = "";
@@ -232,6 +284,7 @@
       }
       prevKind = b.kind;
     });
+    try { assignTransitions(out, sec, theme()); } catch (e) {}
     window.__nxV5Last = { sec: sec, items: out, urls: urls.slice(), keyframes: (keyframes || []).slice() };
     return out;
   }
@@ -260,7 +313,7 @@
 
   // ---------------------------------------------------------------- AUDITORIA AUTOMÁTICA (plano) — sem custo
   // ---------------------------------------------------------------- V5.9: PLANO CINEMATOGRÁFICO ESTRUTURADO (precisão de quadro) + QUALITY GATE PRÉ-GERAÇÃO + MATRIZ DE QUALIDADE
-  var WHOOSH_NAMES = ["rapido", "grave", "metalico", "ascendente", "reverso", "descendente", "lateral", "acelerado"], WHOOSH_DUR = [0.20, 0.34, 0.24, 0.46, 0.34, 0.38, 0.30, 0.22];
+  var WHOOSH_NAMES = ["rapido", "grave", "metalico", "ascendente", "reverso", "descendente", "lateral", "acelerado"], WHOOSH_DUR = [0.20, 0.28, 0.24, 0.30, 0.28, 0.28, 0.28, 0.22];
   var KIND_INFO = {
     b1: { tipo: "gancho_e_palco", objetivo: "supergancho visual + identificação antecipada do produto", modelo: "Kling 3.0 Pro (first-last-frame)" },
     b2: { tipo: "acao_real", objetivo: "contexto de uso com personagem em movimento real (produto é a estrela, a ação o valoriza)", modelo: "Kling 2.6 Pro (imagem→vídeo)" },
@@ -274,14 +327,14 @@
     its.forEach(function (it, k) {
       var dur = it.nxDur, f0 = fi, f1 = k === its.length - 1 ? total - 1 : Math.round((t + dur) * 30) - 1, mv = it.v5Move || {}, a = it.act || {}, K = typeof a.sfxKind === "number" ? a.sfxKind : 0, info = KIND_INFO[a.v5Kind] || KIND_INFO.b2;
       var wd = WHOOSH_DUR[K] || 0.25, lead = K === 4 ? wd : K === 3 ? wd * 0.85 : 0.10, cutMs = Math.round(f0 / 30 * 1000);
-      var trans = mv.whip ? "whip_pan" : mv.ramp ? "speed_ramp" : mv.punch ? "punch_zoom" : (mv.z1 > mv.z0 ? "push_in" : "zoom_out");
+      var trans = mv.tr ? mv.tr.id : mv.whip ? "whip_pan" : mv.ramp ? "speed_ramp" : mv.punch ? "punch_zoom" : (mv.z1 > mv.z0 ? "push_in" : "zoom_out");
       var bd = null; if (beats && beats.length) { var cs = f0 / 30, b = beats.reduce(function (m, x) { return Math.abs(x - cs) < Math.abs(m - cs) ? x : m; }, beats[0]); bd = Math.round((cs - b) * 1000); }
       out.push({
         id: "P" + ("0" + (k + 1)).slice(-2), clipe: it.cutIdx, tipoCena: info.tipo, objetivoComercial: info.objetivo, modelo: info.modelo,
         quadros: [f0, f1], duracaoS: Number(dur.toFixed(3)), produtoReconhecivel: Boolean(a.product), macro: Boolean(mv.macro),
         camera: { escalaInicial: mv.z0, escalaFinal: mv.z1, deslocamentoPx1080: mv.pan, direcao: mv.pan < 0 ? "esquerda" : "direita", curva: "easeInOutCubic", punch: mv.punch || null, whipPan: mv.whip || null, speedRamp: Boolean(mv.ramp), estabiliza: Boolean(mv.settle) },
         transicaoDeEntrada: trans,
-        whoosh: { id: "W" + ("0" + (k + 1)).slice(-2), tipo: WHOOSH_NAMES[K], quadroDoCorte: f0, corteMs: cutMs, inicioMs: Math.max(0, cutMs - Math.round(lead * 1000)), impactoMs: cutMs, duracaoMs: Math.round(wd * 1000), pan: mv.pan < 0 ? "esq→dir" : "dir→esq" },
+        whoosh: { nivel: typeof a.whooshLevel === "number" ? a.whooshLevel : 1, impacto: typeof a.impact === "boolean" ? a.impact : true, transicao: a.transitionId || trans, id: "W" + ("0" + (k + 1)).slice(-2), tipo: WHOOSH_NAMES[K], quadroDoCorte: f0, corteMs: cutMs, inicioMs: Math.max(0, cutMs - Math.round(lead * 1000)), impactoMs: cutMs, duracaoMs: Math.round(wd * 1000), pan: mv.pan < 0 ? "esq→dir" : "dir→esq" },
         distanciaBatidaMs: bd,
         criteriosAprovacao: ["movimento real mensurável", "sem congelamento (>0,4s)", a.product ? "rótulo/marca legíveis e sem deformação" : "sem produto adulterado/alucinado", "sem mão indevida na borda", "sem personagem estático"]
       });
@@ -335,7 +388,19 @@
     // v7.5: zoom ANCORADO no ponto de apoio (TARGET_BASE): o produto cresce para cima e a base/sombra de contato não sobe nem desce — nunca "descola" da superfície
     var panY = (mv.anchorY != null && canvasH) ? (mv.anchorY - 0.5) * canvasH * (1 - scale) : 0;
     var angle = mv.rot ? (mv.rot * Math.PI / 180) * (ee * 2 - 1) : 0; // giro suave ±rot° ao longo do plano
-    return { scale: scale, panX: panX, panY: panY, angle: angle };
+    var blur = 0, sweep = -1;
+    if (mv.whip) blur = 6 * Math.pow(Math.max(0, 1 - tl / mv.whip.dur), 2);
+    if (mv.tr && mv.tr.dur > 0 && tl < mv.tr.dur) { /* v8.6: janela da transição (3–9 quadros) */
+      var tp = tl / mv.tr.dur, inv = (1 - tp) * (1 - tp), T = mv.tr;
+      if (T.id === "punch_in") scale *= 1 + T.amt * Math.sin(Math.PI * Math.pow(tp, 0.6));
+      else if (T.id === "whip_v") { panY += T.dir * canvasH * 0.05 * inv; scale *= 1 + 0.05 * inv; blur = Math.max(blur, 5 * inv); }
+      else if (T.id === "motion_blur") { blur = Math.max(blur, 9 * inv); scale *= 1 + 0.04 * inv; }
+      else if (T.id === "macro_reveal") { scale *= 1 + 0.10 * inv; blur = Math.max(blur, 4 * inv); }
+      else if (T.id === "cut_on_motion") panX += T.dir * canvasW * 0.035 * inv;
+      else if (T.id === "beat_cut") scale *= 1 + 0.03 * inv;
+      else if (T.id === "light_sweep") sweep = tp;
+    }
+    return { scale: scale, panX: panX, panY: panY, angle: angle, blur: blur, sweep: sweep };
   }
   // V5.10: GEOMETRIA DE DESENHO (pura): o mesmo cálculo de drawCroppedCover (cover 9:16, limites de pan 7,2%/6%, escala 1,0–1,9 com piso anti-borda)
   function coverGeometry(cw, ch, crop, scale, panX, panY, angleRad) {
@@ -403,7 +468,7 @@
     { id: "voice", nome: "narracao", ganho: 1.0 }, { id: "music", nome: "musica", ganho: 1.0 }, { id: "whoosh", nome: "whooshes", ganho: 1.18 },
     { id: "impact", nome: "impactos", ganho: 1.0 }, { id: "sfx", nome: "sfx_uso", ganho: 1.0 }, { id: "ambient", nome: "ambiente", ganho: 1.0 }, { id: "signature", nome: "assinatura_sonora", ganho: 1.0 }
   ];
-  var WH_DUR = [0.20, 0.34, 0.24, 0.46, 0.34, 0.38, 0.30, 0.22];
+  var WH_DUR = [0.20, 0.28, 0.24, 0.30, 0.28, 0.28, 0.28, 0.22]; /* v8.6: whooshes curtos (150–300 ms) */
   function mulberry(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function createNoise(ctx, sr, seed) { var len = Math.floor(sr * 1.4), b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0), r = seed === undefined ? Math.random : mulberry(seed); for (var i = 0; i < len; i++) d[i] = r() * 2 - 1; return b; }
   function buildStemGraph(ctx, dest, gains) {
@@ -468,26 +533,27 @@
   // agenda TODOS os cues sintetizados nas pistas certas. cues = [{t, kind, pan, strong, use:[[nome,fração]], dur}]
   function scheduleCues(ctx, st, noise, cues, total, scale) {
     cues.forEach(function (c) {
-      auWhoosh(ctx, st.whoosh, noise, c.t, scale * 1.3, c.pan < 0 ? -1 : 1, c.kind);
-      auSubDrop(ctx, st.impact, c.t, (c.strong ? 1.15 : 0.80) * scale);
+      var lv = typeof c.level === "number" ? c.level : 1, imp = typeof c.impact === "boolean" ? c.impact : true; /* v8.6: nem todo corte tem whoosh/impacto */
+      if (lv > 0) auWhoosh(ctx, st.whoosh, noise, c.t, scale * 1.3 * lv, c.pan < 0 ? -1 : 1, c.kind);
+      if (imp) auSubDrop(ctx, st.impact, c.t, (c.strong ? 1.15 : 0.80) * scale);
       (c.use || []).forEach(function (u) { auUse(ctx, st.sfx, noise, c.t + (c.dur || 0.8) * (Number(u[1]) || 0), u[0], 0.9 * scale); });
     });
-    if (total >= 6) { auRiser(ctx, st.impact, total - (total > 10.5 ? 2.0 : 1.25), total - 0.25, scale); auSubDrop(ctx, st.impact, total - 0.25, scale); auSignature(ctx, st.signature, total - 0.62, scale); }
-    auAmbient(ctx, st.ambient, noise, total, 1);
+    if (total >= 6) { auRiser(ctx, st.impact, total - 0.9, total - 0.25, scale * 0.8); auSubDrop(ctx, st.impact, total - 0.25, scale); auSignature(ctx, st.signature, total - 0.62, scale); }
+    /* v8.6: cama de ruído contínua REMOVIDA (causa-raiz do 'whoosh o tempo todo'); só com opt explícito */
   }
   // renderiza UMA pista isolada (whoosh|impact|sfx|ambient|signature) em OfflineAudioContext e mede o pico de cada corte em ms (só navegador)
   function renderCueStem(which, sec, planos, opt) {
     opt = opt || {}; var OC = typeof OfflineAudioContext !== "undefined" ? OfflineAudioContext : null; if (!OC) return Promise.reject(new Error("sem OfflineAudioContext"));
     var sr = 48000, ctx = new OC(2, Math.round(sec * sr), sr), st = buildStemGraph(ctx, ctx.destination), noise = createNoise(ctx, sr, opt.seed === undefined ? 1234 : opt.seed);
     STEM_LAYOUT.forEach(function (L) { if (L.id !== which) st[L.id].gain.value = 0; });
-    var cues = planos.map(function (p, i) { var ix = WHOOSH_NAMES.indexOf(p.whoosh.tipo); return { t: p.quadros[0] / 30, kind: ix < 0 ? 0 : ix, pan: p.camera.deslocamentoPx1080, strong: i === 0 || p.tipoCena !== (planos[i - 1] || {}).tipoCena, use: [], dur: p.duracaoS }; });
+    var cues = planos.map(function (p, i) { var ix = WHOOSH_NAMES.indexOf(p.whoosh.tipo); return { t: p.quadros[0] / 30, kind: ix < 0 ? 0 : ix, pan: p.camera.deslocamentoPx1080, strong: i === 0 || p.tipoCena !== (planos[i - 1] || {}).tipoCena, level: typeof p.whoosh.nivel === "number" ? p.whoosh.nivel : 1, impact: typeof p.whoosh.impacto === "boolean" ? p.whoosh.impacto : true, use: [], dur: p.duracaoS }; }).filter(function (c) { return c.level > 0 || c.impact; });
     scheduleCues(ctx, st, noise, cues, sec, 1.0);
     return ctx.startRendering().then(function (buf) {
       var a = buf.getChannelData(0), b = buf.numberOfChannels > 1 ? buf.getChannelData(1) : a, w = 48, env = []; // janela de 1 ms
       for (var i = 0; i + w <= a.length; i += w) { var e = 0; for (var j = 0; j < w; j++) e += a[i + j] * a[i + j] + b[i + j] * b[i + j]; env.push(Math.sqrt(e / (2 * w))); }
       var sm = env.map(function (_, i) { var x = 0, n = 0; for (var k = -1; k <= 1; k++) if (env[i + k] !== undefined) { x += env[i + k]; n++; } return x / n; });
       var pk = 0, rms = 0; for (var q = 0; q < a.length; q++) { var m = Math.max(Math.abs(a[q]), Math.abs(b[q])); if (m > pk) pk = m; rms += a[q] * a[q]; }
-      var picos = cues.map(function (c) { var lo = Math.max(0, Math.floor((c.t - 0.08) * 1000)), hi = Math.min(sm.length - 1, Math.ceil((c.t + 0.12) * 1000)), bi = lo; for (var i2 = lo; i2 <= hi; i2++) if (sm[i2] > sm[bi]) bi = i2; return { corteMs: Math.round(c.t * 1000 * 10) / 10, picoMs: bi + 0.5, defasagemMs: Math.round((bi + 0.5 - c.t * 1000) * 10) / 10, nivel: Number(sm[bi].toFixed(4)) }; });
+      var picos = cues.filter(function (c) { return which === "whoosh" ? c.level > 0 : which === "impact" ? c.impact : true; }).map(function (c) { var lo = Math.max(0, Math.floor((c.t - 0.08) * 1000)), hi = Math.min(sm.length - 1, Math.ceil((c.t + 0.12) * 1000)), bi = lo; for (var i2 = lo; i2 <= hi; i2++) if (sm[i2] > sm[bi]) bi = i2; return { corteMs: Math.round(c.t * 1000 * 10) / 10, picoMs: bi + 0.5, defasagemMs: Math.round((bi + 0.5 - c.t * 1000) * 10) / 10, nivel: Number(sm[bi].toFixed(4)) }; });
       return { pista: which, picos: picos, picoAmostra: Number(pk.toFixed(4)), rms: Number(Math.sqrt(rms / a.length).toFixed(5)) };
     });
   }
@@ -1626,7 +1692,7 @@
     var key = (Number(o && o.sec) || 15) + "|" + ((o && o.theme) || theme()) + "|" + heroHash(o && o.hero), cur = window.__nxV5Inflight;
     if (cur) { if (cur.key === key) { console.warn("[V5.10] geração idêntica já em andamento — reaproveitando a execução atual (sem novo custo)"); return cur.p; } return Promise.reject(new Error("Já existe um comercial V5 em geração com outro produto/duração. Aguarde terminar ou cancele antes de iniciar outro (evita cobrança duplicada).")); }
     costReset(); teleReset();
-    var p = generateInner(o).then(function (r) { window.__nxV5Inflight = null; snapSave(key, o.hero); return r; }, function (e) { window.__nxV5Inflight = null; snapSave(key, o.hero); throw e; });
+    var p = generateInner(o).then(function (r) { window.__nxV5Inflight = null; snapSave(key, o.hero); lastProdSave(key); /* v8.6: recursos retidos (7 dias) para REEDITAR sem regerar */ return r; }, function (e) { window.__nxV5Inflight = null; snapSave(key, o.hero); throw e; });
     window.__nxV5Inflight = { key: key, p: p }; return p;
   }
   async function generateInner(o) {
@@ -2228,7 +2294,9 @@
       window.__nxV5PartialGo = true; var bb = document.getElementById("btnBuild"); if (bb) bb.click();
     });
   }
-  function resumeComplete() { REC.state = "done"; REC.cand = null; window.__nxV5ResumeRun = null; window.__nxV5PartialGo = false; window.__nxV5FinalizeGo = false; window.__nxV5FinalizeActive = false; try { localStorage.removeItem("nxV5RecState"); } catch (e) {} try { recRender(); } catch (e) {} try { localStorage.removeItem(RESUME_KEY); } catch (e) {} return true; }
+  function lastProdSave(k) { try { if (k) localStorage.setItem("nxV86LastProd", JSON.stringify({ runKey: k, at: Date.now() })); } catch (e) {} }
+  function lastProdGet() { try { var z = JSON.parse(localStorage.getItem("nxV86LastProd") || "null"); return z && z.runKey && Date.now() - z.at < 7 * 864e5 ? z.runKey : null; } catch (e) { return null; } }
+  function resumeComplete() { try { lastProdSave(window.__nxV5ResumeRun && window.__nxV5ResumeRun.runKey); } catch (e) {} REC.state = "done"; REC.cand = null; window.__nxV5ResumeRun = null; window.__nxV5PartialGo = false; window.__nxV5FinalizeGo = false; window.__nxV5FinalizeActive = false; try { localStorage.removeItem("nxV5RecState"); } catch (e) {} try { recRender(); } catch (e) {} try { localStorage.removeItem(RESUME_KEY); } catch (e) {} return true; }
   function newOriginal() { window.__nxV5PartialGo = false; window.__nxV5FinalizeGo = false; try { localStorage.removeItem("nxV5RecState"); } catch (e) {} try { localStorage.removeItem(RESUME_KEY); } catch (e) {} window.__nxV5ResumeRun = null; try { localStorage.removeItem(JOBS_KEY); } catch (e) {} window.__nxV5Cache = null; return true; }
   function resumeUI() {
     if (document.getElementById("nxV82Resume")) return;
@@ -2275,15 +2343,19 @@
     el.style.cssText = "display:block;width:100%;box-sizing:border-box;margin:0;padding:10px 14px;background:#0b1220;border-bottom:2px solid #f59e0b;color:#e2e8f0;font:12px/1.55 system-ui,sans-serif;position:relative;z-index:5";
     var hd = document.querySelector("header.navbar, header"), mn = document.querySelector("main.shell, main");
     if (hd && hd.parentNode) hd.parentNode.insertBefore(el, hd.nextSibling); else if (mn && mn.parentNode) mn.parentNode.insertBefore(el, mn); else document.body.insertBefore(el, document.body.firstChild);
-    el.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button[data-rec]"); if (!b || b.disabled) return; var a = b.getAttribute("data-rec"); if (a === "resume") recResume(); else if (a === "finalize") recFinalize(); else if (a === "new") recNew(); else if (a === "rescan") { REC.tries = 0; recScan(); } });
+    el.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button[data-rec]"); if (!b || b.disabled) return; var a = b.getAttribute("data-rec"); if (a === "resume") recResume(); else if (a === "finalize") recFinalize(); else if (a === "new") recNew(); else if (a === "reedit") recReedit(); else if (a === "rescan") { REC.tries = 0; recScan(); } });
     return el;
   }
   var BTN = "padding:7px 12px;border-radius:8px;border:1px solid #22c55e;background:#052e16;color:#bbf7d0;font-weight:800;cursor:pointer;margin:4px 6px 0 0";
+  function recReeditBtn() { return lastProdGet() ? ' <button type="button" data-rec="reedit" style="' + BTN + '">✎ REEDITAR COMERCIAL EXISTENTE (sem regerar clipes)</button>' : ""; }
+  async function recReedit() {
+    var k = lastProdGet(); if (!k) return; recSet("scanning"); try { var rr = await resumeRun(k, true); if (rr.count < rr.total) { REC.cand = rr; recSet("ready", "Esta produção não tem todos os clipes disponíveis (" + rr.count + "/" + rr.total + "); a reedição precisa deles."); return; } REC.cand = rr; await recBudget(rr.sec); recSet("ready", "Reedição: os " + rr.total + " clipes já pagos serão reutilizados (0 créditos de vídeo). Edite roteiro/trilha/transições e clique em FINALIZAR; só uma nova locução é cobrada, com confirmação."); } catch (e) { recSet("error", "Não foi possível carregar a produção para reedição (" + ((e && e.message) || e) + ")."); }
+  }
   function recRender() {
     var el = recEl(), rr = REC.cand, h = '<b style="color:#fbbf24">♻ RECUPERAÇÃO DE PRODUÇÃO</b> <span style="color:#94a3b8">(consulta gratuita — nada é gerado nem cobrado sem a sua confirmação)</span><br>';
-    if (REC.state === "done") h = '<b style="color:#4ade80">✔ Produção recuperada: MP4 montado e exportado.</b> <span style="color:#94a3b8">A retomada foi encerrada.</span>';
+    if (REC.state === "done") h = '<b style="color:#4ade80">✔ Produção recuperada: MP4 montado e exportado.</b> <span style="color:#94a3b8">A retomada foi encerrada.</span>' + recReeditBtn();
     else if (REC.state === "scanning" || REC.state === "idle") h += "Verificando produções interrompidas…";
-    else if (REC.state === "none") h += "Nenhuma produção interrompida nos últimos 7 dias.";
+    else if (REC.state === "none") h += "Nenhuma produção interrompida nos últimos 7 dias." + recReeditBtn();
     else if (REC.state === "error") h += '<span style="color:#fca5a5">' + REC.msg + '</span> <button type="button" data-rec="rescan" style="' + BTN + '">Tentar de novo</button>';
     else if (rr) {
       var pl = pendingPlan(rr), man = rr.manifest || {}, running = REC.state === "running";
@@ -2329,7 +2401,8 @@
   }
   function recFinalize() {
     var rr = REC.cand; if (!rr || rr.count < rr.total || Date.now() - REC.lastClick < 3000) return; REC.lastClick = Date.now();
-    var voz = window.confirm("Montar o MP4 de " + rr.sec + " s com os " + rr.total + " clipes salvos (nenhum clipe será gerado).\nLocução: a original não foi guardada. Sintetizar de novo é um serviço PAGO.\n\nOK = montar COM locução (paga)\nCancelar = montar SEM locução (sem custo)");
+    var ed = document.getElementById("inlineVoiceScript"), alt = ed && rr.manifest && rr.manifest.roteiro && String(ed.value || "").trim() && String(ed.value).trim() !== String(rr.manifest.roteiro).trim();
+    var voz = window.confirm("Montar o MP4 de " + rr.sec + " s com os " + rr.total + " clipes salvos (nenhum clipe será gerado)." + (alt ? "\nO roteiro foi ALTERADO: uma nova locução (paga, ~1–3 créditos) é necessária para refletir o novo texto." : "") + "\nLocução: a original não foi guardada. Sintetizar de novo é um serviço PAGO.\n\nOK = montar COM locução (paga)\nCancelar = montar SEM locução (sem custo)");
     armRun(rr); applyResumeToUI(rr); var vt = document.getElementById("enableVideoVoiceover"); if (vt) { vt.checked = voz; try { vt.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) {} }
     if (voz && window.NX_PAID && window.NX_PAID.explicit) window.NX_PAID.explicit(45);
     window.__nxV5FinalizeGo = true; window.__nxV5PartialGo = false; recSet("running", "Montando os " + rr.total + " clipes (locução " + (voz ? "paga, autorizada" : "desativada") + ").");
@@ -2360,6 +2433,7 @@
     });
   }
   window.NX_V5 = {
+    TR_LIB: TR_LIB, assignTransitions: assignTransitions, cueTimeline: cueTimeline, whooshStats: whooshStats,
     pendingPlan: pendingPlan, resumeComplete: resumeComplete, snapGet: snapGet, snapPut: snapPut,
     setPlatformZone: setPlatformZone, demoPlausibility: demoPlausibility, costBreakdown: costBreakdown,
     productBins: productBins, productMask: productMask, drawProductLayer: drawProductLayer,

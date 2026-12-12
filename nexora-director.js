@@ -457,8 +457,71 @@
     { id: "close", tipo: "revelacao", t: "Close em {p}: cada detalhe à vista!" },
     { id: "na-pratica", tipo: "curiosidade", t: "Como {p} funciona na prática? Acompanhe." },
     { id: "vale-conferir", tipo: "aspiracao", t: "{P} é daqueles que valem a conferida!" },
-    { id: "pergunta", tipo: "curiosidade", t: "Já pensou em {c} com mais capricho? {P} chegou." }
+    { id: "pergunta", tipo: "curiosidade", t: "Já pensou em {c} com mais capricho? {P} chegou." },
+    { id: "pergunta-direta", tipo: "aida", t: "{P} resolve {c} do seu jeito? Veja em segundos!" },
+    { id: "problema-agravado", tipo: "pas", t: "{c} cansa quando falta o item certo! {P} entra em cena." },
+    { id: "antes-depois-rotina", tipo: "transformacao", t: "Sua rotina de {c} muda quando {p} aparece em cena!" },
+    { id: "comparacao-direta", tipo: "comparacao", t: "Compare {p} com o que você usa hoje em {c}!" },
+    { id: "especifico-detalhe", tipo: "especificidade", t: "Um detalhe de {p} que muda como você vê {c}!" },
+    { id: "beneficio-primeiro", tipo: "beneficio", t: "Mais praticidade em {c}: é isso que {p} entrega!" },
+    { id: "demonstracao-viva", tipo: "demonstracao", t: "Veja {p} funcionando agora, sem corte e sem enrolação!" },
+    { id: "oportunidade-agora", tipo: "oportunidade", t: "Hoje é um bom dia para conhecer {p}!" },
+    { id: "quebra-expectativa", tipo: "quebra", t: "Parece simples, mas {p} guarda um diferencial!" },
+    { id: "identificacao-publico", tipo: "identificacao", t: "Para quem leva {c} a sério: conheça {p}!" },
+    { id: "desejo-visual", tipo: "desejo", t: "Já imaginou {p} na sua rotina de {c}?" },
+    { id: "objecao-valor", tipo: "objecao", t: "Em dúvida sobre {c}? Olhe {p} de perto antes de decidir!" },
+    { id: "descoberta-achado", tipo: "descoberta", t: "Esse achado de {c} chama atenção: {p}!" },
+    { id: "curiosidade-segredo", tipo: "curiosidade", t: "O que torna {p} diferente? Vem ver!" },
+    { id: "prova-visual", tipo: "demonstracao", t: "A prova está na imagem: {p} em ação!" },
+    { id: "ritmo-rapido", tipo: "interrupcao", t: "Atenção em {c}: {p} chegou para o seu dia a dia!" }
   ];
+  // v8.6 — CTA ENGINE (≥ 30 estratégias por plataforma). A CTA falada e a exibida são a MESMA string; só existe 1 camada final (substitui a legenda). TikTok Shop: exatamente 1 "sacolinha" (regra fixa); nas demais plataformas a palavra "sacolinha" e "carrinho"/"link abaixo" NUNCA aparecem.
+  var CTA_ENGINE = {
+    tiktok: ["Garanta a sua agora: clique na sacolinha aqui embaixo.", "Leve para casa agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo.", "Toque na sacolinha e garanta a sua!", "Quer a sua? Clique na sacolinha aqui embaixo.", "Chegou a hora: clique na sacolinha aqui embaixo.", "Peça já a sua: clique na sacolinha aqui embaixo."],
+    instagram: ["Toque no botão do anúncio e conheça agora.", "Quer a sua? Toque no botão e confira.", "Toque no botão abaixo do vídeo e peça a sua.", "Confira no botão do anúncio e escolha a sua.", "Deslize, toque no botão e garanta a sua.", "Toque no botão e veja os detalhes completos."],
+    facebook: ["Toque no botão de compra e garanta a sua.", "Clique em comprar agora e confira.", "Envie uma mensagem e tire suas dúvidas agora.", "Toque no botão e faça o seu pedido.", "Fale com a gente pelo botão de mensagem.", "Clique no botão e escolha a sua."],
+    whatsapp: ["Chame no WhatsApp e faça o seu pedido.", "Toque no botão e fale com a gente no WhatsApp.", "Manda uma mensagem no WhatsApp e peça a sua.", "Chame agora no WhatsApp e tire suas dúvidas.", "Peça a sua pelo WhatsApp, é só tocar no botão.", "Fale no WhatsApp e receba o atendimento agora."],
+    ecommerce: ["Compre agora no site oficial.", "Acesse a loja e escolha a sua.", "Clique em comprar e finalize o pedido.", "Visite a loja e confira todos os detalhes.", "Peça agora pela loja online.", "Entre na loja e garanta a sua."],
+    youtube: ["Toque no botão do vídeo e conheça agora.", "Acesse o destino do anúncio e confira.", "Toque em saiba mais e veja os detalhes.", "Clique no botão e conheça de perto.", "Siga para o destino do anúncio e escolha a sua.", "Toque no botão e confira agora."]
+  };
+  var CTA_PLATFORMS = Object.keys(CTA_ENGINE);
+  function ctaCount() { return CTA_PLATFORMS.reduce(function (n, k) { return n + CTA_ENGINE[k].length; }, 0); }
+  function pickCta(platform, seed, sec) {
+    var pl = CTA_ENGINE[platform] ? platform : "tiktok", pool = CTA_ENGINE[pl].slice(), k = String(seed == null ? "cta" : seed);
+    if (Number(sec) <= 12) pool = pool.filter(function (x) { return x.length <= 52; }); if (!pool.length) pool = CTA_ENGINE[pl].slice();
+    var text = pool[hash(k + pl) % pool.length];
+    if (pl !== "tiktok" && /sacolinha|carrinho|link\s+abaixo|link\s+na\s+bio/i.test(text)) text = "Confira agora.";
+    return { plataforma: pl, falada: text, exibida: text, camadaUnica: true };
+  }
+  // v8.6 — estrutura temporal da narração (supergancho → produto → diferenciais → CTA), proporcional à duração
+  function narrationStructure(sec) {
+    sec = Number(sec) || 15; var f = sec / 15, r = function (x) { return Number((x * f).toFixed(2)); };
+    return [{ fase: "supergancho", de: 0, ate: Math.min(3, r(3)) }, { fase: "produto", de: Math.min(3, r(3)), ate: r(6) }, { fase: "diferenciais", de: r(6), ate: r(12) }, { fase: "cta", de: r(12), ate: sec }];
+  }
+  var WORD_TARGETS = { 10: [25, 32], 15: [38, 48], 20: [50, 64], 30: [75, 96] };
+  function wordTarget(sec) { sec = Number(sec) || 15; var k = sec <= 12 ? 10 : sec <= 17 ? 15 : sec <= 24 ? 20 : 30; return { min: WORD_TARGETS[k][0], max: WORD_TARGETS[k][1], flex: 1.15 }; }
+  // alegações que NUNCA entram no roteiro (urgência/escassez inventadas, depoimentos falsos, superlativos sem prova, promessa de resultado, cura)
+  var CLAIM_RX = /(?:[úu]ltim[ao]s?\s+unidades|s[óo]\s+hoje|oferta\s+rel[âa]mpago|corre\s+que|estoque\s+acabando|acaba\s+hoje|milhares\s+de\s+clientes|clientes\s+(?:amaram|aprovam)|depoimento|o\s+melhor\s+do\s+(?:mundo|brasil)|n[úu]mero\s+1|resultado\s+garantido|garantimos|100\s*%\s+(?:eficaz|garantido)|cura|emagre[çc]a\s+\d+|milagr)/i;
+  function claimIssues(text) { var m = String(text || "").match(new RegExp(CLAIM_RX.source, "gi")); return m ? m.map(function (x) { return x.toLowerCase(); }) : []; }
+  // avaliação EDITORIAL heurística (especificidade, clareza, desejo, persuasão, credibilidade, naturalidade, intenção comercial). NÃO é taxa de conversão nem previsão de desempenho.
+  function scoreScript(text, ctx) {
+    ctx = ctx || {}; var t = String(text || ""), n = norm(t), words = t.split(/\s+/).filter(Boolean), uniq = {}; words.forEach(function (w) { uniq[norm(w)] = 1; });
+    var sents = t.split(/(?<=[.!?])\s+/).filter(Boolean), name = norm(ctx.name || ""), s = {};
+    var spec = (t.match(/\b\d+[\d.,]*\s*(?:g|kg|ml|mah|w|h|cm|mm|x|horas?|dias?|unidades?|doses?|porç[õo]es|n[íi]veis)\b/gi) || []).length + (ctx.features || []).filter(function (f) { return f && n.indexOf(norm(f).slice(0, 14)) >= 0; }).length;
+    s.especificidade = Math.min(10, 4 + spec * 2 + (name && n.indexOf(name) >= 0 ? 1 : 0));
+    s.clareza = Math.max(0, 10 - Math.max(0, (words.length / Math.max(1, sents.length)) - 11) * 0.8);
+    s.desejo = Math.min(10, 4 + (t.match(/\b(imagine|sinta|conquiste|mais\s+\w+|melhor|pratic|energia|conforto|estilo|rotina|prazer|desejo|quer)/gi) || []).length * 1.2);
+    s.persuasao = Math.min(10, 3 + (/[?!]/.test(sents[0] || "") ? 2 : 0) + (/\b(porque|por isso|com|sem|para)\b/i.test(t) ? 2 : 0) + (ctx.cta && n.indexOf(norm(ctx.cta).slice(0, 12)) >= 0 ? 2 : 0) + Math.min(2, sents.length / 3));
+    s.credibilidade = Math.max(0, 10 - claimIssues(t).length * 4 - clicheHits(t, ctx.name).length * 2);
+    s.naturalidade = Math.max(0, Math.min(10, 4 + (words.length ? (Object.keys(uniq).length / words.length) * 6 : 0) - clicheHits(t, ctx.name).length));
+    s.intencaoComercial = Math.min(10, 3 + (/(clique|toque|garanta|pe[çc]a|compre|chame|acesse|confira|leve)/i.test(t) ? 4 : 0) + (/\b(agora|hoje)\b/i.test(t) ? 1 : 0) + (name && n.indexOf(name) >= 0 ? 1 : 0));
+    var keys = Object.keys(s), total = keys.reduce(function (a, k) { return a + s[k]; }, 0) / keys.length;
+    return { notas: s, total: Number(total.toFixed(2)), avisos: claimIssues(t).concat(clicheHits(t, ctx.name)), rotulo: "avaliação editorial heurística; não é taxa de conversão comprovada" };
+  }
+  function selectBest(cands, ctx) {
+    var ranked = (cands || []).filter(function (c) { return typeof c === "string" && c.trim(); }).map(function (c) { var sc = scoreScript(c, ctx); return { texto: c, score: sc.total, avisos: sc.avisos, notas: sc.notas }; }).filter(function (x) { return !claimIssues(x.texto).length; });
+    ranked.sort(function (a, b) { return b.score - a.score; }); return ranked[0] || null;
+  }
   function pickHook(input, domain, seed, used) {
     var p = productShort(input), c = HOOK_CTX[domain] || HOOK_CTX.generic, usedSet = {}; (used || []).forEach(function (u) { usedSet[u] = 1; });
     var pool = HOOKS.filter(function (h) { return !usedSet[h.id]; }); if (!pool.length) pool = HOOKS;
@@ -501,7 +564,7 @@
     var bridge = ["Repare nos detalhes, um por um.", "Repare em como cada detalhe foi pensado.", "Veja de perto, compare e escolha com segurança.", "É para quem gosta de escolher bem e não abre mão de qualidade.", "Simples de usar, fácil de gostar e pronto para o seu dia a dia.", "Quem conhece, recomenda: é a escolha certa para você.", "Não deixe para depois o que você já quer ter hoje.", "Pense na sua rotina com " + p + " por perto.", "Tudo pensado para o seu dia a dia.", "Olhe de perto e compare por você mesmo.", "Escolher bem faz toda a diferença.", "Mais um motivo para conhecer " + p + "."];
     var cands = [base[0], feat, base[1], extra[rot], base[2], extra[1 - rot]].concat(rg.alvo > 28 ? bridge : []).filter(Boolean);
     var hk = opts.hook === false ? null : pickHook(input, cls.domain, opts.seed, opts.usedHooks), ctaV = CTA_VARIANTS[hash(String(opts.seed == null ? p : opts.seed) + "cta") % CTA_VARIANTS.length];
-    var cta = tiktok ? (opts.ctaPadrao || Number(sec) <= 12 ? CTA_TEXT : ctaV) : "Confira agora.", must = hk ? [hk.texto, cands[0]] : [cands[0]], optional = cands.slice(1), lines = must.slice(), i;
+    var cta = tiktok ? (opts.ctaPadrao || Number(sec) <= 12 ? CTA_TEXT : ctaV) : (opts.platform ? pickCta(opts.platform, opts.seed == null ? p : opts.seed, sec).falada : "Confira agora."), must = hk ? [hk.texto, cands[0]] : [cands[0]], optional = cands.slice(1), lines = must.slice(), i;
     var words = function (ls) { return countWords(limitNameMentions(ls.concat([cta]).join(" "), p, nameMax(sec))); };
     var cr = charRange(sec), nmx = nameMax(sec); for (i = 0; i < optional.length && words(lines) < rg.alvo; i++) { var t = lines.concat([optional[i]]); if (words(t) <= rg.max && limitNameMentions(t.concat([cta]).join(" "), p, nmx).length <= cr.max) lines = t; }
     var text = limitNameMentions(lines.concat([cta]).join(" "), p, nameMax(sec)); // v7.6: nome comercial sem repetição desnecessária (rede de segurança)
@@ -580,7 +643,7 @@
   }
   function kindOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.kind || "rigid"; }
   function themeOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.theme || "generic"; }
-  var API = { CART_RX: CART_RX, cartIssue: cartIssue, stripProductName: stripProductName, productShort: productShort, CLICHE_RX: CLICHE_RX, clicheHits: clicheHits, nameMax: nameMax, nameCount: nameCount, limitNameMentions: limitNameMentions, HOOKS: HOOKS, HOOK_CTX: HOOK_CTX, pickHook: pickHook, charRange: charRange, CTA_VARIANTS: CTA_VARIANTS, VISUAL_ONLY: VISUAL_ONLY, voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "7.6" };
+  var API = { CART_RX: CART_RX, cartIssue: cartIssue, stripProductName: stripProductName, productShort: productShort, CLICHE_RX: CLICHE_RX, clicheHits: clicheHits, nameMax: nameMax, nameCount: nameCount, limitNameMentions: limitNameMentions, HOOKS: HOOKS, HOOK_CTX: HOOK_CTX, pickHook: pickHook, CTA_ENGINE: CTA_ENGINE, pickCta: pickCta, ctaCount: ctaCount, narrationStructure: narrationStructure, wordTarget: wordTarget, claimIssues: claimIssues, CLAIM_RX: CLAIM_RX, scoreScript: scoreScript, selectBest: selectBest, charRange: charRange, CTA_VARIANTS: CTA_VARIANTS, VISUAL_ONLY: VISUAL_ONLY, voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "7.6" };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   if (root) root.NX_DIRECTOR = API;
 })(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));

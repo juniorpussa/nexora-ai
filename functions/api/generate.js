@@ -4571,6 +4571,21 @@ async function verifyAngleFidelity(body, falKey) {
 const DIRECTOR_STYLE_DNA =
   "Estilo cinematografico (apenas camera, ritmo, luz e composicao, nunca o conteudo): cortes secos de ~2,5s, movimento de camera suave e continuo (dolly, punch zoom, whip zoom), luz de estudio suave e direcional com reflexos controlados, composicao Hollywood com produto em destaque, fundo desfocado com profundidade, paleta coerente do inicio ao fim.";
 const DIRECTOR_INCOMPAT_RX = /(espalh\w*|absorv\w*|textura\s+leve|pele\s+hidratad\w*|hidrat\w*|s[eé]rum|serum|cremos\w*|creme|lo[cç][aã]o|f[oó]rmula|aplic(a|ar|ando|[aá]vel)\b|sabor|del[ií]cios\w*|caimento|tecido)/i;
+// v8.6 — avaliação EDITORIAL heurística de roteiros (especificidade, clareza, desejo, persuasão, credibilidade, naturalidade, intenção comercial). NÃO é taxa de conversão comprovada.
+const V86_CLAIM_RX = /(?:[úu]ltim[ao]s?\s+unidades|s[óo]\s+hoje|oferta\s+rel[âa]mpago|corre\s+que|estoque\s+acabando|milhares\s+de\s+clientes|clientes\s+(?:amaram|aprovam)|depoimento|o\s+melhor\s+do\s+(?:mundo|brasil)|n[úu]mero\s+1|resultado\s+garantido|garantimos|100\s*%\s+(?:eficaz|garantido)|milagr)/i;
+function v86ScoreScript(text, name) {
+  const t = String(text || ""), words = t.split(/\s+/).filter(Boolean), sents = t.split(/(?<=[.!?])\s+/).filter(Boolean);
+  if (V86_CLAIM_RX.test(t)) return -1;
+  const cliche = (t.match(new RegExp(SCRIPT_CLICHE_RX.source, "gi")) || []).length, uniq = new Set(words.map((w) => w.toLowerCase())).size / Math.max(1, words.length);
+  const spec = (t.match(/\b\d+[\d.,]*\s*(?:g|kg|ml|mah|w|h|cm|mm|x|horas?|dias?|doses?|n[íi]veis)\b/gi) || []).length;
+  let sc = 4 + Math.min(3, spec) + (/[?!]/.test(sents[0] || "") ? 1.5 : 0) + uniq * 2 + (/(clique|toque|garanta|pe[çc]a|compre|chame|acesse|confira)/i.test(t) ? 1.5 : 0) + (name && t.toLowerCase().includes(String(name).toLowerCase()) ? 1 : 0);
+  sc -= cliche * 2 + Math.max(0, (words.length / Math.max(1, sents.length)) - 12) * 0.4; return Number(sc.toFixed(2));
+}
+// v8.6 — direção vocal por energia comercial. Só parâmetros REALMENTE suportados: ElevenLabs multilingual-v2 (stability, similarity_boost, style, speed) e MiniMax speech-02-hd (voice_setting.emotion, speed, pitch; pausa "<#s#>" no texto).
+function v86VoiceDirection(body) {
+  const th = String(body?.theme || body?.niche || body?.kind || "").toLowerCase(), hi = /sport|fit|supl|tech|auto|tool|gamer|energ/.test(th), lo = /beauty|luxo|luxury|perfum|joia|jewel|skin|home|decor/.test(th);
+  return { stability: hi ? 0.32 : lo ? 0.5 : 0.4, style: hi ? 0.55 : lo ? 0.3 : 0.42, similarity: 0.8, speedBias: hi ? 1.06 : lo ? 1.0 : 1.03, emotion: hi ? "happy" : "neutral", pauseAfterHook: 0.28 };
+}
 async function creativeDirector(body, falKey) {
   const img = normalizeSingleImage(body?.image || body?.directorImage, "image/jpeg");
   if (!img) return { ok: false, error: "envie a foto do produto (image)" };
@@ -4593,7 +4608,7 @@ async function creativeDirector(body, falKey) {
     specs ? `Ficha tecnica real: ${specs}.` : "",
     DIRECTOR_STYLE_DNA,
     universe ? `O usuario escolheu manualmente o universo visual: "${universe}". O cenario DEVE usar esse universo (ele e a ancora de universo/paleta; cada corte variara o micro-ambiente dentro dele).` : "O cenario unico deve ser sob medida para o produto visto na foto sobre uma superficie natural limpa (bancada de marmore, madeira escovada ou concreto polido), SEM pedestais, SEM suportes plasticos e SEM brilho ou aura neon artificial.",
-    `Responda SOMENTE com JSON valido (sem markdown) com EXATAMENTE as chaves: {"productName": "nome comercial curto em portugues", "productCategoryType": "solid_tool_device" | "cosmetic_liquid" | "wearable_accessory" | "home_decor" | "food_beverage" | "automotive" | "pet" | "general", "macroDetail": "6 a 18 palavras em portugues com os 3 detalhes fisicos REAIS e visiveis deste produto para macro 100mm (material, mecanismo, acabamento, costura, lamina, LED...)", "visualDescription": "somente caracteristicas fisicas visiveis em portugues (formato, cor, materiais, partes)", "realProductEssence": "em portugues, 1 a 3 frases: o que o produto e, como funciona na pratica e seus beneficios reais; PROIBIDO inventar atributos de cosmetico, creme, comida ou roupa se o objeto nao for isso", "isCosmeticOrLiquid": true ou false (true SOMENTE se for creme, liquido, sérum, perfume ou cosmetico), "narrationScriptPTBR": "roteiro comercial persuasivo em portugues do Brasil, entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres, falando 100% das funcoes reais do produto visto na foto: gancho forte (ate 8 palavras) > beneficio concreto > prova > CTA final em que voce ${ctaPlat}. Sem marcas registradas, sem preco, sem escassez falsa", "singleUnifiedStudioScene": "(lockedStudioScene) em INGLES, 1 UNICO cenario cinematografico de estudio, com elementos fixos de primeiro plano e de segundo plano (fundo desfocado), sem pessoas, sem maos, SEM comida, carne, manteiga, prato, fogao, geladeira ou pia, sem outros produtos"}.`,
+    `Responda SOMENTE com JSON valido (sem markdown) com EXATAMENTE as chaves: {"productName": "nome comercial curto em portugues", "productCategoryType": "solid_tool_device" | "cosmetic_liquid" | "wearable_accessory" | "home_decor" | "food_beverage" | "automotive" | "pet" | "general", "macroDetail": "6 a 18 palavras em portugues com os 3 detalhes fisicos REAIS e visiveis deste produto para macro 100mm (material, mecanismo, acabamento, costura, lamina, LED...)", "visualDescription": "somente caracteristicas fisicas visiveis em portugues (formato, cor, materiais, partes)", "realProductEssence": "em portugues, 1 a 3 frases: o que o produto e, como funciona na pratica e seus beneficios reais; PROIBIDO inventar atributos de cosmetico, creme, comida ou roupa se o objeto nao for isso", "isCosmeticOrLiquid": true ou false (true SOMENTE se for creme, liquido, sérum, perfume ou cosmetico), "narrationScriptPTBR": "roteiro comercial persuasivo em portugues do Brasil, entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres, falando 100% das funcoes reais do produto visto na foto: gancho forte (ate 8 palavras) > beneficio concreto > prova > CTA final em que voce ${ctaPlat}. Sem marcas registradas, sem preco, sem escassez falsa", "scriptAlternatives": ["TRES roteiros alternativos completos, cada um com abordagem diferente (dor→solucao, desejo/aspiracao, demonstracao/diferencial), cada um iniciando por um dos 5 superganchos ESPECIFICOS ao produto que voce considerou (nunca frases genericas), mesmas regras de tamanho, CTA final e proibicoes: nenhuma urgencia/escassez/depoimento/beneficio inventado"], "singleUnifiedStudioScene": "(lockedStudioScene) em INGLES, 1 UNICO cenario cinematografico de estudio, com elementos fixos de primeiro plano e de segundo plano (fundo desfocado), sem pessoas, sem maos, SEM comida, carne, manteiga, prato, fogao, geladeira ou pia, sem outros produtos"}.`,
     rejected ? `ATENCAO: a versao anterior foi REJEITADA por conter palavras incompativeis com este objeto (${rejected}). Reescreva sem elas, falando so das funcoes reais do produto.` : "",
   ].filter(Boolean).join("\n");
 
@@ -4603,7 +4618,7 @@ async function creativeDirector(body, falKey) {
     let parsed = null;
     let usedModel = "";
     for (const model of LLM_MODELS) {
-      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, tier: "flash", image_urls: imageUrls, prompt: build(rejected), temperature: attempt === 0 ? 0.6 : 0.9, max_tokens: 450 }, 40000);
+      const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, tier: "flash", image_urls: imageUrls, prompt: build(rejected), temperature: attempt === 0 ? 0.6 : 0.9, max_tokens: 1300 }, 40000);
       const txt = r.ok ? extractTextOutput(r.data) : "";
       const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
       if (!m) continue;
@@ -4620,6 +4635,10 @@ async function creativeDirector(body, falKey) {
     const dirVisual = cleanInlineText(String(parsed.visualDescription || ""), 400);
     let script = String(parsed.narrationScriptPTBR || "").replace(/\s+/g, " ").trim();
     script = sanitizeCopyClaims(sanitizeTrademarks(script, "pt").text, { specs });
+    { /* v8.6: escolhe o melhor entre o roteiro principal e as 3 alternativas por avaliação editorial (não é taxa de conversão) */
+      const alts = (Array.isArray(parsed.scriptAlternatives) ? parsed.scriptAlternatives : []).map((x) => sanitizeCopyClaims(sanitizeTrademarks(String(x || "").replace(/\s+/g, " ").trim(), "pt").text, { specs })).filter((x) => x.length >= 60 && x.length <= targetChars * 1.3);
+      let bestSc = v86ScoreScript(script, dirName); for (const c of alts) { const v = v86ScoreScript(c, dirName); if (v > bestSc) { bestSc = v; script = c; } }
+    }
     last = { essence, scene, isCosmetic, script, usedModel, catType, dirName, dirMacro, dirVisual };
     const bad = !isCosmetic && script ? (script.match(new RegExp(DIRECTOR_INCOMPAT_RX.source, "gi")) || []) : [];
     if (script.length >= 60 && scene && !bad.length) {
@@ -7311,9 +7330,10 @@ export async function onRequestPost(context) {
           text: textClean,
           voice_setting: {
             voice_id: miniVoice,
-            speed: Math.min(1.5, Math.max(0.7, reqSpeed)),
+            speed: Math.min(1.5, Math.max(0.7, reqSpeed * v86VoiceDirection(body).speedBias)),
             vol: 1,
             pitch: 0,
+            emotion: v86VoiceDirection(body).emotion,
           },
           language_boost: "Portuguese",
         });
@@ -7322,9 +7342,10 @@ export async function onRequestPost(context) {
         upstream = await falFetch(usedEndpoint, falKey, "POST", {
           text: textClean,
           voice: elevenVoice,
-          stability: 0.5,
-          similarity_boost: 0.75,
-          speed: Math.min(1.2, Math.max(0.7, reqSpeed)),
+          stability: v86VoiceDirection(body).stability,
+          similarity_boost: v86VoiceDirection(body).similarity,
+          style: v86VoiceDirection(body).style,
+          speed: Math.min(1.2, Math.max(0.7, reqSpeed * v86VoiceDirection(body).speedBias)),
         });
       } else {
         usedEndpoint = "fal-ai/kokoro/brazilian-portuguese";

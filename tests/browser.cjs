@@ -102,7 +102,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   else {
     ["whoosh", "impact"].forEach((k) => {
       const r = A[k], d = r.picos.map((x) => Math.abs(x.defasagemMs));
-      ok("stem " + k + ": " + r.picos.length + " picos, todos a ≤ 1 quadro (33,3 ms) do corte; pior " + Math.max(...d).toFixed(1) + " ms", r.picos.length >= 9 && Math.max(...d) <= 33.34, r.picos.slice(0, 3));
+      ok("stem " + k + ": " + r.picos.length + " picos, todos a ≤ 1 quadro (33,3 ms) do corte; pior " + Math.max(...d).toFixed(1) + " ms", r.picos.length >= 4 && Math.max(...d) <= 33.34, r.picos.slice(0, 3));
     });
   }
   console.log("\n3. Sete pistas independentes e trilha aprovada intacta");
@@ -116,8 +116,9 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     return out;
   });
   ok("layout com exatamente 7 pistas: " + S.ids.join(", "), S.ids.length === 7 && ["voice", "music", "whoosh", "impact", "sfx", "ambient", "signature"].every((x) => S.ids.includes(x)), S.ids);
-  Object.keys(S.solo).forEach((k) => ok("pista '" + k + "' isolada produz sinal próprio (pico " + S.solo[k].pico + ")", S.solo[k].pico > 0.01, S.solo[k]));
-  ok("ambiente fica bem abaixo dos whooshes (≥ 15 dB)", 20 * Math.log10(S.solo.whoosh.pico / S.solo.ambient.pico) >= 15, S.solo);
+  Object.keys(S.solo).filter((k) => k !== "ambient").forEach((k) => ok("pista '" + k + "' isolada produz sinal próprio (pico " + S.solo[k].pico + ")", S.solo[k].pico > 0.01, S.solo[k]));
+  ok("v8.6: a cama de ruído contínua (ambiente) foi removida — pista isolada em silêncio (causa-raiz do whoosh o tempo todo)", S.solo.ambient.pico === 0, S.solo.ambient);
+  
   ok("assinatura sonora é mais baixa que o impacto (não encobre a CTA falada)", S.solo.signature.pico < S.solo.impact.pico * 0.5, S.solo);
   const trk = path.join(ROOT, "tracks", "track-008.mp3");
   if (fs.existsSync(trk)) {
@@ -473,6 +474,34 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   ok("com snapshot local (foto/Hero/mockups salvos): sem higienização, só clipe pendente (3 créditos) e custo menor", rp.comSnap.snap === true && rp.comSnap.creditos === 3 && rp.comSnap.usd < rp.semSnap.usd && !rp.comSnap.ausentes.some((x) => /foto higienizada/.test(x)), rp.comSnap);
   ok("snapshot persistido em IndexedDB e recuperado (em file:// o navegador nega IndexedDB: coberto no E2E em localhost)", rp.g === true || /^(file|about):/.test(rp.proto), rp.proto);
   ok("9/9 clipes: nada pendente, custo adicional zero", rp.cheio.pendentes.length === 0 && rp.cheio.usd === 0 && rp.cheio.creditos === 0, rp.cheio);
+
+  // V8.6 — transições Hollywood + timeline única de whoosh/impacto (plano real de 10/15/20/30 s, sem rede)
+  console.log("\n17. Transições e whoosh sincronizado");
+  const T = await page.evaluate(() => {
+    const V = window.NX_V5, out = {};
+    [10, 15, 20, 30].forEach((sec) => {
+      const n = V.blocks(sec).length, urls = Array.from({ length: n }, (_, i) => "https://v3b.fal.media/c" + i + ".mp4"), its = V.items(sec, urls, []);
+      let t = 0; const segs = its.map((it) => { const o = Object.assign({}, it, { start: t, dur: it.nxDur }); t += it.nxDur; return o; });
+      const ev = V.cueTimeline(segs), st = V.whooshStats(ev, sec), ids = its.map((x) => x.v5Move.tr.id);
+      let rep = 0; for (let i = 1; i < ids.length; i++) if (ids[i] === ids[i - 1]) rep++;
+      const prodBad = its.filter((x) => x.act.product && !V.TR_LIB[x.v5Move.tr.id].prod).length, frOk = its.every((x) => { const f = x.v5Move.tr.frames; return f === 0 || (f >= 3 && f <= 9); });
+      const dens = its.filter((x) => x.act.whooshLevel > 0).map((x, i, a) => 0).length, firstImp = ev[0].impacto === true, lastImp = ev[ev.length - 1].impacto === true;
+      const gaps = []; const wev = ev.filter((e) => e.whoosh); for (let i = 1; i < wev.length; i++) gaps.push(wev[i].t - wev[i - 1].t);
+      const cams = its.filter((x) => x.v5Move.tr.dur > 0).map((x) => { const c = V.cameraAt(x.v5Move, 0.01, 0.0, 1080, 1920); return { id: x.v5Move.tr.id, blur: c.blur, sweep: c.sweep }; });
+      out[sec] = { cortes: ev.length, st, distintas: new Set(ids).size, rep, prodBad, frOk, firstImp, lastImp, minGap: gaps.length ? Math.min(...gaps) : 9, cams, onFrame: ev.every((e) => Math.abs(e.t * 30 - Math.round(e.t * 30)) < 0.01) };
+    });
+    return out;
+  });
+  [10, 15, 20, 30].forEach((sec) => {
+    const r = T[sec];
+    ok(sec + " s • transições distintas (≥ 5 tipos) e nunca a mesma em cortes seguidos", r.distintas >= (sec === 10 ? 4 : 5) && r.rep === 0, r);
+    ok(sec + " s • transições de 3–9 quadros; planos de produto só com efeitos que mantêm o cenário travado", r.frOk && r.prodBad === 0, r);
+    ok(sec + " s • nem todo corte tem whoosh (" + r.st.whooshes + "/" + r.cortes + "), cobertura ≤ 25% do tempo, intervalo mínimo ≥ 0,85 s", r.st.whooshes > 0 && r.st.whooshes < r.cortes && r.st.coberturaFracao <= 0.25 && r.minGap >= 0.85 - 1e-9, r.st);
+    ok(sec + " s • impactos graves seletivos (abertura e fecho, não em todo corte) e eventos cravados na grade de 30 quadros", r.firstImp && r.lastImp && r.st.impactos < r.cortes && r.onFrame, r.st);
+  });
+  ok("blur e light sweep só aparecem dentro da janela da transição (cameraAt devolve blur/sweep)", T[15].cams.some((c) => c.blur > 0 || c.sweep >= 0), T[15].cams.slice(0, 6));
+  const W = await page.evaluate(async () => { const V = window.NX_V5, planos = V.planoCinematografico(15).planos, r = await V.renderCueStem("whoosh", 15, planos); return { n: r.picos.length, cortes: planos.length, worst: Math.max(...r.picos.map((p) => Math.abs(p.defasagemMs))) }; });
+  ok("stem de whoosh: só os cortes com whoosh (" + W.n + " de " + W.cortes + "), pico a ≤ 1 quadro do corte", W.n > 0 && W.n < W.cortes && W.worst <= 33.34, W);
 
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");

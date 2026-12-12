@@ -147,6 +147,10 @@ const PAIDSET = new Set(["v5_step", "submit_scene", "generate_angle", "submit_cl
   console.log("7) estado limpo SOMENTE após o export");
   const fin = await page.evaluate(() => ({ persist: localStorage.getItem("nxV5ResumePersist"), rr: !!window.__nxV5ResumeRun, st: window.NX_V5_REC.state() }));
   ok("retomada encerrada após o MP4 exportado (persistência e estado limpos; painel 'done')", !fin.persist && !fin.rr && fin.st === "done" && /MP4 montado e exportado/.test(await bar()), { fin, bar: await bar() });
+  console.log("8) V8.6 — reedição do comercial existente (recursos retidos, 0 geração)");
+  const pRe = paidReq.length; ok("botão REEDITAR COMERCIAL EXISTENTE disponível após o export (recursos preservados)", /REEDITAR COMERCIAL EXISTENTE/.test(await bar()), await bar());
+  await page.click("[data-rec=reedit]"); await page.waitForTimeout(3000);
+  ok("reedição carrega 9/9 clipes e oferece FINALIZAR sem chamar nenhum serviço pago", /9\/9/.test(await bar()) && /FINALIZAR MONTAGEM MP4/.test(await bar()) && paidReq.length === pRe, { bar: await bar(), paid: paidReq.slice(pRe) });
   ok("nenhum clipe concluído foi solicitado de novo em TODO o fluxo", paidReq.every((p) => !DONE0.includes(p.step)), paidReq.filter((p) => DONE0.includes(p.step)));
   ok("toda chamada paga de todo o fluxo veio com autorização explícita", paidReq.every((p) => p.intent === "user"), paidReq.filter((p) => p.intent !== "user"));
   ok("sem ReferenceError/SyntaxError em todo o fluxo", !errs.some((e) => /ReferenceError|SyntaxError/.test(e)), errs.slice(0, 3));

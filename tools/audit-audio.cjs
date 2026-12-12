@@ -17,8 +17,8 @@ function analyze(x, opts) {
   let peak = x.peak || 0, clip = x.clip || 0; if (x.peak === undefined) for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > peak) peak = a; if (a >= 0.999) clip++; }
   out.peakDb = Number(db(peak).toFixed(2)); out.clipSamples = clip;
   add("sem_saturacao", clip <= 2 && peak < 0.995, "pico " + out.peakDb + " dBFS, " + clip + " amostras no teto");
-  const hp = envelope(x, true), lf = bandEnv(x, 25, 120), rms = envelope(x, false), ev = (opts.cortes || []).filter((e) => !/^uso:/.test(e.kind || "")).map((e) => e.t);
-  let okInt = 0, okSync = 0, worst = 0;
+  const hp = envelope(x, true), lf = bandEnv(x, 25, 120), rms = envelope(x, false), evAll = (opts.cortes || []).filter((e) => !/^uso:/.test(e.kind || "")), ev = evAll.map((e) => e.t), syncSet = new Set(evAll.filter((e) => e.impacto !== false).map((e) => e.t));
+  let okInt = 0, okSync = 0, worst = 0, nSync = 0;
   ev.forEach((t) => {
     const a = Math.max(0, Math.floor((t - 0.12) / (HOP / SR))), b = Math.min(hp.length - 1, Math.floor((t + 0.30) / (HOP / SR))); if (b <= a) return;
     let pk = 0, pi = a; for (let i = a; i <= b; i++) if (hp[i] > pk) { pk = hp[i]; pi = i; }
@@ -28,11 +28,15 @@ function analyze(x, opts) {
     const lbase = []; for (let i = Math.max(0, Math.floor((t - 1.0) / (HOP / SR))); i < Math.min(lf.length, Math.floor((t + 1.0) / (HOP / SR))); i++) { const tt = i * HOP / SR; if (ev.every((q) => Math.abs(tt - q) > 0.4)) lbase.push(lf[i]); }
     const lratio = lk / Math.max(med(lbase), 1e-7), off = li * HOP / SR - t, bestDb = Math.max(db(ratio), db(lratio));
     out.whooshes.push({ t, agudoDb: Number(db(ratio).toFixed(1)), impactoDb: Number(db(lratio).toFixed(1)), offsetImpactoMs: Math.round(off * 1000) });
-    if (bestDb >= 6) okInt++; if (Math.abs(off) <= tol + 1e-9) okSync++; worst = Math.max(worst, Math.abs(off));
+    if (bestDb >= 6) okInt++; if (syncSet.has(t)) { nSync++; if (Math.abs(off) <= tol + 1e-9) okSync++; worst = Math.max(worst, Math.abs(off)); }
   });
   if (ev.length) {
     add("whoosh_presente_e_intenso", okInt >= Math.ceil(ev.length * 0.9), okInt + "/" + ev.length + " cortes com whoosh ≥ +6 dB sobre o fundo (banda aguda ou impacto grave)");
-    add("whoosh_sincronia_" + (opts.toleranciaQuadros || 1) + "_quadro", okSync >= Math.ceil(ev.length * 0.9), okSync + "/" + ev.length + " com impacto grave a ≤ " + (tol * 1000).toFixed(1) + " ms do corte (pior " + Math.round(worst * 1000) + " ms)");
+    if (nSync) add("whoosh_sincronia_" + (opts.toleranciaQuadros || 1) + "_quadro", okSync >= Math.ceil(nSync * 0.9), okSync + "/" + nSync + " com impacto grave a ≤ " + (tol * 1000).toFixed(1) + " ms do corte (pior " + Math.round(worst * 1000) + " ms)");
+  }
+  { // v8.6: whooshes curtos e espaçados; nenhum som contínuo (cobertura planejada ≤ 25% do tempo, intervalo mínimo 0,5 s)
+    const wh = evAll.filter((e) => e.whoosh !== false), cov = wh.reduce((a, e) => a + (e.durWhoosh || 0.3), 0), gaps = []; for (let i = 1; i < wh.length; i++) gaps.push(wh[i].t - wh[i - 1].t);
+    if (wh.length) { add("whoosh_cobertura_baixa", cov / Math.max(1, dur) <= 0.25, "whooshes cobrem " + (100 * cov / Math.max(1, dur)).toFixed(1) + "% do tempo (" + wh.length + " eventos)"); add("whoosh_intervalo_minimo", !gaps.length || Math.min.apply(null, gaps) >= 0.5 - 1e-9, "menor intervalo " + (gaps.length ? Math.min.apply(null, gaps).toFixed(2) : "—") + " s"); }
   }
   const tail = rms.slice(Math.max(0, rms.length - 10)), body = rms.slice(Math.floor(rms.length * 0.4), Math.floor(rms.length * 0.9)), tailDb = db(Math.max.apply(null, Array.from(tail))) - db(med(body));
   add("encerramento_sem_corte_seco", dur > 1 && (tailDb < -3 || (opts.permitirFimAlto === true)), "últimos 50 ms " + tailDb.toFixed(1) + " dB vs corpo (esperado cair ≥ 3 dB: fim natural/ducking final)");

@@ -122,7 +122,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     const sfx = await page.evaluate(() => (window.__nxV5SfxTrack && window.__nxV5SfxTrack.events) || []).catch(() => []);
     const AA = require("../tools/audit-audio.cjs"), ar = AA.analyze(AA.decode(out), { cortes: sfx, fps: 30, toleranciaQuadros: 4 } /* na MIXAGEM a trilha musical contamina o grave: 1 quadro é verificado nas pistas ISOLADAS (browser.cjs §whoosh); aqui, teto de 4 quadros (133 ms) */); ar.loudness = AA.loudness(out);
     if (DEBUG) console.log("   áudio:", JSON.stringify({ whooshes: ar.whooshes, loud: ar.loudness, pico: ar.peakDb }));
-    ok(SEC + " s • áudio: eventos de whoosh planejados nos cortes (" + sfx.length + ")", sfx.filter((e) => !/^uso:/.test(e.kind)).length >= (SEC <= 10 ? 8 : 12), sfx.length);
+    ok(SEC + " s • áudio: eventos de whoosh planejados nos cortes (" + sfx.length + ")", sfx.filter((e) => !/^uso:/.test(e.kind) && e.whoosh !== false).length >= (SEC <= 10 ? 3 : 4), sfx.length);
     ar.checks.forEach((c) => ok(SEC + " s • áudio: " + c.id + " — " + c.info, c.ok, c));
     ok(SEC + " s • áudio: loudness integrado e true peak plausíveis (LUFS −20…−9; TP ≤ −0,5 dBTP)", ar.loudness.lufs === null || (ar.loudness.lufs > -20 && ar.loudness.lufs < -9 && ar.loudness.truePeakDb <= -0.5), ar.loudness);
   } else ok("o MP4 exportado pôde ser lido para validação", false, info);
