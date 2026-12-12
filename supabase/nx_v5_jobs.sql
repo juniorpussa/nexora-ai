@@ -16,11 +16,15 @@ create table if not exists public.nx_v5_jobs (
   charged      integer     not null default 0 check (charged between 0 and 100),
   regen_token  text,
   video_url    text        check (video_url is null or char_length(video_url) <= 600),
-  state        text        not null default 'submitted' check (state in ('submitted','done','failed')),
+  state        text        not null default 'submitted' check (state in ('submitted','done','failed','reserved')), -- v8.1: 'reserved' = reserva do controle financeiro em US$ (client_run='usdpool')
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   primary key (user_id, client_run, step)
 );
+
+-- v8.1: tabelas criadas ANTES da V8.1 precisam aceitar 'reserved' (idempotente; só altera a regra de estado desta tabela)
+alter table public.nx_v5_jobs drop constraint if exists nx_v5_jobs_state_check;
+alter table public.nx_v5_jobs add constraint nx_v5_jobs_state_check check (state in ('submitted','done','failed','reserved'));
 
 create index if not exists nx_v5_jobs_recent on public.nx_v5_jobs (user_id, updated_at desc);
 
@@ -30,7 +34,7 @@ revoke all on table public.nx_v5_jobs from anon, authenticated;   -- defesa em p
 
 -- limpeza opcional de registros com mais de 7 dias (chame manualmente ou agende via pg_cron/Supabase Scheduled Function)
 create or replace function public.nx_v5_jobs_purge() returns integer language sql security invoker as
-$$ with d as (delete from public.nx_v5_jobs where updated_at < now() - interval '7 days' returning 1) select count(*)::int from d $$;
+$$ with d as (delete from public.nx_v5_jobs where updated_at < now() - interval '7 days' and client_run <> 'usdpool' returning 1) /* v8.1: NUNCA apaga o livro-razão do orçamento (usdpool) — apagar renovaria o teto em US$ */ select count(*)::int from d $$;
 revoke all on function public.nx_v5_jobs_purge() from public, anon, authenticated;
 
 commit;

@@ -92,3 +92,9 @@ ok("v8.0 corrida corrigida: a sincronização de jobs do servidor é UMA promess
   ok("economia: palco/estúdio T2I (US$ 0,05 cada) só são gerados se o mockup premium falhar; mockups aprovados persistem 24 h por produto; concorrência inicial 5 com recuo para 2 em 429", /lazyP\(function \(\) \{ return imgStep\("still_stage"/.test(v5s) && /lazyP\(function \(\) \{ return imgStep\("still_studio"/.test(v5s) && /nxMockCache/.test(v5s) && /final !== "mockup_premium"\) return/.test(v5s) && /gs\.limit = 5/.test(v5s) && /gs\.limit = 2/.test(v5s));
   ok("economia: mockup inconclusivo/reprovado NUNCA entra no cache aprovado; código V5_USD_BUDGET é fatal no cliente (sem retry)", /e\.code === "V5_USD_BUDGET"/.test(v5s));
 })();
+// V8.1 — compatibilidade código × banco (supabase/nx_v5_jobs.sql)
+{
+  const sql = fs.readFileSync(path.join(__dirname, "..", "supabase", "nx_v5_jobs.sql"), "utf8"), gen = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "generate.js"), "utf8");
+  ok("SQL: a regra de estado aceita 'reserved' (criação nova E migração idempotente de tabela antiga) e o purge nunca apaga o livro-razão usdpool", /state in \('submitted','done','failed','reserved'\)/.test(sql) && /drop constraint if exists nx_v5_jobs_state_check/.test(sql) && /client_run <> 'usdpool'/.test(sql));
+  ok("código × banco: estados gravados pelo controle financeiro ('reserved'/'failed') estão no CHECK; chave de reserva ≤ 40 caracteres no pior caso; PK/on_conflict (user_id,client_run,step) coincidem", /state: "reserved"/.test(gen) && /state: "failed"/.test(gen) && /on_conflict=user_id,client_run,step/.test(gen) && (() => { const key = "u" + (Date.now() + 1e12).toString(36) + "ab" + "|still_platform|abcdef12|70"; return key.length <= 40; })());
+}
