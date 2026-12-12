@@ -1398,7 +1398,7 @@
       if (b.some(function (r) { return r.id === "sem_palavras_proibidas"; })) { var s3 = sents(t); t = s3.filter(function (x, i) { return i === s3.length - 1 || !cartIssue(x, name); }).join(" "); passos.push("removido termo proibido"); }
       t = t.replace(/\s{2,}/g, " ").trim(); if (t === before) break;
     }
-    var short = false; try { var cr = D && D.charRange ? D.charRange(sec) : null; short = !!(cr && t.length < cr.min * 0.8); } catch (e) {}
+    var short = false; try { var cr = D && D.charRange ? D.charRange(sec) : null; short = !!(cr && t.length < cr.min * 0.6 && !(D && D.isOwn && D.isOwn(t))); /* v8.7.2: texto curto do próprio diretor é aceito (sem preenchimento) */ } catch (e) {}
     if ((bad(t).length || short) && D && D.scriptFor && ctx.input) { try { var alt = D.scriptFor(ctx.input, sec, { seed: (ctx.seed || "r") + ":v76" }); if (alt && alt.text) { t = finalSpokenScript(alt.text); passos.push(short ? "texto curto demais após a limpeza: roteiro substituído pelo do diretor" : "substituído pelo roteiro aprovado do diretor"); } } catch (e) {} }
     var rest = bad(t);
     return { text: t, ok: rest.length === 0, passos: passos, inicial: first.map(function (r) { return r.id + ": " + r.info; }), restantes: rest.map(function (r) { return r.id + ": " + r.info; }), alterado: passos.length > 0 };

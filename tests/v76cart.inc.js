@@ -8,7 +8,7 @@ section("V7.6.1 — 'carrinho': produto legítimo × referência comercial (cont
   const bad = [];
   PRODS.forEach((nm) => [10, 15, 20, 30].forEach((sec) => ["a", "b", "c"].forEach((sd) => {
     const r = DD.scriptFor({ title: nm }, sec, { seed: sd }), ap = DD.approveScript(r.text, { title: nm }, sec), au = V.auditScript(r.text, nm, nm, sec), hard = au.rows.filter((x) => !x.ok && /sem_cliche|nome_sem_repeticao|palavras_proibidas|sem_alegacao/.test(x.id)), rp = V.repairScript(r.text, { nome: nm, productText: nm, sec, input: { title: nm }, seed: sd });
-    if (!ap.ok || hard.length || !rp.ok || rp.alterado) bad.push(nm + "/" + sec + "/" + sd + ": " + ap.motivos.concat(hard.map((x) => x.info)).join(" ; "));
+    if (!ap.ok || hard.length || !rp.ok || rp.alterado) bad.push(nm + "/" + sec + "/" + sd + ": " + ap.motivos.concat(hard.map((x) => x.info), rp.alterado ? ["reparo: " + (rp.passos || []).join(",")] : []).join(" ; "));
   })));
   ok("9 produtos com 'carrinho' no nome × 4 durações × 3 sementes: roteiro do gerador aprovado, auditado e sem alteração pelo reparo", bad.length === 0, bad.slice(0, 3).join(" | "));
   const pm = MOD.plano({ title: PRODS[0] }); ok("prompts modulares de 'Carrinho de Bebê' passam na conformidade (nome do produto não é termo proibido) e o plano valida", pm.tomadas.every((t) => MOD.conformidade(t.prompt, { produto: PRODS[0] }).ok) && MOD.validarPlano(pm).ok, JSON.stringify(MOD.validarPlano(pm)));

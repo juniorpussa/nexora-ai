@@ -550,25 +550,115 @@
   }
   function charRange(sec) { sec = Number(sec) || 15; return sec <= 12 ? { min: 150, max: 200 } : sec <= 17 ? { min: 260, max: 320 } : sec <= 24 ? { min: 340, max: 420 } : { min: 500, max: 620 }; } // v7.8: locução de comercial de TV mais densa (~180–210 palavras/min a 1,18x)
   // CTA persuasiva (TikTok Shop): sempre exatamente 1 "sacolinha"; termina em "sacolinha aqui embaixo." para a legenda/CTA finais
-  var CTA_VARIANTS = ["Garanta a sua agora: clique na sacolinha aqui embaixo.", "Leve para casa agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo."];
+  var CTA_VARIANTS = ["Garanta a sua agora: clique na sacolinha aqui embaixo.", "Leve para casa agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo.", "Chegou a hora de ter o seu: clique na sacolinha aqui embaixo.", "Faça a escolha certa para a sua rotina: clique na sacolinha aqui embaixo."];
   // vocabulário de DESCRIÇÃO VISUAL da embalagem (pertence ao prompt de imagem, nunca ao argumento de venda)
   var VISUAL_ONLY = /\b(pote|r[oó]tulo|alto[- ]relevo|prateado|dourado\s+brilhante|vibrante|embalagem\s+(?:premium|luxuosa|vibrante)|textura\s+da\s+embalagem)\b/i;
+  // ------------------------------------------------------------ v8.7.2 — MOTOR DE ESTRATÉGIA PUBLICITÁRIA (fatos verificáveis → arco → locução)
+  // Nada de frase de preenchimento: cada linha nasce de um FATO do anúncio (nome, composição, quantidade, especificação, material) ou de um argumento de uso/emoção do nicho.
+  // Descrição visual da embalagem nunca vira argumento de venda. Sem fato suficiente, o roteiro fica mais curto (qualidade > quantidade) e NUNCA é completado com "bridge".
+  var AD_VISUAL = /\b(pote|r[oó]tulo|alto[- ]relevo|prateado|dourado|vibrante|embalagem|textura\s+da|colorid[oa]s?|brilhante|elegante|bonit[oa]|lind[oa]|design)\b/i;
+  var AD_JUNK = /frete|compre|promo[çc]|oferta|desconto|cupom|garant|brinde|estoque|vendid|envio|r\$|%|clique|link|carrinho|bio\b|avalia|nota\s+\d/i;
+  function adCap(s) { s = String(s || "").trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function adDot(s) { s = String(s || "").trim(); return s && !/[.!?]$/.test(s) ? s + "." : s; }
+  function adSpecFmt(x) {
+    x = x.replace(/\s+/g, " ").trim();
+    if (/^bluetooth/.test(x)) return "Bluetooth " + x.replace(/^bluetooth\s?/, "");
+    if (/^ip\d{2}$/.test(x)) return x.toUpperCase();
+    var m = x.match(/^(\d+(?:[.,]\d+)?)\s?(mah|w|v|hz|atm|bar|mp)\b(.*)$/); if (m) return m[1] + " " + ({ mah: "mAh", w: "W", v: "V", hz: "Hz", atm: "ATM", bar: "bar", mp: "MP" })[m[2]] + m[3];
+    return x;
+  }
+  function adJoin(a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1]; }
+  function adFacts(input, name, cls) {
+    var feats = (input.features || []).filter(Boolean).map(String), src = [input.title || "", input.description || ""].concat(feats, [input.composition || "", input.quantity || ""]).join(" . "), low = src.toLowerCase(), m, F = { name: name, qty: "", servings: "", comp: "", single: false, material: "", spec: [], extras: [] };
+    m = low.match(/(\d+(?:[.,]\d+)?)\s?(gramas?|quilos?|litros?|kg|mg|ml|g|l)(?![a-zà-ú])/);
+    if (m) { var u = /^gram/.test(m[2]) ? "g" : /^quil/.test(m[2]) ? "kg" : /^litr/.test(m[2]) || m[2] === "l" ? "l" : m[2], n = m[1].replace(".", ","); F.qty = n + " " + (u === "l" ? (n === "1" ? "litro" : "litros") : u); }
+    m = low.match(/(\d+)\s?(por[çc][õo]es|por[çc][ãa]o|doses?|c[áa]psulas?|tabletes?|sach[êe]s?|lavagens|usos|pares|refis)(?![a-zà-ú])/); if (m) F.servings = m[1] + " " + m[2];
+    if (/creatina/.test(low)) F.comp = /monohidratad/.test(low) ? "creatina monohidratada" : "creatina";
+    else { m = low.match(/\b(whey(?: protein)?(?: isolado| concentrado)?|bcaa|col[áa]geno(?: hidrolisado)?|glutamina|cafe[ií]na|[ôo]mega ?3|albumina|hipercal[óo]rico|pr[ée]-?treino)\b/); if (m) F.comp = m[1]; }
+    F.single = /(?:[uú]nico|apenas\s+um|somente\s+um|\b1)\s+ingrediente|ingrediente\s+[uú]nico|100\s?%\s?(?:puro|pura)/.test(low);
+    m = low.match(/\b(a[çc]o\s+inoxid[áa]vel|inox|couro(?:\s+leg[íi]timo|\s+sint[ée]tico)?|algod[ãa]o|poli[ée]ster|silicone|vidro|cer[âa]mica|bambu|madeira|alum[íi]nio|tit[âa]nio|safira|neopreno)\b/); if (m) F.material = m[1];
+    var sp = low.match(/\b\d+(?:[.,]\d+)?\s?(?:horas?\s+de\s+[a-zçã]+|polegadas|mah|w|v|hz|atm|bar|mp|cm|mm)\b|\bbluetooth\s?\d(?:\.\d)?\b|\bip\d{2}\b/g) || [], seen = {};
+    sp.forEach(function (x) { var k = x.replace(/[\s.]/g, ""); if (!seen[k] && F.spec.length < 3 && !(F.qty && k === F.qty.replace(/[\s.,]/g, ""))) { seen[k] = 1; F.spec.push(adSpecFmt(x)); } });
+    var nn = norm(name), covered = norm([F.qty, F.servings, F.comp, F.material].concat(F.spec).join(" ")), frs = [];
+    src.replace(/(\d)[.,](\d)/g, "$1\u0001$2").split(/[.;\n•|!?]+|\s[-–]\s|,/).forEach(function (c) {
+      c = c.replace(/\u0001/g, ",").replace(/\s+/g, " ").trim(); var nc = norm(c);
+      if (c.length < 6 || c.length > 60 || AD_VISUAL.test(c) || AD_JUNK.test(c) || /^[\d\s.,]+$/.test(c) || (nn && nc.indexOf(nn) >= 0) || claimIssues(c).length || frs.some(function (e) { return norm(e) === nc; })) return;
+      if (covered && covered.length > 3 && nc.split(" ").every(function (w) { return covered.indexOf(w) >= 0; })) return;
+      if ((F.qty && nc.indexOf(norm(F.qty)) >= 0) || (F.servings && nc.indexOf(norm(F.servings)) >= 0) || (F.comp && nc.indexOf(norm(F.comp)) >= 0)) return;
+      if (F.spec.some(function (x) { return nc.indexOf(norm(x)) >= 0; }) || (F.material && nc.indexOf(norm(F.material)) >= 0 && nc.split(" ").length <= 3)) return;
+      if (cls && cls.status === "ok" && !auditCompat({ narration: c }, cls.domain).ok) return;
+      frs.push(c);
+    });
+    frs = frs.slice(0, 6); if (frs.length === 1 && frs[0].split(" ").length < 2) frs = []; if (frs.length) F.extras.push(adCap(adJoin(frs.slice(0, 3)))); if (frs.length > 3) F.extras.push(adCap(adJoin(frs.slice(3, 6))));
+    return F;
+  }
+  // léxico por nicho: dor (para "Cansou de…?"), desejo, publicoQ (pergunta de identificação), uso (cenas de uso reais), emo (emoção sem promessa)
+  var AD_LEX = {
+    supplement: { dor: "complicar a sua suplementação", desejo: "Uma rotina de treino simples de repetir", publicoQ: "Treina de verdade?", uso: ["Abra, meça uma dose e misture: preparar o treino fica simples de repetir.", "Mantenha a mesma rotina, na academia ou em casa, sem complicação.", "Do preparo ao primeiro exercício, tudo em poucos minutos."], emo: ["Treino bom começa antes da primeira série, na hora de se preparar.", "É a escolha de quem leva o próprio treino a sério.", "Você foca no treino, e a preparação fica por conta da rotina."] },
+    activewear: { dor: "roupa de treino que atrapalha", desejo: "Liberdade para se mover no treino", publicoQ: "Treina para valer?", uso: ["Agache, corra e alongue sem pensar na roupa.", "Da academia à caminhada, acompanha o seu movimento.", "Cabe na sua rotina de treino, do aquecimento ao último exercício."], emo: ["Quando a roupa acompanha, o treino rende mais confiança.", "Você se sente pronto antes mesmo de começar.", "Movimento livre é motivação a mais."] },
+    apparel: { dor: "abrir o guarda-roupa e não ter o que vestir", desejo: "Uma peça que valoriza o seu estilo", publicoQ: "Gosta de se vestir bem?", uso: ["Combina com o look do trabalho e com o fim de semana.", "Vista, ajuste e saia com confiança.", "Uma peça que entra fácil em várias combinações."], emo: ["Roupa certa muda a forma como você se sente.", "Estilo que parece feito para você.", "Sair de casa confiante muda o seu dia."] },
+    watch: { dor: "olhar o pulso e não sentir nada", desejo: "Um relógio que combina com o seu dia", publicoQ: "Gosta de relógio de verdade?", uso: ["Do trabalho ao fim de semana, ele acompanha o seu dia.", "Um olhar no pulso e você já sabe a hora, com estilo.", "Combina com a roupa do dia a dia e com a ocasião especial."], emo: ["Um relógio bom vira parte da sua história.", "Aquele detalhe no pulso que faz você se sentir bem arrumado.", "Um presente que você pode dar a si mesmo."] },
+    fragrance: { dor: "passar o dia sem uma assinatura sua", desejo: "Um perfume que fale por você", publicoQ: "Ama perfume de verdade?", uso: ["Um borrifo antes de sair e a sua presença chega antes de você.", "Para o trabalho, o encontro ou o fim de semana.", "Escolha o momento e deixe a fragrância fazer o resto."], emo: ["Cheiro bom é a primeira impressão que fica na memória.", "Aquela sensação de sair de casa se sentindo bem.", "Uma assinatura própria, do primeiro borrifo ao último elogio."] },
+    beauty: { dor: "complicar a sua rotina de cuidados", desejo: "Um autocuidado simples e prazeroso", publicoQ: "Ama um momento de autocuidado?", uso: ["Poucos passos na rotina, no seu tempo, do jeito que combina com você.", "Aplique com calma e transforme o cuidado em um momento seu.", "Fácil de encaixar de manhã ou à noite."], emo: ["Cuidar de você também é uma forma de se sentir bem.", "Aquele momento do dia que é só seu.", "Autoestima também se cultiva nos hábitos de todo dia."] },
+    tech: { dor: "aparelho que complica o que deveria ser simples", desejo: "Tecnologia que simplesmente funciona", publicoQ: "Quer tecnologia sem dor de cabeça?", uso: ["Ligou, conectou, usou: sem manual de cem páginas.", "Do trabalho ao lazer, no ritmo do seu dia.", "Pensado para facilitar o que você faz todos os dias."], emo: ["Quando a tecnologia some e sobra só a facilidade, é isso.", "Mais praticidade para o seu dia render.", "Daqueles itens que você passa a usar sem pensar."] },
+    audio: { dor: "som sem graça no seu dia", desejo: "Música e chamadas com mais clareza", publicoQ: "Vive de fone no ouvido?", uso: ["No trabalho, no trânsito ou em casa: coloque e vá.", "Chamadas e músicas sem fio e sem complicação.", "Cabe no bolso e acompanha o seu dia."], emo: ["A música certa muda o humor do dia inteiro.", "Seu som, do seu jeito, onde você estiver.", "O detalhe que deixa a rotina mais leve."] },
+    footwear: { dor: "calçado que cansa o dia todo", desejo: "Conforto para andar o dia inteiro", publicoQ: "Vive em pé ou em movimento?", uso: ["Do primeiro passo da manhã à última caminhada da noite.", "Combina com o look casual e com o ritmo da rua.", "Calce, ajuste e vá."], emo: ["Pé confortável deixa o dia mais leve.", "Estilo para a rua e conforto para o caminho.", "Cada passo mais confiante."] },
+    appliance: { dor: "perder tempo na cozinha", desejo: "Refeições práticas e sem bagunça", publicoQ: "Quer mais praticidade na cozinha?", uso: ["Coloque, programe e use: o preparo fica simples.", "Para o dia a dia corrido e para o fim de semana em família.", "Menos tempo na cozinha, mais tempo para quem importa."], emo: ["Cozinhar fica mais leve quando o preparo é simples.", "Mais tempo à mesa, menos tempo na pia.", "A praticidade que a sua rotina pedia."] },
+    pet: { dor: "ver o seu pet entediado", desejo: "Mais carinho e cuidado no dia a dia", publicoQ: "Seu pet é da família?", uso: ["Pensado para a rotina de quem cuida com carinho.", "Fácil de usar e de manter por perto.", "Do passeio à hora de descansar."], emo: ["Pet feliz, casa feliz.", "Cuidar de quem a gente ama é a melhor parte do dia.", "Mais momentos bons juntos."] },
+    tools: { dor: "perder tempo com ferramenta que não ajuda", desejo: "Fazer o serviço direito e sem sofrimento", publicoQ: "Gosta de resolver tudo por conta própria?", uso: ["Na oficina, em casa ou na obra: pronta quando você precisa.", "Do reparo simples ao projeto maior.", "Menos improviso, mais serviço bem feito."], emo: ["Serviço bem feito dá orgulho.", "A ferramenta certa muda o resultado.", "Aquela satisfação de resolver você mesmo."] },
+    bags: { dor: "bolsa onde nada se encontra", desejo: "Levar o dia sem peso", publicoQ: "Sai de casa carregando a vida inteira?", uso: ["Espaço para o que importa e acesso fácil na hora de buscar.", "Do trabalho à viagem curta.", "Carregue o seu dia com praticidade."], emo: ["Tudo no lugar deixa a cabeça leve.", "Praticidade que você sente a cada saída.", "Leveza e praticidade na mesma escolha."] },
+    coffee: { dor: "começar o dia com um café sem graça", desejo: "Aquele café de verdade em casa", publicoQ: "O seu dia só começa depois do café?", uso: ["Prepare no seu tempo e aproveite cada xícara.", "Do café da manhã à pausa da tarde.", "Do preparo ao primeiro gole, um ritual seu."], emo: ["Um bom café é o primeiro prazer do dia.", "Uma pausa que vale a pena.", "Momento seu, xícara cheia."] },
+    cleaning: { dor: "perder horas com a limpeza", desejo: "Casa limpa com menos esforço", publicoQ: "Cansou de passar horas limpando?", uso: ["Aplique, espere e finalize: a limpeza rende.", "Do dia a dia corrido à faxina de fim de semana.", "Menos esforço para deixar tudo em ordem."], emo: ["Casa em ordem acalma a cabeça.", "Mais tempo livre para o que você gosta.", "Aquela sensação de lar cuidado."] },
+    kids: { dor: "brinquedo que perde a graça rápido", desejo: "Diversão que une a família", publicoQ: "Quer ver o sorriso dos pequenos?", uso: ["Para brincar sozinho ou em família.", "Estimula a imaginação em cada brincadeira.", "Fácil de guardar quando a diversão acaba."], emo: ["Sorriso de criança vale cada minuto.", "Momentos de brincadeira viram memória.", "A alegria da casa está na brincadeira."] },
+    home: { dor: "viver numa casa que não é do seu jeito", desejo: "Um canto que dá gosto de usar", publicoQ: "Quer deixar a casa mais prática?", uso: ["Encaixa fácil na decoração e na rotina.", "Para o dia a dia e para receber visitas.", "Pensado para facilitar as tarefas de casa."], emo: ["Casa boa é a que acolhe.", "Pequenas escolhas que mudam o ambiente.", "Mais conforto no seu cantinho."] },
+    jewelry: { dor: "ficar sem aquele toque especial no look", desejo: "Um acessório que completa o seu estilo", publicoQ: "Ama um acessório que muda o look?", uso: ["Combina com o look do dia a dia e com o de festa.", "Use sozinho ou combine com outras peças.", "Uma peça para usar e sair brilhando."], emo: ["Um detalhe pequeno que muda o look inteiro.", "Presentear alguém, ou a si mesmo.", "Brilho que combina com a sua personalidade."] },
+    food: { dor: "deixar a refeição no automático", desejo: "Uma refeição saborosa e prática", publicoQ: "Gosta de comer bem sem complicação?", uso: ["Prepare em poucos passos e sirva do seu jeito.", "Para o dia a dia e para dividir à mesa.", "Fácil de levar e de guardar."], emo: ["Comer bem é um prazer do dia.", "Sabor que reúne a mesa.", "Praticidade com gosto de casa."] },
+    generic: { dor: "complicar o seu dia a dia", desejo: "Praticidade de verdade", publicoQ: "Quer facilitar a sua rotina?", uso: ["Simples de usar desde o primeiro dia.", "Pensado para encaixar na sua rotina sem esforço.", "Para o dia a dia e para os momentos especiais."], emo: ["Mais facilidade e menos preocupação.", "Daqueles itens que fazem sentido no uso.", "Uma escolha pensada para o seu dia a dia."] }
+  };
+  function adPick(a, seed, salt) { return a[hash(String(seed) + salt) % a.length]; }
+  function adDomain(cls, title) {
+    if (cls.domain && cls.domain !== "generic") return cls.domain; var t = norm(title);
+    return /rel[oó]gio|smartwatch|smart watch/.test(t) ? "watch" : /perfume|fragr[âa]ncia|col[ôo]nia/.test(t) ? "fragrance" : /fone|headphone|earbud|caixa de som/.test(t) ? "audio" : /smartphone|carregador|\bcabo\b|notebook|tablet|c[âa]mera/.test(t) ? "tech" : /t[êe]nis|sand[áa]lia|chinelo|\bbota\b/.test(t) ? "footwear" : /mochila|bolsa|\bmala\b/.test(t) ? "bags" : /air ?fryer|fritadeira|liquidificador|cafeteira|batedeira/.test(t) ? "appliance" : /garrafa|t[ée]rmic|\bcopo\b|panela|organizador|almofada/.test(t) ? "home" : cls.domain;
+  }
+  // devolve { lines, hook, arc, facts, curto }; linhas ordenadas por papel (gancho → apresentação → prova → uso → emoção) antes da CTA
+  function adCopy(input, sec, opts, cls, p, cta) {
+    var dm = adDomain(cls, input.title || p), lex = AD_LEX[dm] || AD_LEX.generic, seed = opts.seed == null ? p : opts.seed, rg = wordRange(sec), nm = String(p || "").replace(/\s*\d+(?:[.,]\d+)?\s?(?:gramas?|quilos?|litros?|kg|mg|ml|g|l|v|w)?\s*$/i, "").replace(/\s+/g, " ").trim().replace(/(\s+(sem|com|de|do|da|dos|das|para|e|em|a|o|no|na))+$/i, "") || p;
+    var F = adFacts(input, nm, cls), arcs = []; if (F.comp && F.single) arcs.push("transparencia"); if (F.servings || (F.qty && F.comp)) arcs.push("numeros"); arcs.push("identificacao"); arcs.push("identificacao");
+    var arc = adPick(arcs, seed, "arc:" + dm), cov = { comp: false, num: false }, hook, hid, v = 0;
+    if (arc === "transparencia") { hook = "Um único ingrediente: " + F.comp + ". Conheça " + nm + "!"; cov.comp = true; hid = "arco-transparencia"; }
+    else if (arc === "numeros") { hook = F.servings && F.qty ? adCap(F.servings) + " em " + F.qty + ": veja como " + nm + " cabe na sua rotina!" : F.servings ? adCap(F.servings) + " por unidade: conheça " + nm + "!" : adCap(F.qty) + " de " + F.comp + ": conheça " + nm + "!"; cov.num = true; if (!F.servings && F.qty) cov.comp = true; hid = "arco-numeros"; }
+    else { v = hash(String(seed) + "idv") % 4; hook = v === 0 ? lex.publicoQ + " Então presta atenção em " + nm + "!" : v === 1 ? "Cansou de " + lex.dor + "? Conheça " + nm + "!" : v === 2 ? lex.desejo + "? Para isso, conheça " + nm + "!" : "Pare de " + lex.dor + ": conheça " + nm + "!"; hid = "arco-identificacao-" + v; }
+    if ((opts.usedHooks || []).indexOf(hid) >= 0 && (opts.__retry || 0) < 12) return adCopy(input, sec, { seed: String(seed) + ":r", platform: opts.platform, tiktokShop: opts.tiktokShop, ctaPadrao: opts.ctaPadrao, usedHooks: opts.usedHooks, __retry: (opts.__retry || 0) + 1 }, cls, p, cta);
+    var qs = F.qty, sv = F.servings, numTxt = qs && sv ? "São " + qs + ", rendendo " + sv + "." : (qs || sv) ? "Vem com " + (qs || sv) + "." : "", pres = "", flow = !F.comp && !(F.single); if (flow) { var fl = [qs, sv].concat(F.spec).filter(Boolean); numTxt = fl.length ? "Vem com " + adJoin(fl) + "." : ""; if (F.material && !norm(F.extras.join(" ")).includes(norm(F.material))) F.extras.unshift("Feito em " + F.material); F.spec = []; F.material = ""; }
+    if (!cov.comp && !cov.num && F.comp && (qs || sv)) pres = qs ? "São " + qs + " de " + F.comp + (sv ? ", rendendo " + sv : "") + "." : "É " + F.comp + ", em " + sv + ".";
+    else if (!cov.comp && F.comp) pres = "A composição é " + F.comp + ".";
+    else if (!cov.num && numTxt) pres = numTxt;
+    else if (cov.comp && (qs || sv) && !cov.num) pres = numTxt;
+    else if (cov.num && F.comp && !cov.comp) pres = "É " + F.comp + ".";
+    else if (cov.comp && cov.num) pres = "";
+    var proofs = []; if (F.single && F.comp) proofs.push((arc === "transparencia" ? "Sem" : "Um único ingrediente, sem") + " mistura e sem enchimento: você sabe o que está levando."); if (F.material && !norm(F.extras.join(" ")).includes(norm(F.material))) proofs.push("Feito em " + F.material + "."); if (F.spec.length) proofs.push("Com " + adJoin(F.spec) + "."); F.extras.forEach(function (e) { proofs.push(adDot(e)); });
+    if (!pres && proofs.length && !(F.single && F.comp)) pres = proofs.shift();
+    var ui = hash(String(seed) + "uso") % lex.uso.length, ei = hash(String(seed) + "emo") % lex.emo.length, items = [], k = 0, add = function (r, t) { if (t) items.push({ r: r, t: t, k: k++ }); };
+    add(0, hook); add(1, pres); add(2, proofs[0]); add(3, lex.uso[ui]); add(4, lex.emo[ei]);
+    var more = [[2, proofs[1]], [3, lex.uso[(ui + 1) % lex.uso.length]], [4, lex.emo[(ei + 1) % lex.emo.length]], [2, proofs[2]], [3, lex.uso[(ui + 2) % lex.uso.length]], [4, lex.emo[(ei + 2) % lex.emo.length]]].filter(function (x) { return x[1]; });
+    var cmax = charRange(sec).max, txt = function (a) { return a.slice().sort(function (x, y) { return x.r - y.r || x.k - y.k; }).map(function (x) { return x.t; }); }, wd = function (a) { return countWords(txt(a).concat([cta]).join(" ")); }, i;
+    for (i = 0; i < more.length && wd(items) < rg.alvo * 0.97; i++) { var t2 = items.concat([{ r: more[i][0], t: more[i][1], k: k++ }]); if (wd(t2) <= rg.max && txt(t2).concat([cta]).join(" ").length <= cmax) items = t2; }
+    var over = function () { return wd(items) > rg.max || txt(items).concat([cta]).join(" ").length > cmax; }; if (over()) items.forEach(function (x) { var pool = x.r === 3 ? lex.uso : x.r === 4 ? lex.emo : null; if (pool && over()) x.t = pool.slice().sort(function (a, b) { return a.length - b.length; })[0]; }); /* troca por variantes mais curtas antes de cortar */
+    while ((wd(items) > rg.max || txt(items).concat([cta]).join(" ").length > cmax) && items.length > 2) items.splice(items.length - 1, 1);
+    return { lines: txt(items), hook: { id: hid, tipo: arc, texto: hook }, arc: arc, dominio: dm, facts: F, curto: wd(items) < rg.min };
+  }
   // roteiro final do diretor: gancho + (características VERIFICADAS do anúncio) + argumentos do domínio, encaixado na janela de palavras da duração + CTA única
+  var OWN_TEXTS = {};
   function scriptFor(input, sec, opts) {
     opts = opts || {}; input = typeof input === "string" ? { title: input } : (input || {});
     var cls = classify(input), dom = DOM[cls.domain] || DOM.generic, p = productShort(input), rg = wordRange(sec);
     var allF = (input.features || []).filter(Boolean), feats = allF.filter(function (f) { return cls.status !== "ok" || auditCompat({ narration: f }, cls.domain).ok; }).slice(0, 3), tiktok = opts.tiktokShop !== false;
-    var base = dom.n.map(function (l) { return l.replace("{p}", p); }), extra = EXTRA_LINES[cls.domain] || EXTRA_LINES.generic;
-    var feat = feats.length ? "Com " + feats.join(", ") + "." : "";
-    var rot = (opts.seed == null ? 0 : hash(String(opts.seed) + cls.domain)) % 2;
-    var bridge = ["Repare nos detalhes, um por um.", "Repare em como cada detalhe foi pensado.", "Veja de perto, compare e escolha com segurança.", "É para quem gosta de escolher bem e não abre mão de qualidade.", "Simples de usar, fácil de gostar e pronto para o seu dia a dia.", "Quem conhece, recomenda: é a escolha certa para você.", "Não deixe para depois o que você já quer ter hoje.", "Pense na sua rotina com " + p + " por perto.", "Tudo pensado para o seu dia a dia.", "Olhe de perto e compare por você mesmo.", "Escolher bem faz toda a diferença.", "Mais um motivo para conhecer " + p + "."];
-    var cands = [base[0], feat, base[1], extra[rot], base[2], extra[1 - rot]].concat(rg.alvo > 28 ? bridge : []).filter(Boolean);
-    var hk = opts.hook === false ? null : pickHook(input, cls.domain, opts.seed, opts.usedHooks), ctaV = CTA_VARIANTS[hash(String(opts.seed == null ? p : opts.seed) + "cta") % CTA_VARIANTS.length];
-    var cta = tiktok ? (opts.ctaPadrao || Number(sec) <= 12 ? CTA_TEXT : ctaV) : (opts.platform ? pickCta(opts.platform, opts.seed == null ? p : opts.seed, sec).falada : "Confira agora."), must = hk ? [hk.texto, cands[0]] : [cands[0]], optional = cands.slice(1), lines = must.slice(), i;
-    var words = function (ls) { return countWords(limitNameMentions(ls.concat([cta]).join(" "), p, nameMax(sec))); };
-    var cr = charRange(sec), nmx = nameMax(sec); var k3 = function (x) { return norm(x).split(" ").slice(0, 3).join(" "); }; for (i = 0; i < optional.length && words(lines) < rg.alvo; i++) { if (lines.some(function (l) { return k3(l) === k3(optional[i]); })) continue; /* v8.7.1: sem frase repetida */ var t = lines.concat([optional[i]]); if (words(t) <= rg.max && limitNameMentions(t.concat([cta]).join(" "), p, nmx).length <= cr.max) lines = t; }
+    var ctaV = CTA_VARIANTS[hash(String(opts.seed == null ? p : opts.seed) + "cta") % CTA_VARIANTS.length];
+    var cta = tiktok ? (opts.ctaPadrao || Number(sec) <= 12 ? CTA_TEXT : ctaV) : (opts.platform ? pickCta(opts.platform, opts.seed == null ? p : opts.seed, sec).falada : "Confira agora.");
+    var ad = adCopy(input, sec, opts, cls, p, cta), hk = opts.hook === false ? null : ad.hook, lines = opts.hook === false ? ad.lines.slice(1) : ad.lines; // v8.7.2: estratégia publicitária a partir de fatos (sem "bridge" nem frases de preenchimento)
     var text = limitNameMentions(lines.concat([cta]).join(" "), p, nameMax(sec)); // v7.6: nome comercial sem repetição desnecessária (rede de segurança)
-    return { text: text, lines: lines.concat([cta]), gancho: hk, caracteres: text.length, faixaCaracteres: charRange(sec), palavras: countWords(text), faixa: rg, duracaoEstimadaS: estSpeechSec(text, 1.1), dominio: cls.domain, nicho: cls.niche && cls.niche.name, nomeProduto: p, caracteristicasIgnoradas: allF.filter(function (f) { return feats.indexOf(f) < 0; }), fonte: "diretor", cta: cta, tom: dom.voice, interpretacao: "locução de comercial de TV: " + dom.voice + ", ritmo firme, ênfase no nome do produto e na CTA" };
+    OWN_TEXTS[norm(text)] = 1; if (Object.keys(OWN_TEXTS).length > 6000) OWN_TEXTS = {}; /* v8.7.2: roteiro do próprio diretor pode ser mais curto que a meta (qualidade > preenchimento) */
+    return { text: text, lines: lines.concat([cta]), gancho: hk, caracteres: text.length, faixaCaracteres: charRange(sec), palavras: countWords(text), faixa: rg, duracaoEstimadaS: estSpeechSec(text, 1.1), dominio: ad.dominio || cls.domain, nicho: cls.niche && cls.niche.name, nomeProduto: p, caracteristicasIgnoradas: allF.filter(function (f) { return feats.indexOf(f) < 0; }), fonte: "diretor", estrategia: ad.arc, fatos: ad.facts, curto: ad.curto, cta: cta, tom: dom.voice, interpretacao: "locução de comercial de TV: " + dom.voice + ", ritmo firme, ênfase no nome do produto e na CTA" };
   }
   // aprova (ou substitui) um roteiro candidato — o texto aprovado é o ÚNICO que segue para voz, legenda e CTA
   function approveScript(candidate, input, sec, opts) {
@@ -577,7 +667,7 @@
     var fallback = scriptFor(input, sec, opts);
     if (!cand) why.push("roteiro vazio");
     else {
-      var w = countWords(cand); if (!opts.skipWindow && (w < rg.min - 4 || w > rg.max + 4)) why.push("fora da janela de duração (" + w + " palavras; esperado " + rg.min + "–" + rg.max + ")");
+      var w = countWords(cand); if (!opts.skipWindow && (w < (OWN_TEXTS[norm(cand)] ? Math.floor(rg.min * 0.6) : rg.min - 4) || w > rg.max + 4)) why.push("fora da janela de duração (" + w + " palavras; esperado " + rg.min + "–" + rg.max + ")");
       var bw = cartIssue(cand, input.title || input.name || productShort(input)) || cartIssue(cand, productShort(input)); if (bw) why.push("termo proibido: “" + bw + "” (referência comercial a carrinho/link)");
       if (!opts.skipWindow && VISUAL_ONLY.test((function () { var x = norm(cand); [norm(input.title || input.name || ""), norm(productShort(input))].forEach(function (n) { if (n) x = x.split(n).join(" "); }); return x; })())) why.push("descrição visual da embalagem usada como argumento de venda (pote/rótulo/relevo/cor)");
       if (!opts.skipWindow && !HOOK_RX.test((cand.match(/^[^.!?]+[.!?]?/) || [""])[0])) why.push("sem supergancho na primeira frase");
@@ -586,7 +676,7 @@
       var sac = (cand.match(/sacolinha/gi) || []).length; if (opts.tiktokShop !== false && sac !== 1) why.push("CTA da sacolinha deve aparecer exatamente 1 vez (achou " + sac + ")");
       if (opts.tiktokShop === false && sac > 0) why.push("sacolinha fora do modo TikTok Shop");
       var tk = ocrWordsOf(productShort(input)); if (tk.length && !tk.some(function (t) { return norm(cand).indexOf(t) >= 0; })) why.push("não cita o nome do produto");
-      if (cls.status === "ok") { var scan = norm(cand), nm = norm(productShort(input)), full = norm(input.title || input.name || ""); [full, nm].forEach(function (x) { if (x) scan = scan.split(x).join(" "); }); var a = auditCompat({ narration: scan }, cls.domain); /* o NOME do produto é dado do anúncio, não alegação do roteiro */ if (!a.ok) why.push("incompatível com o nicho (" + a.violacoes.map(function (v) { return v.conceito; }).join(", ") + ")"); }
+      if (cls.status === "ok") { var scan = norm(cand), nm = norm(productShort(input)), full = norm(input.title || input.name || ""); [full, nm, nm.replace(/(\s+(sem|com|de|do|da|dos|das|para|e|em|a|o|no|na))+$/i, ""), nm.replace(/(\s+\d+(?:[.,]\d+)?[a-z]*)+$/i, "").replace(/(\s+(sem|com|de|do|da|dos|das|para|e|em|a|o|no|na))+$/i, "")].forEach(function (x) { if (x) scan = scan.split(x).join(" "); }); var a = auditCompat({ narration: scan }, cls.domain); /* o NOME do produto é dado do anúncio, não alegação do roteiro */ if (!a.ok) why.push("incompatível com o nicho (" + a.violacoes.map(function (v) { return v.conceito; }).join(", ") + ")"); }
     }
     return { ok: why.length === 0, motivos: why, texto: why.length ? fallback.text : cand, fonte: why.length ? "diretor" : (opts.fonte || "gerador"), substituido: why.length > 0, faixa: rg, palavras: countWords(why.length ? fallback.text : cand), duracaoEstimadaS: estSpeechSec(why.length ? fallback.text : cand, 1.1), dominio: cls.domain };
   }
@@ -612,7 +702,7 @@
     } else {
       acao = "alongar com linhas aprovadas do nicho e REVALIDAR/regenerar a locução";
       var cls = classify(input), pool = (EXTRA_LINES[cls.domain] || EXTRA_LINES.generic).slice(), p = productShort(input);
-      pool = pool.concat(["Repare nos detalhes, um por um.", "Pense na sua rotina com " + p + " por perto.", "Tudo pensado para o seu dia a dia."]);
+      /* v8.7.2: sem frases genéricas de preenchimento */
       pool.forEach(function (l) { if (cur() + countWords(l) <= targetWords + 3 && body.indexOf(l) < 0 && cur() < targetWords - 2) body.splice(Math.max(1, body.length - 1), 0, l); });
     }
     var novo = body.concat(cta).join(" ");
@@ -643,7 +733,7 @@
   }
   function kindOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.kind || "rigid"; }
   function themeOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.theme || "generic"; }
-  var API = { CART_RX: CART_RX, cartIssue: cartIssue, stripProductName: stripProductName, productShort: productShort, CLICHE_RX: CLICHE_RX, clicheHits: clicheHits, nameMax: nameMax, nameCount: nameCount, limitNameMentions: limitNameMentions, HOOKS: HOOKS, HOOK_CTX: HOOK_CTX, pickHook: pickHook, CTA_ENGINE: CTA_ENGINE, pickCta: pickCta, ctaCount: ctaCount, narrationStructure: narrationStructure, wordTarget: wordTarget, claimIssues: claimIssues, CLAIM_RX: CLAIM_RX, scoreScript: scoreScript, selectBest: selectBest, charRange: charRange, CTA_VARIANTS: CTA_VARIANTS, VISUAL_ONLY: VISUAL_ONLY, voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "7.6" };
+  var API = { isOwn: function (t) { return !!OWN_TEXTS[norm(String(t || ""))]; }, adFacts: adFacts, CART_RX: CART_RX, cartIssue: cartIssue, stripProductName: stripProductName, productShort: productShort, CLICHE_RX: CLICHE_RX, clicheHits: clicheHits, nameMax: nameMax, nameCount: nameCount, limitNameMentions: limitNameMentions, HOOKS: HOOKS, HOOK_CTX: HOOK_CTX, pickHook: pickHook, CTA_ENGINE: CTA_ENGINE, pickCta: pickCta, ctaCount: ctaCount, narrationStructure: narrationStructure, wordTarget: wordTarget, claimIssues: claimIssues, CLAIM_RX: CLAIM_RX, scoreScript: scoreScript, selectBest: selectBest, charRange: charRange, CTA_VARIANTS: CTA_VARIANTS, VISUAL_ONLY: VISUAL_ONLY, voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "7.6" };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   if (root) root.NX_DIRECTOR = API;
 })(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));

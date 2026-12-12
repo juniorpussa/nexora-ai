@@ -3152,7 +3152,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     window.sportBrandInfoV189 = sportBrandInfoV189;
     window.NX_SPORT_MANIFEST_SCRIPT = function (nome, sec) {
       try { // v7.4: roteiro comercial do diretor (supergancho + identificação + produto + argumento + diferencial + emoção + CTA); o manifesto abaixo é só contingência
-        if (window.NX_DIRECTOR) { const r = window.NX_DIRECTOR.scriptFor({ title: String(nome || "") }, Number(sec) || 15, { seed: (window.__nxVariationSeed || Date.now()), usedHooks: window.__nxUsedHooks || [] }); if (r && r.text) { window.__nxUsedHooks = (window.__nxUsedHooks || []).concat(r.gancho ? [r.gancho.id] : []).slice(-6); return r.text; } }
+        if (window.NX_DIRECTOR) { const r = window.NX_DIRECTOR.scriptFor({ title: String(nome || ""), description: String((document.getElementById("productDetailHint") || {}).value || "") }, Number(sec) || 15, { seed: (window.__nxVariationSeed || Date.now()), usedHooks: window.__nxUsedHooks || [] }); if (r && r.text) { window.__nxUsedHooks = (window.__nxUsedHooks || []).concat(r.gancho ? [r.gancho.id] : []).slice(-6); return r.text; } }
       } catch (e) {}
       const n = String(nome || "").trim() || "Creatina";
       const d = Number(sec) || 10;
@@ -19216,10 +19216,10 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=871"></script>
+  <script src="./nexora-director.js?v=872"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=871"></script>
+  <script src="./nexora-v5-commercial.js?v=872"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>
