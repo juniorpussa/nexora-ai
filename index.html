@@ -9189,6 +9189,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const partialRestored = Boolean(window.__nxV5PartialGo && nxRR0 && nxRR0.snap && window.__nxHeroPngDataUrl && nxRR0.count < nxRR0.total);
       if (!uploadedBase64 && !finalizeMode && !partialRestored) { stage.innerHTML = nxResumeActive ? `<div class="err-msg">♻ Retomada (${nxRR0.sec}s, ${nxRR0.count}/${nxRR0.total} clipes salvos): envie a MESMA foto do produto e clique de novo em RETOMAR SOMENTE ETAPAS PENDENTES. Nada foi gerado nem cobrado.</div>` : `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
       // Garante Hero PNG limpo de 1 única unidade (1 imagem base real, sem gerar 2º ângulo sintético por IA)
+      // v9.0.1: retomada SEM snapshot — o saldo/orçamento das etapas pendentes é verificado ANTES de gerar o Hero PNG/2º ângulo (que debitam créditos) e antes de qualquer chamada paga
+      if (nxResumeActive && !finalizeMode && window.NX_V5 && window.NX_V5.resumePreflight) { try { const pf0 = await window.NX_V5.resumePreflight(); if (pf0 && pf0.ok === false) { stage.innerHTML = `<div class="err-msg">⛔ ${pf0.message}</div>`; return; } } catch (e) {} }
       if (!finalizeMode && !partialRestored && !window.NX_ARE_DUAL_ANGLES_READY()) {
         stage.innerHTML = `<div class="status-msg"><strong>🛡️ Preparando 1 Imagem Base Limpa e Real</strong><br/>Isolando 1 única unidade do produto (Hero PNG 720×1280 via birefnet) antes de liberar a geração de vídeo...</div>`;
         if (typeof window.NX_GENERATE_HERO_PNG === "function") {
@@ -19216,10 +19218,10 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=900"></script>
+  <script src="./nexora-director.js?v=901"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=900"></script>
+  <script src="./nexora-v5-commercial.js?v=901"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>
