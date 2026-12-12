@@ -222,13 +222,13 @@
         var dpp = tl.bpDur / tl.bpc, spanp = dpp / 5, stp = 0.08 + (b.variant % 2) * 0.1, jj;
         for (jj = 0; jj < tl.bpc; jj++) {
           var macro = tl.bpc > 1 ? ((jj + b.variant) % 2 === 1) : false;
-          mk(jj, dpp, stp + spanp * jj, stp + spanp * (jj + 1), macro ? [1.04, 1.12] : [1.04, 1.07], macro ? -lastSign * 12 : -lastSign * 20,
+          mk(jj, dpp, stp + spanp * jj, stp + spanp * (jj + 1), macro ? [1.04, 1.12] : [1.03, 1.06], macro ? -lastSign * 12 : -lastSign * 22, /* v8.4: órbita de produto = zoom 3–6% + deslocamento lateral ~4,1% do quadro (±22 px em 1080) */
             { product: true, bpMove: macro ? "macro" : "orbit", useSfx: macro ? [["tap", 0.35]] : null },
             jj > 0, Object.assign(macro ? { macro: true, ramp: true } : {}, jj === 0 ? { whip: { dir: (b.variant % 2 ? -1 : 1), dur: 0.18 } } : {}));
         }
       } else {
         // Hero: zoom progressivo 4%→8% + deslocamento lateral de ~3,7% do quadro (±20px em 1080), alternando o lado do plano anterior; estabiliza no final; margem lateral >= 2% (z>=1.04)
-        mk(0, tl.hero, 1 - tl.hero / 5, 1, [1.04, 1.07], -lastSign * 20, { heroFinal: true, product: true }, false, { settle: true });
+        mk(0, tl.hero, 1 - tl.hero / 5, 1, [1.03, 1.06], -lastSign * 24, /* v8.4: hero = zoom 3–6% + deslocamento lateral ~4,4% do quadro (±24 px em 1080) */ { heroFinal: true, product: true }, false, { settle: true });
       }
       prevKind = b.kind;
     });
@@ -773,8 +773,8 @@
     var prodKinds = {}; its.forEach(function (x) { if (x.act && x.act.product) prodKinds[x.act.v5Kind] = 1; });
     var dist = Object.keys(prodKinds); add("produto_distribuido", dist.indexOf("b1") >= 0 && dist.indexOf("bp") >= 0 && dist.indexOf("b3") >= 0, "produto na abertura (b1), no meio (" + (its.filter(function (x) { return x.act && x.act.v5Kind === "bp"; }).length) + " planos de produto) e no hero final");
     var prodPl = its.filter(function (x) { return x.act && x.act.product && !x.v5Move.macro; });
-    var zbad = prodPl.filter(function (x) { var lo = Math.min(x.v5Move.z0, x.v5Move.z1), hi = Math.max(x.v5Move.z0, x.v5Move.z1); return lo < 1.04 - 1e-6 || hi > 1.08 + 1e-6; });
-    add("zoom_produto_4a8", prodPl.length > 0 && zbad.length === 0, "planos de apresentação do produto entre 1.04x e 1.08x" + (zbad.length ? " — violado" : ""));
+    var zbad = prodPl.filter(function (x) { var lo = Math.min(x.v5Move.z0, x.v5Move.z1), hi = Math.max(x.v5Move.z0, x.v5Move.z1); return lo < 1.03 - 1e-6 || hi > 1.08 + 1e-6; });
+    add("zoom_produto_4a8", prodPl.length > 0 && zbad.length === 0, "planos de apresentação do produto entre 1.03x e 1.08x (zoom suave de 3% a 6%+)" + (zbad.length ? " — violado" : ""));
     var macros = its.filter(function (x) { return x.v5Move && x.v5Move.macro; });
     var mbad = macros.filter(function (x) { var d = x.v5Move.z1 - x.v5Move.z0; return d < 0.08 - 1e-6 || d > 0.15 + 1e-6; });
     add("macro_rotulo_8a15", macros.length > 0 ? mbad.length === 0 : (productCount(sec) === 1), macros.length ? macros.length + " aproximações macro do rótulo (+8% a +15%)" : "sem macro (clipe de produto único em 10s)");

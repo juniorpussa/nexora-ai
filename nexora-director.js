@@ -57,7 +57,7 @@
     hook: "atleta abre o produto sobre a bancada da academia, impacto imediato", acts: ["preparo da dose com colher medida e shaker na bancada da academia", "treino pesado: levantamento com respiração forte em academia escura", "pós-treino: atleta bebe o shake, suor e luz lateral", "rotina: dose medida pela manhã na bancada clara de casa", "corrida de rua ao amanhecer com respiração controlada", "boxe no saco de pancada em câmera lenta"],
     macro: "pó/embalagem em macro: textura do pó e rótulo nítido", hero: "pote/embalagem em pedestal escuro com luz de contorno laranja, névoa leve", cam: ["push-in firme", "whip-pan", "órbita lenta", "punch-in no impacto"], trans: "corte seco com impacto grave", fx: "partículas de pó, suor em câmera lenta",
     music: { style: "trap/eletrônico motivacional pesado", bpm: [130, 150], tags: ["fitness", "suplementos", "universal"] }, voice: "enérgica, firme, motivacional",
-    arg: "constância no treino e rotina de suplementação (sem prometer resultado médico)", n: ["Treino sério pede constância. {p} entra na sua rotina.", "Medida certa, preparo rápido, sem complicação.", "Foco, disciplina e a sua dose de todo dia."], spin: "sem giro: apresentação em pedestal e órbita de câmera", demo: "preparo e uso reais da dose", hero3d: "frasco/pote rígido, rótulo legível" });
+    arg: "constância no treino e rotina de suplementação (sem prometer resultado médico)", n: ["Constância no treino pede uma dose confiável: {p}.", "Medida certa, preparo em segundos, sem complicação.", "Fácil de levar para a academia e de repetir toda semana."], spin: "sem giro: apresentação em pedestal e órbita de câmera", demo: "preparo e uso reais da dose", hero3d: "frasco/pote rígido, rótulo legível" });
   D("activewear", { name: "Moda fitness e esportiva", tags: ["wear", "sport", "energy"], allow: "textile gym sport muscle", benefit: "textile gym sport", theme: "fashion", kind: "wear",
     pal: "preto, grafite e um acento néon, luz de academia moderna", style: "editorial esportivo com movimento", chars: "atleta adulto(a) em movimento", ward: "a própria peça do produto, combinada com itens neutros sem marca",
     hook: "peça em movimento: o tecido acompanha o agachamento", acts: ["agachamento: o tecido estica sem marcar, câmera baixa", "corrida na esteira com travelling lateral", "alongamento no tatame, luz de janela", "treino funcional com cordas, câmera de ombro", "saída da academia, caminhada urbana", "espelho: ajuste da peça antes do treino"],
@@ -442,20 +442,22 @@
   // Tipos: interrupção de padrão, curiosidade, identificação, descoberta, desejo/aspiração, objeção, revelação de detalhe. Nenhum gancho promete resultado, preço ou escassez.
   var HOOK_CTX = { supplement: "o treino", activewear: "o treino", apparel: "estilo", swim: "o verão", watch: "detalhes de verdade", fragrance: "um bom perfume", beauty: "cuidar de você", tech: "tecnologia", audio: "som de qualidade", footwear: "conforto", bags: "praticidade", jewelry: "acessórios bonitos", eyewear: "estilo", food: "sabor", coffee: "um bom café", appliance: "praticidade na cozinha", tools: "ferramenta de qualidade", kids: "o melhor para as crianças", baby: "o conforto do bebê", cleaning: "a casa limpa", auto: "cuidar do carro", home: "a casa bem cuidada", pet: "o seu pet", fitness_eq: "treinar em casa", outdoor: "aventura", health: "bem-estar", office: "organização", garden: "o jardim", music: "música", generic: "qualidade" };
   var HOOKS = [
-    { id: "pare-tudo", tipo: "interrupcao", t: "Pare tudo! Olha só {p}." },
-    { id: "preste-atencao", tipo: "interrupcao", t: "Presta atenção neste detalhe!" },
-    { id: "antes-de-comprar", tipo: "objecao", t: "Antes de comprar, veja isso!" },
-    { id: "diferencial", tipo: "curiosidade", t: "Quer saber o diferencial de {p}?" },
-    { id: "procurando", tipo: "descoberta", t: "É isso que você estava procurando!" },
-    { id: "proximo-favorito", tipo: "desejo", t: "Conheça o seu próximo favorito!" },
-    { id: "se-leva-a-serio", tipo: "identificacao", t: "Se você leva {c} a sério, olha isso!" },
-    { id: "nao-escolha", tipo: "objecao", t: "Não escolha sem conferir estes detalhes!" },
-    { id: "rotina", tipo: "aspiracao", t: "Quer mudar a sua rotina com {c}? Então olha isso!" },
-    { id: "olha-isso", tipo: "interrupcao", t: "Olha isso! {P} chegou para quem valoriza {c}." },
-    { id: "ja-viu", tipo: "curiosidade", t: "Você já viu {p} de perto?" },
-    { id: "qualidade", tipo: "identificacao", t: "Se você gosta de qualidade, olha isso!" },
-    { id: "revele", tipo: "revelacao", t: "Repara nos detalhes de {p}!" },
-    { id: "sem-enrolar", tipo: "interrupcao", t: "Sem enrolação: veja {p}!" }
+    { id: "tres-segundos", tipo: "interrupcao", t: "Três segundos: é o que {p} precisa para te convencer!" },
+    { id: "detalhe-oculto", tipo: "revelacao", t: "O detalhe de {p} que quase ninguém repara!" },
+    { id: "antes-de-gastar", tipo: "objecao", t: "Antes de gastar com {c}, compare isto aqui!" },
+    { id: "ritmo", tipo: "identificacao", t: "Se {c} é prioridade para você, {p} acompanha o seu ritmo!" },
+    { id: "de-perto", tipo: "revelacao", t: "Veja {p} de perto, sem filtro e sem enrolação!" },
+    { id: "o-que-faltava", tipo: "descoberta", t: "Achou? {P} é o que faltava para {c}." },
+    { id: "na-mao", tipo: "desejo", t: "{P}: o tipo de item que você quer ver na sua mão!" },
+    { id: "sem-promessa", tipo: "curiosidade", t: "Nada de promessa vazia: só {p}, em detalhe!" },
+    { id: "quem-entende", tipo: "identificacao", t: "Quem entende de {c} presta atenção em {p}!" },
+    { id: "um-minuto", tipo: "interrupcao", t: "Dá para entender {p} em quinze segundos, vem comigo!" },
+    { id: "diferenca-real", tipo: "curiosidade", t: "Qual a diferença real de {p}? Eu mostro." },
+    { id: "escolha-segura", tipo: "objecao", t: "Escolher bem em {c} começa por conferir {p}!" },
+    { id: "close", tipo: "revelacao", t: "Close em {p}: cada detalhe à vista!" },
+    { id: "na-pratica", tipo: "curiosidade", t: "Como {p} funciona na prática? Acompanhe." },
+    { id: "vale-conferir", tipo: "aspiracao", t: "{P} é daqueles que valem a conferida!" },
+    { id: "pergunta", tipo: "curiosidade", t: "Já pensou em {c} com mais capricho? {P} chegou." }
   ];
   function pickHook(input, domain, seed, used) {
     var p = productShort(input), c = HOOK_CTX[domain] || HOOK_CTX.generic, usedSet = {}; (used || []).forEach(function (u) { usedSet[u] = 1; });
@@ -465,7 +467,7 @@
   }
   // metas iniciais de densidade comercial (caracteres COM espaços) por duração — referência, não preenchimento obrigatório
   // v7.6 — CLICHÊS (fonte única; o auditor do V5 usa ESTA lista) e limite de menções do nome comercial. O nome do produto NUNCA conta como clichê.
-  var CLICHE_RX = /acabamento\s+firme|todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor/i;
+  var CLICHE_RX = /acabamento\s+firme|todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor|entra\s+na\s+sua\s+rotina|olha\s+s[óo](?![a-zà-ú])|fa[çc]a\s+a\s+sua\s+escolha|pare\s+tudo|produto\s+entra/i; /* v8.4: expressões vazias proibidas (gerador e auditor usam esta lista única) */
   function escRx(n) { return String(n).replace(/[.*+?^$()|[\]{}\\]/g, "\\$&"); }
   function clicheHits(text, name) {
     var x = String(text || ""), n = String(name || "").trim(); if (n.length > 2) x = x.replace(new RegExp(escRx(n), "ig"), " ");
@@ -485,7 +487,7 @@
   }
   function charRange(sec) { sec = Number(sec) || 15; return sec <= 12 ? { min: 150, max: 200 } : sec <= 17 ? { min: 260, max: 320 } : sec <= 24 ? { min: 340, max: 420 } : { min: 500, max: 620 }; } // v7.8: locução de comercial de TV mais densa (~180–210 palavras/min a 1,18x)
   // CTA persuasiva (TikTok Shop): sempre exatamente 1 "sacolinha"; termina em "sacolinha aqui embaixo." para a legenda/CTA finais
-  var CTA_VARIANTS = ["Faça a sua escolha e garanta a sua: clique na sacolinha aqui embaixo.", "Leve para a sua rotina agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo."];
+  var CTA_VARIANTS = ["Garanta a sua agora: clique na sacolinha aqui embaixo.", "Leve para casa agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo."];
   // vocabulário de DESCRIÇÃO VISUAL da embalagem (pertence ao prompt de imagem, nunca ao argumento de venda)
   var VISUAL_ONLY = /\b(pote|r[oó]tulo|alto[- ]relevo|prateado|dourado\s+brilhante|vibrante|embalagem\s+(?:premium|luxuosa|vibrante)|textura\s+da\s+embalagem)\b/i;
   // roteiro final do diretor: gancho + (características VERIFICADAS do anúncio) + argumentos do domínio, encaixado na janela de palavras da duração + CTA única
@@ -496,7 +498,7 @@
     var base = dom.n.map(function (l) { return l.replace("{p}", p); }), extra = EXTRA_LINES[cls.domain] || EXTRA_LINES.generic;
     var feat = feats.length ? "Com " + feats.join(", ") + "." : "";
     var rot = (opts.seed == null ? 0 : hash(String(opts.seed) + cls.domain)) % 2;
-    var bridge = ["Repare nos detalhes, um por um.", "Olha só como cada detalhe foi pensado.", "Veja de perto, compare e escolha com segurança.", "É para quem gosta de escolher bem e não abre mão de qualidade.", "Simples de usar, fácil de gostar e pronto para o seu dia a dia.", "Quem conhece, recomenda: é a escolha certa para você.", "Não deixe para depois o que você já quer ter hoje.", "Pense na sua rotina com " + p + " por perto.", "Tudo pensado para o seu dia a dia.", "Olhe de perto e compare por você mesmo.", "Escolher bem faz toda a diferença.", "Mais um motivo para conhecer " + p + "."];
+    var bridge = ["Repare nos detalhes, um por um.", "Repare em como cada detalhe foi pensado.", "Veja de perto, compare e escolha com segurança.", "É para quem gosta de escolher bem e não abre mão de qualidade.", "Simples de usar, fácil de gostar e pronto para o seu dia a dia.", "Quem conhece, recomenda: é a escolha certa para você.", "Não deixe para depois o que você já quer ter hoje.", "Pense na sua rotina com " + p + " por perto.", "Tudo pensado para o seu dia a dia.", "Olhe de perto e compare por você mesmo.", "Escolher bem faz toda a diferença.", "Mais um motivo para conhecer " + p + "."];
     var cands = [base[0], feat, base[1], extra[rot], base[2], extra[1 - rot]].concat(rg.alvo > 28 ? bridge : []).filter(Boolean);
     var hk = opts.hook === false ? null : pickHook(input, cls.domain, opts.seed, opts.usedHooks), ctaV = CTA_VARIANTS[hash(String(opts.seed == null ? p : opts.seed) + "cta") % CTA_VARIANTS.length];
     var cta = tiktok ? (opts.ctaPadrao || Number(sec) <= 12 ? CTA_TEXT : ctaV) : "Confira agora.", must = hk ? [hk.texto, cands[0]] : [cands[0]], optional = cands.slice(1), lines = must.slice(), i;

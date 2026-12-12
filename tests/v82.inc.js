@@ -83,3 +83,14 @@
   ok("V8.3.8: o canvas de renderização é 1080×1920 nativo (não 720×1280)", /<canvas id="renderCanvas" width="1080" height="1920"/.test(ix) && !/<canvas id="renderCanvas" width="720"/.test(ix));
   ok("V8.3.8: o codificador WebCodecs pede 1080×1920 a 30 FPS e renderiza exatamente totalSec×30 quadros", /pickSupportedWebCodecsVideoConfig\(1080, 1920, FPS, 12000000\)/.test(ix) && /const totalFrames = Math\.round\(totalSec \* FPS\)/.test(ix));
 }
+{ // V8.4 — Cinematic Excellence (regras de texto e prompt verificáveis sem custo)
+  const dsrc = fs.readFileSync(path.join(__dirname, "..", "nexora-director.js"), "utf8"), gsrc = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "generate.js"), "utf8"), vsrc = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
+  const hooks = dsrc.slice(dsrc.indexOf("var HOOKS = ["), dsrc.indexOf("function pickHook"));
+  ok("V8.4: biblioteca de superganchos sem 'Pare tudo'/'Olha só' e com ≥ 14 estruturas distintas", !/pare tudo|olha só/i.test(hooks) && (hooks.match(/\{ id:/g) || []).length >= 14);
+  const rxSrc = dsrc.match(/var CLICHE_RX = \/(.*)\/i;/)[1], RX = new RegExp(rxSrc, "i");
+  ok("V8.4: clichês vazios são barrados pela lista única (gerador = auditor)", ["O produto entra na sua rotina", "Olha só este produto", "Faça a sua escolha", "Pare tudo!"].every((t) => RX.test(t)) && !RX.test("Creatina Hardcore: medida certa e preparo em segundos."));
+  ok("V8.4: o servidor proíbe as mesmas expressões e exige argumento específico, sem cortar palavras", gsrc.includes("entra" + String.fromCharCode(92) + "s+na" + String.fromCharCode(92) + "s+sua") && gsrc.includes("olha" + String.fromCharCode(92) + "s+s[óo]") && /argumento ESPECÍFICO/.test(gsrc) && /NUNCA cortar palavras/.test(gsrc));
+  ok("V8.4: negativos de efeito (feixes amarelos/azuis, flares, partículas) e de pó derramado em demonstração/ação/hero", /const V5_NEG_FX = "light beams, yellow light streaks, blue light streaks/.test(gsrc) && /V5_NEG_POWDER \+ ", " \+ V5_NEG_FX/.test(gsrc) && /cross-dissolve, " \+ V5_NEG_FX/.test(gsrc));
+  ok("V8.4: ganchos de nicho sem light beams/streaks/flares (tech, esporte, beleza)", !/light streaks and glowing particles exploding|sharp lens flares, a high-tech|hard side light beam, no sparks|glowing luminous droplets and silky light particles/.test(gsrc));
+  ok("V8.4: movimento do produto = zoom 3–6% e deslocamento lateral 2–5% do quadro (órbita ±22 px, hero ±24 px em 1080 ⇒ 4,1%/4,4%)", /\[1\.03, 1\.06\], macro \? -lastSign \* 12 : -lastSign \* 22/.test(vsrc) && /\[1\.03, 1\.06\], -lastSign \* 24/.test(vsrc) && /1\.03 - 1e-6/.test(vsrc));
+}
