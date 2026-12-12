@@ -192,3 +192,6 @@ Checkpoint recuperável: tag git `checkpoint-v6.7-estavel` (= c983cbd). Para vol
 ## v7.9 — Hollywood Premium Product Excellence (parcial, sem chamadas pagas)
 **Feito (local):** homologação isolada do mockup (`tools/homologar-mockup.cjs`, custo esperado US$ 0,21; teto consolidado sugerido US$ 0,42); auditoria de dinamismo/consistência temporal (`tools/lib-dinamica.cjs`, `tools/audit-dinamica.cjs`, testada no MP4 real de 15 s); telemetria com caminho crítico; testes `tests/v79.inc.js` (345 + 71 passando); cache-busting `?v=790`.
 **Pendente (exige autorização/produção real):** executar a homologação A×B×C com a foto da creatina; só então decidir a técnica de produção e integrá-la; OCR real (tesseract não instalado); validação auditiva do whoosh no MP4 novo; nenhuma aprovação editorial declarada.
+
+### v7.9.1 — Teste 04 (mockup premium) pela rota de homologação autenticada
+Sem expor chave: botão "TESTE 04" no painel de homologação (conta em `HOMOLOG_ADMIN_EMAILS`, token HMAC, teto US$ 0,42 no servidor, 0 créditos do app). Passos `t4_nbp` e `t4_flux2` sobre a FOTO ORIGINAL; campo opcional para o mockup atual (lado A). Execução depende da sessão logada do usuário; nenhuma chamada paga foi feita pelo agente.

@@ -5184,9 +5184,9 @@ async function falFetch(endpointPath, falKey, method = "POST", bodyObj = null) {
 // Sem débito de créditos do usuário (custo do dono): exige login + e-mail em env.HOMOLOG_ADMIN_EMAILS (lista separada por vírgula).
 // Preços USD (fal.ai/pricing, conservadores) sobrescrevíveis por env.HOMOLOG_PRICES_JSON.
 // ============================================================================
-const HOMOLOG_CAPS_USD = { 1: 0.50, 2: 0.70, 3: 0.85 };
+const HOMOLOG_CAPS_USD = { 1: 0.50, 2: 0.70, 3: 0.85, 4: 0.42 }; // v7.9: teste 4 = mockup premium (imagens apenas)
 const HOMOLOG_PRICE_DEFAULT = { flux2_edit: 0.03, nbp_edit: 0.15, birefnet: 0.01, t2i: 0.05, ocr: 0.01, kling26_s: 0.07, kling3_s: 0.14, veo31fast_s: 0.15 };
-const HOMOLOG_PLAN = { 1: ["t1_hand", "t1_cutout", "t1_bg", "t1_video"], 2: ["t2_frame", "t2_video"], 3: ["t3_start", "t3_stage", "t3_video"] };
+const HOMOLOG_PLAN = { 1: ["t1_hand", "t1_cutout", "t1_bg", "t1_video"], 2: ["t2_frame", "t2_video"], 3: ["t3_start", "t3_stage", "t3_video"], 4: ["t4_nbp", "t4_flux2"] };
 const HOMOLOG_VIDEO_ENGINES = {
   kling26: { endpoint: CLIP_MODEL_KLING26_PRO, seconds: 5, priceKey: "kling26_s", flf: "end_image_url" },
   kling3: { endpoint: "fal-ai/kling-video/v3/pro/image-to-video", seconds: 5, priceKey: "kling3_s", flf: "end_image_url" },
@@ -5194,6 +5194,7 @@ const HOMOLOG_VIDEO_ENGINES = {
 };
 const HOMOLOG_NEG_VIDEO = "text changes, new text, morphing, deformed label, extra objects, hands, fingers, people, spinning product, wobble, flicker, strobe, blur, distort, low quality, watermark, logo";
 const HOMOLOG_PROMPTS = {
+  t4_mockup: "Transform the original photograph of the product into an extremely luxurious premium mockup image, professional studio lighting, SONY A7 IV photographic aesthetic, 85mm f/1.4 lens. Keep rigorously every real detail of the product: exact brand, logo, label text, typography, shape, colors, proportions, materials, textures, components and finishes - do NOT redraw, rewrite, add or remove anything on the product. Improve only the photography and the light: large softbox key light with a rim light, sophisticated soft reflections, natural soft shadows and a real contact shadow where the product touches a believable premium surface, cinematic shallow depth of field, extraordinary sharpness, coherent perspective, physically integrated with the environment (the product must look photographed there, never cut out and pasted). Vertical 9:16 composition, product centered between 20% and 80% of the height, no text, no watermark, no extra objects on the product.",
   t1_hand: "Photo edit, strictly minimal: remove ONLY the human hand, fingers and fingernails touching or holding the product, and reconstruct the small hidden part of the container behind them (same color, material and curvature as the visible side of the container). Keep EVERY other pixel of the product identical: front label, brand name, product name, typography, colors, seals, lid and proportions must stay exactly as photographed; do not redraw, repaint, translate, blur, restyle, recolor or move anything. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
   t1_bg: "Photorealistic 9:16 vertical empty premium product photography studio: seamless dark graphite backdrop and a brushed-steel tabletop in the lower third, large soft key light from the upper left, subtle cool rim light on the right, gentle volumetric haze, shallow depth of field, calm EMPTY center area on the tabletop reserved for a product, nothing on the surface. No product, no jar, no people, no hands, no text, no letters, no logos, no watermark.",
   t1_video: "Premium commercial product shot. The product container is a rigid object that stays perfectly still, upright and centered; its label, brand text, colors and geometry never change. ONLY the camera moves: a slow, smooth, very limited orbit of about 12 degrees around the product with a gentle push-in of about 4 percent, while a soft moving light sweep and a dynamic rim light glide across the studio background and the steel surface, with a few floating dust particles in the background only. Cinematic shallow depth of field, stable, no flicker, no cuts.",
@@ -5218,6 +5219,8 @@ function homologAllowed(env, user) {
 function homologStepCost(step, engine, P) {
   if (step === "t1_hand") return engine === "nbp" ? P.nbp_edit : P.flux2_edit;
   if (step === "t1_cutout") return P.birefnet;
+  if (step === "t4_nbp") return P.nbp_edit;
+  if (step === "t4_flux2") return P.flux2_edit;
   if (step === "t1_bg" || step === "t2_frame" || step === "t3_start" || step === "t3_stage") return P.t2i;
   if (step === "t1_video" || step === "t2_video" || step === "t3_video") {
     const v = HOMOLOG_VIDEO_ENGINES[engine];
@@ -5265,7 +5268,7 @@ async function handleHomologAction(action, body, ctx) {
   const P = homologPrices(env);
   if (action === "homolog_start") {
     const test = Math.floor(Number(body.test));
-    if (!HOMOLOG_CAPS_USD[test]) return jsonResponse({ error: "Teste inválido (1, 2 ou 3).", code: "HOMOLOG_BAD_TEST" }, 400);
+    if (!HOMOLOG_CAPS_USD[test]) return jsonResponse({ error: "Teste inválido (1, 2, 3 ou 4).", code: "HOMOLOG_BAD_TEST" }, 400);
     const token = await signHomologToken(env, { uid: user.id, test, cap: HOMOLOG_CAPS_USD[test], spent: 0, done: [], id: crypto.randomUUID() });
     if (!token) return jsonResponse({ error: "Segredo de assinatura ausente no servidor.", code: "HOMOLOG_NO_SECRET" }, 500);
     return jsonResponse({ ok: true, test, token, capUsd: HOMOLOG_CAPS_USD[test], spentUsd: 0, plan: HOMOLOG_PLAN[test], prices: P });
@@ -5307,7 +5310,13 @@ async function handleHomologAction(action, body, ctx) {
 
   let endpoint = "";
   let payload = null;
-  if (step === "t1_hand") {
+  if (step === "t4_nbp" || step === "t4_flux2") {
+    const img = homologImg(body.imageUrl);
+    if (!img) return jsonResponse({ error: "Envie a foto ORIGINAL do produto.", code: "HOMOLOG_BAD_INPUT" }, 400);
+    // v7.9: SEMPRE a foto original (nunca recorte); sem image_size: preserva a proporção/rótulo
+    if (step === "t4_nbp") { endpoint = ANGLE_MODEL_NB_PRO_EDIT; payload = { prompt: HOMOLOG_PROMPTS.t4_mockup, image_urls: [img], num_images: 1, output_format: "png", resolution: "1K", aspect_ratio: "9:16" }; }
+    else { endpoint = ANGLE_MODEL_FLUX2_EDIT; payload = { prompt: HOMOLOG_PROMPTS.t4_mockup, image_urls: [img], num_images: 1, output_format: "png" }; }
+  } else if (step === "t1_hand") {
     const img = homologImg(body.imageUrl);
     if (!img) return jsonResponse({ error: "Envie a foto frontal do produto.", code: "HOMOLOG_BAD_INPUT" }, 400);
     // image_size/aspect_ratio omitidos de propósito: preserva a proporção da foto original (rótulo sem reenquadrar)

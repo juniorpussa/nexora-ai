@@ -8,7 +8,7 @@
   if (window.__nxHomologLoaded) return;
   window.__nxHomologLoaded = true;
 
-  var CAPS = { 1: 0.50, 2: 0.70, 3: 0.85 };
+  var CAPS = { 1: 0.50, 2: 0.70, 3: 0.85, 4: 0.42 };
   var W = 720, H = 1280;
   var S = (window.__nxHomolog = window.__nxHomolog || { t1: null, t2: null, t3: null });
   var running = false, ctrl = null;
@@ -29,6 +29,8 @@
     '<button type="button" id="nxHmBtn1" class="btn-generate" style="flex:1;min-width:210px;">TESTE 01 — Produto Original Protegido (≤ $0,50)</button>' +
     '<button type="button" id="nxHmBtn2" class="btn-generate" style="flex:1;min-width:210px;">TESTE 02 — Ação Esportiva Real (≤ $0,70)</button>' +
     '<button type="button" id="nxHmBtn3" class="btn-generate" style="flex:1;min-width:210px;">TESTE 03 — Transição Imersiva (≤ $0,85)</button>' +
+    '<button type="button" id="nxHmBtn4" class="btn-generate" style="flex:1;min-width:210px;">TESTE 04 — Mockup Premium A×B×C (≤ $0,42, só imagens)</button>' +
+    '<label style="flex:1;min-width:210px;color:#94a3b8;">Mockup ATUAL do app (opcional, para o lado A)<input type="file" id="nxHmAtual" accept="image/*" style="width:100%"></label>' +
     '<button type="button" id="nxHmCancel" style="padding:8px 14px;border-radius:10px;border:1px solid #ef4444;background:transparent;color:#fca5a5;display:none;">Cancelar</button>' +
     '</div>' +
     '<div style="margin-top:10px;font-weight:800;color:#fde047;">✅ 5 TESTES DE HOMOLOGAÇÃO V5.5 — o render final já está liberado</div>' +
@@ -55,7 +57,7 @@
     var anchor = document.getElementById("btnBuild");
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(panel, anchor.nextSibling);
     else document.body.appendChild(panel);
-    [1, 2, 3].forEach(function (n) { document.getElementById("nxHmBtn" + n).addEventListener("click", function () { runTest(n); }); });
+    [1, 2, 3, 4].forEach(function (n) { document.getElementById("nxHmBtn" + n).addEventListener("click", function () { runTest(n); }); });
     [1, 2, 3, 4, 5].forEach(function (n) { document.getElementById("nxHm53b" + n).addEventListener("click", function () { runV53(n); }); });
     v53status();
     // detecta conta admin de homologação (sem custo): ativa o bloqueio do comercial completo até os 5 testes passarem
@@ -67,7 +69,7 @@
   function q(id) { return document.getElementById(id); }
   function log(m) { var p = q("nxHmLog"); if (!p) return; p.textContent += "[" + new Date().toLocaleTimeString() + "] " + m + "\n"; p.scrollTop = p.scrollHeight; }
   function meter(spent, cap) { q("nxHmMeter").textContent = "Gasto estimado: US$ " + Number(spent).toFixed(2) + " / teto US$ " + Number(cap).toFixed(2); }
-  function setRunning(on) { running = on; [1, 2, 3].forEach(function (n) { q("nxHmBtn" + n).disabled = on; }); q("nxHmVal1").disabled = on; q("nxHmVal2").disabled = on; [1, 2, 3, 4, 5].forEach(function (n) { q("nxHm53b" + n).disabled = on; }); q("nxHmCancel").style.display = on ? "inline-block" : "none"; }
+  function setRunning(on) { running = on; [1, 2, 3, 4].forEach(function (n) { q("nxHmBtn" + n).disabled = on; }); q("nxHmVal1").disabled = on; q("nxHmVal2").disabled = on; [1, 2, 3, 4, 5].forEach(function (n) { q("nxHm53b" + n).disabled = on; }); q("nxHmCancel").style.display = on ? "inline-block" : "none"; }
   function card(title) { var c = el("div", "width:230px;"); c.appendChild(el("div", "font-weight:700;color:#cbd5e1;margin-bottom:4px;", title)); q("nxHmOut").appendChild(c); return c; }
   function showImg(title, src, checker) { var c = card(title); var i = el("img", "width:230px;border-radius:8px;" + (checker ? "background:repeating-conic-gradient(#374151 0% 25%,#1f2937 0% 50%) 50%/16px 16px;" : "background:#111;")); i.src = src; c.appendChild(i); return c; }
   function showVideo(title, src) { var c = card(title); var v = el("video", "width:230px;border-radius:8px;background:#000;"); v.src = src; v.controls = true; v.loop = true; v.muted = true; v.playsInline = true; c.appendChild(v); c.appendChild(el("div", "margin-top:4px;", '<a href="' + src + '" download="homologacao.mp4" style="color:#93c5fd;">baixar MP4</a>')); return v; }
@@ -488,11 +490,24 @@
     try { await fn(); } catch (e) { log("❌ " + (e && e.code ? "[" + e.code + "] " : "") + String(e && e.message || e)); } finally { setRunning(false); ctrl = null; }
   }
 
+  // v7.9 TESTE 04 — mockup premium isolado (somente imagens): A = mockup atual do app (arquivo opcional) × B = Nano Banana Pro Edit × C = FLUX.2 Edit, sempre a FOTO ORIGINAL (nunca recorte). Sem vídeo. Teto US$ 0,42 travado no servidor.
+  async function test4() {
+    var run = await startRun(4), photo = await sourcePhoto(), fa = q("nxHmAtual") && q("nxHmAtual").files && q("nxHmAtual").files[0];
+    var grid = el("div", "display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;width:100%;"); q("nxHmOut").appendChild(grid);
+    var cell = function (title, src) { var c = el("div", ""); c.appendChild(el("div", "font-weight:700;color:#cbd5e1;margin-bottom:4px;", title)); var i = el("img", "width:100%;border-radius:8px;background:#111;"); i.src = src; c.appendChild(i); c.appendChild(el("div", "margin-top:4px;", '<a href="' + src + '" download="mockup.png" style="color:#93c5fd;">baixar</a>')); grid.appendChild(c); };
+    cell("Original", photo);
+    if (fa) cell("A — técnica atual (arquivo enviado)", await blobToDataUrl(fa)); else log("ℹ️ Sem arquivo do mockup atual: o lado A fica de fora (envie-o no campo acima para comparar).");
+    var b = await step(run, "t4_nbp", { imageUrl: photo }, "T4.1 B — Nano Banana Pro Edit (foto original → mockup premium)");
+    cell("B — Nano Banana Pro", b.imageUrl);
+    var c = await step(run, "t4_flux2", { imageUrl: photo }, "T4.2 C — FLUX.2 Edit (foto original → mockup premium)");
+    cell("C — FLUX.2 Edit", c.imageUrl);
+    log("✅ TESTE 04 concluído. Gasto estimado US$ " + run.spent.toFixed(2) + " / teto 0,42. Revise MARCA, rótulo, tipografia, formato, cores, sombra de contato e se NÃO parece recorte colado. Nenhum vídeo foi gerado.");
+  }
   async function runTest(n) {
     if (running) return;
     setRunning(true); ctrl = new AbortController();
     q("nxHmLog").textContent = ""; q("nxHmOut").innerHTML = "";
-    try { await (n === 1 ? test1() : n === 2 ? test2() : test3()); }
+    try { await (n === 1 ? test1() : n === 2 ? test2() : n === 3 ? test3() : test4()); }
     catch (e) {
       var m = String(e && e.message || e);
       if (e && e.code === "HOMOLOG_CAP") log("🛑 TETO DE CUSTO: " + m);

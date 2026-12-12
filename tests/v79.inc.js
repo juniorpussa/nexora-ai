@@ -30,3 +30,10 @@
   const hsrc = fs.readFileSync(hm, "utf8");
   ok("homologação do mockup: direção Sony A7 IV 85mm f/1.4, foto ORIGINAL (não recorte) e identidade protegida; compara A × B × C", /SONY A7 IV/.test(hsrc) && /85mm f\/1\.4/.test(hsrc) && /never cut out and pasted/.test(hsrc) && /do NOT redraw/.test(hsrc) && /nano-banana-pro\/edit/.test(hsrc) && /flux-2\/edit/.test(hsrc));
 }
+// V7.9 — Teste 04 (mockup premium) na rota de homologação autenticada existente
+{
+  const gen = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "generate.js"), "utf8"), hm = fs.readFileSync(path.join(__dirname, "..", "nexora-homologacao.js"), "utf8");
+  ok("homologação T4: teto travado US$ 0,42 no servidor; passos t4_nbp (Nano Banana Pro) e t4_flux2 (FLUX.2 Edit) com a FOTO ORIGINAL; só imagens (sem vídeo)", /4: 0\.42/.test(gen) && /4: \["t4_nbp", "t4_flux2"\]/.test(gen) && /step === "t4_nbp"\) return P\.nbp_edit/.test(gen) && /Envie a foto ORIGINAL do produto/.test(gen) && !/t4_video/.test(gen));
+  ok("homologação T4: mesma restrição de admin autenticado (HOMOLOG_ADMIN_EMAILS) e token HMAC; prompt Sony A7 IV 85mm f/1.4 com identidade protegida", /homologAllowed\(env, user\)/.test(gen) && /t4_mockup: "Transform the original photograph[^"]*SONY A7 IV[^"]*85mm f\/1\.4[^"]*do NOT redraw/.test(gen));
+  ok("homologação T4: interface com botão, campo do mockup atual (lado A) e painel A×B×C lado a lado", /nxHmBtn4/.test(hm) && /nxHmAtual/.test(hm) && /async function test4/.test(hm) && /CAPS = \{[^}]*4: 0\.42/.test(hm));
+}
