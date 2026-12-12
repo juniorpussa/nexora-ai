@@ -463,8 +463,10 @@
   function labelZone(it) {
     var a = (it && it.act) || {}, mv = (it && it.v5Move) || {};
     if (!a.product) return null;
-    var zmax = Math.max(mv.z0 || 1, mv.z1 || mv.z0 || 1) * (1 + ((mv.punch && mv.punch.amt) || 0)), base = mv.anchorY != null ? mv.anchorY : TARGET_BASE, top = base - PROD_H_MAX * zmax, bottom = base + 0.012 * zmax;
-    return { top: Math.max(0, top), bottom: Math.min(1, bottom), tipo: mv.macro ? "macro" : a.v5Kind === "b3" ? "hero" : "produto", produtoInteiro: true };
+    var zmax = Math.max(mv.z0 || 1, mv.z1 || mv.z0 || 1) * (1 + ((mv.punch && mv.punch.amt) || 0)), base = mv.anchorY != null ? mv.anchorY : TARGET_BASE, hMax = PROD_H_MAX, medida = false;
+    try { var mz = window.__nxV5Cache && window.__nxV5Cache.measuredZone && window.__nxV5Cache.measuredZone[it.cutIdx]; if (mz && mz.bottom > mz.top) { hMax = Math.min(0.55, Math.max(0.5 * PROD_H_MAX, (mz.bottom - mz.top) * 1.1)); medida = true; } } catch (e) {} /* v8.4: altura MEDIDA do produto no clipe (rastreamento por cor), limitada a [50% do teórico, 55% do quadro]; sem medida => teórico */
+    var top = base - hMax * zmax, bottom = base + 0.012 * zmax;
+    return { top: Math.max(0, top), bottom: Math.min(1, bottom), tipo: mv.macro ? "macro" : a.v5Kind === "b3" ? "hero" : "produto", produtoInteiro: true, medida: medida };
   }
   function captionPlacement(it, bandH) {
     bandH = Math.max(0.01, Number(bandH) || 0.03); var z = labelZone(it), half = bandH / 2;
@@ -594,6 +596,7 @@
     frames.forEach(function (f, k) { var r = rows[k]; if (r.area < minArea) return; var hh = colorHist(f, { box: r.box }), s = 0, j; if (hh.n < 30) return; for (j = 0; j < 64; j++) s += Math.min(hh.hist[j], bins.hist[j]); cs.push(s); });
     var color = cs.length ? cs.reduce(function (a, b) { return a + b; }, 0) / cs.length : null;
     var out = { quadros: n, presenca: Number(presence.toFixed(2)), derivaProporcao: Number(drift.toFixed(2)), saltoDeArea: Number(jump.toFixed(2)), cor: color === null ? null : Number(color.toFixed(2)), aspectoRef: bins.aspect ? Number(bins.aspect.toFixed(2)) : null, aspectoMedio: med ? Number(med.toFixed(2)) : null };
+    try { var ys0 = pres.map(function (r) { return r.box[1]; }), ys1 = pres.map(function (r) { return r.box[3]; }); out.caixa = pres.length ? { top: Math.min.apply(null, ys0), bottom: Math.max.apply(null, ys1) } : null; } catch (e) { out.caixa = null; } /* v8.4: caixa REAL do produto (união dos quadros amostrados) para posicionar legendas */
     var oc = opts.ocr && opts.ocr.status;
     if (presence < 0.5) { out.status = "reprovada"; out.motivo = "produto ausente em " + Math.round((1 - presence) * 100) + "% dos quadros"; }
     else if (drift > 1.6 || jump > 0.65) { out.status = "reprovada"; out.motivo = drift > 1.6 ? "deformação de proporção ao longo do vídeo (×" + out.derivaProporcao + ")" : "descontinuidade/morphing (salto de área " + out.saltoDeArea + ")"; }
@@ -1819,6 +1822,10 @@
           var url = o.readyClipUrls && o.readyClipUrls[i]; if (!url) return;
           cache.blobs = cache.blobs || {}; cache.progAudit = cache.progAudit || {};
           var blob = cache.blobs[i] || (cache.blobs[i] = await urlToBlob(url)), t0 = Date.now(), r = await auditClip(blob, isProdKind(b.kind));
+          if (r.ok && isProdKind(b.kind) && cache.mockSrc) { // v8.4: IDENTIDADE TEMPORAL — rastreia o produto nos quadros (cor/proporção/continuidade) e mede a caixa real para as legendas
+            try { var tf = await auditIntegrationClip(blob, cache.mockSrc, { amostras: 10 }); cache.integ = cache.integ || {}; cache.integ[i] = tf; cache.measuredZone = cache.measuredZone || {}; if (tf && tf.caixa && tf.presenca >= 0.5) cache.measuredZone[i] = tf.caixa;
+              if (tf && tf.status === "reprovada" && !(progTries[i] >= 1)) r = { ok: false, issues: ["identidade do produto: " + tf.motivo], info: r.info }; } catch (te) { console.warn("[V8.4] identidade temporal indisponível:", te && te.message); }
+          }
           tmMark("auditoria clipe " + (i + 1), Date.now() - t0); cache.progAudit[i] = r;
           if (r.ok) { window.__nxV5ProgAudit.ok++; st(i, "3D PRONTO ✓ • auditado (" + r.info + ")"); return; }
           window.__nxV5ProgAudit.bad++;

@@ -372,6 +372,27 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   const sem = await page.evaluate(() => window.NX_V5.applyResumeToUI({ sec: 15, manifest: null, urls: [] }).ausente);
   ok("sem manifesto, informa que o manifesto está ausente (não inventa valores)", sem.some((x) => /manifesto/.test(x)), sem);
 
+  // V8.4 — identidade temporal do produto e caixa REAL para legendas (funções reais, quadros sintéticos)
+  console.log("\n12. Identidade temporal e legenda pela caixa medida");
+  const idt = await page.evaluate(() => {
+    const W = 96, H = 170, mk = (x0, y0, x1, y1, col) => { const d = new Uint8ClampedArray(W * H * 4); for (let i = 0; i < W * H; i++) { d[i * 4] = 20; d[i * 4 + 1] = 20; d[i * 4 + 2] = 20; d[i * 4 + 3] = 255; } for (let y = Math.floor(y0 * H); y < Math.floor(y1 * H); y++) for (let x = Math.floor(x0 * W); x < Math.floor(x1 * W); x++) { const i = (y * W + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; } return { data: d, w: W, h: H }; };
+    const red = [210, 20, 30], ref = mk(0.3, 0.3, 0.7, 0.75, red); for (let i = 0; i < W * H; i++) { const px = i % W, py = (i / W) | 0; if (!(px >= Math.floor(0.3 * W) && px < Math.floor(0.7 * W) && py >= Math.floor(0.3 * H) && py < Math.floor(0.75 * H))) ref.data[i * 4 + 3] = 0; }
+    const ok = []; for (let i = 0; i < 10; i++) ok.push(mk(0.3 + i * 0.002, 0.3, 0.7 + i * 0.002, 0.75, red));
+    const morph = []; for (let i = 0; i < 10; i++) morph.push(mk(0.3, 0.3, 0.3 + 0.4 * (1 - i * 0.09), 0.75, red));
+    const wrong = []; for (let i = 0; i < 10; i++) wrong.push(mk(0.3, 0.3, 0.7, 0.75, [20, 200, 60]));
+    return { estavel: window.NX_V5.fidelitySeries(ref, ok, {}), deformado: window.NX_V5.fidelitySeries(ref, morph, {}), corErrada: window.NX_V5.fidelitySeries(ref, wrong, {}) };
+  });
+  ok("produto estável nos quadros: aprovado (consultivo) e caixa real medida (~30%–75% da altura)", idt.estavel.status === "aprovada_consultiva" && idt.estavel.caixa && Math.abs(idt.estavel.caixa.top - 0.3) < 0.06 && Math.abs(idt.estavel.caixa.bottom - 0.75) < 0.06, idt.estavel);
+  ok("produto que muda de cor entre referência e clipe é REPROVADO (identidade)", idt.corErrada.status === "reprovada", idt.corErrada);
+  ok("produto que se deforma/encolhe ao longo do clipe NÃO é aprovado", idt.deformado.status !== "aprovada_consultiva", idt.deformado);
+  const cap = await page.evaluate(() => {
+    const it = { cutIdx: 3, act: { product: true, v5Kind: "bp" }, v5Move: { z0: 1.03, z1: 1.06 } };
+    window.__nxV5Cache = null; const teorico = window.NX_V5.captionPlacement(it, 0.05);
+    window.__nxV5Cache = { measuredZone: { 3: { top: 0.4, bottom: 0.6 } } }; const medido = window.NX_V5.captionPlacement(it, 0.05); window.__nxV5Cache = null;
+    return { teorico: teorico.zona, medido: medido.zona };
+  });
+  ok("a zona de proteção da legenda usa a altura MEDIDA do produto (e a teórica só como reserva)", cap.medido && cap.medido.medida === true && cap.teorico && !cap.teorico.medida && (cap.medido.bottom - cap.medido.top) < (cap.teorico.bottom - cap.teorico.top), cap);
+
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");
   process.exit(fail ? 1 : 0);
