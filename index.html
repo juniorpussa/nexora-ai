@@ -9143,9 +9143,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // v8.3.4: FINALIZAR MONTAGEM MP4 — com os clipes da produção retomada completos (9/9), a foto/Hero PNG NÃO são exigidos (nenhuma geração é feita)
       const nxRR0 = window.__nxV5ResumeRun, finalizeMode = Boolean(window.__nxV5FinalizeGo && nxRR0 && Array.isArray(nxRR0.urls) && nxRR0.urls.length > 0 && nxRR0.urls.every(Boolean));
       window.__nxV5FinalizeGo = false;
-      if (!uploadedBase64 && !finalizeMode) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
+      // v8.5.2: RETOMADA PARCIAL — com foto higienizada/Hero e mockups restaurados do navegador, nada é refeito; sem eles, vale o fluxo normal (reenviar a MESMA foto) com custo já confirmado no painel
+      const partialRestored = Boolean(window.__nxV5PartialGo && nxRR0 && nxRR0.snap && window.__nxHeroPngDataUrl && nxRR0.count < nxRR0.total);
+      window.__nxV5PartialGo = false;
+      if (!uploadedBase64 && !finalizeMode && !partialRestored) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
       // Garante Hero PNG limpo de 1 única unidade (1 imagem base real, sem gerar 2º ângulo sintético por IA)
-      if (!finalizeMode && !window.NX_ARE_DUAL_ANGLES_READY()) {
+      if (!finalizeMode && !partialRestored && !window.NX_ARE_DUAL_ANGLES_READY()) {
         stage.innerHTML = `<div class="status-msg"><strong>🛡️ Preparando 1 Imagem Base Limpa e Real</strong><br/>Isolando 1 única unidade do produto (Hero PNG 720×1280 via birefnet) antes de liberar a geração de vídeo...</div>`;
         if (typeof window.NX_GENERATE_HERO_PNG === "function") {
           generateSingleHeroPng({ forceFresh: true });
@@ -10090,7 +10093,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               if (!nxGate.ok) throw new Error("Plano bloqueado antes de gastar créditos: " + nxGate.bloqueios.map((x) => x.id + (x.info ? " (" + String(x.info).slice(0, 90) + ")" : "")).join("; "));
             }
             let nxResumedNoSpend = false;
-            { const rr = window.__nxV5ResumeRun; if (rr && rr.sec === targetSec && Array.isArray(rr.urls)) { rr.urls.forEach((u, i) => { if (u && !readyClipUrls[i]) readyClipUrls[i] = u; }); nxResumedNoSpend = true; window.__nxV5ResumeRun = null; /* v8.2: uso ÚNICO — um novo comercial nunca reaproveita clipes antigos automaticamente */ } }
+            { const rr = window.__nxV5ResumeRun; if (rr && rr.sec === targetSec && Array.isArray(rr.urls)) { rr.urls.forEach((u, i) => { if (u && !readyClipUrls[i]) readyClipUrls[i] = u; }); nxResumedNoSpend = true; /* v8.5.2: a retomada NÃO é mais descartada ao clicar: só ao concluir (NX_V5.resumeComplete) ou em 'Criar novo comercial'; um 402/interrupção preserva o estado */ } }
             await window.NX_V5.generate({
               signal: runSignal, noRegen: nxResumedNoSpend, sec: targetSec, hero: window.__nxHeroPngDataUrl || "", readyClipUrls,
               onStatus: (i, msg) => { if (pipeStates[i]) { pipeStates[i].status = msg; if (/^❌/.test(msg)) { cutErrors[i] = msg; lastClipErrorMsg = msg; } } },
@@ -19163,10 +19166,10 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=851"></script>
+  <script src="./nexora-director.js?v=852"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=851"></script>
+  <script src="./nexora-v5-commercial.js?v=852"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>

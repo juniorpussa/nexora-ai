@@ -1626,7 +1626,7 @@
     var key = (Number(o && o.sec) || 15) + "|" + ((o && o.theme) || theme()) + "|" + heroHash(o && o.hero), cur = window.__nxV5Inflight;
     if (cur) { if (cur.key === key) { console.warn("[V5.10] geração idêntica já em andamento — reaproveitando a execução atual (sem novo custo)"); return cur.p; } return Promise.reject(new Error("Já existe um comercial V5 em geração com outro produto/duração. Aguarde terminar ou cancele antes de iniciar outro (evita cobrança duplicada).")); }
     costReset(); teleReset();
-    var p = generateInner(o).then(function (r) { window.__nxV5Inflight = null; return r; }, function (e) { window.__nxV5Inflight = null; throw e; });
+    var p = generateInner(o).then(function (r) { window.__nxV5Inflight = null; snapSave(key, o.hero); try { if (o.readyClipUrls && o.readyClipUrls.length && o.readyClipUrls.every(Boolean)) resumeComplete(); } catch (e) {} return r; }, function (e) { window.__nxV5Inflight = null; snapSave(key, o.hero); throw e; });
     window.__nxV5Inflight = { key: key, p: p }; return p;
   }
   async function generateInner(o) {
@@ -2195,9 +2195,39 @@
     });
     var mf = null; try { mf = (await api({ task: "v5_manifest", token: tk, clientRun: runKey })).manifest || null; } catch (e) {}
     window.__nxV5ResumeRun = { runKey: runKey, sec: sec, urls: urls, count: n, total: bl.length, at: Date.now(), manifest: mf };
+    try { localStorage.setItem(RESUME_KEY, JSON.stringify({ runKey: runKey, at: Date.now() })); } catch (e) {} /* v8.5.2: a retomada sobrevive a atualização/402/novo deploy; só é limpa na conclusão ou em 'Criar novo comercial' */
+    try { var sn = await snapGet(runKey); if (sn && sn.hero) { window.__nxHeroPngDataUrl = sn.hero; window.__nxV5Cache = Object.assign({ key: sn.cacheKey }, sn.cache || {}, sn.cutCheck ? { cutCheck: sn.cutCheck } : {}); /* cutCheck ok = recorte já validado: evita refazer higienização (hand/cutout pagos) */ window.__nxV5ResumeRun.snap = { at: sn.at, campos: Object.keys(sn.cache || {}) }; } } catch (e) {}
     return window.__nxV5ResumeRun;
   }
-  function newOriginal() { window.__nxV5ResumeRun = null; try { localStorage.removeItem(JOBS_KEY); } catch (e) {} window.__nxV5Cache = null; return true; }
+  // ---------------------------------------------------------------- v8.5.2: RETOMADA PARCIAL (somente etapas pendentes) com recursos persistidos localmente (IndexedDB) e plano/custo antes de qualquer chamada paga
+  var RESUME_KEY = "nxV5ResumePersist";
+  function idb() { return new Promise(function (ok, ko) { try { var r = indexedDB.open("rsm_v5_snap", 1); r.onupgradeneeded = function () { r.result.createObjectStore("s"); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ko(r.error); }; } catch (e) { ko(e); } }); }
+  function snapPut(key, val) { return idb().then(function (db) { return new Promise(function (ok) { var t = db.transaction("s", "readwrite"); t.objectStore("s").put(val, key); t.oncomplete = function () { ok(true); }; t.onerror = function () { ok(false); }; }); }).catch(function () { return false; }); }
+  /* NOTA: o nome do banco NÃO pode casar /nexora|nx|prod|vault/i — o index.html apaga esses bancos a cada carregamento (limpeza de produto antigo). Este snapshot é local, só do navegador do usuário e só é usado por retomada explícita (≤ 7 dias). */
+  function snapGet(key) { return idb().then(function (db) { return new Promise(function (ok) { var r = db.transaction("s", "readonly").objectStore("s").get(key); r.onsuccess = function () { ok(r.result || null); }; r.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); }
+  function snapSave(runKey, hero) { try { var c = window.__nxV5Cache; if (!c || !hero) return; var o = {}; Object.keys(c).forEach(function (k) { var v = c[k]; if (typeof v === "string" && v.length < 6000000 && /^(data:|https:)/.test(v)) o[k] = v; }); snapPut(runKey, { hero: hero, cacheKey: c.key, cache: o, cutCheck: (c.cutCheck && c.cutCheck.ok) ? c.cutCheck : null, at: Date.now() }); } catch (e) {} }
+  function pendingPlan(rr) {
+    var bl = blocks(rr.sec), rec = [], pen = [], i; for (i = 0; i < bl.length; i++) (rr.urls[i] ? rec : pen).push({ i: i, label: bl[i].kind + ":" + bl[i].variant, kind: bl[i].kind });
+    var snapOk = Boolean(rr.snap), cache = snapOk ? (window.__nxV5Cache || {}) : {}, need = pen.length ? usdMissing(bl, pen.map(function (x) { return x.i; }), cache) : { total: 0, items: [], base: 0, margin: 0 };
+    var hig = (snapOk || !pen.length) ? 0 : 0.05, usd = Number((need.total + hig).toFixed(2)), cred = pen.reduce(function (s, x) { return s + (STEP_CREDITS["video_" + x.kind] || 0); }, 0) + ((snapOk || !pen.length) ? 0 : 1);
+    var man = rr.manifest || {}, recursos = ["clipes concluídos (" + rec.length + "/" + bl.length + ")"]; if (man.nome) recursos.push("produto: " + man.nome); if (man.roteiro) recursos.push("roteiro (" + man.roteiro.length + " caracteres)"); if (man.voz) recursos.push("voz " + man.voz); if (snapOk) recursos.push("foto higienizada/Hero PNG e mockups salvos neste navegador");
+    var aus = []; if (!snapOk && pen.length) aus.push("foto higienizada/Hero PNG e mockups (não foram persistidos nesta produção): será preciso reenviar a MESMA foto e refazer higienização (FLUX.2 Edit), recorte (birefnet) e o mockup do clipe pendente"); if (!man.roteiro) aus.push("roteiro"); aus.push("locução original (não guardada)");
+    return { recuperados: rec.map(function (x) { return x.label; }), pendentes: pen.map(function (x) { return x.label; }), recursos: recursos, ausentes: aus, usd: usd, creditos: cred, itens: need.items.concat(snapOk || !pen.length ? [] : ["higienização FLUX.2 + recorte (estimativa) US$ " + hig.toFixed(2)]), snap: snapOk };
+  }
+  function afterArm(rr, msg) {
+    var fb = document.getElementById("nxV83BtnFinalize"), okAll = rr.count === rr.total; if (fb) { fb.disabled = !okAll; fb.style.opacity = okAll ? "1" : ".55"; }
+    var pl = pendingPlan(rr);
+    msg("<b>Retomada armada e salva (persiste após atualizar a página):</b> " + rr.count + "/" + rr.total + " clipes recuperados (0 créditos).<br><b>Recuperados:</b> " + (pl.recuperados.join(", ") || "nenhum") + "<br><b>Pendentes:</b> " + (pl.pendentes.join(", ") || "nenhum") + "<br><b>Recursos recuperados:</b> " + pl.recursos.join("; ") + "<br><b>Ausentes indispensáveis:</b> " + pl.ausentes.join("; ") + "<br><b>Custo adicional previsto:</b> US$ " + pl.usd.toFixed(2) + " + " + pl.creditos + " créditos" + (pl.itens.length ? " (" + pl.itens.join(", ") + ")" : "") + ". Nada é cobrado até você confirmar." +
+      (pl.pendentes.length ? '<br><button type="button" id="nxV85BtnPartial" style="margin-top:6px;width:100%;padding:8px;border-radius:8px;border:1px solid #22c55e;background:#052e16;color:#bbf7d0;font-weight:800;cursor:pointer">▶ RETOMAR SOMENTE ETAPAS PENDENTES</button>' : '<br>Todos os clipes estão prontos: use FINALIZAR MONTAGEM MP4.'));
+    var pb = document.getElementById("nxV85BtnPartial"); if (pb) pb.addEventListener("click", function () {
+      var cur = window.__nxV5ResumeRun; if (!cur) return; var p2 = pendingPlan(cur);
+      if (!window.confirm("Retomar SOMENTE as etapas pendentes (" + p2.pendentes.join(", ") + ").\nClipes já prontos NÃO serão gerados nem cobrados de novo.\nCusto adicional previsto: US$ " + p2.usd.toFixed(2) + " + " + p2.creditos + " créditos.\n" + (p2.snap ? "" : "Será pedido reenviar a mesma foto (higienização/recorte/mockup do pendente).\n") + "Continuar?")) { msg("Retomada parcial cancelada — nada foi gerado nem cobrado."); return; }
+      try { applyResumeToUI(cur); } catch (e) {}
+      window.__nxV5PartialGo = true; var bb = document.getElementById("btnBuild"); if (bb) bb.click();
+    });
+  }
+  function resumeComplete() { window.__nxV5ResumeRun = null; try { localStorage.removeItem(RESUME_KEY); } catch (e) {} return true; }
+  function newOriginal() { try { localStorage.removeItem(RESUME_KEY); } catch (e) {} window.__nxV5ResumeRun = null; try { localStorage.removeItem(JOBS_KEY); } catch (e) {} window.__nxV5Cache = null; return true; }
   function resumeUI() {
     if (document.getElementById("nxV82Resume")) return;
     var host = document.getElementById("nxV5TimePanel"); if (!host || !host.parentNode) return;
@@ -2215,6 +2245,7 @@
       msg("Restaurado: " + rep.restaurado.join("; ") + ".<br>Ausente: " + rep.ausente.join("; ") + ".<br>Locução: " + (voz ? "será sintetizada (paga, autorizada por você)" : "DESATIVADA (sem custo)") + ". Montando os " + rr.total + " clipes — nenhum clipe, mockup ou higienização será gerado de novo.");
       var bb = document.getElementById("btnBuild"); if (bb) bb.click();
     });
+    try { var pz = JSON.parse(localStorage.getItem(RESUME_KEY) || "null"); if (pz && pz.runKey && Date.now() - pz.at < 7 * 864e5) { resumeRun(pz.runKey).then(function (r) { afterArm(r, msg); }).catch(function () {}); } } catch (e) {}
     document.getElementById("nxV82BtnNew").addEventListener("click", function () { newOriginal(); msg("Novo comercial original: nenhum clipe antigo será reutilizado."); });
     document.getElementById("nxV82BtnResume").addEventListener("click", async function () {
       msg("Procurando produções recuperáveis (7 dias, sem custo)...");
@@ -2222,7 +2253,7 @@
         var runs = await listRecoverable();
         if (!runs.length) { msg("Nenhuma produção com clipes concluídos nos últimos 7 dias."); return; }
         msg(runs.map(function (x, k) { return '<button type="button" data-run="' + String(x.clientRun).replace(/"/g, "") + '" style="margin:2px 4px 2px 0;padding:4px 8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;cursor:pointer">' + x.clientRun.split("|").slice(0, 2).join(" • ") + " — " + x.clips + " clipes — " + new Date(x.updatedAt).toLocaleString() + "</button>"; }).join(""));
-        document.getElementById("nxV82Msg").querySelectorAll("button[data-run]").forEach(function (b) { b.addEventListener("click", async function () { try { var r = await resumeRun(b.getAttribute("data-run")); var fb = document.getElementById("nxV83BtnFinalize"); if (fb) { var okAll = r.count === r.total; fb.disabled = !okAll; fb.style.opacity = okAll ? "1" : ".55"; } msg("Retomada armada: " + r.count + "/" + r.total + " clipes recuperados (0 créditos). Clique em Gerar Vídeo para montar com eles; o botão “Criar novo comercial original” cancela."); } catch (e) { msg("Falha ao armar a retomada: " + (e && e.message || e)); } }); });
+        document.getElementById("nxV82Msg").querySelectorAll("button[data-run]").forEach(function (b) { b.addEventListener("click", async function () { try { var r = await resumeRun(b.getAttribute("data-run")); var fb = document.getElementById("nxV83BtnFinalize"); if (fb) { var okAll = r.count === r.total; fb.disabled = !okAll; fb.style.opacity = okAll ? "1" : ".55"; } afterArm(r, msg); } catch (e) { msg("Falha ao armar a retomada: " + (e && e.message || e)); } }); });
       } catch (e) { msg("Não foi possível listar (" + (e && e.message || e) + ")."); }
     });
   }
@@ -2246,6 +2277,7 @@
     });
   }
   window.NX_V5 = {
+    pendingPlan: pendingPlan, resumeComplete: resumeComplete, snapGet: snapGet, snapPut: snapPut,
     setPlatformZone: setPlatformZone, demoPlausibility: demoPlausibility, costBreakdown: costBreakdown,
     productBins: productBins, productMask: productMask, drawProductLayer: drawProductLayer,
     qualityLockApprove: qualityLockApprove, qualityLockReset: qlDel, qualityLockGet: qualityLockGet, qualityLockCheck: qualityLockCheck, fullCost: fullCost, mark: tmMark, version: BUILD, cacheVersion: VERSION, applyResumeToUI: applyResumeToUI, usdMissing: usdMissing, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,

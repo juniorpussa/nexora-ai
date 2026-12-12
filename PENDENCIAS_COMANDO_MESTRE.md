@@ -267,3 +267,8 @@ Sem expor chave: botão "TESTE 04" no painel de homologação (conta em `HOMOLOG
 ## v8.5.1
 - Feito: fatias do b1 fora do morph FLF, hero por nicho (sem mármore fixo), sombra acompanhando produto, plausibilidade de pó (auditoria + rejeição 1×), zonas configuráveis, costBreakdown, BPM 135–155. Testes: run 427/0, browser 93/0, e2e 10/15 s 23/0.
 - NÃO feito: Web Workers/OffscreenCanvas (sem gargalo local comprovado além da renderização headless: 30 s ≈ 263–308 s), reflexo acompanhando o produto, máscara com bordas refinadas por matting, diversidade de planos além da auditoria, seleção musical por faixa/licença, e todas as validações visuais no MP4 real.
+
+## v8.5.2
+- Causa-raiz da volta à higienização: retomada de uso único limpa ao clicar + produção parcial exigia foto/hero (não persistidos) → fluxo novo. Corrigido (persistência, snapshot local, painel, botão parcial).
+- Débito de 30 créditos: NÃO comprovado como duplicidade (não há acesso ao banco). Consulta: supabase/consulta_extrato_creditos_v852.sql.
+- A produção V8.5.1 já interrompida NÃO tem snapshot (foi criada antes): retomar exige reenviar a MESMA foto (higienização + mockup do pendente).

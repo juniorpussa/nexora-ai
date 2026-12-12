@@ -459,6 +459,21 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   ok("zona segura configurável por plataforma (valida limites)", r851.zona === true && r851.zonaRuim === "recusou", r851);
   ok("sombra de contato desenhada sob a base do produto em movimento (pixel abaixo da base escurecido)", r851.sombra.applied && r851.sombra.rgb[0] < 140, r851.sombra);
 
+  // V8.5.2 — plano da retomada parcial (8 prontos + 1 pendente): o que falta, dependências, custo e persistência local
+  console.log("\n16. Retomada parcial");
+  const rp = await page.evaluate(async () => {
+    const V = window.NX_V5, urls = Array.from({ length: 9 }, (_, i) => (i === 6 ? null : "https://v3.fal.media/files/x" + i + ".mp4")), rr = { runKey: "15|sport|abc", sec: 15, urls, count: 8, total: 9, manifest: { nome: "Creatina", roteiro: "texto", voz: "v" } };
+    const semSnap = V.pendingPlan(rr), comSnap = V.pendingPlan(Object.assign({}, rr, { snap: { campos: ["mockSrc"] } }));
+    await V.snapPut("t|k", { hero: "data:image/png;base64,AAAA", cacheKey: "k", cache: { mockSrc: "data:image/png;base64,BBBB" }, at: 1 }); const g = await V.snapGet("t|k");
+    const cheio = V.pendingPlan(Object.assign({}, rr, { urls: urls.map((u, i) => u || "https://v3.fal.media/files/y.mp4"), count: 9 }));
+    return { semSnap, comSnap, g: !!g && g.hero.length > 10, proto: location.protocol, cheio };
+  });
+  ok("o clipe faltante é identificado exatamente (bp:1) e os 8 recuperados são listados", rp.semSnap.pendentes.join() === "bp:1" && rp.semSnap.recuperados.length === 8, rp.semSnap);
+  ok("sem snapshot local: dependências ausentes são declaradas ANTES de qualquer chamada paga, com custo adicional e créditos", rp.semSnap.ausentes.some((x) => /foto higienizada/.test(x)) && rp.semSnap.usd > 0 && rp.semSnap.creditos === 4 && rp.semSnap.snap === false, rp.semSnap);
+  ok("com snapshot local (foto/Hero/mockups salvos): sem higienização, só clipe pendente (3 créditos) e custo menor", rp.comSnap.snap === true && rp.comSnap.creditos === 3 && rp.comSnap.usd < rp.semSnap.usd && !rp.comSnap.ausentes.some((x) => /foto higienizada/.test(x)), rp.comSnap);
+  ok("snapshot persistido em IndexedDB e recuperado (em file:// o navegador nega IndexedDB: coberto no E2E em localhost)", rp.g === true || /^(file|about):/.test(rp.proto), rp.proto);
+  ok("9/9 clipes: nada pendente, custo adicional zero", rp.cheio.pendentes.length === 0 && rp.cheio.usd === 0 && rp.cheio.creditos === 0, rp.cheio);
+
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");
   process.exit(fail ? 1 : 0);

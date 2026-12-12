@@ -112,3 +112,9 @@ SaaS de vídeos 9:16 para TikTok Shop. Front: `index.html` + `nexora-cinema-ui.j
 - **Zonas seguras:** `NX_V5.setPlatformZone(key,{top,bottom,side})` configura plataformas sem especificação verificada (YouTube Shorts, Facebook Reels…); nada é inventado.
 - **Custos:** `NX_V5.costBreakdown` separa estimado × reservado (não é cobrança) × cobrado confirmado × não conciliado × fornecedor. Limites financeiros inalterados.
 - Fitness: BPM 135–155.
+
+## Regras permanentes v8.5.2 (prevalecem sobre instruções antigas em caso de conflito)
+- **Retomada parcial:** `window.__nxV5ResumeRun` NÃO é mais descartada ao clicar em Gerar (causa-raiz: o estado de uso único se perdia no primeiro erro/HTTP 402 e o app caía no fluxo de novo comercial → higienização/hero). Só `NX_V5.resumeComplete()` (todos os clipes prontos) ou "Criar novo comercial" a limpam. Persistida em `localStorage nxV5ResumePersist` (7 dias) e restaurada sozinha ao carregar.
+- **Snapshot local:** ao fim/erro de cada geração o navegador grava (IndexedDB `rsm_v5_snap` — o nome NÃO pode casar `/nexora|nx|prod|vault/i`, pois o index.html apaga esses bancos a cada carregamento) hero + mockups/quadros + `cutCheck`. Na retomada isso evita higienização (`hand`/`cutout`), mockups e hero.
+- **Painel:** recuperados, pendentes, recursos recuperados, ausentes indispensáveis, custo adicional (US$ e créditos) e botões RETOMAR SOMENTE ETAPAS PENDENTES / FINALIZAR MONTAGEM MP4; confirmação com custo antes de qualquer chamada paga. Sem snapshot: reenviar a MESMA foto (custo informado).
+- Teste: `tests/e2e-resume.cjs` (8 prontos + 1 pendente, 402, recarga) e `tests/browser.cjs` §16.

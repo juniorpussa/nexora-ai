@@ -13,7 +13,7 @@
   ok("V8.2: retomada de 7 dias só para jobs 'done' do próprio usuário; o padrão (novo comercial) continua em 30 min", /V5_RESUME_TTL_MS = 7 \* 24/.test(gs) && /resume \? "eq\.done" : "neq\.failed"/.test(gs) && /resume \? V5_RESUME_TTL_MS : V5_JOB_TTL_MS/.test(gs) && /user_id=eq\.\$\{encodeURIComponent\(userId\)\}/.test(gs));
   ok("V8.2: lista de produções recuperáveis nunca inclui usdpool nem o livro de regenerações", /client_run=neq\.usdpool/.test(gs) && /\\|regen\$/.test(gs));
   ok("V8.2: regeneração (salt) é registrada em livro separado (|regen) e não sobrescreve o job original", /salt > 0\) await v5JobPut\(.{0,120}\|regen"/.test(gs) && /else extra = Object\.assign\(\{ clientRun: runKey \}/.test(v5s));
-  ok("V8.2: retomada é de USO ÚNICO e explícita (botões Retomar × Criar novo); clipes antigos nunca entram sozinhos em novo comercial", /window\.__nxV5ResumeRun = null; \/\* v8\.2: uso ÚNICO/.test(idx) && /nxV82BtnResume/.test(v5s) && /nxV82BtnNew/.test(v5s));
+  ok("V8.2: retomada explícita e PERSISTENTE até a conclusão (botões Retomar × Criar novo); só 'Criar novo comercial' ou a conclusão a limpam", /a retomada NÃO é mais descartada ao clicar/.test(idx) && /function resumeComplete\(\)/.test(v5s) && /RESUME_KEY/.test(v5s) && /nxV82BtnResume/.test(v5s) && /nxV82BtnNew/.test(v5s));
   ok("V8.2: auditoria de fidelidade conta como trabalho ativo no teto global (corrige o aborto entre jobs)", /gs\.aux = \(gs\.aux \|\| 0\) \+ 1/.test(v5s) && /\(g\.aux \|\| 0\) > 0/.test(idx));
 }
 { // V8.3 — SIMULAÇÃO do ABORTED_RUN (função pura extraída do código real) + validação de clipe por chegada
@@ -67,7 +67,7 @@
 { // V8.3.4 — FINALIZAR MONTAGEM MP4: sem foto/Hero, duração da produção recuperada, sem geração, voz só com autorização
   const ix = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
   ok("FINALIZAR: o modo só existe com TODOS os clipes retomados (9/9) e consome o sinal (uso único)", /finalizeMode = Boolean\(window\.__nxV5FinalizeGo && nxRR0 && Array\.isArray\(nxRR0\.urls\) && nxRR0\.urls\.length > 0 && nxRR0\.urls\.every\(Boolean\)\)/.test(ix) && /window\.__nxV5FinalizeGo = false;/.test(ix));
-  ok("FINALIZAR: foto do produto e Hero PNG não são exigidos; a duração vem da produção (rr.sec), não do seletor", /if \(!uploadedBase64 && !finalizeMode\)/.test(ix) && /if \(!finalizeMode && !window\.NX_ARE_DUAL_ANGLES_READY\(\)\)/.test(ix) && /targetSec = finalizeMode \? nxRR0\.sec/.test(ix) && /\.\.\.\(finalizeMode \? \{\} : \{ hero:/.test(ix));
+  ok("FINALIZAR: foto do produto e Hero PNG não são exigidos; a duração vem da produção (rr.sec), não do seletor", /if \(!uploadedBase64 && !finalizeMode && !partialRestored\)/.test(ix) && /if \(!finalizeMode && !partialRestored && !window\.NX_ARE_DUAL_ANGLES_READY\(\)\)/.test(ix) && /targetSec = finalizeMode \? nxRR0\.sec/.test(ix) && /\.\.\.\(finalizeMode \? \{\} : \{ hero:/.test(ix));
   ok("FINALIZAR: botão específico, desabilitado até 9/9; confirmação explícita ANTES da locução paga (Cancelar = sem locução); retomada sem regeneração", /id="nxV83BtnFinalize" disabled/.test(v5s) && /window\.confirm\("Locução/.test(v5s) && /vt\.checked = voz/.test(v5s) && /noRegen: nxResumedNoSpend/.test(ix));
 }
 { // V8.3.7 — finalizeMode no escopo CORRETO (btnBuild) e nunca em executeRemoveBackground
@@ -75,7 +75,7 @@
   const rb = ix.slice(a, a + 4000);
   ok("V8.3.7: finalizeMode/nxRR0 NÃO existem em executeRemoveBackground (declaração no lugar errado removida)", a > 0 && !/finalizeMode|nxRR0/.test(rb.slice(0, rb.indexOf("\n    }\n"))));
   const h = ix.slice(b, b + 6000);
-  ok("V8.3.7: finalizeMode é declarado e validado DENTRO do clique de Gerar, antes de seu primeiro uso; foto continua obrigatória fora da retomada", b > 0 && h.indexOf("finalizeMode = Boolean(") > 0 && h.indexOf("finalizeMode = Boolean(") < h.indexOf("if (!uploadedBase64 && !finalizeMode)") && h.indexOf("if (!uploadedBase64 && !finalizeMode)") < h.indexOf("!finalizeMode && !window.NX_ARE_DUAL_ANGLES_READY()"));
+  ok("V8.3.7: finalizeMode é declarado e validado DENTRO do clique de Gerar, antes de seu primeiro uso; foto continua obrigatória fora da retomada", b > 0 && h.indexOf("finalizeMode = Boolean(") > 0 && h.indexOf("finalizeMode = Boolean(") < h.indexOf("if (!uploadedBase64 && !finalizeMode && !partialRestored)") && h.indexOf("if (!uploadedBase64 && !finalizeMode && !partialRestored)") < h.indexOf("!finalizeMode && !partialRestored && !window.NX_ARE_DUAL_ANGLES_READY()"));
   ok("V8.3.7: o caminho legado pago nunca é usado na retomada (V5 liberado sem Hero só em finalizeMode + guarda que aborta sem gastar)", /window\.__nxV5FinalizeActive === true/.test(fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8")) && /o caminho legado pago NUNCA é usado na retomada/.test(ix));
 }
 { // V8.3.8 — renderização NATIVA em Full HD (antes: canvas 720×1280 e "upscale" para 1080×1920 só no codificador)
