@@ -66,3 +66,29 @@ ok("v8.0 corrida corrigida: a sincronização de jobs do servidor é UMA promess
   ok("orçamento: sem nxUsdCap o comportamento dos demais usuários não muda (guard inativo)", (() => { try { U2.usdGuard("video_b1"); return true; } catch (e) { return false; } })());
   ok("orçamento: o guard roda no passo central ANTES do envio, USD_BUDGET é erro fatal (aborta sem retry) e a telemetria expõe o gasto", /usdGuard\(name\);/.test(v5s) && /e\.code === "USD_BUDGET"/.test(v5s) && /usd: \(function \(\)/.test(v5s));
 }
+// V8.1 — controle financeiro NO SERVIDOR (reserva persistente, fail-closed, sem renovação por recarga)
+(async () => {
+  const gen = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "generate.js"), "utf8"), a = gen.indexOf("const V5_USD_STEP"), b = gen.indexOf("async function handleV5Action");
+  const mkEnv = (extra) => Object.assign({ SUPABASE_URL: "https://x.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "k" }, extra || {});
+  const mkSrv = (failPut) => { const rows = []; return { rows,
+    v5JobPut: async (env, uid, run, step, f) => { if (failPut) return false; const r = rows.find((x) => x.step === step); if (r) Object.assign(r, f); else rows.push(Object.assign({ step, state: "", run }, f)); return true; },
+    fetch: async () => ({ ok: !failPut, json: async () => rows.filter((r) => r.state !== "failed").map((r) => ({ step: r.step })) }) }; };
+  const mk = (srv) => new Function("v5JobPut", "v5JobHeaders", "fetch", "AbortSignal", gen.slice(a, b) + "; return { v5UsdReserve, v5UsdCost, v5UsdCfg };")(srv.v5JobPut, () => ({}), srv.fetch, { timeout: () => undefined });
+  const user = { id: "u1" }, tk = { id: "abcdef12-0000" }, tk2 = { id: "99999999-0000" };
+  const S = mk(mkSrv(false)), srv = mkSrv(false), M = mk(srv), env = mkEnv({ V5_USD_BUDGET: "1.00" });
+  const r1 = await M.v5UsdReserve(env, user, tk, "video_b2", {}), r2 = await M.v5UsdReserve(env, user, tk, "video_b2", {}), r3 = await M.v5UsdReserve(env, user, tk, "video_b2", {});
+  ok("servidor: reservas de US$ 0,35 cabem em US$ 1,00 (2) e a 3ª é RECUSADA antes de chamar a fal", r1.ok && r2.ok && !r3.ok && r3.why === "budget" && Math.abs(r2.spentPool - 0.70) < 1e-9, JSON.stringify([r1.ok, r2.ok, r3.ok, r3.why]));
+  ok("servidor: a reserva recusada é liberada (não consome orçamento) e o saldo persiste no banco — 'recarregar a página' (nova sessão/token) NÃO renova o pool", srv.rows.filter((r) => r.state !== "failed").length === 2 && !(await M.v5UsdReserve(env, user, tk2, "video_b2", {})).ok);
+  await r2.release(); const r4 = await M.v5UsdReserve(env, user, tk, "video_b2", {});
+  ok("servidor: falha no envio à fal libera a reserva (não cobrou) e o orçamento volta a ficar disponível", r4.ok);
+  const sf = mkSrv(true), MF = mk(sf), rf = await MF.v5UsdReserve(env, user, tk, "mockup", {});
+  ok("servidor: se não for possível persistir/consultar a reserva, BLOQUEIA (fail-closed) — nunca gasta sem registro", !rf.ok && rf.why === "persist");
+  const off = await M.v5UsdReserve(mkEnv(), user, tk, "video_b2", {});
+  ok("servidor: sem V5_USD_BUDGET/V5_USD_PER_RUN o comportamento atual é preservado (controle desativado, sem custo extra)", off.enabled === false && off.ok === true);
+  const MR = mk(mkSrv(false)), envR = mkEnv({ V5_USD_PER_RUN: "0.50" }), q1 = await MR.v5UsdReserve(envR, user, tk, "video_b2", {}), q2 = await MR.v5UsdReserve(envR, user, tk, "video_b2", {}), q3 = await MR.v5UsdReserve(envR, user, tk2, "video_b2", {});
+  ok("servidor: teto POR PRODUÇÃO (US$ 0,50): a 2ª etapa de 0,35 da mesma produção é recusada; outra produção tem o seu próprio teto", q1.ok && !q2.ok && q3.ok);
+  ok("servidor: custo do mockup depende do motor (Nano Banana Pro 0,15 / FLUX.2 0,03) e a reserva roda ANTES do débito de créditos e da chamada à fal", M.v5UsdCost("mockup", {}) === 0.15 && M.v5UsdCost("mockup", { engine: "flux2" }) === 0.03 && gen.indexOf("const usd = await v5UsdReserve") > 0 && gen.indexOf("const usd = await v5UsdReserve") < gen.indexOf("const debit = await deductUserCredits(env, user.id, creditCost, \"v5_\" + base") && gen.indexOf("const usd = await v5UsdReserve") < gen.indexOf("const up = await falFetch(endpoint, falKey, \"POST\", payload);", gen.indexOf("const usd = await v5UsdReserve")));
+  const v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
+  ok("economia: palco/estúdio T2I (US$ 0,05 cada) só são gerados se o mockup premium falhar; mockups aprovados persistem 24 h por produto; concorrência inicial 5 com recuo para 2 em 429", /lazyP\(function \(\) \{ return imgStep\("still_stage"/.test(v5s) && /lazyP\(function \(\) \{ return imgStep\("still_studio"/.test(v5s) && /nxMockCache/.test(v5s) && /final !== "mockup_premium"\) return/.test(v5s) && /gs\.limit = 5/.test(v5s) && /gs\.limit = 2/.test(v5s));
+  ok("economia: mockup inconclusivo/reprovado NUNCA entra no cache aprovado; código V5_USD_BUDGET é fatal no cliente (sem retry)", /e\.code === "V5_USD_BUDGET"/.test(v5s));
+})();

@@ -76,3 +76,9 @@ SaaS de vídeos 9:16 para TikTok Shop. Front: `index.html` + `nexora-cinema-ui.j
 - **Fidelidade:** `mockup_fidelity_check` (visão: texto/marca/formato/cores/componentes/texto inventado/recorte colado/flutuação) → reprovou: 2ª tentativa em modo de identidade estrita → reprovou de novo: volta ao quadro composto protegido. Resultado inconclusivo exige revisão humana. Desligável com `localStorage.nxPremiumMockup = "0"`.
 - Direção por tipo de produto (`V5_MOCKUP_KIND`): relógio/joia, perfume, roupa, embalagem — nunca a mesma luz/cenário para tudo.
 - Aprovação estética ≠ aprovação de fidelidade; nenhuma nota 10/10 antes do comercial real.
+
+## Regras permanentes v8.1 (prevalecem sobre instruções antigas em caso de conflito)
+- **Orçamento em US$ é controlado NO SERVIDOR** (`v5UsdReserve`): env `V5_USD_BUDGET` (pool global) e `V5_USD_PER_RUN` (por produção); reserva persistente em `nx_v5_jobs` (`client_run="usdpool"`) ANTES do débito de créditos e da chamada à fal; fail-closed; falha no envio libera a reserva; recarregar a página/limpar localStorage não renova. O `localStorage.nxUsdCap` é só uma segunda camada no navegador. Só o dono renova o pool. Preços/planos de créditos não são alterados.
+- Custos são ESTIMADOS (`V5_USD_STEP`); o custo efetivo cobrado pela fal não é lido de volta.
+- Otimizações sem perda de qualidade já ativas: palco/estúdio T2I só se o mockup premium falhar; mockups aprovados (fidelidade ok, não inconclusivos) em cache de 24 h por produto; concorrência inicial 5 (recuo a 2 em 429); sync de jobs sem corrida.
+- Troca de modelo, redução de cenas/clipes ou de mockups só depois do Quality Lock (aprovação editorial do comercial real + registro de modelos, parâmetros, custo e tempo reais).

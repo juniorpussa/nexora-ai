@@ -204,3 +204,9 @@ Sem expor chave: botão "TESTE 04" no painel de homologação (conta em `HOMOLOG
 
 ## v8.0.1 — Controle de orçamento em US$ + superprodução de homologação
 `localStorage.nxUsdCap = "7"` ativa o guard: cada envio pago é recusado ANTES de sair se gasto estimado + custo do passo > teto (erro fatal `USD_BUDGET`). Custos conservadores por passo (flux 0,03; birefnet 0,01; T2I 0,05; mockup NBP 0,15; Kling 3.0 5 s 0,70; Kling 2.6 5 s 0,35). Gasto/estimativa em `NX_V5.telemetria().usd`; tempos por etapa e caminho crítico em `telemetria()`. A geração é disparada pelo usuário na interface logada.
+
+## v8.1 — Viabilidade financeira e operacional
+**Servidor:** reserva de orçamento persistente (pool + por produção), fail-closed, liberação em falha, 402 `V5_USD_BUDGET`; ativação por env `V5_USD_BUDGET` / `V5_USD_PER_RUN` (o dono define no Cloudflare; NÃO renovado automaticamente). Requer a tabela `nx_v5_jobs` (supabase/nx_v5_jobs.sql) — sem ela o controle ativo bloqueia (fail-closed) em vez de gastar sem registro.
+**Custo estimado 15 s:** ~US$ 4,54 (vídeos 3,50 + mockups 0,60 + imagens 0,29 + auxiliares). Metas US$ 2,00/1,00/0,50 NÃO são atingíveis sem reduzir cenas/clipes ou trocar modelo de vídeo (95% do custo) — decisão do Quality Lock após a homologação.
+**Tempo:** gargalo provável = 9 clipes Kling em ondas de 3 jobs; concorrência inicial 5 (recuo para 2 em 429). A medição real depende de `NX_V5.telemetria()` de uma produção — ainda não recebida.
+**Limites:** proteção contra duplicidade = jobs recuperáveis + regenToken (já existentes); controle de simultaneidade no servidor não implementado (só no cliente).

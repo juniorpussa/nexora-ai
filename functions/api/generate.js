@@ -5883,6 +5883,40 @@ async function v5JobList(env, userId, clientRun) {
     return r.ok ? await r.json() : [];
   } catch (_) { return []; }
 }
+// ============================================================================
+// v8.1 — CONTROLE FINANCEIRO NO SERVIDOR (não depende do navegador). Ativo quando env.V5_USD_BUDGET (pool global autorizado, US$) e/ou env.V5_USD_PER_RUN (teto por produção) > 0.
+// RESERVA ANTES da chamada paga: grava uma linha "reserved" em nx_v5_jobs (client_run="usdpool"; o custo estimado vai codificado no nome do passo), soma as reservas
+// não-falhas (pool global e por produção) e, se passar do teto, LIBERA a reserva e recusa (HTTP 402, V5_USD_BUDGET) sem chamar a fal. Atualizar a página ou limpar o
+// localStorage NÃO renova o orçamento (o saldo vive no banco). Falha ao persistir/consultar = bloqueia (fail-closed). Reservas simultâneas só podem SOBRE-contar (nunca estouram).
+// Falha no envio à fal libera a reserva (não cobrou). Custos são ESTIMADOS (tabela abaixo); o custo efetivo cobrado pela fal não é devolvido nesta API.
+// O pool só é renovado pelo dono (aumentando V5_USD_BUDGET ou apagando as linhas client_run="usdpool"). Nenhum plano/preço de créditos é alterado.
+// ============================================================================
+const V5_USD_STEP = { hand: 0.03, cutout: 0.01, still_hook: 0.05, still_stage: 0.05, still_studio: 0.05, still_platform: 0.05, still_action: 0.05, mockup: 0.15, video_b1: 0.70, video_b2: 0.35, video_bp: 0.35, video_b3: 0.35 };
+function v5UsdCost(base, body) { if (base === "mockup" && String(body?.engine || "") === "flux2") return 0.03; const c = V5_USD_STEP[base]; return Number.isFinite(c) ? c : 0.05; }
+function v5UsdCfg(env) { const p = Number(env?.V5_USD_BUDGET), r = Number(env?.V5_USD_PER_RUN); return { pool: p > 0 ? p : 0, run: r > 0 ? r : 0 }; }
+function v5UsdParse(step) { const m = /^u[a-z0-9]+\|([a-z0-9_]+)\|([a-f0-9]{0,8})\|(\d{1,4})$/.exec(String(step || "")); return m ? { base: m[1], run: m[2], cost: Number(m[3]) / 100 } : null; }
+async function v5UsdRows(env) {
+  try {
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
+    const r = await fetch(env.SUPABASE_URL + "/rest/v1/nx_v5_jobs?client_run=eq.usdpool&state=neq.failed&select=step&limit=20000", { headers: v5JobHeaders(env), signal: AbortSignal.timeout(4000) });
+    return r.ok ? await r.json() : null;
+  } catch (_) { return null; }
+}
+async function v5UsdReserve(env, user, tk, base, body) {
+  const cfg = v5UsdCfg(env); if (!cfg.pool && !cfg.run) return { enabled: false, ok: true };
+  const cost = v5UsdCost(base, body), run8 = String(tk?.id || "").replace(/[^a-f0-9]/gi, "").slice(0, 8).toLowerCase();
+  const key = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4) + "|" + base + "|" + run8 + "|" + Math.round(cost * 100);
+  const release = () => v5JobPut(env, user.id, "usdpool", key, { state: "failed" });
+  if (!(await v5JobPut(env, user.id, "usdpool", key, { state: "reserved" }))) return { enabled: true, ok: false, why: "persist", cfg };
+  const rows = await v5UsdRows(env);
+  if (!rows) { await release(); return { enabled: true, ok: false, why: "persist", cfg }; }
+  let pool = 0, perRun = 0;
+  for (const r of rows) { const p = v5UsdParse(r.step); if (!p) continue; pool += p.cost; if (p.run === run8) perRun += p.cost; }
+  const over = (cfg.pool && pool > cfg.pool + 1e-9) || (cfg.run && perRun > cfg.run + 1e-9);
+  if (over) { await release(); return { enabled: true, ok: false, why: "budget", cost, spentPool: Number((pool - cost).toFixed(2)), spentRun: Number((perRun - cost).toFixed(2)), cfg }; }
+  return { enabled: true, ok: true, key, cost, spentPool: Number(pool.toFixed(2)), spentRun: Number(perRun.toFixed(2)), cfg, release };
+}
+
 async function handleV5Action(action, body, ctx) {
   const { env, falKey, user } = ctx;
   if (action === "v5_start") {
@@ -5951,10 +5985,16 @@ async function handleV5Action(action, body, ctx) {
     if (!img) return jsonResponse({ error: "Imagem inicial ausente.", code: "V5_BAD_INPUT" }, 400);
   }
 
+  // v8.1: reserva de orçamento em US$ ANTES de qualquer cobrança/chamada paga
+  const usd = await v5UsdReserve(env, user, tk, base, body);
+  if (!usd.ok) {
+    const why = usd.why === "persist" ? "Controle financeiro indisponível (não foi possível registrar a reserva); nenhuma chamada paga foi feita." : `Orçamento autorizado esgotado: gasto estimado US$ ${usd.spentPool.toFixed(2)} (pool US$ ${usd.cfg.pool || "—"}; por produção US$ ${usd.cfg.run || "—"}) + passo ${step} US$ ${usd.cost.toFixed(2)}. Nenhuma chamada paga foi feita.`;
+    return jsonResponse({ error: why, code: "V5_USD_BUDGET", usd: { spentPool: usd.spentPool ?? null, spentRun: usd.spentRun ?? null, cap: usd.cfg.pool || null, capRun: usd.cfg.run || null } }, 402);
+  }
   let debited = 0;
   if (creditCost > 0) {
     const debit = await deductUserCredits(env, user.id, creditCost, "v5_" + base, "Comercial V5.0 (" + base + ")");
-    if (!debit.ok) return jsonResponse({ error: "Seus créditos acabaram! Recarregue seu saldo ou assine um plano para continuar gerando.", code: "INSUFFICIENT_CREDITS", credits: debit.newBalance }, 402);
+    if (!debit.ok) { if (usd.release) await usd.release(); return jsonResponse({ error: "Seus créditos acabaram! Recarregue seu saldo ou assine um plano para continuar gerando.", code: "INSUFFICIENT_CREDITS", credits: debit.newBalance }, 402); }
     debited = creditCost;
   }
   try {
@@ -5969,6 +6009,7 @@ async function handleV5Action(action, body, ctx) {
     const up = await falFetch(endpoint, falKey, "POST", payload);
     if (!up || !up.ok) {
       if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Falha ao iniciar passo V5.0");
+      if (usd.release) await usd.release(); // v8.1: não chegou a cobrar na fal — libera a reserva
       const errMsg = formatFalError(up?.data, "Falha ao iniciar passo do comercial V5.0.");
       const bal = isFalBalanceExhausted(up?.data);
       return jsonResponse({ error: `${errMsg} [HTTP ${Number(up?.status || 0)}]`, code: bal ? "FAL_BALANCE_EXHAUSTED" : "V5_UPSTREAM", refunded: debited > 0 }, bal ? 503 : 502);
@@ -5982,10 +6023,12 @@ async function handleV5Action(action, body, ctx) {
       ...upData, ok: true, step, engine: endpoint, statusUrl, responseUrl,
       ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}), ...(media.videoUrl ? { videoUrl: media.videoUrl } : {}),
       charged: debited, creditCost: debited, activity: P.activityId, demo: isDemoScene,
+      ...(usd.enabled ? { usd: { estimadoPasso: usd.cost, spentPool: usd.spentPool, spentRun: usd.spentRun, cap: usd.cfg.pool || null, capRun: usd.cfg.run || null } } : {}),
       ...(isVideo ? { regenToken: await signRegenToken(env, user.id, regenKey) } : {}),
     });
   } catch (e) {
     if (debited > 0) await refundUserCredits(env, user.id, debited, "v5_" + base, "Erro inesperado V5.0");
+    if (usd.release) await usd.release();
     return jsonResponse({ error: "Falha ao iniciar passo do comercial V5.0: " + String(e && e.message || e).slice(0, 200), code: "V5_ERROR", refunded: debited > 0 }, 502);
   }
 }
