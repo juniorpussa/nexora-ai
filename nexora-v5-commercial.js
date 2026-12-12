@@ -207,9 +207,9 @@
       if (b.kind === "b1") {
         // 4 planos em 4,6s: 2 de impacto (energia) + 2 do produto no palco (>= 2,7s de produto); fatias do clipe: 1ª metade = gancho, 2ª metade = palco
         // V5.9: [teaser do produto 0–1,0s] + [impacto] + 2 planos do produto no palco. Fatias do clipe: impacto = início; produto = meio→3/4; teaser = fim (palco assentado com o produto), sem sobreposição
-        var hookDur = tl.b1 - tl.b1prod - tl.teaser, prodDur = tl.b1prod / 2, s0 = tl.sec <= 12 ? 0.12 : 0, s1 = tl.sec <= 12 ? 0.96 : 1, mid = s0 + (s1 - s0) * 0.46, midEnd = s0 + (s1 - s0) * 0.78, tz0 = s0 + (s1 - s0) * 0.80, tz1 = s1 - (s1 - s0) * 0.02, k;
+        var hookDur = tl.b1 - tl.b1prod - tl.teaser, prodDur = tl.b1prod / 2, s0 = tl.sec <= 12 ? 0.12 : 0, s1 = tl.sec <= 12 ? 0.96 : 1, mid = s0 + (s1 - s0) * 0.62, midEnd = s0 + (s1 - s0) * 0.84, tz0 = s0 + (s1 - s0) * 0.86, tz1 = s1 - (s1 - s0) * 0.01, k; /* v8.5.1: gancho = início do clipe (0–~28%), produto/teaser só depois do morph FLF (≥62%): nunca exibe a fusão rosto+embalagem */
         mk(0, tl.teaser, tz0, tz1, [1.04, 1.065], 20, { product: true, b1Product: true, b1Teaser: true }, false);
-        mk(1, hookDur, s0, s0 + (mid - s0) * 0.9, B1_Z[0], -10, null, true);
+        mk(1, hookDur, s0, s0 + (s1 - s0) * 0.25, B1_Z[0], -10, null, true);
         for (k = 0; k < 2; k++) mk(2 + k, prodDur, mid + (midEnd - mid) * k / 2, mid + (midEnd - mid) * (k + 1) / 2, B1_PZ[k], (k % 2 ? 20 : -20), { product: true, b1Product: true }, k === 0);
       } else if (b.kind === "b2") {
         var pc = tl.pcs[b.variant] || 1, dp = tl.per / pc, span = dp / 5, st = 0.05 + ((b.variant % 3) * 0.03);
@@ -391,6 +391,7 @@
       var pcv = plCanvas("prod", W, H), px = pcv.getContext("2d"); px.globalCompositeOperation = "copy"; px.drawImage(snap, 0, 0); px.globalCompositeOperation = "destination-in"; px.drawImage(mfull, 0, 0); px.globalCompositeOperation = "source-over";
       var cl = plCanvas("clean", W, H), cx2 = cl.getContext("2d"); cx2.globalCompositeOperation = "copy"; cx2.imageSmoothingEnabled = true; cx2.drawImage(fillCv, 0, 0, W, H); cx2.globalCompositeOperation = "destination-in"; cx2.drawImage(mfull, 0, 0); cx2.globalCompositeOperation = "source-over";
       ctx.drawImage(cl, 0, 0); // cenário limpo atrás do produto
+      { var bwid = (pm.box[2] - pm.box[0]) * W, sg = ctx.createRadialGradient(st.ax + (Number(mv && mv.panX) || 0), st.ay, 2, st.ax + (Number(mv && mv.panX) || 0), st.ay, bwid * 0.62); sg.addColorStop(0, "rgba(0,0,0,0.34)"); sg.addColorStop(1, "rgba(0,0,0,0)"); ctx.save(); ctx.translate(0, 0); ctx.scale(1, 1); ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(st.ax + (Number(mv && mv.panX) || 0), st.ay, bwid * 0.62, bwid * 0.09, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } /* v8.5.1: sombra de contato suave sob a base, movendo junto com o produto */
       var sc = Math.max(0.9, Math.min(1.2, Number(mv && mv.scale) || 1)), tx = Number(mv && mv.panX) || 0;
       ctx.save(); ctx.translate(st.ax + tx, st.ay); ctx.scale(sc, sc); ctx.translate(-st.ax, -st.ay); ctx.drawImage(pcv, 0, 0); ctx.restore();
       out.applied = true; out.box = pm.box; out.area = pm.area; return out;
@@ -507,6 +508,9 @@
     if (!usadas.length) { z = { top: 0.18, bottom: 0.275, side: 0.06 }; }
     return { top: z.top, bottom: z.bottom, side: z.side, areaUtil: { y0: z.top, y1: 1 - z.bottom, x0: z.side, x1: 1 - z.side }, pixels1080x1920: { topo: Math.round(z.top * 1920), base: Math.round(z.bottom * 1920), lateral: Math.round(z.side * 1080) }, plataformasUsadas: usadas, naoVerificadas: naoVerificadas, versao: SAFE_ZONES.versao };
   }
+  /* v8.5.1: zona segura CONFIGURÁVEL por plataforma (valores informados/verificados pelo usuário; nada é inventado). Persistida em localStorage nxSafeZones. */
+  function setPlatformZone(key, z) { key = String(key || ""); if (!key || !z || !(z.top >= 0 && z.top < 0.5 && z.bottom >= 0 && z.bottom < 0.5 && z.side >= 0 && z.side < 0.3)) throw new Error("zona inválida (top/bottom < 0,5; side < 0,3)"); SAFE_ZONES.plataformas[key] = { top: Number(z.top), bottom: Number(z.bottom), side: Number(z.side), fonte: String(z.fonte || "configurado pelo usuário"), verificada: true }; try { var all = JSON.parse(localStorage.getItem("nxSafeZones") || "{}"); all[key] = SAFE_ZONES.plataformas[key]; localStorage.setItem("nxSafeZones", JSON.stringify(all)); } catch (e) {} return SAFE_ZONES.plataformas[key]; }
+  try { var __sz = JSON.parse(localStorage.getItem("nxSafeZones") || "{}"); Object.keys(__sz).forEach(function (k) { SAFE_ZONES.plataformas[k] = __sz[k]; }); } catch (e) {}
   function setSafePlatforms(list) { var z = safeZone(list); CAP_SAFE_BOTTOM = Number((1 - z.bottom).toFixed(4)); CAP_SAFE_TOP = z.top; CAP_DEFAULT = Math.min(CAP_DEFAULT, CAP_SAFE_BOTTOM - 0.075); try { window.__nxSafeZone = z; } catch (e) {} return z; }
   // v7.5: zona protegida = PRODUTO INTEIRO (do topo da embalagem até a sombra de contato), não só o rótulo; segue o zoom ancorado na base. Plano sem o produto: nada a proteger.
   function labelZone(it) {
@@ -658,6 +662,16 @@
     return out;
   }
   // amostra N quadros de um vídeo (blob) e roda a série temporal contra o recorte original (data URL). Nunca lança.
+  async function sampleClipFrames(blob, N) {
+    var u = URL.createObjectURL(blob);
+    try {
+      var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = u;
+      await new Promise(function (ok, ko) { v.onloadedmetadata = ok; v.onerror = ko; setTimeout(ko, 15000); });
+      var W = 96, H = 170, c = document.createElement("canvas"); c.width = W; c.height = H; var x = c.getContext("2d", { willReadFrequently: true }), frames = [], k;
+      for (k = 0; k < N; k++) { await new Promise(function (ok) { v.onseeked = ok; v.currentTime = Math.min(Math.max(0.05, v.duration * (0.04 + 0.92 * k / (N - 1))), Math.max(0.1, v.duration - 0.05)); setTimeout(ok, 3000); }); x.clearRect(0, 0, W, H); x.drawImage(v, 0, 0, W, H); var fd = x.getImageData(0, 0, W, H); frames.push({ data: fd.data, w: W, h: H }); }
+      return frames;
+    } finally { URL.revokeObjectURL(u); }
+  }
   async function auditIntegrationClip(blob, refDataUrl, opts) {
     var u = URL.createObjectURL(blob);
     try {
@@ -710,6 +724,14 @@
     var poolNeed = Number((fal + contingency).toFixed(2));
     return { sec: sec, fal: { base: fal, contingencia: contingency, totalPool: poolNeed, nanoBananaMockups: mock, klingClipes: b.length }, voz: voice, openrouter: orp, auditoriaTemporal: 0, auditoriaTemporalNota: "10 quadros/clipe analisados localmente (sem API paga); nenhuma chamada extra", total: Number((poolNeed + voice + orp).toFixed(2)), premissas: EXT_USD, observacao: "estimativa; o custo efetivo cobrado pela fal/ElevenLabs/OpenRouter não é lido de volta" };
   }
+  // v8.5.1 CONTROLE FINANCEIRO: separa ESTIMADO × RESERVADO × COBRADO × NÃO CONCILIADO e por fornecedor. Reserva NÃO é cobrança confirmada; a fal não devolve o custo efetivo.
+  function costBreakdown(sec, budget, cobrado) {
+    var f = fullCost(sec), b = budget || {}, reservado = b.spentPool != null ? Number(b.spentPool) : (b.reservedPool != null ? Number(b.reservedPool) : null), c = cobrado && typeof cobrado.usd === "number" ? cobrado.usd : null;
+    return { estimado: { total: f.total, porFornecedor: { fal_kling_nanoBanana_flux: f.fal.totalPool, elevenlabs: f.voz, openrouter: f.openrouter, auditoriaTemporal: 0 } },
+      reservadoNoPool: reservado, reservaNota: "valor reservado no pool (estimativa); NÃO é cobrança confirmada",
+      cobradoConfirmado: c, cobradoNota: c === null ? "sem comprovação (o fornecedor não devolve o custo efetivo)" : "informado externamente",
+      naoConciliado: c === null ? f.total : Number(Math.max(0, f.total - c).toFixed(2)), creditosPlataforma: { debitoEstimado: (blocks(sec).reduce(function (s, x) { return s + (STEP_CREDITS["video_" + x.kind] || 0); }, 0)), nota: "créditos da plataforma são separados do custo em US$" } };
+  }
   // v8.4.2 QUALITY LOCK: registra o padrão cinematográfico SÓ após aprovação humana explícita (nada é gravado automaticamente). Depois de travado, trocar modelo/reduzir cenas exige comparação objetiva registrada.
   var QL_KEY = "nxQualityLock", QL_MODELS = { video_b1: "fal-ai/kling-video/v3/pro (FLF)", video_b2_bp_b3: "fal-ai/kling-video/v2.6/pro/image-to-video", mockup: "fal-ai/nano-banana-pro/edit", recorte: "birefnet" };
   function qlSet(j) { try { localStorage.setItem(QL_KEY, j); } catch (e) { window.__nxQL = j; } }
@@ -726,6 +748,18 @@
     var c = ch && ch.comparacao; if (!c || typeof c.notaAtual !== "number" || typeof c.notaNova !== "number") return { permitido: false, motivo: "Quality Lock ativo: troca exige comparação objetiva (notaAtual, notaNova, custoAtual, custoNovo) com aprovação humana" };
     if (c.notaNova + 1e-9 < c.notaAtual) return { permitido: false, motivo: "alternativa inferior (" + c.notaNova + " < " + c.notaAtual + ") — recusada pelo Quality Lock" };
     return { permitido: true, motivo: "alternativa não inferior; economia US$ " + (Number(c.custoAtual) - Number(c.custoNovo)).toFixed(2) };
+  }
+  // v8.5.1: demonstração de PÓ — mede a área de "nuvem" (pixels claros, pouco saturados) por quadro e o salto entre quadros; salto súbito/nuvem grande ⇒ reprovada (derramamento/explosão). Heurística local: sem prova de aprovação.
+  function demoPlausibility(frames, key) {
+    if (key !== "powder") return { status: "nao_aplicavel", motivo: "regra de pó só se aplica a demonstrações de pó" };
+    if (!frames || frames.length < 4) return { status: "inconclusiva", motivo: "quadros insuficientes" };
+    var areas = frames.map(function (f) { var n = f.w * f.h, c = 0, i; for (i = 0; i < n; i++) { var r = f.data[i * 4], g = f.data[i * 4 + 1], b = f.data[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx > 205 && (mx - mn) < 30) c++; } return c / n; });
+    var jump = 0, k; for (k = 1; k < areas.length; k++) jump = Math.max(jump, areas[k] - areas[k - 1]); var peak = Math.max.apply(null, areas), mean = areas.reduce(function (a, b) { return a + b; }, 0) / areas.length;
+    var out = { areas: areas.map(function (a) { return Number(a.toFixed(3)); }), salto: Number(jump.toFixed(3)), pico: Number(peak.toFixed(3)) };
+    if (jump > 0.20 || peak > 0.55) { out.status = "reprovada"; out.motivo = "nuvem/derramamento súbito de pó (salto " + out.salto + ", pico " + out.pico + ")"; }
+    else if (jump > 0.12 || mean > 0.40) { out.status = "inconclusiva"; out.motivo = "possível excesso de pó: revisão humana"; }
+    else { out.status = "aprovada_consultiva"; out.motivo = "sem nuvem/derramamento súbito nos quadros amostrados (não prova a demonstração)"; }
+    return out;
   }
   function costAdd(name, charged, o) { var c = window.__nxV5Cost || costReset(), base = String(name).split(":")[0]; o = o || {}; c.envios++; c.totalCobrado += Number(charged) || 0; c.porPasso[name] = (c.porPasso[name] || 0) + (Number(charged) || 0); if (o.regen && !charged) c.regeneracoesSemCobranca++; }
   function costReuse(name) { var c = window.__nxV5Cost || costReset(); c.reaproveitados++; c.creditosEconomizados += STEP_CREDITS[String(name).split(":")[0]] || 0; }
@@ -1908,6 +1942,7 @@
             try { var tf = await auditIntegrationClip(blob, cache.mockSrc, { amostras: 10 }); cache.integ = cache.integ || {}; cache.integ[i] = tf; cache.measuredZone = cache.measuredZone || {}; if (tf && tf.caixa && tf.presenca >= 0.5) cache.measuredZone[i] = tf.caixa;
               if (tf && tf.status === "reprovada" && !(progTries[i] >= 1)) r = { ok: false, issues: ["identidade do produto: " + tf.motivo], info: r.info }; } catch (te) { console.warn("[V8.4] identidade temporal indisponível:", te && te.message); }
           }
+          if (r.ok && b.kind === "b2" && b.demo && dk === "powder") { try { var dm = await sampleClipFrames(blob, 8); var dp = demoPlausibility(dm, dk); cache.demoAudit = cache.demoAudit || {}; cache.demoAudit[i] = dp; if (dp.status === "reprovada" && !(progTries[i] >= 1)) r = { ok: false, issues: ["demonstração de pó: " + dp.motivo], info: r.info }; } catch (de) { console.warn("[v8.5.1] plausibilidade da demonstração indisponível:", de && de.message); } }
           tmMark("auditoria clipe " + (i + 1), Date.now() - t0); cache.progAudit[i] = r;
           if (r.ok && typeof window.NX_PREP_CLIP === "function") { try { var pp = window.NX_PREP_CLIP(blob); if (pp) pp.catch(function () {}); } catch (pe) {} } /* v8.4.2: preparo progressivo (decodifica+enquadra) assim que o clipe passa na auditoria */
           if (r.ok) { window.__nxV5ProgAudit.ok++; st(i, "3D PRONTO ✓ • auditado (" + r.info + ")"); return; }
@@ -2211,6 +2246,7 @@
     });
   }
   window.NX_V5 = {
+    setPlatformZone: setPlatformZone, demoPlausibility: demoPlausibility, costBreakdown: costBreakdown,
     productBins: productBins, productMask: productMask, drawProductLayer: drawProductLayer,
     qualityLockApprove: qualityLockApprove, qualityLockReset: qlDel, qualityLockGet: qualityLockGet, qualityLockCheck: qualityLockCheck, fullCost: fullCost, mark: tmMark, version: BUILD, cacheVersion: VERSION, applyResumeToUI: applyResumeToUI, usdMissing: usdMissing, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, repairScript: repairScript, clicheHits: clicheHits, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,

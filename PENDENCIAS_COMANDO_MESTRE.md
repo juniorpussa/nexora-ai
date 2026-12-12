@@ -263,3 +263,7 @@ Sem expor chave: botão "TESTE 04" no painel de homologação (conta em `HOMOLOG
 - Feito: motor de movimento independente (cenário travado + camada de produto segmentada), correção das causas-raiz de copy banida e boxe repetido, testes de pixel §14, E2E checa execução do ramo.
 - Análise gratuita do MP4 V8.4.2: legendas "Três segundos/Dose confiável/Constância/Sem promessas mágicas" vinham do diretor; boxe em 3 cenas; plano b1 (FLF) mistura rosto+produto (morph do Kling); refletivo espelhado nos packshots (Nano Banana).
 - NÃO feito: validação no MP4 real da camada independente (precisa produção), sombra/reflexo acompanhando o movimento, hero/mockups novos (prompt) sem teste visual, 90% de velocidade, custo-alvo, trilha/ducking reais, zonas seguras por plataforma, auditoria de demonstração (pó) além dos negativos de prompt.
+
+## v8.5.1
+- Feito: fatias do b1 fora do morph FLF, hero por nicho (sem mármore fixo), sombra acompanhando produto, plausibilidade de pó (auditoria + rejeição 1×), zonas configuráveis, costBreakdown, BPM 135–155. Testes: run 427/0, browser 93/0, e2e 10/15 s 23/0.
+- NÃO feito: Web Workers/OffscreenCanvas (sem gargalo local comprovado além da renderização headless: 30 s ≈ 263–308 s), reflexo acompanhando o produto, máscara com bordas refinadas por matting, diversidade de planos além da auditoria, seleção musical por faixa/licença, e todas as validações visuais no MP4 real.

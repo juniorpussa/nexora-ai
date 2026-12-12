@@ -436,6 +436,29 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   ok("sem ghost: onde o produto estava (borda esquerda) o cenário foi limpo e não resta vermelho", ind.sliverRed === false, ind);
   ok("sem recorte de referência: cenário permanece estático (nada é desenhado nem movido)", ind.none === false && ind.dNone === 0, ind);
 
+  // V8.5.1 — fatias do gancho sem o morph, plausibilidade de pó, custos separados, zonas configuráveis, sombra acompanhando o produto
+  console.log("\n15. V8.5.1");
+  const r851 = await page.evaluate(async () => {
+    const V = window.NX_V5, o = {};
+    o.b1 = [10, 15, 20, 30].map((sec) => V.items(sec, Array.from({ length: sec <= 12 ? 4 : sec <= 24 ? 9 : 11 }, (_, i) => "u" + i), []).filter((x) => x.cutIdx === 0).map((x) => [x.sliceStart, x.sliceEnd]));
+    const mk = (cloud) => { const W = 96, H = 170, d = new Uint8ClampedArray(W * H * 4); for (let i = 0; i < W * H; i++) { const y = (i / W) | 0, white = y < H * cloud; d[i * 4] = white ? 240 : 60; d[i * 4 + 1] = white ? 240 : 40; d[i * 4 + 2] = white ? 240 : 30; d[i * 4 + 3] = 255; } return { data: d, w: W, h: H }; };
+    o.estavel = V.demoPlausibility([0.02, 0.02, 0.03, 0.03, 0.02, 0.03].map(mk), "powder").status; o.nuvem = V.demoPlausibility([0.02, 0.03, 0.05, 0.45, 0.5, 0.5].map(mk), "powder").status; o.na = V.demoPlausibility([0.02, 0.5, 0.5, 0.5].map(mk), "cream").status;
+    o.custo = V.costBreakdown(15, { spentPool: 10.83 }, null); o.custo2 = V.costBreakdown(15, {}, { usd: 4.1 });
+    try { V.setPlatformZone("youtube_shorts", { top: 0.12, bottom: 0.2, side: 0.05, fonte: "teste" }); o.zona = V.safeZone(["youtube_shorts"]).plataformasUsadas.indexOf("youtube_shorts") >= 0; V.setPlatformZone("x", { top: 0.9, bottom: 0, side: 0 }); o.zonaRuim = "aceitou"; } catch (e) { o.zonaRuim = "recusou"; }
+    try { localStorage.removeItem("nxSafeZones"); } catch (e) {}
+    const W = 540, H = 960, mkc = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
+    const paint = (ctx) => { ctx.fillStyle = "rgb(150,170,200)"; ctx.fillRect(0, 0, W, H); ctx.fillStyle = "rgb(200,20,30)"; ctx.fillRect(200, 350, 140, 400); ctx.fillStyle = "rgb(250,250,250)"; ctx.fillRect(220, 470, 100, 120); };
+    const refC = mkc(); refC.width = 140; refC.height = 400; const rx = refC.getContext("2d"); rx.fillStyle = "rgb(200,20,30)"; rx.fillRect(0, 0, 140, 400); rx.fillStyle = "rgb(250,250,250)"; rx.fillRect(20, 120, 100, 120);
+    const bins = await V.productBins(refC.toDataURL("image/png")), c = mkc(), cx = c.getContext("2d"); paint(cx); const r = V.drawProductLayer(cx, W, H, bins, { scale: 1.05, panX: 14 }, {});
+    const px = cx.getImageData(270 + 14, 760, 1, 1).data; o.sombra = { applied: r.applied, rgb: [px[0], px[1], px[2]] };
+    return o;
+  });
+  ok("b1: fatias do gancho/produto não usam a zona do morph FLF (33%–58% do clipe) em 10/15/20/30 s", r851.b1.every((sl) => sl.every(([a, b]) => b <= 0.33 + 1e-6 || a >= 0.58 - 1e-6)), r851.b1);
+  ok("demonstração de pó: estável aprovada (consultiva), nuvem súbita REPROVADA, outras categorias não se aplicam", r851.estavel === "aprovada_consultiva" && r851.nuvem === "reprovada" && r851.na === "nao_aplicavel", r851);
+  ok("controle financeiro separa estimado × reservado × cobrado × não conciliado × fornecedor (reserva não é cobrança)", r851.custo.reservadoNoPool === 10.83 && r851.custo.cobradoConfirmado === null && r851.custo.naoConciliado === r851.custo.estimado.total && r851.custo2.cobradoConfirmado === 4.1 && r851.custo2.naoConciliado < r851.custo2.estimado.total && /NÃO é cobrança/.test(r851.custo.reservaNota) && r851.custo.estimado.porFornecedor.elevenlabs > 0, r851.custo);
+  ok("zona segura configurável por plataforma (valida limites)", r851.zona === true && r851.zonaRuim === "recusou", r851);
+  ok("sombra de contato desenhada sob a base do produto em movimento (pixel abaixo da base escurecido)", r851.sombra.applied && r851.sombra.rgb[0] < 140, r851.sombra);
+
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");
   process.exit(fail ? 1 : 0);

@@ -41,7 +41,7 @@
 {
   const gen = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "generate.js"), "utf8"), v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
   const a = gen.indexOf("const V5_MOCKUP_BASE"), b = gen.indexOf("async function mockupFidelityCheck");
-  const mk = new Function("v5Surface", "v5Kind", gen.slice(a, b) + "; return { v5MockupPrompt, V5_MOCKUP_DIRS, V5_MOCKUP_KIND };")((t, k, i, s) => "SURF" + k + i + "_" + s, (k) => (["rigid", "wear", "timepiece", "fragrance"].includes(k) ? k : "rigid"));
+  const mk = new Function("v5Surface", "v5Kind", "v5Theme", gen.slice(a, b) + "; return { v5MockupPrompt, V5_MOCKUP_DIRS, V5_MOCKUP_KIND };")((t, k, i, s) => "SURF" + k + i + "_" + s, (k) => (["rigid", "wear", "timepiece", "fragrance"].includes(k) ? k : "rigid"), (k) => k || "generic");
   const ps = [0, 1, 2, 3].map((d) => mk.v5MockupPrompt("fitness", "rigid", d, 0, false));
   ok("v8.0 prompt do mockup: direção Sony A7 IV 85mm f/1.4, identidade protegida, sem flutuar, sem recorte colado; 4 direções DISTINTAS", ps.every((p) => /SONY A7 IV/.test(p) && /85mm f\/1\.4/.test(p) && /do NOT redraw/.test(p) && /never floating/.test(p) && /never cut out and pasted/.test(p)) && new Set(ps).size === 4);
   const kinds = ["rigid", "wear", "timepiece", "fragrance"].map((k) => mk.v5MockupPrompt("x", k, 0, 0, false));

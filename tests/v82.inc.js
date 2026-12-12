@@ -108,3 +108,12 @@
   ok("V8.5: causa raiz do boxe repetido — o 2º laço do sorteio de atividades nunca repete a categoria do gancho", /v5ActCat\(a\.id\) !== hook\) return a; \} \/\/ v8\.5/.test(gsrc) && /sp_run/.test(gsrc) && /sp_squat/.test(gsrc));
   ok("V8.5: motor de movimento independente — planos de produto V5 desenham o cenário TRAVADO (escala 1, sem pan/giro) e só a camada do produto se move; sem máscara = estático", /v8\.5 MOTOR DE MOVIMENTO INDEPENDENTE/.test(idx) && /drawCroppedCover\(ctx, activeDrawable, activeCrop, 1, 0, 0, 0, 1, renderFilter\);\s*const mvI = Object\.assign\(\{\}, seg\.v5Move, \{ whip: null, rot: 0 \}\)/.test(idx) && /function drawProductLayer\(/.test(v5s));
 }
+{
+  const gsrc = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "generate.js"), "utf8");
+  const NB = String.fromCharCode(92);
+  ok("V8.5.1: hero com material por nicho (3 variantes/tema), sem mármore preto fixo", /const V5_HERO_MATERIALS = /.test(gsrc) && /replace\("\{\{HERO_SURFACE\}\}", v5HeroSurface\(themeKey, salt\)\)/.test(gsrc) && !/DIRECTION 4[^"]*black marble/.test(gsrc));
+  const fns = gsrc.slice(gsrc.indexOf("const V5_HERO_MATERIALS"), gsrc.indexOf("function v5MockupPrompt"));
+  const hs = new Function("v5Theme", fns + "; return v5HeroSurface;")((k) => k || "generic");
+  const themes = ["sport", "beauty", "tech", "fashion", "home", "auto", "pet", "luxury", "food", "appliance", "tools", "kids", "outdoor", "generic"];
+  ok("V8.5.1: 14 temas × 3 salts produzem superfícies de hero variadas (≥ 20 distintas), nenhuma com mármore preto", new Set(themes.flatMap((th) => [0, 1, 2].map((sl) => hs(th, sl)))).size >= 20 && themes.every((th) => [0, 1, 2].every((sl) => !/black marble/i.test(hs(th, sl)))));
+}

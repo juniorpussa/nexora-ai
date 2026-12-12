@@ -103,3 +103,12 @@ SaaS de vídeos 9:16 para TikTok Shop. Front: `index.html` + `nexora-cinema-ui.j
 - **Movimento independente do produto:** em planos de produto V5 (`act.product`) o compositor desenha o cenário TRAVADO (`drawCroppedCover` escala 1, sem pan/giro, sem whip) e só a camada do produto (`NX_V5.drawProductLayer`: máscara por cor contra o recorte original, limpeza do cenário atrás do produto por interpolação horizontal, zoom 3–6% ancorado na base + deslocamento lateral) se move. Sem recorte/máscara confiável ⇒ cenário estático (nunca balançar o quadro). Proibido voltar a aplicar `cameraAt` global em plano de produto. Rotação digital desativada (zoom digital não é rotação física). Limitação conhecida: sombra de contato/reflexo do cenário permanecem estáticos (deslocamento máx. ~2–4%).
 - **Causas-raiz achadas no MP4 (V8.4.2):** (1) bancos de texto do diretor (`dom.n` de suplementos e `EXTRA_LINES`) ainda emitiam "dose confiável/constância/sem promessas mágicas" e o gancho "Três segundos" — removidos e adicionados à lista única de clichês (diretor e `SCRIPT_CLICHE_RX`); (2) o sorteio de atividades, ao esgotar categorias, ignorava a categoria do gancho (boxe repetido) — corrigido e ampliado (`sp_run`, `sp_squat`).
 - Teste real da camada independente: `tests/browser.cjs` §14 (pixels: cenário ≤ 2/255 de diferença, base fixa, sem ghost). Validação final no MP4 real continua humana.
+
+## Regras permanentes v8.5.1 (prevalecem sobre instruções antigas em caso de conflito)
+- **Morph do FLF:** o clipe b1 (Kling FLF) funde a imagem inicial (gancho/pessoa) com a final (palco do produto) entre ~33%–58% do clipe. As fatias do plano usam só 0–25% (gancho) e ≥ 62% (produto/teaser); nunca exibir a zona de fusão (teste §15).
+- **Hero por nicho:** `V5_HERO_MATERIALS` (14 temas × 3 variantes) substitui o mármore preto fixo; manter variedade de materiais.
+- **Camada de produto:** sombra de contato suave acompanha a base do produto em movimento.
+- **Pó:** `demoPlausibility` reprova (1×) demonstração de pó com nuvem/derramamento súbito (heurística local; aprovação é só consultiva).
+- **Zonas seguras:** `NX_V5.setPlatformZone(key,{top,bottom,side})` configura plataformas sem especificação verificada (YouTube Shorts, Facebook Reels…); nada é inventado.
+- **Custos:** `NX_V5.costBreakdown` separa estimado × reservado (não é cobrança) × cobrado confirmado × não conciliado × fornecedor. Limites financeiros inalterados.
+- Fitness: BPM 135–155.

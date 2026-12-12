@@ -5742,7 +5742,7 @@ const V5_MOCKUP_DIRS = [
   "DIRECTION 1 - SUPER-HOOK REVEAL: dramatic low camera angle (hero perspective), a strong thin strip-light rim and one warm kicker against a deep, richly graded dark background with soft blurred premium bokeh, the product occupies 40-50% of the frame and is razor sharp, an unexpected cinematic composition (never a plain centered catalog shot), powerful and luxurious first impression.",
   "DIRECTION 2 - SIDE-LIT ELEGANCE: the product keeps the SAME viewing side as in the photo; light comes sharply from the left with long soft gradients and elegant reflections, slightly off-center placement with generous negative space on one side, lighter airy mood than direction 1.",
   "DIRECTION 3 - DETAIL FOCUS: tighter framing (the product fills about 60-70% of the frame), very shallow depth of field, raking light that reveals the real finish and texture of the visible surfaces; do not invent any surface or text that is not visible in the photo.",
-  "DIRECTION 4 - FINAL HERO COMPOSITION: the most luxurious frame of the whole campaign, clearly superior to the opening shot: a polished black marble slab with fine veining and a mirror-like reflection of the product (or the most premium surface suited to this product), a large overhead softbox plus a thin strip-light rim and a subtle fill, deep graded dark background with layered softly blurred bokeh, perfect contact shadow and physically coherent reflections, clean negative space below the product for the call to action, in a different environment and color temperature from the other directions.",
+  "DIRECTION 4 - FINAL HERO COMPOSITION: the most luxurious frame of the whole campaign, clearly superior to the opening shot: {{HERO_SURFACE}}, a large overhead softbox plus a thin strip-light rim and a subtle fill, deep graded dark background with layered softly blurred bokeh, perfect contact shadow and physically coherent reflections, clean negative space below the product for the call to action, in a different environment and color temperature from the other directions.",
 ];
 const V5_MOCKUP_KIND = {
   timepiece: "Environment: dark polished stone or black velvet with crisp specular reflections on glass and metal; keep the dial, hands, indices and bezel exactly as photographed.",
@@ -5750,10 +5750,31 @@ const V5_MOCKUP_KIND = {
   wear: "Environment: editorial still-life, the garment neatly presented on a premium neutral surface or hanger with soft raking light revealing fabric weave; keep pattern, color, cut, seams and prints exactly as photographed.",
   rigid: "Environment: a premium studio set with layered depth (surface, softly blurred background planes), crisp reflections and a believable contact shadow; keep the container shape, cap and printed label exactly as photographed.",
 };
+// v8.5.1: materiais/ambientes do HERO por nicho (3 variantes por tema, escolhidas por tema+salt) — nunca o mesmo mármore preto/pedestal para tudo
+const V5_HERO_MATERIALS = {
+  sport: ["a raw poured-concrete ledge with a thin brushed-steel edge, cool window light from the left and a soft blurred gym interior", "a brushed anodized-aluminum plinth with a warm amber rim light and a dark graded studio background", "a dark walnut bench top with a satin finish, warm practical lights and a softly blurred locker-room depth"],
+  beauty: ["a pale travertine slab with a soft blush-to-cream gradient backdrop and gentle diffused daylight", "a frosted-glass shelf lit from behind with a soft pearl glow and a clean blurred vanity background", "a satin-finish ivory ceramic tile surface with a soft window light and a delicate shadow gradient"],
+  tech: ["a matte graphite desk surface with a thin cool edge light and a blurred minimalist workspace behind", "a brushed-metal tabletop with a long soft linear reflection and a deep blue-graded background", "a smoked-glass shelf with crisp reflections and a faint neutral-gray studio gradient"],
+  fashion: ["a pale oak platform with soft raking window light and a warm neutral editorial backdrop", "a stone-gray plaster step with a gentle side light and a softly blurred loft interior", "a cream linen-covered block with delicate fabric texture and a clean light gradient behind"],
+  home: ["a warm light-oak kitchen counter with soft morning window light and a softly blurred cozy interior", "a honed limestone surface with a clean diffused light and a muted neutral background", "a white satin-lacquer shelf with a thin warm edge light and a blurred living-room depth"],
+  auto: ["a dark textured asphalt-gray slab with cool rim lights and a softly blurred garage background", "a brushed-steel workbench with a hard side light and a graded charcoal backdrop", "a carbon-gray satin surface with a thin red-amber edge light and clean negative space"],
+  pet: ["a warm natural-wood floor corner with soft sunlight and a softly blurred cozy living room", "a pale rattan-textured surface with gentle daylight and a clean cream background", "a light-gray felt-textured block with soft window light and blurred greenery behind"],
+  luxury: ["a honed champagne-toned stone plinth with a thin gold-tinted rim light and a deep neutral gradient", "a mirror-polished smoked-glass surface with long soft reflections and a single sharp side light", "a brushed-bronze plate with a warm edge light and a dark graded background"],
+  food: ["a rustic light-wood table with warm window light and a softly blurred kitchen background", "a matte slate board with a soft side light and a clean neutral backdrop", "a ceramic-tile counter with bright natural light and gentle shadows"],
+  appliance: ["a clean white-quartz counter with soft top light and a blurred bright kitchen behind", "a light-oak surface with a diffused window light and a neutral warm background", "a matte stainless-steel surface with crisp soft reflections and a clean gradient"],
+  tools: ["a dark scarred-oak workbench with a hard raking side light and a blurred workshop behind", "a brushed-steel plate with a cool edge light and a charcoal gradient", "a raw concrete block with a warm practical light and clean negative space"],
+  kids: ["a soft pastel painted-wood platform with warm daylight and a blurred playful room behind", "a cream felt surface with gentle window light and clean negative space", "a pale beech-wood shelf with soft diffused light and a light blurred background"],
+  outdoor: ["a mossy-stone ledge with golden backlight and a softly blurred forest background", "a weathered timber plank with warm low sun and blurred greenery", "a granite slab with cool morning light and a hazy-free blurred landscape"],
+  generic: ["a honed light-stone slab with soft raking light and a clean blurred studio background", "a warm oak surface with a soft window light and neutral graded backdrop", "a satin-lacquer surface with a thin edge light and long soft reflections"],
+};
+function v5HeroSurface(themeKey, salt) {
+  const L = V5_HERO_MATERIALS[v5Theme(themeKey)] || V5_HERO_MATERIALS.generic; let h = 0; for (const ch of String(v5Theme(themeKey))) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return L[(h + Math.abs(salt | 0)) % L.length] + ", with a physically coherent reflection and a soft realistic contact shadow";
+}
 function v5MockupPrompt(themeKey, kind, dir, salt, strict) {
   const d = Math.min(3, Math.max(0, dir | 0)), k = V5_MOCKUP_KIND[v5Kind(kind)];
   const surf = v5Surface(themeKey, "platform", d + 1, salt || 0);
-  return V5_MOCKUP_BASE + " " + V5_MOCKUP_DIRS[d] + " " + k + " Surface and set: " + surf + "." +
+  return V5_MOCKUP_BASE + " " + V5_MOCKUP_DIRS[d].replace("{{HERO_SURFACE}}", v5HeroSurface(themeKey, salt)) + " " + k + " Surface and set: " + surf + "." +
     (strict ? " STRICT IDENTITY MODE: copy the brand, label, every word and every graphic of the product pixel-faithfully from the photo; if unsure about any detail leave it exactly as in the photo." : "");
 }
 async function mockupFidelityCheck(body, falKey) {
