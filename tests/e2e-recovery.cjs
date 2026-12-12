@@ -148,9 +148,16 @@ const PAIDSET = new Set(["v5_step", "submit_scene", "generate_angle", "submit_cl
   const fin = await page.evaluate(() => ({ persist: localStorage.getItem("nxV5ResumePersist"), rr: !!window.__nxV5ResumeRun, st: window.NX_V5_REC.state() }));
   ok("retomada encerrada após o MP4 exportado (persistência e estado limpos; painel 'done')", !fin.persist && !fin.rr && fin.st === "done" && /MP4 montado e exportado/.test(await bar()), { fin, bar: await bar() });
   console.log("8) V8.6 — reedição do comercial existente (recursos retidos, 0 geração)");
-  const pRe = paidReq.length; ok("botão REEDITAR COMERCIAL EXISTENTE disponível após o export (recursos preservados)", /REEDITAR COMERCIAL EXISTENTE/.test(await bar()), await bar());
-  await page.click("[data-rec=reedit]"); await page.waitForTimeout(3000);
-  ok("reedição carrega 9/9 clipes e oferece FINALIZAR sem chamar nenhum serviço pago", /9\/9/.test(await bar()) && /FINALIZAR MONTAGEM MP4/.test(await bar()) && paidReq.length === pRe, { bar: await bar(), paid: paidReq.slice(pRe) });
+  const pRe = paidReq.length; await page.evaluate(() => localStorage.removeItem("nxV86LastProd")); /* produção concluída na V8.5.3: sem registro local */
+  await load(3000); ok("botão REEDITAR permanente no topo, mesmo sem registro local nxV86LastProd e após atualizar a página", /REEDITAR COMERCIAL EXISTENTE/.test(await bar()), await bar());
+  await page.click("[data-rec=reedit]"); await page.waitForSelector("[data-rec=pick]", { timeout: 8000 });
+  ok("lista a produção concluída de 15 s (9 clipes) consultando o servidor gratuitamente", /15 s/.test(await bar()) && /9 clipes/.test(await bar()) && paidReq.length === pRe, await bar());
+  await page.click("[data-rec=pick]"); await page.waitForSelector("[data-rec=finalize]", { timeout: 8000 });
+  ok("reedição carregada: 9/9, duração 15 s, botão FINALIZAR REEDIÇÃO MP4, sem foto/link/higienização", /9\/9/.test(await bar()) && /FINALIZAR REEDIÇÃO MP4/.test(await bar()) && (await page.evaluate(() => document.getElementById("minDuration").value)) === "15" && paidReq.length === pRe, await bar());
+  await page.evaluate(() => { const e = document.getElementById("inlineVoiceScript"); e.value = "TEXTO EDITADO PELO USUARIO para a reedicao."; e.dispatchEvent(new Event("input", { bubbles: true })); });
+  dialogs.length = 0; await page.click("[data-rec=finalize]"); await page.waitForTimeout(2500);
+  ok("roteiro editado NÃO é sobrescrito pelo manifesto e a nova locução é informada com confirmação explícita", (await page.evaluate(() => document.getElementById("inlineVoiceScript").value)).startsWith("TEXTO EDITADO") && dialogs.some((d) => /ALTERADO/.test(d) && /paga/.test(d)), dialogs);
+  ok("reedição não chamou nenhum serviço pago (clipes, imagens, mockups, voz recusada)", paidReq.length === pRe, paidReq.slice(pRe));
   ok("nenhum clipe concluído foi solicitado de novo em TODO o fluxo", paidReq.every((p) => !DONE0.includes(p.step)), paidReq.filter((p) => DONE0.includes(p.step)));
   ok("toda chamada paga de todo o fluxo veio com autorização explícita", paidReq.every((p) => p.intent === "user"), paidReq.filter((p) => p.intent !== "user"));
   ok("sem ReferenceError/SyntaxError em todo o fluxo", !errs.some((e) => /ReferenceError|SyntaxError/.test(e)), errs.slice(0, 3));

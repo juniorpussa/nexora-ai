@@ -2296,7 +2296,7 @@
   }
   function lastProdSave(k) { try { if (k) localStorage.setItem("nxV86LastProd", JSON.stringify({ runKey: k, at: Date.now() })); } catch (e) {} }
   function lastProdGet() { try { var z = JSON.parse(localStorage.getItem("nxV86LastProd") || "null"); return z && z.runKey && Date.now() - z.at < 7 * 864e5 ? z.runKey : null; } catch (e) { return null; } }
-  function resumeComplete() { try { lastProdSave(window.__nxV5ResumeRun && window.__nxV5ResumeRun.runKey); } catch (e) {} REC.state = "done"; REC.cand = null; window.__nxV5ResumeRun = null; window.__nxV5PartialGo = false; window.__nxV5FinalizeGo = false; window.__nxV5FinalizeActive = false; try { localStorage.removeItem("nxV5RecState"); } catch (e) {} try { recRender(); } catch (e) {} try { localStorage.removeItem(RESUME_KEY); } catch (e) {} return true; }
+  function resumeComplete() { try { lastProdSave(window.__nxV5ResumeRun && window.__nxV5ResumeRun.runKey); } catch (e) {} REC.state = "done"; REC.reedit = false; REC.cand = null; window.__nxV5ResumeRun = null; window.__nxV5PartialGo = false; window.__nxV5FinalizeGo = false; window.__nxV5FinalizeActive = false; try { localStorage.removeItem("nxV5RecState"); } catch (e) {} try { recRender(); } catch (e) {} try { localStorage.removeItem(RESUME_KEY); } catch (e) {} return true; }
   function newOriginal() { window.__nxV5PartialGo = false; window.__nxV5FinalizeGo = false; try { localStorage.removeItem("nxV5RecState"); } catch (e) {} try { localStorage.removeItem(RESUME_KEY); } catch (e) {} window.__nxV5ResumeRun = null; try { localStorage.removeItem(JOBS_KEY); } catch (e) {} window.__nxV5Cache = null; return true; }
   function resumeUI() {
     if (document.getElementById("nxV82Resume")) return;
@@ -2343,13 +2343,27 @@
     el.style.cssText = "display:block;width:100%;box-sizing:border-box;margin:0;padding:10px 14px;background:#0b1220;border-bottom:2px solid #f59e0b;color:#e2e8f0;font:12px/1.55 system-ui,sans-serif;position:relative;z-index:5";
     var hd = document.querySelector("header.navbar, header"), mn = document.querySelector("main.shell, main");
     if (hd && hd.parentNode) hd.parentNode.insertBefore(el, hd.nextSibling); else if (mn && mn.parentNode) mn.parentNode.insertBefore(el, mn); else document.body.insertBefore(el, document.body.firstChild);
-    el.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button[data-rec]"); if (!b || b.disabled) return; var a = b.getAttribute("data-rec"); if (a === "resume") recResume(); else if (a === "finalize") recFinalize(); else if (a === "new") recNew(); else if (a === "reedit") recReedit(); else if (a === "rescan") { REC.tries = 0; recScan(); } });
+    el.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button[data-rec]"); if (!b || b.disabled) return; var a = b.getAttribute("data-rec"); if (a === "resume") recResume(); else if (a === "finalize") recFinalize(); else if (a === "new") recNew(); else if (a === "reedit") recReedit(); else if (a === "pick") recPick(b.getAttribute("data-run")); else if (a === "rescan") { REC.tries = 0; recScan(); } });
     return el;
   }
   var BTN = "padding:7px 12px;border-radius:8px;border:1px solid #22c55e;background:#052e16;color:#bbf7d0;font-weight:800;cursor:pointer;margin:4px 6px 0 0";
-  function recReeditBtn() { return lastProdGet() ? ' <button type="button" data-rec="reedit" style="' + BTN + '">✎ REEDITAR COMERCIAL EXISTENTE (sem regerar clipes)</button>' : ""; }
+  function recReeditBtn() { return ""; } /* v8.6.1: o botão é permanente (rodapé do painel), sem depender de registro local */
+  // v8.6.1: lista GRATUITA (v5_start/v5_runs) as produções do usuário no servidor com TODOS os clipes (inclui as anteriores à V8.6); o usuário escolhe qual reeditar
   async function recReedit() {
-    var k = lastProdGet(); if (!k) return; recSet("scanning"); try { var rr = await resumeRun(k, true); if (rr.count < rr.total) { REC.cand = rr; recSet("ready", "Esta produção não tem todos os clipes disponíveis (" + rr.count + "/" + rr.total + "); a reedição precisa deles."); return; } REC.cand = rr; await recBudget(rr.sec); recSet("ready", "Reedição: os " + rr.total + " clipes já pagos serão reutilizados (0 créditos de vídeo). Edite roteiro/trilha/transições e clique em FINALIZAR; só uma nova locução é cobrada, com confirmação."); } catch (e) { recSet("error", "Não foi possível carregar a produção para reedição (" + ((e && e.message) || e) + ")."); }
+    if (REC.state === "running") return; recSet("scanning");
+    try {
+      var runs = await listRecoverable(), full = runs.filter(function (x) { var s2 = Number(String(x.clientRun).split("|")[0]) || 15; return x.clips >= blocks(s2).length; });
+      if (!full.length) { REC.picker = null; recSet(REC.cand ? "ready" : "none", "Nenhuma produção com todos os clipes disponíveis nos últimos 7 dias (os clipes ficam retidos por 7 dias)."); return; }
+      REC.picker = full; recSet("pick");
+    } catch (e) { recSet("error", "Não foi possível listar as produções (" + ((e && e.message) || e) + ")."); }
+  }
+  async function recPick(key) {
+    recSet("scanning");
+    try {
+      var rr = await resumeRun(key, true); if (rr.count < rr.total) { REC.cand = rr; recSet("ready", "Esta produção não tem todos os clipes acessíveis (" + rr.count + "/" + rr.total + ")."); return; }
+      REC.cand = rr; REC.reedit = true; REC.picker = null; armRun(rr); applyResumeToUI(rr); /* restaura duração, produto, roteiro, voz e legendas UMA vez; a partir daqui o usuário edita e as edições NÃO são sobrescritas */
+      await recBudget(rr.sec); recSet("ready", "Reedição carregada: duração " + rr.sec + " s, roteiro e voz restaurados. Edite narração, voz, trilha, legendas, efeitos e transições na página e clique em FINALIZAR REEDIÇÃO MP4. Nenhum clipe, imagem ou mockup será gerado; só uma nova locução é cobrada, com confirmação.");
+    } catch (e) { recSet("error", "Não foi possível carregar a produção (" + ((e && e.message) || e) + ")."); }
   }
   function recRender() {
     var el = recEl(), rr = REC.cand, h = '<b style="color:#fbbf24">♻ RECUPERAÇÃO DE PRODUÇÃO</b> <span style="color:#94a3b8">(consulta gratuita — nada é gerado nem cobrado sem a sua confirmação)</span><br>';
@@ -2364,10 +2378,12 @@
       h += "<b>Custo adicional previsto:</b> US$ " + pl.usd.toFixed(2) + " + " + pl.creditos + " crédito(s)" + (REC.budget && REC.budget.enabled ? " · orçamento restante: pool US$ " + (REC.budget.remainingPool === null ? "—" : Number(REC.budget.remainingPool).toFixed(2)) + (REC.budget.remainingRun !== null && REC.budget.remainingRun !== undefined ? " / produção US$ " + Number(REC.budget.remainingRun).toFixed(2) : "") + (recBudgetOk(pl) ? " (suficiente)" : " (INSUFICIENTE — não será iniciado)") : "") + "<br>";
       if (REC.msg) h += '<span style="color:#fde68a">' + REC.msg + "</span><br>";
       if (pl.pendentes.length) h += '<button type="button" data-rec="resume" style="' + BTN + '">▶ RETOMAR SOMENTE ETAPAS PENDENTES</button>';
-      else h += '<button type="button" data-rec="finalize" style="' + BTN + '">🎬 FINALIZAR MONTAGEM MP4</button>';
+      else h += '<button type="button" data-rec="finalize" style="' + BTN + '">🎬 ' + (REC.reedit ? "FINALIZAR REEDIÇÃO MP4" : "FINALIZAR MONTAGEM MP4") + "</button>";
       h += '<button type="button" data-rec="new" style="' + BTN.replace("#22c55e", "#475569").replace("#052e16", "#0f172a").replace("#bbf7d0", "#cbd5e1") + '">Criar novo comercial</button>';
       h += ' <span style="color:#64748b">estado: ' + REC.state + (running ? " — se parou (402/erro), os clipes prontos continuam salvos: clique de novo para continuar" : "") + "</span>";
     }
+    if (REC.state === "pick" && REC.picker) h = '<b style="color:#fbbf24">✎ REEDITAR COMERCIAL EXISTENTE</b> — escolha a produção (todos os clipes disponíveis):<br>' + REC.picker.map(function (x) { var p = String(x.clientRun).split("|"); return '<button type="button" data-rec="pick" data-run="' + String(x.clientRun).replace(/"/g, "") + '" style="' + BTN + '">' + p[0] + " s • " + (p[1] || "") + " • " + x.clips + " clipes • " + String(x.updatedAt || "").slice(0, 16).replace("T", " ") + "</button>"; }).join("");
+    if (REC.state !== "running" && REC.state !== "scanning") h += '<br><button type="button" data-rec="reedit" style="' + BTN + '">✎ REEDITAR COMERCIAL EXISTENTE (sem regerar clipes)</button>';
     el.innerHTML = h; el.style.display = "block";
   }
   function recSet(st, msg) { REC.state = st; if (msg !== undefined) REC.msg = msg; REC.log.push(st); try { if (REC.cand && st === "running") localStorage.setItem("nxV5RecState", JSON.stringify({ runKey: REC.cand.runKey, state: st, at: Date.now() })); } catch (e) {} recRender(); }
@@ -2403,12 +2419,12 @@
     var rr = REC.cand; if (!rr || rr.count < rr.total || Date.now() - REC.lastClick < 3000) return; REC.lastClick = Date.now();
     var ed = document.getElementById("inlineVoiceScript"), alt = ed && rr.manifest && rr.manifest.roteiro && String(ed.value || "").trim() && String(ed.value).trim() !== String(rr.manifest.roteiro).trim();
     var voz = window.confirm("Montar o MP4 de " + rr.sec + " s com os " + rr.total + " clipes salvos (nenhum clipe será gerado)." + (alt ? "\nO roteiro foi ALTERADO: uma nova locução (paga, ~1–3 créditos) é necessária para refletir o novo texto." : "") + "\nLocução: a original não foi guardada. Sintetizar de novo é um serviço PAGO.\n\nOK = montar COM locução (paga)\nCancelar = montar SEM locução (sem custo)");
-    armRun(rr); applyResumeToUI(rr); var vt = document.getElementById("enableVideoVoiceover"); if (vt) { vt.checked = voz; try { vt.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) {} }
+    armRun(rr); if (!REC.reedit) applyResumeToUI(rr); /* v8.6.1: na reedição as edições do usuário (roteiro/voz/legendas) nunca são sobrescritas pelo manifesto */ var vt = document.getElementById("enableVideoVoiceover"); if (vt) { vt.checked = voz; try { vt.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) {} }
     if (voz && window.NX_PAID && window.NX_PAID.explicit) window.NX_PAID.explicit(45);
     window.__nxV5FinalizeGo = true; window.__nxV5PartialGo = false; recSet("running", "Montando os " + rr.total + " clipes (locução " + (voz ? "paga, autorizada" : "desativada") + ").");
     var bb = document.getElementById("btnBuild"); if (bb) bb.click();
   }
-  function recNew() { newOriginal(); REC.cand = null; recSet("none", ""); }
+  function recNew() { REC.reedit = false; newOriginal(); REC.cand = null; recSet("none", ""); }
   window.NX_V5_REC = { state: function () { return REC.state; }, cand: function () { return REC.cand; }, budget: function () { return REC.budget; }, log: function () { return REC.log.slice(); }, scan: recScan, resume: recResume, finalize: recFinalize };
   function recBoot() { try { recEl(); recRender(); setTimeout(recScan, 600); } catch (e) {} }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", recBoot); else recBoot();
