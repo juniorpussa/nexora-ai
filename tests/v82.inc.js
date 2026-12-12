@@ -64,3 +64,9 @@
   ok("V8.3.2: falha fatal (ex.: 402) durante regeneração (progressiva e regenKeep) restaura o clipe já pago antes de relançar o erro", (v5s.match(/catch \(re\) \{ if \(!o\.readyClipUrls\[i\] && old/g) || []).length === 2 && /catch \(re\) \{ if \(!o\.readyClipUrls\[i\] && oldUrl\)/.test(v5s));
   ok("V8.3.2: modo retomada (noRegen) bloqueia qualquer regeneração — nenhuma chamada paga além das pendentes", /if \(o\.noRegen\) \{ st\(i, "auditoria apontou problema — regeneração BLOQUEADA/.test(v5s) && /noRegen: nxResumedNoSpend/.test(ix));
 }
+{ // V8.3.4 — FINALIZAR MONTAGEM MP4: sem foto/Hero, duração da produção recuperada, sem geração, voz só com autorização
+  const ix = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
+  ok("FINALIZAR: o modo só existe com TODOS os clipes retomados (9/9) e consome o sinal (uso único)", /finalizeMode = Boolean\(window\.__nxV5FinalizeGo && nxRR0 && Array\.isArray\(nxRR0\.urls\) && nxRR0\.urls\.length > 0 && nxRR0\.urls\.every\(Boolean\)\)/.test(ix) && /window\.__nxV5FinalizeGo = false;/.test(ix));
+  ok("FINALIZAR: foto do produto e Hero PNG não são exigidos; a duração vem da produção (rr.sec), não do seletor", /if \(!uploadedBase64 && !finalizeMode\)/.test(ix) && /if \(!finalizeMode && !window\.NX_ARE_DUAL_ANGLES_READY\(\)\)/.test(ix) && /targetSec = finalizeMode \? nxRR0\.sec/.test(ix) && /\.\.\.\(finalizeMode \? \{\} : \{ hero:/.test(ix));
+  ok("FINALIZAR: botão específico, desabilitado até 9/9; confirmação explícita ANTES da locução paga (Cancelar = sem locução); retomada sem regeneração", /id="nxV83BtnFinalize" disabled/.test(v5s) && /window\.confirm\("Locução/.test(v5s) && /vt\.checked = voz/.test(v5s) && /noRegen: nxResumedNoSpend/.test(ix));
+}

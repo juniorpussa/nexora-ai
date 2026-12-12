@@ -8636,7 +8636,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     }
 
     async function executeRemoveBackground() {
-      if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
+      // v8.3.4: FINALIZAR MONTAGEM MP4 — com os clipes da produção retomada completos (9/9), a foto/Hero PNG NÃO são exigidos (nenhuma geração é feita)
+      const nxRR0 = window.__nxV5ResumeRun, finalizeMode = Boolean(window.__nxV5FinalizeGo && nxRR0 && Array.isArray(nxRR0.urls) && nxRR0.urls.length > 0 && nxRR0.urls.every(Boolean));
+      window.__nxV5FinalizeGo = false;
+      if (!uploadedBase64 && !finalizeMode) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
       activeRunController = new AbortController();
       setAllButtonsDisabled(true);
       let uiClock = null, stTxt = "iniciando recorte...";
@@ -9123,7 +9126,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
       if (!uploadedBase64) { stage.innerHTML = `<div class="err-msg">Envie a foto do produto primeiro.</div>`; return; }
       // Garante Hero PNG limpo de 1 única unidade (1 imagem base real, sem gerar 2º ângulo sintético por IA)
-      if (!window.NX_ARE_DUAL_ANGLES_READY()) {
+      if (!finalizeMode && !window.NX_ARE_DUAL_ANGLES_READY()) {
         stage.innerHTML = `<div class="status-msg"><strong>🛡️ Preparando 1 Imagem Base Limpa e Real</strong><br/>Isolando 1 única unidade do produto (Hero PNG 720×1280 via birefnet) antes de liberar a geração de vídeo...</div>`;
         if (typeof window.NX_GENERATE_HERO_PNG === "function") {
           generateSingleHeroPng({ forceFresh: true });
@@ -9131,7 +9134,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         return;
       }
 
-      const targetSec = Number(minDuration.value) || 10;
+      const targetSec = finalizeMode ? nxRR0.sec : (Number(minDuration.value) || 10); // v8.3.4: a duração vem da produção recuperada, não do seletor
       // V5.4: render final de validação LIBERADO (sem bloqueio "Comercial completo bloqueado"): reaproveita os clipes aprovados em cache (0 créditos extras); testes pendentes só geram aviso
       if (window.NX_HOMOLOG_V53 && window.NX_HOMOLOG_V53.isGateActive() && window.NX_V5 && window.NX_V5.enabled(targetSec) && !window.NX_HOMOLOG_V53.allPassed()) {
         try { console.info("[V5.4] render liberado; testes V5.x pendentes: " + [1, 2, 3, 4, 5].filter((n) => !window.NX_HOMOLOG_V53.passes()[n]).map((n) => "T0" + n).join(", ")); } catch (e) {}
@@ -10061,7 +10064,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             const nxDl = (window.__nxV5Dl = {}); // v5.7: download/auditoria progressiva — cada clipe é baixado assim que conclui, em paralelo aos demais
             { // v5.9: QUALITY GATE pré-geração — roteiro incoerente/genérico ou recorte ausente bloqueia ANTES de qualquer chamada paga
               const nxPt = ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "") + " " + (window.NX_COMMERCIAL_NAME || "");
-              const nxGate = window.NX_V5.gatePreGeracao(targetSec, { hero: window.__nxHeroPngDataUrl || "", script: window.__nxFinalSpokenScript || "", manual: Boolean(window.__nxScriptManual), sec: targetSec, productText: nxPt, nome: window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || "" });
+              const nxGate = window.NX_V5.gatePreGeracao(targetSec, { ...(finalizeMode ? {} : { hero: window.__nxHeroPngDataUrl || "" }), script: window.__nxFinalSpokenScript || "", manual: Boolean(window.__nxScriptManual), sec: targetSec, productText: nxPt, nome: window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || "" });
               window.__nxV5Gate = nxGate;
               if (!nxGate.ok) throw new Error("Plano bloqueado antes de gastar créditos: " + nxGate.bloqueios.map((x) => x.id + (x.info ? " (" + String(x.info).slice(0, 90) + ")" : "")).join("; "));
             }
@@ -19142,7 +19145,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=820"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=835"></script>
+  <script src="./nexora-v5-commercial.js?v=836"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>

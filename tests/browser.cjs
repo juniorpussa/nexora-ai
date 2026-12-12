@@ -358,6 +358,20 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   ok("em TODOS os quadros em que a CTA está visível o tamanho é constante: sem ampliação progressiva, sem pop e sem pulsação de escala (escala do canvas = 1)", ctaScales.every((s) => Math.abs(s - 1) < 1e-6), JSON.stringify([...new Set(ctaScales.map((s) => s.toFixed(3)))]));
   ok("a CTA é independente da câmera: o desenho não recebe zoom/pan/âncora (o código do compositor desenha a legenda fora da transformação da cena)", !/popScale \* tipo/.test(require("fs").readFileSync(path.join(ROOT, "index.html"), "utf8")));
 
+  // V8.3.4 — retomada de produção de 15 s com a interface configurada em 10 s: o manifesto restaura duração, produto, roteiro, voz e legendas (DOM real)
+  console.log("\n11. Retomada: restauração da interface a partir do manifesto");
+  const rest = await page.evaluate(() => {
+    document.body.innerHTML = '<select id="minDuration"><option value="10" selected>10</option><option value="20">20</option></select><input id="inlineProductName" value=""><textarea id="inlineVoiceScript"></textarea><select id="studioVoiceStyle"><option value="a">a</option><option value="voz_x">x</option></select><input type="checkbox" id="nxToggleEmbeddedSubs">';
+    let ch = 0; document.getElementById("minDuration").addEventListener("change", () => ch++);
+    const rep = window.NX_V5.applyResumeToUI({ sec: 15, manifest: { nome: "Creatina Hardcore", theme: "sport", roteiro: "Texto do roteiro de teste", voz: "voz_x" }, urls: new Array(9).fill("u") });
+    return { sec: document.getElementById("minDuration").value, ch, nome: document.getElementById("inlineProductName").value, rot: document.getElementById("inlineVoiceScript").value, voz: document.getElementById("studioVoiceStyle").value, subs: document.getElementById("nxToggleEmbeddedSubs").checked, rep };
+  });
+  ok("duração volta de 10 s para 15 s (opção criada se não existia) e o evento change é disparado", rest.sec === "15" && rest.ch === 1, rest);
+  ok("produto, roteiro, voz e legendas são restaurados do manifesto", rest.nome === "Creatina Hardcore" && rest.rot === "Texto do roteiro de teste" && rest.voz === "voz_x" && rest.subs === true, rest);
+  ok("o relatório informa exatamente o que está ausente (foto do produto e locução original)", rest.rep.ausente.some((x) => /foto do produto/.test(x)) && rest.rep.ausente.some((x) => /locução original/.test(x)), rest.rep);
+  const sem = await page.evaluate(() => window.NX_V5.applyResumeToUI({ sec: 15, manifest: null, urls: [] }).ausente);
+  ok("sem manifesto, informa que o manifesto está ausente (não inventa valores)", sem.some((x) => /manifesto/.test(x)), sem);
+
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");
   process.exit(fail ? 1 : 0);
