@@ -633,6 +633,19 @@
     if (l.spent + c > l.cap + 1e-9) { var er = new Error("Orçamento de US$ " + l.cap.toFixed(2) + " protegido: gasto estimado US$ " + l.spent.toFixed(2) + " + passo " + name + " US$ " + c.toFixed(2) + " ultrapassaria o teto. Nenhuma chamada paga foi enviada neste passo."); er.code = "USD_BUDGET"; throw er; }
   }
   function usdAdd(name) { var l = usdLedger(); if (!l.cap) return; var base = String(name).split(":")[0], c = USD_STEP[base] || 0.05; l.spent = Number((l.spent + c).toFixed(4)); l.passos.push({ passo: name, usd: c, acumulado: l.spent }); }
+  // v8.3.2: custo estimado das etapas PENDENTES (mockups/stills só se ainda não existirem) + margem de 1 regeneração por clipe pendente (máx. 2)
+  function usdMissing(bl, missing, cache) {
+    var items = [], base = 0, vids = 0, add = function (nm, c) { items.push(nm + " US$ " + c.toFixed(2)); base += c; };
+    if (missing && missing.length && !cache.cutData && !cache.cut) add("recorte", 0.04);
+    (missing || []).forEach(function (i) {
+      var b = bl[i]; if (!b) return; vids++;
+      if (b.kind === "b1") { add("video_b1", USD_STEP.video_b1); if (!cache.hook) add("still_hook", USD_STEP.still_hook); if (!cache.endFrame) add("mockup:0", USD_STEP.mockup); }
+      else if (b.kind === "b3") { add("video_b3", USD_STEP.video_b3); if (!cache.heroFrame) add("mockup:3", USD_STEP.mockup); }
+      else if (b.kind === "bp") { add("video_bp:" + b.variant, USD_STEP.video_bp); if (!cache["bpFrame" + b.variant + "s0"]) add("mockup(bp:" + b.variant + ")", USD_STEP.mockup); }
+      else { add("video_b2:" + b.variant, USD_STEP.video_b2); add("still_action", USD_STEP.still_action); }
+    });
+    var margin = Math.min(2, vids) * 0.35; return { items: items, base: Number(base.toFixed(2)), margin: Number(margin.toFixed(2)), total: Number((base + margin).toFixed(2)), videos: vids };
+  }
   function usdEstimate(sec) { var b = blocks(sec || 15), n = { b2: 0, bp: 0 }; b.forEach(function (x) { if (x.kind === "b2") n.b2++; if (x.kind === "bp") n.bp++; }); var mock = 2 + n.bp; return Number((0.04 + 0.05 * (1 + n.b2 + n.bp) + 0.15 * mock + 0.70 + 0.35 * (n.b2 + n.bp + 1)).toFixed(2)); }
   function costAdd(name, charged, o) { var c = window.__nxV5Cost || costReset(), base = String(name).split(":")[0]; o = o || {}; c.envios++; c.totalCobrado += Number(charged) || 0; c.porPasso[name] = (c.porPasso[name] || 0) + (Number(charged) || 0); if (o.regen && !charged) c.regeneracoesSemCobranca++; }
   function costReuse(name) { var c = window.__nxV5Cost || costReset(); c.reaproveitados++; c.creditosEconomizados += STEP_CREDITS[String(name).split(":")[0]] || 0; }
@@ -1528,6 +1541,18 @@
     if (!gateR.ok) throw new Error("Plano cinematográfico bloqueado ANTES de gastar créditos: " + gateR.bloqueios.map(function (b) { return b.id + (b.info ? " (" + b.info + ")" : ""); }).join("; "));
     var startSession = async function () { var run = await api({ task: "v5_start", durationSec: sec }, signal); cache.token = run.token; cache.tokenAt = Date.now(); cache.regen = {}; };
     if (!cache.token || Date.now() - (cache.tokenAt || 0) > 5 * 3600 * 1000) { all("autorizando créditos V5.5..."); await startSession(); }
+    // v8.3.2: VERIFICAÇÃO PRÉVIA do orçamento para CONCLUIR esta produção (só as etapas pendentes + margem de regeneração) — recusa ANTES de qualquer chamada paga
+    var preflightBudget = async function () {
+      var need = usdMissing(bl, missing, cache); if (!need.total) return;
+      var b; try { b = await api({ task: "v5_budget", token: cache.token }, signal); } catch (e) { if (e && e.code === "V5_USD_BUDGET") throw e; return; /* servidor sem controle ativo/indisponível: o controle por passo continua valendo */ }
+      window.__nxV83Budget = { need: need, budget: b, at: Date.now() };
+      if (!b || !b.enabled) return;
+      var shortPool = b.remainingPool !== null && b.remainingPool < need.total - 1e-9, shortRun = b.remainingRun !== null && b.remainingRun < need.total - 1e-9;
+      if (shortPool || shortRun) {
+        var er = new Error("Orçamento insuficiente para CONCLUIR esta produção — nada foi gasto. Pendente: " + need.items.join(", ") + ". Custo estimado US$ " + need.base.toFixed(2) + " + margem de regeneração US$ " + need.margin.toFixed(2) + " = US$ " + need.total.toFixed(2) + ". Disponível: pool US$ " + (b.remainingPool === null ? "—" : b.remainingPool.toFixed(2)) + (b.remainingRun !== null ? ", esta produção US$ " + b.remainingRun.toFixed(2) : "") + ". Para concluir, configure V5_USD_BUDGET ≥ US$ " + (b.spentPool + need.total).toFixed(2) + " (dono, no Cloudflare)."); er.code = "V5_USD_BUDGET"; er.need = need; er.budget = b; throw er;
+      }
+    };
+    await preflightBudget();
     var step = async function (name, extra) {
       var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: cache.token, theme: th, demoKey: dk, kind: productKind() }, extra || {}), signal); };
       usdGuard(name); // v8.0: recusa o envio se ultrapassaria o teto em US$
@@ -2071,7 +2096,7 @@
     });
   }
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, usdMissing: usdMissing, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, repairScript: repairScript, clicheHits: clicheHits, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },

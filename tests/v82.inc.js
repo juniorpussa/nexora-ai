@@ -43,3 +43,19 @@
   const est = new Function(v5s.slice(v5s.indexOf("function productCount"), v5s.indexOf("function planRange")) + v5s.slice(v5s.indexOf("function usdEstimate"), v5s.indexOf("function usdEstimate") + 700).split("\n")[0] + "; return usdEstimate;")();
   ok("custo estimado de um comercial de 15 s = US$ 4,54 (informado ao usuário antes de qualquer chamada paga)", est(15) === 4.54);
 }
+{ // V8.3.2 — orçamento insuficiente ANTES e DURANTE a produção (simulação gratuita sobre as funções reais)
+  const gsrc = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "generate.js"), "utf8"), vsrc = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
+  const parse = gsrc.slice(gsrc.indexOf("function v5UsdParse"), gsrc.indexOf("async function v5UsdRows")), dec = gsrc.slice(gsrc.indexOf("function v5UsdDecide"), gsrc.indexOf("async function v5UsdReserve"));
+  const { v5UsdDecide } = new Function(parse + dec + "; return { v5UsdDecide };")();
+  const row = (base, run8, cents) => ({ step: "uabc|" + base + "|" + run8 + "|" + cents });
+  const prev = [row("video_bp", "f7c990af", 564)], cur = [row("video_b2", "aaaa1111", 519)], cfg = { pool: 11, run: 5.3 };
+  ok("SIM durante a produção (caso real): pool 11 com US$ 10,83 já reservado + video_bp 0,35 ⇒ recusado (402), exatamente como ocorreu", v5UsdDecide(prev.concat(cur).concat([row("video_bp", "aaaa1111", 35)]), cfg, "aaaa1111").over === true && Math.abs(v5UsdDecide(prev.concat(cur), cfg, "aaaa1111").pool - 10.83) < 1e-9);
+  ok("SIM: com saldo suficiente a reserva é aceita; o teto por produção vale só para o mesmo run (retomada com novo token reinicia o por-produção, não o pool)", v5UsdDecide(prev.concat(cur).concat([row("video_bp", "aaaa1111", 35)]), { pool: 12.5, run: 6 }, "aaaa1111").over === false && v5UsdDecide(prev.concat(cur), { pool: 12.5, run: 5.3 }, "bbbb2222").perRun === 0);
+  ok("SIM: reservas simultâneas só podem SOBRE-contar — 3 reservas gravadas antes da soma excedem o teto em TODAS as leituras (nunca passam 2 de 3 acima do limite)", (() => { const rows = [row("video_b2", "ab", 500), row("video_b2", "ab", 35), row("video_b2", "ab", 35), row("video_b2", "ab", 35)]; return [1, 2, 3, 4].map((n) => v5UsdDecide(rows.slice(0, n), { pool: 5.6, run: 0 }, "ab").over).join() === "false,false,true,true"; })());
+  const um = new Function("USD_STEP", vsrc.slice(vsrc.indexOf("function usdMissing"), vsrc.indexOf("function usdEstimate")) + "; return usdMissing;")({ hand: 0.03, cutout: 0.01, still_hook: 0.05, still_action: 0.05, mockup: 0.15, video_b1: 0.70, video_b2: 0.35, video_bp: 0.35, video_b3: 0.35 });
+  const bl = [{ kind: "b1" }, { kind: "b2", variant: 0 }, { kind: "bp", variant: 0 }, { kind: "b3" }];
+  const nm = um(bl, [2], { cutData: 1, endFrame: 1, heroFrame: 1 });
+  ok("PRÉVIA: retomada com só video_bp:0 pendente custa US$ 0,35 + mockup 0,15 + margem 0,35 = US$ 0,85 (nada das 7 etapas prontas é cobrado de novo)", nm.base === 0.5 && nm.margin === 0.35 && nm.total === 0.85 && nm.items.length === 2);
+  ok("PRÉVIA: nada pendente ⇒ custo 0 (não consulta nem bloqueia)", um(bl, [], { cutData: 1 }).total === 0);
+  ok("PRÉVIA: o cliente consulta v5_budget e recusa ANTES de qualquer chamada paga, com a lista pendente e o V5_USD_BUDGET mínimo", /task: "v5_budget"/.test(vsrc) && /await preflightBudget\(\);/.test(vsrc) && /Orçamento insuficiente para CONCLUIR esta produção — nada foi gasto/.test(vsrc) && /er\.code = "V5_USD_BUDGET"/.test(vsrc) && /action === "v5_budget"/.test(gsrc));
+}

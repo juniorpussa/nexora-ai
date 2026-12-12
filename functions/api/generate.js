@@ -5915,6 +5915,12 @@ async function v5UsdRows(env) {
     return r.ok ? await r.json() : null;
   } catch (_) { return null; }
 }
+// v8.3.2: decisão PURA (testável): soma as reservas não-falhas (já inclui a própria, gravada ANTES da soma — por isso reservas simultâneas só podem SOBRE-contar, nunca estourar o teto)
+function v5UsdDecide(rows, cfg, run8) {
+  let pool = 0, perRun = 0;
+  for (const r of rows || []) { const p = v5UsdParse(r.step); if (!p) continue; pool += p.cost; if (p.run === run8) perRun += p.cost; }
+  return { pool, perRun, over: Boolean((cfg.pool && pool > cfg.pool + 1e-9) || (cfg.run && perRun > cfg.run + 1e-9)) };
+}
 async function v5UsdReserve(env, user, tk, base, body) {
   const cfg = v5UsdCfg(env); if (!cfg.pool && !cfg.run) return { enabled: false, ok: true };
   const cost = v5UsdCost(base, body), run8 = String(tk?.id || "").replace(/[^a-f0-9]/gi, "").slice(0, 8).toLowerCase();
@@ -5923,9 +5929,7 @@ async function v5UsdReserve(env, user, tk, base, body) {
   if (!(await v5JobPut(env, user.id, "usdpool", key, { state: "reserved" }))) return { enabled: true, ok: false, why: "persist", cfg };
   const rows = await v5UsdRows(env);
   if (!rows) { await release(); return { enabled: true, ok: false, why: "persist", cfg }; }
-  let pool = 0, perRun = 0;
-  for (const r of rows) { const p = v5UsdParse(r.step); if (!p) continue; pool += p.cost; if (p.run === run8) perRun += p.cost; }
-  const over = (cfg.pool && pool > cfg.pool + 1e-9) || (cfg.run && perRun > cfg.run + 1e-9);
+  const { pool, perRun, over } = v5UsdDecide(rows, cfg, run8);
   if (over) { await release(); return { enabled: true, ok: false, why: "budget", cost, spentPool: Number((pool - cost).toFixed(2)), spentRun: Number((perRun - cost).toFixed(2)), cfg }; }
   return { enabled: true, ok: true, key, cost, spentPool: Number(pool.toFixed(2)), spentRun: Number(perRun.toFixed(2)), cfg, release };
 }
@@ -5958,6 +5962,12 @@ async function handleV5Action(action, body, ctx) {
       const row = mr.ok ? (await mr.json())[0] : null; let man = null; try { man = row && row.regen_token ? JSON.parse(row.regen_token) : null; } catch (_) {}
       return jsonResponse({ ok: true, manifest: man, updatedAt: row ? row.updated_at : null, charged: 0 });
     } catch (_) { return jsonResponse({ ok: true, manifest: null, charged: 0 }); }
+  }
+  if (action === "v5_budget") { // v8.3.2: consulta PRÉVIA (somente leitura, sem reserva e sem custo) do saldo do orçamento em US$
+    const cfg = v5UsdCfg(env); if (!cfg.pool && !cfg.run) return jsonResponse({ ok: true, enabled: false, charged: 0 });
+    const rows = await v5UsdRows(env); if (!rows) return jsonResponse({ ok: false, enabled: true, error: "Controle financeiro indisponível.", code: "V5_USD_BUDGET", charged: 0 }, 402);
+    const run8 = String(tk?.id || "").replace(/[^a-f0-9]/gi, "").slice(0, 8).toLowerCase(), d = v5UsdDecide(rows, cfg, run8), r2 = (x) => Number(x.toFixed(2));
+    return jsonResponse({ ok: true, enabled: true, cap: cfg.pool || null, capRun: cfg.run || null, spentPool: r2(d.pool), spentRun: r2(d.perRun), remainingPool: cfg.pool ? r2(cfg.pool - d.pool) : null, remainingRun: cfg.run ? r2(cfg.run - d.perRun) : null, charged: 0 });
   }
   if (action === "v5_runs") return jsonResponse({ ok: true, runs: await v5RunList(env, user.id), charged: 0 });
   const step = String(body.step || "").trim();
@@ -6162,7 +6172,7 @@ export async function onRequestPost(context) {
     }
 
     // COMERCIAL V5.0 (3 blocos): passos tratados aqui; débito de créditos só nos vídeos, com estorno
-    if (action === "v5_start" || action === "v5_step" || action === "v5_jobs" || action === "v5_runs" || action === "v5_manifest" || action === "v5_job_mark") {
+    if (action === "v5_start" || action === "v5_step" || action === "v5_jobs" || action === "v5_runs" || action === "v5_budget" || action === "v5_manifest" || action === "v5_job_mark") {
       return handleV5Action(action, body, { env, falKey, user });
     }
 
