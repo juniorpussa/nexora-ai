@@ -30,7 +30,9 @@ create index if not exists nx_v5_jobs_recent on public.nx_v5_jobs (user_id, upda
 
 alter table public.nx_v5_jobs enable row level security;   -- sem policies: negado por padrão para anon/authenticated
 alter table public.nx_v5_jobs force row level security;
-revoke all on table public.nx_v5_jobs from anon, authenticated;   -- defesa em profundidade (a service role ignora RLS e mantém acesso)
+revoke all on table public.nx_v5_jobs from anon, authenticated;
+-- v8.1: permissões EXPLÍCITAS da service role (sem elas o PostgREST responde 'permission denied' e o controle financeiro bloqueia com HTTP 402). RLS e as revogações acima permanecem.
+grant select, insert, update on table public.nx_v5_jobs to service_role;   -- defesa em profundidade (a service role ignora RLS e mantém acesso)
 
 -- limpeza opcional de registros com mais de 7 dias (chame manualmente ou agende via pg_cron/Supabase Scheduled Function)
 create or replace function public.nx_v5_jobs_purge() returns integer language sql security invoker as
@@ -40,6 +42,8 @@ revoke all on function public.nx_v5_jobs_purge() from public, anon, authenticate
 commit;
 
 -- VERIFICAÇÃO (execute depois, cada linha deve dar o resultado indicado):
+--   select has_table_privilege('service_role','public.nx_v5_jobs','select') as pode_ler, has_table_privilege('service_role','public.nx_v5_jobs','insert') as pode_inserir, has_table_privilege('service_role','public.nx_v5_jobs','update') as pode_atualizar;   -- t | t | t
+--   TESTE DE GRAVAÇÃO/LEITURA (não deixa rastro): begin; set local role service_role; insert into public.nx_v5_jobs(user_id,client_run,step,state) values ('00000000-0000-0000-0000-000000000000','usdpool','teste','reserved'); update public.nx_v5_jobs set state='failed' where client_run='usdpool' and step='teste'; select state from public.nx_v5_jobs where client_run='usdpool' and step='teste'; rollback;   -- 'failed'
 --   select count(*) from public.nx_v5_jobs;                                          -- 0
 --   select relrowsecurity, relforcerowsecurity from pg_class where oid = 'public.nx_v5_jobs'::regclass;   -- t | t
 --   select count(*) from pg_policies where tablename = 'nx_v5_jobs';                 -- 0 (nenhuma policy = acesso só da service role)
