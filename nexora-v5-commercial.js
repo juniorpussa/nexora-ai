@@ -1572,7 +1572,7 @@
       if (cache.syncedRun === runKey && cache.syncP) return cache.syncP; cache.syncedRun = runKey; return (cache.syncP = syncOnceRun());
     };
     var syncOnceRun = async function () { // v5.10: jobs registrados no servidor (nx_v5_jobs) são trazidos para a fila local — retomada entre dispositivos/recargas; sem tabela/rota o fluxo segue igual
-      try { var sr = await api({ task: "v5_jobs", token: cache.token, clientRun: runKey }, signal); ((sr && sr.jobs) || []).forEach(function (j) { if (!jobsGet(runKey, j.step)) jobsPut(runKey, j.step, j.video_url ? { videoUrl: j.video_url } : { statusUrl: j.status_url, responseUrl: j.response_url, charged: j.charged || 0 }); }); } catch (e) { /* servidor antigo ou tabela ausente */ }
+      try { saveManifest(cache.token, runKey, sec, th, hHash); } catch (me) {} try { var sr = await api({ task: "v5_jobs", token: cache.token, clientRun: runKey }, signal); ((sr && sr.jobs) || []).forEach(function (j) { if (j.step !== "manifest" && !jobsGet(runKey, j.step)) jobsPut(runKey, j.step, j.video_url ? { videoUrl: j.video_url } : { statusUrl: j.status_url, responseUrl: j.response_url, charged: j.charged || 0 }); }); } catch (e) { /* servidor antigo ou tabela ausente */ }
     };
     var markServer = function (name, state, url) { try { api({ task: "v5_job_mark", token: cache.token, clientRun: runKey, step: name, state: state, videoUrl: url || "" }, signal).catch(function () {}); } catch (e) {} };
     var vidStep = async function (blockIdx, name, extra, label) {
@@ -2011,6 +2011,12 @@
   try { window.NX_V5_APPROVED_TRACK = APPROVED_TRACK; } catch (e) {}
 
   // ---------------------------------------------------------------- V8.2: RETOMAR PRODUÇÃO INTERROMPIDA × CRIAR NOVO COMERCIAL ORIGINAL (sem custo; só clipes 'done' do MESMO usuário e da MESMA produção, janela de 7 dias)
+  // V8.3: manifesto persistente (texto, ≤14 KB) — sobrevive a desligar o computador; NÃO contém binários (locução/mockups exigem armazenamento de arquivos, não contratado)
+  function saveManifest(token, runKey, sec, th, hHash) {
+    var g = function (id) { var e = document.getElementById(id); return e ? String(e.value || "") : ""; };
+    var man = { v: 1, at: Date.now(), sec: sec, theme: th, hHash: hHash, nome: String(window.NX_COMMERCIAL_NAME || g("inlineProductName") || "").slice(0, 120), roteiro: String(window.__nxFinalSpokenScript || "").slice(0, 2500), voz: g("studioVoiceStyle") || g("inlineVoiceStyle"), plano: blocks(sec).map(function (b) { return b.kind + ":" + b.variant; }), build: BUILD, cache: VERSION };
+    return api({ task: "v5_manifest", token: token, clientRun: runKey, manifest: man }).catch(function () {});
+  }
   async function v82Token(sec) { var r = await api({ task: "v5_start", durationSec: sec }); return r.token; }
   async function listRecoverable() { var tk = await v82Token(15), r = await api({ task: "v5_runs", token: tk }); return (r && r.runs) || []; }
   async function resumeRun(runKey) {
@@ -2020,7 +2026,8 @@
       if (!j.video_url || !/^https:\/\/[a-z0-9.-]*fal\.(media|run|ai)\//i.test(j.video_url)) return;
       bl.forEach(function (b, i) { var nm = b.kind === "b1" ? "video_b1" : b.kind === "b3" ? "video_b3" : "video_" + b.kind + ":" + b.variant; if (nm === j.step && !urls[i]) { urls[i] = j.video_url; n++; window.__nxV5ClipMeta = window.__nxV5ClipMeta || {}; window.__nxV5ClipMeta[j.video_url] = { v: VERSION, kind: b.kind, variant: b.variant, sanitized: true, resumed: true }; } });
     });
-    window.__nxV5ResumeRun = { runKey: runKey, sec: sec, urls: urls, count: n, total: bl.length, at: Date.now() };
+    var mf = null; try { mf = (await api({ task: "v5_manifest", token: tk, clientRun: runKey })).manifest || null; } catch (e) {}
+    window.__nxV5ResumeRun = { runKey: runKey, sec: sec, urls: urls, count: n, total: bl.length, at: Date.now(), manifest: mf };
     return window.__nxV5ResumeRun;
   }
   function newOriginal() { window.__nxV5ResumeRun = null; try { localStorage.removeItem(JOBS_KEY); } catch (e) {} window.__nxV5Cache = null; return true; }
@@ -2043,8 +2050,27 @@
       } catch (e) { msg("Não foi possível listar (" + (e && e.message || e) + ")."); }
     });
   }
+  // ---------------------------------------------------------------- V8.3: política ÚNICA de aborto (pura, testável) e validação de clipe por chegada
+  var ABORT_RX = /(^|→ )ABORTED_RUN$/;
+  function classifyAbort(err, st) { // st: { userCancelled, deadlineReached, finishEarly, ready: [urls obrigatórios] }
+    var msg = String(err && err.message || ""); if (!ABORT_RX.test(msg)) return { aborted: false, fatal: true };
+    var ready = (st && st.ready) || [], all = ready.length > 0 && ready.every(Boolean), step = msg.replace(/\s*→?\s*ABORTED_RUN$/, "");
+    if (st && st.userCancelled) return { aborted: true, fatal: false, user: true, step: step, allReady: all };
+    if (all || (st && (st.finishEarly || st.deadlineReached))) return { aborted: true, fatal: false, step: step, allReady: all, proceed: true };
+    return { aborted: true, fatal: true, step: step, allReady: all };
+  }
+  function clipMetaOk(m, secExpected) { m = m || {}; var d = Number(m.duration) || 0; return Boolean(m.w >= 360 && m.h >= 640 && m.h > m.w && d >= 0.8 * (secExpected || 5) && d <= 1.6 * (secExpected || 5)); }
+  function validateClipBlob(blob, secExpected) { // valida cada clipe assim que chega (metadados reais do vídeo: 9:16, duração plausível); 0 custo
+    return new Promise(function (res) {
+      try {
+        var u = URL.createObjectURL(blob), v = document.createElement("video"), done = false, fin = function (ok, m) { if (done) return; done = true; try { URL.revokeObjectURL(u); } catch (e) {} res({ ok: ok, meta: m || null }); };
+        v.preload = "metadata"; v.muted = true; v.onloadedmetadata = function () { var m = { w: v.videoWidth, h: v.videoHeight, duration: v.duration }; fin(clipMetaOk(m, secExpected), m); }; v.onerror = function () { fin(false, null); };
+        setTimeout(function () { fin(true, null); }, 8000); /* indeterminado ≠ reprovado: nunca bloqueia a montagem */ v.src = u;
+      } catch (e) { res({ ok: true, meta: null }); }
+    });
+  }
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    version: BUILD, cacheVersion: VERSION, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, repairScript: repairScript, clicheHits: clicheHits, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },

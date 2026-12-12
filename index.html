@@ -10069,19 +10069,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             await window.NX_V5.generate({
               signal: runSignal, sec: targetSec, hero: window.__nxHeroPngDataUrl || "", readyClipUrls,
               onStatus: (i, msg) => { if (pipeStates[i]) { pipeStates[i].status = msg; if (/^❌/.test(msg)) { cutErrors[i] = msg; lastClipErrorMsg = msg; } } },
-              onClip: (i, url, kf) => { readyClipUrls[i] = url; if (kf) keyframeUrls[i] = kf; if (window.NX_V5.mark) { const t0 = Date.now(); nxDl[i] = fetchMediaBlob(url).then((b) => { if (readyClipUrls[i] !== url) return; preloadedMediaBlobs[i] = b; window.NX_V5.mark("download clipe " + (i + 1), Date.now() - t0); }).catch(() => {}); } if (pipeStates[i]) { pipeStates[i].done = true; pipeStates[i].status = "3D PRONTO ✓"; } renderPipelineUI(); }
+              onClip: (i, url, kf) => { readyClipUrls[i] = url; if (kf) keyframeUrls[i] = kf; if (window.NX_V5.mark) { const t0 = Date.now(); nxDl[i] = fetchMediaBlob(url).then(async (b) => { if (readyClipUrls[i] !== url) return; preloadedMediaBlobs[i] = b; try { const vr = await window.NX_V5.validateClipBlob(b, 5); (window.__nxV83ClipCheck = window.__nxV83ClipCheck || {})[i] = vr; if (!vr.ok) console.warn("[V8.3] clipe " + (i + 1) + " com metadados inválidos (" + JSON.stringify(vr.meta) + ") — registrado em __nxV83ClipCheck para auditoria"); } catch (e) {} window.NX_V5.mark("download clipe " + (i + 1), Date.now() - t0); }).catch(() => {}); } if (pipeStates[i]) { pipeStates[i].done = true; pipeStates[i].status = "3D PRONTO ✓"; } renderPipelineUI(); }
             });
           } catch (v5err) {
             /* v8.2: o erro chega com prefixo do passo ("mockup:2 → ABORTED_RUN"); a igualdade exata impedia o caminho gracioso e transformava a interrupção em erro fatal, descartando clipes já pagos. Causa original preservada em window.__nxV82AbortCause. */
-            if (v5err && /(^|→ )ABORTED_RUN$/.test(String(v5err.message || ""))) {
-              const nxStepAborted = String(v5err.message || "").replace(/\s*→?\s*ABORTED_RUN$/, "");
-              const nxAllReady = readyClipUrls.length > 0 && readyClipUrls.every(Boolean);
-              window.__nxV82AbortCause = { reason: (window.__nxAbortReason && window.__nxAbortReason.reason) || "desconhecida", step: nxStepAborted, userCancelled, deadlineReached, finishEarly, clipsProntos: readyClipUrls.filter(Boolean).length, totalClipes: readyClipUrls.length, at: Date.now() };
+            const nxCls = window.NX_V5.classifyAbort(v5err, { userCancelled, deadlineReached, finishEarly, ready: readyClipUrls });
+            if (nxCls.aborted) {
+              window.__nxV82AbortCause = { reason: (window.__nxAbortReason && window.__nxAbortReason.reason) || "desconhecida", step: nxCls.step, userCancelled, deadlineReached, finishEarly, clipsProntos: readyClipUrls.filter(Boolean).length, totalClipes: readyClipUrls.length, at: Date.now() };
               try { localStorage.setItem("nxV82AbortCause", JSON.stringify(window.__nxV82AbortCause)); } catch (e) {}
-              console.warn("[V8.2] execução interrompida — causa:", window.__nxV82AbortCause);
-              if (userCancelled) { /* cancelamento explícito segue o fluxo existente */ }
-              else if (nxAllReady || finishEarly || deadlineReached) { /* todos os recursos obrigatórios prontos (ou o usuário/teto pediu para usar os prontos): a tarefa interrompida era dispensável — segue para a montagem; nada pago é descartado */ }
-              else fatalErrorMsg = "Geração interrompida" + (window.__nxAbortReason ? " (" + window.__nxAbortReason.reason + "; passo: " + (nxStepAborted || "?") + "). Os clipes já concluídos foram preservados e a tarefa original continua sendo consultada antes de qualquer nova chamada." : " (passo: " + (nxStepAborted || "?") + ").");
+              console.warn("[V8.3] execução interrompida — causa:", window.__nxV82AbortCause);
+              if (nxCls.fatal) fatalErrorMsg = "Geração interrompida" + (window.__nxAbortReason ? " (" + window.__nxAbortReason.reason + "; passo: " + (nxCls.step || "?") + "). Os clipes já concluídos foram preservados e a tarefa original continua sendo consultada antes de qualquer nova chamada." : " (passo: " + (nxCls.step || "?") + ").");
             }
             else fatalErrorMsg = (v5err && v5err.message) || "Falha no Comercial V5.0.";
           }
@@ -19144,7 +19141,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=820"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=831"></script>
+  <script src="./nexora-v5-commercial.js?v=832"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>

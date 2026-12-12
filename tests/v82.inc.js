@@ -1,8 +1,8 @@
 // V8.2 — ABORTED_RUN com prefixo de passo não derruba a montagem; painel de tempos integrado (sem rede, sem custo)
 {
   const idx = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), v5src = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
-  ok("V8.2: aborto com prefixo do passo (\"mockup:2 → ABORTED_RUN\") é reconhecido e a causa original é preservada", /\(\^\|→ \)ABORTED_RUN\$\//.test(idx) && /nxV82AbortCause/.test(idx));
-  ok("V8.2: aborto por teto/\"usar prontos\"/todos os clipes prontos não vira erro fatal; cancelamento do usuário e falta de recurso continuam tratados", /nxAllReady \|\| finishEarly \|\| deadlineReached/.test(idx) && /else fatalErrorMsg = "Geração interrompida"/.test(idx));
+  ok("V8.2: aborto com prefixo do passo (\"mockup:2 → ABORTED_RUN\") é reconhecido e a causa original é preservada", /ABORT_RX = \/\(\^\|→ \)ABORTED_RUN\$\//.test(v5src) && /nxV82AbortCause/.test(idx));
+  ok("V8.2: aborto por teto/\"usar prontos\"/todos os clipes prontos não vira erro fatal; cancelamento do usuário e falta de recurso continuam tratados", /all \|\| \(st && \(st\.finishEarly \|\| st\.deadlineReached\)\)/.test(v5src) && /if \(nxCls\.fatal\) fatalErrorMsg = "Geração interrompida"/.test(idx));
   const ap = /fatal\(e\)[\s\S]{0,40}/.test(v5src) && /ABORTED_RUN\$\/\.test\(String\(e\.message/.test(v5src);
   ok("V8.2: o cliente V5 trata ABORTED_RUN prefixado como fatal só dentro do V5 (sem retry)", ap);
   const panel = v5src.slice(v5src.indexOf("function stgRender"), v5src.indexOf("window.NX_STAGE = "));
@@ -15,4 +15,24 @@
   ok("V8.2: regeneração (salt) é registrada em livro separado (|regen) e não sobrescreve o job original", /salt > 0\) await v5JobPut\(.{0,120}\|regen"/.test(gs) && /else extra = Object\.assign\(\{ clientRun: runKey \}/.test(v5s));
   ok("V8.2: retomada é de USO ÚNICO e explícita (botões Retomar × Criar novo); clipes antigos nunca entram sozinhos em novo comercial", /window\.__nxV5ResumeRun = null; \/\* v8\.2: uso ÚNICO/.test(idx) && /nxV82BtnResume/.test(v5s) && /nxV82BtnNew/.test(v5s));
   ok("V8.2: auditoria de fidelidade conta como trabalho ativo no teto global (corrige o aborto entre jobs)", /gs\.aux = \(gs\.aux \|\| 0\) \+ 1/.test(v5s) && /\(g\.aux \|\| 0\) > 0/.test(idx));
+}
+{ // V8.3 — SIMULAÇÃO do ABORTED_RUN (função pura extraída do código real) + validação de clipe por chegada
+  const src = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8"), a = src.indexOf("var ABORT_RX"), b = src.indexOf("function validateClipBlob");
+  const { classifyAbort, clipMetaOk } = new Function(src.slice(a, b) + "; return { classifyAbort, clipMetaOk };")();
+  const E = (m) => new Error(m), nine = new Array(9).fill("u"), eight = nine.slice(); eight[3] = null;
+  ok("SIM ABORTED_RUN: 'mockup:2 → ABORTED_RUN' com 9/9 clipes prontos segue para a montagem (não fatal)", (() => { const r = classifyAbort(E("mockup:2 → ABORTED_RUN"), { ready: nine }); return r.aborted && !r.fatal && r.proceed && r.step === "mockup:2"; })());
+  ok("SIM ABORTED_RUN: teto de tempo com clipes faltando monta com os prontos (não fatal, nada pago descartado)", (() => { const r = classifyAbort(E("video_b2:3 → ABORTED_RUN"), { ready: eight, deadlineReached: true, finishEarly: true }); return !r.fatal && r.proceed && !r.allReady; })());
+  ok("SIM ABORTED_RUN: aborto SEM teto/'usar prontos' e com recurso obrigatório faltando continua FATAL (falha impeditiva não é ignorada)", classifyAbort(E("video_b3 → ABORTED_RUN"), { ready: eight }).fatal === true);
+  ok("SIM ABORTED_RUN: cancelamento do usuário nunca é fatal nem vira montagem automática", (() => { const r = classifyAbort(E("ABORTED_RUN"), { ready: nine, userCancelled: true }); return r.aborted && !r.fatal && r.user && !r.proceed; })());
+  ok("SIM ABORTED_RUN: erro que não é aborto continua fatal (ex.: saldo, 402)", classifyAbort(E("mockup:1 → HTTP 402"), { ready: nine }).fatal === true);
+  ok("validação por chegada: clipe 9:16 de ~5 s passa; paisagem, minúsculo, vazio ou duração absurda reprovam", clipMetaOk({ w: 1080, h: 1920, duration: 5.04 }, 5) && !clipMetaOk({ w: 1920, h: 1080, duration: 5 }, 5) && !clipMetaOk({ w: 100, h: 200, duration: 5 }, 5) && !clipMetaOk({ w: 1080, h: 1920, duration: 0 }, 5) && !clipMetaOk({ w: 1080, h: 1920, duration: 30 }, 5));
+  const ix = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  ok("V8.3: index.html usa a política única (NX_V5.classifyAbort) e valida cada clipe ao chegar (onClip)", /NX_V5\.classifyAbort\(v5err/.test(ix) && /NX_V5\.validateClipBlob\(b, 5\)/.test(ix));
+  ok("V8.3: espera por Web Worker (sem throttling em aba oculta) já ativa no polling e na espera do V5", /window\.NX_WSLEEP = window\.NX_WSLEEP \|\|/.test(ix) && /window\.NX_WSLEEP\(ms\)/.test(src));
+}
+{
+  const gs = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "generate.js"), "utf8"), v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
+  ok("V8.3: manifesto da produção persistido no nx_v5_jobs (≤14 KB, só do usuário, nunca usdpool/regen) e carregado na retomada", /action === "v5_manifest"/.test(gs) && /slice\(0, 14000\)/.test(gs) && /mrun === "usdpool"/.test(gs) && /step=eq\.manifest/.test(gs) && /saveManifest\(cache\.token, runKey/.test(v5s) && /j\.step !== "manifest"/.test(v5s));
+  ok("V8.3: o manifesto não entra na lista de produções recuperáveis (só 'done')", /state=eq\.done&client_run=neq\.usdpool/.test(gs));
+  ok("V8.3: orçamento em US$ — reserva grava ANTES de somar e só pode SOBRE-contar (nunca estourar); débito de créditos e estorno intactos", /if \(!\(await v5JobPut\(env, user\.id, "usdpool", key, \{ state: "reserved" \}\)\)\)/.test(gs) && /refundUserCredits\(env, user\.id, debited/.test(gs));
 }

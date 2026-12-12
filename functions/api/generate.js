@@ -5946,6 +5946,19 @@ async function handleV5Action(action, body, ctx) {
   const tk = await verifyV5Token(env, body.token, user.id);
   if (!tk) return jsonResponse({ error: "Sessão do comercial V5.0 inválida ou expirada — gere novamente.", code: "V5_BAD_TOKEN" }, 400);
   if (action === "v5_jobs") return jsonResponse({ ok: true, jobs: await v5JobList(env, user.id, body.clientRun, body.resume === true), charged: 0 });
+  if (action === "v5_manifest") { // v8.3: manifesto da produção (roteiro, plano, voz, trilha, configurações) no PRÓPRIO nx_v5_jobs (coluna regen_token, texto) — sem migração, sem novo serviço; binários (locução/mockups) NÃO cabem aqui
+    const mrun = v5RunId(body.clientRun); if (!mrun || mrun === "usdpool" || /\|regen$/.test(mrun)) return jsonResponse({ error: "clientRun inválido", code: "V5_BAD_RUN" }, 400);
+    if (body.manifest && typeof body.manifest === "object") {
+      const txt = JSON.stringify(body.manifest).slice(0, 14000);
+      return jsonResponse({ ok: await v5JobPut(env, user.id, mrun, "manifest", { state: "submitted", regen_token: txt, video_url: null }), bytes: txt.length, charged: 0 });
+    }
+    try {
+      if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return jsonResponse({ ok: true, manifest: null, charged: 0 });
+      const mr = await fetch(`${env.SUPABASE_URL}/rest/v1/nx_v5_jobs?user_id=eq.${encodeURIComponent(user.id)}&client_run=eq.${encodeURIComponent(mrun)}&step=eq.manifest&select=regen_token,updated_at&limit=1`, { headers: v5JobHeaders(env), signal: AbortSignal.timeout(3000) });
+      const row = mr.ok ? (await mr.json())[0] : null; let man = null; try { man = row && row.regen_token ? JSON.parse(row.regen_token) : null; } catch (_) {}
+      return jsonResponse({ ok: true, manifest: man, updatedAt: row ? row.updated_at : null, charged: 0 });
+    } catch (_) { return jsonResponse({ ok: true, manifest: null, charged: 0 }); }
+  }
   if (action === "v5_runs") return jsonResponse({ ok: true, runs: await v5RunList(env, user.id), charged: 0 });
   const step = String(body.step || "").trim();
   if (!v5StepAllowed(step, tk.sec)) return jsonResponse({ error: "Passo V5.0 não permitido.", code: "V5_BAD_STEP" }, 400);
@@ -6149,7 +6162,7 @@ export async function onRequestPost(context) {
     }
 
     // COMERCIAL V5.0 (3 blocos): passos tratados aqui; débito de créditos só nos vídeos, com estorno
-    if (action === "v5_start" || action === "v5_step" || action === "v5_jobs" || action === "v5_runs" || action === "v5_job_mark") {
+    if (action === "v5_start" || action === "v5_step" || action === "v5_jobs" || action === "v5_runs" || action === "v5_manifest" || action === "v5_job_mark") {
       return handleV5Action(action, body, { env, falKey, user });
     }
 
