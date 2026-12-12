@@ -1,5 +1,5 @@
 // V7.5 — anti-regressão das causas raiz (executa o CÓDIGO REAL da aplicação em sandbox; não prova qualidade artística)
-const v75Sandbox = () => {
+globalThis.v75Sandbox = () => {
   const vm = require("vm"), el = () => ({ style: {}, dataset: {}, appendChild() {}, addEventListener() {}, querySelector: () => el(), insertBefore() {}, setAttribute() {}, value: "" });
   const win = { localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} }, addEventListener() {} }; win.window = win;
   const doc = { readyState: "complete", getElementById: () => null, createElement: () => el(), body: el(), addEventListener() {}, querySelector: () => null }; win.document = doc;
@@ -85,7 +85,7 @@ section("V7.6 — roteiro: auditor × gerador × reparo automático (caso real d
   const mk = (sec, name, seed) => D.scriptFor({ title: name }, sec, { seed });
   // o GERADOR não pode produzir texto que o PRÓPRIO auditor rejeita: 120 nichos × 4 durações × 2 sementes
   let bad = [], n = 0;
-  D.NICHES.filter((x) => !/carrinho/i.test(x.name + x.kw.join(" "))).forEach((nc) => { const nm = nc.kw[0].charAt(0).toUpperCase() + nc.kw[0].slice(1) + " " + nc.name; [10, 15, 20, 30].forEach((sec) => ["a", "b"].forEach((sd) => { const r = mk(sec, nm, sd); n++; const au = V.auditScript(r.text, nm, nm + " " + nc.kw.join(" "), sec), hard = au.rows.filter((x) => !x.ok && /sem_cliche|nome_sem_repeticao|palavras_proibidas|sem_alegacao/.test(x.id)), ap = D.approveScript(r.text, { title: nm }, sec); if (hard.length || !ap.ok) bad.push(nc.id + "/" + sec + "/" + sd + ": " + hard.map((x) => x.info).concat(ap.motivos).join(" ; ")); })); });
+  D.NICHES.forEach((nc) => { const nm = nc.kw[0].charAt(0).toUpperCase() + nc.kw[0].slice(1) + " " + nc.name; [10, 15, 20, 30].forEach((sec) => ["a", "b"].forEach((sd) => { const r = mk(sec, nm, sd); n++; const au = V.auditScript(r.text, nm, nm + " " + nc.kw.join(" "), sec), hard = au.rows.filter((x) => !x.ok && /sem_cliche|nome_sem_repeticao|palavras_proibidas|sem_alegacao/.test(x.id)), ap = D.approveScript(r.text, { title: nm }, sec); if (hard.length || !ap.ok) bad.push(nc.id + "/" + sec + "/" + sd + ": " + hard.map((x) => x.info).concat(ap.motivos).join(" ; ")); })); });
   ok("gerador ⇄ auditor: " + n + " roteiros (120 nichos × 4 durações × 2 sementes) — nenhum reprovado por clichê/repetição/proibidos nem pelo diretor", bad.length === 0, bad.slice(0, 3).join(" | "));
   const ranges = [10, 15, 20, 30].map((s) => D.charRange(s)), srv = grab(gen, /function scriptRangeFor/, /\n}\n/), ui = html;
   ok("metas de caracteres unificadas (diretor = servidor = interface = homologação): 130–175 | 220–280 | 290–370 | 430–550", [[10, 130, 175], [15, 220, 280], [20, 290, 370], [30, 430, 550]].every(([s, lo, hi], i) => ranges[i].min === lo && ranges[i].max === hi && new RegExp("min: " + lo + ", target: [0-9]+, max: " + hi).test(srv) && new RegExp("Vídeo " + s + "s [(]~" + lo + "–" + hi + " chars").test(ui)) && !/260–290|185–215/.test(ui) && /scriptIssues\(script, 220, 280\)/.test(read("nexora-homologacao.js")));

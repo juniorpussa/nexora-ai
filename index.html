@@ -17050,7 +17050,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     let t = String(text || "")
       .replace(/\bclique\s+na\s+sacolinha\s+aqui\s+embaixo\b/gi, "\u0001NXCTA\u0001")
       .replace(/\btoque\s+na\s+sacolinha\b/gi, "\u0002NXTOQUE\u0002") // v188
-      .replace(/\b(?:sacolinha|carrinho(?!\s+de\s))\b/gi, "")
+      .replace(/\b(?:sacolinha|(?:(?:adicion\w*|colo[cq]\w*|jog\w*|pon\w*|clic\w*|toqu\w*|aperte\w*|acess\w*|v[aá]|vai|ir|finaliz\w*|compr\w*|garant\w*)\s+(?:\S+\s+){0,3}?(?:no|ao|pelo|[àa]o)\s+carrinhos?(?!\s+(?:de|do|da|infantil|infantis|el[eé]tric\w*|autom\w*|rosa|azul|vermelho|preto|branco))|carrinhos?\s+(?:laranja|amarelo|abaixo|aqui\s+embaixo|do\s+tiktok|da\s+loja)|(?:bot[aã]o|[ií]cone)\s+(?:d[oe]\s+)?carrinho))\b/gi, "")
       .replace(/\u0001NXCTA\u0001/g, "clique na sacolinha aqui embaixo")
       .replace(/\u0002NXTOQUE\u0002/g, "toque na sacolinha")
       .replace(/\b(?:toque|clique|clica|toca)\s+(?:no|em)\s+link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "toque no botão aqui embaixo")
@@ -17121,7 +17121,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const nxStopBg = /^(de |da |do |em |o |a |e |no |na |para |com |um |uma |seu |sua )|( de| da| do| em| o| a| e| no| na| para| com)$/;
     const nxShares = (c, rest) => { const rb = nxBigrams(rest); for (const g of nxBigrams(c)) if (rb.has(g) && !nxStopBg.test(g)) return true; return false; };
     const nxGoodCta = /clique\s+na\s+sacolinha\s+aqui\s+embaixo/i;
-    const nxBadCta = /(carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
+    const nxBadCta = /((?:(?:adicion\w*|colo[cq]\w*|jog\w*|pon\w*|clic\w*|toqu\w*|aperte\w*|acess\w*|v[aá]|vai|ir|finaliz\w*|compr\w*|garant\w*)\s+(?:\S+\s+){0,3}?(?:no|ao|pelo|[àa]o)\s+carrinhos?(?!\s+(?:de|do|da|infantil|infantis|el[eé]tric\w*|autom\w*|rosa|azul|vermelho|preto|branco))|carrinhos?\s+(?:laranja|amarelo|abaixo|aqui\s+embaixo|do\s+tiktok|da\s+loja)|(?:bot[aã]o|[ií]cone)\s+(?:d[oe]\s+)?carrinho)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
     const ctaStart = (String(rawText || "").length + d) % nxClosings.length;
     let t = shieldTikTokCta(rawText);
     if (isTikTok) {
@@ -17133,7 +17133,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // PÓS-GERAÇÃO: qualquer sentença que ainda cite sacolinha/carrinho/botão laranja/link na bio é removida (entra CTA segura obrigatória)
     let nxCartTail = false;
     {
-      const nxCartRx = /\b(?:carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o|abaixo))/i;
+      const nxCartRx = /\b(?:(?:(?:adicion\w*|colo[cq]\w*|jog\w*|pon\w*|clic\w*|toqu\w*|aperte\w*|acess\w*|v[aá]|vai|ir|finaliz\w*|compr\w*|garant\w*)\s+(?:\S+\s+){0,3}?(?:no|ao|pelo|[àa]o)\s+carrinhos?(?!\s+(?:de|do|da|infantil|infantis|el[eé]tric\w*|autom\w*|rosa|azul|vermelho|preto|branco))|carrinhos?\s+(?:laranja|amarelo|abaixo|aqui\s+embaixo|do\s+tiktok|da\s+loja)|(?:bot[aã]o|[ií]cone)\s+(?:d[oe]\s+)?carrinho)|bot[ãa]o\s+laranja|link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o|abaixo))/i;
       const nxSents = t.split(/(?<=[.!?])\s+/);
       if (nxSents.some((x) => nxCartRx.test(x))) nxCartTail = nxCartRx.test(nxSents[nxSents.length - 1]);
       if (nxSents.some((x) => nxCartRx.test(x))) t = nxSents.filter((x) => !nxCartRx.test(x)).join(" ").trim();
@@ -19136,11 +19136,11 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=760"></script>
+  <script src="./nexora-director.js?v=770"></script>
   <script src="./nexora-router.js?v=670"></script>
-  <script src="./nexora-modular.js?v=710"></script>
-  <script src="./nexora-v5-commercial.js?v=760"></script>
-  <script src="./nexora-homologacao.js?v=760"></script>
+  <script src="./nexora-modular.js?v=771"></script>
+  <script src="./nexora-v5-commercial.js?v=770"></script>
+  <script src="./nexora-homologacao.js?v=770"></script>
 
 <script>
 (function(){

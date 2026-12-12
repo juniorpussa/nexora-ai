@@ -433,7 +433,10 @@
   function estSpeechSec(text, rate) { return Number((countWords(text) / (WPS * (rate || 1))).toFixed(2)); }
   var CTA_TEXT = "Clique na sacolinha aqui embaixo.";
   var HOOK_RX = /[?!]\s*$|^(?:pare|olha|olhe|presta|antes\s+de|quer\s+saber|conhe[cç]a|se\s+voc[eê]|chega|imagina|cansou|n[aã]o\s+escolha|aten[cç][aã]o|sem\s+enrola)/i;
-  var BAD_WORDS = /\b(carrinho|link abaixo|link na bio)\b/i;
+  // v7.6.1 — "carrinho" é validado por CONTEXTO: só a referência COMERCIAL (adicione ao carrinho, carrinho laranja, ícone do carrinho…) é proibida no TikTok Shop; produtos legítimos (carrinho de bebê/brinquedo/ferramentas/compras) e o nome do produto passam.
+  var CART_RX = /(?:(?:adicion\w*|colo[cq]\w*|jog\w*|pon\w*|clic\w*|toqu\w*|aperte\w*|acess\w*|v[aá]|vai|ir|finaliz\w*|compr\w*|garant\w*)\s+(?:\S+\s+){0,3}?(?:no|ao|pelo|[àa]o)\s+carrinhos?(?!\s+(?:de|do|da|infantil|infantis|el[eé]tric\w*|autom\w*|rosa|azul|vermelho|preto|branco))|carrinhos?\s+(?:laranja|amarelo|abaixo|aqui\s+embaixo|do\s+tiktok|da\s+loja)|(?:bot[aã]o|[ií]cone)\s+(?:d[oe]\s+)?carrinho)/i, BAD_WORDS = /\b(link abaixo|link na bio)\b/i;
+  function stripProductName(text, names) { var x = String(text || ""); (names || []).forEach(function (n) { n = String(n || "").trim(); if (n.length > 2) x = x.replace(new RegExp(n.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&"), "ig"), " "); }); return x; }
+  function cartIssue(text, name) { var x = stripProductName(text, [name]), m = x.match(CART_RX) || x.match(BAD_WORDS); return m ? m[0].toLowerCase().replace(/\s+/g, " ") : ""; }
   function productShort(input) { return shortName(input); }
   // v7.4 — BIBLIOTECA DE SUPERGANCHOS (estruturas adaptáveis; NÃO é ranking de eficácia: nenhuma estatística de desempenho foi consultada/inventada — a seleção por dados reais do TikTok Creative Center exige acesso autorizado).
   // Tipos: interrupção de padrão, curiosidade, identificação, descoberta, desejo/aspiração, objeção, revelação de detalhe. Nenhum gancho promete resultado, preço ou escassez.
@@ -510,7 +513,7 @@
     if (!cand) why.push("roteiro vazio");
     else {
       var w = countWords(cand); if (!opts.skipWindow && (w < rg.min - 4 || w > rg.max + 4)) why.push("fora da janela de duração (" + w + " palavras; esperado " + rg.min + "–" + rg.max + ")");
-      if (BAD_WORDS.test(cand)) why.push("termo proibido (carrinho/link abaixo)");
+      var bw = cartIssue(cand, input.title || input.name || productShort(input)) || cartIssue(cand, productShort(input)); if (bw) why.push("termo proibido: “" + bw + "” (referência comercial a carrinho/link)");
       if (!opts.skipWindow && VISUAL_ONLY.test((function () { var x = norm(cand); [norm(input.title || input.name || ""), norm(productShort(input))].forEach(function (n) { if (n) x = x.split(n).join(" "); }); return x; })())) why.push("descrição visual da embalagem usada como argumento de venda (pote/rótulo/relevo/cor)");
       if (!opts.skipWindow && !HOOK_RX.test((cand.match(/^[^.!?]+[.!?]?/) || [""])[0])) why.push("sem supergancho na primeira frase");
       var ch = clicheHits(cand, input.title || input.name || productShort(input)); if (ch.length) why.push("clichê: “" + ch.join("”, “") + "”");
@@ -575,7 +578,7 @@
   }
   function kindOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.kind || "rigid"; }
   function themeOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.theme || "generic"; }
-  var API = { productShort: productShort, CLICHE_RX: CLICHE_RX, clicheHits: clicheHits, nameMax: nameMax, nameCount: nameCount, limitNameMentions: limitNameMentions, HOOKS: HOOKS, HOOK_CTX: HOOK_CTX, pickHook: pickHook, charRange: charRange, CTA_VARIANTS: CTA_VARIANTS, VISUAL_ONLY: VISUAL_ONLY, voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "7.6" };
+  var API = { CART_RX: CART_RX, cartIssue: cartIssue, stripProductName: stripProductName, productShort: productShort, CLICHE_RX: CLICHE_RX, clicheHits: clicheHits, nameMax: nameMax, nameCount: nameCount, limitNameMentions: limitNameMentions, HOOKS: HOOKS, HOOK_CTX: HOOK_CTX, pickHook: pickHook, charRange: charRange, CTA_VARIANTS: CTA_VARIANTS, VISUAL_ONLY: VISUAL_ONLY, voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "7.6" };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   if (root) root.NX_DIRECTOR = API;
 })(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));

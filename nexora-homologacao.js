@@ -222,7 +222,7 @@
     var dang = /(?:^|\s)(?:a|o|as|os|e|ou|de|da|do|em|na|no|com|para|por|que|um|uma)[.!?]/i.test(t);
     rows.push({ ok: !dang, t: "sem frase cortada", i: dang ? "frase terminada em artigo/preposição" : "ok" });
     rows.push({ ok: !/^\s*cada treino conta/i.test(t), t: "gancho não genérico", i: t.slice(0, 60) + "…" });
-    rows.push({ ok: !/carrinho|link\s+abaixo/i.test(t), t: "sem palavras proibidas", i: "carrinho / link abaixo" });
+    var nxCw = (window.NX_DIRECTOR && window.NX_DIRECTOR.cartIssue) ? window.NX_DIRECTOR.cartIssue(t, product) : (/carrinho\s+laranja|link\s+abaixo/i.test(t) ? "carrinho/link" : ""); rows.push({ ok: !nxCw, t: "sem palavras proibidas", i: nxCw ? "referência comercial: “" + nxCw + "”" : "carrinho (comercial) / link abaixo" });
     rows.push({ ok: !/sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona/i.test(t), t: "sem clichês/frases vagas", i: "Sem atalhos / Cada treino conta / Qualidade que impressiona" });
     rows.push({ ok: /clique\s+na\s+sacolinha\s+aqui\s+embaixo|toque\s+na\s+sacolinha/i.test(t.slice(-90)), t: "CTA completa no fechamento", i: t.slice(-48) });
     return rows;

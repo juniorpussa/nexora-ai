@@ -1033,6 +1033,8 @@
     var x = String(t || ""), n = String(name || "").trim(); if (n.length > 2) x = x.replace(new RegExp(n.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&"), "ig"), " ");
     var seen = {}, out = []; (x.match(new RegExp(clicheList().source, "gi")) || []).forEach(function (m) { m = m.toLowerCase().replace(/\s+/g, " "); if (!seen[m]) { seen[m] = 1; out.push(m); } }); return out;
   }
+  var CART_FALLBACK = /(?:(?:adicion\w*|colo[cq]\w*|jog\w*|pon\w*|clic\w*|toqu\w*|aperte\w*|acess\w*|v[aá]|vai|ir|finaliz\w*|compr\w*|garant\w*)\s+(?:\S+\s+){0,3}?(?:no|ao|pelo|[àa]o)\s+carrinhos?(?!\s+(?:de|do|da|infantil|infantis|el[eé]tric\w*|autom\w*|rosa|azul|vermelho|preto|branco))|carrinhos?\s+(?:laranja|amarelo|abaixo|aqui\s+embaixo|do\s+tiktok|da\s+loja)|(?:bot[aã]o|[ií]cone)\s+(?:d[oe]\s+)?carrinho)/i;
+  function cartIssue(t, name) { try { if (window.NX_DIRECTOR && window.NX_DIRECTOR.cartIssue) return window.NX_DIRECTOR.cartIssue(t, name); } catch (e) {} var x = String(t || ""), n = String(name || "").trim(); if (n.length > 2) x = x.replace(new RegExp(n.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&"), "ig"), " "); var m = x.match(CART_FALLBACK) || x.match(/link\s+(?:abaixo|na\s+bio)/i); return m ? m[0].toLowerCase() : ""; }
   function nameRepeats(t, name, sec) { var n = normWords(name).join(" "); if (!n || n.split(" ").length < 2) return 0; var c = (" " + normWords(t).join(" ") + " ").split(" " + n + " ").length - 1, mx = Number(sec) <= 17 ? 1 : Number(sec) <= 24 ? 2 : 3; return c > mx ? c : 0; }
   var CLAIM_RX = /(?:pura|muita|explos[ãa]o\s+de|dose\s+de)\s+energia|energia\s+(?:imediata|instant[âa]nea|na\s+hora)|efeito\s+(?:imediato|instant[âa]neo)|resultado\s+(?:garantido|imediato)|estimulante|queima\s+gordura|emagrece/i;
   // V5.8: COERÊNCIA SEMÂNTICA produto × argumento. Vocabulário "assinatura" por categoria: termo de OUTRA categoria que não aparece no anúncio/rótulo do produto reprova a frase;
@@ -1056,13 +1058,16 @@
     if (/\b(perfume|colonia|body.?splash|fragrancia)\b/.test(t)) return "beauty";
     return best;
   }
+  // v7.6.1: a categoria semântica também respeita a classificação do DIRETOR (mesma fonte do gerador) — vitaminas, meias esportivas etc. não ficam "generic" e reprovam o próprio roteiro do diretor
+  var DIR_CATS = { supplement: ["supplement"], fitness_eq: ["supplement"], activewear: ["fashion", "supplement"], apparel: ["fashion"], swim: ["fashion"], watch: ["fashion"], jewelry: ["fashion"], eyewear: ["fashion"], bags: ["fashion"], footwear: ["fashion"], fragrance: ["beauty"], beauty: ["beauty"], health: ["beauty"], tech: ["tech"], audio: ["tech"], music: ["tech"], home: ["home"], cleaning: ["home"], office: ["home"], appliance: ["home"], food: ["home"], coffee: ["home"], tools: ["tool"], auto: ["tool"], garden: ["tool"], outdoor: ["tool"], pet: ["pet"] };
+  function dirCats(txt) { try { var D = window.NX_DIRECTOR, c = D && D.classify({ title: String(txt || "") }); return c && c.status === "ok" ? (DIR_CATS[c.domain] || []) : []; } catch (e) { return []; } }
   function semanticIssues(script, productText) {
-    var cat = semCategory(productText), pt = String(productText || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(), out = [];
+    var cat = semCategory(productText), extraCats = dirCats(productText), pt = String(productText || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(), out = [];
     String(script || "").split(/(?<=[.!?])\s+/).forEach(function (sent, i) {
       var n = sent.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(), why = "";
       if (SEM_GENERIC.test(n)) why = "frase genérica de preenchimento";
       Object.keys(SEM_SIG).forEach(function (k) {
-        if (why || k === cat) return;
+        if (why || k === cat || extraCats.indexOf(k) >= 0) return;
         var m = n.match(new RegExp("\\b(?:" + SEM_SIG[k] + ")"));
         if (m && pt.indexOf(m[0]) < 0) why = "argumento de outra categoria (" + k + ": \"" + m[0] + "\") em produto de " + cat;
       });
@@ -1087,7 +1092,7 @@
     var ch = clicheHits(t, name); rows.push({ id: "sem_cliche", ok: ch.length === 0, info: ch.length ? "clichê(s) no roteiro: “" + ch.join("”, “") + "”" : "sem clichês", hits: ch });
     var rp = nameRepeats(t, name, sec); rows.push({ id: "nome_sem_repeticao", ok: !rp, info: rp ? "o nome comercial aparece " + rp + "x (repetição desnecessária)" : "nome citado sem repetição" });
     rows.push({ id: "sem_alegacao_sem_respaldo", ok: !CLAIM_RX.test(t), info: "sem 'pura energia'/efeito imediato/estimulante" });
-    rows.push({ id: "sem_palavras_proibidas", ok: !/carrinho|link\s+abaixo/i.test(t), info: "carrinho / link abaixo" });
+    var cw = cartIssue(t, name); rows.push({ id: "sem_palavras_proibidas", ok: !cw, info: cw ? "referência comercial proibida: “" + cw + "”" : "sem referência comercial a carrinho/link" });
     var sem = semanticIssues(t, productText || name || ""); rows.push({ id: "coerencia_semantica", ok: sem.issues.length === 0, info: sem.issues.length ? sem.issues.map(function (x) { return x.why; }).join("; ") : "argumentos coerentes com a categoria " + sem.category });
     rows.push({ id: "cta_final", ok: /clique\s+na\s+sacolinha\s+aqui\s+embaixo|toque\s+na\s+sacolinha/i.test(t.slice(-90)), info: t.slice(-44) });
     return { ok: rows.every(function (r) { return r.ok; }), rows: rows };
@@ -1107,7 +1112,7 @@
       if (b.some(function (r) { return r.id === "sem_cliche"; })) { var ss = sents(t); t = ss.filter(function (x, i) { return i === ss.length - 1 || cta.test(x) || !clicheHits(x, name).length; }).join(" "); passos.push("removida(s) frase(s) com clichê"); }
       if (b.some(function (r) { return r.id === "nome_sem_repeticao"; }) && D && D.limitNameMentions) { t = D.limitNameMentions(t, (ctx.input && D.productShort ? D.productShort(ctx.input) : name), Number(sec) <= 17 ? 1 : Number(sec) <= 24 ? 2 : 3); passos.push("menções repetidas do nome reduzidas"); }
       if (b.some(function (r) { return /coerencia_semantica|sem_alegacao/.test(r.id); })) { var sz = sanitizeScript(t, pt); if (sz.removed.length && sz.text.length > 40) { t = sz.text; passos.push("removida(s) " + sz.removed.length + " frase(s) incoerente(s)"); } }
-      if (b.some(function (r) { return r.id === "sem_palavras_proibidas"; })) { var s3 = sents(t); t = s3.filter(function (x, i) { return i === s3.length - 1 || !/carrinho|link\s+abaixo/i.test(x); }).join(" "); passos.push("removido termo proibido"); }
+      if (b.some(function (r) { return r.id === "sem_palavras_proibidas"; })) { var s3 = sents(t); t = s3.filter(function (x, i) { return i === s3.length - 1 || !cartIssue(x, name); }).join(" "); passos.push("removido termo proibido"); }
       t = t.replace(/\s{2,}/g, " ").trim(); if (t === before) break;
     }
     var short = false; try { var cr = D && D.charRange ? D.charRange(sec) : null; short = !!(cr && t.length < cr.min * 0.8); } catch (e) {}

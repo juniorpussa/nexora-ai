@@ -496,7 +496,7 @@ function sanitizeCopyClaims(input, opts = {}) {
     .replace(PDF_COMPETITOR_RX, "")
     .replace(/\bclique\s+na\s+sacolinha\s+aqui\s+embaixo\b/gi, "\u0001NXCTA\u0001")
     .replace(/\btoque\s+na\s+sacolinha\b/gi, "\u0002NXTOQUE\u0002") // v188: CTA "Toque na sacolinha" liberada
-    .replace(/\b(?:sacolinha|carrinho(?!\s+de\s))\b/gi, "")
+    .replace(/\b(?:sacolinha|(?:(?:adicion\w*|colo[cq]\w*|jog\w*|pon\w*|clic\w*|toqu\w*|aperte\w*|acess\w*|v[aá]|vai|ir|finaliz\w*|compr\w*|garant\w*)\s+(?:\S+\s+){0,3}?(?:no|ao|pelo|[àa]o)\s+carrinhos?(?!\s+(?:de|do|da|infantil|infantis|el[eé]tric\w*|autom\w*|rosa|azul|vermelho|preto|branco))|carrinhos?\s+(?:laranja|amarelo|abaixo|aqui\s+embaixo|do\s+tiktok|da\s+loja)|(?:bot[aã]o|[ií]cone)\s+(?:d[oe]\s+)?carrinho))\b/gi, "")
     .replace(/\u0001NXCTA\u0001/g, "clique na sacolinha aqui embaixo")
     .replace(/\u0002NXTOQUE\u0002/g, "toque na sacolinha")
     .replace(/\b(?:toque|clique|clica|toca)\s+(?:no|em)\s+link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "toque no botão aqui embaixo")
@@ -1504,7 +1504,7 @@ function sanitizeVideoPositivePrompt(rawPrompt = "", maxLen = 2600, opts = {}) {
     .replace(/\b(?:dynamic\s+|crisp\s+|warm\s+)?specular\s+(?:light\s+)?sweeps?\b/gi, "natural reflections")
     .replace(/\b(?:(?:glowing|rising|shimmering|tiny|drifting|golden)\s+)*(?:micro[-\s]*)?(?:sparks?(?!\s*plug)|embers?|gold[-\s]*dust|sparkles?|glints?)\b/gi, "")
     // Purga absoluta de qualquer copy de venda / CTA / preço / plataforma vazada no prompt visual (multiplataforma 100% limpa)
-    .replace(/\b(?:clica|toque|aperta|clique)\s+(?:na|no)\s+(?:sacolinha|carrinho|link)[^.;,]*/gi, "")
+    .replace(/\b(?:clica|toque|aperta|clique)\s+(?:na|no)\s+(?:sacolinha|carrinho(?!\s+(?:de|do|da|infantil|infantis|el[eé]tric\w*|autom\w*))|link)[^.;,]*/gi, "")
     .replace(/\b(?:sacolinha|carrinho\s+laranja|link\s+na\s+bio|compre\s+agora|garanta\s+o\s+seu|frete\s+gr[aá]tis|oferta\s+rel[aâ]mpago|[uú]ltimas\s+unidades|promo[cç][aã]o\s+exclusiva|buy\s+now|shop\s+now|tap\s+below|click\s+below)\b/gi, "")
     .replace(/\b(?:R\$\s*\d[\d.,]*|\d+\s*%\s*(?:off|desconto))\b/gi, "")
     .replace(/\b(?:TikTok\s+Shop|Mercado\s+Livre|Shopee)\b/gi, "social commerce")
@@ -3381,7 +3381,7 @@ async function generateNarrationScript(body, falKey) {
     t = t
       .replace(/\b(?:clique|clica|toque|toca|aperte|aperta)\s+(?:na|no|em)\s+(?:sacolinha|bot[ãa]o)(?:\s+(?:da\s+tela|aqui\s+em\s?baixo|embaixo|abaixo))?/gi, "clique na sacolinha aqui embaixo")
       .replace(/\bem\s+baixo\b/gi, "embaixo");
-    const BAD_CTA_RX = /(carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
+    const BAD_CTA_RX = /((?:(?:adicion\w*|colo[cq]\w*|jog\w*|pon\w*|clic\w*|toqu\w*|aperte\w*|acess\w*|v[aá]|vai|ir|finaliz\w*|compr\w*|garant\w*)\s+(?:\S+\s+){0,3}?(?:no|ao|pelo|[àa]o)\s+carrinhos?(?!\s+(?:de|do|da|infantil|infantis|el[eé]tric\w*|autom\w*|rosa|azul|vermelho|preto|branco))|carrinhos?\s+(?:laranja|amarelo|abaixo|aqui\s+embaixo|do\s+tiktok|da\s+loja)|(?:bot[aã]o|[ií]cone)\s+(?:d[oe]\s+)?carrinho)|bot[ãa]o\s+laranja|link\s+(?:na|da)\s+bio|antes\s+que\s+acabe|[uú]ltimas?\s+unidades|estoque|promo[cç][aã]o|desconto|pre[cç]o|R\$|shopee|mercado\s*livre|amazon|aliexpress|shein|temu)|link\s+(?:abaixo|aqui\s+embaixo)/i;
     const bigramsOf = (s) => {
       const w = String(s || "").toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x.length > 1);
       const set = new Set();
@@ -3398,7 +3398,7 @@ async function generateNarrationScript(body, falKey) {
     // PÓS-GERAÇÃO: qualquer sentença que ainda cite sacolinha/carrinho/botão laranja/link na bio é removida (entra CTA segura obrigatória)
     let cartTailRemoved = false;
     {
-      const CART_RX = /\b(?:carrinho(?!\s+de\s)|bot[ãa]o\s+laranja|link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o|abaixo))/i;
+      const CART_RX = /\b(?:(?:(?:adicion\w*|colo[cq]\w*|jog\w*|pon\w*|clic\w*|toqu\w*|aperte\w*|acess\w*|v[aá]|vai|ir|finaliz\w*|compr\w*|garant\w*)\s+(?:\S+\s+){0,3}?(?:no|ao|pelo|[àa]o)\s+carrinhos?(?!\s+(?:de|do|da|infantil|infantis|el[eé]tric\w*|autom\w*|rosa|azul|vermelho|preto|branco))|carrinhos?\s+(?:laranja|amarelo|abaixo|aqui\s+embaixo|do\s+tiktok|da\s+loja)|(?:bot[aã]o|[ií]cone)\s+(?:d[oe]\s+)?carrinho)|bot[ãa]o\s+laranja|link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o|abaixo))/i;
       const sents = t.split(/(?<=[.!?])\s+/);
       if (sents.some((x) => CART_RX.test(x))) cartTailRemoved = CART_RX.test(sents[sents.length - 1]);
       if (sents.some((x) => CART_RX.test(x))) t = sents.filter((x) => !CART_RX.test(x)).join(" ").trim();
