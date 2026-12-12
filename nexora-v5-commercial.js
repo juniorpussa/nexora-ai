@@ -1024,7 +1024,7 @@
     try {
       if (localStorage.getItem("nxV5Engine") === "0") return false;
       var s = Number(sec) || 0;
-      return s >= 10 && s <= 30 && Boolean(window.__nxHeroPngDataUrl);
+      return s >= 10 && s <= 30 && (Boolean(window.__nxHeroPngDataUrl) || window.__nxV5FinalizeActive === true); /* v8.3.7: FINALIZAR com 9/9 clipes usa SEMPRE o caminho V5 (sem Hero) — nunca o legado pago */
     } catch (e) { return Boolean(window.__nxHeroPngDataUrl); }
   }
 

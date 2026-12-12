@@ -70,3 +70,11 @@
   ok("FINALIZAR: foto do produto e Hero PNG não são exigidos; a duração vem da produção (rr.sec), não do seletor", /if \(!uploadedBase64 && !finalizeMode\)/.test(ix) && /if \(!finalizeMode && !window\.NX_ARE_DUAL_ANGLES_READY\(\)\)/.test(ix) && /targetSec = finalizeMode \? nxRR0\.sec/.test(ix) && /\.\.\.\(finalizeMode \? \{\} : \{ hero:/.test(ix));
   ok("FINALIZAR: botão específico, desabilitado até 9/9; confirmação explícita ANTES da locução paga (Cancelar = sem locução); retomada sem regeneração", /id="nxV83BtnFinalize" disabled/.test(v5s) && /window\.confirm\("Locução/.test(v5s) && /vt\.checked = voz/.test(v5s) && /noRegen: nxResumedNoSpend/.test(ix));
 }
+{ // V8.3.7 — finalizeMode no escopo CORRETO (btnBuild) e nunca em executeRemoveBackground
+  const ix = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), a = ix.indexOf("async function executeRemoveBackground()"), b = ix.indexOf('btnBuild.addEventListener("click", async () => {');
+  const rb = ix.slice(a, a + 4000);
+  ok("V8.3.7: finalizeMode/nxRR0 NÃO existem em executeRemoveBackground (declaração no lugar errado removida)", a > 0 && !/finalizeMode|nxRR0/.test(rb.slice(0, rb.indexOf("\n    }\n"))));
+  const h = ix.slice(b, b + 6000);
+  ok("V8.3.7: finalizeMode é declarado e validado DENTRO do clique de Gerar, antes de seu primeiro uso; foto continua obrigatória fora da retomada", b > 0 && h.indexOf("finalizeMode = Boolean(") > 0 && h.indexOf("finalizeMode = Boolean(") < h.indexOf("if (!uploadedBase64 && !finalizeMode)") && h.indexOf("if (!uploadedBase64 && !finalizeMode)") < h.indexOf("!finalizeMode && !window.NX_ARE_DUAL_ANGLES_READY()"));
+  ok("V8.3.7: o caminho legado pago nunca é usado na retomada (V5 liberado sem Hero só em finalizeMode + guarda que aborta sem gastar)", /window\.__nxV5FinalizeActive === true/.test(fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8")) && /o caminho legado pago NUNCA é usado na retomada/.test(ix));
+}
