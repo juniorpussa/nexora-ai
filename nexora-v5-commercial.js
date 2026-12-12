@@ -615,6 +615,17 @@
   function heroHash(u) { u = String(u || ""); var h = 2166136261, n = u.length, step = n > 1500000 ? Math.ceil(n / 1500000) : 1, i; for (i = 0; i < n; i += step) { h ^= u.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return n + "-" + h.toString(36); }
   var STEP_CREDITS = { video_b1: 5, video_b2: 3, video_bp: 3, video_b3: 3 };
   function costReset() { window.__nxV5Cost = { totalCobrado: 0, porPasso: {}, envios: 0, reaproveitados: 0, creditosEconomizados: 0, regeneracoesSemCobranca: 0 }; return window.__nxV5Cost; }
+  // v8.0 CONTROLE DE ORÇAMENTO EM US$ (conta fal.ai do dono): ativo quando localStorage.nxUsdCap > 0 (ex.: "7"). Estimativas CONSERVADORAS por passo (documentadas pela fal);
+  // cada envio pago é recusado ANTES de sair se gasto + custo do passo > teto (nunca ultrapassa), e o gasto estimado entra na telemetria. Reaproveitar clipe/mockup não gasta.
+  var USD_STEP = { hand: 0.03, cutout: 0.01, still_hook: 0.05, still_stage: 0.05, still_studio: 0.05, still_platform: 0.05, still_action: 0.05, mockup: 0.15, video_b1: 0.70, video_b2: 0.35, video_bp: 0.35, video_b3: 0.35 };
+  function usdCap() { try { var v = Number(localStorage.getItem("nxUsdCap")); return v > 0 ? v : 0; } catch (e) { return 0; } }
+  function usdLedger() { var l = window.__nxUsd; if (!l || l.cap !== usdCap()) { l = window.__nxUsd = { cap: usdCap(), spent: l && l.cap === usdCap() ? l.spent : 0, passos: l && l.cap === usdCap() ? l.passos : [] }; } return l; }
+  function usdGuard(name) {
+    var l = usdLedger(); if (!l.cap) return; var base = String(name).split(":")[0], c = USD_STEP[base] || 0.05;
+    if (l.spent + c > l.cap + 1e-9) { var er = new Error("Orçamento de US$ " + l.cap.toFixed(2) + " protegido: gasto estimado US$ " + l.spent.toFixed(2) + " + passo " + name + " US$ " + c.toFixed(2) + " ultrapassaria o teto. Nenhuma chamada paga foi enviada neste passo."); er.code = "USD_BUDGET"; throw er; }
+  }
+  function usdAdd(name) { var l = usdLedger(); if (!l.cap) return; var base = String(name).split(":")[0], c = USD_STEP[base] || 0.05; l.spent = Number((l.spent + c).toFixed(4)); l.passos.push({ passo: name, usd: c, acumulado: l.spent }); }
+  function usdEstimate(sec) { var b = blocks(sec || 15), n = { b2: 0, bp: 0 }; b.forEach(function (x) { if (x.kind === "b2") n.b2++; if (x.kind === "bp") n.bp++; }); var mock = 2 + n.bp; return Number((0.04 + 0.05 * (3 + n.b2 + n.bp) + 0.15 * mock + 0.70 + 0.35 * (n.b2 + n.bp + 1)).toFixed(2)); }
   function costAdd(name, charged, o) { var c = window.__nxV5Cost || costReset(), base = String(name).split(":")[0]; o = o || {}; c.envios++; c.totalCobrado += Number(charged) || 0; c.porPasso[name] = (c.porPasso[name] || 0) + (Number(charged) || 0); if (o.regen && !charged) c.regeneracoesSemCobranca++; }
   function costReuse(name) { var c = window.__nxV5Cost || costReset(); c.reaproveitados++; c.creditosEconomizados += STEP_CREDITS[String(name).split(":")[0]] || 0; }
   function costReport() { var c = window.__nxV5Cost || costReset(); return JSON.parse(JSON.stringify(c)); }
@@ -685,7 +696,8 @@
       narracaoMs: sumMs(/^Locu/), mixagemMs: sumMs(/^Mixagem/), montagemMs: sumMs(/^Montagem/), exportacaoMs: sumMs(/^Exporta/),
       auditoriaMs: sumMs(/^auditoria clipe/) + sumMs(/^Auditoria final/),
       geracaoParalelaMs: sumMs(/^Gera..o paralela/),
-      identificacaoMs: sumMs(/^(Identific|Analis|Diretor)/i), mockupPremiumMs: sumMs(/^(mockup|cen.rio|palco|est.dio)/i), downloadMs: sumMs(/^(download|baix)/i),
+      usd: (function () { var l = usdLedger(); return { teto: l.cap || null, gastoEstimado: l.spent, passos: l.passos.length, estimativaTipica15s: usdEstimate(15) }; })(),
+      identificacaoMs: sumMs(/^(Identific|Analis|Diretor)/i), mockupPremiumMs: sumMs(/mockup/i), downloadMs: sumMs(/^(download|baix)/i),
       caminhoCritico: criticalPath(J, tot),
       creditos: { cobrados: c.totalCobrado || 0, envios: c.envios || 0, reaproveitados: c.reaproveitados || 0, poupados: c.creditosEconomizados || 0, regeneracoesSemCobranca: c.regeneracoesSemCobranca || 0 },
       tentativas: { total: tent, falhas: fal, porPasso: TELE.tent, falhasPorPasso: TELE.falhas },
@@ -1167,7 +1179,7 @@
   // V5.6: espera via Web Worker (index.html: NX_WSLEEP) — sem throttling quando a aba fica em segundo plano
   function sleep(ms) { return typeof window.NX_WSLEEP === "function" ? window.NX_WSLEEP(ms) : new Promise(function (r) { setTimeout(r, ms); }); }
   function aborted(signal) { if (signal && signal.aborted) throw new Error("ABORTED_RUN"); }
-  function fatal(e) { return e && (e.code === "INSUFFICIENT_CREDITS" || e.code === "V5_BAD_TOKEN" || e.code === "FAL_BALANCE_EXHAUSTED" || /(^|→ )ABORTED_RUN$/.test(String(e.message || ""))); } /* v5.11: o erro de cancelamento recebe o prefixo do passo (tagErr) — continua fatal e NÃO apaga o registro do job pendente */
+  function fatal(e) { return e && (e.code === "INSUFFICIENT_CREDITS" || e.code === "V5_BAD_TOKEN" || e.code === "FAL_BALANCE_EXHAUSTED" || e.code === "USD_BUDGET" || /(^|→ )ABORTED_RUN$/.test(String(e.message || ""))); } /* v5.11: o erro de cancelamento recebe o prefixo do passo (tagErr) — continua fatal e NÃO apaga o registro do job pendente */
 
   // poll próprio: repassa `charged` para o servidor estornar os créditos se o job falhar na fila
   async function poll(r, signal, onState, tag) {
@@ -1510,7 +1522,8 @@
     if (!cache.token || Date.now() - (cache.tokenAt || 0) > 5 * 3600 * 1000) { all("autorizando créditos V5.5..."); await startSession(); }
     var step = async function (name, extra) {
       var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: cache.token, theme: th, demoKey: dk, kind: productKind() }, extra || {}), signal); };
-      try { return await send(); }
+      usdGuard(name); // v8.0: recusa o envio se ultrapassaria o teto em US$
+      try { var rr0 = await send(); usdAdd(name); return rr0; }
       catch (e) {
         // sessão expirada/inválida: renova SEM custo (v5_start não cobra) e repete só este passo; clipes prontos nunca são reenviados
         if (e && e.code === "V5_BAD_TOKEN") { console.warn("[V5] sessão renovada automaticamente para o retry"); var ex = Object.assign({}, extra || {}); delete ex.regenToken; extra = ex; await startSession(); return await send(); }
@@ -1988,7 +2001,7 @@
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, repairScript: repairScript, clicheHits: clicheHits, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
-    compose: compose, criticalPath: criticalPath, anchorFromRows: anchorFromRows, STUDIO_BASE: STUDIO_BASE, enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
+    compose: compose, criticalPath: criticalPath, usdEstimate: usdEstimate, usdLedger: usdLedger, usdGuard: usdGuard, anchorFromRows: anchorFromRows, STUDIO_BASE: STUDIO_BASE, enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
     resolveTrack: resolveTrack, trackName: trackName, motionAudit: motionAudit, motion: function () { return (window.__nxV5Cache && window.__nxV5Cache.motion) || {}; }, voiceRate: voiceRate, cleanCommercialName: cleanCommercialName, applyCommercialName: applyCommercialName, tightenVoice: tightenVoice, stillCount: stillCount, timeline: timeline, planRange: planRange, auditPlan: auditPlan, auditFrames: auditFrames,
     blobs: function () { return (window.__nxV5Cache && window.__nxV5Cache.blobs) || {}; },
     frameAudit: function () { return (window.__nxV5Cache && window.__nxV5Cache.frameAudit) || null; }

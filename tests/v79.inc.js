@@ -53,3 +53,16 @@
   ok("v8.0 registro de evidências: cada mockup guarda tentativas, problemas e texto original × gerado; resultado inconclusivo é sinalizado para revisão humana", /__nxV5Mockups/.test(v5s) && /mockup_premium_inconclusivo_revisar/.test(v5s) && /textoOriginal/.test(v5s));
 }
 ok("v8.0 corrida corrigida: a sincronização de jobs do servidor é UMA promessa compartilhada (chamadas concorrentes esperam; nenhum clipe pronto é reenviado/cobrado de novo)", /cache\.syncedRun === runKey && cache\.syncP\) return cache\.syncP/.test(fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8")));
+// V8.0 — controle de orçamento em US$ (teto nunca ultrapassado)
+{
+  const v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8"), a = v5s.indexOf("  var USD_STEP"), b = v5s.indexOf("  function costAdd(");
+  let cap = "7"; const store = { getItem: (k) => (k === "nxUsdCap" ? cap : null) }, win = {};
+  const U = new Function("localStorage", "window", "blocks", v5s.slice(a, b) + "; return { usdGuard, usdAdd, usdLedger, usdEstimate };")(store, win, () => [{ kind: "b1" }, { kind: "bp" }, { kind: "bp" }, { kind: "b2" }, { kind: "b2" }, { kind: "b2" }, { kind: "b2" }, { kind: "b2" }, { kind: "b3" }]);
+  const est = U.usdEstimate(15);
+  ok("orçamento: estimativa típica do comercial de 15 s (9 cenas, 4 mockups) cabe no teto de US$ 7,00 com folga para tentativas", est > 3 && est < 6.5, "estimativa US$ " + est);
+  let blocked = null, sent = 0; for (let i = 0; i < 40; i++) { try { U.usdGuard("video_b1"); U.usdAdd("video_b1"); sent++; } catch (e) { blocked = e; break; } }
+  ok("orçamento: o guard recusa o envio ANTES de ultrapassar US$ 7,00 (código USD_BUDGET) e o gasto acumulado nunca passa do teto", blocked && blocked.code === "USD_BUDGET" && U.usdLedger().spent <= 7 && sent === 10, "enviados " + sent + ", gasto " + U.usdLedger().spent);
+  cap = "0"; const U2 = new Function("localStorage", "window", "blocks", v5s.slice(a, b) + "; return { usdGuard };")(store, {}, () => []);
+  ok("orçamento: sem nxUsdCap o comportamento dos demais usuários não muda (guard inativo)", (() => { try { U2.usdGuard("video_b1"); return true; } catch (e) { return false; } })());
+  ok("orçamento: o guard roda no passo central ANTES do envio, USD_BUDGET é erro fatal (aborta sem retry) e a telemetria expõe o gasto", /usdGuard\(name\);/.test(v5s) && /e\.code === "USD_BUDGET"/.test(v5s) && /usd: \(function \(\)/.test(v5s));
+}
