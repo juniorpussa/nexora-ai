@@ -5980,7 +5980,19 @@ function v5UsdDecide(rows, cfg, run8) {
   for (const r of rows || []) { const p = v5UsdParse(r.step); if (!p) continue; pool += p.cost; if (p.run === run8) perRun += p.cost; }
   return { pool, perRun, over: Boolean((cfg.pool && pool > cfg.pool + 1e-9) || (cfg.run && perRun > cfg.run + 1e-9)) };
 }
+// v9.1: ADMINISTRADOR (mesma lista de me.js: ADMIN_EMAIL, ADMIN_EMAILS e o e-mail comercial padrão) NÃO sofre o teto de pool/produção (V5_USD_BUDGET/V5_USD_PER_RUN) — sem alterar variáveis no Cloudflare nem redeploy.
+// O livro de reservas continua sendo gravado (contabilidade/auditoria) e a proteção contra cobrança duplicada (token de sessão, regenToken, clientRun, guarda de duplo clique) permanece. Usuários comuns continuam sujeitos ao teto.
+function v5IsAdmin(env, user) {
+  const e = String(user?.email || "").trim().toLowerCase(); if (!e) return false;
+  return [env?.ADMIN_EMAIL, ...String(env?.ADMIN_EMAILS || "").split(/[,;\s]+/), "comercial@jcaatacadista.com"].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean).includes(e);
+}
 async function v5UsdReserve(env, user, tk, base, body) {
+  if (v5IsAdmin(env, user)) {
+    const cost = v5UsdCost(base, body), run8 = String(tk?.id || "").replace(/[^a-f0-9]/gi, "").slice(0, 8).toLowerCase();
+    const key = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4) + "|" + base + "|" + run8 + "|" + Math.round(cost * 100);
+    const ok = await v5JobPut(env, user.id, "usdpool", key, { state: "reserved" }).catch(() => false);
+    return { enabled: false, ok: true, admin: true, cost, cfg: { pool: 0, run: 0 }, release: ok ? () => v5JobPut(env, user.id, "usdpool", key, { state: "failed" }) : null };
+  }
   const cfg = v5UsdCfg(env); if (!cfg.pool && !cfg.run) return { enabled: false, ok: true };
   const cost = v5UsdCost(base, body), run8 = String(tk?.id || "").replace(/[^a-f0-9]/gi, "").slice(0, 8).toLowerCase();
   const key = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4) + "|" + base + "|" + run8 + "|" + Math.round(cost * 100);
@@ -6006,7 +6018,7 @@ async function handleV5Action(action, body, ctx) {
     }
     const token = await signV5Token(env, { uid: user.id, sec, layout, id: crypto.randomUUID() });
     if (!token) return jsonResponse({ error: "Segredo de assinatura ausente no servidor.", code: "V5_NO_SECRET" }, 500);
-    return jsonResponse({ ok: true, token, sec, layout, plan: v5BlockCount(sec, layout), actions: v5BlockCount(sec, layout).actions, creditsNeeded: need, charged: 0 });
+    return jsonResponse({ ok: true, token, sec, layout, admin: v5IsAdmin(ctx.env, user), plan: v5BlockCount(sec, layout), actions: v5BlockCount(sec, layout).actions, creditsNeeded: need, charged: 0 });
   }
   const tk = await verifyV5Token(env, body.token, user.id);
   if (!tk) return jsonResponse({ error: "Sessão do comercial V5.0 inválida ou expirada — gere novamente.", code: "V5_BAD_TOKEN" }, 400);
@@ -6025,6 +6037,7 @@ async function handleV5Action(action, body, ctx) {
     } catch (_) { return jsonResponse({ ok: true, manifest: null, charged: 0 }); }
   }
   if (action === "v5_budget") { // v8.3.2: consulta PRÉVIA (somente leitura, sem reserva e sem custo) do saldo do orçamento em US$
+    if (v5IsAdmin(env, user)) return jsonResponse({ ok: true, enabled: false, admin: true, charged: 0 });
     const cfg = v5UsdCfg(env); if (!cfg.pool && !cfg.run) return jsonResponse({ ok: true, enabled: false, charged: 0 });
     const rows = await v5UsdRows(env); if (!rows) return jsonResponse({ ok: false, enabled: true, error: "Controle financeiro indisponível.", code: "V5_USD_BUDGET", charged: 0 }, 402);
     const run8 = String(tk?.id || "").replace(/[^a-f0-9]/gi, "").slice(0, 8).toLowerCase(), d = v5UsdDecide(rows, cfg, run8), r2 = (x) => Number(x.toFixed(2));

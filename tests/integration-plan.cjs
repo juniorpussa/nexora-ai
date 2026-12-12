@@ -10,17 +10,18 @@ function findPw() { for (const d of [process.env.NX_PW, path.join(ROOT, "node_mo
 function findChrome() { return [process.env.NX_CHROME, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"].filter(Boolean).find((x) => fs.existsSync(x)); }
 async function loadHandler(srcText, tag) { const f = path.join(ROOT, "functions", "api", "__nx_tmp_" + tag + ".mjs"); fs.writeFileSync(f, srcText); process.on("exit", () => { try { fs.unlinkSync(f); } catch (_) {} }); return import(url.pathToFileURL(f).href); }
 function mkEnv() { return { SUPABASE_URL: "https://sb.test", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "service-test-secret", FAL_KEY: "fal-test", OPENROUTER_API_KEY: "or-test", NX_FALLBACK_SECRET: "sig-test-secret" }; }
-const calls = { fal: 0, other: [] };
+const calls = { fal: 0, other: [] }; let USER_EMAIL = "t@test.dev"; const POOL_ROWS = [{ step: "uabc|video_b2|abcd1234|3200" }];
 globalThis.fetch = async (u, opt) => {
   u = String(u);
   const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
-  if (/\/auth\/v1\/user/.test(u)) return J({ id: "user-1", email: "t@test.dev" });
+  if (/\/auth\/v1\/user/.test(u)) return J({ id: "user-1", email: USER_EMAIL });
+  if (/rpc\/(deduct|add)_credits|refund/.test(u)) return J([{ ok: true, new_balance: 990 }]);
   if (/profiles/.test(u)) return J([{ credits: 1000 }]);
-  if (/nx_v5_jobs/.test(u)) return (opt && opt.method && opt.method !== "GET") ? new Response("[]", { status: 201 }) : J([]);
+  if (/nx_v5_jobs/.test(u)) return (opt && opt.method && opt.method !== "GET") ? new Response("[]", { status: 201 }) : J(/client_run=eq.usdpool/.test(u) ? POOL_ROWS : []);
   if (/fal\.(run|ai|media)|queue\.fal/.test(u)) { calls.fal++; return J({ error: "bloqueado no teste" }, 500); }
   calls.other.push(u.slice(0, 60)); return J({}, 500);
 };
-async function call(h, body) { const req = new Request("https://x.test/api/generate", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer tok", "x-nx-intent": "user" }, body: JSON.stringify(body) }); const r = await h.onRequestPost({ request: req, env: mkEnv() }); let j = {}; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }
+async function call(h, body, envx) { const req = new Request("https://x.test/api/generate", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer tok", "x-nx-intent": "user" }, body: JSON.stringify(body) }); const r = await h.onRequestPost({ request: req, env: Object.assign(mkEnv(), envx || {}) }); let j = {}; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }
 (async () => {
   const pw = findPw(), exe = findChrome(); if (!pw || !exe) { console.log("PULADO: playwright-core/navegador ausente"); process.exit(0); }
   const br = await pw.chromium.launch({ executablePath: exe, headless: true }), page = await br.newPage();
@@ -48,6 +49,16 @@ async function call(h, body) { const req = new Request("https://x.test/api/gener
   ok("nenhuma chamada ao fornecedor (fal) nos casos recusados", calls.fal === f0, { fal: calls.fal - f0 });
   const sem = await call(H, { task: "v5_start", durationSec: 15 });
   ok("v5_start sem plano → layout 2 (padrão V8.8+) e créditos idênticos (total de clipes pagos inalterado)", sem.s === 200 && sem.j.layout === 2 && sem.j.creditsNeeded === (await call(H, { task: "v5_start", durationSec: 15, plan: plans["15/1"] })).j.creditsNeeded, sem.j);
+  console.log("\n2b. v9.1 — administrador sem teto de orçamento; usuário comum continua protegido");
+  const CAP = { V5_USD_BUDGET: "31.99", V5_USD_PER_RUN: "5.98" }, tkc = await call(H, { task: "v5_start", durationSec: 15, plan: plans["15/2"] });
+  const bc = await call(H, { task: "v5_budget", token: tkc.j.token }, CAP), sc = await call(H, { task: "v5_step", token: tkc.j.token, step: "video_bp:0", clientRun: "t|c", imageUrl: "https://v3.fal.media/x.png" }, CAP);
+  ok("usuário comum: pool esgotado (32,00 de 31,99 + passo 0,35) → 402 V5_USD_BUDGET sem chamar a fal", sc.s === 402 && sc.j.code === "V5_USD_BUDGET" && bc.j.enabled === true, { s: sc.s, c: sc.j.code });
+  USER_EMAIL = "comercial@jcaatacadista.com";
+  const ta = await call(H, { task: "v5_start", durationSec: 15, plan: plans["15/2"] }, CAP), fa0 = calls.fal;
+  ok("administrador: v5_start marca admin e v5_budget informa teto desligado", ta.j.admin === true && (await call(H, { task: "v5_budget", token: ta.j.token }, CAP)).j.enabled === false);
+  const sa = await call(H, { task: "v5_step", token: ta.j.token, step: "video_bp:0", clientRun: "t|a", imageUrl: "https://v3.fal.media/x.png" }, CAP);
+  ok("administrador: o mesmo passo NÃO é bloqueado por orçamento (segue ao fornecedor; mock falha → estorno)", sa.j.code !== "V5_USD_BUDGET" && calls.fal > fa0, { s: sa.s, c: sa.j.code, fal: calls.fal - fa0 });
+  USER_EMAIL = "t@test.dev";
   console.log("\n3. REPRODUÇÃO do defeito original: servidor da V8.8 (5d0d167) × plano da V8.8");
   let old = ""; for (const cwd of [ROOT, process.env.NX_REPO, "C:/Users/JoséP/Downloads/NEXORA"].filter(Boolean)) { if (old) break; try { old = cp.execFileSync("git", ["show", "5d0d167:functions/api/generate.js"], { cwd, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }).toString("utf8"); } catch (e) { old = ""; } }
   if (!old) ok("histórico git disponível para reproduzir o HTTP 400", false, "git show falhou (clone raso?)");

@@ -821,7 +821,7 @@
   // v8.0 CONTROLE DE ORÇAMENTO EM US$ (conta fal.ai do dono): ativo quando localStorage.nxUsdCap > 0 (ex.: "7"). Estimativas CONSERVADORAS por passo (documentadas pela fal);
   // cada envio pago é recusado ANTES de sair se gasto + custo do passo > teto (nunca ultrapassa), e o gasto estimado entra na telemetria. Reaproveitar clipe/mockup não gasta.
   var USD_STEP = { hand: 0.03, cutout: 0.01, still_hook: 0.05, still_stage: 0.05, still_studio: 0.05, still_platform: 0.05, still_action: 0.05, mockup: 0.15, video_b1: 0.70, video_b2: 0.35, video_bp: 0.35, video_b3: 0.35 };
-  function usdCap() { try { var v = Number(localStorage.getItem("nxUsdCap")); return v > 0 ? v : 0; } catch (e) { return 0; } }
+  function usdCap() { if (window.__nxV5Admin) return 0; try { var v = Number(localStorage.getItem("nxUsdCap")); return v > 0 ? v : 0; } catch (e) { return 0; } }
   function usdLedger() { var l = window.__nxUsd; if (!l || l.cap !== usdCap()) { l = window.__nxUsd = { cap: usdCap(), spent: l && l.cap === usdCap() ? l.spent : 0, passos: l && l.cap === usdCap() ? l.passos : [] }; } return l; }
   function usdGuard(name) {
     var l = usdLedger(); if (!l.cap) return; var base = String(name).split(":")[0], c = USD_STEP[base] || 0.05;
@@ -1802,7 +1802,7 @@
     var progOn = true, progJobs = [], progAudit = function () { return Promise.resolve(); }, progTries = {};
     var gateR = gatePreGeracao(sec, {}); window.__nxV5Gate = gateR;
     if (!gateR.ok) throw new Error("Plano cinematográfico bloqueado ANTES de gastar créditos: " + gateR.bloqueios.map(function (b) { return b.id + (b.info ? " (" + b.info + ")" : ""); }).join("; "));
-    var startSession = async function () { var run = await api({ task: "v5_start", durationSec: sec, plan: blocks(sec).map(function (b) { return b.kind + ":" + b.variant; }) }, signal); cache.token = run.token; cache.tokenAt = Date.now(); cache.regen = {}; };
+    var startSession = async function () { var run = await api({ task: "v5_start", durationSec: sec, plan: blocks(sec).map(function (b) { return b.kind + ":" + b.variant; }) }, signal); cache.token = run.token; window.__nxV5Admin = Boolean(run.admin); cache.tokenAt = Date.now(); cache.regen = {}; };
     if (!cache.token || Date.now() - (cache.tokenAt || 0) > 5 * 3600 * 1000) { all("autorizando créditos V5.5..."); await startSession(); }
     // v8.3.2: VERIFICAÇÃO PRÉVIA do orçamento para CONCLUIR esta produção (só as etapas pendentes + margem de regeneração) — recusa ANTES de qualquer chamada paga
     var preflightBudget = async function () {
@@ -2338,7 +2338,7 @@
     rep.ausente.push("foto do produto (dispensável: os 9 clipes já foram gerados)", "locução original (não foi guardada: precisa ser sintetizada de novo — serviço pago, só com sua autorização)");
     return rep;
   }
-  async function v82Token(sec) { var r = await api({ task: "v5_start", durationSec: sec }); return r.token; }
+  async function v82Token(sec) { var r = await api({ task: "v5_start", durationSec: sec }); window.__nxV5Admin = Boolean(r.admin); return r.token; }
   async function listRecoverable() { var tk = await v82Token(15), r = await api({ task: "v5_runs", token: tk }); return (r && r.runs) || []; }
   async function resumeRun(runKey, noArm) {
     var sec = Number(String(runKey).split("|")[0]) || 15, tk = await v82Token(sec);
