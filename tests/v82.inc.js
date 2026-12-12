@@ -66,8 +66,8 @@
 }
 { // V8.3.4 — FINALIZAR MONTAGEM MP4: sem foto/Hero, duração da produção recuperada, sem geração, voz só com autorização
   const ix = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
-  ok("FINALIZAR: o modo só existe com TODOS os clipes retomados (9/9) e consome o sinal (uso único)", /finalizeMode = Boolean\(window\.__nxV5FinalizeGo && nxRR0 && Array\.isArray\(nxRR0\.urls\) && nxRR0\.urls\.length > 0 && nxRR0\.urls\.every\(Boolean\)\)/.test(ix) && /window\.__nxV5FinalizeGo = false;/.test(ix));
-  ok("FINALIZAR: foto do produto e Hero PNG não são exigidos; a duração vem da produção (rr.sec), não do seletor", /if \(!uploadedBase64 && !finalizeMode && !partialRestored\)/.test(ix) && /if \(!finalizeMode && !partialRestored && !window\.NX_ARE_DUAL_ANGLES_READY\(\)\)/.test(ix) && /targetSec = finalizeMode \? nxRR0\.sec/.test(ix) && /\.\.\.\(finalizeMode \? \{\} : \{ hero:/.test(ix));
+  ok("FINALIZAR: o modo só existe com TODOS os clipes retomados (9/9); o sinal NÃO é consumido no clique (v8.5.3) — só resumeComplete/Criar novo o limpam", /finalizeMode = Boolean\(window\.__nxV5FinalizeGo && nxRR0 && Array\.isArray\(nxRR0\.urls\) && nxRR0\.urls\.length > 0 && nxRR0\.urls\.every\(Boolean\)\)/.test(ix) && !/window\.__nxV5FinalizeGo = false;\n      \/\/ v8\.5\.2/.test(ix) && /window\.__nxV5FinalizeGo = false;/.test(v5s));
+  ok("FINALIZAR: foto do produto e Hero PNG não são exigidos; a duração vem da produção (rr.sec), não do seletor", /if \(!uploadedBase64 && !finalizeMode && !partialRestored\)/.test(ix) && /if \(!finalizeMode && !partialRestored && !window\.NX_ARE_DUAL_ANGLES_READY\(\)\)/.test(ix) && /targetSec = \(finalizeMode \|\| nxResumeActive\) \? nxRR0\.sec/.test(ix) && /\.\.\.\(finalizeMode \? \{\} : \{ hero:/.test(ix));
   ok("FINALIZAR: botão específico, desabilitado até 9/9; confirmação explícita ANTES da locução paga (Cancelar = sem locução); retomada sem regeneração", /id="nxV83BtnFinalize" disabled/.test(v5s) && /window\.confirm\("Locução/.test(v5s) && /vt\.checked = voz/.test(v5s) && /noRegen: nxResumedNoSpend/.test(ix));
 }
 { // V8.3.7 — finalizeMode no escopo CORRETO (btnBuild) e nunca em executeRemoveBackground
@@ -116,4 +116,15 @@
   const hs = new Function("v5Theme", fns + "; return v5HeroSurface;")((k) => k || "generic");
   const themes = ["sport", "beauty", "tech", "fashion", "home", "auto", "pet", "luxury", "food", "appliance", "tools", "kids", "outdoor", "generic"];
   ok("V8.5.1: 14 temas × 3 salts produzem superfícies de hero variadas (≥ 20 distintas), nenhuma com mármore preto", new Set(themes.flatMap((th) => [0, 1, 2].map((sl) => hs(th, sl)))).size >= 20 && themes.every((th) => [0, 1, 2].every((sl) => !/black marble/i.test(hs(th, sl)))));
+}
+
+{
+  const idx = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8"), gs = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "generate.js"), "utf8");
+  ok("V8.5.3: a trava de chamadas pagas é o PRIMEIRO script do <head> (antes de qualquer outro wrapper de fetch) e exige gesto confiável/lease", idx.indexOf("NX_PAID") > 0 && idx.indexOf("NX_PAID") < idx.indexOf("<script src") && /PAID_NOT_AUTHORIZED/.test(idx) && /e\.isTrusted/.test(idx) && /x-nx-intent/.test(idx));
+  ok("V8.5.3: servidor recusa (412) ação paga sem o cabeçalho x-nx-intent", /NX_PAID_INTENT\.has\(action\)/.test(gs) && /PAID_NOT_AUTHORIZED[\s\S]{0,80}412/.test(gs) && /"v5_step"/.test(gs.slice(gs.indexOf("const NX_PAID_INTENT"), gs.indexOf("const NX_PAID_INTENT") + 300)));
+  ok("V8.5.3: higienização automática (NX_AUTO_CLEAN_TRIGGER) só após gesto confiável recente e sem retomada pendente; nunca em recarga/restauração", /window\.NX_PAID\.recent\(90000\)/.test(idx) && /__nxAutoCleanDeferred/.test(idx));
+  ok("V8.5.3: a duração da retomada vem da produção original (nunca do seletor) e os marcadores não são consumidos cedo", /targetSec = \(finalizeMode \|\| nxResumeActive\) \? nxRR0\.sec/.test(idx) && !/window\.__nxV5PartialGo = false;\n      if \(!uploadedBase64/.test(idx));
+  ok("V8.5.3: resumeComplete só é chamado após o MP4 exportado (renderResultStage) e NÃO no término de generate()", /renderResultStage\(out, session[\s\S]{0,480}resumeComplete\(\)/.test(idx) && !/readyClipUrls\.every\(Boolean\)\) resumeComplete/.test(v5s));
+  ok("V8.5.3: clipes antigos só entram em retomada explícita (nunca em novo comercial)", /rr\.urls\)\s*&&\s*\(nxResumeActive \|\| finalizeMode\)/.test(idx));
+  ok("V8.5.3: painel permanente de recuperação independe do painel de tempos; varredura sem armar nem gastar", /id = "nxRecBar"/.test(v5s) && /resumeRun\(key, true\)/.test(v5s) && /if \(noArm\)/.test(v5s) && /function armRun/.test(v5s) && /recBudgetOk\(pl\)/.test(v5s));
 }

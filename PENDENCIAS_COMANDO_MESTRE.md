@@ -272,3 +272,8 @@ Sem expor chave: botão "TESTE 04" no painel de homologação (conta em `HOMOLOG
 - Causa-raiz da volta à higienização: retomada de uso único limpa ao clicar + produção parcial exigia foto/hero (não persistidos) → fluxo novo. Corrigido (persistência, snapshot local, painel, botão parcial).
 - Débito de 30 créditos: NÃO comprovado como duplicidade (não há acesso ao banco). Consulta: supabase/consulta_extrato_creditos_v852.sql.
 - A produção V8.5.1 já interrompida NÃO tem snapshot (foi criada antes): retomar exige reenviar a MESMA foto (higienização + mockup do pendente).
+
+## V8.5.3 — correção crítica de estabilidade (retomada)
+- Causas-raiz: (1) higienização automática disparada ao restaurar a foto (sem gate); (2) retomada parcial pegava a duração do seletor (revertia a 10 s) e consumia os marcadores no clique; (3) painel de retomada só existia junto do painel de tempos; (4) `resumeComplete` era chamado ao fim de `generate()`, antes do MP4 exportado.
+- Corrigido: trava paga cliente+servidor, painel permanente + motor de recuperação, duração original, marcadores persistentes, conclusão só após export. Teste: `tests/e2e-recovery.cjs`.
+- Pendente/não medido: o snapshot local (foto/hero/mockups) só existe para produções feitas a partir da V8.5.2; produções anteriores exigem reenviar a MESMA foto (higienização + recorte + mockup do clipe pendente, custo informado antes). Custos continuam ESTIMADOS.

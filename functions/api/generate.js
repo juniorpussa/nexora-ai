@@ -820,6 +820,7 @@ const ACTION_CREDIT_COSTS = {
   remove_bg: 1,
 };
 
+const NX_PAID_INTENT = new Set(["v5_step", "submit_scene", "generate_angle", "submit_clip", "submit_music", "clone_voice", "submit_tts", "remove_bg", "sport_scene_still"]);
 const ACTION_DESCRIPTIONS = {
   get_options: "Listagem de modelos de conversão e trilhas",
   select_prompt: "Seleção inteligente de prompt e prévia de exemplo",
@@ -6113,6 +6114,11 @@ export async function onRequestPost(context) {
     const action = ACTION_ALIASES[rawAction] || rawAction;
     const sportStillKey = rawAction === "sport_scene_still" ? String(body.stillKey || "").trim() : ""; // v189: allowlist — o cliente só escolhe a chave, o prompt é montado aqui
     if (rawAction === "sport_scene_still" && !SPORT_STILLS[sportStillKey]) return jsonResponse({ error: "stillKey inválida.", code: "BAD_STILL_KEY" }, 400);
+
+    // v8.5.3: chamada PAGA exige intenção explícita do usuário (cabeçalho x-nx-intent: user, só enviado pelo cliente após gesto confiável/lease); recarga, login e restauração nunca gastam
+    if (NX_PAID_INTENT.has(action) || NX_PAID_INTENT.has(rawAction)) {
+      if (String(request.headers.get("x-nx-intent") || "").toLowerCase() !== "user") return jsonResponse({ error: "Chamada paga bloqueada: falta autorização explícita do usuário.", code: "PAID_NOT_AUTHORIZED", charged: 0 }, 412);
+    }
 
     // AÇÕES GRATUITAS (0 CRÉDITOS)
     if (action === "get_options") {
