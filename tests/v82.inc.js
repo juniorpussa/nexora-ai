@@ -36,3 +36,10 @@
   ok("V8.3: o manifesto não entra na lista de produções recuperáveis (só 'done')", /state=eq\.done&client_run=neq\.usdpool/.test(gs));
   ok("V8.3: orçamento em US$ — reserva grava ANTES de somar e só pode SOBRE-contar (nunca estourar); débito de créditos e estorno intactos", /if \(!\(await v5JobPut\(env, user\.id, "usdpool", key, \{ state: "reserved" \}\)\)\)/.test(gs) && /refundUserCredits\(env, user\.id, debited/.test(gs));
 }
+{
+  const v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
+  ok("V8.3: concorrência inicial 10 (todas as cenas de uma vez) com recuo proporcional em 429 (2–5) — evita as 2 ondas medidas no CSV de 12/12", /gs\.limit = 10/.test(v5s) && /Math\.max\(2, Math\.min\(5, gs\.active - 1\)\)/.test(v5s));
+  ok("V8.3: regeneração de clipe de produto reaproveita o mockup aprovado (não paga outro mockup) e só troca a semente do vídeo", /salt && cache\["bpFrame" \+ b\.variant \+ "s0"\]\) cache\[fk\] = cache\["bpFrame" \+ b\.variant \+ "s0"\]/.test(v5s));
+  const est = new Function(v5s.slice(v5s.indexOf("function productCount"), v5s.indexOf("function planRange")) + v5s.slice(v5s.indexOf("function usdEstimate"), v5s.indexOf("function usdEstimate") + 700).split("\n")[0] + "; return usdEstimate;")();
+  ok("custo estimado de um comercial de 15 s = US$ 4,54 (informado ao usuário antes de qualquer chamada paga)", est(15) === 4.54);
+}

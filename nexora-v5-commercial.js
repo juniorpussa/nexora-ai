@@ -1540,10 +1540,10 @@
     };
     // concorrência GLOBAL máxima de 2 jobs no fal.ai (imagem + vídeo): cada job (submit + polling) ocupa 1 vaga
     var gs = window.__nxV5Sem || (window.__nxV5Sem = { active: 0, q: [] });
-    if (!gs.limit) gs.limit = 5; /* v8.1: 5 jobs simultâneos (era 3) — com os 9 clipes em ondas de 3 o tempo de parede era o gargalo; recuo para 2 ao detectar 429 mantido */ // V5.7: concorrência adaptativa — começa em 3 jobs simultâneos; recua para 2 (permanente na sessão) ao detectar rate-limit/instabilidade
+    if (!gs.limit) gs.limit = 10; /* v8.3: CSV de 12/12 provou 2 ondas (5 + 4 clipes: 02:16:40→02:21:35, depois 02:21:36→02:27:59) por causa do limite 5; com 9 clipes + imagens o limite 10 envia tudo de uma vez; recua em 429 */ /* v8.1: 5 jobs simultâneos (era 3) — com os 9 clipes em ondas de 3 o tempo de parede era o gargalo; recuo para 2 ao detectar 429 mantido */ // V5.7: concorrência adaptativa — começa em 3 jobs simultâneos; recua para 2 (permanente na sessão) ao detectar rate-limit/instabilidade
     var acquire = function () { return new Promise(function (res) { var go = function () { gs.active++; res(); }; if (gs.active < gs.limit) go(); else gs.q.push(go); }); };
     var release = function () { gs.active--; while (gs.q.length && gs.active < gs.limit) { var n = gs.q.shift(); n(); } };
-    var noteLimit = function (e) { if (gs.limit > 2 && e && (e.status === 429 || /429|rate.?limit|too many|concurren|exhausted concurrent/i.test(String(e.message || "")))) { gs.limit = 2; console.warn("[V5.7] rate-limit detectado — concorrência reduzida para 2 jobs"); } };
+    var noteLimit = function (e) { if (gs.limit > 2 && e && (e.status === 429 || /429|rate.?limit|too many|concurren|exhausted concurrent/i.test(String(e.message || "")))) { gs.limit = Math.max(2, Math.min(5, gs.active - 1)); console.warn("[V8.3] rate-limit detectado — concorrência reduzida para " + gs.limit + " jobs"); } };
     var timed = function (name, fn) { var t0 = Date.now(); return fn().then(function (r) { tmMark(name, Date.now() - t0); return r; }, function (e) { tmMark(name + " (falha)", Date.now() - t0); throw e; }); };
     var errLog = function (name, e) { console.error("[V5] ERRO REAL do passo " + name + ":", (e && e.status ? "HTTP " + e.status + " • " : "") + (e && e.message || e)); };
     var tagErr = function (name, e) { if (e && e.message && e.message.indexOf(name) !== 0 && !e.__tagged) { e.message = name + " → " + e.message; e.__tagged = true; } return e; };
@@ -1727,6 +1727,7 @@
           await getCut();
           var pk = "plat" + b.variant + "s" + salt;
           var fk = "bpFrame" + b.variant + "s" + salt;
+          if (!cache[fk] && salt && cache["bpFrame" + b.variant + "s0"]) cache[fk] = cache["bpFrame" + b.variant + "s0"]; /* v8.3: regeneração reaproveita o mockup JÁ APROVADO (fidelidade ok) e só muda a semente do vídeo — economiza 1 mockup (US$ 0,15) + auditoria + ~1 min por regeneração (CSV: 2 mockups às 02:27 antes dos 2 bp extras) */
           if (!cache[fk]) cache[fk] = await premiumFrame(1 + (b.variant % 2), [i], salt + 2 * Math.floor(b.variant / 2)); // v8.0: direção 2 (lateral) / 3 (detalhe) alternadas
           if (!cache[fk]) { var plat = cache[pk] || (cache[pk] = await imgStep("still_platform:" + b.variant, salt ? { salt: salt } : {}, "plataforma premium " + (b.variant + 1), [i])); cache[fk] = await compose(await urlToBlob(plat), cache.cutData, 0.44, 0.67); }
           var extra = { imageUrl: cache[fk], salt: salt }; if (regenToken) extra.regenToken = regenToken;
