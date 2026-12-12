@@ -17,7 +17,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     clips.push(f);
   }
   const v5src = fs.readFileSync(path.join(ROOT, "nexora-v5-commercial.js"), "utf8");
-  const blocksOf = new Function(v5src.slice(v5src.indexOf("function productCount"), v5src.indexOf("function planRange")) + "; return blocks;")();
+  const blocksOf = new Function(v5src.slice(v5src.indexOf("var LAYOUT = 2;"), v5src.indexOf("function planRange")) + "; return blocks;")();
   const stepsOf = (sec) => blocksOf(sec).map((b) => (b.kind === "b1" ? "video_b1" : b.kind === "b3" ? "video_b3" : "video_" + b.kind + ":" + b.variant));
   const SECS = (process.argv.find((a) => a.startsWith("--sec=")) || "--sec=10,15,20,30").slice(6).split(",").map(Number);
   // mp4-muxer (CDN gratuito, versão fixa do app) — baixado uma vez para o teste ser determinístico; sem ele o app cai no MediaRecorder (FPS/duração variáveis)

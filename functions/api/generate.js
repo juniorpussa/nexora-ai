@@ -5858,19 +5858,30 @@ function v5Prompts(themeKey, actionIdx, salt, opts) {
 }
 // V5.5: PRODUTO = ~60% do tempo de tela. 15s = Bloco 1 (impacto + palco do produto) + clipes de ação (vídeo real) + clipes de PRODUTO (plataforma premium) + Hero.
 // O total de clipes pagos por duração é o mesmo da V5.4 (4/6/7/11), apenas redistribuído: custo em créditos inalterado.
-function v5BlockCount(sec) {
+// v9.0: FONTE ÚNICA do plano. Layout 2 (padrão, V8.8+): produto protagonista (15 s = b1 + 4 produto + 1 demo + 2 personagens + b3). Layout 1 (≤ V8.7): 5 ação + 2 produto.
+// O cliente envia o plano (kind:variant) em v5_start; o servidor VALIDA contra os layouts conhecidos ANTES de qualquer chamada paga e grava o layout no token (retomadas usam o plano ORIGINAL do manifesto).
+function v5BlockCount(sec, layout) {
   const s = Number(sec) || 15;
-  const total = s <= 12 ? 4 : s <= 17 ? 7 : s <= 24 ? 7 : 11; // v6.5: 15 s = 9 cenas independentes (b1 + 5 ação + 2 produto + b3) = +1 clipe b2 (+3 créditos)
-  const products = s <= 12 ? 1 : s <= 17 ? 2 : s <= 24 ? 3 : 4;
+  const total = s <= 12 ? 4 : s <= 17 ? 7 : s <= 24 ? 7 : 11; // total de clipes pagos (b2 + bp) — idêntico nos dois layouts
+  const products = Number(layout) === 1 ? (s <= 12 ? 1 : s <= 17 ? 2 : s <= 24 ? 3 : 4) : (s <= 12 ? 2 : s <= 24 ? 4 : 6);
   return { actions: total - products, products, stills: 0, total };
 }
-function v5DemoVariant(sec) { return Math.floor(v5BlockCount(sec).actions / 2); }
-function v5TotalCredits(sec) {
-  const bc = v5BlockCount(sec);
+function v5LayoutFromPlan(sec, plan) { // plan: ["b1:0","bp:0","b2:0",...] ou {actions, products}; devolve 1|2 ou 0 (inválido); sem plano => 2
+  if (plan === undefined || plan === null) return 2;
+  let a = 0, p = 0, b1 = 0, b3 = 0;
+  if (Array.isArray(plan)) { for (const x of plan.slice(0, 40)) { const k = String(x || "").split(":")[0]; if (k === "b2") a++; else if (k === "bp") p++; else if (k === "b1") b1++; else if (k === "b3") b3++; else return 0; } if (b1 !== 1 || b3 !== 1) return 0; }
+  else if (typeof plan === "object") { a = Number(plan.actions); p = Number(plan.products); }
+  else return 0;
+  for (const l of [2, 1]) { const bc = v5BlockCount(sec, l); if (bc.actions === a && bc.products === p) return l; }
+  return 0;
+}
+function v5DemoVariant(sec, layout) { return Math.floor(v5BlockCount(sec, layout).actions / 2); }
+function v5TotalCredits(sec, layout) {
+  const bc = v5BlockCount(sec, layout);
   return V5_CREDITS.video_b1 + V5_CREDITS.video_b3 + V5_CREDITS.video_b2 * bc.actions + V5_CREDITS.video_bp * bc.products;
 }
-function v5StepAllowed(step, sec) {
-  const bc = v5BlockCount(sec);
+function v5StepAllowed(step, sec, layout) {
+  const bc = v5BlockCount(sec, layout);
   if (["hand", "cutout", "still_hook", "still_stage", "still_studio", "video_b1", "video_b3"].includes(step)) return true;
   if (/^mockup:[0-3]$/.test(step)) return true; // v8.0: mockup premium (Nano Banana Pro), 4 direções
   const m = /^(still_action|video_b2|still_platform|video_bp):(\d+)$/.exec(step);
@@ -5986,14 +5997,16 @@ async function handleV5Action(action, body, ctx) {
   const { env, falKey, user } = ctx;
   if (action === "v5_start") {
     const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.sec) || 15));
-    const need = v5TotalCredits(sec);
+    const layout = v5LayoutFromPlan(sec, body.plan);
+    if (!layout) return jsonResponse({ error: "Plano da produção incompatível com o servidor (V5_PLAN_MISMATCH). Nada foi gerado nem cobrado; atualize a página (Ctrl+F5).", code: "V5_PLAN_MISMATCH", charged: 0, esperado: [2, 1].map((l) => v5BlockCount(sec, l)) }, 400);
+    const need = v5TotalCredits(sec, layout);
     const bal = await readUserCredits(env, user.id);
     if (bal !== null && bal < need) {
       return jsonResponse({ error: `Seus créditos não cobrem o comercial V5.0 de ${sec}s (necessário: ${need}, saldo: ${bal}). Recarregue seu saldo ou assine um plano.`, code: "INSUFFICIENT_CREDITS", credits: bal }, 402);
     }
-    const token = await signV5Token(env, { uid: user.id, sec, id: crypto.randomUUID() });
+    const token = await signV5Token(env, { uid: user.id, sec, layout, id: crypto.randomUUID() });
     if (!token) return jsonResponse({ error: "Segredo de assinatura ausente no servidor.", code: "V5_NO_SECRET" }, 500);
-    return jsonResponse({ ok: true, token, sec, actions: v5BlockCount(sec).actions, creditsNeeded: need, charged: 0 });
+    return jsonResponse({ ok: true, token, sec, layout, plan: v5BlockCount(sec, layout), actions: v5BlockCount(sec, layout).actions, creditsNeeded: need, charged: 0 });
   }
   const tk = await verifyV5Token(env, body.token, user.id);
   if (!tk) return jsonResponse({ error: "Sessão do comercial V5.0 inválida ou expirada — gere novamente.", code: "V5_BAD_TOKEN" }, 400);
@@ -6019,7 +6032,7 @@ async function handleV5Action(action, body, ctx) {
   }
   if (action === "v5_runs") return jsonResponse({ ok: true, runs: await v5RunList(env, user.id), charged: 0 });
   const step = String(body.step || "").trim();
-  if (!v5StepAllowed(step, tk.sec)) return jsonResponse({ error: "Passo V5.0 não permitido.", code: "V5_BAD_STEP" }, 400);
+  if (!v5StepAllowed(step, tk.sec, tk.layout)) return jsonResponse({ error: "Passo V5.0 não permitido.", code: "V5_BAD_STEP" }, 400);
   if (action === "v5_job_mark") { // o cliente informa o desfecho do job (concluído com a URL do vídeo, ou falho) — só informativo
     const done = body.state === "done" && /^https:\/\/[a-z0-9.-]*fal\.(media|run|ai)\//i.test(String(body.videoUrl || ""));
     await v5JobPut(env, user.id, body.clientRun, step, done ? { state: "done", video_url: String(body.videoUrl).slice(0, 600) } : { state: "failed" });
@@ -6031,7 +6044,7 @@ async function handleV5Action(action, body, ctx) {
   // V5.5: atividade distinta por cena (o cliente repassa a atividade já escolhida ao passo de vídeo e as já usadas em `avoid`); demo real = 1 cena por comercial
   const idRx = /^[a-z0-9_]{2,24}$/;
   const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((x) => String(x || "")).filter((x) => idRx.test(x)).slice(0, 16);
-  const isDemoScene = (base === "still_action" || base === "video_b2") && idx === v5DemoVariant(tk.sec);
+  const isDemoScene = (base === "still_action" || base === "video_b2") && idx === v5DemoVariant(tk.sec, tk.layout);
   const chosen = v5FindActivity(body.theme, body.activity);
   const P = v5Prompts(body.theme, idx, salt, { avoid, activity: chosen || undefined, demo: isDemoScene, demoKey: body.demoKey, kind: body.kind });
   const isVideo = base.startsWith("video_");

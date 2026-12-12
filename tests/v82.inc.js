@@ -40,7 +40,7 @@
   const v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
   ok("V8.3: concorrência inicial 10 (todas as cenas de uma vez) com recuo proporcional em 429 (2–5) — evita as 2 ondas medidas no CSV de 12/12", /gs\.limit = 10/.test(v5s) && /Math\.max\(2, Math\.min\(5, gs\.active - 1\)\)/.test(v5s));
   ok("V8.3: regeneração de clipe de produto reaproveita o mockup aprovado (não paga outro mockup) e só troca a semente do vídeo", /salt && cache\["bpFrame" \+ b\.variant \+ "s0"\]\) cache\[fk\] = cache\["bpFrame" \+ b\.variant \+ "s0"\]/.test(v5s));
-  const est = new Function(v5s.slice(v5s.indexOf("function productCount"), v5s.indexOf("function planRange")) + v5s.slice(v5s.indexOf("function usdEstimate"), v5s.indexOf("function usdEstimate") + 700).split("\n")[0] + "; return usdEstimate;")();
+  const est = new Function(v5s.slice(v5s.indexOf("var LAYOUT = 2;"), v5s.indexOf("function planRange")) + v5s.slice(v5s.indexOf("function usdEstimate"), v5s.indexOf("function usdEstimate") + 700).split("\n")[0] + "; return usdEstimate;")();
   ok("custo estimado de um comercial de 15 s = US$ 4,84 (v8.8: +2 mockups Nano Banana para 4 apresentações distintas; informado antes de qualquer chamada paga)", est(15) === 4.84);
 }
 { // V8.3.2 — orçamento insuficiente ANTES e DURANTE a produção (simulação gratuita sobre as funções reais)

@@ -13,7 +13,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nxe2er-")), clip = path.join(dir, "c.mp4");
   cp.execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=720x1280:r=24:d=5", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", clip]);
   const v5src = fs.readFileSync(path.join(ROOT, "nexora-v5-commercial.js"), "utf8");
-  const blocksOf = new Function(v5src.slice(v5src.indexOf("function productCount"), v5src.indexOf("function planRange")) + "; return blocks;")();
+  const blocksOf = new Function(v5src.slice(v5src.indexOf("var LAYOUT = 2;"), v5src.indexOf("function planRange")) + "; return blocks;")();
   const STEPS = blocksOf(15).map((b) => (b.kind === "b1" ? "video_b1" : b.kind === "b3" ? "video_b3" : "video_" + b.kind + ":" + b.variant)), MISSING = STEPS.indexOf("video_bp:1");
   const browser = await pw.chromium.launch({ executablePath: exe, headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } }), page = await ctx.newPage();

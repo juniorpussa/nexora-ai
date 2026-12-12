@@ -16,7 +16,7 @@ const norm = (t) => String(t || "").replace(/\s+/g, " ").trim();
   cp.execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=13.6:sample_rate=22050", "-ac", "1", wav]);
   let MUXER = ""; try { MUXER = await (await fetch("https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.4/build/mp4-muxer.min.js")).text(); } catch (e) {}
   const v5src = fs.readFileSync(path.join(ROOT, "nexora-v5-commercial.js"), "utf8");
-  const blocksOf = new Function(v5src.slice(v5src.indexOf("function productCount"), v5src.indexOf("function planRange")) + "; return blocks;")();
+  const blocksOf = new Function(v5src.slice(v5src.indexOf("var LAYOUT = 2;"), v5src.indexOf("function planRange")) + "; return blocks;")();
   const STEPS = blocksOf(15).map((b) => (b.kind === "b1" ? "video_b1" : b.kind === "b3" ? "video_b3" : "video_" + b.kind + ":" + b.variant));
   const SCRIPT = "Creatina Hardcore chegou para o seu treino! A embalagem com lacre garante a dose certa. Veja a composição e os detalhes de perto. Misture uma dose no shaker e prepare em segundos. Mais energia para cada série. Toque na sacolinha e garanta a sua!";
   const WORDS = SCRIPT.split(/\s+/), CHUNKS = WORDS.map((w, i) => ({ text: w, timestamp: [Number((0.2 + i * (13.2 / WORDS.length)).toFixed(3)), Number((0.2 + (i + 0.85) * (13.2 / WORDS.length)).toFixed(3))] }));
