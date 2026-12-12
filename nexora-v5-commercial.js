@@ -42,8 +42,15 @@
   function stgRender() {
     if (!document.body) return;
     var el = document.getElementById("nxV5TimePanel");
-    if (!el) { el = document.createElement("div"); el.id = "nxV5TimePanel"; el.style.cssText = "position:fixed;right:10px;bottom:10px;z-index:99999;background:rgba(8,12,20,.94);border:1px solid #334155;border-radius:10px;padding:8px 10px;font:11px/1.55 system-ui,sans-serif;color:#cbd5e1;min-width:215px;max-width:290px;box-shadow:0 6px 24px rgba(0,0,0,.5);cursor:pointer"; el.title = "Tempos reais medidos (clique para recolher)"; el.addEventListener("click", function () { el.dataset.min = el.dataset.min === "1" ? "0" : "1"; stgRender(); }); document.body.appendChild(el); }
-    var now = Date.now(), run = false, h = '<b style="color:#fde047">⏱ Tempos reais da produção</b>';
+    if (!el) { /* v8.2: seção INTEGRADA (não flutuante) abaixo do preview/registros; recolhível; nunca sobrepõe botões/vídeo */
+      el = document.createElement("div"); el.id = "nxV5TimePanel";
+      el.style.cssText = "position:static;display:block;width:100%;box-sizing:border-box;margin-top:12px;background:rgba(8,12,20,.94);border:1px solid #334155;border-radius:10px;padding:8px 12px;font:11px/1.55 system-ui,sans-serif;color:#cbd5e1;cursor:pointer;overflow:hidden";
+      el.title = "Tempos reais medidos (clique para recolher/expandir)"; el.setAttribute("role", "button"); el.setAttribute("aria-expanded", "true");
+      el.addEventListener("click", function () { el.dataset.min = el.dataset.min === "1" ? "0" : "1"; el.setAttribute("aria-expanded", el.dataset.min === "1" ? "false" : "true"); stgRender(); });
+      var st = document.getElementById("stage"), host = st && st.closest ? (st.closest(".card") || st.parentNode) : null;
+      if (host && host.parentNode) host.parentNode.insertBefore(el, host.nextSibling); else document.body.appendChild(el);
+    }
+    var now = Date.now(), run = false, h = '<b style="color:#fde047">' + (el.dataset.min === "1" ? "▸" : "▾") + ' ⏱ Tempos reais da produção</b>';
     if (el.dataset.min !== "1") {
       STG_ORDER.forEach(function (k) {
         var x = STG[k], t;

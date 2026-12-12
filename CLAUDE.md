@@ -82,3 +82,10 @@ SaaS de vídeos 9:16 para TikTok Shop. Front: `index.html` + `nexora-cinema-ui.j
 - Custos são ESTIMADOS (`V5_USD_STEP`); o custo efetivo cobrado pela fal não é lido de volta.
 - Otimizações sem perda de qualidade já ativas: palco/estúdio T2I só se o mockup premium falhar; mockups aprovados (fidelidade ok, não inconclusivos) em cache de 24 h por produto; concorrência inicial 5 (recuo a 2 em 429); sync de jobs sem corrida.
 - Troca de modelo, redução de cenas/clipes ou de mockups só depois do Quality Lock (aprovação editorial do comercial real + registro de modelos, parâmetros, custo e tempo reais).
+
+## Regras permanentes v8.2 (prevalecem sobre instruções antigas em caso de conflito)
+- **ABORTED_RUN:** o erro chega prefixado pelo passo (`mockup:2 → ABORTED_RUN`); sempre casar com `/(^|→ )ABORTED_RUN$/`, nunca por igualdade. A causa original (motivo, passo, clipes prontos) fica em `window.__nxV82AbortCause` e `localStorage.nxV82AbortCause`. Aborto por teto de tempo / "usar prontos" / todos os clipes obrigatórios prontos segue para a montagem (nada pago é descartado); cancelamento do usuário e falta de recurso continuam tratados. Teste: `tests/v82.inc.js`.
+- **Painel de tempos** (`#nxV5TimePanel`) é seção integrada e recolhível abaixo do preview; nunca `position:fixed`.
+- **Reservas em US$ (`nx_v5_jobs`, `client_run="usdpool"`) só têm os estados `reserved`/`failed`** por desenho: "reserved" = estimativa reservada, NÃO cobrança confirmada (a fal não devolve o custo efetivo). Nunca apagar/liberar reserva cujo faturamento seja desconhecido; o orçamento de US$ 7,00 não é renovado nem aumentado.
+- **Recuperação:** jobs `done` em `nx_v5_jobs` guardam `video_url` (fal.media, acessível ≥ várias horas após a produção). Exportar via SQL (`select client_run, step, state, charged, video_url ...`), baixar e validar com ffprobe; nunca versionar URLs nem os MP4 recuperados. Checkouts Windows com `core.autocrlf=true` quebram regexes de `tests/run.js` (rodar os testes numa cópia LF).
+- Ainda NÃO medido/atingido: meta de 90 s por comercial e custo US$ 0,50–1,00 (exigem medições reais; não declarar antes).
