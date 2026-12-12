@@ -10065,9 +10065,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               window.__nxV5Gate = nxGate;
               if (!nxGate.ok) throw new Error("Plano bloqueado antes de gastar créditos: " + nxGate.bloqueios.map((x) => x.id + (x.info ? " (" + String(x.info).slice(0, 90) + ")" : "")).join("; "));
             }
-            { const rr = window.__nxV5ResumeRun; if (rr && rr.sec === targetSec && Array.isArray(rr.urls)) { rr.urls.forEach((u, i) => { if (u && !readyClipUrls[i]) readyClipUrls[i] = u; }); window.__nxV5ResumeRun = null; /* v8.2: uso ÚNICO — um novo comercial nunca reaproveita clipes antigos automaticamente */ } }
+            let nxResumedNoSpend = false;
+            { const rr = window.__nxV5ResumeRun; if (rr && rr.sec === targetSec && Array.isArray(rr.urls)) { rr.urls.forEach((u, i) => { if (u && !readyClipUrls[i]) readyClipUrls[i] = u; }); nxResumedNoSpend = true; window.__nxV5ResumeRun = null; /* v8.2: uso ÚNICO — um novo comercial nunca reaproveita clipes antigos automaticamente */ } }
             await window.NX_V5.generate({
-              signal: runSignal, sec: targetSec, hero: window.__nxHeroPngDataUrl || "", readyClipUrls,
+              signal: runSignal, noRegen: nxResumedNoSpend, sec: targetSec, hero: window.__nxHeroPngDataUrl || "", readyClipUrls,
               onStatus: (i, msg) => { if (pipeStates[i]) { pipeStates[i].status = msg; if (/^❌/.test(msg)) { cutErrors[i] = msg; lastClipErrorMsg = msg; } } },
               onClip: (i, url, kf) => { readyClipUrls[i] = url; if (kf) keyframeUrls[i] = kf; if (window.NX_V5.mark) { const t0 = Date.now(); nxDl[i] = fetchMediaBlob(url).then(async (b) => { if (readyClipUrls[i] !== url) return; preloadedMediaBlobs[i] = b; try { const vr = await window.NX_V5.validateClipBlob(b, 5); (window.__nxV83ClipCheck = window.__nxV83ClipCheck || {})[i] = vr; if (!vr.ok) console.warn("[V8.3] clipe " + (i + 1) + " com metadados inválidos (" + JSON.stringify(vr.meta) + ") — registrado em __nxV83ClipCheck para auditoria"); } catch (e) {} window.NX_V5.mark("download clipe " + (i + 1), Date.now() - t0); }).catch(() => {}); } if (pipeStates[i]) { pipeStates[i].done = true; pipeStates[i].status = "3D PRONTO ✓"; } renderPipelineUI(); }
             });
@@ -19141,7 +19142,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=820"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=834"></script>
+  <script src="./nexora-v5-commercial.js?v=835"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>

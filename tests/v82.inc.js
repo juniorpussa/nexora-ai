@@ -59,3 +59,8 @@
   ok("PRÉVIA: nada pendente ⇒ custo 0 (não consulta nem bloqueia)", um(bl, [], { cutData: 1 }).total === 0);
   ok("PRÉVIA: o cliente consulta v5_budget e recusa ANTES de qualquer chamada paga, com a lista pendente e o V5_USD_BUDGET mínimo", /task: "v5_budget"/.test(vsrc) && /await preflightBudget\(\);/.test(vsrc) && /Orçamento insuficiente para CONCLUIR esta produção — nada foi gasto/.test(vsrc) && /er\.code = "V5_USD_BUDGET"/.test(vsrc) && /action === "v5_budget"/.test(gsrc));
 }
+{ // V8.3.2 — 7/9 "salvos": regeneração interrompida por erro fatal devolve o clipe pago; retomada nunca regenera (sem gasto)
+  const v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8"), ix = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  ok("V8.3.2: falha fatal (ex.: 402) durante regeneração (progressiva e regenKeep) restaura o clipe já pago antes de relançar o erro", (v5s.match(/catch \(re\) \{ if \(!o\.readyClipUrls\[i\] && old/g) || []).length === 2 && /catch \(re\) \{ if \(!o\.readyClipUrls\[i\] && oldUrl\)/.test(v5s));
+  ok("V8.3.2: modo retomada (noRegen) bloqueia qualquer regeneração — nenhuma chamada paga além das pendentes", /if \(o\.noRegen\) \{ st\(i, "auditoria apontou problema — regeneração BLOQUEADA/.test(v5s) && /noRegen: nxResumedNoSpend/.test(ix));
+}

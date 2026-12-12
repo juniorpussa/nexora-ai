@@ -1805,6 +1805,7 @@
       })();
     };
     var regenOne = function (i, salt) {
+      if (o.noRegen) { st(i, "auditoria apontou problema — regeneração BLOQUEADA no modo retomada (sem novos gastos); clipe já pago mantido"); (cache.noRegenSkipped = cache.noRegenSkipped || []).push(i); return Promise.resolve(); } /* v8.3.2 */
       var b = bl[i], name = b.kind === "bp" ? "video_bp:" + b.variant : "video_b2:" + b.variant;
       return (b.kind === "bp" ? productChain : actionChain)(i, salt, cache.regen && cache.regen[name]);
     };
@@ -1826,7 +1827,7 @@
           st(i, "auditoria reprovou (" + r.issues.join("; ") + ") — regenerando só este clipe (tentativa " + progTries[i] + "/2)...");
           var old = { url: o.readyClipUrls[i], blob: cache.blobs[i], meta: cache.clipMeta[i] };
           o.readyClipUrls[i] = null; delete cache.blobs[i]; window.__nxV5ProgAudit.regen++;
-          await regenOne(i, progTries[i]);
+          try { await regenOne(i, progTries[i]); } catch (re) { if (!o.readyClipUrls[i] && old.url) { o.readyClipUrls[i] = old.url; if (old.blob) cache.blobs[i] = old.blob; if (old.meta) { cache.clipMeta[i] = old.meta; window.__nxV5ClipMeta[old.url] = old.meta; } if (o.onClip) o.onClip(i, old.url, ""); } throw re; } /* v8.3.2: falha FATAL (ex.: 402 de orçamento) durante a regeneração restaura o clipe já pago — antes ele ficava nulo e a interface mostrava 7/9 "salvos" com 9/9 concluídos no banco */
           if (!o.readyClipUrls[i]) { o.readyClipUrls[i] = old.url; if (old.blob) cache.blobs[i] = old.blob; if (old.meta) { cache.clipMeta[i] = old.meta; window.__nxV5ClipMeta[old.url] = old.meta; } if (o.onClip) o.onClip(i, old.url, ""); }
         } catch (e) { if (fatal(e)) throw e; console.warn("[V5.7.1] auditoria progressiva do clipe " + (i + 1) + " indisponível:", e && e.message); }
       })();
@@ -1854,7 +1855,7 @@
       var oldUrl = o.readyClipUrls[i], oldBlob = cache.blobs[i], oldMeta = cache.clipMeta[i];
       st(i, "auditoria: " + why + " — regenerando só este clipe...");
       o.readyClipUrls[i] = null; delete cache.blobs[i];
-      await regenOne(i, salt);
+      try { await regenOne(i, salt); } catch (re) { if (!o.readyClipUrls[i] && oldUrl) { o.readyClipUrls[i] = oldUrl; if (oldBlob) cache.blobs[i] = oldBlob; if (oldMeta) { cache.clipMeta[i] = oldMeta; window.__nxV5ClipMeta[oldUrl] = oldMeta; } if (o.onClip) o.onClip(i, oldUrl, ""); } throw re; }
       if (!o.readyClipUrls[i]) { o.readyClipUrls[i] = oldUrl; if (oldBlob) cache.blobs[i] = oldBlob; if (oldMeta) { cache.clipMeta[i] = oldMeta; if (oldUrl) window.__nxV5ClipMeta[oldUrl] = oldMeta; } if (o.onClip) o.onClip(i, oldUrl, ""); return false; }
       await loadBlobs(); return true;
     };
