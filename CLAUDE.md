@@ -64,3 +64,9 @@ SaaS de vídeos 9:16 para TikTok Shop. Front: `index.html` + `nexora-cinema-ui.j
 - **Metas de caracteres:** 10 s 150–200 • 15 s 260–320 • 20 s 340–420 • 30 s 500–620 (fonte única).
 - **Still de ação** passa por `scene_activity_check` (luvas/boxe fora de combate, anatomia) antes do vídeo. Demo de pó sem nuvem/derramamento.
 - Chamadas pagas (relight generativo, regeração) só com custo apresentado e autorização.
+
+## Regras permanentes v7.9 (prevalecem sobre instruções antigas em caso de conflito)
+- **Mockup premium:** nenhuma técnica de "recorte colado" é aceita como padrão final. A técnica de produção só muda após homologação ISOLADA (`tools/homologar-mockup.cjs`: A atual × B Nano Banana Pro Edit × C FLUX.2 Edit, sempre a FOTO ORIGINAL, Sony A7 IV 85mm f/1.4, identidade protegida) com aprovação visual humana. Não se gasta crédito em 9 cenas/vídeo enquanto a apresentação do produto não for aprovada.
+- **Chamadas pagas:** só com custo apresentado e autorização consolidada explícita (`--autorizo-usd`); o orçamento antigo de US$ 6,00 não é renovado.
+- **Auditoria temporal:** `tools/audit-dinamica.cjs` (estáticos, movimento residual × câmera, consistência da região central, OCR se houver tesseract). Resultado "inconclusivo" exige revisão humana; passar nunca aprova artisticamente.
+- **Telemetria:** `caminhoCritico` (paralelismo × sequencial) + identificação/mockup/download; otimização de tempo só depois da aprovação editorial 10/10, sem reduzir resolução, cenas, fidelidade ou modelos.

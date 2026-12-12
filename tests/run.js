@@ -244,6 +244,7 @@ eval(fs.readFileSync(path.join(__dirname, "quality.inc.js"), "utf8")); // matriz
 eval(fs.readFileSync(path.join(__dirname, "modular.inc.js"), "utf8")); // modular 5x2s
 eval(fs.readFileSync(path.join(__dirname, "v75.inc.js"), "utf8")); // V7.5 anti-regressao
 eval(fs.readFileSync(path.join(__dirname, "v76cart.inc.js"), "utf8")); // V7.6.1 validacao contextual
+eval(fs.readFileSync(path.join(__dirname, "v79.inc.js"), "utf8")); // V7.9
 section("Supabase nx_v5_jobs — SQL real em Postgres em memória (RLS, papéis, isolamento, duplicidade, rollback)");
 {
   const r = cp.spawnSync(process.execPath, [path.join(__dirname, "rls.cjs")], { encoding: "utf8", timeout: 120000 });

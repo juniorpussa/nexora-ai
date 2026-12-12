@@ -659,7 +659,15 @@
   function teleCat(step) { step = String(step || ""); return /^video_/.test(step) ? "kling" : /^(still_|hand)/.test(step) ? "flux" : /^cutout/.test(step) ? "fotografia" : "outro"; }
   function teleTry(step) { TELE.tent[step] = (TELE.tent[step] || 0) + 1; }
   function teleFail(step) { TELE.falhas[step] = (TELE.falhas[step] || 0) + 1; }
-  function teleJob(step, fila, gen, tot, ok) { TELE.jobs.push({ passo: step, cat: teleCat(step), filaMs: Math.round(fila), geracaoMs: Math.round(gen), totalMs: Math.round(tot), ok: !!ok }); }
+  function teleJob(step, fila, gen, tot, ok) { var fim = Date.now(); TELE.jobs.push({ passo: step, cat: teleCat(step), filaMs: Math.round(fila), geracaoMs: Math.round(gen), totalMs: Math.round(tot), ok: !!ok, iniMs: Math.round(fim - tot - (TELE.t0 || fim)), fimMs: Math.round(fim - (TELE.t0 || fim)) }); }
+  // v7.9: CAMINHO CRÍTICO — une os intervalos [ini,fim] dos jobs (paralelos contam uma vez) e separa o que foi sequencial do que já corre em paralelo
+  function criticalPath(jobs, totalMs) {
+    var sp = (jobs || []).filter(function (j) { return typeof j.iniMs === "number" && j.fimMs > j.iniMs; }).map(function (j) { return { c: j.cat, p: j.passo, a: j.iniMs, b: j.fimMs }; }).sort(function (x, y) { return x.a - y.a; });
+    var union = 0, end = -1, soma = 0, longest = null; sp.forEach(function (x) { soma += x.b - x.a; if (!longest || x.b - x.a > longest.b - longest.a) longest = x; if (x.a > end) { union += x.b - x.a; end = x.b; } else if (x.b > end) { union += x.b - end; end = x.b; } });
+    var por = {}; sp.forEach(function (x) { por[x.c] = (por[x.c] || 0) + (x.b - x.a); });
+    var lacunas = Math.max(0, (totalMs || 0) - union);
+    return { jobs: sp.length, somaSequencialMs: soma, tempoDeParedeJobsMs: union, ganhoDeParalelismoMs: Math.max(0, soma - union), foraDeJobsMs: lacunas, jobMaisLongo: longest ? { passo: longest.p, ms: longest.b - longest.a } : null, somaPorCategoriaMs: por, obs: "tempo fora de jobs = identificação/higienização/narração/mixagem/render locais; candidatos a paralelismo: o que estiver em foraDeJobsMs e não depender do clipe" };
+  }
   function teleEnd() { if (!TELE.t1) TELE.t1 = Date.now(); }
   function sumMs(re) { var t = 0; TM.forEach(function (x) { if (re.test(x.etapa)) t += x.ms; }); return t; }
   function statOf(a) { return { n: a.length, somaMs: a.reduce(function (x, y) { return x + y; }, 0), medianaMs: pct(a, 0.5), p95Ms: pct(a, 0.95), maxMs: a.length ? Math.max.apply(null, a) : 0 }; }
@@ -677,6 +685,8 @@
       narracaoMs: sumMs(/^Locu/), mixagemMs: sumMs(/^Mixagem/), montagemMs: sumMs(/^Montagem/), exportacaoMs: sumMs(/^Exporta/),
       auditoriaMs: sumMs(/^auditoria clipe/) + sumMs(/^Auditoria final/),
       geracaoParalelaMs: sumMs(/^Gera..o paralela/),
+      identificacaoMs: sumMs(/^(Identific|Analis|Diretor)/i), mockupPremiumMs: sumMs(/^(mockup|cen.rio|palco|est.dio)/i), downloadMs: sumMs(/^(download|baix)/i),
+      caminhoCritico: criticalPath(J, tot),
       creditos: { cobrados: c.totalCobrado || 0, envios: c.envios || 0, reaproveitados: c.reaproveitados || 0, poupados: c.creditosEconomizados || 0, regeneracoesSemCobranca: c.regeneracoesSemCobranca || 0 },
       tentativas: { total: tent, falhas: fal, porPasso: TELE.tent, falhasPorPasso: TELE.falhas },
       obs: "tempos em ms de relógio de parede; fila = tempo em IN_QUEUE na fal.ai; geração = IN_PROGRESS; 'não medido' = 0/n=0"
@@ -1948,7 +1958,7 @@
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, repairScript: repairScript, clicheHits: clicheHits, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
-    compose: compose, anchorFromRows: anchorFromRows, STUDIO_BASE: STUDIO_BASE, enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
+    compose: compose, criticalPath: criticalPath, anchorFromRows: anchorFromRows, STUDIO_BASE: STUDIO_BASE, enabled: enabled, blocks: blocks, items: items, generate: generate, theme: theme, actionCount: actionCount,
     resolveTrack: resolveTrack, trackName: trackName, motionAudit: motionAudit, motion: function () { return (window.__nxV5Cache && window.__nxV5Cache.motion) || {}; }, voiceRate: voiceRate, cleanCommercialName: cleanCommercialName, applyCommercialName: applyCommercialName, tightenVoice: tightenVoice, stillCount: stillCount, timeline: timeline, planRange: planRange, auditPlan: auditPlan, auditFrames: auditFrames,
     blobs: function () { return (window.__nxV5Cache && window.__nxV5Cache.blobs) || {}; },
     frameAudit: function () { return (window.__nxV5Cache && window.__nxV5Cache.frameAudit) || null; }

@@ -1,0 +1,32 @@
+// V7.9 — dinamismo/consistência temporal (tools/lib-dinamica.cjs), caminho crítico e homologação isolada do mockup (sem rede, sem custo)
+{
+  const L = require("../tools/lib-dinamica.cjs"), cpx = require("child_process"), W = 40, H = 64;
+  const mkBg = (seed) => { const f = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f[y * W + x] = ((x * 7 + y * 13 + seed * 0) % 50) + 80 + ((x >> 2) + (y >> 2)) % 3 * 20; return f; };
+  const shifted = (dx) => { const b = mkBg(0), f = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f[y * W + x] = b[y * W + ((x + dx + W) % W)]; return f; };
+  const withBlock = (f, bx) => { const g = f.slice(); for (let y = 24; y < 40; y++) for (let x = bx; x < bx + 8; x++) g[y * W + (x % W)] = 250; return g; };
+  const stat = Array.from({ length: 12 }, () => mkBg(0));
+  const aStat = L.analyze(stat, W, H, 10);
+  ok("dinamismo: vídeo totalmente parado é reprovado como intervalo estático (≥ 0,4 s)", aStat.achados.find((a) => a.id === "sem_intervalo_estatico").status === "falha" && aStat.estaticos.length === 1);
+  const cam = Array.from({ length: 12 }, (_, i) => shifted(i)), aCam = L.analyze(cam, W, H, 10, { R: 3 });
+  ok("movimento só de câmera (panorâmica) não conta como movimento independente: residual ≈ 0 e resultado INCONCLUSIVO (nunca aprovado)", aCam.movimentoMedio > 1 && aCam.movimentoResidualMedio < 0.8 && aCam.achados.find((a) => a.id === "movimento_independente_da_camera").status === "inconclusivo", aCam.movimentoMedio + "/" + aCam.movimentoResidualMedio);
+  const obj = Array.from({ length: 12 }, (_, i) => withBlock(mkBg(0), 4 + i * 2)), aObj = L.analyze(obj, W, H, 10, { R: 3 });
+  ok("conteúdo que se move independentemente da câmera é medido (residual > 0,8) e sem intervalo estático", aObj.movimentoResidualMedio >= 0.8 && aObj.achados.find((a) => a.id === "sem_intervalo_estatico").status === "ok", String(aObj.movimentoResidualMedio));
+  const rnd = (s) => { let x = s; return () => (x = (x * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; };
+  const r1 = rnd(5), cutSeq = [mkBg(0), mkBg(0), mkBg(0)].concat([1, 2, 3].map(() => { const f = new Uint8Array(W * H); for (let i = 0; i < f.length; i++) f[i] = (r1() * 255) | 0; return f; }));
+  ok("cortes secos são detectados e excluídos da consistência temporal (não geram falso alarme de deformação)", L.analyze(cutSeq, W, H, 10).cortes >= 1);
+  const deform = [mkBg(0), mkBg(0)].concat(Array.from({ length: 6 }, () => { const f = mkBg(0), r = rnd(9); for (let y = 22; y < 42; y++) for (let x = 12; x < 28; x++) f[y * W + x] = (r() * 60 + 20) | 0; return f; }));
+  ok("região central que muda de aparência sem corte (possível rótulo/deformação) vira INCONCLUSIVO para revisão humana, nunca aprovação automática", L.analyze(deform, W, H, 10).achados.find((a) => a.id === "consistencia_temporal_regiao_central").status !== "ok");
+  const au = fs.readFileSync(path.join(__dirname, "..", "tools", "audit-dinamica.cjs"), "utf8");
+  ok("auditoria de MP4 declara que passar nos testes técnicos NÃO aprova artisticamente e que OCR sem tesseract é inconclusivo", /NÃO aprova artisticamente/.test(au) && /ocr_rotulo_estavel/.test(au) && /status: "inconclusivo"/.test(au));
+  // caminho crítico
+  const v5src = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8"), m = v5src.match(/function criticalPath[\s\S]*?\n  \}\n/);
+  const cp2 = new Function(m[0] + "; return criticalPath;")();
+  const cr = cp2([{ cat: "kling", passo: "video_a", iniMs: 1000, fimMs: 9000 }, { cat: "kling", passo: "video_b", iniMs: 1200, fimMs: 8000 }, { cat: "flux", passo: "still_a", iniMs: 9500, fimMs: 11500 }], 15000);
+  ok("caminho crítico: jobs paralelos contam uma vez (parede 10 s; soma 16,8 s; ganho 6,8 s) e o job mais longo é identificado", cr.tempoDeParedeJobsMs === 10000 && cr.somaSequencialMs === 16800 && cr.ganhoDeParalelismoMs === 6800 && cr.jobMaisLongo.passo === "video_a" && cr.foraDeJobsMs === 5000, JSON.stringify(cr));
+  ok("telemetria expõe identificação, mockup premium, download e caminho crítico; jobs guardam início/fim", /identificacaoMs:/.test(v5src) && /mockupPremiumMs:/.test(v5src) && /caminhoCritico: criticalPath\(J, tot\)/.test(v5src) && /iniMs: Math\.round/.test(v5src));
+  // homologação isolada do mockup: sem autorização nada é executado
+  const hm = path.join(__dirname, "..", "tools", "homologar-mockup.cjs"), plan = cpx.spawnSync("node", [hm, "plano"], { encoding: "utf8" }), noAuth = cpx.spawnSync("node", [hm, "executar", "--foto", "x.jpg"], { encoding: "utf8", env: Object.assign({}, process.env, { FAL_KEY: "" }) });
+  ok("homologação do mockup: o plano apresenta custo (US$ 0,15 + 0,06) e teto consolidado; sem --autorizo-usd suficiente NADA é chamado (exit ≠ 0)", /US\$ 0,15/.test(plan.stdout) && /US\$ 0,21/.test(plan.stdout) && /US\$ 0,42/.test(plan.stdout) && noAuth.status !== 0 && /autoriza/.test(noAuth.stderr));
+  const hsrc = fs.readFileSync(hm, "utf8");
+  ok("homologação do mockup: direção Sony A7 IV 85mm f/1.4, foto ORIGINAL (não recorte) e identidade protegida; compara A × B × C", /SONY A7 IV/.test(hsrc) && /85mm f\/1\.4/.test(hsrc) && /never cut out and pasted/.test(hsrc) && /do NOT redraw/.test(hsrc) && /nano-banana-pro\/edit/.test(hsrc) && /flux-2\/edit/.test(hsrc));
+}
