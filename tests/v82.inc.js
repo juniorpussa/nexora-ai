@@ -78,3 +78,8 @@
   ok("V8.3.7: finalizeMode é declarado e validado DENTRO do clique de Gerar, antes de seu primeiro uso; foto continua obrigatória fora da retomada", b > 0 && h.indexOf("finalizeMode = Boolean(") > 0 && h.indexOf("finalizeMode = Boolean(") < h.indexOf("if (!uploadedBase64 && !finalizeMode)") && h.indexOf("if (!uploadedBase64 && !finalizeMode)") < h.indexOf("!finalizeMode && !window.NX_ARE_DUAL_ANGLES_READY()"));
   ok("V8.3.7: o caminho legado pago nunca é usado na retomada (V5 liberado sem Hero só em finalizeMode + guarda que aborta sem gastar)", /window\.__nxV5FinalizeActive === true/.test(fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8")) && /o caminho legado pago NUNCA é usado na retomada/.test(ix));
 }
+{ // V8.3.8 — renderização NATIVA em Full HD (antes: canvas 720×1280 e "upscale" para 1080×1920 só no codificador)
+  const ix = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  ok("V8.3.8: o canvas de renderização é 1080×1920 nativo (não 720×1280)", /<canvas id="renderCanvas" width="1080" height="1920"/.test(ix) && !/<canvas id="renderCanvas" width="720"/.test(ix));
+  ok("V8.3.8: o codificador WebCodecs pede 1080×1920 a 30 FPS e renderiza exatamente totalSec×30 quadros", /pickSupportedWebCodecsVideoConfig\(1080, 1920, FPS, 12000000\)/.test(ix) && /const totalFrames = Math\.round\(totalSec \* FPS\)/.test(ix));
+}

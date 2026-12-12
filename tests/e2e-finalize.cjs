@@ -11,14 +11,22 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   const pw = findPw();
   if (!pw || !exe) { console.log("PULADO: playwright-core ou navegador ausente"); process.exit(0); }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nxe2e-")), clips = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 13; i++) {
     const f = path.join(dir, "c" + i + ".mp4");
     cp.execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=720x1280:r=24:d=5", "-vf", "hue=h=" + i * 40, "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", f]);
     clips.push(f);
   }
-  const STEPS = ["video_b1", "video_b2:0", "video_b2:1", "video_bp:0", "video_b2:2", "video_b2:3", "video_bp:1", "video_b2:4", "video_b3"];
-  const RUN = "15|sport|e2etest-000000";
+  const v5src = fs.readFileSync(path.join(ROOT, "nexora-v5-commercial.js"), "utf8");
+  const blocksOf = new Function(v5src.slice(v5src.indexOf("function productCount"), v5src.indexOf("function planRange")) + "; return blocks;")();
+  const stepsOf = (sec) => blocksOf(sec).map((b) => (b.kind === "b1" ? "video_b1" : b.kind === "b3" ? "video_b3" : "video_" + b.kind + ":" + b.variant));
+  const SECS = (process.argv.find((a) => a.startsWith("--sec=")) || "--sec=10,15,20,30").slice(6).split(",").map(Number);
+  // mp4-muxer (CDN gratuito, versão fixa do app) — baixado uma vez para o teste ser determinístico; sem ele o app cai no MediaRecorder (FPS/duração variáveis)
+  let MUXER = "";
+  try { MUXER = await (await fetch("https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.4/build/mp4-muxer.min.js")).text(); } catch (e) { console.log("   AVISO: mp4-muxer indisponível (" + e.message + ")"); }
   const browser = await pw.chromium.launch({ executablePath: exe, headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
+  for (const SEC of SECS) {
+  console.log("=== retomada de " + SEC + " s (interface iniciada em 10 s) ===");
+  const STEPS = stepsOf(SEC), RUN = SEC + "|sport|e2etest-000000";
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 1000 } }), page = await ctx.newPage();
   const errs = [], calls = [], paid = [];
   page.on("pageerror", (e) => errs.push(String((e && e.message) || e)));
@@ -26,11 +34,12 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   const PAID = /^(v5_step|poll|video|image|tts|voice|elevenlabs|generate_|veo|kling|flux|remove_?bg|birefnet|mockup|director|vision|describe|audit_video|script)/i;
   await ctx.route("**/*", async (route) => {
     const u = new URL(route.request().url()), req = route.request();
-    if (u.hostname === "nx.test" && !u.pathname.startsWith("/api/")) {
+    if (u.hostname === "localhost" && !u.pathname.startsWith("/api/")) {
       const rel = decodeURIComponent(u.pathname === "/" ? "/index.html" : u.pathname), fp = path.join(ROOT, rel);
       if (fs.existsSync(fp) && fs.statSync(fp).isFile()) return route.fulfill({ path: fp });
       return route.fulfill({ status: 404, body: "" });
     }
+    if (/(jsdelivr|unpkg)/.test(u.hostname) && /mp4-muxer/.test(u.pathname) && MUXER) return route.fulfill({ status: 200, contentType: "application/javascript", body: MUXER });
     if (/fal\.media$/.test(u.hostname)) {
       const n = Number((u.pathname.match(/c(\d)\.mp4/) || [])[1]);
       return route.fulfill({ path: clips[n] || clips[0], contentType: "video/mp4", headers: { "access-control-allow-origin": "*" } });
@@ -42,10 +51,10 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
       calls.push(task);
       if (PAID.test(String(task))) paid.push(task);
       const J = (o, s) => route.fulfill({ status: s || 200, contentType: "application/json", body: JSON.stringify(o) });
-      if (task === "v5_start") return J({ ok: true, token: "tok", sec: 15, charged: 0 });
-      if (task === "v5_runs") return J({ ok: true, runs: [{ clientRun: RUN, clips: 9, credits: 29, updatedAt: new Date().toISOString() }] });
+      if (task === "v5_start") return J({ ok: true, token: "tok", sec: SEC, charged: 0 });
+      if (task === "v5_runs") return J({ ok: true, runs: [{ clientRun: RUN, clips: STEPS.length, credits: 29, updatedAt: new Date().toISOString() }] });
       if (task === "v5_jobs") return J({ ok: true, jobs: STEPS.map((s, i) => ({ step: s, video_url: "https://v3b.fal.media/c" + i + ".mp4", state: "done", charged: 3 })).concat([{ step: "manifest", video_url: null, state: "submitted" }]) });
-      if (task === "v5_manifest") return J({ ok: true, manifest: { v: 1, sec: 15, theme: "sport", nome: "Creatina Hardcore", roteiro: "Creatina Hardcore. Mais força em cada treino. Toque na sacolinha e garanta a sua!", voz: "", plano: STEPS } });
+      if (task === "v5_manifest") return J({ ok: true, manifest: { v: 1, sec: SEC, theme: "sport", nome: "Creatina Hardcore", roteiro: "Creatina Hardcore. Mais força em cada treino. Toque na sacolinha e garanta a sua!", voz: "", plano: STEPS } });
       if (task === "v5_budget") return J({ ok: true, enabled: false });
       if (task === "v5_job_mark") return J({ ok: true });
       if (/^\/api\/(me|checkout|webhook)/.test(u.pathname)) return J({ ok: true, credits: 3397, user: { id: "u1" } });
@@ -54,7 +63,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     return route.fulfill({ status: 204, body: "" });
   });
   await page.addInitScript(() => { try { localStorage.setItem("nxUsdCap", "0"); } catch (e) {} });
-  await page.goto("http://nx.test/index.html", { waitUntil: "domcontentloaded" });
+  await page.goto("http://localhost/index.html", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2500);
   ok("página carregou sem ReferenceError/SyntaxError", !errs.some((e) => /ReferenceError|SyntaxError/.test(e)), errs.slice(0, 3));
   await page.evaluate(() => { const m = document.getElementById("minDuration"); if (m) { m.value = "10"; m.dispatchEvent(new Event("change", { bubbles: true })); } });
@@ -65,7 +74,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   await page.waitForSelector("#nxV82Msg button[data-run]", { timeout: 8000 });
   await page.click("#nxV82Msg button[data-run]");
   await page.waitForTimeout(800);
-  ok("retomada armada com 9/9 clipes", await page.evaluate(() => { const r = window.__nxV5ResumeRun; return !!r && r.count === 9 && r.total === 9; }), await page.evaluate(() => document.getElementById("nxV82Msg").innerText));
+  ok("retomada armada com todos os clipes ("+STEPS.length+")", await page.evaluate((n) => { const r = window.__nxV5ResumeRun; return !!r && r.count === n && r.total === n; }, STEPS.length), await page.evaluate(() => document.getElementById("nxV82Msg").innerText));
   page.on("dialog", (d) => d.dismiss());
   const paidBefore = paid.length;
   await page.click("#nxV83BtnFinalize");
@@ -91,12 +100,25 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   if (info && info.b64) {
     const buf = Buffer.from(info.b64, "base64"), out = path.join(dir, "final.mp4");
     fs.writeFileSync(out, buf);
-    let probe = "", dec = "";
-    try { probe = cp.execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate:format=duration", "-of", "csv=p=0", out]).toString().trim(); } catch (e) { probe = "ERRO ffprobe"; }
-    try { dec = cp.execFileSync("ffmpeg", ["-v", "error", "-i", out, "-f", "null", "-"], { stdio: ["ignore", "pipe", "pipe"] }).toString().trim(); } catch (e) { dec = "ERRO decode"; }
-    console.log("   MP4 exportado: " + out + " (" + buf.length + " bytes) • ffprobe: " + probe.replace(/\s+/g, " | "));
-    ok("ffprobe/ffmpeg validam o MP4 exportado (decodifica sem erros)", !/ERRO/.test(probe + dec) && dec === "", probe + " " + dec);
+    const run = (c, a) => { try { return cp.execFileSync(c, a, { stdio: ["ignore", "pipe", "pipe"] }).toString(); } catch (e) { return "ERRO " + ((e.stderr || "") + "").toString().slice(0, 200); } };
+    const pj = run("ffprobe", ["-v", "error", "-count_frames", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,nb_read_frames,duration", "-show_entries", "format=duration", "-of", "json", out]);
+    let P = {}; try { P = JSON.parse(pj); } catch (e) {}
+    const vs = (P.streams || []).find((x) => x.codec_type === "video") || {}, as = (P.streams || []).find((x) => x.codec_type === "audio") || {}, fdur = Number((P.format || {}).duration);
+    console.log("   MP4 exportado: " + out + " (" + buf.length + " bytes)");
+    console.log("   ffprobe vídeo: " + [vs.codec_name, vs.width + "x" + vs.height, "r=" + vs.r_frame_rate, "avg=" + vs.avg_frame_rate, "quadros=" + vs.nb_read_frames, "dur=" + vs.duration].join(" ") + " | áudio: " + [as.codec_name, "dur=" + as.duration].join(" ") + " | formato dur=" + fdur);
+    const SECx = SEC, frac = (r) => { const [n, d] = String(r || "0/1").split("/").map(Number); return d ? n / d : 0; };
+    ok(SEC + " s • RESOLUÇÃO exata 1080×1920 (9:16)", vs.width === 1080 && vs.height === 1920, vs.width + "x" + vs.height);
+    ok(SEC + " s • FPS constante 30 (r_frame_rate = avg_frame_rate = 30/1)", frac(vs.r_frame_rate) === 30 && frac(vs.avg_frame_rate) === 30, vs.r_frame_rate + " / " + vs.avg_frame_rate);
+    ok(SEC + " s = exatamente " + SEC * 30 + " quadros", Number(vs.nb_read_frames) === SEC * 30, vs.nb_read_frames);
+    ok(SEC + " s • duração do vídeo e do contêiner (±1 quadro)", Math.abs(Number(vs.duration) - SEC) <= 1 / 30 + 1e-3 && Math.abs(fdur - SEC) <= 1 / 30 + 1e-3, vs.duration + " / " + fdur);
+    ok(SEC + " s • codecs H.264 + AAC; áudio com a mesma duração (±50 ms) — sincronização", vs.codec_name === "h264" && as.codec_name === "aac" && Math.abs(Number(as.duration) - SEC) <= 0.05, as.duration);
+    const bd = run("ffmpeg", ["-v", "info", "-i", out, "-vf", "blackdetect=d=0.2:pix_th=0.05", "-an", "-f", "null", "-"]), fz = run("ffmpeg", ["-v", "info", "-i", out, "-vf", "freezedetect=n=-60dB:d=0.7", "-an", "-f", "null", "-"]);
+    ok("nenhuma tela preta (blackdetect)", !/black_start/.test(bd), (bd.match(/black_start.*/) || [""])[0]);
+    ok("nenhum quadro congelado indevido (freezedetect, 0,7 s)", !/freeze_start/.test(fz), (fz.match(/freeze_start.*/) || [""])[0]);
+    ok("decodificação completa sem erros", run("ffmpeg", ["-v", "error", "-i", out, "-f", "null", "-"]).trim() === "");
   } else ok("o MP4 exportado pôde ser lido para validação", false, info);
+  await ctx.close();
+  }
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");
   process.exit(fail ? 1 : 0);
