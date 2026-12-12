@@ -231,6 +231,60 @@
     return ev;
   }
   function whooshStats(ev, total) { var w = ev.filter(function (e) { return e.whoosh; }), cov = w.reduce(function (s, e) { return s + e.whoosh.dur; }, 0), gaps = []; for (var i = 1; i < w.length; i++) gaps.push(w[i].t - w[i - 1].t); return { whooshes: w.length, cortes: ev.length, impactos: ev.filter(function (e) { return e.impacto; }).length, coberturaS: Number(cov.toFixed(2)), coberturaFracao: Number((cov / Math.max(1, total || 1)).toFixed(3)), menorIntervaloS: gaps.length ? Number(Math.min.apply(null, gaps).toFixed(2)) : null, transicoesDistintas: Object.keys(ev.reduce(function (m, e) { m[e.transicao] = 1; return m; }, {})).length }; }
+  // ===== v8.7 — SCRIPT-TO-SCENE SYNC + PRODUCT SUPERSTAR (edição sobre os clipes existentes; 0 chamadas pagas) =====
+  // Usa os timestamps REAIS da narração (chunks de palavras): (1) alinha os cortes às fronteiras de frase/palavra (±0,4 s); (2) audita a correspondência semântica fala × cena e reordena
+  // planos compatíveis (nunca o 1º nem o hero final); (3) eleva a presença do produto redistribuindo duração (±30%) sem criar plano novo; (4) lista o que exigiria NOVA cena (nada é gerado aqui).
+  function spTagWord(t) {
+    t = String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    if (/sacolinha|clique|garanta|compre|chame|acesse|escolha/.test(t)) return "hero";
+    if (/prepar|misture|dose|colher|shaker|aplic|funciona|ligue|encaixe|pratica|medida/.test(t)) return "demo";
+    if (/composicao|ingrediente|tabela|acabamento|detalhe|material|costura|textura|tecnologia|sensor|formula|puro|concentrad/.test(t)) return "macro";
+    if (/embalagem|pote|lacre|rotulo|frasco|caixa|selo|produto/.test(t)) return "produto";
+    return "";
+  }
+  function spItemTag(it) { var a = it.act || {}, mv = it.v5Move || {}; return a.heroFinal ? "hero" : mv.macro ? "macro" : a.demo ? "demo" : a.product ? "produto" : "pessoa"; }
+  function spCompat(exp, tag) { if (!exp) return true; if (exp === "hero") return tag === "hero"; if (exp === "demo") return tag === "demo"; if (exp === "macro") return tag === "macro" || tag === "produto"; return tag === "produto" || tag === "macro" || tag === "hero"; }
+  function spExpected(words, a, b) { var tags = {}; words.forEach(function (w) { if (w.s >= a - 0.02 && w.s < b) { var g = spTagWord(w.t); if (g) tags[g] = 1; } }); return tags.hero ? "hero" : tags.demo ? "demo" : tags.macro ? "macro" : tags.produto ? "produto" : ""; }
+  function spShare(items, sec) { var p = 0; items.forEach(function (x) { if (x.act && x.act.product) p += x.nxDur || 0; }); return p / Math.max(0.1, sec); }
+  function scriptSync(chunks, items, sec, opt) {
+    opt = opt || {}; var words = (chunks || []).filter(function (c) { return c && Array.isArray(c.timestamp) && isFinite(c.timestamp[0]); }).map(function (c) { return { t: String(c.text || ""), s: Number(c.timestamp[0]), e: Number(c.timestamp[1]) || Number(c.timestamp[0]) }; });
+    var rep = { palavras: words.length, aplicado: false, cortesAlinhados: 0, trocas: 0, divergenciasAntes: 0, divergenciasDepois: 0, produtoAntes: 0, produtoDepois: 0, novaCena: [] };
+    if (!words.length || !items || items.length < 3) return rep;
+    var starts = function () { var t = 0; return items.map(function (x) { var s = t; t += x.nxDur || 0; return s; }); };
+    var bounds = []; words.forEach(function (w, i) { var pv = words[i - 1]; if (i === 0 || /[.!?,;:]$/.test(pv.t.trim()) || w.s - pv.e > 0.15) bounds.push(w.s); });
+    var mism = function () { var st = starts(), out = []; items.forEach(function (x, i) { var a = st[i], b = a + (x.nxDur || 0), ex = spExpected(words, a, b), tg = spItemTag(x); if (!spCompat(ex, tg)) out.push({ i: i, t: Number(a.toFixed(2)), esperado: ex, mostrado: tg }); }); return out; };
+    rep.divergenciasAntes = mism().length; rep.produtoAntes = Number(spShare(items, sec).toFixed(3));
+    // (2) reordena planos compatíveis (mantém duração por slot; nunca o 1º nem o último)
+    var swaps = 0; for (var pass = 0; pass < 6 && swaps < 4; pass++) {
+      var ms = mism().filter(function (m) { return m.i > 0 && m.i < items.length - 1 && !(items[m.i].act || {}).heroFinal; }), did = false, st0 = starts();
+      for (var q = 0; q < ms.length && !did; q++) {
+        var m = ms[q];
+        for (var j = 1; j < items.length - 1 && !did; j++) {
+          if (j === m.i || (items[j].act || {}).heroFinal || items[j].cutIdx === items[m.i].cutIdx) continue;
+          var tj = spItemTag(items[j]), exj = spExpected(words, st0[j], st0[j] + (items[j].nxDur || 0));
+          if (spCompat(m.esperado, tj) && spCompat(exj, spItemTag(items[m.i]))) { var di = items[m.i].nxDur, dj = items[j].nxDur, tmp = items[m.i]; items[m.i] = items[j]; items[j] = tmp; items[m.i].nxDur = di; items[j].nxDur = dj; swaps++; did = true; }
+        }
+      }
+      if (!did) break;
+    }
+    rep.trocas = swaps;
+    // (1) cortes nas fronteiras de frase
+    var st = starts(), cuts = st.slice(1), newC = [], prev = 0, minD = 0.45;
+    cuts.forEach(function (c, k) { var best = c, bd = 0.4; bounds.forEach(function (b) { if (Math.abs(b - c) < bd) { bd = Math.abs(b - c); best = b; } }); if (best - prev < minD) best = c; if (best - prev < minD) best = prev + minD; if (best !== c && Math.abs(best - c) <= 0.4) rep.cortesAlinhados++; newC.push(best); prev = best; });
+    var ok = newC.every(function (c, k) { return c < sec - minD && (k === 0 || c - newC[k - 1] >= minD - 1e-9); });
+    if (ok) { var pt = 0; items.forEach(function (x, i) { var e = i < newC.length ? newC[i] : sec; x.nxDur = Number((e - pt).toFixed(4)); pt = e; }); }
+    // (3) produto protagonista: redistribui até ±30% da duração
+    var share = spShare(items, sec), target = opt.targetShare || 0.72;
+    if (share < target) {
+      var need = (target - share) * sec, pool = 0; items.forEach(function (x, i) { if (!(x.act && x.act.product) && i > 0) { var give = Math.max(0, (x.nxDur || 0) - Math.max(0.55, 0.7 * (x.nxDur || 0))); pool += give; } });
+      var take = Math.min(need, pool), prods = items.filter(function (x) { return x.act && x.act.product; }), cap = prods.reduce(function (s, x) { return s + 0.3 * (x.nxDur || 0); }, 0); take = Math.min(take, cap);
+      if (take > 0.05 && pool > 0) { items.forEach(function (x, i) { if (!(x.act && x.act.product) && i > 0) { var give = Math.max(0, (x.nxDur || 0) - Math.max(0.55, 0.7 * (x.nxDur || 0))); x.nxDur = Number(((x.nxDur || 0) - give * take / pool).toFixed(4)); } }); prods.forEach(function (x) { x.nxDur = Number(((x.nxDur || 0) + 0.3 * (x.nxDur || 0) * take / cap).toFixed(4)); }); }
+    }
+    var tot = items.reduce(function (s, x) { return s + (x.nxDur || 0); }, 0); if (Math.abs(tot - sec) > 1e-3) { var k2 = sec / tot; items.forEach(function (x) { x.nxDur = Number((x.nxDur * k2).toFixed(4)); }); }
+    try { assignTransitions(items, sec, opt.theme || theme()); } catch (e) {}
+    var left = mism(); rep.divergenciasDepois = left.length; rep.produtoDepois = Number(spShare(items, sec).toFixed(3)); rep.novaCena = left.map(function (m) { return { t: m.t, falado: m.esperado, mostrado: m.mostrado, acao: "exigiria nova cena (nenhuma foi gerada)" }; });
+    rep.aplicado = true; rep.fronteiras = bounds.length; return rep;
+  }
   function items(sec, urls, keyframes) {
     sec = Number(sec) || 15;
     var bl = blocks(sec), tl = timeline(sec), out = [], pn = 0, lastSign = 1, dk = demoKey(), prevKind = "";
@@ -2242,7 +2296,7 @@
     if (md && rr && rr.sec) { if (![].some.call(md.options, function (o) { return String(o.value) === String(rr.sec); })) { var op = document.createElement("option"); op.value = String(rr.sec); op.textContent = rr.sec + "s"; md.appendChild(op); } md.value = String(rr.sec); fire(md, "change"); rep.restaurado.push("duração " + rr.sec + " s"); }
     if (man) {
       var nm = g("inlineProductName"); if (nm && man.nome) { nm.value = man.nome; fire(nm, "input"); fire(nm, "change"); rep.restaurado.push("produto/nicho: " + man.nome + (man.theme ? " (" + man.theme + ")" : "")); }
-      var sc = g("inlineVoiceScript"); if (sc && man.roteiro) { sc.value = man.roteiro; fire(sc, "input"); rep.restaurado.push("roteiro (" + man.roteiro.length + " caracteres)"); } else if (!man.roteiro) rep.ausente.push("roteiro (manifesto sem texto)");
+      var sc = g("inlineVoiceScript"); if (sc && man.roteiro) { sc.value = man.roteiro; sc.dataset.autoGen = "0"; sc.dataset.nxManual = "1"; /* v8.7: texto aprovado do manifesto é imutável (nunca reescrito por roteiro automático) */ fire(sc, "input"); rep.restaurado.push("roteiro (" + man.roteiro.length + " caracteres)"); } else if (!man.roteiro) rep.ausente.push("roteiro (manifesto sem texto)");
       var vz = false; ["studioVoiceStyle", "inlineVoiceStyle"].forEach(function (id) { var sel = g(id); if (sel && man.voz && [].some.call(sel.options, function (o) { return o.value === man.voz; })) { sel.value = man.voz; fire(sel, "change"); vz = true; } });
       if (vz) rep.restaurado.push("voz " + man.voz); else rep.ausente.push("voz do manifesto indisponível no seletor");
     } else rep.ausente.push("manifesto (produto, roteiro, voz) — não encontrado no servidor");
@@ -2449,6 +2503,7 @@
     });
   }
   window.NX_V5 = {
+    scriptSync: scriptSync, spTagWord: spTagWord,
     TR_LIB: TR_LIB, assignTransitions: assignTransitions, cueTimeline: cueTimeline, whooshStats: whooshStats,
     pendingPlan: pendingPlan, resumeComplete: resumeComplete, snapGet: snapGet, snapPut: snapPut,
     setPlatformZone: setPlatformZone, demoPlausibility: demoPlausibility, costBreakdown: costBreakdown,

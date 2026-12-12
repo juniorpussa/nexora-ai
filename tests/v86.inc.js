@@ -19,3 +19,12 @@
   ok("V8.6: o áudio lê a MESMA timeline da imagem (cueTimeline) — whoosh só com nível>0, impacto só nos cortes fortes", /NX_V5\.cueTimeline\(segments\)/.test(idx) && /if \(nxLv > 0\) scheduleTvWhoosh/.test(idx) && /if \(nxImp\) scheduleTvSubDrop/.test(idx));
   ok("V8.6: REEDITAR COMERCIAL EXISTENTE reaproveita clipes (retenção 7 dias) e informa o custo da nova locução separadamente", v5.includes('data-rec="reedit"') && /nxV86LastProd/.test(v5) && /O roteiro foi ALTERADO/.test(v5));
 }
+
+{ // V8.7 — roteiro manual imutável (causas-raiz: autoGen permanecia "nx"; DANGLE cortava 'sua'; scrub silencioso; shield mudava maiúscula)
+  const idx = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), v5 = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8");
+  ok("V8.7: edição humana (input confiável) marca o roteiro como MANUAL e bloqueia refinamento assíncrono", /ev\.isTrusted[\s\S]{0,200}autoGen = "0"[\s\S]{0,80}nxManual/.test(idx) && /!ta\.dataset\.nxManual && \(ta\.value === instantText/.test(idx));
+  ok("V8.7: roteiro manual nunca é removido em silêncio (confirmação) e alegações proibidas pedem aprovação", /Seu roteiro tem trechos/.test(idx) && /Seu roteiro contém alegações/.test(idx));
+  ok("V8.7: fonte única do texto aprovado (__nxApprovedLock) e TTS manual sem reescrita (expandPtBrUnitsForSpeech keepText)", /__nxApprovedLock = \{ text: voiceScriptText, manual/.test(idx) && /expandPtBrUnitsForSpeech\(rawText, keepText\)/.test(idx));
+  ok("V8.7: 'seu/sua' no fim da frase não é mais cortado ('garanta a sua!') e o shield preserva maiúsculas/CTAs", !/\|o\|os\|as\|seu\|sua\|meu\|minha\)\)\+/.test(idx) && /nxKeep/.test(idx));
+  ok("V8.7: manifesto restaurado fica imutável (autoGen 0) e o sincronismo roteiro×cena roda sobre os cortes reais", /sc\.dataset\.autoGen = "0"/.test(v5) && /NX_V5\.scriptSync\(buildWhisper, mediaItems/.test(idx));
+}

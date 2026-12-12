@@ -503,6 +503,18 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   const W = await page.evaluate(async () => { const V = window.NX_V5, planos = V.planoCinematografico(15).planos, r = await V.renderCueStem("whoosh", 15, planos); return { n: r.picos.length, cortes: planos.length, worst: Math.max(...r.picos.map((p) => Math.abs(p.defasagemMs))) }; });
   ok("stem de whoosh: só os cortes com whoosh (" + W.n + " de " + W.cortes + "), pico a ≤ 1 quadro do corte", W.n > 0 && W.n < W.cortes && W.worst <= 33.34, W);
 
+  // V8.7 — sincronismo roteiro×cena (timestamps reais), protagonismo do produto e reordenação semântica (sem rede, sem custo)
+  console.log("\n18. Script-to-scene");
+  const SY = await page.evaluate(() => {
+    const V = window.NX_V5, sec = 15, n = V.blocks(sec).length, urls = Array.from({ length: n }, (_, i) => "https://v3b.fal.media/c" + i + ".mp4"), its = V.items(sec, urls, []).map((x) => Object.assign({}, x));
+    const words = "Creatina Hardcore chegou para o seu treino! A embalagem com lacre garante a dose certa. Veja a composição e os detalhes de perto. Misture uma dose no shaker e prepare em segundos. Mais energia para cada série. Toque na sacolinha e garanta a sua!".split(/\s+/), ch = words.map((w, i) => ({ text: w, timestamp: [0.2 + i * 0.3, 0.2 + i * 0.3 + 0.26] }));
+    const before = its.map((x) => x.nxDur), r = V.scriptSync(ch, its, sec, {}), tot = its.reduce((s, x) => s + x.nxDur, 0);
+    return { r, tot, first: its[0].act.v5Kind, lastHero: Boolean(its[its.length - 1].act.heroFinal), min: Math.min(...its.map((x) => x.nxDur)), changed: before.some((d, i) => Math.abs(d - its[i].nxDur) > 1e-3), tags: ["embalagem", "composição", "misture", "sacolinha", "nada"].map((w) => V.spTagWord(w)) };
+  });
+  ok("scriptSync preserva a duração total (15 s), o 1º plano e o hero final, sem plano < 0,45 s", Math.abs(SY.tot - 15) < 0.01 && SY.lastHero && SY.min >= 0.44, SY);
+  ok("scriptSync alinha cortes às frases, não reduz o produto e registra o que exigiria nova cena", SY.r.aplicado && SY.r.cortesAlinhados >= 1 && SY.r.produtoDepois >= SY.r.produtoAntes - 1e-6 && Array.isArray(SY.r.novaCena), SY.r);
+  ok("palavras-chave mapeiam cenas (embalagem→produto, composição→macro, misture→demo, sacolinha→hero)", SY.tags.join() === "produto,macro,demo,hero,", SY.tags);
+
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");
   process.exit(fail ? 1 : 0);

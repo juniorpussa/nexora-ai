@@ -282,3 +282,9 @@ Sem expor chave: botão "TESTE 04" no painel de homologação (conta em `HOMOLOG
 - Excesso de pó em demonstrações, feixes luminosos artificiais, repetição de composições, supergancho visual fraco e hero final previsível dependem do conteúdo dos clipes; só foram tratadas as partes de edição (transições, whoosh, CTA fora do produto já existente). Registrar para homologação futura.
 - Direção vocal (style/emotion) e a qualidade das transições/whoosh no MP4 real exigem validação humana (nenhuma nota artística declarada).
 - Direção musical/ducking: mantidos como na V8.5.x (BPM fitness 135–155, ducking existente); nenhuma mudança nova validada nesta etapa.
+
+## V8.7 — o que ainda exige NOVOS CLIPES / validação humana (nada pago executado)
+- Supergancho visual forte, excesso de pó, feixes de luz artificiais, packshots/hero repetidos, qualidade do mockup e sobreposição CTA×embalagem na origem: dependem de nova geração.
+- Lacunas semânticas roteiro×cena (ex.: "misture" sem clipe de demo) aparecem em `scriptSync().novaCena`; só reordenação/ajuste de cortes foi feito com clipes existentes.
+- Direção vocal (style/emotion), 12–16 planos distintos em 15 s e qualidade fotográfica: validação humana/produção real.
+- Orçamento de homologação futura: ESTIMATIVA baseada em `V5_USD_STEP` (mockup 0,15; vídeo b1 0,70, demais 0,35; stills 0,05) + voz + OpenRouter; teto por produção US$ 5,98 (V5_USD_PER_RUN). Só com autorização explícita.

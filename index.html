@@ -3179,7 +3179,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       const ACR = { UP: "", OK: "certo", VIP: "exclusivo", WOW: "uau", SOS: "socorro", DIY: "faça você mesmo" };
       t = t.replace(/\b(UP|OK|VIP|WOW|SOS|DIY)\b/g, (m) => ACR[m]).replace(/\b[Oo][Kk]\b/g, "certo");
       const sents = t.split(/(?<=[.!?])\s+/);
-      const DANGLE = /(?:\s+(?:para|pra|de|do|da|dos|das|com|e|em|no|na|nos|nas|ao|por|que|se|ou|mas|um|uma|o|os|as|seu|sua|meu|minha))+\s*([.!?])$/i;
+      const DANGLE = /(?:\s+(?:para|pra|de|do|da|dos|das|com|e|em|no|na|nos|nas|ao|por|que|se|ou|mas|um|uma|o|os|as))+\s*([.!?])$/i; /* v8.7: seu/sua/meu/minha NÃO são pendentes: 'garanta a sua!' perdia 'sua' na locução */
       const outS = [];
       for (let sn of sents) {
         sn = sn.replace(DANGLE, "$1").replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").trim();
@@ -3192,7 +3192,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
     }
     window.NX_FIX_SPEECH_TEXT = nxFixSpeechText;
 
-    function expandPtBrUnitsForSpeech(rawText) {
+    function expandPtBrUnitsForSpeech(rawText, keepText) {
       let out = String(rawText || "").replace(/\s+/g, " ").trim();
       if (!out) return "";
       out = out
@@ -3210,7 +3210,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         .replace(/(\d+(?:[.,]\d+)?)\s*mm\b/gi, (_, n) => `${n} ${n === "1" ? "milímetro" : "milímetros"}`)
         .replace(/(\d+(?:[.,]\d+)?)\s*w\b/gi, (_, n) => `${n} ${n === "1" ? "watt" : "watts"}`)
         .replace(/(\d+(?:[.,]\d+)?)\s*hz\b/gi, (_, n) => `${n} hertz`);
-      return nxFixSpeechText(out.replace(/\s+/g, " ").trim());
+      return keepText ? out.replace(/\s+/g, " ").trim() : nxFixSpeechText(out.replace(/\s+/g, " ").trim());
     }
 
     function fixPtBrContractions(text) {
@@ -3808,7 +3808,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       updateInlineVoiceUI();
     });
     inlineVoiceGender.addEventListener("change", () => populateVoiceSelectWithCloneLabel(inlineVoiceStyle, inlineVoiceGender.value));
-    inlineVoiceScript.addEventListener("input", () => { savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; if (inlineVoiceScript.value.trim()) enableVideoVoiceover.checked = true; updateInlineVoiceUI(); });
+    inlineVoiceScript.addEventListener("input", (ev) => { if (ev && ev.isTrusted) { /* v8.7: edição HUMANA = roteiro manual imutável; cancela refinamento automático/assíncrono e reparos automáticos */ inlineVoiceScript.dataset.autoGen = "0"; inlineVoiceScript.dataset.nxManual = "1"; window.__nxManualScript = { text: inlineVoiceScript.value, at: Date.now() }; } savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; if (inlineVoiceScript.value.trim()) enableVideoVoiceover.checked = true; updateInlineVoiceUI(); });
     btnAutoInlineScript.addEventListener("click", () => {
       const prod = (typeof requireProductNameForScript === "function" && requireProductNameForScript(inlineProductName, "inlineProdReqBox", "inlineProdErr")) || (inlineProductName && inlineProductName.value.trim());
       if (!prod) return;
@@ -4563,7 +4563,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         try {
           const initLabel = (engIdx === 0 && customVoiceId) ? "MiniMax Clone Exato..." : (engIdx === 0 ? "ElevenLabs PT-BR..." : `fallback voz ${engIdx + 1}...`);
           if (onStatus) onStatus(initLabel);
-          const cleanTtsText = expandPtBrUnitsForSpeech(String(text || ""));
+          const nxLk = window.__nxApprovedLock, cleanTtsText = expandPtBrUnitsForSpeech(String(text || ""), Boolean(nxLk && nxLk.manual && String(nxLk.text).replace(/\s+/g, " ").trim() === String(text || "").replace(/\s+/g, " ").trim())); /* v8.7: roteiro manual aprovado segue ao TTS sem reescrita */ window.__nxV87TtsText = String(text || "");
           const qv = await callApi({ task: "submit_tts", engineIndex: engIdx, text: cleanTtsText, gender, voiceId, customVoiceId, speed }, 26000, signal);
           const engName = qv.engine || `Voz ${engIdx + 1}`;
           if (onStatus) onStatus(`${engName}: gerando...`);
@@ -9264,7 +9264,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         try { // V5.8: coerência semântica produto × argumento — frases de outra categoria/genéricas/alegações sem respaldo são removidas ANTES do TTS (abertura e CTA preservadas)
           const nxPt = ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "") + " " + (window.NX_COMMERCIAL_NAME || "");
           const sz = window.NX_V5.sanitizeScript(voiceScriptText, nxPt);
-          if (sz.removed.length && sz.text.length > 40) { console.warn("[V5.8] frases removidas da locução:", sz.removed); window.__nxV5ScriptSanitized = sz.removed; voiceScriptText = sz.text; }
+          if (sz.removed.length && sz.text.length > 40 && inlineVoiceScript.dataset.autoGen !== "nx") { /* v8.7: roteiro MANUAL nunca é alterado em silêncio */ const okRm = window.confirm("Seu roteiro tem trechos que o sistema considera incompatíveis ou sem respaldo:\n- " + sz.removed.slice(0, 4).join("\n- ") + "\n\nOK = remover esses trechos antes da locução\nCancelar = manter seu texto EXATAMENTE como escrito"); if (okRm) { window.__nxV5ScriptSanitized = sz.removed; voiceScriptText = sz.text; try { inlineVoiceScript.value = sz.text; } catch (e) {} } }
+          else if (sz.removed.length && sz.text.length > 40) { console.warn("[V5.8] frases removidas da locução:", sz.removed); window.__nxV5ScriptSanitized = sz.removed; voiceScriptText = sz.text; }
         } catch (e) {}
         { // v7.6: CORREÇÃO AUTOMÁTICA ANTES DE QUALQUER CHAMADA PAGA (voz inclusive). Roteiro gerado pela IA é reparado (máx. 3 passes + diretor); roteiro digitado pelo usuário é RESPEITADO (só avisos de estilo).
           const nxAuto = inlineVoiceScript.dataset.autoGen === "nx"; window.__nxScriptManual = !nxAuto; window.__nxScriptPreBlock = null; window.__nxScriptRepair = null;
@@ -9278,7 +9279,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             }
           } catch (e) { console.warn("[v7.6] reparo do roteiro indisponível:", e && e.message || e); }
         }
+        if (inlineVoiceScript.dataset.autoGen !== "nx" && window.NX_DIRECTOR && window.NX_DIRECTOR.claimIssues) { const cl = window.NX_DIRECTOR.claimIssues(voiceScriptText); if (cl.length && !window.confirm("Seu roteiro contém alegações que podem violar as políticas da plataforma ou não ter comprovação: " + cl.join(", ") + ".\n\nOK = usar mesmo assim (por sua conta)\nCancelar = interromper para você ajustar o texto")) throw new Error("CANCELLED_BY_USER"); }
         window.__nxFinalSpokenScript = voiceScriptText;
+        window.__nxApprovedLock = { text: voiceScriptText, manual: inlineVoiceScript.dataset.autoGen !== "nx", at: Date.now() }; /* v8.7: fonte única do texto aprovado (TTS = transcrição = legenda = CTA) */
         try { window.__nxV5ScriptAudit = window.NX_V5.auditScript(voiceScriptText, window.NX_COMMERCIAL_NAME || (document.getElementById("inlineProductName") || {}).value || "", ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "")); } catch (e) {}
       }
 
@@ -10415,6 +10418,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const buildCaptionCfg = wantsCaptions
           ? { style: inlineSubtitleStyle.value, pos: nxV5On ? "safe_tiktok" : inlineSubtitlePos.value, size: inlineSubtitleSize.value, text: (typeof window.NX_V48_CAPTION_TEXT === "function" ? window.NX_V48_CAPTION_TEXT(voiceScriptText) : voiceScriptText), whisperChunks: buildWhisper }
           : null;
+        window.__nxV87CaptionText = buildCaptionCfg ? buildCaptionCfg.text : "";
+        try { if (nxV5On && wantsVoice && !isCleanExportNow && buildWhisper && buildWhisper.length && window.NX_V5.scriptSync) { window.__nxV87Sync = window.NX_V5.scriptSync(buildWhisper, mediaItems, targetSec, {}); console.info("[v8.7] sincronismo roteiro×cena:", JSON.stringify(window.__nxV87Sync)); } } catch (e) { console.warn("[v8.7] sincronismo indisponível:", e && e.message); }
 
         // No Modo Limpo, entregamos o MP4 100% PURO e MUDO (zero legenda, zero voz, zero trilha, zero SFX) — preservando buffers na sessão para re-mix 0 cr se o usuário quiser ativar o modo completo depois
         const exportWithSfx = isCleanExportNow ? false : (enableSfxHits ? enableSfxHits.checked : true);
@@ -17122,12 +17127,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   const capFirst = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
   function shieldTikTokCta(text) {
+    const nxKeep = []; /* v8.7: placeholders opacos + capitalização original preservada */
     let t = String(text || "")
-      .replace(/\bclique\s+na\s+sacolinha\s+aqui\s+embaixo\b/gi, "\u0001NXCTA\u0001")
-      .replace(/\btoque\s+na\s+sacolinha\b/gi, "\u0002NXTOQUE\u0002") // v188
+      .replace(/\bclique\s+na\s+sacolinha\s+aqui\s+embaixo\b/gi, (m) => "\u0001" + (nxKeep.push(m) - 1) + "\u0003")
+      .replace(/\btoque\s+na\s+sacolinha\b/gi, (m) => "\u0001" + (nxKeep.push(m) - 1) + "\u0003") // v188; v8.7: preserva a capitalização original
       .replace(/\b(?:sacolinha|(?:(?:adicion\w*|colo[cq]\w*|jog\w*|pon\w*|clic\w*|toqu\w*|aperte\w*|acess\w*|v[aá]|vai|ir|finaliz\w*|compr\w*|garant\w*)\s+(?:\S+\s+){0,3}?(?:no|ao|pelo|[àa]o)\s+carrinhos?(?!\s+(?:de|do|da|infantil|infantis|el[eé]tric\w*|autom\w*|rosa|azul|vermelho|preto|branco))|carrinhos?\s+(?:laranja|amarelo|abaixo|aqui\s+embaixo|do\s+tiktok|da\s+loja)|(?:bot[aã]o|[ií]cone)\s+(?:d[oe]\s+)?carrinho))\b/gi, "")
-      .replace(/\u0001NXCTA\u0001/g, "clique na sacolinha aqui embaixo")
-      .replace(/\u0002NXTOQUE\u0002/g, "toque na sacolinha")
+      .replace(/\u0001(\d+)\u0003/g, (m, i) => nxKeep[Number(i)])
       .replace(/\b(?:toque|clique|clica|toca)\s+(?:no|em)\s+link\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "toque no botão aqui embaixo")
       .replace(/\blink\s+(?:na\s+bio|da\s+bio|na\s+descri[cç][aã]o)\b/gi, "")
       .replace(/\b(?:bot[ãa]o|selo)\s+laranja\b/gi, "botão")
@@ -17698,7 +17703,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const ta = $("inlineVoiceScript");
     if (ta) {
       ta.value = instantText;
-      ta.dataset.autoGen = "nx";
+      ta.dataset.autoGen = "nx"; delete ta.dataset.nxManual; /* geração automática explícita reinicia o modo automático */
       ta.dispatchEvent(new Event("input", { bubbles: true }));
     }
     const cnt = $("inlineCharCount");
@@ -17714,7 +17719,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     try {
       const aiText = await fetchBackendScript(prod, sec); // V5.2c: SEMPRE uma nova chamada limpa (inclusive após link TikTok Shop ou erro de vídeo); o manifesto local é só o preenchimento instantâneo/fallback
       if (myToken !== scriptToken) return;
-      if (aiText && ta && (ta.value === instantText || ta.dataset.autoGen === "nx")) {
+      if (aiText && ta && !ta.dataset.nxManual && (ta.value === instantText || ta.dataset.autoGen === "nx")) {
         const platNow = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
         const metaNow = typeof inferPtMeta === "function" ? inferPtMeta(shortProductName(prod)) : { poss: "o seu" };
         let cleanAi = nxNormalizeCtaImperative(enforceTvCommercialRange(nxEnsureImpactHook(aiText, platNow), sec, platNow, metaNow));
@@ -19211,10 +19216,10 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=861"></script>
+  <script src="./nexora-director.js?v=870"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=861"></script>
+  <script src="./nexora-v5-commercial.js?v=870"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>
