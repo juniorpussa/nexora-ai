@@ -805,6 +805,7 @@ const ACTION_CREDIT_COSTS = {
   pick_single_unit_photo: 0,
   verify_angle_fidelity: 0,
   count_products: 0,
+  mockup_fidelity_check: 0, // v8.0: auditoria por visão do mockup premium (original × gerado)
   scene_activity_check: 0, // v7.8: auditoria visual do still de ação (sem créditos NEXORA)
   creative_director: 0,
   fill_visual_fields: 0,
@@ -835,6 +836,7 @@ const ACTION_DESCRIPTIONS = {
   verify_angle_fidelity: "Verificação de fidelidade de ângulo 3D",
   count_products: "Auditoria: contagem de produtos e creme na mão",
   scene_activity_check: "Auditoria visual do still de ação (luvas/boxe/anatomia)",
+  mockup_fidelity_check: "Auditoria de fidelidade do mockup premium",
   creative_director: "Diretor Criativo IA (visão)",
   fill_visual_fields: "Preenchimento real de macro e descrição visual",
   audit_scene_frame: "Auditoria do frame-base da cena",
@@ -886,6 +888,7 @@ const ACTION_ALIASES = {
   verify_angle_fidelity: "verify_angle_fidelity",
   count_products: "count_products",
   scene_activity_check: "scene_activity_check",
+  mockup_fidelity_check: "mockup_fidelity_check",
   creative_director: "creative_director",
   fill_visual_fields: "fill_visual_fields",
   audit_scene_frame: "audit_scene_frame",
@@ -5722,6 +5725,57 @@ function v5KindAdapt(prompt, kind) {
   }
   return out;
 }
+// ============================================================================
+// v8.0 — MOCKUP PREMIUM (Nano Banana Pro Edit) integrado ao fluxo real. Recebe SEMPRE a foto original higienizada (pixels reais do produto), nunca um recorte.
+// 4 direções fotográficas complementares (supergancho • lateral • detalhe • hero final); cenário/luz adaptados ao TIPO de produto e ao nicho. Fidelidade é auditada
+// por visão (mockup_fidelity_check) e, se reprovar duas vezes, o cliente volta ao quadro composto protegido (nunca entrega produto adulterado).
+// ============================================================================
+const V5_MOCKUP_BASE = "Transform the original photograph of the product into an extremely luxurious premium mockup image, professional studio lighting, SONY A7 IV photographic aesthetic, 85mm f/1.4 lens. Keep rigorously every real detail of the product: exact brand, logo, label text, typography, words, shape, colors, proportions, materials, textures, cap/lid, components and finishes - do NOT redraw, rewrite, translate, add or remove anything on the product, and never invent text or details that are not visible in the original. Improve only the photography and the light: sophisticated softbox key light with rim light, professional soft reflections, natural soft shadows and a real contact shadow exactly where the product touches a believable surface (the product is always physically resting on it, never floating), cinematic shallow depth of field, cinematic contrast, extraordinary sharpness, correct perspective, realistic textures, physically integrated with the environment so it looks photographed there and never cut out and pasted. International advertising campaign look. Vertical 9:16 composition, product fully visible, centered in the vertical safe area (between 20% and 80% of the height), no text, no watermark, no props covering the product.";
+const V5_MOCKUP_DIRS = [
+  "DIRECTION 1 - SUPER-HOOK REVEAL: dramatic low camera angle, strong rim light and a single warm kicker against a deep dark graded background, the product occupies 40-50% of the frame, powerful and luxurious first impression.",
+  "DIRECTION 2 - SIDE-LIT ELEGANCE: the product keeps the SAME viewing side as in the photo; light comes sharply from the left with long soft gradients and elegant reflections, slightly off-center placement with generous negative space on one side, lighter airy mood than direction 1.",
+  "DIRECTION 3 - DETAIL FOCUS: tighter framing (the product fills about 60-70% of the frame), very shallow depth of field, raking light that reveals the real finish and texture of the visible surfaces; do not invent any surface or text that is not visible in the photo.",
+  "DIRECTION 4 - FINAL HERO COMPOSITION: an extraordinary, balanced hero composition in a different environment and color temperature from the other directions, layered depth with softly blurred premium background elements, glowing rim light, clean negative space for a call to action below the product.",
+];
+const V5_MOCKUP_KIND = {
+  timepiece: "Environment: dark polished stone or black velvet with crisp specular reflections on glass and metal; keep the dial, hands, indices and bezel exactly as photographed.",
+  fragrance: "Environment: mirror-polished dark glass surface, backlit glow through the glass, subtle caustics; keep the bottle shape, liquid color, cap and printed label exactly as photographed.",
+  wear: "Environment: editorial still-life, the garment neatly presented on a premium neutral surface or hanger with soft raking light revealing fabric weave; keep pattern, color, cut, seams and prints exactly as photographed.",
+  rigid: "Environment: premium studio surface with reflections; keep the container shape, cap and printed label exactly as photographed.",
+};
+function v5MockupPrompt(themeKey, kind, dir, salt, strict) {
+  const d = Math.min(3, Math.max(0, dir | 0)), k = V5_MOCKUP_KIND[v5Kind(kind)];
+  const surf = v5Surface(themeKey, "platform", d + 1, salt || 0);
+  return V5_MOCKUP_BASE + " " + V5_MOCKUP_DIRS[d] + " " + k + " Surface and set: " + surf + "." +
+    (strict ? " STRICT IDENTITY MODE: copy the brand, label, every word and every graphic of the product pixel-faithfully from the photo; if unsure about any detail leave it exactly as in the photo." : "");
+}
+async function mockupFidelityCheck(body, falKey) {
+  const a = normalizeSingleImage(body?.original, "image/jpeg"), b = normalizeSingleImage(body?.result, "image/png");
+  if (!a || !b) return { ok: true, inconclusive: true, skipped: "sem imagens" };
+  const prompt = "Image 1 is the ORIGINAL product photo. Image 2 is a generated premium mockup of the SAME product. Compare ONLY the product. Answer ONLY with JSON: " +
+    '{"original_text": "all legible label/brand text in image 1", "result_text": "all legible label/brand text in image 2", "text_identical": true|false, "logo_or_brand_changed": true|false, "shape_proportions_changed": true|false, "colors_changed": true|false, "parts_added_or_removed": true|false, "invented_text_or_details": true|false, "looks_like_pasted_cutout": true|false, "product_floating_without_contact_shadow": true|false, "product_count": integer}';
+  for (const model of LLM_MODELS) {
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: [a, b], prompt, temperature: 0, max_tokens: 500 }, 30000);
+    const txt = r.ok ? extractTextOutput(r.data) : "";
+    const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) continue;
+    try {
+      const p = JSON.parse(m[0]), t = (x) => x === true || String(x).toLowerCase() === "true", issues = [];
+      if (!t(p.text_identical)) issues.push("texto do rótulo diferente do original");
+      if (t(p.logo_or_brand_changed)) issues.push("marca/logotipo alterado");
+      if (t(p.shape_proportions_changed)) issues.push("formato/proporções alterados");
+      if (t(p.colors_changed)) issues.push("cores alteradas");
+      if (t(p.parts_added_or_removed)) issues.push("componentes adicionados/removidos");
+      if (t(p.invented_text_or_details)) issues.push("texto/detalhe inventado");
+      if (t(p.looks_like_pasted_cutout)) issues.push("aparência de recorte colado");
+      if (t(p.product_floating_without_contact_shadow)) issues.push("produto flutuando/sem sombra de contato");
+      if (Number(p.product_count) > 1) issues.push("mais de uma unidade do produto");
+      return { ok: issues.length === 0, issues, originalText: String(p.original_text || "").slice(0, 300), resultText: String(p.result_text || "").slice(0, 300), model, note: "auditoria por visão: NÃO substitui a revisão humana" };
+    } catch (_) {}
+  }
+  return { ok: true, inconclusive: true, skipped: "visão indisponível" };
+}
+
 function v5Prompts(themeKey, actionIdx, salt, opts) {
   opts = opts || {};
   const t = V5_THEMES[v5Theme(themeKey)];
@@ -5770,6 +5824,7 @@ function v5TotalCredits(sec) {
 function v5StepAllowed(step, sec) {
   const bc = v5BlockCount(sec);
   if (["hand", "cutout", "still_hook", "still_stage", "still_studio", "video_b1", "video_b3"].includes(step)) return true;
+  if (/^mockup:[0-3]$/.test(step)) return true; // v8.0: mockup premium (Nano Banana Pro), 4 direções
   const m = /^(still_action|video_b2|still_platform|video_bp):(\d+)$/.exec(step);
   if (!m) return false;
   if (m[1] === "still_platform" || m[1] === "video_bp") return Number(m[2]) < bc.products;
@@ -5878,6 +5933,13 @@ async function handleV5Action(action, body, ctx) {
     if (!img) return jsonResponse({ error: "Imagem sem mão ausente.", code: "V5_BAD_INPUT" }, 400);
     endpoint = "fal-ai/birefnet"; // birefnet travado
     payload = { image_url: img, output_format: "png" };
+  } else if (base === "mockup") {
+    const img = homologImg(body.imageUrl);
+    if (!img) return jsonResponse({ error: "Envie a foto ORIGINAL higienizada do produto.", code: "V5_BAD_INPUT" }, 400);
+    // v8.0: Nano Banana Pro (padrão aprovado, 9,2/10) ou FLUX.2 Edit (alternativa preservada) — sempre a foto original, nunca recorte
+    const prompt = v5MockupPrompt(body.theme, body.kind, idx, salt, Boolean(body.strict));
+    if (body.engine === "flux2") { endpoint = ANGLE_MODEL_FLUX2_EDIT; payload = { prompt, image_urls: [img], num_images: 1, output_format: "png" }; }
+    else { endpoint = ANGLE_MODEL_NB_PRO_EDIT; payload = { prompt, image_urls: [img], num_images: 1, output_format: "png", resolution: "1K", aspect_ratio: "9:16" }; }
   } else if (base.startsWith("still_")) {
     endpoint = DEFAULT_SCENE_MODEL_T2I; // T2I puro: nunca recebe foto do produto
     payload = { prompt: P[base], image_size: "portrait_16_9", num_images: 1, output_format: "jpeg" };
@@ -5993,6 +6055,7 @@ export async function onRequestPost(context) {
       "fill_visual_fields",
       "count_products",
       "scene_activity_check",
+      "mockup_fidelity_check",
       "verify_angle",
       "audit_scene_frame",
       "verify_distinct_angle",
@@ -6126,6 +6189,11 @@ export async function onRequestPost(context) {
 
     if (action === "verify_distinct_angle") {
       const out = await verifyDistinctAngle(body, falKey);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
+    if (action === "mockup_fidelity_check") {
+      const out = await mockupFidelityCheck(body, falKey);
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
 

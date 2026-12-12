@@ -656,7 +656,7 @@
   function teleHard() { TELE = window.__nxV5Tele = { t0: Date.now(), t1: 0, jobs: [], tent: {}, falhas: {} }; TM.length = 0; }
   window.NX_TELE_RESET = teleHard; /* início do pipeline (antes de voz/música) */
   function teleReset() { var t0 = TELE.t0 && !TELE.t1 && Date.now() - TELE.t0 < 3600000 ? TELE.t0 : Date.now(); TELE = window.__nxV5Tele = { t0: t0, t1: 0, jobs: [], tent: {}, falhas: {} }; } /* a geração mantém o relógio do pipeline e as marcas já feitas (ex.: Locução) */
-  function teleCat(step) { step = String(step || ""); return /^video_/.test(step) ? "kling" : /^(still_|hand)/.test(step) ? "flux" : /^cutout/.test(step) ? "fotografia" : "outro"; }
+  function teleCat(step) { step = String(step || ""); return /^video_/.test(step) ? "kling" : /^mockup/.test(step) ? "mockup" : /^(still_|hand)/.test(step) ? "flux" : /^cutout/.test(step) ? "fotografia" : "outro"; }
   function teleTry(step) { TELE.tent[step] = (TELE.tent[step] || 0) + 1; }
   function teleFail(step) { TELE.falhas[step] = (TELE.falhas[step] || 0) + 1; }
   function teleJob(step, fila, gen, tot, ok) { var fim = Date.now(); TELE.jobs.push({ passo: step, cat: teleCat(step), filaMs: Math.round(fila), geracaoMs: Math.round(gen), totalMs: Math.round(tot), ok: !!ok, iniMs: Math.round(fim - tot - (TELE.t0 || fim)), fimMs: Math.round(fim - (TELE.t0 || fim)) }); }
@@ -1547,8 +1547,10 @@
     };
     // vídeo: fila assíncrona; 2 tentativas (a falha na fila estorna os créditos do job; a nova tentativa cobra de novo)
     var runKey = sec + "|" + th + "|" + hHash;
-    var syncOnce = async function () { // v5.10: jobs registrados no servidor (nx_v5_jobs) são trazidos para a fila local — retomada entre dispositivos/recargas; sem tabela/rota o fluxo segue igual
-      if (cache.syncedRun === runKey) return; cache.syncedRun = runKey;
+    var syncOnce = function () { // v8.0: UMA promessa compartilhada — chamadas concorrentes esperam as linhas do servidor (antes a 2ª chamada seguia sem esperar e podia reenviar/cobrar de novo um clipe já pronto)
+      if (cache.syncedRun === runKey && cache.syncP) return cache.syncP; cache.syncedRun = runKey; return (cache.syncP = syncOnceRun());
+    };
+    var syncOnceRun = async function () { // v5.10: jobs registrados no servidor (nx_v5_jobs) são trazidos para a fila local — retomada entre dispositivos/recargas; sem tabela/rota o fluxo segue igual
       try { var sr = await api({ task: "v5_jobs", token: cache.token, clientRun: runKey }, signal); ((sr && sr.jobs) || []).forEach(function (j) { if (!jobsGet(runKey, j.step)) jobsPut(runKey, j.step, j.video_url ? { videoUrl: j.video_url } : { statusUrl: j.status_url, responseUrl: j.response_url, charged: j.charged || 0 }); }); } catch (e) { /* servidor antigo ou tabela ausente */ }
     };
     var markServer = function (name, state, url) { try { api({ task: "v5_job_mark", token: cache.token, clientRun: runKey, step: name, state: state, videoUrl: url || "" }, signal).catch(function () {}); } catch (e) {} };
@@ -1605,7 +1607,7 @@
         var cutData = await blobToDataUrl(await urlToBlob(cutUrl));
         var cutBmp = await loadBitmap(await (await fetch(cutData)).blob()), an = analyzeProduct(cutBmp, "alpha"), flatBmp = await loadBitmap(await (await fetch(flat)).blob()), chk = validateCut(an, origAn, labelAlign(flatBmp, cutBmp)); chk.attempt = t + 1;
         lastChk = chk; cache.cutCheck = chk; window.__nxV5CutoutCheck = chk;
-        if (chk.ok) { cache.cutData = cutData; cache.cutCheck = chk; return cutData; }
+        if (chk.ok) { cache.cutData = cutData; cache.cutCheck = chk; cache.mockSrc = cleaned; return cutData; } // v8.0: foto original higienizada (pixels reais) = entrada do mockup premium
         prodIdxs.forEach(function (i) { st(i, "máscara reprovada (" + chk.issues.join("; ").slice(0, 160) + ")" + (t ? "" : " — nova limpeza estrita") + "..."); });
       }
       cache.cutData = null;
@@ -1614,6 +1616,34 @@
     var getCut = function () {
       if (cache.cutData && cache.cutCheck && cache.cutCheck.ok) return Promise.resolve(cache.cutData);
       if (!cutP) { var endH = window.NX_STAGE ? window.NX_STAGE("Higienização") : function () {}; cutP = sanitize().then(function (v) { endH(); return v; }, function (e) { endH(); cutP = null; throw e; }); } return cutP;
+    };
+
+    // ---- v8.0 MOCKUP PREMIUM (Nano Banana Pro Edit, padrão aprovado 9,2/10): a foto ORIGINAL higienizada vira uma fotografia de campanha (luz, sombra de contato, reflexos), NUNCA um recorte colado.
+    // 4 direções complementares (0 supergancho • 1 lateral • 2 detalhe • 3 hero final). Fidelidade auditada por visão (original × gerado); reprovou 2x ⇒ volta ao quadro composto protegido. Desligável: localStorage nxPremiumMockup = "0".
+    var premiumOn = function () { try { return window.__nxPremiumMockup !== false && localStorage.getItem("nxPremiumMockup") !== "0"; } catch (e) { return true; } };
+    var MOCK_NAMES = ["supergancho luxuoso", "luz lateral", "detalhe", "hero final"];
+    var getMockSrc = async function () { await getCut(); return cache.mockSrc || (cache.mockSrc = await flattenHero(cache.cutData)); };
+    var toFrame = async function (url) { // cover 720x1280 opaco (RGB), como os demais quadros do motor
+      var bmp = await loadBitmap(await urlToBlob(url)), c = document.createElement("canvas"); c.width = 720; c.height = 1280;
+      var g = c.getContext("2d"), sc = Math.max(720 / bmp.width, 1280 / bmp.height), w = bmp.width * sc, h = bmp.height * sc;
+      g.fillStyle = "#101010"; g.fillRect(0, 0, 720, 1280); g.drawImage(bmp, (720 - w) / 2, (1280 - h) / 2, w, h); return c.toDataURL("image/jpeg", 0.93);
+    };
+    var premiumFrame = async function (dir, idxs, salt) {
+      if (!premiumOn()) return null;
+      var ck = "mock" + dir + "s" + (salt || 0); if (cache[ck] !== undefined) return cache[ck];
+      var rec = { dir: dir, nome: MOCK_NAMES[dir], tentativas: [], final: "composto_protegido" };
+      window.__nxV5Mockups = (window.__nxV5Mockups || []).concat([rec]);
+      try {
+        var src = await getMockSrc(), res = null;
+        for (var t = 0; t < 2 && !res; t++) {
+          var u = await imgStep("mockup:" + dir, { imageUrl: src, salt: (salt || 0) + t * 3, strict: t > 0 }, "mockup premium " + MOCK_NAMES[dir] + " (Nano Banana Pro)" + (t ? " — identidade estrita" : ""), idxs, 2);
+          var chk = null; try { chk = await api({ task: "mockup_fidelity_check", original: src, result: u }, signal); } catch (ce) { if (fatal(ce)) throw ce; }
+          rec.tentativas.push({ ok: !chk || chk.ok !== false, inconclusivo: !chk || chk.inconclusive === true, problemas: chk && chk.issues || [], textoOriginal: chk && chk.originalText || "", textoGerado: chk && chk.resultText || "" });
+          if (!chk || chk.ok !== false) res = u; else idxs.forEach(function (i) { st(i, "mockup reprovado na fidelidade (" + (chk.issues || []).join("; ").slice(0, 140) + ")" + (t ? "" : " — nova tentativa estrita")); });
+        }
+        if (res) { rec.final = rec.tentativas[rec.tentativas.length - 1].inconclusivo ? "mockup_premium_inconclusivo_revisar" : "mockup_premium"; return (cache[ck] = await toFrame(res)); }
+      } catch (e) { if (fatal(e)) throw e; console.warn("[v8.0] mockup premium indisponível — usando quadro composto protegido:", e && e.message); }
+      return (cache[ck] = null);
     };
 
     // ---- Bloco 1 (impacto -> palco com o produto higienizado) e Hero (plataforma premium)
@@ -1644,7 +1674,7 @@
         if (wantB1) tasks.push((async function () {
           try {
             var hook = await hookP, stage = await stageP;
-            if (!cache.endFrame) cache.endFrame = await compose(await dataOrUrlToBlob(stage), cache.cutData, 0.40, 0.72);
+            if (!cache.endFrame) cache.endFrame = (await premiumFrame(0, [b1i], 0)) || await compose(await dataOrUrlToBlob(stage), cache.cutData, 0.40, 0.72);
             var u = await vidStep(b1i, "video_b1", { firstFrameUrl: hook, lastFrameUrl: cache.endFrame }, "Bloco 1 (Kling 3.0 FLF)");
             clip(b1i, u, hook);
           } catch (e) { fail(b1i, e); }
@@ -1652,7 +1682,7 @@
         if (wantB3) tasks.push((async function () {
           try {
             var studio = await studioP;
-            if (!cache.heroFrame) cache.heroFrame = await compose(await urlToBlob(studio), cache.cutData, 0.46, 0.66);
+            if (!cache.heroFrame) cache.heroFrame = (await premiumFrame(3, [b3i], 0)) || await compose(await urlToBlob(studio), cache.cutData, 0.46, 0.66);
             var u = await vidStep(b3i, "video_b3", { imageUrl: cache.heroFrame }, "Bloco 3 (Kling 2.6 Hero)");
             clip(b3i, u, cache.heroFrame);
           } catch (e) { fail(b3i, e); }
@@ -1669,9 +1699,9 @@
           salt = salt || 0;
           await getCut();
           var pk = "plat" + b.variant + "s" + salt;
-          var plat = cache[pk] || (cache[pk] = await imgStep("still_platform:" + b.variant, salt ? { salt: salt } : {}, "plataforma premium " + (b.variant + 1), [i]));
           var fk = "bpFrame" + b.variant + "s" + salt;
-          if (!cache[fk]) cache[fk] = await compose(await urlToBlob(plat), cache.cutData, 0.44, 0.67);
+          if (!cache[fk]) cache[fk] = await premiumFrame(1 + (b.variant % 2), [i], salt + 2 * Math.floor(b.variant / 2)); // v8.0: direção 2 (lateral) / 3 (detalhe) alternadas
+          if (!cache[fk]) { var plat = cache[pk] || (cache[pk] = await imgStep("still_platform:" + b.variant, salt ? { salt: salt } : {}, "plataforma premium " + (b.variant + 1), [i])); cache[fk] = await compose(await urlToBlob(plat), cache.cutData, 0.44, 0.67); }
           var extra = { imageUrl: cache[fk], salt: salt }; if (regenToken) extra.regenToken = regenToken;
           var u = await vidStep(i, "video_bp:" + b.variant, extra, "Produto premium (Kling 2.6 " + (b.variant % 2 ? "macro do rótulo" : "órbita") + ")");
           clip(i, u, cache[fk]);

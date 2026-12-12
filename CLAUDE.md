@@ -70,3 +70,9 @@ SaaS de vídeos 9:16 para TikTok Shop. Front: `index.html` + `nexora-cinema-ui.j
 - **Chamadas pagas:** só com custo apresentado e autorização consolidada explícita (`--autorizo-usd`); o orçamento antigo de US$ 6,00 não é renovado.
 - **Auditoria temporal:** `tools/audit-dinamica.cjs` (estáticos, movimento residual × câmera, consistência da região central, OCR se houver tesseract). Resultado "inconclusivo" exige revisão humana; passar nunca aprova artisticamente.
 - **Telemetria:** `caminhoCritico` (paralelismo × sequencial) + identificação/mockup/download; otimização de tempo só depois da aprovação editorial 10/10, sem reduzir resolução, cenas, fidelidade ou modelos.
+
+## Regras permanentes v8.0 (prevalecem sobre instruções antigas em caso de conflito)
+- **Mockup premium = Nano Banana Pro Edit** (aprovado 9,2/10 vs FLUX.2 Edit 8,5/10 no Teste 04), integrado ao fluxo real: supergancho (dir. 0), produtos (dir. 1/2 alternadas), hero final (dir. 3). Entrada: SEMPRE a foto original higienizada (`cache.mockSrc`), nunca recorte. FLUX.2 Edit segue disponível (`engine: "flux2"`).
+- **Fidelidade:** `mockup_fidelity_check` (visão: texto/marca/formato/cores/componentes/texto inventado/recorte colado/flutuação) → reprovou: 2ª tentativa em modo de identidade estrita → reprovou de novo: volta ao quadro composto protegido. Resultado inconclusivo exige revisão humana. Desligável com `localStorage.nxPremiumMockup = "0"`.
+- Direção por tipo de produto (`V5_MOCKUP_KIND`): relógio/joia, perfume, roupa, embalagem — nunca a mesma luz/cenário para tudo.
+- Aprovação estética ≠ aprovação de fidelidade; nenhuma nota 10/10 antes do comercial real.

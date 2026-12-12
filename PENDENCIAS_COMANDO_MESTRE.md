@@ -195,3 +195,9 @@ Checkpoint recuperável: tag git `checkpoint-v6.7-estavel` (= c983cbd). Para vol
 
 ### v7.9.1 — Teste 04 (mockup premium) pela rota de homologação autenticada
 Sem expor chave: botão "TESTE 04" no painel de homologação (conta em `HOMOLOG_ADMIN_EMAILS`, token HMAC, teto US$ 0,42 no servidor, 0 créditos do app). Passos `t4_nbp` e `t4_flux2` sobre a FOTO ORIGINAL; campo opcional para o mockup atual (lado A). Execução depende da sessão logada do usuário; nenhuma chamada paga foi feita pelo agente.
+
+## v8.0 — Premium Product Cinema Engine (Nano Banana Pro no fluxo real)
+**Feito:** passo servidor `mockup:0..3` (Nano Banana Pro; FLUX.2 Edit alternativo), 4 direções + adaptação por tipo de produto; auditoria de fidelidade por visão com 2 tentativas e fallback protegido; evidências em `window.__nxV5Mockups`; testes `tests/v79.inc.js` (355) ; cache-busting `?v=800`.
+**Custo adicional previsto por comercial de 15 s:** ~4 mockups × US$ 0,15 = ~US$ 0,60 (pior caso com 2ª tentativa em todos: ~US$ 1,20) + auditorias por visão (centavos), SOMADO ao custo de vídeo já existente.
+**Limites honestos:** a fidelidade é auditada por modelo de visão (pode errar) e exige revisão humana do primeiro comercial; o mockup só é provado no comercial real; Kling pode mover/deformar o produto no vídeo (auditoria de clipe existente continua); OCR local indisponível; sem nota 10/10.
+**v8.0 — correção de corrida latente:** `syncOnce` marcava a rota como sincronizada antes de terminar; chamadas concorrentes seguiam sem as linhas do servidor e podiam reenviar um clipe já pronto (detectado como falha intermitente em ~1/3 das execuções do teste de recuperação). Agora é uma promessa compartilhada (4/4 execuções estáveis).
