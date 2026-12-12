@@ -116,6 +116,13 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     ok("nenhuma tela preta (blackdetect)", !/black_start/.test(bd), (bd.match(/black_start.*/) || [""])[0]);
     ok("nenhum quadro congelado indevido (freezedetect, 0,7 s)", !/freeze_start/.test(fz), (fz.match(/freeze_start.*/) || [""])[0]);
     ok("decodificação completa sem erros", run("ffmpeg", ["-v", "error", "-i", out, "-f", "null", "-"]).trim() === "");
+    // v8.4.2: validação OBJETIVA do áudio do MP4 exportado (whooshes nos cortes ≤ 1 quadro, saturação, encerramento); técnica, não artística
+    const sfx = await page.evaluate(() => (window.__nxV5SfxTrack && window.__nxV5SfxTrack.events) || []).catch(() => []);
+    const AA = require("../tools/audit-audio.cjs"), ar = AA.analyze(AA.decode(out), { cortes: sfx, fps: 30, toleranciaQuadros: 4 } /* na MIXAGEM a trilha musical contamina o grave: 1 quadro é verificado nas pistas ISOLADAS (browser.cjs §whoosh); aqui, teto de 4 quadros (133 ms) */); ar.loudness = AA.loudness(out);
+    if (DEBUG) console.log("   áudio:", JSON.stringify({ whooshes: ar.whooshes, loud: ar.loudness, pico: ar.peakDb }));
+    ok(SEC + " s • áudio: eventos de whoosh planejados nos cortes (" + sfx.length + ")", sfx.filter((e) => !/^uso:/.test(e.kind)).length >= (SEC <= 10 ? 8 : 12), sfx.length);
+    ar.checks.forEach((c) => ok(SEC + " s • áudio: " + c.id + " — " + c.info, c.ok, c));
+    ok(SEC + " s • áudio: loudness integrado e true peak plausíveis (LUFS −20…−9; TP ≤ −0,5 dBTP)", ar.loudness.lufs === null || (ar.loudness.lufs > -20 && ar.loudness.lufs < -9 && ar.loudness.truePeakDb <= -0.5), ar.loudness);
   } else ok("o MP4 exportado pôde ser lido para validação", false, info);
   await ctx.close();
   }

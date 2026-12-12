@@ -393,6 +393,25 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   });
   ok("a zona de proteção da legenda usa a altura MEDIDA do produto (e a teórica só como reserva)", cap.medido && cap.medido.medida === true && cap.teorico && !cap.teorico.medida && (cap.medido.bottom - cap.medido.top) < (cap.teorico.bottom - cap.teorico.top), cap);
 
+  // V8.4.2 — planos reais distintos, custo completo e Quality Lock (funções reais)
+  console.log("\n13. Planos reais, custo completo e Quality Lock");
+  const v842 = await page.evaluate(() => {
+    const out = {}; const V = window.NX_V5, bl = (sec) => V.items(sec, Array.from({ length: sec <= 12 ? 4 : sec <= 24 ? 9 : 11 }, (_, i) => "u" + i), []);
+    out.planos = [10, 15, 20, 30].map((sec) => { const it = bl(sec), a = V.auditPlan(sec, it); const c = a.checks.find((x) => x.id === "planos_reais_distintos"); return { sec, n: it.length, ok: c && c.ok, info: c && c.info }; });
+    const dup = bl(15).slice(); dup.splice(2, 0, Object.assign({}, dup[1], { sliceStart: dup[1].sliceStart, sliceEnd: dup[1].sliceEnd })); out.dup = V.auditPlan(15, dup).checks.find((x) => x.id === "planos_reais_distintos");
+    out.full = V.fullCost(15); out.full30 = V.fullCost(30);
+    V.qualityLockReset(); out.semLock = V.qualityLockCheck({ tipo: "modelo" });
+    try { V.qualityLockApprove("x", "auto"); out.auto = "gravou"; } catch (e) { out.auto = "recusou"; }
+    const rec = V.qualityLockApprove("aprovado em teste", "human:teste"); out.rec = { modelos: !!rec.modelos, clipes: rec.clipes };
+    out.semComp = V.qualityLockCheck({ tipo: "modelo" }); out.inf = V.qualityLockCheck({ tipo: "modelo", comparacao: { notaAtual: 9.2, notaNova: 8.5, custoAtual: 4, custoNovo: 2 } }); out.ok = V.qualityLockCheck({ tipo: "modelo", comparacao: { notaAtual: 9.2, notaNova: 9.3, custoAtual: 4, custoNovo: 2 } });
+    V.qualityLockReset(); out.prep = typeof window.NX_PREP_CLIP === "function" && typeof window.NX_TAKE_CLIP === "function";
+    return out;
+  });
+  ok("planos reais distintos em 10/15/20/30 s (janelas próprias; zoom digital não conta)", v842.planos.every((p) => p.ok), v842.planos);
+  ok("plano duplicado (mesma janela do clipe, só zoom digital) é REPROVADO", v842.dup && v842.dup.ok === false, v842.dup);
+  ok("custo completo 15 s inclui fal US$ 4,54 + contingência + voz + OpenRouter; auditoria temporal = 0", v842.full.fal.base === 4.54 && v842.full.fal.contingencia === 0.7 && v842.full.voz > 0 && v842.full.openrouter > 0 && v842.full.auditoriaTemporal === 0 && v842.full.total > v842.full.fal.totalPool && v842.full30.total > v842.full.total, v842.full);
+  ok("Quality Lock: nada é gravado sem aprovação humana; depois de gravado recusa troca sem comparação ou inferior e aceita não inferior", v842.semLock.permitido === true && v842.auto === "recusou" && v842.rec.modelos && v842.semComp.permitido === false && v842.inf.permitido === false && v842.ok.permitido === true, v842);
+
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");
   process.exit(fail ? 1 : 0);

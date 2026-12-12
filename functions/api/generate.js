@@ -5662,6 +5662,8 @@ function v5ValidateActivityPlan(themeKey, ids) {
   return { ok: bad.length === 0, bad };
 }
 // atividade da cena: determinística por índice; em regeneração evita as atividades/categorias já usadas (`avoid`) para nunca repetir
+// v8.4.2: classe de enquadramento da cena (geral/medio/close/macro) — usada para auditar variedade de planos; NAO altera a escolha (a regra de categoria unica por comercial tem prioridade)
+function v5ShotSize(camera) { const c = String(camera || "").toLowerCase(); if (/macro|extreme close/.test(c)) return "macro"; if (/close/.test(c)) return "close"; if (/wide/.test(c)) return "wide"; return "medium"; }
 function v5PickActivity(themeKey, idx, salt, avoid) {
   const list = V5_ACTIVITIES[v5Theme(themeKey)] || V5_ACTIVITIES.generic;
   const used = new Set((Array.isArray(avoid) ? avoid : []).map((x) => String(x || "")));

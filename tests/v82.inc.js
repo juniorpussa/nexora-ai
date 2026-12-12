@@ -94,3 +94,11 @@
   ok("V8.4: ganchos de nicho sem light beams/streaks/flares (tech, esporte, beleza)", !/light streaks and glowing particles exploding|sharp lens flares, a high-tech|hard side light beam, no sparks|glowing luminous droplets and silky light particles/.test(gsrc));
   ok("V8.4: movimento do produto = zoom 3–6% e deslocamento lateral 2–5% do quadro (órbita ±22 px, hero ±24 px em 1080 ⇒ 4,1%/4,4%)", /\[1\.03, 1\.06\], macro \? -lastSign \* 12 : -lastSign \* 22/.test(vsrc) && /\[1\.03, 1\.06\], -lastSign \* 24/.test(vsrc) && /1\.03 - 1e-6/.test(vsrc));
 }
+{
+  const idx = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), v5s = fs.readFileSync(path.join(__dirname, "..", "nexora-v5-commercial.js"), "utf8"), gsrc = fs.readFileSync(path.join(__dirname, "..", "functions", "api", "generate.js"), "utf8");
+  ok("V8.4.2: classe de enquadramento disponível (v5ShotSize) sem alterar a regra de categoria única", /function v5ShotSize\(camera\)/.test(gsrc) && !/V5_SHOT_CYCLE/.test(gsrc));
+  ok("V8.4.2: auditoria de plano exige planos REAIS distintos (zoom digital sobre os mesmos quadros não conta)", /add\("planos_reais_distintos"/.test(v5s) && /apenas zoom digital \(não contam\)/.test(v5s));
+  ok("V8.4.2: montagem progressiva — clipe auditado é decodificado/enquadrado na chegada (NX_PREP_CLIP) e a montagem decodifica em paralelo e consome o pronto (NX_TAKE_CLIP)", /NX_PREP_CLIP\(blob\)/.test(v5s) && /window\.NX_PREP_CLIP = function/.test(idx) && /window\.NX_TAKE_CLIP\(item\.blob, allowLightBg\)/.test(idx) && !/const vObj = await loadVideoElement\(item\.blob/.test(idx));
+  ok("V8.4.2: custo completo (fal + voz + OpenRouter) e auditoria temporal local sem chamada paga", /function fullCost\(sec, chars\)/.test(v5s) && /auditoriaTemporal: 0/.test(v5s) && !/auditIntegrationClip[\s\S]{0,900}api\(/.test(v5s.slice(v5s.indexOf("async function auditIntegrationClip"), v5s.indexOf("async function auditIntegrationClip") + 1400)));
+  ok("V8.4.2: Quality Lock só grava com aprovação humana explícita e recusa alternativa inferior", /exige aprovação HUMANA explícita/.test(v5s) && /alternativa inferior/.test(v5s));
+}

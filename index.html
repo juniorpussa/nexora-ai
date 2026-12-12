@@ -5072,6 +5072,16 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         return await loadImageElement(safeBlob, allowLightBg);
       } finally { try { URL.revokeObjectURL(url); } catch (e) {} }
     }
+    // v8.4.2 MONTAGEM PROGRESSIVA: cada clipe é decodificado/enquadrado (crop) assim que chega e validado, em paralelo com a geração dos demais; a montagem final só consome o resultado pronto
+    window.__nxVidPrep = window.__nxVidPrep || new WeakMap();
+    window.NX_PREP_CLIP = function (blob, allowLightBg) {
+      if (!blob) return null; if (allowLightBg === undefined) { try { allowLightBg = isBrightOrDaytimeModel(selectedVidModel); } catch (e) { allowLightBg = false; } } const m = window.__nxVidPrep, hit = m.get(blob);
+      if (hit && hit.light === Boolean(allowLightBg)) return hit.p;
+      const t0 = Date.now(), p = loadVideoElement(blob, allowLightBg).then((r) => { try { if (window.NX_V5 && NX_V5.mark) NX_V5.mark("preparo de clipe (decodificação+enquadramento)", Date.now() - t0); } catch (e) {} return r; });
+      p.catch(() => { if (m.get(blob) && m.get(blob).p === p) m.delete(blob); });
+      m.set(blob, { light: Boolean(allowLightBg), p }); return p;
+    };
+    window.NX_TAKE_CLIP = function (blob, allowLightBg = false) { const h = blob && window.__nxVidPrep.get(blob); if (h && h.light === Boolean(allowLightBg)) { window.__nxVidPrep.delete(blob); return h.p; } return loadVideoElement(blob, allowLightBg); };
     function loadImageElement(blob, allowLightBg = false) {
       return new Promise((resolve, reject) => {
         const url = URL.createObjectURL(blob);
@@ -6998,6 +7008,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const uniqueVideoTotal = new Set(mediaItems.filter((it) => it.type === "video").map((it) => it.url || `cut_${it.cutIdx}`)).size;
       let decodedUniqueCount = 0;
       const preSecEl = document.getElementById("renderProgressSec");
+      { const seenP = new Set(); mediaItems.forEach((it) => { if (it.type === "video" && it.blob && !seenP.has(it.blob)) { seenP.add(it.blob); try { const pp = window.NX_PREP_CLIP(it.blob, allowLightBg); if (pp) pp.catch(() => {}); } catch (e) {} } }); } // v8.4.2: decodificação dos clipes em paralelo (os já preparados na chegada resolvem na hora)
       for (const item of mediaItems) {
         if (item.type === "video") {
           const poolKey = item.url || `cut_${item.cutIdx}`;
@@ -7008,7 +7019,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             if (preSecEl && uniqueVideoTotal > 0) {
               preSecEl.textContent = `Decodificando clipe ${decodedUniqueCount}/${uniqueVideoTotal}...`;
             }
-            const vObj = await loadVideoElement(item.blob, allowLightBg);
+            const vObj = await window.NX_TAKE_CLIP(item.blob, allowLightBg);
             if (item.fallbackBlob && !window.nxIsPersonItem(item)) { // v7.5: nunca foto de pessoa como contingência de vídeo
               try {
                 const fbObj = await loadImageElement(item.fallbackBlob, allowLightBg);
@@ -19144,10 +19155,10 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=841"></script>
+  <script src="./nexora-director.js?v=842"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=841"></script>
+  <script src="./nexora-v5-commercial.js?v=842"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>

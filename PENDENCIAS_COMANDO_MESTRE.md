@@ -253,3 +253,8 @@ Sem expor chave: botão "TESTE 04" no painel de homologação (conta em `HOMOLOG
 - Feito: prompt do mockup Nano Banana Pro com integração fotográfica (luz compartilhada, light wrap, oclusão, reflexo, sem feixes/flare/partículas/névoa), hero final em mármore superior à abertura; `fidelitySeries` devolve a caixa REAL do produto (`caixa`); `labelZone` usa a altura medida (`measuredZone`) em vez da teórica; progAudit audita a identidade temporal do clipe (10 quadros) e rejeita 1× por clipe se reprovada.
 - Testes: run.js 417/0, browser.cjs 79/0 (seção 12 nova: identidade temporal + legenda pela caixa medida), e2e 15 s 16/0.
 - NÃO feito / depende de produção real: montagem progressiva no compositor, validação de whoosh/música no áudio exportado, 12–16 planos distintos reestruturados, metas de 90 s e custo; nota 10/10 exige homologação audiovisual humana. Deploy na Cloudflare não confirmável deste ambiente.
+
+## v8.4.2
+- Feito: montagem progressiva (preparo na chegada + decodificação paralela na montagem), auditoria `planos_reais_distintos`, `tools/audit-audio.cjs` + autoteste + checagens de áudio no E2E (10/15/20/30 s), `fullCost`, Quality Lock (API), testes novos.
+- Medido localmente (sem produção real): E2E 10/15/20/30 s 88/0; áudio exportado −13 LUFS, TP ≈ −1,2 dBTP, sem saturação; whoosh ≥ +6 dB em ≥ 90% dos cortes; sincronia na mixagem ≤ 4 quadros (1 quadro só nas pistas isoladas).
+- NÃO medido/atingido: redução de 90% do tempo total (exige produção real; ganho local = decodificação sequencial → paralela/na chegada), custo US$ 2/1/0,50, dependência da aba ativa (renderização continua no navegador), voz/ducking reais no MP4 (E2E sem locução paga), nota 10/10 (homologação humana).

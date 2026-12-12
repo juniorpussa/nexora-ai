@@ -650,6 +650,34 @@
     var margin = Math.min(2, vids) * 0.35; return { items: items, base: Number(base.toFixed(2)), margin: Number(margin.toFixed(2)), total: Number((base + margin).toFixed(2)), videos: vids };
   }
   function usdEstimate(sec) { var b = blocks(sec || 15), n = { b2: 0, bp: 0 }; b.forEach(function (x) { if (x.kind === "b2") n.b2++; if (x.kind === "bp") n.bp++; }); var mock = 2 + n.bp; return Number((0.04 + 0.05 * (1 + n.b2 + n.bp) + 0.15 * mock + 0.70 + 0.35 * (n.b2 + n.bp + 1)).toFixed(2)); }
+  // v8.4.2 CUSTO COMPLETO ESTIMADO de uma produção (US$). fal (pool controlado no servidor) + vozes (ElevenLabs) + OpenRouter (diretor/roteiro/SEO/auditorias de visão). A auditoria temporal de 10 quadros por clipe é 100% LOCAL (canvas, sem chamada paga).
+  var EXT_USD = { voz_por_1000_caracteres: 0.30, openrouter_chamada: 0.004, openrouter_visao_chamada: 0.006 };
+  function fullCost(sec, chars) {
+    sec = Number(sec) || 15; var b = blocks(sec), nb2 = 0, nbp = 0; b.forEach(function (x) { if (x.kind === "b2") nb2++; if (x.kind === "bp") nbp++; });
+    var fal = usdEstimate(sec), contingency = Number((Math.min(2, b.length) * 0.35).toFixed(2)), mock = 2 + nbp, ch = Number(chars) || ({ 10: 175, 15: 290, 20: 380, 30: 560 }[sec] || 290);
+    var voice = Number((ch / 1000 * EXT_USD.voz_por_1000_caracteres * 2).toFixed(2)); /* ×2: uma re-síntese de contingência */
+    var vis = mock * 2 + nb2 + nbp + 2 /* fidelidade (2 tentativas/mockup) + atividade das cenas + hero/hook */, txt = 4 /* diretor, roteiro, hook, SEO */;
+    var orp = Number((vis * EXT_USD.openrouter_visao_chamada + txt * EXT_USD.openrouter_chamada).toFixed(2));
+    var poolNeed = Number((fal + contingency).toFixed(2));
+    return { sec: sec, fal: { base: fal, contingencia: contingency, totalPool: poolNeed, nanoBananaMockups: mock, klingClipes: b.length }, voz: voice, openrouter: orp, auditoriaTemporal: 0, auditoriaTemporalNota: "10 quadros/clipe analisados localmente (sem API paga); nenhuma chamada extra", total: Number((poolNeed + voice + orp).toFixed(2)), premissas: EXT_USD, observacao: "estimativa; o custo efetivo cobrado pela fal/ElevenLabs/OpenRouter não é lido de volta" };
+  }
+  // v8.4.2 QUALITY LOCK: registra o padrão cinematográfico SÓ após aprovação humana explícita (nada é gravado automaticamente). Depois de travado, trocar modelo/reduzir cenas exige comparação objetiva registrada.
+  var QL_KEY = "nxQualityLock", QL_MODELS = { video_b1: "fal-ai/kling-video/v3/pro (FLF)", video_b2_bp_b3: "fal-ai/kling-video/v2.6/pro/image-to-video", mockup: "fal-ai/nano-banana-pro/edit", recorte: "birefnet" };
+  function qlSet(j) { try { localStorage.setItem(QL_KEY, j); } catch (e) { window.__nxQL = j; } }
+  function qlDel() { try { localStorage.removeItem(QL_KEY); } catch (e) {} window.__nxQL = null; }
+  function qualityLockGet() { try { return JSON.parse((typeof window.__nxQL === "string" && window.__nxQL) || localStorage.getItem(QL_KEY) || "null"); } catch (e) { try { return JSON.parse(window.__nxQL || "null"); } catch (e2) { return null; } } }
+  function qualityLockApprove(nota, aprovador) {
+    nota = String(nota || ""); if (!/^human:/.test(String(aprovador || ""))) throw new Error("Quality Lock exige aprovação HUMANA explícita (aprovador='human:<nome>') após ver o MP4 real.");
+    var last = window.__nxV5Last || {}, sec = last.sec || 15, rec = { aprovadoEm: new Date().toISOString(), aprovador: aprovador, nota: nota, build: BUILD, sec: sec, modelos: QL_MODELS, clipes: blocks(sec).length, planos: last.items ? last.items.length : null, auditoriaPlano: (function () { try { return last.items ? auditPlan(sec, last.items).checks.map(function (c) { return (c.ok ? "OK " : "FALHA ") + c.id; }) : null; } catch (e) { return null; } })(), custoEstimado: fullCost(sec), custoRegistrado: costReport(), temposMs: tmReport(), metasExperimentais: { usd: [2.0, 1.0, 0.5] } };
+    qlSet(JSON.stringify(rec)); return rec;
+  }
+  // consulta de política: { tipo:"modelo"|"cenas", de, para, comparacao:{notaAtual,notaNova,custoAtual,custoNovo} }. Sem comparação objetiva em que o novo NÃO seja pior em qualidade, recusa.
+  function qualityLockCheck(ch) {
+    var ql = qualityLockGet(); if (!ql) return { permitido: true, motivo: "sem Quality Lock registrado (padrão ainda não homologado)" };
+    var c = ch && ch.comparacao; if (!c || typeof c.notaAtual !== "number" || typeof c.notaNova !== "number") return { permitido: false, motivo: "Quality Lock ativo: troca exige comparação objetiva (notaAtual, notaNova, custoAtual, custoNovo) com aprovação humana" };
+    if (c.notaNova + 1e-9 < c.notaAtual) return { permitido: false, motivo: "alternativa inferior (" + c.notaNova + " < " + c.notaAtual + ") — recusada pelo Quality Lock" };
+    return { permitido: true, motivo: "alternativa não inferior; economia US$ " + (Number(c.custoAtual) - Number(c.custoNovo)).toFixed(2) };
+  }
   function costAdd(name, charged, o) { var c = window.__nxV5Cost || costReset(), base = String(name).split(":")[0]; o = o || {}; c.envios++; c.totalCobrado += Number(charged) || 0; c.porPasso[name] = (c.porPasso[name] || 0) + (Number(charged) || 0); if (o.regen && !charged) c.regeneracoesSemCobranca++; }
   function costReuse(name) { var c = window.__nxV5Cost || costReset(); c.reaproveitados++; c.creditosEconomizados += STEP_CREDITS[String(name).split(":")[0]] || 0; }
   function costReport() { var c = window.__nxV5Cost || costReset(); return JSON.parse(JSON.stringify(c)); }
@@ -720,7 +748,7 @@
       narracaoMs: sumMs(/^Locu/), mixagemMs: sumMs(/^Mixagem/), montagemMs: sumMs(/^Montagem/), exportacaoMs: sumMs(/^Exporta/),
       auditoriaMs: sumMs(/^auditoria clipe/) + sumMs(/^Auditoria final/),
       geracaoParalelaMs: sumMs(/^Gera..o paralela/),
-      usd: (function () { var l = usdLedger(); return { servidor: window.__nxUsdServer || null, teto: l.cap || null, gastoEstimado: l.spent, passos: l.passos.length, estimativaTipica15s: usdEstimate(15) }; })(),
+      usd: (function () { var l = usdLedger(); return { servidor: window.__nxUsdServer || null, teto: l.cap || null, gastoEstimado: l.spent, passos: l.passos.length, estimativaTipica15s: usdEstimate(15), custoCompleto15s: fullCost(15) }; })(),
       identificacaoMs: sumMs(/^(Identific|Analis|Diretor)/i), mockupPremiumMs: sumMs(/mockup/i), downloadMs: sumMs(/^(download|baix)/i),
       caminhoCritico: criticalPath(J, tot),
       creditos: { cobrados: c.totalCobrado || 0, envios: c.envios || 0, reaproveitados: c.reaproveitados || 0, poupados: c.creditosEconomizados || 0, regeneracoesSemCobranca: c.regeneracoesSemCobranca || 0 },
@@ -767,6 +795,10 @@
       else if (a.url === b.url && a.v5Move && b.v5Move && a.v5Move.z0 === b.v5Move.z0 && a.v5Move.z1 === b.v5Move.z1 && a.v5Move.pan === b.v5Move.pan) rep++;
     }
     add("sem_repeticao_consecutiva", rep === 0, rep ? rep + " planos consecutivos repetidos" : "nenhum plano consecutivo repetido (fatias e movimentos distintos)");
+    /* v8.4.2: plano REAL distinto = janela de tempo própria do clipe de vídeo (sem sobrepor outra do mesmo clipe); zoom digital sobre os mesmos quadros NÃO conta como plano */
+    var wins = {}, realN = 0, dig = 0;
+    its.forEach(function (x) { var w = wins[x.cutIdx] = wins[x.cutIdx] || [], s0 = x.sliceStart, e0 = x.sliceEnd; if (w.some(function (q) { return s0 < q[1] - 1e-6 && e0 > q[0] + 1e-6; })) dig++; else realN++; w.push([s0, e0]); });
+    add("planos_reais_distintos", dig === 0 && Object.keys(wins).length >= (sec <= 12 ? 4 : 7), realN + " planos reais (janelas próprias de " + Object.keys(wins).length + " clipes); " + dig + " apenas zoom digital (não contam)");
     var tot = its.reduce(function (s, x) { return s + (x.nxDur || 0); }, 0);
     add("duracao_total", Math.abs(tot - sec) < 0.05, tot.toFixed(2) + "s de " + sec + "s");
     var hero = its.filter(function (x) { return x.act && x.act.heroFinal; })[0];
@@ -1549,6 +1581,7 @@
       var need = usdMissing(bl, missing, cache); if (!need.total) return;
       var b; try { b = await api({ task: "v5_budget", token: cache.token }, signal); } catch (e) { if (e && e.code === "V5_USD_BUDGET") throw e; return; /* servidor sem controle ativo/indisponível: o controle por passo continua valendo */ }
       window.__nxV83Budget = { need: need, budget: b, at: Date.now() };
+      try { window.__nxV84Cost = fullCost(o.sec || 15); } catch (ce) {}
       if (!b || !b.enabled) return;
       var shortPool = b.remainingPool !== null && b.remainingPool < need.total - 1e-9, shortRun = b.remainingRun !== null && b.remainingRun < need.total - 1e-9;
       if (shortPool || shortRun) {
@@ -1827,6 +1860,7 @@
               if (tf && tf.status === "reprovada" && !(progTries[i] >= 1)) r = { ok: false, issues: ["identidade do produto: " + tf.motivo], info: r.info }; } catch (te) { console.warn("[V8.4] identidade temporal indisponível:", te && te.message); }
           }
           tmMark("auditoria clipe " + (i + 1), Date.now() - t0); cache.progAudit[i] = r;
+          if (r.ok && typeof window.NX_PREP_CLIP === "function") { try { var pp = window.NX_PREP_CLIP(blob); if (pp) pp.catch(function () {}); } catch (pe) {} } /* v8.4.2: preparo progressivo (decodifica+enquadra) assim que o clipe passa na auditoria */
           if (r.ok) { window.__nxV5ProgAudit.ok++; st(i, "3D PRONTO ✓ • auditado (" + r.info + ")"); return; }
           window.__nxV5ProgAudit.bad++;
           progTries[i] = (progTries[i] || 0) + 1;
@@ -2128,7 +2162,7 @@
     });
   }
   window.NX_V5 = {
-    version: BUILD, cacheVersion: VERSION, applyResumeToUI: applyResumeToUI, usdMissing: usdMissing, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    qualityLockApprove: qualityLockApprove, qualityLockReset: qlDel, qualityLockGet: qualityLockGet, qualityLockCheck: qualityLockCheck, fullCost: fullCost, mark: tmMark, version: BUILD, cacheVersion: VERSION, applyResumeToUI: applyResumeToUI, usdMissing: usdMissing, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, repairScript: repairScript, clicheHits: clicheHits, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
