@@ -7668,7 +7668,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.restore();
           }
-        } else if (seg.v5Move && seg.act && seg.act.product && window.__nxV5Active && window.__nxIndepProduct !== false) {
+        } else if (seg.v5Move && seg.act && seg.act.product && window.__nxV5Active && window.__nxIndepProduct !== false && !(seg.v5Move.tr && seg.v5Move.tr.dur > 0 && (typeof p === "number" ? p : 0) * (seg.dur || 1) < seg.v5Move.tr.dur)) { // v8.8: durante a janela de transição o efeito (whip/blur/punch) vale no quadro inteiro; depois dela o cenário trava e só o produto se move
           // v8.5 MOTOR DE MOVIMENTO INDEPENDENTE: cenário/câmera TRAVADOS (escala 1, sem pan/giro); só a camada do produto (segmentada) tem zoom 3–6% ancorado na base + deslocamento lateral. Sem máscara confiável => cenário estático (nunca balança o quadro).
           drawCroppedCover(ctx, activeDrawable, activeCrop, 1, 0, 0, 0, 1, renderFilter);
           const mvI = Object.assign({}, seg.v5Move, { whip: null, rot: 0 }), camI = window.NX_V5.cameraAt(mvI, (typeof p === "number" ? p : 0) * (seg.dur || 1), smoothCurve, canvas.width, canvas.height);
@@ -19216,10 +19216,10 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=872"></script>
+  <script src="./nexora-director.js?v=880"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=872"></script>
+  <script src="./nexora-v5-commercial.js?v=880"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>

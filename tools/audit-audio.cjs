@@ -19,7 +19,9 @@ function analyze(x, opts) {
   add("sem_saturacao", clip <= 2 && peak < 0.995, "pico " + out.peakDb + " dBFS, " + clip + " amostras no teto");
   const hp = envelope(x, true), lf = bandEnv(x, 25, 120), rms = envelope(x, false), evAll = (opts.cortes || []).filter((e) => !/^uso:/.test(e.kind || "")), ev = evAll.map((e) => e.t), syncSet = new Set(evAll.filter((e) => e.impacto !== false).map((e) => e.t));
   let okInt = 0, okSync = 0, worst = 0, nSync = 0;
+  let nInt = 0; /* v8.8: o evento em t≈0 (abertura) não tem trecho anterior para comparar: fora da razão de intensidade */
   ev.forEach((t) => {
+    if (t < 0.1) return; nInt++;
     const a = Math.max(0, Math.floor((t - 0.12) / (HOP / SR))), b = Math.min(hp.length - 1, Math.floor((t + 0.30) / (HOP / SR))); if (b <= a) return;
     let pk = 0, pi = a; for (let i = a; i <= b; i++) if (hp[i] > pk) { pk = hp[i]; pi = i; }
     const base = []; for (let i = Math.max(0, Math.floor((t - 1.0) / (HOP / SR))); i < Math.min(hp.length, Math.floor((t + 1.0) / (HOP / SR))); i++) { const tt = i * HOP / SR; if (ev.every((q) => Math.abs(tt - q) > 0.4)) base.push(hp[i]); }
@@ -31,7 +33,7 @@ function analyze(x, opts) {
     if (bestDb >= 6) okInt++; if (syncSet.has(t)) { nSync++; if (Math.abs(off) <= tol + 1e-9) okSync++; worst = Math.max(worst, Math.abs(off)); }
   });
   if (ev.length) {
-    add("whoosh_presente_e_intenso", okInt >= Math.ceil(ev.length * 0.9), okInt + "/" + ev.length + " cortes com whoosh ≥ +6 dB sobre o fundo (banda aguda ou impacto grave)");
+    add("whoosh_presente_e_intenso", okInt >= Math.ceil(nInt * 0.9), okInt + "/" + nInt + " cortes com whoosh ≥ +6 dB sobre o fundo (banda aguda ou impacto grave)");
     if (nSync) add("whoosh_sincronia_" + (opts.toleranciaQuadros || 1) + "_quadro", okSync >= Math.ceil(nSync * 0.9), okSync + "/" + nSync + " com impacto grave a ≤ " + (tol * 1000).toFixed(1) + " ms do corte (pior " + Math.round(worst * 1000) + " ms)");
   }
   { // v8.6: whooshes curtos e espaçados; nenhum som contínuo (cobertura planejada ≤ 25% do tempo, intervalo mínimo 0,5 s)

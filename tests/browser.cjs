@@ -410,7 +410,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   });
   ok("planos reais distintos em 10/15/20/30 s (janelas próprias; zoom digital não conta)", v842.planos.every((p) => p.ok), v842.planos);
   ok("plano duplicado (mesma janela do clipe, só zoom digital) é REPROVADO", v842.dup && v842.dup.ok === false, v842.dup);
-  ok("custo completo 15 s inclui fal US$ 4,54 + contingência + voz + OpenRouter; auditoria temporal = 0", v842.full.fal.base === 4.54 && v842.full.fal.contingencia === 0.7 && v842.full.voz > 0 && v842.full.openrouter > 0 && v842.full.auditoriaTemporal === 0 && v842.full.total > v842.full.fal.totalPool && v842.full30.total > v842.full.total, v842.full);
+  ok("custo completo 15 s inclui fal US$ 4,54 + contingência + voz + OpenRouter; auditoria temporal = 0", v842.full.fal.base === 4.84 && v842.full.fal.contingencia === 0.7 && v842.full.voz > 0 && v842.full.openrouter > 0 && v842.full.auditoriaTemporal === 0 && v842.full.total > v842.full.fal.totalPool && v842.full30.total > v842.full.total, v842.full);
   ok("Quality Lock: nada é gravado sem aprovação humana; depois de gravado recusa troca sem comparação ou inferior e aceita não inferior", v842.semLock.permitido === true && v842.auto === "recusou" && v842.rec.modelos && v842.semComp.permitido === false && v842.inf.permitido === false && v842.ok.permitido === true, v842);
 
   // V8.5 — camada de produto INDEPENDENTE: cenário geometricamente estável, produto com movimento próprio (função real, quadro sintético medido em pixels)
@@ -463,7 +463,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   // V8.5.2 — plano da retomada parcial (8 prontos + 1 pendente): o que falta, dependências, custo e persistência local
   console.log("\n16. Retomada parcial");
   const rp = await page.evaluate(async () => {
-    const V = window.NX_V5, urls = Array.from({ length: 9 }, (_, i) => (i === 6 ? null : "https://v3.fal.media/files/x" + i + ".mp4")), rr = { runKey: "15|sport|abc", sec: 15, urls, count: 8, total: 9, manifest: { nome: "Creatina", roteiro: "texto", voz: "v" } };
+    const V = window.NX_V5, urls = Array.from({ length: 9 }, (_, i) => (i === 3 ? null : "https://v3.fal.media/files/x" + i + ".mp4")), rr = { runKey: "15|sport|abc", sec: 15, urls, count: 8, total: 9, manifest: { nome: "Creatina", roteiro: "texto", voz: "v" } };
     const semSnap = V.pendingPlan(rr), comSnap = V.pendingPlan(Object.assign({}, rr, { snap: { campos: ["mockSrc"] } }));
     await V.snapPut("t|k", { hero: "data:image/png;base64,AAAA", cacheKey: "k", cache: { mockSrc: "data:image/png;base64,BBBB" }, at: 1 }); const g = await V.snapGet("t|k");
     const cheio = V.pendingPlan(Object.assign({}, rr, { urls: urls.map((u, i) => u || "https://v3.fal.media/files/y.mp4"), count: 9 }));
