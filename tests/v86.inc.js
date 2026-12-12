@@ -26,5 +26,8 @@
   ok("V8.7: roteiro manual nunca é removido em silêncio (confirmação) e alegações proibidas pedem aprovação", /Seu roteiro tem trechos/.test(idx) && /Seu roteiro contém alegações/.test(idx));
   ok("V8.7: fonte única do texto aprovado (__nxApprovedLock) e TTS manual sem reescrita (expandPtBrUnitsForSpeech keepText)", /__nxApprovedLock = \{ text: voiceScriptText, manual/.test(idx) && /expandPtBrUnitsForSpeech\(rawText, keepText\)/.test(idx));
   ok("V8.7: 'seu/sua' no fim da frase não é mais cortado ('garanta a sua!') e o shield preserva maiúsculas/CTAs", !/\|o\|os\|as\|seu\|sua\|meu\|minha\)\)\+/.test(idx) && /nxKeep/.test(idx));
+  { const DD = require(path.join(__dirname, "..", "nexora-director.js")); let bad = 0; for (let i = 0; i < 80; i++) ["supplement", "generic"].forEach((d) => { if (/\b(de|em|por) (o|a|os|as) /i.test(DD.pickHook("Creatina Hardcore 300 g", d, "k" + i, []).texto)) bad++; });
+    const tx = DD.scriptFor({ title: "Creatina Hardcore 300 g" }, 15, { platform: "tiktok", tiktokShop: true, seed: 7 }).lines, k3 = (x) => x.toLowerCase().split(/\s+/).slice(0, 3).join(" ");
+    ok("V8.7.1: gancho sem 'de o/em o' (contração correta) e roteiro automático sem frase repetida", bad === 0 && new Set(tx.map(k3)).size === tx.length, { bad, tx }); }
   ok("V8.7: manifesto restaurado fica imutável (autoGen 0) e o sincronismo roteiro×cena roda sobre os cortes reais", /sc\.dataset\.autoGen = "0"/.test(v5) && /NX_V5\.scriptSync\(buildWhisper, mediaItems/.test(idx));
 }

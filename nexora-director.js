@@ -526,7 +526,7 @@
     var p = productShort(input), c = HOOK_CTX[domain] || HOOK_CTX.generic, usedSet = {}; (used || []).forEach(function (u) { usedSet[u] = 1; });
     var pool = HOOKS.filter(function (h) { return !usedSet[h.id]; }); if (!pool.length) pool = HOOKS;
     var h = pool[hash(String(seed == null ? p : seed) + String(domain) + p) % pool.length];
-    return { id: h.id, tipo: h.tipo, texto: h.t.replace("{p}", p).replace("{c}", c).replace("{P}", p) };
+    return { id: h.id, tipo: h.tipo, texto: h.t.replace("{p}", p).replace("{c}", c).replace("{P}", p).replace(/\b(de|em|por) (o|a|os|as) /gi, function (m, pr, ar) { var t = { de: { o: "do", a: "da", os: "dos", as: "das" }, em: { o: "no", a: "na", os: "nos", as: "nas" }, por: { o: "pelo", a: "pela", os: "pelos", as: "pelas" } }[pr.toLowerCase()][ar.toLowerCase()]; return (pr[0] === pr[0].toUpperCase() ? t[0].toUpperCase() + t.slice(1) : t) + " "; }) /* v8.7.1: "de o treino" → "do treino" */ };
   }
   // metas iniciais de densidade comercial (caracteres COM espaços) por duração — referência, não preenchimento obrigatório
   // v7.6 — CLICHÊS (fonte única; o auditor do V5 usa ESTA lista) e limite de menções do nome comercial. O nome do produto NUNCA conta como clichê.
@@ -566,7 +566,7 @@
     var hk = opts.hook === false ? null : pickHook(input, cls.domain, opts.seed, opts.usedHooks), ctaV = CTA_VARIANTS[hash(String(opts.seed == null ? p : opts.seed) + "cta") % CTA_VARIANTS.length];
     var cta = tiktok ? (opts.ctaPadrao || Number(sec) <= 12 ? CTA_TEXT : ctaV) : (opts.platform ? pickCta(opts.platform, opts.seed == null ? p : opts.seed, sec).falada : "Confira agora."), must = hk ? [hk.texto, cands[0]] : [cands[0]], optional = cands.slice(1), lines = must.slice(), i;
     var words = function (ls) { return countWords(limitNameMentions(ls.concat([cta]).join(" "), p, nameMax(sec))); };
-    var cr = charRange(sec), nmx = nameMax(sec); for (i = 0; i < optional.length && words(lines) < rg.alvo; i++) { var t = lines.concat([optional[i]]); if (words(t) <= rg.max && limitNameMentions(t.concat([cta]).join(" "), p, nmx).length <= cr.max) lines = t; }
+    var cr = charRange(sec), nmx = nameMax(sec); var k3 = function (x) { return norm(x).split(" ").slice(0, 3).join(" "); }; for (i = 0; i < optional.length && words(lines) < rg.alvo; i++) { if (lines.some(function (l) { return k3(l) === k3(optional[i]); })) continue; /* v8.7.1: sem frase repetida */ var t = lines.concat([optional[i]]); if (words(t) <= rg.max && limitNameMentions(t.concat([cta]).join(" "), p, nmx).length <= cr.max) lines = t; }
     var text = limitNameMentions(lines.concat([cta]).join(" "), p, nameMax(sec)); // v7.6: nome comercial sem repetição desnecessária (rede de segurança)
     return { text: text, lines: lines.concat([cta]), gancho: hk, caracteres: text.length, faixaCaracteres: charRange(sec), palavras: countWords(text), faixa: rg, duracaoEstimadaS: estSpeechSec(text, 1.1), dominio: cls.domain, nicho: cls.niche && cls.niche.name, nomeProduto: p, caracteristicasIgnoradas: allF.filter(function (f) { return feats.indexOf(f) < 0; }), fonte: "diretor", cta: cta, tom: dom.voice, interpretacao: "locução de comercial de TV: " + dom.voice + ", ritmo firme, ênfase no nome do produto e na CTA" };
   }
