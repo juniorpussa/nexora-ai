@@ -1903,10 +1903,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <label for="labScriptDuration">8. Calibração de Duração</label>
                 <select id="labScriptDuration">
                   <option value="auto" selected>🤖 Automático (Duração exata do vídeo)</option>
-                  <option value="10">⚡ Vídeo 10s (~130–175 chars • Alvo 152)</option>
-                  <option value="15">🔥 Vídeo 15s (~220–280 chars • Alvo 250)</option>
-                  <option value="20">💎 Vídeo 20s (~290–370 chars • Alvo 330)</option>
-                  <option value="30">🎬 Vídeo 30s (~430–550 chars • Alvo 490)</option>
+                  <option value="10">⚡ Vídeo 10s (~150–200 chars • Alvo 175)</option>
+                  <option value="15">🔥 Vídeo 15s (~260–320 chars • Alvo 290)</option>
+                  <option value="20">💎 Vídeo 20s (~340–420 chars • Alvo 380)</option>
+                  <option value="30">🎬 Vídeo 30s (~500–620 chars • Alvo 560)</option>
                 </select>
               </div>
             </div>
@@ -1971,10 +1971,10 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               <div>
                 <label for="studioVoiceDuration">2. Duração do Vídeo Alvo</label>
                 <select id="studioVoiceDuration">
-                  <option value="10" selected>Vídeo 10s (~130–175 chars • Alvo 152)</option>
-                  <option value="15">Vídeo 15s (~220–280 chars • Alvo 250)</option>
-                  <option value="20">Vídeo 20s (~290–370 chars • Alvo 330)</option>
-                  <option value="30">Vídeo 30s (~430–550 chars • Alvo 490)</option>
+                  <option value="10" selected>Vídeo 10s (~150–200 chars • Alvo 175)</option>
+                  <option value="15">Vídeo 15s (~260–320 chars • Alvo 290)</option>
+                  <option value="20">Vídeo 20s (~340–420 chars • Alvo 380)</option>
+                  <option value="30">Vídeo 30s (~500–620 chars • Alvo 560)</option>
                 </select>
               </div>
               <div>
@@ -6031,31 +6031,25 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (curTime >= displayWords[i].start) activeWordIdx = i;
       }
 
-      if (window.__nxV5Active && activeBlock.hold) { // v5.6.4: CTA final GRANDE (2 linhas, ~2x o tamanho da legenda), alto contraste, substitui totalmente a legenda nos últimos ~3s
-        const half = Math.ceil(displayWords.length / 2), lines = displayWords.length > 2 ? [displayWords.slice(0, half), displayWords.slice(half)] : [displayWords];
-        let fz = Math.round(92 * uu), sp = 0, lw = [], ctaCenterY = centerY;
-        if (window.__nxCapSeg) { // v5.10: CTA grande também respeita o rótulo: reduz a fonte só o necessário e reposiciona dentro dos 72,5%
-          const need = (lines.length * 1.12 * fz) / ch, pl0 = window.NX_V5.captionPlacement(window.__nxCapSeg, Math.min(need, 0.12));
-          if (need > pl0.maxBandH) fz = Math.max(Math.round(40 * uu), Math.floor((pl0.maxBandH * ch) / (lines.length * 1.12)));
-          const pl1 = window.NX_V5.captionPlacement(window.__nxCapSeg, (lines.length * 1.12 * fz) / ch); ctaCenterY = Math.round(ch * pl1.center); window.__nxCapLast = pl1;
-        }
-        const fam = '900 {SZ}px "Montserrat", Inter, Arial, sans-serif';
-        for (; fz >= Math.round(40 * uu); fz -= 2) {
-          c2d.font = fam.replace("{SZ}", String(fz)); sp = Math.round(fz * 0.28);
-          lw = lines.map((ln) => ln.reduce((a, w) => a + c2d.measureText(w.label).width, 0) + sp * Math.max(0, ln.length - 1));
-          if (Math.max.apply(null, lw) <= cw * 0.92) break;
-        }
-        const lh = Math.round(fz * 1.12), tipo = Math.min(1, Math.max(0.9, 0.9 + elapsedInBlock * 1.2));
+      if (window.__nxV5Active && activeBlock.hold) { // v7.8: CTA com o MESMO tamanho tipográfico fixo da legenda; camada independente (sem pop/zoom/pulsação, nunca ligada à câmera); se não couber, quebra em mais linhas — nunca cresce nem encolhe
+        const capSz = sizeKey === "small" ? 0.83 : sizeKey === "medium" ? 1.22 : 1.0, capRaw = style === "viral_yellow" ? 23 : style === "capcut_pill" ? 21 : 20;
+        const fz = nxSp ? Math.round(45 * uu) : Math.round(capRaw * capSz), fam = '900 {SZ}px "Montserrat", Inter, Arial, sans-serif';
+        c2d.font = fam.replace("{SZ}", String(fz)); const sp = Math.round(fz * 0.28), wdt = displayWords.map((w) => c2d.measureText(w.label).width), maxLine = cw * 0.9;
+        const lines = []; { let cur = [], curW = 0; displayWords.forEach((w, k) => { const add = wdt[k] + (cur.length ? sp : 0); if (cur.length && curW + add > maxLine) { lines.push(cur); cur = []; curW = 0; } curW += wdt[k] + (cur.length ? sp : 0); cur.push(w); }); if (cur.length) lines.push(cur); }
+        const lw = lines.map((ln) => ln.reduce((a, w) => a + c2d.measureText(w.label).width, 0) + sp * Math.max(0, ln.length - 1)), lh = Math.round(fz * 1.12);
+        let ctaCenterY = centerY;
+        if (window.__nxCapSeg) { const pl1 = window.NX_V5.captionPlacement(window.__nxCapSeg, (lines.length * 1.12 * fz) / ch); ctaCenterY = Math.round(ch * pl1.center); window.__nxCapLast = pl1; }
+        window.__nxCtaDraw = { fz: fz, lines: lines.length, scale: 1, t: curTime }; // telemetria p/ teste/auditoria: tamanho efetivo desenhado
         c2d.save();
         c2d.textBaseline = "middle"; c2d.textAlign = "left"; c2d.font = fam.replace("{SZ}", String(fz));
-        c2d.translate(cw / 2, ctaCenterY); c2d.scale(popScale * tipo, popScale * tipo);
-        c2d.lineJoin = "round"; c2d.miterLimit = 2; c2d.lineWidth = Math.max(8, Math.round(fz * 0.24)); c2d.strokeStyle = "#000000";
+        c2d.translate(cw / 2, ctaCenterY);
+        c2d.lineJoin = "round"; c2d.miterLimit = 2; c2d.lineWidth = Math.max(6, Math.round(fz * 0.24)); c2d.strokeStyle = "#000000";
         const y0 = -((lines.length - 1) * lh) / 2;
         lines.forEach((ln, li) => {
           let x = -lw[li] / 2; const y = y0 + li * lh;
           ln.forEach((w) => {
             const wd = c2d.measureText(w.label).width, isAct = displayWords.indexOf(w) === activeWordIdx;
-            c2d.shadowColor = "rgba(0,0,0,0.95)"; c2d.shadowBlur = 14; c2d.shadowOffsetY = 3;
+            c2d.shadowColor = "rgba(0,0,0,0.95)"; c2d.shadowBlur = 10; c2d.shadowOffsetY = 2;
             c2d.strokeText(w.label, x, y);
             c2d.shadowBlur = 0; c2d.shadowOffsetY = 0;
             c2d.fillStyle = isAct ? "#22FF66" : "#FFE600";
@@ -6675,7 +6669,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const sfxDest = isV5Sfx ? sfxBus : comp;
           if (isV5Sfx) window.__nxV5SfxTrack = { events: [] };
           for (let idx = 0; idx < segments.length; idx++) {
-            const cutT = idx === 0 ? 0 : segments[idx].start;
+            const cutT = idx === 0 ? 0 : (isV5Sfx ? Math.round(segments[idx].start * 30) / 30 : segments[idx].start); // v7.8: whoosh cravado na grade de quadros de 30 fps (o corte real cai em quadro inteiro)
             const strong = isV5Sfx
               ? (idx === 0 || idx === segments.length - 1 || (segments[idx].act && segments[idx - 1].act && segments[idx].act.v5Kind !== segments[idx - 1].act.v5Kind))
               : (idx === 0 || idx % 8 === 3 || idx === segments.length - 1);
@@ -7518,7 +7512,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (seg.v5Move) { // V5.2: punch-in/out controlado + pan horizontal suave (0ms, sem cross-dissolve/flash); produto de apresentação fica em 1.04x–1.08x
           const mv = seg.v5Move, tlv = (typeof p === "number" ? p : 0) * (seg.dur || 1);
           const nxCam = window.NX_V5.cameraAt(mv, tlv, smoothCurve, canvas.width, canvas.height); // v5.9: mesma função pura validada nos testes (rampa, estabilização, punch e whip-pan)
-          scale = nxCam.scale; panX = nxCam.panX; panY = nxCam.panY || 0; angle = 0; // v7.5: zoom ancorado na base do produto
+          scale = nxCam.scale; panX = nxCam.panX; panY = nxCam.panY || 0; angle = nxCam.angle || 0; // v7.5: zoom ancorado na base do produto
         }
         const finalPanX = seg.v5Move ? panX : (isContinuousNative ? 0 : (panX + (isHumanSegNow ? 0 : jPan * dir)));
         if (seg.sportReveal && activeDrawable) {
@@ -17305,7 +17299,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         productName: prod, shortName: shortProductName(prod), visualDescription: "", macroDetail: "", /* v7.4: descrição visual/macro pertencem ao prompt de imagem; a narração usa só nome + fatos comerciais verificados */
         commercialFacts: (specs.specsSummary || ""), hookLibrary: true, requiredStructure: "supergancho > identificação > produto > argumento verificado > diferencial real > emoção > CTA", forbiddenTopics: "descrição da embalagem (pote, rótulo, relevo, cor), preço, desconto, promessa de resultado",
         specsSummary: specs.specsSummary || "", restrictions: specs.restrictions || [],
-        durationSec: d, targetChars: d <= 12 ? 152 : d <= 17 ? 250 : d <= 24 ? 330 : 490,
+        durationSec: d, targetChars: d <= 12 ? 175 : d <= 17 ? 290 : d <= 24 ? 380 : 560,
         platform: $("selAdPlatformInline")?.value || "tiktok", structure: "gancho > beneficio > prova > cta", language: "pt-BR",
         temperature: 0.95,
         useCreativeDirector: true, directorImage: window.__nxDirectorImg || "",
@@ -19136,11 +19130,11 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=770"></script>
+  <script src="./nexora-director.js?v=780"></script>
   <script src="./nexora-router.js?v=670"></script>
-  <script src="./nexora-modular.js?v=771"></script>
-  <script src="./nexora-v5-commercial.js?v=770"></script>
-  <script src="./nexora-homologacao.js?v=770"></script>
+  <script src="./nexora-modular.js?v=781"></script>
+  <script src="./nexora-v5-commercial.js?v=780"></script>
+  <script src="./nexora-homologacao.js?v=780"></script>
 
 <script>
 (function(){

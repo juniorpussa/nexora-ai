@@ -429,7 +429,7 @@
   };
   var WPS = 2.7; // palavras por segundo da locução PT-BR a 1.0x (referência; a duração REAL é medida depois pelo áudio)
   function countWords(t) { return (String(t || "").match(/[A-Za-zÀ-ÿ0-9]+/g) || []).length; }
-  function wordRange(sec) { sec = Number(sec) || 15; var span = Math.max(3, sec - 1.5); return { min: Math.round(WPS * 0.94 * span), max: Math.round(WPS * 1.3 * span), alvo: Math.round(WPS * 1.1 * span) }; }
+  function wordRange(sec) { sec = Number(sec) || 15; var span = Math.max(3, sec - 1.5), w = WPS * 1.18; /* v7.8: referência = ritmo comercial padrão (1,18x) */ return { min: Math.round(w * 0.94 * span), max: Math.round(w * 1.3 * span), alvo: Math.round(w * 1.1 * span) }; }
   function estSpeechSec(text, rate) { return Number((countWords(text) / (WPS * (rate || 1))).toFixed(2)); }
   var CTA_TEXT = "Clique na sacolinha aqui embaixo.";
   var HOOK_RX = /[?!]\s*$|^(?:pare|olha|olhe|presta|antes\s+de|quer\s+saber|conhe[cç]a|se\s+voc[eê]|chega|imagina|cansou|n[aã]o\s+escolha|aten[cç][aã]o|sem\s+enrola)/i;
@@ -483,7 +483,7 @@
     });
     return out.join(" ");
   }
-  function charRange(sec) { sec = Number(sec) || 15; return sec <= 12 ? { min: 130, max: 175 } : sec <= 17 ? { min: 220, max: 280 } : sec <= 24 ? { min: 290, max: 370 } : { min: 430, max: 550 }; }
+  function charRange(sec) { sec = Number(sec) || 15; return sec <= 12 ? { min: 150, max: 200 } : sec <= 17 ? { min: 260, max: 320 } : sec <= 24 ? { min: 340, max: 420 } : { min: 500, max: 620 }; } // v7.8: locução de comercial de TV mais densa (~180–210 palavras/min a 1,18x)
   // CTA persuasiva (TikTok Shop): sempre exatamente 1 "sacolinha"; termina em "sacolinha aqui embaixo." para a legenda/CTA finais
   var CTA_VARIANTS = ["Faça a sua escolha e garanta a sua: clique na sacolinha aqui embaixo.", "Leve para a sua rotina agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo."];
   // vocabulário de DESCRIÇÃO VISUAL da embalagem (pertence ao prompt de imagem, nunca ao argumento de venda)
@@ -496,8 +496,8 @@
     var base = dom.n.map(function (l) { return l.replace("{p}", p); }), extra = EXTRA_LINES[cls.domain] || EXTRA_LINES.generic;
     var feat = feats.length ? "Com " + feats.join(", ") + "." : "";
     var rot = (opts.seed == null ? 0 : hash(String(opts.seed) + cls.domain)) % 2;
-    var bridge = ["Repare nos detalhes, um por um.", "Pense na sua rotina com " + p + " por perto.", "Tudo pensado para o seu dia a dia.", "Olhe de perto e compare por você mesmo.", "Escolher bem faz toda a diferença.", "Mais um motivo para conhecer " + p + "."];
-    var cands = [base[0], feat, base[1], extra[rot], base[2], extra[1 - rot]].concat(rg.alvo > 50 ? bridge : []).filter(Boolean);
+    var bridge = ["Repare nos detalhes, um por um.", "Olha só como cada detalhe foi pensado.", "Veja de perto, compare e escolha com segurança.", "É para quem gosta de escolher bem e não abre mão de qualidade.", "Simples de usar, fácil de gostar e pronto para o seu dia a dia.", "Quem conhece, recomenda: é a escolha certa para você.", "Não deixe para depois o que você já quer ter hoje.", "Pense na sua rotina com " + p + " por perto.", "Tudo pensado para o seu dia a dia.", "Olhe de perto e compare por você mesmo.", "Escolher bem faz toda a diferença.", "Mais um motivo para conhecer " + p + "."];
+    var cands = [base[0], feat, base[1], extra[rot], base[2], extra[1 - rot]].concat(rg.alvo > 28 ? bridge : []).filter(Boolean);
     var hk = opts.hook === false ? null : pickHook(input, cls.domain, opts.seed, opts.usedHooks), ctaV = CTA_VARIANTS[hash(String(opts.seed == null ? p : opts.seed) + "cta") % CTA_VARIANTS.length];
     var cta = tiktok ? (opts.ctaPadrao || Number(sec) <= 12 ? CTA_TEXT : ctaV) : "Confira agora.", must = hk ? [hk.texto, cands[0]] : [cands[0]], optional = cands.slice(1), lines = must.slice(), i;
     var words = function (ls) { return countWords(limitNameMentions(ls.concat([cta]).join(" "), p, nameMax(sec))); };

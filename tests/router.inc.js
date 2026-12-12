@@ -54,18 +54,18 @@ section("Locução automática — sintetiza → mede → ajusta → revalida �
   const input = { title: "Calça Jeans Masculina Slim Azul" }, base = NXD.scriptFor(input, 15, { seed: 1 });
   const sim = (spw, opt) => { const calls = []; return { calls, run: () => NXD.voiceLoop(Object.assign({ script: base.text, input, sec: 15, maxSynth: 2, synth: async (t) => { calls.push(t); return opt && opt.fail ? null : { words: NXD.countWords(t), t }; }, measure: async (a) => a.words * spw, onStep: (e) => calls.steps = (calls.steps || []).concat(e.etapa) }, opt && opt.o || {})) }; };
   (async () => {
-    const A = sim(0.37), a = await A.run();
+    const A = sim(0.33), a = await A.run();
     ok("locução dentro da janela: 1 síntese, nenhuma regeneração, roteiro intacto", a.ok && A.calls.length === 1 && a.texto === base.text && a.sincronizar);
     const B = sim(0.62), b = await B.run();
     ok("fala longa demais (taxa 1,7x): ajusta por LINHAS inteiras, REVALIDA no diretor, regenera 1x (total 2 sínteses) e fecha na janela 0,94–1,22x", b.ok && B.calls.length === 2 && b.tentativas[0].taxaNecessaria > 1.22 && b.tentativas[1].dentroDaJanela && b.tentativas[1].taxaNecessaria <= 1.22 && B.calls.steps.indexOf("revalidacao") >= 0, JSON.stringify(b.tentativas));
     const lines = (t) => t.split(/(?<=[.!?])\s+/), orig = new Set(lines(base.text));
     ok("o ajuste nunca corta palavras no meio da frase: toda linha do texto novo é uma linha inteira do roteiro original", lines(b.texto).every((l) => orig.has(l)), b.texto);
     ok("o roteiro ajustado continua aprovado pelo diretor (nome do produto, 1 CTA, compatível com o nicho) e termina na CTA", NXD.approveScript(b.texto, input, 15, { skipWindow: true }).ok && b.ctaUnica && /sacolinha aqui embaixo\.$/.test(b.texto) && /Calça Jeans/.test(b.texto));
-    const C = sim(0.30), c = await C.run();
+    const C = sim(0.26), c = await C.run();
     ok("fala curta demais (taxa 0,85x): alonga com linhas aprovadas do nicho, revalida e regenera; sem vocabulário de outro nicho", c.ok && C.calls.length === 2 && c.tentativas[1].palavras > c.tentativas[0].palavras && NXD.auditCompat({ narration: c.texto }, "apparel").ok, JSON.stringify(c.tentativas));
     const D = sim(0.9), d = await D.run();
     ok("tentativas LIMITADAS: mesmo se nunca convergir, no máximo maxSynth sínteses (custo de TTS controlado) e o último áudio é mantido com aviso", D.calls.length <= 2 && (d.ok || (!!d.audio && /após \d+ síntese/.test(d.motivo))), d.motivo);
-    const E = sim(0.37, { fail: true }), e = await E.run();
+    const E = sim(0.33, { fail: true }), e = await E.run();
     ok("falha da síntese não gera loop nem texto genérico", !e.ok && E.calls.length === 1 && e.audio === null);
     const F = sim(0.62, { o: { adjust: false } }), f = await F.run();
     ok("com ajuste desligado (texto digitado pelo usuário), o texto NUNCA é alterado: 1 síntese e aviso", F.calls.length === 1 && f.texto === base.text && !f.ok);

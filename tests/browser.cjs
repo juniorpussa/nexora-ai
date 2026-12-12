@@ -79,7 +79,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   const pushes = lerp.filter((p) => p.mv.z1 > p.mv.z0 && p.amostras[2].larguraMedida > p.amostras[0].larguraMedida), outs = lerp.filter((p) => p.mv.z1 < p.mv.z0 && p.amostras[2].larguraMedida < p.amostras[0].larguraMedida);
   ok("push-in aumenta e zoom-out diminui o objeto de verdade (" + pushes.length + " push-ins, " + outs.length + " zoom-outs)", pushes.length > 0 && pushes.every((p) => p.mv.z1 > p.mv.z0));
   const punch = lerp.filter((p) => p.mv.punch);
-  ok("punch: o 1º quadro do plano é maior que o esperado sem punch (micro-zoom de corte renderizado) em " + punch.length + " planos", punch.length > 0 && punch.every((p) => p.amostras[0].larguraMedida > 200 * p.mv.z0 + 3));
+  ok("punch: o 1º quadro do plano é maior que o esperado sem punch (micro-zoom de corte renderizado) em " + punch.length + " planos", punch.length > 0 && punch.every((p) => p.amostras[0].larguraMedida > 200 * p.mv.z0 + 2), punch.map((p) => [p.amostras[0].larguraMedida, +(200 * p.mv.z0).toFixed(1), p.mv.z0, p.mv.punch.amt, p.mv.pan]).slice(0, 5));
   const lat = lerp.filter((p) => p.mv.pan), movedX = lat.filter((p) => Math.abs(p.amostras[2].xMedido - p.amostras[0].xMedido) >= 10);
   ok("deslocamento lateral (3–5% do quadro) renderizado em " + movedX.length + "/" + lat.length + " planos com pan", lat.length > 0 && movedX.length / lat.length >= 0.7);
   ok("whip-pan: objeto deslocado no corte (≥ 20 px) e de volta ao centro depois de 0,18 s", R.whip.noCorte.cx >= 20 && Math.abs(R.whip.depois.cx) <= 3 && R.whip.noCorte.w > R.whip.depois.w, R.whip);
@@ -337,6 +337,26 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   ok("pódio de borda dupla: produto apoiado em 60% sobre o topo (modo " + AN[4].anchor.mode + ")", Math.abs(AN[4].bottom - 0.60) < 0.015 && AN[4].anchor.mode === "podium", JSON.stringify(AN[4]));
   ok("fundo liso (sem superfície identificável): estúdio controlado com piso conhecido e produto apoiado em 60%", AN[5].anchor.mode === "studio" && Math.abs(AN[5].bottom - 0.60) < 0.015, JSON.stringify(AN[5]));
   ok("a superfície detectada MUDA entre os casos e o fundo é reenquadrado de forma diferente (não há altura fixa)", new Set(AN.slice(0, 3).map((r) => r.anchor.escalaFundo)).size >= 2 && new Set(AN.slice(0, 3).map((r) => r.anchor.detectada)).size === 3, JSON.stringify(AN.slice(0, 3).map((r) => [r.anchor.detectada, r.anchor.escalaFundo])));
+
+  console.log("\n10. CTA com tamanho FIXO (função real drawTikTokCaption do index.html, Canvas do Chrome)");
+  const CTAT = await page.evaluate((src) => {
+    const easeOutCubic = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+    window.NX_PRODUCT_IS_SPORT_SUPP = () => true; window.__nxV5Active = true; window.__nxCapSeg = { act: { product: true, v5Kind: "b3" }, v5Move: { z0: 1.04, z1: 1.08, anchorY: 0.6 } };
+    const fn = new Function("easeOutCubic", src + "; return drawTikTokCaption;")(easeOutCubic);
+    const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const g = c.getContext("2d"), fonts = [];
+    const origFill = g.fillText.bind(g); g.fillText = function (t, x, y) { const m = /(\d+)px/.exec(g.font), tr = g.getTransform(); fonts.push({ px: Number(m[1]), scale: Math.hypot(tr.a, tr.b), t: window.__t, text: t }); return origFill(t, x, y); };
+    const w = (txt, s, e) => ({ text: txt, start: s, end: e });
+    const blocks = [{ start: 0.1, end: 11.6, words: [w("Escolha", 0.1, 0.4), w("com", 0.4, 0.6), w("confiança", 0.6, 1.0)] }, { start: 11.8, end: 15, hold: true, words: [w("Clique", 11.8, 12.2), w("na", 12.2, 12.4), w("sacolinha", 12.4, 12.9), w("aqui", 12.9, 13.2), w("embaixo.", 13.2, 13.8)] }];
+    const out = { cap: [], cta: [] };
+    for (const t of [0.5, 0.8, 5, 11.0]) { fonts.length = 0; window.__t = t; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1080, 1920); fn(g, 1080, 1920, blocks, t, "viral_yellow", "safe_tiktok", "normal", false); fonts.forEach((f) => out.cap.push(f)); }
+    for (let t = 11.8; t <= 14.9; t += 0.05) { fonts.length = 0; window.__t = t; window.__nxCtaDraw = null; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1080, 1920); fn(g, 1080, 1920, blocks, t, "viral_yellow", "safe_tiktok", "normal", false); fonts.forEach((f) => out.cta.push(Object.assign({ tt: t }, f, { y: window.__nxCtaDraw && window.__nxCtaDraw.lines }))); }
+    return out;
+  }, await (async () => { const h = require("fs").readFileSync(path.join(ROOT, "index.html"), "utf8"), a = h.indexOf("function drawTikTokCaption("); let d = 0, k = h.indexOf("{", a); for (let i = k; i < h.length; i++) { if (h[i] === "{") d++; else if (h[i] === "}") { d--; if (d === 0) return h.slice(a, i + 1); } } })());
+  const capPx = [...new Set(CTAT.cap.map((f) => f.px))], ctaPx = [...new Set(CTAT.cta.map((f) => f.px))], ctaScales = CTAT.cta.map((f) => f.scale);
+  ok("legenda e CTA desenham texto (" + CTAT.cap.length + " palavras de legenda, " + CTAT.cta.length + " palavras de CTA em todos os quadros 11,8–14,9 s)", CTAT.cap.length > 0 && CTAT.cta.length > 50, JSON.stringify({ cap: CTAT.cap.length, cta: CTAT.cta.length }));
+  ok("o tamanho tipográfico da CTA é IGUAL ao da legenda (legenda " + capPx.join("/") + " px • CTA " + ctaPx.join("/") + " px, mesmo tamanho-base)", capPx.length >= 1 && ctaPx.length === 1 && Math.abs(ctaPx[0] - capPx[capPx.length - 1]) <= 1, JSON.stringify({ capPx, ctaPx }));
+  ok("em TODOS os quadros em que a CTA está visível o tamanho é constante: sem ampliação progressiva, sem pop e sem pulsação de escala (escala do canvas = 1)", ctaScales.every((s) => Math.abs(s - 1) < 1e-6), JSON.stringify([...new Set(ctaScales.map((s) => s.toFixed(3)))]));
+  ok("a CTA é independente da câmera: o desenho não recebe zoom/pan/âncora (o código do compositor desenha a legenda fora da transformação da cena)", !/popScale \* tipo/.test(require("fs").readFileSync(path.join(ROOT, "index.html"), "utf8")));
 
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");

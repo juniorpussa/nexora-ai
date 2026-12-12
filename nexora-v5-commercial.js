@@ -159,14 +159,14 @@
   }
   // zoom: produto SEMPRE 1.04x–1.08x (nunca corta a embalagem); aproximação macro do rótulo 1.04x→1.15x (+8–15%); planos de ação: zoom de acompanhamento + micro-zoom de impacto (5–12% em 0,10–0,25s) em cada corte.
   var B1_Z = [[1.07, 1.00], [1.00, 1.05], [1.06, 1.02], [1.04, 1.08]];
-  var B1_PZ = [[1.04, 1.07], [1.05, 1.08]];
+  var B1_PZ = [[1.04, 1.065], [1.045, 1.07]]; // v7.8 ZOOM TIPO B (apresentação): 2–3% progressivo, suave
   var B2_Z = [[1.10, 1.02], [1.02, 1.08], [1.12, 1.04], [1.03, 1.10], [1.09, 1.01]];
   var PUNCH_AMT = [0.05, 0.08, 0.12, 0.06, 0.10, 0.07], PUNCH_DUR = [0.10, 0.15, 0.25, 0.20, 0.12, 0.18];
   // v7.4: TODO plano começa com zoom de entrada. Corte principal (início de cada cena/clipe): 5–12% (produto em destaque limitado a 8% para nunca cortar rótulo/tampa); microcorte (corte dentro da mesma cena): 2–4% (sem fadiga visual); duração 3–8 quadros (0,10–0,27 s).
   var MICRO_AMT = [0.02, 0.03, 0.04];
   function entryPunch(n, dur, isProduct, isMain) {
     if (!isMain && dur < 1.5) return { amt: MICRO_AMT[n % MICRO_AMT.length], dur: PUNCH_DUR[n % PUNCH_DUR.length], micro: true };
-    var a = PUNCH_AMT[n % PUNCH_AMT.length]; if (isProduct) a = Math.min(a, 0.08);
+    var a = PUNCH_AMT[n % PUNCH_AMT.length]; if (isProduct) a = Math.min(a, 0.05 + (n % 3) * 0.01); // v7.8 (5–7%): TIPO A (transição, 5–12%) nas ações; entrada de apresentação luxuosa ≤ 5%
     return { amt: a, dur: PUNCH_DUR[n % PUNCH_DUR.length], micro: false };
   }
   // tipos de whoosh (índices do compositor): 0 rápido • 1 grave • 2 metálico • 3 ascendente • 4 reverso • 5 descendente
@@ -180,7 +180,8 @@
       var mk = function (k, dur, sa, sz, z, pan, extra, punch, mvx) {
         var mv = Object.assign({ z0: z[0], z1: z[1], pan: pan }, mvx || {});
         mv.punch = entryPunch(pn, dur, !!(extra && extra.product), k === 0); // v7.4: zoom de entrada em TODO plano (o parâmetro `punch` antigo deixou de limitar)
-        if (extra && extra.product) mv.anchorY = TARGET_BASE; pn++; lastSign = pan < 0 ? -1 : 1;
+        if (extra && extra.product) { mv.anchorY = TARGET_BASE; mv.pres = true; mv.rot = (pn % 2 ? -1 : 1) * (1.2 + (pn % 3) * 0.6); } // v7.8: TIPO B + giro suave (1,2–2,4°)
+        pn++; lastSign = pan < 0 ? -1 : 1;
         var first = k === 0, sfxKind;
         if (mv.whip) sfxKind = 6; // whip pan: whoosh lateral panorâmico
         else if (mv.ramp && !first) sfxKind = 7; // speed ramp: whoosh acelerado
@@ -199,7 +200,7 @@
         // 4 planos em 4,6s: 2 de impacto (energia) + 2 do produto no palco (>= 2,7s de produto); fatias do clipe: 1ª metade = gancho, 2ª metade = palco
         // V5.9: [teaser do produto 0–1,0s] + [impacto] + 2 planos do produto no palco. Fatias do clipe: impacto = início; produto = meio→3/4; teaser = fim (palco assentado com o produto), sem sobreposição
         var hookDur = tl.b1 - tl.b1prod - tl.teaser, prodDur = tl.b1prod / 2, s0 = tl.sec <= 12 ? 0.12 : 0, s1 = tl.sec <= 12 ? 0.96 : 1, mid = s0 + (s1 - s0) * 0.46, midEnd = s0 + (s1 - s0) * 0.78, tz0 = s0 + (s1 - s0) * 0.80, tz1 = s1 - (s1 - s0) * 0.02, k;
-        mk(0, tl.teaser, tz0, tz1, [1.04, 1.08], 20, { product: true, b1Product: true, b1Teaser: true }, false);
+        mk(0, tl.teaser, tz0, tz1, [1.04, 1.065], 20, { product: true, b1Product: true, b1Teaser: true }, false);
         mk(1, hookDur, s0, s0 + (mid - s0) * 0.9, B1_Z[0], -10, null, true);
         for (k = 0; k < 2; k++) mk(2 + k, prodDur, mid + (midEnd - mid) * k / 2, mid + (midEnd - mid) * (k + 1) / 2, B1_PZ[k], (k % 2 ? 20 : -20), { product: true, b1Product: true }, k === 0);
       } else if (b.kind === "b2") {
@@ -213,13 +214,13 @@
         var dpp = tl.bpDur / tl.bpc, spanp = dpp / 5, stp = 0.08 + (b.variant % 2) * 0.1, jj;
         for (jj = 0; jj < tl.bpc; jj++) {
           var macro = tl.bpc > 1 ? ((jj + b.variant) % 2 === 1) : false;
-          mk(jj, dpp, stp + spanp * jj, stp + spanp * (jj + 1), macro ? [1.04, 1.15] : [1.04, 1.08], macro ? -lastSign * 12 : -lastSign * 20,
+          mk(jj, dpp, stp + spanp * jj, stp + spanp * (jj + 1), macro ? [1.04, 1.12] : [1.04, 1.07], macro ? -lastSign * 12 : -lastSign * 20,
             { product: true, bpMove: macro ? "macro" : "orbit", useSfx: macro ? [["tap", 0.35]] : null },
             jj > 0, Object.assign(macro ? { macro: true, ramp: true } : {}, jj === 0 ? { whip: { dir: (b.variant % 2 ? -1 : 1), dur: 0.18 } } : {}));
         }
       } else {
         // Hero: zoom progressivo 4%→8% + deslocamento lateral de ~3,7% do quadro (±20px em 1080), alternando o lado do plano anterior; estabiliza no final; margem lateral >= 2% (z>=1.04)
-        mk(0, tl.hero, 1 - tl.hero / 5, 1, [1.04, 1.08], -lastSign * 20, { heroFinal: true, product: true }, false, { settle: true });
+        mk(0, tl.hero, 1 - tl.hero / 5, 1, [1.04, 1.07], -lastSign * 20, { heroFinal: true, product: true }, false, { settle: true });
       }
       prevKind = b.kind;
     });
@@ -325,7 +326,8 @@
     if (mv.whip) { var wd = Math.pow(Math.max(0, 1 - tl / mv.whip.dur), 2); panX += mv.whip.dir * canvasW * 0.03 * wd; scale *= 1 + 0.07 * wd; }
     // v7.5: zoom ANCORADO no ponto de apoio (TARGET_BASE): o produto cresce para cima e a base/sombra de contato não sobe nem desce — nunca "descola" da superfície
     var panY = (mv.anchorY != null && canvasH) ? (mv.anchorY - 0.5) * canvasH * (1 - scale) : 0;
-    return { scale: scale, panX: panX, panY: panY };
+    var angle = mv.rot ? (mv.rot * Math.PI / 180) * (ee * 2 - 1) : 0; // giro suave ±rot° ao longo do plano
+    return { scale: scale, panX: panX, panY: panY, angle: angle };
   }
   // V5.10: GEOMETRIA DE DESENHO (pura): o mesmo cálculo de drawCroppedCover (cover 9:16, limites de pan 7,2%/6%, escala 1,0–1,9 com piso anti-borda)
   function coverGeometry(cw, ch, crop, scale, panX, panY, angleRad) {
@@ -1685,6 +1687,20 @@
               catch (ce) { if (fatal(ce)) throw ce; console.warn("[V5] demo sem embalagem integrada:", ce && ce.message); cache[dkey] = still; }
             }
             still = cache[dkey];
+          }
+          // v7.8: AUDITORIA VISUAL do still (a imagem, não o prompt): luvas/boxe fora do combate ou anatomia deformada ⇒ 1 nova geração do still (centavos; 0 créditos NEXORA) antes de gastar o vídeo
+          if (!b.demo && !cache[key + "_chk"]) {
+            cache[key + "_chk"] = 1;
+            try {
+              var ck = await api({ task: "scene_activity_check", image: still, activityId: cache["actId" + key] || "" }, signal);
+              window.__nxV5StillChecks = (window.__nxV5StillChecks || []).concat([{ bloco: i, ok: !ck || ck.ok !== false, issues: ck && ck.issues || [], activity: ck && ck.activity || "" }]);
+              if (ck && ck.ok === false) {
+                var meta2 = {}, avoid2 = avoid.concat([cache["actId" + key] || ""]).filter(Boolean);
+                st(i, "auditoria visual reprovou o still (" + (ck.issues || []).join("; ") + ") — gerando outra cena");
+                var still2 = await imgStep("still_action:" + b.variant, { salt: (salt || 0) + 11, avoid: avoid2 }, "nova cena (reprovada na auditoria visual)", [i], 2, meta2);
+                if (still2) { still = cache[key] = still2; if (meta2.activity) cache["actId" + key] = meta2.activity; }
+              }
+            } catch (ce) { if (fatal(ce)) throw ce; console.warn("[v7.8] auditoria visual do still indisponível:", ce && ce.message); }
           }
           var actId = cache["actId" + key] || "";
           if (actId) cache.activities[i] = actId;

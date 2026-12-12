@@ -805,6 +805,7 @@ const ACTION_CREDIT_COSTS = {
   pick_single_unit_photo: 0,
   verify_angle_fidelity: 0,
   count_products: 0,
+  scene_activity_check: 0, // v7.8: auditoria visual do still de ação (sem créditos NEXORA)
   creative_director: 0,
   fill_visual_fields: 0,
   audit_scene_frame: 0,
@@ -833,6 +834,7 @@ const ACTION_DESCRIPTIONS = {
   pick_single_unit_photo: "Escolha da foto com UMA única unidade do produto",
   verify_angle_fidelity: "Verificação de fidelidade de ângulo 3D",
   count_products: "Auditoria: contagem de produtos e creme na mão",
+  scene_activity_check: "Auditoria visual do still de ação (luvas/boxe/anatomia)",
   creative_director: "Diretor Criativo IA (visão)",
   fill_visual_fields: "Preenchimento real de macro e descrição visual",
   audit_scene_frame: "Auditoria do frame-base da cena",
@@ -883,6 +885,7 @@ const ACTION_ALIASES = {
   pick_single_unit_photo: "pick_single_unit_photo",
   verify_angle_fidelity: "verify_angle_fidelity",
   count_products: "count_products",
+  scene_activity_check: "scene_activity_check",
   creative_director: "creative_director",
   fill_visual_fields: "fill_visual_fields",
   audit_scene_frame: "audit_scene_frame",
@@ -2207,7 +2210,7 @@ function sportSupplementScriptV189(nome, sec) {
 function sportSupplementScriptV188(nome, sec) { return sportSupplementScriptV189(nome, sec); } // v189: compat.
 function sportSupplementScript(nome, sec) {
   const n = String(nome || "").trim() || "Creatina";
-  const range = scriptRangeFor(sec); // tabela por duração (10s 130–175 | 15s 220–280 | 20s 290–370 | 30s 430–550 (v7.6: igual ao diretor))
+  const range = scriptRangeFor(sec); // tabela por duração (10s 150–200 | 15s 260–320 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor))
   const hooks = ["Cansado de treinar pesado e sentir que a sua força trava no meio da série?", "Seu treino rende menos do que deveria e você não sabe por quê?", "Você treina firme e o resultado simplesmente não aparece?", "E se o seu próximo treino pudesse render o dobro?"];
   const base = hooks[Math.floor(Math.random() * hooks.length)];
   const cta = " Clique na sacolinha aqui embaixo.";
@@ -3218,10 +3221,10 @@ function stripInventedDosages(text, sourceText) {
 // ============================================================================
 function scriptRangeFor(sec) {
   const s = Number(sec) || 10;
-  return s <= 12 ? { min: 130, target: 152, max: 175 }
-    : s <= 17 ? { min: 220, target: 250, max: 280 } // 15s: ritmo de TV, fala termina entre 13,6s e 14,4s
-    : s <= 24 ? { min: 290, target: 330, max: 370 }
-    : { min: 430, target: 490, max: 550 };
+  return s <= 12 ? { min: 150, target: 175, max: 200 }
+    : s <= 17 ? { min: 260, target: 290, max: 320 } // 15s: ritmo de TV, fala termina entre 13,6s e 14,4s
+    : s <= 24 ? { min: 340, target: 380, max: 420 }
+    : { min: 500, target: 560, max: 620 };
 }
 const SCRIPT_DANGLING_RX = /(?:^|\s)(?:a|o|as|os|e|ou|de|da|do|das|dos|em|na|no|nas|nos|com|sem|para|pra|por|que|um|uma|seu|sua|seus|suas|ao|aos|mas)$/i;
 // remove sentenças truncadas (terminam em artigo/preposição, ex.: "Escolha a." / "garanta a!") e sentenças sem pontuação final
@@ -3302,7 +3305,7 @@ async function generateNarrationScript(body, falKey) {
     .filter(Boolean)
     .slice(0, 6);
   const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.duration || 10) || 10));
-  const range = scriptRangeFor(sec); // 10s 130–175 | 15s 220–280 | 20s 290–370 | 30s 430–550 (v7.6: igual ao diretor)
+  const range = scriptRangeFor(sec); // 10s 150–200 | 15s 260–320 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor)
   const targetChars = range.target;
   const platform = String(body.platform || "tiktok").toLowerCase();
   const isTikTokShop = !platform || platform.includes("tiktok");
@@ -4629,6 +4632,28 @@ async function creativeDirector(body, falKey) {
   return { ok: false, error: "visão indisponível" };
 }
 
+// v7.8: auditoria VISUAL do still de ação ANTES de gerar o vídeo: luvas/boxe em cena que não é de combate e anatomia deformada reprovam o still (a prova é a imagem, não o prompt)
+async function sceneActivityCheck(body, falKey) {
+  const img = normalizeSingleImage(body?.image, "image/jpeg");
+  if (!img) return { ok: true, skipped: "sem imagem" };
+  const cat = v5ActCat(String(body?.activityId || "")), isCombat = cat === "combat";
+  const prompt = "Inspect this photo of a person doing a physical activity. Answer ONLY with JSON: " +
+    '{"boxing_gloves": true|false, "punching_or_boxing_action": true|false, "boxing_ring_or_heavy_bag": true|false, "deformed_hands_or_limbs": true|false (extra/missing fingers, fused or twisted limbs), "people_count": integer, "activity": "max 6 words"}';
+  for (const model of LLM_MODELS) {
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: [img], prompt, temperature: 0, max_tokens: 160 }, 25000);
+    const txt = r.ok ? extractTextOutput(r.data) : "";
+    const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) continue;
+    try {
+      const p = JSON.parse(m[0]), t = (x) => x === true || String(x).toLowerCase() === "true", issues = [];
+      if (!isCombat && (t(p.boxing_gloves) || t(p.punching_or_boxing_action) || t(p.boxing_ring_or_heavy_bag))) issues.push("luvas/boxe em cena que não é de combate");
+      if (t(p.deformed_hands_or_limbs)) issues.push("anatomia deformada");
+      return { ok: issues.length === 0, issues, activity: String(p.activity || "").slice(0, 60), category: cat, model };
+    } catch (_) {}
+  }
+  return { ok: true, skipped: "visão indisponível" };
+}
+
 // Auditoria Gemini 2.5 Flash: conta unidades do produto e detecta creme/liquido/frasco na mao ANTES de gastar GPU de video
 async function countProducts(body, falKey) {
   const img = normalizeSingleImage(body?.image || body?.candidateImage, "image/jpeg");
@@ -5596,7 +5621,7 @@ const V5_ACTIVITIES = {
 };
 // V5.5: DEMONSTRAÇÃO REAL contextualizada ao nicho (1 cena por comercial). Só objetos GENÉRICOS e sem marca/texto — nunca inventa propriedade do produto.
 const V5_DEMOS = {
-  powder: { still: "a close dynamic shot of an adult athlete's hands pouring ONE single modest level scoop (a small realistic serving, never exaggerated, never overflowing) of plain white powder into a plain translucent unbranded shaker bottle, powder falling in the air in a hard side light", motion: "the hands pour ONE modest level scoop of powder (a small realistic serving) into the plain shaker, a splash of water joins, the lid closes and the shaker is shaken vigorously with real fluid and powder motion" },
+  powder: { still: "a close dynamic shot of an adult athlete's hands pouring ONE single modest level scoop (a small realistic serving, never exaggerated, never overflowing) of plain white powder into a plain translucent unbranded shaker bottle, a thin controlled stream of powder falling straight into the shaker in a hard side light, a spotless clean counter with NO spilled powder, NO powder cloud and NO dust in the air", motion: "the hands pour ONE modest level scoop of powder (a small realistic serving) into the plain shaker, a splash of water joins, the lid closes and the shaker is shaken with real fluid motion; the powder stays inside the scoop and the shaker, the counter stays completely clean (no spilled powder, no clouds of powder)" },
   capsule: { still: "a close shot of an adult's hand pouring plain water from a plain glass pitcher into a plain glass beside a small plain dish, bright kitchen morning light", motion: "the hand lifts the plain glass, water pours and splashes, the person drinks with a satisfied expression, natural motion" },
   liquid: { still: "a close shot of an adult's hands pouring a clear plain liquid into a plain glass on a counter with sparkling droplets in a hard side light", motion: "the liquid pours in a continuous stream, the glass fills with splashes and the hand lifts it" },
   cream: { still: "a close shot of an adult's fingertips gently smoothing a plain white cream on the back of the hand in soft window light", motion: "the fingertips smooth the plain cream in slow circular motions until it is absorbed, the skin gleams softly" },
@@ -5958,6 +5983,7 @@ export async function onRequestPost(context) {
       "triage_product_photos",
       "fill_visual_fields",
       "count_products",
+      "scene_activity_check",
       "verify_angle",
       "audit_scene_frame",
       "verify_distinct_angle",
@@ -6091,6 +6117,11 @@ export async function onRequestPost(context) {
 
     if (action === "verify_distinct_angle") {
       const out = await verifyDistinctAngle(body, falKey);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
+    if (action === "scene_activity_check") {
+      const out = await sceneActivityCheck(body, falKey);
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
 

@@ -95,7 +95,7 @@ section("5. Regras travadas");
 ok("fallback de foto animada removido (safeMotionClip/useSafe)", !/safeMotionClip|useSafe/.test(v5));
 ok("chave de cache interna preservada (V5.5.2)", /var VERSION = "V5\.5\.2"/.test(v5));
 ok("exportação valida 'ftyp' no MP4 final", /!== "ftyp"\) throw new Error\("Exportação inválida/.test(html));
-ok("CTA de 2 linhas na faixa de legenda (hold)", /activeBlock\.hold\) \{ \/\/ v5\.6\.4/.test(html));
+ok("CTA de 2 linhas na faixa de legenda (hold)", /activeBlock\.hold\) \{ \/\/ v7\.8: CTA com o MESMO tamanho/.test(html));
 ok("legenda a 65% da altura no modo V5", /\? 0\.65 : 0\.725/.test(html));
 ok("trilha aprovada track-008 / 140 BPM registrada", /id: "track-008"[^}]*bpm: 140/.test(v5));
 

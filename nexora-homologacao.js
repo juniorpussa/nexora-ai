@@ -268,7 +268,7 @@
     var d = await api({ task: "generate_script", action: "generate_script", productName: product, durationSec: 15, platform: "tiktok", variationNonce: String(Date.now()) });
     var script = String(d.narrationText || d.script || d.text || "").trim();
     log("  roteiro: " + script.length + " caracteres");
-    var rows = scriptIssues(script, 220, 280);
+    var rows = scriptIssues(script, 260, 320);
     var nrm = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " "); };
     var stopW = /^(?:de|da|do|das|dos|em|com|para|por|sem|e|ou|po|pote|kg|g|gr|mg|ml|sabor|original|oficial|novo|nova|kit|\d+[a-z]*)$/;
     var toks = nrm(product).split(/\s+/).filter(function (w) { return w.length >= 3 && !stopW.test(w); }).slice(0, 3), ns = nrm(script), hits = toks.filter(function (w) { return ns.indexOf(w) >= 0; });
