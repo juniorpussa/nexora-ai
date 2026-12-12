@@ -7036,6 +7036,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       }
 
+      window.__nxPLBins = null; window.__nxPLStats = { aplicado: 0, estatico: 0, motivos: {} }; // v8.5: recorte original do produto = referência de cor para segmentar a camada independente
+      if (window.__nxV5Active && window.NX_V5 && typeof window.NX_V5.productBins === "function") { try { const c5 = window.__nxV5Cache, src5 = c5 && (c5.cutData || c5.mockSrc); if (typeof src5 === "string" && src5) window.__nxPLBins = await window.NX_V5.productBins(src5); } catch (e) { console.warn("[v8.5] recorte de referência indisponível:", e && e.message); } }
       const fxOn = !document.getElementById("chkNota1000Fx") || document.getElementById("chkNota1000Fx").checked;
       const broadcastVoiceOn = !document.getElementById("chkBroadcastVoice") || document.getElementById("chkBroadcastVoice").checked;
       const cleanVideoMode = !captionCfg && typeof window.NX_IS_CLEAN_VIDEO_MODE === "function" && window.NX_IS_CLEAN_VIDEO_MODE();
@@ -7628,6 +7630,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.restore();
           }
+        } else if (seg.v5Move && seg.act && seg.act.product && window.__nxV5Active && window.__nxIndepProduct !== false) {
+          // v8.5 MOTOR DE MOVIMENTO INDEPENDENTE: cenário/câmera TRAVADOS (escala 1, sem pan/giro); só a camada do produto (segmentada) tem zoom 3–6% ancorado na base + deslocamento lateral. Sem máscara confiável => cenário estático (nunca balança o quadro).
+          drawCroppedCover(ctx, activeDrawable, activeCrop, 1, 0, 0, 0, 1, renderFilter);
+          const mvI = Object.assign({}, seg.v5Move, { whip: null, rot: 0 }), camI = window.NX_V5.cameraAt(mvI, (typeof p === "number" ? p : 0) * (seg.dur || 1), smoothCurve, canvas.width, canvas.height);
+          const rI = window.NX_V5.drawProductLayer(ctx, canvas.width, canvas.height, window.__nxPLBins || null, { scale: camI.scale, panX: camI.panX }, seg.__plSt || (seg.__plSt = {}));
+          const stI = window.__nxPLStats || (window.__nxPLStats = { aplicado: 0, estatico: 0, motivos: {} }); if (rI.applied) stI.aplicado++; else { stI.estatico++; stI.motivos[rI.reason || "?"] = (stI.motivos[rI.reason || "?"] || 0) + 1; }
         } else {
           drawCroppedCover(ctx, activeDrawable, activeCrop, scale, finalPanX, panY, angle, 1, isContinuousNative ? "none" : renderFilter);
         }
@@ -19155,10 +19163,10 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=842"></script>
+  <script src="./nexora-director.js?v=843"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=842"></script>
+  <script src="./nexora-v5-commercial.js?v=843"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>

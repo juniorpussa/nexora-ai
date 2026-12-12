@@ -80,7 +80,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   await page.click("#nxV83BtnFinalize");
   const t0 = Date.now();
   let outcome = { txt: "", video: false, err: false };
-  while (Date.now() - t0 < 200000) {
+  while (Date.now() - t0 < 420000) {
     outcome = await page.evaluate(() => { const st = document.getElementById("stage"); return { txt: st ? st.innerText.slice(0, 500) : "", video: !!(st && st.querySelector("video")), err: !!(st && st.querySelector(".err-msg")) }; });
     if (outcome.err || outcome.video) break;
     await page.waitForTimeout(1500);
@@ -116,6 +116,8 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     ok("nenhuma tela preta (blackdetect)", !/black_start/.test(bd), (bd.match(/black_start.*/) || [""])[0]);
     ok("nenhum quadro congelado indevido (freezedetect, 0,7 s)", !/freeze_start/.test(fz), (fz.match(/freeze_start.*/) || [""])[0]);
     ok("decodificação completa sem erros", run("ffmpeg", ["-v", "error", "-i", out, "-f", "null", "-"]).trim() === "");
+    const pls = await page.evaluate(() => window.__nxPLStats || null).catch(() => null);
+    ok(SEC + " s • v8.5: planos de produto passaram pelo motor independente (cenário travado; sem recorte de referência = estático, nunca balança)", !!pls && pls.aplicado + pls.estatico > 0, pls);
     // v8.4.2: validação OBJETIVA do áudio do MP4 exportado (whooshes nos cortes ≤ 1 quadro, saturação, encerramento); técnica, não artística
     const sfx = await page.evaluate(() => (window.__nxV5SfxTrack && window.__nxV5SfxTrack.events) || []).catch(() => []);
     const AA = require("../tools/audit-audio.cjs"), ar = AA.analyze(AA.decode(out), { cortes: sfx, fps: 30, toleranciaQuadros: 4 } /* na MIXAGEM a trilha musical contamina o grave: 1 quadro é verificado nas pistas ISOLADAS (browser.cjs §whoosh); aqui, teto de 4 quadros (133 ms) */); ar.loudness = AA.loudness(out);

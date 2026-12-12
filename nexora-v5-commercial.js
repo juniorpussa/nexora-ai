@@ -347,6 +347,55 @@
     var sc = Math.min(1.95, Math.max(cs, Math.max(1.01, rx, ry)));
     return { dw: baseW * sc, dh: baseH * sc, tx: cw / 2 + px, ty: ch / 2 + py, angle: ang, scale: sc, panX: px, panY: py };
   }
+  // ===== v8.5 — CAMADA DE PRODUTO INDEPENDENTE (cenário fixo + produto com movimento próprio) =====
+  // O quadro do clipe é desenhado ESTÁTICO (câmera travada); o produto é segmentado por cor contra o recorte original, a região dele é "limpa" no cenário por interpolação horizontal das bordas
+  // e o produto (cópia mascarada, com borda suave) é redesenhado com zoom ancorado na base + deslocamento lateral. Nenhuma transformação global no canvas. Sem máscara confiável => cenário estático, sem movimento (nunca balança o quadro).
+  var PL = { cv: {} };
+  function plCanvas(k, w, h) { var c = PL.cv[k]; if (!c || c.width !== w || c.height !== h) { c = document.createElement("canvas"); c.width = w; c.height = h; PL.cv[k] = c; } return c; }
+  function productBins(dataUrl) {
+    return new Promise(function (ok) {
+      try { var im = new Image(); im.onload = function () { try { var W = 96, H = Math.max(24, Math.round(96 * (im.naturalHeight || 170) / Math.max(1, im.naturalWidth || 96))), c = document.createElement("canvas"); c.width = W; c.height = H; var x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H); var d = x.getImageData(0, 0, W, H), b = refBins({ data: d.data, w: W, h: H }); ok(b && b.n >= 50 ? b : null); } catch (e) { ok(null); } }; im.onerror = function () { ok(null); }; im.src = dataUrl; setTimeout(function () { ok(null); }, 8000); } catch (e) { ok(null); }
+    });
+  }
+  // máscara do produto (pura, testável): pertence ao conjunto de cores do recorte → suavização 3×3 (maioria) ×2 → maior componente → preenchimento por linha → dilatação
+  function productMask(data, w, h, bins, opt) {
+    opt = opt || {}; var n = w * h, m = new Uint8Array(n), i, x, y, it;
+    for (i = 0; i < n; i++) m[i] = bins.set[(data[i * 4] >> 6) * 16 + (data[i * 4 + 1] >> 6) * 4 + (data[i * 4 + 2] >> 6)] ? 1 : 0;
+    for (it = 0; it < 2; it++) { var t = new Uint8Array(n); for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) { var s = 0; for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) s += m[(y + dy) * w + x + dx]; t[y * w + x] = s >= 5 ? 1 : 0; } m = t; }
+    var seen = new Uint8Array(n), best = null, stack;
+    for (i = 0; i < n; i++) { if (!m[i] || seen[i]) continue; stack = [i]; seen[i] = 1; var comp = []; while (stack.length) { var u = stack.pop(); comp.push(u); var ux = u % w, uy = (u / w) | 0; if (ux > 0 && m[u - 1] && !seen[u - 1]) { seen[u - 1] = 1; stack.push(u - 1); } if (ux < w - 1 && m[u + 1] && !seen[u + 1]) { seen[u + 1] = 1; stack.push(u + 1); } if (uy > 0 && m[u - w] && !seen[u - w]) { seen[u - w] = 1; stack.push(u - w); } if (uy < h - 1 && m[u + w] && !seen[u + w]) { seen[u + w] = 1; stack.push(u + w); } } if (!best || comp.length > best.length) best = comp; }
+    if (!best || best.length < n * 0.02) return { ok: false, reason: "produto não localizado" };
+    var mm = new Uint8Array(n), x0 = w, x1 = -1, y0 = h, y1 = -1; best.forEach(function (u) { mm[u] = 1; var ux = u % w, uy = (u / w) | 0; if (ux < x0) x0 = ux; if (ux > x1) x1 = ux; if (uy < y0) y0 = uy; if (uy > y1) y1 = uy; });
+    for (y = y0; y <= y1; y++) { var l = -1, r = -1; for (x = x0; x <= x1; x++) if (mm[y * w + x]) { if (l < 0) l = x; r = x; } if (l >= 0) for (x = l; x <= r; x++) mm[y * w + x] = 1; }
+    var R = opt.dilate === undefined ? 2 : opt.dilate, dm = new Uint8Array(n); for (y = 0; y < h; y++) for (x = 0; x < w; x++) { if (!mm[y * w + x]) continue; for (var ey = -R; ey <= R; ey++) for (var ex = -R; ex <= R; ex++) { var yy = y + ey, xx = x + ex; if (yy >= 0 && yy < h && xx >= 0 && xx < w) dm[yy * w + xx] = 1; } }
+    var area = 0; for (i = 0; i < n; i++) area += mm[i]; area /= n; var bw = x1 - x0 + 1, bh = y1 - y0 + 1, asp = bw / bh;
+    var ok = area >= 0.03 && area <= 0.72 && bw < w * 0.97 && y0 > 0 && (!bins.aspect || Math.max(asp / bins.aspect, bins.aspect / asp) <= (opt.aspectTol || 1.9));
+    return { ok: ok, reason: ok ? "" : "máscara inconsistente (área " + area.toFixed(2) + ", proporção " + asp.toFixed(2) + ")", mask: dm, w: w, h: h, area: area, box: [x0 / w, y0 / h, (x1 + 1) / w, (y1 + 1) / h], aspect: asp };
+  }
+  // Desenha o produto com movimento próprio sobre o quadro JÁ desenhado (estático) em ctx. mv = { scale, panX } (px no canvas). st = estado por plano (âncora suavizada). Retorna { applied, reason, box }
+  function drawProductLayer(ctx, W, H, bins, mv, st) {
+    var out = { applied: false, reason: "" };
+    try {
+      if (!bins) { out.reason = "sem recorte de referência"; return out; }
+      var sw = 270, sh = Math.round(270 * H / W), lo = plCanvas("lo", sw, sh), lx = lo.getContext("2d", { willReadFrequently: true }); lx.imageSmoothingEnabled = true; lx.drawImage(ctx.canvas, 0, 0, sw, sh);
+      var id = lx.getImageData(0, 0, sw, sh), pm = productMask(id.data, sw, sh, bins, {});
+      if (!pm.ok) { out.reason = pm.reason; return out; }
+      st = st || {}; var cx = (pm.box[0] + pm.box[2]) / 2 * W, by = pm.box[3] * H; st.ax = st.ax === undefined ? cx : st.ax + (cx - st.ax) * 0.25; st.ay = st.ay === undefined ? by : st.ay + (by - st.ay) * 0.25; // âncora (centro/base) suavizada: sem tremor
+      // limpa a região do produto no cenário (interpolação horizontal das bordas, em baixa resolução) e prepara a cópia mascarada
+      var fillCv = plCanvas("fill", sw, sh), fx = fillCv.getContext("2d"), fd = fx.createImageData(sw, sh), md = plCanvas("msk", sw, sh), mx = md.getContext("2d"), mdat = mx.createImageData(sw, sh), s = id.data, y, x;
+      for (y = 0; y < sh; y++) { x = 0; while (x < sw) { if (!pm.mask[y * sw + x]) { x++; continue; } var a = x; while (x < sw && pm.mask[y * sw + x]) x++; var b = x - 1, L = a > 0 ? a - 1 : -1, Rr = b < sw - 1 ? b + 1 : -1, span = b - a + 2;
+        for (var k = a; k <= b; k++) { var o = (y * sw + k) * 4, t = (k - a + 1) / span, li = L >= 0 ? (y * sw + L) * 4 : (y * sw + Rr) * 4, ri = Rr >= 0 ? (y * sw + Rr) * 4 : li; fd.data[o] = s[li] + (s[ri] - s[li]) * t; fd.data[o + 1] = s[li + 1] + (s[ri + 1] - s[li + 1]) * t; fd.data[o + 2] = s[li + 2] + (s[ri + 2] - s[li + 2]) * t; fd.data[o + 3] = 255; mdat.data[o] = 255; mdat.data[o + 1] = 255; mdat.data[o + 2] = 255; mdat.data[o + 3] = 255; } } }
+      fx.putImageData(fd, 0, 0); mx.putImageData(mdat, 0, 0);
+      var snap = plCanvas("snap", W, H), sx = snap.getContext("2d"); sx.globalCompositeOperation = "copy"; sx.drawImage(ctx.canvas, 0, 0); sx.globalCompositeOperation = "source-over";
+      var mfull = plCanvas("mfull", W, H), mf = mfull.getContext("2d"); mf.clearRect(0, 0, W, H); mf.imageSmoothingEnabled = true; try { mf.filter = "blur(2px)"; } catch (e) {} mf.drawImage(md, 0, 0, W, H); try { mf.filter = "none"; } catch (e) {}
+      var pcv = plCanvas("prod", W, H), px = pcv.getContext("2d"); px.globalCompositeOperation = "copy"; px.drawImage(snap, 0, 0); px.globalCompositeOperation = "destination-in"; px.drawImage(mfull, 0, 0); px.globalCompositeOperation = "source-over";
+      var cl = plCanvas("clean", W, H), cx2 = cl.getContext("2d"); cx2.globalCompositeOperation = "copy"; cx2.imageSmoothingEnabled = true; cx2.drawImage(fillCv, 0, 0, W, H); cx2.globalCompositeOperation = "destination-in"; cx2.drawImage(mfull, 0, 0); cx2.globalCompositeOperation = "source-over";
+      ctx.drawImage(cl, 0, 0); // cenário limpo atrás do produto
+      var sc = Math.max(0.9, Math.min(1.2, Number(mv && mv.scale) || 1)), tx = Number(mv && mv.panX) || 0;
+      ctx.save(); ctx.translate(st.ax + tx, st.ay); ctx.scale(sc, sc); ctx.translate(-st.ax, -st.ay); ctx.drawImage(pcv, 0, 0); ctx.restore();
+      out.applied = true; out.box = pm.box; out.area = pm.area; return out;
+    } catch (e) { out.reason = "falha: " + (e && e.message); return out; }
+  }
   // ===== V5.10 — MÓDULO DE ÁUDIO (síntese dos cues + 7 pistas independentes). Usado pela mixagem do index.html E pelos testes de navegador =====
   // 7 pistas: voz, música, whoosh, impacto, sfx de uso, ambiente (cama de ar) e assinatura sonora final. Ganhos só nos cues sintetizados; voz e música aprovadas ficam em 1,0.
   var STEM_LAYOUT = [
@@ -2162,6 +2211,7 @@
     });
   }
   window.NX_V5 = {
+    productBins: productBins, productMask: productMask, drawProductLayer: drawProductLayer,
     qualityLockApprove: qualityLockApprove, qualityLockReset: qlDel, qualityLockGet: qualityLockGet, qualityLockCheck: qualityLockCheck, fullCost: fullCost, mark: tmMark, version: BUILD, cacheVersion: VERSION, applyResumeToUI: applyResumeToUI, usdMissing: usdMissing, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, repairScript: repairScript, clicheHits: clicheHits, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },

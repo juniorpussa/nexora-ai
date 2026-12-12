@@ -70,7 +70,7 @@ section("V7.6 — roteiro: auditor × gerador × reparo automático (caso real d
   const V = v75Sandbox(), D = V && (function () { return new Function("return this")(); })() && require("../nexora-director.js");
   const NAME = "Creatina Monohidratada em Pó", PT = NAME + " 300g suplemento treino";
   // roteiro fraco da captura: nome repetido 2x, frases genéricas e NENHUM dos 3 clichês citados na mensagem
-  const SHOT = "Presta atenção neste detalhe! Creatina Monohidratada em Pó para quem treina com foco. Creatina Monohidratada em Pó, medida certa e preparo rápido, sem complicação. Escolha com confiança e clique na sacolinha aqui embaixo.";
+  const SHOT = "Presta atenção neste detalhe! Creatina Monohidratada em Pó para quem treina com foco. Creatina Monohidratada em Pó, dose medida e preparo rápido, sem complicação. Escolha com confiança e clique na sacolinha aqui embaixo.";
   const old = /acabamento\s+firme|todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|acabamento\s+firme|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor|monohidratad[ao]\s+em\s+p[óo]/i;
   ok("REPRODUÇÃO: a regra antiga reprovava o roteiro por 'monohidratada em pó' (o NOME do produto), sem nenhum dos 3 clichês da mensagem", old.test(SHOT) && !/todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta/i.test(SHOT));
   const a = V.auditScript(SHOT, NAME, PT, 15), cl = a.rows.find((r) => r.id === "sem_cliche"), nr = a.rows.find((r) => r.id === "nome_sem_repeticao");

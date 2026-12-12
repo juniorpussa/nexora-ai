@@ -57,7 +57,7 @@
     hook: "atleta abre o produto sobre a bancada da academia, impacto imediato", acts: ["preparo da dose com colher medida e shaker na bancada da academia", "treino pesado: levantamento com respiração forte em academia escura", "pós-treino: atleta bebe o shake, suor e luz lateral", "rotina: dose medida pela manhã na bancada clara de casa", "corrida de rua ao amanhecer com respiração controlada", "boxe no saco de pancada em câmera lenta"],
     macro: "pó/embalagem em macro: textura do pó e rótulo nítido", hero: "pote/embalagem em pedestal escuro com luz de contorno laranja, névoa leve", cam: ["push-in firme", "whip-pan", "órbita lenta", "punch-in no impacto"], trans: "corte seco com impacto grave", fx: "partículas de pó, suor em câmera lenta",
     music: { style: "trap/eletrônico motivacional pesado", bpm: [130, 150], tags: ["fitness", "suplementos", "universal"] }, voice: "enérgica, firme, motivacional",
-    arg: "constância no treino e rotina de suplementação (sem prometer resultado médico)", n: ["Constância no treino pede uma dose confiável: {p}.", "Medida certa, preparo em segundos, sem complicação.", "Fácil de levar para a academia e de repetir toda semana."], spin: "sem giro: apresentação em pedestal e órbita de câmera", demo: "preparo e uso reais da dose", hero3d: "frasco/pote rígido, rótulo legível" });
+    arg: "constância no treino e rotina de suplementação (sem prometer resultado médico)", n: ["{p}: abriu, mediu na colher, misturou no shaker. Pronto para o treino.", "Dose medida na colher e preparo em segundos, sem bagunça.", "Fácil de levar para a academia e de repetir em qualquer treino."], spin: "sem giro: apresentação em pedestal e órbita de câmera", demo: "preparo e uso reais da dose", hero3d: "frasco/pote rígido, rótulo legível" });
   D("activewear", { name: "Moda fitness e esportiva", tags: ["wear", "sport", "energy"], allow: "textile gym sport muscle", benefit: "textile gym sport", theme: "fashion", kind: "wear",
     pal: "preto, grafite e um acento néon, luz de academia moderna", style: "editorial esportivo com movimento", chars: "atleta adulto(a) em movimento", ward: "a própria peça do produto, combinada com itens neutros sem marca",
     hook: "peça em movimento: o tecido acompanha o agachamento", acts: ["agachamento: o tecido estica sem marcar, câmera baixa", "corrida na esteira com travelling lateral", "alongamento no tatame, luz de janela", "treino funcional com cordas, câmera de ombro", "saída da academia, caminhada urbana", "espelho: ajuste da peça antes do treino"],
@@ -195,7 +195,7 @@
     hook: "primeira repetição em câmera lenta com impacto", acts: ["série pesada em academia escura", "macro de empunhadura/mecanismo", "treino em casa com o equipamento", "ajuste de carga com mão firme", "respiração e suor entre séries", "equipamento arrumado no canto da academia"],
     macro: "mecanismo, material e empunhadura em macro", hero: "equipamento em pedestal escuro com luz de contorno", cam: ["câmera baixa", "push-in", "whip-pan", "órbita lenta"], trans: "corte com impacto", fx: "suor, poeira de magnésio",
     music: { style: "trap/eletrônico motivacional", bpm: [130, 150], tags: ["fitness", "universal"] }, voice: "enérgica",
-    arg: "resistência e praticidade no treino", n: ["Treino em casa de verdade. {p}.", "Resistência para a sua evolução.", "Foco e constância."], spin: "sem giro solto; órbita de câmera", demo: "uso real", hero3d: "equipamento rígido, componentes exatos" });
+    arg: "resistência e praticidade no treino", n: ["Treino em casa de verdade. {p}.", "Resistência para a sua evolução.", "Foco e disciplina."], spin: "sem giro solto; órbita de câmera", demo: "uso real", hero3d: "equipamento rígido, componentes exatos" });
   D("outdoor", { name: "Outdoor, camping e aventura", tags: ["demo", "rugged", "energy", "visual"], allow: "outdoor sport water vehicle pack", benefit: "outdoor sport", theme: "outdoor",
     pal: "verde-floresta, terra e céu de amanhecer", style: "aventura épica com luz natural", chars: "aventureiro(a) adulto(a)", ward: "roupa técnica sem logos",
     hook: "amanhecer na montanha e o produto em uso", acts: ["montagem rápida no acampamento ao amanhecer", "travessia de trilha com travelling", "uso do produto sob chuva leve", "mão firme na empunhadura em rocha", "fogueira ao anoitecer com luz quente", "macro do material resistente"],
@@ -396,7 +396,7 @@
 
   // ------------------------------------------------------------ v6.6: ROTEIRO APROVADO = fonte única da locução (voz, legenda e CTA leem o MESMO texto)
   var EXTRA_LINES = {
-    supplement: ["Use na medida certa e mantenha a constância.", "Constância na rotina, sem promessas mágicas."],
+    supplement: ["Misture no shaker em segundos e vá direto para o treino.", "Dose medida na colher, sem complicação no dia a dia."],
     activewear: ["Respira, estica e acompanha cada repetição.", "Do aquecimento ao último treino, você se move livre."],
     apparel: ["Modelagem pensada para valorizar o seu corpo.", "Acabamento que você nota assim que veste."],
     swim: ["Modelagem pensada para o seu conforto no sol.", "Do check-in à última tarde de verão."],
@@ -442,7 +442,7 @@
   // Tipos: interrupção de padrão, curiosidade, identificação, descoberta, desejo/aspiração, objeção, revelação de detalhe. Nenhum gancho promete resultado, preço ou escassez.
   var HOOK_CTX = { supplement: "o treino", activewear: "o treino", apparel: "estilo", swim: "o verão", watch: "detalhes de verdade", fragrance: "um bom perfume", beauty: "cuidar de você", tech: "tecnologia", audio: "som de qualidade", footwear: "conforto", bags: "praticidade", jewelry: "acessórios bonitos", eyewear: "estilo", food: "sabor", coffee: "um bom café", appliance: "praticidade na cozinha", tools: "ferramenta de qualidade", kids: "o melhor para as crianças", baby: "o conforto do bebê", cleaning: "a casa limpa", auto: "cuidar do carro", home: "a casa bem cuidada", pet: "o seu pet", fitness_eq: "treinar em casa", outdoor: "aventura", health: "bem-estar", office: "organização", garden: "o jardim", music: "música", generic: "qualidade" };
   var HOOKS = [
-    { id: "tres-segundos", tipo: "interrupcao", t: "Três segundos: é o que {p} precisa para te convencer!" },
+    { id: "poucos-segundos", tipo: "interrupcao", t: "Em poucos segundos dá para entender por que {p} chama tanta atenção!" },
     { id: "detalhe-oculto", tipo: "revelacao", t: "O detalhe de {p} que quase ninguém repara!" },
     { id: "antes-de-gastar", tipo: "objecao", t: "Antes de gastar com {c}, compare isto aqui!" },
     { id: "ritmo", tipo: "identificacao", t: "Se {c} é prioridade para você, {p} acompanha o seu ritmo!" },
@@ -467,7 +467,7 @@
   }
   // metas iniciais de densidade comercial (caracteres COM espaços) por duração — referência, não preenchimento obrigatório
   // v7.6 — CLICHÊS (fonte única; o auditor do V5 usa ESTA lista) e limite de menções do nome comercial. O nome do produto NUNCA conta como clichê.
-  var CLICHE_RX = /acabamento\s+firme|todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor|entra\s+na\s+sua\s+rotina|olha\s+s[óo](?![a-zà-ú])|fa[çc]a\s+a\s+sua\s+escolha|pare\s+tudo|produto\s+entra/i; /* v8.4: expressões vazias proibidas (gerador e auditor usam esta lista única) */
+  var CLICHE_RX = /acabamento\s+firme|todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|faz\s+diferen[çc]a|voc[êe]\s+merece\s+o\s+melhor|entra\s+na\s+sua\s+rotina|olha\s+s[óo](?![a-zà-ú])|fa[çc]a\s+a\s+sua\s+escolha|pare\s+tudo|produto\s+entra|dose\s+confi[áa]vel|const[âa]ncia|sem\s+promessas|medida\s+certa|cada\s+dia\s+conta|tr[êe]s\s+segundos|uma\s+dose\s+di[áa]ria|voc[êe]\s+precisa\s+conhecer/i; /* v8.4: expressões vazias proibidas (gerador e auditor usam esta lista única) */
   function escRx(n) { return String(n).replace(/[.*+?^$()|[\]{}\\]/g, "\\$&"); }
   function clicheHits(text, name) {
     var x = String(text || ""), n = String(name || "").trim(); if (n.length > 2) x = x.replace(new RegExp(escRx(n), "ig"), " ");

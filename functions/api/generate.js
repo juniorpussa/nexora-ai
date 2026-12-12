@@ -3267,7 +3267,7 @@ function commercialNameTokens(nome) {
 const SCRIPT_GENERIC_PACK_RX = /\b(?:pote|embalagem|frasco|tubo|caixa)\s+(?:vermelh[oa]|preto|preta|branc[oa]|azul|amarel[oa]|verde|laranja|intens[oa]|dourad[oa]|prateado|prateada)\b|selo\s+de\s+qualidade|embalagem\s+(?:marcante|chamativa|exclusiva)/i;
 const SCRIPT_FALSE_SCARCITY_RX = /[úu]ltimas?\s+unidades|enquanto\s+(?:tem|houver)\s+estoque|estoque\s+(?:limitado|acabando)|antes\s+que\s+acabe|acaba\s+hoje|[úu]ltimas?\s+pe[çc]as|s[óo]\s+hoje|lote\s+limitado|promo[çc][ãa]o\s+rel[âa]mpago/i;
 // V5.5: clichês proibidos e alegações sem respaldo (ex.: creatina NÃO é estimulante de efeito imediato nem "pura energia")
-const SCRIPT_CLICHE_RX = /todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|voc[êe]\s+merece\s+o\s+melhor|entra\s+na\s+sua\s+rotina|olha\s+s[óo](?![a-zà-ú])|fa[çc]a\s+a\s+sua\s+escolha|pare\s+tudo|produto\s+entra/i;
+const SCRIPT_CLICHE_RX = /todo\s+dia\s+conta|sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona|voc[êe]\s+merece\s+o\s+melhor|entra\s+na\s+sua\s+rotina|olha\s+s[óo](?![a-zà-ú])|fa[çc]a\s+a\s+sua\s+escolha|pare\s+tudo|produto\s+entra|dose\s+confi[áa]vel|const[âa]ncia|sem\s+promessas|medida\s+certa|cada\s+dia\s+conta|tr[êe]s\s+segundos|voc[êe]\s+precisa\s+conhecer/i;
 const SCRIPT_UNSUPPORTED_CLAIM_RX = /(?:pura|muita|explos[ãa]o\s+de|dose\s+de)\s+energia|energia\s+(?:imediata|instant[âa]nea|na\s+hora)|efeito\s+(?:imediato|instant[âa]neo)|resultado\s+(?:garantido|imediato|em\s+\d+\s+dias)|estimulante|queima\s+gordura|emagrece/i;
 // remove determinísticamente frases com clichê/alegação sem respaldo (mantém sempre >= 3 frases, a CTA final e o gancho)
 function stripClichesAndClaims(text) {
@@ -5507,6 +5507,8 @@ const V5_ACTIVITIES = {
     { id: "sp_ropes", move: "slamming two thick battle ropes anchored to a post in alternating waves with the whole body engaged", setting: "outdoor training yard at golden hour", camera: "high-angle three-quarter shot with a gentle orbit" },
     { id: "sp_cycling", move: "pedaling hard on a stationary spin bike out of the saddle with a determined expression", setting: "dark spinning studio with neon blue strip lights", camera: "over-the-shoulder shot with parallax depth" },
     { id: "sp_stretch", move: "flowing through a deep dynamic warm-up lunge-and-twist sequence on a mat", setting: "calm sunlit studio with wooden floor", camera: "wide shot with a very slow orbiting dolly" },
+    { id: "sp_run", move: "sprinting hard on an outdoor track with powerful arm drive and focused breathing", setting: "open stadium track at sunrise with long shadows", camera: "side tracking shot with shallow depth of field" },
+    { id: "sp_squat", move: "performing a deep barbell back squat with a controlled descent and a strong drive up", setting: "bright modern strength room with a mirror wall and soft top light", camera: "wide shot with a slow push-in" },
     { id: "sp_boxing", move: "throwing a fast combination of punches at a heavy bag, sweat spray frozen in the rim light", setting: "gritty boxing gym with a heavy bag on a solid chain and a red accent light", camera: "tight close-up on the face and shoulders with subtle handheld motion" },
     { id: "sp_kettlebell", move: "swinging a kettlebell between the legs and up to chest height with a full hip drive", setting: "bright modern functional-training box with large windows", camera: "side tracking shot at eye level with shallow depth of field" },
     { id: "sp_boxjump", move: "exploding into a high box jump onto a solid wooden plyo box and landing softly", setting: "clean white cross-training hall with soft top light", camera: "dynamic medium tracking shot at eye level" },
@@ -5653,7 +5655,7 @@ function v5DemoKey(themeKey, demoKey) {
   return V5_DEMOS[k] ? k : V5_DEMO_BY_THEME[v5Theme(themeKey)] || "generic";
 }
 // V5.8: categoria semântica da atividade — duas cenas da MESMA categoria no mesmo comercial são reprovadas no planejamento (antes de gastar créditos)
-const V5_ACT_CAT = { sp_deadlift: "strength", sp_kettlebell: "strength", sp_pullup: "strength", sp_boxing: "combat", sp_ropes: "conditioning", sp_medball: "conditioning", sp_boxjump: "conditioning", sp_cycling: "cardio", sp_rowing: "cardio", sp_stretch: "mobility" };
+const V5_ACT_CAT = { sp_deadlift: "strength", sp_kettlebell: "strength", sp_pullup: "strength", sp_boxing: "combat", sp_ropes: "conditioning", sp_medball: "conditioning", sp_boxjump: "conditioning", sp_cycling: "cardio", sp_rowing: "cardio", sp_stretch: "mobility", sp_run: "running", sp_squat: "legs" };
 const V5_HOOK_CAT = { sport: "combat" }; // o gancho do nicho esportivo já é uma boxeadora: nenhuma cena de ação pode repetir a categoria
 function v5ActCat(id) { return V5_ACT_CAT[id] || String(id || ""); }
 function v5ValidateActivityPlan(themeKey, ids) {
@@ -5670,6 +5672,7 @@ function v5PickActivity(themeKey, idx, salt, avoid) {
   const usedCat = new Set([...used].map(v5ActCat)), hook = V5_HOOK_CAT[v5Theme(themeKey)] || "";
   const start = (Math.abs(idx | 0) + 3 * Math.abs(salt | 0)) % list.length;
   for (let k = 0; k < list.length; k++) { const a = list[(start + k) % list.length]; if (!used.has(a.id) && !usedCat.has(v5ActCat(a.id)) && v5ActCat(a.id) !== hook) return a; }
+  for (let k = 0; k < list.length; k++) { const a = list[(start + k) % list.length]; if (!used.has(a.id) && v5ActCat(a.id) !== hook) return a; } // v8.5: nunca repete a categoria do gancho (boxe) mesmo quando as categorias distintas se esgotam
   for (let k = 0; k < list.length; k++) { const a = list[(start + k) % list.length]; if (!used.has(a.id)) return a; }
   return list[start];
 }

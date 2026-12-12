@@ -412,6 +412,30 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   ok("custo completo 15 s inclui fal US$ 4,54 + contingência + voz + OpenRouter; auditoria temporal = 0", v842.full.fal.base === 4.54 && v842.full.fal.contingencia === 0.7 && v842.full.voz > 0 && v842.full.openrouter > 0 && v842.full.auditoriaTemporal === 0 && v842.full.total > v842.full.fal.totalPool && v842.full30.total > v842.full.total, v842.full);
   ok("Quality Lock: nada é gravado sem aprovação humana; depois de gravado recusa troca sem comparação ou inferior e aceita não inferior", v842.semLock.permitido === true && v842.auto === "recusou" && v842.rec.modelos && v842.semComp.permitido === false && v842.inf.permitido === false && v842.ok.permitido === true, v842);
 
+  // V8.5 — camada de produto INDEPENDENTE: cenário geometricamente estável, produto com movimento próprio (função real, quadro sintético medido em pixels)
+  console.log("\n14. Movimento independente do produto (cenário fixo)");
+  const ind = await page.evaluate(async () => {
+    const W = 540, H = 960, mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+    const paint = (ctx) => { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgb(30,60,110)"); g.addColorStop(1, "rgb(60,100,150)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.fillStyle = "rgb(200,20,30)"; ctx.fillRect(200, 350, 140, 400); ctx.fillStyle = "rgb(250,250,250)"; ctx.fillRect(220, 470, 100, 120); };
+    const refC = mk(140, 400), rx = refC.getContext("2d"); rx.fillStyle = "rgb(200,20,30)"; rx.fillRect(0, 0, 140, 400); rx.fillStyle = "rgb(250,250,250)"; rx.fillRect(20, 120, 100, 120);
+    const bins = await window.NX_V5.productBins(refC.toDataURL("image/png"));
+    const base = mk(W, H), bx = base.getContext("2d"); paint(bx); const before = bx.getImageData(0, 0, W, H);
+    const c = mk(W, H), cx = c.getContext("2d"); paint(cx);
+    const r = window.NX_V5.drawProductLayer(cx, W, H, bins, { scale: 1.06, panX: 12 }, {});
+    const after = cx.getImageData(0, 0, W, H);
+    let maxFar = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (x > 150 && x < 400 && y > 300 && y < 800) continue; const i = (y * W + x) * 4; maxFar = Math.max(maxFar, Math.abs(after.data[i] - before.data[i]), Math.abs(after.data[i + 1] - before.data[i + 1]), Math.abs(after.data[i + 2] - before.data[i + 2])); }
+    const isRed = (x, y) => { const i = (y * W + x) * 4; return after.data[i] > 150 && after.data[i + 1] < 90; };
+    let x0 = W, x1 = -1, y0 = H, y1 = -1; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isRed(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const stat = document.createElement("canvas"); stat.width = W; stat.height = H; const sx = stat.getContext("2d"); paint(sx); const before2 = sx.getImageData(0, 0, W, H).data;
+    const none = window.NX_V5.drawProductLayer(sx, W, H, null, { scale: 1.06, panX: 12 }, {}); const same = sx.getImageData(0, 0, W, H).data; let dNone = 0; for (let i = 0; i < same.length; i++) dNone = Math.max(dNone, Math.abs(same[i] - before2[i]));
+    return { applied: r.applied, reason: r.reason, maxFar, box: [x0, y0, x1, y1], sliverRed: isRed(204, 450), none: none.applied, dNone };
+  });
+  ok("produto segmentado e movido (camada aplicada)", ind.applied === true, ind);
+  ok("CENÁRIO ESTÁVEL: fora da região do produto nenhum pixel muda (diferença máxima ≤ 2/255)", ind.maxFar <= 2, ind.maxFar);
+  ok("o produto cresce ~6% ancorado na base (base fixa ±4 px) e se desloca ~12 px", Math.abs(ind.box[3] - 749) <= 4 && (ind.box[3] - ind.box[1]) > 400 * 1.04 && (ind.box[0] + ind.box[2]) / 2 > 270 + 8 && (ind.box[0] + ind.box[2]) / 2 < 270 + 16, ind.box);
+  ok("sem ghost: onde o produto estava (borda esquerda) o cenário foi limpo e não resta vermelho", ind.sliverRed === false, ind);
+  ok("sem recorte de referência: cenário permanece estático (nada é desenhado nem movido)", ind.none === false && ind.dNone === 0, ind);
+
   await browser.close();
   console.log("\n" + pass + " passaram • " + fail + " falharam");
   process.exit(fail ? 1 : 0);

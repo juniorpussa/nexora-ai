@@ -258,3 +258,8 @@ Sem expor chave: botão "TESTE 04" no painel de homologação (conta em `HOMOLOG
 - Feito: montagem progressiva (preparo na chegada + decodificação paralela na montagem), auditoria `planos_reais_distintos`, `tools/audit-audio.cjs` + autoteste + checagens de áudio no E2E (10/15/20/30 s), `fullCost`, Quality Lock (API), testes novos.
 - Medido localmente (sem produção real): E2E 10/15/20/30 s 88/0; áudio exportado −13 LUFS, TP ≈ −1,2 dBTP, sem saturação; whoosh ≥ +6 dB em ≥ 90% dos cortes; sincronia na mixagem ≤ 4 quadros (1 quadro só nas pistas isoladas).
 - NÃO medido/atingido: redução de 90% do tempo total (exige produção real; ganho local = decodificação sequencial → paralela/na chegada), custo US$ 2/1/0,50, dependência da aba ativa (renderização continua no navegador), voz/ducking reais no MP4 (E2E sem locução paga), nota 10/10 (homologação humana).
+
+## v8.5
+- Feito: motor de movimento independente (cenário travado + camada de produto segmentada), correção das causas-raiz de copy banida e boxe repetido, testes de pixel §14, E2E checa execução do ramo.
+- Análise gratuita do MP4 V8.4.2: legendas "Três segundos/Dose confiável/Constância/Sem promessas mágicas" vinham do diretor; boxe em 3 cenas; plano b1 (FLF) mistura rosto+produto (morph do Kling); refletivo espelhado nos packshots (Nano Banana).
+- NÃO feito: validação no MP4 real da camada independente (precisa produção), sombra/reflexo acompanhando o movimento, hero/mockups novos (prompt) sem teste visual, 90% de velocidade, custo-alvo, trilha/ducking reais, zonas seguras por plataforma, auditoria de demonstração (pó) além dos negativos de prompt.
