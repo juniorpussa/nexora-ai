@@ -56,11 +56,13 @@ export async function shop({request,env},parser){
   }catch{return reply({error:'Cole o link HTTPS do produto TikTok Shop.'},400)}
   trace.push({step:'listing'});const page=await read(start,false,controller.signal,trace)
   const html=new TextDecoder().decode(page.bytes)
-  const shared=parser.unwrapTikTokLogin(page.url)
+  const direct=new URL(page.url)
+  const card=direct.searchParams.has('og_info')&&direct.pathname.includes('/product/')
+  const shared=parser.unwrapTikTokLogin(page.url)||(card&&parser.unwrapTikTokLogin('https://www.tiktok.com/login?redirect_url='+encodeURIComponent(page.url)))
   const item=parser.extractFromHtml(html,page.url)
   const productId=shared?.productId||parser.extractTikTokProductId(page.url,html)
   const title=(shared?.title||item.title||'').trim().slice(0,220)
-  trace.push({size:page.bytes.length,id:!!productId,title:!!title,shared:!!shared,images:item.images.length})
+  trace.push({size:page.bytes.length,id:!!productId,title:!!title,card,photo:!!shared?.image,shared:!!shared,images:item.images.length})
   if(!/^\d{8,24}$/.test(productId)||!title||/captcha|security check|verify to continue|^TikTok( Shop)?$/i.test(title))throw Error('incomplete')
   const images=[]
   for(const src of new Set([shared?.image,...item.images].filter(Boolean).slice(0,6))){
@@ -70,7 +72,7 @@ export async function shop({request,env},parser){
     if(images.length===3||images.reduce((a,b)=>a+b.length,0)>4500000)break
    }catch{}
   }
-  return reply({productId,title,description:item.description?.slice(0,1200),specs:item.props?.slice(0,500),images,source:shared?'cartão compartilhado':'página pública'})
+  return reply({productId,title,description:shared?undefined:item.description?.slice(0,1200),specs:shared?undefined:item.props?.slice(0,500),images,source:shared?'cartão compartilhado':'página pública'})
  }catch(error){if(trace.length===1)return reply({error:'Autenticação temporariamente indisponível.'},503);return reply({stage:{trace,kind:error.name,reason:['redirect','incomplete','host','unavailable','empty','size'].includes(error.message)?error.message:'read'},error:'O TikTok não disponibilizou dados suficientes neste link público. Nenhuma geração foi solicitada.'},422)}
  finally{clearTimeout(timer)}
 }
