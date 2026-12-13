@@ -10,7 +10,7 @@ function safe(value,image=false){
 async function read(url,image,signal,trace=[]){
  for(let i=0;i<7;i++){
   const u=safe(url,image)
-  const response=await fetch(u,{signal,redirect:'manual',headers:{Accept:image?'image/jpeg,image/png,image/webp':'text/html','Accept-Language':'pt-BR,pt;q=0.9'}})
+  const response=await fetch(u.href,{signal,redirect:'manual',headers:{Accept:image?'image/jpeg,image/png,image/webp':'text/html','Accept-Language':'pt-BR,pt;q=0.9'}})
   const location=response.headers.get('location')
   trace.push({domain:u.hostname,status:response.status,kind:u.pathname.startsWith('/login')?'login':u.pathname.includes('product')?'product':'share'})
   if(response.status>=300&&response.status<400&&location){
@@ -45,7 +45,7 @@ export async function shop({request,env},parser){
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),24000)
  try{
-  const user=await fetch(env.SUPABASE_URL+'/auth/v1/user',{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:auth},redirect:'error',signal:controller.signal})
+  trace.push({step:'auth'});const user=await fetch(env.SUPABASE_URL+'/auth/v1/user',{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:auth},redirect:'error',signal:controller.signal})
   if(!user.ok||!(await user.json()).id)return reply({error:'Entre novamente.'},401)
   let start
   try{
@@ -54,7 +54,7 @@ export async function shop({request,env},parser){
    start=safe(url)
    if(!/^\/(?:Z|t\/|@|shop\/|view\/product\/|product\/|v\/)/i.test(start.pathname))throw Error()
   }catch{return reply({error:'Cole o link HTTPS do produto TikTok Shop.'},400)}
-  const page=await read(start,false,controller.signal,trace)
+  trace.push({step:'listing'});const page=await read(start,false,controller.signal,trace)
   const html=new TextDecoder().decode(page.bytes)
   const shared=parser.unwrapTikTokLogin(page.url)
   const item=parser.extractFromHtml(html,page.url)
@@ -71,6 +71,6 @@ export async function shop({request,env},parser){
    }catch{}
   }
   return reply({productId,title,description:item.description?.slice(0,1200),specs:item.props?.slice(0,500),images,source:shared?'cartão compartilhado':'página pública'})
- }catch(error){return reply({stage:{trace,reason:['redirect','incomplete','host','unavailable','empty','size'].includes(error.message)?error.message:'read'},error:'O TikTok não disponibilizou dados suficientes neste link público. Nenhuma geração foi solicitada.'},422)}
+ }catch(error){return reply({stage:{trace,kind:error.name,reason:['redirect','incomplete','host','unavailable','empty','size'].includes(error.message)?error.message:'read'},error:'O TikTok não disponibilizou dados suficientes neste link público. Nenhuma geração foi solicitada.'},422)}
  finally{clearTimeout(timer)}
 }
