@@ -6,7 +6,7 @@ const run=url=>shop({env,request:new Request('https://preview.test/api/shop',{me
 let redirect=false
 globalThis.fetch=async(u,opt)=>{
  const host=new URL(u).hostname
- if(host==='auth.test')return Response.json({id:'a'})
+ assert.equal(opt.redirect,'manual');if(host==='auth.test')return Response.json({id:'a'})
  assert(!opt.headers.Authorization)
  assert.equal(opt.redirect,'manual')
  if(host==='p.tiktokcdn.com')return new Response('jpg',{headers:{'Content-Type':'image/jpeg'}})

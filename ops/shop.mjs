@@ -45,7 +45,7 @@ export async function shop({request,env},parser){
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),24000)
  try{
-  trace.push({step:'auth'});const user=await fetch(env.SUPABASE_URL+'/auth/v1/user',{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:auth},redirect:'error',signal:controller.signal})
+  trace.push({step:'auth'});const user=await fetch(env.SUPABASE_URL+'/auth/v1/user',{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:auth},redirect:'manual',signal:controller.signal})
   if(!user.ok||!(await user.json()).id)return reply({error:'Entre novamente.'},401)
   let start
   try{
@@ -71,6 +71,6 @@ export async function shop({request,env},parser){
    }catch{}
   }
   return reply({productId,title,description:item.description?.slice(0,1200),specs:item.props?.slice(0,500),images,source:shared?'cartão compartilhado':'página pública'})
- }catch(error){return reply({stage:{trace,kind:error.name,reason:['redirect','incomplete','host','unavailable','empty','size'].includes(error.message)?error.message:'read'},error:'O TikTok não disponibilizou dados suficientes neste link público. Nenhuma geração foi solicitada.'},422)}
+ }catch(error){if(trace.length===1)return reply({error:'Autenticação temporariamente indisponível.'},503);return reply({stage:{trace,kind:error.name,reason:['redirect','incomplete','host','unavailable','empty','size'].includes(error.message)?error.message:'read'},error:'O TikTok não disponibilizou dados suficientes neste link público. Nenhuma geração foi solicitada.'},422)}
  finally{clearTimeout(timer)}
 }
