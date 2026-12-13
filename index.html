@@ -6904,6 +6904,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       return out;
     }
     window.NX_V5_VOICE_GAPS = nxVoiceGaps;
+    window.NX11Mix = mixMasterAudioOffline;
     async function nxV5ShowAudit(out, plan, sec, capCfg) {
       const items = (plan || []).filter((x) => x && x.act && x.act.v5Kind);
       const pa = window.NX_V5.auditPlan(sec, items), fa = window.NX_V5.frameAudit(), a = window.__nxV5Audio || null;

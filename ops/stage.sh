@@ -15,6 +15,7 @@ git show HEAD:homologacao/v101/piloto-nexora.mp4 > "$dir/public/piloto-nexora.mp
 sed -i '/id="nxLibrary"/i\          <a class="nx-vault-btn" href="/piloto-nexora.mp4" target="_blank" rel="noopener">Assistir ao piloto de homologação · 10 s</a>' "$dir/public/index.html"
 echo -e '/*\n  X-Robots-Tag: noindex, nofollow' > "$dir/public/_headers"
 git show HEAD:functions/api/me.js > "$dir/functions/api/me.js"
+sed -i 's/const isAdminEnv = isAdminEmail(env, userEmail);/const isAdminEnv = false;/' "$dir/functions/api/me.js"
 mkdir -p "$dir/lib"
 git show HEAD:functions/api/generate.js > "$dir/lib/generate.js"
 echo 'export {extractFromHtml,unwrapTikTokLogin,extractTikTokProductId,sniffImageMime,bytesToDataUrl};' >> "$dir/lib/generate.js"
@@ -29,8 +30,16 @@ export function onRequestPost(context){
   return shop(context,parser)
 }
 JS
+git show HEAD:ops/studio.mjs > "$dir/lib/studio.mjs"
+git show HEAD:nexora-director.js > "$dir/lib/director.cjs"
+git show HEAD:ops/studio-client.js > "$dir/public/studio-client.js"
+cat > "$dir/functions/api/studio.js" <<'JS'
+import director from '../../lib/director.cjs'
+import {studio} from '../../lib/studio.mjs'
+export function onRequestPost(ctx){return studio(ctx,director)}
+JS
 git show HEAD:ops/shop-client.js > "$dir/public/shop-client.js"
-sed -i '/<\/body>/i\<script src="/shop-client.js"></script>' "$dir/public/index.html"
+sed -i '/<\/body>/i\<script src="/studio-client.js"></script><script src="/shop-client.js"></script>' "$dir/public/index.html"
 git show HEAD:ops/preview.mjs > "$dir/functions/api/_middleware.js"
 cd "$dir"
 case ${1:-local} in

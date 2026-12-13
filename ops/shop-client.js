@@ -5,13 +5,13 @@
  const panel=document.createElement('section')
  panel.style.cssText='margin:12px 0;padding:14px;border:1px solid #6455a7;border-radius:14px;background:#11162b;color:#e4eaff;line-height:1.55;font-size:14px'
  status.after(panel)
- const note='NEXORA V11.0 · TikTok Shop · 15 s · Importação, roteiro e orçamento gratuitos. Geração paga bloqueada.'
+ const note='NEXORA V11.0 · TikTok Shop · 15 s · Importação, roteiro e orçamento gratuitos. Geração paga somente para a conta autorizada, após confirmação.'
  panel.textContent=note
  function duration(){
   if(el('minDuration')?.value!=='15')document.querySelector('.nx-dur-pill[data-dur="15"]')?.click()
   if(el('nxServerRender'))el('nxServerRender').checked=true
  }
- if(location.hash==='#piloto'){
+ if(['#piloto','#entrar','#cadastro'].includes(location.hash)){
   addEventListener('load',()=>{duration();input.scrollIntoView({block:'center'})},{once:true})
  }
  let busy=false
@@ -56,14 +56,6 @@
      const plan=document.createElement('div')
      plan.textContent='Roteiro preliminar · '+script.palavras+' palavras · '+script.text.length+' caracteres · '+script.text
      panel.append(plan)
-     const cost=document.createElement('p')
-     cost.textContent='Consultando tarifas sem gerar mídia…'
-     panel.append(cost)
-     fetch('/api/shop?prices',{method:'POST',headers:{Authorization:'Bearer '+session.access_token}})
-       .then(r=>r.json()).then(({pilot})=>{
-         if(!pilot)throw Error()
-         cost.textContent='Estimativa de mídia para uma execução sem novas tentativas · US$ '+pilot.usd.toFixed(2).replace('.',',')+' · recorte e megapixels variáveis. Não inclui eventual transcrição ou análise adicional. Nenhuma cobrança.'
-       }).catch(()=>{cost.textContent='Orçamento indisponível. Geração bloqueada.'})
      if(el('inlineVoiceScript'))el('inlineVoiceScript').value=script.text
      if(data.reviewed){
        const warning=document.createElement('p')
@@ -71,6 +63,8 @@
        warning.textContent='Referência conferida · Creatina Hardcore monohidratada em pó, 300 g. Foto 630 × 630 com mão à esquerda e tampa cortada. Usar apenas como referência frontal. Mockup completo pendente de foto integral do anúncio.'
        panel.append(warning)
      }
+     try{await window.NXStudio(panel,session.user.id,data)}
+     catch(e){const notice=document.createElement('p');notice.textContent=e.message;panel.append(notice)}
    }
    if(el('inlineProductName'))el('inlineProductName').value=data.title
    if(el('productDetailHint'))el('productDetailHint').value=data.description||''

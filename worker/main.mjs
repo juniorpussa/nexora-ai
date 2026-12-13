@@ -11,7 +11,7 @@ function safeError(e){
 if(!key || key.startsWith('sb_publishable_') || !url?.startsWith('https://')) throw Error('Configure Supabase')
 async function call(path,method='GET',body,type='application/json',limit=52428800){
   const response=await fetch(url+path,{method,body,signal:AbortSignal.timeout(45000),
-    headers:{apikey:key,...(key.startsWith('sb_')?{}:{Authorization:'Bearer '+key}),'Content-Type':type},redirect:'error'})
+    headers:{...(method==='PATCH'&&path.includes('&select=')?{Prefer:'return=representation'}:{}),apikey:key,...(key.startsWith('sb_')?{}:{Authorization:'Bearer '+key}),'Content-Type':type},redirect:'error'})
   if(!response.ok || Number(response.headers.get('content-length'))>limit) throw Error('Storage/REST '+response.status)
   const chunks=[]
   let bytes=0
@@ -54,11 +54,33 @@ async function processJob(job){
     JSON.stringify({state,elapsed_ms,finished_at:state==='queued'?null:new Date().toISOString()}))
   console.log(job.id,state,elapsed_ms)
 }
+// Optional staging mode. Owner grants are provisioned out of band, never by the client.
+const studio=process.env.NX_STUDIO==='1'
+if(studio&&url!=='https://sslzzblmyiggkyavuxrm.supabase.co')throw Error('Preview obrigatório')
+async function claimStudio(){
+  const grants='/rest/v1/nx_submissions?run=eq.studio-v11-single&step=eq.owner&salt=eq.0'
+  const users=JSON.parse(await call(grants+'&select=user_id,result'))
+  if(users.length!==1||users[0].result?.enabled!==true)return []
+  const {user_id:id,result}=users[0]
+  if(Date.now()-(result.heartbeat||0)>15000){
+    await call(grants+'&user_id=eq.'+id+'&result->>enabled=eq.true','PATCH',JSON.stringify({result:{...result,heartbeat:Date.now()}}))
+  }
+  const queue='/rest/v1/nx_renders?user_id=eq.'+id
+  const expired='state.eq.running,lease_until.lt.'+new Date().toISOString()
+  const [job]=JSON.parse(await call(queue+'&or=(state.eq.queued,and('+expired+'))&order=created_at.asc&limit=1'))
+  if(!job)return []
+  const where=queue+'&id=eq.'+job.id+'&state=eq.'+job.state+'&attempts=eq.'+job.attempts
+  if(job.attempts>=3){
+    await call(where,'PATCH',JSON.stringify({state:'failed',finished_at:new Date().toISOString()}))
+    return []
+  }
+  return JSON.parse(await call(where+'&select=*','PATCH',JSON.stringify({state:'running',attempts:job.attempts+1,lease_until:new Date(Date.now()+900000).toISOString()})))
+}
 let busy=0
 async function loop(){
   for(;;){
     try{
-      const [job]=JSON.parse(await call('/rest/v1/rpc/nx_claim_render','POST','{}'))
+      const [job]=studio?await claimStudio():JSON.parse(await call('/rest/v1/rpc/nx_claim_render','POST','{}'))
       if(job) busy++
       if(heartbeat) await writeFile(heartbeat,busy?'busy':'idle',{mode:0o600}).catch(()=>console.error('Falha no monitor'))
       if(job){try{await processJob(job)}finally{busy--}continue}

@@ -1,4 +1,5 @@
 (function () {
+  const preview = globalThis.location?.hostname === 'v101-preview.nexora-v101-staging.pages.dev' || globalThis.location?.hostname?.endsWith('.nexora-v101-staging.pages.dev');
   const SUPABASE_SCRIPT = "./vendor/supabase-2.120.0.js";
 
   const state = {
@@ -424,6 +425,14 @@
     const adminBtn = document.getElementById("nxExecBtnAdmin");
     if (!planText || !creditsPill || !authBtn || !adminBtn) return;
 
+    if(preview){
+      planText.textContent='V11.0 · Homologação';
+      creditsPill.textContent='Ambiente separado · sem débito do saldo de produção';
+      emailEl.textContent=state.user?.email||'';
+      authBtn.textContent=state.session?'Sair da homologação':'Entrar / Criar conta de teste';
+      for(const id of ['nxExecBtnPlans','nxExecBtnLedger','nxExecBtnAdmin'])document.getElementById(id).style.display='none';
+      return;
+    }
     if (state.session && state.user) {
       const c = Number.isFinite(state.credits) ? state.credits : 0;
       planText.textContent = state.planName || "Conta Ativa";
@@ -469,7 +478,8 @@
     await loadScript(SUPABASE_SCRIPT);
     const cfg = await fetchPublicConfig();
     if (!cfg?.supabaseUrl || !cfg?.supabaseAnonKey) return null;
-    state.sb = window.supabase.createClient(String(cfg.supabaseUrl).trim().replace(/\/+$/, ""), String(cfg.supabaseAnonKey).trim(), {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    if(preview&&cfg.supabaseUrl!=='https://sslzzblmyiggkyavuxrm.supabase.co')throw Error('Origem de autenticação inválida.');
+    state.sb = window.supabase.createClient(String(cfg.supabaseUrl).trim().replace(/\/+$/, ""), String(cfg.supabaseAnonKey).trim(), {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,...(preview?{flowType:"pkce"}:{})}});
     state.sb.auth.onAuthStateChange((_evt, newSess) => {
       const prev = state.session?.user?.id;
       state.session = newSess || null;
@@ -645,6 +655,13 @@
       </div>
     `);
 
+    if(preview){
+      const modal=document.getElementById('nxExecModalCard');
+      modal.querySelector('.nx-modal-title').textContent=isRegister?'Criar conta de teste · V11.0':'Entrar na homologação · V11.0';
+      modal.querySelector('.nx-modal-subtitle').textContent=isRegister?'Use o mesmo e-mail se desejar e defina uma senha exclusiva para o teste. O saldo de produção permanece separado.':'Primeiro acesso aqui? Escolha Criar conta. Não use a senha da produção.';
+      document.getElementById('nxExecPass').autocomplete=isRegister?'new-password':'current-password';
+      document.getElementById('nxExecAuthSubmit').textContent=isRegister?'Criar conta de teste':'Entrar na homologação';
+    }
     document.getElementById("nxExecAuthSubmit").onclick = async () => {
       const fb = document.getElementById("nxExecAuthFb");
       const email = (document.getElementById("nxExecEmail")?.value || "").trim();
@@ -664,9 +681,17 @@
           return;
         }
         const authResp = isRegister
-          ? await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
+          ? await sb.auth.signUp({ email, password, options: { data: { full_name: fullName }, ...(preview?{emailRedirectTo:"https://v101-preview.nexora-v101-staging.pages.dev/"}:{}) } })
           : await sb.auth.signInWithPassword({ email, password });
 
+        if(preview&&authResp.error){
+          fb.textContent=authResp.error.message==='Invalid login credentials'?'Conta de teste não encontrada ou senha incorreta. No primeiro acesso, escolha Criar conta.':authResp.error.message;
+          return;
+        }
+        if(preview&&!authResp.data.session){
+          fb.textContent='Confira a mensagem de confirmação do Supabase de homologação. Depois entre nesta mesma página com a senha de teste.';
+          return;
+        }
         if (authResp.error) {
           fb.innerHTML = `<div class="nx-alert-err">${authResp.error.message}</div>`;
           return;
@@ -674,6 +699,7 @@
         state.session = authResp.data.session;
         await refreshProfileFromServer();
         closeModal();
+        if(preview)document.getElementById('nxLinkInput')?.scrollIntoView({block:'center'});
       } catch (err) {
         fb.innerHTML = `<div class="nx-alert-err">${err?.message || "Erro ao acessar conta."}</div>`;
       }
@@ -876,7 +902,10 @@
     try {
       await initSupabaseClient();
     } catch (_) {}
-    handlePaymentReturnBanner();
+    if(preview){
+      if(location.hash==='#entrar'&&!state.session)openAuthModal('login');
+      if(location.hash==='#cadastro'&&!state.session)openAuthModal('register');
+    }else handlePaymentReturnBanner();
     state.ready = true;
   }
 

@@ -32,8 +32,9 @@ async function exclusive(key,submit){
   submissions.set(key,task)
   try{return await task}finally{submissions.delete(key)}
 }
-export async function enqueue(segments,loaded,audio,captions,seconds,status){
+export async function enqueue(segments,loaded,audio,captions,seconds,status,owner){
   const {uid,store,sb}=await account()
+  if(owner&&owner!==uid)throw Error('Sessão alterada.')
   const files=new Map()
   const scenes=segments.map(s=>{
     const item=loaded[s.clipIdx]
