@@ -1941,7 +1941,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <select id="labScriptDuration">
                   <option value="auto" selected>🤖 Automático (Duração exata do vídeo)</option>
                   <option value="10">⚡ Vídeo 10s (~150–200 chars • Alvo 175)</option>
-                  <option value="15">🔥 Vídeo 15s (~260–320 chars • Alvo 290)</option>
+                  <option value="15">🔥 Vídeo 15s (~180–220 chars • Alvo 200)</option>
                   <option value="20">💎 Vídeo 20s (~340–420 chars • Alvo 380)</option>
                   <option value="30">🎬 Vídeo 30s (~500–620 chars • Alvo 560)</option>
                 </select>
@@ -2009,7 +2009,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <label for="studioVoiceDuration">2. Duração do Vídeo Alvo</label>
                 <select id="studioVoiceDuration">
                   <option value="10" selected>Vídeo 10s (~150–200 chars • Alvo 175)</option>
-                  <option value="15">Vídeo 15s (~260–320 chars • Alvo 290)</option>
+                  <option value="15">Vídeo 15s (~180–220 chars • Alvo 200)</option>
                   <option value="20">Vídeo 20s (~340–420 chars • Alvo 380)</option>
                   <option value="30">Vídeo 30s (~500–620 chars • Alvo 560)</option>
                 </select>
@@ -2808,7 +2808,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     // Calibração Dinâmica Ritmo Anúncio Profissional (~20,5 chars/seg • 10s = ~205 chars | 15s = ~308 | 20s = ~410 | 30s = ~615)
     const DURATION_CHAR_GUIDE = {
       10: { min: 185, max: 215, target: 200 },
-      15: { min: 260, max: 290, target: 275 },
+      15: { min: 180, max: 220, target: 200 },
       20: { min: 390, max: 435, target: 412 },
       30: { min: 590, max: 650, target: 620 }
     };
@@ -3160,7 +3160,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       } catch (e) {}
       const n = String(nome || "").trim() || "Creatina";
       const d = Number(sec) || 10;
-      const range = d <= 12 ? { min: 185, target: 200, max: 215 } : d <= 17 ? { min: 260, target: 275, max: 290 } : d <= 24 ? { min: 390, target: 412, max: 435 } : { min: 590, target: 620, max: 650 };
+      const range = d <= 12 ? { min: 185, target: 200, max: 215 } : d <= 17 ? { min: 180, target: 200, max: 220 } : d <= 24 ? { min: 390, target: 412, max: 435 } : { min: 590, target: 620, max: 650 };
       const hooks = ["Cansado de treinar pesado e sentir que a sua força trava no meio da série?", "Seu treino rende menos do que deveria e você não sabe por quê?", "Você treina firme e o resultado simplesmente não aparece?", "E se o seu próximo treino pudesse render o dobro?"];
       const base = hooks[Math.floor(Math.random() * hooks.length)];
       const cta = " Clique na sacolinha aqui embaixo.";
@@ -7182,6 +7182,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         }
       }
 
+      if (!audioMuteMode && !["mute","custom"].includes(nxMusicSelNow) && window.NexoraScore &&
+          (window.NX_V5?.theme?.()==="sport" || /^nxproc:sport/.test(nxTrackFile))) {
+        const {music}=window.NexoraScore.score(totalSec,[],false);
+        soundtrackDecoded=new AudioBuffer({length:music[0].length,numberOfChannels:2,sampleRate:48000});
+        music.forEach((ch,i)=>soundtrackDecoded.copyToChannel(ch,i));
+        musicMixedOk=soundtrackPreTrimmed=true;
+        window.__nxMixedTrackName="Sprint 150";
+      }
       // Extrai picos de batida reais da trilha (resolução 10ms) para sincronia milimétrica GSAP + cortes secos
       let beatPeaks = [];
       if (soundtrackDecoded) {
@@ -7292,6 +7300,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       });
 
       let captionBlocks = [];
+      if (voiceMixedOk && !cleanVideoMode && (captionCfg?.text || window.__nxFinalSpokenScript)) {
+        captionCfg={...captionCfg,text:window.__nxFinalSpokenScript||captionCfg.text,pos:"safe_tiktok",style:captionCfg?.style && captionCfg.style!=="none"?captionCfg.style:"viral_yellow"};
+      }
       if (captionCfg && captionCfg.style && captionCfg.style !== "none" && captionCfg.text && voiceMixedOk) {
         let cleanCaptionText = window.NEXORA_AUDIO_STUDIO && window.NEXORA_AUDIO_STUDIO.fixPtAccents
           ? window.NEXORA_AUDIO_STUDIO.fixPtAccents(captionCfg.text)
@@ -7696,15 +7707,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         // CTA Animado / Placa Final Limpa (bloqueado 100% no Modo Limpo)
         const ctaWindow = ctaMode === "endcard" ? 1.85 : 2.15;
         const nxV5One = Boolean(window.__nxV5Active); // V5.4: UMA ÚNICA camada de texto (legenda por clock de áudio a 72,5%); sem banner/CTA/tipografia extra no Canvas
-        if (seg.sportScene >= 0 && !nxV5One) nxDrawSportType(ctx, seg, cEl, clockSec, totalSec); // v178: tipografia de pós-produção (corte seco, sem alpha)
-        const sportCtaOwn = seg.sportScene === 8 && !nxV5One; // v186: a cena final já traz o CTA estável na zona segura — sem 2º CTA/legenda inferior duplicando a mesma frase
-        // v185: cena final/CTA trava na duração real da narração (CTA falada = últimos ~2s do MP3)
-        const ctaStartLock = Math.max(0.5, Math.min(totalSec - ctaWindow, nxVoiceRealSec > 0 ? nxVoiceRealSec - ctaWindow : Infinity));
-        const ctaActiveNow = !nxV5One && !cleanVideoMode && ctaMode !== "none" && clockSec >= ctaStartLock && !sportCtaOwn;
-        if (ctaActiveNow && window.NEXORA_UI_OVERLAY && typeof window.NEXORA_UI_OVERLAY.drawCtaOrEndCard === "function") {
-          window.NEXORA_UI_OVERLAY.drawCtaOrEndCard(ctx, canvas.width, canvas.height, clockSec, totalSec, ctaMode, endCardContact);
-        }
-
+        // O CTA é falado e recebe a mesma legenda da locução.
+        const ctaActiveNow=false, sportCtaOwn=false;
         // Legendas cravadas no tempo matemático exato do quadro (0,000s de drift • ZERO sobreposição • 100% omitidas no Modo Limpo!)
         const hideCapForEndCard = ctaMode === "endcard" && ctaActiveNow;
         if (!cleanVideoMode && !hideCapForEndCard && !sportCtaOwn && captionBlocks.length > 0 && captionCfg) {
@@ -7803,7 +7807,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (remote || (muxerLib && vCfg && (!hasAudioNeed || aCfg))) {
           // 1) Mixa TODO o áudio offline em 48kHz stereo com 0,000s de drift!
           let mixedAudioBuf = null;
-          if (hasAudioNeed && aCfg) {
+          if (hasAudioNeed && (remote || aCfg)) {
             if (secEl) secEl.textContent = `Mixando áudio HD + Whooshes${soundtrackDecoded && window.__nxMixedTrackName ? " • trilha: " + window.__nxMixedTrackName : ""}...`;
             console.info("[v141] mixando:", { trilha: window.__nxMixedTrackName || null, voz: Boolean(voiceDecodedForSubs), sfx: Boolean(withSfx) });
             const nxEndMix = window.NX_STAGE ? window.NX_STAGE("Mixagem") : () => {};
@@ -17286,7 +17290,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const lim = d <= 12
       ? { min: 185, target: 200, max: 215 }
       : d <= 17
-        ? { min: 260, target: 275, max: 290 }
+        ? { min: 180, target: 200, max: 220 }
         : d <= 24
           ? { min: 390, target: 412, max: 435 }
           : { min: 590, target: 620, max: 650 };
@@ -19320,7 +19324,8 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=119"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=1000"></script>
+  <script src="./nexora-score.js"></script>
+  <script src="./nexora-director.js?v=1011"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
   <script src="./nexora-v5-commercial.js?v=1010"></script>

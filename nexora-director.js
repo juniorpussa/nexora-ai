@@ -429,7 +429,7 @@
   };
   var WPS = 2.7; // palavras por segundo da locução PT-BR a 1.0x (referência; a duração REAL é medida depois pelo áudio)
   function countWords(t) { return (String(t || "").match(/[A-Za-zÀ-ÿ0-9]+/g) || []).length; }
-  function wordRange(sec) { sec = Number(sec) || 15; var span = Math.max(3, sec - 1.5), w = WPS * 1.18; /* v7.8: referência = ritmo comercial padrão (1,18x) */ return { min: Math.round(w * 0.94 * span), max: Math.round(w * 1.3 * span), alvo: Math.round(w * 1.1 * span) }; }
+  function wordRange(sec) { sec = Number(sec) || 15; if(sec===15)return {min:27,max:41,alvo:36}; var span = Math.max(3, sec - 1.5), w = WPS * 1.18; /* v7.8: referência = ritmo comercial padrão (1,18x) */ return { min: Math.round(w * 0.94 * span), max: Math.round(w * 1.3 * span), alvo: Math.round(w * 1.1 * span) }; }
   function estSpeechSec(text, rate) { return Number((countWords(text) / (WPS * (rate || 1))).toFixed(2)); }
   var CTA_TEXT = "Clique na sacolinha aqui embaixo.";
   var HOOK_RX = /[?!]\s*$|^(?:pare|olha|olhe|presta|antes\s+de|quer\s+saber|conhe[cç]a|se\s+voc[eê]|chega|imagina|cansou|n[aã]o\s+escolha|aten[cç][aã]o|sem\s+enrola)/i;
@@ -548,7 +548,7 @@
     });
     return out.join(" ");
   }
-  function charRange(sec) { sec = Number(sec) || 15; return sec <= 12 ? { min: 150, max: 200 } : sec <= 17 ? { min: 260, max: 320 } : sec <= 24 ? { min: 340, max: 420 } : { min: 500, max: 620 }; } // v7.8: locução de comercial de TV mais densa (~180–210 palavras/min a 1,18x)
+  function charRange(sec) { sec = Number(sec) || 15; return sec <= 12 ? { min: 150, max: 200 } : sec <= 17 ? { min: 180, max: 220 } : sec <= 24 ? { min: 340, max: 420 } : { min: 500, max: 620 }; } // v7.8: locução de comercial de TV mais densa (~180–210 palavras/min a 1,18x)
   // CTA persuasiva (TikTok Shop): sempre exatamente 1 "sacolinha"; termina em "sacolinha aqui embaixo." para a legenda/CTA finais
   var CTA_VARIANTS = ["Garanta a sua agora: clique na sacolinha aqui embaixo.", "Leve para casa agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo.", "Chegou a hora de ter o seu: clique na sacolinha aqui embaixo.", "Faça a escolha certa para a sua rotina: clique na sacolinha aqui embaixo."];
   // vocabulário de DESCRIÇÃO VISUAL da embalagem (pertence ao prompt de imagem, nunca ao argumento de venda)
@@ -628,6 +628,14 @@
     if (arc === "transparencia") { hook = "Um único ingrediente: " + F.comp + ". Conheça " + nm + "!"; cov.comp = true; hid = "arco-transparencia"; }
     else if (arc === "numeros") { hook = F.servings && F.qty ? adCap(F.servings) + " em " + F.qty + ": veja como " + nm + " cabe na sua rotina!" : F.servings ? adCap(F.servings) + " por unidade: conheça " + nm + "!" : adCap(F.qty) + " de " + F.comp + ": conheça " + nm + "!"; cov.num = true; if (!F.servings && F.qty) cov.comp = true; hid = "arco-numeros"; }
     else { v = hash(String(seed) + "idv") % 4; hook = v === 0 ? lex.publicoQ + " Então presta atenção em " + nm + "!" : v === 1 ? "Cansou de " + lex.dor + "? Conheça " + nm + "!" : v === 2 ? lex.desejo + "? Para isso, conheça " + nm + "!" : "Pare de " + lex.dor + ": conheça " + nm + "!"; hid = "arco-identificacao-" + v; }
+    if (dm === "supplement" && Number(sec) === 15 && arc === "identificacao") {
+      const openers = ["Vai treinar?", "Treino marcado?", "Hora de treinar!", "Já escolheu?"];
+      let pick = hash(String(seed)+"sport") % openers.length;
+      for(let n=0;n<openers.length && (opts.usedHooks||[]).includes("sport-tv-"+pick);n++)pick=(pick+1)%openers.length;
+      hook = openers[pick] + " " + ["A primeira escolha vem antes da primeira série.", "A escolha de hoje começa antes da primeira série.", "Do aquecimento à última série, cada escolha conta.", "Comece pelo que vai na sua rotina."][pick] + " " + nm + "!";
+      hid="sport-tv-"+pick;
+      cov.comp=false; cov.num=false;
+    }
     if ((opts.usedHooks || []).indexOf(hid) >= 0 && (opts.__retry || 0) < 12) return adCopy(input, sec, { seed: String(seed) + ":r", platform: opts.platform, tiktokShop: opts.tiktokShop, ctaPadrao: opts.ctaPadrao, usedHooks: opts.usedHooks, __retry: (opts.__retry || 0) + 1 }, cls, p, cta);
     var qs = F.qty, sv = F.servings, numTxt = qs && sv ? "São " + qs + ", rendendo " + sv + "." : (qs || sv) ? "Vem com " + (qs || sv) + "." : "", pres = "", flow = !F.comp && !(F.single); if (flow) { var fl = [qs, sv].concat(F.spec).filter(Boolean); numTxt = fl.length ? "Vem com " + adJoin(fl) + "." : ""; if (F.material && !norm(F.extras.join(" ")).includes(norm(F.material))) F.extras.unshift("Feito em " + F.material); F.spec = []; F.material = ""; }
     if (!cov.comp && !cov.num && F.comp && (qs || sv)) pres = qs ? "São " + qs + " de " + F.comp + (sv ? ", rendendo " + sv : "") + "." : "É " + F.comp + ", em " + sv + ".";

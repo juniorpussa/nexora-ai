@@ -17,6 +17,7 @@
 } from "./prompts-database.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
+const TV_COPY = "Locução de TV em português brasileiro. Abra no primeiro segundo com uma pergunta curta ou um verbo de ação. Faça o público se imaginar usando o produto. Ligue um fato verificado à decisão de compra. Alterne frases curtas e longas, com pausa antes do nome e ênfase no diferencial. Termine com uma ação concreta. Não diga confira a oferta. Sem promessas, resultados, urgência falsa ou leitura da arte da embalagem. Entregue somente falas, sem instruções de interpretação.";
 const NEXORA_HOOK_CTA_ENFORCED_V3 =
   "HOOK & CTA LOCK (TikTok Shop): the FIRST sentence (spoken in the first 2 seconds, max 8 words) MUST be an immediate-impact hook — a pattern break or a direct pain that the product solves on the spot (e.g. 'Chega de perder tempo com isso!', 'Isso resolve aquele problema em segundos!'); NEVER lukewarm or descriptive openings like 'Apare suas unhas com precisão', never praise or the product name first; no offensive words. The LAST sentence (final 2 seconds) MUST contain exactly the phrase 'clique na sacolinha aqui embaixo' (correct spelling 'embaixo', never 'no botão'). Never use 'link abaixo', 'carrinho', prices or external brands.";
 
@@ -2217,7 +2218,7 @@ function sportSupplementScriptV189(nome, sec) {
 function sportSupplementScriptV188(nome, sec) { return sportSupplementScriptV189(nome, sec); } // v189: compat.
 function sportSupplementScript(nome, sec) {
   const n = String(nome || "").trim() || "Creatina";
-  const range = scriptRangeFor(sec); // tabela por duração (10s 150–200 | 15s 260–320 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor))
+  const range = scriptRangeFor(sec); // tabela por duração (10s 150–200 | 15s 180–220 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor))
   const hooks = ["Cansado de treinar pesado e sentir que a sua força trava no meio da série?", "Seu treino rende menos do que deveria e você não sabe por quê?", "Você treina firme e o resultado simplesmente não aparece?", "E se o seu próximo treino pudesse render o dobro?"];
   const base = hooks[Math.floor(Math.random() * hooks.length)];
   const cta = " Clique na sacolinha aqui embaixo.";
@@ -3229,7 +3230,7 @@ function stripInventedDosages(text, sourceText) {
 function scriptRangeFor(sec) {
   const s = Number(sec) || 10;
   return s <= 12 ? { min: 150, target: 175, max: 200 }
-    : s <= 17 ? { min: 260, target: 290, max: 320 } // 15s: ritmo de TV, fala termina entre 13,6s e 14,4s
+    : s <= 17 ? { min: 180, target: 200, max: 220 } // 15s: ritmo de TV, fala termina entre 13,6s e 14,4s
     : s <= 24 ? { min: 340, target: 380, max: 420 }
     : { min: 500, target: 560, max: 620 };
 }
@@ -3312,7 +3313,7 @@ async function generateNarrationScript(body, falKey) {
     .filter(Boolean)
     .slice(0, 6);
   const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.duration || 10) || 10));
-  const range = scriptRangeFor(sec); // 10s 150–200 | 15s 260–320 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor)
+  const range = scriptRangeFor(sec); // 10s 150–200 | 15s 180–220 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor)
   const targetChars = range.target;
   const platform = String(body.platform || "tiktok").toLowerCase();
   const isTikTokShop = !platform || platform.includes("tiktok");
@@ -3349,7 +3350,7 @@ async function generateNarrationScript(body, falKey) {
     `SUPERGANCHO (0 a 2 s): a 1ª frase (até 8 palavras) deve prender na hora — pergunta provocadora, quebra de padrão ou dor real do público resolvida de imediato — e já pode trazer o nome do produto; sem exagero, sem promessa de resultado e sem clichês. INTERPRETAÇÃO: escreva para ser FALADO com energia — frases curtas e diretas, pontuação expressiva (! e ?) só onde cabe, tom empolgante, confiante e profissional de apresentador de TV, sem soar gritado. PROIBIDO citar dosagem, gramas, porção, quantidade, percentual, prazo ou número de resultado (ex.: "5 gramas", "em 7 dias") que não esteja LITERALMENTE na descrição/ficha verificada acima; sem alegação comercial sem comprovação.`,
     `Estilo de abertura (gancho): ${vari.gancho}. Nunca cite preço.`,
     NEXORA_HOOK_CTA_ENFORCED_V3,
-    NEXORA_MANDATORY_HOOK_AND_CTA,
+    NEXORA_MANDATORY_HOOK_AND_CTA, TV_COPY,
     "REGRA N.º 1 DO ROTEIRO — GANCHO FORTÍSSIMO NOS 2 PRIMEIROS SEGUNDOS: a primeiríssima frase da narração (até 8 palavras) TEM de ser um gancho de impacto imediato — quebra de padrão ou dor direta resolvida na hora (ex.: 'Chega de perder tempo com isso!', 'Isso resolve em segundos o que você mais odeia!'). PROIBIDO abertura morna ou descritiva (ex.: 'Apare suas unhas com precisão'), elogio, nome do produto primeiro, 'nojo' ou ofensas. Em seguida, apresente o produto resolvendo essa dor e feche com a CTA padrão 'clique na sacolinha aqui embaixo'. PROIBIDO gancho genérico ou de outro nicho, como 'pesa na pele', 'cansou de produto que não funciona', 'você merece o melhor' ou 'olha esse produto'. Para ferramentas, alicates, cortadores e acessórios, fale de corte, precisão, firmeza, pegada, acabamento e durabilidade — nunca de pele, hidratação ou cuidado facial. A narração termina com a CTA do TikTok Shop indicada acima.",
     ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
     "ESTILO: comercial de cinema de superprodução — vocabulário épico, sensorial e de alta conversão (impacto, precisão, presença, acabamento, brilho), frases curtas e ritmadas, sem exageros proibidos.",
@@ -4587,7 +4588,7 @@ function v86ScoreScript(text, name) {
 // v8.6 — direção vocal por energia comercial. Só parâmetros REALMENTE suportados: ElevenLabs multilingual-v2 (stability, similarity_boost, style, speed) e MiniMax speech-02-hd (voice_setting.emotion, speed, pitch; pausa "<#s#>" no texto).
 function v86VoiceDirection(body) {
   const th = String(body?.theme || body?.niche || body?.kind || "").toLowerCase(), hi = /sport|fit|supl|tech|auto|tool|gamer|energ/.test(th), lo = /beauty|luxo|luxury|perfum|joia|jewel|skin|home|decor/.test(th);
-  return { stability: hi ? 0.32 : lo ? 0.5 : 0.4, style: hi ? 0.55 : lo ? 0.3 : 0.42, similarity: 0.8, speedBias: hi ? 1.06 : lo ? 1.0 : 1.03, emotion: hi ? "happy" : "neutral", pauseAfterHook: 0.28 };
+  return { stability: hi ? 0.29 : lo ? 0.5 : 0.4, style: hi ? 0.62 : lo ? 0.3 : 0.42, similarity: 0.8, speedBias: hi ? 1.02 : lo ? 1.0 : 1.03, emotion: hi ? "happy" : "neutral", pauseAfterHook: 0.28 };
 }
 async function creativeDirector(body, falKey) {
   const img = normalizeSingleImage(body?.image || body?.directorImage, "image/jpeg");
@@ -4609,7 +4610,7 @@ async function creativeDirector(body, falKey) {
     desc ? `Descricao visual: ${desc}.` : "",
     macroField ? `Detalhe tecnico para super macro: ${macroField}.` : "",
     specs ? `Ficha tecnica real: ${specs}.` : "",
-    DIRECTOR_STYLE_DNA,
+    DIRECTOR_STYLE_DNA, TV_COPY,
     universe ? `O usuario escolheu manualmente o universo visual: "${universe}". O cenario DEVE usar esse universo (ele e a ancora de universo/paleta; cada corte variara o micro-ambiente dentro dele).` : "O cenario unico deve ser sob medida para o produto visto na foto sobre uma superficie natural limpa (bancada de marmore, madeira escovada ou concreto polido), SEM pedestais, SEM suportes plasticos e SEM brilho ou aura neon artificial.",
     `Responda SOMENTE com JSON valido (sem markdown) com EXATAMENTE as chaves: {"productName": "nome comercial curto em portugues", "productCategoryType": "solid_tool_device" | "cosmetic_liquid" | "wearable_accessory" | "home_decor" | "food_beverage" | "automotive" | "pet" | "general", "macroDetail": "6 a 18 palavras em portugues com os 3 detalhes fisicos REAIS e visiveis deste produto para macro 100mm (material, mecanismo, acabamento, costura, lamina, LED...)", "visualDescription": "somente caracteristicas fisicas visiveis em portugues (formato, cor, materiais, partes)", "realProductEssence": "em portugues, 1 a 3 frases: o que o produto e, como funciona na pratica e seus beneficios reais; PROIBIDO inventar atributos de cosmetico, creme, comida ou roupa se o objeto nao for isso", "isCosmeticOrLiquid": true ou false (true SOMENTE se for creme, liquido, sérum, perfume ou cosmetico), "narrationScriptPTBR": "roteiro comercial persuasivo em portugues do Brasil, entre ${Math.round(targetChars * 0.9)} e ${Math.round(targetChars * 1.1)} caracteres, falando 100% das funcoes reais do produto visto na foto: gancho forte (ate 8 palavras) > beneficio concreto > prova > CTA final em que voce ${ctaPlat}. Sem marcas registradas, sem preco, sem escassez falsa", "scriptAlternatives": ["TRES roteiros alternativos completos, cada um com abordagem diferente (dor→solucao, desejo/aspiracao, demonstracao/diferencial), cada um iniciando por um dos 5 superganchos ESPECIFICOS ao produto que voce considerou (nunca frases genericas), mesmas regras de tamanho, CTA final e proibicoes: nenhuma urgencia/escassez/depoimento/beneficio inventado"], "singleUnifiedStudioScene": "(lockedStudioScene) em INGLES, 1 UNICO cenario cinematografico de estudio, com elementos fixos de primeiro plano e de segundo plano (fundo desfocado), sem pessoas, sem maos, SEM comida, carne, manteiga, prato, fogao, geladeira ou pia, sem outros produtos"}.`,
     rejected ? `ATENCAO: a versao anterior foi REJEITADA por conter palavras incompativeis com este objeto (${rejected}). Reescreva sem elas, falando so das funcoes reais do produto.` : "",
@@ -7374,7 +7375,7 @@ export async function onRequestPost(context) {
     } else if (action === "submit_tts") {
       // BLINDAGEM ANTI-MARCA: remove Invicta, Rolex, Apple, Nike, Dior... antes de narrar
       const brandScan = sanitizeTrademarks(String(body.text || ""), "pt");
-      const textClean = expandPtBrUnitsForSpeech(sanitizeCopyClaims(brandScan.text, { specs: body.specsSummary || "" })).slice(0, 800);
+      const textClean = expandPtBrUnitsForSpeech(sanitizeCopyClaims(brandScan.text, { specs: body.specsSummary || "" }).replace(/confira a oferta/gi, "escolha o seu")).slice(0, 800);
       if (!textClean) {
         if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Texto vazio após remover marcas");
         return jsonResponse({

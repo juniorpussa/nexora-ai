@@ -55,13 +55,13 @@
      plan.style.whiteSpace='pre-line'
      plan.textContent=`Roteiro editorial preliminar · 15 s
 0–3 s · Atleta adulto ajusta o cadarço e se levanta. Batida crescente.
-“Já sabe o que vai levar pro treino?”
+“Vai treinar? A primeira escolha vem antes da primeira série!”
 3–8 s · Travelling até o pote. Corte no movimento da bolsa.
-“Conheça a Creatina Integral Médica, na versão de trezentos gramas.”
+“Creatina Hardcore, da Integral Médica.”
 8–11,8 s · Macro frontal e aproximação com paralaxe.
-“Confira os detalhes e compare o preço.”
+“Creatina monohidratada em pó. Trezentos gramas.”
 11,8–15 s · Hero shot com luz lateral e CTA inferior único.
-“Toque no produto e veja a oferta no TikTok Shop.”
+“É a sua escolha? Toque no produto e garanta a sua no TikTok Shop!”
 
 Proposta premium · 9 clipes Kling 3 Pro, 6 mockups e voz ElevenLabs. Sem regenerações automáticas.`
      panel.append(plan)

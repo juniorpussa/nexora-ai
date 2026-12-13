@@ -1,3 +1,4 @@
+import {titles,pace} from './editorial.mjs'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {writeFile} from 'node:fs/promises'
@@ -10,6 +11,7 @@ const run = (tool,args,options) => execute(tool,args,{
 export async function render(cwd, {seconds, scenes, captions=[]}) {
   if (![10,15,20,30].includes(seconds) || !Array.isArray(scenes) || !scenes.length ||
       scenes.length>60 || !Array.isArray(captions) || captions.length>120) throw Error('Plano inválido')
+  scenes=pace(scenes,seconds,captions)
   const opts = {cwd, timeout:480000, killSignal:'SIGKILL'}
   const input = [], filters = []
   let frames = 0
@@ -40,15 +42,9 @@ export async function render(cwd, {seconds, scenes, captions=[]}) {
   }
   if(frames!==seconds*30) throw Error('Duração divergente')
   let chain = scenes.map((_,i)=>`[v${i}]`).join('')+`concat=n=${scenes.length}:v=1:a=0`
-  let last=0
-  for(const [i,c] of captions.entries()){
-    const start=Math.max(last,c.start), end=Math.min(seconds,c.end)
-    if(!(end>start) || typeof c.text!=='string') continue
-    const lines=c.text.slice(0,72).replace(/\s+/g,' ').match(/.{1,24}(?:\s|$)|.{1,24}/g)
-    if(!lines) continue
-    await writeFile(cwd+'/text'+i,lines.join('\n'))
-    chain+=`,drawtext=expansion=none:textfile=text${i}:fontcolor=white:fontsize=58:borderw=4:x=(w-tw)/2:y=h*0.79-th/2:enable='gte(t,${start})*lt(t,${end})'`
-    last=end
+  if(captions.length){
+    await writeFile(cwd+'/words.ass',titles(captions,seconds))
+    chain+=',ass=words.ass'
   }
   filters.push(chain+'[out]')
   await run('ffmpeg',['-nostdin','-v','error',...input,'-f','f32le','-ar','48000','-ac','2','-i','mix.raw','-filter_complex_threads','2','-filter_complex',filters.join(';'),'-map','[out]','-map',scenes.length+':a','-t',String(seconds),'-c:v','libx264','-threads','3','-preset','veryfast','-crf','17','-maxrate','12M','-bufsize','18M','-c:a','aac','-b:a','192k','-movflags','+faststart','out.mp4'],opts)
