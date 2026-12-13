@@ -27,6 +27,9 @@ run_suite() {
 for t in run.js browser.cjs integration-plan.cjs regress-v901.cjs regress-v100-hand.cjs e2e-recovery.cjs e2e-resume.cjs e2e-script.cjs audio-selftest.cjs auth.cjs cloud.cjs worker.mjs cloud-browser.cjs; do
   run_suite "$t" "tests/$t"
 done
+worker_dir=$(sed -n 's|^OK · FFprobe \(.*\)/out.mp4$|\1|p' "$logs/cloud-browser.cjs.log")
+test -r "$worker_dir/plan.json"
+run_suite worker-service.mjs tests/worker-service.mjs "$worker_dir"
 # Cada duração mantém o timeout interno do Playwright e o conjunto integral de verificações.
 for sec in 10 15 20 30; do
   run_suite "export-$sec" tests/e2e-finalize.cjs --debug --sec="$sec"

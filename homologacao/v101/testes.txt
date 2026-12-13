@@ -1,0 +1,1096 @@
+
+===== regress-v100-hand.cjs =====
+Falsos positivos de pele eliminados sem afrouxar o limite
+  ✔ classificador estrito: vermelho e dourado NÃO são pele; pele real é
+  ✔ embalagem vermelha → limpo
+  ✔ embalagem dourada → limpo
+  ✔ madeira com veio + paleta do produto → limpo
+  ✔ madeira com veio sem paleta nunca vira 'mão' (no máximo inconclusivo, vai à 2ª análise)
+  ✔ reflexo/luz quente estática nas bordas → inconclusivo (estático), nunca reprovação automática
+  ✔ mão humana real entrando no quadro → 'hand' (heurística local)
+  ✔ 2ª análise visual diz 'sem mão' → clipe aprovado (reflexo), com nota
+  ✔ inconclusivo + análise visual indisponível → NÃO aprova automaticamente (unverified), nada é regenerado
+  ✔ mão confirmada pelas duas análises → reprova
+  ✔ indício local de mão sem confirmação visual → unverified (não destrói o clipe pago)
+  ✔ quadros limpos não disparam chamada à 2ª análise
+
+12 passaram • 0 falharam
+
+===== regress-v901.cjs =====
+Divergência reproduzida e corrigida
+  ✔ pendentes = bp:2 e bp:3 (7 clipes preservados de 9)
+  ✔ cálculo ANTIGO (cache descartado) exigia > painel (reprodução do defeito: 1,74 × 1,40)
+  ✔ painel = US$ 1,40 (2 clipes bp + margem, mockups restaurados)
+  ✔ execução usa o MESMO cache restaurado e exige o MESMO valor do painel
+  ✔ pré-voo da retomada bloqueia com US$ 0,14 disponível (sem débito)
+  ✔ somente chamadas gratuitas (v5_start/v5_budget); nenhuma v5_step/generate_angle
+
+6 passaram • 0 falharam
+
+===== browser.cjs =====
+1. Câmera renderizada em canvas real (Chrome/156.0.0.0)
+  ✔ NX_V5 carregou no navegador sem erros
+  ✔ todo plano (16) renderiza o objeto com a largura prevista pelo zoom (erro ≤ 3 px)
+  ✔ todo plano renderiza o deslocamento lateral previsto (erro ≤ 3 px)
+  ✔ nenhum quadro tem borda preta (cobertura total do canvas)
+  ✔ zoom perceptível medido em pixels em ≥ 70% dos planos
+  ✔ TODO plano (16) começa com zoom de ENTRADA (nova regra permanente): 16/16 com punch
+  ✔ o zoom de entrada medido na câmera reproduz a amplitude planejada (±1%) e fica em 5–12% nos cortes principais / 2–4% nos microcortes, 0,10–0,27 s
+  ✔ há variedade: pelo menos 4 amplitudes de zoom diferentes (nunca o mesmo zoom em todos os cortes)
+  ✔ push-in aumenta e zoom-out diminui o objeto de verdade (5 push-ins, 3 zoom-outs)
+  ✔ punch: o 1º quadro do plano é maior que o esperado sem punch (micro-zoom de corte renderizado) em 16 planos
+  ✔ deslocamento lateral (3–5% do quadro) renderizado em 16/16 planos com pan
+  ✔ whip-pan: objeto deslocado no corte (≥ 20 px) e de volta ao centro depois de 0,18 s
+  ✔ cortes entre cenas: diferença de quadro nos cortes ≫ dentro dos planos (8 cortes; mediana corte 20.5 vs dentro 0.2)
+
+2. Stems de áudio isolados (OfflineAudioContext real)
+  ✔ stem whoosh: 7 picos, todos a ≤ 1 quadro (33,3 ms) do corte; pior 1.5 ms
+  ✔ stem impact: 5 picos, todos a ≤ 1 quadro (33,3 ms) do corte; pior 4.5 ms
+
+3. Sete pistas independentes e trilha aprovada intacta
+  ✔ layout com exatamente 7 pistas: voice, music, whoosh, impact, sfx, ambient, signature
+  ✔ pista 'whoosh' isolada produz sinal próprio (pico 0.3478)
+  ✔ pista 'impact' isolada produz sinal próprio (pico 1.134)
+  ✔ pista 'sfx' isolada produz sinal próprio (pico 0.31395667791366577)
+  ✔ pista 'signature' isolada produz sinal próprio (pico 0.1659)
+  ✔ v8.6: a cama de ruído contínua (ambiente) foi removida — pista isolada em silêncio (causa-raiz do whoosh o tempo todo)
+  ✔ assinatura sonora é mais baixa que o impacto (não encobre a CTA falada)
+  ✔ trilha aprovada track-008: pista de música idêntica com e sem cues (diferença máx. 0, pico 0.809)
+  ✔ ganhos da voz e da música aprovadas permanecem 1,0
+
+4. index.html real carregado no Chrome (rede bloqueada)
+  ✔ index.html carrega o motor V5 (versão V5.7, 7 pistas) e a interface
+  ✔ nenhum erro de execução próprio na carga (0 erros de rede/serviço externo ignorados)
+  ✔ index.html carrega o diretor universal (120 nichos) e o relatório de homologação inclui o plano do diretor
+  ✔ index.html carrega o roteador de modelos; o relatório traz as 9 cenas por tipo (planejado/efetivo) e o roteiro aprovado/falado
+  ✔ tema/tipo por produto no navegador: jeans=moda/vestuário, relógio=luxo/relojoaria, perfume=luxo/frasco, furadeira=ferramentas, forno=eletrodoméstico, biquíni=moda/vestuário, creatina=esporte
+
+4b. OCR local e gratuito do rótulo (Tesseract.js sob demanda; consultivo, nunca aprova sozinho)
+  ✔ ocrCompare: texto esperado presente => 'ok' (acentos/caixa ignorados)
+  ✔ ocrCompare: uma letra errada do OCR em palavra longa é tolerada; palavras ausentes são listadas e nada é inventado
+  ✔ ocrCompare: texto legível diferente => 'divergente'; sem texto, sem referência ou baixa confiança => 'inconclusivo' com revisão visual obrigatória
+  ✔ ocrCompare: tokens normalizados (sem acento, >= 3 caracteres)
+  ✔ OCR indisponível (sem rede/arquivo) => 'inconclusivo' com revisão visual, sem lançar erro
+  ✔ Tesseract real no Chrome: rótulo sintético legível confere com o nome esperado ('ok')
+  ✔ Tesseract real: nome diferente do rótulo nunca é aprovado (divergente/inconclusivo + revisão visual)
+  ✔ Tesseract real: quadro sem texto => 'inconclusivo', nada inventado
+
+4c. Product Identity Lock em série temporal (cenas com personagem) — quadros sintéticos
+  ✔ série temporal: produto consistente nos 10 quadros => 'aprovada_consultiva' (sempre com revisão humana final)
+  ✔ série temporal: deformação progressiva da proporção é REPROVADA
+  ✔ série temporal: produto que some da cena é REPROVADO (não valida só o 1º quadro)
+  ✔ série temporal: cor diferente da referência é REPROVADA e descontinuidade (morphing) é REPROVADA
+  ✔ série temporal: poucos quadros => 'inconclusiva'; OCR divergente reprova; OCR inconclusivo nunca aprova
+  ✔ série temporal: ação para reprovada = usar contingência, nunca publicar produto incorreto
+
+5. Fila persistente e recuperação de produção interrompida (API simulada, 0 créditos reais)
+  ✔ A: jobs de vídeo foram enviados e persistidos (9 enviados, 8 concluídos, 1 na fila)
+  ✔ B (retomada local): 0 vídeos reenviados e 0 créditos novos; todos os 9 clipes de vídeo entregues (9 clipes recebidos)
+  ✔ telemetria: retomada registrou créditos cobrados = 0, clipes reaproveitados, tentativas e jobs Kling individuais (fila/geração)
+  ✔ C (retomada pelo servidor, localStorage limpo): consulta v5_jobs e reenvia 0 vídeos
+  ✔ D: cada passo de vídeo foi cobrado uma única vez em todo o cenário (29 créditos simulados)
+  ✔ sem erros de execução na página durante a recuperação
+
+7. Higienização: correlação de rótulo ALINHADA e mascarada (causa raiz do bloqueio 0.19)
+  ✔ rótulo FIEL (fiel_mesmo_quadro) com fundo colorido e mão na original: aprovado (correlação alinhada 1.00, 2012 px)
+  ✔ rótulo FIEL (fiel_deslocada_5px) com fundo colorido e mão na original: aprovado (correlação alinhada 0.83, 2057 px)
+  ✔ recorte reenquadrado (caixa justa, zoom 1,35) com rótulo fiel também é aprovado pela 2ª hipótese (0.37)
+  ✔ a regra ANTIGA reprovaria ao menos um caso fiel com 'rótulo alterado pela limpeza' (era o bloqueio)
+  ✔ rótulo REALMENTE adulterado (outro desenho) continua REPROVADO pela correlação alinhada (proteção preservada, limite 0,2 inalterado)
+
+8. Safe Zone Engine (margens com fonte; nada inventado)
+  ✔ TikTok Shop: base reservada 27,5% (legenda ≤ 72,5% da altura, regra travada) e topo 18%
+  ✔ Instagram Reels Ads (referência do usuário): 269 px topo, 672 px base, 65 px laterais em 1080×1920
+  ✔ multiplataforma = INTERSEÇÃO: usa a maior margem de cada lado (topo 18%, base 35%) e a área útil nunca invade as zonas de nenhuma plataforma
+  ✔ plataformas SEM margem oficial verificada (Shorts, Kwai…) são listadas em 'naoVerificadas' e não recebem margem inventada
+  ✔ a legenda respeita a zona escolhida: com Reels+TikTok o centro da legenda sobe e sua base nunca passa de 65% da altura
+
+9. Ancoragem do produto na superfície REAL (compose no Chrome, superfícies de alturas diferentes)
+  ✔ superfície em 50% da altura: produto apoiado na base-alvo (60%), modo counter, detectada 0.5392
+  ✔ superfície em 58% da altura: produto apoiado na base-alvo (60%), modo counter, detectada 0.6189
+  ✔ superfície em 66% da altura: produto apoiado na base-alvo (60%), modo counter, detectada 0.6994
+  ✔ superfície muito baixa (74%): reenquadrar exigiria >1,45× — NÃO força: cai no estúdio controlado e o produto continua apoiado em 60%
+  ✔ pódio de borda dupla: produto apoiado em 60% sobre o topo (modo podium)
+  ✔ fundo liso (sem superfície identificável): estúdio controlado com piso conhecido e produto apoiado em 60%
+  ✔ a superfície detectada MUDA entre os casos e o fundo é reenquadrado de forma diferente (não há altura fixa)
+
+10. CTA com tamanho FIXO (função real drawTikTokCaption do index.html, Canvas do Chrome)
+  ✔ legenda e CTA desenham texto (12 palavras de legenda, 310 palavras de CTA em todos os quadros 11,8–14,9 s)
+  ✔ o tamanho tipográfico da CTA é IGUAL ao da legenda (legenda 45 px • CTA 45 px, mesmo tamanho-base)
+  ✔ em TODOS os quadros em que a CTA está visível o tamanho é constante: sem ampliação progressiva, sem pop e sem pulsação de escala (escala do canvas = 1)
+  ✔ a CTA é independente da câmera: o desenho não recebe zoom/pan/âncora (o código do compositor desenha a legenda fora da transformação da cena)
+
+11. Retomada: restauração da interface a partir do manifesto
+  ✔ duração volta de 10 s para 15 s (opção criada se não existia) e o evento change é disparado
+  ✔ produto, roteiro, voz e legendas são restaurados do manifesto
+  ✔ o relatório informa exatamente o que está ausente (foto do produto e locução original)
+  ✔ sem manifesto, informa que o manifesto está ausente (não inventa valores)
+
+12. Identidade temporal e legenda pela caixa medida
+  ✔ produto estável nos quadros: aprovado (consultivo) e caixa real medida (~30%–75% da altura)
+  ✔ produto que muda de cor entre referência e clipe é REPROVADO (identidade)
+  ✔ produto que se deforma/encolhe ao longo do clipe NÃO é aprovado
+  ✔ a zona de proteção da legenda usa a altura MEDIDA do produto (e a teórica só como reserva)
+
+13. Planos reais, custo completo e Quality Lock
+  ✔ planos reais distintos em 10/15/20/30 s (janelas próprias; zoom digital não conta)
+  ✔ plano duplicado (mesma janela do clipe, só zoom digital) é REPROVADO
+  ✔ custo completo 15 s inclui fal US$ 4,54 + contingência + voz + OpenRouter; auditoria temporal = 0
+  ✔ Quality Lock: nada é gravado sem aprovação humana; depois de gravado recusa troca sem comparação ou inferior e aceita não inferior
+
+14. Movimento independente do produto (cenário fixo)
+  ✔ produto segmentado e movido (camada aplicada)
+  ✔ CENÁRIO ESTÁVEL: fora da região do produto nenhum pixel muda (diferença máxima ≤ 2/255)
+  ✔ o produto cresce ~6% ancorado na base (base fixa ±4 px) e se desloca ~12 px
+  ✔ sem ghost: onde o produto estava (borda esquerda) o cenário foi limpo e não resta vermelho
+  ✔ sem recorte de referência: cenário permanece estático (nada é desenhado nem movido)
+
+15. V8.5.1
+  ✔ b1: fatias do gancho/produto não usam a zona do morph FLF (33%–58% do clipe) em 10/15/20/30 s
+  ✔ demonstração de pó: estável aprovada (consultiva), nuvem súbita REPROVADA, outras categorias não se aplicam
+  ✔ controle financeiro separa estimado × reservado × cobrado × não conciliado × fornecedor (reserva não é cobrança)
+  ✔ zona segura configurável por plataforma (valida limites)
+  ✔ sombra de contato desenhada sob a base do produto em movimento (pixel abaixo da base escurecido)
+
+16. Retomada parcial
+  ✔ o clipe faltante é identificado exatamente (bp:1) e os 8 recuperados são listados
+  ✔ sem snapshot local: dependências ausentes são declaradas ANTES de qualquer chamada paga, com custo adicional e créditos
+  ✔ com snapshot local (foto/Hero/mockups salvos): sem higienização, só clipe pendente (3 créditos) e custo menor
+  ✔ snapshot persistido em IndexedDB e recuperado (em file:// o navegador nega IndexedDB: coberto no E2E em localhost)
+  ✔ 9/9 clipes: nada pendente, custo adicional zero
+
+17. Transições e whoosh sincronizado
+  ✔ 10 s • transições distintas (≥ 5 tipos) e nunca a mesma em cortes seguidos
+  ✔ 10 s • transições de 3–9 quadros; planos de produto só com efeitos que mantêm o cenário travado
+  ✔ 10 s • nem todo corte tem whoosh (5/9), cobertura ≤ 25% do tempo, intervalo mínimo ≥ 0,85 s
+  ✔ 10 s • impactos graves seletivos (abertura e fecho, não em todo corte) e eventos cravados na grade de 30 quadros
+  ✔ 15 s • transições distintas (≥ 5 tipos) e nunca a mesma em cortes seguidos
+  ✔ 15 s • transições de 3–9 quadros; planos de produto só com efeitos que mantêm o cenário travado
+  ✔ 15 s • nem todo corte tem whoosh (8/16), cobertura ≤ 25% do tempo, intervalo mínimo ≥ 0,85 s
+  ✔ 15 s • impactos graves seletivos (abertura e fecho, não em todo corte) e eventos cravados na grade de 30 quadros
+  ✔ 20 s • transições distintas (≥ 5 tipos) e nunca a mesma em cortes seguidos
+  ✔ 20 s • transições de 3–9 quadros; planos de produto só com efeitos que mantêm o cenário travado
+  ✔ 20 s • nem todo corte tem whoosh (14/18), cobertura ≤ 25% do tempo, intervalo mínimo ≥ 0,85 s
+  ✔ 20 s • impactos graves seletivos (abertura e fecho, não em todo corte) e eventos cravados na grade de 30 quadros
+  ✔ 30 s • transições distintas (≥ 5 tipos) e nunca a mesma em cortes seguidos
+  ✔ 30 s • transições de 3–9 quadros; planos de produto só com efeitos que mantêm o cenário travado
+  ✔ 30 s • nem todo corte tem whoosh (18/26), cobertura ≤ 25% do tempo, intervalo mínimo ≥ 0,85 s
+  ✔ 30 s • impactos graves seletivos (abertura e fecho, não em todo corte) e eventos cravados na grade de 30 quadros
+  ✔ blur e light sweep só aparecem dentro da janela da transição (cameraAt devolve blur/sweep)
+  ✔ stem de whoosh: só os cortes com whoosh (8 de 16), pico a ≤ 1 quadro do corte
+
+18. Script-to-scene
+  ✔ scriptSync preserva a duração total (15 s), o 1º plano e o hero final, sem plano < 0,45 s
+  ✔ scriptSync alinha cortes às frases, não reduz o produto e registra o que exigiria nova cena
+  ✔ palavras-chave mapeiam cenas (embalagem→produto, composição→macro, misture→demo, sacolinha→hero)
+
+118 passaram • 0 falharam
+
+===== e2e-recovery.cjs =====
+AVISO: mp4-muxer indisponível (fetch failed)
+1) produção de 15 s com 8 clipes concluídos (DB simulado) — abrir a página
+  ✔ painel de recuperação permanente aparece sem nenhum clique (independe do preview/painel de tempos)
+  ✔ nenhuma chamada paga na carga
+  ✔ painel identifica a produção original (15 s, 8/9, snapshot local) e o clipe pendente exato
+  ✔ a varredura NÃO armou a retomada (novo comercial nunca reaproveita clipes sozinho)
+2) clipe pendente interrompido por HTTP 402
+  ✔ a confirmação mostrou custo adicional (US$ e créditos) ANTES de qualquer chamada paga
+  ✔ somente o clipe faltante foi solicitado (nenhum concluído)
+  ✔ toda chamada paga saiu com autorização explícita (x-nx-intent)
+  ✔ após o 402 a retomada permanece armada e persistida (8/9, 15 s)
+3) atualização completa da página + restauração de UI/foto (sem gesto do usuário)
+  ✔ painel de recuperação disponível logo após a recarga (sem clique)
+  ✔ NENHUMA chamada paga chegou à rede após recarga + restauração de UI/foto (higienização automática bloqueada)
+  ✔ tentativa automática de chamada paga é recusada no navegador (412 PAID_NOT_AUTHORIZED) sem tocar a rede
+  ✔ 8 clipes recuperados e duração original 15 s preservada no painel (mesmo com o seletor em 10 s)
+  ✔ a higienização automática da foto restaurada foi ADIADA (não executada)
+4) confirmação explícita de custo → geração só de dependências + clipe faltante
+  ✔ custo confirmado pelo usuário antes de qualquer chamada
+  ✔ a única etapa paga solicitada foi o clipe faltante (video_bp:1) — nenhum clipe pronto regenerado
+  ✔ clipe faltante gerado: 9/9 e duração de 15 s mantida
+  ✔ a duração usada na produção foi 15 s (seletor sincronizado com a produção original)
+5) nova interrupção DURANTE a montagem (atualização da página)
+  ✔ a retomada sobreviveu (persistida; NÃO limpa antes do MP4 exportado)
+  ✔ painel mostra 9/9 prontos e oferece FINALIZAR MONTAGEM MP4 (sem regerar nada)
+  ✔ nenhuma chamada paga na recarga durante a montagem
+6) montagem retomada e export do MP4 de 15 s
+  ✔ nenhuma chamada paga durante a montagem/export (sem locução, sem regeneração)
+  ✔ MP4 exportado e reproduzível (9:16, ~15 s)
+  ✔ 15 s • 1080×1920 • 450 quadros • H.264
+7) estado limpo SOMENTE após o export
+  ✔ retomada encerrada após o MP4 exportado (persistência e estado limpos; painel 'done')
+8) V8.6 — reedição do comercial existente (recursos retidos, 0 geração)
+  ✔ botão REEDITAR permanente no topo, mesmo sem registro local nxV86LastProd e após atualizar a página
+  ✔ lista a produção concluída de 15 s (9 clipes) consultando o servidor gratuitamente
+  ✔ reedição carregada: 9/9, duração 15 s, botão FINALIZAR REEDIÇÃO MP4, sem foto/link/higienização
+  ✔ roteiro editado NÃO é sobrescrito pelo manifesto e a nova locução é informada com confirmação explícita
+  ✔ reedição não chamou nenhum serviço pago (clipes, imagens, mockups, voz recusada)
+  ✔ nenhum clipe concluído foi solicitado de novo em TODO o fluxo
+  ✔ toda chamada paga de todo o fluxo veio com autorização explícita
+  ✔ sem ReferenceError/SyntaxError em todo o fluxo
+
+32 passaram • 0 falharam
+
+===== e2e-resume.cjs =====
+1) armar a retomada (8/9)
+  ✔ painel mostra 8 recuperados e o pendente exato (bp:1)
+  ✔ painel mostra recursos recuperados, ausentes indispensáveis e custo adicional ANTES de qualquer chamada
+  ✔ botões RETOMAR SOMENTE ETAPAS PENDENTES e FINALIZAR existem; FINALIZAR bloqueado com 8/9
+  ✔ armar não chamou nenhum serviço pago
+2) atualizar a página: a retomada persiste
+  ✔ após recarregar, a retomada é restaurada sozinha (8/9, mesmo identificador da produção original)
+  ✔ o painel reaparece com o botão de retomada parcial
+3) retomar parcial SEM foto/snapshot: bloqueia sem gastar e mantém o estado
+  ✔ sem a foto: pede a foto (nenhuma higienização/geração paga disparada)
+  ✔ o estado da retomada NÃO foi limpo pelo clique
+4) com snapshot local (foto higienizada/Hero + mockups salvos): retoma só o pendente e sofre HTTP 402
+  ✔ snapshot local restaurado na retomada (foto/Hero e mockups voltam sem nova chamada)
+  ✔ com snapshot o custo adicional cai e a foto deixa de ser dependência ausente
+  ✔ a geração parcial NÃO pediu higienização/recorte/mockups/imagens/clipes dos recursos prontos (somente o pendente)
+  ✔ nenhuma locução/voz/outra chamada paga foi feita
+  ✔ após o HTTP 402 a retomada continua armada e persistida (nada foi limpo; mesmo identificador)
+5) recarregar de novo após o 402
+  ✔ novo carregamento após o 402 ainda restaura a retomada 8/9
+  ✔ 'Criar novo comercial original' limpa a retomada persistida
+  ✔ sem ReferenceError/SyntaxError em todo o fluxo
+
+16 passaram • 0 falharam
+
+===== e2e-script.cjs =====
+1) reedição da produção existente (sem registro local) e roteiro MANUAL
+  ✔ edição humana invalida o modo automático (autoGen=0, manual)
+  ✔ nenhum refinamento assíncrono/manifesto sobrescreveu o texto digitado
+2) finalizar a reedição (voz paga confirmada) e exportar o MP4
+  ✔ roteiro aprovado imutável = texto digitado (fonte única), manual
+  ✔ texto enviado ao TTS = roteiro digitado (nenhuma troca/remoção silenciosa)
+  ✔ legenda exportada usa o MESMO texto (legendas = TTS = roteiro)
+  ✔ o campo do roteiro continua com o texto digitado após a exportação
+  ✔ a CTA falada/legendada é a do roteiro digitado (1 sacolinha)
+  ✔ nenhum clipe/imagem/mockup/higienização foi gerado (reedição)
+  ✔ MP4 exportado e reproduzível
+3) sincronismo roteiro×cena e auditoria do MP4 exportado
+  ✔ sincronismo aplicado com timestamps reais da narração (cortes alinhados às frases)
+  ✔ divergências fala×cena não aumentaram e o que falta é registrado como 'exigiria nova cena' (nada gerado)
+  ✔ presença do produto não diminuiu (protagonismo)
+   MP4: /tmp/nxscr-jbZivs/final.mp4
+  ✔ 1080×1920 • 30 fps • 450 quadros • H.264 + AAC
+  ✔ cortes REAIS no MP4 exportado (7, trocas de clipe) ≥ 6 e ≥ 90% caem (±2 quadros) em cortes da timeline planejada (7/7)
+  ✔ ≥ 5 transições distintas na timeline renderizada (hard_cut,punch_out,motion_blur,whip_h,whip_v,macro_reveal,match_cut,light_sweep)
+  ✔ áudio exportado: sem_saturacao — pico -5.36 dBFS, 0 amostras no teto
+  ✔ áudio exportado: whoosh_presente_e_intenso — 10/11 cortes com whoosh ≥ +6 dB sobre o fundo (banda aguda ou impacto grave)
+  ✔ áudio exportado: whoosh_sincronia_4_quadro — 4/4 com impacto grave a ≤ 133.3 ms do corte (pior 92 ms)
+  ✔ áudio exportado: whoosh_cobertura_baixa — whooshes cobrem 16.0% do tempo (8 eventos)
+  ✔ áudio exportado: whoosh_intervalo_minimo — menor intervalo 1.03 s
+  ✔ áudio exportado: encerramento_sem_corte_seco — últimos 50 ms -12.7 dB vs corpo (esperado cair ≥ 3 dB: fim natural/ducking final)
+  ✔ sem ReferenceError/SyntaxError
+
+22 passaram • 0 falharam
+
+===== audio-selftest.cjs =====
+✔ saturação detectada (sinal estourado)
+  ✔ sinal limpo não é acusado de saturação
+  ✔ whooshes presentes e intensos nos 2 cortes (≥ +6 dB)
+  ✔ cortes SEM whoosh são reprovados (whoosh ausente)
+  ✔ fim abrupto (sem queda) é reprovado
+  ✔ fim com decaimento natural é aprovado
+  ✔ fala contínua: sem lacuna e audível
+  ✔ pausa de 1 s dentro da fala (palavra cortada/lacuna) é reprovada
+  ✔ fala que vai até o último instante (CTA cortado) é reprovada
+  ✔ trilha reduzida durante a voz (ducking) é reconhecida
+  ✔ trilha MAIS ALTA durante a voz (sem ducking) é reprovada
+
+11 passaram • 0 falharam
+
+===== run.js =====
+1. Whoosh — pico perceptivo no quadro do corte (tolerância: 1 quadro = 33,33 ms)
+  ✔ index.html delega o whoosh a NX_V5.audio.whoosh
+  ✔ tipo 0 pico a 0.0 ms do corte
+  ✔ tipo 1 pico a 0.0 ms do corte
+  ✔ tipo 2 pico a 0.0 ms do corte
+  ✔ tipo 3 pico a 0.0 ms do corte
+  ✔ tipo 4 pico a 0.0 ms do corte
+  ✔ tipo 5 pico a 0.0 ms do corte
+  ✔ tipo 6 pico a 0.0 ms do corte
+  ✔ tipo 7 pico a 0.0 ms do corte
+  ✔ 1 quadro = 1600 amostras a 48 kHz / 30 fps
+  ✔ corte no quadro 84 = amostra 134400
+
+2. Grade de batidas — trilha aprovada track-008 (≈140 BPM)
+  ✔ BPM detectado 139.5 (esperado 140 ±3)
+  ✔ confiança suficiente (5.54 ≥ 1,6)
+  ✔ grade cobre os 15 s (36 batidas)
+
+3. Diversidade de atividades — planejamento (antes de gastar créditos)
+  ✔ extração do planejador
+  ✔ 3 cenas de boxe => REPROVADO
+  ✔ 2 cenas de força (categoria igual) => REPROVADO
+  ✔ força + condicionamento + cardio + mobilidade => elegível
+  ✔ 10s: atividades escolhidas em paralelo sem repetir categoria [sp_deadlift,sp_cycling]
+  ✔ 15s: atividades escolhidas em paralelo sem repetir categoria [sp_deadlift,sp_ropes,sp_stretch]
+  ✔ 20s: atividades escolhidas em paralelo sem repetir categoria [sp_deadlift,sp_ropes,sp_stretch]
+
+4. Narração — coerência semântica produto × argumento
+  ✔ módulo semântico localizado
+  ✔ creatina + 'acabamento firme' => rejeita
+  ✔ relógio + 'ganho de massa muscular' => rejeita
+  ✔ perfume + 'impermeabilidade garantida' => rejeita
+  ✔ eletrônico + 'potência' sem constar no anúncio => rejeita
+  ✔ creatina + frase coerente => aprova
+  ✔ eletrônico + potência QUE consta no anúncio => aprova
+  ✔ sanitização remove só a frase ruim e preserva a CTA
+
+5. Regras travadas
+  ✔ fallback de foto animada removido (safeMotionClip/useSafe)
+  ✔ chave de cache interna preservada (V5.5.2)
+  ✔ exportação valida 'ftyp' no MP4 final
+  ✔ CTA de 2 linhas na faixa de legenda (hold)
+  ✔ legenda a 65% da altura no modo V5
+  ✔ trilha aprovada track-008 / 140 BPM registrada
+
+6. Plano cinematográfico estruturado + quality gate pré-geração (carrega o motor real em sandbox)
+  ✔ motor V5 carregado em sandbox
+  ✔ 10s: 9 planos cobrem exatamente 300 quadros, sem lacunas
+  ✔ 10s: todo plano tem whoosh com impacto no quadro do corte e movimento planejado
+  ✔ 10s: gate pré-geração aprova o plano padrão
+  ✔ 15s: 16 planos cobrem exatamente 450 quadros, sem lacunas
+  ✔ 15s: todo plano tem whoosh com impacto no quadro do corte e movimento planejado
+  ✔ 15s: gate pré-geração aprova o plano padrão
+  ✔ 20s: 18 planos cobrem exatamente 600 quadros, sem lacunas
+  ✔ 20s: todo plano tem whoosh com impacto no quadro do corte e movimento planejado
+  ✔ 20s: gate pré-geração aprova o plano padrão
+  ✔ 30s: 26 planos cobrem exatamente 900 quadros, sem lacunas
+  ✔ 30s: todo plano tem whoosh com impacto no quadro do corte e movimento planejado
+  ✔ 30s: gate pré-geração aprova o plano padrão
+  ✔ 15s: Hero final começa no quadro 354 (3,2 s finais) e é 'hero_final'
+  ✔ 15s: 12–16 planos e EXATAMENTE 9 cenas independentes (clipes distintos; microcortes não contam)
+  ✔ 15s: 9 blocos (v8.8) = 1 gancho + 3 ação (1 demo + 2 personagens) + 4 apresentações de produto + 1 Hero, intercalados, cada um com URL própria
+  ✔ 15s: produto reconhecível 75–85% (≈ 11,3–12,8 s; medido 11.70 s)
+  ✔ 15s: 450 quadros a 30 fps, Hero final ≈ 3,2 s e 1º plano com produto ≤ 1,2 s
+  ✔ custo da 9ª cena: +1 clipe b2 = +3 créditos (servidor e cliente de acordo)
+  ✔ 15s: ≥ 4 timbres de whoosh distintos
+  ✔ 15s: produto reconhecível 75–85% do tempo (v8.8)
+  ✔ 10s: 1º plano mostra o produto reconhecível e dura ≤ 1,2 s
+  ✔ 15s: 1º plano mostra o produto reconhecível e dura ≤ 1,2 s
+  ✔ 20s: 1º plano mostra o produto reconhecível e dura ≤ 1,2 s
+  ✔ 30s: 1º plano mostra o produto reconhecível e dura ≤ 1,2 s
+  ✔ câmera: zoom realmente cresce de z0 a z1 e o punch/whip decaem a zero
+  ✔ câmera: whip desloca lateralmente no corte e volta ao pan base
+  ✔ câmera: settle estabiliza (derivada final ≈ 0)
+  ✔ legenda macro (faixa 0.035): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda macro (faixa 0.085): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda macro (faixa 0.107 → reduzida a 0.0996): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda orbita (faixa 0.035): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda orbita (faixa 0.085): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda orbita (faixa 0.107 → reduzida a 0.1): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda hero (faixa 0.035): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda hero (faixa 0.085): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda hero (faixa 0.107 → reduzida a 0.1): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda palco (faixa 0.035): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda palco (faixa 0.085): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda palco (faixa 0.107 → reduzida a 0.1): fora do rótulo, entre 18% e 72,5%
+  ✔ legenda em plano sem produto fica nos 65% padrão
+  ✔ CTA grande (2 linhas) no Hero é reduzida só o necessário para não cobrir o rótulo
+  ✔ fidelidade de cor: mesmo produto no palco escuro pontua alto (1)
+  ✔ fidelidade de cor: produto de outra cor pontua baixo e alerta (0)
+  ✔ fidelidade de cor: quadro sem produto não inventa nota
+  ✔ ambientes: palco, estúdio e as 4 plataformas são sempre superfícies distintas (4 temas × 4 sementes)
+  ✔ nenhuma superfície é circular/pódio redondo
+  ✔ Hero: prompt exige preservar todos os detalhes originais do produto + Sony A7 IV 85mm f/1.4
+  ✔ cache: duas imagens de MESMO tamanho e conteúdo diferente geram chaves diferentes (invalidação ao trocar a foto)
+  ✔ triagem: falha só de áudio => re-mixar sem GPU e sem créditos
+  ✔ triagem: congelamento => regerar SÓ o clipe (custo explícito), áudio e edição não geram vídeo
+  ✔ custo: relatório inicia zerado e serializável
+[V5.10] geração idêntica já em andamento — reaproveitando a execução atual (sem novo custo)
+  ✔ guarda de duplicidade: mesma geração em andamento reaproveita a execução (sem novo débito)
+  ✔ guarda: outro produto durante a geração devolve promessa (recusa verificada abaixo, de forma assíncrona)
+  ✔ remix: whoosh 50 ms atrasado => desloca −50 ms; inaudível => +25%; voz encoberta => trilha −15%/voz +10%; 0 créditos, sem vídeo
+  ✔ remix: medições dentro da tolerância não alteram nada
+  ✔ remix: ajustes acumulados respeitam os limites seguros (nunca estoura voz/trilha aprovada)
+  ✔ remix: mixagem aplica as opções (ganhos por pista e deslocamento) e NX_REMIX_SELETIVO reaproveita os clipes
+  ✔ gate BLOQUEIA roteiro com frase genérica antes de gastar créditos
+  ✔ gate BLOQUEIA sem recorte aprovado e sem nome do produto
+  ✔ matriz NÃO inventa nota: fidelidade/fotografia ficam pendentes de revisão humana
+
+6b. Fila persistente no servidor (nx_v5_jobs) — com fetch simulado
+  ✔ SQL da fila presente e sem acesso público (RLS)
+  ✔ rotas v5_jobs/v5_job_mark roteadas e débito/estorno intactos
+
+7. Ferramentas
+  ✔ tools/audit-mp4.cjs presente e sintaticamente válido
+
+8. Ferramenta de homologação do MP4 (vídeo sintético via ffmpeg)
+  ✔ homologação: roda, gera 20 critérios e arquivo de resultado
+  ✔ homologação: produto nos 1,2 s medido por cor contra o recorte (quadro do próprio vídeo => alto)
+  ✔ homologação: 8 cenas (meta 9) e vídeo sem cortes secos NÃO são aprovados (sem falso positivo)
+  ✔ homologação: itens estéticos ficam como HUMANO (nunca aprovados automaticamente) e nunca declara 10/10
+  ✔ homologação: integridade técnica do MP4 sintético medida (H.264, 1080×1920, 30 fps, AAC 48 kHz)
+
+Diretor universal — 120 nichos, 20 formatos, classificação, formato automático e compatibilidade semântica
+  ✔ 120 nichos comerciais registrados, todos mapeados a um domínio de direção existente e com palavras-chave
+  ✔ ids de nicho únicos
+  ✔ 20 formatos publicitários na ordem da ordem final (1..20)
+  ✔ classificação: Creatina Monohidratada 300g Pote → supplement
+  ✔ classificação: Calça Jeans Masculina Slim Azul → apparel
+  ✔ classificação: Relógio Masculino Automático Aço Inoxidável → watch
+  ✔ classificação: Perfume Masculino Eau de Parfum 100ml → fragrance
+  ✔ classificação: Biquíni Cortininha Verão Praia → swim
+  ✔ classificação: Smartphone Galaxy 128GB 5G → tech
+  ✔ classificação: Tênis Running Masculino Amortecimento → footwear
+  ✔ classificação: Bolsa Feminina Tote Couro → bags
+  ✔ classificação: Forno Elétrico 48L Inox → appliance
+  ✔ classificação: Cooktop 5 Bocas Vidro Temperado → appliance
+  ✔ classificação: Brinquedo Educativo Quebra-cabeça Infantil → kids
+  ✔ classificação: Furadeira de Impacto 650W → tools
+  ✔ classificação: Sérum Facial Vitamina C Skincare → beauty
+  ✔ classificação: Café Especial em Grãos 500g → coffee
+  ✔ classificação: Brinco Argola Folheado a Ouro → jewelry
+  ✔ classificação: Óculos de Sol Polarizado Unissex → eyewear
+  ✔ classificação: Fone de Ouvido Bluetooth sem fio → audio
+  ✔ classificação: Caixa de Som Bluetooth Portátil → audio
+  ✔ classificação: Detergente Desinfetante Limpeza Pesada → cleaning
+  ✔ classificação: Suporte Veicular Magnético Acessório Automotivo → auto
+  ✔ plano completo sem incompatibilidades: Creatina Monohidratada 300g Pote
+  ✔ plano completo sem incompatibilidades: Calça Jeans Masculina Slim Azul
+  ✔ plano completo sem incompatibilidades: Relógio Masculino Automático Aço Inoxidável
+  ✔ plano completo sem incompatibilidades: Perfume Masculino Eau de Parfum 100ml
+  ✔ plano completo sem incompatibilidades: Biquíni Cortininha Verão Praia
+  ✔ plano completo sem incompatibilidades: Smartphone Galaxy 128GB 5G
+  ✔ plano completo sem incompatibilidades: Tênis Running Masculino Amortecimento
+  ✔ plano completo sem incompatibilidades: Bolsa Feminina Tote Couro
+  ✔ plano completo sem incompatibilidades: Forno Elétrico 48L Inox
+  ✔ plano completo sem incompatibilidades: Cooktop 5 Bocas Vidro Temperado
+  ✔ plano completo sem incompatibilidades: Brinquedo Educativo Quebra-cabeça Infantil
+  ✔ plano completo sem incompatibilidades: Furadeira de Impacto 650W
+  ✔ plano completo sem incompatibilidades: Sérum Facial Vitamina C Skincare
+  ✔ plano completo sem incompatibilidades: Café Especial em Grãos 500g
+  ✔ plano completo sem incompatibilidades: Brinco Argola Folheado a Ouro
+  ✔ plano completo sem incompatibilidades: Óculos de Sol Polarizado Unissex
+  ✔ plano completo sem incompatibilidades: Fone de Ouvido Bluetooth sem fio
+  ✔ plano completo sem incompatibilidades: Caixa de Som Bluetooth Portátil
+  ✔ plano completo sem incompatibilidades: Detergente Desinfetante Limpeza Pesada
+  ✔ plano completo sem incompatibilidades: Suporte Veicular Magnético Acessório Automotivo
+  ✔ planos de famílias diferentes são distintos (cenários, música, figurino)
+  ✔ jeans: editorial de moda, sem academia/boxe/shaker, sem girar a peça como objeto
+  ✔ relógio: macro do mostrador + pulso + órbita controlada; formato premium
+  ✔ perfume: sensorial elegante com borrifada/órbita e reflexos
+  ✔ biquíni: resort/piscina, sem ferramentas nem cozinha
+  ✔ creatina continua esportiva (academia/treino) — e é só mais um produto
+  ✔ câmera/zoom/efeito/transição/música/voz/Hero/CTA presentes em todos os planos
+  ✔ variação por semente mantém a coerência (20 sementes × 20 produtos, zero incompatibilidades)
+  ✔ seleção automática de formato sem escolha do usuário (≥ 5 formatos distintos entre os 20 produtos)
+  ✔ formatos que exigem prova real (7, 8, 9) nunca são escolhidos automaticamente
+  ✔ pedido de prova real sem prova fornecida é BLOQUEADO (demonstração simulada nunca vira prova)
+  ✔ com prova real fornecida, antes/depois vale para limpeza e continua bloqueado para perfume
+  ✔ teste de resistência bloqueado para joia/perfume/alimento mesmo com prova; permitido para ferramentas
+  ✔ luxury premium bloqueado para ferramentas; humor bloqueado para relojoaria e perfumaria
+  ✔ formato incompatível pedido => o plano usa alternativa e registra o bloqueio
+  ✔ os 20 formatos são alcançáveis (cada um aceito por ao menos um domínio)
+  ✔ categoria desconhecida: 'inconclusivo', domínio genérico neutro, revisão visual exigida, nada inventado
+  ✔ informação incompleta (vazio) não quebra e não inventa características
+  ✔ características só entram na narração quando fornecidas pelo anúncio
+  ✔ regressão: calça jeans + preparo de suplemento/shaker é rejeitada
+  ✔ regressão: perfume + narração de ganho de massa muscular é rejeitada
+  ✔ regressão: relógio + demonstração culinária é rejeitada
+  ✔ regressão: creatina + 'acabamento firme da embalagem' como benefício principal é rejeitada
+  ✔ regressão: biquíni + direção de ferramentas industriais é rejeitada
+  ✔ o auditor é semântico: sinônimos e flexões fora dos exemplos também são detectados
+  ✔ o mesmo texto vale num domínio e é inválido em outro (relação produto×ação, não lista banida)
+
+Diretor universal — integração servidor/cliente (temas, atividades, política por tipo de produto)
+  ✔ todo domínio do diretor aponta para um tema que EXISTE no servidor (temas, atividades, demonstração)
+  ✔ cada tema do servidor tem >= 6 atividades e todos os ids de atividade são únicos
+  ✔ cliente: TRACK_NICHES cobre todos os temas do servidor
+  ✔ tipos de produto (kind) do diretor estão na allowlist do servidor
+  ✔ kind=rigid (e valores inválidos) não altera o prompt: embalagens continuam idênticas
+  ✔ kind=wear: sem órbita, sem 'rótulo', a peça mantém costuras/botões/bolsos
+  ✔ kind=timepiece: mostrador/caixa no lugar do rótulo, ponteiros imutáveis
+  ✔ o servidor aplica kind só a video_bp/video_b3 e a tabela de créditos não foi tocada
+
+v7.4 — superganchos, densidade comercial em caracteres e roteiro sem descrição visual
+  ✔ biblioteca de superganchos: ≥ 14 estruturas de ≥ 5 tipos, nenhuma com preço/escassez/promessa
+  ✔ os 12 produtos recebem superganchos DIFERENTES entre si (não começam todos com a mesma expressão) e a 1ª frase sempre é gancho
+  ✔ anti-repetição: com histórico de ganchos usados o próximo gancho é outro
+  ✔ faixas de caracteres do usuário: 10s 150–200, 15s 260–320, 20s 340–420, 30s 500–620
+  ✔ densidade: ≥ 90% dos 48 roteiros (12 produtos × 4 durações) ficam dentro da faixa de caracteres da duração
+  ✔ todo roteiro do diretor passa na própria aprovação (nome do produto, supergancho, sem descrição visual, 1 CTA) nas 4 durações
+  ✔ narração que descreve a embalagem (pote/rótulo/relevo/prateado) é REPROVADA e substituída pelo roteiro comercial do diretor
+  ✔ narração sem supergancho na 1ª frase é reprovada
+  ✔ nome do produto com a palavra 'Pote' no título NÃO é tratado como descrição visual
+  ✔ CTA persuasiva varia por produção mas sempre tem 'sacolinha' exatamente 1x e termina em 'sacolinha aqui embaixo.'
+  ✔ varredura universal: os 120 nichos × 4 durações × 3 sementes (960 roteiros) passam na própria aprovação do diretor (supergancho, sem descrição visual, compatível, 1 CTA)
+
+Roteador de modelos e integração produto×personagem — 20 produtos (planejamento, sem créditos)
+  ✔ registro de modelos: os marcados no código existem mesmo em functions/api/generate.js; os 3 novos (try-on FASHN, try-on image-apps-v2, Kling O1 ref) NÃO existem e têm preço documentado
+  ✔ nenhum preço foi inventado: modelos sem preço publicado têm usd = null
+  ✔ os 7 tipos de cena (A–G) existem, cada um com geração, composição, movimento e auditoria próprias
+  ✔ plano completo: Creatina Monohidratada 300g Pote
+  ✔ plano completo: Calça Jeans Masculina Slim Azul
+  ✔ plano completo: Camiseta Básica Algodão Masculina
+  ✔ plano completo: Biquíni Cortininha Verão Praia
+  ✔ plano completo: Relógio Masculino Automático Aço Inoxidável
+  ✔ plano completo: Perfume Masculino Eau de Parfum 100ml
+  ✔ plano completo: Tênis Running Masculino Amortecimento
+  ✔ plano completo: Bolsa Feminina Tote Couro
+  ✔ plano completo: Smartphone Galaxy 128GB 5G
+  ✔ plano completo: Fone de Ouvido Bluetooth sem fio
+  ✔ plano completo: Furadeira de Impacto 650W
+  ✔ plano completo: Cooktop 5 Bocas Vidro Temperado
+  ✔ plano completo: Forno Elétrico 48L Inox
+  ✔ plano completo: Sérum Facial Vitamina C Skincare
+  ✔ plano completo: Café Especial em Grãos 500g
+  ✔ plano completo: Brinco Argola Folheado a Ouro
+  ✔ plano completo: Óculos de Sol Polarizado Unissex
+  ✔ plano completo: Brinquedo Educativo Quebra-cabeça Infantil
+  ✔ plano completo: Caixa de Som Bluetooth Portátil
+  ✔ plano completo: Suporte Veicular Magnético Acessório Automotivo
+  ✔ tipos de cena respeitam o produto: vestuário/calçado/óculos/bolsa usam C; relógio/joia/perfume usam D; suplemento não usa C
+  ✔ não obriga todos os produtos a usar todos os tipos: nenhum plano contém os 7 tipos e existem ≥ 4 combinações distintas
+  ✔ CONTINGÊNCIA padrão: sem autorização/homologação, cenas C/D viram B (+A/F/G), status 'pendente_autorizacao', e NUNCA há cena efetiva C/D/E
+  ✔ a contingência nunca usa foto estática de personagem nem produto inventado
+  ✔ tecido compatível (calça=bottoms): o ranking multicritério escolhe o FASHN (provador dedicado) e deixa o Nano Banana Pro como reserva; sem a implementação no servidor a cena segue pendente (nunca chamado)
+  ✔ com o FASHN implementado + autorizado + homologado a cena C vira 'pronto': try-on → validação de identidade → Kling 2.6 (menor custo documentado)
+  ✔ multimodelos: biquíni e tênis (sem categoria FASHN) usam Nano Banana Pro; camiseta (tops) usa FASHN; nenhum modelo é usado para tudo
+  ✔ categoria do try-on só quando documentada (tops/bottoms/one-pieces); lingerie, biquíni, calçado, relógio, bolsa => nenhuma
+  ✔ Kling 3.0 Pro só quando precisa de recurso exclusivo (quadro final, multi-plano, elementos, duração 3–15 s); senão Kling 2.6 (US$ 0,07/s)
+  ✔ custos documentados: FASHN US$ 0,075; Kling 2.6 5 s US$ 0,35; Kling 3.0 5 s US$ 0,56; FLUX.2 edit ≈ US$ 0,022; Nano Banana Pro = não publicado (null, nada estimado)
+  ✔ velocidade NÃO é pontuada (a fal não publica tempo por modelo nas páginas consultadas) e os pesos somam 1
+  ✔ referências insuficientes => contingência (não inventa peça/produto); função não verificada => demonstração E rebaixada para F
+  ✔ risco de fidelidade declarado: vestir = alto, manipular = médio, produto isolado = baixo
+  ✔ alternativa Kling O1 (referência de elementos) é listada mas exige autorização explícita e custo documentado (US$ 0,112/s)
+  ✔ o custo do fluxo atual de 9 cenas (29 créditos) bate com a tabela real do servidor, e nenhum plano altera a cobrança
+  ✔ direção de arte e Hero personalizados por nicho (≥ 15 paletas e ≥ 15 heróis distintos entre os 20 produtos)
+  ✔ trilha adequada: cada produto tem ao menos uma tag de nicho que EXISTE no catálogo local de faixas
+  ✔ roteiro aprovado por produto: dentro da janela de duração, cita o produto, CTA única, compatível com o nicho, sem termos proibidos
+  ✔ narração específica: ≥ 17 roteiros distintos e nenhum vocabulário de outro nicho (suplemento ≠ jeans ≠ perfume)
+  ✔ fonte única: roteiro final declara voz, legenda e CTA lendo o mesmo texto; interpretação vocal de comercial de TV definida
+  ✔ o diretor REJEITA e SUBSTITUI um roteiro genérico incompatível (calça + treino/massa muscular) e um roteiro fora da duração
+  ✔ roteiro aprovado cabe nas 4 durações (10/15/20/30 s) e a refatoração por duração real é pedida sem cortar palavras
+  ✔ integração estática: index.html aplica o diretor ao roteiro (aprovação antes de voz/legenda) e registra a fonte no relatório
+  ✔ CTA específica por modo: TikTok Shop usa a sacolinha 1x; fora do modo não usa 'sacolinha'
+
+Locução automática — sintetiza → mede → ajusta → revalida → regenera (respostas simuladas, 0 créditos)
+
+Matriz de 100 pontos, storyboard e orçamento de homologação (planejamento — não é prova audiovisual)
+  ✔ a matriz soma exatamente 100 pontos em 12 critérios
+  ✔ sem evidências: 0 pontos, todos 'não avaliados', nunca 10/10 automático
+  ✔ 100% de evidências SEM revisão humana: no máximo 'aguarda revisão humana' (nunca homologado sozinho)
+  ✔ com revisão humana registrada e 100 pontos: meta editorial; sem revisor nominal não vale
+  ✔ falha crítica (produto adulterado) derruba a nota para ≤79 e reprova, mesmo com tudo 100%
+  ✔ 96 pontos sem falha crítica e com revisão = homologável; 90 = abaixo da meta
+  ✔ storyboard: 9 cenas, gancho primeiro, Hero por último, quadros somam ~450 e campos sem fonte ficam 'a definir' (não inventados)
+  ✔ validação do storyboard aprova o plano real e REPROVA cena repetida, falta de Hero e produto escondido
+  ✔ os 20 papéis da agência estão mapeados a módulos reais e lacunas são declaradas (parcial), sem simular equipe
+  ✔ orçamento multinicho usa só preços documentados: jeans US$ 0,425; preço do Nano Banana Pro listado como NÃO documentado; autorização explícita exigida
+
+Modular 5×2s universal — plano, compliance, montagem determinística e Quality Lock (clipes sintéticos, 0 custo)
+  ✔ 10 produtos de nichos diferentes: todos geram plano de 5 tomadas × 2,0 s = 10 s válido (nenhuma lista fixa por produto)
+  ✔ suporte físico é inferido do produto: roupa vestida, relógio no pulso/estojo, perfume sobre superfície de base larga; item esguio (vela) nunca em ponta
+  ✔ 5 ângulos distintos; a 5ª tomada é superior/diagonal e NUNCA repete o ângulo frontal de abertura
+  ✔ cada prompt traz as travas: sem flutuar, sem equilíbrio em ponta, sem fundo branco, referência estrita, zero texto/preço/marca
+  ✔ compliance: prompts limpos passam; preço, desconto, promessa exagerada e 'carrinho' são detectados
+  ✔ linha do tempo de cortes: exatamente 2,0 / 4,0 / 6,0 / 8,0 s (quadros 60/120/180/240) e o pico do whoosh coincide com o corte
+  ✔ montagem real com FFmpeg: 5 clipes → MP4 de 10,0 s 9:16 com áudio; gate técnico libera (sem quadros corrompidos/congelados, picos nos 4 cortes)
+  ✔ o gate nunca declara 10/10: status 'aguarda revisão humana' e critérios não medidos listados
+  ✔ gate BLOQUEIA vídeo de 8 s (duração ≠ 10,0 s)
+  ✔ gate BLOQUEIA proporção 16:9
+  ✔ gate BLOQUEIA vídeo sem faixa de áudio
+  ✔ gate BLOQUEIA trilha sem picos de transição nos cortes (sem whoosh)
+  ✔ gate BLOQUEIA vídeo congelado
+  ✔ integração: nxVeoAssemble tem o ramo modular 5×2s (cortes secos de 2,0 s) atrás da flag NX_MODULAR_10S, desligada por padrão
+
+V7.5 — personagens SEMPRE em vídeo (sem foto estática de pessoa, nem como contingência)
+  ✔ manifesto legado: nenhuma cena usa 'photo_still' nem 'still:' de atleta
+  ✔ o legado só gera stills de FUNDO (bg_*), nenhuma chave athlete_*
+  ✔ o ramo legado transforma cena de atleta em trecho de VÍDEO (mkSeg), nunca imagem
+  ✔ servidor recusa chaves athlete_* (allowlist sem pessoas)
+  ✔ o keyframe/foto NÃO é carregado como contingência de vídeo para itens de pessoa
+  ✔ nxIsPersonItem: ação V5 (b2), demo, atleta e stillKey de atleta são 'pessoa'; produto não
+  ✔ V5 nunca monta imagem: NX_V5.items só emite type:'video' e pula bloco sem clipe
+  ✔ auditoria do manifesto exige ZERO fotos de pessoas (T13)
+
+V7.5 — produto ancorado na SUPERFÍCIE (nada de altura fixa) e zoom ancorado na base
+  ✔ motor carregado (V7.5)
+  ✔ 1 borda: a base acompanha a superfície em 4 alturas (não é constante)
+  ✔ 2 bordas (pódio): a base cai dentro do topo, entre a borda traseira e a frontal
+  ✔ sem borda confiável (liso/ruído): NÃO inventa — usa estúdio controlado com base conhecida
+  ✔ a base alvo deixa respiro (≥ 11%) para a legenda sob o produto até 72,5%
+  ✔ zoom/punch ancorado: a linha de contato fica no mesmo pixel (desvio 0.0000 px)
+  ✔ sem âncora a câmera segue igual (panY=0) — planos sem produto não mudam
+  ✔ compose usa a detecção (sem altura fixa), registra a âncora e cai em estúdio controlado
+  ✔ compositor passa canvas.height à câmera e aplica panY (zoom na base)
+  ✔ 10 s: 6 planos de produto com âncora na base
+  ✔ 15 s: 12 planos de produto com âncora na base
+  ✔ 20 s: 12 planos de produto com âncora na base
+  ✔ 30 s: 16 planos de produto com âncora na base
+  ✔ legendas e CTA: nenhuma sobre o produto inteiro, todas dentro de 18%–72,5% (todos os planos, 4 durações)
+  ✔ a zona protegida cobre da topo da embalagem à sombra de contato (não só o rótulo central)
+
+V7.5 — zoom + whoosh em TODOS os cortes (código real)
+  ✔ 10 s: 9 planos, todos com zoom de entrada (0,10–0,27 s) e evento de whoosh
+  ✔ 15 s: 16 planos, todos com zoom de entrada (0,10–0,27 s) e evento de whoosh
+  ✔ 20 s: 18 planos, todos com zoom de entrada (0,10–0,27 s) e evento de whoosh
+  ✔ 30 s: 26 planos, todos com zoom de entrada (0,10–0,27 s) e evento de whoosh
+  ✔ o renderizador aplica o punch (cameraAt) e agenda o whoosh por act.sfxKind
+
+V7.6 — roteiro: auditor × gerador × reparo automático (caso real da captura: creatina)
+  ✔ REPRODUÇÃO: a regra antiga reprovava o roteiro por 'monohidratada em pó' (o NOME do produto), sem nenhum dos 3 clichês da mensagem
+  ✔ falso positivo eliminado: o nome do produto não é clichê; a repetição do nome é apontada com a causa exata
+  ✔ clichê REAL é reprovado e a mensagem traz a(s) expressão(ões) exata(s), não a lista fixa
+  ✔ expressão 'cada treino conta' no próprio nome/ficha não gera falso positivo quando faz parte do nome
+  ✔ CORREÇÃO AUTOMÁTICA: nome repetido é reduzido, roteiro reaprovado, CTA preservada (1× sacolinha)
+  ✔ clichês reais: o reparo remove ou substitui pelo roteiro do diretor e termina aprovado (sem laço)
+  ✔ gerador ⇄ auditor: 960 roteiros (120 nichos × 4 durações × 2 sementes) — nenhum reprovado por clichê/repetição/proibidos nem pelo diretor
+  ✔ metas de caracteres unificadas (diretor = servidor = interface = homologação): 150–200 | 260–320 | 340–420 | 500–620
+  ✔ gate: roteiro da IA com clichê bloqueia citando a expressão; roteiro MANUAL só avisa (respeitado); palavra proibida bloqueia sempre
+  ✔ idempotência: roteiro já aprovado não é alterado pelo reparo
+  ✔ ordem: reparo do roteiro vem ANTES da criação da locução paga e do gate; locução NÃO é sintetizada se o roteiro continuar reprovado
+  ✔ fonte única: o texto reparado volta ao campo da tela e ao roteiro aprovado; o gate usa o mesmo texto final (__nxFinalSpokenScript) e a regra manual
+  ✔ a auditoria NÃO foi desativada: continua listando sem_cliche, coerência, palavras proibidas, alegações e CTA
+  ✔ cache: quando o reparo muda o texto, a narração/legendas salvas do texto antigo são descartadas
+  ✔ v7.8 zoom: apresentação do produto 4–8% (tipo B) e punch de entrada do produto ≤ 5% (tipo A só nas ações/cortes)
+  ✔ v7.8 giro suave (≤ 3°) devolvido pela câmera ao compositor
+  ✔ v7.8 whoosh cravado na grade de quadros de 30 fps no render real
+  ✔ v7.8 demo de pó: sem nuvem/derramamento de pó
+
+V7.6.1 — 'carrinho': produto legítimo × referência comercial (contextual, sem excluir nenhuma categoria)
+  ✔ 9 produtos com 'carrinho' no nome × 4 durações × 3 sementes: roteiro do gerador aprovado, auditado e sem alteração pelo reparo
+  ✔ prompts modulares de 'Carrinho de Bebê' passam na conformidade (nome do produto não é termo proibido) e o plano valida
+  ✔ uso legítimo do produto passa (5 frases)
+  ✔ referência COMERCIAL continua bloqueada, mesmo em produto de carrinho (7 frases)
+  ✔ produto SEM carrinho no nome: 'adicione ao carrinho' segue bloqueado e o reparo remove a frase preservando a CTA
+  ✔ modular: 'coloque no carrinho' e 'carrinho laranja' bloqueiam; 'carrinho de bebê' não
+  ✔ servidor/cliente: o saneador de CTA remove 'adicione ao carrinho' mas preserva 'carrinho de bebê' e 'carrinho infantil'
+  ✔ não sobrou nenhum 'carrinho(?!\s+de\s)' indiscriminado no servidor/cliente
+
+V7.6.1 — outras palavras que podem colidir com NOMES de produto (120 nichos, nenhuma categoria excluída)
+  (nichos cujo nome/palavras-chave contêm termo comercial sensível: nenhum)
+  ✔ varredura COMPLETA sem exclusões: 120 nichos × 4 durações × 3 sementes = 1440 roteiros aprovados + 120 planos modulares conformes
+  ✔ dinamismo: vídeo totalmente parado é reprovado como intervalo estático (≥ 0,4 s)
+  ✔ movimento só de câmera (panorâmica) não conta como movimento independente: residual ≈ 0 e resultado INCONCLUSIVO (nunca aprovado)
+  ✔ conteúdo que se move independentemente da câmera é medido (residual > 0,8) e sem intervalo estático
+  ✔ cortes secos são detectados e excluídos da consistência temporal (não geram falso alarme de deformação)
+  ✔ região central que muda de aparência sem corte (possível rótulo/deformação) vira INCONCLUSIVO para revisão humana, nunca aprovação automática
+  ✔ auditoria de MP4 declara que passar nos testes técnicos NÃO aprova artisticamente e que OCR sem tesseract é inconclusivo
+  ✔ caminho crítico: jobs paralelos contam uma vez (parede 10 s; soma 16,8 s; ganho 6,8 s) e o job mais longo é identificado
+  ✔ telemetria expõe identificação, mockup premium, download e caminho crítico; jobs guardam início/fim
+  ✔ homologação do mockup: o plano apresenta custo (US$ 0,15 + 0,06) e teto consolidado; sem --autorizo-usd suficiente NADA é chamado (exit ≠ 0)
+  ✔ homologação do mockup: direção Sony A7 IV 85mm f/1.4, foto ORIGINAL (não recorte) e identidade protegida; compara A × B × C
+  ✔ homologação T4: teto travado US$ 0,42 no servidor; passos t4_nbp (Nano Banana Pro) e t4_flux2 (FLUX.2 Edit) com a FOTO ORIGINAL; só imagens (sem vídeo)
+  ✔ homologação T4: mesma restrição de admin autenticado (HOMOLOG_ADMIN_EMAILS) e token HMAC; prompt Sony A7 IV 85mm f/1.4 com identidade protegida
+  ✔ homologação T4: interface com botão, campo do mockup atual (lado A) e painel A×B×C lado a lado
+  ✔ v8.0 prompt do mockup: direção Sony A7 IV 85mm f/1.4, identidade protegida, sem flutuar, sem recorte colado; 4 direções DISTINTAS
+  ✔ v8.0 adaptação universal: relógio/perfume/roupa/embalagem recebem direções de ambiente DIFERENTES (não a mesma iluminação para tudo)
+  ✔ v8.0 modo estrito de identidade existe e acrescenta instrução pixel-fiel
+  ✔ v8.0 servidor: passo mockup:0..3 permitido, usa Nano Banana Pro (padrão) com FLUX.2 Edit preservado como alternativa, foto original e custo 0 créditos
+  ✔ v8.0 auditoria de fidelidade por visão: texto, marca, formato, cores, componentes, texto inventado, recorte colado, flutuação, contagem
+  ✔ v8.0 cliente: mockup premium é usado no supergancho (dir. 0), hero final (dir. 3) e produtos (dir. 1/2), com 2 tentativas (2ª estrita) e FALLBACK ao quadro composto protegido; desligável
+  ✔ v8.0 registro de evidências: cada mockup guarda tentativas, problemas e texto original × gerado; resultado inconclusivo é sinalizado para revisão humana
+  ✔ v8.0 corrida corrigida: a sincronização de jobs do servidor é UMA promessa compartilhada (chamadas concorrentes esperam; nenhum clipe pronto é reenviado/cobrado de novo)
+  ✔ orçamento: estimativa típica do comercial de 15 s (9 cenas, 4 mockups) cabe no teto de US$ 7,00 com folga para tentativas
+  ✔ orçamento: o guard recusa o envio ANTES de ultrapassar US$ 7,00 (código USD_BUDGET) e o gasto acumulado nunca passa do teto
+  ✔ orçamento: sem nxUsdCap o comportamento dos demais usuários não muda (guard inativo)
+  ✔ orçamento: o guard roda no passo central ANTES do envio, USD_BUDGET é erro fatal (aborta sem retry) e a telemetria expõe o gasto
+  ✔ SQL: a regra de estado aceita 'reserved' (criação nova E migração idempotente de tabela antiga) e o purge nunca apaga o livro-razão usdpool
+  ✔ código × banco: estados gravados pelo controle financeiro ('reserved'/'failed') estão no CHECK; chave de reserva ≤ 40 caracteres no pior caso; PK/on_conflict (user_id,client_run,step) coincidem
+  ✔ SQL: GRANT explícito select/insert/update à service_role, RLS forçado e revogações de anon/authenticated preservados
+  ✔ V8.2: aborto com prefixo do passo ("mockup:2 → ABORTED_RUN") é reconhecido e a causa original é preservada
+  ✔ V8.2: aborto por teto/"usar prontos"/todos os clipes prontos não vira erro fatal; cancelamento do usuário e falta de recurso continuam tratados
+  ✔ V8.2: o cliente V5 trata ABORTED_RUN prefixado como fatal só dentro do V5 (sem retry)
+  ✔ V8.2: painel de tempos é seção integrada (position:static, abaixo do preview, recolhível) e não flutua mais
+  ✔ V8.2: retomada de 7 dias só para jobs 'done' do próprio usuário; o padrão (novo comercial) continua em 30 min
+  ✔ V8.2: lista de produções recuperáveis nunca inclui usdpool nem o livro de regenerações
+  ✔ V8.2: regeneração (salt) é registrada em livro separado (|regen) e não sobrescreve o job original
+  ✔ V8.2: retomada explícita e PERSISTENTE até a conclusão (botões Retomar × Criar novo); só 'Criar novo comercial' ou a conclusão a limpam
+  ✔ V8.2: auditoria de fidelidade conta como trabalho ativo no teto global (corrige o aborto entre jobs)
+  ✔ SIM ABORTED_RUN: 'mockup:2 → ABORTED_RUN' com 9/9 clipes prontos segue para a montagem (não fatal)
+  ✔ SIM ABORTED_RUN: teto de tempo com clipes faltando monta com os prontos (não fatal, nada pago descartado)
+  ✔ SIM ABORTED_RUN: aborto SEM teto/'usar prontos' e com recurso obrigatório faltando continua FATAL (falha impeditiva não é ignorada)
+  ✔ SIM ABORTED_RUN: cancelamento do usuário nunca é fatal nem vira montagem automática
+  ✔ SIM ABORTED_RUN: erro que não é aborto continua fatal (ex.: saldo, 402)
+  ✔ validação por chegada: clipe 9:16 de ~5 s passa; paisagem, minúsculo, vazio ou duração absurda reprovam
+  ✔ V8.3: index.html usa a política única (NX_V5.classifyAbort) e valida cada clipe ao chegar (onClip)
+  ✔ V8.3: espera por Web Worker (sem throttling em aba oculta) já ativa no polling e na espera do V5
+  ✔ V8.3: manifesto da produção persistido no nx_v5_jobs (≤14 KB, só do usuário, nunca usdpool/regen) e carregado na retomada
+  ✔ V8.3: o manifesto não entra na lista de produções recuperáveis (só 'done')
+  ✔ V8.3: orçamento em US$ — reserva grava ANTES de somar e só pode SOBRE-contar (nunca estourar); débito de créditos e estorno intactos
+  ✔ V8.3: concorrência inicial 10 (todas as cenas de uma vez) com recuo proporcional em 429 (2–5) — evita as 2 ondas medidas no CSV de 12/12
+  ✔ V8.3: regeneração de clipe de produto reaproveita o mockup aprovado (não paga outro mockup) e só troca a semente do vídeo
+  ✔ custo estimado de um comercial de 15 s = US$ 4,84 (v8.8: +2 mockups Nano Banana para 4 apresentações distintas; informado antes de qualquer chamada paga)
+  ✔ SIM durante a produção (caso real): pool 11 com US$ 10,83 já reservado + video_bp 0,35 ⇒ recusado (402), exatamente como ocorreu
+  ✔ SIM: com saldo suficiente a reserva é aceita; o teto por produção vale só para o mesmo run (retomada com novo token reinicia o por-produção, não o pool)
+  ✔ SIM: reservas simultâneas só podem SOBRE-contar — 3 reservas gravadas antes da soma excedem o teto em TODAS as leituras (nunca passam 2 de 3 acima do limite)
+  ✔ PRÉVIA: retomada com só video_bp:0 pendente custa US$ 0,35 + mockup 0,15 + margem 0,35 = US$ 0,85 (nada das 7 etapas prontas é cobrado de novo)
+  ✔ PRÉVIA: nada pendente ⇒ custo 0 (não consulta nem bloqueia)
+  ✔ PRÉVIA: o cliente consulta v5_budget e recusa ANTES de qualquer chamada paga, com a lista pendente e o V5_USD_BUDGET mínimo
+  ✔ V8.3.2: falha fatal (ex.: 402) durante regeneração (progressiva e regenKeep) restaura o clipe já pago antes de relançar o erro
+  ✔ V8.3.2: modo retomada (noRegen) bloqueia qualquer regeneração — nenhuma chamada paga além das pendentes
+  ✔ FINALIZAR: o modo só existe com TODOS os clipes retomados (9/9); o sinal NÃO é consumido no clique (v8.5.3) — só resumeComplete/Criar novo o limpam
+  ✔ FINALIZAR: foto do produto e Hero PNG não são exigidos; a duração vem da produção (rr.sec), não do seletor
+  ✔ FINALIZAR: botão específico, desabilitado até 9/9; confirmação explícita ANTES da locução paga (Cancelar = sem locução); retomada sem regeneração
+  ✔ V8.3.7: finalizeMode/nxRR0 NÃO existem em executeRemoveBackground (declaração no lugar errado removida)
+  ✔ V8.3.7: finalizeMode é declarado e validado DENTRO do clique de Gerar, antes de seu primeiro uso; foto continua obrigatória fora da retomada
+  ✔ V8.3.7: o caminho legado pago nunca é usado na retomada (V5 liberado sem Hero só em finalizeMode + guarda que aborta sem gastar)
+  ✔ V8.3.8: o canvas de renderização é 1080×1920 nativo (não 720×1280)
+  ✔ V8.3.8: o codificador WebCodecs pede 1080×1920 a 30 FPS e renderiza exatamente totalSec×30 quadros
+  ✔ V8.4: biblioteca de superganchos sem 'Pare tudo'/'Olha só' e com ≥ 14 estruturas distintas
+  ✔ V8.4: clichês vazios são barrados pela lista única (gerador = auditor)
+  ✔ V8.4: o servidor proíbe as mesmas expressões e exige argumento específico, sem cortar palavras
+  ✔ V8.4: negativos de efeito (feixes amarelos/azuis, flares, partículas) e de pó derramado em demonstração/ação/hero
+  ✔ V8.4: ganchos de nicho sem light beams/streaks/flares (tech, esporte, beleza)
+  ✔ V8.4: movimento do produto = zoom 3–6% e deslocamento lateral 2–5% do quadro (órbita ±22 px, hero ±24 px em 1080 ⇒ 4,1%/4,4%)
+  ✔ V8.4.2: classe de enquadramento disponível (v5ShotSize) sem alterar a regra de categoria única
+  ✔ V8.4.2: auditoria de plano exige planos REAIS distintos (zoom digital sobre os mesmos quadros não conta)
+  ✔ V8.4.2: montagem progressiva — clipe auditado é decodificado/enquadrado na chegada (NX_PREP_CLIP) e a montagem decodifica em paralelo e consome o pronto (NX_TAKE_CLIP)
+  ✔ V8.4.2: custo completo (fal + voz + OpenRouter) e auditoria temporal local sem chamada paga
+  ✔ V8.4.2: Quality Lock só grava com aprovação humana explícita e recusa alternativa inferior
+  ✔ V8.5: expressões banidas pelo usuário saíram do banco de argumentos/ganchos e entram na lista única de clichês (diretor e servidor)
+  ✔ V8.5: causa raiz do boxe repetido — o 2º laço do sorteio de atividades nunca repete a categoria do gancho
+  ✔ V8.5: motor de movimento independente — planos de produto V5 desenham o cenário TRAVADO (escala 1, sem pan/giro) e só a camada do produto se move; sem máscara = estático
+  ✔ V8.5.1: hero com material por nicho (3 variantes/tema), sem mármore preto fixo
+  ✔ V8.5.1: 14 temas × 3 salts produzem superfícies de hero variadas (≥ 20 distintas), nenhuma com mármore preto
+  ✔ V8.5.3: a trava de chamadas pagas é o PRIMEIRO script do <head> (antes de qualquer outro wrapper de fetch) e exige gesto confiável/lease
+  ✔ V8.5.3: servidor recusa (412) ação paga sem o cabeçalho x-nx-intent
+  ✔ V8.5.3: higienização automática (NX_AUTO_CLEAN_TRIGGER) só após gesto confiável recente e sem retomada pendente; nunca em recarga/restauração
+  ✔ V8.5.3: a duração da retomada vem da produção original (nunca do seletor) e os marcadores não são consumidos cedo
+  ✔ V8.5.3: resumeComplete só é chamado após o MP4 exportado (renderResultStage) e NÃO no término de generate()
+  ✔ V8.5.3: clipes antigos só entram em retomada explícita (nunca em novo comercial)
+  ✔ V8.5.3: painel permanente de recuperação independe do painel de tempos; varredura sem armar nem gastar
+  ✔ V8.6: ≥ 30 estratégias de supergancho em ≥ 12 princípios (AIDA, PAS, curiosidade, demonstração, quebra, identificação, desejo, objeção, comparação, especificidade, benefício, transformação)
+  ✔ V8.6: supergancho é específico ao produto (cita o produto/nicho) e a 1ª frase é gancho; ids únicos; sem preço/escassez/promessa
+  ✔ V8.6: sementes diferentes percorrem ≥ 15 ganchos distintos (sem frase fixa)
+  ✔ V8.6: ≥ 30 CTAs adaptativas em 6 plataformas; CTA falada = exibida; camada única
+  ✔ V8.6: CTA correta por plataforma — 'sacolinha' só no TikTok Shop (exatamente 1); 'carrinho'/'link abaixo' nunca
+  ✔ V8.6: o roteiro do diretor usa a CTA da plataforma escolhida (Instagram sem 'sacolinha')
+  ✔ V8.6: estrutura 15 s = supergancho 0–3 • produto 3–6 • diferenciais 6–12 • CTA 12–15; proporcional nas outras durações
+  ✔ V8.6: metas de palavras 10 s 25–32 • 15 s 38–48 • 20 s 50–64 • 30 s 75–96
+  ✔ V8.6: alegações inventadas (urgência, depoimento, superlativo sem prova, resultado garantido) são detectadas e eliminam o candidato
+  ✔ V8.6: avaliação editorial tem 7 critérios e é rotulada como heurística (nunca 'taxa de conversão comprovada')
+  ✔ V8.6: servidor pede 5 ganchos/3 roteiros em 1 chamada e escolhe o melhor por avaliação editorial; sem alegações inventadas
+  ✔ V8.6: direção vocal adaptativa só com parâmetros suportados (ElevenLabs stability/style/speed; MiniMax emotion/speed)
+  ✔ V8.6: 12 estratégias de transição (punch in/out, whip h/v, motion blur, speed ramp, match cut, light sweep, macro reveal, corte por movimento, beat, hard cut)
+  ✔ V8.6: whoosh de 150–300 ms (WH_DUR) e sem cama de ruído contínua nem riser de 2 s
+  ✔ V8.6: o áudio lê a MESMA timeline da imagem (cueTimeline) — whoosh só com nível>0, impacto só nos cortes fortes
+  ✔ V8.6: REEDITAR COMERCIAL EXISTENTE reaproveita clipes (retenção 7 dias) e informa o custo da nova locução separadamente
+  ✔ V8.7: edição humana (input confiável) marca o roteiro como MANUAL e bloqueia refinamento assíncrono
+  ✔ V8.7: roteiro manual nunca é removido em silêncio (confirmação) e alegações proibidas pedem aprovação
+  ✔ V8.7: fonte única do texto aprovado (__nxApprovedLock) e TTS manual sem reescrita (expandPtBrUnitsForSpeech keepText)
+  ✔ V8.7: 'seu/sua' no fim da frase não é mais cortado ('garanta a sua!') e o shield preserva maiúsculas/CTAs
+  ✔ V8.7.1: gancho sem 'de o/em o' (contração correta) e roteiro automático sem frase repetida
+  ✔ V8.7: manifesto restaurado fica imutável (autoGen 0) e o sincronismo roteiro×cena roda sobre os cortes reais
+  ✔ V8.7.2: 12 produtos de ≥ 10 nichos — fatos do anúncio chegam ao roteiro, sem clichê/alegação/descrição visual, 1 'sacolinha', aprovados pelo diretor
+  ✔ V8.7.2: a lista 'bridge' e as frases de preenchimento foram removidas do gerador e do refit
+  ✔ V8.7.2: Creatina — supergancho factual, composição/quantidade/porções preservadas e estratégia nomeada
+  ✔ V8.7.2: os caminhos reais enviam a descrição/características do anúncio ao gerador (manifesto e instantâneo)
+
+Supabase nx_v5_jobs — SQL real em Postgres em memória (RLS, papéis, isolamento, duplicidade, rollback)
+  ✔ supabase/nx_v5_jobs.sql + rollback validados num Postgres real em memória (15 verificações)
+
+Homologação econômica FASHN → Kling (servidor fal simulado; 0 gasto)
+  ✔ tools/homologar-fashn.cjs: 4 etapas, travas de autorização/gasto duplicado e auditoria temporal (13 verificações)
+  ✔ guarda: outro produto durante a geração é recusado (assíncrono)
+  ✔ servidor: grava job com upsert por (user, execução, passo)
+  ✔ locução dentro da janela: 1 síntese, nenhuma regeneração, roteiro intacto
+  ✔ servidor: lista só jobs recentes e não falhos do usuário
+  ✔ servidor: sem Supabase configurado ou execução inválida => silencioso (nunca lança)
+  ✔ servidor: id de execução é sanitizado
+  ✔ fala longa demais (taxa 1,7x): ajusta por LINHAS inteiras, REVALIDA no diretor, regenera 1x (total 2 sínteses) e fecha na janela 0,94–1,22x
+  ✔ o ajuste nunca corta palavras no meio da frase: toda linha do texto novo é uma linha inteira do roteiro original
+  ✔ o roteiro ajustado continua aprovado pelo diretor (nome do produto, 1 CTA, compatível com o nicho) e termina na CTA
+  ✔ fala curta demais (taxa 0,85x): alonga com linhas aprovadas do nicho, revalida e regenera; sem vocabulário de outro nicho
+  ✔ servidor: reservas de US$ 0,35 cabem em US$ 1,00 (2) e a 3ª é RECUSADA antes de chamar a fal
+  ✔ tentativas LIMITADAS: mesmo se nunca convergir, no máximo maxSynth sínteses (custo de TTS controlado) e o último áudio é mantido com aviso
+  ✔ falha da síntese não gera loop nem texto genérico
+  ✔ servidor: a reserva recusada é liberada (não consome orçamento) e o saldo persiste no banco — 'recarregar a página' (nova sessão/token) NÃO renova o pool
+  ✔ com ajuste desligado (texto digitado pelo usuário), o texto NUNCA é alterado: 1 síntese e aviso
+  ✔ roteiro de entrada incompatível com o nicho: o ajuste reprovado NÃO é trocado por texto genérico; mantém o texto e sinaliza
+  ✔ integração estática: a locução do index.html usa o fluxo automático e registra tentativas no relatório
+  ✔ servidor: falha no envio à fal libera a reserva (não cobrou) e o orçamento volta a ficar disponível
+  ✔ servidor: se não for possível persistir/consultar a reserva, BLOQUEIA (fail-closed) — nunca gasta sem registro
+  ✔ servidor: sem V5_USD_BUDGET/V5_USD_PER_RUN o comportamento atual é preservado (controle desativado, sem custo extra)
+  ✔ servidor: teto POR PRODUÇÃO (US$ 0,50): a 2ª etapa de 0,35 da mesma produção é recusada; outra produção tem o seu próprio teto
+  ✔ servidor: custo do mockup depende do motor (Nano Banana Pro 0,15 / FLUX.2 0,03) e a reserva roda ANTES do débito de créditos e da chamada à fal
+  ✔ economia: palco/estúdio T2I (US$ 0,05 cada) só são gerados se o mockup premium falhar; mockups aprovados persistem 24 h por produto; concorrência inicial 5 com recuo para 2 em 429
+  ✔ economia: mockup inconclusivo/reprovado NUNCA entra no cache aprovado; código V5_USD_BUDGET é fatal no cliente (sem retry)
+
+460 passaram • 0 falharam • 0 pulados
+
+===== cloud.cjs =====
+OK · RLS, permissões, reserva exclusiva, expiração e limite de tentativas
+
+===== worker.mjs =====
+FFmpeg + FFprobe: 49.783s
+/tmp/nx-test-QmvN4A/out.mp4
+
+===== integration-plan.cjs =====
+1. Todo passo planejado é autorizado pelo handler real (v5_start valida o plano; v5_step não devolve V5_BAD_STEP)
+  ✔ 10 s layout 2: v5_start aceita o plano (6 blocos) e grava o layout no token
+  ✔ 10 s layout 2: nenhum passo planejado é recusado como 'não permitido'
+  ✔ 10 s layout 1: v5_start aceita o plano (6 blocos) e grava o layout no token
+  ✔ 10 s layout 1: nenhum passo planejado é recusado como 'não permitido'
+  ✔ 15 s layout 2: v5_start aceita o plano (9 blocos) e grava o layout no token
+  ✔ 15 s layout 2: nenhum passo planejado é recusado como 'não permitido'
+  ✔ 15 s layout 1: v5_start aceita o plano (9 blocos) e grava o layout no token
+  ✔ 15 s layout 1: nenhum passo planejado é recusado como 'não permitido'
+  ✔ 20 s layout 2: v5_start aceita o plano (9 blocos) e grava o layout no token
+  ✔ 20 s layout 2: nenhum passo planejado é recusado como 'não permitido'
+  ✔ 20 s layout 1: v5_start aceita o plano (9 blocos) e grava o layout no token
+  ✔ 20 s layout 1: nenhum passo planejado é recusado como 'não permitido'
+  ✔ 30 s layout 2: v5_start aceita o plano (13 blocos) e grava o layout no token
+  ✔ 30 s layout 2: nenhum passo planejado é recusado como 'não permitido'
+  ✔ 30 s layout 1: v5_start aceita o plano (13 blocos) e grava o layout no token
+  ✔ 30 s layout 1: nenhum passo planejado é recusado como 'não permitido'
+
+2. Plano incompatível e passo fora do plano: recusados sem tocar no fornecedor
+  ✔ plano com bloco extra → 400 V5_PLAN_MISMATCH
+  ✔ layout 2 (15 s): video_bp:4 e video_b2:3 não existem → 400 V5_BAD_STEP
+  ✔ nenhuma chamada ao fornecedor (fal) nos casos recusados
+  ✔ v5_start sem plano → layout 2 (padrão V8.8+) e créditos idênticos (total de clipes pagos inalterado)
+
+2b. v9.1 — administrador sem teto de orçamento; usuário comum continua protegido
+  ✔ usuário comum: pool esgotado (32,00 de 31,99 + passo 0,35) → 402 V5_USD_BUDGET sem chamar a fal
+  ✔ administrador: v5_start marca admin e v5_budget informa teto desligado
+  ✔ administrador: o mesmo passo NÃO é bloqueado por orçamento (segue ao fornecedor; mock falha → estorno)
+  ✔ consulta gratuita com saldo zero não autoriza geração
+  ✔ nova produção sem saldo continua bloqueada
+  ✔ dois envios simultâneos e replay usam um único job pago
+  ✔ somente um débito após disputa e replay
+  ✔ imagem distinta no mesmo comercial tem reserva própria e evita reenvio
+  ✔ saldo de três créditos cobre exatamente o último clipe
+  ✔ token da produção não permite misturar outro comercial
+
+3. REPRODUÇÃO do defeito original: servidor da V8.8 (5d0d167) × plano da V8.8
+  ✔ servidor V8.8 recusa video_bp:2 do plano V8.8 com HTTP 400 'Passo V5.0 não permitido' (defeito reproduzido)
+  ✔ servidor V9.0 autoriza o mesmo passo (defeito eliminado)
+
+32 passaram • 0 falharam
+
+===== auth.cjs =====
+OK · sessão restaurada, token restrito à origem e logout
+
+===== cloud-browser.cjs =====
+Custo estimado {
+  sec: 15,
+  fal: {
+    base: 4.84,
+    contingencia: 0.7,
+    totalPool: 5.54,
+    nanoBananaMockups: 6,
+    klingClipes: 9
+  },
+  voz: 0.17,
+  openrouter: 0.14,
+  auditoriaTemporal: 0,
+  auditoriaTemporalNota: '10 quadros/clipe analisados localmente (sem API paga); nenhuma chamada extra',
+  total: 5.85,
+  premissas: {
+    voz_por_1000_caracteres: 0.3,
+    openrouter_chamada: 0.004,
+    openrouter_visao_chamada: 0.006
+  },
+  observacao: 'estimativa; o custo efetivo cobrado pela fal/ElevenLabs/OpenRouter não é lido de volta'
+}
+OK · biblioteca sob demanda e restauração do Hero
+Locução: a original não foi guardada. Sintetizar de novo é um serviço PAGO (ElevenLabs/créditos da plataforma, fora do orçamento fal).
+
+OK = montar COM locução (paga)
+Cancelar = montar SEM locução (sem custo)
+Chromium fechado. Nenhum pedido pago. Iniciando FFmpeg /tmp/nx-cloud-CmUtuC
+Montagem: 34.573s
+OK · FFprobe /tmp/nx-cloud-CmUtuC/out.mp4
+
+===== worker-service.mjs =====
+OK · reserva, download privado, FFmpeg, FFprobe, upload e conclusão condicional 15909 ms
+job done 15909
+
+===== e2e-finalize.cjs --sec=10 =====
+=== retomada de 10 s (interface iniciada em 10 s) ===
+   [console.log] [NX v51] Patch v51 ativo (prints do anúncio + campos completos)
+   [console.error] Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+  ✔ página carregou sem ReferenceError/SyntaxError
+  ✔ botões de retomada e FINALIZAR existem na página real
+  ✔ nova produção (sem retomada) SEM foto continua bloqueada: exige a fotografia
+   [console.error] Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+  ✔ retomada armada com todos os clipes (6)
+   [console.info] [V5.7] tempos reais por etapa (ms):
+   [console.table] {}
+   [console.log] [v184] mediaItems prontos: 9
+   [console.info] [V5.2b] trilha local carregada: {file: tracks/track-008.mp3, duration: 39.98984126984127, bpm: 140, title: Hit and Run}
+   [console.info] [v141] Trilha decodificada e enviada ao mixer: tracks/track-008.mp3 40.0s
+   [console.info] [v5.7.1] grade musical: 140 BPM confiança 5.80 downbeats 6
+   [console.info] [v141] mixando: {trilha: tracks/track-008.mp3, voz: false, sfx: true}
+   [console.info] [v146] trilha RMS 0.250 -> ganho de normalização 1.04
+   [console.info] [v187] master: {"lufs":-13,"samplePeakDb":-1.62,"passes":1,"targetLufs":-13,"ceilingDbTP":-1}
+   [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+   [console.info] [telemetria V5] {build: V5.7, geradoEm: 2026-12-13T02:05:59.769Z, concluida: true, totalMs: 193487, filaFal: Object}
+Tempo até resultado ou limite (ms) 192215
+   estágio: {"txt":"⚡ Refazer SÓ 1 Clipe (~35s • reaproveita os outros 3 clipes + voz + trilha com 0 cr):\n🔄 Refazer Clipe 1 (Cena 1)\n🔄 Refazer Clipe 2 (Cena 2)\n🔄 Refazer Clipe 3 (Mãos 1)\n🔄 Refazer Clipe 4 (Cena 4)\n🔄 Refazer Clipe 5 (Mãos 1)\n🔄 Refazer Clipe 6 (Cena 6)\n#31 ARENA FITNESS & ENERGIA • 10S • 9 CORTES 3D CINEMA • DARK BRAZILIAN PHONK-HOUSE () • GERADO EM 00:13\n🛡️ DNA-764E-8EDB • Motor: Comercial V5.0 • 3 Blocos (Kling 3.0 Pro FLF + Kling 2.6 Pro + FLUX.2 Edit) • 6 clipes de 5s sem áudio • Luz: Obsi","video":true,"err":false}
+  ✔ sem ReferenceError/TypeError/SyntaxError durante a montagem
+  ✔ a montagem NÃO foi bloqueada por foto/Hero
+  ✔ nenhuma chamada paga de geração/locução/regeneração (v5_step, poll, voz, imagem, etc.)
+  ✔ o MP4 final foi exportado e é reproduzível (9:16, > 5 s)
+   MP4 exportado: /tmp/nxe2e-66pYmo/final.mp4 (14455741 bytes)
+   ffprobe vídeo: h264 1080x1920 r=30/1 avg=30/1 quadros=300 dur=10.000000 | áudio: aac dur=10.000000 | formato dur=10
+  ✔ 10 s • RESOLUÇÃO exata 1080×1920 (9:16)
+  ✔ 10 s • FPS constante 30 (r_frame_rate = avg_frame_rate = 30/1)
+  ✔ 10 s = exatamente 300 quadros
+  ✔ 10 s • duração do vídeo e do contêiner (±1 quadro)
+  ✔ 10 s • codecs H.264 + AAC; áudio com a mesma duração (±50 ms) — sincronização
+  ✔ nenhuma tela preta (blackdetect)
+  ✔ nenhum quadro congelado indevido (freezedetect, 0,7 s)
+  ✔ decodificação completa sem erros
+  ✔ 10 s • v8.5: planos de produto passaram pelo motor independente (cenário travado; sem recorte de referência = estático, nunca balança)
+   áudio: {"whooshes":[{"t":0.767,"agudoDb":13.6,"impactoDb":7.5,"offsetImpactoMs":123},{"t":1.9,"agudoDb":11,"impactoDb":16.8,"offsetImpactoMs":-40},{"t":2.933,"agudoDb":6.5,"impactoDb":11.3,"offsetImpactoMs":132},{"t":4.8,"agudoDb":19.7,"impactoDb":11.1,"offsetImpactoMs":40},{"t":6.367,"agudoDb":13.5,"impactoDb":16.1,"offsetImpactoMs":128},{"t":7,"agudoDb":13.2,"impactoDb":12.2,"offsetImpactoMs":-50}],"loud":{"lufs":-13,"truePeakDb":-1.3},"pico":-1.42}
+  ✔ 10 s • áudio: eventos de whoosh planejados nos cortes (9)
+  ✔ 10 s • áudio: sem_saturacao — pico -1.42 dBFS, 0 amostras no teto
+  ✔ 10 s • áudio: whoosh_presente_e_intenso — 6/6 cortes com whoosh ≥ +6 dB sobre o fundo (banda aguda ou impacto grave)
+  ✔ 10 s • áudio: whoosh_sincronia_4_quadro — 3/3 com impacto grave a ≤ 133.3 ms do corte (pior 128 ms)
+  ✔ 10 s • áudio: whoosh_cobertura_baixa — whooshes cobrem 15.0% do tempo (5 eventos)
+  ✔ 10 s • áudio: whoosh_intervalo_minimo — menor intervalo 1.03 s
+  ✔ 10 s • áudio: encerramento_sem_corte_seco — últimos 50 ms -7.2 dB vs corpo (esperado cair ≥ 3 dB: fim natural/ducking final)
+  ✔ 10 s • áudio: loudness integrado e true peak plausíveis (LUFS −20…−9; TP ≤ −0,5 dBTP)
+
+25 passaram • 0 falharam
+
+===== e2e-finalize.cjs --sec=15 =====
+=== retomada de 15 s (interface iniciada em 10 s) ===
+   [console.log] [NX v51] Patch v51 ativo (prints do anúncio + campos completos)
+   [console.error] Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+  ✔ página carregou sem ReferenceError/SyntaxError
+  ✔ botões de retomada e FINALIZAR existem na página real
+  ✔ nova produção (sem retomada) SEM foto continua bloqueada: exige a fotografia
+   [console.error] Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+  ✔ retomada armada com todos os clipes (9)
+   [console.info] [V5.7] tempos reais por etapa (ms):
+   [console.table] {}
+   [console.info] [v171] trilha procedural de comercial TV: Industrial Trap Performance 140 BPM
+   [console.log] [v184] mediaItems prontos: 16
+   [console.info] [V5.2b] trilha local carregada: {file: tracks/track-008.mp3, duration: 39.98984126984127, bpm: 140, title: Hit and Run}
+   [console.info] [v141] Trilha decodificada e enviada ao mixer: nxproc:sport_industrial 40.0s
+   [console.info] [v5.7.1] grade musical: 140 BPM confiança 5.80 downbeats 9
+   [console.info] [v141] mixando: {trilha: nxproc:sport_industrial, voz: false, sfx: true}
+   [console.info] [v146] trilha RMS 0.249 -> ganho de normalização 1.05
+   [console.info] [v187] master: {"lufs":-13,"samplePeakDb":-1.79,"passes":1,"targetLufs":-13,"ceilingDbTP":-1}
+   [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+   [console.info] [telemetria V5] {build: V5.7, geradoEm: 2026-12-13T01:46:45.866Z, concluida: true, totalMs: 100163, filaFal: Object}
+   estágio: {"txt":"⚡ Refazer SÓ 1 Clipe (~35s • reaproveita os outros 3 clipes + voz + trilha com 0 cr):\n🔄 Refazer Clipe 1 (Cena 1)\n🔄 Refazer Clipe 2 (Cena 2)\n🔄 Refazer Clipe 3 (Mãos 1)\n🔄 Refazer Clipe 4 (Cena 4)\n🔄 Refazer Clipe 5 (Mãos 1)\n🔄 Refazer Clipe 6 (Cena 6)\n🔄 Refazer Clipe 7 (Mãos 1)\n🔄 Refazer Clipe 8 (Cena 8)\n🔄 Refazer Clipe 9 (Cena 9)\n#31 ARENA FITNESS & ENERGIA • 15S • 16 CORTES 3D CINEMA • DARK BRAZILIAN PHONK-HOUSE (TRILHA TV (INDUSTRIAL TRAP PERFORMANCE • 140 BPM • R$ 0,00)) • GERADO EM 00:","video":true,"err":false}
+  ✔ sem ReferenceError/TypeError/SyntaxError durante a montagem
+  ✔ a montagem NÃO foi bloqueada por foto/Hero
+  ✔ nenhuma chamada paga de geração/locução/regeneração (v5_step, poll, voz, imagem, etc.)
+  ✔ o MP4 final foi exportado e é reproduzível (9:16, > 5 s)
+   MP4 exportado: /tmp/nxe2e-TU9rcA/final.mp4 (21668839 bytes)
+   ffprobe vídeo: h264 1080x1920 r=30/1 avg=30/1 quadros=450 dur=15.000000 | áudio: aac dur=15.000000 | formato dur=15
+  ✔ 15 s • RESOLUÇÃO exata 1080×1920 (9:16)
+  ✔ 15 s • FPS constante 30 (r_frame_rate = avg_frame_rate = 30/1)
+  ✔ 15 s = exatamente 450 quadros
+  ✔ 15 s • duração do vídeo e do contêiner (±1 quadro)
+  ✔ 15 s • codecs H.264 + AAC; áudio com a mesma duração (±50 ms) — sincronização
+  ✔ nenhuma tela preta (blackdetect)
+  ✔ nenhum quadro congelado indevido (freezedetect, 0,7 s)
+  ✔ decodificação completa sem erros
+  ✔ 15 s • v8.5: planos de produto passaram pelo motor independente (cenário travado; sem recorte de referência = estático, nunca balança)
+   áudio: {"whooshes":[{"t":1,"agudoDb":3.6,"impactoDb":9.2,"offsetImpactoMs":-10},{"t":2.3,"agudoDb":7.7,"impactoDb":15.6,"offsetImpactoMs":-65},{"t":3.333,"agudoDb":15.5,"impactoDb":13.3,"offsetImpactoMs":107},{"t":4.633,"agudoDb":15.3,"impactoDb":7.8,"offsetImpactoMs":57},{"t":5.933,"agudoDb":9,"impactoDb":8.3,"offsetImpactoMs":27},{"t":7.867,"agudoDb":15.5,"impactoDb":6.4,"offsetImpactoMs":18},{"t":9.2,"agudoDb":12.5,"impactoDb":16.3,"offsetImpactoMs":-65},{"t":9.833,"agudoDb":115.4,"impactoDb":131.3,"offsetImpactoMs":-13},{"t":10.633,"agudoDb":11.3,"impactoDb":9.5,"offsetImpactoMs":132},{"t":11.933,"agudoDb":8.2,"impactoDb":9.8,"offsetImpactoMs":92}],"loud":{"lufs":-13.1,"truePeakDb":-1.3},"pico":-1.48}
+  ✔ 15 s • áudio: eventos de whoosh planejados nos cortes (15)
+  ✔ 15 s • áudio: sem_saturacao — pico -1.48 dBFS, 0 amostras no teto
+  ✔ 15 s • áudio: whoosh_presente_e_intenso — 10/10 cortes com whoosh ≥ +6 dB sobre o fundo (banda aguda ou impacto grave)
+  ✔ 15 s • áudio: whoosh_sincronia_4_quadro — 4/4 com impacto grave a ≤ 133.3 ms do corte (pior 92 ms)
+  ✔ 15 s • áudio: whoosh_cobertura_baixa — whooshes cobrem 16.0% do tempo (8 eventos)
+  ✔ 15 s • áudio: whoosh_intervalo_minimo — menor intervalo 1.03 s
+  ✔ 15 s • áudio: encerramento_sem_corte_seco — últimos 50 ms -9.1 dB vs corpo (esperado cair ≥ 3 dB: fim natural/ducking final)
+  ✔ 15 s • áudio: loudness integrado e true peak plausíveis (LUFS −20…−9; TP ≤ −0,5 dBTP)
+
+===== e2e-finalize.cjs --sec=20 =====
+=== retomada de 20 s (interface iniciada em 10 s) ===
+   [console.log] [NX v51] Patch v51 ativo (prints do anúncio + campos completos)
+   [console.error] Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+  ✔ página carregou sem ReferenceError/SyntaxError
+  ✔ botões de retomada e FINALIZAR existem na página real
+  ✔ nova produção (sem retomada) SEM foto continua bloqueada: exige a fotografia
+   [console.error] Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+  ✔ retomada armada com todos os clipes (9)
+   [console.info] [V5.7] tempos reais por etapa (ms):
+   [console.table] {}
+   [console.info] [v171] trilha procedural de comercial TV: Industrial Trap Performance 140 BPM
+   [console.log] [v184] mediaItems prontos: 18
+   [console.info] [V5.2b] trilha local carregada: {file: tracks/track-008.mp3, duration: 39.98984126984127, bpm: 140, title: Hit and Run}
+   [console.info] [v141] Trilha decodificada e enviada ao mixer: nxproc:sport_industrial 40.0s
+   [console.info] [v5.7.1] grade musical: 140 BPM confiança 5.67 downbeats 12
+   [console.info] [v141] mixando: {trilha: nxproc:sport_industrial, voz: false, sfx: true}
+   [console.info] [v146] trilha RMS 0.246 -> ganho de normalização 1.06
+   [console.info] [v187] master: {"lufs":-13,"samplePeakDb":-1.58,"passes":1,"targetLufs":-13,"ceilingDbTP":-1}
+   [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+   [console.info] [telemetria V5] {build: V5.7, geradoEm: 2026-12-13T01:50:22.473Z, concluida: true, totalMs: 195463, filaFal: Object}
+   estágio: {"txt":"⚡ Refazer SÓ 1 Clipe (~35s • reaproveita os outros 3 clipes + voz + trilha com 0 cr):\n🔄 Refazer Clipe 1 (Cena 1)\n🔄 Refazer Clipe 2 (Cena 2)\n🔄 Refazer Clipe 3 (Mãos 1)\n🔄 Refazer Clipe 4 (Cena 4)\n🔄 Refazer Clipe 5 (Mãos 1)\n🔄 Refazer Clipe 6 (Cena 6)\n🔄 Refazer Clipe 7 (Mãos 1)\n🔄 Refazer Clipe 8 (Cena 8)\n🔄 Refazer Clipe 9 (Cena 9)\n#31 ARENA FITNESS & ENERGIA • 20S • 18 CORTES 3D CINEMA • DARK BRAZILIAN PHONK-HOUSE (TRILHA TV (INDUSTRIAL TRAP PERFORMANCE • 140 BPM • R$ 0,00)) • GERADO EM 00:","video":true,"err":false}
+  ✔ sem ReferenceError/TypeError/SyntaxError durante a montagem
+  ✔ a montagem NÃO foi bloqueada por foto/Hero
+  ✔ nenhuma chamada paga de geração/locução/regeneração (v5_step, poll, voz, imagem, etc.)
+  ✔ o MP4 final foi exportado e é reproduzível (9:16, > 5 s)
+   MP4 exportado: /tmp/nxe2e-TU9rcA/final.mp4 (28940188 bytes)
+   ffprobe vídeo: h264 1080x1920 r=30/1 avg=30/1 quadros=600 dur=20.000000 | áudio: aac dur=20.000000 | formato dur=20
+  ✔ 20 s • RESOLUÇÃO exata 1080×1920 (9:16)
+  ✔ 20 s • FPS constante 30 (r_frame_rate = avg_frame_rate = 30/1)
+  ✔ 20 s = exatamente 600 quadros
+  ✔ 20 s • duração do vídeo e do contêiner (±1 quadro)
+  ✔ 20 s • codecs H.264 + AAC; áudio com a mesma duração (±50 ms) — sincronização
+  ✔ nenhuma tela preta (blackdetect)
+  ✔ nenhum quadro congelado indevido (freezedetect, 0,7 s)
+  ✔ decodificação completa sem erros
+  ✔ 20 s • v8.5: planos de produto passaram pelo motor independente (cenário travado; sem recorte de referência = estático, nunca balança)
+   áudio: {"whooshes":[{"t":1,"agudoDb":3.7,"impactoDb":9.3,"offsetImpactoMs":-10},{"t":2.3,"agudoDb":7.7,"impactoDb":15.7,"offsetImpactoMs":-65},{"t":3.333,"agudoDb":15.9,"impactoDb":13.3,"offsetImpactoMs":107},{"t":4.633,"agudoDb":14.5,"impactoDb":7,"offsetImpactoMs":127},{"t":5.733,"agudoDb":6.1,"impactoDb":10.5,"offsetImpactoMs":-43},{"t":6.767,"agudoDb":9.9,"impactoDb":12,"offsetImpactoMs":128},{"t":7.933,"agudoDb":6.7,"impactoDb":1.3,"offsetImpactoMs":-58},{"t":10.2,"agudoDb":17,"impactoDb":8.5,"offsetImpactoMs":25},{"t":11.233,"agudoDb":13.8,"impactoDb":7.1,"offsetImpactoMs":-38},{"t":12.333,"agudoDb":10.4,"impactoDb":10,"offsetImpactoMs":132},{"t":13.633,"agudoDb":13.5,"impactoDb":9.6,"offsetImpactoMs":27},{"t":14.533,"agudoDb":7.1,"impactoDb":9.3,"offsetImpactoMs":127},{"t":15.767,"agudoDb":16.6,"impactoDb":7.8,"offsetImpactoMs":88},{"t":16.833,"agudoDb":11.2,"impactoDb":11.6,"offsetImpactoMs":-53}],"loud":{"lufs":-13,"truePeakDb":-1.5},"pico":-1.54}
+  ✔ 20 s • áudio: eventos de whoosh planejados nos cortes (21)
+  ✔ 20 s • áudio: sem_saturacao — pico -1.54 dBFS, 0 amostras no teto
+  ✔ 20 s • áudio: whoosh_presente_e_intenso — 14/14 cortes com whoosh ≥ +6 dB sobre o fundo (banda aguda ou impacto grave)
+  ✔ 20 s • áudio: whoosh_sincronia_4_quadro — 4/4 com impacto grave a ≤ 133.3 ms do corte (pior 128 ms)
+  ✔ 20 s • áudio: whoosh_cobertura_baixa — whooshes cobrem 21.0% do tempo (14 eventos)
+  ✔ 20 s • áudio: whoosh_intervalo_minimo — menor intervalo 0.90 s
+  ✔ 20 s • áudio: encerramento_sem_corte_seco — últimos 50 ms -22.3 dB vs corpo (esperado cair ≥ 3 dB: fim natural/ducking final)
+  ✔ 20 s • áudio: loudness integrado e true peak plausíveis (LUFS −20…−9; TP ≤ −0,5 dBTP)
+
+===== e2e-finalize.cjs --sec=30 =====
+=== retomada de 30 s (interface iniciada em 10 s) ===
+   [console.log] [NX v51] Patch v51 ativo (prints do anúncio + campos completos)
+   [console.error] Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+  ✔ página carregou sem ReferenceError/SyntaxError
+  ✔ botões de retomada e FINALIZAR existem na página real
+  ✔ nova produção (sem retomada) SEM foto continua bloqueada: exige a fotografia
+   [console.error] Failed to load resource: the server responded with a status of 503 (Service Unavailable)
+  ✔ retomada armada com todos os clipes (13)
+   [console.info] [V5.7] tempos reais por etapa (ms):
+   [console.table] {}
+   [console.info] [v171] trilha procedural de comercial TV: Industrial Trap Performance 140 BPM
+   [console.log] [v184] mediaItems prontos: 26
+   [console.info] [V5.2b] trilha local carregada: {file: tracks/track-008.mp3, duration: 39.98984126984127, bpm: 140, title: Hit and Run}
+   [console.info] [v141] Trilha decodificada e enviada ao mixer: nxproc:sport_industrial 40.0s
+   [console.info] [v5.7.1] grade musical: 140 BPM confiança 5.56 downbeats 18
+   [console.info] [v141] mixando: {trilha: nxproc:sport_industrial, voz: false, sfx: true}
+   [console.info] [v146] trilha RMS 0.239 -> ganho de normalização 1.09
+   [console.info] [v187] master: {"lufs":-13,"samplePeakDb":-1.65,"passes":1,"targetLufs":-13,"ceilingDbTP":-1}
+   [console.warning] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+Tempo até resultado ou limite (ms) 281717
+   estágio: {"txt":"⚡ Refazer SÓ 1 Clipe (~35s • reaproveita os outros 3 clipes + voz + trilha com 0 cr):\n🔄 Refazer Clipe 1 (Cena 1)\n🔄 Refazer Clipe 2 (Cena 2)\n🔄 Refazer Clipe 3 (Mãos 1)\n🔄 Refazer Clipe 4 (Cena 4)\n🔄 Refazer Clipe 5 (Mãos 1)\n🔄 Refazer Clipe 6 (Cena 6)\n🔄 Refazer Clipe 7 (Mãos 1)\n🔄 Refazer Clipe 8 (Cena 8)\n🔄 Refazer Clipe 9 (Mãos 1)\n🔄 Refazer Clipe 10 (Cena 10)\n🔄 Refazer Clipe 11 (Mãos 1)\n🔄 Refazer Clipe 12 (Cena 12)\n🔄 Refazer Clipe 13 (Cena 13)\n#31 ARENA FITNESS & ENERGIA • 30S • 26 CORT","video":true,"err":false}
+   [console.info] [telemetria V5] {build: V5.7, geradoEm: 2026-12-13T02:04:25.607Z, concluida: true, totalMs: 288706, filaFal: Object}
+  ✔ sem ReferenceError/TypeError/SyntaxError durante a montagem
+  ✔ a montagem NÃO foi bloqueada por foto/Hero
+  ✔ nenhuma chamada paga de geração/locução/regeneração (v5_step, poll, voz, imagem, etc.)
+  ✔ o MP4 final foi exportado e é reproduzível (9:16, > 5 s)
+   MP4 exportado: /tmp/nxe2e-DgpDBN/final.mp4 (43817168 bytes)
+   ffprobe vídeo: h264 1080x1920 r=30/1 avg=30/1 quadros=900 dur=30.000000 | áudio: aac dur=30.000000 | formato dur=30
+  ✔ 30 s • RESOLUÇÃO exata 1080×1920 (9:16)
+  ✔ 30 s • FPS constante 30 (r_frame_rate = avg_frame_rate = 30/1)
+  ✔ 30 s = exatamente 900 quadros
+  ✔ 30 s • duração do vídeo e do contêiner (±1 quadro)
+  ✔ 30 s • codecs H.264 + AAC; áudio com a mesma duração (±50 ms) — sincronização
+  ✔ nenhuma tela preta (blackdetect)
+  ✔ nenhum quadro congelado indevido (freezedetect, 0,7 s)
+  ✔ decodificação completa sem erros
+  ✔ 30 s • v8.5: planos de produto passaram pelo motor independente (cenário travado; sem recorte de referência = estático, nunca balança)
+   áudio: {"whooshes":[{"t":2.3,"agudoDb":11.2,"impactoDb":12.5,"offsetImpactoMs":-65},{"t":3.333,"agudoDb":9.1,"impactoDb":11.2,"offsetImpactoMs":107},{"t":5.933,"agudoDb":9.4,"impactoDb":7.2,"offsetImpactoMs":117},{"t":7.433,"agudoDb":11.5,"impactoDb":10.9,"offsetImpactoMs":-58},{"t":8.467,"agudoDb":14.5,"impactoDb":14.1,"offsetImpactoMs":78},{"t":9.767,"agudoDb":13.3,"impactoDb":9.3,"offsetImpactoMs":53},{"t":11.3,"agudoDb":11.6,"impactoDb":9.3,"offsetImpactoMs":-45},{"t":12.367,"agudoDb":18.5,"impactoDb":8.7,"offsetImpactoMs":128},{"t":13.633,"agudoDb":8.1,"impactoDb":7.9,"offsetImpactoMs":92},{"t":15.167,"agudoDb":16.9,"impactoDb":12.5,"offsetImpactoMs":8},{"t":16.2,"agudoDb":14.8,"impactoDb":13.1,"offsetImpactoMs":135},{"t":17.667,"agudoDb":16.3,"impactoDb":6.6,"offsetImpactoMs":18},{"t":19.067,"agudoDb":8.9,"impactoDb":9.7,"offsetImpactoMs":18},{"t":20.133,"agudoDb":6.5,"impactoDb":8.3,"offsetImpactoMs":77},{"t":21.533,"agudoDb":5.1,"impactoDb":8,"offsetImpactoMs":-3},{"t":23.067,"agudoDb":10.8,"impactoDb":8.7,"offsetImpactoMs":113},{"t":24,"agudoDb":11.4,"impactoDb":8,"offsetImpactoMs":120},{"t":25.4,"agudoDb":11.7,"impactoDb":7.6,"offsetImpactoMs":-25},{"t":26.933,"agudoDb":17,"impactoDb":9.7,"offsetImpactoMs":132}],"loud":{"lufs":-13.1,"truePeakDb":-1.5},"pico":-1.56}
+  ✔ 30 s • áudio: eventos de whoosh planejados nos cortes (28)
+  ✔ 30 s • áudio: sem_saturacao — pico -1.56 dBFS, 0 amostras no teto
+  ✔ 30 s • áudio: whoosh_presente_e_intenso — 19/19 cortes com whoosh ≥ +6 dB sobre o fundo (banda aguda ou impacto grave)
+  ✔ 30 s • áudio: whoosh_sincronia_4_quadro — 6/6 com impacto grave a ≤ 133.3 ms do corte (pior 132 ms)
+  ✔ 30 s • áudio: whoosh_cobertura_baixa — whooshes cobrem 18.0% do tempo (18 eventos)
+  ✔ 30 s • áudio: whoosh_intervalo_minimo — menor intervalo 0.93 s
+  ✔ 30 s • áudio: encerramento_sem_corte_seco — últimos 50 ms -10.4 dB vs corpo (esperado cair ≥ 3 dB: fim natural/ducking final)
+  ✔ 30 s • áudio: loudness integrado e true peak plausíveis (LUFS −20…−9; TP ≤ −0,5 dBTP)
+
+25 passaram • 0 falharam
