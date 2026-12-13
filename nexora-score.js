@@ -30,6 +30,15 @@
   for(let i=0;i*beat<seconds-.45;i++){
    const a=i*beat,k=a/seconds,drop=k>.72&&k<.79
    const f=rootHz*2**(pattern[Math.floor(i/4)%10]/12)
+   if(theme==='sport'){
+    // Alternating low toms and bowed octave pulses that survive phone playback.
+    if(i%4===0||i%8===7)drum(a,.46+k*.22,87)
+    if(i%8===7)for(let j=1;j<4;j++)drum(a+j*beat/4,.22+j*.08,143-j*16)
+    for(let j=0;j<(k>.52?4:2);j++){
+     const hz=f*(j%2?6:4)
+     hit(music,a+j*beat/(k>.52?4:2),.16,t=>(.11+k*.14)*(wave(t*hz)+.54*wave(t*hz*2.01))*Math.min(1,t*160)*dec(-t*21),j%2?.36:-.36)
+    }
+   }
    if(drop)drum(a,.54,69)
    if(i%4!==3||k>.4)drum(a,attack+.19,51)
    if(i%4===3)drum(a+beat/2,.72,76)
@@ -114,14 +123,14 @@
    }
    if(a>2){v+=a;m+=b;samples+=1}
   }
-  const factor=v&&m?Math.min(4,Math.max(.15,Math.sqrt(v/m)*.501187)):1
+  const factor=v&&m?Math.min(4,Math.max(.15,Math.sqrt(v/m)*10**(-4.2/20))):1
   const out=[new Float32Array(buf.length),new Float32Array(buf.length)]
   for(let c=0;c<2;c++)for(let j=0;j<buf.length;j++){
    tracks[2+c][j]*=factor
    out[c][j]=Math.tanh(tracks[c][j]+tracks[2+c][j]+tracks[4+c][j])
   }
   return {out,stems:{voice:tracks.slice(0,2),music:tracks.slice(2,4),effects:tracks.slice(4)},
-    meters:{voiceMusicDb:samples&&m?10*Math.log10(v/(m*factor*factor)):null,effectsRms:Math.sqrt(e/(2*buf.length))}}
+    meters:{voiceRms:Math.sqrt(v/(1920*samples)),musicRms:factor*Math.sqrt(m/(1920*samples)),voiceMusicDb:samples&&m?10*Math.log10(v/(m*factor*factor)):null,effectsRms:Math.sqrt(e/(2*buf.length))}}
  }
  root.NexoraScore={score,mix,route,master,styles}
 })(globalThis)

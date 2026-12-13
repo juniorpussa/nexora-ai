@@ -17,18 +17,44 @@
   if(!r.ok)throw Error(json.error||'Conta sem acesso.')
   return json
  }
+ // Cut only low-energy intervals fully between two aligned words.
+ function compact(voice,chunks){
+  const sr=voice.sampleRate
+  const cuts=[]
+  for(const {at,len} of NX_V5_VOICE_GAPS(voice).gaps){
+   for(let i=1;i<chunks.length;i++){
+    const a=Math.ceil((Math.max(at,chunks[i-1].timestamp[1])+.11)*sr)
+    const b=Math.floor((Math.min(at+len,chunks[i].timestamp[0])-.11)*sr)
+    if(b-a>.10*sr)cuts.push([a,b])
+   }
+  }
+  if(!cuts.length)return voice
+  const out=new AudioBuffer({sampleRate:sr,numberOfChannels:voice.numberOfChannels,length:voice.length-cuts.reduce((n,[a,b])=>n+b-a,0)})
+  for(let k=0;k<out.numberOfChannels;k++){
+   const samples=voice.getChannelData(k)
+   let pos=0,offset=0
+   for(const [a,b] of [...cuts,[voice.length,voice.length]]){
+    out.copyToChannel(samples.subarray(pos,a),k,offset)
+    offset+=a-pos;pos=b
+   }
+  }
+  for(const c of chunks)c.timestamp=c.timestamp.map(t=>t-cuts.reduce((n,[a,b])=>n+(b<=t*sr?b-a:0),0)/sr)
+  return out
+ }
  window.NXStudioMaster=async(plan,times,voiceBytes)=>{
-  const voice=await new OfflineAudioContext(2,720000,48000).decodeAudioData(voiceBytes)
+  let voice=await new OfflineAudioContext(2,720000,48000).decodeAudioData(voiceBytes)
   const chunks=NX11.nativeWords(times)|| (Array.isArray(times)?times.map(w=>({text:w.word||w.text,timestamp:w.timestamp||[w.start??w.start_time,w.end??w.end_time]})):null)
+  if(plan.version===12&&chunks)voice=compact(voice,chunks)
   const g=NX_V5_VOICE_GAPS(voice)
-  const fit=NX11.fitVoice(g.start,Math.max(g.end,chunks?.at(-1)?.timestamp?.[1]||0),15,1.12)
+  if(plan.version===12&&(g.end-g.start<12||g.maxGap>.65))throw Error('Voz curta ou pausa excessiva. Quadros bloqueados.')
+  const fit=NX11.fitVoice(g.start,Math.max(g.end,chunks?.at(-1)?.timestamp?.[1]||0),15,plan.tts?.speed||1.12)
   const blocks=NX11.captions(plan.text,chunks,fit.trim,fit.offset,fit.rate,15)
   if(!plan.text.endsWith(NX11.CTA))throw Error('CTA inválida.')
   const score=NexoraScore.score(15,[],false,plan.theme,plan.title)
   const music=new AudioBuffer({length:720000,numberOfChannels:2,sampleRate:48000})
   score.music.forEach((channel,i)=>music.copyToChannel(channel,i))
-  const items=NX11.direct(Array.from({length:9},(_,cutIdx)=>({cutIdx,clipIdx:cutIdx,type:'video'})))
-  const segments=NX11.align(items,blocks,NX_V5.beatGrid(music,15).beats||[])
+  const items=plan.version===12?null:NX11.direct(Array.from({length:9},(_,cutIdx)=>({cutIdx,clipIdx:cutIdx,type:'video'})))
+  const segments=plan.version===12?NXShots.edit(plan.shots,blocks,NX_V5.beatGrid(music,15).beats||[]):NX11.align(items,blocks,NX_V5.beatGrid(music,15).beats||[])
   const env=Array.from({length:Math.ceil(voice.length/960)},(_,i)=>voice.getChannelData(0).subarray(i*960,i*960+960).some(x=>Math.abs(x)>.07)?.13:0)
   const old=[window.__nxVoiceRate,window.__nxVoiceOffset,window.__nxV5Active]
   let mix
@@ -36,7 +62,7 @@
    window.__nxVoiceRate=fit.rate;window.__nxVoiceOffset=fit.offset;window.__nxV5Active=true
    mix=await window.NX11Mix({totalSec:15,segments,voiceDecodedForSubs:voice,voiceTrimForSubs:fit.trim,voiceEnvelope:env,voiceEnvStepSec:.02,voiceMixedOk:true,soundtrackDecoded:music,soundtrackPreTrimmed:true,withSfx:true,fxOn:true})
    const m=window.__nxAudioMeters
-   if(!mix||!(m?.voiceMusicDb>=4&&m.voiceMusicDb<=8&&m.effectsRms>0))throw Error('Mixagem fora dos limites.')
+   if(!mix||!(m?.voiceMusicDb>=3&&m.voiceMusicDb<=6&&m.effectsRms>0))throw Error('Mixagem fora dos limites.')
   }finally{[window.__nxVoiceRate,window.__nxVoiceOffset,window.__nxV5Active]=old}
   return {segments,blocks,mix}
  }
@@ -53,15 +79,15 @@
   const file=name=>call(uid,'media',{slot:name})
   const pool=async fn=>{
    let next=0,stop=false
-   const run=async()=>{while(next<9&&!stop){try{await fn(next++)}catch(e){stop=true;throw e}}}
+   const run=async()=>{while(next<plan.shots.length&&!stop){try{await fn(next++)}catch(e){stop=true;throw e}}}
    const results=await Promise.allSettled([run(),run()])
    for(const r of results)if(r.status==='rejected')throw r.reason
   }
+  const {inspect}=await import('/visual.mjs')
+  const product=await NXShots.cut(plan.photo)
   status('Verificando a locução e a frase final…')
   const {times}=await slot('voice')
   const {segments,blocks,mix}=await window.NXStudioMaster(plan,times,await (await file('voice')).arrayBuffer())
-  status('Higienizando a referência…')
-  await slot('clean')
   const review=el(area,'div')
   const show=async name=>{
    const img=el(review,'img')
@@ -69,6 +95,7 @@
    img.src=URL.createObjectURL(await file(name))
    await img.decode()
    URL.revokeObjectURL(img.src)
+   return NXShots.sample(img)
   }
   const approve=async label=>{
    status('Confira a fidelidade antes de continuar. As etapas já concluídas podem ter sido cobradas.')
@@ -77,31 +104,37 @@
    review.replaceChildren()
    if(!ok)throw Error('Processamento pausado.')
   }
-  await show('clean')
-  await approve('Aprovar produto higienizado e criar os 9 quadros')
   status('Preparando cenas e Hero Shot…')
   await pool(async i=>{await slot('frame'+i)})
-  for(let i=0;i<9;i++)await show('frame'+i)
+  const previews=[]
+  for(const [i,shot] of plan.shots.entries())previews.push({id:'frame'+i,action:shot.action,start:0,end:1,samples:[await show('frame'+i)]})
+  const issues=inspect(previews)
+  if(issues.length)throw Error(issues.join(', '))
   await approve('Aprovar fidelidade e variedade dos quadros e gerar clipes')
-  status('Processando os nove clipes. Mantenha esta página aberta até a entrada na fila FFmpeg.')
+  status('Processando os 19 clipes. Mantenha esta página aberta até a entrada na fila FFmpeg.')
   const loaded=[]
   try{
    await pool(async i=>{
     await slot('clip'+i)
     const blob=await file('clip'+i)
-    if([2,4,6].includes(i)){
+    if(plan.shots[i].role==='action'){
      const check=await NX_V5.motionAudit(blob)
      if(!check.ok||check.skipped)throw Error('Movimento corporal não confirmado no clipe '+(i+1)+'.')
     }
     loaded[i]={type:'video',blobUrl:URL.createObjectURL(blob)}
    })
+   for(const item of loaded){
+    const video=el(review,'video')
+    video.src=item.blobUrl;video.controls=true;video.muted=true;video.style.width='30%'
+   }
+   await approve('Confirmar ações naturais e distintas, sem pessoas imóveis, rótulos recriados ou textos extras')
    const cloud=await import('/nexora-cloud.js')
    if(window.NexoraSaas.userId()!==uid)throw Error('Sessão alterada.')
-   const mp4=await cloud.enqueue(segments,loaded,mix,blocks,15,status,uid)
+   const mp4=await cloud.enqueue(segments,loaded,mix,blocks,15,status,uid,product)
    const video=el(area,'video')
    video.controls=true;video.src=URL.createObjectURL(mp4);video.style.width='320px'
    const link=el(area,'a','Baixar MP4 de 15 segundos')
-   link.href=video.src;link.download='Nexora-V11.mp4'
+   link.href=video.src;link.download='Nexora-V12.mp4'
    status('MP4 disponível para avaliação.')
   }finally{loaded.forEach(item=>URL.revokeObjectURL(item.blobUrl))}
  }
@@ -139,14 +172,23 @@
    try{
     const f=local.files[0]
     if(f?.size>4000000)throw Error('Foto acima de 4 MB.')
-    const photo=f?await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)}):data.images[choice.value]
+    let photo=f?await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)}):data.images[choice.value]
     if(!photo)throw Error('Falta foto completa do mesmo produto.')
+    let pack
+    for(const src of new Set([photo,...(f?[]:data.images.slice(data.reviewed?1:0))])){
+     try{pack=await NXShots.cut(src);photo=src;break}catch{}
+    }
+    if(!pack)throw Error('Nenhuma referência integral segura. Confira as imagens originais antes de autorizar.')
     const product={title:data.title,productId:data.productId,description:[data.description,data.specs].filter(Boolean).join('. '),photo}
     const q=await call(uid,'quote',product)
     const img=el(detail,'img');img.src=photo;img.style.width='140px'
+    const preview=el(detail,'img');preview.src=URL.createObjectURL(pack);preview.style.width='140px'
+    await preview.decode();URL.revokeObjectURL(preview.src)
+    el(detail,'p','Ao autorizar, confirme que o recorte ao lado do original preserva todo o produto e o rótulo, sem mãos.')
     el(detail,'p',q.text)
+    el(detail,'p','São necessários 19 planos independentes. Reenquadramentos do mesmo clipe não contam como novos planos. O orçamento inclui todos os novos planos.')
     const sum=id=>usd(Math.ceil(q.rows.filter(r=>r.slot.startsWith(id)).reduce((a,r)=>a+r.micro,0)/10000))
-    el(detail,'p','Reserva máxima · '+usd(q.cents)+'\nVoz até '+sum('voice')+' · Higienização '+sum('clean')+' · 9 quadros '+sum('frame')+' · 9 vídeos '+sum('clip')+'\nUma produção de 15 s. Autorização válida por 1 hora. Etapas feitas podem ser cobradas mesmo se a produção parar. Sem nova tentativa paga automática.')
+    el(detail,'p','Reserva máxima · '+usd(q.cents)+'\nVoz até '+sum('voice')+' · Recorte local gratuito · 19 quadros '+sum('frame')+' · 19 vídeos '+sum('clip')+'\nUma produção de 15 s. Autorização válida por 1 hora. Etapas feitas podem ser cobradas mesmo se a produção parar. Sem nova tentativa paga automática.')
     const label=el(detail,'label','Meu limite em US$')
     const limit=el(label,'input');limit.type='number';limit.step='0.01';limit.min=(q.cents/100).toFixed(2);limit.max='100';limit.required=true
     const confirm=el(detail,'label','Confirmo que a foto está completa, aprovo o roteiro e autorizo as despesas até meu limite.')

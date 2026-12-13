@@ -712,6 +712,7 @@
   var OWN_TEXTS = {};
   function scriptFor(input, sec, opts) {
     opts = opts || {}; input = typeof input === "string" ? { title: input } : (input || {});
+    if (+sec===15 && opts.tiktokShop && !opts.legacy && root?.NX12 && (!opts.platform || opts.platform==='tiktok')) return root.NX12.sell(API,input,opts);
     var cls = classify(input), dom = DOM[cls.domain] || DOM.generic, p = productShort(input), rg = wordRange(sec);
     var allF = (input.features || []).filter(Boolean), feats = allF.filter(function (f) { return cls.status !== "ok" || auditCompat({ narration: f }, cls.domain).ok; }).slice(0, 3), tiktok = opts.tiktokShop !== false;
     const channel=String(opts.platform||"tiktok").toLowerCase()

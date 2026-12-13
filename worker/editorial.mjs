@@ -37,6 +37,7 @@ export function titles(caps,seconds){
  let cursor=0
  for(const c of caps){
   const end=Math.min(seconds,c.end),start=Math.max(cursor,c.start)
+  if(c.selective&&(!(end>start)||start!==c.start||end!==c.end||typeof c.text!=='string'||!/^\S+(?: \S+){1,3}$/.test(c.text)))throw Error('Bloco de legenda inválido')
   if(!(end>start)||typeof c.text!=='string')continue
   const words=c.text.toUpperCase().replace(/[{}\\\x00-\x1f]/g,' ').trim().split(/\s+/).filter(Boolean)
   if(!words.length)continue
@@ -55,7 +56,7 @@ export function titles(caps,seconds){
    for(let j=0;j<n;j++){
     const a=t(i+j),b=t(i+j+1)
     if(b-a<.01)throw Error('Tempo de legenda insuficiente')
-    const label=group.map((w,k)=>k===j?'{\\fs42\\c&H'+shade+'&}'+w+'{\\fs36\\c&HFFFFFF&}':w).join(' ')
+    const label=group.map((w,k)=>k===j&&(!c.selective||/\d|^CLIQUE|^SACOLINHA|^EMBAIXO/.test(w)||w.length>=6)?'{\\fs42\\c&H'+shade+'&}'+w+'{\\fs36\\c&HFFFFFF&}':w).join(' ')
     const motion=j===0?'\\move(510,'+(y+8)+',510,'+y+',0,70)\\fad(24,0)':'\\pos(510,'+y+')'
     ass+='Dialogue: 0,'+clock(a)+','+clock(b)+',TV,,0,0,0,,{\\fscx'+scale+motion+'}'+label+'\n'
    }

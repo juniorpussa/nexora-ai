@@ -30,6 +30,9 @@ export function onRequestPost(context){
   return shop(context,parser)
 }
 JS
+git show HEAD:worker/visual.mjs > "$dir/public/visual.mjs"
+git show HEAD:nexora-sales.js > "$dir/nexora-sales.js"
+git show HEAD:nexora-shots.js > "$dir/nexora-shots.js"
 git show HEAD:ops/studio.mjs > "$dir/lib/studio.mjs"
 git show HEAD:nexora-director.js > "$dir/lib/director.cjs"
 git show HEAD:ops/studio-client.js > "$dir/public/studio-client.js"

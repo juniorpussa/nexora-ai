@@ -32,7 +32,7 @@ async function exclusive(key,submit){
   submissions.set(key,task)
   try{return await task}finally{submissions.delete(key)}
 }
-export function masterInputs(segments,loaded,audio,captions,seconds){
+export function masterInputs(segments,loaded,audio,captions,seconds,product){
   const files=new Map()
   const scenes=segments.map(s=>{
     const item=loaded[s.clipIdx]
@@ -40,7 +40,7 @@ export function masterInputs(segments,loaded,audio,captions,seconds){
     if(!files.has(item.blobUrl)) files.set(item.blobUrl,files.size)
     const {z0,z1,pan,anchorY,settle,ramp}=s.v5Move || {}
     return {clip:files.get(item.blobUrl),start:s.sliceStart,end:s.sliceEnd,until:s.end,
-      move:{z0,z1,pan,anchorY,settle,ramp,hero:s.act?.heroFinal}}
+      product:s.act?.product,action:s.act?.key,macro:s.v5Move?.macro,move:{z0,z1,pan,anchorY,settle,ramp,hero:s.act?.heroFinal}}
   })
   const pcm=new Float32Array(seconds*48000*2)
   if(audio){
@@ -48,14 +48,19 @@ export function masterInputs(segments,loaded,audio,captions,seconds){
     for(let i=0;i<Math.min(audio.length,pcm.length/2);i++){pcm[2*i]=l[i];pcm[2*i+1]=r[i]}
   }
   const inputs=[...files].map(([url,clip])=>({name:clip+'.mp4',url}))
+  const sales=seconds===15&&segments.length===19&&segments.every(s=>s.tv12)
+  if(sales){
+    if(product?.type!=='image/png')throw Error('Falta o produto original.')
+    inputs.push({name:'product.png',blob:product})
+  }
   inputs.push({name:'mix.raw',blob:new Blob([pcm],{type:'application/octet-stream'})},
-    {name:'plan.json',blob:json({broadcast:seconds===15&&segments.length===21&&segments.every(s=>s.tv11)?11:0,scenes,seconds,captions:captions.map(c=>({start:c.start,end:c.end,text:c.words.map(w=>w.text).join(' '),times:c.words.map(w=>w.start),accent:c.accent,y:c.y}))})})
+    {name:'plan.json',blob:json({broadcast:sales?12:seconds===15&&segments.length===21&&segments.every(s=>s.tv11)?11:0,scenes,seconds,captions:captions.map(c=>({start:c.start,end:c.end,text:c.words.map(w=>w.text).join(' '),times:c.words.map(w=>w.start),accent:c.accent,y:c.y}))})})
   return inputs
 }
-export async function enqueue(segments,loaded,audio,captions,seconds,status,owner){
+export async function enqueue(segments,loaded,audio,captions,seconds,status,owner,product){
   const {uid,store,sb}=await account()
   if(owner&&owner!==uid)throw Error('Sessão alterada.')
-  const inputs=masterInputs(segments,loaded,audio,captions,seconds)
+  const inputs=masterInputs(segments,loaded,audio,captions,seconds,product)
   status('Verificando se a montagem já foi enviada.')
   let bytes=0
   for(const item of inputs){

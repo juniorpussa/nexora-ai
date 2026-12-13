@@ -5,7 +5,7 @@
  const panel=document.createElement('section')
  panel.style.cssText='margin:12px 0;padding:14px;border:1px solid #6455a7;border-radius:14px;background:#11162b;color:#e4eaff;line-height:1.55;font-size:14px'
  status.after(panel)
- const note='NEXORA V11.0 · TikTok Shop · 15 s · Importação, roteiro e orçamento gratuitos. Geração paga somente para a conta autorizada, após confirmação.'
+ const note='NEXORA V12.0 · TikTok Shop · 15 s · Importação, roteiro e orçamento gratuitos. Geração paga somente para a conta autorizada, após confirmação.'
  panel.textContent=note
  function duration(){
   if(el('minDuration')?.value!=='15')document.querySelector('.nx-dur-pill[data-dur="15"]')?.click()
@@ -51,8 +51,8 @@
    }
    status.textContent='Anúncio lido via '+data.source+' · '+data.images.length+' foto(s). '+(data.images.length?'Confira a referência.':'Foto indisponível. Geração bloqueada.')
    if(window.NX_DIRECTOR && data.title){
-     const script=window.NX_DIRECTOR.scriptFor({title:data.title,description:[data.description,data.specs].filter(Boolean).join('. ')},15,{platform:'tiktok',tiktokShop:true,seed:data.productId})
-     if(!window.NX11||!window.NX_V5||!window.NexoraScore||window.NX11.close(script.text,'tiktok')!==script.text)throw Error('Roteiro ou motor V11 incompleto. Geração bloqueada.')
+     const script=window.NX12.sell(window.NX_DIRECTOR,{title:data.title,description:[data.description,data.specs].filter(Boolean).join('. ')},{platform:'tiktok',tiktokShop:true,seed:data.productId})
+     if(!window.NXShots||!window.NX11||!window.NX_V5||!window.NexoraScore||!script.text.endsWith(window.NX11.CTA))throw Error('Roteiro ou motor V12 incompleto. Geração bloqueada.')
      const plan=document.createElement('div')
      plan.textContent='Roteiro preliminar · '+script.palavras+' palavras · '+script.text.length+' caracteres · '+script.text
      panel.append(plan)
