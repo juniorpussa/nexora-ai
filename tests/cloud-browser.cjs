@@ -50,7 +50,7 @@ async function main(){
         download:async k=>({data:testStore.get(k.split('/').pop())})
       }
       window.NexoraSaas.client=()=>({auth:{getUser:async()=>({data:{user:{id:'u'}}})},storage:{from:()=>store},
-        from:()=>({insert:async()=>{window.queued=true;return {}}})})
+        from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null})})}),insert:async()=>{window.queued=true;return {}}})})
       const png=document.createElement('canvas').toDataURL()
       window.__nxHookSkip=true
       window.setUploadedProduct(png,png.split(',')[1],'image/png',true)

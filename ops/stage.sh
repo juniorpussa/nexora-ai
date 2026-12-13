@@ -2,6 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NX_STAGE_REF=sslzzblmyiggkyavuxrm
+   if [[ ${1:-local} == preview && ${NX_ROTATION_CONFIRMED:-} != "cloudflare-and-db" ]]; then
+     echo 'Preview bloqueado até confirmar a rotação do token Cloudflare e da senha do banco.' >&2
+     exit 3
+   fi
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 mkdir -p "$dir/public" "$dir/functions/api"

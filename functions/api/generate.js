@@ -4086,7 +4086,7 @@ async function linkCacheGet(env, productId) {
   try {
     if (!productId || !/^\d{6,24}$/.test(productId) || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
     const r = await fetch(`${env.SUPABASE_URL}/rest/v1/tiktok_link_cache?product_id=eq.${productId}&select=data,updated_at&limit=1`, {
-      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, ...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_') ? {} : {Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`}) },
     });
     if (!r.ok) return null;
     const row = (await r.json())?.[0];
@@ -4101,7 +4101,7 @@ async function linkCachePut(env, productId, data) {
     if (!productId || !/^\d{6,24}$/.test(productId) || !data || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
     await fetch(`${env.SUPABASE_URL}/rest/v1/tiktok_link_cache?on_conflict=product_id`, {
       method: "POST",
-      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, ...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_') ? {} : {Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`}), "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({ product_id: productId, data, updated_at: new Date().toISOString() }),
     });
   } catch (_) {}
@@ -5106,7 +5106,7 @@ async function deductUserCredits(env, userId, amount, task, description) {
     headers: {
       "Content-Type": "application/json",
       apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      ...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_') ? {} : {Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`}),
     },
     body: JSON.stringify({
       p_user_id: userId,
@@ -5139,7 +5139,7 @@ async function refundUserCredits(env, userId, amount, task, reason) {
       headers: {
         "Content-Type": "application/json",
         apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+        ...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_') ? {} : {Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`}),
       },
       body: JSON.stringify({
         p_user_id: userId,
@@ -5156,7 +5156,7 @@ async function refundUserCredits(env, userId, amount, task, reason) {
         {
           headers: {
             apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-            Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+            ...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_') ? {} : {Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`}),
           },
         }
       );
@@ -5170,7 +5170,7 @@ async function refundUserCredits(env, userId, amount, task, reason) {
             headers: {
               "Content-Type": "application/json",
               apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-              Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+              ...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_') ? {} : {Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`}),
             },
             body: JSON.stringify({ credits: cur + amount }),
           }
@@ -5931,7 +5931,7 @@ async function verifyV5Token(env, token, uid) {
 async function readUserCredits(env, userId) {
   try {
     const r = await fetch(`${env.SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=credits`, {
-      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, ...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_') ? {} : {Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`}) },
     });
     if (!r.ok) return null;
     const rows = await r.json();
@@ -5944,7 +5944,7 @@ async function readUserCredits(env, userId) {
 const V5_JOB_TTL_MS = 30 * 60 * 1000;
 const V5_RESUME_TTL_MS = 7 * 24 * 3600 * 1000; // v8.2: janela de RETOMADA explícita (só jobs 'done' do mesmo usuário e da mesma produção)
 const v5RunId = (x) => String(x || "").replace(/[^A-Za-z0-9_|:.\-]/g, "").slice(0, 80);
-function v5JobHeaders(env, extra) { return { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(extra || {}) }; }
+function v5JobHeaders(env, extra) { return { apikey: env.SUPABASE_SERVICE_ROLE_KEY, ...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_') ? {} : {Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`}), "Content-Type": "application/json", ...(extra || {}) }; }
 async function v5JobPut(env, userId, clientRun, step, fields) {
   try {
     const run = v5RunId(clientRun);

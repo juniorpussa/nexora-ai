@@ -1,0 +1,1096 @@
+{
+  "mode": "preflight-only",
+  "seconds": 15,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "productFrames": 351,
+  "clips": [
+    {
+      "kind": "b1",
+      "variant": 0,
+      "label": "Bloco 1 • Gancho & Palco do Produto (Kling 3.0 Pro FLF)"
+    },
+    {
+      "kind": "bp",
+      "variant": 0,
+      "label": "Produto 1 • Plataforma premium (Kling 2.6 Pro)"
+    },
+    {
+      "kind": "b2",
+      "variant": 0,
+      "demo": false,
+      "label": "Bloco 2.1 • Cena 1 com o produto (Kling 2.6 Pro)"
+    },
+    {
+      "kind": "bp",
+      "variant": 1,
+      "label": "Produto 2 • Plataforma premium (Kling 2.6 Pro)"
+    },
+    {
+      "kind": "b2",
+      "variant": 1,
+      "demo": true,
+      "label": "Bloco 2.2 • Demonstração real de uso (Kling 2.6 Pro)"
+    },
+    {
+      "kind": "bp",
+      "variant": 2,
+      "label": "Produto 3 • Plataforma premium (Kling 2.6 Pro)"
+    },
+    {
+      "kind": "b2",
+      "variant": 2,
+      "demo": false,
+      "label": "Bloco 2.3 • Cena 3 com o produto (Kling 2.6 Pro)"
+    },
+    {
+      "kind": "bp",
+      "variant": 3,
+      "label": "Produto 4 • Plataforma premium (Kling 2.6 Pro)"
+    },
+    {
+      "kind": "b3",
+      "variant": 0,
+      "label": "Bloco 3 • Hero Superstar (FLUX.2 Edit + Kling 2.6 Pro)"
+    }
+  ],
+  "shots": [
+    {
+      "id": "P01",
+      "clipe": 0,
+      "tipoCena": "gancho_e_palco",
+      "objetivoComercial": "supergancho visual + identificação antecipada do produto",
+      "modelo": "Kling 3.0 Pro (first-last-frame)",
+      "quadros": [
+        0,
+        29
+      ],
+      "duracaoS": 1,
+      "produtoReconhecivel": true,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.04,
+        "escalaFinal": 1.065,
+        "deslocamentoPx1080": 20,
+        "direcao": "direita",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.05,
+          "dur": 0.1,
+          "micro": false
+        },
+        "whipPan": null,
+        "speedRamp": false,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "hard_cut",
+      "whoosh": {
+        "nivel": 0,
+        "impacto": true,
+        "transicao": "hard_cut",
+        "id": "W01",
+        "tipo": "rapido",
+        "quadroDoCorte": 0,
+        "corteMs": 0,
+        "inicioMs": 0,
+        "impactoMs": 0,
+        "duracaoMs": 200,
+        "pan": "dir→esq"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P02",
+      "clipe": 0,
+      "tipoCena": "gancho_e_palco",
+      "objetivoComercial": "supergancho visual + identificação antecipada do produto",
+      "modelo": "Kling 3.0 Pro (first-last-frame)",
+      "quadros": [
+        30,
+        68
+      ],
+      "duracaoS": 1.3,
+      "produtoReconhecivel": false,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.07,
+        "escalaFinal": 1,
+        "deslocamentoPx1080": -10,
+        "direcao": "esquerda",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.03,
+          "dur": 0.15,
+          "micro": true
+        },
+        "whipPan": null,
+        "speedRamp": false,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "match_cut",
+      "whoosh": {
+        "nivel": 0,
+        "impacto": false,
+        "transicao": "match_cut",
+        "id": "W02",
+        "tipo": "rapido",
+        "quadroDoCorte": 30,
+        "corteMs": 1000,
+        "inicioMs": 900,
+        "impactoMs": 1000,
+        "duracaoMs": 200,
+        "pan": "esq→dir"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "sem produto adulterado/alucinado",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P03",
+      "clipe": 0,
+      "tipoCena": "gancho_e_palco",
+      "objetivoComercial": "supergancho visual + identificação antecipada do produto",
+      "modelo": "Kling 3.0 Pro (first-last-frame)",
+      "quadros": [
+        69,
+        102
+      ],
+      "duracaoS": 1.15,
+      "produtoReconhecivel": true,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.04,
+        "escalaFinal": 1.065,
+        "deslocamentoPx1080": -20,
+        "direcao": "esquerda",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.04,
+          "dur": 0.25,
+          "micro": true
+        },
+        "whipPan": null,
+        "speedRamp": false,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "light_sweep",
+      "whoosh": {
+        "nivel": 0.55,
+        "impacto": false,
+        "transicao": "light_sweep",
+        "id": "W03",
+        "tipo": "reverso",
+        "quadroDoCorte": 69,
+        "corteMs": 2300,
+        "inicioMs": 2020,
+        "impactoMs": 2300,
+        "duracaoMs": 280,
+        "pan": "esq→dir"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P04",
+      "clipe": 0,
+      "tipoCena": "gancho_e_palco",
+      "objetivoComercial": "supergancho visual + identificação antecipada do produto",
+      "modelo": "Kling 3.0 Pro (first-last-frame)",
+      "quadros": [
+        103,
+        137
+      ],
+      "duracaoS": 1.15,
+      "produtoReconhecivel": true,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.045,
+        "escalaFinal": 1.07,
+        "deslocamentoPx1080": 20,
+        "direcao": "direita",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.02,
+          "dur": 0.2,
+          "micro": true
+        },
+        "whipPan": null,
+        "speedRamp": false,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "hard_cut",
+      "whoosh": {
+        "nivel": 0,
+        "impacto": false,
+        "transicao": "hard_cut",
+        "id": "W04",
+        "tipo": "rapido",
+        "quadroDoCorte": 103,
+        "corteMs": 3433,
+        "inicioMs": 3333,
+        "impactoMs": 3433,
+        "duracaoMs": 200,
+        "pan": "dir→esq"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P05",
+      "clipe": 1,
+      "tipoCena": "apresentacao_produto",
+      "objetivoComercial": "produto reconhecível em ambiente premium (órbita/macro do rótulo)",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        138,
+        157
+      ],
+      "duracaoS": 0.65,
+      "produtoReconhecivel": true,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.03,
+        "escalaFinal": 1.06,
+        "deslocamentoPx1080": -22,
+        "direcao": "esquerda",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.060000000000000005,
+          "dur": 0.12,
+          "micro": false
+        },
+        "whipPan": {
+          "dir": 1,
+          "dur": 0.18
+        },
+        "speedRamp": false,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "punch_out",
+      "whoosh": {
+        "nivel": 0.5,
+        "impacto": false,
+        "transicao": "punch_out",
+        "id": "W05",
+        "tipo": "descendente",
+        "quadroDoCorte": 138,
+        "corteMs": 4600,
+        "inicioMs": 4500,
+        "impactoMs": 4600,
+        "duracaoMs": 280,
+        "pan": "esq→dir"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P06",
+      "clipe": 1,
+      "tipoCena": "apresentacao_produto",
+      "objetivoComercial": "produto reconhecível em ambiente premium (órbita/macro do rótulo)",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        158,
+        176
+      ],
+      "duracaoS": 0.65,
+      "produtoReconhecivel": true,
+      "macro": true,
+      "camera": {
+        "escalaInicial": 1.04,
+        "escalaFinal": 1.12,
+        "deslocamentoPx1080": 12,
+        "direcao": "direita",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.04,
+          "dur": 0.18,
+          "micro": true
+        },
+        "whipPan": null,
+        "speedRamp": true,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "macro_reveal",
+      "whoosh": {
+        "nivel": 0,
+        "impacto": false,
+        "transicao": "macro_reveal",
+        "id": "W06",
+        "tipo": "metalico",
+        "quadroDoCorte": 158,
+        "corteMs": 5267,
+        "inicioMs": 5167,
+        "impactoMs": 5267,
+        "duracaoMs": 240,
+        "pan": "dir→esq"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P07",
+      "clipe": 2,
+      "tipoCena": "acao_real",
+      "objetivoComercial": "contexto de uso com personagem em movimento real (produto é a estrela, a ação o valoriza)",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        177,
+        196
+      ],
+      "duracaoS": 0.667,
+      "produtoReconhecivel": false,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.1,
+        "escalaFinal": 1.02,
+        "deslocamentoPx1080": 14,
+        "direcao": "direita",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.05,
+          "dur": 0.1,
+          "micro": false
+        },
+        "whipPan": null,
+        "speedRamp": true,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "light_sweep",
+      "whoosh": {
+        "nivel": 0.55,
+        "impacto": true,
+        "transicao": "light_sweep",
+        "id": "W07",
+        "tipo": "reverso",
+        "quadroDoCorte": 177,
+        "corteMs": 5900,
+        "inicioMs": 5620,
+        "impactoMs": 5900,
+        "duracaoMs": 280,
+        "pan": "dir→esq"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "sem produto adulterado/alucinado",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P08",
+      "clipe": 3,
+      "tipoCena": "apresentacao_produto",
+      "objetivoComercial": "produto reconhecível em ambiente premium (órbita/macro do rótulo)",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        197,
+        216
+      ],
+      "duracaoS": 0.65,
+      "produtoReconhecivel": true,
+      "macro": true,
+      "camera": {
+        "escalaInicial": 1.04,
+        "escalaFinal": 1.12,
+        "deslocamentoPx1080": -12,
+        "direcao": "esquerda",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.060000000000000005,
+          "dur": 0.15,
+          "micro": false
+        },
+        "whipPan": null,
+        "speedRamp": true,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "punch_in",
+      "whoosh": {
+        "nivel": 0,
+        "impacto": false,
+        "transicao": "punch_in",
+        "id": "W08",
+        "tipo": "rapido",
+        "quadroDoCorte": 197,
+        "corteMs": 6567,
+        "inicioMs": 6467,
+        "impactoMs": 6567,
+        "duracaoMs": 200,
+        "pan": "esq→dir"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P09",
+      "clipe": 3,
+      "tipoCena": "apresentacao_produto",
+      "objetivoComercial": "produto reconhecível em ambiente premium (órbita/macro do rótulo)",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        217,
+        235
+      ],
+      "duracaoS": 0.65,
+      "produtoReconhecivel": true,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.03,
+        "escalaFinal": 1.06,
+        "deslocamentoPx1080": 22,
+        "direcao": "direita",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.04,
+          "dur": 0.25,
+          "micro": true
+        },
+        "whipPan": null,
+        "speedRamp": false,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "hard_cut",
+      "whoosh": {
+        "nivel": 0,
+        "impacto": false,
+        "transicao": "hard_cut",
+        "id": "W09",
+        "tipo": "rapido",
+        "quadroDoCorte": 217,
+        "corteMs": 7233,
+        "inicioMs": 7133,
+        "impactoMs": 7233,
+        "duracaoMs": 200,
+        "pan": "dir→esq"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P10",
+      "clipe": 4,
+      "tipoCena": "acao_real",
+      "objetivoComercial": "contexto de uso com personagem em movimento real (produto é a estrela, a ação o valoriza)",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        236,
+        255
+      ],
+      "duracaoS": 0.667,
+      "produtoReconhecivel": false,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.02,
+        "escalaFinal": 1.08,
+        "deslocamentoPx1080": -14,
+        "direcao": "esquerda",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.06,
+          "dur": 0.2,
+          "micro": false
+        },
+        "whipPan": null,
+        "speedRamp": false,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "light_sweep",
+      "whoosh": {
+        "nivel": 0.55,
+        "impacto": true,
+        "transicao": "light_sweep",
+        "id": "W10",
+        "tipo": "reverso",
+        "quadroDoCorte": 236,
+        "corteMs": 7867,
+        "inicioMs": 7587,
+        "impactoMs": 7867,
+        "duracaoMs": 280,
+        "pan": "esq→dir"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "sem produto adulterado/alucinado",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P11",
+      "clipe": 5,
+      "tipoCena": "apresentacao_produto",
+      "objetivoComercial": "produto reconhecível em ambiente premium (órbita/macro do rótulo)",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        256,
+        275
+      ],
+      "duracaoS": 0.65,
+      "produtoReconhecivel": true,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.03,
+        "escalaFinal": 1.06,
+        "deslocamentoPx1080": 22,
+        "direcao": "direita",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.060000000000000005,
+          "dur": 0.12,
+          "micro": false
+        },
+        "whipPan": {
+          "dir": -1,
+          "dur": 0.18
+        },
+        "speedRamp": false,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "beat_cut",
+      "whoosh": {
+        "nivel": 0,
+        "impacto": false,
+        "transicao": "beat_cut",
+        "id": "W11",
+        "tipo": "rapido",
+        "quadroDoCorte": 256,
+        "corteMs": 8533,
+        "inicioMs": 8433,
+        "impactoMs": 8533,
+        "duracaoMs": 200,
+        "pan": "dir→esq"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P12",
+      "clipe": 5,
+      "tipoCena": "apresentacao_produto",
+      "objetivoComercial": "produto reconhecível em ambiente premium (órbita/macro do rótulo)",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        276,
+        294
+      ],
+      "duracaoS": 0.65,
+      "produtoReconhecivel": true,
+      "macro": true,
+      "camera": {
+        "escalaInicial": 1.04,
+        "escalaFinal": 1.12,
+        "deslocamentoPx1080": -12,
+        "direcao": "esquerda",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.04,
+          "dur": 0.18,
+          "micro": true
+        },
+        "whipPan": null,
+        "speedRamp": true,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "macro_reveal",
+      "whoosh": {
+        "nivel": 0.7,
+        "impacto": false,
+        "transicao": "macro_reveal",
+        "id": "W12",
+        "tipo": "metalico",
+        "quadroDoCorte": 276,
+        "corteMs": 9200,
+        "inicioMs": 9100,
+        "impactoMs": 9200,
+        "duracaoMs": 240,
+        "pan": "esq→dir"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P13",
+      "clipe": 6,
+      "tipoCena": "acao_real",
+      "objetivoComercial": "contexto de uso com personagem em movimento real (produto é a estrela, a ação o valoriza)",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        295,
+        314
+      ],
+      "duracaoS": 0.667,
+      "produtoReconhecivel": false,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.12,
+        "escalaFinal": 1.04,
+        "deslocamentoPx1080": 14,
+        "direcao": "direita",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.05,
+          "dur": 0.1,
+          "micro": false
+        },
+        "whipPan": {
+          "dir": -1,
+          "dur": 0.13333333333333333
+        },
+        "speedRamp": true,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "whip_h",
+      "whoosh": {
+        "nivel": 0,
+        "impacto": true,
+        "transicao": "whip_h",
+        "id": "W13",
+        "tipo": "lateral",
+        "quadroDoCorte": 295,
+        "corteMs": 9833,
+        "inicioMs": 9733,
+        "impactoMs": 9833,
+        "duracaoMs": 280,
+        "pan": "dir→esq"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "sem produto adulterado/alucinado",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P14",
+      "clipe": 7,
+      "tipoCena": "apresentacao_produto",
+      "objetivoComercial": "produto reconhecível em ambiente premium (órbita/macro do rótulo)",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        315,
+        334
+      ],
+      "duracaoS": 0.65,
+      "produtoReconhecivel": true,
+      "macro": true,
+      "camera": {
+        "escalaInicial": 1.04,
+        "escalaFinal": 1.12,
+        "deslocamentoPx1080": -12,
+        "direcao": "esquerda",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.060000000000000005,
+          "dur": 0.15,
+          "micro": false
+        },
+        "whipPan": null,
+        "speedRamp": true,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "light_sweep",
+      "whoosh": {
+        "nivel": 0.55,
+        "impacto": false,
+        "transicao": "light_sweep",
+        "id": "W14",
+        "tipo": "reverso",
+        "quadroDoCorte": 315,
+        "corteMs": 10500,
+        "inicioMs": 10220,
+        "impactoMs": 10500,
+        "duracaoMs": 280,
+        "pan": "esq→dir"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P15",
+      "clipe": 7,
+      "tipoCena": "apresentacao_produto",
+      "objetivoComercial": "produto reconhecível em ambiente premium (órbita/macro do rótulo)",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        335,
+        353
+      ],
+      "duracaoS": 0.65,
+      "produtoReconhecivel": true,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.03,
+        "escalaFinal": 1.06,
+        "deslocamentoPx1080": 22,
+        "direcao": "direita",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.04,
+          "dur": 0.25,
+          "micro": true
+        },
+        "whipPan": null,
+        "speedRamp": false,
+        "estabiliza": false
+      },
+      "transicaoDeEntrada": "punch_out",
+      "whoosh": {
+        "nivel": 0,
+        "impacto": false,
+        "transicao": "punch_out",
+        "id": "W15",
+        "tipo": "descendente",
+        "quadroDoCorte": 335,
+        "corteMs": 11167,
+        "inicioMs": 11067,
+        "impactoMs": 11167,
+        "duracaoMs": 280,
+        "pan": "dir→esq"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    },
+    {
+      "id": "P16",
+      "clipe": 8,
+      "tipoCena": "hero_final",
+      "objetivoComercial": "ápice comercial: marca legível + CTA até o último quadro",
+      "modelo": "Kling 2.6 Pro (imagem→vídeo)",
+      "quadros": [
+        354,
+        449
+      ],
+      "duracaoS": 3.2,
+      "produtoReconhecivel": true,
+      "macro": false,
+      "camera": {
+        "escalaInicial": 1.03,
+        "escalaFinal": 1.06,
+        "deslocamentoPx1080": -24,
+        "direcao": "esquerda",
+        "curva": "easeInOutCubic",
+        "punch": {
+          "amt": 0.05,
+          "dur": 0.2,
+          "micro": false
+        },
+        "whipPan": null,
+        "speedRamp": false,
+        "estabiliza": true
+      },
+      "transicaoDeEntrada": "beat_cut",
+      "whoosh": {
+        "nivel": 0.55,
+        "impacto": true,
+        "transicao": "beat_cut",
+        "id": "W16",
+        "tipo": "rapido",
+        "quadroDoCorte": 354,
+        "corteMs": 11800,
+        "inicioMs": 11700,
+        "impactoMs": 11800,
+        "duracaoMs": 200,
+        "pan": "esq→dir"
+      },
+      "distanciaBatidaMs": null,
+      "criteriosAprovacao": [
+        "movimento real mensurável",
+        "sem congelamento (>0,4s)",
+        "rótulo/marca legíveis e sem deformação",
+        "sem mão indevida na borda",
+        "sem personagem estático"
+      ]
+    }
+  ],
+  "cues": [
+    {
+      "idx": 0,
+      "t": 0,
+      "quadro": 0,
+      "transicao": "hard_cut",
+      "frames": 0,
+      "whoosh": null,
+      "impacto": true,
+      "pan": 1
+    },
+    {
+      "idx": 1,
+      "t": 1,
+      "quadro": 30,
+      "transicao": "match_cut",
+      "frames": 0,
+      "whoosh": null,
+      "impacto": false,
+      "pan": -1
+    },
+    {
+      "idx": 2,
+      "t": 2.3,
+      "quadro": 69,
+      "transicao": "light_sweep",
+      "frames": 7,
+      "whoosh": {
+        "nivel": 0.55,
+        "kind": 4,
+        "dur": 0.28
+      },
+      "impacto": false,
+      "pan": -1
+    },
+    {
+      "idx": 3,
+      "t": 3.4333,
+      "quadro": 103,
+      "transicao": "hard_cut",
+      "frames": 0,
+      "whoosh": null,
+      "impacto": false,
+      "pan": 1
+    },
+    {
+      "idx": 4,
+      "t": 4.6,
+      "quadro": 138,
+      "transicao": "punch_out",
+      "frames": 7,
+      "whoosh": {
+        "nivel": 0.5,
+        "kind": 5,
+        "dur": 0.28
+      },
+      "impacto": false,
+      "pan": -1
+    },
+    {
+      "idx": 5,
+      "t": 5.2667,
+      "quadro": 158,
+      "transicao": "macro_reveal",
+      "frames": 5,
+      "whoosh": null,
+      "impacto": false,
+      "pan": 1
+    },
+    {
+      "idx": 6,
+      "t": 5.9,
+      "quadro": 177,
+      "transicao": "light_sweep",
+      "frames": 7,
+      "whoosh": {
+        "nivel": 0.55,
+        "kind": 4,
+        "dur": 0.28
+      },
+      "impacto": true,
+      "pan": 1
+    },
+    {
+      "idx": 7,
+      "t": 6.5667,
+      "quadro": 197,
+      "transicao": "punch_in",
+      "frames": 5,
+      "whoosh": null,
+      "impacto": false,
+      "pan": -1
+    },
+    {
+      "idx": 8,
+      "t": 7.2333,
+      "quadro": 217,
+      "transicao": "hard_cut",
+      "frames": 0,
+      "whoosh": null,
+      "impacto": false,
+      "pan": 1
+    },
+    {
+      "idx": 9,
+      "t": 7.8667,
+      "quadro": 236,
+      "transicao": "light_sweep",
+      "frames": 6,
+      "whoosh": {
+        "nivel": 0.55,
+        "kind": 4,
+        "dur": 0.28
+      },
+      "impacto": true,
+      "pan": -1
+    },
+    {
+      "idx": 10,
+      "t": 8.5333,
+      "quadro": 256,
+      "transicao": "beat_cut",
+      "frames": 4,
+      "whoosh": null,
+      "impacto": false,
+      "pan": 1
+    },
+    {
+      "idx": 11,
+      "t": 9.2,
+      "quadro": 276,
+      "transicao": "macro_reveal",
+      "frames": 7,
+      "whoosh": {
+        "nivel": 0.7,
+        "kind": 2,
+        "dur": 0.24
+      },
+      "impacto": false,
+      "pan": -1
+    },
+    {
+      "idx": 12,
+      "t": 9.8333,
+      "quadro": 295,
+      "transicao": "whip_h",
+      "frames": 4,
+      "whoosh": null,
+      "impacto": true,
+      "pan": 1
+    },
+    {
+      "idx": 13,
+      "t": 10.5,
+      "quadro": 315,
+      "transicao": "light_sweep",
+      "frames": 6,
+      "whoosh": {
+        "nivel": 0.55,
+        "kind": 4,
+        "dur": 0.28
+      },
+      "impacto": false,
+      "pan": -1
+    },
+    {
+      "idx": 14,
+      "t": 11.1667,
+      "quadro": 335,
+      "transicao": "punch_out",
+      "frames": 5,
+      "whoosh": null,
+      "impacto": false,
+      "pan": 1
+    },
+    {
+      "idx": 15,
+      "t": 11.8,
+      "quadro": 354,
+      "transicao": "beat_cut",
+      "frames": 3,
+      "whoosh": {
+        "nivel": 0.55,
+        "kind": 0,
+        "dur": 0.2
+      },
+      "impacto": true,
+      "pan": -1
+    }
+  ],
+  "budget": {
+    "sec": 15,
+    "fal": {
+      "base": 4.84,
+      "contingencia": 0.7,
+      "totalPool": 5.54,
+      "nanoBananaMockups": 6,
+      "klingClipes": 9
+    },
+    "voz": 0.17,
+    "openrouter": 0.14,
+    "auditoriaTemporal": 0,
+    "auditoriaTemporalNota": "10 quadros/clipe analisados localmente (sem API paga); nenhuma chamada extra",
+    "total": 5.85,
+    "premissas": {
+      "voz_por_1000_caracteres": 0.3,
+      "openrouter_chamada": 0.004,
+      "openrouter_visao_chamada": 0.006
+    },
+    "observacao": "estimativa; o custo efetivo cobrado pela fal/ElevenLabs/OpenRouter não é lido de volta"
+  }
+}

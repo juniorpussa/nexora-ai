@@ -8,10 +8,10 @@ const heartbeat=process.env.NX_HEARTBEAT
 function safeError(e){
   return /^Storage\/REST [0-9]{3}$/.test(e.message) ? e.message : 'Falha no processamento ou na conexão'
 }
-if(!key || !url?.startsWith('https://')) throw Error('Configure Supabase')
+if(!key || key.startsWith('sb_publishable_') || !url?.startsWith('https://')) throw Error('Configure Supabase')
 async function call(path,method='GET',body,type='application/json',limit=52428800){
   const response=await fetch(url+path,{method,body,signal:AbortSignal.timeout(45000),
-    headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':type},redirect:'error'})
+    headers:{apikey:key,...(key.startsWith('sb_')?{}:{Authorization:'Bearer '+key}),'Content-Type':type},redirect:'error'})
   if(!response.ok || Number(response.headers.get('content-length'))>limit) throw Error('Storage/REST '+response.status)
   const chunks=[]
   let bytes=0
@@ -54,12 +54,14 @@ async function processJob(job){
     JSON.stringify({state,elapsed_ms,finished_at:state==='queued'?null:new Date().toISOString()}))
   console.log(job.id,state,elapsed_ms)
 }
+let busy=0
 async function loop(){
   for(;;){
     try{
       const [job]=JSON.parse(await call('/rest/v1/rpc/nx_claim_render','POST','{}'))
-      if(heartbeat) await writeFile(heartbeat,job?'busy':'idle',{mode:0o600}).catch(()=>console.error('Falha no monitor'))
-      if(job){await processJob(job);continue}
+      if(job) busy++
+      if(heartbeat) await writeFile(heartbeat,busy?'busy':'idle',{mode:0o600}).catch(()=>console.error('Falha no monitor'))
+      if(job){try{await processJob(job)}finally{busy--}continue}
     }catch(e){console.error(safeError(e))}
     await sleep(5000)
   }

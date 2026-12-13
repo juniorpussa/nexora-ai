@@ -3,6 +3,7 @@ services:
   render:
     build: ../worker
     image: nexora-worker:v101
+    command: ["sh", "-ec", 'test "$$NX_ROTATION_CONFIRMED" = "cloudflare-and-db" && exec node main.mjs']
     restart: unless-stopped
     init: true
     read_only: true
@@ -14,6 +15,7 @@ services:
     pids_limit: 192
     environment:
       CONCURRENCY: "1"
+      NX_ROTATION_CONFIRMED: ${NX_ROTATION_CONFIRMED:?rotação de credenciais pendente}
       SUPABASE_URL: https://sslzzblmyiggkyavuxrm.supabase.co
       SUPABASE_SERVICE_ROLE_KEY_FILE: /run/secrets/stage_key
       NX_HEARTBEAT: /tmp/nx-heartbeat
