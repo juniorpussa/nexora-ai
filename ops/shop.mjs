@@ -7,11 +7,12 @@ function safe(value,image=false){
     !(image?cdns.some(d=>u.hostname.endsWith('.'+d)):shops.includes(u.hostname))) throw Error('host')
  return u
 }
-async function read(url,image,signal){
+async function read(url,image,signal,trace=[]){
  for(let i=0;i<7;i++){
   const u=safe(url,image)
   const response=await fetch(u,{signal,redirect:'manual',headers:{Accept:image?'image/jpeg,image/png,image/webp':'text/html','Accept-Language':'pt-BR,pt;q=0.9'}})
   const location=response.headers.get('location')
+  trace.push({domain:u.hostname,status:response.status,kind:u.pathname.startsWith('/login')?'login':u.pathname.includes('product')?'product':'share'})
   if(response.status>=300&&response.status<400&&location){
     await response.body?.cancel()
     url=new URL(location,u)
@@ -40,6 +41,7 @@ export async function shop({request,env},parser){
  const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
  const auth=request.headers.get('Authorization')||''
  if(!/^Bearer [^ ]+$/.test(auth))return reply({error:'Entre na conta de homologação.'},401)
+ const trace=[]
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),24000)
  try{
@@ -52,12 +54,13 @@ export async function shop({request,env},parser){
    start=safe(url)
    if(!/^\/(?:Z|t\/|@|shop\/|view\/product\/|product\/|v\/)/i.test(start.pathname))throw Error()
   }catch{return reply({error:'Cole o link HTTPS do produto TikTok Shop.'},400)}
-  const page=await read(start,false,controller.signal)
+  const page=await read(start,false,controller.signal,trace)
   const html=new TextDecoder().decode(page.bytes)
   const shared=parser.unwrapTikTokLogin(page.url)
   const item=parser.extractFromHtml(html,page.url)
   const productId=shared?.productId||parser.extractTikTokProductId(page.url,html)
   const title=(shared?.title||item.title||'').trim().slice(0,220)
+  trace.push({size:page.bytes.length,id:!!productId,title:!!title,shared:!!shared,images:item.images.length})
   if(!/^\d{8,24}$/.test(productId)||!title||/captcha|security check|verify to continue|^TikTok( Shop)?$/i.test(title))throw Error('incomplete')
   const images=[]
   for(const src of new Set([shared?.image,...item.images].filter(Boolean).slice(0,6))){
@@ -68,6 +71,6 @@ export async function shop({request,env},parser){
    }catch{}
   }
   return reply({productId,title,description:item.description?.slice(0,1200),specs:item.props?.slice(0,500),images,source:shared?'cartão compartilhado':'página pública'})
- }catch{return reply({error:'O TikTok não disponibilizou dados suficientes neste link público. Nenhuma geração foi solicitada.'},422)}
+ }catch(error){return reply({stage:{trace,reason:['redirect','incomplete','host','unavailable','empty','size'].includes(error.message)?error.message:'read'},error:'O TikTok não disponibilizou dados suficientes neste link público. Nenhuma geração foi solicitada.'},422)}
  finally{clearTimeout(timer)}
 }
