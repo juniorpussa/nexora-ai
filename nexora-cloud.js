@@ -22,6 +22,16 @@ async function renderId(inputs){
   return [h.slice(0,8),h.slice(8,12),'8'+h.slice(13,16),
     (8|(parseInt(h[16],16)&3)).toString(16)+h.slice(17,20),h.slice(20,32)].join('-')
 }
+// Serialize only the upload and insertion, never the long wait for rendering.
+const submissions=new Map()
+async function exclusive(key,submit){
+  if(globalThis.navigator?.locks?.request)
+    return navigator.locks.request('nx-render:'+key,submit)
+  if(submissions.has(key))return submissions.get(key)
+  const task=submit()
+  submissions.set(key,task)
+  try{return await task}finally{submissions.delete(key)}
+}
 export async function enqueue(segments,loaded,audio,captions,seconds,status){
   const {uid,store,sb}=await account()
   const files=new Map()
@@ -51,33 +61,36 @@ export async function enqueue(segments,loaded,audio,captions,seconds,status){
   }
   const key=['nx-render-v1',uid,...inputs.map(i=>[i.name,i.hash])]
   const queue=sb.from('nx_renders')
-  let id,existing
-  for(let retry=0;retry<10;retry++){
-    id=await renderId([...key,retry])
-    existing=await checked(queue.select('state,attempts').eq('id',id).maybeSingle())
-    if(existing?.state!=='failed')break
-  }
-  if(existing?.state==='failed')throw Error('Falhas repetidas. Revise os arquivos antes de tentar novamente.')
-  if(existing?.state==='done')return checked(store.download(path(uid,{id,attempts:existing.attempts})))
-  if(!existing){
-    status('Enviando clipes ao servidor. Mantenha a página aberta.')
-    const pending=inputs.slice()
-    async function send(){
-      while(pending.length){
-        const {name,blob,hash}=pending.shift()
-        const target=uid+'/input/'+id+'/'+name
-        const {error}=await store.upload(target,blob)
-        if(error){
-          if(Number(error.statusCode)!==409 && error.error!=='Duplicate' && error.code!=='Duplicate')throw error
-          if(await digest(await checked(store.download(target)))!==hash)throw Error('Entrada divergente no servidor.')
+  const {id,existing}=await exclusive(await renderId(key),async()=>{
+    let id,existing
+    for(let retry=0;retry<10;retry++){
+      id=await renderId([...key,retry])
+      existing=await checked(queue.select('state,attempts').eq('id',id).maybeSingle())
+      if(existing?.state!=='failed')break
+    }
+    if(existing?.state==='failed')throw Error('Falhas repetidas. Revise os arquivos antes de tentar novamente.')
+    if(!existing){
+      status('Enviando clipes ao servidor. Mantenha a página aberta.')
+      const pending=inputs.slice()
+      async function send(){
+        while(pending.length){
+          const {name,blob,hash}=pending.shift()
+          const target=uid+'/input/'+id+'/'+name
+          const {error}=await store.upload(target,blob)
+          if(error){
+            if(Number(error.statusCode)!==409 && error.error!=='Duplicate' && error.code!=='Duplicate')throw error
+            if(await digest(await checked(store.download(target)))!==hash)throw Error('Entrada divergente no servidor.')
+          }
         }
       }
+      await Promise.all([send(),send()])
+      const {error}=await queue.insert({id})
+      if(error && error.code!=='23505')throw error
     }
-    await Promise.all([send(),send()])
-    const {error}=await queue.insert({id})
-    if(error && error.code!=='23505')throw error
-  }
+    return {id,existing}
+  })
   inputs.length=0
+  if(existing?.state==='done')return checked(store.download(path(uid,{id,attempts:existing.attempts})))
   status('Na fila do servidor. Você já pode fechar a página e consultar Minhas exportações.')
   for(let i=0;i<240;i++){
     await new Promise(resolve=>setTimeout(resolve,5000))

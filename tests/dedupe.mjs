@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import {enqueue} from '../nexora-cloud.js'
 const rows=new Map(),objects=new Map()
-let uid='A'
+let uid='A',uploads=0,inserts=0
 const store={
  async upload(k,b){
+  uploads++
   if(objects.has(k))return {error:{statusCode:'409'}}
   objects.set(k,b);return {}
  },
@@ -12,6 +13,7 @@ const store={
 const queue={
  select(){return {eq:(_,id)=>({maybeSingle:()=>({data:rows.get(id)}),single:()=>({data:rows.get(id)})})}},
  async insert({id}){
+  inserts++
   if(rows.has(id))return {error:{code:'23505'}}
   rows.set(id,{id,state:'done',attempts:1})
   return {}
@@ -32,6 +34,8 @@ const [a,b]=await Promise.all([run(),run()])
 assert.equal(a,b)
 assert.equal(rows.size,1)
 assert.equal(objects.size,3)
+assert.equal(uploads,3)
+assert.equal(inserts,1)
 assert.equal(await run(),a)
 assert.notEqual(await run('Novo CTA'),a)
 uid='B'
