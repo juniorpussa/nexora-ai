@@ -6,14 +6,16 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 mkdir -p "$dir/public" "$dir/functions/api"
 git archive HEAD index.html 'nexora-*.js' nexora-theme.css vendor tracks | tar -x -C "$dir/public"
+git show HEAD:homologacao/v101/piloto-nexora.mp4 > "$dir/public/piloto-nexora.mp4"
+sed -i '/id="nxLibrary"/i\          <a class="nx-vault-btn" href="/piloto-nexora.mp4" target="_blank" rel="noopener">Assistir ao piloto de homologação · 10 s</a>' "$dir/public/index.html"
 echo -e '/*\n  X-Robots-Tag: noindex, nofollow' > "$dir/public/_headers"
 git show HEAD:functions/api/me.js > "$dir/functions/api/me.js"
 cat > "$dir/functions/api/_middleware.js" <<JS
 export function onRequest({request,env,next}) {
   if(new URL(request.url).pathname !== '/api/me' || request.method !== 'GET')
     return Response.json({error:'Operação desativada na homologação'}, {status:403})
-  if(env.SUPABASE_URL !== 'https://$NX_STAGE_REF.supabase.co')
-    return new Response('Staging sem configuração isolada',{status:503})
+  if(env.SUPABASE_URL !== 'https://$NX_STAGE_REF.supabase.co' || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY)
+    return Response.json({error:'Login de homologação aguardando configuração do Preview.'},{status:503})
   return next()
 }
 JS

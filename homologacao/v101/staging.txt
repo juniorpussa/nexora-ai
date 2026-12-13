@@ -13,3 +13,16 @@ Worker com Storage e PostgREST simulados • 18613 ms
 stream|codec_name=h264|width=1080|height=1920|r_frame_rate=30/1
 stream|codec_name=aac|r_frame_rate=0/0
 format|duration=10.000000
+
+Teste remoto de homologação, sem chamadas pagas
+Cloudflare Pages • projeto nexora-v101-staging, branch v101-preview
+Supabase Auth • dois usuários sintéticos, handler GET /api/me executado localmente contra o banco de staging
+Storage • bucket privado, segunda conta sem leitura do produto e do MP4
+PostgREST • segunda conta sem visibilidade do trabalho, alteração de estado pelo cliente recusada com HTTP 403
+Reserva interrompida • expiração induzida apenas no trabalho de teste, retomado na tentativa 2, done em 16537 ms
+Piloto da NEXORA.AI • telas do aplicativo, trilha tech-01, sem voz, sem geração paga
+Worker Node + FFmpeg no ambiente temporário Codex, Supabase remoto • tentativa 1, done em 13515 ms
+stream|codec_name=h264|width=1080|height=1920|r_frame_rate=30/1
+stream|codec_name=aac|r_frame_rate=0/0
+format|duration=10.000000
+db511449a4f161f0f0391113c4436dff7016434d6c02301f75e30c6f8be0989e  homologacao/v101/piloto-nexora.mp4
