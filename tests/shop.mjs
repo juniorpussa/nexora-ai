@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {shop} from '../ops/shop.mjs'
-const parser={extractFromHtml:()=>({title:'Teste',images:['https://p.tiktokcdn.com/item.jpg']}),unwrapTikTokLogin:()=>null,extractTikTokProductId:()=> '123456789012',bytesToDataUrl:()=> 'foto'}
+const parser={extractFromHtml:()=>({title:'Teste',images:['https://p.tiktokcdn.com/item.jpg']}),unwrapTikTokLogin:()=>null,extractTikTokProductId:()=> '123456789012',sniffImageMime:()=>'image/jpeg',bytesToDataUrl:()=> 'foto'}
 const env={SUPABASE_URL:'https://auth.test',SUPABASE_ANON_KEY:'anon'}
 const run=url=>shop({env,request:new Request('https://preview.test/api/shop',{method:'POST',headers:{Authorization:'Bearer fixture'},body:JSON.stringify({url})})},parser)
 let redirect=false

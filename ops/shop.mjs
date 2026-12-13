@@ -4,7 +4,7 @@ const cdns=['tiktokcdn.com','tiktokcdn-us.com','tiktokcdn-eu.com','tiktokcdn-in.
 function safe(value,image=false){
  const u=new URL(value)
  if(u.protocol!=='https:'||u.username||u.password||u.port||
-    !(image?cdns.some(d=>u.hostname.endsWith('.'+d)):shops.includes(u.hostname))) throw Error('host')
+    !(image?u.hostname==='p16-oec-sg.ibyteimg.com'||cdns.some(d=>u.hostname.endsWith('.'+d)):shops.includes(u.hostname))) throw Error('host')
  return u
 }
 async function read(url,image,signal,trace=[]){
@@ -21,7 +21,7 @@ async function read(url,image,signal,trace=[]){
   }
   if(!response.ok)throw Error('unavailable')
   const type=response.headers.get('content-type')?.split(';')[0]||''
-  if(image&&!['image/png','image/jpeg','image/webp'].includes(type))throw Error('format')
+  
   const chunks=[]
   let size=0
   for await(const chunk of response.body){
@@ -68,9 +68,11 @@ export async function shop({request,env},parser){
   for(const src of new Set([shared?.image,...item.images].filter(Boolean).slice(0,6))){
    try{
     const img=await read(src,true,controller.signal,photoTrace)
-    images.push(parser.bytesToDataUrl(img.bytes,img.type))
+    const mime=parser.sniffImageMime(img.bytes)
+    if(!mime)throw Error('format')
+    images.push(parser.bytesToDataUrl(img.bytes,mime))
     if(images.length===3||images.reduce((a,b)=>a+b.length,0)>4500000)break
-   }catch(e){photoTrace.push({domain:new URL(src,page.url).hostname,reason:['host','format','size','unavailable'].includes(e.message)?e.message:'read'})}
+   }catch(e){photoTrace.push({reason:['host','format','size','unavailable'].includes(e.message)?e.message:'read'})}
   }
   return reply({stage:images.length?undefined:{photoTrace},productId,title,description:shared?undefined:item.description?.slice(0,1200),specs:shared?undefined:item.props?.slice(0,500),images,source:shared?'cartão compartilhado':'página pública'})
  }catch(error){if(trace.length===1)return reply({error:'Autenticação temporariamente indisponível.'},503);return reply({stage:{trace,kind:error.name,reason:['redirect','incomplete','host','unavailable','empty','size'].includes(error.message)?error.message:'read'},error:'O TikTok não disponibilizou dados suficientes neste link público. Nenhuma geração foi solicitada.'},422)}

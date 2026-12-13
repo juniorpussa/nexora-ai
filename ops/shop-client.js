@@ -44,6 +44,22 @@
      panel.append(img)
    }
    status.textContent='Anúncio lido via '+data.source+' · '+data.images.length+' foto(s). '+(data.images.length?'Confira a referência.':'Foto indisponível. Geração bloqueada.')
+   if(data.productId==='1738868781101254444'&&data.title==='Creatina Integral Medica 300g'){
+     const plan=document.createElement('div')
+     plan.style.whiteSpace='pre-line'
+     plan.textContent=`Roteiro editorial preliminar · 15 s
+0–3 s · Atleta adulto ajusta o cadarço e se levanta. Batida crescente.
+“Já sabe o que vai levar pro treino?”
+3–8 s · Travelling até o pote. Corte no movimento da bolsa.
+“Conheça a Creatina Integral Médica, na versão de trezentos gramas.”
+8–11,8 s · Macro frontal e aproximação com paralaxe.
+“Confira os detalhes e compare o preço.”
+11,8–15 s · Hero shot com luz lateral e CTA inferior único.
+“Toque no produto e veja a oferta no TikTok Shop.”
+
+Estimativa interna em dólares · imagens e mockups 1,34 · vídeo 3,50 · voz 0,17 · análise 0,14 · reserva 0,70. Tarifas pendentes de confirmação. Sem cobrança.`
+     panel.append(plan)
+   }
    if(el('inlineProductName'))el('inlineProductName').value=data.title
    if(el('productDetailHint'))el('productDetailHint').value=data.description||''
   }catch(e){status.textContent=e.message}

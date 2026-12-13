@@ -16,7 +16,7 @@ echo -e '/*\n  X-Robots-Tag: noindex, nofollow' > "$dir/public/_headers"
 git show HEAD:functions/api/me.js > "$dir/functions/api/me.js"
 mkdir -p "$dir/lib"
 git show HEAD:functions/api/generate.js > "$dir/lib/generate.js"
-echo 'export {extractFromHtml,unwrapTikTokLogin,extractTikTokProductId,bytesToDataUrl};' >> "$dir/lib/generate.js"
+echo 'export {extractFromHtml,unwrapTikTokLogin,extractTikTokProductId,sniffImageMime,bytesToDataUrl};' >> "$dir/lib/generate.js"
 git show HEAD:functions/api/prompts-database.js > "$dir/lib/prompts-database.js"
 git show HEAD:ops/shop.mjs > "$dir/lib/shop.mjs"
 cat > "$dir/functions/api/shop.js" <<'JS'
