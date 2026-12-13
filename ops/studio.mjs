@@ -77,12 +77,12 @@ export async function studio({env,request},director){
    const q=budget(text,(await prices(env.FAL_KEY)).rates||[])
    if(body.op==='quote')return reply({text,hash,cents:q.cents,rows:q.rows,shots:shots.length,voice:script.tts.voice,speed:script.tts.speed})
    if(body.consent!==true||body.hash!==hash||body.text!==text||body.cents!==q.cents||!Number.isSafeInteger(body.limit)||body.limit<q.cents||body.limit>10000)fail('Confirme o orçamento atualizado e o limite.')
-   await write('authorized',{...q,version:12,hash,text,limit:body.limit,productId,title,photo,shots,tts:script.tts,theme:script.theme,at:Date.now()})
+   await write('authorized',{...q,version:12,hash,text,limit:body.limit,productId,title,photo,shots,tts:script.tts,theme:script.theme,direction:script.plan,at:Date.now()})
    return reply({active:true})
   }
   if(plan.version!==12)fail('Autorização anterior preservada. Não reutilize em um orçamento novo.')
   const {slot,op}=body
-  if(op==='resume')return reply({version:12,photo:plan.photo,shots:plan.shots,tts:plan.tts,text:plan.text,title:plan.title,theme:plan.theme,limit:plan.limit,cents:plan.cents,productId:plan.productId})
+  if(op==='resume')return reply({version:12,photo:plan.photo,shots:plan.shots,tts:plan.tts,text:plan.text,title:plan.title,theme:plan.theme,direction:plan.direction,limit:plan.limit,cents:plan.cents,productId:plan.productId})
   if(!tasks.includes(slot))fail('Etapa inválida.')
   const saved=async s=>(await read('done-'+s))?.result
   const done=await saved(slot)

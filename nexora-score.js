@@ -4,11 +4,14 @@
  const styles={
    sport:[150,46.249,.96,.95], beauty:[112,55,.42,.41], fashion:[124,51.91,.74,.65],
    tech:[136,41.20,.86,.81], tools:[132,43.65,.88,.94], home:[114,49,.47,.5],
-   auto:[144,41.2,.97,1], pet:[128,55,.59,.62], generic:[120,49,.62,.68],
+   kids:[120,55,.33,.52],auto:[144,41.2,.97,1], pet:[128,55,.59,.62], generic:[120,49,.62,.68],
    outdoor:[138,49,.81,.79], luxury:[106,51.91,.36,.32], food:[122,55,.55,.52]
  }
- function score(seconds,cuts=[],effects=true,theme='sport',identity=''){
-  const [bpm,rootHz,brass,attack]=styles[theme]||styles.generic
+ function score(seconds,cuts=[],effects=true,theme='sport',identity='',direction){
+  const [defaultBpm,baseHz,brass,attack]=styles[theme]||styles.generic
+  const bpm=direction?.bpm>=70&&direction.bpm<=180?direction.bpm:defaultBpm
+  const rootHz=baseHz*2**(((direction?.seed||0)%5)/12)
+  if(direction)identity+='|'+direction.niche+'|'+direction.format.id
   const beat=60/bpm, hash=Array.from(identity).reduce((n,x)=>(Math.imul(n,31)+x.charCodeAt(0))>>>0,0)
   const pattern=[[0,0,3,-2,0,5,3,0,0,0],[0,5,7,3,0,-2,3,5,0,0],[0,-2,3,5,7,3,-2,0,0,0],[0,7,5,0,3,0,-2,5,0,0]][hash%4]
   const n=seconds*R, pair=()=>[new Float32Array(n),new Float32Array(n)]

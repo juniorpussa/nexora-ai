@@ -50,7 +50,7 @@
   const fit=NX11.fitVoice(g.start,Math.max(g.end,chunks?.at(-1)?.timestamp?.[1]||0),15,plan.tts?.speed||1.12)
   const blocks=NX11.captions(plan.text,chunks,fit.trim,fit.offset,fit.rate,15)
   if(!plan.text.endsWith(NX11.CTA))throw Error('CTA inválida.')
-  const score=NexoraScore.score(15,[],false,plan.theme,plan.title)
+  const score=NexoraScore.score(15,[],false,plan.theme,plan.title,plan.direction)
   const music=new AudioBuffer({length:720000,numberOfChannels:2,sampleRate:48000})
   score.music.forEach((channel,i)=>music.copyToChannel(channel,i))
   const items=plan.version===12?null:NX11.direct(Array.from({length:9},(_,cutIdx)=>({cutIdx,clipIdx:cutIdx,type:'video'})))

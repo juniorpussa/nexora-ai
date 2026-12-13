@@ -9,6 +9,10 @@ NX_STAGE_REF=sslzzblmyiggkyavuxrm
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 mkdir -p "$dir/public" "$dir/functions/api"
+# Test the exact committed engine that will be packaged, including new niches.
+mkdir -p "$dir/regression"
+git archive HEAD tests/universal.cjs nexora-director.js nexora-sales.js nexora-shots.js nexora-score.js | tar -x -C "$dir/regression"
+node "$dir/regression/tests/universal.cjs"
 git archive HEAD index.html 'nexora-*.js' nexora-theme.css vendor tracks | tar -x -C "$dir/public"
 sed -i "s/nexora-ai-czd.pages.dev/v101-preview.nexora-v101-staging.pages.dev/g" "$dir/public/index.html"
 git show HEAD:homologacao/v101/piloto-nexora.mp4 > "$dir/public/piloto-nexora.mp4"

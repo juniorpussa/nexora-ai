@@ -11,7 +11,7 @@ import {masterInputs} from '../nexora-cloud.js'
 const cwd=await mkdtemp(tmpdir()+'/nx12-')
 const ff=(src,...extra)=>execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',src,...extra],{cwd,timeout:15000})
 try{
- const script=NX12.sell(director,{title:'Creatina 300 g'})
+ const script=NX12.sell(director,{title:'Mochila 30 litros'})
  const shots=NXShots.storyboard(director,script)
  const blocks=['CLIQUE NA SACOLINHA','AQUI EMBAIXO!'].map((text,i)=>({start:12+i,end:13+i,words:text.split(' ').map((text,j)=>({text,start:12+i+j*.3}))}))
  const seg=NXShots.edit(shots,blocks,[])
