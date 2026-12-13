@@ -1,0 +1,55 @@
+;(()=>{
+ const el=id=>document.getElementById(id)
+ const button=el('btnNxLinkImport'),input=el('nxLinkInput'),status=el('nxLinkStatus')
+ if(!button||!input||!status)return
+ const panel=document.createElement('section')
+ panel.style.cssText='margin:12px 0;padding:14px;border:1px solid #6455a7;border-radius:14px;background:#11162b;color:#e4eaff;line-height:1.55;font-size:14px'
+ status.after(panel)
+ const note='Prévia de 15 s · leitura pública gratuita. Geração paga bloqueada. Estimativa interna de US$ 5,85, sujeita a confirmação.'
+ panel.textContent=note
+ function duration(){
+  if(el('minDuration')?.value!=='15')document.querySelector('.nx-dur-pill[data-dur="15"]')?.click()
+  if(el('nxServerRender'))el('nxServerRender').checked=true
+ }
+ if(location.hash==='#piloto'){
+  addEventListener('load',()=>{duration();input.scrollIntoView({block:'center'})},{once:true})
+ }
+ let busy=false
+ async function prepare(){
+  if(busy)return
+  const url=input.value.trim()
+  if(!url){status.textContent='Cole o link do TikTok Shop.';return}
+  const sb=window.NexoraSaas?.client()
+  if(!sb||!window.NexoraSaas.userId()){window.NexoraSaas?.openAuthModal('login');return}
+  busy=true;button.disabled=true
+  panel.textContent=note
+  status.textContent='Lendo o anúncio público…'
+  try{
+   duration()
+   const {data:{session}}=await sb.auth.getSession()
+   if(!session)throw Error('Faça login para continuar.')
+   const r=await fetch('/api/shop',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({url})})
+   const data=await r.json()
+   if(!r.ok)throw Error(data.error||'Falha ao consultar o anúncio.')
+   if(session.user.id!==window.NexoraSaas.userId()||input.value.trim()!==url)return
+   const heading=document.createElement('h3')
+   heading.textContent=data.title
+   panel.prepend(heading)
+   for(const value of [data.description,data.specs].filter(Boolean)){
+     const p=document.createElement('p');p.textContent=value;panel.append(p)
+   }
+   for(const src of data.images){
+     const img=new Image()
+     img.alt=data.title;img.src=src;img.style.cssText='width:30%;margin:1%;border-radius:12px;object-fit:contain;aspect-ratio:1'
+     panel.append(img)
+   }
+   status.textContent='Anúncio lido via '+data.source+' · '+data.images.length+' foto(s). '+(data.images.length?'Confira a referência.':'Foto indisponível. Geração bloqueada.')
+   if(el('inlineProductName'))el('inlineProductName').value=data.title
+   if(el('productDetailHint'))el('productDetailHint').value=data.description||''
+  }catch(e){status.textContent=e.message}
+  finally{busy=false;button.disabled=false}
+ }
+ button.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();prepare()},true)
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();prepare()}},true)
+ addEventListener('nx-account-change',()=>{panel.textContent=note;status.textContent=''})
+})()

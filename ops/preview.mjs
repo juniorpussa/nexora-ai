@@ -12,7 +12,9 @@ function validKey(key, role) {
 }
 
 export async function onRequest({request,env,next}) {
-  if (new URL(request.url).pathname !== '/api/me' || request.method !== 'GET')
+  const path = new URL(request.url).pathname
+  const shop = path === '/api/shop' && request.method === 'POST'
+  if (!shop && (path !== '/api/me' || request.method !== 'GET'))
     return Response.json({error:'Operação desativada na homologação'}, {status:403})
   const {SUPABASE_URL:url, SUPABASE_ANON_KEY:anon, SUPABASE_SERVICE_ROLE_KEY:service} = env
   if (url !== 'https://' + ref + '.supabase.co' || anon === service ||
