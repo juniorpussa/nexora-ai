@@ -44,7 +44,7 @@ export async function studio({env,request},director){
  if(env.SUPABASE_URL!==base||new URL(request.url).origin!==host||request.headers.get('Origin')!==host||request.method!=='POST'||!env.FAL_KEY)return reply({error:'Preview exclusivo.'},403)
  const auth=request.headers.get('Authorization')
  if(!/^Bearer [^ ]+$/.test(auth))return reply({error:'Entre novamente.'},401)
- const get=(url,opts)=>fetch(url,{redirect:'error',signal:AbortSignal.timeout(20000),...opts})
+ const get=(url,opts)=>fetch(url,{redirect:'manual',signal:AbortSignal.timeout(20000),...opts})
  try{
   const a=await get(base+'/auth/v1/user',{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:auth}})
   const user=a.ok?await a.json():null
@@ -61,13 +61,20 @@ export async function studio({env,request},director){
    const r=await get(db,{headers,method:'POST',body:JSON.stringify({user_id:user.id,run,step,salt:0,result})})
    if(!r.ok)fail(r.status===409?'Operação já registrada. Use Retomar.':'Reserva indisponível.')
   }
-  const owner=(await read('owner'))?.result
+  let owner=(await read('owner'))?.result
+  if(!owner && env.NX_PREVIEW_OWNER_DIGEST && user.email && user.identities?.some(x=>x.provider==='email')){
+   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(user.email.trim().toLowerCase()))),v=>v.toString(16).padStart(2,'0')).join('')
+   if(digest===env.NX_PREVIEW_OWNER_DIGEST){
+    await write('owner',{email:user.email,enabled:true,heartbeat:0})
+    owner=(await read('owner'))?.result
+   }
+  }
   if(!owner||owner.email!==user.email||owner.enabled!==true)return reply({error:'Geração restrita à conta autorizada.'},403)
   if(Number(request.headers.get('Content-Length'))>5600000)return reply({error:'Foto muito grande.'},413)
   const body=await request.json()
   const plan=(await read('authorized'))?.result
   const online=Date.now()-Number(owner.heartbeat)<60000
-  if(body.op==='access')return reply({online,active:!!plan})
+  if(body.op==='access')return reply({online,active:!!plan,starting:owner.heartbeat===0})
   if(!plan){
    if(!online)fail('Worker temporário indisponível.')
    const {title,description,productId,photo}=body

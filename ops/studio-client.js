@@ -102,7 +102,11 @@
   }finally{loaded.forEach(item=>URL.revokeObjectURL(item.blobUrl))}
  }
  window.NXStudio=async(panel,uid,data)=>{
-  const access=await call(uid,'access')
+  let access=await call(uid,'access')
+  for(let i=0;i<4&&access.starting;i++){
+   await new Promise(r=>setTimeout(r,2500))
+   access=await call(uid,'access')
+  }
   if(!panel.isConnected||window.NexoraSaas.userId()!==uid)return
   const area=el(panel,'div'),msg=el(area,'p')
   const status=t=>{msg.textContent=t}

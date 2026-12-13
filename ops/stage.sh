@@ -36,8 +36,13 @@ git show HEAD:ops/studio-client.js > "$dir/public/studio-client.js"
 cat > "$dir/functions/api/studio.js" <<'JS'
 import director from '../../lib/director.cjs'
 import {studio} from '../../lib/studio.mjs'
-export function onRequestPost(ctx){return studio(ctx,director)}
+export function onRequestPost(ctx){
+  return studio({request:ctx.request,env:{...ctx.env,NX_PREVIEW_OWNER_DIGEST:'__OWNER_DIGEST__'}},director)
+}
 JS
+if [[ ${NX_PREVIEW_OWNER_DIGEST:-} =~ ^[a-f0-9]{64}$ ]]; then
+  sed -i "s/__OWNER_DIGEST__/$NX_PREVIEW_OWNER_DIGEST/" "$dir/functions/api/studio.js"
+fi
 git show HEAD:ops/shop-client.js > "$dir/public/shop-client.js"
 sed -i '/<\/body>/i\<script src="/studio-client.js"></script><script src="/shop-client.js"></script>' "$dir/public/index.html"
 git show HEAD:ops/preview.mjs > "$dir/functions/api/_middleware.js"
