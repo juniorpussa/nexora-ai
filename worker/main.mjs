@@ -2,7 +2,12 @@ import {mkdtemp,rm,writeFile,readFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {render} from './render.mjs'
-const {SUPABASE_URL:url,SUPABASE_SERVICE_ROLE_KEY:key}=process.env
+const {SUPABASE_URL:url,SUPABASE_SERVICE_ROLE_KEY_FILE:keyFile}=process.env
+const key=keyFile ? (await readFile(keyFile,'utf8')).trim() : process.env.SUPABASE_SERVICE_ROLE_KEY
+const heartbeat=process.env.NX_HEARTBEAT
+function safeError(e){
+  return /^Storage\/REST [0-9]{3}$/.test(e.message) ? e.message : 'Falha no processamento ou na conexão'
+}
 if(!key || !url?.startsWith('https://')) throw Error('Configure Supabase')
 async function call(path,method='GET',body,type='application/json',limit=52428800){
   const response=await fetch(url+path,{method,body,signal:AbortSignal.timeout(45000),
@@ -42,7 +47,7 @@ async function processJob(job){
     await call(bucket+'output/'+job.id+'-'+attempt+'.mp4','POST',await readFile(dir+'/out.mp4'),'video/mp4')
   }catch(e){
     state=attempt>=3?'failed':'queued'
-    console.error(job.id,attempt,e.message.slice(0,200))
+    console.error(job.id,attempt,safeError(e))
   }finally{await rm(dir,{recursive:true,force:true})}
   const elapsed_ms=Date.now()-start
   await call('/rest/v1/nx_renders?id=eq.'+job.id+'&attempts=eq.'+attempt+'&state=eq.running','PATCH',
@@ -53,8 +58,9 @@ async function loop(){
   for(;;){
     try{
       const [job]=JSON.parse(await call('/rest/v1/rpc/nx_claim_render','POST','{}'))
+      if(heartbeat) await writeFile(heartbeat,job?'busy':'idle',{mode:0o600}).catch(()=>console.error('Falha no monitor'))
       if(job){await processJob(job);continue}
-    }catch(e){console.error(e.message.slice(0,150))}
+    }catch(e){console.error(safeError(e))}
     await sleep(5000)
   }
 }

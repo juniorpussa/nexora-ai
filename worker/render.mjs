@@ -1,7 +1,11 @@
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {writeFile} from 'node:fs/promises'
-const run = promisify(execFile)
+// Media tools need neither Supabase credentials nor the parent's proxy tokens.
+const execute = promisify(execFile)
+const run = (tool,args,options) => execute(tool,args,{
+  ...options, env:{PATH:process.env.PATH,LANG:'C.UTF-8',HOME:options.cwd}
+})
 
 export async function render(cwd, {seconds, scenes, captions=[]}) {
   if (![10,15,20,30].includes(seconds) || !Array.isArray(scenes) || !scenes.length ||

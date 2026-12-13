@@ -36,3 +36,20 @@ timeout 1500 node /caminho/nexora-ai/ops/pilot.mjs /caminho/clip-aprovado.mp4
 Use um MP4 vertical 9:16 de 10 segundos com áudio, até 50 MiB. O primeiro GET valida a URL pública do Supabase antes do login. O piloto confere a identidade pelo Pages, envia o vídeo, áudio e plano, enfileira uma vez, acompanha o trabalho, baixa o MP4, confere codecs, resolução, duração e FPS e encerra a sessão local. Os objetos ficam disponíveis na conta de teste e consomem cota de Storage. Em interrupção consulte o ID antes de iniciar outro piloto. Esta verificação técnica não gera um comercial novo.
 
 Validação sem rede no repositório: `timeout 25 node tests/pilot.mjs` usa HTTP simulado e FFmpeg/FFprobe reais. A opção `--local` após o caminho de entrada em pilot.mjs verifica apenas o arquivo e a preparação de áudio, exigindo o formato final.
+
+## Operação do worker de homologação
+
+O worker consulta a fila via HTTPS de saída. Não necessita domínio ou porta de entrada. O processo no ambiente Codex atende testes enquanto a instância e o proxy estão ativos. Não há garantia de que a instância permaneça disponível. Pages Functions não executa este binário FFmpeg e um job de CI por tempo limitado não é um daemon.
+
+A alternativa sem nova mensalidade é reutilizar uma máquina Linux ligada continuamente, com Docker Compose v2 recente e acesso HTTPS a sslzzblmyiggkyavuxrm.supabase.co. A configuração limita o contêiner a 2 CPUs, 4 GiB e uma renderização simultânea. Reserve memória para o sistema além desse limite. Energia e tráfego dependem da infraestrutura. Nenhum host permanente já autorizado foi identificado nesta instância.
+
+1. No host controlado, use o checkout revisado da branch do PR. Injete NX_STAGE_KEY via cofre no processo Compose, sem colocar o valor no terminal, Git, imagem ou logs. O segredo HTTP vinculado ao proxy do Codex não é uma chave portátil. O Compose fornece a chave como arquivo e o worker limita o ambiente de FFmpeg e FFprobe.
+2. Verifique `docker compose -f ops/compose.yaml config -q` e execute `docker compose -f ops/compose.yaml up -d --build --wait --wait-timeout 150`. Confirme que o daemon Docker inicia no boot. A política unless-stopped reinicia processos que saem. Um contêiner unhealthy por si só não é reiniciado pelo Docker.
+3. Confira `docker compose -f ops/compose.yaml ps`. O monitor testa a última consulta bem-sucedida da fila. Após 90 s ocioso sem consulta ou 15 min ocupado sem nova consulta o teste falha. Em falha, examine conexão, espaço e fila antes de reiniciar. A fila retoma uma reserva vencida até a terceira tentativa. Não reenvie entradas só porque o navegador foi fechado.
+4. Valide com uma conta de teste, confira o arquivo com FFprobe e mantenha um único worker ativo após a transição. Para trocar a chave, espere a fila esvaziar e recrie o contêiner com o novo segredo. Revogue o acesso anterior após verificar a troca.
+
+## Segurança do Preview
+
+Execute `node ops/audit-preview.mjs` com acesso à API Cloudflare do projeto e ao alias de Preview. O script verifica a configuração, a primeira página do histórico e indicadores de credenciais em arquivos públicos. A varredura não substitui os logs de auditoria da conta.
+
+Antes da homologação final, substituir o token exposto por um token limitado a Pages na conta de teste, revogar o anterior e trocar a senha exposta no projeto afetado, atualizando os consumidores autorizados. Identificar o projeto antes de qualquer troca. Não executar alterações de produção neste fluxo. Revisar os eventos desde a primeira exposição, incluindo criação de tokens, alterações de permissões, variáveis, deployments e acessos ao banco. A ausência de acesso aos logs não comprova ausência de uso indevido.
