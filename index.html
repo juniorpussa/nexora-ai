@@ -6655,7 +6655,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
         // v141: trilha do catálogo a 35% com ducking para 20% durante a narração
         const openVol = 1.0; // v168: +3,5 dB sobre a base v163 (0,89 × 1,496), sem abafar a narração
-        const duckVol = openVol * (segments?.[0]?.tv12 ? .81 : .70); // v171 broadcast: ducking de -5 dB sob a fala; 0 dB nos respiros e nos 2s finais do CTA apenas enquanto a locução PT-BR fala (22ms ataque / 75ms soltura)
+        const duckVol = openVol * (segments?.[0]?.tv12 ? .93 : .70); // v171 broadcast: ducking de -5 dB sob a fala; 0 dB nos respiros e nos 2s finais do CTA apenas enquanto a locução PT-BR fala (22ms ataque / 75ms soltura)
         mg.gain.setValueAtTime(0.26, startAt);
         mg.gain.linearRampToValueAtTime(openVol, startAt + 0.025);
 
@@ -6790,7 +6790,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
 
       window.NexoraScore.route(offCtx,stem);
-      const master=window.NexoraScore.master(await offCtx.startRendering());
+      const master=window.NexoraScore.master(await offCtx.startRendering(),!!segments?.[0]?.tv12);
       window.__nxAudioStems=master.stems;
       window.__nxAudioMeters=master.meters;
       const mixedOut=offCtx.createBuffer(2,totalSamples,sr);
@@ -6812,9 +6812,27 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const L1 = (z) => -0.691 + 10 * Math.log10(Math.max(z, 1e-12)), abs = ms.filter((z) => L1(z) > -70); if (!abs.length) return -70;
           const rel = L1(abs.reduce((a, b) => a + b, 0) / abs.length) - 10, g2 = abs.filter((z) => L1(z) > rel); return L1(g2.reduce((a, b) => a + b, 0) / Math.max(1, g2.length));
         };
-        const CEIL = 0.79, lim = () => { for (let c = 0; c < nch; c++) { const d = mixedOut.getChannelData(c); for (let i = 0; i < len; i++) { const v = d[i], av = Math.abs(v); if (av > 0.7) d[i] = Math.sign(v) * (0.7 + (CEIL - 0.7) * Math.tanh((av - 0.7) / (CEIL - 0.7))); } } };
-        let meas = lufs(), passes = 0;
-        while (meas > -69 && Math.abs(meas + 11) > 0.4 && passes < 4) { const gn = Math.pow(10, (-11 - meas) / 20); for (let c = 0; c < nch; c++) { const d = mixedOut.getChannelData(c); for (let i = 0; i < len; i++) d[i] *= gn; } lim(); meas = lufs(); passes++; }
+        // Reserve headroom for true peaks introduced by AAC reconstruction.
+        const salesMaster=!!segments?.[0]?.tv12;
+        const knee=salesMaster?.52:.70, CEIL=salesMaster?.62:.79;
+        const lim=()=>{
+          for(let c=0;c<nch;c++){
+            const data=mixedOut.getChannelData(c);
+            for(let i=0;i<len;i++){
+              const x=data[i], amplitude=Math.abs(x);
+              if(amplitude>knee)data[i]=Math.sign(x)*(knee+(CEIL-knee)*Math.tanh((amplitude-knee)/(CEIL-knee)));
+            }
+          }
+        };
+        let meas=lufs(),passes=0;
+        while(meas>-69 && (passes===0||Math.abs(meas+11)>.25) && passes<4){
+          const gain=10**((-11-meas)/20);
+          for(let c=0;c<nch;c++){
+            const data=mixedOut.getChannelData(c);
+            for(let i=0;i<len;i++)data[i]*=gain;
+          }
+          lim();meas=lufs();passes++;
+        }
         let pk = 0; for (let c = 0; c < nch; c++) { const d = mixedOut.getChannelData(c); for (let i = 0; i < len; i++) { const av = Math.abs(d[i]); if (av > pk) pk = av; } }
         window.__nxMasterReport = { lufs: Number(meas.toFixed(2)), samplePeakDb: Number((20 * Math.log10(Math.max(pk, 1e-6))).toFixed(2)), passes, targetLufs: -11, ceilingDbTP: -1 };
         nxV188MarkAudio("T12", window.__nxMasterReport.lufs <= -10 && window.__nxMasterReport.lufs >= -12 && window.__nxMasterReport.samplePeakDb <= -1, window.__nxMasterReport.lufs + " LUFS / " + window.__nxMasterReport.samplePeakDb + " dB"); // v188: janela -14..-11 LUFS
@@ -6897,7 +6915,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let i = first;
       while (i <= last) {
         let j = i; const v = sp[i]; while (j <= last && sp[j] === v) j++;
-        if (v) out.windows.push([i * dt, j * dt]); else if ((j - i) * dt > 0.4) { out.gaps.push({ at: i * dt, len: (j - i) * dt }); }
+        if (v) out.windows.push([i * dt, j * dt]); else if ((j - i) * dt > 0.30) { out.gaps.push({ at: i * dt, len: (j - i) * dt }); }
         if (!v) out.maxGap = Math.max(out.maxGap, (j - i) * dt);
         i = j;
       }

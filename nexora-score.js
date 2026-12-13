@@ -7,7 +7,7 @@
    kids:[120,55,.33,.52],auto:[144,41.2,.97,1], pet:[128,55,.59,.62], generic:[120,49,.62,.68],
    outdoor:[138,49,.81,.79], luxury:[106,51.91,.36,.32], food:[122,55,.55,.52]
  }
- function score(seconds,cuts=[],effects=true,theme='sport',identity='',direction){
+ function score(seconds,cuts=[],effects=true,theme='sport',identity='',direction,cue){
   const [defaultBpm,baseHz,brass,attack]=styles[theme]||styles.generic
   const bpm=direction?.bpm>=70&&direction.bpm<=180?direction.bpm:defaultBpm
   const rootHz=baseHz*2**(((direction?.seed||0)%5)/12)
@@ -30,9 +30,27 @@
   function drum(at,power,freq){
    hit(music,at,.55,(t,v)=>power*(Math.tanh(1.8*wave(freq*t-3*dec(-t*45)))*dec(-8*t)+random()*.4*dec(-140*t)))
   }
+  // Impact, build and release follow the actual spoken CTA, not a fixed second.
+  const drive=['sport','tech','tools','auto','outdoor'].includes(theme)
+  const weight=drive?1:.68
+  const finish=Number.isFinite(cue)?cue:seconds-2.3
+  if(seconds>=4){
+   for(const t of [0,finish,seconds-.31]){
+    drum(t,weight*1.25,58)
+    hit(music,t,.69,(x,v)=>weight*dec(-6*x)*(.56*wave(43*x-2*dec(-32*x))+.27*wave(129*x)+.22*random()*dec(-36*x)))
+   }
+   hit(music,finish-1.24,1.24,(t,v)=>weight*v**3*(.16*random()+.14*wave(110*t+175*t*t)),v=>v-.5)
+   for(let j=0;j<6;j++)drum(finish-(6-j)*beat/4,weight*(.28+.11*j),165-j*15)
+  }
   for(let i=0;i*beat<seconds-.45;i++){
    const a=i*beat,k=a/seconds,drop=k>.72&&k<.79
    const f=rootHz*2**(pattern[Math.floor(i/4)%10]/12)
+   const lift=a>=finish?1:.48+.44*k
+   if(i%2===0||k>.54)drum(a+beat*.75,weight*.62*lift,95+i%4*12)
+   // Saturated harmonics carry bass on small speakers. Staggered transients
+   // leave a gap around the consonants in the centre channel.
+   hit(music,a,beat*.78,t=>weight*(.42+.21*lift)*Math.tanh(1.4*wave(f*t)+.55*wave(3*f*t)+.27*wave(5*f*t))*Math.min(1,t*140)*dec(-5*t))
+   if(i%2)for(const side of [-1,1])hit(music,a+.012*(1+side),.18,t=>weight*(.49*random()+.37*wave(183*t))*dec(-24*t),side*.72)
    if(theme==='sport'){
     // Alternating low toms and bowed octave pulses that survive phone playback.
     if(i%4===0||i%8===7)drum(a,.46+k*.22,87)
@@ -114,7 +132,7 @@
   }
   merger.connect(ctx.destination)
  }
- function master(buf){
+ function master(buf,sales=false){
   const tracks=Array.from({length:6},(_,i)=>buf.getChannelData(i))
   let v=0,m=0,e=0,samples=0
   for(let i=0;i<buf.length;i+=960){
@@ -126,7 +144,7 @@
    }
    if(a>2){v+=a;m+=b;samples+=1}
   }
-  const factor=v&&m?Math.min(4,Math.max(.15,Math.sqrt(v/m)*10**(-4.2/20))):1
+  const factor=v&&m?Math.min(4,Math.max(.15,Math.sqrt(v/m)*10**((sales?-3.35:-4.2)/20))):1
   const out=[new Float32Array(buf.length),new Float32Array(buf.length)]
   for(let c=0;c<2;c++)for(let j=0;j<buf.length;j++){
    tracks[2+c][j]*=factor

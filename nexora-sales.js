@@ -51,13 +51,13 @@
    delivery:spec.voice,matrix:matrix.map(x=>x.id),sound:spec.music.style}
  }
 
- const voices={sport:'Roger',tech:'Charlie',fashion:'Jessica',beauty:'Sarah',home:'Laura',tools:'Brian',auto:'Chris',outdoor:'George',kids:'Matilda',luxury:'Daniel',food:'Alice',pet:'Lily',generic:'Aria'}
+ const voices={sport:'Chris',tech:'Charlie',fashion:'Jessica',beauty:'Sarah',home:'Laura',tools:'Brian',auto:'Eric',outdoor:'George',kids:'Matilda',luxury:'Daniel',food:'Alice',pet:'Lily',generic:'Aria'}
  function voice(theme,text){
   const name=voices[theme]||voices.generic
   const energy=['sport','tech','tools'].includes(theme)
   const words=count(text)
   const speed=Number(Math.min(1.20,1.15+Math.max(0,words-46)*.005+Math.max(0,text.length/words-5)*.01+(energy?.03:0)).toFixed(2))
-  return {voice:name,language_code:'pt',timestamps:true,stability:energy?.26:.34,style:energy?.68:.54,similarity_boost:.8,speed}
+  return {voice:name,language_code:'pt',timestamps:true,stability:energy?.22:.29,style:energy?.76:.61,similarity_boost:.8,speed}
  }
  function sell(d,input,opts={}){
   const base=d.scriptFor(input,15,{...opts,platform:'tiktok',tiktokShop:true,legacy:true})
@@ -85,7 +85,7 @@
   let p=['',plan.question,'Quer '+plan.need+'?','Vai escolher só pela foto?',
    'Confira qual modelo você precisa pra '+plan.need+'.','Compare a ficha com a do modelo que você já conhece.','É a versão certa? Escolha agora!']
   if(unit){
-   p[1]='Mais peso ou preço menor?'
+   p[1]='Vai pagar mais por menos?'
    p[2]='Qual tamanho compensa mais?'
    p[3]='Vai escolher só pelo peso?'
    fact=qty+(f.comp?' de '+f.comp:'')+(powder?' em pó':'')
@@ -143,21 +143,25 @@
   if(!unit)options.push([hook,name+'.',proof,p[4],p[5],'Faz sentido? Leve o seu!',CTA],
    [hook,name+'.',proof,p[4],'Olha a ficha e veja se é a versão que você quer levar.',CTA])
   if(!unit)options.push([hook,name+'.',proof,p[4],'Compare com o que você usa hoje e escolha o seu!',CTA])
+  // Place the buying question, evidence and decision on distinct speech beats.
+  const resolve=unit?'Agora você sabe quanto custa cada grama!':'É o que você procura? Então escolha essa versão!'
+  options.unshift([hook,name+'!',proof,p[4],p[5],resolve,CTA],
+   [hook,intro,proof,p[4],p[5],'É o que você procura? Aproveite e escolha agora!',CTA])
   const candidates=options.map(lines=>{
    const text=lines.join(' '),words=count(text),tts=voice(theme,text)
    // Conservative estimate. The actual waveform is checked before the first image.
    const syllables=(text.match(/[aeiouáéíóúâêôãõü]+/gi)||[]).length
    const duration=(.104*words+.129*syllables+.08*lines.length+.32*(text.match(/\d+/g)||[]).length)/tts.speed
-   return {lines,text,words,tts,duration,score:Math.abs(50-words)+Math.max(0,270-text.length)/10}
-  }).filter(x=>x.words>=40&&x.words<=55&&x.text.length<=320&&x.duration<=14.9&&!d.claimIssues(x.text).length)
+   return {lines,text,words,tts,duration,score:Math.abs(51-words)+Math.max(0,290-text.length)/3}
+  }).filter(x=>x.words>=40&&x.words<=55&&x.text.length<=330&&x.duration<=16.3&&!d.claimIssues(x.text).length)
   const pick=candidates.sort((a,b)=>a.score-b.score)[0]
   if(!pick)throw Error('Roteiro sem argumento suficiente ou longo demais para dicção clara.')
   const {text,words,tts,lines,duration}=pick
   if(!['sport','tools','tech'].includes(theme)){
-   tts.style=Number((.5+.02*(seed%7)).toFixed(2))
-   tts.stability=Number((.29+.01*(seed%8)).toFixed(2))
+   tts.style=Number((.58+.02*(seed%7)).toFixed(2))
+   tts.stability=Number((.24+.01*(seed%8)).toFixed(2))
   }
-  return {...base,text,lines,palavras:words,caracteres:text.length,faixa:{min:48,max:55,alvo:50},faixaCaracteres:{min:270,max:320},gancho:{id:domain+'-sales-'+(p.indexOf(hook)-1),texto:hook},evidence:fact,objection:p[4],theme,tts,duracaoEstimadaS:duration,fonte:'v12',format:plan.format,plan}
+  return {...base,text,lines,palavras:words,caracteres:text.length,faixa:{min:48,max:55,alvo:51},faixaCaracteres:{min:290,max:330},gancho:{id:domain+'-sales-'+(p.indexOf(hook)-1),texto:hook},evidence:fact,objection:p[4],theme,tts,duracaoEstimadaS:duration,fonte:'v12',format:plan.format,plan}
  }
  function validate(script,submitted){
   if(!script.evidence||submitted!==script.text||!submitted.includes(script.objection)||!submitted.includes(script.evidence)||!submitted.endsWith(CTA)||submitted.split(CTA).length!==2||!/^[^.!?]{3,67}[!?]/.test(submitted)||/confira a oferta|toque no produto|saiba mais|só hoje|últimas unidades|resultado garantido/i.test(submitted))throw Error('Roteiro reprovado. Revise gancho, argumentos e CTA.')

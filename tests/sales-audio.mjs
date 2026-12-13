@@ -22,18 +22,22 @@ try{
  })
  await page.goto('http://localhost/',{waitUntil:'domcontentloaded'})
  await page.addScriptTag({path:repo+'/ops/studio-client.js'})
- const plan={title:'Creatina Hardcore da Integral Médica 300 g',text:read('script.txt')}
+ const plan=process.argv[4]?JSON.parse(read(process.argv[4])):{title:'Creatina Hardcore da Integral Médica 300 g',text:read('script.txt')}
  plan.theme=director.themeOf(director.classify({title:plan.title}).domain)
+ if(process.argv[3]!=='--audio-only'){
  const check=await page.evaluate(async photo=>{
    const cut=await NXShots.cut(photo)
    const img=await createImageBitmap(cut)
    return [img.width,img.height]
  },'data:image/png;base64,'+fs.readFileSync(process.argv[3]).toString('base64'))
  assert.ok(Math.min(...check)>=200)
+ }
  const [segments,blocks,meters,report]=await page.evaluate(async({voice,plan,times})=>{
    // 1.12 is the rate of this archived take, not the new TTS request.
-   plan.version=12;plan.tts={speed:1.12}
-   plan.shots=NXShots.storyboard(NX_DIRECTOR,NX12.sell(NX_DIRECTOR,{title:plan.title}))
+   plan.version=12;plan.tts??={speed:1.12}
+   const script=NX12.sell(NX_DIRECTOR,{title:plan.title})
+   plan.direction??=script.plan
+   plan.shots=NXShots.storyboard(NX_DIRECTOR,script)
    const {segments,blocks,mix}=await window.NXStudioMaster(plan,times,Uint8Array.from(atob(voice),c=>c.charCodeAt(0)).buffer)
    window.m=mix
    return [segments,blocks,window.__nxAudioMeters,window.__nxMasterReport]
@@ -51,7 +55,9 @@ try{
  const audio={length:tracks[0].length,numberOfChannels:2,getChannelData:i=>tracks[i]}
 
 
- assert.ok(meters.voiceMusicDb>=3&&meters.voiceMusicDb<=6&&meters.effectsRms>0)
+ assert.ok(meters.voiceMusicDb>=3&&meters.voiceMusicDb<=3.6&&meters.effectsRms>0)
+ assert.equal(blocks.flatMap(b=>b.words).slice(-5).map(w=>w.text).join(' '),'CLIQUE NA SACOLINHA AQUI EMBAIXO!')
+ assert.ok(blocks.at(-1).end<=15)
  assert.ok(blocks.every(c=>c.words.length>=2&&c.words.length<=4))
  const exposure=segments.reduce((t,s)=>t+(s.act.product?s.dur:0),0)
  assert.ok(exposure>=11.25&&exposure<=12.75)
@@ -64,6 +70,6 @@ try{
  const summary=checkAudio.stderr.split('Summary:').at(-1)
  const lufs=Number(summary.match(/I:\s+([-\d.]+) LUFS/)[1])
  const peak=Number(summary.match(/Peak:\s+([-\d.]+) dBFS/)[1])
- assert.ok(lufs>=-12&&lufs<=-10&&peak<=-1)
  console.log({exposure,lufs,peak})
+ assert.ok(lufs>=-12&&lufs<=-10&&peak<=-1)
 }finally{await browser.close()}

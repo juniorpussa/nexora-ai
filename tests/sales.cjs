@@ -28,6 +28,8 @@ for(const item of samples){
  const exposure=segments.filter(x=>x.act.product).reduce((sum,x)=>sum+x.dur,0)
  assert.ok(exposure>=11.25&&exposure<=12.75,exposure)
  if(item===input){
+  assert.ok(s.caracteres>=290&&s.caracteres<=330)
+  assert.deepEqual(s.faixaCaracteres,{min:290,max:330})
   assert.ok(s.palavras>=48&&s.palavras<=55&&s.caracteres>=270&&s.caracteres<=320)
   console.log(s.text,s.tts,exposure)
  }

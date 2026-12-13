@@ -23,9 +23,9 @@
   const cuts=[]
   for(const {at,len} of NX_V5_VOICE_GAPS(voice).gaps){
    for(let i=1;i<chunks.length;i++){
-    const a=Math.ceil((Math.max(at,chunks[i-1].timestamp[1])+.11)*sr)
-    const b=Math.floor((Math.min(at+len,chunks[i].timestamp[0])-.11)*sr)
-    if(b-a>.10*sr)cuts.push([a,b])
+    const a=Math.ceil((Math.max(at,chunks[i-1].timestamp[1])+.04)*sr)
+    const b=Math.floor((Math.min(at+len,chunks[i].timestamp[0])-.04)*sr)
+    if(b-a>.04*sr)cuts.push([a,b])
    }
   }
   if(!cuts.length)return voice
@@ -41,16 +41,80 @@
   for(const c of chunks)c.timestamp=c.timestamp.map(t=>t-cuts.reduce((n,[a,b])=>n+(b<=t*sr?b-a:0),0)/sr)
   return out
  }
+ // Variable-tempo waveform similarity overlap-add at 48 kHz. A single
+ // time map drives both the synthesis windows and the word timestamps.
+ function perform(voice,chunks,evidence=''){
+  const sr=voice.sampleRate, gaps=NX_V5_VOICE_GAPS(voice)
+  if(sr!==48000||!chunks?.length||!gaps.end)throw Error('Voz ou alinhamento ausente.')
+  const first=Math.max(0,Math.min(gaps.start,chunks[0].timestamp[0])-.035)
+  const last=Math.max(gaps.end,chunks.at(-1).timestamp[1])
+  if(last>voice.duration+.02||last-first>16.75)throw Error('A locução excede o limite de dicção. Encurte o roteiro. Nenhuma repetição automática.')
+  const strong=new Set(evidence.toLowerCase().split(/\s+/).filter(w=>w.length>3))
+  const spans=[]
+  let elapsed=0
+  for(const [i,w] of chunks.entries()){
+   const start=i?w.timestamp[0]:first,end=chunks[i+1]?.timestamp[0]??last
+   if(!(end>start&&w.timestamp[1]>w.timestamp[0]))throw Error('Tempos inválidos')
+   const cta=i>=chunks.length-5
+   const key=strong.has(w.text.toLowerCase().replace(/[.!?,]+$/,''))||/\d/.test(w.text)
+   const hit=/[!?]$/.test(w.text)
+   const pace=cta?.985:key?.98:i<4?1.035:hit?.99:1.055
+   spans.push({start,end,at:elapsed,pace,db:cta?(/clique|embaixo/i.test(w.text)?2.5:1.4):key?1.7:i<4?1.3:hit?1:0})
+   elapsed+=(end-start)/pace
+  }
+  const scale=Math.max(.96,elapsed/14.72)
+  if(spans.some(s=>s.pace*scale>1.17))throw Error('Ritmo comprometeria a dicção. Encurte a frase.')
+  const mapped=t=>{
+   const s=spans.find(x=>t<x.end)||spans.at(-1)
+   return (s.at+(t-s.start)/s.pace)/scale
+  }
+  const length=Math.ceil(elapsed/scale*sr)
+  const out=new AudioBuffer({length,numberOfChannels:voice.numberOfChannels,sampleRate:sr})
+  const hop=720, search=288, ref=voice.getChannelData(0), rendered=out.getChannelData(0)
+  let gain=1,idx=0
+  for(let pos=0;pos<length;pos+=hop){
+   const time=pos/sr*scale
+   while(idx+1<spans.length&&time>=spans[idx+1].at)idx++
+   const s=spans[idx], target=Math.round((s.start+(time-s.at)*s.pace)*sr)
+   let best=target, score=-Infinity
+   if(pos&&length-pos>=hop){
+    for(let k=Math.max(0,target-search);k<=Math.min(target+search,ref.length-hop);k+=2){
+     let cross=0,power=1e-8
+     for(let j=0;j<hop;j+=6){
+      cross+=rendered[pos+j]*ref[k+j];power+=ref[k+j]**2
+     }
+     const similarity=cross/Math.sqrt(power)-.00002*Math.abs(k-target)
+     if(similarity>score){score=similarity;best=k}
+    }
+   }
+   for(let c=0;c<voice.numberOfChannels;c++){
+    const x=voice.getChannelData(c),y=out.getChannelData(c)
+    for(let j=0;j<2*hop&&pos+j<length;j++){
+     const fade=pos&&j<hop?.5-.5*Math.cos(Math.PI*j/hop):1
+     y[pos+j]+=( (x[best+j]||0)-y[pos+j])*fade
+    }
+   }
+  }
+  idx=0
+  for(let i=0;i<length;i++){
+   while(idx+1<spans.length&&i>=spans[idx+1].at/scale*sr)idx++
+   gain+=(10**(spans[idx].db/20)-gain)*.002
+   for(let c=0;c<out.numberOfChannels;c++)out.getChannelData(c)[i]*=gain
+  }
+  for(const w of chunks)w.timestamp=w.timestamp.map(mapped)
+  return out
+ }
  window.NXStudioMaster=async(plan,times,voiceBytes)=>{
   let voice=await new OfflineAudioContext(2,720000,48000).decodeAudioData(voiceBytes)
   const chunks=NX11.nativeWords(times)|| (Array.isArray(times)?times.map(w=>({text:w.word||w.text,timestamp:w.timestamp||[w.start??w.start_time,w.end??w.end_time]})):null)
-  if(plan.version===12&&chunks)voice=compact(voice,chunks)
+  if(plan.version===12&&chunks)voice=perform(compact(voice,chunks),chunks,plan.direction?.evidence)
   const g=NX_V5_VOICE_GAPS(voice)
-  if(plan.version===12&&(g.end-g.start<12||g.maxGap>.65))throw Error('Voz curta ou pausa excessiva. Quadros bloqueados.')
+  if(plan.version===12&&(g.end-g.start<12||g.maxGap>.42))throw Error('Voz curta ou pausa excessiva. Quadros bloqueados.')
   const fit=NX11.fitVoice(g.start,Math.max(g.end,chunks?.at(-1)?.timestamp?.[1]||0),15,plan.tts?.speed||1.12)
   const blocks=NX11.captions(plan.text,chunks,fit.trim,fit.offset,fit.rate,15)
   if(!plan.text.endsWith(NX11.CTA))throw Error('CTA inválida.')
-  const score=NexoraScore.score(15,[],false,plan.theme,plan.title,plan.direction)
+  const cue=blocks.flatMap(b=>b.words).at(-5).start
+  const score=NexoraScore.score(15,[],false,plan.theme,plan.title,plan.direction,cue)
   const music=new AudioBuffer({length:720000,numberOfChannels:2,sampleRate:48000})
   score.music.forEach((channel,i)=>music.copyToChannel(channel,i))
   const items=plan.version===12?null:NX11.direct(Array.from({length:9},(_,cutIdx)=>({cutIdx,clipIdx:cutIdx,type:'video'})))
