@@ -1094,7 +1094,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
 </script>
 <link rel="stylesheet" href="./nexora-theme.css?v=115" />
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.4/build/mp4-muxer.min.js" defer></script>
+  <script src="vendor/mp4-muxer.min.js" defer></script>
 <style>
 [data-angles-grid], #angles3dSection { display: none !important; }
 </style>
@@ -1199,6 +1199,9 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
             <span class="step-meta">Qualquer produto • <strong>Zona Segura TikTok Shop</strong></span>
           </div>
 
+          <button type="button" class="nx-vault-btn" id="nxLibrary">BIBLIOTECA DE PRODUTOS</button>
+          <button type="button" class="nx-vault-btn" id="nxExports">Minhas exportações</button>
+          <div id="nxCloudList" aria-live="polite"></div>
           <style>
             .nx-vault-bar {
               margin-bottom: 13px;
@@ -2079,6 +2082,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
         </section>
 
         <!-- PRIMARY ACTION BUTTONS -->
+        <label class="toggle-row"><input type="checkbox" id="nxServerRender"> Montagem FFmpeg no servidor (requer worker ativo)</label>
         <button type="button" class="btn-generate" id="btnBuild">🎬 Gerar Superprodução (10s • 6 Cortes Dinâmicos)</button>
         <button type="button" class="btn-generate hidden" id="btnRunVideoLab">🧪 Aplicar Narração + Legendas no Vídeo Importado (Zero Custo Vídeo)</button>
         <button type="button" class="btn-generate hidden" id="btnOnlyImg">🖼️ Gerar Imagem 9:16 Cinema (Nano Banana)</button>
@@ -4277,6 +4281,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         }
         if (res && res.commercialName && window.NX_V5 && window.NX_V5.applyCommercialName) window.NX_V5.applyCommercialName(res.commercialName);
         if (res && (res.name || res.desc || res.macro)) {
+          window.__nxVerifiedAnalysis = res;
           if (res.name && inlineProductName && !(res.commercialName && window.NX_COMMERCIAL_NAME) && (forceOverwrite || !inlineProductName.value.trim() || inlineProductName.dataset.nxAuto === "1")) {
             inlineProductName.value = res.name;
             inlineProductName.dataset.nxAuto = "1";
@@ -4391,6 +4396,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
         window.NX_LISTING_REF_IMAGES = [];
         resetWorkspaceForNewProductUpload();
       }
+      window.__nxOriginalFile = f;
       const opt = await optimizeUpload(f);
       const isWhiteBg = await detectWhiteCatalogBg(opt.dataUrl);
       setUploadedProduct(opt.dataUrl, opt.base64, opt.mime, f.type === "image/png" && !isWhiteBg, isWhiteBg);
@@ -7780,9 +7786,10 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // =======================================================================
       // CAMINHO PRINCIPAL: WEBCODECS + MP4-MUXER (QUADRO A QUADRO • 100% LISO!)
       // =======================================================================
+      const remote = window.__nxV5Active && document.getElementById("nxServerRender")?.checked;
       try {
         const FPS = 30;
-        const [muxerLib, vCfg] = await Promise.all([
+        const [muxerLib, vCfg] = remote ? [null,null] : await Promise.all([
           ensureMp4MuxerLoaded(),
           (async () => (await pickSupportedWebCodecsVideoConfig(1080, 1920, FPS, 12000000)) || (await pickSupportedWebCodecsVideoConfig(canvas.width, canvas.height, FPS)))() // v178: Full HD 1080x1920 nativo no MP4 (fallback: tamanho do canvas)
         ]);
@@ -7791,9 +7798,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const encCtx = encCanvas ? encCanvas.getContext("2d") : null;
         if (encCtx) { encCtx.imageSmoothingEnabled = true; encCtx.imageSmoothingQuality = "high"; }
         const hasAudioNeed = Boolean(voiceDecodedForSubs || soundtrackDecoded || withSfx);
-        const aCfg = hasAudioNeed ? await pickSupportedWebCodecsAudioConfig(48000, 2) : null;
+        const aCfg = remote ? {} : hasAudioNeed ? (await pickSupportedWebCodecsAudioConfig(48000, 2) || {software:true}) : null;
 
-        if (muxerLib && vCfg && (!hasAudioNeed || aCfg)) {
+        if (remote || (muxerLib && vCfg && (!hasAudioNeed || aCfg))) {
           // 1) Mixa TODO o áudio offline em 48kHz stereo com 0,000s de drift!
           let mixedAudioBuf = null;
           if (hasAudioNeed && aCfg) {
@@ -7817,6 +7824,16 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           try { window.__nxEndMont = window.NX_STAGE ? window.NX_STAGE("Montagem MP4") : null; } catch (e) {}
 
+          if (remote) {
+            const cloud = await import("./nexora-cloud.js");
+            const videoBlob = await cloud.enqueue(segments,loaded,mixedAudioBuf,captionBlocks,totalSec,
+              msg => { if (secEl) secEl.textContent=msg; });
+            cleanupLoaded();
+            if (activeVideoBlobUrl) URL.revokeObjectURL(activeVideoBlobUrl);
+            activeVideoBlobUrl = URL.createObjectURL(videoBlob);
+            return {videoUrl:activeVideoBlobUrl,videoBlob,ext:"mp4",label:"MP4 FFmpeg",uniqueCount:n,
+              gpuCount:mediaItems.length,sec:totalSec,musicMixedOk,voiceMixedOk,isCleanMute:Boolean(audioMuteMode)};
+          }
           const target = new muxerLib.ArrayBufferTarget();
           const muxer = new muxerLib.Muxer({
             target,
@@ -7834,7 +7851,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           videoEncoder.configure(vCfg);
 
           let audioEncoder = null;
-          if (mixedAudioBuf && aCfg) {
+          if (mixedAudioBuf && aCfg?.software) {
+            await (await import("./nexora-aac.js")).muxAudio(mixedAudioBuf, muxer);
+          } else if (mixedAudioBuf && aCfg) {
             audioEncoder = new AudioEncoder({
               output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
               error: (e) => { encErr = e; }
@@ -8013,6 +8032,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           };
         }
       } catch (wcErr) {
+        if (remote) { cleanupLoaded(); throw wcErr; }
         console.warn("WebCodecs fallback -> MediaRecorder:", wcErr);
       }
 
@@ -10140,11 +10160,14 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               if (!nxGate.ok) throw new Error("Plano bloqueado antes de gastar créditos: " + nxGate.bloqueios.map((x) => x.id + (x.info ? " (" + String(x.info).slice(0, 90) + ")" : "")).join("; "));
             }
             let nxResumedNoSpend = false;
-            { const rr = window.__nxV5ResumeRun; if (rr && rr.sec === targetSec && Array.isArray(rr.urls) && (nxResumeActive || finalizeMode)) { /* v8.5.3: clipes antigos só entram em retomada EXPLÍCITA (nunca em novo comercial) */ rr.urls.forEach((u, i) => { if (u && !readyClipUrls[i]) readyClipUrls[i] = u; }); nxResumedNoSpend = true; /* v8.5.2: a retomada NÃO é mais descartada ao clicar: só ao concluir (NX_V5.resumeComplete) ou em 'Criar novo comercial'; um 402/interrupção preserva o estado */ } }
+            { const rr = window.__nxV5ResumeRun; if (rr && rr.sec === targetSec && Array.isArray(rr.urls) && (nxResumeActive || finalizeMode)) { /* v8.5.3: clipes antigos só entram em retomada EXPLÍCITA (nunca em novo comercial) */ readyClipUrls.forEach((old,i) => {
+              if (old !== rr.urls[i]) { preloadedMediaBlobs[i]=null; keyframeUrls[i]=null; }
+              readyClipUrls[i]=rr.urls[i] || null;
+            }); nxResumedNoSpend = true; /* v8.5.2: a retomada NÃO é mais descartada ao clicar: só ao concluir (NX_V5.resumeComplete) ou em 'Criar novo comercial'; um 402/interrupção preserva o estado */ } }
             await window.NX_V5.generate({
-              signal: runSignal, noRegen: nxResumedNoSpend, sec: targetSec, hero: window.__nxHeroPngDataUrl || "", readyClipUrls,
+              clipDownload: i => nxDl[i], signal: runSignal, noRegen: nxResumedNoSpend, sec: targetSec, hero: window.__nxHeroPngDataUrl || "", readyClipUrls,
               onStatus: (i, msg) => { if (pipeStates[i]) { pipeStates[i].status = msg; if (/^❌/.test(msg)) { cutErrors[i] = msg; lastClipErrorMsg = msg; } } },
-              onClip: (i, url, kf) => { readyClipUrls[i] = url; { const rr0 = window.__nxV5ResumeRun; if (rr0 && rr0.sec === targetSec && Array.isArray(rr0.urls) && !rr0.urls[i]) { rr0.urls[i] = url; rr0.count = rr0.urls.filter(Boolean).length; } } if (kf) keyframeUrls[i] = kf; if (window.NX_V5.mark) { const t0 = Date.now(); nxDl[i] = fetchMediaBlob(url).then(async (b) => { if (readyClipUrls[i] !== url) return; preloadedMediaBlobs[i] = b; try { const vr = await window.NX_V5.validateClipBlob(b, 5); (window.__nxV83ClipCheck = window.__nxV83ClipCheck || {})[i] = vr; if (!vr.ok) console.warn("[V8.3] clipe " + (i + 1) + " com metadados inválidos (" + JSON.stringify(vr.meta) + ") — registrado em __nxV83ClipCheck para auditoria"); } catch (e) {} window.NX_V5.mark("download clipe " + (i + 1), Date.now() - t0); }).catch(() => {}); } if (pipeStates[i]) { pipeStates[i].done = true; pipeStates[i].status = "3D PRONTO ✓"; } renderPipelineUI(); }
+              onClip: (i, url, kf) => { readyClipUrls[i] = url; { const rr0 = window.__nxV5ResumeRun; if (rr0 && rr0.sec === targetSec && Array.isArray(rr0.urls) && !rr0.urls[i]) { rr0.urls[i] = url; rr0.count = rr0.urls.filter(Boolean).length; } } if (kf) keyframeUrls[i] = kf; if (window.NX_V5.mark) { const t0 = Date.now(); nxDl[i] = fetchMediaBlob(url).then(async (b) => { if (readyClipUrls[i] !== url) return; preloadedMediaBlobs[i] = b; try { const vr = await window.NX_V5.validateClipBlob(b, 5); (window.__nxV83ClipCheck = window.__nxV83ClipCheck || {})[i] = vr; if (!vr.ok) console.warn("[V8.3] clipe " + (i + 1) + " com metadados inválidos (" + JSON.stringify(vr.meta) + ") — registrado em __nxV83ClipCheck para auditoria"); } catch (e) {} window.NX_V5.mark("download clipe " + (i + 1), Date.now() - t0); return b; }).catch(() => {}); } if (pipeStates[i]) { pipeStates[i].done = true; pipeStates[i].status = "3D PRONTO ✓"; } renderPipelineUI(); }
             });
           } catch (v5err) {
             /* v8.2: o erro chega com prefixo do passo ("mockup:2 → ABORTED_RUN"); a igualdade exata impedia o caminho gracioso e transformava a interrupção em erro fatal, descartando clipes já pagos. Causa original preservada em window.__nxV82AbortCause. */
@@ -10159,7 +10182,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           }
           try { await Promise.all(Object.values(window.__nxV5Dl || {})); } catch (e) {}
           try { console.info('[V5.7] tempos reais por etapa (ms):'); console.table(window.NX_V5.timingReport()); } catch (e) {}
-          { const nxB = window.NX_V5.blobs(); readyClipUrls.forEach((u, i) => { if (u && nxB[i]) preloadedMediaBlobs[i] = nxB[i]; }); /* v5.7.1: o blob auditado/atual (inclusive regenerado) sempre prevalece */ }
+          { const nxB = window.NX_V5.blobs(); readyClipUrls.forEach((u, i) => { if (u && nxB[i] && !finalizeMode) preloadedMediaBlobs[i] = nxB[i]; }); /* v5.7.1: o blob auditado/atual (inclusive regenerado) sempre prevalece */ }
           // baixa cada bloco 1x (os cortes internos do Bloco 2 compartilham o mesmo MP4)
           await Promise.all(readyClipUrls.map(async (u, i) => { if (u && !preloadedMediaBlobs[i]) { try { preloadedMediaBlobs[i] = await fetchMediaBlob(u); } catch (e) { console.warn("[V5] download do bloco " + (i + 1) + " falhou:", e && e.message || e); } } }));
         } else {
@@ -11811,7 +11834,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       function openVaultDB() {
         return new Promise((resolve, reject) => {
           if (!window.indexedDB) return reject(new Error("IndexedDB indisponível"));
-          const req = indexedDB.open(DB_NAME, 1);
+          const req = indexedDB.open(DB_NAME+"_"+(window.NexoraSaas?.userId() || "local"), 1);
           req.onupgradeneeded = (e) => {
             const db = e.target.result;
             if (!db.objectStoreNames.contains(STORE_NAME)) {
@@ -11974,6 +11997,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             updatedAt: Date.now()
           };
 
+          if (reasonLabel === "biblioteca") return record;
           await vaultPut(record);
           cachedVaultItems = await vaultGetAll();
           if (cachedVaultItems.length > 30) {
@@ -12142,6 +12166,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       }
 
       window.__NEXORA_VAULT_AUTOSAVE__ = saveCurrentProductToVault;
+      window.addEventListener("nx-account-change",()=>{
+        cachedVaultItems=[]; activeVaultId=null;
+        clearTimeout(editSaveTimer);
+        clearTimeout(nxAutoCleanTimer);
+        autoDetectRunToken++;
+        uploadedDataUrl=""; uploadedBase64="";
+        thumbPreview.removeAttribute("src"); thumbPreview.style.display="none";
+        window.__nxCleanAsset=null;
+        window.__nxV5ClipMeta={};
+        window.__nxV5Prep=null;
+        window.__nxV5ResumeRun=null;
+      });
       window.__NEXORA_VAULT_START_NEW_ID__ = () => { activeVaultId = null; };
 
       document.getElementById("btnVaultSaveNow")?.addEventListener("click", () => {
@@ -12157,12 +12193,67 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         });
       });
 
-      vaultGetAll()
-        .then((list) => {
-          cachedVaultItems = list;
-          renderVaultList();
-        })
-        .catch(() => {});
+      for (const [id,method] of [["nxLibrary","library"],["nxExports","exportsList"]]) {
+        document.getElementById(id).onclick = async function () {
+          this.disabled=true;
+          try { await (await import("./nexora-cloud.js"))[method](); }
+          catch(e) { document.getElementById("nxCloudList").textContent=e.message; }
+          finally { this.disabled=false; }
+        };
+      }
+      window.nxProductSnapshot = async () => {
+        const record = await saveCurrentProductToVault("biblioteca");
+        if (!record) return null;
+        const original = window.__nxOriginalFile;
+        record.original = original instanceof Blob ? await new Promise((ok,fail)=>{
+          const reader=new FileReader();
+          reader.onload=()=>ok(reader.result); reader.onerror=fail; reader.readAsDataURL(original);
+        }) : original || record.mainDataUrl;
+        record.specs=window.NX_PRODUCT_SPECS;
+        record.analysis=window.__nxVerifiedAnalysis;
+        record.brand=record.analysis?.brand || record.specs?.brand || "";
+        record.cleaned=window.__nxHandCleanedSource;
+        record.director=window.__nxDirector;
+        record.niche=window.nxNicheKey?.();
+        if(window.__nxHeroCleanOk) {
+          record.hero=window.__nxHeroPngDataUrl;
+          const c=window.__nxV5Cache;
+          if(c?.key?.includes(":"+window.NX_V5.heroHash(record.hero)+":") && c.cutCheck?.ok) {
+            record.cache={key:c.key,cutData:c.cutData,cutCheck:c.cutCheck,mockSrc:c.mockSrc,...c.approvedMocks};
+          }
+        }
+        return record;
+      };
+      window.nxRestoreProduct = item => {
+        const image = value => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
+        if(!image(item.mainDataUrl)) throw Error("Imagem inválida");
+        window.NX_V5?.newOriginal();
+        window.NX_HARD_RESET_PRODUCT?.();
+        clearTimeout(nxAutoCleanTimer);
+        autoDetectRunToken++;
+        const skip=window.__nxHookSkip;
+        window.__nxHookSkip=true;
+        try { loadSavedProductToWorkspace(item); } finally { window.__nxHookSkip=skip; }
+        window.__nxOriginalFile=item.original;
+        window.__nxVerifiedAnalysis=item.analysis;
+        window.__nxHandCleanedSource=item.cleaned || "";
+        window.NX_PRODUCT_SPECS=item.specs;
+        window.__nxDirector=item.director;
+        window.NX_FORCE_NICHE?.(item.niche);
+        if(image(item.hero)){
+          window.__nxHeroPngDataUrl=item.hero;
+          window.__nxHeroPngRemoteUrl="";
+          window.__nxHeroCleanOk=true;
+          window.__nxHandCleanState="ok";
+          window.nexora3Angles=window.nexora6Angles=[{key:"frontal",angle:"frontal",dataUrl:item.hero,url:item.hero}];
+          setAngleSlotState(0,'<img src="'+item.hero+'" alt="Hero">',true);
+          if(item.cache?.cutCheck?.ok && image(item.cache.cutData)){
+            const c=item.cache;
+            const approvedMocks=Object.fromEntries(Object.entries(c).filter(([k,v])=>/^mock[0-9]+s[0-9]+$/.test(k)&&image(v)));
+            window.__nxV5Cache={key:c.key,cutData:c.cutData,cutCheck:c.cutCheck,mockSrc:image(c.mockSrc)?c.mockSrc:null,approvedMocks,...approvedMocks};
+          }
+        }
+      };
     })();
   // =========================================================================
   // NEXORA SUPERPRODUÇÃO v14.0 — MOTOR UNIFICADO (ZERO CONFLITOS)
@@ -16962,6 +17053,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     if (forcedKey && N[forcedKey]) return resolveNiche(forcedKey, `${f.name} ${f.desc} ${f.macro}`);
     return nicheFromText(f.name, `${f.name} ${f.desc} ${f.macro}`);
   }
+  window.nxNicheKey = () => currentNiche().key;
   window.NX_FORCE_NICHE = (key) => { forcedKey = N[key] ? key : ""; lastSig = ""; applyNicheAuto("forçado", true); };
 
   // ---------------------------------------------------------------------
@@ -18092,12 +18184,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const durationSec = Number(durBtn?.dataset?.duration || durBtn?.textContent?.replace(/\D/g, "") || 10) || 10;
         const platform = String(platformSel?.value || "tiktok");
 
-        const tokenKey = Object.keys(localStorage).find((k) => k.includes("auth-token"));
-        let bearer = "";
-        if (tokenKey) {
-          try { bearer = JSON.parse(localStorage.getItem(tokenKey))?.access_token || ""; } catch (_) {}
-        }
-
+        const bearer = (await window.NexoraSaas?.client()?.auth.getSession())?.data.session?.access_token;
         const resp = await fetch("/api/generate", {
           method: "POST",
           headers: {
@@ -18786,6 +18873,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   window.NX_HARD_RESET_PRODUCT = function () {
     try { window.NexoraPrints.clear(); } catch {}
     window.NX_PRODUCT_SPECS = null;
+    window.__nxHeroCleanOk=false; window.__nxHeroPngDataUrl=""; window.__nxV5Cache=null; window.__nxOriginalFile=null; window.__nxVerifiedAnalysis=null; window.__nxHandCleanedSource="";
     window.__nxDirector = null; window.__nxLockedEnv = ""; window.nxProductEssence = ""; window.__nxDirectorImg = "";
     window.nexora3Angles = []; window.nexora6Angles = [];
     ["inlineProductName", "productDetailHint", "macroTarget", "inlineVoiceScript"].forEach((id) => { const el = $(id); if (el) { el.value = ""; delete el.dataset.nxAuto; } });
@@ -19216,12 +19304,12 @@ window.nxLockedEnvFor = function () {
 };
 window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alicate(s)?\s+de\s+(unhas?|cuticulas?)|unhas?|manicure|pedicure|cuticulas?|esmaltes?|lixa(s)?\s+de\s+unhas?|barbeador(es)?|barba|aparador(es)?\s+de\s+(pelos?|barba)|navalha|depilador\w*|depilacao|pinca(s)?|sobrancelhas?|cabelos?|pente(s)?|escova(s)?\s+de\s+cabelo|higiene\s+pessoal|cuidados?\s+pessoais|cotonetes?|escova(s)?\s+de\s+dentes?|fio\s+dental|massageador(es)?\s+facial|gua\s*sha|necessaire|removedor\s+de\s+cravos?|tesoura\s+de\s+(unhas?|sobrancelhas?))\b/;
 </script>
-<script src="./nexora-saas.js?v=118"></script>
+<script src="./nexora-saas.js?v=119"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
   <script src="./nexora-director.js?v=1000"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
-  <script src="./nexora-v5-commercial.js?v=1000"></script>
+  <script src="./nexora-v5-commercial.js?v=1010"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
 <script>
@@ -19316,29 +19404,6 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </style>
 <script id="nx-v111-5-runtime">
 (function() {
-  // 1. Apaga todos os produtos salvos em cache e bloqueia novos salvamentos ate liberacao
-  try {
-    Object.keys(localStorage).forEach(function(k) {
-      if (/nx_prod|saved_prod|nexora_prod|vault|history|product_cache/i.test(k)) {
-        localStorage.removeItem(k);
-      }
-    });
-    if (window.indexedDB && indexedDB.databases) {
-      indexedDB.databases().then(function(dbs) {
-        (dbs || []).forEach(function(d) {
-          if (d && d.name && /nexora|nx|prod|vault/i.test(d.name)) {
-            indexedDB.deleteDatabase(d.name);
-          }
-        });
-      }).catch(function(){});
-    }
-    const origSet = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(k, v) {
-      if (/nx_prod|saved_prod|nexora_prod|vault|product_cache/i.test(String(k))) return;
-      return origSet.apply(this, arguments);
-    };
-  } catch (e) {}
-
   // 2. Sincroniza titulo extraido do link TikTok -> #inlineProductName (e demais campos) e atualiza status para 1 Hero PNG
   function syncProductFlow() {
     const vaultBar = document.getElementById("nxProductVaultBar");
@@ -19403,34 +19468,21 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 <!-- NEXORA_V114_0_CORE -->
 <script>
 (function(){
-  function getAuthToken() {
-    try {
-      const k = Object.keys(localStorage).find(x => x.includes('auth-token'));
-      if (k) return JSON.parse(localStorage.getItem(k))?.access_token || '';
-    } catch (_) {}
-    return '';
-  }
+
 
   function buildSmartPtBrNarration(prod, dur, platform) {
     const clean = String(prod || '').replace(/^(este|esse|esta|essa|aquele|aquela)\s+/i, '').trim();
     if (typeof window.NX_IS_SPORT_SUPP === 'function' && window.NX_IS_SPORT_SUPP(clean) && typeof window.NX_SPORT_MANIFEST_SCRIPT === 'function') return window.NX_SPORT_MANIFEST_SCRIPT(clean, dur); // v180
-    const specs = (window.NX_PRODUCT_SPECS && window.NX_PRODUCT_SPECS.specsSummary) ? String(window.NX_PRODUCT_SPECS.specsSummary).slice(0, 120) : '';
-    const cta = platform === 'whatsapp'
-      ? 'Chama no WhatsApp agora e garanta o seu!'
-      : platform === 'instagram' || platform === 'facebook'
-        ? 'Toque em Saiba Mais aqui embaixo e garanta o seu!'
-        : 'Garanta o seu agora e transforme sua rotina!';
-
-    if (dur <= 10) {
-      return 'Olha o nível real desse ' + clean + '! Acabamento impecável, prático no dia a dia e resultado profissional em segundos. ' + cta;
-    }
-    if (dur <= 15) {
-      return 'Cansado de perder tempo com solução que não entrega resultado? Conheça o ' + clean + ': design inteligente, alta precisão e praticidade imediata desde o primeiro uso. ' + cta;
-    }
-    if (dur <= 20) {
-      return 'Se você busca praticidade e acabamento profissional, precisa conhecer o ' + clean + '. ' + (specs ? specs + '. ' : 'Material resistente, encaixe perfeito e desempenho superior no dia a dia. ') + cta;
-    }
-    return 'Você já imaginou resolver isso em poucos segundos com acabamento profissional? Esse é o ' + clean + ', projetado com material de alta durabilidade, design ergonômico e precisão máxima desde o primeiro uso. ' + (specs ? specs + '. ' : '') + 'Quem testa não larga mais. ' + cta;
+    const facts = String(window.NX_PRODUCT_SPECS?.specsSummary || "").split(/[.;\n]+/)
+      .map(t=>t.trim()).filter(t=>t.length>=6 && t.length<=75 &&
+        !/rótulo|embalagem|logotipo|tipografia|desconto|garant|resultado|cura|preço|cor do|ilustração|\d+%/i.test(t));
+    const cta = platform === "whatsapp" ? "Chame no WhatsApp e tire suas dúvidas!" :
+      /^(instagram|facebook)$/.test(platform) ? "Toque em Saiba Mais e confira!" : "Toque no produto e confira os detalhes!";
+    const intro = dur<=10 ? "De olho em "+clean+"?" : "O que vale conferir antes de escolher "+clean+"?";
+    const middle = facts.slice(0,dur<=10 ? 1 : dur<=15 ? 2 : 3);
+    if(!middle.length) middle.push("Veja de perto e compare com o que você procura");
+    if(dur>=20) middle.push("Pense em como você vai usar e veja se combina com a sua rotina");
+    return [intro,middle.join(". ")+".",cta].join(" ");
   }
 
   function setupV114() {

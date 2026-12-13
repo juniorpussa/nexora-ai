@@ -1,5 +1,5 @@
 (function () {
-  const SUPABASE_CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+  const SUPABASE_SCRIPT = "./vendor/supabase-2.120.0.js";
 
   const state = {
     sb: null,
@@ -457,22 +457,48 @@
     return null;
   }
 
-  async function initSupabaseClient() {
+  let starting;
+  function initSupabaseClient() {
+    if (state.sb) return Promise.resolve(state.sb);
+    if (!starting) starting = connectSupabase().finally(()=>{ starting=null; });
+    return starting;
+  }
+
+  async function connectSupabase() {
     if (state.sb) return state.sb;
-    await loadScript(SUPABASE_CDN);
+    await loadScript(SUPABASE_SCRIPT);
     const cfg = await fetchPublicConfig();
     if (!cfg?.supabaseUrl || !cfg?.supabaseAnonKey) return null;
-    state.sb = window.supabase.createClient(String(cfg.supabaseUrl).trim().replace(/\/+$/, ""), String(cfg.supabaseAnonKey).trim());
+    state.sb = window.supabase.createClient(String(cfg.supabaseUrl).trim().replace(/\/+$/, ""), String(cfg.supabaseAnonKey).trim(), {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    state.sb.auth.onAuthStateChange((_evt, newSess) => {
+      const prev = state.session?.user?.id;
+      state.session = newSess || null;
+      if (prev && prev !== newSess?.user?.id) {
+        document.getElementById("nxCloudList")?.replaceChildren();
+        window.dispatchEvent(new Event("nx-account-change"));
+        window.NX_HARD_RESET_PRODUCT?.();
+        window.NX_V5?.newOriginal?.();
+      }
+      if (state.session) setTimeout(() => refreshProfileFromServer().catch(console.warn),0);
+      else {
+        state.user = null;
+        state.credits = null;
+        state.isAdmin = false;
+        renderTopBar();
+      }
+    });
     return state.sb;
   }
 
   async function refreshProfileFromServer() {
     if (!state.session?.access_token) return null;
+    const current = state.session;
     const res = await fetch("/api/me", {
       method: "GET",
       headers: { Authorization: `Bearer ${state.session.access_token}` },
     });
     const data = await res.json().catch(() => ({}));
+    if (current !== state.session) return null;
     if (!res.ok) {
       if (res.status === 401) {
         state.session = null;
@@ -809,10 +835,17 @@
 
     window.fetch = async function (input, init = {}) {
       const urlStr = typeof input === "string" ? input : input?.url || "";
-      const isGen = urlStr.includes("/api/generate");
-      const isMe = urlStr.includes("/api/me");
-      const isCheckout = urlStr.includes("/api/checkout");
+      const url = new URL(urlStr,location.href);
+      if(url.origin !== location.origin) return origFetch(input,init);
+      const isGen = url.pathname === "/api/generate";
+      const isMe = url.pathname === "/api/me";
+      const isCheckout = url.pathname === "/api/checkout";
 
+      if ((isGen || isCheckout) && starting) await starting;
+      if ((isGen || isCheckout) && state.sb && (!state.session || state.session.expires_at*1000 < Date.now()+30000)) {
+        const {data} = await state.sb.auth.getSession();
+        state.session = data.session;
+      }
       if ((isGen || isMe || isCheckout) && state.session?.access_token) {
         const headers = new Headers(init.headers || {});
         if (!headers.has("Authorization")) {
@@ -841,30 +874,15 @@
     renderTopBar();
     installFetchInterceptor();
     try {
-      const sb = await initSupabaseClient();
-      if (sb) {
-        const { data } = await sb.auth.getSession();
-        if (data?.session) {
-          state.session = data.session;
-          await refreshProfileFromServer();
-        }
-        sb.auth.onAuthStateChange(async (_evt, newSess) => {
-          state.session = newSess || null;
-          if (state.session) await refreshProfileFromServer();
-          else {
-            state.user = null;
-            state.credits = null;
-            state.isAdmin = false;
-            renderTopBar();
-          }
-        });
-      }
+      await initSupabaseClient();
     } catch (_) {}
     handlePaymentReturnBanner();
     state.ready = true;
   }
 
   window.NexoraSaas = {
+    client: () => state.sb,
+    userId: () => state.session?.user?.id,
     openAuthModal,
     openPlansModal,
     openLedgerModal,

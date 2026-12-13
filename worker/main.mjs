@@ -1,0 +1,56 @@
+import {mkdtemp,rm,writeFile,readFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {render} from './render.mjs'
+const {SUPABASE_URL:url,SUPABASE_SERVICE_ROLE_KEY:key}=process.env
+if(!key || !url?.startsWith('https://')) throw Error('Configure Supabase')
+async function call(path,method='GET',body,type='application/json',limit=52428800){
+  const response=await fetch(url+path,{method,body,signal:AbortSignal.timeout(45000),
+    headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':type},redirect:'error'})
+  if(!response.ok || Number(response.headers.get('content-length'))>limit) throw Error('Storage/REST '+response.status)
+  const data=Buffer.from(await response.arrayBuffer())
+  if(data.length>limit) throw Error('Arquivo grande')
+  return data
+}
+async function processJob(job){
+  const dir=await mkdtemp(tmpdir()+'/nexora-')
+  const start=Date.now()
+  const bucket='/storage/v1/object/nx-private/'+job.user_id+'/'
+  const root=bucket+'input/'+job.id+'/'
+  const attempt=job.attempts
+  let state='done'
+  try{
+    const plan=JSON.parse(await call(root+'plan.json','GET',undefined,'application/json',65536))
+    if(!Array.isArray(plan.scenes)||plan.scenes.length>60) throw Error('Plano')
+    const files=new Set(['mix.raw'])
+    for(const {clip} of plan.scenes){
+      if(!Number.isInteger(clip)||clip<0||clip>=60) throw Error('Clipe')
+      files.add(clip+'.mp4')
+    }
+    let bytes=0
+    for(const file of files){
+      const data=await call(root+file)
+      if((bytes+=data.length)>500000000 || Date.now()-start>180000) throw Error('Limite da produção')
+      await writeFile(dir+'/'+file,data)
+    }
+    await render(dir,plan)
+    await call(bucket+'output/'+job.id+'-'+attempt+'.mp4','POST',await readFile(dir+'/out.mp4'),'video/mp4')
+  }catch(e){
+    state=attempt>=3?'failed':'queued'
+    console.error(job.id,attempt,e.message.slice(0,200))
+  }finally{await rm(dir,{recursive:true,force:true})}
+  const elapsed_ms=Date.now()-start
+  await call('/rest/v1/nx_renders?id=eq.'+job.id+'&attempts=eq.'+attempt+'&state=eq.running','PATCH',
+    JSON.stringify({state,elapsed_ms,finished_at:state==='queued'?null:new Date().toISOString()}))
+  console.log(job.id,state,elapsed_ms)
+}
+async function loop(){
+  for(;;){
+    try{
+      const [job]=JSON.parse(await call('/rest/v1/rpc/nx_claim_render','POST','{}'))
+      if(job){await processJob(job);continue}
+    }catch(e){console.error(e.message.slice(0,150))}
+    await sleep(5000)
+  }
+}
+await Promise.all(Array.from({length:Math.max(1,Math.min(3,Number(process.env.CONCURRENCY)||1))},loop))
