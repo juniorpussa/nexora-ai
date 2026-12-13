@@ -5,7 +5,7 @@
  const panel=document.createElement('section')
  panel.style.cssText='margin:12px 0;padding:14px;border:1px solid #6455a7;border-radius:14px;background:#11162b;color:#e4eaff;line-height:1.55;font-size:14px'
  status.after(panel)
- const note='Prévia de 15 s · leitura pública gratuita. Geração paga bloqueada.'
+ const note='NEXORA V11.0 · TikTok Shop · 15 s · Importação, roteiro e orçamento gratuitos. Geração paga bloqueada.'
  panel.textContent=note
  function duration(){
   if(el('minDuration')?.value!=='15')document.querySelector('.nx-dur-pill[data-dur="15"]')?.click()
@@ -52,8 +52,9 @@
    status.textContent='Anúncio lido via '+data.source+' · '+data.images.length+' foto(s). '+(data.images.length?'Confira a referência.':'Foto indisponível. Geração bloqueada.')
    if(window.NX_DIRECTOR && data.title){
      const script=window.NX_DIRECTOR.scriptFor({title:data.title,description:[data.description,data.specs].filter(Boolean).join('. ')},15,{platform:'tiktok',tiktokShop:true,seed:data.productId})
+     if(!window.NX11||!window.NX_V5||!window.NexoraScore||window.NX11.close(script.text,'tiktok')!==script.text)throw Error('Roteiro ou motor V11 incompleto. Geração bloqueada.')
      const plan=document.createElement('div')
-     plan.textContent='Roteiro preliminar · 15 s · '+script.text
+     plan.textContent='Roteiro preliminar · '+script.palavras+' palavras · '+script.text.length+' caracteres · '+script.text
      panel.append(plan)
      const cost=document.createElement('p')
      cost.textContent='Consultando tarifas sem gerar mídia…'
@@ -61,7 +62,7 @@
      fetch('/api/shop?prices',{method:'POST',headers:{Authorization:'Bearer '+session.access_token}})
        .then(r=>r.json()).then(({pilot})=>{
          if(!pilot)throw Error()
-         cost.textContent='Estimativa fal.ai em US$ '+pilot.usd.toFixed(2).replace('.',',')+' · recorte e megapixels variáveis. Revisão editorial manual. Sem autorização de gasto.'
+         cost.textContent='Estimativa de mídia para uma execução sem novas tentativas · US$ '+pilot.usd.toFixed(2).replace('.',',')+' · recorte e megapixels variáveis. Não inclui eventual transcrição ou análise adicional. Nenhuma cobrança.'
        }).catch(()=>{cost.textContent='Orçamento indisponível. Geração bloqueada.'})
      if(el('inlineVoiceScript'))el('inlineVoiceScript').value=script.text
      if(data.reviewed){
