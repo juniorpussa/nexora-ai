@@ -1,0 +1,25 @@
+# V10.1 • Homologação isolada
+
+Use um checkout limpo do PR. Não vincule o projeto Pages de produção. Não crie recursos pagos. Verifique espaço e transferência disponíveis no plano gratuito antes de baixar objetos. Se não houver outro projeto Supabase disponível, mantenha o ensaio local.
+
+## Cópia privada
+
+1. Identifique a referência do projeto existente em NX_PROD_REF. Em máquina confiável com cliente PostgreSQL compatível, configure PGHOST direto ou pooler de sessão, PGPORT=5432, PGUSER, PGPASSFILE privado, PGSSLMODE=verify-full e PGSSLROOTCERT. Não redefina a senha. Use NX_BACKUP_DIR em volume privado persistente fora do Git e NX_GPG_FINGERPRINT da chave pública verificada do responsável pela restauração. Mantenha a chave privada separada.
+2. Confira o inventário de schemas, extensões, políticas e permissões da conta de backup. Registre separadamente configurações de Auth, SMTP, redirects, provedores, funções e referências no cofre. Pause gravações durante a cópia consistente entre banco e objetos. Não interrompa produções ativas. Forneça NX_STORAGE_KEY do projeto pelo cofre para baixar arquivos privados. Execute `timeout 3600 ops/backup.sh`. Erros ou ausência de SHA256SUMS invalidam a cópia. O dump inclui os schemas acessíveis, inclusive dados de Auth. A exportação de roles exclui senhas. Objetos atuais são gravados sequencialmente em tar com metadados e hashes, sem histórico de versões.
+3. No diretório gerado execute `sha256sum -c SHA256SUMS`. Em máquina isolada, use `set -o pipefail` e `gpg -d postgres.dump.gpg | pg_restore -l`. Confira auth.users, auth.identities, profiles, credit_ledger e tabelas de produções existentes. Restaure em instância descartável compatível com as extensões e roles de origem, com serviços externos desativados. Use `gpg -d postgres.dump.gpg | pg_restore -1 -d banco_descartavel` somente após conferir o destino. Nunca sobreponha schemas gerenciados no serviço ativo. Compare contagens, saldos individuais, lançamentos, hashes de linhas e estados da fila com a origem. Compare cada par .json/.bin no tar decifrado com objects.jsonl e SHA-256. Guarde segunda cópia criptografada. Não leve dados reais para o Preview.
+
+## Ensaio e staging
+
+- Execute `timeout 150 ops/rehearse.sh` e `python3 -B ops/test_storage.py`. O primeiro cria um PostgreSQL 17 descartável sem rede com dados fictícios. As duas mensagens ERROR esperadas exercitam conflito de função e reaplicação.
+- Em sessão separada sem segredos de produção, defina NX_PROD_REF e NX_STAGE_REF distintos. Configure PGHOST=db.<ref-staging>.supabase.co, PGDATABASE=postgres e TLS verificado com credenciais exclusivas do banco de testes. Confira o destino. Execute `set -o pipefail` e `ops/migration.sh | psql -X -w` para ensaiar com rollback. Para aplicar uma vez em staging execute `ops/migration.sh staging`. As duas migrações compartilham a transação. Políticas permissivas existentes no Storage exigem revisão. Não as remova automaticamente.
+- Em Linux persistente injete NX_STAGE_KEY (service role exclusiva de staging) e NX_STAGE_REF via cofre. Execute `docker compose -f ops/compose.yaml up -d --build` e `docker compose -f ops/compose.yaml logs -f render`. Não exponha o daemon Docker. Comece com um trabalho simultâneo.
+- No Pages use projeto Direct Upload separado nexora-v101-staging com Cloudflare Access restringindo previews aos testadores. Configure no Preview SUPABASE_URL, SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY apenas de staging. Não cadastre chaves pagas. Com Wrangler 4, Node 24, CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN de Pages, execute `ops/stage.sh preview`. O script local padrão usa chaves fictícias. A prévia inclui só GET /api/me e arquivos públicos. Autorize apenas a URL exata de teste em Auth. Confira login, isolamento entre duas contas sintéticas, biblioteca, retomada e render com mídia de teste. A geração remota paga está excluída.
+- Em falha restrinja o Preview, aguarde trabalhos ativos e pare o worker com `docker compose -f ops/compose.yaml stop`. Preserve fila, bucket e registros para reconciliação. Não use scripts de exclusão. Nenhuma etapa promove para main ou migra produção.
+
+## Evidência local • 13/12/2026
+
+- PostgreSQL 17 Alpine em Docker, pg_dump e pg_restore reais. Impressões digitais iguais antes e depois nas cinco tabelas sintéticas. Rollback padrão, falha deliberada com reversão da permissão e do bucket, commit e bloqueio da segunda aplicação passaram.
+- Dois testes Python passaram para cópia simulada de Storage, incluindo hash, tamanho e caminhos.
+- Wrangler 4.173.1 local respondeu 200 em / e /api/me e 403 em POST generate, checkout e webhook.
+- Docker Compose validado com valores fictícios. Worker em Docker sem rede com 2 CPUs e 4 GiB concluiu a reserva, render FFmpeg, FFprobe, upload e conclusão em 11.400 ms com Storage e PostgREST simulados. Esse tempo cobre apenas o teste do worker.
+- Sem acesso ao banco remoto, à conta Pages ou a um host persistente. O backup criptografado real e a homologação externa seguem pendentes.

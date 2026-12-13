@@ -1,0 +1,22 @@
+name: nexora-v101-staging
+services:
+  render:
+    build: ../worker
+    image: nexora-worker:v101
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:size=1536m,mode=1777,nosuid,nodev,noexec"]
+    mem_limit: 4g
+    cpus: 2
+    pids_limit: 192
+    environment:
+      CONCURRENCY: "1"
+      SUPABASE_URL: https://${NX_STAGE_REF:?staging obrigatório}.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${NX_STAGE_KEY:?chave de staging obrigatória}
+    logging:
+      options:
+        max-size: 5m
+        max-file: "3"
