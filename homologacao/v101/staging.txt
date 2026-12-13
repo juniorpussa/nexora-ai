@@ -1,0 +1,15 @@
+Staging V10.1 • 96e19f6 • validação local com dados sintéticos
+3f4e8cc6bab6ea0f413a4f70920a9bed5a6ec031cd0d850ce3dc2b51f844219d  supabase/staging_v101.sql
+PostgreSQL 17 • Auth e Storage simulados
+
+V10.1 staging OK
+OK créditos, repetição, insuficiência, estorno e RLS
+OK biblioteca, isolamento, reserva exclusiva e recuperação
+OK reaplicação bloqueada sem perda de dados
+OK · biblioteca sob demanda e restauração do Hero
+Chromium fechado. Nenhum pedido pago. Iniciando FFmpeg
+Montagem: 14.560s
+Worker com Storage e PostgREST simulados • 18613 ms
+stream|codec_name=h264|width=1080|height=1920|r_frame_rate=30/1
+stream|codec_name=aac|r_frame_rate=0/0
+format|duration=10.000000
