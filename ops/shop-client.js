@@ -5,7 +5,7 @@
  const panel=document.createElement('section')
  panel.style.cssText='margin:12px 0;padding:14px;border:1px solid #6455a7;border-radius:14px;background:#11162b;color:#e4eaff;line-height:1.55;font-size:14px'
  status.after(panel)
- const note='Prévia de 15 s · leitura pública gratuita. Geração paga bloqueada. Estimativa interna de US$ 5,85, sujeita a confirmação.'
+ const note='Prévia de 15 s · leitura pública gratuita. Geração paga bloqueada.'
  panel.textContent=note
  function duration(){
   if(el('minDuration')?.value!=='15')document.querySelector('.nx-dur-pill[data-dur="15"]')?.click()
@@ -63,8 +63,16 @@
 11,8–15 s · Hero shot com luz lateral e CTA inferior único.
 “Toque no produto e veja a oferta no TikTok Shop.”
 
-Estimativa interna em dólares · imagens e mockups 1,34 · vídeo 3,50 · voz 0,17 · análise 0,14 · reserva 0,70. Tarifas pendentes de confirmação. Sem cobrança.`
+Proposta premium · 9 clipes Kling 3 Pro, 6 mockups e voz ElevenLabs. Sem regenerações automáticas.`
      panel.append(plan)
+     const cost=document.createElement('p')
+     cost.textContent='Consultando tarifas sem gerar mídia…'
+     panel.append(cost)
+     fetch('/api/shop?prices',{method:'POST',headers:{Authorization:'Bearer '+session.access_token}})
+       .then(r=>r.json()).then(({pilot})=>{
+         if(!pilot)throw Error()
+         cost.textContent='Estimativa fal.ai em US$ '+pilot.usd.toFixed(2).replace('.',',')+' · recorte e megapixels variáveis. Revisão editorial manual. Sem autorização de gasto.'
+       }).catch(()=>{cost.textContent='Orçamento indisponível. Geração bloqueada.'})
      if(el('inlineVoiceScript'))el('inlineVoiceScript').value=Array.from(plan.textContent.matchAll(/“([^”]+)”/g),m=>m[1]).join(' ')
      if(data.reviewed){
        const warning=document.createElement('p')
