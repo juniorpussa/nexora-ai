@@ -8,9 +8,14 @@ async function call(path,method='GET',body,type='application/json',limit=5242880
   const response=await fetch(url+path,{method,body,signal:AbortSignal.timeout(45000),
     headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':type},redirect:'error'})
   if(!response.ok || Number(response.headers.get('content-length'))>limit) throw Error('Storage/REST '+response.status)
-  const data=Buffer.from(await response.arrayBuffer())
-  if(data.length>limit) throw Error('Arquivo grande')
-  return data
+  const chunks=[]
+  let bytes=0
+  for await(const chunk of response.body ?? []){
+    bytes+=chunk.byteLength
+    if(bytes>limit) throw Error('Arquivo grande')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks,bytes)
 }
 async function processJob(job){
   const dir=await mkdtemp(tmpdir()+'/nexora-')

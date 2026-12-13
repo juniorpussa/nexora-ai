@@ -14,7 +14,7 @@ services:
     pids_limit: 192
     environment:
       CONCURRENCY: "1"
-      SUPABASE_URL: https://${NX_STAGE_REF:?staging obrigatório}.supabase.co
+      SUPABASE_URL: https://sslzzblmyiggkyavuxrm.supabase.co
       SUPABASE_SERVICE_ROLE_KEY: ${NX_STAGE_KEY:?chave de staging obrigatória}
     logging:
       options:

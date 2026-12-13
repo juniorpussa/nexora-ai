@@ -89,7 +89,9 @@ export async function library(){
     const data=await window.nxProductSnapshot()
     if(!data) throw Error('Envie uma foto primeiro.')
     const name=(data.name.normalize("NFD").replace(/[^a-zA-Z0-9 _-]/g,"").slice(0,50) || "Produto")+'_'+crypto.randomUUID()+'.json'
-    await checked(store.upload(root+name,json(data)))
+    const version=json(data)
+    if(version.size>52428800) throw Error('Esta versão ultrapassa 50 MiB. Reduza as imagens antes de salvar.')
+    await checked(store.upload(root+name,version))
     await library()
   })
   const list=document.createElement('div')
@@ -98,7 +100,9 @@ export async function library(){
     const rows=await checked(store.list(root,{limit:100,offset,sortBy:{column:'created_at',order:'desc'}}))
     for(const row of rows){
       if(!row.name.endsWith('.json'))continue
-      button(list,decodeURIComponent(row.name.slice(0,-42)),async()=>{
+      const title=row.name.replace(/_[a-f0-9-]{36}\.json$/i,'').replace(/\.json$/i,'')
+      const date=row.created_at ? ' · '+new Date(row.created_at).toLocaleString('pt-BR') : ''
+      button(list,title+date,async()=>{
         const file=await checked(store.download(root+row.name))
         const record=JSON.parse(await file.text())
         window.nxRestoreProduct(record)
