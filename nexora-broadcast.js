@@ -46,7 +46,11 @@
     if(word!==clean.length||!words.length)throw Error('Locução incompleta')
     const blocks=[]
     for(let i=0;i<words.length;){
+      // Keep sentence boundaries, especially the spoken CTA, out of adjacent captions.
       let n=words.length-i
+      for(let j=i+1;j<words.length-1;j++){
+        if(/[.!?]$/.test(words[j].text)&&words.length-j>2){n=j-i+1;break}
+      }
       let size=n===4?2:Math.min(3,n)
       while(size>2&&words.slice(i,i+size).map(w=>w.text).join(' ').length>29)size--
       if(n-size===1&&size===3)size=2
@@ -68,7 +72,7 @@
       const product=id===0||id%2===1||id===8
       const macro=product&&[3,7].includes(id)
       const hero=id===8
-      const act={...src.act,product,heroFinal:hero,key:'tv'+i,sfxKind:[1,0,2,4,3,5,6,7][i%8]}
+      const act={...src.act,v5Kind:hero?"b3":id===0?"b1":product?"bp":"b2",product,heroFinal:hero,key:'tv'+i,sfxKind:[1,0,2,4,3,5,6,7][i%8]}
       const span=hero?[.31,.97]:id===0?[.69,.96]:[[.025,.315],[.347,.64],[.67,.966]][k]
       const mv={...src.v5Move,macro,settle:hero,pan:(i%2?1:-1)*(product?19:13),anchorY:.48,
         z0:macro?1.035:product?(i%2?1.075:1.035):(i%3?1.04:1.12),
@@ -121,6 +125,10 @@
   }
   function nativeWords(alignment){
     if(!alignment)return null
+    if(Array.isArray(alignment)){
+      if(!alignment.length||!alignment.every(x=>Array.isArray(x?.characters)))return null
+      alignment=Object.fromEntries(['characters','character_start_times_seconds','character_end_times_seconds'].map(k=>[k,alignment.flatMap(x=>x[k])]))
+    }
     const {characters,character_start_times_seconds:starts,character_end_times_seconds:ends}=alignment
     if(!Array.isArray(characters)||characters.length!==starts?.length||characters.length!==ends?.length)return null
     const out=[]

@@ -17,26 +17,8 @@
   if(!r.ok)throw Error(json.error||'Conta sem acesso.')
   return json
  }
- async function execute(uid,area,status){
-  const plan=await call(uid,'resume')
-  const slot=async name=>{
-   for(let i=0;i<240;i++){
-    const result=await call(uid,'step',{slot:name})
-    if(result.ready)return result
-    await new Promise(r=>setTimeout(r,4000))
-   }
-   throw Error('Fila ainda em andamento.')
-  }
-  const file=name=>call(uid,'media',{slot:name})
-  const pool=async fn=>{
-   let next=0,stop=false
-   const run=async()=>{while(next<9&&!stop){try{await fn(next++)}catch(e){stop=true;throw e}}}
-   const results=await Promise.allSettled([run(),run()])
-   for(const r of results)if(r.status==='rejected')throw r.reason
-  }
-  status('Verificando a locução e a frase final…')
-  const {times}=await slot('voice')
-  const voice=await new OfflineAudioContext(2,720000,48000).decodeAudioData(await (await file('voice')).arrayBuffer())
+ window.NXStudioMaster=async(plan,times,voiceBytes)=>{
+  const voice=await new OfflineAudioContext(2,720000,48000).decodeAudioData(voiceBytes)
   const chunks=NX11.nativeWords(times)|| (Array.isArray(times)?times.map(w=>({text:w.word||w.text,timestamp:w.timestamp||[w.start??w.start_time,w.end??w.end_time]})):null)
   const g=NX_V5_VOICE_GAPS(voice)
   const fit=NX11.fitVoice(g.start,Math.max(g.end,chunks?.at(-1)?.timestamp?.[1]||0),15,1.12)
@@ -56,6 +38,28 @@
    const m=window.__nxAudioMeters
    if(!mix||!(m?.voiceMusicDb>=4&&m.voiceMusicDb<=8&&m.effectsRms>0))throw Error('Mixagem fora dos limites.')
   }finally{[window.__nxVoiceRate,window.__nxVoiceOffset,window.__nxV5Active]=old}
+  return {segments,blocks,mix}
+ }
+ async function execute(uid,area,status){
+  const plan=await call(uid,'resume')
+  const slot=async name=>{
+   for(let i=0;i<240;i++){
+    const result=await call(uid,'step',{slot:name})
+    if(result.ready)return result
+    await new Promise(r=>setTimeout(r,4000))
+   }
+   throw Error('Fila ainda em andamento.')
+  }
+  const file=name=>call(uid,'media',{slot:name})
+  const pool=async fn=>{
+   let next=0,stop=false
+   const run=async()=>{while(next<9&&!stop){try{await fn(next++)}catch(e){stop=true;throw e}}}
+   const results=await Promise.allSettled([run(),run()])
+   for(const r of results)if(r.status==='rejected')throw r.reason
+  }
+  status('Verificando a locução e a frase final…')
+  const {times}=await slot('voice')
+  const {segments,blocks,mix}=await window.NXStudioMaster(plan,times,await (await file('voice')).arrayBuffer())
   status('Higienizando a referência…')
   await slot('clean')
   const review=el(area,'div')

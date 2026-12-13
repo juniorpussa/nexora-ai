@@ -50,3 +50,8 @@ assert.ok(sport.text.length>=230&&sport.text.length<=280&&sport.palavras>=40&&sp
 assert.ok(sport.text.endsWith(b.CTA)&&b.close(sport.text)===sport.text)
 assert.ok((sport.text.match(/rotina/gi)||[]).length<2)
 assert.doesNotMatch(sport.text,/^Já escolheu\?|monohidratada|ganhe massa/i)
+const native=[{characters:['O','i','!',' ','V','á'],character_start_times_seconds:[0,.1,.2,.3,.4,.5],character_end_times_seconds:[.1,.2,.3,.4,.5,.6]}]
+assert.equal(b.nativeWords(native)[1].text,'Vá')
+const final='Não deixe pra depois! '+b.CTA
+const cues=b.captions(final,final.split(' ').map((text,i)=>({text,timestamp:[i*.3,i*.3+.25]})),0,0,1,15)
+assert.equal(cues.slice(-2).flatMap(c=>c.words.map(w=>w.text)).join(' '),b.CTA)
