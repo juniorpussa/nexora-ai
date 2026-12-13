@@ -90,7 +90,7 @@ section("v7.4 — superganchos, densidade comercial em caracteres e roteiro sem 
   ok("os 12 produtos recebem superganchos DIFERENTES entre si (não começam todos com a mesma expressão) e a 1ª frase sempre é gancho", (() => { const f = P.map((t) => NXD.scriptFor({ title: t }, 15, { seed: t }).text.split(/(?<=[.!?])\s+/)[0]); return new Set(f).size >= 7 && f.every((x) => /[?!]$/.test(x)); })());
   ok("anti-repetição: com histórico de ganchos usados o próximo gancho é outro", (() => { const a = NXD.scriptFor({ title: P[0] }, 15, { seed: 5 }).gancho.id, b = NXD.scriptFor({ title: P[0] }, 15, { seed: 5, usedHooks: [a] }).gancho.id; return a !== b; })());
   const ranges = [10, 15, 20, 30].map((s) => [s, NXD.charRange(s)]);
-  ok("faixas de caracteres do usuário: 10s 150–200, 15s 180–220, 20s 340–420, 30s 500–620", ranges.map((r) => r[1].min + "-" + r[1].max).join() === "150-200,180-220,340-420,500-620");
+  ok("faixas de caracteres do usuário: 10s 150–200, 15s 230–280, 20s 340–420, 30s 500–620", ranges.map((r) => r[1].min + "-" + r[1].max).join() === "150-200,230-280,340-420,500-620");
   const dens = [];
   [10, 15, 20, 30].forEach((s) => P.forEach((t) => { const x = NXD.scriptFor({ title: t }, s, { seed: 7 }), r = NXD.charRange(s); dens.push({ s, t, n: x.caracteres, okf: x.caracteres >= r.min * 0.75 && x.caracteres <= r.max * 1.03 /* v8.7.2: sem frases de preenchimento; abaixo da meta só com piso de 75% */ }); }));
   ok("densidade: ≥ 90% dos 48 roteiros (12 produtos × 4 durações) ficam dentro da faixa de caracteres da duração", dens.filter((d) => d.okf).length >= 43, dens.filter((d) => !d.okf).map((d) => d.s + "s " + d.t + " " + d.n).join(" | "));
@@ -100,7 +100,7 @@ section("v7.4 — superganchos, densidade comercial em caracteres e roteiro sem 
   ok("narração que descreve a embalagem (pote/rótulo/relevo/prateado) é REPROVADA e substituída pelo roteiro comercial do diretor", !ap.ok && ap.motivos.some((m) => /descrição visual/.test(m)) && !/Pote vibrante/i.test(ap.texto));
   ok("narração sem supergancho na 1ª frase é reprovada", !NXD.approveScript("A creatina hardcore integralmedica entra na sua rotina de treino com medida certa e preparo rápido sem complicação alguma. Clique na sacolinha aqui embaixo.", { title: P[0] }, 10, { fonte: "gerador" }).ok);
   ok("nome do produto com a palavra 'Pote' no título NÃO é tratado como descrição visual", NXD.approveScript(NXD.scriptFor({ title: "Creatina Monohidratada 300g Pote" }, 15).text, { title: "Creatina Monohidratada 300g Pote" }, 15, { fonte: "diretor" }).ok);
-  ok("CTA persuasiva varia por produção mas sempre tem 'sacolinha' exatamente 1x e termina em 'sacolinha aqui embaixo.'", (() => { const set = new Set(); for (let i = 0; i < 12; i++) { const t = NXD.scriptFor({ title: P[1] }, 20, { seed: "c" + i }).text; if ((t.match(/sacolinha/gi) || []).length !== 1 || !/sacolinha aqui embaixo\.$/.test(t)) return false; set.add(t.split(/(?<=[.!?])\s+/).pop()); } return set.size >= 2; })());
+  ok("CTA TikTok invariável, última frase exata e única em 12 variações", Array.from({length:12},(_,i)=>NXD.scriptFor({title:P[1]},20,{seed:"c"+i}).text).every(t=>(t.match(/sacolinha/gi)||[]).length===1&&t.split(/(?<=[.!?])\s+/).pop()==="CLIQUE NA SACOLINHA AQUI EMBAIXO!"));
 }
 {
   const NXD = require(path.join(root, "nexora-director.js")); let n = 0, bad = [];

@@ -1,10 +1,19 @@
 // Original 150 BPM sports score. Stereo stems, side-chain and edit accents.
 ;(function(root){
  const R=48000, tau=Math.PI*2
- function score(seconds,cuts=[],effects=true){
+ const styles={
+   sport:[150,46.249,.96,.95], beauty:[112,55,.42,.41], fashion:[124,51.91,.74,.65],
+   tech:[136,41.20,.86,.81], tools:[132,43.65,.88,.94], home:[114,49,.47,.5],
+   auto:[144,41.2,.97,1], pet:[128,55,.59,.62], generic:[120,49,.62,.68],
+   outdoor:[138,49,.81,.79], luxury:[106,51.91,.36,.32], food:[122,55,.55,.52]
+ }
+ function score(seconds,cuts=[],effects=true,theme='sport',identity=''){
+  const [bpm,rootHz,brass,attack]=styles[theme]||styles.generic
+  const beat=60/bpm, hash=Array.from(identity).reduce((n,x)=>(Math.imul(n,31)+x.charCodeAt(0))>>>0,0)
+  const pattern=[[0,0,3,-2,0,5,3,0,0,0],[0,5,7,3,0,-2,3,5,0,0],[0,-2,3,5,7,3,-2,0,0,0],[0,7,5,0,3,0,-2,5,0,0]][hash%4]
   const n=seconds*R, pair=()=>[new Float32Array(n),new Float32Array(n)]
   const music=pair(),fx=pair()
-  let seed=23851
+  let seed=23851^hash
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1)
   function hit(dest,start,duration,fn,pan=0){
    const off=Math.round(start*R)
@@ -18,22 +27,22 @@
   function drum(at,power,freq){
    hit(music,at,.55,(t,v)=>power*(Math.tanh(1.8*wave(freq*t-3*dec(-t*45)))*dec(-8*t)+random()*.4*dec(-140*t)))
   }
-  for(let i=0;i*.4<seconds-.45;i++){
-   const a=i*.4,k=a/seconds,drop=k>.72&&k<.79
-   const f=46.249*2**([0,0,3,-2,0,5,3,0,0,0][Math.floor(i/4)%10]/12)
-   if(drop)continue
-   if(i%4!==3||k>.4)drum(a,1.05,51)
-   if(i%4===3)drum(a+.2,.72,76)
+  for(let i=0;i*beat<seconds-.45;i++){
+   const a=i*beat,k=a/seconds,drop=k>.72&&k<.79
+   const f=rootHz*2**(pattern[Math.floor(i/4)%10]/12)
+   if(drop)drum(a,.54,69)
+   if(i%4!==3||k>.4)drum(a,attack+.19,51)
+   if(i%4===3)drum(a+beat/2,.72,76)
    if(i%2){
     for(let j=0;j<3;j++)hit(music,a+j*.014,.34,t=>(random()*.75+.5*wave(163*t-dec(-t*55)))*dec(-t*16)/(j+1),j*.34-.28)
    }
    for(let j=0;j<4;j++){
     if(k<.25&&j%2)continue
     let prev=0
-    hit(music,a+.1*j,.095,t=>{const z=random(),r=z-prev;prev=z;return r*dec(-t*(j===2?34:70))*(j===2?.24:.134)},j%2?.48:-.48)
+    hit(music,a+beat*j/4,.095,t=>{const z=random(),r=z-prev;prev=z;return r*dec(-t*(j===2?34:70))*(j===2?.24:.134)},j%2?.48:-.48)
    }
    for(const j of i%4===2?[0,2,3]:[0,2]){
-    hit(music,a+j*.1,j===3?.092:.165,t=>{
+    hit(music,a+j*beat/4,j===3?.092:.165,t=>{
      const p=t*f
      return .47*Math.tanh(1.65*wave(p)+.58*wave(2*p)+.48*wave(3*p))*(j?1:Math.min(1,t*12))*dec(-t*3)
     })
@@ -43,12 +52,12 @@
     hit(music,a,.78,(t,v)=>{
      const p=t*f*(1+side*.004)
      const chord=wave(2*p)+wave(3*p)+.85*wave(4*p)+.46*wave(6*p)+.22*wave(9*p)
-     return (.195+.105*k)*Math.tanh(1.45*chord)*Math.min(1,t*32)*dec(-v*3)
+     return brass*(.195+.105*k)*Math.tanh(1.45*chord)*Math.min(1,t*32)*dec(-v*3)
     },side*.68)
    }
    if(k>.22)for(let j=0;j<3;j++){
     const hz=f*2**([24,31,36,31,24,27,31,36][i%8]/12)
-    hit(music,a+.2+j*.30,.36,t=>.23*(wave(hz*t)+.25*wave(2.004*hz*t))*dec(-t*12-j*.85),j%2?.46:-.46)
+    hit(music,a+beat*(.5+j*.75),.36,t=>.23*(wave(hz*t)+.25*wave(2.004*hz*t))*dec(-t*12-j*.85),j%2?.46:-.46)
    }
   }
   if(effects){
@@ -65,7 +74,7 @@
    })
    hit(fx,seconds-4.1,1.9,(t,v)=>v*v*(.26*random()+.1*wave(t*(110+210*v))))
   }
-  return {music,fx}
+  return {music,fx,bpm}
  }
  function mix(stems,voice){
   const {music,fx}=stems,n=music[0].length,out=new Float32Array(n*2)
@@ -79,5 +88,40 @@
   }
   return out
  }
- root.NexoraScore={score,mix}
+ // A single six-channel render preserves sample alignment and allows metering before mastering.
+ function route(ctx,stems){
+  const merger=ctx.createChannelMerger(6)
+  for(const [id,node] of Object.entries(stems)){
+   if(typeof node?.disconnect!=='function')continue
+   node.disconnect()
+   const bus=ctx.createGain(),split=ctx.createChannelSplitter(2)
+   bus.channelCount=2;bus.channelCountMode='explicit'
+   node.connect(bus);bus.connect(split)
+   const offset=id==='voice'?0:id==='music'?2:4
+   split.connect(merger,0,offset);split.connect(merger,1,offset+1)
+  }
+  merger.connect(ctx.destination)
+ }
+ function master(buf){
+  const tracks=Array.from({length:6},(_,i)=>buf.getChannelData(i))
+  let v=0,m=0,e=0,samples=0
+  for(let i=0;i<buf.length;i+=960){
+   let a=0,b=0
+   for(let j=i;j<Math.min(i+960,buf.length);j++){
+    a+=tracks[0][j]**2+tracks[1][j]**2
+    b+=tracks[2][j]**2+tracks[3][j]**2
+    e+=tracks[4][j]**2+tracks[5][j]**2
+   }
+   if(a>2){v+=a;m+=b;samples+=1}
+  }
+  const factor=v&&m?Math.min(4,Math.max(.15,Math.sqrt(v/m)*.501187)):1
+  const out=[new Float32Array(buf.length),new Float32Array(buf.length)]
+  for(let c=0;c<2;c++)for(let j=0;j<buf.length;j++){
+   tracks[2+c][j]*=factor
+   out[c][j]=Math.tanh(tracks[c][j]+tracks[2+c][j]+tracks[4+c][j])
+  }
+  return {out,stems:{voice:tracks.slice(0,2),music:tracks.slice(2,4),effects:tracks.slice(4)},
+    meters:{voiceMusicDb:samples&&m?10*Math.log10(v/(m*factor*factor)):null,effectsRms:Math.sqrt(e/(2*buf.length))}}
+ }
+ root.NexoraScore={score,mix,route,master,styles}
 })(globalThis)

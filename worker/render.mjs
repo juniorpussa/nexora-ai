@@ -8,10 +8,21 @@ const run = (tool,args,options) => execute(tool,args,{
   ...options, env:{PATH:process.env.PATH,LANG:'C.UTF-8',HOME:options.cwd}
 })
 
-export async function render(cwd, {seconds, scenes, captions=[]}) {
+export async function render(cwd, {seconds, scenes, captions=[],broadcast=0}) {
   if (![10,15,20,30].includes(seconds) || !Array.isArray(scenes) || !scenes.length ||
       scenes.length>60 || !Array.isArray(captions) || captions.length>120) throw Error('Plano inválido')
-  scenes=pace(scenes,seconds,captions)
+  if(broadcast===11 && seconds===15){
+    if(scenes.length<19||scenes.length>23)throw Error('Número de planos fora da faixa')
+    const windows=new Map()
+    for(const [i,s] of scenes.entries()){
+      const used=windows.get(s.clip)||[]
+      if(s.clip===scenes[i-1]?.clip || s.start>=s.end || used.some(w=>s.start<w.end&&s.end>w.start))throw Error('Repetição de clipe ou trecho')
+      windows.set(s.clip,[...used,s])
+    }
+    if(windows.size<9)throw Error('Fontes insuficientes')
+    if(!captions.length)throw Error('Legenda obrigatória')
+    captions=captions.map(c=>({...c,strict:true}))
+  }
   const opts = {cwd, timeout:480000, killSignal:'SIGKILL'}
   const input = [], filters = []
   let frames = 0
@@ -28,6 +39,9 @@ export async function render(cwd, {seconds, scenes, captions=[]}) {
     input.push('-threads','1','-protocol_whitelist','file','-f','mov','-i',file)
     const span = duration*Math.abs(end-start)
     const speed = count/30/span
+    const pts=move.ramp&&!move.hero
+      ? '(PTS-STARTPTS)*'+speed+'*(1+0.18*sin(PI*(PTS-STARTPTS)*TB/'+span+'))'
+      : '(PTS-STARTPTS)*'+speed
     const reverse = end<start ? ',reverse':''
     // Reconstrói o movimento do diretor com parâmetros numéricos limitados.
     const bounded=(x,a,b,f)=>Number.isFinite(x)?Math.max(a,Math.min(b,x)):f
@@ -38,7 +52,7 @@ export async function render(cwd, {seconds, scenes, captions=[]}) {
     const ease=move.settle||move.hero ? '(1-pow(1-'+t+',2.2))' : move.ramp ? 'pow('+t+',1.8)' : t
     const zoom=from+'+('+to+'-'+from+')*'+ease
     const x='(iw-iw/zoom)*0.5-('+pan+')*(2*'+ease+'-1)*iw/1080/zoom'
-    filters.push(`[${i}:v]trim=start=${duration*Math.min(start,end)}:duration=${span}${reverse},setpts=(PTS-STARTPTS)*${speed},fps=30:round=up,tpad=stop_mode=clone:stop_duration=1,trim=end_frame=${count},scale=1152:2048:force_original_aspect_ratio=increase,crop=1152:2048,zoompan=z='${zoom}':x='${x}':y='(ih-ih/zoom)*${anchor}':d=1:s=1080x1920:fps=30,setsar=1,format=yuv420p[v${i}]`)
+    filters.push(`[${i}:v]trim=start=${duration*Math.min(start,end)}:duration=${span}${reverse},setpts=${pts},fps=30:round=up,tpad=stop_mode=clone:stop_duration=1,trim=end_frame=${count},scale=1152:2048:force_original_aspect_ratio=increase,crop=1152:2048,zoompan=z='${zoom}':x='${x}':y='(ih-ih/zoom)*${anchor}':d=1:s=1080x1920:fps=30,setsar=1,format=yuv420p[v${i}]`)
   }
   if(frames!==seconds*30) throw Error('Duração divergente')
   let chain = scenes.map((_,i)=>`[v${i}]`).join('')+`concat=n=${scenes.length}:v=1:a=0`

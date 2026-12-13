@@ -35,7 +35,7 @@
    window.NX_HARD_RESET_PRODUCT?.()
    const gallery=window.NexoraPrints
    if(gallery){
-     data.images.forEach((dataUrl,i)=>gallery.items.push({dataUrl,name:'TikTok Shop '+(i+1)}))
+     data.images.forEach((dataUrl,i)=>gallery.items.push({dataUrl,productId:data.productId,occluded:!!data.reviewed&&i===0,name:'TikTok Shop '+(i+1)}))
      gallery.render()
    }
    const heading=document.createElement('h3')
@@ -50,20 +50,10 @@
      panel.append(img)
    }
    status.textContent='Anúncio lido via '+data.source+' · '+data.images.length+' foto(s). '+(data.images.length?'Confira a referência.':'Foto indisponível. Geração bloqueada.')
-   if(data.productId==='1738868781101254444'&&data.title==='Creatina Integral Medica 300g'){
+   if(window.NX_DIRECTOR && data.title){
+     const script=window.NX_DIRECTOR.scriptFor({title:data.title,description:[data.description,data.specs].filter(Boolean).join('. ')},15,{platform:'tiktok',tiktokShop:true,seed:data.productId})
      const plan=document.createElement('div')
-     plan.style.whiteSpace='pre-line'
-     plan.textContent=`Roteiro editorial preliminar · 15 s
-0–3 s · Atleta adulto ajusta o cadarço e se levanta. Batida crescente.
-“Vai treinar? A primeira escolha vem antes da primeira série!”
-3–8 s · Travelling até o pote. Corte no movimento da bolsa.
-“Creatina Hardcore, da Integral Médica.”
-8–11,8 s · Macro frontal e aproximação com paralaxe.
-“Creatina monohidratada em pó. Trezentos gramas.”
-11,8–15 s · Hero shot com luz lateral e CTA inferior único.
-“É a sua escolha? Toque no produto e garanta a sua no TikTok Shop!”
-
-Proposta premium · 9 clipes Kling 3 Pro, 6 mockups e voz ElevenLabs. Sem regenerações automáticas.`
+     plan.textContent='Roteiro preliminar · 15 s · '+script.text
      panel.append(plan)
      const cost=document.createElement('p')
      cost.textContent='Consultando tarifas sem gerar mídia…'
@@ -73,7 +63,7 @@ Proposta premium · 9 clipes Kling 3 Pro, 6 mockups e voz ElevenLabs. Sem regene
          if(!pilot)throw Error()
          cost.textContent='Estimativa fal.ai em US$ '+pilot.usd.toFixed(2).replace('.',',')+' · recorte e megapixels variáveis. Revisão editorial manual. Sem autorização de gasto.'
        }).catch(()=>{cost.textContent='Orçamento indisponível. Geração bloqueada.'})
-     if(el('inlineVoiceScript'))el('inlineVoiceScript').value=Array.from(plan.textContent.matchAll(/“([^”]+)”/g),m=>m[1]).join(' ')
+     if(el('inlineVoiceScript'))el('inlineVoiceScript').value=script.text
      if(data.reviewed){
        const warning=document.createElement('p')
        warning.style.color='#ffce78'

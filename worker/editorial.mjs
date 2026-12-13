@@ -33,31 +33,35 @@ export function pace(scenes,seconds,caps){
 }
 const clock=t=>new Date(Math.round(t*100)*10).toISOString().slice(12,22)
 export function titles(caps,seconds){
- let ass='[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 2\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: TV,DejaVu Sans,74,&H00FFFFFF,&H00FFFFFF,&H00101015,&H90000000,-1,0,0,0,100,100,0,0,1,4,4,2,80,80,420,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'
+ let ass='[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 2\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: TV,DejaVu Sans,36,&H00FFFFFF,&H00FFFFFF,&H00101015,&H90000000,-1,0,0,0,100,100,0,0,1,1.5,2,2,80,80,420,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'
  let cursor=0
  for(const c of caps){
   const end=Math.min(seconds,c.end),start=Math.max(cursor,c.start)
   if(!(end>start)||typeof c.text!=='string')continue
   const words=c.text.toUpperCase().replace(/[{}\\\x00-\x1f]/g,' ').trim().split(/\s+/).filter(Boolean)
   if(!words.length)continue
-  const groups=[]
-  for(const word of words){
-   let g=groups.at(-1)
-   if(!g||g.length>=3||g.join(' ').length+word.length>=17)groups.push(g=[])
-   g.push(word)
+  const shade=/^[0-9a-f]{6}$/i.test(c.accent)?c.accent.match(/../g).reverse().join(''):'63DAFF'
+  const times=c.times||[]
+  const timed=times.length===words.length&&times.every((t,i)=>Number.isFinite(t)&&t>=start-.01&&t<end&&(!i||t>times[i-1]))
+  if(c.strict&&!timed)throw Error('Legenda sem tempo real')
+  const t=i=>i===words.length?end:timed?Math.max(start,times[i]):start+(end-start)*i/words.length
+  for(let i=0;i<words.length;){
+   const left=words.length-i
+   let n=left===5?3:Math.min(4,left)
+   while(n>2&&words.slice(i,i+n).join(' ').length>29)n--
+   const group=words.slice(i,i+n),len=group.join(' ').length
+   const scale=Math.min(100,Math.floor(74000/(len*36+6)))
+   const y=Math.min(1510,Math.max(1370,Math.round(Number(c.y)||1460)))
+   for(let j=0;j<n;j++){
+    const a=t(i+j),b=t(i+j+1)
+    if(b-a<.01)throw Error('Tempo de legenda insuficiente')
+    const label=group.map((w,k)=>k===j?'{\\fs42\\c&H'+shade+'&}'+w+'{\\fs36\\c&HFFFFFF&}':w).join(' ')
+    const motion=j===0?'\\move(510,'+(y+8)+',510,'+y+',0,70)\\fad(24,0)':'\\pos(510,'+y+')'
+    ass+='Dialogue: 0,'+clock(a)+','+clock(b)+',TV,,0,0,0,,{\\fscx'+scale+motion+'}'+label+'\n'
+   }
+   i+=n
   }
-  let n=0
-  for(const g of groups){
-   const wordTime=i=>Number.isFinite(c.times?.[i])?Math.min(end,Math.max(start,c.times[i])):start+(end-start)*i/words.length
-   const a=Math.max(cursor,wordTime(n))
-   n+=g.length
-   const b=n===words.length?end:wordTime(n)
-   if(b-a<.02)continue
-   const size=Math.min(78,Math.floor(1100/g.join(' ').length))
-   const label=g.map((w,i)=>i===g.length-1?'{\\c&H56DCFF&}'+w:w).join(' ')
-   ass+='Dialogue: 0,'+clock(a)+','+clock(b)+',TV,,0,0,0,,{\\fs'+size+'\\move(510,1525,510,1504,0,95)\\fad(38,45)\\fscx94\\fscy94\\t(0,100,\\fscx100\\fscy100)}'+label+'\n'
-   cursor=b
-  }
+  cursor=end
  }
  return ass
 }

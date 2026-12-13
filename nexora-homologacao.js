@@ -226,7 +226,7 @@
     rows.push({ ok: !/^\s*cada treino conta/i.test(t), t: "gancho não genérico", i: t.slice(0, 60) + "…" });
     var nxCw = (window.NX_DIRECTOR && window.NX_DIRECTOR.cartIssue) ? window.NX_DIRECTOR.cartIssue(t, product) : (/carrinho\s+laranja|link\s+abaixo/i.test(t) ? "carrinho/link" : ""); rows.push({ ok: !nxCw, t: "sem palavras proibidas", i: nxCw ? "referência comercial: “" + nxCw + "”" : "carrinho (comercial) / link abaixo" });
     rows.push({ ok: !/sem\s+atalhos|cada\s+treino\s+conta|qualidade\s+que\s+impressiona/i.test(t), t: "sem clichês/frases vagas", i: "Sem atalhos / Cada treino conta / Qualidade que impressiona" });
-    rows.push({ ok: /clique\s+na\s+sacolinha\s+aqui\s+embaixo|toque\s+na\s+sacolinha/i.test(t.slice(-90)), t: "CTA completa no fechamento", i: t.slice(-48) });
+    rows.push({ok:t.trim().endsWith("CLIQUE NA SACOLINHA AQUI EMBAIXO!") && (t.match(/sacolinha/gi)||[]).length===1,t:"CTA completa no fechamento",i:t.slice(-48)});
     return rows;
   }
   function playWithCaptions(box, res, blocks, script, gp) {
@@ -270,7 +270,7 @@
     var d = await api({ task: "generate_script", action: "generate_script", productName: product, durationSec: 15, platform: "tiktok", variationNonce: String(Date.now()) });
     var script = String(d.narrationText || d.script || d.text || "").trim();
     log("  roteiro: " + script.length + " caracteres");
-    var rows = scriptIssues(script, 180, 220);
+    var rows = scriptIssues(script, 230, 280);
     var nrm = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " "); };
     var stopW = /^(?:de|da|do|das|dos|em|com|para|por|sem|e|ou|po|pote|kg|g|gr|mg|ml|sabor|original|oficial|novo|nova|kit|\d+[a-z]*)$/;
     var toks = nrm(product).split(/\s+/).filter(function (w) { return w.length >= 3 && !stopW.test(w); }).slice(0, 3), ns = nrm(script), hits = toks.filter(function (w) { return ns.indexOf(w) >= 0; });

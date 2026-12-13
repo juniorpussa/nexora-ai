@@ -17,20 +17,20 @@
 } from "./prompts-database.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
-const TV_COPY = "Locução de TV em português brasileiro. Abra no primeiro segundo com uma pergunta curta ou um verbo de ação. Faça o público se imaginar usando o produto. Ligue um fato verificado à decisão de compra. Alterne frases curtas e longas, com pausa antes do nome e ênfase no diferencial. Termine com uma ação concreta. Não diga confira a oferta. Sem promessas, resultados, urgência falsa ou leitura da arte da embalagem. Entregue somente falas, sem instruções de interpretação.";
-const NEXORA_HOOK_CTA_ENFORCED_V3 =
-  "HOOK & CTA LOCK (TikTok Shop): the FIRST sentence (spoken in the first 2 seconds, max 8 words) MUST be an immediate-impact hook — a pattern break or a direct pain that the product solves on the spot (e.g. 'Chega de perder tempo com isso!', 'Isso resolve aquele problema em segundos!'); NEVER lukewarm or descriptive openings like 'Apare suas unhas com precisão', never praise or the product name first; no offensive words. The LAST sentence (final 2 seconds) MUST contain exactly the phrase 'clique na sacolinha aqui embaixo' (correct spelling 'embaixo', never 'no botão'). Never use 'link abaixo', 'carrinho', prices or external brands.";
-
-// [NEXORA_HOOK_CTA_V1]
-const NEXORA_MANDATORY_HOOK_AND_CTA = `REGRA OBRIGATÓRIA DE ROTEIRO (UNIVERSAL):
-1) A PRIMEIRA FRASE (2 primeiros segundos, até 8 palavras) deve ser um GANCHO FORTÍSSIMO de impacto imediato: quebra de padrão ou dor direta resolvida na hora (ex.: "Chega de sofrer com isso!", "Isso resolve em segundos o que você odeia!"). PROIBIDO abertura morna/descritiva (ex.: "Apare suas unhas com precisão"), elogio genérico, nome do produto primeiro ou ofensas.
-2) Apresente o produto resolvendo o problema na prática.
-3) Encerre nos últimos 2 segundos com a CTA padrão do TikTok Shop contendo EXATAMENTE "clique na sacolinha aqui embaixo" (ex.: "Garanta o seu agora, clique na sacolinha aqui embaixo!"; grafia correta "embaixo"; imperativo comercial de "você": garanta, aproveite, clique — NUNCA misture "para tudo" com "garante"). NUNCA use "link abaixo", "carrinho", preços ou marcas externas.`;
+const TV_COPY = "Locução de TV em português brasileiro. Em 15 s, busque 40 a 48 palavras, 230 a 280 caracteres, sem sacrificar a dicção. A primeira frase deve soar já no primeiro segundo. Use uma situação de compra do segmento e um argumento ESPECÍFICO verificável. NUNCA cortar palavras para atingir o limite. Não presuma ingredientes, recomendações ou resultados. Abra no primeiro segundo com uma pergunta curta ou um verbo de ação. Faça o público se imaginar usando o produto. Ligue um fato verificado à decisão de compra. Alterne frases curtas e longas, com pausa antes do nome e ênfase no diferencial. Termine com uma ação concreta. Não diga confira a oferta. Sem promessas, resultados, urgência falsa ou leitura da arte da embalagem. Entregue somente falas, sem instruções de interpretação.";
+function campaignEnd(body){
+  const platform=String(body.platform||'tiktok').toLowerCase()
+  const messages=/message|direct|contato/i.test(body.goal||'')
+  if(/insta|reels/.test(platform))return messages?'Mande uma mensagem no Direct!':'Veja o produto na loja do Instagram!'
+  if(/face/.test(platform))return messages?'Fale com a gente pelo Messenger!':'Visite a loja no Facebook!'
+  if(/whats/.test(platform))return 'Chame a gente no WhatsApp!'
+  return /tiktok/.test(platform)?'CLIQUE NA SACOLINHA AQUI EMBAIXO!':'Escolha o seu agora!'
+}
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
 const FAL_SYNC_BASE = "https://fal.run";
 // v187: timing da locução (lido pelo compositor via ttsMeta.timing): 0,45s de silêncio entre sentenças, CTA final ancorada em 11,8s/15s (proporcional em outras durações) e fala encerrada 0,5s antes do fim (14,5s em 15s) — sem acelerar a voz
-const NX_VOICE_TIMING = { sentenceGapSec: 0.45, ctaStartRatio: 11.8 / 15, endMarginSec: 0.5 };
+const NX_VOICE_TIMING = { sentenceGapSec: 0.18, ctaStartRatio: 12.5 / 15, endMarginSec: 0.5 };
 
 // ============================================================================
 // v48 (embutido): gerador combinatório local — NÃO depende de novos exports
@@ -2218,7 +2218,7 @@ function sportSupplementScriptV189(nome, sec) {
 function sportSupplementScriptV188(nome, sec) { return sportSupplementScriptV189(nome, sec); } // v189: compat.
 function sportSupplementScript(nome, sec) {
   const n = String(nome || "").trim() || "Creatina";
-  const range = scriptRangeFor(sec); // tabela por duração (10s 150–200 | 15s 180–220 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor))
+  const range = scriptRangeFor(sec); // tabela por duração (10s 150–200 | 15s 230–280 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor))
   const hooks = ["Cansado de treinar pesado e sentir que a sua força trava no meio da série?", "Seu treino rende menos do que deveria e você não sabe por quê?", "Você treina firme e o resultado simplesmente não aparece?", "E se o seu próximo treino pudesse render o dobro?"];
   const base = hooks[Math.floor(Math.random() * hooks.length)];
   const cta = " Clique na sacolinha aqui embaixo.";
@@ -3230,7 +3230,7 @@ function stripInventedDosages(text, sourceText) {
 function scriptRangeFor(sec) {
   const s = Number(sec) || 10;
   return s <= 12 ? { min: 150, target: 175, max: 200 }
-    : s <= 17 ? { min: 180, target: 200, max: 220 } // 15s: ritmo de TV, fala termina entre 13,6s e 14,4s
+    : s <= 17 ? { min: 230, target: 255, max: 280 } // 15s: ritmo de TV, fala termina entre 13,6s e 14,4s
     : s <= 24 ? { min: 340, target: 380, max: 420 }
     : { min: 500, target: 560, max: 620 };
 }
@@ -3313,7 +3313,7 @@ async function generateNarrationScript(body, falKey) {
     .filter(Boolean)
     .slice(0, 6);
   const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.duration || 10) || 10));
-  const range = scriptRangeFor(sec); // 10s 150–200 | 15s 180–220 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor)
+  const range = scriptRangeFor(sec); // 10s 150–200 | 15s 230–280 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor)
   const targetChars = range.target;
   const platform = String(body.platform || "tiktok").toLowerCase();
   const isTikTokShop = !platform || platform.includes("tiktok");
@@ -3326,19 +3326,10 @@ async function generateNarrationScript(body, falKey) {
     .map((t) => String(t || "").slice(0, 160))
     .filter(Boolean);
   const temperature = Math.min(1.3, Math.max(0.2, Number(body.temperature ?? 0.95)));
-  const ctaPlat =
-    platform.includes("insta") || platform.includes("reels")
-      ? "encerre OBRIGATORIAMENTE nos últimos 2 segundos com CTA direta chamando para tocar no botão aqui embaixo ou no link marcado"
-      : platform.includes("shopee")
-        ? "encerre OBRIGATORIAMENTE nos últimos 2 segundos chamando para tocar no botão aqui embaixo"
-        : platform.includes("whats")
-          ? "encerre OBRIGATORIAMENTE nos últimos 2 segundos chamando para mandar mensagem no WhatsApp aqui embaixo"
-          : platform.includes("face")
-            ? "encerre OBRIGATORIAMENTE nos últimos 2 segundos chamando para tocar em Saiba Mais aqui embaixo"
-            : "encerre OBRIGATORIAMENTE nos últimos 2 segundos (" + (sec - 2).toFixed(1) + "s–" + sec.toFixed(1) + "s) com UMA frase final de CTA forte para TikTok Shop contendo EXATAMENTE a expressão 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'; grafia correta 'embaixo', nunca 'no botão'), PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo', preços, marcas externas ou falsa escassez (nada de 'últimas unidades', 'estoque limitado', 'antes que acabe')";
+  const ctaPlat = campaignEnd(body);
 
   const systemPrompt =
-    "Você é um locutor e copywriter brasileiro especialista em comerciais vibrantes de TV e vídeos campeões de vendas no TikTok Shop. Escreve narrações enérgicas, naturais, dinâmicas em português do Brasil, sem clichês robóticos e na contagem EXATA de caracteres solicitada.";
+    "Escreva uma narração de TV em português brasileiro. Preserve a clareza e a dicção antes da meta de caracteres.";
   const prompt = [
     `Escreva UMA narração inédita em português do Brasil em RITMO VIBRANTE DE COMERCIAL DE TV para um vídeo vertical de ${sec} segundos vendendo: "${curto}".`,
     visual ? `Características físicas reais: ${visual}.` : "",
@@ -3347,23 +3338,16 @@ async function generateNarrationScript(body, falKey) {
     restricoes.length ? `Restrições reais — NUNCA prometa o contrário: ${restricoes.join("; ")}.` : "",
     `Nicho: ${nicho}. Ângulo de copy obrigatório: ${copy.nome} — ${copy.instrucao}.`,
     nome !== "produto" ? `NOME COMERCIAL OBRIGATÓRIO: a narração TEM de citar o nome comercial real "${nome}" (marca + produto, exatamente como escrito) pelo menos uma vez, de preferência na 1ª metade do texto; é PROIBIDO substituí-lo por termos genéricos como "este suplemento", "esse produto", "esse item" ou "essa embalagem".` : "",
-    `SUPERGANCHO (0 a 2 s): a 1ª frase (até 8 palavras) deve prender na hora — pergunta provocadora, quebra de padrão ou dor real do público resolvida de imediato — e já pode trazer o nome do produto; sem exagero, sem promessa de resultado e sem clichês. INTERPRETAÇÃO: escreva para ser FALADO com energia — frases curtas e diretas, pontuação expressiva (! e ?) só onde cabe, tom empolgante, confiante e profissional de apresentador de TV, sem soar gritado. PROIBIDO citar dosagem, gramas, porção, quantidade, percentual, prazo ou número de resultado (ex.: "5 gramas", "em 7 dias") que não esteja LITERALMENTE na descrição/ficha verificada acima; sem alegação comercial sem comprovação.`,
-    `Estilo de abertura (gancho): ${vari.gancho}. Nunca cite preço.`,
-    NEXORA_HOOK_CTA_ENFORCED_V3,
-    NEXORA_MANDATORY_HOOK_AND_CTA, TV_COPY,
-    "REGRA N.º 1 DO ROTEIRO — GANCHO FORTÍSSIMO NOS 2 PRIMEIROS SEGUNDOS: a primeiríssima frase da narração (até 8 palavras) TEM de ser um gancho de impacto imediato — quebra de padrão ou dor direta resolvida na hora (ex.: 'Chega de perder tempo com isso!', 'Isso resolve em segundos o que você mais odeia!'). PROIBIDO abertura morna ou descritiva (ex.: 'Apare suas unhas com precisão'), elogio, nome do produto primeiro, 'nojo' ou ofensas. Em seguida, apresente o produto resolvendo essa dor e feche com a CTA padrão 'clique na sacolinha aqui embaixo'. PROIBIDO gancho genérico ou de outro nicho, como 'pesa na pele', 'cansou de produto que não funciona', 'você merece o melhor' ou 'olha esse produto'. Para ferramentas, alicates, cortadores e acessórios, fale de corte, precisão, firmeza, pegada, acabamento e durabilidade — nunca de pele, hidratação ou cuidado facial. A narração termina com a CTA do TikTok Shop indicada acima.",
-    ehProdutoDePrecisao(`${nome} ${visual} ${macro}`) ? "PRODUTO SÓLIDO/MECÂNICO (utensílio de cuidado pessoal): fale exclusivamente de precisão, corte limpo, praticidade mecânica, acabamento, ergonomia e durabilidade. PROIBIDO usar: aplica, espalha, pele, hidrata, sérum, creme, frasco, pump, loção, textura." : "",
-    "ESTILO: comercial de cinema de superprodução — vocabulário épico, sensorial e de alta conversão (impacto, precisão, presença, acabamento, brilho), frases curtas e ritmadas, sem exageros proibidos.",
+    TV_COPY,
+    "Abra com até oito palavras ligadas à decisão do comprador. Identifique o produto, use fatos da ficha e não presuma um resultado.",
+    `Ângulo de abertura: ${vari.gancho}. Nunca cite preço.`,
     "GANCHO (0–2s): a PRIMEIRA frase (até 8 palavras) é um super gancho estratégico de QUEBRA DE PADRÃO que prende a atenção desde o frame 1 — nunca abertura morna, nunca saudação.",
     "ZERO NÚMEROS INVENTADOS: NUNCA cite quantidades de ajustes, modos, funções, níveis, velocidades ou programas (ex.: '3 ajustes', '5 modos') se esse número NÃO constar literalmente na descrição/ficha do produto abaixo.",
-    "CTA (últimos 2s): fecha com uma chamada matadora, direta e emocional que contenha EXATAMENTE a expressão 'clique na sacolinha aqui embaixo'.",
+    `Termine com uma única frase final exatamente assim: ${ctaPlat}`,
     `ESTILO CRIATIVO «${estiloCriativo.name}»: gatilho psicológico = ${estiloCriativo.trigger}. Use esse gatilho para construir o gancho (primeira frase) e a estrutura da narração, sempre sem preços, sem marcas, sem falsa escassez e sem prometer resultados absolutos.`,
-    `Estrutura: gancho forte e vibrante na primeira frase (até 8 palavras) → benefício concreto ligado às características físicas → prova visual e desejo → CTA final que ${ctaPlat}.`,
-    `TAMANHO OBRIGATÓRIO: o texto final DEVE ter EXATAMENTE entre ${range.min} e ${range.max} caracteres contando espaços (alvo ideal ${targetChars}), já com folga de ~0,5s no fim — sem ficar curto nem passar do limite.`,
-    "ESTRUTURA EM 3 ATOS (obrigatória): ATO 1 — SUPER GANCHO nos primeiros 2,5s: pergunta ou afirmação de quebra de padrão ligada à dor ou ao desejo REAL do nicho (ex.: 'Cansado de treinar pesado e sentir que a força trava na metade da série?'); PROIBIDO abrir com clichê vazio como 'Cada treino conta', 'Você merece', 'Descubra'. ATO 2 — PROVA E BENEFÍCIO DIRETO no meio: o diferencial concreto do produto em linguagem falada natural do Brasil, sem preço. ATO 3 — SUPER CTA nos últimos 2,5s: chamada urgente, direta e natural, terminando com a expressão exata 'clique na sacolinha aqui embaixo'.",
-    "V5.4 — LOCUÇÃO DE COMERCIAL DE TV: tom vibrante e persuasivo; benefícios reais e concretos do produto (função, pegada, resultado percebido) — PROIBIDO frases vagas como 'Qualidade que impressiona de perto', clichês como 'Sem atalhos' e 'Cada treino conta', descrição genérica de embalagem (cor do pote, selo) e falsa escassez; a CTA completa fecha o texto. V8.4 — PROIBIDO também: 'O produto entra na sua rotina', 'Olha só', 'Pare tudo', 'Faça a sua escolha' e qualquer frase que sirva para qualquer produto. Cada frase precisa conter um argumento ESPECÍFICO e verificável deste produto (função, medida, material, modo de uso, diferencial real do anúncio) ou um desejo concreto de compra; abertura = supergancho próprio do nicho/público (pergunta, contraste, detalhe oculto ou dor real), nunca fórmula repetida; ritmo rápido e confiante de locutor de TV; NUNCA cortar palavras para caber — ajuste a quantidade de texto à duração.",
+    `Referência de tamanho: ${range.min} a ${range.max} caracteres. Prefira frases completas e palavras fáceis de pronunciar.`,
     "INTEGRIDADE: frases completas, cada uma terminando em ponto, exclamação ou interrogação; NUNCA termine frase em artigo/preposição (ex.: 'garanta a', 'escolha a').",
-    "Regras: NUNCA invente dosagens, tabela nutricional ou especificações numéricas (ex.: '5000mg', 'zero sódio', '100% puro', quantidades de ingrediente) que não estejam escritas explicitamente na descrição real do produto — na dúvida, fale só do benefício geral sem número; USE OBRIGATORIAMENTE o nome comercial real do produto exatamente como informado (produto + marca/linha que constem no nome, ex.: 'Creatina Hardcore Integralmédica'), nunca um termo genérico como 'creatina monohidratada em pó'; NUNCA cite marcas de concorrentes nem lojas externas; PROIBIDO descrever a embalagem de forma genérica (ex.: 'pote vermelho intenso', 'selo de qualidade') e inventar selos, certificações ou benefícios; PROIBIDO citar 'carrinho', 'botão laranja', 'link abaixo' ou 'link na bio' (a ÚNICA menção permitida é a CTA final 'clique na sacolinha aqui embaixo'); NÃO invente preço, desconto, frete ou falsa escassez (proibido 'últimas unidades', 'enquanto tem estoque', 'estoque limitado'); ENCERRE OBRIGATORIAMENTE nos últimos 2 segundos com a CTA 'clique na sacolinha aqui embaixo' (ex.: 'Garanta o seu agora, clique na sacolinha aqui embaixo!'); NUNCA afirme característica ausente da ficha técnica (ex.: à prova d'água); não use dois pronomes demonstrativos seguidos (esse este); não prometa resultados médicos; sem emojis, sem hashtags, sem aspas, sem rótulos como 'Gancho:'; um único parágrafo corrido pronto para locução rápida de TV.",
+    "Omita especificações, benefícios e quantidades que não constem no anúncio.",
     anteriores.length ? `Não repita ganchos nem frases destes roteiros anteriores: ${anteriores.map((t) => `«${t}»`).join(" ")}` : "",
     `Variação #${String(body.variationNonce || Date.now()).slice(-12)}. Responda SOMENTE com o texto da narração.`,
   ]
@@ -3379,15 +3363,7 @@ async function generateNarrationScript(body, falKey) {
     .replace(/\bclica\b/gi, (m) => (m[0] === "C" ? "Clique" : "clique"));
   const ensureCommercialLengthAndCta = (rawText) => {
     let t = normalizeCtaImperative(String(rawText || "").replace(/\s{2,}/g, " ").trim());
-    // CTA OBRIGATÓRIA e segura nos últimos 2s (8.0s–10.0s) para TikTok Shop:
-    // ZERO 'sacolinha', ZERO 'carrinho', ZERO preços, ZERO marcas externas, ZERO falsa escassez.
-    // v142: CTA padrão TikTok Shop com a expressão exata "clique na sacolinha aqui embaixo"
-    const closingBank = [
-      "Garanta o seu agora, clique na sacolinha aqui embaixo!",
-      "Chegou a sua vez: clique na sacolinha aqui embaixo e leve o seu hoje!",
-      "Não deixa pra depois: clique na sacolinha aqui embaixo e garanta o seu agora!",
-      "Garanta o seu hoje mesmo, clique na sacolinha aqui embaixo!",
-    ];
+    const closingBank = [ctaPlat];
     const GOOD_CTA_RX = /clique\s+na\s+sacolinha\s+aqui\s+embaixo/i;
     t = t
       .replace(/\b(?:clique|clica|toque|toca|aperte|aperta)\s+(?:na|no|em)\s+(?:sacolinha|bot[ãa]o)(?:\s+(?:da\s+tela|aqui\s+em\s?baixo|embaixo|abaixo))?/gi, "clique na sacolinha aqui embaixo")
@@ -3449,45 +3425,13 @@ async function generateNarrationScript(body, falKey) {
         if (kept.length >= 2) t = kept.join(" ").replace(/\s{2,}/g, " ").trim();
       }
     }
-    const fillers = [
-      "Acabamento de alto padrão que entrega presença real em cada detalhe.",
-      "Design firme, prático e pensado para facilitar sua rotina todos os dias.",
-      "Detalhe real que você nota assim que pega.",
-      "Firmeza e precisão de verdade.",
-      "Praticidade que surpreende.",
-      "Pegada firme e uso simples, do primeiro ao último dia.",
-      "Mais praticidade para resolver a sua rotina sem complicação.",
-      "Feito para usar todo dia.",
-    ];
-    const usedF = new Set();
-    let fg = 0;
-    while (t.length < range.min && fg++ < 8) {
-      const needMin = range.min - t.length - 1;
-      const needMax = range.max - t.length - 1;
-      const avail = fillers.filter((s) => !usedF.has(s) && !t.toLowerCase().includes(s.slice(0, 18).toLowerCase()));
-      if (!avail.length) break;
-      let pick = avail.find((s) => s.length >= needMin && s.length <= needMax);
-      if (!pick) {
-        const under = avail.filter((s) => s.length <= needMax).sort((a, b) => b.length - a.length);
-        pick = under[0] || avail.sort((a, b) => a.length - b.length)[0];
-      }
-      if (!pick) break;
-      usedF.add(pick);
-      const mCta = isTikTokShop ? t.match(/([^.!?]+[.!?])\s*$/) : null;
-      if (mCta) {
-        const bodyPart = t.slice(0, mCta.index).trim();
-        t = `${bodyPart} ${pick} ${mCta[1].trim()}`.replace(/\s{2,}/g, " ").trim();
-      } else {
-        t = `${t} ${pick}`.replace(/\s{2,}/g, " ").trim();
-      }
-    }
     if (t.length > range.max) t = fitSentencesToMax(t, range.max); // só em fronteira de frase (gancho e CTA preservados)
     // v170: no TikTok Shop a ÚLTIMA frase absoluta do roteiro é SEMPRE "Clique na sacolinha aqui embaixo." (nada depois dela)
     if (isTikTokShop) {
       const mC = t.match(GOOD_CTA_RX);
       let head = (mC ? t.slice(0, mC.index) : t).replace(/[\s,;:\-–—]+$/, "").replace(/\s+(?:e|mas|então|agora)$/i, "").trim();
       if (head && !/[.!?]$/.test(head)) head += ".";
-      t = `${head} Clique na sacolinha aqui embaixo.`.trim();
+      t = `${head} CLIQUE NA SACOLINHA AQUI EMBAIXO!`.trim();
     }
     if (t.length > range.max) t = fitSentencesToMax(t, range.max);
     return t;
@@ -3495,16 +3439,14 @@ async function generateNarrationScript(body, falKey) {
 
   let lastErr = "";
   let removedBrandsLast = [];
-  for (const model of SCRIPT_LLM_MODELS) {
-    let feedback = "";
-    let bestText = "", bestDist = Infinity;
-    // até 3 tentativas por modelo: a 1ª + 2 reescritas se vier abaixo do mínimo, acima do máximo ou com frase cortada
-    for (let attempt = 0; attempt < 3; attempt++) {
+  for (const model of SCRIPT_LLM_MODELS.slice(0,1)) {
+    let bestText = "";
+    {
       const r = await falSyncFetch("fal-ai/any-llm", falKey, {
         model,
         tier: "lite",
         system_prompt: systemPrompt,
-        prompt: feedback ? `${prompt}\n${feedback}` : prompt,
+        prompt,
         temperature,
         max_tokens: 700,
       });
@@ -3516,13 +3458,7 @@ async function generateNarrationScript(body, falKey) {
       const cleaned = cleanScriptOutput(raw);
       const scan = sanitizeTrademarks(cleaned, "pt");
       const base = stripInventedDosages(stripInventedCounts(sanitizeCopyClaims(scan.text, { specs: specs }), `${nome} ${visual} ${macro} ${specs}`), `${nome} ${visual} ${macro} ${specs}`).replace(/\s{2,}/g, " ").trim();
-      const rawIssues = scriptIntegrityIssues(base, range, nome);
-      const dist = base.length < range.min ? range.min - base.length : base.length > range.max ? base.length - range.max : 0;
-      if (base.length >= 60 && dist < bestDist) { bestDist = dist; bestText = base; removedBrandsLast = scan.removed; }
-      if (!rawIssues.length) { bestText = base; removedBrandsLast = scan.removed; break; }
-      if (attempt < 2) {
-        feedback = `CORREÇÃO OBRIGATÓRIA: sua versão anterior tinha ${base.length} caracteres (${rawIssues.join(", ")}). Reescreva do zero com entre ${range.min} e ${range.max} caracteres, frases completas terminando em pontuação, mantendo gancho, prova e CTA. Responda SOMENTE com o texto.`;
-      }
+      if(base.length>=60){bestText=base; removedBrandsLast=scan.removed;}
     }
     if (!bestText) continue;
     // ajuste final determinístico (só em fronteira de frase) — vale também para produtos esportivos
@@ -3533,6 +3469,7 @@ async function generateNarrationScript(body, falKey) {
       lastErr = "roteiro curto demais";
       continue;
     }
+    if(isTikTokShop)text=ensureCommercialLengthAndCta(text);
     return { ok: true, text, model, copy, nicho, removedBrands: removedBrandsLast, temperature, issues: scriptIntegrityIssues(text, range, nome) };
   }
   return { ok: false, error: lastErr || "Falha ao gerar roteiro na IA." };
@@ -4600,7 +4537,7 @@ async function creativeDirector(body, falKey) {
   const sec = Number(body?.durationSec || body?.sec || 10) || 10;
   const targetChars = scriptRangeFor(sec).target;
   const universe = cleanInlineText(String(body?.universeScene || ""), 300);
-  const ctaPlat = String(body?.platform || "tiktok").toLowerCase().includes("shopee") ? "termine com UMA CTA forte de benefício" : "abra com um GANCHO FORTÍSSIMO nos 2 primeiros segundos (quebra de padrão ou dor direta resolvida na hora; nunca abertura morna/descritiva) e termine com UMA CTA contendo exatamente 'clique na sacolinha aqui embaixo' (PROIBIDO 'carrinho', 'link abaixo', 'link na bio', falsa escassez e repetir na CTA expressões da abertura)";
+  const ctaPlat = `termine com uma única frase exatamente assim: ${campaignEnd(body)}`;
   const extraImgs = (Array.isArray(body?.images) ? body.images : []).slice(0, 2).map((x) => normalizeSingleImage(x, "image/jpeg")).filter(Boolean);
   const imageUrls = [img, ...extraImgs];
 
@@ -5241,7 +5178,7 @@ const HOMOLOG_VIDEO_ENGINES = {
 const HOMOLOG_NEG_VIDEO = "text changes, new text, morphing, deformed label, extra objects, hands, fingers, people, spinning product, wobble, flicker, strobe, blur, distort, low quality, watermark, logo";
 const HOMOLOG_PROMPTS = {
   t4_mockup: "Transform the original photograph of the product into an extremely luxurious premium mockup image, professional studio lighting, SONY A7 IV photographic aesthetic, 85mm f/1.4 lens. Keep rigorously every real detail of the product: exact brand, logo, label text, typography, shape, colors, proportions, materials, textures, components and finishes - do NOT redraw, rewrite, add or remove anything on the product. Improve only the photography and the light: large softbox key light with a rim light, sophisticated soft reflections, natural soft shadows and a real contact shadow where the product touches a believable premium surface, cinematic shallow depth of field, extraordinary sharpness, coherent perspective, physically integrated with the environment (the product must look photographed there, never cut out and pasted). Vertical 9:16 composition, product centered between 20% and 80% of the height, no text, no watermark, no extra objects on the product.",
-  t1_hand: "Photo edit, strictly minimal: remove ONLY the human hand, fingers and fingernails touching or holding the product, and reconstruct the small hidden part of the container behind them (same color, material and curvature as the visible side of the container). Keep EVERY other pixel of the product identical: front label, brand name, product name, typography, colors, seals, lid and proportions must stay exactly as photographed; do not redraw, repaint, translate, blur, restyle, recolor or move anything. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
+  t1_hand: "Photo edit, strictly minimal: remove ONLY the human hand, fingers and fingernails touching or holding the product. Never infer missing geometry, lettering or artwork. Preserve occluded regions if no complete reference is available. Keep EVERY other pixel of the product identical: front label, brand name, product name, typography, colors, seals, lid and proportions must stay exactly as photographed; do not redraw, repaint, translate, blur, restyle, recolor or move anything. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
   t1_bg: "Photorealistic 9:16 vertical empty premium product photography studio: seamless dark graphite backdrop and a brushed-steel tabletop in the lower third, large soft key light from the upper left, subtle cool rim light on the right, gentle volumetric haze, shallow depth of field, calm EMPTY center area on the tabletop reserved for a product, nothing on the surface. No product, no jar, no people, no hands, no text, no letters, no logos, no watermark.",
   t1_video: "Premium commercial product shot. The product container is a rigid object that stays perfectly still, upright and centered; its label, brand text, colors and geometry never change. ONLY the camera moves: a slow, smooth, very limited orbit of about 12 degrees around the product with a gentle push-in of about 4 percent, while a soft moving light sweep and a dynamic rim light glide across the studio background and the steel surface, with a few floating dust particles in the background only. Cinematic shallow depth of field, stable, no flicker, no cuts.",
   t2_frame: "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2: a muscular adult woman athlete mid-stride sprinting forward inside a dark industrial gym hall, dynamic three-quarter side view, correct anatomy, five fingers per hand, natural skin texture and sweat, strong side rim light plus warm key light, volumetric haze, background rack lights as soft bokeh, graphite and red accents. No text, no letters, no logos, no watermark, no products, no packaging, no jar.",
@@ -5864,8 +5801,8 @@ function v5Prompts(themeKey, actionIdx, salt, opts) {
     still_action: isDemo
       ? "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2. REAL PRODUCT-USE DEMONSTRATION: " + demo.still + ". Leave a clear EMPTY flat area of the counter in the right third of the frame (about 30% of the frame width), nothing on it. Only plain generic unbranded objects, correct hand anatomy with five fingers per hand. No text, no letters, no logos, no watermark, no brand, no price, no packaging graphics, no hanging cables."
       : "Photorealistic 9:16 vertical cinematic photograph shot on a full-frame camera with an 85mm lens at f/2. Mood of the commercial (inspiration only): " + t.hook + " THIS shot must be visually distinct from every other shot of the commercial, so use exactly: the person is " + person + "; activity: " + act.move + "; location: " + act.setting + "; camera: " + act.camera + ". Natural skin texture, authentic lifestyle moment. Clean physics: equipment is always properly supported or held, no cables, no wires, no rods or poles hanging in the air, nothing floating." + V5_STILL_TAIL,
-    hand: "Photo edit, strictly minimal: remove ONLY the human hand, fingers and fingernails touching or holding the product (if there is none, change nothing), and reconstruct the small hidden part of the container behind them (same color, material and curvature as the visible side). Keep EVERY other pixel of the product identical: front label, brand name, product name, typography, colors, seals, lid and proportions must stay exactly as photographed; do not redraw, repaint, translate, blur, restyle, recolor or move anything. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
-    hand_strict: "Photo edit, second and STRICT pass: the product MUST end up completely free of any human skin. Remove every hand, finger, thumb, fingernail, palm, wrist and arm part, including every shadow or skin-colored patch they leave on the product, and reconstruct the hidden part of the container behind them with the same color, material and curvature as the visible side, with the label continuing naturally. Keep the front label, brand name, product name, typography, colors, seals, lid and proportions exactly as photographed; do not redraw or restyle anything else. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
+    hand: "Photo edit, strictly minimal: remove ONLY the human hand, fingers and fingernails touching or holding the product (if there is none, change nothing). Never infer missing geometry, lettering or artwork. Preserve occluded regions if no complete reference is available. Keep EVERY other pixel of the product identical: front label, brand name, product name, typography, colors, seals, lid and proportions must stay exactly as photographed; do not redraw, repaint, translate, blur, restyle, recolor or move anything. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
+    hand_strict: "Photo edit, second and STRICT pass: the product MUST end up completely free of any human skin. Remove every hand, finger, thumb, fingernail, palm, wrist and arm part, including every shadow or skin-colored patch they leave on the product. Never infer missing geometry, lettering or artwork. Preserve occluded regions if no complete reference is available. Keep the front label, brand name, product name, typography, colors, seals, lid and proportions exactly as photographed; do not redraw or restyle anything else. Plain light background, ONE single product unit, no people, no hands, no added text, no props.",
     video_b1: "One continuous immersive cinematic transition from the first frame to the last frame: the camera pushes forward through the energy of the first scene; a soft, low-intensity light sweep crosses the frame and reveals a polished metal stage; the camera then settles into a slow gentle push-in on the stage where the product stands rigid, unchanged and centered, label facing the camera. FAST IMPACT: any light sweep lasts AT MOST 0.2 seconds and stays subtle; right after that the stage, the product and its label are 100% sharp, clean and fully readable for the rest of the clip. Restrained effects only: NO radial starburst rays, NO full-screen flash, NO lightning, NO energy waves, NO exaggerated sparks, NO dense particles, NO thick smoke; nothing ever covers, distorts or alters the product or its label. Smooth, no flicker, no strobe, no cross-dissolve ghosting.",
     video_b2: isDemo
       ? "One single continuous shot of a REAL product-use demonstration: " + demo.motion + ". Real continuous functional hand and object motion the entire time, correct anatomy with five fingers per hand, natural physics, dynamic camera with subtle handheld energy and shallow depth of field. The real product container already standing in the right third of the frame stays perfectly still, rigid and completely unchanged (its label, shape and colors never change, it is never touched, moved or deformed). Every other object is plain and unbranded: no text, no logos, no packaging graphics anywhere else. No cuts, no flicker."
@@ -6197,6 +6134,13 @@ async function handleV5Action(action, body, ctx) {
       } else if (base === "video_b2" || base === "video_b3" || base === "video_bp") {
         endpoint = CLIP_MODEL_KLING26_PRO;
         payload = { prompt: base === "video_b2" ? P.video_b2 : base === "video_bp" ? P.video_bp : P.video_b3, start_image_url: await homologHostImage(falKey, homologImg(body.imageUrl)), duration: "5", generate_audio: false, negative_prompt: base === "video_b2" ? (isDemoScene ? V5_NEG_DEMO : V5_NEG_ACTION) : (base === "video_bp" || base === "video_b3") ? V5_NEG_PRODUCT_EXTRA + V5_NEG_HERO : V5_NEG_HERO };
+      }
+      if (isVideo && payload?.prompt) {
+        if(base==="video_b2")payload.prompt+=" Show three consecutive phases of the same task: preparation, dynamic full motion, follow-through. Vary pose, viewpoint and subject scale naturally. Independent limb and joint movement, anatomically plausible contact and weight transfer. No frozen person or camera-only motion.";
+        if(base==="video_bp"||base==="video_b3"){
+          payload.prompt=payload.prompt.replace(/(?:a )?controlled orbital arc of 5 to 12 degrees/gi,"frontal dolly with a lateral light sweep");
+          payload.prompt+=" Front-facing product only. No spin or unseen surfaces. Use a controlled change in reflection and focus, moving light from left rim to right. No added markings, lettering, overlays or buttons.";
+        }
       }
       const up = await falFetch(endpoint, falKey, "POST", payload);
       if (!up || !up.ok) {
@@ -6697,6 +6641,10 @@ export async function onRequestPost(context) {
 
     if (action === "submit_tts") {
       const rawText = String(body.text || "");
+      if(body.broadcast===11 && /tiktok/i.test(body.platform||"tiktok") &&
+        (!/(?:[.!?] )CLIQUE NA SACOLINHA AQUI EMBAIXO!$/.test(rawText) ||
+        (rawText.match(/sacolinha/gi)||[]).length!==1 || /confira a oferta|toque no produto|confira no tiktok shop|saiba mais/i.test(rawText)))
+        return jsonResponse({error:"Revise a frase final antes de sintetizar.",code:"TV_CTA"},400);
       if (!rawText.trim()) {
         return jsonResponse({ error: "Digite o texto da narração antes de gerar." }, 400);
       }
@@ -7375,7 +7323,11 @@ export async function onRequestPost(context) {
     } else if (action === "submit_tts") {
       // BLINDAGEM ANTI-MARCA: remove Invicta, Rolex, Apple, Nike, Dior... antes de narrar
       const brandScan = sanitizeTrademarks(String(body.text || ""), "pt");
-      const textClean = expandPtBrUnitsForSpeech(sanitizeCopyClaims(brandScan.text, { specs: body.specsSummary || "" }).replace(/confira a oferta/gi, "escolha o seu")).slice(0, 800);
+      let textClean = expandPtBrUnitsForSpeech(sanitizeCopyClaims(brandScan.text, { specs: body.specsSummary || "" }).replace(/confira a oferta/gi, "escolha o seu")).slice(0, 800);
+      if(body.broadcast===11 && /tiktok/i.test(body.platform||'tiktok') && textClean){
+        const prefix=textClean.split(/clique na sacolinha aqui embaixo/i)[0].trim();
+        textClean=prefix+" CLIQUE NA SACOLINHA AQUI EMBAIXO!";
+      }
       if (!textClean) {
         if (creditCost > 0) await refundUserCredits(env, user.id, creditCost, action, "Texto vazio após remover marcas");
         return jsonResponse({
@@ -7389,7 +7341,7 @@ export async function onRequestPost(context) {
       const customVoiceId = String(body.customVoiceId || "").trim();
       const gender = String(body.gender || "male").toLowerCase();
       const engIdx = Number(body.engineIndex || 0);
-      const reqSpeed = Number(body.speed || 1.18);
+      const reqSpeed = body.broadcast===11 ? Math.min(1.20,Math.max(1.10,Number(body.speed)||1.14)) : Number(body.speed || 1.18);
 
       const ELEVEN_MAP = {
         roger: "Roger", brian: "Brian", charlie: "Charlie", liam: "Liam",
@@ -7445,7 +7397,7 @@ export async function onRequestPost(context) {
           text: textClean,
           voice_setting: {
             voice_id: miniVoice,
-            speed: Math.min(1.5, Math.max(0.7, reqSpeed * v86VoiceDirection(body).speedBias)),
+            speed: Math.min(1.5, Math.max(0.7, body.broadcast===11 ? reqSpeed : reqSpeed * v86VoiceDirection(body).speedBias)),
             vol: 1,
             pitch: 0,
             emotion: v86VoiceDirection(body).emotion,
@@ -7457,10 +7409,11 @@ export async function onRequestPost(context) {
         upstream = await falFetch(usedEndpoint, falKey, "POST", {
           text: textClean,
           voice: elevenVoice,
+          ...(body.broadcast===11?{language_code:"pt",timestamps:true}:{}),
           stability: v86VoiceDirection(body).stability,
           similarity_boost: v86VoiceDirection(body).similarity,
           style: v86VoiceDirection(body).style,
-          speed: Math.min(1.2, Math.max(0.7, reqSpeed * v86VoiceDirection(body).speedBias)),
+          speed: Math.min(1.2, Math.max(0.7, body.broadcast===11 ? reqSpeed : reqSpeed * v86VoiceDirection(body).speedBias)),
         });
       } else {
         usedEndpoint = "fal-ai/kokoro/brazilian-portuguese";

@@ -16,7 +16,7 @@ assert.equal(calls,1)
 console.log('OK catalog-only requests and response allowlist')
 import {quote} from '../ops/pilot-quote.mjs'
 const catalog=models.map((id,i)=>({id,unit:['processed megapixels','compute seconds','images','megapixels','seconds','seconds','1000 characters'][i],price:[.012,.000575,.15,.04,.14,.07,.1][i]}))
-assert.equal(quote(catalog).usd,7.89)
+assert.equal(quote(catalog).usd,7.90)
 assert.throws(()=>quote(catalog.slice(1)))
 assert.throws(()=>quote(catalog.map(r=>({...r,unit:'unknown'}))))
 console.log('OK premium plan, missing and incompatible rates')

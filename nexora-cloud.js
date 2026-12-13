@@ -50,7 +50,7 @@ export async function enqueue(segments,loaded,audio,captions,seconds,status){
   }
   const inputs=[...files].map(([url,clip])=>({name:clip+'.mp4',url}))
   inputs.push({name:'mix.raw',blob:new Blob([pcm],{type:'application/octet-stream'})},
-    {name:'plan.json',blob:json({scenes,seconds,captions:captions.map(c=>({start:c.start,end:c.end,text:c.words.map(w=>w.text).join(' '),times:c.words.map(w=>w.start)}))})})
+    {name:'plan.json',blob:json({broadcast:seconds===15&&segments.length===21&&segments.every(s=>s.tv11)?11:0,scenes,seconds,captions:captions.map(c=>({start:c.start,end:c.end,text:c.words.map(w=>w.text).join(' '),times:c.words.map(w=>w.start),accent:c.accent,y:c.y}))})})
   status('Verificando se a montagem já foi enviada.')
   let bytes=0
   for(const item of inputs){

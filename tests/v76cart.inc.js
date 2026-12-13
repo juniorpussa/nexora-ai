@@ -3,7 +3,7 @@ section("V7.6.1 — 'carrinho': produto legítimo × referência comercial (cont
 {
   const DD = require("../nexora-director.js"), MOD = require("../nexora-modular.js"), V = v75Sandbox();
   const PRODS = ["Carrinho de Bebê Travel System 3 em 1", "Carrinho de Brinquedo Infantil Hot Wheels", "Carrinho de Ferramentas 5 Gavetas", "Carrinho de Supermercado Infantil", "Carrinho Elétrico Infantil 12V", "Carrinho de Compras Dobrável", "Carrinho de Golfe Manual", "Carrinho Porta Temperos", "Carrinhos de Controle Remoto"];
-  const CTA = "Clique na sacolinha aqui embaixo.";
+  const CTA = "CLIQUE NA SACOLINHA AQUI EMBAIXO!";
   // 1) o nome verdadeiro nunca é bloqueado: gerador, diretor, auditor V5, reparo e prompts modulares
   const bad = [];
   PRODS.forEach((nm) => [10, 15, 20, 30].forEach((sec) => ["a", "b", "c"].forEach((sd) => {
@@ -17,7 +17,7 @@ section("V7.6.1 — 'carrinho': produto legítimo × referência comercial (cont
   ok("uso legítimo do produto passa (" + okTxt.length + " frases)", okTxt.every((t) => !DD.cartIssue(t, PRODS[0])), okTxt.map((t) => DD.cartIssue(t, PRODS[0])).join(","));
   const badTxt = ["Adicione ao carrinho agora.", "Coloque no carrinho laranja.", "Clique no carrinho laranja aqui embaixo.", "Toque no ícone do carrinho.", "Garanta no carrinho abaixo.", "Veja o link abaixo.", "Acesse o link na bio."];
   ok("referência COMERCIAL continua bloqueada, mesmo em produto de carrinho (" + badTxt.length + " frases)", badTxt.every((t) => DD.cartIssue(t, PRODS[0]) !== "" && V.auditScript(t + " " + CTA, PRODS[0], PRODS[0], 15).rows.some((r) => r.id === "sem_palavras_proibidas" && !r.ok)), badTxt.map((t) => DD.cartIssue(t, PRODS[0])).join(","));
-  ok("produto SEM carrinho no nome: 'adicione ao carrinho' segue bloqueado e o reparo remove a frase preservando a CTA", (() => { const r = V.repairScript("Pare tudo! Olha só o Fone X. Adicione ao carrinho agora. Som que você sente. " + CTA, { nome: "Fone X", productText: "Fone X", sec: 15, input: { title: "Fone X" }, seed: "z" }); return r.ok && !/carrinho/i.test(r.text) && /sacolinha aqui embaixo\.$/.test(r.text); })());
+  ok("produto SEM carrinho no nome: 'adicione ao carrinho' segue bloqueado e o reparo remove a frase preservando a CTA", (() => { const r = V.repairScript("Pare tudo! Olha só o Fone X. Adicione ao carrinho agora. Som que você sente. " + CTA, { nome: "Fone X", productText: "Fone X", sec: 15, input: { title: "Fone X" }, seed: "z" }); return r.ok && !/carrinho/i.test(r.text) && /CLIQUE NA SACOLINHA AQUI EMBAIXO!$/.test(r.text); })());
   ok("modular: 'coloque no carrinho' e 'carrinho laranja' bloqueiam; 'carrinho de bebê' não", !MOD.conformidade("coloque no carrinho").ok && !MOD.conformidade("carrinho laranja").ok && MOD.conformidade("o carrinho de bebê é leve").ok);
   // 3) regex do servidor/cliente: mesma regra (o nome 'Carrinho Rosa' não é apagado; 'adicione ao carrinho' é)
   const srvRx = new RegExp(String.raw`\b(?:sacolinha|${DD.CART_RX.source})\b`, "gi");
