@@ -805,6 +805,7 @@ const ACTION_CREDIT_COSTS = {
   pick_single_unit_photo: 0,
   verify_angle_fidelity: 0,
   count_products: 0,
+  hand_presence_check: 0, // v10.0: 2ª análise visual independente (mão/dedos/braço humano) dos clipes de produto
   mockup_fidelity_check: 0, // v8.0: auditoria por visão do mockup premium (original × gerado)
   scene_activity_check: 0, // v7.8: auditoria visual do still de ação (sem créditos NEXORA)
   creative_director: 0,
@@ -838,6 +839,7 @@ const ACTION_DESCRIPTIONS = {
   count_products: "Auditoria: contagem de produtos e creme na mão",
   scene_activity_check: "Auditoria visual do still de ação (luvas/boxe/anatomia)",
   mockup_fidelity_check: "Auditoria de fidelidade do mockup premium",
+  hand_presence_check: "Auditoria visual: mão humana em clipe de produto",
   creative_director: "Diretor Criativo IA (visão)",
   fill_visual_fields: "Preenchimento real de macro e descrição visual",
   audit_scene_frame: "Auditoria do frame-base da cena",
@@ -890,6 +892,7 @@ const ACTION_ALIASES = {
   count_products: "count_products",
   scene_activity_check: "scene_activity_check",
   mockup_fidelity_check: "mockup_fidelity_check",
+  hand_presence_check: "hand_presence_check",
   creative_director: "creative_director",
   fill_visual_fields: "fill_visual_fields",
   audit_scene_frame: "audit_scene_frame",
@@ -4656,6 +4659,23 @@ async function creativeDirector(body, falKey) {
 }
 
 // v7.8: auditoria VISUAL do still de ação ANTES de gerar o vídeo: luvas/boxe em cena que não é de combate e anatomia deformada reprovam o still (a prova é a imagem, não o prompt)
+// v10.0: SEGUNDA ANÁLISE VISUAL independente (semântica) — há mão/dedos/braço/pessoa humana REAL em quadros de um clipe de PRODUTO? Distingue pele de embalagem vermelha/dourada, madeira, reflexo quente e luz.
+// Retorna hand: true | false | null (null = análise indisponível/inconclusiva — nunca aprova nem reprova sozinha).
+async function handPresenceCheck(body, falKey) {
+  const imgs = (Array.isArray(body?.images) ? body.images : []).slice(0, 4).map((x) => normalizeSingleImage(x, "image/jpeg")).filter(Boolean);
+  if (!imgs.length) return { hand: null, skipped: "sem imagens" };
+  const prompt = "These are frames from a product commercial clip (frames in time order). Decide ONLY whether a REAL HUMAN hand, fingers, arm or person is visible in ANY frame. " +
+    "Do NOT confuse with: red/orange/gold/brown packaging or labels, wooden surfaces, warm reflections, golden light, skin-colored product parts, or the product itself. " +
+    'Answer ONLY with JSON: {"human_hand_or_body_visible": true|false, "frames_with_human": [frame indexes starting at 0], "confidence": 0..1, "what_the_warm_colored_regions_are": "short text"}';
+  for (const model of LLM_MODELS) {
+    const r = await falSyncFetch("fal-ai/any-llm/vision", falKey, { model, image_urls: imgs, prompt, temperature: 0, max_tokens: 200 }, 30000);
+    const txt = r.ok ? extractTextOutput(r.data) : "";
+    const m = String(txt || "").replace(/```json|```/gi, "").match(/\{[\s\S]*\}/);
+    if (!m) continue;
+    try { const p = JSON.parse(m[0]), t = (x) => x === true || String(x).toLowerCase() === "true", conf = Number(p.confidence); return { hand: t(p.human_hand_or_body_visible), frames: Array.isArray(p.frames_with_human) ? p.frames_with_human.slice(0, 8) : [], confidence: Number.isFinite(conf) ? conf : null, regions: String(p.what_the_warm_colored_regions_are || "").slice(0, 120), model }; } catch (_) {}
+  }
+  return { hand: null, skipped: "visão indisponível" };
+}
 async function sceneActivityCheck(body, falKey) {
   const img = normalizeSingleImage(body?.image, "image/jpeg");
   if (!img) return { ok: true, skipped: "sem imagem" };
@@ -6216,6 +6236,7 @@ export async function onRequestPost(context) {
       "count_products",
       "scene_activity_check",
       "mockup_fidelity_check",
+      "hand_presence_check",
       "verify_angle",
       "audit_scene_frame",
       "verify_distinct_angle",
@@ -6354,6 +6375,11 @@ export async function onRequestPost(context) {
 
     if (action === "mockup_fidelity_check") {
       const out = await mockupFidelityCheck(body, falKey);
+      return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
+    }
+
+    if (action === "hand_presence_check") {
+      const out = await handPresenceCheck(body, falKey);
       return jsonResponse({ status: "COMPLETED", charged: 0, ...out });
     }
 

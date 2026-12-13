@@ -109,7 +109,7 @@
           labelOCR(oc, exp).then(function (r) { (window.__nxV5Ocr = window.__nxV5Ocr || []).push(r); }).then(function () { window.__nxOcrBusy = false; }, function () { window.__nxOcrBusy = false; });
         } catch (e3) { window.__nxOcrBusy = false; }
       }
-      if (isProd && !issues.length) { var hh = await handInVideo(blob, 0); if (!hh.ok) issues.push("mão/pele entrando pela borda do quadro (" + (hh.worst * 100).toFixed(1) + "%)"); }
+      if (isProd && !issues.length) { try { var hq = await grabFrames(blob, 6, 90, 160, false); var ha = handAnalyze(hq.frames, null); info += (info ? " • " : "") + "pele(heurística local): " + ha.verdict + " " + (ha.worst * 100).toFixed(1) + "% — decisão na auditoria de produto"; } catch (eh) {} }
     } catch (e) { return { ok: true, skipped: true, issues: [], info: "auditoria indisponível" }; }
     finally { URL.revokeObjectURL(u); }
     return { ok: !issues.length, issues: issues, info: info };
@@ -1593,29 +1593,84 @@
     }
     return { ok: issues.length === 0, issues: issues, warn: warn, metrics: { areaFrac: cut.areaFrac, fill: cut.fill, skinCut: cut.skinLargest, skinOrig: orig.skinLargest, handInOriginal: handOrig, labelCorr: aligned && aligned.n >= 300 ? Number(aligned.corr.toFixed(3)) : null, labelCorrLegacy: Number(pearson(cut.lum, orig.lum).toFixed(3)) } };
   }
-  // pele que ENTRA no quadro de um clipe de produto (mão aparecendo no vídeo): maior blob tocando as bordas do quadro
-  async function handInVideo(blob, baselineSkin) {
-    var u = URL.createObjectURL(blob), worst = 0;
+  // ---------------------------------------------------------------- v10.0: DETECÇÃO DE MÃO/PELE HUMANA em clipes de produto — semântica + temporal + referência do produto + 2ª análise visual
+  // A cor sozinha NUNCA reprova: embalagem vermelha/dourada, madeira, luz quente e reflexos têm matiz/saturação/textura de pele em alguns quadros. Critérios combinados:
+  // (1) classificador de pele ESTRITO (matiz 0–38°, saturação 0,16–0,62, YCbCr) → exclui vermelho saturado, dourado/amarelo e laranja intenso;
+  // (2) exclusão da paleta do PRÓPRIO produto (foto de referência/recorte original); (3) textura: pele é lisa (poucas bordas), madeira/rótulo têm alta densidade de bordas;
+  // (4) tempo: mão ENTRA/MOVE (presente em quadros, fração/posição variando); objeto estático nas bordas (reflexo, embalagem) → inconclusivo; (5) inconclusivo/mão ⇒ 2ª análise visual independente (hand_presence_check); falha técnica ⇒ NÃO aprova (sem verificação).
+  function skinPx2(r, g, b) {
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx < 82 || r !== mx || mx === mn) return false;
+    var sat = (mx - mn) / mx, hue = 60 * ((g - b) / (mx - mn)); if (hue < 0) hue += 360;
+    if (hue > 38 || sat < 0.16 || sat > 0.62) return false;
+    return skinPx(r, g, b);
+  }
+  function palBin(r, g, b) { return ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4); }
+  function paletteOf(rgba, w, h) { // paleta do produto (alfa > 128 quando houver): bins 4 bits/canal com ≥ 3 pixels
+    var cnt = {}, i, a, k; for (i = 0; i < w * h; i++) { a = rgba[i * 4 + 3]; if (a < 128) continue; k = palBin(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]); cnt[k] = (cnt[k] || 0) + 1; }
+    var set = {}; Object.keys(cnt).forEach(function (kk) { if (cnt[kk] >= 3) set[kk] = 1; }); return set;
+  }
+  function inPalette(set, r, g, b) { if (!set) return false; var k = palBin(r, g, b); if (set[k]) return true; return false; }
+  function handFrame(rgba, w, h, pal) { // um quadro: maior blob de pele (fora da paleta do produto) tocando a borda externa; centro do produto ignorado
+    var cx0 = Math.round(w * 0.14), cx1 = Math.round(w * 0.86), cy0 = Math.round(h * 0.08), cy1 = Math.round(h * 0.82), m = new Uint8Array(w * h), p, px, py, L = new Float32Array(w * h);
+    for (p = 0; p < w * h; p++) L[p] = 0.3 * rgba[p * 4] + 0.59 * rgba[p * 4 + 1] + 0.11 * rgba[p * 4 + 2];
+    for (p = 0; p < w * h; p++) { px = p % w; py = (p / w) | 0; if (px >= cx0 && px < cx1 && py >= cy0 && py < cy1) continue; var r = rgba[p * 4], g = rgba[p * 4 + 1], b = rgba[p * 4 + 2]; if (skinPx2(r, g, b) && !inPalette(pal, r, g, b)) m[p] = 1; }
+    var seen = new Uint8Array(w * h), best = null, i, st = [];
+    for (i = 0; i < w * h; i++) {
+      if (!m[i] || seen[i]) continue; var pix = [], edge = false; st.length = 0; st.push(i); seen[i] = 1;
+      while (st.length) { p = st.pop(); pix.push(p); var x = p % w, y = (p / w) | 0; if (x <= 1 || x >= w - 2 || y <= 1 || y >= h - 2) edge = true;
+        if (x > 0 && m[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; st.push(p - 1); } if (x < w - 1 && m[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; st.push(p + 1); }
+        if (y > 0 && m[p - w] && !seen[p - w]) { seen[p - w] = 1; st.push(p - w); } if (y < h - 1 && m[p + w] && !seen[p + w]) { seen[p + w] = 1; st.push(p + w); } }
+      if (edge && (!best || pix.length > best.pix.length)) best = { pix: pix };
+    }
+    if (!best) return { frac: 0, cx: 0, cy: 0, tex: 0 };
+    var sx = 0, sy = 0, ed = 0, q; for (q = 0; q < best.pix.length; q++) { p = best.pix[q]; sx += p % w; sy += (p / w) | 0; var gx = (p % w < w - 1) ? Math.abs(L[p + 1] - L[p]) : 0, gy = (p / w | 0) < h - 1 ? Math.abs(L[p + w] - L[p]) : 0; if (gx + gy > 22) ed++; }
+    return { frac: best.pix.length / (w * h), cx: sx / best.pix.length / w, cy: sy / best.pix.length / h, tex: ed / best.pix.length };
+  }
+  // análise temporal PURA (testável): frames = [{ data, w, h }]; ref = paleta { bin: 1 } ou null
+  function handAnalyze(frames, pal) {
+    var fr = frames.map(function (f) { return handFrame(f.data, f.w, f.h, pal); }), n = fr.length;
+    var worst = 0, present = 0, smooth = 0, i; fr.forEach(function (f) { if (f.frac > worst) worst = f.frac; if (f.frac > 0.012) { present++; if (f.tex < 0.22) smooth++; } });
+    var cxs = fr.filter(function (f) { return f.frac > 0.012; }).map(function (f) { return f.cx; }), fs = fr.filter(function (f) { return f.frac > 0.012; }).map(function (f) { return f.frac; });
+    var spread = cxs.length > 1 ? Math.max.apply(null, cxs) - Math.min.apply(null, cxs) : 0, fspread = fs.length > 1 ? (Math.max.apply(null, fs) - Math.min.apply(null, fs)) / Math.max.apply(null, fs) : 0;
+    var isStatic = present >= Math.max(3, n - 1) && spread < 0.03 && fspread < 0.12; /* presente em quase todos os quadros, sem se mover nem mudar de tamanho: reflexo/embalagem/superfície */
+    var verdict;
+    if (worst < 0.012 || present === 0) verdict = "clean";
+    else if (isStatic) verdict = "inconclusive";
+    else if (worst >= 0.035 && present >= 2 && smooth >= 2) verdict = "hand";
+    else verdict = "inconclusive";
+    return { verdict: verdict, worst: worst, present: present, smooth: smooth, spread: Number(spread.toFixed(3)), isStatic: isStatic, frames: fr.length };
+  }
+  async function grabFrames(blob, n, w, h, keepJpeg) {
+    var u = URL.createObjectURL(blob), out = [], jpg = [];
     try {
       var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = u;
       await new Promise(function (ok, ko) { v.onloadedmetadata = ok; v.onerror = ko; setTimeout(ko, 15000); });
-      var fr = [0.1, 0.35, 0.6, 0.85];
-      for (var i = 0; i < fr.length; i++) {
-        v.currentTime = Math.min(Math.max(0.05, v.duration * fr[i]), Math.max(0.1, v.duration - 0.1));
+      for (var i = 0; i < n; i++) {
+        v.currentTime = Math.min(Math.max(0.05, v.duration * (0.06 + 0.88 * i / Math.max(1, n - 1))), Math.max(0.1, v.duration - 0.1));
         await new Promise(function (ok) { v.onseeked = ok; setTimeout(ok, 4000); });
-        var w = 90, h = 160, c = document.createElement("canvas"); c.width = w; c.height = h; var g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(v, 0, 0, w, h);
-        // V5.6.1: a caixa CENTRAL do produto (x 14–86%, y 8–82%: embalagem + reflexo) é IGNORADA — rótulos vermelhos/laranja/dourados e madeira dão falso positivo de pele; só as bordas externas contam
-        var cx0 = Math.round(w * 0.14), cx1 = Math.round(w * 0.86), cy0 = Math.round(h * 0.08), cy1 = Math.round(h * 0.82);
-        var d = g.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h), n = 0;
-        for (var p = 0; p < w * h; p++) { var px = p % w, py = (p / w) | 0; if (px >= cx0 && px < cx1 && py >= cy0 && py < cy1) continue; if (skinPx(d[p * 4], d[p * 4 + 1], d[p * 4 + 2])) { m[p] = 1; n++; } }
-        var bl = largestBlob(m, w, h, { x0: 0, y0: 0, x1: w - 1, y1: h - 1 });
-        var frac = bl.touchesEdge ? bl.size / (w * h) : 0;
-        if (frac > worst) worst = frac;
+        var c = document.createElement("canvas"); c.width = w; c.height = h; var g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(v, 0, 0, w, h);
+        out.push({ data: g.getImageData(0, 0, w, h).data, w: w, h: h });
+        if (keepJpeg && (i === 1 || i === Math.floor(n / 2) || i === n - 2)) { var c2 = document.createElement("canvas"); c2.width = 360; c2.height = 640; c2.getContext("2d").drawImage(v, 0, 0, 360, 640); jpg.push(c2.toDataURL("image/jpeg", 0.8)); }
       }
-    } catch (e) { return { ok: true, skipped: true, worst: 0 }; }
-    finally { URL.revokeObjectURL(u); }
-    return { ok: worst < 0.03, skipped: false, worst: worst, edgeOnly: true };
+    } finally { URL.revokeObjectURL(u); }
+    return { frames: out, jpg: jpg };
   }
+  async function refPalette(src) { // paleta do produto a partir da foto de referência (recorte/hero)
+    try { if (!src) return null; var im = await new Promise(function (ok, ko) { var x = new Image(); x.onload = function () { ok(x); }; x.onerror = ko; x.src = src; }); var s = 96, c = document.createElement("canvas"); c.width = s; c.height = s; var g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, s, s); var d = g.getImageData(0, 0, s, s).data, hasA = false, i; for (i = 3; i < d.length; i += 4) if (d[i] < 250) { hasA = true; break; } if (!hasA) for (i = 3; i < d.length; i += 4) d[i] = 255; return paletteOf(d, s, s); } catch (e) { return null; }
+  }
+  // Decisão final: "clean" | "hand" (confirmada) | "unverified" (inconclusivo e sem 2ª análise — NÃO aprova automaticamente e NÃO regenera/destrói nada)
+  async function handVerdict(blob, refSrc, opts) {
+    opts = opts || {}; var heur, g;
+    try { var pal = opts.pal || await refPalette(refSrc); g = opts.grab || await grabFrames(blob, 8, 90, 160, true); heur = handAnalyze(g.frames, pal); }
+    catch (e) { return { ok: false, verdict: "unverified", worst: 0, note: "análise local falhou (" + ((e && e.message) || e) + ")" }; }
+    if (heur.verdict === "clean") return { ok: true, verdict: "clean", worst: heur.worst, heur: heur };
+    var m = null; try { m = await api({ task: "hand_presence_check", images: g.jpg }, opts.signal); } catch (e) { if (e && (e.code === "V5_USD_BUDGET" || e.code === "ABORTED_RUN")) throw e; }
+    if (m && m.hand === false) return { ok: true, verdict: "clean", worst: heur.worst, heur: heur, model: m, note: "2ª análise visual: sem mão humana (embalagem/luz/reflexo)" };
+    if (m && m.hand === true && heur.verdict === "hand") return { ok: false, verdict: "hand", worst: heur.worst, heur: heur, model: m, note: "mão humana confirmada por duas análises" };
+    if (m && m.hand === true) return { ok: false, verdict: "hand", worst: heur.worst, heur: heur, model: m, note: "mão humana indicada pela análise visual" };
+    return { ok: true, unverified: true, verdict: "unverified", worst: heur.worst, heur: heur, model: m, note: heur.verdict === "hand" ? "indício local de mão sem confirmação visual (análise indisponível) — revisão humana" : "inconclusivo (sem 2ª análise) — revisão humana" };
+  }
+  async function handInVideo(blob, baselineSkin, refSrc, opts) { return handVerdict(blob, refSrc, opts); }
   // movimento de câmera/produto nos clipes de produto (órbita, push-in, macro): deve haver deslocamento global ou zoom mensurável
   async function productMotion(blob) {
     var u = URL.createObjectURL(blob), W8 = 64, H8 = 112, sc = [];
@@ -2177,31 +2232,33 @@
     // ---- AUDITORIA 3: MÃO INDEVIDA / MOVIMENTO nos clipes de PRODUTO (b1/bp/b3): regenera só o clipe com pele entrando no quadro ou sem movimento de câmera; reprovado de novo => render bloqueado
     cache.motion = cache.motion || {}; cache.motionRegen = cache.motionRegen || {};
     try {
-      var base = cache.cutCheck && cache.cutCheck.metrics ? cache.cutCheck.metrics.skinCut * (cache.cutCheck.metrics.areaFrac || 0.25) : 0, pis = [], pq;
+      var base = cache.cutCheck && cache.cutCheck.metrics ? cache.cutCheck.metrics.skinCut * (cache.cutCheck.metrics.areaFrac || 0.25) : 0, pis = [], pq, refSrc = cache.cutData || cache.mockSrc || window.__nxHeroPngDataUrl || null, refPal = await refPalette(refSrc);
+      cache.quarantine = cache.quarantine || {};
       for (pq = 0; pq < bl.length; pq++) if (isProdKind(bl[pq].kind) && cache.blobs[pq]) pis.push(pq);
       // v8.8: análises locais dos clipes de produto em PARALELO (antes: um clipe por vez, com seek sequencial); movimento ausente/inconclusivo nunca aprova
       var pmOf = async function (i) { if (bl[i].kind === "b1") return { ok: true, skipped: true, score: 0, nota: "b1: movimento do morph FLF auditado em etapa própria" }; var r = await productMotion(cache.blobs[i]); if (r.inconclusive) r = await productMotion(cache.blobs[i]); return r; };
       pis.forEach(function (i) { st(i, "auditoria de produto (mão indevida + movimento)..."); });
-      var an8 = await Promise.all(pis.map(async function (i) { return { pi: i, hv: await handInVideo(cache.blobs[i], base), pm: await pmOf(i) }; }));
+      var an8 = await Promise.all(pis.map(async function (i) { return { pi: i, hv: await handInVideo(cache.blobs[i], base, refSrc, { pal: refPal, signal: signal }), pm: await pmOf(i) }; }));
       cache.unverified = cache.unverified || {};
       for (pq = 0; pq < an8.length; pq++) {
         var pi = an8[pq].pi, hv = an8[pq].hv, pm = an8[pq].pm;
         cache.audit.hands[pi] = hv; cache.audit.productMotion[pi] = pm;
-        var verdict = function () { return !hv.ok ? "mão/pele entrando no quadro do produto (" + (hv.worst * 100).toFixed(1) + "%)" : (!pm.ok && !pm.inconclusive) ? "sem movimento de câmera/órbita no produto (" + (pm.score || 0).toFixed(2) + ")" : ""; };
+        var verdict = function () { return hv.verdict === "hand" ? "mão humana no quadro do produto (" + (hv.worst * 100).toFixed(1) + "%; " + (hv.note || "") + ")" : (!pm.ok && !pm.inconclusive) ? "sem movimento de câmera/órbita no produto (" + (pm.score || 0).toFixed(2) + ")" : ""; };
         var why = verdict();
         if (why && !cache.regened["p" + pi]) {
           cache.regened["p" + pi] = true; // exatamente 1 retentativa automática
           var okRegen = await (bl[pi].kind === "bp" ? regenKeep(pi, 2, why) : regenHero(pi, why));
           if (okRegen) { // v8.8: o clipe regenerado é REAUDITADO por inteiro (mão + movimento), não só pela mão
-            hv = await handInVideo(cache.blobs[pi], base); cache.audit.hands[pi] = hv;
+            hv = await handInVideo(cache.blobs[pi], base, refSrc, { pal: refPal, signal: signal }); cache.audit.hands[pi] = hv;
             pm = await pmOf(pi); cache.audit.productMotion[pi] = pm;
             why = verdict(); if (why) why = "após regeneração: " + why;
           }
         }
+        if (hv.unverified && !why) { cache.unverified[pi] = hv.note || "mão/pele não verificável"; st(pi, "pele/mão NÃO verificada (" + cache.unverified[pi] + ") — sem aprovação automática; clipe PRESERVADO"); }
         if (pm.inconclusive && !why) { cache.unverified[pi] = pm.reason || "movimento não verificável"; st(pi, "movimento do produto NÃO verificado (" + cache.unverified[pi] + ") — sem aprovação automática"); }
         else delete cache.unverified[pi];
         // V5.7.2: SEM fallback de foto animada — vídeo reprovado após a retentativa bloqueia a montagem (só este clipe fica pendente; os demais são preservados)
-        if (why) cache.blocking.push({ idx: pi, reason: why });
+        if (why) { cache.blocking.push({ idx: pi, reason: why }); cache.quarantine[pi] = { url: o.readyClipUrls[pi] || null, reason: why, at: Date.now() }; try { var qz = JSON.parse(localStorage.getItem("nxV5Quarantine") || "{}"); qz[(window.__nxV5ResumeRun && window.__nxV5ResumeRun.runKey) || "atual"] = Object.assign(qz[(window.__nxV5ResumeRun && window.__nxV5ResumeRun.runKey) || "atual"] || {}, (function () { var q = {}; q[pi] = cache.quarantine[pi]; return q; })()); localStorage.setItem("nxV5Quarantine", JSON.stringify(qz)); } catch (eq) {} }
       }
     } catch (e) { if (fatal(e)) throw e; console.warn("[V5] auditoria de produto indisponível:", e && e.message); }
 
@@ -2547,6 +2604,7 @@
     productBins: productBins, productMask: productMask, drawProductLayer: drawProductLayer,
     qualityLockApprove: qualityLockApprove, qualityLockReset: qlDel, qualityLockGet: qualityLockGet, qualityLockCheck: qualityLockCheck, fullCost: fullCost, mark: tmMark, version: BUILD, cacheVersion: VERSION, applyResumeToUI: applyResumeToUI, usdMissing: usdMissing, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, repairScript: repairScript, clicheHits: clicheHits, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
+    handVerdict: handVerdict, handAnalyze: handAnalyze, skinPx2: skinPx2, paletteOf: paletteOf, quarantine: function () { try { return JSON.parse(localStorage.getItem("nxV5Quarantine") || "{}"); } catch (e) { return {}; } },
     resumeCache: resumeCache, resumePreflight: resumePreflight, usdMissing: usdMissing, pendingPlan: pendingPlan,
     cutCheck: function () { return window.__nxV5CutoutCheck || (window.__nxV5Cache && window.__nxV5Cache.cutCheck) || null; },
     audit: function () { return (window.__nxV5Cache && window.__nxV5Cache.audit) || null; },
