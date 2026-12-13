@@ -14,7 +14,7 @@ const norm = (t) => String(t || "").replace(/\s+/g, " ").trim();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nxscr-")), clips = [], wav = path.join(dir, "voice.wav");
   for (let i = 0; i < 9; i++) { const f = path.join(dir, "c" + i + ".mp4"); cp.execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=" + ["0xE02020","0x20C040","0x2040E0","0xE0C020","0xC020C0","0x20C0C0","0xFF8000","0x808080","0x8040FF"][i] + ":s=720x1280:r=24:d=5", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", f]); clips.push(f); }
   cp.execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=13.6:sample_rate=22050", "-ac", "1", wav]);
-  let MUXER = ""; try { MUXER = await (await fetch("https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.4/build/mp4-muxer.min.js")).text(); } catch (e) {}
+  const MUXER = fs.readFileSync(path.join(ROOT,"vendor/mp4-muxer.min.js"),"utf8");
   const v5src = fs.readFileSync(path.join(ROOT, "nexora-v5-commercial.js"), "utf8");
   const blocksOf = new Function(v5src.slice(v5src.indexOf("var LAYOUT = 2;"), v5src.indexOf("function planRange")) + "; return blocks;")();
   const STEPS = blocksOf(15).map((b) => (b.kind === "b1" ? "video_b1" : b.kind === "b3" ? "video_b3" : "video_" + b.kind + ":" + b.variant));

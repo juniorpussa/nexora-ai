@@ -7162,7 +7162,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (soundtrackArrayBuf) {
           try {
             const rawMusic = await decodeCtx.decodeAudioData(soundtrackArrayBuf.slice(0));
-            if (/^nxproc:sport/.test(nxTrackFile)) { // v177: trilha esportiva procedural tem arco dramático cravado no tempo — sem reprocesso/deslocamento
+            if (/^nxproc:sport/.test(nxTrackFile) || (window.__nxV5Active && nxTrackFile === window.NX_V5?.approvedTrack?.file)) { // v177: trilha esportiva procedural tem arco dramático cravado no tempo — sem reprocesso/deslocamento
               soundtrackDecoded = rawMusic; soundtrackPreTrimmed = true; musicMixedOk = true;
             } else if (window.NEXORA_AUDIO_STUDIO && typeof window.NEXORA_AUDIO_STUDIO.processAgencyMusic === "function") {
               const procM = await window.NEXORA_AUDIO_STUDIO.processAgencyMusic(rawMusic, totalSec, voiceMixedOk);
@@ -8446,7 +8446,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
 
     function renderResultStage(out, session, audioSummary, aiMusicUrl, aiVoiceUrl, noteMsg) {
       /* v8.5.3: a retomada só é encerrada quando o MP4 foi efetivamente montado e exportado */
-      try { if (out && (out.videoUrl || out.videoBlob) && (window.__nxV5PartialGo || window.__nxV5FinalizeGo) && window.NX_V5 && window.NX_V5.resumeComplete) window.NX_V5.resumeComplete(); } catch (e) {}
+      try { if (out && (out.videoUrl || out.videoBlob) && (window.__nxV5PartialGo || window.__nxV5FinalizeGo || session?.nxV5On) && window.NX_V5 && window.NX_V5.resumeComplete) window.NX_V5.resumeComplete(); } catch (e) {}
       const isCleanOut = Boolean(out && out.isCleanMute);
       const fname = isCleanOut
         ? `nexora-${session.dna.id.toLowerCase()}-${out.sec}s-limpo-puro.${out.ext}`
@@ -9432,9 +9432,23 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       let aiVoiceStatus = isMuteBuildStart ? "desativada (Modo Limpo 100% Puro)" : (preloadedVoiceBuf || aiVoiceUrl ? `pronta ✓ (reaproveitada 0 cr)` : (!wantsVoice ? "desativada" : (savedVoiceBuf ? `pronta ✓ (${savedVoiceMeta})` : "iniciando...")));
 
       try { if (window.NX_STAGE_RESET && window.__nxV5Active !== false) window.NX_STAGE_RESET(); } catch (e) {}
+      let approvedTrack = null;
       let musicPromise = Promise.resolve(isMuteBuildStart ? null : aiMusicUrl);
       if (!isMuteBuildStart && !preloadedMusicBuf && !aiMusicUrl && mKey !== "mute" && mKey !== "custom" && MUSIC_PROMPTS[mKey] && !isVeoNative) {
         musicPromise = (async () => {
+          // O plano esportivo usa a faixa aprovada no fechamento. Carregue em paralelo
+          // para evitar sintetizar e descartar uma trilha procedural inteira.
+          if (nxV5On && window.NX_V5?.theme?.() === "sport" && window.NX_V5.resolveTrack) {
+            try {
+              const track = await window.NX_V5.resolveTrack({theme:"sport",preferred:window.__nxPreselectedTrack || ""});
+              if (track?.buf) {
+                approvedTrack = track;
+                preloadedMusicBuf = track.buf;
+                aiMusicStatus = "pronta ✓ " + track.title;
+                return null;
+              }
+            } catch (err) { console.warn("Trilha esportiva indisponível",err.message); }
+          }
           const res = await generateMusicWithTripleFallback(mKey, dna, Math.min(36, Math.max(14, targetSec + 4)), (st) => { aiMusicStatus = st; }, runSignal);
           if (res && res.audioUrl) {
             aiMusicUrl = res.audioUrl;
@@ -10411,8 +10425,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const nxV5Sport = nxV5On && window.NX_V5 && typeof window.NX_V5.theme === "function" && window.NX_V5.theme() === "sport";
         if (nxV5On && !isCleanExportNow && mKey !== "custom" && mKey !== "mute" && (!soundtrackBuf || nxV5Sport) && window.NX_V5 && typeof window.NX_V5.resolveTrack === "function") {
           try {
-            const rt = await window.NX_V5.resolveTrack({ theme: window.NX_V5.theme(), preferred: (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || window.__nxPreselectedTrack || "" });
-            if (rt && rt.buf) { soundtrackBuf = rt.buf; window.__nxV5Track = { file: rt.file, duration: rt.duration, bpm: rt.bpm, title: rt.title }; console.info("[V5.2b] trilha local carregada:", window.__nxV5Track); }
+            const rt = approvedTrack || await window.NX_V5.resolveTrack({ theme: window.NX_V5.theme(), preferred: (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || window.__nxPreselectedTrack || "" });
+            if (rt && rt.buf) { soundtrackBuf = rt.buf; window.__nxTrackAnalysis = {file:rt.file,bpm:rt.bpm,peaks:[]}; window.__nxV5Track = { file: rt.file, duration: rt.duration, bpm: rt.bpm, title: rt.title }; console.info("[V5.2b] trilha local carregada:", window.__nxV5Track); }
             else console.warn("[V5.2b] nenhuma trilha local carregou:", rt && rt.tried);
           } catch (trErr) { console.warn("[V5.2b] resolveTrack falhou:", trErr && trErr.message); }
         } else if (nxV5On && soundtrackBuf) { window.__nxV5Track = { file: (window.__nxTrackAnalysis && window.__nxTrackAnalysis.file) || "trilha selecionada", duration: 0, bpm: 0, title: "" }; }

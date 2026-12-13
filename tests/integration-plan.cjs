@@ -10,16 +10,18 @@ function findPw() { for (const d of [process.env.NX_PW, path.join(ROOT, "node_mo
 function findChrome() { return [process.env.NX_CHROME, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"].filter(Boolean).find((x) => fs.existsSync(x)); }
 async function loadHandler(srcText, tag) { const f = path.join(ROOT, "functions", "api", "__nx_tmp_" + tag + ".mjs"); fs.writeFileSync(f, srcText); process.on("exit", () => { try { fs.unlinkSync(f); } catch (_) {} }); return import(url.pathToFileURL(f).href); }
 function mkEnv() { return { SUPABASE_URL: "https://sb.test", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "service-test-secret", FAL_KEY: "fal-test", OPENROUTER_API_KEY: "or-test", NX_FALLBACK_SECRET: "sig-test-secret" }; }
-const locks = new Map(); let balance=1000, success=false;
+const locks = new Map(); let balance=1000, success=false, debits=0, done=[];
 const calls = { fal: 0, other: [] }; let USER_EMAIL = "t@test.dev"; const POOL_ROWS = [{ step: "uabc|video_b2|abcd1234|3200" }];
 globalThis.fetch = async (u, opt) => {
   u = String(u);
   const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
   if (/\/auth\/v1\/user/.test(u)) return J({ id: "user-1", email: USER_EMAIL });
+  if (u.includes("rpc/deduct_credits")) debits++;
   if (/rpc\/(deduct|add)_credits|refund/.test(u)) return J([{ ok: true, new_balance: 990 }]);
   if (/nx_submissions/.test(u)) {
     const row = JSON.parse(opt.body || "{}");
-    const k = opt.method === "POST" ? row.run : new URL(u).searchParams.get("run").slice(3);
+    const k = JSON.stringify(["user_id","run","step","salt"].map(key=>
+      opt.method === "POST" ? String(row[key]) : new URL(u).searchParams.get(key).slice(3)));
     if (opt.method === "POST") {
       if (locks.has(k)) return J({},409);
       locks.set(k, row);
@@ -28,7 +30,7 @@ globalThis.fetch = async (u, opt) => {
     return J([locks.get(k)]);
   }
   if (/profiles/.test(u)) return J([{ credits: balance }]);
-  if (/nx_v5_jobs/.test(u)) return (opt && opt.method && opt.method !== "GET") ? new Response("[]", { status: 201 }) : J(/client_run=eq.usdpool/.test(u) ? POOL_ROWS : []);
+  if (/nx_v5_jobs/.test(u)) return (opt && opt.method && opt.method !== "GET") ? new Response("[]", { status: 201 }) : J(/client_run=eq.usdpool/.test(u) ? POOL_ROWS : done);
   if (/fal\.(run|ai|media)|queue\.fal/.test(u)) { calls.fal++; if(success) return J({request_id:"example"}); return J({ error: "bloqueado no teste" }, 500); }
   calls.other.push(u.slice(0, 60)); return J({}, 500);
 };
@@ -76,11 +78,22 @@ async function call(h, body, envx) { const req = new Request("https://x.test/api
   ok("nova produção sem saldo continua bloqueada",(await call(H,{task:"v5_start",durationSec:15})).s===402);
   balance=1000;
   const job={task:"v5_step",token:ta.j.token,step:"video_bp:0",imageUrl:"https://v3.fal.media/x.png",clientRun:"15|sport|dup"};
-  const before=calls.fal;
+  const before=calls.fal, beforeDebit=debits;
   success=true;
   const pair=await Promise.all([call(H,job,CAP),call(H,job,CAP)]);
   const again=await call(H,job,CAP);
   ok("dois envios simultâneos e replay usam um único job pago",calls.fal===before+1 && pair.some(r=>r.s===200) && again.j.replayed && again.j.charged===0, pair.map(r=>r.s));
+  ok("somente um débito após disputa e replay",debits===beforeDebit+1,debits-beforeDebit);
+  const still = {...job,step:"still_stage"};
+  const firstImage=await call(H,still,CAP), secondImage=await call(H,still,CAP);
+  ok("imagem distinta no mesmo comercial tem reserva própria e evita reenvio",firstImage.s===200 && !firstImage.j.replayed && secondImage.j.replayed && calls.fal===before+2);
+  done=plans["15/2"].map(stepName).filter(step=>step!=="video_bp:1").map(step=>({step,state:"done",video_url:"https://v3.fal.media/"+step+".mp4"}));
+  balance=3;
+  const partial=await call(H,{task:"v5_start",durationSec:15,clientRun:job.clientRun,plan:plans["15/2"]});
+  ok("saldo de três créditos cobre exatamente o último clipe",partial.s===200 && partial.j.creditsNeeded===3,partial.j.creditsNeeded);
+  const wrong=await call(H,{...job,token:partial.j.token,clientRun:"15|sport|unrelated"});
+  ok("token da produção não permite misturar outro comercial",wrong.s===409 && wrong.j.code==="V5_BAD_RUN");
+  done=[];balance=1000;
   success=false;
   USER_EMAIL = "t@test.dev";
   console.log("\n3. REPRODUÇÃO do defeito original: servidor da V8.8 (5d0d167) × plano da V8.8");

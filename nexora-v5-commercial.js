@@ -1833,7 +1833,7 @@
   async function resumePreflight() {
     var rr = window.__nxV5ResumeRun; if (!rr) return { ok: true, skipped: true };
     var pl = pendingPlan(rr); if (!pl.pendentes.length) return { ok: true, pl: pl };
-    var b = null; try { b = await api({ task: "v5_budget", token: await v82Token(rr.sec,rr.runKey) }); } catch (e) { if (e && e.code === "V5_USD_BUDGET") b = null; else return { ok: true, pl: pl, unknown: true }; }
+    var b = null; try { b = await api({ task: "v5_budget", token: await v82Token(rr.sec,rr.runKey) }); } catch (e) { if (e && e.code === "V5_USD_UNAVAILABLE") return {ok:false,pl:pl,message:e.message}; if (e && e.code === "V5_USD_BUDGET") b = null; else return { ok: true, pl: pl, unknown: true }; }
     if (!b || !b.enabled) return { ok: true, pl: pl, budget: b };
     var short = (b.remainingPool !== null && b.remainingPool !== undefined && b.remainingPool < pl.usd - 1e-9) || (b.remainingRun !== null && b.remainingRun !== undefined && b.remainingRun < pl.usd - 1e-9);
     return { ok: !short, pl: pl, budget: b, message: short ? "Orçamento insuficiente para concluir as etapas pendentes (" + pl.pendentes.join(", ") + "): necessário US$ " + pl.usd.toFixed(2) + "; disponível: pool US$ " + (b.remainingPool === null ? "—" : Number(b.remainingPool).toFixed(2)) + (b.remainingRun !== null && b.remainingRun !== undefined ? ", esta produção US$ " + Number(b.remainingRun).toFixed(2) : "") + ". Nada foi gerado nem cobrado (nenhum crédito debitado)." : "" };
@@ -1873,7 +1873,7 @@
     // v8.3.2: VERIFICAÇÃO PRÉVIA do orçamento para CONCLUIR esta produção (só as etapas pendentes + margem de regeneração) — recusa ANTES de qualquer chamada paga
     var preflightBudget = async function () {
       var need = usdMissing(bl, missing, cache); if (!need.total) return;
-      var b; try { b = await api({ task: "v5_budget", token: cache.token }, signal); } catch (e) { if (e && e.code === "V5_USD_BUDGET") throw e; return; /* servidor sem controle ativo/indisponível: o controle por passo continua valendo */ }
+      var b; try { b = await api({ task: "v5_budget", token: cache.token }, signal); } catch (e) { if (e && (e.code === "V5_USD_BUDGET" || e.code === "V5_USD_UNAVAILABLE")) throw e; return; /* servidor sem controle ativo/indisponível: o controle por passo continua valendo */ }
       window.__nxV83Budget = { need: need, budget: b, at: Date.now() };
       try { window.__nxV84Cost = fullCost(o.sec || 15); } catch (ce) {}
       if (!b || !b.enabled) return;
@@ -1944,7 +1944,11 @@
           else {
             st(blockIdx, label + (t ? " (nova tentativa)" : "") + ": enviando...");
             var tT = Date.now(); r = await step(name, extra); tmMark("api submit " + name, Date.now() - tT); costAdd(name, r.charged, { regen: Boolean(extra && extra.regenToken) });
-            if (!noRec && r.statusUrl) jobsPut(runKey, name, { statusUrl: r.statusUrl, responseUrl: r.responseUrl, charged: r.charged || 0, regenToken: r.regenToken || "" });
+            if (!noRec && r.statusUrl) {
+              jobsPut(runKey, name, { statusUrl: r.statusUrl, responseUrl: r.responseUrl, charged: r.charged || 0, regenToken: r.regenToken || "" });
+              try { localStorage.setItem(RESUME_KEY,JSON.stringify({runKey:runKey,at:Date.now()})); } catch (_) {}
+              if (!cache.snapshotQueued) { cache.snapshotQueued=true; snapSave(runKey,o.hero); }
+            }
           }
           if (r.regenToken) { cache.regen = cache.regen || {}; cache.regen[name] = r.regenToken; }
           var tP = Date.now(), out;
@@ -2302,7 +2306,8 @@
       if (reason && !blocked) cache.blocking.push({idx:i,reason:reason});
       if (reason || blocked) {
         if (resumed) { resumed.urls[i]=null; resumed.count=resumed.urls.filter(Boolean).length; }
-        jobsPut(runKey,name,null);
+        // Retém o recibo da fila para reavaliar o mesmo arquivo sem reenviar ao provedor.
+        jobsPut(runKey,name,{videoUrl:null,reviewRequired:true});
         return;
       }
       jobsPut(runKey,name,{videoUrl:u});
@@ -2517,7 +2522,8 @@
   function armRun(rr) {
     window.__nxV5ResumeRun = rr;
     try { localStorage.setItem(RESUME_KEY, JSON.stringify({ runKey: rr.runKey, at: Date.now() })); } catch (e) {}
-    if (rr._hero) { window.__nxHeroPngDataUrl = rr._hero; window.__nxV5Cache = rr.snapCache || window.__nxV5Cache; }
+    window.__nxV5Cache = rr.snapCache || null;
+    if (rr._hero) window.__nxHeroPngDataUrl = rr._hero;
     return rr;
   }
   function recBudgetOk(pl) { var b = REC.budget; if (!b || !b.enabled) return true; return !((b.remainingPool !== null && b.remainingPool !== undefined && b.remainingPool < pl.usd - 1e-9) || (b.remainingRun !== null && b.remainingRun !== undefined && b.remainingRun < pl.usd - 1e-9)); }
@@ -2571,7 +2577,7 @@
     el.innerHTML = h; el.style.display = "block";
   }
   function recSet(st, msg) { REC.state = st; if (msg !== undefined) REC.msg = msg; REC.log.push(st); try { if (REC.cand && st === "running") localStorage.setItem("nxV5RecState", JSON.stringify({ runKey: REC.cand.runKey, state: st, at: Date.now() })); } catch (e) {} recRender(); }
-  async function recBudget(sec) { try { var tk = await v82Token(sec || 15); REC.budget = await api({ task: "v5_budget", token: tk }); } catch (e) { REC.budget = null; } return REC.budget; }
+  async function recBudget(sec) { try { var tk = await v82Token(sec || 15, REC.cand?.runKey); REC.budget = await api({ task: "v5_budget", token: tk }); } catch (e) { REC.budget = e.code === "V5_USD_UNAVAILABLE" ? {enabled:true,unavailable:true} : null; } return REC.budget; }
   async function recScan() {
     if (REC.scanning) return; REC.scanning = true; recSet("scanning");
     try {
@@ -2590,6 +2596,7 @@
     var rr = REC.cand; if (!rr || Date.now() - REC.lastClick < 3000 || window.__nxV5Inflight) return; REC.lastClick = Date.now();
     var pl = pendingPlan(rr); if (!pl.pendentes.length) { REC.lastClick = 0; return recFinalize(); }
     await recBudget(rr.sec); recRender(); /* verificação de TODAS as etapas pendentes antes de iniciar qualquer uma */
+    if (REC.budget?.unavailable) { recSet("blocked","Não foi possível consultar o orçamento. Nenhuma geração iniciada."); return; }
     if (!recBudgetOk(pl)) { recSet("blocked", "Orçamento insuficiente para concluir TODAS as etapas pendentes — nada foi iniciado nem cobrado."); return; }
     if (!window.confirm("Retomar SOMENTE as etapas pendentes (" + pl.pendentes.join(", ") + ") da produção de " + rr.sec + " s.\nClipes já prontos (" + rr.count + ") NÃO serão gerados nem cobrados de novo.\nCusto adicional previsto: US$ " + pl.usd.toFixed(2) + " + " + pl.creditos + " créditos.\n" + (pl.snap ? "" : "Será preciso reenviar a MESMA foto (higienização/recorte/mockup do clipe pendente).\n") + "Continuar?")) { recSet("ready", "Cancelado — nada foi gerado nem cobrado."); return; }
     var vozR = window.confirm("Locução: a original não foi guardada. Sintetizar de novo é um serviço PAGO (créditos de voz).\n\nOK = com locução (paga)\nCancelar = sem locução (sem custo)");

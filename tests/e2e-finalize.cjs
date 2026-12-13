@@ -20,7 +20,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
   const blocksOf = new Function(v5src.slice(v5src.indexOf("var LAYOUT = 2;"), v5src.indexOf("function planRange")) + "; return blocks;")();
   const stepsOf = (sec) => blocksOf(sec).map((b) => (b.kind === "b1" ? "video_b1" : b.kind === "b3" ? "video_b3" : "video_" + b.kind + ":" + b.variant));
   const SECS = (process.argv.find((a) => a.startsWith("--sec=")) || "--sec=10,15,20,30").slice(6).split(",").map(Number);
-  // mp4-muxer (CDN gratuito, versão fixa do app) — baixado uma vez para o teste ser determinístico; sem ele o app cai no MediaRecorder (FPS/duração variáveis)
+  // Mesma versão local usada pela aplicação, inclusive nas rotas de contingência.
   const MUXER = fs.readFileSync(path.join(ROOT,"vendor/mp4-muxer.min.js"),"utf8");
   const browser = await pw.chromium.launch({ executablePath: exe, headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
   for (const SEC of SECS) {
@@ -40,8 +40,8 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     }
     if (/(jsdelivr|unpkg)/.test(u.hostname) && /mp4-muxer/.test(u.pathname) && MUXER) return route.fulfill({ status: 200, contentType: "application/javascript", body: MUXER });
     if (/fal\.media$/.test(u.hostname)) {
-      const n = Number((u.pathname.match(/c(\d)\.mp4/) || [])[1]);
-      return route.fulfill({ path: clips[n] || clips[0], contentType: "video/mp4", headers: { "access-control-allow-origin": "*" } });
+      const n = Number((u.pathname.match(/c(\d+)\.mp4/) || [])[1]);
+      return route.fulfill({ path: clips[n], contentType: "video/mp4", headers: { "access-control-allow-origin": "*" } });
     }
     if (u.pathname.startsWith("/api/")) {
       let body = {};
@@ -84,6 +84,7 @@ const ok = (n, c, i) => { if (c) { pass++; console.log("  ✔ " + n); } else { f
     if (outcome.err || outcome.video) break;
     await page.waitForTimeout(1500);
   }
+  console.log("Tempo até resultado ou limite (ms)",Date.now()-t0);
   if (DEBUG) console.log("   estágio:", JSON.stringify(outcome));
   await page.waitForFunction(() => { const v = document.querySelector("#stage video"); return v && v.readyState >= 1 && v.duration > 0; }, null, { timeout: 30000 }).catch(() => {});
   const info = await page.evaluate(async () => {
