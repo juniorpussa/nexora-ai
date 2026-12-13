@@ -24,3 +24,15 @@ Use um checkout limpo do PR. Não vincule o projeto Pages de produção. Não cr
 - Wrangler 4.173.1 local respondeu 200 em / e /api/me e 403 em POST generate, checkout e webhook.
 - Docker Compose validado com valores fictícios. Worker em Docker sem rede com 2 CPUs e 4 GiB concluiu a reserva, render FFmpeg, FFprobe, upload e conclusão em 11.400 ms com Storage e PostgREST simulados. Esse tempo cobre apenas o teste do worker.
 - Sem acesso ao banco remoto, à conta Pages ou a um host persistente. O backup criptografado real e a homologação externa seguem pendentes.
+
+## Piloto técnico no Preview
+
+Após ativar o Preview e o worker, use Node 24 e FFmpeg em máquina autorizada. Execute fora do checkout para manter a mídia privada. Use uma conta sintética confirmada de staging com NX_TEST_EMAIL e NX_TEST_PASSWORD no cofre. Se o Cloudflare Access exigir autenticação de serviço, configure NX_ACCESS_ID e NX_ACCESS_SECRET de uma política limitada ao Preview. O piloto não precisa da service role.
+
+```sh
+timeout 1500 node /caminho/nexora-ai/ops/pilot.mjs /caminho/clip-aprovado.mp4
+```
+
+Use um MP4 vertical 9:16 de 10 segundos com áudio, até 50 MiB. O primeiro GET valida a URL pública do Supabase antes do login. O piloto confere a identidade pelo Pages, envia o vídeo, áudio e plano, enfileira uma vez, acompanha o trabalho, baixa o MP4, confere codecs, resolução, duração e FPS e encerra a sessão local. Os objetos ficam disponíveis na conta de teste e consomem cota de Storage. Em interrupção consulte o ID antes de iniciar outro piloto. Esta verificação técnica não gera um comercial novo.
+
+Validação sem rede no repositório: `timeout 25 node tests/pilot.mjs` usa HTTP simulado e FFmpeg/FFprobe reais. A opção `--local` após o caminho de entrada em pilot.mjs verifica apenas o arquivo e a preparação de áudio, exigindo o formato final.
