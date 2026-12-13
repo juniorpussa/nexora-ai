@@ -10,6 +10,7 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 mkdir -p "$dir/public" "$dir/functions/api"
 git archive HEAD index.html 'nexora-*.js' nexora-theme.css vendor tracks | tar -x -C "$dir/public"
+sed -i "s/nexora-ai-czd.pages.dev/v101-preview.nexora-v101-staging.pages.dev/g" "$dir/public/index.html"
 git show HEAD:homologacao/v101/piloto-nexora.mp4 > "$dir/public/piloto-nexora.mp4"
 sed -i '/id="nxLibrary"/i\          <a class="nx-vault-btn" href="/piloto-nexora.mp4" target="_blank" rel="noopener">Assistir ao piloto de homologação · 10 s</a>' "$dir/public/index.html"
 echo -e '/*\n  X-Robots-Tag: noindex, nofollow' > "$dir/public/_headers"

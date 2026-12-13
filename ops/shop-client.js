@@ -32,6 +32,12 @@
    const data=await r.json()
    if(!r.ok)throw Error(data.error||'Falha ao consultar o anúncio.')
    if(session.user.id!==window.NexoraSaas.userId()||input.value.trim()!==url)return
+   window.NX_HARD_RESET_PRODUCT?.()
+   const gallery=window.NexoraPrints
+   if(gallery){
+     data.images.forEach((dataUrl,i)=>gallery.items.push({dataUrl,name:'TikTok Shop '+(i+1)}))
+     gallery.render()
+   }
    const heading=document.createElement('h3')
    heading.textContent=data.title
    panel.prepend(heading)
@@ -59,6 +65,13 @@
 
 Estimativa interna em dólares · imagens e mockups 1,34 · vídeo 3,50 · voz 0,17 · análise 0,14 · reserva 0,70. Tarifas pendentes de confirmação. Sem cobrança.`
      panel.append(plan)
+     if(el('inlineVoiceScript'))el('inlineVoiceScript').value=Array.from(plan.textContent.matchAll(/“([^”]+)”/g),m=>m[1]).join(' ')
+     if(data.reviewed){
+       const warning=document.createElement('p')
+       warning.style.color='#ffce78'
+       warning.textContent='Referência conferida · Creatina Hardcore monohidratada em pó, 300 g. Foto 630 × 630 com mão à esquerda e tampa cortada. Usar apenas como referência frontal. Mockup completo pendente de foto integral do anúncio.'
+       panel.append(warning)
+     }
    }
    if(el('inlineProductName'))el('inlineProductName').value=data.title
    if(el('productDetailHint'))el('productDetailHint').value=data.description||''
