@@ -64,15 +64,15 @@ export async function shop({request,env},parser){
   const title=(shared?.title||item.title||'').trim().slice(0,220)
   trace.push({size:page.bytes.length,id:!!productId,title:!!title,card,photo:!!shared?.image,shared:!!shared,images:item.images.length})
   if(!/^\d{8,24}$/.test(productId)||!title||/captcha|security check|verify to continue|^TikTok( Shop)?$/i.test(title))throw Error('incomplete')
-  const images=[]
+  const images=[],photoTrace=[]
   for(const src of new Set([shared?.image,...item.images].filter(Boolean).slice(0,6))){
    try{
-    const img=await read(src,true,controller.signal)
+    const img=await read(src,true,controller.signal,photoTrace)
     images.push(parser.bytesToDataUrl(img.bytes,img.type))
     if(images.length===3||images.reduce((a,b)=>a+b.length,0)>4500000)break
-   }catch{}
+   }catch(e){photoTrace.push({domain:new URL(src,page.url).hostname,reason:['host','format','size','unavailable'].includes(e.message)?e.message:'read'})}
   }
-  return reply({productId,title,description:shared?undefined:item.description?.slice(0,1200),specs:shared?undefined:item.props?.slice(0,500),images,source:shared?'cartão compartilhado':'página pública'})
+  return reply({stage:images.length?undefined:{photoTrace},productId,title,description:shared?undefined:item.description?.slice(0,1200),specs:shared?undefined:item.props?.slice(0,500),images,source:shared?'cartão compartilhado':'página pública'})
  }catch(error){if(trace.length===1)return reply({error:'Autenticação temporariamente indisponível.'},503);return reply({stage:{trace,kind:error.name,reason:['redirect','incomplete','host','unavailable','empty','size'].includes(error.message)?error.message:'read'},error:'O TikTok não disponibilizou dados suficientes neste link público. Nenhuma geração foi solicitada.'},422)}
  finally{clearTimeout(timer)}
 }
