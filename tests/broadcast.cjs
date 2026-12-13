@@ -45,3 +45,8 @@ for(const {name:title} of d.NICHES){
  assert.doesNotMatch(t,/confira a oferta|toque no produto|saiba mais/i)
 }
 console.log('OK',d.NICHES.length,'nichos, CTA, referências, voz, tempos e planos')
+const sport=d.scriptFor({title:'Creatina Integral Medica 300g'},15,{seed:'1738868781101254444'})
+assert.ok(sport.text.length>=230&&sport.text.length<=280&&sport.palavras>=40&&sport.palavras<=48)
+assert.ok(sport.text.endsWith(b.CTA)&&b.close(sport.text)===sport.text)
+assert.ok((sport.text.match(/rotina/gi)||[]).length<2)
+assert.doesNotMatch(sport.text,/^Já escolheu\?|monohidratada|ganhe massa/i)

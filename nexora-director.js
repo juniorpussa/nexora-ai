@@ -667,10 +667,10 @@
       hid=dm+"-tv-"+j;
     }
     if (dm === "supplement" && Number(sec) === 15 && arc === "identificacao") {
-      const openers = ["Vai treinar?", "Treino marcado?", "Hora de treinar!", "Já escolheu?"];
+      const openers = ["Vai treinar?", "Treino marcado?", "Hora de treinar!", "Leva seu treino a sério?"];
       let pick = hash(String(seed)+"sport") % openers.length;
       for(let n=0;n<openers.length && (opts.usedHooks||[]).includes("sport-tv-"+pick);n++)pick=(pick+1)%openers.length;
-      hook = openers[pick] + " " + ["A primeira escolha vem antes da primeira série.", "A escolha de hoje começa antes da primeira série.", "Do aquecimento à última série, cada escolha conta.", "Comece pelo que vai na sua rotina."][pick] + " " + nm + "!";
+      hook = openers[pick] + " " + ["A primeira escolha vem antes da primeira série.", "A escolha de hoje começa antes da primeira série.", "Do aquecimento à última série, cada escolha conta.", "Então escolha sua suplementação com o mesmo foco. Conheça"][pick] + " " + nm + "!";
       hid="sport-tv-"+pick;
       cov.comp=false; cov.num=false;
     }
@@ -684,6 +684,12 @@
     else if (cov.comp && cov.num) pres = "";
     var proofs = []; if (F.single && F.comp) proofs.push((arc === "transparencia" ? "Sem" : "Um único ingrediente, sem") + " mistura e sem enchimento: você sabe o que está levando."); if (F.material && !norm(F.extras.join(" ")).includes(norm(F.material))) proofs.push("Feito em " + F.material + "."); if (F.spec.length) proofs.push("Com " + adJoin(F.spec) + "."); F.extras.forEach(function (e) { proofs.push(adDot(e)); });
     if (!pres && proofs.length && !(F.single && F.comp)) pres = proofs.shift();
+    if(dm==="supplement" && Number(sec)===15 && arc==="identificacao"){
+      lex=Object.assign({},lex,{
+        uso:[hash(String(seed)+"sport-use")%2?"Você planeja as séries, as cargas e até o descanso.":"Você já sabe o que vai treinar esta semana."],
+        emo:["É essa a opção que faltava na sua lista?"]
+      });
+    }
     var ui = hash(String(seed) + "uso") % lex.uso.length, ei = hash(String(seed) + "emo") % lex.emo.length, items = [], k = 0, add = function (r, t) { if (t) items.push({ r: r, t: t, k: k++ }); };
     add(0, hook); add(1, pres); add(2, proofs[0]); add(3, lex.uso[ui]); add(4, lex.emo[ei]);
     var more = [[2, proofs[1]], [3, lex.uso[(ui + 1) % lex.uso.length]], [4, scene && Number(sec)===15 ? null : lex.emo[(ei + 1) % lex.emo.length]], [2, proofs[2]], [3, lex.uso[(ui + 2) % lex.uso.length]], [4, scene && Number(sec)===15 ? null : lex.emo[(ei + 2) % lex.emo.length]]].filter(function (x) { return x[1]; });
