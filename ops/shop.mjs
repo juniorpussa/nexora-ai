@@ -1,3 +1,4 @@
+import {prices} from "./prices.mjs"
 // Preview-only reader. No scraper service, paid vision, cache or generation.
 const shops=['vt.tiktok.com','vm.tiktok.com','www.tiktok.com','shop.tiktok.com','www.tiktokshop.com','tiktok.com','m.tiktok.com']
 const cdns=['tiktokcdn.com','tiktokcdn-us.com','tiktokcdn-eu.com','tiktokcdn-in.com','tiktokshop.com','tiktokv.com','ibytedtos.com','byteimg.com','tiktokcdn-eu.net']
@@ -47,6 +48,7 @@ export async function shop({request,env},parser){
  try{
   trace.push({step:'auth'});const user=await fetch(env.SUPABASE_URL+'/auth/v1/user',{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:auth},redirect:'manual',signal:controller.signal})
   if(!user.ok||!(await user.json()).id)return reply({error:'Entre novamente.'},401)
+  if(new URL(request.url).search==='?prices')return reply(await prices(env.FAL_KEY,controller.signal))
   let start
   try{
    const {url}=await request.json()
