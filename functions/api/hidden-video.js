@@ -103,8 +103,12 @@ export async function onRequestPost({ request, env }) {
     const cost = credits(env);
     const ins = await sb(env, "nx_hidden_jobs", { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ user_id: user.id, state: "queued", duration_sec: PILOT_SEC, credits: cost, provider: "gemini-omni", model: OMNI_MODEL, prompt: built.prompt, meta: { niche: built.meta.niche, cuts: built.meta.cuts, blocks: built.meta.timeBlocks, briefSource: built.meta.briefSource } }) });
     if (ins.status === 409) return json({ error: "Já existe um vídeo em geração para esta conta.", code: "ACTIVE_JOB", charged: 0 }, 409);
-    const rows = ins.ok ? await ins.json().catch(() => []) : []; const job = rows[0];
-    if (!job) return json({ error: "Fila indisponível (tabela nx_hidden_jobs ausente?).", code: "QUEUE_UNAVAILABLE", charged: 0 }, 503);
+    const insBody = await ins.json().catch(() => null), rows = ins.ok && Array.isArray(insBody) ? insBody : []; const job = rows[0];
+    if (!job) { /* devolve o MOTIVO do Supabase/PostgREST (status, code, message, hint — sem segredos) para diagnóstico; nada foi cobrado */
+      const up = { status: ins.status, code: insBody && insBody.code ? String(insBody.code).slice(0, 40) : null, message: insBody && insBody.message ? String(insBody.message).slice(0, 300) : (ins.ok ? "insert retornou sem linha (verifique o cabeçalho Prefer/permissões)" : null), hint: insBody && insBody.hint ? String(insBody.hint).slice(0, 200) : null, details: insBody && insBody.details ? String(insBody.details).slice(0, 200) : null };
+      console.error("hidden-video insert:", JSON.stringify(up));
+      return json({ error: "Fila indisponível (falha ao gravar em nx_hidden_jobs).", code: "QUEUE_UNAVAILABLE", charged: 0, upstream: up }, 503);
+    }
 
     const ded = await deduct(env, user.id, cost, job.id);
     if (!ded.ok) { await sb(env, `nx_hidden_jobs?id=eq.${job.id}&user_id=eq.${user.id}`, { method: "PATCH", headers: sbH(env), body: JSON.stringify({ state: "failed", refunded: true, error_code: "NO_CREDITS", error_msg: "Saldo insuficiente.", finished_at: new Date().toISOString() }) }); return json({ error: "Créditos insuficientes.", code: "INSUFFICIENT_CREDITS", charged: 0, creditsNeeded: cost }, 402); }
