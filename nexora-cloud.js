@@ -54,7 +54,7 @@ export function masterInputs(segments,loaded,audio,captions,seconds,product){
     inputs.push({name:'product.png',blob:product})
   }
   inputs.push({name:'mix.raw',blob:new Blob([pcm],{type:'application/octet-stream'})},
-    {name:'plan.json',blob:json({broadcast:sales?12:seconds===15&&segments.length===21&&segments.every(s=>s.tv11)?11:0,scenes,seconds,captions:captions.map(c=>({start:c.start,end:c.end,text:c.words.map(w=>w.text).join(' '),times:c.words.map(w=>w.start),accent:c.accent,y:c.y}))})})
+    {name:'plan.json',blob:json({channel:sales?segments[0].channel:undefined,broadcast:sales?12:seconds===15&&segments.length===21&&segments.every(s=>s.tv11)?11:0,scenes,seconds,captions:captions.map(c=>({start:c.start,end:c.end,text:c.words.map(w=>w.text).join(' '),times:c.words.map(w=>w.start),accent:c.accent,y:c.y}))})})
   return inputs
 }
 export async function enqueue(segments,loaded,audio,captions,seconds,status,owner,product){

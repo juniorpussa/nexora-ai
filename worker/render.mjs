@@ -1,3 +1,4 @@
+import "./platform.js"
 import {inspect} from './visual.mjs'
 import {titles,pace} from './editorial.mjs'
 import {execFile} from 'node:child_process'
@@ -9,7 +10,7 @@ const run = (tool,args,options) => execute(tool,args,{
   ...options, env:{PATH:process.env.PATH,LANG:'C.UTF-8',HOME:options.cwd}
 })
 
-export async function render(cwd, {seconds, scenes, captions=[],broadcast=0}) {
+export async function render(cwd, {seconds, scenes, captions=[],broadcast=0,channel}) {
   if (![10,15,20,30].includes(seconds) || !Array.isArray(scenes) || !scenes.length ||
       scenes.length>60 || !Array.isArray(captions) || captions.length>120) throw Error('Plano inválido')
   if([11,12].includes(broadcast) && seconds===15){
@@ -27,17 +28,21 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0}) {
   const opts = {cwd, timeout:480000, killSignal:'SIGKILL'}
   const input = [], filters = []
   const sales=broadcast===12, samples=[]
+  const campaign=globalThis.NXPlatform.resolve(sales&&channel?{platform:channel.id,goal:channel.goal,destination:channel.destination,confirmed:true}:{})
+  const [width,height]=campaign.size
+  const sw=width*16/15,sh=height*16/15
+  const bottom=Math.round(sh*(campaign.y/1920-.075))
   if(sales){
     const packs=scenes.flatMap((s,i)=>s.product?[i]:[])
     const hero=scenes.at(-1)
     if(seconds!==15||scenes.length!==19||new Set(scenes.map(s=>s.clip)).size!==19||
        packs.length!==12||!hero.product||!hero.move?.hero||scenes.some(s=>typeof s.action!=='string'||!s.action)||
-       !captions.map(c=>c.text).join(' ').endsWith('CLIQUE NA SACOLINHA AQUI EMBAIXO!'))throw Error('Plano V12 incompleto')
+       !captions.map(c=>c.text).join(' ').endsWith(campaign.cta)||captions.map(c=>c.text).join(' ').split(campaign.cta).length!==2)throw Error('Plano V12 incompleto')
     const {stdout}=await run('ffprobe',['-v','error','-f','png_pipe','-show_streams','-of','json','product.png'],{cwd,timeout:10000})
     const png=JSON.parse(stdout).streams[0]
     if(png.pix_fmt!=='rgba'||png.width*png.height>12000000||Math.min(png.width,png.height)<200)throw Error('Recorte inválido')
     filters.push('[19:v]format=rgba,split=12'+packs.map(i=>'[src'+i+']').join(''))
-    captions=captions.map(c=>({...c,selective:true}))
+    captions=captions.map(c=>({...c,y:campaign.y,selective:true}))
   }
   let frames = 0
   for(const [i,{clip,start,end,until,move={}}] of scenes.entries()){
@@ -61,9 +66,9 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0}) {
       if(!scenes[i].product&&frames[0].reduce((a,p,j)=>a+Math.abs(p-frames[2][j]),0)<1920)throw Error('Ação estática')
       samples.push({id:file,start,end,action:scenes[i].action,samples:frames})
       if(scenes[i].product){
-        const size=scenes[i].macro?'1460:1540':move.hero?'980:1240':'900:1110'
+        const size=[Math.round(sw*(scenes[i].macro?1.27:move.hero?.85:.78)),Math.round(bottom*(scenes[i].macro?1.1:move.hero?.88:.79))].join(':')
         const x='(W-w)/2+'+(move.hero?0:i%2?48:-48)
-        layer=`setsar=1[bg${i}];[src${i}]scale=${size}:force_original_aspect_ratio=decrease,format=rgba,split[pack${i}][mask${i}];[mask${i}]colorchannelmixer=rr=0:gg=0:bb=0:aa=0.48,gblur=sigma=12[shade${i}];[bg${i}][shade${i}]overlay=x='${x}+10':y=1414-h:eof_action=repeat[lit${i}];[lit${i}][pack${i}]overlay=x='${x}':y=1390-h:eof_action=repeat,`
+        layer=`setsar=1[bg${i}];[src${i}]scale=${size}:force_original_aspect_ratio=decrease,format=rgba,split[pack${i}][mask${i}];[mask${i}]colorchannelmixer=rr=0:gg=0:bb=0:aa=0.48,gblur=sigma=12[shade${i}];[bg${i}][shade${i}]overlay=x='${x}+10':y=${bottom+18}-h:eof_action=repeat[lit${i}];[lit${i}][pack${i}]overlay=x='${x}':y=${bottom}-h:eof_action=repeat,`
       }
     }
     const speed = count/30/span
@@ -78,9 +83,9 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0}) {
     const anchor=bounded(move.anchorY,0,1,0.5)
     const t='on/'+Math.max(1,count-1)
     const ease=move.settle||move.hero ? '(1-pow(1-'+t+',2.2))' : move.ramp ? 'pow('+t+',1.8)' : t
-    const zoom=from+'+('+to+'-'+from+')*'+ease
+    const zoom=from+'+('+to+'-'+from+')*'+ease+(sales&&!move.hero?'+0.012*sin(PI*'+t+')':'')
     const x='(iw-iw/zoom)*0.5-('+pan+')*(2*'+ease+'-1)*iw/1080/zoom'
-    filters.push(`[${i}:v]trim=start=${duration*Math.min(start,end)}:duration=${span}${reverse},setpts=${pts},fps=30:round=up,tpad=stop_mode=clone:stop_duration=1,trim=end_frame=${count},scale=1152:2048:force_original_aspect_ratio=increase,crop=1152:2048,${layer}zoompan=z='${zoom}':x='${x}':y='(ih-ih/zoom)*${anchor}':d=1:s=1080x1920:fps=30,setsar=1,format=yuv420p[v${i}]`)
+    filters.push(`[${i}:v]trim=start=${duration*Math.min(start,end)}:duration=${span}${reverse},setpts=${pts},fps=30:round=up,tpad=stop_mode=clone:stop_duration=1,trim=end_frame=${count},scale=${sw}:${sh}:force_original_aspect_ratio=increase,crop=${sw}:${sh},${layer}zoompan=z='${zoom}':x='${x}':y='(ih-ih/zoom)*${anchor}':d=1:s=${width}x${height}:fps=30,setsar=1,format=yuv420p[v${i}]`)
   }
   if(frames!==seconds*30) throw Error('Duração divergente')
   if(sales){
@@ -92,14 +97,14 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0}) {
   }
   let chain = scenes.map((_,i)=>`[v${i}]`).join('')+`concat=n=${scenes.length}:v=1:a=0`
   if(captions.length){
-    await writeFile(cwd+'/words.ass',titles(captions,seconds))
+    await writeFile(cwd+'/words.ass',titles(captions,seconds,width,height))
     chain+=',ass=words.ass'
   }
   filters.push(chain+'[out]')
   await run('ffmpeg',['-nostdin','-v','error',...input,'-f','f32le','-ar','48000','-ac','2','-i','mix.raw','-filter_complex_threads','2','-filter_complex',filters.join(';'),'-map','[out]','-map',(scenes.length+Number(sales))+':a','-t',String(seconds),'-c:v','libx264','-threads','3','-preset','veryfast','-crf','17','-maxrate','12M','-bufsize','18M','-c:a','aac','-b:a','192k','-movflags','+faststart','out.mp4'],opts)
   const {stdout}=await run('ffprobe',['-v','error','-show_streams','-of','json','out.mp4'],{cwd,timeout:10000})
   const [v,a]=JSON.parse(stdout).streams
-  if(v.codec_name!=='h264'||v.width!==1080||v.height!==1920||v.avg_frame_rate!=='30/1'||+v.nb_frames!==frames||
+  if(v.codec_name!=='h264'||v.width!==width||v.height!==height||v.avg_frame_rate!=='30/1'||+v.nb_frames!==frames||
      a.codec_name!=='aac'||!(Math.abs(+a.duration-seconds)<0.05)) throw Error('Falha de validação FFprobe')
   if(sales){
     const {stderr}=await run('ffmpeg',['-nostats','-i','out.mp4','-vn','-af','ebur128=peak=true','-f','null','-'],opts)

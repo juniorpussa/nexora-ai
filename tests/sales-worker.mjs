@@ -11,9 +11,9 @@ import {masterInputs} from '../nexora-cloud.js'
 const cwd=await mkdtemp(tmpdir()+'/nx12-')
 const ff=(src,...extra)=>execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',src,...extra],{cwd,timeout:15000})
 try{
- const script=NX12.sell(director,{title:'Mochila 30 litros'})
+ const script=NX12.sell(director,{title:'Mochila 30 litros'},process.env.NX_WIDE?{platform:'youtube-ads',destination:'link',confirmed:true}:{})
  const shots=NXShots.storyboard(director,script)
- const blocks=['CLIQUE NA SACOLINHA','AQUI EMBAIXO!'].map((text,i)=>({start:12+i,end:13+i,words:text.split(' ').map((text,j)=>({text,start:12+i+j*.3}))}))
+ const blocks=(process.env.NX_WIDE?['ACESSE O','LINK INDICADO!']:['CLIQUE NA SACOLINHA','AQUI EMBAIXO!']).map((text,i)=>({start:12+i,end:13+i,words:text.split(' ').map((text,j)=>({text,start:12+i+j*.3}))}))
  const seg=NXShots.edit(shots,blocks,[])
  const files=masterInputs(seg,shots.map((_,i)=>({type:'video',blobUrl:'blob:'+i})),null,blocks,15,new Blob([],{type:'image/png'}))
  const plan=JSON.parse(await files.at(-1).blob.text())

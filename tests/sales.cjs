@@ -29,7 +29,7 @@ for(const item of samples){
  assert.ok(exposure>=11.25&&exposure<=12.75,exposure)
  if(item===input){
   assert.ok(s.caracteres>=290&&s.caracteres<=330)
-  assert.deepEqual(s.faixaCaracteres,{min:290,max:330})
+  assert.deepEqual(s.faixaCaracteres,{min:310,max:340})
   assert.ok(s.palavras>=48&&s.palavras<=55&&s.caracteres>=270&&s.caracteres<=320)
   console.log(s.text,s.tts,exposure)
  }

@@ -1,3 +1,4 @@
+if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("./worker/platform.js")
 // Shared by the Shop reader, server-side quote and the 15s master.
 ;(function(root){
  'use strict'
@@ -59,12 +60,59 @@
   const speed=Number(Math.min(1.20,1.15+Math.max(0,words-46)*.005+Math.max(0,text.length/words-5)*.01+(energy?.03:0)).toFixed(2))
   return {voice:name,language_code:'pt',timestamps:true,stability:energy?.22:.29,style:energy?.76:.61,similarity_boost:.8,speed}
  }
+ const strategies=['Oportunidade única','Quebra de objeção','Solução de um problema','Antes e depois','Curiosidade e descoberta','Review sincero','Prova social','Comparativo direto','Presente perfeito','Demonstração e teste de resistência']
+ // Only the server's approved records may supply proof. Never use a review as first-person testimony.
+ function pitch(d,plan,opts,p,fact){
+  const channel=plan.channel
+  const sensitive=['baby','kids','health','supplement'].includes(plan.domain)
+  const proofs=(Array.isArray(opts.records)?opts.records:[]).filter(r=>r&&r.productId===opts.seed&&r.approved===true&&r.rights===true&&
+    r.platform===channel.id&&/^https:\/\//.test(r.source)&&typeof r.text==='string'&&r.text.length>=6&&r.text.length<=60&&
+    !/[!?{}<>]|sacolinha|clique|garantido|confira a oferta|eu usei|últimas unidades/i.test(r.text)&&!d.claimIssues(r.text).length&&
+    Number.isFinite(r.expires)&&r.expires>Date.now()&&(!sensitive||r.categoryReviewed===true))
+  const mode=channel.goal==='gift'?9:channel.goal==='discovery'?5:channel.goal==='contact'?2:
+    /medid|voltagem|tensão|bluetooth/i.test(p[4])?2:/divid/i.test(p[4])?8:channel.strategy
+  const templates={
+   1:['Quer aproveitar esta condição?', 'Condição anunciada'],
+   4:['O que mudou de verdade?', 'Comparação documentada'],
+   6:['Quer saber o que avaliaram?', 'Trecho da avaliação'],
+   7:['O que dizem os compradores?', 'Dados da loja'],
+   10:['Como foi o teste?', 'Resultado do teste']
+  }
+  const record=proofs.find(r=>Number.isInteger(r.strategy)&&Object.hasOwn(templates,r.strategy)&&
+   (r.strategy!==4||r.beforeAfterAllowed===true)&&(r.strategy!==10||r.testReport===true))
+  let id=record?.strategy||mode
+  if(!record&&/medid|material|capacidade/i.test(fact+' '+p[4])&&channel.goal==='sale'&&channel.id==='ecommerce')id=10
+  if(record){
+   const [hook,prefix]=templates[id]
+   p[1]=p[2]=p[3]=hook
+   p[4]=prefix+': '+record.text.replace(/[.]$/,'')+'.'
+   plan.source=record.source
+  }else if(id===9){
+   p[1]=p[2]=p[3]='Quer acertar no presente?'
+   p[5]='Compare com o que a pessoa já usa antes de escolher.'
+  }else if(id===5){
+   p[1]='Já reparou nesse detalhe?'
+   p[3]='Olha o que muda na escolha!'
+  }else if(id===3){
+   p[1]=p[2]=p[3]='Como '+plan.need+'?'
+  }else if(id===10){
+   p[1]=p[2]=p[3]='Veja o que conferir de perto!'
+   p[5]='Olhe o detalhe na imagem e confira a ficha antes de escolher.'
+  }
+  plan.sales={id,name:strategies[id-1],proof:!!record}
+ }
  function sell(d,input,opts={}){
+  const channel=root.NXPlatform.resolve(opts)
+  const seconds=Number(opts.seconds||15),range=root.NXPlatform.range(seconds)
+  const ratio=seconds/15
+  const CTA=channel.cta
   const base=d.scriptFor(input,15,{...opts,platform:'tiktok',tiktokShop:true,legacy:true})
   const title=input.title.trim(), f=d.adFacts(input,base.fatos.name,d.classify(input)), seed=hash((opts.seed??title)+'|'+(opts.variant||0))
   const domain=base.dominio, theme=domain==='appliance'?'home':d.themeOf(domain)
   const cls=d.classify(input)
   const plan=strategy(d,domain,cls,seed,opts)
+  plan.channel=channel
+  plan.bpm=Math.max(80,Math.min(166,plan.bpm+channel.tempo))
   const raw=[title,input.description||''].join(' ')
   const source=raw.toLowerCase()
   let name=(f.name||title).replace(/\b(\d+)\s*(g|ml|kg|cm|v|w)\b/gi,'').replace(/\s+/g,' ').trim()
@@ -131,6 +179,7 @@
    p[4]='Compare essa quantidade com a que você usa hoje.'
    p[5]='Assim fica mais fácil '+plan.need+' sem escolher só pela foto.'
   }
+  pitch(d,plan,opts,p,fact)
   plan.objection=p[4]
   plan.evidence=fact
   const hooks=p.slice(1,4).filter((_,i)=>!opts.usedHooks?.includes(domain+'-sales-'+i))
@@ -147,13 +196,29 @@
   const resolve=unit?'Agora você sabe quanto custa cada grama!':'É o que você procura? Então escolha essa versão!'
   options.unshift([hook,name+'!',proof,p[4],p[5],resolve,CTA],
    [hook,intro,proof,p[4],p[5],'É o que você procura? Aproveite e escolha agora!',CTA])
+  const reason=unit?'Assim você compara a mesma quantidade em embalagens diferentes.':'Use essa informação pra '+plan.need+'.'
+  options.unshift([hook,intro,proof,p[4],reason,'É o que você quer? Escolha agora!',CTA],
+   [hook,name+'!',proof,p[4],p[5],'É essa a versão que você procura? Aproveite e faça sua escolha!',CTA])
+  if(!plan.sales.proof)options.unshift(
+   [hook,name+'!',proof,p[4],p[5],'Quer ter certeza da escolha? Compare as opções e confira a versão que você quer!',CTA],
+   [hook,intro,proof,p[4],p[5],'Qual delas compensa mais? Confira os detalhes e garanta o seu hoje!',CTA])
+  if(seconds===10)options.unshift([hook,name+'!',proof,p[4],CTA],[hook,intro,proof,p[4],CTA])
+  if(seconds>15){
+   const more=options.map(lines=>{
+    const added=[plan.question,'Pra '+plan.need+', confira as informações da mesma versão.']
+    if(seconds===30)added.push('Anote o que é essencial pra você. Quando comparar as opções, procure esse detalhe na ficha e confira se aparece no modelo que você escolheu.')
+    return [...lines.slice(0,-1),...added.filter(v=>!lines.includes(v)),CTA]
+   })
+   options.unshift(...more)
+  }
   const candidates=options.map(lines=>{
    const text=lines.join(' '),words=count(text),tts=voice(theme,text)
+   tts.speed=Math.max(1.15,Math.min(1.20,Number((tts.speed+channel.tempo*.002).toFixed(2))))
    // Conservative estimate. The actual waveform is checked before the first image.
    const syllables=(text.match(/[aeiouáéíóúâêôãõü]+/gi)||[]).length
    const duration=(.104*words+.129*syllables+.08*lines.length+.32*(text.match(/\d+/g)||[]).length)/tts.speed
-   return {lines,text,words,tts,duration,score:Math.abs(51-words)+Math.max(0,290-text.length)/3}
-  }).filter(x=>x.words>=40&&x.words<=55&&x.text.length<=330&&x.duration<=16.3&&!d.claimIssues(x.text).length)
+   return {lines,text,words,tts,duration,score:Math.abs(51*ratio-words)+Math.max(0,range.min-text.length)/2}
+  }).filter(x=>x.words>=(seconds===15?40:Math.floor(34*ratio))&&x.words<=Math.ceil(55*ratio)&&x.text.length<=range.max&&x.duration<=16.7*ratio&&!d.claimIssues(x.text).length)
   const pick=candidates.sort((a,b)=>a.score-b.score)[0]
   if(!pick)throw Error('Roteiro sem argumento suficiente ou longo demais para dicção clara.')
   const {text,words,tts,lines,duration}=pick
@@ -161,10 +226,12 @@
    tts.style=Number((.58+.02*(seed%7)).toFixed(2))
    tts.stability=Number((.24+.01*(seed%8)).toFixed(2))
   }
-  return {...base,text,lines,palavras:words,caracteres:text.length,faixa:{min:48,max:55,alvo:51},faixaCaracteres:{min:290,max:330},gancho:{id:domain+'-sales-'+(p.indexOf(hook)-1),texto:hook},evidence:fact,objection:p[4],theme,tts,duracaoEstimadaS:duration,fonte:'v12',format:plan.format,plan}
+  tts.style=Math.max(.5,Math.min(.82,Number((tts.style+channel.tempo*.006).toFixed(2))))
+  return {...base,text,lines,palavras:words,caracteres:text.length,faixa:{min:Math.round(48*ratio),max:Math.round(55*ratio),alvo:Math.round(51*ratio)},faixaCaracteres:range,gancho:{id:domain+'-sales-'+(p.indexOf(hook)-1),texto:hook},evidence:fact,objection:p[4],theme,tts,duracaoEstimadaS:duration,fonte:'v12',format:plan.format,plan}
  }
  function validate(script,submitted){
+  const CTA=script.plan.channel.cta
   if(!script.evidence||submitted!==script.text||!submitted.includes(script.objection)||!submitted.includes(script.evidence)||!submitted.endsWith(CTA)||submitted.split(CTA).length!==2||!/^[^.!?]{3,67}[!?]/.test(submitted)||/confira a oferta|toque no produto|saiba mais|só hoje|últimas unidades|resultado garantido/i.test(submitted))throw Error('Roteiro reprovado. Revise gancho, argumentos e CTA.')
  }
- root.NX12={CTA,sell,validate,voice,hash}
+ root.NX12={strategies,CTA,sell,validate,voice,hash}
 })(globalThis)

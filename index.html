@@ -1941,7 +1941,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <select id="labScriptDuration">
                   <option value="auto" selected>🤖 Automático (Duração exata do vídeo)</option>
                   <option value="10">⚡ Vídeo 10s (~150–200 chars • Alvo 175)</option>
-                  <option value="15">🔥 Vídeo 15s (~230–280 chars • Alvo 255)</option>
+                  <option value="15">🔥 Vídeo 15s (~310–340 chars • Alvo 325)</option>
                   <option value="20">💎 Vídeo 20s (~340–420 chars • Alvo 380)</option>
                   <option value="30">🎬 Vídeo 30s (~500–620 chars • Alvo 560)</option>
                 </select>
@@ -2009,7 +2009,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                 <label for="studioVoiceDuration">2. Duração do Vídeo Alvo</label>
                 <select id="studioVoiceDuration">
                   <option value="10" selected>Vídeo 10s (~150–200 chars • Alvo 175)</option>
-                  <option value="15">Vídeo 15s (~230–280 chars • Alvo 255)</option>
+                  <option value="15">Vídeo 15s (~310–340 chars • Alvo 325)</option>
                   <option value="20">Vídeo 20s (~340–420 chars • Alvo 380)</option>
                   <option value="30">Vídeo 30s (~500–620 chars • Alvo 560)</option>
                 </select>
@@ -2808,7 +2808,7 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
     // Calibração Dinâmica Ritmo Anúncio Profissional (~20,5 chars/seg • 10s = ~205 chars | 15s = ~308 | 20s = ~410 | 30s = ~615)
     const DURATION_CHAR_GUIDE = {
       10: { min: 185, max: 215, target: 200 },
-      15: { min: 230, max: 280, target: 255 },
+      15: { min: 310, max: 340, target: 325 },
       20: { min: 390, max: 435, target: 412 },
       30: { min: 590, max: 650, target: 620 }
     };
@@ -3160,7 +3160,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       } catch (e) {}
       const n = String(nome || "").trim() || "Creatina";
       const d = Number(sec) || 10;
-      const range = d <= 12 ? { min: 185, target: 200, max: 215 } : d <= 17 ? { min: 230, target: 255, max: 280 } : d <= 24 ? { min: 390, target: 412, max: 435 } : { min: 590, target: 620, max: 650 };
+      const range = d <= 12 ? { min: 185, target: 200, max: 215 } : d <= 17 ? { min: 310, target: 325, max: 340 } : d <= 24 ? { min: 390, target: 412, max: 435 } : { min: 590, target: 620, max: 650 };
       const hooks = ["Cansado de treinar pesado e sentir que a sua força trava no meio da série?", "Seu treino rende menos do que deveria e você não sabe por quê?", "Você treina firme e o resultado simplesmente não aparece?", "E se o seu próximo treino pudesse render o dobro?"];
       const base = hooks[Math.floor(Math.random() * hooks.length)];
       const cta = " Clique na sacolinha aqui embaixo.";
@@ -6729,10 +6729,13 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               ? (idx === 0 || idx === segments.length - 1 || (segments[idx].act && segments[idx - 1].act && segments[idx].act.v5Kind !== segments[idx - 1].act.v5Kind))
               : (idx === 0 || idx % 8 === 3 || idx === segments.length - 1);
             if (isV5Sfx) { window.__nxV5SfxN = (idx === 0 ? 0 : (window.__nxV5SfxN || 0)) + 1; if (idx === 0) window.__nxV5WhooshKinds = {}; }
-            const wk = isV5Sfx ? (segments[idx].act && typeof segments[idx].act.sfxKind === "number" ? segments[idx].act.sfxKind : (idx * 2) % 6) : 0;
-            const nxTl = isV5Sfx ? (nxTlEv[idx] || { whoosh: { nivel: 1 }, impacto: true }) : null; /* v8.6: mesma timeline do visual; nem todo corte tem whoosh/impacto */
-            const nxLv = nxTl ? (nxTl.whoosh ? nxTl.whoosh.nivel : 0) : 1, nxImp = nxTl ? nxTl.impacto : true;
-            if (nxLv > 0) scheduleTvWhoosh(offCtx, sfxDest, nBuf, Math.max(0, cutT + (isV5Sfx ? nxMo.whooshOffsetMs / 1000 : 0)), cleanScale * (segments[idx].tv12 ? 1.58 : isV5Sfx ? 1.3 : 1) * nxLv, (segments[idx].v5Move && segments[idx].v5Move.pan < 0) ? -1 : (isV5Sfx ? 1 : (idx % 2 === 0 ? 1 : -1)), wk);
+            const salesCut=segments[idx].tv12;
+            const nxTl=isV5Sfx?nxTlEv[idx]:null;
+            const wk=segments[idx].act?.sfxKind??(idx*3)%8;
+            const intensity=segments[idx].channel?.tempo||0;
+            const nxLv=salesCut?(strong?1.08:.91)+intensity*.009:Math.max(.85,nxTl?.whoosh?.nivel||1);
+            const nxImp=salesCut?(strong||idx%4===0):nxTl?.impacto??true;
+            if (nxLv > 0) scheduleTvWhoosh(offCtx, sfxDest, nBuf, cutT, cleanScale * (segments[idx].tv12 ? 1.58 : isV5Sfx ? 1.3 : 1) * nxLv, (segments[idx].v5Move && segments[idx].v5Move.pan < 0) ? -1 : (isV5Sfx ? 1 : (idx % 2 === 0 ? 1 : -1)), wk);
             if (nxImp) scheduleTvSubDrop(offCtx, isV5Sfx ? stem.impact : sfxDest, cutT, (strong ? 1.15 : 0.80) * cleanScale);
             if (isV5Sfx && (nxLv > 0 || nxImp)) {
               window.__nxV5SfxTrack.events.push({ t: Number(cutT.toFixed(3)), kind: NX_WHOOSH_KINDS[wk], seg: idx, dur: Number((segments[idx].dur || 0).toFixed(3)), transicao: nxTl ? nxTl.transicao : "", whoosh: nxLv > 0, impacto: Boolean(nxImp) });
@@ -17332,7 +17335,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const lim = d <= 12
       ? { min: 185, target: 200, max: 215 }
       : d <= 17
-        ? { min: 230, target: 255, max: 280 }
+        ? { min: 310, target: 325, max: 340 }
         : d <= 24
           ? { min: 390, target: 412, max: 435 }
           : { min: 590, target: 620, max: 650 };
@@ -19366,6 +19369,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=119"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
+  <script src="./worker/platform.js"></script>
   <script src="./nexora-sales.js"></script>
   <script src="./nexora-shots.js"></script>
   <script src="./nexora-broadcast.js"></script>

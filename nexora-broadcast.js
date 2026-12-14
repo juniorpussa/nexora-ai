@@ -5,7 +5,7 @@
   const normalize=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'')
   const platform=()=>root.document?.getElementById('selAdPlatformInline')?.value||'tiktok'
   function close(text,channel=platform(),goal='shop'){
-    const end=/tiktok/i.test(channel)?CTA:
+    const end=root.NXPlatform?root.NXPlatform.resolve({platform:channel}).cta:/^tiktok$/i.test(channel)?CTA:
       channel==='instagram'?(goal==='shop'?'Veja o produto na loja do Instagram!':'Mande uma mensagem no Direct!'):
       channel==='facebook'?(goal==='shop'?'Visite a loja no Facebook!':'Fale com a gente pelo Messenger!'):
       channel==='whatsapp'?'Chame a gente no WhatsApp!':'Escolha o seu agora!'

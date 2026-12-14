@@ -5,7 +5,7 @@
  const panel=document.createElement('section')
  panel.style.cssText='margin:12px 0;padding:14px;border:1px solid #6455a7;border-radius:14px;background:#11162b;color:#e4eaff;line-height:1.55;font-size:14px'
  status.after(panel)
- const note='NEXORA V12.0 · TikTok Shop · 15 s · Importação, roteiro e orçamento gratuitos. Geração paga somente para a conta autorizada, após confirmação.'
+ const note='NEXORA V12.3 · Importação do TikTok Shop · 15 s · Importação, roteiro e orçamento gratuitos. Geração paga somente para a conta autorizada, após confirmação.'
  panel.textContent=note
  function duration(){
   if(el('minDuration')?.value!=='15')document.querySelector('.nx-dur-pill[data-dur="15"]')?.click()
@@ -51,12 +51,44 @@
    }
    status.textContent='Anúncio lido via '+data.source+' · '+data.images.length+' foto(s). '+(data.images.length?'Confira a referência.':'Foto indisponível. Geração bloqueada.')
    if(window.NX_DIRECTOR && data.title){
-     const script=window.NX12.sell(window.NX_DIRECTOR,{title:data.title,description:[data.description,data.specs].filter(Boolean).join('. ')},{platform:'tiktok',tiktokShop:true,seed:data.productId})
-     if(!window.NXShots||!window.NX11||!window.NX_V5||!window.NexoraScore||!script.text.endsWith(window.NX11.CTA))throw Error('Roteiro ou motor V12 incompleto. Geração bloqueada.')
+     const initial=el('selAdPlatformInline')?.value||'tiktok'
+     data.platform=NXPlatform.resolve({platform:initial}).id
+     const controls=document.createElement('div')
      const plan=document.createElement('div')
-     plan.textContent='Roteiro preliminar · '+script.palavras+' palavras · '+script.text.length+' caracteres · '+script.text
-     panel.append(plan)
-     if(el('inlineVoiceScript'))el('inlineVoiceScript').value=script.text
+     panel.append(controls,plan)
+     const select=(label,items)=>{
+      const box=document.createElement('label'),field=document.createElement('select')
+      box.textContent=label+' '
+      box.append(field);controls.append(box)
+      for(const [value,name] of items)field.add(new Option(name,value))
+      return field
+     }
+     const platform=select('Canal',Object.values(NXPlatform.profiles).map(p=>[p.id,p.label]))
+     platform.value=data.platform
+     const goal=select('Objetivo',[['sale','Venda'],['discovery','Descoberta'],['gift','Presente'],['contact','Contato']])
+     const destination=select('Destino confirmado',[])
+     const campaign=()=>({platform:platform.value,goal:goal.value,destination:destination.value,confirmed:true})
+     data.campaign=campaign
+     const refresh=()=>{
+      data.invalidate?.()
+      const voice=el('inlineVoiceScript')
+      if(voice)voice.value=''
+      try{
+       const script=window.NX12.sell(window.NX_DIRECTOR,{title:data.title,description:[data.description,data.specs].filter(Boolean).join('. ')},{...campaign(),seed:data.productId})
+       NX12.validate(script,script.text)
+       plan.textContent='Roteiro preliminar · '+script.plan.sales.name+' · '+script.palavras+' palavras · '+script.text.length+' caracteres · '+script.text
+       if(voice)voice.value=script.text
+      }catch(e){plan.textContent=e.message}
+     }
+     platform.onchange=()=>{
+      const p=NXPlatform.profiles[platform.value]
+      destination.replaceChildren()
+      if(p.id!=='tiktok')destination.add(new Option('Sem recurso específico',''))
+      for(const key of p.targets)destination.add(new Option(NXPlatform.routes[key],key))
+      refresh()
+     }
+     goal.onchange=destination.onchange=refresh
+     platform.onchange()
      if(data.reviewed){
        const warning=document.createElement('p')
        warning.style.color='#ffce78'

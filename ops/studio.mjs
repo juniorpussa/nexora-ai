@@ -1,3 +1,4 @@
+import "../worker/platform.js"
 // One authorization per verified staging owner. No user-selected endpoint or supplier input.
 import '../nexora-sales.js'
 import '../nexora-shots.js'
@@ -5,7 +6,6 @@ import {prices} from './prices.mjs'
 const base='https://sslzzblmyiggkyavuxrm.supabase.co'
 const host='https://v101-preview.nexora-v101-staging.pages.dev'
 const image='fal-ai/nano-banana-pro/edit', video='fal-ai/kling-video/v3/pro/image-to-video', voice='fal-ai/elevenlabs/tts/multilingual-v2'
-const CTA='CLIQUE NA SACOLINHA AQUI EMBAIXO!'
 const run='studio-v11-single'
 const fail=message=>{throw new Error(message)}
 const indices=Array.from({length:19},(_,i)=>i)
@@ -24,9 +24,10 @@ const allowed=u=>typeof u==='string'&&/^https:\/\/[a-z0-9-]+\.fal\.media\//i.tes
 function payload(plan,slot,src){
  if(slot==='voice')return {text:plan.text,...plan.tts}
  const scene=plan.shots[Number(slot.match(/\d+$/)[0])].brief
- const prompt='Vertical 9:16 cinematic Brazilian TV commercial. '+scene+' Keep the lower quarter clear. No captions, interface, new lettering or graphics.'
+ const aspect=({feed:'4:5',square:'1:1',wide:'16:9'})[plan.direction?.channel?.shape]||'9:16'
+ const prompt=aspect+' cinematic Brazilian commercial. '+scene+' Keep the lower quarter clear. No captions, interface, new lettering or graphics.'
  if(slot.startsWith('clip'))return {prompt,start_image_url:src,duration:'5',generate_audio:false,negative_prompt:'frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles'}
- return {prompt,image_urls:[src],num_images:1,output_format:'png',resolution:'1K',aspect_ratio:'9:16'}
+ return {prompt,image_urls:[src],num_images:1,output_format:'png',resolution:'1K',aspect_ratio:aspect}
 }
 export async function studio({env,request},director){
  const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private,no-store'}})
@@ -70,13 +71,16 @@ export async function studio({env,request},director){
    if(!['quote','confirm'].includes(body.op)||!/^\d{8,24}$/.test(productId)||typeof title!=='string'||!title.trim()||title.length>220||typeof description!=='string'||description.length>1800||typeof photo!=='string'||photo.length>5400000||!/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/]+=*$/.test(photo))fail('Dados do anúncio incompletos.')
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',Uint8Array.from(atob(photo.split(',')[1]),c=>c.charCodeAt(0)))),v=>v.toString(16).padStart(2,'0')).join('')
    if(hash==='f63624fb21f356265abef2ddd5b1e646d7c325511784b7ddaa6b3c5fe88547ac')fail('Foto com tampa cortada. Selecione uma foto integral do mesmo produto.')
-   const script=NX12.sell(director,{title,description},{seed:productId})
+   const channel=NXPlatform.resolve(body.campaign||{})
+   const script=NX12.sell(director,{title,description},{seed:productId,platform:channel.id,goal:channel.goal,
+    destination:channel.destination,confirmed:true,records:owner.approvedRecords})
+   const binding=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([productId,title,description,hash,channel,script.text,script.tts,script.plan])))),v=>v.toString(16).padStart(2,'0')).join('')
    const text=script.text
    NX12.validate(script,text)
    const shots=NXShots.storyboard(director,script)
    const q=budget(text,(await prices(env.FAL_KEY)).rates||[])
-   if(body.op==='quote')return reply({text,hash,cents:q.cents,rows:q.rows,shots:shots.length,voice:script.tts.voice,speed:script.tts.speed})
-   if(body.consent!==true||body.hash!==hash||body.text!==text||body.cents!==q.cents||!Number.isSafeInteger(body.limit)||body.limit<q.cents||body.limit>10000)fail('Confirme o orçamento atualizado e o limite.')
+   if(body.op==='quote')return reply({text,hash,binding,channel,strategy:script.plan.sales.name,cents:q.cents,rows:q.rows,shots:shots.length,voice:script.tts.voice,speed:script.tts.speed})
+   if(body.binding!==binding||body.consent!==true||body.hash!==hash||body.text!==text||body.cents!==q.cents||!Number.isSafeInteger(body.limit)||body.limit<q.cents||body.limit>10000)fail('Confirme o orçamento atualizado e o limite.')
    await write('authorized',{...q,version:12,hash,text,limit:body.limit,productId,title,photo,shots,tts:script.tts,theme:script.theme,direction:script.plan,at:Date.now()})
    return reply({active:true})
   }

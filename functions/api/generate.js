@@ -17,14 +17,10 @@
 } from "./prompts-database.js";
 
 // [NEXORA_HOOK_CTA_ENFORCED_V3]
-const TV_COPY = "Venda como um criador brasileiro experiente de TikTok Shop, especialista em resposta direta. Fale com uma pessoa. Sem voz institucional ou de documentário. Em 15 s, busque 48 a 55 palavras, 290 a 330 caracteres sem sacrificar a dicção. Responda a uma dúvida de compra com um dado da ficha. Não invente experiência, promoção, urgência ou prova social. A primeira frase deve soar já no primeiro segundo. Use uma situação de compra do segmento e um argumento ESPECÍFICO verificável. NUNCA cortar palavras para atingir o limite. Não presuma ingredientes, recomendações ou resultados. Abra no primeiro segundo com uma pergunta curta ou um verbo de ação. Faça o público se imaginar usando o produto. Ligue um fato verificado à decisão de compra. Alterne frases curtas e longas, com pausa antes do nome e ênfase no diferencial. Termine com uma ação concreta. Não diga confira a oferta. Sem promessas, resultados, urgência falsa ou leitura da arte da embalagem. Entregue somente falas, sem instruções de interpretação.";
+const TV_COPY = "Venda como um vendedor brasileiro experiente no canal escolhido, especialista em resposta direta. Fale com uma pessoa. Sem voz institucional ou de documentário. Em 15 s, busque 48 a 55 palavras, 310 a 340 caracteres sem sacrificar a dicção. Responda a uma dúvida de compra com um dado da ficha. Não invente experiência, promoção, urgência ou prova social. A primeira frase deve soar já no primeiro segundo. Use uma situação de compra do segmento e um argumento ESPECÍFICO verificável. NUNCA cortar palavras para atingir o limite. Não presuma ingredientes, recomendações ou resultados. Abra no primeiro segundo com uma pergunta curta ou um verbo de ação. Faça o público se imaginar usando o produto. Ligue um fato verificado à decisão de compra. Alterne frases curtas e longas, com pausa antes do nome e ênfase no diferencial. Termine com uma ação concreta. Não diga confira a oferta. Sem promessas, resultados, urgência falsa ou leitura da arte da embalagem. Entregue somente falas, sem instruções de interpretação.";
 function campaignEnd(body){
   const platform=String(body.platform||'tiktok').toLowerCase()
-  const messages=/message|direct|contato/i.test(body.goal||'')
-  if(/insta|reels/.test(platform))return messages?'Mande uma mensagem no Direct!':'Veja o produto na loja do Instagram!'
-  if(/face/.test(platform))return messages?'Fale com a gente pelo Messenger!':'Visite a loja no Facebook!'
-  if(/whats/.test(platform))return 'Chame a gente no WhatsApp!'
-  return /tiktok/.test(platform)?'CLIQUE NA SACOLINHA AQUI EMBAIXO!':'Escolha o seu agora!'
+  return platform==='tiktok'?'CLIQUE NA SACOLINHA AQUI EMBAIXO!':'ESCOLHA O SEU AGORA!'
 }
 
 const FAL_QUEUE_BASE = "https://queue.fal.run";
@@ -2218,7 +2214,7 @@ function sportSupplementScriptV189(nome, sec) {
 function sportSupplementScriptV188(nome, sec) { return sportSupplementScriptV189(nome, sec); } // v189: compat.
 function sportSupplementScript(nome, sec) {
   const n = String(nome || "").trim() || "Creatina";
-  const range = scriptRangeFor(sec); // tabela por duração (10s 150–200 | 15s 230–280 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor))
+  const range = scriptRangeFor(sec); // tabela por duração (10s 150–200 | 15s 310–340 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor))
   const hooks = ["Cansado de treinar pesado e sentir que a sua força trava no meio da série?", "Seu treino rende menos do que deveria e você não sabe por quê?", "Você treina firme e o resultado simplesmente não aparece?", "E se o seu próximo treino pudesse render o dobro?"];
   const base = hooks[Math.floor(Math.random() * hooks.length)];
   const cta = " Clique na sacolinha aqui embaixo.";
@@ -3230,7 +3226,7 @@ function stripInventedDosages(text, sourceText) {
 function scriptRangeFor(sec) {
   const s = Number(sec) || 10;
   return s <= 12 ? { min: 150, target: 175, max: 200 }
-    : s <= 17 ? { min: 230, target: 255, max: 280 } // 15s: ritmo de TV, fala termina entre 13,6s e 14,4s
+    : s <= 17 ? { min: 310, target: 325, max: 340 } // 15s: ritmo de TV, fala termina entre 13,6s e 14,4s
     : s <= 24 ? { min: 340, target: 380, max: 420 }
     : { min: 500, target: 560, max: 620 };
 }
@@ -3313,10 +3309,10 @@ async function generateNarrationScript(body, falKey) {
     .filter(Boolean)
     .slice(0, 6);
   const sec = Math.min(60, Math.max(5, Number(body.durationSec || body.duration || 10) || 10));
-  const range = scriptRangeFor(sec); // 10s 150–200 | 15s 230–280 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor)
+  const range = scriptRangeFor(sec); // 10s 150–200 | 15s 310–340 | 20s 340–420 | 30s 500–620 (v7.6: igual ao diretor)
   const targetChars = range.target;
   const platform = String(body.platform || "tiktok").toLowerCase();
-  const isTikTokShop = !platform || platform.includes("tiktok");
+  const isTikTokShop = !platform || platform==="tiktok";
   const nicho = detectarCategoriaProduto(`${nome} ${visual}`, "");
   const estiloCriativo = resolveCreativeStyle(body.creativeStyle, nicho, `${nome}|${nicho}`);
   const copy = sortearAnguloCopy(Array.isArray(body.usedCopyAngles) ? body.usedCopyAngles.slice(-4) : []);
@@ -3329,9 +3325,9 @@ async function generateNarrationScript(body, falKey) {
   const ctaPlat = campaignEnd(body);
 
   const systemPrompt =
-    "Escreva uma narração de TV em português brasileiro. Preserve a clareza e a dicção antes da meta de caracteres.";
+    "Venda como uma pessoa brasileira falando diretamente com o comprador. Preserve a clareza e a dicção antes da meta de caracteres.";
   const prompt = [
-    `Escreva UMA narração inédita em português do Brasil em RITMO VIBRANTE DE COMERCIAL DE TV para um vídeo vertical de ${sec} segundos vendendo: "${curto}".`,
+    `Escreva UMA narração inédita em português do Brasil com energia e variação de entonação para um vídeo de ${sec} segundos vendendo: "${curto}".`,
     visual ? `Características físicas reais: ${visual}.` : "",
     macro ? `Detalhe físico de destaque: ${macro}.` : "",
     specs ? `Ficha técnica REAL do anúncio (use só estes fatos): ${specs}.` : "",
@@ -6641,7 +6637,7 @@ export async function onRequestPost(context) {
 
     if (action === "submit_tts") {
       const rawText = String(body.text || "");
-      if(body.broadcast===11 && /tiktok/i.test(body.platform||"tiktok") &&
+      if(body.broadcast===11 && (body.platform||"tiktok")==="tiktok" &&
         (!/(?:[.!?] )CLIQUE NA SACOLINHA AQUI EMBAIXO!$/.test(rawText) ||
         (rawText.match(/sacolinha/gi)||[]).length!==1 || /confira a oferta|toque no produto|confira no tiktok shop|saiba mais/i.test(rawText)))
         return jsonResponse({error:"Revise a frase final antes de sintetizar.",code:"TV_CTA"},400);
@@ -7324,7 +7320,7 @@ export async function onRequestPost(context) {
       // BLINDAGEM ANTI-MARCA: remove Invicta, Rolex, Apple, Nike, Dior... antes de narrar
       const brandScan = sanitizeTrademarks(String(body.text || ""), "pt");
       let textClean = expandPtBrUnitsForSpeech(sanitizeCopyClaims(brandScan.text, { specs: body.specsSummary || "" }).replace(/confira a oferta/gi, "escolha o seu")).slice(0, 800);
-      if(body.broadcast===11 && /tiktok/i.test(body.platform||'tiktok') && textClean){
+      if(body.broadcast===11 && (body.platform||'tiktok')==='tiktok' && textClean){
         const prefix=textClean.split(/clique na sacolinha aqui embaixo/i)[0].trim();
         textClean=prefix+" CLIQUE NA SACOLINHA AQUI EMBAIXO!";
       }

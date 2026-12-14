@@ -43,7 +43,7 @@
  }
  // Variable-tempo waveform similarity overlap-add at 48 kHz. A single
  // time map drives both the synthesis windows and the word timestamps.
- function perform(voice,chunks,evidence=''){
+ function perform(voice,chunks,evidence='',ctaWords=5,shots=[]){
   const sr=voice.sampleRate, gaps=NX_V5_VOICE_GAPS(voice)
   if(sr!==48000||!chunks?.length||!gaps.end)throw Error('Voz ou alinhamento ausente.')
   const first=Math.max(0,Math.min(gaps.start,chunks[0].timestamp[0])-.035)
@@ -55,10 +55,11 @@
   for(const [i,w] of chunks.entries()){
    const start=i?w.timestamp[0]:first,end=chunks[i+1]?.timestamp[0]??last
    if(!(end>start&&w.timestamp[1]>w.timestamp[0]))throw Error('Tempos inválidos')
-   const cta=i>=chunks.length-5
+   const cta=i>=chunks.length-ctaWords
    const key=strong.has(w.text.toLowerCase().replace(/[.!?,]+$/,''))||/\d/.test(w.text)
    const hit=/[!?]$/.test(w.text)
-   const pace=cta?.985:key?.98:i<4?1.035:hit?.99:1.055
+   const accentCut=shots.some(s=>s.role==='macro'&&Math.abs(s.frame/30-(start-first)*15/(last-first))<.12)
+   const pace=cta?.985:(key||accentCut)?.98:i<4?1.035:hit?.99:1.055
    spans.push({start,end,at:elapsed,pace,db:cta?(/clique|embaixo/i.test(w.text)?2.5:1.4):key?1.7:i<4?1.3:hit?1:0})
    elapsed+=(end-start)/pace
   }
@@ -105,15 +106,17 @@
   return out
  }
  window.NXStudioMaster=async(plan,times,voiceBytes)=>{
+  const channel=plan.direction?.channel||NXPlatform.resolve()
   let voice=await new OfflineAudioContext(2,720000,48000).decodeAudioData(voiceBytes)
   const chunks=NX11.nativeWords(times)|| (Array.isArray(times)?times.map(w=>({text:w.word||w.text,timestamp:w.timestamp||[w.start??w.start_time,w.end??w.end_time]})):null)
-  if(plan.version===12&&chunks)voice=perform(compact(voice,chunks),chunks,plan.direction?.evidence)
+  if(plan.version===12&&chunks)voice=perform(compact(voice,chunks),chunks,plan.direction?.evidence,channel.ctaWords,plan.shots)
   const g=NX_V5_VOICE_GAPS(voice)
   if(plan.version===12&&(g.end-g.start<12||g.maxGap>.42))throw Error('Voz curta ou pausa excessiva. Quadros bloqueados.')
   const fit=NX11.fitVoice(g.start,Math.max(g.end,chunks?.at(-1)?.timestamp?.[1]||0),15,plan.tts?.speed||1.12)
   const blocks=NX11.captions(plan.text,chunks,fit.trim,fit.offset,fit.rate,15)
-  if(!plan.text.endsWith(NX11.CTA))throw Error('CTA inválida.')
-  const cue=blocks.flatMap(b=>b.words).at(-5).start
+  if(!plan.text.endsWith(channel.cta))throw Error('CTA inválida.')
+  for(const b of blocks)b.y=channel.y
+  const cue=blocks.flatMap(b=>b.words).at(-channel.ctaWords).start
   const score=NexoraScore.score(15,[],false,plan.theme,plan.title,plan.direction,cue)
   const music=new AudioBuffer({length:720000,numberOfChannels:2,sampleRate:48000})
   score.music.forEach((channel,i)=>music.copyToChannel(channel,i))
@@ -126,6 +129,17 @@
    window.__nxVoiceRate=fit.rate;window.__nxVoiceOffset=fit.offset;window.__nxV5Active=true
    mix=await window.NX11Mix({totalSec:15,segments,voiceDecodedForSubs:voice,voiceTrimForSubs:fit.trim,voiceEnvelope:env,voiceEnvStepSec:.02,voiceMixedOk:true,soundtrackDecoded:music,soundtrackPreTrimmed:true,withSfx:true,fxOn:true})
    const m=window.__nxAudioMeters
+   if(plan.version===12){
+    const cues=window.__nxV5SfxTrack?.events||[]
+    const fx=window.__nxAudioStems.effects
+    for(const [i,segment] of segments.entries()){
+     if(!i)continue
+     const samples=Math.round(segment.start*48000)
+     const power=fx.reduce((sum,track)=>sum+track.subarray(samples-1440,samples+1920).reduce((a,v)=>a+v*v,0),0)
+     if(!cues.some(c=>c.seg===i&&c.whoosh&&Math.abs(c.t-segment.start)<.001)||!(power>.01))
+      throw Error('Efeito ausente no corte '+i)
+    }
+   }
    if(!mix||!(m?.voiceMusicDb>=3&&m.voiceMusicDb<=6&&m.effectsRms>0))throw Error('Mixagem fora dos limites.')
   }finally{[window.__nxVoiceRate,window.__nxVoiceOffset,window.__nxV5Active]=old}
   return {segments,blocks,mix}
@@ -230,6 +244,7 @@
   local.type='file';local.accept='image/png,image/jpeg,image/webp'
   const estimate=el(controls,'button','Calcular limite da produção')
   const detail=el(controls,'div')
+  data.invalidate=()=>detail.replaceChildren()
   choice.onchange=local.onchange=()=>detail.replaceChildren()
   estimate.onclick=async()=>{
    detail.replaceChildren();estimate.disabled=true
@@ -243,26 +258,30 @@
      try{pack=await NXShots.cut(src);photo=src;break}catch{}
     }
     if(!pack)throw Error('Nenhuma referência integral segura. Confira as imagens originais antes de autorizar.')
-    const product={title:data.title,productId:data.productId,description:[data.description,data.specs].filter(Boolean).join('. '),photo}
+    const campaign=data.campaign()
+    const product={campaign,title:data.title,productId:data.productId,description:[data.description,data.specs].filter(Boolean).join('. '),photo}
     const q=await call(uid,'quote',product)
     const img=el(detail,'img');img.src=photo;img.style.width='140px'
     const preview=el(detail,'img');preview.src=URL.createObjectURL(pack);preview.style.width='140px'
     await preview.decode();URL.revokeObjectURL(preview.src)
     el(detail,'p','Ao autorizar, confirme que o recorte ao lado do original preserva todo o produto e o rótulo, sem mãos.')
+    if(JSON.stringify(campaign)!==JSON.stringify(data.campaign()))throw Error('Recalcule após alterar o destino.')
+    el(detail,'p',q.channel.label+' · '+q.channel.size.join(' × ')+' · '+q.strategy)
     el(detail,'p',q.text)
     el(detail,'p','São necessários 19 planos independentes. Reenquadramentos do mesmo clipe não contam como novos planos. O orçamento inclui todos os novos planos.')
     const sum=id=>usd(Math.ceil(q.rows.filter(r=>r.slot.startsWith(id)).reduce((a,r)=>a+r.micro,0)/10000))
     el(detail,'p','Reserva máxima · '+usd(q.cents)+'\nVoz até '+sum('voice')+' · Recorte local gratuito · 19 quadros '+sum('frame')+' · 19 vídeos '+sum('clip')+'\nUma produção de 15 s. Autorização válida por 1 hora. Etapas feitas podem ser cobradas mesmo se a produção parar. Sem nova tentativa paga automática.')
     const label=el(detail,'label','Meu limite em US$')
     const limit=el(label,'input');limit.type='number';limit.step='0.01';limit.min=(q.cents/100).toFixed(2);limit.max='100';limit.required=true
-    const confirm=el(detail,'label','Confirmo que a foto está completa, aprovo o roteiro e autorizo as despesas até meu limite.')
+    const confirm=el(detail,'label','Confirmo que o destino e o recurso da chamada estão disponíveis, que tenho os direitos de uso, que a foto está completa, aprovo o roteiro e autorizo as despesas até meu limite.')
     const check=el(confirm,'input');check.type='checkbox'
     const go=el(detail,'button','Autorizar e iniciar geração paga')
     go.onclick=async()=>{
+     if(JSON.stringify(campaign)!==JSON.stringify(data.campaign()))throw Error('Destino alterado.')
      if(!check.checked||!limit.reportValidity()){status('Confirme a autorização e o limite.');return}
      go.disabled=estimate.disabled=true
      try{
-      await call(uid,'confirm',{...product,hash:q.hash,text:q.text,cents:q.cents,consent:true,limit:Math.round(limit.valueAsNumber*100)})
+      await call(uid,'confirm',{...product,binding:q.binding,hash:q.hash,text:q.text,cents:q.cents,consent:true,limit:Math.round(limit.valueAsNumber*100)})
       await start()
      }catch(e){status(e.message+' Importe novamente para conferir a autorização.')}
     }

@@ -43,6 +43,11 @@ try{
    return [segments,blocks,window.__nxAudioMeters,window.__nxMasterReport]
  },{voice:fs.readFileSync(asset('voice.mp3')).toString('base64'),plan,times:JSON.parse(read('result')).data.timestamps})
  console.log(plan.theme,segments.length,blocks.length,meters,report)
+ const cues=await page.evaluate(()=>window.__nxV5SfxTrack.events)
+ const transitions=cues.filter(c=>c.seg>0&&c.whoosh)
+ assert.equal(transitions.length,segments.length-1)
+ for(const c of transitions)assert.ok(Math.abs(c.t-segments[c.seg].start)<.001)
+ console.log('whooshes',transitions.length)
  const tracks=[]
  for(let i=0;i<2;i++){
   const result=await page.evaluate(i=>{

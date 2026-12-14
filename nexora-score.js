@@ -12,6 +12,7 @@
   const bpm=direction?.bpm>=70&&direction.bpm<=180?direction.bpm:defaultBpm
   const rootHz=baseHz*2**(((direction?.seed||0)%5)/12)
   if(direction)identity+='|'+direction.niche+'|'+direction.format.id
+  if(direction?.channel)identity+='|'+direction.channel.id+'|'+direction.channel.goal+'|'+direction.sales.id
   const beat=60/bpm, hash=Array.from(identity).reduce((n,x)=>(Math.imul(n,31)+x.charCodeAt(0))>>>0,0)
   const pattern=[[0,0,3,-2,0,5,3,0,0,0],[0,5,7,3,0,-2,3,5,0,0],[0,-2,3,5,7,3,-2,0,0,0],[0,7,5,0,3,0,-2,5,0,0]][hash%4]
   const n=seconds*R, pair=()=>[new Float32Array(n),new Float32Array(n)]

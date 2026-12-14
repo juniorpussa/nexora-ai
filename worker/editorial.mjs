@@ -32,8 +32,10 @@ export function pace(scenes,seconds,caps){
  return out
 }
 const clock=t=>new Date(Math.round(t*100)*10).toISOString().slice(12,22)
-export function titles(caps,seconds){
+export function titles(caps,seconds,width=1080,height=1920){
  let ass='[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 2\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: TV,DejaVu Sans,36,&H00FFFFFF,&H00FFFFFF,&H00101015,&H90000000,-1,0,0,0,100,100,0,0,1,1.5,2,2,80,80,420,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'
+ ass=ass.replace('PlayResX: 1080','PlayResX: '+width).replace('PlayResY: 1920','PlayResY: '+height)
+ const center=Math.round(width*(width>=height?.5:.472))
  let cursor=0
  for(const c of caps){
   const end=Math.min(seconds,c.end),start=Math.max(cursor,c.start)
@@ -52,12 +54,12 @@ export function titles(caps,seconds){
    while(n>2&&words.slice(i,i+n).join(' ').length>29)n--
    const group=words.slice(i,i+n),len=group.join(' ').length
    const scale=Math.min(100,Math.floor(74000/(len*36+6)))
-   const y=Math.min(1510,Math.max(1370,Math.round(Number(c.y)||1460)))
+   const y=Math.round(height/1920*Math.min(1510,Math.max(1370,Number(c.y)||1460)))
    for(let j=0;j<n;j++){
     const a=t(i+j),b=t(i+j+1)
     if(b-a<.01)throw Error('Tempo de legenda insuficiente')
     const label=group.map((w,k)=>k===j&&(!c.selective||/\d|^CLIQUE|^SACOLINHA|^EMBAIXO/.test(w)||w.length>=6)?'{\\fs42\\c&H'+shade+'&}'+w+'{\\fs36\\c&HFFFFFF&}':w).join(' ')
-    const motion=j===0?'\\move(510,'+(y+8)+',510,'+y+',0,70)\\fad(24,0)':'\\pos(510,'+y+')'
+    const motion=j===0?'\\move('+center+','+(y+8)+','+center+','+y+',0,70)\\fad(24,0)':'\\pos('+center+','+y+')'
     ass+='Dialogue: 0,'+clock(a)+','+clock(b)+',TV,,0,0,0,,{\\fscx'+scale+motion+'}'+label+'\n'
    }
    i+=n

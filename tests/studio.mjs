@@ -37,6 +37,12 @@ const q=await (await api('quote',sample)).json()
 assert.equal(q.cents,1625)
 assert.equal(q.rows.length,39)
 assert.throws(()=>budget(q.text,[]))
+const yt={platform:'youtube-ads',destination:'link',confirmed:true}
+const other=await (await api('quote',{...sample,campaign:yt})).json()
+assert.ok(other.text.endsWith('ACESSE O LINK INDICADO!'))
+assert.deepEqual(other.channel.size,[1920,1080])
+assert.notEqual(other.binding,q.binding)
+assert.equal((await api('confirm',{...sample,...other,campaign:yt,consent:true,limit:1625,binding:q.binding})).status,409)
 const terms={...sample,...q,limit:1625,consent:true}
 for(const bad of [{consent:false},{limit:1624},{text:'outro roteiro'},{hash:'wrong'}])assert.equal((await api('confirm',{...terms,...bad})).status,409)
 assert.equal((await api('confirm',terms)).status,200)

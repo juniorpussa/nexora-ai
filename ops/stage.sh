@@ -11,9 +11,10 @@ trap 'rm -rf "$dir"' EXIT
 mkdir -p "$dir/public" "$dir/functions/api"
 # Test the exact committed engine that will be packaged, including new niches.
 mkdir -p "$dir/regression"
-git archive HEAD tests/universal.cjs nexora-director.js nexora-sales.js nexora-shots.js nexora-score.js | tar -x -C "$dir/regression"
+git archive HEAD worker/platform.js tests/platforms.cjs tests/universal.cjs nexora-director.js nexora-sales.js nexora-shots.js nexora-score.js | tar -x -C "$dir/regression"
 node "$dir/regression/tests/universal.cjs"
-git archive HEAD index.html 'nexora-*.js' nexora-theme.css vendor tracks | tar -x -C "$dir/public"
+node "$dir/regression/tests/platforms.cjs"
+git archive HEAD worker/platform.js index.html 'nexora-*.js' nexora-theme.css vendor tracks | tar -x -C "$dir/public"
 sed -i "s/nexora-ai-czd.pages.dev/v101-preview.nexora-v101-staging.pages.dev/g" "$dir/public/index.html"
 git show HEAD:homologacao/v101/piloto-nexora.mp4 > "$dir/public/piloto-nexora.mp4"
 sed -i '/id="nxLibrary"/i\          <a class="nx-vault-btn" href="/piloto-nexora.mp4" target="_blank" rel="noopener">Assistir ao piloto de homologação · 10 s</a>' "$dir/public/index.html"
@@ -35,6 +36,8 @@ export function onRequestPost(context){
 }
 JS
 git show HEAD:worker/visual.mjs > "$dir/public/visual.mjs"
+mkdir -p "$dir/worker"
+git show HEAD:worker/platform.js > "$dir/worker/platform.js"
 git show HEAD:nexora-sales.js > "$dir/nexora-sales.js"
 git show HEAD:nexora-shots.js > "$dir/nexora-shots.js"
 git show HEAD:ops/studio.mjs > "$dir/lib/studio.mjs"
