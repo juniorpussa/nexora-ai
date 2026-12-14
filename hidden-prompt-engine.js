@@ -257,14 +257,15 @@ function phaseText(p, B) {
   return { main: main, subs: SUBS[p] };
 }
 const NO_TRANSITIONS = "no whip-pan, no blur, no mirrored transitions";
-const SCENE_FX = "every scene change is a hard cut punched with a quick zoom-in of about 5-12% over 0.1-0.3 seconds and a short whoosh sound effect";
+const SCENE_FX = "every scene change is a hard cut punched with a quick zoom-in of about 5-12% over 0.1-0.3 seconds and a clean, crisp, prominent whoosh";
+const NO_MIRROR = "no mirror effect, no kaleidoscope, no mosaic, no split-screen, no duplicated or repeated product, person or scene in any shot or transition";
 const NO_HUD = "no camera or phone interface, no HUD, no icons, no menus, no buttons, no grid lines, no focus brackets, no recording indicators, no distorted screen text";
 function assemble(B0, d) {
   const B = normalizeBrief(B0), R = RULER[d], b = timeline(d), alloc = allocateExtra(R), last = R.blocks - 1, phases = PHASES[R.blocks - 2], lines = [];
-  const open = "Vertical 9:16 high-energy commercial UGC video, " + d + " seconds total, shot as handheld vertical footage with natural lighting and crisp contrast, with a clean frame and no camera interface, matching the exact product from the reference image (" + B.productVisualAnchor + "). Product-first direction: the product is the absolute star of every main shot, in a high-end commercial product photography look with clean soft light, gentle rim light, razor-sharp details and a rigid, unchanging shape. Fast-paced, high-energy commercial editing with " + R.cuts + " dynamic cuts, hard cuts only (" + NO_TRANSITIONS + "): " + SCENE_FX + ", a powerful dynamic soundtrack follows the rhythm of the cuts and zooms, and smooth slow camera push-ins inside each shot:";
+  const open = "Vertical 9:16 high-energy commercial UGC video, " + d + " seconds total, shot as handheld vertical footage with natural lighting and crisp contrast, with a clean frame and no camera interface, matching the exact product from the reference image (" + B.productVisualAnchor + "). Product-first direction: the product is the absolute star of every main shot, in a high-end commercial product photography look with clean soft light, gentle rim light, razor-sharp details and a rigid, unchanging shape. Fast-paced, high-energy commercial editing with " + R.cuts + " dynamic cuts, hard cuts only (" + NO_TRANSITIONS + "; " + NO_MIRROR + "): " + SCENE_FX + ", a powerful dynamic soundtrack follows the rhythm of the cuts and zooms, and smooth slow camera push-ins inside each shot:";
   for (let i = 0; i < R.blocks; i++) {
     const t = "[" + T(b[i]) + "-" + T(b[i + 1]) + "]"; let body;
-    if (i === 0) body = "Hook: a real Brazilian creator (" + B.creatorPersona + ") in " + B.realWorldSetting + ", who " + B.hookAction + "; handheld vertical framing, the product large, sharp and clearly the hero of the frame from the first frame, with a smooth slow push-in";
+    if (i === 0) body = "Opening product close-up: a clean, razor-sharp commercial view of the product alone in frame from the very first frame, under soft studio light with gentle rim light, with a smooth slow zoom-in; no face and no selfie framing in this opening shot, and the creator (" + B.creatorPersona + ") only enters in the next shot";
     else if (i === last) body = "Hero close: a clean, stable framing of the product, perfectly still on " + B.heroClosingSurface + " (or held steady in the creator's hand), sharp and centered in the upper-middle safe area with a soft contact shadow, with a very slow gentle push-in and clean empty space around it for the call-to-action";
     else {
       const x = phaseText(phases[i - 1], B), n = alloc[i];
@@ -272,8 +273,8 @@ function assemble(B0, d) {
     }
     lines.push(t + " " + body + ".");
   }
-  const audio = "Audio: " + B.musicStyle + ", driving the rhythm of every cut and zoom and building energy toward the hero close, with a short whoosh sound effect on every scene change and the natural ambient sounds of the scene (" + B.audioAtmosphere + "); no narration, no voice, no lyrics.";
-  const rules = "STRICT RULES: Real human creator visible in scene, no spoken words, no lip-sync talking, no subtitles, no on-screen text, no overlaid captions or titles, " + NO_HUD + ", no prices, no watermarks, no extra logos, hard cuts only, any glass, bottle or shaker in use visibly contains its liquid and is never empty, keep the product 100% visually consistent with the reference image (rigid object, same shape, colors and component count, no morphing).";
+  const audio = "Audio: " + B.musicStyle + ", driving the rhythm of every cut and zoom and building energy toward the hero close, with a clean, crisp, prominent whoosh sound effect on every scene change and the natural ambient sounds of the scene (" + B.audioAtmosphere + "); no narration, no voice, no lyrics.";
+  const rules = "STRICT RULES: Real human creator visible in scene, no spoken words, no lip-sync talking, no subtitles, no on-screen text, no overlaid captions or titles, " + NO_HUD + ", no prices, no watermarks, no extra logos, " + NO_MIRROR + ", hard cuts only, any glass, bottle or shaker in use visibly contains its liquid and is never empty, keep the product 100% visually consistent with the reference image (rigid object, same shape, colors and component count, no morphing).";
   return [open].concat(lines, [audio, rules, "Timeline lock: total runtime [0.0s-" + d + ".0s]"]).join("\n");
 }
 
@@ -295,7 +296,9 @@ function validateHiddenPrompt(prompt, durationSec) {
   if (p.indexOf(NO_HUD) < 0) fails.push("falta a trava anti-interface de câmera/HUD");
   if (/\b(smartphone camera|phone camera|camera app|viewfinder|recording (?:icon|indicator|dot)|REC\b)\b/i.test(p.split(NO_HUD).join(" ").replace(/smartphone-style/gi, ""))) fails.push("termo de interface de câmera no prompt");
   if (!/hard cuts only/.test(p) || p.indexOf(NO_TRANSITIONS) < 0) fails.push("falta a trava de cortes secos (sem whip-pan/borrão/espelhamento)");
-  const edit = p.split(NO_TRANSITIONS).join(" "), fe = edit.match(FORBIDDEN_EDIT); if (fe) fails.push("efeito de transição proibido no prompt: “" + fe[0] + "”");
+  if (p.indexOf(NO_MIRROR) < 0) fails.push("falta a trava anti-espelho/mosaico/duplicação");
+  if (!/Opening product close-up/.test(p) || !/no face and no selfie framing/.test(p)) fails.push("falta a abertura 100% no produto (close comercial, sem rosto/selfie)");
+  const edit = p.split(NO_TRANSITIONS).join(" ").split(NO_MIRROR).join(" "), fe = edit.match(FORBIDDEN_EDIT); if (fe) fails.push("efeito de transição proibido no prompt: “" + fe[0] + "”");
   if (!/absolute star of every main shot/i.test(p)) fails.push("falta a diretriz produto-estrela");
   GRAMMAR_BAD.forEach((g) => { const m = p.match(g[0]); if (m) fails.push(g[1] + ": “" + m[0] + "”"); });
   const R = RULER[d];
