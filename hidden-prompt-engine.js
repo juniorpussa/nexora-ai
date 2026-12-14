@@ -10,9 +10,10 @@
 "use strict";
 
 /* régua fixa: duração → { cortes, blocos de tempo } */
-const RULER = { 10: { cuts: 7, blocks: 6 }, 15: { cuts: 10, blocks: 7 }, 20: { cuts: 14, blocks: 8 }, 30: { cuts: 18, blocks: 9 } };
+/* 8 s = PILOTO (Etapa 2: 1 clipe único do fornecedor, 5 blocos / 5 cortes); 10–30 s = régua oficial (montagem V5 em etapa futura) */
+const RULER = { 8: { cuts: 5, blocks: 5 }, 10: { cuts: 7, blocks: 6 }, 15: { cuts: 10, blocks: 7 }, 20: { cuts: 14, blocks: 8 }, 30: { cuts: 18, blocks: 9 } };
 /* progressão narrativa dos blocos CENTRAIS (entre o gancho e o hero): cada bloco tem um FOCO distinto */
-const PHASES = { 4: ["context", "demo", "detail", "reaction"], 5: ["context", "demo", "detail", "demo2", "reaction"], 6: ["context", "demo", "detail", "demo2", "detail2", "reaction"], 7: ["context", "demo", "detail", "demo2", "detail2", "benefit", "reaction"] };
+const PHASES = { 3: ["demo", "detail", "reaction"], 4: ["context", "demo", "detail", "reaction"], 5: ["context", "demo", "detail", "demo2", "reaction"], 6: ["context", "demo", "detail", "demo2", "detail2", "reaction"], 7: ["context", "demo", "detail", "demo2", "detail2", "benefit", "reaction"] };
 
 const ANCHOR_RX = /\b(logo|marca d.?água|watermark)\b/i;
 const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
@@ -122,10 +123,11 @@ function parseLooseJson(raw) {
 }
 const REQ = ["niche", "productVisualAnchor", "creatorPersona", "realWorldSetting", "hookAction", "usageAction", "resultOrBenefitVisual", "heroClosingSurface", "audioAtmosphere"];
 const OPT = ["contextAction", "usageAction2", "detailShot", "detailShot2", "reactionAction"];
+function bytesToBase64(u8) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
 async function loadPngBase64(input) {
   let b64 = input.heroPngBase64 && String(input.heroPngBase64).replace(/^data:image\/\w+;base64,/, "");
   const url = input.heroPngUrl || (/^https?:\/\//i.test(String(input.heroPngBase64 || "")) ? input.heroPngBase64 : "");
-  if ((!b64 || /^https?:\/\//i.test(b64)) && url && typeof fetch === "function") { try { const r = await fetch(url); b64 = r.ok ? Buffer.from(await r.arrayBuffer()).toString("base64") : ""; } catch (_) { b64 = ""; } }
+  if ((!b64 || /^https?:\/\//i.test(b64)) && url && typeof fetch === "function") { try { const r = await fetch(url); b64 = r.ok ? bytesToBase64(new Uint8Array(await r.arrayBuffer())) : ""; } catch (_) { b64 = ""; } } /* sem Buffer: roda no Cloudflare Workers */
   return b64 && !/^https?:\/\//i.test(b64) ? b64 : "";
 }
 async function geminiBrief(input, env) {
@@ -231,7 +233,7 @@ function validateHiddenPrompt(prompt, durationSec) {
 /* ───────── API ───────── */
 async function buildHiddenVideoPrompt(input, opts) {
   input = input || {}; opts = opts || {};
-  const d = Number(input.durationSec); if (!RULER[d]) throw new Error("durationSec inválido (" + input.durationSec + "): use 10, 15, 20 ou 30");
+  const d = Number(input.durationSec); if (!RULER[d]) throw new Error("durationSec inválido (" + input.durationSec + "): use 8 (piloto), 10, 15, 20 ou 30");
   if (!norm(input.title)) throw new Error("title é obrigatório");
   let brief = null, tried = false;
   if (opts.allowNetwork !== false) { tried = true; try { brief = await geminiBrief(input, opts.env); } catch (_) { brief = null; } }

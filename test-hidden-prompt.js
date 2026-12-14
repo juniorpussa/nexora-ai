@@ -19,8 +19,8 @@ const countCuts = (p) => p.split("\n").filter((l) => /^\[\d/.test(l)).reduce((a,
   /* varredura: todos os nichos × 10/15/20/30 s ficam válidos, sem texto quebrado e sem blocos/cortes repetidos */
   const titles = ["Creatina Pote", "Relógio Esportivo", "Body Splash Floral", "Camiseta Básica", "Fone Bluetooth", "Panela Antiaderente", "Produto Qualquer"];
   let n = 0, sweepBad = 0;
-  for (const t of titles) for (const d of [10, 15, 20, 30]) { const r = await buildHiddenVideoPrompt({ title: t, description: "", category: "", durationSec: d }, { allowNetwork: false }); n++; const v = validateHiddenPrompt(r.prompt, d); if (!v.ok || countCuts(r.prompt) !== RULER[d].cuts) { sweepBad++; console.log("  ✘", t, d, v.fails); } }
-  console.log("Varredura: " + n + " prompts (7 nichos × 4 durações), " + sweepBad + " reprovados"); bad += sweepBad;
+  for (const t of titles) for (const d of [8, 10, 15, 20, 30]) { const r = await buildHiddenVideoPrompt({ title: t, description: "", category: "", durationSec: d }, { allowNetwork: false }); n++; const v = validateHiddenPrompt(r.prompt, d); if (!v.ok || countCuts(r.prompt) !== RULER[d].cuts) { sweepBad++; console.log("  ✘", t, d, v.fails); } }
+  console.log("Varredura: " + n + " prompts (7 nichos × 5 durações: 8 piloto, 10, 15, 20, 30), " + sweepBad + " reprovados"); bad += sweepBad;
   /* o validador PEGA texto quebrado/repetido (casos negativos) */
   const good = (await buildHiddenVideoPrompt(CASES[0], { allowNetwork: false })).prompt, lines = good.split("\n");
   const dup = lines.slice(); dup[3] = dup[3].replace(/^(\[[^\]]+\]).*$/, (m, t) => t + " " + dup[2].replace(/^\[[^\]]+\]\s*/, ""));
