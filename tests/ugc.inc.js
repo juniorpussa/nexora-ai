@@ -21,6 +21,11 @@ section("UGC superprodução — visual modular, 10 arquétipos, Risco Zero, voz
   const ass = UG.gerarAss(UG.tempoPalavras("Teste de legenda rápida agora mesmo", 0, 3), "tiktok");
   ok("legenda karaokê (ASS \\k) dentro da zona segura 18%–72,5% e longe da borda direita", /\\k\d+/.test(ass.ass) && ass.zona.y >= 0.18 * 1920 && ass.zona.y <= 0.725 * 1920 && ass.zona.centroX <= 1080 * 0.83);
 
+  const idx = fsu.readFileSync(path.join(root, "index.html"), "utf8");
+  ok("integração: index.html carrega nexora-ugc.js depois do diretor; roteiro UGC opt-in (nxUgc), só TikTok/Reels, até 12 s, fora do manifesto esportivo, com Risco Zero + clichês + faixa de caracteres", idx.indexOf("nexora-ugc.js") > idx.indexOf("nexora-director.js") && idx.includes("localStorage.getItem(\"nxUgc\") === \"1\"") && idx.includes("!nxSportSupp && nxUgcPlat && sec <= 12") && idx.includes("ug.ok && ug.texto.length >= rg.min") && idx.includes("clicheHits(ug.texto, prod)"));
+  ok("integração: no navegador (sem require) NX_UGC carrega e gera roteiro aprovado", (() => { const vmu = require("vm"), w = {}, c = vmu.createContext({ window: w, console }); ["nexora-director.js", "nexora-ugc.js"].forEach((f) => vmu.runInContext(fsu.readFileSync(path.join(root, f), "utf8"), c)); return !!w.NX_UGC && w.NX_UGC.roteiro({ title: "Fone Bluetooth Pro" }, { plataforma: "reels", duracao: 12, seed: "s" }).ok; })());
+  const u12 = UG.roteiro({ title: "Fone Bluetooth Pro" }, { plataforma: "tiktok", duracao: 12, seed: "q" }).texto, rgU = require(path.join(root, "nexora-director.js")).charRange(10);
+  ok("integração: roteiro UGC de 12 s cabe na faixa de caracteres de 10 s do projeto (150–200)", u12.length >= rgU.min && u12.length <= rgU.max, u12.length + " chars");
   const dir = fsu.mkdtempSync(path.join(osu.tmpdir(), "nxugc-")), sh = (a) => cpu.spawnSync("ffmpeg", ["-v", "error", "-y", ...a]), T = path.join(root, "tools", "montar-ugc.cjs"), alvo = [2.5, 2.5, 2.5, 2.5, 2.0], cl = [];
   alvo.forEach((d, i) => { const f = path.join(dir, "c" + i + ".mp4"); sh(["-f", "lavfi", "-i", "testsrc2=s=540x960:r=24:d=3", "-vf", "hue=h=" + i * 60, "-c:v", "libx264", "-pix_fmt", "yuv420p", f]); cl.push(f); });
   const voz = path.join(dir, "voz.wav"); sh(["-f", "lavfi", "-i", "aevalsrc=0.5*sin(2*PI*500*t)*gt(sin(2*PI*0.9*t)\\,-0.2):d=8:s=48000", voz]);

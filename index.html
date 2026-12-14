@@ -17700,8 +17700,18 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (window.NX_DIRECTOR.classify(nxDirInput).status === "ok") { nxDirScript = window.NX_DIRECTOR.scriptFor(nxDirInput, sec, { seed: window.__nxVariationSeed, usedHooks: window.__nxUsedHooks || [] }); if (nxDirScript.gancho) window.__nxUsedHooks = (window.__nxUsedHooks || []).concat([nxDirScript.gancho.id]).slice(-6); }
       }
     } catch (e) { nxDirScript = null; }
+    // UGC (opt-in, desligado por padrão: localStorage.nxUgc="1"): roteiro de 10 arquétipos cronometrado por cena, CTA da plataforma e Risco Zero. Só substitui o roteiro do diretor se passar nas MESMAS travas
+    // (Risco Zero + clichês + faixa de caracteres da duração); qualquer falha mantém o roteiro do diretor. Suplemento esportivo (manifesto travado) e roteiro manual nunca são afetados.
+    try {
+      const nxUgcPlat = { tiktok: "tiktok", instagram: "reels" }[($("selAdPlatformInline") || {}).value || "tiktok"];
+      if (window.NX_UGC && nxDirScript && !nxSportSupp && nxUgcPlat && sec <= 12 && localStorage.getItem("nxUgc") === "1") {
+        const ug = window.NX_UGC.roteiro(nxDirInput, { plataforma: nxUgcPlat, duracao: 12, seed: window.__nxVariationSeed || Date.now() });
+        const rg = window.NX_DIRECTOR.charRange ? window.NX_DIRECTOR.charRange(sec) : { min: 150, max: 200 };
+        if (ug.ok && ug.texto.length >= rg.min && ug.texto.length <= rg.max && !window.NX_DIRECTOR.clicheHits(ug.texto, prod).length) nxDirScript = { text: ug.texto, gancho: null, ugc: ug.arquetipo.nome };
+      }
+    } catch (e) { /* mantém o roteiro do diretor */ }
     const instantText = (nxSportSupp && !nxDirScript) ? nxNormalizeCtaImperative(shieldTikTokCta(window.NX_SPORT_MANIFEST_SCRIPT(shortProductName(prod), sec))) : nxDirScript ? nxNormalizeCtaImperative(shieldTikTokCta(nxDirScript.text)) : nxNormalizeCtaImperative(shieldTikTokCta(buildNicheScript(prod, sec)));
-    window.__nxApprovedScript = { texto: instantText, fonte: nxSportSupp ? "manifesto esportivo (travado)" : nxDirScript ? "diretor" : "gerador de nicho (sem diretor)", aprovado: !!nxDirScript, motivos: [], palavras: window.NX_DIRECTOR ? window.NX_DIRECTOR.countWords(instantText) : null };
+    window.__nxApprovedScript = { texto: instantText, fonte: nxSportSupp ? "manifesto esportivo (travado)" : nxDirScript ? (nxDirScript.ugc ? "UGC — " + nxDirScript.ugc : "diretor") : "gerador de nicho (sem diretor)", aprovado: !!nxDirScript, motivos: [], palavras: window.NX_DIRECTOR ? window.NX_DIRECTOR.countWords(instantText) : null };
     const ta = $("inlineVoiceScript");
     if (ta) {
       ta.value = instantText;
@@ -19221,6 +19231,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
   <script src="./nexora-director.js?v=1000"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
+  <script src="./nexora-ugc.js?v=1010"></script>
   <script src="./nexora-v5-commercial.js?v=1000"></script>
   <script src="./nexora-homologacao.js?v=822"></script>
 
