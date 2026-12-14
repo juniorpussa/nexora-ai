@@ -5415,7 +5415,7 @@ async function handleHomologAction(action, body, ctx) {
 // e `charged` devolvido para o estorno do poll. Passos de imagem são gratuitos, mas exigem token assinado (uid + plano) emitido
 // em v5_start, que só sai com saldo suficiente para o comercial inteiro.
 // ============================================================================
-const V5_CREDITS = { video_b1: 5, video_b2: 3, video_bp: 3, video_b3: 3 };
+const V5_CREDITS = { video_b1: 5, video_b2: 3, video_bp: 3, video_b3: 3, video_ugc: 3 }; // video_ugc (layout 3): mesmo valor unitário de video_bp/video_b2
 // V5.6.1: cenas de PRODUTO isolado (plataforma premium / hero): cena de estúdio estritamente vazia — o modelo nunca pode inventar mãos pegando o produto
 const V5_EMPTY_SCENE = "strictly empty studio scene, zero humans, zero hands, zero fingers, zero arms, zero skin, untouched standalone product on surface. ";
 const V5_NEG_PRODUCT_EXTRA = "any human, person, hand, hands, finger, fingers, fingernails, arm, wrist, skin, body part entering the frame, someone touching, holding, grabbing or picking up the product, product lifted, product moved, ";
@@ -5844,6 +5844,21 @@ async function mockupFidelityCheck(body, falKey) {
   return { ok: true, inconclusive: true, skipped: "visão indisponível" };
 }
 
+// v9.2 — prompts do layout 3 (servidor = fonte da verdade; equivalem às cenas de nexora-ugc.js). Cena por índice: 0 gancho, 1 prova, 2 close-up, 3 objeção, 4 fechamento, 5 fechamento (2º hero).
+const V5_UGC_SCENES = [
+  "Scene 1 (hook, immediate action): the product enters action right away or a before-and-after happens in front of the camera, real domestic or everyday setting, natural window light, authentic UGC look, ZERO plain white background, fast approaching camera move (firm push-in with light handheld energy).",
+  "Scene 2 (visual proof): practical demonstration of the main benefit actually happening in a human hand or in real use, real functional hand action with five natural fingers, natural side light, medium shot with a gentle lateral glide.",
+  "Scene 3 (quality close-up): finish, texture or fit detail in a 100mm macro with shallow depth of field and a micro-glide; geometry, label text and proportions strictly locked to the reference image (never change weight, text or proportions); product resting on a tactile real surface with a soft contact shadow.",
+  "Scene 4 (objection breaker / unboxing): complementary view, real packaging or contents, or resistance in everyday use, on a real everyday table or bench in natural light, smooth three-quarter lateral move.",
+  "Scene 5 (dynamic closing hero): the product highlighted on a real surface with a real contact shadow, three-point commercial lighting, continuous camera movement (slow push-in or dolly-out) until the very last frame, NEVER a frozen or static frame.",
+  "Scene 5b (second hero clip): the same hero product from a DIFFERENT angle and camera direction than the previous clip, slow diagonal dolly, continuous movement until the last frame, never frozen.",
+];
+const V5_UGC_COMMON = " Strict reference: reproduce exactly the product of the image (shape, proportions, colors, materials, exact component count), nothing invented, rigid object without morphing. Never floating or balanced on a thin tip: resting on a real surface or held by a five-finger human hand in functional action. No text, subtitles, logos of other brands, prices or watermarks; keep only the real label unchanged. Continuous movement until the last frame, no sound. Photorealistic 9:16 vertical.";
+const V5_NEG_UGC = "floating product, levitating, pasted flat photo, sticker look, text changes, new text, morphing, deformed label, mirrored text, extra or missing parts, deformed hands, extra fingers, white background, black background, frozen frame, wobble, flicker, strobe, blur, distort, low quality, watermark, logo, subtitles, spoken voice";
+function v5UgcPrompt(idx, sec) {
+  const n = v5UgcClipCount(sec), i = Math.min(Math.max(0, idx | 0), n - 1);
+  return "Independent short clip " + (i + 1) + " of " + n + " of a vertical UGC commercial. " + V5_UGC_SCENES[Math.min(i, V5_UGC_SCENES.length - 1)] + V5_UGC_COMMON;
+}
 function v5Prompts(themeKey, actionIdx, salt, opts) {
   opts = opts || {};
   const t = V5_THEMES[v5Theme(themeKey)];
@@ -5880,14 +5895,21 @@ function v5Prompts(themeKey, actionIdx, salt, opts) {
 // O total de clipes pagos por duração é o mesmo da V5.4 (4/6/7/11), apenas redistribuído: custo em créditos inalterado.
 // v9.0: FONTE ÚNICA do plano. Layout 2 (padrão, V8.8+): produto protagonista (15 s = b1 + 4 produto + 1 demo + 2 personagens + b3). Layout 1 (≤ V8.7): 5 ação + 2 produto.
 // O cliente envia o plano (kind:variant) em v5_start; o servidor VALIDA contra os layouts conhecidos ANTES de qualquer chamada paga e grava o layout no token (retomadas usam o plano ORIGINAL do manifesto).
+// v9.2 — layout 3 ("ugc"): clipes independentes (1 cena por prompt), sem b1/b3/b2/bp. 12 s = 5 clipes (2,5/2,5/2,5/2,5/2,0); 15 s+ = 6 (a cena de fechamento vira 2 clipes hero). Aditivo: layouts 1 e 2 intactos.
+function v5UgcClipCount(sec) { return (Number(sec) || 15) <= 12.5 ? 5 : 6; }
 function v5BlockCount(sec, layout) {
   const s = Number(sec) || 15;
+  if (Number(layout) === 3) { const n = v5UgcClipCount(s); return { actions: 0, products: 0, ugc: n, stills: 0, total: n }; }
   const total = s <= 12 ? 4 : s <= 17 ? 7 : s <= 24 ? 7 : 11; // total de clipes pagos (b2 + bp) — idêntico nos dois layouts
   const products = Number(layout) === 1 ? (s <= 12 ? 1 : s <= 17 ? 2 : s <= 24 ? 3 : 4) : (s <= 12 ? 2 : s <= 24 ? 4 : 6);
   return { actions: total - products, products, stills: 0, total };
 }
 function v5LayoutFromPlan(sec, plan) { // plan: ["b1:0","bp:0","b2:0",...] ou {actions, products}; devolve 1|2 ou 0 (inválido); sem plano => 2
   if (plan === undefined || plan === null) return 2;
+  if (Array.isArray(plan) && plan.length && plan.every((x) => /^ugc:\d{1,2}$/.test(String(x || "")))) { // layout 3: exatamente os índices 0..n-1, sem repetição
+    const n = v5UgcClipCount(sec), idxs = plan.map((x) => Number(String(x).split(":")[1])).sort((u, v) => u - v);
+    return plan.length === n && idxs.every((v, i) => v === i) ? 3 : 0;
+  }
   let a = 0, p = 0, b1 = 0, b3 = 0;
   if (Array.isArray(plan)) { for (const x of plan.slice(0, 40)) { const k = String(x || "").split(":")[0]; if (k === "b2") a++; else if (k === "bp") p++; else if (k === "b1") b1++; else if (k === "b3") b3++; else return 0; } if (b1 !== 1 || b3 !== 1) return 0; }
   else if (typeof plan === "object") { a = Number(plan.actions); p = Number(plan.products); }
@@ -5898,10 +5920,15 @@ function v5LayoutFromPlan(sec, plan) { // plan: ["b1:0","bp:0","b2:0",...] ou {a
 function v5DemoVariant(sec, layout) { return Math.floor(v5BlockCount(sec, layout).actions / 2); }
 function v5TotalCredits(sec, layout) {
   const bc = v5BlockCount(sec, layout);
+  if (Number(layout) === 3) return V5_CREDITS.video_ugc * bc.ugc;
   return V5_CREDITS.video_b1 + V5_CREDITS.video_b3 + V5_CREDITS.video_b2 * bc.actions + V5_CREDITS.video_bp * bc.products;
 }
 function v5StepAllowed(step, sec, layout) {
   const bc = v5BlockCount(sec, layout);
+  if (Number(layout) === 3) { // layout 3: higienização/recorte/mockup + clipes video_ugc:0..n-1; nenhum outro vídeo
+    if (["hand", "cutout"].includes(step) || /^mockup:[0-3]$/.test(step)) return true;
+    const u = /^video_ugc:(\d+)$/.exec(step); return !!u && Number(u[1]) < bc.ugc;
+  }
   if (["hand", "cutout", "still_hook", "still_stage", "still_studio", "video_b1", "video_b3"].includes(step)) return true;
   if (/^mockup:[0-3]$/.test(step)) return true; // v8.0: mockup premium (Nano Banana Pro), 4 direções
   const m = /^(still_action|video_b2|still_platform|video_bp):(\d+)$/.exec(step);
@@ -5983,7 +6010,7 @@ async function v5RunList(env, userId) {
 // Falha no envio à fal libera a reserva (não cobrou). Custos são ESTIMADOS (tabela abaixo); o custo efetivo cobrado pela fal não é devolvido nesta API.
 // O pool só é renovado pelo dono (aumentando V5_USD_BUDGET ou apagando as linhas client_run="usdpool"). Nenhum plano/preço de créditos é alterado.
 // ============================================================================
-const V5_USD_STEP = { hand: 0.03, cutout: 0.01, still_hook: 0.05, still_stage: 0.05, still_studio: 0.05, still_platform: 0.05, still_action: 0.05, mockup: 0.15, video_b1: 0.70, video_b2: 0.35, video_bp: 0.35, video_b3: 0.35 };
+const V5_USD_STEP = { hand: 0.03, cutout: 0.01, still_hook: 0.05, still_stage: 0.05, still_studio: 0.05, still_platform: 0.05, still_action: 0.05, mockup: 0.15, video_b1: 0.70, video_b2: 0.35, video_bp: 0.35, video_b3: 0.35, video_ugc: 0.35 }; // video_ugc: Kling 2.6 Pro de 5 s (a fal cobra 5 s; a montagem usa a janela de 1,5–2,5 s)
 function v5UsdCost(base, body) { if (base === "mockup" && String(body?.engine || "") === "flux2") return 0.03; const c = V5_USD_STEP[base]; return Number.isFinite(c) ? c : 0.05; }
 function v5UsdCfg(env) { const p = Number(env?.V5_USD_BUDGET), r = Number(env?.V5_USD_PER_RUN); return { pool: p > 0 ? p : 0, run: r > 0 ? r : 0 }; }
 function v5UsdParse(step) { const m = /^u[a-z0-9]+\|([a-z0-9_]+)\|([a-f0-9]{0,8})\|(\d{1,4})$/.exec(String(step || "")); return m ? { base: m[1], run: m[2], cost: Number(m[3]) / 100 } : null; }
@@ -6133,6 +6160,9 @@ async function handleV5Action(action, body, ctx) {
       const [f, l] = await Promise.all([homologHostImage(falKey, homologImg(body.firstFrameUrl)), homologHostImage(falKey, homologImg(body.lastFrameUrl))]);
       endpoint = HOMOLOG_VIDEO_ENGINES.kling3.endpoint;
       payload = { prompt: P.video_b1, start_image_url: f, end_image_url: l, duration: "5", generate_audio: false, negative_prompt: V5_NEG_HERO };
+    } else if (base === "video_ugc") { // v9.2: clipe independente (Kling 2.6 Pro, 5 s: duração mínima do modelo; a montagem usa a janela de 1,5–2,5 s da cena)
+      endpoint = CLIP_MODEL_KLING26_PRO;
+      payload = { prompt: v5UgcPrompt(idx, tk.sec), start_image_url: await homologHostImage(falKey, homologImg(body.imageUrl)), duration: "5", generate_audio: false, negative_prompt: V5_NEG_UGC };
     } else if (base === "video_b2" || base === "video_b3" || base === "video_bp") {
       endpoint = CLIP_MODEL_KLING26_PRO;
       payload = { prompt: base === "video_b2" ? P.video_b2 : base === "video_bp" ? P.video_bp : P.video_b3, start_image_url: await homologHostImage(falKey, homologImg(body.imageUrl)), duration: "5", generate_audio: false, negative_prompt: base === "video_b2" ? (isDemoScene ? V5_NEG_DEMO : V5_NEG_ACTION) : (base === "video_bp" || base === "video_b3") ? V5_NEG_PRODUCT_EXTRA + V5_NEG_HERO : V5_NEG_HERO };
