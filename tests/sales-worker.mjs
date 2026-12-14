@@ -19,7 +19,7 @@ try{
  const plan=JSON.parse(await files.at(-1).blob.text())
  assert.equal(plan.broadcast,12)
  assert.ok(!files.some(f=>f.name==='product.png'))
- await assert.rejects(render(cwd,{...plan,scenes:plan.scenes.slice(0,8)}),/Número/)
+ await assert.rejects(render(cwd,{...plan,scenes:plan.scenes.slice(0,5)}),/Número/)
  ff('sine=frequency=1000:duration=15:sample_rate=48000,volume=3.2','-ac','2','-f','f32le','mix.raw')
  for(let i=0;i<shots.length;i++)ff('testsrc2=size=144x256:rate=24:duration=5,scroll=horizontal=0.01:vertical=0.005:hpos='+i/20+':vpos='+(i*7%19)/19+',drawbox=x='+(i%5)*27+':y='+Math.floor(i/5)*60+':w=27:h=60:color=white:t=fill','-preset','ultrafast',i+'.mp4')
  const report=await render(cwd,plan)

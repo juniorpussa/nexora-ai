@@ -52,6 +52,72 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
    delivery:spec.voice,matrix:matrix.map(x=>x.id),sound:spec.music.style}
  }
 
+ const licensed=[
+ {
+  "file": "tracks/fitness-03.mp3",
+  "title": "Night Prowler",
+  "creator": "Snabisch",
+  "source": "https://opengameart.org/content/night-prowler",
+  "license": "CC0 1.0",
+  "sha256": "49769464d355d8ac3e6276a4dbaf70143951e1281eef3f4057127a3f4960e51d"
+ },
+ {
+  "file": "tracks/tech-02.mp3",
+  "title": "Spacecrusher",
+  "creator": "Julien Brightside",
+  "source": "https://opengameart.org/content/spacecrusher",
+  "license": "CC0 1.0",
+  "sha256": "b843e197567cbe6e4d3ae8b4d6642a38a89b3ba3c9123a765f1c76ffcdc92ac8"
+ },
+ {
+  "file": "tracks/tech-03.mp3",
+  "title": "Midnight Drive",
+  "creator": "Pro Sensory",
+  "source": "https://opengameart.org/content/midnight-drive",
+  "license": "CC0 1.0",
+  "sha256": "0f3d008acbae18296ac324a08da56d5de3ead80d9d19c2c54395dd15cbbb4f01"
+ },
+ {
+  "file": "tracks/luxo-01.mp3",
+  "title": "Epic Main Menu Theme Loop",
+  "creator": "cynicmusic",
+  "source": "https://opengameart.org/content/epic-main-menu-theme-loop",
+  "license": "CC0 1.0",
+  "sha256": "9bc9bd6bcc7347942ccb6c28fab654373feb868f67ecff7b9fdf8ae21c631286"
+ },
+ {
+  "file": "tracks/beleza-01.mp3",
+  "title": "Raspberry Jam",
+  "creator": "Jan125",
+  "source": "https://opengameart.org/content/raspberry-jam",
+  "license": "CC0 1.0",
+  "sha256": "7df5cd734caf54d3c0fa608aeec20f2890509de8d8acbb88291d55bf1debeba1"
+ },
+ {
+  "file": "tracks/tech-22.mp3",
+  "title": "Fun Bass Loop",
+  "creator": "MF-BA",
+  "source": "https://opengameart.org/content/fun-bass-loop",
+  "license": "CC0 1.0",
+  "sha256": "9a6658cfc8b80629b6e858de0dac254e06a7be4827cdc51ec6821cedc71abb65"
+ },
+ {
+  "file": "tracks/tech-26.mp3",
+  "title": "Dawn Of Hopetechno",
+  "creator": "Frenchyboy",
+  "source": "https://opengameart.org/content/dawn-of-hopetechno",
+  "license": "CC0 1.0",
+  "sha256": "2ba0b626717c2b203d319e4a7de9537a2489e299ec5ecb49d654a11d52888df3"
+ },
+ {
+  "file": "tracks/tech-04.mp3",
+  "title": "Rhythm Garden",
+  "creator": "Tozan",
+  "source": "https://opengameart.org/content/rhythm-garden",
+  "license": "CC0 1.0",
+  "sha256": "8fa8cca691002fb30cd5aa13c6fcde3477646e88d8c665e69ed4f99a5a6b73fd"
+ }
+]
  const voices={sport:'Eric',tech:'Charlie',fashion:'Jessica',beauty:'Sarah',home:'Laura',tools:'Brian',auto:'Eric',outdoor:'George',kids:'Matilda',luxury:'Daniel',food:'Alice',pet:'Lily',generic:'Aria'}
  function voice(theme,text){
   const name=voices[theme]||voices.generic
@@ -70,7 +136,7 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
     !/[!?{}<>]|sacolinha|clique|garantido|confira a oferta|eu usei|últimas unidades/i.test(r.text)&&!d.claimIssues(r.text).length&&
     Number.isFinite(r.expires)&&r.expires>Date.now()&&(!sensitive||r.categoryReviewed===true))
   const mode=channel.goal==='gift'?9:channel.goal==='discovery'?5:channel.goal==='contact'?2:
-    /voltagem|tensão|bluetooth/i.test(p[4])?2:/divid|custo por grama/i.test(p[4])?8:/litros|medid/i.test(p[4])?2:channel.strategy
+    /ingredientes|composição/i.test(p[4])&&channel.id==='tiktok'?5:/voltagem|tensão|bluetooth/i.test(p[4])?2:/divid|custo por grama/i.test(p[4])?8:/litros|medid/i.test(p[4])?2:channel.strategy
   const templates={
    1:['Quer aproveitar esta condição?', 'Condição anunciada'],
    4:['O que mudou de verdade?', 'Comparação documentada'],
@@ -118,6 +184,8 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
   const cls=d.classify(input)
   const plan=strategy(d,domain,cls,seed,opts)
   plan.channel=channel
+  const choices={sport:[0,1],tech:[2,6],tools:[1,0],auto:[2,1],luxury:[3,2],beauty:[4,7],home:[7,5],fashion:[6,4],pet:[5,7],food:[5,4],kids:[7,4],outdoor:[0,6]}
+  plan.tracks=(choices[theme]||[5,2]).map(i=>licensed[i])
   plan.bpm=Math.max(80,Math.min(166,plan.bpm+channel.tempo))
   const raw=[title,input.description||''].join(' ')
   const source=raw.toLowerCase()
@@ -139,13 +207,10 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
   let p=['',plan.question,'Quer '+plan.need+'?','Vai escolher só pela foto?',
    'Confira qual modelo você precisa pra '+plan.need+'.','Compare a ficha com a do modelo que você já conhece.','É a versão certa? Escolha agora!']
   if(unit){
-   p[1]='Pera! Você tá comparando potes ou conteúdo?'
-   p[2]='Qual tamanho compensa mais?'
-   p[3]='Vai escolher só pelo peso?'
    fact=qty+(f.comp?' de '+f.comp:'')+(powder?' em pó':'')
-   p[4]=f.comp?'Quer essa composição? Olhe os ingredientes antes de comparar preços.':'Olha o custo por grama, não só o preço do pacote.'
-   p[5]=f.comp?'Confira o peso líquido da versão que você vai levar.':'Compare a quantidade com a que você costuma comprar.'
-   p[6]='Vale pra você? Leva a sua!'
+   p[1]=f.comp?'Qual é a fórmula que você quer levar?':plan.question
+   p[4]=f.comp?'Confira os ingredientes. Bateu com o que você procura? Garanta a sua!':'A foto pode enganar sobre o tamanho.'
+   p[5]=powder?'Por que olhar o rótulo?':'Confira a apresentação na ficha da versão selecionada.'
   }else if(countPack){
    p[3]='Quanto sai cada unidade?'
    p[4]='Divide o preço pelo número de unidades.'
@@ -186,58 +251,57 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
    p[5]='Assim fica mais fácil '+plan.need+' sem escolher só pela foto.'
   }
   pitch(d,plan,opts,p,fact)
-  plan.shotCount=plan.sales.id===10||plan.sales.id===3?12:plan.sales.id===8||plan.sales.id===2?11:10
+  plan.shotCount=[10,3].includes(plan.sales.id)?8:[2,8].includes(plan.sales.id)?7:6
   plan.objection=p[4]
   plan.evidence=fact
   const hooks=p.slice(1,4).filter((_,i)=>!opts.usedHooks?.includes(domain+'-sales-'+i))
   const hook=hooks[(opts.variant??(unit?seed:plan.format.id%3))%hooks.length]||p[1]
   const id=plan.sales.id
-  const intro=name+'!'
-  const proof=(unit?'São ':'Essa versão traz ')+fact+'.'
-  // Evidence, objection, demonstration and decision change position with the sales intent.
-  const F=proof,N=intro,O=p[4],D=p[5],Q=plan.question
+  const isPack=!!countPack
+  const decision=isPack?'Decida quantos kits levar sem contar os itens pela foto.':
+   f.comp?'Porque assim você escolhe pela composição, sem depender só da foto.':
+   f.material?'Dá pra comparar o material com o que você já usa antes de comprar.':
+   /tensão|voltagem/i.test(p[4])?'Assim você confere a compatibilidade antes de ligar o aparelho.':
+   /bluetooth/i.test(p[4])?'Você consegue checar o pareamento antes de comprar.':
+   /capacidade/i.test(p[4])?'Você pode planejar o espaço sem confundir volume com tamanho.':
+   extra||qty?'Use essa informação pra '+plan.need+'.':'Com esse dado, dá pra '+plan.need+'.'
+  const N=name+'!',F=(isPack?'Neste conjunto você leva ':unit?'São ':'A ficha desta versão indica ')+fact+'.'
+  const O=p[4],Q=plan.question,B=decision
   const paths={
-   1:['Olha a condição que entrou!',O,N,F,'Confira se ela vale pra versão que você escolheu.','Aproveite se fizer sentido pra você!'],
-   2:['Tá na dúvida? Faz esse teste!',Q,O,N,F,'Bateu com o que precisa? Pode escolher!'],
-   3:['Chega de errar na escolha!',Q,N,F,O,'Resolva essa dúvida antes de fechar!'],
-   4:['Repara na diferença!',N,'Compare os dois momentos.',O,F,'Veja as condições da comparação antes de decidir.'],
-   5:['Aposto que esse detalhe passou batido!',N,Q,F,O,'Agora olha de novo e escolha a sua versão!'],
-   6:['O que diz a avaliação?',N,O,'E aqui vai o dado da ficha.',F,'Esse ponto pesa pra você? Decida por ele!'],
-   7:['O que chamou a atenção da galera?',O,N,F,'Veja as avaliações e escolha pelo que importa pra você.'],
-   8:[unit?(f.comp?'Pera! Mesmo peso, mesma fórmula?':'Qual embalagem compensa de verdade?'):hook,N,F,O,D,unit?'É essa? Garanta a sua!':'Compare e escolha a versão certa!'],
-   9:['Vai dar de presente? Acerta no detalhe!',D,N,F,O,'Combina com a pessoa? Escolha agora!'],
-   10:['Olha de perto como funciona!',N,F,plan.sales.proof?'Veja em que condições foi testado.':Q,O,'Compare com o seu uso antes de escolher!']
+   1:['Olha a condição pra '+name+'!',O,F,B,'Confira a validade e aproveite se ela se aplica ao seu pedido!'],
+   2:[Q,'A dúvida faz sentido.',O,N,F,B,p[5]],
+   3:['Quer '+plan.need+'?',O,N,F,B,p[5]],
+   4:['O que mudou entre os dois momentos?',O,N,F,B,'Compare nas mesmas condições.'],
+   5:[f.comp?'Pera! Qual composição você procura?':'Já reparou nesse detalhe de '+name+'?',N,F,p[5],B,O],
+   6:['Quer saber o que acharam de '+name+'?',O,'Agora, o dado da ficha.',F,B,Q],
+   7:['Por que tanta atenção a esse detalhe?',N,O,F,B,'Veja se esse ponto pesa na sua decisão.'],
+   8:[f.comp?'Mesmo nome? Olhe a fórmula!':'Qual versão de '+name+' levar?',F,O,B,p[5]],
+   9:['Vai dar '+name+' de presente?',O,p[5],B,F,'Pense em como a pessoa vai usar.'],
+   10:[plan.sales.proof?'Como se saiu no teste?':'Olha esse detalhe de perto!',N,F,O,B,p[5]]
   }
   const path=paths[id]
-  const opening=path[0]
-  const core=path.slice(1).filter(x=>[N,F,O].includes(x))
-  const decision=path.at(-1)
-  const payoff=unit?'Encontrou a combinação certa? Garanta a sua!':'É isso que você procura? Leve o seu!'
+  // No padding or length ranking. Keep the evidence, purchase objection and utility together.
+  const required=new Set([path[0],F,O,B,path[0].includes(name)?null:N])
+  const short=seconds===10
   const options=[]
-  for(const body of [path.slice(1),path.slice(1,-1),core]){
-   for(const extra of ['',decision,D,Q,payoff, 'Antes de decidir, veja se essa é a versão que combina com o seu dia a dia.']){
-    if(extra&&body.includes(extra))continue
-    options.push([opening,...body,...(extra?[extra]:[]),CTA])
-   }
+  for(const full of [true,false]){
+   let content=[...new Set(path.filter(x=>full||required.has(x)))]
+   if(short)content=[...new Set([path[0],path[0].includes(name)?null:N,fact+'.',O,B].filter(Boolean))]
+   if(seconds>15)content.push('Pense no que você já usa pra '+plan.need+' e compare com '+fact+'.',...[Q,p[5]].filter(x=>!content.includes(x)))
+   if(seconds===30)content.push('Pra '+plan.need+', comece por esse ponto.', 'Antes de confirmar o pedido, confira se o modelo selecionado é '+name+'.')
+   options.push([...content,CTA])
   }
-  if(seconds===10)options.unshift([opening,...core,CTA])
-  if(seconds>15){
-   const more=options.map(lines=>{
-    const added=[plan.question,'Pra '+plan.need+', confira as informações da mesma versão.']
-    if(seconds===30)added.push('Anote o que é essencial pra você. Quando comparar as opções, procure esse detalhe na ficha e confira se aparece no modelo que você escolheu.')
-    return [...lines.slice(0,-1),...added.filter(v=>!lines.includes(v)),CTA]
-   })
-   options.unshift(...more)
-  }
+  plan.benefit=B
+  plan.voices=[...new Set([voices[theme]||voices.generic,channel.goal==='gift'?'Laura':'Brian','Jessica'])]
   const candidates=options.map(lines=>{
    const text=lines.join(' '),words=count(text),tts=voice(theme,text)
    tts.speed=Math.max(1.15,Math.min(1.20,Number((tts.speed+channel.tempo*.002).toFixed(2))))
    // Conservative estimate. The actual waveform is checked before the first image.
    const syllables=(text.match(/[aeiouáéíóúâêôãõü]+/gi)||[]).length
    const duration=(.104*words+.129*syllables+.08*lines.length+.32*(text.match(/\d+/g)||[]).length)/tts.speed
-   return {lines,text,words,tts,duration,score:(path.slice(1).filter(line=>!lines.includes(line)).length*4)+Math.abs(51*ratio-words)+Math.max(0,range.min-text.length)/2}
-  }).filter(x=>x.words>=(seconds===15?40:Math.floor(34*ratio))&&x.words<=Math.ceil(55*ratio)&&x.text.length<=range.max&&x.duration<=16.7*ratio&&!d.claimIssues(x.text).length)
-  const pick=candidates.sort((a,b)=>a.score-b.score)[0]
+   return {lines,text,words,tts,duration}
+  })
+  const pick=candidates.find(x=>x.words<=Math.ceil(59*ratio)&&x.text.length<=range.max&&x.duration<=16.7*ratio&&!d.claimIssues(x.text).length)
   if(!pick)throw Error('Roteiro sem argumento suficiente ou longo demais para dicção clara.')
   const {text,words,tts,lines,duration}=pick
   if(!['sport','tools','tech'].includes(theme)){
@@ -252,7 +316,7 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
  }
  function validate(script,submitted){
   const CTA=script.plan.channel.cta
-  if(!script.evidence||submitted!==script.text||!submitted.includes(script.objection)||!submitted.includes(script.evidence)||!submitted.endsWith(CTA)||submitted.split(CTA).length!==2||!/^[^.!?]{3,67}[!?]/.test(submitted)||/confira a oferta|toque no produto|saiba mais|só hoje|últimas unidades|resultado garantido/i.test(submitted))throw Error('Roteiro reprovado. Revise gancho, argumentos e CTA.')
+  if(!script.plan.benefit||!submitted.includes(script.plan.benefit)||!submitted.startsWith(script.gancho.texto)||!script.objection||!script.evidence||submitted!==script.text||!submitted.includes(script.objection)||!submitted.includes(script.evidence)||!submitted.endsWith(CTA)||submitted.split(CTA).length!==2||!/^[^.!?]{3,67}[!?]/.test(submitted)||/confira a oferta|toque no produto|saiba mais|só hoje|últimas unidades|resultado garantido/i.test(submitted))throw Error('Roteiro reprovado. Revise gancho, argumentos e CTA.')
  }
- root.NX12={strategies,CTA,sell,validate,voice,hash}
+ root.NX12={licensed,strategies,CTA,sell,validate,voice,hash}
 })(globalThis)

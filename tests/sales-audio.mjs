@@ -36,7 +36,7 @@ try{
    // 1.12 is the rate of this archived take, not the new TTS request.
    plan.version=12;plan.tts??={speed:1.12}
    const script=NX12.sell(NX_DIRECTOR,{title:plan.title})
-   plan.direction??=script.plan
+   plan.direction=script.plan
    plan.shots=NXShots.storyboard(NX_DIRECTOR,script)
    const {segments,blocks,mix}=await window.NXStudioMaster(plan,times,Uint8Array.from(atob(voice),c=>c.charCodeAt(0)).buffer)
    window.m=mix
@@ -65,7 +65,7 @@ try{
  assert.ok(blocks.at(-1).end<=15)
  assert.ok(blocks.every(c=>c.words.length>=2&&c.words.length<=4))
  const exposure=segments.reduce((t,s)=>t+(s.act.product?s.dur:0),0)
- assert.ok(exposure>=11.25&&exposure<=12.75)
+ assert.ok(exposure>=9&&exposure<=11.001)
  const inputs=masterInputs(segments,segments.map((_,i)=>({type:'video',blobUrl:'blob:'+i})),audio,blocks,15,new Blob([],{type:'image/png'}))
  assert.equal(JSON.parse(await inputs.at(-1).blob.text()).broadcast,12)
  const raw=await inputs.find(x=>x.name==='mix.raw').blob.arrayBuffer()

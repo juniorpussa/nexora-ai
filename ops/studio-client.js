@@ -75,7 +75,7 @@
    spans.push({start,end,at:elapsed,pace,db:cta?(/clique|embaixo/i.test(w.text)?2.5:1.4):key?1.7:i<4?1.3:hit?1:0})
    elapsed+=(end-start)/pace
   }
-  const scale=Math.max(.96,elapsed/14.72)
+  const scale=Math.min(1.169/Math.max(...spans.map(s=>s.pace)),Math.max(.96,elapsed/14.46))
   if(spans.some(s=>s.pace*scale>1.17))throw Error('Ritmo comprometeria a dicção. Encurte a frase.')
   const mapped=t=>{
    const s=spans.find(x=>t<x.end)||spans.at(-1)
@@ -129,9 +129,28 @@
   if(!plan.text.endsWith(channel.cta))throw Error('CTA inválida.')
   for(const b of blocks)b.y=channel.y
   const cue=blocks.flatMap(b=>b.words).at(-channel.ctaWords).start
-  const score=NexoraScore.score(15,[],false,plan.theme,plan.title,plan.direction,cue)
+  const track=plan.direction.tracks[plan.musicIndex??0]
+  if(!track||!NX12.licensed.some(t=>t.file===track.file&&t.sha256===track.sha256&&t.license==='CC0 1.0'))throw Error('Licença não identificada.')
+  const bytes=await (await fetch('/'+track.file)).arrayBuffer()
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
+  if(digest!==track.sha256)throw Error('Mídia diferente do catálogo.')
+  const decoded=await new OfflineAudioContext(2,720000,48000).decodeAudioData(bytes)
+  if(decoded.duration<15)throw Error('Música curta.')
   const music=new AudioBuffer({length:720000,numberOfChannels:2,sampleRate:48000})
-  score.music.forEach((channel,i)=>music.copyToChannel(channel,i))
+  // Anchor the most pronounced low-frequency attack of a complete passage to the CTA.
+  const samples=decoded.getChannelData(0)
+  let best=-1,offset=0,prev=0,lp=0
+  for(let i=Math.ceil(cue*48000);i+720000-cue*48000+960<samples.length;i+=960){
+   let energy=0
+   for(let k=i;k<i+960;k++){lp+=.024*(samples[k]-lp);energy+=lp*lp}
+   if(prev&&energy-prev>best){best=energy-prev;offset=i-Math.round(cue*48000)}
+   prev=energy
+  }
+  for(let c=0;c<2;c++){
+   const source=decoded.getChannelData(c%decoded.numberOfChannels),out=music.getChannelData(c)
+   for(let i=0;i<720000;i++)out[i]=source[i+offset]*Math.min(1,i/360,(720000-i)/9600)
+  }
+  window.__nxTrack={...track,offset:offset/48000,cue}
   const items=plan.version===12?null:NX11.direct(Array.from({length:9},(_,cutIdx)=>({cutIdx,clipIdx:cutIdx,type:'video'})))
   const segments=plan.version===12?NXShots.edit(plan.shots,blocks,NX_V5.beatGrid(music,15).beats||[]):NX11.align(items,blocks,NX_V5.beatGrid(music,15).beats||[])
   const env=Array.from({length:Math.ceil(voice.length/960)},(_,i)=>voice.getChannelData(0).subarray(i*960,i*960+960).some(x=>Math.abs(x)>.07)?.13:0)
@@ -169,6 +188,30 @@
   }
   return {segments,blocks,mix}
  }
+ async function checkSKU(blob,plan,reference,hero){
+  const {verifySku}=await import('/visual.mjs')
+  const video=document.createElement('video'),img=new Image()
+  const read=async src=>{
+   const result=await NX_V5.labelOCR(src,plan.title)
+   return {text:result.texto,confidence:result.confianca}
+  }
+  img.src=reference;await img.decode()
+  const original=await read(img)
+  video.src=URL.createObjectURL(blob);video.muted=true
+  try{
+   await new Promise((ok,no)=>{video.onloadedmetadata=ok;video.onerror=no})
+   const canvas=document.createElement('canvas')
+   canvas.width=video.videoWidth;canvas.height=video.videoHeight
+   const frames=[],count=hero?7:5
+   for(let i=0;i<count;i++){
+    await new Promise((ok,no)=>{video.onseeked=ok;video.onerror=no;video.currentTime=video.duration*(.04+.92*i/(count-1))})
+    canvas.getContext('2d').drawImage(video,0,0)
+    frames.push(await read(canvas))
+   }
+   const result=verifySku(plan.title,original,frames,hero)
+   if(!result.ok)throw Error('Aceite bloqueado: '+result.reason)
+  }finally{URL.revokeObjectURL(video.src)}
+ }
  async function execute(uid,area,status){
   const plan=await call(uid,'resume')
   const slot=async name=>{
@@ -196,7 +239,7 @@
   status('Verificando a locução e a frase final…')
   const {times}=await slot('voice')
   const take=await file('voice')
-  const {segments,blocks,mix}=await window.NXStudioMaster(plan,times,await take.arrayBuffer())
+  let {segments,blocks,mix}=await window.NXStudioMaster(plan,times,await take.arrayBuffer())
   const review=el(area,'div')
   const show=async name=>{
    const img=el(review,'img')
@@ -213,12 +256,43 @@
    review.replaceChildren()
    if(!ok)throw Error('Processamento pausado.')
   }
-  const player=el(review,'audio')
-  player.controls=true
-  player.src=URL.createObjectURL(take)
-  try{await approve('Aprovar interpretação da voz antes de gerar os quadros')}finally{URL.revokeObjectURL(player.src)}
-  status('Preparando cenas e Hero Shot…')
-  await pool(async i=>{await slot('frame'+i)})
+  const options=[{mix,segments,blocks}]
+  options.push(await window.NXStudioMaster({...plan,musicIndex:1},times,await take.arrayBuffer()))
+  const ctx=new AudioContext()
+  let playing,choice=-1
+  for(const [i,track] of plan.direction.tracks.entries()){
+   el(review,'button','Ouvir voz e trilha · '+track.title).onclick=async()=>{
+    await ctx.resume()
+    playing?.stop()
+    choice=-1
+    const current=playing=ctx.createBufferSource()
+    current.buffer=options[i].mix
+    current.connect(ctx.destination)
+    current.onended=()=>{if(current===playing)choice=i}
+    current.start()
+   }
+  }
+  const hero=plan.shots.length-1
+  try{await approve('Aprovar voz e trilha ouvida e autorizar apenas a amostra de 1 quadro e 1 clipe (até US$ '+plan.sampleCents/100+')')}
+  finally{await ctx.close()}
+  if(choice<0)throw Error('Ouça a mixagem antes de continuar.')
+  await call(uid,'approveAudio',{consent:true,hash:plan.hash,choice,cents:plan.sampleCents})
+  ;({segments,blocks,mix}=options[choice])
+  await slot('frame'+hero)
+  await show('frame'+hero)
+  await approve('Confirmar referência, logotipo, peso e apoio físico para animar a amostra')
+  await slot('clip'+hero)
+  const sample=await file('clip'+hero)
+  const sampleVideo=el(review,'video')
+  sampleVideo.controls=true;sampleVideo.src=URL.createObjectURL(sample)
+  await checkSKU(sample,plan,reference,true)
+  if(!sampleVideo.ended){
+   status('Assista à amostra completa para liberar a decisão sobre os demais planos.')
+   await new Promise((resolve,reject)=>{sampleVideo.onended=resolve;sampleVideo.onerror=()=>reject(Error('Amostra indisponível.'))})
+  }
+  await approve('Aprovar a amostra e autorizar os demais planos dentro do total de US$ '+plan.cents/100)
+  await call(uid,'approveSample',{hash:plan.hash,cents:plan.cents,consent:true})
+  await pool(async i=>{if(i!==hero)await slot('frame'+i)})
   const previews=[]
   for(const [i,shot] of plan.shots.entries())previews.push({id:'frame'+i,action:shot.action,start:0,end:1,samples:[await show('frame'+i)]})
   const issues=inspect(previews)
@@ -235,6 +309,7 @@
      if(!check.ok||check.skipped)throw Error('Movimento corporal não confirmado no clipe '+(i+1)+'.')
     }
     if(plan.shots[i].role!=='action'){
+     await checkSKU(blob,plan,reference,i===hero)
      const result=await NX_V5.auditIntegrationClip(blob,reference,{amostras:12})
      if(result.status==='reprovada')throw Error('Fidelidade reprovada no plano '+(i+1)+'. '+result.motivo)
      if(result.revisaoVisual||result.status==='inconclusiva')el(review,'p','Plano '+(i+1)+' exige inspeção de rótulo, cor, escala e apoio físico.')

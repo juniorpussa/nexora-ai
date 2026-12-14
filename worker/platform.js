@@ -38,7 +38,7 @@
  }
  function range(seconds){
   if(![10,15,20,30].includes(seconds))throw Error('Duração não suportada')
-  return {min:Math.round(310*seconds/15),max:Math.round(340*seconds/15)}
+  return {min:Math.round(320*seconds/15),max:Math.round(350*seconds/15)}
  }
  root.NXPlatform={profiles,routes,resolve,range}
 })(globalThis)

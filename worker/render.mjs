@@ -1,5 +1,5 @@
 import "./platform.js"
-import {inspect} from './visual.mjs'
+import {inspect,motionContinuity} from './visual.mjs'
 import {titles,pace} from './editorial.mjs'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
@@ -14,14 +14,14 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0,chan
   if (![10,15,20,30].includes(seconds) || !Array.isArray(scenes) || !scenes.length ||
       scenes.length>60 || !Array.isArray(captions) || captions.length>120) throw Error('Plano inválido')
   if([11,12].includes(broadcast) && seconds===15){
-    if(broadcast===12?(scenes.length<10||scenes.length>12):(scenes.length<19||scenes.length>23))throw Error('Número de planos fora da faixa')
+    if(broadcast===12?(scenes.length<6||scenes.length>8):(scenes.length<19||scenes.length>23))throw Error('Número de planos fora da faixa')
     const windows=new Map()
     for(const [i,s] of scenes.entries()){
       const used=windows.get(s.clip)||[]
       if(s.clip===scenes[i-1]?.clip || s.start>=s.end || used.some(w=>s.start<w.end&&s.end>w.start))throw Error('Repetição de clipe ou trecho')
       windows.set(s.clip,[...used,s])
     }
-    if(windows.size<9)throw Error('Fontes insuficientes')
+    if(broadcast===12?windows.size!==scenes.length:windows.size<9)throw Error('Fontes insuficientes')
     if(!captions.length)throw Error('Legenda obrigatória')
     captions=captions.map(c=>({...c,strict:true}))
   }
@@ -36,7 +36,7 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0,chan
     const packs=scenes.flatMap((s,i)=>s.product?[i]:[])
     const hero=scenes.at(-1)
     if(seconds!==15||new Set(scenes.map(s=>s.clip)).size!==scenes.length||
-       packs.length!==scenes.length-3||!hero.product||!hero.move?.hero||scenes.some(s=>typeof s.action!=='string'||!s.action)||
+       packs.length!==scenes.length-2||!hero.product||!hero.move?.hero||scenes.some(s=>typeof s.action!=='string'||!s.action)||
        !captions.map(c=>c.text).join(' ').endsWith(campaign.cta)||captions.map(c=>c.text).join(' ').split(campaign.cta).length!==2)throw Error('Plano V12 incompleto')
     captions=captions.map(c=>({...c,y:campaign.y,selective:true}))
   }
@@ -56,17 +56,25 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0,chan
 
     // Keep product and its cast shadow in a single optical coordinate system.
     const layer=sales?[
+      // Pull into optical focus on the incoming detail without blending adjacent shots.
+      scenes[i].macro?`split=2[sharp${i}][defocus${i}];[defocus${i}]gblur=sigma=8:steps=2[soft${i}];[sharp${i}][soft${i}]blend=all_expr='A+(B-A)*clip((abs(Y/H-(0.82-0.41*min(N/13,1)))-0.095)*4,0,1)*clip((20-N)/6,0,1)':enable='lt(n,20)',`:'',
       move.ramp?'tmix=frames=2:weights=4 1,':'',
       move.hero?'vignette=angle=PI/6,eq=contrast=1.045:saturation=1.025,':'',
       scenes[i].macro?'unsharp=5:5:0.28:3:3:0,':'',
       i&&move.hero?'fade=t=in:s=0:n=4:color=white,':''
     ].join(''):''
     if(sales){
-      if(i===scenes.length-1?count<60||count>75:count<24||count>72)throw Error('Cadência inválida')
+      if(i===scenes.length-1?count<60||count>75:scenes[i].product?count<30||count>100:count<60||count>90||move.ramp)throw Error('Cadência inválida')
       const {stdout:pixels}=await run('ffmpeg',['-v','error','-threads','1','-protocol_whitelist','file','-ss',String(duration*start),'-t',String(span),'-f','mov','-i',file,'-vf','fps='+3/span+',scale=24:40,format=gray','-frames:v','3','-f','rawvideo','pipe:1'],{cwd,timeout:15000,encoding:'buffer'})
       if(pixels.length!==2880)throw Error('Amostras insuficientes')
       const frames=[0,960,1920].map(k=>pixels.subarray(k,k+960))
+      if(!scenes[i].product&&Math.abs(span-count/30)>.12)throw Error('Ação retimada')
       if(!scenes[i].product&&frames[0].reduce((a,p,j)=>a+Math.abs(p-frames[2][j]),0)<1920)throw Error('Ação estática')
+      if(!scenes[i].product){
+       const {stdout:gray}=await run('ffmpeg',['-v','error','-threads','1','-protocol_whitelist','file','-ss',String(duration*start),'-t',String(span),'-f','mov','-i',file,'-vf','fps=9,scale=48:72,format=gray','-f','rawvideo','pipe:1'],{cwd,timeout:15000,encoding:'buffer'})
+       const series=Array.from({length:Math.floor(gray.length/3456)},(_,k)=>gray.subarray(k*3456,k*3456+3456))
+       if(!motionContinuity(series))throw Error('Ação descontínua ou congelada')
+      }
       samples.push({id:file,start,end,action:scenes[i].action,samples:frames})
     }
     const speed = count/30/span
@@ -88,7 +96,7 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0,chan
   if(frames!==seconds*30) throw Error('Duração divergente')
   if(sales){
     const exposure=scenes.reduce((sum,s,i)=>sum+(s.product?s.until-(scenes[i-1]?.until||0):0),0)
-    if(exposure<seconds*.75||exposure>seconds*.85)throw Error('Tempo de produto fora da faixa')
+    if(exposure<seconds-6||exposure>seconds-4+.001)throw Error('Tempo de produto fora da faixa')
     const issues=inspect(samples)
     if(issues.length)throw Error(issues.join(', '))
   }

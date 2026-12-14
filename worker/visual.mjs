@@ -25,3 +25,30 @@ export function inspect(sources){
   }
   return delta/a.length<5||edges>20&&flips/edges<.13&&delta/a.length<26
  }
+
+// Exact identity, not fuzzy token overlap. Unknown is never an approval.
+const words=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().match(/[A-Z]{3,}/g)||[]
+const units=s=>[...String(s).toLowerCase().matchAll(/\b(\d+(?:[.,]\d+)?)\s*(kg|mg|g|ml|l|cm|mm|gb|tb|v|w|unidades?)\b/g)].map(m=>Number(m[1].replace(',','.'))+m[2])
+export function verifySku(title,reference,frames,hero=false){
+ const quantities=units(title)
+ const labels=[...new Set(words(title).filter(t=>t.length>=4&&!/^UNIDADES?$/.test(t)))]
+ const ref=words(reference?.text)
+ const deny=reason=>({ok:false,reason})
+ if(!labels.length||!labels.every(t=>ref.includes(t))||!(reference.confidence>=65)||!quantities.every(u=>units(reference.text).includes(u)))return deny('referência incompleta')
+ if(frames.length<(hero?7:5))return deny('amostragem insuficiente')
+ for(const frame of frames){
+  const read=units(frame.text)
+  if(quantities.some(q=>read.some(v=>v.replace(/[\d.]/g,'')===q.replace(/[\d.]/g,'')&&!quantities.includes(v))))return deny('medida divergente')
+  if(!(frame.confidence>=65)||quantities.some(q=>!read.includes(q))||!labels.every(t=>words(frame.text).includes(t)))return deny('rótulo inconclusivo')
+  if(frame.logo!==undefined&&!(frame.logo>=.82))return deny('marca divergente ou ilegível')
+ }
+ return {ok:true,labels,quantities}
+}
+
+// Reject discontinuities in a single action take. This is not an anatomy classifier.
+export function motionContinuity(frames){
+ if(frames.length<8)return false
+ const changes=frames.slice(1).map((b,i)=>b.reduce((v,x,j)=>v+Math.abs(frames[i][j]-x),0)/b.length)
+ const median=[...changes].sort((a,b)=>a-b)[Math.floor(changes.length/2)]
+ return median>1&&Math.max(...changes)<Math.max(40,median*6)&&!changes.some((v,i)=>i>=3&&changes.slice(i-3,i+1).every(x=>x<.5))
+}

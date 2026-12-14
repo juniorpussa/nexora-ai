@@ -23,7 +23,7 @@ for(const p of Object.values(NXPlatform.profiles)){
   assert.equal(cuts.length,shots.length)
   assert.equal(cuts.at(-1).end,15)
   assert.ok(cuts.every((x,i)=>x.channel.id===p.id&&(!i||x.start===cuts[i-1].end)&&Number.isInteger(x.act.sfxKind)))
-  assert.equal(new Set(cuts.map(x=>x.act.sfxKind)).size,8)
+  assert.ok(new Set(cuts.map(x=>x.act.sfxKind)).size>=cuts.length-1)
   count++
  }
  if(p.id!=='tiktok')assert.ok(!NXPlatform.resolve({platform:p.id}).cta.includes('LINK'))

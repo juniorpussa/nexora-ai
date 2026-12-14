@@ -1,3 +1,4 @@
+import {identity} from './identity.mjs'
 import {mkdtemp,rm,writeFile,readFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {setTimeout as sleep} from 'node:timers/promises'
@@ -45,6 +46,14 @@ async function processJob(job){
       await writeFile(dir+'/'+file,data)
     }
     await render(dir,plan)
+    if(plan.broadcast===12){
+     const path='/rest/v1/nx_submissions?run=eq.studio-v11-single&user_id=eq.'+job.user_id+'&salt=eq.0&step=eq.'
+     const get=async step=>JSON.parse(await call(path+step+'&select=result'))[0]?.result
+     const approved=await get('authorized')
+     if(!approved?.hash||(await get('approved-sample'))?.hash!==approved.hash)throw Error('Amostra não aprovada')
+     const audit=await identity(dir,plan,Buffer.from(approved.photo.split(',')[1],'base64'),approved.title)
+     if(!audit.ok)throw Error('Identidade do SKU não confirmada')
+    }
     await call(bucket+'output/'+job.id+'-'+attempt+'.mp4','POST',await readFile(dir+'/out.mp4'),'video/mp4')
   }catch(e){
     state=attempt>=3?'failed':'queued'

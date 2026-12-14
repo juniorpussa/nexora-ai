@@ -12,7 +12,7 @@
   const opening=plan.matrix.indexOf(format.id)
   const hookMove=['tracking reveal','extreme macro pullback','first-person push','side dolly','whip focus','low-angle rise','orbital move','overhead descent','rack focus','lateral slide','rim-light reveal','crane down'][opening]
   const n=plan.shotCount
-  const actors=[1,Math.floor(n/2),n-2]
+  const actors=[1,n-2]
   const frames=Array.from({length:n},(_,i)=>i===n-1?450:Math.round(378*(i+1)/(n-1)))
   const channelShift=Math.abs(plan.channel.tempo)
   const palette=domain.pal+', '+domain.style
@@ -21,13 +21,13 @@
   const details=['reveal in context','size and scale','material or finish','construction detail','use context','side perspective','verified feature','purchase decision','final reveal']
   let plate=0
   const shots=frames.map((frame,i)=>{
-   const a=actors.indexOf(i),person=a>=0,role=person?'action':i===n-1?'hero':i===2||i===n-4?'macro':'product'
+   const a=actors.indexOf(i),person=a>=0,role=person?'action':i===n-1?'hero':i===2||n===8&&i===n-4?'macro':'product'
    const purpose=i===0?script.gancho.texto:i===n-1?plan.channel.cta:i===2?plan.evidence:i===actors[1]?plan.objection:plan.need
-   const action=person?[demo,'aproxima-se da superfície e indica o detalhe de '+plan.niche,'volta ao produto e indica a característica verificada'][a]:
+   const action=person?[demo,'retoma o gesto de '+demo+' e mostra o detalhe de '+plan.niche+' em uso'][a]:
     role==='hero'?'final hero orbit':i===0?hookMove+' in '+domain.style:details[++plate]
    const cam=domain.cam[(i+seed+channelShift)%domain.cam.length]
-   const setting='Same real location and key light throughout. Single continuous full frame. No panels, collage, extra packages or typography. '
-   const brief=person?'Adult '+cast[(offset+(a===2?0:a))%7]+', '+domain.ward+', '+moves[(a+format.id)%7]+', '+action+'. Visible articulated body movement. Keep product on the same support, do not cover label.':
+   const setting='Same location, support, left-to-right axis, lens family, wardrobe and key light throughout. Match the previous gesture and preserve orientation. Single continuous full frame. No panels, collage, extra packages or typography. '
+   const brief=person?'Adult '+cast[(offset+a)%7]+', '+domain.ward+', '+moves[(a+format.id)%7]+', '+action+'. Visible articulated body movement. Keep product on the same support, do not cover label.':
     (role==='hero'?'Hero orbit, soft rim light and gentle focus pull. ':role==='macro'?'Macro optical detail, label in focus, shallow background. ':i%2?'Slow dolly out. ':'Dolly in. ')+action
    return {channel:plan.channel,role,action,frame,purpose,accent:accents[script.theme]||'tap',phase:offset,brief:scene+setting+cam+'. '+brief+
     '. Intent only, never print: '+purpose+'. One exact reference item resting on a real supporting surface or worn naturally as appropriate. Maintain weight, contact shadows, scale, matching reflections, perspective, logo and original lettering. No levitation or pasted cutouts.'}
@@ -37,27 +37,30 @@
  }
  function edit(shots,blocks,beats){
   const n=shots.length
-  if(n<10||n>12||shots.at(-1).role!=='hero'||new Set(shots.map(s=>s.action)).size!==n)fail('Fontes independentes insuficientes.')
+  if(n<6||n>8||shots.at(-1).role!=='hero'||new Set(shots.map(s=>s.action)).size!==n)fail('Fontes independentes insuficientes.')
   const channel=shots[0].channel,words=blocks.flatMap(b=>b.words)
   const hero=Math.round(30*Math.max(12.5,Math.min(13,words.at(-channel.ctaWords).start)))
   const anchors=[...words.filter(w=>w.text.length>=5).map(w=>w.start),...beats].map(t=>Math.round(t*30))
-  // Reserve three complete action beats. Distribute the rest across evidence and context.
+  // Keep two uninterrupted actions at real time. Distribute the rest across evidence and context.
   const weights=shots.map((s,i)=>s.role==='action'||s.role==='hero'?0:s.role==='macro'?1.15:i===0?.92:1+((i+s.phase)%3-1)*.1)
   const total=weights.reduce((a,b)=>a+b,0)
-  let cursor=0,ideal=0
+  const periods=[62+(shots[0].phase%5),68+(channel.strategy%6)]
+  const reserved=periods[0]+periods[1]
+  if(shots.filter(s=>s.role==='action').length!==2)fail('Duas ações independentes obrigatórias.')
+  let cursor=0,ideal=0,actor=0
   return shots.map(({role,action,phase,accent},i)=>{
    const product=role!=='action',macro=role==='macro',final=i===n-1
-   const span=product?(hero-96)*weights[i]/total:32
+   const span=product?(hero-reserved)*weights[i]/total:periods[actor++]
    ideal+=span
    const at=Math.round(ideal),start=cursor
    const near=anchors.filter(x=>Math.abs(x-at)<=3).sort((a,b)=>Math.abs(a-at)-Math.abs(b-at))[0]
-   const end=final?450:i===n-2?hero:near??at
+   const end=final?450:i===n-2?hero:product&&shots[i+1].role!=='action'?near??at:at
    cursor=end
    const dur=(end-start)/30,sliceStart=.07+((i*17)%14)/100
-   const z=macro?1.085:final?1.055:1.04,toward=final||(i+phase)%2===0
+   const z=macro?1.13:final?1.07:product?1.09:1.018,toward=final||(i+phase)%2===0
    return {channel,tv12:true,clipIdx:i,cutIdx:i,start:start/30,end:end/30,dur,sliceStart,sliceEnd:sliceStart+dur*(product?1.06:1)/5,
     act:{key:action,product,useSfx:macro?[[accent,.26]]:null,heroFinal:final,v5Kind:final?'b3':!i?'b1':product?'bp':'b2',sfxKind:final?4:(i*3+channel.strategy)%8},
-    v5Move:{macro,settle:final,ramp:!product,pan:toward?14:-14,z0:toward?1.005:z,z1:toward?z:1.005,anchorY:.47}}
+    v5Move:{macro,settle:final,ramp:product&&!macro&&!final,pan:toward?14:-14,z0:toward?1.005:z,z1:toward?z:1.005,anchorY:.47}}
   })
  }
  async function cut(photo){

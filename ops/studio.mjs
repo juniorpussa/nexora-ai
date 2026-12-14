@@ -9,7 +9,7 @@ const image='fal-ai/nano-banana-pro/edit', video='fal-ai/kling-video/v3/pro/imag
 const run='studio-v11-single'
 const fail=message=>{throw new Error(message)}
 function slots(length){
- if(!Number.isInteger(length)||length<10||length>12)fail("Etapa fora do orçamento.")
+ if(!Number.isInteger(length)||length<6||length>8)fail("Etapa fora do orçamento.")
  const indices=Array.from({length},(_,i)=>i)
  return ['voice',...indices.map(i=>'frame'+i),...indices.map(i=>'clip'+i)]
 }
@@ -91,9 +91,22 @@ export async function studio({env,request},director){
   }
   if(plan.version!==12)fail('Autorização anterior preservada. Não reutilize em um orçamento novo.')
   const {slot,op}=body
-  if(op==='resume')return reply({version:12,photo:plan.photo,shots:plan.shots,tts:plan.tts,text:plan.text,title:plan.title,theme:plan.theme,direction:plan.direction,limit:plan.limit,cents:plan.cents,productId:plan.productId})
-  if(!slots(plan.shots.length).includes(slot))fail('Etapa inválida.')
+  const hero=plan.shots.length-1
+  const sampleCents=Math.ceil(plan.rows.filter(r=>['frame'+hero,'clip'+hero].includes(r.slot)).reduce((n,r)=>n+r.micro,0)/10000)
   const saved=async s=>(await read('done-'+s))?.result
+  const audio=(await read('approved-audio'))?.result
+  const sample=(await read('approved-sample'))?.result
+  if(op==='approveAudio'||op==='approveSample'){
+   const first=op==='approveAudio'
+   if(!online||env.NX_PAID_APPROVED!=='reviewed-v124'||body.hash!==plan.hash||body.consent!==true||body.cents!==(first?sampleCents:plan.cents)||!(await saved('voice'))?.times)fail('Confirme a aprovação e o limite.')
+   if(first?![0,1].includes(body.choice):(!audio||!(await saved('clip'+hero))?.url))fail('Falta aprovação da amostra.')
+   const prior=first?audio:sample
+   if(prior&&first&&body.choice!==prior.choice)fail('Confirme a trilha aprovada.')
+   if(!prior)await write(first?'approved-audio':'approved-sample',{at:Date.now(),hash:plan.hash,cents:body.cents,choice:body.choice})
+   return reply({approved:true})
+  }
+  if(op==='resume')return reply({version:12,hash:plan.hash,sampleCents,photo:plan.photo,shots:plan.shots,tts:plan.tts,text:plan.text,title:plan.title,theme:plan.theme,direction:plan.direction,limit:plan.limit,cents:plan.cents,productId:plan.productId})
+  if(!slots(plan.shots.length).includes(slot))fail('Etapa inválida.')
   const done=await saved(slot)
   if(done){
    if(op==='media'&&allowed(done.url)){
@@ -121,6 +134,7 @@ export async function studio({env,request},director){
    return reply({ready:true,times})
   }
   if(env.NX_PAID_APPROVED!=='reviewed-v124'||op!=='step'||!online||Date.now()-plan.at>3600000)fail('Nova etapa bloqueada. Verifique o worker e a autorização de 1 hora.')
+  if(slot!=='voice'&&(!audio||audio.hash!==plan.hash||(!['frame'+hero,'clip'+hero].includes(slot)&&sample?.hash!==plan.hash)))fail('Falta aprovação de áudio ou amostra.')
   if(await read('lock-'+slot))fail('Envio anterior sem recibo. Reenvio bloqueado para evitar duplicidade.')
   const dependency=slot==='voice'?null:slot.startsWith('frame')?'voice':'frame'+slot.slice(4)
   const parent=dependency?await saved(dependency):null

@@ -48,7 +48,7 @@ export function masterInputs(segments,loaded,audio,captions,seconds,product){
     for(let i=0;i<Math.min(audio.length,pcm.length/2);i++){pcm[2*i]=l[i];pcm[2*i+1]=r[i]}
   }
   const inputs=[...files].map(([url,clip])=>({name:clip+'.mp4',url}))
-  const sales=seconds===15&&segments.length>=10&&segments.length<=12&&segments.every(s=>s.tv12)
+  const sales=seconds===15&&segments.length>=6&&segments.length<=8&&segments.every(s=>s.tv12)
   if(segments.some(s=>s.tv12)&&(!sales||files.size!==segments.length))throw Error('Plano incompleto ou fontes repetidas.')
   inputs.push({name:'mix.raw',blob:new Blob([pcm],{type:'application/octet-stream'})},
     {name:'plan.json',blob:json({channel:sales?segments[0].channel:undefined,broadcast:sales?12:seconds===15&&segments.length===21&&segments.every(s=>s.tv11)?11:0,scenes,seconds,captions:captions.map(c=>({start:c.start,end:c.end,text:c.words.map(w=>w.text).join(' '),times:c.words.map(w=>w.start),accent:c.accent,y:c.y}))})})
