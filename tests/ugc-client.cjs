@@ -56,7 +56,8 @@ function findChrome() { return [process.env.NX_CHROME, "C:\\Program Files\\Googl
     const its = V.items(10, urls, kfs); return { urls: urls.slice(), n: urls.filter(Boolean).length, its: its.length, tot: its.reduce((a, x) => a + x.nxDur, 0), kfOpaque: kfs.every((k) => /^data:image\/jpeg/.test(k || "")), msgs: msgs.slice(-6) };
   });
   ok("generate() concluiu os 5 clipes ugc:i (sem erro)", !res.err && res.n === 5, res);
-  ok("v5_start recebeu o plano ugc:0..4", calls.starts.length >= 1 && JSON.stringify(calls.starts[0].plan) === JSON.stringify(["ugc:0", "ugc:1", "ugc:2", "ugc:3", "ugc:4"]), calls.starts[0]);
+  const stPlan = calls.starts.filter((x) => Array.isArray(x.plan)); /* o painel de recuperação pode chamar v5_start (gratuito) sem plano; o do generate() sempre traz o plano */
+  ok("v5_start do generate() recebeu o plano ugc:0..4", stPlan.length >= 1 && stPlan.every((x) => JSON.stringify(x.plan) === JSON.stringify(["ugc:0", "ugc:1", "ugc:2", "ugc:3", "ugc:4"])), calls.starts);
   const vids = calls.steps.filter((s) => /^video_/.test(s)), mocks = calls.steps.filter((s) => /^mockup:/.test(s));
   ok("só passos video_ugc:0..4 e mockups; nenhum video_b1/b2/bp/b3 nem still_*", vids.sort().join() === "video_ugc:0,video_ugc:1,video_ugc:2,video_ugc:3,video_ugc:4" && !calls.steps.some((s) => /^(still_|video_b|hand|cutout)/.test(s)), calls.steps);
   ok("cada clipe parte de um quadro RGB opaco JPEG (nunca recorte transparente/fundo preto)", res.kfOpaque === true, res);

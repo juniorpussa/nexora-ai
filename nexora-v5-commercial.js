@@ -877,7 +877,7 @@
     });
     var margin = Math.min(2, vids) * 0.35; return { items: items, base: Number(base.toFixed(2)), margin: Number(margin.toFixed(2)), total: Number((base + margin).toFixed(2)), videos: vids };
   }
-  function usdEstimate(sec) { var b = blocks(sec || 15), n = { b2: 0, bp: 0 }; if (layoutFor(sec || 15) === 3) return Number((0.04 + 0.15 * b.length + 0.35 * b.length).toFixed(2)); /* layout 3: 1 mockup + 1 clipe Kling por cena */ b.forEach(function (x) { if (x.kind === "b2") n.b2++; if (x.kind === "bp") n.bp++; }); var mock = 2 + n.bp; return Number((0.04 + 0.05 * (1 + n.b2 + n.bp) + 0.15 * mock + 0.70 + 0.35 * (n.b2 + n.bp + 1)).toFixed(2)); }
+  function usdEstimate(sec) { var b = blocks(sec || 15), n = { b2: 0, bp: 0 }; if (b.length && b[0].kind === "ugc") return Number((0.04 + 0.15 * b.length + 0.35 * b.length).toFixed(2)); /* layout 3: 1 mockup + 1 clipe Kling por cena */ b.forEach(function (x) { if (x.kind === "b2") n.b2++; if (x.kind === "bp") n.bp++; }); var mock = 2 + n.bp; return Number((0.04 + 0.05 * (1 + n.b2 + n.bp) + 0.15 * mock + 0.70 + 0.35 * (n.b2 + n.bp + 1)).toFixed(2)); }
   // v8.4.2 CUSTO COMPLETO ESTIMADO de uma produção (US$). fal (pool controlado no servidor) + vozes (ElevenLabs) + OpenRouter (diretor/roteiro/SEO/auditorias de visão). A auditoria temporal de 10 quadros por clipe é 100% LOCAL (canvas, sem chamada paga).
   var EXT_USD = { voz_por_1000_caracteres: 0.30, openrouter_chamada: 0.004, openrouter_visao_chamada: 0.006 };
   function fullCost(sec, chars) {

@@ -3411,7 +3411,8 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       return pools[activePlat] || pools.tiktok;
     }
 
-    window.buildAidaScript = buildAidaScript; function buildAidaScript(prodName, sec) {
+    window.buildAidaScript = buildAidaScript; function buildAidaScript(prodName, sec) { var t = buildAidaScriptLegacy(prodName, sec); try { return window.nxUgcSafe ? window.nxUgcSafe(t, prodName, sec) : t; } catch (e) { return t; } }
+    function buildAidaScriptLegacy(prodName, sec) {
       let cleanProd = String(prodName || "").replace(/\s+/g, " ").replace(/[,;:.\-–—]+$/g, "").trim();
       const _stopEnd = /(?:^|\s)(?:de|da|do|das|dos|em|na|no|com|e|ou|para|a|o|as|os|al|el|del|la|le|los|las|van|von|di|du|des|of|the|and)$/i;
       for (let _g = 0; _g < 4 && _stopEnd.test(cleanProd); _g++) cleanProd = cleanProd.replace(_stopEnd, "").trim();
@@ -17354,6 +17355,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     if (!txt || txt.length < 60 || txt.length > 1000) return false;
     if (/acabamento tech|tecnologia atual/i.test(txt)) return false;
     if (/R\$\s*\d/.test(txt)) return false;
+    if (window.nxUgcGate && !window.nxUgcGate(txt, prod, 0).ok) return false; /* v9.3.1: gate duro UGC (rótulo/gramagem/visual) em todas as tentativas */
     if (loose) return true; // 2ª tentativa: aceita roteiro novo da IA sem exigir o nome literal
     // v48: compara com o nome SEM marcas (o backend remove Invicta, Rolex, Apple...)
     const cleanProd = typeof window.nexoraScrubBrands === "function" ? window.nexoraScrubBrands(prod) : prod;
@@ -17710,7 +17712,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (ug.ok && ug.texto.length >= rg.min && ug.texto.length <= rg.max && !window.NX_DIRECTOR.clicheHits(ug.texto, prod).length) nxDirScript = { text: ug.texto, gancho: null, ugc: ug.arquetipo.nome };
       }
     } catch (e) { /* mantém o roteiro do diretor */ }
-    const instantText = (nxSportSupp && !nxDirScript) ? nxNormalizeCtaImperative(shieldTikTokCta(window.NX_SPORT_MANIFEST_SCRIPT(shortProductName(prod), sec))) : nxDirScript ? nxNormalizeCtaImperative(shieldTikTokCta(nxDirScript.text)) : nxNormalizeCtaImperative(shieldTikTokCta(buildNicheScript(prod, sec)));
+    const instantText0 = (nxSportSupp && !nxDirScript) ? nxNormalizeCtaImperative(shieldTikTokCta(window.NX_SPORT_MANIFEST_SCRIPT(shortProductName(prod), sec))) : nxDirScript ? nxNormalizeCtaImperative(shieldTikTokCta(nxDirScript.text)) : nxNormalizeCtaImperative(shieldTikTokCta(buildNicheScript(prod, sec)));
+    const instantText = (window.nxUgcSafe ? window.nxUgcSafe(instantText0, prod, sec, nxDirInput) : instantText0); /* v9.3.1: gate duro — rótulo/ficha/visual ⇒ regenera UGC antes de exibir */
     window.__nxApprovedScript = { texto: instantText, fonte: nxSportSupp ? "manifesto esportivo (travado)" : nxDirScript ? (nxDirScript.ugc ? "UGC — " + nxDirScript.ugc : "diretor") : "gerador de nicho (sem diretor)", aprovado: !!nxDirScript, motivos: [], palavras: window.NX_DIRECTOR ? window.NX_DIRECTOR.countWords(instantText) : null };
     const ta = $("inlineVoiceScript");
     if (ta) {
@@ -17740,6 +17743,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           window.__nxApprovedScript = { texto: ap.texto, fonte: ap.fonte, aprovado: ap.ok, motivos: ap.motivos, palavras: ap.palavras, substituido: ap.substituido };
           cleanAi = nxNormalizeCtaImperative(shieldTikTokCta(ap.texto));
         }
+        if (window.nxUgcGate && !window.nxUgcGate(cleanAi, prod, sec).ok) cleanAi = instantText; /* v9.3.1: IA com rótulo/gramagem/visual/fora da faixa nunca substitui o UGC aprovado */
         ta.value = cleanAi;
         ta.dataset.autoGen = "nx";
         ta.dispatchEvent(new Event("input", { bubbles: true }));
@@ -17778,6 +17782,32 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     return pick + " " + t;
   }
   window.NX_ENSURE_IMPACT_HOOK = nxEnsureImpactHook;
+  // v9.3.1 — GATE DURO DA NARRAÇÃO UGC (botão "Gerar Narração Persuasiva" e AIDA): rejeita rótulo/gramagem/embalagem/descrição visual/clichê/fora da faixa e REGENERA antes de exibir
+  const NX_GATE_EXTRA = /gramas?(?![a-zà-ú])|detalhes?\s+gr[áa]ficos?|informa[çc][õo]es?\s+como|conhe[çc]a(?![a-zà-ú])|inscri[çc][ãa]o/i;
+  window.nxUgcGate = function (text, prod, sec) {
+    const D = window.NX_DIRECTOR, t = String(text || "").replace(/\s+/g, " ").trim(), why = [];
+    if (!t) return { ok: false, why: ["vazio"] };
+    let x = t; const nm = String(prod || "").trim(); if (nm.length > 2) { try { x = x.split(nm).join(" "); } catch (_) {} }
+    if (NX_GATE_EXTRA.test(x)) why.push("rótulo/gramagem");
+    if (D) {
+      if (D.labelHits) D.labelHits(t, prod).forEach((h) => why.push(h));
+      if (D.clicheHits) D.clicheHits(t, prod).forEach((h) => why.push(h));
+      if (D.VISUAL_ONLY && D.VISUAL_ONLY.test(x)) why.push("descrição visual");
+      if (sec && D.charRange) { const r = D.charRange(sec); if (sec <= 12) r.min = 185; /* botão Narração Persuasiva: 10 s = 185–200 */ if (t.length < r.min || t.length > r.max) why.push("fora da faixa " + r.min + "–" + r.max); }
+    }
+    return { ok: why.length === 0, why: why };
+  };
+  window.nxUgcRegen = function (prod, sec, input) {
+    const D = window.NX_DIRECTOR; if (!D) return "";
+    const inp = input || { title: prod, description: "" };
+    for (let i = 0; i < 24; i++) {
+      try { const r = D.scriptFor(inp, sec, { seed: String(window.__nxVariationSeed || Date.now()) + ":ugc" + i, minChars: sec <= 12 ? 185 : 0, usedHooks: window.__nxUsedHooks || [] }); if (r && r.text && window.nxUgcGate(r.text, prod, sec).ok) return r.text; } catch (_) {}
+    }
+    return "";
+  };
+  window.nxUgcSafe = function (text, prod, sec, input) {
+    try { if (window.nxUgcGate(text, prod, sec).ok) return text; const g = window.nxUgcRegen(prod, sec, input); return g || text; } catch (_) { return text; }
+  };
   // v139: concordância do imperativo comercial ("você") na resposta do botão Gerar Narração Persuasiva:
   // "garante o seu"→"garanta o seu", "não perde tempo"→"não perca tempo", "toca no botão"→"toque no botão", "clica"→"clique", "Para tudo e garante"→"Garanta".
   function nxNormalizeCtaImperative(txt) {
@@ -19228,7 +19258,7 @@ window.NX_PERSONAL_CARE_RX = /\b(cortador(es)?\s+de\s+unhas?|corta\s*unhas?|alic
 </script>
 <script src="./nexora-saas.js?v=118"></script>
   <script src="./nexora-cinema-ui.js?v=189"></script>
-  <script src="./nexora-director.js?v=1000"></script>
+  <script src="./nexora-director.js?v=1031"></script>
   <script src="./nexora-router.js?v=670"></script>
   <script src="./nexora-modular.js?v=821"></script>
   <script src="./nexora-ugc.js?v=1010"></script>
