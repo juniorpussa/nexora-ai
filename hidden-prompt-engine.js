@@ -1,16 +1,19 @@
 /* NEXORA — HIDDEN PROMPT ENGINE (somente backend; NUNCA expor ao frontend/usuário).
  * Constrói o prompt visual cinematográfico 9:16 (UGC comercial) a partir do PNG limpo do produto + dados do anúncio.
- *   Passo A: briefing estruturado (Gemini Flash multimodal COM a imagem PNG quando há GEMINI_API_KEY; senão/falha → fallback determinístico CAUTELOSO)
- *   Passo B: montagem determinística no molde blindado universal (10/15/20/30 s, régua fixa de cortes, PROGRESSÃO NARRATIVA sem repetição)
+ *   Passo A: briefing estruturado (Gemini Flash multimodal COM a imagem PNG quando há GEMINI_API_KEY; senão/falha → fallback determinístico CAUTELOSO por nicho)
+ *   Passo B: montagem determinística no molde blindado universal (8 piloto, 10/15/20/30 s, régua fixa de cortes, PROGRESSÃO NARRATIVA sem repetição)
  *   Passo C: validador nota 10 (auto-correção; erro descritivo se não for possível)
- * CommonJS. NÃO gera vídeo e NÃO está ligado à rota de produção. A chave vem de process.env / opts.env (o backend carrega o .env; este módulo não lê arquivos).
+ * v9.5 — UNIVERSAL e PRODUTO-ESTRELA: o produto é o protagonista de todos os planos principais (luz limpa, detalhes nítidos, zoom suave nos acabamentos, rotação leve);
+ * cenário e ação coerentes com o USO REAL do produto (nunca cenário aleatório; líquido/recipiente sempre coerente, nunca vazio); CORTES SECOS (sem whoosh, sem whip-pan, sem borrão/espelhamento);
+ * ZERO texto na tela, legenda, narração e música (só o som ambiente natural da cena), para a edição posterior.
+ * CommonJS. NÃO gera vídeo e NÃO está ligado à rota de produção por si só. A chave vem de process.env / opts.env (o backend carrega o .env; este módulo não lê arquivos).
  * Rede: com chave presente o Gemini é tentado por padrão (prioridade multimodal); passe { allowNetwork: false } para forçar o modo offline (o teste faz isso).
  * GRAMÁTICA dos campos do briefing (o montador depende disso): setting/surface = sintagma nominal COM artigo ("a bright kitchen…"); hook/context/usage/usage2/reaction = verbo na 3ª pessoa
- * ("opens the lid…"); detail/detail2/result = sintagma nominal ("the fabric and stitching…"). withArticle()/verbPhrase() normalizam respostas do Gemini. */
+ * ("opens the lid…"); detail/detail2/result = sintagma nominal ("the fabric and stitching…"). withArticle()/verbPhrase()/nounPhrase() normalizam respostas do Gemini. */
 "use strict";
 
 /* régua fixa: duração → { cortes, blocos de tempo } */
-/* 8 s = PILOTO (Etapa 2: 1 clipe único do fornecedor, 5 blocos / 5 cortes); 10–30 s = régua oficial (montagem V5 em etapa futura) */
+/* 8 s = PILOTO (1 clipe único do fornecedor, 5 blocos / 5 cortes); 10–30 s = régua oficial (montagem V5 em etapa futura para > clipe único) */
 const RULER = { 8: { cuts: 5, blocks: 5 }, 10: { cuts: 7, blocks: 6 }, 15: { cuts: 10, blocks: 7 }, 20: { cuts: 14, blocks: 8 }, 30: { cuts: 18, blocks: 9 } };
 /* progressão narrativa dos blocos CENTRAIS (entre o gancho e o hero): cada bloco tem um FOCO distinto */
 const PHASES = { 3: ["demo", "detail", "reaction"], 4: ["context", "demo", "detail", "reaction"], 5: ["context", "demo", "detail", "demo2", "reaction"], 6: ["context", "demo", "detail", "demo2", "detail2", "reaction"], 7: ["context", "demo", "detail", "demo2", "detail2", "benefit", "reaction"] };
@@ -23,20 +26,24 @@ const stripEnd = (s) => norm(s).replace(/[.;:,\s]+$/, "");
 const withArticle = (s) => { s = stripEnd(s); if (!s) return s; return /^(a|an|the|his|her|their|some|two|three)\s/i.test(s) ? s : (/^[aeiou]/i.test(s) ? "an " : "a ") + s; };
 const verbPhrase = (s) => { s = stripEnd(s).replace(/^(the\s+)?creator\s+/i, "").replace(/^(to)\s+/i, ""); return s.charAt(0).toLowerCase() + s.slice(1); };
 const nounPhrase = (s) => { s = stripEnd(s).replace(/^(a\s+)?close[- ]?up (of|on)\s+/i, "").replace(/^(a\s+)?macro (of|on)\s+/i, ""); return s.charAt(0).toLowerCase() + s.slice(1); };
+/* áudio: SOMENTE som ambiente natural (foley). Qualquer trecho de música/trilha/batida/narração vindo do briefing é descartado */
+const MUSIC_RX = /\b(music|musical|soundtrack|beat|groove|melody|song|pop|rock|edm|electronic|synth|bass|drum|percussion|jingle|narrat\w*|voice|vocal\w*|speech|spoken|talk\w*)\b/i;
+const FOLEY_DEFAULT = "natural room ambience, the product being handled and soft movement sounds";
+function foleyOnly(s) { let t = stripEnd(s).replace(/^(real\s+)?(ambient\s+)?foley( of| sounds?:?)?\s*/i, ""); const parts = t.split(/[;,]\s*/).map((x) => x.trim()).filter((x) => x && !MUSIC_RX.test(x)); return parts.length ? parts.join(", ") : FOLEY_DEFAULT; }
 
-/* ───────── Passo A — fallback determinístico por nicho (ações genéricas do USO; nada sobre rótulo/estampa/formato) ───────── */
+/* ───────── Passo A — fallback determinístico por nicho (cenário/ação do USO REAL; nada sobre rótulo/estampa/formato) ───────── */
 const NICHES = [
-  { id: "supplement", rx: /creatina|whey|suplement|prote[ií]na|bcaa|pr[ée]-?treino|col[aá]geno|vitamina|termog[eê]nico|hipercal/i, en: "sports supplement",
-    persona: "Brazilian man in his late 20s, athletic build, short dark hair, relaxed natural smile, fitted gym t-shirt and cap",
-    setting: "a bright real home kitchen with daylight from a window, a shaker and a glass of water on the counter",
-    hook: "abruptly pulls the product into frame with one hand and shakes it once toward the camera",
-    context: "puts the shaker bottle and a glass of water on the counter and gets the product ready for his pre-workout routine",
-    usage: "opens the product and measures a portion into the shaker bottle", usage2: "adds water, closes the shaker and shakes it hard",
-    detail: "the opened product in his hand and the portion being measured, sharp and close", detail2: "the mixture swirling inside the transparent shaker, with droplets and motion visible",
-    result: "the creator taking a long satisfied drink", reaction: "flexes lightly and grins at the camera with a satisfied nod",
-    surface: "a light wooden kitchen counter with soft daylight from a window",
-    audio: "energetic modern gym-pop beat with punchy bass; real foley of a lid twisting open, a scoop tapping a container, water and ice splashing in a shaker" },
-  { id: "watch", rx: /rel[oó]gio|watch|smartwatch|pulseira|cronograf/i, en: "wristwatch",
+  { id: "supplement", rx: /creatina|whey|suplement|prote[ií]na|bcaa|pr[ée]-?treino|col[aá]geno|vitamina|termog[eê]nico|hipercal|energ[eé]tico|isot[oô]nico|barra de prote/i, en: "sports supplement / fitness nutrition",
+    persona: "Brazilian man in his late 20s, athletic build, short dark hair, relaxed natural smile, fitted gym t-shirt",
+    setting: "a bright real gym with natural light, a bench and weights in the background",
+    hook: "steps into frame mid-workout, holds the product up next to his face and shakes it once",
+    context: "finishes a hard set, wipes his face and walks to the bench where a shaker bottle and a towel are waiting",
+    usage: "opens the product, measures a portion into a shaker bottle already filled with water, closes it and shakes it hard", usage2: "keeps the shaker clearly full of the mixed drink and shakes it once more",
+    detail: "the opened product and the portion being measured, sharp and close", detail2: "the shaker visibly full of the mixed drink, with droplets and swirling liquid",
+    result: "the creator drinking from the visibly full shaker after the workout", reaction: "drinks from the visibly full shaker, wipes his forehead and grins at the camera",
+    surface: "a gym bench with soft natural light",
+    foley: "a lid twisting open, a scoop tapping a container, water pouring and a shaker rattling" },
+  { id: "watch", rx: /rel[oó]gio|watch|smartwatch|cronograf/i, en: "wristwatch",
     persona: "Brazilian man in his early 30s, trimmed beard, confident casual look, fitted dark polo or rolled-sleeve shirt",
     setting: "a real sunlit city street terrace with a cafe table and natural light",
     hook: "snaps his wrist up into the camera so the watch flashes in the light",
@@ -45,18 +52,48 @@ const NICHES = [
     detail: "the watch on the wrist in tight macro, with light sliding across the case and dial", detail2: "the strap and the clasp while the wrist moves naturally",
     result: "the creator glancing at the watch with a confident look", reaction: "nods confidently and raises the wrist toward the camera",
     surface: "a dark wooden table with soft natural side light",
-    audio: "confident upbeat electronic groove with crisp percussion; real foley of a strap buckle clicking, a button press, a wrist brushing a sleeve" },
-  { id: "fragrance", rx: /body\s*splash|perfume|col[oô]nia|fragr[aâ]ncia|spray corporal|desodorante|hidratante|creme|[oó]leo|shampoo|condicionador|sabonete|skincare|s[ée]rum/i, en: "personal care / fragrance",
-    persona: "Brazilian woman in her mid 20s, natural makeup, loose wavy hair, warm genuine smile, light summer outfit",
+    foley: "a strap buckle clicking, a button press, a wrist brushing a sleeve" },
+  { id: "pet", rx: /\bpet\b|cachorro|c[aã]o\b|gato|coleira|ra[cç][aã]o|petisco|caminha para|arranhador/i, en: "pet products",
+    persona: "Brazilian woman in her late 20s, friendly relaxed look, casual clothes, warm smile",
+    setting: "a bright real living room with a pet bed, a window and a happy dog or cat nearby",
+    hook: "holds the product up toward the camera while the pet looks at it curiously",
+    context: "kneels down beside the pet and gets the product ready to use with it",
+    usage: "uses the product with the pet in its real way", usage2: "continues the interaction, rewarding or caring for the pet with it",
+    detail: "the product in her hands next to the pet, with its material and finish clearly visible", detail2: "the pet interacting naturally with the product",
+    result: "the pet calmly enjoying the product", reaction: "laughs softly and pets the animal, then smiles at the camera",
+    surface: "a clean wooden floor or low table beside the pet bed in soft daylight",
+    foley: "a bag or lid opening, soft paws on the floor, a gentle tap of the product on a surface" },
+  { id: "baby", rx: /beb[eê]|infantil|crian[cç]a|mamadeira|fralda|chupeta|carrinho de beb/i, en: "baby and kids",
+    persona: "Brazilian mother or father in their early 30s, gentle caring look, casual home clothes, warm smile",
+    setting: "a bright, tidy real nursery or living room with soft natural light",
+    hook: "lifts the product toward the camera with a gentle, delighted look",
+    context: "settles on the sofa or by the crib and gets the product ready for the child's routine",
+    usage: "uses the product exactly as intended in the child's daily routine", usage2: "continues with a second clear, safe gesture of real use",
+    detail: "the product in the parent's hands, with its soft materials and finish clearly visible", detail2: "the product in use, calm and safe, with a shallow depth of field",
+    result: "the calm, content result of the routine", reaction: "smiles tenderly and nods at the camera",
+    surface: "a clean white table or changing station in soft window light",
+    foley: "a gentle click or zip, soft fabric movement, a soft tap on a surface" },
+  { id: "fragrance", rx: /body\s*splash|perfume|col[oô]nia|fragr[aâ]ncia|spray corporal|desodorante|hidratante|creme|[oó]leo|shampoo|condicionador|sabonete|skincare|s[ée]rum|maquiagem|batom|base facial|esmalte|protetor solar/i, en: "beauty / personal care",
+    persona: "Brazilian woman in her mid 20s, natural makeup, loose wavy hair, warm genuine smile, light outfit",
     setting: "a bright real bedroom with a vanity, soft natural window light and a plant in the background",
     hook: "lifts the product toward the camera with a quick playful flick and a surprised smile",
     context: "finishes getting ready in front of the mirror and reaches for the product on the shelf",
-    usage: "opens the product and applies it lightly", usage2: "applies it on her wrist and neck and smells it with her eyes closed",
+    usage: "opens the product and applies it lightly", usage2: "applies it on her wrist, neck or skin and enjoys the result up close",
     detail: "the product in her hand while the cap comes off or the nozzle is pressed, with light catching its surface", detail2: "the fine mist or texture as it is applied, with a soft blurred background",
-    result: "the creator opening her eyes with a delighted look", reaction: "smiles at the camera and gives a small happy nod",
+    result: "the creator looking pleased at her skin or at the product", reaction: "smiles at the camera and gives a small happy nod",
     surface: "a white vanity tray beside a small flower in soft window light",
-    audio: "bright feel-good pop beat with light claps; real foley of a cap popping off, a fine spray mist, fabric rustling" },
-  { id: "apparel", rx: /camiseta|cal[çc]a|jeans|vestido|blusa|jaqueta|bermuda|moletom|t[eê]nis|bota|sand[aá]lia|bolsa|mochila|biqu[ií]ni/i, en: "apparel / fashion",
+    foley: "a cap popping off, a fine spray or a soft cream press, fabric rustling" },
+  { id: "fitnessgear", rx: /halter|el[aá]stico|tapete de yoga|corda de pular|bicicleta|bola de|luva de|caneleira|garrafa t[eê]rmica|squeeze|mochila de treino|esteira|faixa el|colchonete|roda abdominal|kettlebell|barra fixa/i, en: "fitness and sports gear",
+    persona: "Brazilian athletic adult in their late 20s, sporty outfit, confident natural smile",
+    setting: "a real sunlit park or outdoor track, or a bright home gym, with natural light",
+    hook: "snaps the product into frame in mid-movement and holds it toward the camera",
+    context: "gets ready for a workout, setting up the product in the exact spot where it is used",
+    usage: "uses the product in a real exercise movement", usage2: "continues with a second, different exercise or use of the same product",
+    detail: "the product under tension or in motion, with its material and finish sharp and close", detail2: "the product's grip, seams or mechanism in action",
+    result: "the creator finishing the set, energized, with the product in hand", reaction: "catches his breath, smiles and nods to the camera",
+    surface: "a clean mat or wooden floor in natural light",
+    foley: "an exercise movement, controlled breathing, the product tapping the floor or mat" },
+  { id: "apparel", rx: /camiseta|cal[çc]a|jeans|vestido|blusa|jaqueta|bermuda|moletom|t[eê]nis|bota|sand[aá]lia|biqu[ií]ni|meia|cueca|saia|short|casaco|chinelo|sapato/i, en: "apparel / fashion",
     persona: "Brazilian young adult with a natural everyday look, easy smile, styled hair, wearing a simple coherent outfit",
     setting: "a real bedroom with a full-length mirror and daylight from a window",
     hook: "whips the item toward the camera and holds it up with an excited look",
@@ -65,8 +102,8 @@ const NICHES = [
     detail: "the fabric, the stitching and the fit as the creator moves", detail2: "the item in motion, with the fabric flowing naturally as the creator turns",
     result: "the creator checking the fit in the mirror", reaction: "gives a satisfied nod to the camera",
     surface: "a neutral bed with natural window light",
-    audio: "upbeat street-pop beat with a snappy snare; real foley of fabric swishing, a zipper, footsteps" },
-  { id: "tech", rx: /fone|bluetooth|carregador|cabo|c[aâ]mera|caixa de som|mouse|teclado|smart|usb|power\s*bank|tablet/i, en: "consumer electronics",
+    foley: "fabric swishing, a zipper or buckle, footsteps on the floor" },
+  { id: "tech", rx: /fone|bluetooth|carregador|cabo|c[aâ]mera|caixa de som|mouse|teclado|smart|usb|power\s*bank|tablet|capinha|suporte para celular|webcam|microfone|ring light|fonte|adaptador/i, en: "consumer electronics",
     persona: "Brazilian young adult, casual tech-savvy look, natural expression, t-shirt and short hair",
     setting: "a real desk setup next to a window with daylight, a laptop and a notebook in the background",
     hook: "snaps the device into frame with one hand and taps it once",
@@ -75,28 +112,58 @@ const NICHES = [
     detail: "the device in his hands, with its buttons and surface catching the light", detail2: "the device working during use, with an indicator or movement visible",
     result: "the device working smoothly in the creator's hands", reaction: "smiles, impressed, and nods at the camera",
     surface: "a clean desk with a soft daylight edge",
-    audio: "modern upbeat electronic beat with a clean kick; real foley of a click, a connector plugging in, a soft tap on the desk" },
-  { id: "home", rx: /panela|frigideira|fritadeira|liquidificador|cozinha|organizador|vela|difusor|lumin[aá]ria|escova|esponja|limpeza|toalha|len[cç]ol/i, en: "home and kitchen",
+    foley: "a click, a connector plugging in, a soft tap on the desk" },
+  { id: "tools", rx: /ferramenta|furadeira|parafus|chave de|alicate|martelo|trena|automotiv|\bcarro\b|\bmoto\b|pneu|lanterna|serra|lixadeira|pistola|mangueira|jardim/i, en: "tools / auto / DIY",
+    persona: "Brazilian man in his mid 30s, practical look, work shirt or casual clothes, confident calm expression",
+    setting: "a real garage or workshop with a workbench and natural light from an open door",
+    hook: "lifts the product into the camera with a firm confident motion",
+    context: "gets the work area ready and takes the product in hand for the task",
+    usage: "uses the product on a real task for which it is made", usage2: "continues with a second step of the same job",
+    detail: "the product's working part and build quality, sharp and close", detail2: "the product in action on the material or surface",
+    result: "the clean, finished result of the job", reaction: "inspects the result, nods and looks at the camera satisfied",
+    surface: "a sturdy wooden workbench in natural light",
+    foley: "a firm click, the tool working on the material, an object set on a workbench" },
+  { id: "food", rx: /caf[eé]|\bch[aá]\b|snack|biscoito|chocolate|molho|tempero|suco|refrigerante|cerveja|vinho|granola|mel\b|azeite|doce|bebida/i, en: "food and drink",
+    persona: "Brazilian adult in their late 20s, friendly relaxed look, casual home clothes, genuine appetite and smile",
+    setting: "a bright real kitchen or dining table with daylight and fresh ingredients around",
+    hook: "lifts the product toward the camera with an appetizing, eager smile",
+    context: "gets a plate, cup or glass ready on the table for the product",
+    usage: "opens the product and serves it properly", usage2: "prepares or pours it so the glass, cup or plate is clearly filled",
+    detail: "the texture, color and freshness of the food or drink, sharp and close", detail2: "the serving, with steam, pouring or crumbs adding real motion",
+    result: "the creator about to enjoy a full, well-served portion", reaction: "tastes it and reacts with a genuine happy expression",
+    surface: "a wooden table with the product and a full serving in soft daylight",
+    foley: "a package opening, liquid pouring into a glass, cutlery or a cup set on the table" },
+  { id: "jewelry", rx: /colar|brinco|\banel\b|joia|jóia|bolsa|carteira|[oó]culos|\bmochila\b|bon[eé]|cinto|len[cç]o|necessaire/i, en: "fashion accessories / bags / jewelry",
+    persona: "Brazilian woman in her late 20s, stylish natural look, light makeup, confident smile",
+    setting: "a bright real bedroom or boutique-style corner with a mirror and soft daylight",
+    hook: "lifts the accessory toward the camera so the light catches its finish",
+    context: "stands in front of the mirror and picks the accessory to complete her outfit",
+    usage: "puts it on or loads it and adjusts it carefully", usage2: "moves naturally to show how it sits, opens or closes",
+    detail: "the clasp, stitching or finish of the accessory in tight macro, with light sliding across it", detail2: "the accessory worn or carried while the creator moves",
+    result: "the creator admiring the complete look in the mirror", reaction: "smiles at the reflection and then at the camera",
+    surface: "a light wooden shelf or marble tray in soft window light",
+    foley: "a clasp clicking, a zipper or snap closing, soft fabric movement" },
+  { id: "home", rx: /panela|frigideira|fritadeira|liquidificador|cozinha|organizador|vela|difusor|lumin[aá]ria|escova|esponja|limpeza|toalha|len[cç]ol|travesseiro|cortina|tapete|garrafa|marmita|pote|faca|copo|aspirador|vassoura/i, en: "home and kitchen",
     persona: "Brazilian adult with a warm friendly look, casual home clothes, natural smile",
-    setting: "a real lived-in kitchen with daylight and everyday items around",
+    setting: "a real lived-in kitchen or living room with daylight and everyday items around",
     hook: "lifts the product toward the camera with a surprised look",
     context: "walks in facing a small everyday chore and takes the product in hand",
     usage: "starts using it for its real purpose", usage2: "continues the task with a second clear practical gesture",
     detail: "the product at work on the surface being handled", detail2: "the product's finish and movement in the creator's hands during use",
     result: "the finished, clearly improved result of the task", reaction: "smiles, relieved and satisfied, toward the camera",
     surface: "a clean kitchen counter by a window with natural light",
-    audio: "cheerful upbeat acoustic-pop beat with claps; real foley of a drawer sliding, water running, an object set on a counter" }
+    foley: "a drawer sliding, water running, an object set on a counter" }
 ];
 const GENERIC = { id: "generic", en: "general consumer product",
   persona: "Brazilian adult in their late 20s, natural everyday look, warm genuine smile, casual coherent clothing",
-  setting: "a real, bright, lived-in room with natural window light and everyday items in the background",
+  setting: "a real, bright, lived-in place where this kind of product is naturally used, with natural window light",
   hook: "snaps the product into the frame with one hand and shows it straight to the camera",
-  context: "settles into the space and picks the product up to start using it",
+  context: "settles into the space and picks the product up to start using it exactly as intended",
   usage: "starts using the product exactly as intended", usage2: "continues with a second clear practical gesture of real use",
   detail: "the product in the creator's hands during use, with light on its surface", detail2: "the product in motion during use, with a shallow depth of field",
   result: "the visible result of using the product", reaction: "reacts naturally with a satisfied smile and a small nod toward the camera",
   surface: "a clean wooden table with soft natural daylight",
-  audio: "energetic modern feel-good beat with a punchy kick; real foley of the product being handled, a light tap on a surface, fabric movement" };
+  foley: "the product being handled, a light tap on a surface, soft fabric movement" };
 
 /* âncora CAUTELOSA: só usa cores/materiais/formatos citados EXPLICITAMENTE no título/descrição; nunca chuta rótulo, estampa, tampa ou formato */
 const KW = [[/vermelh/, "red"], [/azul/, "blue"], [/preto|preta/, "black"], [/branc/, "white"], [/verde/, "green"], [/rosa/, "pink"], [/dourad/, "gold"], [/prateado/, "silver"], [/amarel/, "yellow"], [/roxo|lil[aá]s/, "purple"], [/laranja/, "orange"], [/cinza/, "gray"], [/marrom/, "brown"], [/transparente/, "transparent"],
@@ -108,12 +175,14 @@ function fallbackAnchor(title, description) {
 }
 function detectNiche(title, description, category) {
   const text = norm([title, category, description].join(" "));
+  const byTitle = norm([title, category].join(" "));
+  for (let i = 0; i < NICHES.length; i++) if (NICHES[i].rx.test(byTitle)) return NICHES[i]; /* título/categoria têm prioridade sobre a descrição (evita "pote" na descrição virar cozinha) */
   for (let i = 0; i < NICHES.length; i++) if (NICHES[i].rx.test(text)) return NICHES[i];
   return GENERIC;
 }
 function fallbackBrief(input) {
   const n = detectNiche(input.title, input.description, input.category);
-  return { niche: n.en, productVisualAnchor: fallbackAnchor(input.title, input.description), creatorPersona: n.persona, realWorldSetting: n.setting, hookAction: n.hook, contextAction: n.context, usageAction: n.usage, usageAction2: n.usage2, detailShot: n.detail, detailShot2: n.detail2, resultOrBenefitVisual: n.result, reactionAction: n.reaction, heroClosingSurface: n.surface, audioAtmosphere: n.audio, source: "deterministic" };
+  return { niche: n.en, productVisualAnchor: fallbackAnchor(input.title, input.description), creatorPersona: n.persona, realWorldSetting: n.setting, hookAction: n.hook, contextAction: n.context, usageAction: n.usage, usageAction2: n.usage2, detailShot: n.detail, detailShot2: n.detail2, resultOrBenefitVisual: n.result, reactionAction: n.reaction, heroClosingSurface: n.surface, audioAtmosphere: n.foley, source: "deterministic" };
 }
 
 /* ───────── Passo A — Gemini Flash multimodal (PNG + dados), prioridade quando há chave ───────── */
@@ -133,8 +202,10 @@ async function loadPngBase64(input) {
 async function geminiBrief(input, env) {
   const key = (env && env.GEMINI_API_KEY) || (typeof process !== "undefined" && process.env && process.env.GEMINI_API_KEY);
   if (!key || typeof fetch !== "function") return null;
-  const prompt = "Look at the attached product image (if present) together with the listing data. Return STRICTLY a valid JSON object (no markdown) with these string keys, all in English, concise, no prices, no brand names, no on-screen text. GRAMMAR MATTERS: keys marked VERB must be a verb phrase in 3rd-person present that continues the sentence 'the creator ...' (e.g. 'opens the lid and smells it'); keys marked NOUN must be a noun phrase without a leading 'close-up' (e.g. 'the stitching and the fabric texture'); keys marked PLACE must be a noun phrase with an article (e.g. 'a sunny kitchen with a wooden table'). " +
-    "niche (detected category); productVisualAnchor (exact short physical description of the object IN THE IMAGE: color, shape, material, cap/details; NEVER invent brands, labels or text that you cannot see); creatorPersona (realistic Brazilian creator suited to the niche: age, style, natural expression, coherent clothes); realWorldSetting (PLACE: real lit environment, never a generic black studio); hookAction (VERB: immediate physical action in the first 1.5s holding/showing the product); contextAction (VERB: preparing/starting to use the product in the setting); usageAction (VERB: first concrete practical demonstration step); usageAction2 (VERB: a DIFFERENT second use step, never a repeat); detailShot (NOUN: close visual proof such as texture, finish, movement or function); detailShot2 (NOUN: another DIFFERENT close detail); resultOrBenefitVisual (NOUN: clear visible result or benefit); reactionAction (VERB: natural approval reaction); heroClosingSurface (PLACE: real coherent surface where the product ends as hero in the last 1.5-2s); audioAtmosphere (energetic soundtrack style + 3 real ambient foley sounds, no speech).\n" +
+  const prompt = "Look at the attached product image together with the listing data and decide what this product REALLY is and where/how it is REALLY used. Return STRICTLY a valid JSON object (no markdown) with these string keys, all in English, concise, no prices, no brand names, no on-screen text. " +
+    "UNIVERSAL RULES: the product must be the absolute star of every main shot (high-end commercial product photography look); the scene and actions must match the product's real use (e.g. gym/running/outdoors for fitness items; a coherent real place for electronics, accessories, home, beauty, pets, food, tools, etc.), NEVER a random or unrelated scene; if anything is drunk, poured or mixed, every glass, bottle or shaker must visibly contain the liquid (never empty); no music, no speech, no text on screen. " +
+    "GRAMMAR MATTERS: keys marked VERB must be a verb phrase in 3rd-person present that continues the sentence 'the creator ...' (e.g. 'opens the lid and smells it'); keys marked NOUN must be a noun phrase without a leading 'close-up' (e.g. 'the stitching and the fabric texture'); keys marked PLACE must be a noun phrase with an article (e.g. 'a sunny kitchen with a wooden table'). " +
+    "niche (detected category); productVisualAnchor (exact short physical description of the object IN THE IMAGE: color, shape, material, cap/details; NEVER invent brands, labels or text that you cannot see); creatorPersona (realistic Brazilian creator suited to the niche: age, style, natural expression, coherent clothes); realWorldSetting (PLACE: real lit environment where the product is actually used, never a generic black studio); hookAction (VERB: immediate physical action in the first 1.5s holding/showing the product large in frame); contextAction (VERB: preparing/starting to use the product in the setting); usageAction (VERB: first concrete practical demonstration step); usageAction2 (VERB: a DIFFERENT second use step, never a repeat); detailShot (NOUN: close visual proof such as texture, finish, movement or function); detailShot2 (NOUN: another DIFFERENT close detail); resultOrBenefitVisual (NOUN: clear visible result or benefit); reactionAction (VERB: natural approval reaction); heroClosingSurface (PLACE: real coherent surface where the product ends as hero in the last 1.5-2s); audioAtmosphere (exactly 3 real ambient foley sounds of the scene separated by commas; NO music, NO speech).\n" +
     "Product title: " + norm(input.title) + "\nDescription: " + clip(input.description, 700) + "\nCategory: " + norm(input.category);
   const parts = [{ text: prompt }], b64 = await loadPngBase64(input); if (b64) parts.push({ inline_data: { mime_type: "image/png", data: b64 } });
   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.7, responseMimeType: "application/json" } }) });
@@ -146,13 +217,13 @@ async function geminiBrief(input, env) {
   REQ.concat(OPT).forEach((k) => { out[k] = typeof o[k] === "string" && o[k].trim() ? clip(o[k], 260) : base[k]; });
   if (ANCHOR_RX.test(out.productVisualAnchor)) return null; return out;
 }
-/* gramática garantida independentemente da origem do briefing (Gemini ou determinístico) */
+/* gramática e áudio garantidos independentemente da origem do briefing (Gemini ou determinístico) */
 function normalizeBrief(B) {
   const o = Object.assign({}, B);
   ["realWorldSetting", "heroClosingSurface"].forEach((k) => { o[k] = withArticle(o[k]); });
   ["hookAction", "contextAction", "usageAction", "usageAction2", "reactionAction"].forEach((k) => { o[k] = verbPhrase(o[k]); });
   ["detailShot", "detailShot2", "resultOrBenefitVisual"].forEach((k) => { o[k] = nounPhrase(o[k]); });
-  o.productVisualAnchor = stripEnd(o.productVisualAnchor); o.creatorPersona = stripEnd(o.creatorPersona); o.audioAtmosphere = stripEnd(o.audioAtmosphere); return o;
+  o.productVisualAnchor = stripEnd(o.productVisualAnchor); o.creatorPersona = stripEnd(o.creatorPersona); o.audioAtmosphere = foleyOnly(o.audioAtmosphere); return o;
 }
 
 /* ───────── Passo B — montagem determinística com progressão narrativa ───────── */
@@ -168,26 +239,27 @@ function allocateExtra(R) {
   ph.forEach((p, i) => { if (/demo|detail/.test(p)) pref.push(i + 1); }); ph.forEach((p, i) => { if (pref.indexOf(i + 1) < 0) pref.push(i + 1); });
   for (let i = 0; i < extra; i++) a[pref[i % pref.length]]++; return a;
 }
-/* cada foco tem frase principal própria e 3 sub-planos DISTINTOS (cortes extras nunca repetem a ação em outro ângulo) */
+/* cada foco tem frase principal própria e 3 sub-planos DISTINTOS; todos os cortes são SECOS (nada de whip-pan/whoosh/borrão); o produto é sempre o protagonista */
 const SUBS = {
-  context: ["a wide establishing shot of the whole room", "a tight shot of the hands reaching for the product", "a quick whip-pan from the room to the creator's face"],
-  demo: ["a medium shot of the whole action", "a tight shot of the hands performing the key step", "a low-angle shot as the creator leans toward the camera"],
-  detail: ["an extreme macro of the surface and the finish", "a macro of the part that does the work", "a slow rack focus from the product to the creator's smile"],
-  demo2: ["a medium shot of the second step from the opposite side", "an overhead shot of the hands finishing the step", "a handheld follow shot as the creator moves"],
-  detail2: ["a macro with a shallow depth of field", "a rack focus from the detail to the creator's face", "a quick push-in on the finished detail"],
-  benefit: ["a clear shot of the visible result", "the product and the result together in the frame", "a quick whip-pan to the creator's pleased face"],
-  reaction: ["a close shot of the creator's face reacting", "an over-the-shoulder shot as the creator looks at the product", "a quick punch-in on the creator's smile"]
+  context: ["a wide establishing shot of the whole place with the product clearly visible", "a tight shot of the hands reaching for the product", "a steady medium shot of the creator getting ready with the product in view"],
+  demo: ["a medium shot of the whole action with the product large in frame", "a tight shot of the hands performing the key step with the product sharp", "a low-angle shot as the creator leans toward the camera holding the product"],
+  detail: ["an extreme macro of the surface and the finish with a smooth slow zoom", "a macro of the part that does the work", "a slow focus pull from the product to the creator's smile"],
+  demo2: ["a medium shot of the second step from the opposite side", "an overhead shot of the hands finishing the step with the product in frame", "a steady follow shot as the creator moves with the product"],
+  detail2: ["a macro with a shallow depth of field and a gentle rotation of the product", "a focus pull from the detail to the creator's face", "a slow smooth push-in on the finished detail"],
+  benefit: ["a clear shot of the visible result", "the product and the result together in the frame", "a steady close shot of the creator's pleased face with the product beside it"],
+  reaction: ["a close shot of the creator's face reacting, the product held beside it", "an over-the-shoulder shot as the creator looks at the product", "a slow smooth push-in on the creator's smile with the product in focus"]
 };
 function phaseText(p, B) {
-  const main = { context: "Development in the real setting: the creator " + B.contextAction, demo: "Practical demonstration: the creator " + B.usageAction, detail: "Visual proof, with a close-up on " + B.detailShot, demo2: "Second distinct step of real use: the creator " + B.usageAction2, detail2: "Second visual proof, with a close-up on " + B.detailShot2, benefit: "Clear benefit shown on screen: " + B.resultOrBenefitVisual, reaction: "Authentic reaction: the creator " + B.reactionAction }[p];
+  const main = { context: "Development in the real setting: the creator " + B.contextAction + ", the product always clearly in view", demo: "Practical demonstration: the creator " + B.usageAction + ", with the product large and sharp in frame", detail: "Product close-up, with a smooth slow zoom on " + B.detailShot + " and a gentle elegant rotation of the product", demo2: "Second distinct step of real use: the creator " + B.usageAction2 + ", the product still the visual focus", detail2: "Second product close-up, with a slow zoom on " + B.detailShot2, benefit: "Clear benefit shown on screen: " + B.resultOrBenefitVisual, reaction: "Authentic reaction: the creator " + B.reactionAction + ", the product held in view" }[p];
   return { main: main, subs: SUBS[p] };
 }
+const NO_TRANSITIONS = "no whoosh, no whip-pan, no blur or mirror transitions";
 function assemble(B0, d) {
   const B = normalizeBrief(B0), R = RULER[d], b = timeline(d), alloc = allocateExtra(R), last = R.blocks - 1, phases = PHASES[R.blocks - 2], lines = [];
-  const open = "Vertical 9:16 high-energy commercial UGC video, " + d + " seconds total, shot on smartphone camera with natural lighting and crisp contrast, matching the exact product from the reference image (" + B.productVisualAnchor + "). Fast-paced commercial editing with " + R.cuts + " dynamic cuts and energetic subtle camera punch-ins:";
+  const open = "Vertical 9:16 high-energy commercial UGC video, " + d + " seconds total, shot on smartphone camera with natural lighting and crisp contrast, matching the exact product from the reference image (" + B.productVisualAnchor + "). Product-first direction: the product is the absolute star of every main shot, in a high-end commercial product photography look with clean soft light, gentle rim light, razor-sharp details and a rigid, unchanging shape. Fast-paced commercial editing with " + R.cuts + " dynamic cuts, all clean hard cuts (" + NO_TRANSITIONS + ") and smooth slow camera push-ins:";
   for (let i = 0; i < R.blocks; i++) {
     const t = "[" + T(b[i]) + "-" + T(b[i + 1]) + "]"; let body;
-    if (i === 0) body = "Hook: a real Brazilian creator (" + B.creatorPersona + ") in " + B.realWorldSetting + ", who " + B.hookAction + "; handheld smartphone framing, the product large and sharp in frame from the first frame, with a fast punch-in on the action";
+    if (i === 0) body = "Hook: a real Brazilian creator (" + B.creatorPersona + ") in " + B.realWorldSetting + ", who " + B.hookAction + "; handheld smartphone framing, the product large, sharp and clearly the hero of the frame from the first frame, with a smooth slow push-in";
     else if (i === last) body = "Hero close: a clean, stable framing of the product, perfectly still on " + B.heroClosingSurface + " (or held steady in the creator's hand), sharp and centered in the upper-middle safe area with a soft contact shadow, with a very slow gentle push-in and clean empty space around it for the call-to-action";
     else {
       const x = phaseText(phases[i - 1], B), n = alloc[i];
@@ -195,8 +267,8 @@ function assemble(B0, d) {
     }
     lines.push(t + " " + body + ".");
   }
-  const audio = "Audio: " + B.audioAtmosphere + ".";
-  const rules = "STRICT RULES: Real human creator visible in scene, no spoken words, no lip-sync talking, no subtitles, no on-screen text, no prices, no watermarks, no extra logos, keep the product 100% visually consistent with the reference image.";
+  const audio = "Audio: only the natural ambient sounds of the scene (" + B.audioAtmosphere + "); no music, no narration, no voice.";
+  const rules = "STRICT RULES: Real human creator visible in scene, no spoken words, no lip-sync talking, no subtitles, no on-screen text, no music, no prices, no watermarks, no extra logos, clean hard cuts only, any glass, bottle or shaker in use visibly contains its liquid and is never empty, keep the product 100% visually consistent with the reference image (rigid object, same shape, colors and component count, no morphing).";
   return [open].concat(lines, [audio, rules, "Timeline lock: total runtime [0.0s-" + d + ".0s]"]).join("\n");
 }
 
@@ -204,7 +276,8 @@ function assemble(B0, d) {
 const STOP = new Set("the a an and or of to in on at with as is it its his her their from by for into while this that then".split(" "));
 const words = (s) => new Set(norm(s).toLowerCase().replace(/[^a-z0-9\s-]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)));
 const jaccard = (a, b) => { let i = 0; a.forEach((w) => { if (b.has(w)) i++; }); return i / (a.size + b.size - i || 1); };
-const GRAMMAR_BAD = [[/\b(close-?up|macro)\b[^;.]{0,40}\bclose-?up\b/i, "expressão 'close-up' repetida"], [/\b(\w{3,})\s+\1\b/i, "palavra duplicada em sequência"], [/(?<!\b(?:it|them)\s)\b(on|of|in|with|and|to|the|a|an)\s*[;.]/i, "frase terminada em preposição/artigo"], [/\(\s*\)|\s,|,,|;;|\.\./, "pontuação quebrada"], [/\bthe creator the creator\b/i, "'the creator' duplicado"]];
+const GRAMMAR_BAD = [[/\b(close-?up|macro)\b[^;.]{0,40}\bclose-?up\b/i, "expressão 'close-up' repetida"], [/\b(\w{3,})\s+\1\b/i, "palavra duplicada em sequência"], [/(?<!\b(?:it|them)\s)(?<![\w-])(on|of|in|with|and|to|the|a|an)\s*[;.]/i, "frase terminada em preposição/artigo"], [/\(\s*\)|\s,|,,|;;|\.\./, "pontuação quebrada"], [/\bthe creator the creator\b/i, "'the creator' duplicado"]];
+const FORBIDDEN_EDIT = /\b(whoosh|swoosh|swish|whip-?\s?pan|crossfade|cross-?dissolve|dissolve|mirror(?:ed|ing)?\s+(?:transition|effect|flip|cut|clone)|kaleidoscope|motion blur|spin transition|glitch|flash transition)\b/i; /* "mirror" como objeto de cena (espelho do quarto) é permitido; só o EFEITO de espelhamento é proibido */
 function validateHiddenPrompt(prompt, durationSec) {
   const p = String(prompt || ""), d = Number(durationSec), fails = [];
   if (!/Vertical 9:16/.test(p)) fails.push("falta 'Vertical 9:16'");
@@ -212,12 +285,16 @@ function validateHiddenPrompt(prompt, durationSec) {
   if (!/reference image/i.test(p)) fails.push("falta 'reference image'");
   if (!/no spoken words, no lip-sync talking, no subtitles, no on-screen text/.test(p)) fails.push("falta a trava completa 'no spoken words, no lip-sync talking, no subtitles, no on-screen text'");
   if (!p.endsWith(d + ".0s]")) fails.push("não termina exatamente em '" + d + ".0s]'");
+  if (!/no music/.test(p) || !/no narration, no voice/.test(p)) fails.push("falta a trava de áudio (sem música/narração/voz)");
+  if (!/clean hard cuts only/.test(p) || !/all clean hard cuts/.test(p) || p.indexOf(NO_TRANSITIONS) < 0) fails.push("falta a trava de cortes secos (sem whoosh/whip-pan/borrão/espelhamento)");
+  const edit = p.split(NO_TRANSITIONS).join(" "), fe = edit.match(FORBIDDEN_EDIT); if (fe) fails.push("efeito de transição proibido no prompt: “" + fe[0] + "”");
+  if (!/absolute star of every main shot/i.test(p)) fails.push("falta a diretriz produto-estrela");
   GRAMMAR_BAD.forEach((g) => { const m = p.match(g[0]); if (m) fails.push(g[1] + ": “" + m[0] + "”"); });
   const R = RULER[d];
   if (R) {
     const body = p.split("\n").filter((l) => /^\[\d/.test(l)); if (body.length !== R.blocks) fails.push("blocos de tempo = " + body.length + ", esperado " + R.blocks);
     if (!new RegExp("with " + R.cuts + " dynamic cuts").test(p)) fails.push("régua de cortes diferente de " + R.cuts);
-    const texts = body.map((l) => l.replace(/^\[[^\]]+\]\s*/, "")), foci = texts.map((t) => t.split(/[:;]/)[0]);
+    const texts = body.map((l) => l.replace(/^\[[^\]]+\]\s*/, "")), foci = texts.map((t) => t.split(/[:;,]/)[0]);
     if (new Set(foci).size !== foci.length) fails.push("blocos com o mesmo foco repetido");
     /* variação REAL de conteúdo: o corpo do bloco (sem o rótulo inicial) não pode se parecer com o de outro bloco central */
     const core = texts.map((t) => words(t.replace(/^[^:]*:\s*/, "").split(/;\s*\d+ quick cuts|;\s*one continuous/)[0])), mid = [];
@@ -239,7 +316,7 @@ async function buildHiddenVideoPrompt(input, opts) {
   if (opts.allowNetwork !== false) { tried = true; try { brief = await geminiBrief(input, opts.env); } catch (_) { brief = null; } }
   if (!brief) { brief = fallbackBrief(input); if (tried) brief.source = "deterministic (sem chave Gemini ou chamada visual falhou)"; }
   let prompt = assemble(brief, d), v = validateHiddenPrompt(prompt, d);
-  if (!v.ok && brief.source !== "deterministic" && !/^deterministic/.test(brief.source)) { brief = fallbackBrief(input); prompt = assemble(brief, d); v = validateHiddenPrompt(prompt, d); } /* auto-correção: briefing do Gemini reprovado ⇒ determinístico */
+  if (!v.ok && !/^deterministic/.test(brief.source)) { brief = fallbackBrief(input); prompt = assemble(brief, d); v = validateHiddenPrompt(prompt, d); } /* auto-correção: briefing do Gemini reprovado ⇒ determinístico */
   if (!v.ok) throw new Error("Prompt oculto reprovado na validação: " + v.fails.join("; "));
   return { prompt: prompt, meta: { durationSec: d, cuts: RULER[d].cuts, timeBlocks: RULER[d].blocks, briefSource: brief.source, niche: brief.niche, brief: brief }, validated: true };
 }

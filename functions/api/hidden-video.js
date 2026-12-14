@@ -7,7 +7,8 @@
 // O adaptador do fornecedor (omniSubmit/omniPoll/omniVideo) está isolado e NÃO foi verificado contra a API real: validar no 1º teste autorizado.
 import engine from "../../hidden-prompt-engine.js";
 
-const PILOT_SEC = 8;
+const PILOT_SEC = 8;                       // duração base do piloto
+const ALLOWED_SEC = [8, 10];              // durações liberadas (1 clipe único do fornecedor); 15–30 s = montagem V5 (etapa futura)
 const DEFAULT_CREDITS = 6;                 // PLACEHOLDER de preço (créditos); sobrescreva com env HIDDEN_VIDEO_CREDITS — a decisão de preço é do proprietário
 const STALE_MS = 20 * 60 * 1000;           // job ativo mais velho que isto é encerrado com estorno
 const POLL_MS = 8000;
@@ -20,7 +21,7 @@ export async function onRequestOptions() { return new Response(null, { status: 2
 
 const sbH = (env, extra) => ({ apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(extra || {}) });
 const sb = (env, path, init) => fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, init);
-const credits = (env) => { const n = Number(env.HIDDEN_VIDEO_CREDITS); return Number.isFinite(n) && n > 0 && n <= 1000 ? Math.round(n) : DEFAULT_CREDITS; };
+const credits = (env, dur) => { const n = Number(env.HIDDEN_VIDEO_CREDITS), base = Number.isFinite(n) && n > 0 && n <= 1000 ? n : DEFAULT_CREDITS; return Math.max(1, Math.round(base * (Number(dur) || PILOT_SEC) / PILOT_SEC)); }; // preço proporcional à duração (base = 8 s)
 
 async function authUser(env, request) {
   const tok = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
@@ -55,11 +56,11 @@ async function reapStale(env, userId) {
 
 /* ───── adaptador do fornecedor (Gemini Omni Flash, Interactions API) — ISOLADO e NÃO verificado contra a API real ───── */
 const gHeaders = (env) => ({ "Content-Type": "application/json", "x-goog-api-key": String(env.GEMINI_API_KEY || "") });
-async function omniSubmit(env, { prompt, imageB64, mime }) {
+async function omniSubmit(env, { prompt, imageB64, mime, dur }) {
   const r = await fetch(`${GEMINI_BASE}/interactions`, { method: "POST", headers: gHeaders(env), body: JSON.stringify({
     model: OMNI_MODEL, background: true, store: true,
     input: [{ type: "image", data: imageB64, mime_type: mime }, { type: "text", text: prompt }],
-    response_format: { type: "video", aspect_ratio: "9:16", duration: PILOT_SEC + "s", resolution: "720p" } }) });
+    response_format: { type: "video", aspect_ratio: "9:16", duration: (dur || PILOT_SEC) + "s", resolution: "720p" } }) });
   const j = await r.json().catch(() => null);
   if (!r.ok || !j) return { ok: false, status: r.status, error: String((j && (j.error && j.error.message || j.message)) || `HTTP ${r.status}`).slice(0, 300) };
   const id = j.id || j.name || (j.interaction && j.interaction.id); if (!id) return { ok: false, status: 502, error: "fornecedor não devolveu o id da interação" };
@@ -90,18 +91,18 @@ export async function onRequestPost({ request, env }) {
     if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.GEMINI_API_KEY) return json({ error: "Servidor sem configuração para o piloto.", code: "HIDDEN_VIDEO_NOT_CONFIGURED", charged: 0 }, 503);
     const user = await authUser(env, request); if (!user) return json({ error: "Não autenticado.", code: "UNAUTHENTICATED", charged: 0 }, 401);
     const body = await request.json().catch(() => ({}));
-    const dur = Number(body.durationSec || PILOT_SEC); if (dur !== PILOT_SEC) return json({ error: `Piloto limitado a ${PILOT_SEC} s.`, code: "HIDDEN_DURATION_PILOT", charged: 0 }, 400);
+    const dur = Number(body.durationSec || PILOT_SEC); if (!ALLOWED_SEC.includes(dur)) return json({ error: `Duração liberada no piloto: ${ALLOWED_SEC.join(" ou ")} s.`, code: "HIDDEN_DURATION_PILOT", charged: 0 }, 400);
     const title = String(body.title || "").trim(); if (!title) return json({ error: "title é obrigatório.", code: "BAD_INPUT", charged: 0 }, 400);
     const png = String(body.heroPngBase64 || "").trim(), mimeM = png.match(/^data:(image\/(?:png|jpeg|webp));base64,/i), imageB64 = png.replace(/^data:image\/\w+;base64,/i, "");
     if (!imageB64 || imageB64.length < 100 || imageB64.length > 14_000_000 || /[^A-Za-z0-9+/=\s]/.test(imageB64)) return json({ error: "heroPngBase64 ausente ou inválido (PNG limpo do produto, até ~10 MB).", code: "BAD_IMAGE", charged: 0 }, 400);
     const mime = mimeM ? mimeM[1].toLowerCase() : "image/png";
 
     /* prompt oculto: montado SOMENTE aqui; falha de montagem ⇒ nada é cobrado */
-    let built; try { built = await engine.buildHiddenVideoPrompt({ title, description: String(body.description || ""), category: String(body.category || ""), durationSec: PILOT_SEC, heroPngBase64: imageB64 }, { env }); } catch (e) { return json({ error: "Falha ao montar o prompt do vídeo.", code: "PROMPT_FAILED", charged: 0 }, 500); }
+    let built; try { built = await engine.buildHiddenVideoPrompt({ title, description: String(body.description || ""), category: String(body.category || ""), durationSec: dur, heroPngBase64: imageB64 }, { env }); } catch (e) { return json({ error: "Falha ao montar o prompt do vídeo.", code: "PROMPT_FAILED", charged: 0 }, 500); }
 
     await reapStale(env, user.id);
-    const cost = credits(env);
-    const ins = await sb(env, "nx_hidden_jobs", { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ user_id: user.id, state: "queued", duration_sec: PILOT_SEC, credits: cost, provider: "gemini-omni", model: OMNI_MODEL, prompt: built.prompt, meta: { niche: built.meta.niche, cuts: built.meta.cuts, blocks: built.meta.timeBlocks, briefSource: built.meta.briefSource } }) });
+    const cost = credits(env, dur);
+    const ins = await sb(env, "nx_hidden_jobs", { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ user_id: user.id, state: "queued", duration_sec: dur, credits: cost, provider: "gemini-omni", model: OMNI_MODEL, prompt: built.prompt, meta: { niche: built.meta.niche, cuts: built.meta.cuts, blocks: built.meta.timeBlocks, briefSource: built.meta.briefSource } }) });
     if (ins.status === 409) return json({ error: "Já existe um vídeo em geração para esta conta.", code: "ACTIVE_JOB", charged: 0 }, 409);
     const insBody = await ins.json().catch(() => null), rows = ins.ok && Array.isArray(insBody) ? insBody : []; const job = rows[0];
     if (!job) { /* devolve o MOTIVO do Supabase/PostgREST (status, code, message, hint — sem segredos) para diagnóstico; nada foi cobrado */
@@ -115,10 +116,10 @@ export async function onRequestPost({ request, env }) {
     await sb(env, `nx_hidden_jobs?id=eq.${job.id}&user_id=eq.${user.id}`, { method: "PATCH", headers: sbH(env), body: JSON.stringify({ charged: cost, updated_at: new Date().toISOString() }) });
     job.charged = cost;
 
-    let sub; try { sub = await omniSubmit(env, { prompt: built.prompt, imageB64, mime }); } catch (e) { sub = { ok: false, status: 502, error: "falha de rede com o fornecedor" }; }
+    let sub; try { sub = await omniSubmit(env, { prompt: built.prompt, imageB64, mime, dur }); } catch (e) { sub = { ok: false, status: 502, error: "falha de rede com o fornecedor" }; }
     if (!sub.ok) { const f = await failJob(env, job, "PROVIDER_SUBMIT", sub.error); return json({ error: "O fornecedor recusou o envio. Créditos estornados.", code: "PROVIDER_SUBMIT", charged: 0, refunded: f.refunded }, 502); }
     await sb(env, `nx_hidden_jobs?id=eq.${job.id}&user_id=eq.${user.id}`, { method: "PATCH", headers: sbH(env), body: JSON.stringify({ state: "running", provider_ref: sub.ref, updated_at: new Date().toISOString() }) });
-    return json({ ok: true, id: job.id, state: "running", durationSec: PILOT_SEC, credits: cost, charged: cost, pollAfterMs: POLL_MS }, 202);
+    return json({ ok: true, id: job.id, state: "running", durationSec: dur, credits: cost, charged: cost, pollAfterMs: POLL_MS }, 202);
   } catch (e) { console.error("hidden-video:", e && e.message); return json({ error: "Erro interno.", code: "INTERNAL" }, 500); }
 }
 
