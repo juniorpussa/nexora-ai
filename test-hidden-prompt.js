@@ -33,5 +33,11 @@ const countCuts = (p) => p.split("\n").filter((l) => /^\[\d/.test(l)).reduce((a,
     ["final fora do carimbo", good.replace(/Timeline lock.*$/, "fim")]
   ];
   neg.forEach(([nome, p]) => { const v = validateHiddenPrompt(p, 10), caught = !v.ok; if (!caught) bad++; console.log("  " + (caught ? "✔" : "✘") + " validador reprova: " + nome + (caught ? " → " + v.fails[0] : "")); });
+  /* regra de SIMILARIDADE isolada: blocos 2 e 3 com rótulos de foco DIFERENTES ("Development…" × "Practical demonstration…") mas corpo igual (>50% das palavras) — só ela pode reprovar */
+  const sim = lines.slice(), coreOf = (l) => l.replace(/^\[[^\]]+\]\s*/, "").replace(/^[^:]*:\s*/, "").split(/;\s*\d+ quick cuts|;\s*one continuous/)[0];
+  sim[3] = sim[3].replace(/^(\[[^\]]+\]).*$/, (m, t) => t + " Practical demonstration: " + coreOf(sim[2]) + "; one continuous handheld shot.");
+  const vs = validateHiddenPrompt(sim.join("\n"), 10), onlySim = !vs.ok && vs.fails.length === 1 && /conteúdo semelhante/.test(vs.fails[0]);
+  if (!onlySim) bad++; console.log("  " + (onlySim ? "✔" : "✘") + " similaridade >50% entre blocos de focos diferentes reprovada SOZINHA (nenhuma outra regra dispara) → " + vs.fails.join(" | "));
+  const base = validateHiddenPrompt(lines.join("\n"), 10); if (!base.ok) { bad++; console.log("  ✘ controle (prompt original) deveria passar:", base.fails); } else console.log("  ✔ controle: o prompt original sem a alteração passa limpo");
   console.log("\n" + (bad ? bad + " FALHA(S)" : "TODOS OS CENÁRIOS VALIDADOS (10/15/20/30 s; nenhuma chamada de rede/geração de vídeo)")); process.exit(bad ? 1 : 0);
 })();
