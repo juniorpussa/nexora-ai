@@ -259,10 +259,11 @@ function phaseText(p, B) {
 const NO_TRANSITIONS = "no whip-pan, no blur, no mirrored transitions";
 const SCENE_FX = "every scene change is a hard cut punched with a quick zoom-in of about 5-12% over 0.1-0.3 seconds and a clean, crisp, prominent whoosh";
 const NO_MIRROR = "no mirror effect, no kaleidoscope, no mosaic, no split-screen, no duplicated or repeated product, person or scene in any shot or transition";
+const NO_REFLECT = "every cut and camera move shows one single full-frame image: no mirrored or reflected edges, no side or top duplication of the picture, no frame overlap, no ghosting, no double exposure and no edge stretching";
 const NO_HUD = "no camera or phone interface, no HUD, no icons, no menus, no buttons, no grid lines, no focus brackets, no recording indicators, no distorted screen text";
 function assemble(B0, d) {
   const B = normalizeBrief(B0), R = RULER[d], b = timeline(d), alloc = allocateExtra(R), last = R.blocks - 1, phases = PHASES[R.blocks - 2], lines = [];
-  const open = "Vertical 9:16 high-energy commercial UGC video, " + d + " seconds total, shot as handheld vertical footage with natural lighting and crisp contrast, with a clean frame and no camera interface, matching the exact product from the reference image (" + B.productVisualAnchor + "). Product-first direction: the product is the absolute star of every main shot, in a high-end commercial product photography look with clean soft light, gentle rim light, razor-sharp details and a rigid, unchanging shape. Fast-paced, high-energy commercial editing with " + R.cuts + " dynamic cuts, hard cuts only (" + NO_TRANSITIONS + "; " + NO_MIRROR + "): " + SCENE_FX + ", a powerful dynamic soundtrack follows the rhythm of the cuts and zooms, and smooth slow camera push-ins inside each shot:";
+  const open = "Vertical 9:16 high-energy commercial UGC video, " + d + " seconds total, shot as handheld vertical footage with natural lighting and crisp contrast, with a clean frame and no camera interface, matching the exact product from the reference image (" + B.productVisualAnchor + "). Product-first direction: the product is the absolute star of every main shot, in a high-end commercial product photography look with clean soft light, gentle rim light, razor-sharp details and a rigid, unchanging shape. Fast-paced, high-energy commercial editing with " + R.cuts + " dynamic cuts, hard cuts only (" + NO_TRANSITIONS + "; " + NO_MIRROR + "; " + NO_REFLECT + "): " + SCENE_FX + ", a powerful dynamic soundtrack follows the rhythm of the cuts and zooms, and smooth slow camera push-ins inside each shot:";
   for (let i = 0; i < R.blocks; i++) {
     const t = "[" + T(b[i]) + "-" + T(b[i + 1]) + "]"; let body;
     if (i === 0) body = "Opening product close-up: a clean, razor-sharp commercial view of the product alone in frame from the very first frame, under soft studio light with gentle rim light, with a smooth slow zoom-in; no face and no selfie framing in this opening shot, and the creator (" + B.creatorPersona + ") only enters in the next shot";
@@ -274,7 +275,7 @@ function assemble(B0, d) {
     lines.push(t + " " + body + ".");
   }
   const audio = "Audio: " + B.musicStyle + ", driving the rhythm of every cut and zoom and building energy toward the hero close, with a clean, crisp, prominent whoosh sound effect on every scene change and the natural ambient sounds of the scene (" + B.audioAtmosphere + "); no narration, no voice, no lyrics.";
-  const rules = "STRICT RULES: Real human creator visible in scene, no spoken words, no lip-sync talking, no subtitles, no on-screen text, no overlaid captions or titles, " + NO_HUD + ", no prices, no watermarks, no extra logos, " + NO_MIRROR + ", hard cuts only, any glass, bottle or shaker in use visibly contains its liquid and is never empty, keep the product 100% visually consistent with the reference image (rigid object, same shape, colors and component count, no morphing).";
+  const rules = "STRICT RULES: Real human creator visible in scene, no spoken words, no lip-sync talking, no subtitles, no on-screen text, no overlaid captions or titles, " + NO_HUD + ", no prices, no watermarks, no extra logos, " + NO_MIRROR + ", " + NO_REFLECT + ", hard cuts only, any glass, bottle or shaker in use visibly contains its liquid and is never empty, keep the product 100% visually consistent with the reference image (rigid object, same shape, colors and component count, no morphing).";
   return [open].concat(lines, [audio, rules, "Timeline lock: total runtime [0.0s-" + d + ".0s]"]).join("\n");
 }
 
@@ -297,8 +298,9 @@ function validateHiddenPrompt(prompt, durationSec) {
   if (/\b(smartphone camera|phone camera|camera app|viewfinder|recording (?:icon|indicator|dot)|REC\b)\b/i.test(p.split(NO_HUD).join(" ").replace(/smartphone-style/gi, ""))) fails.push("termo de interface de câmera no prompt");
   if (!/hard cuts only/.test(p) || p.indexOf(NO_TRANSITIONS) < 0) fails.push("falta a trava de cortes secos (sem whip-pan/borrão/espelhamento)");
   if (p.indexOf(NO_MIRROR) < 0) fails.push("falta a trava anti-espelho/mosaico/duplicação");
+  if (p.indexOf(NO_REFLECT) < 0) fails.push("falta a trava contra borda espelhada/duplicação lateral-superior/sobreposição de quadro nos cortes");
   if (!/Opening product close-up/.test(p) || !/no face and no selfie framing/.test(p)) fails.push("falta a abertura 100% no produto (close comercial, sem rosto/selfie)");
-  const edit = p.split(NO_TRANSITIONS).join(" ").split(NO_MIRROR).join(" "), fe = edit.match(FORBIDDEN_EDIT); if (fe) fails.push("efeito de transição proibido no prompt: “" + fe[0] + "”");
+  const edit = p.split(NO_TRANSITIONS).join(" ").split(NO_MIRROR).join(" ").split(NO_REFLECT).join(" "), fe = edit.match(FORBIDDEN_EDIT); if (fe) fails.push("efeito de transição proibido no prompt: “" + fe[0] + "”");
   if (!/absolute star of every main shot/i.test(p)) fails.push("falta a diretriz produto-estrela");
   GRAMMAR_BAD.forEach((g) => { const m = p.match(g[0]); if (m) fails.push(g[1] + ": “" + m[0] + "”"); });
   const R = RULER[d];
