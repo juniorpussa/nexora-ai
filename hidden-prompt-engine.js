@@ -3,6 +3,8 @@
  *   Passo A: briefing estruturado (Gemini Flash multimodal COM a imagem PNG quando há GEMINI_API_KEY; senão/falha → fallback determinístico CAUTELOSO por nicho)
  *   Passo B: montagem determinística no molde blindado universal (8 piloto, 10/15/20/30 s, régua fixa de cortes, PROGRESSÃO NARRATIVA sem repetição)
  *   Passo C: validador nota 10 (auto-correção; erro descritivo se não for possível)
+ * v9.6 (ordem do proprietário, substitui a v9.5 em cortes/áudio): MUDANÇA DE CENA = corte seco com zoom-in rápido (5–12%) + whoosh curto; TRILHA instrumental forte, envolvente e dinâmica que acompanha cortes e zooms;
+ * PROIBIDO qualquer interface de câmera/HUD (ícones, menus, botões, grade, foco, timer, texto deformado). Continuam proibidos whip-pan, borrão e espelhamento artificiais, texto na tela, legenda e narração.
  * v9.5 — UNIVERSAL e PRODUTO-ESTRELA: o produto é o protagonista de todos os planos principais (luz limpa, detalhes nítidos, zoom suave nos acabamentos, rotação leve);
  * cenário e ação coerentes com o USO REAL do produto (nunca cenário aleatório; líquido/recipiente sempre coerente, nunca vazio); CORTES SECOS (sem whoosh, sem whip-pan, sem borrão/espelhamento);
  * ZERO texto na tela, legenda, narração e música (só o som ambiente natural da cena), para a edição posterior.
@@ -28,6 +30,7 @@ const verbPhrase = (s) => { s = stripEnd(s).replace(/^(the\s+)?creator\s+/i, "")
 const nounPhrase = (s) => { s = stripEnd(s).replace(/^(a\s+)?close[- ]?up (of|on)\s+/i, "").replace(/^(a\s+)?macro (of|on)\s+/i, ""); return s.charAt(0).toLowerCase() + s.slice(1); };
 /* áudio: SOMENTE som ambiente natural (foley). Qualquer trecho de música/trilha/batida/narração vindo do briefing é descartado */
 const MUSIC_RX = /\b(music|musical|soundtrack|beat|groove|melody|song|pop|rock|edm|electronic|synth|bass|drum|percussion|jingle|narrat\w*|voice|vocal\w*|speech|spoken|talk\w*)\b/i;
+const MUSIC = { supplement: "a powerful, immersive, dynamic instrumental motivational trap-electronic soundtrack with heavy bass, driving drums and rising energy", watch: "a powerful, immersive, dynamic instrumental cinematic electronic soundtrack with a confident groove, deep bass and rising tension", pet: "a powerful, immersive, dynamic instrumental feel-good pop soundtrack with bright claps and a bouncy bassline", baby: "a powerful, immersive, dynamic instrumental uplifting pop soundtrack with warm synths and a gentle but driving beat", fragrance: "a powerful, immersive, dynamic instrumental modern pop soundtrack with a glossy beat and sparkling synths", fitnessgear: "a powerful, immersive, dynamic instrumental high-energy electronic workout soundtrack with a pounding kick and rising builds", apparel: "a powerful, immersive, dynamic instrumental street-pop soundtrack with a snappy snare and a deep groove", tech: "a powerful, immersive, dynamic instrumental modern electronic soundtrack with a clean punchy kick and rising synth builds", tools: "a powerful, immersive, dynamic instrumental rock-electronic soundtrack with heavy drums and a driving bassline", food: "a powerful, immersive, dynamic instrumental upbeat funk-pop soundtrack with a groovy bass and crisp percussion", jewelry: "a powerful, immersive, dynamic instrumental elegant electronic-pop soundtrack with a sleek groove and shimmering synths", home: "a powerful, immersive, dynamic instrumental upbeat acoustic-electronic soundtrack with claps and a driving rhythm", generic: "a powerful, immersive, dynamic instrumental modern electronic-pop soundtrack with a punchy kick, deep bass and rising energy" };
 const FOLEY_DEFAULT = "natural room ambience, the product being handled and soft movement sounds";
 function foleyOnly(s) { let t = stripEnd(s).replace(/^(real\s+)?(ambient\s+)?foley( of| sounds?:?)?\s*/i, ""); const parts = t.split(/[;,]\s*/).map((x) => x.trim()).filter((x) => x && !MUSIC_RX.test(x)); return parts.length ? parts.join(", ") : FOLEY_DEFAULT; }
 
@@ -182,7 +185,7 @@ function detectNiche(title, description, category) {
 }
 function fallbackBrief(input) {
   const n = detectNiche(input.title, input.description, input.category);
-  return { niche: n.en, productVisualAnchor: fallbackAnchor(input.title, input.description), creatorPersona: n.persona, realWorldSetting: n.setting, hookAction: n.hook, contextAction: n.context, usageAction: n.usage, usageAction2: n.usage2, detailShot: n.detail, detailShot2: n.detail2, resultOrBenefitVisual: n.result, reactionAction: n.reaction, heroClosingSurface: n.surface, audioAtmosphere: n.foley, source: "deterministic" };
+  return { niche: n.en, productVisualAnchor: fallbackAnchor(input.title, input.description), creatorPersona: n.persona, realWorldSetting: n.setting, hookAction: n.hook, contextAction: n.context, usageAction: n.usage, usageAction2: n.usage2, detailShot: n.detail, detailShot2: n.detail2, resultOrBenefitVisual: n.result, reactionAction: n.reaction, heroClosingSurface: n.surface, audioAtmosphere: n.foley, musicStyle: MUSIC[n.id] || MUSIC.generic, source: "deterministic" };
 }
 
 /* ───────── Passo A — Gemini Flash multimodal (PNG + dados), prioridade quando há chave ───────── */
@@ -191,7 +194,7 @@ function parseLooseJson(raw) {
   if (a < 0 || b <= a) return null; try { return JSON.parse(s.slice(a, b + 1)); } catch (_) { return null; }
 }
 const REQ = ["niche", "productVisualAnchor", "creatorPersona", "realWorldSetting", "hookAction", "usageAction", "resultOrBenefitVisual", "heroClosingSurface", "audioAtmosphere"];
-const OPT = ["contextAction", "usageAction2", "detailShot", "detailShot2", "reactionAction"];
+const OPT = ["contextAction", "usageAction2", "detailShot", "detailShot2", "reactionAction", "musicStyle"];
 function bytesToBase64(u8) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
 async function loadPngBase64(input) {
   let b64 = input.heroPngBase64 && String(input.heroPngBase64).replace(/^data:image\/\w+;base64,/, "");
@@ -203,9 +206,9 @@ async function geminiBrief(input, env) {
   const key = (env && env.GEMINI_API_KEY) || (typeof process !== "undefined" && process.env && process.env.GEMINI_API_KEY);
   if (!key || typeof fetch !== "function") return null;
   const prompt = "Look at the attached product image together with the listing data and decide what this product REALLY is and where/how it is REALLY used. Return STRICTLY a valid JSON object (no markdown) with these string keys, all in English, concise, no prices, no brand names, no on-screen text. " +
-    "UNIVERSAL RULES: the product must be the absolute star of every main shot (high-end commercial product photography look); the scene and actions must match the product's real use (e.g. gym/running/outdoors for fitness items; a coherent real place for electronics, accessories, home, beauty, pets, food, tools, etc.), NEVER a random or unrelated scene; if anything is drunk, poured or mixed, every glass, bottle or shaker must visibly contain the liquid (never empty); no music, no speech, no text on screen. " +
+    "UNIVERSAL RULES: the product must be the absolute star of every main shot (high-end commercial product photography look); the scene and actions must match the product's real use (e.g. gym/running/outdoors for fitness items; a coherent real place for electronics, accessories, home, beauty, pets, food, tools, etc.), NEVER a random or unrelated scene; if anything is drunk, poured or mixed, every glass, bottle or shaker must visibly contain the liquid (never empty); no speech, no text on screen, and NEVER any camera or phone interface, HUD, icons, menus, buttons, grid lines or focus brackets in the image. " +
     "GRAMMAR MATTERS: keys marked VERB must be a verb phrase in 3rd-person present that continues the sentence 'the creator ...' (e.g. 'opens the lid and smells it'); keys marked NOUN must be a noun phrase without a leading 'close-up' (e.g. 'the stitching and the fabric texture'); keys marked PLACE must be a noun phrase with an article (e.g. 'a sunny kitchen with a wooden table'). " +
-    "niche (detected category); productVisualAnchor (exact short physical description of the object IN THE IMAGE: color, shape, material, cap/details; NEVER invent brands, labels or text that you cannot see); creatorPersona (realistic Brazilian creator suited to the niche: age, style, natural expression, coherent clothes); realWorldSetting (PLACE: real lit environment where the product is actually used, never a generic black studio); hookAction (VERB: immediate physical action in the first 1.5s holding/showing the product large in frame); contextAction (VERB: preparing/starting to use the product in the setting); usageAction (VERB: first concrete practical demonstration step); usageAction2 (VERB: a DIFFERENT second use step, never a repeat); detailShot (NOUN: close visual proof such as texture, finish, movement or function); detailShot2 (NOUN: another DIFFERENT close detail); resultOrBenefitVisual (NOUN: clear visible result or benefit); reactionAction (VERB: natural approval reaction); heroClosingSurface (PLACE: real coherent surface where the product ends as hero in the last 1.5-2s); audioAtmosphere (exactly 3 real ambient foley sounds of the scene separated by commas; NO music, NO speech).\n" +
+    "niche (detected category); productVisualAnchor (exact short physical description of the object IN THE IMAGE: color, shape, material, cap/details; NEVER invent brands, labels or text that you cannot see); creatorPersona (realistic Brazilian creator suited to the niche: age, style, natural expression, coherent clothes); realWorldSetting (PLACE: real lit environment where the product is actually used, never a generic black studio); hookAction (VERB: immediate physical action in the first 1.5s holding/showing the product large in frame); contextAction (VERB: preparing/starting to use the product in the setting); usageAction (VERB: first concrete practical demonstration step); usageAction2 (VERB: a DIFFERENT second use step, never a repeat); detailShot (NOUN: close visual proof such as texture, finish, movement or function); detailShot2 (NOUN: another DIFFERENT close detail); resultOrBenefitVisual (NOUN: clear visible result or benefit); reactionAction (VERB: natural approval reaction); heroClosingSurface (PLACE: real coherent surface where the product ends as hero in the last 1.5-2s); audioAtmosphere (exactly 3 real ambient foley sounds of the scene separated by commas; NO music, NO speech); musicStyle (a powerful, immersive, dynamic INSTRUMENTAL soundtrack style that fits this product's niche and drives the cuts and zooms; no lyrics, no vocals).\n" +
     "Product title: " + norm(input.title) + "\nDescription: " + clip(input.description, 700) + "\nCategory: " + norm(input.category);
   const parts = [{ text: prompt }], b64 = await loadPngBase64(input); if (b64) parts.push({ inline_data: { mime_type: "image/png", data: b64 } });
   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.7, responseMimeType: "application/json" } }) });
@@ -223,7 +226,7 @@ function normalizeBrief(B) {
   ["realWorldSetting", "heroClosingSurface"].forEach((k) => { o[k] = withArticle(o[k]); });
   ["hookAction", "contextAction", "usageAction", "usageAction2", "reactionAction"].forEach((k) => { o[k] = verbPhrase(o[k]); });
   ["detailShot", "detailShot2", "resultOrBenefitVisual"].forEach((k) => { o[k] = nounPhrase(o[k]); });
-  o.productVisualAnchor = stripEnd(o.productVisualAnchor); o.creatorPersona = stripEnd(o.creatorPersona); o.audioAtmosphere = foleyOnly(o.audioAtmosphere); return o;
+  o.productVisualAnchor = stripEnd(o.productVisualAnchor); o.creatorPersona = stripEnd(o.creatorPersona); o.audioAtmosphere = foleyOnly(o.audioAtmosphere); o.musicStyle = clip(stripEnd(o.musicStyle || MUSIC.generic).replace(/\b(lyrics|vocals?|singing|sung|rap(?:ping)?)\b/gi, "").replace(/\s{2,}/g, " "), 200) || MUSIC.generic; if (!/instrumental/i.test(o.musicStyle)) o.musicStyle = "an instrumental " + o.musicStyle.replace(/^(a|an)\s+/i, ""); return o;
 }
 
 /* ───────── Passo B — montagem determinística com progressão narrativa ───────── */
@@ -253,13 +256,15 @@ function phaseText(p, B) {
   const main = { context: "Development in the real setting: the creator " + B.contextAction + ", the product always clearly in view", demo: "Practical demonstration: the creator " + B.usageAction + ", with the product large and sharp in frame", detail: "Product close-up, with a smooth slow zoom on " + B.detailShot + " and a gentle elegant rotation of the product", demo2: "Second distinct step of real use: the creator " + B.usageAction2 + ", the product still the visual focus", detail2: "Second product close-up, with a slow zoom on " + B.detailShot2, benefit: "Clear benefit shown on screen: " + B.resultOrBenefitVisual, reaction: "Authentic reaction: the creator " + B.reactionAction + ", the product held in view" }[p];
   return { main: main, subs: SUBS[p] };
 }
-const NO_TRANSITIONS = "no whoosh, no whip-pan, no blur or mirror transitions";
+const NO_TRANSITIONS = "no whip-pan, no blur, no mirrored transitions";
+const SCENE_FX = "every scene change is a hard cut punched with a quick zoom-in of about 5-12% over 0.1-0.3 seconds and a short whoosh sound effect";
+const NO_HUD = "no camera or phone interface, no HUD, no icons, no menus, no buttons, no grid lines, no focus brackets, no recording indicators, no distorted screen text";
 function assemble(B0, d) {
   const B = normalizeBrief(B0), R = RULER[d], b = timeline(d), alloc = allocateExtra(R), last = R.blocks - 1, phases = PHASES[R.blocks - 2], lines = [];
-  const open = "Vertical 9:16 high-energy commercial UGC video, " + d + " seconds total, shot on smartphone camera with natural lighting and crisp contrast, matching the exact product from the reference image (" + B.productVisualAnchor + "). Product-first direction: the product is the absolute star of every main shot, in a high-end commercial product photography look with clean soft light, gentle rim light, razor-sharp details and a rigid, unchanging shape. Fast-paced commercial editing with " + R.cuts + " dynamic cuts, all clean hard cuts (" + NO_TRANSITIONS + ") and smooth slow camera push-ins:";
+  const open = "Vertical 9:16 high-energy commercial UGC video, " + d + " seconds total, shot as handheld vertical footage with natural lighting and crisp contrast, with a clean frame and no camera interface, matching the exact product from the reference image (" + B.productVisualAnchor + "). Product-first direction: the product is the absolute star of every main shot, in a high-end commercial product photography look with clean soft light, gentle rim light, razor-sharp details and a rigid, unchanging shape. Fast-paced, high-energy commercial editing with " + R.cuts + " dynamic cuts, hard cuts only (" + NO_TRANSITIONS + "): " + SCENE_FX + ", a powerful dynamic soundtrack follows the rhythm of the cuts and zooms, and smooth slow camera push-ins inside each shot:";
   for (let i = 0; i < R.blocks; i++) {
     const t = "[" + T(b[i]) + "-" + T(b[i + 1]) + "]"; let body;
-    if (i === 0) body = "Hook: a real Brazilian creator (" + B.creatorPersona + ") in " + B.realWorldSetting + ", who " + B.hookAction + "; handheld smartphone framing, the product large, sharp and clearly the hero of the frame from the first frame, with a smooth slow push-in";
+    if (i === 0) body = "Hook: a real Brazilian creator (" + B.creatorPersona + ") in " + B.realWorldSetting + ", who " + B.hookAction + "; handheld vertical framing, the product large, sharp and clearly the hero of the frame from the first frame, with a smooth slow push-in";
     else if (i === last) body = "Hero close: a clean, stable framing of the product, perfectly still on " + B.heroClosingSurface + " (or held steady in the creator's hand), sharp and centered in the upper-middle safe area with a soft contact shadow, with a very slow gentle push-in and clean empty space around it for the call-to-action";
     else {
       const x = phaseText(phases[i - 1], B), n = alloc[i];
@@ -267,8 +272,8 @@ function assemble(B0, d) {
     }
     lines.push(t + " " + body + ".");
   }
-  const audio = "Audio: only the natural ambient sounds of the scene (" + B.audioAtmosphere + "); no music, no narration, no voice.";
-  const rules = "STRICT RULES: Real human creator visible in scene, no spoken words, no lip-sync talking, no subtitles, no on-screen text, no music, no prices, no watermarks, no extra logos, clean hard cuts only, any glass, bottle or shaker in use visibly contains its liquid and is never empty, keep the product 100% visually consistent with the reference image (rigid object, same shape, colors and component count, no morphing).";
+  const audio = "Audio: " + B.musicStyle + ", driving the rhythm of every cut and zoom and building energy toward the hero close, with a short whoosh sound effect on every scene change and the natural ambient sounds of the scene (" + B.audioAtmosphere + "); no narration, no voice, no lyrics.";
+  const rules = "STRICT RULES: Real human creator visible in scene, no spoken words, no lip-sync talking, no subtitles, no on-screen text, no overlaid captions or titles, " + NO_HUD + ", no prices, no watermarks, no extra logos, hard cuts only, any glass, bottle or shaker in use visibly contains its liquid and is never empty, keep the product 100% visually consistent with the reference image (rigid object, same shape, colors and component count, no morphing).";
   return [open].concat(lines, [audio, rules, "Timeline lock: total runtime [0.0s-" + d + ".0s]"]).join("\n");
 }
 
@@ -277,7 +282,7 @@ const STOP = new Set("the a an and or of to in on at with as is it its his her t
 const words = (s) => new Set(norm(s).toLowerCase().replace(/[^a-z0-9\s-]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)));
 const jaccard = (a, b) => { let i = 0; a.forEach((w) => { if (b.has(w)) i++; }); return i / (a.size + b.size - i || 1); };
 const GRAMMAR_BAD = [[/\b(close-?up|macro)\b[^;.]{0,40}\bclose-?up\b/i, "expressão 'close-up' repetida"], [/\b(\w{3,})\s+\1\b/i, "palavra duplicada em sequência"], [/(?<!\b(?:it|them)\s)(?<![\w-])(on|of|in|with|and|to|the|a|an)\s*[;.]/i, "frase terminada em preposição/artigo"], [/\(\s*\)|\s,|,,|;;|\.\./, "pontuação quebrada"], [/\bthe creator the creator\b/i, "'the creator' duplicado"]];
-const FORBIDDEN_EDIT = /\b(whoosh|swoosh|swish|whip-?\s?pan|crossfade|cross-?dissolve|dissolve|mirror(?:ed|ing)?\s+(?:transition|effect|flip|cut|clone)|kaleidoscope|motion blur|spin transition|glitch|flash transition)\b/i; /* "mirror" como objeto de cena (espelho do quarto) é permitido; só o EFEITO de espelhamento é proibido */
+const FORBIDDEN_EDIT = /\b(whip-?\s?pan|crossfade|cross-?dissolve|dissolve|mirror(?:ed|ing)?\s+(?:transition|effect|flip|cut|clone)|kaleidoscope|motion blur|spin transition|glitch|flash transition)\b/i; /* "mirror" como objeto de cena (espelho do quarto) é permitido; só o EFEITO de espelhamento é proibido */
 function validateHiddenPrompt(prompt, durationSec) {
   const p = String(prompt || ""), d = Number(durationSec), fails = [];
   if (!/Vertical 9:16/.test(p)) fails.push("falta 'Vertical 9:16'");
@@ -285,8 +290,11 @@ function validateHiddenPrompt(prompt, durationSec) {
   if (!/reference image/i.test(p)) fails.push("falta 'reference image'");
   if (!/no spoken words, no lip-sync talking, no subtitles, no on-screen text/.test(p)) fails.push("falta a trava completa 'no spoken words, no lip-sync talking, no subtitles, no on-screen text'");
   if (!p.endsWith(d + ".0s]")) fails.push("não termina exatamente em '" + d + ".0s]'");
-  if (!/no music/.test(p) || !/no narration, no voice/.test(p)) fails.push("falta a trava de áudio (sem música/narração/voz)");
-  if (!/clean hard cuts only/.test(p) || !/all clean hard cuts/.test(p) || p.indexOf(NO_TRANSITIONS) < 0) fails.push("falta a trava de cortes secos (sem whoosh/whip-pan/borrão/espelhamento)");
+  if (!/powerful, immersive, dynamic/.test(p) || !/instrumental/.test(p) || !/no narration, no voice, no lyrics/.test(p)) fails.push("falta a trilha instrumental forte/dinâmica (sem narração/voz/letra)");
+  if (!/whoosh sound effect on every scene change/.test(p) || p.indexOf(SCENE_FX) < 0 || !/quick zoom-in/.test(p)) fails.push("falta zoom rápido + whoosh em cada mudança de cena");
+  if (p.indexOf(NO_HUD) < 0) fails.push("falta a trava anti-interface de câmera/HUD");
+  if (/\b(smartphone camera|phone camera|camera app|viewfinder|recording (?:icon|indicator|dot)|REC\b)\b/i.test(p.split(NO_HUD).join(" ").replace(/smartphone-style/gi, ""))) fails.push("termo de interface de câmera no prompt");
+  if (!/hard cuts only/.test(p) || p.indexOf(NO_TRANSITIONS) < 0) fails.push("falta a trava de cortes secos (sem whip-pan/borrão/espelhamento)");
   const edit = p.split(NO_TRANSITIONS).join(" "), fe = edit.match(FORBIDDEN_EDIT); if (fe) fails.push("efeito de transição proibido no prompt: “" + fe[0] + "”");
   if (!/absolute star of every main shot/i.test(p)) fails.push("falta a diretriz produto-estrela");
   GRAMMAR_BAD.forEach((g) => { const m = p.match(g[0]); if (m) fails.push(g[1] + ": “" + m[0] + "”"); });

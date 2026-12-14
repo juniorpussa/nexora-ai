@@ -30,11 +30,13 @@ const countCuts = (p) => p.split("\n").filter((l) => /^\[\d/.test(l)).reduce((a,
   const sup = (await buildHiddenVideoPrompt(CASES[0], { allowNetwork: false })).prompt;
   chk("suplemento: cenário de treino/academia e shaker CHEIO (nunca recipiente vazio)", /gym/.test(sup) && /filled with water/.test(sup) && /visibly full/.test(sup) && /visibly contains its liquid and is never empty/.test(sup));
   chk("produto é a estrela: diretriz de fotografia comercial, zoom suave e rotação leve", /absolute star of every main shot/.test(sup) && /commercial product photography/.test(sup) && /smooth slow zoom/.test(sup) && /gentle elegant rotation/.test(sup));
-  chk("cortes secos: sem whoosh/whip-pan/borrão/espelhamento, só dentro da frase de proibição", /clean hard cuts/.test(sup) && sup.includes("no whoosh, no whip-pan, no blur or mirror transitions") && !/whoosh|whip-?pan|crossfade|dissolve|motion blur|mirror transition/i.test(sup.split("no whoosh, no whip-pan, no blur or mirror transitions").join(" ")));
-  chk("áudio limpo p/ edição: só som ambiente natural; sem música, narração, voz, texto ou legenda", /Audio: only the natural ambient sounds of the scene \(/.test(sup) && /no music, no narration, no voice/.test(sup) && /no music, no prices/.test(sup) && /no subtitles, no on-screen text/.test(sup) && !/soundtrack|\bbeat\b|\bpop beat\b/i.test(sup));
+  const NOTR = "no whip-pan, no blur, no mirrored transitions";
+  chk("mudança de cena: corte seco + zoom-in rápido (5–12%) + whoosh curto em TODA troca; sem whip-pan/borrão/espelhamento", /hard cuts only/.test(sup) && sup.includes(NOTR) && /quick zoom-in of about 5-12%/.test(sup) && /whoosh sound effect on every scene change/.test(sup) && !/whip-?pan|crossfade|dissolve|motion blur|mirrored transition/i.test(sup.split(NOTR).join(" ")));
+  chk("trilha: instrumental forte, envolvente e dinâmica que acompanha cortes e zooms; sem narração/voz/letra; sem texto ou legenda sobre a tela", /powerful, immersive, dynamic instrumental/.test(sup) && /driving the rhythm of every cut and zoom/.test(sup) && /no narration, no voice, no lyrics/.test(sup) && /no subtitles, no on-screen text, no overlaid captions or titles/.test(sup));
+  chk("PROIBIDO HUD de câmera: trava explícita (sem interface de câmera/celular, ícones, menus, botões, grade, foco, indicador de gravação, texto deformado) e sem 'smartphone camera' no prompt", sup.includes("no camera or phone interface, no HUD, no icons, no menus, no buttons, no grid lines, no focus brackets, no recording indicators, no distorted screen text") && !/smartphone camera|phone camera|viewfinder/i.test(sup));
   const nm = require("./hidden-prompt-engine.js").normalizeBrief({ audioAtmosphere: "energetic pop beat; real foley of a lid twisting open, water splashing, a soft click", productVisualAnchor: "x", creatorPersona: "y", realWorldSetting: "gym", heroClosingSurface: "bench", hookAction: "a", contextAction: "b", usageAction: "c", usageAction2: "d", reactionAction: "e", detailShot: "f", detailShot2: "g", resultOrBenefitVisual: "h" });
-  chk("áudio vindo do Gemini com música/batida é saneado para foley puro", !/beat|music/i.test(nm.audioAtmosphere) && /lid twisting open/.test(nm.audioAtmosphere), nm.audioAtmosphere);
-  chk("nichos com foley: todos os nichos têm só som ambiente (sem palavra de música)", NICHES.every((x) => !/music|beat|soundtrack/i.test(x.foley)));
+  chk("foley do Gemini com música/batida é saneado (só sons ambiente); musicStyle sem letra vira instrumental", !/beat|music/i.test(nm.audioAtmosphere) && /lid twisting open/.test(nm.audioAtmosphere) && /instrumental/i.test(nm.musicStyle), nm);
+  chk("nichos: foley só com som ambiente; todo nicho tem trilha instrumental forte (fallback)", NICHES.every((x) => !/music|beat|soundtrack/i.test(x.foley)) && NICHES.every((x) => /instrumental/.test(require("./hidden-prompt-engine.js").fallbackBrief({ title: x.en }).musicStyle)));
 
   /* o validador PEGA texto quebrado/repetido/proibido (casos negativos) */
   const good = (await buildHiddenVideoPrompt(CASES[0], { allowNetwork: false })).prompt, lines = good.split("\n"), v10 = (p) => validateHiddenPrompt(p, 10);
@@ -46,11 +48,15 @@ const countCuts = (p) => p.split("\n").filter((l) => /^\[\d/.test(l)).reduce((a,
     ["frase terminada em preposição", good.replace("one continuous handheld shot.", "one continuous handheld shot with.")],
     ["sem a trava de fala", good.replace("no spoken words, ", "")],
     ["final fora do carimbo", good.replace(/Timeline lock.*$/, "fim")],
-    ["efeito whoosh no prompt", good.replace("a medium shot of the whole action", "a whoosh transition into the whole action")],
-    ["whip-pan no prompt", good.replace("a tight shot of the hands", "a whip-pan to a tight shot of the hands")],
+        ["whip-pan no prompt", good.replace("a tight shot of the hands", "a whip-pan to a tight shot of the hands")],
     ["efeito de espelhamento", good.replace("a tight shot of the hands", "a mirrored transition of the hands")],
-    ["trilha musical no áudio", good.replace("no music, no narration, no voice", "upbeat music")],
-    ["sem diretriz de cortes secos", good.replace("clean hard cuts only, ", "")],
+    ["sem trilha instrumental forte", good.replace("a powerful, immersive, dynamic instrumental", "a quiet")],
+    ["sem whoosh em cada troca de cena", good.replace("a short whoosh sound effect on every scene change", "a quiet scene change")],
+    ["sem zoom rápido na troca de cena", good.replace("quick zoom-in of about 5-12%", "slow drift")],
+    ["sem a trava anti-HUD de câmera", good.replace("no camera or phone interface, no HUD, ", "")],
+    ["termo de interface de câmera", good.replace("a medium shot of the whole action", "a viewfinder view of the whole action")],
+    ["com letra cantada", good.replace("no narration, no voice, no lyrics", "sung lyrics")],
+    ["sem diretriz de cortes secos", good.replace("hard cuts only, any glass", "any glass").replace("hard cuts only (", "cuts (")],
     ["sem produto-estrela", good.replace("absolute star", "background element")]
   ];
   neg.forEach(([nome, p]) => { const v = v10(p), caught = !v.ok; if (!caught) bad++; console.log("  " + (caught ? "✔" : "✘") + " validador reprova: " + nome + (caught ? " → " + v.fails[0] : "")); });
