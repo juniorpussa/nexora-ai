@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* NEXORA V9.0 — INTEGRAÇÃO REAL frontend × handler REAL do backend (functions/api/generate.js), sem chamadas pagas.
  * O plano de cada duração é montado pelo NX_V5.blocks() REAL (navegador) e enviado ao onRequestPost REAL; só os serviços externos (Supabase/fal/OpenRouter) são simulados por um fetch em memória.
- * Prova que: (1) todo passo planejado é autorizado (10/15/20/30 s, layouts 1 e 2); (2) plano incompatível é recusado em v5_start (400, 0 chamadas ao fornecedor);
+ * Prova que: (1) todo passo planejado é autorizado (10/15/20/30 s, layouts 1, 2 e 3-UGC); (2) plano incompatível é recusado em v5_start (400, 0 chamadas ao fornecedor);
  * (3) passo fora do plano é recusado (400, 0 chamadas); (4) REPRODUZ o HTTP 400 original com o servidor da V8.8 (commit 5d0d167) e demonstra que a V9.0 o elimina. */
 const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process"), url = require("url");
 const ROOT = path.resolve(__dirname, "..");
@@ -26,7 +26,7 @@ async function call(h, body, envx) { const req = new Request("https://x.test/api
   const pw = findPw(), exe = findChrome(); if (!pw || !exe) { console.log("PULADO: playwright-core/navegador ausente"); process.exit(0); }
   const br = await pw.chromium.launch({ executablePath: exe, headless: true }), page = await br.newPage();
   await page.setContent("<html><body></body></html>"); await page.addScriptTag({ path: path.join(ROOT, "nexora-v5-commercial.js") });
-  const plans = await page.evaluate(() => { const V = window.NX_V5, out = {}; [10, 15, 20, 30].forEach((sec) => [2, 1].forEach((l) => { window.__nxV5ResumeRun = l === 1 ? { layout: 1, sec } : null; out[sec + "/" + l] = V.blocks(sec).map((b) => b.kind + ":" + b.variant); })); window.__nxV5ResumeRun = null; return out; });
+  const plans = await page.evaluate(() => { const V = window.NX_V5, out = {}; [10, 15, 20, 30].forEach((sec) => [2, 1, 3].forEach((l) => { if (l === 3 && sec > 15) return; window.__nxV5ResumeRun = l === 1 || l === 3 ? { layout: l, sec } : null; out[sec + "/" + l] = V.blocks(sec).map((b) => b.kind + ":" + b.variant); })); window.__nxV5ResumeRun = null; return out; });
   await br.close();
   const stepName = (x) => { const [k, v] = x.split(":"); return k === "b1" ? "video_b1" : k === "b3" ? "video_b3" : "video_" + k + ":" + v; };
   const H = await loadHandler(fs.readFileSync(path.join(ROOT, "functions", "api", "generate.js"), "utf8"), "v90");

@@ -129,10 +129,28 @@
   function tmReport() { var by = {}; TM.forEach(function (x) { var k = x.etapa.replace(/\s*\d+$/, ""); by[k] = by[k] || { n: 0, ms: 0, max: 0 }; by[k].n++; by[k].ms += x.ms; by[k].max = Math.max(by[k].max, x.ms); }); return by; }
   var LAYOUT = 2; /* v9.0: 2 = produto protagonista (V8.8+); 1 = layout ≤ V8.7 (retomada de produções antigas usa o plano ORIGINAL do manifesto) */
   function curLayout() { var r = typeof window !== "undefined" ? window.__nxV5ResumeRun : null; return (r && r.layout) || LAYOUT; }
+  /* v9.2 — LAYOUT 3 (UGC, opt-in: localStorage.nxUgcLayout="1"): clipes independentes video_ugc:0..n-1 (10 s = 5×2,0 • 12 s = 2,5×4+2,0 • 15 s = 6×2,5), cortes secos, whoosh em cada corte.
+   Só para 10/12/15 s; retomada de produção antiga e layouts 1/2 permanecem intactos (o plano ORIGINAL do manifesto manda). O servidor valida o mesmo plano (ugc:i) em v5_start. */
+  var FORCE_L = 0;
+  function ugcOptIn() { try { return typeof localStorage !== "undefined" && localStorage.getItem("nxUgcLayout") === "1"; } catch (e) { return false; } }
+  function ugcAllowed(sec) { sec = Number(sec) || 15; return sec <= 12.5 || (sec >= 13 && sec <= 17); }
+  function ugcDurs(sec) { sec = Number(sec) || 15; return sec <= 10.5 ? [2, 2, 2, 2, 2] : sec <= 12.5 ? [2.5, 2.5, 2.5, 2.5, 2] : [2.5, 2.5, 2.5, 2.5, 2.5, 2.5]; }
+  function ugcTotal(sec) { return ugcDurs(sec).reduce(function (a, b) { return a + b; }, 0); }
+  function layoutFor(sec) {
+    if (FORCE_L) return FORCE_L;
+    var r = typeof window !== "undefined" ? window.__nxV5ResumeRun : null;
+    if (r) return r.layout || LAYOUT; /* retomada: sempre o plano original */
+    return ugcOptIn() && ugcAllowed(sec) ? 3 : LAYOUT;
+  }
+  var UGC_ROLES = ["gancho", "prova", "closeup", "objecao", "fechamento", "fechamento"];
+  var UGC_LABELS = ["Gancho (ação imediata)", "Prova visual", "Close-up de qualidade", "Quebra de objeção / unboxing", "Fechamento dinâmico (hero)", "Fechamento dinâmico (2º hero)"];
+  function ugcBlocks(sec) { return ugcDurs(sec).map(function (_, i) { return { kind: "ugc", variant: i, role: UGC_ROLES[Math.min(i, 5)], label: "Cena " + (i + 1) + " • " + UGC_LABELS[Math.min(i, 5)] + " (Kling 2.6 Pro, clipe independente)" }; }); }
   function productCountL(sec, l) { sec = Number(sec) || 15; return Number(l) === 1 ? (sec <= 12 ? 1 : sec <= 17 ? 2 : sec <= 24 ? 3 : 4) : (sec <= 12 ? 2 : sec <= 24 ? 4 : 6); }
   function productCount(sec) { return productCountL(sec, curLayout()); }
   function layoutOfPlan(sec, plano, jobSteps) { /* plano: ["b1:0","bp:0",...] do manifesto; sem plano, deduz pelos passos já concluídos; padrão 2 */
     var tot = (Number(sec) || 15) <= 12 ? 4 : (Number(sec) || 15) <= 24 ? 7 : 11, a = 0, p = 0, i, l;
+    if (plano && plano.length && plano.every(function (x) { return /^ugc:\d+$/.test(String(x)); })) return plano.length === ugcDurs(sec).length ? 3 : 0;
+    if (!plano && (jobSteps || []).some(function (st0) { return /^video_ugc:\d+$/.test(st0); })) return 3;
     if (plano && plano.length) { plano.forEach(function (x) { var k = String(x).split(":")[0]; if (k === "b2") a++; else if (k === "bp") p++; }); for (i = 0, l = [2, 1]; i < 2; i++) if (productCountL(sec, l[i]) === p && tot - p === a) return l[i]; return 0; }
     (jobSteps || []).forEach(function (st) { var m = /^video_(b2|bp):(\d+)$/.exec(st); if (!m) return; var n = Number(m[2]); if (m[1] === "b2" && n >= tot - productCountL(sec, 2)) a = 1; if (m[1] === "bp" && n >= productCountL(sec, 1)) p = 1; });
     return a ? 1 : 2;
@@ -142,6 +160,7 @@
   function demoVariant(sec) { return Math.floor(actionCount(sec) / 2); } // mesma regra do servidor: 1 cena de demonstração real por comercial
   function stillCount() { return 0; }
   function blocks(sec) {
+    if (layoutFor(sec) === 3) return ugcBlocks(sec);
     var n = actionCount(sec), P = productCount(sec), out = [{ kind: "b1", variant: 0, label: "Bloco 1 • Gancho & Palco do Produto (Kling 3.0 Pro FLF)" }], pi = 0, ai = 0, k, i, after = {};
     var mkB2 = function (v) { return { kind: "b2", variant: v, demo: v === demoVariant(sec), label: "Bloco 2." + (v + 1) + (v === demoVariant(sec) ? " • Demonstração real de uso (Kling 2.6 Pro)" : " • Cena " + (v + 1) + " com o produto (Kling 2.6 Pro)") }; };
     var mkBp = function (v) { return { kind: "bp", variant: v, label: "Produto " + (v + 1) + " • Plataforma premium (Kling 2.6 Pro)" }; };
@@ -294,8 +313,23 @@
     var left = mism(); rep.divergenciasDepois = left.length; rep.produtoDepois = Number(spShare(items, sec).toFixed(3)); rep.novaCena = left.map(function (m) { return { t: m.t, falado: m.esperado, mostrado: m.mostrado, acao: "exigiria nova cena (nenhuma foi gerada)" }; });
     rep.aplicado = true; rep.fronteiras = bounds.length; return rep;
   }
+  /* v9.2 — itens do layout 3: 1 plano por clipe independente (janela inicial dur/5 do clipe de 5 s), corte seco, whoosh em TODO corte (timbres alternados), zoom de entrada 5–12%, movimento contínuo até o último quadro (sem 'settle'). act.product=false: o compositor trata como vídeo (cenário NÃO travado), preservando o movimento real do clipe. */
+  function ugcItems(sec, urls, keyframes) {
+    var bl = ugcBlocks(sec), d = ugcDurs(sec), out = [], n = bl.length, Z = [[1.06, 1.00], [1.00, 1.04], [1.04, 1.08], [1.07, 1.02], [1.00, 1.05], [1.02, 1.07]], SFX = [0, 1, 2, 3, 0, 2];
+    bl.forEach(function (b, i) {
+      if (!urls[i]) return;
+      var dur = d[i], mv = { z0: Z[i % 6][0], z1: Z[i % 6][1], pan: (i % 2 ? -1 : 1) * 10 };
+      mv.punch = entryPunch(i, dur, false, true);
+      out.push({ type: "video", url: urls[i], keyframeUrl: (keyframes && keyframes[i]) || "", cutIdx: i, dualScene: -1, sportScene: -1, nxWhip: false, cutStyle: "hard_cut_ugc", noArtTransitions: true,
+        sliceStart: 0, sliceEnd: Number((dur / 5).toFixed(4)), nxDur: Number(dur.toFixed(3)), v5Move: mv,
+        act: { key: "v5_ugc_" + i, editMove: "hardCut", trans: "hardCut", role: "v5_ugc", v5Kind: "ugc", ugcRole: b.role, sfxKind: SFX[i % 6], whooshLevel: i === 0 ? 0 : 1, heroFinal: i === n - 1, product: false } });
+    });
+    window.__nxV5Last = { sec: sec, items: out, urls: urls.slice(), keyframes: (keyframes || []).slice() };
+    return out;
+  }
   function items(sec, urls, keyframes) {
     sec = Number(sec) || 15;
+    if (layoutFor(sec) === 3) return ugcItems(sec, urls, keyframes);
     var bl = blocks(sec), tl = timeline(sec), out = [], pn = 0, lastSign = 1, dk = demoKey(), prevKind = "";
     bl.forEach(function (b, i) {
       if (!urls[i]) return;
@@ -381,14 +415,15 @@
     b1: { tipo: "gancho_e_palco", objetivo: "supergancho visual + identificação antecipada do produto", modelo: "Kling 3.0 Pro (first-last-frame)" },
     b2: { tipo: "acao_real", objetivo: "contexto de uso com personagem em movimento real (produto é a estrela, a ação o valoriza)", modelo: "Kling 2.6 Pro (imagem→vídeo)" },
     bp: { tipo: "apresentacao_produto", objetivo: "produto reconhecível em ambiente premium (órbita/macro do rótulo)", modelo: "Kling 2.6 Pro (imagem→vídeo)" },
+    ugc: { tipo: "acao_real", objetivo: "clipe UGC independente (gancho, prova, close-up ou objeção) com o produto fiel à referência", modelo: "Kling 2.6 Pro (imagem→vídeo)" },
     b3: { tipo: "hero_final", objetivo: "ápice comercial: marca legível + CTA até o último quadro", modelo: "Kling 2.6 Pro (imagem→vídeo)" }
   };
   function planoCinematografico(sec, urls, grid) {
     sec = Number(sec) || 15;
     var n = blocks(sec).length, us = urls && urls.length ? urls : Array.from({ length: n }, function (_, i) { return "plan:" + i; });
-    var its = items(sec, us, []), total = Math.round(sec * 30), t = 0, fi = 0, out = [], beats = grid && grid.ok ? grid.beats : null;
+    var its = items(sec, us, []), total = Math.round((layoutFor(sec) === 3 ? ugcTotal(sec) : sec) * 30), t = 0, fi = 0, out = [], beats = grid && grid.ok ? grid.beats : null;
     its.forEach(function (it, k) {
-      var dur = it.nxDur, f0 = fi, f1 = k === its.length - 1 ? total - 1 : Math.round((t + dur) * 30) - 1, mv = it.v5Move || {}, a = it.act || {}, K = typeof a.sfxKind === "number" ? a.sfxKind : 0, info = KIND_INFO[a.v5Kind] || KIND_INFO.b2;
+      var dur = it.nxDur, f0 = fi, f1 = k === its.length - 1 ? total - 1 : Math.round((t + dur) * 30) - 1, mv = it.v5Move || {}, a = it.act || {}, K = typeof a.sfxKind === "number" ? a.sfxKind : 0, info = a.heroFinal ? KIND_INFO.b3 : (KIND_INFO[a.v5Kind] || KIND_INFO.b2);
       var wd = WHOOSH_DUR[K] || 0.25, lead = K === 4 ? wd : K === 3 ? wd * 0.85 : 0.10, cutMs = Math.round(f0 / 30 * 1000);
       var trans = mv.tr ? mv.tr.id : mv.whip ? "whip_pan" : mv.ramp ? "speed_ramp" : mv.punch ? "punch_zoom" : (mv.z1 > mv.z0 ? "push_in" : "zoom_out");
       var bd = null; if (beats && beats.length) { var cs = f0 / 30, b = beats.reduce(function (m, x) { return Math.abs(x - cs) < Math.abs(m - cs) ? x : m; }, beats[0]); bd = Math.round((cs - b) * 1000); }
@@ -820,7 +855,7 @@
   function costReset() { window.__nxV5Cost = { totalCobrado: 0, porPasso: {}, envios: 0, reaproveitados: 0, creditosEconomizados: 0, regeneracoesSemCobranca: 0 }; return window.__nxV5Cost; }
   // v8.0 CONTROLE DE ORÇAMENTO EM US$ (conta fal.ai do dono): ativo quando localStorage.nxUsdCap > 0 (ex.: "7"). Estimativas CONSERVADORAS por passo (documentadas pela fal);
   // cada envio pago é recusado ANTES de sair se gasto + custo do passo > teto (nunca ultrapassa), e o gasto estimado entra na telemetria. Reaproveitar clipe/mockup não gasta.
-  var USD_STEP = { hand: 0.03, cutout: 0.01, still_hook: 0.05, still_stage: 0.05, still_studio: 0.05, still_platform: 0.05, still_action: 0.05, mockup: 0.15, video_b1: 0.70, video_b2: 0.35, video_bp: 0.35, video_b3: 0.35 };
+  var USD_STEP = { hand: 0.03, cutout: 0.01, still_hook: 0.05, still_stage: 0.05, still_studio: 0.05, still_platform: 0.05, still_action: 0.05, mockup: 0.15, video_b1: 0.70, video_b2: 0.35, video_bp: 0.35, video_b3: 0.35, video_ugc: 0.35 };
   function usdCap() { if (window.__nxV5Admin) return 0; try { var v = Number(localStorage.getItem("nxUsdCap")); return v > 0 ? v : 0; } catch (e) { return 0; } }
   function usdLedger() { var l = window.__nxUsd; if (!l || l.cap !== usdCap()) { l = window.__nxUsd = { cap: usdCap(), spent: l && l.cap === usdCap() ? l.spent : 0, passos: l && l.cap === usdCap() ? l.passos : [] }; } return l; }
   function usdGuard(name) {
@@ -836,12 +871,13 @@
       var b = bl[i]; if (!b) return; vids++;
       if (b.kind === "b1") { add("video_b1", USD_STEP.video_b1); if (!cache.hook) add("still_hook", USD_STEP.still_hook); if (!cache.endFrame) add("mockup:0", USD_STEP.mockup); }
       else if (b.kind === "b3") { add("video_b3", USD_STEP.video_b3); if (!cache.heroFrame) add("mockup:3", USD_STEP.mockup); }
+      else if (b.kind === "ugc") { add("video_ugc:" + b.variant, USD_STEP.video_ugc); if (!cache["ugcFrame" + b.variant + "s0"]) add("mockup(ugc:" + b.variant + ")", USD_STEP.mockup); }
       else if (b.kind === "bp") { add("video_bp:" + b.variant, USD_STEP.video_bp); if (!cache["bpFrame" + b.variant + "s0"]) add("mockup(bp:" + b.variant + ")", USD_STEP.mockup); }
       else { add("video_b2:" + b.variant, USD_STEP.video_b2); add("still_action", USD_STEP.still_action); }
     });
     var margin = Math.min(2, vids) * 0.35; return { items: items, base: Number(base.toFixed(2)), margin: Number(margin.toFixed(2)), total: Number((base + margin).toFixed(2)), videos: vids };
   }
-  function usdEstimate(sec) { var b = blocks(sec || 15), n = { b2: 0, bp: 0 }; b.forEach(function (x) { if (x.kind === "b2") n.b2++; if (x.kind === "bp") n.bp++; }); var mock = 2 + n.bp; return Number((0.04 + 0.05 * (1 + n.b2 + n.bp) + 0.15 * mock + 0.70 + 0.35 * (n.b2 + n.bp + 1)).toFixed(2)); }
+  function usdEstimate(sec) { var b = blocks(sec || 15), n = { b2: 0, bp: 0 }; if (layoutFor(sec || 15) === 3) return Number((0.04 + 0.15 * b.length + 0.35 * b.length).toFixed(2)); /* layout 3: 1 mockup + 1 clipe Kling por cena */ b.forEach(function (x) { if (x.kind === "b2") n.b2++; if (x.kind === "bp") n.bp++; }); var mock = 2 + n.bp; return Number((0.04 + 0.05 * (1 + n.b2 + n.bp) + 0.15 * mock + 0.70 + 0.35 * (n.b2 + n.bp + 1)).toFixed(2)); }
   // v8.4.2 CUSTO COMPLETO ESTIMADO de uma produção (US$). fal (pool controlado no servidor) + vozes (ElevenLabs) + OpenRouter (diretor/roteiro/SEO/auditorias de visão). A auditoria temporal de 10 quadros por clipe é 100% LOCAL (canvas, sem chamada paga).
   var EXT_USD = { voz_por_1000_caracteres: 0.30, openrouter_chamada: 0.004, openrouter_visao_chamada: 0.006 };
   function fullCost(sec, chars) {
@@ -995,8 +1031,25 @@
       custo: costReport(), telemetria: telemetria(), diretor: diretorPlano(), roteiroAprovado: window.__nxApprovedScript || null, locucaoAutomatica: window.__nxVoiceLoop || null, roteiroFalado: window.__nxFinalSpokenScript || null, ocrRotulo: (window.__nxV5Ocr || []).map(function (x) { return { status: x.status, ratio: x.ratio, confianca: x.confianca, motivo: x.motivo, revisaoVisual: x.revisaoVisual }; })
     };
   }
+  /* v9.2 — auditoria do plano do layout 3 (sem custo): contagem/duração, cortes secos, whoosh em cada corte, zoom de entrada, hero com movimento contínuo, clipes reais distintos */
+  function auditPlanUgc(sec, its) {
+    its = its || []; var checks = [], add = function (id, ok, info) { checks.push({ id: id, ok: !!ok, info: info }); }, d = ugcDurs(sec), tot = its.reduce(function (s, x) { return s + (x.nxDur || 0); }, 0);
+    add("clipes_independentes", its.length === d.length && new Set(its.map(function (x) { return x.cutIdx; })).size === d.length, its.length + " clipes independentes (exigido " + d.length + ")");
+    add("duracao_de_cada_clipe_1.5_2.5", its.every(function (x) { return x.nxDur >= 1.5 - 1e-6 && x.nxDur <= 2.5 + 1e-6; }), "cada janela entre 1,5 e 2,5 s");
+    add("duracao_total", Math.abs(tot - ugcTotal(sec)) < 0.05 && Math.abs(tot - (Number(sec) || tot)) < 2.6, tot.toFixed(2) + "s (plano de " + ugcTotal(sec) + "s)");
+    add("cortes_secos", its.every(function (x) { return x.act && x.act.trans === "hardCut" && !(x.v5Move && (x.v5Move.whip || x.v5Move.ramp)); }), "todos os cortes secos (sem whip/rampa/dissolve)");
+    add("whoosh_em_cada_corte", its.length > 1 && its.every(function (x, i) { return x.act && typeof x.act.sfxKind === "number" && (i === 0 || x.act.whooshLevel > 0); }), "whoosh cravado em cada um dos " + Math.max(0, its.length - 1) + " cortes");
+    add("zoom_nos_cortes", its.length > 0 && its.every(function (x) { var pu = x.v5Move && x.v5Move.punch; return pu && pu.amt >= 0.05 - 1e-9 && pu.amt <= 0.12 + 1e-9 && pu.dur >= 0.1 - 1e-9 && pu.dur <= 0.27 + 1e-9; }), "zoom de entrada 5–12% em 0,10–0,27 s em todo clipe");
+    var last = its[its.length - 1];
+    add("hero_final_em_movimento", !!last && last.act.heroFinal === true && !(last.v5Move && last.v5Move.settle) && Math.abs(last.v5Move.z1 - last.v5Move.z0) > 0.005, "último plano é o hero com movimento contínuo (sem congelar/estabilizar)");
+    add("movimento_em_todo_plano", its.every(function (x) { return x.v5Move && (Math.abs(x.v5Move.z1 - x.v5Move.z0) > 0.005 || x.v5Move.pan); }), "todo plano tem movimento planejado");
+    add("sem_foto_animada", its.every(function (x) { return x.type === "video"; }), "todos os planos vêm de clipes de vídeo real");
+    add("sem_repeticao_consecutiva", its.every(function (x, i) { return i === 0 || x.url !== its[i - 1].url; }), "nenhum clipe repetido em sequência");
+    return { ok: checks.every(function (c) { return c.ok; }), checks: checks };
+  }
   function auditPlan(sec, its) {
     its = its || [];
+    if (layoutFor(sec) === 3) return auditPlanUgc(sec, its);
     var rg = planRange(sec), checks = [];
     var add = function (id, ok, info) { checks.push({ id: id, ok: !!ok, info: info }); };
     add("planos", its.length >= rg.min && its.length <= rg.max, its.length + " planos (exigido " + rg.min + "–" + rg.max + ")");
@@ -1831,7 +1884,7 @@
   }
   async function generateInner(o) {
     var sec = Number(o.sec) || 15, bl = blocks(sec), signal = o.signal, th = o.theme || theme(), dk = demoKey();
-    var hHash = heroHash(o.hero), cacheKey = VERSION + ":" + hHash + ":" + sec + ":" + th;
+    var isUgc = layoutFor(sec) === 3, hHash = heroHash(o.hero), cacheKey = VERSION + ":" + hHash + ":" + sec + ":" + th + (isUgc ? ":ugc3" : "");
     var cache = resumeCache(cacheKey);
     cache.clipMeta = cache.clipMeta || {}; cache.activities = cache.activities || {}; cache.blocking = []; cache.purged = [];
     window.__nxV5ClipMeta = window.__nxV5ClipMeta || {};
@@ -2123,10 +2176,28 @@
         } catch (e) { fail(i, e); }
       })();
     };
+    // ---- v9.2 LAYOUT 3: cadeia de UM clipe UGC independente: mockup premium (Nano Banana Pro, foto original higienizada; fidelidade auditada) → video_ugc:i (Kling 2.6 Pro, 5 s; a montagem usa a janela de 1,5–2,5 s)
+    var UGC_DIR = [0, 1, 2, 1, 3, 3], UGC_SALT = [0, 0, 0, 2, 0, 1];
+    var ugcChain = function (i, salt, regenToken) {
+      var b = bl[i];
+      return (async function () {
+        try {
+          salt = salt || 0;
+          await getCut();
+          var fk = "ugcFrame" + b.variant + "s" + salt;
+          if (!cache[fk] && salt && cache["ugcFrame" + b.variant + "s0"]) cache[fk] = cache["ugcFrame" + b.variant + "s0"]; /* regeneração reaproveita o mockup JÁ APROVADO e muda só a semente do vídeo */
+          if (!cache[fk]) cache[fk] = await premiumFrame(UGC_DIR[b.variant % 6], [i], UGC_SALT[b.variant % 6]);
+          if (!cache[fk]) cache[fk] = await compose(await dataOrUrlToBlob(backdrop("stage")), cache.cutData, 0.42, 0.70); /* opaco RGB; nunca recorte transparente/fundo preto */
+          var extra = { imageUrl: cache[fk], salt: salt }; if (regenToken) extra.regenToken = regenToken;
+          var u = await vidStep(i, "video_ugc:" + b.variant, extra, "Cena " + (b.variant + 1) + " UGC (" + b.role + ")");
+          clip(i, u, cache[fk]);
+        } catch (e) { fail(i, e); }
+      })();
+    };
     var regenOne = function (i, salt) {
       if (o.noRegen) { st(i, "auditoria apontou problema — regeneração BLOQUEADA no modo retomada (sem novos gastos); clipe já pago mantido"); (cache.noRegenSkipped = cache.noRegenSkipped || []).push(i); return Promise.resolve(); } /* v8.3.2 */
-      var b = bl[i], name = b.kind === "bp" ? "video_bp:" + b.variant : "video_b2:" + b.variant;
-      return (b.kind === "bp" ? productChain : actionChain)(i, salt, cache.regen && cache.regen[name]);
+      var b = bl[i], name = b.kind === "ugc" ? "video_ugc:" + b.variant : b.kind === "bp" ? "video_bp:" + b.variant : "video_b2:" + b.variant;
+      return (b.kind === "ugc" ? ugcChain : b.kind === "bp" ? productChain : actionChain)(i, salt, cache.regen && cache.regen[name]);
     };
 
     // V5.7.1: AUDITORIA PROGRESSIVA — cada clipe é baixado e auditado assim que conclui (enquanto os demais ainda estão na fila); reprovado => regenera SÓ ele (até 2x)
@@ -2148,7 +2219,7 @@
           if (r.ok) { window.__nxV5ProgAudit.ok++; st(i, "3D PRONTO ✓ • auditado (" + r.info + ")"); return; }
           window.__nxV5ProgAudit.bad++;
           progTries[i] = (progTries[i] || 0) + 1;
-          if (progTries[i] > 2 || (b.kind !== "b2" && b.kind !== "bp")) { st(i, "auditoria: " + r.issues.join("; ") + " — mantido (limite de tentativas ou bloco tratado pela auditoria final)"); return; }
+          if (progTries[i] > 2 || (b.kind !== "b2" && b.kind !== "bp" && b.kind !== "ugc")) { st(i, "auditoria: " + r.issues.join("; ") + " — mantido (limite de tentativas ou bloco tratado pela auditoria final)"); return; }
           st(i, "auditoria reprovou (" + r.issues.join("; ") + ") — regenerando só este clipe (tentativa " + progTries[i] + "/2)...");
           var old = { url: o.readyClipUrls[i], blob: cache.blobs[i], meta: cache.clipMeta[i] };
           o.readyClipUrls[i] = null; delete cache.blobs[i]; window.__nxV5ProgAudit.regen++;
@@ -2157,10 +2228,11 @@
         } catch (e) { if (fatal(e)) throw e; console.warn("[V5.7.1] auditoria progressiva do clipe " + (i + 1) + " indisponível:", e && e.message); }
       })();
     };
-    var jobs = [heroChain()];
+    var jobs = isUgc ? [] : [heroChain()];
     bl.forEach(function (b, i) {
       if (missing.indexOf(i) < 0) return;
-      if (b.kind === "b2") jobs.push(actionChain(i));
+      if (b.kind === "ugc") jobs.push(ugcChain(i));
+      else if (b.kind === "b2") jobs.push(actionChain(i));
       else if (b.kind === "bp") jobs.push(productChain(i));
     });
     var endPar = window.NX_STAGE ? window.NX_STAGE("Geração paralela") : function () {};
@@ -2265,7 +2337,7 @@
     // ---- AUDITORIA 4: movimento corporal (fluxo óptico): clipe de ação que é só zoom/pan 2D de imagem parada é reprovado e regenerado (só ele, sem cobrança duplicada)
     try {
       for (var mi = 0; mi < bl.length; mi++) {
-        if (bl[mi].kind !== "b2" || !cache.blobs[mi]) continue;
+        if ((bl[mi].kind !== "b2" && bl[mi].kind !== "ugc") || !cache.blobs[mi]) continue;
         if (!cache.motion[mi]) { st(mi, "auditoria de movimento (fluxo óptico)..."); cache.motion[mi] = await motionAudit(cache.blobs[mi]); }
         if (!cache.motion[mi].ok && !cache.motionRegen[mi]) {
           cache.motionRegen[mi] = true;
@@ -2377,7 +2449,7 @@
   // V8.3: manifesto persistente (texto, ≤14 KB) — sobrevive a desligar o computador; NÃO contém binários (locução/mockups exigem armazenamento de arquivos, não contratado)
   function saveManifest(token, runKey, sec, th, hHash) {
     var g = function (id) { var e = document.getElementById(id); return e ? String(e.value || "") : ""; };
-    var man = { v: 1, at: Date.now(), sec: sec, theme: th, hHash: hHash, nome: String(window.NX_COMMERCIAL_NAME || g("inlineProductName") || "").slice(0, 120), roteiro: String(window.__nxFinalSpokenScript || "").slice(0, 2500), voz: g("studioVoiceStyle") || g("inlineVoiceStyle"), plano: blocks(sec).map(function (b) { return b.kind + ":" + b.variant; }), layout: curLayout(), build: BUILD, cache: VERSION };
+    var man = { v: 1, at: Date.now(), sec: sec, theme: th, hHash: hHash, nome: String(window.NX_COMMERCIAL_NAME || g("inlineProductName") || "").slice(0, 120), roteiro: String(window.__nxFinalSpokenScript || "").slice(0, 2500), voz: g("studioVoiceStyle") || g("inlineVoiceStyle"), plano: blocks(sec).map(function (b) { return b.kind + ":" + b.variant; }), layout: layoutFor(sec), build: BUILD, cache: VERSION };
     return api({ task: "v5_manifest", token: token, clientRun: runKey, manifest: man }).catch(function () {});
   }
   // V8.3.4: restaura na interface o que o manifesto guardou (duração, produto/nicho, roteiro, voz, legendas) e informa o que NÃO existe mais
@@ -2420,7 +2492,7 @@
   /* NOTA: o nome do banco NÃO pode casar /nexora|nx|prod|vault/i — o index.html apaga esses bancos a cada carregamento (limpeza de produto antigo). Este snapshot é local, só do navegador do usuário e só é usado por retomada explícita (≤ 7 dias). */
   function snapGet(key) { return idb().then(function (db) { return new Promise(function (ok) { var r = db.transaction("s", "readonly").objectStore("s").get(key); r.onsuccess = function () { ok(r.result || null); }; r.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); }
   function snapSave(runKey, hero) { try { var c = window.__nxV5Cache; if (!c || !hero) return; var o = {}; Object.keys(c).forEach(function (k) { var v = c[k]; if (typeof v === "string" && v.length < 6000000 && /^(data:|https:)/.test(v)) o[k] = v; }); snapPut(runKey, { hero: hero, cacheKey: c.key, cache: o, cutCheck: (c.cutCheck && c.cutCheck.ok) ? c.cutCheck : null, at: Date.now() }); } catch (e) {} }
-  function withLayout(l, fn) { var o = LAYOUT, r0 = window.__nxV5ResumeRun; LAYOUT = l || LAYOUT; window.__nxV5ResumeRun = null; try { return fn(); } finally { LAYOUT = o; window.__nxV5ResumeRun = r0; } }
+  function withLayout(l, fn) { var o = LAYOUT, f0 = FORCE_L, r0 = window.__nxV5ResumeRun; if (Number(l) === 3) FORCE_L = 3; else { LAYOUT = l || LAYOUT; FORCE_L = Number(l) || 0; } window.__nxV5ResumeRun = null; try { return fn(); } finally { LAYOUT = o; FORCE_L = f0; window.__nxV5ResumeRun = r0; } }
   function pendingPlan(rr) { return rr && rr.layout ? withLayout(rr.layout, function () { return pendingPlan0(rr); }) : pendingPlan0(rr); }
   function pendingPlan0(rr) {
     var bl = blocks(rr.sec), rec = [], pen = [], i; for (i = 0; i < bl.length; i++) (rr.urls[i] ? rec : pen).push({ i: i, label: bl[i].kind + ":" + bl[i].variant, kind: bl[i].kind });
@@ -2599,7 +2671,7 @@
   window.NX_V5 = {
     scriptSync: scriptSync, spTagWord: spTagWord,
     TR_LIB: TR_LIB, assignTransitions: assignTransitions, cueTimeline: cueTimeline, whooshStats: whooshStats,
-    pendingPlan: pendingPlan, curLayout: curLayout, layoutOfPlan: layoutOfPlan, productCountL: productCountL, resumeComplete: resumeComplete, snapGet: snapGet, snapPut: snapPut,
+    pendingPlan: pendingPlan, curLayout: curLayout, layoutFor: layoutFor, ugcDurs: ugcDurs, ugcTotal: ugcTotal, ugcAllowed: ugcAllowed, ugcOptIn: ugcOptIn, auditPlan: auditPlan, layoutOfPlan: layoutOfPlan, productCountL: productCountL, resumeComplete: resumeComplete, snapGet: snapGet, snapPut: snapPut,
     setPlatformZone: setPlatformZone, demoPlausibility: demoPlausibility, costBreakdown: costBreakdown,
     productBins: productBins, productMask: productMask, drawProductLayer: drawProductLayer,
     qualityLockApprove: qualityLockApprove, qualityLockReset: qlDel, qualityLockGet: qualityLockGet, qualityLockCheck: qualityLockCheck, fullCost: fullCost, mark: tmMark, version: BUILD, cacheVersion: VERSION, applyResumeToUI: applyResumeToUI, usdMissing: usdMissing, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
