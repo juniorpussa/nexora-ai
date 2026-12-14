@@ -14,7 +14,7 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0,chan
   if (![10,15,20,30].includes(seconds) || !Array.isArray(scenes) || !scenes.length ||
       scenes.length>60 || !Array.isArray(captions) || captions.length>120) throw Error('Plano inválido')
   if([11,12].includes(broadcast) && seconds===15){
-    if(scenes.length<19||scenes.length>23)throw Error('Número de planos fora da faixa')
+    if(broadcast===12?(scenes.length<10||scenes.length>12):(scenes.length<19||scenes.length>23))throw Error('Número de planos fora da faixa')
     const windows=new Map()
     for(const [i,s] of scenes.entries()){
       const used=windows.get(s.clip)||[]
@@ -31,17 +31,13 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0,chan
   const campaign=globalThis.NXPlatform.resolve(sales&&channel?{platform:channel.id,goal:channel.goal,destination:channel.destination,confirmed:true}:{})
   const [width,height]=campaign.size
   const sw=width*16/15,sh=height*16/15
-  const bottom=Math.round(sh*(campaign.y/1920-.075))
+
   if(sales){
     const packs=scenes.flatMap((s,i)=>s.product?[i]:[])
     const hero=scenes.at(-1)
-    if(seconds!==15||scenes.length!==19||new Set(scenes.map(s=>s.clip)).size!==19||
-       packs.length!==12||!hero.product||!hero.move?.hero||scenes.some(s=>typeof s.action!=='string'||!s.action)||
+    if(seconds!==15||new Set(scenes.map(s=>s.clip)).size!==scenes.length||
+       packs.length!==scenes.length-3||!hero.product||!hero.move?.hero||scenes.some(s=>typeof s.action!=='string'||!s.action)||
        !captions.map(c=>c.text).join(' ').endsWith(campaign.cta)||captions.map(c=>c.text).join(' ').split(campaign.cta).length!==2)throw Error('Plano V12 incompleto')
-    const {stdout}=await run('ffprobe',['-v','error','-f','png_pipe','-show_streams','-of','json','product.png'],{cwd,timeout:10000})
-    const png=JSON.parse(stdout).streams[0]
-    if(png.pix_fmt!=='rgba'||png.width*png.height>12000000||Math.min(png.width,png.height)<200)throw Error('Recorte inválido')
-    filters.push('[19:v]format=rgba,split=12'+packs.map(i=>'[src'+i+']').join(''))
     captions=captions.map(c=>({...c,y:campaign.y,selective:true}))
   }
   let frames = 0
@@ -57,19 +53,21 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0,chan
     if(!(duration>0 && duration<=60 && v.width*v.height<=9000000)) throw Error('Fonte inválida')
     input.push('-threads','1','-protocol_whitelist','file','-f','mov','-i',file)
     const span = duration*Math.abs(end-start)
-    let layer=''
+
+    // Keep product and its cast shadow in a single optical coordinate system.
+    const layer=sales?[
+      move.ramp?'tmix=frames=2:weights=4 1,':'',
+      move.hero?'vignette=angle=PI/6,eq=contrast=1.045:saturation=1.025,':'',
+      scenes[i].macro?'unsharp=5:5:0.28:3:3:0,':'',
+      i&&move.hero?'fade=t=in:s=0:n=4:color=white,':''
+    ].join(''):''
     if(sales){
-      if(i===18?count<60||count>75:count<12||count>36)throw Error('Cadência inválida')
+      if(i===scenes.length-1?count<60||count>75:count<24||count>72)throw Error('Cadência inválida')
       const {stdout:pixels}=await run('ffmpeg',['-v','error','-threads','1','-protocol_whitelist','file','-ss',String(duration*start),'-t',String(span),'-f','mov','-i',file,'-vf','fps='+3/span+',scale=24:40,format=gray','-frames:v','3','-f','rawvideo','pipe:1'],{cwd,timeout:15000,encoding:'buffer'})
       if(pixels.length!==2880)throw Error('Amostras insuficientes')
       const frames=[0,960,1920].map(k=>pixels.subarray(k,k+960))
       if(!scenes[i].product&&frames[0].reduce((a,p,j)=>a+Math.abs(p-frames[2][j]),0)<1920)throw Error('Ação estática')
       samples.push({id:file,start,end,action:scenes[i].action,samples:frames})
-      if(scenes[i].product){
-        const size=[Math.round(sw*(scenes[i].macro?1.27:move.hero?.85:.78)),Math.round(bottom*(scenes[i].macro?1.1:move.hero?.88:.79))].join(':')
-        const x='(W-w)/2+'+(move.hero?0:i%2?48:-48)
-        layer=`setsar=1[bg${i}];[src${i}]scale=${size}:force_original_aspect_ratio=decrease,format=rgba,split[pack${i}][mask${i}];[mask${i}]colorchannelmixer=rr=0:gg=0:bb=0:aa=0.48,gblur=sigma=12[shade${i}];[bg${i}][shade${i}]overlay=x='${x}+10':y=${bottom+18}-h:eof_action=repeat[lit${i}];[lit${i}][pack${i}]overlay=x='${x}':y=${bottom}-h:eof_action=repeat,`
-      }
     }
     const speed = count/30/span
     const pts=move.ramp&&!move.hero
@@ -93,7 +91,6 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0,chan
     if(exposure<seconds*.75||exposure>seconds*.85)throw Error('Tempo de produto fora da faixa')
     const issues=inspect(samples)
     if(issues.length)throw Error(issues.join(', '))
-    input.push('-threads','1','-protocol_whitelist','file','-f','png_pipe','-i','product.png')
   }
   let chain = scenes.map((_,i)=>`[v${i}]`).join('')+`concat=n=${scenes.length}:v=1:a=0`
   if(captions.length){
@@ -101,7 +98,7 @@ export async function render(cwd, {seconds, scenes, captions=[],broadcast=0,chan
     chain+=',ass=words.ass'
   }
   filters.push(chain+'[out]')
-  await run('ffmpeg',['-nostdin','-v','error',...input,'-f','f32le','-ar','48000','-ac','2','-i','mix.raw','-filter_complex_threads','2','-filter_complex',filters.join(';'),'-map','[out]','-map',(scenes.length+Number(sales))+':a','-t',String(seconds),'-c:v','libx264','-threads','3','-preset','veryfast','-crf','17','-maxrate','12M','-bufsize','18M','-c:a','aac','-b:a','192k','-movflags','+faststart','out.mp4'],opts)
+  await run('ffmpeg',['-nostdin','-v','error',...input,'-f','f32le','-ar','48000','-ac','2','-i','mix.raw','-filter_complex_threads','2','-filter_complex',filters.join(';'),'-map','[out]','-map',(scenes.length)+':a','-t',String(seconds),'-c:v','libx264','-threads','3','-preset','veryfast','-crf','17','-maxrate','12M','-bufsize','18M','-c:a','aac','-b:a','192k','-movflags','+faststart','out.mp4'],opts)
   const {stdout}=await run('ffprobe',['-v','error','-show_streams','-of','json','out.mp4'],{cwd,timeout:10000})
   const [v,a]=JSON.parse(stdout).streams
   if(v.codec_name!=='h264'||v.width!==width||v.height!==height||v.avg_frame_rate!=='30/1'||+v.nb_frames!==frames||

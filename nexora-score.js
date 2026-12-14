@@ -14,7 +14,6 @@
   if(direction)identity+='|'+direction.niche+'|'+direction.format.id
   if(direction?.channel)identity+='|'+direction.channel.id+'|'+direction.channel.goal+'|'+direction.sales.id
   const beat=60/bpm, hash=Array.from(identity).reduce((n,x)=>(Math.imul(n,31)+x.charCodeAt(0))>>>0,0)
-  const pattern=[[0,0,3,-2,0,5,3,0,0,0],[0,5,7,3,0,-2,3,5,0,0],[0,-2,3,5,7,3,-2,0,0,0],[0,7,5,0,3,0,-2,5,0,0]][hash%4]
   const n=seconds*R, pair=()=>[new Float32Array(n),new Float32Array(n)]
   const music=pair(),fx=pair()
   let seed=23851^hash
@@ -33,64 +32,51 @@
   }
   // Impact, build and release follow the actual spoken CTA, not a fixed second.
   const drive=['sport','tech','tools','auto','outdoor'].includes(theme)
-  const weight=drive?1:.68
+  // Original cues: antiphonal strings and stadium drums, syncopated synth,
+  // plucked chamber ensemble or breakbeat. No samples from the rejected score.
   const finish=Number.isFinite(cue)?cue:seconds-2.3
-  if(seconds>=4){
-   for(const t of [0,finish,seconds-.31]){
-    drum(t,weight*1.25,58)
-    hit(music,t,.69,(x,v)=>weight*dec(-6*x)*(.56*wave(43*x-2*dec(-32*x))+.27*wave(129*x)+.22*random()*dec(-36*x)))
+  const family=['sport','outdoor','auto'].includes(theme)?0:['tech','tools','fashion'].includes(theme)?1:
+   ['beauty','luxury','home','kids'].includes(theme)?2:3
+  const rhythm=[[0,3,6,8,11,14],[0,4,7,10,12,15],[0,6,10,12],[0,3,7,8,12,14]][family]
+  const progression=[[0,-4,-2,3,0],[0,5,3,-2,0],[0,7,5,2,0],[0,3,5,7,0]][family]
+  const pulse=beat/4
+  for(let i=0;i*pulse<seconds;i++){
+   const t=i*pulse,j=i%16,bar=Math.floor(i/16),rise=Math.min(1,t/Math.max(1,finish))
+   const f=rootHz*2**((t>=finish?0:progression[bar%5])/12)
+   const loud=(drive?1:.78)*(.75+rise*.36)
+   if(rhythm.includes(j)){
+    drum(t,loud*(j%8?.69:1.22),family===0?53:64)
+    hit(music,t,beat*.89,(x,v)=>.52*loud*(wave(x*f)+.32*wave(2*x*f))*Math.sin(Math.PI*Math.sqrt(v)))
+    if(family===0)for(const side of [-1,1])hit(music,t+.019,.45,(x,v)=>
+      (.6*wave((86+side*4)*x-1.6*dec(-28*x))+.31*random()*dec(-42*x))*dec(-8*x),side*.58)
    }
-   hit(music,finish-1.24,1.24,(t,v)=>weight*v**3*(.16*random()+.14*wave(110*t+175*t*t)),v=>v-.5)
-   for(let j=0;j<6;j++)drum(finish-(6-j)*beat/4,weight*(.28+.11*j),165-j*15)
-  }
-  for(let i=0;i*beat<seconds-.45;i++){
-   const a=i*beat,k=a/seconds,drop=k>.72&&k<.79
-   const f=rootHz*2**(pattern[Math.floor(i/4)%10]/12)
-   const lift=a>=finish?1:.48+.44*k
-   if(i%2===0||k>.54)drum(a+beat*.75,weight*.62*lift,95+i%4*12)
-   // Saturated harmonics carry bass on small speakers. Staggered transients
-   // leave a gap around the consonants in the centre channel.
-   hit(music,a,beat*.78,t=>weight*(.42+.21*lift)*Math.tanh(1.4*wave(f*t)+.55*wave(3*f*t)+.27*wave(5*f*t))*Math.min(1,t*140)*dec(-5*t))
-   if(i%2)for(const side of [-1,1])hit(music,a+.012*(1+side),.18,t=>weight*(.49*random()+.37*wave(183*t))*dec(-24*t),side*.72)
-   if(theme==='sport'){
-    // Alternating low toms and bowed octave pulses that survive phone playback.
-    if(i%4===0||i%8===7)drum(a,.46+k*.22,87)
-    if(i%8===7)for(let j=1;j<4;j++)drum(a+j*beat/4,.22+j*.08,143-j*16)
-    for(let j=0;j<(k>.52?4:2);j++){
-     const hz=f*(j%2?6:4)
-     hit(music,a+j*beat/(k>.52?4:2),.16,t=>(.11+k*.14)*(wave(t*hz)+.54*wave(t*hz*2.01))*Math.min(1,t*160)*dec(-t*21),j%2?.36:-.36)
-    }
-   }
-   if(drop)drum(a,.54,69)
-   if(i%4!==3||k>.4)drum(a,attack+.19,51)
-   if(i%4===3)drum(a+beat/2,.72,76)
-   if(i%2){
-    for(let j=0;j<3;j++)hit(music,a+j*.014,.34,t=>(random()*.75+.5*wave(163*t-dec(-t*55)))*dec(-t*16)/(j+1),j*.34-.28)
-   }
-   for(let j=0;j<4;j++){
-    if(k<.25&&j%2)continue
+   if(j===4||j===12)for(const side of [-1,1])hit(music,t+.009*(side+1),.23,x=>
+    loud*(.38*wave(188*x)+.48*random())*dec(-20*x),side*.68)
+   if(i%2===0||rise>.65){
     let prev=0
-    hit(music,a+beat*j/4,.095,t=>{const z=random(),r=z-prev;prev=z;return r*dec(-t*(j===2?34:70))*(j===2?.24:.134)},j%2?.48:-.48)
+    hit(music,t,.08,x=>{const n=random(),hp=n-prev;prev=n;return hp*dec(-58*x)*(.07+.09*rise)},j%4?.55:-.55)
    }
-   for(const j of i%4===2?[0,2,3]:[0,2]){
-    hit(music,a+j*beat/4,j===3?.092:.165,t=>{
-     const p=t*f
-     return .47*Math.tanh(1.65*wave(p)+.58*wave(2*p)+.48*wave(3*p))*(j?1:Math.min(1,t*12))*dec(-t*3)
-    })
+   if(j%2===0&&(rise>.35||j%4===0)){
+    const degree=[0,7,family===2?4:3,12,7,15,12,7][(i/2+hash%8)%8]
+    const hz=f*4*2**(degree/12)
+    hit(music,t,beat*(family===2?1.5:.52),(x,v)=>{
+     const cycle=hz*x+.009*wave(x*5)
+     const tone=wave(cycle)+.38*wave(2.003*cycle)+brass*.23*wave(3*cycle)
+     return .29*tone*(family===2?dec(-6*v):Math.sin(Math.PI*v)**.65)
+    },j%4?.43:-.43)
    }
-   // Detuned brass chord with a short attack, then a syncopated octave response.
-   if(i%4===0||k>.48&&i%4===2)for(const side of [-1,1]){
-    hit(music,a,.78,(t,v)=>{
-     const p=t*f*(1+side*.004)
-     const chord=wave(2*p)+wave(3*p)+.85*wave(4*p)+.46*wave(6*p)+.22*wave(9*p)
-     return brass*(.195+.105*k)*Math.tanh(1.45*chord)*Math.min(1,t*32)*dec(-v*3)
-    },side*.68)
-   }
-   if(k>.22)for(let j=0;j<3;j++){
-    const hz=f*2**([24,31,36,31,24,27,31,36][i%8]/12)
-    hit(music,a+beat*(.5+j*.75),.36,t=>.23*(wave(hz*t)+.25*wave(2.004*hz*t))*dec(-t*12-j*.85),j%2?.46:-.46)
+   if(!j||j===8&&rise>.5)for(const side of [-1,1]){
+    hit(music,t,beat*2.4,(x,v)=>{
+     const y=2*f*x*(1+side*.004)
+     return .23*(wave(y)+wave(1.5*y)+brass*wave(3*y))*Math.sin(Math.PI*v)**.65
+    },side*.78)
    }
   }
+  for(const at of [finish,seconds-.32]){
+   drum(at,1.48,49)
+   hit(music,at,.62,x=>(.44*random()+.58*wave(2*rootHz*x))*dec(-6*x))
+  }
+  hit(music,finish-1.18,1.18,(x,v)=>v*v*(.26*random()+.18*wave(x*(110+240*v))))
   if(effects){
    cuts.forEach((a,i)=>{
     if(a>=seconds-.1)return
@@ -135,6 +121,14 @@
  }
  function master(buf,sales=false){
   const tracks=Array.from({length:6},(_,i)=>buf.getChannelData(i))
+  // Carve space for articulation without suppressing the bass or transients.
+  if(sales)for(const track of tracks.slice(2,4)){
+   let lo=0,mid=0
+   for(let j=0;j<track.length;j++){
+    lo+=.095*(track[j]-lo);mid+=.43*(track[j]-mid)
+    track[j]=Math.tanh((track[j]-.3*(mid-lo))*1.12)
+   }
+  }
   let v=0,m=0,e=0,samples=0
   for(let i=0;i<buf.length;i+=960){
    let a=0,b=0

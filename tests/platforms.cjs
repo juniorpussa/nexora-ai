@@ -20,7 +20,7 @@ for(const p of Object.values(NXPlatform.profiles)){
   const shots=NXShots.storyboard(d,s)
   const words=s.text.split(' ').map((text,i)=>({text,start:14.7*i/s.palavras}))
   const cuts=NXShots.edit(shots,[{words}],[])
-  assert.equal(cuts.length,19)
+  assert.equal(cuts.length,shots.length)
   assert.equal(cuts.at(-1).end,15)
   assert.ok(cuts.every((x,i)=>x.channel.id===p.id&&(!i||x.start===cuts[i-1].end)&&Number.isInteger(x.act.sfxKind)))
   assert.equal(new Set(cuts.map(x=>x.act.sfxKind)).size,8)

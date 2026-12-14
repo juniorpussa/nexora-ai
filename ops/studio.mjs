@@ -8,9 +8,13 @@ const host='https://v101-preview.nexora-v101-staging.pages.dev'
 const image='fal-ai/nano-banana-pro/edit', video='fal-ai/kling-video/v3/pro/image-to-video', voice='fal-ai/elevenlabs/tts/multilingual-v2'
 const run='studio-v11-single'
 const fail=message=>{throw new Error(message)}
-const indices=Array.from({length:19},(_,i)=>i)
-const tasks=['voice',...indices.map(i=>'frame'+i),...indices.map(i=>'clip'+i)]
-export function budget(text,rates){
+function slots(length){
+ if(!Number.isInteger(length)||length<10||length>12)fail("Etapa fora do orçamento.")
+ const indices=Array.from({length},(_,i)=>i)
+ return ['voice',...indices.map(i=>'frame'+i),...indices.map(i=>'clip'+i)]
+}
+export function budget(text,rates,length){
+ const tasks=slots(length)
  const rows=tasks.map(slot=>{
   const [id,unit,count]=slot==='voice'?[voice,'1000 characters',Math.ceil(new TextEncoder().encode(text).length/1000)]
    :slot.startsWith('clip')?[video,'seconds',5]:[image,'images',1]
@@ -27,7 +31,7 @@ function payload(plan,slot,src){
  const aspect=({feed:'4:5',square:'1:1',wide:'16:9'})[plan.direction?.channel?.shape]||'9:16'
  const prompt=aspect+' cinematic Brazilian commercial. '+scene+' Keep the lower quarter clear. No captions, interface, new lettering or graphics.'
  if(slot.startsWith('clip'))return {prompt,start_image_url:src,duration:'5',generate_audio:false,negative_prompt:'frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles'}
- return {prompt,image_urls:[src],num_images:1,output_format:'png',resolution:'1K',aspect_ratio:aspect}
+ return {prompt,image_urls:[src],num_images:1,limit_generations:true,output_format:'png',resolution:'1K',aspect_ratio:aspect}
 }
 export async function studio({env,request},director){
  const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private,no-store'}})
@@ -78,8 +82,9 @@ export async function studio({env,request},director){
    const text=script.text
    NX12.validate(script,text)
    const shots=NXShots.storyboard(director,script)
-   const q=budget(text,(await prices(env.FAL_KEY)).rates||[])
-   if(body.op==='quote')return reply({text,hash,binding,channel,strategy:script.plan.sales.name,cents:q.cents,rows:q.rows,shots:shots.length,voice:script.tts.voice,speed:script.tts.speed})
+   const q=budget(text,(await prices(env.FAL_KEY)).rates||[],shots.length)
+   if(body.op==='quote')return reply({text,hash,binding,channel,paused:env.NX_PAID_APPROVED!=='reviewed-v124',strategy:script.plan.sales.name,cents:q.cents,rows:q.rows,shots:shots.length,voice:script.tts.voice,speed:script.tts.speed})
+   if(env.NX_PAID_APPROVED!=='reviewed-v124')fail('Nova geração suspensa para revisão.')
    if(body.binding!==binding||body.consent!==true||body.hash!==hash||body.text!==text||body.cents!==q.cents||!Number.isSafeInteger(body.limit)||body.limit<q.cents||body.limit>10000)fail('Confirme o orçamento atualizado e o limite.')
    await write('authorized',{...q,version:12,hash,text,limit:body.limit,productId,title,photo,shots,tts:script.tts,theme:script.theme,direction:script.plan,at:Date.now()})
    return reply({active:true})
@@ -87,7 +92,7 @@ export async function studio({env,request},director){
   if(plan.version!==12)fail('Autorização anterior preservada. Não reutilize em um orçamento novo.')
   const {slot,op}=body
   if(op==='resume')return reply({version:12,photo:plan.photo,shots:plan.shots,tts:plan.tts,text:plan.text,title:plan.title,theme:plan.theme,direction:plan.direction,limit:plan.limit,cents:plan.cents,productId:plan.productId})
-  if(!tasks.includes(slot))fail('Etapa inválida.')
+  if(!slots(plan.shots.length).includes(slot))fail('Etapa inválida.')
   const saved=async s=>(await read('done-'+s))?.result
   const done=await saved(slot)
   if(done){
@@ -112,22 +117,23 @@ export async function studio({env,request},director){
    const data=await r.json(),url=(data.audio||data.video||data.images?.[0])?.url
    if(!allowed(url))fail('Mídia indisponível.')
    const times=data.timestamps||data.alignment||null
-   await write('done-'+slot,{url,times})
+   await write('done-'+slot,{url,times,units:r.headers.get('x-fal-billable-units')})
    return reply({ready:true,times})
   }
-  if(op!=='step'||!online||Date.now()-plan.at>3600000)fail('Nova etapa bloqueada. Verifique o worker e a autorização de 1 hora.')
+  if(env.NX_PAID_APPROVED!=='reviewed-v124'||op!=='step'||!online||Date.now()-plan.at>3600000)fail('Nova etapa bloqueada. Verifique o worker e a autorização de 1 hora.')
   if(await read('lock-'+slot))fail('Envio anterior sem recibo. Reenvio bloqueado para evitar duplicidade.')
   const dependency=slot==='voice'?null:slot.startsWith('frame')?'voice':'frame'+slot.slice(4)
   const parent=dependency?await saved(dependency):null
   if(dependency&&!parent?.url||slot.startsWith('frame')&&!parent?.times)fail('Falta validar a etapa anterior ou os tempos da voz.')
-  const fresh=budget(plan.text,(await prices(env.FAL_KEY)).rates||[])
+  const fresh=budget(plan.text,(await prices(env.FAL_KEY)).rates||[],plan.shots.length)
   if(fresh.rows.find(r=>r.slot===slot).micro>row.micro||plan.rows.reduce((n,r)=>n+r.micro,0)>plan.limit*10000)fail('Tarifa ou limite alterado. Envio bloqueado.')
   const input=payload(plan,slot,slot.startsWith('frame')?plan.photo:parent?.url)
   await write('lock-'+slot,{micro:row.micro,at:Date.now()})
   const r=await get(queue+row.id,{method:'POST',headers:fal,body:JSON.stringify(input)})
   const id=r.ok?(await r.json()).request_id:null
   if(!id||!/^[-a-z0-9]+$/i.test(id))fail('Envio sem confirmação. Reenvio bloqueado.')
-  await write('job-'+slot,{id})
+  // Retain exact submitted direction without persisting media URLs or credentials.
+  await write('job-'+slot,{id,model:row.id,at:Date.now(),input:slot==='voice'?input:{...input,image_urls:undefined,start_image_url:undefined},dependency})
   return reply({waiting:true})
  }catch(e){
   const safe=/^(Autorização anterior|Nome comercial|Registro|Operação|Reserva|Worker|Dados|Foto|Roteiro|Tarifa|Confirme|Etapa|Arquivo|Consulte|Fornecedor|Mídia|Nova etapa|Envio|Falta)/.test(e.message)

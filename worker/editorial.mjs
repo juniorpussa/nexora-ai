@@ -53,14 +53,15 @@ export function titles(caps,seconds,width=1080,height=1920){
    let n=left===5?3:Math.min(4,left)
    while(n>2&&words.slice(i,i+n).join(' ').length>29)n--
    const group=words.slice(i,i+n),len=group.join(' ').length
-   const scale=Math.min(100,Math.floor(74000/(len*36+6)))
+   const size=c.selective?Math.min(48,Math.round(width*.041)):36
+   const scale=Math.min(100,Math.floor(width*76/(len*size+6)))
    const y=Math.round(height/1920*Math.min(1510,Math.max(1370,Number(c.y)||1460)))
    for(let j=0;j<n;j++){
     const a=t(i+j),b=t(i+j+1)
     if(b-a<.01)throw Error('Tempo de legenda insuficiente')
-    const label=group.map((w,k)=>k===j&&(!c.selective||/\d|^CLIQUE|^SACOLINHA|^EMBAIXO/.test(w)||w.length>=6)?'{\\fs42\\c&H'+shade+'&}'+w+'{\\fs36\\c&HFFFFFF&}':w).join(' ')
+    const label=group.map((w,k)=>k===j&&(!c.selective||/\d|^CLIQUE|^SACOLINHA|^EMBAIXO/.test(w)||w.length>=6)?'{\\fs'+(size+6)+'\\c&H'+shade+'&}'+w+'{\\fs'+size+'\\c&HFFFFFF&}':w).join(' ')
     const motion=j===0?'\\move('+center+','+(y+8)+','+center+','+y+',0,70)\\fad(24,0)':'\\pos('+center+','+y+')'
-    ass+='Dialogue: 0,'+clock(a)+','+clock(b)+',TV,,0,0,0,,{\\fscx'+scale+motion+'}'+label+'\n'
+    ass+='Dialogue: 0,'+clock(a)+','+clock(b)+',TV,,0,0,0,,{\\fs'+size+'\\fscx'+scale+motion+'}'+label+'\n'
    }
    i+=n
   }

@@ -33,7 +33,7 @@ async function processJob(job){
     const plan=JSON.parse(await call(root+'plan.json','GET',undefined,'application/json',65536))
     if(!Array.isArray(plan.scenes)||plan.scenes.length>60) throw Error('Plano')
     const files=new Set(['mix.raw'])
-    if(plan.broadcast===12)files.add('product.png')
+
     for(const {clip} of plan.scenes){
       if(!Number.isInteger(clip)||clip<0||clip>=60) throw Error('Clipe')
       files.add(clip+'.mp4')

@@ -52,7 +52,7 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
    delivery:spec.voice,matrix:matrix.map(x=>x.id),sound:spec.music.style}
  }
 
- const voices={sport:'Chris',tech:'Charlie',fashion:'Jessica',beauty:'Sarah',home:'Laura',tools:'Brian',auto:'Eric',outdoor:'George',kids:'Matilda',luxury:'Daniel',food:'Alice',pet:'Lily',generic:'Aria'}
+ const voices={sport:'Eric',tech:'Charlie',fashion:'Jessica',beauty:'Sarah',home:'Laura',tools:'Brian',auto:'Eric',outdoor:'George',kids:'Matilda',luxury:'Daniel',food:'Alice',pet:'Lily',generic:'Aria'}
  function voice(theme,text){
   const name=voices[theme]||voices.generic
   const energy=['sport','tech','tools'].includes(theme)
@@ -70,7 +70,7 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
     !/[!?{}<>]|sacolinha|clique|garantido|confira a oferta|eu usei|últimas unidades/i.test(r.text)&&!d.claimIssues(r.text).length&&
     Number.isFinite(r.expires)&&r.expires>Date.now()&&(!sensitive||r.categoryReviewed===true))
   const mode=channel.goal==='gift'?9:channel.goal==='discovery'?5:channel.goal==='contact'?2:
-    /medid|voltagem|tensão|bluetooth/i.test(p[4])?2:/divid/i.test(p[4])?8:channel.strategy
+    /voltagem|tensão|bluetooth/i.test(p[4])?2:/divid|custo por grama/i.test(p[4])?8:/litros|medid/i.test(p[4])?2:channel.strategy
   const templates={
    1:['Quer aproveitar esta condição?', 'Condição anunciada'],
    4:['O que mudou de verdade?', 'Comparação documentada'],
@@ -78,8 +78,14 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
    7:['O que dizem os compradores?', 'Dados da loja'],
    10:['Como foi o teste?', 'Resultado do teste']
   }
-  const record=proofs.find(r=>Number.isInteger(r.strategy)&&Object.hasOwn(templates,r.strategy)&&
+  const record=proofs.filter(r=>Number.isInteger(r.strategy)&&Object.hasOwn(templates,r.strategy)&&
    (r.strategy!==4||r.beforeAfterAllowed===true)&&(r.strategy!==10||r.testReport===true))
+   .sort((a,b)=>Number(b.strategy===mode)-Number(a.strategy===mode))[0]
+  if(channel.goal==='gift'||channel.goal==='discovery'||channel.goal==='contact')return finishGoal()
+  function finishGoal(){
+   if(mode===9)p[5]='Compare com o que a pessoa já usa antes de escolher.'
+   plan.sales={id:mode,name:strategies[mode-1],proof:false}
+  }
   let id=record?.strategy||mode
   if(!record&&/medid|material|capacidade/i.test(fact+' '+p[4])&&channel.goal==='sale'&&channel.id==='ecommerce')id=10
   if(record){
@@ -133,12 +139,12 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
   let p=['',plan.question,'Quer '+plan.need+'?','Vai escolher só pela foto?',
    'Confira qual modelo você precisa pra '+plan.need+'.','Compare a ficha com a do modelo que você já conhece.','É a versão certa? Escolha agora!']
   if(unit){
-   p[1]='Vai pagar mais por menos?'
+   p[1]='Pera! Você tá comparando potes ou conteúdo?'
    p[2]='Qual tamanho compensa mais?'
    p[3]='Vai escolher só pelo peso?'
    fact=qty+(f.comp?' de '+f.comp:'')+(powder?' em pó':'')
-   p[4]='Divide o preço por '+qty.split(' ')[0]+'.'
-   p[5]='Agora, compara o custo por grama com o da outra opção.'
+   p[4]=f.comp?'Quer essa composição? Olhe os ingredientes antes de comparar preços.':'Olha o custo por grama, não só o preço do pacote.'
+   p[5]=f.comp?'Confira o peso líquido da versão que você vai levar.':'Compare a quantidade com a que você costuma comprar.'
    p[6]='Vale pra você? Leva a sua!'
   }else if(countPack){
    p[3]='Quanto sai cada unidade?'
@@ -180,29 +186,41 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
    p[5]='Assim fica mais fácil '+plan.need+' sem escolher só pela foto.'
   }
   pitch(d,plan,opts,p,fact)
+  plan.shotCount=plan.sales.id===10||plan.sales.id===3?12:plan.sales.id===8||plan.sales.id===2?11:10
   plan.objection=p[4]
   plan.evidence=fact
   const hooks=p.slice(1,4).filter((_,i)=>!opts.usedHooks?.includes(domain+'-sales-'+i))
   const hook=hooks[(opts.variant??(unit?seed:plan.format.id%3))%hooks.length]||p[1]
-  const intro=unit?'Faz a conta comigo! '+name+'.':'Olha aqui: '+name+'!'
-  const proof=unit?'São '+fact+'.':f.material&&!qty&&!f.spec.length?'O material indicado é '+fact+'.':'Nesta versão, você tem '+fact+'.'
-  const close=unit?'Valeu? Leva a sua!':'É pra você? Escolha agora!'
-  const options=[[hook,intro,proof,p[4],p[5],close,CTA],[hook,intro,proof,p[4],p[5],p[6],CTA],[hook,intro,proof,p[4],p[5],'Decidiu? Então escolha agora!',CTA],[hook,intro,proof,p[4],p[5],CTA],[hook,intro,proof,p[4],p[6],CTA]]
-  options.push([hook,name+'.',proof,p[4],p[5],CTA],[hook,name+'.',proof,p[4],'Confira a ficha e escolha a versão que faz sentido pra você!',CTA])
-  if(!unit)options.push([hook,name+'.',proof,p[4],p[5],'Faz sentido? Leve o seu!',CTA],
-   [hook,name+'.',proof,p[4],'Olha a ficha e veja se é a versão que você quer levar.',CTA])
-  if(!unit)options.push([hook,name+'.',proof,p[4],'Compare com o que você usa hoje e escolha o seu!',CTA])
-  // Place the buying question, evidence and decision on distinct speech beats.
-  const resolve=unit?'Agora você sabe quanto custa cada grama!':'É o que você procura? Então escolha essa versão!'
-  options.unshift([hook,name+'!',proof,p[4],p[5],resolve,CTA],
-   [hook,intro,proof,p[4],p[5],'É o que você procura? Aproveite e escolha agora!',CTA])
-  const reason=unit?'Assim você compara a mesma quantidade em embalagens diferentes.':'Use essa informação pra '+plan.need+'.'
-  options.unshift([hook,intro,proof,p[4],reason,'É o que você quer? Escolha agora!',CTA],
-   [hook,name+'!',proof,p[4],p[5],'É essa a versão que você procura? Aproveite e faça sua escolha!',CTA])
-  if(!plan.sales.proof)options.unshift(
-   [hook,name+'!',proof,p[4],p[5],'Quer ter certeza da escolha? Compare as opções e confira a versão que você quer!',CTA],
-   [hook,intro,proof,p[4],p[5],'Qual delas compensa mais? Confira os detalhes e garanta o seu hoje!',CTA])
-  if(seconds===10)options.unshift([hook,name+'!',proof,p[4],CTA],[hook,intro,proof,p[4],CTA])
+  const id=plan.sales.id
+  const intro=name+'!'
+  const proof=(unit?'São ':'Essa versão traz ')+fact+'.'
+  // Evidence, objection, demonstration and decision change position with the sales intent.
+  const F=proof,N=intro,O=p[4],D=p[5],Q=plan.question
+  const paths={
+   1:['Olha a condição que entrou!',O,N,F,'Confira se ela vale pra versão que você escolheu.','Aproveite se fizer sentido pra você!'],
+   2:['Tá na dúvida? Faz esse teste!',Q,O,N,F,'Bateu com o que precisa? Pode escolher!'],
+   3:['Chega de errar na escolha!',Q,N,F,O,'Resolva essa dúvida antes de fechar!'],
+   4:['Repara na diferença!',N,'Compare os dois momentos.',O,F,'Veja as condições da comparação antes de decidir.'],
+   5:['Aposto que esse detalhe passou batido!',N,Q,F,O,'Agora olha de novo e escolha a sua versão!'],
+   6:['O que diz a avaliação?',N,O,'E aqui vai o dado da ficha.',F,'Esse ponto pesa pra você? Decida por ele!'],
+   7:['O que chamou a atenção da galera?',O,N,F,'Veja as avaliações e escolha pelo que importa pra você.'],
+   8:[unit?(f.comp?'Pera! Mesmo peso, mesma fórmula?':'Qual embalagem compensa de verdade?'):hook,N,F,O,D,unit?'É essa? Garanta a sua!':'Compare e escolha a versão certa!'],
+   9:['Vai dar de presente? Acerta no detalhe!',D,N,F,O,'Combina com a pessoa? Escolha agora!'],
+   10:['Olha de perto como funciona!',N,F,plan.sales.proof?'Veja em que condições foi testado.':Q,O,'Compare com o seu uso antes de escolher!']
+  }
+  const path=paths[id]
+  const opening=path[0]
+  const core=path.slice(1).filter(x=>[N,F,O].includes(x))
+  const decision=path.at(-1)
+  const payoff=unit?'Encontrou a combinação certa? Garanta a sua!':'É isso que você procura? Leve o seu!'
+  const options=[]
+  for(const body of [path.slice(1),path.slice(1,-1),core]){
+   for(const extra of ['',decision,D,Q,payoff, 'Antes de decidir, veja se essa é a versão que combina com o seu dia a dia.']){
+    if(extra&&body.includes(extra))continue
+    options.push([opening,...body,...(extra?[extra]:[]),CTA])
+   }
+  }
+  if(seconds===10)options.unshift([opening,...core,CTA])
   if(seconds>15){
    const more=options.map(lines=>{
     const added=[plan.question,'Pra '+plan.need+', confira as informações da mesma versão.']
@@ -217,7 +235,7 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
    // Conservative estimate. The actual waveform is checked before the first image.
    const syllables=(text.match(/[aeiouáéíóúâêôãõü]+/gi)||[]).length
    const duration=(.104*words+.129*syllables+.08*lines.length+.32*(text.match(/\d+/g)||[]).length)/tts.speed
-   return {lines,text,words,tts,duration,score:Math.abs(51*ratio-words)+Math.max(0,range.min-text.length)/2}
+   return {lines,text,words,tts,duration,score:(path.slice(1).filter(line=>!lines.includes(line)).length*4)+Math.abs(51*ratio-words)+Math.max(0,range.min-text.length)/2}
   }).filter(x=>x.words>=(seconds===15?40:Math.floor(34*ratio))&&x.words<=Math.ceil(55*ratio)&&x.text.length<=range.max&&x.duration<=16.7*ratio&&!d.claimIssues(x.text).length)
   const pick=candidates.sort((a,b)=>a.score-b.score)[0]
   if(!pick)throw Error('Roteiro sem argumento suficiente ou longo demais para dicção clara.')
@@ -227,7 +245,10 @@ if(typeof module!=="undefined"&&module.exports&&!globalThis.NXPlatform)require("
    tts.stability=Number((.24+.01*(seed%8)).toFixed(2))
   }
   tts.style=Math.max(.5,Math.min(.82,Number((tts.style+channel.tempo*.006).toFixed(2))))
-  return {...base,text,lines,palavras:words,caracteres:text.length,faixa:{min:Math.round(48*ratio),max:Math.round(55*ratio),alvo:Math.round(51*ratio)},faixaCaracteres:range,gancho:{id:domain+'-sales-'+(p.indexOf(hook)-1),texto:hook},evidence:fact,objection:p[4],theme,tts,duracaoEstimadaS:duration,fonte:'v12',format:plan.format,plan}
+  const inflection=[0,.06,-.03,.03,-.05,.04,-.06,.05,.05,.02,.01][id]
+  tts.style=+Math.min(.85,tts.style+inflection).toFixed(2)
+  tts.stability=+Math.max(.16,tts.stability-inflection/2).toFixed(2)
+  return {...base,text,lines,palavras:words,caracteres:text.length,faixa:{min:Math.round(48*ratio),max:Math.round(55*ratio),alvo:Math.round(51*ratio)},faixaCaracteres:range,gancho:{id:domain+'-sales-'+id,texto:lines[0]},evidence:fact,objection:p[4],theme,tts,duracaoEstimadaS:duration,fonte:'v12',format:plan.format,plan}
  }
  function validate(script,submitted){
   const CTA=script.plan.channel.cta
