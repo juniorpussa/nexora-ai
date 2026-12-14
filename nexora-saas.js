@@ -1,5 +1,6 @@
 (function () {
-  const SUPABASE_CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+  const preview = globalThis.location?.hostname === 'v101-preview.nexora-v101-staging.pages.dev' || globalThis.location?.hostname?.endsWith('.nexora-v101-staging.pages.dev');
+  const SUPABASE_SCRIPT = "./vendor/supabase-2.120.0.js";
 
   const state = {
     sb: null,
@@ -424,6 +425,14 @@
     const adminBtn = document.getElementById("nxExecBtnAdmin");
     if (!planText || !creditsPill || !authBtn || !adminBtn) return;
 
+    if(preview){
+      planText.textContent='V11.0 · Homologação';
+      creditsPill.textContent='Ambiente separado · sem débito do saldo de produção';
+      emailEl.textContent=state.user?.email||'';
+      authBtn.textContent=state.session?'Sair da homologação':'Entrar / Criar conta de teste';
+      for(const id of ['nxExecBtnPlans','nxExecBtnLedger','nxExecBtnAdmin'])document.getElementById(id).style.display='none';
+      return;
+    }
     if (state.session && state.user) {
       const c = Number.isFinite(state.credits) ? state.credits : 0;
       planText.textContent = state.planName || "Conta Ativa";
@@ -457,22 +466,49 @@
     return null;
   }
 
-  async function initSupabaseClient() {
+  let starting;
+  function initSupabaseClient() {
+    if (state.sb) return Promise.resolve(state.sb);
+    if (!starting) starting = connectSupabase().finally(()=>{ starting=null; });
+    return starting;
+  }
+
+  async function connectSupabase() {
     if (state.sb) return state.sb;
-    await loadScript(SUPABASE_CDN);
+    await loadScript(SUPABASE_SCRIPT);
     const cfg = await fetchPublicConfig();
     if (!cfg?.supabaseUrl || !cfg?.supabaseAnonKey) return null;
-    state.sb = window.supabase.createClient(String(cfg.supabaseUrl).trim().replace(/\/+$/, ""), String(cfg.supabaseAnonKey).trim());
+    if(preview&&cfg.supabaseUrl!=='https://sslzzblmyiggkyavuxrm.supabase.co')throw Error('Origem de autenticação inválida.');
+    state.sb = window.supabase.createClient(String(cfg.supabaseUrl).trim().replace(/\/+$/, ""), String(cfg.supabaseAnonKey).trim(), {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,...(preview?{flowType:"pkce"}:{})}});
+    state.sb.auth.onAuthStateChange((_evt, newSess) => {
+      const prev = state.session?.user?.id;
+      state.session = newSess || null;
+      if (prev && prev !== newSess?.user?.id) {
+        document.getElementById("nxCloudList")?.replaceChildren();
+        window.dispatchEvent(new Event("nx-account-change"));
+        window.NX_HARD_RESET_PRODUCT?.();
+        window.NX_V5?.newOriginal?.();
+      }
+      if (state.session) setTimeout(() => refreshProfileFromServer().catch(console.warn),0);
+      else {
+        state.user = null;
+        state.credits = null;
+        state.isAdmin = false;
+        renderTopBar();
+      }
+    });
     return state.sb;
   }
 
   async function refreshProfileFromServer() {
     if (!state.session?.access_token) return null;
+    const current = state.session;
     const res = await fetch("/api/me", {
       method: "GET",
       headers: { Authorization: `Bearer ${state.session.access_token}` },
     });
     const data = await res.json().catch(() => ({}));
+    if (current !== state.session) return null;
     if (!res.ok) {
       if (res.status === 401) {
         state.session = null;
@@ -619,6 +655,13 @@
       </div>
     `);
 
+    if(preview){
+      const modal=document.getElementById('nxExecModalCard');
+      modal.querySelector('.nx-modal-title').textContent=isRegister?'Criar conta de teste · V11.0':'Entrar na homologação · V11.0';
+      modal.querySelector('.nx-modal-subtitle').textContent=isRegister?'Use o mesmo e-mail se desejar e defina uma senha exclusiva para o teste. O saldo de produção permanece separado.':'Primeiro acesso aqui? Escolha Criar conta. Não use a senha da produção.';
+      document.getElementById('nxExecPass').autocomplete=isRegister?'new-password':'current-password';
+      document.getElementById('nxExecAuthSubmit').textContent=isRegister?'Criar conta de teste':'Entrar na homologação';
+    }
     document.getElementById("nxExecAuthSubmit").onclick = async () => {
       const fb = document.getElementById("nxExecAuthFb");
       const email = (document.getElementById("nxExecEmail")?.value || "").trim();
@@ -638,9 +681,17 @@
           return;
         }
         const authResp = isRegister
-          ? await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
+          ? await sb.auth.signUp({ email, password, options: { data: { full_name: fullName }, ...(preview?{emailRedirectTo:"https://v101-preview.nexora-v101-staging.pages.dev/"}:{}) } })
           : await sb.auth.signInWithPassword({ email, password });
 
+        if(preview&&authResp.error){
+          fb.textContent=authResp.error.message==='Invalid login credentials'?'Conta de teste não encontrada ou senha incorreta. No primeiro acesso, escolha Criar conta.':authResp.error.message;
+          return;
+        }
+        if(preview&&!authResp.data.session){
+          fb.textContent='Confira a mensagem de confirmação do Supabase de homologação. Depois entre nesta mesma página com a senha de teste.';
+          return;
+        }
         if (authResp.error) {
           fb.innerHTML = `<div class="nx-alert-err">${authResp.error.message}</div>`;
           return;
@@ -648,6 +699,7 @@
         state.session = authResp.data.session;
         await refreshProfileFromServer();
         closeModal();
+        if(preview)document.getElementById('nxLinkInput')?.scrollIntoView({block:'center'});
       } catch (err) {
         fb.innerHTML = `<div class="nx-alert-err">${err?.message || "Erro ao acessar conta."}</div>`;
       }
@@ -809,10 +861,17 @@
 
     window.fetch = async function (input, init = {}) {
       const urlStr = typeof input === "string" ? input : input?.url || "";
-      const isGen = urlStr.includes("/api/generate");
-      const isMe = urlStr.includes("/api/me");
-      const isCheckout = urlStr.includes("/api/checkout");
+      const url = new URL(urlStr,location.href);
+      if(url.origin !== location.origin) return origFetch(input,init);
+      const isGen = url.pathname === "/api/generate";
+      const isMe = url.pathname === "/api/me";
+      const isCheckout = url.pathname === "/api/checkout";
 
+      if ((isGen || isCheckout) && starting) await starting;
+      if ((isGen || isCheckout) && state.sb && (!state.session || state.session.expires_at*1000 < Date.now()+30000)) {
+        const {data} = await state.sb.auth.getSession();
+        state.session = data.session;
+      }
       if ((isGen || isMe || isCheckout) && state.session?.access_token) {
         const headers = new Headers(init.headers || {});
         if (!headers.has("Authorization")) {
@@ -841,30 +900,18 @@
     renderTopBar();
     installFetchInterceptor();
     try {
-      const sb = await initSupabaseClient();
-      if (sb) {
-        const { data } = await sb.auth.getSession();
-        if (data?.session) {
-          state.session = data.session;
-          await refreshProfileFromServer();
-        }
-        sb.auth.onAuthStateChange(async (_evt, newSess) => {
-          state.session = newSess || null;
-          if (state.session) await refreshProfileFromServer();
-          else {
-            state.user = null;
-            state.credits = null;
-            state.isAdmin = false;
-            renderTopBar();
-          }
-        });
-      }
+      await initSupabaseClient();
     } catch (_) {}
-    handlePaymentReturnBanner();
+    if(preview){
+      if(location.hash==='#entrar'&&!state.session)openAuthModal('login');
+      if(location.hash==='#cadastro'&&!state.session)openAuthModal('register');
+    }else handlePaymentReturnBanner();
     state.ready = true;
   }
 
   window.NexoraSaas = {
+    client: () => state.sb,
+    userId: () => state.session?.user?.id,
     openAuthModal,
     openPlansModal,
     openLedgerModal,

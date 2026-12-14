@@ -1,0 +1,35 @@
+name: nexora-v101-staging
+services:
+  render:
+    build: ../worker
+    image: nexora-worker:v101
+    command: ["sh", "-ec", 'test "$$NX_ROTATION_CONFIRMED" = "cloudflare-and-db" && exec node main.mjs']
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:size=1536m,mode=1777,nosuid,nodev,noexec"]
+    mem_limit: 4g
+    cpus: 2
+    pids_limit: 192
+    environment:
+      CONCURRENCY: "1"
+      NX_ROTATION_CONFIRMED: ${NX_ROTATION_CONFIRMED:?rotação de credenciais pendente}
+      SUPABASE_URL: https://sslzzblmyiggkyavuxrm.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY_FILE: /run/secrets/stage_key
+      NX_HEARTBEAT: /tmp/nx-heartbeat
+    secrets: [stage_key]
+    healthcheck:
+      test: ["CMD", "node", "health.mjs"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    logging:
+      options:
+        max-size: 5m
+        max-file: "3"
+secrets:
+  stage_key:
+    environment: NX_STAGE_KEY

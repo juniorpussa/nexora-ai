@@ -68,9 +68,13 @@
   window.NX_STAGE = function (name) { STG[name] = { t0: Date.now(), t1: 0 }; stgRender(); return function () { if (STG[name] && !STG[name].t1) { STG[name].t1 = Date.now(); tmMark(name, STG[name].t1 - STG[name].t0); stgRender(); } }; };
   window.NX_STAGE_RESET = function () { try { if (window.NX_TELE_RESET) window.NX_TELE_RESET(); } catch (e) {} window.__nxMixOpts = null; window.__nxRemixLog = []; STG = {}; window.__nxV5ProgAudit = { ok: 0, bad: 0, regen: 0 }; window.__nxV5Recovered = 0; var el = document.getElementById("nxV5TimePanel"); if (el) el.remove(); };
   // ---------------------------------------------------------------- V5.7.1: persistência dos jobs da queue.fal.run (sobrevive a recarregar a página; sem custo duplicado)
+  function accountKey(key) {
+    var uid = window.NexoraSaas?.userId?.();
+    return uid ? uid + ":" + key : key;
+  }
   var JOBS_KEY = "nxV5Jobs";
-  function jobsRead(run) { try { var j = JSON.parse(localStorage.getItem(JOBS_KEY) || "null"); if (j && j.run === run && Date.now() - (j.at || 0) < 1800000) return j; } catch (e) {} return { run: run, at: Date.now(), jobs: {} }; }
-  function jobsPut(run, key, rec) { try { var j = jobsRead(run); j.at = Date.now(); if (rec) j.jobs[key] = Object.assign({}, j.jobs[key] || {}, rec); else delete j.jobs[key]; localStorage.setItem(JOBS_KEY, JSON.stringify(j)); } catch (e) {} }
+  function jobsRead(run) { try { var j = JSON.parse(localStorage.getItem(accountKey(JOBS_KEY)) || "null"); if (j && j.run === run && Date.now() - (j.at || 0) < 1800000) return j; } catch (e) {} return { run: run, at: Date.now(), jobs: {} }; }
+  function jobsPut(run, key, rec) { try { var j = jobsRead(run); j.at = Date.now(); if (rec) j.jobs[key] = Object.assign({}, j.jobs[key] || {}, rec); else delete j.jobs[key]; localStorage.setItem(accountKey(JOBS_KEY), JSON.stringify(j)); } catch (e) {} }
   function jobsGet(run, key) { return jobsRead(run).jobs[key] || null; }
   // ---------------------------------------------------------------- V5.7.1: auditoria REAL de cada clipe assim que baixa (duração, resolução, congelamento, pele na borda)
   async function auditClip(blob, isProd) {
@@ -347,6 +351,9 @@
       }
       prevKind = b.kind;
     });
+    if(sec===15 && curLayout()===2 && window.NX11 && bl.length===9 && urls.filter(Boolean).length===9){
+      out=window.NX11.direct(out);
+    }
     try { assignTransitions(out, sec, theme()); } catch (e) {}
     window.__nxV5Last = { sec: sec, items: out, urls: urls.slice(), keyframes: (keyframes || []).slice() };
     return out;
@@ -846,7 +853,7 @@
   var EXT_USD = { voz_por_1000_caracteres: 0.30, openrouter_chamada: 0.004, openrouter_visao_chamada: 0.006 };
   function fullCost(sec, chars) {
     sec = Number(sec) || 15; var b = blocks(sec), nb2 = 0, nbp = 0; b.forEach(function (x) { if (x.kind === "b2") nb2++; if (x.kind === "bp") nbp++; });
-    var fal = usdEstimate(sec), contingency = Number((Math.min(2, b.length) * 0.35).toFixed(2)), mock = 2 + nbp, ch = Number(chars) || ({ 10: 175, 15: 290, 20: 380, 30: 560 }[sec] || 290);
+    var fal = usdEstimate(sec), contingency = Number((Math.min(2, b.length) * 0.35).toFixed(2)), mock = 2 + nbp, ch = Number(chars) || ({ 10: 175, 15: 255, 20: 380, 30: 560 }[sec] || 290);
     var voice = Number((ch / 1000 * EXT_USD.voz_por_1000_caracteres * 2).toFixed(2)); /* ×2: uma re-síntese de contingência */
     var vis = mock * 2 + nb2 + nbp + 2 /* fidelidade (2 tentativas/mockup) + atividade das cenas + hero/hook */, txt = 4 /* diretor, roteiro, hook, SEO */;
     var orp = Number((vis * EXT_USD.openrouter_visao_chamada + txt * EXT_USD.openrouter_chamada).toFixed(2));
@@ -997,7 +1004,7 @@
   }
   function auditPlan(sec, its) {
     its = its || [];
-    var rg = planRange(sec), checks = [];
+    var tv=!!its[0]?.tv11, rg = tv?{min:19,max:23}:planRange(sec), checks = [];
     var add = function (id, ok, info) { checks.push({ id: id, ok: !!ok, info: info }); };
     add("planos", its.length >= rg.min && its.length <= rg.max, its.length + " planos (exigido " + rg.min + "–" + rg.max + ")");
     var rep = 0;
@@ -1014,9 +1021,9 @@
     var tot = its.reduce(function (s, x) { return s + (x.nxDur || 0); }, 0);
     add("duracao_total", Math.abs(tot - sec) < 0.05, tot.toFixed(2) + "s de " + sec + "s");
     var hero = its.filter(function (x) { return x.act && x.act.heroFinal; })[0];
-    add("hero_final", !!hero && Math.abs(hero.nxDur - (sec <= 12 ? 3.0 : 3.2)) < 0.05, hero ? "Hero final " + hero.nxDur.toFixed(2) + "s" : "ausente");
+    add("hero_final", !!hero && Math.abs(hero.nxDur - (tv ? 2.5 : sec <= 12 ? 3.0 : 3.2)) < 0.05, hero ? "Hero final " + hero.nxDur.toFixed(2) + "s" : "ausente");
     var ps = productShare(its, sec);
-    add("produto_60pct", ps.share >= 0.72 && ps.share <= 0.88, "produto reconhecível em " + ps.seconds.toFixed(1) + "s de " + sec + "s (" + (ps.share * 100).toFixed(0) + "%; alvo 75–85%)"); /* v8.8: produto protagonista (id mantido por compatibilidade) */
+    add("produto_60pct", tv ? ps.share>=0.55 && ps.share<=0.65 : ps.share >= 0.72 && ps.share <= 0.88, "produto reconhecível em " + ps.seconds.toFixed(1) + "s de " + sec + "s (" + (ps.share * 100).toFixed(0) + "%)"); /* v8.8: produto protagonista (id mantido por compatibilidade) */
     var prodKinds = {}; its.forEach(function (x) { if (x.act && x.act.product) prodKinds[x.act.v5Kind] = 1; });
     var dist = Object.keys(prodKinds); add("produto_distribuido", dist.indexOf("b1") >= 0 && dist.indexOf("bp") >= 0 && dist.indexOf("b3") >= 0, "produto na abertura (b1), no meio (" + (its.filter(function (x) { return x.act && x.act.v5Kind === "bp"; }).length) + " planos de produto) e no hero final");
     var prodPl = its.filter(function (x) { return x.act && x.act.product && !x.v5Move.macro; });
@@ -1045,7 +1052,7 @@
     var demo = its.filter(function (x) { return x.act && x.act.demo; });
     add("demonstracao_real", demo.length > 0, demo.length ? "demonstração real de uso (" + demo[0].act.demoKey + ") com sons de uso" : "ausente");
     var scenes = {}; its.forEach(function (x) { scenes[x.cutIdx] = 1; });
-    var nScenes = Object.keys(scenes).length + 1; // o Bloco 1 contém 2 cenas (quadro de impacto + palco do produto)
+    var nScenes = Object.keys(scenes).length + (tv?0:1); // o Bloco 1 contém 2 cenas (quadro de impacto + palco do produto)
     var needScenes = (Number(sec) || 15) <= 12 ? 7 : 9;
     add("cenas_independentes", nScenes >= needScenes, nScenes + " cenas independentes (exigido " + needScenes + "+)");
     return { ok: checks.every(function (c) { return c.ok; }), checks: checks };
@@ -1162,6 +1169,7 @@
     var START = 0.10, endMax = sec - 0.6, endMin = sec - 1.4; // 15s: termina entre 13,6s e 14,4s
     var span = Math.max(1, endMax - START);
     if (measured <= 0) return 1;
+    if(window.NX11)return Math.min(1.2,Math.max(1,measured/span));
     var r = measured > sec - 0.7 ? Math.max(1.15, measured / span) : measured / span; // > 14.3s ⇒ mínimo 1.15x
     r = Math.min(1.30, r); // V5.4: teto 1.30x para manter o fim da voz em 13,6–14,4s mesmo com fala longa
     if (r < 0.94) r = 0.94; // fala curta: desacelera no máximo 6% (V5.4: fecha a janela 13,6–14,4s sem voz arrastada)
@@ -1247,7 +1255,14 @@
     vec.forEach(function (v) { var xc = v.x - cx, yc = v.y - cy, rx = v.dx - a - sc * xc, ry = v.dy - b - sc * yc, m = Math.sqrt(rx * rx + ry * ry); res += m; total++; if (m >= 1.2) active++; });
     return { residual: res / total, active: active / total, camera: Math.sqrt(a * a + b * b), zoom: sc };
   }
+  const approvedMotion = new WeakMap();
   async function motionAudit(blob) {
+    if(approvedMotion.has(blob))return approvedMotion.get(blob);
+    const result=await measureMotion(blob);
+    if(result.ok&&!result.skipped)approvedMotion.set(blob,result);
+    return result;
+  }
+  async function measureMotion(blob) {
     var u = URL.createObjectURL(blob), W8 = 64, H8 = 112, pairs = [];
     try {
       var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = u;
@@ -1258,9 +1273,9 @@
         var t0 = d * anchors[i], A = await seek(t0), B = await seek(t0 + 0.2), f = flowPair(A, B, W8, H8);
         if (f) pairs.push(f);
       }
-    } catch (e) { console.warn("[V5] motionAudit:", e && e.message); return { ok: true, skipped: true, residual: 0, active: 0, camera: 0, pairs: 0 }; }
+    } catch (e) { console.warn("[V5] motionAudit:", e && e.message); return { ok: false, skipped: true, residual: 0, active: 0, camera: 0, pairs: 0 }; }
     finally { URL.revokeObjectURL(u); }
-    if (!pairs.length) return { ok: true, skipped: true, residual: 0, active: 0, camera: 0, pairs: 0 };
+    if (!pairs.length) return { ok: false, skipped: true, residual: 0, active: 0, camera: 0, pairs: 0 };
     var avg = function (k) { return pairs.reduce(function (s, p) { return s + p[k]; }, 0) / pairs.length; };
     var residual = avg("residual"), active = avg("active"), camera = avg("camera");
     return { ok: residual >= 0.80 && active >= 0.10, skipped: false, residual: residual, active: active, camera: camera, pairs: pairs.length };
@@ -1447,7 +1462,7 @@
   // V5.6: espera via Web Worker (index.html: NX_WSLEEP) — sem throttling quando a aba fica em segundo plano
   function sleep(ms) { return typeof window.NX_WSLEEP === "function" ? window.NX_WSLEEP(ms) : new Promise(function (r) { setTimeout(r, ms); }); }
   function aborted(signal) { if (signal && signal.aborted) throw new Error("ABORTED_RUN"); }
-  function fatal(e) { return e && (e.code === "INSUFFICIENT_CREDITS" || e.code === "V5_BAD_TOKEN" || e.code === "FAL_BALANCE_EXHAUSTED" || e.code === "USD_BUDGET" || e.code === "V5_USD_BUDGET" || /(^|→ )ABORTED_RUN$/.test(String(e.message || ""))); } /* v5.11: o erro de cancelamento recebe o prefixo do passo (tagErr) — continua fatal e NÃO apaga o registro do job pendente */
+  function fatal(e) { return e && (e.code === "V5_USD_UNAVAILABLE" || e.code === "V5_PENDING" || e.code === "V5_BAD_RUN" || e.code === "V5_BAD_INPUT" || e.code === "V5_BAD_STEP" || e.code === "INSUFFICIENT_CREDITS" || e.code === "V5_BAD_TOKEN" || e.code === "FAL_BALANCE_EXHAUSTED" || e.code === "USD_BUDGET" || e.code === "V5_USD_BUDGET" || /(^|→ )ABORTED_RUN$/.test(String(e.message || ""))); } /* v5.11: o erro de cancelamento recebe o prefixo do passo (tagErr) — continua fatal e NÃO apaga o registro do job pendente */
 
   // poll próprio: repassa `charged` para o servidor estornar os créditos se o job falhar na fila
   async function poll(r, signal, onState, tag) {
@@ -1511,7 +1526,7 @@
       if (!on) continue;
       solid[i] = 1; area++; x = i % w; y = (i / w) | 0;
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-      if (skinPx(r, gg, b)) skin[i] = 1;
+      if (skinPx2(r, gg, b)) skin[i] = 1;
     }
     if (x1 < 0) return { w: w, h: h, area: 0, areaFrac: 0, fill: 0, skinLargest: 0, skinEdge: false, lum: new Float32Array(576), bbox: null };
     var blob = largestBlob(skin, w, h, { x0: x0, y0: y0, x1: x1, y1: y1 });
@@ -1806,8 +1821,13 @@
   // ---------------------------------------------------------------- geração
   // o = { signal, sec, theme, hero (dataURL alfa), readyClipUrls[], onStatus(i,msg), onClip(i,url,keyframeUrl) }
   // V5.10: GUARDA DE DUPLICIDADE — um 2º clique/chamada com o MESMO recorte/duração/tema enquanto a geração roda reaproveita a execução em curso (sem novo débito); recorte diferente é recusado
+  function productionKey(o) {
+    var rr = window.__nxV5ResumeRun;
+    if (rr && (window.__nxV5PartialGo || window.__nxV5FinalizeGo)) return rr.runKey;
+    return (Number(o && o.sec) || 15) + "|" + ((o && o.theme) || theme()) + "|" + heroHash(o && o.hero) + (window.__nxFreshRun || "");
+  }
   function generate(o) {
-    var key = (Number(o && o.sec) || 15) + "|" + ((o && o.theme) || theme()) + "|" + heroHash(o && o.hero), cur = window.__nxV5Inflight;
+    var key = productionKey(o), cur = window.__nxV5Inflight;
     if (cur) { if (cur.key === key) { console.warn("[V5.10] geração idêntica já em andamento — reaproveitando a execução atual (sem novo custo)"); return cur.p; } return Promise.reject(new Error("Já existe um comercial V5 em geração com outro produto/duração. Aguarde terminar ou cancele antes de iniciar outro (evita cobrança duplicada).")); }
     costReset(); teleReset();
     var p = generateInner(o).then(function (r) { window.__nxV5Inflight = null; snapSave(key, o.hero); lastProdSave(key); /* v8.6: recursos retidos (7 dias) para REEDITAR sem regerar */ return r; }, function (e) { window.__nxV5Inflight = null; snapSave(key, o.hero); throw e; });
@@ -1824,7 +1844,7 @@
   async function resumePreflight() {
     var rr = window.__nxV5ResumeRun; if (!rr) return { ok: true, skipped: true };
     var pl = pendingPlan(rr); if (!pl.pendentes.length) return { ok: true, pl: pl };
-    var b = null; try { b = await api({ task: "v5_budget", token: await v82Token(rr.sec) }); } catch (e) { if (e && e.code === "V5_USD_BUDGET") b = null; else return { ok: true, pl: pl, unknown: true }; }
+    var b = null; try { b = await api({ task: "v5_budget", token: await v82Token(rr.sec,rr.runKey) }); } catch (e) { if (e && e.code === "V5_USD_UNAVAILABLE") return {ok:false,pl:pl,message:e.message}; if (e && e.code === "V5_USD_BUDGET") b = null; else return { ok: true, pl: pl, unknown: true }; }
     if (!b || !b.enabled) return { ok: true, pl: pl, budget: b };
     var short = (b.remainingPool !== null && b.remainingPool !== undefined && b.remainingPool < pl.usd - 1e-9) || (b.remainingRun !== null && b.remainingRun !== undefined && b.remainingRun < pl.usd - 1e-9);
     return { ok: !short, pl: pl, budget: b, message: short ? "Orçamento insuficiente para concluir as etapas pendentes (" + pl.pendentes.join(", ") + "): necessário US$ " + pl.usd.toFixed(2) + "; disponível: pool US$ " + (b.remainingPool === null ? "—" : Number(b.remainingPool).toFixed(2)) + (b.remainingRun !== null && b.remainingRun !== undefined ? ", esta produção US$ " + Number(b.remainingRun).toFixed(2) : "") + ". Nada foi gerado nem cobrado (nenhum crédito debitado)." : "" };
@@ -1839,7 +1859,7 @@
     // CACHE SELETIVO: clipes de produto sem selo V5.5 "higienizado" (podem ter mão da foto bruta) e clipes de layout antigo são descartados — só eles; os aprovados da V5.5 permanecem
     if (o.readyClipUrls) bl.forEach(function (b, i) {
       var u = o.readyClipUrls[i]; if (!u) return;
-      var m = window.__nxV5ClipMeta[u], valid = m && m.v === VERSION && m.kind === b.kind && m.variant === b.variant && (!isProdKind(b.kind) || m.sanitized === true);
+      var m = window.__nxV5ClipMeta[u], valid = (!window.__nxV5PartialGo || window.__nxV5ResumeRun?.urls[i] === u) && m && m.v === VERSION && m.kind === b.kind && m.variant === b.variant && (!isProdKind(b.kind) || m.sanitized === true);
       if (!valid) { o.readyClipUrls[i] = null; if (cache.blobs) delete cache.blobs[i]; cache.purged.push(i); if (o.onStatus) o.onStatus(i, "cache limpo: clipe sem selo V5.5 (" + (isProdKind(b.kind) ? "produto sem higienização validada" : "layout/atividade anterior") + ") — será regerado só este"); }
     });
     var missing = bl.map(function (b, i) { return o.readyClipUrls && o.readyClipUrls[i] ? -1 : i; }).filter(function (i) { return i >= 0; });
@@ -1857,12 +1877,14 @@
     var progOn = true, progJobs = [], progAudit = function () { return Promise.resolve(); }, progTries = {};
     var gateR = gatePreGeracao(sec, {}); window.__nxV5Gate = gateR;
     if (!gateR.ok) throw new Error("Plano cinematográfico bloqueado ANTES de gastar créditos: " + gateR.bloqueios.map(function (b) { return b.id + (b.info ? " (" + b.info + ")" : ""); }).join("; "));
-    var startSession = async function () { var run = await api({ task: "v5_start", durationSec: sec, plan: blocks(sec).map(function (b) { return b.kind + ":" + b.variant; }) }, signal); cache.token = run.token; window.__nxV5Admin = Boolean(run.admin); cache.tokenAt = Date.now(); cache.regen = {}; };
-    if (!cache.token || Date.now() - (cache.tokenAt || 0) > 5 * 3600 * 1000) { all("autorizando créditos V5.5..."); await startSession(); }
+    var resumed = window.__nxV5PartialGo && window.__nxV5ResumeRun;
+    var runKey = productionKey(o);
+    var startSession = async function () { var run = await api({ task: "v5_start", durationSec: sec, clientRun: runKey, plan: blocks(sec).map(function (b) { return b.kind + ":" + b.variant; }) }, signal); cache.token = run.token; cache.tokenRun = runKey; window.__nxV5Admin = Boolean(run.admin); cache.tokenAt = Date.now(); cache.regen = {}; };
+    if (!cache.token || cache.tokenRun !== runKey || Date.now() - (cache.tokenAt || 0) > 5 * 3600 * 1000) { all("autorizando créditos V5.5..."); await startSession(); }
     // v8.3.2: VERIFICAÇÃO PRÉVIA do orçamento para CONCLUIR esta produção (só as etapas pendentes + margem de regeneração) — recusa ANTES de qualquer chamada paga
     var preflightBudget = async function () {
       var need = usdMissing(bl, missing, cache); if (!need.total) return;
-      var b; try { b = await api({ task: "v5_budget", token: cache.token }, signal); } catch (e) { if (e && e.code === "V5_USD_BUDGET") throw e; return; /* servidor sem controle ativo/indisponível: o controle por passo continua valendo */ }
+      var b; try { b = await api({ task: "v5_budget", token: cache.token }, signal); } catch (e) { if (e && (e.code === "V5_USD_BUDGET" || e.code === "V5_USD_UNAVAILABLE")) throw e; return; /* servidor sem controle ativo/indisponível: o controle por passo continua valendo */ }
       window.__nxV83Budget = { need: need, budget: b, at: Date.now() };
       try { window.__nxV84Cost = fullCost(o.sec || 15); } catch (ce) {}
       if (!b || !b.enabled) return;
@@ -1873,9 +1895,9 @@
     };
     await preflightBudget();
     var step = async function (name, extra) {
-      var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: cache.token, theme: th, demoKey: dk, kind: productKind() }, extra || {}), signal); };
+      var send = function () { return api(Object.assign({ task: "v5_step", step: name, clientRun: runKey, token: cache.token, theme: th, demoKey: dk, kind: productKind() }, extra || {}), signal); };
       usdGuard(name); // v8.0: recusa o envio se ultrapassaria o teto em US$
-      try { var rr0 = await send(); usdAdd(name); if (rr0 && rr0.usd) window.__nxUsdServer = rr0.usd; return rr0; }
+      try { var rr0 = await send(); if (!rr0.replayed) usdAdd(name); if (rr0 && rr0.usd) window.__nxUsdServer = rr0.usd; return rr0; }
       catch (e) {
         // sessão expirada/inválida: renova SEM custo (v5_start não cobra) e repete só este passo; clipes prontos nunca são reenviados
         if (e && e.code === "V5_BAD_TOKEN") { console.warn("[V5] sessão renovada automaticamente para o retry"); var ex = Object.assign({}, extra || {}); delete ex.regenToken; extra = ex; await startSession(); return await send(); }
@@ -1911,14 +1933,14 @@
       throw last;
     };
     // vídeo: fila assíncrona; 2 tentativas (a falha na fila estorna os créditos do job; a nova tentativa cobra de novo)
-    var runKey = sec + "|" + th + "|" + hHash;
+
     var syncOnce = function () { // v8.0: UMA promessa compartilhada — chamadas concorrentes esperam as linhas do servidor (antes a 2ª chamada seguia sem esperar e podia reenviar/cobrar de novo um clipe já pronto)
       if (cache.syncedRun === runKey && cache.syncP) return cache.syncP; cache.syncedRun = runKey; return (cache.syncP = syncOnceRun());
     };
     var syncOnceRun = async function () { // v5.10: jobs registrados no servidor (nx_v5_jobs) são trazidos para a fila local — retomada entre dispositivos/recargas; sem tabela/rota o fluxo segue igual
       try { saveManifest(cache.token, runKey, sec, th, hHash); } catch (me) {} try { var sr = await api({ task: "v5_jobs", token: cache.token, clientRun: runKey }, signal); ((sr && sr.jobs) || []).forEach(function (j) { if (j.step !== "manifest" && !jobsGet(runKey, j.step)) jobsPut(runKey, j.step, j.video_url ? { videoUrl: j.video_url } : { statusUrl: j.status_url, responseUrl: j.response_url, charged: j.charged || 0 }); }); } catch (e) { /* servidor antigo ou tabela ausente */ }
     };
-    var markServer = function (name, state, url) { try { api({ task: "v5_job_mark", token: cache.token, clientRun: runKey, step: name, state: state, videoUrl: url || "" }, signal).catch(function () {}); } catch (e) {} };
+    var markServer = function (name, state, url) { try { return api({ task: "v5_job_mark", token: cache.token, clientRun: runKey, step: name, state: state, videoUrl: url || "" }, signal).catch(function () {}); } catch (e) {} };
     var vidStep = async function (blockIdx, name, extra, label) {
       var last, noRec = Boolean(extra && extra.salt); // regenerações (salt) nunca reaproveitam job antigo
       if (!noRec) { await syncOnce(); extra = Object.assign({ clientRun: runKey }, extra || {}); } else extra = Object.assign({ clientRun: runKey }, extra || {}); /* v8.2: o servidor grava a regeneração (salt) num livro separado, sem tocar no job original */
@@ -1927,13 +1949,17 @@
         try {
           aborted(signal);
           var rec = noRec ? null : jobsGet(runKey, name);
-          if (rec && rec.videoUrl) { window.__nxV5Recovered = (window.__nxV5Recovered || 0) + 1; costReuse(name); st(blockIdx, label + ": clipe já concluído antes — reaproveitado (0 créditos)"); return rec.videoUrl; }
+          if (rec && rec.videoUrl && !resumed) { window.__nxV5Recovered = (window.__nxV5Recovered || 0) + 1; costReuse(name); st(blockIdx, label + ": clipe já concluído antes — reaproveitado (0 créditos)"); return rec.videoUrl; }
           var r;
           if (rec && rec.statusUrl) { r = rec; window.__nxV5Recovered = (window.__nxV5Recovered || 0) + 1; st(blockIdx, label + ": retomando job ativo na fila (sem novo custo)..."); }
           else {
             st(blockIdx, label + (t ? " (nova tentativa)" : "") + ": enviando...");
             var tT = Date.now(); r = await step(name, extra); tmMark("api submit " + name, Date.now() - tT); costAdd(name, r.charged, { regen: Boolean(extra && extra.regenToken) });
-            if (!noRec && r.statusUrl) jobsPut(runKey, name, { statusUrl: r.statusUrl, responseUrl: r.responseUrl, charged: r.charged || 0, regenToken: r.regenToken || "" });
+            if (!noRec && r.statusUrl) {
+              jobsPut(runKey, name, { statusUrl: r.statusUrl, responseUrl: r.responseUrl, charged: r.charged || 0, regenToken: r.regenToken || "" });
+              try { localStorage.setItem(RESUME_KEY,JSON.stringify({runKey:runKey,at:Date.now()})); } catch (_) {}
+              if (!cache.snapshotQueued) { cache.snapshotQueued=true; snapSave(runKey,o.hero); }
+            }
           }
           if (r.regenToken) { cache.regen = cache.regen || {}; cache.regen[name] = r.regenToken; }
           var tP = Date.now(), out;
@@ -1941,7 +1967,7 @@
           catch (pe) { if (!fatal(pe) && rec) jobsPut(runKey, name, null); throw pe; }
           tmMark("fila+GPU " + name, Date.now() - tP);
           if (!out || !out.videoUrl) throw new Error("fal.ai concluiu sem devolver vídeo");
-          if (!noRec) { jobsPut(runKey, name, { videoUrl: out.videoUrl }); markServer(name, "done", out.videoUrl); }
+          if (!noRec) jobsPut(runKey, name, { videoUrl: out.videoUrl });
           return out.videoUrl;
         } catch (e) { last = tagErr(name, e); errLog(name, e); noteLimit(e); teleFail(name); if (!fatal(e) && !noRec) { jobsPut(runKey, name, null); markServer(name, "failed"); } if (fatal(e)) throw e; }
         finally { release(); }
@@ -1988,7 +2014,7 @@
     var lazyP = function (fn) { var p = null; return function () { return p || (p = fn()); }; }; // v8.1: execução preguiçosa (só gasta se for realmente necessária)
     var premiumOn = function () { try { return window.__nxPremiumMockup !== false && localStorage.getItem("nxPremiumMockup") !== "0"; } catch (e) { return true; } };
     // v8.1: mockups APROVADOS (fidelidade ok e NÃO inconclusivos) persistem 24 h por produto (hash do Hero) — regenerar/recarregar não paga de novo US$ 0,15 por imagem
-    var MC_KEY = "nxMockCache", MC_TTL = 24 * 3600 * 1000;
+    var MC_KEY = accountKey("nxMockCache"), MC_TTL = 24 * 3600 * 1000;
     var mockCacheAll = function () { try { return JSON.parse(localStorage.getItem(MC_KEY) || "{}"); } catch (e) { return {}; } };
     var mockCacheGet = function (h, d, sl) { var e = mockCacheAll()[h + "|" + d + "|" + sl]; return e && Date.now() - e.t < MC_TTL ? e.f : null; };
     var mockCachePut = function (h, d, sl, f, final) { if (final !== "mockup_premium") return; try { var a = mockCacheAll(), ks = Object.keys(a).sort(function (x, y) { return a[x].t - a[y].t; }); a[h + "|" + d + "|" + sl] = { t: Date.now(), f: f }; while (ks.length > 8) delete a[ks.shift()]; localStorage.setItem(MC_KEY, JSON.stringify(a)); } catch (e) { /* cota cheia: segue sem cache */ } };
@@ -2002,7 +2028,7 @@
     var premiumFrame = async function (dir, idxs, salt) {
       if (!premiumOn()) return null;
       var ck = "mock" + dir + "s" + (salt || 0); if (cache[ck] !== undefined) return cache[ck];
-      var pc = mockCacheGet(hHash, dir, salt || 0); if (pc) { cache[ck] = pc; window.__nxV5Mockups = (window.__nxV5Mockups || []).concat([{ dir: dir, nome: MOCK_NAMES[dir], final: "reaproveitado_do_cache_aprovado", tentativas: [] }]); costReuse("mockup"); return pc; }
+      var pc = mockCacheGet(hHash, dir, salt || 0); if (pc) { (cache.approvedMocks ||= {})[ck]=pc; cache[ck] = pc; window.__nxV5Mockups = (window.__nxV5Mockups || []).concat([{ dir: dir, nome: MOCK_NAMES[dir], final: "reaproveitado_do_cache_aprovado", tentativas: [] }]); costReuse("mockup"); return pc; }
       var rec = { dir: dir, nome: MOCK_NAMES[dir], tentativas: [], final: "composto_protegido" };
       window.__nxV5Mockups = (window.__nxV5Mockups || []).concat([rec]);
       try {
@@ -2013,7 +2039,7 @@
           rec.tentativas.push({ ok: !chk || chk.ok !== false, inconclusivo: !chk || chk.inconclusive === true, problemas: chk && chk.issues || [], textoOriginal: chk && chk.originalText || "", textoGerado: chk && chk.resultText || "" });
           if (!chk || chk.ok !== false) res = u; else idxs.forEach(function (i) { st(i, "mockup reprovado na fidelidade (" + (chk.issues || []).join("; ").slice(0, 140) + ")" + (t ? "" : " — nova tentativa estrita")); });
         }
-        if (res) { rec.final = rec.tentativas[rec.tentativas.length - 1].inconclusivo ? "mockup_premium_inconclusivo_revisar" : "mockup_premium"; var fr = await toFrame(res); mockCachePut(hHash, dir, salt || 0, fr, rec.final); return (cache[ck] = fr); }
+        if (res) { rec.final = rec.tentativas[rec.tentativas.length - 1].inconclusivo ? "mockup_premium_inconclusivo_revisar" : "mockup_premium"; var fr = await toFrame(res); mockCachePut(hHash, dir, salt || 0, fr, rec.final); if(rec.final === "mockup_premium") (cache.approvedMocks ||= {})[ck]=fr; return (cache[ck] = fr); }
       } catch (e) { if (fatal(e)) throw e; console.warn("[v8.0] mockup premium indisponível — usando quadro composto protegido:", e && e.message); }
       return (cache[ck] = null);
     };
@@ -2137,7 +2163,7 @@
         try {
           var url = o.readyClipUrls && o.readyClipUrls[i]; if (!url) return;
           cache.blobs = cache.blobs || {}; cache.progAudit = cache.progAudit || {};
-          var blob = cache.blobs[i] || (cache.blobs[i] = await urlToBlob(url)), t0 = Date.now(), r = await auditClip(blob, isProdKind(b.kind));
+          var blob = cache.blobs[i] || (cache.blobs[i] = (await o.clipDownload?.(i)) || await urlToBlob(url)), t0 = Date.now(), r = await auditClip(blob, isProdKind(b.kind));
           if (r.ok && isProdKind(b.kind) && cache.mockSrc) { // v8.4: IDENTIDADE TEMPORAL — rastreia o produto nos quadros (cor/proporção/continuidade) e mede a caixa real para as legendas
             try { var tf = await auditIntegrationClip(blob, cache.mockSrc, { amostras: 10 }); cache.integ = cache.integ || {}; cache.integ[i] = tf; cache.measuredZone = cache.measuredZone || {}; if (tf && tf.caixa && tf.presenca >= 0.5) cache.measuredZone[i] = tf.caixa;
               if (tf && tf.status === "reprovada" && !(progTries[i] >= 1)) r = { ok: false, issues: ["identidade do produto: " + tf.motivo], info: r.info }; } catch (te) { console.warn("[V8.4] identidade temporal indisponível:", te && te.message); }
@@ -2148,7 +2174,7 @@
           if (r.ok) { window.__nxV5ProgAudit.ok++; st(i, "3D PRONTO ✓ • auditado (" + r.info + ")"); return; }
           window.__nxV5ProgAudit.bad++;
           progTries[i] = (progTries[i] || 0) + 1;
-          if (progTries[i] > 2 || (b.kind !== "b2" && b.kind !== "bp")) { st(i, "auditoria: " + r.issues.join("; ") + " — mantido (limite de tentativas ou bloco tratado pela auditoria final)"); return; }
+          if (o.authorizeRetry!==true || progTries[i] > 2 || (b.kind !== "b2" && b.kind !== "bp")) { st(i, "auditoria: " + r.issues.join("; ") + " — mantido (limite de tentativas ou bloco tratado pela auditoria final)"); return; }
           st(i, "auditoria reprovou (" + r.issues.join("; ") + ") — regenerando só este clipe (tentativa " + progTries[i] + "/2)...");
           var old = { url: o.readyClipUrls[i], blob: cache.blobs[i], meta: cache.clipMeta[i] };
           o.readyClipUrls[i] = null; delete cache.blobs[i]; window.__nxV5ProgAudit.regen++;
@@ -2177,6 +2203,7 @@
     await loadBlobs();
     // tenta nova geração de UM clipe; se falhar mantém o aprovado anterior (cache seletivo)
     var regenKeep = async function (i, salt, why) {
+      if(o.noRegen||o.authorizeRetry!==true)return false;
       var oldUrl = o.readyClipUrls[i], oldBlob = cache.blobs[i], oldMeta = cache.clipMeta[i];
       st(i, "auditoria: " + why + " — regenerando só este clipe...");
       o.readyClipUrls[i] = null; delete cache.blobs[i];
@@ -2186,6 +2213,7 @@
     };
     // V5.6.1: nova tentativa de Bloco 1 / Hero (mesmo quadro validado; sem cobrança duplicada via regenToken)
     var regenHero = async function (pi, why) {
+      if (o.noRegen||o.authorizeRetry!==true) return false;
       var oldUrl = o.readyClipUrls[pi], oldBlob = cache.blobs[pi], oldMeta = cache.clipMeta[pi], b = bl[pi];
       st(pi, "auditoria: " + why + " — nova tentativa só neste clipe...");
       o.readyClipUrls[pi] = null; delete cache.blobs[pi];
@@ -2254,11 +2282,11 @@
             why = verdict(); if (why) why = "após regeneração: " + why;
           }
         }
-        if (hv.unverified && !why) { cache.unverified[pi] = hv.note || "mão/pele não verificável"; st(pi, "pele/mão NÃO verificada (" + cache.unverified[pi] + ") — sem aprovação automática; clipe PRESERVADO"); }
-        if (pm.inconclusive && !why) { cache.unverified[pi] = pm.reason || "movimento não verificável"; st(pi, "movimento do produto NÃO verificado (" + cache.unverified[pi] + ") — sem aprovação automática"); }
+        if ((hv.unverified || hv.verdict === "unverified") && !why) { cache.unverified[pi] = hv.note || "mão/pele não verificável"; st(pi, "pele/mão NÃO verificada (" + cache.unverified[pi] + ") — sem aprovação automática; clipe PRESERVADO"); }
+        else if (pm.inconclusive && !why) { cache.unverified[pi] = pm.reason || "movimento não verificável"; st(pi, "movimento do produto NÃO verificado (" + cache.unverified[pi] + ") — sem aprovação automática"); }
         else delete cache.unverified[pi];
         // V5.7.2: SEM fallback de foto animada — vídeo reprovado após a retentativa bloqueia a montagem (só este clipe fica pendente; os demais são preservados)
-        if (why) { cache.blocking.push({ idx: pi, reason: why }); cache.quarantine[pi] = { url: o.readyClipUrls[pi] || null, reason: why, at: Date.now() }; try { var qz = JSON.parse(localStorage.getItem("nxV5Quarantine") || "{}"); qz[(window.__nxV5ResumeRun && window.__nxV5ResumeRun.runKey) || "atual"] = Object.assign(qz[(window.__nxV5ResumeRun && window.__nxV5ResumeRun.runKey) || "atual"] || {}, (function () { var q = {}; q[pi] = cache.quarantine[pi]; return q; })()); localStorage.setItem("nxV5Quarantine", JSON.stringify(qz)); } catch (eq) {} }
+        if (why) { cache.blocking.push({ idx: pi, reason: why }); cache.quarantine[pi] = { url: o.readyClipUrls[pi] || null, reason: why, at: Date.now() }; try { var qz = JSON.parse(localStorage.getItem("nxV5Quarantine") || "{}"); qz[runKey] = Object.assign(qz[runKey] || {}, (function () { var q = {}; q[pi] = cache.quarantine[pi]; return q; })()); localStorage.setItem("nxV5Quarantine", JSON.stringify(qz)); } catch (eq) {} }
       }
     } catch (e) { if (fatal(e)) throw e; console.warn("[V5] auditoria de produto indisponível:", e && e.message); }
 
@@ -2276,6 +2304,28 @@
       }
     } catch (e) { if (fatal(e)) throw e; console.warn("[V5] auditoria de movimento indisponível:", e && e.message); }
 
+    // Só publica na retomada os clipes novos que passaram pelas auditorias.
+    await Promise.all(missing.map(async function(i) {
+      var u = o.readyClipUrls[i], b = bl[i];
+      if (!u) return;
+      var name = "video_" + b.kind + (b.kind === "bp" || b.kind === "b2" ? ":" + b.variant : "");
+      var blocked = cache.blocking.some(function(x){return x.idx === i;});
+      var reason = cache.unverified?.[i];
+      if (cache.progAudit?.[i]?.ok !== true) reason = "auditoria de clipe pendente ou reprovada";
+      if (b.kind === "b2" && (!cache.motion[i]?.ok||cache.motion[i]?.skipped)) reason = "movimento corporal não confirmado";
+      if (isProdKind(b.kind) && cache.audit.hands[i]?.verdict !== "clean") reason = reason || "verificação de mão pendente";
+      if (cache.audit.activityDup?.includes(i)&&o.authorizeRetry!==true) reason = "atividade repetida";
+      if (cache.frameAudit?.similar?.includes(i)) reason = "cena repetida";
+      if (reason && !blocked) cache.blocking.push({idx:i,reason:reason});
+      if (reason || blocked) {
+        if (resumed) { resumed.urls[i]=null; resumed.count=resumed.urls.filter(Boolean).length; }
+        // Retém o recibo da fila para reavaliar o mesmo arquivo sem reenviar ao provedor.
+        jobsPut(runKey,name,{videoUrl:null,reviewRequired:true});
+        return;
+      }
+      jobsPut(runKey,name,{videoUrl:u});
+      await markServer(name,"done",u);
+    }));
     // bloqueio: clipes de produto reprovados na auditoria de mão são removidos (cache seletivo: os demais seguem aprovados)
     cache.blocking.forEach(function (bk) { var u = o.readyClipUrls[bk.idx]; if (u) { o.readyClipUrls[bk.idx] = null; delete cache.blobs[bk.idx]; st(bk.idx, "❌ " + bk.reason); } });
   }
@@ -2295,22 +2345,19 @@
   // Devolve { ok, cleaned (JPEG opaco sem mão), cutData (PNG alfa sem mão), check }. A foto original NUNCA é devolvida como "limpa".
   // Os passos "hand"/"cutout" não cobram crédito; a sessão de preparo (v5_start, 10s) só autoriza. Limite global: máx. 2 jobs simultâneos no fal.ai.
   async function autoClean(srcDataUrl, o) {
+    if(window.NX11)srcDataUrl=window.NX11.reference(srcDataUrl,window.NexoraPrints?.items||[]);
     o = o || {};
     var signal = o.signal, say = function (m) { if (o.onStatus) o.onStatus(m); };
     var prep = window.__nxV5Prep || (window.__nxV5Prep = {});
     if (!prep.token || Date.now() - (prep.at || 0) > 5 * 3600 * 1000) { var run = await api({ task: "v5_start", durationSec: 10 }, signal); prep.token = run.token; prep.at = Date.now(); }
     var gs = window.__nxV5Sem || (window.__nxV5Sem = { active: 0, q: [] });
-    // V5.5.2: cada passo tem AbortController PRÓPRIO (timeout generoso de 150s). Só o cancelamento explícito do chamador (signal) é definitivo;
-    // AbortError por timeout/disparo concorrente é retentado automaticamente (até 3x) sem derrubar a higienização.
-    var userAborted = function () { return Boolean(signal && signal.aborted); };
-    var isAbortLike = function (e) { return e && (e.name === "AbortError" || e.message === "ABORTED_RUN" || /aborted/i.test(String(e.message || ""))); };
     var step = async function (name, extra) {
       await new Promise(function (res) { var go = function () { gs.active++; res(); }; if (gs.active < 2) go(); else gs.q.push(go); });
       var ctl = new AbortController(), link = function () { try { ctl.abort(); } catch (e) {} }, to = setTimeout(link, o.stepTimeoutMs || 150000);
       if (signal) signal.addEventListener("abort", link);
       try {
         aborted(ctl.signal);
-        var send = function () { return api(Object.assign({ task: "v5_step", step: name, token: prep.token, theme: theme(), kind: productKind() }, extra), ctl.signal); };
+        var send = function () { return api(Object.assign({ task: "v5_step", step: name, clientRun: "prep|" + heroHash(srcDataUrl), token: prep.token, theme: theme(), kind: productKind() }, extra), ctl.signal); };
         var r;
         try { r = await send(); }
         catch (e) { if (e && e.code === "V5_BAD_TOKEN") { var rn = await api({ task: "v5_start", durationSec: 10 }, ctl.signal); prep.token = rn.token; prep.at = Date.now(); r = await send(); } else throw e; }
@@ -2319,29 +2366,15 @@
         return out.imageUrl;
       } finally { clearTimeout(to); if (signal) signal.removeEventListener("abort", link); gs.active--; var n = gs.q.shift(); if (n) n(); }
     };
-    var retry = async function (name, extra) {
-      var last;
-      for (var t = 0; t < 3; t++) {
-        try { return await step(name, extra); }
-        catch (e) {
-          last = e;
-          if (userAborted()) throw new Error("ABORTED_RUN");
-          if (e && (e.code === "INSUFFICIENT_CREDITS" || e.code === "V5_BAD_TOKEN" || e.code === "FAL_BALANCE_EXHAUSTED")) throw e;
-          if (isAbortLike(e)) console.warn("[V5] AbortError em " + name + " (timeout/concorrência) — retentando automaticamente (" + (t + 1) + "/3)");
-          await sleep(1500 * (t + 1));
-        }
-      }
-      throw last;
-    };
     var heroBmp = await loadBitmap(await (await fetch(srcDataUrl)).blob());
     var origAn = analyzeProduct(heroBmp, "alpha"); if (origAn.areaFrac > 0.97) origAn = analyzeProduct(heroBmp, "white");
     var flat = await flattenHero(srcDataUrl), lastChk = null;
-    for (var t = 0; t < 2; t++) {
+    for (var t = 0; t < (o.authorizeRetry===true?2:1); t++) {
       say(t ? "Reforçando a remoção de mãos (limpeza estrita)..." : "Higienizando embalagem e removendo mãos...");
-      var cleanedUrl = await retry("hand", { imageUrl: flat, salt: t, strict: t > 0 });
+      var cleanedUrl = await step("hand", { imageUrl: flat, salt: t, strict: t > 0 });
       say("Recortando o fundo da embalagem limpa...");
-      var cutUrl = await retry("cutout", { imageUrl: cleanedUrl });
-      var cleaned = await blobToDataUrl(await urlToBlob(cleanedUrl)), cutData = await blobToDataUrl(await urlToBlob(cutUrl));
+      var cutUrl = await step("cutout", { imageUrl: cleanedUrl });
+      var [cleaned, cutData] = await Promise.all([cleanedUrl,cutUrl].map(async function(u){return blobToDataUrl(await urlToBlob(u));}));
       var cutBmp = await loadBitmap(await (await fetch(cutData)).blob()), an = analyzeProduct(cutBmp, "alpha"), flatBmp = await loadBitmap(await (await fetch(flat)).blob()), chk = validateCut(an, origAn, labelAlign(flatBmp, cutBmp)); chk.attempt = t + 1; lastChk = chk;
       if (chk.ok) { window.__nxV5CutoutCheck = chk; return { ok: true, cleaned: cleaned, cutData: cutData, check: chk }; }
     }
@@ -2395,19 +2428,23 @@
     rep.ausente.push("foto do produto (dispensável: os 9 clipes já foram gerados)", "locução original (não foi guardada: precisa ser sintetizada de novo — serviço pago, só com sua autorização)");
     return rep;
   }
-  async function v82Token(sec) { var r = await api({ task: "v5_start", durationSec: sec }); window.__nxV5Admin = Boolean(r.admin); return r.token; }
+  async function v82Token(sec, clientRun) { var r = await api({ task: "v5_start", durationSec: sec, readOnly: true, clientRun: clientRun }); window.__nxV5Admin = Boolean(r.admin); return r.token; }
   async function listRecoverable() { var tk = await v82Token(15), r = await api({ task: "v5_runs", token: tk }); return (r && r.runs) || []; }
   async function resumeRun(runKey, noArm) {
-    var sec = Number(String(runKey).split("|")[0]) || 15, tk = await v82Token(sec);
+    var sec = Number(String(runKey).split("|")[0]) || 15, tk = await v82Token(sec,runKey);
     var r = await api({ task: "v5_jobs", token: tk, clientRun: runKey, resume: true }), mf = null; try { mf = (await api({ task: "v5_manifest", token: tk, clientRun: runKey })).manifest || null; } catch (e) {}
     var layout = (mf && mf.layout) || layoutOfPlan(sec, mf && mf.plano, ((r && r.jobs) || []).map(function (j) { return j.step; })) || layoutOfPlan(sec, null, ((r && r.jobs) || []).map(function (j) { return j.step; }));
     var bl = withLayout(layout, function () { return blocks(sec); }), urls = new Array(bl.length).fill(null), n = 0;
+    var denied = {};
+    try { denied = JSON.parse(localStorage.getItem("nxV5Quarantine") || "{}")[runKey] || {}; } catch (_) {}
     ((r && r.jobs) || []).forEach(function (j) {
+      if ((j.state && j.state !== "done") || Object.values(denied).some(function (q) { return q.url === j.video_url; })) return;
       if (!j.video_url || !/^https:\/\/[a-z0-9.-]*fal\.(media|run|ai)\//i.test(j.video_url)) return;
       bl.forEach(function (b, i) { var nm = b.kind === "b1" ? "video_b1" : b.kind === "b3" ? "video_b3" : "video_" + b.kind + ":" + b.variant; if (nm === j.step && !urls[i]) { urls[i] = j.video_url; n++; window.__nxV5ClipMeta = window.__nxV5ClipMeta || {}; window.__nxV5ClipMeta[j.video_url] = { v: VERSION, kind: b.kind, variant: b.variant, sanitized: true, resumed: true }; } });
     });
     var rr0 = { runKey: runKey, sec: sec, urls: urls, count: n, total: bl.length, at: Date.now(), manifest: mf, layout: layout };
     if (noArm) { try { var sn0 = await snapGet(runKey); if (sn0 && sn0.hero) { rr0._hero = sn0.hero; rr0.snap = { at: sn0.at, campos: Object.keys(sn0.cache || {}) }; rr0.snapCache = Object.assign({ key: sn0.cacheKey }, sn0.cache || {}, sn0.cutCheck ? { cutCheck: sn0.cutCheck } : {}); } } catch (e) {} return rr0; } /* v8.5.3: varredura sem efeitos colaterais (não arma a retomada) */
+    window.__nxV5Cache=null;
     window.__nxV5ResumeRun = rr0;
     try { localStorage.setItem(RESUME_KEY, JSON.stringify({ runKey: runKey, at: Date.now() })); } catch (e) {} /* v8.5.2: a retomada sobrevive a atualização/402/novo deploy; só é limpa na conclusão ou em 'Criar novo comercial' */
     try { var sn = await snapGet(runKey); if (sn && sn.hero) { window.__nxHeroPngDataUrl = sn.hero; window.__nxV5Cache = Object.assign({ key: sn.cacheKey }, sn.cache || {}, sn.cutCheck ? { cutCheck: sn.cutCheck } : {}); /* cutCheck ok = recorte já validado: evita refazer higienização (hand/cutout pagos) */ window.__nxV5ResumeRun.snap = { at: sn.at, campos: Object.keys(sn.cache || {}) }; } } catch (e) {}
@@ -2416,9 +2453,9 @@
   // ---------------------------------------------------------------- v8.5.2: RETOMADA PARCIAL (somente etapas pendentes) com recursos persistidos localmente (IndexedDB) e plano/custo antes de qualquer chamada paga
   var RESUME_KEY = "nxV5ResumePersist";
   function idb() { return new Promise(function (ok, ko) { try { var r = indexedDB.open("rsm_v5_snap", 1); r.onupgradeneeded = function () { r.result.createObjectStore("s"); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ko(r.error); }; } catch (e) { ko(e); } }); }
-  function snapPut(key, val) { return idb().then(function (db) { return new Promise(function (ok) { var t = db.transaction("s", "readwrite"); t.objectStore("s").put(val, key); t.oncomplete = function () { ok(true); }; t.onerror = function () { ok(false); }; }); }).catch(function () { return false; }); }
+  function snapPut(key, val) { key=accountKey(key); return idb().then(function (db) { return new Promise(function (ok) { var t = db.transaction("s", "readwrite"); t.objectStore("s").put(val, key); t.oncomplete = function () { ok(true); }; t.onerror = function () { ok(false); }; }); }).catch(function () { return false; }); }
   /* NOTA: o nome do banco NÃO pode casar /nexora|nx|prod|vault/i — o index.html apaga esses bancos a cada carregamento (limpeza de produto antigo). Este snapshot é local, só do navegador do usuário e só é usado por retomada explícita (≤ 7 dias). */
-  function snapGet(key) { return idb().then(function (db) { return new Promise(function (ok) { var r = db.transaction("s", "readonly").objectStore("s").get(key); r.onsuccess = function () { ok(r.result || null); }; r.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); }
+  function snapGet(key) { key=accountKey(key); return idb().then(function (db) { return new Promise(function (ok) { var r = db.transaction("s", "readonly").objectStore("s").get(key); r.onsuccess = function () { ok(r.result || null); }; r.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); }
   function snapSave(runKey, hero) { try { var c = window.__nxV5Cache; if (!c || !hero) return; var o = {}; Object.keys(c).forEach(function (k) { var v = c[k]; if (typeof v === "string" && v.length < 6000000 && /^(data:|https:)/.test(v)) o[k] = v; }); snapPut(runKey, { hero: hero, cacheKey: c.key, cache: o, cutCheck: (c.cutCheck && c.cutCheck.ok) ? c.cutCheck : null, at: Date.now() }); } catch (e) {} }
   function withLayout(l, fn) { var o = LAYOUT, r0 = window.__nxV5ResumeRun; LAYOUT = l || LAYOUT; window.__nxV5ResumeRun = null; try { return fn(); } finally { LAYOUT = o; window.__nxV5ResumeRun = r0; } }
   function pendingPlan(rr) { return rr && rr.layout ? withLayout(rr.layout, function () { return pendingPlan0(rr); }) : pendingPlan0(rr); }
@@ -2445,7 +2482,7 @@
   function lastProdSave(k) { try { if (k) localStorage.setItem("nxV86LastProd", JSON.stringify({ runKey: k, at: Date.now() })); } catch (e) {} }
   function lastProdGet() { try { var z = JSON.parse(localStorage.getItem("nxV86LastProd") || "null"); return z && z.runKey && Date.now() - z.at < 7 * 864e5 ? z.runKey : null; } catch (e) { return null; } }
   function resumeComplete() { try { lastProdSave(window.__nxV5ResumeRun && window.__nxV5ResumeRun.runKey); } catch (e) {} REC.state = "done"; REC.reedit = false; REC.cand = null; window.__nxV5ResumeRun = null; window.__nxV5PartialGo = false; window.__nxV5FinalizeGo = false; window.__nxV5FinalizeActive = false; try { localStorage.removeItem("nxV5RecState"); } catch (e) {} try { recRender(); } catch (e) {} try { localStorage.removeItem(RESUME_KEY); } catch (e) {} return true; }
-  function newOriginal() { window.__nxV5PartialGo = false; window.__nxV5FinalizeGo = false; try { localStorage.removeItem("nxV5RecState"); } catch (e) {} try { localStorage.removeItem(RESUME_KEY); } catch (e) {} window.__nxV5ResumeRun = null; try { localStorage.removeItem(JOBS_KEY); } catch (e) {} window.__nxV5Cache = null; return true; }
+  function newOriginal() { window.__nxFreshRun = "-" + crypto.randomUUID().slice(0,12); window.__nxV5PartialGo = false; window.__nxV5FinalizeGo = false; try { localStorage.removeItem("nxV5RecState"); } catch (e) {} try { localStorage.removeItem(RESUME_KEY); } catch (e) {} window.__nxV5ResumeRun = null; try { localStorage.removeItem(accountKey(JOBS_KEY)); } catch (e) {} window.__nxV5Cache = null; return true; }
   function resumeUI() {
     if (document.getElementById("nxV82Resume")) return;
     var host = document.getElementById("nxV5TimePanel"); if (!host || !host.parentNode) return;
@@ -2481,7 +2518,8 @@
   function armRun(rr) {
     window.__nxV5ResumeRun = rr;
     try { localStorage.setItem(RESUME_KEY, JSON.stringify({ runKey: rr.runKey, at: Date.now() })); } catch (e) {}
-    if (rr._hero) { window.__nxHeroPngDataUrl = rr._hero; window.__nxV5Cache = rr.snapCache || window.__nxV5Cache; }
+    window.__nxV5Cache = rr.snapCache || null;
+    if (rr._hero) window.__nxHeroPngDataUrl = rr._hero;
     return rr;
   }
   function recBudgetOk(pl) { var b = REC.budget; if (!b || !b.enabled) return true; return !((b.remainingPool !== null && b.remainingPool !== undefined && b.remainingPool < pl.usd - 1e-9) || (b.remainingRun !== null && b.remainingRun !== undefined && b.remainingRun < pl.usd - 1e-9)); }
@@ -2535,7 +2573,7 @@
     el.innerHTML = h; el.style.display = "block";
   }
   function recSet(st, msg) { REC.state = st; if (msg !== undefined) REC.msg = msg; REC.log.push(st); try { if (REC.cand && st === "running") localStorage.setItem("nxV5RecState", JSON.stringify({ runKey: REC.cand.runKey, state: st, at: Date.now() })); } catch (e) {} recRender(); }
-  async function recBudget(sec) { try { var tk = await v82Token(sec || 15); REC.budget = await api({ task: "v5_budget", token: tk }); } catch (e) { REC.budget = null; } return REC.budget; }
+  async function recBudget(sec) { try { var tk = await v82Token(sec || 15, REC.cand?.runKey); REC.budget = await api({ task: "v5_budget", token: tk }); } catch (e) { REC.budget = e.code === "V5_USD_UNAVAILABLE" ? {enabled:true,unavailable:true} : null; } return REC.budget; }
   async function recScan() {
     if (REC.scanning) return; REC.scanning = true; recSet("scanning");
     try {
@@ -2554,6 +2592,7 @@
     var rr = REC.cand; if (!rr || Date.now() - REC.lastClick < 3000 || window.__nxV5Inflight) return; REC.lastClick = Date.now();
     var pl = pendingPlan(rr); if (!pl.pendentes.length) { REC.lastClick = 0; return recFinalize(); }
     await recBudget(rr.sec); recRender(); /* verificação de TODAS as etapas pendentes antes de iniciar qualquer uma */
+    if (REC.budget?.unavailable) { recSet("blocked","Não foi possível consultar o orçamento. Nenhuma geração iniciada."); return; }
     if (!recBudgetOk(pl)) { recSet("blocked", "Orçamento insuficiente para concluir TODAS as etapas pendentes — nada foi iniciado nem cobrado."); return; }
     if (!window.confirm("Retomar SOMENTE as etapas pendentes (" + pl.pendentes.join(", ") + ") da produção de " + rr.sec + " s.\nClipes já prontos (" + rr.count + ") NÃO serão gerados nem cobrados de novo.\nCusto adicional previsto: US$ " + pl.usd.toFixed(2) + " + " + pl.creditos + " créditos.\n" + (pl.snap ? "" : "Será preciso reenviar a MESMA foto (higienização/recorte/mockup do clipe pendente).\n") + "Continuar?")) { recSet("ready", "Cancelado — nada foi gerado nem cobrado."); return; }
     var vozR = window.confirm("Locução: a original não foi guardada. Sintetizar de novo é um serviço PAGO (créditos de voz).\n\nOK = com locução (paga)\nCancelar = sem locução (sem custo)");
@@ -2602,7 +2641,7 @@
     pendingPlan: pendingPlan, curLayout: curLayout, layoutOfPlan: layoutOfPlan, productCountL: productCountL, resumeComplete: resumeComplete, snapGet: snapGet, snapPut: snapPut,
     setPlatformZone: setPlatformZone, demoPlausibility: demoPlausibility, costBreakdown: costBreakdown,
     productBins: productBins, productMask: productMask, drawProductLayer: drawProductLayer,
-    qualityLockApprove: qualityLockApprove, qualityLockReset: qlDel, qualityLockGet: qualityLockGet, qualityLockCheck: qualityLockCheck, fullCost: fullCost, mark: tmMark, version: BUILD, cacheVersion: VERSION, applyResumeToUI: applyResumeToUI, usdMissing: usdMissing, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(JOBS_KEY); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
+    qualityLockApprove: qualityLockApprove, qualityLockReset: qlDel, qualityLockGet: qualityLockGet, qualityLockCheck: qualityLockCheck, fullCost: fullCost, mark: tmMark, version: BUILD, cacheVersion: VERSION, applyResumeToUI: applyResumeToUI, usdMissing: usdMissing, classifyAbort: classifyAbort, clipMetaOk: clipMetaOk, validateClipBlob: validateClipBlob, listRecoverable: listRecoverable, resumeRun: resumeRun, newOriginal: newOriginal, resumeUI: resumeUI, mark: tmMark, timings: function () { return TM.slice(); }, timingReport: tmReport, cameraAt: cameraAt, coverGeometry: coverGeometry, relatorioHomologacao: relatorioHomologacao, diretorPlano: diretorPlano, fidelitySeries: fidelitySeries, auditIntegrationClip: auditIntegrationClip, labelOCR: labelOCR, ocrCompare: ocrCompare, ocrTokens: ocrTokens, productKind: productKind, telemetria: telemetria, teleEnd: teleEnd, remixPlan: remixPlan, mergeMixOpts: mergeMixOpts, MIX_LIMITS: MIX_LIMITS, heroHash: heroHash, costReport: costReport, triagemCorrecao: triagemCorrecao, labelFidelity: labelFidelity, captionPlacement: captionPlacement, labelZone: labelZone, audio: { STEM_LAYOUT: STEM_LAYOUT, createNoise: createNoise, buildStemGraph: buildStemGraph, whoosh: auWhoosh, subDrop: auSubDrop, riser: auRiser, useSfx: auUse, ambient: auAmbient, signature: auSignature, scheduleCues: scheduleCues }, renderCueStem: renderCueStem, planoCinematografico: planoCinematografico, gatePreGeracao: gatePreGeracao, matrizQualidade: matrizQualidade, auditClip: auditClip, clearJobs: function () { try { localStorage.removeItem(accountKey(JOBS_KEY)); } catch (e) {} }, beatGrid: beatGrid, relatorioTecnico: relatorio, approvedTrack: APPROVED_TRACK, productCount: productCount, productShare: productShare, demoKey: demoKey, demoVariant: demoVariant,
     finalSpokenScript: finalSpokenScript, auditScript: auditScript, repairScript: repairScript, clicheHits: clicheHits, semanticIssues: semanticIssues, sanitizeScript: sanitizeScript, captionSync: captionSync, productBlocksReady: productBlocksReady, validateCut: validateCut, safeZone: safeZone, setSafePlatforms: setSafePlatforms, SAFE_ZONES: SAFE_ZONES, labelAlign: labelAlign, labelCorrCore: labelCorrCore, analyzeProduct: analyzeProduct, autoClean: autoClean, purgeHandCaches: purgeHandCaches,
     handVerdict: handVerdict, handAnalyze: handAnalyze, skinPx2: skinPx2, paletteOf: paletteOf, quarantine: function () { try { return JSON.parse(localStorage.getItem("nxV5Quarantine") || "{}"); } catch (e) { return {}; } },
     resumeCache: resumeCache, resumePreflight: resumePreflight, usdMissing: usdMissing, pendingPlan: pendingPlan,

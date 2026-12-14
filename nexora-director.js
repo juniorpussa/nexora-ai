@@ -429,9 +429,9 @@
   };
   var WPS = 2.7; // palavras por segundo da locução PT-BR a 1.0x (referência; a duração REAL é medida depois pelo áudio)
   function countWords(t) { return (String(t || "").match(/[A-Za-zÀ-ÿ0-9]+/g) || []).length; }
-  function wordRange(sec) { sec = Number(sec) || 15; var span = Math.max(3, sec - 1.5), w = WPS * 1.18; /* v7.8: referência = ritmo comercial padrão (1,18x) */ return { min: Math.round(w * 0.94 * span), max: Math.round(w * 1.3 * span), alvo: Math.round(w * 1.1 * span) }; }
+  function wordRange(sec) { sec = Number(sec) || 15; if(sec===15)return {min:40,max:48,alvo:44}; var span = Math.max(3, sec - 1.5), w = WPS * 1.18; /* v7.8: referência = ritmo comercial padrão (1,18x) */ return { min: Math.round(w * 0.94 * span), max: Math.round(w * 1.3 * span), alvo: Math.round(w * 1.1 * span) }; }
   function estSpeechSec(text, rate) { return Number((countWords(text) / (WPS * (rate || 1))).toFixed(2)); }
-  var CTA_TEXT = "Clique na sacolinha aqui embaixo.";
+  var CTA_TEXT = "CLIQUE NA SACOLINHA AQUI EMBAIXO!";
   var HOOK_RX = /[?!]\s*$|^(?:pare|olha|olhe|presta|antes\s+de|quer\s+saber|conhe[cç]a|se\s+voc[eê]|chega|imagina|cansou|n[aã]o\s+escolha|aten[cç][aã]o|sem\s+enrola)/i;
   // v7.6.1 — "carrinho" é validado por CONTEXTO: só a referência COMERCIAL (adicione ao carrinho, carrinho laranja, ícone do carrinho…) é proibida no TikTok Shop; produtos legítimos (carrinho de bebê/brinquedo/ferramentas/compras) e o nome do produto passam.
   var CART_RX = /(?:(?:adicion\w*|colo[cq]\w*|jog\w*|pon\w*|clic\w*|toqu\w*|aperte\w*|acess\w*|v[aá]|vai|ir|finaliz\w*|compr\w*|garant\w*)\s+(?:\S+\s+){0,3}?(?:no|ao|pelo|[àa]o)\s+carrinhos?(?!\s+(?:de|do|da|infantil|infantis|el[eé]tric\w*|autom\w*|rosa|azul|vermelho|preto|branco))|carrinhos?\s+(?:laranja|amarelo|abaixo|aqui\s+embaixo|do\s+tiktok|da\s+loja)|(?:bot[aã]o|[ií]cone)\s+(?:d[oe]\s+)?carrinho)/i, BAD_WORDS = /\b(link abaixo|link na bio)\b/i;
@@ -477,7 +477,7 @@
   ];
   // v8.6 — CTA ENGINE (≥ 30 estratégias por plataforma). A CTA falada e a exibida são a MESMA string; só existe 1 camada final (substitui a legenda). TikTok Shop: exatamente 1 "sacolinha" (regra fixa); nas demais plataformas a palavra "sacolinha" e "carrinho"/"link abaixo" NUNCA aparecem.
   var CTA_ENGINE = {
-    tiktok: ["Garanta a sua agora: clique na sacolinha aqui embaixo.", "Leve para casa agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo.", "Toque na sacolinha e garanta a sua!", "Quer a sua? Clique na sacolinha aqui embaixo.", "Chegou a hora: clique na sacolinha aqui embaixo.", "Peça já a sua: clique na sacolinha aqui embaixo."],
+    tiktok: [CTA_TEXT],
     instagram: ["Toque no botão do anúncio e conheça agora.", "Quer a sua? Toque no botão e confira.", "Toque no botão abaixo do vídeo e peça a sua.", "Confira no botão do anúncio e escolha a sua.", "Deslize, toque no botão e garanta a sua.", "Toque no botão e veja os detalhes completos."],
     facebook: ["Toque no botão de compra e garanta a sua.", "Clique em comprar agora e confira.", "Envie uma mensagem e tire suas dúvidas agora.", "Toque no botão e faça o seu pedido.", "Fale com a gente pelo botão de mensagem.", "Clique no botão e escolha a sua."],
     whatsapp: ["Chame no WhatsApp e faça o seu pedido.", "Toque no botão e fale com a gente no WhatsApp.", "Manda uma mensagem no WhatsApp e peça a sua.", "Chame agora no WhatsApp e tire suas dúvidas.", "Peça a sua pelo WhatsApp, é só tocar no botão.", "Fale no WhatsApp e receba o atendimento agora."],
@@ -489,7 +489,7 @@
   function pickCta(platform, seed, sec) {
     var pl = CTA_ENGINE[platform] ? platform : "tiktok", pool = CTA_ENGINE[pl].slice(), k = String(seed == null ? "cta" : seed);
     if (Number(sec) <= 12) pool = pool.filter(function (x) { return x.length <= 52; }); if (!pool.length) pool = CTA_ENGINE[pl].slice();
-    var text = pool[hash(k + pl) % pool.length];
+    var text = pl==="tiktok"?CTA_TEXT:pool[hash(k + pl) % pool.length];
     if (pl !== "tiktok" && /sacolinha|carrinho|link\s+abaixo|link\s+na\s+bio/i.test(text)) text = "Confira agora.";
     return { plataforma: pl, falada: text, exibida: text, camadaUnica: true };
   }
@@ -498,10 +498,10 @@
     sec = Number(sec) || 15; var f = sec / 15, r = function (x) { return Number((x * f).toFixed(2)); };
     return [{ fase: "supergancho", de: 0, ate: Math.min(3, r(3)) }, { fase: "produto", de: Math.min(3, r(3)), ate: r(6) }, { fase: "diferenciais", de: r(6), ate: r(12) }, { fase: "cta", de: r(12), ate: sec }];
   }
-  var WORD_TARGETS = { 10: [25, 32], 15: [38, 48], 20: [50, 64], 30: [75, 96] };
+  var WORD_TARGETS = { 10: [25, 32], 15: [40, 48], 20: [50, 64], 30: [75, 96] };
   function wordTarget(sec) { sec = Number(sec) || 15; var k = sec <= 12 ? 10 : sec <= 17 ? 15 : sec <= 24 ? 20 : 30; return { min: WORD_TARGETS[k][0], max: WORD_TARGETS[k][1], flex: 1.15 }; }
   // alegações que NUNCA entram no roteiro (urgência/escassez inventadas, depoimentos falsos, superlativos sem prova, promessa de resultado, cura)
-  var CLAIM_RX = /(?:[úu]ltim[ao]s?\s+unidades|s[óo]\s+hoje|oferta\s+rel[âa]mpago|corre\s+que|estoque\s+acabando|acaba\s+hoje|milhares\s+de\s+clientes|clientes\s+(?:amaram|aprovam)|depoimento|o\s+melhor\s+do\s+(?:mundo|brasil)|n[úu]mero\s+1|resultado\s+garantido|garantimos|100\s*%\s+(?:eficaz|garantido)|cura|emagre[çc]a\s+\d+|milagr)/i;
+  var CLAIM_RX = /(?:[úu]ltim[ao]s?\s+unidades|s[óo]\s+hoje|oferta\s+rel[âa]mpago|corre\s+que|estoque\s+acabando|acaba\s+hoje|milhares\s+de\s+clientes|clientes\s+(?:amaram|aprovam)|depoimento|o\s+melhor\s+do\s+(?:mundo|brasil)|n[úu]mero\s+1|resultado\s+garantido|garantimos|100\s*%\s+(?:eficaz|garantido)|\bcura|emagre[çc]a\s+\d+|milagr)/i;
   function claimIssues(text) { var m = String(text || "").match(new RegExp(CLAIM_RX.source, "gi")); return m ? m.map(function (x) { return x.toLowerCase(); }) : []; }
   // avaliação EDITORIAL heurística (especificidade, clareza, desejo, persuasão, credibilidade, naturalidade, intenção comercial). NÃO é taxa de conversão nem previsão de desempenho.
   function scoreScript(text, ctx) {
@@ -548,7 +548,7 @@
     });
     return out.join(" ");
   }
-  function charRange(sec) { sec = Number(sec) || 15; return sec <= 12 ? { min: 150, max: 200 } : sec <= 17 ? { min: 260, max: 320 } : sec <= 24 ? { min: 340, max: 420 } : { min: 500, max: 620 }; } // v7.8: locução de comercial de TV mais densa (~180–210 palavras/min a 1,18x)
+  function charRange(sec) { sec = Number(sec) || 15; return sec <= 12 ? { min: 150, max: 200 } : sec <= 17 ? { min: 230, max: 280 } : sec <= 24 ? { min: 340, max: 420 } : { min: 500, max: 620 }; } // v7.8: locução de comercial de TV mais densa (~180–210 palavras/min a 1,18x)
   // CTA persuasiva (TikTok Shop): sempre exatamente 1 "sacolinha"; termina em "sacolinha aqui embaixo." para a legenda/CTA finais
   var CTA_VARIANTS = ["Garanta a sua agora: clique na sacolinha aqui embaixo.", "Leve para casa agora: clique na sacolinha aqui embaixo.", "Gostou? Então clique na sacolinha aqui embaixo.", "Escolha com confiança e clique na sacolinha aqui embaixo.", "Chegou a hora de ter o seu: clique na sacolinha aqui embaixo.", "Faça a escolha certa para a sua rotina: clique na sacolinha aqui embaixo."];
   // vocabulário de DESCRIÇÃO VISUAL da embalagem (pertence ao prompt de imagem, nunca ao argumento de venda)
@@ -601,7 +601,7 @@
     fragrance: { dor: "passar o dia sem uma assinatura sua", desejo: "Um perfume que fale por você", publicoQ: "Ama perfume de verdade?", uso: ["Um borrifo antes de sair e a sua presença chega antes de você.", "Para o trabalho, o encontro ou o fim de semana.", "Escolha o momento e deixe a fragrância fazer o resto."], emo: ["Cheiro bom é a primeira impressão que fica na memória.", "Aquela sensação de sair de casa se sentindo bem.", "Uma assinatura própria, do primeiro borrifo ao último elogio."] },
     beauty: { dor: "complicar a sua rotina de cuidados", desejo: "Um autocuidado simples e prazeroso", publicoQ: "Ama um momento de autocuidado?", uso: ["Poucos passos na rotina, no seu tempo, do jeito que combina com você.", "Aplique com calma e transforme o cuidado em um momento seu.", "Fácil de encaixar de manhã ou à noite."], emo: ["Cuidar de você também é uma forma de se sentir bem.", "Aquele momento do dia que é só seu.", "Autoestima também se cultiva nos hábitos de todo dia."] },
     tech: { dor: "aparelho que complica o que deveria ser simples", desejo: "Tecnologia que simplesmente funciona", publicoQ: "Quer tecnologia sem dor de cabeça?", uso: ["Ligou, conectou, usou: sem manual de cem páginas.", "Do trabalho ao lazer, no ritmo do seu dia.", "Pensado para facilitar o que você faz todos os dias."], emo: ["Quando a tecnologia some e sobra só a facilidade, é isso.", "Mais praticidade para o seu dia render.", "Daqueles itens que você passa a usar sem pensar."] },
-    audio: { dor: "som sem graça no seu dia", desejo: "Música e chamadas com mais clareza", publicoQ: "Vive de fone no ouvido?", uso: ["No trabalho, no trânsito ou em casa: coloque e vá.", "Chamadas e músicas sem fio e sem complicação.", "Cabe no bolso e acompanha o seu dia."], emo: ["A música certa muda o humor do dia inteiro.", "Seu som, do seu jeito, onde você estiver.", "O detalhe que deixa a rotina mais leve."] },
+    audio: { dor: "som sem graça no seu dia", desejo: "Música e chamadas com mais clareza", publicoQ: "Que som embala o seu dia?", uso: ["No trabalho, no trânsito ou em casa: coloque e vá.", "Chamadas e músicas sem fio e sem complicação.", "Cabe no bolso e acompanha o seu dia."], emo: ["A música certa muda o humor do dia inteiro.", "Seu som, do seu jeito, onde você estiver.", "O detalhe que deixa a rotina mais leve."] },
     footwear: { dor: "calçado que cansa o dia todo", desejo: "Conforto para andar o dia inteiro", publicoQ: "Vive em pé ou em movimento?", uso: ["Do primeiro passo da manhã à última caminhada da noite.", "Combina com o look casual e com o ritmo da rua.", "Calce, ajuste e vá."], emo: ["Pé confortável deixa o dia mais leve.", "Estilo para a rua e conforto para o caminho.", "Cada passo mais confiante."] },
     appliance: { dor: "perder tempo na cozinha", desejo: "Refeições práticas e sem bagunça", publicoQ: "Quer mais praticidade na cozinha?", uso: ["Coloque, programe e use: o preparo fica simples.", "Para o dia a dia corrido e para o fim de semana em família.", "Menos tempo na cozinha, mais tempo para quem importa."], emo: ["Cozinhar fica mais leve quando o preparo é simples.", "Mais tempo à mesa, menos tempo na pia.", "A praticidade que a sua rotina pedia."] },
     pet: { dor: "ver o seu pet entediado", desejo: "Mais carinho e cuidado no dia a dia", publicoQ: "Seu pet é da família?", uso: ["Pensado para a rotina de quem cuida com carinho.", "Fácil de usar e de manter por perto.", "Do passeio à hora de descansar."], emo: ["Pet feliz, casa feliz.", "Cuidar de quem a gente ama é a melhor parte do dia.", "Mais momentos bons juntos."] },
@@ -623,11 +623,57 @@
   // devolve { lines, hook, arc, facts, curto }; linhas ordenadas por papel (gancho → apresentação → prova → uso → emoção) antes da CTA
   function adCopy(input, sec, opts, cls, p, cta) {
     var dm = adDomain(cls, input.title || p), lex = AD_LEX[dm] || AD_LEX.generic, seed = opts.seed == null ? p : opts.seed, rg = wordRange(sec), nm = String(p || "").replace(/\s*\d+(?:[.,]\d+)?\s?(?:gramas?|quilos?|litros?|kg|mg|ml|g|l|v|w)?\s*$/i, "").replace(/\s+/g, " ").trim().replace(/(\s+(sem|com|de|do|da|dos|das|para|e|em|a|o|no|na))+$/i, "") || p;
+    // Direction by intended use. Selling language must not manufacture a specification.
+    const situations={
+      supplement:["Vai treinar?","Você já decidiu o treino de hoje. E a sua suplementação?","Escolha sua suplementação com o mesmo cuidado que planeja o treino."],
+      tech:["Hora de trocar?","Pense no que você mais usa, do primeiro compromisso até a volta pra casa.","Coloque as funções que importam pra você em primeiro lugar."],
+      audio:["Qual é a sua música?","Escolha o som que vai marcar o seu dia.","Aperte o play na sua faixa favorita."],
+      apparel:["Já escolheu o look?","Imagine a combinação com aquela peça que você mais gosta de usar.","Experimente um visual diferente no próximo encontro."],
+      beauty:["Qual é o seu ritual?","Pense no próximo passo da sua rotina de cuidados.","Escolha de acordo com o que você procura para a sua pele."],
+      jewelry:["Falta um detalhe?","Imagine essa peça com seu visual favorito.","Escolha a ocasião e faça a combinação do seu jeito."],
+      home:["Hora de mudar?","Imagine esse detalhe no seu espaço favorito da casa.","Comece por aquele canto que tem a sua cara."],
+      cleaning:["Dia de faxina?","Pense no primeiro lugar que você quer limpar.","Escolha de acordo com as superfícies que você tem em casa."],
+      tools:["Projeto na bancada?","Visualize o próximo passo da tarefa que você quer tirar do papel.","Antes de começar, escolha a ferramenta certa para o seu projeto."],
+      bags:["O que vai com você?","Do primeiro compromisso à volta pra casa, pense em tudo que você leva.","Escolha de acordo com a sua rotina."],
+      footwear:["Qual é o destino?","Escolha o par para acompanhar o próximo passo do seu dia.","Imagine a combinação com seu estilo favorito."],
+      watch:["Que horas são?","Pense em qual relógio você quer usar no próximo compromisso.","Combine com o seu estilo de hoje."],
+      fragrance:["Qual é sua assinatura?","Antes de sair, escolha o perfume que combina com a ocasião.","Pense em como você quer marcar esse momento."]
+    };
+    const scene=situations[dm];
+    const decision={
+      supplement:"E aí, o que vai entrar na sua rotina de treino?",
+      tech:"Qual função você quer usar primeiro no seu dia a dia?",
+      audio:"O que você quer ouvir agora?",
+      apparel:"Já sabe com qual peça você vai usar?",
+      beauty:"É esse o cuidado que você quer incluir no seu ritual?",
+      jewelry:"É o detalhe que faltava pra fechar o seu look?",
+      home:"Já sabe em que canto da casa vai ficar?",
+      cleaning:"Qual vai ser a primeira tarefa da sua lista?",
+      tools:"Já sabe qual projeto você vai tirar do papel?",
+      bags:"O que você vai levar no próximo passeio?",
+      footwear:"E aí, pra onde você vai com esse par?",
+      watch:"Vai usar no trabalho ou no fim de semana?",
+      fragrance:"Qual ocasião você quer marcar com essa fragrância?"
+    };
+    if(scene)lex=Object.assign({},lex,{uso:[scene[1],scene[2]],emo:Number(sec)===15?[decision[dm]]:["Encontrou o que procurava?","Já sabe qual levar?"]});
     var F = adFacts(input, nm, cls), arcs = []; if (F.comp && F.single) arcs.push("transparencia"); if (F.servings || (F.qty && F.comp)) arcs.push("numeros"); arcs.push("identificacao"); arcs.push("identificacao");
     var arc = adPick(arcs, seed, "arc:" + dm), cov = { comp: false, num: false }, hook, hid, v = 0;
     if (arc === "transparencia") { hook = "Um único ingrediente: " + F.comp + ". Conheça " + nm + "!"; cov.comp = true; hid = "arco-transparencia"; }
     else if (arc === "numeros") { hook = F.servings && F.qty ? adCap(F.servings) + " em " + F.qty + ": veja como " + nm + " cabe na sua rotina!" : F.servings ? adCap(F.servings) + " por unidade: conheça " + nm + "!" : adCap(F.qty) + " de " + F.comp + ": conheça " + nm + "!"; cov.num = true; if (!F.servings && F.qty) cov.comp = true; hid = "arco-numeros"; }
     else { v = hash(String(seed) + "idv") % 4; hook = v === 0 ? lex.publicoQ + " Então presta atenção em " + nm + "!" : v === 1 ? "Cansou de " + lex.dor + "? Conheça " + nm + "!" : v === 2 ? lex.desejo + "? Para isso, conheça " + nm + "!" : "Pare de " + lex.dor + ": conheça " + nm + "!"; hid = "arco-identificacao-" + v; }
+    if(scene && arc==="identificacao" && Number(sec)===15){
+      const j=(hash(String(seed)+dm)+(opts.__retry||0))%3;
+      hook=[scene[0],lex.publicoQ,scene[0]][j]+" "+(j===2?"Olha de perto: ":"Conheça ")+nm+"!";
+      hid=dm+"-tv-"+j;
+    }
+    if (dm === "supplement" && Number(sec) === 15 && arc === "identificacao") {
+      const openers = ["Vai treinar?", "Treino marcado?", "Hora de treinar!", "Leva seu treino a sério?"];
+      let pick = hash(String(seed)+"sport") % openers.length;
+      for(let n=0;n<openers.length && (opts.usedHooks||[]).includes("sport-tv-"+pick);n++)pick=(pick+1)%openers.length;
+      hook = openers[pick] + " " + ["A primeira escolha vem antes da primeira série.", "A escolha de hoje começa antes da primeira série.", "Do aquecimento à última série, cada escolha conta.", "Então escolha sua suplementação com o mesmo foco. Conheça"][pick] + " " + nm + "!";
+      hid="sport-tv-"+pick;
+      cov.comp=false; cov.num=false;
+    }
     if ((opts.usedHooks || []).indexOf(hid) >= 0 && (opts.__retry || 0) < 12) return adCopy(input, sec, { seed: String(seed) + ":r", platform: opts.platform, tiktokShop: opts.tiktokShop, ctaPadrao: opts.ctaPadrao, usedHooks: opts.usedHooks, __retry: (opts.__retry || 0) + 1 }, cls, p, cta);
     var qs = F.qty, sv = F.servings, numTxt = qs && sv ? "São " + qs + ", rendendo " + sv + "." : (qs || sv) ? "Vem com " + (qs || sv) + "." : "", pres = "", flow = !F.comp && !(F.single); if (flow) { var fl = [qs, sv].concat(F.spec).filter(Boolean); numTxt = fl.length ? "Vem com " + adJoin(fl) + "." : ""; if (F.material && !norm(F.extras.join(" ")).includes(norm(F.material))) F.extras.unshift("Feito em " + F.material); F.spec = []; F.material = ""; }
     if (!cov.comp && !cov.num && F.comp && (qs || sv)) pres = qs ? "São " + qs + " de " + F.comp + (sv ? ", rendendo " + sv : "") + "." : "É " + F.comp + ", em " + sv + ".";
@@ -638,23 +684,40 @@
     else if (cov.comp && cov.num) pres = "";
     var proofs = []; if (F.single && F.comp) proofs.push((arc === "transparencia" ? "Sem" : "Um único ingrediente, sem") + " mistura e sem enchimento: você sabe o que está levando."); if (F.material && !norm(F.extras.join(" ")).includes(norm(F.material))) proofs.push("Feito em " + F.material + "."); if (F.spec.length) proofs.push("Com " + adJoin(F.spec) + "."); F.extras.forEach(function (e) { proofs.push(adDot(e)); });
     if (!pres && proofs.length && !(F.single && F.comp)) pres = proofs.shift();
+    if(dm==="supplement" && Number(sec)===15 && arc==="identificacao"){
+      lex=Object.assign({},lex,{
+        uso:[hash(String(seed)+"sport-use")%2?"Você planeja as séries, as cargas e até o descanso.":"Você já sabe o que vai treinar esta semana."],
+        emo:["É essa a opção que faltava na sua lista?"]
+      });
+    }
     var ui = hash(String(seed) + "uso") % lex.uso.length, ei = hash(String(seed) + "emo") % lex.emo.length, items = [], k = 0, add = function (r, t) { if (t) items.push({ r: r, t: t, k: k++ }); };
     add(0, hook); add(1, pres); add(2, proofs[0]); add(3, lex.uso[ui]); add(4, lex.emo[ei]);
-    var more = [[2, proofs[1]], [3, lex.uso[(ui + 1) % lex.uso.length]], [4, lex.emo[(ei + 1) % lex.emo.length]], [2, proofs[2]], [3, lex.uso[(ui + 2) % lex.uso.length]], [4, lex.emo[(ei + 2) % lex.emo.length]]].filter(function (x) { return x[1]; });
+    var more = [[2, proofs[1]], [3, lex.uso[(ui + 1) % lex.uso.length]], [4, scene && Number(sec)===15 ? null : lex.emo[(ei + 1) % lex.emo.length]], [2, proofs[2]], [3, lex.uso[(ui + 2) % lex.uso.length]], [4, scene && Number(sec)===15 ? null : lex.emo[(ei + 2) % lex.emo.length]]].filter(function (x) { return x[1]; });
+    if(Number(sec)>=25)more.push([3,"Antes de decidir, compare os detalhes com o que você procura e escolha a versão que combina com a sua rotina."]);
     var cmax = charRange(sec).max, txt = function (a) { return a.slice().sort(function (x, y) { return x.r - y.r || x.k - y.k; }).map(function (x) { return x.t; }); }, wd = function (a) { return countWords(txt(a).concat([cta]).join(" ")); }, i;
-    for (i = 0; i < more.length && wd(items) < rg.alvo * 0.97; i++) { var t2 = items.concat([{ r: more[i][0], t: more[i][1], k: k++ }]); if (wd(t2) <= rg.max && txt(t2).concat([cta]).join(" ").length <= cmax) items = t2; }
+    if(Number(sec)>=25)more.unshift(more.pop());
+    for (i = 0; i < more.length && wd(items) < rg.alvo; i++) { if(items.some(x=>x.t===more[i][1]))continue; var t2 = items.concat([{ r: more[i][0], t: more[i][1], k: k++ }]); if (wd(t2) <= rg.max && txt(t2).concat([cta]).join(" ").length <= cmax) items = t2; }
     var over = function () { return wd(items) > rg.max || txt(items).concat([cta]).join(" ").length > cmax; }; if (over()) items.forEach(function (x) { var pool = x.r === 3 ? lex.uso : x.r === 4 ? lex.emo : null; if (pool && over()) x.t = pool.slice().sort(function (a, b) { return a.length - b.length; })[0]; }); /* troca por variantes mais curtas antes de cortar */
     while ((wd(items) > rg.max || txt(items).concat([cta]).join(" ").length > cmax) && items.length > 2) items.splice(items.length - 1, 1);
+    if(Number(sec)===15){
+      const endings=["É essa a sua escolha?","Decida o que vai fazer parte do seu dia.","É a sua vez!"];
+      for(const t of endings){
+        if(wd(items)>=40&&txt(items).concat(cta).join(" ").length>=230)break;
+        if(wd(items)+countWords(t)<=48&&txt(items).concat(t,cta).join(" ").length<=280&&!items.some(x=>x.r===4&&/[?!]$/.test(x.t)))add(4,t);
+      }
+    }
     return { lines: txt(items), hook: { id: hid, tipo: arc, texto: hook }, arc: arc, dominio: dm, facts: F, curto: wd(items) < rg.min };
   }
   // roteiro final do diretor: gancho + (características VERIFICADAS do anúncio) + argumentos do domínio, encaixado na janela de palavras da duração + CTA única
   var OWN_TEXTS = {};
   function scriptFor(input, sec, opts) {
     opts = opts || {}; input = typeof input === "string" ? { title: input } : (input || {});
+    if ((+sec===15 || opts.campaign===true) && (opts.tiktokShop || opts.platform) && !opts.legacy && root?.NX12) return root.NX12.sell(API,input,{...opts,seconds:+sec});
     var cls = classify(input), dom = DOM[cls.domain] || DOM.generic, p = productShort(input), rg = wordRange(sec);
     var allF = (input.features || []).filter(Boolean), feats = allF.filter(function (f) { return cls.status !== "ok" || auditCompat({ narration: f }, cls.domain).ok; }).slice(0, 3), tiktok = opts.tiktokShop !== false;
-    var ctaV = CTA_VARIANTS[hash(String(opts.seed == null ? p : opts.seed) + "cta") % CTA_VARIANTS.length];
-    var cta = tiktok ? (opts.ctaPadrao || Number(sec) <= 12 ? CTA_TEXT : ctaV) : (opts.platform ? pickCta(opts.platform, opts.seed == null ? p : opts.seed, sec).falada : "Confira agora.");
+    const channel=String(opts.platform||"tiktok").toLowerCase()
+    tiktok=tiktok && /tiktok/.test(channel)
+    const cta=tiktok?CTA_TEXT:channel==="instagram"?(opts.goal==="message"?"Fale com a gente pelo Direct!":"Veja o produto na loja do Instagram!"):channel==="facebook"?(opts.goal==="message"?"Fale com a gente pelo Messenger!":"Visite a loja no Facebook!"):channel==="whatsapp"?"Chame a gente no WhatsApp!":"Escolha o seu agora!"
     var ad = adCopy(input, sec, opts, cls, p, cta), hk = opts.hook === false ? null : ad.hook, lines = opts.hook === false ? ad.lines.slice(1) : ad.lines; // v8.7.2: estratégia publicitária a partir de fatos (sem "bridge" nem frases de preenchimento)
     var text = limitNameMentions(lines.concat([cta]).join(" "), p, nameMax(sec)); // v7.6: nome comercial sem repetição desnecessária (rede de segurança)
     OWN_TEXTS[norm(text)] = 1; if (Object.keys(OWN_TEXTS).length > 6000) OWN_TEXTS = {}; /* v8.7.2: roteiro do próprio diretor pode ser mais curto que a meta (qualidade > preenchimento) */
@@ -663,6 +726,7 @@
   // aprova (ou substitui) um roteiro candidato — o texto aprovado é o ÚNICO que segue para voz, legenda e CTA
   function approveScript(candidate, input, sec, opts) {
     opts = opts || {}; input = typeof input === "string" ? { title: input } : (input || {});
+    if(opts.platform&&!/tiktok/i.test(opts.platform))opts=Object.assign({},opts,{tiktokShop:false});
     var cls = classify(input), rg = wordRange(sec), cand = String(candidate || "").replace(/\s+/g, " ").trim(), why = [];
     var fallback = scriptFor(input, sec, opts);
     if (!cand) why.push("roteiro vazio");
@@ -673,6 +737,7 @@
       if (!opts.skipWindow && !HOOK_RX.test((cand.match(/^[^.!?]+[.!?]?/) || [""])[0])) why.push("sem supergancho na primeira frase");
       var ch = clicheHits(cand, input.title || input.name || productShort(input)); if (ch.length) why.push("clichê: “" + ch.join("”, “") + "”");
       if (nameCount(cand, productShort(input)) > nameMax(sec)) why.push("repete o nome do produto " + nameCount(cand, productShort(input)) + "x (máx. " + nameMax(sec) + ")");
+      if(opts.tiktokShop!==false && /tiktok/i.test(opts.platform||"tiktok") && (!cand.endsWith(CTA_TEXT)||/confira a oferta|toque no produto|confira no tiktok shop|saiba mais/i.test(cand)))why.push("fecho TikTok inválido");
       var sac = (cand.match(/sacolinha/gi) || []).length; if (opts.tiktokShop !== false && sac !== 1) why.push("CTA da sacolinha deve aparecer exatamente 1 vez (achou " + sac + ")");
       if (opts.tiktokShop === false && sac > 0) why.push("sacolinha fora do modo TikTok Shop");
       var tk = ocrWordsOf(productShort(input)); if (tk.length && !tk.some(function (t) { return norm(cand).indexOf(t) >= 0; })) why.push("não cita o nome do produto");
@@ -682,7 +747,7 @@
   }
   function ocrWordsOf(t) { return norm(t).split(" ").filter(function (w) { return w.length >= 4; }).slice(0, 3); }
   // ---- janela de taxa da locução: aceita 0.94x–1.22x (acima disso soa acelerada); a taxa é dur_medida / (sec - 0.8)
-  var RATE_MIN = 0.94, RATE_MAX = 1.22, RATE_IDEAL = 1.08;
+  var RATE_MIN = 0.94, RATE_MAX = 1.20, RATE_IDEAL = 1.08;
   function speechSpan(sec) { return Math.max(1, (Number(sec) || 15) - 0.7 - 0.1); }
   function rateNeeded(measuredSec, sec) { return Number((measuredSec / speechSpan(sec)).toFixed(3)); }
   function sentences(t) { return String(t || "").split(/(?<=[.!?])\s+/).map(function (x) { return x.trim(); }).filter(Boolean); }
@@ -733,7 +798,7 @@
   }
   function kindOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.kind || "rigid"; }
   function themeOf(domainKey) { var d = DOM[domainKey] || DOM.generic; return d.theme || "generic"; }
-  var API = { isOwn: function (t) { return !!OWN_TEXTS[norm(String(t || ""))]; }, adFacts: adFacts, CART_RX: CART_RX, cartIssue: cartIssue, stripProductName: stripProductName, productShort: productShort, CLICHE_RX: CLICHE_RX, clicheHits: clicheHits, nameMax: nameMax, nameCount: nameCount, limitNameMentions: limitNameMentions, HOOKS: HOOKS, HOOK_CTX: HOOK_CTX, pickHook: pickHook, CTA_ENGINE: CTA_ENGINE, pickCta: pickCta, ctaCount: ctaCount, narrationStructure: narrationStructure, wordTarget: wordTarget, claimIssues: claimIssues, CLAIM_RX: CLAIM_RX, scoreScript: scoreScript, selectBest: selectBest, charRange: charRange, CTA_VARIANTS: CTA_VARIANTS, VISUAL_ONLY: VISUAL_ONLY, voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "7.6" };
+  var API = { isOwn: function (t) { return !!OWN_TEXTS[norm(String(t || ""))]; }, adFacts: adFacts, CART_RX: CART_RX, cartIssue: cartIssue, stripProductName: stripProductName, productShort: productShort, CLICHE_RX: CLICHE_RX, clicheHits: clicheHits, nameMax: nameMax, nameCount: nameCount, limitNameMentions: limitNameMentions, HOOKS: HOOKS, HOOK_CTX: HOOK_CTX, pickHook: pickHook, CTA_ENGINE: CTA_ENGINE, pickCta: pickCta, ctaCount: ctaCount, narrationStructure: narrationStructure, wordTarget: wordTarget, claimIssues: claimIssues, CLAIM_RX: CLAIM_RX, scoreScript: scoreScript, selectBest: selectBest, charRange: charRange, CTA_VARIANTS: CTA_VARIANTS, VISUAL_ONLY: VISUAL_ONLY, voiceLoop: voiceLoop, rateNeeded: rateNeeded, RATE: { min: RATE_MIN, max: RATE_MAX, ideal: RATE_IDEAL }, scriptFor: scriptFor, approveScript: approveScript, refitScript: refitScript, wordRange: wordRange, estSpeechSec: estSpeechSec, countWords: countWords, kindOf: kindOf, themeOf: themeOf, norm: norm, conceitos: conceitos, classify: classify, selectFormat: selectFormat, planCampaign: planCampaign, auditCompat: auditCompat, NICHES: NICHES, FORMATS: FORMATS, DOMAINS: DOM, CONCEPTS: CONCEPTS, VERSION: "11.0" };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   if (root) root.NX_DIRECTOR = API;
 })(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));

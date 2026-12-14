@@ -1,0 +1,1416 @@
+{
+ "origin": "Piloto reprovado. Parâmetros reconstruídos a partir do plano preservado, função de envio e locução arquivada. Não é um log HTTP nem uma fatura.",
+ "title": "Creatina Hardcore da Integralmédica 300 g",
+ "script": "Vai pagar mais por menos? Faz a conta comigo! Creatina Hardcore da Integralmédica. São 300 gramas de creatina monohidratada em pó. Divide o preço por 300. Agora, compara o custo por grama com o da outra opção. Qual delas compensa mais? Confira os detalhes e garanta o seu hoje! CLIQUE NA SACOLINHA AQUI EMBAIXO!",
+ "chars": 311,
+ "words": 54,
+ "strategy": {
+  "id": 8,
+  "name": "Comparativo direto",
+  "proof": false
+ },
+ "voice": {
+  "model": "fal-ai/elevenlabs/tts/multilingual-v2",
+  "voice": "Chris",
+  "language_code": "pt",
+  "timestamps": true,
+  "stability": 0.22,
+  "style": 0.76,
+  "similarity_boost": 0.8,
+  "speed": 1.2,
+  "usd": 0.031100000000000003
+ },
+ "score": {
+  "theme": "sport",
+  "bpm": 149,
+  "format": "Superprodução Hollywood"
+ },
+ "audio": {
+  "voiceRms": 0.23452366721683757,
+  "musicRms": 0.15947282093045265,
+  "effectsRms": 0.09878649777891535,
+  "lufs": -11.2,
+  "peakDbTP": -1.5
+ },
+ "cues": [
+  {
+   "t": 0,
+   "kind": "rapido",
+   "seg": 0,
+   "dur": 0.567,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 0.567,
+   "kind": "ascendente",
+   "seg": 1,
+   "dur": 0.4,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 0.967,
+   "kind": "lateral",
+   "seg": 2,
+   "dur": 0.767,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 1.733,
+   "kind": "grave",
+   "seg": 3,
+   "dur": 0.533,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 2.267,
+   "kind": "reverso",
+   "seg": 4,
+   "dur": 0.833,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 3.1,
+   "kind": "acelerado",
+   "seg": 5,
+   "dur": 1.2,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": false
+  },
+  {
+   "t": 3.412,
+   "kind": "uso:tap",
+   "seg": 5
+  },
+  {
+   "t": 4.3,
+   "kind": "metalico",
+   "seg": 6,
+   "dur": 0.533,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 4.833,
+   "kind": "descendente",
+   "seg": 7,
+   "dur": 0.533,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 4.972,
+   "kind": "uso:tap",
+   "seg": 7
+  },
+  {
+   "t": 5.367,
+   "kind": "rapido",
+   "seg": 8,
+   "dur": 0.933,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 6.3,
+   "kind": "ascendente",
+   "seg": 9,
+   "dur": 0.533,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 6.833,
+   "kind": "lateral",
+   "seg": 10,
+   "dur": 1.1,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 7.119,
+   "kind": "uso:tap",
+   "seg": 10
+  },
+  {
+   "t": 7.933,
+   "kind": "grave",
+   "seg": 11,
+   "dur": 0.533,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 8.467,
+   "kind": "reverso",
+   "seg": 12,
+   "dur": 1.067,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 9.533,
+   "kind": "acelerado",
+   "seg": 13,
+   "dur": 0.533,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 10.067,
+   "kind": "metalico",
+   "seg": 14,
+   "dur": 0.567,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 10.214,
+   "kind": "uso:tap",
+   "seg": 14
+  },
+  {
+   "t": 10.633,
+   "kind": "descendente",
+   "seg": 15,
+   "dur": 0.833,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": false
+  },
+  {
+   "t": 11.467,
+   "kind": "rapido",
+   "seg": 16,
+   "dur": 0.533,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 12,
+   "kind": "ascendente",
+   "seg": 17,
+   "dur": 0.867,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  },
+  {
+   "t": 12.867,
+   "kind": "reverso",
+   "seg": 18,
+   "dur": 2.133,
+   "transicao": "hard_cut",
+   "whoosh": true,
+   "impacto": true
+  }
+ ],
+ "captionBlocks": [
+  {
+   "start": 0.05388080773990476,
+   "end": 0.46916270832330875,
+   "words": [
+    {
+     "text": "Vai",
+     "start": 0.05388080773990476
+    },
+    {
+     "text": "pagar",
+     "start": 0.16617148482073196
+    },
+    {
+     "text": "mais",
+     "start": 0.35687203124248157
+    }
+   ]
+  },
+  {
+   "start": 0.46916270832330875,
+   "end": 0.921135066963793,
+   "words": [
+    {
+     "text": "por",
+     "start": 0.46916270832330875
+    },
+    {
+     "text": "menos?",
+     "start": 0.5591888546036271
+    }
+   ]
+  },
+  {
+   "start": 0.921135066963793,
+   "end": 1.218382381016084,
+   "words": [
+    {
+     "text": "Faz",
+     "start": 0.921135066963793
+    },
+    {
+     "text": "a",
+     "start": 1.1519053459245172
+    }
+   ]
+  },
+  {
+   "start": 1.218382381016084,
+   "end": 1.819185572632978,
+   "words": [
+    {
+     "text": "conta",
+     "start": 1.218382381016084
+    },
+    {
+     "text": "comigo!",
+     "start": 1.4168638143609043
+    }
+   ]
+  },
+  {
+   "start": 1.819185572632978,
+   "end": 2.6973995350540165,
+   "words": [
+    {
+     "text": "Creatina",
+     "start": 1.819185572632978
+    },
+    {
+     "text": "Hardcore",
+     "start": 2.256751759589917
+    }
+   ]
+  },
+  {
+   "start": 2.6973995350540165,
+   "end": 3.502088216971933,
+   "words": [
+    {
+     "text": "da",
+     "start": 2.6973995350540165
+    },
+    {
+     "text": "Integralmédica.",
+     "start": 2.774322961374258
+    }
+   ]
+  },
+  {
+   "start": 3.502088216971933,
+   "end": 4.284031610133908,
+   "words": [
+    {
+     "text": "São",
+     "start": 3.502088216971933
+    },
+    {
+     "text": "300",
+     "start": 3.6777775239996444
+    },
+    {
+     "text": "gramas",
+     "start": 4.022309778683029
+    }
+   ]
+  },
+  {
+   "start": 4.284031610133908,
+   "end": 5.702279422639907,
+   "words": [
+    {
+     "text": "de",
+     "start": 4.284031610133908
+    },
+    {
+     "text": "creatina",
+     "start": 4.3609550364541505
+    },
+    {
+     "text": "monohidratada",
+     "start": 4.871108137602544
+    }
+   ]
+  },
+  {
+   "start": 5.702279422639907,
+   "end": 6.128424916341472,
+   "words": [
+    {
+     "text": "em",
+     "start": 5.702279422639907
+    },
+    {
+     "text": "pó.",
+     "start": 5.834283820893161
+    }
+   ]
+  },
+  {
+   "start": 6.128424916341472,
+   "end": 6.6459961181258125,
+   "words": [
+    {
+     "text": "Divide",
+     "start": 6.128424916341472
+    },
+    {
+     "text": "o",
+     "start": 6.414276167235207
+    },
+    {
+     "text": "preço",
+     "start": 6.469357139168221
+    }
+   ]
+  },
+  {
+   "start": 6.6459961181258125,
+   "end": 7.307302508375478,
+   "words": [
+    {
+     "text": "por",
+     "start": 6.6459961181258125
+    },
+    {
+     "text": "300.",
+     "start": 6.789396579537621
+    }
+   ]
+  },
+  {
+   "start": 7.307302508375478,
+   "end": 8.255075094395242,
+   "words": [
+    {
+     "text": "Agora,",
+     "start": 7.307302508375478
+    },
+    {
+     "text": "compara",
+     "start": 7.869508290864155
+    },
+    {
+     "text": "o",
+     "start": 8.189547731233555
+    }
+   ]
+  },
+  {
+   "start": 8.255075094395242,
+   "end": 8.928392492679823,
+   "words": [
+    {
+     "text": "custo",
+     "start": 8.255075094395242
+    },
+    {
+     "text": "por",
+     "start": 8.564668143535966
+    },
+    {
+     "text": "grama",
+     "start": 8.696672541789221
+    }
+   ]
+  },
+  {
+   "start": 8.928392492679823,
+   "end": 9.203797352344885,
+   "words": [
+    {
+     "text": "com",
+     "start": 8.928392492679823
+    },
+    {
+     "text": "o",
+     "start": 9.027158373387294
+    },
+    {
+     "text": "da",
+     "start": 9.071792954091631
+    }
+   ]
+  },
+  {
+   "start": 9.203797352344885,
+   "end": 9.853095964736266,
+   "words": [
+    {
+     "text": "outra",
+     "start": 9.203797352344885
+    },
+    {
+     "text": "opção.",
+     "start": 9.435517303235489
+    }
+   ]
+  },
+  {
+   "start": 9.853095964736266,
+   "end": 10.284247020901567,
+   "words": [
+    {
+     "text": "Qual",
+     "start": 9.853095964736266
+    },
+    {
+     "text": "delas",
+     "start": 10.051577398081086
+    }
+   ]
+  },
+  {
+   "start": 10.284247020901567,
+   "end": 11.076131219432432,
+   "words": [
+    {
+     "text": "compensa",
+     "start": 10.284247020901567
+    },
+    {
+     "text": "mais?",
+     "start": 10.681209887591208
+    }
+   ]
+  },
+  {
+   "start": 11.076131219432432,
+   "end": 11.95837644229051,
+   "words": [
+    {
+     "text": "Confira",
+     "start": 11.076131219432432
+    },
+    {
+     "text": "os",
+     "start": 11.494936540509302
+    },
+    {
+     "text": "detalhes",
+     "start": 11.583256029988098
+    }
+   ]
+  },
+  {
+   "start": 11.95837644229051,
+   "end": 12.35533930898015,
+   "words": [
+    {
+     "text": "e",
+     "start": 11.95837644229051
+    },
+    {
+     "text": "garanta",
+     "start": 12.003011022994848
+    },
+    {
+     "text": "o",
+     "start": 12.288862273888586
+    }
+   ]
+  },
+  {
+   "start": 12.35533930898015,
+   "end": 12.83820198601096,
+   "words": [
+    {
+     "text": "seu",
+     "start": 12.35533930898015
+    },
+    {
+     "text": "hoje!",
+     "start": 12.510135833550514
+    }
+   ]
+  },
+  {
+   "start": 12.862320229849473,
+   "end": 13.712667081336924,
+   "words": [
+    {
+     "text": "CLIQUE",
+     "start": 12.862320229849473
+    },
+    {
+     "text": "NA",
+     "start": 13.133902298446543
+    },
+    {
+     "text": "SACOLINHA",
+     "start": 13.228498299867994
+    }
+   ]
+  },
+  {
+   "start": 13.712667081336924,
+   "end": 14.81,
+   "words": [
+    {
+     "text": "AQUI",
+     "start": 13.712667081336924
+    },
+    {
+     "text": "EMBAIXO!",
+     "start": 14.161235217109612
+    }
+   ]
+  }
+ ],
+ "shots": [
+  {
+   "index": 0,
+   "source": 0,
+   "start": 0,
+   "end": 0.5666666666666667,
+   "duration": 0.5666666666666667,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "tracking reveal in estúdio esportivo de alto contraste, luz lateral dura",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": false,
+    "pan": -20,
+    "z0": 1.07,
+    "z1": 1.01,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.08,
+    0.22733333333333333
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. punch-in no impacto. EMPTY photographic background for compositing. tracking reveal in estúdio esportivo de alto contraste, luz lateral dura. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. punch-in no impacto. EMPTY photographic background for compositing. tracking reveal in estúdio esportivo de alto contraste, luz lateral dura. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame0",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 1,
+   "source": 1,
+   "start": 0.5666666666666667,
+   "end": 0.9666666666666667,
+   "duration": 0.4,
+   "composition": "ação",
+   "plannedAction": "fecha a bolsa de treino",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": false,
+    "pan": 20,
+    "z0": 1.01,
+    "z1": 1.07,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.25,
+    0.3332
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. push-in firme. Different adult man with a shaved head, regata e shorts de treino técnicos, sem logos, wide gimbal lateral, fecha a bolsa de treino. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. push-in firme. Different adult man with a shaved head, regata e shorts de treino técnicos, sem logos, wide gimbal lateral, fecha a bolsa de treino. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame1",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 2,
+   "source": 2,
+   "start": 0.9666666666666667,
+   "end": 1.7333333333333334,
+   "duration": 0.7666666666666666,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "Studio strip lights reflected in smoked glass, lateral glide",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": false,
+    "pan": -20,
+    "z0": 1.07,
+    "z1": 1.01,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.21000000000000002,
+    0.4093333333333333
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. whip-pan. EMPTY photographic background for compositing. Studio strip lights reflected in smoked glass, lateral glide. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. whip-pan. EMPTY photographic background for compositing. Studio strip lights reflected in smoked glass, lateral glide. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame2",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 3,
+   "source": 3,
+   "start": 1.7333333333333334,
+   "end": 2.2666666666666666,
+   "duration": 0.5333333333333334,
+   "composition": "ação",
+   "plannedAction": "caminha pelo vestiário",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": true,
+    "pan": 20,
+    "z0": 1.01,
+    "z1": 1.07,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.16999999999999998,
+    0.28093333333333337
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. órbita lenta. Different adult middle aged woman in a ponytail, regata e shorts de treino técnicos, sem logos, wide handheld following, caminha pelo vestiário. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. órbita lenta. Different adult middle aged woman in a ponytail, regata e shorts de treino técnicos, sem logos, wide handheld following, caminha pelo vestiário. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame3",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 4,
+   "source": 5,
+   "start": 2.2666666666666666,
+   "end": 3.1,
+   "duration": 0.8333333333333334,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "Real location foreground, close dolly through a doorway onto empty bench",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": false,
+    "pan": -20,
+    "z0": 1.07,
+    "z1": 1.01,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.09,
+    0.3066666666666667
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. push-in firme. EMPTY photographic background for compositing. Real location foreground, close dolly through a doorway onto empty bench. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. push-in firme. EMPTY photographic background for compositing. Real location foreground, close dolly through a doorway onto empty bench. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame5",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 5,
+   "source": 4,
+   "start": 3.1,
+   "end": 4.3,
+   "duration": 1.2,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "Deep diagonal layers of frosted acrylic, moving silhouette of blinds",
+   "move": {
+    "macro": true,
+    "settle": false,
+    "ramp": false,
+    "pan": 20,
+    "z0": 1.01,
+    "z1": 1.14,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.13,
+    0.442
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. punch-in no impacto. EMPTY photographic background for compositing. Deep diagonal layers of frosted acrylic, moving silhouette of blinds. Lighting reference only: pó/embalagem em macro: textura do pó e rótulo nítido. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. punch-in no impacto. EMPTY photographic background for compositing. Deep diagonal layers of frosted acrylic, moving silhouette of blinds. Lighting reference only: pó/embalagem em macro: textura do pó e rótulo nítido. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame4",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 6,
+   "source": 6,
+   "start": 4.3,
+   "end": 4.833333333333333,
+   "duration": 0.5333333333333334,
+   "composition": "ação",
+   "plannedAction": "estende o colchonete",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": true,
+    "pan": -20,
+    "z0": 1.07,
+    "z1": 1.01,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.26,
+    0.37093333333333334
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. whip-pan. Different adult man with wavy hair, regata e shorts de treino técnicos, sem logos, over-shoulder POV, estende o colchonete. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. whip-pan. Different adult man with wavy hair, regata e shorts de treino técnicos, sem logos, over-shoulder POV, estende o colchonete. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame6",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 7,
+   "source": 7,
+   "start": 4.833333333333333,
+   "end": 5.366666666666666,
+   "duration": 0.5333333333333333,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "Top-lit textured pedestal with shallow focus, side tracking",
+   "move": {
+    "macro": true,
+    "settle": false,
+    "ramp": false,
+    "pan": 20,
+    "z0": 1.01,
+    "z1": 1.14,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.22000000000000003,
+    0.3586666666666667
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. órbita lenta. EMPTY photographic background for compositing. Top-lit textured pedestal with shallow focus, side tracking. Lighting reference only: pó/embalagem em macro: textura do pó e rótulo nítido. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. órbita lenta. EMPTY photographic background for compositing. Top-lit textured pedestal with shallow focus, side tracking. Lighting reference only: pó/embalagem em macro: textura do pó e rótulo nítido. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame7",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 8,
+   "source": 8,
+   "start": 5.366666666666666,
+   "end": 6.3,
+   "duration": 0.9333333333333333,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "Backlight through drifting fine dust over a black stone shelf",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": false,
+    "pan": -20,
+    "z0": 1.07,
+    "z1": 1.01,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.18,
+    0.42266666666666663
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. punch-in no impacto. EMPTY photographic background for compositing. Backlight through drifting fine dust over a black stone shelf. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. punch-in no impacto. EMPTY photographic background for compositing. Backlight through drifting fine dust over a black stone shelf. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame8",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 9,
+   "source": 9,
+   "start": 6.3,
+   "end": 6.833333333333333,
+   "duration": 0.5333333333333333,
+   "composition": "ação",
+   "plannedAction": "guarda o acessório de contexto (balança de cozinha) e sai de quadro",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": true,
+    "pan": 20,
+    "z0": 1.01,
+    "z1": 1.07,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.14,
+    0.25093333333333334
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. push-in firme. Different adult woman with straight black hair, regata e shorts de treino técnicos, sem logos, side tracking, guarda o acessório de contexto (balança de cozinha) e sai de quadro. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. push-in firme. Different adult woman with straight black hair, regata e shorts de treino técnicos, sem logos, side tracking, guarda o acessório de contexto (balança de cozinha) e sai de quadro. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame9",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 10,
+   "source": 10,
+   "start": 6.833333333333333,
+   "end": 7.933333333333334,
+   "duration": 1.1,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "Daylight window reflections, fast rack focus from a hand-built work surface",
+   "move": {
+    "macro": true,
+    "settle": false,
+    "ramp": false,
+    "pan": -20,
+    "z0": 1.14,
+    "z1": 1.01,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.1,
+    0.386
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. whip-pan. EMPTY photographic background for compositing. Daylight window reflections, fast rack focus from a hand-built work surface. Lighting reference only: pó/embalagem em macro: textura do pó e rótulo nítido. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. whip-pan. EMPTY photographic background for compositing. Daylight window reflections, fast rack focus from a hand-built work surface. Lighting reference only: pó/embalagem em macro: textura do pó e rótulo nítido. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame10",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 11,
+   "source": 11,
+   "start": 7.933333333333334,
+   "end": 8.466666666666667,
+   "duration": 0.5333333333333334,
+   "composition": "ação",
+   "plannedAction": "organiza a bancada de preparo",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": true,
+    "pan": 20,
+    "z0": 1.01,
+    "z1": 1.07,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.27,
+    0.38093333333333335
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. órbita lenta. Different adult woman with short curly hair, regata e shorts de treino técnicos, sem logos, low-angle close action, organiza a bancada de preparo. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. órbita lenta. Different adult woman with short curly hair, regata e shorts de treino técnicos, sem logos, low-angle close action, organiza a bancada de preparo. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame11",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 12,
+   "source": 12,
+   "start": 8.466666666666667,
+   "end": 9.533333333333333,
+   "duration": 1.0666666666666667,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "Overhead on a broad matte inlay, shadows of objects moving outside frame",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": false,
+    "pan": -20,
+    "z0": 1.07,
+    "z1": 1.01,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.22999999999999998,
+    0.5073333333333333
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. punch-in no impacto. EMPTY photographic background for compositing. Overhead on a broad matte inlay, shadows of objects moving outside frame. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. punch-in no impacto. EMPTY photographic background for compositing. Overhead on a broad matte inlay, shadows of objects moving outside frame. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame12",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 13,
+   "source": 13,
+   "start": 9.533333333333333,
+   "end": 10.066666666666666,
+   "duration": 0.5333333333333333,
+   "composition": "ação",
+   "plannedAction": "faz aquecimento de ombros",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": true,
+    "pan": 20,
+    "z0": 1.01,
+    "z1": 1.07,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.19,
+    0.30093333333333333
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. push-in firme. Different adult man with a beard, regata e shorts de treino técnicos, sem logos, top-down handheld, faz aquecimento de ombros. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. push-in firme. Different adult man with a beard, regata e shorts de treino técnicos, sem logos, top-down handheld, faz aquecimento de ombros. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame13",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 14,
+   "source": 14,
+   "start": 10.066666666666666,
+   "end": 10.633333333333333,
+   "duration": 0.5666666666666667,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "Ground-level approach across brushed metal, sharp edge light",
+   "move": {
+    "macro": true,
+    "settle": false,
+    "ramp": false,
+    "pan": -20,
+    "z0": 1.14,
+    "z1": 1.01,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.15000000000000002,
+    0.29733333333333334
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. whip-pan. EMPTY photographic background for compositing. Ground-level approach across brushed metal, sharp edge light. Lighting reference only: pó/embalagem em macro: textura do pó e rótulo nítido. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. whip-pan. EMPTY photographic background for compositing. Ground-level approach across brushed metal, sharp edge light. Lighting reference only: pó/embalagem em macro: textura do pó e rótulo nítido. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame14",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 15,
+   "source": 15,
+   "start": 10.633333333333333,
+   "end": 11.466666666666667,
+   "duration": 0.8333333333333333,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "Raking macro light grazing a tactile textile surface",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": false,
+    "pan": 20,
+    "z0": 1.01,
+    "z1": 1.07,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.11,
+    0.32666666666666666
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. órbita lenta. EMPTY photographic background for compositing. Raking macro light grazing a tactile textile surface. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. órbita lenta. EMPTY photographic background for compositing. Raking macro light grazing a tactile textile surface. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame15",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 16,
+   "source": 16,
+   "start": 11.466666666666667,
+   "end": 12,
+   "duration": 0.5333333333333332,
+   "composition": "ação",
+   "plannedAction": "ajusta a altura do banco",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": true,
+    "pan": -20,
+    "z0": 1.07,
+    "z1": 1.01,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.28,
+    0.39093333333333335
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. punch-in no impacto. Different adult woman with a braid, regata e shorts de treino técnicos, sem logos, medium moving portrait, ajusta a altura do banco. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. punch-in no impacto. Different adult woman with a braid, regata e shorts de treino técnicos, sem logos, medium moving portrait, ajusta a altura do banco. Natural full body movement, adults only. No packaging, posing, simulated results or testimonials. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame16",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 17,
+   "source": 17,
+   "start": 12,
+   "end": 12.866666666666667,
+   "duration": 0.8666666666666667,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "Sunbeam across an empty countertop, soft foreground bokeh",
+   "move": {
+    "macro": false,
+    "settle": false,
+    "ramp": false,
+    "pan": 20,
+    "z0": 1.01,
+    "z1": 1.07,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.24,
+    0.4653333333333333
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. push-in firme. EMPTY photographic background for compositing. Sunbeam across an empty countertop, soft foreground bokeh. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. push-in firme. EMPTY photographic background for compositing. Sunbeam across an empty countertop, soft foreground bokeh. Lighting reference only: partículas de pó, suor em câmera lenta. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame17",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  },
+  {
+   "index": 18,
+   "source": 18,
+   "start": 12.866666666666667,
+   "end": 15,
+   "duration": 2.1333333333333333,
+   "composition": "recorte PNG sobre fundo",
+   "plannedAction": "Final hero: black mirrored plinth, controlled rim lights, 85 mm f/1.4 studio dolly in",
+   "move": {
+    "macro": false,
+    "settle": true,
+    "ramp": false,
+    "pan": 20,
+    "z0": 1.01,
+    "z1": 1.09,
+    "anchorY": 0.43
+   },
+   "sourceInterval": [
+    0.2,
+    0.7546666666666666
+   ],
+   "frame": {
+    "model": "fal-ai/nano-banana-pro/edit",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. whip-pan. EMPTY photographic background for compositing. Final hero: black mirrored plinth, controlled rim lights, 85 mm f/1.4 studio dolly in. Lighting reference only: pote/embalagem em pedestal escuro com luz de contorno laranja, névoa leve. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "image_urls": [
+     "referência aprovada"
+    ],
+    "num_images": 1,
+    "output_format": "png",
+    "resolution": "1K",
+    "aspect_ratio": "9:16",
+    "limit_generations": true,
+    "usd": 0.15
+   },
+   "clip": {
+    "model": "fal-ai/kling-video/v3/pro/image-to-video",
+    "prompt": "9:16 cinematic Brazilian commercial. criador, demonstração imediata. Comparativo direto. Creatina — quem compara suplementos — comparar o custo da mesma quantidade. grafite, preto fosco, laranja/vermelho energético e brilho metálico, estúdio esportivo de alto contraste, luz lateral dura. Superprodução Hollywood, câmera épica e variada. Original setting, no celebrities, licensed characters, claims or testimonials. whip-pan. EMPTY photographic background for compositing. Final hero: black mirrored plinth, controlled rim lights, 85 mm f/1.4 studio dolly in. Lighting reference only: pote/embalagem em pedestal escuro com luz de contorno laranja, névoa leve. Keep center empty and lower quarter clear. No reference object, products, people, typography, logos or packaging. Camera moves in depth. Keep the lower quarter clear. No captions, interface, new lettering or graphics.",
+    "start_image_url": "frame18",
+    "duration": "5",
+    "generate_audio": false,
+    "negative_prompt": "frozen frame, morphing, altered text, duplicate limbs, static people, watermark, subtitles",
+    "usd": 0.56
+   }
+  }
+ ]
+}

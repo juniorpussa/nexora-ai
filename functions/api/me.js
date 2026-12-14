@@ -43,7 +43,7 @@ function supabaseServiceHeaders(env, extra = {}) {
   return {
     "Content-Type": "application/json",
     apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-    Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+    ...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_') ? {} : {Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`}),
     ...extra,
   };
 }
