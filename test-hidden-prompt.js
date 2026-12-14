@@ -28,10 +28,10 @@ const countCuts = (p) => p.split("\n").filter((l) => /^\[\d/.test(l)).reduce((a,
   chk("título prevalece sobre a descrição (relógio com 'pote' na descrição continua relógio)", (await nicheOf("Relógio Esportivo", "vem em um pote de presente")) === "wristwatch");
   chk("produto desconhecido cai em cenário de USO REAL genérico (nunca cenário aleatório)", (await nicheOf("Produto Qualquer")) === "general consumer product");
   const sup = (await buildHiddenVideoPrompt(CASES[0], { allowNetwork: false })).prompt;
-  chk("suplemento: cenário de treino/academia e shaker CHEIO (nunca recipiente vazio)", /gym/.test(sup) && /filled with water/.test(sup) && /visibly full/.test(sup) && /visibly contains its liquid and is never empty/.test(sup));
+  chk("suplemento: academia com pessoas só ao fundo (esteira, pesos), sem interação com o produto, produto girando em superfície real", /gym/.test(sup) && /treadmills/.test(sup) && /never hold, open, pour or interact with the product/.test(sup) && /rotates slowly and continuously/.test(sup) && /real surface/.test(sup) && !/creator/i.test(sup));
   chk("produto é a estrela: diretriz de fotografia comercial, zoom suave e rotação leve", /absolute star of every main shot/.test(sup) && /commercial product photography/.test(sup) && /smooth slow zoom/.test(sup) && /gentle elegant rotation/.test(sup));
   const NOTR = "no whip-pan, no blur, no mirrored transitions";
-  chk("mudança de cena: corte seco + zoom-in rápido (5–12%) + whoosh curto em TODA troca; sem whip-pan/borrão/espelhamento", /hard cuts only/.test(sup) && sup.includes(NOTR) && /quick zoom-in of about 5-12%/.test(sup) && /whoosh sound effect on every scene change/.test(sup) && !/whip-?pan|crossfade|dissolve|motion blur|mirrored transition/i.test(sup.split(NOTR).join(" ")));
+  chk("mudança de cena: corte seco + zoom-in rápido (5–12%) + whoosh curto em TODA troca; sem whip-pan/borrão/espelhamento", /hard cuts only/.test(sup) && sup.includes(NOTR) && /fast dynamic zoom-in of about 5-12%/.test(sup) && /whoosh sound effect on every scene change/.test(sup) && !/whip-?pan|crossfade|dissolve|motion blur|mirrored transition/i.test(sup.split(NOTR).join(" ")));
   chk("trilha: instrumental forte, envolvente e dinâmica que acompanha cortes e zooms; sem narração/voz/letra; sem texto ou legenda sobre a tela", /powerful, immersive, dynamic instrumental/.test(sup) && /driving the rhythm of every cut and zoom/.test(sup) && /no narration, no voice, no lyrics/.test(sup) && /no subtitles, no on-screen text, no overlaid captions or titles/.test(sup));
   chk("PROIBIDO HUD de câmera: trava explícita (sem interface de câmera/celular, ícones, menus, botões, grade, foco, indicador de gravação, texto deformado) e sem 'smartphone camera' no prompt", sup.includes("no camera or phone interface, no HUD, no icons, no menus, no buttons, no grid lines, no focus brackets, no recording indicators, no distorted screen text") && !/smartphone camera|phone camera|viewfinder/i.test(sup));
   const nm = require("./hidden-prompt-engine.js").normalizeBrief({ audioAtmosphere: "energetic pop beat; real foley of a lid twisting open, water splashing, a soft click", productVisualAnchor: "x", creatorPersona: "y", realWorldSetting: "gym", heroClosingSurface: "bench", hookAction: "a", contextAction: "b", usageAction: "c", usageAction2: "d", reactionAction: "e", detailShot: "f", detailShot2: "g", resultOrBenefitVisual: "h" });
@@ -44,24 +44,24 @@ const countCuts = (p) => p.split("\n").filter((l) => /^\[\d/.test(l)).reduce((a,
   const neg = [
     ["'close-up on close-up'", good.replace("Product close-up, with a smooth slow zoom on", "Product close-up, with a smooth slow zoom on close-up of")],
     ["bloco com o mesmo conteúdo de outro", dup.join("\n")],
-    ["palavra duplicada", good.replace("the creator opens", "the creator opens opens")],
+    ["palavra duplicada", good.replace("the product rotates", "the product rotates rotates")],
     ["frase terminada em preposição", good.replace("one continuous handheld shot.", "one continuous handheld shot with.")],
     ["sem a trava de fala", good.replace("no spoken words, ", "")],
     ["final fora do carimbo", good.replace(/Timeline lock.*$/, "fim")],
-        ["whip-pan no prompt", good.replace("a tight shot of the hands", "a whip-pan to a tight shot of the hands")],
-    ["efeito de espelhamento", good.replace("a tight shot of the hands", "a mirrored transition of the hands")],
+        ["whip-pan no prompt", good.replace("a tight shot of the product front face", "a whip-pan to a tight shot of the product front face")],
+    ["efeito de espelhamento", good.replace("a tight shot of the product front face", "a mirrored transition of the hands")],
     ["sem trilha instrumental forte", good.replace("a powerful, immersive, dynamic instrumental", "a quiet")],
-    ["sem whoosh em cada troca de cena", good.replace("a clean, crisp, prominent whoosh sound effect on every scene change", "a quiet scene change")],
+    ["sem whoosh em cada troca de cena", good.replace("a loud, clean, crisp, prominent whoosh sound effect on every scene change", "a quiet scene change")],
     ["sem a trava anti-espelho/mosaico/duplicação", good.split("no mirror effect, no kaleidoscope, no mosaic, no split-screen, no duplicated or repeated product, person or scene in any shot or transition").join("no extras")],
     ["sem a trava contra borda espelhada/duplicação/sobreposição de quadro", good.split("every cut and camera move shows one single full-frame image: no mirrored or reflected edges, no side or top duplication of the picture, no frame overlap, no ghosting, no double exposure and no edge stretching").join("no extras")],
     ["sem a trava de despejo (conteúdo só no copo)", good.split("when powder or any content is scooped, measured or prepared, it is poured only into the shaker, glass or preparation container, never poured or returned into the original tub, jar, pouch or packaging").join("no extras")],
-    ["devolve o pó para o pote", good.replace("a medium shot of the whole action", "the powder pours back into the tub in a medium shot")],
+    ["devolve o pó para o pote", good.replace("a medium shot of the product rotating slowly", "the powder pours back into the tub in a medium shot")],
     ["sem whoosh marcado na saída da abertura", good.replace("a distinctly marked, sharp whoosh right at the cut out of the opening product shot (around 1.5 seconds)", "a soft ambience")],
     ["abertura com rosto/selfie em vez de produto", good.replace("no face and no selfie framing in this opening shot", "a selfie of the creator")],
-    ["efeito caleidoscópio real no prompt", good.replace("a medium shot of the whole action", "a kaleidoscope view of the whole action")],
-    ["sem zoom rápido na troca de cena", good.replace("quick zoom-in of about 5-12%", "slow drift")],
+    ["efeito caleidoscópio real no prompt", good.replace("a medium shot of the product rotating slowly", "a kaleidoscope view of the whole action")],
+    ["sem zoom rápido na troca de cena", good.replace("fast dynamic zoom-in of about 5-12%", "slow drift")],
     ["sem a trava anti-HUD de câmera", good.replace("no camera or phone interface, no HUD, ", "")],
-    ["termo de interface de câmera", good.replace("a medium shot of the whole action", "a viewfinder view of the whole action")],
+    ["termo de interface de câmera", good.replace("a medium shot of the product rotating slowly", "a viewfinder view of the whole action")],
     ["com letra cantada", good.replace("no narration, no voice, no lyrics", "sung lyrics")],
     ["sem diretriz de cortes secos", good.replace("hard cuts only, any glass", "any glass").replace("hard cuts only (", "cuts (")],
     ["sem produto-estrela", good.replace("absolute star", "background element")]
