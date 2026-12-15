@@ -130,15 +130,18 @@ function tightenSpeech(words, opts) {
   const out = [], segs = []; let shift = w[0].start - lead; if (shift < 0) shift = 0; let removed = shift;
   let segStart = Math.max(0, w[0].start - lead);
   out.push({ word: w[0].word, start: Number((w[0].start - shift).toFixed(3)), end: Number((w[0].end - shift).toFixed(3)) });
+  /* v10.9 — opts.sentenceAdd (s): silêncio EXTRA no fim de cada frase (. ! ?) para alongar uma voz curta sem tocar nas palavras; vira 'gapBefore' do segmento seguinte (a montagem insere o silêncio) */
+  const add = Number(opts.sentenceAdd) > 0 ? Number(opts.sentenceAdd) : 0; let pend = 0;
   for (let i = 1; i < w.length; i++) {
-    const gap = w[i].start - w[i - 1].end;
-    if (gap > maxGap) { /* corta o excesso: mantém maxGap de respiro natural */
-      segs.push({ from: Number(segStart.toFixed(3)), to: Number((w[i - 1].end + maxGap / 2).toFixed(3)) }); segStart = w[i].start - maxGap / 2;
-      const cut = gap - maxGap; shift += cut; removed += cut;
+    const gap = w[i].start - w[i - 1].end, sentEnd = add > 0 && /[.!?]$/.test(w[i - 1].word); let cut = 0, brk = false, half = 0;
+    if (gap > maxGap) { brk = true; half = maxGap / 2; cut = gap - maxGap; } else if (sentEnd) { brk = true; half = gap / 2; } /* corta o excesso: mantém maxGap de respiro natural */
+    if (brk) {
+      const sg = { from: Number(segStart.toFixed(3)), to: Number((w[i - 1].end + half).toFixed(3)) }; if (pend > 0) sg.gapBefore = Number(pend.toFixed(3)); segs.push(sg); segStart = w[i].start - half;
+      pend = sentEnd ? add : 0; const net = cut - pend; shift += net; removed += net;
     }
     out.push({ word: w[i].word, start: Number((w[i].start - shift).toFixed(3)), end: Number((w[i].end - shift).toFixed(3)) });
   }
-  segs.push({ from: Number(segStart.toFixed(3)), to: Number((w[w.length - 1].end + 0.05).toFixed(3)) });
+  { const sg = { from: Number(segStart.toFixed(3)), to: Number((w[w.length - 1].end + 0.05).toFixed(3)) }; if (pend > 0) sg.gapBefore = Number(pend.toFixed(3)); segs.push(sg); }
   return { words: out, segments: segs, removedSec: Number(removed.toFixed(3)), durationSec: Number((out[out.length - 1].end + 0.05).toFixed(3)), ffmpeg: segs.length === 1 ? "atrim=start=" + segs[0].from + ":end=" + segs[0].to + ",asetpts=PTS-STARTPTS" : segs.map((s, i) => "[0:a]atrim=start=" + s.from + ":end=" + s.to + ",asetpts=PTS-STARTPTS[a" + i + "]").join(";") + ";" + segs.map((s, i) => "[a" + i + "]").join("") + "concat=n=" + segs.length + ":v=0:a=1[vo]" };
 }
 
@@ -299,29 +302,35 @@ function placeCtaAtEnd(t, sec, opts) {
  *   1) aparar mais silêncio (pausas > 120 ms → 120 ms; só silêncio, palavras e ordem intactas);
  *   2) se ainda passar, uma correção de andamento MÍNIMA (≤ 4%, `rate`) aplicada na montagem (playbackRate) — as marcas de palavra e as legendas já saem escaladas.
  * Voz abaixo do piso da janela ou acima do limite de ajuste continua reprovando (reescrita por medição). Nada é cortado; o relatório diz exatamente o que foi aplicado. */
-const FINE = { maxRate: 1.04, minRate: 0.93, upperVoiceSec: { 10: 9.95 }, relaxedLowSec: { 10: 7.5 }, relaxedUpperSec: { 10: 10.4 }, relaxedMaxRate: 1.07, retightenGap: 0.12 };
-/* v10.6 — voz CURTA (7,5 s ≤ voz < 9,0 s no 10 s): só com opts.relaxed (última tentativa) — alonga o andamento até 7% (rate ≥ 0,93, playbackRate na montagem) para alcançar 9,0 s; se ainda ficar abaixo, aceita como RELAXADO (timing.relaxed=true, aviso 'voz curta'): o vídeo é montado, a cauda fica em silêncio. Início/fim/teto continuam valendo. */
+const FINE = { maxRate: 1.04, minRate: 0.93, upperVoiceSec: { 10: 9.95 }, relaxedLowSec: { 10: 6.0 }, relaxedUpperSec: { 10: 11.5 }, relaxedMaxRate: 1.12, retightenGap: 0.12, maxPadPerGap: 0.5 };
+/* v10.9 — fallback RELAXADO largo (voz 6,0–11,5 s no 10 s; nunca aborta por variação de TTS): voz LONGA → escada de aparo de pausas (0,20 → 0,16 → 0,12 → 0,08 s) e, se preciso, andamento ≤ 10%; voz CURTA → silêncio extra no fim das frases (≤ 0,5 s cada, só silêncio) + andamento alongado ≥ 0,93; o que ainda sobrar abaixo do piso é aceito com aviso (cauda silenciosa). Palavras e ordem nunca mudam. */
 function aidaFineAdjust(rawWords, sec, opts, tight, A) {
-  const base = A.measureTiming(tight.words, sec), prof = A.library.durations[sec], lo = prof.voice_target_s[0], up = FINE.upperVoiceSec[sec] || prof.voice_target_s[1] + 0.25, capEnd = sec - prof.tail_min_s, relaxed = opts.relaxed === true, floor = relaxed ? (FINE.relaxedLowSec[sec] || lo) : lo, maxRate = relaxed ? FINE.relaxedMaxRate : FINE.maxRate, upper = relaxed ? Math.max(up, FINE.relaxedUpperSec[sec] || up) : up;
+  const base = A.measureTiming(tight.words, sec), prof = A.library.durations[sec], lo = prof.voice_target_s[0], up = FINE.upperVoiceSec[sec] || prof.voice_target_s[1] + 0.25, capEnd = sec - prof.tail_min_s, relaxed = opts.relaxed === true;
+  const floor = relaxed ? (FINE.relaxedLowSec[sec] || lo) : lo, maxRate = relaxed ? FINE.relaxedMaxRate : FINE.maxRate, upper = relaxed ? Math.max(up, FINE.relaxedUpperSec[sec] || up) : up;
   base.rawVoiceSec = base.voiceSec; if (base.ok || !(base.voiceSec >= floor - 1e-6 && base.voiceSec <= upper + 1e-6)) return { t: tight, timing: base, fine: null };
   let t = tight, timing = base, steps = [];
-  /* escada de aparo: aperta só o necessário (0,20 → 0,16 → 0,12 s) para não empurrar a voz abaixo do piso da janela */
-  for (const g of [0.2, 0.16, FINE.retightenGap]) {
+  const scale = (tt, rate) => { const sc = (x) => Number((x / rate).toFixed(3)); return Object.assign({}, tt, { words: tt.words.map((w) => ({ word: w.word, start: sc(w.start), end: sc(w.end) })), durationSec: sc(tt.durationSec), rate }); };
+  /* voz LONGA: escada de aparo (aperta só o necessário; no relaxado vai até 0,08 s) */
+  if (base.voiceSec > lo) for (const g of relaxed ? [0.2, 0.16, FINE.retightenGap, 0.08] : [0.2, 0.16, FINE.retightenGap]) {
     const t2 = tightenSpeech(rawWords, Object.assign({}, opts, { maxGap: g })), m2 = A.measureTiming(t2.words, sec);
     if (m2.voiceSec >= base.voiceSec - 1e-6 || m2.voiceSec < lo - 1e-6) continue;
     steps = [{ step: "aparar_pausas", maxGapSec: g, ganhoSec: Number((base.voiceSec - m2.voiceSec).toFixed(3)) }]; t = t2; timing = m2; if (m2.ok) break;
   }
-  if (!timing.ok && timing.voiceSec >= lo - 1e-6) { /* andamento mínimo: leva o fim a (teto − 0,03 s); não passa de 4% */
+  if (!timing.ok && timing.voiceSec > lo - 1e-6) { /* andamento mínimo: leva o fim a (teto − 0,03 s) */
     const rate = Number((timing.endSec / (capEnd - 0.03)).toFixed(4));
-    if (rate > 1 && rate <= maxRate + 1e-9) {
-      const sc = (x) => Number((x / rate).toFixed(3)), words = t.words.map((w) => ({ word: w.word, start: sc(w.start), end: sc(w.end) }));
-      t = Object.assign({}, t, { words, durationSec: sc(t.durationSec), rate }); const m3 = A.measureTiming(words, sec); steps.push({ step: "andamento_minimo", rate, percentual: Number(((rate - 1) * 100).toFixed(2)) }); timing = m3;
-    }
+    if (rate > 1 && rate <= maxRate + 1e-9) { t = scale(t, rate); timing = A.measureTiming(t.words, sec); steps.push({ step: "andamento_minimo", rate, percentual: Number(((rate - 1) * 100).toFixed(2)) }); }
   }
-  if (!timing.ok && relaxed && timing.voiceSec < lo && timing.voiceSec >= floor - 1e-6) { /* voz curta: alonga o andamento (≤ 7%) rumo ao piso da janela */
-    const rate = Number(Math.max(FINE.minRate, timing.voiceSec / (lo + 0.05)).toFixed(4));
-    if (rate < 1) { const sc = (x) => Number((x / rate).toFixed(3)), words = t.words.map((w) => ({ word: w.word, start: sc(w.start), end: sc(w.end) }));
-      t = Object.assign({}, t, { words, durationSec: sc(t.durationSec), rate }); timing = A.measureTiming(words, sec); steps.push({ step: "andamento_alongado", rate, percentual: Number(((rate - 1) * 100).toFixed(2)) }); }
+  /* voz CURTA (só relaxado): silêncio extra no fim das frases, depois andamento alongado */
+  if (!timing.ok && relaxed && timing.voiceSec < lo) {
+    const need = lo + 0.05 - timing.voiceSec, k = Math.max(0, t.words.filter((w, i) => i < t.words.length - 1 && /[.!?]$/.test(w.word)).length);
+    if (k > 0 && need > 0) {
+      const add = Number(Math.min(FINE.maxPadPerGap, need / k).toFixed(3)), t3 = tightenSpeech(rawWords, Object.assign({}, opts, { maxGap: opts.maxGap == null ? 0.25 : opts.maxGap, sentenceAdd: add })), m3 = A.measureTiming(t3.words, sec);
+      if (m3.voiceSec > timing.voiceSec && m3.endSec <= capEnd + 1e-6) { t = t3; timing = m3; steps.push({ step: "silencio_entre_frases", extraPorFraseSec: add, frases: k, ganhoSec: Number((m3.voiceSec - base.voiceSec).toFixed(3)) }); }
+    }
+    if (!timing.ok && timing.voiceSec < lo) {
+      const rate = Number(Math.max(FINE.minRate, timing.voiceSec / (lo + 0.05)).toFixed(4));
+      if (rate < 1) { t = scale(t, rate); timing = A.measureTiming(t.words, sec); steps.push({ step: "andamento_alongado", rate, percentual: Number(((rate - 1) * 100).toFixed(2)) }); }
+    }
     if (!timing.ok && timing.fails.length && timing.fails.every((x) => /voz curta/.test(x))) { timing.relaxedFails = timing.fails.slice(); timing.fails = []; timing.ok = true; timing.relaxed = true; steps.push({ step: "aceito_relaxado", voiceSec: timing.voiceSec, aviso: "voz abaixo de " + lo + " s — vídeo montado com cauda em silêncio" }); }
   }
   timing.rawVoiceSec = base.voiceSec;

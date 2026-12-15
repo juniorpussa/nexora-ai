@@ -50,7 +50,7 @@
     rec.start(250);
     var t0 = ctx.currentTime + 0.25;
     /* voz: segmentos já sem respiros longos, encadeados na ordem */
-    var off = 0; fin.speech.segments.forEach(function (s) { var d = s.to - s.from, rt = (fin.speech.rate >= 0.9 && fin.speech.rate <= 1.07) ? fin.speech.rate : 1; if (s.gapBefore) off += s.gapBefore / rt; if (d <= 0.01) return; var bs = ctx.createBufferSource(); bs.buffer = voice; bs.playbackRate.value = rt; var vg = ctx.createGain(); vg.gain.value = 1; bs.connect(vg); vg.connect(master); bs.start(t0 + off, Math.max(0, s.from), d); off += d / rt; });
+    var off = 0; fin.speech.segments.forEach(function (s) { var d = s.to - s.from, rt = (fin.speech.rate >= 0.85 && fin.speech.rate <= 1.12) ? fin.speech.rate : 1; if (s.gapBefore) off += s.gapBefore / rt; if (d <= 0.01) return; var bs = ctx.createBufferSource(); bs.buffer = voice; bs.playbackRate.value = rt; var vg = ctx.createGain(); vg.gain.value = 1; bs.connect(vg); vg.connect(master); bs.start(t0 + off, Math.max(0, s.from), d); off += d / rt; });
     /* trilha: ÚNICA entrada com ducking (−9 dB sob a fala, ataque 20 ms / soltura 260 ms), com respiro de saída nos 0,4 s finais */
     if (music) {
       var ms = ctx.createBufferSource(); ms.buffer = music; var mg = ctx.createGain(), base = dbToLin(fin.mix.music.baseDb); mg.gain.setValueAtTime(base, t0);

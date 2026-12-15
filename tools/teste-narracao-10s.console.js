@@ -4,8 +4,9 @@
  * v10.8: roteiro de 10 s com GANCHO agressivo nos 2 primeiros segundos (ex.: "Para de rolar agora! Olha o que achei!"), ritmo curto, concordância de gênero (essa creatina) e CTA FIXA "Clica na sacolinha!" no fim; trilha mais alta (base −5 dB, ducking −3 dB), whoosh −4 dB só nos cortes, fonte 44 px (posição inalterada).
  * TTS a 1,2 (teto do ElevenLabs) e pausas entre frases aparadas para ≤ 250 ms (só silêncio). A reescrita usa a velocidade medida (fala + pausas) para fechar 9,0–9,7 s em ≤ 2 tentativas; a velocidade medida fica em localStorage (nxAidaCps10) e calibra a 1ª tentativa seguinte.
  * Mira ~9,15 s (margem antes do teto 9,7 s). Voz medida entre 9,0 e 9,95 s que estoure o teto NÃO aborta: ajuste fino (aparar pausas para 120 ms; se preciso andamento ≤ 4%, sem cortar palavras). Abaixo de 9,0 s ou acima de 9,95 s reescreve.
- * v10.6: reescrita pela velocidade REAL média de todas as tentativas (a voz oscila ±15% entre sínteses) → ~9,15 s sem saltos; se as 3 tentativas não fecharem 9,0–9,7 s, NÃO aborta: monta a de voz mais próxima de 9,15 s entre 7,5 e 10,4 s com ajuste fino relaxado (andamento 0,93–1,07/aparo de pausas; voz curta aceita com aviso) e SÓ se a CTA final estiver completa na transcrição.
+ * v10.6: reescrita pela velocidade REAL média de todas as tentativas (a voz oscila ±15% entre sínteses) → ~9,15 s sem saltos; se as 3 tentativas não fecharem 9,0–9,7 s, NÃO aborta: monta a de voz mais próxima de 9,15 s entre 6,0 e 11,5 s com ajuste fino relaxado (andamento 0,93–1,07/aparo de pausas; voz curta aceita com aviso) e SÓ se a CTA final estiver completa na transcrição.
  * v10.7: trilha audível (−8 dB, ducking −5 dB), whoosh só nos cortes (≥ 0,85 s entre si), legendas 48 px abaixo do produto (Y 1200–1380) em blocos de 2–4 palavras/linha sem palavra solta, CTA curta e forte (≤ 36 car.), meta −1,5% quando a voz passa de ~10,5 s.
+ * v10.9: fallback relaxado LARGO — aceita tentativas de voz entre 6,0 e 11,5 s e monta a mais próxima de 9,15 s: voz curta ganha silêncio extra entre frases (≤ 0,5 s cada) e andamento ≥ 0,93; voz longa aparo de pausas até 0,08 s e andamento ≤ 1,12; palavras/ordem intactas, CTA completa obrigatória. Voz muito longa (> ~10,8 s após aparo) não cabe sem passar de 9,7 s e segue reprovada.
  * Mede a voz REAL (ASR): início ≤ 0,3 s, fim ≤ 9,7 s, janela 9–9,7 s, sem cortar palavras; se não couber, reescreve (rewriteForTiming) e pede NOVA confirmação para sintetizar de novo. */
 (async () => {
   const ID = "0a5c1edf-2bd3-4793-a603-de6576110128";
@@ -59,10 +60,10 @@
     if (fin.timing.ok) break;
     say("timing reprovado:", (fin.timing.fails || []).join("; "), "→ ação:", fin.timing.action);
   }
-  /* sem aprovação estrita em 3 tentativas: NÃO aborta — escolhe a tentativa mais próxima de 9,15 s cuja voz esteja em 7,5–9,95 s e monta com ajuste fino RELAXADO (andamento ≤ 7% / aparo de pausas; voz curta aceita com aviso) */
+  /* sem aprovação estrita em 3 tentativas: NÃO aborta — escolhe a tentativa mais próxima de 9,15 s cuja voz esteja em 6,0–11,5 s e monta com ajuste fino RELAXADO (andamento ≤ 7% / aparo de pausas; voz curta aceita com aviso) */
   if (!fin.timing.ok) {
     const cand = tries.map((t) => ({ t, r: N.finalizeNarration(t.words, SEC, { cutTimes: t.plan.cutTimes, profile: "aida", cta: t.plan.cta, relaxed: true }) })).filter((x) => x.r.timing.ok).sort((a, b) => Math.abs((a.r.timing.rawVoiceSec || a.r.timing.voiceSec) - 9.15) - Math.abs((b.r.timing.rawVoiceSec || b.r.timing.voiceSec) - 9.15));
-    if (!cand.length) throw new Error("FAILED_TIMING: nenhuma das " + tries.length + " tentativas ficou em 7,5–10,4 s com a CTA final completa (voz medida: " + hist.map((h) => h.voiceSec.toFixed(2)).join(" / ") + " s) — revisão humana (nenhum vídeo montado)");
+    if (!cand.length) throw new Error("FAILED_TIMING: nenhuma das " + tries.length + " tentativas ficou em 6,0–11,5 s com a CTA final completa (voz medida: " + hist.map((h) => h.voiceSec.toFixed(2)).join(" / ") + " s) — revisão humana (nenhum vídeo montado)");
     usedRelaxed = true; const pick = cand[0]; plan = pick.t.plan; voiceUrl = pick.t.voiceUrl; words = pick.t.words; fin = pick.r;
     say("AJUSTE FINO RELAXADO aplicado na tentativa de voz " + (fin.timing.rawVoiceSec || fin.timing.voiceSec) + " s:", JSON.stringify(fin.fineAdjust), fin.timing.relaxed ? "| AVISO: voz abaixo de 9,0 s — vídeo montado com cauda em silêncio" : "");
   }
