@@ -147,7 +147,7 @@ function tightenSpeech(words, opts) {
 
 /* ───────── 5) MIXAGEM — ducking suave só da trilha sob a fala; whoosh em barramento próprio, NUNCA duckado ───────── */
 /* v10.7 — trilha AUDÍVEL: base −8 dB (antes −14) e ducking de só −5 dB (antes −9) sob a fala ⇒ a trilha fica ~13 dB abaixo da voz falando (clara, sem competir) e volta a −8 dB nos respiros. Whoosh continua em barramento próprio (nunca duckado). */
-const DUCK = { depthDb: -3, attackMs: 20, releaseMs: 260, lookaheadS: 0.05, whooshGainDb: -4, musicBaseDb: -4, whooshMinGapS: 0.85 }; /* v11.0: trilha um pouco mais presente (base −4 dB; ducking −3 dB mantido) */ /* v10.8: trilha MAIS alta (base −5 dB; ducking só −3 dB ⇒ ~8 dB abaixo da voz falando) e whoosh −4 dB (pico ≈ 0,54) */
+const DUCK = { depthDb: -3, attackMs: 20, releaseMs: 260, lookaheadS: 0.05, whooshGainDb: -4, musicBaseDb: -3, whooshMinGapS: 0.85 }; /* v11.0: trilha um pouco mais presente (v11.1: base −3 dB; ducking −3 dB mantido) */ /* v10.8: trilha MAIS alta (base −5 dB; ducking só −3 dB ⇒ ~8 dB abaixo da voz falando) e whoosh −4 dB (pico ≈ 0,54) */
 function duckEnvelope(words, sec) {
   const w = normalizeWords(words), pts = [{ t: 0, db: 0 }];
   const regions = []; w.forEach((x) => { const a = Math.max(0, x.start - DUCK.lookaheadS), b = x.end + DUCK.releaseMs / 1000; const last = regions[regions.length - 1]; if (last && a <= last.b) last.b = Math.max(last.b, b); else regions.push({ a, b }); });
@@ -278,7 +278,8 @@ function planNarration(input, sec, opts) {
   opts = opts || {}; const profile = opts.profile === "aida" ? "aida" : "legacy", voice = pickVoice(input, opts); let script, aida = null, cta = CTA;
   if (profile === "aida") { /* perfil AIDA (opt-in): roteiro de N01–N50/C01–C30 com evidências; os demais perfis seguem intactos */
     const A = (sec === 10 && opts.engine === "p10" && getP10()) || getAida(); if (!A) throw new Error("AIDA_ENGINE_UNAVAILABLE"); /* v11.0: engine "p10" = motor persuasivo independente de 10 s (mesmo contrato) */
-    const r = (opts.rewrite && opts.measured) ? A.rewriteForTiming(input, sec, opts.rewrite, opts.measured, opts) : A.buildAidaScript(input, sec, opts);
+    let r; try { r = (opts.rewrite && opts.measured) ? A.rewriteForTiming(input, sec, opts.rewrite, opts.measured, opts) : A.buildAidaScript(input, sec, opts); } catch (e) { r = { ok: false, status: "ENGINE_ERROR", reason: String(e && e.message || e) }; }
+    if (!r.ok && opts.engine === "p10" && r.status !== "FAILED_TIMING") { const A2 = getAida(); if (A2 && A2 !== A) { r = A2.buildAidaScript(input, sec, Object.assign({}, opts, { rewrite: null, measured: null })); } } /* v11.1: se o motor persuasivo não gerar (lib/gate), cai no AIDA padrão — nunca devolve 422 por falha de módulo */
     if (!r.ok) return { profile, cutTimes: promptCutTimes(sec), track: null, script: { ok: false, issues: [r.reason || r.status].concat(r.issues || []), status: r.status, text: "", chars: 0, sec }, voice, aida: r, ttsRequest: null };
     aida = r; cta = r.ctaText; script = { ok: true, text: r.text, chars: r.chars, range: r.charWindow, sec, niche: r.niche, group: NICHE_GROUP[r.niche] || "generic", productName: r.productName, estSeconds: r.estSeconds, attempts: r.attempts };
     voice.direction = Object.assign({}, voice.direction, { aidaProfile: r.voiceProfile.id, aidaDirection: r.voiceProfile.direction, cadence: "ritmo colado: pausas entre frases ≤ 250 ms (excesso aparado no corte, sem remover palavras)" });

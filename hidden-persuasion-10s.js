@@ -11,10 +11,10 @@
 (function () {
 "use strict";
 const SEC = 10, CTA = "Clica na sacolinha!", CTA_ID = "C00";
-const req = (m) => { try { return require(m); } catch (_) { return null; } };
+/* v11.1: require SEMPRE com literal — o bundler do Cloudflare (esbuild) só resolve require("./x.js") literal; o require com variável virava null no Worker ("biblioteca de vozes/nichos indisponível"). Resolução tardia evita problema de ciclo com o motor de narração. */
 const root = typeof self !== "undefined" ? self : (typeof globalThis !== "undefined" ? globalThis : {});
-const getA = () => req("./hidden-aida-engine.js") || root.NX_HV_AIDA || null;
-const getN = () => req("./hidden-narration-engine.js") || root.NX_HV_NARR || null;
+const getA = () => { try { return require("./hidden-aida-engine.js"); } catch (_) { return root.NX_HV_AIDA || null; } };
+const getN = () => { try { return require("./hidden-narration-engine.js"); } catch (_) { return root.NX_HV_NARR || null; } };
 const hash = (s) => { s = String(s); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const norm = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
 

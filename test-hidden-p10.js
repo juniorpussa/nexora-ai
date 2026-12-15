@@ -68,11 +68,19 @@ console.log("\n5) Sincronia real das legendas com o áudio");
   chk("syncFin tolera fala curta/CTA ausente sem lançar erro (não aborta)", ss && ss.sync && ss.subtitles.cues.length >= 1); }
 
 console.log("\n6) Trilha, fonte e posição");
-chk("trilha mais presente (base −4 dB, ducking −3 dB); whoosh −4 dB só nos cortes; fonte 40 px (36–60) na MESMA posição (480,1290; caixa Y 1200–1380)", N.DUCK.musicBaseDb === -4 && N.DUCK.depthDb === -3 && N.DUCK.whooshGainDb === -4 && N.ZONE.fontPx === 40 && N.ZONE.fontMin === 36 && N.ZONE.cy === 1290 && JSON.stringify(N.ZONE.bbox) === "[150,1200,810,1380]");
+chk("trilha mais presente (base −3 dB, ducking −3 dB); whoosh −4 dB só nos cortes; fonte 40 px (36–60) na MESMA posição (480,1290; caixa Y 1200–1380)", N.DUCK.musicBaseDb === -3 && N.DUCK.depthDb === -3 && N.DUCK.whooshGainDb === -4 && N.ZONE.fontPx === 40 && N.ZONE.fontMin === 36 && N.ZONE.cy === 1290 && JSON.stringify(N.ZONE.bbox) === "[150,1200,810,1380]");
 
 console.log("\n7) Escopo isolado (carregar 2× como <script> no console)");
 { const ctx = { self: null, console }; ctx.self = ctx; vm.createContext(ctx); const code = fs.readFileSync("hidden-persuasion-10s.js", "utf8"); let err = null; try { vm.runInContext(code, ctx); vm.runInContext(code, ctx); } catch (e) { err = e; }
   chk("2 cargas no mesmo escopo global sem 'Identifier already declared'; expõe NX_HV_P10.syncFin/buildAidaScript", !err && ctx.NX_HV_P10 && typeof ctx.NX_HV_P10.syncFin === "function" && typeof ctx.NX_HV_P10.buildAidaScript === "function" && /^\(function \(\) \{/.test(code.split("\n").filter((l) => /^\(function/.test(l))[0] || ""), err && err.message); }
 
-console.log(fails ? "\n" + fails + " FALHA(S)" : "\nMOTOR PERSUASIVO 10 s: TUDO VALIDADO (módulo isolado; nenhuma chamada de rede/TTS)");
+console.log("\n8) Raiz do 422 / \"biblioteca indisponível\" no Cloudflare (v11.1)");
+{ const files = ["hidden-persuasion-10s.js", "hidden-aida-engine.js", "hidden-narration-engine.js", "functions/api/hidden-narration.js"]; const bad = [];
+  files.forEach((f) => { const t = fs.readFileSync(f, "utf8"); (t.match(/\brequire\s*\(\s*[^"'\s)][^)]*\)/g) || []).forEach((m) => bad.push(f + ": " + m)); });
+  chk("nenhum require() com argumento variável (o esbuild do Cloudflare não resolve e o motor virava null no Worker)", bad.length === 0, bad);
+  const Pm = require("./hidden-persuasion-10s.js"), orig = Pm.buildAidaScript; Pm.buildAidaScript = () => ({ ok: false, status: "AIDA_LIB_UNAVAILABLE", reason: "simulado" });
+  let pf; try { pf = N.planNarration(PRODUCTS[1], 10, { seed: "fb", profile: "aida", engine: "p10" }); } finally { Pm.buildAidaScript = orig; }
+  chk("se o motor persuasivo falhar, planNarration cai no AIDA padrão (HTTP 200, roteiro válido com CTA)", pf.script.ok && !pf.aida.engine && /sacolinha/i.test(pf.script.text), pf.script); }
+
+console.log(fails ?"\n" + fails + " FALHA(S)" : "\nMOTOR PERSUASIVO 10 s: TUDO VALIDADO (módulo isolado; nenhuma chamada de rede/TTS)");
 process.exit(fails ? 1 : 0);
