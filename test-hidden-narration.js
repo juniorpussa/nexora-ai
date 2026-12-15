@@ -1,5 +1,6 @@
 /* Teste do módulo isolado hidden-narration-engine.js — SEM rede, SEM custo.  node test-hidden-narration.js */
 "use strict";
+(async () => {
 const N = require("./hidden-narration-engine.js");
 let bad = 0; const chk = (nome, cond, info) => { if (!cond) bad++; console.log("  " + (cond ? "✔" : "✘") + " " + nome + (!cond && info ? " — " + JSON.stringify(info) : "")); };
 const TITLES = ["Creatina Pote", "Furadeira de Impacto", "Fone Bluetooth", "Relógio Esportivo", "Panela Antiaderente", "Body Splash Floral", "Colar Folheado", "Camiseta Básica", "Ração para Cães", "Mamadeira Anticólica", "Produto Qualquer", "Café Torrado Moído"];
@@ -53,4 +54,33 @@ const fin = N.finalizeNarration(fakeWords(plan.script.text, 0.4), 10, { cutTimes
 chk("finalizeNarration: fala cabe nos 10 s, legendas válidas e plano de mix completo", fin.voiceFits && fin.subtitleCheck.ok && fin.mix.whooshBus.events.length === 5, [fin.speech.durationSec, fin.subtitleCheck.fails]);
 chk("normalizeWords aceita o formato do fal-ai/whisper (chunks com timestamp [ini,fim])", N.normalizeWords({ chunks: [{ text: " Oi", timestamp: [0, 0.3] }, { text: "tudo", timestamp: [0.3, 0.6] }] }).length === 2);
 
+console.log("\n4) Integração à geração de 10 s (cortes, trilha local, navegador, rota)");
+const cuts10 = N.promptCutTimes(10);
+chk("cortes do plano de 10 s: 9 trocas internas (10 cortes), crescentes, dentro do vídeo", cuts10.length === 9 && cuts10.every((t, i) => t > 0 && t < 10 && (!i || t > cuts10[i - 1])), cuts10);
+chk("cortes batem com a régua do motor visual (blocos + cortes extras)", JSON.stringify(cuts10) === JSON.stringify([1.5, 2.5, 3.5, 4.25, 5, 6, 7, 8.5, 9.25]) && require("./hidden-prompt-engine.js").RULER[10].cuts === 10);
+const catalog = require("./tracks/catalog.json"), pt = N.pickTrack(catalog, "fit", "x", 10);
+chk("trilha instrumental LOCAL (tracks/, CC0) energética, com ≥ 10 s, escolhida por nicho — sem custo", pt && /^\/tracks\/.+\.mp3$/.test(pt.path) && pt.license === "CC0" && catalog.tracks.find((t) => t.id === pt.id).energetic && catalog.tracks.find((t) => t.id === pt.id).duration >= 10, pt);
+chk("planNarration(10 s) devolve cortes + trilha + ttsRequest e nada de carrinho", (() => { const p = N.planNarration({ title: "Creatina Pote" }, 10, { catalog }); return p.cutTimes.length === 9 && p.track && p.ttsRequest.action === "submit_tts" && !/carrinho/i.test(p.script.text); })());
+const src = require("fs").readFileSync(__dirname + "/hidden-narration-engine.js", "utf8");
+chk("módulo roda no navegador (exporta window.NX_HV_NARR sem require/module)", /self\.NX_HV_NARR = API/.test(src));
+{
+  const vm = require("vm"), sb = { console }; sb.self = sb; vm.createContext(sb); vm.runInContext(src, sb);
+  const T = sb.NX_HV_NARR; chk("no 'navegador' simulado: ritmo, mixagem e legendas funcionam sem o diretor/motor visual", !!T && T.finalizeNarration(fakeWords(plan.script.text, 0.4), 10).subtitleCheck.ok && T.promptCutTimes(10).length === 9);
+}
+const comp = require("fs").readFileSync(__dirname + "/hidden-compose.js", "utf8");
+chk("montagem: whoosh vai direto ao mestre (nunca pelo ganho da trilha) e só a trilha recebe a envoltória de ducking", /whoosh\(ctx, master, noise/.test(comp) && /mg\.gain\.linearRampToValueAtTime\(base \* dbToLin\(p\.db\)/.test(comp) && !/vg\.gain\.(linear|setValueAtTime)/.test(comp) && /whooshBusDucked: fin\.mix\.whooshBus\.ducked/.test(comp));
+chk("montagem: legendas na faixa 62%–71,5% (yPx/bandTop/bandBase do módulo), mesma tipografia fala/CTA, áudio nativo mudo por padrão", /zi\.yPx \* K/.test(comp) && /v\.muted = !opts\.native/.test(comp) && !/fscx/.test(comp));
+await (async () => {
+  const fsx = require("fs"), path = require("path"), tmp = path.join(__dirname, "functions", "api", "__nx_tmp_hn.mjs"), rsrc = fsx.readFileSync(path.join(__dirname, "functions", "api", "hidden-narration.js"), "utf8");
+  fsx.writeFileSync(tmp, rsrc); process.on("exit", () => { try { fsx.unlinkSync(tmp); } catch (_) { /* ok */ } });
+  const R = await import("file:///" + tmp.replace(/\\/g, "/")), realFetch = global.fetch; let paid = 0;
+  global.fetch = async (u) => { if (/auth\/v1\/user/.test(String(u))) return new Response(JSON.stringify({ id: "u1" }), { status: 200 }); paid++; return new Response("{}", { status: 500 }); };
+  const env = { SUPABASE_URL: "https://s.test", SUPABASE_ANON_KEY: "k" }, call = async (body, auth) => { const r = await R.onRequestPost({ request: new Request("https://x.test/api/hidden-narration", { method: "POST", headers: Object.assign({ "content-type": "application/json" }, auth === false ? {} : { authorization: "Bearer tok" }), body: JSON.stringify(body) }), env }); return { s: r.status, j: await r.json() }; };
+  const a1 = await call({ title: "Creatina Pote", durationSec: 10 }), a2 = await call({ title: "Creatina Pote", durationSec: 10 }, false), a3 = await call({ title: "Creatina Pote", durationSec: 12 }), a4 = await call({ title: "x", durationSec: 10 });
+  global.fetch = realFetch;
+  chk("rota /api/hidden-narration: 200 com roteiro 120–160 caracteres, voz, ttsRequest e 9 cortes; charged 0; nenhuma chamada paga/externa além do login", a1.s === 200 && a1.j.ok && a1.j.script.chars >= 120 && a1.j.script.chars <= 160 && a1.j.voice.gender === "male" && a1.j.ttsRequest.action === "submit_tts" && a1.j.cutTimes.length === 9 && a1.j.charged === 0 && paid === 0, a1);
+  chk("rota: sem login 401; duração 12 s recusada (sem durações extras); título curto recusado; resposta sem chaves", a2.s === 401 && a3.s === 400 && a3.j.error === "NARRATION_DURATION" && a4.s === 400 && !/SERVICE_ROLE|FAL_KEY|OPENROUTER/.test(JSON.stringify(a1.j)));
+})();
+
 console.log("\n" + (bad ? bad + " FALHA(S)" : "NARRAÇÃO + LEGENDAS: TUDO VALIDADO (módulo isolado; nenhuma chamada de rede/TTS)")); process.exit(bad ? 1 : 0);
+})();

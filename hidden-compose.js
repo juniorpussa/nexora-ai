@@ -1,0 +1,74 @@
+/* NEXORA — montagem NO NAVEGADOR da narração + legendas sobre o vídeo base (10 s). Carregado só sob demanda (nada no index.html; interface intacta).
+ * Entra: MP4 do vídeo base (/api/hidden-video?id=&download=1), áudio da locução (submit_tts existente), palavras do Whisper (transcribe_words existente), plano de /api/hidden-narration.
+ * Faz (tudo local, custo 0): corta respiros da fala → trilha instrumental LOCAL (tracks/, CC0) com ducking SÓ NELA → whooshes sintetizados nos cortes em barramento próprio, FORA do ducking →
+ * legendas curtas na faixa segura (62%–71,5% da altura, abaixo do produto) → grava um arquivo novo (MediaRecorder em tempo real, ≈ duração do vídeo).
+ * O áudio nativo do fornecedor fica MUDO por padrão: ele chega misturado (trilha + whoosh num só canal), então duckar a trilha dele reduziria o whoosh. Opção native:true o mantém (e então o ducking
+ * afeta tudo o que é dele — o whoosh incluído). As regras de cálculo (ritmo/ducking/legenda) vêm de hidden-narration-engine.js (window.NX_HV_NARR), testadas em Node. */
+(function (root) {
+  "use strict";
+  var NARR_SRC = "/hidden-narration-engine.js";
+  function loadNarr() {
+    if (root.NX_HV_NARR) return Promise.resolve(root.NX_HV_NARR);
+    return new Promise(function (res, rej) { var s = document.createElement("script"); s.src = NARR_SRC + "?v=" + Date.now(); s.onload = function () { root.NX_HV_NARR ? res(root.NX_HV_NARR) : rej(new Error("NARR_NOT_LOADED")); }; s.onerror = function () { rej(new Error("NARR_LOAD_FAILED")); }; document.head.appendChild(s); });
+  }
+  function noiseBuffer(ctx) { var n = Math.floor(ctx.sampleRate * 1.2), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return b; }
+  /* whoosh: ruído com varredura de banda 150→4200 Hz, ataque rápido, pico no corte; vai DIRETO ao mestre (nunca passa pelo ganho da trilha) */
+  function whoosh(ctx, dest, noise, t, peak) {
+    var dur = 0.34, start = Math.max(0, t - 0.12), end = start + dur, src = ctx.createBufferSource(); src.buffer = noise;
+    var bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.1; bp.frequency.setValueAtTime(150, start); bp.frequency.exponentialRampToValueAtTime(4200, start + dur * 0.5); bp.frequency.exponentialRampToValueAtTime(7200, end);
+    var g = ctx.createGain(); g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(peak, Math.min(end - 0.02, t)); g.gain.exponentialRampToValueAtTime(0.0001, end);
+    src.connect(bp); bp.connect(g); g.connect(dest); src.start(start); src.stop(end + 0.05);
+  }
+  function dbToLin(db) { return Math.pow(10, db / 20); }
+  async function fetchBuf(ctx, url) { var r = await fetch(url); if (!r.ok) throw new Error("FETCH_" + r.status + " " + String(url).slice(0, 60)); return await ctx.decodeAudioData(await r.arrayBuffer()); }
+  function pickMime() { var c = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]; for (var i = 0; i < c.length; i++) { try { if (MediaRecorder.isTypeSupported(c[i])) return c[i]; } catch (e) { /* tenta o próximo */ } } return ""; }
+
+  /* opts: { videoBlob, voiceUrl, words (chunks do Whisper), sec (10), track:{path}|null, cutTimes?, native?:false, onStatus? } */
+  async function compose(opts) {
+    var N = await loadNarr(), say = opts.onStatus || function () {}, sec = Number(opts.sec) || 10;
+    var fin = N.finalizeNarration(opts.words, sec, { cutTimes: opts.cutTimes });
+    if (!fin.subtitleCheck.ok) throw new Error("LEGENDAS_REPROVADAS: " + fin.subtitleCheck.fails.join("; "));
+    if (!fin.voiceFits) throw new Error("FALA_NAO_CABE: " + fin.speech.durationSec + " s > " + sec + " s (encurte o roteiro)");
+    var AC = root.AudioContext || root.webkitAudioContext, ctx = new AC(); await ctx.resume();
+    say("decodificando voz e trilha…");
+    var voice = await fetchBuf(ctx, opts.voiceUrl), music = opts.track && opts.track.path ? await fetchBuf(ctx, opts.track.path) : null;
+    var vurl = URL.createObjectURL(opts.videoBlob), v = document.createElement("video"); v.src = vurl; v.muted = !opts.native; v.playsInline = true; v.preload = "auto";
+    await new Promise(function (res, rej) { v.onloadeddata = res; v.onerror = function () { rej(new Error("VIDEO_LOAD_FAILED")); }; });
+    var Wc = 720, Hc = 1280, cv = document.createElement("canvas"); cv.width = Wc; cv.height = Hc; var g = cv.getContext("2d"), K = Wc / 1080, zi = fin.subtitles.zone;
+    var dest = ctx.createMediaStreamDestination(), master = ctx.createGain(), lim = ctx.createDynamicsCompressor(); master.gain.value = 0.92;
+    lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.08; master.connect(lim); lim.connect(dest);
+    var recStream = cv.captureStream(30); dest.stream.getAudioTracks().forEach(function (t) { recStream.addTrack(t); });
+    var mime = pickMime(), rec = new MediaRecorder(recStream, mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : undefined), chunks = [];
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    var done = new Promise(function (res) { rec.onstop = function () { res(new Blob(chunks, { type: rec.mimeType || "video/webm" })); }; });
+    await v.play(); v.pause(); v.currentTime = 0; await new Promise(function (r) { v.onseeked = r; setTimeout(r, 400); });
+    rec.start(250);
+    var t0 = ctx.currentTime + 0.25;
+    /* voz: segmentos já sem respiros longos, encadeados na ordem */
+    var off = 0; fin.speech.segments.forEach(function (s) { var d = s.to - s.from; if (d <= 0.01) return; var bs = ctx.createBufferSource(); bs.buffer = voice; var vg = ctx.createGain(); vg.gain.value = 1; bs.connect(vg); vg.connect(master); bs.start(t0 + off, Math.max(0, s.from), d); off += d; });
+    /* trilha: ÚNICA entrada com ducking (−9 dB sob a fala, ataque 20 ms / soltura 260 ms), com respiro de saída nos 0,4 s finais */
+    if (music) {
+      var ms = ctx.createBufferSource(); ms.buffer = music; var mg = ctx.createGain(), base = dbToLin(fin.mix.music.baseDb); mg.gain.setValueAtTime(base, t0);
+      fin.mix.envelope.points.forEach(function (p) { mg.gain.linearRampToValueAtTime(base * dbToLin(p.db), t0 + p.t); });
+      mg.gain.setValueAtTime(base, t0 + sec - 0.4); mg.gain.linearRampToValueAtTime(0.0001, t0 + sec);
+      ms.connect(mg); mg.connect(master); ms.start(t0, 0, sec);
+    }
+    /* whooshes: barramento próprio → mestre (sem ducking), nos cortes do plano */
+    var noise = noiseBuffer(ctx); fin.mix.whooshBus.events.forEach(function (e) { whoosh(ctx, master, noise, t0 + e.t, 0.85); });
+    if (opts.native) { var ns = ctx.createMediaElementSource(v), ng = ctx.createGain(); ng.gain.value = 0.7; ns.connect(ng); ng.connect(master); }
+    /* vídeo + legendas (mesma tipografia para fala e CTA; sem zoom/pop) */
+    var cues = fin.subtitles.cues, cx = (1080 * (1 - 0.17) / 2 + 20) * K, cy = zi.yPx * K, fs = zi.fontPx * K;
+    function draw() {
+      g.drawImage(v, 0, 0, Wc, Hc); var t = v.currentTime, c = null; for (var i = 0; i < cues.length; i++) { if (t >= cues[i].start && t < cues[i].end) { c = cues[i]; break; } }
+      if (c) { g.font = "bold " + fs + "px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 5 * K * 2; g.strokeStyle = "#000"; g.strokeText(c.text, cx, cy); g.fillStyle = "#fff"; g.fillText(c.text, cx, cy); }
+    }
+    var running = true, raf = function () { if (!running) return; draw(); if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(raf); else requestAnimationFrame(raf); }; raf();
+    say("gravando a montagem (" + sec + " s em tempo real)…");
+    var startAt = ctx.currentTime; await v.play();
+    await new Promise(function (res) { v.onended = res; setTimeout(res, (sec + 4) * 1000); });
+    running = false; await new Promise(function (r) { setTimeout(r, 400); }); rec.stop(); var blob = await done;
+    try { ctx.close(); URL.revokeObjectURL(vurl); } catch (e) { /* ignora */ }
+    return { blob: blob, mime: blob.type, ass: fin.subtitles.ass, report: { sec: sec, speechSec: fin.speech.durationSec, removedSilenceSec: fin.speech.removedSec, endGapSec: fin.endGapSec, ctaInLast2s: fin.ctaInLast2s, cues: cues.length, subtitleBand: { yPx: zi.yPx, bandTopPx: zi.bandTopPx, bandBasePx: zi.bandBasePx, safeBasePx: zi.safeBasePx }, duckDepthDb: fin.mix.envelope.depthDb, duckedBus: "trilha", whooshBusDucked: fin.mix.whooshBus.ducked, whooshEvents: fin.mix.whooshBus.events.map(function (e) { return e.t; }), track: opts.track && opts.track.title || null, nativeAudio: Boolean(opts.native), recordedRealtimeSec: Number((ctx.currentTime - startAt).toFixed ? (ctx.currentTime - startAt).toFixed(1) : 0) } };
+  }
+  root.NX_HV_COMPOSE = { compose: compose, load: loadNarr };
+})(typeof self !== "undefined" ? self : this);

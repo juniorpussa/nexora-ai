@@ -143,7 +143,7 @@ function duckEnvelope(words, sec) {
 }
 function mixPlan(words, sec, cutTimes, opts) {
   opts = opts || {}; const env = duckEnvelope(words, sec);
-  let cuts = (cutTimes && cutTimes.length ? cutTimes : defaultCutTimes(sec)).filter((t) => t > 0.2 && t < sec - 0.2);
+  let cuts = (cutTimes && cutTimes.length ? cutTimes : promptCutTimes(sec)).filter((t) => t > 0.2 && t < sec - 0.2);
   const whooshes = cuts.map((t) => ({ t: Number(Math.round(t * 30) / 30).toFixed(3) * 1, gainDb: DUCK.whooshGainDb, ducked: false })); /* cravado na grade de 30 quadros */
   return {
     music: { baseDb: DUCK.musicBaseDb, duck: { depthDb: DUCK.depthDb, attackMs: DUCK.attackMs, releaseMs: DUCK.releaseMs } },
@@ -152,6 +152,14 @@ function mixPlan(words, sec, cutTimes, opts) {
     /* entradas: 0 = voz (já com respiros cortados), 1 = trilha instrumental, 2 = barramento de whooshes (já posicionado nos cortes) */
     ffmpegGraph: "[0:a]asplit=2[vo][sc];[1:a]volume=" + DUCK.musicBaseDb + "dB[mus0];[mus0][sc]sidechaincompress=threshold=0.035:ratio=8:attack=" + DUCK.attackMs + ":release=" + DUCK.releaseMs + ":makeup=1[mus];[vo][mus][2:a]amix=inputs=3:normalize=0:duration=longest,alimiter=limit=0.95[out]"
   };
+}
+/* cortes do PROMPT (v10.2): 10 s = 10 cortes → 9 trocas internas. Em 10 s não há o que estimar: os blocos e os cortes extras são fixos pela régua do motor visual (alocação [0,1,1,1,0,1]).
+ * O fornecedor pode desviar alguns décimos; a montagem aceita cortes detectados no vídeo real via opts.cutTimes. */
+const PROMPT_CUTS = { 10: [1.5, 2.5, 3.5, 4.25, 5, 6, 7, 8.5, 9.25] };
+function promptCutTimes(sec) {
+  sec = Number(sec); if (PROMPT_CUTS[sec]) return PROMPT_CUTS[sec].slice();
+  if (HP && HP.timeline && HP.allocateExtra && HP.RULER && HP.RULER[sec]) { const b = HP.timeline(sec), al = HP.allocateExtra(HP.RULER[sec]), out = []; for (let i = 0; i < b.length - 1; i++) { if (i > 0) out.push(b[i]); const k = (al[i] || 0) + 1; for (let j = 1; j < k; j++) out.push(Number((b[i] + (b[i + 1] - b[i]) * j / k).toFixed(2))); } return out; }
+  return defaultCutTimes(sec);
 }
 function defaultCutTimes(sec) { /* aproximação: fronteiras dos blocos do motor visual; a montagem real deve passar os cortes exatos (cueTimeline) */
   if (HP && HP.timeline) { const t = HP.timeline(Number(sec)); return t.slice(1, -1); }
@@ -191,13 +199,22 @@ function validateSubtitles(sub, sec) {
   return { ok: fails.length === 0, fails };
 }
 
+/* ───────── trilha instrumental local (catálogo tracks/catalog.json: licença CC0, sem custo, sem geração) ───────── */
+const TRACK_NICHE = { fit: "fitness", tools: "ferramentas", tech: "tech", watch: "universal", home: "casa", beauty: "beleza", fashion: "universal", pet: "pet", baby: "casa", generic: "universal" };
+function pickTrack(catalog, group, seed, minSec) {
+  const list = (catalog && catalog.tracks) || [], want = TRACK_NICHE[group] || "universal", need = Number(minSec) || 10;
+  let pool = list.filter((t) => t.energetic && t.duration >= need && (t.niches || []).indexOf(want) >= 0); if (!pool.length) pool = list.filter((t) => t.duration >= need && (t.niches || []).indexOf("universal") >= 0);
+  if (!pool.length) return null; pool.sort((a, b) => (b.punch || 0) - (a.punch || 0)); pool = pool.slice(0, Math.min(5, pool.length));
+  const t = pool[hash(String(seed) + "trilha") % pool.length]; return { id: t.id, path: t.path || "/" + t.file, title: t.title, bpm: t.bpm, rmsDb: t.rmsDb, license: t.license, niche: want };
+}
 /* ───────── orquestração ───────── */
 function planNarration(input, sec, opts) {
   opts = opts || {}; const script = buildScript(input, sec, opts), voice = pickVoice(input, opts);
-  return { script, voice, ttsRequest: { action: "submit_tts", text: script.text, voiceId: voice.voiceId, gender: voice.gender, speed: voice.speed }, then: "POST /api/generate {action:'transcribe_words', audio_url} → finalizeNarration(words, sec)" };
+  const track = opts.catalog ? pickTrack(opts.catalog, script.group, opts.seed == null ? script.productName : opts.seed, sec) : null; return { cutTimes: promptCutTimes(sec), track, script, voice, ttsRequest: { action: "submit_tts", text: script.text, voiceId: voice.voiceId, gender: voice.gender, speed: voice.speed }, then: "POST /api/generate {action:'transcribe_words', audio_url} → finalizeNarration(words, sec)" };
 }
 function finalizeNarration(rawWords, sec, opts) {
   opts = opts || {}; const t = tightenSpeech(rawWords, opts), sub = buildSubtitles(t.words, sec, opts), mix = mixPlan(t.words, sec, opts.cutTimes, opts);
   const endGapSec = Number((sec - t.durationSec).toFixed(2)); return { endGapSec, ctaInLast2s: endGapSec <= 0.5 || sec - (sub.cues.filter((c) => c.kind === "cta")[0] || { start: 0 }).start <= 2.6, speech: t, subtitles: sub, subtitleCheck: validateSubtitles(sub, sec), mix, voiceFits: t.durationSec <= sec - 0.1 };
 }
-module.exports = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, buildSubtitles, validateSubtitles, planNarration, finalizeNarration };
+const API = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, validateSubtitles, planNarration, finalizeNarration };
+if (typeof module !== "undefined" && module.exports) module.exports = API; else if (typeof self !== "undefined") self.NX_HV_NARR = API; /* navegador: window.NX_HV_NARR (usado só nas etapas puras de ritmo/mixagem/legenda) */
