@@ -278,10 +278,11 @@ function placeCtaAtEnd(t, sec, opts) {
  *   1) aparar mais silêncio (pausas > 120 ms → 120 ms; só silêncio, palavras e ordem intactas);
  *   2) se ainda passar, uma correção de andamento MÍNIMA (≤ 4%, `rate`) aplicada na montagem (playbackRate) — as marcas de palavra e as legendas já saem escaladas.
  * Voz abaixo do piso da janela ou acima do limite de ajuste continua reprovando (reescrita por medição). Nada é cortado; o relatório diz exatamente o que foi aplicado. */
-const FINE = { maxRate: 1.04, upperVoiceSec: { 10: 9.95 }, retightenGap: 0.12 };
+const FINE = { maxRate: 1.04, minRate: 0.93, upperVoiceSec: { 10: 9.95 }, relaxedLowSec: { 10: 7.5 }, retightenGap: 0.12 };
+/* v10.6 — voz CURTA (7,5 s ≤ voz < 9,0 s no 10 s): só com opts.relaxed (última tentativa) — alonga o andamento até 7% (rate ≥ 0,93, playbackRate na montagem) para alcançar 9,0 s; se ainda ficar abaixo, aceita como RELAXADO (timing.relaxed=true, aviso 'voz curta'): o vídeo é montado, a cauda fica em silêncio. Início/fim/teto continuam valendo. */
 function aidaFineAdjust(rawWords, sec, opts, tight, A) {
-  const base = A.measureTiming(tight.words, sec), prof = A.library.durations[sec], lo = prof.voice_target_s[0], up = FINE.upperVoiceSec[sec] || prof.voice_target_s[1] + 0.25, capEnd = sec - prof.tail_min_s;
-  base.rawVoiceSec = base.voiceSec; if (base.ok || !(base.voiceSec >= lo - 1e-6 && base.voiceSec <= up + 1e-6)) return { t: tight, timing: base, fine: null };
+  const base = A.measureTiming(tight.words, sec), prof = A.library.durations[sec], lo = prof.voice_target_s[0], up = FINE.upperVoiceSec[sec] || prof.voice_target_s[1] + 0.25, capEnd = sec - prof.tail_min_s, relaxed = opts.relaxed === true, floor = relaxed ? (FINE.relaxedLowSec[sec] || lo) : lo;
+  base.rawVoiceSec = base.voiceSec; if (base.ok || !(base.voiceSec >= floor - 1e-6 && base.voiceSec <= up + 1e-6)) return { t: tight, timing: base, fine: null };
   let t = tight, timing = base, steps = [];
   /* escada de aparo: aperta só o necessário (0,20 → 0,16 → 0,12 s) para não empurrar a voz abaixo do piso da janela */
   for (const g of [0.2, 0.16, FINE.retightenGap]) {
@@ -295,6 +296,12 @@ function aidaFineAdjust(rawWords, sec, opts, tight, A) {
       const sc = (x) => Number((x / rate).toFixed(3)), words = t.words.map((w) => ({ word: w.word, start: sc(w.start), end: sc(w.end) }));
       t = Object.assign({}, t, { words, durationSec: sc(t.durationSec), rate }); const m3 = A.measureTiming(words, sec); steps.push({ step: "andamento_minimo", rate, percentual: Number(((rate - 1) * 100).toFixed(2)) }); timing = m3;
     }
+  }
+  if (!timing.ok && relaxed && timing.voiceSec < lo && timing.voiceSec >= floor - 1e-6) { /* voz curta: alonga o andamento (≤ 7%) rumo ao piso da janela */
+    const rate = Number(Math.max(FINE.minRate, timing.voiceSec / (lo + 0.05)).toFixed(4));
+    if (rate < 1) { const sc = (x) => Number((x / rate).toFixed(3)), words = t.words.map((w) => ({ word: w.word, start: sc(w.start), end: sc(w.end) }));
+      t = Object.assign({}, t, { words, durationSec: sc(t.durationSec), rate }); timing = A.measureTiming(words, sec); steps.push({ step: "andamento_alongado", rate, percentual: Number(((rate - 1) * 100).toFixed(2)) }); }
+    if (!timing.ok && timing.fails.length && timing.fails.every((x) => /voz curta/.test(x))) { timing.relaxedFails = timing.fails.slice(); timing.fails = []; timing.ok = true; timing.relaxed = true; steps.push({ step: "aceito_relaxado", voiceSec: timing.voiceSec, aviso: "voz abaixo de " + lo + " s — vídeo montado com cauda em silêncio" }); }
   }
   timing.rawVoiceSec = base.voiceSec;
   if (!timing.ok) return { t: tight, timing: base, fine: { applied: false, tried: steps } };

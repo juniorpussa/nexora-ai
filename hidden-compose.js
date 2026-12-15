@@ -29,7 +29,7 @@
   async function compose(opts) {
     var N = await loadNarr(), say = opts.onStatus || function () {}, sec = Number(opts.sec) || 10;
     var aida = opts.profile === "aida"; if (aida) { await loadScript(AIDA_LIB_SRC); await loadScript(AIDA_SRC); }
-    var fin = N.finalizeNarration(opts.words, sec, { cutTimes: opts.cutTimes, profile: aida ? "aida" : undefined, cta: opts.cta });
+    var fin = N.finalizeNarration(opts.words, sec, { cutTimes: opts.cutTimes, profile: aida ? "aida" : undefined, cta: opts.cta, relaxed: opts.relaxed === true });
     if (!fin.subtitleCheck.ok) throw new Error("LEGENDAS_REPROVADAS: " + fin.subtitleCheck.fails.join("; "));
     if (aida && !fin.timing.ok) throw new Error("FALA_FORA_DA_JANELA: " + fin.timing.fails.join("; ") + " → reescrever (rewriteForTiming), sem cortar nem acelerar a voz");
     if (!fin.voiceFits) throw new Error("FALA_NAO_CABE: " + fin.speech.durationSec + " s > " + sec + " s (encurte o roteiro)");
@@ -50,7 +50,7 @@
     rec.start(250);
     var t0 = ctx.currentTime + 0.25;
     /* voz: segmentos já sem respiros longos, encadeados na ordem */
-    var off = 0; fin.speech.segments.forEach(function (s) { var d = s.to - s.from, rt = (fin.speech.rate > 1 && fin.speech.rate <= 1.04) ? fin.speech.rate : 1; if (s.gapBefore) off += s.gapBefore / rt; if (d <= 0.01) return; var bs = ctx.createBufferSource(); bs.buffer = voice; bs.playbackRate.value = rt; var vg = ctx.createGain(); vg.gain.value = 1; bs.connect(vg); vg.connect(master); bs.start(t0 + off, Math.max(0, s.from), d); off += d / rt; });
+    var off = 0; fin.speech.segments.forEach(function (s) { var d = s.to - s.from, rt = (fin.speech.rate >= 0.9 && fin.speech.rate <= 1.04) ? fin.speech.rate : 1; if (s.gapBefore) off += s.gapBefore / rt; if (d <= 0.01) return; var bs = ctx.createBufferSource(); bs.buffer = voice; bs.playbackRate.value = rt; var vg = ctx.createGain(); vg.gain.value = 1; bs.connect(vg); vg.connect(master); bs.start(t0 + off, Math.max(0, s.from), d); off += d / rt; });
     /* trilha: ÚNICA entrada com ducking (−9 dB sob a fala, ataque 20 ms / soltura 260 ms), com respiro de saída nos 0,4 s finais */
     if (music) {
       var ms = ctx.createBufferSource(); ms.buffer = music; var mg = ctx.createGain(), base = dbToLin(fin.mix.music.baseDb); mg.gain.setValueAtTime(base, t0);

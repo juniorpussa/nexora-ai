@@ -206,11 +206,14 @@ function measureTiming(rawWords, sec, opts) {
 function rewriteForTiming(input, sec, prev, measured, opts) {
   opts = opts || {}; const attempt = (Number(prev && prev.attempt) || 1) + 1; if (attempt > MAX_ATTEMPTS) return { ok: false, status: "FAILED_TIMING", reason: "3 tentativas esgotadas — revisão humana", attempt: attempt - 1, sec };
   const m = measured && measured.voiceSec ? measured : null; if (!m) return { ok: false, status: "FAILED_TIMING", reason: "sem medição real do TTS", attempt: attempt - 1, sec };
-  const prof = LIB.durations[sec], mid = aimSec(prof), prevChars = prev.chars || TARGET_CHARS[sec], cps = prevChars / m.voiceSec; /* caracteres/s REAIS desta voz (já com as pausas) */
-  const speechSec = Math.max(1, m.voiceSec - (Number(m.pauseSec) || 0)), cpsSpeech = prevChars / speechSec, pause = Number(m.pauseCount) > 0 ? Number(m.pauseSec) / Number(m.pauseCount) : 0.25;
+  const prof = LIB.durations[sec], mid = aimSec(prof), prevChars = prev.chars || TARGET_CHARS[sec];
+  /* v10.6 — velocidade REAL suavizada: a mesma voz varia ±15% entre sínteses; usa a média PONDERADA de todas as medições (Σ caracteres ÷ Σ duração) — a medição atual entra em dobro — em vez de saltar com a última. */
+  const obs = [{ chars: prevChars, voiceSec: m.voiceSec, pauseSec: Number(m.pauseSec) || 0, pauseCount: Number(m.pauseCount) || 0, w: 2 }].concat((Array.isArray(m.history) ? m.history : []).filter((h) => h && h.chars > 0 && h.voiceSec > 0).slice(0, 3).map((h) => Object.assign({ w: 1 }, h)));
+  const sumC = obs.reduce((a, o) => a + o.chars * o.w, 0), sumV = obs.reduce((a, o) => a + o.voiceSec * o.w, 0), sumP = obs.reduce((a, o) => a + o.pauseSec * o.w, 0), cntP = obs.reduce((a, o) => a + o.pauseCount * o.w, 0), cps = sumC / sumV; /* caracteres/s REAIS (com as pausas) */
+  const cpsSpeech = sumC / Math.max(1, sumV - sumP), pause = cntP > 0 ? sumP / cntP : 0.25;
   const tgt = Math.round(Math.max(prevChars * 0.6, Math.min(prevChars * 1.4, mid * cps * 0.99))), f = tgt / prevChars;
   const r = buildAidaScript(input, sec, Object.assign({}, opts, { targetChars: tgt, narrow: true, model: { cpsSpeech: Number(cpsSpeech.toFixed(3)), pause: Number(pause.toFixed(3)) }, seed: (opts.seed == null ? shortName(input) : opts.seed) + "|r" + attempt, avoidPatterns: prev.templateId ? [prev.templateId] : [] }));
-  r.attempt = attempt; r.rewrite = { from: prev.chars, toTarget: tgt, factor: Number(f.toFixed(3)), cps: Number(cps.toFixed(2)), cpsSpeech: Number(cpsSpeech.toFixed(2)), pause: Number(pause.toFixed(3)), reason: m.fails }; r.calibCps = Number(cps.toFixed(2)); return r;
+  r.attempt = attempt; r.rewrite = { from: prev.chars, toTarget: tgt, factor: Number(f.toFixed(3)), cps: Number(cps.toFixed(2)), cpsSpeech: Number(cpsSpeech.toFixed(2)), pause: Number(pause.toFixed(3)), reason: m.fails }; r.calibCps = Number(cps.toFixed(2)); r.rewrite.observations = obs.length; return r;
 }
 
 /* ───────── QA: portões duros (não compensáveis) + nota HEURÍSTICA (nunca prova de vendas) ───────── */

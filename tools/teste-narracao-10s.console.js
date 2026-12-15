@@ -3,6 +3,7 @@
  * Perfil "aida" (N01–N50 / C01–C30, meta ~173 caracteres em 10 s) e legendas 1080×1920 (Montserrat Bold 54 px, #FFFFFF/#FFD700, contorno 4 px, caixa 660×180 em Y 690–870, máx. 2 linhas).
  * TTS a 1,2 (teto do ElevenLabs) e pausas entre frases aparadas para ≤ 250 ms (só silêncio). A reescrita usa a velocidade medida (fala + pausas) para fechar 9,0–9,7 s em ≤ 2 tentativas; a velocidade medida fica em localStorage (nxAidaCps10) e calibra a 1ª tentativa seguinte.
  * Mira ~9,15 s (margem antes do teto 9,7 s). Voz medida entre 9,0 e 9,95 s que estoure o teto NÃO aborta: ajuste fino (aparar pausas para 120 ms; se preciso andamento ≤ 4%, sem cortar palavras). Abaixo de 9,0 s ou acima de 9,95 s reescreve.
+ * v10.6: reescrita pela velocidade REAL média de todas as tentativas (a voz oscila ±15% entre sínteses) → ~9,15 s sem saltos; se as 3 tentativas não fecharem 9,0–9,7 s, NÃO aborta: monta a de voz mais próxima de 9,15 s entre 7,5 e 9,95 s com ajuste fino relaxado (andamento ≤ 7%/aparo de pausas; voz curta aceita com aviso).
  * Mede a voz REAL (ASR): início ≤ 0,3 s, fim ≤ 9,7 s, janela 9–9,7 s, sem cortar palavras; se não couber, reescreve (rewriteForTiming) e pede NOVA confirmação para sintetizar de novo. */
 (async () => {
   const ID = "0a5c1edf-2bd3-4793-a603-de6576110128";
@@ -28,12 +29,12 @@
   if (!window.NX_HV_COMPOSE || typeof window.NX_HV_COMPOSE.compose !== "function") throw new Error("NX_HV_COMPOSE.compose indisponível: hidden-compose.js não carregou — nada foi cobrado.");
 
   const CAL = Number(localStorage.getItem("nxAidaCps10")) || 0;
-  let plan = null, prev = null, voiceUrl = null, words = null, fin = null;
+  let plan = null, prev = null, voiceUrl = null, words = null, fin = null; const hist = [], tries = []; /* hist: medições reais de TODAS as tentativas (a velocidade da mesma voz oscila ±15% entre sínteses; a reescrita usa a média ponderada) */
   for (let attempt = 1; attempt <= 3; attempt++) {
     /* 1) plano GRATUITO (perfil AIDA): roteiro, voz por nicho, CTA da biblioteca, cortes do plano */
     const body = { title: TITULO, durationSec: SEC, profile: "aida", facts, seed: ID };
     if (attempt === 1 && CAL >= 8) body.calibCps = CAL; /* velocidade REAL (car./s, com pausas) medida na última execução: a 1ª tentativa já nasce calibrada, nunca acima de ~173 caracteres */
-    if (prev) { body.rewrite = { chars: prev.script.chars, templateId: prev.aida.templateId, attempt: attempt - 1 }; body.measured = fin.timing; }
+    if (prev) { body.rewrite = { chars: prev.script.chars, templateId: prev.aida.templateId, attempt: attempt - 1 }; const lm = hist[hist.length - 1]; body.measured = { voiceSec: lm.voiceSec, pauseSec: lm.pauseSec, pauseCount: lm.pauseCount, fails: fin.timing.fails || [], history: hist.slice(0, -1).reverse() }; }
     plan = await post("/api/hidden-narration", body, false); prev = plan;
     say("tentativa " + attempt + " — roteiro (" + plan.script.chars + " car., meta ~173; " + plan.aida.templateId + "/" + plan.aida.ctaId + (plan.aida.neutral ? ", NEUTRO" : "") + "):", plan.script.text, "| voz:", plan.voice.voiceId, plan.aida.voiceProfile.id);
     if (!confirm("Tentativa " + attempt + "/3 — vai gastar 1 síntese de voz (créditos do app). Roteiro:\n\n" + plan.script.text + "\n\nContinuar?")) return say("cancelado — nada foi cobrado.");
@@ -52,9 +53,16 @@
     fin = N.finalizeNarration(words, SEC, { cutTimes: plan.cutTimes, profile: "aida", cta: plan.cta });
     if (fin.fineAdjust) say("ajuste fino:", JSON.stringify(fin.fineAdjust)); console.table({ voiceBrutaSec: fin.timing.rawVoiceSec, voiceSec: fin.timing.voiceSec, startSec: fin.timing.startSec, endSec: fin.timing.endSec, tailSec: fin.timing.tailSec, wpm: fin.timing.wpm, ok: fin.timing.ok });
     try { localStorage.setItem("nxAidaCps10", String(Number((plan.script.chars / (fin.timing.rawVoiceSec || fin.timing.voiceSec)).toFixed(2)))); } catch (_) { /* sem storage */ }
+    hist.push({ chars: plan.script.chars, voiceSec: fin.timing.rawVoiceSec || fin.timing.voiceSec, pauseSec: fin.timing.pauseSec || 0, pauseCount: fin.timing.pauseCount || 0 }); tries.push({ plan, voiceUrl, words, fin });
     if (fin.timing.ok) break;
-    say("timing reprovado:", fin.timing.fails.join("; "), "→ ação:", fin.timing.action);
-    if (attempt === 3) throw new Error("FAILED_TIMING: 3 tentativas esgotadas — revisão humana (nenhum vídeo montado)");
+    say("timing reprovado:", (fin.timing.fails || []).join("; "), "→ ação:", fin.timing.action);
+  }
+  /* sem aprovação estrita em 3 tentativas: NÃO aborta — escolhe a tentativa mais próxima de 9,15 s cuja voz esteja em 7,5–9,95 s e monta com ajuste fino RELAXADO (andamento ≤ 7% / aparo de pausas; voz curta aceita com aviso) */
+  if (!fin.timing.ok) {
+    const cand = tries.map((t) => ({ t, r: N.finalizeNarration(t.words, SEC, { cutTimes: t.plan.cutTimes, profile: "aida", cta: t.plan.cta, relaxed: true }) })).filter((x) => x.r.timing.ok).sort((a, b) => Math.abs((a.r.timing.rawVoiceSec || a.r.timing.voiceSec) - 9.15) - Math.abs((b.r.timing.rawVoiceSec || b.r.timing.voiceSec) - 9.15));
+    if (!cand.length) throw new Error("FAILED_TIMING: nenhuma das " + tries.length + " tentativas ficou em 7,5–9,95 s (voz medida: " + hist.map((h) => h.voiceSec.toFixed(2)).join(" / ") + " s) — revisão humana (nenhum vídeo montado)");
+    const pick = cand[0]; plan = pick.t.plan; voiceUrl = pick.t.voiceUrl; words = pick.t.words; fin = pick.r;
+    say("AJUSTE FINO RELAXADO aplicado na tentativa de voz " + (fin.timing.rawVoiceSec || fin.timing.voiceSec) + " s:", JSON.stringify(fin.fineAdjust), fin.timing.relaxed ? "| AVISO: voz abaixo de 9,0 s — vídeo montado com cauda em silêncio" : "");
   }
 
   /* 4) vídeo base já existente + trilha local CC0 + montagem (ducking só da trilha, whoosh intacto, legendas TikTok Shop com destaque #FFD700) */
@@ -62,7 +70,7 @@
   if (!vr.ok) { const e = await vr.json().catch(() => ({})); throw new Error("vídeo base indisponível (HTTP " + vr.status + (e.code ? " " + e.code : "") + "): a rota só entrega jobs do usuário logado — entre com a conta que gerou o ID " + ID); }
   const vb = await vr.blob(); if (!vb.size) throw new Error("vídeo base vazio");
   const cat = await (await fetch("/tracks/catalog.json")).json().catch(() => null), track = cat ? N.pickTrack(cat, plan.script.group || "generic", ID, SEC) : null;
-  const out = await window.NX_HV_COMPOSE.compose({ videoBlob: vb, voiceUrl, words, sec: SEC, track, cutTimes: plan.cutTimes, profile: "aida", cta: plan.cta, onStatus: (s) => say(s) });
+  const out = await window.NX_HV_COMPOSE.compose({ videoBlob: vb, voiceUrl, words, sec: SEC, track, cutTimes: plan.cutTimes, profile: "aida", cta: plan.cta, relaxed: Boolean(fin.timing.relaxed || (fin.fineAdjust && fin.fineAdjust.steps && fin.fineAdjust.steps.some((x) => x.step === "aceito_relaxado" || x.step === "andamento_alongado"))), onStatus: (s) => say(s) });
   console.table(out.report); say("CTA nos 2 s finais:", out.report.ctaInLast2s, "| fala:", out.report.speechSec, "s | trilha:", out.report.track, "| QA heurístico:", plan.aida.qa.score, plan.aida.qa.band, "| publicação:", plan.aida.publish.ready ? "âncora ok" : plan.aida.publish.reason);
   const a = document.createElement("a"); a.href = URL.createObjectURL(out.blob); a.download = "nexora-narrado-" + ID.slice(0, 8) + (/mp4/.test(out.mime) ? ".mp4" : ".webm"); a.click();
   say("pronto — o arquivo foi baixado. Valide no MP4 (tools/audit-audio.cjs) e confira legenda/destaque no vídeo e em celular real com a âncora de compra ativa.");
