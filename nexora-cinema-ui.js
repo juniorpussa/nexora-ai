@@ -2445,7 +2445,8 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
       }
       if (visual) { setField("productDetailHint", visual); const dh = $("productDetailHint"); if (dh) dh.dataset.nxAuto = "1"; }
       window.NX_PRODUCT_SPECS = { specsSummary: cleanText(p.s, 480), restrictions: [] };
-      window.NX_PAGE_CTX = { t: cleanText(p.t, 160), d: cleanText(p.d, 500), s: cleanText(p.s, 400) };
+      window.NX_PAGE_CTX = { product:name, imageCount:urls.length, price:p.price, discount:p.discount,
+        attributes:p.attributes, restrictions:p.restrictions, t: cleanText(p.t, 160), d: cleanText(p.d, 500), s: cleanText(p.s, 400) };
       const inlineList = Array.isArray(p.x) ? p.x.map((v) => (typeof v === "string" && /^data:image\//.test(v) ? v : "")) : [];
       renderGallery(urls, inlineList);
       autoPickMainPhoto(urls, inlineList);

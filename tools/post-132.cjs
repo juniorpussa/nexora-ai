@@ -1,0 +1,89 @@
+// Pós-produção local. Nenhuma chamada de rede ou criação de cenas.
+"use strict";
+const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
+const {execFileSync:run}=require("node:child_process");
+const N=require("../hidden-narration-engine"), M=require("../persuasion-132.cjs");
+const hash=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const probe=(file,...args)=>JSON.parse(run("ffprobe",["-v","error","-of","json",...args,path.resolve(file)],{maxBuffer:32<<20}));
+function inspect(file) {
+  const data=probe(file,"-show_streams","-show_format"), v=data.streams.find(s=>s.codec_type==="video");
+  const audio=data.streams.filter(s=>s.codec_type==="audio");
+  if(!v || v.width*16!==v.height*9 || !["1:1",undefined].includes(v.sample_aspect_ratio) ||
+     v.side_data_list?.some(s=>s.rotation) || audio.length!==1 || data.streams.length!==2 ||
+     !Number.isFinite(+v.duration) || Math.abs(+v.start_time)>0.00001 ||
+     /smpte2084|arib-std-b67/.test(v.color_transfer))throw Error("REVIEW_SOURCE");
+  const pts=probe(file,"-select_streams","v:0","-show_frames","-show_entries","frame=best_effort_timestamp_time").frames.map(f=>+f.best_effort_timestamp_time);
+  if(!pts.length||!pts.every(Number.isFinite)) throw Error("MISSING_PTS");
+  return {pts,v,a:audio[0],duration:+data.format.duration};
+}
+function verify(src,dst) {
+  if(dst.v.width!==1080||dst.v.height!==1920||dst.v.codec_name!=="h264"||dst.v.pix_fmt!=="yuv420p"||
+     dst.pts.length!==src.pts.length||src.pts.some((t,i)=>Math.abs(t-dst.pts[i])>0.000002)||
+     Math.abs(+src.v.duration-dst.v.duration)>0.00001 || Math.abs(src.duration-dst.duration)>.001)
+    throw Error("TIMING_OR_FORMAT_CHANGED "+JSON.stringify([src.duration,dst.duration,src.v.duration,dst.v.duration,src.pts.length,dst.pts.length,dst.v.pix_fmt]));
+}
+const audioHash=f=>run("ffmpeg",["-v","error","-i",path.resolve(f),"-map","0:a:0","-c","copy","-f","hash","-hash","sha256","-"],{encoding:"utf8"}).trim();
+const plain=s=>s.normalize("NFD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"").replace(/^(clique|click)$/,"clica");
+function overlay(m,sec) {
+  const {script,cta,platform,destination,words,scenes}=m;
+  const options=M.intelligence({brief:{platform,destination}}).actions;
+  if(m.version!=="13.2"||!Array.isArray(options)||!options.includes(cta)||!script.endsWith(cta)||
+     !Array.isArray(words)||words.some((w,i)=>!Number.isFinite(w.start)||!Number.isFinite(w.end)||
+      w.start<0||w.start>=w.end||i&&w.start<words[i-1].end) || N.checkCTA(words,cta,m.uncertain)!=="complete")
+    throw Error("REVIEW_ASR");
+  const expected=script.trim().split(/\s+/);
+  if(words.length!==expected.length||words.some((w,i)=>plain(w.word)!==plain(expected[i]))) throw Error("SCRIPT_MISMATCH");
+  if(words[0].start>.30 || words.at(-1).end>sec-.30 || words.at(-1).end-words[0].start<6.5)throw Error("REVIEW_TIMING");
+  // Mantém os tempos originais. Apenas restabelece pontuação e grafia aprovadas.
+  const aligned=words.map((w,i)=>({...w,word:expected[i]}));
+  const sub=N.position(N.buildSubtitles(aligned,sec,{premium:true,v13:true,cta}),platform,scenes,sec);
+  const check=N.validateSubtitles(sub,sec);
+  if(!check.ok||sub.cues.at(-1)?.kind!=="cta")throw Error("CAPTION_REVIEW "+check.fails.join(", "));
+  return sub;
+}
+function exportBase(input,output,approvedHash,m,voice) {
+  input=path.resolve(input);output=path.resolve(output);
+  if(!output.endsWith(".mp4")||fs.existsSync(output)||hash(input)!==approvedHash)throw Error("BASE_OR_DESTINATION");
+  const src=inspect(input),sec=+src.v.duration;
+  const dir=fs.mkdtempSync(path.join(path.dirname(output),".nx132-")),temp=path.join(dir,"out.mp4");
+  try {
+    const args=["-v","error","-nostdin","-n","-noautorotate","-i",input];
+    let vf="scale=1080:1920:flags=lanczos,setsar=1";
+    if(m){
+      if(m.approvedHash!==approvedHash || !m.voiceApproved || !m.scriptApproved || !m.mixApproved ||
+         m.voiceHash!==hash(voice))throw Error("APPROVAL_REQUIRED");
+      const sub=overlay(m,sec), voicePath=path.resolve(voice);
+      const a=probe(voicePath,"-show_streams").streams.find(s=>s.codec_type==="audio");
+      if(!a||!(+a.duration>=m.words.at(-1).end&&+a.duration<=sec)||+a.start_time>0.001||+src.a.start_time!==0||
+          +src.a.duration<sec-0.05)throw Error("VOICE_TIMING");
+      fs.writeFileSync(path.join(dir,"captions.ass"),sub.ass);
+      fs.copyFileSync(path.join(__dirname,"../fonts/NexoraCaption-Bold.ttf"),path.join(dir,"caption.ttf"));
+      vf+=",ass=captions.ass:fontsdir=.";
+      // Somente ganho no áudio consolidado durante a fala. Não recria SFX nem move amostras.
+      const t0=m.words[0].start,t1=m.words.at(-1).end;
+      const gain="1-0.292054*clip((t-"+t0+"+0.02)/0.02,0,1)*clip(("+t1+"+0.26-t)/0.26,0,1)";
+      args.push("-i",voicePath,"-filter_complex","[0:a]volume='"+gain+"':eval=frame[bed];[bed][1:a]amix=inputs=2:duration=first:normalize=0,atrim=duration="+src.a.duration+"[mix]",
+        "-map","0:v:0","-map","[mix]","-c:a","aac","-b:a","192k");
+    } else args.push("-map","0:v:0","-map","0:a:0","-c:a","copy");
+    args.push("-vf",vf,"-fps_mode","passthrough","-enc_time_base:v","demux","-c:v","libx264","-preset","slow",
+      "-crf","16","-pix_fmt","yuv420p","-movflags","+faststart",temp);
+    run("ffmpeg",args,{cwd:dir});
+    const dst=inspect(temp);verify(src,dst);
+    if(hash(input)!==approvedHash || (!m && audioHash(input)!==audioHash(temp)))throw Error("INTEGRITY");
+    if(m){
+      const meter=require("node:child_process").spawnSync("ffmpeg",["-hide_banner","-i",temp,"-vn","-af","ebur128=peak=true","-f","null","-"],{encoding:"utf8"});
+      const summary=meter.stderr.split("Summary:").at(-1),peak=Number(/Peak:\s+([-\d.]+)/.exec(summary)?.[1]);
+      if(meter.status||!Number.isFinite(peak)||peak>=0)throw Error("MIX_REVIEW");
+      console.log(summary);
+    }
+    fs.copyFileSync(temp,output,fs.constants.COPYFILE_EXCL);
+    return {approvedHash,source:[src.v.width,src.v.height],upscale:src.v.width<1080,frames:dst.pts.length,
+      fps:dst.v.avg_frame_rate,seconds:dst.v.duration,profile:"1080x1920 H264 yuv420p",originalAudioCopied:!m};
+  } finally {fs.rmSync(dir,{recursive:true,force:true})}
+}
+module.exports={inspect,verify,overlay,exportBase,hash};
+if(require.main===module){
+  const [input,output,approvedHash,json,voice]=process.argv.slice(2);
+  if(!approvedHash||!!json!==!!voice)throw Error("base.mp4 novo.mp4 SHA256 [aprovacao.json voz.wav]");
+  console.log(exportBase(input,output,approvedHash,json&&JSON.parse(fs.readFileSync(json,"utf8")),voice));
+}

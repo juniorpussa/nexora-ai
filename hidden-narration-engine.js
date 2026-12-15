@@ -204,14 +204,15 @@ function balanceLines(ws, px) {
 const fitsBox = (ws, px) => balanceLines(ws, px) !== null;
 function buildSubtitles(words, sec, opts) {
   opts = opts || {}; const w = normalizeWords(words), cues = [], ctaText = norm(opts.cta || CTA); let cur = [];
+  const px=opts.premium?44:36;
   const nCta = ctaText.split(" ").length, firstCta = w.length - nCta, ctaSet = new Set(nCta > 0 && nCta <= w.length ? w.slice(firstCta) : []), sameSide = (a, b) => ctaSet.has(a) === ctaSet.has(b); /* a CTA nunca se mistura com a fala no mesmo bloco */
   const groups = []; const flush = () => { if (cur.length) { groups.push(cur.slice()); cur = []; } };
   w.forEach((x, i) => { /* acrescenta enquanto couber em ≤ 2 linhas de ≤ 4 palavras e ≤ 6 palavras; fecha em fim de frase */
-    if (cur.length && (!sameSide(cur[0], x) || cur.length >= (opts.v13 ? 5 : ZONE.maxCueWords) || !fitsBox(cur.concat([x]).map((y) => y.word.toUpperCase()), ZONE.fontPx))) flush();
+    if (cur.length && (!sameSide(cur[0], x) || cur.length >= (opts.premium ? 3 : opts.v13 ? 5 : ZONE.maxCueWords) || !fitsBox(cur.concat([x]).map((y) => y.word.toUpperCase()), px))) flush();
     cur.push(x); if (/[.!?]$/.test(x.word) || (/,$/.test(x.word) && cur.length >= 3) || i === w.length - 1) flush();
   });
   /* v10.7 — sem palavra solta: grupo de 1 palavra puxa a última do anterior (se o anterior tiver ≥ 4), ou se funde ao seguinte/anterior quando cabe */
-  const okGroup = (g) => fitsBox(g.map((y) => y.word.toUpperCase()), ZONE.fontPx) && g.length <= (opts.v13 ? 5 : ZONE.maxCueWords) && g.every((y) => sameSide(g[0], y));
+  const okGroup = (g) => fitsBox(g.map((y) => y.word.toUpperCase()), px) && g.length <= (opts.premium ? 3 : opts.v13 ? 5 : ZONE.maxCueWords) && g.every((y) => sameSide(g[0], y));
   for (let i = 0; i < groups.length && groups.length > 1; i++) { const g = groups[i]; if (g.length !== 1) continue; const pv = groups[i - 1], nx = groups[i + 1];
     if (pv && pv.length >= 4 && okGroup([pv[pv.length - 1]].concat(g))) { groups[i] = [pv.pop()].concat(g); }
     else if (nx && okGroup(g.concat(nx))) { groups.splice(i, 2, g.concat(nx)); i--; }
@@ -220,8 +221,9 @@ function buildSubtitles(words, sec, opts) {
   for (let i = 0; i < cues.length; i++) { const nx = cues[i + 1]; let end = Math.max(cues[i].end, cues[i].start + 0.32); if (nx) end = Math.min(end, nx.start - 0.02); else end = Math.min(sec, end + 0.25); cues[i].end = Number(Math.max(end, cues[i].start + 0.2).toFixed(3)); cues[i].start = Number(cues[i].start.toFixed(3)); }
   let wi = 0; cues.forEach((c) => { const idx = wi; wi += c.words.length; c.kind = idx >= firstCta ? "cta" : "fala"; }); /* a CTA é marcada pelas ÚLTIMAS palavras; ela SUBSTITUI a legenda (mesma caixa, 1 camada) */
   cues.forEach((c) => { c.parts = highlightParts(c); });
-  cues.forEach((c) => { const txt = c.parts.map((p) => p.text), L = balanceLines(txt, ZONE.fontPx) || wrapWords(txt, ZONE.fontPx); let k = 0; c.lines = L.map((l) => l.map(() => c.parts[k++])); }); /* linhas já com as partes (texto + destaque) */
-  return { cues, ass: toAss(cues), zone: zoneInfo() };
+  cues.forEach((c) => { const txt = c.parts.map((p) => p.text), L = balanceLines(txt, px) || wrapWords(txt, px); let k = 0; c.lines = L.map((l) => l.map(() => c.parts[k++])); }); /* linhas já com as partes (texto + destaque) */
+  if(opts.premium) for(const c of cues) c.fontPx=px;
+  return { cues, ass: toAss(cues), zone: {...zoneInfo(),fontPx:px,fontMinPx:px,lineH:opts.premium?56:ZONE.lineH} };
 }
 /* destaque de cor (#FFD700): palavras COMERCIAIS primeiro (CTA/ação/novidade), senão a palavra-chave mais longa que não seja funcional; máx. 1 por cue (2 se o cue tiver ≥ 5 palavras) */
 const HL = { rgb: ZONE.highlight, assBgr: "00D7FF", stroke: "#000000" };
@@ -236,7 +238,7 @@ function highlightParts(c) {
 function zoneInfo() { const z = ZONE; return { xPx: z.cx, yPx: z.cy, fontPx: z.fontPx, fontMinPx: z.fontMin, maxLineWords: z.maxLineWords, lineH: z.lineH, bboxPx: z.bbox.slice(), bandTopPx: z.bbox[1], bandBasePx: z.bbox[3], safeTopPx: Math.round(z.H * z.topo), safeBasePx: Math.round(z.H * z.base), strokePx: z.strokePx, maxLines: z.maxLines, font: z.font }; }
 const ts = (t) => { const m = Math.floor(t / 60), s = t % 60; return "0:" + String(m).padStart(2, "0") + ":" + s.toFixed(2).padStart(5, "0"); };
 function toAss(cues) {
-  const z = ZONE, zi = zoneInfo(); /* WrapStyle 2: sem quebra automática; as quebras (\N) vêm do módulo; Montserrat tem altura de linha natural ≈ 1,22 em ≈ 65,8 px a 54 px */
+  const z = {...ZONE,font:cues[0]?.fontPx?"Nexora Caption":ZONE.font,fontPx:cues[0]?.fontPx||ZONE.fontPx}, zi = zoneInfo(); /* WrapStyle 2: sem quebra automática; as quebras (\N) vêm do módulo; Montserrat tem altura de linha natural ≈ 1,22 em ≈ 65,8 px a 54 px */
   const head = "[Script Info]\nScriptType: v4.00+\nPlayResX: " + z.W + "\nPlayResY: " + z.H + "\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\nStyle: Cap," + z.font + " Bold," + z.fontPx + ",&H00FFFFFF,&H0000F0FF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1," + z.strokePx + "," + z.shadowPx + ",5,0,0,0,1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n";
   const clr = (hl, t) => (hl ? "{\\c&H" + HL.assBgr + "&}" + t + "{\\c&HFFFFFF&}" : t), esc = (t) => String(t).replace(/[{}\\]/g, "");
   return head + cues.map((c) => "Dialogue: 0," + ts(c.start) + "," + ts(c.end) + ",Cap,,0,0,0,," + "{\\an5\\pos(" + zi.xPx + "," + (c.yPx || zi.yPx) + ")}" + (c.lines || [(c.parts || [{ text: c.text, hl: false }])]).map((l) => l.map((p) => clr(p.hl, esc(p.text))).join(" ")).join("\\N")).join("\n") + "\n";
@@ -248,7 +250,7 @@ function validateSubtitles(sub, sec) {
   if (zi.safeBasePx < bb[3]) fails.push("caixa passa da zona segura de 72,5%"); if (bb[1] < zi.safeTopPx) fails.push("caixa acima da zona segura superior"); /* sem topo/rodapé: a caixa inteira fica no miolo do quadro */
   sub.cues.forEach((c, i) => {
     if (c.yPx != null && (!Number.isFinite(c.yPx) || c.yPx-90<zi.safeTopPx || c.yPx+90>zi.safeBasePx)) fails.push("fora da zona segura");
-    const L = c.lines || [[{ text: c.text }]], wmax = Math.max.apply(null, L.map((l) => estW(l.map((p) => p.text).join(" "), zi.fontPx))), h = L.length * z.lineH + 2 * z.strokePx + z.shadowPx;
+    const L = c.lines || [[{ text: c.text }]], wmax = Math.max.apply(null, L.map((l) => estW(l.map((p) => p.text).join(" "), zi.fontPx))), h = L.length * zi.lineH + 2 * z.strokePx + z.shadowPx;
     if (L.length > z.maxLines) fails.push("cue " + i + " com " + L.length + " linhas (máx. " + z.maxLines + ")");
     if (wmax + 2 * z.strokePx + 2 * z.shadowPx > bb[2] - bb[0] + 1e-6) fails.push("cue " + i + " mais larga que a caixa (" + Math.round(wmax) + " px)");
     if (h > bb[3] - bb[1]) fails.push("cue " + i + " mais alta que a caixa (" + h + " px)");

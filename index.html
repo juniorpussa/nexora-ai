@@ -1840,6 +1840,33 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                       <option value="universal">✨ Universal — CTA: "Clique no botão aqui embaixo e garanta o seu agora!"</option>
                     </select>
                   </div>
+                  <details id="nxReview"><summary>Roteiro V13.2 para vídeo já aprovado</summary>
+                    <p>Confirme as informações do anúncio e da cena inicial. A geração de texto não cria voz.</p>
+                    <p id="nxContext"></p>
+                    <label><input id="nxOffer" type="checkbox"> Preço ou promoção da ficha conferidos e vigentes</label>
+                    <select id="nxStrategy" aria-label="Estratégia adicional com evidência">
+                      <option value="">Automática</option>
+                      <option value="P02" data-proof="objection">Objeção</option>
+                      <option value="P03" data-proof="pain">Dor</option>
+                      <option value="P04" data-proof="before_after">Antes e depois demonstrado</option>
+                      <option value="P06" data-proof="review">Review fundamentado</option>
+                      <option value="P07" data-proof="reviews_verified">Prova social verificada</option>
+                      <option value="P08" data-proof="comparison">Comparação comprovada</option>
+                      <option value="P09" data-proof="gift">Presente</option>
+                      <option value="P10" data-proof="real_test">Teste registrado</option>
+                    </select>
+                    <input id="nxHook" placeholder="Gancho adicional comprovado na fonte" aria-label="Gancho com evidência">
+                    <input id="nxSource" placeholder="Fonte do SKU" aria-label="Fonte do SKU">
+                    <input id="nxFeature" placeholder="Diferencial confirmado" aria-label="Diferencial">
+                    <input id="nxBenefit" placeholder="Benefício permitido" aria-label="Benefício">
+                    <input id="nxScene" placeholder="O que aparece na abertura?" aria-label="Cena inicial">
+                    <select id="nxDest" aria-label="Destino confirmado"><option value="sacolinha">Sacolinha</option><option value="carrinho">Carrinho</option><option value="chat">WhatsApp</option><option value="direct">Direct</option><option value="bio">Bio</option><option value="loja">Loja</option></select>
+                    <label><input type="checkbox" id="nxVerified"> Conferi fonte, cena, diferencial, benefício e destino deste produto.</label>
+                    <div id="nxResult" aria-live="polite"></div>
+                    <label>Vídeo aprovado<input type="file" id="nxApproved" accept="video/mp4"></label>
+                    <button type="button" id="nxPlan">Avaliar roteiros sem gerar voz</button>
+                  </details>
+                  <script defer src="/nexora-132.js"></script>
                   <label for="inlineProductName" style="color:#fde047;">Qual é o produto? <span class="req-tag">OBRIGATÓRIO P/ GERAR NARRAÇÃO</span></label>
                   <div style="display:flex;gap:8px;flex-wrap:wrap;">
                     <input type="text" id="inlineProductName" style="flex:1;min-width:190px;" placeholder="Ex: Óculos de Sol / Tênis Esportivo / Perfume Árabe / Relógio" />
@@ -19146,7 +19173,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         const imgs = data.images.filter((u) => /^https:\/\//i.test(String(u))).slice(0, 12);
         const x = imgs.map((u) => (u === data.imageUrl && data.imageDataUrl ? data.imageDataUrl : ""));
         linkMsg("Analisando TODAS as fotos da galeria (descartando variações lado a lado)...", "#fde047");
-        window.NX_HANDLE_CAPTURE({ t: data.productName || data.pageTitle || "", d: data.visualDescription || "", s: data.specsSummary || "", i: imgs, x });
+        window.NX_HANDLE_CAPTURE({ price:data.price, discount:data.discount, attributes:data.attributes, restrictions:data.restrictions, t: data.productName || data.pageTitle || "", d: data.visualDescription || "", s: data.specsSummary || "", i: imgs, x });
         window.NX_PRODUCT_SPECS = { specsSummary: String(data.specsSummary || ""), restrictions: Array.isArray(data.restrictions) ? data.restrictions : [] };
         linkMsg(`Importado: ${data.productName || "produto"} — IA filtrando 1 única unidade e gerando os 2 ângulos PNG...`, "#86efac");
         return;

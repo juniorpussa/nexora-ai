@@ -1,6 +1,7 @@
 // NEXORA.AI — plano de NARRAÇÃO PT-BR + LEGENDAS do vídeo base (hidden-narration-engine.js). POST /api/hidden-narration
 // GRATUITO e PURO: não chama fornecedor, não debita créditos, não grava nada. Exige login (Bearer). Devolve o roteiro (conversão agressiva, sem "oi", CTA da sacolinha),
 // a voz (masculina/feminina por nicho, ids do catálogo de 60 vozes) e o corpo do submit_tts JÁ EXISTENTE em /api/generate — a síntese (paga) e a transcrição ficam no fluxo atual, com x-nx-intent: user.
+import commercial132 from "../../persuasion-132.cjs";
 import narr from "../../hidden-narration-engine.js";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization, x-nx-intent" };
@@ -19,6 +20,12 @@ export async function onRequestPost({ request, env }) {
   let b; try { b = await request.json(); } catch (_) { return json({ ok: false, error: "BAD_JSON" }, 400); }
   const sec = Number(b && b.durationSec); if (!narr.CHARS[sec]) return json({ ok: false, error: "NARRATION_DURATION", message: "Use 10, 15, 20 ou 30 s." }, 400);
   const title = String((b && b.title) || "").trim().slice(0, 200); if (title.length < 3) return json({ ok: false, error: "TITLE_REQUIRED" }, 400);
+  if (b.engine === "v13.2") {
+    const plan= commercial132.plan(b);
+    console.info("[NEXORA]", {version:plan.version,stage:"script",status:plan.status});
+    return json(plan,plan.ok?200:422);
+  }
+  if (b.engine && !["v13","p10","aida","legacy"].includes(b.engine)) return json({ok:false,error:"UNKNOWN_ENGINE"},400);
   const input = { title, description: String((b && b.description) || "").slice(0, 1200), category: String((b && b.category) || "").slice(0, 120) };
   /* v11.3 — dados do anúncio lidos pela página (título/descrição/especificações/preço/desconto/cupom/frete): só alimentam a copy do motor persuasivo se forem dados reais; tudo saneado */
   if (b && typeof b.specs === "string") input.specs = b.specs.slice(0, 600);

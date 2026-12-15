@@ -23,7 +23,9 @@
   const listing = { price: pm ? "R$ " + pm[1] : "", discount: dm ? dm[1] + "%" : "", cupom: /cupom/i.test(allTxt), frete: /frete gr[aá]tis/i.test(allTxt) };
   if (TITULO.length < 3) TITULO = (prompt("Não achei o produto na página. Título REAL do produto (fallback):", "") || "").trim();
   if (TITULO.length < 3) return console.error("Título obrigatório (mín. 3 caracteres) — nada foi cobrado.");
-  const facts = {}; /* sem diferenciais/benefícios VERIFICADOS o roteiro não inventa atributos (só gatilho + nome + dados reais do anúncio) */
+  // O utilitário legado só recebe os fatos explicitamente confirmados do mesmo produto.
+  const reviewed=window.NX_REVIEWED_COPY;
+  const facts=reviewed?.title===TITULO && reviewed.confirmed===true ? reviewed.facts : {diferenciais:[],beneficios:[]};
   console.log("[narração10s] dados lidos da página:", JSON.stringify({ titulo: TITULO, link: LINK || "(sem link)", descricaoChars: DESC.length, preco: listing.price || "—", desconto: listing.discount || "—", cupom: listing.cupom, frete: listing.frete }));
   const SEC = 10, say = (...a) => console.log("[narração10s]", ...a), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const tk = Object.keys(localStorage).find((k) => k.includes("auth-token")); let bearer = ""; try { bearer = JSON.parse(localStorage.getItem(tk)).access_token || ""; } catch (_) { /* sem login */ }
