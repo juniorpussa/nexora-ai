@@ -52,12 +52,15 @@ const countCuts = (p) => p.split("\n").filter((l) => /^\[\d/.test(l)).reduce((a,
         ["whip-pan no prompt", good.replace("a dramatic angled close shot of the label side", "a whip-pan to a dramatic angled close shot of the label side")],
     ["efeito de espelhamento", good.replace("a dramatic angled close shot of the label side", "a mirrored transition of the hands")],
     ["sem trilha instrumental forte", good.replace("a powerful, immersive, dynamic instrumental", "a quiet")],
-    ["sem whoosh em cada troca de cena", good.replace("a loud, clean, crisp, prominent whoosh sound effect on every scene change", "a quiet scene change")],
+    ["sem whoosh em cada troca de cena", good.replace("a very loud, clean, razor-sharp, cutting whoosh sound effect on every scene change", "a quiet scene change")],
     ["sem a trava anti-espelho/mosaico/duplicação", good.split("no mirror effect, no kaleidoscope, no mosaic, no split-screen, no duplicated or repeated product, person or scene in any shot or transition").join("no extras")],
     ["sem a trava contra borda espelhada/duplicação/sobreposição de quadro", good.split("every cut and camera move shows one single full-frame image: no mirrored or reflected edges, no side or top duplication of the picture, no frame overlap, no ghosting, no double exposure and no edge stretching").join("no extras")],
     ["sem a trava de despejo (conteúdo só no copo)", good.split("when powder or any content is scooped, measured or prepared, it is poured only into the shaker, glass or preparation container, never poured or returned into the original tub, jar, pouch or packaging").join("no extras")],
     ["devolve o pó para o pote", good.replace("a medium shot of the product rotating slowly", "the powder pours back into the tub in a medium shot")],
     ["sem whoosh marcado na saída da abertura", good.replace("a distinctly marked, sharp whoosh right at the cut out of the opening product shot (around 1.5 seconds)", "a soft ambience")],
+    ["sem a trava de composição assimétrica/natural", good.split("natural asymmetric composition of a real environment in every shot: no symmetrical, mirrored or reflected background, walls, floor or ceiling, no twin halves and no kaleidoscopic or tiled patterns, always off-center organic framing").join("no extras")],
+    ["fecho sem variedade (hero estático no banco)", good.replace("the product returns in a fresh angle on", "the product stays perfectly still on").replace(/; 2 quick cuts in this block: cut 1 is a fast push-in[^\n]*/, ".")],
+    ["whoosh fraco (sem a versão muito alta e cortante)", good.split("very loud, clean, razor-sharp, cutting whoosh").join("soft whoosh")],
     ["abertura com rosto/selfie em vez de produto", good.replace("no face and no selfie framing in this opening shot", "a selfie of the creator")],
     ["efeito caleidoscópio real no prompt", good.replace("a medium shot of the product rotating slowly", "a kaleidoscope view of the whole action")],
     ["sem zoom rápido na troca de cena", good.replace("fast dynamic zoom-in of about 5-12%", "slow drift")],
@@ -69,7 +72,7 @@ const countCuts = (p) => p.split("\n").filter((l) => /^\[\d/.test(l)).reduce((a,
   ];
   neg.forEach(([nome, p]) => { const v = v10(p), caught = !v.ok; if (!caught) bad++; console.log("  " + (caught ? "✔" : "✘") + " validador reprova: " + nome + (caught ? " → " + v.fails[0] : "")); });
   /* regra de SIMILARIDADE isolada: blocos 2 e 3 com rótulos de foco DIFERENTES mas corpo igual (>50% das palavras) — só ela pode reprovar */
-  const coreOf = (l) => l.replace(/^\[[^\]]+\]\s*/, "").replace(/^[^:]*:\s*/, "").split(/;\s*\d+ quick cuts|;\s*one continuous/)[0];
+  const coreOf = (l) => l.replace(/^\[[^\]]+\]\s*/, "").replace(/^[^:]*:\s*/, "").split(/;\s*\d+ quick cuts|;\s*a single quick shot/)[0];
   const sim = lines.slice(); sim[3] = sim[3].replace(/^(\[[^\]]+\]).*$/, (m, t) => t + " Practical demonstration: " + coreOf(sim[2]) + "."); 
   const vs = v10(sim.join("\n")), onlySim = !vs.ok && vs.fails.length === 1 && /conteúdo semelhante/.test(vs.fails[0]);
   chk("similaridade >50% entre blocos de focos diferentes reprovada SOZINHA → " + vs.fails.join(" | "), onlySim);

@@ -240,6 +240,7 @@ function timeline(d) {
 const T = (x) => Number(x).toFixed(1) + "s";
 /* cortes extras por bloco central (soma = cortes − blocos); demo/detalhe recebem primeiro */
 function allocateExtra(R) {
+  if (R.cuts === 10 && R.blocks === 6) return [0, 1, 1, 1, 0, 1]; /* 10 s: abertura 1 + contexto 2 + demo 2 + detalhe 2 + atmosfera 1 + fecho 2 = 10 */
   const extra = R.cuts - R.blocks, a = new Array(R.blocks).fill(0), ph = PHASES[R.blocks - 2], pref = [];
   ph.forEach((p, i) => { if (/demo|detail/.test(p)) pref.push(i + 1); }); ph.forEach((p, i) => { if (pref.indexOf(i + 1) < 0) pref.push(i + 1); });
   for (let i = 0; i < extra; i++) a[pref[i % pref.length]]++; return a;
@@ -259,26 +260,27 @@ function phaseText(p, B) {
   return { main: main, subs: SUBS[p] };
 }
 const NO_TRANSITIONS = "no whip-pan, no blur, no mirrored transitions";
-const SCENE_FX = "every scene change is a hard cut punched with a fast dynamic zoom-in of about 5-12% over 0.1-0.3 seconds and a loud, clean, crisp, prominent whoosh";
+const SCENE_FX = "every scene change is a hard cut punched with a fast dynamic zoom-in of about 5-12% over 0.1-0.3 seconds and a very loud, clean, razor-sharp, cutting whoosh";
 const NO_MIRROR = "no mirror effect, no kaleidoscope, no mosaic, no split-screen, no duplicated or repeated product, person or scene in any shot or transition";
 const NO_REFLECT = "every cut and camera move shows one single full-frame image: no mirrored or reflected edges, no side or top duplication of the picture, no frame overlap, no ghosting, no double exposure and no edge stretching";
 const NO_BACKFLOW = "when powder or any content is scooped, measured or prepared, it is poured only into the shaker, glass or preparation container, never poured or returned into the original tub, jar, pouch or packaging";
+const NO_SYMMETRY = "natural asymmetric composition of a real environment in every shot: no symmetrical, mirrored or reflected background, walls, floor or ceiling, no twin halves and no kaleidoscopic or tiled patterns, always off-center organic framing";
 const NO_HUD = "no camera or phone interface, no HUD, no icons, no menus, no buttons, no grid lines, no focus brackets, no recording indicators, no distorted screen text";
 function assemble(B0, d) {
   const B = normalizeBrief(B0), R = RULER[d], b = timeline(d), alloc = allocateExtra(R), last = R.blocks - 1, phases = PHASES[R.blocks - 2], lines = [];
-  const open = "Vertical 9:16 high-energy commercial UGC video, " + d + " seconds total, shot as vertical commercial footage with natural lighting and crisp contrast, with a clean frame and no camera interface, matching the exact product from the reference image (" + B.productVisualAnchor + "). Product-first direction: the product is the absolute star of every main shot, rotating smoothly and continuously as the camera advances with dynamic zooms, in a high-end commercial product photography look with clean soft light, gentle rim light, razor-sharp details and a rigid, unchanging shape. Fast-paced, high-energy commercial editing with " + R.cuts + " dynamic cuts, hard cuts only (" + NO_TRANSITIONS + "; " + NO_MIRROR + "; " + NO_REFLECT + "): " + SCENE_FX + ", a powerful dynamic soundtrack follows the rhythm of the cuts and zooms, a constant fast rhythm of short cuts of about 1 second each (never one slow or static shot), and quick camera push-ins inside each shot. High visual diversity: every shot changes angle, scene and lighting effect around the real product (angled label close, real surface of the niche, dramatic light, soft smoke, water ripples or a pedestal) without ever altering the label or the shape of the product:";
+  const open = "Vertical 9:16 high-energy commercial UGC video, " + d + " seconds total, shot as vertical commercial footage with natural lighting and crisp contrast, with a clean frame and no camera interface, matching the exact product from the reference image (" + B.productVisualAnchor + "). Product-first direction: the product is the absolute star of every main shot, rotating smoothly and continuously as the camera advances with dynamic zooms, in a high-end commercial product photography look with clean soft light, gentle rim light, razor-sharp details and a rigid, unchanging shape. Fast-paced, high-energy commercial editing with " + R.cuts + " dynamic cuts, hard cuts only (" + NO_TRANSITIONS + "; " + NO_MIRROR + "; " + NO_REFLECT + "; " + NO_SYMMETRY + "): " + SCENE_FX + ", a powerful dynamic soundtrack follows the rhythm of the cuts and zooms, a constant fast rhythm of short cuts of about 1 second each (never one slow or static shot), and quick camera push-ins inside each shot. High visual diversity: every shot changes angle, scene and lighting effect around the real product (angled label close, real surface of the niche, dramatic light, soft smoke, water ripples or a pedestal) without ever altering the label or the shape of the product:";
   for (let i = 0; i < R.blocks; i++) {
     const t = "[" + T(b[i]) + "-" + T(b[i + 1]) + "]"; let body;
     if (i === 0) body = "Opening product close-up: a clean, razor-sharp commercial view of the product alone in frame from the very first frame, under soft studio light with gentle rim light, with a smooth slow zoom-in; no face and no selfie framing in this opening shot, and any people appear later only as background context figures";
-    else if (i === last) body = "Hero close: a clean, stable framing of the product, perfectly still on " + B.heroClosingSurface + ", sharp and centered in the upper-middle safe area with a soft contact shadow, with a very slow gentle push-in and clean empty space around it for the call-to-action";
+    else if (i === last) body = "Hero close: the product returns in a fresh angle on " + B.heroClosingSurface + ", sharp and centered in the upper-middle safe area with a soft contact shadow and clean empty space around it for the call-to-action" + (alloc[i] ? "; " + (alloc[i] + 1) + " quick cuts in this block: cut 1 is a fast push-in from a low three-quarter angle with a warm rim light from one side, cut 2 is a final higher angle with a cool backlight and a gentle light sweep across the finish, in a natural off-center composition different from every earlier shot" : "");
     else {
       const x = phaseText(phases[i - 1], B), n = alloc[i];
-      body = x.main + (n ? "; " + (n + 1) + " quick cuts in this block: cut 1 is " + x.subs[0] + ", cut 2 is " + x.subs[1] + (n >= 2 ? ", and cut 3 is " + x.subs[2] : "") : "; one continuous handheld shot");
+      body = x.main + (n ? "; " + (n + 1) + " quick cuts in this block: cut 1 is " + x.subs[0] + ", cut 2 is " + x.subs[1] + (n >= 2 ? ", and cut 3 is " + x.subs[2] : "") : "; a single quick shot with a fast zoom");
     }
     lines.push(t + " " + body + ".");
   }
-  const audio = "Audio: " + B.musicStyle + ", driving the rhythm of every cut and zoom and building energy toward the hero close, with a loud, clean, crisp, prominent whoosh sound effect on every scene change and a distinctly marked, sharp whoosh right at the cut out of the opening product shot (around 1.5 seconds), and the natural ambient sounds of the scene (" + B.audioAtmosphere + "); no narration, no voice, no lyrics.";
-  const rules = "STRICT RULES: People appear only as background or context figures doing natural activities of the setting and never hold, open, pour or interact with the product, the product always rests on a real surface with a soft contact shadow or rotates in place with no floating objects and no broken physics, no spoken words, no lip-sync talking, no subtitles, no on-screen text, no overlaid captions or titles, " + NO_HUD + ", no prices, no watermarks, no extra logos, " + NO_MIRROR + ", " + NO_REFLECT + ", " + NO_BACKFLOW + ", hard cuts only, any glass, bottle or shaker in use visibly contains its liquid and is never empty, keep the product 100% visually consistent with the reference image (rigid object, same shape, colors and component count, no morphing).";
+  const audio = "Audio: " + B.musicStyle + ", driving the rhythm of every cut and zoom and building energy toward the hero close, with a very loud, clean, razor-sharp, cutting whoosh sound effect on every scene change and a distinctly marked, sharp whoosh right at the cut out of the opening product shot (around 1.5 seconds), and the natural ambient sounds of the scene (" + B.audioAtmosphere + "); no narration, no voice, no lyrics.";
+  const rules = "STRICT RULES: People appear only as background or context figures doing natural activities of the setting and never hold, open, pour or interact with the product, the product always rests on a real surface with a soft contact shadow or rotates in place with no floating objects and no broken physics, no spoken words, no lip-sync talking, no subtitles, no on-screen text, no overlaid captions or titles, " + NO_HUD + ", no prices, no watermarks, no extra logos, " + NO_MIRROR + ", " + NO_REFLECT + ", " + NO_SYMMETRY + ", " + NO_BACKFLOW + ", hard cuts only, any glass, bottle or shaker in use visibly contains its liquid and is never empty, keep the product 100% visually consistent with the reference image (rigid object, same shape, colors and component count, no morphing).";
   return [open].concat(lines, [audio, rules, "Timeline lock: total runtime [0.0s-" + d + ".0s]"]).join("\n");
 }
 
@@ -292,7 +294,7 @@ function validateHiddenPrompt(prompt, durationSec) {
   const p = String(prompt || ""), d = Number(durationSec), fails = [];
   if (!/Vertical 9:16/.test(p)) fails.push("falta 'Vertical 9:16'");
   if (!/background or context figures/.test(p) || !/never hold, open, pour or interact with the product/.test(p)) fails.push("falta a regra: pessoas só no contexto/fundo, sem interagir com o produto");
-  if (!/loud, clean, crisp, prominent whoosh/.test(p) || !/rotates? slowly|rotating smoothly and continuously/.test(p)) fails.push("falta whoosh alto ou rotação contínua do produto");
+  if (!/very loud, clean, razor-sharp, cutting whoosh/.test(p) || !/rotates? slowly|rotating smoothly and continuously/.test(p)) fails.push("falta whoosh alto ou rotação contínua do produto");
   if (!/reference image/i.test(p)) fails.push("falta 'reference image'");
   if (!/no spoken words, no lip-sync talking, no subtitles, no on-screen text/.test(p)) fails.push("falta a trava completa 'no spoken words, no lip-sync talking, no subtitles, no on-screen text'");
   if (!p.endsWith(d + ".0s]")) fails.push("não termina exatamente em '" + d + ".0s]'");
@@ -308,8 +310,10 @@ function validateHiddenPrompt(prompt, durationSec) {
   if (!/distinctly marked, sharp whoosh right at the cut out of the opening product shot/.test(p)) fails.push("falta o whoosh marcado na saída da abertura");
   if (!/short cuts of about 1 second each/.test(p) || !/High visual diversity/.test(p)) fails.push("falta o ritmo rápido de cortes curtos e a diversidade visual de ângulos/cenários/efeitos");
   if (d === 10 && /one continuous/.test(p)) fails.push("plano único/lento em vídeo curto (todo bloco deve ter vários cortes)");
+  if (p.indexOf(NO_SYMMETRY) < 0) fails.push("falta a trava de composição assimétrica/natural (sem simetria artificial ou fundo/teto espelhado)");
+  if (!/Hero close: the product returns in a fresh angle/.test(p) || (d === 10 && !/Hero close:[^\n]*2 quick cuts/.test(p))) fails.push("fecho estático/repetido: o hero final deve voltar em ângulo novo e, em 10 s, com 2 cortes variados");
   if (!/Opening product close-up/.test(p) || !/no face and no selfie framing/.test(p)) fails.push("falta a abertura 100% no produto (close comercial, sem rosto/selfie)");
-  const edit = p.split(NO_TRANSITIONS).join(" ").split(NO_MIRROR).join(" ").split(NO_REFLECT).join(" "), fe = edit.match(FORBIDDEN_EDIT); if (fe) fails.push("efeito de transição proibido no prompt: “" + fe[0] + "”");
+  const edit = p.split(NO_TRANSITIONS).join(" ").split(NO_MIRROR).join(" ").split(NO_REFLECT).join(" ").split(NO_SYMMETRY).join(" "), fe = edit.match(FORBIDDEN_EDIT); if (fe) fails.push("efeito de transição proibido no prompt: “" + fe[0] + "”");
   if (!/absolute star of every main shot/i.test(p)) fails.push("falta a diretriz produto-estrela");
   GRAMMAR_BAD.forEach((g) => { const m = p.match(g[0]); if (m) fails.push(g[1] + ": “" + m[0] + "”"); });
   const R = RULER[d];
@@ -319,7 +323,7 @@ function validateHiddenPrompt(prompt, durationSec) {
     const texts = body.map((l) => l.replace(/^\[[^\]]+\]\s*/, "")), foci = texts.map((t) => t.split(/[:;,]/)[0]);
     if (new Set(foci).size !== foci.length) fails.push("blocos com o mesmo foco repetido");
     /* variação REAL de conteúdo: o corpo do bloco (sem o rótulo inicial) não pode se parecer com o de outro bloco central */
-    const core = texts.map((t) => words(t.replace(/^[^:]*:\s*/, "").split(/;\s*\d+ quick cuts|;\s*one continuous/)[0])), mid = [];
+    const core = texts.map((t) => words(t.replace(/^[^:]*:\s*/, "").split(/;\s*\d+ quick cuts|;\s*a single quick shot/)[0])), mid = [];
     for (let i = 1; i < core.length - 1; i++) mid.push(i);
     for (let a = 0; a < mid.length; a++) for (let c = a + 1; c < mid.length; c++) { const j = jaccard(core[mid[a]], core[mid[c]]); if (j > 0.5) fails.push("blocos " + (mid[a] + 1) + " e " + (mid[c] + 1) + " com conteúdo semelhante (" + Math.round(j * 100) + "%)"); }
     /* cortes extras: cada descrição de corte é única em todo o prompt */
