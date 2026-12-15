@@ -11,6 +11,8 @@
     if (root.NX_HV_NARR) return Promise.resolve(root.NX_HV_NARR);
     return new Promise(function (res, rej) { var s = document.createElement("script"); s.src = NARR_SRC + "?v=" + Date.now(); s.onload = function () { root.NX_HV_NARR ? res(root.NX_HV_NARR) : rej(new Error("NARR_NOT_LOADED")); }; s.onerror = function () { rej(new Error("NARR_LOAD_FAILED")); }; document.head.appendChild(s); });
   }
+  var AIDA_LIB_SRC = "/hidden-aida-library.js", AIDA_SRC = "/hidden-aida-engine.js";
+  function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement("script"); s.src = src + "?v=" + Date.now(); s.onload = res; s.onerror = function () { rej(new Error("LOAD_FAILED " + src)); }; document.head.appendChild(s); }); }
   function noiseBuffer(ctx) { var n = Math.floor(ctx.sampleRate * 1.2), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return b; }
   /* whoosh: ruído com varredura de banda 150→4200 Hz, ataque rápido, pico no corte; vai DIRETO ao mestre (nunca passa pelo ganho da trilha) */
   function whoosh(ctx, dest, noise, t, peak) {
@@ -26,9 +28,12 @@
   /* opts: { videoBlob, voiceUrl, words (chunks do Whisper), sec (10), track:{path}|null, cutTimes?, native?:false, onStatus? } */
   async function compose(opts) {
     var N = await loadNarr(), say = opts.onStatus || function () {}, sec = Number(opts.sec) || 10;
-    var fin = N.finalizeNarration(opts.words, sec, { cutTimes: opts.cutTimes });
+    var aida = opts.profile === "aida"; if (aida) { await loadScript(AIDA_LIB_SRC); await loadScript(AIDA_SRC); }
+    var fin = N.finalizeNarration(opts.words, sec, { cutTimes: opts.cutTimes, profile: aida ? "aida" : undefined, cta: opts.cta });
     if (!fin.subtitleCheck.ok) throw new Error("LEGENDAS_REPROVADAS: " + fin.subtitleCheck.fails.join("; "));
+    if (aida && !fin.timing.ok) throw new Error("FALA_FORA_DA_JANELA: " + fin.timing.fails.join("; ") + " → reescrever (rewriteForTiming), sem cortar nem acelerar a voz");
     if (!fin.voiceFits) throw new Error("FALA_NAO_CABE: " + fin.speech.durationSec + " s > " + sec + " s (encurte o roteiro)");
+    try { if (root.document && document.fonts) await document.fonts.load("bold 54px Montserrat"); } catch (e) { /* usa a fonte reserva */ }
     var AC = root.AudioContext || root.webkitAudioContext, ctx = new AC(); await ctx.resume();
     say("decodificando voz e trilha…");
     var voice = await fetchBuf(ctx, opts.voiceUrl), music = opts.track && opts.track.path ? await fetchBuf(ctx, opts.track.path) : null;
@@ -57,19 +62,24 @@
     var noise = noiseBuffer(ctx); fin.mix.whooshBus.events.forEach(function (e) { whoosh(ctx, master, noise, t0 + e.t, 0.85); });
     if (opts.native) { var ns = ctx.createMediaElementSource(v), ng = ctx.createGain(); ng.gain.value = 0.7; ns.connect(ng); ng.connect(master); }
     /* vídeo + legendas (mesma tipografia para fala e CTA; sem zoom/pop) */
-    var cues = fin.subtitles.cues, cx = (1080 * (1 - 0.17) / 2 + 20) * K, cy = zi.yPx * K, fs = zi.fontPx * K;
+    var cues = fin.subtitles.cues, cx = zi.xPx * K, cy = zi.yPx * K, bbW = (zi.bboxPx[2] - zi.bboxPx[0]) * K, sw = zi.strokePx * K, FONT = '"Montserrat", "Arial Black", Arial, Helvetica, sans-serif';
+    /* perfil TikTok Shop: 54 px (reduz até 48 px se a medição REAL no navegador passar da caixa), Montserrat Bold, contorno preto 4 px + sombra, linhas de 65 px, centro (480,780), 1 camada por vez */
+    function fitFont(lines) { var px = zi.fontPx * K, minPx = 48 * K, ok = false; while (!ok) { g.font = "bold " + px + "px " + FONT; ok = lines.every(function (l) { return g.measureText(l.map(function (p) { return p.text; }).join(" ")).width + 2 * sw + 2 * 2 * K <= bbW; }); if (!ok) { if (px <= minPx) break; px = Math.max(minPx, px - 2 * K); } } return px; }
     function draw() {
       g.drawImage(v, 0, 0, Wc, Hc); var t = v.currentTime, c = null; for (var i = 0; i < cues.length; i++) { if (t >= cues[i].start && t < cues[i].end) { c = cues[i]; break; } }
       if (c) {
-        g.font = "bold " + fs + "px Arial, Helvetica, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; g.lineJoin = "round"; g.miterLimit = 2;
-        var parts = c.parts || [{ text: c.text, hl: false }], sp = g.measureText(" ").width, tw = 0, i2, x;
-        for (i2 = 0; i2 < parts.length; i2++) { parts[i2].w = g.measureText(parts[i2].text).width; tw += parts[i2].w + (i2 ? sp : 0); }
-        x = cx - tw / 2;
-        for (i2 = 0; i2 < parts.length; i2++) {
-          g.lineWidth = 3.5 * K * 2; g.strokeStyle = "#000"; g.shadowColor = "rgba(0,0,0,0.75)"; g.shadowBlur = 0; g.shadowOffsetX = 0; g.shadowOffsetY = 2.5 * K * 2;
-          g.strokeText(parts[i2].text, x, cy); g.shadowColor = "transparent"; g.shadowOffsetY = 0;
-          g.fillStyle = parts[i2].hl ? (N.HL ? N.HL.rgb : "#FFD400") : "#fff"; g.fillText(parts[i2].text, x, cy); x += parts[i2].w + sp;
-        }
+        var lines = c.lines || [c.parts || [{ text: c.text, hl: false }]], px = fitFont(lines), lh = zi.lineH * K * (px / (zi.fontPx * K));
+        g.font = "bold " + px + "px " + FONT; g.textAlign = "left"; g.textBaseline = "middle"; g.lineJoin = "round"; g.miterLimit = 2;
+        lines.forEach(function (parts, li) {
+          var sp = g.measureText(" ").width, tw = 0, i2, x, y = cy + (li - (lines.length - 1) / 2) * lh;
+          for (i2 = 0; i2 < parts.length; i2++) { parts[i2].w = g.measureText(parts[i2].text).width; tw += parts[i2].w + (i2 ? sp : 0); }
+          x = cx - tw / 2;
+          for (i2 = 0; i2 < parts.length; i2++) {
+            g.lineWidth = 2 * sw; g.strokeStyle = "#000000"; g.shadowColor = "rgba(0,0,0,0.75)"; g.shadowBlur = 0; g.shadowOffsetX = 0; g.shadowOffsetY = 2 * K;
+            g.strokeText(parts[i2].text, x, y); g.shadowColor = "transparent"; g.shadowOffsetY = 0;
+            g.fillStyle = parts[i2].hl ? (N.HL ? N.HL.rgb : "#FFD700") : "#FFFFFF"; g.fillText(parts[i2].text, x, y); x += parts[i2].w + sp;
+          }
+        });
       }
     }
     var running = true, raf = function () { if (!running) return; draw(); if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(raf); else requestAnimationFrame(raf); }; raf();

@@ -175,47 +175,67 @@ function defaultCutTimes(sec) { /* aproximação: fronteiras dos blocos do motor
 }
 
 /* ───────── 6) LEGENDAS dinâmicas curtas em ZONA SEGURA, abaixo do produto/rótulo ───────── */
-const ZONE = { W: 1080, H: 1920, topo: 0.18, base: 0.725, margemDir: 0.17, bandTop: 0.62, bandBase: 0.715, yCenter: 0.665, fontPx: 46 }; /* produto ancorado em ≤ 0,60 (CLAUDE.md v7.5): a faixa fica abaixo da base do produto */
+/* PERFIL DE LEGENDAS TIKTOK SHOP (NEXORA_AI_Padrao_Legendas_TikTok_Shop.pdf v1.0 — padrão INTERNO recomendado, não exigência oficial do TikTok; validar em celulares reais com a âncora de compra ativa).
+ * 1080×1920 • Montserrat Bold 54 px (48–60) • contorno preto 4 px • #FFFFFF com destaque #FFD700 • altura de linha 65 px • centro X=480 / Y=780 • caixa 660×180 em X 150–810, Y 690–870 • máx. 2 linhas •
+ * 1 camada por vez • sem topo/rodapé • CTA substitui a legenda na MESMA caixa. Só para o perfil TikTok Shop (os perfis das outras plataformas ficam no NX_V5 e não são tocados). */
+const ZONE = { W: 1080, H: 1920, font: "Montserrat", fontPx: 54, fontMin: 48, fontMax: 60, strokePx: 4, shadowPx: 2, lineH: 65, cx: 480, cy: 780, bbox: [150, 690, 810, 870], maxLines: 2, maxCueWords: 6, color: "#FFFFFF", highlight: "#FFD700", topo: 0.18, base: 0.725 };
+/* largura ESTIMADA (conservadora) de Montserrat Bold em caixa-alta: letras 0,70 em; espaço 0,32 em; pontuação 0,32 em. O navegador mede o real (hidden-compose) e reduz a fonte até 48 px se preciso. */
+const estW = (text, px) => { let w = 0; for (const ch of String(text)) w += (ch === " " ? 0.32 : /[.,!?;:'’-]/.test(ch) ? 0.32 : 0.70) * (px || ZONE.fontPx); return w; };
+const boxW = () => ZONE.bbox[2] - ZONE.bbox[0], inkW = () => boxW() - 2 * ZONE.strokePx - 2 * ZONE.shadowPx; /* contorno e sombra entram na medição do bloco */
+function wrapWords(ws, px) { /* quebra gulosa em linhas que cabem na caixa; devolve array de arrays de palavras */
+  const lines = []; let cur = [];
+  ws.forEach((w) => { const t = cur.concat([w]).join(" "); if (cur.length && estW(t, px) > inkW()) { lines.push(cur); cur = [w]; } else cur.push(w); }); if (cur.length) lines.push(cur); return lines;
+}
+const fitsBox = (ws, px) => { const L = wrapWords(ws, px); return L.length <= ZONE.maxLines && L.every((l) => estW(l.join(" "), px) <= inkW()); };
 function buildSubtitles(words, sec, opts) {
-  opts = opts || {}; const w = normalizeWords(words), cues = []; let cur = [];
+  opts = opts || {}; const w = normalizeWords(words), cues = [], ctaText = norm(opts.cta || CTA); let cur = [];
   const flush = () => { if (cur.length) { cues.push({ text: cur.map((x) => x.word).join(" ").toUpperCase(), start: cur[0].start, end: cur[cur.length - 1].end, words: cur.slice() }); cur = []; } };
-  w.forEach((x, i) => { cur.push(x); const chars = cur.map((y) => y.word).join(" ").length; if (cur.length >= 3 || chars >= 18 || /[.!?]$/.test(x.word) || (/,$/.test(x.word) && cur.length >= 2) || i === w.length - 1) flush(); });
+  w.forEach((x, i) => { /* acrescenta enquanto couber em ≤ 2 linhas e ≤ 6 palavras; fecha em fim de frase */
+    if (cur.length && (cur.length >= ZONE.maxCueWords || !fitsBox(cur.concat([x]).map((y) => y.word.toUpperCase()), ZONE.fontPx))) flush();
+    cur.push(x); if (/[.!?]$/.test(x.word) || (/,$/.test(x.word) && cur.length >= 3) || i === w.length - 1) flush();
+  });
   for (let i = 0; i < cues.length; i++) { const nx = cues[i + 1]; let end = Math.max(cues[i].end, cues[i].start + 0.32); if (nx) end = Math.min(end, nx.start - 0.02); else end = Math.min(sec, end + 0.25); cues[i].end = Number(Math.max(end, cues[i].start + 0.2).toFixed(3)); cues[i].start = Number(cues[i].start.toFixed(3)); }
-  const nCta = CTA.split(" ").length, firstCta = w.length - nCta; let wi = 0; cues.forEach((c) => { const idx = wi; wi += c.words.length; c.kind = idx >= firstCta ? "cta" : "fala"; });
-  cues.forEach((c) => { c.parts = highlightParts(c); }); /* a CTA é marcada pelas ÚLTIMAS palavras do texto; deve cair nos 2 s finais (endGapSec do finalizeNarration avisa se a fala terminar cedo) */
+  const nCta = ctaText.split(" ").length, firstCta = w.length - nCta; let wi = 0; cues.forEach((c) => { const idx = wi; wi += c.words.length; c.kind = idx >= firstCta ? "cta" : "fala"; }); /* a CTA é marcada pelas ÚLTIMAS palavras; ela SUBSTITUI a legenda (mesma caixa, 1 camada) */
+  cues.forEach((c) => { c.parts = highlightParts(c); });
+  cues.forEach((c) => { const L = wrapWords(c.parts.map((p) => p.text), ZONE.fontPx); let k = 0; c.lines = L.map((l) => l.map(() => c.parts[k++])); }); /* linhas já com as partes (texto + destaque) */
   return { cues, ass: toAss(cues), zone: zoneInfo() };
 }
-/* destaque de cor: 1 palavra-chave por cue (a mais longa que nao seja palavra funcional); na CTA, "sacolinha". Cor unica de enfase (amarelo), contorno e sombra nitidos. */
-const HL = { rgb: "#FFD400", assBgr: "00D4FF", stroke: "#000000" };
+/* destaque de cor (#FFD700): palavras COMERCIAIS primeiro (CTA/ação/novidade), senão a palavra-chave mais longa que não seja funcional; máx. 1 por cue (2 se o cue tiver ≥ 5 palavras) */
+const HL = { rgb: ZONE.highlight, assBgr: "00D7FF", stroke: "#000000" };
+const COMMERCIAL = new Set("sacolinha garanta garante escolha escolhe novidade favorito favorita praticidade detalhe detalhes conheça conheca confira descubra experimente aproveite presenteie qualidade diferencial".split(" "));
 const STOP = new Set("a o as os um uma uns umas de da do das dos em na no nas nos por pra para com sem que se e é ou mas isso esse essa esses essas aqui ali já só mais muito muita bem seu sua seus suas meu minha eu você voce tá ta né ne ao aos à às pelo pela como quando onde também tambem".split(" "));
 function highlightParts(c) {
-  const ws = c.text.split(" "), clean = (w) => w.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase(); let k = -1, best = 0;
-  if (c.kind === "cta") k = ws.findIndex((w) => clean(w) === "sacolinha");
-  if (k < 0) ws.forEach((w, i) => { const cw = clean(w); if (!STOP.has(cw) && cw.length >= 4 && cw.length > best) { best = cw.length; k = i; } });
-  return ws.map((w, i) => ({ text: w, hl: i === k }));
+  const ws = c.text.split(" "), clean = (w) => w.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase(), pick = new Set(); let best = -1, bl = 0;
+  ws.forEach((w, i) => { const cw = clean(w); if (COMMERCIAL.has(cw)) pick.add(i); else if (!STOP.has(cw) && cw.length >= 4 && cw.length > bl) { bl = cw.length; best = i; } });
+  if (!pick.size && best >= 0) pick.add(best); const max = ws.length >= 5 ? 2 : 1; const keep = Array.from(pick).slice(0, max);
+  return ws.map((w, i) => ({ text: w, hl: keep.indexOf(i) >= 0 }));
 }
-function zoneInfo() { const z = ZONE; return { yPx: Math.round(z.H * z.yCenter), bandTopPx: Math.round(z.H * z.bandTop), bandBasePx: Math.round(z.H * z.bandBase), safeTopPx: Math.round(z.H * z.topo), safeBasePx: Math.round(z.H * z.base), marginRightPx: Math.round(z.W * z.margemDir), fontPx: z.fontPx }; }
+function zoneInfo() { const z = ZONE; return { xPx: z.cx, yPx: z.cy, fontPx: z.fontPx, lineH: z.lineH, bboxPx: z.bbox.slice(), bandTopPx: z.bbox[1], bandBasePx: z.bbox[3], safeTopPx: Math.round(z.H * z.topo), safeBasePx: Math.round(z.H * z.base), strokePx: z.strokePx, maxLines: z.maxLines, font: z.font }; }
 const ts = (t) => { const m = Math.floor(t / 60), s = t % 60; return "0:" + String(m).padStart(2, "0") + ":" + s.toFixed(2).padStart(5, "0"); };
 function toAss(cues) {
-  const z = ZONE, zi = zoneInfo(), cx = Math.round(z.W * (1 - z.margemDir) / 2 + 20);
-  const head = "[Script Info]\nScriptType: v4.00+\nPlayResX: " + z.W + "\nPlayResY: " + z.H + "\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\nStyle: Cap,Arial,"
-    + z.fontPx + ",&H00FFFFFF,&H0000F0FF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,3.5,2.5,5,60," + zi.marginRightPx + ",0,1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n";
-  /* mesma tipografia e posição para legenda e CTA (v7.8: CTA de tamanho fixo, sem zoom/pop/pulso) */
-  return head + cues.map((c) => "Dialogue: 0," + ts(c.start) + "," + ts(c.end) + ",Cap,,0,0,0,," + "{\\an5\\pos(" + cx + "," + zi.yPx + ")}" + (c.parts || [{ text: c.text, hl: false }]).map((p) => { const t = p.text.replace(/[{}]/g, ""); return p.hl ? "{\\c&H" + HL.assBgr + "&}" + t + "{\\c&HFFFFFF&}" : t; }).join(" ")).join("\n") + "\n";
+  const z = ZONE, zi = zoneInfo(); /* WrapStyle 2: sem quebra automática; as quebras (\N) vêm do módulo; Montserrat tem altura de linha natural ≈ 1,22 em ≈ 65,8 px a 54 px */
+  const head = "[Script Info]\nScriptType: v4.00+\nPlayResX: " + z.W + "\nPlayResY: " + z.H + "\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\nStyle: Cap," + z.font + " Bold," + z.fontPx + ",&H00FFFFFF,&H0000F0FF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1," + z.strokePx + "," + z.shadowPx + ",5,0,0,0,1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n";
+  const clr = (hl, t) => (hl ? "{\\c&H" + HL.assBgr + "&}" + t + "{\\c&HFFFFFF&}" : t), esc = (t) => String(t).replace(/[{}\\]/g, "");
+  return head + cues.map((c) => "Dialogue: 0," + ts(c.start) + "," + ts(c.end) + ",Cap,,0,0,0,," + "{\\an5\\pos(" + zi.xPx + "," + zi.yPx + ")}" + (c.lines || [(c.parts || [{ text: c.text, hl: false }])]).map((l) => l.map((p) => clr(p.hl, esc(p.text))).join(" ")).join("\\N")).join("\n") + "\n";
 }
 function validateSubtitles(sub, sec) {
-  const fails = [], zi = sub.zone, z = ZONE;
-  if (zi.yPx - z.fontPx < zi.bandTopPx || zi.yPx + z.fontPx / 2 > zi.bandBasePx) fails.push("legenda fora da faixa abaixo do produto");
-  if (zi.yPx + z.fontPx / 2 > zi.safeBasePx) fails.push("legenda fora da zona segura de 72,5%");
+  const fails = [], z = ZONE, zi = sub.zone, bb = z.bbox;
+  if (zi.fontPx < z.fontMin || zi.fontPx > z.fontMax) fails.push("fonte " + zi.fontPx + " px fora de " + z.fontMin + "–" + z.fontMax);
+  if (zi.xPx !== 480 || zi.yPx !== 780) fails.push("centro ≠ (480, 780)");
+  if (zi.safeBasePx < bb[3]) fails.push("caixa passa da zona segura de 72,5%"); if (bb[1] < zi.safeTopPx) fails.push("caixa acima da zona segura superior"); /* sem topo/rodapé: a caixa inteira fica no miolo do quadro */
   sub.cues.forEach((c, i) => {
-    if (c.text.split(" ").length > 3) fails.push("cue " + i + " com mais de 3 palavras");
-    if (c.text.length > 26) fails.push("cue " + i + " longo demais (" + c.text.length + ")");
+    const L = c.lines || [[{ text: c.text }]], wmax = Math.max.apply(null, L.map((l) => estW(l.map((p) => p.text).join(" "), zi.fontPx))), h = L.length * z.lineH + 2 * z.strokePx + z.shadowPx;
+    if (L.length > z.maxLines) fails.push("cue " + i + " com " + L.length + " linhas (máx. " + z.maxLines + ")");
+    if (wmax + 2 * z.strokePx + 2 * z.shadowPx > bb[2] - bb[0] + 1e-6) fails.push("cue " + i + " mais larga que a caixa (" + Math.round(wmax) + " px)");
+    if (h > bb[3] - bb[1]) fails.push("cue " + i + " mais alta que a caixa (" + h + " px)");
+    if (c.words && c.words.length > z.maxCueWords) fails.push("cue " + i + " com mais de " + z.maxCueWords + " palavras");
     if (c.end - c.start < 0.2) fails.push("cue " + i + " rápido demais para ler");
-    if (i && c.start < sub.cues[i - 1].end - 1e-6) fails.push("cue " + i + " sobrepõe o anterior");
+    if (i && c.start < sub.cues[i - 1].end - 1e-6) fails.push("cue " + i + " sobrepõe o anterior (1 camada por vez)");
     if (c.end > sec + 1e-6) fails.push("cue " + i + " ultrapassa o fim do vídeo");
   });
   return { ok: fails.length === 0, fails };
 }
+
 
 /* ───────── trilha instrumental local (catálogo tracks/catalog.json: licença CC0, sem custo, sem geração) ───────── */
 const TRACK_NICHE = { fit: "fitness", tools: "ferramentas", tech: "tech", watch: "universal", home: "casa", beauty: "beleza", fashion: "universal", pet: "pet", baby: "casa", generic: "universal" };
@@ -226,13 +246,22 @@ function pickTrack(catalog, group, seed, minSec) {
   const t = pool[hash(String(seed) + "trilha") % pool.length]; return { id: t.id, path: t.path || "/" + t.file, title: t.title, bpm: t.bpm, rmsDb: t.rmsDb, license: t.license, niche: want };
 }
 /* ───────── orquestração ───────── */
+const getAida = () => { try { return require("./hidden-aida-engine.js"); } catch (_) { return (typeof self !== "undefined" && self.NX_HV_AIDA) || null; } };
 function planNarration(input, sec, opts) {
-  opts = opts || {}; const script = buildScript(input, sec, opts), voice = pickVoice(input, opts);
-  const track = opts.catalog ? pickTrack(opts.catalog, script.group, opts.seed == null ? script.productName : opts.seed, sec) : null; return { cutTimes: promptCutTimes(sec), track, script, voice, ttsRequest: { action: "submit_tts", text: script.text, voiceId: voice.voiceId, gender: voice.gender, speed: voice.speed }, then: "POST /api/generate {action:'transcribe_words', audio_url} → finalizeNarration(words, sec)" };
+  opts = opts || {}; const profile = opts.profile === "aida" ? "aida" : "legacy", voice = pickVoice(input, opts); let script, aida = null, cta = CTA;
+  if (profile === "aida") { /* perfil AIDA (opt-in): roteiro de N01–N50/C01–C30 com evidências; os demais perfis seguem intactos */
+    const A = getAida(); if (!A) throw new Error("AIDA_ENGINE_UNAVAILABLE");
+    const r = (opts.rewrite && opts.measured) ? A.rewriteForTiming(input, sec, opts.rewrite, opts.measured, opts) : A.buildAidaScript(input, sec, opts);
+    if (!r.ok) return { profile, cutTimes: promptCutTimes(sec), track: null, script: { ok: false, issues: [r.reason || r.status].concat(r.issues || []), status: r.status, text: "", chars: 0, sec }, voice, aida: r, ttsRequest: null };
+    aida = r; cta = r.ctaText; script = { ok: true, text: r.text, chars: r.chars, range: r.charWindow, sec, niche: r.niche, group: NICHE_GROUP[r.niche] || "generic", productName: r.productName, estSeconds: r.estSeconds, attempts: r.attempts };
+    voice.direction = Object.assign({}, voice.direction, { aidaProfile: r.voiceProfile.id, aidaDirection: r.voiceProfile.direction });
+  } else script = buildScript(input, sec, opts);
+  const track = opts.catalog ? pickTrack(opts.catalog, script.group, opts.seed == null ? script.productName : opts.seed, sec) : null;
+  return { profile, cta, cutTimes: promptCutTimes(sec), track, script, voice, aida, ttsRequest: { action: "submit_tts", text: script.text, voiceId: voice.voiceId, gender: voice.gender, speed: voice.speed }, then: "POST /api/generate {action:'transcribe_words', audio_url} → finalizeNarration(words, sec" + (profile === "aida" ? ", {profile:'aida', cta})" : ")") };
 }
 /* v10.3: a CTA tem de cair nos 2 s finais. Gancho continua imediato (lead de 0,04 s); se a fala terminar cedo, o respiro vai ANTES da CTA (gapBefore no segmento), nunca no começo. */
 function placeCtaAtEnd(t, sec, opts) {
-  const nCta = CTA.split(" ").length, w = t.words; if (w.length <= nCta) return t;
+  const nCta = norm((opts && opts.cta) || CTA).split(" ").length, w = t.words; if (w.length <= nCta) return t;
   const target = (opts && opts.endPadSec != null ? opts.endPadSec : 0.35), extra = Math.min(3.2, sec - target - t.durationSec); if (extra <= 0.05) return t;
   const ctaStart = w[w.length - nCta].start; let acc = 0; const segs = [];
   t.segments.forEach((sg) => { const d = sg.to - sg.from, a0 = acc, a1 = acc + d; acc = a1;
@@ -243,8 +272,15 @@ function placeCtaAtEnd(t, sec, opts) {
   return Object.assign({}, t, { words, segments: segs, durationSec: Number((t.durationSec + extra).toFixed(3)), ctaGapSec: Number(extra.toFixed(3)) });
 }
 function finalizeNarration(rawWords, sec, opts) {
-  opts = opts || {}; const t = placeCtaAtEnd(tightenSpeech(rawWords, opts), sec, opts), sub = buildSubtitles(t.words, sec, opts), mix = mixPlan(t.words, sec, opts.cutTimes, opts);
-  const endGapSec = Number((sec - t.durationSec).toFixed(2)), ctaCue = sub.cues.filter((c) => c.kind === "cta")[0], ctaOk = Boolean(ctaCue) && ctaCue.start >= sec - 2.6 && endGapSec <= 0.8; return { endGapSec, ctaInLast2s: ctaOk, fillRatio: Number(((t.durationSec - (t.ctaGapSec || 0)) / sec).toFixed(3)), fillOk: (t.durationSec - (t.ctaGapSec || 0)) >= sec * 0.85 && (t.durationSec - (t.ctaGapSec || 0)) <= sec * 0.93, ctaGapSec: t.ctaGapSec || 0, speech: t, subtitles: sub, subtitleCheck: validateSubtitles(sub, sec), mix, voiceFits: t.durationSec <= sec - 0.1 };
+  opts = opts || {}; const aidaMode = opts.profile === "aida";
+  /* AIDA: sem inserir respiro artificial antes da CTA e sem cortar palavras — só silêncio inicial/lacunas > 0,6 s são aparados; a medição real (início ≤ 0,3 s, fim ≤ dur − 0,3 s, janela de voz) decide */
+  const tight = tightenSpeech(rawWords, aidaMode ? Object.assign({}, opts, { maxGap: opts.maxGap == null ? 0.6 : opts.maxGap }) : opts), t = aidaMode ? tight : placeCtaAtEnd(tight, sec, opts);
+  const sub = buildSubtitles(t.words, sec, opts), mix = mixPlan(t.words, sec, opts.cutTimes, opts);
+  let endGapSec = Number((sec - t.durationSec).toFixed(2)), ctaCue = sub.cues.filter((c) => c.kind === "cta")[0], ctaOk = Boolean(ctaCue) && ctaCue.start >= sec - 2.6 && endGapSec <= 0.8;
+  if (aidaMode) { const A0 = getAida(), actionStart = A0 && A0.library.durations[sec] ? A0.library.durations[sec].phase_boundaries_s[3] : sec - 2.6; ctaOk = Boolean(ctaCue) && ctaCue.start >= actionStart - 0.6 && ctaCue.end <= sec - 0.3 + 1e-6; } /* AIDA: a CTA ocupa a fase de AÇÃO da biblioteca (10 s: 7,3–10 s; 15 s: 12–15 s…) e termina com margem ≥ 0,3 s */
+  const out = { endGapSec, ctaInLast2s: ctaOk, fillRatio: Number(((t.durationSec - (t.ctaGapSec || 0)) / sec).toFixed(3)), fillOk: (t.durationSec - (t.ctaGapSec || 0)) >= sec * 0.85 && (t.durationSec - (t.ctaGapSec || 0)) <= sec * 0.93, ctaGapSec: t.ctaGapSec || 0, speech: t, subtitles: sub, subtitleCheck: validateSubtitles(sub, sec), mix, voiceFits: t.durationSec <= sec - 0.1 };
+  if (aidaMode) { const A = getAida(); out.profile = "aida"; out.timing = A ? A.measureTiming(t.words, sec) : { ok: false, fails: ["motor AIDA indisponível"] }; out.voiceFits = out.timing.ok; out.fillOk = out.timing.ok; out.trimmedSilenceSec = t.removedSec; out.audioCut = false; }
+  return out;
 }
-const API = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, highlightParts, HL, validateSubtitles, planNarration, finalizeNarration };
+const API = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, highlightParts, HL, estW, wrapWords, validateSubtitles, planNarration, finalizeNarration };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else if (typeof self !== "undefined") self.NX_HV_NARR = API; /* navegador: window.NX_HV_NARR (usado só nas etapas puras de ritmo/mixagem/legenda) */

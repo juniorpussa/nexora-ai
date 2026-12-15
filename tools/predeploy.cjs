@@ -9,5 +9,7 @@ const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), re = /<scri
 while ((m = re.exec(html))) { i++; if (/type=["']application\/(ld\+)?json/.test(m[0])) continue; const t = path.join(os.tmpdir(), "nx_inline_" + i + ".js"); fs.writeFileSync(t, m[1]); const r = cp.spawnSync(process.execPath, ["--check", t], { encoding: "utf8" }); if (r.status !== 0) { bad++; console.log("✘ script inline #" + i + "\n" + r.stderr.split("\n").slice(0, 4).join("\n")); } }
 console.log("✔ node --check concluído");
 [["run.js"], ["browser.cjs"], ["integration-plan.cjs"], ["regress-v901.cjs"], ["regress-v100-hand.cjs"], ["e2e-recovery.cjs"], ["e2e-resume.cjs"], ["e2e-script.cjs"], ["e2e-finalize.cjs"], ["audio-selftest.cjs"], ["ugc.cjs"], ["narration-gate.cjs"], ["ugc-server.cjs"], ["ugc-client.cjs"]].forEach((a) => run("tests/" + a[0], ["tests/" + a[0]]));
+/* módulos isolados do vídeo oculto: motor visual, narração/legendas (legacy + TikTok Shop) e motor AIDA — raiz do repositório */
+["test-hidden-prompt.js", "test-hidden-narration.js", "test-hidden-aida.js"].forEach((f) => run(f, [f]));
 console.log(bad ? "\nBLOQUEADO: " + bad + " falha(s) crítica(s). NÃO fazer deploy." : "\nPRÉ-DEPLOY OK (checks automáticos; não substitui avaliação audiovisual humana).");
 process.exit(bad ? 1 : 0);

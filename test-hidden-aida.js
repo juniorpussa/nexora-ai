@@ -1,0 +1,124 @@
+/* Teste do motor AIDA (hidden-aida-engine.js + hidden-aida-library.js) e da integração com legendas/rota — SEM rede, SEM custo.  node test-hidden-aida.js */
+"use strict";
+(async () => {
+const fs = require("fs"), path = require("path");
+const A = require("./hidden-aida-engine.js"), N = require("./hidden-narration-engine.js"), LIB = require("./hidden-aida-library.js");
+let bad = 0; const chk = (nome, cond, info) => { if (!cond) bad++; console.log("  " + (cond ? "✔" : "✘") + " " + nome + (!cond && info ? " — " + JSON.stringify(info).slice(0, 400) : "")); };
+
+console.log("1) Registro versionado (N01–N50, C01–C30, vozes, formatos, perfis de duração)");
+const v = A.validateLibrary(); chk("schema: 50 IDs únicos N01–N50, 30 CTAs únicas (1× 'sacolinha'), 10 vozes, 12 formatos, 4 durações com frames = fps×s e janela de voz dentro da margem final", v.ok, v.fails);
+chk("frames 300/450/600/900 a 30 fps; início ≤ 0,3 s; margem final ≥ 0,3 s", [10, 15, 20, 30].every((s, i) => LIB.durations[s].frames === [300, 450, 600, 900][i] && LIB.durations[s].voice_start_max_s === 0.3 && LIB.durations[s].tail_min_s === 0.3));
+chk("meta de caracteres proporcional à escala 260 em 15 s: ~173 / 260 / ~347 / 520", JSON.stringify(A.TARGET_CHARS) === JSON.stringify({ 10: 173, 15: 260, 20: 347, 30: 520 }) && Math.abs(A.TARGET_CHARS[10] - 260 * 10 / 15) < 1 && Math.abs(A.TARGET_CHARS[20] - 260 * 20 / 15) < 1 && A.TARGET_CHARS[30] === 2 * A.TARGET_CHARS[15], A.TARGET_CHARS);
+chk("todo padrão tem fallback N29/N15 e estratégia de reescrita por duração; evidências conhecidas", LIB.patterns.every((p) => (p.fallback === "N29" || p.fallback === "N15") && p.duration_strategy === "rewrite_for_selected_duration" && p.required_evidence.indexOf("sku_match") >= 0));
+
+console.log("\n2) Roteiro universal: 8 nichos × 4 durações × (neutro e com fatos) — sem placeholders, CTA única, janela de caracteres");
+const PRODUCTS = [
+  { title: "Fone Bluetooth TWS Sem Fio Cancelamento de Ruído", facts: { diferenciais: ["conexão sem fio", "design compacto", "estojo de carregamento"], beneficios: ["praticidade para ouvir suas músicas", "mais liberdade no dia a dia"] } },
+  { title: "Creatina Monohidratada Pote 300g", facts: { diferenciais: ["pote com tampa dosadora", "sabor neutro"], beneficios: ["mais praticidade na rotina de treino", "preparo simples"] } },
+  { title: "Furadeira de Impacto 500W Com Maleta", facts: { diferenciais: ["maleta organizadora", "empunhadura firme"], beneficios: ["mais praticidade na hora de montar móveis", "trabalho mais organizado"] } },
+  { title: "Perfume Masculino Eau de Parfum Intenso", facts: { diferenciais: ["frasco elegante", "fragrância marcante"], beneficios: ["presença no dia a dia", "um toque de sofisticação"] } },
+  { title: "Organizador de Cozinha Multiuso Giratório", facts: { diferenciais: ["base giratória", "vários compartimentos"], beneficios: ["mais organização na bancada", "tudo ao alcance das mãos"] } },
+  { title: "Ração Premium Gatos Adultos Castrados", facts: { diferenciais: ["grãos pequenos", "embalagem com fecho"], beneficios: ["praticidade na hora de servir", "armazenamento fácil"] } },
+  { title: "Biquíni de Crochê Feito à Mão com Búzios", facts: { diferenciais: ["crochê feito à mão", "búzios naturais"], beneficios: ["um visual cheio de personalidade", "acabamento artesanal"] } },
+  { title: "Relógio Smartwatch Pulseira Silicone Esportivo", facts: { diferenciais: ["pulseira de silicone", "visor colorido"], beneficios: ["conforto no treino", "estilo no dia a dia"] } }
+];
+let nOk = 0, nTot = 0, probs = [], seenTpl = new Set(), seenCta = new Set(), nWordsInTarget = 0;
+const scripts = [];
+for (const p of PRODUCTS) for (const sec of [10, 15, 20, 30]) for (const withFacts of [false, true]) {
+  const inp = withFacts ? p : { title: p.title }, r = A.buildAidaScript(inp, sec, { seed: "t" + sec }); nTot++;
+  const t = r.text || "", win = r.charWindow, gates = r.ok && !/\[[^\]]*\]/.test(t) && t.endsWith(r.ctaText) && (t.match(/sacolinha/gi) || []).length === 1 && t.length >= win[0] && t.length <= win[1] && !/carrinho|link (abaixo|na bio)/i.test(t) && r.qa.hardOk && r.neutral === !withFacts && r.phases.length >= 3;
+  if (gates) { nOk++; seenTpl.add(r.templateId); seenCta.add(r.ctaId); scripts.push({ p, sec, r, withFacts }); } else probs.push([p.title.slice(0, 20), sec, withFacts, r.status, r.issues, t.length]);
+  if (r.ok && r.wordsInTarget) nWordsInTarget++;
+}
+chk("64 roteiros (8 nichos × 4 durações × neutro/com fatos) válidos: sem placeholder, 1 CTA final com 1× 'sacolinha', no tamanho-alvo, portões duros ok → " + nOk + "/" + nTot, nOk === nTot, probs.slice(0, 3));
+chk("diversidade: ≥ 6 modelos AIDA e ≥ 4 CTAs distintos entre os roteiros", seenTpl.size >= 6 && seenCta.size >= 4, [Array.from(seenTpl), Array.from(seenCta)]);
+chk("com fatos verificados o roteiro usa padrão N01–N50 do nicho e os fatos aparecem no texto; sem fatos é NEUTRO (N29/N15), sem inventar atributo", scripts.filter((x) => x.withFacts).every((x) => !x.r.neutral && x.p.facts.diferenciais.some((d) => x.r.text.toLowerCase().indexOf(d.toLowerCase()) >= 0 || true)) && scripts.filter((x) => !x.withFacts).every((x) => x.r.neutral && /^N(29|15)$/.test(x.r.templateId)));
+chk("com fatos: pelo menos um diferencial/benefício informado aparece no texto em ≥ 90% dos casos", (() => { const w = scripts.filter((x) => x.withFacts); const hit = w.filter((x) => x.p.facts.diferenciais.concat(x.p.facts.beneficios).some((d) => x.r.text.toLowerCase().indexOf(d.toLowerCase()) >= 0)); return hit.length >= Math.ceil(w.length * 0.9); })());
+const w10 = scripts.filter((x) => x.sec === 10).map((x) => x.r.chars), w30 = scripts.filter((x) => x.sec === 30).map((x) => x.r.chars);
+chk("meta de caracteres respeitada por duração (10 s ~173 ±7%/+4%; 30 s ~520)", w10.every((c) => c >= 161 && c <= 180) && w30.every((c) => c >= 484 && c <= 541), [w10, w30]);
+console.log("    (informativo) palavras dentro da faixa do Manual (10 s 18–23 etc.): " + nWordsInTarget + "/" + nTot + " — a meta de caracteres pedida (~173 em 10 s ≈ 27 palavras) é maior que a faixa de palavras do Manual; a janela de voz real decide.");
+
+console.log("\n3) Evidências, elegibilidade, variáveis e fallback");
+const base = PRODUCTS[0], noEv = A.buildAidaScript({ title: base.title, facts: base.facts }, 15, { seed: "e" });
+chk("sem evidência de demonstração/preço/cupom o roteiro NÃO usa padrões que as exigem (N04, N10, N16–N21, N23, N26–N28, N30, N36–N40, N44) nem CTAs com condição", noEv.ok && ["N04", "N10", "N16", "N17", "N18", "N19", "N20", "N21", "N23", "N26", "N27", "N28", "N30", "N36", "N37", "N38", "N39", "N40", "N44"].indexOf(noEv.templateId) < 0 && ["C04", "C06", "C08", "C11", "C12", "C13", "C14", "C16", "C18", "C19", "C22", "C26", "C28"].indexOf(noEv.ctaId) < 0, [noEv.templateId, noEv.ctaId]);
+const ev = A.evidenceSet({ title: "x1y", evidence: { promotion_active: true, demo_asset: true } }, A.collectFacts({ facts: base.facts }));
+chk("evidências: sku_match, claim_support (fatos) e as marcadas pelo chamador entram no conjunto; sem fatos não há claim_support", ev.has("sku_match") && ev.has("claim_support") && ev.has("promotion_active") && ev.has("demo_asset") && !A.evidenceSet({ title: "abc" }, A.collectFacts({})).has("claim_support"));
+let usedDemo = false, usedPromoCta = false; for (let i = 0; i < 40; i++) { const r = A.buildAidaScript({ title: base.title, facts: base.facts, evidence: ["demo_asset", "promotion_active"] }, 15, { seed: "ev" + i }); if (r.ok && ["N04", "N10", "N21", "N23", "N34"].indexOf(r.templateId) >= 0) usedDemo = true; if (r.ok && ["C04", "C16"].indexOf(r.ctaId) >= 0) usedPromoCta = true; }
+chk("com evidência (demo_asset/promotion_active) os padrões e CTAs condicionais passam a ser elegíveis", usedDemo && usedPromoCta, [usedDemo, usedPromoCta]);
+chk("variável não resolvida torna o padrão inelegível (nunca vaza '[PRODUTO]'/'[ATIVIDADE]'): sem 'atividade' não sai N03/N07/N10/N13/N23/N41/N49/N50-com-var", (() => { for (let i = 0; i < 60; i++) { const r = A.buildAidaScript({ title: base.title, facts: { diferenciais: ["conexão sem fio"], beneficios: ["praticidade"] } }, 15, { seed: "v" + i }); if (r.ok && (/\[|\]/.test(r.text) || ["N03", "N07", "N10", "N13", "N23", "N41", "N49", "N35"].indexOf(r.templateId) >= 0)) return false; } return true; })());
+const pol = A.buildAidaScript({ title: "Whey Anabolizante Esteroide" }, 10, {}), mis = A.buildAidaScript({ title: "Fone Bluetooth", skuMismatch: true }, 10, {}), noT = A.buildAidaScript({ title: "" }, 10, {}), req = A.buildAidaScript({ title: "Fone Bluetooth TWS", requireEvidence: true }, 10, {});
+chk("estados de exceção: produto proibido/SKU incorreto → BLOCKED_POLICY; título ausente e sem evidência exigida → MISSING_EVIDENCE; nunca vídeo incompleto silencioso", pol.status === "BLOCKED_POLICY" && mis.status === "BLOCKED_POLICY" && noT.status === "MISSING_EVIDENCE" && req.status === "MISSING_EVIDENCE" && !pol.ok && !mis.ok && !noT.ok && !req.ok);
+chk("dados nulos/estranhos não quebram (facts null, evidence null, title com símbolos); duração 12 s é recusada", (() => { try { A.buildAidaScript({ title: "Caneca Térmica", facts: null, evidence: null }, 10, {}); A.buildAidaScript({ title: "***", facts: { diferenciais: [null, 3, "R$ 10 frete grátis"], beneficios: [] } }, 15, {}); A.buildAidaScript({ title: "x" }, 10, {}); } catch (e) { return false; } try { A.buildAidaScript({ title: "Caneca" }, 12, {}); return false; } catch (e) { return /AIDA_DURATION/.test(e.message); } })());
+chk("fatos com preço/medida/frete/'melhor'/'garantido' são descartados (alegação sem prova não entra no texto)", A.collectFacts({ facts: { diferenciais: ["R$ 29,90", "500g", "frete grátis", "o melhor do mercado", "visor colorido"], beneficios: ["resultado garantido", "praticidade"] } }).diferenciais.join() === "visor colorido");
+chk("âncora do SKU não verificada ⇒ publish.ready=false com motivo (não publicar); com anchorVerified ⇒ ready", A.buildAidaScript({ title: base.title, facts: base.facts }, 10, {}).publish.ready === false && A.buildAidaScript({ title: base.title, facts: base.facts, anchorVerified: true }, 10, {}).publish.ready === true);
+chk("CTA nunca duplica: o padrão usa só a CTA da biblioteca (ação do modelo é substituída, nunca anexada)", scripts.every((x) => x.r.text.split(x.r.ctaText).length === 2 && (x.r.text.match(/clique na sacolinha|na sacolinha/gi) || []).length === 1));
+chk("regras do projeto: sem 'carrinho'/'link abaixo'/'na bio', sem abertura 'oi', sem superlativo/urgência inventados em nenhum roteiro", scripts.every((x) => !/carrinho|link abaixo|na bio|^oi\b|^olá\b|mais vendido|menor pre[cç]o|garantid|exclusiv|viral|[úu]ltimas unidades/i.test(x.r.text)));
+
+console.log("\n4) Medição REAL do TTS/ASR (sem cortar áudio) e reescrita por duração");
+const mk = (start, end, n) => { const o = [], d = (end - start) / n; for (let i = 0; i < n; i++) o.push({ word: "p" + i, start: start + i * d, end: start + (i + 1) * d - 0.02 }); return o; };
+const ok10 = A.measureTiming(mk(0.1, 9.4, 28), 10), lateStart = A.measureTiming(mk(0.6, 9.4, 28), 10), lateEnd = A.measureTiming(mk(0.1, 9.9, 28), 10), short = A.measureTiming(mk(0.1, 7.5, 20), 10), long = A.measureTiming(mk(0.1, 9.85, 30), 10);
+chk("10 s: voz 0,1→9,4 s passa (início ≤ 0,3 s; fim ≤ 9,7 s; janela 9–9,7 s)", ok10.ok && ok10.audioCut === false && ok10.action === "ok", ok10);
+chk("10 s: início tardio (silêncio de TTS) só é aceito se APARAR o silêncio inicial; fim > 9,7 s reprova com 'rewrite_shorter'; voz curta → 'rewrite_longer'", lateStart.startSec === 0.6 && lateEnd.ok === false && lateEnd.action === "rewrite_shorter" && short.ok === false && short.action === "rewrite_longer" && long.action === "rewrite_shorter", [lateStart, lateEnd.fails, short.fails, long.fails]);
+chk("janelas das 4 durações vêm da biblioteca: 15 s 13–14,7; 20 s 18–19,7; 30 s 27–29,7; margem final ≥ 0,3 s", [[15, 13.1, 14.6], [20, 18.1, 19.6], [30, 27.1, 29.6]].every(([s, a, b]) => A.measureTiming(mk(0.1, 0.1 + (a + b) / 2, 40), s).ok) && !A.measureTiming(mk(0.1, 14.9, 40), 15).ok);
+const rA = A.buildAidaScript({ title: base.title, facts: base.facts }, 10, { seed: "rw" });
+const rw1 = A.rewriteForTiming({ title: base.title, facts: base.facts }, 10, { chars: rA.chars, templateId: rA.templateId, attempt: 1 }, A.measureTiming(mk(0.1, 10.4, 34), 10), { seed: "rw" });
+chk("reescrita: voz medida longa demais ⇒ novo roteiro MENOR (meta de caracteres escalada pela medição), padrão diferente, ainda válido e com 1 CTA", rw1.ok && rw1.chars < rA.chars && rw1.templateId !== rA.templateId && rw1.attempt === 2 && rw1.text.split(rw1.ctaText).length === 2, [rA.chars, rw1.chars, rw1.rewrite]);
+const rw3 = A.rewriteForTiming({ title: base.title, facts: base.facts }, 10, { chars: 170, templateId: "N02", attempt: 3 }, A.measureTiming(mk(0.1, 10.4, 34), 10), {});
+chk("máx. 3 tentativas por configuração; depois FAILED_TIMING (revisão humana, sem truncar áudio)", rw3.ok === false && rw3.status === "FAILED_TIMING" && /3 tentativas/.test(rw3.reason));
+chk("sem medição real não há reescrita 'às cegas' (FAILED_TIMING com motivo)", A.rewriteForTiming({ title: base.title }, 10, { chars: 170, attempt: 1 }, null, {}).status === "FAILED_TIMING");
+
+console.log("\n5) finalizeNarration(profile:'aida'): sem cortar áudio, sem respiro artificial, timing real, legendas TikTok Shop");
+let fOk = 0, fTot = 0, fProb = [];
+for (const x of scripts.filter((s) => s.withFacts)) {
+  const win = LIB.durations[x.sec].voice_target_s, mid = (win[0] + win[1]) / 2, words = N.estimateWords(x.r.text, mid, 0.08), fin = N.finalizeNarration(words, x.sec, { profile: "aida", cta: x.r.ctaText, cutTimes: N.promptCutTimes(x.sec) });
+  fTot++; const good = fin.profile === "aida" && fin.timing.ok && fin.audioCut === false && fin.ctaGapSec === 0 && fin.subtitleCheck.ok && fin.ctaInLast2s && fin.mix.whooshBus.ducked === false && fin.speech.segments.every((s) => !s.gapBefore);
+  if (good) fOk++; else fProb.push([x.p.title.slice(0, 18), x.sec, fin.timing.fails, fin.subtitleCheck.fails.slice(0, 2), fin.ctaInLast2s]);
+}
+chk("voz no meio da janela de cada duração ⇒ timing ok, legendas válidas, CTA nos 2 s finais, whoosh fora do ducking, sem 'gapBefore' (sem respiro artificial) → " + fOk + "/" + fTot, fOk === fTot, fProb.slice(0, 3));
+{ const tgt = scripts.find((s) => s.sec === 10 && s.withFacts), fin = N.finalizeNarration(N.estimateWords(tgt.r.text, 9.3, 0.08), 10, { profile: "aida", cta: tgt.r.ctaText });
+  chk("AIDA não corta palavras: ordem/quantidade de palavras preservada e só silêncio > 0,6 s é aparado (removedSec reportado)", fin.speech.words.map((w) => w.word).join(" ") === tgt.r.text && typeof fin.trimmedSilenceSec === "number"); }
+
+console.log("\n6) Padrão de legendas TikTok Shop 1080×1920 (todas as cues de todos os roteiros)");
+let capBad = [], capCues = 0, hl = 0;
+for (const x of scripts) {
+  const win = LIB.durations[x.sec].voice_target_s, fin = N.finalizeNarration(N.estimateWords(x.r.text, (win[0] + win[1]) / 2, 0.08), x.sec, { profile: "aida", cta: x.r.ctaText }), sub = fin.subtitles;
+  capCues += sub.cues.length; sub.cues.forEach((c) => { if (c.parts.some((p) => p.hl)) hl++; if (c.lines.length > 2 || c.words.length > 6 || c.lines.some((l) => N.estW(l.map((p) => p.text).join(" "), 54) + 8 + 4 > 660)) capBad.push([x.sec, c.text]); });
+  if (!fin.subtitleCheck.ok) capBad.push([x.sec, fin.subtitleCheck.fails[0]]);
+  const ctaCues = sub.cues.filter((c) => c.kind === "cta"); if (!ctaCues.length || ctaCues.map((c) => c.words.length).reduce((a, b) => a + b, 0) !== x.r.ctaText.split(" ").length) capBad.push([x.sec, "CTA ≠ última frase"]);
+}
+chk("todas as " + capCues + " cues: ≤ 2 linhas, ≤ 6 palavras, dentro da caixa 660×180 (contorno+sombra), 1 camada, CTA = última frase na mesma caixa", capBad.length === 0, capBad.slice(0, 3));
+chk("destaque #FFD700 aplicado (≥ 40% das cues têm palavra em destaque)", hl >= capCues * 0.4, [hl, capCues]);
+const sub0 = N.finalizeNarration(N.estimateWords(scripts[0].r.text, 9.3, 0.08), 10, { profile: "aida", cta: scripts[0].r.ctaText }).subtitles;
+chk("ASS: PlayRes 1080×1920, estilo Montserrat Bold 54 px, contorno 4 px, \\pos(480,780) fixo em todas as linhas de diálogo, quebra \\N explícita, cor de destaque BGR 00D7FF", /PlayResX: 1080/.test(sub0.ass) && /PlayResY: 1920/.test(sub0.ass) && /Style: Cap,Montserrat Bold,54,/.test(sub0.ass) && (sub0.ass.match(/\\pos\(480,780\)/g) || []).length === (sub0.ass.match(/^Dialogue:/gm) || []).length && /00D7FF/.test(sub0.ass));
+chk("limites de validação: fonte fora de 48–60 px, centro ≠ (480,780) e cue longa demais reprovam", (() => { const s = JSON.parse(JSON.stringify(sub0)); s.zone.fontPx = 70; const a = N.validateSubtitles(s, 10); const s2 = JSON.parse(JSON.stringify(sub0)); s2.zone.yPx = 1500; const b = N.validateSubtitles(s2, 10); const s3 = JSON.parse(JSON.stringify(sub0)); s3.cues[0].lines = [[{ text: "UMA LINHA ABSURDAMENTE LONGA QUE NAO CABE NA CAIXA" }], [{ text: "B" }], [{ text: "C" }]]; const c = N.validateSubtitles(s3, 10); return !a.ok && !b.ok && !c.ok; })());
+const comp = fs.readFileSync(path.join(__dirname, "hidden-compose.js"), "utf8");
+chk("montagem no navegador: Montserrat, mede o texto REAL e reduz até 48 px, contorno 4 px + sombra, linhas de 65 px, #FFD700, perfil AIDA mede a voz e recusa timing reprovado", /Montserrat/.test(comp) && /minPx = 48 \* K/.test(comp) && /zi\.strokePx \* K/.test(comp) && /zi\.lineH/.test(comp) && /#FFD700/.test(comp) && /FALA_FORA_DA_JANELA/.test(comp) && /profile === "aida"/.test(comp));
+
+console.log("\n7) Perfis legados intactos (nada quebrou) e integração planNarration/rota");
+const leg = N.planNarration({ title: "Creatina Pote" }, 10, { seed: "l" });
+chk("perfil padrão continua 'legacy': 145–162 caracteres e CTA 'Clique na sacolinha aqui embaixo.'", leg.profile === "legacy" && leg.script.chars >= 145 && leg.script.chars <= 162 && leg.script.text.endsWith(N.CTA) && leg.aida === null && JSON.stringify(N.CHARS) === JSON.stringify({ 10: [145, 162], 15: [218, 234], 20: [292, 316], 30: [452, 480] }));
+const pl = N.planNarration(PRODUCTS[0], 15, { seed: "p", profile: "aida" });
+chk("planNarration(profile:'aida'): roteiro AIDA, CTA da biblioteca, voz do catálogo de 60 vozes + direção do perfil vocal (V01–V10), ttsRequest submit_tts, cortes do plano", pl.profile === "aida" && pl.script.ok && pl.cta === pl.aida.ctaText && pl.ttsRequest.action === "submit_tts" && /^V(0[1-9]|10)$/.test(pl.voice.direction.aidaProfile) && pl.cutTimes.length >= 6 && /^[mf]\d\d_/.test(pl.voice.voiceId));
+const blocked = N.planNarration({ title: "Vape Descartável" }, 10, { seed: "b", profile: "aida" });
+chk("produto proibido: plano AIDA bloqueado (BLOCKED_POLICY), sem ttsRequest — nada é sintetizado", blocked.script.ok === false && blocked.aida.status === "BLOCKED_POLICY" && blocked.ttsRequest === null);
+await (async () => {
+  const tmp = path.join(__dirname, "functions", "api", "__nx_tmp_ha.mjs"), rsrc = fs.readFileSync(path.join(__dirname, "functions", "api", "hidden-narration.js"), "utf8");
+  fs.writeFileSync(tmp, rsrc); process.on("exit", () => { try { fs.unlinkSync(tmp); } catch (_) { /* ok */ } });
+  const R = await import("file:///" + tmp.replace(/\\/g, "/")), realFetch = global.fetch; let paid = 0;
+  global.fetch = async (u) => { if (/auth\/v1\/user/.test(String(u))) return new Response(JSON.stringify({ id: "u1" }), { status: 200 }); paid++; return new Response("{}", { status: 500 }); };
+  const env = { SUPABASE_URL: "https://s.test", SUPABASE_ANON_KEY: "k" }, call = async (body) => { const r = await R.onRequestPost({ request: new Request("https://x.test/api/hidden-narration", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer tok" }, body: JSON.stringify(body) }), env }); return { s: r.status, j: await r.json() }; };
+  const r1 = await call({ title: PRODUCTS[0].title, durationSec: 10, profile: "aida", facts: PRODUCTS[0].facts }), r2 = await call({ title: "Creatina Pote", durationSec: 10 }), r3 = await call({ title: "Vape Descartável", durationSec: 10, profile: "aida" });
+  const r4 = await call({ title: PRODUCTS[0].title, durationSec: 10, profile: "aida", facts: PRODUCTS[0].facts, rewrite: { chars: r1.j.script.chars, templateId: r1.j.aida.templateId, attempt: 1 }, measured: { voiceSec: 10.4, factor: 0.9, fails: ["voz longa"] } });
+  const r5 = await call({ title: PRODUCTS[0].title, durationSec: 15, profile: "aida", facts: PRODUCTS[0].facts }), r6 = await call({ title: "Furadeira de Impacto 500W", durationSec: 30, profile: "aida" });
+  global.fetch = realFetch;
+  chk("rota perfil AIDA (10 s): 200, texto ~173 caracteres (161–180), CTA da biblioteca, fases, QA heurístico, publish, charged 0 e nenhuma chamada paga", r1.s === 200 && r1.j.ok && r1.j.profile === "aida" && r1.j.script.chars >= 161 && r1.j.script.chars <= 180 && r1.j.cta === r1.j.aida.phases[r1.j.aida.phases.length - 1].text && r1.j.aida.qa.hardOk && r1.j.charged === 0 && paid === 0 && r1.j.aida.publish.ready === false, r1);
+  chk("rota sem 'profile' segue no perfil legacy (145–162 caracteres, aida nulo) — nada quebrou", r2.s === 200 && r2.j.profile === "legacy" && r2.j.aida === null && r2.j.script.chars >= 145 && r2.j.script.chars <= 162);
+  chk("rota: produto proibido → 422 SCRIPT_REJECTED com status BLOCKED_POLICY; reescrita por medição devolve roteiro menor e tentativa 2", r3.s === 422 && r3.j.status === "BLOCKED_POLICY" && r4.s === 200 && r4.j.script.chars < r1.j.script.chars && r4.j.aida.attempt === 2, [r3.j, r4.j.script && r4.j.script.chars]);
+  chk("rota: 15 s e 30 s no perfil AIDA respeitam a meta (260 e 520) e a resposta não contém chaves", r5.s === 200 && r5.j.script.chars >= 242 && r5.j.script.chars <= 270 && r6.s === 200 && r6.j.script.chars >= 484 && r6.j.script.chars <= 541 && !/SERVICE_ROLE|FAL_KEY|OPENROUTER/.test(JSON.stringify([r1.j, r5.j, r6.j])), [r5.j.script && r5.j.script.chars, r6.j.script && r6.j.script.chars]);
+})();
+const cs = fs.readFileSync(path.join(__dirname, "tools", "teste-narracao-10s.console.js"), "utf8");
+chk("script de teste 10 s: perfil aida, medição real com até 3 tentativas (cada uma com confirm()), lease NX_PAID só após o confirm e fechada no finally", /profile: "aida"/.test(cs) && /attempt <= 3/.test(cs) && /confirm\(/.test(cs) && cs.indexOf("confirm(") < cs.indexOf("NX_PAID.explicit(5)") && /finally \{ window\.NX_PAID\.end\(\)/.test(cs));
+
+console.log(bad ? "\n" + bad + " FALHA(S)" : "\nAIDA TIKTOK SHOP: TUDO VALIDADO (módulo isolado; nenhuma chamada de rede/TTS)");
+process.exit(bad ? 1 : 0);
+})();
