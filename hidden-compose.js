@@ -33,7 +33,7 @@
     if (!fin.subtitleCheck.ok) throw new Error("LEGENDAS_REPROVADAS: " + fin.subtitleCheck.fails.join("; "));
     if (aida && !fin.timing.ok) throw new Error("FALA_FORA_DA_JANELA: " + fin.timing.fails.join("; ") + " → reescrever (rewriteForTiming), sem cortar nem acelerar a voz");
     if (!fin.voiceFits) throw new Error("FALA_NAO_CABE: " + fin.speech.durationSec + " s > " + sec + " s (encurte o roteiro)");
-    try { if (root.document && document.fonts) await document.fonts.load("bold 48px Montserrat"); } catch (e) { /* usa a fonte reserva */ }
+    try { if (root.document && document.fonts) await document.fonts.load("bold 44px Montserrat"); } catch (e) { /* usa a fonte reserva */ }
     var AC = root.AudioContext || root.webkitAudioContext, ctx = new AC(); await ctx.resume();
     say("decodificando voz e trilha…");
     var voice = await fetchBuf(ctx, opts.voiceUrl), music = opts.track && opts.track.path ? await fetchBuf(ctx, opts.track.path) : null;
@@ -59,12 +59,12 @@
       ms.connect(mg); mg.connect(master); ms.start(t0, 0, sec);
     }
     /* whooshes: barramento próprio → mestre (sem ducking), nos cortes do plano */
-    var noise = noiseBuffer(ctx); fin.mix.whooshBus.events.forEach(function (e) { whoosh(ctx, master, noise, t0 + e.t, 0.85); });
+    var noise = noiseBuffer(ctx); fin.mix.whooshBus.events.forEach(function (e) { whoosh(ctx, master, noise, t0 + e.t, 0.85 * dbToLin(e.gainDb || 0)); });
     if (opts.native) { var ns = ctx.createMediaElementSource(v), ng = ctx.createGain(); ng.gain.value = 0.7; ns.connect(ng); ng.connect(master); }
     /* vídeo + legendas (mesma tipografia para fala e CTA; sem zoom/pop) */
     var cues = fin.subtitles.cues, cx = zi.xPx * K, cy = zi.yPx * K, bbW = (zi.bboxPx[2] - zi.bboxPx[0]) * K, sw = zi.strokePx * K, FONT = '"Montserrat", "Arial Black", Arial, Helvetica, sans-serif';
-    /* perfil TikTok Shop: 48 px (reduz até 44 px se a medição REAL no navegador passar da caixa), Montserrat Bold, contorno preto 4 px + sombra, linhas de 58 px, centro (480,1290), 1 camada por vez */
-    function fitFont(lines) { var px = zi.fontPx * K, minPx = (zi.fontMinPx || 44) * K, ok = false; while (!ok) { g.font = "bold " + px + "px " + FONT; ok = lines.every(function (l) { return g.measureText(l.map(function (p) { return p.text; }).join(" ")).width + 2 * sw + 2 * 2 * K <= bbW; }); if (!ok) { if (px <= minPx) break; px = Math.max(minPx, px - 2 * K); } } return px; }
+    /* perfil TikTok Shop: 44 px (reduz até 40 px se a medição REAL no navegador passar da caixa), Montserrat Bold, contorno preto 4 px + sombra, linhas de 54 px, centro (480,1290), 1 camada por vez */
+    function fitFont(lines) { var px = zi.fontPx * K, minPx = (zi.fontMinPx || 40) * K, ok = false; while (!ok) { g.font = "bold " + px + "px " + FONT; ok = lines.every(function (l) { return g.measureText(l.map(function (p) { return p.text; }).join(" ")).width + 2 * sw + 2 * 2 * K <= bbW; }); if (!ok) { if (px <= minPx) break; px = Math.max(minPx, px - 2 * K); } } return px; }
     function draw() {
       g.drawImage(v, 0, 0, Wc, Hc); var t = v.currentTime, c = null; for (var i = 0; i < cues.length; i++) { if (t >= cues[i].start && t < cues[i].end) { c = cues[i]; break; } }
       if (c) {

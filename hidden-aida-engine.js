@@ -85,7 +85,25 @@ function varMap(input, facts) {
   return V;
 }
 const PH_RX = /\[[^\]]*\]/;
-function expand(tpl, V) { let miss = false; const out = String(tpl).replace(/\[([^\]]+)\]/g, (m, k) => { const v = V[k.replace(/\s+/g, " ")]; if (!v) { miss = true; return m; } return v; }); return { text: out, ok: !miss }; }
+/* v10.8 — concordância de gênero do produto (esse/essa, desse/dessa, outro/outra, Ele/Ela) quando o demonstrativo acompanha o nome do produto/tipo. Heurística pela 1ª palavra do nome (substantivo de categoria: "Creatina" → feminino; "Fone"/"Whey" → masculino). */
+const MASC_A = new Set("dia mapa sofa sofá aroma plasma cinema sistema problema programa clima tema pijama drama poema guarana guaraná tapa".split(" "));
+function isFem(name) {
+  const w = String(name || "").trim().split(/\s+/)[0].toLowerCase().replace(/[^a-zà-ú]/g, ""); if (!w || MASC_A.has(w)) return false;
+  return /(ção|são|dade|tude|gem|ez)$/.test(w) || /a$/.test(w);
+}
+function genderTpl(tpl, V) {
+  const fp = isFem(V["PRODUTO"]), ft = isFem(V["TIPO DE PRODUTO"] || V["PRODUTO"]); let t = String(tpl);
+  const dem = (fem) => (m, pre, d, rest) => { const o = fem ? (d.toLowerCase() === "esse" ? "essa" : "esta") : d.toLowerCase(); return pre + (d[0] === d[0].toUpperCase() ? o[0].toUpperCase() + o.slice(1) : o) + rest; };
+  t = t.replace(/\b(d?n?)(esse|este)(\s+\[PRODUTO\])/gi, (m, pre, d, rest) => dem(fp)(m, pre, d, rest)).replace(/\b(d?n?)(esse|este)(\s+\[TIPO DE PRODUTO\])/gi, (m, pre, d, rest) => dem(ft)(m, pre, d, rest));
+  if (ft) t = t.replace(/\boutro(\s+\[TIPO DE PRODUTO\])/gi, "outra$1").replace(/conhecer esse!/g, "conhecer essa!");
+  if (fp) t = t.replace(/\bele\b/gi, (m) => (m[0] === "E" ? "Ela" : "ela")).replace(/\bdele\b/g, "dela").replace(/\b(d|n)?o(\s+\[PRODUTO\])/gi, (m, p, rest) => (p || "") + "a" + rest);
+  return t;
+}
+/* v10.8 — 10 s: GANCHO imediato e direto nos 2 primeiros segundos (≤ ~38 caracteres, imperativo, sem alegação) + identificação curta do produto; a CTA é FIXA "Clica na sacolinha!" */
+const HOOKS_10 = ["Para tudo! Você precisa ver isso!", "Pausa o vídeo! Isso aqui é diferente!", "Não passa direto! Olha isso aqui!", "Segura! Isso vai chamar sua atenção!", "Para de rolar agora! Olha o que achei!", "Ei, você! Olha o que eu achei hoje!", "Calma! Antes de rolar, olha isso!", "Espera! Isso aqui não pode passar!"];
+const IDENT_10 = ["É esse [PRODUTO] aqui!", "Esse [PRODUTO] merece o seu olhar.", "Repara nesse [PRODUTO]!"];
+const CTA_10 = { id: "C00", text: "Clica na sacolinha!", required_evidence: ["product_anchor_verified"] };
+function expand(tpl, V) { let miss = false; const out = genderTpl(tpl, V).replace(/\[([^\]]+)\]/g, (m, k) => { const v = V[k.replace(/\s+/g, " ")]; if (!v) { miss = true; return m; } return v; }); return { text: out, ok: !miss }; }
 
 /* roteiro NEUTRO (Manual: "sem evidência, padrão neutro compatível N29/N15, sem inventar dados"): mesma estrutura AIDA, só com o nome do produto */
 const NEUTRAL = [
@@ -144,13 +162,15 @@ function buildAidaScript(input, sec, opts) {
   if (opts.avoidPatterns && opts.avoidPatterns.length) { const f = cands.filter((c) => opts.avoidPatterns.indexOf(c.id) < 0); if (f.length) cands = f; }
   cands.sort((a, b) => a.o - b.o);
   if (!cands.length) return { ok: false, status: "MISSING_EVIDENCE", reason: "nenhum padrão elegível para as evidências informadas", sec };
-  const ctas = pickCtas(ev, seed, sec), attempts = [], shortCtas = sec <= 10 && !opts._anyCta ? ctas.filter((c) => c.text.length <= 36) : [], ctaPool = (shortCtas.length >= 3 ? shortCtas : ctas).slice(0, 8); /* v10.7: em 10 s a CTA é CURTA (≤ 36 car.); só se nenhuma combinação servir, abre para as demais */
+  const ctas = pickCtas(ev, seed, sec), attempts = [], shortCtas = [], ctaPool = sec <= 10 ? [CTA_10] : ctas.slice(0, 8); /* v10.8: em 10 s a CTA é FIXA e obrigatória: "Clica na sacolinha!" */
   const ext = []; /* frases de extensão: fatos verificados primeiro; depois bancos neutros */
   facts.diferenciais.slice(1).forEach((x, i) => ext.push(FACT_EXT[i % FACT_EXT.length](x))); facts.beneficios.slice(1).forEach((x, i) => ext.push(BEN_EXT[i % BEN_EXT.length](x)));
-  NEUTRAL_EXT.map((l, i) => ({ l, o: hash(seed + "|e|" + i) })).sort((a, b) => a.o - b.o).forEach((x) => ext.push(x.l));
+  NEUTRAL_EXT.map((l, i) => ({ l: genderTpl(l, V), o: hash(seed + "|e|" + i) })).sort((a, b) => a.o - b.o).forEach((x) => ext.push(x.l));
   const E = ext.slice(0, 20); let steps = 0, gsteps = 0, best = null; const tol = model ? 12 : Math.max(3, Math.round(target * 0.02));
   outer: for (const p of cands.slice(0, 14)) {
-    const A = expand(p.aida.attention, V).text, I = expand(p.aida.interest, V).text, De = expand(p.aida.desire, V).text;
+    let A = expand(p.aida.attention, V).text; const I = expand(p.aida.interest, V).text, De = expand(p.aida.desire, V).text;
+    if (sec <= 10) { const hk = HOOKS_10[hash(seed + "|hook|" + p.id) % HOOKS_10.length], idn = expand(IDENT_10[hash(seed + "|id|" + p.id) % IDENT_10.length], V), nm1 = String(V["PRODUTO"] || "").toLowerCase(), hasName = nm1 && (I + " " + De).toLowerCase().includes(nm1); /* só identifica o produto se o padrão ainda não o menciona (nome de 2+ palavras: 1 menção) */
+      A = idn.ok && !hasName ? hk + " " + idn.text : hk; if (idn.ok && !hasName && textIssues(norm([A, I, De, CTA_10.text].join(" ")), name, sec, CTA_10.text, [0, 1e9]).length) A = hk; } /* gancho agressivo nos 2 primeiros segundos substitui a abertura do padrão ("Se você procura…") */
     for (const cta of ctaPool) {
       if (textIssues(norm([A, I, De, cta.text].join(" ")), name, sec, cta.text, [0, 1e9]).length) continue; /* base já reprovada (ex.: 'Conheça…' da regra v9.3): não gasta busca */
       for (const dropDesire of [false, true]) {
