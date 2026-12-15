@@ -247,6 +247,7 @@ function pickTrack(catalog, group, seed, minSec) {
   const t = pool[hash(String(seed) + "trilha") % pool.length]; return { id: t.id, path: t.path || "/" + t.file, title: t.title, bpm: t.bpm, rmsDb: t.rmsDb, license: t.license, niche: want };
 }
 /* ───────── orquestração ───────── */
+const AIDA_SPEED_10 = 1.2;
 const getAida = () => { try { return require("./hidden-aida-engine.js"); } catch (_) { return (typeof self !== "undefined" && self.NX_HV_AIDA) || null; } };
 function planNarration(input, sec, opts) {
   opts = opts || {}; const profile = opts.profile === "aida" ? "aida" : "legacy", voice = pickVoice(input, opts); let script, aida = null, cta = CTA;
@@ -255,7 +256,8 @@ function planNarration(input, sec, opts) {
     const r = (opts.rewrite && opts.measured) ? A.rewriteForTiming(input, sec, opts.rewrite, opts.measured, opts) : A.buildAidaScript(input, sec, opts);
     if (!r.ok) return { profile, cutTimes: promptCutTimes(sec), track: null, script: { ok: false, issues: [r.reason || r.status].concat(r.issues || []), status: r.status, text: "", chars: 0, sec }, voice, aida: r, ttsRequest: null };
     aida = r; cta = r.ctaText; script = { ok: true, text: r.text, chars: r.chars, range: r.charWindow, sec, niche: r.niche, group: NICHE_GROUP[r.niche] || "generic", productName: r.productName, estSeconds: r.estSeconds, attempts: r.attempts };
-    voice.direction = Object.assign({}, voice.direction, { aidaProfile: r.voiceProfile.id, aidaDirection: r.voiceProfile.direction });
+    voice.direction = Object.assign({}, voice.direction, { aidaProfile: r.voiceProfile.id, aidaDirection: r.voiceProfile.direction, cadence: "ritmo colado: pausas entre frases ≤ 250 ms (excesso aparado no corte, sem remover palavras)" });
+    if (sec === 10) voice.speed = AIDA_SPEED_10; /* 10 s é a janela mais apertada: usa o teto de velocidade do ElevenLabs (1,2); acima disso o servidor limita — a reescrita por medição cobre o resto */
   } else script = buildScript(input, sec, opts);
   const track = opts.catalog ? pickTrack(opts.catalog, script.group, opts.seed == null ? script.productName : opts.seed, sec) : null;
   return { profile, cta, cutTimes: promptCutTimes(sec), track, script, voice, aida, ttsRequest: { action: "submit_tts", text: script.text, voiceId: voice.voiceId, gender: voice.gender, speed: voice.speed }, then: "POST /api/generate {action:'transcribe_words', audio_url} → finalizeNarration(words, sec" + (profile === "aida" ? ", {profile:'aida', cta})" : ")") };
@@ -274,8 +276,8 @@ function placeCtaAtEnd(t, sec, opts) {
 }
 function finalizeNarration(rawWords, sec, opts) {
   opts = opts || {}; const aidaMode = opts.profile === "aida";
-  /* AIDA: sem inserir respiro artificial antes da CTA e sem cortar palavras — só silêncio inicial/lacunas > 0,6 s são aparados; a medição real (início ≤ 0,3 s, fim ≤ dur − 0,3 s, janela de voz) decide */
-  const tight = tightenSpeech(rawWords, aidaMode ? Object.assign({}, opts, { maxGap: opts.maxGap == null ? 0.6 : opts.maxGap }) : opts), t = aidaMode ? tight : placeCtaAtEnd(tight, sec, opts);
+  /* AIDA: sem inserir respiro artificial antes da CTA e sem cortar palavras — só silêncio inicial/lacunas > 0,25 s (pausa dramática do Manual: 100–250 ms) são aparados; a medição real (início ≤ 0,3 s, fim ≤ dur − 0,3 s, janela de voz) decide */
+  const tight = tightenSpeech(rawWords, aidaMode ? Object.assign({}, opts, { maxGap: opts.maxGap == null ? 0.25 : opts.maxGap }) : opts), t = aidaMode ? tight : placeCtaAtEnd(tight, sec, opts);
   const sub = buildSubtitles(t.words, sec, opts), mix = mixPlan(t.words, sec, opts.cutTimes, opts);
   let endGapSec = Number((sec - t.durationSec).toFixed(2)), ctaCue = sub.cues.filter((c) => c.kind === "cta")[0], ctaOk = Boolean(ctaCue) && ctaCue.start >= sec - 2.6 && endGapSec <= 0.8;
   if (aidaMode) { const A0 = getAida(), actionStart = A0 && A0.library.durations[sec] ? A0.library.durations[sec].phase_boundaries_s[3] : sec - 2.6; ctaOk = Boolean(ctaCue) && ctaCue.start >= actionStart - 0.6 && ctaCue.end <= sec - 0.3 + 1e-6; } /* AIDA: a CTA ocupa a fase de AÇÃO da biblioteca (10 s: 7,3–10 s; 15 s: 12–15 s…) e termina com margem ≥ 0,3 s */

@@ -15,7 +15,7 @@ const CPS = 260 / 15; /* caracteres/s de referência da escala (estimativa; a me
 const MAX_ATTEMPTS = 3;
 const norm = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
 const hash = (s) => { s = String(s); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-const charWindow = (sec, target) => { const t = target || TARGET_CHARS[sec]; return [Math.round(t * 0.93), Math.round(t * 1.04)]; };
+const charWindow = (sec, target, narrow) => { const t = target || TARGET_CHARS[sec]; return narrow ? [Math.round(t * 0.975), Math.round(t * 1.025)] : [Math.round(t * 0.93), Math.round(t * 1.04)]; };
 
 /* ───────── registro: validação de schema (50 IDs únicos, 30 CTAs, 4 durações, 10 vozes, 12 formatos) ───────── */
 function validateLibrary(lib) {
@@ -125,7 +125,11 @@ function buildAidaScript(input, sec, opts) {
   const el = eligibility(input || {}); if (!el.ok) return { ok: false, status: el.status, reason: el.reason, sec };
   const name = shortName(input), seed = String(opts.seed == null ? name : opts.seed), niche = nicheOf(input), nm = NICHE_MAP[niche];
   const facts = collectFacts(input), ev = evidenceSet(input, facts), V = varMap(input, facts);
-  const target = Math.round(opts.targetChars || TARGET_CHARS[sec]), win = charWindow(sec, target), neutral = !ev.has("claim_support");
+  let target = Math.round(opts.targetChars || TARGET_CHARS[sec]), narrow = opts.narrow === true; const calib = Number(opts.calibCps); /* calibração: caracteres/s REAIS medidos antes (inclui pausas); nunca passa da meta pedida */
+  if (!opts.targetChars && calib >= 8 && calib <= 30) { const mid0 = (prof.voice_target_s[0] + prof.voice_target_s[1]) / 2; target = Math.min(target, Math.round(mid0 * calib * 0.99)); narrow = true; }
+  const model = opts.model && Number(opts.model.cpsSpeech) > 0 ? opts.model : null, midS = (prof.voice_target_s[0] + prof.voice_target_s[1]) / 2; if (model) narrow = false; /* com modelo medido a janela de caracteres é larga e o ranking é pela duração PREVISTA */
+  const predict = (t) => t.length / model.cpsSpeech + Math.max(0, (t.match(/[.!?]/g) || []).length - 1) * (Number(model.pause) || 0.25);
+  const win = opts.wideWin ? [Math.round(target * 0.85), Math.round(target * 1.12)] : charWindow(sec, target, narrow), neutral = !ev.has("claim_support");
   if (neutral && input.requireEvidence === true) return { ok: false, status: "MISSING_EVIDENCE", reason: "sem diferencial/benefício verificado (requireEvidence)", sec };
   /* candidatos: padrões elegíveis (evidência + variáveis resolvidas) ranqueados por nicho + diversidade; neutro = N29/N15 próprios */
   let cands = [];
@@ -139,26 +143,32 @@ function buildAidaScript(input, sec, opts) {
   const ext = []; /* frases de extensão: fatos verificados primeiro; depois bancos neutros */
   facts.diferenciais.slice(1).forEach((x, i) => ext.push(FACT_EXT[i % FACT_EXT.length](x))); facts.beneficios.slice(1).forEach((x, i) => ext.push(BEN_EXT[i % BEN_EXT.length](x)));
   NEUTRAL_EXT.map((l, i) => ({ l, o: hash(seed + "|e|" + i) })).sort((a, b) => a.o - b.o).forEach((x) => ext.push(x.l));
-  const E = ext.slice(0, 20); let steps = 0;
-  for (const p of cands.slice(0, 14)) {
+  const E = ext.slice(0, 20); let steps = 0, gsteps = 0, best = null; const tol = model ? 12 : Math.max(3, Math.round(target * 0.02));
+  outer: for (const p of cands.slice(0, 14)) {
     const A = expand(p.aida.attention, V).text, I = expand(p.aida.interest, V).text, De = expand(p.aida.desire, V).text;
     for (const cta of ctas.slice(0, 8)) {
+      if (textIssues(norm([A, I, De, cta.text].join(" ")), name, sec, cta.text, [0, 1e9]).length) continue; /* base já reprovada (ex.: 'Conheça…' da regra v9.3): não gasta busca */
       for (const dropDesire of [false, true]) {
-        const base = [A, I].concat(dropDesire ? [] : [De]);
         const dfs = (from, add) => {
-          if (steps++ > 8000) return null;
-          const parts = base.slice(), withExt = dropDesire ? parts.concat(add) : [A, I].concat(add, [De]);
-          const text = norm(withExt.concat([cta.text]).join(" ")), issues = textIssues(text, name, sec, cta.text, win);
-          if (text.length >= win[0] && text.length <= win[1]) { if (attempts.length < 30) attempts.push({ pattern: p.id, cta: cta.id, chars: text.length, issues }); if (!issues.length) return { text, p, cta, A, I, De: dropDesire ? "" : De, add: add.slice(), dropDesire }; }
-          if (text.length >= win[1] || add.length >= 10) return null;
-          for (let x = from; x < E.length; x++) { add.push(E[x]); const r = dfs(x + 1, add); add.pop(); if (r) return r; }
-          return null;
+          if (steps++ > 8000 || gsteps++ > 60000) return false;
+          const withExt = dropDesire ? [A, I].concat(add) : [A, I].concat(add, [De]);
+          const text = norm(withExt.concat([cta.text]).join(" "));
+          if (text.length >= win[0] && text.length <= win[1]) {
+            const issues = textIssues(text, name, sec, cta.text, win); if (attempts.length < 30) attempts.push({ pattern: p.id, cta: cta.id, chars: text.length, issues });
+            if (!issues.length) { const diff = model ? Math.round(Math.abs(predict(text) - midS) * 100) : Math.abs(text.length - target); if (!best || diff < best.diff) best = { text, p, cta, A, I, De: dropDesire ? "" : De, add: add.slice(), dropDesire, diff }; if (diff <= tol) return true; }
+          }
+          if (text.length >= win[1] || add.length >= 10) return false;
+          for (let x = from; x < E.length; x++) { add.push(E[x]); const rr = dfs(x + 1, add); add.pop(); if (rr) return true; }
+          return false;
         };
-        steps = 0; const hit = dfs(0, []);
-        if (hit) return finish(hit, input, sec, prof, niche, nm, facts, ev, neutral, target, win, name, seed, attempts, opts);
+        steps = 0; dfs(0, []);
+        if (best && best.diff <= tol) break outer; if (gsteps > 60000) break outer;
       }
     }
   }
+  if (best) return finish(best, input, sec, prof, niche, nm, facts, ev, neutral, target, win, name, seed, attempts, opts);
+  if (narrow && !opts._wide) return buildAidaScript(input, sec, Object.assign({}, opts, { narrow: false, _wide: true, targetChars: target, calibCps: 0 })); /* janela estreita sem candidato: alarga (−7%/+4%) mantendo a meta */
+  if (!opts._relax) return buildAidaScript(input, sec, Object.assign({}, opts, { _relax: true, avoidPatterns: [], wideWin: true })); /* última rede: libera padrões evitados e alarga a janela (−15%/+12%); com modelo medido o ranking continua pela duração prevista */
   return { ok: false, status: "FAILED_TIMING", reason: "nenhuma combinação cabe na janela " + win[0] + "–" + win[1] + " caracteres sem violar os portões", sec, issues: (attempts.sort((a, b) => a.issues.length - b.issues.length)[0] || {}).issues || [], attempts: attempts.length };
 }
 function finish(hit, input, sec, prof, niche, nm, facts, ev, neutral, target, win, name, seed, attempts, opts) {
@@ -185,16 +195,19 @@ function measureTiming(rawWords, sec, opts) {
   if (startAfterTrim > prof.voice_start_max_s + eps) fails.push("voz começa em " + startAfterTrim.toFixed(2) + " s (> " + prof.voice_start_max_s + " s)");
   if (endAfterTrim > sec - prof.tail_min_s + eps) fails.push("voz termina em " + endAfterTrim.toFixed(2) + " s (> " + (sec - prof.tail_min_s).toFixed(2) + " s: margem final < " + prof.tail_min_s + " s)");
   if (dur < prof.voice_target_s[0] - eps) fails.push("voz curta: " + dur.toFixed(2) + " s < " + prof.voice_target_s[0] + " s"); if (dur > prof.voice_target_s[1] + eps) fails.push("voz longa: " + dur.toFixed(2) + " s > " + prof.voice_target_s[1] + " s");
+  let pauseSec = 0, pauseCount = 0; for (let i = 1; i < w.length; i++) { const g = w[i].start - w[i - 1].end; if (g > 0.12) { pauseSec += g; pauseCount++; } }
   const mid = (prof.voice_target_s[0] + prof.voice_target_s[1]) / 2, wpm = Number((w.length * 60 / dur).toFixed(0));
-  return { ok: fails.length === 0, fails, startSec: Number(start.toFixed(3)), endSec: Number(end.toFixed(3)), voiceSec: Number(dur.toFixed(3)), trimLeadSec: Number((start - startAfterTrim).toFixed(3)), tailSec: Number((sec - endAfterTrim).toFixed(3)), wpm, wpmInReference: wpm >= LIB.audio.wpm_starting_range[0] && wpm <= LIB.audio.wpm_starting_range[1], action: fails.length ? (dur > prof.voice_target_s[1] || endAfterTrim > sec - prof.tail_min_s ? "rewrite_shorter" : "rewrite_longer") : "ok", factor: Number((mid / dur).toFixed(3)), audioCut: false };
+  return { ok: fails.length === 0, fails, startSec: Number(start.toFixed(3)), endSec: Number(end.toFixed(3)), voiceSec: Number(dur.toFixed(3)), trimLeadSec: Number((start - startAfterTrim).toFixed(3)), tailSec: Number((sec - endAfterTrim).toFixed(3)), wpm, wpmInReference: wpm >= LIB.audio.wpm_starting_range[0] && wpm <= LIB.audio.wpm_starting_range[1], action: fails.length ? (dur > prof.voice_target_s[1] || endAfterTrim > sec - prof.tail_min_s ? "rewrite_shorter" : "rewrite_longer") : "ok", factor: Number((mid / dur).toFixed(3)), audioCut: false, pauseSec: Number(pauseSec.toFixed(3)), pauseCount };
 }
 /* reescrita por duração real: nova meta de caracteres = anterior × (meio da janela ÷ duração medida); máx. 3 tentativas por configuração, depois FAILED_TIMING */
 function rewriteForTiming(input, sec, prev, measured, opts) {
   opts = opts || {}; const attempt = (Number(prev && prev.attempt) || 1) + 1; if (attempt > MAX_ATTEMPTS) return { ok: false, status: "FAILED_TIMING", reason: "3 tentativas esgotadas — revisão humana", attempt: attempt - 1, sec };
   const m = measured && measured.voiceSec ? measured : null; if (!m) return { ok: false, status: "FAILED_TIMING", reason: "sem medição real do TTS", attempt: attempt - 1, sec };
-  const f = Math.max(0.6, Math.min(1.4, m.factor * 0.985)), tgt = Math.round((prev.chars || TARGET_CHARS[sec]) * f);
-  const r = buildAidaScript(input, sec, Object.assign({}, opts, { targetChars: tgt, seed: (opts.seed == null ? shortName(input) : opts.seed) + "|r" + attempt, avoidPatterns: prev.templateId ? [prev.templateId] : [] }));
-  r.attempt = attempt; r.rewrite = { from: prev.chars, toTarget: tgt, factor: Number(f.toFixed(3)), reason: m.fails }; return r;
+  const prof = LIB.durations[sec], mid = (prof.voice_target_s[0] + prof.voice_target_s[1]) / 2, prevChars = prev.chars || TARGET_CHARS[sec], cps = prevChars / m.voiceSec; /* caracteres/s REAIS desta voz (já com as pausas) */
+  const speechSec = Math.max(1, m.voiceSec - (Number(m.pauseSec) || 0)), cpsSpeech = prevChars / speechSec, pause = Number(m.pauseCount) > 0 ? Number(m.pauseSec) / Number(m.pauseCount) : 0.25;
+  const tgt = Math.round(Math.max(prevChars * 0.6, Math.min(prevChars * 1.4, mid * cps * 0.99))), f = tgt / prevChars;
+  const r = buildAidaScript(input, sec, Object.assign({}, opts, { targetChars: tgt, narrow: true, model: { cpsSpeech: Number(cpsSpeech.toFixed(3)), pause: Number(pause.toFixed(3)) }, seed: (opts.seed == null ? shortName(input) : opts.seed) + "|r" + attempt, avoidPatterns: prev.templateId ? [prev.templateId] : [] }));
+  r.attempt = attempt; r.rewrite = { from: prev.chars, toTarget: tgt, factor: Number(f.toFixed(3)), cps: Number(cps.toFixed(2)), cpsSpeech: Number(cpsSpeech.toFixed(2)), pause: Number(pause.toFixed(3)), reason: m.fails }; r.calibCps = Number(cps.toFixed(2)); return r;
 }
 
 /* ───────── QA: portões duros (não compensáveis) + nota HEURÍSTICA (nunca prova de vendas) ───────── */

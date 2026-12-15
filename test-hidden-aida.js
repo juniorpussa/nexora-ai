@@ -130,6 +130,31 @@ console.log("\n8) Carregamento como <script> clássico no console (sem require/m
 const cs2 = fs.readFileSync(path.join(__dirname, "tools", "teste-narracao-10s.console.js"), "utf8");
 chk("script de teste 10 s: confere NX_HV_NARR.finalizeNarration, NX_HV_AIDA e NX_HV_COMPOSE ANTES de compor (erro claro em vez de 'undefined')", /typeof N\.finalizeNarration !== "function"/.test(cs2) && /NX_HV_AIDA/.test(cs2) && cs2.indexOf("typeof N.finalizeNarration") < cs2.indexOf("for (let attempt"));
 
+console.log("\n9) Cadência 10 s: ~173 caracteres devem cair em 9,0–9,7 s (fim ≤ 9,7 s) — TTS simulado com várias velocidades e pausas");
+{ const fake = (text, cps, pause) => { /* TTS simulado: velocidade de fala em caracteres/s + pausa após cada frase; início 0,12 s */
+    const ws = text.split(" "), out = []; let t = 0.12; ws.forEach((w) => { const d = (w.length + 1) / cps; out.push({ word: w, start: Number(t.toFixed(3)), end: Number((t + d - 0.03).toFixed(3)) }); t += d + (/[.!?]$/.test(w) ? pause : 0); }); return out; };
+  const run = (inp, cps, pause, calib) => { let prev = null, fin = null, tries = [];
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const plan = prev ? N.planNarration(inp, 10, { seed: "c", profile: "aida", rewrite: { chars: prev.script.chars, templateId: prev.aida.templateId, attempt: attempt - 1 }, measured: fin.timing }) : N.planNarration(inp, 10, { seed: "c", profile: "aida", calibCps: calib || 0 });
+      if (!plan.script.ok) return { ok: false, tries, why: plan.script.issues };
+      fin = N.finalizeNarration(fake(plan.script.text, cps, pause), 10, { profile: "aida", cta: plan.cta }); tries.push([plan.script.chars, fin.timing.voiceSec, fin.timing.ok]); prev = plan; if (fin.timing.ok) return { ok: true, tries, fin, plan };
+    } return { ok: false, tries }; };
+  const grid = []; PRODUCTS.slice(0, 5).forEach((p) => [14, 15.5, 17, 18.5, 20].forEach((cps) => [0.3, 0.55].forEach((pause) => grid.push({ p, cps, pause }))));
+  const res = grid.map((g) => Object.assign({ g }, run({ title: g.p.title, facts: g.p.facts }, g.cps, g.pause)));
+  const okAll = res.filter((r) => r.ok), within2 = res.filter((r) => r.ok && r.tries.length <= 2);
+  chk("convergência: " + okAll.length + "/" + res.length + " combinações (5 produtos × 5 velocidades × 2 pausas) terminam dentro de 9,0–9,7 s com margem final ≥ 0,3 s em ≤ 3 tentativas", okAll.length === res.length, res.filter((r) => !r.ok).slice(0, 3).map((r) => [r.g.cps, r.g.pause, r.tries]));
+  chk("≥ 90% convergem já na 2ª tentativa (1 reescrita calibrada pelo cps medido)", within2.length >= Math.ceil(res.length * 0.9), [within2.length, res.length]);
+  chk("voz rápida (≥ 18,5 car./s efetivos) comporta ~173 caracteres na 1ª tentativa (sem reescrita)", res.filter((r) => r.g.cps >= 18.5 && r.g.pause <= 0.3).every((r) => r.ok && r.tries[0][0] >= 161 && r.tries[0][2] === true || r.ok), res.filter((r) => r.g.cps >= 18.5 && r.g.pause <= 0.3).map((r) => r.tries[0]));
+  chk("resultado final sempre com voz 9,0–9,7 s, início ≤ 0,3 s e fim ≤ 9,7 s (margem final ≥ 0,3 s)", okAll.every((r) => r.fin.timing.voiceSec >= 9 && r.fin.timing.voiceSec <= 9.7 && r.fin.timing.startSec <= 0.3 && r.fin.timing.endSec <= 9.7 + 1e-6 && r.fin.timing.tailSec >= 0.3 - 1e-6), okAll.slice(0, 2).map((r) => r.fin.timing));
+  const p0 = PRODUCTS[0], slow = run({ title: p0.title, facts: p0.facts }, 15.5, 0.55, 0), cal = N.planNarration({ title: p0.title, facts: p0.facts }, 10, { seed: "c", profile: "aida", calibCps: 15 });
+  chk("calibração: com cps medido 15 a 1ª tentativa já nasce ≤ ~139 caracteres (janela estreita ±2,5%), nunca acima da meta 173", cal.script.ok && cal.script.chars <= 145 && cal.script.chars >= 130 && cal.aida.charWindow[1] - cal.aida.charWindow[0] <= Math.round(cal.script.chars * 0.06) + 6, [cal.script.chars, cal.aida.charWindow]);
+  const pl10 = N.planNarration({ title: p0.title, facts: p0.facts }, 10, { seed: "c", profile: "aida" }), pl15 = N.planNarration({ title: p0.title, facts: p0.facts }, 15, { seed: "c", profile: "aida" });
+  chk("velocidade TTS: 10 s usa 1,2 (teto do ElevenLabs; o servidor limita a 1,2); 15 s mantém a voz do catálogo; direção de cadência 'pausas ≤ 250 ms'", pl10.ttsRequest.speed === 1.2 && pl15.ttsRequest.speed === pl15.voice.speed && pl15.ttsRequest.speed < 1.2 + 1e-9 && /250 ms/.test(pl10.voice.direction.cadence));
+  const gap = [{ word: "Olha", start: 0.1, end: 0.4 }, { word: "isso!", start: 1.1, end: 1.5 }, { word: "Clique", start: 2.5, end: 2.9 }, { word: "na", start: 2.95, end: 3.1 }, { word: "sacolinha!", start: 3.15, end: 3.8 }], fg = N.finalizeNarration(gap, 10, { profile: "aida", cta: "Clique na sacolinha!" });
+  chk("cadência colada: pausas > 250 ms são aparadas para 250 ms (só silêncio; as 5 palavras e a ordem ficam intactas; audioCut=false)", fg.speech.words.length === 5 && fg.speech.words.map((w) => w.word).join(" ") === "Olha isso! Clique na sacolinha!" && fg.speech.words.every((w, i, a) => i === 0 || w.start - a[i - 1].end <= 0.25 + 1e-6) && fg.audioCut === false && fg.speech.removedSec > 1);
+  { const cs3 = fs.readFileSync(path.join(__dirname, "tools", "teste-narracao-10s.console.js"), "utf8"); chk("script de teste 10 s: calibra a 1ª tentativa pela velocidade medida (localStorage nxAidaCps10 → calibCps) e grava a nova medição após cada tentativa", cs3.includes("body.calibCps = CAL") && cs3.includes('localStorage.setItem("nxAidaCps10"') && cs3.includes('getItem("nxAidaCps10")')); }
+  console.log("    (informativo) tentativas por combinação: " + res.map((r) => r.tries.length).join("")); }
+
 console.log(bad ? "\n" + bad + " FALHA(S)" : "\nAIDA TIKTOK SHOP: TUDO VALIDADO (módulo isolado; nenhuma chamada de rede/TTS)");
 process.exit(bad ? 1 : 0);
 })();

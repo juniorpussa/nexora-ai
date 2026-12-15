@@ -1,6 +1,7 @@
 /* NEXORA — TESTE DE NARRAÇÃO AIDA + LEGENDAS TikTok Shop (10 s) reaproveitando o vídeo base já gerado. Colar no CONSOLE do app logado (https://<seu-site>/).
  * Não gera vídeo novo (o vídeo base é baixado de /api/hidden-video?id=…&download=1). Custo: 1 síntese de voz por tentativa (submit_tts, créditos do app; até 3 tentativas, CADA UMA com confirm()) + transcrição Whisper (0 crédito).
  * Perfil "aida" (N01–N50 / C01–C30, meta ~173 caracteres em 10 s) e legendas 1080×1920 (Montserrat Bold 54 px, #FFFFFF/#FFD700, contorno 4 px, caixa 660×180 em Y 690–870, máx. 2 linhas).
+ * TTS a 1,2 (teto do ElevenLabs) e pausas entre frases aparadas para ≤ 250 ms (só silêncio). A reescrita usa a velocidade medida (fala + pausas) para fechar 9,0–9,7 s em ≤ 2 tentativas; a velocidade medida fica em localStorage (nxAidaCps10) e calibra a 1ª tentativa seguinte.
  * Mede a voz REAL (ASR): início ≤ 0,3 s, fim ≤ 9,7 s, janela 9–9,7 s, sem cortar nem acelerar o áudio; se não couber, reescreve (rewriteForTiming) e pede NOVA confirmação para sintetizar de novo. */
 (async () => {
   const ID = "0a5c1edf-2bd3-4793-a603-de6576110128";
@@ -25,10 +26,12 @@
   if (!window.NX_HV_AIDA || !window.NX_AIDA_LIB) throw new Error("motor AIDA (NX_HV_AIDA/NX_AIDA_LIB) indisponível — nada foi cobrado.");
   if (!window.NX_HV_COMPOSE || typeof window.NX_HV_COMPOSE.compose !== "function") throw new Error("NX_HV_COMPOSE.compose indisponível: hidden-compose.js não carregou — nada foi cobrado.");
 
+  const CAL = Number(localStorage.getItem("nxAidaCps10")) || 0;
   let plan = null, prev = null, voiceUrl = null, words = null, fin = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
     /* 1) plano GRATUITO (perfil AIDA): roteiro, voz por nicho, CTA da biblioteca, cortes do plano */
     const body = { title: TITULO, durationSec: SEC, profile: "aida", facts, seed: ID };
+    if (attempt === 1 && CAL >= 8) body.calibCps = CAL; /* velocidade REAL (car./s, com pausas) medida na última execução: a 1ª tentativa já nasce calibrada, nunca acima de ~173 caracteres */
     if (prev) { body.rewrite = { chars: prev.script.chars, templateId: prev.aida.templateId, attempt: attempt - 1 }; body.measured = fin.timing; }
     plan = await post("/api/hidden-narration", body, false); prev = plan;
     say("tentativa " + attempt + " — roteiro (" + plan.script.chars + " car., meta ~173; " + plan.aida.templateId + "/" + plan.aida.ctaId + (plan.aida.neutral ? ", NEUTRO" : "") + "):", plan.script.text, "| voz:", plan.voice.voiceId, plan.aida.voiceProfile.id);
@@ -47,6 +50,7 @@
     /* 3) medição REAL (ASR): início ≤ 0,3 s, fim ≤ 9,7 s, janela de voz 9–9,7 s — sem cortar palavras nem acelerar */
     fin = N.finalizeNarration(words, SEC, { cutTimes: plan.cutTimes, profile: "aida", cta: plan.cta });
     console.table({ voiceSec: fin.timing.voiceSec, startSec: fin.timing.startSec, endSec: fin.timing.endSec, tailSec: fin.timing.tailSec, wpm: fin.timing.wpm, ok: fin.timing.ok });
+    try { localStorage.setItem("nxAidaCps10", String(Number((plan.script.chars / fin.timing.voiceSec).toFixed(2)))); } catch (_) { /* sem storage */ }
     if (fin.timing.ok) break;
     say("timing reprovado:", fin.timing.fails.join("; "), "→ ação:", fin.timing.action);
     if (attempt === 3) throw new Error("FAILED_TIMING: 3 tentativas esgotadas — revisão humana (nenhum vídeo montado)");
