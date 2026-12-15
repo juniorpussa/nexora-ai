@@ -274,17 +274,44 @@ function placeCtaAtEnd(t, sec, opts) {
   const words = w.map((x, i) => i >= w.length - nCta ? { word: x.word, start: Number((x.start + extra).toFixed(3)), end: Number((x.end + extra).toFixed(3)) } : x);
   return Object.assign({}, t, { words, segments: segs, durationSec: Number((t.durationSec + extra).toFixed(3)), ctaGapSec: Number(extra.toFixed(3)) });
 }
+/* v10.5 — AJUSTE FINO (perfil AIDA): quando a voz medida fica entre o piso da janela e 9,95 s (10 s) mas passa do teto (fim > dur − 0,3 s) ou da janela, em vez de abortar tenta, nesta ordem:
+ *   1) aparar mais silêncio (pausas > 120 ms → 120 ms; só silêncio, palavras e ordem intactas);
+ *   2) se ainda passar, uma correção de andamento MÍNIMA (≤ 4%, `rate`) aplicada na montagem (playbackRate) — as marcas de palavra e as legendas já saem escaladas.
+ * Voz abaixo do piso da janela ou acima do limite de ajuste continua reprovando (reescrita por medição). Nada é cortado; o relatório diz exatamente o que foi aplicado. */
+const FINE = { maxRate: 1.04, upperVoiceSec: { 10: 9.95 }, retightenGap: 0.12 };
+function aidaFineAdjust(rawWords, sec, opts, tight, A) {
+  const base = A.measureTiming(tight.words, sec), prof = A.library.durations[sec], lo = prof.voice_target_s[0], up = FINE.upperVoiceSec[sec] || prof.voice_target_s[1] + 0.25, capEnd = sec - prof.tail_min_s;
+  base.rawVoiceSec = base.voiceSec; if (base.ok || !(base.voiceSec >= lo - 1e-6 && base.voiceSec <= up + 1e-6)) return { t: tight, timing: base, fine: null };
+  let t = tight, timing = base, steps = [];
+  /* escada de aparo: aperta só o necessário (0,20 → 0,16 → 0,12 s) para não empurrar a voz abaixo do piso da janela */
+  for (const g of [0.2, 0.16, FINE.retightenGap]) {
+    const t2 = tightenSpeech(rawWords, Object.assign({}, opts, { maxGap: g })), m2 = A.measureTiming(t2.words, sec);
+    if (m2.voiceSec >= base.voiceSec - 1e-6 || m2.voiceSec < lo - 1e-6) continue;
+    steps = [{ step: "aparar_pausas", maxGapSec: g, ganhoSec: Number((base.voiceSec - m2.voiceSec).toFixed(3)) }]; t = t2; timing = m2; if (m2.ok) break;
+  }
+  if (!timing.ok && timing.voiceSec >= lo - 1e-6) { /* andamento mínimo: leva o fim a (teto − 0,03 s); não passa de 4% */
+    const rate = Number((timing.endSec / (capEnd - 0.03)).toFixed(4));
+    if (rate > 1 && rate <= FINE.maxRate + 1e-9) {
+      const sc = (x) => Number((x / rate).toFixed(3)), words = t.words.map((w) => ({ word: w.word, start: sc(w.start), end: sc(w.end) }));
+      t = Object.assign({}, t, { words, durationSec: sc(t.durationSec), rate }); const m3 = A.measureTiming(words, sec); steps.push({ step: "andamento_minimo", rate, percentual: Number(((rate - 1) * 100).toFixed(2)) }); timing = m3;
+    }
+  }
+  timing.rawVoiceSec = base.voiceSec;
+  if (!timing.ok) return { t: tight, timing: base, fine: { applied: false, tried: steps } };
+  timing.fineAdjusted = true; return { t, timing, fine: { applied: true, steps, from: { voiceSec: base.voiceSec, endSec: base.endSec } } };
+}
 function finalizeNarration(rawWords, sec, opts) {
   opts = opts || {}; const aidaMode = opts.profile === "aida";
-  /* AIDA: sem inserir respiro artificial antes da CTA e sem cortar palavras — só silêncio inicial/lacunas > 0,25 s (pausa dramática do Manual: 100–250 ms) são aparados; a medição real (início ≤ 0,3 s, fim ≤ dur − 0,3 s, janela de voz) decide */
-  const tight = tightenSpeech(rawWords, aidaMode ? Object.assign({}, opts, { maxGap: opts.maxGap == null ? 0.25 : opts.maxGap }) : opts), t = aidaMode ? tight : placeCtaAtEnd(tight, sec, opts);
+  /* AIDA: sem inserir respiro artificial antes da CTA e sem cortar palavras — só silêncio inicial/lacunas > 0,25 s (pausa dramática do Manual: 100–250 ms) são aparados; a medição real decide */
+  const tight0 = tightenSpeech(rawWords, aidaMode ? Object.assign({}, opts, { maxGap: opts.maxGap == null ? 0.25 : opts.maxGap }) : opts); let t = aidaMode ? tight0 : placeCtaAtEnd(tight0, sec, opts), timing = null, fine = null;
+  if (aidaMode) { const A = getAida(); if (A) { const adj = aidaFineAdjust(rawWords, sec, opts, tight0, A); t = adj.t; timing = adj.timing; fine = adj.fine; } else timing = { ok: false, fails: ["motor AIDA indisponível"] }; }
   const sub = buildSubtitles(t.words, sec, opts), mix = mixPlan(t.words, sec, opts.cutTimes, opts);
   let endGapSec = Number((sec - t.durationSec).toFixed(2)), ctaCue = sub.cues.filter((c) => c.kind === "cta")[0], ctaOk = Boolean(ctaCue) && ctaCue.start >= sec - 2.6 && endGapSec <= 0.8;
-  if (aidaMode) { const A0 = getAida(), actionStart = A0 && A0.library.durations[sec] ? A0.library.durations[sec].phase_boundaries_s[3] : sec - 2.6; ctaOk = Boolean(ctaCue) && ctaCue.start >= actionStart - 0.6 && ctaCue.end <= sec - 0.3 + 1e-6; } /* AIDA: a CTA ocupa a fase de AÇÃO da biblioteca (10 s: 7,3–10 s; 15 s: 12–15 s…) e termina com margem ≥ 0,3 s */
+  if (aidaMode) { const A0 = getAida(), actionStart = A0 && A0.library.durations[sec] ? A0.library.durations[sec].phase_boundaries_s[3] : sec - 2.6; ctaOk = Boolean(ctaCue) && ctaCue.start >= actionStart - 0.6 && ctaCue.end <= sec - 0.3 + 1e-6; } /* AIDA: a CTA ocupa a fase de AÇÃO da biblioteca e termina com margem ≥ 0,3 s */
   const out = { endGapSec, ctaInLast2s: ctaOk, fillRatio: Number(((t.durationSec - (t.ctaGapSec || 0)) / sec).toFixed(3)), fillOk: (t.durationSec - (t.ctaGapSec || 0)) >= sec * 0.85 && (t.durationSec - (t.ctaGapSec || 0)) <= sec * 0.93, ctaGapSec: t.ctaGapSec || 0, speech: t, subtitles: sub, subtitleCheck: validateSubtitles(sub, sec), mix, voiceFits: t.durationSec <= sec - 0.1 };
-  if (aidaMode) { const A = getAida(); out.profile = "aida"; out.timing = A ? A.measureTiming(t.words, sec) : { ok: false, fails: ["motor AIDA indisponível"] }; out.voiceFits = out.timing.ok; out.fillOk = out.timing.ok; out.trimmedSilenceSec = t.removedSec; out.audioCut = false; }
+  if (aidaMode) { out.profile = "aida"; out.timing = timing; out.fineAdjust = fine; out.voiceFits = timing.ok; out.fillOk = timing.ok; out.trimmedSilenceSec = t.removedSec; out.audioCut = false; }
   return out;
 }
-const API = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, highlightParts, HL, estW, wrapWords, validateSubtitles, planNarration, finalizeNarration };
+const API = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, highlightParts, HL, estW, wrapWords, validateSubtitles, planNarration, finalizeNarration, aidaFineAdjust, FINE };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else if (typeof self !== "undefined") self.NX_HV_NARR = API; /* navegador: window.NX_HV_NARR (usado só nas etapas puras de ritmo/mixagem/legenda) */
 })();

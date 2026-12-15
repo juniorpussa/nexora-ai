@@ -2,7 +2,8 @@
  * Não gera vídeo novo (o vídeo base é baixado de /api/hidden-video?id=…&download=1). Custo: 1 síntese de voz por tentativa (submit_tts, créditos do app; até 3 tentativas, CADA UMA com confirm()) + transcrição Whisper (0 crédito).
  * Perfil "aida" (N01–N50 / C01–C30, meta ~173 caracteres em 10 s) e legendas 1080×1920 (Montserrat Bold 54 px, #FFFFFF/#FFD700, contorno 4 px, caixa 660×180 em Y 690–870, máx. 2 linhas).
  * TTS a 1,2 (teto do ElevenLabs) e pausas entre frases aparadas para ≤ 250 ms (só silêncio). A reescrita usa a velocidade medida (fala + pausas) para fechar 9,0–9,7 s em ≤ 2 tentativas; a velocidade medida fica em localStorage (nxAidaCps10) e calibra a 1ª tentativa seguinte.
- * Mede a voz REAL (ASR): início ≤ 0,3 s, fim ≤ 9,7 s, janela 9–9,7 s, sem cortar nem acelerar o áudio; se não couber, reescreve (rewriteForTiming) e pede NOVA confirmação para sintetizar de novo. */
+ * Mira ~9,15 s (margem antes do teto 9,7 s). Voz medida entre 9,0 e 9,95 s que estoure o teto NÃO aborta: ajuste fino (aparar pausas para 120 ms; se preciso andamento ≤ 4%, sem cortar palavras). Abaixo de 9,0 s ou acima de 9,95 s reescreve.
+ * Mede a voz REAL (ASR): início ≤ 0,3 s, fim ≤ 9,7 s, janela 9–9,7 s, sem cortar palavras; se não couber, reescreve (rewriteForTiming) e pede NOVA confirmação para sintetizar de novo. */
 (async () => {
   const ID = "0a5c1edf-2bd3-4793-a603-de6576110128";
   const TITULO = (prompt("Título REAL do produto deste vídeo (define nicho, voz e roteiro):", "") || "").trim();
@@ -49,8 +50,8 @@
     if (!words || !words.length) throw new Error("Whisper sem palavras");
     /* 3) medição REAL (ASR): início ≤ 0,3 s, fim ≤ 9,7 s, janela de voz 9–9,7 s — sem cortar palavras nem acelerar */
     fin = N.finalizeNarration(words, SEC, { cutTimes: plan.cutTimes, profile: "aida", cta: plan.cta });
-    console.table({ voiceSec: fin.timing.voiceSec, startSec: fin.timing.startSec, endSec: fin.timing.endSec, tailSec: fin.timing.tailSec, wpm: fin.timing.wpm, ok: fin.timing.ok });
-    try { localStorage.setItem("nxAidaCps10", String(Number((plan.script.chars / fin.timing.voiceSec).toFixed(2)))); } catch (_) { /* sem storage */ }
+    if (fin.fineAdjust) say("ajuste fino:", JSON.stringify(fin.fineAdjust)); console.table({ voiceBrutaSec: fin.timing.rawVoiceSec, voiceSec: fin.timing.voiceSec, startSec: fin.timing.startSec, endSec: fin.timing.endSec, tailSec: fin.timing.tailSec, wpm: fin.timing.wpm, ok: fin.timing.ok });
+    try { localStorage.setItem("nxAidaCps10", String(Number((plan.script.chars / (fin.timing.rawVoiceSec || fin.timing.voiceSec)).toFixed(2)))); } catch (_) { /* sem storage */ }
     if (fin.timing.ok) break;
     say("timing reprovado:", fin.timing.fails.join("; "), "→ ação:", fin.timing.action);
     if (attempt === 3) throw new Error("FAILED_TIMING: 3 tentativas esgotadas — revisão humana (nenhum vídeo montado)");

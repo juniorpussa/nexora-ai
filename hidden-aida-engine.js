@@ -118,6 +118,9 @@ function textIssues(text, name, sec, cta, win) {
   return out;
 }
 
+/* v10.5 — alvo de duração da voz: 21% acima do piso da janela (10 s → ≈ 9,15 s). Deixa ~0,55 s de folga antes do teto (9,7 s) e ~0,15 s acima do piso (9,0 s): erro de medição de ±0,5 s não reprova nem para cima nem para baixo. */
+const AIM_FRAC = 0.21, aimSec = (prof) => prof.voice_target_s[0] + AIM_FRAC * (prof.voice_target_s[1] - prof.voice_target_s[0]);
+
 /* ───────── roteirização AIDA ───────── */
 function buildAidaScript(input, sec, opts) {
   opts = opts || {}; sec = Number(sec);
@@ -126,8 +129,8 @@ function buildAidaScript(input, sec, opts) {
   const name = shortName(input), seed = String(opts.seed == null ? name : opts.seed), niche = nicheOf(input), nm = NICHE_MAP[niche];
   const facts = collectFacts(input), ev = evidenceSet(input, facts), V = varMap(input, facts);
   let target = Math.round(opts.targetChars || TARGET_CHARS[sec]), narrow = opts.narrow === true; const calib = Number(opts.calibCps); /* calibração: caracteres/s REAIS medidos antes (inclui pausas); nunca passa da meta pedida */
-  if (!opts.targetChars && calib >= 8 && calib <= 30) { const mid0 = (prof.voice_target_s[0] + prof.voice_target_s[1]) / 2; target = Math.min(target, Math.round(mid0 * calib * 0.99)); narrow = true; }
-  const model = opts.model && Number(opts.model.cpsSpeech) > 0 ? opts.model : null, midS = (prof.voice_target_s[0] + prof.voice_target_s[1]) / 2; if (model) narrow = false; /* com modelo medido a janela de caracteres é larga e o ranking é pela duração PREVISTA */
+  if (!opts.targetChars && calib >= 8 && calib <= 30) { const mid0 = aimSec(prof); target = Math.min(target, Math.round(mid0 * calib * 0.99)); narrow = true; }
+  const model = opts.model && Number(opts.model.cpsSpeech) > 0 ? opts.model : null, midS = aimSec(prof); if (model) narrow = false; /* com modelo medido a janela de caracteres é larga e o ranking é pela duração PREVISTA */
   const predict = (t) => t.length / model.cpsSpeech + Math.max(0, (t.match(/[.!?]/g) || []).length - 1) * (Number(model.pause) || 0.25);
   const win = opts.wideWin ? [Math.round(target * 0.85), Math.round(target * 1.12)] : charWindow(sec, target, narrow), neutral = !ev.has("claim_support");
   if (neutral && input.requireEvidence === true) return { ok: false, status: "MISSING_EVIDENCE", reason: "sem diferencial/benefício verificado (requireEvidence)", sec };
@@ -196,14 +199,14 @@ function measureTiming(rawWords, sec, opts) {
   if (endAfterTrim > sec - prof.tail_min_s + eps) fails.push("voz termina em " + endAfterTrim.toFixed(2) + " s (> " + (sec - prof.tail_min_s).toFixed(2) + " s: margem final < " + prof.tail_min_s + " s)");
   if (dur < prof.voice_target_s[0] - eps) fails.push("voz curta: " + dur.toFixed(2) + " s < " + prof.voice_target_s[0] + " s"); if (dur > prof.voice_target_s[1] + eps) fails.push("voz longa: " + dur.toFixed(2) + " s > " + prof.voice_target_s[1] + " s");
   let pauseSec = 0, pauseCount = 0; for (let i = 1; i < w.length; i++) { const g = w[i].start - w[i - 1].end; if (g > 0.12) { pauseSec += g; pauseCount++; } }
-  const mid = (prof.voice_target_s[0] + prof.voice_target_s[1]) / 2, wpm = Number((w.length * 60 / dur).toFixed(0));
+  const mid = aimSec(prof), wpm = Number((w.length * 60 / dur).toFixed(0));
   return { ok: fails.length === 0, fails, startSec: Number(start.toFixed(3)), endSec: Number(end.toFixed(3)), voiceSec: Number(dur.toFixed(3)), trimLeadSec: Number((start - startAfterTrim).toFixed(3)), tailSec: Number((sec - endAfterTrim).toFixed(3)), wpm, wpmInReference: wpm >= LIB.audio.wpm_starting_range[0] && wpm <= LIB.audio.wpm_starting_range[1], action: fails.length ? (dur > prof.voice_target_s[1] || endAfterTrim > sec - prof.tail_min_s ? "rewrite_shorter" : "rewrite_longer") : "ok", factor: Number((mid / dur).toFixed(3)), audioCut: false, pauseSec: Number(pauseSec.toFixed(3)), pauseCount };
 }
 /* reescrita por duração real: nova meta de caracteres = anterior × (meio da janela ÷ duração medida); máx. 3 tentativas por configuração, depois FAILED_TIMING */
 function rewriteForTiming(input, sec, prev, measured, opts) {
   opts = opts || {}; const attempt = (Number(prev && prev.attempt) || 1) + 1; if (attempt > MAX_ATTEMPTS) return { ok: false, status: "FAILED_TIMING", reason: "3 tentativas esgotadas — revisão humana", attempt: attempt - 1, sec };
   const m = measured && measured.voiceSec ? measured : null; if (!m) return { ok: false, status: "FAILED_TIMING", reason: "sem medição real do TTS", attempt: attempt - 1, sec };
-  const prof = LIB.durations[sec], mid = (prof.voice_target_s[0] + prof.voice_target_s[1]) / 2, prevChars = prev.chars || TARGET_CHARS[sec], cps = prevChars / m.voiceSec; /* caracteres/s REAIS desta voz (já com as pausas) */
+  const prof = LIB.durations[sec], mid = aimSec(prof), prevChars = prev.chars || TARGET_CHARS[sec], cps = prevChars / m.voiceSec; /* caracteres/s REAIS desta voz (já com as pausas) */
   const speechSec = Math.max(1, m.voiceSec - (Number(m.pauseSec) || 0)), cpsSpeech = prevChars / speechSec, pause = Number(m.pauseCount) > 0 ? Number(m.pauseSec) / Number(m.pauseCount) : 0.25;
   const tgt = Math.round(Math.max(prevChars * 0.6, Math.min(prevChars * 1.4, mid * cps * 0.99))), f = tgt / prevChars;
   const r = buildAidaScript(input, sec, Object.assign({}, opts, { targetChars: tgt, narrow: true, model: { cpsSpeech: Number(cpsSpeech.toFixed(3)), pause: Number(pause.toFixed(3)) }, seed: (opts.seed == null ? shortName(input) : opts.seed) + "|r" + attempt, avoidPatterns: prev.templateId ? [prev.templateId] : [] }));
@@ -225,6 +228,6 @@ function qaScore(r, opts) {
   return { hardGates: gates, hardOk, score, band: score < 70 ? "reprovar" : score < 80 ? "reescrever" : score < 90 ? "corrigir" : score < LIB.quality_premium ? "aprovação interna" : "premium", note: "nota HEURÍSTICA determinística; não é prova de vendas nem substitui escuta humana e teste em celulares reais" };
 }
 
-const API = { TARGET_CHARS, CPS, MAX_ATTEMPTS, charWindow, NICHE_MAP, validateLibrary, eligibility, collectFacts, evidenceSet, varMap, expand, buildAidaScript, measureTiming, rewriteForTiming, qaScore, textIssues, nicheOf, library: LIB };
+const API = { aimSec, TARGET_CHARS, CPS, MAX_ATTEMPTS, charWindow, NICHE_MAP, validateLibrary, eligibility, collectFacts, evidenceSet, varMap, expand, buildAidaScript, measureTiming, rewriteForTiming, qaScore, textIssues, nicheOf, library: LIB };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else if (typeof self !== "undefined") self.NX_HV_AIDA = API;
 })();
