@@ -9,6 +9,7 @@
  *   planNarration() / finalizeNarration() encadeiam tudo. Onde plugar (não alterado aqui): rota nova ou ação em functions/api/hidden-video.js (GET done → narrar) e a montagem V5 (tools/montar-ugc.cjs / index.html).
  * REGRAS DO PROJETO respeitadas: abertura sem "oi"/apresentação; tom coloquial de indicação (nunca locutor); sem descrição de rótulo/ficha técnica; sem promessa/urgência inventada;
  * "carrinho"/"link abaixo" NUNCA são falados (CLAUDE.md v7.6.1, bloqueado por NX_DIRECTOR.cartIssue) — o fechamento é a CTA padrão do TikTok Shop: "Clique na sacolinha aqui embaixo.". */
+(function () { /* escopo isolado: sem const/let globais — recarregar via <script> (?v=...) não redeclara LIB/CTA/etc. */
 "use strict";
 let D = null; try { D = require("./nexora-director.js"); } catch (_) { D = null; }
 let HP = null; try { HP = require("./hidden-prompt-engine.js"); } catch (_) { HP = null; }
@@ -284,3 +285,4 @@ function finalizeNarration(rawWords, sec, opts) {
 }
 const API = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, highlightParts, HL, estW, wrapWords, validateSubtitles, planNarration, finalizeNarration };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else if (typeof self !== "undefined") self.NX_HV_NARR = API; /* navegador: window.NX_HV_NARR (usado só nas etapas puras de ritmo/mixagem/legenda) */
+})();

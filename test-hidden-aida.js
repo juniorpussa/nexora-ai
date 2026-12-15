@@ -119,6 +119,17 @@ await (async () => {
 const cs = fs.readFileSync(path.join(__dirname, "tools", "teste-narracao-10s.console.js"), "utf8");
 chk("script de teste 10 s: perfil aida, medição real com até 3 tentativas (cada uma com confirm()), lease NX_PAID só após o confirm e fechada no finally", /profile: "aida"/.test(cs) && /attempt <= 3/.test(cs) && /confirm\(/.test(cs) && cs.indexOf("confirm(") < cs.indexOf("NX_PAID.explicit(5)") && /finally \{ window\.NX_PAID\.end\(\)/.test(cs));
 
+console.log("\n8) Carregamento como <script> clássico no console (sem require/module), duas vezes (?v=...) — sem 'Identifier already declared'");
+{ const vm = require("vm"); const ctx = vm.createContext({ console }); ctx.self = ctx; ctx.window = ctx; let err = null;
+  const files = ["hidden-aida-library.js", "hidden-aida-engine.js", "hidden-narration-engine.js"], src = files.map((f) => fs.readFileSync(path.join(__dirname, f), "utf8"));
+  try { for (let rep = 0; rep < 2; rep++) src.forEach((s, i) => vm.runInContext(s, ctx, { filename: files[i] })); } catch (e) { err = e; }
+  chk("3 arquivos carregados 2× no mesmo escopo global (simula recarregar com ?v=) sem SyntaxError de redeclaração", err === null, err && err.message);
+  chk("globais disponíveis antes da composição: NX_AIDA_LIB, NX_HV_AIDA e NX_HV_NARR.finalizeNarration/planNarration/buildSubtitles", !err && ctx.NX_AIDA_LIB && ctx.NX_AIDA_LIB.patterns.length === 50 && typeof ctx.NX_HV_AIDA.buildAidaScript === "function" && typeof ctx.NX_HV_NARR.finalizeNarration === "function" && typeof ctx.NX_HV_NARR.planNarration === "function" && typeof ctx.NX_HV_NARR.buildSubtitles === "function");
+  chk("no 'navegador' simulado o perfil AIDA funciona de ponta a ponta (finalizeNarration mede a voz com o motor carregado via self.NX_HV_AIDA)", (() => { try { const r = ctx.NX_HV_AIDA.buildAidaScript({ title: "Fone Bluetooth TWS" }, 10, {}), f = ctx.NX_HV_NARR.finalizeNarration(ctx.NX_HV_NARR.estimateWords(r.text, 9.3, 0.08), 10, { profile: "aida", cta: r.ctaText }); return r.ok && f.profile === "aida" && typeof f.timing.ok === "boolean" && f.subtitleCheck.ok; } catch (e) { return false; } })());
+  chk("cada módulo está embrulhado num escopo isolado (abre com (function () { e termina com })();)", src.every((s) => /^\(function \(\) \{/m.test(s) && /\}\)\(\);\s*$/.test(s))); }
+const cs2 = fs.readFileSync(path.join(__dirname, "tools", "teste-narracao-10s.console.js"), "utf8");
+chk("script de teste 10 s: confere NX_HV_NARR.finalizeNarration, NX_HV_AIDA e NX_HV_COMPOSE ANTES de compor (erro claro em vez de 'undefined')", /typeof N\.finalizeNarration !== "function"/.test(cs2) && /NX_HV_AIDA/.test(cs2) && cs2.indexOf("typeof N.finalizeNarration") < cs2.indexOf("for (let attempt"));
+
 console.log(bad ? "\n" + bad + " FALHA(S)" : "\nAIDA TIKTOK SHOP: TUDO VALIDADO (módulo isolado; nenhuma chamada de rede/TTS)");
 process.exit(bad ? 1 : 0);
 })();

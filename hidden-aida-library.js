@@ -1,4 +1,5 @@
 /* NEXORA — registro versionado AIDA TikTok Shop BR (importado de NEXORA_AI_Biblioteca_AIDA_TikTok_Shop.json v1.0.0: 50 padrões N01–N50, 30 CTAs C01–C30, 10 vozes, 12 formatos, perfis 10/15/20/30 s, caption, áudio, restrições). Dados puros; não editar à mão sem revalidar (test-hidden-aida.js). */
+(function () { /* escopo isolado: sem const/let globais — recarregar via <script> (?v=...) não redeclara LIB/CTA/etc. */
 "use strict";
 const LIB = {
  "schema_version": "1.0.0",
@@ -1564,3 +1565,4 @@ const LIB = {
  "notes": "Reference configuration, not executable implementation. All internal targets require validation; examples are illustrative."
 };
 if (typeof module !== "undefined" && module.exports) module.exports = LIB; else if (typeof self !== "undefined") self.NX_AIDA_LIB = LIB;
+})();

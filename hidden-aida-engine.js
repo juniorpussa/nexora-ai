@@ -3,6 +3,7 @@
  * Fluxo: normalizar → elegibilidade (BLOCKED_POLICY) → evidências → filtrar N01–N50/C01–C30 → ranquear por nicho + diversidade (seed) → expandir variáveis (nunca placeholders) → adaptar à duração (meta de caracteres)
  *        → portões duros → [TTS real fora daqui] → measureTiming (ASR/FFprobe, sem cortar áudio) → rewriteForTiming (máx. 3 tentativas, depois FAILED_TIMING) → QA (portões + nota HEURÍSTICA, nunca "taxa de conversão").
  * Sem evidência de diferencial/benefício: roteiro NEUTRO (N29/N15, sem inventar dados). Dado ausente = desconhecido. As metas numéricas são padrões INTERNOS, não exigências oficiais do TikTok. */
+(function () { /* escopo isolado: sem const/let globais — recarregar via <script> (?v=...) não redeclara LIB/CTA/etc. */
 "use strict";
 let LIB = null; try { LIB = require("./hidden-aida-library.js"); } catch (_) { LIB = (typeof self !== "undefined" && self.NX_AIDA_LIB) || null; }
 let D = null; try { D = require("./nexora-director.js"); } catch (_) { D = null; }
@@ -213,3 +214,4 @@ function qaScore(r, opts) {
 
 const API = { TARGET_CHARS, CPS, MAX_ATTEMPTS, charWindow, NICHE_MAP, validateLibrary, eligibility, collectFacts, evidenceSet, varMap, expand, buildAidaScript, measureTiming, rewriteForTiming, qaScore, textIssues, nicheOf, library: LIB };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else if (typeof self !== "undefined") self.NX_HV_AIDA = API;
+})();

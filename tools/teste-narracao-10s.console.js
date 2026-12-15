@@ -18,7 +18,12 @@
   const poll = async (q) => { for (let i = 0; i < 60; i++) { const j = await post("/api/generate", { task: "poll", statusUrl: q.statusUrl, responseUrl: q.responseUrl }, false); if (/COMPLETED/i.test(j.status || "")) return j; if (/FAILED|ERROR/i.test(j.status || "")) throw new Error("poll: " + j.status); await sleep(2500); } throw new Error("poll: tempo esgotado"); };
   const load = (src) => new Promise((res, rej) => { const e = document.createElement("script"); e.src = src + "?v=" + Date.now(); e.onload = res; e.onerror = () => rej(new Error("não carregou " + src)); document.head.appendChild(e); });
   if (!window.NX_PAID || typeof window.NX_PAID.explicit !== "function") throw new Error("trava NX_PAID não encontrada: recarregue o app (versão atual) antes de colar o script — nada foi cobrado.");
-  await load("/hidden-aida-library.js"); await load("/hidden-aida-engine.js"); await load("/hidden-narration-engine.js"); await load("/hidden-compose.js"); const N = window.NX_HV_NARR;
+  /* módulos em escopo isolado (IIFE): recarregar com ?v=... não redeclara nada. Confere os globais ANTES de usar (erro claro em vez de "undefined"). */
+  for (const f of ["/hidden-aida-library.js", "/hidden-aida-engine.js", "/hidden-narration-engine.js", "/hidden-compose.js"]) await load(f);
+  const N = window.NX_HV_NARR;
+  if (!N || typeof N.finalizeNarration !== "function") throw new Error("NX_HV_NARR.finalizeNarration indisponível: hidden-narration-engine.js não carregou (recarregue a página e cole de novo) — nada foi cobrado.");
+  if (!window.NX_HV_AIDA || !window.NX_AIDA_LIB) throw new Error("motor AIDA (NX_HV_AIDA/NX_AIDA_LIB) indisponível — nada foi cobrado.");
+  if (!window.NX_HV_COMPOSE || typeof window.NX_HV_COMPOSE.compose !== "function") throw new Error("NX_HV_COMPOSE.compose indisponível: hidden-compose.js não carregou — nada foi cobrado.");
 
   let plan = null, prev = null, voiceUrl = null, words = null, fin = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
