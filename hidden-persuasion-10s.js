@@ -25,27 +25,45 @@ function tokens(name) { const f = isFem(name); return { P: name, ESSE: (f ? "ess
 const fill = (tpl, T, F) => { const o = String(tpl).replace(/\{([A-Z_]+)\}/g, (m, k) => (T[k] != null ? T[k] : (F && F[k] != null ? F[k] : m))); return o.charAt(0).toUpperCase() + o.slice(1); }; /* 1ª letra sempre maiúscula ("Essa creatina…") */
 
 /* ───── 10 padrões de persuasão (hook = 1ª frase, no meio da ação; mid = frases de transformação/benefício, em ordem; needs = evidência exigida) ───── */
+/* v11.3 — 10 gatilhos curtos de conversão. hook = 1ª frase (já no meio da ação, sem saudação); mid = frases curtas na ordem; corpo total 20–28 palavras (~8,5–9,2 s) com CTA fixa.
+ * Linhas "?CHAVE|texto" só entram se o dado REAL existir (PRICE, DISC, CUPOM, FRETE vêm do anúncio); sem dado real nunca há valor, % , cupom nem frete grátis — só "oferta" genérica. */
 const PATTERNS = [
-  { id: "P01", name: "Erro/oportunidade de preço", needs: ["price_fresh"], hooks: ["Para tudo! Olha esse valor!", "Espera! Confere essa condição!"], mid: ["{ESSE} está com uma condição boa hoje.", "Dá pra levar sem pesar no bolso.", "Confere os detalhes na loja."] },
-  { id: "P02", name: "Cético convertido", needs: [], hooks: ["Duvidou? Então repara nisso!", "Achou que não ia funcionar? Olha!"], mid: ["{ESSE} entra na rotina sem complicação.", "{ELE_C} muda o jeito de fazer o dia a dia.", "Dá pra ver o capricho de perto."] },
-  { id: "P03", name: "Solução de dor irritante", needs: [], hooks: ["Chega de perder tempo com isso!", "Cansou dessa dor de cabeça? Para!"], mid: ["{ESSE} simplifica o seu dia.", "{BEN_S}", "É prático desde o primeiro uso."] },
-  { id: "P04", name: "Antes e depois", needs: [], hooks: ["Antes era trabalho. Agora é simples!", "Antes complicado, agora fácil!"], mid: ["Com {O} {P}, a rotina muda.", "{BEN_S}", "É só usar e perceber a diferença."] },
-  { id: "P05", name: "Segredo escondido", needs: [], hooks: ["O segredo está nesse detalhe!", "Presta atenção nesse detalhe aqui!"], mid: ["{ESSE} faz diferença no dia a dia.", "{DIF_S}", "Quem repara nisso escolhe melhor."] },
-  { id: "P06", name: "Review sincero", needs: [], hooks: ["Sendo bem sincero: repara nisso!", "Sem enrolação: olha isso aqui!"], mid: ["{ESSE} chama atenção pelos detalhes.", "{BEN_S}", "Vale conferir com calma."] },
-  { id: "P07", name: "FOMO responsável", needs: [], hooks: ["Não deixa isso passar direto!", "Segura! Isso aqui vale ver!"], mid: ["Vale conferir {O} {P} agora.", "{ELE_C} pode facilitar o seu dia.", "Dá uma olhada antes de rolar."] },
-  { id: "P08", name: "Comparativo", needs: [], hooks: ["Compara com o que você usa!", "Põe do lado do que você tem!"], mid: ["{ESSE} entrega mais praticidade.", "{DIF_S}", "Repara na diferença de perto."] },
-  { id: "P09", name: "Rotina / presente", needs: [], hooks: ["Pra rotina ou pra presentear!", "Serve pra você ou pra dar de presente!"], mid: ["{ESSE} cai bem em qualquer momento.", "{BEN_S}", "É o tipo de escolha que agrada."] },
-  { id: "P10", name: "Teste extremo", needs: [], hooks: ["Testando isso na hora!", "Vem comigo testar isso aqui!"], mid: ["Dá pra ver {O} {P} em ação.", "{BEN_S}", "{ELE_C} acompanha o seu ritmo."] }
+  { id: "P01", name: "Erro/oportunidade de preço", needs: [], hooksData: ["Para tudo! Olha esse preço!", "Espera! Confere esse preço!", "Olha o preço dessa chance!"], hooks: ["Para tudo! Olha essa oferta!", "Espera! Confere essa oferta!", "Olha essa chance aqui!"],
+    mid: ["?PRICE|{ESSE} está por {PRICE}.", "?DISC|O anúncio mostra {DISC} de desconto.", "?CUPOM|O anúncio traz cupom disponível.", "?FRETE|O anúncio tem frete grátis.", "{BEN_S}", "Vale conferir {O} {P} com calma.", "É o tipo de oportunidade que compensa olhar.", "Confere os detalhes antes de rolar."] },
+  { id: "P02", name: "Cético convertido", needs: [], hooks: ["Duvidou? Então repara nisso!", "Achou que era exagero? Olha!", "Ainda não acredita? Olha isso!"], mid: ["{ESSE} entra na rotina sem complicação.", "A gente só acredita vendo de perto.", "{BEN_S}", "{ELE_C} muda o jeito de fazer o dia a dia.", "Dá pra ver o capricho nos detalhes."] },
+  { id: "P03", name: "Solução de dor irritante", needs: [], hooks: ["Cansou de perder tempo com isso?", "Chega dessa dor de cabeça!", "Isso te irrita todo dia? Olha!"], mid: ["{ESSE} entra pra simplificar o seu dia.", "{BEN_S}", "Menos complicação e mais praticidade na rotina.", "É feito pra facilitar o que era chato."] },
+  { id: "P04", name: "Antes e depois", needs: [], hooks: ["Antes complicado, agora fácil!", "Antes era trabalho, agora é simples!", "Era assim antes. Agora olha!"], mid: ["Com {O} {P}, a rotina muda.", "{BEN_S}", "Menos esforço e mais praticidade no seu dia.", "É só usar e comparar com o antes."] },
+  { id: "P05", name: "Segredo escondido", needs: [], hooks: ["Ninguém te conta esse detalhe!", "O segredo está nesse detalhe!", "Presta atenção nesse detalhe aqui!"], mid: ["{ESSE} tem um detalhe que muda a escolha.", "{DIF_S}", "Quem repara nisso escolhe melhor.", "{ELE_C} faz diferença no dia a dia."] },
+  { id: "P06", name: "Review sincero com ressalva", needs: [], hooks: ["Sendo bem sincero: olha isso!", "Review sincero, sem enrolação!", "Vou ser direto: repara nisso!"], mid: ["{ESSE} não é perfeito pra todo mundo.", "Mas pra quem quer praticidade, faz sentido.", "{BEN_S}", "Vale conferir os detalhes com calma."] },
+  { id: "P07", name: "Viral que funciona", needs: [], hooks: ["Segura! Isso aqui merece sua atenção!", "Para de rolar! Isso aqui vale ver!", "Não deixa isso passar direto!"], mid: ["Vale conferir {O} {P} agora.", "{ELE_C} pode facilitar o seu dia.", "{BEN_S}", "Dá uma olhada antes de rolar."] },
+  { id: "P08", name: "Comparativo direto", needs: [], hooks: ["Compara com o que você usa!", "Põe do lado do que você tem!", "Compara e me diz a diferença!"], mid: ["{ESSE} entrega mais praticidade.", "{DIF_S}", "Repara na diferença de perto.", "Depois da comparação, a escolha fica fácil."] },
+  { id: "P09", name: "Presente / utilidade", needs: [], hooks: ["Pra rotina ou pra presentear!", "Serve pra você ou pra dar de presente!", "Ideia de presente que é útil!"], mid: ["{ESSE} cai bem em qualquer momento.", "{BEN_S}", "É útil no dia a dia e agrada quem ganha.", "Vale a ideia pra quem você gosta."] },
+  { id: "P10", name: "Teste extremo", needs: [], hooks: ["Testando isso na hora!", "Vem testar isso comigo!", "Teste extremo, olha isso!"], mid: ["Dá pra ver {O} {P} em ação.", "{BEN_S}", "Tudo aqui é mostrado sem enrolação.", "Você vê como ele funciona na prática."] }
 ];
-const FILLERS = ["Repara nos detalhes.", "Dá pra imaginar no seu dia.", "É simples de entender.", "Fica fácil escolher assim.", "Olha de perto e decide."];
+const FILLERS = []; /* v11.3: sem frases genéricas de enchimento (o corpo vem só dos gatilhos e dos dados reais) */
+
+/* dados REAIS do anúncio (preço, desconto, cupom, frete grátis) — vêm de input.listing e/ou do texto capturado; nunca inventados */
+function listingData(input) {
+  const L = (input && input.listing) || {}, txt = [input && input.title, input && input.description, input && input.specs].filter(Boolean).join(" ");
+  const pm = /R\$\s?(\d{1,3}(?:\.\d{3})*(?:,\d{2})?|\d+(?:,\d{2})?)/.exec(String(L.price || "")) || /R\$\s?(\d{1,3}(?:\.\d{3})*(?:,\d{2})?|\d+(?:,\d{2})?)/.exec(txt);
+  const dm = /(\d{1,2})\s?%/.exec(String(L.discount || "")) || /(\d{1,2})\s?%\s?(?:off|de desconto|desconto)/i.exec(txt);
+  const out = { price: pm ? pm[1] + " reais" : "", disc: dm ? dm[1] + "%" : "", cupom: L.cupom === true || /cupom/i.test(txt), frete: L.frete === true || /frete gr[aá]tis/i.test(txt) };
+  out.any = Boolean(out.price || out.disc || out.cupom || out.frete); return out;
+}
 
 const CLAIM_RX = /\b(garantid[oa]|100%|resultado garantido|mais vendido|menor pre[cç]o|exclusiv[oa]s?|viral|cura|milagr\w+|aprovad[oa] por)\b/i;
 const BAD_RX = /^\s*(oi|olá|ola|e aí|e ai|bom dia|boa tarde|boa noite|hoje eu vou|vou te mostrar|conheça|apresento)\b|\b(carrinho|link (abaixo|na bio))\b|olha só/i;
-function issues(text, name, A) {
+function issues(text, name, A, LD) {
+  LD = LD || {};
   const t = norm(text), out = [];
-  if (/\{[A-Z_]+\}/.test(t)) out.push("placeholder não resolvido");
+  if (/\{[A-Z_?]+\}/.test(t)) out.push("placeholder não resolvido");
   if (!t.endsWith(CTA) || (t.match(/sacolinha/gi) || []).length !== 1) out.push("CTA final ausente/duplicada");
   if (BAD_RX.test(t)) out.push("abertura/termo proibido"); if (CLAIM_RX.test(t.replace(CTA, ""))) out.push("alegação sem comprovação");
+  if (/(\d[\d.,]*\s*reais|R\$)/i.test(t) && !LD.price) out.push("valor sem dado real do anúncio");
+  if (/\d\s?%/.test(t) && !LD.disc) out.push("percentual sem dado real do anúncio");
+  if (/cupom/i.test(t) && !LD.cupom) out.push("cupom sem dado real do anúncio");
+  if (/frete gr[aá]tis/i.test(t) && !LD.frete) out.push("frete grátis sem dado real do anúncio");
+  if (/desconto/i.test(t) && !(LD.disc || LD.cupom)) out.push("desconto sem dado real do anúncio");
   const sents = t.split(/(?<=[.!?])\s+/).map((x) => x.toLowerCase()); if (new Set(sents).size !== sents.length) out.push("frase repetida");
   if (name) { const k = t.toLowerCase().split(name.toLowerCase()).length - 1; if (name.split(" ").length >= 2 && k > 1) out.push("nome do produto repetido"); if (k < 1) out.push("produto não citado"); const m = /(^|[.!?] )(Ele|Ela) /.exec(t); if (m && k >= 1 && t.toLowerCase().indexOf(name.toLowerCase()) > m.index) out.push("pronome antes do nome do produto"); }
   if (A && A.textIssues) { try { out.push.apply(out, A.textIssues(t, name, SEC, CTA, [0, 1e9]).filter((x) => !/tamanho/.test(x))); } catch (_) { /* usa só as regras locais */ } }
@@ -60,30 +78,33 @@ function build(input, sec, opts) {
   const el = A.eligibility(input || {}); if (!el.ok) return { ok: false, status: el.status, reason: el.reason, sec };
   const facts = A.collectFacts(input), ev = A.evidenceSet(input, facts), niche = A.nicheOf(input), nm = A.NICHE_MAP[niche];
   const name = norm((input.productName || input.title || "")).split(" ").slice(0, 5).join(" ") || "produto", seed = String(opts.seed == null ? name : opts.seed), T = tokens(name);
-  const F = { BEN_S: "", DIF_S: "" }, ben = facts.beneficios && facts.beneficios[0], dif = facts.diferenciais && facts.diferenciais[0];
-  const fl = (s) => String(s).replace(/[.!?]+$/, "");
+  const ben = facts.beneficios && facts.beneficios[0], dif = facts.diferenciais && facts.diferenciais[0], LD = listingData(input);
+  const fl = (x) => String(x).replace(/[.!?]+$/, "");
   const hasBen = Boolean(ben), hasDif = Boolean(dif), benS = hasBen ? "Você ganha " + fl(ben) + "." : "", difS = hasDif ? "O diferencial é " + fl(dif) + "." : "";
+  const F = { BEN_S: benS, DIF_S: difS, PRICE: LD.price, DISC: LD.disc }, HAS = { PRICE: Boolean(LD.price), DISC: Boolean(LD.disc), CUPOM: LD.cupom, FRETE: LD.frete };
   let target = Math.round(opts.targetChars || A.TARGET_CHARS[SEC]), narrow = opts.narrow === true; const calib = Number(opts.calibCps);
   if (!opts.targetChars && calib >= 8 && calib <= 30) { target = Math.min(target, Math.round(aim(A) * calib * 0.99)); narrow = true; }
   const model = opts.model && Number(opts.model.cpsSpeech) > 0 ? opts.model : null; if (model) narrow = false;
-  const win = A.charWindow(SEC, target, narrow), predict = (t) => t.length / model.cpsSpeech + Math.max(0, (t.match(/[.!?]/g) || []).length - 1) * (Number(model.pause) || 0.25);
+  const WIN = [100, 205], WMIN = 20, WMAX = 28, win = WIN, predict = (t) => t.length / model.cpsSpeech + Math.max(0, (t.match(/[.!?]/g) || []).length - 1) * (Number(model.pause) || 0.25);
   const avoid = new Set(opts.avoidPatterns || []);
   const pats = PATTERNS.filter((p) => p.needs.every((n) => ev.has(n))).map((p) => ({ p, o: hash(seed + "|p10|" + p.id) + (avoid.has(p.id) ? 1e10 : 0) })).sort((a, b) => a.o - b.o).map((x) => x.p);
-  let best = null;
-  for (const p of pats.slice(0, 8)) {
-    const hooks = p.hooks.map((h, i) => ({ h, o: hash(seed + "|h|" + p.id + i) })).sort((a, b) => a.o - b.o).map((x) => x.h);
-    const pool = p.mid.map((s) => fill(s, T, { BEN_S: benS, DIF_S: difS })).filter(Boolean).concat(FILLERS.map((x, i) => ({ x, o: hash(seed + "|f|" + p.id + i) })).sort((a, b) => a.o - b.o).slice(0, 3).map((z) => z.x));
+  const cond = (l) => { const m = /^\?([A-Z]+)\|(.*)$/.exec(l); if (!m) return l; return HAS[m[1]] ? m[2] : null; };
+  let best = null; const cands = []; /* v11.3: todos os candidatos válidos; escolhe o 1º padrão (ordem da semente) entre os que ficam perto do alvo — variedade real, sem fixar sempre o mesmo texto */
+  for (const p of pats.slice(0, 10)) {
+    const hs = p.hooksData && LD.any ? p.hooksData : p.hooks, hooks = hs.map((h, i) => ({ h, o: hash(seed + "|h|" + p.id + i) })).sort((a, b) => a.o - b.o).map((x) => x.h);
+    const pool = p.mid.map(cond).filter(Boolean).map((x) => fill(x, T, F)).filter(Boolean);
     for (const hk of hooks) {
-      const n = pool.length, idxs = []; /* subconjuntos ordenados de 1..5 frases (mid primeiro, depois fillers) */
+      const n = pool.length;
       const rec = (from, acc) => {
-        if (acc.length) { const text = norm([hk].concat(acc.map((i) => pool[i]), [CTA]).join(" ")); if (text.length >= win[0] && text.length <= win[1] && !issues(text, name, A).length) { const diff = model ? Math.round(Math.abs(predict(text) - aim(A)) * 100) : Math.abs(text.length - target); if (!best || diff < best.diff) best = { text, p, hk, sents: acc.map((i) => pool[i]), diff }; } }
+        if (acc.length) { const text = norm([hk].concat(acc.map((i) => pool[i]), [CTA]).join(" ")), wc = text.split(" ").length; if (wc >= WMIN && wc <= WMAX && text.length >= win[0] && text.length <= win[1] && !issues(text, name, A, LD).length) { const diff = model ? Math.round(Math.abs(predict(text) - aim(A)) * 100) : Math.abs(text.length - target); cands.push({ text, p, hk, sents: acc.map((i) => pool[i]), diff, pi: pats.indexOf(p) }); } }
         if (acc.length >= 5) return; for (let i = from; i < n; i++) { acc.push(i); rec(i + 1, acc); acc.pop(); }
       };
-      rec(0, []); void idxs;
+      rec(0, []);
     }
   }
+  if (cands.length) { const md = Math.min.apply(null, cands.map((c) => c.diff)), tol = model ? 40 : 22, ok = cands.filter((c) => c.diff <= md + tol).sort((a, b) => a.pi - b.pi || hash(seed + a.text) - hash(seed + b.text)); best = ok[0]; }
   if (!best && !opts._wide) return build(input, sec, Object.assign({}, opts, { _wide: true, narrow: false, wideWin: true, calibCps: 0, targetChars: target }));
-  if (!best) return { ok: false, status: "FAILED_TIMING", reason: "nenhuma combinação persuasiva cabe na janela " + win[0] + "–" + win[1] + " caracteres", sec, issues: [] };
+  if (!best) return { ok: false, status: "FAILED_TIMING", reason: "nenhuma combinação persuasiva de " + WMIN + "–" + WMAX + " palavras", sec, issues: [] };
   const text = best.text, words = text.split(" ").length, voiceIdx = nm.voice;
   const res = { ok: true, status: "SCRIPT_READY", engine: "p10", profile: "aida", sec, text, chars: text.length, words, targetChars: target, charWindow: win, estSeconds: Number((text.length / A.CPS).toFixed(2)),
     templateId: best.p.id, templateName: best.p.name, ctaId: CTA_ID, ctaText: CTA, hook: best.hk, voiceProfile: { id: "V" + String(voiceIdx + 1).padStart(2, "0"), direction: A.library.voice_profiles[voiceIdx] }, niche, nicheLabel: nm.label, neutral: !ev.has("claim_support"),
@@ -133,6 +154,6 @@ function syncFin(fin, sec) {
   return fin;
 }
 
-const API = { SEC, CTA, CTA_ID, PATTERNS, FILLERS, SYNC, isFem, tokens, issues, build, buildAidaScript: build, rewrite, rewriteForTiming: rewrite, syncCues, syncFin, sentenceCuts };
+const API = { SEC, CTA, CTA_ID, PATTERNS, FILLERS, listingData, SYNC, isFem, tokens, issues, build, buildAidaScript: build, rewrite, rewriteForTiming: rewrite, syncCues, syncFin, sentenceCuts };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else if (typeof self !== "undefined") self.NX_HV_P10 = API;
 })();
