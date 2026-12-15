@@ -34,6 +34,7 @@ const countCuts = (p) => p.split("\n").filter((l) => /^\[\d/.test(l)).reduce((a,
   chk("mudança de cena: corte seco + zoom-in rápido (5–12%) + whoosh curto em TODA troca; sem whip-pan/borrão/espelhamento", /hard cuts only/.test(sup) && sup.includes(NOTR) && /fast dynamic zoom-in of about 5-12%/.test(sup) && /whoosh sound effect on every scene change/.test(sup) && !/whip-?pan|crossfade|dissolve|motion blur|mirrored transition/i.test(sup.split(NOTR).join(" ")));
   chk("trilha: instrumental forte, envolvente e dinâmica que acompanha cortes e zooms; sem narração/voz/letra; sem texto ou legenda sobre a tela", /powerful, immersive, dynamic instrumental/.test(sup) && /driving the rhythm of every cut and zoom/.test(sup) && /no narration, no voice, no lyrics/.test(sup) && /no subtitles, no on-screen text, no overlaid captions or titles/.test(sup));
   chk("PROIBIDO HUD de câmera: trava explícita (sem interface de câmera/celular, ícones, menus, botões, grade, foco, indicador de gravação, texto deformado) e sem 'smartphone camera' no prompt", sup.includes("no camera or phone interface, no HUD, no icons, no menus, no buttons, no grid lines, no focus brackets, no recording indicators, no distorted screen text") && !/smartphone camera|phone camera|viewfinder/i.test(sup));
+  chk("10 s: ritmo rápido — 10 cortes curtos (≈1 s), nenhum bloco em plano único, diversidade de ângulo/luz/fumaça/pedestal/água, sem distorcer o rótulo; pessoas só em cortes de contexto", countCuts(sup) === 10 && !/one continuous/.test(sup) && /short cuts of about 1 second each/.test(sup) && /angled close shot of the label side, text kept crisp and undistorted/.test(sup) && /pedestal with soft drifting smoke/.test(sup) && /cutaway of people/.test(sup) && /High visual diversity/.test(sup));
   const nm = require("./hidden-prompt-engine.js").normalizeBrief({ audioAtmosphere: "energetic pop beat; real foley of a lid twisting open, water splashing, a soft click", productVisualAnchor: "x", creatorPersona: "y", realWorldSetting: "gym", heroClosingSurface: "bench", hookAction: "a", contextAction: "b", usageAction: "c", usageAction2: "d", reactionAction: "e", detailShot: "f", detailShot2: "g", resultOrBenefitVisual: "h" });
   chk("foley do Gemini com música/batida é saneado (só sons ambiente); musicStyle sem letra vira instrumental", !/beat|music/i.test(nm.audioAtmosphere) && /lid twisting open/.test(nm.audioAtmosphere) && /instrumental/i.test(nm.musicStyle), nm);
   chk("nichos: foley só com som ambiente; todo nicho tem trilha instrumental forte (fallback)", NICHES.every((x) => !/music|beat|soundtrack/i.test(x.foley)) && NICHES.every((x) => /instrumental/.test(require("./hidden-prompt-engine.js").fallbackBrief({ title: x.en }).musicStyle)));
@@ -45,11 +46,11 @@ const countCuts = (p) => p.split("\n").filter((l) => /^\[\d/.test(l)).reduce((a,
     ["'close-up on close-up'", good.replace("Product close-up, with a smooth slow zoom on", "Product close-up, with a smooth slow zoom on close-up of")],
     ["bloco com o mesmo conteúdo de outro", dup.join("\n")],
     ["palavra duplicada", good.replace("the product rotates", "the product rotates rotates")],
-    ["frase terminada em preposição", good.replace("one continuous handheld shot.", "one continuous handheld shot with.")],
+    ["frase terminada em preposição", good.replace("with a rim light.", "with a rim light with.")],
     ["sem a trava de fala", good.replace("no spoken words, ", "")],
     ["final fora do carimbo", good.replace(/Timeline lock.*$/, "fim")],
-        ["whip-pan no prompt", good.replace("a tight shot of the product front face", "a whip-pan to a tight shot of the product front face")],
-    ["efeito de espelhamento", good.replace("a tight shot of the product front face", "a mirrored transition of the hands")],
+        ["whip-pan no prompt", good.replace("a dramatic angled close shot of the label side", "a whip-pan to a dramatic angled close shot of the label side")],
+    ["efeito de espelhamento", good.replace("a dramatic angled close shot of the label side", "a mirrored transition of the hands")],
     ["sem trilha instrumental forte", good.replace("a powerful, immersive, dynamic instrumental", "a quiet")],
     ["sem whoosh em cada troca de cena", good.replace("a loud, clean, crisp, prominent whoosh sound effect on every scene change", "a quiet scene change")],
     ["sem a trava anti-espelho/mosaico/duplicação", good.split("no mirror effect, no kaleidoscope, no mosaic, no split-screen, no duplicated or repeated product, person or scene in any shot or transition").join("no extras")],
@@ -69,7 +70,7 @@ const countCuts = (p) => p.split("\n").filter((l) => /^\[\d/.test(l)).reduce((a,
   neg.forEach(([nome, p]) => { const v = v10(p), caught = !v.ok; if (!caught) bad++; console.log("  " + (caught ? "✔" : "✘") + " validador reprova: " + nome + (caught ? " → " + v.fails[0] : "")); });
   /* regra de SIMILARIDADE isolada: blocos 2 e 3 com rótulos de foco DIFERENTES mas corpo igual (>50% das palavras) — só ela pode reprovar */
   const coreOf = (l) => l.replace(/^\[[^\]]+\]\s*/, "").replace(/^[^:]*:\s*/, "").split(/;\s*\d+ quick cuts|;\s*one continuous/)[0];
-  const sim = lines.slice(); sim[3] = sim[3].replace(/^(\[[^\]]+\]).*$/, (m, t) => t + " Practical demonstration: " + coreOf(sim[2]) + "; one continuous handheld shot.");
+  const sim = lines.slice(); sim[3] = sim[3].replace(/^(\[[^\]]+\]).*$/, (m, t) => t + " Practical demonstration: " + coreOf(sim[2]) + "."); 
   const vs = v10(sim.join("\n")), onlySim = !vs.ok && vs.fails.length === 1 && /conteúdo semelhante/.test(vs.fails[0]);
   chk("similaridade >50% entre blocos de focos diferentes reprovada SOZINHA → " + vs.fails.join(" | "), onlySim);
   chk("controle: o prompt original sem a alteração passa limpo", v10(lines.join("\n")).ok, v10(lines.join("\n")).fails);
