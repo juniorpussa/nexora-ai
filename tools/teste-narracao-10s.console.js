@@ -19,11 +19,17 @@
 
   /* 2) voz (paga, ação existente) + palavras (Whisper, 0 crédito) */
   /* a rota aceita "task" e "action" (rawAction = action||mode||task); o x-nx-intent segue só no submit_tts. Fallback de motor de voz como no app: engineIndex 0 (ElevenLabs) → 1 → 2 → 3 */
+  /* trava v8.5.3 (index.html): código colado no console NÃO gera gesto confiável na página, então a trava bloquearia mesmo após o confirm(). Usa-se a API oficial NX_PAID.explicit(), que o projeto reserva
+     "SOMENTE após confirmação explícita (confirm com custo)": aqui, DEPOIS do confirm() acima ser aceito, abre uma lease de 5 min só para esta síntese e a fecha em seguida (finally). Sem confirm aceito, nunca chega aqui. */
+  if (!window.NX_PAID || typeof window.NX_PAID.explicit !== "function") throw new Error("trava NX_PAID não encontrada: recarregue o app (versão atual) antes de colar o script — nada foi cobrado.");
   let voiceUrl = null, lastErr = "";
+  window.NX_PAID.explicit(5);
+  try {
   for (let eng = 0; eng < 4 && !voiceUrl; eng++) {
     try { const q = await post("/api/generate", { task: "submit_tts", engineIndex: eng, text: plan.script.text, voiceId: plan.ttsRequest.voiceId, gender: plan.ttsRequest.gender, speed: plan.ttsRequest.speed }, true), v = await poll(q); voiceUrl = v.audioUrl || v.audio_url || null; if (!voiceUrl) lastErr = "sem áudio (motor " + eng + ")"; else say("voz pronta (motor " + eng + ")"); }
     catch (e) { lastErr = e.message || String(e); say("motor de voz " + eng + " falhou:", lastErr); if (/412|PAID_NOT_AUTHORIZED|402|credit|crédit|403/i.test(lastErr)) break; /* autorização/créditos: não insistir em outros motores */ }
   }
+  } finally { window.NX_PAID.end(); }
   if (!voiceUrl) throw new Error("voz não gerada: " + lastErr);
   const qw = await post("/api/generate", { task: "transcribe_words", audioUrl: voiceUrl }, false), rw = await poll(qw), words = (rw.result && rw.result.chunks) || rw.chunks;
   if (!words || !words.length) throw new Error("Whisper sem palavras");
