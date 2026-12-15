@@ -1,0 +1,203 @@
+/* NEXORA — módulo ISOLADO de NARRAÇÃO PT-BR + LEGENDAS SINCRONIZADAS para o vídeo base (10/15/20/30 s). PURO: sem rede, sem custo, sem chamadas pagas, sem tocar no motor visual (hidden-prompt-engine.js),
+ * na interface, em créditos ou nas chaves. Só PLANEJA e devolve especificações determinísticas; quem executa (TTS, transcrição, mixagem) são as peças que já existem no projeto:
+ *   1) roteiro .......... buildScript()            → texto PT-BR; reutiliza as travas do diretor (NX_DIRECTOR.labelHits / clicheHits / cartIssue / claimIssues)
+ *   2) voz .............. pickVoice()             → { gender, voiceId, speed } com os ids do catálogo de 60 vozes; vira o corpo de  POST /api/generate {action:"submit_tts"}  (ttsRequest)
+ *   3) tempos reais ..... (já existe) POST /api/generate {action:"transcribe_words"} (fal-ai/whisper, palavra a palavra) → normalizeWords()
+ *   4) ritmo ............ tightenSpeech()        → corta respiros/silêncios longos entre frases (lista de segmentos + grafo ffmpeg atrim/concat) e retempo das palavras
+ *   5) mixagem .......... mixPlan()              → ducking SÓ da trilha sob a fala (sidechaincompress) com o barramento do whoosh FORA do ducking (whoosh das trocas preservado)
+ *   6) legendas ......... buildSubtitles()       → cues curtos (2–3 palavras) numa faixa FIXA da zona segura, abaixo do produto/rótulo; ASS pronto; CTA final com tipografia fixa
+ *   planNarration() / finalizeNarration() encadeiam tudo. Onde plugar (não alterado aqui): rota nova ou ação em functions/api/hidden-video.js (GET done → narrar) e a montagem V5 (tools/montar-ugc.cjs / index.html).
+ * REGRAS DO PROJETO respeitadas: abertura sem "oi"/apresentação; tom coloquial de indicação (nunca locutor); sem descrição de rótulo/ficha técnica; sem promessa/urgência inventada;
+ * "carrinho"/"link abaixo" NUNCA são falados (CLAUDE.md v7.6.1, bloqueado por NX_DIRECTOR.cartIssue) — o fechamento é a CTA padrão do TikTok Shop: "Clique na sacolinha aqui embaixo.". */
+"use strict";
+let D = null; try { D = require("./nexora-director.js"); } catch (_) { D = null; }
+let HP = null; try { HP = require("./hidden-prompt-engine.js"); } catch (_) { HP = null; }
+
+const CTA = "Clique na sacolinha aqui embaixo.";
+/* metas de caracteres DESTE módulo (ordem do proprietário) — o diretor do app segue com as dele; módulo isolado */
+const CHARS = { 10: [120, 160], 15: [190, 240], 20: [260, 330], 30: [390, 480] };
+const CPS = 14.5; /* caracteres/s da fala PT-BR em velocidade 1,0 (referência de cronometragem) */
+const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+const hash = (s) => { s = String(s); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+
+/* ───────── 1) ROTEIRO — dor/transformação, indicação direta, sem "oi", sem locutor, sem ficha técnica ───────── */
+const LIB = {
+  fit: { hooks: ["Treina pesado e sente que o resultado não aparece?", "Cansou de começar o treino sem energia nenhuma?", "Para de enrolar na sua rotina de treino!"], lines: ["Eu passei a usar na rotina e ficou muito mais fácil manter a constância.", "É prático de levar pra academia e usar no dia a dia.", "O treino rende mais quando a sua rotina está organizada.", "Acabou a desculpa de falta de tempo pra se cuidar.", "Qualidade que dá pra sentir no primeiro uso.", "Quem treina de verdade entende a diferença.", "É simples de usar e cabe na sua rotina."] },
+  tools: { hooks: ["Cansou de ferramenta que desiste na metade do serviço?", "Para de perder tempo com ferramenta fraca!", "Aquele serviço que parecia impossível ficou fácil."], lines: ["Pega firme, trabalha direito e termina o serviço sem dor de cabeça.", "Resistência pra aguentar o uso pesado do dia a dia.", "Serve tanto pra quem faz o serviço em casa quanto pra quem vive disso.", "Acabamento caprichado e uso sem complicação.", "Quem já usou não quer voltar pra ferramenta velha.", "Dá pra confiar na hora que o serviço aperta."] },
+  tech: { hooks: ["Cansou de aparelho que trava justo quando você mais precisa?", "Esse aqui resolve aquele problema chato do dia a dia.", "Para de sofrer com eletrônico que não entrega!"], lines: ["Liga, conecta e usa sem complicação nenhuma.", "Funciona direitinho no uso de todo dia.", "Prático de levar e rápido de configurar.", "Acabamento bonito e desempenho que surpreende no preço.", "Quem testa já passa a indicar pros amigos.", "Você percebe a vantagem logo no primeiro dia de uso."] },
+  watch: { hooks: ["Procurando um relógio que aguenta a rotina de verdade?", "Esse relógio dá conta do recado em qualquer ocasião!", "Olha o que eu achei pra quem quer estilo e resistência."], lines: ["Visual marcante que combina com o treino e com o dia a dia.", "Pulseira confortável pra usar o dia inteiro.", "Aguenta a correria sem perder a pose.", "Chama atenção por onde você passa.", "Ótimo pra usar ou pra presentear.", "Estilo e praticidade no mesmo pulso."] },
+  home: { hooks: ["Casa bagunçada e sem tempo pra arrumar?", "Esse achado deixou minha rotina em casa bem mais fácil!", "Sabe aquela tarefa chata que você sempre adia?"], lines: ["Facilita a organização e economiza um tempão no dia a dia.", "Prático de usar e fácil de guardar.", "Deixa tudo no lugar sem esforço nenhum.", "Uma daquelas utilidades que você usa todo dia.", "Quem experimenta não quer mais ficar sem.", "Ótimo também pra dar de presente."] },
+  beauty: { hooks: ["Quer se sentir bem do começo ao fim do dia?", "Esse é o toque que faltava no seu autocuidado!", "Para de gastar à toa com o que não funciona pra você."], lines: ["Uso simples, que entra fácil na sua rotina de cuidado.", "Aquela sensação de se arrumar e se sentir confiante.", "Fácil de levar na bolsa pra onde você for.", "Presença marcante sem complicar a sua rotina.", "Ótimo pra usar no dia a dia ou pra presentear.", "Quem usa recebe elogio e não quer mais parar."] },
+  fashion: { hooks: ["Procurando peça que combina com tudo no seu guarda-roupa?", "Esse é daqueles itens que elevam qualquer look!", "Para de ficar sem saber o que vestir."], lines: ["Combina com várias ocasiões e deixa o look completo.", "Confortável de usar o dia inteiro.", "Acabamento bonito que melhora o visual.", "Fácil de combinar com o que você já tem.", "Perfeito pra usar ou pra dar de presente.", "Quem veste costuma voltar pra pegar outra cor."] },
+  pet: { hooks: ["Seu pet merece mais cuidado no dia a dia, né?", "Olha o que fez a rotina com meu bichinho ficar mais fácil!", "Cansou de ver seu pet sem aproveitar?"], lines: ["Pensado pra facilitar a rotina de quem tem pet.", "Seu bichinho se adapta rápido e você ganha tempo.", "Prático de usar e fácil de manter limpo.", "Cuidado de verdade pra quem é da família.", "Quem tem pet sabe o valor de um bom produto.", "Aprovado aqui em casa pelo toque do focinho."] },
+  baby: { hooks: ["Mãe e pai sabem: rotina com bebê pede praticidade!", "Esse item facilitou demais a rotina com o bebê.", "Procurando segurança e conforto pro seu pequeno?"], lines: ["Pensado pra facilitar o dia a dia com criança pequena.", "Prático de usar e simples de higienizar.", "Mais tranquilidade pra você e mais conforto pro bebê.", "Daqueles que a gente usa todo dia sem perceber.", "Ótimo pra presentear quem está chegando com bebê.", "Quem tem pequeno em casa entende na hora."] },
+  generic: { hooks: ["Procurando algo que realmente facilite o seu dia?", "Olha o que eu achei pra resolver aquele perrengue!", "Para de perder tempo com o que não funciona."], lines: ["É prático, simples de usar e entra fácil na sua rotina.", "Qualidade que a gente percebe logo de cara.", "Resolve sem complicação e sem enrolação.", "Ótimo pra usar no dia a dia e pra presentear.", "Quem experimenta costuma indicar pra outras pessoas.", "Vale muito a pena dar uma chance."] }
+};
+const EXTRA = ["Aproveita pra testar e ver na prática.", "É o tipo de coisa que você passa a usar sem nem pensar.", "Simples de começar e fácil de manter no dia a dia.", "Pensa no tempo e na dor de cabeça que dá pra poupar.", "Esse é daqueles que merecem a sua atenção.", "Olha só como é simples de colocar na sua rotina."];
+Object.keys(LIB).forEach((k) => { LIB[k].lines = LIB[k].lines.concat(EXTRA); });
+const NICHE_GROUP = { supplement: "fit", fitnessgear: "fit", tools: "tools", tech: "tech", watch: "watch", home: "home", food: "home", fragrance: "beauty", jewelry: "fashion", apparel: "fashion", pet: "pet", baby: "baby" };
+function nicheOf(input) {
+  input = input || {}; const t = norm(input.title), d = norm(input.description), c = norm(input.category);
+  const n = HP && HP.detectNiche ? HP.detectNiche(t, d, c) : { id: "generic" }; return n && n.id ? n.id : "generic";
+}
+const shortName = (input) => { const n = D && D.productShort ? D.productShort(input) : norm(input.title); return n.split(/\s+/).slice(0, 5).join(" "); };
+
+/* trava única de qualidade do texto falado (mesmas regras do diretor; sem divergência) */
+function scriptIssues(text, name, sec) {
+  const out = [], t = norm(text), r = CHARS[sec];
+  if (!r) return ["duração não suportada (use 10, 15, 20 ou 30)"];
+  if (t.length < r[0] || t.length > r[1]) out.push("tamanho " + t.length + " fora de " + r[0] + "–" + r[1] + " caracteres");
+  if (/^\s*(oi|olá|ola|e aí|e ai|fala,? (galera|pessoal)|bom dia|boa tarde|boa noite|hoje eu vou|vou te mostrar|conheça)\b/i.test(t)) out.push("abertura com 'oi'/apresentação");
+  if (D) {
+    const lh = D.labelHits(t, name), ch = D.clicheHits(t, name), ci = D.cartIssue(t, name), cl = D.claimIssues(t);
+    if (lh.length) out.push("descreve rótulo/ficha técnica: " + lh.join(", "));
+    if (ch.length) out.push("clichê/voz de locutor: " + ch.join(", "));
+    if (ci) out.push("referência proibida: " + ci);
+    if (cl.length) out.push("alegação não permitida: " + cl.join(", "));
+  } else if (/\b(carrinho|link (abaixo|na bio))\b/i.test(t)) out.push("referência proibida (carrinho/link)");
+  if (!t.endsWith(CTA)) out.push("não fecha com a CTA padrão do TikTok Shop");
+  if ((t.match(/sacolinha/gi) || []).length !== 1) out.push("'sacolinha' deve aparecer exatamente 1 vez (na CTA)");
+  const secEst = t.length / (CPS * 1.18); if (secEst > sec - 0.4) out.push("fala estimada " + secEst.toFixed(1) + " s não cabe em " + sec + " s");
+  return out;
+}
+function buildScript(input, sec, opts) {
+  opts = opts || {}; sec = Number(sec); const r = CHARS[sec]; if (!r) throw new Error("NARRATION_DURATION: use 10, 15, 20 ou 30");
+  const id = nicheOf(input), grp = NICHE_GROUP[id] || "generic", lib = LIB[grp], name = shortName(input), seed = String(opts.seed == null ? name : opts.seed);
+  const attempts = [];
+  for (let k = 0; k < 60; k++) {
+    const h = hash(seed + "|" + k), hook = lib.hooks[h % lib.hooks.length], ident = "Isso resolve: " + name + ".";
+    const order = lib.lines.map((l, i) => ({ l, o: hash(seed + "|" + k + "|" + i) })).sort((a, b) => a.o - b.o).map((x) => x.l);
+    const parts = [hook, ident]; let text = parts.concat([CTA]).join(" ");
+    for (const l of order) { const cand = parts.concat([l, CTA]).join(" "); if (cand.length > r[1]) continue; parts.push(l); text = cand; if (text.length >= r[0] + 8) break; }
+    const issues = scriptIssues(text, name, sec); attempts.push({ text, issues });
+    if (!issues.length) return { ok: true, text, chars: text.length, range: r, sec, niche: id, group: grp, productName: name, attempts: k + 1, estSeconds: Number((text.length / (CPS * 1.18)).toFixed(1)) };
+  }
+  const best = attempts.sort((a, b) => a.issues.length - b.issues.length)[0];
+  return { ok: false, text: best.text, issues: best.issues, range: r, sec, niche: id, group: grp, productName: name, attempts: attempts.length };
+}
+
+/* ───────── 2) VOZ — masculina/feminina por nicho/produto (ids do catálogo de 60 vozes; o motor de TTS e os 60 ids NÃO são alterados) ───────── */
+const VOICE_BY_GROUP = {
+  fit: { gender: "male", ids: ["m01_roger_viral", "m22_callum_fitness", "m08_callum_energia"] },
+  tools: { gender: "male", ids: ["m02_brian_impacto", "m04_liam_dinamico", "m01_roger_viral"] },
+  tech: { gender: "male", ids: ["m23_will_tech", "m03_charlie_tiktok", "m01_roger_viral"] },
+  watch: { gender: "male", ids: ["m02_brian_impacto", "m03_charlie_tiktok", "m22_callum_fitness"] },
+  home: { gender: "female", ids: ["f01_aria_viral", "f19_jessica_ugc", "f04_laura_tiktok"] },
+  beauty: { gender: "female", ids: ["f16_matilda_beauty", "f01_aria_viral", "f07_lily_moderna"] },
+  fashion: { gender: "female", ids: ["f13_lily_boutique", "f01_aria_viral", "f07_lily_moderna"] },
+  pet: { gender: "female", ids: ["f19_jessica_ugc", "f01_aria_viral", "f21_matilda_amiga"] },
+  baby: { gender: "female", ids: ["f21_matilda_amiga", "f19_jessica_ugc", "f01_aria_viral"] },
+  generic: { gender: "female", ids: ["f01_aria_viral", "f19_jessica_ugc", "f04_laura_tiktok"] }
+};
+function pickVoice(input, opts) {
+  opts = opts || {}; const id = nicheOf(input), grp = NICHE_GROUP[id] || "generic", t = norm((input && input.title) + " " + (input && input.description)).toLowerCase();
+  let g = VOICE_BY_GROUP[grp], gender = g.gender, reason = "nicho " + id;
+  if (grp === "generic" || id === "generic") { /* fallback inteligente: pistas de público no título/descrição; sem pista, feminina ágil (utilidades/presentes) */
+    if (/\b(masculin[oa]s?|homem|homens|para ele|barba|churrasco|treino|academia|ferramenta|bateria|carro)\b/.test(t)) { gender = "male"; g = VOICE_BY_GROUP.tools; reason = "pista de público masculino"; }
+    else if (/\b(feminin[oa]s?|mulher|mulheres|para ela|maquiagem|cabelo|bolsa|decora\w*|organiza\w*)\b/.test(t)) { gender = "female"; g = VOICE_BY_GROUP.generic; reason = "pista de público feminino"; }
+    else reason = "sem pista de nicho: padrão feminino ágil";
+  }
+  const voiceId = g.ids[hash(String(opts.seed == null ? shortName(input || {}) : opts.seed) + "voz") % g.ids.length];
+  return { gender, voiceId, speed: gender === "male" ? 1.16 : 1.15, niche: id, group: grp, reason, direction: { energy: gender === "male" ? "energética, firme, de indicação direta" : "ágil, envolvente, próxima", avoid: "tom de locutor formal, pausas longas, leitura de ficha técnica" } };
+}
+
+/* ───────── 3) tempos de palavra (fal-ai/whisper chunk_level:"word" ou estimativa proporcional) ───────── */
+function normalizeWords(raw) {
+  const arr = Array.isArray(raw) ? raw : (raw && (raw.words || raw.chunks)) || [];
+  const out = arr.map((w) => { const ts = w.timestamp || w.timestamps; const a = Number(w.start != null ? w.start : ts && ts[0]), b = Number(w.end != null ? w.end : ts && ts[1]); return { word: norm(w.word != null ? w.word : w.text), start: a, end: b }; })
+    .filter((w) => w.word && isFinite(w.start) && isFinite(w.end) && w.end > w.start).sort((x, y) => x.start - y.start);
+  for (let i = 1; i < out.length; i++) if (out[i].start < out[i - 1].end) out[i].start = out[i - 1].end; /* sem sobreposição */
+  return out;
+}
+function estimateWords(text, durationSec, startSec) {
+  const ws = norm(text).split(" "), tot = ws.reduce((s, w) => s + w.length + 1, 0); let t = startSec || 0; const span = durationSec;
+  return ws.map((w) => { const d = span * (w.length + 1) / tot, o = { word: w, start: Number(t.toFixed(3)), end: Number((t + d).toFixed(3)) }; t += d; return o; });
+}
+
+/* ───────── 4) RITMO sem pausas mortas — lacunas > maxGap viram maxGap; devolve palavras re-temporizadas + segmentos p/ ffmpeg ───────── */
+function tightenSpeech(words, opts) {
+  opts = opts || {}; const maxGap = opts.maxGap == null ? 0.22 : opts.maxGap, lead = opts.lead == null ? 0.04 : opts.lead;
+  const w = normalizeWords(words); if (!w.length) return { words: [], segments: [], removedSec: 0, durationSec: 0 };
+  const out = [], segs = []; let shift = w[0].start - lead; if (shift < 0) shift = 0; let removed = shift;
+  let segStart = Math.max(0, w[0].start - lead);
+  out.push({ word: w[0].word, start: Number((w[0].start - shift).toFixed(3)), end: Number((w[0].end - shift).toFixed(3)) });
+  for (let i = 1; i < w.length; i++) {
+    const gap = w[i].start - w[i - 1].end;
+    if (gap > maxGap) { /* corta o excesso: mantém maxGap de respiro natural */
+      segs.push({ from: Number(segStart.toFixed(3)), to: Number((w[i - 1].end + maxGap / 2).toFixed(3)) }); segStart = w[i].start - maxGap / 2;
+      const cut = gap - maxGap; shift += cut; removed += cut;
+    }
+    out.push({ word: w[i].word, start: Number((w[i].start - shift).toFixed(3)), end: Number((w[i].end - shift).toFixed(3)) });
+  }
+  segs.push({ from: Number(segStart.toFixed(3)), to: Number((w[w.length - 1].end + 0.05).toFixed(3)) });
+  return { words: out, segments: segs, removedSec: Number(removed.toFixed(3)), durationSec: Number((out[out.length - 1].end + 0.05).toFixed(3)), ffmpeg: segs.length === 1 ? "atrim=start=" + segs[0].from + ":end=" + segs[0].to + ",asetpts=PTS-STARTPTS" : segs.map((s, i) => "[0:a]atrim=start=" + s.from + ":end=" + s.to + ",asetpts=PTS-STARTPTS[a" + i + "]").join(";") + ";" + segs.map((s, i) => "[a" + i + "]").join("") + "concat=n=" + segs.length + ":v=0:a=1[vo]" };
+}
+
+/* ───────── 5) MIXAGEM — ducking suave só da trilha sob a fala; whoosh em barramento próprio, NUNCA duckado ───────── */
+const DUCK = { depthDb: -9, attackMs: 20, releaseMs: 260, lookaheadS: 0.05, whooshGainDb: 0, musicBaseDb: -14 };
+function duckEnvelope(words, sec) {
+  const w = normalizeWords(words), pts = [{ t: 0, db: 0 }];
+  const regions = []; w.forEach((x) => { const a = Math.max(0, x.start - DUCK.lookaheadS), b = x.end + DUCK.releaseMs / 1000; const last = regions[regions.length - 1]; if (last && a <= last.b) last.b = Math.max(last.b, b); else regions.push({ a, b }); });
+  regions.forEach((r) => { pts.push({ t: Number(Math.max(0, r.a - DUCK.attackMs / 1000).toFixed(3)), db: 0 }, { t: Number(r.a.toFixed(3)), db: DUCK.depthDb }, { t: Number(Math.min(sec, r.b - DUCK.releaseMs / 1000).toFixed(3)), db: DUCK.depthDb }, { t: Number(Math.min(sec, r.b).toFixed(3)), db: 0 }); });
+  pts.push({ t: sec, db: 0 }); return { points: pts, regions: regions.map((r) => ({ from: Number(r.a.toFixed(3)), to: Number(Math.min(sec, r.b).toFixed(3)) })), depthDb: DUCK.depthDb };
+}
+function mixPlan(words, sec, cutTimes, opts) {
+  opts = opts || {}; const env = duckEnvelope(words, sec);
+  let cuts = (cutTimes && cutTimes.length ? cutTimes : defaultCutTimes(sec)).filter((t) => t > 0.2 && t < sec - 0.2);
+  const whooshes = cuts.map((t) => ({ t: Number(Math.round(t * 30) / 30).toFixed(3) * 1, gainDb: DUCK.whooshGainDb, ducked: false })); /* cravado na grade de 30 quadros */
+  return {
+    music: { baseDb: DUCK.musicBaseDb, duck: { depthDb: DUCK.depthDb, attackMs: DUCK.attackMs, releaseMs: DUCK.releaseMs } },
+    whooshBus: { ducked: false, events: whooshes, note: "barramento separado: não passa pelo sidechain, o whoosh das trocas mantém o nível cheio mesmo durante a fala" },
+    envelope: env,
+    /* entradas: 0 = voz (já com respiros cortados), 1 = trilha instrumental, 2 = barramento de whooshes (já posicionado nos cortes) */
+    ffmpegGraph: "[0:a]asplit=2[vo][sc];[1:a]volume=" + DUCK.musicBaseDb + "dB[mus0];[mus0][sc]sidechaincompress=threshold=0.035:ratio=8:attack=" + DUCK.attackMs + ":release=" + DUCK.releaseMs + ":makeup=1[mus];[vo][mus][2:a]amix=inputs=3:normalize=0:duration=longest,alimiter=limit=0.95[out]"
+  };
+}
+function defaultCutTimes(sec) { /* aproximação: fronteiras dos blocos do motor visual; a montagem real deve passar os cortes exatos (cueTimeline) */
+  if (HP && HP.timeline) { const t = HP.timeline(Number(sec)); return t.slice(1, -1); }
+  const n = ({ 10: 6, 15: 7, 20: 8, 30: 9 })[sec] || 6, out = []; for (let i = 1; i < n; i++) out.push(Number((sec * i / n).toFixed(2))); return out;
+}
+
+/* ───────── 6) LEGENDAS dinâmicas curtas em ZONA SEGURA, abaixo do produto/rótulo ───────── */
+const ZONE = { W: 1080, H: 1920, topo: 0.18, base: 0.725, margemDir: 0.17, bandTop: 0.62, bandBase: 0.715, yCenter: 0.665, fontPx: 64 }; /* produto ancorado em ≤ 0,60 (CLAUDE.md v7.5): a faixa fica abaixo da base do produto */
+function buildSubtitles(words, sec, opts) {
+  opts = opts || {}; const w = normalizeWords(words), cues = []; let cur = [];
+  const flush = () => { if (cur.length) { cues.push({ text: cur.map((x) => x.word).join(" ").toUpperCase(), start: cur[0].start, end: cur[cur.length - 1].end, words: cur.slice() }); cur = []; } };
+  w.forEach((x, i) => { cur.push(x); const chars = cur.map((y) => y.word).join(" ").length; if (cur.length >= 3 || chars >= 18 || /[.!?]$/.test(x.word) || (/,$/.test(x.word) && cur.length >= 2) || i === w.length - 1) flush(); });
+  for (let i = 0; i < cues.length; i++) { const nx = cues[i + 1]; let end = Math.max(cues[i].end, cues[i].start + 0.32); if (nx) end = Math.min(end, nx.start - 0.02); else end = Math.min(sec, end + 0.25); cues[i].end = Number(Math.max(end, cues[i].start + 0.2).toFixed(3)); cues[i].start = Number(cues[i].start.toFixed(3)); }
+  const nCta = CTA.split(" ").length, firstCta = w.length - nCta; let wi = 0; cues.forEach((c) => { const idx = wi; wi += c.words.length; c.kind = idx >= firstCta ? "cta" : "fala"; }); /* a CTA é marcada pelas ÚLTIMAS palavras do texto; deve cair nos 2 s finais (endGapSec do finalizeNarration avisa se a fala terminar cedo) */
+  return { cues, ass: toAss(cues), zone: zoneInfo() };
+}
+function zoneInfo() { const z = ZONE; return { yPx: Math.round(z.H * z.yCenter), bandTopPx: Math.round(z.H * z.bandTop), bandBasePx: Math.round(z.H * z.bandBase), safeTopPx: Math.round(z.H * z.topo), safeBasePx: Math.round(z.H * z.base), marginRightPx: Math.round(z.W * z.margemDir), fontPx: z.fontPx }; }
+const ts = (t) => { const m = Math.floor(t / 60), s = t % 60; return "0:" + String(m).padStart(2, "0") + ":" + s.toFixed(2).padStart(5, "0"); };
+function toAss(cues) {
+  const z = ZONE, zi = zoneInfo(), cx = Math.round(z.W * (1 - z.margemDir) / 2 + 20);
+  const head = "[Script Info]\nScriptType: v4.00+\nPlayResX: " + z.W + "\nPlayResY: " + z.H + "\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\nStyle: Cap,Arial,"
+    + z.fontPx + ",&H00FFFFFF,&H0000F0FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,5,60," + zi.marginRightPx + ",0,1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n";
+  /* mesma tipografia e posição para legenda e CTA (v7.8: CTA de tamanho fixo, sem zoom/pop/pulso) */
+  return head + cues.map((c) => "Dialogue: 0," + ts(c.start) + "," + ts(c.end) + ",Cap,,0,0,0,," + "{\\an5\\pos(" + cx + "," + zi.yPx + ")}" + c.text.replace(/[{}]/g, "")).join("\n") + "\n";
+}
+function validateSubtitles(sub, sec) {
+  const fails = [], zi = sub.zone, z = ZONE;
+  if (zi.yPx - z.fontPx < zi.bandTopPx || zi.yPx + z.fontPx / 2 > zi.bandBasePx) fails.push("legenda fora da faixa abaixo do produto");
+  if (zi.yPx + z.fontPx / 2 > zi.safeBasePx) fails.push("legenda fora da zona segura de 72,5%");
+  sub.cues.forEach((c, i) => {
+    if (c.text.split(" ").length > 3) fails.push("cue " + i + " com mais de 3 palavras");
+    if (c.text.length > 24) fails.push("cue " + i + " longo demais (" + c.text.length + ")");
+    if (c.end - c.start < 0.2) fails.push("cue " + i + " rápido demais para ler");
+    if (i && c.start < sub.cues[i - 1].end - 1e-6) fails.push("cue " + i + " sobrepõe o anterior");
+    if (c.end > sec + 1e-6) fails.push("cue " + i + " ultrapassa o fim do vídeo");
+  });
+  return { ok: fails.length === 0, fails };
+}
+
+/* ───────── orquestração ───────── */
+function planNarration(input, sec, opts) {
+  opts = opts || {}; const script = buildScript(input, sec, opts), voice = pickVoice(input, opts);
+  return { script, voice, ttsRequest: { action: "submit_tts", text: script.text, voiceId: voice.voiceId, gender: voice.gender, speed: voice.speed }, then: "POST /api/generate {action:'transcribe_words', audio_url} → finalizeNarration(words, sec)" };
+}
+function finalizeNarration(rawWords, sec, opts) {
+  opts = opts || {}; const t = tightenSpeech(rawWords, opts), sub = buildSubtitles(t.words, sec, opts), mix = mixPlan(t.words, sec, opts.cutTimes, opts);
+  const endGapSec = Number((sec - t.durationSec).toFixed(2)); return { endGapSec, ctaInLast2s: endGapSec <= 0.5 || sec - (sub.cues.filter((c) => c.kind === "cta")[0] || { start: 0 }).start <= 2.6, speech: t, subtitles: sub, subtitleCheck: validateSubtitles(sub, sec), mix, voiceFits: t.durationSec <= sec - 0.1 };
+}
+module.exports = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, buildSubtitles, validateSubtitles, planNarration, finalizeNarration };

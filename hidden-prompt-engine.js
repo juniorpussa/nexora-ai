@@ -347,4 +347,4 @@ async function buildHiddenVideoPrompt(input, opts) {
   return { prompt: prompt, meta: { durationSec: d, cuts: RULER[d].cuts, timeBlocks: RULER[d].blocks, briefSource: brief.source, niche: brief.niche, brief: brief }, validated: true };
 }
 
-module.exports = { buildHiddenVideoPrompt, validateHiddenPrompt, RULER, PHASES, NICHES, GENERIC, fallbackBrief, detectNiche, normalizeBrief };
+module.exports = { buildHiddenVideoPrompt, validateHiddenPrompt, RULER, PHASES, NICHES, GENERIC, fallbackBrief, detectNiche, normalizeBrief, timeline };
