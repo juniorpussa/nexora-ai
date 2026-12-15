@@ -33,7 +33,7 @@ const LIB = {
   baby: { hooks: ["Mãe e pai sabem: rotina com bebê pede praticidade!", "Esse item facilitou demais a rotina com o bebê.", "Procurando segurança e conforto pro seu pequeno?"], lines: ["Pensado pra facilitar o dia a dia com criança pequena.", "Prático de usar e simples de higienizar.", "Mais tranquilidade pra você e mais conforto pro bebê.", "Daqueles que a gente usa todo dia sem perceber.", "Ótimo pra presentear quem está chegando com bebê.", "Quem tem pequeno em casa entende na hora."] },
   generic: { hooks: ["Procurando algo que realmente facilite o seu dia?", "Olha o que eu achei pra resolver aquele perrengue!", "Para de perder tempo com o que não funciona."], lines: ["É prático, simples de usar e entra fácil na sua rotina.", "Qualidade que a gente percebe logo de cara.", "Resolve sem complicação e sem enrolação.", "Ótimo pra usar no dia a dia e pra presentear.", "Quem experimenta costuma indicar pra outras pessoas.", "Vale muito a pena dar uma chance."] }
 };
-const EXTRA = ["Aproveita pra testar e ver na prática.", "É o tipo de coisa que você passa a usar sem nem pensar.", "Simples de começar e fácil de manter no dia a dia.", "Pensa no tempo e na dor de cabeça que dá pra poupar.", "Esse é daqueles que merecem a sua atenção.", "Olha só como é simples de colocar na sua rotina."];
+const EXTRA = ["Vale a pena.", "Testa e confere.", "Simples assim.", "Aproveita pra testar e ver na prática.", "É o tipo de coisa que você passa a usar sem nem pensar.", "Simples de começar e fácil de manter no dia a dia.", "Pensa no tempo e na dor de cabeça que dá pra poupar.", "Esse é daqueles que merecem a sua atenção.", "Olha só como é simples de colocar na sua rotina."];
 Object.keys(LIB).forEach((k) => { LIB[k].lines = LIB[k].lines.concat(EXTRA); });
 const NICHE_GROUP = { supplement: "fit", fitnessgear: "fit", tools: "tools", tech: "tech", watch: "watch", home: "home", food: "home", fragrance: "beauty", jewelry: "fashion", apparel: "fashion", pet: "pet", baby: "baby" };
 function nicheOf(input) {
@@ -63,15 +63,23 @@ function scriptIssues(text, name, sec) {
 function buildScript(input, sec, opts) {
   opts = opts || {}; sec = Number(sec); const r = CHARS[sec]; if (!r) throw new Error("NARRATION_DURATION: use 10, 15, 20 ou 30");
   const id = nicheOf(input), grp = NICHE_GROUP[id] || "generic", lib = LIB[grp], name = shortName(input), seed = String(opts.seed == null ? name : opts.seed);
-  const attempts = [];
-  for (let k = 0; k < 400; k++) {
-    const h = hash(seed + "|" + k), hook = lib.hooks[h % lib.hooks.length], ident = "Isso resolve: " + name + ".";
-    const order = lib.lines.map((l, i) => ({ l, o: hash(seed + "|" + k + "|" + i) })).sort((a, b) => a.o - b.o).map((x) => x.l);
-    const parts = [hook, ident]; let text = parts.concat([CTA]).join(" ");
-    for (const l of order) { const cand = parts.concat([l, CTA]).join(" "); if (cand.length > r[1]) continue; parts.push(l); text = cand; if (text.length >= Math.round((r[0] + r[1]) / 2) - 3) break; }
-    const issues = scriptIssues(text, name, sec); attempts.push({ text, issues });
-    if (!issues.length) return { ok: true, text, chars: text.length, range: r, sec, niche: id, group: grp, productName: name, attempts: k + 1, estSeconds: Number((text.length / (CPS * 1.18)).toFixed(1)) };
-  }
+  const attempts = [], ident = "Isso resolve: " + name + ".";
+  /* v10.3.1: BUSCA por combinação (gancho × 1–3 frases) que caia na janela de tamanho/tempo — o preenchimento guloso falhava com nomes longos (422). Determinístico por seed; só avalia scriptIssues nas combinações com tamanho válido. */
+  const lo = Math.max(r[0], Math.ceil(sec * 0.85 * CPS * 1.18)), hi = Math.min(r[1], Math.floor(sec * 0.925 * CPS * 1.18));
+  const hooks = lib.hooks.map((h) => ({ h, o: hash(seed + "|h|" + h) })).sort((a, b) => a.o - b.o).map((x) => x.h);
+  const L = lib.lines.map((l, i) => ({ l, o: hash(seed + "|l|" + i) })).sort((a, b) => a.o - b.o).map((x) => x.l), n = L.length;
+  const mk = (hook, ls) => [hook, ident].concat(ls, [CTA]).join(" ");
+  const done = (text, k, issues) => ({ ok: true, text, chars: text.length, range: r, sec, niche: id, group: grp, productName: name, attempts: k, estSeconds: Number((text.length / (CPS * 1.18)).toFixed(1)) });
+  let k = 0, steps = 0, found = null;
+  const dfs = (hook, from, ls) => { /* escolhe frases em ordem do embaralhamento (subsequência), poda por tamanho; teto de passos evita busca explosiva */
+    if (found || steps > 60000) return;
+    const t = mk(hook, ls);
+    if (t.length >= lo && t.length <= hi) { k++; const is = scriptIssues(t, name, sec); if (attempts.length < 40) attempts.push({ text: t, issues: is }); if (!is.length) { found = t; return; } }
+    if (t.length >= hi || ls.length >= 9) return;
+    for (let x = from; x < n; x++) { steps++; if (found || steps > 60000) return; ls.push(L[x]); dfs(hook, x + 1, ls); ls.pop(); }
+  };
+  for (const hook of hooks) { steps = 0; dfs(hook, 0, []); if (found) return done(found, k); }
+  if (!attempts.length) attempts.push({ text: mk(hooks[0], []), issues: ["nenhuma combinação de frases cabe na janela " + lo + "–" + hi + " caracteres com o nome '" + name + "'"] });
   const best = attempts.sort((a, b) => a.issues.length - b.issues.length)[0];
   return { ok: false, text: best.text, issues: best.issues, range: r, sec, niche: id, group: grp, productName: name, attempts: attempts.length };
 }

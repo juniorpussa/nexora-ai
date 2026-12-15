@@ -11,6 +11,9 @@ for (const t of TITLES) for (const d of [10, 15, 20, 30]) { const r = N.buildScr
 chk(n + " roteiros (12 produtos × 10/15/20/30 s) dentro do tamanho, sem 'oi', sem rótulo/clichê/carrinho/alegação e com CTA da sacolinha", fail === 0, bag.slice(0, 3));
 const ranges = { 10: [145, 162], 15: [218, 234], 20: [292, 316], 30: [452, 480] };
 chk("metas de caracteres do proprietário: 10 s 145–162 • 15 s 218–234 • 20 s 292–316 • 30 s 452–480", JSON.stringify(N.CHARS) === JSON.stringify(ranges), N.CHARS);
+{ const LONG = ["Kit 3 Pares De Meias Esportivas Masculinas Cano Alto Algodão Premium", "Creatina Monohidratada 300g Pote Max Titanium", "Fone de Ouvido Bluetooth TWS Sem Fio Cancelamento de Ruído Pro Max", "Tênis", "Suplemento Whey Protein Concentrado Chocolate 900g Growth", "Organizador de Cozinha Multiuso Giratório Empilhável Branco", "Perfume Importado Masculino Eau de Parfum 100ml Intenso", "Relógio Smartwatch Série 9 Pulseira Silicone Esportivo Preto", "Ração Premium Gatos Adultos Castrados Salmão 10kg", "Furadeira de Impacto 500W Com Maleta"], bad2 = [];
+  for (const t of LONG) for (const d of [10, 15, 20, 30]) { const r = N.buildScript({ title: t }, d), f = r.ok && N.finalizeNarration(N.estimateWords(r.text, r.estSeconds, 0.04), d); if (!r.ok || !f.fillOk || !f.ctaInLast2s || !f.subtitleCheck.ok) bad2.push([t.slice(0, 24), d, r.issues]); }
+  chk("v10.3.1 regressão 422: títulos longos/curtos × 10/15/20/30 s sempre geram roteiro válido (janela de tamanho/tempo, CTA nos 2 s finais, legendas ok)", bad2.length === 0, bad2.slice(0, 3)); }
 const s10 = N.buildScript({ title: "Creatina Pote" }, 10);
 chk("abertura direta na dor/curiosidade (nunca 'oi'/apresentação)", !/^(oi|olá|e aí|fala|bom dia|hoje eu vou|vou te mostrar|conheça)/i.test(s10.text), s10.text);
 chk("a CTA final é a padrão do TikTok Shop e 'carrinho'/'link' nunca são falados", s10.text.endsWith("Clique na sacolinha aqui embaixo.") && !/carrinho|link/i.test(s10.text));
