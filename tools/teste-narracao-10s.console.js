@@ -1,0 +1,34 @@
+/* NEXORA — TESTE DE NARRAÇÃO + LEGENDAS (10 s) reaproveitando o vídeo base já gerado. Colar no CONSOLE do app logado (https://<seu-site>/).
+ * Não gera vídeo novo (o vídeo base é baixado de /api/hidden-video?id=…&download=1). Custo: 1 síntese de voz (submit_tts, créditos do app) + 1 transcrição Whisper (0 crédito).
+ * Ele PEDE confirmação antes de gastar: nada é pago ao colar o script sem aceitar o confirm(). Resultado: baixa o MP4 final (nome nexora-narrado-<id>.mp4/.webm) e imprime o relatório. */
+(async () => {
+  const ID = "0a5c1edf-2bd3-4793-a603-de6576110128";
+  const TITULO = "Creatina Pote"; /* ← troque pelo título real do produto desse vídeo (define nicho, voz e roteiro) */
+  const SEC = 10, say = (...a) => console.log("[narração10s]", ...a), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const tk = Object.keys(localStorage).find((k) => k.includes("auth-token")); let bearer = ""; try { bearer = JSON.parse(localStorage.getItem(tk)).access_token || ""; } catch (_) { /* sem login */ }
+  if (!bearer) return console.error("Faça login no app antes de colar o script.");
+  const H = (paid) => Object.assign({ "Content-Type": "application/json", Authorization: "Bearer " + bearer }, paid ? { "x-nx-intent": "user" } : {});
+  const post = async (url, body, paid) => { const r = await fetch(url, { method: "POST", headers: H(paid), body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(url + " → " + (j.error || r.status) + (j.message ? ": " + j.message : "")); return j; };
+  const poll = async (q) => { for (let i = 0; i < 60; i++) { const j = await post("/api/generate", { task: "poll", statusUrl: q.statusUrl, responseUrl: q.responseUrl }, false); if (/COMPLETED/i.test(j.status || "")) return j; if (/FAILED|ERROR/i.test(j.status || "")) throw new Error("poll: " + j.status); await sleep(2500); } throw new Error("poll: tempo esgotado"); };
+
+  /* 1) plano GRATUITO: roteiro 145–162 caracteres (≈ 8,5–9,2 s), voz por nicho, cortes do plano, CTA da sacolinha */
+  const plan = await post("/api/hidden-narration", { title: TITULO, durationSec: SEC }, false);
+  say("roteiro (" + plan.script.chars + " car., ≈" + plan.script.estSeconds + " s):", plan.script.text, "| voz:", plan.voice.voiceId, plan.voice.speed);
+  if (!confirm("Vai gastar 1 síntese de voz (créditos do app). Roteiro:\n\n" + plan.script.text + "\n\nContinuar?")) return say("cancelado — nada foi cobrado.");
+
+  /* 2) voz (paga, ação existente) + palavras (Whisper, 0 crédito) */
+  const q = await post("/api/generate", Object.assign({ task: "submit_tts" }, { text: plan.script.text, voiceId: plan.ttsRequest.voiceId, gender: plan.ttsRequest.gender, speed: plan.ttsRequest.speed, engineIndex: 0 }), true);
+  const voice = await poll(q), voiceUrl = voice.audioUrl || voice.audio_url; if (!voiceUrl) throw new Error("sem áudio da voz");
+  const qw = await post("/api/generate", { task: "transcribe_words", audioUrl: voiceUrl }, false), rw = await poll(qw), words = (rw.result && rw.result.chunks) || rw.chunks;
+  if (!words || !words.length) throw new Error("Whisper sem palavras");
+
+  /* 3) vídeo base já existente + trilha local CC0 + montagem (ritmo colado, CTA nos 2 s finais, ducking só da trilha, whoosh intacto, legendas 46 px com destaque amarelo) */
+  const vb = await (await fetch("/api/hidden-video?id=" + ID + "&download=1", { headers: H(false) })).blob(); if (!vb.size) throw new Error("vídeo base vazio");
+  const load = (src) => new Promise((res, rej) => { const e = document.createElement("script"); e.src = src + "?v=" + Date.now(); e.onload = res; e.onerror = () => rej(new Error("não carregou " + src)); document.head.appendChild(e); });
+  await load("/hidden-narration-engine.js"); await load("/hidden-compose.js"); const N = window.NX_HV_NARR;
+  const cat = await (await fetch("/tracks/catalog.json")).json().catch(() => null), track = cat ? N.pickTrack(cat, plan.script.group || "generic", ID, SEC) : null;
+  const out = await window.NX_HV_COMPOSE.compose({ videoBlob: vb, voiceUrl, words, sec: SEC, track, cutTimes: plan.cutTimes, onStatus: (s) => say(s) });
+  console.table(out.report); say("CTA nos 2 s finais:", out.report.ctaInLast2s, "| fala:", out.report.speechSec, "s | trilha:", out.report.track);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(out.blob); a.download = "nexora-narrado-" + ID.slice(0, 8) + (/mp4/.test(out.mime) ? ".mp4" : ".webm"); a.click();
+  say("pronto — o arquivo foi baixado. Valide no MP4 (tools/audit-audio.cjs) e confira legenda/destaque no vídeo.");
+})().catch((e) => console.error("[narração10s] FALHOU:", e.message || e));

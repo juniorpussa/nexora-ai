@@ -15,7 +15,7 @@ let HP = null; try { HP = require("./hidden-prompt-engine.js"); } catch (_) { HP
 
 const CTA = "Clique na sacolinha aqui embaixo.";
 /* metas de caracteres DESTE módulo (ordem do proprietário) — o diretor do app segue com as dele; módulo isolado */
-const CHARS = { 10: [120, 160], 15: [190, 240], 20: [260, 330], 30: [390, 480] };
+const CHARS = { 10: [145, 162], 15: [218, 234], 20: [292, 316], 30: [452, 480] }; /* v10.3: densidade p/ a fala ocupar ~85-92% do tempo (10 s = 8,5-9,2 s a 14,5 cps x 1,18) */
 const CPS = 14.5; /* caracteres/s da fala PT-BR em velocidade 1,0 (referência de cronometragem) */
 const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
 const hash = (s) => { s = String(s); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -57,18 +57,18 @@ function scriptIssues(text, name, sec) {
   } else if (/\b(carrinho|link (abaixo|na bio))\b/i.test(t)) out.push("referência proibida (carrinho/link)");
   if (!t.endsWith(CTA)) out.push("não fecha com a CTA padrão do TikTok Shop");
   if ((t.match(/sacolinha/gi) || []).length !== 1) out.push("'sacolinha' deve aparecer exatamente 1 vez (na CTA)");
-  const secEst = t.length / (CPS * 1.18); if (secEst > sec - 0.4) out.push("fala estimada " + secEst.toFixed(1) + " s não cabe em " + sec + " s");
+  const secEst = t.length / (CPS * 1.18); if (secEst < sec * 0.85 || secEst > sec * 0.925) out.push("fala estimada " + secEst.toFixed(1) + " s fora de 85%–92,5% de " + sec + " s"); if (secEst > sec - 0.4) out.push("fala estimada " + secEst.toFixed(1) + " s não cabe em " + sec + " s");
   return out;
 }
 function buildScript(input, sec, opts) {
   opts = opts || {}; sec = Number(sec); const r = CHARS[sec]; if (!r) throw new Error("NARRATION_DURATION: use 10, 15, 20 ou 30");
   const id = nicheOf(input), grp = NICHE_GROUP[id] || "generic", lib = LIB[grp], name = shortName(input), seed = String(opts.seed == null ? name : opts.seed);
   const attempts = [];
-  for (let k = 0; k < 60; k++) {
+  for (let k = 0; k < 400; k++) {
     const h = hash(seed + "|" + k), hook = lib.hooks[h % lib.hooks.length], ident = "Isso resolve: " + name + ".";
     const order = lib.lines.map((l, i) => ({ l, o: hash(seed + "|" + k + "|" + i) })).sort((a, b) => a.o - b.o).map((x) => x.l);
     const parts = [hook, ident]; let text = parts.concat([CTA]).join(" ");
-    for (const l of order) { const cand = parts.concat([l, CTA]).join(" "); if (cand.length > r[1]) continue; parts.push(l); text = cand; if (text.length >= r[0] + 8) break; }
+    for (const l of order) { const cand = parts.concat([l, CTA]).join(" "); if (cand.length > r[1]) continue; parts.push(l); text = cand; if (text.length >= Math.round((r[0] + r[1]) / 2) - 3) break; }
     const issues = scriptIssues(text, name, sec); attempts.push({ text, issues });
     if (!issues.length) return { ok: true, text, chars: text.length, range: r, sec, niche: id, group: grp, productName: name, attempts: k + 1, estSeconds: Number((text.length / (CPS * 1.18)).toFixed(1)) };
   }
@@ -116,7 +116,7 @@ function estimateWords(text, durationSec, startSec) {
 
 /* ───────── 4) RITMO sem pausas mortas — lacunas > maxGap viram maxGap; devolve palavras re-temporizadas + segmentos p/ ffmpeg ───────── */
 function tightenSpeech(words, opts) {
-  opts = opts || {}; const maxGap = opts.maxGap == null ? 0.22 : opts.maxGap, lead = opts.lead == null ? 0.04 : opts.lead;
+  opts = opts || {}; const maxGap = opts.maxGap == null ? 0.14 : opts.maxGap, lead = opts.lead == null ? 0.04 : opts.lead;
   const w = normalizeWords(words); if (!w.length) return { words: [], segments: [], removedSec: 0, durationSec: 0 };
   const out = [], segs = []; let shift = w[0].start - lead; if (shift < 0) shift = 0; let removed = shift;
   let segStart = Math.max(0, w[0].start - lead);
@@ -167,23 +167,33 @@ function defaultCutTimes(sec) { /* aproximação: fronteiras dos blocos do motor
 }
 
 /* ───────── 6) LEGENDAS dinâmicas curtas em ZONA SEGURA, abaixo do produto/rótulo ───────── */
-const ZONE = { W: 1080, H: 1920, topo: 0.18, base: 0.725, margemDir: 0.17, bandTop: 0.62, bandBase: 0.715, yCenter: 0.665, fontPx: 64 }; /* produto ancorado em ≤ 0,60 (CLAUDE.md v7.5): a faixa fica abaixo da base do produto */
+const ZONE = { W: 1080, H: 1920, topo: 0.18, base: 0.725, margemDir: 0.17, bandTop: 0.62, bandBase: 0.715, yCenter: 0.665, fontPx: 46 }; /* produto ancorado em ≤ 0,60 (CLAUDE.md v7.5): a faixa fica abaixo da base do produto */
 function buildSubtitles(words, sec, opts) {
   opts = opts || {}; const w = normalizeWords(words), cues = []; let cur = [];
   const flush = () => { if (cur.length) { cues.push({ text: cur.map((x) => x.word).join(" ").toUpperCase(), start: cur[0].start, end: cur[cur.length - 1].end, words: cur.slice() }); cur = []; } };
   w.forEach((x, i) => { cur.push(x); const chars = cur.map((y) => y.word).join(" ").length; if (cur.length >= 3 || chars >= 18 || /[.!?]$/.test(x.word) || (/,$/.test(x.word) && cur.length >= 2) || i === w.length - 1) flush(); });
   for (let i = 0; i < cues.length; i++) { const nx = cues[i + 1]; let end = Math.max(cues[i].end, cues[i].start + 0.32); if (nx) end = Math.min(end, nx.start - 0.02); else end = Math.min(sec, end + 0.25); cues[i].end = Number(Math.max(end, cues[i].start + 0.2).toFixed(3)); cues[i].start = Number(cues[i].start.toFixed(3)); }
-  const nCta = CTA.split(" ").length, firstCta = w.length - nCta; let wi = 0; cues.forEach((c) => { const idx = wi; wi += c.words.length; c.kind = idx >= firstCta ? "cta" : "fala"; }); /* a CTA é marcada pelas ÚLTIMAS palavras do texto; deve cair nos 2 s finais (endGapSec do finalizeNarration avisa se a fala terminar cedo) */
+  const nCta = CTA.split(" ").length, firstCta = w.length - nCta; let wi = 0; cues.forEach((c) => { const idx = wi; wi += c.words.length; c.kind = idx >= firstCta ? "cta" : "fala"; });
+  cues.forEach((c) => { c.parts = highlightParts(c); }); /* a CTA é marcada pelas ÚLTIMAS palavras do texto; deve cair nos 2 s finais (endGapSec do finalizeNarration avisa se a fala terminar cedo) */
   return { cues, ass: toAss(cues), zone: zoneInfo() };
+}
+/* destaque de cor: 1 palavra-chave por cue (a mais longa que nao seja palavra funcional); na CTA, "sacolinha". Cor unica de enfase (amarelo), contorno e sombra nitidos. */
+const HL = { rgb: "#FFD400", assBgr: "00D4FF", stroke: "#000000" };
+const STOP = new Set("a o as os um uma uns umas de da do das dos em na no nas nos por pra para com sem que se e é ou mas isso esse essa esses essas aqui ali já só mais muito muita bem seu sua seus suas meu minha eu você voce tá ta né ne ao aos à às pelo pela como quando onde também tambem".split(" "));
+function highlightParts(c) {
+  const ws = c.text.split(" "), clean = (w) => w.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase(); let k = -1, best = 0;
+  if (c.kind === "cta") k = ws.findIndex((w) => clean(w) === "sacolinha");
+  if (k < 0) ws.forEach((w, i) => { const cw = clean(w); if (!STOP.has(cw) && cw.length >= 4 && cw.length > best) { best = cw.length; k = i; } });
+  return ws.map((w, i) => ({ text: w, hl: i === k }));
 }
 function zoneInfo() { const z = ZONE; return { yPx: Math.round(z.H * z.yCenter), bandTopPx: Math.round(z.H * z.bandTop), bandBasePx: Math.round(z.H * z.bandBase), safeTopPx: Math.round(z.H * z.topo), safeBasePx: Math.round(z.H * z.base), marginRightPx: Math.round(z.W * z.margemDir), fontPx: z.fontPx }; }
 const ts = (t) => { const m = Math.floor(t / 60), s = t % 60; return "0:" + String(m).padStart(2, "0") + ":" + s.toFixed(2).padStart(5, "0"); };
 function toAss(cues) {
   const z = ZONE, zi = zoneInfo(), cx = Math.round(z.W * (1 - z.margemDir) / 2 + 20);
   const head = "[Script Info]\nScriptType: v4.00+\nPlayResX: " + z.W + "\nPlayResY: " + z.H + "\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\nStyle: Cap,Arial,"
-    + z.fontPx + ",&H00FFFFFF,&H0000F0FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,5,60," + zi.marginRightPx + ",0,1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n";
+    + z.fontPx + ",&H00FFFFFF,&H0000F0FF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,3.5,2.5,5,60," + zi.marginRightPx + ",0,1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n";
   /* mesma tipografia e posição para legenda e CTA (v7.8: CTA de tamanho fixo, sem zoom/pop/pulso) */
-  return head + cues.map((c) => "Dialogue: 0," + ts(c.start) + "," + ts(c.end) + ",Cap,,0,0,0,," + "{\\an5\\pos(" + cx + "," + zi.yPx + ")}" + c.text.replace(/[{}]/g, "")).join("\n") + "\n";
+  return head + cues.map((c) => "Dialogue: 0," + ts(c.start) + "," + ts(c.end) + ",Cap,,0,0,0,," + "{\\an5\\pos(" + cx + "," + zi.yPx + ")}" + (c.parts || [{ text: c.text, hl: false }]).map((p) => { const t = p.text.replace(/[{}]/g, ""); return p.hl ? "{\\c&H" + HL.assBgr + "&}" + t + "{\\c&HFFFFFF&}" : t; }).join(" ")).join("\n") + "\n";
 }
 function validateSubtitles(sub, sec) {
   const fails = [], zi = sub.zone, z = ZONE;
@@ -191,7 +201,7 @@ function validateSubtitles(sub, sec) {
   if (zi.yPx + z.fontPx / 2 > zi.safeBasePx) fails.push("legenda fora da zona segura de 72,5%");
   sub.cues.forEach((c, i) => {
     if (c.text.split(" ").length > 3) fails.push("cue " + i + " com mais de 3 palavras");
-    if (c.text.length > 24) fails.push("cue " + i + " longo demais (" + c.text.length + ")");
+    if (c.text.length > 26) fails.push("cue " + i + " longo demais (" + c.text.length + ")");
     if (c.end - c.start < 0.2) fails.push("cue " + i + " rápido demais para ler");
     if (i && c.start < sub.cues[i - 1].end - 1e-6) fails.push("cue " + i + " sobrepõe o anterior");
     if (c.end > sec + 1e-6) fails.push("cue " + i + " ultrapassa o fim do vídeo");
@@ -212,9 +222,21 @@ function planNarration(input, sec, opts) {
   opts = opts || {}; const script = buildScript(input, sec, opts), voice = pickVoice(input, opts);
   const track = opts.catalog ? pickTrack(opts.catalog, script.group, opts.seed == null ? script.productName : opts.seed, sec) : null; return { cutTimes: promptCutTimes(sec), track, script, voice, ttsRequest: { action: "submit_tts", text: script.text, voiceId: voice.voiceId, gender: voice.gender, speed: voice.speed }, then: "POST /api/generate {action:'transcribe_words', audio_url} → finalizeNarration(words, sec)" };
 }
-function finalizeNarration(rawWords, sec, opts) {
-  opts = opts || {}; const t = tightenSpeech(rawWords, opts), sub = buildSubtitles(t.words, sec, opts), mix = mixPlan(t.words, sec, opts.cutTimes, opts);
-  const endGapSec = Number((sec - t.durationSec).toFixed(2)); return { endGapSec, ctaInLast2s: endGapSec <= 0.5 || sec - (sub.cues.filter((c) => c.kind === "cta")[0] || { start: 0 }).start <= 2.6, speech: t, subtitles: sub, subtitleCheck: validateSubtitles(sub, sec), mix, voiceFits: t.durationSec <= sec - 0.1 };
+/* v10.3: a CTA tem de cair nos 2 s finais. Gancho continua imediato (lead de 0,04 s); se a fala terminar cedo, o respiro vai ANTES da CTA (gapBefore no segmento), nunca no começo. */
+function placeCtaAtEnd(t, sec, opts) {
+  const nCta = CTA.split(" ").length, w = t.words; if (w.length <= nCta) return t;
+  const target = (opts && opts.endPadSec != null ? opts.endPadSec : 0.35), extra = Math.min(3.2, sec - target - t.durationSec); if (extra <= 0.05) return t;
+  const ctaStart = w[w.length - nCta].start; let acc = 0; const segs = [];
+  t.segments.forEach((sg) => { const d = sg.to - sg.from, a0 = acc, a1 = acc + d; acc = a1;
+    if (ctaStart > a0 + 0.02 && ctaStart < a1 - 0.02) { const cut = sg.from + (ctaStart - a0 - 0.03); segs.push({ from: sg.from, to: Number(cut.toFixed(3)) }, { from: Number(cut.toFixed(3)), to: sg.to, gapBefore: Number(extra.toFixed(3)) }); }
+    else segs.push(Math.abs(ctaStart - a0) <= 0.05 ? { from: sg.from, to: sg.to, gapBefore: Number(extra.toFixed(3)) } : { from: sg.from, to: sg.to }); });
+  if (!segs.some((x) => x.gapBefore)) return t;
+  const words = w.map((x, i) => i >= w.length - nCta ? { word: x.word, start: Number((x.start + extra).toFixed(3)), end: Number((x.end + extra).toFixed(3)) } : x);
+  return Object.assign({}, t, { words, segments: segs, durationSec: Number((t.durationSec + extra).toFixed(3)), ctaGapSec: Number(extra.toFixed(3)) });
 }
-const API = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, validateSubtitles, planNarration, finalizeNarration };
+function finalizeNarration(rawWords, sec, opts) {
+  opts = opts || {}; const t = placeCtaAtEnd(tightenSpeech(rawWords, opts), sec, opts), sub = buildSubtitles(t.words, sec, opts), mix = mixPlan(t.words, sec, opts.cutTimes, opts);
+  const endGapSec = Number((sec - t.durationSec).toFixed(2)), ctaCue = sub.cues.filter((c) => c.kind === "cta")[0], ctaOk = Boolean(ctaCue) && ctaCue.start >= sec - 2.6 && endGapSec <= 0.8; return { endGapSec, ctaInLast2s: ctaOk, fillRatio: Number(((t.durationSec - (t.ctaGapSec || 0)) / sec).toFixed(3)), fillOk: (t.durationSec - (t.ctaGapSec || 0)) >= sec * 0.85 && (t.durationSec - (t.ctaGapSec || 0)) <= sec * 0.93, ctaGapSec: t.ctaGapSec || 0, speech: t, subtitles: sub, subtitleCheck: validateSubtitles(sub, sec), mix, voiceFits: t.durationSec <= sec - 0.1 };
+}
+const API = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, highlightParts, HL, validateSubtitles, planNarration, finalizeNarration };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else if (typeof self !== "undefined") self.NX_HV_NARR = API; /* navegador: window.NX_HV_NARR (usado só nas etapas puras de ritmo/mixagem/legenda) */

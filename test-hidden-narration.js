@@ -9,8 +9,8 @@ console.log("1) Roteiro de conversão");
 let n = 0, fail = 0, bag = [];
 for (const t of TITLES) for (const d of [10, 15, 20, 30]) { const r = N.buildScript({ title: t }, d); n++; if (!r.ok) { fail++; bag.push([t, d, r.issues]); } }
 chk(n + " roteiros (12 produtos × 10/15/20/30 s) dentro do tamanho, sem 'oi', sem rótulo/clichê/carrinho/alegação e com CTA da sacolinha", fail === 0, bag.slice(0, 3));
-const ranges = { 10: [120, 160], 15: [190, 240], 20: [260, 330], 30: [390, 480] };
-chk("metas de caracteres do proprietário: 10 s 120–160 • 15 s 190–240 • 20 s 260–330 • 30 s 390–480", JSON.stringify(N.CHARS) === JSON.stringify(ranges), N.CHARS);
+const ranges = { 10: [145, 162], 15: [218, 234], 20: [292, 316], 30: [452, 480] };
+chk("metas de caracteres do proprietário: 10 s 145–162 • 15 s 218–234 • 20 s 292–316 • 30 s 452–480", JSON.stringify(N.CHARS) === JSON.stringify(ranges), N.CHARS);
 const s10 = N.buildScript({ title: "Creatina Pote" }, 10);
 chk("abertura direta na dor/curiosidade (nunca 'oi'/apresentação)", !/^(oi|olá|e aí|fala|bom dia|hoje eu vou|vou te mostrar|conheça)/i.test(s10.text), s10.text);
 chk("a CTA final é a padrão do TikTok Shop e 'carrinho'/'link' nunca são falados", s10.text.endsWith("Clique na sacolinha aqui embaixo.") && !/carrinho|link/i.test(s10.text));
@@ -47,8 +47,12 @@ chk("whoosh em barramento próprio, NUNCA duckado, cravado na grade de 30 quadro
 chk("grafo de mixagem: sidechain só na trilha; voz e whoosh não passam por ele", /\[mus0\]\[sc\]sidechaincompress/.test(mix.ffmpegGraph) && /\[vo\]\[mus\]\[2:a\]amix=inputs=3:normalize=0/.test(mix.ffmpegGraph) && !/\[2:a\][^;]*sidechain/.test(mix.ffmpegGraph));
 const sub = N.buildSubtitles(tight.words, 10), sc = N.validateSubtitles(sub, 10);
 chk("legendas curtas (≤ 3 palavras), sem sobreposição, dentro do vídeo → " + sub.cues.length + " cues", sc.ok, sc.fails);
-chk("faixa da legenda ABAIXO do produto (≥ 62% da altura) e dentro da zona segura de 72,5%", sub.zone.yPx - 64 >= sub.zone.bandTopPx && sub.zone.yPx + 32 <= sub.zone.safeBasePx && sub.zone.bandTopPx >= Math.round(1920 * 0.60), sub.zone);
+chk("faixa da legenda ABAIXO do produto (≥ 62% da altura) e dentro da zona segura de 72,5%", sub.zone.yPx - N.ZONE.fontPx >= sub.zone.bandTopPx && sub.zone.yPx + N.ZONE.fontPx / 2 <= sub.zone.safeBasePx && sub.zone.bandTopPx >= Math.round(1920 * 0.60), sub.zone);
 chk("CTA final marcada nos últimos 2 s com a MESMA tipografia/posição da legenda (sem pop/zoom)", sub.cues.filter((c) => c.kind === "cta").length >= 1 && !/\\fscx|\\t\(|\\fad/.test(sub.ass) && (sub.ass.match(/\\pos\((\d+),(\d+)\)/g) || []).every((p, _, a) => p === a[0]));
+chk("v10.3 fonte no padrão TikTok (≤ 48 px em 1080×1920) e contorno+sombra no ASS", N.ZONE.fontPx >= 40 && N.ZONE.fontPx <= 48 && /Style: Cap,Arial,46,/.test(sub.ass) && /,1,3\.5,2\.5,5,/.test(sub.ass));
+chk("v10.3 destaque de cor: 1 palavra-chave por cue (amarelo), 'SACOLINHA' destacada na CTA, o resto branco", sub.cues.every((c) => c.parts && c.parts.filter((p) => p.hl).length <= 1) && sub.cues.filter((c) => c.parts.some((p) => p.hl)).length >= Math.floor(sub.cues.length / 2) && /\{\c&H00D4FF&\}/.test(sub.ass) && sub.cues.filter((c) => c.kind === "cta").some((c) => c.parts.some((p) => p.hl && p.text.replace(/[^A-ZÀ-Ú]/g, "") === "SACOLINHA")) && !/\fscx|\t\(|\fad/.test(sub.ass));
+{ const sc10 = N.buildScript({ title: "Creatina Pote" }, 10), w10 = N.estimateWords(sc10.text, sc10.estSeconds, 0.04), f10 = N.finalizeNarration(w10, 10);
+  chk("v10.3 fala densa: 10 s ocupa ~8,5–9,2 s, sem pausa morta, ctaInLast2s = true", f10.fillOk && f10.ctaInLast2s === true && f10.speech.words[f10.speech.words.length - 1].end <= 10, [f10.speech.durationSec, f10.fillRatio, f10.endGapSec, f10.ctaInLast2s]); }
 chk("ASS gerado (PlayRes 1080×1920, estilo único)", /PlayResX: 1080/.test(sub.ass) && /PlayResY: 1920/.test(sub.ass) && (sub.ass.match(/^Style:/gm) || []).length === 1);
 const fin = N.finalizeNarration(fakeWords(plan.script.text, 0.4), 10, { cutTimes: cuts });
 chk("finalizeNarration: fala cabe nos 10 s, legendas válidas e plano de mix completo", fin.voiceFits && fin.subtitleCheck.ok && fin.mix.whooshBus.events.length === 5, [fin.speech.durationSec, fin.subtitleCheck.fails]);
@@ -78,7 +82,7 @@ await (async () => {
   const env = { SUPABASE_URL: "https://s.test", SUPABASE_ANON_KEY: "k" }, call = async (body, auth) => { const r = await R.onRequestPost({ request: new Request("https://x.test/api/hidden-narration", { method: "POST", headers: Object.assign({ "content-type": "application/json" }, auth === false ? {} : { authorization: "Bearer tok" }), body: JSON.stringify(body) }), env }); return { s: r.status, j: await r.json() }; };
   const a1 = await call({ title: "Creatina Pote", durationSec: 10 }), a2 = await call({ title: "Creatina Pote", durationSec: 10 }, false), a3 = await call({ title: "Creatina Pote", durationSec: 12 }), a4 = await call({ title: "x", durationSec: 10 });
   global.fetch = realFetch;
-  chk("rota /api/hidden-narration: 200 com roteiro 120–160 caracteres, voz, ttsRequest e 9 cortes; charged 0; nenhuma chamada paga/externa além do login", a1.s === 200 && a1.j.ok && a1.j.script.chars >= 120 && a1.j.script.chars <= 160 && a1.j.voice.gender === "male" && a1.j.ttsRequest.action === "submit_tts" && a1.j.cutTimes.length === 9 && a1.j.charged === 0 && paid === 0, a1);
+  chk("rota /api/hidden-narration: 200 com roteiro 145–162 caracteres, voz, ttsRequest e 9 cortes; charged 0; nenhuma chamada paga/externa além do login", a1.s === 200 && a1.j.ok && a1.j.script.chars >= 145 && a1.j.script.chars <= 162 && a1.j.voice.gender === "male" && a1.j.ttsRequest.action === "submit_tts" && a1.j.cutTimes.length === 9 && a1.j.charged === 0 && paid === 0, a1);
   chk("rota: sem login 401; duração 12 s recusada (sem durações extras); título curto recusado; resposta sem chaves", a2.s === 401 && a3.s === 400 && a3.j.error === "NARRATION_DURATION" && a4.s === 400 && !/SERVICE_ROLE|FAL_KEY|OPENROUTER/.test(JSON.stringify(a1.j)));
 })();
 

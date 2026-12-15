@@ -45,7 +45,7 @@
     rec.start(250);
     var t0 = ctx.currentTime + 0.25;
     /* voz: segmentos já sem respiros longos, encadeados na ordem */
-    var off = 0; fin.speech.segments.forEach(function (s) { var d = s.to - s.from; if (d <= 0.01) return; var bs = ctx.createBufferSource(); bs.buffer = voice; var vg = ctx.createGain(); vg.gain.value = 1; bs.connect(vg); vg.connect(master); bs.start(t0 + off, Math.max(0, s.from), d); off += d; });
+    var off = 0; fin.speech.segments.forEach(function (s) { var d = s.to - s.from; if (s.gapBefore) off += s.gapBefore; if (d <= 0.01) return; var bs = ctx.createBufferSource(); bs.buffer = voice; var vg = ctx.createGain(); vg.gain.value = 1; bs.connect(vg); vg.connect(master); bs.start(t0 + off, Math.max(0, s.from), d); off += d; });
     /* trilha: ÚNICA entrada com ducking (−9 dB sob a fala, ataque 20 ms / soltura 260 ms), com respiro de saída nos 0,4 s finais */
     if (music) {
       var ms = ctx.createBufferSource(); ms.buffer = music; var mg = ctx.createGain(), base = dbToLin(fin.mix.music.baseDb); mg.gain.setValueAtTime(base, t0);
@@ -60,7 +60,17 @@
     var cues = fin.subtitles.cues, cx = (1080 * (1 - 0.17) / 2 + 20) * K, cy = zi.yPx * K, fs = zi.fontPx * K;
     function draw() {
       g.drawImage(v, 0, 0, Wc, Hc); var t = v.currentTime, c = null; for (var i = 0; i < cues.length; i++) { if (t >= cues[i].start && t < cues[i].end) { c = cues[i]; break; } }
-      if (c) { g.font = "bold " + fs + "px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 5 * K * 2; g.strokeStyle = "#000"; g.strokeText(c.text, cx, cy); g.fillStyle = "#fff"; g.fillText(c.text, cx, cy); }
+      if (c) {
+        g.font = "bold " + fs + "px Arial, Helvetica, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; g.lineJoin = "round"; g.miterLimit = 2;
+        var parts = c.parts || [{ text: c.text, hl: false }], sp = g.measureText(" ").width, tw = 0, i2, x;
+        for (i2 = 0; i2 < parts.length; i2++) { parts[i2].w = g.measureText(parts[i2].text).width; tw += parts[i2].w + (i2 ? sp : 0); }
+        x = cx - tw / 2;
+        for (i2 = 0; i2 < parts.length; i2++) {
+          g.lineWidth = 3.5 * K * 2; g.strokeStyle = "#000"; g.shadowColor = "rgba(0,0,0,0.75)"; g.shadowBlur = 0; g.shadowOffsetX = 0; g.shadowOffsetY = 2.5 * K * 2;
+          g.strokeText(parts[i2].text, x, cy); g.shadowColor = "transparent"; g.shadowOffsetY = 0;
+          g.fillStyle = parts[i2].hl ? (N.HL ? N.HL.rgb : "#FFD400") : "#fff"; g.fillText(parts[i2].text, x, cy); x += parts[i2].w + sp;
+        }
+      }
     }
     var running = true, raf = function () { if (!running) return; draw(); if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(raf); else requestAnimationFrame(raf); }; raf();
     say("gravando a montagem (" + sec + " s em tempo real)…");
