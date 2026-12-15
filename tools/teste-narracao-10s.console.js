@@ -3,7 +3,8 @@
  * Ele PEDE confirmação antes de gastar: nada é pago ao colar o script sem aceitar o confirm(). Resultado: baixa o MP4 final (nome nexora-narrado-<id>.mp4/.webm) e imprime o relatório. */
 (async () => {
   const ID = "0a5c1edf-2bd3-4793-a603-de6576110128";
-  const TITULO = "Creatina Pote"; /* ← troque pelo título real do produto desse vídeo (define nicho, voz e roteiro) */
+  const TITULO = (prompt("Título REAL do produto deste vídeo (define nicho, voz e roteiro):", "") || "").trim(); /* sem título o script para: não adivinha o produto */
+  if (TITULO.length < 3) return console.error("Título obrigatório (mín. 3 caracteres) — nada foi cobrado.");
   const SEC = 10, say = (...a) => console.log("[narração10s]", ...a), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const tk = Object.keys(localStorage).find((k) => k.includes("auth-token")); let bearer = ""; try { bearer = JSON.parse(localStorage.getItem(tk)).access_token || ""; } catch (_) { /* sem login */ }
   if (!bearer) return console.error("Faça login no app antes de colar o script.");
@@ -17,13 +18,20 @@
   if (!confirm("Vai gastar 1 síntese de voz (créditos do app). Roteiro:\n\n" + plan.script.text + "\n\nContinuar?")) return say("cancelado — nada foi cobrado.");
 
   /* 2) voz (paga, ação existente) + palavras (Whisper, 0 crédito) */
-  const q = await post("/api/generate", Object.assign({ task: "submit_tts" }, { text: plan.script.text, voiceId: plan.ttsRequest.voiceId, gender: plan.ttsRequest.gender, speed: plan.ttsRequest.speed, engineIndex: 0 }), true);
-  const voice = await poll(q), voiceUrl = voice.audioUrl || voice.audio_url; if (!voiceUrl) throw new Error("sem áudio da voz");
+  /* a rota aceita "task" e "action" (rawAction = action||mode||task); o x-nx-intent segue só no submit_tts. Fallback de motor de voz como no app: engineIndex 0 (ElevenLabs) → 1 → 2 → 3 */
+  let voiceUrl = null, lastErr = "";
+  for (let eng = 0; eng < 4 && !voiceUrl; eng++) {
+    try { const q = await post("/api/generate", { task: "submit_tts", engineIndex: eng, text: plan.script.text, voiceId: plan.ttsRequest.voiceId, gender: plan.ttsRequest.gender, speed: plan.ttsRequest.speed }, true), v = await poll(q); voiceUrl = v.audioUrl || v.audio_url || null; if (!voiceUrl) lastErr = "sem áudio (motor " + eng + ")"; else say("voz pronta (motor " + eng + ")"); }
+    catch (e) { lastErr = e.message || String(e); say("motor de voz " + eng + " falhou:", lastErr); if (/412|PAID_NOT_AUTHORIZED|402|credit|crédit|403/i.test(lastErr)) break; /* autorização/créditos: não insistir em outros motores */ }
+  }
+  if (!voiceUrl) throw new Error("voz não gerada: " + lastErr);
   const qw = await post("/api/generate", { task: "transcribe_words", audioUrl: voiceUrl }, false), rw = await poll(qw), words = (rw.result && rw.result.chunks) || rw.chunks;
   if (!words || !words.length) throw new Error("Whisper sem palavras");
 
   /* 3) vídeo base já existente + trilha local CC0 + montagem (ritmo colado, CTA nos 2 s finais, ducking só da trilha, whoosh intacto, legendas 46 px com destaque amarelo) */
-  const vb = await (await fetch("/api/hidden-video?id=" + ID + "&download=1", { headers: H(false) })).blob(); if (!vb.size) throw new Error("vídeo base vazio");
+  const vr = await fetch("/api/hidden-video?id=" + ID + "&download=1", { headers: H(false) });
+  if (!vr.ok) { const e = await vr.json().catch(() => ({})); throw new Error("vídeo base indisponível (HTTP " + vr.status + (e.code ? " " + e.code : "") + "): a rota só entrega jobs do usuário logado — entre com a conta que gerou o ID " + ID); }
+  const vb = await vr.blob(); if (!vb.size) throw new Error("vídeo base vazio");
   const load = (src) => new Promise((res, rej) => { const e = document.createElement("script"); e.src = src + "?v=" + Date.now(); e.onload = res; e.onerror = () => rej(new Error("não carregou " + src)); document.head.appendChild(e); });
   await load("/hidden-narration-engine.js"); await load("/hidden-compose.js"); const N = window.NX_HV_NARR;
   const cat = await (await fetch("/tracks/catalog.json")).json().catch(() => null), track = cat ? N.pickTrack(cat, plan.script.group || "generic", ID, SEC) : null;
