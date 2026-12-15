@@ -1,6 +1,7 @@
 /* NEXORA — TESTE DE NARRAÇÃO AIDA + LEGENDAS TikTok Shop (10 s) reaproveitando o vídeo base já gerado. Colar no CONSOLE do app logado (https://<seu-site>/).
  * Não gera vídeo novo (o vídeo base é baixado de /api/hidden-video?id=…&download=1). Custo: 1 síntese de voz por tentativa (submit_tts, créditos do app; até 3 tentativas, CADA UMA com confirm()) + transcrição Whisper (0 crédito).
  * Perfil "aida" (N01–N50, meta ~173 caracteres em 10 s) e legendas 1080×1920 (Montserrat Bold 44 px, #FFFFFF/#FFD700, contorno 4 px, caixa 660×180 em Y 1200–1380, máx. 2 linhas de ≤ 4 palavras).
+ * v11.0: MOTOR INDEPENDENTE de narração persuasiva de 10 s (hidden-persuasion-10s.js; 10 padrões: oportunidade, cético, dor, antes/depois, segredo, review, FOMO, comparativo, rotina/presente, teste) — abre no meio da ação, foca benefício, fecha em "Clica na sacolinha!" — + SINCRONIA dos blocos de legenda com o áudio real (CTA visível até o fim). Trilha −4 dB, fonte 40 px (mesma posição).
  * v10.8: roteiro de 10 s com GANCHO agressivo nos 2 primeiros segundos (ex.: "Para de rolar agora! Olha o que achei!"), ritmo curto, concordância de gênero (essa creatina) e CTA FIXA "Clica na sacolinha!" no fim; trilha mais alta (base −5 dB, ducking −3 dB), whoosh −4 dB só nos cortes, fonte 44 px (posição inalterada).
  * TTS a 1,2 (teto do ElevenLabs) e pausas entre frases aparadas para ≤ 250 ms (só silêncio). A reescrita usa a velocidade medida (fala + pausas) para fechar 9,0–9,7 s em ≤ 2 tentativas; a velocidade medida fica em localStorage (nxAidaCps10) e calibra a 1ª tentativa seguinte.
  * Mira ~9,15 s (margem antes do teto 9,7 s). Voz medida entre 9,0 e 9,95 s que estoure o teto NÃO aborta: ajuste fino (aparar pausas para 120 ms; se preciso andamento ≤ 4%, sem cortar palavras). Abaixo de 9,0 s ou acima de 9,95 s reescreve.
@@ -25,9 +26,10 @@
   const load = (src) => new Promise((res, rej) => { const e = document.createElement("script"); e.src = src + "?v=" + Date.now(); e.onload = res; e.onerror = () => rej(new Error("não carregou " + src)); document.head.appendChild(e); });
   if (!window.NX_PAID || typeof window.NX_PAID.explicit !== "function") throw new Error("trava NX_PAID não encontrada: recarregue o app (versão atual) antes de colar o script — nada foi cobrado.");
   /* módulos em escopo isolado (IIFE): recarregar com ?v=... não redeclara nada. Confere os globais ANTES de usar (erro claro em vez de "undefined"). */
-  for (const f of ["/hidden-aida-library.js", "/hidden-aida-engine.js", "/hidden-narration-engine.js", "/hidden-compose.js"]) await load(f);
+  for (const f of ["/hidden-aida-library.js", "/hidden-aida-engine.js", "/hidden-narration-engine.js", "/hidden-persuasion-10s.js", "/hidden-compose.js"]) await load(f);
   const N = window.NX_HV_NARR;
   if (!N || typeof N.finalizeNarration !== "function") throw new Error("NX_HV_NARR.finalizeNarration indisponível: hidden-narration-engine.js não carregou (recarregue a página e cole de novo) — nada foi cobrado.");
+  if (!window.NX_HV_P10 || typeof window.NX_HV_P10.syncFin !== "function") throw new Error("motor persuasivo (NX_HV_P10) indisponível — nada foi cobrado.");
   if (!window.NX_HV_AIDA || !window.NX_AIDA_LIB) throw new Error("motor AIDA (NX_HV_AIDA/NX_AIDA_LIB) indisponível — nada foi cobrado.");
   if (!window.NX_HV_COMPOSE || typeof window.NX_HV_COMPOSE.compose !== "function") throw new Error("NX_HV_COMPOSE.compose indisponível: hidden-compose.js não carregou — nada foi cobrado.");
 
@@ -35,7 +37,7 @@
   let plan = null, prev = null, voiceUrl = null, words = null, fin = null; const hist = [], tries = []; let usedRelaxed = false; /* hist: medições reais de TODAS as tentativas (a velocidade da mesma voz oscila ±15% entre sínteses; a reescrita usa a média ponderada) */
   for (let attempt = 1; attempt <= 3; attempt++) {
     /* 1) plano GRATUITO (perfil AIDA): roteiro, voz por nicho, CTA da biblioteca, cortes do plano */
-    const body = { title: TITULO, durationSec: SEC, profile: "aida", facts, seed: ID };
+    const body = { title: TITULO, durationSec: SEC, profile: "aida", engine: "p10", facts, seed: ID };
     if (attempt === 1 && CAL >= 8) body.calibCps = CAL; /* velocidade REAL (car./s, com pausas) medida na última execução: a 1ª tentativa já nasce calibrada, nunca acima de ~173 caracteres */
     if (prev) { body.rewrite = { chars: prev.script.chars, templateId: prev.aida.templateId, attempt: attempt - 1 }; const lm = hist[hist.length - 1]; body.measured = { voiceSec: lm.voiceSec, pauseSec: lm.pauseSec, pauseCount: lm.pauseCount, fails: fin.timing.fails || [], history: hist.slice(0, -1).reverse() }; }
     plan = await post("/api/hidden-narration", body, false); prev = plan;
@@ -73,7 +75,7 @@
   if (!vr.ok) { const e = await vr.json().catch(() => ({})); throw new Error("vídeo base indisponível (HTTP " + vr.status + (e.code ? " " + e.code : "") + "): a rota só entrega jobs do usuário logado — entre com a conta que gerou o ID " + ID); }
   const vb = await vr.blob(); if (!vb.size) throw new Error("vídeo base vazio");
   const cat = await (await fetch("/tracks/catalog.json")).json().catch(() => null), track = cat ? N.pickTrack(cat, plan.script.group || "generic", ID, SEC) : null;
-  const out = await window.NX_HV_COMPOSE.compose({ videoBlob: vb, voiceUrl, words, sec: SEC, track, cutTimes: plan.cutTimes, profile: "aida", cta: plan.cta, relaxed: usedRelaxed, onStatus: (s) => say(s) });
+  const out = await window.NX_HV_COMPOSE.compose({ videoBlob: vb, voiceUrl, words, sec: SEC, track, cutTimes: plan.cutTimes, profile: "aida", cta: plan.cta, relaxed: usedRelaxed, sync: true, onStatus: (s) => say(s) });
   console.table(out.report); say("CTA nos 2 s finais:", out.report.ctaInLast2s, "| fala:", out.report.speechSec, "s | trilha:", out.report.track, "| QA heurístico:", plan.aida.qa.score, plan.aida.qa.band, "| publicação:", plan.aida.publish.ready ? "âncora ok" : plan.aida.publish.reason);
   const a = document.createElement("a"); a.href = URL.createObjectURL(out.blob); a.download = "nexora-narrado-" + ID.slice(0, 8) + (/mp4/.test(out.mime) ? ".mp4" : ".webm"); a.click();
   say("pronto — o arquivo foi baixado. Valide no MP4 (tools/audit-audio.cjs) e confira legenda/destaque no vídeo e em celular real com a âncora de compra ativa.");

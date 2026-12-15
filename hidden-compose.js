@@ -11,7 +11,7 @@
     if (root.NX_HV_NARR) return Promise.resolve(root.NX_HV_NARR);
     return new Promise(function (res, rej) { var s = document.createElement("script"); s.src = NARR_SRC + "?v=" + Date.now(); s.onload = function () { root.NX_HV_NARR ? res(root.NX_HV_NARR) : rej(new Error("NARR_NOT_LOADED")); }; s.onerror = function () { rej(new Error("NARR_LOAD_FAILED")); }; document.head.appendChild(s); });
   }
-  var AIDA_LIB_SRC = "/hidden-aida-library.js", AIDA_SRC = "/hidden-aida-engine.js";
+  var AIDA_LIB_SRC = "/hidden-aida-library.js", AIDA_SRC = "/hidden-aida-engine.js", P10_SRC = "/hidden-persuasion-10s.js";
   function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement("script"); s.src = src + "?v=" + Date.now(); s.onload = res; s.onerror = function () { rej(new Error("LOAD_FAILED " + src)); }; document.head.appendChild(s); }); }
   function noiseBuffer(ctx) { var n = Math.floor(ctx.sampleRate * 1.2), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return b; }
   /* whoosh: ruído com varredura de banda 150→4200 Hz, ataque rápido, pico no corte; vai DIRETO ao mestre (nunca passa pelo ganho da trilha) */
@@ -30,10 +30,11 @@
     var N = await loadNarr(), say = opts.onStatus || function () {}, sec = Number(opts.sec) || 10;
     var aida = opts.profile === "aida"; if (aida) { await loadScript(AIDA_LIB_SRC); await loadScript(AIDA_SRC); }
     var fin = N.finalizeNarration(opts.words, sec, { cutTimes: opts.cutTimes, profile: aida ? "aida" : undefined, cta: opts.cta, relaxed: opts.relaxed === true });
+    if (aida && opts.sync) { await loadScript(P10_SRC); if (root.NX_HV_P10) fin = root.NX_HV_P10.syncFin(fin, sec); } /* v11.0: blocos de legenda realinhados ao áudio real; CTA visível até o fechamento */
     if (!fin.subtitleCheck.ok) throw new Error("LEGENDAS_REPROVADAS: " + fin.subtitleCheck.fails.join("; "));
     if (aida && !fin.timing.ok) throw new Error("FALA_FORA_DA_JANELA: " + fin.timing.fails.join("; ") + " → reescrever (rewriteForTiming), sem cortar nem acelerar a voz");
     if (!fin.voiceFits) throw new Error("FALA_NAO_CABE: " + fin.speech.durationSec + " s > " + sec + " s (encurte o roteiro)");
-    try { if (root.document && document.fonts) await document.fonts.load("bold 44px Montserrat"); } catch (e) { /* usa a fonte reserva */ }
+    try { if (root.document && document.fonts) await document.fonts.load("bold 40px Montserrat"); } catch (e) { /* usa a fonte reserva */ }
     var AC = root.AudioContext || root.webkitAudioContext, ctx = new AC(); await ctx.resume();
     say("decodificando voz e trilha…");
     var voice = await fetchBuf(ctx, opts.voiceUrl), music = opts.track && opts.track.path ? await fetchBuf(ctx, opts.track.path) : null;
@@ -63,8 +64,8 @@
     if (opts.native) { var ns = ctx.createMediaElementSource(v), ng = ctx.createGain(); ng.gain.value = 0.7; ns.connect(ng); ng.connect(master); }
     /* vídeo + legendas (mesma tipografia para fala e CTA; sem zoom/pop) */
     var cues = fin.subtitles.cues, cx = zi.xPx * K, cy = zi.yPx * K, bbW = (zi.bboxPx[2] - zi.bboxPx[0]) * K, sw = zi.strokePx * K, FONT = '"Montserrat", "Arial Black", Arial, Helvetica, sans-serif';
-    /* perfil TikTok Shop: 44 px (reduz até 40 px se a medição REAL no navegador passar da caixa), Montserrat Bold, contorno preto 4 px + sombra, linhas de 54 px, centro (480,1290), 1 camada por vez */
-    function fitFont(lines) { var px = zi.fontPx * K, minPx = (zi.fontMinPx || 40) * K, ok = false; while (!ok) { g.font = "bold " + px + "px " + FONT; ok = lines.every(function (l) { return g.measureText(l.map(function (p) { return p.text; }).join(" ")).width + 2 * sw + 2 * 2 * K <= bbW; }); if (!ok) { if (px <= minPx) break; px = Math.max(minPx, px - 2 * K); } } return px; }
+    /* perfil TikTok Shop: 40 px (reduz até 36 px se a medição REAL no navegador passar da caixa), Montserrat Bold, contorno preto 4 px + sombra, linhas de 49 px, centro (480,1290), 1 camada por vez */
+    function fitFont(lines) { var px = zi.fontPx * K, minPx = (zi.fontMinPx || 36) * K, ok = false; while (!ok) { g.font = "bold " + px + "px " + FONT; ok = lines.every(function (l) { return g.measureText(l.map(function (p) { return p.text; }).join(" ")).width + 2 * sw + 2 * 2 * K <= bbW; }); if (!ok) { if (px <= minPx) break; px = Math.max(minPx, px - 2 * K); } } return px; }
     function draw() {
       g.drawImage(v, 0, 0, Wc, Hc); var t = v.currentTime, c = null; for (var i = 0; i < cues.length; i++) { if (t >= cues[i].start && t < cues[i].end) { c = cues[i]; break; } }
       if (c) {
@@ -88,7 +89,7 @@
     await new Promise(function (res) { v.onended = res; setTimeout(res, (sec + 4) * 1000); });
     running = false; await new Promise(function (r) { setTimeout(r, 400); }); rec.stop(); var blob = await done;
     try { ctx.close(); URL.revokeObjectURL(vurl); } catch (e) { /* ignora */ }
-    return { blob: blob, mime: blob.type, ass: fin.subtitles.ass, report: { fineAdjust: fin.fineAdjust || null, sec: sec, speechSec: fin.speech.durationSec, removedSilenceSec: fin.speech.removedSec, endGapSec: fin.endGapSec, ctaInLast2s: fin.ctaInLast2s, cues: cues.length, subtitleBand: { yPx: zi.yPx, bandTopPx: zi.bandTopPx, bandBasePx: zi.bandBasePx, safeBasePx: zi.safeBasePx }, duckDepthDb: fin.mix.envelope.depthDb, duckedBus: "trilha", whooshBusDucked: fin.mix.whooshBus.ducked, whooshEvents: fin.mix.whooshBus.events.map(function (e) { return e.t; }), track: opts.track && opts.track.title || null, nativeAudio: Boolean(opts.native), recordedRealtimeSec: Number((ctx.currentTime - startAt).toFixed ? (ctx.currentTime - startAt).toFixed(1) : 0) } };
+    return { blob: blob, mime: blob.type, ass: fin.subtitles.ass, report: { fineAdjust: fin.fineAdjust || null, sync: fin.sync || null, sec: sec, speechSec: fin.speech.durationSec, removedSilenceSec: fin.speech.removedSec, endGapSec: fin.endGapSec, ctaInLast2s: fin.ctaInLast2s, cues: cues.length, subtitleBand: { yPx: zi.yPx, bandTopPx: zi.bandTopPx, bandBasePx: zi.bandBasePx, safeBasePx: zi.safeBasePx }, duckDepthDb: fin.mix.envelope.depthDb, duckedBus: "trilha", whooshBusDucked: fin.mix.whooshBus.ducked, whooshEvents: fin.mix.whooshBus.events.map(function (e) { return e.t; }), track: opts.track && opts.track.title || null, nativeAudio: Boolean(opts.native), recordedRealtimeSec: Number((ctx.currentTime - startAt).toFixed ? (ctx.currentTime - startAt).toFixed(1) : 0) } };
   }
   root.NX_HV_COMPOSE = { compose: compose, load: loadNarr };
 })(typeof self !== "undefined" ? self : this);

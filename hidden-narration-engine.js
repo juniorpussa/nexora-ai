@@ -147,7 +147,7 @@ function tightenSpeech(words, opts) {
 
 /* ───────── 5) MIXAGEM — ducking suave só da trilha sob a fala; whoosh em barramento próprio, NUNCA duckado ───────── */
 /* v10.7 — trilha AUDÍVEL: base −8 dB (antes −14) e ducking de só −5 dB (antes −9) sob a fala ⇒ a trilha fica ~13 dB abaixo da voz falando (clara, sem competir) e volta a −8 dB nos respiros. Whoosh continua em barramento próprio (nunca duckado). */
-const DUCK = { depthDb: -3, attackMs: 20, releaseMs: 260, lookaheadS: 0.05, whooshGainDb: -4, musicBaseDb: -5, whooshMinGapS: 0.85 }; /* v10.8: trilha MAIS alta (base −5 dB; ducking só −3 dB ⇒ ~8 dB abaixo da voz falando) e whoosh −4 dB (pico ≈ 0,54) */
+const DUCK = { depthDb: -3, attackMs: 20, releaseMs: 260, lookaheadS: 0.05, whooshGainDb: -4, musicBaseDb: -4, whooshMinGapS: 0.85 }; /* v11.0: trilha um pouco mais presente (base −4 dB; ducking −3 dB mantido) */ /* v10.8: trilha MAIS alta (base −5 dB; ducking só −3 dB ⇒ ~8 dB abaixo da voz falando) e whoosh −4 dB (pico ≈ 0,54) */
 function duckEnvelope(words, sec) {
   const w = normalizeWords(words), pts = [{ t: 0, db: 0 }];
   const regions = []; w.forEach((x) => { const a = Math.max(0, x.start - DUCK.lookaheadS), b = x.end + DUCK.releaseMs / 1000; const last = regions[regions.length - 1]; if (last && a <= last.b) last.b = Math.max(last.b, b); else regions.push({ a, b }); });
@@ -186,7 +186,7 @@ function defaultCutTimes(sec) { /* aproximação: fronteiras dos blocos do motor
  * 1080×1920 • Montserrat Bold 54 px (48–60) • contorno preto 4 px • #FFFFFF com destaque #FFD700 • altura de linha 65 px • centro X=480 / Y=780 • caixa 660×180 em X 150–810, Y 690–870 • máx. 2 linhas •
  * 1 camada por vez • sem topo/rodapé • CTA substitui a legenda na MESMA caixa. Só para o perfil TikTok Shop (os perfis das outras plataformas ficam no NX_V5 e não são tocados). */
 /* v10.7 — (ajuste do proprietário sobre o padrão v1.0 do PDF): fonte 48 px (antes 54; faixa 44–60), caixa 660×180 ABAIXO do produto (centro Y=1290, Y 1200–1380 = 62,5%–71,9% do quadro; o produto ancora em ~60% e a zona segura termina em 72,5% = 1392 px), blocos de 2–4 palavras por linha, máx. 2 linhas, sem palavra solta. */
-const ZONE = { W: 1080, H: 1920, font: "Montserrat", fontPx: 44, fontMin: 40, fontMax: 60, strokePx: 4, shadowPx: 2, lineH: 54, cx: 480, cy: 1290, bbox: [150, 1200, 810, 1380], maxLines: 2, maxCueWords: 6, maxLineWords: 4, color: "#FFFFFF", highlight: "#FFD700", topo: 0.18, base: 0.725 };
+const ZONE = { W: 1080, H: 1920, font: "Montserrat", fontPx: 40, fontMin: 36, fontMax: 60, strokePx: 4, shadowPx: 2, lineH: 49, cx: 480, cy: 1290, bbox: [150, 1200, 810, 1380], maxLines: 2, maxCueWords: 6, maxLineWords: 4, color: "#FFFFFF", highlight: "#FFD700", topo: 0.18, base: 0.725 };
 /* largura ESTIMADA (conservadora) de Montserrat Bold em caixa-alta: letras 0,70 em; espaço 0,32 em; pontuação 0,32 em. O navegador mede o real (hidden-compose) e reduz a fonte até 48 px se preciso. */
 const estW = (text, px) => { let w = 0; for (const ch of String(text)) w += (ch === " " ? 0.32 : /[.,!?;:'’-]/.test(ch) ? 0.32 : 0.70) * (px || ZONE.fontPx); return w; };
 const boxW = () => ZONE.bbox[2] - ZONE.bbox[0], inkW = () => boxW() - 2 * ZONE.strokePx - 2 * ZONE.shadowPx; /* contorno e sombra entram na medição do bloco */
@@ -272,11 +272,12 @@ function pickTrack(catalog, group, seed, minSec) {
 }
 /* ───────── orquestração ───────── */
 const AIDA_SPEED_10 = 1.2;
+const getP10 = () => { try { return require("./hidden-persuasion-10s.js"); } catch (_) { return (typeof self !== "undefined" && self.NX_HV_P10) || null; } };
 const getAida = () => { try { return require("./hidden-aida-engine.js"); } catch (_) { return (typeof self !== "undefined" && self.NX_HV_AIDA) || null; } };
 function planNarration(input, sec, opts) {
   opts = opts || {}; const profile = opts.profile === "aida" ? "aida" : "legacy", voice = pickVoice(input, opts); let script, aida = null, cta = CTA;
   if (profile === "aida") { /* perfil AIDA (opt-in): roteiro de N01–N50/C01–C30 com evidências; os demais perfis seguem intactos */
-    const A = getAida(); if (!A) throw new Error("AIDA_ENGINE_UNAVAILABLE");
+    const A = (sec === 10 && opts.engine === "p10" && getP10()) || getAida(); if (!A) throw new Error("AIDA_ENGINE_UNAVAILABLE"); /* v11.0: engine "p10" = motor persuasivo independente de 10 s (mesmo contrato) */
     const r = (opts.rewrite && opts.measured) ? A.rewriteForTiming(input, sec, opts.rewrite, opts.measured, opts) : A.buildAidaScript(input, sec, opts);
     if (!r.ok) return { profile, cutTimes: promptCutTimes(sec), track: null, script: { ok: false, issues: [r.reason || r.status].concat(r.issues || []), status: r.status, text: "", chars: 0, sec }, voice, aida: r, ttsRequest: null };
     aida = r; cta = r.ctaText; script = { ok: true, text: r.text, chars: r.chars, range: r.charWindow, sec, niche: r.niche, group: NICHE_GROUP[r.niche] || "generic", productName: r.productName, estSeconds: r.estSeconds, attempts: r.attempts };
@@ -356,6 +357,6 @@ function finalizeNarration(rawWords, sec, opts) {
   if (aidaMode) { out.profile = "aida"; out.timing = timing; out.fineAdjust = fine; out.ctaComplete = ctaComplete; out.voiceFits = timing.ok; out.fillOk = timing.ok; out.trimmedSilenceSec = t.removedSec; out.audioCut = false; }
   return out;
 }
-const API = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, highlightParts, HL, estW, wrapWords, validateSubtitles, planNarration, finalizeNarration, aidaFineAdjust, FINE };
+const API = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, highlightParts, HL, estW, wrapWords, validateSubtitles, toAss, planNarration, finalizeNarration, aidaFineAdjust, FINE };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else if (typeof self !== "undefined") self.NX_HV_NARR = API; /* navegador: window.NX_HV_NARR (usado só nas etapas puras de ritmo/mixagem/legenda) */
 })();
