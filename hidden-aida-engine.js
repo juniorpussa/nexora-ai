@@ -99,7 +99,9 @@ const FACT_EXT = [(x) => "Repare em " + x + ".", (x) => "Veja " + x + ".", (x) =
 /* ───────── CTA: 1 única, substitui a ação do modelo (nunca anexa) ───────── */
 function pickCtas(ev, seed, durSec) {
   let list = LIB.ctas.filter((c) => c.required_evidence.every((r) => ev.has(r) || r === "product_anchor_verified")); /* âncora verificada é portão de PUBLICAÇÃO (publish.ready), não de geração */
-  list = list.map((c) => ({ c, o: hash(seed + "|cta|" + c.id) + (durSec <= 10 && c.text.length > 36 ? 1e10 : 0) })).sort((a, b) => a.o - b.o).map((x) => x.c); /* durações curtas preferem CTA curta */
+  /* v10.7 — CTA matadora: curta (≤ 36 car. em 10 s), no IMPERATIVO e com 1 única ação de compra ("Garanta o seu!", "Escolha o seu!", "Peça o seu agora…", "Quer o seu?"); as demais ficam como reserva */
+  const STRONG = new Set(["C01", "C07", "C05", "C03", "C02"]);
+  list = list.map((c) => ({ c, o: hash(seed + "|cta|" + c.id) + (durSec <= 10 && c.text.length > 36 ? 1e10 : 0) + (STRONG.has(c.id) || c.required_evidence.length > 1 ? 0 : 5e9) })).sort((a, b) => a.o - b.o).map((x) => x.c);
   return list;
 }
 
@@ -142,14 +144,14 @@ function buildAidaScript(input, sec, opts) {
   if (opts.avoidPatterns && opts.avoidPatterns.length) { const f = cands.filter((c) => opts.avoidPatterns.indexOf(c.id) < 0); if (f.length) cands = f; }
   cands.sort((a, b) => a.o - b.o);
   if (!cands.length) return { ok: false, status: "MISSING_EVIDENCE", reason: "nenhum padrão elegível para as evidências informadas", sec };
-  const ctas = pickCtas(ev, seed, sec), attempts = [];
+  const ctas = pickCtas(ev, seed, sec), attempts = [], shortCtas = sec <= 10 && !opts._anyCta ? ctas.filter((c) => c.text.length <= 36) : [], ctaPool = (shortCtas.length >= 3 ? shortCtas : ctas).slice(0, 8); /* v10.7: em 10 s a CTA é CURTA (≤ 36 car.); só se nenhuma combinação servir, abre para as demais */
   const ext = []; /* frases de extensão: fatos verificados primeiro; depois bancos neutros */
   facts.diferenciais.slice(1).forEach((x, i) => ext.push(FACT_EXT[i % FACT_EXT.length](x))); facts.beneficios.slice(1).forEach((x, i) => ext.push(BEN_EXT[i % BEN_EXT.length](x)));
   NEUTRAL_EXT.map((l, i) => ({ l, o: hash(seed + "|e|" + i) })).sort((a, b) => a.o - b.o).forEach((x) => ext.push(x.l));
   const E = ext.slice(0, 20); let steps = 0, gsteps = 0, best = null; const tol = model ? 12 : Math.max(3, Math.round(target * 0.02));
   outer: for (const p of cands.slice(0, 14)) {
     const A = expand(p.aida.attention, V).text, I = expand(p.aida.interest, V).text, De = expand(p.aida.desire, V).text;
-    for (const cta of ctas.slice(0, 8)) {
+    for (const cta of ctaPool) {
       if (textIssues(norm([A, I, De, cta.text].join(" ")), name, sec, cta.text, [0, 1e9]).length) continue; /* base já reprovada (ex.: 'Conheça…' da regra v9.3): não gasta busca */
       for (const dropDesire of [false, true]) {
         const dfs = (from, add) => {
@@ -172,6 +174,7 @@ function buildAidaScript(input, sec, opts) {
   if (best) return finish(best, input, sec, prof, niche, nm, facts, ev, neutral, target, win, name, seed, attempts, opts);
   if (narrow && !opts._wide) return buildAidaScript(input, sec, Object.assign({}, opts, { narrow: false, _wide: true, targetChars: target, calibCps: 0 })); /* janela estreita sem candidato: alarga (−7%/+4%) mantendo a meta */
   if (!opts._relax) return buildAidaScript(input, sec, Object.assign({}, opts, { _relax: true, avoidPatterns: [], wideWin: true })); /* última rede: libera padrões evitados e alarga a janela (−15%/+12%); com modelo medido o ranking continua pela duração prevista */
+  if (shortCtas.length >= 3 && !opts._anyCta) return buildAidaScript(input, sec, Object.assign({}, opts, { _anyCta: true, _wide: false, _relax: false }));
   return { ok: false, status: "FAILED_TIMING", reason: "nenhuma combinação cabe na janela " + win[0] + "–" + win[1] + " caracteres sem violar os portões", sec, issues: (attempts.sort((a, b) => a.issues.length - b.issues.length)[0] || {}).issues || [], attempts: attempts.length };
 }
 function finish(hit, input, sec, prof, niche, nm, facts, ev, neutral, target, win, name, seed, attempts, opts) {
@@ -211,9 +214,10 @@ function rewriteForTiming(input, sec, prev, measured, opts) {
   const obs = [{ chars: prevChars, voiceSec: m.voiceSec, pauseSec: Number(m.pauseSec) || 0, pauseCount: Number(m.pauseCount) || 0, w: 2 }].concat((Array.isArray(m.history) ? m.history : []).filter((h) => h && h.chars > 0 && h.voiceSec > 0).slice(0, 3).map((h) => Object.assign({ w: 1 }, h)));
   const sumC = obs.reduce((a, o) => a + o.chars * o.w, 0), sumV = obs.reduce((a, o) => a + o.voiceSec * o.w, 0), sumP = obs.reduce((a, o) => a + o.pauseSec * o.w, 0), cntP = obs.reduce((a, o) => a + o.pauseCount * o.w, 0), cps = sumC / sumV; /* caracteres/s REAIS (com as pausas) */
   const cpsSpeech = sumC / Math.max(1, sumV - sumP), pause = cntP > 0 ? sumP / cntP : 0.25;
-  const tgt = Math.round(Math.max(prevChars * 0.6, Math.min(prevChars * 1.4, mid * cps * 0.99))), f = tgt / prevChars;
+  const over = m.voiceSec > sec * 1.05, /* voz passou de ~10,5 s (10 s): reduz a meta 1,5% a mais (a janela de 9,0 s deixa pouca folga para mais) — o fechamento (CTA) nunca pode ser cortado/engolido */
+    tgt = Math.round(Math.max(prevChars * 0.6, Math.min(prevChars * 1.4, mid * cps * 0.99 * (over ? 0.985 : 1)))), f = tgt / prevChars;
   const r = buildAidaScript(input, sec, Object.assign({}, opts, { targetChars: tgt, narrow: true, model: { cpsSpeech: Number(cpsSpeech.toFixed(3)), pause: Number(pause.toFixed(3)) }, seed: (opts.seed == null ? shortName(input) : opts.seed) + "|r" + attempt, avoidPatterns: prev.templateId ? [prev.templateId] : [] }));
-  r.attempt = attempt; r.rewrite = { from: prev.chars, toTarget: tgt, factor: Number(f.toFixed(3)), cps: Number(cps.toFixed(2)), cpsSpeech: Number(cpsSpeech.toFixed(2)), pause: Number(pause.toFixed(3)), reason: m.fails }; r.calibCps = Number(cps.toFixed(2)); r.rewrite.observations = obs.length; return r;
+  r.attempt = attempt; r.rewrite = { from: prev.chars, toTarget: tgt, factor: Number(f.toFixed(3)), cps: Number(cps.toFixed(2)), cpsSpeech: Number(cpsSpeech.toFixed(2)), pause: Number(pause.toFixed(3)), reason: m.fails }; r.calibCps = Number(cps.toFixed(2)); r.rewrite.observations = obs.length; r.rewrite.overrun = over; return r;
 }
 
 /* ───────── QA: portões duros (não compensáveis) + nota HEURÍSTICA (nunca prova de vendas) ───────── */

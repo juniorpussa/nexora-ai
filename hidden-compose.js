@@ -33,7 +33,7 @@
     if (!fin.subtitleCheck.ok) throw new Error("LEGENDAS_REPROVADAS: " + fin.subtitleCheck.fails.join("; "));
     if (aida && !fin.timing.ok) throw new Error("FALA_FORA_DA_JANELA: " + fin.timing.fails.join("; ") + " → reescrever (rewriteForTiming), sem cortar nem acelerar a voz");
     if (!fin.voiceFits) throw new Error("FALA_NAO_CABE: " + fin.speech.durationSec + " s > " + sec + " s (encurte o roteiro)");
-    try { if (root.document && document.fonts) await document.fonts.load("bold 54px Montserrat"); } catch (e) { /* usa a fonte reserva */ }
+    try { if (root.document && document.fonts) await document.fonts.load("bold 48px Montserrat"); } catch (e) { /* usa a fonte reserva */ }
     var AC = root.AudioContext || root.webkitAudioContext, ctx = new AC(); await ctx.resume();
     say("decodificando voz e trilha…");
     var voice = await fetchBuf(ctx, opts.voiceUrl), music = opts.track && opts.track.path ? await fetchBuf(ctx, opts.track.path) : null;
@@ -50,7 +50,7 @@
     rec.start(250);
     var t0 = ctx.currentTime + 0.25;
     /* voz: segmentos já sem respiros longos, encadeados na ordem */
-    var off = 0; fin.speech.segments.forEach(function (s) { var d = s.to - s.from, rt = (fin.speech.rate >= 0.9 && fin.speech.rate <= 1.04) ? fin.speech.rate : 1; if (s.gapBefore) off += s.gapBefore / rt; if (d <= 0.01) return; var bs = ctx.createBufferSource(); bs.buffer = voice; bs.playbackRate.value = rt; var vg = ctx.createGain(); vg.gain.value = 1; bs.connect(vg); vg.connect(master); bs.start(t0 + off, Math.max(0, s.from), d); off += d / rt; });
+    var off = 0; fin.speech.segments.forEach(function (s) { var d = s.to - s.from, rt = (fin.speech.rate >= 0.9 && fin.speech.rate <= 1.07) ? fin.speech.rate : 1; if (s.gapBefore) off += s.gapBefore / rt; if (d <= 0.01) return; var bs = ctx.createBufferSource(); bs.buffer = voice; bs.playbackRate.value = rt; var vg = ctx.createGain(); vg.gain.value = 1; bs.connect(vg); vg.connect(master); bs.start(t0 + off, Math.max(0, s.from), d); off += d / rt; });
     /* trilha: ÚNICA entrada com ducking (−9 dB sob a fala, ataque 20 ms / soltura 260 ms), com respiro de saída nos 0,4 s finais */
     if (music) {
       var ms = ctx.createBufferSource(); ms.buffer = music; var mg = ctx.createGain(), base = dbToLin(fin.mix.music.baseDb); mg.gain.setValueAtTime(base, t0);
@@ -63,8 +63,8 @@
     if (opts.native) { var ns = ctx.createMediaElementSource(v), ng = ctx.createGain(); ng.gain.value = 0.7; ns.connect(ng); ng.connect(master); }
     /* vídeo + legendas (mesma tipografia para fala e CTA; sem zoom/pop) */
     var cues = fin.subtitles.cues, cx = zi.xPx * K, cy = zi.yPx * K, bbW = (zi.bboxPx[2] - zi.bboxPx[0]) * K, sw = zi.strokePx * K, FONT = '"Montserrat", "Arial Black", Arial, Helvetica, sans-serif';
-    /* perfil TikTok Shop: 54 px (reduz até 48 px se a medição REAL no navegador passar da caixa), Montserrat Bold, contorno preto 4 px + sombra, linhas de 65 px, centro (480,780), 1 camada por vez */
-    function fitFont(lines) { var px = zi.fontPx * K, minPx = 48 * K, ok = false; while (!ok) { g.font = "bold " + px + "px " + FONT; ok = lines.every(function (l) { return g.measureText(l.map(function (p) { return p.text; }).join(" ")).width + 2 * sw + 2 * 2 * K <= bbW; }); if (!ok) { if (px <= minPx) break; px = Math.max(minPx, px - 2 * K); } } return px; }
+    /* perfil TikTok Shop: 48 px (reduz até 44 px se a medição REAL no navegador passar da caixa), Montserrat Bold, contorno preto 4 px + sombra, linhas de 58 px, centro (480,1290), 1 camada por vez */
+    function fitFont(lines) { var px = zi.fontPx * K, minPx = (zi.fontMinPx || 44) * K, ok = false; while (!ok) { g.font = "bold " + px + "px " + FONT; ok = lines.every(function (l) { return g.measureText(l.map(function (p) { return p.text; }).join(" ")).width + 2 * sw + 2 * 2 * K <= bbW; }); if (!ok) { if (px <= minPx) break; px = Math.max(minPx, px - 2 * K); } } return px; }
     function draw() {
       g.drawImage(v, 0, 0, Wc, Hc); var t = v.currentTime, c = null; for (var i = 0; i < cues.length; i++) { if (t >= cues[i].start && t < cues[i].end) { c = cues[i]; break; } }
       if (c) {
