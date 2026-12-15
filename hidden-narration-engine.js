@@ -207,11 +207,11 @@ function buildSubtitles(words, sec, opts) {
   const nCta = ctaText.split(" ").length, firstCta = w.length - nCta, ctaSet = new Set(nCta > 0 && nCta <= w.length ? w.slice(firstCta) : []), sameSide = (a, b) => ctaSet.has(a) === ctaSet.has(b); /* a CTA nunca se mistura com a fala no mesmo bloco */
   const groups = []; const flush = () => { if (cur.length) { groups.push(cur.slice()); cur = []; } };
   w.forEach((x, i) => { /* acrescenta enquanto couber em ≤ 2 linhas de ≤ 4 palavras e ≤ 6 palavras; fecha em fim de frase */
-    if (cur.length && (!sameSide(cur[0], x) || cur.length >= ZONE.maxCueWords || !fitsBox(cur.concat([x]).map((y) => y.word.toUpperCase()), ZONE.fontPx))) flush();
+    if (cur.length && (!sameSide(cur[0], x) || cur.length >= (opts.v13 ? 5 : ZONE.maxCueWords) || !fitsBox(cur.concat([x]).map((y) => y.word.toUpperCase()), ZONE.fontPx))) flush();
     cur.push(x); if (/[.!?]$/.test(x.word) || (/,$/.test(x.word) && cur.length >= 3) || i === w.length - 1) flush();
   });
   /* v10.7 — sem palavra solta: grupo de 1 palavra puxa a última do anterior (se o anterior tiver ≥ 4), ou se funde ao seguinte/anterior quando cabe */
-  const okGroup = (g) => fitsBox(g.map((y) => y.word.toUpperCase()), ZONE.fontPx) && g.length <= ZONE.maxCueWords && g.every((y) => sameSide(g[0], y));
+  const okGroup = (g) => fitsBox(g.map((y) => y.word.toUpperCase()), ZONE.fontPx) && g.length <= (opts.v13 ? 5 : ZONE.maxCueWords) && g.every((y) => sameSide(g[0], y));
   for (let i = 0; i < groups.length && groups.length > 1; i++) { const g = groups[i]; if (g.length !== 1) continue; const pv = groups[i - 1], nx = groups[i + 1];
     if (pv && pv.length >= 4 && okGroup([pv[pv.length - 1]].concat(g))) { groups[i] = [pv.pop()].concat(g); }
     else if (nx && okGroup(g.concat(nx))) { groups.splice(i, 2, g.concat(nx)); i--; }
@@ -239,7 +239,7 @@ function toAss(cues) {
   const z = ZONE, zi = zoneInfo(); /* WrapStyle 2: sem quebra automática; as quebras (\N) vêm do módulo; Montserrat tem altura de linha natural ≈ 1,22 em ≈ 65,8 px a 54 px */
   const head = "[Script Info]\nScriptType: v4.00+\nPlayResX: " + z.W + "\nPlayResY: " + z.H + "\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\nStyle: Cap," + z.font + " Bold," + z.fontPx + ",&H00FFFFFF,&H0000F0FF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1," + z.strokePx + "," + z.shadowPx + ",5,0,0,0,1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n";
   const clr = (hl, t) => (hl ? "{\\c&H" + HL.assBgr + "&}" + t + "{\\c&HFFFFFF&}" : t), esc = (t) => String(t).replace(/[{}\\]/g, "");
-  return head + cues.map((c) => "Dialogue: 0," + ts(c.start) + "," + ts(c.end) + ",Cap,,0,0,0,," + "{\\an5\\pos(" + zi.xPx + "," + zi.yPx + ")}" + (c.lines || [(c.parts || [{ text: c.text, hl: false }])]).map((l) => l.map((p) => clr(p.hl, esc(p.text))).join(" ")).join("\\N")).join("\n") + "\n";
+  return head + cues.map((c) => "Dialogue: 0," + ts(c.start) + "," + ts(c.end) + ",Cap,,0,0,0,," + "{\\an5\\pos(" + zi.xPx + "," + (c.yPx || zi.yPx) + ")}" + (c.lines || [(c.parts || [{ text: c.text, hl: false }])]).map((l) => l.map((p) => clr(p.hl, esc(p.text))).join(" ")).join("\\N")).join("\n") + "\n";
 }
 function validateSubtitles(sub, sec) {
   const fails = [], z = ZONE, zi = sub.zone, bb = z.bbox;
@@ -247,6 +247,7 @@ function validateSubtitles(sub, sec) {
   if (zi.xPx !== z.cx || zi.yPx !== z.cy) fails.push("centro ≠ (" + z.cx + ", " + z.cy + ")");
   if (zi.safeBasePx < bb[3]) fails.push("caixa passa da zona segura de 72,5%"); if (bb[1] < zi.safeTopPx) fails.push("caixa acima da zona segura superior"); /* sem topo/rodapé: a caixa inteira fica no miolo do quadro */
   sub.cues.forEach((c, i) => {
+    if (c.yPx != null && (!Number.isFinite(c.yPx) || c.yPx-90<zi.safeTopPx || c.yPx+90>zi.safeBasePx)) fails.push("fora da zona segura");
     const L = c.lines || [[{ text: c.text }]], wmax = Math.max.apply(null, L.map((l) => estW(l.map((p) => p.text).join(" "), zi.fontPx))), h = L.length * z.lineH + 2 * z.strokePx + z.shadowPx;
     if (L.length > z.maxLines) fails.push("cue " + i + " com " + L.length + " linhas (máx. " + z.maxLines + ")");
     if (wmax + 2 * z.strokePx + 2 * z.shadowPx > bb[2] - bb[0] + 1e-6) fails.push("cue " + i + " mais larga que a caixa (" + Math.round(wmax) + " px)");
@@ -277,7 +278,7 @@ const getAida = () => { try { return require("./hidden-aida-engine.js"); } catch
 function planNarration(input, sec, opts) {
   opts = opts || {}; const profile = opts.profile === "aida" ? "aida" : "legacy", voice = pickVoice(input, opts); let script, aida = null, cta = CTA;
   if (profile === "aida") { /* perfil AIDA (opt-in): roteiro de N01–N50/C01–C30 com evidências; os demais perfis seguem intactos */
-    const A = (sec === 10 && opts.engine === "p10" && getP10()) || getAida(); if (!A) throw new Error("AIDA_ENGINE_UNAVAILABLE"); /* v11.0: engine "p10" = motor persuasivo independente de 10 s (mesmo contrato) */
+    const A = opts.engine === "v13" ? getP10() : (sec === 10 && opts.engine === "p10" && getP10()) || getAida(); if (!A) throw new Error("AIDA_ENGINE_UNAVAILABLE"); /* v11.0: engine "p10" = motor persuasivo independente de 10 s (mesmo contrato) */
     let r; try { r = (opts.rewrite && opts.measured) ? A.rewriteForTiming(input, sec, opts.rewrite, opts.measured, opts) : A.buildAidaScript(input, sec, opts); } catch (e) { r = { ok: false, status: "ENGINE_ERROR", reason: String(e && e.message || e) }; }
     if (!r.ok && opts.engine === "p10" && r.status !== "FAILED_TIMING") { const A2 = getAida(); if (A2 && A2 !== A) { r = A2.buildAidaScript(input, sec, Object.assign({}, opts, { rewrite: null, measured: null })); } } /* v11.1: se o motor persuasivo não gerar (lib/gate), cai no AIDA padrão — nunca devolve 422 por falha de módulo */
     if (!r.ok) return { profile, cutTimes: promptCutTimes(sec), track: null, script: { ok: false, issues: [r.reason || r.status].concat(r.issues || []), status: r.status, text: "", chars: 0, sec }, voice, aida: r, ttsRequest: null };
@@ -307,8 +308,11 @@ function placeCtaAtEnd(t, sec, opts) {
 const FINE = { maxRate: 1.04, minRate: 0.93, upperVoiceSec: { 10: 9.95 }, relaxedLowSec: { 10: 6.5 }, relaxedUpperSec: { 10: 10.5 }, relaxedMaxRate: 1.12, retightenGap: 0.12, maxPadPerGap: 0.5 };
 /* v10.9 — fallback RELAXADO largo (voz 6,0–11,5 s no 10 s; nunca aborta por variação de TTS): voz LONGA → escada de aparo de pausas (0,20 → 0,16 → 0,12 → 0,08 s) e, se preciso, andamento ≤ 10%; voz CURTA → silêncio extra no fim das frases (≤ 0,5 s cada, só silêncio) + andamento alongado ≥ 0,93; o que ainda sobrar abaixo do piso é aceito com aviso (cauda silenciosa). Palavras e ordem nunca mudam. */
 function aidaFineAdjust(rawWords, sec, opts, tight, A) {
-  const base = A.measureTiming(tight.words, sec), prof = A.library.durations[sec], lo = prof.voice_target_s[0], up = FINE.upperVoiceSec[sec] || prof.voice_target_s[1] + 0.25, capEnd = sec - prof.tail_min_s, relaxed = opts.relaxed === true;
+  const base = A.measureTiming(tight.words, sec), prof = A.library.durations[sec], lo = prof.voice_target_s[0], up = FINE.upperVoiceSec[sec] || prof.voice_target_s[1] + 0.25, capEnd = sec - prof.tail_min_s, relaxed = !opts.v13 && opts.relaxed === true;
   const floor = relaxed ? (FINE.relaxedLowSec[sec] || lo) : lo, maxRate = relaxed ? FINE.relaxedMaxRate : FINE.maxRate, upper = relaxed ? Math.max(up, FINE.relaxedUpperSec[sec] || up) : up;
+  if (opts.v13 && sec===10 && base.voiceSec>=6.5 && base.fails.every(x=>x.startsWith("voz curta"))) {
+    return {t:tight,timing:{...base,ok:true,fails:[],action:"ok",short:base.voiceSec<8.5},fine:null};
+  }
   base.rawVoiceSec = base.voiceSec; if (base.ok || !(base.voiceSec >= floor - 1e-6 && base.voiceSec <= upper + 1e-6)) return { t: tight, timing: base, fine: null };
   let t = tight, timing = base, steps = [];
   const scale = (tt, rate) => { const sc = (x) => Number((x / rate).toFixed(3)); return Object.assign({}, tt, { words: tt.words.map((w) => ({ word: w.word, start: sc(w.start), end: sc(w.end) })), durationSec: sc(tt.durationSec), rate }); };
@@ -339,25 +343,64 @@ function aidaFineAdjust(rawWords, sec, opts, tight, A) {
   if (!timing.ok) return { t: tight, timing: base, fine: { applied: false, tried: steps } };
   timing.fineAdjusted = true; return { t, timing, fine: { applied: true, steps, from: { voiceSec: base.voiceSec, endSec: base.endSec } } };
 }
+const bands = { tiktok:[1290,1080,860,620], instagram:[1240,1030,820,600],
+  facebook:[1260,1050,840,600], youtube:[1210,1000,790,580], whatsapp:[1290,1050,810], site:[1290,1050,810] };
+function position(sub, platform, scenes, sec) {
+  if (!Array.isArray(bands[platform]) || !Array.isArray(scenes)) throw Error("SCENE_MAP_REQUIRED");
+  let until = 0;
+  for (const s of scenes) {
+    if (![s.start,s.end].every(Number.isFinite) || s.start !== until || s.end <= s.start ||
+        !Array.isArray(s.boxes) || s.boxes.some(b => !Array.isArray(b) || b.length!==4 ||
+          !b.every(Number.isFinite) || b[0]<0 || b[1]<0 || b[2]>1080 || b[3]>1920 || b[0]>=b[2] || b[1]>=b[3]))
+      throw Error("INVALID_SCENE");
+    until=s.end;
+  }
+  if (until < sec) throw Error("SCENE_GAP");
+  const cues = sub.cues.map(c => {
+    const boxes = scenes.filter(s=>s.start<c.end && s.end>c.start).flatMap(s=>s.boxes);
+    const y = bands[platform].find(y=>boxes.every(([l,t,r,b])=>r<138 || l>822 || b<y-102 || t>y+102));
+    if (!y) throw Error("NO_SAFE_CAPTION_POSITION");
+    return {...c,yPx:y};
+  });
+  return {...sub,cues,ass:toAss(cues)};
+}
+function checkCTA(raw, expected, uncertain) {
+  const token = x => norm(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
+    .replace(/[^a-z0-9]/g,"").replace(/^(clique|click|clicke)$/,"clica").replace(/^para$/,"pra");
+  const words = Array.isArray(raw) ? raw : raw?.words || raw?.chunks || [];
+  const w = normalizeWords(words), target = norm(expected).split(" ").map(token).filter(Boolean);
+  const last = w.slice(-target.length);
+  if (uncertain || !target.length || !w.length || w.length!==words.length ||
+      words.some(x=>x.confidence != null && Number(x.confidence)<0.7) ||
+      w.some(x=>x.start<0 || x.end<=x.start)) return "review";
+  if (last.length===target.length && last.every((x,i)=>token(x.word)===target[i]))
+    return last.some((x,i)=>i && x.start-last[i-1].end>0.6) ? "review" : "complete";
+  return last.some(x=>target.some(t=>t.length>=4 && token(x.word)===t)) ? "review" : "absent";
+}
+
 function finalizeNarration(rawWords, sec, opts) {
   opts = opts || {}; const aidaMode = opts.profile === "aida";
   /* AIDA: sem inserir respiro artificial antes da CTA e sem cortar palavras — só silêncio inicial/lacunas > 0,25 s (pausa dramática do Manual: 100–250 ms) são aparados; a medição real decide */
   const tight0 = tightenSpeech(rawWords, aidaMode ? Object.assign({}, opts, { maxGap: opts.maxGap == null ? 0.25 : opts.maxGap }) : opts); let t = aidaMode ? tight0 : placeCtaAtEnd(tight0, sec, opts), timing = null, fine = null;
   if (aidaMode) { const A = getAida(); if (A) { const adj = aidaFineAdjust(rawWords, sec, opts, tight0, A); t = adj.t; timing = adj.timing; fine = adj.fine; } else timing = { ok: false, fails: ["motor AIDA indisponível"] }; }
   /* v10.7 — o fechamento (CTA) tem de estar COMPLETO na transcrição: no modo relaxado não se monta um vídeo cuja fala termina antes da CTA */
-  let ctaComplete = null;
+  let ctaComplete = null, ctaStatus;
   if (aidaMode) {
-    const plain = (x) => String(x).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, ""), cw = norm(opts.cta || CTA).split(" ").map(plain).filter(Boolean), tw = t.words.slice(-cw.length).map((x) => plain(x.word));
-    const hit = cw.filter((x, i) => tw[i] === x).length; ctaComplete = cw.length > 0 && tw.length === cw.length && hit >= Math.ceil(cw.length * 0.75) && tw[tw.length - 1] === cw[cw.length - 1];
-    if (opts.relaxed === true && timing && timing.ok && !ctaComplete && (timing.relaxed || timing.fineAdjusted)) { timing = Object.assign({}, timing, { ok: false, fails: ["CTA final incompleta na transcrição — o ajuste relaxado não monta sem o fechamento completo"], action: "rewrite_shorter" }); fine = Object.assign({}, fine || {}, { applied: false, ctaIncomplete: true }); }
+    ctaStatus = checkCTA(rawWords, opts.cta || CTA, opts.uncertain);
+    ctaComplete = ctaStatus === "complete";
+    if (!ctaComplete && (opts.v13 || opts.relaxed || opts.requireCTA)) {
+      timing = {...timing,ok:false,fails:timing.fails.concat("CTA "+ctaStatus),
+        action:ctaStatus==="review" ? "review_asr" : "retry_voice"};
+      fine = {...fine,ctaIncomplete:true};
+    }
   }
   const sub = buildSubtitles(t.words, sec, opts), mix = mixPlan(t.words, sec, opts.cutTimes, opts);
   let endGapSec = Number((sec - t.durationSec).toFixed(2)), ctaCue = sub.cues.filter((c) => c.kind === "cta")[0], ctaOk = Boolean(ctaCue) && ctaCue.start >= sec - 2.6 && endGapSec <= 0.8;
   if (aidaMode) { const A0 = getAida(), actionStart = A0 && A0.library.durations[sec] ? A0.library.durations[sec].phase_boundaries_s[3] : sec - 2.6; ctaOk = Boolean(ctaCue) && ctaCue.start >= actionStart - 0.6 && ctaCue.end <= sec - 0.3 + 1e-6; } /* AIDA: a CTA ocupa a fase de AÇÃO da biblioteca e termina com margem ≥ 0,3 s */
   const out = { endGapSec, ctaInLast2s: ctaOk, fillRatio: Number(((t.durationSec - (t.ctaGapSec || 0)) / sec).toFixed(3)), fillOk: (t.durationSec - (t.ctaGapSec || 0)) >= sec * 0.85 && (t.durationSec - (t.ctaGapSec || 0)) <= sec * 0.93, ctaGapSec: t.ctaGapSec || 0, speech: t, subtitles: sub, subtitleCheck: validateSubtitles(sub, sec), mix, voiceFits: t.durationSec <= sec - 0.1 };
-  if (aidaMode) { out.profile = "aida"; out.timing = timing; out.fineAdjust = fine; out.ctaComplete = ctaComplete; out.voiceFits = timing.ok; out.fillOk = timing.ok; out.trimmedSilenceSec = t.removedSec; out.audioCut = false; }
+  if (aidaMode) { out.profile = "aida"; out.timing = timing; out.fineAdjust = fine; out.ctaStatus = ctaStatus; out.ctaComplete = ctaComplete; out.voiceFits = timing.ok; out.fillOk = timing.ok; out.trimmedSilenceSec = t.removedSec; out.audioCut = false; }
   return out;
 }
-const API = { CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, highlightParts, HL, estW, wrapWords, validateSubtitles, toAss, planNarration, finalizeNarration, aidaFineAdjust, FINE };
+const API = { position, checkCTA, CTA, CHARS, LIB, VOICE_BY_GROUP, DUCK, ZONE, buildScript, scriptIssues, pickVoice, normalizeWords, estimateWords, tightenSpeech, duckEnvelope, mixPlan, defaultCutTimes, promptCutTimes, pickTrack, buildSubtitles, highlightParts, HL, estW, wrapWords, validateSubtitles, toAss, planNarration, finalizeNarration, aidaFineAdjust, FINE };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else if (typeof self !== "undefined") self.NX_HV_NARR = API; /* navegador: window.NX_HV_NARR (usado só nas etapas puras de ritmo/mixagem/legenda) */
 })();

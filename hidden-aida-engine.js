@@ -124,16 +124,17 @@ function pickCtas(ev, seed, durSec) {
 }
 
 /* ───────── portões duros de texto ───────── */
-function textIssues(text, name, sec, cta, win) {
+function textIssues(text, name, sec, cta, win, destinationChecked = false) {
   const out = [], t = norm(text);
   if (PH_RX.test(t)) out.push("placeholder não resolvido");
   if (t.length < win[0] || t.length > win[1]) out.push("tamanho " + t.length + " fora de " + win[0] + "–" + win[1]);
-  if (!t.endsWith(cta)) out.push("CTA não é a última frase"); if ((t.match(/sacolinha/gi) || []).length !== 1) out.push("'sacolinha' deve aparecer 1×"); if (t.split(cta).length !== 2) out.push("CTA duplicada");
+  if (!t.endsWith(cta)) out.push("CTA não é a última frase"); if (!destinationChecked && (t.match(/sacolinha/gi) || []).length !== 1) out.push("'sacolinha' deve aparecer 1×"); if (t.split(cta).length !== 2) out.push("CTA duplicada");
   if (/^\s*(oi|olá|ola|e aí|e ai|bom dia|boa tarde|boa noite|hoje eu vou|vou te mostrar)\b/i.test(t)) out.push("abertura com 'oi'/apresentação");
   if (/\b(garantid[oa]|100%|resultado garantido|vendas? garantid|mais vendido|menor pre[cç]o|exclusiv[oa]s?|viral)\b/i.test(t.replace(cta, ""))) out.push("alegação sem comprovação (menor preço/garantido/exclusivo/viral/mais vendido)");
-  const tc = t.replace(/(^|[^a-zà-ú])procur(a|am|ar|ando|ou|o)(?![a-zà-ú])/gi, "$1busc$2"); /* CLAIM_RX do diretor casa "cura" dentro de "procura" (falso positivo; N29 da biblioteca usa "procura"): neutralizado só aqui, sem alterar o diretor do app */
-  if (D) { const lh = D.labelHits ? D.labelHits(t, name) : [], ch = D.clicheHits ? D.clicheHits(t, name) : [], ci = D.cartIssue ? D.cartIssue(t, name) : "", cl = D.claimIssues ? D.claimIssues(tc) : []; if (lh.length) out.push("descreve rótulo/ficha: " + lh.join(", ")); if (ch.length) out.push("clichê/locutor: " + ch.join(", ")); if (ci) out.push("referência proibida: " + ci); if (cl.length) out.push("alegação: " + cl.join(", ")); }
-  else if (/\b(carrinho|link (abaixo|na bio))\b/i.test(t)) out.push("referência proibida (carrinho/link)");
+  const copy = destinationChecked && t.endsWith(cta) ? t.slice(0,-cta.length) : t;
+  const tc = copy.replace(/(^|[^a-zà-ú])procur(a|am|ar|ando|ou|o)(?![a-zà-ú])/gi, "$1busc$2"); /* CLAIM_RX do diretor casa "cura" dentro de "procura" (falso positivo; N29 da biblioteca usa "procura"): neutralizado só aqui, sem alterar o diretor do app */
+  if (D) { const lh = D.labelHits ? D.labelHits(t, name) : [], ch = D.clicheHits ? D.clicheHits(t, name) : [], ci = D.cartIssue ? D.cartIssue(copy, name) : "", cl = D.claimIssues ? D.claimIssues(tc) : []; if (lh.length) out.push("descreve rótulo/ficha: " + lh.join(", ")); if (ch.length) out.push("clichê/locutor: " + ch.join(", ")); if (ci) out.push("referência proibida: " + ci); if (cl.length) out.push("alegação: " + cl.join(", ")); }
+  else if (/\b(carrinho|link (abaixo|na bio))\b/i.test(copy)) out.push("referência proibida (carrinho/link)");
   const sents = t.split(/(?<=[.!?])\s+/).map((x) => x.toLowerCase()); if (new Set(sents).size !== sents.length) out.push("frase repetida");
   return out;
 }

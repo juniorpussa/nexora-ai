@@ -72,11 +72,74 @@ function issues(text, name, A, LD) {
 
 /* ───── geração ───── */
 const aim = (A) => (A && A.aimSec ? A.aimSec(A.library.durations[SEC]) : 9.15);
+/* V13. Somente dados revisados. A evidência e o destino vêm do briefing aprovado. */
+const destinations = {
+  tiktok: { sacolinha: "Clica agora na sacolinha!", carrinho: "Abre o carrinho agora!" },
+  instagram: { bio: "Acesse o link da bio!", direct: "Chame no Direct agora!" },
+  facebook: { loja: "Abra a loja agora!", mensagem: "Envie uma mensagem agora!" },
+  youtube: { descricao: "Abra o link da descrição!" },
+  whatsapp: { chat: "Peça agora pelo WhatsApp!" },
+  site: { compra: "Compre pelo site agora!" }
+};
+function commercial(input, opts, A, niche, nm) {
+  const b = input.brief || {}, name = norm(input.productName || input.title || "");
+  const cta = destinations[b.platform]?.[b.destination];
+  const fail = status => ({ok:false, status, sec:SEC, reason:status});
+  if (typeof cta !== "string") return fail("DESTINATION_REQUIRED");
+  const clean = v => typeof v === "string" && v.length <= 90 ? norm(v).replace(/[.!?]+$/, "") : "";
+  const f = input.facts || {}, verified = new Set(Array.isArray(input.evidence) ? input.evidence : []);
+  const benefit = clean(f.beneficios?.[0]) || clean(b.sceneBenefit) || clean(f.funcao);
+  const feature = clean(f.diferenciais?.[0]) || clean(f.recurso) || clean(b.sceneDetail);
+  if (!name || !benefit || !feature || !b.source || !verified.has("claim_support")) return fail("EVIDENCE_REQUIRED");
+  const unsafe = /(?:cupom|frete|desconto|R\$|\d\s*%|estoque|últimas unidades|experimentei|garantido|vale conferir|talvez seja|vale a pena|conheça um pouco|compensa olhar|sacolinha|carrinho)/i;
+  if ([name,feature,benefit].some(x => unsafe.test(x) || CLAIM_RX.test(x))) return fail("REVIEW_CLAIMS");
+  const L = input.listing || {}, offer = verified.has("promotion_active") && /^[1-9]\d?%$/.test(L.discount) ? L.discount+" de desconto" :
+    verified.has("price_fresh") && /^R\$ ?\d+(,\d\d)?$/.test(L.price) ? L.price : "";
+  const problem = clean(f.problema), demo = clean(f.demonstracao);
+  const ideas = [
+    ["P01",offer && name+(offer.startsWith("R$")?" por ":" com ")+offer+"!", "Oferta confirmada"],
+    ["P02",problem && problem+"?", "Objeção"],
+    ["P03",problem && "Chega de "+problem+"!", "Dor"],
+    ["P04","O que mudou com "+name+"?", "Antes e depois","before_after"],
+    ["P05","O que diferencia "+name+"?", "Descoberta"],
+    ["P05","O que observar antes de escolher "+name+"?", "Descoberta B"],
+    ["P06","Como avaliar "+name+"?", "Review","review"],
+    ["P07",clean(f.elogio) && "Clientes destacam "+clean(f.elogio)+"!", "Prova social","reviews_verified"],
+    ["P08","Como comparar "+name+"?", "Comparação","comparison"],
+    ["P09","Pensou em dar "+name+" de presente?", "Presente","gift"],
+    ["P10",demo && demo+"!", "Demonstração","real_test"]
+  ];
+  const candidates = [];
+  if (BAD_RX.test(name) || /(?:frete|desconto|cupom|R\$|promoção|\d%)/i.test(problem+" "+demo)) return fail("REVIEW_CLAIMS");
+  for (const [id,hook,label,proof] of ideas) {
+    if (!hook || (proof && !verified.has(proof)) || (id !== "P01" && unsafe.test(hook))) continue;
+    const body = (hook.includes(name) ? "" : name+": ")+feature+". "+benefit+".";
+    const text = [hook,body,cta].join(" "), words = text.split(" ").length;
+    if (words < 20 || words > 28 || CLAIM_RX.test(body+" "+hook)) continue;
+    const check = A.textIssues(text,name,SEC,cta,[0,1e9],true);
+    if (check.length) continue;
+    const seconds = opts.model ? text.length/opts.model.cpsSpeech + 2*opts.model.pause : words/2.65;
+    const score = (opts.seed && hash(String(opts.seed)+hook)%10/100 || 0)+(b.opening===id?5:0)+(b.objective===id?2:0)+(proof?1:0)+(id==="P01"?2:0)
+      - Math.abs(seconds-8.85) - (opts.avoidPatterns?.includes(id)?4:0);
+    candidates.push({id,hook,body,label,text,words,seconds,score});
+  }
+  candidates.sort((a,b)=>b.score-a.score);
+  if (!candidates.length) return fail("SCRIPT_REVIEW_REQUIRED");
+  const c = candidates[0];
+  return {ok:true,engine:"v13",profile:"aida",status:"SCRIPT_READY",sec:SEC,niche,productName:name,
+    templateId:c.id,templateName:c.label,text:c.text,words:c.words,chars:c.text.length,estSeconds:+c.seconds.toFixed(2),
+    ctaText:cta,ctaId:b.destination,hook:c.hook,attempts:1,alternatives:candidates.slice(1),
+    phases:[{phase:"attention",text:c.hook},{phase:"interest",text:c.body},{phase:"action",text:cta}],
+    evidence:{source:b.source},publish:{ready:false,reason:"Revisão humana obrigatória"},
+    voiceProfile:{id:"V"+String(nm.voice+1).padStart(2,"0"),direction:A.library.voice_profiles[nm.voice]}};
+}
+
 function build(input, sec, opts) {
   opts = opts || {}; sec = Number(sec) || SEC; const A = getA(); if (sec !== SEC) return { ok: false, status: "P10_ONLY_10S", reason: "motor persuasivo dedicado a 10 s", sec };
   if (!A) return { ok: false, status: "AIDA_LIB_UNAVAILABLE", reason: "biblioteca de vozes/nichos indisponível", sec };
   const el = A.eligibility(input || {}); if (!el.ok) return { ok: false, status: el.status, reason: el.reason, sec };
   const facts = A.collectFacts(input), ev = A.evidenceSet(input, facts), niche = A.nicheOf(input), nm = A.NICHE_MAP[niche];
+  if (opts.engine === "v13") return commercial(input, opts, A, niche, nm);
   const name = norm((input.productName || input.title || "")).split(" ").slice(0, 5).join(" ") || "produto", seed = String(opts.seed == null ? name : opts.seed), T = tokens(name);
   const ben = facts.beneficios && facts.beneficios[0], dif = facts.diferenciais && facts.diferenciais[0], LD = listingData(input);
   const fl = (x) => String(x).replace(/[.!?]+$/, "");
@@ -154,6 +217,6 @@ function syncFin(fin, sec) {
   return fin;
 }
 
-const API = { SEC, CTA, CTA_ID, PATTERNS, FILLERS, listingData, SYNC, isFem, tokens, issues, build, buildAidaScript: build, rewrite, rewriteForTiming: rewrite, syncCues, syncFin, sentenceCuts };
+const API = { validDestination: (platform,cta) => Object.values(destinations[platform] || {}).includes(cta), SEC, CTA, CTA_ID, PATTERNS, FILLERS, listingData, SYNC, isFem, tokens, issues, build, buildAidaScript: build, rewrite, rewriteForTiming: rewrite, syncCues, syncFin, sentenceCuts };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else if (typeof self !== "undefined") self.NX_HV_P10 = API;
 })();
