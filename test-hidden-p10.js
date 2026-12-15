@@ -63,12 +63,12 @@ console.log("\n5) Sincronia real das legendas com o áudio");
   const fs2 = P.syncFin(fin, 10), cues = fs2.subtitles.cues, vEnd = fs2.speech.words[fs2.speech.words.length - 1].end;
   chk("blocos realinhados: entrada ≤ 60 ms antes da 1ª palavra do bloco, nenhum sobreposto, sem lacuna de piscar (≤ 0,4 s) entre blocos contínuos, ≥ 0,5 s de leitura quando há espaço", cues.every((c, i) => c.start <= c.words[0].start + 1e-6 && c.words[0].start - c.start <= 0.0601 && (i === 0 || c.start >= cues[i - 1].end - 1e-6) && (i === 0 || c.start - cues[i - 1].end <= 0.05 + 1e-6 || c.start - cues[i - 1].end > 0.4) && (c.end - c.start >= 0.5 - 1e-6 || i === cues.length - 1 || (cues[i + 1] && cues[i + 1].start - c.start < 0.52))), cues.map((c) => [c.text, c.start, c.end]));
   chk("a CTA final fica na tela até o fechamento: último bloco = CTA, visível ≥ 0,9 s após a última palavra (ou até 9,95 s) e termina dentro do vídeo", cues[cues.length - 1].kind === "cta" && cues[cues.length - 1].end >= Math.min(9.95, vEnd + 0.9) - 1e-6 && cues[cues.length - 1].end <= 9.95 + 1e-6, [cues[cues.length - 1], vEnd]);
-  chk("legendas continuam válidas (zona, fonte 40 px, ≤ 2 linhas de ≤ 4 palavras), ASS regenerado com os novos tempos e sem corte no meio da frase", fs2.subtitleCheck.ok && fs2.sync.midSentenceCuts <= 1 && fs2.subtitles.ass !== undefined && /Dialogue/.test(fs2.subtitles.ass) && fs2.subtitles.zone.fontPx === 40 && JSON.stringify(cues.map((c) => [c.start, c.end])) !== raw, [fs2.subtitleCheck.fails, fs2.sync]);
+  chk("legendas continuam válidas (zona, fonte 38 px, ≤ 2 linhas de ≤ 4 palavras), ASS regenerado com os novos tempos e sem corte no meio da frase", fs2.subtitleCheck.ok && fs2.sync.midSentenceCuts <= 1 && fs2.subtitles.ass !== undefined && /Dialogue/.test(fs2.subtitles.ass) && fs2.subtitles.zone.fontPx === 38 && JSON.stringify(cues.map((c) => [c.start, c.end])) !== raw, [fs2.subtitleCheck.fails, fs2.sync]);
   const short = N.finalizeNarration(ws.slice(0, 6).map((w, i) => ({ word: w.word, start: w.start, end: w.end })), 10, { profile: "aida", cta: "Clica na sacolinha!", relaxed: true }), ss = P.syncFin(short, 10);
   chk("syncFin tolera fala curta/CTA ausente sem lançar erro (não aborta)", ss && ss.sync && ss.subtitles.cues.length >= 1); }
 
 console.log("\n6) Trilha, fonte e posição");
-chk("trilha mais presente (base −3 dB, ducking −3 dB); whoosh −4 dB só nos cortes; fonte 40 px (36–60) na MESMA posição (480,1290; caixa Y 1200–1380)", N.DUCK.musicBaseDb === -3 && N.DUCK.depthDb === -3 && N.DUCK.whooshGainDb === -4 && N.ZONE.fontPx === 40 && N.ZONE.fontMin === 36 && N.ZONE.cy === 1290 && JSON.stringify(N.ZONE.bbox) === "[150,1200,810,1380]");
+chk("trilha mais presente (base −2 dB, ducking −3 dB); whoosh −4 dB só nos cortes; fonte 38 px (36–60) na MESMA posição (480,1290; caixa Y 1200–1380)", N.DUCK.musicBaseDb === -2 && N.DUCK.depthDb === -3 && N.DUCK.whooshGainDb === -4 && N.ZONE.fontPx === 38 && N.ZONE.fontMin === 36 && N.ZONE.cy === 1290 && JSON.stringify(N.ZONE.bbox) === "[150,1200,810,1380]");
 
 console.log("\n7) Escopo isolado (carregar 2× como <script> no console)");
 { const ctx = { self: null, console }; ctx.self = ctx; vm.createContext(ctx); const code = fs.readFileSync("hidden-persuasion-10s.js", "utf8"); let err = null; try { vm.runInContext(code, ctx); vm.runInContext(code, ctx); } catch (e) { err = e; }
@@ -81,6 +81,14 @@ console.log("\n8) Raiz do 422 / \"biblioteca indisponível\" no Cloudflare (v11.
   const Pm = require("./hidden-persuasion-10s.js"), orig = Pm.buildAidaScript; Pm.buildAidaScript = () => ({ ok: false, status: "AIDA_LIB_UNAVAILABLE", reason: "simulado" });
   let pf; try { pf = N.planNarration(PRODUCTS[1], 10, { seed: "fb", profile: "aida", engine: "p10" }); } finally { Pm.buildAidaScript = orig; }
   chk("se o motor persuasivo falhar, planNarration cai no AIDA padrão (HTTP 200, roteiro válido com CTA)", pf.script.ok && !pf.aida.engine && /sacolinha/i.test(pf.script.text), pf.script); }
+
+console.log("\n9) Sem aborto por timing (v11.2): vozes de 8,69 s / 8,92 s seguem direto para a montagem");
+{ const mk = (n, d, g) => { let t = 0.03; const o = []; for (let i = 0; i < n; i++) { o.push({ word: i === n - 1 ? "sacolinha!" : i === n - 2 ? "na" : i === n - 3 ? "Clica" : "palavra" + (i % 5 === 4 ? "." : ""), start: Number(t.toFixed(3)), end: Number((t + d).toFixed(3)) }); t += d + g; } return o; };
+  [[15, 0.5, 0.09], [15, 0.52, 0.1]].forEach(([n, d, g]) => { const w = mk(n, d, g), O = { profile: "aida", cta: "Clica na sacolinha!" }, s0 = N.finalizeNarration(w, 10, O), s1 = N.finalizeNarration(w, 10, Object.assign({ relaxed: true }, O)), raw = s1.timing.rawVoiceSec || s1.timing.voiceSec;
+    chk("voz " + raw.toFixed(2) + " s: estrito " + (s0.timing.ok ? "ok" : "reprova") + "; relaxado MONTA (ok, CTA completa, fim ≤ 9,7 s, palavras intactas, legendas válidas) — nunca FAILED_TIMING", s1.timing.ok && s1.ctaComplete === true && s1.timing.endSec <= 9.7 + 1e-6 && s1.speech.words.length === n && s1.subtitleCheck.ok, [s1.timing, s1.ctaComplete]); });
+  const lo = N.finalizeNarration(mk(15, 0.3, 0.1), 10, { profile: "aida", cta: "Clica na sacolinha!", relaxed: true }), hi = N.finalizeNarration(mk(15, 0.62, 0.1), 10, { profile: "aida", cta: "Clica na sacolinha!", relaxed: true });
+  chk("janela do relaxado 6,5–10,5 s (< 6,5 e > 10,5 s revisão humana)", N.FINE.relaxedLowSec[10] === 6.5 && N.FINE.relaxedUpperSec[10] === 10.5 && lo.timing.ok === false && hi.timing.ok === false, [lo.timing.voiceSec, hi.timing.voiceSec]);
+  chk("script de 10 s aceita direto voz válida (sem rewrite por décimos), escolhe a mais próxima de 9,0 s e usa a janela 6,5–10,5 s", /rv >= 8\.0 && rv <= 10\.5/.test(con) && /- 9\.0\) - Math\.abs/.test(con) && /6,5–10,5 s/.test(con) && /ctaComplete/.test(con)); }
 
 console.log(fails ?"\n" + fails + " FALHA(S)" : "\nMOTOR PERSUASIVO 10 s: TUDO VALIDADO (módulo isolado; nenhuma chamada de rede/TTS)");
 process.exit(fails ? 1 : 0);

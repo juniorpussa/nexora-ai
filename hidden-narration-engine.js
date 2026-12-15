@@ -147,7 +147,7 @@ function tightenSpeech(words, opts) {
 
 /* ───────── 5) MIXAGEM — ducking suave só da trilha sob a fala; whoosh em barramento próprio, NUNCA duckado ───────── */
 /* v10.7 — trilha AUDÍVEL: base −8 dB (antes −14) e ducking de só −5 dB (antes −9) sob a fala ⇒ a trilha fica ~13 dB abaixo da voz falando (clara, sem competir) e volta a −8 dB nos respiros. Whoosh continua em barramento próprio (nunca duckado). */
-const DUCK = { depthDb: -3, attackMs: 20, releaseMs: 260, lookaheadS: 0.05, whooshGainDb: -4, musicBaseDb: -3, whooshMinGapS: 0.85 }; /* v11.0: trilha um pouco mais presente (v11.1: base −3 dB; ducking −3 dB mantido) */ /* v10.8: trilha MAIS alta (base −5 dB; ducking só −3 dB ⇒ ~8 dB abaixo da voz falando) e whoosh −4 dB (pico ≈ 0,54) */
+const DUCK = { depthDb: -3, attackMs: 20, releaseMs: 260, lookaheadS: 0.05, whooshGainDb: -4, musicBaseDb: -2, whooshMinGapS: 0.85 }; /* v11.0: trilha um pouco mais presente (v11.2: base −2 dB; ducking −3 dB mantido) */ /* v10.8: trilha MAIS alta (base −5 dB; ducking só −3 dB ⇒ ~8 dB abaixo da voz falando) e whoosh −4 dB (pico ≈ 0,54) */
 function duckEnvelope(words, sec) {
   const w = normalizeWords(words), pts = [{ t: 0, db: 0 }];
   const regions = []; w.forEach((x) => { const a = Math.max(0, x.start - DUCK.lookaheadS), b = x.end + DUCK.releaseMs / 1000; const last = regions[regions.length - 1]; if (last && a <= last.b) last.b = Math.max(last.b, b); else regions.push({ a, b }); });
@@ -186,7 +186,7 @@ function defaultCutTimes(sec) { /* aproximação: fronteiras dos blocos do motor
  * 1080×1920 • Montserrat Bold 54 px (48–60) • contorno preto 4 px • #FFFFFF com destaque #FFD700 • altura de linha 65 px • centro X=480 / Y=780 • caixa 660×180 em X 150–810, Y 690–870 • máx. 2 linhas •
  * 1 camada por vez • sem topo/rodapé • CTA substitui a legenda na MESMA caixa. Só para o perfil TikTok Shop (os perfis das outras plataformas ficam no NX_V5 e não são tocados). */
 /* v10.7 — (ajuste do proprietário sobre o padrão v1.0 do PDF): fonte 48 px (antes 54; faixa 44–60), caixa 660×180 ABAIXO do produto (centro Y=1290, Y 1200–1380 = 62,5%–71,9% do quadro; o produto ancora em ~60% e a zona segura termina em 72,5% = 1392 px), blocos de 2–4 palavras por linha, máx. 2 linhas, sem palavra solta. */
-const ZONE = { W: 1080, H: 1920, font: "Montserrat", fontPx: 40, fontMin: 36, fontMax: 60, strokePx: 4, shadowPx: 2, lineH: 49, cx: 480, cy: 1290, bbox: [150, 1200, 810, 1380], maxLines: 2, maxCueWords: 6, maxLineWords: 4, color: "#FFFFFF", highlight: "#FFD700", topo: 0.18, base: 0.725 };
+const ZONE = { W: 1080, H: 1920, font: "Montserrat", fontPx: 38, fontMin: 36, fontMax: 60, strokePx: 4, shadowPx: 2, lineH: 49, cx: 480, cy: 1290, bbox: [150, 1200, 810, 1380], maxLines: 2, maxCueWords: 6, maxLineWords: 4, color: "#FFFFFF", highlight: "#FFD700", topo: 0.18, base: 0.725 };
 /* largura ESTIMADA (conservadora) de Montserrat Bold em caixa-alta: letras 0,70 em; espaço 0,32 em; pontuação 0,32 em. O navegador mede o real (hidden-compose) e reduz a fonte até 48 px se preciso. */
 const estW = (text, px) => { let w = 0; for (const ch of String(text)) w += (ch === " " ? 0.32 : /[.,!?;:'’-]/.test(ch) ? 0.32 : 0.70) * (px || ZONE.fontPx); return w; };
 const boxW = () => ZONE.bbox[2] - ZONE.bbox[0], inkW = () => boxW() - 2 * ZONE.strokePx - 2 * ZONE.shadowPx; /* contorno e sombra entram na medição do bloco */
@@ -304,7 +304,7 @@ function placeCtaAtEnd(t, sec, opts) {
  *   1) aparar mais silêncio (pausas > 120 ms → 120 ms; só silêncio, palavras e ordem intactas);
  *   2) se ainda passar, uma correção de andamento MÍNIMA (≤ 4%, `rate`) aplicada na montagem (playbackRate) — as marcas de palavra e as legendas já saem escaladas.
  * Voz abaixo do piso da janela ou acima do limite de ajuste continua reprovando (reescrita por medição). Nada é cortado; o relatório diz exatamente o que foi aplicado. */
-const FINE = { maxRate: 1.04, minRate: 0.93, upperVoiceSec: { 10: 9.95 }, relaxedLowSec: { 10: 6.0 }, relaxedUpperSec: { 10: 11.5 }, relaxedMaxRate: 1.12, retightenGap: 0.12, maxPadPerGap: 0.5 };
+const FINE = { maxRate: 1.04, minRate: 0.93, upperVoiceSec: { 10: 9.95 }, relaxedLowSec: { 10: 6.5 }, relaxedUpperSec: { 10: 10.5 }, relaxedMaxRate: 1.12, retightenGap: 0.12, maxPadPerGap: 0.5 };
 /* v10.9 — fallback RELAXADO largo (voz 6,0–11,5 s no 10 s; nunca aborta por variação de TTS): voz LONGA → escada de aparo de pausas (0,20 → 0,16 → 0,12 → 0,08 s) e, se preciso, andamento ≤ 10%; voz CURTA → silêncio extra no fim das frases (≤ 0,5 s cada, só silêncio) + andamento alongado ≥ 0,93; o que ainda sobrar abaixo do piso é aceito com aviso (cauda silenciosa). Palavras e ordem nunca mudam. */
 function aidaFineAdjust(rawWords, sec, opts, tight, A) {
   const base = A.measureTiming(tight.words, sec), prof = A.library.durations[sec], lo = prof.voice_target_s[0], up = FINE.upperVoiceSec[sec] || prof.voice_target_s[1] + 0.25, capEnd = sec - prof.tail_min_s, relaxed = opts.relaxed === true;
