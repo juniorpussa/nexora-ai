@@ -4,10 +4,22 @@
 const {frozen,region}=require("./original.cjs");
 function client(){
  const html=frozen("index.html"),ui=frozen("nexora-cinema-ui.js");
+ // Captura somente na página de produto. Nunca encaminhar a consulta de login.
+ const visible=String.raw`var nxUrl=new URL(location.href);
+ if(nxUrl.protocol!=="https:"||!/(^|\.)tiktok\.com$/i.test(nxUrl.hostname)||!/(?:product|pdp)\/(?:[^/]+\/)?\d{8,}/i.test(nxUrl.pathname)||/security check|captcha|log in/i.test(document.title))return null;
+ var nxSku=nxUrl.searchParams.get("sku_id");
+ nxUrl.search="";nxUrl.hash="";
+ if(nxSku&&/^\d+$/.test(nxSku))nxUrl.searchParams.set("sku_id",nxSku);
+ var nxDescription=Array.from(document.querySelectorAll('[data-e2e="product-description"],[itemprop="description"],#product-description')).filter(function(e){return e.getClientRects().length}).map(function(e){return e.innerText.trim()}).filter(Boolean).join("\n");
+ `;
  const full=s=>s.replace(/([tds]):\s*\1\.slice\(0,\s*(?:200|600|700)\)/g,"$1:$1")
+  .replace("function extractProduct() {","function extractProduct() {"+visible)
+  .replace("javascript:(function(){","javascript:(function(){"+visible)
+  .replace(/table tr,li,dl div/g,"main table tr,main dl div,[data-e2e=product-specifications] li,[itemprop=additionalProperty]")
   .replace(/\.slice\(0,\s*16\)\.join/g,".join").replace(/x\.length\s*<\s*120\s*&&/g,"")
-  .replace(/\{\s*t:t,/g,"{finalUrl:location.href,collected:new Date().toISOString(),t:t,")
-  .replace("{ t: t,","{ finalUrl:location.href,collected:new Date().toISOString(),t:t,");
+  .replace(/\{\s*t:t,/g,"{finalUrl:nxUrl.href,collected:new Date().toISOString(),t:t,")
+  .replace("{ t: t,","{ finalUrl:nxUrl.href,collected:new Date().toISOString(),t:t,")
+  .replace(/d:\s*d,/g,"d:nxDescription||d,");
  const guide=full(region(ui,"(function installTikTokGuide()","  // MOTOR CINEMA GSAP"))+"})();";
  const bookmark=full(region(html,'id="nxBmLink"',' onclick="alert').split('href="')[1].split('"')[0].replaceAll("&amp;","&").replaceAll("&quot;",'"'));
  const capture=region(ui,"    function receive()","    // payload {t,d,s,i,x}");
