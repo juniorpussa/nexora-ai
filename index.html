@@ -1840,31 +1840,35 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
                       <option value="universal">✨ Universal — CTA: "Clique no botão aqui embaixo e garanta o seu agora!"</option>
                     </select>
                   </div>
-                  <details id="nxReview"><summary>Roteiro V13.2 para vídeo já aprovado</summary>
-                    <p>Confirme as informações do anúncio e da cena inicial. A geração de texto não cria voz.</p>
-                    <p id="nxContext"></p>
-                    <label><input id="nxOffer" type="checkbox"> Preço ou promoção da ficha conferidos e vigentes</label>
-                    <select id="nxStrategy" aria-label="Estratégia adicional com evidência">
-                      <option value="">Automática</option>
-                      <option value="P02" data-proof="objection">Objeção</option>
-                      <option value="P03" data-proof="pain">Dor</option>
-                      <option value="P04" data-proof="before_after">Antes e depois demonstrado</option>
-                      <option value="P06" data-proof="review">Review fundamentado</option>
-                      <option value="P07" data-proof="reviews_verified">Prova social verificada</option>
-                      <option value="P08" data-proof="comparison">Comparação comprovada</option>
-                      <option value="P09" data-proof="gift">Presente</option>
-                      <option value="P10" data-proof="real_test">Teste registrado</option>
-                    </select>
-                    <input id="nxHook" placeholder="Gancho adicional comprovado na fonte" aria-label="Gancho com evidência">
-                    <input id="nxSource" placeholder="Fonte do SKU" aria-label="Fonte do SKU">
-                    <input id="nxFeature" placeholder="Diferencial confirmado" aria-label="Diferencial">
-                    <input id="nxBenefit" placeholder="Benefício permitido" aria-label="Benefício">
-                    <input id="nxScene" placeholder="O que aparece na abertura?" aria-label="Cena inicial">
-                    <select id="nxDest" aria-label="Destino confirmado"><option value="sacolinha">Sacolinha</option><option value="carrinho">Carrinho</option><option value="chat">WhatsApp</option><option value="direct">Direct</option><option value="bio">Bio</option><option value="loja">Loja</option></select>
-                    <label><input type="checkbox" id="nxVerified"> Conferi fonte, cena, diferencial, benefício e destino deste produto.</label>
+                  <details id="nxReview"><summary>Revisão comercial V13.4 • vídeo aprovado</summary>
+                    <script src="/commercial-134.js"></script>
+                    <script src="/capture-134.js"></script>
+                    <p id="nxStatus" role="status">Aguardando importação</p>
+                    <pre id="nxContext" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre>
+                    <button type="button" id="nxManual">Iniciar nova ficha manual</button>
+                    <div id="nxFacts"></div>
+                    <label>Prova na cena<select id="nxProof"><option value="">Sem prova adicional</option><option value="beforeAfter">Antes e depois</option><option value="review">Review</option><option value="comparison">Comparação</option><option value="gift">Presente</option><option value="test">Demonstração</option></select></label>
+                    <input id="nxProofText" placeholder="Trecho da cena que contém a prova">
+                    <label>Fonte ou código do SKU<input id="nxSource"></label>
+                    <label>Diferencial confirmado<input id="nxFeature"></label>
+                    <label>Benefício permitido<input id="nxBenefit"></label>
+                    <label>Cena inicial e evidências visíveis<textarea id="nxScene"></textarea></label>
+                    <label>Vídeo aprovado ou arquivo de Importar Vídeo<input type="file" id="nxApproved" accept="video/mp4"></label>
+                    <label>Destino<select id="nxDest"></select></label>
+                    <label><input type="checkbox" id="nxIdentity"> Conferi a identidade das fontes e do SKU</label>
+                    <label><input type="checkbox" id="nxPolicy"> Revisei restrições e contraindicações</label>
+                    <label><input type="checkbox" id="nxReviews"> Validei as avaliações na fonte</label>
+                    <label><input type="checkbox" id="nxOffer"> Oferta confirmada até <input type="datetime-local" id="nxOfferUntil"></label>
+                    <label><input type="checkbox" id="nxBaseReview"> Aprovei a base sem voz ou legendas e conferi as cenas</label>
+                    <label><input type="checkbox" id="nxVerified"> Conferi os argumentos selecionados, a fonte e o destino</label>
+                    <button type="button" id="nxPlan">Analisar contexto sem custo de IA</button>
                     <div id="nxResult" aria-live="polite"></div>
-                    <label>Vídeo aprovado<input type="file" id="nxApproved" accept="video/mp4"></label>
-                    <button type="button" id="nxPlan">Avaliar roteiros sem gerar voz</button>
+                    <details><summary>Voz definitiva e revisão</summary>
+                      <label>Arquivo de voz<input type="file" id="nxVoiceFile" accept="audio/*"></label>
+                      <label>JSON de alinhamento, revisão auditiva e mapa de cenas<input type="file" id="nxAlignment" accept=".json"></label>
+                      <button type="button" id="nxCheckVoice">Validar e aprovar a voz ouvida</button>
+                      <button type="button" id="nxCaptions">Preparar legendas e exportação local</button>
+                    </details>
                   </details>
                   <script defer src="/nexora-132.js"></script>
                   <label for="inlineProductName" style="color:#fde047;">Qual é o produto? <span class="req-tag">OBRIGATÓRIO P/ GERAR NARRAÇÃO</span></label>

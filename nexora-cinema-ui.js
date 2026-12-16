@@ -2272,7 +2272,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
       }
       return null;
     }
-    async function autoPickMainPhoto(urls, inlineData) {
+    async function autoPickMainPhoto(urls, inlineData, commercialTicket) {
       const items = $("nxCaptureGallery") ? Array.from($("nxCaptureGallery").children) : [];
       const cand = [];
       const buildBtnEl = $("btnBuild");
@@ -2284,7 +2284,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
         return a ? { idx: i, file: f, a } : null;
       }));
       got.forEach((r) => { if (r.status === "fulfilled" && r.value) cand.push(r.value); });
-      if (!cand.length) { capStatus("Não consegui baixar as fotos capturadas — escolha manualmente em \"Trocar foto escolhida pela IA\".", "#fbbf24"); return; }
+      if (!cand.length) { window.NXCapture134?.finish(commercialTicket,null); capStatus("Não consegui baixar as fotos capturadas — escolha manualmente em \"Trocar foto escolhida pela IA\".", "#fbbf24"); return; }
       cand.sort((x, y) => y.a.clean - x.a.clean);
       let best = cand[0];
       let multiSet = new Set();
@@ -2298,6 +2298,10 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
         const t = await triagePhotos(cand.map((c) => c.file));
         if (t && t.ok) {
           triage = t;
+          if(window.NXCapture134?.current(commercialTicket)){
+            const extracted=window.NXCapture134.start("page");
+            window.NXCapture134.finish(extracted,t);
+          }
           (Array.isArray(t.multiUnitIndexes) ? t.multiUnitIndexes : []).forEach((mi) => {
             if (cand[mi]) multiSet.add(cand[mi].idx);
           });
@@ -2361,6 +2365,7 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
         : cand.filter((c) => c !== best).sort((x, y) => y.a.spec - x.a.spec).slice(0, 3);
       if (others.length) {
         others.forEach((o) => badge(items[o.idx], "📋 Print de specs", "#fde047"));
+        if(window.NXCapture134?.current(commercialTicket))window.NXCapture134.queuePrint();
         setTimeout(() => { try { injectFiles("nxShotsInput", others.map((o) => o.file)); } catch {} }, 150);
       }
       if (!triage) await autopilotFillFields(best.file, others.map((o) => o.file));
@@ -2449,7 +2454,10 @@ window.NX_CACHE_VERSION = "v184"; // cache de kit/clipes/cenas invalidado
         attributes:p.attributes, restrictions:p.restrictions, t: cleanText(p.t, 160), d: cleanText(p.d, 500), s: cleanText(p.s, 400) };
       const inlineList = Array.isArray(p.x) ? p.x.map((v) => (typeof v === "string" && /^data:image\//.test(v) ? v : "")) : [];
       renderGallery(urls, inlineList);
-      autoPickMainPhoto(urls, inlineList);
+      const commercialTicket=window.NXCapture134?.gallery(p);
+      autoPickMainPhoto(urls, inlineList, commercialTicket).then(
+        ()=>window.NXCapture134?.finish(commercialTicket,{}),
+        ()=>window.NXCapture134?.finish(commercialTicket,null));
       $("nxBmBox")?.scrollIntoView({ behavior: "smooth", block: "center" });
       capStatus(`Capturado: ${name || "produto"} • ${urls.length} foto(s). Escolha "⭐ Foto Principal" e, se quiser, "🔍 + Print (Specs)".`, "#86efac");
       const chk = $("enableVideoVoiceover");
