@@ -33,32 +33,22 @@ async function upload(req,dir,id){
  need(photos.length<=12&&photos.every(f=>f.size&&f.size<=12<<20)&&baseFile?.size,"ENVIE_BASE_E_IMAGENS");
  const url=Source.address(val("url")).href;
  const inbound=JSON.parse(val("record")||"null");
- let record;
- if(inbound?.finalUrl&&Source.fresh(inbound.collected,7)&&Source.complete({title:inbound.title||inbound.t,description:inbound.description||inbound.d,props:inbound.props||inbound.s,images:inbound.images||inbound.i})){
-  const cached=path.join(dir,Source.hash(url)+".listing.json");
-  const trusted=fs.existsSync(cached)&&JSON.parse(fs.readFileSync(cached,"utf8"));
-  const candidate=Source.normalize(inbound,url);
-  if(trusted&&Source.hash(trusted)===Source.hash(candidate))record=trusted;
-  else {
-   need(!trusted||!Source.fresh(trusted.collected,7)||trusted.productId===candidate.productId,"SKU_DIVERGENTE");
-   need(val("confirmedSource")==="on","CONFIRME_A_CAPTURA");
-   record={...candidate,source:"captura confirmada pelo proprietário"};
-  }
- }else {
-  const key=path.join(dir,Source.hash(url)+".listing.json");
-  const saved=fs.existsSync(key)&&JSON.parse(fs.readFileSync(key,"utf8"));
-  record=saved&&saved.origin===url&&Source.fresh(saved.collected,7)&&(val("documentation")==="on"||Source.complete(saved))?saved:await Source.lookup(url,{dir});
+ // A redação consome somente o resultado entregue ao painel.
+ const savedPath=path.join(dir,Source.hash(url)+".listing.json");
+ const saved=fs.existsSync(savedPath)&&JSON.parse(fs.readFileSync(savedPath,"utf8"));
+ const source=inbound||saved;
+ need(source&&!source.blocked&&!source.pending&&!source.processing&&!source.loading,"AGUARDE_CARREGAMENTO");
+ const record=Source.normalize({...source,collected:source.collected||new Date().toISOString(),productName:source.productName||title},url);
+ if(saved&&Source.fresh(saved.collected,7))need(saved.productId===record.productId,"SKU_DIVERGENTE");
+ if(!saved||Source.hash(saved)!==Source.hash(record)){
+  need(val("confirmedSource")==="on","CONFIRME_A_CAPTURA");
+  record.source="captura confirmada pelo proprietário";
  }
- const docs=photos.filter(f=>!/^preview-/.test(f.name));
- if(!Source.complete(record)){
-  need(val("documentation")==="on"&&val("confirmedSource")==="on"&&docs.length,"FALTAM_DESCRIÇÃO_OU_ESPECIFICAÇÕES");
-  record.documents=await Promise.all(docs.map(async f=>M.hash(Buffer.from(await f.arrayBuffer()))));
- }
- const page=Source.evidence(record,title);
  const images=[];
  const api=require("./original.cjs").original();
  const originals=new Map();
- for(const link of record.images){
+ for(const [index,link] of record.images.entries()){
+  if(photos.some(f=>f.name==="preview-"+index+".jpg"))continue;
   const ref=path.join(dir,Source.hash(link)+".photo.json");
   let photo=fs.existsSync(ref)&&JSON.parse(fs.readFileSync(ref,"utf8"));
   if(!photo||!Source.fresh(photo.collected,7)||!photo.originalFile||!fs.existsSync(path.join(dir,photo.originalFile))){
@@ -76,6 +66,8 @@ async function upload(req,dir,id){
  }
  images.push(...originals.values());
  need(images.length&&images.length<=12,"CONFIRME_GALERIA_ATÉ_12_FOTOS");
+ if(!Source.complete(record))record.documents=images.map(x=>x.original);
+ const page=Source.evidence(record,title);
  const base=M.inspectBase(dir,Buffer.from(await baseFile.arrayBuffer()));
  return {id,url,page,title,listing,platform,destination,capture,base,images,stage:"importado"};
 }
@@ -137,7 +129,13 @@ async function start(root){
     }
     if(route==="/import"){
      const key=crypto.randomUUID(),s=await upload(req,dir,key);
-     M.protect();await store.save(owner,key,0,s);return json({id:key});
+     const {id:unused,...snapshot}=s;
+     const signature=Source.hash(snapshot);
+     for(const project of await store.list(owner)){
+      const prior=await store.load(owner,project.id);
+      if(prior.state.signature===signature)return json({id:project.id});
+     }
+     M.protect();await store.save(owner,key,0,{...s,signature});return json({id:key});
     }
     need(row&&route==="/advance","ACESSO");
     const b=JSON.parse(await body(req,65536));

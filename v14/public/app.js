@@ -49,9 +49,23 @@ async function init(){
  const id=new URLSearchParams(location.search).get("id");
  if(!id){
   if(opener){
+   let guard;
    window.addEventListener("message",async e=>{
     if(e.origin!==location.origin||e.source!==opener||e.data?.type!=="nx14-capture")return;
     const d=e.data;
+    const live=opener.NXCapture134?.snapshot();
+    if(live&&(live.pending||live.state!==opener.NXProduct134.phases[2]||JSON.stringify(live.sources)!==JSON.stringify(d.sources)))return report(Error("Aguarde o produto atual e reabra a revisão."));
+    window.nxClearCapture();
+    guard?.abort();
+    guard=new AbortController();
+    if(live){
+     const before=JSON.stringify(live);
+     form.addEventListener("submit",evt=>{
+      if(opener&&!opener.closed&&before!==JSON.stringify(opener.NXCapture134.snapshot())){
+       evt.preventDefault();evt.stopImmediatePropagation();report(Error("Produto atualizado. Reabra a revisão."));
+      }
+     },{capture:true,signal:guard.signal});
+    }
     capture=d.sources;form.elements.title.value=d.title;form.elements.listing.value=d.listing;
     if(d.record&&(d.record.title||d.record.t||d.record.pageTitle))window.NX_HANDLE_CAPTURE(d.record,d.url||d.record.finalUrl);
     else if(d.url)form.elements.url.value=d.url;
@@ -59,13 +73,13 @@ async function init(){
     form.elements.url.value ||= d.listing?.match(/https:\/\/(?:[\w.]+\.)?tiktok\.com\/[^\s]+/i)?.[0]||"";
     const files=new DataTransfer(),images=new DataTransfer();
     if(d.file)files.items.add(d.file);
-    for(const url of d.prints)if(typeof data==="string"&&/^data:image\/(jpeg|png|webp);base64,/.test(url)){
+    for(const url of d.prints||[])if(typeof url==="string"&&/^data:image\/(jpeg|png|webp);base64,/.test(url)){
      const bytes=Uint8Array.from(atob(url.split(",")[1]),c=>c.charCodeAt(0));
      images.items.add(new File([bytes],"print.jpg",{type:"image/jpeg"}));
     }
     form.elements.base.files=files.files;if(images.files.length){for(const f of form.elements.images.files)images.items.add(f);form.elements.images.files=images.files;}
     details("Captura recebida",capture);
-    form.elements.title.oninput=()=>{capture=[];form.elements.images.value="";form.elements.base.value="";form.elements.listing.value="";form.elements.url.value="";view.replaceChildren()};
+    form.elements.title.oninput=()=>{record=null;capture=[];form.elements.images.value="";form.elements.base.value="";form.elements.listing.value="";form.elements.url.value="";view.replaceChildren()};
    });
    opener.postMessage("nx14-ready",location.origin);
   }
@@ -142,12 +156,13 @@ async function init(){
    const el=add("input","",add("label",k));el.type="number";el.min=0;el.max=10;el.step=.1;comparison[k]=el;
   }
  }
- const confirm=check(["Autorizo analisar as imagens e o anúncio dentro do teto aprovado.","Confirmei identidade, fatos, restrições e destino.","Conferi as cenas e autorizo a redação e a auditoria pelo Opus 4.6.","Aprovo a seleção e autorizo uma narração.","Ouvi a narração e aprovo a voz selecionada e a composição de teste.","Assisti ao MP4 completo no celular, conferi o cinema e a mixagem e aprovo a entrega."][i],"confirm");
+ const retry=i===3&&s.candidates[0].reasons.length>0;
+ const confirm=check(["Autorizo analisar as imagens e o anúncio dentro do teto aprovado.","Confirmei identidade, fatos, restrições e destino.","Conferi as cenas e autorizo a redação e a auditoria pelo Opus 4.6.",retry?"Autorizo revisar apenas o roteiro reprovado pelo Opus.":"Aprovo a seleção e autorizo uma narração.","Ouvi a narração e aprovo a voz selecionada e a composição de teste.","Assisti ao MP4 completo no celular, conferi o cinema e a mixagem e aprovo a entrega."][i],"confirm");
  function next(){
   if(!confirm.checked)return report(Error("Confirme a revisão antes de continuar."));
-  submit("/advance?id="+s.id,JSON.stringify({revision:s.revision,confirm:true,index:$("[name=choice]:checked")?.value,selected:[...document.querySelectorAll("[name=selected]:checked")].map(x=>+x.value),proof:!!$("[name=proof]:checked"),until:$("[type=datetime-local]")?.value?new Date($("[type=datetime-local]").value).toISOString():null,comparison:Object.fromEntries(Object.entries(comparison).map(([k,v])=>[k,+v.value])),scores:Object.fromEntries(Object.entries(scores).map(([k,v])=>[k,+v.value]))}));
+  submit("/advance?id="+s.id,JSON.stringify({revision:s.revision,confirm:true,retry,index:$("[name=choice]:checked")?.value,selected:[...document.querySelectorAll("[name=selected]:checked")].map(x=>+x.value),proof:!!$("[name=proof]:checked"),until:$("[type=datetime-local]")?.value?new Date($("[type=datetime-local]").value).toISOString():null,comparison:Object.fromEntries(Object.entries(comparison).map(([k,v])=>[k,+v.value])),scores:Object.fromEntries(Object.entries(scores).map(([k,v])=>[k,+v.value]))}));
  }
- const btn=add("button",["Analisar anúncio","Analisar cenas","Redigir e auditar","Gerar voz","Compor na resolução original","Liberar download"][i]);
+ const btn=add("button",["Analisar anúncio","Analisar cenas","Redigir e auditar",retry?"Revisar roteiro":"Gerar voz","Compor na resolução original","Liberar download"][i]);
  btn.onclick=()=>next();
  if(!s.enabled&&i<4){btn.disabled=true;statusLine.textContent="IA bloqueada até validar tarifas, acesso à mídia e aprovação do orçamento deste projeto."}
 }

@@ -12,24 +12,31 @@ const comparison=["Movimento corporal contínuo e natural","Fidelidade de produt
 const vocal="clarity pronunciation energy naturalness rhythm noCuts cta balance".split(" ");
 const D=require("./direction.cjs");
 const fields="title brand manufacturer category niche description specs features materials ingredients dimensions weight quantity yield benefits differences pain audience uses instructions restrictions price previousPrice discount coupon shipping conditions reviews".split(" ").concat(D.extra);
+function commercialData(r={}){
+ const keys="title brand description props productName specsSummary visualDescription macroDetail restrictions pageTitle niche features composition materials dimensions capacity benefits differences uses".split(" ");
+ return {...Object.fromEntries(keys.filter(k=>r[k]!=null).map(k=>[k,r[k]])),variant:r.skus?.find(v=>v.id&&v.id===r.selectedSku)};
+}
 async function analyze(s,ai){
- const images=s.images,page=await Source.collect(s);
+ need(!s.pending&&!s.processing&&!s.loading&&(!s.state||s.state===C.phases[2]),"AGUARDE_CARREGAMENTO");
+ const images=s.images,page=s.page;
+ need(page&&page.origin===s.url&&[10,15,20,30].includes(s.base.sec),"DADOS_NÃO_CARREGADOS");
+ Source.valid(page,s.title);
  need(images.length,"FOTOS_OBRIGATÓRIAS");
  const docs=page.record?.documents||[];
  need(docs.every(hash=>images.some(i=>i.original===hash)),"DOCUMENTO_AUSENTE");
- const result=await ai.chat(vision,'Use apenas a variante selecionada. Outras variantes servem exclusivamente para distinguir versões. Examine versão, peso, SKU, embalagem e restrições. Reprove divergências ou identidade incerta. Retorne strategyAnalysis com comprador, motivação, dor, desejo, benefício principal, diferencial, objeções, gancho, estrutura e CTA. Classifique cada fato em classification (fonte, embalagem, documentação, inferência, ausente). Apenas texto literal legível na embalagem ou documentação autorizada comprova fatos de imagem. Não use resumos de IA, notas ou exemplos como fonte de alegações. Confirme identidade exata do produto entre página e fotos em matches booleano. Leia cada imagem e a página, inclusive composição, variantes, capacidade, cores, acessórios, vídeos, garantia, avaliações, comentários, perguntas, advertências e ofertas. Agrupe detalhes adicionais em specs e restrictions. Use somente fatos explícitos. Para página cite trecho literal. Não trate captura auxiliar como prova independente. Extraia textos, embalagem, cor, marca, material visível, uso e diferenciais. Separe observação de publicidade. Sem inferir resultados. JSON {matches:boolean,strategyAnalysis:{},observations:["uma descrição detalhada por imagem"],facts:[{key,value,origin,evidence,classification}]}. origin é índice da imagem desde 0 ou -1 para anúncio. evidence é o trecho ou detalhe visível. Campos '+fields.join(", "),
- {title:s.title,page:{url:page.url,collected:page.collected,text:page.text,source:page.record?.source,productId:page.record?.productId,selectedSku:page.record?.selectedSku,skus:page.record?.skus,extraction:page.record?.extraction},documentationIndexes:images.flatMap((x,i)=>docs.includes(x.original)?[i]:[]),platform:s.platform,duration:s.base.sec,notasAuxiliares:s.listing,capture:s.capture},images.map(x=>x.originalFile||x.file));
+ const result=await ai.chat(vision,'Use benefícios literais observáveis como benefits, inclusive diferenciais objetivos do rótulo, sem presumir efeitos. Use apenas a variante selecionada. Outras variantes servem exclusivamente para distinguir versões. Examine versão, peso, SKU, embalagem e restrições. Reprove divergências ou identidade incerta. Retorne strategyAnalysis com comprador, motivação, dor, desejo, benefício principal, diferencial, objeções, gancho, estrutura e CTA. Classifique cada fato em classification (fonte, embalagem, documentação, inferência, ausente). Apenas texto literal legível na embalagem ou documentação autorizada comprova fatos de imagem. Não use resumos de IA, notas ou exemplos como fonte de alegações. Confirme identidade exata do produto entre página e fotos em matches booleano. Leia cada imagem e a página, inclusive composição, variantes, capacidade, cores, acessórios, vídeos, garantia, avaliações, comentários, perguntas, advertências e ofertas. Agrupe detalhes adicionais em specs e restrictions. Use somente fatos explícitos. Para página cite trecho literal. Não trate captura auxiliar como prova independente. Extraia textos, embalagem, cor, marca, material visível, uso e diferenciais. Separe observação de publicidade. Sem inferir resultados. JSON {matches:boolean,strategyAnalysis:{},observations:["uma descrição detalhada por imagem"],facts:[{key,value,origin,evidence,classification}]}. origin é índice da imagem desde 0 ou -1 para anúncio. evidence é o trecho ou detalhe visível. Campos '+fields.join(", "),
+ {title:s.title,page:{url:page.url,collected:page.collected,text:page.text,source:page.record?.source,productId:page.record?.productId,selectedSku:page.record?.selectedSku,dados:commercialData(page.record),destino:s.destination,extraction:page.record?.extraction},documentationIndexes:images.flatMap((x,i)=>docs.includes(x.original)?[i]:[]),platform:s.platform,duration:s.base.sec,notasAuxiliares:s.listing,capture:s.capture},images.map(x=>x.originalFile||x.file));
  Policy.receipt(result);
  need(result.matches===true&&result.observations?.length===images.length&&result.observations.every(x=>typeof x==="string"&&x.trim())&&Array.isArray(result.facts),"IMAGENS_INCOMPLETAS");
  const facts=result.facts.filter(f=>fields.includes(f.key)&&typeof f.value==="string"&&f.value.trim()&&typeof f.evidence==="string"&&f.evidence.trim()&&Number.isInteger(f.origin)&&f.origin>=-1&&f.origin<images.length);
  const verified=facts.filter(f=>f.origin===-1?page.text.includes(f.evidence)&&(!page.record||f.classification==="fonte"&&f.evidence.trim().length>=3):["embalagem","documentação"].includes(f.classification)&&!["price","previousPrice","discount","coupon","shipping","conditions","reviews",...D.extra].includes(f.key));
- need(verified.some(f=>f.key!=="title"&&(docs.length?f.origin>=0&&docs.includes(images[f.origin].original)&&f.classification==="documentação":f.origin===-1)),"SEM_DADOS_DA_PÁGINA");
+ need(verified.some(f=>f.key!=="title"&&(docs.length?f.origin>=0&&docs.includes(images[f.origin].original)&&["embalagem","documentação"].includes(f.classification):f.origin===-1)),"SEM_DADOS_DA_PÁGINA");
  return {...s,page,productAnalysis:result,observations:result.observations,facts:verified,stage:"produto"};
 }
 async function consolidate(s,b,ai){
  Source.valid(s.page,s.title);Policy.receipt(s.productAnalysis);
  const selected=s.facts.filter((_,i)=>b.selected?.includes(i));
- need(selected.some(f=>f.key!=="title"&&(s.page.record?.documents?s.page.record.documents.includes(s.images[f.origin]?.original)&&f.classification==="documentação":f.origin===-1))&&selected.some(f=>f.key==="benefits")&&b.confirm===true,"CONFIRME_AS_FONTES");
+ need(selected.some(f=>f.key!=="title"&&(s.page.record?.documents?s.page.record.documents.includes(s.images[f.origin]?.original)&&["embalagem","documentação"].includes(f.classification):f.origin===-1))&&selected.some(f=>f.key==="benefits")&&b.confirm===true,"CONFIRME_AS_FONTES");
  const groups=[{},{}];
  for(const f of selected)(groups[+(f.origin>=0)][f.key]??=[]).push(f.value);
  const sources=[C.source("manual",{title:s.title}),C.source("page",groups[0]),C.source("photo",groups[1])];
@@ -44,17 +51,18 @@ async function consolidate(s,b,ai){
  product.cta=Policy.cta(product.platform,product.destination);product.words=D.plan(product).timing.word_target;
  const data=await ai.chat(vision,'Analise os quadros na ordem. Confirme marca, versão, peso e embalagem exatos quando visíveis e rejeite conflitos. Identifique presença do produto, ação, demonstrações, marcas e regiões livres. Informe hasCommercialCaptions como true se houver legenda ou CTA comercial gravada em qualquer quadro. JSON {hasCommercialCaptions:false,matches:true,ctaMoment:"",frames:[{description:"",boxes:[[x1,y1,x2,y2]]}]}. matches apenas para produto compatível. Normalize a largura para 1080 e a altura para 1920 em qualquer formato. Caixas nessas coordenadas de rostos, produto, rótulos e textos. Use [] se não há obstáculos.',{product,times:frames.map(x=>x.time)},frames.map(x=>x.file));
  need(data.hasCommercialCaptions===false,"BASE_COM_LEGENDAS_OU_INCONCLUSIVA");
- need(data.matches===true&&data.frames?.length===frames.length&&data.ctaMoment,"CENAS_INCOMPATÍVEIS");
+ need(data.matches===true&&data.frames?.length===frames.length,"CENAS_INCOMPATÍVEIS");
  const scenes=frames.map(({start,end,time},i)=>{
   const {description,boxes}=data.frames[i];
   need(typeof description==="string"&&description.trim()&&Array.isArray(boxes)&&boxes.every(a=>Array.isArray(a)&&a.length===4&&a.every(Number.isFinite)&&a[0]>=0&&a[1]>=0&&a[2]<=1080&&a[3]<=1920&&a[0]<a[2]&&a[1]<a[3]),"CAIXAS_INVÁLIDAS");
   return {start,end,time,description,boxes};
  });
- const p=await prepare(scenes.map(x=>x.time+"s "+x.description).join("\n")+" CTA "+data.ctaMoment);
+ const p=await prepare(scenes.map(x=>x.time+"s "+x.description).join("\n")+" CTA "+(data.ctaMoment||"após o desejo, no encerramento da fala"));
  D.enrich(p,selected,review);
  p.evidence=selected.filter(f=>!D.extra.includes(f.key)&&!["price","discount","previousPrice","shipping","coupon","conditions","reviews"].includes(f.key)||p.facts.some(x=>x.key===f.key&&x.value===f.value));p.visual=s.observations;p.contextVersion=14;
  p.cta=Policy.cta(p.platform,p.destination);p.words=D.plan(p).timing.word_target;
  p.strategyAnalysis=s.productAnalysis.strategyAnalysis;
+ p.loaded={data:commercialData(s.page.record),capture:s.capture,notes:s.listing,images:s.images.map(x=>x.original)};
  p.collected=s.page.collected;p.pageHash=s.page.digest;
  return {...s,p,scenes,sceneAnalysis:data,stage:"cenas"};
 }
@@ -63,6 +71,7 @@ async function advance(s,b,ai,dir){
  if(s.stage==="importado")need(b.confirm===true,"APROVAÇÃO_NECESSÁRIA");
  if(s.stage==="importado")return analyze(s,ai);
  if(s.stage==="produto")return consolidate(s,b,ai);
+ if(b.retry&&s.stage==="roteiro"&&b.confirm===true)return Policy.refine(s,ai);
  need(!b.retry,"RODADA_ENCERRADA");
  if(s.stage==="cenas"){need(b.confirm===true,"APROVAÇÃO_NECESSÁRIA");return Policy.compose(s,ai)}
  Policy.verify(s);
