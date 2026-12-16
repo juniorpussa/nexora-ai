@@ -52,7 +52,7 @@ function compact(audio,dir){
   }
   cuts.push([a,b]);
  }
- cut(0,words[0].start-.035);
+ cut(0,words[0].start-.02);
  for(let i=1;i<words.length;i++)if(words[i].start-words[i-1].end>.20)cut(words[i-1].end+.075,words[i].start-.065);
  cut(words.at(-1).end+.12,pcm.length/96000);
  if(!cuts.length)return audio;

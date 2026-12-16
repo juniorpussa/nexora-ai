@@ -32,7 +32,8 @@ try{
  execFileSync("ffmpeg",["-v","error","-f","s16le","-ar","48000","-i","pipe:0",path.join(dir,"fala.wav")],{input:pcm});
  const v=require("../v14/pauses.cjs").compact({file:"fala.wav",words:[{start:.5,end:1},{start:1.6,end:2.1}]},dir);
  assert.equal(v.cuts.length,3);
- assert(Math.abs(v.words[1].start-v.words[0].end-.24)<.001);
- assert(Math.abs(v.duration-1.45)<.001);
+ assert(Math.abs(v.words[0].start-.02)<.001);
+ assert(Math.abs(v.words[1].start-v.words[0].end-.14)<.001);
+ assert(Math.abs(v.duration-1.28)<.001);
  console.log("Silêncios reduzidos e tempos realinhados");
 }finally{fs.rmSync(dir,{recursive:true,force:true})}
