@@ -105,7 +105,7 @@ function providers(store,owner,id,dir,env=process.env){
     d=>scribe(d,audio.duration),true);
   const {url,...local}=audio;
   aligned.words=require("./pauses.cjs").refineFile(aligned.words,path.join(dir,local.file));
-  return require("./pauses.cjs").compact({...local,...aligned,model,settings:payload.voice_setting,source:"scribe-v2"},dir);
+  const pauses=require("./pauses.cjs");return pauses.fit(pauses.compact({...local,...aligned,model,settings:payload.voice_setting,source:"scribe-v2"},dir),dir,state.p.duration);
  }
  const api=Object.freeze({chat,speak,enabled,authenticate});
  return api;

@@ -6,9 +6,11 @@ function dimensions({width:w,height:h}){
   if(width*h===height*w)return {width,height};
  throw Error("PROPORÇÃO_NÃO_SUPORTADA");
 }
+// Avanços da NexoraCaption-Bold em unidades da fonte (métricas Win do libass).
+const widths={"\u0000":0,"\r":283," ":283,"!":289,"\"":437,"#":720,"$":638,"%":877,"&":728,"'":230,"(":357,")":358,"*":434,"+":599,",":262,"-":386,".":262,"/":392,"0":679,"1":392,"2":590,"3":592,"4":689,"5":595,"6":637,"7":620,"8":660,"9":637,":":262,";":262,"<":599,"=":599,">":599,"?":589,"@":1035,"A":766,"B":765,"C":724,"D":826,"E":671,"F":639,"G":771,"H":808,"I":328,"J":541,"K":740,"L":604,"M":955,"N":808,"O":844,"P":732,"Q":844,"R":735,"S":638,"T":618,"U":788,"V":746,"W":1163,"X":714,"Y":676,"Z":671,"[":368,"\\":392,"]":368,"^":600,"_":500,"`":600,"a":617,"b":690,"c":591,"d":692,"e":631,"f":387,"g":700,"h":691,"i":301,"j":307,"k":655,"l":301,"m":1049,"n":691,"o":655,"p":690,"q":690,"r":431,"s":531,"t":435,"u":687,"v":598,"w":937,"x":595,"y":598,"z":543,"{":391,"|":309,"}":391,"~":599," ":283,"¡":289,"¢":591,"£":668,"¤":700,"¥":736,"¦":309,"§":522,"¨":600,"©":785,"ª":412,"«":568,"¬":599,"®":785,"¯":600,"°":418,"±":599,"²":430,"³":430,"´":600,"µ":690,"¶":686,"·":302,"¸":600,"¹":430,"º":427,"»":568,"¼":1044,"½":1044,"¾":1044,"¿":589,"À":766,"Á":766,"Â":766,"Ã":766,"Ä":766,"Å":766,"Æ":1080,"Ç":724,"È":671,"É":671,"Ê":671,"Ë":671,"Ì":328,"Í":328,"Î":328,"Ï":328,"Ð":839,"Ñ":808,"Ò":844,"Ó":844,"Ô":844,"Õ":844,"Ö":844,"×":599,"Ø":844,"Ù":788,"Ú":788,"Û":788,"Ü":788,"Ý":676,"Þ":732,"ß":693,"à":617,"á":617,"â":617,"ã":617,"ä":617,"å":617,"æ":996,"ç":591,"è":631,"é":631,"ê":631,"ë":631,"ì":301,"í":301,"î":301,"ï":301,"ð":614,"ñ":691,"ò":655,"ó":655,"ô":655,"õ":655,"ö":655,"÷":599,"ø":655,"ù":687,"ú":687,"û":687,"ü":687,"ý":598,"þ":690,"ÿ":598};
 function layout(words,size,max){
  const items=words.map(w=>w.word.toUpperCase());
- const fits=a=>a.length<=4&&N.estW(a.join(" "),size)*.74<=max-12;
+ const fits=a=>a.length<=4&&Array.from(a.join(" ")).reduce((n,c)=>n+(widths[c]||1100),0)*size*.90/1562<=max-20;
  if(fits(items))return [items];
  for(const n of [...new Set([Math.ceil(items.length/2),Math.floor(items.length/2),1,2,3,4])]){
   if(n>=items.length||items.length>=4&&Math.min(n,items.length-n)<2)continue;
@@ -32,18 +34,28 @@ function build(words,cta,platform,scenes,sec,base){
  const yPx=positions.find(y=>y-half>=height*.5&&y+half<=height*(vertical ? .73 : .78)&&safe(y))||
  (base.reviewBand&&vertical&&base.reviewBand>=.74&&base.reviewBand<=.835&&safe(Math.round(base.reviewBand*height))&&Math.round(base.reviewBand*height));
  need(yPx,"NO_SAFE_CAPTION_POSITION");
+ // Escolhe a sequência de blocos inteira para não deixar termos isolados.
+ const fontPx=90,plan=[];
+ plan[first]={score:0};
+ for(let i=first-1;i>=0;i--){
+  for(let n=1;n<=Math.min(5,first-i);n++){
+   const j=i+n,tail=words[j-1],next=words[j];
+   const lines=layout(words.slice(i,j),fontPx,max);
+   if(!lines)break;
+   if(!plan[j])continue;
+   const stop=/[.!?,;:]$/.test(tail.word)||next.start-tail.end>.2;
+   const weak=/^(a|o|um|uma|de|do|da|e|que|com|sem|pra|na|no|por|em|seu|sua|é)$/i.test(tail.word);
+   const score=plan[j].score+2+Math.abs(3-n)*.6+(n===1?7:0)+(weak?6:0)+(stop?0:3)+
+    (scenes.some(s=>Math.abs(s.end-next.start)<.09)?0:.5);
+   if(!plan[i]||plan[i].score>score)plan[i]={score,n,lines};
+   if(stop)break;
+  }
+ }
  const cues=[],events=[];
  for(let i=0;i<words.length;){
   const action=i===first;
-  let n=action?words.length-i:Math.min(3,first-i);
-  if(!action)for(let j=1;j<n;j++)if(words[i+j].start-words[i+j-1].end>.22||/[.!?]$/.test(words[i+j-1].word)){n=j;break}
-  const fontPx=75;
-  let lines;
-  while(n){
-   lines=layout(words.slice(i,i+n),fontPx,max);
-   if(lines||action)break;
-   n--;
-  }
+  const n=action?words.length-i:plan[i]?.n;
+  const lines=action?layout(words.slice(i),fontPx,max):plan[i]?.lines;
   need(lines,"TEXTO_LARGO");
   const group=words.slice(i,i+n),start=group[0].start,end=action?sec:Math.min(group.at(-1).end+.06,words[i+n].start);
   need(!action||end-start>=1,"CTA_RÁPIDA");
@@ -62,7 +74,7 @@ function build(words,cta,platform,scenes,sec,base){
  }
  need(events.every((e,i)=>!i||events[i-1].end<=e.start),"SOBREPOSIÇÃO");
  let k=0;
- const ass=N.toAss(events).replace("Caption Bold","Caption").replace(",100,100,0,0,1,",",90,100,0,0,1,").replace("PlayResX: 1080","PlayResX: "+width).replace("PlayResY: 1920","PlayResY: "+height)
+ const ass=N.toAss(events).replace("Caption Bold","Caption").replace(",100,100,0,0,1,",",90,100,0,0,1,").replace(",1,4,2,5,",",1,6,1,5,").replace("PlayResX: 1080","PlayResX: "+width).replace("PlayResY: 1920","PlayResY: "+height)
   .replaceAll("\\pos(480,","\\pos("+x+",").replace(/\{\\an5/g,()=>"{\\fs"+events[k++].fontPx+"\\an5");
  need(k===events.length,"ASS_INVÁLIDO");
  return {width,height,cues,events,ass};

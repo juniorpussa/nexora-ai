@@ -39,11 +39,21 @@ function compact(audio,dir){
  function cut(start,end){
   const a=Math.ceil(start*48000),b=Math.floor(end*48000);
   if(b-a<2400||a<0||b>pcm.length/2)return;
-  for(let i=a;i<b;i++)if(Math.abs(pcm.readInt16LE(2*i))>90)return;
+  // Guardas entre palavras e RMS por janela evitam cortar consoantes suaves.
+  for(let i=a;i<b;i+=480){
+   const stop=Math.min(i+480,b);
+   let power=0;
+   for(let j=i;j<stop;j++)power+=pcm.readInt16LE(2*j)**2;
+   if(power/(stop-i)>280**2)return;
+  }
+  for(let i=0;i<144;i++){
+   if(a>144)pcm.writeInt16LE(Math.round(pcm.readInt16LE(2*(a-1-i))*i/144),2*(a-1-i));
+   if(b+144<pcm.length/2)pcm.writeInt16LE(Math.round(pcm.readInt16LE(2*(b+i))*i/144),2*(b+i));
+  }
   cuts.push([a,b]);
  }
- cut(0,words[0].start-.09);
- for(let i=1;i<words.length;i++)if(words[i].start-words[i-1].end>.35)cut(words[i-1].end+.12,words[i].start-.12);
+ cut(0,words[0].start-.035);
+ for(let i=1;i<words.length;i++)if(words[i].start-words[i-1].end>.20)cut(words[i-1].end+.075,words[i].start-.065);
  cut(words.at(-1).end+.12,pcm.length/96000);
  if(!cuts.length)return audio;
  let pos=0;const parts=[];
@@ -57,3 +67,19 @@ function compact(audio,dir){
  return {...audio,...M.decodeVoice(dir,wav),words:adjusted,cuts,originalFile:audio.file};
 }
 module.exports.compact=compact;
+
+// Ajuste exclusivo da voz. Desloca os tempos ASR pela mesma transformação.
+function fit(audio,dir,seconds){
+ const path=require("node:path"),M=require("./media.cjs"),{need}=require("../gates-134.cjs");
+ const words=audio.words;
+ need(words?.length&&words.at(-1).end<=audio.duration,"SEM_TIMESTAMPS");
+ const speed=Math.max(audio.duration/(seconds-.03),words.at(-1).end/(seconds-.31));
+ if(speed<=1)return audio;
+ need(speed<=1.18,"REVISAR_INTELIGIBILIDADE");
+ const wav=execFileSync("ffmpeg",["-v","error","-nostdin","-i",path.join(dir,audio.file),"-af","rubberband=tempo="+speed+":pitch=1:formant=preserved","-f","wav","pipe:1"],{maxBuffer:8<<20});
+ const adjusted=words.map(w=>({...w,start:w.start/speed,end:w.end/speed}));
+ const result=M.decodeVoice(dir,wav);
+ need(result.duration<=seconds&&result.duration>=adjusted.at(-1).end,"DURAÇÃO_VOZ");
+ return {...audio,...result,words:adjusted,speedRatio:speed,beforeFit:audio.file};
+}
+module.exports.fit=fit;
