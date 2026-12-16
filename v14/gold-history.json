@@ -1,0 +1,41 @@
+{
+  "baseline": "185f069",
+  "negative": [
+    {
+      "product": "Creatina Hardcore",
+      "model": "google/gemini-3.8-flash",
+      "id": "gen-1797459447-MzNd09gkWCyBH1Me4ogb",
+      "script": "Quer manter o foco no treino? A Creatina Hardcore Integralmédica garante sua suplementação diária com praticidade. São trezentos gramas com cem por cento creatina monohidratada em pó, zero açúcar e zero sódio. CLIQUE NA SACOLINHA AQUI EMBAIXO.",
+      "problem": "Pergunta genérica, seguida de lista de rótulo. Não liga uma meta pessoal à prova. Excede o tempo."
+    },
+    {
+      "product": "Mini processador",
+      "model": "google/gemini-3.8-flash",
+      "id": "gen-1797459459-bjMYjYstydQ9U29707Rf",
+      "script": "Você ainda pica tempero na faca todo dia? Olha só como esse Mini processador resolve essa etapa rapidinho direto no seu balcão. Ele tritura alho e cebola de um jeito muito simples e eficiente, deixando seus ingredientes prontos sem nenhum esforço. Chame no Direct agora!",
+      "problem": "A situação aproxima o ouvinte, mas “sem nenhum esforço” não tem prova. Falta mostrar o valor do tempo poupado."
+    },
+    {
+      "product": "Carregador portátil",
+      "model": "google/gemini-3.8-flash",
+      "id": "gen-1797459462-Nndd1VdlhG4RCv4TZ6ci",
+      "script": "Vai viajar e prefere não arriscar ficar sem celular? O Carregador portátil é a solução certa para você garantir energia onde estiver, sem depender de achar tomada pelo caminho. Ele oferece uma reserva de energia para viagens prática e confiável, para você registrar cada momento, consultar mapas e falar com quem precisa com total tranquilidade o dia todo. Peça agora pelo WhatsApp!",
+      "problem": "O mapa dá contexto, mas “o dia todo” promete autonomia sem medição. Mostre a ocasião sem garantir duração."
+    }
+  ],
+  "calibration": [
+    {
+      "script": "Você treina pra superar seus limites, não pra ficar no mesmo lugar! Leve essa dedicação pra sua suplementação com a Creatina Hardcore da Integralmédica: cem por cento creatina monohidratada! CLIQUE NA SACOLINHA AQUI EMBAIXO.",
+      "seconds": 9.5095
+    },
+    {
+      "script": "Você não treina pra ficar no mesmo lugar! Capricha também na suplementação com a Creatina Hardcore da Integralmédica. Trezentos gramas de creatina monohidratada. CLIQUE NA SACOLINHA AQUI EMBAIXO.",
+      "seconds": 9.24
+    },
+    {
+      "script": "Você treina pesado porque quer evoluir, né? Então capricha também na suplementação! Conheça a Creatina Hardcore da Integralmédica: trezentos gramas de creatina monohidratada, sem açúcar e sem sódio! CLIQUE NA SACOLINHA AQUI EMBAIXO.",
+      "seconds": 9.74
+    }
+  ],
+  "approvedIndex": 0
+}

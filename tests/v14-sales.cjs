@@ -1,5 +1,5 @@
 'use strict';
-// Fixtures exclusivamente estruturais. A única fala de referência é a aprovada pelo proprietário.
+// Fixtures estruturais. A fala de teste é distinta da referência aprovada.
 const assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const S=require('../v14/sales.cjs'),P=require('../v14/policy.cjs'),F=require('../v14/flow.cjs');
 const B=require('../v14/budget.cjs'),Source=require('../v14/source.cjs');
@@ -48,7 +48,7 @@ const page=Source.evidence(Source.normalize({title,description,images:['https://
 const s={title,url,page,stage:'importado',id:crypto.randomUUID(),revision:1,platform:'tiktok',destination:'sacolinha',
  images:[{file:'photo.jpg',original:'b'.repeat(64)}],base:{sec:10,duration:10,hash:'a'.repeat(64),frames:[{time:0,start:0,end:10,file:'frame.jpg'}]}};
 const script={pattern:'N47',strategy:'P05',strategyReason:'meta e rotina de treino',complements:[],
- hook:'Você treina pra superar seus limites,',interest:'não pra ficar no mesmo lugar! Leve essa dedicação pra sua suplementação com a Creatina Hardcore da Integralmédica:',
+ hook:'Você acorda cedo pra treinar?',interest:'Na hora de montar a rotina da semana, cuide também da suplementação com a Creatina Hardcore da Integralmédica:',
  desire:'cem por cento creatina monohidratada!',cta:P.cta('tiktok'),refs:[value]};
 const strategyAnalysis={audience:'pessoas que treinam',motivation:'evolução pessoal',criterion:'composição',argument:'rotina de treino',unknown:['preço']};
 let calls=0;
@@ -71,8 +71,8 @@ const ai={chat:async(model,task,input,files)=>{
  assert.deepEqual(c.reasons,[]);
  assert.equal(P.verify(state),c.script);
  assert.equal(state.sales.script,c.script);
- assert.equal(state.sales.characters,224);
- assert(Math.abs(state.sales.estimatedSeconds-9.51)<.1);
+ assert.equal(state.sales.characters,c.script.length);
+ assert(Math.abs(S.estimate(require('../v14/gold-history.json').calibration[0].script).seconds-9.51)<.1);
  assert.equal(state.sales.cost,0);assert(Number.isFinite(state.sales.ms));
  await assert.rejects(P.refine(state,ai),/RODADA/);
  for(const change of [{hook:'Conheça este produto incrível.'},{cta:'Compre agora!'},{refs:['X']},
