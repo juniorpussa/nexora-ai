@@ -170,3 +170,27 @@ $("nxCaptions").onclick=()=>run(async()=>{
  status("Preparado para FFmpeg local. Auditoria final pendente.");
 });
 })(globalThis);
+
+// A ponte só aparece com o serviço isolado montado na mesma origem.
+if(typeof window!=="undefined"&&window.NXCapture134&&window.fetch){
+ fetch("/v14/health").then(r=>r.ok&&r.json()).then(data=>{
+  const panel=document.getElementById("nxReview");
+  if(data?.version!==14||!panel)return;
+  const button=document.createElement("button");button.type="button";button.textContent="Revisar comercial na homologação";
+  button.onclick=()=>{
+   const snap=window.NXCapture134.snapshot();
+   if(snap.pending||snap.state!==window.NXProduct134.phases[2])return;
+   const get=id=>document.getElementById(id),value=id=>get(id)?.value||"";
+   const target=(value("selAdPlatformInline").replace("universal","site"))+"/"+value("nxDest");
+   const message={type:"nx14-capture",title:value("inlineProductName"),listing:value("nxSource")||value("productDetailHint"),sources:snap.sources,target,
+    file:get("nxApproved")?.files[0]||get("labVideoFile")?.files[0],prints:(window.NexoraPrints?.items||[]).map(x=>x.dataUrl)};
+   const child=window.open("/v14/","_blank");
+   function receive(e){
+    if(e.origin!==location.origin||e.source!==child||e.data!=="nx14-ready")return;
+    window.removeEventListener("message",receive);child.postMessage(message,location.origin);
+   }
+   window.addEventListener("message",receive);
+  };
+  panel.append(button);
+ }).catch(()=>{});
+}

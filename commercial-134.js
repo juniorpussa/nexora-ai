@@ -5,6 +5,7 @@ const phases=["Aguardando importação","Extraindo informações","Consolidando 
 const clean=v=>typeof v==="string"?v.trim().replace(/\s+/g," "):typeof v==="number"?String(v):"";
 const unique=a=>[...new Set(a.filter(Boolean))];
 const keys={
+ manufacturer:["manufacturer","fabricante"],ingredients:["ingredients","ingredientes"],yield:["yield","servings","porcoes"],uses:["uses","uso"],instructions:["instructions","instrucoes"],
  title:["title","productName","pageTitle","t"],brand:["brand","marca"],category:["category","categoria"],niche:["niche","nicho"],
  description:["description","commercialDescription","visualDescription","d"],specs:["specsSummary","specs","s"],
  features:["features","characteristics","attributes","caracteristicas"],materials:["material","materials","composition","composicao"],
@@ -66,7 +67,7 @@ function analyze(b){
  if(typeof cta!=="string"||r.destinationVerified!==true)fail("DESTINATION_REQUIRED");
  if(all("restrictions").length&&r.policyReviewed!==true)fail("POLICY_REVIEW");
  const facts=[];
- for(const k of ["benefits","differences","features","materials","dimensions","weight","quantity","specs","pain","reviews","price","discount","previousPrice","shipping","coupon","conditions"]){
+ for(const k of ["manufacturer","ingredients","yield","uses","instructions","benefits","differences","features","materials","dimensions","weight","quantity","specs","pain","reviews","price","discount","previousPrice","shipping","coupon","conditions"]){
   for(const e of fields[k].entries){
    const commercial=["price","discount","previousPrice","shipping","coupon","conditions"].includes(k);
    if(commercial&&(!r.offerVerified||!r.offerUntil||!(Date.parse(r.offerUntil)>Date.now())))continue;
