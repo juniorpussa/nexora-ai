@@ -78,3 +78,28 @@ function methodology(state,id,catalog,ceiling){
  return {total,jobs:jobs.map((job,i)=>({...job,letter:'AB'[i]}))};
 }
 Object.assign(module.exports,{priority,commercialProfile,methodology});
+
+// Uma redação com evidências já carregadas. Não envia, não reimporta e não repete.
+function single(state,catalog,ceiling){
+ const model=priority[0],p=state.p;
+ need(p?.pageHash&&p.pageHash===state.page?.digest&&p.evidence?.length&&state.scenes?.length,'DADOS_INCOMPLETOS');
+ const opts=commercialProfile(model,catalog,p.seconds);
+ const {supported_parameters,pricing}=catalog.find(m=>m.id===model);
+ need(opts.temperature===.95&&supported_parameters.includes('structured_outputs'),'PARÂMETROS');
+ const {input,prompt,cacheKey}=savedInput(state);
+ const ids=p.facts.map(f=>f.id);
+ need(ids.length&&ids.every(id=>/^F[1-9]\d*$/.test(id))&&new Set(ids).size===ids.length,'IDS');
+ const schema={type:'object',properties:{script:{type:'string'},refs:{type:'array',
+  items:{type:'string',enum:ids},minItems:1,maxItems:Math.min(3,ids.length)}},
+  required:['script','refs'],additionalProperties:false};
+ const request={model,...opts,max_tokens:768+16*(p.seconds-10),
+  response_format:{type:'json_schema',json_schema:{name:'commercial',strict:true,schema}},
+  messages:[{role:'system',content:prompt},{role:'user',content:JSON.stringify(input)}],
+  provider:{require_parameters:true,allow_fallbacks:false,max_price:{
+   prompt:Number((pricing.prompt*1e6).toFixed(9)),completion:Number((pricing.completion*1e6).toFixed(9))}}};
+ const inputBound=Buffer.byteLength(prompt+request.messages[1].content+JSON.stringify(request.response_format))+1024;
+ const reserve=Math.ceil((inputBound*pricing.prompt+request.max_tokens*pricing.completion)*1e9)/1e9;
+ need(Number.isFinite(ceiling)&&reserve>0&&reserve<=ceiling,'ORÇAMENTO');
+ return {request,model,cacheKey,inputBound,reserve,setting:'V3',letter:'A'};
+}
+module.exports.single=single;

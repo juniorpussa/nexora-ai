@@ -25,7 +25,7 @@ for(const [title,value] of products)for(const duration of [10,15,20,30])for(cons
  const args={product:{title,facts:[{id:'F1',key:'features',value}]},duration,platform,destination,revision:'v1'};
  const {input,prompt,cacheKey}=S.prepare(args);
  assert.equal(input.duration,duration);
- assert.deepEqual(input.timing.characters_hint,[21*duration,25*duration]);
+ assert(input.timing.words_including_cta[0]>duration*2&&input.timing.words_including_cta[1]<duration*4);
  assert.equal(input.cta.includes('SACOLINHA'),platform==='tiktok_shop');
  assert.equal(input.facts[0][0],'F1');
  assert.equal(input.patterns.length,2);

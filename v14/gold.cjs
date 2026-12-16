@@ -67,15 +67,30 @@ function retrieve(p,selected,platform,destination){
 const bodies=rows.flatMap(r=>[r.gancho+' '+r.argumento,r.exemplo_fraco.slice(0,-r.cta.length)])
  .concat([...calibration,...negative].map(x=>x.script.replace(/(clique na sacolinha|chame no direct|peça agora pelo whatsapp).*/i,''))).map(fold);
 const hooks=new Set(rows.map(r=>fold(r.gancho)));
-function copied(hook,body){
- const clean=fold(body);
- return hooks.has(fold(hook))||bodies.some(b=>clean.includes(b));
+// Comparação local sem CTA. O modelo recebe apenas a estratégia.
+function guidance(matches){
+ return matches.map(({id})=>{
+  const row=rows.find(r=>r.id===id);
+  return {technique:row.tecnica,motivation:row.motivacao};
+ });
 }
-module.exports={validate,retrieve,copied,fold};
+function fragments(s){
+ const w=fold(s).split(' ');
+ return w.slice(6).map((_,i)=>w.slice(i,i+7).join(' '));
+}
+const literal=new Set([...bodies,...require('./examples.json')].flatMap(fragments));
+function copied(hook,body,identity=""){
+ const clean=fold(body);
+ const names=fold(identity).split(' ').filter(w=>w.length>=4);
+ return fragments(clean).some(t=>literal.has(t)&&!names.some(n=>t.split(' ').includes(n)))||hooks.has(fold(hook))||bodies.some(b=>clean.includes(b));
+}
+module.exports={guidance,validate,retrieve,copied,fold};
 
 // A frase deve constar em um único fato citado, com natureza e vigência compatíveis.
 // Não combinar trechos de fontes distintas para formar uma garantia.
 const rules=[
+ [/\b(?:sem peso extra|dar (?:aquele |um )?gas|da (?:aquele |um )?gas|para (?:sua |a )?performance|turbine (?:seu |o )?treino|alcance seu apice|aumenta (?:a )?performance|melhora (?:o )?desempenho|acelera (?:a )?recuperacao|ganhe massa|mais forca|mais energia)\b/,['benefits','category_permission']],
+ [/\b(?:100 |cem por cento )pur[ao]\b/,['ingredients','specs','features']],
  [/\b(?:nota certa na hora|instantane[oa]|em segundos|sem erro|precisao absoluta|a prova d agua|sem falhas)\b/,['specs','benefits','features']],
  [/\b(?:frete gratis|entrega garantida)\b/,['shipping','conditions'],true],
  [/\b(?:cinco estrelas|mais vendido|clientes recomendam)\b/,['reviews','rating_evidence','sales_count_evidence']],

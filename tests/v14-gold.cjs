@@ -18,7 +18,8 @@ for(const row of rows){
  for(const duration of [10,15,20,30]){
   const product={title:row.produto,facts:[{id:'F1',key:'features',value:row.dados_fixture}]};
   const {input}=S.prepare({product,platform,destination,duration});
-  const refs=input.gold;
+  const refs=G.retrieve(product,S.select({...product,seconds:duration,platform,fields:{}}),platform,destination);
+  assert(input.gold.every(g=>g.motivation&&g.technique&&!g.strong&&!g.weak&&!g.id));
   assert(refs.length>=1&&refs.length<=2&&input.patterns.length<=2);
   assert.equal(new Set(refs.map(x=>x.id)).size,refs.length);
   assert(refs.some(x=>rows.find(y=>y.id===x.id).nicho===row.nicho),row.produto);

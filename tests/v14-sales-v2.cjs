@@ -57,3 +57,15 @@ for(const phrase of ['Sem nenhum esforço','Garante resultados','Energia ilimita
 }
 assert(S.checkCopy(p,{script:title+' '+value+' '+p.cta,refs:['F9']}).errors.includes('fonte ausente'));
 console.log('V2: contratos, perfis, B/C, cegamento, orçamento, evidências, duração e interrupções OK');
+const lite=C.priority[0],prices=[{id:lite,pricing:{prompt:'0.0000001',completion:'0.0000004'},supported_parameters:['temperature','max_tokens','response_format','structured_outputs']}];
+const saved={...state,scenes:[{time:0,description:'fixture'}]};
+const job=C.single(saved,prices,1);
+assert.throws(()=>C.single(saved,prices,0),/ORÇAMENTO/);
+assert.deepEqual(job.request.response_format.json_schema.schema.properties.refs.items.enum,['F1']);
+assert.equal(job.request.temperature,0.95);
+assert(job.request.max_tokens>450);
+for(const refs of [['GC-01-01'],['F1','F1'],['F1','F2','F3','F4']])assert.throws(()=>R.validate({script:'fixture',refs}));
+for(const phrase of ['dar aquele gás','Sem peso extra','para sua performance'])assert(require('../v14/gold.cjs').claims(phrase,[]).length);
+assert.equal(S.canonical(p,'ABC! '+p.cta.toLowerCase().replace(/\.$/,'!')),'ABC! '+p.cta);
+assert.equal(S.canonical(p,'ABC!'),'ABC!');
+assert(require('../v14/gold.cjs').copied('Você não treina pra ficar no mesmo lugar!','abc'));

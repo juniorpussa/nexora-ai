@@ -16,7 +16,7 @@ function settings(model,seconds,catalog){
 }
 function validate(copy){
  need(copy&&Object.keys(copy).sort().join(',')==='refs,script'&&typeof copy.script==='string'&&copy.script.trim()&&
- Array.isArray(copy.refs)&&copy.refs.length&&copy.refs.every(id=>typeof id==='string'&&/^F[1-9]\d*$/.test(id))&&
+ Array.isArray(copy.refs)&&copy.refs.length&&copy.refs.length<=3&&copy.refs.every(id=>typeof id==='string'&&/^F[1-9]\d*$/.test(id))&&
  new Set(copy.refs).size===copy.refs.length,'CONTRATO_COMERCIAL');
  return copy;
 }

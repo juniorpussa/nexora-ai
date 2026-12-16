@@ -68,7 +68,7 @@ async function request(s,ai,loaded,previous){
 function adapt(s,response){
  const p=s.p;
  const {_receipt,...payload}=response;
- const {script,refs}=Response.validate(response.copy||payload);
+ const {script:raw,refs}=Response.validate(response.copy||payload);
  const ids=refs.map(id=>{
   if(!response.copy)return id;
   const f=response.facts?.[Number(id.slice(1))-1];
@@ -77,11 +77,11 @@ function adapt(s,response){
  });
  // O adaptador de voz requer um perfil existente, não uma técnica declarada pelo modelo.
  const pattern=Sales.select(p,s.creativeVariant).patterns[0]?.id;
- const {c,stats,errors:reasons,review,warnings}=Sales.checkCopy(p,{script,refs:ids});
+ const {script,c,stats,errors:reasons,review,warnings}=Sales.checkCopy(p,{script:raw,refs:ids});
  if(s.previousScripts?.some(text=>Sales.repeatedOpening(text,script)))reasons.push('gancho repetido');
  c.pattern=pattern;
  if(response.copy&&(response.matches!==true||response.hasCommercialCaptions!==false))reasons.push('identidade ou cenas');
- const audit={review,profileOnly:pattern,warnings};
+ const audit={review,profileOnly:pattern,warnings,original:raw};
  return {model,script,count:stats.words,characters:stats.characters,reasons:[...new Set(reasons)],c,final:null,audit,response};
 }
 function evaluate(s,response){
