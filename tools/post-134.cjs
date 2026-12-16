@@ -9,11 +9,12 @@ function meter(file){
  return {peak,lufs};
 }
 async function render(base,voice,m,out){
+ require("../v14/flow.cjs").authorized(m);
  need(out.endsWith(".review.mp4")&&!fs.existsSync(out+".json"),"REVIEW_OUTPUT_REQUIRED");
  need(m.version==="13.4"&&m.scriptApproved===true&&m.voiceApproved===true&&m.mixApproved===true&&
   /^[a-f0-9]{64}$/.test(m.contextHash)&&m.approvedHash===P.hash(base)&&m.voiceHash===P.hash(voice),"APPROVAL_REQUIRED");
  const src=P.inspect(base,m.delivery),sec=+src.v.duration;
- need(Math.abs(sec-m.duration)<.1&&m.cta===C.actions[m.platform]?.[m.destination],"BASE_OR_DESTINATION");
+ need(Math.abs(sec-m.duration)<.1&&m.cta===require("../v14/policy.cjs").cta(m.platform,m.destination),"BASE_OR_DESTINATION");
  const adapted={...m,version:"13.2"};
  const sub=P.overlay(adapted,m.duration);
  need(await C.hash(sub.ass)===m.assHash,"CAPTIONS_CHANGED");
@@ -28,7 +29,7 @@ async function render(base,voice,m,out){
 function release(file,audit){
  need(audit.stage==="HUMAN_REVIEW_REQUIRED"&&audit.outputHash===P.hash(file),"FILE_CHANGED");
  for(const key of ["mobile","voice","cta","sync","cinema","balance","resolution","position","copy"]){
-  const score=audit.review[key];need(Number.isFinite(score)&&score>=8&&score<=10,"REVIEW_"+key);
+  const score=audit.review[key];need(Number.isFinite(score)&&score>=9.5&&score<=10,"REVIEW_"+key);
  }
  need(audit.humanApproved===true,"HUMAN_REVIEW_REQUIRED");
  return {status:"REVIEWED_LOCALLY",sha256:audit.outputHash,published:false};

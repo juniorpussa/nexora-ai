@@ -8,7 +8,7 @@ function dimensions({width:w,height:h}){
 }
 function layout(words,size,max){
  const items=words.map(w=>w.word.toUpperCase());
- const fits=a=>a.length<=4&&N.estW(a.join(" "),size)<=max-16;
+ const fits=a=>a.length<=4&&N.estW(a.join(" "),size)*.74<=max-12;
  if(fits(items))return [items];
  for(const n of [...new Set([Math.ceil(items.length/2),Math.floor(items.length/2),1,2,3,4])]){
   if(n>=items.length||items.length>=4&&Math.min(n,items.length-n)<2)continue;
@@ -23,31 +23,29 @@ function build(words,cta,platform,scenes,sec,base){
  need(bands[platform]&&N.checkCTA(words,cta)==="complete","CTA_INCOMPLETA");
  need(scenes.length&&scenes.every((s,i)=>s.start===(i?scenes[i-1].end:0)&&s.end>s.start&&Array.isArray(s.boxes))&&scenes.at(-1).end>=sec,"MAPA_INCOMPLETO");
  need(words.every((w,i)=>Number.isFinite(w.start)&&Number.isFinite(w.end)&&w.start>=0&&w.end<=sec&&w.end>w.start&&(!i||w.start>=words[i-1].end)&&stamp(w.end)>stamp(w.start)),"TEMPOS_INVÁLIDOS");
- const first=words.length-cta.split(/\s+/).length,max=Math.floor(width*.64),x=Math.round(width*.445);
+ const first=words.length-cta.split(/\s+/).length,max=Math.floor(width*.66),x=Math.round(width*.5);
+ // Espaço de desenho ASS proporcional à base. Uma única âncora para todas as cenas.
+ const boxes=scenes.flatMap(s=>s.boxes),half=88;
+ const positions=[.68,.67,.66,.65,.64,.63,.62,.61,.60,.59,.58,.57,.56].map(y=>Math.round(y*height));
+ const yPx=positions.find(y=>y-half>=height*.5&&y+half<=height*(vertical ? .73 : .78)&&
+  boxes.every(([l,t,r,b])=>r*width/1080<x-max/2-12||l*width/1080>x+max/2+12||b*height/1920<y-half-8||t*height/1920>y+half+8));
+ need(yPx,"NO_SAFE_CAPTION_POSITION");
  const cues=[],events=[];
  for(let i=0;i<words.length;){
   const action=i===first;
   let n=action?words.length-i:Math.min(3,first-i);
   if(!action)for(let j=1;j<n;j++)if(words[i+j].start-words[i+j-1].end>.22||/[.!?]$/.test(words[i+j-1].word)){n=j;break}
-  let lines,fontPx;
+  const fontPx=75;
+  let lines;
   while(n){
-   for(fontPx=54;fontPx>=48;fontPx-=2){
-    lines=layout(words.slice(i,i+n),fontPx,max);
-    if(lines)break;
-   }
+   lines=layout(words.slice(i,i+n),fontPx,max);
    if(lines||action)break;
    n--;
   }
   need(lines,"TEXTO_LARGO");
   const group=words.slice(i,i+n),start=group[0].start,end=action?sec:Math.min(group.at(-1).end+.06,words[i+n].start);
   need(!action||end-start>=1,"CTA_RÁPIDA");
-  const boxes=scenes.filter(s=>s.start<end&&s.end>start).flatMap(s=>s.boxes);
-  const half=lines.length===1?44:80;
-  const positions=height===1920?bands[platform]:[.68,.62,.58].map(y=>Math.round(y*height));
-  const yPx=positions.find(y=>y-half>=height*.5&&y+half<=height*(vertical ? .725 : .77)&&
-   boxes.every(([l,t,r,b])=>r*width/1080<x-max/2-12||l*width/1080>x+max/2+12||b*height/1920<y-half-8||t*height/1920>y+half+8));
-  need(yPx,"NO_SAFE_CAPTION_POSITION");
-  const cue={start,end,kind:action?"cta":"fala",words:group,yPx,fontPx};
+  const cue={start,end,xPx:x,kind:action?"cta":"fala",words:group,yPx,fontPx};
   cues.push(cue);
   function emit(a,b,active){
    if(stamp(a)>=stamp(b))return;
@@ -62,9 +60,9 @@ function build(words,cta,platform,scenes,sec,base){
  }
  need(events.every((e,i)=>!i||events[i-1].end<=e.start),"SOBREPOSIÇÃO");
  let k=0;
- const ass=N.toAss(events).replace("PlayResX: 1080","PlayResX: "+width).replace("PlayResY: 1920","PlayResY: "+height)
+ const ass=N.toAss(events).replace("Caption Bold","Caption").replace(",100,100,0,0,1,",",90,100,0,0,1,").replace("PlayResX: 1080","PlayResX: "+width).replace("PlayResY: 1920","PlayResY: "+height)
   .replaceAll("\\pos(480,","\\pos("+x+",").replace(/\{\\an5/g,()=>"{\\fs"+events[k++].fontPx+"\\an5");
  need(k===events.length,"ASS_INVÁLIDO");
- return {cues,events,ass};
+ return {width,height,cues,events,ass};
 }
 module.exports={build,dimensions};

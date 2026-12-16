@@ -37,6 +37,7 @@ async function init(){
     const d=e.data;
     capture=d.sources;form.elements.title.value=d.title;form.elements.listing.value=d.listing;
     form.elements.target.value=d.target;
+    form.elements.url.value=d.listing?.match(/https:\/\/(?:[\w.]+\.)?tiktok\.com\/[^\s]+/i)?.[0]||"";
     const files=new DataTransfer(),images=new DataTransfer();
     if(d.file)files.items.add(d.file);
     for(const url of d.prints)if(/^data:image\/(jpeg|png|webp);base64,/.test(url)){
@@ -45,7 +46,7 @@ async function init(){
     }
     form.elements.base.files=files.files;form.elements.images.files=images.files;
     details("Captura recebida",capture);
-    form.elements.title.oninput=()=>{capture=[];form.elements.images.value="";form.elements.base.value="";form.elements.listing.value="";view.replaceChildren()};
+    form.elements.title.oninput=()=>{capture=[];form.elements.images.value="";form.elements.base.value="";form.elements.listing.value="";form.elements.url.value="";view.replaceChildren()};
    });
    opener.postMessage("nx14-ready",location.origin);
   }
@@ -57,7 +58,7 @@ async function init(){
  $("#step").textContent="0"+(i+2)+" / "+stage.toUpperCase();
  $("h1").textContent=s.title;
  $("#info").textContent=s.platform+" • "+s.destination+" • "+s.base.width+" × "+s.base.height+" • "+s.base.count+" quadros • "+s.base.fps+" fps";
- add("p","Estimativa de uma rodada • US$ "+s.estimate.total.toFixed(4)+" com duas transcrições Scribe v2. Com arredondamento para um minuto por voz, US$ "+s.estimate.withRounding.toFixed(4)+". Teto global de US$ 10.");
+ add("p","Estimativa de uma rodada • US$ "+s.estimate.total.toFixed(4)+" com uma transcrição Scribe v2. Com arredondamento para um minuto por voz, US$ "+s.estimate.withRounding.toFixed(4)+". Teto global de US$ 10.");
  details("Estimativa por operação",s.estimate);
  details("Consumo e reservas deste comercial",s.ledger);
  const video=add("video","");video.src=url(s.file||s.base.file);video.controls=true;video.setAttribute("controlslist","nodownload");
@@ -87,6 +88,7 @@ async function init(){
  details("Base e integridade",{id:s.id,sha256:s.base.hash,cortes:s.base.cuts,revision:s.revision});
  if(i<=2)for(const f of (i===2?s.base.frames:s.images)){const img=add("img","");img.src=url(f.file);img.alt=f.time!==undefined?f.time+"s":"Anúncio"}
  if(i===1){
+  details("Página consultada",[s.page?.url,s.page?.collected]);
   details("Leitura das imagens",s.observations);
   add("p","Marque somente fatos comprovados deste produto. Resolva divergências selecionando a fonte correta.");
   s.facts.forEach((f,j)=>check(f.key+" · "+f.value+" — "+(f.origin<0?"anúncio":"imagem "+(f.origin+1))+" · "+f.evidence,"selected","checkbox",j));
@@ -97,11 +99,10 @@ async function init(){
  if(s.patterns)details("Padrões AIDA selecionados",s.patterns);
  if(i===3){
   s.candidates.forEach((c,j)=>{
+   details("Validação final",c.final);
    check(c.c.pattern+" · "+c.script,"choice","radio",j).disabled=!!c.reasons.length;
    details(c.model+" • "+(c.reasons.join(", ")||"elegível"),c.audit);
   });
-  if(s.round<3&&s.enabled){add("textarea","").placeholder="Orientação para uma nova rodada";
-   add("button","Reavaliar texto").onclick=()=>next(true)}
  }
  if(i>=4)add("p",s.script);
  if(i===4)s.samples.forEach((v,j)=>{
@@ -110,7 +111,7 @@ async function init(){
  });
  if(s.audit)add("p",s.audit.report.profile+" • "+s.audit.report.fps+" fps • "+s.audit.report.frames+" quadros"+(s.audit.report.upscale?" • ampliado da base original":""));
  if(s.audit)details("Auditoria técnica do MP4",s.audit);
- if(i===6){details("Notas aprovadas",{...s.review,...s.comparison});add("a","Baixar MP4 Full HD").href=url(s.file,"download");return}
+ if(i===6){details("Notas aprovadas",{...s.review,...s.comparison});add("a","Baixar MP4").href=url(s.file,"download");return}
  const scores={},names=["Clareza","Pronúncia","Energia","Naturalidade","Ritmo","Integridade","CTA","Equilíbrio"];
  if(i>=4)(i===4?cfg.vocal:cfg.final).forEach((k,j)=>{
   const el=add("input","",add("label",i===4?names[j]:k.replace("_"," ")));el.type="number";el.min=0;el.max=10;el.step=.1;scores[k]=el;
@@ -121,12 +122,12 @@ async function init(){
    const el=add("input","",add("label",k));el.type="number";el.min=0;el.max=10;el.step=.1;comparison[k]=el;
   }
  }
- const confirm=check(["Autorizo analisar as imagens e o anúncio dentro do teto aprovado.","Confirmei identidade, fatos, restrições e destino.","Conferi as cenas e autorizo a comparação de roteiros.","Aprovo a seleção e autorizo comparar as vozes.","Ouvi as amostras e aprovo a voz selecionada e a composição de teste.","Assisti ao MP4 completo no celular, conferi o cinema e a mixagem e aprovo a entrega."][i],"confirm");
- function next(retry=false){
+ const confirm=check(["Autorizo analisar as imagens e o anúncio dentro do teto aprovado.","Confirmei identidade, fatos, restrições e destino.","Conferi as cenas e autorizo a redação e a auditoria pelo Opus 4.6.","Aprovo a seleção e autorizo uma narração.","Ouvi a narração e aprovo a voz selecionada e a composição de teste.","Assisti ao MP4 completo no celular, conferi o cinema e a mixagem e aprovo a entrega."][i],"confirm");
+ function next(){
   if(!confirm.checked)return report(Error("Confirme a revisão antes de continuar."));
-  submit("/advance?id="+s.id,JSON.stringify({revision:s.revision,confirm:true,retry,index:$("[name=choice]:checked")?.value,selected:[...document.querySelectorAll("[name=selected]:checked")].map(x=>+x.value),proof:!!$("[name=proof]:checked"),until:$("[type=datetime-local]")?.value?new Date($("[type=datetime-local]").value).toISOString():null,feedback:$("textarea")?.value,comparison:Object.fromEntries(Object.entries(comparison).map(([k,v])=>[k,+v.value])),scores:Object.fromEntries(Object.entries(scores).map(([k,v])=>[k,+v.value]))}));
+  submit("/advance?id="+s.id,JSON.stringify({revision:s.revision,confirm:true,index:$("[name=choice]:checked")?.value,selected:[...document.querySelectorAll("[name=selected]:checked")].map(x=>+x.value),proof:!!$("[name=proof]:checked"),until:$("[type=datetime-local]")?.value?new Date($("[type=datetime-local]").value).toISOString():null,comparison:Object.fromEntries(Object.entries(comparison).map(([k,v])=>[k,+v.value])),scores:Object.fromEntries(Object.entries(scores).map(([k,v])=>[k,+v.value]))}));
  }
- const btn=add("button",["Analisar anúncio","Analisar cenas","Comparar roteiros","Comparar vozes","Compor em Full HD","Liberar download"][i]);
+ const btn=add("button",["Analisar anúncio","Analisar cenas","Redigir e auditar","Gerar voz","Compor na resolução original","Liberar download"][i]);
  btn.onclick=()=>next();
  if(!s.enabled&&i<4){btn.disabled=true;statusLine.textContent="IA bloqueada até validar tarifas, acesso à mídia e aprovação do orçamento deste projeto."}
 }

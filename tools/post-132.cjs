@@ -18,7 +18,7 @@ function inspect(file,delivery) {
   return {pts,v,a:audio[0],duration:+data.format.duration};
 }
 function verify(src,dst,delivery) {
-  const {width,height}=delivery?require("../v14/captions.cjs").dimensions(src.v):{width:1080,height:1920};
+  const {width,height}=delivery?src.v:{width:1080,height:1920};
   if(dst.v.width!==width||dst.v.height!==height||dst.v.codec_name!=="h264"||dst.v.pix_fmt!=="yuv420p"||
      dst.pts.length!==src.pts.length||src.pts.some((t,i)=>Math.abs(t-dst.pts[i])>0.000002)||
      Math.abs(+src.v.duration-dst.v.duration)>0.00001 || Math.abs(src.duration-dst.duration)>.001)
@@ -28,7 +28,7 @@ const audioHash=f=>run("ffmpeg",["-v","error","-i",path.resolve(f),"-map","0:a:0
 const plain=s=>s.normalize("NFD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"").replace(/^(clique|click)$/,"clica");
 function overlay(m,sec) {
   const {script,cta,platform,destination,words,scenes}=m;
-  const options=M.intelligence({brief:{platform,destination}}).actions;
+  const options=m.delivery?[require("../v14/policy.cjs").cta(platform,destination)]:M.intelligence({brief:{platform,destination}}).actions;
   if(m.version!=="13.2"||!Array.isArray(options)||!options.includes(cta)||!script.endsWith(cta)||
      !Array.isArray(words)||words.some((w,i)=>!Number.isFinite(w.start)||!Number.isFinite(w.end)||
       w.start<0||w.start>=w.end||i&&w.start<words[i-1].end) || N.checkCTA(words,cta,m.uncertain)!=="complete")
@@ -45,10 +45,11 @@ function overlay(m,sec) {
   return sub;
 }
 function exportBase(input,output,approvedHash,m,voice) {
+  if(m)require("../v14/flow.cjs").authorized(m);
   input=path.resolve(input);output=path.resolve(output);
   if(!output.endsWith(".mp4")||fs.existsSync(output)||hash(input)!==approvedHash)throw Error("BASE_OR_DESTINATION");
   const delivery=m?.delivery,src=inspect(input,delivery),sec=+src.v.duration;
-  const {width,height}=delivery?require("../v14/captions.cjs").dimensions(src.v):{width:1080,height:1920};
+  const {width,height}=delivery?src.v:{width:1080,height:1920};
   if(delivery&&(delivery.width!==src.v.width||delivery.height!==src.v.height))throw Error("FORMATO_BASE");
   const dir=fs.mkdtempSync(path.join(path.dirname(output),".nx132-")),temp=path.join(dir,"out.mp4");
   try {
@@ -56,8 +57,7 @@ function exportBase(input,output,approvedHash,m,voice) {
     let vf="scale=1080:1920:flags=lanczos,setsar=1";
     if(delivery){
       // Preserva timestamps de cada quadro e a cadência da montagem.
-      vf="scale="+width+":"+height+":flags=lanczos+accurate_rnd,setsar=1";
-      if(src.v.width<width)vf+=",unsharp=3:3:0.18:3:3:0";
+      vf="setsar=1";
     }
     if(m){
       if(m.approvedHash!==approvedHash || !m.voiceApproved || !m.scriptApproved || !m.mixApproved ||
@@ -69,14 +69,12 @@ function exportBase(input,output,approvedHash,m,voice) {
       fs.writeFileSync(path.join(dir,"captions.ass"),sub.ass);
       fs.copyFileSync(path.join(__dirname,"../fonts/NexoraCaption-Bold.ttf"),path.join(dir,"caption.ttf"));
       vf+=",ass=captions.ass:fontsdir=.";
-      // Somente ganho no áudio consolidado durante a fala. Não recria SFX nem move amostras.
-      const t0=m.words[0].start,t1=m.words.at(-1).end;
-      const gain="1-0.292054*clip((t-"+t0+"+0.02)/0.02,0,1)*clip(("+t1+"+0.26-t)/0.26,0,1)";
-      args.push("-i",voicePath,"-filter_complex","[0:a]volume='"+gain+"':eval=frame[bed];[bed][1:a]amix=inputs=2:duration=first:normalize=0,atrim=duration="+src.a.duration+"[mix]",
+      // O áudio original entra com ganho unitário.
+      args.push("-i",voicePath,"-filter_complex","[0:a][1:a]amix=inputs=2:duration=first:normalize=0,atrim=duration="+src.a.duration+"[mix]",
         "-map","0:v:0","-map","[mix]","-c:a","aac","-b:a",delivery?"256k":"192k");
     } else args.push("-map","0:v:0","-map","0:a:0","-c:a","copy");
     args.push("-vf",vf,"-fps_mode","passthrough","-enc_time_base:v","demux","-c:v","libx264","-preset","slow",
-      "-crf",delivery?"14":"16","-pix_fmt","yuv420p","-movflags","+faststart",temp);
+      "-crf",delivery?"0":"16","-pix_fmt","yuv420p","-movflags","+faststart",temp);
     run("ffmpeg",args,{cwd:dir});
     const dst=inspect(temp,delivery);verify(src,dst,delivery);
     if(hash(input)!==approvedHash || (!m && audioHash(input)!==audioHash(temp)))throw Error("INTEGRITY");

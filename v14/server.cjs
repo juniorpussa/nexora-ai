@@ -27,19 +27,20 @@ async function upload(req,dir,id){
  const title=val("title"),listing=val("listing"),[platform,destination]=val("target").split("/");
  const photos=form.getAll("images"),baseFile=form.get("base"),capture=JSON.parse(val("capture")||"[]");
  need(Array.isArray(capture)&&capture.length<=10&&JSON.stringify(capture).length<=60000&&capture.every(x=>x.fields&&Object.values(x.fields).every(a=>Array.isArray(a)&&a.every(v=>typeof v==="string"&&!/data:image|bearer /i.test(v)))),"CAPTURA_INVÁLIDA");
- need(title.length>=3&&title.length<=180&&listing.length>=5&&listing.length<=12000&&typeof C.actions[platform]?.[destination]==="string"&&val("approved")==="on","CONFIRME_ANÚNCIO_E_BASE");
+ need(title.length>=3&&title.length<=180&&listing.length<=12000&&typeof C.actions[platform]?.[destination]==="string"&&(platform!=="tiktok"||destination==="sacolinha")&&val("approved")==="on","CONFIRME_ANÚNCIO_E_BASE");
  need(photos.length&&photos.length<=8&&photos.every(f=>f.size&&f.size<=12<<20)&&baseFile?.size,"ENVIE_BASE_E_IMAGENS");
  const images=[];
  for(const f of photos)images.push(await M.image(dir,Buffer.from(await f.arrayBuffer())));
  const base=M.inspectBase(dir,Buffer.from(await baseFile.arrayBuffer()));
- return {id,title,listing,platform,destination,capture,base,images,stage:"importado"};
+ return {id,url:val("url"),title,listing,platform,destination,capture,base,images,stage:"importado"};
 }
 function stream(req,res,dir,s,url){
  const name=url.searchParams.get("file"),download=url.pathname==="/download";
  need([s.file,s.base.file,...s.base.frames.map(x=>x.file),...s.images.map(x=>x.file),...(s.samples||[]).map(x=>x.file)].includes(name)&&name,"ACESSO");
+ if(s.file&&name===s.file)require("./policy.cjs").verify(s);
  if(download){
   need(s.stage==="liberado"&&s.file===name&&F.pass(s.review,F.final)&&F.pass(s.comparison,F.comparison)&&(!s.p.offerUntil||Date.parse(s.p.offerUntil)>Date.now()),"DOWNLOAD_BLOQUEADO");
-  res.setHeader("Content-Disposition",'attachment; filename="Nexora-FullHD.mp4"');
+  res.setHeader("Content-Disposition",'attachment; filename="Nexora.mp4"');
  }
  const file=path.join(dir,name),size=fs.statSync(file).size;
  need(P.hash(file)===name.split(".")[0],"INTEGRIDADE");
@@ -73,7 +74,7 @@ async function start(root){
    }
    const owner=identify(req,res),id=url.searchParams.get("id"),dir=path.join(root,owner);
    fs.mkdirSync(dir,{recursive:true,mode:0o700});
-   if(route==="/projects")return json({list:await store.list(owner),actions:C.actions,vocal:F.vocal,final:F.final,comparison:F.comparison});
+   if(route==="/projects")return json({list:await store.list(owner),actions:{...C.actions,tiktok:{sacolinha:require("./policy.cjs").cta("tiktok")}},vocal:F.vocal,final:F.final,comparison:F.comparison});
    const row=id&&await store.load(owner,id);
    const ai=providers(store,owner,id,dir);
    if(route==="/project"&&row)return json({...row.state,revision:row.revision,enabled:ai.enabled,estimate:quote(row.state.base.sec,row.state.images.length,row.state.base.frames.length),ledger:await store.ledger(owner,id)});
@@ -92,7 +93,7 @@ async function start(root){
     const next=await F.advance({...row.state,revision:row.revision},b,ai,dir);
     M.protect();await store.save(owner,id,row.revision,next);return json({id});
    }finally{busy.delete(owner)}
-  }catch(e){json({error:/^[A-ZÀ-Ú_0-9 ,a-z]{1,90}$/.test(e.message)?e.message:"Verifique o arquivo, a etapa e a conexão."},400)}
+  }catch(e){console.warn("V14",/^[A-ZÀ-Ú_0-9]{2,80}$/.test(e.message)?e.message:"ETAPA_INTERROMPIDA");json({error:/^[A-ZÀ-Ú_0-9 ,a-z]{1,90}$/.test(e.message)?e.message:"Verifique o arquivo, a etapa e a conexão."},400)}
  });
  return {server,store};
 }
