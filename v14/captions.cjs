@@ -26,20 +26,12 @@ function build(words,cta,platform,scenes,sec,base){
  need(scenes.length&&scenes.every((s,i)=>s.start===(i?scenes[i-1].end:0)&&s.end>s.start&&Array.isArray(s.boxes))&&scenes.at(-1).end>=sec,"MAPA_INCOMPLETO");
  need(words.every((w,i)=>Number.isFinite(w.start)&&Number.isFinite(w.end)&&w.start>=0&&w.end<=sec&&w.end>w.start&&(!i||w.start>=words[i-1].end)&&stamp(w.end)>stamp(w.start)),"TEMPOS_INVÁLIDOS");
  // Margens normalizadas da simulação local. Coordenadas do desenho ASS.
- const shop=platform==="tiktok";
- const [left,right,bottom]=shop?[.05,.80,.70]:vertical?{
-  instagram:[.06,.84,.69],facebook:[.06,.86,.70],
-  youtube:[.06,.82,.68],whatsapp:[.06,.94,.76],site:[.05,.95,.80]
- }[platform]:[.08,.92,.78];
- const zone=[Math.ceil(width*left),Math.ceil(height*(shop?.60:.18)),Math.floor(width*right),Math.floor(height*bottom)];
- const first=words.length-cta.split(/\s+/).length,max=Math.min(800,zone[2]-zone[0]-18),x=Math.round((zone[0]+zone[2])/2);
- const boxes=scenes.flatMap(s=>s.criticalBoxes??s.boxes),half=84;
- const positions=Array.from({length:36},(_,i)=>Math.round(height*(.68-i*.01)));
- const yPx=shop?Math.round(height*.65):positions.find(y=>y>=height/3&&y+half<=zone[3]&&y-half>=zone[1]&&
-  boxes.every(([l,t,r,b])=>r*width/1080<x-max/2-12||l*width/1080>x+max/2+12||b*height/1920<y-half-8||t*height/1920>y+half+8));
- need(yPx,"NO_SAFE_CAPTION_POSITION");
- // Escolhe a sequência de blocos inteira para não deixar termos isolados.
- const fontPx=shop?Math.min(99,Math.floor((zone[3]-zone[1])/1.87)):99,plan=[];
+ // Margens simétricas. Âncora fixa medida a partir do topo do quadro.
+ const margin=vertical?({youtube:.22,instagram:.21}[platform]||.20):.20;
+ const zone=[Math.ceil(width*margin),Math.ceil(height*.60),Math.floor(width*(1-margin)),Math.floor(height*.70)];
+ const first=words.length-cta.split(/\s+/).length,max=zone[2]-zone[0]-14,x=width/2,yPx=height*.65;
+ const nominal=Number((99*.85).toFixed(2));
+ const fontPx=Math.min(nominal,Math.floor((zone[3]-zone[1])/1.87)),plan=[];
  plan[first]={score:0};
  for(let i=first-1;i>=0;i--){
   for(let n=1;n<=Math.min(5,first-i);n++){
@@ -47,7 +39,7 @@ function build(words,cta,platform,scenes,sec,base){
    const lines=layout(words.slice(i,j),fontPx,max);
    if(!lines)continue;
    if(!plan[j])continue;
-   const stop=/[.!?,;:]$/.test(tail.word)||next.start-tail.end>.2;
+   const stop=(/[.!?,;:]$/.test(tail.word)&&!/^né[?!]$/i.test(next.word))||next.start-tail.end>.2;
    const weak=/^(a|o|um|uma|de|do|da|e|que|com|sem|pra|na|no|por|em|seu|sua|é|zero)$/i.test(tail.word);
    const splitName=base.productTitle?.toUpperCase().includes((tail.word+" "+next.word).toUpperCase());
    const score=plan[j].score+((tail.word.toLowerCase()==="zero")?20:0)+(splitName?9:0)+2+Math.abs(3-n)*.6+(n===1?7:0)+(weak?6:0)+(stop?0:3)+

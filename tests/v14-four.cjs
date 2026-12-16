@@ -19,9 +19,9 @@ for(const seconds of [10,15,20,30])for(const [width,height] of [[1080,1920],[192
  assert.equal(events.flatMap(x=>x.lines.flat()).filter(w=>w.hl).length,words.length);
  if(platform==="tiktok"){
   const fixed=run([[0,0,1080,1920]]);
-  assert(fixed.events.every(e=>e.yPx===Math.round(.65*height)&&e.xPx===Math.round(.425*width)));
-  assert.deepEqual(fixed.zone,[Math.ceil(width*.05),Math.ceil(height*.60),Math.floor(width*.80),Math.floor(height*.70)]);
- }else assert.throws(()=>run([[0,0,1080,1920]]),/NO_SAFE/);
+  assert(fixed.events.every(e=>e.yPx===.65*height&&e.xPx===Math.round(.50*width)));
+  assert.deepEqual(fixed.zone,[Math.ceil(width*.20),Math.ceil(height*.60),Math.floor(width*.80),Math.floor(height*.70)]);
+ }else assert(events.every(e=>e.xPx===width/2&&e.yPx===height*.65));
  total++;
 }
 console.log(full.length,"padrões,",total,"combinações de legendas");

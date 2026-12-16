@@ -25,7 +25,7 @@ function plan(p){
  need(base,"DURAÇÃO");
  const {phase_boundaries_s,voice_target_s,voice_start_max_s,tail_min_s}=base;
  const timing={seconds:p.seconds,phase_boundaries_s:p.seconds===10?[0,1.5,3.5,8,10]:phase_boundaries_s,voice_target_s,voice_start_max_s,tail_min_s,
-  word_target:[3*p.seconds,3.6*p.seconds],characters:[p.seconds===15?250:p.seconds*16.5,22*p.seconds],wpm:[180,216]};
+  word_target:[3*p.seconds,3.6*p.seconds],characters:[21*p.seconds,25*p.seconds],wpm:[180,216]};
  const has=k=>p.facts.some(f=>f.key===k);
  const proof=new Set(["sku_match",...extra.filter(has)]);
  const benefits=new Set(p.facts.filter(f=>f.key==="benefits").map(f=>f.value));
@@ -65,7 +65,7 @@ function direction(p,script,pattern){
  const profile=N.pickVoice({title:p.title,description:[p.platform,p.scene,...["category","niche","audience","description"].flatMap(k=>p.fields[k]?.entries.map(e=>e.value)||[])].join(" ")});
  const energetic=[1,4,5,47,50].includes(+pattern.slice(1))||/fitnessgear|supplement/.test(niche);
  const target=timing.voice_target_s.reduce((a,b)=>a+b)/2;
- const speed=Math.min(1.44,Math.max(1,script.split(/\s+/).length/(2.35*target)));
+ const speed=Math.min(1.57,Math.max(1,script.length/(14*target),script.split(/\s+/).length/(2.35*target)));
  return {...profile,niche,voice,speed:+speed.toFixed(2),style:energetic ? .57 : .39,stability:energetic ? .32 : .43,emotion:energetic?"happy":"neutral"};
 }
 function validate(p,c,patterns){

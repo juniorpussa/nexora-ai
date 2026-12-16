@@ -14,14 +14,18 @@ function level(file,words){
  need(n&&Number.isFinite(sum),"AUDIO_MEDICAO");
  return 10*Math.log10(Math.max(sum/n,1e-12));
 }
-function plan(base,voice,words){
+function plan(base,voice,words,cuts=[],{target=-18,musicGap=8,transitionGap=4}={}){
  const bed=level(base,words),speech=level(voice,words);
  need(speech>-60,"VOZ_INAUDIVEL");
- const voiceGain=Math.max(-12,Math.min(12,-19-speech));
- const bedGain=Math.min(0,speech+voiceGain-bed-15);
- // Se -6 dB já satisfaz o intervalo, mantém o ajuste de referência.
- const gain=Math.abs(bedGain+6)<=3?-6:bedGain;
- const filter="[0:a]aresample=48000,volume="+gain+"dB[b];[1:a]aresample=48000,aformat=channel_layouts=stereo,volume="+voiceGain+"dB[v];[b][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.86:level=false:latency=true";
- return {filter,bed,speech,voiceGain,bedGain:gain,gap:speech+voiceGain-bed-gain};
+ const voiceGain=Math.max(-12,Math.min(12,target-speech));
+ const gain=Math.min(0,speech+voiceGain-bed-musicGap);
+ // A faixa é composta. Realçar apenas as transições existentes, sem criar sons.
+ const marks=[...new Set(cuts.filter(t=>Number.isFinite(t)&&t>0&&t<words.at(-1).end))];
+ const peaks=marks.map(t=>"exp(-pow((t-"+t+")/0.105,2))");
+ const envelope=peaks.length?"min(1,"+peaks.join("+")+")":"0";
+ const boost=Math.min(5,Math.max(0,musicGap-transitionGap));
+ const background="aresample=48000,asetnsamples=n=240:p=0,volume='pow(10,("+gain+"+"+boost+"*"+envelope+")/20)':eval=frame";
+ const filter="[0:a]"+background+"[b];[1:a]aresample=48000,aformat=channel_layouts=stereo,volume="+voiceGain+"dB[v];[b][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.80:level=false:latency=true";
+ return {filter,background,marks,boost,bed,speech,voiceGain,bedGain:gain,gap:speech+voiceGain-bed-gain};
 }
 module.exports={level,plan};

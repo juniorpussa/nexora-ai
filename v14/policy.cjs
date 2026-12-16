@@ -33,7 +33,7 @@ function check(p,c){
  if(/,\s*$/.test(c.hook)&&c.hook.trim().split(/\s+/).at(-1).slice(0,-1).toLowerCase()===c.interest.trim().split(/\s+/)[0].toLowerCase())reasons.push("gancho incompleto com repetição na junção");
  if(c.interest===p.title&&/^\p{Lu}/u.test(c.desire))reasons.push("título solto sem pontuação antes de nova frase. Integre o nome em uma frase com verbo");
  if(/sem mistura/i.test(script)&&!p.facts.some(f=>/sem mistura/i.test(f.value)))reasons.push("sem mistura não consta das fontes");
- if(count<lo||count>hi||script.length<min||script.length>max)reasons.push("densidade");
+ if((count<lo||count>hi)&&(script.length<min||script.length>max))reasons.push("densidade");
  if(!Array.isArray(c.complements)||!c.complements.every(id=>ranked.some(x=>x.id===id))||!c.strategyReason?.trim())reasons.push("estratégia incompleta");
  if(script.split(p.cta).length!==2||/[\r\n{}\\]/.test(script)||examples.includes(script))reasons.push("formato ou cópia");
  if(/frete|desconto|cupom|promoção|oferta|estoque|R\$|%/i.test(numericProof?script.replace(/100%/g,""):script)&&!(Date.parse(p.offerUntil)>Date.now()))reasons.push("vigência");
@@ -56,7 +56,7 @@ async function request(s,ai,loaded,previous){
  const data=loaded.page?.dados||{};
  const contextFacts=["audience","pain","uses","benefits","features","differences"].flatMap(key=>typeof data[key]==="string"&&data[key].trim()?[{key,id:key,value:data[key]}]:[]);
  const input={...loaded,duration,platform:s.platform,destination:s.destination,cta:cta(s.platform,s.destination),
- timing:{phase_boundaries_s,voice_target_s,words:[3*duration,3.6*duration],characters:[duration===15?250:16.5*duration,22*duration]},
+ timing:{phase_boundaries_s,voice_target_s,words:[3*duration,3.6*duration],characters:[21*duration,25*duration]},
  hookMaxWords:Math.ceil(phase_boundaries_s[1]*3.5),criteria,patterns:library.map(annotate),examples,lessons,brief:brief({title:s.title,seconds:duration,cta:cta(s.platform,s.destination),facts:contextFacts},[],loaded.niche),photoCount:s.images.length,
  sequence:frames.map(({start,end,time})=>({start,end,time})),previous,
  schema:{matches:true,hasCommercialCaptions:false,observations:[""],strategyAnalysis:{},facts:[{key:"",value:"",origin:-1,evidence:"",classification:"fonte"}],
@@ -151,7 +151,7 @@ function diagnoseShortlist(s,result){
  const {word_target:[lo,hi],characters:[a,b]}=context(s.p).timing;
  return result.options.map(({text,scores,strategy})=>{
   const words=text.trim().split(/\s+/).length,characters=text.length,blocks=[];
-  if(words<lo||words>hi||characters<a||characters>b)blocks.push("duração");
+  if((words<lo||words>hi)&&(characters<a||characters>b))blocks.push("duração");
   if(!text.toLowerCase().includes(s.p.title.toLowerCase()))blocks.push("título literal");
   if(!text.toLowerCase().endsWith(s.p.cta.toLowerCase()))blocks.push("CTA");
   if(/minha bancada|eu uso|eu testei/i.test(text))blocks.push("depoimento sem prova");
