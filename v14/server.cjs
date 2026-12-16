@@ -59,6 +59,12 @@ async function start(root){
   try{
    const url=new URL(req.url,"http://localhost"),route=url.pathname;
    if(route==="/v14/health")return json({version:14,cinema:M.protect()});
+   if(route==="/teste-15s.mp4"&&req.method==="GET"){
+    const file="62249bdf2d2515215797587a5ede8db8c44e4cedb84c592b2e28383cf0cd7f2d.mp4";
+    url.searchParams.set("file",file);
+    if(url.searchParams.has("download"))res.setHeader("Content-Disposition","attachment; filename=Nexora-teste-15s.mp4");
+    return stream(req,res,path.join(root,"demo"),{base:{file,frames:[]},images:[]},url);
+   }
    const assets=new Map([["/",["index.html","text/html"]],["/v14/",["index.html","text/html"]],["/app.js",["app.js","text/javascript"]],["/style.css",["style.css","text/css"]]]);
    if(assets.has(route)){
     const [file,type]=assets.get(route);

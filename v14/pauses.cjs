@@ -30,3 +30,30 @@ function refineFile(words,file){
  return refine(words,pcm);
 }
 module.exports={refine,refineFile};
+
+// Encurta apenas silêncio confirmado na voz isolada. Conserva as amostras faladas.
+function compact(audio,dir){
+ const path=require("node:path"),M=require("./media.cjs");
+ const pcm=execFileSync("ffmpeg",["-nostdin","-v","error","-i",path.join(dir,audio.file),"-ac","1","-ar","48000","-f","s16le","pipe:1"],{maxBuffer:4<<20});
+ const words=audio.words,cuts=[];
+ function cut(start,end){
+  const a=Math.ceil(start*48000),b=Math.floor(end*48000);
+  if(b-a<2400||a<0||b>pcm.length/2)return;
+  for(let i=a;i<b;i++)if(Math.abs(pcm.readInt16LE(2*i))>90)return;
+  cuts.push([a,b]);
+ }
+ cut(0,words[0].start-.09);
+ for(let i=1;i<words.length;i++)if(words[i].start-words[i-1].end>.35)cut(words[i-1].end+.12,words[i].start-.12);
+ cut(words.at(-1).end+.12,pcm.length/96000);
+ if(!cuts.length)return audio;
+ let pos=0;const parts=[];
+ for(const [a,b] of cuts){parts.push(pcm.subarray(pos*2,a*2));pos=b}
+ parts.push(pcm.subarray(pos*2));
+ const wav=execFileSync("ffmpeg",["-v","error","-f","s16le","-ar","48000","-i","pipe:0","-f","wav","pipe:1"],{input:Buffer.concat(parts),maxBuffer:4<<20});
+ const adjusted=words.map(w=>{
+  const shift=cuts.reduce((sum,[a,b])=>sum+(b<=w.start*48000?b-a:0),0)/48000;
+  return {...w,start:w.start-shift,end:w.end-shift};
+ });
+ return {...audio,...M.decodeVoice(dir,wav),words:adjusted,cuts,originalFile:audio.file};
+}
+module.exports.compact=compact;

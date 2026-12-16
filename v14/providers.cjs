@@ -53,10 +53,10 @@ function providers(store,owner,id,dir,env=process.env){
   return request(model,{model,messages:[{role:"user",content}],max_tokens:4096,response_format:{type:"json_object"},provider:{allow_fallbacks:false,require_parameters:true}},
    d=>JSON.parse(d.choices[0].message.content));
  }
- async function speak(model,text,female){
+ async function speak(model,text,female,{speed,style,stability,emotion}){
   need(caps[asr]>=minute,"RESERVA_TRANSCRIÇÃO");
-  const payload=model===voices[0]?{text,voice:female?"Aria":"Roger",stability:.32,similarity_boost:.8,style:.55,speed:1.1}:
-   {text,voice_setting:{voice_id:female?"Lively_Girl":"Determined_Man",speed:1.1,vol:1,pitch:0,emotion:"happy"},language_boost:"Portuguese"};
+  const payload=model===voices[0]?{text,voice:female?"Aria":"Roger",stability,similarity_boost:.8,style,speed,language_code:"pt"}:
+   {text,voice_setting:{voice_id:female?"Lively_Girl":"Determined_Man",speed,vol:1,pitch:0,emotion},language_boost:"Portuguese"};
   const audio=await request(model,payload,async d=>{
    const bytes=await require("./download.cjs").download(d.audio.url);
    const decoded=M.decodeVoice(dir,bytes);
@@ -66,7 +66,7 @@ function providers(store,owner,id,dir,env=process.env){
     d=>scribe(d,audio.duration),true);
   const {url,...local}=audio;
   aligned.words=require("./pauses.cjs").refineFile(aligned.words,path.join(dir,local.file));
-  return {...local,...aligned,model,source:"scribe-v2"};
+  return require("./pauses.cjs").compact({...local,...aligned,model,source:"scribe-v2"},dir);
  }
  return {chat,speak,enabled};
 }

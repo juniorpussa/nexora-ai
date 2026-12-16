@@ -12,14 +12,14 @@ async function render(base,voice,m,out){
  need(out.endsWith(".review.mp4")&&!fs.existsSync(out+".json"),"REVIEW_OUTPUT_REQUIRED");
  need(m.version==="13.4"&&m.scriptApproved===true&&m.voiceApproved===true&&m.mixApproved===true&&
   /^[a-f0-9]{64}$/.test(m.contextHash)&&m.approvedHash===P.hash(base)&&m.voiceHash===P.hash(voice),"APPROVAL_REQUIRED");
- const src=P.inspect(base),sec=+src.v.duration;
+ const src=P.inspect(base,m.delivery),sec=+src.v.duration;
  need(Math.abs(sec-m.duration)<.1&&m.cta===C.actions[m.platform]?.[m.destination],"BASE_OR_DESTINATION");
  const adapted={...m,version:"13.2"};
  const sub=P.overlay(adapted,m.duration);
  need(await C.hash(sub.ass)===m.assHash,"CAPTIONS_CHANGED");
  const voiceLevels=meter(voice);
  const report=P.exportBase(base,out,m.approvedHash,adapted,voice);
- const dst=P.inspect(out);P.verify(src,dst);
+ const dst=P.inspect(out,m.delivery);P.verify(src,dst,m.delivery);
  const audit={stage:"HUMAN_REVIEW_REQUIRED",context:m.contextHash,outputHash:P.hash(out),report,voiceLevels,mix:meter(out),
   captions:sub.cues.length,cta:m.cta,review:{mobile:0,voice:0,cta:0,sync:0,cinema:0,balance:0,resolution:0,position:0,copy:0}};
  fs.writeFileSync(out+".json",JSON.stringify(audit,null,2),{flag:"wx"});

@@ -5,19 +5,21 @@ const {execFileSync:run}=require("node:child_process");
 const N=require("../hidden-narration-engine"), M=require("../persuasion-132.cjs");
 const hash=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const probe=(file,...args)=>JSON.parse(run("ffprobe",["-v","error","-of","json",...args,path.resolve(file)],{maxBuffer:32<<20}));
-function inspect(file) {
+function inspect(file,delivery) {
   const data=probe(file,"-show_streams","-show_format"), v=data.streams.find(s=>s.codec_type==="video");
   const audio=data.streams.filter(s=>s.codec_type==="audio");
-  if(!v || v.width*16!==v.height*9 || !["1:1",undefined].includes(v.sample_aspect_ratio) ||
+  if(!v || !delivery&&v.width*16!==v.height*9 || !["1:1",undefined].includes(v.sample_aspect_ratio) ||
      v.side_data_list?.some(s=>s.rotation) || audio.length!==1 || data.streams.length!==2 ||
      !Number.isFinite(+v.duration) || Math.abs(+v.start_time)>0.00001 ||
      /smpte2084|arib-std-b67/.test(v.color_transfer))throw Error("REVIEW_SOURCE");
+  if(delivery)require("../v14/captions.cjs").dimensions(v);
   const pts=probe(file,"-select_streams","v:0","-show_frames","-show_entries","frame=best_effort_timestamp_time").frames.map(f=>+f.best_effort_timestamp_time);
   if(!pts.length||!pts.every(Number.isFinite)) throw Error("MISSING_PTS");
   return {pts,v,a:audio[0],duration:+data.format.duration};
 }
-function verify(src,dst) {
-  if(dst.v.width!==1080||dst.v.height!==1920||dst.v.codec_name!=="h264"||dst.v.pix_fmt!=="yuv420p"||
+function verify(src,dst,delivery) {
+  const {width,height}=delivery?require("../v14/captions.cjs").dimensions(src.v):{width:1080,height:1920};
+  if(dst.v.width!==width||dst.v.height!==height||dst.v.codec_name!=="h264"||dst.v.pix_fmt!=="yuv420p"||
      dst.pts.length!==src.pts.length||src.pts.some((t,i)=>Math.abs(t-dst.pts[i])>0.000002)||
      Math.abs(+src.v.duration-dst.v.duration)>0.00001 || Math.abs(src.duration-dst.duration)>.001)
     throw Error("TIMING_OR_FORMAT_CHANGED "+JSON.stringify([src.duration,dst.duration,src.v.duration,dst.v.duration,src.pts.length,dst.pts.length,dst.v.pix_fmt]));
@@ -36,6 +38,7 @@ function overlay(m,sec) {
   if(words[0].start>.30 || words.at(-1).end>sec-.30 || words.at(-1).end-words[0].start<6.5)throw Error("REVIEW_TIMING");
   // Mantém os tempos originais. Apenas restabelece pontuação e grafia aprovadas.
   const aligned=words.map((w,i)=>({...w,word:expected[i]}));
+  if(m.delivery)return require("../v14/captions.cjs").build(aligned,cta,platform,scenes,sec,m.delivery);
   const sub=N.position(N.buildSubtitles(aligned,sec,{premium:true,v13:true,cta}),platform,scenes,sec);
   const check=N.validateSubtitles(sub,sec);
   if(!check.ok||sub.cues.at(-1)?.kind!=="cta")throw Error("CAPTION_REVIEW "+check.fails.join(", "));
@@ -44,11 +47,18 @@ function overlay(m,sec) {
 function exportBase(input,output,approvedHash,m,voice) {
   input=path.resolve(input);output=path.resolve(output);
   if(!output.endsWith(".mp4")||fs.existsSync(output)||hash(input)!==approvedHash)throw Error("BASE_OR_DESTINATION");
-  const src=inspect(input),sec=+src.v.duration;
+  const delivery=m?.delivery,src=inspect(input,delivery),sec=+src.v.duration;
+  const {width,height}=delivery?require("../v14/captions.cjs").dimensions(src.v):{width:1080,height:1920};
+  if(delivery&&(delivery.width!==src.v.width||delivery.height!==src.v.height))throw Error("FORMATO_BASE");
   const dir=fs.mkdtempSync(path.join(path.dirname(output),".nx132-")),temp=path.join(dir,"out.mp4");
   try {
     const args=["-v","error","-nostdin","-n","-noautorotate","-i",input];
     let vf="scale=1080:1920:flags=lanczos,setsar=1";
+    if(delivery){
+      // Preserva timestamps de cada quadro e a cadência da montagem.
+      vf="scale="+width+":"+height+":flags=lanczos+accurate_rnd,setsar=1";
+      if(src.v.width<width)vf+=",unsharp=3:3:0.18:3:3:0";
+    }
     if(m){
       if(m.approvedHash!==approvedHash || !m.voiceApproved || !m.scriptApproved || !m.mixApproved ||
          m.voiceHash!==hash(voice))throw Error("APPROVAL_REQUIRED");
@@ -63,12 +73,12 @@ function exportBase(input,output,approvedHash,m,voice) {
       const t0=m.words[0].start,t1=m.words.at(-1).end;
       const gain="1-0.292054*clip((t-"+t0+"+0.02)/0.02,0,1)*clip(("+t1+"+0.26-t)/0.26,0,1)";
       args.push("-i",voicePath,"-filter_complex","[0:a]volume='"+gain+"':eval=frame[bed];[bed][1:a]amix=inputs=2:duration=first:normalize=0,atrim=duration="+src.a.duration+"[mix]",
-        "-map","0:v:0","-map","[mix]","-c:a","aac","-b:a","192k");
+        "-map","0:v:0","-map","[mix]","-c:a","aac","-b:a",delivery?"256k":"192k");
     } else args.push("-map","0:v:0","-map","0:a:0","-c:a","copy");
     args.push("-vf",vf,"-fps_mode","passthrough","-enc_time_base:v","demux","-c:v","libx264","-preset","slow",
-      "-crf","16","-pix_fmt","yuv420p","-movflags","+faststart",temp);
+      "-crf",delivery?"14":"16","-pix_fmt","yuv420p","-movflags","+faststart",temp);
     run("ffmpeg",args,{cwd:dir});
-    const dst=inspect(temp);verify(src,dst);
+    const dst=inspect(temp,delivery);verify(src,dst,delivery);
     if(hash(input)!==approvedHash || (!m && audioHash(input)!==audioHash(temp)))throw Error("INTEGRITY");
     if(m){
       const meter=require("node:child_process").spawnSync("ffmpeg",["-hide_banner","-i",temp,"-vn","-af","ebur128=peak=true","-f","null","-"],{encoding:"utf8"});
@@ -77,8 +87,8 @@ function exportBase(input,output,approvedHash,m,voice) {
       console.log(summary);
     }
     fs.copyFileSync(temp,output,fs.constants.COPYFILE_EXCL);
-    return {approvedHash,source:[src.v.width,src.v.height],upscale:src.v.width<1080,frames:dst.pts.length,
-      fps:dst.v.avg_frame_rate,seconds:dst.v.duration,profile:"1080x1920 H264 yuv420p",originalAudioCopied:!m};
+    return {approvedHash,source:[src.v.width,src.v.height],upscale:src.v.width<width,sourceFrames:src.pts.length,sourceFps:src.v.avg_frame_rate,frames:dst.pts.length,
+      fps:dst.v.avg_frame_rate,seconds:dst.v.duration,profile:width+"x"+height+" H264 yuv420p",originalAudioCopied:!m};
   } finally {fs.rmSync(dir,{recursive:true,force:true})}
 }
 module.exports={inspect,verify,overlay,exportBase,hash};

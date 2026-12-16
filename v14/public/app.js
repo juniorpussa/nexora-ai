@@ -94,9 +94,10 @@ async function init(){
   check("Avaliações verificadas","proof");
  }
  if(s.p)details("Contexto aprovado e cenas",{produto:s.p,cenas:s.scenes});
+ if(s.patterns)details("Padrões AIDA selecionados",s.patterns);
  if(i===3){
   s.candidates.forEach((c,j)=>{
-   check(c.script,"choice","radio",j).disabled=!!c.reasons.length;
+   check(c.c.pattern+" · "+c.script,"choice","radio",j).disabled=!!c.reasons.length;
    details(c.model+" • "+(c.reasons.join(", ")||"elegível"),c.audit);
   });
   if(s.round<3&&s.enabled){add("textarea","").placeholder="Orientação para uma nova rodada";
@@ -107,6 +108,7 @@ async function init(){
   check(v.model+" • "+v.duration+" s","choice","radio",j);
   const a=add("audio","");a.src=url(v.file);a.controls=true;details("Transcrição e níveis",v);
  });
+ if(s.audit)add("p",s.audit.report.profile+" • "+s.audit.report.fps+" fps • "+s.audit.report.frames+" quadros"+(s.audit.report.upscale?" • ampliado da base original":""));
  if(s.audit)details("Auditoria técnica do MP4",s.audit);
  if(i===6){details("Notas aprovadas",{...s.review,...s.comparison});add("a","Baixar MP4 Full HD").href=url(s.file,"download");return}
  const scores={},names=["Clareza","Pronúncia","Energia","Naturalidade","Ritmo","Integridade","CTA","Equilíbrio"];

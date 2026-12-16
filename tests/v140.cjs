@@ -14,7 +14,7 @@ async function stop(){
  ff("color=c=gray:s=180x320:r=24:d=10","-f","lavfi","-i","sine=f=220:r=48000:d=10","-c:v","libx264","-c:a","aac",still);
  assert.throws(()=>M.inspectBase(root,fs.readFileSync(still)),/CONGELADA/);
  ff("color=c=gray:s=360x640:r=24000/1001:d=10,drawgrid=w=80:h=80:t=4:c=blue,scroll=horizontal=0.01","-f","lavfi","-i","sine=f=220:r=48000:d=10.01","-c:v","libx264","-c:a","aac",file);
- ff("sine=f=880:r=48000:d=8.92",tone);
+ ff("sine=f=880:r=48000:d=9.36",tone);
  ff("color=c=gray:s=180x320","-frames:v","1",img);
  app=await start(root);
  await new Promise(r=>app.server.listen(0,"127.0.0.1",r));
@@ -47,18 +47,18 @@ async function stop(){
  assert.equal(await store.spent(),.45);
  console.log("OK sessão, isolamento, bloqueio financeiro, CAS, persistência, concorrência e incerteza");
  const bytes=fs.readFileSync(tone),inputs=[];
- const decoded=M.decodeVoice(dir,bytes);assert.equal(decoded.duration,8.92);
+ const decoded=M.decodeVoice(dir,bytes);assert.equal(decoded.duration,9.36);
  const ai={chat:async(model,task,input,files)=>{
-  if(task.startsWith("Leia"))return {observations:["cinza"],facts:[{key:"features",value:"sinal de teste",origin:0,evidence:"fixture"}]};
-  if(task.startsWith("Analise"))return {matches:true,ctaMoment:"fim",frames:files.map(()=>({description:"cinza",boxes:[[200,1150,800,1400]]}))};
-  if(task.startsWith("Crie")){inputs.push(JSON.stringify(input));return {hook:"Controle de posição",body:"e de sincronismo com palavras simuladas sobre um sinal de teste sem imagem comercial.",cta:"Clica agora na sacolinha!",refs:["F1"],strategy:"P05"}}
+  if(task.startsWith("Leia"))return {observations:["cinza"],facts:[{key:"features",value:"sinal de teste",origin:0,evidence:"fixture"},{key:"benefits",value:"conferir o sincronismo",origin:0,evidence:"fixture"}]};
+  if(task.startsWith("Analise"))return {hasCommercialCaptions:false,matches:true,ctaMoment:"fim",frames:files.map(()=>({description:"cinza",boxes:[[200,1150,800,1400]]}))};
+  if(task.startsWith("Crie")){inputs.push(JSON.stringify(input));return {pattern:input.patterns[0].id,hook:"Controle de posição",interest:"e de sincronismo com palavras simuladas",desire:"sobre um sinal de teste sem imagem comercial.",cta:"Clica agora na sacolinha!",refs:["F1","F2"],strategy:"P05"}}
   return {grounded:true,scores:scores(F.criteria),reasons:Object.fromEntries(F.criteria.map(k=>[k,"fixture"]))};
- },speak:async(model,text)=>({model,...decoded,words:N.estimateWords(text,8.92,0),source:"whisper"})};
+ },speak:async(model,text)=>({model,...decoded,words:N.estimateWords(text,9.36,0),source:"whisper"})};
  async function step(b={}){
   const s=await F.advance({...row.state,revision:row.revision},{confirm:true,...b},ai,dir);
   row=await store.save(owner,id,row.revision,s);
  }
- await step();await assert.rejects(step({selected:[]}),/FONTES/);await step({selected:[0]});await step();
+ await step();await assert.rejects(step({selected:[]}),/FONTES/);await step({selected:[0,1]});await step();
  assert.equal(inputs.length,3);assert.equal(new Set(inputs).size,1);
  await step({index:0});await assert.rejects(step({index:0,scores:{}}),/VOCAL/);
  await step({index:0,scores:scores(F.vocal)});
