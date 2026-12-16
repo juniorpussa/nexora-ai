@@ -1,6 +1,7 @@
 "use strict";
 const G=require("../gates-134.cjs"),{need}=G,D=require("./direction.cjs");
 const {judge:model}=require("./budget.cjs"),{hash,valid}=require("./source.cjs");
+const Response=require("./sales-response.cjs");
 const Sales=require("./sales.cjs");
 const examples=require("./examples.json"),library=require("../hidden-aida-engine").library.patterns;
 const criteria="gancho especificidade benefício diferenciação desejo naturalidade fluidez credibilidade plataforma cenas CTA duração persuasão energia português_BR AIDA objeções retenção conversão".split(" ");
@@ -19,7 +20,7 @@ function receipt(x){
 function ready(s){
  valid(s.page,s.title);
  receipt(s.productAnalysis);
- if(s.page.record)need(s.productAnalysis.matches===true&&s.p.pageHash===s.page.digest&&s.p.source===s.page.url&&s.p.evidence.every(f=>f.origin===-1?f.classification==="fonte"&&s.page.text.includes(f.evidence):["embalagem","documentação"].includes(f.classification)),"EVIDÊNCIA_INVÁLIDA");
+ if(s.page.record)need((s.savedEvidence?s.loadedAnalysis:s.productAnalysis).matches===true&&s.p.pageHash===s.page.digest&&s.p.source===s.page.url&&s.p.evidence.every(f=>f.origin===-1?f.classification==="fonte"&&s.page.text.includes(f.evidence):["embalagem","documentação"].includes(f.classification)),"EVIDÊNCIA_INVÁLIDA");
  need(s.scenes?.length&&s.sceneAnalysis.matches===true&&s.sceneAnalysis.hasCommercialCaptions===false&&s.images.length&&
  s.p.base===s.base.hash&&s.p.cta===cta(s.platform,s.destination)&&s.p.evidence.some(f=>s.page.record?.documents?["embalagem","documentação"].includes(f.classification)&&s.page.record.documents.includes(s.images[f.origin]?.original):f.origin===-1&&s.page.text.includes(f.evidence)),"FONTES_INCOMPLETAS");
  need(!s.p.offerUntil||Date.parse(s.p.offerUntil)>Date.now(),"OFERTA_EXPIRADA");
@@ -56,10 +57,35 @@ async function request(s,ai,loaded,previous){
   scenes:frames.map(({start,end,time})=>({start,end,time})),
   context:{page:loaded.page,documentationIndexes:loaded.documentationIndexes,fields:loaded.fields,
    notasAuxiliares:loaded.notasAuxiliares,capture:loaded.capture}});
- return Sales.dispatch(plan,ai,model,[...s.images.map(x=>x.originalFile||x.file),...frames.map(x=>x.file)],4096);
+ const response=await Sales.dispatch(plan,ai,model,[...s.images.map(x=>x.originalFile||x.file),...frames.map(x=>x.file)],4096);
+ // O envelope original permanece inalterado para a autenticação do recibo.
+ need(response.copy,"REDAÇÃO_AUSENTE");
+ Response.validate(response.copy);
+ return {...response,script:response.copy,audit:{contract:Sales.version}};
+
+}
+// As fronteiras abaixo são locais. Nenhuma classificação é atribuída ao redator.
+function adapt(s,response){
+ const p=s.p;
+ const {_receipt,...payload}=response;
+ const {script,refs}=Response.validate(response.copy||payload);
+ const ids=refs.map(id=>{
+  if(!response.copy)return id;
+  const f=response.facts?.[Number(id.slice(1))-1];
+  need(f&&f.key&&f.value,"REFERÊNCIA_AUSENTE");
+  return p.facts.find(x=>x.key===f?.key&&x.value===f.value)?.id||'';
+ });
+ // O adaptador de voz requer um perfil existente, não uma técnica declarada pelo modelo.
+ const pattern=Sales.select(p,s.creativeVariant).patterns[0]?.id;
+ const {c,stats,errors:reasons,review}=Sales.checkCopy(p,{script,refs:ids});
+ c.pattern=pattern;
+ if(response.copy&&(response.matches!==true||response.hasCommercialCaptions!==false))reasons.push('identidade ou cenas');
+ const audit={review,profileOnly:pattern};
+ return {model,script,count:stats.words,characters:stats.characters,reasons:[...new Set(reasons)],c,final:null,audit,response};
 }
 function evaluate(s,response){
  receipt(response);
+ if(response.copy||typeof response.script==="string")return adapt(s,response);
  const raw=response.script;
  need(raw&&["hook","interest","desire","cta"].every(k=>typeof raw[k]==="string")&&Array.isArray(raw.refs),"FORMATO_GPT");
  const c={...raw,refs:raw.refs.map(value=>s.p.facts.find(f=>f.value===value||f.id===value)?.id||"")};
@@ -78,6 +104,7 @@ function evaluate(s,response){
 // A edição extrativa preserva o recibo original para conferência.
 function compactRevision(s,response){
  const original=evaluate(s,response);
+ if(response.copy||typeof response.script==="string")return original;
  if(original.reasons.length!==1||original.reasons[0]!=="duração estimada")return original;
  // Apenas remover uma frase final redundante, preservando integralmente a prova e a CTA.
  const desire=original.c.desire.replace(/([.!?])\s+Você (?:olha|vê|bate o olho)[^.!?]*\bescolha[.!?]$/iu,"$1");
@@ -88,14 +115,18 @@ function compactRevision(s,response){
 function bound(s){
  return hash({context:context(s.p),scenes:s.scenes,images:s.images.map(x=>x.original),frames:s.base.frames});
 }
-function savedInput(s,previous){
+function savedInput(s,previous,gold=true){
+ need(!s.pending&&!s.loading&&!s.processing,'CARREGAMENTO_INCOMPLETO');
  const p=s.p;
  return Sales.prepare({product:p,platform:p.platform,destination:p.destination,duration:p.seconds,
-  revision:p.pageHash,variant:s.creativeVariant,previous,scenes:s.scenes.map(f=>[f.time,f.description]),
-  context:{data:p.loaded?.data,notes:p.loaded?.notes,visual:p.visual}});
+  gold,revision:p.pageHash,variant:s.creativeVariant,previous,scenes:s.scenes.map(f=>[f.time,f.description]),
+  context:{data:p.loaded?.data,notes:p.loaded?.notes,visual:p.visual,capture:p.loaded?.capture}});
 }
 async function fromSaved(s,ai,previous){
- return Sales.dispatch(savedInput(s,previous),ai,model);
+ const result=await Sales.dispatch(savedInput(s,previous),ai,model,[],1024+24*s.p.seconds);
+ const {_receipt,...copy}=result;
+ Response.validate(copy);
+ return result;
 }
 async function compose(s,ai){
  need(!s.pending&&!s.loading&&!s.processing&&s.p?.pageHash&&s.p.pageHash===s.page?.digest,"CARREGAMENTO_INCOMPLETO");
@@ -105,6 +136,10 @@ async function compose(s,ai){
   need(s.p.platform===s.platform&&s.p.destination===s.destination&&s.p.cta===cta(s.platform,s.destination)&&s.scenes.length&&s.p.evidence.length,"DADOS_DIVERGENTES");
   const response=await fromSaved(s,ai);
   s={...s,savedEvidence:true,loadedAnalysis:s.productAnalysis,productAnalysis:response};
+ }
+ if(s.productAnalysis?.copy){
+  const {script,audit,...raw}=s.productAnalysis;
+  s={...s,productAnalysis:raw};
  }
  ready(s);
  need(s.stage==="cenas"&&!s.round,"RODADA_ENCERRADA");
@@ -136,19 +171,25 @@ module.exports={compactRevision,savedInput,request,refine,compose,context,criter
 function shortlist(s){
  const p=s.p;
  need(s.stage==="cenas"&&p.base===s.base.hash&&p.seconds===s.base.sec&&s.productAnalysis.matches&&s.sceneAnalysis.matches&&s.scenes.length,"CONTEXTO_INCOMPLETO");
- const {timing,patterns,niche}=Sales.select(p,s.creativeVariant);
- const task=`Diretor criativo de vendas UGC brasileiro. Entregue EXATAMENTE cinco roteiros completos diferentes para o mesmo produto em uma resposta. Imagine uma pessoa falando com outra no contexto real das cenas. AIDA invisível, primeira frase curtíssima com tensão ou surpresa, prova que resolve objeção, desejo concreto ligado à escolha, fechamento enérgico com CTA literal. Cinco estratégias e ganchos radicalmente distintos. Explore identificação, quebra de expectativa, contraste, alívio de uma dúvida e desejo de ter o produto. Use um detalhe como prova, jamais catálogo de atributos. Sem metáforas vazias, bordões, saudação, nem mandar virar embalagem. Não copie exemplos. Evite repetir os ângulos reprovados. Faça o comprador se reconhecer logo na primeira frase. Use título literal e apenas fatos comprovados. Proibido inventar resultados físicos, endossos, promoções ou insinuar falhas de concorrentes. Não penalize ausência de preço, desconto, urgência, prova social ou benefícios sem comprovação. Conte palavras separadas por espaços, caracteres incluindo CTA. Mire no centro da faixa. Escreva números por extenso. Revise internamente antes de entregar. Autoavaliação diagnóstica honesta, meta 9.5 por critério, sem inflar. JSON {"options":[{"strategy":"nome curto","text":"fala completa","scores":[19 números na ordem dos critérios]}]}. Sem comentários.`;
- const input={rejected:s.rejected,title:p.title,data:p.loaded?.data,notes:p.loaded?.notes,facts:p.facts.map(f=>f.value),platform:p.platform,cta:p.cta,niche,timing,sequence:s.scenes.map(x=>[x.start,x.description]),patterns,criteria};
- return {task,input};
+ const {prompt,input}=savedInput(s);
+ const task=prompt+' Para a seleção humana, agrupe cinco opções distintas no array options, cada uma com script e refs.';
+  return {task,input};
 }
 module.exports.shortlist=shortlist;
 function diagnoseShortlist(s,result){
  receipt(result);
  need(Array.isArray(result.options)&&result.options.length===5,"ALTERNATIVAS_INCOMPLETAS");
- const {word_target:[lo,hi],characters:[a,b]}=context(s.p).timing;
- return result.options.map(({text,scores,strategy})=>{
+
+ return result.options.map(option=>{
+  if(typeof option.script==="string"){
+   const {stats,errors}=Sales.checkCopy(s.p,option);
+   return {...stats,text:option.script,blocks:errors,stage:"aguarda revisão factual e humana"};
+  }
+  const {text,scores,strategy}=option;
   const words=text.trim().split(/\s+/).length,characters=text.length,blocks=[];
-  if((words<lo||words>hi)&&(characters<a||characters>b))blocks.push("duração");
+  const [lo,hi]=require("../hidden-aida-engine").library.durations[s.p.seconds].voice_target_s;
+  const seconds=Sales.estimate(text).seconds;
+  if(seconds<lo||seconds>hi)blocks.push("duração");
   if(!text.toLowerCase().includes(s.p.title.toLowerCase()))blocks.push("título literal");
   if(!text.toLowerCase().endsWith(s.p.cta.toLowerCase()))blocks.push("CTA");
   if(/minha bancada|eu uso|eu testei/i.test(text))blocks.push("depoimento sem prova");

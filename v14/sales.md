@@ -36,3 +36,17 @@ Verificações lexicais não provam implicação semântica, conformidade legal 
 Sales.dispatch aceita adaptador chat(model, prompt, input, files, tokens). O adaptador do
 painel continua vinculado ao modelo e recibos de budget.cjs. Avaliações isoladas de outros
 modelos não são recibos válidos para a etapa audiovisual.
+
+## Sales Engine V2.0 — homologação local sobre a45bcd7
+
+As instruções V1 acima são históricas. A redação retorna somente script e refs, nessa ordem.
+O adaptador de policy preserva o contrato audiovisual. Na etapa multimodal, copy vem antes das evidências visuais separadas.
+A duração segue o alvo da voz existente. A estimativa por pronúncia é indicativa, especialmente acima de 10 s.
+A validação local não substitui revisão humana de alegações, persuasão e naturalidade.
+
+A é histórico sem reenvio. Para B/C, sales-comparison.pair exige ficha carregada com evidência e contraste efetivo.
+B omite GOLD e C inclui até dois pares. O restante deve ser idêntico.
+Guardar record separado de blind, com o identificador da rodada para distinguir as letras de pares diferentes.
+Usar review com resposta bruta, pois o transporte legado pode descartar finish_reason.
+O orçamento de raciocínio é estimativo e compartilha max_tokens com o JSON.
+Não há execução de rede nem repetição automática nesse comparador. Revalidar preços e autorização antes de qualquer execução.

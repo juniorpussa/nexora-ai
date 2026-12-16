@@ -23,19 +23,20 @@ for(const [title,value] of products)for(const duration of [10,15,20,30])for(cons
  const args={product:{title,facts:[{id:'F1',key:'features',value}]},duration,platform,destination,revision:'v1'};
  const {input,prompt,cacheKey}=S.prepare(args);
  assert.equal(input.duration,duration);
- assert.deepEqual(input.timing.characters,[21*duration,25*duration]);
+ assert.deepEqual(input.timing.characters_hint,[21*duration,25*duration]);
  assert.equal(input.cta.includes('SACOLINHA'),platform==='tiktok_shop');
- assert.equal(input.brief.lead,'F1');
- assert(input.patterns.length===3&&new Set(input.patterns.map(x=>x.technique)).size===3);
- assert(input.patterns.every(x=>x.reference&&x.lesson&&x.goal&&x.structure));
- assert(!input.patterns.some(x=>['4U','comparação factual','prova social verificável'].includes(x.technique)));
- assert(prompt.includes('AIDA')&&!prompt.includes('9,5')&&!input.schema.audit.scores);
+ assert.equal(input.facts[0][0],'F1');
+ assert.equal(input.patterns.length,2);
+ assert.equal(new Set(input.patterns).size,2);
+ assert(input.patterns.every(x=>typeof x==='string'&&x.length<100));
+ assert(!input.patterns.some(x=>/preço|prazo|avaliações/.test(x)));
+ assert(prompt.includes('AIDA')&&!prompt.includes('9,5')&&!input.schema);
  assert(!S.examples.some(x=>JSON.stringify(input).includes(x)));
  assert.equal(cacheKey,S.prepare(args).cacheKey);
  assert.notEqual(cacheKey,S.prepare({...args,revision:'v2'}).cacheKey);
  const alt=S.prepare({...args,variant:1});
  assert.notEqual(alt.cacheKey,cacheKey);
- assert.notEqual(alt.input.patterns[0].id,input.patterns[0].id);
+ assert.notEqual(alt.input.patterns[0],input.patterns[0]);
  keys.add(cacheKey);
 }
 assert.equal(keys.size,240);
@@ -50,15 +51,15 @@ const s={title,url,page,stage:'importado',id:crypto.randomUUID(),revision:1,plat
 const script={pattern:'N47',strategy:'P05',strategyReason:'meta e rotina de treino',complements:[],
  hook:'Você acorda cedo pra treinar?',interest:'Na hora de montar a rotina da semana, cuide também da suplementação com a Creatina Hardcore da Integralmédica:',
  desire:'cem por cento creatina monohidratada!',cta:P.cta('tiktok'),refs:[value]};
-const strategyAnalysis={audience:'pessoas que treinam',motivation:'evolução pessoal',criterion:'composição',argument:'rotina de treino',unknown:['preço']};
+const copy={script:[script.hook,script.interest,script.desire,script.cta].join(' '),refs:['F1']};
 let calls=0;
 const ai={chat:async(model,task,input,files)=>{
- calls++;assert.equal(model,B.judge);assert.equal(input.engine,S.version);
+ calls++;assert.equal(model,B.judge);assert.equal(S.version,'sales-2.0');
  assert.deepEqual(files,['photo.jpg','frame.jpg']);assert.equal(input.page.text,page.text);
- assert(input.patterns.some(x=>x.id===script.pattern));
+ assert(!task.includes('P05')&&!task.includes('strategyAnalysis')&&!input.schema);
  return {matches:true,hasCommercialCaptions:false,observations:['embalagem'],frames:[{description:'produto em cena',boxes:[]}],
- facts:[{key:'features',value,origin:-1,evidence:description,classification:'fonte'}],script,strategyAnalysis,
- audit:{grounded:true},_receipt:{model,id:'local-fixture',fingerprint:'fixture',actual:0}};
+ facts:[{key:'features',value,origin:-1,evidence:description,classification:'fonte'}],copy,
+ _receipt:{model,id:'local-fixture',fingerprint:'fixture',actual:0}};
 }};
 (async()=>{
  const step=(state,extra={})=>F.advance(state,{confirm:true,...extra},ai);
@@ -71,17 +72,23 @@ const ai={chat:async(model,task,input,files)=>{
  assert.deepEqual(c.reasons,[]);
  assert.equal(P.verify(state),c.script);
  assert.equal(state.sales.script,c.script);
- assert.equal(state.sales.characters,c.script.length);
+ assert.equal(state.sales.characters,copy.script.length);
+ assert.equal(c.script,copy.script);
+ assert.equal(c.c.pattern,'N47');
+ assert.deepEqual(state.productAnalysis.copy,copy);
+ assert(!state.productAnalysis.audit);
  assert(Math.abs(S.estimate(require('../v14/gold-history.json').calibration[0].script).seconds-9.51)<.1);
  assert.equal(state.sales.cost,0);assert(Number.isFinite(state.sales.ms));
  await assert.rejects(P.refine(state,ai),/RODADA/);
  for(const change of [{hook:'Conheça este produto incrível.'},{cta:'Compre agora!'},{refs:['X']},
   {interest:'Eu testei a Creatina Hardcore.'},{desire:'Resultado garantido!'},{desire:'Zero lactose!'},{desire:'Com frete grátis!'},{desire:'Bivolt!'},{desire:'Quinhentos gramas de creatina monohidratada!'},{desire:'mais '.repeat(70)}]){
-  assert(P.check(state.p,{...c.c,...change}).reasons.length,JSON.stringify(change));
+  const v={...script,...change};
+  const altered={script:[v.hook,v.interest,v.desire,v.cta].join(' '),refs:change.refs?['F99']:['F1']};
+  assert(S.checkCopy(state.p,altered).errors.length,JSON.stringify(change));
  }
  assert.equal(calls,1);
  const bad=structuredClone(scenes);
- bad.productAnalysis.script.desire='Resultado garantido!';
+ bad.productAnalysis.copy.script=copy.script.replace(script.desire,'Resultado garantido!');
  const rejected=await step(bad);
  assert(rejected.candidates[0].reasons.length);
  assert.throws(()=>P.verify(rejected),/REPROVADO/);
@@ -90,7 +97,7 @@ const ai={chat:async(model,task,input,files)=>{
   assert.deepEqual(files,[]);assert(input.previous.errors.length);
   assert(input.facts.some(row=>row[2]===value));
   repairs++;
-  return {...scenes.productAnalysis,script:{...script,refs:['F1']},_receipt:{model,id:'fixture2',fingerprint:'second',actual:0}};
+  return {...copy,_receipt:{model,id:'fixture2',fingerprint:'second',actual:0}};
  }};
  const revised=await F.advance(rejected,{confirm:true,retry:true},repair);
  assert.equal(P.verify(revised),c.script);

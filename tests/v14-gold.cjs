@@ -18,14 +18,14 @@ for(const row of rows){
  for(const duration of [10,15,20,30]){
   const product={title:row.produto,facts:[{id:'F1',key:'features',value:row.dados_fixture}]};
   const {input}=S.prepare({product,platform,destination,duration});
-  const refs=input.gold.contrasts;
-  assert(refs.length>=2&&refs.length<=3&&input.patterns.length<=3);
+  const refs=input.gold;
+  assert(refs.length>=1&&refs.length<=2&&input.patterns.length<=2);
   assert.equal(new Set(refs.map(x=>x.id)).size,refs.length);
   assert(refs.some(x=>rows.find(y=>y.id===x.id).nicho===row.nicho),row.produto);
   assert.deepEqual(input.facts,[['F1','features',row.dados_fixture]]);
-  assert.equal(input.gold.approved,history.calibration[0].script);
+  assert.equal(new Set(refs.map(x=>x.weak)).size,refs.length);
   assert.equal(input.cta.includes('SACOLINHA'),platform==='tiktok_shop');
-  assert(refs.every(x=>x.weak&&x.strong&&x.why&&!x.strong.includes('SACOLINHA')));
+  assert(refs.every(x=>x.weak&&x.strong===rows.find(y=>y.id===x.id).exemplo_superior));
   count++;
  }
 }
@@ -60,13 +60,13 @@ for(const digest of new Set(jobs.map(j=>j.digest))){
  assert(!rows.some(r=>r.produto===input.title));
  const bound=Buffer.byteLength(prompt+JSON.stringify(input))+1024;
  assert(bound<=8000);
- console.log(input.title,input.gold.contrasts.map(x=>x.id),bound);
+ assert(!input.gold);console.log(input.title,'sem analogia forçada',bound);
 }
-const fake=Object.fromEntries(jobs.map(j=>[j.letter,{script:{hook:'teste',interest:'A',desire:'B',cta:'C'}}]));
+const fake=Object.fromEntries(jobs.map(j=>[j.letter,{script:'fixture',refs:['F1']}]));
 assert(C.blind(jobs,fake).every(x=>!('model' in x)&&x.rubric.length===20));
 console.log(count,'combinações GOLD OK');
-const catalog=[...new Set(jobs.map(j=>j.model))].map(id=>({id,pricing:{prompt:'0.000001',completion:'0.000002'}}));
-assert.equal(C.quote(jobs,catalog).total,.0832);
+const catalog=[...new Set(jobs.map(j=>j.model))].map(id=>({id,supported_parameters:['reasoning','max_tokens','response_format'],pricing:{prompt:'0.000001',completion:'0.000002'}}));
+assert.equal(C.quote(jobs,catalog).total,.082176);
 assert.throws(()=>C.quote(jobs,[]),/TARIFA/);
 assert.throws(()=>C.quote(jobs.slice(1),catalog),/MATRIZ/);
 catalog[0].pricing.prompt='0.5';
