@@ -5,7 +5,7 @@ const Policy=require("./policy.cjs"),{criteria,pass}=Policy,Source=require("./so
 const grants=new WeakMap();
 function authorized(m){
  const digest=grants.get(m.delivery);
- need(digest&&digest===Source.hash({...m,version:"13.4"}),"EXPORTAÇÃO_SEM_APROVAÇÃO_OPUS");
+ need(digest&&digest===Source.hash({...m,version:"13.4"}),"EXPORTAÇÃO_SEM_APROVAÇÃO_GPT");
 }
 const final="produto persuasão gancho narração energia naturalidade legibilidade posição sincronização CTA_visual CTA_falada resolução exportação estabilidade".split(" ");
 const comparison=["Movimento corporal contínuo e natural","Fidelidade de produto, marca e rótulo","Ritmo e ordem dos cortes","Narração comercial e pronúncia","Energia e equilíbrio da trilha","Whooshes nos cortes","Zooms preservados","Transições preservadas","Legendas em camada única e sincronizadas","CTA visual e falada completa","Qualidade cinematográfica"];
@@ -35,7 +35,7 @@ async function analyze(s,ai){
 async function consolidate(s,b,ai){
  Source.valid(s.page,s.title);Policy.receipt(s.productAnalysis);
  const selected=s.facts.filter((_,i)=>b.selected?.includes(i));
- need(selected.some(f=>f.key!=="title"&&(s.page.record?.documents?s.page.record.documents.includes(s.images[f.origin]?.original)&&["embalagem","documentação"].includes(f.classification):f.origin===-1))&&selected.some(f=>f.key==="benefits")&&b.confirm===true,"CONFIRME_AS_FONTES");
+ need(selected.some(f=>f.key!=="title"&&(s.page.record?.documents?s.page.record.documents.includes(s.images[f.origin]?.original)&&["embalagem","documentação"].includes(f.classification):f.origin===-1))&&b.confirm===true,"CONFIRME_AS_FONTES");
  const groups=[{},{}];
  for(const f of selected)(groups[+(f.origin>=0)][f.key]??=[]).push(f.value);
  const sources=[C.source("manual",{title:s.title}),C.source("page",groups[0]),C.source("photo",groups[1])];

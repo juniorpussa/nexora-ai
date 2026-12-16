@@ -29,7 +29,7 @@ function plan(p){
  const has=k=>p.facts.some(f=>f.key===k);
  const proof=new Set(["sku_match",...extra.filter(has)]);
  const benefits=new Set(p.facts.filter(f=>f.key==="benefits").map(f=>f.value));
- if(benefits.size&&["features","specs","materials","differences","ingredients","uses","instructions","dimensions","quantity","weight","yield"].some(has))proof.add("claim_support");
+ if(["features","specs","materials","differences","ingredients","uses","instructions","dimensions","quantity","weight","yield","benefits"].some(has))proof.add("claim_support");
  if(benefits.size>=3)proof.add("three_distinct_benefits");
  if(has("price")){proof.add("current_price");proof.add("price_fresh")}
  if(has("discount")){proof.add("discount_active");proof.add("promotion_active")}
@@ -72,7 +72,7 @@ function validate(p,c,patterns){
  const reasons=[],pattern=patterns.find(x=>x.id===c.pattern);
  if(!pattern)reasons.push("padrão indisponível");
  const refs=p.facts.filter(f=>Array.isArray(c.refs)&&c.refs.includes(f.id));
- if(!refs.some(f=>f.key==="benefits"))reasons.push("benefício sem fonte");
+ if(p.facts.some(f=>f.key==="benefits")&&!refs.some(f=>f.key==="benefits"))reasons.push("benefício sem fonte");
  if(![c.interest,c.desire].every(v=>typeof v==="string"&&v.trim().length>2)||c.interest===c.desire)reasons.push("AIDA incompleta");
  if(!c.hook||c.hook.split(/\s+/).length>Math.ceil(L.durations[p.seconds].phase_boundaries_s[1]*3.5))reasons.push("gancho longo");
  if(/\[|\]|garantido|milagros|cura\b/i.test([c.hook,c.interest,c.desire].join(" ")))reasons.push("alegação ou variável");

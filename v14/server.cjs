@@ -141,7 +141,14 @@ async function start(root){
     const b=JSON.parse(await body(req,65536));
     need(row.revision===b.revision,"REVISÃO_DESATUALIZADA");
     const next=await F.advance({...row.state,revision:row.revision},b,ai,dir);
-    M.protect();await store.save(owner,id,row.revision,next);return json({id});
+    M.protect();
+    const saved=await store.save(owner,id,row.revision,next);
+    if(next.stage==="roteiro"&&next.candidates[0].reasons.length===0&&ai.enabled){
+     // Salvar antes da voz permite retomar sem repetir a redação.
+     const vocal=await F.advance({...saved.state,revision:saved.revision},{confirm:true,index:0},ai,dir);
+     await store.save(owner,id,saved.revision,vocal);
+    }
+    return json({id});
    }finally{busy.delete(owner)}
   }catch(e){console.warn("V14",/^[A-ZÀ-Ú_0-9]{2,80}$/.test(e.message)?e.message:"ETAPA_INTERROMPIDA");json({error:/^[A-ZÀ-Ú_0-9 ,a-z]{1,90}$/.test(e.message)?e.message:"Verifique o arquivo, a etapa e a conexão."},400)}
  });

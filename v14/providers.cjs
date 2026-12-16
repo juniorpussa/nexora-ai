@@ -28,10 +28,10 @@ function verified(ai,s){
 }
 async function verifyReceipt(db,owner,id,x){
  const r=x?._receipt;
- need(r?.model===judge&&typeof r.id==="string"&&r.id.trim()&&Number.isFinite(r.actual)&&r.actual>=0,"RECIBO_OPUS_INVÁLIDO");
+ need(r?.model===judge&&typeof r.id==="string"&&r.id.trim()&&Number.isFinite(r.actual)&&r.actual>=0,"RECIBO_GPT_INVÁLIDO");
  const row=(await db.query("select result,provider_ref,actual from nx14_operation where owner_id=$1 and project_id=$2 and fingerprint=$3 and kind=$4 and status='done' and actual is not null",[owner,id,r.fingerprint,judge])).rows[0];
  const {hash}=require("./source.cjs");
- need(row&&row.provider_ref===r.id&&Number(row.actual)===money(r.actual)&&hash(row.result)===hash(x),"RECIBO_OPUS_INVÁLIDO");
+ need(row&&row.provider_ref===r.id&&Number(row.actual)===money(r.actual)&&hash(row.result)===hash(x),"RECIBO_GPT_INVÁLIDO");
 }
 function providers(store,owner,id,dir,env=process.env){
  const {limit,caps,approved}=authorization(id,env);
@@ -56,10 +56,10 @@ function providers(store,owner,id,dir,env=process.env){
    const reference=fal?(r.headers.get("x-fal-request-id")||r.headers.get("x-request-id")||data.id):data.id;
    let result;
    try{
-    if(!fal)need(["prompt_tokens","completion_tokens"].every(k=>Number.isSafeInteger(data.usage?.[k])&&data.usage[k]>0)&&data.model===judge&&typeof data.id==="string"&&data.id.trim()&&data.id.length<=200&&Number.isFinite(actual)&&actual>=0,"RESPOSTA_OPUS_INVÁLIDA");
+    if(!fal)need(["prompt_tokens","completion_tokens"].every(k=>Number.isSafeInteger(data.usage?.[k])&&data.usage[k]>0)&&data.model===judge&&typeof data.id==="string"&&data.id.trim()&&data.id.length<=200&&Number.isFinite(actual)&&actual>=0,"RESPOSTA_GPT_INVÁLIDA");
     result=await parse(data);
     if(!fal)result._receipt={model:data.model,id:data.id,fingerprint,actual,inputTokens:data.usage.prompt_tokens,outputTokens:data.usage.completion_tokens};
-   }catch{console.warn(fal?"FAL_RESPOSTA_INVÁLIDA":"OPUS_MODELO_CUSTO_OU_JSON_INVÁLIDO");result=null}
+   }catch{console.warn(fal?"FAL_RESPOSTA_INVÁLIDA":"GPT_MODELO_CUSTO_OU_JSON_INVÁLIDO");result=null}
    return {result,actual,reference};
   });
  }

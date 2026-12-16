@@ -1,8 +1,8 @@
 "use strict";
 const {need}=require("../gates-134.cjs"),{createHash}=require("node:crypto");
-const judge="anthropic/claude-opus-4.6",vision=judge,writers=Object.freeze([judge]);
+const judge="openai/gpt-5.4",vision=judge,writers=Object.freeze([judge]);
 const voices=Object.freeze(["fal-ai/minimax/speech-02-hd"]);
-const rates=Object.freeze({[judge]:Object.freeze([5,25])});
+const rates=Object.freeze({[judge]:Object.freeze([2.5,15])});
 const asr="fal-ai/elevenlabs/speech-to-text/scribe-v2",minute=.008;
 const money=x=>Math.ceil(x*1e6)/1e6;
 function quote(sec,images,frames){
@@ -28,7 +28,7 @@ function authorization(id,env){
  let caps={};try{caps=JSON.parse(env.NX14_VERIFIED_CAPS||"{}")||{}}catch{}
  const models=[judge,...voices,asr];
  const verified=models.every(k=>Number.isFinite(caps[k])&&caps[k]>=.000001&&caps[k]<=limit);
- const digest=createHash("sha256").update(JSON.stringify(["opus-integrado-1+1",minute,id,limit,rates,models.map(k=>[k,caps[k]])])).digest("hex");
+ const digest=createHash("sha256").update(JSON.stringify(["gpt-integrado-1+1",minute,id,limit,rates,models.map(k=>[k,caps[k]])])).digest("hex");
  const approved=!!(id&&id===env.NX14_PROJECT&&verified&&limit>0&&env.NX14_APPROVED_QUOTE===digest);
  return {caps,limit,digest,approved};
 }
