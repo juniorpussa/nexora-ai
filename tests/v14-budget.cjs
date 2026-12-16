@@ -13,7 +13,7 @@ const {authorization,quote,voices,writers,judge,asr}=require("../v14/budget.cjs"
   env.NX14_APPROVED_QUOTE=authorization(id,env).digest;
   assert.equal(authorization(id,env).approved,true);assert.equal(authorization(second,env).approved,false);
   assert.equal(authorization(id,{...env,NX14_VERIFIED_CAPS:"{}"}).approved,false);
-  for(const sec of [10,15,20,30])assert.equal(quote(sec,4,10).total,null);
+  for(const sec of [10,15,20,30]){const q=quote(sec,4,10);assert(q.total>q.subtotal&&q.total<=q.withRounding);assert(Math.abs(q.total-q.subtotal-2*.008*sec/60)<.000002)}
   const op={owner,id,kind:voices[0],fingerprint:"one",reserve:6,limit:100,allow:true};
   let release;const wait=new Promise(resolve=>release=resolve);
   let entered;const started=new Promise(resolve=>entered=resolve);

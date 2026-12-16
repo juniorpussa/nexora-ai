@@ -58,7 +58,7 @@ async function round(p,prior,call){
 }
 function speech(p,script,voice){
  const {words,duration,sha256,source,peakDb,review}=voice;
- need(["whisper","forced-alignment"].includes(source)&&/^[0-9a-f]{64}$/.test(sha256)&&Array.isArray(words),"ALIGNMENT_REQUIRED");
+ need(["whisper","forced-alignment","scribe-v2"].includes(source)&&/^[0-9a-f]{64}$/.test(sha256)&&Array.isArray(words),"ALIGNMENT_REQUIRED");
  need(Number.isFinite(duration)&&duration>0&&duration<=p.duration&&Number.isFinite(peakDb)&&peakDb<0,"VOICE_LEVEL_OR_DURATION");
  need(words.length&&words.every((w,i)=>text(w.word)&&Number.isFinite(w.start)&&Number.isFinite(w.end)&&w.start>=0&&w.start<w.end&&w.end<=duration&&(!i||w.start>=words[i-1].end)),"INVALID_TIMESTAMPS");
  need(words.every(w=>w.confidence==null||(Number.isFinite(w.confidence)&&w.confidence>=.7)),"REVIEW_ASR");

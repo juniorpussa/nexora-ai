@@ -1,5 +1,6 @@
 "use strict";
 // Somente GETs nos catálogos oficiais. Sem corpo de resposta, URL assinada ou segredo no log.
+const {asr,minute}=require("./budget.cjs");
 const {writers,judge,vision,voices}=require("./providers.cjs");
 async function read(url,auth){
  const r=await fetch(url,{headers:auth?{Authorization:auth}:{},redirect:"error",signal:AbortSignal.timeout(15000)});
@@ -18,7 +19,7 @@ async function probe(){
   if(!m?.supported_parameters.includes("response_format")||id===vision&&!m.architecture.input_modalities.includes("image"))throw Error("MODELO_INCOMPATIVEL");
   console.log(id,"USD/M",+m.pricing.prompt*1e6,+m.pricing.completion*1e6);
  }
- for(const id of [...voices,"fal-ai/whisper","fal-ai/wizper"]){
+ for(const id of [...voices,asr,"fal-ai/whisper","fal-ai/wizper"]){
   const query="?endpoint_id="+encodeURIComponent(id);
   const model=(await read("https://api.fal.ai/v1/models"+query+"&expand=openapi-3.0")).models.find(m=>m.endpoint_id===id);
   const schemas=Object.values(model.openapi.components.schemas);
@@ -31,6 +32,7 @@ async function probe(){
   try{
    const data=await read("https://api.fal.ai/v1/models/pricing"+query,"Key "+fal);
    const p=data.prices.find(x=>x.endpoint_id===id);
+   if(id===asr&&(p.currency!=="USD"||p.unit!=="minutes"||Number(p.unit_price)!==minute||!schemas.some(x=>x.properties?.words?.items)))throw Error("REVER_SCRIBE");
    console.log(id,p.currency,p.unit_price,p.unit);
   }catch(e){
    if(e.message!=="HTTP_404"||id!=="fal-ai/whisper")throw e;

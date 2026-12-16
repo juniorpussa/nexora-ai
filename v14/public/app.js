@@ -57,7 +57,7 @@ async function init(){
  $("#step").textContent="0"+(i+2)+" / "+stage.toUpperCase();
  $("h1").textContent=s.title;
  $("#info").textContent=s.platform+" • "+s.destination+" • "+s.base.width+" × "+s.base.height+" • "+s.base.count+" quadros • "+s.base.fps+" fps";
- add("p","Estimativa de uma rodada • US$ "+s.estimate.subtotal.toFixed(4)+" + duas transcrições sem preço confirmado. Teto global de US$ 10.");
+ add("p","Estimativa de uma rodada • US$ "+s.estimate.total.toFixed(4)+" com duas transcrições Scribe v2. Com arredondamento para um minuto por voz, US$ "+s.estimate.withRounding.toFixed(4)+". Teto global de US$ 10.");
  details("Estimativa por operação",s.estimate);
  details("Consumo e reservas deste comercial",s.ledger);
  const video=add("video","");video.src=url(s.file||s.base.file);video.controls=true;video.setAttribute("controlslist","nodownload");
