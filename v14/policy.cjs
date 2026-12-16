@@ -92,3 +92,30 @@ function verify(s){
  return checked.script;
 }
 module.exports={request,refine,compose,context,criteria,pass,cta,check,approved,verify,receipt};
+
+// Seleção humana isolada. Nunca envia arquivos ou libera a etapa de voz.
+function shortlist(s){
+ const p=s.p;
+ need(s.stage==="cenas"&&p.base===s.base.hash&&p.seconds===s.base.sec&&s.productAnalysis.matches&&s.sceneAnalysis.matches&&s.scenes.length,"CONTEXTO_INCOMPLETO");
+ const {timing,patterns,niche}=context(p);
+ const task=`Diretor criativo de vendas UGC brasileiro. Entregue EXATAMENTE cinco roteiros completos diferentes para o mesmo produto em uma resposta. Imagine uma pessoa falando com outra no contexto real das cenas. AIDA invisível, primeira frase curtíssima com tensão ou surpresa, prova que resolve objeção, desejo concreto ligado à escolha, fechamento enérgico com CTA literal. Cinco estratégias e ganchos radicalmente distintos. Explore identificação, quebra de expectativa, contraste, alívio de uma dúvida e desejo de ter o produto. Use um detalhe como prova, jamais catálogo de atributos. Sem metáforas vazias, bordões, saudação, nem mandar virar embalagem. Não copie exemplos. Evite repetir os ângulos reprovados. Faça o comprador se reconhecer logo na primeira frase. Use título literal e apenas fatos comprovados. Proibido inventar resultados físicos, endossos, promoções ou insinuar falhas de concorrentes. Não penalize ausência de preço, desconto, urgência, prova social ou benefícios sem comprovação. Conte palavras separadas por espaços, caracteres incluindo CTA. Mire no centro da faixa. Escreva números por extenso. Revise internamente antes de entregar. Autoavaliação diagnóstica honesta, meta 9.5 por critério, sem inflar. JSON {"options":[{"strategy":"nome curto","text":"fala completa","scores":[19 números na ordem dos critérios]}]}. Sem comentários.`;
+ const input={rejected:s.rejected,title:p.title,data:p.loaded?.data,notes:p.loaded?.notes,facts:p.facts.map(f=>f.value),platform:p.platform,cta:p.cta,niche,timing,sequence:s.scenes.map(x=>[x.start,x.description]),patterns:patterns.map(x=>x.name),examples,criteria};
+ return {task,input};
+}
+module.exports.shortlist=shortlist;
+function diagnoseShortlist(s,result){
+ receipt(result);
+ need(Array.isArray(result.options)&&result.options.length===5,"ALTERNATIVAS_INCOMPLETAS");
+ const {word_target:[lo,hi],characters:[a,b]}=context(s.p).timing;
+ return result.options.map(({text,scores,strategy})=>{
+  const words=text.trim().split(/\s+/).length,characters=text.length,blocks=[];
+  if(words<lo||words>hi||characters<a||characters>b)blocks.push("duração");
+  if(!text.toLowerCase().includes(s.p.title.toLowerCase()))blocks.push("título literal");
+  if(!text.toLowerCase().endsWith(s.p.cta.toLowerCase()))blocks.push("CTA");
+  if(/minha bancada|eu uso|eu testei/i.test(text))blocks.push("depoimento sem prova");
+  const diagnostic=Array.isArray(scores)&&scores.length===criteria.length&&scores.every(n=>Number.isFinite(n)&&n>=0&&n<=10)?
+   Object.fromEntries(criteria.map((key,i)=>[key,scores[i]])):null;
+  return {strategy,text,words,characters,blocks,diagnostic,meetsGoal:!!diagnostic&&pass(diagnostic,criteria),stage:"aguarda revisão factual e humana"};
+ });
+}
+module.exports.diagnoseShortlist=diagnoseShortlist;
