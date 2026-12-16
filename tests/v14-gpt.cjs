@@ -8,9 +8,9 @@ for(const seconds of [10,15,20,30]){
  const p={seconds,title,platform:"tiktok",cta:Policy.cta("tiktok"),fields:{},facts:[{id:"F1",key:"features",value:"teste"}]};
  const s={title,p,platform:p.platform,scenes:[{time:0,description:"teste"}]};
  const {input}=Policy.savedInput(s);
- assert.equal(input.patterns.length,50);
- assert.equal(input.examples.length,5);
- assert.equal(input.criteria.length,19);
+ assert(input.patterns.length>0&&input.patterns.length<=3);
+ assert(!input.examples);
+ assert(!input.criteria);
  assert.equal(input.timing.seconds,seconds);
  assert.equal(input.cta,"CLIQUE NA SACOLINHA AQUI EMBAIXO.");
  assert(!Policy.approved({grounded:true,scores:{}}));

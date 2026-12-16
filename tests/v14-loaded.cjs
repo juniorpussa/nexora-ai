@@ -4,7 +4,7 @@ const assert=require("node:assert/strict"),F=require("../v14/flow.cjs"),S=requir
  assert.equal(B.judge,"openai/gpt-5.4");let calls=0;
  const url="https://www.tiktok.com/view/product/1234567890",tracker=C.tracker();
  const ai={chat:async(model,task,input,images)=>{
-  assert.equal(model,B.judge);assert.equal(input.page.dados.specsSummary,"Material");assert.equal(input.capture.length,1);assert.equal(images.length,2);assert.equal(input.patterns.length,50);assert.equal(input.criteria.length,19);assert.equal(input.examples.length,5);
+  assert.equal(model,B.judge);assert.equal(input.page.dados.specsSummary,"Material");assert.equal(input.capture.length,1);assert.equal(images.length,2);assert(input.patterns.length>0&&input.patterns.length<=3);assert(!input.criteria);assert(!input.examples);
   assert.equal(input.duration,sec);calls++;throw Error("PARADA_LOCAL");
  }};
  let sec;
