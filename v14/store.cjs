@@ -38,12 +38,16 @@ async function open(folder){
     returning actual`,[owner,id,fingerprint,money(amount),receipt.trim()]);
    need(row,"CONCILIAÇÃO_BLOQUEADA");return Number(row.actual);
   },
-  async once({owner,id,fingerprint,kind,reserve,limit,allow},call){
+  async once({owner,id,fingerprint,kind,reserve,limit,allow,attempt},call){
    const ids=[owner,id,fingerprint];
    const existing=await db.transaction(async t=>{
     await t.exec("lock table nx14_operation in share row exclusive mode");
     const old=await first(t,"select * from nx14_operation where owner_id=$1 and project_id=$2 and fingerprint=$3",ids);
     if(old){need(old.status==="done","OPERAÇÃO_PENDENTE_CONFERIR_FATURA");return old}
+    if(kind===require("./budget.cjs").judge){
+     const used=(await t.query("select status from nx14_operation where owner_id=$1 and project_id=$2 and kind=$3",[owner,id,kind])).rows;
+     need(used.length<2&&attempt===used.length+1&&used.every(r=>r.status==="done"),"RODADA_ENCERRADA");
+    }
     need(allow&&Number.isFinite(reserve)&&reserve>0&&Number.isFinite(limit)&&limit>0,"ORÇAMENTO_BLOQUEADO");
     reserve=money(reserve);
     const blocked=await first(t,"select 1 from nx14_operation where actual>reserved limit 1");

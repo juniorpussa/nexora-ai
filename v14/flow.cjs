@@ -24,8 +24,7 @@ async function analyze(s,ai){
  need(images.length,"FOTOS_OBRIGATÓRIAS");
  const docs=page.record?.documents||[];
  need(docs.every(hash=>images.some(i=>i.original===hash)),"DOCUMENTO_AUSENTE");
- const result=await ai.chat(vision,'Use benefícios literais observáveis como benefits, inclusive diferenciais objetivos do rótulo, sem presumir efeitos. Use apenas a variante selecionada. Outras variantes servem exclusivamente para distinguir versões. Examine versão, peso, SKU, embalagem e restrições. Reprove divergências ou identidade incerta. Retorne strategyAnalysis com comprador, motivação, dor, desejo, benefício principal, diferencial, objeções, gancho, estrutura e CTA. Classifique cada fato em classification (fonte, embalagem, documentação, inferência, ausente). Apenas texto literal legível na embalagem ou documentação autorizada comprova fatos de imagem. Não use resumos de IA, notas ou exemplos como fonte de alegações. Confirme identidade exata do produto entre página e fotos em matches booleano. Leia cada imagem e a página, inclusive composição, variantes, capacidade, cores, acessórios, vídeos, garantia, avaliações, comentários, perguntas, advertências e ofertas. Agrupe detalhes adicionais em specs e restrictions. Use somente fatos explícitos. Para página cite trecho literal. Não trate captura auxiliar como prova independente. Extraia textos, embalagem, cor, marca, material visível, uso e diferenciais. Separe observação de publicidade. Sem inferir resultados. JSON {matches:boolean,strategyAnalysis:{},observations:["uma descrição detalhada por imagem"],facts:[{key,value,origin,evidence,classification}]}. origin é índice da imagem desde 0 ou -1 para anúncio. evidence é o trecho ou detalhe visível. Campos '+fields.join(", "),
- {title:s.title,page:{url:page.url,collected:page.collected,text:page.text,source:page.record?.source,productId:page.record?.productId,selectedSku:page.record?.selectedSku,dados:commercialData(page.record),destino:s.destination,extraction:page.record?.extraction},documentationIndexes:images.flatMap((x,i)=>docs.includes(x.original)?[i]:[]),platform:s.platform,duration:s.base.sec,notasAuxiliares:s.listing,capture:s.capture},images.map(x=>x.originalFile||x.file));
+ const result=await Policy.request(s,ai,{title:s.title,page:{text:page.text,productId:page.record?.productId,dados:commercialData(page.record),selectedSku:page.record?.selectedSku},documentationIndexes:images.flatMap((x,i)=>docs.includes(x.original)?[i]:[]),notasAuxiliares:s.listing,capture:s.capture,fields});
  Policy.receipt(result);
  need(result.matches===true&&result.observations?.length===images.length&&result.observations.every(x=>typeof x==="string"&&x.trim())&&Array.isArray(result.facts),"IMAGENS_INCOMPLETAS");
  const facts=result.facts.filter(f=>fields.includes(f.key)&&typeof f.value==="string"&&f.value.trim()&&typeof f.evidence==="string"&&f.evidence.trim()&&Number.isInteger(f.origin)&&f.origin>=-1&&f.origin<images.length);
@@ -47,9 +46,8 @@ async function consolidate(s,b,ai){
  async function prepare(scene){
   return (await G.prepare({...input,sources:[...sources,C.source("manual",{scene})],review:{...review,scene}})).context;
  }
- const product=D.enrich(await prepare("Aguardando leitura da base"),selected,review);
- product.cta=Policy.cta(product.platform,product.destination);product.words=D.plan(product).timing.word_target;
- const data=await ai.chat(vision,'Analise os quadros na ordem. Confirme marca, versão, peso e embalagem exatos quando visíveis e rejeite conflitos. Identifique presença do produto, ação, demonstrações, marcas e regiões livres. Informe hasCommercialCaptions como true se houver legenda ou CTA comercial gravada em qualquer quadro. JSON {hasCommercialCaptions:false,matches:true,ctaMoment:"",frames:[{description:"",boxes:[[x1,y1,x2,y2]]}]}. matches apenas para produto compatível. Normalize a largura para 1080 e a altura para 1920 em qualquer formato. Caixas nessas coordenadas de rostos, produto, rótulos e textos. Use [] se não há obstáculos.',{product,times:frames.map(x=>x.time)},frames.map(x=>x.file));
+ const data=s.productAnalysis;
+ need(data.script&&data.audit,"PROJETO_ANTERIOR_SEM_NOVA_CHAMADA");
  need(data.hasCommercialCaptions===false,"BASE_COM_LEGENDAS_OU_INCONCLUSIVA");
  need(data.matches===true&&data.frames?.length===frames.length,"CENAS_INCOMPATÍVEIS");
  const scenes=frames.map(({start,end,time},i)=>{
@@ -64,7 +62,7 @@ async function consolidate(s,b,ai){
  p.strategyAnalysis=s.productAnalysis.strategyAnalysis;
  p.loaded={data:commercialData(s.page.record),capture:s.capture,notes:s.listing,images:s.images.map(x=>x.original)};
  p.collected=s.page.collected;p.pageHash=s.page.digest;
- return {...s,p,scenes,sceneAnalysis:data,stage:"cenas"};
+ return {...s,p,scenes,sceneAnalysis:{matches:data.matches,hasCommercialCaptions:data.hasCommercialCaptions,frames:data.frames},stage:"cenas"};
 }
 async function advance(s,b,ai,dir){
  need(!s.p?.offerUntil||Date.parse(s.p.offerUntil)>Date.now(),"OFERTA_EXPIRADA");

@@ -36,7 +36,7 @@ async function verifyReceipt(db,owner,id,x){
 function providers(store,owner,id,dir,env=process.env){
  const {limit,caps,approved}=authorization(id,env);
  const enabled=!!(approved&&env.NX14_MEDIA_VERIFIED===id&&env.OPENROUTER_API_KEY&&env.FAL_KEY);
- async function request(model,payload,parse,fal=false){
+ async function request(model,payload,parse,fal=false,attempt){
   need(fal?voices.includes(model)||model===asr:model===judge,"MODELO_BLOQUEADO");
   need(enabled,"PENDENTE_AUTORIZAÇÃO_ACESSO_E_TARIFAS");
   if(rates[model]){
@@ -47,7 +47,7 @@ function providers(store,owner,id,dir,env=process.env){
    need((tokens*prompt+payload.max_tokens*completion)/1e6<=caps[model],"LIMITE_POR_MODELO");
   }else if(voices.includes(model))need(money(payload.text.length/10000)<=caps[model],"LIMITE_POR_VOZ");
   const fingerprint=await C.hash({model,payload});
-  return store.once({owner,id,fingerprint,kind:model,reserve:caps[model],limit,allow:enabled},async()=>{
+  return store.once({owner,id,fingerprint,kind:model,reserve:caps[model],limit,allow:enabled,attempt},async()=>{
    const url=fal?"https://fal.run/"+model:"https://openrouter.ai/api/v1/chat/completions";
    const r=await fetch(url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(120000),
     headers:{"Content-Type":"application/json",Authorization:fal?"Key "+env.FAL_KEY:"Bearer "+env.OPENROUTER_API_KEY},body:JSON.stringify(payload)});
@@ -69,7 +69,7 @@ function providers(store,owner,id,dir,env=process.env){
   const saved=await store.load(owner,id);
   need(saved&&hash({...saved.state,revision:saved.revision})===hash({...s,revision:saved.revision}),"PROJETO_ALTERADO");
   const item=s.candidates[0];
-  for(const x of [s.productAnalysis,s.sceneAnalysis,item.draft,item.audit,item.final,...(item.revised?[item.c]:[])]){
+  for(const x of s.round===1?[s.productAnalysis]:[s.productAnalysis,item.response]){
    await verifyReceipt(store.db,owner,id,x);
   }
   proofs.set(api,hash(s));
@@ -85,7 +85,7 @@ function providers(store,owner,id,dir,env=process.env){
    content.push({type:"image_url",image_url:{url:"data:image/"+mime+";base64,"+bytes.toString("base64")}});
   }
   return request(model,{model,messages:[{role:"system",content:system},{role:"user",content}],max_tokens:4096,response_format:{type:"json_object"},provider:{allow_fallbacks:false,require_parameters:true}},
-   d=>JSON.parse(d.choices[0].message.content));
+   d=>JSON.parse(d.choices[0].message.content),false,input.previous?2:1);
  }
  async function speak(model,text,female,{speed,style,stability,emotion}){
   need(caps[asr]>=minute,"RESERVA_TRANSCRIÇÃO");

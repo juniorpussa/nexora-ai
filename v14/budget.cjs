@@ -12,12 +12,8 @@ function quote(sec,images,frames){
   const [a,b]=rates[model];
   lines.push({step,model,input,output,usd:money((input*a+output*b)/1e6)});
  }
- llm("Produto",vision,6000+800*images,3000);
- llm("Cenas",vision,4000+800*frames,2200);
- llm("Roteiro",judge,16000,1200);
- llm("Auditoria",judge,17500,2200);
- llm("Aprimoramento opcional",judge,20000,1200);
- llm("Validação final",judge,17500,2200);
+ llm("Análise, roteiro e auditoria",judge,16000+800*(images+frames),4096);
+ llm("Correção excepcional",judge,20000+800*(images+frames),4096);
  const characters=sec*22;
  lines.push({step:"Voz",model:voices[0],characters,usd:money(characters/10000)});
  const subtotal=+lines.reduce((n,x)=>n+x.usd,0).toFixed(6);
@@ -32,7 +28,7 @@ function authorization(id,env){
  let caps={};try{caps=JSON.parse(env.NX14_VERIFIED_CAPS||"{}")||{}}catch{}
  const models=[judge,...voices,asr];
  const verified=models.every(k=>Number.isFinite(caps[k])&&caps[k]>=.000001&&caps[k]<=limit);
- const digest=createHash("sha256").update(JSON.stringify(["opus-only",minute,id,limit,rates,models.map(k=>[k,caps[k]])])).digest("hex");
+ const digest=createHash("sha256").update(JSON.stringify(["opus-integrado-1+1",minute,id,limit,rates,models.map(k=>[k,caps[k]])])).digest("hex");
  const approved=!!(id&&id===env.NX14_PROJECT&&verified&&limit>0&&env.NX14_APPROVED_QUOTE===digest);
  return {caps,limit,digest,approved};
 }
