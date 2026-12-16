@@ -17,7 +17,11 @@ for(const seconds of [10,15,20,30])for(const [width,height] of [[1080,1920],[192
  assert.equal(cues.at(-1).end,seconds);
  assert(events.every((x,i)=>x.yPx>=height*.5&&x.fontPx>=48&&(!i||events[i-1].end<=x.start)));
  assert.equal(events.flatMap(x=>x.lines.flat()).filter(w=>w.hl).length,words.length);
- assert.throws(()=>run([[0,0,1080,1920]]),/NO_SAFE/);
+ if(platform==="tiktok"){
+  const fixed=run([[0,0,1080,1920]]);
+  assert(fixed.events.every(e=>e.yPx===Math.round(.65*height)&&e.xPx===Math.round(.425*width)));
+  assert.deepEqual(fixed.zone,[Math.ceil(width*.05),Math.ceil(height*.60),Math.floor(width*.80),Math.floor(height*.70)]);
+ }else assert.throws(()=>run([[0,0,1080,1920]]),/NO_SAFE/);
  total++;
 }
 console.log(full.length,"padrões,",total,"combinações de legendas");

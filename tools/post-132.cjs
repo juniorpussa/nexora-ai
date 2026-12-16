@@ -69,8 +69,9 @@ function exportBase(input,output,approvedHash,m,voice) {
       fs.writeFileSync(path.join(dir,"captions.ass"),sub.ass);
       fs.copyFileSync(path.join(__dirname,"../fonts/NexoraCaption-Bold.ttf"),path.join(dir,"caption.ttf"));
       vf+=",ass=captions.ass:fontsdir=.";
-      // O áudio original entra com ganho unitário.
-      args.push("-i",voicePath,"-filter_complex","[0:a][1:a]amix=inputs=2:duration=first:normalize=0,atrim=duration="+src.a.duration+"[mix]",
+      // Ganhos da pós-produção V14. A faixa original continua intacta no arquivo de origem.
+      const mixFilter=delivery?require("../v14/mix.cjs").plan(input,voicePath,m.words).filter:"[0:a][1:a]amix=inputs=2:duration=first:normalize=0";
+      args.push("-i",voicePath,"-filter_complex",mixFilter+",atrim=duration="+src.a.duration+"[mix]",
         "-map","0:v:0","-map","[mix]","-c:a","aac","-b:a",delivery?"256k":"192k");
     } else args.push("-map","0:v:0","-map","0:a:0","-c:a","copy");
     args.push("-vf",vf,"-fps_mode","passthrough","-enc_time_base:v","demux","-c:v","libx264","-preset","slow",

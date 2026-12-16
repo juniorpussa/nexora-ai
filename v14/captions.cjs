@@ -26,19 +26,20 @@ function build(words,cta,platform,scenes,sec,base){
  need(scenes.length&&scenes.every((s,i)=>s.start===(i?scenes[i-1].end:0)&&s.end>s.start&&Array.isArray(s.boxes))&&scenes.at(-1).end>=sec,"MAPA_INCOMPLETO");
  need(words.every((w,i)=>Number.isFinite(w.start)&&Number.isFinite(w.end)&&w.start>=0&&w.end<=sec&&w.end>w.start&&(!i||w.start>=words[i-1].end)&&stamp(w.end)>stamp(w.start)),"TEMPOS_INVÁLIDOS");
  // Margens normalizadas da simulação local. Coordenadas do desenho ASS.
- const [left,right,bottom]=vertical?{
-  tiktok:[.055,.835,.70],instagram:[.06,.84,.69],facebook:[.06,.86,.70],
+ const shop=platform==="tiktok";
+ const [left,right,bottom]=shop?[.05,.80,.70]:vertical?{
+  instagram:[.06,.84,.69],facebook:[.06,.86,.70],
   youtube:[.06,.82,.68],whatsapp:[.06,.94,.76],site:[.05,.95,.80]
  }[platform]:[.08,.92,.78];
- const zone=[Math.ceil(width*left),Math.ceil(height*.18),Math.floor(width*right),Math.floor(height*bottom)];
+ const zone=[Math.ceil(width*left),Math.ceil(height*(shop?.60:.18)),Math.floor(width*right),Math.floor(height*bottom)];
  const first=words.length-cta.split(/\s+/).length,max=Math.min(800,zone[2]-zone[0]-18),x=Math.round((zone[0]+zone[2])/2);
  const boxes=scenes.flatMap(s=>s.criticalBoxes??s.boxes),half=84;
  const positions=Array.from({length:36},(_,i)=>Math.round(height*(.68-i*.01)));
- const yPx=positions.find(y=>y>=height/3&&y+half<=zone[3]&&y-half>=zone[1]&&
+ const yPx=shop?Math.round(height*.65):positions.find(y=>y>=height/3&&y+half<=zone[3]&&y-half>=zone[1]&&
   boxes.every(([l,t,r,b])=>r*width/1080<x-max/2-12||l*width/1080>x+max/2+12||b*height/1920<y-half-8||t*height/1920>y+half+8));
  need(yPx,"NO_SAFE_CAPTION_POSITION");
  // Escolhe a sequência de blocos inteira para não deixar termos isolados.
- const fontPx=99,plan=[];
+ const fontPx=shop?Math.min(99,Math.floor((zone[3]-zone[1])/1.87)):99,plan=[];
  plan[first]={score:0};
  for(let i=first-1;i>=0;i--){
   for(let n=1;n<=Math.min(5,first-i);n++){
@@ -79,8 +80,8 @@ function build(words,cta,platform,scenes,sec,base){
  need(events.every((e,i)=>!i||events[i-1].end<=e.start),"SOBREPOSIÇÃO");
  let k=0;
  // Cada linha pertence ao mesmo bloco e à mesma camada. Passo fixo.
- const rows=events.flatMap(e=>e.lines.map((line,i)=>({...e,lines:[line],yPx:yPx+74*(i-(e.lines.length-1)/2)})));
- const ass=N.toAss(rows).replace("WrapStyle: 2","WrapStyle: 2\nKerning: yes").replace("Caption Bold","Caption").replace(",100,100,0,0,1,",",86,100,-1,0,1,").replace(",1,4,2,5,",",1,6,1,5,").replace("PlayResX: 1080","PlayResX: "+width).replace("PlayResY: 1920","PlayResY: "+height)
+ const rows=events.flatMap(e=>e.lines.map((line,i)=>({...e,lines:[line],yPx:yPx+Math.round(fontPx*.72)*(i-(e.lines.length-1)/2)})));
+ const ass=N.toAss(rows).replace("WrapStyle: 2","WrapStyle: 2\nKerning: yes").replace("Caption Bold","Caption").replace(",100,100,0,0,1,",",86,100,-1.25,0,1,").replace(",1,4,2,5,",",1,6,1,5,").replace("PlayResX: 1080","PlayResX: "+width).replace("PlayResY: 1920","PlayResY: "+height)
   .replaceAll("\\pos(480,","\\pos("+x+",").replace(/\{\\an5/g,()=>"{\\fs"+rows[k++].fontPx+"\\an5");
  need(k===rows.length,"ASS_INVÁLIDO");
  if(base.fps)validatePixels(ass,base,sec,zone,width,height,cues);
