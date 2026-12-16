@@ -18,6 +18,8 @@ const products=[
 ];
 const channels={tiktok_shop:'sacolinha',tiktok:'bio',instagram_reels:'direct',instagram_stories:'bio',
  instagram:'direct',facebook:'loja',youtube_shorts:'descricao',youtube:'descricao',whatsapp:'chat',site:'compra'};
+const focused=process.argv.includes('--v3');
+if(!focused){
 const keys=new Set();
 for(const [title,value] of products)for(const duration of [10,15,20,30])for(const [platform,destination] of Object.entries(channels)){
  const args={product:{title,facts:[{id:'F1',key:'features',value}]},duration,platform,destination,revision:'v1'};
@@ -43,6 +45,7 @@ assert.equal(keys.size,240);
 assert.throws(()=>S.route('instagram','sacolinha'));
 assert.throws(()=>S.route('tiktok','carrinho'));
 assert.throws(()=>S.route('whatsapp','bio'));
+}
 const [title,value]=products[0],url='https://www.tiktok.com/view/product/1234567890';
 const description='Integralmédica. '+value;
 const page=Source.evidence(Source.normalize({title,description,images:['https://example.org/photo.jpg'],collected:new Date().toISOString()},url),title);
@@ -54,7 +57,7 @@ const script={pattern:'N47',strategy:'P05',strategyReason:'meta e rotina de trei
 const copy={script:[script.hook,script.interest,script.desire,script.cta].join(' '),refs:['F1']};
 let calls=0;
 const ai={chat:async(model,task,input,files)=>{
- calls++;assert.equal(model,B.judge);assert.equal(S.version,'sales-2.0');
+ calls++;assert.equal(model,B.judge);assert.equal(S.version,'sales-3.0');
  assert.deepEqual(files,['photo.jpg','frame.jpg']);assert.equal(input.page.text,page.text);
  assert(!task.includes('P05')&&!task.includes('strategyAnalysis')&&!input.schema);
  return {matches:true,hasCommercialCaptions:false,observations:['embalagem'],frames:[{description:'produto em cena',boxes:[]}],
@@ -79,12 +82,49 @@ const ai={chat:async(model,task,input,files)=>{
  assert(!state.productAnalysis.audit);
  assert(Math.abs(S.estimate(require('../v14/gold-history.json').calibration[0].script).seconds-9.51)<.1);
  assert.equal(state.sales.cost,0);assert(Number.isFinite(state.sales.ms));
+ // Fronteiras reais com respostas de teste identificadas, sem áudio ou renderização.
+ const lib=S.original();
+ assert.deepEqual([Object.keys(lib.categories).length,Object.keys(lib.templates).length,lib.angles.length,lib.styles.length],[14,17,10,28]);
+ const d=S.direction(state.p);
+ assert.equal(d.group,'suplementos');
+ assert.equal(S.direction({...state.p,title:'Zyq-77',fields:{},facts:[]}).group,'universal');
+ assert.notEqual(S.direction({...state.p,usedCopyAngles:[d.angle]}).angle,d.angle);
+ assert(S.checkCopy({...state.p,previousScripts:[copy.script]},copy).errors.includes('gancho repetido'));
+ const trace=state.sales.trace;
+ assert.equal(trace.spoken,copy.script);
+ assert.equal(trace.hash,trace.spokenHash);
+ const divergent={...copy,script:copy.script.replace('Você','Voce  ')};
+ assert(S.checkCopy(state.p,divergent).errors.includes('finalSpokenScript divergente'));
+ const alternative=S.fallback(state.p,divergent,copy,'SIMULAÇÃO de divergência');
+ assert.equal(alternative.original,divergent.script);
+ assert.equal(alternative.status,'aguarda aprovação humana');
+ assert.throws(()=>S.fallback(state.p,copy,divergent,'SIMULAÇÃO'),/FALLBACK/);
+ const simulated=await F.advance(state,{index:0,confirm:true},{
+  authenticate:async row=>assert.equal(P.verify(row),copy.script),
+  speak:async (model,text)=>{assert.equal(text,trace.original);return {fixture:true,text}}
+ });
+ assert.equal(simulated.samples[0].text,copy.script);
+ const words=require('../hidden-narration-engine').estimateWords(simulated.script,9.5,.05);
+ assert.equal(words.map(w=>w.word).join(' '),copy.script);
+ const sub=require('../v14/captions.cjs').build(words,state.p.cta,'tiktok',state.scenes,10,{width:1080,height:1920,fps:30});
+ assert.equal(sub.cues.filter(x=>x.kind==='cta').length,1);
+ assert.equal(sub.events.flatMap(x=>x.lines.flat()).filter(w=>w.hl).length,words.length);
+ const C=require('../v14/sales-comparison.cjs'),id=C.priority[0];
+ const pricing=[{id,supported_parameters:['temperature','max_tokens','response_format'],pricing:{prompt:'0.0000001',completion:'0.0000004'}}];
+ const pair=C.methodology(state,id,pricing,0.01);
+ assert.equal(pair.jobs.length,2);
+ assert.equal(pair.jobs[0].sourceHash,pair.jobs[1].sourceHash);
+ assert(pair.jobs.every(j=>j.request.temperature===0.95&&j.request.model===id));
+ assert.throws(()=>C.methodology(state,id,pricing,0),/ORÇAMENTO/);
+ assert.throws(()=>C.methodology(state,id,[],1),/INDISPONÍVEL/);
+ if(!focused){
  await assert.rejects(P.refine(state,ai),/RODADA/);
  for(const change of [{hook:'Conheça este produto incrível.'},{cta:'Compre agora!'},{refs:['X']},
   {interest:'Eu testei a Creatina Hardcore.'},{desire:'Resultado garantido!'},{desire:'Zero lactose!'},{desire:'Com frete grátis!'},{desire:'Bivolt!'},{desire:'Quinhentos gramas de creatina monohidratada!'},{desire:'mais '.repeat(70)}]){
   const v={...script,...change};
   const altered={script:[v.hook,v.interest,v.desire,v.cta].join(' '),refs:change.refs?['F99']:['F1']};
   assert(S.checkCopy(state.p,altered).errors.length,JSON.stringify(change));
+ }
  }
  assert.equal(calls,1);
  const bad=structuredClone(scenes);
@@ -103,8 +143,10 @@ const ai={chat:async(model,task,input,files)=>{
  assert.equal(P.verify(revised),c.script);
  await assert.rejects(P.refine(revised,repair),/RODADA/);
  assert.equal(repairs,1);
+ assert.equal(revised.revisions[0].script,rejected.candidates[0].script);
+ assert.equal(revised.revisions[0].next,copy.script);
  const tampered=structuredClone(revised);
  tampered.candidates[0].script+=' teste';
  assert.throws(()=>P.verify(tampered),/REPROVADO/);
- console.log('240 cenários de entrada, 319 hashes e proteções adicionais, uma chamada simulada e correção excepcional simulada, CTA, duração, integridade e bloqueios OK');
+ console.log(focused?'SIMULAÇÃO V3: fontes, histórico, fallback, revisão, voz simulada, legendas e orçamento OK':'240 cenários de entrada, 319 hashes e proteções adicionais, uma chamada simulada e correção excepcional simulada, CTA, duração, integridade e bloqueios OK');
 })().catch(e=>{console.error(e);process.exitCode=1});

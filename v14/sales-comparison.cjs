@@ -33,3 +33,48 @@ function review(job,data,ms,p){
  return {blind:{letter:job.letter,script:copy.script,stats,errors},record:{model:job.model,setting:job.setting,usage,letter:job.letter,cacheKey:job.cacheKey}};
 }
 module.exports={pair,review};
+
+// Comparação offline de direção comercial, sem importar as faixas de voz históricas.
+const priority=['google/gemini-2.5-flash-lite','google/gemini-2.5-flash','google/gemini-3.8-flash','openai/gpt-5.6-luna'];
+function commercialProfile(id,catalog,seconds){
+ const entry=catalog.find(m=>m.id===id);
+ need(priority.includes(id)&&[10,15,20,30].includes(seconds)&&entry,'MODELO_INDISPONÍVEL');
+ const params=entry.supported_parameters||[],price=entry.pricing;
+ need(['response_format','max_tokens'].every(k=>params.includes(k)),'PARÂMETROS');
+ need(['prompt','completion'].every(k=>Number.isFinite(+price?.[k])&&+price[k]>0)&&
+  !(+price.request>0)&&!(+price.internal_reasoning>+price.completion),'TARIFA');
+ if(priority.indexOf(id)>=2)return settings(id,seconds,catalog);
+ return {max_tokens:450+8*(seconds-10),response_format:{type:'json_object'},
+  ...(params.includes('temperature')?{temperature:0.95}:{})};
+}
+function historicalPrompt(){
+ const git=require('node:child_process');
+ const source=git.execFileSync('git',['show','d6170a595df36b95da5740a1e005d1ec62747f88:functions/api/generate.js'],
+  {cwd:__dirname,encoding:'utf8',maxBuffer:8*1024*1024}).split('\n');
+ // Excertos literais do sistema, supergancho, proibição numérica, locução e integridade.
+ return [3332,3348,3349,3355,3356].map(i=>JSON.parse(source[i-1].trim().replace(/[,;]$/,''))).join('\n');
+}
+function methodology(state,id,catalog,ceiling){
+ const p=state.p;
+ need(!state.pending&&!state.processing&&!state.loading&&p?.pageHash&&p.pageHash===state.page?.digest&&
+  p.facts.length&&p.evidence.length&&state.scenes?.length&&p.cta===S.route(p.platform,p.destination).cta,'DADOS_INCOMPLETOS');
+ const opts=commercialProfile(id,catalog,p.seconds),price=catalog.find(m=>m.id===id).pricing;
+ const {prompt,input}=savedInput(state);
+ const {patterns,gold,hypothesis,direction,...shared}=input;
+ const user=JSON.stringify(shared),sourceHash=hash(shared);
+ const old=historicalPrompt()+' '+direction.approach+' — '+direction.style+'. Apresente o produto em uso e o benefício comprovado. Use só fatos verificados. CTA literal final. JSON em ordem: script e refs (IDs F).';
+ const jobs=[old,prompt].map((system,index)=>{
+  const content=index?JSON.stringify(input):user;
+  const inputBound=Buffer.byteLength(system+content)+1024;
+  const reserve=Math.ceil((inputBound*Number(price.prompt)+opts.max_tokens*Number(price.completion))*1e9)/1e9;
+  return {model:id,setting:index?'V3':'V5.7.2 adaptada',sourceHash,inputBound,reserve,
+   cacheKey:hash({sourceHash,id,opts,system,content}),request:{model:id,...opts,
+   messages:[{role:'system',content:system},{role:'user',content}],
+   provider:{allow_fallbacks:false,require_parameters:true,max_price:{prompt:+price.prompt*1e6,completion:+price.completion*1e6}}}};
+ });
+ const total=jobs.reduce((n,x)=>n+x.reserve,0);
+ need(Number.isFinite(ceiling)&&total>0&&total<=ceiling,'ORÇAMENTO');
+ if(randomInt(2))jobs.reverse();
+ return {total,jobs:jobs.map((job,i)=>({...job,letter:'AB'[i]}))};
+}
+Object.assign(module.exports,{priority,commercialProfile,methodology});

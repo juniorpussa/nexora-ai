@@ -51,7 +51,7 @@ async function request(s,ai,loaded,previous){
  need(frames?.length&&[10,15,20,30].includes(duration),"SEQUÊNCIA_AUSENTE");
  const data=loaded.page?.dados||{};
  const fields=Object.fromEntries(["category","niche","description","audience","props","features","uses"].filter(k=>data[k]).map(k=>[k,{entries:[{value:data[k]}]}]));
- const product={title:s.title,fields,facts:[]};
+ const product={title:s.title,fields,facts:[],previousScripts:s.previousScripts,usedCopyAngles:s.usedCopyAngles};
  const plan=Sales.prepare({product,platform:s.platform,destination:s.destination,duration,variant:s.creativeVariant,
   revision:s.page?.digest,visual:true,photos:s.images.length,previous,
   scenes:frames.map(({start,end,time})=>({start,end,time})),
@@ -77,10 +77,11 @@ function adapt(s,response){
  });
  // O adaptador de voz requer um perfil existente, não uma técnica declarada pelo modelo.
  const pattern=Sales.select(p,s.creativeVariant).patterns[0]?.id;
- const {c,stats,errors:reasons,review}=Sales.checkCopy(p,{script,refs:ids});
+ const {c,stats,errors:reasons,review,warnings}=Sales.checkCopy(p,{script,refs:ids});
+ if(s.previousScripts?.some(text=>Sales.repeatedOpening(text,script)))reasons.push('gancho repetido');
  c.pattern=pattern;
  if(response.copy&&(response.matches!==true||response.hasCommercialCaptions!==false))reasons.push('identidade ou cenas');
- const audit={review,profileOnly:pattern};
+ const audit={review,profileOnly:pattern,warnings};
  return {model,script,count:stats.words,characters:stats.characters,reasons:[...new Set(reasons)],c,final:null,audit,response};
 }
 function evaluate(s,response){
@@ -101,16 +102,8 @@ function evaluate(s,response){
  if(response.matches!==true||response.hasCommercialCaptions!==false)result.reasons.push("identidade ou cenas");
  return {model,...result,c,final,audit:final,response};
 }
-// A edição extrativa preserva o recibo original para conferência.
-function compactRevision(s,response){
- const original=evaluate(s,response);
- if(response.copy||typeof response.script==="string")return original;
- if(original.reasons.length!==1||original.reasons[0]!=="duração estimada")return original;
- // Apenas remover uma frase final redundante, preservando integralmente a prova e a CTA.
- const desire=original.c.desire.replace(/([.!?])\s+Você (?:olha|vê|bate o olho)[^.!?]*\bescolha[.!?]$/iu,"$1");
- const c={...original.c,desire},checked=check(s.p,c);
- return checked.reasons.length?original:{...original,...checked,c,extractive:true,final:null,audit:null};
-}
+// O contrato anterior também não pode encurtar silenciosamente o texto.
+function compactRevision(s,response){return evaluate(s,response)}
 
 function bound(s){
  return hash({context:context(s.p),scenes:s.scenes,images:s.images.map(x=>x.original),frames:s.base.frames});
@@ -118,7 +111,7 @@ function bound(s){
 function savedInput(s,previous,gold=true){
  need(!s.pending&&!s.loading&&!s.processing,'CARREGAMENTO_INCOMPLETO');
  const p=s.p;
- return Sales.prepare({product:p,platform:p.platform,destination:p.destination,duration:p.seconds,
+ return Sales.prepare({product:{...p,previousScripts:s.previousScripts??p.previousScripts,usedCopyAngles:s.usedCopyAngles??p.usedCopyAngles},platform:p.platform,destination:p.destination,duration:p.seconds,
   gold,revision:p.pageHash,variant:s.creativeVariant,previous,scenes:s.scenes.map(f=>[f.time,f.description]),
   context:{data:p.loaded?.data,notes:p.loaded?.notes,visual:p.visual,capture:p.loaded?.capture}});
 }
@@ -153,7 +146,9 @@ async function refine(s,ai){
  const result=await fromSaved(s,ai,{script:prior.script,errors:prior.reasons});
  need(receipt(result)!==receipt(s.productAnalysis),"RECIBO_REPETIDO");
  const candidate=compactRevision(s,result);
- return {...s,sales:Sales.report(s.p,candidate),candidates:[candidate],round:2};
+ need(prior.script!==candidate.script,'REPETIÇÃO_INTEGRAL');
+ const revisions=[{script:prior.script,response:prior.response,errors:prior.reasons,reason:'revisão confirmada',next:candidate.script}];
+ return {...s,revisions,sales:Sales.report(s.p,candidate),candidates:[candidate],round:2};
 }
 function verify(s){
  ready(s);
@@ -163,6 +158,8 @@ function verify(s){
  need(!checked.reasons.length&&hash(item)===hash(checked)&&
  (s.round===1?hash(item.response)===hash(s.productAnalysis):receipt(item.response)!==receipt(s.productAnalysis))&&
  (s.script===undefined||s.script===checked.script),"ROTEIRO_REPROVADO");
+ const trace=Sales.transition(checked.script);
+ need(trace.unchanged&&(!s.sales?.trace||hash(trace)===hash(s.sales.trace)),'TEXTO_FALADO_DIVERGENTE');
  return checked.script;
 }
 module.exports={compactRevision,savedInput,request,refine,compose,context,criteria,pass,cta,check,approved,verify,receipt};
