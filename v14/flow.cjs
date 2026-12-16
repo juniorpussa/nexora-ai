@@ -91,7 +91,7 @@ async function advance(s,b,ai,dir){
   const [lo,hi]=D.plan(p).timing.voice_target_s;
   need(words.at(-1).end-words[0].start>=lo-.04&&words.at(-1).end<=hi+.01,"RITMO_FORA_DA_DURAÇÃO");
   need(words.every((w,i)=>!i||w.start-words[i-1].end<=.45),"PAUSA_EXCESSIVA");
-  const sub=require("./captions.cjs").build(words,p.cta,p.platform,s.scenes,p.duration,s.base);
+  const sub=require("./captions.cjs").build(words,p.cta,p.platform,s.scenes,p.duration,{...s.base,productTitle:s.title});
   need(sub.cues.every((c,i)=>c.end>c.start&&(!i||c.start>=sub.cues[i-1].end)),"SOBREPOSIÇÃO");
   const m={version:"13.4",delivery:{width:s.base.width,height:s.base.height},contextHash:await C.hash(p),assHash:await C.hash(sub.ass),approvedHash:s.base.hash,voiceHash:v.sha256,scriptApproved:true,voiceApproved:true,mixApproved:true,script:s.script,platform:p.platform,destination:p.destination,cta:p.cta,words,scenes:s.scenes,duration:p.duration};
   const out=path.join(dir,crypto.randomUUID()+".review.mp4");

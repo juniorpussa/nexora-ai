@@ -30,6 +30,7 @@ function check(p,c){
  const numericProof=percent&&script.split("%").length===2&&p.facts.some(f=>c.refs?.includes(f.id)&&
   ["features","benefits","ingredients","specs"].includes(f.key)&&f.value.toLowerCase().includes(percent.toLowerCase()));
  const reasons=[...G.deterministic(p,{...c,body:[c.interest,c.desire].join(" ").replace(/100%/g,numericProof?"cem por cento":"100%")}),...D.validate(p,c,ranked)];
+ if(/,\s*$/.test(c.hook)&&c.hook.trim().split(/\s+/).at(-1).slice(0,-1).toLowerCase()===c.interest.trim().split(/\s+/)[0].toLowerCase())reasons.push("gancho incompleto com repetição na junção");
  if(count<lo||count>hi||script.length<min||script.length>max)reasons.push("densidade");
  if(!Array.isArray(c.complements)||!c.complements.every(id=>ranked.some(x=>x.id===id))||!c.strategyReason?.trim())reasons.push("estratégia incompleta");
  if(script.split(p.cta).length!==2||/[\r\n{}\\]/.test(script)||examples.includes(script))reasons.push("formato ou cópia");
@@ -71,6 +72,19 @@ function evaluate(s,response){
 // Reaproveita apenas frases inteiras já fundamentadas dos dois recibos.
 function compactRevision(s,response){
  const candidate=evaluate(s,response),first=evaluate(s,s.productAnalysis);
+ // Compacta a construção condicional em duas frases de venda.
+ const parts=/^Se você ([^,]+), faz sentido levar (.+?), com (.+?)(?: no rótulo)?[.!]$/iu.exec(candidate.c.desire);
+ const brand=s.p.loaded?.data?.brand;
+ if(parts&&brand&&candidate.reasons.length===1&&candidate.reasons[0]==="densidade"&&
+    candidate.c.interest.startsWith(s.p.title)&&s.productAnalysis.script.interest.includes(brand)&&
+    first.final?.grounded===true&&s.productAnalysis.matches===true){
+  const [,effort,claim,detail]=parts;
+  const upper=x=>x.charAt(0).toUpperCase()+x.slice(1);
+  const c={...candidate.c,interest:"Quem "+effort+" também capricha na escolha. Leva "+s.p.title+" da "+brand+".",
+    desire:upper(claim)+", "+detail+"."};
+  const result=check(s.p,c);
+  if(!result.reasons.length)return {model,...result,c,response,extractive:true,final:null,audit:null};
+ }
  if(!candidate.reasons.includes("densidade")||candidate.reasons.some(r=>!["produto","densidade"].includes(r))||
  first.reasons.some(r=>r!=="densidade")||first.c.pattern!==candidate.c.pattern||first.c.strategy!==candidate.c.strategy)return candidate;
  const sentence=x=>x.match(/[^.!?]+[.!?]+/gu)?.map(v=>v.trim())||[];
@@ -96,7 +110,7 @@ function savedInput(s,previous){
 }
 async function fromSaved(s,ai,previous){
  const {prompt,input}=savedInput(s,previous);
- const fix=previous?" REPROVADO por "+previous.errors.join(", ")+". A versão anterior tem "+previous.script.split(/\s+/).length+" palavras e "+previous.script.length+" caracteres. Reescreva com "+(input.timing.word_target[0]+1-input.cta.split(/\s+/).length)+" palavras ANTES da CTA. Elimine frases genéricas, sem enrolação, básico bem feito e direta ao ponto. Abra com pergunta do comprador. Use frases curtas. A soma COM CTA precisa respeitar "+input.timing.word_target.join(" a ")+" palavras e "+input.timing.characters.join(" a ")+" caracteres.":"";
+ const fix=previous?" REPROVADO por "+previous.errors.join(", ")+". A versão anterior tem "+previous.script.split(/\s+/).length+" palavras e "+previous.script.length+" caracteres. Reescreva com "+(input.timing.word_target[0]+1-input.cta.split(/\s+/).length)+" palavras ANTES da CTA. Elimine frases genéricas, sem enrolação, básico bem feito e direta ao ponto. Abra com uma pergunta completa de até cinco palavras. Conecte o esforço na academia ao cuidado na escolha do produto. Use segunda pessoa, fale com quem treina. Não use decisão redonda, escolha aperta, sem mistura, correria. O interesse deve começar exatamente com "+input.title+" e conter verbo. No desejo faça valer a compra com um argumento concreto. Use frases curtas. A soma COM CTA precisa respeitar "+input.timing.word_target.join(" a ")+" palavras e "+input.timing.characters.join(" a ")+" caracteres.":"";
  return ai.chat(model,prompt+fix,input,[],1100);
 }
 async function compose(s,ai){

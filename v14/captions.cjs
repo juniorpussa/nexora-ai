@@ -45,7 +45,8 @@ function build(words,cta,platform,scenes,sec,base){
    if(!plan[j])continue;
    const stop=/[.!?,;:]$/.test(tail.word)||next.start-tail.end>.2;
    const weak=/^(a|o|um|uma|de|do|da|e|que|com|sem|pra|na|no|por|em|seu|sua|é)$/i.test(tail.word);
-   const score=plan[j].score+2+Math.abs(3-n)*.6+(n===1?7:0)+(weak?6:0)+(stop?0:3)+
+   const splitName=base.productTitle?.toUpperCase().includes((tail.word+" "+next.word).toUpperCase());
+   const score=plan[j].score+(splitName?9:0)+2+Math.abs(3-n)*.6+(n===1?7:0)+(weak?6:0)+(stop?0:3)+
     (scenes.some(s=>Math.abs(s.end-next.start)<.09)?0:.5);
    if(!plan[i]||plan[i].score>score)plan[i]={score,n,lines};
    if(stop)break;
