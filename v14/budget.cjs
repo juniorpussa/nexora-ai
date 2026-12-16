@@ -6,7 +6,7 @@ const rates=Object.freeze({[judge]:Object.freeze([5,25])});
 const asr="fal-ai/elevenlabs/speech-to-text/scribe-v2",minute=.008;
 const money=x=>Math.ceil(x*1e6)/1e6;
 function quote(sec,images,frames){
- need([10,15,20,30].includes(sec)&&Number.isInteger(images)&&images>=1&&images<=8&&Number.isInteger(frames)&&frames>0&&frames<=40,"PERFIL");
+ need([10,15,20,30].includes(sec)&&Number.isInteger(images)&&images>=1&&images<=12&&Number.isInteger(frames)&&frames>0&&frames<=40,"PERFIL");
  const lines=[];
  function llm(step,model,input,output){
   const [a,b]=rates[model];

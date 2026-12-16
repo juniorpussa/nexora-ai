@@ -2,10 +2,10 @@
 (function(){
 "use strict";
 const C=window.NXProduct134,T=C.tracker(),$=id=>document.getElementById(id);
-let waiting,link,linked,last,printEpoch=0;
+let record,waiting,link,linked,last,printEpoch=0;
 const update=()=>window.dispatchEvent(new Event("nx-product-state"));
 function reset(){
- T.reset();linked=false;waiting=null;link=null;last=null;printEpoch++;
+ record=null;T.reset();linked=false;waiting=null;link=null;last=null;printEpoch++;
  if($("inlineVoiceScript")?.dataset.autoGen)delete $("inlineVoiceScript").dataset.autoGen;
  for(const id of ["nxVerified","nxOffer","nxPolicy","nxIdentity","nxBaseReview","nxReviews"])if($(id))$(id).checked=false;
  for(const id of ["nxFeature","nxBenefit","nxProofText","nxScene","nxSource","nxApproved","nxHook","nxOfferUntil","nxVoiceFile","nxAlignment"])if($(id))$(id).value="";
@@ -21,11 +21,12 @@ function gallery(p){
  const old=link;
  if(!old&&!linked)reset();linked=false;
  if(old){finish(old,p);link=null}
+ if(!record&&p.finalUrl)record=p;
  const ticket=start("extension");
  finish(ticket,p);
  last=start("triage");return last;
 }
-window.NXCapture134={reset,queuePrint,gallery,start,finish,snapshot:T.snapshot,
+window.NXCapture134={record:()=>record,reset,queuePrint,gallery,start,finish,snapshot:T.snapshot,
  current:t=>t===last, manual:()=>{const t=start("manual");finish(t,{title:$("inlineProductName").value})}};
 document.addEventListener("click",e=>{
  const b=e.target.closest?.("button,.nx-vault-card");
@@ -63,7 +64,7 @@ window.fetch=async function(input,init){
  try{
   const response=await original(input,init);
   const data=await response.clone().json().catch(()=>null);
-  if(kind==="link"&&token===link){linked=true;link=null;}
+  if(kind==="link"&&token===link){if(response.ok&&!data?.blocked)record=data;linked=true;link=null;}
   if(kind==="prints"&&epoch!==printEpoch){finish(token,{});return response}
   finish(token,response.ok?data:null);
   return response;

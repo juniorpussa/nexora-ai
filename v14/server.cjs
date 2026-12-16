@@ -20,19 +20,64 @@ async function body(req,max){
  for await(const chunk of req){size+=chunk.length;need(size<=max,"LIMITE_UPLOAD");chunks.push(chunk)}
  return Buffer.concat(chunks);
 }
+const Source=require("./source.cjs");
+const client=require("./bridge.cjs").client();
 async function upload(req,dir,id){
  const buf=await body(req,200<<20);
  const form=await new Response(buf,{headers:{"Content-Type":req.headers["content-type"]}}).formData();
  const val=k=>String(form.get(k)||"").trim();
  const title=val("title"),listing=val("listing"),[platform,destination]=val("target").split("/");
- const photos=form.getAll("images"),baseFile=form.get("base"),capture=JSON.parse(val("capture")||"[]");
+ const photos=form.getAll("images").filter(f=>f?.size),baseFile=form.get("base"),capture=JSON.parse(val("capture")||"[]");
  need(Array.isArray(capture)&&capture.length<=10&&JSON.stringify(capture).length<=60000&&capture.every(x=>x.fields&&Object.values(x.fields).every(a=>Array.isArray(a)&&a.every(v=>typeof v==="string"&&!/data:image|bearer /i.test(v)))),"CAPTURA_INVÁLIDA");
- need(title.length>=3&&title.length<=180&&listing.length<=12000&&typeof C.actions[platform]?.[destination]==="string"&&(platform!=="tiktok"||destination==="sacolinha")&&val("approved")==="on","CONFIRME_ANÚNCIO_E_BASE");
- need(photos.length&&photos.length<=8&&photos.every(f=>f.size&&f.size<=12<<20)&&baseFile?.size,"ENVIE_BASE_E_IMAGENS");
+ need(title.length>=3&&title.length<=2000&&listing.length<=12000&&typeof C.actions[platform]?.[destination]==="string"&&(platform!=="tiktok"||destination==="sacolinha")&&val("approved")==="on","CONFIRME_ANÚNCIO_E_BASE");
+ need(photos.length<=12&&photos.every(f=>f.size&&f.size<=12<<20)&&baseFile?.size,"ENVIE_BASE_E_IMAGENS");
+ const url=Source.address(val("url")).href;
+ const inbound=JSON.parse(val("record")||"null");
+ let record;
+ if(inbound?.finalUrl&&Source.fresh(inbound.collected,7)&&Source.complete({title:inbound.title||inbound.t,description:inbound.description||inbound.d,props:inbound.props||inbound.s,images:inbound.images||inbound.i})){
+  const cached=path.join(dir,Source.hash(url)+".listing.json");
+  const trusted=fs.existsSync(cached)&&JSON.parse(fs.readFileSync(cached,"utf8"));
+  const candidate=Source.normalize(inbound,url);
+  if(trusted&&Source.hash(trusted)===Source.hash(candidate))record=trusted;
+  else {
+   need(!trusted||!Source.fresh(trusted.collected,7)||trusted.productId===candidate.productId,"SKU_DIVERGENTE");
+   need(val("confirmedSource")==="on","CONFIRME_A_CAPTURA");
+   record={...candidate,source:"captura confirmada pelo proprietário"};
+  }
+ }else {
+  const key=path.join(dir,Source.hash(url)+".listing.json");
+  const saved=fs.existsSync(key)&&JSON.parse(fs.readFileSync(key,"utf8"));
+  record=saved&&saved.origin===url&&Source.fresh(saved.collected,7)&&(val("documentation")==="on"||Source.complete(saved))?saved:await Source.lookup(url,{dir});
+ }
+ const docs=photos.filter(f=>!/^preview-/.test(f.name));
+ if(!Source.complete(record)){
+  need(val("documentation")==="on"&&val("confirmedSource")==="on"&&docs.length,"FALTAM_DESCRIÇÃO_OU_ESPECIFICAÇÕES");
+  record.documents=await Promise.all(docs.map(async f=>M.hash(Buffer.from(await f.arrayBuffer()))));
+ }
+ const page=Source.evidence(record,title);
  const images=[];
- for(const f of photos)images.push(await M.image(dir,Buffer.from(await f.arrayBuffer())));
+ const api=require("./original.cjs").original();
+ const originals=new Map();
+ for(const link of record.images){
+  const ref=path.join(dir,Source.hash(link)+".photo.json");
+  let photo=fs.existsSync(ref)&&JSON.parse(fs.readFileSync(ref,"utf8"));
+  if(!photo||!Source.fresh(photo.collected,7)||!photo.originalFile||!fs.existsSync(path.join(dir,photo.originalFile))){
+   const r=await api.proxyImage({url:link});
+   if(!r.ok)continue;
+   photo={...await M.image(dir,Buffer.from(r.dataUrl.split(",")[1],"base64")),link,collected:new Date().toISOString()};
+   fs.writeFileSync(ref,JSON.stringify(photo),{mode:0o600});
+  }
+  originals.set(photo.original,photo);
+ }
+ for(const f of photos){
+  if(/^preview-\d+\.jpg$/.test(f.name)&&[...originals.values()].some(p=>p.link===record.images[Number(f.name.match(/\d+/)[0])]))continue;
+  const img=await M.image(dir,Buffer.from(await f.arrayBuffer()));
+  if(!originals.has(img.original))originals.set(img.original,img);
+ }
+ images.push(...originals.values());
+ need(images.length&&images.length<=12,"CONFIRME_GALERIA_ATÉ_12_FOTOS");
  const base=M.inspectBase(dir,Buffer.from(await baseFile.arrayBuffer()));
- return {id,url:val("url"),title,listing,platform,destination,capture,base,images,stage:"importado"};
+ return {id,url,page,title,listing,platform,destination,capture,base,images,stage:"importado"};
 }
 function stream(req,res,dir,s,url){
  const name=url.searchParams.get("file"),download=url.pathname==="/download";
@@ -59,6 +104,7 @@ async function start(root){
   const json=(data,code=200)=>{res.writeHead(code,{"Content-Type":"application/json"});res.end(JSON.stringify(data))};
   try{
    const url=new URL(req.url,"http://localhost"),route=url.pathname;
+   if(route==="/import.js"){res.writeHead(200,{"Content-Type":"application/javascript"});return res.end(client)}
    if(route==="/v14/health")return json({version:14,cinema:M.protect()});
    if(route==="/teste-15s.mp4"&&req.method==="GET"){
     const file="62249bdf2d2515215797587a5ede8db8c44e4cedb84c592b2e28383cf0cd7f2d.mp4";
@@ -83,6 +129,12 @@ async function start(root){
    need(!busy.has(owner),"EM_ANDAMENTO");busy.add(owner);
    try{
     M.protect();
+    if(route==="/api/generate"){
+     const b=JSON.parse(await body(req,8192));
+     need(b.action==="fetch_product_link","AÇÃO_BLOQUEADA");
+     const record=await Source.lookup(b.url,{dir});
+     return json({...record,status:"COMPLETED",ok:true,blocked:false,charged:0});
+    }
     if(route==="/import"){
      const key=crypto.randomUUID(),s=await upload(req,dir,key);
      M.protect();await store.save(owner,key,0,s);return json({id:key});

@@ -1,6 +1,23 @@
 "use strict";
 const $=s=>document.querySelector(s),form=$("#import"),view=$("#view"),statusLine=$("[role=status]");
-let capture=[];
+let capture=[],record=null;
+window.nxClearCapture=()=>{capture=[];record=null;form.elements.confirmedSource.checked=false;form.elements.title.value="";form.elements.images.value="";form.elements.listing.value="";$("#raw").textContent=""};
+form.elements.url.oninput=window.nxClearCapture;
+window.NX_HANDLE_CAPTURE=(p,url)=>{
+ if(!p||p.blocked)throw Error("Não foi possível confirmar a origem do produto.");
+ const {x=[],imageDataUrl,...source}=p;
+ if(imageDataUrl&&p.imageUrl&&p.images?.includes(p.imageUrl))x[p.images.indexOf(p.imageUrl)]=imageDataUrl;
+ record=source;form.elements.confirmedSource.checked=false;
+ form.elements.url.value=url;
+ form.elements.title.value=p.title||p.t||p.pageTitle||p.productName||"";
+ $("#raw").textContent=JSON.stringify(record,null,2);
+ statusLine.textContent=p.description||p.props||p.s||p.d?"Confira a identidade e as fontes antes de continuar.":"Cartão parcial. Faltam descrição ou especificações comprovadas.";
+ const dt=new DataTransfer();
+ for(const [i,data] of x.entries())if(typeof data==="string"&&/^data:image\/(jpeg|png|webp);base64,/.test(data)){
+  dt.items.add(new File([Uint8Array.from(atob(data.split(",")[1]),c=>c.charCodeAt(0))],"preview-"+i+".jpg",{type:data.split(";")[0].slice(5)}));
+ }
+ if(dt.files.length)form.elements.images.files=dt.files;
+};
 function add(tag,text,parent=view){
  const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
 }
@@ -16,7 +33,7 @@ async function submit(url,body){
  catch(e){report(e);document.querySelectorAll("button").forEach(x=>x.disabled=false)}
 }
 form.onsubmit=e=>{
- e.preventDefault();const data=new FormData(form);data.set("capture",JSON.stringify(capture));submit("/import",data);
+ e.preventDefault();const data=new FormData(form);data.set("record",JSON.stringify(record));data.set("capture",JSON.stringify(capture));submit("/import",data);
 };
 function details(label,value){
  const d=add("details","");add("summary",label,d);add("pre",JSON.stringify(value,null,2),d);
@@ -36,15 +53,17 @@ async function init(){
     if(e.origin!==location.origin||e.source!==opener||e.data?.type!=="nx14-capture")return;
     const d=e.data;
     capture=d.sources;form.elements.title.value=d.title;form.elements.listing.value=d.listing;
+    if(d.record&&(d.record.title||d.record.t||d.record.pageTitle))window.NX_HANDLE_CAPTURE(d.record,d.url||d.record.finalUrl);
+    else if(d.url)form.elements.url.value=d.url;
     form.elements.target.value=d.target;
-    form.elements.url.value=d.listing?.match(/https:\/\/(?:[\w.]+\.)?tiktok\.com\/[^\s]+/i)?.[0]||"";
+    form.elements.url.value ||= d.listing?.match(/https:\/\/(?:[\w.]+\.)?tiktok\.com\/[^\s]+/i)?.[0]||"";
     const files=new DataTransfer(),images=new DataTransfer();
     if(d.file)files.items.add(d.file);
-    for(const url of d.prints)if(/^data:image\/(jpeg|png|webp);base64,/.test(url)){
+    for(const url of d.prints)if(typeof data==="string"&&/^data:image\/(jpeg|png|webp);base64,/.test(url)){
      const bytes=Uint8Array.from(atob(url.split(",")[1]),c=>c.charCodeAt(0));
      images.items.add(new File([bytes],"print.jpg",{type:"image/jpeg"}));
     }
-    form.elements.base.files=files.files;form.elements.images.files=images.files;
+    form.elements.base.files=files.files;if(images.files.length){for(const f of form.elements.images.files)images.items.add(f);form.elements.images.files=images.files;}
     details("Captura recebida",capture);
     form.elements.title.oninput=()=>{capture=[];form.elements.images.value="";form.elements.base.value="";form.elements.listing.value="";form.elements.url.value="";view.replaceChildren()};
    });
@@ -89,6 +108,7 @@ async function init(){
  if(i<=2)for(const f of (i===2?s.base.frames:s.images)){const img=add("img","");img.src=url(f.file);img.alt=f.time!==undefined?f.time+"s":"Anúncio"}
  if(i===1){
   details("Página consultada",[s.page?.url,s.page?.collected]);
+  details("Estratégia e classificação das evidências",s.productAnalysis);
   details("Leitura das imagens",s.observations);
   add("p","Marque somente fatos comprovados deste produto. Resolva divergências selecionando a fonte correta.");
   s.facts.forEach((f,j)=>check(f.key+" · "+f.value+" — "+(f.origin<0?"anúncio":"imagem "+(f.origin+1))+" · "+f.evidence,"selected","checkbox",j));

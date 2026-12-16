@@ -4,12 +4,17 @@
 <section><small id="step">01 &nbsp; / &nbsp; IMPORTAÇÃO</small><h1>Importar comercial</h1>
 <p id="info">Use o vídeo aprovado com trilha e efeitos originais. O painel não gera cenas.</p>
 <form id="import">
-<label>Nome comercial<input name="title" required minlength="3" maxlength="180"></label>
+<label>Nome comercial<input name="title" required minlength="3" maxlength="2000"></label>
 <label>Página original no TikTok Shop<input type="url" name="url" required></label>
+<button id="readLink" type="button">Puxar produto e fotos do link</button>
+<div id="nxBmBox"><a id="bookmark" draggable="true">Puxar do TikTok Shop</a> <span class="nx-bm-hint">Arraste para os favoritos.</span></div>
+<details><summary>Dados da importação</summary><pre id="raw"></pre></details>
+<label><input name="confirmedSource" type="checkbox"> Conferi os dados capturados no anúncio e a versão exata do produto.</label>
 <label>Anúncio original<textarea name="listing" placeholder="Texto auxiliar da página, se disponível."></textarea></label>
 <label>Plataforma e destino<select name="target"></select></label>
-<label>Fotos e prints do anúncio · até 8<input type="file" name="images" accept="image/png,image/jpeg,image/webp" required multiple></label>
+<label>Fotos e prints do anúncio · até 12<input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple></label>
+<label><input name="documentation" type="checkbox"> Os anexos incluem documentação do produto ou capturas da descrição e das especificações deste anúncio.</label>
 <label>Vídeo aprovado · MP4 com áudio · 9:16, 16:9, 1:1 ou 4:5 · 10, 15, 20 ou 30 s<input type="file" name="base" accept="video/mp4" required></label>
 <label><input type="checkbox" name="approved" required> Confirmei o produto e a base original sem narração, legenda ou CTA comercial gravada.</label>
 <button>Conferir arquivos</button></form>
-<div id="view"></div><p role="status"></p></section></main><script src="/app.js"></script></html>
+<div id="view"></div><p role="status"></p></section></main><script src="/app.js"></script><script src="/import.js"></script></html>

@@ -17,7 +17,7 @@ function save(dir,bytes,ext){
 async function image(dir,bytes){
  const img=sharp(bytes,{limitInputPixels:35000000,failOn:"error"}),meta=await img.metadata();
  need(["png","jpeg","webp"].includes(meta.format),"FORMATO_IMAGEM");
- return {original:hash(bytes),file:save(dir,await img.rotate().resize({width:1440,height:1440,fit:"inside",withoutEnlargement:true}).jpeg({quality:94}).toBuffer(),".jpg")};
+ return {original:hash(bytes),originalFile:save(dir,bytes,"."+meta.format),file:save(dir,await img.rotate().resize({width:1440,height:1440,fit:"inside",withoutEnlargement:true}).jpeg({quality:94}).toBuffer(),".jpg")};
 }
 function inspectBase(dir,bytes){
  need(bytes.toString("ascii",4,8)==="ftyp","MP4_NECESSÁRIO");

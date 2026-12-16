@@ -182,7 +182,7 @@ if(typeof window!=="undefined"&&window.NXCapture134&&window.fetch){
    if(snap.pending||snap.state!==window.NXProduct134.phases[2])return;
    const get=id=>document.getElementById(id),value=id=>get(id)?.value||"";
    const target=(value("selAdPlatformInline").replace("universal","site"))+"/"+value("nxDest");
-   const message={type:"nx14-capture",title:value("inlineProductName"),listing:value("nxSource")||value("productDetailHint"),sources:snap.sources,target,
+   const message={type:"nx14-capture",url:value("nxLinkInput"),record:window.NXCapture134.record(),title:value("inlineProductName"),listing:value("nxSource")||value("productDetailHint"),sources:snap.sources,target,
     file:get("nxApproved")?.files[0]||get("labVideoFile")?.files[0],prints:(window.NexoraPrints?.items||[]).map(x=>x.dataUrl)};
    const child=window.open("/v14/","_blank");
    function receive(e){
