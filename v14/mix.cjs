@@ -29,3 +29,13 @@ function plan(base,voice,words,cuts=[],{target=-18,musicGap=8,transitionGap=4}={
  return {filter,background,marks,boost,bed,speech,voiceGain,bedGain:gain,gap:speech+voiceGain-bed-gain};
 }
 module.exports={level,plan};
+
+// Retém o ganho da voz e o perfil de transições da referência.
+function withTransitions(base,dir,p){
+ const path=require("node:path"),file=path.resolve(dir,"bed.f32");
+ execFileSync("ffmpeg",["-v","error","-nostdin","-y","-i",base,"-map","0:a:0","-af",p.background,"-ac","2","-ar","48000","-f","f32le",file]);
+ execFileSync("python3",[path.join(__dirname,"transition_audio.py"),file,JSON.stringify(p.marks)]);
+ return {args:["-f","f32le","-ar","48000","-ac","2","-i",file+".backing"],
+  filter:"[2:a]anull[b];"+p.filter.slice(p.filter.indexOf("[1:a]"))};
+}
+module.exports.withTransitions=withTransitions;

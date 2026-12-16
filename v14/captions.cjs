@@ -31,7 +31,8 @@ function build(words,cta,platform,scenes,sec,base){
  const zone=[Math.ceil(width*margin),Math.ceil(height*.60),Math.floor(width*(1-margin)),Math.floor(height*.70)];
  const first=words.length-cta.split(/\s+/).length,max=zone[2]-zone[0]-14,x=width/2,yPx=height*.65;
  const nominal=Number((99*.85).toFixed(2));
- const fontPx=Math.min(nominal,Math.floor((zone[3]-zone[1])/1.87)),plan=[];
+ const priorFont=Math.min(nominal,Math.floor((zone[3]-zone[1])/1.87));
+ const fontPx=Number((priorFont*.95).toFixed(4)),plan=[];
  plan[first]={score:0};
  for(let i=first-1;i>=0;i--){
   for(let n=1;n<=Math.min(5,first-i);n++){
@@ -72,7 +73,7 @@ function build(words,cta,platform,scenes,sec,base){
  need(events.every((e,i)=>!i||events[i-1].end<=e.start),"SOBREPOSIÇÃO");
  let k=0;
  // Cada linha pertence ao mesmo bloco e à mesma camada. Passo fixo.
- const rows=events.flatMap(e=>e.lines.map((line,i)=>({...e,lines:[line],yPx:yPx+Math.round(fontPx*.72)*(i-(e.lines.length-1)/2)})));
+ const rows=events.flatMap(e=>e.lines.map((line,i)=>({...e,lines:[line],yPx:yPx+Math.round(priorFont*.72)*(i-(e.lines.length-1)/2)})));
  const ass=N.toAss(rows).replace("WrapStyle: 2","WrapStyle: 2\nKerning: yes").replace("Caption Bold","Caption").replace(",100,100,0,0,1,",",86,100,-1.25,0,1,").replace(",1,4,2,5,",",1,6,1,5,").replace("PlayResX: 1080","PlayResX: "+width).replace("PlayResY: 1920","PlayResY: "+height)
   .replaceAll("\\pos(480,","\\pos("+x+",").replace(/\{\\an5/g,()=>"{\\fs"+rows[k++].fontPx+"\\an5");
  need(k===rows.length,"ASS_INVÁLIDO");
