@@ -10,7 +10,7 @@ function session(root){
   const m=req.headers.cookie?.match(/(?:^|; )nx14=([a-f0-9-]{36})\.([a-f0-9]{64})(?:;|$)/);
   if(m&&sign(m[1])===m[2])return m[1];
   const id=crypto.randomUUID();
-  res.setHeader("Set-Cookie","nx14="+id+"."+sign(id)+"; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000"+(req.headers.host?.startsWith("127.0.0.1:")?"":"; Secure"));
+  res.setHeader("Set-Cookie","nx14="+id+"."+sign(id)+"; HttpOnly; Path=/; Max-Age=2592000; Secure; SameSite=None; Partitioned");
   return id;
  };
 }
@@ -53,7 +53,7 @@ async function start(root){
  const store=await open(path.join(root,"db")),identify=session(root),busy=new Set();
  const server=http.createServer(async(req,res)=>{
   res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");
-  res.setHeader("Content-Security-Policy","default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader("Content-Security-Policy","default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors https://chatgpt.com");
   const json=(data,code=200)=>{res.writeHead(code,{"Content-Type":"application/json"});res.end(JSON.stringify(data))};
   try{
    const url=new URL(req.url,"http://localhost"),route=url.pathname;
