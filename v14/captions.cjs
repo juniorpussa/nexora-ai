@@ -27,8 +27,10 @@ function build(words,cta,platform,scenes,sec,base){
  // Espaço de desenho ASS proporcional à base. Uma única âncora para todas as cenas.
  const boxes=scenes.flatMap(s=>s.boxes),half=88;
  const positions=[.68,.67,.66,.65,.64,.63,.62,.61,.60,.59,.58,.57,.56].map(y=>Math.round(y*height));
- const yPx=positions.find(y=>y-half>=height*.5&&y+half<=height*(vertical ? .73 : .78)&&
-  boxes.every(([l,t,r,b])=>r*width/1080<x-max/2-12||l*width/1080>x+max/2+12||b*height/1920<y-half-8||t*height/1920>y+half+8));
+ const safe=y=>
+  boxes.every(([l,t,r,b])=>r*width/1080<x-max/2-12||l*width/1080>x+max/2+12||b*height/1920<y-half-8||t*height/1920>y+half+8);
+ const yPx=positions.find(y=>y-half>=height*.5&&y+half<=height*(vertical ? .73 : .78)&&safe(y))||
+ (base.reviewBand&&vertical&&base.reviewBand>=.74&&base.reviewBand<=.835&&safe(Math.round(base.reviewBand*height))&&Math.round(base.reviewBand*height));
  need(yPx,"NO_SAFE_CAPTION_POSITION");
  const cues=[],events=[];
  for(let i=0;i<words.length;){

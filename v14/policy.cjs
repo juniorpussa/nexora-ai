@@ -26,11 +26,14 @@ function ready(s){
 function check(p,c){
  const {ranked,timing}=D.plan(p),[lo,hi]=timing.word_target,[min,max]=timing.characters;
  const script=[c.hook,c.interest,c.desire,c.cta].join(" "),count=script.trim().split(/\s+/).length;
- const reasons=[...G.deterministic(p,{...c,body:[c.interest,c.desire].join(" ")}),...D.validate(p,c,ranked)];
+ const percent=script.match(/(?<![\d.,])100%\s+[\p{L}]+/u)?.[0];
+ const numericProof=percent&&script.split("%").length===2&&p.facts.some(f=>c.refs?.includes(f.id)&&
+  ["features","benefits","ingredients","specs"].includes(f.key)&&f.value.toLowerCase().includes(percent.toLowerCase()));
+ const reasons=[...G.deterministic(p,{...c,body:[c.interest,c.desire].join(" ").replace(/100%/g,numericProof?"cem por cento":"100%")}),...D.validate(p,c,ranked)];
  if(count<lo||count>hi||script.length<min||script.length>max)reasons.push("densidade");
  if(!Array.isArray(c.complements)||!c.complements.every(id=>ranked.some(x=>x.id===id))||!c.strategyReason?.trim())reasons.push("estratégia incompleta");
  if(script.split(p.cta).length!==2||/[\r\n{}\\]/.test(script)||examples.includes(script))reasons.push("formato ou cópia");
- if(/frete|desconto|cupom|promoção|oferta|estoque|R\$|%/i.test(script)&&!(Date.parse(p.offerUntil)>Date.now()))reasons.push("vigência");
+ if(/frete|desconto|cupom|promoção|oferta|estoque|R\$|%/i.test(numericProof?script.replace(/100%/g,""):script)&&!(Date.parse(p.offerUntil)>Date.now()))reasons.push("vigência");
  return {script,count,characters:script.length,reasons};
 }
 function approved(a){
@@ -64,6 +67,21 @@ function evaluate(s,response){
  if(response.matches!==true||response.hasCommercialCaptions!==false)result.reasons.push("identidade ou cenas");
  return {model,...result,c,final,audit:final,response};
 }
+// Reaproveita apenas frases inteiras já fundamentadas dos dois recibos.
+function compactRevision(s,response){
+ const candidate=evaluate(s,response),first=evaluate(s,s.productAnalysis);
+ if(!candidate.reasons.includes("densidade")||candidate.reasons.some(r=>!["produto","densidade"].includes(r))||
+ first.reasons.some(r=>r!=="densidade")||first.c.pattern!==candidate.c.pattern||first.c.strategy!==candidate.c.strategy)return candidate;
+ const sentence=x=>x.match(/[^.!?]+[.!?]+/gu)?.map(v=>v.trim())||[];
+ const identity=sentence(first.c.interest).find(x=>x.toLowerCase().includes(s.p.title.toLowerCase()));
+ const lead=sentence(candidate.c.interest)[0];
+ if(!identity||!lead||lead===identity)return candidate;
+ const c={...candidate.c,interest:lead+" "+identity.replace(/\bcem por cento\b/gi,"100%"),refs:[...new Set([...candidate.c.refs,...first.c.refs])]};
+ const result=check(s.p,c);
+ if(result.reasons.length)return candidate;
+ return {model,...result,c,response,extractive:true,final:null,audit:null};
+}
+
 function bound(s){
  return hash({context:context(s.p),scenes:s.scenes,images:s.images.map(x=>x.original),frames:s.base.frames});
 }
@@ -77,7 +95,8 @@ function savedInput(s,previous){
 }
 async function fromSaved(s,ai,previous){
  const {prompt,input}=savedInput(s,previous);
- return ai.chat(model,prompt,input,[],1100);
+ const fix=previous?" REPROVADO por "+previous.errors.join(", ")+". A versão anterior tem "+previous.script.split(/\s+/).length+" palavras e "+previous.script.length+" caracteres. Reescreva com "+(input.timing.word_target[0]+1-input.cta.split(/\s+/).length)+" palavras ANTES da CTA. Elimine frases genéricas, sem enrolação, básico bem feito e direta ao ponto. Abra com pergunta do comprador. Use frases curtas. A soma COM CTA precisa respeitar "+input.timing.word_target.join(" a ")+" palavras e "+input.timing.characters.join(" a ")+" caracteres.":"";
+ return ai.chat(model,prompt+fix,input,[],1100);
 }
 async function compose(s,ai){
  if(s.stage==="cenas"&&!s.round&&!s.productAnalysis?.script){
@@ -98,19 +117,19 @@ async function refine(s,ai){
  const result=s.savedEvidence?await fromSaved(s,ai,{script:prior.script,errors:prior.reasons}):await request(s,ai,{...context(s.p),page:{text:s.page.text},title:s.title,scenes:s.scenes},
  {script:prior.script,errors:prior.reasons,audit:prior.final,count:prior.count,characters:prior.characters});
  need(receipt(result)!==receipt(s.productAnalysis),"RECIBO_REPETIDO");
- return {...s,candidates:[evaluate(s,result)],round:2};
+ return {...s,candidates:[compactRevision(s,result)],round:2};
 }
 function verify(s){
  ready(s);
  const item=s.candidates?.[0];
  need([1,2].includes(s.round)&&item?.model===model&&s.inputHash===bound(s),"CONTEXTO_ALTERADO");
- const checked=evaluate(s,item.response);
+ const checked=s.round===2?compactRevision(s,item.response):evaluate(s,item.response);
  need(!checked.reasons.length&&hash(item)===hash(checked)&&
  (s.round===1?hash(item.response)===hash(s.productAnalysis):receipt(item.response)!==receipt(s.productAnalysis))&&
  (s.script===undefined||s.script===checked.script),"ROTEIRO_REPROVADO");
  return checked.script;
 }
-module.exports={savedInput,request,refine,compose,context,criteria,pass,cta,check,approved,verify,receipt};
+module.exports={compactRevision,savedInput,request,refine,compose,context,criteria,pass,cta,check,approved,verify,receipt};
 
 // Seleção humana isolada. Nunca envia arquivos ou libera a etapa de voz.
 function shortlist(s){
