@@ -24,8 +24,12 @@ function inspectBase(dir,bytes){
  const file=save(dir,bytes,".mp4"),src=path.join(dir,file),meta=probe(src);
  const video=meta.streams.find(x=>x.codec_type==="video");
  need(video?.width<=2160&&video.height<=3840&&Number(meta.format.duration)<31&&Number(meta.format.duration)>9,"BASE_FORA_DO_PERFIL");
- const {v,pts}=P.inspect(src),duration=+v.duration,sec=Math.round(duration);
+ const {v,pts,a}=P.inspect(src),duration=+v.duration,sec=Math.round(duration);
  need([10,15,20,30].includes(sec)&&Math.abs(duration-sec)<.15,"DURAÇÃO_NÃO_SUPORTADA");
+ need(Math.abs(Number(a.duration)-duration)<=.05&&Number(a.start_time)===0,"BASE_DESSINCRONIZADA");
+ need(pts.length>1&&pts.every((t,i)=>!i||t>pts[i-1]&&t-pts[i-1]<.4),"BASE_COM_LACUNA");
+ const motion=ff("-i",src,"-an","-vf","scale=270:480,freezedetect=n=-60dB:d=0.4,metadata=print:file=-","-f","null","-").toString();
+ need(!motion.includes("lavfi.freezedetect.freeze_start"),"BASE_CONGELADA_REVISAR");
  // Detecção local de mudanças e amostras adicionais em trechos longos. Não recorta a base.
  const moments=ff("-i",src,"-an","-vf","scale=180:-2,select='gt(scene,0.28)',metadata=print:file=-","-fps_mode","passthrough","-f","null","-").toString();
  const cuts=[0];

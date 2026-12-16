@@ -1,5 +1,6 @@
 "use strict";
 const {PGlite}=require("@electric-sql/pglite"),fs=require("node:fs"),path=require("node:path");
+const {money}=require("./budget.cjs");
 const {need}=require("../gates-134.cjs");
 const sql=name=>fs.readFileSync(path.join(__dirname,"../supabase",name+".sql"),"utf8");
 const first=async(db,q,p=[])=>(await db.query(q,p)).rows[0];
@@ -22,23 +23,44 @@ async function open(folder){
     await t.query("insert into nx14_history(owner_id,project_id,revision,snapshot) values($1,$2,$3,$4)",[owner,id,row.revision,state]);return row;
    })
   },
+  async ledger(owner,id){
+   const rows=(await db.query(`select case when kind like 'fal-ai/%' then 'fal' else 'OpenRouter' end as provider,
+    kind,status,count(*)::int calls,coalesce(sum(actual),0)::float8 actual,
+    coalesce(sum(reserved) filter(where actual is null),0)::float8 reserved
+    from nx14_operation where owner_id=$1 and project_id=$2 group by 1,2,3 order by 1,2,3`,[owner,id])).rows;
+   return rows;
+  },
+  // Restrito ao operador no banco local. Um item de fatura só pode ser atribuído uma vez.
+  async settle(owner,id,fingerprint,amount,receipt){
+   need(Number.isFinite(amount)&&amount>=0&&typeof receipt==="string"&&receipt.trim().length>=4,"FATURA");
+   const row=await first(db,`update nx14_operation set actual=$4,receipt=$5
+    where owner_id=$1 and project_id=$2 and fingerprint=$3 and actual is null and status<>'pending'
+    returning actual`,[owner,id,fingerprint,money(amount),receipt.trim()]);
+   need(row,"CONCILIAÇÃO_BLOQUEADA");return Number(row.actual);
+  },
   async once({owner,id,fingerprint,kind,reserve,limit,allow},call){
    const ids=[owner,id,fingerprint];
    const existing=await db.transaction(async t=>{
     await t.exec("lock table nx14_operation in share row exclusive mode");
     const old=await first(t,"select * from nx14_operation where owner_id=$1 and project_id=$2 and fingerprint=$3",ids);
     if(old){need(old.status==="done","OPERAÇÃO_PENDENTE_CONFERIR_FATURA");return old}
-    need(allow&&reserve>0&&limit>0&&await spent(t)+reserve<=limit,"ORÇAMENTO_BLOQUEADO");
+    need(allow&&Number.isFinite(reserve)&&reserve>0&&Number.isFinite(limit)&&limit>0,"ORÇAMENTO_BLOQUEADO");
+    reserve=money(reserve);
+    const blocked=await first(t,"select 1 from nx14_operation where actual>reserved limit 1");
+    need(!blocked&&Math.round(await spent(t)*1e6)+Math.round(reserve*1e6)<=Math.floor(Math.min(limit,10)*1e6),"ORÇAMENTO_BLOQUEADO");
     await t.query("insert into nx14_operation(owner_id,project_id,fingerprint,kind,status,reserved) values($1,$2,$3,$4,'pending',$5)",[...ids,kind,reserve]);
    });
    if(existing)return existing.result;
    try{
-    const {result,actual}=await call();
-    need(result!=null&& (actual==null||Number.isFinite(actual)&&actual>=0),"RESPOSTA_INCOMPLETA");
-    await db.query("update nx14_operation set status='done',actual=$4,result=$5 where owner_id=$1 and project_id=$2 and fingerprint=$3",[...ids,actual??null,result]);
+    const {result,actual,reference}=await call();
+    const amount=Number.isFinite(actual)&&actual>=0?money(actual):null;
+    const valid=result!=null&&(actual==null||amount!==null)&&!(amount>reserve);
+    await db.query("update nx14_operation set status=$4,actual=$5,result=$6,provider_ref=$7 where owner_id=$1 and project_id=$2 and fingerprint=$3",
+      [...ids,valid?"done":"uncertain",amount,valid?result:null,typeof reference==="string"?reference.slice(0,200):null]);
+    need(valid,"CONFERIR_RESPOSTA_E_FATURA");
     return result;
    }catch(e){
-    await db.query("update nx14_operation set status='uncertain' where owner_id=$1 and project_id=$2 and fingerprint=$3",ids);
+    await db.query("update nx14_operation set status='uncertain' where owner_id=$1 and project_id=$2 and fingerprint=$3 and status='pending'",ids);
     throw e;
    }
   }

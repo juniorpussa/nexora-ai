@@ -1,1 +1,1 @@
-{"name":"nexora-homologacao","version":"14.0.0","private":true,"engines":{"node":">=22"},"scripts":{"start":"node server.cjs"},"dependencies":{"@electric-sql/pglite":"0.6.3","sharp":"0.35.5"}}
+{"name":"nexora-homologacao","version":"14.0.0","private":true,"engines":{"node":">=24.5"},"scripts":{"start":"node server.cjs"},"dependencies":{"@electric-sql/pglite":"0.6.3","sharp":"0.35.5"}}

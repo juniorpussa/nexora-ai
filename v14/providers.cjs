@@ -1,15 +1,29 @@
 "use strict";
+require("./network.cjs");
 const fs=require("node:fs"),path=require("node:path"),C=require("../commercial-134"),M=require("./media.cjs"),{need}=require("../gates-134.cjs");
-const writers=["openai/gpt-5.4","anthropic/claude-sonnet-4.6","google/gemini-3.1-pro-preview"];
-const vision="google/gemini-2.5-pro",judge="anthropic/claude-opus-4.6";
-const voices=["fal-ai/elevenlabs/tts/multilingual-v2","fal-ai/minimax/speech-02-hd"];
+const {authorization,writers,vision,judge,voices,asr,rates,money}=require("./budget.cjs");
+function alignment(d,duration){
+ need(Array.isArray(d.chunks)&&d.chunks.length>0,"SEM_TIMESTAMPS");
+ let end=0;
+ return {words:d.chunks.map(w=>{
+  const [a,b]=w.timestamp||[];
+  need(typeof w.text==="string"&&/^\S+$/u.test(w.text.trim())&&Number.isFinite(a)&&Number.isFinite(b)&&a>=end&&b>a&&b<=duration,"ALINHAMENTO_INVÁLIDO");
+  end=b;
+  return {word:w.text.trim(),start:a,end:b,confidence:w.confidence};
+ })};
+}
 function providers(store,owner,id,dir,env=process.env){
- const limit=Math.min(10,Number(env.NX14_BUDGET_USD)||0);
- const caps=JSON.parse(env.NX14_VERIFIED_CAPS||"{}");
- const enabled=!!(env.NX14_PROJECT===id&&id&&limit>0&&env.OPENROUTER_API_KEY&&env.FAL_KEY&&
-  [...writers,vision,judge,...voices,"fal-ai/whisper"].every(k=>Number.isFinite(caps[k])&&caps[k]>0));
+ const {limit,caps,approved}=authorization(id,env);
+ const enabled=!!(approved&&env.NX14_MEDIA_VERIFIED===id&&env.OPENROUTER_API_KEY&&env.FAL_KEY);
  async function request(model,payload,parse,fal=false){
   need(enabled,"PENDENTE_AUTORIZAÇÃO_ACESSO_E_TARIFAS");
+  if(rates[model]){
+   const [prompt,completion]=rates[model];
+   payload.provider.max_price={prompt,completion};
+   const content=payload.messages[0].content;
+   const tokens=Buffer.byteLength(content[0].text)+512+(content.length-1)*8192;
+   need((tokens*prompt+payload.max_tokens*completion)/1e6<=caps[model],"LIMITE_POR_MODELO");
+  }else if(voices.includes(model))need(money(payload.text.length/10000)<=caps[model],"LIMITE_POR_VOZ");
   const fingerprint=await C.hash({model,payload});
   return store.once({owner,id,fingerprint,kind:model,reserve:caps[model],limit,allow:enabled},async()=>{
    const url=fal?"https://fal.run/"+model:"https://openrouter.ai/api/v1/chat/completions";
@@ -17,7 +31,10 @@ function providers(store,owner,id,dir,env=process.env){
     headers:{"Content-Type":"application/json",Authorization:fal?"Key "+env.FAL_KEY:"Bearer "+env.OPENROUTER_API_KEY},body:JSON.stringify(payload)});
    need(r.ok,"PROVEDOR_"+r.status);
    const data=await r.json(),actual=fal?null:data.usage?.cost;
-   return {result:await parse(data),actual};
+   const reference=r.headers.get("x-fal-request-id")||r.headers.get("x-request-id")||data.id;
+   let result;
+   try{result=await parse(data)}catch{result=null}
+   return {result,actual,reference};
   });
  }
  function chat(model,task,input,files=[]){
@@ -39,11 +56,12 @@ function providers(store,owner,id,dir,env=process.env){
    const decoded=M.decodeVoice(dir,bytes);
    return {...decoded,url:u.href};
   },true);
-  const aligned=await request("fal-ai/whisper",{audio_url:audio.url,task:"transcribe",language:"pt",chunk_level:"word",version:"3"},
-    d=>({words:d.chunks.map(w=>({word:w.text.trim(),start:w.timestamp[0],end:w.timestamp[1],confidence:w.confidence}))}),true);
+  const aligned=await request(asr,{audio_url:audio.url,task:"transcribe",language:"pt",chunk_level:"word"},
+    d=>alignment(d,audio.duration),true);
   const {url,...local}=audio;
+  aligned.words=require("./pauses.cjs").refineFile(aligned.words,path.join(dir,local.file));
   return {...local,...aligned,model,source:"whisper"};
  }
  return {chat,speak,enabled};
 }
-module.exports={providers,writers,vision,judge,voices};
+module.exports={alignment,providers,writers,vision,judge,voices};

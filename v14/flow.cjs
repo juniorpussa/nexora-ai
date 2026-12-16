@@ -3,6 +3,7 @@ const fs=require("node:fs"),path=require("node:path"),G=require("../gates-134.cj
 const {writers,vision,judge,voices}=require("./providers.cjs"),E=require("../tools/post-134.cjs"),P=require("../tools/post-132.cjs");
 const criteria="gancho especificidade benefício diferenciação desejo naturalidade fluidez credibilidade plataforma cenas CTA duração".split(" ");
 const final="produto persuasão gancho narração energia naturalidade legibilidade posição sincronização CTA_visual CTA_falada resolução exportação estabilidade".split(" ");
+const comparison=["Movimento corporal contínuo e natural","Fidelidade de produto, marca e rótulo","Ritmo e ordem dos cortes","Narração comercial e pronúncia","Energia e equilíbrio da trilha","Whooshes nos cortes","Zooms preservados","Transições preservadas","Legendas em camada única e sincronizadas","CTA visual e falada completa","Qualidade cinematográfica"];
 const vocal="clarity pronunciation energy naturalness rhythm noCuts cta balance".split(" ");
 const pass=(scores,keys)=>keys.every(k=>Number.isFinite(scores?.[k])&&scores[k]>=8&&scores[k]<=10);
 const fields="title brand manufacturer category niche description specs features materials ingredients dimensions weight quantity yield benefits differences pain audience uses instructions restrictions price previousPrice discount coupon shipping conditions reviews".split(" ");
@@ -59,6 +60,7 @@ async function compete(s,b,ai){
 }
 async function advance(s,b,ai,dir){
  need(!s.p?.offerUntil||Date.parse(s.p.offerUntil)>Date.now(),"OFERTA_EXPIRADA");
+ if(s.stage==="importado")need(b.confirm===true,"APROVAÇÃO_NECESSÁRIA");
  if(s.stage==="importado")return analyze(s,ai);
  if(s.stage==="produto")return consolidate(s,b,ai);
  if(s.stage==="cenas"||s.stage==="roteiro"&&b.retry)return compete(s,b,ai);
@@ -76,18 +78,23 @@ async function advance(s,b,ai,dir){
   need(v&&pass(b.scores,vocal),"AVALIAÇÃO_VOCAL");
   const words=G.speech(p,s.script,{...v,review:b.scores});
   const sub=G.captions({stage:"voice-approved",context:p,words},s.scenes);
+  need(sub.cues.every((c,i)=>c.end>c.start&&(!i||c.start>=sub.cues[i-1].end)),"SOBREPOSIÇÃO");
   const m={version:"13.4",contextHash:await C.hash(p),assHash:await C.hash(sub.ass),approvedHash:s.base.hash,voiceHash:v.sha256,scriptApproved:true,voiceApproved:true,mixApproved:true,script:s.script,platform:p.platform,destination:p.destination,cta:p.cta,words,scenes:s.scenes,duration:p.duration};
   const out=path.join(dir,crypto.randomUUID()+".review.mp4");
   const audit=await E.render(path.join(dir,s.base.file),path.join(dir,v.file),m,out);
   const dst=P.inspect(out);
   need(dst.a.codec_name==="aac","AAC_OBRIGATÓRIO");
+  need(Math.abs(+dst.a.duration-Number(dst.v.duration))<=.05,"SINCRONIA_MP4");
+  audit.cueMap=sub.cues.map(({start,end,yPx,kind})=>({start,end,yPx,kind}));
   audit.audioCodec=dst.a.codec_name;audit.ptsVerified=true;
   const file=audit.outputHash+".mp4";
   fs.renameSync(out,path.join(dir,file));
   return {...s,vocalScores:b.scores,manifest:m,audit,file,stage:"prévia"};
  }
  need(s.stage==="prévia"&&pass(b.scores,final),"REVISÃO_INDIVIDUAL_8");
+ need(pass(b.comparison,comparison),"COMPARAÇÃO_PENDENTE");
+ need(P.hash(path.join(dir,s.base.file))===s.base.hash,"ORIGINAL_ALTERADO");
  need(P.hash(path.join(dir,s.file))===s.audit.outputHash,"ARQUIVO_ALTERADO");
- return {...s,review:b.scores,approvedAt:new Date().toISOString(),stage:"liberado"};
+ return {...s,review:b.scores,comparison:b.comparison,approvedAt:new Date().toISOString(),stage:"liberado"};
 }
-module.exports={advance,final,vocal,criteria,pass};
+module.exports={advance,final,vocal,criteria,pass,comparison};

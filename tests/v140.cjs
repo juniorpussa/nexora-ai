@@ -10,7 +10,10 @@ async function stop(){
 (async()=>{
  const file=path.join(root,"base.mp4"),tone=path.join(root,"tone.wav"),img=path.join(root,"sample.png");
  const ff=(...args)=>run("ffmpeg",["-v","error","-f","lavfi","-i",...args]);
- ff("color=c=gray:s=360x640:r=24000/1001:d=10","-f","lavfi","-i","sine=f=220:r=48000:d=10.01","-c:v","libx264","-c:a","aac",file);
+ const still=path.join(root,"freeze.mp4");
+ ff("color=c=gray:s=180x320:r=24:d=10","-f","lavfi","-i","sine=f=220:r=48000:d=10","-c:v","libx264","-c:a","aac",still);
+ assert.throws(()=>M.inspectBase(root,fs.readFileSync(still)),/CONGELADA/);
+ ff("color=c=gray:s=360x640:r=24000/1001:d=10,drawgrid=w=80:h=80:t=4:c=blue,scroll=horizontal=0.01","-f","lavfi","-i","sine=f=220:r=48000:d=10.01","-c:v","libx264","-c:a","aac",file);
  ff("sine=f=880:r=48000:d=8.92",tone);
  ff("color=c=gray:s=180x320","-frames:v","1",img);
  app=await start(root);
@@ -27,7 +30,7 @@ async function stop(){
  const dir=path.join(root,owner);
  let row=await app.store.load(owner,id);assert.equal(row.state.base.count,240);
  assert.equal((await fetch(url+"/project?id="+id)).status,400);
- assert.equal((await page.request.post(url+"/advance?id="+id,{headers:{"X-NX14":"1"},data:{revision:1}})).status(),400);
+ assert.equal((await page.request.post(url+"/advance?id="+id,{headers:{"X-NX14":"1"},data:{revision:1,confirm:true}})).status(),400);
  assert.equal(await app.store.spent(),0);
  await stop();app=await start(root);await new Promise(r=>app.server.listen(port,"127.0.0.1",r));
  const db=app.store.db,store=app.store;
@@ -63,14 +66,15 @@ async function stop(){
  assert.equal(s.audit.report.frames,240);assert.equal(s.audit.report.fps,"24000/1001");assert.equal(s.audit.outputHash,s.file.split(".")[0]);
  assert.equal((await page.request.get(url+"/download?id="+id+"&file="+s.file)).status(),400);
  for(const k of F.final)await assert.rejects(step({scores:{...scores(F.final),[k]:7.9}}),/INDIVIDUAL/);
+ for(const k of F.comparison)await assert.rejects(step({scores:scores(F.final),comparison:{...scores(F.comparison),[k]:7.9}}),/COMPARAÇÃO/);
  await page.reload();await page.waitForSelector("video");
  for(const el of await page.locator("input[type=number]").all())await el.fill("8");
- await page.check("[name=confirm]");await page.click("button");await page.waitForSelector("a[download],a[href^='/download']");
+ assert.equal(await page.locator("video").count(),2);await page.check("[name=confirm]");await page.getByText("Liberar download",{exact:true}).click();await page.waitForSelector("a[download],a[href^='/download']");
  const download=page.waitForEvent("download");await page.click("a[href^='/download']");
  assert.equal(M.hash(fs.readFileSync(await (await download).path())),s.audit.outputHash);
  console.log("OK MP4",s.audit.outputHash,JSON.stringify(s.audit.report),JSON.stringify(s.audit.mix));
  await db.exec("set role authenticated");await assert.rejects(db.query("select * from nx14_project"),/permission denied/);await db.exec("reset role");
  await db.exec(sql("nx_commercial_140_rollback"));assert.equal((await db.query("select count(*) as n from nx14_project_suspended")).rows[0].n,1);
  assert.equal(M.protect(),319);
- console.log("OK rollback, isolamento, 14 reprovações, 3 contextos iguais, download e 319 hashes");
+ console.log("OK rollback, isolamento, 14 notas e 11 comparações reprovadas, base congelada bloqueada, 3 contextos iguais, download e 319 hashes");
 })().catch(e=>{console.error(e.stack);process.exitCode=1}).finally(async()=>{if(browser)await browser.close();if(app)await stop();fs.rmSync(root,{recursive:true,force:true})});

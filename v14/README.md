@@ -4,7 +4,7 @@ A base de trabalho é juniorpussa/nexora-ai, branch local v14-homologacao criada
 
 ## Execução e limites
 
-No servidor privado, usar Node 22 ou superior, dependências de v14/package.json e FFmpeg com libass, libx264, AAC e ffprobe. Executar node v14/server.cjs a partir da raiz. Usar uma única instância e NX14_ROOT privado persistente fora do diretório publicado. A porta 3000 depende de acesso restrito ao proprietário. O cliente usa o navegador. A importação aceita até oito imagens, MP4 9:16 com áudio e até 200 MiB somados. A URL identifica a fonte. O painel independente não busca páginas externas. Incluir os prints e o conteúdo do anúncio. A ponte em nexora-132.js envia a captura concluída quando os serviços compartilham origem. Essa montagem com o site e as contas do Supabase ainda requer validação.
+No servidor privado, usar Node 24.5 ou superior, dependências de v14/package.json e FFmpeg com libass, libx264, AAC e ffprobe. Executar node v14/server.cjs a partir da raiz. Usar uma única instância e NX14_ROOT privado persistente fora do diretório publicado. A porta 3000 depende de acesso restrito ao proprietário. O cliente usa o navegador. A importação aceita até oito imagens, MP4 9:16 com áudio e até 200 MiB somados. A URL identifica a fonte. O painel independente não busca páginas externas. Incluir os prints e o conteúdo do anúncio. A ponte em nexora-132.js envia a captura concluída quando os serviços compartilham origem. Essa montagem com o site e as contas do Supabase ainda requer validação.
 
 Sessão aleatória assinada por navegador, válida 30 dias. Perder os cookies exige recuperação administrativa. Não expor como serviço público. A prévia autenticada fornece bytes de mídia ao revisor, que pode copiá-los mesmo antes da liberação formal. O bloqueio controla a rota de entrega. O projeto usa imagens normalizadas para análise e conserva o hash original. O vídeo original permanece intacto. A amostragem de quadros e caixas não exclui oclusões entre amostras. É indispensável assistir a toda a prévia no celular. Novo produto requer importação separada. Não há geração de vídeo no servidor.
 
@@ -33,24 +33,30 @@ Escolha de homologação baseada em previsibilidade de formato. Lanczos preserva
 
 ## Orçamento em USD
 
-Fonte indicativa [LiteLLM](https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json). Reproduzir com node v14/costs.cjs. Hipóteses de quatro imagens, 800 tokens por imagem ou quadro, 4 mil tokens textuais e 3.200 de saída somando as análises, 4.000/500 por escritor e 4.500/900 por auditoria. Voz estimada com 15 caracteres/s a 0,00008 por caractere e transcrição a 0,0001/s. Para MiniMax usou-se a mesma referência de ElevenLabs por falta de cotação. Exclui impostos, créditos mínimos, retries, armazenamento e tráfego. Não é proposta comercial.
+Os preços abaixo vêm dos GETs de v14/probe.cjs. Duas execuções com Node 24.22.3 sem NODE_USE_ENV_PROXY validaram o proxy configurado por network.cjs. A configuração é exclusiva da aplicação. Requer HTTP_PROXY ou HTTPS_PROXY do ambiente. Sem segredos em logs. GPT-5.4, Sonnet 4.6, Gemini 3.1 Pro Preview e Opus 4.6 custavam, respectivamente, 2,50/15, 3/15, 2/12 e 5/25 USD por milhão de tokens de entrada/saída. Todos declararam suporte a saídas estruturadas. Escolhemos Gemini 3.1 Pro Preview para visão por aceitar imagens e JSON, pela capacidade multimodal e pelo preço inferior aos demais candidatos desta competição. O vencedor de precisão dependerá de comparação contra rótulos e referências reais.
 
-A usa Flash 2.5 e auditor GPT-5.4 mini. B usa visão Gemini 2.5 Pro, GPT-5.4 e auditor Sonnet 4.6. C adiciona Sonnet 4.6 e Gemini 3.1 Pro Preview à competição, auditor Opus 4.6 e duas vozes. A e B são cenários de planejamento com uma voz. C é a bateria proposta. B é a hipótese sustentável se alcançar todos os mínimos em comparação real.
+Cálculo com quatro imagens e 2 + teto(segundos/1,75) quadros, 800 tokens por imagem/quadro, duas análises com 2.000 tokens textuais de entrada e 1.600 de saída cada, 4.000/500 por roteiro e 4.500/900 por auditoria. Cada voz usa 15 caracteres por segundo a USD 0,10 por mil caracteres. Exclui impostos, tentativas extras, créditos mínimos, tráfego e armazenamento. A transcrição é adicional e ainda não cotada. Os subtotais não são limites garantidos.
 
-Perfil | s | Visão | Texto | Auditoria | Voz | Alinhamento | Total | 100/mês | 1.000/mês
----|---|---|---|---|---|---|---|---|---
-A | 10 | 0.0121 | 0.0024 | 0.0074 | 0.0120 | 0.0010 | 0.0350 | 3.4955 | 34.9550
-B | 10 | 0.0490 | 0.0175 | 0.0270 | 0.0120 | 0.0010 | 0.1065 | 10.6500 | 106.5000
-C | 10 | 0.0490 | 0.0510 | 0.1350 | 0.0240 | 0.0020 | 0.2610 | 26.1000 | 261.0000
-A | 15 | 0.0128 | 0.0024 | 0.0074 | 0.0180 | 0.0015 | 0.0422 | 4.2175 | 42.1750
-B | 15 | 0.0520 | 0.0175 | 0.0270 | 0.0180 | 0.0015 | 0.1160 | 11.6000 | 116.0000
-C | 15 | 0.0520 | 0.0510 | 0.1350 | 0.0360 | 0.0030 | 0.2770 | 27.7000 | 277.0000
-A | 20 | 0.0135 | 0.0024 | 0.0074 | 0.0240 | 0.0020 | 0.0494 | 4.9395 | 49.3950
-B | 20 | 0.0550 | 0.0175 | 0.0270 | 0.0240 | 0.0020 | 0.1255 | 12.5500 | 125.5000
-C | 20 | 0.0550 | 0.0510 | 0.1350 | 0.0480 | 0.0040 | 0.2930 | 29.3000 | 293.0000
-A | 30 | 0.0150 | 0.0024 | 0.0074 | 0.0360 | 0.0030 | 0.0638 | 6.3835 | 63.8350
-B | 30 | 0.0610 | 0.0175 | 0.0270 | 0.0360 | 0.0030 | 0.1445 | 14.4500 | 144.5000
-C | 30 | 0.0610 | 0.0510 | 0.1350 | 0.0720 | 0.0060 | 0.3250 | 32.5000 | 325.0000
+A usa Gemini e auditor GPT. B usa GPT e auditor Sonnet. C compara os três, com auditor Opus para cada texto e duas vozes. A e B são simulações de planejamento. O painel calcula C com as quantidades efetivamente importadas. Reproduzir com node v14/costs.cjs.
+
+Perfil | s | Visão | Texto | Auditoria | Voz | Subtotal | 100/mês | 1.000/mês
+---|---|---|---|---|---|---|---|---
+A | 10 | 0.0656 | 0.0140 | 0.0248 | 0.0150 | 0.1193 | 11.9350 | 119.3500
+B | 10 | 0.0656 | 0.0175 | 0.0270 | 0.0150 | 0.1251 | 12.5100 | 125.1000
+C | 10 | 0.0656 | 0.0510 | 0.1350 | 0.0300 | 0.2816 | 28.1600 | 281.6000
+A | 15 | 0.0704 | 0.0140 | 0.0248 | 0.0225 | 0.1316 | 13.1650 | 131.6500
+B | 15 | 0.0704 | 0.0175 | 0.0270 | 0.0225 | 0.1374 | 13.7400 | 137.4000
+C | 15 | 0.0704 | 0.0510 | 0.1350 | 0.0450 | 0.3014 | 30.1400 | 301.4000
+A | 20 | 0.0752 | 0.0140 | 0.0248 | 0.0300 | 0.1439 | 14.3950 | 143.9500
+B | 20 | 0.0752 | 0.0175 | 0.0270 | 0.0300 | 0.1497 | 14.9700 | 149.7000
+C | 20 | 0.0752 | 0.0510 | 0.1350 | 0.0600 | 0.3212 | 32.1200 | 321.2000
+A | 30 | 0.0848 | 0.0140 | 0.0248 | 0.0450 | 0.1685 | 16.8550 | 168.5500
+B | 30 | 0.0848 | 0.0175 | 0.0270 | 0.0450 | 0.1743 | 17.4300 | 174.3000
+C | 30 | 0.0848 | 0.0510 | 0.1350 | 0.0900 | 0.3608 | 36.0800 | 360.8000
+
+O cadastro de uma chave não autoriza geração. Sem aprovação do orçamento desta rodada, manter bloqueados NX14_APPROVED_QUOTE e NX14_MEDIA_VERIFIED. Após validação externa e aprovação, o operador vincula o primeiro ao digest de authorization em budget.cjs e o segundo ao UUID do projeto cujo acesso a mídia foi comprovado. A autorização inclui o teto, a lista de modelos e as reservas máximas por operação. Nunca ativar com estimativa no lugar do máximo verificado. Confirmar as tarifas e limites antes de cada sessão. Se a fatura divergir acima da reserva, o sistema paralisa novas operações. As reservas são globais no banco de homologação. Não cobrem gastos realizados fora deste servidor. O operador usa store.settle com proprietário, projeto, hash, valor e identificador único da linha de fatura para conciliar valores ausentes. Nenhuma rota web permite ajustar o saldo.
+
+Contrato do Whisper consultado com chunk_level word. A tarifa fal-ai/whisper retornou 404. Wizper custa USD 0,001111111 por segundo de computação e só aceita segment. O acesso de leitura aos exemplos de voz fal.media e v3.fal.media falhou com 403 no túnel, inclusive na repetição autorizada. O catálogo marcou ativos Flux 2 Edit, Nano Banana Pro Edit, Kling 2.6 Pro, Veo 3.1 Image-to-Video, Lyria2, Stable Audio e FFmpeg Extract Frame. Isso não valida inferência. A rota piloto hidden-video também requer GEMINI_API_KEY e Supabase, ausentes aqui. A pós-produção reutiliza o original e não chama essas rotas.
 
 Em todas as durações, reutilizar o cinema custa US$ 0 adicional. Legendas e exportação locais têm tarifa incremental zero neste ambiente. O custo histórico de criação requer fatura. A referência de créditos internos do piloto não comprova preço em dólares. Nenhuma cena nova foi orçada ou autorizada. A reserva total é única e inclui eventuais correções da homologação.
 
@@ -60,8 +66,18 @@ Na raiz, sha256sum -c --quiet v14/frozen.sha256 validou os 319 arquivos em etapa
 
 O teste node tests/v140.cjs usa Playwright Core e Chromium, PGlite, sinais sintéticos e respostas simuladas. Verifica envio no navegador, persistência, concorrência de reserva, bloqueio de operação incerta, contexto idêntico, falha de aprovação vocal, bloqueio de download e cada nota 7,9 isoladamente. O teste injeta respostas na camada de fluxo. A aprovação final e o download usam o navegador. Não há aprovação humana implícita.
 
-Entrada sintética 360×640, saída 1080×1920 H.264 yuv420p AAC, 240 quadros a 24000/1001 fps, 10,010 s, tolerância por PTS de 2 microssegundos. Mix do sinal de teste −20 LUFS, pico verdadeiro −12,7 dBTP. SHA-256 conferido após o download 6496bdcee55678ef431ed854db08c0d1482dfb340bc8438d69ae0ffa39c8ca25. Nenhuma nota foi atribuída ao produto real.
+Entrada sintética com movimento 360×640, saída 1080×1920 H.264 yuv420p AAC, 240 quadros a 24000/1001 fps, 10,010 s, tolerância por PTS de 2 microssegundos. Mix do sinal de teste −20 LUFS, pico verdadeiro −12,7 dBTP. SHA-256 conferido após o download 9db6940041c66c66541f3da18ddca87798252af010de9adb5cd075d52d055870. Nenhuma nota foi atribuída ao produto real.
 
 Para reverter, interromper o serviço, preservar o volume completo com banco, chave de sessão e mídia e voltar ao checkpoint-v14-3b4f265. O SQL nx_commercial_140_rollback renomeia as três tabelas sem apagar dados. Não reiniciar o migrador antes de restaurar os nomes ou o volume consistente. O backup inicial não inclui mídia posterior. Antes de produção, exigir backup remoto restaurável, teste em cópia, validação do proprietário e autorização separada de migração e publicação.
 
 Pendentes o anúncio verdadeiro, o vídeo aprovado, análises e comparações reais, avaliação humana integral, testes universais posteriores, integração remota e validação publicada.
+
+
+## Verificação técnica adicional a partir de e24cfea
+
+- Checkpoint local checkpoint-v14-e24cfea e cópia separada do volume antes da atualização. Para reverter só esta rodada, parar o serviço e restaurar essa revisão e a cópia consistente. Não descartar faturas ou reservas posteriores. Não houve migração externa.
+- tests/run.js passou 489/489 sem omissões após corrigir o diagnóstico do último quadro retido quando a faixa de áudio continua além do vídeo. O teste isolado UGC passou 29/29. Browser com OCR passou 118/118. RLS passou 15/15. A integração de planejamento passou 29/29. A retomada parcial passou 16/16. Compilação local do Worker aprovada. Benchmark isolado com 450 quadros H.264 em 15,844 s e mixagem de três pistas em 916 ms.
+- Com o muxer disponível por proxy, o fluxo legado falhou em e2e-finalize (52 passaram, 32 falharam), e2e-recovery (31/1) e e2e-script (13/5). O Chromium suportou VideoEncoder AVC e recusou AudioEncoder AAC. O fallback VP9/Opus divergiu em cadência, duração, áudio, efeitos e cortes. A correção do caminho V14 é a composição no servidor. O código protegido do legado não foi trocado. Impedir publicação antes de resolver e retestar as regressões.
+- tests/v14-budget.cjs passou com valores fictícios em banco descartável. tests/v14-universal.cjs aprovou 96 combinações de três categorias, oito destinos e quatro durações. tests/v140-preview.cjs validou incorporação e cookie em origem simulada. tests/v140.cjs rejeitou base congelada, notas 7,9 nos 14 critérios e em cada uma das 11 comparações. A comparação no painel sincroniza as prévias por tempo, com áudio alternado e acesso aos cortes. A validação de correspondência exata usa PTS no exportador. O teste de congelamento não comprova movimento corporal natural.
+- Ensaio local com eSpeak NG pt-br e Whisper Tiny multilíngue via sherpa-onnx 2.0.4, expondo as saídas de atenção do decoder para timestamps. Em seis números isolados, início por token comparado com silencedetect a −38 dB. Erros em ms antes [500,22,66,72,128,139] e depois [0,8,6,8,2,9]. O ajuste usa energia RMS em janelas de 10 ms apenas em pausas isoladas. v14/check-voice.cjs recebe PCM mono 16 kHz s16le e JSON de chunks. Em outro ensaio de dez números houve repetição de nove e perda de dez. Não habilitar Tiny como transcritor comercial. A V14 exige correspondência exata de texto e CTA. O ensaio local não mede o serviço pago nem comprova sincronização em fala contínua.
+- Nenhum MP4 aprovado ou anúncio autêntico recuperado nos anexos, histórico local, diretórios compartilhados ou banco V14. Antes dos testes havia zero projetos e valor contabilizado zero. Não usar exemplos dos testes como referência.

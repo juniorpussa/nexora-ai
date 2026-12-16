@@ -25,3 +25,6 @@ alter table public.nx14_history enable row level security;
 revoke all on public.nx14_project,public.nx14_operation,public.nx14_history from public,anon,authenticated;
 grant select,insert,update on public.nx14_project,public.nx14_operation to service_role;
 grant select,insert on public.nx14_history to service_role;
+alter table public.nx14_operation add column if not exists provider_ref text;
+alter table public.nx14_operation add column if not exists receipt text;
+create unique index if not exists nx14_receipt on public.nx14_operation(receipt) where receipt is not null;

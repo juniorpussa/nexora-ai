@@ -61,7 +61,7 @@ function gate(file, avalFile) {
   const vdur = Number(vs.duration) || d, adur = Number(au && au.duration) || 0; chk("sincronia_audio_video", !!au && Math.abs(vdur - adur) <= 0.1, "vídeo " + vdur.toFixed(3) + "s / áudio " + adur.toFixed(3) + "s");
   const dec = run("ffmpeg", ["-v", "error", "-i", file, "-f", "null", "-"]); chk("sem_quadros_corrompidos", dec.status === 0 && !(dec.stderr || "").trim(), (dec.stderr || "").trim().slice(0, 160) || "decodificação limpa");
   const fz = run("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-vf", "freezedetect=n=-60dB:d=0.4", "-an", "-f", "null", "-"]), starts = [...(fz.stderr || "").matchAll(/freeze_start:\s*([\d.]+)/g)].map((m) => Number(m[1]));
-  const fzEnds = (fz.stderr || "").match(/freeze_end/g) || []; chk("sem_quadro_congelado_no_encerramento", !starts.some((t) => t >= d - 1.6) && starts.length <= fzEnds.length, starts.length ? "congelado em " + starts.join(",") + " s" : "movimento até o fim");
+  const fzEnds = (fz.stderr || "").match(/freeze_end/g) || []; chk("sem_quadro_congelado_no_encerramento", adur - vdur < 0.4 && !starts.some((t) => t >= vdur - 1.6) && starts.length <= fzEnds.length, adur - vdur >= 0.4 ? "vídeo termina antes do áudio, último quadro retido" : starts.length ? "congelado em " + starts.join(",") + " s" : "movimento até o fim");
   if (man) {
     chk("camadas_trilha_voz_whoosh", man.camadas && man.camadas.trilha && man.camadas.voz && man.camadas.whoosh, JSON.stringify(man.camadas));
     chk("voz_audivel_300-3400Hz", (() => { const r = bandRms(file, 0.3, Math.max(0.5, Math.min(man.vozS, d) - 0.3), "highpass=f=300,lowpass=f=3400"); return r != null && r > -42; })(), "RMS da faixa de voz");

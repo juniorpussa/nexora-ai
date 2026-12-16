@@ -10,7 +10,6 @@ async function api(route,body){
 }
 function report(e){statusLine.textContent=e.message}
 async function submit(url,body){
- const btn=$("button:not([hidden])");
  document.querySelectorAll("button").forEach(x=>x.disabled=true);
  statusLine.textContent="Processando a etapa. O último estado salvo continua disponível.";
  try{const r=await api(url,body);location.href="/?id="+r.id}
@@ -58,7 +57,33 @@ async function init(){
  $("#step").textContent="0"+(i+2)+" / "+stage.toUpperCase();
  $("h1").textContent=s.title;
  $("#info").textContent=s.platform+" • "+s.destination+" • "+s.base.width+" × "+s.base.height+" • "+s.base.count+" quadros • "+s.base.fps+" fps";
+ add("p","Estimativa de uma rodada • US$ "+s.estimate.subtotal.toFixed(4)+" + duas transcrições sem preço confirmado. Teto global de US$ 10.");
+ details("Estimativa por operação",s.estimate);
+ details("Consumo e reservas deste comercial",s.ledger);
  const video=add("video","");video.src=url(s.file||s.base.file);video.controls=true;video.setAttribute("controlslist","nodownload");
+ const comparison={};
+ if(s.file){
+  const panel=add("div","");panel.className="compare";
+  const left=add("div","Base aprovada",panel),right=add("div","Comercial",panel);
+  const original=add("video","",left);original.src=url(s.base.file);original.muted=true;original.playsInline=true;
+  right.append(video);
+  const sync=()=>{if(Math.abs(original.currentTime-video.currentTime)>.08)original.currentTime=video.currentTime};
+  video.onplay=()=>{sync();original.play().catch(report)};
+  video.onpause=()=>{original.pause();sync()};
+  video.onseeking=video.ontimeupdate=sync;
+  video.onratechange=()=>original.playbackRate=video.playbackRate;
+  const audio=add("button","Ouvir base aprovada");
+  audio.onclick=()=>{
+   if(original.muted){video.muted=true;original.muted=false}
+   else{original.muted=true;video.muted=false}
+   audio.textContent=original.muted?"Ouvir base aprovada":"Ouvir comercial";
+  };
+  add("p","Use os controles do comercial. Compare o mesmo instante e alterne o áudio.");
+  for(const t of s.base.cuts.slice(0,-1)){
+   const jump=add("button",t.toFixed(2)+" s");jump.className="cut";
+   jump.onclick=()=>{video.pause();original.currentTime=video.currentTime=t};
+  }
+ }
  details("Base e integridade",{id:s.id,sha256:s.base.hash,cortes:s.base.cuts,revision:s.revision});
  if(i<=2)for(const f of (i===2?s.base.frames:s.images)){const img=add("img","");img.src=url(f.file);img.alt=f.time!==undefined?f.time+"s":"Anúncio"}
  if(i===1){
@@ -74,7 +99,7 @@ async function init(){
    check(c.script,"choice","radio",j).disabled=!!c.reasons.length;
    details(c.model+" • "+(c.reasons.join(", ")||"elegível"),c.audit);
   });
-  if(s.round<3){add("textarea","").placeholder="Orientação para uma nova rodada";
+  if(s.round<3&&s.enabled){add("textarea","").placeholder="Orientação para uma nova rodada";
    add("button","Reavaliar texto").onclick=()=>next(true)}
  }
  if(i>=4)add("p",s.script);
@@ -83,18 +108,24 @@ async function init(){
   const a=add("audio","");a.src=url(v.file);a.controls=true;details("Transcrição e níveis",v);
  });
  if(s.audit)details("Auditoria técnica do MP4",s.audit);
- if(i===6){details("Notas aprovadas",s.review);add("a","Baixar MP4 Full HD").href=url(s.file,"download");return}
+ if(i===6){details("Notas aprovadas",{...s.review,...s.comparison});add("a","Baixar MP4 Full HD").href=url(s.file,"download");return}
  const scores={},names=["Clareza","Pronúncia","Energia","Naturalidade","Ritmo","Integridade","CTA","Equilíbrio"];
  if(i>=4)(i===4?cfg.vocal:cfg.final).forEach((k,j)=>{
   const el=add("input","",add("label",i===4?names[j]:k.replace("_"," ")));el.type="number";el.min=0;el.max=10;el.step=.1;scores[k]=el;
  });
+ if(i===5){
+  add("h3","Comparação com a base • 0 a 10");
+  for(const k of cfg.comparison){
+   const el=add("input","",add("label",k));el.type="number";el.min=0;el.max=10;el.step=.1;comparison[k]=el;
+  }
+ }
  const confirm=check(["Autorizo analisar as imagens e o anúncio dentro do teto aprovado.","Confirmei identidade, fatos, restrições e destino.","Conferi as cenas e autorizo a comparação de roteiros.","Aprovo a seleção e autorizo comparar as vozes.","Ouvi as amostras e aprovo a voz selecionada e a composição de teste.","Assisti ao MP4 completo no celular, conferi o cinema e a mixagem e aprovo a entrega."][i],"confirm");
  function next(retry=false){
   if(!confirm.checked)return report(Error("Confirme a revisão antes de continuar."));
-  submit("/advance?id="+s.id,JSON.stringify({revision:s.revision,confirm:true,retry,index:$("[name=choice]:checked")?.value,selected:[...document.querySelectorAll("[name=selected]:checked")].map(x=>+x.value),proof:!!$("[name=proof]:checked"),until:$("[type=datetime-local]")?.value?new Date($("[type=datetime-local]").value).toISOString():null,feedback:$("textarea")?.value,scores:Object.fromEntries(Object.entries(scores).map(([k,v])=>[k,+v.value]))}));
+  submit("/advance?id="+s.id,JSON.stringify({revision:s.revision,confirm:true,retry,index:$("[name=choice]:checked")?.value,selected:[...document.querySelectorAll("[name=selected]:checked")].map(x=>+x.value),proof:!!$("[name=proof]:checked"),until:$("[type=datetime-local]")?.value?new Date($("[type=datetime-local]").value).toISOString():null,feedback:$("textarea")?.value,comparison:Object.fromEntries(Object.entries(comparison).map(([k,v])=>[k,+v.value])),scores:Object.fromEntries(Object.entries(scores).map(([k,v])=>[k,+v.value]))}));
  }
  const btn=add("button",["Analisar anúncio","Analisar cenas","Comparar roteiros","Comparar vozes","Compor em Full HD","Liberar download"][i]);
  btn.onclick=()=>next();
- if(!s.enabled&&i<4){btn.disabled=true;statusLine.textContent="IA bloqueada. Aguardando autorização financeira, credenciais e tarifas verificadas para este projeto."}
+ if(!s.enabled&&i<4){btn.disabled=true;statusLine.textContent="IA bloqueada até validar tarifas, acesso à mídia e aprovação do orçamento deste projeto."}
 }
 init().catch(report);

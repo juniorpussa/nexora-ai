@@ -1,5 +1,6 @@
 "use strict";
 const fs=require("node:fs"),http=require("node:http"),path=require("node:path"),crypto=require("node:crypto");
+const {quote}=require("./budget.cjs");
 const {open}=require("./store.cjs"),M=require("./media.cjs"),F=require("./flow.cjs"),{providers}=require("./providers.cjs");
 const {need}=require("../gates-134.cjs"),C=require("../commercial-134"),P=require("../tools/post-132.cjs");
 function session(root){
@@ -37,7 +38,7 @@ function stream(req,res,dir,s,url){
  const name=url.searchParams.get("file"),download=url.pathname==="/download";
  need([s.file,s.base.file,...s.base.frames.map(x=>x.file),...s.images.map(x=>x.file),...(s.samples||[]).map(x=>x.file)].includes(name)&&name,"ACESSO");
  if(download){
-  need(s.stage==="liberado"&&s.file===name&&F.pass(s.review,F.final)&&(!s.p.offerUntil||Date.parse(s.p.offerUntil)>Date.now()),"DOWNLOAD_BLOQUEADO");
+  need(s.stage==="liberado"&&s.file===name&&F.pass(s.review,F.final)&&F.pass(s.comparison,F.comparison)&&(!s.p.offerUntil||Date.parse(s.p.offerUntil)>Date.now()),"DOWNLOAD_BLOQUEADO");
   res.setHeader("Content-Disposition",'attachment; filename="Nexora-FullHD.mp4"');
  }
  const file=path.join(dir,name),size=fs.statSync(file).size;
@@ -66,10 +67,10 @@ async function start(root){
    }
    const owner=identify(req,res),id=url.searchParams.get("id"),dir=path.join(root,owner);
    fs.mkdirSync(dir,{recursive:true,mode:0o700});
-   if(route==="/projects")return json({list:await store.list(owner),actions:C.actions,vocal:F.vocal,final:F.final});
+   if(route==="/projects")return json({list:await store.list(owner),actions:C.actions,vocal:F.vocal,final:F.final,comparison:F.comparison});
    const row=id&&await store.load(owner,id);
    const ai=providers(store,owner,id,dir);
-   if(route==="/project"&&row)return json({...row.state,revision:row.revision,enabled:ai.enabled});
+   if(route==="/project"&&row)return json({...row.state,revision:row.revision,enabled:ai.enabled,estimate:quote(row.state.base.sec,row.state.images.length,row.state.base.frames.length),ledger:await store.ledger(owner,id)});
    if(row&&["/media","/download"].includes(route))return stream(req,res,dir,row.state,url);
    need(req.method==="POST"&&req.headers["x-nx14"]==="1"&&(!req.headers.origin||new URL(req.headers.origin).host===req.headers.host),"ACESSO");
    need(!busy.has(owner),"EM_ANDAMENTO");busy.add(owner);
