@@ -1358,6 +1358,8 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               <div class="nx-vault-actions">
                 <button type="button" class="nx-vault-btn" id="btnVaultSaveNow" disabled>💾 Salvar Produto</button>
                 <button type="button" class="nx-vault-btn" id="btnVaultNewProduct">➕ Novo Produto</button>
+                <button type="button" class="nx-vault-btn" id="btnMyLibrary">📚 MINHA BIBLIOTECA</button>
+                <span id="nxLibStatus" style="font-size:10.5px;font-weight:700;color:#7dd3fc;"></span>
               </div>
             </div>
             <div class="nx-vault-list" id="nxVaultList">
@@ -4270,6 +4272,7 @@ const SPORT_KNOWN_BRANDS_V189 = ["Integralmedica", "Growth Supplements", "Max Ti
       uploadedBase64 = base64;
       uploadedMime = mime;
       uploadedIsTransparent = Boolean(isTransparent);
+      if (!isTransparent && dataUrl && !window.__nxLibRestoring) window.__nxLibOriginal = dataUrl; // ETAPA 4: foto original (antes da higienização) para a Minha Biblioteca
       // v5.5.1: qualquer foto nova (upload, link, cofre, remoção de fundo) dispara a higienização automática (FLUX.2 Edit -> birefnet) antes de virar Hero PNG
       try { if (typeof window.NX_AUTO_CLEAN_TRIGGER === "function") window.NX_AUTO_CLEAN_TRIGGER(dataUrl); } catch {}
       btnQuickRemoveBg.disabled = false;
@@ -11607,6 +11610,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           window.__nxSideAnglePngDataUrl = "";
           window.__nxSideAngleRemoteUrl = "";
           window.__nxHeroCleanOk = true; window.__nxHandCleanState = "ok";
+          try { window.NX_LIB_SAVE_SOON && window.NX_LIB_SAVE_SOON(); } catch {} // ETAPA 4: processamento concluído → salva na Minha Biblioteca
           setCapMsg("✅ Embalagem limpa e isolada sem mãos", "#6ee7b7");
           nxHeroReady = true; clearTimeout(nxHeroWatchdog);
           setAngleSlotState(0, `<img src="${transparent916DataUrl}" alt="1. Frontal Hero 0° (720x1280 PNG)" />`, true);
@@ -11698,6 +11702,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
               window.nexora3Angles = [heroEntry, sideEntry];
               window.nexora6Angles = [heroEntry, sideEntry];
               window.__nxSideAnglePngDataUrl = sidePng916;
+              try { window.NX_LIB_SAVE_SOON && window.NX_LIB_SAVE_SOON(); } catch {} // ETAPA 4: 2º ângulo pronto → atualiza a Minha Biblioteca
               window.__nxSideAngleRemoteUrl = sideCutUrl || rSide.imageUrl || "";
               if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
                 window.NX_UPDATE_DUAL_ANGLE_PREVIEW(transparent916DataUrl, sidePng916, false);
@@ -11769,6 +11774,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
             window.nexora3Angles = [safeEntry];
             window.nexora6Angles = [safeEntry];
             window.__nxHeroPngDataUrl = nxSafeUrl; window.__nxHeroCleanOk = true; window.__nxHandCleanState = "ok";
+            try { window.NX_LIB_SAVE_SOON && window.NX_LIB_SAVE_SOON(); } catch {} // ETAPA 4: processamento concluído → Minha Biblioteca
             setAngleSlotState(0, `<img src="${nxSafeUrl}" alt="1. Frontal Hero (Higienizado)" />`, true);
             if (typeof window.NX_UPDATE_DUAL_ANGLE_PREVIEW === "function") {
               window.NX_UPDATE_DUAL_ANGLE_PREVIEW(nxSafeUrl, "", false);
@@ -11835,6 +11841,262 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     // =========================================================================
     // BIBLIOTECA PERMANENTE "MEUS PRODUTOS SALVOS" (INDEXEDDB • 6 ÂNGULOS • 0 CRÉDITOS)
     // =========================================================================
+    /* ETAPA 4 — MINHA BIBLIOTECA: produtos processados são salvos automaticamente no servidor (rota /api/library, privados por usuário).
+       Reutilizar um produto preenche os campos e reidrata Hero/lateral/original/higienizada SEM importação, Vision AI,
+       higienização ou remoção de fundo (o gatilho de higienização é suprimido por __nxHookSkip). Não usa IndexedDB/localStorage. */
+    (function initNexoraMinhaBiblioteca() {
+      let libLastSig = "";
+      let libSaveTimer = null;
+      let libSearchTimer = null;
+      const isDataUrl = (s) => typeof s === "string" && s.startsWith("data:image/");
+
+      function libToken() {
+        try {
+          const k = Object.keys(localStorage).find((x) => x.includes("auth-token"));
+          return k ? String((JSON.parse(localStorage.getItem(k) || "null") || {}).access_token || "") : "";
+        } catch (_) { return ""; }
+      }
+      async function libCall(action, payload) {
+        const tok = libToken();
+        if (!tok) throw Object.assign(new Error("Entre na sua conta para usar a Minha Biblioteca."), { code: "AUTH_REQUIRED" });
+        const r = await fetch("/api/library", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` }, body: JSON.stringify({ action, ...(payload || {}) }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || d.error) throw Object.assign(new Error(d.error || `Erro ${r.status}`), { code: d.code || "" });
+        return d;
+      }
+      function libStatus(msg, color = "#7dd3fc") {
+        [document.getElementById("nxLibStatus"), document.getElementById("nxLibMsg")].forEach((el) => { if (el) { el.textContent = msg; el.style.color = color; } });
+      }
+      function libCompact(src, maxSide, mime, q) {
+        return new Promise((resolve) => {
+          if (!isDataUrl(src)) return resolve("");
+          const im = new Image();
+          im.onload = () => {
+            try {
+              const sc = Math.min(1, maxSide / Math.max(im.naturalWidth, im.naturalHeight));
+              const c = document.createElement("canvas");
+              c.width = Math.max(1, Math.round(im.naturalWidth * sc));
+              c.height = Math.max(1, Math.round(im.naturalHeight * sc));
+              c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+              resolve(c.toDataURL(mime, q));
+            } catch (_) { resolve(""); }
+          };
+          im.onerror = () => resolve("");
+          im.src = src;
+        });
+      }
+
+      // Só há o que salvar DEPOIS do processamento bem-sucedido (Hero PNG higienizado pronto)
+      function libCollect() {
+        const hero = window.__nxHeroPngDataUrl || "";
+        if (window.__nxHeroCleanOk !== true || !isDataUrl(hero)) return null;
+        const desc = (productDetailHint && productDetailHint.value || "").trim();
+        const name = (inlineProductName && inlineProductName.value || "").trim() || desc.split(",")[0].slice(0, 60).trim();
+        if (!name) return null;
+        const link = (document.getElementById("nxLinkInput")?.value || "").trim();
+        const data = {
+          desc,
+          macro: (macroTarget && macroTarget.value || "").trim(),
+          specs: String(window.NX_PRODUCT_SPECS?.specsSummary || ""),
+          restrictions: Array.isArray(window.NX_PRODUCT_SPECS?.restrictions) ? window.NX_PRODUCT_SPECS.restrictions : [],
+          orientation: productOrientation?.value || "auto",
+          directorProfile: directorProfile?.value || "cinema_universal",
+          commercialName: String(window.NX_COMMERCIAL_NAME || "")
+        };
+        const side = window.__nxSideAnglePngDataUrl || "";
+        const listing = Array.isArray(window.NX_LISTING_REF_IMAGES) ? (window.NX_LISTING_REF_IMAGES[0] || "") : "";
+        const clean = window.__nxCleanAsset && window.__nxCleanAsset.cleaned || "";
+        const original = window.__nxLibOriginal || "";
+        const sig = [name, link, data.desc, data.macro, data.specs, data.orientation, data.directorProfile, hero.length, hero.slice(-40), side.length, side.slice(-40)].join("|");
+        return { name, link, data, hero, side, listing, clean, original, sig };
+      }
+
+      async function libSaveNow() {
+        libSaveTimer = null;
+        const c = libCollect();
+        if (!c || c.sig === libLastSig) return; // nada novo: não reenvia (evita duplicidade e tráfego)
+        try {
+          const images = {};
+          if (isDataUrl(c.original)) images.original = await libCompact(c.original, 1280, "image/jpeg", 0.88);
+          if (isDataUrl(c.clean)) images.clean = await libCompact(c.clean, 1280, "image/jpeg", 0.9);
+          images.transparent = c.hero;
+          if (isDataUrl(c.side)) images.side = c.side;
+          if (isDataUrl(c.listing)) images.listing = await libCompact(c.listing, 1280, "image/jpeg", 0.88);
+          images.thumb = await libCompact(c.hero, 200, "image/webp", 0.85);
+          for (const k of Object.keys(images)) if (!images[k]) delete images[k];
+          const d = await libCall("save", { name: c.name, link: c.link, data: c.data, images });
+          libLastSig = c.sig;
+          libStatus(d.duplicate ? "✓ Produto já estava na biblioteca — registro atualizado (sem duplicar)" : "✓ Produto salvo na Minha Biblioteca", "#86efac");
+        } catch (e) {
+          if (e.code !== "AUTH_REQUIRED") console.warn("[NEXORA biblioteca] não salvou:", e.message);
+          libStatus(e.code === "AUTH_REQUIRED" ? "Entre na conta para salvar seus produtos na biblioteca." : "Biblioteca: " + e.message, "#fbbf24");
+        }
+      }
+      window.NX_LIB_SAVE_SOON = function (delay = 3500) {
+        if (libSaveTimer) clearTimeout(libSaveTimer);
+        libSaveTimer = setTimeout(libSaveNow, delay); // debounce: a última mudança (nome/link chegando depois) é a que vale
+      };
+
+      // Reutiliza um produto salvo: NÃO dispara NX_AUTO_CLEAN_TRIGGER, Vision AI nem higienização
+      function libApply(item) {
+        const im = item.images || {};
+        if (!isDataUrl(im.transparent)) { libStatus("Este produto não tem Hero PNG salvo — processe-o novamente.", "#fbbf24"); return false; }
+        const hero = im.transparent;
+        window.__nxLibRestoring = true; window.__nxHookSkip = true;
+        try {
+          if (typeof window.NX_HARD_RESET_PRODUCT === "function") window.NX_HARD_RESET_PRODUCT();
+          const mime = (hero.match(/^data:([^;]+)/) || [])[1] || "image/png";
+          setUploadedProduct(hero, hero.split(",")[1] || "", mime, true, false);
+          const setV = (el, v) => { if (el) { el.value = v || ""; el.dispatchEvent(new Event("input", { bubbles: true })); } };
+          setV(inlineProductName, item.name);
+          setV(productDetailHint, item.data?.desc);
+          setV(macroTarget, item.data?.macro);
+          setV(document.getElementById("nxLinkInput"), item.link);
+          if (productOrientation && item.data?.orientation) productOrientation.value = item.data.orientation;
+          if (directorProfile && item.data?.directorProfile) directorProfile.value = item.data.directorProfile;
+          window.NX_PRODUCT_SPECS = { specsSummary: String(item.data?.specs || ""), restrictions: Array.isArray(item.data?.restrictions) ? item.data.restrictions : [] };
+          window.NX_COMMERCIAL_NAME = String(item.data?.commercialName || "");
+          window.NX_LISTING_REF_IMAGES = isDataUrl(im.listing) ? [im.listing] : [];
+          window.__nxLibOriginal = isDataUrl(im.original) ? im.original : "";
+          const entry = (u, key, label) => ({ key, angle: key, label, url: u, dataUrl: u, studioUrl: u, savedAt: Date.now(), kitV: window.NX_KIT_V });
+          const kit = [entry(hero, "frontal", "1. Frontal Hero (0°)")];
+          if (isDataUrl(im.side)) kit.push(entry(im.side, "right_45", "2. Lateral / Detalhe 3D"));
+          window.nexora3Angles = kit; window.nexora6Angles = kit;
+          window.__nxHeroPngDataUrl = hero; window.__nxHeroPngRemoteUrl = "";
+          window.__nxSideAnglePngDataUrl = isDataUrl(im.side) ? im.side : ""; window.__nxSideAngleRemoteUrl = "";
+          window.__nxHeroCleanOk = true; window.__nxHandCleanState = "ok";
+          const cleaned = isDataUrl(im.clean) ? im.clean : (isDataUrl(im.original) ? im.original : hero);
+          const base = isDataUrl(im.original) ? im.original : cleaned;
+          window.__nxCleanAsset = { ok: true, srcSig: String(base.length) + ":" + String(base).slice(-48), cleaned, cutData: null, check: null };
+          try { window.NX_UPDATE_DUAL_ANGLE_PREVIEW && window.NX_UPDATE_DUAL_ANGLE_PREVIEW(hero, isDataUrl(im.side) ? im.side : "", false); } catch (_) {}
+          if (typeof setAllButtonsDisabled === "function") setAllButtonsDisabled(false);
+          try { window.__NEXORA_REFRESH_SUMMARY__ && window.__NEXORA_REFRESH_SUMMARY__(); } catch (_) {}
+        } finally {
+          window.__nxHookSkip = false; window.__nxLibRestoring = false;
+        }
+        const now = libCollect();
+        libLastSig = now ? now.sig : ""; // o que acabou de ser carregado não é reenviado
+        return true;
+      }
+
+      function libEl(tag, css, text) { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; }
+      function libBtn(label, color, onClick) {
+        const b = libEl("button", `border-color:${color};color:${color};font-size:11px;padding:5px 8px;`, label);
+        b.type = "button"; b.className = "nx-vault-btn";
+        b.addEventListener("click", onClick);
+        return b;
+      }
+      const libHost = (link) => { try { return new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`).hostname; } catch (_) { return ""; } };
+      const libDate = (ts) => { try { return new Date(ts).toLocaleDateString("pt-BR"); } catch (_) { return ""; } };
+
+      async function libLoad(q) {
+        libStatus("Carregando sua biblioteca...");
+        try {
+          const d = await libCall("list", { q: q || "" });
+          libRenderList(d.items || []);
+          libStatus(d.items?.length ? `${d.items.length} produto(s) na sua biblioteca` : (q ? "Nenhum produto encontrado" : "Biblioteca vazia"), "#7dd3fc");
+        } catch (e) {
+          libRenderList([]);
+          libStatus(e.code === "AUTH_REQUIRED" ? "Entre na sua conta para ver a biblioteca." : "Biblioteca: " + e.message, "#fbbf24");
+        }
+      }
+      function libRenderList(items) {
+        const list = document.getElementById("nxLibList"); if (!list) return;
+        list.textContent = "";
+        if (!items.length) {
+          list.appendChild(libEl("div", "grid-column:1/-1;font-size:12px;color:#94a3b8;padding:14px;text-align:center;", "Nenhum produto aqui. Ao concluir o Hero PNG de um produto, ele é salvo automaticamente na sua biblioteca."));
+          return;
+        }
+        for (const it of items) {
+          const card = libEl("div", "border:1px solid #1e3a5f;border-radius:11px;padding:8px;background:#020617;display:flex;flex-direction:column;gap:6px;");
+          const img = libEl("img", "width:100%;aspect-ratio:9/16;object-fit:contain;border-radius:8px;background:#0f172a;");
+          img.src = it.thumb || ""; img.alt = it.name || "Produto";
+          const row = libEl("div", "display:flex;gap:5px;flex-wrap:wrap;");
+          row.append(
+            libBtn("Usar", "#22c55e", () => libUse(it.id)),
+            libBtn("Visualizar", "#38bdf8", () => libView(it.id)),
+            libBtn("Excluir", "#ef4444", () => libRemove(it))
+          );
+          card.append(img, libEl("div", "font-size:12.5px;font-weight:700;color:#e2e8f0;word-break:break-word;", it.name || "Produto sem nome"), libEl("div", "font-size:10.5px;color:#94a3b8;", [libHost(it.link), libDate(it.updatedAt)].filter(Boolean).join(" • ")), row);
+          list.appendChild(card);
+        }
+      }
+      async function libUse(id) {
+        libStatus("Carregando produto salvo (0 créditos, sem nova análise)...");
+        try {
+          const d = await libCall("get", { id });
+          if (libApply(d.item)) {
+            libClose();
+            libStatus(`✓ "${d.item.name}" carregado da biblioteca — 0 créditos, sem nova higienização`, "#86efac");
+          }
+        } catch (e) { libStatus("Biblioteca: " + e.message, "#fbbf24"); }
+      }
+      async function libView(id) {
+        const pv = document.getElementById("nxLibPreview"); if (!pv) return;
+        try {
+          const d = await libCall("get", { id });
+          const it = d.item, im = it.images || {};
+          pv.textContent = "";
+          pv.style.display = "block";
+          const head = libEl("div", "display:flex;justify-content:space-between;gap:8px;align-items:center;");
+          head.append(libEl("strong", "font-size:13px;color:#e2e8f0;", it.name || "Produto"), libBtn("Fechar visualização", "#94a3b8", () => { pv.style.display = "none"; pv.textContent = ""; }));
+          const grid = libEl("div", "display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px;");
+          const labels = { original: "Original", clean: "Higienizada", transparent: "Hero PNG", side: "Lateral 3D", listing: "Foto do anúncio" };
+          for (const k of Object.keys(labels)) {
+            if (!isDataUrl(im[k])) continue;
+            const f = libEl("div", "font-size:10.5px;color:#94a3b8;text-align:center;");
+            const i = libEl("img", "width:100%;aspect-ratio:9/16;object-fit:contain;border-radius:8px;background:#0f172a;");
+            i.src = im[k]; i.alt = labels[k];
+            f.append(i, labels[k]);
+            grid.appendChild(f);
+          }
+          const info = libEl("div", "font-size:11.5px;color:#cbd5e1;margin-top:8px;line-height:1.45;word-break:break-word;",
+            [it.link && `Link: ${it.link}`, it.data?.desc && `Descrição: ${it.data.desc}`, it.data?.macro && `Destaque: ${it.data.macro}`].filter(Boolean).join("\n"));
+          info.style.whiteSpace = "pre-line";
+          pv.append(head, grid, info);
+        } catch (e) { libStatus("Biblioteca: " + e.message, "#fbbf24"); }
+      }
+      async function libRemove(it) {
+        if (!window.confirm(`Excluir "${it.name || "este produto"}" da sua biblioteca?\n\nEsta ação não pode ser desfeita. Seus vídeos já gerados não são afetados.`)) return;
+        try {
+          await libCall("delete", { id: it.id });
+          const pv = document.getElementById("nxLibPreview"); if (pv) { pv.style.display = "none"; pv.textContent = ""; }
+          await libLoad(document.getElementById("nxLibSearch")?.value || "");
+          libStatus(`"${it.name || "Produto"}" excluído da biblioteca`, "#94a3b8");
+        } catch (e) { libStatus("Biblioteca: " + e.message, "#fbbf24"); }
+      }
+
+      function libEnsureModal() {
+        let m = document.getElementById("nxLibModal");
+        if (m) return m;
+        m = libEl("div", "display:none;position:fixed;inset:0;z-index:99990;background:rgba(2,6,23,.82);padding:14px;overflow:auto;");
+        m.id = "nxLibModal";
+        const box = libEl("div", "max-width:900px;margin:20px auto;background:#0b1220;border:1px solid #1e3a5f;border-radius:14px;padding:16px;color:#e2e8f0;");
+        const head = libEl("div", "display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;");
+        head.append(libEl("strong", "font-size:15px;letter-spacing:.04em;", "📚 MINHA BIBLIOTECA"), libBtn("✕ Fechar", "#94a3b8", libClose));
+        const search = libEl("input", "margin-top:10px;width:100%;padding:9px 11px;border-radius:9px;border:1px solid #334155;background:#020617;color:#e2e8f0;");
+        search.id = "nxLibSearch"; search.type = "search"; search.placeholder = "Buscar por nome ou link...";
+        search.addEventListener("input", () => { clearTimeout(libSearchTimer); libSearchTimer = setTimeout(() => libLoad(search.value.trim()), 300); });
+        const msg = libEl("div", "margin-top:8px;font-size:12px;color:#7dd3fc;"); msg.id = "nxLibMsg";
+        const list = libEl("div", "margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;"); list.id = "nxLibList";
+        const pv = libEl("div", "margin-top:12px;display:none;border-top:1px solid #1e3a5f;padding-top:12px;"); pv.id = "nxLibPreview";
+        box.append(head, search, msg, list, pv);
+        m.appendChild(box);
+        m.addEventListener("click", (ev) => { if (ev.target === m) libClose(); });
+        document.body.appendChild(m);
+        return m;
+      }
+      function libOpen() {
+        const m = libEnsureModal();
+        m.style.display = "block";
+        const s = document.getElementById("nxLibSearch"); if (s) s.value = "";
+        libLoad("");
+      }
+      function libClose() { const m = document.getElementById("nxLibModal"); if (m) m.style.display = "none"; }
+
+      document.getElementById("btnMyLibrary")?.addEventListener("click", libOpen);
+    })();
+
     (function initNexoraProductVault() {
       const DB_NAME = "nexora_product_vault_v1";
       const STORE_NAME = "products";
