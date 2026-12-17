@@ -107,7 +107,7 @@ const ai={chat:async(model,task,input,files)=>{
  const words=require('../hidden-narration-engine').estimateWords(simulated.script,9.5,.05);
  assert.equal(words.map(w=>w.word).join(' '),copy.script);
  const sub=require('../v14/captions.cjs').build(words,state.p.cta,'tiktok',state.scenes,10,{width:1080,height:1920,fps:30});
- assert.equal(sub.cues.filter(x=>x.kind==='cta').length,1);
+ assert.equal(sub.cues.filter(x=>x.kind==='cta').flatMap(c=>c.words.map(w=>w.word)).join(' '),state.p.cta);
  assert.equal(sub.events.flatMap(x=>x.lines.flat()).filter(w=>w.hl).length,words.length);
  const C=require('../v14/sales-comparison.cjs'),id=C.priority[0];
  const pricing=[{id,supported_parameters:['temperature','max_tokens','response_format'],pricing:{prompt:'0.0000001',completion:'0.0000004'}}];

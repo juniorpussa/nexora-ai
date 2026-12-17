@@ -58,5 +58,5 @@ def process(bed,marks,ratio=.95):
 if __name__=='__main__':
     bed=np.fromfile(sys.argv[1],'<f4').reshape(-1,2)
     music,residual,fx=process(bed,json.loads(sys.argv[2]))
-    for name,data in [('music',music),('original_fx',residual),('whoosh',fx),('backing',music*.95+residual+fx)]:
+    for name,data in [('music',music),('original_fx',residual),('whoosh',fx),('backing',music*.95+residual+fx*1.10)]:
         data.astype('<f4').tofile(sys.argv[1]+'.'+name)

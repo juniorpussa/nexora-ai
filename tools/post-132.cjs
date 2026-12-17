@@ -68,12 +68,13 @@ function exportBase(input,output,approvedHash,m,voice) {
           +src.a.duration<sec-0.05)throw Error("VOICE_TIMING");
       fs.writeFileSync(path.join(dir,"captions.ass"),sub.ass);
       fs.copyFileSync(path.join(__dirname,"../fonts/NexoraCaption-Bold.ttf"),path.join(dir,"caption.ttf"));
+      if(delivery)fs.copyFileSync(path.join(__dirname,"../fonts/Montserrat-ExtraBold.ttf"),path.join(dir,"extra.ttf"));
       vf+=",ass=captions.ass:fontsdir=.";
       // Ganhos da pós-produção V14. A faixa original continua intacta no arquivo de origem.
       const audio=delivery&&require("../v14/mix.cjs");
       const stems=delivery&&audio.withTransitions(input,dir,audio.plan(input,voicePath,m.words,delivery.cuts));
       const mixFilter=delivery?stems.filter:"[0:a][1:a]amix=inputs=2:duration=first:normalize=0";
-      args.push("-i",voicePath,...(delivery?stems.args:[]),"-filter_complex",mixFilter+",atrim=duration="+src.a.duration+"[mix]",
+      args.push("-i",delivery?audio.fasterVoice(voicePath,dir):voicePath,...(delivery?stems.args:[]),"-filter_complex",mixFilter+",atrim=duration="+src.a.duration+"[mix]",
         "-map","0:v:0","-map","[mix]","-c:a","aac","-b:a",delivery?"256k":"192k");
     } else args.push("-map","0:v:0","-map","0:a:0","-c:a","copy");
     args.push("-vf",vf,"-fps_mode","passthrough","-enc_time_base:v","demux","-c:v","libx264","-preset","slow",

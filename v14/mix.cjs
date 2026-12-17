@@ -28,7 +28,23 @@ function plan(base,voice,words,cuts=[],{target=-18,musicGap=8,transitionGap=4}={
  const filter="[0:a]"+background+"[b];[1:a]aresample=48000,aformat=channel_layouts=stereo,volume="+voiceGain+"dB[v];[b][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.80:level=false:latency=true";
  return {filter,background,marks,boost,bed,speech,voiceGain,bedGain:gain,gap:speech+voiceGain-bed-gain};
 }
-module.exports={level,plan};
+const speechRate=1.10;
+// Compara RMS antes e depois do time stretch. O plano da música permanece original.
+function fasterVoice(src,dir){
+ const file=require("node:path").join(dir,"speech.wav");
+ const rms=filter=>{
+  const pcm=execFileSync("ffmpeg",["-nostdin","-v","error","-i",src,"-af",filter,"-f","f32le","-"],{maxBuffer:16<<20});
+  let sum=0;
+  for(let i=0;i<pcm.length;i+=4)sum+=pcm.readFloatLE(i)**2;
+  return Math.sqrt(sum/(pcm.length/4));
+ };
+ const stretch="rubberband=tempo="+speechRate+":pitch=1";
+ const gain=rms("anull")/rms(stretch);
+ need(Number.isFinite(gain)&&gain>0,"VOZ_INAUDIVEL");
+ execFileSync("ffmpeg",["-nostdin","-v","error","-n","-i",src,"-af",stretch+",volume="+gain,"-c:a","pcm_f32le",file]);
+ return file;
+}
+module.exports={level,plan,speechRate,fasterVoice};
 
 // Retém o ganho da voz e o perfil de transições da referência.
 function withTransitions(base,dir,p){
