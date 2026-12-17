@@ -234,7 +234,9 @@ export async function onRequestPost({ request, env }) {
       const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${String(body.token || "")}` } });
       up = r.status; const j = await r.json().catch(() => ({})); code = j.error_code || j.code || j.msg || null;
     } catch (e) { code = "FETCH_ERROR:" + (e && e.name); }
-    return json({ ok: true, urlSet: !!env.SUPABASE_URL, urlMatchesExpected: host !== "" && host === String(body.expectRef || ""), anonLen: anon.length, anonFormat: anon.startsWith("sb_") ? "sb_*" : anon.startsWith("eyJ") ? "jwt" : "other", svcSet: !!env.SUPABASE_SERVICE_ROLE_KEY, upstreamStatus: up, upstreamCode: typeof code === "string" ? code.slice(0, 80) : code });
+    const hex = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const anonHash = anon ? await hex(anon) : "";
+    return json({ ok: true, urlSet: !!env.SUPABASE_URL, urlMatchesExpected: host !== "" && host === String(body.expectRef || ""), anonLen: anon.length, anonPrefixType: anon.slice(0, 13).replace(/[^a-z_]/gi, "?"), anonMatchesExpected: !!anonHash && anonHash === String(body.anonHash || ""), anonHashPrefix: anonHash.slice(0, 12), anonFormat: anon.startsWith("sb_") ? "sb_*" : anon.startsWith("eyJ") ? "jwt" : "other", svcSet: !!env.SUPABASE_SERVICE_ROLE_KEY, upstreamStatus: up, upstreamCode: typeof code === "string" ? code.slice(0, 80) : code });
   }
   const user = await authUser(env, request);
   if (!user) return fail("NAO_AUTENTICADO", 401);
