@@ -495,7 +495,8 @@ async function libList(env, uid, body, c) {
   if (q) conds.push(`or(name.ilike."*${q}*",link.ilike."*${q}*")`);
   if (cur) conds.push(`or(updated_at.lt."${cur.u}",and(updated_at.eq."${cur.u}",id.lt.${cur.i}))`);
   let qs = `?user_id=eq.${uid}&status=eq.active&select=id,name,link,platform,updated_at,images,bytes&order=updated_at.desc,id.desc&limit=${limit + 1}`;
-  if (conds.length) qs += `&and=(${conds.join(",")})`;
+  // Valor do filtro SEMPRE codificado: o cursor traz "+00:00" (timestamptz) e, sem encodeURIComponent, o "+" chega ao PostgREST como espaço → timestamp inválido → 502 na 2ª página.
+  if (conds.length) qs += `&and=${encodeURIComponent(`(${conds.join(",")})`)}`;
   const r = await lib(env, qs);
   if (!r.ok) return J({ error: "Não consegui carregar a biblioteca agora.", code: "LIB_READ" }, 502);
   const rows = r.data || [];

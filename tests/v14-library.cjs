@@ -90,7 +90,8 @@ async function dbInit() {
   await db.exec("create role anon nologin; create role authenticated nologin; create role service_role nologin;");
   await db.exec(SQL_FILE);
 }
-const plain = (row) => { const o = {}; for (const [k, v] of Object.entries(row)) o[k] = v instanceof Date ? v.toISOString() : typeof v === "bigint" ? Number(v) : v; return o; };
+// Fiel ao PostgREST: timestamptz sai como "YYYY-MM-DDTHH:MM:SS.mmm+00:00" (nunca "Z"). Isso exercita o caminho real do cursor.
+const plain = (row) => { const o = {}; for (const [k, v] of Object.entries(row)) o[k] = v instanceof Date ? v.toISOString().replace("Z", "+00:00") : typeof v === "bigint" ? Number(v) : v; return o; };
 const errOut = (e) => ({ ok: false, status: e.code === "23505" ? 409 : e.message && e.message.includes("RESERVATION_LOST") ? 409 : 400, text: JSON.stringify({ message: e.message, code: e.code || "" }) });
 async function dbRest(method, table, qs, body, prefer) {
   const ret = prefer && /representation/.test(prefer) ? " returning *" : "";
@@ -357,8 +358,9 @@ async function reset() {
   console.log("\n[F] Paginação completa e pesquisa segura");
   await reset();
   for (let i = 0; i < 60; i++) await db.query("insert into public.nx_product_library (user_id, platform, product_key, name, bytes, updated_at) values ($1, 'manual', $2, $3, 1, now() - ($4 || ' minutes')::interval)", [USERS.tokA, `manual:p${i}`, `Produto ${String(i).padStart(2, "0")}`, String(i)]);
-  const seen = []; let cur = null, pages = 0;
-  do { const r = await call("tokA", { action: "list", limit: 20, ...(cur ? { cursor: cur } : {}) }); seen.push(...r.j.items.map((x) => x.id)); cur = r.j.nextCursor; pages++; if (pages > 10) break; } while (cur);
+  const seen = []; let cur = null, pages = 0; const statuses = [];
+  do { const r = await call("tokA", { action: "list", limit: 20, ...(cur ? { cursor: cur } : {}) }); statuses.push(r.s); seen.push(...(r.j.items || []).map((x) => x.id)); cur = r.j.nextCursor; pages++; if (pages > 10) break; } while (cur);
+  ok("paginação: todas as páginas respondem 200 (erro não pode encerrar a paginação em silêncio)", statuses.every((s) => s === 200), statuses);
   ok("paginação: 60 itens em 3 páginas, sem perda e sem duplicata", pages === 3 && seen.length === 60 && new Set(seen).size === 60, { pages, n: seen.length });
   const ord = (await call("tokA", { action: "list", limit: 50 })).j.items.map((x) => x.name);
   ok("ordem por mais recente (updated_at desc)", ord[0] === "Produto 00" && ord[1] === "Produto 01", ord.slice(0, 3));
