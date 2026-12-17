@@ -69,3 +69,23 @@ for(const phrase of ['dar aquele gás','Sem peso extra','para sua performance'])
 assert.equal(S.canonical(p,'ABC! '+p.cta.toLowerCase().replace(/\.$/,'!')),'ABC! '+p.cta);
 assert.equal(S.canonical(p,'ABC!'),'ABC!');
 assert(require('../v14/gold.cjs').copied('Você não treina pra ficar no mesmo lugar!','abc'));
+// SOL — uma única fala, sem transferir características dos cinco exemplos.
+const sol=[{id:'openai/gpt-6.2-sol',pricing:{prompt:'0.000002',completion:'0.00001'},supported_parameters:['max_tokens','reasoning','response_format']}];
+for(const seconds of [10,15,20,30])for(const [platform,destination] of [['tiktok','sacolinha'],['instagram','direct'],['facebook','loja'],['youtube','descricao']]){
+ const cta=S.route(platform,destination).cta;
+ const product={...p,seconds,platform,destination,cta};
+ const job=C.solPlan(product,sol,1);
+ assert(job.single&&job.request.reasoning.effort==='medium'&&!job.request.provider.allow_fallbacks);
+ assert(S.editorial.length===5&&S.editorial.every(x=>job.request.messages[0].content.includes(x)));
+ assert.throws(()=>C.solPlan(product,sol,0),/ORÇAMENTO/);
+}
+for(const value of ['300g','300 g','300 gramas','trezentos gramas']){
+ const fact={id:'F1',value,key:'weight'};
+ const w={...p,facts:[fact],evidence:[{...fact,origin:-1,evidence:value}]};
+ for(const amount of ['300g','300 g','300 gramas','trezentos gramas','300 mg','400 g']){
+  const errors=S.checkCopy(w,{script:'Imagine! '+p.title+' '+amount+'. '+p.cta,refs:['F1']}).errors;
+  assert.equal(errors.includes('medida sem prova'),['300 mg','400 g'].includes(amount));
+  if(!errors.includes('medida sem prova'))assert(!errors.includes('argumento sem detalhe rastreável'));
+ }
+}
+console.log('Sol: 16 contextos e 24 verificações de medidas OK');
