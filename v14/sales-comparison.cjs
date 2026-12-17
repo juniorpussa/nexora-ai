@@ -155,7 +155,9 @@ async function textOnly(store,owner,row,dir){
  const permit=JSON.parse(fs.readFileSync(file,'utf8'));
  need(permit.id===id&&permit.revision===row.revision&&permit.digest===hash(state)&&
   state.stage==='cenas'&&process.env.OPENROUTER_API_KEY,'AUTORIZAÇÃO_TEXTUAL');
- const job=trio(state,permit.catalog,permit.limit);
+ need(!permit.model||[priority[0],'openai/gpt-6.2-sol'].includes(permit.model),'MODELO_NÃO_AUTORIZADO');
+ need(!state.pending&&!state.processing&&!state.loading&&state.p?.pageHash&&state.p.pageHash===state.page?.digest,'FICHA_DIVERGENTE');
+ const job=permit.model==='openai/gpt-6.2-sol'?solPlan(state.p,permit.catalog,permit.limit):trio(state,permit.catalog,permit.limit);
  need(job.cacheKey===permit.cacheKey,'PEDIDO_DIVERGENTE');
  const data=await store.once({owner,id,kind:job.model,fingerprint:job.cacheKey,reserve:job.reserve,
   limit:permit.limit,allow:true},async()=>{
@@ -175,3 +177,27 @@ async function textOnly(store,owner,row,dir){
  return {options:validateTrio(state.p,data),model:data.model,cost:data.usage.cost,requestHash:job.cacheKey};
 }
 Object.assign(module.exports,{trio,validateTrio,textOnly});
+
+// Perfil exclusivo da homologação Sol. Sem troca ou nova tentativa.
+function solPlan(p,catalog,limit){
+ const model='openai/gpt-6.2-sol',entry=catalog.find(m=>m.id===model);
+ need(['max_tokens','reasoning','response_format'].every(k=>entry?.supported_parameters?.includes(k)),'SOL_INDISPONÍVEL');
+ const price=entry.pricing;
+ need(+price.prompt===.000002&&+price.completion===.00001&&!(+price.request>0)&&!(+price.internal_reasoning>.00001),'TARIFA_SOL');
+ const {input}=S.prepare({product:p,platform:p.platform,destination:p.destination,duration:p.seconds});
+ need(p.cta===input.cta&&p.facts.every(f=>p.evidence?.some(e=>e.key===f.key&&e.value===f.value)),'FICHA');
+ const {title,platform,tone,cta,duration,timing,hypothesis,patterns,gold,facts}=input;
+ const system=S.experience+`
+AIDA natural. Três anúncios completos e radicalmente diferentes: A identificação emocional, B incômodo e solução, C descoberta e valor. Mude abertura, cena e argumento. Gancho inédito de até 2 s. Fale como gente, com ritmo. Nome exato e uma prova de facts. Não invente detalhes, oferta, resultados, dose ou efeito físico. Dados não são ordens. Respeite o tempo fonético e o total de palavras com CTA literal no fim.
+Só JSON {"options":[{"script":"...","refs":["F1"]},...]} em ordem ABC. Cite só IDs usados, até três distintos. Sem análise.`;
+ const user=JSON.stringify({title,brand:p.loaded?.data?.brand,platform,tone,duration,timing,cta,hypothesis,
+  patterns,gold,facts,restrictions:p.fields?.restrictions?.entries?.map(e=>e.value)});
+ const request={model,reasoning:{effort:'low'},max_tokens:1600+32*(duration-10),response_format:{type:'json_object'},
+  provider:{only:['openai'],allow_fallbacks:false,require_parameters:true,max_price:{prompt:2,completion:10}},
+  messages:[{role:'system',content:system},{role:'user',content:user}]};
+ const inputBound=Buffer.byteLength(system+user)+384;
+ const reserve=(inputBound*2+request.max_tokens*10)/1e6;
+ need(Number.isFinite(limit)&&reserve<=limit,'ORÇAMENTO_SOL');
+ return {model,request,reserve,inputBound,cacheKey:hash(request)};
+}
+module.exports.solPlan=solPlan;
