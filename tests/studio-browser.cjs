@@ -24,7 +24,8 @@ const dataUrl = (b) => "data:image/png;base64," + b.toString("base64");
 const PRODUCT = png(400, 800, () => [200, 30, 60, 255]);
 // V2.0: a imagem OpenAI vem em 1024×1536 (tamanho de requisição) com o produto já dentro da cena (sem texto).
 // Produto 350×700 (1:2) em x 337–687, y 250–950 ⇒ após recorte 9:16 e escala 1,25× fica dentro da zona segura de 72,5%.
-const AD_IMAGE = png(1024, 1536, (x, y) => (x >= 337 && x < 687 && y >= 250 && y < 950 ? [200, 30, 60, 255] : [236, 236, 240, 255]));
+// produto à esquerda (0,06–0,44 × 0,16–0,62): há espaço livre à direita para título e CTA (planejador deve aceitar)
+const AD_IMAGE = png(1024, 1536, (x, y) => (x >= 61 && x < 450 && y >= 250 && y < 950 ? [200, 30, 60, 255] : [236, 236, 240, 255]));
 
 const calls = { cutout: [], ad: [], vision: [], quote: 0, other: [] };
 let failAd = false;

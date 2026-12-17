@@ -27,23 +27,23 @@
   // Agrupados em 6 direções. Cada token é uma instrução de cena/luz/câmera para o motor de fundo (sem produto, sem texto).
   var DIRECTION_TOKENS = [
     // estúdio de luxo (10)
-    ["LX01", "luxo", "dark marble plinth with soft specular reflections"],
-    ["LX02", "luxo", "black glossy surface with a fine gold rim light"],
+    ["LX01", "luxo", "white Carrara marble slab with soft specular reflections"],
+    ["LX02", "luxo", "pale glossy acrylic surface with a clean cool rim light"],
     ["LX03", "luxo", "warm champagne silk drape softly out of focus"],
-    ["LX04", "luxo", "polished brass pedestal with a gradient of deep teal"],
-    ["LX05", "luxo", "velvet charcoal backdrop with a single key spotlight"],
-    ["LX06", "luxo", "onyx slab with subtle vein texture and mirror floor"],
-    ["LX07", "luxo", "ivory stone podium and diffused window light"],
-    ["LX08", "luxo", "midnight navy studio with teal edge light haze"],
-    ["LX09", "luxo", "frosted glass plinth over deep bordeaux gradient"],
-    ["LX10", "luxo", "dark walnut table with brushed metal accents"],
+    ["LX04", "luxo", "soft blush gradient seamless backdrop with a cool teal accent light"],
+    ["LX05", "luxo", "light taupe velvet backdrop with a single soft key light"],
+    ["LX06", "luxo", "pale travertine slab with subtle veins and a glossy floor reflection"],
+    ["LX07", "luxo", "ivory stone surface and diffused window light"],
+    ["LX08", "luxo", "soft sky-blue studio with teal edge light haze"],
+    ["LX09", "luxo", "frosted glass shelf over a soft blush gradient"],
+    ["LX10", "luxo", "light oak table with brushed metal accents"],
     // lifestyle (9)
     ["LS01", "lifestyle", "sunlit wooden shelf in a calm modern living room"],
     ["LS02", "lifestyle", "marble kitchen counter with blurred morning window"],
     ["LS03", "lifestyle", "linen tablecloth and ceramic tray in soft daylight"],
     ["LS04", "lifestyle", "bathroom vanity with folded towels and warm lamp"],
     ["LS05", "lifestyle", "beige sofa corner with out-of-focus plants"],
-    ["LS06", "lifestyle", "bedroom nightstand with linen and golden hour glow"],
+    ["LS06", "lifestyle", "bedroom nightstand with linen and warm late-afternoon glow"],
     ["LS07", "lifestyle", "cafe table with wood grain and bokeh street light"],
     ["LS08", "lifestyle", "outdoor terrace stone ledge with soft shade"],
     ["LS09", "lifestyle", "clean workspace desk with paper and plant blur"],
@@ -61,9 +61,9 @@
     ["MC01", "macro", "extreme shallow depth of field, bokeh of warm lights"],
     ["MC02", "macro", "soft gradient background with a specular streak"],
     ["MC03", "macro", "brushed aluminium surface, narrow highlight band"],
-    ["MC04", "macro", "matte black field with a single rim light"],
+    ["MC04", "macro", "matte warm grey field with a single rim light"],
     ["MC05", "macro", "pastel colour gradient, very soft focus"],
-    ["MC06", "macro", "water-like glossy reflection on dark glass"],
+    ["MC06", "macro", "water-like glossy reflection on pale glass"],
     ["MC07", "macro", "fabric weave texture out of focus, raking light"],
     ["MC08", "macro", "cool blue studio haze with fine light grain"],
     // minimalismo (7)
@@ -76,12 +76,12 @@
     ["MN07", "minimalista", "pure white cyclorama with long soft shadow"],
     // publicidade de alto impacto (7)
     ["IM01", "impacto", "bold saturated colour block split with dramatic contrast"],
-    ["IM02", "impacto", "dynamic diagonal light beams over a dark stage"],
+    ["IM02", "impacto", "dynamic diagonal light beams over a bright clean stage"],
     ["IM03", "impacto", "vivid gradient spotlight with strong directional shadows"],
     ["IM04", "impacto", "high contrast rim light and smoke haze in the background"],
-    ["IM05", "impacto", "geometric podium stack with confident colour accent"],
+    ["IM05", "impacto", "geometric block stack with confident colour accent"],
     ["IM06", "impacto", "electric colour gradient with crisp hard shadow"],
-    ["IM07", "impacto", "dark arena stage with a warm sweeping light"]
+    ["IM07", "impacto", "bright stage floor with a warm sweeping light"]
   ];
   var DIRECTIONS = ["luxo", "lifestyle", "demonstracao", "macro", "minimalista", "impacto"];
   var DIRECTION_LABELS = {
@@ -91,7 +91,7 @@
   var STYLES = {
     solido: { label: "Sólido", prompt: "clean solid colour backdrop" },
     glass: { label: "Glassmorphism", prompt: "frosted glass panels and soft translucent reflections in the background" },
-    "3d": { label: "3D", prompt: "three-dimensional rendered stage with geometric podium and soft global illumination" }
+    "3d": { label: "3D", prompt: "three-dimensional rendered stage with geometric stage and soft global illumination" }
   };
   function tokensFor(direction) {
     return DIRECTION_TOKENS.filter(function (t) { return t[1] === direction; }).map(function (t) { return { id: t[0], dir: t[1], text: t[2] }; });
@@ -106,13 +106,17 @@
   }
 
   // ───────── copy: headlines só com dados fornecidos pelo usuário ─────────
+  // Headlines AIDA (atenção → interesse → desejo). Usam SOMENTE nome, benefício e público informados pelo usuário.
   var HEADLINE_TEMPLATES = [
     function (p, b) { return p + ": " + b; },
-    function (p, b) { return b + ". Conheça o " + p + "."; },
-    function (p, b) { return "Descubra o " + p + ". " + b + "."; },
+    function (p, b, a) { return a ? "Pensado para " + a + ": " + b.charAt(0).toLowerCase() + b.slice(1) + "." : b + " com " + p + "."; },
+    function (p) { return "Por que escolher o " + p + "?"; },
     function (p, b) { return p + " — " + b; },
     function (p, b) { return "Seu " + p.toLowerCase() + " com " + b.charAt(0).toLowerCase() + b.slice(1) + "."; },
-    function (p, b) { return p + ": o detalhe que faz diferença — " + b.charAt(0).toLowerCase() + b.slice(1) + "."; }
+    function (p, b) { return p + ": o detalhe que faz diferença — " + b.charAt(0).toLowerCase() + b.slice(1) + "."; },
+    // AIDA: atenção (pergunta sobre a necessidade informada), interesse e desejo (sem benefício inventado)
+    function (p, b) { return "Você já sentiu falta de " + b.charAt(0).toLowerCase() + b.slice(1) + "?"; },
+    function (p, b) { return p + " que entrega " + b.charAt(0).toLowerCase() + b.slice(1) + "."; }
   ];
   function cap(s) { s = String(s || "").trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
   function trimTo(s, n) { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; }
@@ -127,7 +131,8 @@
     [name].concat(benefits).forEach(function (t) { claimIssues(t).forEach(function (i) { issues.push("ALEGACAO_PROIBIDA:" + i); }); });
     if (issues.length) return { ok: false, issues: issues };
     var idx = Math.abs(Number(seed) || 0) % HEADLINE_TEMPLATES.length;
-    var headline = trimTo(HEADLINE_TEMPLATES[idx](name, cap(benefits[0]).replace(/[.!?]+$/, "")), 64);
+    var aud = trimTo(input && input.audience, 40).replace(/[.!?]+$/, "");
+    var headline = trimTo(HEADLINE_TEMPLATES[idx](name, cap(benefits[0]).replace(/[.!?]+$/, ""), aud), 64);
     return { ok: true, headline: headline, benefits: benefits, productName: name };
   }
 
@@ -250,26 +255,100 @@
     none: "",
     adult: "One real adult person naturally interacting with the product in a functional way, natural skin texture, no text on clothes."
   };
-  // Paletas de cor (variam a cada geração; escolhidas pelo UI/seed). Nunca tiram a fidelidade do produto.
+  // ───────── V3 · biblioteca universal de direção publicitária (aplicação para qualquer produto/nicho) ─────────
+  // Paletas: cor de destaque (CTA/títulos) + tons da cena. Nenhuma paleta padrão ouro/pedestal escuro.
   var AD_PALETTES = [
-    { id: "ouro-preto", label: "Ouro e preto", prompt: "black, charcoal and warm gold accents" },
-    { id: "rosa-areia", label: "Rosa coral e areia", prompt: "coral pink, sand and cream tones" },
-    { id: "petroleo-branco", label: "Azul-petróleo e branco", prompt: "deep teal, white and pale aqua accents" },
-    { id: "salvia-marfim", label: "Verde-sálvia e marfim", prompt: "sage green, ivory and soft beige" },
-    { id: "vermelho-grafite", label: "Vermelho vivo e grafite", prompt: "bold red, graphite grey and white highlights" }
+    { id: "rubi-solar", label: "Vermelho rubi e amarelo solar", scene: "warm ruby red and sunflower yellow accents on a neutral base", accent: "#FACC15", accentText: "#1A0A0A" },
+    { id: "coral-areia", label: "Coral e areia", scene: "coral pink, sand and cream tones", accent: "#F472B6", accentText: "#2B0B18" },
+    { id: "petroleo-menta", label: "Azul-petróleo e menta", scene: "deep teal, white and mint highlights", accent: "#5EEAD4", accentText: "#042F2E" },
+    { id: "salvia-marfim", label: "Verde-sálvia e marfim", scene: "sage green, ivory and soft beige", accent: "#D9F99D", accentText: "#1A2E05" },
+    { id: "grafite-laranja", label: "Grafite e laranja", scene: "graphite grey, white and vivid orange accents", accent: "#FB923C", accentText: "#1C1917" },
+    { id: "lilas-branco", label: "Lilás e branco", scene: "lilac, soft violet and clean white", accent: "#C4B5FD", accentText: "#1E1B4B" }
   ];
-  // Composições variadas (escolhidas pela semente, sem perder a fidelidade do produto)
-  var AD_COMPOSITIONS = [
-    { id: "hero-centro", prompt: "product centred as the hero, camera at eye level, symmetrical balanced frame" },
-    { id: "hero-direita", prompt: "product placed right of centre on a third, camera slightly low, open negative space on the left" },
-    { id: "hero-esquerda", prompt: "product placed left of centre on a third, camera slightly high, open negative space on the right" },
-    { id: "plano-alto", prompt: "three-quarter top-down view of the product on a surface, diagonal leading lines, generous empty foreground" }
+  // Cenários por família. A família é escolhida pelo nicho (regex) e, se não casar, pela semente.
+  var AD_SCENARIOS = [
+    { id: "lifestyle", prompt: "lifestyle scene in a real everyday setting that fits how the product is used, natural daylight, lived-in details, no people" },
+    { id: "demonstracao", prompt: "real use context: clean functional counter or workspace with the product ready to use, no hands" },
+    { id: "editorial", prompt: "fashion editorial set on a seamless coloured paper sweep, magazine-quality light, no people" },
+    { id: "estudio", prompt: "minimal studio set, soft gradient backdrop, single controlled key light" },
+    { id: "macro", prompt: "macro commercial photography, shallow depth of field, crisp product edges, soft coloured bokeh" },
+    { id: "praia", prompt: "bright outdoor seaside or poolside setting in warm natural light, sand or stone surface, no people" },
+    { id: "cinematografico", prompt: "cinematic scene with atmospheric light, subtle haze, natural colour grading" },
+    { id: "minimalismo", prompt: "minimalist composition, one solid tone surface, long soft shadow, generous negative space" },
+    { id: "luxo", prompt: "luxury environment: polished stone or wood surface, refined reflections, restrained elegance" },
+    { id: "esportivo", prompt: "dynamic sports environment, gym or outdoor texture, energetic directional light, no people" },
+    { id: "tecnologico", prompt: "clean technology environment, brushed metal and glass surfaces, cool neutral light, precise highlights" }
   ];
-  function compositionFor(seed) { return AD_COMPOSITIONS[Math.abs(Number(seed) || 0) % AD_COMPOSITIONS.length]; }
+  var AD_SCENARIO_RULES = [
+    [/(biqu|mai[oô]|moda praia|praia|ver[aã]o|piscina|surf)/i, "praia"],
+    [/(esport|academia|fitness|treino|suplement|corrida|bike)/i, "esportivo"],
+    [/(tech|eletr|gadget|celular|fone|smart|inform[aá]t|ferramenta)/i, "tecnologico"],
+    [/(joia|rel[oó]gio|perfume|cosm[eé]t|luxo|premium|bolsa)/i, "luxo"],
+    [/(cozinha|casa|decor|utens[ií]li|banheiro|limpeza|organiz)/i, "demonstracao"],
+    [/(unha|manicure|esmalt|nail)/i, "macro"],
+    [/(beleza|cabelo|maquiag|skincare|est[eé]tica|cosm[eé]t)/i, "estudio"],
+    [/(moda|roupa|vestu|cal[cç]ad|acess[oó]ri)/i, "editorial"]
+  ];
+  // Família de direção (tokens) derivada do cenário: a direção padrão é adaptativa ao nicho, nunca "luxo" fixo.
+  var SCENARIO_TO_DIRECTION = { estudio: "minimalista", macro: "macro", lifestyle: "lifestyle", demonstracao: "demonstracao", editorial: "lifestyle", praia: "lifestyle", esportivo: "impacto", tecnologico: "minimalista", luxo: "luxo", minimalismo: "minimalista", cinematografico: "impacto" };
+  function adaptiveDirection(niche, seed) {
+    var sc = scenarioFor(niche, seed);
+    return SCENARIO_TO_DIRECTION[sc.id] || "minimalista";
+  }
+  function scenarioFor(niche, seed) {
+    var n = String(niche || ""), s = Math.abs(Number(seed) || 0);
+    for (var i = 0; i < AD_SCENARIO_RULES.length; i++) {
+      if (AD_SCENARIO_RULES[i][0].test(n)) {
+        // a cada 3ª variação o cenário sai da família do nicho (variedade sem perder a coerência)
+        if (s % 3 !== 2) return AD_SCENARIOS.filter(function (x) { return x.id === AD_SCENARIO_RULES[i][1]; })[0];
+        break;
+      }
+    }
+    return AD_SCENARIOS[s % AD_SCENARIOS.length];
+  }
+  // Composição = posição do produto × zona de texto × estilo de CTA. 5 × 5 × 2 = 50 padrões (fração do quadro).
+  var AD_PLACEMENTS = [
+    { id: "centro", prompt: "product centred as the hero, eye-level camera", box: [0.5, 0.55] },
+    { id: "direita", prompt: "product on the right third of the frame, camera slightly low", box: [0.66, 0.55] },
+    { id: "esquerda", prompt: "product on the left third of the frame, camera slightly high", box: [0.34, 0.55] },
+    { id: "diagonal", prompt: "product on a diagonal axis with dynamic leading lines", box: [0.55, 0.5] },
+    { id: "alto", prompt: "three-quarter top-down view of the product with generous foreground", box: [0.5, 0.62] }
+  ];
+  var AD_TEXT_ZONES = [
+    // todas as zonas ficam dentro da faixa segura 14%–72,5% (9:16 TikTok) — o CTA nunca cai na área da interface
+    { id: "topo", head: [0.07, 0.15, 0.86, 0.2], cta: [0.1, 0.62, 0.8, 0.06] },
+    { id: "base", head: [0.07, 0.42, 0.86, 0.2], cta: [0.1, 0.65, 0.8, 0.06] },
+    { id: "lado-esq", head: [0.06, 0.2, 0.44, 0.3], cta: [0.06, 0.6, 0.4, 0.06] },
+    { id: "lado-dir", head: [0.5, 0.2, 0.44, 0.3], cta: [0.54, 0.6, 0.4, 0.06] },
+    { id: "topo-dividido", head: [0.07, 0.15, 0.86, 0.15], cta: [0.3, 0.64, 0.4, 0.06] }
+  ];
+  var AD_CTA_STYLES = ["pill", "faixa"];
+  var AD_COMPOSITIONS = [];
+  AD_PLACEMENTS.forEach(function (p) {
+    AD_TEXT_ZONES.forEach(function (z) {
+      AD_CTA_STYLES.forEach(function (c) {
+        AD_COMPOSITIONS.push({ id: p.id + "/" + z.id + "/" + c, placement: p, zone: z, ctaStyle: c, prompt: p.prompt });
+      });
+    });
+  });
+  // Tipografia publicitária: três famílias de hierarquia (fontes disponíveis no app; sem fontes externas)
+  var AD_TYPO = [
+    { id: "caixa-alta", headFont: "800 {px}px 'Montserrat', sans-serif", upper: true, accentWord: true },
+    { id: "editorial", headFont: "italic 700 {px}px Georgia, serif", upper: false, accentWord: false },
+    { id: "limpa", headFont: "800 {px}px 'Montserrat', sans-serif", upper: false, accentWord: false }
+  ];
   function paletteFor(seed) { return AD_PALETTES[Math.abs(Number(seed) || 0) % AD_PALETTES.length]; }
+  function compositionFor(seed) { return AD_COMPOSITIONS[Math.abs(Number(seed) || 0) % AD_COMPOSITIONS.length]; }
+  function typoFor(seed) { return AD_TYPO[Math.abs(Number(seed) || 0) % AD_TYPO.length]; }
 
   // Prompt de PLACA VISUAL (sem texto). Headline, benefícios e CTA são desenhados pelo app, editáveis sem nova geração.
   // Vale para qualquer produto, nicho, público e plataforma.
+  // Cláusula com coordenadas (% do quadro) das áreas de texto: o produto deve ficar FORA delas.
+  function zoneClause(comp) {
+    var pc = function (v) { return Math.round(v * 100); };
+    var r = function (a) { return "x " + pc(a[0]) + "%-" + pc(a[0] + a[2]) + "%, y " + pc(a[1]) + "%-" + pc(a[1] + a[3]) + "%"; };
+    return "TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area " + r(comp.zone.head) + "; call-to-action area " + r(comp.zone.cta) + ". The product sits entirely in the remaining space (" + comp.placement.prompt + ").";
+  }
   function adPlatePrompt(b) {
     b = b || {};
     var f = FORMATS[b.fmt];
@@ -277,6 +356,7 @@
     var st = STYLES[b.style] || STYLES.solido;
     var pal = paletteFor(b.paletteSeed);
     var comp = compositionFor(b.paletteSeed);
+    var scen = scenarioFor(b.niche, b.paletteSeed);
     var toks = (b.directionIds || []).map(function (id) {
       var t = DIRECTION_TOKENS.filter(function (x) { return x[0] === id; })[0];
       return t ? t[2] : null;
@@ -287,13 +367,80 @@
       "ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a " + (b.platform || "social media") + " ad, " + f.w + "x" + f.h + " aspect (" + b.fmt + ").",
       "PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.",
       "PRODUCT CATEGORY: " + (b.niche || "general consumer product") + ". Audience: " + (b.audience || "general consumers") + ". Build a believable, contextual scene that fits this category and audience.",
-      "ART DIRECTION: " + st.prompt + ". Colour palette: " + pal.prompt + ". " + (toks.length ? toks.join("; ") + ". " : "") + "Premium commercial lighting: soft key light from the top, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field.",
+      "SCENE (" + scen.id + "): " + scen.prompt + ". ART DIRECTION: " + st.prompt + ". Colour palette: " + pal.scene + ". " + (toks.length ? toks.join("; ") + ". " : "") + "Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.",
       "QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.",
       human ? "HUMAN MODEL: " + human : "NO PEOPLE, NO HANDS in this image.",
       "NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about " + pct(z.top) + "% from the top) and the lower part (below " + pct(z.bottom) + "%) must stay simple so that headline and call-to-action can be placed there later.",
-      "COMPOSITION (" + comp.id + "): " + comp.prompt + ". Never crop the product; no element touching the frame edges.",
-      "NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product."
+      "COMPOSITION (" + comp.id + "): " + comp.prompt + ". Never crop the product; no element touching the frame edges. " + zoneClause(comp),
+      "NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product."
     ].join("\n\n");
+  }
+
+  // ───────── V3 · planejamento ANTES do desenho: reserva áreas de texto/CTA e evita sobreposição com o produto ─────────
+  // Frações do quadro: {x0,y0,x1,y1}. O produto é detectado da placa gerada (grade de saliência) pela UI.
+  function rectFrac(r) { return { x0: r[0], y0: r[1], x1: r[0] + r[2], y1: r[1] + r[3] }; }
+  function overlapArea(a, b) {
+    var w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+    return w > 0 && h > 0 ? w * h : 0;
+  }
+  // Grade de saliência → caixa do produto (fração). Usa SOMENTE o maior componente conexo de células salientes
+  // (reflexos do piso e fitas de luz ficam de fora). Retorna null (sem presunção) se o componente for pequeno,
+  // fragmentado ou ocupar mais de 55% do quadro. Não há caixa "típica" de reserva.
+  function productBoxFromGrid(values, cols, rows) {
+    if (!values || values.length !== cols * rows || cols < 4 || rows < 4) return null;
+    var sum = 0, max = 0, i;
+    for (i = 0; i < values.length; i++) { sum += values[i]; if (values[i] > max) max = values[i]; }
+    var mean = sum / values.length, th = mean + 0.5 * (max - mean);
+    if (!(max - mean > 0.05)) return null;
+    var seen = new Uint8Array(cols * rows), best = null;
+    for (var s = 0; s < cols * rows; s++) {
+      if (seen[s] || values[s] < th) continue;
+      var stack = [s], cells = [], c0 = cols, c1 = -1, r0 = rows, r1 = -1;
+      seen[s] = 1;
+      while (stack.length) {
+        var p = stack.pop(), pr = Math.floor(p / cols), pc = p % cols;
+        cells.push(p);
+        if (pc < c0) c0 = pc; if (pc > c1) c1 = pc; if (pr < r0) r0 = pr; if (pr > r1) r1 = pr;
+        var nb = [[pr - 1, pc], [pr + 1, pc], [pr, pc - 1], [pr, pc + 1]];
+        for (var k = 0; k < 4; k++) {
+          var nr = nb[k][0], nc = nb[k][1];
+          if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) continue;
+          var q = nr * cols + nc;
+          if (!seen[q] && values[q] >= th) { seen[q] = 1; stack.push(q); }
+        }
+      }
+      if (!best || cells.length > best.n) best = { n: cells.length, c0: c0, c1: c1, r0: r0, r1: r1 };
+    }
+    if (!best || best.n < 0.04 * cols * rows) return null;
+    var bw = best.c1 - best.c0 + 1, bh = best.r1 - best.r0 + 1;
+    if (best.n / (bw * bh) < 0.3) return null; // componente fragmentado: não é um objeto único
+    var box = { x0: best.c0 / cols, y0: best.r0 / rows, x1: (best.c1 + 1) / cols, y1: (best.r1 + 1) / rows };
+    if ((box.x1 - box.x0) * (box.y1 - box.y0) > 0.55) return null;
+    return box;
+  }
+  // Escolhe a composição (entre as 50) cuja zona de texto e CTA NÃO tocam o produto detectado (com margem de 2%).
+  // Sem caixa detectada ⇒ rejeitado (nunca usa caixa presumida). Sem composição livre ⇒ rejeitado (sem texto sobre o produto).
+  function planAdLayout(fmt, opts) {
+    opts = opts || {};
+    var f = FORMATS[fmt];
+    if (!f) throw new Error("FORMATO_INVALIDO");
+    var start = Math.abs(Number(opts.seed) || 0) % AD_COMPOSITIONS.length, pb = opts.productBox || null;
+    var extra = opts.hasBenefits ? 0.1 : 0; // altura reservada aos benefícios sob o título
+    var px = function (r) { return { x: Math.round(r.x0 * f.w), y: Math.round(r.y0 * f.h), w: Math.round((r.x1 - r.x0) * f.w), h: Math.round((r.y1 - r.y0) * f.h) }; };
+    if (!pb) return { fmt: fmt, rejected: true, reason: "PRODUTO_NAO_DETECTADO", tried: 0 };
+    var prod = { x0: pb.x0 - 0.02, y0: pb.y0 - 0.02, x1: pb.x1 + 0.02, y1: pb.y1 + 0.02 };
+    for (var k = 0; k < AD_COMPOSITIONS.length; k++) {
+      var comp = AD_COMPOSITIONS[(start + k) % AD_COMPOSITIONS.length];
+      var head = rectFrac(comp.zone.head), headAll = { x0: head.x0, y0: head.y0, x1: head.x1, y1: head.y1 + extra };
+      var cta = rectFrac(comp.zone.cta);
+      if (overlapArea(headAll, prod) === 0 && overlapArea(cta, prod) === 0) {
+        return {
+          fmt: fmt, comp: comp, ctaStyle: comp.ctaStyle, rejected: false,
+          head: px(headAll), cta: px(cta), product: px(pb), conflict: false, overlap: 0, tried: k + 1
+        };
+      }
+    }
+    return { fmt: fmt, rejected: true, reason: "SEM_ESPACO_PARA_TEXTO", tried: AD_COMPOSITIONS.length };
   }
 
   // ───────── custos (USD) ─────────
@@ -355,12 +502,14 @@
 
   var api = {
     FORMATS: FORMATS, FORMAT_KEYS: FORMAT_KEYS, safeZone: safeZone,
-    DIRECTION_TOKENS: DIRECTION_TOKENS, DIRECTIONS: DIRECTIONS, DIRECTION_LABELS: DIRECTION_LABELS, STYLES: STYLES, tokensFor: tokensFor,
+    adaptiveDirection: adaptiveDirection, DIRECTION_TOKENS: DIRECTION_TOKENS, DIRECTIONS: DIRECTIONS, DIRECTION_LABELS: DIRECTION_LABELS, STYLES: STYLES, tokensFor: tokensFor,
     claimIssues: claimIssues, buildCopy: buildCopy, buildCta: buildCta,
     computeLayout: computeLayout, estLines: estLines,
     backdropPrompt: backdropPrompt, NEGATIVE: NEGATIVE,
     AD_SIZES: AD_SIZES, adRequestSize: adRequestSize, adCropRect: adCropRect, adPlatePrompt: adPlatePrompt,
-    AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor, AD_NOTE: AD_NOTE, AD_PLAN_CEILING_USD: AD_PLAN_CEILING_USD, adUsd: adUsd, adCostFromUsage: adCostFromUsage,
+    AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor,
+    rectFrac: rectFrac, overlapArea: overlapArea, productBoxFromGrid: productBoxFromGrid, planAdLayout: planAdLayout,
+    AD_SCENARIOS: AD_SCENARIOS, scenarioFor: scenarioFor, AD_TYPO: AD_TYPO, typoFor: typoFor, AD_PLACEMENTS: AD_PLACEMENTS, AD_TEXT_ZONES: AD_TEXT_ZONES, AD_CTA_STYLES: AD_CTA_STYLES, AD_NOTE: AD_NOTE, AD_PLAN_CEILING_USD: AD_PLAN_CEILING_USD, adUsd: adUsd, adCostFromUsage: adCostFromUsage,
     PRICE: PRICE, fluxUsd: fluxUsd, backdropUsd: backdropUsd, quote: quote, budgetDecision: budgetDecision,
     hashKey: hashKey
   };

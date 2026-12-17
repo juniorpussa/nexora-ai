@@ -11,8 +11,8 @@
 
   var st = {
     runId: uuid(), product: null, productSig: "", refDataUrl: "", cutDataUrl: "", cutImg: null, cutAspect: 1,
-    logoImg: null, formats: { "9:16": true }, engine: "openai", style: "solido", dirs: ["luxo"], seed: 0, salt: 0,
-    headlineOverride: "", backdrops: {}, quote: null, premiumEnabled: false, sessionUsd: 0, selFmt: "9:16", copyError: "", ctaError: ""
+    logoImg: null, formats: { "9:16": true }, engine: "openai", style: "solido", dirs: [], seed: 0, salt: 0,
+    headlineOverride: "", backdrops: {}, boxes: {}, plans: {}, quote: null, premiumEnabled: false, sessionUsd: 0, selFmt: "9:16", copyError: "", ctaError: ""
   };
 
   function uuid() { try { return crypto.randomUUID(); } catch (_) { return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } }
@@ -86,7 +86,9 @@
   }
   // token escolhido por direção de forma determinística (muda só quando o usuário pede outra variação)
   function directionIds() {
-    return st.dirs.map(function (d) { var t = E.tokensFor(d); return t[(st.seed + st.salt) % t.length].id; });
+    // sem direção escolhida: família adaptativa ao nicho (nunca um estúdio escuro/dourado fixo)
+    var dirs = st.dirs.length ? st.dirs : [E.adaptiveDirection(nicheVal(), st.seed + st.salt)];
+    return dirs.map(function (d) { var t = E.tokensFor(d); return t[(st.seed + st.salt) % t.length].id; });
   }
   function selectedFormats() { return E.FORMAT_KEYS.filter(function (k) { return st.formats[k]; }); }
   // variação de paleta/direção: muda só quando o usuário pede outra variação (botão Outra ou seed)
@@ -100,7 +102,7 @@
 
   /* ───── copy e CTA ───── */
   function readCopy() {
-    var base = E.buildCopy({ productName: $("productName").value, benefits: $("benefits").value.split("\n") }, st.seed);
+    var base = E.buildCopy({ productName: $("productName").value, benefits: $("benefits").value.split("\n"), audience: $("audience").value }, st.seed);
     if (!base.ok) { st.copyError = base.issues.join(", "); return null; }
     st.copyError = "";
     var headline = st.headlineOverride || base.headline;
@@ -193,7 +195,80 @@
     if (cur) lines.push(cur);
     return lines;
   }
+  /* V3 · compositor do modo OpenAI: a placa já contém o produto. O app só desenha texto e CTA, nas áreas
+   * reservadas pelo planejador (sem sobrepor o produto detectado). CTA editável sem nova geração. */
+  function detectBox(im) {
+    var cols = 24, rows = 40, cv = document.createElement("canvas"); cv.width = cols; cv.height = rows;
+    var x = cv.getContext("2d"); x.drawImage(im, 0, 0, cols, rows);
+    var d = x.getImageData(0, 0, cols, rows).data, i, r, c;
+    var rs = [], gs = [], bs = [];
+    for (r = 0; r < rows; r++) for (c = 0; c < cols; c++) {
+      if (r === 0 || r === rows - 1 || c === 0 || c === cols - 1) { i = (r * cols + c) * 4; rs.push(d[i]); gs.push(d[i + 1]); bs.push(d[i + 2]); }
+    }
+    var med = function (a) { a = a.slice().sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
+    var mr = med(rs), mg = med(gs), mb = med(bs), values = [];
+    for (r = 0; r < rows; r++) for (c = 0; c < cols; c++) {
+      i = (r * cols + c) * 4;
+      values.push(Math.sqrt((d[i] - mr) * (d[i] - mr) + (d[i + 1] - mg) * (d[i + 1] - mg) + (d[i + 2] - mb) * (d[i + 2] - mb)) / 441.7);
+    }
+    return E.productBoxFromGrid(values, cols, rows);
+  }
+  function composeAi(fmt, cv) {
+    var f = E.FORMATS[fmt];
+    var c = cv || document.createElement("canvas"); c.width = f.w; c.height = f.h;
+    var ctx = c.getContext("2d"), W = f.w, H = f.h;
+    var cr = readCopy(), ct = readCta();
+    var seed = paletteSeed(), pal = E.paletteFor(seed), typo = E.typoFor(seed);
+    var bd = st.backdrops[fmt];
+    ctx.fillStyle = "#111111"; ctx.fillRect(0, 0, W, H);
+    if (bd) coverDraw(ctx, bd, W, H, 0);
+    if (bd && st.boxes[fmt] === undefined) st.boxes[fmt] = detectBox(bd);
+    var plan = E.planAdLayout(fmt, { seed: seed, productBox: st.boxes[fmt] || null, hasBenefits: !!(cr && cr.benefits && cr.benefits.length) });
+    st.plans[fmt] = plan;
+    if (plan.rejected) return c; // sem caixa real do produto ou sem espaço: nenhum texto é colocado sobre o produto
+    var ink = "#ffffff", fs = Math.round(Math.min(W, H) * 0.068), lh = 0, headH = 0;
+    ctx.textBaseline = "top";
+    if (cr && cr.headline) {
+      var headText = typo.upper ? cr.headline.toUpperCase() : cr.headline, lines = [];
+      for (var t = 0; t < 6; t++) {
+        ctx.font = typo.headFont.replace("{px}", fs);
+        lines = wrap(ctx, headText, plan.head.w);
+        lh = Math.round(fs * 1.12);
+        if (lines.length * lh <= plan.head.h || fs < 22) break;
+        fs = Math.round(fs * 0.9);
+      }
+      if (lines.length * lh > plan.head.h + 2) { plan.rejected = true; plan.reason = "TEXTO_NAO_CABE"; st.plans[fmt] = plan; return c; }
+      ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = Math.round(fs * 0.25); ctx.shadowOffsetY = Math.round(fs * 0.05);
+      ctx.fillStyle = ink;
+      lines.forEach(function (line, i) { ctx.fillText(line, plan.head.x, plan.head.y + i * lh); });
+      headH = lines.length * lh;
+    }
+    if (cr && cr.benefits && cr.benefits.length) {
+      var bf = Math.round(fs * 0.42), by = plan.head.y + headH + Math.round(fs * 0.3);
+      ctx.font = "600 " + bf + "px 'Montserrat', sans-serif"; ctx.fillStyle = ink;
+      cr.benefits.forEach(function (b, i) { ctx.fillText("• " + b, plan.head.x, by + i * Math.round(bf * 1.4)); });
+    }
+    ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    if (ct && ct.ok !== false && ct.text) {
+      var cb = plan.cta, label = ct.text;
+      ctx.save();
+      if (plan.ctaStyle === "faixa") { ctx.fillStyle = pal.accent; ctx.fillRect(0, cb.y, W, cb.h); label = label.toUpperCase(); }
+      else { ctx.fillStyle = pal.accent; roundRect(ctx, cb.x, cb.y, cb.w, cb.h, cb.h / 2); ctx.fill(); }
+      ctx.fillStyle = pal.accentText; ctx.textBaseline = "middle";
+      var cf = Math.round(cb.h * 0.42);
+      ctx.font = "800 " + cf + "px 'Montserrat', sans-serif";
+      ctx.fillText(label, cb.x + cb.w / 2 - ctx.measureText(label).width / 2, cb.y + cb.h / 2);
+      ctx.restore();
+    }
+    if (st.logoImg) {
+      var lw = Math.round(W * 0.16), s2 = Math.min(lw / st.logoImg.width, (H * 0.07) / st.logoImg.height);
+      ctx.drawImage(st.logoImg, W - Math.round(W * 0.05) - st.logoImg.width * s2, Math.round(H * 0.035), st.logoImg.width * s2, st.logoImg.height * s2);
+    }
+    return c;
+  }
+
   function composeCanvas(fmt, cv) {
+    if (st.engine === "openai") return composeAi(fmt, cv);
     var f = E.FORMATS[fmt];
     var c = cv || document.createElement("canvas"); c.width = f.w; c.height = f.h;
     var ctx = c.getContext("2d"), W = f.w, H = f.h;
@@ -354,7 +429,11 @@
       budgetLine("último: " + fk + " " + fmtUsd(r.charged) + " (" + r.chargedKind + ")");
       refreshAll();
     }
-    if (!failed) say("msgRun", "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.", "ok");
+    if (!failed) {
+      var rej = Object.keys(st.plans).filter(function (k) { return st.plans[k] && st.plans[k].rejected; });
+      if (rej.length) say("msgRun", "Placa gerada, mas composição REJEITADA (" + rej.map(function (k) { return k + ": " + st.plans[k].reason; }).join("; ") + "). Nenhum texto foi colocado sobre o produto. Não há regeneração automática.", "err");
+      else say("msgRun", "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.", "ok");
+    }
     refreshAll();
     addHistory(rc);
   });

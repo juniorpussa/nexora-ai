@@ -73,7 +73,7 @@ section("Prompt do fundo (sem produto, sem texto) e custos");
 const pr = E.backdropPrompt({ fmt: "9:16", style: "glass", directionIds: ["LX01"] });
 ok("prompt cita o tamanho e o estilo", /1080x1920/.test(pr) && /frosted glass/.test(pr));
 ok("prompt inclui negativo (sem produto, sem texto, sem logo)", /no product/.test(pr) && /no text/.test(pr) && /no logos/.test(pr));
-ok("prompt usa a direção escolhida", /dark marble plinth/.test(pr));
+ok("prompt usa a direção escolhida", /white Carrara marble/.test(pr));
 ok("FLUX.2 1080×1920 = US$ 0,0369 (0,012 × (2,0736 MP + 1 MP))", E.fluxUsd(1080, 1920) === 0.0369, E.fluxUsd(1080, 1920));
 ok("Nano Banana Pro = US$ 0,15 por imagem", E.backdropUsd("premium", "4:5") === 0.15);
 const q4 = E.quote({ formats: E.FORMAT_KEYS, engine: "profissional", cutout: true, vision: true });
@@ -336,6 +336,39 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   const cr3 = E2.adCropRect(1536, 1024, [16, 9]);
   ok("recorte 16:9 de 1536×1024 corta só a altura (1536×864)", cr3.sw === 1536 && cr3.sh === 864 && cr3.sy === 80);
   ok("tamanhos de requisição dos 4 formatos são os suportados conhecidos", E2.adRequestSize("9:16").req === "1024x1536" && E2.adRequestSize("4:5").req === "1024x1536" && E2.adRequestSize("1:1").req === "1024x1024" && E2.adRequestSize("16:9").req === "1536x1024");
+
+  /* ───── 2c. V3 · biblioteca universal, planejamento e regras de qualidade ───── */
+  section("V3 · biblioteca universal de direção, planejamento de composição e CTA");
+  const E3 = require(path.join(ROOT, "studio-engine.js"));
+  const uniq = new Set(E3.AD_COMPOSITIONS.map((c) => c.id));
+  ok("≥ 50 padrões de composição únicos (5 posições × 5 zonas de texto × 2 CTA)", E3.AD_COMPOSITIONS.length >= 50 && uniq.size === E3.AD_COMPOSITIONS.length, uniq.size);
+  ok("≥ 10 cenários (lifestyle, editorial, estúdio, macro, praia, luxo, esportivo, tecnológico…)", E3.AD_SCENARIOS.length >= 10);
+  ok("≥ 50 direções artísticas (tokens) em 6 famílias", E3.DIRECTION_TOKENS.length >= 50 && E3.DIRECTIONS.length === 6);
+  ok("paletas sem o padrão ouro/pedestal escuro", E3.AD_PALETTES.every((x) => !/gold|ouro|dourad/i.test(x.scene + x.label)));
+  ok("nenhum CTA usa o azul genérico #2563eb como padrão", E3.AD_PALETTES.every((x) => x.accent.toLowerCase() !== "#2563eb"));
+  ok("cenário escolhido pelo nicho (biquíni ⇒ praia) e variado pela semente", E3.scenarioFor("biquíni de crochê", 0).id === "praia" && new Set([0, 1, 2, 3, 4, 5].map((k) => E3.scenarioFor("alicate de unha", k).id)).size >= 3);
+  ok("prompt da placa proíbe pedestal/ouro padrão e fixa cena + composição", (() => { const q = E3.adPlatePrompt({ fmt: "9:16", paletteSeed: 4, niche: "biquíni", human: "none" }); return /dark pedestal/.test(q) && /SCENE \(praia\)/.test(q) && /COMPOSITION \(/.test(q); })());
+  ok("detecção de produto: grade com um bloco central ⇒ caixa central", (() => { const v = new Array(16).fill(0); [5, 6, 9, 10].forEach((i) => (v[i] = 1)); const b = E3.productBoxFromGrid(v, 4, 4); return b && b.x0 === 0.25 && b.x1 === 0.75; })());
+  ok("detecção: fundo uniforme ⇒ sem produto (null, planejador usa a posição prevista)", E3.productBoxFromGrid(new Array(16).fill(0.3), 4, 4) === null);
+  ok("detecção: produto ocupando quase tudo ⇒ ambíguo (null)", E3.productBoxFromGrid([0,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1], 4, 4) === null);
+  const smallBox = { x0: 0.4, y0: 0.4, x1: 0.6, y1: 0.6 };
+  let freeCount = 0, freeConflict = 0;
+  for (let seed = 0; seed < 50; seed++) for (const fmt of E3.FORMAT_KEYS) { const q = E3.planAdLayout(fmt, { seed, productBox: smallBox, hasBenefits: false }); if (!q.rejected) { freeCount++; if (q.conflict) freeConflict++; } }
+  ok("planejamento com produto central pequeno: há composições livres e NENHUMA com sobreposição", freeCount > 0 && freeConflict === 0, { freeCount, freeConflict });
+  ok("sem caixa detectada ⇒ REJEITADO (nunca usa caixa presumida)", E3.planAdLayout("9:16", { seed: 0, productBox: null }).reason === "PRODUTO_NAO_DETECTADO");
+  const big = E3.planAdLayout("9:16", { seed: 7, productBox: { x0: 0.25, y0: 0.15, x1: 0.75, y1: 0.85 }, hasBenefits: true });
+  ok("produto grande sem espaço para texto ⇒ REJEITADO (sem texto sobre o produto)", big.rejected === true && big.reason === "SEM_ESPACO_PARA_TEXTO", big);
+  const pl = E3.planAdLayout("16:9", { seed: 2, productBox: smallBox, hasBenefits: true });
+  ok("áreas de texto dentro do quadro e fora do produto em todos os formatos", ["9:16", "4:5", "1:1", "16:9"].every((fmt) => { const q = E3.planAdLayout(fmt, { seed: 3, productBox: smallBox, hasBenefits: true }); if (q.rejected) return true; const F = E3.FORMATS[fmt]; return [q.head, q.cta].every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= F.w && r.y + r.h <= F.h); }));
+  ok("zonas de texto e CTA dentro da faixa segura 9:16 (14%–72,5%) — nenhum CTA cai na área da interface", E3.AD_TEXT_ZONES.every((z) => [z.head, z.cta].every((r) => r[1] >= 0.14 - 1e-9 && r[1] + r[3] <= 0.725 + 1e-9)));
+  ok("detecção: reflexo separado no piso NÃO entra na caixa (maior componente)", (() => { const c = 10, r = 20, g = new Array(c * r).fill(0); for (let y = 2; y < 10; y++) for (let x = 3; x < 7; x++) g[y * c + x] = 1; for (let x = 0; x < c; x++) g[18 * c + x] = 0.9; const b = E3.productBoxFromGrid(g, c, r); return b && b.y1 <= 0.5 + 1e-9; })());
+  ok("detecção: saliência fragmentada em xadrez (sem componente conexo) ⇒ null", (() => { const c = 10, r = 10, g = new Array(c * r).fill(0); for (let y = 0; y < r; y++) for (let x = 0; x < c; x++) if ((x + y) % 2 === 0) g[y * c + x] = 1; return E3.productBoxFromGrid(g, c, r) === null; })());
+  ok("direção padrão adaptativa: beleza ⇒ estúdio minimalista (nunca luxo dourado)", E3.adaptiveDirection("beleza profissional", 0) === "minimalista" && E3.scenarioFor("beleza profissional", 0).id === "estudio");
+  ok("unha ⇒ macro; praia ⇒ praia (regras de nicho preservadas)", E3.scenarioFor("unha em gel", 0).id === "macro" && E3.scenarioFor("biquíni", 0).id === "praia");
+  ok("prompt da placa indica onde o texto fica livre (coordenadas) e proíbe produto/sombra nessas áreas", (() => { const p = E3.adPlatePrompt({ fmt: "9:16", niche: "beleza profissional", paletteSeed: 4, style: "solido", directionIds: [] }); return /TEXT AREAS MUST STAY EMPTY/.test(p) && /headline area x \d+%-\d+%, y \d+%-\d+%/.test(p) && /call-to-action area/.test(p); })());
+  ok("nenhum token de direção usa ouro/latão/pedestal/plinto/fundo escuro/preto/onyx", !E3.DIRECTION_TOKENS.some((tk) => /gold|brass|pedestal|podium|plinth|dark|black|bordeaux|onyx|midnight/i.test(tk[2])));
+  ok("headlines AIDA: modelo de atenção (pergunta) entre os modelos", (() => { const seen = []; for (let i = 0; i < 12; i++) seen.push(E3.buildCopy({ productName: "Alicate", benefits: ["Corte preciso"] }, i).headline); return seen.some((h) => /^Você já sentiu falta/.test(h)); })());
+  ok("tipografia: 3 famílias de hierarquia (caixa-alta, editorial, limpa)", E3.AD_TYPO.length === 3 && E3.typoFor(0).id === "caixa-alta" && E3.typoFor(1).id === "editorial");
 
   /* ───── 3. isolamento ───── */
   section("Isolamento: os novos arquivos não tocam no motor de vídeo nem nos arquivos congelados");
