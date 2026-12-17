@@ -13,6 +13,7 @@ for(const seconds of [10,15,20,30])for(const [width,height] of [[1080,1920],[192
  const words=N.estimateWords("Confira a legenda da Nexora. "+cta,seconds-.5,.05);
  const run=boxes=>K.build(words,cta,platform,[{start:0,end:seconds,boxes}],seconds,{width,height});
  const {cues,events}=run([]);
+ assert(events.every(e=>e.lines.flat().every(w=>w.text===w.text.toUpperCase())));
  assert.equal(cues.filter(x=>x.kind==="cta").flatMap(x=>x.words.map(w=>w.word)).join(" "),cta);
  assert(cues.every(c=>c.words.length>=2&&c.words.length<=4&&c.lines.length<=2));
  assert.equal(cues.at(-1).end,seconds);
@@ -20,7 +21,7 @@ for(const seconds of [10,15,20,30])for(const [width,height] of [[1080,1920],[192
  assert.equal(events.flatMap(x=>x.lines.flat()).filter(w=>w.hl).length,words.length);
  if(platform==="tiktok"&&height===1920){
   const fixed=run([[0,0,1080,1920]]);
-  assert(fixed.events.every(e=>e.yPx===1200&&e.xPx===490));
+  assert(fixed.events.every(e=>e.yPx===1230&&e.xPx===490));
   assert.deepEqual(fixed.zone,[120,240,840,1260]);
  }else assert(events.every(e=>e.xPx===width/2&&e.yPx===height*.65));
  total++;

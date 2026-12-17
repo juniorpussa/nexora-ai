@@ -9,7 +9,7 @@ def font(size):
 def compose(words,cta,platform,width,height,sec):
     shop=platform=='tiktok' and (width,height)==(1080,1920)
     margin={'youtube':.22,'instagram':.21}.get(platform,.2)
-    x,y=(490,1200) if shop else (width//2,height*.65)
+    x,y=(490,1230) if shop else (width//2,height*.65)
     zone=[120,240,840,1260] if shop else [round(width*margin),round(height*.60),round(width*(1-margin)),round(height*.70)]
     span=min(660,zone[2]-zone[0])
     first=len(words)-len(cta.split())
@@ -24,18 +24,18 @@ def compose(words,cta,platform,width,height,sec):
                 group=words[i:j]
                 count=sum(len(w['word'].split()) for w in group)
                 if not 2<=count<=4:continue
-                lines=None
-                for size in range(min(58,int(height*.046)) if height<1350 else 58, min(52,int(height*.04))-1,-1):
-                    f=font(size)
-                    def fits(g):return f.getlength(' '.join(w['word'] for w in g))*0.76<=span-52
-                    if fits(group):
-                        lines=[group];break
-                if not lines:
-                    size=min(52,int(height*.045))
-                    f=font(size)
+                size=min(58,int(height*.046))
+                f=font(size)
+                def length(g):
+                    return f.getlength(' '.join(w['word'].upper() for w in g))
+                def fits(g):
+                    return length(g)*.78<=span-52
+                if fits(group):
+                    lines=[group]
+                else:
                     choices=[(group[:k],group[k:]) for k in range(1,len(group)) if fits(group[:k]) and fits(group[k:])]
                     if not choices:continue
-                    lines=min(choices,key=lambda a:abs(f.getlength(' '.join(w['word'] for w in a[0]))-f.getlength(' '.join(w['word'] for w in a[1]))))
+                    lines=min(choices,key=lambda a:abs(length(a[0])-length(a[1])))
                 bad=sum(10 for a,b in zip(group,group[1:]) if b['start']-a['end']>.2 or a['word'][-1] in '.,!?:')
                 weak=group[-1]['word'].lower() in 'pra a o da do com na no sua seus essa por'.split()
                 cost=(12 if j<hi and i<first and group[-1]['word'].istitle() and words[j]['word'].istitle() else 0)+dp[j][0]+4+bad+weak*16+abs(count-3)+(len(lines)-1)*4+(58-size)*.1
@@ -53,7 +53,7 @@ WrapStyle: 2
 Kerning: yes
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Cap,Montserrat ExtraBold,58,&H00FFFFFF,&H0000E6FF,&H00000000,&H40000000,0,0,0,0,100,100,0,0,1,5,0,5,0,0,0,1
+Style: Cap,Montserrat ExtraBold,58,&H00FFFFFF,&H0000E6FF,&H00000000,&H40000000,0,0,0,0,120,120,0,0,1,5,0,{2 if shop else 5},0,0,0,1
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """
@@ -64,17 +64,19 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
         edges=[w['start'] for w in c['words']]+[c['end']]
         for k,(a,b) in enumerate(zip(edges,edges[1:])):
             events.append(dict(c,start=a,end=b,lines=[
-                [dict(text=w['word'],hl=w is c['words'][k]) for w in line]
+                [dict(text=w['word'].upper(),hl=w is c['words'][k]) for w in line]
                 for line in c['lines']]))
             for r,line in enumerate(c['lines']):
-                yy=round(y)+round((r-(len(c['lines'])-1)/2)*(size-7))
+                # TikTok: ancora a última linha pela borda inferior da caixa ASS.
+                last=len(c['lines'])-1
+                yy=round(y)+round((r-(last if shop else last/2))*size)
                 for layer in [0,1]:
                     style=r'\1c&H000000&\alpha&H40&\blur8' if not layer else ''
                     body=[]
                     for w in line:
                         color=(r'{\1c&H00E6FF&}' if w is c['words'][k] else r'{\1c&HFFFFFF&}') if layer else ''
-                        body.append(color+w['word'])
-                    ass+=f'Dialogue: {layer},{stamp(a)},{stamp(b)},Cap,,0,0,0,,{{\\pos({x},{yy+4*(1-layer)})\\fs{size}\\fscx{120 if len(c["lines"])==1 else 100}\\fscy{120 if len(c["lines"])==1 else 100}{style}}}'+ ' '.join(body)+'\n'
+                        body.append(color+w['word'].upper())
+                    ass+=f'Dialogue: {layer},{stamp(a)},{stamp(b)},Cap,,0,0,0,,{{\\pos({x},{yy+4*(1-layer)})\\fs{size}{style}}}'+ ' '.join(body)+'\n'
     return dict(ass=ass,cues=cues,width=width,height=height,zone=zone,events=events)
 if __name__=='__main__':
     print(json.dumps(compose(*json.load(sys.stdin))))
