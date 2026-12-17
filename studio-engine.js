@@ -377,6 +377,8 @@
     var hk = b.human && Object.prototype.hasOwnProperty.call(AD_HUMAN, b.human) ? b.human : humanFor(b.niche);
     var human = AD_HUMAN[hk] || "";
     var cmd = commandPrompt(b.commandIds && b.commandIds.length ? b.commandIds : commandsFor(b.niche));
+    var scn = b.sceneId ? photoSceneById(b.sceneId) : null, pz = b.poseId ? photoPoseById(b.poseId) : null;
+    var photoTxt = scn ? "PHOTO SCENE (" + scn.id + "): " + scn.text : "", poseTxt = pz ? "PRODUCT POSITION (" + pz.id + "): " + pz.text : "";
     return [
       "ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a " + (b.platform || "social media") + " ad, " + f.w + "x" + f.h + " aspect (" + b.fmt + ").",
       "PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.",
@@ -384,6 +386,7 @@
       "SCENE (" + scen.id + "): " + scen.prompt + ". ART DIRECTION: " + st.prompt + ". Colour palette: " + pal.scene + ". " + (toks.length ? toks.join("; ") + ". " : "") + "Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.",
       "QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.",
       cmd,
+      [photoTxt, poseTxt].filter(Boolean).join(" ") || null,
       human ? "HUMAN MODEL: " + human : "NO PEOPLE, NO HANDS in this image.",
       "NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about " + pct(z.top) + "% from the top) and the lower part (below " + pct(z.bottom) + "%) must stay simple so that headline and call-to-action can be placed there later.",
       "COMPOSITION (" + comp.id + "): " + comp.prompt + ". Never crop the product; no element touching the frame edges. " + zoneClause(comp),
@@ -729,6 +732,137 @@
     return "CINEMATIC DIRECTION (" + picked.join(" + ") + "): " + parts.map(function (c) { return c.text; }).join(" ") + " " + FIDELITY_RULE;
   }
 
+  // ───────── V7 · motor fotográfico: catálogo de cenários e posições + histórico antirrepetição por produto ─────────
+  // Cenários e posições são semânticos (ambiente, superfície, arquitetura, atmosfera, contexto de uso, ângulo, distância).
+  // Mudar só cor de fundo, brilho ou objeto decorativo NÃO cria cenário novo: cada entrada tem ambiente próprio.
+  var PHOTO_SCENES = [
+    { id: "titanio-escovado", cat: "estudio", text: "Brushed titanium studio surface with fine directional grain, a single large north-window key light and a graphite backdrop that falls off into deep shadow; sculpted metallic reflections, no props." },
+    { id: "travertino-editorial", cat: "estudio", text: "Honed travertine slab with natural pitted texture and soft warm daylight from one side; a quiet editorial still-life setting with generous negative space and a gentle contact shadow." },
+    { id: "concreto-aparente", cat: "estudio", text: "Pigmented raw concrete wall and matching floor in warm grey, lit by a hard directional spot that rakes across the surface and reveals the pores of the material; austere and architectural." },
+    { id: "veludo-noturno", cat: "estudio", text: "Midnight-blue crushed velvet draped over a hard edge, with the velvet's pile catching a cool rim light; low key, deep blacks and a sense of intimate luxury." },
+    { id: "seda-champagne", cat: "estudio", text: "Champagne silk falling in soft folds across a satin surface, warm diffuse light from above and a gentle bloom of highlights along the fabric; elegant and tactile." },
+    { id: "ardosia-molhada", cat: "estudio", text: "Wet dark slate with fine water film and small reflections of a cool overhead light; the surface mirrors the product faintly and the atmosphere is crisp and mineral." },
+    { id: "madeira-atelier", cat: "estudio", text: "Dark walnut workbench in a craftsman atelier, grain visible under warm tungsten side light, with soft out-of-focus tools far in the background and no legible labels." },
+    { id: "linho-natural", cat: "estudio", text: "Natural undyed linen cloth with a soft wrinkle texture and bright, airy window daylight; a calm, minimal, organic setting with clean shadows." },
+    { id: "papel-texturizado", cat: "estudio", text: "Heavy textured art paper in warm ivory, lit obliquely so the fibres show; a tactile graphic-design studio mood with precise shadows and no printed marks." },
+    { id: "marmore-branco-veios", cat: "estudio", text: "White marble with fine grey veining on a polished plinth-free surface, cool soft key light and a clean reflection that gives the product a crisp premium base." },
+    { id: "boutique-luxo", cat: "arquitetura", text: "Interior of a high-end boutique with a long brass-trimmed glass display ledge, soft spot lights in the ceiling and a blurred warm background of carefully arranged shelves." },
+    { id: "arquitetura-concreto", cat: "arquitetura", text: "Contemporary architectural space with a board-formed concrete wall, a slot of natural light falling across the floor and a dark wood plane; clean lines and calm volume." },
+    { id: "loft-industrial", cat: "arquitetura", text: "Converted industrial loft with exposed brick, steel beams and tall factory windows casting long golden light; the scene feels lived-in and authentic, not staged." },
+    { id: "hotel-cinco-estrelas", cat: "arquitetura", text: "Lobby of a five-star hotel with a marble console, a softly lit arched mirror behind it and warm ambient light; discreet luxury with depth of field keeping the setting in soft focus." },
+    { id: "biblioteca-classica", cat: "arquitetura", text: "Classic private library with dark leather spines in blurred shelves, a brass desk lamp glowing warm and an open window adding a cool edge of daylight." },
+    { id: "galeria-arte", cat: "arquitetura", text: "Minimal art gallery with a bare white wall, a single long skylight and a polished concrete floor; the product is staged like a museum piece with careful spacing." },
+    { id: "praia-por-do-sol", cat: "natureza", text: "Sandy beach at golden hour with soft surf in the distance and a warm low sun; relaxed aspirational leisure, the sand textured in the foreground and the sea softly blurred." },
+    { id: "dunas-douradas", cat: "natureza", text: "Desert dunes with smooth wind-carved sand ridges in amber light, a clean horizon and long soft shadows; the scene is vast, quiet and cinematic." },
+    { id: "floresta-bruma", cat: "natureza", text: "Misty pine forest at dawn with cool blue-green light filtering through trunks and a thin layer of mist close to the ground; fresh, calm and natural." },
+    { id: "cachoeira-rochas", cat: "natureza", text: "Wet river rocks beside a gentle waterfall, cool spray in the air and soft diffused daylight; natural texture, vivid greens and crisp water highlights." },
+    { id: "montanha-neve", cat: "natureza", text: "Snowy mountain ridge under clear winter sun, fresh powder on rock and a deep blue sky; crisp contrast, cold light and a sense of adventure." },
+    { id: "jardim-botanico", cat: "natureza", text: "Botanical garden terrace with large leaves and soft dappled shade, warm natural light and a stone ledge; fresh, lush and sophisticated without props that imply claims." },
+    { id: "lago-reflexo", cat: "natureza", text: "Still lake at blue hour with a mirror-smooth surface reflecting the sky, a few dark rocks on the shore and a faint cool glow; serene and cinematic." },
+    { id: "rua-noturna-chuva", cat: "urbano", text: "Rain-wet city street at night with soft bokeh from street lights and warm reflections on the asphalt; moody, urban and aspirational, with the product lit cleanly in the foreground." },
+    { id: "rooftop-cidade", cat: "urbano", text: "Rooftop terrace overlooking a city skyline at dusk, a low wooden table and warm lantern light; social, sophisticated and open." },
+    { id: "garagem-neon", cat: "urbano", text: "Dark parking garage with concrete columns and a single cyan neon strip on the wall; cinematic, cool and modern, the product sharply lit against a moody backdrop." },
+    { id: "estacao-metro", cat: "urbano", text: "Modern metro station platform with clean tiles, a long perspective and warm overhead light; urban, precise and quietly stylish." },
+    { id: "cafe-manha", cat: "urbano", text: "Sunlit café table by a large window in the morning, soft warm light across a light wood surface and a blurred street outside; relaxed and everyday." },
+    { id: "laboratorio-azul", cat: "tecnologia", text: "Clean laboratory counter in cool blue-white light with a precise glass surface and a faint reflection; scientific and technical, the product staged with exact composition." },
+    { id: "pista-atletismo", cat: "esporte", text: "Running track in the early morning, the red surface glowing under low sun, a blurred lane line and cool air; energetic and athletic." },
+    { id: "ginasio-premium", cat: "esporte", text: "Premium training gym with dark rubber flooring, a steel rack in soft focus and a single strong overhead light; focused, powerful and clean." },
+    { id: "cockpit-esporte", cat: "tecnologia", text: "Sports car interior with carbon fibre trim, red ambient light on the dashboard and a leather steering wheel out of focus; performance and precision." },
+    { id: "oficina-metal", cat: "trabalho", text: "Professional workshop with a steel bench, a lathe in soft focus behind and hard directional light; precise, honest and built to last." },
+    { id: "cozinha-moderna", cat: "domestico", text: "Modern kitchen with a pale stone counter, a window with soft daylight and a blurred plant on the sill; calm, everyday and warm." }
+  ];
+  var PHOTO_POSES = [
+    { id: "frontal-centrado", text: "Front-on, centred, eye-level view with the product's main face fully visible and symmetrical." },
+    { id: "perfil-lateral", text: "Pure side profile at eye level showing the silhouette and depth of the product." },
+    { id: "tres-quartos", text: "Three-quarter angle around 45 degrees, showing the front and one side with natural perspective." },
+    { id: "plongee-superior", text: "Shot from directly above (top-down) so the product's top surface and layout are clearly visible." },
+    { id: "contrapicado", text: "Low angle from below the product's base line, giving presence while keeping the product upright and stable." },
+    { id: "diagonal-inclinado", text: "Diagonal composition with the product angled in its own base, physically coherent and resting on a real surface." },
+    { id: "macro-detalhe", text: "Close macro framing on a functional detail of the product, filling most of the frame with shallow depth of field." },
+    { id: "flat-lay-topo", text: "Overhead flat-lay arrangement with the product placed on the surface, lying flat, with clean even light." },
+    { id: "deitado-horizontal", text: "Product lying horizontally on its side on a real surface, with a natural contact shadow along its length." },
+    { id: "perspectiva-profunda", text: "Deep perspective with the product in the foreground and the scene receding behind it, lens compression giving depth." },
+    { id: "meia-altura-apoio", text: "Product standing at mid-height on a real support surface, camera level with its centre, showing its full height." },
+    { id: "traseira", text: "Rear view showing the back side and the construction of the product, lit so its material reads clearly." },
+    { id: "angulo-30", text: "Shallow 30-degree angle with the front face slightly turned away from the camera, the product's depth visible." },
+    { id: "detalhe-base", text: "Macro close-up of the product's base and its real contact with the surface, showing the shadow at the joint." },
+    { id: "encostado-borda", text: "Product resting upright against a real surface edge, shown from a low camera height and physically stable." },
+    { id: "compressao-teleobjetiva", text: "Telephoto compression at eye level, the product isolated against a softly blurred background." },
+    { id: "topo-30-graus", text: "Top three-quarter angle looking down at about 30 degrees across the product's upper surface." },
+    { id: "contraluz-silhueta", text: "Backlit view with the product's edges outlined by light while its form stays readable and not silhouetted away." },
+    { id: "close-acabamento", text: "Close-up on the finish texture (surface, grain or polish) filling most of the frame." },
+    { id: "frontal-baixa", text: "Front view from a slightly low camera height, product centred and upright on its base." },
+    { id: "lateral-alto-contraste", text: "High-contrast side view with a single hard light sculpting the product's profile." },
+    { id: "em-uso-funcional", people: true, text: "A real adult hand holding the product in a functional, natural grip, with five anatomically correct fingers and the product's real features clearly visible." },
+    { id: "vestido-em-uso", people: true, text: "An adult model wearing the garment naturally in a relaxed pose, the garment's cut, seams and colour faithfully reproduced, no invented details." },
+    { id: "interacao-caminhando", people: true, text: "An adult person in motion using or carrying the product naturally, with a soft motion sense and the product remaining sharp and undistorted." }
+  ];
+  // Adequação cenário ↔ nicho: o motor prioriza cenários que combinam com o produto (ex.: praia para moda praia).
+  var PHOTO_FIT = {
+    "praia-por-do-sol": /moda|praia|biqu|roupa|vestido|lingerie|saída|resort/i,
+    "dunas-douradas": /moda|praia|roupa|vestido|resort|perfume|cosm/i,
+    "cachoeira-rochas": /bebida|energ|[áa]gua|suplement|esporte|natural/i,
+    "montanha-neve": /esporte|outdoor|aventura|bebida|relógio|roupa/i,
+    "floresta-bruma": /cosm|beleza|perfume|natural|bebida|suplement/i,
+    "jardim-botanico": /cosm|beleza|perfume|natural|bebida|caf/i,
+    "lago-reflexo": /relógio|joia|perfume|cosm|moda/i,
+    "rua-noturna-chuva": /relógio|eletr|moda|perfume|tênis|urban/i,
+    "rooftop-cidade": /bebida|caf|relógio|moda|perfume|social/i,
+    "garagem-neon": /eletr|tecnolog|relógio|ferrament|carro|automotiv/i,
+    "estacao-metro": /relógio|eletr|moda|mochila|urban/i,
+    "cafe-manha": /caf|bebida|cosm|doméstic|cozinha|alimento/i,
+    "laboratorio-azul": /cosm|beleza|suplement|eletr|tecnolog|skin/i,
+    "pista-atletismo": /esporte|suplement|tênis|fitness|bebida|energ/i,
+    "ginasio-premium": /esporte|suplement|fitness|academia|whey|creatina/i,
+    "cockpit-esporte": /relógio|automotiv|carro|eletr|esporte/i,
+    "oficina-metal": /ferrament|alicate|chave|oficina|construç|relógio/i,
+    "cozinha-moderna": /doméstic|cozinha|casa|utens|limpeza|caf/i,
+    "titanio-escovado": /relógio|eletr|ferrament|tecnolog|joia|perfume/i,
+    "veludo-noturno": /joia|relógio|perfume|cosm|moda|acess/i,
+    "seda-champagne": /joia|perfume|cosm|moda|lingerie|acess/i,
+    "marmore-branco-veios": /joia|relógio|perfume|cosm|acess/i,
+    "boutique-luxo": /joia|relógio|perfume|moda|acess/i,
+    "hotel-cinco-estrelas": /perfume|relógio|joia|moda|cosm/i,
+    "biblioteca-classica": /relógio|perfume|caneta|livro|joia/i,
+    "galeria-arte": /relógio|joia|perfume|eletr|design/i,
+    "loft-industrial": /ferrament|eletr|relógio|tênis|urban/i,
+    "arquitetura-concreto": /relógio|eletr|design|perfume|móvel/i,
+    "madeira-atelier": /artesan|ferrament|caneta|relógio|perfume|joia/i,
+    "linho-natural": /cosm|natural|moda|bebida|doméstic/i,
+    "papel-texturizado": /papel|caderno|livro|cosm|perfume/i,
+    "concreto-aparente": /eletr|relógio|ferrament|design|tênis/i,
+    "ardosia-molhada": /bebida|cosm|perfume|relógio|joia/i,
+    "travertino-editorial": /cosm|perfume|joia|relógio|suplement/i
+  };
+  function photoFit(scene, niche) { var re = PHOTO_FIT[scene.id]; return !!(re && niche && re.test(String(niche))); }
+  function photoSceneById(id) { return PHOTO_SCENES.filter(function (s) { return s.id === id; })[0] || null; }
+  function photoPoseById(id) { return PHOTO_POSES.filter(function (p) { return p.id === id; })[0] || null; }
+  // Bloqueia repetição de cenário ou posição para o MESMO produto (history: [{sceneId, poseId}])
+  function photoRepeatIssue(history, scene, pose) {
+    var h = Array.isArray(history) ? history : [];
+    if (scene && h.some(function (x) { return x && x.sceneId === scene.id; })) return "CENARIO_REPETIDO";
+    if (pose && h.some(function (x) { return x && x.poseId === pose.id; })) return "POSICAO_REPETIDA";
+    return null;
+  }
+  // Escolhe cenário e posição ainda não usados para o produto. Sem opção disponível ⇒ bloqueado (nada é cobrado).
+  function pickPhotoScene(opts) {
+    opts = opts || {};
+    var hist = Array.isArray(opts.history) ? opts.history : [];
+    var usedS = hist.map(function (x) { return x && x.sceneId; }), usedP = hist.map(function (x) { return x && x.poseId; });
+    var people = !!opts.people, start = Math.abs(Math.floor(Number(opts.seed) || 0));
+    var scenes = PHOTO_SCENES.filter(function (s) { return usedS.indexOf(s.id) < 0; });
+    var poses = PHOTO_POSES.filter(function (p) { return usedP.indexOf(p.id) < 0 && (!p.people || people); });
+    if (!scenes.length) return { blocked: true, reason: "CENARIOS_ESGOTADOS: todos os " + PHOTO_SCENES.length + " cenários já foram usados para este produto. Crie um novo ambiente antes de gerar." };
+    if (!poses.length) return { blocked: true, reason: "POSICOES_ESGOTADAS: todas as posições disponíveis já foram usadas para este produto." };
+    // pontuação: quantas palavras do nicho o cenário combina (ex.: "moda praia" pontua mais em praia-por-do-sol)
+    var words = String(opts.niche || "").toLowerCase().split(/\s+/).filter(function (w) { return w.length > 2; });
+    var score = function (sc) { var re = PHOTO_FIT[sc.id]; if (!re) return 0; return words.filter(function (w) { return re.test(w); }).length; };
+    var best = scenes.map(score).reduce(function (m, v) { return Math.max(m, v); }, 0);
+    var fit = best > 0 ? scenes.filter(function (sc) { return score(sc) === best; }) : [];
+    var pool = fit.length ? fit : scenes;
+    return { blocked: false, scene: pool[start % pool.length], pose: poses[start % poses.length], fit: fit.length > 0 };
+  }
+
   // Escolhe a composição (entre as 50) cuja zona de texto e CTA NÃO tocam o produto detectado (com margem de 2%).
   // Sem caixa detectada ⇒ rejeitado (nunca usa caixa presumida). Sem composição livre ⇒ rejeitado (sem texto sobre o produto).
   function planAdLayout(fmt, opts) {
@@ -821,6 +955,7 @@
     AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor,
     familyFor: familyFor, AD_FAMILIES: AD_FAMILIES, typoById: typoById, AD_EFFECTS: AD_EFFECTS, buildSeal: buildSeal, REFRAME_OPTS: REFRAME_OPTS, transformBox: transformBox, segmentPlate: segmentPlate,
     AD_MODELS: AD_MODELS, AD_MODEL_CATEGORIES: AD_MODEL_CATEGORIES, modelById: modelById, humanFor: humanFor,
+    PHOTO_SCENES: PHOTO_SCENES, PHOTO_FIT: PHOTO_FIT, PHOTO_POSES: PHOTO_POSES, photoSceneById: photoSceneById, photoPoseById: photoPoseById, photoRepeatIssue: photoRepeatIssue, pickPhotoScene: pickPhotoScene,
     CINE_COMMANDS: CINE_COMMANDS, CINE_IDS: CINE_IDS, commandsFor: commandsFor, cleanCommandIds: cleanCommandIds, commandPrompt: commandPrompt,
     AD_ICONS: AD_ICONS, AD_NETWORKS: AD_NETWORKS, CTA_ICON: CTA_ICON, buildContact: buildContact, extractPalette: extractPalette, suggestCtaColor: suggestCtaColor,
     rectFrac: rectFrac, overlapArea: overlapArea, productBoxFromGrid: productBoxFromGrid, planAdLayout: planAdLayout,

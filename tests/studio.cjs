@@ -244,6 +244,17 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   r = await call(adBody(), { env: { OPENAI_API_KEY: "" } });
   ok("OpenAI sem chave configurada ⇒ 503, nada gravado nem enviado", r.status === 503 && r.json.code === "OPENAI_NAO_CONFIGURADO" && calls.oai.length === 0 && calls.sbWrites === 0);
 
+  // V7: cenário repetido para o mesmo produto ⇒ 409 antes de qualquer cobrança
+  reset();
+  r = await call(adBody({ sceneId: "titanio-escovado", poseId: "frontal-centrado", history: [{ sceneId: "titanio-escovado", poseId: "perfil-lateral" }] }), { env: OAI_ENV });
+  ok("servidor recusa cenário repetido (409 CENARIO_REPETIDO) sem chamada paga", r.status === 409 && r.json.code === "CENARIO_REPETIDO" && calls.oai.length === 0 && calls.sbWrites === 0, r.json);
+  reset();
+  r = await call(adBody({ sceneId: "cenario-inventado" }), { env: OAI_ENV });
+  ok("servidor recusa cenário fora do catálogo (400) sem chamada paga", r.status === 400 && r.json.code === "CENARIO_INVALIDO" && calls.oai.length === 0, r.json);
+  reset();
+  r = await call(adBody({ sceneId: "titanio-escovado", poseId: "frontal-centrado", history: [{ sceneId: "veludo-noturno", poseId: "perfil-lateral" }] }), { env: OAI_ENV });
+  ok("cenário e posição inéditos passam pela validação (chega ao envio do fornecedor)", calls.oai.length === 1 && r.status !== 409 && r.status !== 400, { status: r.status, oai: calls.oai.length });
+
   reset();
   r = await call(adBody(), { intent: false, env: OAI_ENV });
   ok("ação paga sem intenção do usuário ⇒ 412, sem chamada à OpenAI", r.status === 412 && r.json.code === "PAID_NOT_AUTHORIZED" && calls.oai.length === 0);
@@ -442,6 +453,37 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
     ok("V6: produto em paisagem usa a caixa transformada (não a da placa original)", /mode === "placa" \|\| mode === "contain" \? box/.test(src));
     ok("V6: benefícios entram na checagem de sobreposição com o CTA", /SEM_ESPACO_PARA_CTA/.test(src) && /benBottom/.test(src));
     ok("V6: moda/praia usam modelo adulto; demais nichos sem pessoas (decisão por nicho)", E.humanFor("moda praia") === "adult" && E.humanFor("relógio") === "none" && E.adPlatePrompt({ fmt: "9:16", niche: "biquíni" }).includes("One real adult person") && E.adPlatePrompt({ fmt: "9:16", niche: "relógio" }).includes("NO PEOPLE"));
+    // ── V7: catálogo fotográfico e antirrepetição ──
+    {
+      const sc = E.PHOTO_SCENES, po = E.PHOTO_POSES;
+      ok("V7: ao menos 30 cenários com ids únicos", sc.length >= 30 && new Set(sc.map((s) => s.id)).size === sc.length, sc.length);
+      ok("V7: ao menos 12 posições com ids únicos", po.length >= 12 && new Set(po.map((p) => p.id)).size === po.length, po.length);
+      ok("V7: cenários são semânticos (≥ 120 caracteres), sem pedir texto, CTA ou logotipo", sc.every((s) => s.text.length >= 120 && !/headline|\bCTA\b|button|logo text|caption|subtitle/i.test(s.text)));
+      let h = [], seq = [], blockedAt = -1;
+      for (let i = 0; i < sc.length + 2; i++) {
+        const p = E.pickPhotoScene({ history: h, seed: 0, people: false });
+        if (p.blocked) { blockedAt = i; break; }
+        seq.push(p.scene.id); h.push({ sceneId: p.scene.id, poseId: p.pose.id });
+      }
+      const semPessoas = po.filter((p) => !p.people).length; ok("V7: ao esgotar o limite do produto (cenários ou posições sem pessoas), o motor bloqueia antes de cobrar (com motivo)", blockedAt === Math.min(sc.length, semPessoas) && /ESGOTAD/.test(E.pickPhotoScene({ history: h }).reason), { blockedAt, cenarios: sc.length, posicoesSemPessoas: semPessoas });
+      ok("V7: nenhum cenário se repete na sequência do mesmo produto", new Set(seq).size === seq.length);
+      const poses = h.map((x) => x.poseId);
+      ok("V7: nenhuma posição se repete na sequência do mesmo produto", new Set(poses).size === poses.length);
+      ok("V7: repetição de cenário ou posição é recusada pela regra compartilhada", E.photoRepeatIssue([{ sceneId: "titanio-escovado", poseId: "frontal-centrado" }], E.photoSceneById("titanio-escovado"), null) === "CENARIO_REPETIDO" && E.photoRepeatIssue([{ sceneId: "x", poseId: "frontal-centrado" }], null, E.photoPoseById("frontal-centrado")) === "POSICAO_REPETIDA");
+      { const offered = []; const hh = []; for (let i = 0; i < 40; i++) { const p = E.pickPhotoScene({ history: hh, seed: i, people: false }); if (p.blocked) break; offered.push(p.pose); hh.push({ sceneId: "", poseId: p.pose.id }); } ok("V7: posição com pessoa só é oferecida quando o nicho usa modelo", offered.every((p) => !p.people), offered.filter((p) => p.people).map((p) => p.id)); }
+      const pa = E.adPlatePrompt({ fmt: "9:16", niche: "relógio", sceneId: "titanio-escovado", poseId: "plongee-superior" });
+      { const pb = E.pickPhotoScene({ history: [], seed: 0, people: true, niche: "moda praia biquíni" }), pw = E.pickPhotoScene({ history: [], seed: 0, niche: "relógio masculino" }); ok("V7: direção personalizada: biquíni recebe cenário de praia/moda e relógio recebe cenário compatível", /praia|moda|veludo|seda/.test(pb.scene.id) && pb.fit === true && pw.fit === true && E.photoFitOk !== false && /titanio|cockpit|oficina|boutique|marmore|veludo|lago|galeria|garagem|rua|estacao|biblioteca|hotel|arquitetura|loft/.test(pw.scene.id), { biquini: pb.scene.id, relogio: pw.scene.id }); }
+      ok("V7: cenário e posição escolhidos entram no prompt enviado ao modelo", pa.includes("PHOTO SCENE (titanio-escovado)") && pa.includes("PRODUCT POSITION (plongee-superior)"));
+      ok("V7: sem cenário/posição explícitos, o prompt não recebe a seção fotográfica", !E.adPlatePrompt({ fmt: "9:16", niche: "relógio" }).includes("PHOTO SCENE ("));
+    }
+    // ── V7: interface grava o histórico apenas após sucesso e bloqueia antes da cobrança ──
+    {
+      const src = fs.readFileSync(path.join(ROOT, "studio-ui.js"), "utf8");
+      const iPick = src.indexOf("E.pickPhotoScene("), iPost = src.indexOf("action: \"ad\", stepKey"), iAdd = src.indexOf("photoHistAdd(pick.scene.id");
+      ok("V7: seleção de cenário acontece ANTES da chamada paga", iPick > 0 && iPost > iPick);
+      ok("V7: histórico é gravado somente após resposta com sucesso", iAdd > iPost && /if \(!r\.ok\) \{[\s\S]*?break;\s*\}[\s\S]*photoHistAdd/.test(src));
+      ok("V7: histórico no navegador é por produto (localStorage)", /localStorage\.setItem\(photoKey\(\)/.test(src));
+    }
     ok("V6: comandos enviados ao servidor e incluídos na chave do cache", /commandIds: commandIds\(\)/.test(src) && /c: commandIds\(\)/.test(src));
   }
 

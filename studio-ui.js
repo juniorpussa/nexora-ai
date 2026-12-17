@@ -240,6 +240,10 @@
   /* V4 · compositor: 1) placa original; 2) reenquadramento local (produto preservado, sem redesenho);
    * 3) camada do PNG transparente da biblioteca em cenário novo; 4) rejeição. Texto, CTA e selo são camadas
    * editáveis em tempo real (sem chamadas pagas). Nada é colocado sobre o produto. */
+  // histórico antirrepetição por produto (localStorage: sobrevive a recarregar, fechar o navegador e nova sessão)
+  function photoKey() { return "nxPhotoHist:" + (st.productSig || "anon"); }
+  function photoHist() { try { return JSON.parse(localStorage.getItem(photoKey()) || "[]"); } catch (_) { return []; } }
+  function photoHistAdd(sceneId, poseId) { var h = photoHist(); h.push({ sceneId: sceneId, poseId: poseId, at: Date.now() }); try { localStorage.setItem(photoKey(), JSON.stringify(h.slice(-300))); } catch (_) {} }
   var iconCache = {};
   function loadIcon(key) {
     if (!key) return null;
@@ -671,8 +675,12 @@
       if (cached) { st.backdrops[fk] = await loadImg(cached); continue; }
       say("msgRun", "Gerando " + fk + " com OpenAI gpt-image… pode levar alguns minutos.");
       var stepKey = "ad" + key + "s" + st.salt + st.runId.replace(/-/g, "").slice(0, 12);
+      // V7: cenário e posição novos para este produto (histórico no navegador); bloqueio ANTES de qualquer cobrança
+      var pick = E.pickPhotoScene({ history: photoHist(), seed: st.seed + st.salt + i, people: E.humanFor(nicheVal()) === "adult", niche: nicheVal() });
+      if (pick.blocked) { say("msgRun", "Geração bloqueada antes da cobrança: " + pick.reason, "err"); failed = true; break; }
       var r = await apiPost(API, {
         action: "ad", stepKey: stepKey, runId: st.runId, fmt: fk, style: st.style, directionIds: directionIds(), commandIds: commandIds(),
+        sceneId: pick.scene.id, poseId: pick.pose.id, history: photoHist(),
         paletteSeed: paletteSeed(), niche: nicheVal(), audience: audienceVal(), platform: platformVal(),
         refDataUrl: st.refDataUrl, productName: rc.copy.productName, benefits: rc.copy.benefits, headline: rc.copy.headline,
         ctaType: $("ctaType").value, ctaText: rc.cta.text, whatsapp: $("ctaWhats").value, commercialSupport: $("ctaSupport").checked
@@ -685,6 +693,7 @@
         break;
       }
       st.sessionUsd += Number(r.charged || 0);
+      photoHistAdd(pick.scene.id, pick.pose.id);
       var plate = await plateFromApi(r.imageDataUrl, fk);
       await kvPut("ad:" + key, plate);
       st.backdrops[fk] = await loadImg(plate);

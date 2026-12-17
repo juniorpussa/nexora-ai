@@ -207,8 +207,15 @@ async function actAd(env, uid, body) {
   const dirIds = (Array.isArray(body.directionIds) ? body.directionIds : []).map(String).slice(0, 3);
   // Placa visual SEM texto: headline/benefícios/CTA são desenhados no navegador (editáveis sem nova geração).
   const cmdIds = S.cleanCommandIds(Array.isArray(body.commandIds) ? body.commandIds.map(String) : []);
+  // V7: cenário/posição validados no catálogo e NÃO repetidos para o produto (bloqueio antes de qualquer cobrança)
+  const sceneId = typeof body.sceneId === "string" ? body.sceneId : "", poseId = typeof body.poseId === "string" ? body.poseId : "";
+  if (sceneId && !S.photoSceneById(sceneId)) return fail("CENARIO_INVALIDO", 400);
+  if (poseId && !S.photoPoseById(poseId)) return fail("POSICAO_INVALIDA", 400);
+  const hist = Array.isArray(body.history) ? body.history.slice(0, 300).map((x) => ({ sceneId: String((x && x.sceneId) || ""), poseId: String((x && x.poseId) || "") })) : [];
+  const repeated = S.photoRepeatIssue(hist, S.photoSceneById(sceneId), S.photoPoseById(poseId));
+  if (repeated) return fail(repeated, 409);
   const prompt = S.adPlatePrompt({
-    fmt, style, directionIds: dirIds, commandIds: cmdIds, paletteSeed: Number(body.paletteSeed) || 0,
+    fmt, style, directionIds: dirIds, commandIds: cmdIds, sceneId: sceneId, poseId: poseId, paletteSeed: Number(body.paletteSeed) || 0,
     niche: String(body.niche || "").slice(0, 80), audience: String(body.audience || "").slice(0, 80),
     platform: String(body.platform || "").slice(0, 40), human: typeof body.human === "string" ? body.human : undefined,
   });
