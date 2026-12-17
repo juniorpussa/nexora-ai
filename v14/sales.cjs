@@ -199,7 +199,8 @@ const editorial=Object.freeze([
  'Cozinhar é gostoso, perder tempo picando tempero é que não dá! Com esse mini processador, você simplifica o preparo dos ingredientes e deixa sua rotina muito mais prática! CLIQUE NA SACOLINHA AQUI EMBAIXO.',
  'Sabe aquela música que muda completamente seu dia? Leve ela com você! Com esse fone Bluetooth, sua playlist acompanha cada momento da sua rotina, sem fios atrapalhando! CLIQUE NA SACOLINHA AQUI EMBAIXO.',
  'Imagina você chegando na praia com esse look maravilhoso! Crochê feito à mão, detalhes em búzios e aquele charme artesanal que transforma sua produção de verão! CLIQUE NA SACOLINHA AQUI EMBAIXO.',
- 'Quer resolver aqueles pequenos reparos sem depender de ninguém? Conheça essa parafusadeira elétrica! Tenha mais praticidade pra montar seus móveis e colocar seus projetos em ação! CLIQUE NA SACOLINHA AQUI EMBAIXO.'
+ 'Quer resolver aqueles pequenos reparos sem depender de ninguém? Conheça essa parafusadeira elétrica! Tenha mais praticidade pra montar seus móveis e colocar seus projetos em ação! CLIQUE NA SACOLINHA AQUI EMBAIXO.',
+ 'Você capricha no treino? Capriche também na sua suplementação! Escolha a Creatina Hardcore da Integralmédica, cem por cento creatina monohidratada, pra quem leva sua rotina a sério! CLIQUE NA SACOLINHA AQUI EMBAIXO.'
 ]);
 function editorialMatch(body,used,errors,warnings){
  for(const entry of editorial)for(const phrase of entry.slice(0,-shop.length).split(/[.!?:]/)){
