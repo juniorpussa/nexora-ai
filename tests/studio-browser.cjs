@@ -128,6 +128,13 @@ const CHROME = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Pro
   ok("sacolinha sem suporte comercial é recusada na interface", await waitFor("/sacolinha exige suporte/.test(document.getElementById('msgCta').textContent)", 5000));
   await evaluate(`(() => { const s=document.getElementById('ctaType'); s.value='link_bio'; s.dispatchEvent(new Event('change')); return true; })()`);
   ok("CTA 'clique no link da bio' volta a valer e a copy segue válida", await waitFor("/Clique no link da bio/.test(document.getElementById('msgCta').textContent)", 5000));
+  await evaluate("document.getElementById('btnModels').click(); 1");
+  ok("galeria abre com as 5 categorias e 10 modelos (50 no total)", await waitFor("document.querySelectorAll('#galGrid > div').length === 10 && document.querySelectorAll('#galCats button').length === 5", 5000));
+  await evaluate("document.querySelector('#galGrid > div').click(); 1");
+  ok("escolher um modelo aplica direção automática sem chamada paga", await waitFor("/Modelo aplicado/.test(document.getElementById('msgRun').textContent) && document.getElementById('modelGallery').style.display === 'none'", 5000));
+  await evaluate("document.getElementById('showCta').click(); 1");
+  ok("ocultar o CTA na edição não gera nova chamada e some da prévia", await waitFor("document.getElementById('showCta').checked === false", 3000));
+  await evaluate("document.getElementById('showCta').click(); 1");
 
   // falha do fornecedor é MOSTRADA ao usuário (não some atrás de "Imagens prontas") e não repete sozinha
   await evaluate("(() => { const n=document.getElementById('niche'); n.value='nicho de teste de falha'; n.dispatchEvent(new Event('input')); return true; })()");

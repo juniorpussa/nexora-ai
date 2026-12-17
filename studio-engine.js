@@ -518,6 +518,42 @@
     return { ok: true, alpha: alpha, w: w, h: h, coverage: cov, threshold: t, bbox: { x0: best.c0 / w, y0: best.r0 / h, x1: (best.c1 + 1) / w, y1: (best.r1 + 1) / h } };
   }
 
+  // ───────── V5 · galeria de 50 modelos publicitários (cinco categorias de dez) ─────────
+  // Base: os 50 tokens de DIRECTION_TOKENS. Cada modelo define automaticamente família, tipografia e efeito.
+  // O cliente não escreve prompts: escolher o modelo aplica a direção de arte.
+  var AD_MODEL_CATEGORIES = [
+    { id: "iluminacao", label: "Iluminação cinematográfica e atmosfera de luxo" },
+    { id: "direcao", label: "Direção de arte, cenários e texturas" },
+    { id: "foto", label: "Fotografia profissional de produto" },
+    { id: "comercial", label: "Estética comercial, lifestyle e UGC" },
+    { id: "estilo", label: "Estilos artísticos e acabamento premium" }
+  ];
+  var AD_MODEL_NAMES = {
+    LX01: "Mármore Carrara", LX02: "Acrílico cristalino", LX03: "Seda champanhe", LX04: "Gradiente blush", LX05: "Veludo taupe",
+    LX06: "Travertino pálido", LX07: "Pedra marfim", LX08: "Azul céu com névoa", LX09: "Vidro fosco rosado", LX10: "Carvalho claro",
+    LS01: "Prateleira de madeira", LS02: "Bancada de mármore", LS03: "Linho e cerâmica", LS04: "Banheiro com toalhas", LS05: "Sofá bege",
+    LS06: "Criado-mudo com linho", LS07: "Mesa de café", LS08: "Terraço com sombra", LS09: "Mesa de trabalho limpa", MN01: "Fundo liso com espaço negativo",
+    DM01: "Bancada limpa", DM02: "Penteadeira organizada", DM03: "Banco de academia", DM04: "Ilha de cozinha", DM05: "Bancada de oficina",
+    DM06: "Prateleira de banheiro", DM07: "Mesa de escritório", DM08: "Piquenique ao ar livre", DM09: "Mesa de estúdio cinza", MC01: "Bokeh quente",
+    MC02: "Gradiente com reflexo", MC03: "Alumínio escovado", MC04: "Campo fosco com contraluz", MC05: "Gradiente pastel", MC06: "Vidro com reflexo líquido",
+    MC07: "Textura de tecido", MC08: "Névoa azul de estúdio", IM01: "Blocos de cor contrastantes", IM02: "Feixes de luz diagonais", IM03: "Spotlight com sombras fortes",
+    MN02: "Pedra clara e sombra", MN03: "Papel off-white", MN04: "Terracota limpa", MN05: "Verde-sálvia liso", MN06: "Concreto cinza",
+    MN07: "Ciclorama branco", IM04: "Contraluz com névoa", IM05: "Blocos geométricos", IM06: "Gradiente elétrico", IM07: "Palco escuro com luz quente"
+  };
+  var AD_MODEL_CAT_OF = {};
+  ["LX01","LX02","LX03","LX04","LX05","LX06","LX07","LX08","LX09","LX10"].forEach(function (t) { AD_MODEL_CAT_OF[t] = "iluminacao"; });
+  ["LS01","LS02","LS03","LS04","LS05","LS06","LS07","LS08","LS09","MN01"].forEach(function (t) { AD_MODEL_CAT_OF[t] = "direcao"; });
+  ["DM01","DM02","DM03","DM04","DM05","DM06","DM07","DM08","DM09","MC01"].forEach(function (t) { AD_MODEL_CAT_OF[t] = "foto"; });
+  ["MC02","MC03","MC04","MC05","MC06","MC07","MC08","IM01","IM02","IM03"].forEach(function (t) { AD_MODEL_CAT_OF[t] = "comercial"; });
+  ["MN02","MN03","MN04","MN05","MN06","MN07","IM04","IM05","IM06","IM07"].forEach(function (t) { AD_MODEL_CAT_OF[t] = "estilo"; });
+  var DIR_TO_FAMILY = { luxo: "luxury-editorial", lifestyle: "lifestyle-aspiracional", demonstracao: "real-demonstration", macro: "sensory-advertising", minimalista: "minimalist-premium", impacto: "direct-response" };
+  var AD_MODELS = DIRECTION_TOKENS.map(function (tk) {
+    var fam = DIR_TO_FAMILY[tk[1]] || "minimalist-premium";
+    var f = AD_FAMILIES.filter(function (x) { return x.id === fam; })[0];
+    return { id: tk[0], cat: AD_MODEL_CAT_OF[tk[0]], name: AD_MODEL_NAMES[tk[0]] || tk[0], family: fam, typo: f.typo, fx: f.fx, direction: tk[1] };
+  });
+  function modelById(id) { return AD_MODELS.filter(function (m) { return m.id === id; })[0] || null; }
+
   // Escolhe a composição (entre as 50) cuja zona de texto e CTA NÃO tocam o produto detectado (com margem de 2%).
   // Sem caixa detectada ⇒ rejeitado (nunca usa caixa presumida). Sem composição livre ⇒ rejeitado (sem texto sobre o produto).
   function planAdLayout(fmt, opts) {
@@ -609,6 +645,7 @@
     AD_SIZES: AD_SIZES, adRequestSize: adRequestSize, adCropRect: adCropRect, adPlatePrompt: adPlatePrompt,
     AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor,
     familyFor: familyFor, AD_FAMILIES: AD_FAMILIES, typoById: typoById, AD_EFFECTS: AD_EFFECTS, buildSeal: buildSeal, REFRAME_OPTS: REFRAME_OPTS, transformBox: transformBox, segmentPlate: segmentPlate,
+    AD_MODELS: AD_MODELS, AD_MODEL_CATEGORIES: AD_MODEL_CATEGORIES, modelById: modelById,
     rectFrac: rectFrac, overlapArea: overlapArea, productBoxFromGrid: productBoxFromGrid, planAdLayout: planAdLayout,
     AD_SCENARIOS: AD_SCENARIOS, scenarioFor: scenarioFor, AD_TYPO: AD_TYPO, typoFor: typoFor, AD_PLACEMENTS: AD_PLACEMENTS, AD_TEXT_ZONES: AD_TEXT_ZONES, AD_CTA_STYLES: AD_CTA_STYLES, AD_NOTE: AD_NOTE, AD_PLAN_CEILING_USD: AD_PLAN_CEILING_USD, adUsd: adUsd, adCostFromUsage: adCostFromUsage,
     PRICE: PRICE, fluxUsd: fluxUsd, backdropUsd: backdropUsd, quote: quote, budgetDecision: budgetDecision,

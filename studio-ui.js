@@ -227,13 +227,15 @@
   /* V4 · compositor: 1) placa original; 2) reenquadramento local (produto preservado, sem redesenho);
    * 3) camada do PNG transparente da biblioteca em cenário novo; 4) rejeição. Texto, CTA e selo são camadas
    * editáveis em tempo real (sem chamadas pagas). Nada é colocado sobre o produto. */
+  function chk(id) { var e = $(id); return e ? !!e.checked : true; }
   function editorVal() {
     var g = function (id, d) { var e = $(id); return e && e.value !== "" ? e.value : d; };
     return {
       size: Number(g("hdSize", 100)) / 100, color: g("textColor", "#ffffff"), ctaAlpha: Number(g("ctaAlpha", 100)) / 100,
       ctaColor: $("ctaCustomColor") && $("ctaCustomColor").checked ? g("ctaColor", "#FACC15") : "",
       fx: g("fxSelect", ""), typo: g("typoSelect", ""), family: g("familySelect", ""), seal: g("sealText", ""),
-      dx: Number(g("posX", 0)) / 100, dy: Number(g("posY", 0)) / 100
+      dx: Number(g("posX", 0)) / 100, dy: Number(g("posY", 0)) / 100,
+      show: { head: chk("showHead"), ben: chk("showBen"), cta: chk("showCta"), seal: chk("showSeal"), logo: chk("showLogo") }
     };
   }
   function fracOverlap(a, b) { return E.overlapArea(a, b) > 0; }
@@ -277,9 +279,10 @@
     var ctx = c.getContext("2d"), W = f.w, H = f.h;
     var cr = readCopy(), ct = readCta(), ed = editorVal();
     var seed = paletteSeed(), pal = E.paletteFor(seed);
-    var fam = E.familyFor(nicheVal(), seed, ed.family || "");
-    var typo = (ed.typo && E.typoById(ed.typo)) || E.typoById(fam.typo) || E.typoFor(seed);
-    var fx = ed.fx || fam.fx;
+    var mdl = st.model ? E.modelById(st.model) : null;
+    var fam = E.familyFor(nicheVal(), seed, ed.family || (mdl ? mdl.family : ""));
+    var typo = (ed.typo && E.typoById(ed.typo)) || E.typoById(mdl ? mdl.typo : fam.typo) || E.typoFor(seed);
+    var fx = ed.fx || (mdl ? mdl.fx : fam.fx);
     var bd = st.backdrops[fmt];
     if (bd && st.boxes[fmt] === undefined) st.boxes[fmt] = detectBox(bd);
     var hasBen = !!(cr && cr.benefits && cr.benefits.length), box = st.boxes[fmt] || null, mode = null, plan = null, reframe = null, layer = null;
@@ -339,7 +342,7 @@
     var hx = Math.round(headRect.x0 * W), hy = Math.round(headRect.y0 * H), hw = Math.round((headRect.x1 - headRect.x0) * W), hh = Math.round((headRect.y1 - headRect.y0) * H);
     var ink = ed.color || "#ffffff";
     ctx.textBaseline = "top";
-    if (cr && cr.headline) {
+    if (cr && cr.headline && ed.show.head) {
       var headText = typo.upper ? cr.headline.toUpperCase() : cr.headline, lines = [];
       for (var t = 0; t < 6; t++) {
         ctx.font = typo.headFont.replace("{px}", fs);
@@ -362,17 +365,19 @@
       ctx.restore();
       headH = lines.length * lh;
     }
-    if (cr && cr.benefits && cr.benefits.length) {
+    if (cr && cr.benefits && cr.benefits.length && ed.show.ben) {
       var bf = Math.round(fs * 0.42), by = hy + headH + Math.round(fs * 0.3);
       ctx.font = "600 " + bf + "px 'Montserrat', sans-serif"; ctx.fillStyle = ink;
       cr.benefits.forEach(function (b, i) { ctx.fillText("• " + b, hx, by + i * Math.round(bf * 1.4)); });
     }
     ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-    if (ct && ct.ok !== false && ct.text) {
+    if (ct && ct.ok !== false && ct.text && ed.show.cta) {
       var cx = Math.round(ctaRect.x0 * W), cy = Math.round(ctaRect.y0 * H), cw = Math.round((ctaRect.x1 - ctaRect.x0) * W), ch = Math.round((ctaRect.y1 - ctaRect.y0) * H);
       var label = ct.text, isWa = ct.type === "whatsapp", base = ed.ctaColor || (isWa ? "#25D366" : pal.accent), txt = isWa && !ed.ctaColor ? "#FFFFFF" : pal.accentText, look = ct.look || "solido";
       ctx.save(); ctx.globalAlpha = ed.ctaAlpha;
       if (plan.ctaStyle === "faixa") { ctx.fillStyle = base; ctx.fillRect(0, cy, W, ch); label = label.toUpperCase(); }
+      else if (look === "transparente") { ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = Math.max(3, Math.round(ch * 0.05)); roundRect(ctx, cx, cy, cw, ch, ch / 2); ctx.stroke(); txt = "#FFFFFF"; }
+      else if (look === "luxo") { var lg = ctx.createLinearGradient(cx, cy, cx + cw, cy); lg.addColorStop(0, "#F6E7A1"); lg.addColorStop(0.5, "#D4AF37"); lg.addColorStop(1, "#8A6A1F"); ctx.fillStyle = lg; roundRect(ctx, cx, cy, cw, ch, ch / 2); ctx.fill(); txt = "#2B1B00"; }
       else if (look === "glass") { ctx.fillStyle = "rgba(255,255,255,0.22)"; roundRect(ctx, cx, cy, cw, ch, ch / 2); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = Math.max(2, Math.round(ch * 0.04)); ctx.stroke(); txt = "#FFFFFF"; }
       else if (look === "3d") { ctx.fillStyle = "rgba(0,0,0,0.35)"; roundRect(ctx, cx, cy + Math.round(ch * 0.12), cw, ch, ch / 2); ctx.fill(); ctx.fillStyle = base; roundRect(ctx, cx, cy, cw, ch, ch / 2); ctx.fill(); }
       else { ctx.fillStyle = base; roundRect(ctx, cx, cy, cw, ch, ch / 2); ctx.fill(); }
@@ -386,7 +391,7 @@
     // selo comercial: somente com texto informado pelo usuário (prova dele), fora do produto
     var seal = ed.seal ? E.buildSeal(ed.seal) : null;
     plan.seal = seal && seal.ok ? seal.text : (seal ? seal.issue : null);
-    if (seal && seal.ok) {
+    if (seal && seal.ok && ed.show.seal) {
       var sr = { x0: 0.72, y0: 0.14, x1: 0.94, y1: 0.14 + 0.1 * W / H * 1.0 };
       if (!fracOverlap(sr, prodR)) {
         ctx.save(); var sd = Math.round(W * 0.2), scx = Math.round(W * 0.83), scy = Math.round(H * 0.19);
@@ -397,7 +402,7 @@
         ctx.restore();
       } else { plan.seal = "SELO_SOBREPOE_PRODUTO"; }
     }
-    if (st.logoImg) {
+    if (st.logoImg && ed.show.logo) {
       var lw = Math.round(W * 0.16), s2 = Math.min(lw / st.logoImg.width, (H * 0.07) / st.logoImg.height);
       ctx.drawImage(st.logoImg, W - Math.round(W * 0.05) - st.logoImg.width * s2, Math.round(H * 0.035), st.logoImg.width * s2, st.logoImg.height * s2);
     }
@@ -432,6 +437,29 @@
       return loadImageUrl(t.url).then(function (im) { st.libCut = { img: im, id: id }; refreshAll(); });
     }).catch(function () { $("libSelect").value = ""; say("msgRun", "Não consegui abrir o PNG transparente da biblioteca agora.", "err"); refreshAll(); });
   }
+  /* V5 · galeria de 50 modelos: amostras DEMONSTRATIVAS (tipografia/efeito/paleta do modelo sobre a placa; marca-d'água; não são exportáveis) */
+  function sampleInto(cv, m) {
+    var ctx = cv.getContext("2d"), W = cv.width, H = cv.height, bd = st.backdrops["9:16"];
+    if (bd) coverDraw(ctx, bd, W, H, 0); else { ctx.fillStyle = "#E5E7EB"; ctx.fillRect(0, 0, W, H); }
+    var typo = E.typoById(m.typo) || E.typoById("limpa"), fs = Math.round(W * 0.12);
+    ctx.font = typo.headFont.replace("{px}", fs); ctx.fillStyle = "#FFFFFF"; ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 6; ctx.textBaseline = "top";
+    ctx.fillText(typo.upper ? "EXEMPLO" : "Exemplo", 10, Math.round(H * 0.2));
+    ctx.shadowBlur = 0; ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = "#FFFFFF"; ctx.font = "bold " + Math.round(W * 0.12) + "px sans-serif"; ctx.translate(W / 2, H / 2); ctx.rotate(-Math.PI / 6); ctx.textAlign = "center"; ctx.fillText("NEXORA", 0, 0); ctx.restore();
+  }
+  function renderGallery(cat) {
+    var tabs = $("galCats"); tabs.innerHTML = "";
+    E.AD_MODEL_CATEGORIES.forEach(function (c) { var b = document.createElement("button"); b.textContent = c.label; if (c.id === cat) b.style.fontWeight = "700"; b.onclick = function () { renderGallery(c.id); }; tabs.appendChild(b); });
+    var grid = $("galGrid"); grid.innerHTML = "";
+    E.AD_MODELS.filter(function (m) { return m.cat === cat; }).forEach(function (m) {
+      var card = document.createElement("div"); card.style.cssText = "display:inline-block;width:150px;margin:6px;vertical-align:top;cursor:pointer;";
+      var cv = document.createElement("canvas"); cv.width = 150; cv.height = 266; cv.style.width = "150px"; sampleInto(cv, m);
+      var t = document.createElement("div"); t.textContent = m.name; t.style.cssText = "font-size:12px;margin-top:4px;";
+      card.appendChild(cv); card.appendChild(t);
+      card.onclick = function () { st.model = m.id; $("modelGallery").style.display = "none"; say("msgRun", "Modelo aplicado: " + m.name + ". Direção artística automática; nenhuma chamada paga.", "ok"); refreshAll(); };
+      grid.appendChild(card);
+    });
+  }
+  function openGallery() { $("modelGallery").style.display = "flex"; renderGallery("iluminacao"); }
   function composeCanvas(fmt, cv) {
     if (st.engine === "openai") return composeAi(fmt, cv);
     var f = E.FORMATS[fmt];
@@ -666,6 +694,9 @@
     st.premiumEnabled = !!(r && r.premiumEnabled); if (r && r.ok) st.quote = r; buildDirections(); refreshAll();
   });
   populateSelects();
+  $("btnModels").addEventListener("click", openGallery);
+  $("galClose").addEventListener("click", function () { $("modelGallery").style.display = "none"; });
+  ['showHead','showBen','showCta','showSeal','showLogo'].forEach(function (id) { $(id).addEventListener('change', refreshAll); });
   $("hdSize").addEventListener("input", function () { $("hdSizeOut").textContent = $("hdSize").value; });
   $("libSelect").addEventListener("change", function () { selectLibraryItem($("libSelect").value); });
   loadLibraryList();

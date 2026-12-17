@@ -111,9 +111,11 @@
       </select>
       <label>Estilo do CTA</label>
       <select id="ctaLook">
-        <option value="solido">Sólido</option>
+        <option value="solido">Sólido Premium</option>
+        <option value="transparente">Transparente Premium</option>
         <option value="glass">Glassmorphism</option>
         <option value="3d">3D</option>
+        <option value="luxo">Luxo Dourado</option>
       </select>
       <input type="text" id="ctaWhats" placeholder="WhatsApp: DDD + número (ex.: 11 91234-5678)" style="margin-top:6px">
       <input type="text" id="ctaCustom" maxlength="40" placeholder="Texto personalizado (máx. 40)" style="margin-top:6px">
@@ -134,6 +136,12 @@
         <option value="Georgia">Serifada (luxo)</option>
       </select>
       <h2 style="margin-top:14px">Editor em tempo real (sem nova geração)</h2>
+      <button id="btnModels" type="button">Escolher modelo publicitário (50)</button>
+      <label class="chk"><input type="checkbox" id="showHead" checked> Mostrar título</label>
+      <label class="chk"><input type="checkbox" id="showBen" checked> Mostrar benefícios</label>
+      <label class="chk"><input type="checkbox" id="showCta" checked> Mostrar CTA</label>
+      <label class="chk"><input type="checkbox" id="showSeal" checked> Mostrar selo</label>
+      <label class="chk"><input type="checkbox" id="showLogo" checked> Mostrar logotipo</label>
       <label>Família artística</label>
       <select id="familySelect"><option value="">Automática (pelo nicho)</option></select>
       <label>Tipografia do título</label>
@@ -191,5 +199,12 @@
 
 <script src="studio-engine.js"></script>
 <script src="studio-ui.js" defer></script>
+<div id="modelGallery" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;align-items:center;justify-content:center;">
+  <div style="background:#fff;color:#111;border-radius:10px;padding:14px;max-width:920px;max-height:90vh;overflow:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>Galeria de 50 modelos publicitários</b><button id="galClose" type="button">Fechar</button></div>
+    <div id="galCats" style="margin:8px 0"></div>
+    <div id="galGrid"></div>
+  </div>
+</div>
 </body>
 </html>

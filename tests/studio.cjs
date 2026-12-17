@@ -398,6 +398,13 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
     const r = E3.segmentPlate(d, w, h);
     return r.ok === false && r.reason === "PRODUTO_TOCA_A_BORDA";
   })());
+  /* ───── 2e. V5 · galeria de 50 modelos e acabamentos do CTA ───── */
+  section("V5 · galeria de 50 modelos, acabamentos do CTA e exibição por elemento");
+  ok("50 modelos em 5 categorias de 10 cada", E3.AD_MODELS.length === 50 && E3.AD_MODEL_CATEGORIES.length === 5 && E3.AD_MODEL_CATEGORIES.every((c) => E3.AD_MODELS.filter((m) => m.cat === c.id).length === 10));
+  ok("nomes dos modelos são únicos e cobrem todos os 50 tokens de direção", new Set(E3.AD_MODELS.map((m) => m.name)).size === 50 && E3.AD_MODELS.every((m) => E3.DIRECTION_TOKENS.some((tk) => tk[0] === m.id)));
+  ok("modelo define família, tipografia e efeito automaticamente (sem prompt do cliente)", E3.AD_MODELS.every((m) => m.family && E3.typoById(m.typo) && E3.AD_EFFECTS.indexOf(m.fx) >= 0));
+  ok("modelo inexistente devolve null", E3.modelById("ZZ99") === null && E3.modelById("LX01").cat === "iluminacao");
+
   /* ───── 3. isolamento ───── */
   section("Isolamento: os novos arquivos não tocam no motor de vídeo nem nos arquivos congelados");
   const newFiles = ["studio.html", "studio-ui.js", "studio-engine.js", "functions/api/creative-studio.js"].map((f) => fs.readFileSync(path.join(ROOT, f), "utf8"));
