@@ -205,8 +205,9 @@ async function actAd(env, uid, body) {
   if (!cta.ok) return fail("CTA_INVALIDO", 400, { issue: cta.issue });
   const style = S.STYLES[body.style] ? body.style : "solido";
   const dirIds = (Array.isArray(body.directionIds) ? body.directionIds : []).map(String).slice(0, 3);
-  const prompt = S.masterAdPrompt({
-    fmt, style, directionIds: dirIds, headline, benefits: copy.benefits, ctaText: cta.text,
+  // Placa visual SEM texto: headline/benefícios/CTA são desenhados no navegador (editáveis sem nova geração).
+  const prompt = S.adPlatePrompt({
+    fmt, style, directionIds: dirIds, paletteSeed: Number(body.paletteSeed) || 0,
     niche: String(body.niche || "").slice(0, 80), audience: String(body.audience || "").slice(0, 80),
     platform: String(body.platform || "").slice(0, 40), human: "none",
   });
@@ -231,12 +232,31 @@ async function actAd(env, uid, body) {
     return fail("PROVEDOR_FALHOU", 502, { providerStatus: r.status, providerError: String(data?.error?.code || data?.error?.type || "").slice(0, 60), charged: est });
   }
   if (b64.length * 0.75 > MAX_OUT_BYTES) { await settle(env, rsv.rowId, "failed"); return fail("SAIDA_INVALIDA", 502, { charged: est, detail: "OUTPUT_TOO_LARGE" }); }
-  await settle(env, rsv.rowId, "done", est);
+  // custo real a partir dos tokens devolvidos pela API (tabela pública); sem usage ⇒ mantém a reserva
+  const real = S.adCostFromUsage(data.usage);
+  const usd = real !== null ? real : est;
+  await settle(env, rsv.rowId, "done", usd);
   return json({
-    ok: true, charged: est, chargedKind: "estimado", note: S.AD_NOTE, model, engine: "openai", fmt,
+    ok: true, charged: usd, chargedKind: real !== null ? "real" : "estimado", note: S.AD_NOTE, model, engine: "openai", fmt,
     requested: { w: size.w, h: size.h, size: size.req }, crop: size.crop, exactSize: false,
-    imageDataUrl: `data:image/png;base64,${b64}`, promptVersion: "v2.0-master",
+    usage: { inputTokens: Number(data.usage?.input_tokens) || null, outputTokens: Number(data.usage?.output_tokens) || null },
+    imageDataUrl: `data:image/png;base64,${b64}`, promptVersion: "v2.1-placa-sem-texto",
   });
+}
+
+/* Verificação GRATUITA: valida a chave do servidor e lista os modelos de imagem da conta (GET /v1/models). Sem geração. */
+async function actModels(env) {
+  if (!env.OPENAI_API_KEY) return fail("OPENAI_NAO_CONFIGURADO", 503);
+  let r, data;
+  try {
+    r = await fetch("https://api.openai.com/v1/models", { headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}` }, signal: AbortSignal.timeout(20000) });
+    data = await r.json().catch(() => ({}));
+  } catch (_) { return fail("PROVEDOR_TIMEOUT", 504); }
+  if (r.status === 401 || r.status === 403) return fail("OPENAI_AUTH_FALHOU", 502, { providerStatus: r.status });
+  if (!r.ok) return fail("PROVEDOR_FALHOU", 502, { providerStatus: r.status });
+  const ids = (Array.isArray(data.data) ? data.data : []).map((m) => String(m.id)).filter((id) => /image/i.test(id)).sort();
+  const model = String(env.OPENAI_IMAGE_MODEL || OPENAI_DEFAULT_MODEL);
+  return json({ ok: true, charged: 0, authOk: true, model, modelAvailable: ids.includes(model), imageModels: ids });
 }
 
 async function actCutout(env, uid, body) {
@@ -309,6 +329,7 @@ export async function onRequestPost({ request, env }) {
   if (paid && String(request.headers.get("x-nx-intent") || "") !== "user") return fail("PAID_NOT_AUTHORIZED", 412);
   try {
     if (action === "quote") return await actQuote(env, user.id, body);
+    if (action === "models") return await actModels(env);
     if (action === "ad") return await actAd(env, user.id, body);
     if (action === "backdrop") return await actBackdrop(env, user.id, body);
     if (action === "cutout") return await actCutout(env, user.id, body);

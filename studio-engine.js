@@ -110,7 +110,9 @@
     function (p, b) { return p + ": " + b; },
     function (p, b) { return b + ". Conheça o " + p + "."; },
     function (p, b) { return "Descubra o " + p + ". " + b + "."; },
-    function (p, b) { return p + " — " + b; }
+    function (p, b) { return p + " — " + b; },
+    function (p, b) { return "Seu " + p.toLowerCase() + " com " + b.charAt(0).toLowerCase() + b.slice(1) + "."; },
+    function (p, b) { return p + ": o detalhe que faz diferença — " + b.charAt(0).toLowerCase() + b.slice(1) + "."; }
   ];
   function cap(s) { s = String(s || "").trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
   function trimTo(s, n) { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; }
@@ -248,45 +250,59 @@
     none: "",
     adult: "One real adult person naturally interacting with the product in a functional way, natural skin texture, no text on clothes."
   };
-  // Prompt mestre universal: vale para qualquer produto, nicho, público e plataforma. Só usa textos fornecidos pelo usuário.
-  function masterAdPrompt(b) {
+  // Paletas de cor (variam a cada geração; escolhidas pelo UI/seed). Nunca tiram a fidelidade do produto.
+  var AD_PALETTES = [
+    { id: "ouro-preto", label: "Ouro e preto", prompt: "black, charcoal and warm gold accents" },
+    { id: "rosa-areia", label: "Rosa coral e areia", prompt: "coral pink, sand and cream tones" },
+    { id: "petroleo-branco", label: "Azul-petróleo e branco", prompt: "deep teal, white and pale aqua accents" },
+    { id: "salvia-marfim", label: "Verde-sálvia e marfim", prompt: "sage green, ivory and soft beige" },
+    { id: "vermelho-grafite", label: "Vermelho vivo e grafite", prompt: "bold red, graphite grey and white highlights" }
+  ];
+  function paletteFor(seed) { return AD_PALETTES[Math.abs(Number(seed) || 0) % AD_PALETTES.length]; }
+
+  // Prompt de PLACA VISUAL (sem texto). Headline, benefícios e CTA são desenhados pelo app, editáveis sem nova geração.
+  // Vale para qualquer produto, nicho, público e plataforma.
+  function adPlatePrompt(b) {
     b = b || {};
     var f = FORMATS[b.fmt];
     if (!f) throw new Error("FORMATO_INVALIDO");
     var st = STYLES[b.style] || STYLES.solido;
+    var pal = paletteFor(b.paletteSeed);
     var toks = (b.directionIds || []).map(function (id) {
       var t = DIRECTION_TOKENS.filter(function (x) { return x[0] === id; })[0];
       return t ? t[2] : null;
     }).filter(Boolean).slice(0, 3);
     var z = safeZone(b.fmt);
-    var benefits = (b.benefits || []).slice(0, 3);
-    var cta = b.ctaText ? String(b.ctaText) : "";
     var human = AD_HUMAN[b.human] || "";
-    var parts = [
-      "ROLE: senior international advertising art director and commercial photographer. Create ONE finished, print-ready advertisement image for a " + (b.platform || "social media") + " ad, in " + f.w + "x" + f.h + " format (" + b.fmt + ").",
-      "PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts, or deform it. The product rests on a real contact surface with a natural contact shadow.",
-      "PRODUCT CATEGORY: " + (b.niche || "general consumer product") + ". Audience: " + (b.audience || "general consumers") + ".",
-      "ART DIRECTION: " + st.prompt + ". " + (toks.length ? toks.join("; ") + ". " : "") + "Premium commercial lighting: soft key light from the top, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field.",
-      human ? "HUMAN MODEL: " + human : "NO PEOPLE, NO HANDS in this layout.",
-      "COMMERCIAL PSYCHOLOGY: one clear visual idea that stops the scroll in the first second; the product is the hero; clean hierarchy: product first, headline second, proof third, call to action last.",
-      "TYPOGRAPHY (premium, integrated into the composition, spelled EXACTLY as written, no other text anywhere): " +
-        "HEADLINE: \"" + String(b.headline || "") + "\"." +
-        (benefits.length ? " BENEFITS (short bullet lines): " + benefits.map(function (x) { return "\"" + x + "\""; }).join(", ") + "." : "") +
-        (cta ? " CALL TO ACTION (rounded button or elegant pill): \"" + cta + "\"." : ""),
-      "LAYOUT: keep all text and the call to action inside the vertical band from " + pct(z.top) + "% to " + pct(z.bottom) + "% of the frame height, with at least " + pct(z.side) + "% margins on the sides. Balanced composition with generous negative space; never crowd the product with text.",
-      "CLAIMS: use ONLY the headline, benefits and call to action above. Do not invent characteristics, benefits, offers, prices, discounts, stock, guarantees, testimonials, awards, certifications or percentages. No logos or brand marks other than the one in the product photo. No watermark, no QR code, no fake UI.",
-      "NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, invented text, misspelled words, garbled letters, watermark, price tags, stock photos look, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product."
-    ];
-    return parts.filter(Boolean).join("\n\n");
+    return [
+      "ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a " + (b.platform || "social media") + " ad, " + f.w + "x" + f.h + " aspect (" + b.fmt + ").",
+      "PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.",
+      "PRODUCT CATEGORY: " + (b.niche || "general consumer product") + ". Audience: " + (b.audience || "general consumers") + ". Build a believable, contextual scene that fits this category and audience.",
+      "ART DIRECTION: " + st.prompt + ". Colour palette: " + pal.prompt + ". " + (toks.length ? toks.join("; ") + ". " : "") + "Premium commercial lighting: soft key light from the top, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field.",
+      human ? "HUMAN MODEL: " + human : "NO PEOPLE, NO HANDS in this image.",
+      "NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about " + pct(z.top) + "% from the top) and the lower part (below " + pct(z.bottom) + "%) must stay simple so that headline and call-to-action can be placed there later.",
+      "COMPOSITION: product as the clear hero at the centre-right or centre; balanced negative space; never crop the product; no element touching the frame edges.",
+      "NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product."
+    ].join("\n\n");
   }
-  var AD_NOTE = "Estimativa conservadora NÃO verificada: o preço oficial por imagem gpt-image não foi confirmado. Substituir antes de liberar.";
-  var AD_PRICE_EST_USD = 0.25; // teto conservador de planejamento; NÃO é preço oficial
 
   // ───────── custos (USD) ─────────
   // FLUX.2 Edit: US$ 0,012 por megapixel de ENTRADA (redimensionada a 1 MP) + SAÍDA (fal.ai/models/fal-ai/flux-2/edit, verificado em 2026-12-17).
   // Nano Banana Pro Edit: US$ 0,15 por imagem (fal.ai/pricing, verificado em 2026-12-17).
-  var PRICE = { flux2PerMp: 0.012, nbpPerImage: 0.15, birefnetEst: 0.01, visionEst: 0.01, openaiImageEst: 0.25 };
-  function adUsd() { return PRICE.openaiImageEst; }
+  // OpenAI gpt-image-2.6-sunburst (developers.openai.com/api/docs/pricing, Standard): imagem de entrada US$ 8,00 / 1M tokens;
+  // imagem de saída US$ 30,00 / 1M tokens. O custo real é calculado pelo `usage` devolvido pela própria API.
+  var OPENAI_RATES = { imageInPerM: 8.0, imageOutPerM: 30.0 };
+  // Teto de PLANEJAMENTO por imagem (reserva antes do envio). Não é preço: o gasto real vem do usage.
+  var AD_PLAN_CEILING_USD = 0.5;
+  var AD_NOTE = "Custo calculado pelos tokens reais (usage) da OpenAI com a tabela pública; reserva de planejamento de US$ 0,50 por imagem.";
+  var PRICE = { flux2PerMp: 0.012, nbpPerImage: 0.15, birefnetEst: 0.01, visionEst: 0.01, openaiImageCeil: AD_PLAN_CEILING_USD };
+  function adUsd() { return PRICE.openaiImageCeil; }
+  // Custo conservador a partir do usage: todos os tokens de entrada à taxa de imagem e todos os de saída à taxa de saída.
+  function adCostFromUsage(usage) {
+    var i = Number(usage && usage.input_tokens), o = Number(usage && usage.output_tokens);
+    if (!(i >= 0) || !(o >= 0)) return null;
+    return Math.round((i * OPENAI_RATES.imageInPerM + o * OPENAI_RATES.imageOutPerM) / 1e6 * 1e6) / 1e6;
+  }
   function fluxUsd(w, h) { return Math.round((PRICE.flux2PerMp * ((w * h) / 1e6 + 1)) * 10000) / 10000; }
   function backdropUsd(engine, fmt) {
     var f = FORMATS[fmt];
@@ -333,7 +349,8 @@
     claimIssues: claimIssues, buildCopy: buildCopy, buildCta: buildCta,
     computeLayout: computeLayout, estLines: estLines,
     backdropPrompt: backdropPrompt, NEGATIVE: NEGATIVE,
-    AD_SIZES: AD_SIZES, adRequestSize: adRequestSize, adCropRect: adCropRect, masterAdPrompt: masterAdPrompt, AD_NOTE: AD_NOTE, adUsd: adUsd,
+    AD_SIZES: AD_SIZES, adRequestSize: adRequestSize, adCropRect: adCropRect, adPlatePrompt: adPlatePrompt,
+    AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_NOTE: AD_NOTE, AD_PLAN_CEILING_USD: AD_PLAN_CEILING_USD, adUsd: adUsd, adCostFromUsage: adCostFromUsage,
     PRICE: PRICE, fluxUsd: fluxUsd, backdropUsd: backdropUsd, quote: quote, budgetDecision: budgetDecision,
     hashKey: hashKey
   };

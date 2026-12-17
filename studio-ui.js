@@ -11,7 +11,7 @@
 
   var st = {
     runId: uuid(), product: null, productSig: "", refDataUrl: "", cutDataUrl: "", cutImg: null, cutAspect: 1,
-    logoImg: null, formats: { "9:16": true }, engine: "profissional", style: "solido", dirs: ["luxo"], seed: 0, salt: 0,
+    logoImg: null, formats: { "9:16": true }, engine: "openai", style: "solido", dirs: ["luxo"], seed: 0, salt: 0,
     headlineOverride: "", backdrops: {}, quote: null, premiumEnabled: false, sessionUsd: 0, selFmt: "9:16", copyError: "", ctaError: ""
   };
 
@@ -89,6 +89,14 @@
     return st.dirs.map(function (d) { var t = E.tokensFor(d); return t[(st.seed + st.salt) % t.length].id; });
   }
   function selectedFormats() { return E.FORMAT_KEYS.filter(function (k) { return st.formats[k]; }); }
+  // variação de paleta/direção: muda só quando o usuário pede outra variação (botão Outra ou seed)
+  function paletteSeed() { return st.seed + st.salt; }
+  function nicheVal() { return $("niche").value.trim().slice(0, 80); }
+  function audienceVal() { return $("audience").value.trim().slice(0, 80); }
+  function platformVal() { return $("platform").value; }
+  // a imagem OpenAI já contém o produto; a composição NÃO desenha recorte por cima (evita produto duplicado)
+  function subjectReady() { return st.engine === "openai" || !!st.cutImg; }
+  function hasArt(fk) { return !!st.backdrops[fk] || (st.engine !== "openai" && !!st.cutImg); }
 
   /* ───── copy e CTA ───── */
   function readCopy() {
@@ -201,17 +209,18 @@
       var p = lay.headline; ctx.save(); roundRect(ctx, p.x - 20, p.y - 20, p.w + 40, lay.cta.y + lay.cta.h - p.y + 40, 36); ctx.clip(); coverDraw(ctx, bd, W, H, 22); ctx.restore();
       ctx.save(); roundRect(ctx, p.x - 20, p.y - 20, p.w + 40, lay.cta.y + lay.cta.h - p.y + 40, 36); ctx.fillStyle = "rgba(255,255,255,0.14)"; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.38)"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
     }
-    if (st.style === "solido") {
+    var isAi = st.engine === "openai";
+    if (st.style === "solido" && !isAi) {
       ctx.fillStyle = "rgba(0,0,0,0.42)"; var hd = lay.headline; ctx.fillRect(0, hd.y - 24, W, (lay.cta.y + lay.cta.h) - hd.y + 48);
     }
-    if (st.style === "3d") {
-      // pedestal 3D sob o produto
+    if (st.style === "3d" && !isAi) {
+      // pedestal 3D sob o produto (somente no motor de recorte legado)
       var g = ctx.createRadialGradient(W / 2, lay.product.baseY, 10, W / 2, lay.product.baseY, W * 0.42);
       g.addColorStop(0, "rgba(0,0,0,0.55)"); g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(W / 2, lay.product.baseY, W * 0.42, H * 0.028, 0, 0, Math.PI * 2); ctx.fill();
     }
-    // sombra de contato + produto (pixels reais, proporção preservada)
-    if (st.cutImg) {
+    // sombra de contato + produto (pixels reais) — apenas no motor de recorte legado
+    if (st.cutImg && !isAi) {
       var pr = lay.product, pw = pr.w, ph = pr.h;
       ctx.save(); ctx.fillStyle = "rgba(0,0,0,0.38)"; ctx.beginPath(); ctx.ellipse(pr.cx, pr.baseY, pw * 0.42, Math.max(6, ph * 0.035), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       ctx.drawImage(st.cutImg, pr.cx - pw / 2, pr.baseY - ph, pw, ph);
@@ -222,6 +231,8 @@
     ctx.font = "800 " + hd2.fontPx + "px '" + fam + "', sans-serif";
     var hl = copy.headline ? wrap(ctx, copy.headline, hd2.w) : [];
     var lh = Math.round(hd2.fontPx * 1.15);
+    // texto sobre imagem gerada: sombra suave para legibilidade (sem faixa que escureça o produto)
+    if (isAi) { ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = Math.round(hd2.fontPx * 0.3); ctx.shadowOffsetY = Math.round(hd2.fontPx * 0.06); }
     hl.forEach(function (line, i) {
       var x = hd2.x, y = hd2.y + i * lh;
       if (st.style === "3d") { ctx.fillStyle = "rgba(0,0,0,0.45)"; for (var k = 6; k >= 1; k--) ctx.fillText(line, x + k * 2, y + k * 2); }
@@ -231,6 +242,7 @@
       ctx.font = "600 " + lay.benefits.fontPx + "px '" + fam + "', sans-serif"; ctx.fillStyle = txt;
       copy.benefits.forEach(function (b, i) { ctx.fillText("• " + b, lay.benefits.x, lay.benefits.y + i * Math.round(lay.benefits.fontPx * 1.35)); });
     }
+    ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
     // logotipo (lado esquerdo do rodapé) + CTA (direita)
     var cb = lay.cta;
     if (st.logoImg) {
@@ -247,22 +259,20 @@
     }
     return c;
   }
-  function ready() { return !!(st.cutImg && st.backdrops && Object.keys(st.backdrops).length); }
 
   function refreshAll() {
     buildFormats();
     var rc = refreshCopy();
     $("engine").value = st.engine;
-    $("optPremium").disabled = !st.premiumEnabled;
     $("btnGenerate").disabled = !(st.refDataUrl && selectedFormats().length);
-    $("btnVision").disabled = !(st.cutImg && rc.copy && rc.cta && Object.keys(st.backdrops).length);
+    $("btnVision").disabled = !(subjectReady() && rc.copy && rc.cta && Object.keys(st.backdrops).length);
     var fmts = selectedFormats();
     if (fmts.indexOf(st.selFmt) < 0) st.selFmt = fmts[0] || "9:16";
     var box = $("thumbs"); box.innerHTML = "";
     fmts.forEach(function (fk) {
       var fig = document.createElement("figure"); var cv = document.createElement("canvas");
       var f = E.FORMATS[fk]; cv.width = 140; cv.height = Math.round(140 * f.h / f.w);
-      if (st.cutImg || st.backdrops[fk]) { var full = composeCanvas(fk); cv.getContext("2d").drawImage(full, 0, 0, cv.width, cv.height); }
+      if (hasArt(fk)) { var full = composeCanvas(fk); cv.getContext("2d").drawImage(full, 0, 0, cv.width, cv.height); }
       else { var ctx = cv.getContext("2d"); ctx.fillStyle = "#1e293b"; ctx.fillRect(0, 0, cv.width, cv.height); }
       if (fk === st.selFmt) cv.className = "sel";
       cv.addEventListener("click", function () { st.selFmt = fk; refreshAll(); });
@@ -272,9 +282,9 @@
     var pv = $("preview"), fp = E.FORMATS[st.selFmt] || E.FORMATS["9:16"];
     pv.width = fp.w; pv.height = fp.h;
     // a pré-visualização aparece assim que há produto ou fundo; exportação e Vision exigem copy e CTA válidos
-    if (st.cutImg || st.backdrops[st.selFmt]) composeCanvas(st.selFmt, pv);
+    if (hasArt(st.selFmt)) composeCanvas(st.selFmt, pv);
     else { var pc = pv.getContext("2d"); pc.fillStyle = "#111827"; pc.fillRect(0, 0, pv.width, pv.height); }
-    var can = !!(st.cutImg && rc.copy && rc.cta && st.backdrops[st.selFmt]);
+    var can = !!(subjectReady() && rc.copy && rc.cta && st.backdrops[st.selFmt]);
     $("btnPng").disabled = !can; $("btnJpg").disabled = !can;
     $("exportInfo").textContent = can ? "Exporta " + fp.w + "×" + fp.h + " exatos" : "Gere o fundo e confirme copy/CTA para exportar";
   }
@@ -294,48 +304,50 @@
     budgetLine();
     return r;
   }
-  $("btnQuote").addEventListener("click", function () { quote(!st.cutDataUrl, false); });
+  $("btnQuote").addEventListener("click", function () { quote(false, false); });
 
-  async function ensureCutout() {
-    if (st.cutDataUrl) return true;
-    var salt = "cut" + E.hashKey({ s: st.productSig }) + st.runId.replace(/-/g, "").slice(0, 12);
-    var cached = await kvGet("cut:" + st.productSig);
-    if (cached) { st.cutDataUrl = cached; st.cutImg = await loadImg(cached); st.cutAspect = st.cutImg.width / st.cutImg.height; return true; }
-    say("msgRun", "Recorte do produto (BiRefNet) — estimativa US$ 0,01…");
-    var r = await apiPost(API, { action: "cutout", stepKey: salt, runId: st.runId, imageDataUrl: st.refDataUrl }, true);
-    if (!r.ok) { say("msgRun", "Recorte falhou: " + (r.code || "erro"), "err"); return false; }
-    st.sessionUsd += Number(r.charged || 0); await kvPut("cut:" + st.productSig, r.imageDataUrl);
-    st.cutDataUrl = r.imageDataUrl; st.cutImg = await loadImg(r.imageDataUrl); st.cutAspect = st.cutImg.width / st.cutImg.height;
-    return true;
+  // Imagem OpenAI (tamanho de requisição) → recorte centralizado na proporção do formato → escala exata W×H (sem deformar).
+  function plateFromApi(dataUrl, fk) {
+    return loadImg(dataUrl).then(function (im) {
+      var f = E.FORMATS[fk], r = E.adCropRect(im.width, im.height, E.AD_SIZES[fk].crop);
+      var c = document.createElement("canvas"); c.width = f.w; c.height = f.h;
+      c.getContext("2d").drawImage(im, r.sx, r.sy, r.sw, r.sh, 0, 0, f.w, f.h);
+      return c.toDataURL("image/png");
+    });
   }
 
   $("btnGenerate").addEventListener("click", async function () {
     var rc = refreshCopy();
     var fmts = selectedFormats();
     if (!fmts.length) return;
-    if ($("engine").value === "premium" && !st.premiumEnabled) { say("msgRun", "Premium indisponível até homologação visual aprovada.", "err"); return; }
-    st.engine = $("engine").value; st.style = $("style").value;
-    var q = await quote(!st.cutDataUrl, false);
+    if (!rc.copy || !rc.cta) { say("msgRun", "Corrija a copy e o CTA antes de gerar. A imagem usa somente o que você informou.", "err"); return; }
+    st.style = $("style").value;
+    var q = await quote(false, false);
     if (!q) return;
-    if (!window.confirm("Gerar fundos com custo estimado de " + fmtUsd(q.quote.totalUsd) + "? Cada imagem é cobrada uma vez; o cache reutiliza fundos já gerados.")) return;
-    if (!(await ensureCutout())) return;
+    if (!window.confirm("Gerar " + fmts.length + " imagem(ns) com OpenAI gpt-image? Custo estimado (teto de planejamento): " + fmtUsd(q.quote.totalUsd) + ". O custo real é o da fatura de tokens informada pela OpenAI. Headline e CTA podem ser editados depois sem nova geração.")) return;
     var dirs = directionIds().join(",");
     for (var i = 0; i < fmts.length; i++) {
       var fk = fmts[i];
-      var key = E.hashKey({ p: st.productSig, f: fk, e: st.engine, s: st.style, d: dirs, k: st.salt });
-      var cached = await kvGet("bd:" + key);
+      var key = E.hashKey({ p: st.productSig, f: fk, s: st.style, d: dirs, pal: paletteSeed(), n: nicheVal(), a: audienceVal(), pl: platformVal() });
+      var cached = await kvGet("ad:" + key);
       if (cached) { st.backdrops[fk] = await loadImg(cached); continue; }
-      say("msgRun", "Gerando fundo " + fk + " (" + st.engine + ")… pode levar alguns segundos.");
-      var stepKey = "bd" + key + "s" + st.salt + st.runId.replace(/-/g, "").slice(0, 12);
-      var r = await apiPost(API, { action: "backdrop", stepKey: stepKey, runId: st.runId, fmt: fk, engine: st.engine, style: st.style, directionIds: directionIds(), refDataUrl: st.refDataUrl }, true);
-      if (!r.ok) { say("msgRun", "Falha em " + fk + ": " + (r.code || "erro") + (r._status === 409 ? " (passo já cobrado — use Outra/regerar)" : ""), "err"); break; }
+      say("msgRun", "Gerando " + fk + " com OpenAI gpt-image… pode levar alguns minutos.");
+      var stepKey = "ad" + key + "s" + st.salt + st.runId.replace(/-/g, "").slice(0, 12);
+      var r = await apiPost(API, {
+        action: "ad", stepKey: stepKey, runId: st.runId, fmt: fk, style: st.style, directionIds: directionIds(),
+        paletteSeed: paletteSeed(), niche: nicheVal(), audience: audienceVal(), platform: platformVal(),
+        refDataUrl: st.refDataUrl, productName: rc.copy.productName, benefits: rc.copy.benefits, headline: rc.copy.headline,
+        ctaType: $("ctaType").value, ctaText: rc.cta.text, whatsapp: $("ctaWhats").value, commercialSupport: $("ctaSupport").checked
+      }, true);
+      if (!r.ok) { say("msgRun", "Falha em " + fk + ": " + (r.code || "erro") + (r._status === 409 ? " (passo já cobrado — não repetir automaticamente)" : ""), "err"); break; }
       st.sessionUsd += Number(r.charged || 0);
-      await kvPut("bd:" + key, r.imageDataUrl);
-      st.backdrops[fk] = await loadImg(r.imageDataUrl);
+      var plate = await plateFromApi(r.imageDataUrl, fk);
+      await kvPut("ad:" + key, plate);
+      st.backdrops[fk] = await loadImg(plate);
       budgetLine("último: " + fk + " " + fmtUsd(r.charged) + " (" + r.chargedKind + ")");
       refreshAll();
     }
-    say("msgRun", "Fundos prontos. Edite texto, cores, logo e CTA sem nova geração.", "ok");
+    say("msgRun", "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.", "ok");
     refreshAll();
     addHistory(rc);
   });
@@ -396,7 +408,7 @@
 
   /* ───── inicialização ───── */
   document.fonts && document.fonts.load && document.fonts.load("800 40px 'Montserrat'").catch(function () {});
-  apiPost(API, { action: "quote", formats: ["9:16"], engine: "profissional" }, false).then(function (r) {
+  apiPost(API, { action: "quote", formats: ["9:16"], engine: "openai" }, false).then(function (r) {
     st.premiumEnabled = !!(r && r.premiumEnabled); if (r && r.ok) st.quote = r; buildDirections(); refreshAll();
   });
   buildDirections();

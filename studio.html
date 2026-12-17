@@ -70,8 +70,7 @@
       <div id="formats"></div>
       <label>Motor</label>
       <select id="engine">
-        <option value="profissional">PROFISSIONAL · FLUX.2 Edit (1080×1920 nativo)</option>
-        <option value="premium" id="optPremium">PREMIUM · Nano Banana Pro (indisponível até homologação)</option>
+        <option value="openai">OpenAI gpt-image · gpt-image-2.6-sunburst (padrão)</option>
       </select>
       <label>Estilo gráfico</label>
       <select id="style">
@@ -87,6 +86,17 @@
       <h2>3 · Copy (somente dados informados por você)</h2>
       <label>Nome do produto</label>
       <input type="text" id="productName" maxlength="60" placeholder="ex.: Alicate de unha rosa">
+      <label>Nicho / categoria (opcional)</label>
+      <input type="text" id="niche" maxlength="80" placeholder="ex.: beleza profissional, moda praia">
+      <label>Público (opcional)</label>
+      <input type="text" id="audience" maxlength="80" placeholder="ex.: manicures, mulheres 25–40">
+      <label>Plataforma</label>
+      <select id="platform">
+        <option value="TikTok">TikTok</option>
+        <option value="Instagram Reels">Instagram Reels</option>
+        <option value="feed">Feed</option>
+        <option value="site">Site / e-commerce</option>
+      </select>
       <label>Benefícios verificáveis (1 por linha, máx. 3)</label>
       <textarea id="benefits" placeholder="Ex.: Corte preciso de cutícula&#10;Cabo antiderrapante"></textarea>
       <label>Headline gerada</label>

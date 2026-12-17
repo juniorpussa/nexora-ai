@@ -22,9 +22,11 @@ function png(w, h, px) {
 const dataUrl = (b) => "data:image/png;base64," + b.toString("base64");
 // produto: 400×800 sólido (200,30,60), totalmente opaco ⇒ a cor exata deve aparecer no preview com proporção 1:2
 const PRODUCT = png(400, 800, () => [200, 30, 60, 255]);
-const BACKDROP = png(64, 64, () => [236, 236, 240, 255]);
+// V2.0: a imagem OpenAI vem em 1024×1536 (tamanho de requisição) com o produto já dentro da cena (sem texto).
+// Produto 350×700 (1:2) em x 337–687, y 250–950 ⇒ após recorte 9:16 e escala 1,25× fica dentro da zona segura de 72,5%.
+const AD_IMAGE = png(1024, 1536, (x, y) => (x >= 337 && x < 687 && y >= 250 && y < 950 ? [200, 30, 60, 255] : [236, 236, 240, 255]));
 
-const calls = { cutout: [], backdrop: [], vision: [], quote: 0, other: [] };
+const calls = { cutout: [], ad: [], vision: [], quote: 0, other: [] };
 const server = http.createServer((req, res) => {
   const u = req.url.split("?")[0];
   const types = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".ttf": "font/ttf" };
@@ -34,10 +36,10 @@ const server = http.createServer((req, res) => {
     let body = ""; req.on("data", (c) => (body += c)); req.on("end", () => {
       const b = JSON.parse(body || "{}"), intent = req.headers["x-nx-intent"] === "user";
       const out = (o, s = 200) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
-      if (b.action === "quote") { calls.quote++; return out({ ok: true, charged: 0, premiumEnabled: false, quote: { lines: [{ step: "Fundo 9:16", usd: 0.0369 }], totalUsd: 0.0369 }, budget: { capUsd: 1, spentPoolUsd: 0, perRunUsd: null, spentRunUsd: 0 } }); }
+      if (b.action === "quote") { calls.quote++; return out({ ok: true, charged: 0, premiumEnabled: false, quote: { lines: [{ step: "Imagem 9:16", usd: 0.5 }], totalUsd: 0.5 }, budget: { capUsd: 1, spentPoolUsd: 0, perRunUsd: null, spentRunUsd: 0 } }); }
       if (!intent) return out({ ok: false, code: "PAID_NOT_AUTHORIZED", charged: 0 }, 412);
-      if (b.action === "cutout") { calls.cutout.push(b.stepKey); return out({ ok: true, charged: 0.01, chargedKind: "estimado", imageDataUrl: dataUrl(PRODUCT) }); }
-      if (b.action === "backdrop") { calls.backdrop.push(b.stepKey); return out({ ok: true, charged: 0.0369, chargedKind: "estimado", exactSize: true, imageDataUrl: dataUrl(BACKDROP) }); }
+      if (b.action === "cutout") { calls.cutout.push(b.stepKey); return out({ ok: false, code: "LEGADO_DESATIVADO" }, 403); }
+      if (b.action === "ad") { calls.ad.push(b.stepKey); return out({ ok: true, charged: 0.0231, chargedKind: "real", engine: "openai", imageDataUrl: dataUrl(AD_IMAGE) }); }
       if (b.action === "vision") { calls.vision.push(b.stepKey); return out({ ok: true, charged: 0.0021, chargedKind: "real", verdict: { aprovado: true, detalhes: { motivos: [] } } }); }
       out({ ok: false, code: "ACAO_INVALIDA" }, 400);
     });
@@ -88,8 +90,8 @@ const CHROME = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Pro
   ok("copy válida com nome e benefícios informados", await waitFor("/Copy válida/.test(document.getElementById('msgCopy').textContent)", 5000));
   await evaluate(`(() => { const s=document.getElementById('ctaType'); s.value='link_bio'; s.dispatchEvent(new Event('change')); return true; })()`);
   await evaluate("document.getElementById('btnGenerate').click(); 1");
-  ok("geração: fundos prontos", await waitFor("/Fundos prontos/.test(document.getElementById('msgRun').textContent)", 40000), await evaluate("document.getElementById('msgRun').textContent"));
-  ok("API paga chamada exatamente 1× para recorte e 1× para fundo", calls.cutout.length === 1 && calls.backdrop.length === 1, calls);
+  ok("geração: fundos prontos", await waitFor("/Imagens prontas/.test(document.getElementById('msgRun').textContent)", 40000), await evaluate("document.getElementById('msgRun').textContent"));
+  ok("OpenAI: 1 chamada paga de imagem e nenhum recorte BiRefNet", calls.ad.length === 1 && calls.cutout.length === 0, calls);
 
   const prev = await evaluate(`(() => { const c=document.getElementById('preview'); return {w:c.width,h:c.height}; })()`);
   ok("preview com dimensões exatas 1080×1920 (9:16)", prev.w === 1080 && prev.h === 1920, prev);
@@ -106,7 +108,12 @@ const CHROME = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Pro
   // cache: nova geração na mesma sessão NÃO chama a API de fundo de novo
   await evaluate("document.getElementById('btnGenerate').click(); 1");
   await sleep(4000);
-  ok("2ª geração idêntica reaproveita o cache (sem nova cobrança de fundo)", calls.backdrop.length === 1, calls.backdrop.length);
+  ok("2ª geração idêntica reaproveita o cache (sem nova cobrança)", calls.ad.length === 1, calls.ad.length);
+  // CTA editável SEM regenerar a imagem
+  await evaluate("(() => { const s=document.getElementById('ctaType'); s.value='custom'; s.dispatchEvent(new Event('change'));" +
+    " const t=document.getElementById('ctaCustom'); t.value='Compre agora'; t.dispatchEvent(new Event('input')); return true; })()");
+  ok("CTA editado mostra o novo texto sem nova geração", (await waitFor("/CTA: Compre agora/.test(document.getElementById('msgCta').textContent)", 5000)) && calls.ad.length === 1, calls.ad.length);
+  await evaluate("(() => { const s=document.getElementById('ctaType'); s.value='link_bio'; s.dispatchEvent(new Event('change')); return true; })()");
 
   // Vision AI (paga, com confirmação)
   await evaluate("document.getElementById('btnVision').click(); 1");
