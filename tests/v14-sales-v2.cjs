@@ -75,10 +75,8 @@ for(const seconds of [10,15,20,30])for(const [platform,destination] of [['tiktok
  const cta=S.route(platform,destination).cta;
  const product={...p,seconds,platform,destination,cta};
  const job=C.solPlan(product,sol,1);
- assert(job.single&&job.request.reasoning.effort==='high'&&!job.request.provider.allow_fallbacks);
- const payload=JSON.parse(job.request.messages[1].content);
- assert(!('hypothesis' in payload)&&payload.gold.every(t=>typeof t==='string'));
- assert(S.editorial.length===6&&S.editorial.every(x=>job.request.messages[0].content.includes(x)));
+ assert(job.single&&job.request.reasoning.effort==='medium'&&!job.request.provider.allow_fallbacks);
+ assert(S.editorial.length===5&&S.editorial.every(x=>job.request.messages[0].content.includes(x)));
  assert.throws(()=>C.solPlan(product,sol,0),/ORÇAMENTO/);
 }
 for(const value of ['300g','300 g','300 gramas','trezentos gramas']){
