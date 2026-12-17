@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>NEXORA Creative Studio · homologação</title>
+<style>
+  @font-face { font-family: "Montserrat"; src: url("fonts/Montserrat-ExtraBold.ttf") format("truetype"); font-weight: 800; font-display: swap; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0b0f17; color: #e5e7eb; }
+  header { padding: 14px 20px; border-bottom: 1px solid #1f2937; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: .3px; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: #1e293b; color: #93c5fd; }
+  .mode { display: flex; gap: 8px; margin-left: auto; }
+  .mode a, .mode span { font-size: 13px; padding: 7px 12px; border-radius: 8px; text-decoration: none; border: 1px solid #334155; color: #cbd5e1; }
+  .mode .on { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .mode .off { opacity: .5; cursor: not-allowed; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 18px; padding: 18px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: #94a3b8; margin: 0 0 10px; }
+  label { display: block; font-size: 12px; color: #94a3b8; margin: 8px 0 4px; }
+  input[type=text], input[type=number], textarea, select { width: 100%; background: #0b1220; color: #e5e7eb; border: 1px solid #334155; border-radius: 8px; padding: 8px; font-size: 13px; }
+  textarea { min-height: 70px; resize: vertical; }
+  input[type=color] { width: 44px; height: 32px; border: 0; background: none; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; margin: 4px 10px 4px 0; }
+  button { background: #1e293b; color: #e5e7eb; border: 1px solid #334155; border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer; }
+  button.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; max-height: 260px; overflow: auto; }
+  .lib button { padding: 4px; text-align: left; font-size: 11px; }
+  .lib img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #0b1220; border-radius: 6px; display: block; }
+  .thumbs { display: flex; gap: 10px; flex-wrap: wrap; }
+  .thumbs figure { margin: 0; text-align: center; font-size: 12px; }
+  .thumbs canvas { width: 140px; height: auto; border-radius: 8px; border: 2px solid transparent; cursor: pointer; background: #000; }
+  .thumbs canvas.sel { border-color: #60a5fa; }
+  #preview { width: 100%; max-width: 560px; height: auto; border-radius: 12px; background: #000; display: block; margin: 0 auto; }
+  .msg { font-size: 12px; color: #94a3b8; margin-top: 6px; min-height: 16px; white-space: pre-wrap; }
+  .err { color: #fca5a5; } .ok { color: #86efac; }
+  .muted { color: #64748b; font-size: 12px; }
+  .hist { font-size: 12px; color: #94a3b8; max-height: 160px; overflow: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>NEXORA Creative Studio</h1>
+  <span class="badge">homologação · isolado da interface principal</span>
+  <div class="mode" role="tablist" aria-label="Modo">
+    <span class="off" title="Disponível no app principal">Vídeo Comercial</span>
+    <span class="on" aria-current="true">Imagem Publicitária</span>
+    <a href="index.html">← voltar ao app</a>
+  </div>
+</header>
+
+<main>
+  <div>
+    <section>
+      <h2>1 · Produto</h2>
+      <div class="row"><button id="btnLibRefresh">Carregar Biblioteca</button><span class="muted">produtos privados da sua conta</span></div>
+      <div class="lib" id="libGrid" style="margin-top:8px"></div>
+      <label>Ou envie uma foto do produto (1 unidade, fundo limpo)</label>
+      <input type="file" id="fileProduct" accept="image/png,image/jpeg,image/webp">
+      <div class="msg" id="msgProduct"></div>
+    </section>
+
+    <section>
+      <h2>2 · Formatos e motor</h2>
+      <div id="formats"></div>
+      <label>Motor</label>
+      <select id="engine">
+        <option value="profissional">PROFISSIONAL · FLUX.2 Edit (1080×1920 nativo)</option>
+        <option value="premium" id="optPremium">PREMIUM · Nano Banana Pro (indisponível até homologação)</option>
+      </select>
+      <label>Estilo gráfico</label>
+      <select id="style">
+        <option value="solido">Sólido</option>
+        <option value="glass">Glassmorphism</option>
+        <option value="3d">3D</option>
+      </select>
+      <label>Direção artística (até 3 · 50 tokens)</label>
+      <div id="directions"></div>
+    </section>
+
+    <section>
+      <h2>3 · Copy (somente dados informados por você)</h2>
+      <label>Nome do produto</label>
+      <input type="text" id="productName" maxlength="60" placeholder="ex.: Alicate de unha rosa">
+      <label>Benefícios verificáveis (1 por linha, máx. 3)</label>
+      <textarea id="benefits" placeholder="Ex.: Corte preciso de cutícula&#10;Cabo antiderrapante"></textarea>
+      <label>Headline gerada</label>
+      <div class="row"><input type="text" id="headline" maxlength="64" style="flex:1"><button id="btnHeadline">Outra</button></div>
+      <div class="msg" id="msgCopy"></div>
+      <label>CTA</label>
+      <select id="ctaType">
+        <option value="whatsapp">WhatsApp (número personalizado)</option>
+        <option value="link_bio">Link na bio</option>
+        <option value="sacolinha">Sacolinha (só com suporte comercial)</option>
+        <option value="custom">Texto personalizado</option>
+      </select>
+      <input type="text" id="ctaWhats" placeholder="WhatsApp: DDD + número (ex.: 11 91234-5678)" style="margin-top:6px">
+      <input type="text" id="ctaCustom" maxlength="40" placeholder="Texto personalizado (máx. 40)" style="margin-top:6px">
+      <label class="chk"><input type="checkbox" id="ctaSupport"> Produto tem suporte comercial de sacolinha ativo</label>
+      <div class="msg" id="msgCta"></div>
+    </section>
+
+    <section>
+      <h2>4 · Identidade visual</h2>
+      <div class="row">
+        <label style="margin:0">Cor da marca <input type="color" id="brand" value="#2563eb"></label>
+        <label style="margin:0">Cor do texto <input type="color" id="textColor" value="#ffffff"></label>
+      </div>
+      <label>Fonte</label>
+      <select id="font">
+        <option value="Montserrat">Montserrat ExtraBold</option>
+        <option value="Inter">Sans profissional (sistema)</option>
+        <option value="Georgia">Serifada (luxo)</option>
+      </select>
+      <label>Logotipo (PNG com transparência, opcional)</label>
+      <input type="file" id="fileLogo" accept="image/png,image/webp">
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <h2>Ações</h2>
+      <div class="row">
+        <button id="btnQuote">Estimar custo (grátis)</button>
+        <button id="btnGenerate" class="primary" disabled>Gerar fundos (pago)</button>
+        <button id="btnVision" disabled>Verificar fidelidade (pago)</button>
+      </div>
+      <div class="msg" id="msgRun"></div>
+      <div class="msg" id="msgBudget"></div>
+    </section>
+
+    <section>
+      <h2>Pré-visualização</h2>
+      <canvas id="preview" width="1080" height="1920"></canvas>
+      <div class="row" style="margin-top:10px;justify-content:center">
+        <button id="btnPng" disabled>Exportar PNG</button>
+        <button id="btnJpg" disabled>Exportar JPG</button>
+        <span class="muted" id="exportInfo"></span>
+      </div>
+      <div class="thumbs" id="thumbs" style="margin-top:12px"></div>
+    </section>
+
+    <section>
+      <h2>Histórico desta sessão e neste navegador</h2>
+      <div class="hist" id="hist"></div>
+    </section>
+  </div>
+</main>
+
+<script src="studio-engine.js"></script>
+<script src="studio-ui.js" defer></script>
+</body>
+</html>

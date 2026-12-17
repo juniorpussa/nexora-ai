@@ -1,0 +1,278 @@
+/* NEXORA CREATIVE STUDIO V1.0 — motor puro (sem rede, sem DOM).
+ * Usado pelo navegador (studio-ui.js, via window.NXStudio), pelo servidor (functions/api/creative-studio.js)
+ * e pelos testes (tests/studio.cjs, via require). Não contém chaves nem chamadas pagas. */
+(function (root) {
+  "use strict";
+
+  // ───────── formatos (dimensões exatas de exportação) ─────────
+  var FORMATS = {
+    "9:16": { w: 1080, h: 1920, label: "9:16 · Stories / Reels / TikTok" },
+    "4:5": { w: 1080, h: 1350, label: "4:5 · Feed" },
+    "1:1": { w: 1080, h: 1080, label: "1:1 · Quadrado" },
+    "16:9": { w: 1280, h: 720, label: "16:9 · Horizontal" }
+  };
+  var FORMAT_KEYS = Object.keys(FORMATS);
+
+  // ───────── zonas seguras ─────────
+  // 9:16 (TikTok): texto/CTA só até 72,5% da altura (regra v7.4/v7.6). Demais formatos: sem especificação oficial verificada
+  // ⇒ margens conservadoras marcadas como "não verificadas" (nada é inventado).
+  function safeZone(fmt) {
+    var f = FORMATS[fmt];
+    if (!f) throw new Error("FORMATO_INVALIDO");
+    if (fmt === "9:16") return { top: 0.14, bottom: 0.725, side: 0.06, verified: true, platform: "TikTok (72,5%)" };
+    return { top: 0.08, bottom: 0.92, side: 0.06, verified: false, platform: "não verificada" };
+  }
+
+  // ───────── tokens de direção artística (50) ─────────
+  // Agrupados em 6 direções. Cada token é uma instrução de cena/luz/câmera para o motor de fundo (sem produto, sem texto).
+  var DIRECTION_TOKENS = [
+    // estúdio de luxo (10)
+    ["LX01", "luxo", "dark marble plinth with soft specular reflections"],
+    ["LX02", "luxo", "black glossy surface with a fine gold rim light"],
+    ["LX03", "luxo", "warm champagne silk drape softly out of focus"],
+    ["LX04", "luxo", "polished brass pedestal with a gradient of deep teal"],
+    ["LX05", "luxo", "velvet charcoal backdrop with a single key spotlight"],
+    ["LX06", "luxo", "onyx slab with subtle vein texture and mirror floor"],
+    ["LX07", "luxo", "ivory stone podium and diffused window light"],
+    ["LX08", "luxo", "midnight navy studio with teal edge light haze"],
+    ["LX09", "luxo", "frosted glass plinth over deep bordeaux gradient"],
+    ["LX10", "luxo", "dark walnut table with brushed metal accents"],
+    // lifestyle (9)
+    ["LS01", "lifestyle", "sunlit wooden shelf in a calm modern living room"],
+    ["LS02", "lifestyle", "marble kitchen counter with blurred morning window"],
+    ["LS03", "lifestyle", "linen tablecloth and ceramic tray in soft daylight"],
+    ["LS04", "lifestyle", "bathroom vanity with folded towels and warm lamp"],
+    ["LS05", "lifestyle", "beige sofa corner with out-of-focus plants"],
+    ["LS06", "lifestyle", "bedroom nightstand with linen and golden hour glow"],
+    ["LS07", "lifestyle", "cafe table with wood grain and bokeh street light"],
+    ["LS08", "lifestyle", "outdoor terrace stone ledge with soft shade"],
+    ["LS09", "lifestyle", "clean workspace desk with paper and plant blur"],
+    // demonstração (9) — ambiente de uso, SEM mãos e sem ação física (a ação real não é gerada pela IA)
+    ["DM01", "demonstracao", "clean bench with a neat tray ready for use"],
+    ["DM02", "demonstracao", "vanity station with organized accessories around the central area"],
+    ["DM03", "demonstracao", "gym bench with rubber mat and soft directional light"],
+    ["DM04", "demonstracao", "kitchen island with a wooden board and diffused light"],
+    ["DM05", "demonstracao", "workshop table with a neutral grey mat"],
+    ["DM06", "demonstracao", "bathroom shelf with stone tile and clean highlights"],
+    ["DM07", "demonstracao", "office desk with a minimal blotter and soft shadow"],
+    ["DM08", "demonstracao", "outdoor picnic board in warm side light"],
+    ["DM09", "demonstracao", "studio table with a seamless light grey sweep"],
+    // macro (8) — fundo desfocado para leitura de detalhe
+    ["MC01", "macro", "extreme shallow depth of field, bokeh of warm lights"],
+    ["MC02", "macro", "soft gradient background with a specular streak"],
+    ["MC03", "macro", "brushed aluminium surface, narrow highlight band"],
+    ["MC04", "macro", "matte black field with a single rim light"],
+    ["MC05", "macro", "pastel colour gradient, very soft focus"],
+    ["MC06", "macro", "water-like glossy reflection on dark glass"],
+    ["MC07", "macro", "fabric weave texture out of focus, raking light"],
+    ["MC08", "macro", "cool blue studio haze with fine light grain"],
+    // minimalismo (7)
+    ["MN01", "minimalista", "single solid tone seamless backdrop with generous negative space"],
+    ["MN02", "minimalista", "pale stone floor and plain wall with one soft shadow"],
+    ["MN03", "minimalista", "off-white paper sweep and gentle gradient"],
+    ["MN04", "minimalista", "terracotta plain backdrop with clean geometry"],
+    ["MN05", "minimalista", "sage green plain background with calm light"],
+    ["MN06", "minimalista", "soft grey concrete plane and flat even light"],
+    ["MN07", "minimalista", "pure white cyclorama with long soft shadow"],
+    // publicidade de alto impacto (7)
+    ["IM01", "impacto", "bold saturated colour block split with dramatic contrast"],
+    ["IM02", "impacto", "dynamic diagonal light beams over a dark stage"],
+    ["IM03", "impacto", "vivid gradient spotlight with strong directional shadows"],
+    ["IM04", "impacto", "high contrast rim light and smoke haze in the background"],
+    ["IM05", "impacto", "geometric podium stack with confident colour accent"],
+    ["IM06", "impacto", "electric colour gradient with crisp hard shadow"],
+    ["IM07", "impacto", "dark arena stage with a warm sweeping light"]
+  ];
+  var DIRECTIONS = ["luxo", "lifestyle", "demonstracao", "macro", "minimalista", "impacto"];
+  var DIRECTION_LABELS = {
+    luxo: "Estúdio de luxo", lifestyle: "Lifestyle", demonstracao: "Demonstração",
+    macro: "Macro", minimalista: "Minimalismo", impacto: "Alto impacto comercial"
+  };
+  var STYLES = {
+    solido: { label: "Sólido", prompt: "clean solid colour backdrop" },
+    glass: { label: "Glassmorphism", prompt: "frosted glass panels and soft translucent reflections in the background" },
+    "3d": { label: "3D", prompt: "three-dimensional rendered stage with geometric podium and soft global illumination" }
+  };
+  function tokensFor(direction) {
+    return DIRECTION_TOKENS.filter(function (t) { return t[1] === direction; }).map(function (t) { return { id: t[0], dir: t[1], text: t[2] }; });
+  }
+
+  // ───────── alegações proibidas (nunca inventadas) ─────────
+  var BLOCK_RX = /(desconto|promo[çc][ãa]o|\bpromo\b|\boferta|\boff\b|frete\s*gr[áa]tis|\bgr[áa]tis\b|cupom|estoque|[úu]ltimas?\s+unidades|garantia|depoimento|avalia[çc][ãa]o|mais\s+vendid|melhor\s+do\s+mundo|n[º°o]\s*1\b|\bcura\b|milagr|emagrece|resultado\s+garantido|%|R\$|\bdias?\s+gr[áa]tis)/i;
+  function claimIssues(text) {
+    var s = String(text || "");
+    var m = BLOCK_RX.exec(s);
+    return m ? [m[0]] : [];
+  }
+
+  // ───────── copy: headlines só com dados fornecidos pelo usuário ─────────
+  var HEADLINE_TEMPLATES = [
+    function (p, b) { return p + ": " + b; },
+    function (p, b) { return b + ". Conheça o " + p + "."; },
+    function (p, b) { return "Descubra o " + p + ". " + b + "."; },
+    function (p, b) { return p + " — " + b; }
+  ];
+  function cap(s) { s = String(s || "").trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function trimTo(s, n) { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; }
+
+  function buildCopy(input, seed) {
+    var name = trimTo(input && input.productName, 60);
+    var benefits = (input && Array.isArray(input.benefits) ? input.benefits : [])
+      .map(function (b) { return trimTo(b, 80); }).filter(Boolean).slice(0, 3);
+    var issues = [];
+    if (!name) issues.push("NOME_AUSENTE");
+    if (!benefits.length) issues.push("BENEFICIO_AUSENTE");
+    [name].concat(benefits).forEach(function (t) { claimIssues(t).forEach(function (i) { issues.push("ALEGACAO_PROIBIDA:" + i); }); });
+    if (issues.length) return { ok: false, issues: issues };
+    var idx = Math.abs(Number(seed) || 0) % HEADLINE_TEMPLATES.length;
+    var headline = trimTo(HEADLINE_TEMPLATES[idx](name, cap(benefits[0]).replace(/[.!?]+$/, "")), 64);
+    return { ok: true, headline: headline, benefits: benefits, productName: name };
+  }
+
+  // ───────── CTA ─────────
+  function onlyDigits(s) { return String(s || "").replace(/\D+/g, ""); }
+  function buildCta(opts) {
+    opts = opts || {};
+    var type = String(opts.type || "");
+    if (type === "whatsapp") {
+      var d = onlyDigits(opts.whatsapp);
+      if (d.length === 10 || d.length === 11) d = "55" + d;
+      if (!/^55\d{10,11}$/.test(d)) return { ok: false, issue: "WHATSAPP_INVALIDO" };
+      var ddd = d.slice(2, 4), rest = d.slice(4);
+      var num = rest.length === 9 ? rest.slice(0, 5) + "-" + rest.slice(5) : rest.slice(0, 4) + "-" + rest.slice(4);
+      return { ok: true, type: type, text: "Chame no WhatsApp: (" + ddd + ") " + num, href: "https://wa.me/" + d };
+    }
+    if (type === "link_bio") return { ok: true, type: type, text: "Link na bio" };
+    if (type === "sacolinha") {
+      // exclusivamente com suporte comercial correspondente (ex.: produto com sacolinha ativa no TikTok Shop)
+      if (opts.commercialSupport !== true) return { ok: false, issue: "SACOLINHA_SEM_SUPORTE" };
+      return { ok: true, type: type, text: "Toque na sacolinha e garanta a sua!" };
+    }
+    if (type === "custom") {
+      var t = trimTo(opts.text, 40);
+      if (!t) return { ok: false, issue: "TEXTO_VAZIO" };
+      var ci = claimIssues(t);
+      if (ci.length) return { ok: false, issue: "ALEGACAO_PROIBIDA:" + ci[0] };
+      return { ok: true, type: type, text: t };
+    }
+    return { ok: false, issue: "CTA_INVALIDO" };
+  }
+
+  // ───────── layout (matemática pura, em pixels do formato) ─────────
+  function estLines(text, fontPx, maxW) {
+    var charW = fontPx * 0.56, perLine = Math.max(1, Math.floor(maxW / charW));
+    var words = String(text || "").split(" "), lines = 1, cur = 0;
+    words.forEach(function (w) {
+      var add = (cur ? 1 : 0) + w.length;
+      if (cur + add > perLine) { lines++; cur = w.length; } else cur += add;
+    });
+    return lines;
+  }
+  function computeLayout(fmt, copy, productAspect) {
+    var f = FORMATS[fmt], z = safeZone(fmt), W = f.w, H = f.h;
+    var x0 = Math.round(W * z.side), x1 = Math.round(W * (1 - z.side));
+    var top = Math.round(H * z.top), bottom = Math.round(H * z.bottom);
+    var aspect = productAspect > 0 ? productAspect : 1;
+    if (W / H > 1.2) {
+      // horizontal: texto à esquerda, produto à direita (zona segura vertical inteira)
+      var colW = Math.round(W * 0.42), prodX = Math.round(W * 0.52), prodW = x1 - prodX;
+      var prodH = Math.min(bottom - top, Math.round(prodW / aspect));
+      var fsH = Math.round(H * 0.10);
+      return {
+        W: W, H: H, zone: z,
+        headline: { x: x0, y: top, w: colW, fontPx: fsH, lines: estLines(copy.headline, fsH, colW) },
+        product: { cx: prodX + prodW / 2, baseY: Math.round((top + bottom) / 2 + prodH / 2), w: prodW, h: prodH },
+        cta: { x: x0, y: bottom - Math.round(H * 0.11), w: colW, h: Math.round(H * 0.09) },
+        benefitsFontPx: Math.round(H * 0.05)
+      };
+    }
+    var fs = Math.round(W * 0.062), benefitsFs = Math.round(W * 0.038);
+    var headLines = estLines(copy.headline, fs, x1 - x0);
+    var headH = headLines * Math.round(fs * 1.15);
+    var benH = (copy.benefits || []).length * Math.round(benefitsFs * 1.35);
+    var ctaH = Math.round(W * 0.088), ctaY = bottom - ctaH;
+    var textBottom = top + headH + 12 + benH + 14;
+    var prodTop = textBottom + Math.round(H * 0.01), prodBottom = ctaY - Math.round(H * 0.02);
+    var maxH = Math.max(1, prodBottom - prodTop), maxW = Math.round(W * 0.78);
+    var prodH = Math.min(maxH, Math.round(maxW / aspect)), prodW = Math.round(prodH * aspect);
+    return {
+      W: W, H: H, zone: z,
+      headline: { x: x0, y: top, w: x1 - x0, fontPx: fs, lines: headLines, h: headH },
+      benefits: { x: x0, y: top + headH + 12, w: x1 - x0, fontPx: benefitsFs, h: benH },
+      product: { cx: Math.round(W / 2), baseY: prodTop + prodH, w: prodW, h: prodH },
+      cta: { x: x0, y: ctaY, w: x1 - x0, h: ctaH },
+      benefitsFontPx: benefitsFs
+    };
+  }
+
+  // ───────── prompts do fundo (sem produto, sem texto) ─────────
+  var NEGATIVE = "no product, no text, no letters, no logos, no watermark, no price, no labels, no people, no hands, no extra objects in the centre";
+  function backdropPrompt(opt) {
+    var toks = (opt.directionIds || []).map(function (id) {
+      var t = DIRECTION_TOKENS.filter(function (x) { return x[0] === id; })[0];
+      return t ? t[2] : null;
+    }).filter(Boolean).slice(0, 3);
+    var st = STYLES[opt.style] || STYLES.solido;
+    var f = FORMATS[opt.fmt] || FORMATS["9:16"];
+    return "Empty premium studio set for commercial product photography, " + st.prompt + ". " +
+      (toks.length ? toks.join(", ") + ". " : "") +
+      "Clear empty area in the centre at about 60% of the height reserved for a product placed later; soft key light from the top, gentle rim light, realistic contact surface. " +
+      "Shot like a Sony A7 IV with 85mm f/1.4 lens, shallow depth of field, high dynamic range, premium look. " +
+      "Composition for " + f.w + "x" + f.h + " frame. Negative: " + NEGATIVE + ".";
+  }
+
+  // ───────── custos (USD) ─────────
+  // FLUX.2 Edit: US$ 0,012 por megapixel de ENTRADA (redimensionada a 1 MP) + SAÍDA (fal.ai/models/fal-ai/flux-2/edit, verificado em 2026-12-17).
+  // Nano Banana Pro Edit: US$ 0,15 por imagem (fal.ai/pricing, verificado em 2026-12-17).
+  var PRICE = { flux2PerMp: 0.012, nbpPerImage: 0.15, birefnetEst: 0.01, visionEst: 0.01 };
+  function fluxUsd(w, h) { return Math.round((PRICE.flux2PerMp * ((w * h) / 1e6 + 1)) * 10000) / 10000; }
+  function backdropUsd(engine, fmt) {
+    var f = FORMATS[fmt];
+    if (!f) throw new Error("FORMATO_INVALIDO");
+    return engine === "premium" ? PRICE.nbpPerImage : fluxUsd(f.w, f.h);
+  }
+  function quote(opts) {
+    var lines = [];
+    (opts.formats || []).forEach(function (fmt) {
+      lines.push({ step: "Fundo " + fmt, engine: opts.engine, usd: backdropUsd(opts.engine, fmt) });
+    });
+    if (opts.cutout) lines.push({ step: "Recorte BiRefNet", usd: PRICE.birefnetEst, note: "estimativa; só se não houver recorte na Biblioteca" });
+    if (opts.vision) lines.push({ step: "Vision AI (fidelidade)", usd: PRICE.visionEst, note: "estimativa; reconciliada com o custo real retornado" });
+    var total = Math.round(lines.reduce(function (s, l) { return s + l.usd; }, 0) * 10000) / 10000;
+    return { lines: lines, totalUsd: total };
+  }
+
+  // Decisão de orçamento (pura). spent/* são somas já registradas; est é o custo do passo.
+  function budgetDecision(o) {
+    var cap = Number(o.capUsd), perRun = Number(o.perRunUsd || 0), est = Number(o.estUsd);
+    if (!(cap > 0)) return { ok: false, code: "BUDGET_NOT_CONFIGURED", status: 402 };
+    if (!(est >= 0)) return { ok: false, code: "EST_INVALIDO", status: 400 };
+    if (Number(o.spentPoolUsd || 0) + est > cap + 1e-9) return { ok: false, code: "BUDGET_POOL_EXCEEDED", status: 402 };
+    if (perRun > 0 && Number(o.spentRunUsd || 0) + est > perRun + 1e-9) return { ok: false, code: "BUDGET_RUN_EXCEEDED", status: 402 };
+    return { ok: true };
+  }
+
+  // Chave de cache determinística (FNV-1a 32 em duas sementes) — idêntica no navegador e no servidor.
+  function hashKey(obj) {
+    var s = JSON.stringify(obj, Object.keys(obj).sort());
+    var h1 = 0x811c9dc5, h2 = 0x01000193 ^ 0x5bd1e995;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ c, 0x5bd1e995) >>> 0;
+    }
+    return ("00000000" + h1.toString(16)).slice(-8) + ("00000000" + h2.toString(16)).slice(-8);
+  }
+
+  var api = {
+    FORMATS: FORMATS, FORMAT_KEYS: FORMAT_KEYS, safeZone: safeZone,
+    DIRECTION_TOKENS: DIRECTION_TOKENS, DIRECTIONS: DIRECTIONS, DIRECTION_LABELS: DIRECTION_LABELS, STYLES: STYLES, tokensFor: tokensFor,
+    claimIssues: claimIssues, buildCopy: buildCopy, buildCta: buildCta,
+    computeLayout: computeLayout, estLines: estLines,
+    backdropPrompt: backdropPrompt, NEGATIVE: NEGATIVE,
+    PRICE: PRICE, fluxUsd: fluxUsd, backdropUsd: backdropUsd, quote: quote, budgetDecision: budgetDecision,
+    hashKey: hashKey
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.NXStudio = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

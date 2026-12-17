@@ -11,5 +11,6 @@ console.log("✔ node --check concluído");
 [["run.js"], ["browser.cjs"], ["integration-plan.cjs"], ["regress-v901.cjs"], ["regress-v100-hand.cjs"], ["e2e-recovery.cjs"], ["e2e-resume.cjs"], ["e2e-script.cjs"], ["e2e-finalize.cjs"], ["audio-selftest.cjs"], ["ugc.cjs"], ["narration-gate.cjs"], ["ugc-server.cjs"], ["ugc-client.cjs"]].forEach((a) => run("tests/" + a[0], ["tests/" + a[0]]));
 /* módulos isolados do vídeo oculto: motor visual, narração/legendas (legacy + TikTok Shop) e motor AIDA — raiz do repositório */
 ["test-hidden-prompt.js", "test-hidden-narration.js", "test-hidden-aida.js", "test-hidden-p10.js"].forEach((f) => run(f, [f]));
+["studio.cjs", "studio-browser.cjs"].forEach((f) => run("tests/" + f, ["tests/" + f])); /* Creative Studio V1.0: motor, rota (fetch simulado) e interface (API simulada) — sem chamadas pagas */
 console.log(bad ? "\nBLOQUEADO: " + bad + " falha(s) crítica(s). NÃO fazer deploy." : "\nPRÉ-DEPLOY OK (checks automáticos; não substitui avaliação audiovisual humana).");
 process.exit(bad ? 1 : 0);

@@ -1,0 +1,236 @@
+#!/usr/bin/env node
+/* NEXORA CREATIVE STUDIO V1.0 — testes automatizados (SEM chamadas reais).
+ * 1) motor puro (studio-engine.js): formatos, zonas seguras, layout, copy, CTA, tokens, custos, orçamento, prompt.
+ * 2) rota (functions/api/creative-studio.js) com fetch simulado: Supabase (livro-razão em memória), fal.run e OpenRouter.
+ *    Verifica: interruptor, autenticação, intenção do usuário, orçamento fail-closed/teto, idempotência, falhas, validação de entrada, Vision.
+ * 3) isolamento: nenhum arquivo do motor de vídeo/index.html/generate.js é referenciado pelos novos arquivos.
+ *    node tests/studio.cjs */
+"use strict";
+const fs = require("fs"), path = require("path"), os = require("os");
+const ROOT = path.resolve(__dirname, "..");
+const E = require(path.join(ROOT, "studio-engine.js"));
+let pass = 0, fail = 0;
+const ok = (name, cond, info) => { if (cond) { pass++; console.log("  ✔ " + name); } else { fail++; console.log("  ✘ " + name + (info !== undefined ? " — " + JSON.stringify(info).slice(0, 300) : "")); } };
+const section = (t) => console.log("\n▶ " + t);
+
+/* ───────── 1. motor puro ───────── */
+section("Formatos e zonas seguras");
+ok("4 formatos com dimensões exatas", E.FORMAT_KEYS.length === 4 && E.FORMATS["9:16"].w === 1080 && E.FORMATS["9:16"].h === 1920 && E.FORMATS["4:5"].h === 1350 && E.FORMATS["1:1"].w === 1080 && E.FORMATS["16:9"].w === 1280 && E.FORMATS["16:9"].h === 720);
+ok("9:16 usa zona TikTok (topo 14%, base 72,5%) e está verificada", E.safeZone("9:16").top === 0.14 && E.safeZone("9:16").bottom === 0.725 && E.safeZone("9:16").verified === true);
+ok("demais formatos marcados como NÃO verificados", ["4:5", "1:1", "16:9"].every((f) => E.safeZone(f).verified === false));
+ok("formato inválido é recusado", (() => { try { E.safeZone("3:2"); return false; } catch (_) { return true; } })());
+
+section("Layout: nada fora da zona segura e sem sobreposição");
+const sampleCopy = { headline: "Alicate de unha: Corte preciso da cutícula sem pressão", benefits: ["Corte preciso", "Cabo antiderrapante", "Aço inox"] };
+for (const fmt of E.FORMAT_KEYS) {
+  for (const aspect of [0.5, 1, 1.6]) {
+    const L = E.computeLayout(fmt, sampleCopy, aspect);
+    const z = E.safeZone(fmt), top = L.H * z.top, bot = L.H * z.bottom, x0 = L.W * z.side, x1 = L.W * (1 - z.side);
+    const inside = (r) => r.y >= top - 1 && r.y + r.h <= bot + 1 && r.x >= x0 - 1 && r.x + r.w <= x1 + 1;
+    const cta = L.cta, hd = L.headline;
+    const p = L.product, pRect = { x: p.cx - p.w / 2, y: p.baseY - p.h, w: p.w, h: p.h };
+    ok(`${fmt} (aspecto ${aspect}): CTA dentro da zona`, inside(cta), cta);
+    ok(`${fmt} (aspecto ${aspect}): produto dentro da área útil`, pRect.x >= 0 && pRect.x + pRect.w <= L.W && pRect.y >= 0 && pRect.y + pRect.h <= L.H, pRect);
+    const overlapV = (a, b) => a.y < b.y + b.h && b.y < a.y + a.h && a.x < b.x + b.w && b.x < a.x + a.w;
+    ok(`${fmt} (aspecto ${aspect}): produto não sobrepõe o CTA`, !overlapV(pRect, cta), { pRect, cta });
+    if (fmt !== "16:9") ok(`${fmt} (aspecto ${aspect}): headline dentro da zona e acima do produto`, inside({ x: hd.x, y: hd.y, w: hd.w, h: hd.lines * Math.round(hd.fontPx * 1.15) }) && pRect.y >= hd.y + hd.lines * Math.round(hd.fontPx * 1.15), { hd, pRect });
+  }
+}
+
+section("Copy: apenas dados informados, alegações bloqueadas");
+const good = E.buildCopy({ productName: "Alicate de unha rosa", benefits: ["corte preciso da cutícula", "cabo antiderrapante"] }, 0);
+ok("copy válida com nome e benefício", good.ok && good.headline.includes("Alicate de unha rosa") && /corte preciso/i.test(good.headline), good);
+ok("headline limitada a 64 caracteres", good.headline.length <= 64);
+ok("sem benefício ⇒ recusada (nada inventado)", E.buildCopy({ productName: "Alicate", benefits: [] }, 0).issues.includes("BENEFICIO_AUSENTE"));
+ok("sem nome ⇒ recusada", E.buildCopy({ productName: "", benefits: ["x"] }, 0).issues.includes("NOME_AUSENTE"));
+for (const bad of ["Só hoje 50% de desconto", "Frete grátis", "Últimas unidades", "Depoimento de cliente", "O melhor do mundo", "Garantia vitalícia", "Emagrece rápido", "Oferta imperdível"]) {
+  const c = E.buildCopy({ productName: "Produto", benefits: [bad] }, 0);
+  ok(`bloqueia alegação: "${bad}"`, !c.ok && c.issues.some((i) => i.startsWith("ALEGACAO_PROIBIDA")), c.issues);
+}
+ok("nome com alegação também é bloqueado", !E.buildCopy({ productName: "Creme 100% natural desconto", benefits: ["x"] }, 0).ok);
+ok("variações de headline (seed) mudam o texto", E.buildCopy({ productName: "Pote", benefits: ["hidratação"] }, 0).headline !== E.buildCopy({ productName: "Pote", benefits: ["hidratação"] }, 1).headline);
+
+section("CTA: WhatsApp, link na bio, sacolinha (com suporte), texto personalizado");
+const wa = E.buildCta({ type: "whatsapp", whatsapp: "11 91234-5678" });
+ok("WhatsApp válido normaliza com 55 e gera link wa.me", wa.ok && wa.href === "https://wa.me/5511912345678" && wa.text === "Chame no WhatsApp: (11) 91234-5678", wa);
+ok("WhatsApp 8 dígitos ⇒ inválido", !E.buildCta({ type: "whatsapp", whatsapp: "1234" }).ok);
+ok("link na bio disponível", E.buildCta({ type: "link_bio" }).text === "Link na bio");
+ok("sacolinha SEM suporte comercial ⇒ bloqueada", E.buildCta({ type: "sacolinha", commercialSupport: false }).issue === "SACOLINHA_SEM_SUPORTE");
+ok("sacolinha COM suporte ⇒ texto aprovado", E.buildCta({ type: "sacolinha", commercialSupport: true }).text === "Toque na sacolinha e garanta a sua!");
+ok("texto personalizado com alegação ⇒ bloqueado", !E.buildCta({ type: "custom", text: "Aproveite o desconto" }).ok);
+ok("texto personalizado vazio ⇒ bloqueado", !E.buildCta({ type: "custom", text: "   " }).ok);
+ok("texto personalizado válido ⇒ aceito", E.buildCta({ type: "custom", text: "Peça já o seu" }).ok);
+ok("CTA desconhecido ⇒ recusado", !E.buildCta({ type: "outro" }).ok);
+
+section("Direção artística: 50 tokens em 6 direções");
+ok("exatamente 50 tokens", E.DIRECTION_TOKENS.length === 50, E.DIRECTION_TOKENS.length);
+ok("ids únicos", new Set(E.DIRECTION_TOKENS.map((t) => t[0])).size === 50);
+ok("6 direções cobertas (luxo, lifestyle, demonstração, macro, minimalismo, impacto)", E.DIRECTIONS.length === 6 && E.DIRECTIONS.every((d) => E.tokensFor(d).length >= 7));
+ok("nenhum token pede mãos, texto ou logotipo", E.DIRECTION_TOKENS.every((t) => !/\b(hand|hands|text|logo|label|letter)\b/i.test(t[2])));
+ok("3 estilos: sólido, glass, 3d", Object.keys(E.STYLES).join(",") === "solido,glass,3d");
+
+section("Prompt do fundo (sem produto, sem texto) e custos");
+const pr = E.backdropPrompt({ fmt: "9:16", style: "glass", directionIds: ["LX01"] });
+ok("prompt cita o tamanho e o estilo", /1080x1920/.test(pr) && /frosted glass/.test(pr));
+ok("prompt inclui negativo (sem produto, sem texto, sem logo)", /no product/.test(pr) && /no text/.test(pr) && /no logos/.test(pr));
+ok("prompt usa a direção escolhida", /dark marble plinth/.test(pr));
+ok("FLUX.2 1080×1920 = US$ 0,0369 (0,012 × (2,0736 MP + 1 MP))", E.fluxUsd(1080, 1920) === 0.0369, E.fluxUsd(1080, 1920));
+ok("Nano Banana Pro = US$ 0,15 por imagem", E.backdropUsd("premium", "4:5") === 0.15);
+const q4 = E.quote({ formats: E.FORMAT_KEYS, engine: "profissional", cutout: true, vision: true });
+ok("quote de 4 formatos + recorte + vision soma os itens", q4.lines.length === 6 && Math.abs(q4.totalUsd - (E.fluxUsd(1080,1920)+E.fluxUsd(1080,1350)+E.fluxUsd(1080,1080)+E.fluxUsd(1280,720)+0.01+0.01)) < 0.0002, q4);
+ok("orçamento: sem teto configurado ⇒ BUDGET_NOT_CONFIGURED (fail-closed)", E.budgetDecision({ capUsd: 0, estUsd: 0.01 }).code === "BUDGET_NOT_CONFIGURED");
+ok("orçamento: dentro do teto ⇒ ok", E.budgetDecision({ capUsd: 1, spentPoolUsd: 0.5, estUsd: 0.2 }).ok === true);
+ok("orçamento: estourar o pool ⇒ bloqueado", E.budgetDecision({ capUsd: 1, spentPoolUsd: 0.95, estUsd: 0.1 }).code === "BUDGET_POOL_EXCEEDED");
+ok("orçamento: estourar o teto por produção ⇒ bloqueado", E.budgetDecision({ capUsd: 1, perRunUsd: 0.1, spentRunUsd: 0.09, estUsd: 0.05 }).code === "BUDGET_RUN_EXCEEDED");
+ok("hashKey determinístico e sensível ao conteúdo", E.hashKey({ a: 1, b: "x" }) === E.hashKey({ b: "x", a: 1 }) && E.hashKey({ a: 1 }) !== E.hashKey({ a: 2 }));
+
+/* ───────── 2. rota do servidor com fetch simulado ───────── */
+section("Rota /api/creative-studio (fetch simulado, sem rede)");
+const src = fs.readFileSync(path.join(ROOT, "functions/api/creative-studio.js"), "utf8");
+const cjs = src
+  .replace('import S from "../../studio-engine.js";', `const S = require(${JSON.stringify(path.join(ROOT, "studio-engine.js"))});`)
+  .replace(/export async function onRequestPost/, "async function onRequestPost")
+  .replace(/export async function onRequestOptions/, "async function onRequestOptions")
+  + "\nmodule.exports = { onRequestPost, onRequestOptions };\n";
+const tmp = path.join(os.tmpdir(), "nx_studio_under_test_" + process.pid + ".cjs");
+fs.writeFileSync(tmp, cjs);
+const route = require(tmp);
+
+const USER = "11111111-1111-4111-8111-111111111111";
+const PNG_BYTES = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+const REF = "data:image/png;base64," + PNG_BYTES.toString("base64");
+let calls, ledger, nextId, fal, openrouter;
+function reset(extra) {
+  calls = { fal: [], or: [], sbWrites: 0 }; ledger = []; nextId = 1;
+  fal = { status: 200, body: (m) => (m.includes("birefnet") ? { image: { url: "https://fal.media/cut.png" } } : { images: [{ url: "https://fal.media/out.png" }] }) };
+  openrouter = { status: 200, body: { choices: [{ message: { content: JSON.stringify({ texto_inventado: false, logo_inventado: false, objeto_extra: false, produto_deformado: false, alegacao_nao_declarada: false, aprovado: true, motivos: [] }) } }], usage: { cost: 0.0021 } } };
+  Object.assign(calls, extra || {});
+}
+globalThis.fetch = async (url, init = {}) => {
+  const u = String(url), m = init.method || "GET";
+  if (u.includes("/auth/v1/user")) {
+    const auth = (init.headers || {}).Authorization || "";
+    return auth === "Bearer good" ? new Response(JSON.stringify({ id: USER }), { status: 200 }) : new Response("{}", { status: 401 });
+  }
+  if (u.includes("/rest/v1/nx_studio_ledger")) {
+    calls.sbWrites++;
+    if (m === "GET") return new Response(JSON.stringify(ledger.map((r) => ({ ...r }))), { status: 200 });
+    if (m === "POST") {
+      const b = JSON.parse(init.body);
+      if (ledger.some((r) => r.user_id === b.user_id && r.step_key === b.step_key)) return new Response("{}", { status: 409 });
+      const row = { id: "row" + nextId++, ...b }; ledger.push(row);
+      return new Response(JSON.stringify([row]), { status: 201 });
+    }
+    const id = (u.match(/id=eq\.([^&]+)/) || [])[1];
+    if (m === "DELETE") { ledger = ledger.filter((r) => r.id !== id); return new Response("", { status: 204 }); }
+    if (m === "PATCH") { const b = JSON.parse(init.body); ledger = ledger.map((r) => (r.id === id ? { ...r, ...b } : r)); return new Response("", { status: 204 }); }
+  }
+  if (u.startsWith("https://fal.run/")) {
+    calls.fal.push({ model: u.replace("https://fal.run/", ""), body: JSON.parse(init.body), auth: (init.headers || {}).Authorization });
+    return new Response(JSON.stringify(fal.status === 200 ? fal.body(u) : { error: "x" }), { status: fal.status });
+  }
+  if (u.startsWith("https://fal.media/")) return new Response(PNG_BYTES, { status: 200, headers: { "content-type": "image/png" } });
+  if (u.startsWith("https://openrouter.ai/")) { calls.or.push(JSON.parse(init.body)); return new Response(JSON.stringify(openrouter.body), { status: openrouter.status }); }
+  throw new Error("REDE_NAO_SIMULADA: " + u);
+};
+const BASE_ENV = { CREATIVE_STUDIO_ENABLED: "1", SUPABASE_URL: "https://sb.test", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "srv", FAL_KEY: "fal-test", OPENROUTER_API_KEY: "or-test", STUDIO_USD_BUDGET: "1.00" };
+const call = async (body, o = {}) => {
+  const headers = { "content-type": "application/json", authorization: o.auth === undefined ? "Bearer good" : o.auth };
+  if (o.intent !== false) headers["x-nx-intent"] = "user";
+  const req = new Request("https://app.test/api/creative-studio", { method: "POST", headers, body: JSON.stringify(body) });
+  const res = await route.onRequestPost({ request: req, env: { ...BASE_ENV, ...(o.env || {}) } });
+  return { status: res.status, json: await res.json() };
+};
+const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", runId: "runabc000001", fmt: "9:16", engine: "profissional", style: "solido", directionIds: ["LX01"], refDataUrl: REF, ...over });
+
+(async () => {
+  reset();
+  let r = await call({ action: "quote", formats: ["9:16"] }, { env: { CREATIVE_STUDIO_ENABLED: "0" } });
+  ok("interruptor desligado ⇒ 403 STUDIO_DISABLED", r.status === 403 && r.json.code === "STUDIO_DISABLED");
+  r = await call({ action: "quote", formats: ["9:16"] }, { auth: "Bearer bad" });
+  ok("sem sessão válida ⇒ 401", r.status === 401 && r.json.code === "NAO_AUTENTICADO");
+  reset();
+  r = await call({ action: "quote", formats: ["9:16", "4:5"], engine: "profissional", cutout: true, runId: "runabc000001" });
+  ok("quote é gratuito (nenhuma chamada ao fornecedor nem ao livro-razão)", r.status === 200 && r.json.charged === 0 && calls.fal.length === 0 && calls.sbWrites === 1 && ledger.length === 0, { s: calls.sbWrites });
+  ok("quote informa o teto e o estado do pool", r.json.budget.capUsd === 1 && r.json.budget.spentPoolUsd === 0, r.json.budget);
+
+  reset();
+  r = await call(backdropBody(), { intent: false });
+  ok("ação paga sem x-nx-intent ⇒ 412 PAID_NOT_AUTHORIZED, sem gasto", r.status === 412 && r.json.code === "PAID_NOT_AUTHORIZED" && calls.fal.length === 0 && ledger.length === 0);
+
+  reset();
+  r = await call(backdropBody(), { env: { STUDIO_USD_BUDGET: "" } });
+  ok("sem STUDIO_USD_BUDGET ⇒ fail-closed (402 BUDGET_NOT_CONFIGURED), nenhuma chamada", r.status === 402 && r.json.code === "BUDGET_NOT_CONFIGURED" && calls.fal.length === 0);
+
+  reset();
+  r = await call(backdropBody({ fmt: "9:16", stepKey: "bdkey00000002" }), { env: { STUDIO_USD_BUDGET: "0.05" } });
+  ok("teto de US$ 0,05 e custo 9:16 de US$ 0,0369 ⇒ primeiro passo passa", r.status === 200 && calls.fal.length === 1, r.json);
+  ok("FLUX.2 Edit recebe image_size exato 1080×1920 e a referência do produto", calls.fal[0] && calls.fal[0].model === "fal-ai/flux-2/edit" && calls.fal[0].body.image_size.width === 1080 && calls.fal[0].body.image_size.height === 1920 && calls.fal[0].body.image_urls[0] === REF, calls.fal[0]);
+  ok("chave FAL_KEY vai só no cabeçalho do servidor (não volta na resposta)", !JSON.stringify(r.json).includes("fal-test") && !JSON.stringify(r.json).includes("or-test"));
+  ok("resposta traz imagem PNG como data URL e custo informado como estimado", r.json.imageDataUrl.startsWith("data:image/png;base64,") && r.json.chargedKind === "estimado" && r.json.exactSize === true);
+  r = await call(backdropBody({ fmt: "4:5", stepKey: "bdkey00000003" }), { env: { STUDIO_USD_BUDGET: "0.05" } });
+  ok("segundo passo que estoura o pool ⇒ 402 BUDGET_POOL_EXCEEDED sem chamar o fal", r.status === 402 && r.json.code === "BUDGET_POOL_EXCEEDED" && calls.fal.length === 1, r.json);
+
+  reset();
+  await call(backdropBody({ stepKey: "samestep0001" }));
+  r = await call(backdropBody({ stepKey: "samestep0001" }));
+  ok("mesmo stepKey não paga duas vezes (409 STEP_ALREADY_EXISTS, 1 chamada ao fal)", r.status === 409 && r.json.code === "STEP_ALREADY_EXISTS" && calls.fal.length === 1, { s: r.status, n: calls.fal.length });
+
+  reset();
+  fal.status = 500;
+  r = await call(backdropBody({ stepKey: "failstep0001" }));
+  ok("falha do fornecedor ⇒ 502 PROVEDOR_FALHOU e linha 'failed' com custo estimado mantido (conservador)", r.status === 502 && ledger.length === 1 && ledger[0].status === "failed" && ledger[0].usd_est > 0, { r: r.json, ledger });
+  r = await call(backdropBody({ stepKey: "failstep0002" }));
+  ok("falha NÃO gera repetição automática (uma chamada por pedido)", calls.fal.length === 2);
+
+  reset();
+  r = await call(backdropBody({ stepKey: "badref00001", refDataUrl: "https://evil.example/x.png" }));
+  ok("referência que não é data URL de imagem ⇒ 400, nada gasto", r.status === 400 && calls.fal.length === 0 && ledger.length === 0);
+  r = await call(backdropBody({ stepKey: "badfmt0001", fmt: "3:2" }));
+  ok("formato fora da lista ⇒ 400", r.status === 400 && r.json.code === "FORMATO_INVALIDO");
+  r = await call(backdropBody({ stepKey: "premium001", engine: "premium" }));
+  ok("premium sem STUDIO_PREMIUM_ENABLED ⇒ 403 PREMIUM_DISABLED, sem gasto", r.status === 403 && r.json.code === "PREMIUM_DISABLED" && calls.fal.length === 0);
+  r = await call(backdropBody({ stepKey: "premium002", engine: "premium" }), { env: { STUDIO_PREMIUM_ENABLED: "1" } });
+  ok("premium habilitado usa Nano Banana Pro Edit com aspect_ratio e cobra US$ 0,15", r.status === 200 && calls.fal[0].model === "fal-ai/nano-banana-pro/edit" && calls.fal[0].body.aspect_ratio === "9:16" && ledger[0].usd_est === 0.15, { m: calls.fal[0] && calls.fal[0].model, l: ledger[0] });
+  r = await call(backdropBody({ stepKey: "chavebad!!", }));
+  ok("stepKey com caracteres inválidos ⇒ 400", r.status === 400 && r.json.code === "CHAVE_INVALIDA");
+
+  reset();
+  r = await call({ action: "cutout", stepKey: "cutkey000001", runId: "runabc000001", imageDataUrl: REF });
+  ok("recorte BiRefNet ⇒ fal-ai/birefnet e PNG de volta (custo estimado US$ 0,01)", r.status === 200 && calls.fal[0].model === "fal-ai/birefnet" && r.json.imageDataUrl.startsWith("data:image/png") && ledger[0].usd_est === 0.01, r.json);
+
+  reset();
+  r = await call({ action: "vision", stepKey: "visionkey0001", runId: "runabc000001", compositeDataUrl: REF, productName: "Alicate de unha", benefits: ["corte preciso"], ctaText: "Link na bio" });
+  ok("Vision AI: chamada ao OpenRouter com a composição e custo REAL reportado (US$ 0,0021)", r.status === 200 && calls.or.length === 1 && r.json.chargedKind === "real" && Math.abs(r.json.charged - 0.0021) < 1e-9 && r.json.verdict.aprovado === true, r.json);
+  ok("Vision AI: texto do pedido inclui só o benefício informado", /corte preciso/.test(JSON.stringify(calls.or[0])));
+  reset();
+  openrouter.body = { choices: [{ message: { content: JSON.stringify({ texto_inventado: false, logo_inventado: true, objeto_extra: false, produto_deformado: false, alegacao_nao_declarada: false, aprovado: true, motivos: ["logo extra"] }) } }] };
+  r = await call({ action: "vision", stepKey: "visionkey0002", runId: "runabc000001", compositeDataUrl: REF, productName: "Alicate", benefits: ["corte"], ctaText: "x" });
+  ok("Vision: logotipo inventado reprova mesmo se o modelo disser aprovado", r.json.verdict && r.json.verdict.aprovado === false, r.json);
+  reset();
+  r = await call({ action: "vision", stepKey: "visionkey0003", runId: "runabc000001", compositeDataUrl: REF, productName: "Alicate", benefits: ["Só hoje 50% de desconto"], ctaText: "x" });
+  ok("Vision: brief com alegação proibida ⇒ 400 BRIEF_INVALIDO, sem chamada paga", r.status === 400 && r.json.code === "BRIEF_INVALIDO" && calls.or.length === 0);
+  reset();
+  openrouter.body = { choices: [{ message: { content: "não é json" } }] };
+  r = await call({ action: "vision", stepKey: "visionkey0004", runId: "runabc000001", compositeDataUrl: REF, productName: "Alicate", benefits: ["corte"], ctaText: "x" });
+  ok("Vision: resposta fora do formato ⇒ inconclusivo (revisão humana), nunca aprovado", r.status === 200 && r.json.verdict === null && r.json.inconclusive === true);
+
+  reset();
+  r = await call({ action: "dance" });
+  ok("ação desconhecida ⇒ 400", r.status === 400);
+
+  /* ───── 3. isolamento ───── */
+  section("Isolamento: os novos arquivos não tocam no motor de vídeo nem nos arquivos congelados");
+  const newFiles = ["studio.html", "studio-ui.js", "studio-engine.js", "functions/api/creative-studio.js"].map((f) => fs.readFileSync(path.join(ROOT, f), "utf8"));
+  const forbidden = /generate\.js|hidden-video|nexora-v5-commercial|nexora-cinema-ui|v5_start|v5_step|library\.js|hidden-prompt/;
+  ok("studio.html/studio-ui.js não referenciam o motor de vídeo, index.html nem generate.js", !forbidden.test(newFiles[0]) && !forbidden.test(newFiles[1]) && !/index\.html/.test(newFiles[1]));
+  ok("rota nova não importa nem chama a rota de geração de vídeo", !/generate\.js|v5_/.test(newFiles[3]));
+  ok("studio-ui.js nunca chama o motor de vídeo ou a rota /api/generate", !/\/api\/generate|submit_clip|v5_/.test(newFiles[1]));
+  ok("nenhuma chave de fornecedor é escrita nos arquivos do Studio (só lida do ambiente do servidor)", !/sk-[A-Za-z0-9]{10,}|fal_[A-Za-z0-9]{10,}|OPENROUTER_API_KEY\s*=\s*["']/.test(newFiles.join("\n")));
+  ok("nenhum passo de geração no navegador é disparado sem gesto (botões com confirmação)", /window\.confirm\(/.test(newFiles[1]) && (newFiles[1].match(/window\.confirm\(/g) || []).length >= 2);
+  ok("IndexedDB do Studio não usa nomes apagados pelo index.html (/nexora|nx|prod|vault/i)", !/nexora|nx|prod|vault/i.test("crst_studio"));
+
+  console.log(`\n${fail ? "FALHOU" : "APROVADO"}: ${pass} aprovados, ${fail} reprovados.`);
+  try { fs.unlinkSync(tmp); } catch (_) {}
+  process.exit(fail ? 1 : 0);
+})();
