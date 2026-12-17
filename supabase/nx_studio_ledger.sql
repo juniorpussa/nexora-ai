@@ -18,3 +18,5 @@ create table if not exists public.nx_studio_ledger (
 create index if not exists nx_studio_ledger_run on public.nx_studio_ledger (user_id, run_id);
 alter table public.nx_studio_ledger enable row level security;
 revoke all on public.nx_studio_ledger from anon, authenticated;
+-- Privilégio do service role (rota do servidor). Idempotente; necessário mesmo com a tabela já criada.
+grant select, insert, update, delete on public.nx_studio_ledger to service_role;
