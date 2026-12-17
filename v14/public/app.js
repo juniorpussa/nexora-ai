@@ -156,13 +156,15 @@ async function init(){
    const el=add("input","",add("label",k));el.type="number";el.min=0;el.max=10;el.step=.1;comparison[k]=el;
   }
  }
- const retry=i===3&&s.candidates[0].reasons.length>0;
- const confirm=check(["Autorizo analisar as imagens e o anúncio dentro do teto aprovado.","Confirmei identidade, fatos, restrições e destino.","Conferi as cenas e autorizo a redação e a auditoria pelo Opus 4.6.",retry?"Autorizo revisar apenas o roteiro reprovado pelo Opus.":"Aprovo a seleção e autorizo uma narração.","Ouvi a narração e aprovo a voz selecionada e a composição de teste.","Assisti ao MP4 completo no celular, conferi o cinema e a mixagem e aprovo a entrega."][i],"confirm");
+ if(i===3&&(s.candidates[0].reasons.length||s.candidates[0].model!=="openai/gpt-6.2-sol")){
+  statusLine.textContent="Roteiro sem aprovação V3. Voz bloqueada.";return;
+ }
+ const confirm=check(["Autorizo analisar as imagens e o anúncio dentro do teto aprovado.","Confirmei identidade, fatos, restrições e destino.","Conferi as cenas e autorizo a redação pelo GPT-6.2 Sol Medium.","Aprovo a seleção e autorizo uma narração.","Ouvi a narração e aprovo a voz selecionada e a composição de teste.","Assisti ao MP4 completo no celular, conferi o cinema e a mixagem e aprovo a entrega."][i],"confirm");
  function next(){
   if(!confirm.checked)return report(Error("Confirme a revisão antes de continuar."));
-  submit("/advance?id="+s.id,JSON.stringify({revision:s.revision,confirm:true,retry,index:$("[name=choice]:checked")?.value,selected:[...document.querySelectorAll("[name=selected]:checked")].map(x=>+x.value),proof:!!$("[name=proof]:checked"),until:$("[type=datetime-local]")?.value?new Date($("[type=datetime-local]").value).toISOString():null,comparison:Object.fromEntries(Object.entries(comparison).map(([k,v])=>[k,+v.value])),scores:Object.fromEntries(Object.entries(scores).map(([k,v])=>[k,+v.value]))}));
+  submit("/advance?id="+s.id,JSON.stringify({revision:s.revision,confirm:true,index:$("[name=choice]:checked")?.value,selected:[...document.querySelectorAll("[name=selected]:checked")].map(x=>+x.value),proof:!!$("[name=proof]:checked"),until:$("[type=datetime-local]")?.value?new Date($("[type=datetime-local]").value).toISOString():null,comparison:Object.fromEntries(Object.entries(comparison).map(([k,v])=>[k,+v.value])),scores:Object.fromEntries(Object.entries(scores).map(([k,v])=>[k,+v.value]))}));
  }
- const btn=add("button",["Analisar anúncio","Analisar cenas","Redigir e auditar",retry?"Revisar roteiro":"Gerar voz","Compor na resolução original","Liberar download"][i]);
+ const btn=add("button",["Analisar anúncio","Analisar cenas","Redigir e auditar","Gerar voz","Compor comercial","Liberar download"][i]);
  btn.onclick=()=>next();
  if(!s.enabled&&i<4){btn.disabled=true;statusLine.textContent="IA bloqueada até validar tarifas, acesso à mídia e aprovação do orçamento deste projeto."}
 }

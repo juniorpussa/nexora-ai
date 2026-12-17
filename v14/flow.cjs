@@ -24,7 +24,8 @@ async function analyze(s,ai){
  need(images.length,"FOTOS_OBRIGATÓRIAS");
  const docs=page.record?.documents||[];
  need(docs.every(hash=>images.some(i=>i.original===hash)),"DOCUMENTO_AUSENTE");
- const result=await Policy.request(s,ai,{title:s.title,page:{text:page.text,productId:page.record?.productId,dados:commercialData(page.record),selectedSku:page.record?.selectedSku},documentationIndexes:images.flatMap((x,i)=>docs.includes(x.original)?[i]:[]),notasAuxiliares:s.listing,capture:s.capture,fields});
+ const result=await ai.chat(vision,
+  "Analise apenas as fontes e imagens. Sem roteiro. Fotos e documentos primeiro, depois quadros em ordem. JSON: matches e hasCommercialCaptions booleanos, observations (string por foto), frames (description e boxes de rostos, textos e produto em 1080x1920 por quadro), facts (key de fields, value literal, evidence literal, origin -1 para página com classification fonte ou índice de foto desde zero com classification embalagem ou documentação).",{title:s.title,page:{text:page.text,productId:page.record?.productId,dados:commercialData(page.record),selectedSku:page.record?.selectedSku},documentationIndexes:images.flatMap((x,i)=>docs.includes(x.original)?[i]:[]),notasAuxiliares:s.listing,capture:s.capture,fields},[...images.map(x=>x.originalFile||x.file),...s.base.frames.map(x=>x.file)],4096);
  Policy.receipt(result);
  need(result.matches===true&&result.observations?.length===images.length&&result.observations.every(x=>typeof x==="string"&&x.trim())&&Array.isArray(result.facts),"IMAGENS_INCOMPLETAS");
  const facts=result.facts.filter(f=>fields.includes(f.key)&&typeof f.value==="string"&&f.value.trim()&&typeof f.evidence==="string"&&f.evidence.trim()&&Number.isInteger(f.origin)&&f.origin>=-1&&f.origin<images.length);
@@ -47,7 +48,7 @@ async function consolidate(s,b,ai){
   return (await G.prepare({...input,sources:[...sources,C.source("manual",{scene})],review:{...review,scene}})).context;
  }
  const data=s.productAnalysis;
- need(data.script&&data.audit,"PROJETO_ANTERIOR_SEM_NOVA_CHAMADA");
+ Policy.receipt(data);
  need(data.hasCommercialCaptions===false,"BASE_COM_LEGENDAS_OU_INCONCLUSIVA");
  need(data.matches===true&&data.frames?.length===frames.length,"CENAS_INCOMPATÍVEIS");
  const scenes=frames.map(({start,end,time},i)=>{
@@ -69,9 +70,10 @@ async function advance(s,b,ai,dir){
  if(s.stage==="importado")need(b.confirm===true,"APROVAÇÃO_NECESSÁRIA");
  if(s.stage==="importado")return analyze(s,ai);
  if(s.stage==="produto")return consolidate(s,b,ai);
- if(b.retry&&s.stage==="roteiro"&&b.confirm===true)return Policy.refine(s,ai);
+
  need(!b.retry,"RODADA_ENCERRADA");
- if(s.stage==="cenas"){need(b.confirm===true,"APROVAÇÃO_NECESSÁRIA");return Policy.compose(s,ai)}
+ if(s.stage==="cenas"){need(b.confirm===true,"APROVAÇÃO_NECESSÁRIA");return Policy.composeSol(s,ai)}
+ need(s.candidates?.[0]?.model==="openai/gpt-6.2-sol","REVISÃO_SOL_NECESSÁRIA");
  Policy.verify(s);
  await ai.authenticate(s);
  need(b.confirm===true,"APROVAÇÃO_NECESSÁRIA");
@@ -87,13 +89,17 @@ async function advance(s,b,ai,dir){
  if(s.stage==="voz"){
   const v=s.samples[b.index],p=s.p;
   need(v&&pass(b.scores,vocal),"AVALIAÇÃO_VOCAL");
-  const words=G.speech(p,s.script,{...v,review:b.scores});
+  const aligned=P.spokenWords(s.script,v.words);
+  const tokens=aligned.map(w=>w.word.replaceAll(" ","_"));
+  const verified=G.speech(p,tokens.join(" "),{...v,words:aligned.map((w,i)=>({...w,word:tokens[i]})),review:b.scores});
+  const words=verified.map((w,i)=>({...w,word:aligned[i].word}));
   const [lo,hi]=D.plan(p).timing.voice_target_s;
   need(words.at(-1).end-words[0].start>=lo-.04&&words.at(-1).end<=hi+.01,"RITMO_FORA_DA_DURAÇÃO");
   need(words.every((w,i)=>!i||w.start-words[i-1].end<=.45),"PAUSA_EXCESSIVA");
-  const sub=require("./captions.cjs").build(words,p.cta,p.platform,s.scenes,p.duration,{...s.base,productTitle:s.title});
+  const delivery=P.deliveryProfile(s.base);
+  const sub=require("./captions.cjs").build(words,p.cta,p.platform,s.scenes,p.duration,delivery);
   need(sub.cues.every((c,i)=>c.end>c.start&&(!i||c.start>=sub.cues[i-1].end)),"SOBREPOSIÇÃO");
-  const m={version:"13.4",delivery:{width:s.base.width,height:s.base.height,fps:s.base.fps,cuts:s.base.cuts},contextHash:await C.hash(p),assHash:await C.hash(sub.ass),approvedHash:s.base.hash,voiceHash:v.sha256,scriptApproved:true,voiceApproved:true,mixApproved:true,script:s.script,platform:p.platform,destination:p.destination,cta:p.cta,words,scenes:s.scenes,duration:p.duration};
+  const m={version:"13.4",delivery,contextHash:await C.hash(p),assHash:await C.hash(sub.ass),approvedHash:s.base.hash,voiceHash:v.sha256,scriptApproved:true,voiceApproved:true,mixApproved:true,script:s.script,platform:p.platform,destination:p.destination,cta:p.cta,words,scenes:s.scenes,duration:p.duration};
   const out=path.join(dir,crypto.randomUUID()+".review.mp4");
   require("./providers.cjs").verified(ai,s);
   grants.set(m.delivery,Source.hash(m));
@@ -101,7 +107,7 @@ async function advance(s,b,ai,dir){
   const dst=P.inspect(out,m.delivery);
   need(dst.a.codec_name==="aac","AAC_OBRIGATÓRIO");
   need(Math.abs(+dst.a.duration-Number(dst.v.duration))<=.05,"SINCRONIA_MP4");
-  audit.cueMap=sub.cues.map(({start,end,xPx,yPx,fontPx,kind})=>({start,end,x:Math.round(xPx*s.base.width/sub.width),y:Math.round(yPx*s.base.height/sub.height),font:fontPx*s.base.height/sub.height,kind}));
+  audit.cueMap=sub.cues.map(({start,end,xPx,yPx,fontPx,kind})=>({start,end,x:Math.round(xPx*delivery.width/sub.width),y:Math.round(yPx*delivery.height/sub.height),font:fontPx*delivery.height/sub.height,kind}));
   audit.audioCodec=dst.a.codec_name;audit.ptsVerified=true;audit.timebase=dst.v.avg_frame_rate;
   const file=audit.outputHash+".mp4";
   fs.renameSync(out,path.join(dir,file));

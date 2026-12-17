@@ -156,9 +156,9 @@ async function textOnly(store,owner,row,dir){
  const permit=JSON.parse(fs.readFileSync(file,'utf8'));
  need(permit.id===id&&permit.revision===row.revision&&permit.digest===hash(state)&&
   state.stage==='cenas'&&process.env.OPENROUTER_API_KEY,'AUTORIZAÇÃO_TEXTUAL');
- need(!permit.model||[priority[0],'openai/gpt-6.2-sol'].includes(permit.model),'MODELO_NÃO_AUTORIZADO');
+ need(permit.model==='openai/gpt-6.2-sol','MODELO_NÃO_AUTORIZADO');
  need(!state.pending&&!state.processing&&!state.loading&&state.p?.pageHash&&state.p.pageHash===state.page?.digest,'FICHA_DIVERGENTE');
- const job=permit.model==='openai/gpt-6.2-sol'?solPlan(state.p,permit.catalog,permit.limit):trio(state,permit.catalog,permit.limit);
+ const job=solPlan(state.p,permit.catalog,permit.limit);
  need(job.cacheKey===permit.cacheKey,'PEDIDO_DIVERGENTE');
  const data=await store.once({owner,id,kind:job.model,fingerprint:job.cacheKey,reserve:job.reserve,
   limit:permit.limit,allow:true},async()=>{
@@ -176,9 +176,17 @@ async function textOnly(store,owner,row,dir){
   need(result.model===job.model&&result.id&&Number.isFinite(actual)&&actual>=0&&actual<=job.reserve,'RECIBO');
   return {result,actual,reference:result.id};
  });
- return {options:validateTrio(state.p,data,job.single),model:data.model,cost:data.usage.cost,requestHash:job.cacheKey};
+ return {options:validateTrio(state.p,data,true),model:data.model,cost:data.usage.cost,requestHash:job.cacheKey};
 }
-Object.assign(module.exports,{trio,validateTrio,textOnly});
+function solResult(data,fingerprint){
+ need(data.model==='openai/gpt-6.2-sol'&&data.id&&Number.isFinite(data.usage?.cost),'RECIBO');
+ const choice=data.choices?.[0];
+ need(choice?.finish_reason==='stop','SAÍDA_INTERROMPIDA');
+ const {script,refs}=require('./sales-response.cjs').validate(JSON.parse(choice.message.content));
+ return {script,refs,_receipt:{model:data.model,id:data.id,fingerprint,
+  actual:data.usage.cost,inputTokens:data.usage.prompt_tokens,outputTokens:data.usage.completion_tokens}};
+}
+Object.assign(module.exports,{trio,validateTrio,textOnly,solResult});
 
 // Perfil exclusivo da homologação Sol. Sem troca ou nova tentativa.
 function solPlan(p,catalog,limit){

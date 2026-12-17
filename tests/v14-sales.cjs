@@ -56,12 +56,13 @@ const script={pattern:'N47',strategy:'P05',strategyReason:'meta e rotina de trei
  desire:'cem por cento creatina monohidratada!',cta:P.cta('tiktok'),refs:[value]};
 const copy={script:[script.hook,script.interest,script.desire,script.cta].join(' '),refs:['F1']};
 let calls=0;
-const ai={chat:async(model,task,input,files)=>{
+const solAnswer=copy=>({...copy,_receipt:{model:B.sol,id:'mock-sol',actual:0,fingerprint:'mock-only'}});
+const ai={sol:async()=>solAnswer(copy),chat:async(model,task,input,files)=>{
  calls++;assert.equal(model,B.judge);assert.equal(S.version,'sales-3.0');
  assert.deepEqual(files,['photo.jpg','frame.jpg']);assert.equal(input.page.text,page.text);
  assert(!task.includes('P05')&&!task.includes('strategyAnalysis')&&!input.schema);
  return {matches:true,hasCommercialCaptions:false,observations:['embalagem'],frames:[{description:'produto em cena',boxes:[]}],
- facts:[{key:'features',value,origin:-1,evidence:description,classification:'fonte'}],copy,
+ facts:[{key:'features',value,origin:-1,evidence:description,classification:'fonte'}],
  _receipt:{model,id:'local-fixture',fingerprint:'fixture',actual:0}};
 }};
 (async()=>{
@@ -78,10 +79,12 @@ const ai={chat:async(model,task,input,files)=>{
  assert.equal(state.sales.characters,copy.script.length);
  assert.equal(c.script,copy.script);
  assert.equal(c.c.pattern,'N47');
- assert.deepEqual(state.productAnalysis.copy,copy);
+ assert(!state.productAnalysis.copy);
+ assert.equal(c.model,'openai/gpt-6.2-sol');
+ assert.equal(state.textReview.options[0].approved,false);
  assert(!state.productAnalysis.audit);
  assert(Math.abs(S.estimate(require('../v14/gold-history.json').calibration[0].script).seconds-9.51)<.1);
- assert.equal(state.sales.cost,0);assert(Number.isFinite(state.sales.ms));
+ assert.equal(state.sales.cost,0);assert.equal(state.sales.ms,null);
  // Fronteiras reais com respostas de teste identificadas, sem áudio ou renderização.
  const lib=S.original();
  assert.deepEqual([Object.keys(lib.categories).length,Object.keys(lib.templates).length,lib.angles.length,lib.styles.length],[14,17,10,28]);
@@ -104,6 +107,21 @@ const ai={chat:async(model,task,input,files)=>{
   speak:async (model,text)=>{assert.equal(text,trace.original);return {fixture:true,text}}
  });
  assert.equal(simulated.samples[0].text,copy.script);
+ assert.equal(simulated.voiceProfile.speed,1.57);
+ assert.equal(simulated.voiceProfile.emotion,'happy');
+ assert.equal(simulated.voiceProfile.gender,'male');
+ const renderer=require('../tools/post-132.cjs');
+ assert.equal(require('../v14/mix.cjs').speechRate,1.1);
+ assert.deepEqual(renderer.spokenWords('cem por cento',[{word:'100%',start:1,end:2}]),[{word:'cem por cento',start:1,end:2}]);
+ assert.throws(()=>renderer.spokenWords('cem por cento',[{word:'90%'}]),/MISMATCH/);
+ for(const seconds of [10,15,20,30]){
+  const delivery=renderer.deliveryProfile({width:720,height:1280,fps:'24/1',cuts:[0,seconds]});
+  const dst={v:{width:1080,height:1920,duration:seconds,avg_frame_rate:'30/1',codec_name:'h264',pix_fmt:'yuv420p'},pts:Array.from({length:seconds*30},(_,i)=>i/30)};
+  assert.equal(delivery.fullHD,true);
+  renderer.verify({v:{duration:seconds}},dst,delivery);
+  dst.pts.pop();
+  assert.throws(()=>renderer.verify({v:{duration:seconds}},dst,delivery),/FORMAT_CHANGED/);
+ }
  const words=require('../hidden-narration-engine').estimateWords(simulated.script,9.5,.05);
  assert.equal(words.map(w=>w.word).join(' '),copy.script);
  const sub=require('../v14/captions.cjs').build(words,state.p.cta,'tiktok',state.scenes,10,{width:1080,height:1920,fps:30});
@@ -127,26 +145,12 @@ const ai={chat:async(model,task,input,files)=>{
  }
  }
  assert.equal(calls,1);
- const bad=structuredClone(scenes);
- bad.productAnalysis.copy.script=copy.script.replace(script.desire,'Resultado garantido!');
- const rejected=await step(bad);
+ const rejected=await F.advance(scenes,{confirm:true},{sol:async()=>solAnswer({...copy,script:copy.script.replace(script.desire,'Resultado garantido!')})});
  assert(rejected.candidates[0].reasons.length);
  assert.throws(()=>P.verify(rejected),/REPROVADO/);
- let repairs=0;
- const repair={chat:async(model,task,input,files)=>{
-  assert.deepEqual(files,[]);assert(input.previous.errors.length);
-  assert(input.facts.some(row=>row[2]===value));
-  repairs++;
-  return {...copy,_receipt:{model,id:'fixture2',fingerprint:'second',actual:0}};
- }};
- const revised=await F.advance(rejected,{confirm:true,retry:true},repair);
- assert.equal(P.verify(revised),c.script);
- await assert.rejects(P.refine(revised,repair),/RODADA/);
- assert.equal(repairs,1);
- assert.equal(revised.revisions[0].script,rejected.candidates[0].script);
- assert.equal(revised.revisions[0].next,copy.script);
- const tampered=structuredClone(revised);
+ await assert.rejects(F.advance(rejected,{confirm:true,retry:true},ai),/RODADA/);
+ const tampered=structuredClone(state);
  tampered.candidates[0].script+=' teste';
  assert.throws(()=>P.verify(tampered),/REPROVADO/);
- console.log(focused?'SIMULAÇÃO V3: fontes, histórico, fallback, revisão, voz simulada, legendas e orçamento OK':'240 cenários de entrada, 319 hashes e proteções adicionais, uma chamada simulada e correção excepcional simulada, CTA, duração, integridade e bloqueios OK');
+ console.log(focused?'SIMULAÇÃO V3: fontes, histórico, fallback, bloqueio de revisão automática, voz simulada, legendas e orçamento OK':'240 cenários de entrada, 319 hashes e proteções adicionais, análise e Sol simulados sem correção automática, CTA, duração, integridade e bloqueios OK');
 })().catch(e=>{console.error(e);process.exitCode=1});

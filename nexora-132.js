@@ -191,6 +191,20 @@ if(typeof window!=="undefined"&&window.NXCapture134&&window.fetch){
    }
    window.addEventListener("message",receive);
   };
+  // Na homologação, o botão principal continua no mesmo projeto e usa o
+  // compositor V14. Nunca envia o texto aprovado ao sintetizador legado.
+  window.addEventListener("click",e=>{
+   if(!e.target.closest?.("#btnBuild,#btnBuildMirror,#btnDockBuild"))return;
+   const v=window.__nxSalesV3,get=id=>document.getElementById(id)?.value;
+   const id=v?.id||new URLSearchParams(location.search).get("nx14Project");
+   // Sem base ou projeto V14, preservar a criação e a retomada das cenas.
+   if(!id&&!v&&!document.getElementById("nxApproved")?.files[0]&&!document.getElementById("labVideoFile")?.files[0])return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(id&&(!v||(v.title===get("inlineProductName")?.trim()&&v.sec===Number(get("minDuration"))&&v.platform===get("selAdPlatformInline")))){
+    window.open("/v14/?id="+encodeURIComponent(id),"_blank","noopener");return;
+   }
+   button.click();
+  },true);
   panel.append(button);
  }).catch(()=>{});
 }

@@ -69,6 +69,12 @@ function providers(store,owner,id,dir,env=process.env){
   const saved=await store.load(owner,id);
   need(saved&&hash({...saved.state,revision:saved.revision})===hash({...s,revision:saved.revision}),"PROJETO_ALTERADO");
   const item=s.candidates[0];
+  if(item.model==="openai/gpt-6.2-sol"){
+   const r=item.response._receipt;
+   const row=(await store.db.query("select result,provider_ref,actual from nx14_operation where owner_id=$1 and project_id=$2 and fingerprint=$3 and kind=$4 and status='done' and actual is not null",[owner,id,r.fingerprint,item.model])).rows[0];
+   need(row&&row.provider_ref===r.id&&Number(row.actual)===money(r.actual)&&
+     hash(require("./sales-comparison.cjs").solResult(row.result,r.fingerprint))===hash(item.response),"RECIBO_SOL");
+  }
   for(const x of s.round===1?[s.productAnalysis]:[s.productAnalysis,item.response]){
    await verifyReceipt(store.db,owner,id,x);
   }
@@ -105,9 +111,30 @@ function providers(store,owner,id,dir,env=process.env){
     d=>scribe(d,audio.duration),true);
   const {url,...local}=audio;
   aligned.words=require("./pauses.cjs").refineFile(aligned.words,path.join(dir,local.file));
-  const pauses=require("./pauses.cjs");return pauses.fit(pauses.compact({...local,...aligned,model,settings:payload.voice_setting,source:"scribe-v2"},dir),dir,state.p.duration);
+  const pauses=require("./pauses.cjs");return pauses.compact({...local,...aligned,model,settings:payload.voice_setting,source:"scribe-v2"},dir);
  }
- const api=Object.freeze({chat,speak,enabled,authenticate});
+ async function sol(s){
+  const row=await store.load(owner,id);
+  need(row&&row.revision===s.revision&&require("./source.cjs").hash({...row.state,revision:row.revision})===require("./source.cjs").hash(s),"PROJETO_ALTERADO");
+  await verifyReceipt(store.db,owner,id,s.productAnalysis);
+  const Cmp=require("./sales-comparison.cjs"),model=writers[0];
+
+  need(enabled,"PENDENTE_AUTORIZAÇÃO_ACESSO_E_TARIFAS");
+  const catalog=await fetch("https://openrouter.ai/api/v1/models",{redirect:"error",signal:AbortSignal.timeout(15000)});
+  need(catalog.ok,"CATÁLOGO_SOL");
+  const job=Cmp.solPlan(s.p,(await catalog.json()).data,caps[model]);
+  const data=await store.once({owner,id,fingerprint:job.cacheKey,kind:model,reserve:job.reserve,limit,allow:enabled},async()=>{
+   const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",redirect:"error",
+    headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.OPENROUTER_API_KEY},
+    body:JSON.stringify(job.request),signal:AbortSignal.timeout(120000)});
+   need(r.ok,"PROVEDOR_"+r.status);
+   const result=await r.json(),actual=result.usage?.cost;
+   need(result.model===model&&result.id&&Number.isFinite(actual)&&actual>=0,"RECIBO_SOL");
+   return {result,actual,reference:result.id};
+  });
+  return Cmp.solResult(data,job.cacheKey);
+ }
+ const api=Object.freeze({chat,speak,enabled,authenticate,sol});
  return api;
 }
 module.exports={verifyReceipt,verified,scribe,alignment,providers,writers,vision,judge,voices};

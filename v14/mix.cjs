@@ -14,11 +14,13 @@ function level(file,words){
  need(n&&Number.isFinite(sum),"AUDIO_MEDICAO");
  return 10*Math.log10(Math.max(sum/n,1e-12));
 }
-function plan(base,voice,words,cuts=[],{target=-18,musicGap=8,transitionGap=4}={}){
+// Ganhos em dB do master aprovado, após nivelamento da fala.
+const approved=Object.freeze({voiceGain:5.322568264074562,bedGain:-10.837613784338577});
+function plan(base,voice,words,cuts=[],{target=-18,musicGap=8,transitionGap=4,master=false}={}){
  const bed=level(base,words),speech=level(voice,words);
  need(speech>-60,"VOZ_INAUDIVEL");
- const voiceGain=Math.max(-12,Math.min(12,target-speech));
- const gain=Math.min(0,speech+voiceGain-bed-musicGap);
+ const voiceGain=master?approved.voiceGain:Math.max(-12,Math.min(12,target-speech));
+ const gain=master?approved.bedGain:Math.min(0,speech+voiceGain-bed-musicGap);
  // A faixa é composta. Realçar apenas as transições existentes, sem criar sons.
  const marks=[...new Set(cuts.filter(t=>Number.isFinite(t)&&t>0&&t<words.at(-1).end))];
  const peaks=marks.map(t=>"exp(-pow((t-"+t+")/0.105,2))");

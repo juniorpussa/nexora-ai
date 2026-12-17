@@ -63,10 +63,8 @@ function plan(p){
 function direction(p,script,pattern){
  const {voice,niche,timing}=plan(p);
  const profile=N.pickVoice({title:p.title,description:[p.platform,p.scene,...["category","niche","audience","description"].flatMap(k=>p.fields[k]?.entries.map(e=>e.value)||[])].join(" ")});
- const energetic=[1,4,5,47,50].includes(+pattern.slice(1))||/fitnessgear|supplement/.test(niche);
- const target=timing.voice_target_s.reduce((a,b)=>a+b)/2;
- const speed=Math.min(1.57,Math.max(1,script.length/(14*target),script.split(/\s+/).length/(2.35*target)));
- return {...profile,niche,voice,speed:+speed.toFixed(2),style:energetic ? .57 : .39,stability:energetic ? .32 : .43,emotion:energetic?"happy":"neutral"};
+ // Perfil vocal fixado na homologação. O ganho de velocidade final pertence à mixagem.
+ return {...profile,niche,voice,gender:"male",speed:1.57,emotion:"happy"};
 }
 function validate(p,c,patterns){
  const reasons=[],pattern=patterns.find(x=>x.id===c.pattern);

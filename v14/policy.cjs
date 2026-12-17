@@ -150,9 +150,32 @@ async function refine(s,ai){
  const revisions=[{script:prior.script,response:prior.response,errors:prior.reasons,reason:'revisão confirmada',next:candidate.script}];
  return {...s,revisions,sales:Sales.report(s.p,candidate),candidates:[candidate],round:2};
 }
+function solCandidate(s,response){
+ const c=adapt(s,response);
+ need(response._receipt?.model==='openai/gpt-6.2-sol'&&response._receipt.id&&response._receipt.fingerprint,'RECIBO_SOL');
+ if(c.script!==response.script)c.reasons.push('texto divergente');
+ return {...c,model:response._receipt.model};
+}
+async function composeSol(s,ai){
+ ready(s);
+ need(!s.pending&&!s.processing&&!s.loading&&s.p.pageHash===s.page.digest&&s.p.title===s.title&&
+  s.p.seconds===s.base.sec&&s.platform===s.p.platform&&s.destination===s.p.destination,'FICHA_DIVERGENTE');
+ const candidate=solCandidate(s,await ai.sol(s));
+ const sales=Sales.report(s.p,candidate);
+ const textReview={model:candidate.model,cost:sales.cost,requestHash:candidate.response._receipt.fingerprint,
+  options:[{letter:'A',original:candidate.response.script,script:candidate.script,refs:candidate.c.refs,
+   trace:sales.trace,errors:candidate.reasons,approved:false}]};
+ return {...s,textReview,candidates:[candidate],inputHash:bound(s),sales,stage:'roteiro',round:1};
+}
 function verify(s){
  ready(s);
  const item=s.candidates?.[0];
+ if(item?.model==='openai/gpt-6.2-sol'){
+  const checked=solCandidate(s,item.response);
+  need(s.inputHash===bound(s)&&!checked.reasons.length&&hash(checked)===hash(item)&&
+   (s.script===undefined||s.script===checked.script)&&Sales.transition(checked.script).unchanged,'ROTEIRO_REPROVADO');
+  return checked.script;
+ }
  need([1,2].includes(s.round)&&item?.model===model&&s.inputHash===bound(s),"CONTEXTO_ALTERADO");
  const checked=compactRevision(s,item.response);
  need(!checked.reasons.length&&hash(item)===hash(checked)&&
@@ -162,7 +185,7 @@ function verify(s){
  need(trace.unchanged&&(!s.sales?.trace||hash(trace)===hash(s.sales.trace)),'TEXTO_FALADO_DIVERGENTE');
  return checked.script;
 }
-module.exports={compactRevision,savedInput,request,refine,compose,context,criteria,pass,cta,check,approved,verify,receipt};
+module.exports={composeSol,compactRevision,savedInput,request,refine,compose,context,criteria,pass,cta,check,approved,verify,receipt};
 
 // Seleção humana isolada. Nunca envia arquivos ou libera a etapa de voz.
 function shortlist(s){

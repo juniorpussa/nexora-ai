@@ -142,12 +142,13 @@ async function start(root){
     if(b.textOnly===true){
      const s=row.state;
      need(b.title===s.title&&b.sec===s.p?.seconds&&b.platform===s.platform,"FICHA_DIVERGENTE");
-     if(s.textReview)return json(s.textReview);
-     const textReview=await require("./sales-comparison.cjs").textOnly(store,owner,row,dir);
-     await store.save(owner,id,row.revision,{...s,textReview});
-     return json(textReview);
+     if(s.textReview&&s.candidates?.[0]?.model==="openai/gpt-6.2-sol")return json({...s.textReview,id});
+     need(s.stage==="cenas"&&!s.textReview,"REVISÃO_TEXTUAL_PENDENTE");
+     const next=await F.advance({...s,revision:row.revision},{confirm:true},ai,dir);
+     await store.save(owner,id,row.revision,next);
+     return json({...next.textReview,id});
     }
-    need(!row.state.textReview,"REVISÃO_TEXTUAL_PENDENTE");
+    need(!row.state.textReview||row.state.stage!=="cenas","REVISÃO_TEXTUAL_PENDENTE");
     need(row.revision===b.revision,"REVISÃO_DESATUALIZADA");
     const next=await F.advance({...row.state,revision:row.revision},b,ai,dir);
     M.protect();
