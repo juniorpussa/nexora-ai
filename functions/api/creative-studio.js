@@ -100,13 +100,17 @@ function b64(buf) {
   for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
   return btoa(s);
 }
+// Retorna { dataUrl } ou { reason } (motivo exato, para diagnóstico sem gasto extra). Segue redirecionamentos do CDN do fal.
 async function fetchAsDataUrl(url, mimeFallback = "image/png") {
-  const r = await fetch(url, { signal: AbortSignal.timeout(30000), redirect: "error" });
-  if (!r.ok) return null;
-  const buf = await r.arrayBuffer();
-  if (buf.byteLength > MAX_OUT_BYTES) return null;
+  let r;
+  try { r = await fetch(url, { signal: AbortSignal.timeout(45000) }); }
+  catch (e) { return { reason: "DOWNLOAD_" + (e && e.name ? e.name : "ERR") }; }
+  if (!r.ok) return { reason: "DOWNLOAD_HTTP_" + r.status };
+  const buf = await r.arrayBuffer().catch(() => null);
+  if (!buf) return { reason: "DOWNLOAD_BODY" };
+  if (buf.byteLength > MAX_OUT_BYTES) return { reason: "DOWNLOAD_TOO_LARGE" };
   const mime = (r.headers.get("content-type") || mimeFallback).split(";")[0];
-  return `data:${/^image\//.test(mime) ? mime : mimeFallback};base64,${b64(buf)}`;
+  return { dataUrl: `data:${/^image\//.test(mime) ? mime : mimeFallback};base64,${b64(buf)}` };
 }
 
 function parseImageInput(v, name) {
@@ -157,8 +161,9 @@ async function actBackdrop(env, uid, body) {
   catch (_) { await settle(env, rsv.rowId, "failed"); return fail("PROVEDOR_TIMEOUT", 504, { charged: est }); }
   const url = res.data?.images?.[0]?.url;
   if (!res.ok || !url) { await settle(env, rsv.rowId, "failed"); return fail("PROVEDOR_FALHOU", 502, { providerStatus: res.status, charged: est }); }
-  const out = await fetchAsDataUrl(url, "image/png").catch(() => null);
-  if (!out) { await settle(env, rsv.rowId, "failed"); return fail("SAIDA_INVALIDA", 502, { charged: est }); }
+  const got = await fetchAsDataUrl(url, "image/png");
+  const out = got.dataUrl || null;
+  if (!out) { await settle(env, rsv.rowId, "failed"); return fail("SAIDA_INVALIDA", 502, { charged: est, detail: got.reason }); }
   await settle(env, rsv.rowId, "done", est);
   return json({ ok: true, charged: est, chargedKind: "estimado", model, engine, fmt, width: f.w, height: f.h, exactSize: engine === "profissional", imageDataUrl: out, promptVersion: "v1" });
 }
@@ -176,8 +181,9 @@ async function actCutout(env, uid, body) {
   catch (_) { await settle(env, rsv.rowId, "failed"); return fail("PROVEDOR_TIMEOUT", 504, { charged: est }); }
   const url = res.data?.image?.url || res.data?.images?.[0]?.url;
   if (!res.ok || !url) { await settle(env, rsv.rowId, "failed"); return fail("PROVEDOR_FALHOU", 502, { providerStatus: res.status, charged: est }); }
-  const out = await fetchAsDataUrl(url, "image/png").catch(() => null);
-  if (!out) { await settle(env, rsv.rowId, "failed"); return fail("SAIDA_INVALIDA", 502, { charged: est }); }
+  const got = await fetchAsDataUrl(url, "image/png");
+  const out = got.dataUrl || null;
+  if (!out) { await settle(env, rsv.rowId, "failed"); return fail("SAIDA_INVALIDA", 502, { charged: est, detail: got.reason }); }
   await settle(env, rsv.rowId, "done", est);
   return json({ ok: true, charged: est, chargedKind: "estimado", model: BIREFNET, imageDataUrl: out });
 }

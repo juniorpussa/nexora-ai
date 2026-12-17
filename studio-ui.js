@@ -160,7 +160,9 @@
     var f = e.target.files[0]; if (!f) return;
     if (f.size > 8 * 1024 * 1024) { say("msgProduct", "Arquivo acima de 8 MB.", "err"); return; }
     var d = await blobToDataUrl(f);
-    setProduct({ sig: "up:" + f.size + ":" + f.name, name: "", refDataUrl: d, cutDataUrl: "" });
+    // referência ao motor de geração nunca é RGBA transparente (CLAUDE.md): achatada sobre cinza neutro
+    var ref = await flatten(d);
+    setProduct({ sig: "up:" + f.size + ":" + f.name, name: "", refDataUrl: ref, cutDataUrl: "" });
   });
 
   /* ───── logotipo ───── */
