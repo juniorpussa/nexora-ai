@@ -54,19 +54,17 @@
     '<div id="nxHmOut" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;"></div>';
 
   function mount() {
-    var anchor = document.getElementById("btnBuild");
-    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(panel, anchor.nextSibling);
-    else document.body.appendChild(panel);
-    [1, 2, 3, 4].forEach(function (n) { document.getElementById("nxHmBtn" + n).addEventListener("click", function () { runTest(n); }); });
-    [1, 2, 3, 4, 5].forEach(function (n) { document.getElementById("nxHm53b" + n).addEventListener("click", function () { runV53(n); }); });
+    window.NexoraSaas?.registerTestPanel(panel);
+    [1, 2, 3, 4].forEach(function (n) { q("nxHmBtn" + n).addEventListener("click", function () { runTest(n); }); });
+    [1, 2, 3, 4, 5].forEach(function (n) { q("nxHm53b" + n).addEventListener("click", function () { runV53(n); }); });
     v53status();
-    // detecta conta admin de homologação (sem custo): ativa o bloqueio do comercial completo até os 5 testes passarem
-    setTimeout(function () { api({ task: "homolog_start", test: 1 }).then(function () { try { localStorage.setItem("nxHomologAdmin", "1"); } catch (e) {} }).catch(function () { try { localStorage.removeItem("nxHomologAdmin"); } catch (e) {} }); }, 4000);
-    document.getElementById("nxHmVal1").addEventListener("click", function () { runV52(validateAudio); });
-    document.getElementById("nxHmVal2").addEventListener("click", function () { runV52(validateMotion); });
-    document.getElementById("nxHmCancel").addEventListener("click", function () { if (ctrl) ctrl.abort(); log("⛔ Cancelado pelo usuário (jobs já enviados continuam cobrados na fal.ai)."); });
+    // A sondagem de homologação só pertence ao painel administrativo autenticado.
+    panel.addEventListener("nx-admin-open", function () { api({ task: "homolog_start", test: 1 }).then(function () { try { localStorage.setItem("nxHomologAdmin", "1"); } catch (e) {} }).catch(function () { try { localStorage.removeItem("nxHomologAdmin"); } catch (e) {} }); });
+    q("nxHmVal1").addEventListener("click", function () { runV52(validateAudio); });
+    q("nxHmVal2").addEventListener("click", function () { runV52(validateMotion); });
+    q("nxHmCancel").addEventListener("click", function () { if (ctrl) ctrl.abort(); log("⛔ Cancelado pelo usuário (jobs já enviados continuam cobrados na fal.ai)."); });
   }
-  function q(id) { return document.getElementById(id); }
+  function q(id) { return id.startsWith("nxHm") ? panel.querySelector("#"+id) : document.getElementById(id); }
   function log(m) { var p = q("nxHmLog"); if (!p) return; p.textContent += "[" + new Date().toLocaleTimeString() + "] " + m + "\n"; p.scrollTop = p.scrollHeight; }
   function meter(spent, cap) { q("nxHmMeter").textContent = "Gasto estimado: US$ " + Number(spent).toFixed(2) + " / teto US$ " + Number(cap).toFixed(2); }
   function setRunning(on) { running = on; [1, 2, 3, 4].forEach(function (n) { q("nxHmBtn" + n).disabled = on; }); q("nxHmVal1").disabled = on; q("nxHmVal2").disabled = on; [1, 2, 3, 4, 5].forEach(function (n) { q("nxHm53b" + n).disabled = on; }); q("nxHmCancel").style.display = on ? "inline-block" : "none"; }

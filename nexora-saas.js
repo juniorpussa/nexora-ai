@@ -402,7 +402,10 @@
     document.getElementById("nxExecBtnAdmin").onclick = openAdminModal;
   }
 
+  // Keep the existing test controls and their listeners outside the public DOM.
+  let testPanel;
   function closeModal() {
+    testPanel?.remove();
     const overlay = document.getElementById("nxExecOverlay");
     if (overlay) overlay.classList.remove("open");
   }
@@ -411,6 +414,7 @@
     ensureUi();
     const overlay = document.getElementById("nxExecOverlay");
     const card = document.getElementById("nxExecModalCard");
+    testPanel?.remove();
     card.innerHTML = html;
     overlay.classList.add("open");
   }
@@ -424,6 +428,12 @@
     const adminBtn = document.getElementById("nxExecBtnAdmin");
     if (!planText || !creditsPill || !authBtn || !adminBtn) return;
 
+    const authorized = !!(state.session && state.user && state.isAdmin);
+    adminBtn.hidden = !authorized;
+    if (!authorized && document.getElementById("nxExecAdminSave")) {
+      closeModal();
+      document.getElementById("nxExecModalCard").replaceChildren();
+    }
     if (state.session && state.user) {
       const c = Number.isFinite(state.credits) ? state.credits : 0;
       planText.textContent = state.planName || "Conta Ativa";
@@ -468,11 +478,13 @@
 
   async function refreshProfileFromServer() {
     if (!state.session?.access_token) return null;
+    const session = state.session;
     const res = await fetch("/api/me", {
       method: "GET",
       headers: { Authorization: `Bearer ${state.session.access_token}` },
     });
     const data = await res.json().catch(() => ({}));
+    if (session !== state.session) return null;
     if (!res.ok) {
       if (res.status === 401) {
         state.session = null;
@@ -752,7 +764,9 @@
 
   async function openAdminModal() {
     if (!state.session || !state.isAdmin) return;
-    await refreshProfileFromServer();
+    const session = state.session;
+    const profile = await refreshProfileFromServer().catch(() => null);
+    if (!profile?.user?.is_admin || session !== state.session || !state.isAdmin) return;
     const opts = state.adminUsers
       .map((u) => `<option value="${u.id}">${u.email} — ${u.credits ?? 0} créditos (${u.plan_name || "Plano"})</option>`)
       .join("");
@@ -772,6 +786,15 @@
       </button>
     `);
 
+    if (testPanel) {
+      const tests = document.createElement("details");
+      tests.className = "nx-options";
+      const summary = document.createElement("summary");
+      summary.textContent = "Testes e homologação";
+      tests.append(summary, testPanel);
+      document.getElementById("nxExecModalCard").append(tests);
+      testPanel.dispatchEvent(new Event("nx-admin-open"));
+    }
     document.getElementById("nxExecAdminSave").onclick = async () => {
       const fb = document.getElementById("nxExecAdminFb");
       const targetUserId = document.getElementById("nxExecAdminUser")?.value;
@@ -865,6 +888,9 @@
   }
 
   window.NexoraSaas = {
+    registerTestPanel(panel) {
+      if (!testPanel && panel?.id === "nxHomologPanel") testPanel = panel;
+    },
     openAuthModal,
     openPlansModal,
     openLedgerModal,
@@ -878,4 +904,111 @@
   } else {
     boot();
   }
+})();
+
+// Organização do estúdio. Reutiliza os próprios controles, inclusive seus eventos.
+(function studioNavigation() {
+  function setup() {
+    const $ = id => document.getElementById(id);
+    const steps = $("nxGuidedStepper"), modes = document.querySelector(".mode-switch");
+    if (!steps || !modes || steps.dataset.ready) return;
+    steps.dataset.ready = "true";
+    document.body.classList.add("nx-guided");
+    function fold(label, ...controls) {
+      const items = controls.filter(Boolean);
+      if (!items.length) return;
+      const box = document.createElement("details"), title = document.createElement("summary");
+      box.className = "nx-options";
+      title.textContent = label;
+      items[0].before(box);
+      box.append(title,...items);
+      return box;
+    }
+    function text(selector, value) {
+      const el = document.querySelector(selector);
+      if (el) el.textContent = value;
+    }
+    function heading(selector, value) {
+      const el = document.querySelector(selector);
+      const t = el && Array.from(el.childNodes).find(n => n.nodeType === 3 && n.textContent.trim());
+      if (t) t.textContent = " " + value;
+    }
+    text("#nxLinkBox label", "Link do produto");
+    text("#btnNxLinkImport", "Importar produto e fotos");
+    text("#nxReview > summary","Dados, fontes e revisão comercial");
+    text("#slaBarWrap > summary","Motor, edição e tempo de espera");
+    text("#nxSmartPromptPanel .nx-smart-title span:nth-child(2)", "Estilo, cenário e trilha");
+    text("#nxSmartPromptPanel .nx-step-badge","03");
+    text("#imgCatalogSection .step-num","03");
+    text("label[for=nxSelectEstiloCriativo]","Estilo criativo");
+    heading("#productSection .step-title","Importar produto");
+    heading("#nxVoiceCardSection .step-title","Voz e legendas");
+    fold("Outras formas de importar", $("nxBmBox"));
+    fold("Direção e detalhes do produto", $("directorRowWrap"),document.querySelector("#productFieldsBox .nx-auto-row"));
+    fold("Usar prints do anúncio", $("nxShotsBox"));
+    fold("Movimento, motor e estilo criativo", $("nxAltSidesBox"), $("nxMotorCustoBox"), $("nxCreativeStyleBox"));
+    fold("Prévia do estilo", $("nxExamplePreviewBox"));
+    fold("Configuração do motor", $("nxV5Toggle")?.closest("label"));
+    for (const id of ["slaBarWrap","nxManualCatalogDetails","nxProExtrasDetails"]) {
+      if ($(id)) $(id).open = false;
+    }
+    modes.id ||= "nxContentModes";
+    modes.setAttribute("aria-label","Escolher conteúdo");
+    const choice = document.createElement("section");
+    choice.className = "card nx-choice-step";
+    choice.innerHTML = '<div class="step-title"><span class="step-num">02</span> Escolher conteúdo</div>';
+    $("productSection").after(choice);
+    choice.append(modes);
+    const last = document.createElement("button");
+    last.type = "button";
+    last.className = "nx-step-item";
+    last.innerHTML = '<span class="nx-step-dot">5</span><span class="nx-step-copy"><strong>Resultado</strong></span>';
+    steps.append(last);
+    $("nxStepDot2").textContent="2";
+    $("nxStepDot2").classList.remove("done");
+    steps.setAttribute("aria-label","Etapas de criação");
+    const buttons = Array.from(steps.querySelectorAll("button"));
+    const labels = ["Importar produto","Escolher conteúdo","Personalizar","Gerar","Ver resultado"];
+    const routes = {
+      video:["productSection","nxSmartPromptPanel","btnBuild"],
+      image:["productSection","imgCatalogSection","btnOnlyImg"],
+      videolab:["videoLabSection","videoLabSection","btnRunVideoLab"],
+      voice:["voiceStudioSection","voiceStudioSection","btnGenVoice"],
+      removebg:["removeBgSection","removeBgSection","btnRunRemoveBg"]
+    };
+    function refresh() {
+      const mode = modes.querySelector(".active")?.dataset.mode || "video";
+      const [source,custom,generate] = routes[mode] || routes.video;
+      const targets = [source,modes.id,custom,generate,"stage"];
+      buttons.forEach((b,i) => { b.dataset.jump=targets[i]; });
+      document.body.dataset.studioMode=mode;
+    }
+    function select(b) {
+      buttons.forEach(x => {
+        x.classList.toggle("active",x===b);
+        if (x===b) x.setAttribute("aria-current","step");
+        else x.removeAttribute("aria-current");
+      });
+    }
+    buttons.forEach((b,i)=>{
+      b.querySelector("strong").textContent=labels[i];
+      b.setAttribute("aria-label",labels[i]);
+      b.addEventListener("click",()=>select(b));
+    });
+    last.addEventListener("click",()=>$("stage").scrollIntoView({block:"center",behavior:"smooth"}));
+    select(buttons[0]);
+    refresh();
+    new MutationObserver(refresh).observe(modes,{subtree:true,attributes:true,attributeFilter:["class"]});
+    // O atalho móvel só é necessário quando a ação principal está fora da tela.
+    const dock=$("nxMobileDock");
+    if (dock && window.IntersectionObserver) {
+      const observer=new IntersectionObserver(entries=>{
+        for (const e of entries) if(e.target.id===buttons[3].dataset.jump)
+          dock.classList.toggle("nx-primary-visible",e.isIntersecting);
+      },{rootMargin:"-90px 0px -80px",threshold:.6});
+      for(const [, ,id] of Object.values(routes)) if($(id))observer.observe($(id));
+    }
+  }
+  if (document.readyState==="loading")document.addEventListener("DOMContentLoaded",setup);
+  else setup();
 })();

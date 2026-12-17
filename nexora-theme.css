@@ -775,3 +775,43 @@ video.player-916, img.preview-916 {
     font-size: 16px !important;
   }
 }
+
+/* Navegação compacta do estúdio */
+#nxExecTopBar #nxExecBtnAdmin[hidden], .nx-guided .brand-shield-pill,
+.nx-guided #btnBuildMirror, .nx-guided #btnGenScriptSuper14,
+.nx-guided #nxGuidedStepper .nx-step-arrow, .nx-guided #nxGuidedStepper small,
+.nx-guided #productSection .step-meta, .nx-guided .nx-smart-head > span,
+.nx-guided .nx-smart-title .nx-pill-veo, .nx-guided #nxVoiceCardSection .step-num,
+.nx-guided #nxMobileDock.nx-primary-visible {display:none!important}
+.nx-guided #nxGuidedStepper {
+ display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:7px;margin:0 0 16px;
+}
+.nx-guided #nxGuidedStepper button {min-width:0;padding:10px;gap:8px;justify-content:center;min-height:44px}
+.nx-guided #nxGuidedStepper strong {font-size:13px;white-space:normal;line-height:1.2}
+.nx-guided .nx-choice-step {padding:16px}
+.nx-guided .nx-choice-step .mode-switch {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0 0;padding:0;background:none;box-shadow:none;border:none}
+.nx-guided .nx-choice-step .mode-btn {min-width:0;white-space:normal;min-height:52px;padding:10px 4px;text-align:center;align-items:center}
+.nx-guided .nx-choice-step .mode-btn strong {font-size:12px;white-space:normal}
+.nx-guided .nx-choice-step .mode-btn small {display:none}
+.nx-guided .nx-options {min-width:0;border:1px solid var(--border,#303848);border-radius:12px;padding:0 14px;margin:10px 0;color:#d4dfef;font-size:14px}
+.nx-guided .nx-options>summary {cursor:pointer;font-weight:600;padding:14px 0}
+.nx-guided .nx-options[open] {padding-bottom:12px}
+.nx-guided .nx-options[open]>summary {color:#79eac2}
+.nx-guided #nxExecModalCard:has(#nxHomologPanel) {max-width:900px}
+.nx-guided #nxHomologPanel * {min-width:0!important;max-width:100%;overflow-wrap:anywhere}
+.nx-guided .studio-col > button.btn-generate:not(.hidden) {min-height:60px;font-size:17px;font-weight:800;border:1px solid #71ecce;box-shadow:0 5px 24px #22d39830}
+.nx-guided #nxGuidedStepper button:focus-visible,.nx-guided summary:focus-visible,.nx-guided .mode-btn:focus-visible {outline:2px solid #57e7cd;outline-offset:2px}
+.nx-guided :is(#productSection,.mode-switch,#stage,.studio-col>section,.btn-generate){scroll-margin-block:120px}
+@media(max-width:900px){
+ .nx-guided #nxExecTopBar .nx-exec-inner{gap:6px;padding:8px 12px}
+ .nx-guided #nxExecTopBar :is(.nx-exec-right,.nx-exec-left){gap:5px;justify-content:center;width:100%}
+ .nx-guided #nxExecTopBar .nx-nav-btn{font-size:11px;padding:7px 9px;min-height:34px}
+ .nx-guided #nxGuidedStepper{gap:2px;padding:4px;overflow:visible}
+ .nx-guided #nxGuidedStepper button{flex-direction:column;text-align:center;gap:5px;padding:6px 1px}
+ .nx-guided #nxGuidedStepper strong{font-size:10px;overflow-wrap:anywhere}
+ .nx-guided #nxGuidedStepper .nx-step-copy{white-space:normal;min-width:0}
+ .nx-guided .nx-choice-step .mode-switch{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nx-guided .nx-choice-step .mode-btn:first-child{grid-column:1/-1}
+ .nx-guided .nx-options{padding-inline:10px}
+ .nx-guided #nxExecModalCard{padding:14px}
+}
