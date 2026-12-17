@@ -1,3 +1,5 @@
--- ROLLBACK da MINHA BIBLIOTECA (Etapa 4). ATENÇÃO: apaga TODOS os produtos salvos de todos os usuários.
--- Só execute se quiser remover a funcionalidade por completo. Sem este rollback, basta não usar a rota /api/library.
+-- ROLLBACK da MINHA BIBLIOTECA. ATENÇÃO: apaga TODOS os produtos salvos e as cotas. Só execute para remover a funcionalidade por completo.
+-- Antes, remova os objetos do bucket (Storage > nx-library-private) ou apague-os pela API; o SQL não apaga arquivos do Storage.
+drop table if exists public.nx_library_quota;
 drop table if exists public.nx_product_library;
+-- delete from storage.buckets where id = 'nx-library-private';   -- só após esvaziar o bucket

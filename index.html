@@ -1358,13 +1358,17 @@ window.__NX_USER_LOCKED_PHOTO__ = false;
               <div class="nx-vault-actions">
                 <button type="button" class="nx-vault-btn" id="btnVaultSaveNow" disabled>💾 Salvar Produto</button>
                 <button type="button" class="nx-vault-btn" id="btnVaultNewProduct">➕ Novo Produto</button>
-                <button type="button" class="nx-vault-btn" id="btnMyLibrary">📚 MINHA BIBLIOTECA</button>
-                <span id="nxLibStatus" style="font-size:10.5px;font-weight:700;color:#7dd3fc;"></span>
               </div>
             </div>
             <div class="nx-vault-list" id="nxVaultList">
               <div class="nx-vault-empty">Seus produtos preparados (PNG sem fundo + 6 ângulos 3D + descrição IA) são salvos automaticamente aqui para você criar novos vídeos em outros cenários sem pagar pelos PNGs de novo!</div>
             </div>
+          </div>
+
+          <!-- ETAPA 4: MINHA BIBLIOTECA (fora do cofre antigo, que permanece oculto pela homologação) -->
+          <div id="nxLibBar" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 8px;">
+            <button type="button" class="nx-vault-btn" id="btnMyLibrary">📚 MINHA BIBLIOTECA</button>
+            <span id="nxLibStatus" style="font-size:10.5px;font-weight:700;color:#7dd3fc;"></span>
           </div>
 
           <!-- V53: IMPORTAÇÃO POR LINK (opção principal • 1 clique) -->
@@ -11886,6 +11890,29 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         });
       }
 
+      // Bytes originais preservados; só reduz se passar do limite do servidor (8 MB binários ≈ 10,9 M caracteres em base64)
+      async function libPrep(src) {
+        if (src.length <= 10900000) return src;
+        return libCompact(src, 2048, "image/jpeg", 0.95);
+      }
+      const libMB = (b) => (Math.round((Number(b) || 0) / 1048576 * 10) / 10).toFixed(1);
+      function libQuotaRefresh(used, limit) {
+        const q = document.getElementById("nxLibQuota");
+        if (q && limit) q.textContent = `Armazenamento: ${libMB(used)} de ${libMB(limit)} MB`;
+      }
+      // URL assinada (privada, curta) → data URL com os MESMOS bytes (nenhuma API de mídia é chamada)
+      async function libFetchDataUrl(url) {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error("imagem indisponível");
+        const blob = await r.blob();
+        return await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(String(fr.result));
+          fr.onerror = () => reject(fr.error);
+          fr.readAsDataURL(blob);
+        });
+      }
+
       // Só há o que salvar DEPOIS do processamento bem-sucedido (Hero PNG higienizado pronto)
       function libCollect() {
         const hero = window.__nxHeroPngDataUrl || "";
@@ -11917,16 +11944,22 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         if (!c || c.sig === libLastSig) return; // nada novo: não reenvia (evita duplicidade e tráfego)
         try {
           const images = {};
-          if (isDataUrl(c.original)) images.original = await libCompact(c.original, 1280, "image/jpeg", 0.88);
-          if (isDataUrl(c.clean)) images.clean = await libCompact(c.clean, 1280, "image/jpeg", 0.9);
-          images.transparent = c.hero;
+          if (isDataUrl(c.original)) images.original = await libPrep(c.original);
+          if (isDataUrl(c.clean)) images.clean = await libPrep(c.clean);
+          images.transparent = c.hero; // PNG/JPEG/WEBP exatamente como processado (sem recompressão)
           if (isDataUrl(c.side)) images.side = c.side;
-          if (isDataUrl(c.listing)) images.listing = await libCompact(c.listing, 1280, "image/jpeg", 0.88);
+          if (isDataUrl(c.listing)) images.listing = await libPrep(c.listing);
           images.thumb = await libCompact(c.hero, 200, "image/webp", 0.85);
           for (const k of Object.keys(images)) if (!images[k]) delete images[k];
-          const d = await libCall("save", { name: c.name, link: c.link, data: c.data, images });
+          const remote = Array.isArray(window.__nxLibRemoteGallery) ? window.__nxLibRemoteGallery.slice(0, 12) : [];
+          const d = await libCall("save", { id: window.NX_LIB_ACTIVE_ID || "", name: c.name, link: c.link, data: c.data, images, remoteImages: remote });
           libLastSig = c.sig;
-          libStatus(d.duplicate ? "✓ Produto já estava na biblioteca — registro atualizado (sem duplicar)" : "✓ Produto salvo na Minha Biblioteca", "#86efac");
+          if (d.id) window.NX_LIB_ACTIVE_ID = d.id;
+          if (remote.length) window.__nxLibRemoteGallery = null; // galeria enviada uma vez por produto
+          const cota = d.limitBytes ? ` · ${libMB(d.usedBytes)} de ${libMB(d.limitBytes)} MB` : "";
+          const skip = d.gallerySkipped ? ` · ${d.gallerySkipped} foto(s) da loja não puderam ser salvas` : "";
+          libStatus((d.duplicate ? "✓ Produto já estava na biblioteca — atualizado sem duplicar" : "✓ Produto salvo na Minha Biblioteca") + cota + skip, "#86efac");
+          libQuotaRefresh(d.usedBytes, d.limitBytes);
         } catch (e) {
           if (e.code !== "AUTH_REQUIRED") console.warn("[NEXORA biblioteca] não salvou:", e.message);
           libStatus(e.code === "AUTH_REQUIRED" ? "Entre na conta para salvar seus produtos na biblioteca." : "Biblioteca: " + e.message, "#fbbf24");
@@ -11938,13 +11971,19 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       };
 
       // Reutiliza um produto salvo: NÃO dispara NX_AUTO_CLEAN_TRIGGER, Vision AI nem higienização
-      function libApply(item) {
-        const im = item.images || {};
-        if (!isDataUrl(im.transparent)) { libStatus("Este produto não tem Hero PNG salvo — processe-o novamente.", "#fbbf24"); return false; }
+      async function libApply(item) {
+        // baixa os bytes ANTES de limpar o estado atual: se falhar, o produto anterior continua intacto
+        const im = {};
+        for (const k of Object.keys(item.images || {})) {
+          const m = item.images[k];
+          if (m && m.available && m.url) { try { im[k] = await libFetchDataUrl(m.url); } catch (_) {} }
+        }
+        if (!isDataUrl(im.transparent)) { libStatus("Hero PNG indisponível no armazenamento — use Recuperar imagens ou reprocesse o produto.", "#fbbf24"); return false; }
         const hero = im.transparent;
         window.__nxLibRestoring = true; window.__nxHookSkip = true;
         try {
           if (typeof window.NX_HARD_RESET_PRODUCT === "function") window.NX_HARD_RESET_PRODUCT();
+          window.NX_LIB_ACTIVE_ID = item.id || "";
           const mime = (hero.match(/^data:([^;]+)/) || [])[1] || "image/png";
           setUploadedProduct(hero, hero.split(",")[1] || "", mime, true, false);
           const setV = (el, v) => { if (el) { el.value = v || ""; el.dispatchEvent(new Event("input", { bubbles: true })); } };
@@ -11994,6 +12033,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         try {
           const d = await libCall("list", { q: q || "" });
           libRenderList(d.items || []);
+          libQuotaRefresh(d.usedBytes, d.limitBytes);
           libStatus(d.items?.length ? `${d.items.length} produto(s) na sua biblioteca` : (q ? "Nenhum produto encontrado" : "Biblioteca vazia"), "#7dd3fc");
         } catch (e) {
           libRenderList([]);
@@ -12025,7 +12065,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         libStatus("Carregando produto salvo (0 créditos, sem nova análise)...");
         try {
           const d = await libCall("get", { id });
-          if (libApply(d.item)) {
+          if (await libApply(d.item)) {
             libClose();
             libStatus(`✓ "${d.item.name}" carregado da biblioteca — 0 créditos, sem nova higienização`, "#86efac");
           }
@@ -12038,22 +12078,39 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const it = d.item, im = it.images || {};
           pv.textContent = "";
           pv.style.display = "block";
-          const head = libEl("div", "display:flex;justify-content:space-between;gap:8px;align-items:center;");
+          const head = libEl("div", "display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;");
           head.append(libEl("strong", "font-size:13px;color:#e2e8f0;", it.name || "Produto"), libBtn("Fechar visualização", "#94a3b8", () => { pv.style.display = "none"; pv.textContent = ""; }));
           const grid = libEl("div", "display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px;");
           const labels = { original: "Original", clean: "Higienizada", transparent: "Hero PNG", side: "Lateral 3D", listing: "Foto do anúncio" };
+          let missing = 0;
           for (const k of Object.keys(labels)) {
-            if (!isDataUrl(im[k])) continue;
+            const m = im[k];
+            if (!m) continue;
             const f = libEl("div", "font-size:10.5px;color:#94a3b8;text-align:center;");
-            const i = libEl("img", "width:100%;aspect-ratio:9/16;object-fit:contain;border-radius:8px;background:#0f172a;");
-            i.src = im[k]; i.alt = labels[k];
-            f.append(i, labels[k]);
+            if (m.available && m.url) {
+              const i = libEl("img", "width:100%;aspect-ratio:9/16;object-fit:contain;border-radius:8px;background:#0f172a;");
+              i.src = m.url; i.alt = labels[k];
+              f.append(i, `${labels[k]}${m.alpha ? " · com transparência" : ""}${m.w ? ` · ${m.w}×${m.h}` : ""}`);
+            } else { missing++; f.append(libEl("div", "height:120px;display:flex;align-items:center;justify-content:center;color:#fbbf24;border:1px dashed #854d0e;border-radius:8px;", "indisponível"), labels[k]); }
             grid.appendChild(f);
           }
+          if (missing) head.appendChild(libBtn("Recuperar imagens", "#fbbf24", () => libRepair(id)));
+          const gal = (Array.isArray(it.gallery) ? it.gallery : []).filter((g) => g.available).length;
+          const galLine = gal ? `Galeria da loja salva: ${gal} foto(s) (referência de consulta; não é usada como referência visual).` : "";
           const info = libEl("div", "font-size:11.5px;color:#cbd5e1;margin-top:8px;line-height:1.45;word-break:break-word;",
-            [it.link && `Link: ${it.link}`, it.data?.desc && `Descrição: ${it.data.desc}`, it.data?.macro && `Destaque: ${it.data.macro}`].filter(Boolean).join("\n"));
+            [it.link && `Link: ${it.link}`, it.data?.desc && `Descrição: ${it.data.desc}`, it.data?.macro && `Destaque: ${it.data.macro}`, galLine].filter(Boolean).join("\n"));
           info.style.whiteSpace = "pre-line";
           pv.append(head, grid, info);
+        } catch (e) { libStatus("Biblioteca: " + e.message, "#fbbf24"); }
+      }
+      async function libRepair(id) {
+        libStatus("Recuperando imagens (só re-baixa fotos da loja; nada é gerado)...");
+        try {
+          const d = await libCall("repair", { id });
+          libStatus(d.needsReprocess
+            ? `Recuperadas ${d.repaired}. Foto(s) processada(s) ausente(s): reprocesse o produto para regerar.`
+            : (d.failed ? `Recuperadas ${d.repaired}; ${d.failed} não puderam ser baixadas da loja.` : `✓ Recuperação concluída (${d.repaired} foto(s) da loja restauradas)`), d.needsReprocess || d.failed ? "#fbbf24" : "#86efac");
+          await libView(id);
         } catch (e) { libStatus("Biblioteca: " + e.message, "#fbbf24"); }
       }
       async function libRemove(it) {
@@ -12078,6 +12135,8 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         search.id = "nxLibSearch"; search.type = "search"; search.placeholder = "Buscar por nome ou link...";
         search.addEventListener("input", () => { clearTimeout(libSearchTimer); libSearchTimer = setTimeout(() => libLoad(search.value.trim()), 300); });
         const msg = libEl("div", "margin-top:8px;font-size:12px;color:#7dd3fc;"); msg.id = "nxLibMsg";
+        const quota = libEl("div", "margin-top:4px;font-size:11px;color:#94a3b8;"); quota.id = "nxLibQuota";
+        head.appendChild(quota);
         const list = libEl("div", "margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;"); list.id = "nxLibList";
         const pv = libEl("div", "margin-top:12px;display:none;border-top:1px solid #1e3a5f;padding-top:12px;"); pv.id = "nxLibPreview";
         box.append(head, search, msg, list, pv);
@@ -19100,6 +19159,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   window.NX_HARD_RESET_PRODUCT = function () {
     try { window.NexoraPrints.clear(); } catch {}
     window.NX_PRODUCT_SPECS = null;
+    window.NX_LIB_ACTIVE_ID = ""; window.__nxLibRemoteGallery = null; // ETAPA 4: produto novo ⇒ não reutiliza o registro anterior
     window.__nxDirector = null; window.__nxLockedEnv = ""; window.nxProductEssence = ""; window.__nxDirectorImg = "";
     window.nexora3Angles = []; window.nexora6Angles = [];
     ["inlineProductName", "productDetailHint", "macroTarget", "inlineVoiceScript"].forEach((id) => { const el = $(id); if (el) { el.value = ""; delete el.dataset.nxAuto; } });
@@ -19418,6 +19478,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       // Fluxo único: manda TODAS as fotos (até 12) + título/descrição/specs para triagem estrita de 1 única unidade e o piloto automático segue sozinho
       if (typeof window.NX_HANDLE_CAPTURE === "function" && Array.isArray(data.images) && data.images.filter((u) => /^https:\/\//i.test(String(u))).length) {
         const imgs = data.images.filter((u) => /^https:\/\//i.test(String(u))).slice(0, 12);
+        window.__nxLibRemoteGallery = imgs; // ETAPA 4 (biblioteca): galeria da loja só é ARMAZENADA como referência de consulta; nunca vira referência visual
         const x = imgs.map((u) => (u === data.imageUrl && data.imageDataUrl ? data.imageDataUrl : ""));
         linkMsg("Analisando TODAS as fotos da galeria (descartando variações lado a lado)...", "#fde047");
         window.NX_HANDLE_CAPTURE({ price:data.price, discount:data.discount, attributes:data.attributes, restrictions:data.restrictions, t: data.productName || data.pageTitle || "", d: data.visualDescription || "", s: data.specsSummary || "", i: imgs, x });
