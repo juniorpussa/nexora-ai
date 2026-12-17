@@ -210,7 +210,7 @@ async function actAd(env, uid, body) {
   const prompt = S.adPlatePrompt({
     fmt, style, directionIds: dirIds, commandIds: cmdIds, paletteSeed: Number(body.paletteSeed) || 0,
     niche: String(body.niche || "").slice(0, 80), audience: String(body.audience || "").slice(0, 80),
-    platform: String(body.platform || "").slice(0, 40), human: "none",
+    platform: String(body.platform || "").slice(0, 40), human: typeof body.human === "string" ? body.human : undefined,
   });
   const size = S.adRequestSize(fmt);
   const est = S.adUsd();

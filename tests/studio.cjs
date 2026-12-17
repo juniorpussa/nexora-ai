@@ -441,6 +441,7 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
     ok("V6: modo contain existe para paisagem com placa retrato", /mode = "contain"/.test(src) && /W > H && bd\.width < bd\.height/.test(src));
     ok("V6: produto em paisagem usa a caixa transformada (não a da placa original)", /mode === "placa" \|\| mode === "contain" \? box/.test(src));
     ok("V6: benefícios entram na checagem de sobreposição com o CTA", /SEM_ESPACO_PARA_CTA/.test(src) && /benBottom/.test(src));
+    ok("V6: moda/praia usam modelo adulto; demais nichos sem pessoas (decisão por nicho)", E.humanFor("moda praia") === "adult" && E.humanFor("relógio") === "none" && E.adPlatePrompt({ fmt: "9:16", niche: "biquíni" }).includes("One real adult person") && E.adPlatePrompt({ fmt: "9:16", niche: "relógio" }).includes("NO PEOPLE"));
     ok("V6: comandos enviados ao servidor e incluídos na chave do cache", /commandIds: commandIds\(\)/.test(src) && /c: commandIds\(\)/.test(src));
   }
 

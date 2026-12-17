@@ -263,6 +263,10 @@
     none: "",
     adult: "One real adult person naturally interacting with the product in a functional way, natural skin texture, no text on clothes."
   };
+  // Pessoas por nicho (não é mais proibição global): moda, praia e lingerie usam modelo adulto; os demais, nenhum.
+  function humanFor(niche) {
+    return /moda|praia|biqu[ií]|mai[oô]|lingerie|roupa|vestido|sunga|saída de praia|resort/i.test(String(niche || "")) ? "adult" : "none";
+  }
   // ───────── V3 · biblioteca universal de direção publicitária (aplicação para qualquer produto/nicho) ─────────
   // Paletas: cor de destaque (CTA/títulos) + tons da cena. Nenhuma paleta padrão ouro/pedestal escuro.
   var AD_PALETTES = [
@@ -370,7 +374,8 @@
       return t ? t[2] : null;
     }).filter(Boolean).slice(0, 3);
     var z = safeZone(b.fmt);
-    var human = AD_HUMAN[b.human] || "";
+    var hk = b.human && Object.prototype.hasOwnProperty.call(AD_HUMAN, b.human) ? b.human : humanFor(b.niche);
+    var human = AD_HUMAN[hk] || "";
     var cmd = commandPrompt(b.commandIds && b.commandIds.length ? b.commandIds : commandsFor(b.niche));
     return [
       "ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a " + (b.platform || "social media") + " ad, " + f.w + "x" + f.h + " aspect (" + b.fmt + ").",
@@ -815,7 +820,7 @@
     AD_SIZES: AD_SIZES, adRequestSize: adRequestSize, adCropRect: adCropRect, adPlatePrompt: adPlatePrompt,
     AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor,
     familyFor: familyFor, AD_FAMILIES: AD_FAMILIES, typoById: typoById, AD_EFFECTS: AD_EFFECTS, buildSeal: buildSeal, REFRAME_OPTS: REFRAME_OPTS, transformBox: transformBox, segmentPlate: segmentPlate,
-    AD_MODELS: AD_MODELS, AD_MODEL_CATEGORIES: AD_MODEL_CATEGORIES, modelById: modelById,
+    AD_MODELS: AD_MODELS, AD_MODEL_CATEGORIES: AD_MODEL_CATEGORIES, modelById: modelById, humanFor: humanFor,
     CINE_COMMANDS: CINE_COMMANDS, CINE_IDS: CINE_IDS, commandsFor: commandsFor, cleanCommandIds: cleanCommandIds, commandPrompt: commandPrompt,
     AD_ICONS: AD_ICONS, AD_NETWORKS: AD_NETWORKS, CTA_ICON: CTA_ICON, buildContact: buildContact, extractPalette: extractPalette, suggestCtaColor: suggestCtaColor,
     rectFrac: rectFrac, overlapArea: overlapArea, productBoxFromGrid: productBoxFromGrid, planAdLayout: planAdLayout,
