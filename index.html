@@ -9283,7 +9283,9 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const limitSec = nxV5On ? Math.max(900, limitSecBase) : limitSecBase; // v5.6.2: teto de 900s no Comercial V5
       window.__nxV5Active = nxV5On;
       // V5.5 FONTE ÚNICA DE VERDADE: finalSpokenScript = a string EXATA enviada ao TTS e a mesma que gera a legenda do Canvas 2D (sincronizada pelos timestamps reais do áudio)
-      if (nxV5On && window.NX_DIRECTOR && voiceScriptText && inlineVoiceScript.dataset.autoGen === "nx") {
+      const v3 = window.__nxSalesV3 || (inlineVoiceScript.dataset.autoGen === "v3-review" ? {approved:false} : null);
+      if (v3 && (!v3.approved || v3.script !== voiceScriptText || v3.sec !== targetSec || v3.title !== document.getElementById("inlineProductName").value.trim() || v3.platform !== document.getElementById("selAdPlatformInline").value || window.NX_V5.finalSpokenScript(voiceScriptText) !== voiceScriptText)) throw Error("Roteiro V3 pendente ou divergente. Revise antes de gerar.");
+      if (!v3 && nxV5On && window.NX_DIRECTOR && voiceScriptText && inlineVoiceScript.dataset.autoGen === "nx") {
         try { // v6.6: roteiro automático passa pelo diretor antes da locução; texto digitado pelo usuário nunca é alterado
           const dIn = { title: ((document.getElementById("inlineProductName") || {}).value || ""), description: ((document.getElementById("productDetailHint") || {}).value || "") };
           if (window.NX_DIRECTOR.classify(dIn).status === "ok") {
@@ -9297,7 +9299,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
         voiceScriptText = window.NX_V5.finalSpokenScript(voiceScriptText);
         try { // V5.8: coerência semântica produto × argumento — frases de outra categoria/genéricas/alegações sem respaldo são removidas ANTES do TTS (abertura e CTA preservadas)
           const nxPt = ((document.getElementById("inlineProductName") || {}).value || "") + " " + ((document.getElementById("productDetailHint") || {}).value || "") + " " + (window.NX_COMMERCIAL_NAME || "");
-          const sz = window.NX_V5.sanitizeScript(voiceScriptText, nxPt);
+          const sz = v3 ? {removed:[]} : window.NX_V5.sanitizeScript(voiceScriptText, nxPt);
           if (sz.removed.length && sz.text.length > 40 && inlineVoiceScript.dataset.autoGen !== "nx") { /* v8.7: roteiro MANUAL nunca é alterado em silêncio */ const okRm = window.confirm("Seu roteiro tem trechos que o sistema considera incompatíveis ou sem respaldo:\n- " + sz.removed.slice(0, 4).join("\n- ") + "\n\nOK = remover esses trechos antes da locução\nCancelar = manter seu texto EXATAMENTE como escrito"); if (okRm) { window.__nxV5ScriptSanitized = sz.removed; voiceScriptText = sz.text; try { inlineVoiceScript.value = sz.text; } catch (e) {} } }
           else if (sz.removed.length && sz.text.length > 40) { console.warn("[V5.8] frases removidas da locução:", sz.removed); window.__nxV5ScriptSanitized = sz.removed; voiceScriptText = sz.text; }
         } catch (e) {}
@@ -9305,7 +9307,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const nxAuto = inlineVoiceScript.dataset.autoGen === "nx"; window.__nxScriptManual = !nxAuto; window.__nxScriptPreBlock = null; window.__nxScriptRepair = null;
           try {
             const rIn = { title: ((document.getElementById("inlineProductName") || {}).value || ""), description: ((document.getElementById("productDetailHint") || {}).value || "") };
-            if (nxAuto && typeof window.NX_V5.repairScript === "function") {
+            if (!v3 && nxAuto && typeof window.NX_V5.repairScript === "function") {
               const rr = window.NX_V5.repairScript(voiceScriptText, { nome: window.NX_COMMERCIAL_NAME || rIn.title, productText: rIn.title + " " + rIn.description + " " + (window.NX_COMMERCIAL_NAME || ""), sec: targetSec, input: rIn, seed: window.__nxVariationSeed || String(Date.now()) });
               window.__nxScriptRepair = rr;
               if (rr.alterado) { console.info("[v7.6] roteiro corrigido automaticamente:", rr.passos.join(" | "), "| antes:", rr.inicial); voiceScriptText = rr.text; try { inlineVoiceScript.value = rr.text; } catch (e) {} if (window.__nxApprovedScript) window.__nxApprovedScript.texto = rr.text; savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; /* v7.6: texto mudou ⇒ nunca reutilizar a narração/legenda do texto antigo */ }
@@ -9463,7 +9465,7 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           const nxEndVoz = window.NX_STAGE ? window.NX_STAGE("Locução") : () => {};
           let res, nxLoopBuf = null;
           const nxAp = window.__nxApprovedScript;
-          if (nxV5On && window.NX_DIRECTOR && window.NX_V5 && inlineVoiceScript.dataset.autoGen === "nx" && nxAp && nxAp.aprovado) {
+          if (!v3 && nxV5On && window.NX_DIRECTOR && window.NX_V5 && inlineVoiceScript.dataset.autoGen === "nx" && nxAp && nxAp.aprovado) {
             // v6.6: FLUXO AUTOMÁTICO DA LOCUÇÃO — sintetiza → mede a fala real → ajusta o roteiro por linhas inteiras → REVALIDA no diretor → regenera (máx. 2 sínteses = +1 crédito de TTS) → confere. Nunca troca o roteiro aprovado por texto genérico; nunca corta palavras
             const dIn = { title: ((document.getElementById("inlineProductName") || {}).value || ""), description: ((document.getElementById("productDetailHint") || {}).value || "") };
             const lr = await window.NX_DIRECTOR.voiceLoop({
@@ -17705,7 +17707,12 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
   // 7) EVENTOS: botão de narração, plataforma, duração, travas e campos
   // ---------------------------------------------------------------------
   let scriptToken = 0;
-  async function onGenerateNarration(btn) {
+  // capture-134 intercepta o clique antes dos listeners antigos. Manter o importador intacto.
+  window.addEventListener("DOMContentLoaded", () => {
+    if (window.NXReview134) window.NXReview134.request = () => onGenerateNarration($("btnAutoInlineScript"));
+  }, {once:true});
+  async function onGenerateNarration(btn = $("btnAutoInlineScript")) {
+    const myToken = ++scriptToken;
     const input = $("inlineProductName");
     const rawProd = typeof requireProductNameForScript === "function"
       ? requireProductNameForScript(input, "inlineProdReqBox", "inlineProdErr")
@@ -17714,70 +17721,44 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
     const prod = stripDemonstratives(rawProd) || rawProd;
     if (input && prod !== rawProd) input.value = prod;
 
-    const myToken = ++scriptToken;
-    backendScriptOff = false; // sem "cache preso": cada clique tenta a IA de novo
-    const origTxt = "✨ Gerar Narração Persuasiva";
-    try { savedVoiceBuf = null; savedVoiceUrl = ""; savedWhisperChunks = null; savedVoiceMeta = ""; } catch {}
-    const chk = $("enableVideoVoiceover");
-    if (chk) { chk.checked = true; chk.dispatchEvent(new Event("change", { bubbles: true })); }
-    applyNicheAuto("narração");
-
-    const sec = Number($("minDuration")?.value || 10) || 10;
-    // 1) Preenchimento INSTANTÂNEO (0ms) fiel ao produto, nicho, duração e CTA blindada (sem "carrinho laranja")
-    const nxSportSupp = typeof window.NX_IS_SPORT_SUPP === "function" && window.NX_IS_SPORT_SUPP(prod); // v180: suplemento = manifesto esportivo sem alegações
-    // v6.6: FONTE ÚNICA — se o diretor identifica o nicho com confiança, o roteiro dele é o texto aprovado (voz, legenda e CTA leem o MESMO texto); suplemento esportivo mantém o manifesto travado
-    let nxDirInput = null, nxDirScript = null;
+    const ta = $("inlineVoiceScript"), cnt = $("inlineCharCount"), n = currentNiche();
+    const sec = Number($("minDuration").value), platform = $("selAdPlatformInline").value;
+    const origTxt = btn.textContent;
+    let id = new URLSearchParams(location.search).get("nx14Project");
+    const context = {title:input.value.trim(), sec, platform};
+    window.__nxSalesV3 = {...context, approved:false};
+    window.__nxApprovedScript = null;
     try {
-      if (window.NX_DIRECTOR) { // v7.4: inclui suplementos (antes o manifesto travado deixava a IA sem aprovação)
-        nxDirInput = { title: prod, description: (($("productDetailHint") || {}).value || "") };
-        if (window.NX_DIRECTOR.classify(nxDirInput).status === "ok") { nxDirScript = window.NX_DIRECTOR.scriptFor(nxDirInput, sec, { seed: window.__nxVariationSeed, usedHooks: window.__nxUsedHooks || [] }); if (nxDirScript.gancho) window.__nxUsedHooks = (window.__nxUsedHooks || []).concat([nxDirScript.gancho.id]).slice(-6); }
-      }
-    } catch (e) { nxDirScript = null; }
-    // UGC (opt-in, desligado por padrão: localStorage.nxUgc="1"): roteiro de 10 arquétipos cronometrado por cena, CTA da plataforma e Risco Zero. Só substitui o roteiro do diretor se passar nas MESMAS travas
-    // (Risco Zero + clichês + faixa de caracteres da duração); qualquer falha mantém o roteiro do diretor. Suplemento esportivo (manifesto travado) e roteiro manual nunca são afetados.
-    try {
-      const nxUgcPlat = { tiktok: "tiktok", instagram: "reels" }[($("selAdPlatformInline") || {}).value || "tiktok"];
-      if (window.NX_UGC && nxDirScript && !nxSportSupp && nxUgcPlat && sec <= 12 && localStorage.getItem("nxUgc") === "1") {
-        const ug = window.NX_UGC.roteiro(nxDirInput, { plataforma: nxUgcPlat, duracao: 12, seed: window.__nxVariationSeed || Date.now() });
-        const rg = window.NX_DIRECTOR.charRange ? window.NX_DIRECTOR.charRange(sec) : { min: 150, max: 200 };
-        if (ug.ok && ug.texto.length >= rg.min && ug.texto.length <= rg.max && !window.NX_DIRECTOR.clicheHits(ug.texto, prod).length) nxDirScript = { text: ug.texto, gancho: null, ugc: ug.arquetipo.nome };
-      }
-    } catch (e) { /* mantém o roteiro do diretor */ }
-    const instantText0 = (nxSportSupp && !nxDirScript) ? nxNormalizeCtaImperative(shieldTikTokCta(window.NX_SPORT_MANIFEST_SCRIPT(shortProductName(prod), sec))) : nxDirScript ? nxNormalizeCtaImperative(shieldTikTokCta(nxDirScript.text)) : nxNormalizeCtaImperative(shieldTikTokCta(buildNicheScript(prod, sec)));
-    const instantText = (window.nxUgcSafe ? window.nxUgcSafe(instantText0, prod, sec, nxDirInput) : instantText0); /* v9.3.1: gate duro — rótulo/ficha/visual ⇒ regenera UGC antes de exibir */
-    window.__nxApprovedScript = { texto: instantText, fonte: nxSportSupp ? "manifesto esportivo (travado)" : nxDirScript ? (nxDirScript.ugc ? "UGC — " + nxDirScript.ugc : "diretor") : "gerador de nicho (sem diretor)", aprovado: !!nxDirScript, motivos: [], palavras: window.NX_DIRECTOR ? window.NX_DIRECTOR.countWords(instantText) : null };
-    const ta = $("inlineVoiceScript");
-    if (ta) {
-      ta.value = instantText;
-      ta.dataset.autoGen = "nx"; delete ta.dataset.nxManual; /* geração automática explícita reinicia o modo automático */
-      ta.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-    const cnt = $("inlineCharCount");
-    if (cnt) cnt.textContent = `${instantText.length} caracteres`;
-
-    const n = currentNiche();
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s) • Refinando IA...`;
-    }
-
-    // 2) Refinamento inédito via IA (google/gemini-2.5-flash-lite via OpenRouter) sem travar a tela
-    try {
-      const aiText = await fetchBackendScript(prod, sec); // V5.2c: SEMPRE uma nova chamada limpa (inclusive após link TikTok Shop ou erro de vídeo); o manifesto local é só o preenchimento instantâneo/fallback
-      if (myToken !== scriptToken) return;
-      if (aiText && ta && !ta.dataset.nxManual && (ta.value === instantText || ta.dataset.autoGen === "nx")) {
-        const platNow = $("selAdPlatformInline")?.value || $("selAdPlatform")?.value || "tiktok";
-        const metaNow = typeof inferPtMeta === "function" ? inferPtMeta(shortProductName(prod)) : { poss: "o seu" };
-        let cleanAi = nxNormalizeCtaImperative(enforceTvCommercialRange(nxEnsureImpactHook(aiText, platNow), sec, platNow, metaNow));
-        if (nxDirScript && window.NX_DIRECTOR) { // v6.6: o gerador independente NUNCA substitui o roteiro aprovado por texto genérico/incompatível
-          const ap = window.NX_DIRECTOR.approveScript(cleanAi, nxDirInput, sec, { fonte: "gerador (aprovado pelo diretor)" });
-          window.__nxApprovedScript = { texto: ap.texto, fonte: ap.fonte, aprovado: ap.ok, motivos: ap.motivos, palavras: ap.palavras, substituido: ap.substituido };
-          cleanAi = nxNormalizeCtaImperative(shieldTikTokCta(ap.texto));
+      const result = await (async () => {
+        if (!id) {
+          const source = await fetch("/projects");
+          const matches = (await source.json()).list.filter(x=>x.title===context.title && x.stage==="cenas");
+          if (matches.length !== 1) throw Error("Selecione a ficha carregada na homologação V14.");
+          id = matches[0].id;
         }
-        if (window.nxUgcGate && !window.nxUgcGate(cleanAi, prod, sec).ok) cleanAi = instantText; /* v9.3.1: IA com rótulo/gramagem/visual/fora da faixa nunca substitui o UGC aprovado */
+        const res = await fetch("/advance?id="+encodeURIComponent(id), {
+          method:"POST", headers:{"Content-Type":"application/json","X-NX14":"1"},
+          body:JSON.stringify({...context,textOnly:true})
+        });
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data.options)) throw Error(data.error || "Roteiro indisponível");
+        return data;
+      })().catch(err=>{ btn.textContent = err.message; return null; });
+      if (!result || myToken !== scriptToken || context.title !== input.value.trim() ||
+          sec !== Number($("minDuration").value) || platform !== $("selAdPlatformInline").value) return;
+      const selected = result.options.find(o=>o.approved && !o.errors.length && o.trace?.unchanged);
+      window.__nxSalesV3 = {...context,...result,approved:!!selected,script:selected?.script};
+      if (!selected) {
+        ta.value = result.options.map(o=>o.letter+" — "+o.original).join("\n\n");
+        ta.dataset.autoGen = "v3-review";
+        btn.textContent = "Aguardando aprovação do roteiro";
+        return;
+      }
+      if (ta) {
+        const cleanAi = selected.script;
         ta.value = cleanAi;
-        ta.dataset.autoGen = "nx";
-        ta.dispatchEvent(new Event("input", { bubbles: true }));
+        ta.dataset.autoGen = "v3";
+        ta.dispatchEvent(new Event("input",{bubbles:true}));
         if (cnt) cnt.textContent = `${cleanAi.length} caracteres`;
         if (btn) btn.textContent = `✅ Roteiro ${n.emoji} ${n.label} (${sec}s • IA${lastScriptAngle ? ` • ${lastScriptAngle}` : ""})`;
       } else if (btn) {

@@ -103,3 +103,75 @@ function single(state,catalog,ceiling){
  return {request,model,cacheKey,inputBound,reserve,setting:'V3',letter:'A'};
 }
 module.exports.single=single;
+
+// Três alternativas na mesma geração. O roteiro bruto fica separado da revisão local.
+function trio(state,catalog,ceiling){
+ const job=single(state,catalog,ceiling),r=job.request;
+ const input=JSON.parse(r.messages[1].content);
+ const {scenes,...brief}=input;
+ // Conserva a ficha e a leitura visual. Cenas orientam a situação, nunca provam eficácia.
+ brief.cenas=scenes.map(([time,text])=>[time,String(text).split(/[.!?] /)[0].slice(0,65)]);
+ const schema=r.response_format.json_schema.schema;
+ r.response_format.json_schema.schema={type:'object',properties:{options:{type:'array',minItems:3,maxItems:3,items:schema}},
+  required:['options'],additionalProperties:false};
+ r.messages[0].content+=`
+Crie três comerciais completos e inéditos nesta ordem. Mude situação, ritmo, gancho e argumento, não só palavras.
+A. Desejo e identificação: faça a pessoa se reconhecer em algo que já faz com orgulho.
+B. Problema e solução: dramatize uma dúvida de compra e resolva com um fato. Sem inventar dor.
+C. Descoberta: revele um detalhe que mude o critério de escolha. Mostre por que importa.
+Escreva como quem vende olhando nos olhos. Corte elogios vazios e listas. Use um fato por vez, com seu ID exato. Nada de promessas de energia, foco, força ou performance. Não narre cenas. Sem títulos.
+Respeite o total de palavras incluindo a CTA. Frases curtas. Confira mentalmente o tempo antes de responder. Retorne JSON com options na ordem A, B, C.
+Atenção: a justificativa de compra deve ser específica. Se não há benefício clínico comprovado, venda a decisão consciente de escolher, sem sugerir eficácia. Não diga “escolha certa”, “ideal”, “não pode faltar” ou “qualidade”. Selecione os IDs que cobrem a composição e a quantidade citadas. Meta fonética: ${brief.timing.syllables_approx} sílabas no total, já com a CTA. Gancho de 3 a 5 palavras.`;
+ r.messages[1].content=JSON.stringify(brief);
+ r.max_tokens=1200+32*(input.duration-10);
+ const price=catalog.find(m=>m.id===r.model).pricing;
+ job.inputBound=Buffer.byteLength(JSON.stringify(r))+1024;
+ job.reserve=Math.ceil((job.inputBound*Number(price.prompt)+r.max_tokens*Number(price.completion))*1e9)/1e9;
+ need(job.reserve>0&&job.reserve<=ceiling,'ORÇAMENTO');
+ job.cacheKey=hash(r);
+ return job;
+}
+function validateTrio(p,data){
+ const choice=data.choices?.[0];
+ need(choice?.finish_reason==='stop','SAÍDA_INTERROMPIDA');
+ const rows=JSON.parse(choice.message.content).options;
+ need(Array.isArray(rows)&&rows.length===3,'TRIO_INCOMPLETO');
+ return rows.map((copy,i)=>{
+  const raw=copy?.script;
+  const out={letter:'ABC'[i],original:raw,refs:copy?.refs,approved:false};
+  try{
+   const {stats,errors,warnings,c,script}=S.checkCopy(p,copy);
+   const hookSeconds=S.estimate(c.hook).seconds;
+   if(hookSeconds>2)errors.push('gancho acima de 2 s');
+   if(rows.some((other,k)=>i!==k&&S.repeatedOpening(other?.script,raw)))errors.push('gancho repetido');
+   return {...out,script,stats,errors,warnings,hookSeconds,trace:S.transition(script)};
+  }catch{return {...out,errors:['contrato inválido'],stats:typeof raw==='string'?S.estimate(raw):null}}
+ });
+}
+async function textOnly(store,owner,row,dir){
+ const {id,state}=row;
+ const fs=require('node:fs'),path=require('node:path');
+ const file=path.join(dir,'sales-approval.json');
+ const permit=JSON.parse(fs.readFileSync(file,'utf8'));
+ need(permit.id===id&&permit.revision===row.revision&&permit.digest===hash(state)&&
+  state.stage==='cenas'&&process.env.OPENROUTER_API_KEY,'AUTORIZAÇÃO_TEXTUAL');
+ const job=trio(state,permit.catalog,permit.limit);
+ need(job.cacheKey===permit.cacheKey,'PEDIDO_DIVERGENTE');
+ const data=await store.once({owner,id,kind:job.model,fingerprint:job.cacheKey,reserve:job.reserve,
+  limit:permit.limit,allow:true},async()=>{
+  fs.renameSync(file,file+'.used');
+  const {execFile}=require('node:child_process');
+  const body=await new Promise((resolve,reject)=>{
+   const child=execFile('curl',['-q','-sS','--max-time','90','-K','-','-H','Content-Type: application/json',
+    '--data-binary',JSON.stringify(job.request),'https://openrouter.ai/api/v1/chat/completions'],
+    (err,stdout)=>err?reject(new Error('SEM_RESPOSTA')):resolve(stdout));
+   child.stdin.end('header = "Authorization: Bearer '+process.env.OPENROUTER_API_KEY+'"\n');
+  });
+  fs.writeFileSync(file+'.receipt',body,{flag:'wx',mode:0o600});
+  const result=JSON.parse(body),actual=result.usage?.cost;
+  need(result.model===job.model&&result.id&&Number.isFinite(actual)&&actual>=0&&actual<=job.reserve,'RECIBO');
+  return {result,actual,reference:result.id};
+ });
+ return {options:validateTrio(state.p,data),model:data.model,cost:data.usage.cost,requestHash:job.cacheKey};
+}
+Object.assign(module.exports,{trio,validateTrio,textOnly});

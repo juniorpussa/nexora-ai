@@ -133,7 +133,7 @@ function original(){
   const rows=src.split('\n');
   return (i,j)=>rows.slice(i-1,j).join('\n');
  }
- const ui=lines('index.html'),api=lines('functions/api/generate.js');
+ const html=lines('index.html'),ui=(a,b)=>html(a+2,b+2),api=lines('functions/api/generate.js');
  const db=lines('functions/api/prompts-database.js'),commercial=lines('nexora-v5-commercial.js');
  const code=[db(22,135).replace('export ',''),api(67,78),api(1817,2015),
   'const MUSIC_TAIL="";',ui(16790,16935),ui(16938,16970),ui(17114,17132),

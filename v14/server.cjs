@@ -139,15 +139,19 @@ async function start(root){
     }
     need(row&&route==="/advance","ACESSO");
     const b=JSON.parse(await body(req,65536));
+    if(b.textOnly===true){
+     const s=row.state;
+     need(b.title===s.title&&b.sec===s.p?.seconds&&b.platform===s.platform,"FICHA_DIVERGENTE");
+     if(s.textReview)return json(s.textReview);
+     const textReview=await require("./sales-comparison.cjs").textOnly(store,owner,row,dir);
+     await store.save(owner,id,row.revision,{...s,textReview});
+     return json(textReview);
+    }
+    need(!row.state.textReview,"REVISÃO_TEXTUAL_PENDENTE");
     need(row.revision===b.revision,"REVISÃO_DESATUALIZADA");
     const next=await F.advance({...row.state,revision:row.revision},b,ai,dir);
     M.protect();
-    const saved=await store.save(owner,id,row.revision,next);
-    if(next.stage==="roteiro"&&next.candidates[0].reasons.length===0&&ai.enabled){
-     // Salvar antes da voz permite retomar sem repetir a redação.
-     const vocal=await F.advance({...saved.state,revision:saved.revision},{confirm:true,index:0},ai,dir);
-     await store.save(owner,id,saved.revision,vocal);
-    }
+    await store.save(owner,id,row.revision,next);
     return json({id});
    }finally{busy.delete(owner)}
   }catch(e){console.warn("V14",/^[A-ZÀ-Ú_0-9]{2,80}$/.test(e.message)?e.message:"ETAPA_INTERROMPIDA");json({error:/^[A-ZÀ-Ú_0-9 ,a-z]{1,90}$/.test(e.message)?e.message:"Verifique o arquivo, a etapa e a conexão."},400)}
