@@ -206,8 +206,9 @@ async function actAd(env, uid, body) {
   const style = S.STYLES[body.style] ? body.style : "solido";
   const dirIds = (Array.isArray(body.directionIds) ? body.directionIds : []).map(String).slice(0, 3);
   // Placa visual SEM texto: headline/benefícios/CTA são desenhados no navegador (editáveis sem nova geração).
+  const cmdIds = S.cleanCommandIds(Array.isArray(body.commandIds) ? body.commandIds.map(String) : []);
   const prompt = S.adPlatePrompt({
-    fmt, style, directionIds: dirIds, paletteSeed: Number(body.paletteSeed) || 0,
+    fmt, style, directionIds: dirIds, commandIds: cmdIds, paletteSeed: Number(body.paletteSeed) || 0,
     niche: String(body.niche || "").slice(0, 80), audience: String(body.audience || "").slice(0, 80),
     platform: String(body.platform || "").slice(0, 40), human: "none",
   });

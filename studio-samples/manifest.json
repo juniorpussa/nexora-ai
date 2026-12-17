@@ -2,6 +2,7 @@
  {
   "n": "01",
   "fmt": "9:16",
+  "niche": "beleza",
   "fam": "luxury-editorial",
   "typo": "editorial",
   "fx": "sombra",
@@ -12,6 +13,15 @@
   "file": "01-9x16.png",
   "w": 1080,
   "h": 1920,
+  "comandos": [
+   "LuxuryStudioLighting",
+   "OrganicBotanicalLuxury",
+   "TextureSwatchMacro",
+   "AtmosphericDepthOfField",
+   "MinimalistQuietLuxury"
+  ],
+  "chamadasSimuladas": 4,
+  "selecionadosNaLista": 0,
   "cta": "CTA: Clique no link da bio",
   "run": "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.",
   "exportar": true
@@ -19,6 +29,7 @@
  {
   "n": "02",
   "fmt": "9:16",
+  "niche": "ferramenta",
   "fam": "sport-performance",
   "typo": "esportiva",
   "fx": "contorno",
@@ -29,6 +40,14 @@
   "file": "02-9x16.png",
   "w": 1080,
   "h": 1920,
+  "comandos": [
+   "BrushedTitaniumFinish",
+   "LowAngleHeroShot",
+   "HyperDetailProductCallout",
+   "DarkModeHighContrast"
+  ],
+  "chamadasSimuladas": 4,
+  "selecionadosNaLista": 0,
   "cta": "CTA: Chame no WhatsApp: (11) 91234-5678",
   "run": "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.",
   "exportar": true
@@ -36,6 +55,11 @@
  {
   "n": "03",
   "fmt": "4:5",
+  "niche": "beleza",
+  "cmd": [
+   "OrganicBotanicalLuxury",
+   "TextureSwatchMacro"
+  ],
   "fam": "beauty-glamour",
   "typo": "cursiva",
   "fx": "nenhum",
@@ -47,6 +71,12 @@
   "file": "03-4x5.png",
   "w": 1080,
   "h": 1350,
+  "comandos": [
+   "OrganicBotanicalLuxury",
+   "TextureSwatchMacro"
+  ],
+  "chamadasSimuladas": 4,
+  "selecionadosNaLista": 2,
   "cta": "CTA: Ligue: (11) 3000-0000",
   "run": "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.",
   "exportar": true
@@ -54,6 +84,11 @@
  {
   "n": "04",
   "fmt": "4:5",
+  "niche": "ferramenta",
+  "cmd": [
+   "BrushedTitaniumFinish",
+   "HyperDetailProductCallout"
+  ],
   "fam": "minimalist-premium",
   "typo": "limpa",
   "fx": "metalico",
@@ -64,6 +99,12 @@
   "file": "04-4x5.png",
   "w": 1080,
   "h": 1350,
+  "comandos": [
+   "BrushedTitaniumFinish",
+   "HyperDetailProductCallout"
+  ],
+  "chamadasSimuladas": 4,
+  "selecionadosNaLista": 2,
   "cta": "CTA: Clique no link da bio",
   "run": "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.",
   "exportar": true
@@ -71,6 +112,10 @@
  {
   "n": "05",
   "fmt": "1:1",
+  "niche": "ferramenta",
+  "cmd": [
+   "DarkModeHighContrast"
+  ],
   "fam": "cinematic-product",
   "typo": "caixa-alta",
   "fx": "gradiente",
@@ -82,13 +127,19 @@
   "file": "05-1x1.png",
   "w": 1080,
   "h": 1080,
+  "comandos": [
+   "DarkModeHighContrast"
+  ],
+  "chamadasSimuladas": 4,
+  "selecionadosNaLista": 1,
   "cta": "CTA: minhaloja.com.br",
-  "run": "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.",
+  "run": "Placa gerada, mas composição REJEITADA (1:1: SEM_ESPACO_PARA_CTA). Nenhum texto foi colocado sobre o produto. Não há regeneração automática.",
   "exportar": true
  },
  {
   "n": "06",
   "fmt": "1:1",
+  "niche": "ferramenta",
   "fam": "cyber-tech",
   "typo": "limpa",
   "fx": "sombra",
@@ -102,6 +153,14 @@
   "file": "06-1x1.png",
   "w": 1080,
   "h": 1080,
+  "comandos": [
+   "BrushedTitaniumFinish",
+   "LowAngleHeroShot",
+   "HyperDetailProductCallout",
+   "DarkModeHighContrast"
+  ],
+  "chamadasSimuladas": 0,
+  "selecionadosNaLista": 0,
   "cta": "CTA: @minhamarca",
   "run": "Paleta extraída do produto. Cor sugerida para o CTA: #BA0127.",
   "exportar": true
@@ -109,6 +168,11 @@
  {
   "n": "07",
   "fmt": "16:9",
+  "niche": "eletrônico",
+  "cmd": [
+   "NeonNoirGlow",
+   "BrushedTitaniumFinish"
+  ],
   "fam": "luxury-editorial",
   "typo": "editorial",
   "fx": "metalico",
@@ -119,13 +183,24 @@
   "file": "07-16x9.png",
   "w": 1280,
   "h": 720,
+  "comandos": [
+   "NeonNoirGlow",
+   "BrushedTitaniumFinish"
+  ],
+  "chamadasSimuladas": 4,
+  "selecionadosNaLista": 2,
   "cta": "CTA: Clique no link da bio",
-  "run": "Paleta extraída do produto. Cor sugerida para o CTA: #BA0127.",
+  "run": "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.",
   "exportar": true
  },
  {
   "n": "08",
   "fmt": "16:9",
+  "niche": "moda",
+  "cmd": [
+   "GoldenHourRimLight",
+   "LifestyleAspirational"
+  ],
   "fam": "direct-response",
   "typo": "cursiva",
   "fx": "nenhum",
@@ -137,8 +212,14 @@
   "file": "08-16x9.png",
   "w": 1280,
   "h": 720,
+  "comandos": [
+   "GoldenHourRimLight",
+   "LifestyleAspirational"
+  ],
+  "chamadasSimuladas": 4,
+  "selecionadosNaLista": 2,
   "cta": "CTA: Ligue: (11) 3000-0000",
-  "run": "Paleta extraída do produto. Cor sugerida para o CTA: #BA0127.",
+  "run": "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.",
   "exportar": true
  }
 ]

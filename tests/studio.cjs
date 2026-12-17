@@ -416,6 +416,34 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   ok("nenhum passo de geração no navegador é disparado sem gesto (botões com confirmação)", /window\.confirm\(/.test(newFiles[1]) && (newFiles[1].match(/window\.confirm\(/g) || []).length >= 2);
   ok("IndexedDB do Studio não usa nomes apagados pelo index.html (/nexora|nx|prod|vault/i)", !/nexora|nx|prod|vault/i.test("crst_studio"));
 
+  // ── V6: 50 comandos cinematográficos conectados ao prompt ──
+  {
+    const ids = E.CINE_IDS;
+    ok("V6: 50 comandos cinematográficos com ids únicos", ids.length === 50 && new Set(ids).size === 50, ids.length);
+    ok("V6: cada comando tem descrição semântica não trivial (≥ 120 caracteres)", E.CINE_COMMANDS.every((c) => c.text.length >= 120), E.CINE_COMMANDS.filter((c) => c.text.length < 120).map((c) => c.id));
+    const base = E.adPlatePrompt({ fmt: "9:16", niche: "perfume", paletteSeed: 1, style: "solido" });
+    const diffs = ids.filter((id) => E.adPlatePrompt({ fmt: "9:16", niche: "perfume", paletteSeed: 1, style: "solido", commandIds: [id] }) !== base);
+    ok("V6: cada um dos 50 comandos altera o prompt enviado ao gerador", diffs.length === 50, 50 - diffs.length);
+    ok("V6: comando expandido aparece no prompt com a descrição completa", E.adPlatePrompt({ fmt: "9:16", niche: "x", commandIds: ["NeonNoirGlow"] }).includes("Electric blue and violet neon"));
+    ok("V6: regra de fidelidade do produto sempre presente quando há comandos", E.commandPrompt(["ChiaroscuroGlow"]).includes("PRODUCT FIDELITY IS ABSOLUTE"));
+    ok("V6: ids desconhecidos são descartados (validação do servidor)", JSON.stringify(E.cleanCommandIds(["FAKE", "LuxuryStudioLighting", "<script>"])) === JSON.stringify(["LuxuryStudioLighting"]));
+    ok("V6: combinações incompatíveis não entram juntas", E.cleanCommandIds(["MonolithicPedestal", "LiquidGlassReflection"]).length === 1);
+    ok("V6: limite de 5 comandos por prompt", E.cleanCommandIds(ids.slice(0, 12)).length === 5);
+    const expectPerfume = ["ChiaroscuroGlow", "LiquidGlassReflection", "SpecularHighlights", "EditorialStillLife", "HyperContrastWarmGlow"];
+    ok("V6: automático para perfume usa a combinação da missão", JSON.stringify(E.commandsFor("perfume de luxo")) === JSON.stringify(expectPerfume));
+    ok("V6: automático para relógio usa a combinação da missão", E.commandsFor("relógio masculino").includes("BrushedTitaniumFinish"));
+    ok("V6: nicho sem correspondência usa combinação padrão (nunca vazio)", E.commandsFor("produto qualquer").length === 3);
+    ok("V6: prompt sem comandos explícitos usa o automático do nicho", E.adPlatePrompt({ fmt: "9:16", niche: "suplemento" }).includes("CINEMATIC DIRECTION (LowAngleHeroShot"));
+  }
+  // ── V6: enquadramento 16:9 de placa retrato e CTA sem colisão com benefícios ──
+  {
+    const src = fs.readFileSync(path.join(ROOT, "studio-ui.js"), "utf8");
+    ok("V6: modo contain existe para paisagem com placa retrato", /mode = "contain"/.test(src) && /W > H && bd\.width < bd\.height/.test(src));
+    ok("V6: produto em paisagem usa a caixa transformada (não a da placa original)", /mode === "placa" \|\| mode === "contain" \? box/.test(src));
+    ok("V6: benefícios entram na checagem de sobreposição com o CTA", /SEM_ESPACO_PARA_CTA/.test(src) && /benBottom/.test(src));
+    ok("V6: comandos enviados ao servidor e incluídos na chave do cache", /commandIds: commandIds\(\)/.test(src) && /c: commandIds\(\)/.test(src));
+  }
+
   console.log(`\n${fail ? "FALHOU" : "APROVADO"}: ${pass} aprovados, ${fail} reprovados.`);
   try { fs.unlinkSync(tmp); } catch (_) {}
   process.exit(fail ? 1 : 0);

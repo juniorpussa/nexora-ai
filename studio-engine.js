@@ -371,17 +371,19 @@
     }).filter(Boolean).slice(0, 3);
     var z = safeZone(b.fmt);
     var human = AD_HUMAN[b.human] || "";
+    var cmd = commandPrompt(b.commandIds && b.commandIds.length ? b.commandIds : commandsFor(b.niche));
     return [
       "ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a " + (b.platform || "social media") + " ad, " + f.w + "x" + f.h + " aspect (" + b.fmt + ").",
       "PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.",
       "PRODUCT CATEGORY: " + (b.niche || "general consumer product") + ". Audience: " + (b.audience || "general consumers") + ". Build a believable, contextual scene that fits this category and audience.",
       "SCENE (" + scen.id + "): " + scen.prompt + ". ART DIRECTION: " + st.prompt + ". Colour palette: " + pal.scene + ". " + (toks.length ? toks.join("; ") + ". " : "") + "Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.",
       "QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.",
+      cmd,
       human ? "HUMAN MODEL: " + human : "NO PEOPLE, NO HANDS in this image.",
       "NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about " + pct(z.top) + "% from the top) and the lower part (below " + pct(z.bottom) + "%) must stay simple so that headline and call-to-action can be placed there later.",
       "COMPOSITION (" + comp.id + "): " + comp.prompt + ". Never crop the product; no element touching the frame edges. " + zoneClause(comp),
       "NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product."
-    ].join("\n\n");
+    ].filter(Boolean).join("\n\n");
   }
 
   // ───────── V3 · planejamento ANTES do desenho: reserva áreas de texto/CTA e evita sobreposição com o produto ─────────
@@ -621,6 +623,107 @@
     return best ? best.hex : "#FACC15";
   }
 
+  // ───────── V6 · 50 comandos cinematográficos (descrição semântica completa, conectados ao prompt do gerador) ─────────
+  var FIDELITY_RULE = "PRODUCT FIDELITY IS ABSOLUTE: keep the supplied product exactly as in the original photo (shape, proportions, label, logo, colours, materials, finish, text and count of parts). Do not redraw, deform, duplicate or replace the product. Do not add ingredients, accessories, badges, certifications, claims, prices or invented text. Leave the text areas free of product and shadows.";
+  var CINE_COMMANDS = [
+    { id: "LuxuryStudioLighting", cat: "luz", text: "Commercial studio lighting: a large soft key softbox from front-upper, two bounce cards for even fill, and a champagne or platinum rim light outlining the product edges; controlled speculars, no harsh hotspots." },
+    { id: "ChiaroscuroGlow", cat: "luz", text: "Dramatic chiaroscuro: deep shadow falloff over most of the frame and a focused warm golden light that reveals the texture of one side of the product only; the silhouette stays readable." },
+    { id: "GoldenHourRimLight", cat: "luz", text: "Natural golden-hour sunlight from behind and to the side, a warm rim light tracing the product, long soft shadows on the surface and an aspirational warm haze at the edges." },
+    { id: "CinematicVolumetricDust", cat: "luz", text: "Visible volumetric light shafts crossing the scene with a few suspended golden micro-particles drifting in the beam; particles are sparse, out of focus and never drawn over the label." },
+    { id: "NeonNoirGlow", cat: "luz", text: "Electric blue and violet neon light grazing dark reflective surfaces; cool colour edges on the product against dark negative space; no neon signs, letters or logos in the scene." },
+    { id: "SpecularHighlights", cat: "luz", text: "Precise specular highlights on glossy parts (metal, glass, varnish, chrome) describing the real form; highlight shapes follow the true geometry of the product." },
+    { id: "AnamorphicLensFlare", cat: "luz", text: "Subtle horizontal anamorphic lens flare, blue or amber, a single streak from one light source; it never covers the label or the text areas." },
+    { id: "SubtleBacklitMist", cat: "luz", text: "Soft backlit mist behind the product for depth and separation of planes; the mist is thin and never veils the front of the product." },
+    { id: "MoodyWarmEditorial", cat: "luz", text: "Deep blacks with warm shadows and bronze or champagne tones, a moody editorial exposure; the product stays the brightest clear element in the frame." },
+    { id: "AtmosphericDepthOfField", cat: "luz", text: "Cinematic shallow depth of field: the product fully sharp, the background softly blurred into bokeh, the product visually isolated from the scene." },
+    { id: "MonolithicPedestal", cat: "cenario", text: "A single monolithic pedestal in marble, travertine, slate or architectural concrete, with the product standing on its top surface and a real contact shadow. Use only for a physical product that stands on its own base." },
+    { id: "LiquidGlassReflection", cat: "cenario", text: "Smoked glass or still water under the product with clean crystalline reflections and a faint mirrored shadow; the reflection matches the real base of the product." },
+    { id: "BrushedTitaniumFinish", cat: "cenario", text: "Brushed titanium, dark steel or oxidised bronze surface with fine directional grain and cool metallic tones; the product rests firmly on it with a contact shadow." },
+    { id: "OrganicBotanicalLuxury", cat: "cenario", text: "Restrained botanical elements: one or two leaves or dried stems placed away from the product and the text areas, under soft natural light." },
+    { id: "ArchitecturalBrutalistLuxury", cat: "cenario", text: "Contemporary architecture: pigmented concrete wall, dark wood plane and natural window light in clean geometric lines; no people." },
+    { id: "CrushedVelvetAndSilk", cat: "cenario", text: "Heavy silk or crushed velvet in noble tones (deep burgundy, emerald, champagne) as a soft drape under the product; gentle folds that never hide the label." },
+    { id: "RawGeodeStone", cat: "cenario", text: "Natural crystal, raw stone, volcanic rock or fine gold-line kintsugi detail as an accent beside the product; the product stays on a clean area." },
+    { id: "WaterSplashMacro", cat: "cenario", text: "Frozen droplets, condensation or a splash caught mid-air around the base of the product; only for products compatible with liquids; droplets never cover the label." },
+    { id: "MoltenGoldVeins", cat: "cenario", text: "Fine metallic gold veins running through a dark noble surface beneath the product; thin lines only, no large gold areas." },
+    { id: "AtmosphericSmokeAndIce", cat: "cenario", text: "Low rolling mist or dry-ice vapour at the base for a dramatic cold atmosphere; the vapour stays below the product and off the label and text areas." },
+    { id: "100mmMacroCinematic", cat: "produto", text: "100mm macro framing with extreme precision on label texture, edges, finish and materials; the product fills most of the frame; no invented micro-text." },
+    { id: "LowAngleHeroShot", cat: "produto", text: "Low-angle hero shot from below the product base line: monumental presence, the product rises into the frame, structurally correct and upright." },
+    { id: "DutchAngleDynamic", cat: "produto", text: "Controlled Dutch tilt of about 8 degrees for energy; the product remains upright in its own frame, rigid and undeformed." },
+    { id: "HighSpeedActionFreeze", cat: "produto", text: "Frozen action of particles, water or small elements around a stable resting product; the product itself does not move, tip, float or balance on a point." },
+    { id: "DeconstructedLayering", cat: "produto", text: "Layered, artful arrangement of real components or ingredients already proven for the product, placed in front of and beside it; nothing invented." },
+    { id: "UltraSharpFocusStacking", cat: "produto", text: "Focus stacking look: the entire product tack-sharp from the nearest edge to the farthest, with the scene softly defocused behind it; crisp edges, faithful label and material detail, no halo or over-sharpening artefacts." },
+    { id: "TiltShiftAesthetic", cat: "produto", text: "Tilt-shift editorial look: a narrow focus band runs horizontally across the product while the top and bottom of the frame fall softly out of focus; controlled perspective, miniature-like clarity, the product stays structurally correct." },
+    { id: "DutchCommercial35mm", cat: "produto", text: "European commercial 35mm look: natural fine grain, refined contrast, slightly warm highlights and a clean editorial frame." },
+    { id: "SymmetricalComposition", cat: "produto", text: "Geometric symmetry: the product centred on a vertical axis, leading lines converging toward it, balanced negative space for the text." },
+    { id: "DynamicPanAndMotionBlur", cat: "produto", text: "Horizontal motion blur applied only to the background and surface reflections, suggesting a camera pan; the product itself is perfectly sharp and static, with a clean contact shadow beneath it and no smearing on its edges." },
+    { id: "UGCAuthenticLux", cat: "ugc", text: "Natural premium creator aesthetic: a real-life setting with soft window daylight, an unposed handheld-feeling composition, slightly imperfect framing, true colours and no CGI-looking artefacts, surfaces with believable wear and texture." },
+    { id: "POVHandsOnLuxury", cat: "ugc", text: "First-person view of a human hand with five anatomically correct fingers holding or placing the product with a realistic functional grip. Use only when the product is handled in that way." },
+    { id: "LifestyleAspirational", cat: "ugc", text: "The product in a credible aspirational everyday situation with minimal people or props; no fabricated results or testimonials." },
+    { id: "BeforeAndAfterSplit", cat: "ugc", text: "Split comparison frame, only when a real and proven before-and-after exists for this product; otherwise this command must not be used." },
+    { id: "UnboxingReveal", cat: "ugc", text: "Premium opening moment with the packaging partly open and the product emerging; do not add accessories that are not part of the product." },
+    { id: "TextureSwatchMacro", cat: "ugc", text: "Extreme close-up on the real texture and consistency of the product (cream, fabric, metal, grain); no invented features." },
+    { id: "SocialProofContext", cat: "ugc", text: "Natural usage context that suggests everyday benefit through the setting alone: a lived-in, credible place with the product placed where it would be used; never fabricate testimonials, reviews, ratings, star icons or user faces." },
+    { id: "HighEndRetailDisplay", cat: "ugc", text: "Sophisticated boutique display: the product on a refined shelf or plinth under soft spot lighting; no third-party logos." },
+    { id: "FlatLayEditorial", cat: "ugc", text: "Top-down flat lay shot straight overhead: the product placed on a clean surface with two or three relevant, genuine accessories arranged in an orderly editorial grid; generous margins, even soft light, no props that imply claims." },
+    { id: "HyperDetailProductCallout", cat: "ugc", text: "Refined close-up highlighting the product's real seals, holograms, embossing or finishing details; no callout text added." },
+    { id: "CyberpunkLuxury", cat: "arte", text: "Cyberpunk-luxury styling: dark chrome, carbon fibre and brushed steel surfaces with cool cyan or magenta edge light; the product remains the most luxurious and clearly defined element, and the neon accents stay away from its label." },
+    { id: "MinimalistQuietLuxury", cat: "arte", text: "Quiet luxury: a neutral stone, linen or warm grey palette with restrained contrast, minimal props at most one, elegant negative space around the product, soft even key light and a gentle contact shadow for a calm premium mood." },
+    { id: "DarkModeHighContrast", cat: "arte", text: "Textured near-black background with focused key light on the product edges, high contrast between a bright rim and rich blacks; a clean dark surface beneath the product with a precise contact shadow; no visible light sources in frame." },
+    { id: "CommercialCampaignVogue", cat: "arte", text: "High-fashion editorial campaign look: sophisticated, deliberate styling with a refined palette, a bold but uncluttered composition and luxury magazine framing; the product is treated as the hero object with controlled highlights and clean edges." },
+    { id: "FuturisticBioTech", cat: "arte", text: "Optical glass, precise technological surfaces and scientific lighting; no health, efficacy or performance claims implied." },
+    { id: "HighFashionSportsLuxury", cat: "arte", text: "High-fashion styling combined with sporty energy: a dynamic low or diagonal angle, athletic materials such as technical fabric or brushed metal, a luxurious finish and crisp directional light; the product stays upright, intact and undistorted." },
+    { id: "MonochromaticLuxury", cat: "arte", text: "Tonal monochrome composition built from one colour family in several values, from deep shadow to pale highlight; the product is set apart by value contrast and a precise edge light rather than by a second hue." },
+    { id: "HyperrealRayTraced", cat: "arte", text: "Physically plausible lighting with realistic reflections and refraction on glossy surfaces. Describe the look only; it is not a claim of real ray-traced rendering." },
+    { id: "EditorialStillLife", cat: "arte", text: "Editorial still life: sculptural balance, side lighting and a considered arrangement of two or three objects around the product." },
+    { id: "HyperContrastWarmGlow", cat: "arte", text: "Deep shadow falloff across most of the frame with intense warm golden highlights concentrated on the product's edges and upper planes; a dark surface, controlled bloom and a crisp contact shadow beneath the product, nothing added that alters its look." }
+  ];
+  var CINE_IDS = CINE_COMMANDS.map(function (c) { return c.id; });
+  var CINE_EXCL = {
+    MonolithicPedestal: ["LiquidGlassReflection", "WaterSplashMacro", "AtmosphericSmokeAndIce"],
+    UGCAuthenticLux: ["HighEndRetailDisplay", "CyberpunkLuxury", "FuturisticBioTech"],
+    POVHandsOnLuxury: ["100mmMacroCinematic", "LowAngleHeroShot"],
+    NeonNoirGlow: ["MinimalistQuietLuxury", "GoldenHourRimLight", "MoodyWarmEditorial"],
+    MinimalistQuietLuxury: ["CyberpunkLuxury", "HyperContrastWarmGlow", "NeonNoirGlow"],
+    BeforeAndAfterSplit: ["UnboxingReveal", "FlatLayEditorial"]
+  };
+  // Combinações automáticas por nicho (referências, não regras fixas; o motor aceita qualquer nicho)
+  var CINE_NICHE = [
+    { re: /perfum|fragr/i, ids: ["ChiaroscuroGlow", "LiquidGlassReflection", "SpecularHighlights", "EditorialStillLife", "HyperContrastWarmGlow"] },
+    { re: /cosm|beleza|skin|maquia|makeup|creme/i, ids: ["LuxuryStudioLighting", "OrganicBotanicalLuxury", "TextureSwatchMacro", "AtmosphericDepthOfField", "MinimalistQuietLuxury"] },
+    { re: /rel[oó]gio|joia|jóia|anel|colar|pulseira/i, ids: ["SpecularHighlights", "BrushedTitaniumFinish", "100mmMacroCinematic", "UltraSharpFocusStacking", "DarkModeHighContrast"] },
+    { re: /suplement|whey|prote[ií]n|creatina|vitamin/i, ids: ["LowAngleHeroShot", "DutchAngleDynamic", "HighSpeedActionFreeze", "HighFashionSportsLuxury"] },
+    { re: /eletr[oô]n|gadget|fone|celular|tech/i, ids: ["NeonNoirGlow", "BrushedTitaniumFinish", "UltraSharpFocusStacking", "CyberpunkLuxury"] },
+    { re: /moda|praia|biqu[ií]ni|roupa|vestido/i, ids: ["GoldenHourRimLight", "LifestyleAspirational", "AtmosphericDepthOfField", "CommercialCampaignVogue"] },
+    { re: /ferrament|alicate|chave|furadeira|parafus/i, ids: ["BrushedTitaniumFinish", "LowAngleHeroShot", "HyperDetailProductCallout", "DarkModeHighContrast"] },
+    { re: /caf[eé]|bebida|ch[aá]|suco/i, ids: ["MoodyWarmEditorial", "EditorialStillLife", "AtmosphericDepthOfField", "HyperContrastWarmGlow"] },
+    { re: /energ[eé]tic|refrigerant|isot[oô]nic|[aá]gua/i, ids: ["WaterSplashMacro", "LiquidGlassReflection", "HighSpeedActionFreeze", "SpecularHighlights"] }
+  ];
+  var CINE_DEFAULT = ["LuxuryStudioLighting", "MinimalistQuietLuxury", "AtmosphericDepthOfField"];
+  // Escolha automática a partir do nicho (ou do nome/categoria do produto)
+  function commandsFor(niche) {
+    var s = String(niche || "");
+    for (var i = 0; i < CINE_NICHE.length; i++) if (CINE_NICHE[i].re.test(s)) return CINE_NICHE[i].ids.slice();
+    return CINE_DEFAULT.slice();
+  }
+  // Remove ids inválidos e combinações incompatíveis; no máximo 5 comandos (o prompt continua legível).
+  function cleanCommandIds(ids) {
+    var out = [];
+    (ids || []).forEach(function (id) {
+      id = String(id || "");
+      if (CINE_IDS.indexOf(id) < 0 || out.indexOf(id) >= 0 || out.length >= 5) return;
+      var clash = out.some(function (o) { return (CINE_EXCL[o] || []).indexOf(id) >= 0 || (CINE_EXCL[id] || []).indexOf(o) >= 0; });
+      if (!clash) out.push(id);
+    });
+    return out;
+  }
+  // Expande os comandos escolhidos em instruções semânticas completas para o gerador de imagem
+  function commandPrompt(ids) {
+    var picked = cleanCommandIds(ids);
+    if (!picked.length) return "";
+    var parts = picked.map(function (id) { return CINE_COMMANDS.filter(function (c) { return c.id === id; })[0]; });
+    return "CINEMATIC DIRECTION (" + picked.join(" + ") + "): " + parts.map(function (c) { return c.text; }).join(" ") + " " + FIDELITY_RULE;
+  }
+
   // Escolhe a composição (entre as 50) cuja zona de texto e CTA NÃO tocam o produto detectado (com margem de 2%).
   // Sem caixa detectada ⇒ rejeitado (nunca usa caixa presumida). Sem composição livre ⇒ rejeitado (sem texto sobre o produto).
   function planAdLayout(fmt, opts) {
@@ -713,6 +816,7 @@
     AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor,
     familyFor: familyFor, AD_FAMILIES: AD_FAMILIES, typoById: typoById, AD_EFFECTS: AD_EFFECTS, buildSeal: buildSeal, REFRAME_OPTS: REFRAME_OPTS, transformBox: transformBox, segmentPlate: segmentPlate,
     AD_MODELS: AD_MODELS, AD_MODEL_CATEGORIES: AD_MODEL_CATEGORIES, modelById: modelById,
+    CINE_COMMANDS: CINE_COMMANDS, CINE_IDS: CINE_IDS, commandsFor: commandsFor, cleanCommandIds: cleanCommandIds, commandPrompt: commandPrompt,
     AD_ICONS: AD_ICONS, AD_NETWORKS: AD_NETWORKS, CTA_ICON: CTA_ICON, buildContact: buildContact, extractPalette: extractPalette, suggestCtaColor: suggestCtaColor,
     rectFrac: rectFrac, overlapArea: overlapArea, productBoxFromGrid: productBoxFromGrid, planAdLayout: planAdLayout,
     AD_SCENARIOS: AD_SCENARIOS, scenarioFor: scenarioFor, AD_TYPO: AD_TYPO, typoFor: typoFor, AD_PLACEMENTS: AD_PLACEMENTS, AD_TEXT_ZONES: AD_TEXT_ZONES, AD_CTA_STYLES: AD_CTA_STYLES, AD_NOTE: AD_NOTE, AD_PLAN_CEILING_USD: AD_PLAN_CEILING_USD, adUsd: adUsd, adCostFromUsage: adCostFromUsage,

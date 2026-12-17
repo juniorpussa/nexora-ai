@@ -1,0 +1,167 @@
+=== 01 · 9:16 · nicho: beleza · comandos: LuxuryStudioLighting + OrganicBotanicalLuxury + TextureSwatchMacro + AtmosphericDepthOfField + MinimalistQuietLuxury ===
+ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a social media ad, 1080x1920 aspect (9:16).
+
+PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.
+
+PRODUCT CATEGORY: beleza. Audience: general consumers. Build a believable, contextual scene that fits this category and audience.
+
+SCENE (estudio): minimal studio set, soft gradient backdrop, single controlled key light. ART DIRECTION: clean solid colour backdrop. Colour palette: warm ruby red and sunflower yellow accents on a neutral base. Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.
+
+QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.
+
+CINEMATIC DIRECTION (LuxuryStudioLighting + OrganicBotanicalLuxury + TextureSwatchMacro + AtmosphericDepthOfField + MinimalistQuietLuxury): Commercial studio lighting: a large soft key softbox from front-upper, two bounce cards for even fill, and a champagne or platinum rim light outlining the product edges; controlled speculars, no harsh hotspots. Restrained botanical elements: one or two leaves or dried stems placed away from the product and the text areas, under soft natural light. Extreme close-up on the real texture and consistency of the product (cream, fabric, metal, grain); no invented features. Cinematic shallow depth of field: the product fully sharp, the background softly blurred into bokeh, the product visually isolated from the scene. Quiet luxury: a neutral stone, linen or warm grey palette with restrained contrast, minimal props at most one, elegant negative space around the product, soft even key light and a gentle contact shadow for a calm premium mood. PRODUCT FIDELITY IS ABSOLUTE: keep the supplied product exactly as in the original photo (shape, proportions, label, logo, colours, materials, finish, text and count of parts). Do not redraw, deform, duplicate or replace the product. Do not add ingredients, accessories, badges, certifications, claims, prices or invented text. Leave the text areas free of product and shadows.
+
+NO PEOPLE, NO HANDS in this image.
+
+NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about 14% from the top) and the lower part (below 72.5%) must stay simple so that headline and call-to-action can be placed there later.
+
+COMPOSITION (centro/topo/pill): product centred as the hero, eye-level camera. Never crop the product; no element touching the frame edges. TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area x 7%-93%, y 15%-35%; call-to-action area x 10%-90%, y 62%-68%. The product sits entirely in the remaining space (product centred as the hero, eye-level camera).
+
+NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product.
+
+=== 02 · 9:16 · nicho: ferramenta · comandos: BrushedTitaniumFinish + LowAngleHeroShot + HyperDetailProductCallout + DarkModeHighContrast ===
+ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a social media ad, 1080x1920 aspect (9:16).
+
+PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.
+
+PRODUCT CATEGORY: ferramenta. Audience: general consumers. Build a believable, contextual scene that fits this category and audience.
+
+SCENE (tecnologico): clean technology environment, brushed metal and glass surfaces, cool neutral light, precise highlights. ART DIRECTION: clean solid colour backdrop. Colour palette: warm ruby red and sunflower yellow accents on a neutral base. Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.
+
+QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.
+
+CINEMATIC DIRECTION (BrushedTitaniumFinish + LowAngleHeroShot + HyperDetailProductCallout + DarkModeHighContrast): Brushed titanium, dark steel or oxidised bronze surface with fine directional grain and cool metallic tones; the product rests firmly on it with a contact shadow. Low-angle hero shot from below the product base line: monumental presence, the product rises into the frame, structurally correct and upright. Refined close-up highlighting the product's real seals, holograms, embossing or finishing details; no callout text added. Textured near-black background with focused key light on the product edges, high contrast between a bright rim and rich blacks; a clean dark surface beneath the product with a precise contact shadow; no visible light sources in frame. PRODUCT FIDELITY IS ABSOLUTE: keep the supplied product exactly as in the original photo (shape, proportions, label, logo, colours, materials, finish, text and count of parts). Do not redraw, deform, duplicate or replace the product. Do not add ingredients, accessories, badges, certifications, claims, prices or invented text. Leave the text areas free of product and shadows.
+
+NO PEOPLE, NO HANDS in this image.
+
+NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about 14% from the top) and the lower part (below 72.5%) must stay simple so that headline and call-to-action can be placed there later.
+
+COMPOSITION (centro/topo/pill): product centred as the hero, eye-level camera. Never crop the product; no element touching the frame edges. TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area x 7%-93%, y 15%-35%; call-to-action area x 10%-90%, y 62%-68%. The product sits entirely in the remaining space (product centred as the hero, eye-level camera).
+
+NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product.
+
+=== 03 · 4:5 · nicho: beleza · comandos: OrganicBotanicalLuxury + TextureSwatchMacro ===
+ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a social media ad, 1080x1350 aspect (4:5).
+
+PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.
+
+PRODUCT CATEGORY: beleza. Audience: general consumers. Build a believable, contextual scene that fits this category and audience.
+
+SCENE (estudio): minimal studio set, soft gradient backdrop, single controlled key light. ART DIRECTION: clean solid colour backdrop. Colour palette: warm ruby red and sunflower yellow accents on a neutral base. Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.
+
+QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.
+
+CINEMATIC DIRECTION (OrganicBotanicalLuxury + TextureSwatchMacro): Restrained botanical elements: one or two leaves or dried stems placed away from the product and the text areas, under soft natural light. Extreme close-up on the real texture and consistency of the product (cream, fabric, metal, grain); no invented features. PRODUCT FIDELITY IS ABSOLUTE: keep the supplied product exactly as in the original photo (shape, proportions, label, logo, colours, materials, finish, text and count of parts). Do not redraw, deform, duplicate or replace the product. Do not add ingredients, accessories, badges, certifications, claims, prices or invented text. Leave the text areas free of product and shadows.
+
+NO PEOPLE, NO HANDS in this image.
+
+NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about 8% from the top) and the lower part (below 92%) must stay simple so that headline and call-to-action can be placed there later.
+
+COMPOSITION (centro/topo/pill): product centred as the hero, eye-level camera. Never crop the product; no element touching the frame edges. TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area x 7%-93%, y 15%-35%; call-to-action area x 10%-90%, y 62%-68%. The product sits entirely in the remaining space (product centred as the hero, eye-level camera).
+
+NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product.
+
+=== 04 · 4:5 · nicho: ferramenta · comandos: BrushedTitaniumFinish + HyperDetailProductCallout ===
+ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a social media ad, 1080x1350 aspect (4:5).
+
+PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.
+
+PRODUCT CATEGORY: ferramenta. Audience: general consumers. Build a believable, contextual scene that fits this category and audience.
+
+SCENE (tecnologico): clean technology environment, brushed metal and glass surfaces, cool neutral light, precise highlights. ART DIRECTION: clean solid colour backdrop. Colour palette: warm ruby red and sunflower yellow accents on a neutral base. Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.
+
+QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.
+
+CINEMATIC DIRECTION (BrushedTitaniumFinish + HyperDetailProductCallout): Brushed titanium, dark steel or oxidised bronze surface with fine directional grain and cool metallic tones; the product rests firmly on it with a contact shadow. Refined close-up highlighting the product's real seals, holograms, embossing or finishing details; no callout text added. PRODUCT FIDELITY IS ABSOLUTE: keep the supplied product exactly as in the original photo (shape, proportions, label, logo, colours, materials, finish, text and count of parts). Do not redraw, deform, duplicate or replace the product. Do not add ingredients, accessories, badges, certifications, claims, prices or invented text. Leave the text areas free of product and shadows.
+
+NO PEOPLE, NO HANDS in this image.
+
+NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about 8% from the top) and the lower part (below 92%) must stay simple so that headline and call-to-action can be placed there later.
+
+COMPOSITION (centro/topo/pill): product centred as the hero, eye-level camera. Never crop the product; no element touching the frame edges. TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area x 7%-93%, y 15%-35%; call-to-action area x 10%-90%, y 62%-68%. The product sits entirely in the remaining space (product centred as the hero, eye-level camera).
+
+NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product.
+
+=== 05 · 1:1 · nicho: ferramenta · comandos: DarkModeHighContrast ===
+ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a social media ad, 1080x1080 aspect (1:1).
+
+PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.
+
+PRODUCT CATEGORY: ferramenta. Audience: general consumers. Build a believable, contextual scene that fits this category and audience.
+
+SCENE (tecnologico): clean technology environment, brushed metal and glass surfaces, cool neutral light, precise highlights. ART DIRECTION: clean solid colour backdrop. Colour palette: warm ruby red and sunflower yellow accents on a neutral base. Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.
+
+QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.
+
+CINEMATIC DIRECTION (DarkModeHighContrast): Textured near-black background with focused key light on the product edges, high contrast between a bright rim and rich blacks; a clean dark surface beneath the product with a precise contact shadow; no visible light sources in frame. PRODUCT FIDELITY IS ABSOLUTE: keep the supplied product exactly as in the original photo (shape, proportions, label, logo, colours, materials, finish, text and count of parts). Do not redraw, deform, duplicate or replace the product. Do not add ingredients, accessories, badges, certifications, claims, prices or invented text. Leave the text areas free of product and shadows.
+
+NO PEOPLE, NO HANDS in this image.
+
+NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about 8% from the top) and the lower part (below 92%) must stay simple so that headline and call-to-action can be placed there later.
+
+COMPOSITION (centro/topo/pill): product centred as the hero, eye-level camera. Never crop the product; no element touching the frame edges. TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area x 7%-93%, y 15%-35%; call-to-action area x 10%-90%, y 62%-68%. The product sits entirely in the remaining space (product centred as the hero, eye-level camera).
+
+NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product.
+
+=== 06 · 1:1 · nicho: ferramenta · comandos: BrushedTitaniumFinish + LowAngleHeroShot + HyperDetailProductCallout + DarkModeHighContrast ===
+ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a social media ad, 1080x1080 aspect (1:1).
+
+PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.
+
+PRODUCT CATEGORY: ferramenta. Audience: general consumers. Build a believable, contextual scene that fits this category and audience.
+
+SCENE (tecnologico): clean technology environment, brushed metal and glass surfaces, cool neutral light, precise highlights. ART DIRECTION: clean solid colour backdrop. Colour palette: warm ruby red and sunflower yellow accents on a neutral base. Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.
+
+QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.
+
+CINEMATIC DIRECTION (BrushedTitaniumFinish + LowAngleHeroShot + HyperDetailProductCallout + DarkModeHighContrast): Brushed titanium, dark steel or oxidised bronze surface with fine directional grain and cool metallic tones; the product rests firmly on it with a contact shadow. Low-angle hero shot from below the product base line: monumental presence, the product rises into the frame, structurally correct and upright. Refined close-up highlighting the product's real seals, holograms, embossing or finishing details; no callout text added. Textured near-black background with focused key light on the product edges, high contrast between a bright rim and rich blacks; a clean dark surface beneath the product with a precise contact shadow; no visible light sources in frame. PRODUCT FIDELITY IS ABSOLUTE: keep the supplied product exactly as in the original photo (shape, proportions, label, logo, colours, materials, finish, text and count of parts). Do not redraw, deform, duplicate or replace the product. Do not add ingredients, accessories, badges, certifications, claims, prices or invented text. Leave the text areas free of product and shadows.
+
+NO PEOPLE, NO HANDS in this image.
+
+NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about 8% from the top) and the lower part (below 92%) must stay simple so that headline and call-to-action can be placed there later.
+
+COMPOSITION (centro/topo/pill): product centred as the hero, eye-level camera. Never crop the product; no element touching the frame edges. TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area x 7%-93%, y 15%-35%; call-to-action area x 10%-90%, y 62%-68%. The product sits entirely in the remaining space (product centred as the hero, eye-level camera).
+
+NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product.
+
+=== 07 · 16:9 · nicho: eletrônico · comandos: NeonNoirGlow + BrushedTitaniumFinish ===
+ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a social media ad, 1280x720 aspect (16:9).
+
+PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.
+
+PRODUCT CATEGORY: eletrônico. Audience: general consumers. Build a believable, contextual scene that fits this category and audience.
+
+SCENE (tecnologico): clean technology environment, brushed metal and glass surfaces, cool neutral light, precise highlights. ART DIRECTION: clean solid colour backdrop. Colour palette: warm ruby red and sunflower yellow accents on a neutral base. Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.
+
+QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.
+
+CINEMATIC DIRECTION (NeonNoirGlow + BrushedTitaniumFinish): Electric blue and violet neon light grazing dark reflective surfaces; cool colour edges on the product against dark negative space; no neon signs, letters or logos in the scene. Brushed titanium, dark steel or oxidised bronze surface with fine directional grain and cool metallic tones; the product rests firmly on it with a contact shadow. PRODUCT FIDELITY IS ABSOLUTE: keep the supplied product exactly as in the original photo (shape, proportions, label, logo, colours, materials, finish, text and count of parts). Do not redraw, deform, duplicate or replace the product. Do not add ingredients, accessories, badges, certifications, claims, prices or invented text. Leave the text areas free of product and shadows.
+
+NO PEOPLE, NO HANDS in this image.
+
+NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about 8% from the top) and the lower part (below 92%) must stay simple so that headline and call-to-action can be placed there later.
+
+COMPOSITION (centro/topo/pill): product centred as the hero, eye-level camera. Never crop the product; no element touching the frame edges. TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area x 7%-93%, y 15%-35%; call-to-action area x 10%-90%, y 62%-68%. The product sits entirely in the remaining space (product centred as the hero, eye-level camera).
+
+NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product.
+
+=== 08 · 16:9 · nicho: moda · comandos: GoldenHourRimLight + LifestyleAspirational ===
+ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a social media ad, 1280x720 aspect (16:9).
+
+PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.
+
+PRODUCT CATEGORY: moda. Audience: general consumers. Build a believable, contextual scene that fits this category and audience.
+
+SCENE (editorial): fashion editorial set on a seamless coloured paper sweep, magazine-quality light, no people. ART DIRECTION: clean solid colour backdrop. Colour palette: warm ruby red and sunflower yellow accents on a neutral base. Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.
+
+QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.
+
+CINEMATIC DIRECTION (GoldenHourRimLight + LifestyleAspirational): Natural golden-hour sunlight from behind and to the side, a warm rim light tracing the product, long soft shadows on the surface and an aspirational warm haze at the edges. The product in a credible aspirational everyday situation with minimal people or props; no fabricated results or testimonials. PRODUCT FIDELITY IS ABSOLUTE: keep the supplied product exactly as in the original photo (shape, proportions, label, logo, colours, materials, finish, text and count of parts). Do not redraw, deform, duplicate or replace the product. Do not add ingredients, accessories, badges, certifications, claims, prices or invented text. Leave the text areas free of product and shadows.
+
+NO PEOPLE, NO HANDS in this image.
+
+NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about 8% from the top) and the lower part (below 92%) must stay simple so that headline and call-to-action can be placed there later.
+
+COMPOSITION (centro/topo/pill): product centred as the hero, eye-level camera. Never crop the product; no element touching the frame edges. TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area x 7%-93%, y 15%-35%; call-to-action area x 10%-90%, y 62%-68%. The product sits entirely in the remaining space (product centred as the hero, eye-level camera).
+
+NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product.

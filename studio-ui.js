@@ -84,6 +84,11 @@
       box.appendChild(lab);
     });
   }
+  // comandos cinematográficos: automáticos pelo nicho (vazio) ou escolhidos manualmente na lista
+  function commandIds() {
+    var sel = $("cmdList"); if (!sel || $("cmdMode").value !== "manual") return [];
+    return Array.prototype.filter.call(sel.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
+  }
   // token escolhido por direção de forma determinística (muda só quando o usuário pede outra variação)
   function directionIds() {
     // sem direção escolhida: família adaptativa ao nicho (nunca um estúdio escuro/dourado fixo)
@@ -329,6 +334,14 @@
     if (bd && st.boxes[fmt] === undefined) st.boxes[fmt] = detectBox(bd);
     var hasBen = !!(cr && cr.benefits && cr.benefits.length), box = st.boxes[fmt] || null, mode = null, plan = null, reframe = null, layer = null;
     var planFor = function (pb) { return E.planAdLayout(fmt, { seed: seed, productBox: pb, hasBenefits: hasBen }); };
+    // 0) formato paisagem com placa retrato: encaixa pela altura e completa as laterais (o produto não é cortado)
+    var cont = null;
+    if (bd && box && W > H && bd.width < bd.height) {
+      var dw = Math.round(H * bd.width / bd.height), dx0 = Math.round((W - dw) / 2);
+      cont = { dx: dx0, dw: dw };
+      var boxF = { x0: (dx0 + box.x0 * dw) / W, y0: box.y0, x1: (dx0 + box.x1 * dw) / W, y1: box.y1 };
+      plan = planFor(boxF); if (!plan.rejected) { mode = "contain"; box = boxF; }
+    }
     // 1) placa original (quando o produto detectado já deixa espaço)
     if (bd && box) { plan = planFor(box); if (!plan.rejected) mode = "placa"; }
     // 2) reenquadramento local do próprio plate (o produto não é redesenhado)
@@ -352,6 +365,7 @@
     // ── desenho da imagem ──
     ctx.fillStyle = "#111111"; ctx.fillRect(0, 0, W, H);
     if (mode === "placa") coverDraw(ctx, bd, W, H, 0);
+    if (mode === "contain") { ctx.fillStyle = edgeGradient(bd, ctx, W, H); ctx.fillRect(0, 0, W, H); ctx.drawImage(bd, cont.dx, 0, cont.dw, H); }
     if (mode === "reenquadramento") {
       var eg = edgeGradient(bd, ctx, W, H); ctx.fillStyle = eg; ctx.fillRect(0, 0, W, H);
       var sw = Math.round(W * reframe.s), sh = Math.round(H * reframe.s), sx = Math.round((W - sw) / 2 + reframe.dx * W), sy = H - sh;
@@ -371,7 +385,7 @@
       ctx.drawImage(st.libCut.img, lb.x0 * st.libCut.img.width, lb.y0 * st.libCut.img.height, (lb.x1 - lb.x0) * st.libCut.img.width, (lb.y1 - lb.y0) * st.libCut.img.height, px, py, pw, ph);
     }
     // ── camadas de texto (somente se a composição foi aceita) ──
-    var productBox = mode === "placa" ? box : (mode === "reenquadramento" ? E.transformBox(box, reframe.s, reframe.dx) : layer.box);
+    var productBox = mode === "placa" || mode === "contain" ? box : (mode === "reenquadramento" ? E.transformBox(box, reframe.s, reframe.dx) : layer.box);
     plan.mode = mode; plan.reframe = reframe; plan.productBox = productBox;
     var fs = Math.round(Math.min(W, H) * 0.068 * ed.size), lh = 0, headH = 0;
     var headRect = { x0: plan.head.x / W, y0: plan.head.y / H, x1: (plan.head.x + plan.head.w) / W, y1: (plan.head.y + plan.head.h) / H };
@@ -414,6 +428,16 @@
       cr.benefits.forEach(function (b, i) { ctx.fillText("• " + b, hx, by + i * Math.round(bf * 1.4)); });
     }
     ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    if (cr && cr.benefits && cr.benefits.length && ed.show.ben && ct && ct.ok !== false && ct.text && ed.show.cta) {
+      var bfH = Math.round(fs * 0.42), benBottom = (hy + headH + Math.round(fs * 0.3)) + cr.benefits.length * Math.round(bfH * 1.4);
+      var gap = Math.round(fs * 0.2);
+      if (ctaRect.y0 * H < benBottom + gap) {
+        var ctaHf = ctaRect.y1 - ctaRect.y0, newY0 = (benBottom + gap) / H;
+        if (newY0 + ctaHf > 0.725) { plan.rejected = true; plan.reason = "SEM_ESPACO_PARA_CTA"; st.plans[fmt] = plan; return c; }
+        ctaRect = { x0: ctaRect.x0, y0: newY0, x1: ctaRect.x1, y1: newY0 + ctaHf };
+        if (fracOverlap(ctaRect, prodR)) { plan.rejected = true; plan.reason = "EDICAO_SOBREPOE_PRODUTO"; st.plans[fmt] = plan; return c; }
+      }
+    }
     if (ct && ct.ok !== false && ct.text && ed.show.cta) {
       var cx = Math.round(ctaRect.x0 * W), cy = Math.round(ctaRect.y0 * H), cw = Math.round((ctaRect.x1 - ctaRect.x0) * W), ch = Math.round((ctaRect.y1 - ctaRect.y0) * H);
       var label = ct.text, isWa = ct.type === "whatsapp", base = ed.ctaColor || (isWa ? "#25D366" : pal.accent), txt = isWa && !ed.ctaColor ? "#FFFFFF" : pal.accentText, look = ct.look || "solido";
@@ -642,13 +666,13 @@
     var failed = false;
     for (var i = 0; i < fmts.length; i++) {
       var fk = fmts[i];
-      var key = E.hashKey({ p: st.productSig, f: fk, s: st.style, d: dirs, pal: paletteSeed(), n: nicheVal(), a: audienceVal(), pl: platformVal() });
+      var key = E.hashKey({ p: st.productSig, f: fk, s: st.style, d: dirs, c: commandIds(), pal: paletteSeed(), n: nicheVal(), a: audienceVal(), pl: platformVal() });
       var cached = await kvGet("ad:" + key);
       if (cached) { st.backdrops[fk] = await loadImg(cached); continue; }
       say("msgRun", "Gerando " + fk + " com OpenAI gpt-image… pode levar alguns minutos.");
       var stepKey = "ad" + key + "s" + st.salt + st.runId.replace(/-/g, "").slice(0, 12);
       var r = await apiPost(API, {
-        action: "ad", stepKey: stepKey, runId: st.runId, fmt: fk, style: st.style, directionIds: directionIds(),
+        action: "ad", stepKey: stepKey, runId: st.runId, fmt: fk, style: st.style, directionIds: directionIds(), commandIds: commandIds(),
         paletteSeed: paletteSeed(), niche: nicheVal(), audience: audienceVal(), platform: platformVal(),
         refDataUrl: st.refDataUrl, productName: rc.copy.productName, benefits: rc.copy.benefits, headline: rc.copy.headline,
         ctaType: $("ctaType").value, ctaText: rc.cta.text, whatsapp: $("ctaWhats").value, commercialSupport: $("ctaSupport").checked
@@ -739,6 +763,7 @@
     st.premiumEnabled = !!(r && r.premiumEnabled); if (r && r.ok) st.quote = r; buildDirections(); refreshAll();
   });
   populateSelects();
+  (function () { var sel = $("cmdList"); if (sel) E.CINE_COMMANDS.forEach(function (c) { var o = document.createElement("option"); o.value = c.id; o.textContent = c.id.replace(/([a-z])([A-Z])/g, "$1 $2") + " · " + c.cat; sel.appendChild(o); }); $("cmdMode").addEventListener("change", refreshAll); if (sel) sel.addEventListener("change", refreshAll); })();
   $("btnPalette").addEventListener("click", paletteFromPlate);
   if (document.fonts && document.fonts.load) Promise.all(["400 40px Pacifico", "400 40px 'Bebas Neue'", "italic 700 40px 'Playfair Display'", "800 40px Montserrat"].map(function (f) { return document.fonts.load(f); })).then(function () { refreshAll(); }).catch(function () {});
   $("btnModels").addEventListener("click", openGallery);
