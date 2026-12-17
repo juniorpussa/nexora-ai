@@ -1,0 +1,50 @@
+[
+ {
+  "id": "A-relogio-naviforce",
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.03316,
+  "chargedKind": "real",
+  "model": "gpt-image-2.6-sunburst",
+  "sec": 22,
+  "arquivo": "real-A-relogio-naviforce.png",
+  "requested": {
+   "w": 1024,
+   "h": 1536,
+   "size": "1024x1536"
+  }
+ },
+ {
+  "id": "B-perfume-azul",
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.03488,
+  "chargedKind": "real",
+  "model": "gpt-image-2.6-sunburst",
+  "sec": 22,
+  "arquivo": "real-B-perfume-azul.png",
+  "requested": {
+   "w": 1024,
+   "h": 1536,
+   "size": "1024x1536"
+  }
+ },
+ {
+  "id": "C-biquini-rosa",
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.032176,
+  "chargedKind": "real",
+  "model": "gpt-image-2.6-sunburst",
+  "sec": 19,
+  "arquivo": "real-C-biquini-rosa.png",
+  "requested": {
+   "w": 1024,
+   "h": 1536,
+   "size": "1024x1536"
+  }
+ }
+]
