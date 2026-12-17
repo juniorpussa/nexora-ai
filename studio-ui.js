@@ -112,6 +112,7 @@
   function readCta() {
     var t = $("ctaType").value;
     var r = E.buildCta({ type: t, whatsapp: $("ctaWhats").value, text: $("ctaCustom").value, commercialSupport: $("ctaSupport").checked });
+    if (r.ok) r.look = $("ctaLook") ? $("ctaLook").value : "solido";
     $("ctaWhats").style.display = t === "whatsapp" ? "" : "none";
     $("ctaCustom").style.display = t === "custom" ? "" : "none";
     $("ctaSupport").parentNode.style.display = t === "sacolinha" ? "" : "none";
@@ -252,9 +253,13 @@
     if (ct && ct.ok !== false && ct.text) {
       var cb = plan.cta, label = ct.text;
       ctx.save();
-      if (plan.ctaStyle === "faixa") { ctx.fillStyle = pal.accent; ctx.fillRect(0, cb.y, W, cb.h); label = label.toUpperCase(); }
-      else { ctx.fillStyle = pal.accent; roundRect(ctx, cb.x, cb.y, cb.w, cb.h, cb.h / 2); ctx.fill(); }
-      ctx.fillStyle = pal.accentText; ctx.textBaseline = "middle";
+      // V4: WhatsApp usa o verde oficial como prioridade; estilos sólido, glassmorphism e 3D
+      var isWa = ct.type === "whatsapp", base = isWa ? "#25D366" : pal.accent, look = ct.look || "solido", txt = isWa ? "#FFFFFF" : pal.accentText;
+      if (plan.ctaStyle === "faixa") { ctx.fillStyle = base; ctx.fillRect(0, cb.y, W, cb.h); label = label.toUpperCase(); }
+      else if (look === "glass") { ctx.fillStyle = "rgba(255,255,255,0.22)"; roundRect(ctx, cb.x, cb.y, cb.w, cb.h, cb.h / 2); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = Math.max(2, Math.round(cb.h * 0.04)); ctx.stroke(); txt = "#FFFFFF"; }
+      else if (look === "3d") { ctx.fillStyle = "rgba(0,0,0,0.35)"; roundRect(ctx, cb.x, cb.y + Math.round(cb.h * 0.12), cb.w, cb.h, cb.h / 2); ctx.fill(); ctx.fillStyle = base; roundRect(ctx, cb.x, cb.y, cb.w, cb.h, cb.h / 2); ctx.fill(); }
+      else { ctx.fillStyle = base; roundRect(ctx, cb.x, cb.y, cb.w, cb.h, cb.h / 2); ctx.fill(); }
+      ctx.fillStyle = txt; ctx.textBaseline = "middle";
       var cf = Math.round(cb.h * 0.42);
       ctx.font = "800 " + cf + "px 'Montserrat', sans-serif";
       ctx.fillText(label, cb.x + cb.w / 2 - ctx.measureText(label).width / 2, cb.y + cb.h / 2);
@@ -456,7 +461,10 @@
   /* ───── exportação exata ───── */
   function exportAs(type) {
     var rc = refreshCopy(); if (!rc.copy || !rc.cta || !st.backdrops[st.selFmt]) return;
+    // V4: exportação bloqueada enquanto a composição estiver rejeitada (sem espaço para texto ou sem produto detectado)
     var c = composeCanvas(st.selFmt);
+    var pl = st.plans[st.selFmt];
+    if (pl && pl.rejected) { say("msgRun", "Exportação BLOQUEADA: composição rejeitada (" + pl.reason + "). Ajuste o produto/fundo ou gere outra placa.", "err"); return; }
     var f = E.FORMATS[st.selFmt];
     var mime = type === "jpg" ? "image/jpeg" : "image/png";
     c.toBlob(function (b) {

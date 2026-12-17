@@ -127,7 +127,7 @@ const CHROME = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Pro
   await evaluate(`(() => { const s=document.getElementById('ctaType'); s.value='sacolinha'; s.dispatchEvent(new Event('change')); return true; })()`);
   ok("sacolinha sem suporte comercial é recusada na interface", await waitFor("/sacolinha exige suporte/.test(document.getElementById('msgCta').textContent)", 5000));
   await evaluate(`(() => { const s=document.getElementById('ctaType'); s.value='link_bio'; s.dispatchEvent(new Event('change')); return true; })()`);
-  ok("CTA 'link na bio' volta a valer e a copy segue válida", await waitFor("/Link na bio/.test(document.getElementById('msgCta').textContent)", 5000));
+  ok("CTA 'clique no link da bio' volta a valer e a copy segue válida", await waitFor("/Clique no link da bio/.test(document.getElementById('msgCta').textContent)", 5000));
 
   // falha do fornecedor é MOSTRADA ao usuário (não some atrás de "Imagens prontas") e não repete sozinha
   await evaluate("(() => { const n=document.getElementById('niche'); n.value='nicho de teste de falha'; n.dispatchEvent(new Event('input')); return true; })()");

@@ -115,8 +115,11 @@
     function (p, b) { return "Seu " + p.toLowerCase() + " com " + b.charAt(0).toLowerCase() + b.slice(1) + "."; },
     function (p, b) { return p + ": o detalhe que faz diferença — " + b.charAt(0).toLowerCase() + b.slice(1) + "."; },
     // AIDA: atenção (pergunta sobre a necessidade informada), interesse e desejo (sem benefício inventado)
-    function (p, b) { return "Você já sentiu falta de " + b.charAt(0).toLowerCase() + b.slice(1) + "?"; },
-    function (p, b) { return p + " que entrega " + b.charAt(0).toLowerCase() + b.slice(1) + "."; }
+    function (p, b) { return "Precisa de " + b.charAt(0).toLowerCase() + b.slice(1) + "?"; },
+    function (p, b) { return p + " que entrega " + b.charAt(0).toLowerCase() + b.slice(1) + "."; },
+    // modelos curtos (cabem em 45 caracteres mesmo com nomes longos)
+    function (p, b) { return b + "."; },
+    function (p, b, a) { return a ? "Feito para " + a + "." : p + "."; }
   ];
   function cap(s) { s = String(s || "").trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
   function trimTo(s, n) { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; }
@@ -132,8 +135,13 @@
     if (issues.length) return { ok: false, issues: issues };
     var idx = Math.abs(Number(seed) || 0) % HEADLINE_TEMPLATES.length;
     var aud = trimTo(input && input.audience, 40).replace(/[.!?]+$/, "");
-    var headline = trimTo(HEADLINE_TEMPLATES[idx](name, cap(benefits[0]).replace(/[.!?]+$/, ""), aud), 64);
-    return { ok: true, headline: headline, benefits: benefits, productName: name };
+    // V4: headline magnética de até 45 caracteres (escolhe o primeiro modelo que cabe, a partir da semente)
+    var bcap = cap(benefits[0]).replace(/[.!?]+$/, "");
+    var fitting = HEADLINE_TEMPLATES.map(function (t) { return t(name, bcap, aud); }).filter(function (h) { return h.length <= 45; });
+    var headline = fitting.length ? fitting[idx % fitting.length] : trimTo(HEADLINE_TEMPLATES[idx](name, bcap, aud), 45);
+    // subheadline persuasiva: primeiro benefício informado, até 85 caracteres
+    var subheadline = trimTo(benefits[0] || "", 85);
+    return { ok: true, headline: headline, subheadline: subheadline, benefits: benefits, productName: name };
   }
 
   // ───────── CTA ─────────
@@ -149,7 +157,7 @@
       var num = rest.length === 9 ? rest.slice(0, 5) + "-" + rest.slice(5) : rest.slice(0, 4) + "-" + rest.slice(4);
       return { ok: true, type: type, text: "Chame no WhatsApp: (" + ddd + ") " + num, href: "https://wa.me/" + d };
     }
-    if (type === "link_bio") return { ok: true, type: type, text: "Link na bio" };
+    if (type === "link_bio") return { ok: true, type: type, text: "Clique no link da bio" };
     if (type === "sacolinha") {
       // exclusivamente com suporte comercial correspondente (ex.: produto com sacolinha ativa no TikTok Shop)
       if (opts.commercialSupport !== true) return { ok: false, issue: "SACOLINHA_SEM_SUPORTE" };

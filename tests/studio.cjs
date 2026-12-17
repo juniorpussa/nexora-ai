@@ -39,7 +39,7 @@ for (const fmt of E.FORMAT_KEYS) {
 
 section("Copy: apenas dados informados, alegações bloqueadas");
 const good = E.buildCopy({ productName: "Alicate de unha rosa", benefits: ["corte preciso da cutícula", "cabo antiderrapante"] }, 0);
-ok("copy válida com nome e benefício", good.ok && good.headline.includes("Alicate de unha rosa") && /corte preciso/i.test(good.headline), good);
+ok("copy válida com nome (headline) e benefício (subheadline)", good.ok && good.headline.includes("Alicate de unha rosa") && /corte preciso/i.test(good.subheadline) && good.headline.length <= 45, good);
 ok("headline limitada a 64 caracteres", good.headline.length <= 64);
 ok("sem benefício ⇒ recusada (nada inventado)", E.buildCopy({ productName: "Alicate", benefits: [] }, 0).issues.includes("BENEFICIO_AUSENTE"));
 ok("sem nome ⇒ recusada", E.buildCopy({ productName: "", benefits: ["x"] }, 0).issues.includes("NOME_AUSENTE"));
@@ -54,7 +54,7 @@ section("CTA: WhatsApp, link na bio, sacolinha (com suporte), texto personalizad
 const wa = E.buildCta({ type: "whatsapp", whatsapp: "11 91234-5678" });
 ok("WhatsApp válido normaliza com 55 e gera link wa.me", wa.ok && wa.href === "https://wa.me/5511912345678" && wa.text === "Chame no WhatsApp: (11) 91234-5678", wa);
 ok("WhatsApp 8 dígitos ⇒ inválido", !E.buildCta({ type: "whatsapp", whatsapp: "1234" }).ok);
-ok("link na bio disponível", E.buildCta({ type: "link_bio" }).text === "Link na bio");
+ok("link na bio disponível", E.buildCta({ type: "link_bio" }).text === "Clique no link da bio");
 ok("sacolinha SEM suporte comercial ⇒ bloqueada", E.buildCta({ type: "sacolinha", commercialSupport: false }).issue === "SACOLINHA_SEM_SUPORTE");
 ok("sacolinha COM suporte ⇒ texto aprovado", E.buildCta({ type: "sacolinha", commercialSupport: true }).text === "Toque na sacolinha e garanta a sua!");
 ok("texto personalizado com alegação ⇒ bloqueado", !E.buildCta({ type: "custom", text: "Aproveite o desconto" }).ok);
@@ -367,7 +367,9 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   ok("unha ⇒ macro; praia ⇒ praia (regras de nicho preservadas)", E3.scenarioFor("unha em gel", 0).id === "macro" && E3.scenarioFor("biquíni", 0).id === "praia");
   ok("prompt da placa indica onde o texto fica livre (coordenadas) e proíbe produto/sombra nessas áreas", (() => { const p = E3.adPlatePrompt({ fmt: "9:16", niche: "beleza profissional", paletteSeed: 4, style: "solido", directionIds: [] }); return /TEXT AREAS MUST STAY EMPTY/.test(p) && /headline area x \d+%-\d+%, y \d+%-\d+%/.test(p) && /call-to-action area/.test(p); })());
   ok("nenhum token de direção usa ouro/latão/pedestal/plinto/fundo escuro/preto/onyx", !E3.DIRECTION_TOKENS.some((tk) => /gold|brass|pedestal|podium|plinth|dark|black|bordeaux|onyx|midnight/i.test(tk[2])));
-  ok("headlines AIDA: modelo de atenção (pergunta) entre os modelos", (() => { const seen = []; for (let i = 0; i < 12; i++) seen.push(E3.buildCopy({ productName: "Alicate", benefits: ["Corte preciso"] }, i).headline); return seen.some((h) => /^Você já sentiu falta/.test(h)); })());
+  ok("headlines AIDA: modelo de atenção (pergunta) entre os modelos", (() => { const seen = []; for (let i = 0; i < 12; i++) seen.push(E3.buildCopy({ productName: "Alicate", benefits: ["Corte preciso"] }, i).headline); return seen.some((h) => /^Precisa de /.test(h)); })());
+  ok("headlines: nunca passam de 45 caracteres e variam com a semente (nome longo)", (() => { const hs = []; for (let i = 0; i < 24; i++) hs.push(E3.buildCopy({ productName: "Alicate de unha rosa", benefits: ["Corte preciso da cutícula"], audience: "manicures" }, i).headline); return hs.every((h) => h.length <= 45) && new Set(hs).size >= 3; })());
+  ok("subheadline: até 85 caracteres", (() => { const c = E3.buildCopy({ productName: "Produto", benefits: ["x".repeat(200)] }, 0); return c.subheadline.length <= 85; })());
   ok("tipografia: 3 famílias de hierarquia (caixa-alta, editorial, limpa)", E3.AD_TYPO.length === 3 && E3.typoFor(0).id === "caixa-alta" && E3.typoFor(1).id === "editorial");
 
   /* ───── 3. isolamento ───── */
