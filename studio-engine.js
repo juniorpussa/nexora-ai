@@ -221,14 +221,77 @@
       "Composition for " + f.w + "x" + f.h + " frame. Negative: " + NEGATIVE + ".";
   }
 
+  // ───────── V2.0 · motor publicitário OpenAI (gpt-image) ─────────
+  // O modelo cria a peça inteira (cena, produto, tipografia, CTA). Tamanhos de REQUISIÇÃO são tamanhos suportados
+  // conhecidos; o recorte final até a proporção exata e a escala para 1080×1920 (etc.) são feitos no navegador
+  // (sem deformação). Nenhum tamanho exato de 9:16 é afirmado como suportado pelo fornecedor.
+  var AD_SIZES = {
+    "9:16": { req: "1024x1536", crop: [9, 16] },
+    "4:5": { req: "1024x1536", crop: [4, 5] },
+    "1:1": { req: "1024x1024", crop: [1, 1] },
+    "16:9": { req: "1536x1024", crop: [16, 9] }
+  };
+  function adRequestSize(fmt) {
+    var s = AD_SIZES[fmt];
+    if (!s) throw new Error("FORMATO_INVALIDO");
+    var p = s.req.split("x");
+    return { req: s.req, w: Number(p[0]), h: Number(p[1]), crop: s.crop };
+  }
+  // Recorte centralizado até a proporção do formato (sem esticar). Retorna o retângulo de origem.
+  function adCropRect(srcW, srcH, crop) {
+    var target = crop[0] / crop[1], sw = srcW, sh = srcH;
+    if (srcW / srcH > target) sw = Math.round(srcH * target); else sh = Math.round(srcW / target);
+    return { sx: Math.round((srcW - sw) / 2), sy: Math.round((srcH - sh) / 2), sw: sw, sh: sh };
+  }
+  function pct(x) { return String(Math.round(x * 1000) / 10).replace(/\.0$/, ""); }
+  var AD_HUMAN = {
+    none: "",
+    adult: "One real adult person naturally interacting with the product in a functional way, natural skin texture, no text on clothes."
+  };
+  // Prompt mestre universal: vale para qualquer produto, nicho, público e plataforma. Só usa textos fornecidos pelo usuário.
+  function masterAdPrompt(b) {
+    b = b || {};
+    var f = FORMATS[b.fmt];
+    if (!f) throw new Error("FORMATO_INVALIDO");
+    var st = STYLES[b.style] || STYLES.solido;
+    var toks = (b.directionIds || []).map(function (id) {
+      var t = DIRECTION_TOKENS.filter(function (x) { return x[0] === id; })[0];
+      return t ? t[2] : null;
+    }).filter(Boolean).slice(0, 3);
+    var z = safeZone(b.fmt);
+    var benefits = (b.benefits || []).slice(0, 3);
+    var cta = b.ctaText ? String(b.ctaText) : "";
+    var human = AD_HUMAN[b.human] || "";
+    var parts = [
+      "ROLE: senior international advertising art director and commercial photographer. Create ONE finished, print-ready advertisement image for a " + (b.platform || "social media") + " ad, in " + f.w + "x" + f.h + " format (" + b.fmt + ").",
+      "PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts, or deform it. The product rests on a real contact surface with a natural contact shadow.",
+      "PRODUCT CATEGORY: " + (b.niche || "general consumer product") + ". Audience: " + (b.audience || "general consumers") + ".",
+      "ART DIRECTION: " + st.prompt + ". " + (toks.length ? toks.join("; ") + ". " : "") + "Premium commercial lighting: soft key light from the top, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field.",
+      human ? "HUMAN MODEL: " + human : "NO PEOPLE, NO HANDS in this layout.",
+      "COMMERCIAL PSYCHOLOGY: one clear visual idea that stops the scroll in the first second; the product is the hero; clean hierarchy: product first, headline second, proof third, call to action last.",
+      "TYPOGRAPHY (premium, integrated into the composition, spelled EXACTLY as written, no other text anywhere): " +
+        "HEADLINE: \"" + String(b.headline || "") + "\"." +
+        (benefits.length ? " BENEFITS (short bullet lines): " + benefits.map(function (x) { return "\"" + x + "\""; }).join(", ") + "." : "") +
+        (cta ? " CALL TO ACTION (rounded button or elegant pill): \"" + cta + "\"." : ""),
+      "LAYOUT: keep all text and the call to action inside the vertical band from " + pct(z.top) + "% to " + pct(z.bottom) + "% of the frame height, with at least " + pct(z.side) + "% margins on the sides. Balanced composition with generous negative space; never crowd the product with text.",
+      "CLAIMS: use ONLY the headline, benefits and call to action above. Do not invent characteristics, benefits, offers, prices, discounts, stock, guarantees, testimonials, awards, certifications or percentages. No logos or brand marks other than the one in the product photo. No watermark, no QR code, no fake UI.",
+      "NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, invented text, misspelled words, garbled letters, watermark, price tags, stock photos look, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product."
+    ];
+    return parts.filter(Boolean).join("\n\n");
+  }
+  var AD_NOTE = "Estimativa conservadora NÃO verificada: o preço oficial por imagem gpt-image não foi confirmado. Substituir antes de liberar.";
+  var AD_PRICE_EST_USD = 0.25; // teto conservador de planejamento; NÃO é preço oficial
+
   // ───────── custos (USD) ─────────
   // FLUX.2 Edit: US$ 0,012 por megapixel de ENTRADA (redimensionada a 1 MP) + SAÍDA (fal.ai/models/fal-ai/flux-2/edit, verificado em 2026-12-17).
   // Nano Banana Pro Edit: US$ 0,15 por imagem (fal.ai/pricing, verificado em 2026-12-17).
-  var PRICE = { flux2PerMp: 0.012, nbpPerImage: 0.15, birefnetEst: 0.01, visionEst: 0.01 };
+  var PRICE = { flux2PerMp: 0.012, nbpPerImage: 0.15, birefnetEst: 0.01, visionEst: 0.01, openaiImageEst: 0.25 };
+  function adUsd() { return PRICE.openaiImageEst; }
   function fluxUsd(w, h) { return Math.round((PRICE.flux2PerMp * ((w * h) / 1e6 + 1)) * 10000) / 10000; }
   function backdropUsd(engine, fmt) {
     var f = FORMATS[fmt];
     if (!f) throw new Error("FORMATO_INVALIDO");
+    if (engine === "openai") return adUsd();
     return engine === "premium" ? PRICE.nbpPerImage : fluxUsd(f.w, f.h);
   }
   function quote(opts) {
@@ -270,6 +333,7 @@
     claimIssues: claimIssues, buildCopy: buildCopy, buildCta: buildCta,
     computeLayout: computeLayout, estLines: estLines,
     backdropPrompt: backdropPrompt, NEGATIVE: NEGATIVE,
+    AD_SIZES: AD_SIZES, adRequestSize: adRequestSize, adCropRect: adCropRect, masterAdPrompt: masterAdPrompt, AD_NOTE: AD_NOTE, adUsd: adUsd,
     PRICE: PRICE, fluxUsd: fluxUsd, backdropUsd: backdropUsd, quote: quote, budgetDecision: budgetDecision,
     hashKey: hashKey
   };

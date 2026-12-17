@@ -99,9 +99,11 @@ const route = require(tmp);
 const USER = "11111111-1111-4111-8111-111111111111";
 const PNG_BYTES = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const REF = "data:image/png;base64," + PNG_BYTES.toString("base64");
-let calls, ledger, nextId, fal, openrouter;
+let calls, ledger, nextId, fal, openrouter, openai;
+const PNG_B64_OUT = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000", "hex").toString("base64");
 function reset(extra) {
-  calls = { fal: [], or: [], sbWrites: 0 }; ledger = []; nextId = 1;
+  calls = { fal: [], or: [], oai: [], sbWrites: 0 }; ledger = []; nextId = 1;
+  openai = { status: 200, body: { data: [{ b64_json: PNG_B64_OUT }] } };
   fal = { status: 200, body: (m) => (m.includes("birefnet") ? { image: { url: "https://fal.media/cut.png" } } : { images: [{ url: "https://fal.media/out.png" }] }) };
   openrouter = { status: 200, body: { choices: [{ message: { content: JSON.stringify({ texto_inventado: false, logo_inventado: false, objeto_extra: false, produto_deformado: false, alegacao_nao_declarada: false, aprovado: true, motivos: [] }) } }], usage: { cost: 0.0021 } } };
   Object.assign(calls, extra || {});
@@ -131,9 +133,14 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (u.startsWith("https://fal.media/")) return new Response(PNG_BYTES, { status: 200, headers: { "content-type": "image/png" } });
   if (u.startsWith("https://openrouter.ai/")) { calls.or.push(JSON.parse(init.body)); return new Response(JSON.stringify(openrouter.body), { status: openrouter.status }); }
+  if (u === "https://api.openai.com/v1/images/edits") {
+    calls.oai.push({ auth: (init.headers || {}).Authorization, form: init.body });
+    return new Response(JSON.stringify(openai.status === 200 ? openai.body : { error: { code: "rate_limit", message: "x" } }), { status: openai.status });
+  }
   throw new Error("REDE_NAO_SIMULADA: " + u);
 };
-const BASE_ENV = { CREATIVE_STUDIO_ENABLED: "1", SUPABASE_URL: "https://sb.test", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "srv", FAL_KEY: "fal-test", OPENROUTER_API_KEY: "or-test", STUDIO_USD_BUDGET: "1.00" };
+// STUDIO_LEGACY_FLUX=1 só mantém os 120 testes do motor FLUX (rollback) executáveis; o motor padrão é a ação "ad".
+const BASE_ENV = { CREATIVE_STUDIO_ENABLED: "1", SUPABASE_URL: "https://sb.test", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "srv", FAL_KEY: "fal-test", OPENROUTER_API_KEY: "or-test", STUDIO_USD_BUDGET: "1.00", STUDIO_LEGACY_FLUX: "1" };
 const call = async (body, o = {}) => {
   const headers = { "content-type": "application/json", authorization: o.auth === undefined ? "Bearer good" : o.auth };
   if (o.intent !== false) headers["x-nx-intent"] = "user";
@@ -218,6 +225,88 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   reset();
   r = await call({ action: "dance" });
   ok("ação desconhecida ⇒ 400", r.status === 400);
+
+  /* ───── 2b. V2.0 · motor OpenAI (gpt-image) — 100% simulado, zero chamadas reais ───── */
+  section("V2.0 · motor publicitário OpenAI (ação ad, fornecedor simulado)");
+  const adBody = (over) => ({ action: "ad", stepKey: "adkey0000001", runId: "runabc000001", fmt: "9:16", style: "solido", directionIds: ["LX01"], productName: "Alicate de unha rosa", benefits: ["Cabo em rosa de acabamento liso", "Roda estrelada para ajuste"], headline: "", ctaType: "link_bio", refDataUrl: REF, niche: "beleza profissional", audience: "manicures", platform: "TikTok", ...over });
+  const OAI_ENV = { OPENAI_API_KEY: "sk-test-simulada" };
+
+  reset();
+  r = await call({ action: "backdrop", stepKey: "legacy000001", runId: "runabc000001", fmt: "9:16", engine: "profissional", refDataUrl: REF }, { env: { STUDIO_LEGACY_FLUX: "0" } });
+  ok("FLUX legado suspenso por padrão ⇒ 403 LEGADO_DESATIVADO, sem chamada paga", r.status === 403 && r.json.code === "LEGADO_DESATIVADO" && calls.fal.length === 0);
+
+  reset();
+  r = await call(adBody(), { env: { OPENAI_API_KEY: "" } });
+  ok("OpenAI sem chave configurada ⇒ 503, nada gravado nem enviado", r.status === 503 && r.json.code === "OPENAI_NAO_CONFIGURADO" && calls.oai.length === 0 && calls.sbWrites === 0);
+
+  reset();
+  r = await call(adBody(), { intent: false, env: OAI_ENV });
+  ok("ação paga sem intenção do usuário ⇒ 412, sem chamada à OpenAI", r.status === 412 && r.json.code === "PAID_NOT_AUTHORIZED" && calls.oai.length === 0);
+
+  reset();
+  r = await call(adBody(), { env: OAI_ENV });
+  const form = calls.oai[0] && calls.oai[0].form;
+  ok("ad 9:16 ⇒ 1 chamada a /v1/images/edits com Bearer da chave do servidor", r.status === 200 && calls.oai.length === 1 && calls.oai[0].auth === "Bearer sk-test-simulada", r.json);
+  ok("ad usa o modelo padrão solicitado e tamanho 1024x1536 (9:16 recortado depois)", form && form.get("model") === "gpt-image-2.6-sunburst" && form.get("size") === "1024x1536" && form.get("n") === "1");
+  ok("ad envia a foto original como referência (blob não vazio)", form && form.get("image") && form.get("image").size > 0);
+  const pOai = form ? String(form.get("prompt")) : "";
+  ok("prompt traz o headline e os benefícios EXATAMENTE como informados, e o CTA escolhido", pOai.includes('HEADLINE: "Alicate de unha rosa: Cabo em rosa de acabamento liso"') && pOai.includes('"Cabo em rosa de acabamento liso"') && pOai.includes('"Link na bio"'), pOai.slice(0, 200));
+  ok("prompt exige exatamente 1 unidade, sem duplicar/flutuar/deformar, e proíbe invenções", /EXACTLY ONE/.test(pOai) && /Do not duplicate/.test(pOai) && /Do not invent/.test(pOai));
+  ok("ad grava 1 linha 'done' no livro-razão com custo estimado US$ 0,25 (teto não verificado)", ledger.length === 1 && ledger[0].status === "done" && ledger[0].usd_est === 0.25 && ledger[0].model === "gpt-image-2.6-sunburst");
+  ok("ad devolve PNG com custo declarado como ESTIMADO e nota de não verificação", r.json.imageDataUrl.startsWith("data:image/png;base64,") && r.json.chargedKind === "estimado" && r.json.charged === 0.25 && /NÃO verificada/.test(r.json.note));
+
+  reset();
+  await call(adBody({ fmt: "4:5" }), { env: OAI_ENV });
+  reset();
+  r = await call(adBody({ fmt: "16:9", stepKey: "adkey0000016" }), { env: { ...OAI_ENV, OPENAI_IMAGE_MODEL: "gpt-image-2" } });
+  ok("16:9 ⇒ 1536x1024; modelo configurável por OPENAI_IMAGE_MODEL", r.status === 200 && calls.oai[0].form.get("size") === "1536x1024" && calls.oai[0].form.get("model") === "gpt-image-2");
+  reset();
+  r = await call(adBody({ fmt: "1:1", stepKey: "adkey0000011" }), { env: OAI_ENV });
+  ok("1:1 ⇒ 1024x1024", r.status === 200 && calls.oai[0].form.get("size") === "1024x1024");
+
+  reset();
+  r = await call(adBody({ stepKey: "adkeyrepeat01" }), { env: OAI_ENV });
+  r = await call(adBody({ stepKey: "adkeyrepeat01" }), { env: OAI_ENV });
+  ok("mesmo stepKey não paga duas vezes ⇒ 409 STEP_ALREADY_EXISTS, 1 chamada só", r.status === 409 && r.json.code === "STEP_ALREADY_EXISTS" && calls.oai.length === 1);
+
+  reset();
+  openai.status = 429;
+  r = await call(adBody({ stepKey: "adkeyfail0001" }), { env: OAI_ENV });
+  ok("falha do fornecedor ⇒ 502 PROVEDOR_FALHOU, linha 'failed' com custo conservado e código do erro", r.status === 502 && r.json.code === "PROVEDOR_FALHOU" && r.json.providerError === "rate_limit" && ledger[0].status === "failed" && ledger[0].usd_est === 0.25);
+
+  reset();
+  r = await call(adBody({ stepKey: "adkeycta0001", ctaType: "sacolinha" }), { env: OAI_ENV });
+  ok("sacolinha sem suporte comercial ⇒ 400 CTA_INVALIDO, sem chamada paga", r.status === 400 && r.json.code === "CTA_INVALIDO" && calls.oai.length === 0);
+  r = await call(adBody({ stepKey: "adkeycta0002", ctaType: "sacolinha", ctaSupport: true, commercialSupport: true }), { env: OAI_ENV });
+  ok("sacolinha COM suporte comercial ⇒ aceita a CTA padronizada", r.status === 200 && calls.oai[calls.oai.length - 1].form.get("prompt").includes("Toque na sacolinha e garanta a sua!"));
+
+  reset();
+  r = await call(adBody({ stepKey: "adkeyclaim01", headline: "Só hoje 50% de desconto" }), { env: OAI_ENV });
+  ok("headline com alegação proibida ⇒ 400 ALEGACAO_PROIBIDA, sem chamada paga", r.status === 400 && r.json.code === "ALEGACAO_PROIBIDA" && calls.oai.length === 0);
+  r = await call(adBody({ stepKey: "adkeyclaim02", benefits: ["Só hoje 50% de desconto"] }), { env: OAI_ENV });
+  ok("benefício com alegação proibida ⇒ 400 BRIEF_INVALIDO, sem chamada paga", r.status === 400 && r.json.code === "BRIEF_INVALIDO" && calls.oai.length === 0);
+
+  reset();
+  r = await call(adBody({ stepKey: "adkeybudget1" }), { env: { ...OAI_ENV, STUDIO_USD_BUDGET: "0.2" } });
+  ok("teto de pool (US$ 0,20) menor que a estimativa (US$ 0,25) ⇒ 402 antes de qualquer envio", r.status === 402 && r.json.code === "BUDGET_POOL_EXCEEDED" && calls.oai.length === 0);
+
+  reset();
+  r = await call({ action: "quote", formats: ["9:16", "4:5"], engine: "openai", runId: "runabc000001" });
+  ok("quote do motor OpenAI é gratuito e soma US$ 0,50 (2 × estimativa)", r.status === 200 && r.json.charged === 0 && r.json.quote.totalUsd === 0.5 && calls.oai.length === 0 && ledger.length === 0);
+
+  const E2 = require(path.join(ROOT, "studio-engine.js"));
+  const pAd = E2.masterAdPrompt({ fmt: "9:16", style: "glass", directionIds: ["LX01"], headline: "Título X", benefits: ["Benefício Y"], ctaText: "Link na bio", niche: "beleza", platform: "TikTok", human: "none" });
+  ok("prompt mestre: faixa de texto e CTA na zona segura TikTok (14%–72,5%)", /from 14% to 72\.5% of the frame height/.test(pAd), pAd.match(/LAYOUT[^.]*/)?.[0]);
+  ok("prompt mestre: sem pessoas quando human=none", /NO PEOPLE, NO HANDS/.test(pAd));
+  ok("prompt mestre: cita a câmera e a luz de estúdio", /Sony A7 IV/.test(pAd) && /key light/.test(pAd));
+  ok("prompt mestre: formato inválido ⇒ erro", (() => { try { E2.masterAdPrompt({ fmt: "3:2" }); return false; } catch (_) { return true; } })());
+  const cr = E2.adCropRect(1024, 1536, [9, 16]);
+  ok("recorte 9:16 de 1024×1536 é centralizado e mantém a proporção exata (864×1536, sem esticar)", cr.sw === 864 && cr.sh === 1536 && cr.sx === 80 && cr.sy === 0 && Math.abs(cr.sw / cr.sh - 9 / 16) < 1e-3);
+  const cr2 = E2.adCropRect(1024, 1536, [4, 5]);
+  ok("recorte 4:5 de 1024×1536 corta só a altura (1024×1280)", cr2.sw === 1024 && cr2.sh === 1280 && cr2.sy === 128);
+  const cr3 = E2.adCropRect(1536, 1024, [16, 9]);
+  ok("recorte 16:9 de 1536×1024 corta só a altura (1536×864)", cr3.sw === 1536 && cr3.sh === 864 && cr3.sy === 80);
+  ok("tamanhos de requisição dos 4 formatos são os suportados conhecidos", E2.adRequestSize("9:16").req === "1024x1536" && E2.adRequestSize("4:5").req === "1024x1536" && E2.adRequestSize("1:1").req === "1024x1024" && E2.adRequestSize("16:9").req === "1536x1024");
 
   /* ───── 3. isolamento ───── */
   section("Isolamento: os novos arquivos não tocam no motor de vídeo nem nos arquivos congelados");

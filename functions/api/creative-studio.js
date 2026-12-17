@@ -1,7 +1,10 @@
-// NEXORA CREATIVE STUDIO V1.0 — rota isolada /api/creative-studio (POST JSON {action,...}).
+// NEXORA CREATIVE STUDIO V2.0 — rota isolada /api/creative-studio (POST JSON {action,...}).
+// Motor publicitário principal: OpenAI gpt-image (ação ad). FLUX.2 (backdrop) preservado para rollback,
+// desativado por padrão (STUDIO_LEGACY_FLUX=1 o religa).
 // Ações:
 //   quote     (gratuita) estimativa de custo + estado do orçamento
-//   backdrop  (paga) fundo de estúdio SEM produto: FLUX.2 Edit (profissional) ou Nano Banana Pro Edit (premium)
+//   ad        (paga) peça publicitária completa via OpenAI Images Edits, com a foto original do produto como referência
+//   backdrop  (paga, LEGADO) fundo de estúdio SEM produto: FLUX.2 Edit / Nano Banana Pro Edit — só com STUDIO_LEGACY_FLUX=1
 //   cutout    (paga) recorte BiRefNet quando a Biblioteca não tem recorte
 //   vision    (paga) verificação de fidelidade/alegações com Vision AI (OpenRouter)
 // Travas: CREATIVE_STUDIO_ENABLED=1 (padrão DESLIGADO) • x-nx-intent: user em toda ação paga (senão 412, charged 0) •
@@ -16,6 +19,9 @@ const VISION_MODEL = "google/gemini-2.5-flash";
 const FLUX_EDIT = "fal-ai/flux-2/edit";
 const NBP_EDIT = "fal-ai/nano-banana-pro/edit";
 const BIREFNET = "fal-ai/birefnet";
+const OPENAI_EDITS_URL = "https://api.openai.com/v1/images/edits";
+// Modelo solicitado pelo proprietário. Não verificado contra /v1/models: confirmar antes do 1º teste pago (ou definir OPENAI_IMAGE_MODEL).
+const OPENAI_DEFAULT_MODEL = "gpt-image-2.6-sunburst";
 const MAX_REQ = 16 * 1024 * 1024;
 const MAX_IMG_BYTES = 8 * 1024 * 1024;
 const MAX_OUT_BYTES = 14 * 1024 * 1024;
@@ -124,7 +130,7 @@ function parseImageInput(v, name) {
 async function actQuote(env, uid, body) {
   const formats = (Array.isArray(body.formats) ? body.formats : []).filter((f) => S.FORMATS[f]);
   if (!formats.length) return fail("FORMATO_INVALIDO", 400);
-  const engine = body.engine === "premium" ? "premium" : "profissional";
+  const engine = body.engine === "premium" ? "premium" : body.engine === "openai" ? "openai" : "profissional";
   const q = S.quote({ formats, engine, cutout: body.cutout === true, vision: body.vision === true });
   const cfg = budgetCfg(env);
   const t = cfg.capUsd ? await totals(env, uid, String(body.runId || "")).catch(() => null) : null;
@@ -137,6 +143,8 @@ async function actQuote(env, uid, body) {
 const round4 = (x) => Math.round(x * 10000) / 10000;
 
 async function actBackdrop(env, uid, body) {
+  // LEGADO (V1.0): suspenso como motor principal na V2.0. Só roda com STUDIO_LEGACY_FLUX=1 (rollback).
+  if (env.STUDIO_LEGACY_FLUX !== "1") return fail("LEGADO_DESATIVADO", 403);
   const fmt = String(body.fmt || "");
   if (!S.FORMATS[fmt]) return fail("FORMATO_INVALIDO", 400);
   const engine = body.engine === "premium" ? "premium" : "profissional";
@@ -166,6 +174,69 @@ async function actBackdrop(env, uid, body) {
   if (!out) { await settle(env, rsv.rowId, "failed"); return fail("SAIDA_INVALIDA", 502, { charged: est, detail: got.reason }); }
   await settle(env, rsv.rowId, "done", est);
   return json({ ok: true, charged: est, chargedKind: "estimado", model, engine, fmt, width: f.w, height: f.h, exactSize: engine === "profissional", imageDataUrl: out, promptVersion: "v1" });
+}
+
+/* V2.0 — peça publicitária completa pelo OpenAI Images Edits (foto original do produto como referência).
+ * O modelo gera cena, produto, tipografia e CTA. Nada é inventado: só entram os textos informados/validados. */
+function dataUrlToBlob(dataUrl) {
+  const m = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(String(dataUrl));
+  const bin = atob(m[2]); const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], { type: m[1] });
+}
+async function actAd(env, uid, body) {
+  const fmt = String(body.fmt || "");
+  if (!S.FORMATS[fmt]) return fail("FORMATO_INVALIDO", 400);
+  const stepKey = String(body.stepKey || ""), runId = String(body.runId || "");
+  if (!KEY_RX.test(stepKey) || !KEY_RX.test(runId)) return fail("CHAVE_INVALIDA", 400);
+  if (!env.OPENAI_API_KEY) return fail("OPENAI_NAO_CONFIGURADO", 503);
+  const model = String(env.OPENAI_IMAGE_MODEL || OPENAI_DEFAULT_MODEL);
+  if (!/^[a-z0-9.\-]{3,60}$/i.test(model)) return fail("MODELO_INVALIDO", 500);
+  const ref = parseImageInput(body.refDataUrl, "REF");
+  if (ref.error) return fail(ref.error, 400);
+  const copy = S.buildCopy({ productName: body.productName, benefits: body.benefits }, 0);
+  if (!copy.ok) return fail("BRIEF_INVALIDO", 400, { issues: copy.issues });
+  let headline = copy.headline;
+  if (typeof body.headline === "string" && body.headline.trim()) {
+    headline = body.headline.replace(/\s+/g, " ").trim().slice(0, 64);
+    if (S.claimIssues(headline).length) return fail("ALEGACAO_PROIBIDA", 400);
+  }
+  const cta = S.buildCta({ type: body.ctaType, whatsapp: body.whatsapp, text: body.ctaText, commercialSupport: body.commercialSupport === true });
+  if (!cta.ok) return fail("CTA_INVALIDO", 400, { issue: cta.issue });
+  const style = S.STYLES[body.style] ? body.style : "solido";
+  const dirIds = (Array.isArray(body.directionIds) ? body.directionIds : []).map(String).slice(0, 3);
+  const prompt = S.masterAdPrompt({
+    fmt, style, directionIds: dirIds, headline, benefits: copy.benefits, ctaText: cta.text,
+    niche: String(body.niche || "").slice(0, 80), audience: String(body.audience || "").slice(0, 80),
+    platform: String(body.platform || "").slice(0, 40), human: "none",
+  });
+  const size = S.adRequestSize(fmt);
+  const est = S.adUsd();
+  const rsv = await reserve(env, uid, { stepKey, runId, kind: "backdrop", model, est });
+  if (!rsv.ok) return fail(rsv.code, rsv.status);
+  const form = new FormData();
+  form.append("model", model);
+  form.append("prompt", prompt);
+  form.append("size", size.req);
+  form.append("n", "1");
+  form.append("image", dataUrlToBlob(ref.value), "produto.png");
+  let r, data;
+  try {
+    r = await fetch(OPENAI_EDITS_URL, { method: "POST", headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}` }, body: form, signal: AbortSignal.timeout(180000) });
+    data = await r.json().catch(() => ({}));
+  } catch (_) { await settle(env, rsv.rowId, "failed"); return fail("PROVEDOR_TIMEOUT", 504, { charged: est }); }
+  const b64 = data?.data?.[0]?.b64_json;
+  if (!r.ok || typeof b64 !== "string" || !b64) {
+    await settle(env, rsv.rowId, "failed");
+    return fail("PROVEDOR_FALHOU", 502, { providerStatus: r.status, providerError: String(data?.error?.code || data?.error?.type || "").slice(0, 60), charged: est });
+  }
+  if (b64.length * 0.75 > MAX_OUT_BYTES) { await settle(env, rsv.rowId, "failed"); return fail("SAIDA_INVALIDA", 502, { charged: est, detail: "OUTPUT_TOO_LARGE" }); }
+  await settle(env, rsv.rowId, "done", est);
+  return json({
+    ok: true, charged: est, chargedKind: "estimado", note: S.AD_NOTE, model, engine: "openai", fmt,
+    requested: { w: size.w, h: size.h, size: size.req }, crop: size.crop, exactSize: false,
+    imageDataUrl: `data:image/png;base64,${b64}`, promptVersion: "v2.0-master",
+  });
 }
 
 async function actCutout(env, uid, body) {
@@ -234,10 +305,11 @@ export async function onRequestPost({ request, env }) {
   const action = String(body?.action || "");
   const user = await authUser(env, request);
   if (!user) return fail("NAO_AUTENTICADO", 401);
-  const paid = ["backdrop", "cutout", "vision"].includes(action);
+  const paid = ["ad", "backdrop", "cutout", "vision"].includes(action);
   if (paid && String(request.headers.get("x-nx-intent") || "") !== "user") return fail("PAID_NOT_AUTHORIZED", 412);
   try {
     if (action === "quote") return await actQuote(env, user.id, body);
+    if (action === "ad") return await actAd(env, user.id, body);
     if (action === "backdrop") return await actBackdrop(env, user.id, body);
     if (action === "cutout") return await actCutout(env, user.id, body);
     if (action === "vision") return await actVision(env, user.id, body);
