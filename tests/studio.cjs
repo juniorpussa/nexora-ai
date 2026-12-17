@@ -319,6 +319,13 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   r = await call({ action: "models" }, { env: OAI_ENV });
   ok("models: chave recusada ⇒ 502 OPENAI_AUTH_FALHOU, sem chave na resposta", r.status === 502 && r.json.code === "OPENAI_AUTH_FALHOU" && !JSON.stringify(r.json).includes("sk-test"), r.json);
   reset();
+  reset();
+  openai.status = 400;
+  r = await call({ action: "probe" }, { intent: false, env: OAI_ENV });
+  ok("probe: diagnóstico sem geração, sem livro-razão e sem custo", r.status === 200 && r.json.charged === 0 && r.json.providerStatus === 400 && r.json.producedImage === false && ledger.length === 0 && calls.oai.length === 1, r.json);
+  reset();
+  r = await call({ action: "probe" }, { intent: false, env: OAI_ENV });
+  ok("probe: se o fornecedor GERAR imagem, o servidor sinaliza para conferir a cobrança", r.status === 500 && r.json.code === "PROBE_GEROU_IMAGEM_CONFERIR_COBRANCA", r.json);
   r = await call({ action: "models" }, { env: { OPENAI_API_KEY: "" } });
   ok("models: sem chave configurada ⇒ 503 sem chamada", r.status === 503 && r.json.code === "OPENAI_NAO_CONFIGURADO" && !calls.oaiModels);
 

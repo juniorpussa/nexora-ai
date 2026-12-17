@@ -248,6 +248,32 @@ async function actAd(env, uid, body) {
   });
 }
 
+/* DIAGNÓSTICO sem geração: envia a MESMA requisição de edição (modelo, tamanho, prompt) com uma imagem 1×1,
+ * que não pode produzir peça. Não grava no livro-razão. Se o fornecedor aceitar e gerar algo, isso é reportado. */
+const PROBE_PNG_1x1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+async function actProbe(env) {
+  if (!env.OPENAI_API_KEY) return fail("OPENAI_NAO_CONFIGURADO", 503);
+  const model = String(env.OPENAI_IMAGE_MODEL || OPENAI_DEFAULT_MODEL);
+  const form = new FormData();
+  form.append("model", model); form.append("prompt", "diagnostic probe, no image produced");
+  form.append("size", "1024x1536"); form.append("n", "1");
+  form.append("image", dataUrlToBlob(PROBE_PNG_1x1), "probe.png");
+  let r, data;
+  try {
+    r = await fetch(OPENAI_EDITS_URL, { method: "POST", headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}` }, body: form, signal: AbortSignal.timeout(60000) });
+    data = await r.json().catch(() => ({}));
+  } catch (_) { return fail("PROVEDOR_TIMEOUT", 504); }
+  const produced = r.ok && Array.isArray(data?.data) && data.data.length > 0;
+  return json({
+    ok: !produced, charged: 0, probe: true, model, size: "1024x1536",
+    providerStatus: r.status,
+    providerError: String(data?.error?.code || data?.error?.type || "").slice(0, 60),
+    providerMessage: String(data?.error?.message || "").replace(/sk-[A-Za-z0-9_-]+/g, "[oculto]").slice(0, 400),
+    producedImage: produced,
+    code: produced ? "PROBE_GEROU_IMAGEM_CONFERIR_COBRANCA" : null,
+  }, produced ? 500 : 200);
+}
+
 /* Verificação GRATUITA: valida a chave do servidor e lista os modelos de imagem da conta (GET /v1/models). Sem geração. */
 async function actModels(env) {
   if (!env.OPENAI_API_KEY) return fail("OPENAI_NAO_CONFIGURADO", 503);
@@ -334,6 +360,7 @@ export async function onRequestPost({ request, env }) {
   try {
     if (action === "quote") return await actQuote(env, user.id, body);
     if (action === "models") return await actModels(env);
+    if (action === "probe") return await actProbe(env);
     if (action === "ad") return await actAd(env, user.id, body);
     if (action === "backdrop") return await actBackdrop(env, user.id, body);
     if (action === "cutout") return await actCutout(env, user.id, body);

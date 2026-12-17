@@ -258,6 +258,14 @@
     { id: "salvia-marfim", label: "Verde-sálvia e marfim", prompt: "sage green, ivory and soft beige" },
     { id: "vermelho-grafite", label: "Vermelho vivo e grafite", prompt: "bold red, graphite grey and white highlights" }
   ];
+  // Composições variadas (escolhidas pela semente, sem perder a fidelidade do produto)
+  var AD_COMPOSITIONS = [
+    { id: "hero-centro", prompt: "product centred as the hero, camera at eye level, symmetrical balanced frame" },
+    { id: "hero-direita", prompt: "product placed right of centre on a third, camera slightly low, open negative space on the left" },
+    { id: "hero-esquerda", prompt: "product placed left of centre on a third, camera slightly high, open negative space on the right" },
+    { id: "plano-alto", prompt: "three-quarter top-down view of the product on a surface, diagonal leading lines, generous empty foreground" }
+  ];
+  function compositionFor(seed) { return AD_COMPOSITIONS[Math.abs(Number(seed) || 0) % AD_COMPOSITIONS.length]; }
   function paletteFor(seed) { return AD_PALETTES[Math.abs(Number(seed) || 0) % AD_PALETTES.length]; }
 
   // Prompt de PLACA VISUAL (sem texto). Headline, benefícios e CTA são desenhados pelo app, editáveis sem nova geração.
@@ -268,6 +276,7 @@
     if (!f) throw new Error("FORMATO_INVALIDO");
     var st = STYLES[b.style] || STYLES.solido;
     var pal = paletteFor(b.paletteSeed);
+    var comp = compositionFor(b.paletteSeed);
     var toks = (b.directionIds || []).map(function (id) {
       var t = DIRECTION_TOKENS.filter(function (x) { return x[0] === id; })[0];
       return t ? t[2] : null;
@@ -279,9 +288,10 @@
       "PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.",
       "PRODUCT CATEGORY: " + (b.niche || "general consumer product") + ". Audience: " + (b.audience || "general consumers") + ". Build a believable, contextual scene that fits this category and audience.",
       "ART DIRECTION: " + st.prompt + ". Colour palette: " + pal.prompt + ". " + (toks.length ? toks.join("; ") + ". " : "") + "Premium commercial lighting: soft key light from the top, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field.",
+      "QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.",
       human ? "HUMAN MODEL: " + human : "NO PEOPLE, NO HANDS in this image.",
       "NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about " + pct(z.top) + "% from the top) and the lower part (below " + pct(z.bottom) + "%) must stay simple so that headline and call-to-action can be placed there later.",
-      "COMPOSITION: product as the clear hero at the centre-right or centre; balanced negative space; never crop the product; no element touching the frame edges.",
+      "COMPOSITION (" + comp.id + "): " + comp.prompt + ". Never crop the product; no element touching the frame edges.",
       "NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product."
     ].join("\n\n");
   }
@@ -350,7 +360,7 @@
     computeLayout: computeLayout, estLines: estLines,
     backdropPrompt: backdropPrompt, NEGATIVE: NEGATIVE,
     AD_SIZES: AD_SIZES, adRequestSize: adRequestSize, adCropRect: adCropRect, adPlatePrompt: adPlatePrompt,
-    AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_NOTE: AD_NOTE, AD_PLAN_CEILING_USD: AD_PLAN_CEILING_USD, adUsd: adUsd, adCostFromUsage: adCostFromUsage,
+    AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor, AD_NOTE: AD_NOTE, AD_PLAN_CEILING_USD: AD_PLAN_CEILING_USD, adUsd: adUsd, adCostFromUsage: adCostFromUsage,
     PRICE: PRICE, fluxUsd: fluxUsd, backdropUsd: backdropUsd, quote: quote, budgetDecision: budgetDecision,
     hashKey: hashKey
   };
