@@ -112,6 +112,14 @@
   function readCta() {
     var t = $("ctaType").value;
     var r = E.buildCta({ type: t, whatsapp: $("ctaWhats").value, text: $("ctaCustom").value, commercialSupport: $("ctaSupport").checked });
+    if (["telefone", "site", "rede"].indexOf(t) >= 0) {
+      r = E.buildContact({ type: t, phone: $("ctaPhone").value, site: $("ctaSite").value, network: $("ctaNetwork").value, handle: $("ctaHandle").value });
+      if (r) { if (r.ok) r.look = $("ctaLook") ? $("ctaLook").value : "solido"; } else r = { ok: false, issue: "CTA_INVALIDO" };
+    }
+    $("ctaPhone").style.display = t === "telefone" ? "" : "none";
+    $("ctaSite").style.display = t === "site" ? "" : "none";
+    $("ctaNetwork").style.display = t === "rede" ? "" : "none";
+    $("ctaHandle").style.display = t === "rede" ? "" : "none";
     if (r.ok) r.look = $("ctaLook") ? $("ctaLook").value : "solido";
     $("ctaWhats").style.display = t === "whatsapp" ? "" : "none";
     $("ctaCustom").style.display = t === "custom" ? "" : "none";
@@ -227,6 +235,40 @@
   /* V4 · compositor: 1) placa original; 2) reenquadramento local (produto preservado, sem redesenho);
    * 3) camada do PNG transparente da biblioteca em cenário novo; 4) rejeição. Texto, CTA e selo são camadas
    * editáveis em tempo real (sem chamadas pagas). Nada é colocado sobre o produto. */
+  var iconCache = {};
+  function loadIcon(key) {
+    if (!key) return null;
+    if (iconCache[key] === undefined) {
+      var im = new Image(); iconCache[key] = { img: im, ok: false };
+      im.onload = function () { iconCache[key].ok = true; refreshAll(); };
+      im.onerror = function () { iconCache[key].ok = false; };
+      im.src = "studio-assets/icons/" + key + ".png";
+    }
+    return iconCache[key].ok ? iconCache[key].img : null;
+  }
+  // traço de pincel decorativo atrás do título (determinístico pela semente; opcional)
+  function brushUnder(ctx, x, y, w, h, color, seed) {
+    var r = Math.abs(Number(seed) || 1), jit = function (k) { r = (r * 9301 + 49297) % 233280; return (r / 233280 - 0.5) * k; };
+    ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = color; ctx.beginPath();
+    ctx.moveTo(x, y + jit(h * 0.3)); ctx.quadraticCurveTo(x + w * 0.5, y + jit(h * 0.6), x + w, y + jit(h * 0.3));
+    ctx.lineTo(x + w + jit(h * 0.2), y + h + jit(h * 0.2)); ctx.quadraticCurveTo(x + w * 0.5, y + h + jit(h * 0.5), x, y + h + jit(h * 0.2)); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  // paleta extraída da placa (pixels reais), com swatches clicáveis para o CTA
+  function paletteFromPlate() {
+    var bd = st.backdrops[st.selFmt] || st.backdrops["9:16"] || null;
+    if (!bd) { say("msgRun", "Gere ou carregue a placa para extrair a paleta do produto.", "err"); return; }
+    var c = document.createElement("canvas"), w = 240, h = Math.round(240 * (bd.height / bd.width)); c.width = w; c.height = h;
+    var x = c.getContext("2d"); x.drawImage(bd, 0, 0, w, h);
+    var pal = E.extractPalette(x.getImageData(0, 0, w, h).data, w, h), out = $("paletteOut"); out.innerHTML = "";
+    pal.forEach(function (p) {
+      var b = document.createElement("button"); b.type = "button"; b.title = p.hex + " (" + p.share + "% da imagem)";
+      b.style.cssText = "width:34px;height:34px;border-radius:17px;border:2px solid #fff;margin:2px;cursor:pointer;background:" + p.hex;
+      b.onclick = function () { $("ctaColor").value = p.hex.toLowerCase(); $("ctaCustomColor").checked = true; refreshAll(); };
+      out.appendChild(b);
+    });
+    var sug = E.suggestCtaColor(pal); $("ctaColor").value = sug.toLowerCase(); $("ctaCustomColor").checked = true;
+    say("msgRun", "Paleta extraída do produto. Cor sugerida para o CTA: " + sug + ".", "ok"); refreshAll();
+  }
   function chk(id) { var e = $(id); return e ? !!e.checked : true; }
   function editorVal() {
     var g = function (id, d) { var e = $(id); return e && e.value !== "" ? e.value : d; };
@@ -235,7 +277,7 @@
       ctaColor: $("ctaCustomColor") && $("ctaCustomColor").checked ? g("ctaColor", "#FACC15") : "",
       fx: g("fxSelect", ""), typo: g("typoSelect", ""), family: g("familySelect", ""), seal: g("sealText", ""),
       dx: Number(g("posX", 0)) / 100, dy: Number(g("posY", 0)) / 100,
-      show: { head: chk("showHead"), ben: chk("showBen"), cta: chk("showCta"), seal: chk("showSeal"), logo: chk("showLogo") }
+      show: { head: chk("showHead"), ben: chk("showBen"), cta: chk("showCta"), seal: chk("showSeal"), logo: chk("showLogo"), icon: chk("showIcon"), deco: chk("showDeco") }
     };
   }
   function fracOverlap(a, b) { return E.overlapArea(a, b) > 0; }
@@ -358,6 +400,7 @@
       if (fx === "gradiente") { var gg = ctx.createLinearGradient(hx, hy, hx + hw, hy); gg.addColorStop(0, pal.accent); gg.addColorStop(1, ink); ctx.fillStyle = gg; }
       if (fx === "sombra" || fx === "metalico" || fx === "gradiente") { ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = Math.round(fs * 0.25); ctx.shadowOffsetY = Math.round(fs * 0.05); }
       if (fx === "contorno") { ctx.lineWidth = Math.max(2, Math.round(fs * 0.06)); ctx.strokeStyle = "#111111"; }
+      if (ed.show.deco && lines.length) { var fw = Math.min(hw, ctx.measureText(lines[0]).width + fs * 0.4); brushUnder(ctx, hx - fs * 0.2, hy + lh * 0.7, fw, lh * 0.32, pal.accent, seed + 7); }
       lines.forEach(function (line, i) {
         if (fx === "contorno") ctx.strokeText(line, hx, hy + i * lh);
         ctx.fillText(line, hx, hy + i * lh);
@@ -382,10 +425,12 @@
       else if (look === "3d") { ctx.fillStyle = "rgba(0,0,0,0.35)"; roundRect(ctx, cx, cy + Math.round(ch * 0.12), cw, ch, ch / 2); ctx.fill(); ctx.fillStyle = base; roundRect(ctx, cx, cy, cw, ch, ch / 2); ctx.fill(); }
       else { ctx.fillStyle = base; roundRect(ctx, cx, cy, cw, ch, ch / 2); ctx.fill(); }
       ctx.fillStyle = txt; ctx.textBaseline = "middle";
+      var ico = ct.icon && ed.show.icon ? loadIcon(ct.icon) : null, isz = Math.round(ch * 0.8), ipad = ico ? isz + Math.round(ch * 0.25) : 0;
+      if (ico) ctx.drawImage(ico, cx + Math.round(ch * 0.12), cy + (ch - isz) / 2, isz, isz);
       var cf = Math.round(ch * 0.42);
       ctx.font = "800 " + cf + "px 'Montserrat', sans-serif";
-      while (ctx.measureText(label).width > cw * 0.86 && cf > 12) { cf = Math.round(cf * 0.92); ctx.font = "800 " + cf + "px 'Montserrat', sans-serif"; }
-      ctx.fillText(label, cx + cw / 2 - ctx.measureText(label).width / 2, cy + ch / 2);
+      while (ctx.measureText(label).width > (cw - ipad) * 0.86 && cf > 12) { cf = Math.round(cf * 0.92); ctx.font = "800 " + cf + "px 'Montserrat', sans-serif"; }
+      ctx.fillText(label, cx + ipad + (cw - ipad) / 2 - ctx.measureText(label).width / 2, cy + ch / 2);
       ctx.restore();
     }
     // selo comercial: somente com texto informado pelo usuário (prova dele), fora do produto
@@ -666,7 +711,7 @@
 
   /* ───── variações sem custo e histórico ───── */
   $("btnHeadline").addEventListener("click", function () { st.seed++; st.headlineOverride = ""; refreshAll(); });
-  ["productName", "benefits", "headline", "ctaType", "ctaWhats", "ctaCustom", "ctaSupport", "brand", "textColor", "font", "familySelect", "typoSelect", "fxSelect", "hdSize", "posX", "posY", "ctaCustomColor", "ctaColor", "ctaAlpha", "sealText"].forEach(function (id) {
+  ["productName", "benefits", "headline", "ctaType", "ctaWhats", "ctaCustom", "ctaSupport", "brand", "textColor", "font", "familySelect", "typoSelect", "fxSelect", "hdSize", "posX", "posY", "ctaCustomColor", "ctaColor", "ctaAlpha", "sealText", "ctaPhone", "ctaSite", "ctaNetwork", "ctaHandle", "showIcon", "showDeco"].forEach(function (id) {
     $(id).addEventListener("input", function () { if (id === "headline") st.headlineOverride = $("headline").value; refreshAll(); });
     $(id).addEventListener("change", function () { refreshAll(); });
   });
@@ -694,6 +739,8 @@
     st.premiumEnabled = !!(r && r.premiumEnabled); if (r && r.ok) st.quote = r; buildDirections(); refreshAll();
   });
   populateSelects();
+  $("btnPalette").addEventListener("click", paletteFromPlate);
+  if (document.fonts && document.fonts.load) Promise.all(["400 40px Pacifico", "400 40px 'Bebas Neue'", "italic 700 40px 'Playfair Display'", "800 40px Montserrat"].map(function (f) { return document.fonts.load(f); })).then(function () { refreshAll(); }).catch(function () {});
   $("btnModels").addEventListener("click", openGallery);
   $("galClose").addEventListener("click", function () { $("modelGallery").style.display = "none"; });
   ['showHead','showBen','showCta','showSeal','showLogo'].forEach(function (id) { $(id).addEventListener('change', refreshAll); });

@@ -342,7 +342,7 @@
   // Tipografia publicitária: três famílias de hierarquia (fontes disponíveis no app; sem fontes externas)
   var AD_TYPO = [
     { id: "caixa-alta", headFont: "800 {px}px 'Montserrat', sans-serif", upper: true, accentWord: true },
-    { id: "editorial", headFont: "italic 700 {px}px Georgia, serif", upper: false, accentWord: false },
+    { id: "editorial", headFont: "italic 700 {px}px 'Playfair Display', Georgia, serif", upper: false, accentWord: false },
     { id: "limpa", headFont: "800 {px}px 'Montserrat', sans-serif", upper: false, accentWord: false }
   ];
   function paletteFor(seed) { return AD_PALETTES[Math.abs(Number(seed) || 0) % AD_PALETTES.length]; }
@@ -448,8 +448,8 @@
     return cands.length ? cands[s % cands.length] : AD_FAMILIES[s % AD_FAMILIES.length];
   }
   // Tipografia ampliada para cinco famílias (fontes do sistema com pilha de reserva; só Montserrat e Georgia vêm no app)
-  AD_TYPO.push({ id: "cursiva", headFont: "italic 400 {px}px 'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive", upper: false, accentWord: false });
-  AD_TYPO.push({ id: "esportiva", headFont: "900 {px}px Impact, 'Arial Black', 'Montserrat', sans-serif", upper: true, accentWord: true });
+  AD_TYPO.push({ id: "cursiva", headFont: "400 {px}px Pacifico, 'Segoe Script', cursive", upper: false, accentWord: false });
+  AD_TYPO.push({ id: "esportiva", headFont: "400 {px}px 'Bebas Neue', Impact, 'Arial Black', sans-serif", upper: true, accentWord: true });
   function typoById(id) { return AD_TYPO.filter(function (t) { return t.id === id; })[0] || null; }
   // Efeitos gráficos premium (aplicados ao título e ao CTA pelo compositor)
   var AD_EFFECTS = ["nenhum", "sombra", "contorno", "metalico", "gradiente"];
@@ -554,6 +554,73 @@
   });
   function modelById(id) { return AD_MODELS.filter(function (m) { return m.id === id; })[0] || null; }
 
+  // ───────── V5 · contatos premium, ícones por tipo e paleta extraída do produto ─────────
+  // Ícones oficiais de referência estilizada (arquivos aprovados em studio-assets/icons). Chave → arquivo.
+  var AD_ICONS = {
+    whatsapp: "whatsapp", telefone: "telefone", "link-na-bio": "link-na-bio", sacolinha: "sacolinha", seta: "seta",
+    "loja-virtual": "loja-virtual", carrinho: "carrinho", instagram: "instagram", facebook: "facebook", tiktok: "tiktok", youtube: "youtube", telegram: "telegram"
+  };
+  var AD_NETWORKS = ["instagram", "facebook", "tiktok", "youtube", "telegram"];
+  // Ícone escolhido automaticamente pelo tipo de CTA (o cliente pode desativar ou trocar)
+  var CTA_ICON = { whatsapp: "whatsapp", telefone: "telefone", link_bio: "link-na-bio", sacolinha: "sacolinha", site: "loja-virtual", custom: null };
+  function buildContact(opts) {
+    opts = opts || {};
+    var type = String(opts.type || "");
+    if (type === "telefone") {
+      var d = onlyDigits(opts.phone);
+      if (d.length === 10 || d.length === 11) d = "55" + d;
+      if (!/^55\d{10,11}$/.test(d)) return { ok: false, issue: "TELEFONE_INVALIDO" };
+      var rest = d.slice(4), num = rest.length === 9 ? rest.slice(0, 5) + "-" + rest.slice(5) : rest.slice(0, 4) + "-" + rest.slice(4);
+      return { ok: true, type: type, text: "Ligue: (" + d.slice(2, 4) + ") " + num, href: "tel:+" + d, icon: CTA_ICON.telefone };
+    }
+    if (type === "site") {
+      var host = String(opts.site || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "").toLowerCase();
+      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[a-z0-9._~\/-]*)?$/.test(host)) return { ok: false, issue: "SITE_INVALIDO" };
+      return { ok: true, type: type, text: host, href: "https://" + host, icon: CTA_ICON.site };
+    }
+    if (type === "rede") {
+      var net = String(opts.network || "").toLowerCase(), h = String(opts.handle || "").trim().replace(/^@/, "");
+      if (AD_NETWORKS.indexOf(net) < 0) return { ok: false, issue: "REDE_INVALIDA" };
+      if (!/^[A-Za-z0-9._]{2,30}$/.test(h)) return { ok: false, issue: "PERFIL_INVALIDO" };
+      return { ok: true, type: type, text: "@" + h, href: "", icon: net };
+    }
+    return null; // tipos já cobertos por buildCta
+  }
+  // Paleta extraída dos pixels do produto/placa: cores de maior presença e saturação, sem fundo neutro.
+  function extractPalette(data, w, h) {
+    var bins = {}, n = w * h, step = 16;
+    for (var i = 0; i < n; i += 3) {
+      var k = i * 4, a = data[k + 3];
+      if (a < 200) continue;
+      var r = data[k], g = data[k + 1], b = data[k + 2];
+      var mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx === 0 ? 0 : (mx - mn) / mx;
+      if (mx < 40 || mn > 235) continue; // evita preto e branco puros (fundo/sombra/brilho)
+      var key = (Math.floor(r / step) * 16 + Math.floor(g / step)) * 16 + Math.floor(b / step);
+      if (!bins[key]) bins[key] = { n: 0, r: 0, g: 0, b: 0, sat: 0 };
+      var bin = bins[key]; bin.n++; bin.r += r; bin.g += g; bin.b += b; bin.sat += sat;
+    }
+    var list = Object.keys(bins).map(function (key) {
+      var bn = bins[key], c = bn.n;
+      var rr = Math.round(bn.r / c), gg = Math.round(bn.g / c), bb = Math.round(bn.b / c);
+      var s = bn.sat / c;
+      return { hex: "#" + [rr, gg, bb].map(function (v) { return ("0" + v.toString(16)).slice(-2); }).join("").toUpperCase(), share: c / n, sat: s, score: c * (0.4 + s) };
+    });
+    list.sort(function (p, q) { return q.score - p.score; });
+    var out = [];
+    list.forEach(function (c) { if (out.length < 5 && !out.some(function (o) { return colorDist(o.hex, c.hex) < 60; })) out.push(c); });
+    return out.map(function (c) { return { hex: c.hex, share: Math.round(c.share * 1000) / 10, sat: Math.round(c.sat * 100) / 100 }; });
+  }
+  function colorDist(a, b) {
+    var pa = [1, 3, 5].map(function (i) { return parseInt(a.substr(i, 2), 16); }), pb = [1, 3, 5].map(function (i) { return parseInt(b.substr(i, 2), 16); });
+    return Math.sqrt((pa[0] - pb[0]) * (pa[0] - pb[0]) + (pa[1] - pb[1]) * (pa[1] - pb[1]) + (pa[2] - pb[2]) * (pa[2] - pb[2]));
+  }
+  // Cor sugerida para o CTA: o acento mais saturado da paleta do produto que contrasta com o texto escuro/claro.
+  function suggestCtaColor(palette) {
+    var best = null;
+    (palette || []).forEach(function (c) { if (!best || c.sat > best.sat) best = c; });
+    return best ? best.hex : "#FACC15";
+  }
+
   // Escolhe a composição (entre as 50) cuja zona de texto e CTA NÃO tocam o produto detectado (com margem de 2%).
   // Sem caixa detectada ⇒ rejeitado (nunca usa caixa presumida). Sem composição livre ⇒ rejeitado (sem texto sobre o produto).
   function planAdLayout(fmt, opts) {
@@ -646,6 +713,7 @@
     AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor,
     familyFor: familyFor, AD_FAMILIES: AD_FAMILIES, typoById: typoById, AD_EFFECTS: AD_EFFECTS, buildSeal: buildSeal, REFRAME_OPTS: REFRAME_OPTS, transformBox: transformBox, segmentPlate: segmentPlate,
     AD_MODELS: AD_MODELS, AD_MODEL_CATEGORIES: AD_MODEL_CATEGORIES, modelById: modelById,
+    AD_ICONS: AD_ICONS, AD_NETWORKS: AD_NETWORKS, CTA_ICON: CTA_ICON, buildContact: buildContact, extractPalette: extractPalette, suggestCtaColor: suggestCtaColor,
     rectFrac: rectFrac, overlapArea: overlapArea, productBoxFromGrid: productBoxFromGrid, planAdLayout: planAdLayout,
     AD_SCENARIOS: AD_SCENARIOS, scenarioFor: scenarioFor, AD_TYPO: AD_TYPO, typoFor: typoFor, AD_PLACEMENTS: AD_PLACEMENTS, AD_TEXT_ZONES: AD_TEXT_ZONES, AD_CTA_STYLES: AD_CTA_STYLES, AD_NOTE: AD_NOTE, AD_PLAN_CEILING_USD: AD_PLAN_CEILING_USD, adUsd: adUsd, adCostFromUsage: adCostFromUsage,
     PRICE: PRICE, fluxUsd: fluxUsd, backdropUsd: backdropUsd, quote: quote, budgetDecision: budgetDecision,

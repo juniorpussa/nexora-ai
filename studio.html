@@ -1,6 +1,11 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
+  <style>
+    @font-face { font-family: "Pacifico"; src: url("fonts/Pacifico-Regular.ttf") format("truetype"); font-display: swap; }
+    @font-face { font-family: "Bebas Neue"; src: url("fonts/BebasNeue-Regular.ttf") format("truetype"); font-display: swap; }
+    @font-face { font-family: "Playfair Display"; src: url("fonts/PlayfairDisplay-Italic-VF.ttf") format("truetype"); font-weight: 400 900; font-style: italic; font-display: swap; }
+  </style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
@@ -107,6 +112,9 @@
         <option value="whatsapp">WhatsApp (número personalizado)</option>
         <option value="link_bio">Clique no link da bio</option>
         <option value="sacolinha">Sacolinha (só com suporte comercial)</option>
+        <option value="telefone">Telefone (ícone e número)</option>
+        <option value="site">Endereço do site</option>
+        <option value="rede">Perfil de rede social</option>
         <option value="custom">Texto personalizado</option>
       </select>
       <label>Estilo do CTA</label>
@@ -117,6 +125,10 @@
         <option value="3d">3D</option>
         <option value="luxo">Luxo Dourado</option>
       </select>
+      <input type="text" id="ctaPhone" placeholder="Telefone: DDD + número" style="margin-top:6px;display:none">
+      <input type="text" id="ctaSite" placeholder="Endereço do site (ex.: minhaloja.com.br)" style="margin-top:6px;display:none">
+      <select id="ctaNetwork" style="margin-top:6px;display:none"><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option><option value="youtube">YouTube</option><option value="telegram">Telegram</option></select>
+      <input type="text" id="ctaHandle" placeholder="Perfil (ex.: @minhamarca)" style="margin-top:6px;display:none">
       <input type="text" id="ctaWhats" placeholder="WhatsApp: DDD + número (ex.: 11 91234-5678)" style="margin-top:6px">
       <input type="text" id="ctaCustom" maxlength="40" placeholder="Texto personalizado (máx. 40)" style="margin-top:6px">
       <label class="chk"><input type="checkbox" id="ctaSupport"> Produto tem suporte comercial de sacolinha ativo</label>
@@ -142,6 +154,10 @@
       <label class="chk"><input type="checkbox" id="showCta" checked> Mostrar CTA</label>
       <label class="chk"><input type="checkbox" id="showSeal" checked> Mostrar selo</label>
       <label class="chk"><input type="checkbox" id="showLogo" checked> Mostrar logotipo</label>
+      <label class="chk"><input type="checkbox" id="showIcon" checked> Mostrar ícone do contato</label>
+      <label class="chk"><input type="checkbox" id="showDeco"> Traço decorativo premium</label>
+      <button id="btnPalette" type="button">Extrair paleta do produto</button>
+      <div id="paletteOut" style="margin:6px 0"></div>
       <label>Família artística</label>
       <select id="familySelect"><option value="">Automática (pelo nicho)</option></select>
       <label>Tipografia do título</label>

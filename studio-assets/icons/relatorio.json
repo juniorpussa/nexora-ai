@@ -1,0 +1,86 @@
+[
+  {
+    "key": "tiktok",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 151022,
+    "semitransparentes": 1269,
+    "cobertura": "42.1%"
+  },
+  {
+    "key": "loja-virtual",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 144948,
+    "semitransparentes": 1497,
+    "cobertura": "44.4%"
+  },
+  {
+    "key": "whatsapp",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 167234,
+    "semitransparentes": 1174,
+    "cobertura": "36%"
+  },
+  {
+    "key": "youtube",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 168101,
+    "semitransparentes": 1241,
+    "cobertura": "35.6%"
+  },
+  {
+    "key": "facebook",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 157530,
+    "semitransparentes": 1166,
+    "cobertura": "39.7%"
+  },
+  {
+    "key": "carrinho",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 198483,
+    "semitransparentes": 11702,
+    "cobertura": "22.1%"
+  },
+  {
+    "key": "telefone",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 185066,
+    "semitransparentes": 1225,
+    "cobertura": "29.2%"
+  },
+  {
+    "key": "telegram",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 140071,
+    "semitransparentes": 1267,
+    "cobertura": "46.3%"
+  },
+  {
+    "key": "seta",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 205205,
+    "semitransparentes": 1268,
+    "cobertura": "21.5%"
+  },
+  {
+    "key": "sacolinha",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 186201,
+    "semitransparentes": 1829,
+    "cobertura": "28.6%"
+  },
+  {
+    "key": "instagram",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 144474,
+    "semitransparentes": 1548,
+    "cobertura": "44.6%"
+  },
+  {
+    "key": "link-na-bio",
+    "bordaOpaca": "0%",
+    "residuosLimpos": 186670,
+    "semitransparentes": 28013,
+    "cobertura": "24.2%"
+  }
+]
