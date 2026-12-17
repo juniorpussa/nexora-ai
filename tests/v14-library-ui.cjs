@@ -34,6 +34,7 @@ const server = http.createServer((req, res) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript(() => { localStorage.setItem("sb-test-auth-token", JSON.stringify({ access_token: "tok-ui" })); });
   const page = await ctx.newPage();
+  const pageErrors = []; page.on("pageerror", (e) => pageErrors.push(e.message)); // diagnóstico: erros de execução do app
   const calls = { list: [], get: [], save: [], del: [], gen: 0, repair: [] };
   let items = [{ id: "11111111-1111-4111-8111-111111111111", name: "Creme Mock", link: "https://www.tiktok.com/view/product/1", platform: "tiktok", thumb: "https://sb.test/thumb.png", bytes: 1000, updatedAt: new Date().toISOString() }];
   await page.route("**/api/library", async (route) => {
@@ -41,8 +42,11 @@ const server = http.createServer((req, res) => {
     if (body.action === "list") {
       calls.list.push(body);
       const q = (body.q || "").toLowerCase();
-      const out = items.filter((x) => !q || x.name.toLowerCase().includes(q));
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, items: out, usedBytes: 1000, limitBytes: 314572800 }) });
+      const all = items.filter((x) => !q || x.name.toLowerCase().includes(q));
+      const off = body.cursor ? Number(Buffer.from(body.cursor, "base64url").toString()) : 0; // cursor simulado: offset em base64url
+      const pg = all.slice(off, off + 2); // página de 2 (força "Carregar mais")
+      const nextCursor = off + 2 < all.length ? Buffer.from(String(off + 2)).toString("base64url") : null;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, items: pg, nextCursor, usedBytes: 1000, limitBytes: 314572800 }) });
     }
     if (body.action === "get") {
       calls.get.push(body);
@@ -88,6 +92,20 @@ const server = http.createServer((req, res) => {
     await page.click("#nxLibList button:has-text('Excluir')");
     await page.waitForFunction(() => document.getElementById("nxLibList").textContent.includes("Nenhum produto"), null, { timeout: 5000 }).catch(() => {});
     ok("exclusão confirmada remove o item e atualiza a lista", calls.del.length === 1 && items.length === 0 && (await page.textContent("#nxLibList")).includes("Nenhum produto"));
+    // paginação: 5 produtos em páginas de 2 → "Carregar mais" anexa sem repetir e some no fim
+    items = Array.from({ length: 5 }, (_, i) => ({ id: `22222222-2222-4222-8222-22222222222${i}`, name: `Lote ${i}`, link: "https://www.tiktok.com/view/product/" + (100 + i), platform: "tiktok", thumb: "https://sb.test/thumb.png", bytes: 1000, updatedAt: new Date().toISOString() }));
+    await page.evaluate(() => { const el = document.getElementById("nxLibSearch"); el.value = ""; el.dispatchEvent(new Event("input", { bubbles: true })); });
+    await page.waitForFunction(() => document.querySelectorAll("#nxLibList .nx-lib-card").length === 2, null, { timeout: 8000 }).catch(() => {});
+    const dbg1 = JSON.stringify({ cards: await page.locator("#nxLibList .nx-lib-card").count(), more: await page.locator("#nxLibMoreBtn").count(), msg: await page.textContent("#nxLibMsg"), search: await page.inputValue("#nxLibSearch"), listCalls: calls.list.length, lastList: calls.list[calls.list.length - 1], itemsNow: items.length, pageErrors, text: (await page.textContent("#nxLibList")).slice(0, 160) });
+    ok("1ª página: 2 cards e botão 'Carregar mais' visível", (await page.locator("#nxLibList .nx-lib-card").count()) === 2 && (await page.isVisible("#nxLibMoreBtn")), dbg1);
+    await page.click("#nxLibMoreBtn");
+    await page.waitForFunction(() => document.querySelectorAll("#nxLibList .nx-lib-card").length === 4, null, { timeout: 5000 }).catch(() => {});
+    const names2 = await page.locator("#nxLibList .nx-lib-card").allTextContents();
+    ok("'Carregar mais' anexa a 2ª página sem repetir produtos", names2.length === 4 && new Set(names2).size === 4, names2.length);
+    await page.click("#nxLibMoreBtn");
+    await page.waitForFunction(() => document.querySelectorAll("#nxLibList .nx-lib-card").length === 5, null, { timeout: 5000 }).catch(() => {});
+    ok("última página: 5 cards, botão 'Carregar mais' removido", (await page.locator("#nxLibList .nx-lib-card").count()) === 5 && (await page.locator("#nxLibMoreBtn").count()) === 0);
+    ok("páginas seguintes enviam o cursor da página anterior", calls.list.filter((c) => c.cursor).length === 2 && calls.list.every((c) => c.action === "list"));
   } catch (e) {
     fail++; console.log("  ✘ erro de execução: " + e.message.split("\n")[0]);
   } finally {

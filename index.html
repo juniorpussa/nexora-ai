@@ -12028,27 +12028,34 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
       const libHost = (link) => { try { return new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`).hostname; } catch (_) { return ""; } };
       const libDate = (ts) => { try { return new Date(ts).toLocaleDateString("pt-BR"); } catch (_) { return ""; } };
 
-      async function libLoad(q) {
+      // Paginação por cursor (servidor): 'more' anexa a próxima página da MESMA busca; nova busca reinicia.
+      let libCursor = null, libTerm = "";
+      async function libLoad(q, more) {
+        const term = more ? libTerm : (q || "");
+        if (!more) { libTerm = term; libCursor = null; }
         libStatus("Carregando sua biblioteca...");
         try {
-          const d = await libCall("list", { q: q || "" });
-          libRenderList(d.items || []);
+          const body = { q: term }; if (more && libCursor) body.cursor = libCursor;
+          const d = await libCall("list", body);
+          libCursor = d.nextCursor || null;
+          libRenderList(d.items || [], !!more);
           libQuotaRefresh(d.usedBytes, d.limitBytes);
-          libStatus(d.items?.length ? `${d.items.length} produto(s) na sua biblioteca` : (q ? "Nenhum produto encontrado" : "Biblioteca vazia"), "#7dd3fc");
+          libStatus(d.items?.length || more ? `${document.getElementById("nxLibList")?.querySelectorAll(".nx-lib-card").length || 0} produto(s) carregado(s)${libCursor ? " — há mais" : ""}` : (term ? "Nenhum produto encontrado" : "Biblioteca vazia"), "#7dd3fc");
         } catch (e) {
-          libRenderList([]);
+          if (!more) libRenderList([], false);
           libStatus(e.code === "AUTH_REQUIRED" ? "Entre na sua conta para ver a biblioteca." : "Biblioteca: " + e.message, "#fbbf24");
         }
       }
-      function libRenderList(items) {
+      function libRenderList(items, append) {
         const list = document.getElementById("nxLibList"); if (!list) return;
-        list.textContent = "";
-        if (!items.length) {
+        list.querySelector("#nxLibMoreBtn")?.remove();
+        if (!append) list.textContent = "";
+        if (!items.length && !append) {
           list.appendChild(libEl("div", "grid-column:1/-1;font-size:12px;color:#94a3b8;padding:14px;text-align:center;", "Nenhum produto aqui. Ao concluir o Hero PNG de um produto, ele é salvo automaticamente na sua biblioteca."));
           return;
         }
         for (const it of items) {
-          const card = libEl("div", "border:1px solid #1e3a5f;border-radius:11px;padding:8px;background:#020617;display:flex;flex-direction:column;gap:6px;");
+          const card = libEl("div", "border:1px solid #1e3a5f;border-radius:11px;padding:8px;background:#020617;display:flex;flex-direction:column;gap:6px;"); card.className = "nx-lib-card";
           const img = libEl("img", "width:100%;aspect-ratio:9/16;object-fit:contain;border-radius:8px;background:#0f172a;");
           img.src = it.thumb || ""; img.alt = it.name || "Produto";
           const row = libEl("div", "display:flex;gap:5px;flex-wrap:wrap;");
@@ -12059,6 +12066,11 @@ function drawCroppedCover(c2d, mediaEl, crop, scale = 1.0, panX = 0, panY = 0, a
           );
           card.append(img, libEl("div", "font-size:12.5px;font-weight:700;color:#e2e8f0;word-break:break-word;", it.name || "Produto sem nome"), libEl("div", "font-size:10.5px;color:#94a3b8;", [libHost(it.link), libDate(it.updatedAt)].filter(Boolean).join(" • ")), row);
           list.appendChild(card);
+        }
+        if (libCursor) {
+          const more = libBtn("Carregar mais", "#38bdf8", () => libLoad(null, true)); more.id = "nxLibMoreBtn";
+          more.style.gridColumn = "1/-1"; more.style.justifySelf = "center";
+          list.appendChild(more);
         }
       }
       async function libUse(id) {

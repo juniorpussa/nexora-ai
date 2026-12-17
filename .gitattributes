@@ -1,0 +1,10 @@
+# Fontes de texto gravadas byte a byte (sem conversão de fim de linha pelo autocrlf).
+# Os gates de hash em v14/frozen.sha256 comparam bytes brutos: uma conversão CRLF/LF quebra o IMPORTADOR_DIVERGENTE sem mudança de conteúdo.
+*.html -text
+*.js -text
+*.cjs -text
+*.mjs -text
+*.sql -text
+*.md -text
+*.json -text
+*.sha256 -text
