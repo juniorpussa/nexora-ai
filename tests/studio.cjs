@@ -277,7 +277,7 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   reset();
   openai.status = 429;
   r = await call(adBody({ stepKey: "adkeyfail0001" }), { env: OAI_ENV });
-  ok("falha do fornecedor ⇒ 502 PROVEDOR_FALHOU, linha 'failed' com custo conservado e código do erro", r.status === 502 && r.json.code === "PROVEDOR_FALHOU" && r.json.providerError === "rate_limit" && ledger[0].status === "failed" && ledger[0].usd_est === 0.5);
+  ok("falha do fornecedor ⇒ 502 PROVEDOR_FALHOU, linha 'failed' com custo conservado e código do erro", r.status === 502 && r.json.code === "PROVEDOR_FALHOU" && r.json.providerError === "rate_limit" && r.json.providerMessage === "x" && ledger[0].status === "failed" && ledger[0].usd_est === 0.5);
 
   reset();
   r = await call(adBody({ stepKey: "adkeycta0001", ctaType: "sacolinha" }), { env: OAI_ENV });

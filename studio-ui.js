@@ -326,6 +326,7 @@
     if (!q) return;
     if (!window.confirm("Gerar " + fmts.length + " imagem(ns) com OpenAI gpt-image? Custo estimado (teto de planejamento): " + fmtUsd(q.quote.totalUsd) + ". O custo real é o da fatura de tokens informada pela OpenAI. Headline e CTA podem ser editados depois sem nova geração.")) return;
     var dirs = directionIds().join(",");
+    var failed = false;
     for (var i = 0; i < fmts.length; i++) {
       var fk = fmts[i];
       var key = E.hashKey({ p: st.productSig, f: fk, s: st.style, d: dirs, pal: paletteSeed(), n: nicheVal(), a: audienceVal(), pl: platformVal() });
@@ -339,7 +340,13 @@
         refDataUrl: st.refDataUrl, productName: rc.copy.productName, benefits: rc.copy.benefits, headline: rc.copy.headline,
         ctaType: $("ctaType").value, ctaText: rc.cta.text, whatsapp: $("ctaWhats").value, commercialSupport: $("ctaSupport").checked
       }, true);
-      if (!r.ok) { say("msgRun", "Falha em " + fk + ": " + (r.code || "erro") + (r._status === 409 ? " (passo já cobrado — não repetir automaticamente)" : ""), "err"); break; }
+      if (!r.ok) {
+        failed = true;
+        var detail = [r.providerStatus ? "HTTP " + r.providerStatus : "", r.providerError || "", r.providerMessage || ""].filter(Boolean).join(" · ");
+        say("msgRun", "Falha em " + fk + ": " + (r.code || "erro") + (detail ? " (" + detail + ")" : "") + (r._status === 409 ? " — passo já cobrado; não repetir automaticamente" : " — nenhuma repetição automática foi feita."), "err");
+        budgetLine("falha: " + fk + " (custo reservado conta até conciliação)");
+        break;
+      }
       st.sessionUsd += Number(r.charged || 0);
       var plate = await plateFromApi(r.imageDataUrl, fk);
       await kvPut("ad:" + key, plate);
@@ -347,7 +354,7 @@
       budgetLine("último: " + fk + " " + fmtUsd(r.charged) + " (" + r.chargedKind + ")");
       refreshAll();
     }
-    say("msgRun", "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.", "ok");
+    if (!failed) say("msgRun", "Imagens prontas. Edite headline, benefícios, cores e CTA sem nova geração.", "ok");
     refreshAll();
     addHistory(rc);
   });

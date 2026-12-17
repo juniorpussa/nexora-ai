@@ -229,7 +229,11 @@ async function actAd(env, uid, body) {
   const b64 = data?.data?.[0]?.b64_json;
   if (!r.ok || typeof b64 !== "string" || !b64) {
     await settle(env, rsv.rowId, "failed");
-    return fail("PROVEDOR_FALHOU", 502, { providerStatus: r.status, providerError: String(data?.error?.code || data?.error?.type || "").slice(0, 60), charged: est });
+    // mensagem do fornecedor truncada (sem chaves: o erro não ecoa o cabeçalho de autorização)
+    return fail("PROVEDOR_FALHOU", 502, {
+      providerStatus: r.status, providerError: String(data?.error?.code || data?.error?.type || "").slice(0, 60),
+      providerMessage: String(data?.error?.message || "").replace(/sk-[A-Za-z0-9_-]+/g, "[oculto]").slice(0, 300), charged: est,
+    });
   }
   if (b64.length * 0.75 > MAX_OUT_BYTES) { await settle(env, rsv.rowId, "failed"); return fail("SAIDA_INVALIDA", 502, { charged: est, detail: "OUTPUT_TOO_LARGE" }); }
   // custo real a partir dos tokens devolvidos pela API (tabela pública); sem usage ⇒ mantém a reserva

@@ -27,6 +27,7 @@ const PRODUCT = png(400, 800, () => [200, 30, 60, 255]);
 const AD_IMAGE = png(1024, 1536, (x, y) => (x >= 337 && x < 687 && y >= 250 && y < 950 ? [200, 30, 60, 255] : [236, 236, 240, 255]));
 
 const calls = { cutout: [], ad: [], vision: [], quote: 0, other: [] };
+let failAd = false;
 const server = http.createServer((req, res) => {
   const u = req.url.split("?")[0];
   const types = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".ttf": "font/ttf" };
@@ -39,7 +40,7 @@ const server = http.createServer((req, res) => {
       if (b.action === "quote") { calls.quote++; return out({ ok: true, charged: 0, premiumEnabled: false, quote: { lines: [{ step: "Imagem 9:16", usd: 0.5 }], totalUsd: 0.5 }, budget: { capUsd: 1, spentPoolUsd: 0, perRunUsd: null, spentRunUsd: 0 } }); }
       if (!intent) return out({ ok: false, code: "PAID_NOT_AUTHORIZED", charged: 0 }, 412);
       if (b.action === "cutout") { calls.cutout.push(b.stepKey); return out({ ok: false, code: "LEGADO_DESATIVADO" }, 403); }
-      if (b.action === "ad") { calls.ad.push(b.stepKey); return out({ ok: true, charged: 0.0231, chargedKind: "real", engine: "openai", imageDataUrl: dataUrl(AD_IMAGE) }); }
+      if (b.action === "ad") { calls.ad.push(b.stepKey); if (failAd) return out({ ok: false, code: "PROVEDOR_FALHOU", charged: 0.5, providerStatus: 429, providerError: "rate_limit", providerMessage: "limite de taxa" }, 502); return out({ ok: true, charged: 0.0231, chargedKind: "real", engine: "openai", imageDataUrl: dataUrl(AD_IMAGE) }); }
       if (b.action === "vision") { calls.vision.push(b.stepKey); return out({ ok: true, charged: 0.0021, chargedKind: "real", verdict: { aprovado: true, detalhes: { motivos: [] } } }); }
       out({ ok: false, code: "ACAO_INVALIDA" }, 400);
     });
@@ -126,6 +127,15 @@ const CHROME = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Pro
   ok("sacolinha sem suporte comercial é recusada na interface", await waitFor("/sacolinha exige suporte/.test(document.getElementById('msgCta').textContent)", 5000));
   await evaluate(`(() => { const s=document.getElementById('ctaType'); s.value='link_bio'; s.dispatchEvent(new Event('change')); return true; })()`);
   ok("CTA 'link na bio' volta a valer e a copy segue válida", await waitFor("/Link na bio/.test(document.getElementById('msgCta').textContent)", 5000));
+
+  // falha do fornecedor é MOSTRADA ao usuário (não some atrás de "Imagens prontas") e não repete sozinha
+  await evaluate("(() => { const n=document.getElementById('niche'); n.value='nicho de teste de falha'; n.dispatchEvent(new Event('input')); return true; })()");
+  failAd = true;
+  await evaluate("document.getElementById('btnGenerate').click(); 1");
+  ok("falha do fornecedor aparece na interface com o código e sem 'Imagens prontas'", await waitFor("/Falha em 9:16: PROVEDOR_FALHOU/.test(document.getElementById('msgRun').textContent)", 20000) && !/Imagens prontas/.test(await evaluate("document.getElementById('msgRun').textContent")), await evaluate("document.getElementById('msgRun').textContent"));
+  await sleep(2000);
+  ok("falha não gera repetição automática (uma única chamada à API nesta tentativa)", calls.ad.length === 2, calls.ad.length);
+  failAd = false;
 
   ok("nenhum erro de script durante o fluxo", errors.length === 0, errors);
   console.log(`\n${fail ? "FALHOU" : "APROVADO"}: ${pass} aprovados, ${fail} reprovados (interface real; API simulada).`);
