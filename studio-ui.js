@@ -212,66 +212,226 @@
       i = (r * cols + c) * 4;
       values.push(Math.sqrt((d[i] - mr) * (d[i] - mr) + (d[i + 1] - mg) * (d[i + 1] - mg) + (d[i + 2] - mb) * (d[i + 2] - mb)) / 441.7);
     }
-    return E.productBoxFromGrid(values, cols, rows);
+    var gridBox = E.productBoxFromGrid(values, cols, rows), segBox = null;
+    try {
+      var fw = im.naturalWidth || im.width, fh = im.naturalHeight || im.height;
+      var fc = document.createElement("canvas"); fc.width = fw; fc.height = fh;
+      var fcx = fc.getContext("2d"); fcx.drawImage(im, 0, 0);
+      var seg = E.segmentPlate(fcx.getImageData(0, 0, fw, fh).data, fw, fh);
+      if (seg.ok) segBox = seg.bbox;
+    } catch (_) { segBox = null; }
+    // sem presunção: só usa caixas medidas; com as duas, a união (mais conservadora para evitar sobreposição)
+    if (gridBox && segBox) return { x0: Math.min(gridBox.x0, segBox.x0), y0: Math.min(gridBox.y0, segBox.y0), x1: Math.max(gridBox.x1, segBox.x1), y1: Math.max(gridBox.y1, segBox.y1) };
+    return gridBox || segBox || null;
+  }
+  /* V4 · compositor: 1) placa original; 2) reenquadramento local (produto preservado, sem redesenho);
+   * 3) camada do PNG transparente da biblioteca em cenário novo; 4) rejeição. Texto, CTA e selo são camadas
+   * editáveis em tempo real (sem chamadas pagas). Nada é colocado sobre o produto. */
+  function editorVal() {
+    var g = function (id, d) { var e = $(id); return e && e.value !== "" ? e.value : d; };
+    return {
+      size: Number(g("hdSize", 100)) / 100, color: g("textColor", "#ffffff"), ctaAlpha: Number(g("ctaAlpha", 100)) / 100,
+      ctaColor: $("ctaCustomColor") && $("ctaCustomColor").checked ? g("ctaColor", "#FACC15") : "",
+      fx: g("fxSelect", ""), typo: g("typoSelect", ""), family: g("familySelect", ""), seal: g("sealText", ""),
+      dx: Number(g("posX", 0)) / 100, dy: Number(g("posY", 0)) / 100
+    };
+  }
+  function fracOverlap(a, b) { return E.overlapArea(a, b) > 0; }
+  // Caixa do produto da camada da biblioteca (bbox do alfa), calculada uma vez.
+  function libBox() {
+    if (!st.libCut) return null;
+    if (st.libCut.box) return st.libCut.box;
+    var im = st.libCut.img, c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+    var x = c.getContext("2d"); x.drawImage(im, 0, 0);
+    var d = x.getImageData(0, 0, c.width, c.height).data, x0 = c.width, x1 = -1, y0 = c.height, y1 = -1;
+    for (var y = 0; y < c.height; y++) for (var xx = 0; xx < c.width; xx++) if (d[(y * c.width + xx) * 4 + 3] > 8) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return null;
+    st.libCut.box = { x0: x0 / c.width, y0: y0 / c.height, x1: (x1 + 1) / c.width, y1: (y1 + 1) / c.height };
+    return st.libCut.box;
+  }
+  // Layout da camada da biblioteca: altura e lado tentados em ordem; devolve a caixa final (frações) ou null.
+  function layerCandidate(fmt) {
+    var lb = libBox(); if (!lb) return null;
+    var f = E.FORMATS[fmt], aw = lb.x1 - lb.x0, ah = lb.y1 - lb.y0, ratio = (aw * st.libCut.img.width) / (ah * st.libCut.img.height);
+    var heights = [0.5, 0.42, 0.34], sides = [0.5, 0.08, 0.92];
+    for (var i = 0; i < heights.length; i++) for (var j = 0; j < sides.length; j++) {
+      var hF = heights[i], wF = hF * f.h * ratio / f.w, top = 0.24, left = sides[j] === 0.5 ? 0.5 - wF / 2 : (sides[j] === 0.08 ? 0.08 : 0.92 - wF);
+      var box = { x0: left, y0: top, x1: left + wF, y1: top + hF };
+      if (box.x0 < 0.02 || box.x1 > 0.98) continue;
+      return { box: box, h: hF, left: left, top: top, wF: wF };
+    }
+    return null;
+  }
+  function edgeGradient(im, ctx, W, H) {
+    var c = document.createElement("canvas"), w = 8, h = 16; c.width = w; c.height = h;
+    var x = c.getContext("2d"); x.drawImage(im, 0, 0, w, h);
+    var d = x.getImageData(0, 0, w, h).data;
+    var rowAvg = function (r) { var R = 0, G = 0, B = 0; for (var i = 0; i < w; i++) { var k = (r * w + i) * 4; R += d[k]; G += d[k + 1]; B += d[k + 2]; } return [Math.round(R / w), Math.round(G / w), Math.round(B / w)]; };
+    var t = rowAvg(0), b = rowAvg(h - 1), g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "rgb(" + t.join(",") + ")"); g.addColorStop(1, "rgb(" + b.join(",") + ")");
+    return g;
   }
   function composeAi(fmt, cv) {
     var f = E.FORMATS[fmt];
     var c = cv || document.createElement("canvas"); c.width = f.w; c.height = f.h;
     var ctx = c.getContext("2d"), W = f.w, H = f.h;
-    var cr = readCopy(), ct = readCta();
-    var seed = paletteSeed(), pal = E.paletteFor(seed), typo = E.typoFor(seed);
+    var cr = readCopy(), ct = readCta(), ed = editorVal();
+    var seed = paletteSeed(), pal = E.paletteFor(seed);
+    var fam = E.familyFor(nicheVal(), seed, ed.family || "");
+    var typo = (ed.typo && E.typoById(ed.typo)) || E.typoById(fam.typo) || E.typoFor(seed);
+    var fx = ed.fx || fam.fx;
     var bd = st.backdrops[fmt];
-    ctx.fillStyle = "#111111"; ctx.fillRect(0, 0, W, H);
-    if (bd) coverDraw(ctx, bd, W, H, 0);
     if (bd && st.boxes[fmt] === undefined) st.boxes[fmt] = detectBox(bd);
-    var plan = E.planAdLayout(fmt, { seed: seed, productBox: st.boxes[fmt] || null, hasBenefits: !!(cr && cr.benefits && cr.benefits.length) });
-    st.plans[fmt] = plan;
-    if (plan.rejected) return c; // sem caixa real do produto ou sem espaço: nenhum texto é colocado sobre o produto
-    var ink = "#ffffff", fs = Math.round(Math.min(W, H) * 0.068), lh = 0, headH = 0;
+    var hasBen = !!(cr && cr.benefits && cr.benefits.length), box = st.boxes[fmt] || null, mode = null, plan = null, reframe = null, layer = null;
+    var planFor = function (pb) { return E.planAdLayout(fmt, { seed: seed, productBox: pb, hasBenefits: hasBen }); };
+    // 1) placa original (quando o produto detectado já deixa espaço)
+    if (bd && box) { plan = planFor(box); if (!plan.rejected) mode = "placa"; }
+    // 2) reenquadramento local do próprio plate (o produto não é redesenhado)
+    if (!mode && bd && box) {
+      for (var r = 0; r < E.REFRAME_OPTS.length && !mode; r++) {
+        var o = E.REFRAME_OPTS[r], tb = E.transformBox(box, o.s, o.dx), p2 = planFor(tb);
+        if (!p2.rejected) { mode = "reenquadramento"; plan = p2; reframe = o; }
+      }
+    }
+    // 3) PNG transparente da biblioteca em cenário novo (pixels do produto preservados)
+    if (!mode && st.libCut) {
+      var lc = layerCandidate(fmt);
+      if (lc) { var p3 = planFor(lc.box); if (!p3.rejected) { mode = "biblioteca"; plan = p3; layer = lc; } }
+    }
+    if (!mode) {
+      plan = plan || { rejected: true, reason: box ? "SEM_ESPACO_PARA_TEXTO" : "PRODUTO_NAO_DETECTADO", tried: 0 };
+      plan.mode = null; st.plans[fmt] = plan;
+      ctx.fillStyle = "#111111"; ctx.fillRect(0, 0, W, H); if (bd) coverDraw(ctx, bd, W, H, 0);
+      return c; // rejeitado: nenhuma camada de texto é desenhada
+    }
+    // ── desenho da imagem ──
+    ctx.fillStyle = "#111111"; ctx.fillRect(0, 0, W, H);
+    if (mode === "placa") coverDraw(ctx, bd, W, H, 0);
+    if (mode === "reenquadramento") {
+      var eg = edgeGradient(bd, ctx, W, H); ctx.fillStyle = eg; ctx.fillRect(0, 0, W, H);
+      var sw = Math.round(W * reframe.s), sh = Math.round(H * reframe.s), sx = Math.round((W - sw) / 2 + reframe.dx * W), sy = H - sh;
+      var off = document.createElement("canvas"); off.width = W; off.height = H; var oc = off.getContext("2d");
+      oc.drawImage(bd, sx, sy, sw, sh);
+      var mk = document.createElement("canvas"); mk.width = W; mk.height = H; var mc = mk.getContext("2d");
+      mc.clearRect(0, 0, W, H); mc.filter = "blur(30px)"; mc.fillStyle = "#fff"; mc.fillRect(sx + 40, sy + 40, sw - 80, H - sy); mc.filter = "none";
+      oc.globalCompositeOperation = "destination-in"; oc.drawImage(mk, 0, 0);
+      ctx.drawImage(off, 0, 0);
+    }
+    if (mode === "biblioteca") {
+      var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#F3EDE9"); g.addColorStop(1, "#D8CCC6");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      var px = layer.left * W, py = layer.top * H, pw = layer.wF * W, ph = layer.h * H;
+      ctx.save(); ctx.globalAlpha = 0.28; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(px + pw / 2, py + ph + 6, pw * 0.42, ph * 0.02, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      var lb = libBox();
+      ctx.drawImage(st.libCut.img, lb.x0 * st.libCut.img.width, lb.y0 * st.libCut.img.height, (lb.x1 - lb.x0) * st.libCut.img.width, (lb.y1 - lb.y0) * st.libCut.img.height, px, py, pw, ph);
+    }
+    // ── camadas de texto (somente se a composição foi aceita) ──
+    var productBox = mode === "placa" ? box : (mode === "reenquadramento" ? E.transformBox(box, reframe.s, reframe.dx) : layer.box);
+    plan.mode = mode; plan.reframe = reframe; plan.productBox = productBox;
+    var fs = Math.round(Math.min(W, H) * 0.068 * ed.size), lh = 0, headH = 0;
+    var headRect = { x0: plan.head.x / W, y0: plan.head.y / H, x1: (plan.head.x + plan.head.w) / W, y1: (plan.head.y + plan.head.h) / H };
+    headRect = { x0: headRect.x0 + ed.dx, y0: headRect.y0 + ed.dy, x1: headRect.x1 + ed.dx, y1: headRect.y1 + ed.dy };
+    var ctaRect = { x0: plan.cta.x / W + ed.dx, y0: plan.cta.y / H + ed.dy, x1: (plan.cta.x + plan.cta.w) / W + ed.dx, y1: (plan.cta.y + plan.cta.h) / H + ed.dy };
+    var prodR = { x0: productBox.x0, y0: productBox.y0, x1: productBox.x1, y1: productBox.y1 };
+    if (fracOverlap(headRect, prodR) || (ct && ct.ok !== false && ct.text && fracOverlap(ctaRect, prodR))) {
+      plan.rejected = true; plan.reason = "EDICAO_SOBREPOE_PRODUTO"; st.plans[fmt] = plan; return c;
+    }
+    var hx = Math.round(headRect.x0 * W), hy = Math.round(headRect.y0 * H), hw = Math.round((headRect.x1 - headRect.x0) * W), hh = Math.round((headRect.y1 - headRect.y0) * H);
+    var ink = ed.color || "#ffffff";
     ctx.textBaseline = "top";
     if (cr && cr.headline) {
       var headText = typo.upper ? cr.headline.toUpperCase() : cr.headline, lines = [];
       for (var t = 0; t < 6; t++) {
         ctx.font = typo.headFont.replace("{px}", fs);
-        lines = wrap(ctx, headText, plan.head.w);
+        lines = wrap(ctx, headText, hw);
         lh = Math.round(fs * 1.12);
-        if (lines.length * lh <= plan.head.h || fs < 22) break;
+        if (lines.length * lh <= hh || fs < 22) break;
         fs = Math.round(fs * 0.9);
       }
-      if (lines.length * lh > plan.head.h + 2) { plan.rejected = true; plan.reason = "TEXTO_NAO_CABE"; st.plans[fmt] = plan; return c; }
-      ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = Math.round(fs * 0.25); ctx.shadowOffsetY = Math.round(fs * 0.05);
+      if (lines.length * lh > hh + 2) { plan.rejected = true; plan.reason = "TEXTO_NAO_CABE"; st.plans[fmt] = plan; return c; }
+      ctx.save();
       ctx.fillStyle = ink;
-      lines.forEach(function (line, i) { ctx.fillText(line, plan.head.x, plan.head.y + i * lh); });
+      if (fx === "metalico") { var mg = ctx.createLinearGradient(0, hy, 0, hy + hh); mg.addColorStop(0, "#ffffff"); mg.addColorStop(0.5, "#9ca3af"); mg.addColorStop(1, "#f5f5f5"); ctx.fillStyle = mg; }
+      if (fx === "gradiente") { var gg = ctx.createLinearGradient(hx, hy, hx + hw, hy); gg.addColorStop(0, pal.accent); gg.addColorStop(1, ink); ctx.fillStyle = gg; }
+      if (fx === "sombra" || fx === "metalico" || fx === "gradiente") { ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = Math.round(fs * 0.25); ctx.shadowOffsetY = Math.round(fs * 0.05); }
+      if (fx === "contorno") { ctx.lineWidth = Math.max(2, Math.round(fs * 0.06)); ctx.strokeStyle = "#111111"; }
+      lines.forEach(function (line, i) {
+        if (fx === "contorno") ctx.strokeText(line, hx, hy + i * lh);
+        ctx.fillText(line, hx, hy + i * lh);
+      });
+      ctx.restore();
       headH = lines.length * lh;
     }
     if (cr && cr.benefits && cr.benefits.length) {
-      var bf = Math.round(fs * 0.42), by = plan.head.y + headH + Math.round(fs * 0.3);
+      var bf = Math.round(fs * 0.42), by = hy + headH + Math.round(fs * 0.3);
       ctx.font = "600 " + bf + "px 'Montserrat', sans-serif"; ctx.fillStyle = ink;
-      cr.benefits.forEach(function (b, i) { ctx.fillText("• " + b, plan.head.x, by + i * Math.round(bf * 1.4)); });
+      cr.benefits.forEach(function (b, i) { ctx.fillText("• " + b, hx, by + i * Math.round(bf * 1.4)); });
     }
     ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
     if (ct && ct.ok !== false && ct.text) {
-      var cb = plan.cta, label = ct.text;
-      ctx.save();
-      // V4: WhatsApp usa o verde oficial como prioridade; estilos sólido, glassmorphism e 3D
-      var isWa = ct.type === "whatsapp", base = isWa ? "#25D366" : pal.accent, look = ct.look || "solido", txt = isWa ? "#FFFFFF" : pal.accentText;
-      if (plan.ctaStyle === "faixa") { ctx.fillStyle = base; ctx.fillRect(0, cb.y, W, cb.h); label = label.toUpperCase(); }
-      else if (look === "glass") { ctx.fillStyle = "rgba(255,255,255,0.22)"; roundRect(ctx, cb.x, cb.y, cb.w, cb.h, cb.h / 2); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = Math.max(2, Math.round(cb.h * 0.04)); ctx.stroke(); txt = "#FFFFFF"; }
-      else if (look === "3d") { ctx.fillStyle = "rgba(0,0,0,0.35)"; roundRect(ctx, cb.x, cb.y + Math.round(cb.h * 0.12), cb.w, cb.h, cb.h / 2); ctx.fill(); ctx.fillStyle = base; roundRect(ctx, cb.x, cb.y, cb.w, cb.h, cb.h / 2); ctx.fill(); }
-      else { ctx.fillStyle = base; roundRect(ctx, cb.x, cb.y, cb.w, cb.h, cb.h / 2); ctx.fill(); }
+      var cx = Math.round(ctaRect.x0 * W), cy = Math.round(ctaRect.y0 * H), cw = Math.round((ctaRect.x1 - ctaRect.x0) * W), ch = Math.round((ctaRect.y1 - ctaRect.y0) * H);
+      var label = ct.text, isWa = ct.type === "whatsapp", base = ed.ctaColor || (isWa ? "#25D366" : pal.accent), txt = isWa && !ed.ctaColor ? "#FFFFFF" : pal.accentText, look = ct.look || "solido";
+      ctx.save(); ctx.globalAlpha = ed.ctaAlpha;
+      if (plan.ctaStyle === "faixa") { ctx.fillStyle = base; ctx.fillRect(0, cy, W, ch); label = label.toUpperCase(); }
+      else if (look === "glass") { ctx.fillStyle = "rgba(255,255,255,0.22)"; roundRect(ctx, cx, cy, cw, ch, ch / 2); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = Math.max(2, Math.round(ch * 0.04)); ctx.stroke(); txt = "#FFFFFF"; }
+      else if (look === "3d") { ctx.fillStyle = "rgba(0,0,0,0.35)"; roundRect(ctx, cx, cy + Math.round(ch * 0.12), cw, ch, ch / 2); ctx.fill(); ctx.fillStyle = base; roundRect(ctx, cx, cy, cw, ch, ch / 2); ctx.fill(); }
+      else { ctx.fillStyle = base; roundRect(ctx, cx, cy, cw, ch, ch / 2); ctx.fill(); }
       ctx.fillStyle = txt; ctx.textBaseline = "middle";
-      var cf = Math.round(cb.h * 0.42);
+      var cf = Math.round(ch * 0.42);
       ctx.font = "800 " + cf + "px 'Montserrat', sans-serif";
-      ctx.fillText(label, cb.x + cb.w / 2 - ctx.measureText(label).width / 2, cb.y + cb.h / 2);
+      while (ctx.measureText(label).width > cw * 0.86 && cf > 12) { cf = Math.round(cf * 0.92); ctx.font = "800 " + cf + "px 'Montserrat', sans-serif"; }
+      ctx.fillText(label, cx + cw / 2 - ctx.measureText(label).width / 2, cy + ch / 2);
       ctx.restore();
+    }
+    // selo comercial: somente com texto informado pelo usuário (prova dele), fora do produto
+    var seal = ed.seal ? E.buildSeal(ed.seal) : null;
+    plan.seal = seal && seal.ok ? seal.text : (seal ? seal.issue : null);
+    if (seal && seal.ok) {
+      var sr = { x0: 0.72, y0: 0.14, x1: 0.94, y1: 0.14 + 0.1 * W / H * 1.0 };
+      if (!fracOverlap(sr, prodR)) {
+        ctx.save(); var sd = Math.round(W * 0.2), scx = Math.round(W * 0.83), scy = Math.round(H * 0.19);
+        ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.arc(scx, scy, sd / 2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pal.accentText; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "800 " + Math.round(sd * 0.16) + "px 'Montserrat', sans-serif";
+        wrap(ctx, seal.text, sd * 0.8).slice(0, 3).forEach(function (ln, i, arr) { ctx.fillText(ln, scx, scy + (i - (arr.length - 1) / 2) * sd * 0.18); });
+        ctx.restore();
+      } else { plan.seal = "SELO_SOBREPOE_PRODUTO"; }
     }
     if (st.logoImg) {
       var lw = Math.round(W * 0.16), s2 = Math.min(lw / st.logoImg.width, (H * 0.07) / st.logoImg.height);
       ctx.drawImage(st.logoImg, W - Math.round(W * 0.05) - st.logoImg.width * s2, Math.round(H * 0.035), st.logoImg.width * s2, st.logoImg.height * s2);
     }
+    st.plans[fmt] = plan;
     return c;
   }
 
+
+  /* V4 · editor, listas e biblioteca (somente leitura: nenhuma chamada paga) */
+  function populateSelects() {
+    var fill = function (id, items) { var sel = $(id); items.forEach(function (it) { var o = document.createElement("option"); o.value = it[0]; o.textContent = it[1]; sel.appendChild(o); }); };
+    fill("familySelect", E.AD_FAMILIES.map(function (f) { return [f.id, f.label]; }));
+    fill("typoSelect", E.AD_TYPO.map(function (t) { return [t.id, t.id]; }));
+    fill("fxSelect", E.AD_EFFECTS.map(function (x) { return [x, x]; }));
+  }
+  function loadImageUrl(url) {
+    return new Promise(function (res, rej) { var im = new Image(); im.crossOrigin = "anonymous"; im.onload = function () { res(im); }; im.onerror = function () { rej(new Error("IMG")); }; im.src = url; });
+  }
+  function loadLibraryList() {
+    if (!token()) return;
+    apiPost("/api/library", { action: "list", limit: 50 }, false).then(function (r) {
+      if (!r || !r.ok || !Array.isArray(r.items)) return;
+      r.items.forEach(function (it) { var o = document.createElement("option"); o.value = it.id; o.textContent = it.name || it.id; $("libSelect").appendChild(o); });
+    }).catch(function () {});
+  }
+  function selectLibraryItem(id) {
+    st.libCut = null;
+    if (!id) { refreshAll(); return; }
+    apiPost("/api/library", { action: "get", id: id }, false).then(function (r) {
+      var t = r && r.ok && r.item && r.item.images && r.item.images.transparent;
+      if (!t || !t.url || !t.alpha) { $("libSelect").value = ""; say("msgRun", "Este produto não tem PNG transparente na biblioteca; usando a placa gerada.", "err"); refreshAll(); return; }
+      return loadImageUrl(t.url).then(function (im) { st.libCut = { img: im, id: id }; refreshAll(); });
+    }).catch(function () { $("libSelect").value = ""; say("msgRun", "Não consegui abrir o PNG transparente da biblioteca agora.", "err"); refreshAll(); });
+  }
   function composeCanvas(fmt, cv) {
     if (st.engine === "openai") return composeAi(fmt, cv);
     var f = E.FORMATS[fmt];
@@ -478,7 +638,7 @@
 
   /* ───── variações sem custo e histórico ───── */
   $("btnHeadline").addEventListener("click", function () { st.seed++; st.headlineOverride = ""; refreshAll(); });
-  ["productName", "benefits", "headline", "ctaType", "ctaWhats", "ctaCustom", "ctaSupport", "brand", "textColor", "font"].forEach(function (id) {
+  ["productName", "benefits", "headline", "ctaType", "ctaWhats", "ctaCustom", "ctaSupport", "brand", "textColor", "font", "familySelect", "typoSelect", "fxSelect", "hdSize", "posX", "posY", "ctaCustomColor", "ctaColor", "ctaAlpha", "sealText"].forEach(function (id) {
     $(id).addEventListener("input", function () { if (id === "headline") st.headlineOverride = $("headline").value; refreshAll(); });
     $(id).addEventListener("change", function () { refreshAll(); });
   });
@@ -505,6 +665,10 @@
   apiPost(API, { action: "quote", formats: ["9:16"], engine: "openai" }, false).then(function (r) {
     st.premiumEnabled = !!(r && r.premiumEnabled); if (r && r.ok) st.quote = r; buildDirections(); refreshAll();
   });
+  populateSelects();
+  $("hdSize").addEventListener("input", function () { $("hdSizeOut").textContent = $("hdSize").value; });
+  $("libSelect").addEventListener("change", function () { selectLibraryItem($("libSelect").value); });
+  loadLibraryList();
   buildDirections();
   refreshAll();
 })();

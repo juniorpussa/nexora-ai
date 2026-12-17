@@ -426,6 +426,98 @@
     if ((box.x1 - box.x0) * (box.y1 - box.y0) > 0.55) return null;
     return box;
   }
+  // ───────── V4 · 10 famílias artísticas, tipografia/efeitos, selo, reenquadramento e camada de produto ─────────
+  // Famílias (cada uma com cenário, direção, tipografia e efeito padrão). Os 50 tokens continuam em DIRECTION_TOKENS.
+  var AD_FAMILIES = [
+    { id: "luxury-editorial", label: "Luxury Editorial", scen: "editorial", dir: "luxo", typo: "editorial", fx: "metalico", prompt: "luxury editorial magazine set: refined neutral surfaces, controlled specular highlights, restrained elegance" },
+    { id: "lifestyle-aspiracional", label: "Lifestyle Aspiracional", scen: "lifestyle", dir: "lifestyle", typo: "limpa", fx: "sombra", prompt: "aspirational lifestyle setting in a real home or daily context, warm daylight, lived-in but tidy" },
+    { id: "beauty-glamour", label: "Beauty Glamour", scen: "estudio", dir: "minimalista", typo: "editorial", fx: "gradiente", prompt: "beauty glamour studio: soft blush and pearl gradients, glossy highlights, gentle glow, no people" },
+    { id: "cinematic-product", label: "Cinematic Product", scen: "cinematografico", dir: "impacto", typo: "caixa-alta", fx: "contorno", prompt: "cinematic product scene with atmospheric haze, directional light, shallow depth of field" },
+    { id: "cyber-tech", label: "Cyber Technology", scen: "tecnologico", dir: "minimalista", typo: "esportiva", fx: "gradiente", prompt: "cyber technology environment: graphite surface with cool edge light, brushed metal and glass, precise highlights" },
+    { id: "sport-performance", label: "Sport Performance", scen: "esportivo", dir: "impacto", typo: "esportiva", fx: "contorno", prompt: "sport performance environment: dynamic directional light, textured gym or outdoor surface, energetic contrast, no people" },
+    { id: "minimalist-premium", label: "Minimalist Premium", scen: "minimalismo", dir: "minimalista", typo: "limpa", fx: "sombra", prompt: "minimalist premium: one solid tone surface, long soft shadow, generous negative space" },
+    { id: "real-demonstration", label: "Real Demonstration", scen: "demonstracao", dir: "demonstracao", typo: "limpa", fx: "sombra", prompt: "real use context: clean functional counter or workspace with the product ready to use, no hands" },
+    { id: "sensory-advertising", label: "Sensory Advertising", scen: "macro", dir: "macro", typo: "cursiva", fx: "gradiente", prompt: "sensory macro advertising: soft coloured bokeh, close-up texture feel, warm inviting light" },
+    { id: "direct-response", label: "Direct Response", scen: "estudio", dir: "impacto", typo: "caixa-alta", fx: "contorno", prompt: "direct response advertising: bright clean colour block background, high contrast, strong simple composition" }
+  ];
+  // Escolhe a família: override explícito (id válido) ou pelo cenário do nicho; a semente alterna entre as da mesma família.
+  function familyFor(niche, seed, override) {
+    if (override) { var o = AD_FAMILIES.filter(function (f) { return f.id === override; })[0]; if (o) return o; }
+    var sc = scenarioFor(niche, seed), s = Math.abs(Number(seed) || 0);
+    var cands = AD_FAMILIES.filter(function (f) { return f.scen === sc.id; });
+    return cands.length ? cands[s % cands.length] : AD_FAMILIES[s % AD_FAMILIES.length];
+  }
+  // Tipografia ampliada para cinco famílias (fontes do sistema com pilha de reserva; só Montserrat e Georgia vêm no app)
+  AD_TYPO.push({ id: "cursiva", headFont: "italic 400 {px}px 'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive", upper: false, accentWord: false });
+  AD_TYPO.push({ id: "esportiva", headFont: "900 {px}px Impact, 'Arial Black', 'Montserrat', sans-serif", upper: true, accentWord: true });
+  function typoById(id) { return AD_TYPO.filter(function (t) { return t.id === id; })[0] || null; }
+  // Efeitos gráficos premium (aplicados ao título e ao CTA pelo compositor)
+  var AD_EFFECTS = ["nenhum", "sombra", "contorno", "metalico", "gradiente"];
+  // Selo comercial: SÓ o texto informado pelo usuário (prova dele); passa pela mesma auditoria de alegações.
+  function buildSeal(text) {
+    var t = trimTo(text, 24);
+    if (!t) return { ok: false, issue: "SELO_VAZIO" };
+    var ci = claimIssues(t);
+    if (ci.length) return { ok: false, issue: "ALEGACAO_PROIBIDA:" + ci[0] };
+    return { ok: true, text: t };
+  }
+  // Reenquadramento LOCAL do plate: o conteúdo (produto incluso) é reduzido e deslocado; nada é redesenhado.
+  // Escala em torno da base (y=1) e deslocamento horizontal dx (frações do quadro).
+  var REFRAME_OPTS = [
+    { s: 0.82, dx: 0 }, { s: 0.82, dx: -0.12 }, { s: 0.82, dx: 0.12 },
+    { s: 0.72, dx: 0 }, { s: 0.72, dx: -0.15 }, { s: 0.72, dx: 0.15 }, { s: 0.62, dx: -0.2 }, { s: 0.62, dx: 0.2 }
+  ];
+  function transformBox(box, s, dx) {
+    return { x0: 0.5 + (box.x0 - 0.5) * s + dx, y0: 1 + (box.y0 - 1) * s, x1: 0.5 + (box.x1 - 0.5) * s + dx, y1: 1 + (box.y1 - 1) * s };
+  }
+  // Segmentação LOCAL (sem serviço pago): cor de fundo pela borda, distância de cor e maior componente conexo.
+  // Retorna alpha (0–255) do produto e bbox em fração, ou ok:false com o motivo quando não é confiável.
+  function segmentPlate(data, w, h) {
+    var n = w * h, i, x, y;
+    var med = function (a) { a = a.slice().sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
+    var bgR = [], bgG = [], bgB = [], k;
+    for (x = 0; x < w; x++) for (var e = 0; e < 2; e++) { k = ((e ? h - 1 : 0) * w + x) * 4; bgR.push(data[k]); bgG.push(data[k + 1]); bgB.push(data[k + 2]); }
+    for (y = 1; y < h - 1; y++) for (var f = 0; f < 2; f++) { k = (y * w + (f ? w - 1 : 0)) * 4; bgR.push(data[k]); bgG.push(data[k + 1]); bgB.push(data[k + 2]); }
+    var mr = med(bgR), mg = med(bgG), mb = med(bgB);
+    var dist = new Float32Array(n);
+    for (i = 0; i < n; i++) {
+      k = i * 4;
+      dist[i] = Math.sqrt((data[k] - mr) * (data[k] - mr) + (data[k + 1] - mg) * (data[k + 1] - mg) + (data[k + 2] - mb) * (data[k + 2] - mb)) / 441.7;
+    }
+    var bdist = [];
+    for (x = 0; x < w; x++) { bdist.push(dist[x]); bdist.push(dist[(h - 1) * w + x]); }
+    for (y = 1; y < h - 1; y++) { bdist.push(dist[y * w]); bdist.push(dist[y * w + w - 1]); }
+    var t = Math.max(0.12, med(bdist) * 2.5 + 0.06);
+    var fg = new Uint8Array(n);
+    for (i = 0; i < n; i++) fg[i] = dist[i] > t ? 1 : 0;
+    // maior componente conexo (4-vizinhança)
+    var seen = new Uint8Array(n), best = null, stack = [];
+    for (var s0 = 0; s0 < n; s0++) {
+      if (!fg[s0] || seen[s0]) continue;
+      var cells = [], c0 = w, c1 = -1, r0 = h, r1 = -1, touch = 0;
+      stack.length = 0; stack.push(s0); seen[s0] = 1;
+      while (stack.length) {
+        var p = stack.pop(), px = p % w, py = (p - px) / w;
+        cells.push(p);
+        if (px < c0) c0 = px; if (px > c1) c1 = px; if (py < r0) r0 = py; if (py > r1) r1 = py;
+        if (px === 0 || py === 0 || px === w - 1 || py === h - 1) touch++;
+        if (px > 0 && fg[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack.push(p - 1); }
+        if (px < w - 1 && fg[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack.push(p + 1); }
+        if (py > 0 && fg[p - w] && !seen[p - w]) { seen[p - w] = 1; stack.push(p - w); }
+        if (py < h - 1 && fg[p + w] && !seen[p + w]) { seen[p + w] = 1; stack.push(p + w); }
+      }
+      if (!best || cells.length > best.cells.length) best = { cells: cells, c0: c0, c1: c1, r0: r0, r1: r1, touch: touch };
+    }
+    if (!best) return { ok: false, reason: "SEM_PRODUTO_SEGMENTADO" };
+    var cov = best.cells.length / n;
+    if (cov < 0.02) return { ok: false, reason: "PRODUTO_PEQUENO_DEMAIS" };
+    if (cov > 0.6) return { ok: false, reason: "FUNDO_NAO_SEPARAVEL" };
+    if (best.touch > 0.02 * 2 * (w + h)) return { ok: false, reason: "PRODUTO_TOCA_A_BORDA" };
+    var alpha = new Uint8ClampedArray(n);
+    for (i = 0; i < best.cells.length; i++) alpha[best.cells[i]] = 255;
+    return { ok: true, alpha: alpha, w: w, h: h, coverage: cov, threshold: t, bbox: { x0: best.c0 / w, y0: best.r0 / h, x1: (best.c1 + 1) / w, y1: (best.r1 + 1) / h } };
+  }
+
   // Escolhe a composição (entre as 50) cuja zona de texto e CTA NÃO tocam o produto detectado (com margem de 2%).
   // Sem caixa detectada ⇒ rejeitado (nunca usa caixa presumida). Sem composição livre ⇒ rejeitado (sem texto sobre o produto).
   function planAdLayout(fmt, opts) {
@@ -516,6 +608,7 @@
     backdropPrompt: backdropPrompt, NEGATIVE: NEGATIVE,
     AD_SIZES: AD_SIZES, adRequestSize: adRequestSize, adCropRect: adCropRect, adPlatePrompt: adPlatePrompt,
     AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor,
+    familyFor: familyFor, AD_FAMILIES: AD_FAMILIES, typoById: typoById, AD_EFFECTS: AD_EFFECTS, buildSeal: buildSeal, REFRAME_OPTS: REFRAME_OPTS, transformBox: transformBox, segmentPlate: segmentPlate,
     rectFrac: rectFrac, overlapArea: overlapArea, productBoxFromGrid: productBoxFromGrid, planAdLayout: planAdLayout,
     AD_SCENARIOS: AD_SCENARIOS, scenarioFor: scenarioFor, AD_TYPO: AD_TYPO, typoFor: typoFor, AD_PLACEMENTS: AD_PLACEMENTS, AD_TEXT_ZONES: AD_TEXT_ZONES, AD_CTA_STYLES: AD_CTA_STYLES, AD_NOTE: AD_NOTE, AD_PLAN_CEILING_USD: AD_PLAN_CEILING_USD, adUsd: adUsd, adCostFromUsage: adCostFromUsage,
     PRICE: PRICE, fluxUsd: fluxUsd, backdropUsd: backdropUsd, quote: quote, budgetDecision: budgetDecision,

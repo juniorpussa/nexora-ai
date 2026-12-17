@@ -370,8 +370,34 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   ok("headlines AIDA: modelo de atenção (pergunta) entre os modelos", (() => { const seen = []; for (let i = 0; i < 12; i++) seen.push(E3.buildCopy({ productName: "Alicate", benefits: ["Corte preciso"] }, i).headline); return seen.some((h) => /^Precisa de /.test(h)); })());
   ok("headlines: nunca passam de 45 caracteres e variam com a semente (nome longo)", (() => { const hs = []; for (let i = 0; i < 24; i++) hs.push(E3.buildCopy({ productName: "Alicate de unha rosa", benefits: ["Corte preciso da cutícula"], audience: "manicures" }, i).headline); return hs.every((h) => h.length <= 45) && new Set(hs).size >= 3; })());
   ok("subheadline: até 85 caracteres", (() => { const c = E3.buildCopy({ productName: "Produto", benefits: ["x".repeat(200)] }, 0); return c.subheadline.length <= 85; })());
-  ok("tipografia: 3 famílias de hierarquia (caixa-alta, editorial, limpa)", E3.AD_TYPO.length === 3 && E3.typoFor(0).id === "caixa-alta" && E3.typoFor(1).id === "editorial");
+  ok("tipografia: 5 famílias de hierarquia (caixa-alta, editorial, limpa, cursiva, esportiva)", E3.AD_TYPO.length === 5 && E3.typoFor(0).id === "caixa-alta" && E3.typoFor(1).id === "editorial");
 
+  /* ───── 2d. V4 · famílias, selo, reenquadramento e segmentação local ───── */
+  section("V4 · 10 famílias, selo, reenquadramento, camada de produto e segmentação local");
+  ok("10 famílias artísticas com rótulo e prompt", E3.AD_FAMILIES.length === 10 && E3.AD_FAMILIES.every((f) => f.label && f.prompt));
+  ok("os 50 tokens de direção continuam preservados", E3.DIRECTION_TOKENS.length === 50);
+  ok("família: override explícito e padrão pelo nicho", E3.familyFor(null, 0, "cyber-tech").id === "cyber-tech" && E3.familyFor("beleza profissional", 0).scen === "estudio");
+  ok("família inválida no override cai para a automática", E3.familyFor("beleza profissional", 0, "nao-existe").id === E3.familyFor("beleza profissional", 0).id);
+  ok("tipografia: cinco famílias acessíveis por id", ["caixa-alta", "editorial", "limpa", "cursiva", "esportiva"].every((id) => E3.typoById(id)));
+  ok("efeitos premium: nenhum, sombra, contorno, metálico, gradiente", E3.AD_EFFECTS.join(",") === "nenhum,sombra,contorno,metalico,gradiente");
+  ok("selo: aceita o texto informado pelo usuário", E3.buildSeal("Fórmula aprovada").ok === true);
+  ok("selo: alegação proibida é recusada (sem inventar prova)", E3.buildSeal("100% garantido").ok === false);
+  ok("selo: vazio não gera selo", E3.buildSeal("   ").ok === false);
+  ok("reenquadramento: transformação escala em torno da base e desloca em x", (() => { const t = E3.transformBox({ x0: 0.3, y0: 0.2, x1: 0.7, y1: 0.8 }, 0.5, 0.1); return Math.abs(t.x0 - (0.5 + (0.3 - 0.5) * 0.5 + 0.1)) < 1e-9 && Math.abs(t.y1 - (1 + (0.8 - 1) * 0.5)) < 1e-9; })());
+  ok("reenquadramento: ao menos uma opção acomoda título e CTA para produto centralizado", E3.REFRAME_OPTS.some((o) => !E3.planAdLayout("9:16", { seed: 0, productBox: E3.transformBox({ x0: 0.3, y0: 0.2, x1: 0.7, y1: 0.8 }, o.s, o.dx), hasBenefits: false }).rejected));
+  ok("reenquadramento aceito NÃO põe texto sobre o produto transformado", (() => { const tb = E3.transformBox({ x0: 0.3, y0: 0.2, x1: 0.7, y1: 0.8 }, 0.62, -0.2); const p = E3.planAdLayout("9:16", { seed: 0, productBox: tb, hasBenefits: false }); return p.rejected || [p.head, p.cta].every((r) => E3.overlapArea(E3.rectFrac([r.x / 1080, r.y / 1920, r.w / 1080, r.h / 1920]), tb) === 0); })());
+  ok("segmentação local: separa um objeto colorido de fundo claro (caixa e cobertura)", (() => {
+    const w = 100, h = 200, d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * w + x) * 4, inObj = x >= 30 && x < 70 && y >= 50 && y < 150; d[k] = inObj ? 220 : 236; d[k + 1] = inObj ? 20 : 236; d[k + 2] = inObj ? 110 : 230; d[k + 3] = 255; }
+    const r = E3.segmentPlate(d, w, h);
+    return r.ok && Math.abs(r.bbox.x0 - 0.3) < 0.02 && Math.abs(r.bbox.y1 - 0.75) < 0.02 && r.coverage > 0.15;
+  })());
+  ok("segmentação local: produto que toca a borda é recusado (sem recorte presumido)", (() => {
+    const w = 100, h = 200, d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * w + x) * 4, inObj = x < 60 && y >= 50 && y < 150; d[k] = inObj ? 220 : 236; d[k + 1] = inObj ? 20 : 236; d[k + 2] = inObj ? 110 : 230; d[k + 3] = 255; }
+    const r = E3.segmentPlate(d, w, h);
+    return r.ok === false && r.reason === "PRODUTO_TOCA_A_BORDA";
+  })());
   /* ───── 3. isolamento ───── */
   section("Isolamento: os novos arquivos não tocam no motor de vídeo nem nos arquivos congelados");
   const newFiles = ["studio.html", "studio-ui.js", "studio-engine.js", "functions/api/creative-studio.js"].map((f) => fs.readFileSync(path.join(ROOT, f), "utf8"));

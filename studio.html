@@ -133,6 +133,27 @@
         <option value="Inter">Sans profissional (sistema)</option>
         <option value="Georgia">Serifada (luxo)</option>
       </select>
+      <h2 style="margin-top:14px">Editor em tempo real (sem nova geração)</h2>
+      <label>Família artística</label>
+      <select id="familySelect"><option value="">Automática (pelo nicho)</option></select>
+      <label>Tipografia do título</label>
+      <select id="typoSelect"><option value="">Automática</option></select>
+      <label>Efeito do título</label>
+      <select id="fxSelect"><option value="">Automático (da família)</option></select>
+      <label>Tamanho do título: <span id="hdSizeOut">100</span>%</label>
+      <input type="range" id="hdSize" min="70" max="130" value="100">
+      <label>Posição do bloco de texto (horizontal, %)</label>
+      <input type="range" id="posX" min="-15" max="15" value="0">
+      <label>Posição do bloco de texto (vertical, %)</label>
+      <input type="range" id="posY" min="-15" max="15" value="0">
+      <label class="chk"><input type="checkbox" id="ctaCustomColor"> Cor personalizada do CTA</label>
+      <input type="color" id="ctaColor" value="#facc15">
+      <label>Transparência do CTA (%)</label>
+      <input type="range" id="ctaAlpha" min="40" max="100" value="100">
+      <label>Selo comercial (só com prova informada por você; opcional)</label>
+      <input type="text" id="sealText" maxlength="24" placeholder="Ex.: Fórmula aprovada (máx. 24)">
+      <label>Camada de produto da biblioteca</label>
+      <select id="libSelect"><option value="">Sem biblioteca (placa gerada)</option></select>
       <label>Logotipo (PNG com transparência, opcional)</label>
       <input type="file" id="fileLogo" accept="image/png,image/webp">
     </section>
