@@ -500,11 +500,45 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
     ok("V6: nicho sem correspondência usa combinação padrão (nunca vazio)", E.commandsFor("produto qualquer").length === 3);
     ok("V6: prompt sem comandos explícitos usa o automático do nicho", E.adPlatePrompt({ fmt: "9:16", niche: "suplemento" }).includes("CINEMATIC DIRECTION (LowAngleHeroShot"));
   }
+  // ── V14: motor híbrido (produto rígido) — cenário gerado + RECORTE ORIGINAL; geometria única (prompt = compositor); servidor valida ──
+  {
+    const fmts = ["9:16", "4:5", "1:1", "16:9"], pls = ["centro", "direita", "esquerda", "diagonal", "alto"];
+    let bad = 0;
+    for (const f of fmts) for (const p of pls) for (const a of [0.3, 0.61, 1, 3]) {
+      const b = E.hybridSlot(f, p, a).box, F = E.FORMATS[f];
+      if (b.y1 > 0.725 || b.y0 < 0.2 || b.x0 < 0.04 - 1e-9 || b.x1 > 0.96 + 1e-9) bad++;
+      if (Math.abs(((b.x1 - b.x0) * F.w) / ((b.y1 - b.y0) * F.h) - a) > 1e-6) bad++;
+    }
+    ok("V14: caixa do produto híbrido dentro da faixa segura e com a proporção do recorte (sem deformar)", bad === 0, { bad });
+    const sem = [];
+    for (const a of [0.3, 0.5, 0.61, 1]) for (let s = 0; s < 50; s++) for (const hb of [true, false]) if (!E.hybridComposition("9:16", s, a, hb)) sem.push([a, s, hb]);
+    ok("V14: 9:16 tem composição válida (título/CTA sem tocar o produto) para proporções 0,3–1 em todas as sementes", sem.length === 0, sem.slice(0, 3));
+    const hc = E.hybridComposition("9:16", 0, 0.61, true);
+    const pH = E.adPlatePrompt({ fmt: "9:16", niche: "relógio masculino", paletteSeed: 0, plateOnly: true, cutAspect: 0.61, hasBenefits: true });
+    const pc = (v) => String(Math.round(v * 1000) / 10).replace(/\.0$/, ""); // mesma formatação do prompt (pct)
+    const zoneTxt = `x ${pc(hc.slot.box.x0)}%-${pc(hc.slot.box.x1)}%, y ${pc(hc.slot.box.y0)}%-${pc(hc.slot.box.y1)}%`;
+    ok("V14: prompt do cenário (PLATE ONLY) não pede o produto (sem regra de fidelidade que o redesenhe) e reserva a zona do recorte (mesma geometria do compositor)", /PLATE ONLY/.test(pH) && !/Reproduce the exact product/.test(pH) && !/PRODUCT FIDELITY/.test(pH) && !/keep the supplied product/.test(pH) && pH.includes(zoneTxt), { zoneTxt });
+    const pP = E.adPlatePrompt({ fmt: "9:16", niche: "relógio" });
+    ok("V14: prompt padrão (sem híbrido) mantém a regra de fidelidade anterior", /PRODUCT FIDELITY/.test(pP) && !/PLATE ONLY/.test(pP));
+    // servidor: proporção inválida é recusada ANTES de qualquer envio; híbrido válido vai ao fornecedor com o prompt de cenário
+    openai.status = 200;
+    reset();
+    let r = await call(adBody({ hybrid: true, cutAspect: 0, productSig: "x" }), { env: OAI_ENV });
+    ok("V14 servidor: híbrido sem proporção válida do recorte ⇒ 400 RECORTE_INVALIDO, sem envio nem cobrança", r.status === 400 && r.json.code === "RECORTE_INVALIDO" && calls.oai.length === 0 && ledger.length === 0, { s: r.status, c: r.json.code });
+    reset();
+    r = await call(adBody({ hybrid: true, cutAspect: 0.61, hasBenefits: true }), { env: OAI_ENV });
+    const sent = calls.oai[0] ? String(calls.oai[0].form.get("prompt")) : "";
+    ok("V14 servidor: híbrido válido ⇒ 200 e o modelo recebe o prompt de CENÁRIO (PLATE ONLY), versão v3", r.status === 200 && r.json.hybrid === true && r.json.promptVersion === "v3-hibrido-cenario" && /PLATE ONLY/.test(sent) && !/Reproduce the exact product/.test(sent), { s: r.status, pv: r.json.promptVersion });
+    reset();
+    r = await call(adBody({}), { env: OAI_ENV });
+    const sentP = calls.oai[0] ? String(calls.oai[0].form.get("prompt")) : "";
+    ok("V14 servidor: ad sem híbrido segue o caminho anterior (hybrid=false, prompt de fidelidade)", r.status === 200 && r.json.hybrid === false && /PRODUCT FIDELITY/.test(sentP), { s: r.status });
+  }
   // ── V6: enquadramento 16:9 de placa retrato e CTA sem colisão com benefícios ──
   {
     const src = fs.readFileSync(path.join(ROOT, "studio-ui.js"), "utf8");
     ok("V6: modo contain existe para paisagem com placa retrato", /mode = "contain"/.test(src) && /W > H && bd\.width < bd\.height/.test(src));
-    ok("V6: produto em paisagem usa a caixa transformada (não a da placa original)", /mode === "placa" \|\| mode === "contain" \? box/.test(src));
+    ok("V6: produto em paisagem usa a caixa transformada (não a da placa original)", /mode === "placa" \|\| mode === "contain" (\|\| mode === "hibrido" )?\? box/.test(src));
     ok("V6: benefícios entram na checagem de sobreposição com o CTA", /SEM_ESPACO_PARA_CTA/.test(src) && /benBottom/.test(src));
     ok("V6: moda/praia usam modelo adulto; demais nichos sem pessoas (decisão por nicho)", E.humanFor("moda praia") === "adult" && E.humanFor("relógio") === "none" && E.adPlatePrompt({ fmt: "9:16", niche: "biquíni" }).includes("One real adult person") && E.adPlatePrompt({ fmt: "9:16", niche: "relógio" }).includes("NO PEOPLE"));
     // ── V7: catálogo fotográfico e antirrepetição ──

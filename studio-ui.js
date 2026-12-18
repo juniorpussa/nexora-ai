@@ -12,7 +12,7 @@
   var st = {
     runId: uuid(), product: null, productSig: "", refDataUrl: "", cutDataUrl: "", cutImg: null, cutAspect: 1,
     logoImg: null, formats: { "9:16": true }, engine: "openai", style: "solido", dirs: [], seed: 0, salt: 0,
-    headlineOverride: "", backdrops: {}, boxes: {}, plans: {}, quote: null, premiumEnabled: false, sessionUsd: 0, selFmt: "9:16", copyError: "", ctaError: ""
+    headlineOverride: "", backdrops: {}, boxes: {}, plans: {}, hybrid: {}, hybridHB: {}, quote: null, premiumEnabled: false, sessionUsd: 0, selFmt: "9:16", copyError: "", ctaError: ""
   };
 
   function uuid() { try { return crypto.randomUUID(); } catch (_) { return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } }
@@ -180,12 +180,32 @@
   /* ───── produto (Biblioteca ou upload) ───── */
   function setProduct(p) {
     st.product = p; st.productSig = p.sig; st.refDataUrl = p.refDataUrl; st.cutDataUrl = p.cutDataUrl || "";
-    st.cutImg = null; st.backdrops = {};
+    st.cutImg = null; st.backdrops = {}; st.hybrid = {}; st.hybridHB = {};
     if (p.name && !$("productName").value) $("productName").value = p.name;
     var prep = st.cutDataUrl ? loadImg(st.cutDataUrl).then(function (im) { st.cutImg = im; st.cutAspect = im.width / im.height; }) : Promise.resolve();
     prep.then(refreshAll);
-    say("msgProduct", "Produto pronto: " + (p.name || "upload") + (st.cutDataUrl ? " · recorte disponível (sem custo)" : " · recorte será feito via BiRefNet (estimativa US$ 0,01)"), "ok");
+    say("msgProduct", "Produto pronto: " + (p.name || "upload") + (st.cutDataUrl ? " · recorte transparente disponível (sem custo)" : " · sem recorte transparente: produto rígido exige PNG com fundo transparente ou item da Biblioteca"), "ok");
   }
+  // PNG com alfa real (transparência de verdade, não xadrez pintado) = recorte original utilizável pelo motor híbrido
+  function hasAlpha(dataUrl) {
+    return loadImg(dataUrl).then(function (im) {
+      var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, c = document.createElement("canvas");
+      c.width = w; c.height = h; var x = c.getContext("2d"); x.drawImage(im, 0, 0);
+      var d = x.getImageData(0, 0, w, h).data;
+      for (var i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
+      return false;
+    }).catch(function () { return false; });
+  }
+  // tinta do texto pela luminância média da placa atrás da área (branco sobre escuro; quase-preto sobre claro)
+  function inkFor(src, r) {
+    var c = document.createElement("canvas"); c.width = 8; c.height = 8; var x = c.getContext("2d");
+    x.drawImage(src, Math.max(0, Math.round(r.x)), Math.max(0, Math.round(r.y)), Math.max(1, Math.round(r.w)), Math.max(1, Math.round(r.h)), 0, 0, 8, 8);
+    var d = x.getImageData(0, 0, 8, 8).data, s = 0;
+    for (var i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    return s / 64 > 150 ? "#111111" : "#ffffff";
+  }
+  // referência neutra (cinza sem produto) enviada ao motor híbrido: o modelo não tem pixels do produto para copiar
+  function neutralRef() { var c = document.createElement("canvas"); c.width = 1024; c.height = 1536; var x = c.getContext("2d"); x.fillStyle = "#d6d2ce"; x.fillRect(0, 0, 1024, 1536); return c.toDataURL("image/png"); }
   async function pickLibrary(id) {
     say("msgProduct", "Carregando produto da Biblioteca…");
     var tok = token();
@@ -222,7 +242,8 @@
     var d = await blobToDataUrl(f);
     // referência ao motor de geração nunca é RGBA transparente (CLAUDE.md): achatada sobre cinza neutro
     var ref = await flatten(d);
-    setProduct({ sig: "up:" + f.size + ":" + f.name, name: "", refDataUrl: ref, cutDataUrl: "" });
+    var cut = /^data:image\/png/.test(d) && await hasAlpha(d) ? d : "";
+    setProduct({ sig: "up:" + f.size + ":" + f.name, name: "", refDataUrl: ref, cutDataUrl: cut });
   });
 
   /* ───── logotipo ───── */
@@ -374,16 +395,25 @@
     if (bd && st.boxes[fmt] === undefined) st.boxes[fmt] = detectBox(bd);
     var hasBen = !!(cr && cr.benefits && cr.benefits.length), box = st.boxes[fmt] || null, mode = null, plan = null, reframe = null, layer = null;
     var planFor = function (pb) { return E.planAdLayout(fmt, { seed: seed, productBox: pb, hasBenefits: hasBen }); };
+    // V14 · híbrido: a placa é só o CENÁRIO; o produto é o RECORTE ORIGINAL (pixels reais, sem redesenho). Os passos 0–1 abaixo ficam desligados.
+    var hyb = !!(bd && st.hybrid[fmt] && st.cutImg), slot = null, hc = null;
+    if (hyb) {
+      // busca conjunta texto × produto (mesma função do prompt): sem composição livre ⇒ rejeitado, nada é sobreposto
+      hc = E.hybridComposition(fmt, seed, st.cutAspect, st.hybridHB[fmt] !== undefined ? st.hybridHB[fmt] : hasBen); // mesma decisão da geração
+      slot = hc ? hc.slot : E.hybridSlot(fmt, E.compositionFor(seed).placement.id, st.cutAspect);
+      box = slot.box; mode = "hibrido";
+      plan = hc ? hc.plan : { fmt: fmt, rejected: true, reason: "SEM_ESPACO_PARA_TEXTO", tried: E.AD_COMPOSITIONS.length };
+    }
     // 0) formato paisagem com placa retrato: encaixa pela altura e completa as laterais (o produto não é cortado)
     var cont = null;
-    if (bd && box && W > H && bd.width < bd.height) {
+    if (!hyb && bd && box && W > H && bd.width < bd.height) {
       var dw = Math.round(H * bd.width / bd.height), dx0 = Math.round((W - dw) / 2);
       cont = { dx: dx0, dw: dw };
       var boxF = { x0: (dx0 + box.x0 * dw) / W, y0: box.y0, x1: (dx0 + box.x1 * dw) / W, y1: box.y1 };
       plan = planFor(boxF); if (!plan.rejected) { mode = "contain"; box = boxF; }
     }
     // 1) placa original (quando o produto detectado já deixa espaço)
-    if (bd && box) { plan = planFor(box); if (!plan.rejected) mode = "placa"; }
+    if (!hyb && bd && box) { plan = planFor(box); if (!plan.rejected) mode = "placa"; }
     // 2) reenquadramento local do próprio plate (o produto não é redesenhado)
     if (!mode && bd && box) {
       for (var r = 0; r < E.REFRAME_OPTS.length && !mode; r++) {
@@ -404,6 +434,14 @@
     }
     // ── desenho da imagem ──
     ctx.fillStyle = "#111111"; ctx.fillRect(0, 0, W, H);
+    if (mode === "hibrido") {
+      // cenário gerado (sem produto) + sombra de contato + RECORTE ORIGINAL na caixa calculada (escala uniforme, sem deformar)
+      ctx.drawImage(bd, 0, 0, W, H);
+      var sb = slot.box, sx0 = sb.x0 * W, sy1 = sb.y1 * H, sw = (sb.x1 - sb.x0) * W, shh = (sb.y1 - sb.y0) * H;
+      ctx.save(); ctx.globalAlpha = 0.34; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(sx0 + sw / 2, sy1, sw * 0.46, Math.max(4, shh * 0.03), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      ctx.drawImage(st.cutImg, sx0, sb.y0 * H, sw, shh);
+      if (plan.rejected) { plan.mode = null; st.plans[fmt] = plan; return c; } // produto desenhado; texto sem espaço ⇒ rejeitado (sem texto sobre o produto)
+    }
     if (mode === "placa") coverDraw(ctx, bd, W, H, 0);
     if (mode === "contain") { ctx.fillStyle = edgeGradient(bd, ctx, W, H); ctx.fillRect(0, 0, W, H); ctx.drawImage(bd, cont.dx, 0, cont.dw, H); }
     if (mode === "reenquadramento") {
@@ -425,7 +463,7 @@
       ctx.drawImage(st.libCut.img, lb.x0 * st.libCut.img.width, lb.y0 * st.libCut.img.height, (lb.x1 - lb.x0) * st.libCut.img.width, (lb.y1 - lb.y0) * st.libCut.img.height, px, py, pw, ph);
     }
     // ── camadas de texto (somente se a composição foi aceita) ──
-    var productBox = mode === "placa" || mode === "contain" ? box : (mode === "reenquadramento" ? E.transformBox(box, reframe.s, reframe.dx) : layer.box);
+    var productBox = mode === "placa" || mode === "contain" || mode === "hibrido" ? box : (mode === "reenquadramento" ? E.transformBox(box, reframe.s, reframe.dx) : layer.box);
     plan.mode = mode; plan.reframe = reframe; plan.productBox = productBox;
     var fs = Math.round(Math.min(W, H) * 0.068 * ed.size), lh = 0, headH = 0;
     var headRect = { x0: plan.head.x / W, y0: plan.head.y / H, x1: (plan.head.x + plan.head.w) / W, y1: (plan.head.y + plan.head.h) / H };
@@ -437,6 +475,10 @@
     }
     var hx = Math.round(headRect.x0 * W), hy = Math.round(headRect.y0 * H), hw = Math.round((headRect.x1 - headRect.x0) * W), hh = Math.round((headRect.y1 - headRect.y0) * H);
     var ink = ed.color || "#ffffff";
+    // híbrido: cor padrão (branca) só se a área do título for escura; cor escolhida pelo usuário sempre prevalece
+    if (hyb && ink.toLowerCase() === "#ffffff" && plan.head) ink = inkFor(bd, plan.head);
+    // com tinta escura, o efeito metálico (gradiente branco-prateado) some sobre o cenário claro: usa sombra
+    if (hyb && ink === "#111111" && fx === "metalico") fx = "sombra";
     ctx.textBaseline = "top";
     if (cr && cr.headline && ed.show.head) {
       var headText = typo.upper ? cr.headline.toUpperCase() : cr.headline, lines = [];
@@ -703,6 +745,10 @@
       var mIds = manualCommandIds(), mConf = E.commandConflicts(mIds);
       if (mIds.length > 5 || mConf.length) { say("msgRun", mIds.length > 5 ? "Escolha no máximo 5 comandos antes de gerar." : "Comandos incompatíveis escolhidos: " + mConf.join("; ") + ". Remova um deles (nada foi trocado automaticamente).", "err"); return; }
     }
+    // V14 · produto rígido usa o motor híbrido (recorte transparente real). Sem recorte ⇒ bloqueio ANTES de qualquer cobrança.
+    if (!st.cutImg && E.chooseTechnique({ niche: nicheVal(), commandIds: commandIds() }).tecnica === "original") {
+      say("msgRun", "Produto rígido: envie um PNG com fundo transparente ou use um item da Biblioteca para preservar os pixels originais. Nada foi cobrado.", "err"); return;
+    }
     st.style = $("style").value;
     var q = await quote(false, false);
     if (!q) return;
@@ -712,20 +758,29 @@
     st.visualOk = false; // nova geração ⇒ nova validação visual humana
     for (var i = 0; i < fmts.length; i++) {
       var fk = fmts[i];
-      var key = E.hashKey({ p: st.productSig, f: fk, s: st.style, d: dirs, c: manualCommandIds(), pal: paletteSeed(), n: nicheVal(), a: audienceVal(), pl: platformVal() });
-      var cached = await kvGet("ad:" + key);
-      if (cached) { st.backdrops[fk] = await loadImg(cached); continue; }
-      say("msgRun", "Gerando " + fk + " com OpenAI gpt-image… pode levar alguns minutos.");
+      var cmdUsed = commandIds(); // comandos desta imagem (automáticos rotacionam; manuais = escolha do usuário)
+      var hyb = E.chooseTechnique({ niche: nicheVal(), commandIds: cmdUsed }).tecnica === "original"; // produto rígido ⇒ motor híbrido
+      if (hyb && !st.cutImg) { say("msgRun", "Produto rígido sem recorte transparente. Nada foi cobrado.", "err"); failed = true; break; }
+      // chave preservada para os plates já existentes (sem campos novos); só o híbrido acrescenta a sua marca
+      var kobj = { p: st.productSig, f: fk, s: st.style, d: dirs, c: manualCommandIds(), pal: paletteSeed(), n: nicheVal(), a: audienceVal(), pl: platformVal() };
+      var hb = rc.copy.benefits.length > 0; // a presença de benefícios altera a zona de título ⇒ parte da chave
+      if (hyb) { kobj.hy = 1; kobj.ca = Number(st.cutAspect).toFixed(3); kobj.hb = hb ? 1 : 0; }
+      var key = E.hashKey(kobj);
+      var cached = await kvGet((hyb ? "adh:" : "ad:") + key);
+      if (cached) { st.hybrid[fk] = hyb; st.hybridHB[fk] = hb; st.backdrops[fk] = await loadImg(cached); continue; }
+      say("msgRun", "Gerando " + fk + (hyb ? " (cenário; produto = recorte original)" : "") + " com OpenAI gpt-image… pode levar alguns minutos.");
       var stepKey = "ad" + key + "s" + st.salt + st.runId.replace(/-/g, "").slice(0, 12);
       // V7: cenário e posição novos para este produto (histórico no navegador); bloqueio ANTES de qualquer cobrança
-      var cmdUsed = commandIds(); // comandos desta imagem (automáticos rotacionam; manuais = escolha do usuário)
       var pick = E.pickPhotoScene({ history: photoHist(), seed: st.seed + st.salt + i, people: E.humanFor(nicheVal()) === "adult", niche: nicheVal() });
       if (pick.blocked) { say("msgRun", "Geração bloqueada antes da cobrança: " + pick.reason, "err"); failed = true; break; }
       var r = await apiPost(API, {
         action: "ad", stepKey: stepKey, runId: st.runId, fmt: fk, style: st.style, directionIds: directionIds(), commandIds: cmdUsed,
         productSig: st.productSig, sceneId: pick.scene.id, poseId: pick.pose.id, history: photoHist(),
         paletteSeed: paletteSeed(), niche: nicheVal(), audience: audienceVal(), platform: platformVal(),
-        refDataUrl: st.refDataUrl, productName: rc.copy.productName, benefits: rc.copy.benefits, headline: rc.copy.headline,
+        // híbrido: o modelo recebe só um cinza neutro (nenhum pixel do produto); o produto é o recorte original
+        refDataUrl: hyb ? neutralRef() : st.refDataUrl, hybrid: hyb, cutAspect: hyb ? st.cutAspect : undefined,
+        hasBenefits: hb,
+        productName: rc.copy.productName, benefits: rc.copy.benefits, headline: rc.copy.headline,
         ctaType: $("ctaType").value, ctaText: rc.cta.text, whatsapp: $("ctaWhats").value, commercialSupport: $("ctaSupport").checked
       }, true);
       if (!r.ok) {
@@ -738,7 +793,8 @@
       st.sessionUsd += Number(r.charged || 0);
       photoHistAdd(pick.scene.id, pick.pose.id, cmdUsed);
       var plate = await plateFromApi(r.imageDataUrl, fk);
-      await kvPut("ad:" + key, plate);
+      await kvPut((hyb ? "adh:" : "ad:") + key, plate);
+      st.hybrid[fk] = hyb; st.hybridHB[fk] = hb;
       st.backdrops[fk] = await loadImg(plate);
       budgetLine("último: " + fk + " " + fmtUsd(r.charged) + " (" + r.chargedKind + ")");
       refreshAll();

@@ -399,6 +399,52 @@
     if (RIGID_RX.test(n)) return { tecnica: "original", motivo: "produto rígido: preservar a fotografia original recortada (rótulos, logotipos, cores e detalhes) com cenário, sombra e reflexo", manual: false };
     return { tecnica: "contextual", motivo: "sem regra específica para o nicho: geração contextual", manual: false };
   }
+  // ───────── V14 · motor híbrido (produto RÍGIDO): a IA cria só o CENÁRIO; o produto entra como o RECORTE ORIGINAL (pixels reais).
+  // Causa-raiz da perda de fidelidade: o prompt antigo pedia ao modelo "reproduzir o produto exato" — o modelo redesenha o produto a
+  // cada geração (ornamentos, textos e peças mudam). Aqui o modelo nunca desenha o produto. Geometria ÚNICA: prompt e compositor usam hybridSlot.
+  var HYB = { baseY: 0.70, hMax: 0.46, xMin: 0.04, xMax: 0.96 };
+  // aspect = largura / altura do recorte. Retorna a caixa do produto em frações do quadro (sem deformar; dentro da faixa segura).
+  function hybridSlot(fmt, placementId, cutAspect, hMax, cxOverride) {
+    var f = FORMATS[fmt];
+    if (!f) throw new Error("FORMATO_INVALIDO");
+    var a = Number(cutAspect) > 0 ? Number(cutAspect) : 1;
+    var pl = AD_PLACEMENTS.filter(function (p) { return p.id === placementId; })[0] || AD_PLACEMENTS[0];
+    var h = Number(hMax) > 0 ? Number(hMax) : HYB.hMax, w = h * f.h * a / f.w;
+    if (w > HYB.xMax - HYB.xMin) { w = HYB.xMax - HYB.xMin; h = w * f.w / (f.h * a); }
+    var cxWanted = Number.isFinite(Number(cxOverride)) && cxOverride !== null ? Number(cxOverride) : pl.box[0];
+    var cx = Math.min(HYB.xMax - w / 2, Math.max(HYB.xMin + w / 2, cxWanted));
+    return { box: { x0: cx - w / 2, y0: HYB.baseY - h, x1: cx + w / 2, y1: HYB.baseY }, cx: cx, baseY: HYB.baseY, placement: pl.id, aspect: a };
+  }
+  // Busca CONJUNTA (texto × produto): a 1ª composição (a partir da semente) cuja zona de título/CTA não toca um produto
+  // do maior tamanho possível. Mesma função no prompt (zona vazia) e no compositor (onde o recorte é desenhado).
+  // Sem composição livre ⇒ null (rejeitado: nenhum texto sobre o produto).
+  var HYB_HEIGHTS = [0.46, 0.42, 0.38, 0.34, 0.30, 0.26, 0.24, 0.22];
+  // centro horizontal: o da composição primeiro; depois os lados (o produto pode ocupar o lado livre oposto ao texto)
+  var HYB_CX = [null, 0.72, 0.28, 0.76, 0.24];
+  function hybridComposition(fmt, seed, cutAspect, hasBenefits) {
+    var f = FORMATS[fmt];
+    if (!f) throw new Error("FORMATO_INVALIDO");
+    var start = Math.abs(Number(seed) || 0) % AD_COMPOSITIONS.length, extra = hasBenefits ? 0.1 : 0;
+    var px = function (r) { return { x: Math.round(r.x0 * f.w), y: Math.round(r.y0 * f.h), w: Math.round((r.x1 - r.x0) * f.w), h: Math.round((r.y1 - r.y0) * f.h) }; };
+    for (var k = 0; k < AD_COMPOSITIONS.length; k++) {
+      var comp = AD_COMPOSITIONS[(start + k) % AD_COMPOSITIONS.length];
+      var head = rectFrac(comp.zone.head), headAll = { x0: head.x0, y0: head.y0, x1: head.x1, y1: head.y1 + extra };
+      var cta = rectFrac(comp.zone.cta);
+      for (var j = 0; j < HYB_HEIGHTS.length; j++) for (var c = 0; c < HYB_CX.length; c++) {
+        var sl = hybridSlot(fmt, comp.placement.id, cutAspect, HYB_HEIGHTS[j], HYB_CX[c]), b = sl.box;
+        var prod = { x0: b.x0 - 0.02, y0: b.y0 - 0.02, x1: b.x1 + 0.02, y1: b.y1 + 0.02 };
+        if (overlapArea(headAll, prod) === 0 && overlapArea(cta, prod) === 0) {
+          return { slot: sl, comp: comp, plan: { fmt: fmt, comp: comp, ctaStyle: comp.ctaStyle, rejected: false, head: px(headAll), cta: px(cta), product: px(b), conflict: false, overlap: 0, tried: k + 1 } };
+        }
+      }
+    }
+    return null;
+  }
+  function textRect(a) { var pc = function (v) { return Math.round(v * 100); }; return "x " + pc(a[0]) + "%-" + pc(a[0] + a[2]) + "%, y " + pc(a[1]) + "%-" + pc(a[1] + a[3]) + "%"; }
+  function hybridPlateRule(slot) {
+    var b = slot.box;
+    return "PLATE ONLY (hybrid pipeline, highest priority): create ONLY the empty advertising SCENE. The attached image is a neutral grey canvas with no product. The real product will be composited afterwards from its original photograph, so do NOT draw any product, bottle, watch, garment, object or item anywhere. PRODUCT ZONE (leave EMPTY): x " + pct(b.x0) + "%-" + pct(b.x1) + "%, y " + pct(b.y0) + "%-" + pct(b.y1) + "%, with a real, lit contact surface at y " + pct(slot.baseY) + "% (same light and perspective as the scene). No shadow, reflection or object inside the product zone.";
+  }
   function lightIds() { return CINE_COMMANDS.filter(function (c) { return c.cat === "luz"; }).map(function (c) { return c.id; }); }
   function zoneClause(comp, keepPlacement) {
     var pc = function (v) { return Math.round(v * 100); };
@@ -411,21 +457,27 @@
     if (!f) throw new Error("FORMATO_INVALIDO");
     var st = STYLES[b.style] || STYLES.solido;
     var pal = paletteFor(b.paletteSeed);
-    var comp = compositionFor(b.paletteSeed);
+    // híbrido: composição e produto vêm da busca conjunta (mesma função usada pelo compositor)
+    var hcx = b.plateOnly === true ? hybridComposition(b.fmt, b.paletteSeed, b.cutAspect, !!b.hasBenefits) : null;
+    var comp = hcx ? hcx.comp : compositionFor(b.paletteSeed);
     var scen = scenarioFor(b.niche, b.paletteSeed);
     var toks = (b.directionIds || []).map(function (id) {
       var t = DIRECTION_TOKENS.filter(function (x) { return x[0] === id; })[0];
       return t ? t[2] : null;
     }).filter(Boolean).slice(0, 3);
     var z = safeZone(b.fmt);
-    var hk = b.human && Object.prototype.hasOwnProperty.call(AD_HUMAN, b.human) ? b.human : humanFor(b.niche);
+    var hyb = b.plateOnly === true;
+    var hk = hyb ? "none" : (b.human && Object.prototype.hasOwnProperty.call(AD_HUMAN, b.human) ? b.human : humanFor(b.niche));
     var human = AD_HUMAN[hk] || "";
     var cmd = commandPrompt(b.commandIds && b.commandIds.length ? b.commandIds : commandsFor(b.niche));
+    // híbrido: a regra "keep the supplied product exactly" some do cenário (o produto é o recorte original, não é desenhado pelo modelo)
+    if (hyb) cmd = cmd.split(" " + FIDELITY_RULE).join("");
     var scn = b.sceneId ? photoSceneById(b.sceneId) : null, pz = b.poseId ? photoPoseById(b.poseId) : null;
-    var photoTxt = scn ? "PHOTO SCENE (" + scn.id + "): " + scn.text : "", poseTxt = pz ? "PRODUCT POSITION (" + pz.id + "): " + pz.text : "";
+    var slot = hyb ? (hcx ? hcx.slot : hybridSlot(b.fmt, comp.placement.id, b.cutAspect)) : null;
+    var photoTxt = scn ? "PHOTO SCENE (" + scn.id + "): " + scn.text : "", poseTxt = pz && !hyb ? "PRODUCT POSITION (" + pz.id + "): " + pz.text : "";
     return [
       "ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a " + (b.platform || "social media") + " ad, " + f.w + "x" + f.h + " aspect (" + b.fmt + ").",
-      "PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.",
+      hyb ? hybridPlateRule(slot) : "PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.",
       "PRODUCT CATEGORY: " + (b.niche || "general consumer product") + ". Audience: " + (b.audience || "general consumers") + (scn ? ". The PHOTO SCENE below is the only setting: do not invent another location, studio sweep or backdrop." : ". Build a believable, contextual scene that fits this category and audience."),
       (scn ? "ART DIRECTION: premium commercial advertising photography, no generic backdrop. Colour palette: " : "SCENE (" + scen.id + "): " + scen.prompt + ". ART DIRECTION: " + st.prompt + ". Colour palette: ") + pal.scene + ". " + (toks.length ? toks.join("; ") + ". " : "") + "Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.",
       "QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.",
@@ -433,8 +485,8 @@
       [photoTxt, poseTxt].filter(Boolean).join(" ") || null,
       human ? "HUMAN MODEL: " + human : "NO PEOPLE, NO HANDS in this image.",
       "NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about " + pct(z.top) + "% from the top) and the lower part (below " + pct(z.bottom) + "%) must stay simple so that headline and call-to-action can be placed there later.",
-      (scn && pz ? "COMPOSITION: defined by PRODUCT POSITION (" + pz.id + "), not by a default centred hero. " : "COMPOSITION (" + comp.id + "): " + comp.prompt + ". ") + "Never crop the product; no element touching the frame edges. " + zoneClause(comp, !(scn && pz)),
-      "NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product."
+      hyb ? "COMPOSITION (hybrid): TEXT AREAS MUST STAY EMPTY (no bright element): headline area " + textRect(comp.zone.head) + "; call-to-action area " + textRect(comp.zone.cta) + ". The product zone above is the only product position." : (scn && pz ? "COMPOSITION: defined by PRODUCT POSITION (" + pz.id + "), not by a default centred hero. " : "COMPOSITION (" + comp.id + "): " + comp.prompt + ". ") + "Never crop the product; no element touching the frame edges. " + zoneClause(comp, !(scn && pz)),
+      (hyb ? "NEGATIVE: any product, bottle, watch, garment or object inside the product zone. " : "NEGATIVE: ") + "duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product."
     ].filter(Boolean).join("\n\n");
   }
 
@@ -1095,7 +1147,7 @@
     AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor,
     familyFor: familyFor, AD_FAMILIES: AD_FAMILIES, typoById: typoById, AD_EFFECTS: AD_EFFECTS, buildSeal: buildSeal, REFRAME_OPTS: REFRAME_OPTS, transformBox: transformBox, segmentPlate: segmentPlate,
     AD_MODELS: AD_MODELS, AD_MODEL_CATEGORIES: AD_MODEL_CATEGORIES, modelById: modelById, humanFor: humanFor,
-    poseFamily: poseFamily, POSE_FAMILY: POSE_FAMILY, auditBatch: auditBatch, chooseTechnique: chooseTechnique, PHOTO_SCENES: PHOTO_SCENES, PHOTO_SCENES_DYN: PHOTO_SCENES_DYN, allPhotoScenes: allPhotoScenes, PHOTO_FIT: PHOTO_FIT,
+    poseFamily: poseFamily, POSE_FAMILY: POSE_FAMILY, auditBatch: auditBatch, chooseTechnique: chooseTechnique, hybridSlot: hybridSlot, hybridComposition: hybridComposition, HYB: HYB, PHOTO_SCENES: PHOTO_SCENES, PHOTO_SCENES_DYN: PHOTO_SCENES_DYN, allPhotoScenes: allPhotoScenes, PHOTO_FIT: PHOTO_FIT,
     CINE_PT: CINE_PT, CINE_CAT_PT: CINE_CAT_PT, commandPt: commandPt, commandCatPt: commandCatPt, commandConflicts: commandConflicts, autoCommandIds: autoCommandIds, CINE_EXCL: CINE_EXCL, PHOTO_POSES: PHOTO_POSES, photoSceneById: photoSceneById, photoPoseById: photoPoseById, photoRepeatIssue: photoRepeatIssue, pickPhotoScene: pickPhotoScene,
     CINE_COMMANDS: CINE_COMMANDS, CINE_IDS: CINE_IDS, commandsFor: commandsFor, cleanCommandIds: cleanCommandIds, commandPrompt: commandPrompt,
     AD_ICONS: AD_ICONS, AD_NETWORKS: AD_NETWORKS, CTA_ICON: CTA_ICON, buildContact: buildContact, extractPalette: extractPalette, suggestCtaColor: suggestCtaColor,

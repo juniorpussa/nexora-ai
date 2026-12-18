@@ -234,10 +234,16 @@ async function actAd(env, uid, body) {
   const hist = Array.isArray(body.history) ? body.history.slice(0, 300).map((x) => ({ sceneId: String((x && x.sceneId) || ""), poseId: String((x && x.poseId) || "") })) : [];
   const repeated = S.photoRepeatIssue(hist, S.photoSceneById(sceneId), S.photoPoseById(poseId));
   if (repeated) return fail(repeated, 409);
+  // V14 · motor híbrido (produto rígido): a IA cria SOMENTE o cenário (referência = cinza neutro, sem produto);
+  // o produto é o recorte original composto no navegador (pixels reais). Exige a proporção do recorte.
+  const hybrid = body.hybrid === true;
+  const cutAspect = Number(body.cutAspect);
+  if (hybrid && !(cutAspect >= 0.2 && cutAspect <= 5)) return fail("RECORTE_INVALIDO", 400);
   const prompt = S.adPlatePrompt({
     fmt, style, directionIds: dirIds, commandIds: cmdIds, sceneId: sceneId, poseId: poseId, paletteSeed: Number(body.paletteSeed) || 0,
     niche: String(body.niche || "").slice(0, 80), audience: String(body.audience || "").slice(0, 80),
     platform: String(body.platform || "").slice(0, 40), human: typeof body.human === "string" ? body.human : undefined,
+    plateOnly: hybrid, cutAspect: hybrid ? cutAspect : undefined, hasBenefits: body.hasBenefits === true,
   });
   const size = S.adRequestSize(fmt);
   const est = S.adUsd();
@@ -288,7 +294,7 @@ async function actAd(env, uid, body) {
     ok: true, charged: usd, chargedKind: real !== null ? "real" : "estimado", note: S.AD_NOTE, model, engine: "openai", fmt,
     requested: { w: size.w, h: size.h, size: size.req }, crop: size.crop, exactSize: false,
     usage: { inputTokens: Number(data.usage?.input_tokens) || null, outputTokens: Number(data.usage?.output_tokens) || null },
-    imageDataUrl: `data:image/png;base64,${b64}`, promptVersion: "v2.1-placa-sem-texto",
+    imageDataUrl: `data:image/png;base64,${b64}`, promptVersion: hybrid ? "v3-hibrido-cenario" : "v2.1-placa-sem-texto", hybrid,
   });
 }
 
