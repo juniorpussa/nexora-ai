@@ -113,6 +113,26 @@
       <label style="margin:0">cor <input type="color" id="kColor"></label></div>
   </div>
 
+  <h2>Destino da CTA <span class="tag">WHATSAPP · LINK</span></h2>
+  <div class="muted">Trocar destino ou link NÃO altera a imagem nem consome créditos. A URL fica fora da imagem, nos metadados. Contatos salvos neste navegador.</div>
+  <label>Plataforma de destino</label>
+  <div class="row"><select id="ctPlat" style="flex:1"></select><img id="ctLogo" alt="" style="width:40px;height:40px;object-fit:contain;display:none"></div>
+  <div id="ctWa" style="display:none">
+    <div class="row">
+      <label style="margin:0">+ <input type="text" id="ctCc" value="55" style="width:60px"></label>
+      <input type="text" id="ctNum" placeholder="DDD + número, ex.: (11) 91234-5678" style="flex:1">
+    </div>
+    <label>Mensagem inicial (opcional)</label>
+    <input type="text" id="ctMsg" placeholder="ex.: Olá, quero o perfume">
+    <label><input type="checkbox" id="ctShowNum"> exibir o número comercial na CTA da próxima geração (autorizado pelo cliente)</label>
+  </div>
+  <div id="ctLink" style="display:none">
+    <label>Link de destino (Instagram, Facebook, TikTok Shop, YouTube ou outro)</label>
+    <input type="text" id="ctUrl" placeholder="https://">
+  </div>
+  <div class="row"><button id="ctTest">Testar link</button><button id="ctSave">Salvar contato e link</button><button id="ctExport">Baixar metadados da CTA (JSON)</button></div>
+  <div id="ctInfo" class="muted"></div>
+
   <h2>Contato e marca (somente dados do cliente)</h2>
   <label>WhatsApp comercial do cliente</label>
   <div class="row"><input type="text" id="waNum" placeholder="ex.: 5511999999999" style="flex:1"><label style="margin:0"><input type="checkbox" id="waOn"> exibir</label></div>
@@ -326,7 +346,7 @@
       fmt: state.format, platform: state.platform, destination: L.cta.dest || "loja",
       productName: state.product.productName, benefits: state.product.benefits, niche: state.product.niche,
       whatsapp: L.whatsapp.number || "", highlights: L.headline.highlights || [],
-      copy: { headline: L.headline.text, complement: L.complement.text, cta: L.cta.text },
+      copy: { headline: L.headline.text, complement: L.complement.text, cta: ctaSendText() },
       typography: typoSel()
     };
   }
@@ -370,6 +390,68 @@
       };
       raw.src = r.data.imageDataUrl;
     }).catch(function () { $("aiGen").disabled = false; $("aiMsg").textContent = "Falha de rede na geração."; });
+  };
+
+  // ───── CTA inteligente (destino comercial): sem imagem, sem créditos, sem rede ─────
+  function waState() {
+    var w = window.NXCta ? NXCta.buildWaUrl({ cc: $("ctCc").value, national: $("ctNum").value, message: $("ctMsg").value }) : { ok: false, erro: "biblioteca indisponível" };
+    return { ok: w.ok, wa: w, showNum: $("ctShowNum").checked };
+  }
+  // Texto da CTA enviado ao motor: o aprovado, a menos que o cliente autorize o número (só vale na próxima geração)
+  function ctaSendText() {
+    var base = state.layers.cta.text, w = waState();
+    if (!window.NXCta || !w.showNum || !w.ok) return base;
+    var t = NXCta.ctaWithNumber(base, w.wa.exibicao, true);
+    return t.texto;
+  }
+  function ctaPlat() { return $("ctPlat").value || "whatsapp"; }
+  function ctaUpdate() {
+    if (!window.NXCta) return;
+    var p = ctaPlat(), info = [];
+    $("ctWa").style.display = p === "whatsapp" ? "block" : "none";
+    $("ctLink").style.display = p === "whatsapp" ? "none" : "block";
+    if (p === "whatsapp") {
+      var w = waState();
+      if (w.ok) {
+        info.push("WhatsApp: " + w.wa.exibicao + " · " + w.wa.url);
+        if (state && $("waNum").value !== w.wa.numero) { $("waNum").value = w.wa.numero; $("waNum").dispatchEvent(new Event("input")); }
+      } else if ($("ctNum").value) info.push("WhatsApp: " + w.wa.erro);
+    } else if ($("ctUrl").value) {
+      var v = NXCta.validateLink($("ctUrl").value, p);
+      if (!v.ok) info.push("Link: " + v.erro);
+      else { info.push("Link válido (fica nos metadados, fora da imagem)."); if (v.aviso) info.push("Atenção: " + v.aviso); }
+    }
+    $("ctInfo").textContent = info.join(" ");
+  }
+  ["ctCc", "ctNum", "ctMsg", "ctUrl", "ctShowNum"].forEach(function (id) { $(id).oninput = ctaUpdate; $(id).onchange = ctaUpdate; });
+  $("ctPlat").onchange = function () {
+    var p = ctaPlat(), meta = window.NXCta ? NXCta.PLATAFORMAS.filter(function (x) { return x.id === p; })[0] : null;
+    $("ctLogo").src = meta && meta.logo ? meta.logo : ""; $("ctLogo").style.display = meta && meta.logo ? "block" : "none";
+    var d = p === "whatsapp" ? "whatsapp" : (p === "tiktok_shop" ? "tiktok_shop" : "link");
+    if (state) { $("dest").value = d; edit("cta", { dest: d, kind: p === "tiktok_shop" ? "tiktok_shop" : state.platform }); }
+    ctaUpdate();
+  };
+  $("ctTest").onclick = function () {
+    var p = ctaPlat(), url = "";
+    if (p === "whatsapp") { var w = waState(); if (!w.ok) { $("ctInfo").textContent = "WhatsApp: " + w.wa.erro; return; } url = w.wa.url; }
+    else { var v = NXCta.validateLink($("ctUrl").value, p); if (!v.ok) { $("ctInfo").textContent = "Link: " + v.erro; return; } url = v.url; }
+    window.open(url, "_blank", "noopener");
+    $("ctInfo").textContent = "Endereço aberto em nova aba para teste. A imagem não foi alterada.";
+  };
+  $("ctSave").onclick = function () {
+    var saved = NXCta.savePrefs(localStorage, { plataforma: ctaPlat(), cc: $("ctCc").value, national: $("ctNum").value, mensagem: $("ctMsg").value, url: $("ctUrl").value });
+    $("ctInfo").textContent = "Contato e link salvos neste navegador (" + Object.keys(saved).length + " campo(s) válido(s)).";
+  };
+  function ctaMeta() {
+    var p = ctaPlat(), url = null, contato = null;
+    if (p === "whatsapp") { var w = waState(); if (w.ok) { url = w.wa.url; contato = { numero: w.wa.numero, exibicao: w.wa.exibicao, mensagem: w.wa.mensagem }; } }
+    else { var v = NXCta.validateLink($("ctUrl").value, p); if (v.ok) url = v.url; }
+    var meta = NXCta.PLATAFORMAS.filter(function (x) { return x.id === p; })[0];
+    return NXCta.buildCtaMeta({ platformId: p, texto: state ? state.layers.cta.text : "", contato: contato, url: url, modo: meta ? meta.modo : "link" });
+  }
+  $("ctExport").onclick = function () {
+    if (!window.NXCta) return;
+    download("nexora-cta-meta.json", "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(ctaMeta(), null, 2)));
   };
 
   // Direção tipográfica: somente preenche seletores e (sob pedido) o título sugerido. Nenhuma chamada de rede.
@@ -429,6 +511,24 @@ function fill(id, list, vazio) {
 fill("tfFace", L.TYPEFACES, "— família (padrão aprovado) —");
 fill("tfFin", L.FINISHES, "— acabamento —");
 fill("tfDir", L.DIRECTIONS, "— direção de arte —");
+</script>
+<script type="module">
+// CTA inteligente: plataformas (logotipos já existentes em studio-assets), preferências salvas neste navegador.
+import * as C from "./cta-engine.js";
+window.NXCta = C;
+var sel = document.getElementById("ctPlat");
+sel.innerHTML = C.PLATAFORMAS.map(function (x) { return '<option value="' + x.id + '">' + x.nome + "</option>"; }).join("");
+var pr = C.loadPrefs(localStorage);
+if (pr.plataforma) sel.value = pr.plataforma;
+if (pr.cc) document.getElementById("ctCc").value = pr.cc;
+if (pr.national) document.getElementById("ctNum").value = pr.national;
+if (pr.mensagem) document.getElementById("ctMsg").value = pr.mensagem;
+if (pr.url) document.getElementById("ctUrl").value = pr.url;
+var meta = C.PLATAFORMAS.filter(function (x) { return x.id === sel.value; })[0];
+var logo = document.getElementById("ctLogo");
+if (meta && meta.logo) { logo.src = meta.logo; logo.style.display = "block"; }
+document.getElementById("ctWa").style.display = sel.value === "whatsapp" ? "block" : "none";
+document.getElementById("ctLink").style.display = sel.value === "whatsapp" ? "none" : "block";
 </script>
 </body>
 </html>

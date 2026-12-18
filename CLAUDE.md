@@ -155,3 +155,11 @@ SaaS de vídeos 9:16 para TikTok Shop. Front: `index.html` + `nexora-cinema-ui.j
 - **Nenhuma chamada paga sem autorização:** `x-nx-intent: user` (senão 412 `PAID_NOT_AUTHORIZED`) E `HIDDEN_VIDEO_ENABLED=1` no Cloudflare (padrão DESLIGADO ⇒ 403 `HIDDEN_VIDEO_DISABLED`). Preço (`HIDDEN_VIDEO_CREDITS`, padrão 6) é PLACEHOLDER a confirmar pelo proprietário. Débito antes do envio; estorno automático UMA vez (reivindicação atômica); 1 job ativo por usuário; job > 20 min ⇒ TIMEOUT com estorno.
 - O adaptador do fornecedor (Gemini Omni Flash, Interactions API: `omniSubmit/omniPoll/omniVideo`) NÃO foi verificado contra a API real (a documentação não descreve `background=true`/polling); validar no 1º teste autorizado. Veo 3.1 foi desativado pelo fornecedor. Escala >8 s (10–30 s) = montagem V5, etapa futura.
 - Testes: seção "Etapa 2" de `tests/ugc-server.cjs` (fornecedor e Supabase simulados), `test-hidden-prompt.js`. SQL: `supabase/nx_hidden_jobs.sql` (+ rollback) — aplicar só quando for habilitar o piloto.
+
+## Regras permanentes v10.2 — CTA inteligente com redirecionamento (AD Studio, Preview; prevalecem sobre instruções antigas em caso de conflito)
+- Destino comercial em `anuncio/cta-engine.js` (funções puras): WhatsApp (DDI editável, padrão 55, DDD + número, mensagem opcional, `wa.me`) e links de Instagram, Facebook, TikTok Shop, YouTube ou outro (validação: somente http/https, sem credenciais, sem espaços; domínio fora da plataforma é aviso, não bloqueio).
+- A URL e o contato NUNCA entram no prompt do motor de imagem (teste em `tests/ad-cta.cjs`). Metadados (plataforma, texto, logotipo, contato, URL) ficam separados da imagem e são exportados em JSON.
+- Número comercial só entra no texto da CTA se o cliente autorizar, e vale apenas para a próxima geração (sem regerar a imagem). Trocar destino ou link NÃO consome créditos.
+- Logotipos reutilizados de `studio-assets/icons/` (somente na interface e nos metadados; NÃO são desenhados na imagem, pois sobreposição por canvas/HTML é proibida).
+- Preferências (contato, link, plataforma) salvas só neste navegador (`localStorage nxCtaPrefs`), sem credenciais. Sincronização entre dispositivos depende de tabela própria (pendente).
+- Teste de link abre o endereço em nova aba (ação do usuário); não há verificação de rede do link pelo servidor (pendente).
