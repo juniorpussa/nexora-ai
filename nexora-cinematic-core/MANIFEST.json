@@ -1,0 +1,139 @@
+{
+  "nucleo": "NEXORA CINEMATIC CORE V1.0",
+  "status": "PADRÃO PROTEGIDO — não alterar sem autorização expressa do proprietário",
+  "aprovacao": {
+    "fonte": "declaração do proprietário",
+    "imagensV7V8Repositorio": 9,
+    "mediaInformada": 9.49,
+    "observacao": "O proprietário mencionou 10 imagens V7/V8; o repositório contém 9 finais V7/V8 identificadas (6 V7 + 3 V8). A 10ª não foi identificada e não foi incluída."
+  },
+  "commits": {
+    "v7": "f865c15 (engine idêntico a ed4f0c1); homologação ed4f0c1",
+    "v8": "852f138 (engine após 65bd87c); homologação 852f138",
+    "servidorCompartilhado": "08772a11c8762fa0484f7adb7f803fe59a2fc16f (idêntico em f865c15 e 852f138)"
+  },
+  "arquivos": [
+    {
+      "path": "v7/studio-engine.js",
+      "sha256": "a1aea594d78113d71b6d5341dad28e6ee80c8fe61a0ec17a1eb9ef3a20152547",
+      "bytes": 86452,
+      "origem": "f865c15:studio-engine.js",
+      "gitBlob": "7f1eedf289942f664f5fcfb81748f97b7066f328",
+      "blobEsperado": "7f1eedf289942f664f5fcfb81748f97b7066f328"
+    },
+    {
+      "path": "v7/creative-studio.js",
+      "sha256": "3bfe998c022967d2874d07e362ba0ede86b7c8c419acf377610b95011db6476a",
+      "bytes": 25418,
+      "origem": "f865c15:functions/api/creative-studio.js",
+      "gitBlob": "08772a11c8762fa0484f7adb7f803fe59a2fc16f",
+      "blobEsperado": "08772a11c8762fa0484f7adb7f803fe59a2fc16f"
+    },
+    {
+      "path": "v8/studio-engine.js",
+      "sha256": "5bad7b1ce633a63030c415119034950513db2754e9eca26e8000e2d39ad29030",
+      "bytes": 94857,
+      "origem": "852f138:studio-engine.js",
+      "gitBlob": "828b23f902092d2778674160bbff4afc98251429",
+      "blobEsperado": "828b23f902092d2778674160bbff4afc98251429"
+    },
+    {
+      "path": "v8/creative-studio.js",
+      "sha256": "3bfe998c022967d2874d07e362ba0ede86b7c8c419acf377610b95011db6476a",
+      "bytes": 25418,
+      "origem": "852f138:functions/api/creative-studio.js",
+      "gitBlob": "08772a11c8762fa0484f7adb7f803fe59a2fc16f",
+      "blobEsperado": "08772a11c8762fa0484f7adb7f803fe59a2fc16f"
+    },
+    {
+      "path": "drivers/run-v7.cjs",
+      "sha256": "268e6562b3b693a613e325f01a788e2fa63e42df8cdf1fa6e252bca3b5196f3f",
+      "bytes": 4161,
+      "origem": "studio-homolog/geracao (require ajustado para o núcleo)"
+    },
+    {
+      "path": "drivers/run-biquini-v8.cjs",
+      "sha256": "5a5253f4570d1341b2564670069a94eddf1625ad72ef82c181500fc0db55e093",
+      "bytes": 5815,
+      "origem": "studio-homolog/geracao (require ajustado para o núcleo)"
+    },
+    {
+      "path": "golden/v7-perfume-1.txt",
+      "sha256": "58eeca74e16152566ca6bffffaf14265c0ca9506f7750b83a024498a0ca207d6",
+      "bytes": 4311,
+      "origem": "gerado offline a partir do núcleo"
+    },
+    {
+      "path": "golden/v7-relogio-1.txt",
+      "sha256": "ff97afcce964b3902bd3e7eb497fdf2c919ad48d58df4f70417c477554f2da34",
+      "bytes": 4369,
+      "origem": "gerado offline a partir do núcleo"
+    },
+    {
+      "path": "golden/v8-biquini-1.txt",
+      "sha256": "1daa48f08ae83a06ea595759e3986df66c6372d80533bce5a4d19ead13880392",
+      "bytes": 4247,
+      "origem": "gerado offline a partir do núcleo"
+    },
+    {
+      "path": "golden/v8-biquini-3-manual.txt",
+      "sha256": "6c81cd2512fa67334f77dd1230ed37be85fdcfd0a87f85f38c316b6fecfbec7c",
+      "bytes": 4335,
+      "origem": "gerado offline a partir do núcleo"
+    },
+    {
+      "path": "references/v7/final-v7-perfume-1-1080x1920.png",
+      "sha256": "b9ee896e4a8fa5e93c3ef720b1363320b2e12d44ef77d00bb4e4cd0c40ebd97d",
+      "bytes": 2212859,
+      "origem": "aprovada visualmente (proprietário)"
+    },
+    {
+      "path": "references/v7/final-v7-perfume-2-1080x1920.png",
+      "sha256": "b10ad1997e045ef66d4c187848c974bf5f669ffa42ff8350a0f866462f5b00d9",
+      "bytes": 2382061,
+      "origem": "aprovada visualmente (proprietário)"
+    },
+    {
+      "path": "references/v7/final-v7-perfume-3-1080x1920.png",
+      "sha256": "bede726595ad99e12042d99fa56c856c69722f35fcdad5f326abe9c31ff5b4d3",
+      "bytes": 2340437,
+      "origem": "aprovada visualmente (proprietário)"
+    },
+    {
+      "path": "references/v7/final-v7-relogio-1-1080x1920.png",
+      "sha256": "0e92cdf020b931fcf338eee120fe0fce43b12dd6d816b453c81f1aff0420d3eb",
+      "bytes": 2420938,
+      "origem": "aprovada visualmente (proprietário)"
+    },
+    {
+      "path": "references/v7/final-v7-relogio-2-1080x1920.png",
+      "sha256": "3034dcd97c7d117c4f8ef3bb83e0ca427e3dee7fd9eec00a1b7e9828d0dec60a",
+      "bytes": 2618995,
+      "origem": "aprovada visualmente (proprietário)"
+    },
+    {
+      "path": "references/v7/final-v7-relogio-3-1080x1920.png",
+      "sha256": "496f35cb4ec3d30cd9edd8ce49f96e502a760bb4115a78aa71909df3ff3784e0",
+      "bytes": 2490745,
+      "origem": "aprovada visualmente (proprietário)"
+    },
+    {
+      "path": "references/v8/final-v8-biquini-1-1080x1920.png",
+      "sha256": "2a685720437c5ba88c40b6863c0fba41876ad8b187b1eaa655c4c5ee86cad944",
+      "bytes": 2174802,
+      "origem": "aprovada visualmente (proprietário)"
+    },
+    {
+      "path": "references/v8/final-v8-biquini-2-1080x1920.png",
+      "sha256": "b8cac0fb1e73010065b178fce824d89ef519bd3e907147c98b3071f5acdb9ce8",
+      "bytes": 3497590,
+      "origem": "aprovada visualmente (proprietário)"
+    },
+    {
+      "path": "references/v8/final-v8-biquini-3-1080x1920.png",
+      "sha256": "bc915f4b1a2fdd2de19848e939809c31998b696cf0e7ff014218a8b9d776c089",
+      "bytes": 2453670,
+      "origem": "aprovada visualmente (proprietário)"
+    }
+  ]
+}

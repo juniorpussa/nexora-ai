@@ -1,0 +1,21 @@
+ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a TikTok ad, 1080x1920 aspect (9:16).
+
+PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.
+
+PRODUCT CATEGORY: perfume. Audience: general consumers. Build a believable, contextual scene that fits this category and audience.
+
+SCENE (luxo): luxury environment: polished stone or wood surface, refined reflections, restrained elegance. ART DIRECTION: clean solid colour backdrop. Colour palette: warm ruby red and sunflower yellow accents on a neutral base. Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.
+
+QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.
+
+CINEMATIC DIRECTION (ChiaroscuroGlow + LiquidGlassReflection + SpecularHighlights + EditorialStillLife + HyperContrastWarmGlow): Dramatic chiaroscuro: deep shadow falloff over most of the frame and a focused warm golden light that reveals the texture of one side of the product only; the silhouette stays readable. Smoked glass or still water under the product with clean crystalline reflections and a faint mirrored shadow; the reflection matches the real base of the product. Precise specular highlights on glossy parts (metal, glass, varnish, chrome) describing the real form; highlight shapes follow the true geometry of the product. Editorial still life: sculptural balance, side lighting and a considered arrangement of two or three objects around the product. Deep shadow falloff across most of the frame with intense warm golden highlights concentrated on the product's edges and upper planes; a dark surface, controlled bloom and a crisp contact shadow beneath the product, nothing added that alters its look. PRODUCT FIDELITY IS ABSOLUTE: keep the supplied product exactly as in the original photo (shape, proportions, label, logo, colours, materials, finish, text and count of parts). Do not redraw, deform, duplicate or replace the product. Do not add ingredients, accessories, badges, certifications, claims, prices or invented text. Leave the text areas free of product and shadows.
+
+PHOTO SCENE (titanio-escovado): Brushed titanium studio surface with fine directional grain, a single large north-window key light and a graphite backdrop that falls off into deep shadow; sculpted metallic reflections, no props. PRODUCT POSITION (frontal-centrado): Front-on, centred, eye-level view with the product's main face fully visible and symmetrical.
+
+NO PEOPLE, NO HANDS in this image.
+
+NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about 14% from the top) and the lower part (below 72.5%) must stay simple so that headline and call-to-action can be placed there later.
+
+COMPOSITION (centro/topo/pill): product centred as the hero, eye-level camera. Never crop the product; no element touching the frame edges. TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area x 7%-93%, y 15%-35%; call-to-action area x 10%-90%, y 62%-68%. The product sits entirely in the remaining space (product centred as the hero, eye-level camera).
+
+NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product.

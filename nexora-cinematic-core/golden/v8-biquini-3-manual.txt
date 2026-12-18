@@ -1,0 +1,21 @@
+ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a TikTok ad, 1080x1920 aspect (9:16).
+
+PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.
+
+PRODUCT CATEGORY: moda praia biquíni. Audience: general consumers. Build a believable, contextual scene that fits this category and audience.
+
+SCENE (editorial): fashion editorial set on a seamless coloured paper sweep, magazine-quality light, no people. ART DIRECTION: clean solid colour backdrop. Colour palette: deep teal, white and mint highlights. Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.
+
+QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.
+
+CINEMATIC DIRECTION (SubtleBacklitMist + LifestyleAspirational + TiltShiftAesthetic + SymmetricalComposition + UGCAuthenticLux): Soft backlit mist behind the product for depth and separation of planes; the mist is thin and never veils the front of the product. The product in a credible aspirational everyday situation with minimal people or props; no fabricated results or testimonials. Tilt-shift editorial look: a narrow focus band runs horizontally across the product while the top and bottom of the frame fall softly out of focus; controlled perspective, miniature-like clarity, the product stays structurally correct. Geometric symmetry: the product centred on a vertical axis, leading lines converging toward it, balanced negative space for the text. Natural premium creator aesthetic: a real-life setting with soft window daylight, an unposed handheld-feeling composition, slightly imperfect framing, true colours and no CGI-looking artefacts, surfaces with believable wear and texture. PRODUCT FIDELITY IS ABSOLUTE: keep the supplied product exactly as in the original photo (shape, proportions, label, logo, colours, materials, finish, text and count of parts). Do not redraw, deform, duplicate or replace the product. Do not add ingredients, accessories, badges, certifications, claims, prices or invented text. Leave the text areas free of product and shadows.
+
+PHOTO SCENE (veludo-noturno): Midnight-blue crushed velvet draped over a hard edge, with the velvet's pile catching a cool rim light; low key, deep blacks and a sense of intimate luxury. PRODUCT POSITION (topo-30-graus): Top three-quarter angle looking down at about 30 degrees across the product's upper surface.
+
+HUMAN MODEL: One real adult person naturally interacting with the product in a functional way, natural skin texture, no text on clothes.
+
+NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about 14% from the top) and the lower part (below 72.5%) must stay simple so that headline and call-to-action can be placed there later.
+
+COMPOSITION (centro/base/pill): product centred as the hero, eye-level camera. Never crop the product; no element touching the frame edges. TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area x 7%-93%, y 42%-62%; call-to-action area x 10%-90%, y 65%-71%. The product sits entirely in the remaining space (product centred as the hero, eye-level camera).
+
+NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product.
