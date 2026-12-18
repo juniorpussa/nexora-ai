@@ -138,6 +138,7 @@
 <script src="nx-ad-engine.js"></script>
 <script src="nx-ad-art.js"></script>
 <script src="nx-ad-render.js"></script>
+<script src="nx-ad-final.js"></script>
 <script>
 (function () {
   "use strict";
@@ -335,8 +336,17 @@
     aiCall("generate", { stepKey: stepKey, runId: runKey, refDataUrl: refDataUrl() }).then(function (r) {
       $("aiGen").disabled = false;
       if (r.status !== 200) { $("aiMsg").textContent = "Não gerado: " + (r.data.code || r.status) + " (nenhuma imagem entregue)"; return; }
-      var out = $("aiOut"); out.src = r.data.imageDataUrl; out.style.display = "block";
-      $("aiMsg").innerHTML = '<span class="ok">Peça gerada. Custo registrado: US$ ' + Number(r.data.charged).toFixed(4) + ' (' + r.data.chargedKind + ').</span>';
+      var raw = new Image();
+      raw.onload = function () {
+        // saída final no tamanho do formato, sem cortar nem deformar (ver nx-ad-final.js)
+        var sz = D.sizeFor ? D.sizeFor(state.format) : A.sizeFor(state.format);
+        var cvF = document.createElement("canvas");
+        var fit = NXAdFinal.renderFinal(cvF, raw, sz.w, sz.h);
+        var out = $("aiOut"); out.src = cvF.toDataURL("image/png"); out.style.display = "block";
+        out.dataset.size = sz.w + "x" + sz.h; out.dataset.fit = JSON.stringify(fit.fg);
+        $("aiMsg").innerHTML = '<span class="ok">Peça gerada (' + sz.w + "×" + sz.h + ", sem corte nem deformação). Custo registrado: US$ " + Number(r.data.charged).toFixed(4) + " (" + r.data.chargedKind + ").</span>";
+      };
+      raw.src = r.data.imageDataUrl;
     }).catch(function () { $("aiGen").disabled = false; $("aiMsg").textContent = "Falha de rede na geração."; });
   };
 

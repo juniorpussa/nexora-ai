@@ -37,7 +37,7 @@ const CTA_BANK = {
   tiktok_shop: ["Clique na sacolinha aqui embaixo"]
 };
 const DIRECTION = {
-  moda: "Editorial fashion campaign: airy, sun-kissed, confident; headline in bold high-fashion serif or condensed sans; accent words in a warm highlight colour.",
+  moda: "Summer swimwear advertisement with premium social-media typography: the headline is set in heavy uppercase condensed sans on a painterly deep-red brush-stroke banner, the key word filled with a metallic gold gradient; a short accent phrase in a flowing white script; a thin gold swash underline beneath the headline; the call to action is a gold-rimmed deep-red pill with depth, soft light and a small chat or bag icon. Keep the palette warm and sunlit, harmonised with the beach light of the photograph. Do not add any phone number, price, badge or logo.",
   perfume: "Luxury fragrance campaign: deep, cinematic, sophisticated; elegant italic serif headline; metallic gold gradient typography and fine gold hairline accents.",
   acessorio: "Premium accessory campaign: sharp, editorial, refined; modern sans headline with a metallic silver or gold accent on key words; subtle brushed-metal texture.",
   eletronico: "Technology campaign: clean, futuristic, precise; geometric sans headline with a cyan glow on accent words.",
