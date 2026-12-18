@@ -268,7 +268,7 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   const pOai = form ? String(form.get("prompt")) : "";
   ok("placa sem texto: o headline e o CTA NÃO vão à imagem (ficam editáveis no app)", pOai.includes("NO TEXT") && !pOai.includes("Alicate de unha rosa") && !pOai.includes("Link na bio"), pOai.slice(0, 200));
   ok("prompt exige exatamente 1 unidade, sem duplicar/flutuar/deformar", /EXACTLY ONE/.test(pOai) && /Do not duplicate/.test(pOai) && /floating/.test(pOai));
-  ok("ad grava 1 linha 'done': reserva de planejamento US$ 0,50 e custo REAL pelos tokens (1000 in + 5000 out = US$ 0,158)", ledger.length === 1 && ledger[0].status === "done" && ledger[0].usd_est === 0.5 && Math.abs(ledger[0].usd_actual - 0.158) < 1e-9 && ledger[0].model === "gpt-image-2.6-sunburst", ledger[0]);
+  ok("ad grava 1 linha 'done': reserva de planejamento US$ 0,15 e custo REAL pelos tokens (1000 in + 5000 out = US$ 0,158)", ledger.length === 1 && ledger[0].status === "done" && ledger[0].usd_est === 0.15 && Math.abs(ledger[0].usd_actual - 0.158) < 1e-9 && ledger[0].model === "gpt-image-2.6-sunburst", ledger[0]);
   ok("ad devolve PNG com custo REAL (usage) e nota da tabela pública", r.json.imageDataUrl.startsWith("data:image/png;base64,") && r.json.chargedKind === "real" && r.json.charged === 0.158 && /tokens reais/.test(r.json.note), r.json);
 
   reset();
@@ -288,7 +288,11 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   reset();
   openai.status = 429;
   r = await call(adBody({ stepKey: "adkeyfail0001" }), { env: OAI_ENV });
-  ok("falha do fornecedor ⇒ 502 PROVEDOR_FALHOU, linha 'failed' com custo conservado e código do erro", r.status === 502 && r.json.code === "PROVEDOR_FALHOU" && r.json.providerError === "rate_limit" && r.json.providerMessage === "x" && ledger[0].status === "failed" && ledger[0].usd_est === 0.5);
+  ok("falha 4xx do fornecedor (429) ⇒ 502 PROVEDOR_FALHOU, código do erro e reserva LIBERADA (comprovadamente não cobrada)", r.status === 502 && r.json.code === "PROVEDOR_FALHOU" && r.json.providerError === "rate_limit" && r.json.providerMessage === "x" && r.json.charged === 0 && ledger.length === 0, { ledger });
+  reset();
+  openai.status = 500;
+  r = await call(adBody({ stepKey: "adkeyfail5xx1" }), { env: OAI_ENV });
+  ok("falha 5xx do fornecedor ⇒ 502 e reserva MANTIDA como 'failed' com custo estimado (cobrança não comprovadamente ausente)", r.status === 502 && ledger.length === 1 && ledger[0].status === "failed" && ledger[0].usd_est === 0.15 && r.json.charged === 0.15, { ledger });
 
   reset();
   r = await call(adBody({ stepKey: "adkeycta0001", ctaType: "sacolinha" }), { env: OAI_ENV });
@@ -303,12 +307,12 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   ok("benefício com alegação proibida ⇒ 400 BRIEF_INVALIDO, sem chamada paga", r.status === 400 && r.json.code === "BRIEF_INVALIDO" && calls.oai.length === 0);
 
   reset();
-  r = await call(adBody({ stepKey: "adkeybudget1" }), { env: { ...OAI_ENV, STUDIO_USD_BUDGET: "0.2" } });
-  ok("teto de pool (US$ 0,20) menor que a reserva (US$ 0,50) ⇒ 402 antes de qualquer envio", r.status === 402 && r.json.code === "BUDGET_POOL_EXCEEDED" && calls.oai.length === 0);
+  r = await call(adBody({ stepKey: "adkeybudget1" }), { env: { ...OAI_ENV, STUDIO_USD_BUDGET: "0.1" } });
+  ok("teto de pool (US$ 0,10) menor que a reserva (US$ 0,15) ⇒ 402 antes de qualquer envio", r.status === 402 && r.json.code === "BUDGET_POOL_EXCEEDED" && calls.oai.length === 0);
 
   reset();
   r = await call({ action: "quote", formats: ["9:16", "4:5"], engine: "openai", runId: "runabc000001" });
-  ok("quote do motor OpenAI é gratuito e soma US$ 1,00 (2 × reserva de planejamento)", r.status === 200 && r.json.charged === 0 && r.json.quote.totalUsd === 1 && calls.oai.length === 0 && ledger.length === 0);
+  ok("quote do motor OpenAI é gratuito e soma US$ 0,30 (2 × reserva de planejamento de US$ 0,15)", r.status === 200 && r.json.charged === 0 && Math.abs(r.json.quote.totalUsd - 0.3) < 1e-9 && calls.oai.length === 0 && ledger.length === 0);
 
   const E2 = require(path.join(ROOT, "studio-engine.js"));
   const pAd = E2.adPlatePrompt({ fmt: "9:16", style: "glass", directionIds: ["LX01"], paletteSeed: 2, niche: "beleza", platform: "TikTok", human: "none" });

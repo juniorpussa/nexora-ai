@@ -1017,8 +1017,8 @@
   // imagem de saída US$ 30,00 / 1M tokens. O custo real é calculado pelo `usage` devolvido pela própria API.
   var OPENAI_RATES = { imageInPerM: 8.0, imageOutPerM: 30.0 };
   // Teto de PLANEJAMENTO por imagem (reserva antes do envio). Não é preço: o gasto real vem do usage.
-  var AD_PLAN_CEILING_USD = 0.5;
-  var AD_NOTE = "Custo calculado pelos tokens reais (usage) da OpenAI com a tabela pública; reserva de planejamento de US$ 0,50 por imagem.";
+  var AD_PLAN_CEILING_USD = 0.15;
+  var AD_NOTE = "Custo calculado pelos tokens reais (usage) da OpenAI com a tabela pública; reserva de planejamento de US$ 0,15 por imagem (conciliada pelo custo real após cada chamada).";
   var PRICE = { flux2PerMp: 0.012, nbpPerImage: 0.15, birefnetEst: 0.01, visionEst: 0.01, openaiImageCeil: AD_PLAN_CEILING_USD };
   function adUsd() { return PRICE.openaiImageCeil; }
   // Custo conservador a partir do usage: todos os tokens de entrada à taxa de imagem e todos os de saída à taxa de saída.

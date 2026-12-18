@@ -236,11 +236,14 @@ async function actAd(env, uid, body) {
   } catch (_) { await settle(env, rsv.rowId, "failed"); return fail("PROVEDOR_TIMEOUT", 504, { charged: est }); }
   const b64 = data?.data?.[0]?.b64_json;
   if (!r.ok || typeof b64 !== "string" || !b64) {
-    await settle(env, rsv.rowId, "failed");
+    // V9.1: erro 4xx do fornecedor = requisição recusada antes da geração ⇒ comprovadamente não cobrada: libera a reserva inteira.
+    // 5xx/timeout ⇒ não há como provar que não houve cobrança: mantém a reserva conservadora ('failed' com custo estimado).
+    const notCharged = r.status >= 400 && r.status < 500;
+    if (notCharged) await release(env, rsv.rowId); else await settle(env, rsv.rowId, "failed");
     // mensagem do fornecedor truncada (sem chaves: o erro não ecoa o cabeçalho de autorização)
     return fail("PROVEDOR_FALHOU", 502, {
       providerStatus: r.status, providerError: String(data?.error?.code || data?.error?.type || "").slice(0, 60),
-      providerMessage: String(data?.error?.message || "").replace(/sk-[A-Za-z0-9_-]+/g, "[oculto]").slice(0, 300), charged: est,
+      providerMessage: String(data?.error?.message || "").replace(/sk-[A-Za-z0-9_-]+/g, "[oculto]").slice(0, 300), charged: notCharged ? 0 : est, notCharged,
     });
   }
   if (b64.length * 0.75 > MAX_OUT_BYTES) { await settle(env, rsv.rowId, "failed"); return fail("SAIDA_INVALIDA", 502, { charged: est, detail: "OUTPUT_TOO_LARGE" }); }
