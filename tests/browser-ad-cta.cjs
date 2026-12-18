@@ -28,7 +28,10 @@ const server = http.createServer((req, res) => {
 });
 
 (async () => {
-  await new Promise((r) => server.listen(PORT_HTTP, "127.0.0.1", r));
+  // NX_BASE=https://...pages.dev → valida contra o Preview real (rota /api/ad-prefs real, sessão de teste existente)
+  const BASE = process.env.NX_BASE || "";
+  const SESSION_FILE = process.env.NX_SESSION_FILE || "C:/Users/JoséP/studio-homolog/session.json";
+  if (!BASE) await new Promise((r) => server.listen(PORT_HTTP, "127.0.0.1", r));
   const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--remote-debugging-port=${PORT_DBG}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" });
   let verURL = null;
   for (let i = 0; i < 60 && !verURL; i++) { try { const j = await (await fetch(`http://127.0.0.1:${PORT_DBG}/json/version`)).json(); verURL = j.webSocketDebuggerUrl; } catch (_) { await sleep(300); } }
@@ -55,8 +58,17 @@ const server = http.createServer((req, res) => {
   });
   await S("Page.enable"); await S("Runtime.enable");
   const loaded = new Promise((r) => listeners.push((m) => { if (m.sessionId === sessionId && m.method === "Page.loadEventFired") r(); }));
-  await S("Page.navigate", { url: `http://127.0.0.1:${PORT_HTTP}/anuncio/index.html` });
+  await S("Page.navigate", { url: BASE ? `${BASE}/anuncio/index.html` : `http://127.0.0.1:${PORT_HTTP}/anuncio/index.html` });
   await Promise.race([loaded, sleep(15000)]);
+  // Sessão de teste no navegador (sem exibir o token): o módulo da CTA lê a conta ao carregar.
+  if (BASE) {
+    const sess = JSON.parse(fs.readFileSync(SESSION_FILE, "utf8"));
+    const ref = JSON.parse(Buffer.from(sess.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString()).iss.match(/\/\/([a-z0-9]+)\./)[1];
+    await S("Runtime.evaluate", { expression: `localStorage.setItem('sb-${ref}-auth-token', JSON.stringify({ access_token: ${JSON.stringify(sess.access_token)} })); true`, returnByValue: true });
+    const reloaded = new Promise((r) => listeners.push((m) => { if (m.sessionId === sessionId && m.method === "Page.loadEventFired") r(); }));
+    await S("Page.reload", {});
+    await Promise.race([reloaded, sleep(15000)]);
+  }
 
   const ev = async (expr) => { const r = await S("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception ? r.exceptionDetails.exception.description.split("\n")[0] : "erro de avaliação"); return r.result.value; };
   const waitFor = async (expr, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(`!!(${expr})`).catch(() => false)) return true; await sleep(200); } return false; };
@@ -69,8 +81,8 @@ const server = http.createServer((req, res) => {
 
     await step("produto aprovado carregado (estado da peça pronto)", async () => {
       await ev(`(() => { const s = document.getElementById('src'); s.value = 'fotos/perfume.jpg'; s.dispatchEvent(new Event('change')); return true; })()`);
-      if (!(await waitFor("document.getElementById('aiGen') && !document.getElementById('aiGen').disabled && window.__ready !== false", 15000))) throw new Error("não ficou pronto");
-      await sleep(1500);
+      // sinal real de peça pronta: a barra de status mostra o formato só após a imagem ser carregada e o estado criado
+      if (!(await waitFor("document.getElementById('status').textContent.startsWith('Formato')", 30000))) throw new Error("peça não ficou pronta: " + await ev(`document.getElementById('status').textContent`));
     });
 
     await step("logotipo oficial da plataforma lido do próprio site (data URL PNG)", async () => {
@@ -175,6 +187,38 @@ const server = http.createServer((req, res) => {
       const g = await ev(`window.__reqs.filter(r => r.action === 'generate').length`);
       if (g !== 1) throw new Error("verificação não pode gerar imagem (gerações: " + g + ")");
     });
+
+    if (BASE) {
+      const recarregar = async () => {
+        const p = new Promise((r) => listeners.push((m) => { if (m.sessionId === sessionId && m.method === "Page.loadEventFired") r(); }));
+        await S("Page.reload", {}); await Promise.race([p, sleep(15000)]); await waitFor("window.NXCta && window.NXLogoCache", 10000);
+      };
+      await step("gravação REAL na conta: WhatsApp (DDI, DDD, número, mensagem) via /api/ad-prefs", async () => {
+        await ev(`(() => {
+          const s = document.getElementById('ctPlat'); s.value = 'whatsapp'; s.dispatchEvent(new Event('change'));
+          const c = document.getElementById('ctCc'); c.value = '55'; c.dispatchEvent(new Event('input'));
+          const n = document.getElementById('ctNum'); n.value = '(11) 91234-5678'; n.dispatchEvent(new Event('input'));
+          const m = document.getElementById('ctMsg'); m.value = 'Olá, quero o perfume'; m.dispatchEvent(new Event('input'));
+          return true; })()`);
+        await ev(`document.getElementById('ctSave').click()`);
+        if (!(await waitFor("document.getElementById('ctInfo').textContent.includes('salvos na sua conta')", 10000))) throw new Error("ctInfo: " + await ev(`document.getElementById('ctInfo').textContent`));
+      });
+      await step("releitura REAL após recarregar a página: plataforma, WhatsApp e mensagem voltam da conta", async () => {
+        await recarregar();
+        if (!(await waitFor("document.getElementById('ctPlat').value === 'whatsapp' && document.getElementById('ctNum').value.replace(/\\D/g,'') === '11912345678'", 10000))) {
+          throw new Error("plat=" + await ev(`document.getElementById('ctPlat').value`) + " num=" + await ev(`document.getElementById('ctNum').value`));
+        }
+        const msg = await ev(`document.getElementById('ctMsg').value`);
+        if (msg !== 'Olá, quero o perfume') throw new Error("mensagem: " + msg);
+      });
+      await step("gravação REAL do link de destino (Instagram) e releitura após recarregar", async () => {
+        await ev(`(() => { const s = document.getElementById('ctPlat'); s.value = 'instagram'; s.dispatchEvent(new Event('change')); const u = document.getElementById('ctUrl'); u.value = '${DEST}'; u.dispatchEvent(new Event('input')); return true; })()`);
+        await ev(`document.getElementById('ctSave').click()`);
+        if (!(await waitFor("document.getElementById('ctInfo').textContent.includes('salvos na sua conta')", 10000))) throw new Error("ctInfo: " + await ev(`document.getElementById('ctInfo').textContent`));
+        await recarregar();
+        if (!(await waitFor(`document.getElementById('ctPlat').value === 'instagram' && document.getElementById('ctUrl').value === '${DEST}'`, 10000))) throw new Error("após recarregar: plataforma=" + await ev(`document.getElementById('ctPlat').value`) + " url=" + await ev(`document.getElementById('ctUrl').value`));
+      });
+    }
 
     await step("nenhum erro de JavaScript durante o uso", async () => {
       if (errors.length) throw new Error(errors.slice(0, 3).join(" | "));
