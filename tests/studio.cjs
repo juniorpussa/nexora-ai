@@ -455,7 +455,7 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
     ok("V6: moda/praia usam modelo adulto; demais nichos sem pessoas (decisão por nicho)", E.humanFor("moda praia") === "adult" && E.humanFor("relógio") === "none" && E.adPlatePrompt({ fmt: "9:16", niche: "biquíni" }).includes("One real adult person") && E.adPlatePrompt({ fmt: "9:16", niche: "relógio" }).includes("NO PEOPLE"));
     // ── V7: catálogo fotográfico e antirrepetição ──
     {
-      const sc = E.PHOTO_SCENES, po = E.PHOTO_POSES;
+      const sc = E.allPhotoScenes(), po = E.PHOTO_POSES;
       ok("V7: ao menos 30 cenários com ids únicos", sc.length >= 30 && new Set(sc.map((s) => s.id)).size === sc.length, sc.length);
       ok("V7: ao menos 12 posições com ids únicos", po.length >= 12 && new Set(po.map((p) => p.id)).size === po.length, po.length);
       ok("V7: cenários são semânticos (≥ 120 caracteres), sem pedir texto, CTA ou logotipo", sc.every((s) => s.text.length >= 120 && !/headline|\bCTA\b|button|logo text|caption|subtitle/i.test(s.text)));
@@ -476,6 +476,25 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
       ok("V7: cenário e posição escolhidos entram no prompt enviado ao modelo", pa.includes("PHOTO SCENE (titanio-escovado)") && pa.includes("PRODUCT POSITION (plongee-superior)"));
       ok("V7: sem cenário/posição explícitos, o prompt não recebe a seção fotográfica", !E.adPlatePrompt({ fmt: "9:16", niche: "relógio" }).includes("PHOTO SCENE ("));
     }
+    // ── V8: catálogo ampliado, nomes em português, modo automático com rotação e conflitos ──
+    {
+      const all = E.allPhotoScenes();
+      ok("V8: catálogo com ≥ 100 cenários únicos (34 fixos + dinâmicos)", all.length >= 100 && new Set(all.map((s) => s.id)).size === all.length, all.length);
+      ok("V8: cenários dinâmicos são semânticos e sem texto na imagem", E.PHOTO_SCENES_DYN.length >= 60 && E.PHOTO_SCENES_DYN.every((s) => s.text.length >= 120 && /no text/.test(s.text)));
+      ok("V8: os 50 comandos têm nome e descrição em português", E.CINE_COMMANDS.every((c) => E.commandPt(c.id) !== c.id && E.commandPt(c.id).length > 15), E.CINE_COMMANDS.filter((c) => E.commandPt(c.id) === c.id).map((c) => c.id));
+      ok("V8: as 5 categorias têm nome em português", Object.keys(E.CINE_CAT_PT).length >= 5 && E.commandCatPt("luz") === "Iluminação cinematográfica");
+      { const hist = []; const used = new Set(); let maxSeen = 0; for (let r = 0; r < 60; r++) { const ids = E.autoCommandIds("moda praia", hist); if (!ids.length || ids.length > 4) { maxSeen = -1; break; } if (E.cleanCommandIds(ids).length !== ids.length) { maxSeen = -2; break; } ids.forEach((id) => used.add(id)); hist.push({ commandIds: ids }); }
+        ok("V8: modo automático rotaciona pela biblioteca inteira (≥ 40 dos 50 comandos usados em 60 criações)", maxSeen >= 0 && used.size >= 40, used.size); }
+      { const cnt = {}; const hist = []; for (let r = 0; r < 50; r++) { E.autoCommandIds("relógio masculino", hist).forEach((id) => { cnt[id] = (cnt[id] || 0) + 1; }); hist.push({ commandIds: E.autoCommandIds("relógio masculino", hist) }); }
+        const vals = E.CINE_COMMANDS.map((c) => cnt[c.id] || 0); ok("V8: sem favoritismo permanente (diferença entre o mais e o menos usado ≤ 3 em 50 criações)", Math.max(...vals) - Math.min(...vals) <= 3, { max: Math.max(...vals), min: Math.min(...vals) }); }
+      ok("V8: conflito entre comandos escolhidos é apontado (sem trocar a escolha)", (() => { const pair = Object.keys(E.CINE_EXCL).find((k) => (E.CINE_EXCL[k] || []).length); if (!pair) return false; const other = E.CINE_EXCL[pair][0]; const ids = [pair, other]; return E.commandConflicts(ids).length === 1 && E.cleanCommandIds(ids).length === 1; })());
+      ok("V8: escolha manual sem conflito não gera aviso", E.commandConflicts(["LuxuryStudioLighting"]).length === 0);
+      { const hsrc = fs.readFileSync(path.join(ROOT, "studio.html"), "utf8"), usrc = fs.readFileSync(path.join(ROOT, "studio-ui.js"), "utf8");
+        ok("V8: modo manual com 5 categorias recolhíveis, contador, botão limpar e aviso de conflito", /createElement\("details"\)/.test(usrc) && /cmdCount/.test(hsrc) && /cmdWarn/.test(hsrc) && /id="cmdClear"/.test(hsrc) && /Limpar seleção/.test(usrc + hsrc) && /E\.commandPt\(c\.id\)/.test(usrc) && /E\.commandCatPt\(cat\)/.test(usrc));
+        ok("V8: automático rotaciona na interface (autoCommandIds + histórico) e grava os comandos usados", /E\.autoCommandIds\(nicheVal\(\), photoHist\(\)\)/.test(usrc) && /photoHistAdd\(pick\.scene\.id, pick\.pose\.id, cmdUsed\)/.test(usrc));
+        ok("V8: conflito ou mais de 5 comandos manuais bloqueiam antes da cobrança (sem troca silenciosa)", usrc.indexOf("Comandos incompatíveis escolhidos") > 0 && usrc.indexOf("Comandos incompatíveis escolhidos") < usrc.indexOf("action: \"ad\", stepKey"));
+      }
+    }
     // ── V7: interface grava o histórico apenas após sucesso e bloqueia antes da cobrança ──
     {
       const src = fs.readFileSync(path.join(ROOT, "studio-ui.js"), "utf8");
@@ -484,7 +503,7 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
       ok("V7: histórico é gravado somente após resposta com sucesso", iAdd > iPost && /if \(!r\.ok\) \{[\s\S]*?break;\s*\}[\s\S]*photoHistAdd/.test(src));
       ok("V7: histórico no navegador é por produto (localStorage)", /localStorage\.setItem\(photoKey\(\)/.test(src));
     }
-    ok("V6: comandos enviados ao servidor e incluídos na chave do cache", /commandIds: commandIds\(\)/.test(src) && /c: commandIds\(\)/.test(src));
+    ok("V6: comandos enviados ao servidor e incluídos na chave do cache", /commandIds: cmdUsed/.test(src) && /var cmdUsed = commandIds\(\)/.test(src) && /c: manualCommandIds\(\)/.test(src));
   }
 
   console.log(`\n${fail ? "FALHOU" : "APROVADO"}: ${pass} aprovados, ${fail} reprovados.`);

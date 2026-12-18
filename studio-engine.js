@@ -835,7 +835,7 @@
     "travertino-editorial": /cosm|perfume|joia|relógio|suplement/i
   };
   function photoFit(scene, niche) { var re = PHOTO_FIT[scene.id]; return !!(re && niche && re.test(String(niche))); }
-  function photoSceneById(id) { return PHOTO_SCENES.filter(function (s) { return s.id === id; })[0] || null; }
+  function photoSceneById(id) { return allPhotoScenes().filter(function (s) { return s.id === id; })[0] || null; }
   function photoPoseById(id) { return PHOTO_POSES.filter(function (p) { return p.id === id; })[0] || null; }
   // Bloqueia repetição de cenário ou posição para o MESMO produto (history: [{sceneId, poseId}])
   function photoRepeatIssue(history, scene, pose) {
@@ -850,9 +850,9 @@
     var hist = Array.isArray(opts.history) ? opts.history : [];
     var usedS = hist.map(function (x) { return x && x.sceneId; }), usedP = hist.map(function (x) { return x && x.poseId; });
     var people = !!opts.people, start = Math.abs(Math.floor(Number(opts.seed) || 0));
-    var scenes = PHOTO_SCENES.filter(function (s) { return usedS.indexOf(s.id) < 0; });
+    var scenes = allPhotoScenes().filter(function (s) { return usedS.indexOf(s.id) < 0; });
     var poses = PHOTO_POSES.filter(function (p) { return usedP.indexOf(p.id) < 0 && (!p.people || people); });
-    if (!scenes.length) return { blocked: true, reason: "CENARIOS_ESGOTADOS: todos os " + PHOTO_SCENES.length + " cenários já foram usados para este produto. Crie um novo ambiente antes de gerar." };
+    if (!scenes.length) return { blocked: true, reason: "CENARIOS_ESGOTADOS: todos os " + allPhotoScenes().length + " cenários já foram usados para este produto. Crie um novo ambiente antes de gerar." };
     if (!poses.length) return { blocked: true, reason: "POSICOES_ESGOTADAS: todas as posições disponíveis já foram usadas para este produto." };
     // pontuação: quantas palavras do nicho o cenário combina (ex.: "moda praia" pontua mais em praia-por-do-sol)
     var words = String(opts.niche || "").toLowerCase().split(/\s+/).filter(function (w) { return w.length > 2; });
@@ -863,6 +863,85 @@
     return { blocked: false, scene: pool[start % pool.length], pose: poses[start % poses.length], fit: fit.length > 0 };
   }
 
+  // ───────── V8 · nomes/descrições em português dos 50 comandos (interface), catálogo dinâmico e modo automático com rotação ─────────
+  var CINE_CAT_PT = { luz: "Iluminação cinematográfica", cenario: "Cenários e texturas", produto: "Câmera e fotografia de produto", ugc: "Publicidade e lifestyle", arte: "Direção artística" };
+  var CINE_PT = {
+    LuxuryStudioLighting: "Iluminação de estúdio comercial com softbox e contraluz champanhe", ChiaroscuroGlow: "Contraste dramático com sombras profundas e luz dourada focada",
+    GoldenHourRimLight: "Luz dourada de fim de tarde com contorno aspiracional", CinematicVolumetricDust: "Feixes de luz volumétrica com micropartículas suspensas",
+    NeonNoirGlow: "Neon azul e violeta sobre superfícies escuras e reflexivas", SpecularHighlights: "Reflexos precisos em metal, vidro, verniz e cromo",
+    AnamorphicLensFlare: "Flare anamórfico horizontal sutil, azul ou âmbar", SubtleBacklitMist: "Névoa retroiluminada para profundidade e separação de planos",
+    MoodyWarmEditorial: "Pretos profundos com sombras quentes, bronze e champanhe", AtmosphericDepthOfField: "Profundidade de campo cinematográfica com bokeh e isolamento",
+    MonolithicPedestal: "Pedestal monolítico de mármore, travertino ou concreto", LiquidGlassReflection: "Vidro fumê e reflexos cristalinos sobre superfície espelhada",
+    BrushedTitaniumFinish: "Superfície de titânio escovado, aço escuro ou bronze oxidado", OrganicBotanicalLuxury: "Elementos botânicos sofisticados e minimalistas",
+    ArchitecturalBrutalistLuxury: "Arquitetura contemporânea com concreto pigmentado e madeira escura", CrushedVelvetAndSilk: "Seda pesada e veludo em tons nobres",
+    RawGeodeStone: "Cristais, pedras naturais e detalhes em linhas douradas", WaterSplashMacro: "Gotas, condensação e respingos congelados",
+    MoltenGoldVeins: "Veios metálicos dourados sobre superfície nobre", AtmosphericSmokeAndIce: "Névoa rasteira e atmosfera fria com gelo seco",
+    "100mmMacroCinematic": "Macro de 100 mm com precisão em texturas e acabamento", LowAngleHeroShot: "Ângulo inferior de presença monumental",
+    DutchAngleDynamic: "Inclinação controlada para dinamismo", HighSpeedActionFreeze: "Partículas ou água congeladas ao redor do produto parado",
+    DeconstructedLayering: "Componentes reais organizados em camadas artísticas", UltraSharpFocusStacking: "Nitidez total do produto com cenário suavemente desfocado",
+    TiltShiftAesthetic: "Estética tilt-shift com foco seletivo editorial", DutchCommercial35mm: "Estética comercial europeia de 35 mm com grão fino",
+    SymmetricalComposition: "Composição simétrica com linhas de fuga", DynamicPanAndMotionBlur: "Desfoque de movimento só no fundo, produto nítido",
+    UGCAuthenticLux: "Estética natural de criador premium, sem aparência artificial", POVHandsOnLuxury: "Primeira pessoa com mãos anatomicamente corretas em uso",
+    LifestyleAspirational: "Produto em situação real e aspiracional", BeforeAndAfterSplit: "Comparação antes e depois, só quando comprovada",
+    UnboxingReveal: "Abertura premium da embalagem, sem acessórios inventados", TextureSwatchMacro: "Close extremo da textura e consistência reais",
+    SocialProofContext: "Contexto natural de uso, sem depoimentos fabricados", HighEndRetailDisplay: "Exposição sofisticada de boutique premium",
+    FlatLayEditorial: "Composição superior organizada com acessórios relevantes", HyperDetailProductCallout: "Destaque de lacres, relevos e acabamentos reais",
+    CyberpunkLuxury: "Neon, cromo escuro, fibra de carbono e estética tecnológica", MinimalistQuietLuxury: "Luxo silencioso com tons neutros e espaço negativo",
+    DarkModeHighContrast: "Fundo escuro texturizado com luz focalizada", CommercialCampaignVogue: "Estética de campanha editorial de alta moda",
+    FuturisticBioTech: "Vidro óptico e iluminação científica, sem alegações", HighFashionSportsLuxury: "Alta moda combinada com energia esportiva",
+    MonochromaticLuxury: "Composição tonal em uma família de cor", HyperrealRayTraced: "Iluminação fisicamente plausível com reflexos realistas (descrição de estilo)",
+    EditorialStillLife: "Natureza-morta editorial com iluminação lateral", HyperContrastWarmGlow: "Sombras profundas e realces dourados intensos"
+  };
+  function commandPt(id) { return CINE_PT[id] || id; }
+  function commandCatPt(cat) { return CINE_CAT_PT[cat] || cat; }
+  // Incompatíveis com algum dos escolhidos (para o aviso da interface, sem trocar a escolha do usuário)
+  function commandConflicts(ids) {
+    var out = [];
+    (ids || []).forEach(function (a) { (ids || []).forEach(function (b) { if (a < b && ((CINE_EXCL[a] || []).indexOf(b) >= 0 || (CINE_EXCL[b] || []).indexOf(a) >= 0)) out.push(a + " × " + b); }); });
+    return out;
+  }
+  // Modo automático: rotação entre a biblioteca inteira. Prioriza comandos do nicho pouco usados; explora os demais.
+  function autoCommandIds(niche, history) {
+    var usage = {};
+    (Array.isArray(history) ? history : []).forEach(function (h) { (h && h.commandIds || []).forEach(function (id) { usage[id] = (usage[id] || 0) + 1; }); });
+    var base = commandsFor(niche);
+    var ranked = CINE_IDS.map(function (id, i) { return { id: id, use: usage[id] || 0, rel: base.indexOf(id) >= 0 ? 0 : 1, i: i }; });
+    ranked.sort(function (a, b) { return (a.use - b.use) || (a.rel - b.rel) || (a.i - b.i); });
+    var pick = [];
+    ranked.forEach(function (r) { if (pick.length < 4) { var t = pick.concat([r.id]); if (cleanCommandIds(t).length === t.length) pick.push(r.id); } });
+    return pick;
+  }
+  // Catálogo dinâmico: combinações fisicamente coerentes de superfície × luz × atmosfera (além dos 34 cenários fixos)
+  var DYN_SURFACES = [
+    { id: "marmore", cat: "estudio", t: "polished white marble slab with fine grey veining", lights: ["janela", "softbox", "dourada"] },
+    { id: "madeira", cat: "estudio", t: "oiled dark oak board with visible grain", lights: ["janela", "softbox", "dourada"] },
+    { id: "vidro", cat: "estudio", t: "frosted glass plane over a soft gradient", lights: ["janela", "softbox", "dourada"] },
+    { id: "tecido", cat: "estudio", t: "matte cotton fabric with soft natural creases", lights: ["janela", "softbox", "dourada"] },
+    { id: "cimento", cat: "arquitetura", t: "polished concrete floor with a clean seam", lights: ["janela", "softbox"] },
+    { id: "areia", cat: "natureza", t: "fine dry sand with gentle ripples", lights: ["janela", "dourada", "nublado"] },
+    { id: "pedra", cat: "natureza", t: "weathered river stone with smooth wet patches", lights: ["janela", "dourada", "nublado"] },
+    { id: "aluminio", cat: "tecnologia", t: "anodised aluminium plate with a fine brushed finish", lights: ["neon", "softbox"] }
+  ];
+  var DYN_LIGHTS = {
+    janela: { t: "soft window daylight from one side" }, softbox: { t: "a large softbox key with a gentle fill card" },
+    dourada: { t: "low golden-hour sun raking across the surface" }, nublado: { t: "overcast diffused sky light" },
+    neon: { t: "a cool neon accent light from a single strip" }
+  };
+  var DYN_ATMOS = [
+    { id: "limpa", t: "clean air with no haze" }, { id: "nevoa", t: "a faint low mist close to the surface" },
+    { id: "poeira", t: "a few suspended dust particles catching the light" }, { id: "vapor", t: "a thin layer of cool vapour near the base" }
+  ];
+  var PHOTO_SCENES_DYN = [];
+  DYN_SURFACES.forEach(function (s) {
+    s.lights.forEach(function (lk) {
+      DYN_ATMOS.forEach(function (a) {
+        PHOTO_SCENES_DYN.push({ id: "dyn-" + s.id + "-" + lk + "-" + a.id, cat: s.cat, dyn: true,
+          text: "Photographic set built on " + s.t + ", lit by " + DYN_LIGHTS[lk].t + ", with " + a.t + ". A physically coherent surface and atmosphere for the product, with no props that imply claims and no text." });
+      });
+    });
+  });
+  // catálogo ampliado: 34 fixos + dinâmicos (usado por seleção, validação e antirrepetição)
+  function allPhotoScenes() { return PHOTO_SCENES.concat(PHOTO_SCENES_DYN); }
   // Escolhe a composição (entre as 50) cuja zona de texto e CTA NÃO tocam o produto detectado (com margem de 2%).
   // Sem caixa detectada ⇒ rejeitado (nunca usa caixa presumida). Sem composição livre ⇒ rejeitado (sem texto sobre o produto).
   function planAdLayout(fmt, opts) {
@@ -955,7 +1034,8 @@
     AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor,
     familyFor: familyFor, AD_FAMILIES: AD_FAMILIES, typoById: typoById, AD_EFFECTS: AD_EFFECTS, buildSeal: buildSeal, REFRAME_OPTS: REFRAME_OPTS, transformBox: transformBox, segmentPlate: segmentPlate,
     AD_MODELS: AD_MODELS, AD_MODEL_CATEGORIES: AD_MODEL_CATEGORIES, modelById: modelById, humanFor: humanFor,
-    PHOTO_SCENES: PHOTO_SCENES, PHOTO_FIT: PHOTO_FIT, PHOTO_POSES: PHOTO_POSES, photoSceneById: photoSceneById, photoPoseById: photoPoseById, photoRepeatIssue: photoRepeatIssue, pickPhotoScene: pickPhotoScene,
+    PHOTO_SCENES: PHOTO_SCENES, PHOTO_SCENES_DYN: PHOTO_SCENES_DYN, allPhotoScenes: allPhotoScenes, PHOTO_FIT: PHOTO_FIT,
+    CINE_PT: CINE_PT, CINE_CAT_PT: CINE_CAT_PT, commandPt: commandPt, commandCatPt: commandCatPt, commandConflicts: commandConflicts, autoCommandIds: autoCommandIds, CINE_EXCL: CINE_EXCL, PHOTO_POSES: PHOTO_POSES, photoSceneById: photoSceneById, photoPoseById: photoPoseById, photoRepeatIssue: photoRepeatIssue, pickPhotoScene: pickPhotoScene,
     CINE_COMMANDS: CINE_COMMANDS, CINE_IDS: CINE_IDS, commandsFor: commandsFor, cleanCommandIds: cleanCommandIds, commandPrompt: commandPrompt,
     AD_ICONS: AD_ICONS, AD_NETWORKS: AD_NETWORKS, CTA_ICON: CTA_ICON, buildContact: buildContact, extractPalette: extractPalette, suggestCtaColor: suggestCtaColor,
     rectFrac: rectFrac, overlapArea: overlapArea, productBoxFromGrid: productBoxFromGrid, planAdLayout: planAdLayout,

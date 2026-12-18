@@ -84,10 +84,45 @@
       box.appendChild(lab);
     });
   }
-  // comandos cinematográficos: automáticos pelo nicho (vazio) ou escolhidos manualmente na lista
+  // comandos cinematográficos. AUTOMÁTICO: rotação entre a biblioteca inteira (por criação, usando o histórico do produto).
+  // MANUAL: somente o que o usuário marcou; conflitos e mais de 5 bloqueiam a geração (nada é trocado em silêncio).
   function commandIds() {
-    var sel = $("cmdList"); if (!sel || $("cmdMode").value !== "manual") return [];
-    return Array.prototype.filter.call(sel.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
+    if ($("cmdMode").value !== "manual") return E.autoCommandIds(nicheVal(), photoHist());
+    return manualCommandIds();
+  }
+  function manualCommandIds() {
+    return Array.prototype.map.call(document.querySelectorAll("#cmdList input[name=cmdChk]:checked"), function (i) { return i.value; });
+  }
+  function cmdStatus() {
+    var manual = $("cmdMode").value === "manual", ids = manualCommandIds(), conf = E.commandConflicts(ids);
+    var box = $("cmdManual"); if (box) box.style.display = manual ? "" : "none";
+    var cnt = $("cmdCount"); if (cnt) cnt.textContent = ids.length + " de 5 selecionados" + (ids.length > 5 ? " (limite excedido)" : "");
+    var warn = $("cmdWarn"); if (warn) warn.textContent = manual && conf.length ? "Combinações incompatíveis: " + conf.join("; ") + ". Remova um dos comandos para gerar; nada é trocado automaticamente." : "";
+  }
+  // monta as 5 categorias recolhíveis com os 50 comandos (nomes e descrições em português)
+  function renderCommands() {
+    var box = $("cmdList"); if (!box || box.dataset.built) { cmdStatus(); return; }
+    box.dataset.built = "1";
+    var cats = {};
+    E.CINE_COMMANDS.forEach(function (c) { (cats[c.cat] = cats[c.cat] || []).push(c); });
+    Object.keys(cats).forEach(function (cat) {
+      var det = document.createElement("details"); det.style.margin = "4px 0";
+      var sum = document.createElement("summary"); sum.textContent = E.commandCatPt(cat) + " (" + cats[cat].length + ")"; det.appendChild(sum);
+      cats[cat].forEach(function (c) {
+        var lab = document.createElement("label"); lab.title = c.id; lab.style.cssText = "display:flex;gap:6px;font-size:12px;margin:3px 0;align-items:flex-start";
+        var cb = document.createElement("input"); cb.type = "checkbox"; cb.name = "cmdChk"; cb.value = c.id;
+        cb.addEventListener("change", function () { cmdStatus(); refreshAll(); });
+        var tx = document.createElement("span"); tx.textContent = E.commandPt(c.id);
+        lab.appendChild(cb); lab.appendChild(tx); det.appendChild(lab);
+      });
+      box.appendChild(det);
+    });
+    var clr = $("cmdClear");
+    if (clr) clr.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll("#cmdList input[name=cmdChk]"), function (i) { i.checked = false; });
+      cmdStatus(); refreshAll();
+    });
+    cmdStatus();
   }
   // token escolhido por direção de forma determinística (muda só quando o usuário pede outra variação)
   function directionIds() {
@@ -243,7 +278,7 @@
   // histórico antirrepetição por produto (localStorage: sobrevive a recarregar, fechar o navegador e nova sessão)
   function photoKey() { return "nxPhotoHist:" + (st.productSig || "anon"); }
   function photoHist() { try { return JSON.parse(localStorage.getItem(photoKey()) || "[]"); } catch (_) { return []; } }
-  function photoHistAdd(sceneId, poseId) { var h = photoHist(); h.push({ sceneId: sceneId, poseId: poseId, at: Date.now() }); try { localStorage.setItem(photoKey(), JSON.stringify(h.slice(-300))); } catch (_) {} }
+  function photoHistAdd(sceneId, poseId, cmdIds) { var h = photoHist(); h.push({ sceneId: sceneId, poseId: poseId, commandIds: cmdIds || [], at: Date.now() }); try { localStorage.setItem(photoKey(), JSON.stringify(h.slice(-300))); } catch (_) {} }
   var iconCache = {};
   function loadIcon(key) {
     if (!key) return null;
@@ -662,6 +697,11 @@
     var fmts = selectedFormats();
     if (!fmts.length) return;
     if (!rc.copy || !rc.cta) { say("msgRun", "Corrija a copy e o CTA antes de gerar. A imagem usa somente o que você informou.", "err"); return; }
+    // V8 manual: conflito ou mais de 5 comandos bloqueiam ANTES de qualquer cobrança (nenhuma troca silenciosa)
+    if ($("cmdMode").value === "manual") {
+      var mIds = manualCommandIds(), mConf = E.commandConflicts(mIds);
+      if (mIds.length > 5 || mConf.length) { say("msgRun", mIds.length > 5 ? "Escolha no máximo 5 comandos antes de gerar." : "Comandos incompatíveis escolhidos: " + mConf.join("; ") + ". Remova um deles (nada foi trocado automaticamente).", "err"); return; }
+    }
     st.style = $("style").value;
     var q = await quote(false, false);
     if (!q) return;
@@ -670,16 +710,17 @@
     var failed = false;
     for (var i = 0; i < fmts.length; i++) {
       var fk = fmts[i];
-      var key = E.hashKey({ p: st.productSig, f: fk, s: st.style, d: dirs, c: commandIds(), pal: paletteSeed(), n: nicheVal(), a: audienceVal(), pl: platformVal() });
+      var key = E.hashKey({ p: st.productSig, f: fk, s: st.style, d: dirs, c: manualCommandIds(), pal: paletteSeed(), n: nicheVal(), a: audienceVal(), pl: platformVal() });
       var cached = await kvGet("ad:" + key);
       if (cached) { st.backdrops[fk] = await loadImg(cached); continue; }
       say("msgRun", "Gerando " + fk + " com OpenAI gpt-image… pode levar alguns minutos.");
       var stepKey = "ad" + key + "s" + st.salt + st.runId.replace(/-/g, "").slice(0, 12);
       // V7: cenário e posição novos para este produto (histórico no navegador); bloqueio ANTES de qualquer cobrança
+      var cmdUsed = commandIds(); // comandos desta imagem (automáticos rotacionam; manuais = escolha do usuário)
       var pick = E.pickPhotoScene({ history: photoHist(), seed: st.seed + st.salt + i, people: E.humanFor(nicheVal()) === "adult", niche: nicheVal() });
       if (pick.blocked) { say("msgRun", "Geração bloqueada antes da cobrança: " + pick.reason, "err"); failed = true; break; }
       var r = await apiPost(API, {
-        action: "ad", stepKey: stepKey, runId: st.runId, fmt: fk, style: st.style, directionIds: directionIds(), commandIds: commandIds(),
+        action: "ad", stepKey: stepKey, runId: st.runId, fmt: fk, style: st.style, directionIds: directionIds(), commandIds: cmdUsed,
         sceneId: pick.scene.id, poseId: pick.pose.id, history: photoHist(),
         paletteSeed: paletteSeed(), niche: nicheVal(), audience: audienceVal(), platform: platformVal(),
         refDataUrl: st.refDataUrl, productName: rc.copy.productName, benefits: rc.copy.benefits, headline: rc.copy.headline,
@@ -693,7 +734,7 @@
         break;
       }
       st.sessionUsd += Number(r.charged || 0);
-      photoHistAdd(pick.scene.id, pick.pose.id);
+      photoHistAdd(pick.scene.id, pick.pose.id, cmdUsed);
       var plate = await plateFromApi(r.imageDataUrl, fk);
       await kvPut("ad:" + key, plate);
       st.backdrops[fk] = await loadImg(plate);
@@ -772,7 +813,7 @@
     st.premiumEnabled = !!(r && r.premiumEnabled); if (r && r.ok) st.quote = r; buildDirections(); refreshAll();
   });
   populateSelects();
-  (function () { var sel = $("cmdList"); if (sel) E.CINE_COMMANDS.forEach(function (c) { var o = document.createElement("option"); o.value = c.id; o.textContent = c.id.replace(/([a-z])([A-Z])/g, "$1 $2") + " · " + c.cat; sel.appendChild(o); }); $("cmdMode").addEventListener("change", refreshAll); if (sel) sel.addEventListener("change", refreshAll); })();
+  (function () { renderCommands(); $("cmdMode").addEventListener("change", function () { cmdStatus(); refreshAll(); }); })();
   $("btnPalette").addEventListener("click", paletteFromPlate);
   if (document.fonts && document.fonts.load) Promise.all(["400 40px Pacifico", "400 40px 'Bebas Neue'", "italic 700 40px 'Playfair Display'", "800 40px Montserrat"].map(function (f) { return document.fonts.load(f); })).then(function () { refreshAll(); }).catch(function () {});
   $("btnModels").addEventListener("click", openGallery);
