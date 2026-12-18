@@ -1,0 +1,13 @@
+/* NEXORA AD Studio — fontes locais (Fontsource, SIL Open Font License 1.1; ver LICENSES/). Subconjunto latino. */
+@font-face { font-family: "NX Bodoni"; src: url("bodoni-moda-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "NX Bodoni"; src: url("bodoni-moda-latin-800-normal.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: block; }
+@font-face { font-family: "NX Bodoni"; src: url("bodoni-moda-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: block; }
+@font-face { font-family: "NX Cormorant"; src: url("cormorant-garamond-latin-500-italic.woff2") format("woff2"); font-weight: 500; font-style: italic; font-display: block; }
+@font-face { font-family: "NX Cormorant"; src: url("cormorant-garamond-latin-600-italic.woff2") format("woff2"); font-weight: 600; font-style: italic; font-display: block; }
+@font-face { font-family: "NX Playfair"; src: url("playfair-display-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "NX Playfair"; src: url("playfair-display-latin-900-normal.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: block; }
+@font-face { font-family: "NX Montserrat"; src: url("montserrat-latin-800-normal.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: block; }
+@font-face { font-family: "NX Oswald"; src: url("oswald-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "NX Pinyon"; src: url("pinyon-script-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "NX Cinzel"; src: url("cinzel-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "NX Dancing"; src: url("dancing-script-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: block; }
