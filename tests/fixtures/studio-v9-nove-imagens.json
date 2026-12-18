@@ -1,0 +1,24 @@
+{
+  "nota": "Pedido copiado dos logs de geração (log-v7.json e log-v8-biquini.json). Observado = leitura visual feita pelo assistente nas 9 imagens existentes; depende de confirmação humana. Nenhuma imagem nova foi gerada.",
+  "itens": [
+    { "id": "relogio-1", "product": "relogio", "requested": { "sceneId": "titanio-escovado", "poseId": "frontal-centrado" },
+      "observed": { "sceneId": "titanio-escovado", "angle": "frontal", "people": false, "textVisible": true, "fidelity": [] } },
+    { "id": "relogio-2", "product": "relogio", "requested": { "sceneId": "concreto-aparente", "poseId": "tres-quartos" },
+      "observed": { "sceneId": "concreto-aparente", "angle": "tres-quartos", "people": false, "textVisible": true, "fidelity": [] } },
+    { "id": "relogio-3", "product": "relogio", "requested": { "sceneId": "ardosia-molhada", "poseId": "contrapicado" },
+      "observed": { "sceneId": "ardosia-molhada", "angle": "frontal", "people": false, "textVisible": true, "fidelity": ["micro-texto mostrador sem legibilidade confiável"] } },
+    { "id": "perfume-1", "product": "perfume", "requested": { "sceneId": "titanio-escovado", "poseId": "frontal-centrado" },
+      "observed": { "sceneId": null, "angle": "frontal", "people": false, "textVisible": false, "fidelity": ["frasco reinterpretado: filigrana dourada e tampa de cristal (original: frasco azul simples)"] } },
+    { "id": "perfume-2", "product": "perfume", "requested": { "sceneId": "veludo-noturno", "poseId": "tres-quartos" },
+      "observed": { "sceneId": "veludo-noturno", "angle": "frontal", "people": false, "textVisible": false, "fidelity": ["frasco reinterpretado: filigrana dourada e tampa de cristal"] } },
+    { "id": "perfume-3", "product": "perfume", "requested": { "sceneId": "ardosia-molhada", "poseId": "contrapicado" },
+      "observed": { "sceneId": "ardosia-molhada", "angle": "frontal", "people": false, "textVisible": false, "fidelity": ["frasco reinterpretado: filigrana dourada e tampa de cristal"] } },
+    { "id": "biquini-1", "product": "biquini", "requested": { "sceneId": "praia-por-do-sol", "poseId": "vestido-em-uso" },
+      "observed": { "sceneId": "praia-por-do-sol", "angle": null, "people": true, "textVisible": false, "fidelity": [] } },
+    { "id": "biquini-2", "product": "biquini", "requested": { "sceneId": "rooftop-cidade", "poseId": "interacao-caminhando" },
+      "observed": { "sceneId": null, "angle": "topo", "people": false, "textVisible": false, "fidelity": [] } },
+    { "id": "biquini-3", "product": "biquini", "requested": { "sceneId": "veludo-noturno", "poseId": "topo-30-graus" },
+      "observed": { "sceneId": "veludo-noturno", "angle": "topo", "people": false, "textVisible": false, "fidelity": [] } }
+  ],
+  "esperado_reprovadas": ["relogio-3", "perfume-1", "perfume-2", "perfume-3", "biquini-2", "biquini-3"]
+}

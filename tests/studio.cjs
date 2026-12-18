@@ -465,7 +465,7 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
         if (p.blocked) { blockedAt = i; break; }
         seq.push(p.scene.id); h.push({ sceneId: p.scene.id, poseId: p.pose.id });
       }
-      const semPessoas = po.filter((p) => !p.people).length; ok("V7: ao esgotar o limite do produto (cenários ou posições sem pessoas), o motor bloqueia antes de cobrar (com motivo)", blockedAt === Math.min(sc.length, semPessoas) && /ESGOTAD/.test(E.pickPhotoScene({ history: h }).reason), { blockedAt, cenarios: sc.length, posicoesSemPessoas: semPessoas });
+      const semPessoas = po.filter((p) => !p.people).length; ok("V7: ao esgotar o limite do produto (cenários ou posições sem pessoas), o motor bloqueia antes de cobrar (com motivo)", blockedAt === Math.min(sc.length, new Set(po.filter((p) => !p.people).map((p) => E.poseFamily(p.id))).size) && /ESGOTAD/.test(E.pickPhotoScene({ history: h }).reason), { blockedAt, cenarios: sc.length, posicoesSemPessoas: semPessoas });
       ok("V7: nenhum cenário se repete na sequência do mesmo produto", new Set(seq).size === seq.length);
       const poses = h.map((x) => x.poseId);
       ok("V7: nenhuma posição se repete na sequência do mesmo produto", new Set(poses).size === poses.length);
@@ -475,6 +475,29 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
       { const pb = E.pickPhotoScene({ history: [], seed: 0, people: true, niche: "moda praia biquíni" }), pw = E.pickPhotoScene({ history: [], seed: 0, niche: "relógio masculino" }); ok("V7: direção personalizada: biquíni recebe cenário de praia/moda e relógio recebe cenário compatível", /praia|moda|veludo|seda/.test(pb.scene.id) && pb.fit === true && pw.fit === true && E.photoFitOk !== false && /titanio|cockpit|oficina|boutique|marmore|veludo|lago|galeria|garagem|rua|estacao|biblioteca|hotel|arquitetura|loft/.test(pw.scene.id), { biquini: pb.scene.id, relogio: pw.scene.id }); }
       ok("V7: cenário e posição escolhidos entram no prompt enviado ao modelo", pa.includes("PHOTO SCENE (titanio-escovado)") && pa.includes("PRODUCT POSITION (plongee-superior)"));
       ok("V7: sem cenário/posição explícitos, o prompt não recebe a seção fotográfica", !E.adPlatePrompt({ fmt: "9:16", niche: "relógio" }).includes("PHOTO SCENE ("));
+    }
+    // ── V9: obediência visual, antirrepetição por ângulo e contexto ──
+    {
+      const pc = E.adPlatePrompt({ fmt: "9:16", niche: "moda praia biquíni", human: "adult", sceneId: "rooftop-cidade", poseId: "interacao-caminhando", commandIds: ["LuxuryStudioLighting"], paletteSeed: 0 });
+      ok("V9: com cenário fotográfico, o prompt não manda backdrop sólido genérico nem cenário inventado", !/clean solid colour backdrop|SCENE \(praia\)|Build a believable/.test(pc));
+      ok("V9: com pose fotográfica, o prompt não impõe produto centralizado como herói", !/centred as the hero|product centred/.test(pc) && /PRODUCT POSITION \(interacao-caminhando\)/.test(pc) && /defined by PRODUCT POSITION/.test(pc));
+      const pnp = E.adPlatePrompt({ fmt: "9:16", niche: "perfume", human: "none", paletteSeed: 0 });
+      ok("V9: sem cenário fotográfico, a composição padrão e o cenário genérico continuam como antes", /SCENE \(/.test(pnp) && /COMPOSITION \(/.test(pnp));
+      const fam = new Set(E.PHOTO_POSES.filter((p) => !p.people).map((p) => E.poseFamily(p.id)));
+      ok("V9: poses sem pessoa estão agrupadas em famílias de ângulo (≥ 8)", fam.size >= 8, fam.size);
+      ok("V9: duas poses da mesma família de ângulo são recusadas (ANGULO_REPETIDO) antes da cobrança", E.photoRepeatIssue([{ sceneId: "x", poseId: "plongee-superior" }], null, E.photoPoseById("topo-30-graus")) === "ANGULO_REPETIDO");
+      { const h = []; const fams = []; for (let i = 0; i < 40; i++) { const p = E.pickPhotoScene({ history: h, seed: i, people: false, niche: "perfume" }); if (p.blocked) break; fams.push(E.poseFamily(p.pose.id)); h.push({ sceneId: p.scene.id, poseId: p.pose.id }); }
+        ok("V9: nenhum produto recebe duas poses da mesma família de ângulo na sequência", new Set(fams).size === fams.length, fams.length); }
+      { const h = []; const cats = []; for (let i = 0; i < 8; i++) { const p = E.pickPhotoScene({ history: h, seed: i, people: false, niche: "perfume" }); if (p.blocked) break; cats.push(E.photoSceneById(p.scene.id).cat); h.push({ sceneId: p.scene.id, poseId: p.pose.id }); }
+        ok("V9: o contexto (categoria de cenário) varia nas primeiras criações do produto", new Set(cats).size >= 4, { categorias: new Set(cats).size, total: cats.length }); }
+      { const fx = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "studio-v9-nove-imagens.json"), "utf8"));
+        const ra = E.auditBatch(fx.itens); const got = ra.results.filter((x) => x.verdict === "reprovada").map((x) => x.id).sort().join(","); const exp = fx.esperado_reprovadas.slice().sort().join(",");
+        ok("V9: teste gratuito nas 9 imagens existentes: auditoria reprova exatamente as imagens com desobediência ou repetição", got === exp, { reprovadas: got, esperado: exp }); }
+      { const mig = fs.readFileSync(path.join(ROOT, "supabase", "nx_studio_history.sql"), "utf8");
+        ok("V9: migração do histórico preparada com RLS, sem policy pública e com rollback (não aplicada)", /enable row level security/.test(mig) && !/create policy/i.test(mig) && fs.existsSync(path.join(ROOT, "supabase", "nx_studio_history_rollback.sql"))); }
+      ok("V9: auditoria não regenera nem chama serviço pago", E.auditBatch([{ id: "x", product: "p", requested: {}, observed: {} }]).regeneracaoAutomatica === false);
+      const aud = E.auditBatch([]);
+      ok("V9: auditoria pura disponível e sem itens = sem reprovação", Array.isArray(aud.results) && aud.results.length === 0 && aud.reprovadas === 0);
     }
     // ── V8: catálogo ampliado, nomes em português, modo automático com rotação e conflitos ──
     {

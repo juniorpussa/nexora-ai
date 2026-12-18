@@ -356,10 +356,36 @@
   // Prompt de PLACA VISUAL (sem texto). Headline, benefícios e CTA são desenhados pelo app, editáveis sem nova geração.
   // Vale para qualquer produto, nicho, público e plataforma.
   // Cláusula com coordenadas (% do quadro) das áreas de texto: o produto deve ficar FORA delas.
-  function zoneClause(comp) {
+  // ───────── V9 · auditoria de obediência e repetição (PURA, sem chamada paga, sem regeneração) ─────────
+  // Entrada: itens com o PEDIDO (sceneId, poseId, commandIds) e o OBSERVADO na imagem (sceneId reconhecido ou null,
+  // angle = família de ângulo observada, people, textVisible, fidelity[] = notas de fidelidade). Os IDs diferentes ou hashes
+  // isolados NÃO são prova de diversidade: a decisão usa o que foi observado na imagem.
+  // Saída: reprovada (desobediência ou repetição) | atencao (revisão humana) | sem_pendencias_tecnicas (NÃO é aprovação).
+  function auditBatch(items) {
+    var list = Array.isArray(items) ? items : [];
+    var seen = {}; // por produto: cenários e ângulos já observados
+    var results = list.map(function (it) {
+      var rq = it.requested || {}, ob = it.observed || {}, key = String(it.product || ""), motivos = [], atencao = [];
+      seen[key] = seen[key] || { scenes: [], angles: [] };
+      var sc = photoSceneById(rq.sceneId || ""), pz = photoPoseById(rq.poseId || "");
+      if (sc && ob.sceneId !== sc.id) motivos.push("DESOBEDIENCIA_CENARIO: pedido " + sc.id + ", observado " + (ob.sceneId || "outro cenário"));
+      if (pz && !pz.people && ob.angle !== poseFamily(pz.id)) motivos.push("DESOBEDIENCIA_POSE: pedido ângulo " + poseFamily(pz.id) + ", observado " + (ob.angle || "outro"));
+      if (pz && pz.people && ob.people !== true) motivos.push("DESOBEDIENCIA_POSE: pose com pessoa pedida, sem pessoa observada");
+      if (ob.sceneId && seen[key].scenes.indexOf(ob.sceneId) >= 0) motivos.push("REPETICAO_CENARIO: " + ob.sceneId + " já usado neste produto");
+      if (!ob.people && ob.angle && seen[key].angles.indexOf(ob.angle) >= 0) motivos.push("REPETICAO_ANGULO: ângulo " + ob.angle + " já usado neste produto");
+      if (Array.isArray(ob.fidelity) && ob.fidelity.length) atencao = atencao.concat(ob.fidelity.map(function (f) { return "FIDELIDADE: " + f; }));
+      if (ob.textVisible) atencao.push("TEXTO_VISIVEL: conferir se é do produto original (nunca texto inventado)");
+      if (ob.sceneId) seen[key].scenes.push(ob.sceneId);
+      if (!ob.people && ob.angle) seen[key].angles.push(ob.angle);
+      var verdict = motivos.length ? "reprovada" : atencao.length ? "atencao" : "sem_pendencias_tecnicas";
+      return { id: it.id, product: key, verdict: verdict, motivos: motivos, atencao: atencao };
+    });
+    return { results: results, reprovadas: results.filter(function (r) { return r.verdict === "reprovada"; }).length, atencao: results.filter(function (r) { return r.verdict === "atencao"; }).length, regeneracaoAutomatica: false, nota: "Sem pendências técnicas NÃO é aprovação: a homologação exige aprovação visual humana." };
+  }
+  function zoneClause(comp, keepPlacement) {
     var pc = function (v) { return Math.round(v * 100); };
     var r = function (a) { return "x " + pc(a[0]) + "%-" + pc(a[0] + a[2]) + "%, y " + pc(a[1]) + "%-" + pc(a[1] + a[3]) + "%"; };
-    return "TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area " + r(comp.zone.head) + "; call-to-action area " + r(comp.zone.cta) + ". The product sits entirely in the remaining space (" + comp.placement.prompt + ").";
+    return "TEXT AREAS MUST STAY EMPTY (no product, no shadow of the product, no bright element): headline area " + r(comp.zone.head) + "; call-to-action area " + r(comp.zone.cta) + ". The product sits entirely in the remaining space " + (keepPlacement === false ? "in the position defined by PRODUCT POSITION." : "(" + comp.placement.prompt + ").");
   }
   function adPlatePrompt(b) {
     b = b || {};
@@ -382,14 +408,14 @@
     return [
       "ROLE: senior international advertising art director and commercial photographer. Create ONE finished, photorealistic advertising photograph for a " + (b.platform || "social media") + " ad, " + f.w + "x" + f.h + " aspect (" + b.fmt + ").",
       "PRODUCT FIDELITY (highest priority): the attached photograph is the ONLY reference for the product. Reproduce the exact product: same shape, proportions, colours, materials, finish, logo, label and component count. Show EXACTLY ONE unit of the product. Do not duplicate, mirror, ghost, float, morph, add parts or deform it. The product rests on a real contact surface with a natural contact shadow.",
-      "PRODUCT CATEGORY: " + (b.niche || "general consumer product") + ". Audience: " + (b.audience || "general consumers") + ". Build a believable, contextual scene that fits this category and audience.",
-      "SCENE (" + scen.id + "): " + scen.prompt + ". ART DIRECTION: " + st.prompt + ". Colour palette: " + pal.scene + ". " + (toks.length ? toks.join("; ") + ". " : "") + "Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.",
+      "PRODUCT CATEGORY: " + (b.niche || "general consumer product") + ". Audience: " + (b.audience || "general consumers") + (scn ? ". The PHOTO SCENE below is the only setting: do not invent another location, studio sweep or backdrop." : ". Build a believable, contextual scene that fits this category and audience."),
+      (scn ? "ART DIRECTION: premium commercial advertising photography, no generic backdrop. Colour palette: " : "SCENE (" + scen.id + "): " + scen.prompt + ". ART DIRECTION: " + st.prompt + ". Colour palette: ") + pal.scene + ". " + (toks.length ? toks.join("; ") + ". " : "") + "Premium commercial lighting: soft key light, gentle rim light, controlled shadows, high dynamic range, realistic colour. Shot like a Sony A7 IV with an 85mm f/1.4 lens, shallow depth of field. Never a dark pedestal or gold trim unless the scene calls for it.",
       "QUALITY BAR: premium commercial advertising photography at the level of top fashion and beauty campaigns: realistic materials and skin-like textures where present, controlled specular highlights, clean and believable shadows, rich but natural colour, sharp focus on the product, restrained and persuasive mood, no clutter.",
       cmd,
       [photoTxt, poseTxt].filter(Boolean).join(" ") || null,
       human ? "HUMAN MODEL: " + human : "NO PEOPLE, NO HANDS in this image.",
       "NO TEXT: do not render any text, letters, numbers, prices, labels, logos or watermarks anywhere in the image. Leave clean, uncluttered areas: the upper part of the frame (about " + pct(z.top) + "% from the top) and the lower part (below " + pct(z.bottom) + "%) must stay simple so that headline and call-to-action can be placed there later.",
-      "COMPOSITION (" + comp.id + "): " + comp.prompt + ". Never crop the product; no element touching the frame edges. " + zoneClause(comp),
+      (scn && pz ? "COMPOSITION: defined by PRODUCT POSITION (" + pz.id + "), not by a default centred hero. " : "COMPOSITION (" + comp.id + "): " + comp.prompt + ". ") + "Never crop the product; no element touching the frame edges. " + zoneClause(comp, !(scn && pz)),
       "NEGATIVE: duplicate product, extra product units, floating product, deformed product, wrong colours, any text or letters, watermark, price tag, stock-photo look, dark pedestal, gold podium, blurry image, low resolution, extra fingers, unrealistic reflections, cropped product."
     ].filter(Boolean).join("\n\n");
   }
@@ -837,11 +863,24 @@
   function photoFit(scene, niche) { var re = PHOTO_FIT[scene.id]; return !!(re && niche && re.test(String(niche))); }
   function photoSceneById(id) { return allPhotoScenes().filter(function (s) { return s.id === id; })[0] || null; }
   function photoPoseById(id) { return PHOTO_POSES.filter(function (p) { return p.id === id; })[0] || null; }
+  // Famílias de ângulo/perspectiva: duas poses da mesma família são o mesmo ângulo para o produto (V9).
+  var POSE_FAMILY = {
+    "frontal-centrado": "frontal", "frontal-baixa": "frontal", "meia-altura-apoio": "frontal",
+    "perfil-lateral": "lateral", "lateral-alto-contraste": "lateral",
+    "tres-quartos": "tres-quartos", "angulo-30": "tres-quartos", "diagonal-inclinado": "tres-quartos",
+    "plongee-superior": "topo", "topo-30-graus": "topo", "flat-lay-topo": "topo",
+    "contrapicado": "contrapicado", "encostado-borda": "contrapicado",
+    "macro-detalhe": "macro", "detalhe-base": "macro", "close-acabamento": "macro",
+    "traseira": "traseira", "perspectiva-profunda": "perspectiva", "compressao-teleobjetiva": "perspectiva",
+    "contraluz-silhueta": "contraluz", "deitado-horizontal": "deitado"
+  };
+  function poseFamily(id) { return POSE_FAMILY[id] || (id ? "outra:" + id : ""); }
   // Bloqueia repetição de cenário ou posição para o MESMO produto (history: [{sceneId, poseId}])
   function photoRepeatIssue(history, scene, pose) {
     var h = Array.isArray(history) ? history : [];
     if (scene && h.some(function (x) { return x && x.sceneId === scene.id; })) return "CENARIO_REPETIDO";
     if (pose && h.some(function (x) { return x && x.poseId === pose.id; })) return "POSICAO_REPETIDA";
+    if (pose && !pose.people && h.some(function (x) { var hp = x && photoPoseById(x.poseId); return hp && !hp.people && poseFamily(hp.id) === poseFamily(pose.id); })) return "ANGULO_REPETIDO";
     return null;
   }
   // Escolhe cenário e posição ainda não usados para o produto. Sem opção disponível ⇒ bloqueado (nada é cobrado).
@@ -851,7 +890,8 @@
     var usedS = hist.map(function (x) { return x && x.sceneId; }), usedP = hist.map(function (x) { return x && x.poseId; });
     var people = !!opts.people, start = Math.abs(Math.floor(Number(opts.seed) || 0));
     var scenes = allPhotoScenes().filter(function (s) { return usedS.indexOf(s.id) < 0; });
-    var poses = PHOTO_POSES.filter(function (p) { return usedP.indexOf(p.id) < 0 && (!p.people || people); });
+    var usedFam = usedP.map(function (id) { var up = photoPoseById(id); return up && !up.people ? poseFamily(up.id) : null; }).filter(Boolean);
+    var poses = PHOTO_POSES.filter(function (p) { return usedP.indexOf(p.id) < 0 && (!p.people || people) && (p.people || usedFam.indexOf(poseFamily(p.id)) < 0); });
     if (!scenes.length) return { blocked: true, reason: "CENARIOS_ESGOTADOS: todos os " + allPhotoScenes().length + " cenários já foram usados para este produto. Crie um novo ambiente antes de gerar." };
     if (!poses.length) return { blocked: true, reason: "POSICOES_ESGOTADAS: todas as posições disponíveis já foram usadas para este produto." };
     // pontuação: quantas palavras do nicho o cenário combina (ex.: "moda praia" pontua mais em praia-por-do-sol)
@@ -860,6 +900,9 @@
     var best = scenes.map(score).reduce(function (m, v) { return Math.max(m, v); }, 0);
     var fit = best > 0 ? scenes.filter(function (sc) { return score(sc) === best; }) : [];
     var pool = fit.length ? fit : scenes;
+    var usedCat = usedS.map(function (id) { var sc = photoSceneById(id); return sc ? sc.cat : null; });
+    var fresh = pool.filter(function (sc) { return usedCat.indexOf(sc.cat) < 0; });
+    if (fresh.length) pool = fresh; // contexto: prefere categoria de cenário ainda não usada para este produto
     return { blocked: false, scene: pool[start % pool.length], pose: poses[start % poses.length], fit: fit.length > 0 };
   }
 
@@ -1034,7 +1077,7 @@
     AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor,
     familyFor: familyFor, AD_FAMILIES: AD_FAMILIES, typoById: typoById, AD_EFFECTS: AD_EFFECTS, buildSeal: buildSeal, REFRAME_OPTS: REFRAME_OPTS, transformBox: transformBox, segmentPlate: segmentPlate,
     AD_MODELS: AD_MODELS, AD_MODEL_CATEGORIES: AD_MODEL_CATEGORIES, modelById: modelById, humanFor: humanFor,
-    PHOTO_SCENES: PHOTO_SCENES, PHOTO_SCENES_DYN: PHOTO_SCENES_DYN, allPhotoScenes: allPhotoScenes, PHOTO_FIT: PHOTO_FIT,
+    poseFamily: poseFamily, POSE_FAMILY: POSE_FAMILY, auditBatch: auditBatch, PHOTO_SCENES: PHOTO_SCENES, PHOTO_SCENES_DYN: PHOTO_SCENES_DYN, allPhotoScenes: allPhotoScenes, PHOTO_FIT: PHOTO_FIT,
     CINE_PT: CINE_PT, CINE_CAT_PT: CINE_CAT_PT, commandPt: commandPt, commandCatPt: commandCatPt, commandConflicts: commandConflicts, autoCommandIds: autoCommandIds, CINE_EXCL: CINE_EXCL, PHOTO_POSES: PHOTO_POSES, photoSceneById: photoSceneById, photoPoseById: photoPoseById, photoRepeatIssue: photoRepeatIssue, pickPhotoScene: pickPhotoScene,
     CINE_COMMANDS: CINE_COMMANDS, CINE_IDS: CINE_IDS, commandsFor: commandsFor, cleanCommandIds: cleanCommandIds, commandPrompt: commandPrompt,
     AD_ICONS: AD_ICONS, AD_NETWORKS: AD_NETWORKS, CTA_ICON: CTA_ICON, buildContact: buildContact, extractPalette: extractPalette, suggestCtaColor: suggestCtaColor,
