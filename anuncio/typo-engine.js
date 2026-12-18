@@ -39,7 +39,7 @@
   var DIRECTIONS = {
     luxo_dourado: { titulo: "Luxo dourado", apoio: { fam: "NX Bodoni", w: 700, metal: "champagne", caps: true },
       gancho: { fam: "NX Bodoni", w: 800, metal: "gold", caps: true }, sub: { fam: "NX Cormorant", w: 600 },
-      tilt: -4, pincelada: { rgb: [40, 6, 14], alpha: 0.55, h: 0.9 }, sublinhado: true, ratioApoio: 0.66 },
+      tilt: -4, pincelada: { rgb: [40, 6, 14], alpha: 0.55, h: 0.9 }, sublinhado: true, ratioApoio: 0.68 },
     editorial_classico: { titulo: "Editorial clássico", apoio: { fam: "NX Playfair", w: 700, metal: "champagne", caps: true },
       gancho: { fam: "NX Playfair", w: 900, metal: "champagne", caps: true }, sub: { fam: "NX Cormorant", w: 500 },
       tilt: -2, pincelada: null, sublinhado: false, ratioApoio: 0.70 },
@@ -187,7 +187,8 @@
     if (!head && !(opts.linhas && opts.linhas.length)) return { ok: false, motivo: "headline vazia" };
     if (sub && sub.split(/\s+/).filter(Boolean).length > 12) return { ok: false, motivo: "subheadline com mais de 12 palavras" };
     if (D.apoio.caps) head = head.toUpperCase();
-    var maxW = W * 0.80;
+    // V26: largura útil 87% (margem lateral 6,5%, acima do mínimo de 6%) para a headline maior
+    var maxW = W * 0.87;
     // faixa de texto: 30% no 9:16 e 4:5; formatos quadrados/horizontais podem pedir faixa maior (opts.faixa)
     var bandTop = MARGIN.top * H, bandBottom = (opts.faixa || MARGIN.band) * H;
     var fGancho = D.gancho, fApoio = D.apoio, fSub = D.sub;
@@ -203,11 +204,13 @@
       var two = lines.length === 2;
       var widthOk = lines.every(function (l, idx) { return textW(ctx, l, two && idx === 0 ? fApoio : fGancho, two && idx === 0 ? sA : sG) <= maxW; });
       if (!widthOk) continue;
-      var gap = S * 0.12;
+      // V26: respiro entre linhas proporcional ao corpo (≈ +18 px em 9:16; medido sem encostar)
+      var gap = S * 0.49;
       var topLocal = two ? -(CAP * sG + gap + CAP * sA) : -CAP * sG;
       var bottomLocal = (D.sublinhado ? S * 0.30 + S * 0.12 : S * 0.10);
       var tiltRad = D.tilt * Math.PI / 180;
-      var allowance = Math.max(4, ARC_FRAC * maxW) + Math.sin(Math.abs(tiltRad)) * (maxW / 2) + S * 0.05;
+      // V26: folga do topo medida (a inclinação já sobe só metade da largura útil; o restante vira respiro)
+      var allowance = Math.max(4, ARC_FRAC * maxW) + Math.sin(Math.abs(tiltRad)) * (maxW / 2) * 0.4 + S * 0.05;
       var blockH = allowance + (bottomLocal - topLocal) + allowance * 0.2;
       var subSize = 0;
       if (sub) {
@@ -216,7 +219,7 @@
         }
         if (!subSize) continue;
       }
-      var subH = sub ? S * 0.22 + subSize * 1.25 : 0;
+      var subH = sub ? S * 0.12 + subSize * 1.25 : 0;
       if (bandTop + blockH + subH > bandBottom) continue; // não cabe na faixa: tenta menor S
       layout = { S: S, sA: sA, sG: sG, lines: lines, two: two, gap: gap, topLocal: topLocal, bottomLocal: bottomLocal,
         allowance: allowance, subSize: subSize, subH: subH, tiltRad: tiltRad };
@@ -264,7 +267,7 @@
     ctx.restore();
 
     // 5) subheadline horizontal
-    var subTop = oy + (L.bottomLocal) + L.S * 0.22;
+    var subTop = oy + (L.bottomLocal) + L.S * 0.12;
     if (sub) {
       ctx.save();
       setFont(ctx, fSub, L.subSize); ctx.textAlign = "center"; ctx.textBaseline = "top";
