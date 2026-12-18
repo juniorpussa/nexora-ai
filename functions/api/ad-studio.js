@@ -168,10 +168,10 @@ function categoryOf(product) {
 function buildPrompt({ fmt, platform, product, texts, category, highlights, typo, logoName, layout }) {
   const hl = (highlights || []).slice(0, 2);
   // V2.1 (opt-in): composição por regiões. Sem layout="v21" o prompt aprovado fica idêntico.
-  const zoneBlock = layout === "v21" ? "COMPOSITION V2.1 (mandatory): three regions. TOP (about 10% to 30% of the height): only the headline and at most one short supporting line, nothing else. MIDDLE (about 30% to 75%): only the product and its photographic setting; no text of any kind over or under the product. BOTTOM (about 75% to 85%): only the empty call-to-action button and the platform logo; the button text is added later by the system, so write nothing on it. Keep 10% top and 15% bottom safety margins and at least 30% of the frame free of advertising text. Do not add any other words." : "";
+  const zoneBlock = layout === "v21" ? "COMPOSITION V2.1 (mandatory): three regions. TOP (about 10% to 30% of the height): only the headline and at most one short supporting line, nothing else. MIDDLE (about 30% to 75%): only the product and its photographic setting; no text of any kind over or under the product. BOTTOM (about 77% to 100%): completely clear background, no button, no text, no logo; the call-to-action is added by the system afterwards. Keep 10% top and 15% bottom safety margins and at least 30% of the frame free of advertising text. Do not add any other words." : "";
   // V2.1: a CTA é desenhada de forma determinística pelo sistema (cta-overlay.js); a IA só faz o botão vazio.
   const ctaLine = layout === "v21"
-    ? "CALL TO ACTION (layout only, NO TEXT INSIDE): a premium empty button with depth, soft light, deep red finish and a fine metallic gold border, centred horizontally, spanning about 12% to 88% of the width and 76% to 84% of the height. Leave the centre of the button completely blank. If a platform logo is supplied as second reference, place it inside the left part of the button (about 12% to 26% of the width), keeping its official colours and shape."
+    ? "CALL TO ACTION: none in this image. Keep the band from 77% to 100% of the height completely clear background: no button, no text, no logo, no object. The system adds the call-to-action on that band afterwards."
     : `CALL TO ACTION (premium button with depth, light and a fine border): "${texts.cta}"`;
   // Logotipo oficial enviado como 2ª referência (somente quando o cliente o incluiu; sem ele o prompt não muda)
   const logoBlock = logoName ? `LOGO (mandatory): the second reference image is the official ${logoName} logo. Incorporate it artistically into the call-to-action area as a small branded badge or icon. Keep its shape, proportions and official colours exactly; do not redraw, recolour, distort or add any text to the logo.` : "";
@@ -417,7 +417,9 @@ export async function onRequestPost({ request, env }) {
   if (p.typography && !validateSelection(p.typography)) return fail("TIPOGRAFIA_INVALIDA", 400);
   const typo = p.typography ? resolveTypography(p.typography) : null;
   const category = categoryOf(p.product);
-  const prompt = buildPrompt({ fmt: p.fmt, platform: p.platform, product: p.product, texts: v.texts, category, highlights: p.highlights, typo: p.typography, logoName: p.logos[0] ? p.logos[0].name : "", layout: p.layout });
+  // V2.1: o logotipo e o botão são desenhados pelo sistema (cta-overlay.js); a IA NÃO recebe o logotipo.
+  const logosModel = p.layout === "v21" ? [] : p.logos;
+  const prompt = buildPrompt({ fmt: p.fmt, platform: p.platform, product: p.product, texts: v.texts, category, highlights: p.highlights, typo: p.typography, logoName: logosModel[0] ? logosModel[0].name : "", layout: p.layout });
   const size = sizeFor(p.fmt);
   const est = S.adUsd();
 
@@ -440,10 +442,10 @@ export async function onRequestPost({ request, env }) {
   if (!rsv.ok) return fail(rsv.code, rsv.status);
   const form = new FormData();
   form.append("model", DEFAULT_MODEL); form.append("prompt", prompt); form.append("size", size.req); form.append("n", "1");
-  if (p.logos.length) {
-    // 2 referências: produto + logotipo oficial (sintaxe image[] para múltiplas imagens; NÃO verificada contra a API real)
+  if (logosModel.length) {
+    // 2 referências: produto + logotipo oficial (sintaxe image[] validada no real: a rodada v8 com logotipo gerou o logo na CTA)
     form.append("image[]", dataUrlToBlob(p.ref), "produto.png");
-    form.append("image[]", dataUrlToBlob(p.logos[0].dataUrl), "logotipo.png");
+    form.append("image[]", dataUrlToBlob(logosModel[0].dataUrl), "logotipo.png");
   } else {
     form.append("image", dataUrlToBlob(p.ref), "produto.png");
   }

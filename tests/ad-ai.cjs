@@ -275,12 +275,12 @@ const orOk = (sugestoes, cost) => () => new Response(JSON.stringify({ choices: [
 
   await t("composição V2.1 é opt-in: 'plan' com layout v21 inclui as regiões; sem ele o prompt não muda", async () => {
     const noProv = { openrouter: () => { throw new Error("plan não pode chamar provedor"); }, openai: () => { throw new Error("x"); } };
-    const v21 = await call(H, { ...BASE, action: "plan", copy: { headline: "PRESENÇA QUE DESPERTA DESEJO", complement: "Sofisticação em cada detalhe.", cta: "CHAME NO WHATSAPP (11) 98727-8977" }, layout: "v21" }, ENV(), false, noProv);
+    const v21 = await call(H, { ...BASE, action: "plan", logos: [{ name: "WhatsApp", dataUrl: PNG }], copy: { headline: "PRESENÇA QUE DESPERTA DESEJO", complement: "Sofisticação em cada detalhe.", cta: "CHAME NO WHATSAPP (11) 98727-8977" }, layout: "v21" }, ENV(), false, noProv);
     assert.strictEqual(v21.status, 200); assert.ok(v21.j.prompt.includes("COMPOSITION V2.1"), "bloco de zonas ausente");
-    assert.ok(v21.j.prompt.includes("TOP (about 10% to 30%") && v21.j.prompt.includes("BOTTOM (about 75% to 85%)"));
+    assert.ok(v21.j.prompt.includes("TOP (about 10% to 30%") && v21.j.prompt.includes("BOTTOM (about 77% to 100%)"));
     const padrao = await call(H, { ...BASE, action: "plan", copy: { headline: "PRESENÇA QUE DESPERTA DESEJO", complement: "Sofisticação em cada detalhe.", cta: "Garanta o seu agora" } }, ENV(), false, noProv);
     assert.ok(!padrao.j.prompt.includes("COMPOSITION V2.1"), "prompt padrão não pode mudar");
-    assert.ok(v21.j.prompt.includes("NO TEXT INSIDE"), "botão deve ser vazio no V2.1");
+    assert.ok(v21.j.prompt.includes("completely clear") && v21.j.prompt.includes("no button, no text, no logo"), "faixa da CTA deve ficar limpa no V2.1"); assert.ok(!v21.j.prompt.includes("LOGO (mandatory)"), "logotipo não vai ao modelo no V2.1 (o sistema desenha)");
     assert.ok(!v21.j.prompt.includes("CHAME NO WHATSAPP"), "a IA não pode escrever a CTA no V2.1 (sistema desenha)");
     assert.ok(!/\(11\)\s?98727/.test(v21.j.prompt), "número nunca vai ao prompt");
     assert.strictEqual(v21.j.charged, 0); assert.strictEqual(v21.fake.rows.length, 0);

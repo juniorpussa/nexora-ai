@@ -1,94 +1,74 @@
-// NEXORA AD Studio V2.1 — CTA determinística (texto e número desenhados pelo sistema).
-// Universal: a faixa do botão é LOCALIZADA na própria peça (a IA nem sempre respeita a posição pedida);
-// sem localização segura usa a geometria relativa ao quadro (fallback, marcado no retorno).
-// Nenhum número é fixo: o texto vem das configurações do cliente.
+// NEXORA AD Studio V2.1 — CTA determinística: pílula, logotipo oficial e texto desenhados pelo sistema.
+// Geometria FIXA em frações do quadro (independe do botão que a IA desenhar, de sua cor, formato ou estilo).
+// Universal: nenhum número, cor ou produto fixo; cor e logotipo vêm das configurações do cliente.
 (function (root) {
-  // Fallback (fração do quadro): pílula de 12% a 88% da largura e de 76% a 84% da altura.
-  var PILL = { x0: 0.12, x1: 0.88, y0: 0.76, y1: 0.84 };
+  // Faixa da CTA (fração do quadro 9:16): x 12%–88%, y 77%–85%. Acima dela fica a comunicação; abaixo, margem.
+  var GEO = { x0: 0.12, x1: 0.88, y0: 0.77, y1: 0.85 };
   var FONT = "Georgia, 'Times New Roman', serif";
+  // Acabamento padrão (bordô premium). Cliente pode passar outras cores em opts.cor.
+  var COR_PADRAO = { top: "#8e1d2e", bottom: "#4a0813" };
 
-  // Vermelho profundo do botão (tolerante a sombra/brilho).
-  function isDeepRed(d, i) { var r = d[i], g = d[i + 1], b = d[i + 2]; return r > 90 && r > g * 1.9 && r > b * 1.9; }
-
-  // Localiza o botão vermelho na peça. Retorna { x0, x1, y0, y1, detectado: true } ou null.
-  function locatePill(canvas) {
-    var W = canvas.width, H = canvas.height, ctx = canvas.getContext("2d");
-    var d = ctx.getImageData(0, 0, W, H).data, cx = Math.round(W / 2);
-    // 1) linhas do botão: a maioria dos pontos amostrados entre 12% e 88% da largura é vermelho profundo
-    var rows = [];
-    for (var y = Math.round(H * 0.55); y < Math.round(H * 0.97); y++) {
-      var n = 0, t = 0;
-      for (var x = Math.round(W * 0.12); x < Math.round(W * 0.88); x += 4) { t++; if (isDeepRed(d, (y * W + x) * 4)) n++; }
-      // limiar baixo: a linha do texto dourado cobre boa parte do botão; o entorno (mármore) não é vermelho
-      rows.push({ y: y, on: n / t > 0.2 });
-    }
-    // maior agrupamento de linhas "on": tolera lacunas de até 10% da altura (a linha do texto dourado
-    // ocupa uma faixa dentro do botão; a parede vermelha fica a >12% de distância, então não se funde)
-    var tol = Math.round(H * 0.10);
-    var best = null, start = -1, gap = 0;
-    for (var i = 0; i <= rows.length; i++) {
-      var on = i < rows.length && rows[i].on;
-      if (on) { if (start < 0) start = i; gap = 0; }
-      else if (start >= 0) {
-        gap++;
-        if (gap > tol || i === rows.length) {
-          var end = i - gap;
-          if (!best || rows[end].y - rows[start].y > best.y1 - best.y0) best = { y0: rows[start].y, y1: rows[end].y };
-          start = -1; gap = 0;
-        }
-      }
-    }
-    if (!best || best.y1 - best.y0 < H * 0.04) return null;
-    // 2) largura: na faixa superior do botão (acima do texto), varre à esquerda e à direita do centro
-    var tolX = Math.round(W * 0.14); // atravessa o logotipo (≈110 px) dentro do botão
-    var yt = Math.round(best.y0 + (best.y1 - best.y0) * 0.2), x0 = cx, x1 = cx, miss = 0;
-    for (var xl = cx; xl > 0; xl--) { if (isDeepRed(d, (yt * W + xl) * 4)) { x0 = xl; miss = 0; } else if (++miss > tolX) break; }
-    miss = 0;
-    for (var xr = cx; xr < W; xr++) { if (isDeepRed(d, (yt * W + xr) * 4)) { x1 = xr; miss = 0; } else if (++miss > tolX) break; }
-    if (x1 - x0 < W * 0.4) return null;
-    return { x0: x0, x1: x1, y0: best.y0, y1: best.y1, detectado: true };
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
   }
 
-  // Tamanho máximo de fonte (px) para o texto caber na largura e na altura permitidas.
-  function fitSize(ctx, text, maxW, maxH, bold) {
+  // Maior tamanho de fonte que cabe na largura e na altura.
+  function fit(ctx, text, maxW, maxH, bold) {
     var size = Math.floor(maxH);
-    while (size > 8) {
-      ctx.font = (bold ? "bold " : "") + size + "px " + FONT;
-      if (ctx.measureText(text).width <= maxW) return size;
-      size -= 2;
-    }
+    while (size > 8) { ctx.font = (bold ? "bold " : "") + size + "px " + FONT; if (ctx.measureText(text).width <= maxW) return size; size -= 2; }
     return size;
   }
 
-  // Desenha a CTA sobre o botão. opts: { line1 (chamada), line2 (contato, opcional) }.
-  // Retorna a geometria usada (inclui `detectado`: false = fallback fixo, para revisão humana).
+  // Desenha a pílula, o logotipo (HTMLImageElement já carregado, opcional) e o texto. Retorna a geometria usada.
+  // opts: { line1 (chamada), line2 (contato, opcional), logo (imagem, opcional), cor: {top, bottom} (opcional) }
   function draw(canvas, opts) {
     opts = opts || {};
     var line1 = String(opts.line1 || "").trim(), line2 = String(opts.line2 || "").trim();
     if (!line1) return null;
     var W = canvas.width, H = canvas.height, ctx = canvas.getContext("2d");
-    var box = locatePill(canvas) || { x0: PILL.x0 * W, x1: PILL.x1 * W, y0: PILL.y0 * H, y1: PILL.y1 * H, detectado: false };
-    var bw = box.x1 - box.x0, bh = box.y1 - box.y0;
-    // texto fora da área do logotipo (à esquerda do botão)
-    var tx0 = box.x0 + bw * 0.26, tx1 = box.x1 - bw * 0.05, maxW = tx1 - tx0, cx = (tx0 + tx1) / 2;
-    var yLine1 = box.y0 + bh * 0.36, yLine2 = box.y0 + bh * 0.78;
-    var size1 = fitSize(ctx, line1, maxW, bh * 0.36, true);
-    var size2 = line2 ? fitSize(ctx, line2, maxW, bh * 0.28, false) : 0;
+    var cor = opts.cor || COR_PADRAO;
+    var px = GEO.x0 * W, pw = (GEO.x1 - GEO.x0) * W, py = GEO.y0 * H, ph = (GEO.y1 - GEO.y0) * H, r = ph / 2;
     ctx.save();
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = Math.round(size1 * 0.12); ctx.shadowOffsetY = Math.round(size1 * 0.05);
-    // dourado metálico sobre o botão escuro (acabamento da peça)
-    var g = ctx.createLinearGradient(0, yLine1 - size1 / 2, 0, yLine1 + size1 / 2);
-    g.addColorStop(0, "#fff1c2"); g.addColorStop(0.5, "#d4af37"); g.addColorStop(1, "#8a6a1f");
-    ctx.font = "bold " + size1 + "px " + FONT; ctx.fillStyle = g;
-    ctx.fillText(line1, cx, yLine1);
-    if (line2) {
-      ctx.font = size2 + "px " + FONT; ctx.fillStyle = "#fff6dc";
-      ctx.fillText(line2, cx, yLine2);
+    // sombra de contato e corpo da pílula (gradiente vertical)
+    ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = ph * 0.22; ctx.shadowOffsetY = ph * 0.10;
+    var g = ctx.createLinearGradient(0, py, 0, py + ph);
+    g.addColorStop(0, cor.top); g.addColorStop(1, cor.bottom);
+    roundRect(ctx, px, py, pw, ph, r); ctx.fillStyle = g; ctx.fill();
+    ctx.shadowColor = "transparent";
+    // aro dourado metálico
+    var ga = ctx.createLinearGradient(0, py, 0, py + ph);
+    ga.addColorStop(0, "#fff1c2"); ga.addColorStop(0.5, "#d4af37"); ga.addColorStop(1, "#7a5a16");
+    ctx.lineWidth = Math.max(2, ph * 0.035); ctx.strokeStyle = ga;
+    roundRect(ctx, px + ctx.lineWidth / 2, py + ctx.lineWidth / 2, pw - ctx.lineWidth, ph - ctx.lineWidth, r - ctx.lineWidth / 2); ctx.stroke();
+    // brilho superior (acabamento tridimensional)
+    var gh = ctx.createLinearGradient(0, py, 0, py + ph * 0.5);
+    gh.addColorStop(0, "rgba(255,255,255,0.22)"); gh.addColorStop(1, "rgba(255,255,255,0)");
+    roundRect(ctx, px + ph * 0.12, py + ph * 0.08, pw - ph * 0.24, ph * 0.44, ph * 0.22); ctx.fillStyle = gh; ctx.fill();
+    // logotipo oficial à esquerda, sem alterar proporções
+    var tx0 = px + pw * 0.05, tx1 = px + pw * 0.95;
+    if (opts.logo && opts.logo.naturalWidth) {
+      var lh = ph * 0.66, lw = lh * (opts.logo.naturalWidth / opts.logo.naturalHeight);
+      var lx = px + pw * 0.05, ly = py + (ph - lh) / 2;
+      ctx.drawImage(opts.logo, lx, ly, lw, lh);
+      tx0 = lx + lw + pw * 0.04;
     }
+    // texto: chamada (linha 1) e contato (linha 2), centralizados na área restante
+    var maxW = tx1 - tx0, cx = (tx0 + tx1) / 2;
+    var s1 = fit(ctx, line1, maxW, ph * 0.36, true), s2 = line2 ? fit(ctx, line2, maxW, ph * 0.28, false) : 0;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = s1 * 0.12; ctx.shadowOffsetY = s1 * 0.05;
+    var gt = ctx.createLinearGradient(0, py + ph * 0.3, 0, py + ph * 0.45);
+    gt.addColorStop(0, "#fff1c2"); gt.addColorStop(0.5, "#d4af37"); gt.addColorStop(1, "#9c7a24");
+    ctx.font = "bold " + s1 + "px " + FONT; ctx.fillStyle = gt;
+    ctx.fillText(line1, cx, py + ph * (line2 ? 0.36 : 0.5));
+    if (line2) { ctx.font = s2 + "px " + FONT; ctx.fillStyle = "#fff6dc"; ctx.fillText(line2, cx, py + ph * 0.74); }
     ctx.restore();
-    return { detectado: !!box.detectado, x0: tx0, x1: tx1, size1: size1, size2: size2, pillY0: box.y0, pillY1: box.y1 };
+    return { x0: px, x1: px + pw, y0: py, y1: py + ph, textoX0: tx0, textoX1: tx1, size1: s1, size2: s2, logo: !!(opts.logo && opts.logo.naturalWidth) };
   }
 
-  root.NXCtaOverlay = { draw: draw, locatePill: locatePill, PILL: PILL };
+  root.NXCtaOverlay = { draw: draw, GEO: GEO, COR_PADRAO: COR_PADRAO };
 })(typeof window !== "undefined" ? window : globalThis);

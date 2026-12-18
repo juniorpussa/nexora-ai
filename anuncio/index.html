@@ -384,6 +384,10 @@
     var stepKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
     var runKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
     $("aiGen").disabled = true; $("aiMsg").textContent = "Gerando (pode levar até 3 minutos)…";
+    // logotipo oficial da plataforma (desenhado pelo sistema na CTA V2.1; não é enviado ao modelo nesse modo)
+    var lgSrc = (window.NXLogoCache || {})[ctaPlat()], lgImg = null;
+    if (lgSrc) { lgImg = new Image(); lgImg.src = lgSrc; }
+    window.__ctaLogoImg = lgImg;
     aiCall("generate", { stepKey: stepKey, runId: runKey, refDataUrl: refDataUrl() }).then(function (r) {
       $("aiGen").disabled = false;
       if (r.status !== 200) { $("aiMsg").textContent = "Não gerado: " + (r.data.code || r.status) + " (nenhuma imagem entregue)"; return; }
@@ -396,7 +400,8 @@
         // V2.1: CTA e número desenhados pelo sistema sobre o botão vazio (determinístico; só se o cliente marcou)
         if ($("ctaOverlay").checked && window.NXCtaOverlay) {
           var wv = waState();
-          NXCtaOverlay.draw(cvF, { line1: state.layers.cta.text, line2: wv.ok && wv.showNum ? wv.wa.exibicao.replace(/^\+\d+\s*/, "") : "" });
+          var lg = window.__ctaLogoImg && window.__ctaLogoImg.complete && window.__ctaLogoImg.naturalWidth ? window.__ctaLogoImg : null;
+          NXCtaOverlay.draw(cvF, { line1: state.layers.cta.text, line2: wv.ok && wv.showNum ? wv.wa.exibicao.replace(/^\+\d+\s*/, "") : "", logo: lg });
         }
         var out = $("aiOut"); out.src = cvF.toDataURL("image/png"); out.style.display = "block";
         // Clique real: a peça abre o destino da CTA em nova aba. A URL não aparece na imagem nem como texto.
