@@ -165,8 +165,10 @@ function categoryOf(product) {
 }
 
 /* ───── prompt do modo publicitário (inglês para o layout; textos exatos em português) ───── */
-function buildPrompt({ fmt, platform, product, texts, category, highlights, typo, logoName }) {
+function buildPrompt({ fmt, platform, product, texts, category, highlights, typo, logoName, layout }) {
   const hl = (highlights || []).slice(0, 2);
+  // V2.1 (opt-in): composição por regiões. Sem layout="v21" o prompt aprovado fica idêntico.
+  const zoneBlock = layout === "v21" ? "COMPOSITION V2.1 (mandatory): three regions. TOP (about 10% to 30% of the height): only the headline and at most one short supporting line, nothing else. MIDDLE (about 30% to 75%): only the product and its photographic setting; no text of any kind over or under the product. BOTTOM (about 75% to 85%): only the call-to-action button with the platform logo and the contact text, exactly as given. Keep 10% top and 15% bottom safety margins and at least 30% of the frame free of advertising text. Do not add any other words." : "";
   // Logotipo oficial enviado como 2ª referência (somente quando o cliente o incluiu; sem ele o prompt não muda)
   const logoBlock = logoName ? `LOGO (mandatory): the second reference image is the official ${logoName} logo. Incorporate it artistically into the call-to-action area as a small branded badge or icon. Keep its shape, proportions and official colours exactly; do not redraw, recolour, distort or add any text to the logo.` : "";
   // Bloco tipográfico SÓ entra quando o cliente escolheu estilo; sem ele o prompt aprovado fica idêntico.
@@ -183,6 +185,7 @@ function buildPrompt({ fmt, platform, product, texts, category, highlights, typo
     hlLine,
     `PLACEMENT: put the texts only in free areas. Never cover any person's face, the product, its labels, markings or important details. Respect the platform safe areas: keep the headline and CTA away from the top 14% and bottom 27% of the frame.`,
     `Product context for the copy, not to be printed: ${clean(product.productName)}; ${(product.benefits || []).join("; ")}.`,
+    zoneBlock,
     logoBlock,
     typoBlock
   ].filter(Boolean).join("\n");
@@ -218,7 +221,7 @@ function parseBody(body) {
   const typography =body.typography && typeof body.typography === "object"
     ? { typeface: clean(body.typography.typeface), finish: clean(body.typography.finish), direction: clean(body.typography.direction) }
     : null;
-  return { logos, typography, fmt, platform, destination, product, copy, whatsapp: String(body.whatsapp || ""), highlights:(Array.isArray(body.highlights) ? body.highlights : []).map((w) => clean(w).slice(0, 40)).filter(Boolean).slice(0, 2), stepKey: String(body.stepKey || ""), runId: String(body.runId || ""), ref: body.refDataUrl };
+  return { logos, typography, fmt, platform, destination, product, copy, whatsapp: String(body.whatsapp || ""), highlights:(Array.isArray(body.highlights) ? body.highlights : []).map((w) => clean(w).slice(0, 40)).filter(Boolean).slice(0, 2), stepKey: String(body.stepKey || ""), runId: String(body.runId || ""), ref: body.refDataUrl, layout: body.layout === "v21" ? "v21" : "" };
 }
 
 /* ───── sugestão de textos por IA (modelo de linguagem do projeto via OpenRouter) ─────
@@ -410,7 +413,7 @@ export async function onRequestPost({ request, env }) {
   if (p.typography && !validateSelection(p.typography)) return fail("TIPOGRAFIA_INVALIDA", 400);
   const typo = p.typography ? resolveTypography(p.typography) : null;
   const category = categoryOf(p.product);
-  const prompt = buildPrompt({ fmt: p.fmt, platform: p.platform, product: p.product, texts: v.texts, category, highlights: p.highlights, typo: p.typography, logoName: p.logos[0] ? p.logos[0].name : "" });
+  const prompt = buildPrompt({ fmt: p.fmt, platform: p.platform, product: p.product, texts: v.texts, category, highlights: p.highlights, typo: p.typography, logoName: p.logos[0] ? p.logos[0].name : "", layout: p.layout });
   const size = sizeFor(p.fmt);
   const est = S.adUsd();
 

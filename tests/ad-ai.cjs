@@ -273,6 +273,16 @@ const orOk = (sugestoes, cost) => () => new Response(JSON.stringify({ choices: [
     } finally { globalThis.fetch = real; }
   });
 
+  await t("composição V2.1 é opt-in: 'plan' com layout v21 inclui as regiões; sem ele o prompt não muda", async () => {
+    const noProv = { openrouter: () => { throw new Error("plan não pode chamar provedor"); }, openai: () => { throw new Error("x"); } };
+    const v21 = await call(H, { ...BASE, action: "plan", copy: { headline: "PRESENÇA QUE DESPERTA DESEJO", complement: "Sofisticação em cada detalhe.", cta: "CHAME NO WHATSAPP (11) 98727-8977" }, layout: "v21" }, ENV(), false, noProv);
+    assert.strictEqual(v21.status, 200); assert.ok(v21.j.prompt.includes("COMPOSITION V2.1"), "bloco de zonas ausente");
+    assert.ok(v21.j.prompt.includes("TOP (about 10% to 30%") && v21.j.prompt.includes("BOTTOM (about 75% to 85%)"));
+    const padrao = await call(H, { ...BASE, action: "plan", copy: { headline: "PRESENÇA QUE DESPERTA DESEJO", complement: "Sofisticação em cada detalhe.", cta: "Garanta o seu agora" } }, ENV(), false, noProv);
+    assert.ok(!padrao.j.prompt.includes("COMPOSITION V2.1"), "prompt padrão não pode mudar");
+    assert.strictEqual(v21.j.charged, 0); assert.strictEqual(v21.fake.rows.length, 0);
+  });
+
   console.log(`\nad-ai: ${pass} ok, ${fail} falha(s)`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log("ERRO: " + (e.stack || e.message)); process.exit(1); });
