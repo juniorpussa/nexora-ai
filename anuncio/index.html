@@ -108,6 +108,12 @@
   <div class="row"><input type="file" id="logoFile" accept="image/png,image/*"><label style="margin:0"><input type="checkbox" id="lgOn"> exibir</label></div>
   <label><input type="checkbox" id="ovOn"> sobreposição de legibilidade</label>
 
+  <h2>Peça publicitária com IA (modo principal)</h2>
+  <div class="muted">O modelo de imagem incorpora os textos escolhidos à foto do produto. Verificação gratuita primeiro; a geração só acontece com confirmação e custo exibido.</div>
+  <div class="row"><button id="aiPlan">Verificar textos (gratuito)</button><button class="primary" id="aiGen">Gerar peça (cobra créditos)</button></div>
+  <div id="aiMsg" class="muted"></div>
+  <pre id="aiPrompt" class="muted" style="white-space:pre-wrap;display:none;max-height:200px;overflow:auto"></pre>
+
   <h2>Verificação</h2>
   <div id="issues"></div>
   <div class="muted" id="design"></div>
@@ -124,7 +130,8 @@
   <div class="muted">O JSON guarda textos, posições e estilo, nunca a imagem.</div>
 </aside>
 <main>
-  <canvas id="cv" width="1080" height="1920"></canvas>
+  <img id="aiOut" alt="Peça publicitária gerada" style="max-width:100%;height:auto;display:none;box-shadow:0 8px 30px rgba(0,0,0,.5)">
+  <canvas id="cv" width="1080" height="1920" style="display:none"></canvas>
   <div class="muted" id="status">Escolha uma imagem para começar.</div>
 </main>
 
@@ -200,9 +207,11 @@
   function commit(next) { hist.push(next); state = next; fillForm(); draw(); }
   function edit(layer, patch) { commit(A.editLayer(state, layer, patch)); }
 
+  // Sobreposição por canvas DESATIVADA no fluxo automático (reprovada na avaliação visual).
+  var LEGACY_CANVAS = false;
   function draw() {
     if (!img || !state) return;
-    lastReport = R.renderAd($("cv"), img, state, { logoImg: state.layers.logo.enabled ? logoImg : null });
+    if (LEGACY_CANVAS) lastReport = R.renderAd($("cv"), img, state, { logoImg: state.layers.logo.enabled ? logoImg : null });
     var issues = A.qualityIssues(state, state.product);
     if (state.design && state.design.sobreposicao) issues.push({ layer: "composicao", type: "sobreposicao_sujeito", detail: "texto sobre área de maior detalhe; escolha outro layout ou reposicione" });
     lastReport.overflow.forEach(function (o) { issues.push({ layer: "composicao", type: "ajustar", detail: o }); });
@@ -277,6 +286,60 @@
     download("nexora-anuncio-estado.json", "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(copy, null, 2)));
   };
 
+  // ───── Modo publicitário com IA (fluxo principal) ─────
+  function token() {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (/^sb-.*-auth-token$/.test(k)) { try { return JSON.parse(localStorage.getItem(k)).access_token || ""; } catch (_) {} }
+    }
+    return "";
+  }
+  function refDataUrl() {
+    var c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext("2d").drawImage(img, 0, 0);
+    return c.toDataURL("image/jpeg", 0.92); // foto original do produto (somente leitura)
+  }
+  function aiBody() {
+    var L = state.layers;
+    return {
+      fmt: state.format, platform: state.platform, destination: L.cta.dest || "loja",
+      productName: state.product.productName, benefits: state.product.benefits, niche: state.product.niche,
+      whatsapp: L.whatsapp.number || "", highlights: L.headline.highlights || [],
+      copy: { headline: L.headline.text, complement: L.complement.text, cta: L.cta.text }
+    };
+  }
+  function aiCall(action, extra) {
+    var b = Object.assign({ action: action }, aiBody(), extra || {});
+    var headers = { "Content-Type": "application/json", Authorization: "Bearer " + token() };
+    if (action === "generate") headers["x-nx-intent"] = "user";
+    return fetch("/api/ad-studio", { method: "POST", headers: headers, body: JSON.stringify(b) }).then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); });
+  }
+  function aiShowPrompt(text) { var p = $("aiPrompt"); p.style.display = "block"; p.textContent = text; }
+  $("aiPlan").onclick = function () {
+    if (!state) return;
+    $("aiMsg").textContent = "Verificando textos (gratuito)…";
+    aiCall("plan").then(function (r) {
+      if (r.status !== 200) { $("aiMsg").textContent = "Erro: " + (r.data.code || r.status); return; }
+      var v = r.data.validation;
+      $("aiMsg").innerHTML = v.ok ? '<span class="ok">Textos aprovados nas verificações. Custo previsto: US$ ' + r.data.estimateUsd + ' (teto de planejamento).</span>'
+        : v.issues.map(function (i) { return '<div class="issue">' + esc(i.layer) + " · " + esc(i.type) + (i.detail ? ": " + esc(i.detail) : "") + "</div>"; }).join("");
+      aiShowPrompt(r.data.prompt);
+    }).catch(function () { $("aiMsg").textContent = "Falha de rede na verificação."; });
+  };
+  $("aiGen").onclick = function () {
+    if (!img || !state) return;
+    if (!confirm("Gerar a peça com a IA? Cobra créditos e custo estimado de até US$ 0,50 (sujeito ao orçamento do servidor). Confirme somente se os textos estiverem corretos.")) return;
+    var stepKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
+    var runKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
+    $("aiGen").disabled = true; $("aiMsg").textContent = "Gerando (pode levar até 3 minutos)…";
+    aiCall("generate", { stepKey: stepKey, runId: runKey, refDataUrl: refDataUrl() }).then(function (r) {
+      $("aiGen").disabled = false;
+      if (r.status !== 200) { $("aiMsg").textContent = "Não gerado: " + (r.data.code || r.status) + " (nenhuma imagem entregue)"; return; }
+      var out = $("aiOut"); out.src = r.data.imageDataUrl; out.style.display = "block";
+      $("aiMsg").innerHTML = '<span class="ok">Peça gerada. Custo registrado: US$ ' + Number(r.data.charged).toFixed(4) + ' (' + r.data.chargedKind + ').</span>';
+    }).catch(function () { $("aiGen").disabled = false; $("aiMsg").textContent = "Falha de rede na geração."; });
+  };
+
   // Ponte de homologação (teste CDP; não envia nada à rede)
   window.NXAdHomolog = {
     load: function (url, product, opts) {
@@ -297,7 +360,7 @@
     setLayers: function (patch) { var n = A.clone(state); Object.keys(patch).forEach(function (k) { Object.assign(n.layers[k], patch[k]); }); state = n; },
     setText: function (layer, text) { commit(A.editLayer(state, layer, { text: text })); },
     regenerate: function () { commit(design(A.regenerateSuggestions(state, 0))); },
-    render: function () { draw(); return $("cv").toDataURL("image/png"); },
+    render: function () { lastReport = R.renderAd($("cv"), img, state, { logoImg: state.layers.logo.enabled ? logoImg : null }); return $("cv").toDataURL("image/png"); },
     renderClean: function () { R.renderAd($("cv"), img, state, { clean: true }); return $("cv").toDataURL("image/png"); },
     state: function () { return A.clone(state); },
     report: function () { return lastReport; },
