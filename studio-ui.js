@@ -72,7 +72,8 @@
     });
   }
   function buildDirections() {
-    var box = $("directions"); box.innerHTML = "";
+    var box = $("directions"); if (!box) return; // bloco removido da interface: direção fica automática pelo nicho (st.dirs vazio)
+    box.innerHTML = "";
     E.DIRECTIONS.forEach(function (d) {
       var lab = document.createElement("label"); lab.className = "chk";
       lab.innerHTML = "<input type=checkbox value='" + d + "'" + (st.dirs.indexOf(d) >= 0 ? " checked" : "") + "> " + E.DIRECTION_LABELS[d];

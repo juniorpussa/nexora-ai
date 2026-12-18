@@ -51,7 +51,7 @@
 <body>
 <header>
   <h1>NEXORA Creative Studio</h1>
-  <p id="nxBuild" style="margin:4px 0 0;font-size:12px;color:#7dd3fc">V8 · homologação · modos: Automático IA e Manual Profissional (50 comandos)</p>
+  <p id="nxBuild" style="margin:4px 0 0;font-size:12px;color:#7dd3fc">V8.2 · homologação · modos: Automático IA e Manual Profissional (50 comandos)</p>
   <span class="badge">homologação · isolado da interface principal</span>
   <div class="mode" role="tablist" aria-label="Modo">
     <span class="off" title="Disponível no app principal">Vídeo Comercial</span>
@@ -78,14 +78,15 @@
       <select id="engine">
         <option value="openai">OpenAI gpt-image · gpt-image-2.6-sunburst (padrão)</option>
       </select>
+      <label><b>Comandos fotográficos (50)</b> · modo de seleção</label>
+      <select id="cmdMode"><option value="auto">Automático IA (rotação entre os 50 comandos)</option><option value="manual">Manual Profissional (escolha até 5 comandos)</option></select>
+      <div id="cmdManual" style="display:none"><div id="cmdList" style="max-height:280px;overflow:auto;margin-top:4px"></div><div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span id="cmdCount" style="font-size:12px"></span><button id="cmdClear" type="button">Limpar seleção</button></div><div id="cmdWarn" style="font-size:12px;color:#b45309"></div></div>
       <label>Estilo gráfico</label>
       <select id="style">
         <option value="solido">Sólido</option>
         <option value="glass">Glassmorphism</option>
         <option value="3d">3D</option>
       </select>
-      <label>Direção artística (até 3 · 50 tokens)</label>
-      <div id="directions"></div>
     </section>
 
     <section>
@@ -159,9 +160,6 @@
       <label class="chk"><input type="checkbox" id="showDeco"> Traço decorativo premium</label>
       <button id="btnPalette" type="button">Extrair paleta do produto</button>
       <div id="paletteOut" style="margin:6px 0"></div>
-      <label><b>Comandos fotográficos (50)</b> · modo de seleção</label>
-      <select id="cmdMode"><option value="auto">Automático IA (rotação entre os 50 comandos)</option><option value="manual">Manual Profissional (escolha até 5 comandos)</option></select>
-      <div id="cmdManual" style="display:none"><div id="cmdList" style="max-height:280px;overflow:auto;margin-top:4px"></div><div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span id="cmdCount" style="font-size:12px"></span><button id="cmdClear" type="button">Limpar seleção</button></div><div id="cmdWarn" style="font-size:12px;color:#b45309"></div></div>
       <select id="familySelect"><option value="">Automática (pelo nicho)</option></select>
       <label>Tipografia do título</label>
       <select id="typoSelect"><option value="">Automática</option></select>
@@ -216,8 +214,8 @@
   </div>
 </main>
 
-<script src="studio-engine.js"></script>
-<script src="studio-ui.js" defer></script>
+<script src="studio-engine.js?v=8.2"></script>
+<script src="studio-ui.js?v=8.2" defer></script>
 <div id="modelGallery" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;align-items:center;justify-content:center;">
   <div style="background:#fff;color:#111;border-radius:10px;padding:14px;max-width:920px;max-height:90vh;overflow:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center"><b>Galeria de 50 modelos publicitários</b><button id="galClose" type="button">Fechar</button></div>
