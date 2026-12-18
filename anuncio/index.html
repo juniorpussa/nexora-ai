@@ -132,6 +132,7 @@
     <input type="text" id="ctUrl" placeholder="https://">
   </div>
   <label><input type="checkbox" id="ctLogoOn" checked> incluir o logotipo oficial da plataforma na peça (referência enviada ao modelo; próxima geração)</label>
+  <label><input type="checkbox" id="ctaOverlay"> CTA determinística V2.1: o sistema escreve a chamada e o número sobre o botão vazio gerado pela IA (texto exato, sem erro de dígitos)</label>
   <div class="row"><button id="ctTest">Testar link</button><button id="ctSave">Salvar contato e link</button><button id="ctExport">Baixar metadados da CTA (JSON)</button></div>
   <div id="ctInfo" class="muted"></div>
 
@@ -176,6 +177,7 @@
 <script src="nx-ad-art.js"></script>
 <script src="nx-ad-render.js"></script>
 <script src="nx-ad-final.js"></script>
+<script src="cta-overlay.js"></script>
 <script>
 (function () {
   "use strict";
@@ -352,7 +354,8 @@
       whatsapp: L.whatsapp.number || "", highlights: L.headline.highlights || [],
       copy: { headline: L.headline.text, complement: L.complement.text, cta: ctaSendText() },
       typography: typoSel(),
-      logos: ctaLogos()
+      logos: ctaLogos(),
+      layout: $("ctaOverlay").checked ? "v21" : ""
     };
   }
   function aiCall(action, extra) {
@@ -389,6 +392,11 @@
         var sz = D.sizeFor ? D.sizeFor(state.format) : A.sizeFor(state.format);
         var cvF = document.createElement("canvas");
         var fit = NXAdFinal.renderFinal(cvF, raw, sz.w, sz.h);
+        // V2.1: CTA e número desenhados pelo sistema sobre o botão vazio (determinístico; só se o cliente marcou)
+        if ($("ctaOverlay").checked && window.NXCtaOverlay) {
+          var wv = waState();
+          NXCtaOverlay.draw(cvF, { line1: state.layers.cta.text, line2: wv.ok && wv.showNum ? wv.wa.exibicao.replace(/^\+\d+\s*/, "") : "" });
+        }
         var out = $("aiOut"); out.src = cvF.toDataURL("image/png"); out.style.display = "block";
         // Clique real: a peça abre o destino da CTA em nova aba. A URL não aparece na imagem nem como texto.
         var lk = $("aiLink"), destUrl = window.NXCta ? ctaMeta().url : null;

@@ -168,7 +168,11 @@ function categoryOf(product) {
 function buildPrompt({ fmt, platform, product, texts, category, highlights, typo, logoName, layout }) {
   const hl = (highlights || []).slice(0, 2);
   // V2.1 (opt-in): composição por regiões. Sem layout="v21" o prompt aprovado fica idêntico.
-  const zoneBlock = layout === "v21" ? "COMPOSITION V2.1 (mandatory): three regions. TOP (about 10% to 30% of the height): only the headline and at most one short supporting line, nothing else. MIDDLE (about 30% to 75%): only the product and its photographic setting; no text of any kind over or under the product. BOTTOM (about 75% to 85%): only the call-to-action button with the platform logo and the contact text, exactly as given. Keep 10% top and 15% bottom safety margins and at least 30% of the frame free of advertising text. Do not add any other words." : "";
+  const zoneBlock = layout === "v21" ? "COMPOSITION V2.1 (mandatory): three regions. TOP (about 10% to 30% of the height): only the headline and at most one short supporting line, nothing else. MIDDLE (about 30% to 75%): only the product and its photographic setting; no text of any kind over or under the product. BOTTOM (about 75% to 85%): only the empty call-to-action button and the platform logo; the button text is added later by the system, so write nothing on it. Keep 10% top and 15% bottom safety margins and at least 30% of the frame free of advertising text. Do not add any other words." : "";
+  // V2.1: a CTA é desenhada de forma determinística pelo sistema (cta-overlay.js); a IA só faz o botão vazio.
+  const ctaLine = layout === "v21"
+    ? "CALL TO ACTION (layout only, NO TEXT INSIDE): a premium empty button with depth, soft light, deep red finish and a fine metallic gold border, centred horizontally, spanning about 12% to 88% of the width and 76% to 84% of the height. Leave the centre of the button completely blank. If a platform logo is supplied as second reference, place it inside the left part of the button (about 12% to 26% of the width), keeping its official colours and shape."
+    : `CALL TO ACTION (premium button with depth, light and a fine border): "${texts.cta}"`;
   // Logotipo oficial enviado como 2ª referência (somente quando o cliente o incluiu; sem ele o prompt não muda)
   const logoBlock = logoName ? `LOGO (mandatory): the second reference image is the official ${logoName} logo. Incorporate it artistically into the call-to-action area as a small branded badge or icon. Keep its shape, proportions and official colours exactly; do not redraw, recolour, distort or add any text to the logo.` : "";
   // Bloco tipográfico SÓ entra quando o cliente escolheu estilo; sem ele o prompt aprovado fica idêntico.
@@ -181,7 +185,7 @@ function buildPrompt({ fmt, platform, product, texts, category, highlights, typo
     "TEXT (mandatory): reproduce these Brazilian Portuguese texts EXACTLY, character for character, with correct accents, spelling and punctuation. Do not add any other words.",
     `HEADLINE (largest, premium advertising typography): "${texts.headline}"`,
     `SUPPORTING TEXT (smaller, elegant, integrated): "${texts.complement}"`,
-    `CALL TO ACTION (premium button with depth, light and a fine border): "${texts.cta}"`,
+    ctaLine,
     hlLine,
     `PLACEMENT: put the texts only in free areas. Never cover any person's face, the product, its labels, markings or important details. Respect the platform safe areas: keep the headline and CTA away from the top 14% and bottom 27% of the frame.`,
     `Product context for the copy, not to be printed: ${clean(product.productName)}; ${(product.benefits || []).join("; ")}.`,

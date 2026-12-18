@@ -280,6 +280,9 @@ const orOk = (sugestoes, cost) => () => new Response(JSON.stringify({ choices: [
     assert.ok(v21.j.prompt.includes("TOP (about 10% to 30%") && v21.j.prompt.includes("BOTTOM (about 75% to 85%)"));
     const padrao = await call(H, { ...BASE, action: "plan", copy: { headline: "PRESENÇA QUE DESPERTA DESEJO", complement: "Sofisticação em cada detalhe.", cta: "Garanta o seu agora" } }, ENV(), false, noProv);
     assert.ok(!padrao.j.prompt.includes("COMPOSITION V2.1"), "prompt padrão não pode mudar");
+    assert.ok(v21.j.prompt.includes("NO TEXT INSIDE"), "botão deve ser vazio no V2.1");
+    assert.ok(!v21.j.prompt.includes("CHAME NO WHATSAPP"), "a IA não pode escrever a CTA no V2.1 (sistema desenha)");
+    assert.ok(!/\(11\)\s?98727/.test(v21.j.prompt), "número nunca vai ao prompt");
     assert.strictEqual(v21.j.charged, 0); assert.strictEqual(v21.fake.rows.length, 0);
   });
 
