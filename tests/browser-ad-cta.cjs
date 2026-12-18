@@ -122,6 +122,17 @@ const server = http.createServer((req, res) => {
       if (h !== 'PRESENÇA QUE DESPERTA DESEJO' || k !== 'Garanta o seu agora') throw new Error("h=" + h + " k=" + k);
     });
 
+    await step("cliente edita o texto sugerido pela IA; a peça usa EXATAMENTE o texto editado", async () => {
+      const EDITADO = "TEXTO ESCOLHIDO PELO CLIENTE";
+      await ev(`(() => { const h = document.getElementById('hText'); h.value = '${EDITADO}'; h.dispatchEvent(new Event('input')); return true; })()`);
+      await sleep(300);
+      await ev(`document.getElementById('aiGen').click()`);
+      if (!(await waitFor("window.__reqs.some(r => r.action === 'generate')", 8000))) throw new Error("geração não enviada");
+      const g = await ev(`window.__reqs.filter(r => r.action === 'generate').slice(-1)[0]`);
+      if (g.copy.headline !== EDITADO) throw new Error("motor recebeu: " + g.copy.headline);
+      await ev(`window.__reqs = window.__reqs.filter(r => r.action !== 'generate')`);
+    });
+
     await step("WhatsApp: número digitado vira wa.me no estado (campo do cliente)", async () => {
       await ev(`(() => { const s = document.getElementById('ctPlat'); s.value = 'whatsapp'; s.dispatchEvent(new Event('change')); const n = document.getElementById('ctNum'); n.value = '(11) 91234-5678'; n.dispatchEvent(new Event('input')); return true; })()`);
       if (!(await waitFor("document.getElementById('waNum').value === '5511912345678'", 5000))) throw new Error("waNum = " + await ev(`document.getElementById('waNum').value`));

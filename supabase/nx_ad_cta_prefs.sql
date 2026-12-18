@@ -15,6 +15,9 @@ alter table public.nx_ad_cta_prefs enable row level security;
 -- Sem acesso anônimo.
 revoke all on public.nx_ad_cta_prefs from anon;
 grant select, insert, update, delete on public.nx_ad_cta_prefs to authenticated;
+-- A rota /api/ad-prefs acessa a tabela com a service_role (após validar o token do usuário).
+-- Sem este GRANT o Supabase responde 42501 "permission denied" (confirmado no Preview).
+grant select, insert, update, delete on public.nx_ad_cta_prefs to service_role;
 
 drop policy if exists nx_ad_cta_prefs_select_own on public.nx_ad_cta_prefs;
 create policy nx_ad_cta_prefs_select_own on public.nx_ad_cta_prefs
