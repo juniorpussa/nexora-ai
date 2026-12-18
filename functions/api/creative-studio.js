@@ -184,6 +184,26 @@ function dataUrlToBlob(dataUrl) {
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   return new Blob([u8], { type: m[1] });
 }
+/* ───── histórico permanente (V9.1) — ATIVO só com STUDIO_HISTORY_DB=1 (tabela nx_studio_history aplicada). ───── */
+const HIST_ON = (env) => env.STUDIO_HISTORY_DB === "1";
+const HIST_CONSTRAINTS = { nx_studio_history_scene: "CENARIO_REPETIDO", nx_studio_history_pose: "POSICAO_REPETIDA", nx_studio_history_angle: "ANGULO_REPETIDO", nx_studio_history_step: "STEP_ALREADY_EXISTS" };
+// INSERT com status 'reservado' ANTES da reserva financeira: a UNIQUE do banco recusa repetição sem envio nem cobrança.
+async function histInsert(env, uid, row) {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/nx_studio_history`, { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ user_id: uid, ...row }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+  if (!r) return { ok: false, code: "HISTORY_UNAVAILABLE", status: 503 };
+  if (r.status === 409) {
+    const txt = await r.text().catch(() => "");
+    const hit = Object.keys(HIST_CONSTRAINTS).find((k) => txt.includes(k));
+    return { ok: false, code: hit ? HIST_CONSTRAINTS[hit] : "HISTORY_CONFLICT", status: 409 };
+  }
+  if (!r.ok) return { ok: false, code: "HISTORY_UNAVAILABLE", status: 503 };
+  const rows = await r.json().catch(() => []);
+  return { ok: true, id: rows && rows[0] ? rows[0].id : null };
+}
+async function histSet(env, id, status) { await fetch(`${env.SUPABASE_URL}/rest/v1/nx_studio_history?id=eq.${id}`, { method: "PATCH", headers: sbH(env), body: JSON.stringify({ status }) }).catch(() => {}); }
+// liberação só quando o fornecedor recusou sem gerar (4xx): o cenário volta a ficar disponível
+async function histRelease(env, id) { await fetch(`${env.SUPABASE_URL}/rest/v1/nx_studio_history?id=eq.${id}`, { method: "DELETE", headers: sbH(env) }).catch(() => {}); }
+
 async function actAd(env, uid, body) {
   const fmt = String(body.fmt || "");
   if (!S.FORMATS[fmt]) return fail("FORMATO_INVALIDO", 400);
@@ -221,8 +241,19 @@ async function actAd(env, uid, body) {
   });
   const size = S.adRequestSize(fmt);
   const est = S.adUsd();
+  // V9.1: histórico permanente (transacional) ANTES do dinheiro — só com STUDIO_HISTORY_DB=1
+  let histId = null;
+  if (HIST_ON(env)) {
+    const psig = typeof body.productSig === "string" ? body.productSig : "";
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(psig)) return fail("PRODUTO_INVALIDO", 400);
+    const scn = sceneId ? S.photoSceneById(sceneId) : null, pz = poseId ? S.photoPoseById(poseId) : null;
+    if (!scn || !pz) return fail("CENARIO_E_POSE_OBRIGATORIOS", 400);
+    const hr = await histInsert(env, uid, { product_sig: psig, run_id: runId, step_key: stepKey, scene_id: scn.id, pose_id: pz.id, angle_family: S.poseFamily(pz.id), is_person: !!pz.people, scene_cat: scn.cat, command_ids: cmdIds, status: "reservado" });
+    if (!hr.ok) return fail(hr.code, hr.status);
+    histId = hr.id;
+  }
   const rsv = await reserve(env, uid, { stepKey, runId, kind: "backdrop", model, est });
-  if (!rsv.ok) return fail(rsv.code, rsv.status);
+  if (!rsv.ok) { if (histId) await histRelease(env, histId); return fail(rsv.code, rsv.status); }
   const form = new FormData();
   form.append("model", model);
   form.append("prompt", prompt);
@@ -240,6 +271,7 @@ async function actAd(env, uid, body) {
     // 5xx/timeout ⇒ não há como provar que não houve cobrança: mantém a reserva conservadora ('failed' com custo estimado).
     const notCharged = r.status >= 400 && r.status < 500;
     if (notCharged) await release(env, rsv.rowId); else await settle(env, rsv.rowId, "failed");
+    if (histId && notCharged) await histRelease(env, histId);
     // mensagem do fornecedor truncada (sem chaves: o erro não ecoa o cabeçalho de autorização)
     return fail("PROVEDOR_FALHOU", 502, {
       providerStatus: r.status, providerError: String(data?.error?.code || data?.error?.type || "").slice(0, 60),
@@ -251,6 +283,7 @@ async function actAd(env, uid, body) {
   const real = S.adCostFromUsage(data.usage);
   const usd = real !== null ? real : est;
   await settle(env, rsv.rowId, "done", usd);
+  if (histId) await histSet(env, histId, "concluido");
   return json({
     ok: true, charged: usd, chargedKind: real !== null ? "real" : "estimado", note: S.AD_NOTE, model, engine: "openai", fmt,
     requested: { w: size.w, h: size.h, size: size.req }, crop: size.crop, exactSize: false,

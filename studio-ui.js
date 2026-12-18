@@ -722,7 +722,7 @@
       if (pick.blocked) { say("msgRun", "Geração bloqueada antes da cobrança: " + pick.reason, "err"); failed = true; break; }
       var r = await apiPost(API, {
         action: "ad", stepKey: stepKey, runId: st.runId, fmt: fk, style: st.style, directionIds: directionIds(), commandIds: cmdUsed,
-        sceneId: pick.scene.id, poseId: pick.pose.id, history: photoHist(),
+        productSig: st.productSig, sceneId: pick.scene.id, poseId: pick.pose.id, history: photoHist(),
         paletteSeed: paletteSeed(), niche: nicheVal(), audience: audienceVal(), platform: platformVal(),
         refDataUrl: st.refDataUrl, productName: rc.copy.productName, benefits: rc.copy.benefits, headline: rc.copy.headline,
         ctaType: $("ctaType").value, ctaText: rc.cta.text, whatsapp: $("ctaWhats").value, commercialSupport: $("ctaSupport").checked

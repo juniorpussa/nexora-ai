@@ -99,10 +99,10 @@ const route = require(tmp);
 const USER = "11111111-1111-4111-8111-111111111111";
 const PNG_BYTES = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const REF = "data:image/png;base64," + PNG_BYTES.toString("base64");
-let calls, ledger, nextId, fal, openrouter, openai, openaiModels;
+let calls, ledger, nextId, fal, openrouter, openai, openaiModels, history = [];
 const PNG_B64_OUT = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000", "hex").toString("base64");
 function reset(extra) {
-  calls = { fal: [], or: [], oai: [], sbWrites: 0 }; ledger = []; nextId = 1;
+  calls = { fal: [], or: [], oai: [], sbWrites: 0 }; ledger = []; history = []; nextId = 1;
   openai = { status: 200, body: { data: [{ b64_json: PNG_B64_OUT }], usage: { input_tokens: 1000, output_tokens: 5000 } } };
   openaiModels = { status: 200, body: { data: [{ id: "gpt-image-2.6-sunburst" }, { id: "gpt-image-2" }, { id: "gpt-4o" }] } };
   fal = { status: 200, body: (m) => (m.includes("birefnet") ? { image: { url: "https://fal.media/cut.png" } } : { images: [{ url: "https://fal.media/out.png" }] }) };
@@ -127,6 +127,23 @@ globalThis.fetch = async (url, init = {}) => {
     const id = (u.match(/id=eq\.([^&]+)/) || [])[1];
     if (m === "DELETE") { ledger = ledger.filter((r) => r.id !== id); return new Response("", { status: 204 }); }
     if (m === "PATCH") { const b = JSON.parse(init.body); ledger = ledger.map((r) => (r.id === id ? { ...r, ...b } : r)); return new Response("", { status: 204 }); }
+  }
+  if (u.includes("/rest/v1/nx_studio_history")) {
+    calls.hist = (calls.hist || 0) + 1;
+    if (m === "POST") {
+      const b = JSON.parse(init.body);
+      const same = (r) => r.user_id === b.user_id && r.product_sig === b.product_sig;
+      const conflict = (txt) => new Response(JSON.stringify({ code: "23505", message: "duplicate key value violates unique constraint \"" + txt + "\"" }), { status: 409 });
+      if (history.some((r) => r.user_id === b.user_id && r.step_key === b.step_key)) return conflict("nx_studio_history_step");
+      if (history.some((r) => same(r) && r.scene_id === b.scene_id)) return conflict("nx_studio_history_scene");
+      if (history.some((r) => same(r) && r.pose_id === b.pose_id)) return conflict("nx_studio_history_pose");
+      if (!b.is_person && history.some((r) => same(r) && !r.is_person && r.angle_family === b.angle_family)) return conflict("nx_studio_history_angle");
+      const row = { id: "hist" + nextId++, ...b }; history.push(row);
+      return new Response(JSON.stringify([row]), { status: 201 });
+    }
+    const hid = (u.match(/id=eq\.([^&]+)/) || [])[1];
+    if (m === "DELETE") { history = history.filter((r) => r.id !== hid); return new Response("", { status: 204 }); }
+    if (m === "PATCH") { const b = JSON.parse(init.body); history = history.map((r) => (r.id === hid ? { ...r, ...b } : r)); return new Response("", { status: 204 }); }
   }
   if (u.startsWith("https://fal.run/")) {
     calls.fal.push({ model: u.replace("https://fal.run/", ""), body: JSON.parse(init.body), auth: (init.headers || {}).Authorization });
@@ -310,6 +327,39 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   r = await call(adBody({ stepKey: "adkeybudget1" }), { env: { ...OAI_ENV, STUDIO_USD_BUDGET: "0.1" } });
   ok("teto de pool (US$ 0,10) menor que a reserva (US$ 0,15) ⇒ 402 antes de qualquer envio", r.status === 402 && r.json.code === "BUDGET_POOL_EXCEEDED" && calls.oai.length === 0);
 
+  reset();
+  r = await call({ action: "quote", formats: ["9:16", "4:5"], engine: "openai", runId: "runabc000001" });
+  // ── V9.1: histórico permanente no banco (flag STUDIO_HISTORY_DB), transacional e sem cobrança em repetição ──
+  { const HENV = { ...OAI_ENV, STUDIO_HISTORY_DB: "1" }; const hb = (o) => adBody({ productSig: "produto-hist-01", ...o });
+    reset();
+    r = await call(hb({ stepKey: "hist000000001", sceneId: "praia-por-do-sol", poseId: "vestido-em-uso" }), { env: HENV });
+    ok("V9.1 histórico ligado: 1ª criação grava a linha e a conclui (status concluido) com cobrança", r.status === 200 && history.length === 1 && history[0].status === "concluido", { s: r.status, h: history });
+    r = await call(hb({ stepKey: "hist000000002", sceneId: "praia-por-do-sol", poseId: "frontal-centrado" }), { env: HENV });
+    ok("V9.1 histórico: mesmo cenário para o mesmo produto ⇒ 409 CENARIO_REPETIDO, sem envio nem cobrança", r.status === 409 && r.json.code === "CENARIO_REPETIDO" && calls.oai.length === 1 && ledger.length === 1, { s: r.status, c: r.json.code });
+    r = await call(hb({ stepKey: "hist000000003", sceneId: "veludo-noturno", poseId: "vestido-em-uso" }), { env: HENV });
+    ok("V9.1 histórico: mesma pose para o mesmo produto ⇒ 409 POSICAO_REPETIDA, sem cobrança", r.status === 409 && r.json.code === "POSICAO_REPETIDA" && calls.oai.length === 1, { s: r.status, c: r.json.code });
+    r = await call(hb({ stepKey: "hist000000004", sceneId: "dunas-douradas", poseId: "topo-30-graus" }), { env: HENV });
+    r = await call(hb({ stepKey: "hist000000005", sceneId: "seda-champagne", poseId: "flat-lay-topo" }), { env: HENV });
+    ok("V9.1 histórico: mesma família de ângulo (sem pessoa) ⇒ 409 ANGULO_REPETIDO", r.status === 409 && r.json.code === "ANGULO_REPETIDO", { s: r.status, c: r.json.code });
+    reset();
+    r = await call(hb({ stepKey: "hist000000006", productSig: undefined, sceneId: "dunas-douradas", poseId: "frontal-centrado" }), { env: HENV });
+    ok("V9.1 histórico ligado sem productSig válido ⇒ 400 PRODUTO_INVALIDO (nada enviado)", r.status === 400 && r.json.code === "PRODUTO_INVALIDO" && calls.oai.length === 0 && ledger.length === 0, { s: r.status, c: r.json.code });
+    reset(); openai.status = 429;
+    r = await call(hb({ stepKey: "hist000000007", productSig: "produto-hist-02", sceneId: "dunas-douradas", poseId: "frontal-centrado" }), { env: HENV });
+    ok("V9.1 falha 4xx (não cobrada): libera a linha de histórico e a reserva; o cenário NÃO fica bloqueado", r.status === 502 && history.length === 0 && ledger.length === 0, { s: r.status, h: history.length, l: ledger.length });
+    openai.status = 200;
+    r = await call(hb({ stepKey: "hist000000008", productSig: "produto-hist-02", sceneId: "dunas-douradas", poseId: "frontal-centrado" }), { env: HENV });
+    ok("V9.1 reserva liberada não bloqueia a geração seguinte (mesmo cenário e pose)", r.status === 200 && history.length === 1, { s: r.status });
+    reset(); openai.status = 500;
+    r = await call(hb({ stepKey: "hist000000009", productSig: "produto-hist-03", sceneId: "dunas-douradas", poseId: "frontal-centrado" }), { env: HENV });
+    ok("V9.1 falha 5xx (cobrança não comprovadamente ausente): mantém a linha reservada", r.status === 502 && history.length === 1 && history[0].status === "reservado", { s: r.status, h: history });
+    openai.status = 200;
+    r = await call(hb({ stepKey: "hist000000010", productSig: "produto-hist-03", sceneId: "dunas-douradas", poseId: "frontal-centrado" }), { env: HENV });
+    ok("V9.1 após falha 5xx o cenário segue bloqueado (conservador): 409 CENARIO_REPETIDO", r.status === 409 && r.json.code === "CENARIO_REPETIDO", { s: r.status, c: r.json.code });
+    reset();
+    r = await call(adBody({ stepKey: "hist000000011" }), { env: OAI_ENV });
+    ok("V9.1 histórico desligado (padrão): nenhuma chamada ao banco de histórico", r.status === 200 && !calls.hist, { s: r.status, hist: calls.hist });
+  }
   reset();
   r = await call({ action: "quote", formats: ["9:16", "4:5"], engine: "openai", runId: "runabc000001" });
   ok("quote do motor OpenAI é gratuito e soma US$ 0,30 (2 × reserva de planejamento de US$ 0,15)", r.status === 200 && r.json.charged === 0 && Math.abs(r.json.quote.totalUsd - 0.3) < 1e-9 && calls.oai.length === 0 && ledger.length === 0);
