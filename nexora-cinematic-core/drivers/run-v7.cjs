@@ -2,7 +2,7 @@
 // Teto autorizado: US$ 0,40. O servidor reserva antes do envio e recusa repetição de cenário/posição (409) antes da cobrança.
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const E = require("../v7/studio-engine.js");
-const BASE = "https://v14-homologacao.nexora-ai-czd.pages.dev/api/creative-studio";
+const BASE = "https://v14-homologacao.nexora-ai-czd.pages.dev/api/cinematic-core/v7";
 const DIR = "C:/Users/JoséP/studio-homolog/geracao";
 const PHOTOS = "C:/Users/JoséP/Downloads/PRODUTOS TESTE NEXORA";
 const token = JSON.parse(fs.readFileSync("C:/Users/JoséP/studio-homolog/session.json", "utf8")).access_token;

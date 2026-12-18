@@ -1,11 +1,24 @@
 {
   "nucleo": "NEXORA CINEMATIC CORE V1.0",
-  "status": "PADRÃO PROTEGIDO — não alterar sem autorização expressa do proprietário",
+  "status": "PADRÃO PROTEGIDO — não alterar sem autorização expressa do proprietário (v1.0.1: rotas e servidor reorganizados sem mudança de conteúdo)",
   "aprovacao": {
     "fonte": "declaração do proprietário",
     "imagensV7V8Repositorio": 9,
     "mediaInformada": 9.49,
-    "observacao": "O proprietário mencionou 10 imagens V7/V8; o repositório contém 9 finais V7/V8 identificadas (6 V7 + 3 V8). A 10ª não foi identificada e não foi incluída."
+    "observacao": "O proprietário mencionou 10 imagens V7/V8; o repositório contém 9 finais V7/V8 identificadas (6 V7 + 3 V8). A 10ª não foi identificada e não foi incluída.",
+    "reprovadas": {
+      "quantidade": 2,
+      "observacao": "Identificadas como as duas imagens do motor híbrido (perfume). Confirmar com o proprietário se a dupla é esta."
+    },
+    "candidatasDecima": {
+      "status": "NÃO RESOLVIDO",
+      "candidatas": [
+        "studio-homolog/geracao/final-A-relogio-naviforce-1080x1920.png",
+        "studio-homolog/geracao/final-B-perfume-azul-1080x1920.png",
+        "studio-homolog/geracao/final-C-biquini-rosa-1080x1920.png"
+      ],
+      "observacao": "A rodada A/B/C tem 3 finais; não há registro de qual foi aprovada. Nenhuma foi incluída como décima referência."
+    }
   },
   "commits": {
     "v7": "f865c15 (engine idêntico a ed4f0c1); homologação ed4f0c1",
@@ -22,7 +35,7 @@
       "blobEsperado": "7f1eedf289942f664f5fcfb81748f97b7066f328"
     },
     {
-      "path": "v7/creative-studio.js",
+      "path": "v7/functions/api/creative-studio.js",
       "sha256": "3bfe998c022967d2874d07e362ba0ede86b7c8c419acf377610b95011db6476a",
       "bytes": 25418,
       "origem": "f865c15:functions/api/creative-studio.js",
@@ -38,7 +51,7 @@
       "blobEsperado": "828b23f902092d2778674160bbff4afc98251429"
     },
     {
-      "path": "v8/creative-studio.js",
+      "path": "v8/functions/api/creative-studio.js",
       "sha256": "3bfe998c022967d2874d07e362ba0ede86b7c8c419acf377610b95011db6476a",
       "bytes": 25418,
       "origem": "852f138:functions/api/creative-studio.js",
@@ -47,15 +60,17 @@
     },
     {
       "path": "drivers/run-v7.cjs",
-      "sha256": "268e6562b3b693a613e325f01a788e2fa63e42df8cdf1fa6e252bca3b5196f3f",
-      "bytes": 4161,
-      "origem": "studio-homolog/geracao (require ajustado para o núcleo)"
+      "sha256": "5d755dbb22df8c6f9efe43138af70bd5d44891058387ada11f0200d05ed6958a",
+      "bytes": 4163,
+      "origem": "studio-homolog/geracao (require ajustado para o núcleo)",
+      "alteradoEm": "integração protegida (BASE da rota do núcleo)"
     },
     {
       "path": "drivers/run-biquini-v8.cjs",
-      "sha256": "5a5253f4570d1341b2564670069a94eddf1625ad72ef82c181500fc0db55e093",
-      "bytes": 5815,
-      "origem": "studio-homolog/geracao (require ajustado para o núcleo)"
+      "sha256": "b55a8f999d3903c59ae685b3046f2e152cf8c338c4a2e38194516dd49aba2091",
+      "bytes": 5817,
+      "origem": "studio-homolog/geracao (require ajustado para o núcleo)",
+      "alteradoEm": "integração protegida (BASE da rota do núcleo)"
     },
     {
       "path": "golden/v7-perfume-1.txt",
@@ -134,6 +149,18 @@
       "sha256": "bc915f4b1a2fdd2de19848e939809c31998b696cf0e7ff014218a8b9d776c089",
       "bytes": 2453670,
       "origem": "aprovada visualmente (proprietário)"
+    },
+    {
+      "path": "references/hibrido-reprovado/hibrido-perfume-final-real-9x16.png",
+      "sha256": "bceb8176e221d46c207d72551d2b68c6d929e3df0e1f2a1e28459853fa1c8d58",
+      "bytes": 3137052,
+      "origem": "REPROVADA (motor híbrido). Origem: studio-homolog/perfume-final-real-9x16.png — identificação presumida (ver observação)"
+    },
+    {
+      "path": "references/hibrido-reprovado/hibrido-perfume-preview-9x16.png",
+      "sha256": "970fb634bf97e0d911a1bad6fa2e38c27145d6eb02bf75be29297f011d5262bb",
+      "bytes": 612818,
+      "origem": "REPROVADA (motor híbrido). Origem: studio-homolog/evidencia-hibrido-perfume/hibrido-preview-9x16.png — identificação presumida (ver observação)"
     }
   ]
 }

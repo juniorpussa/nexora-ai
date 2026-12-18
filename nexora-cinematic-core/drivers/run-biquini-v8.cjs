@@ -3,7 +3,7 @@
 // Pré-condição: STUDIO_USD_BUDGET do Preview ≥ 2,00 (o script confere com a ação quote, gratuita, antes de qualquer envio).
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const E = require("../v8/studio-engine.js");
-const BASE = "https://v14-homologacao.nexora-ai-czd.pages.dev/api/creative-studio";
+const BASE = "https://v14-homologacao.nexora-ai-czd.pages.dev/api/cinematic-core/v8";
 const DIR = "C:/Users/JoséP/studio-homolog/geracao";
 const FILE = "C:/Users/JoséP/Downloads/PRODUTOS TESTE NEXORA/istockphoto-178973016-612x612.jpg";
 const CEILING_TOTAL = 0.12, MIN_CAP = 2.0;

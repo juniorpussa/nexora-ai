@@ -67,11 +67,13 @@ for (const c of CASES) {
 }
 
 // 7) Referências aprovadas: 9 finais V7/V8 presentes e inalteradas (SHA-256 no manifesto)
-const refs = manifest.arquivos.filter((f) => f.path.startsWith("references/"));
-check("9 referências aprovadas registradas", refs.length === 9, "registradas " + refs.length);
+const refs = manifest.arquivos.filter((f) => /^references\/v[78]\//.test(f.path));
+check("9 referências aprovadas registradas (V7/V8)", refs.length === 9, "registradas " + refs.length);
+const rej = manifest.arquivos.filter((f) => f.path.startsWith("references/hibrido-reprovado/"));
+check("2 referências híbridas reprovadas isoladas", rej.length === 2, "registradas " + rej.length);
 
 // 8) Motor híbrido reprovado NÃO faz parte do núcleo (isolamento)
-const nucleoTexto = ["v7/studio-engine.js", "v8/studio-engine.js", "v8/creative-studio.js"].map((p) => fs.readFileSync(path.join(CORE, p), "utf8")).join("\n");
+const nucleoTexto = ["v7/studio-engine.js", "v8/studio-engine.js", "v8/functions/api/creative-studio.js"].map((p) => fs.readFileSync(path.join(CORE, p), "utf8")).join("\n");
 check("núcleo sem código híbrido (hybridSlot/hybridComposition ausentes)", !/hybridSlot|hybridComposition|plateOnly/.test(nucleoTexto));
 
 // Relatório

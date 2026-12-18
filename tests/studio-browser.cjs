@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* NEXORA CREATIVE STUDIO V1.0 — teste de INTERFACE real (Chrome/Edge headless via DevTools).
- * A API /api/creative-studio é SIMULADA neste teste (nenhuma chamada a fal/OpenRouter/Supabase). Conta cada chamada paga.
+ * A API /api/cinematic-core/v8 é SIMULADA neste teste (nenhuma chamada a fal/OpenRouter/Supabase). Conta cada chamada paga.
  * Verifica: página carrega sem erro de script; produto enviado; recorte e fundo obtidos pela API simulada;
  * preview 1080×1920 exato; PRODUTO desenhado com pixels reais e proporção original; Vision AI; cache (2ª geração não paga de novo).
  *   node tests/studio-browser.cjs */
@@ -34,7 +34,7 @@ const server = http.createServer((req, res) => {
   const types = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".ttf": "font/ttf" };
   if (u === "/__calls") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(calls)); }
   if (u === "/api/library") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok: true, items: [], count: 0 })); }
-  if (u === "/api/creative-studio") {
+  if (u === "/api/cinematic-core/v8") { // NEXORA CINEMATIC CORE V1.0: a interface chama a rota do núcleo
     let body = ""; req.on("data", (c) => (body += c)); req.on("end", () => {
       const b = JSON.parse(body || "{}"), intent = req.headers["x-nx-intent"] === "user";
       const out = (o, s = 200) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };

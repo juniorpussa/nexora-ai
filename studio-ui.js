@@ -7,7 +7,9 @@
   var E = window.NXStudio;
   if (!E) { document.body.insertAdjacentHTML("afterbegin", "<p class='err'>Motor do Studio não carregou (studio-engine.js).</p>"); return; }
   var $ = function (id) { return document.getElementById(id); };
-  var API = "/api/creative-studio";
+  var API = "/api/cinematic-core/v8"; // NEXORA CINEMATIC CORE V1.0 (padrão protegido, rota exclusiva)
+  var HYBRID_ENABLED = false; // motor híbrido reprovado: isolado, nunca automático
+  var CORE_PURE = true; // núcleo aprovado: imagem cinematográfica pura, sem texto/CTA/botões/selos
 
   var st = {
     runId: uuid(), product: null, productSig: "", refDataUrl: "", cutDataUrl: "", cutImg: null, cutAspect: 1,
@@ -392,6 +394,10 @@
     var typo = (ed.typo && E.typoById(ed.typo)) || E.typoById(mdl ? mdl.typo : fam.typo) || E.typoFor(seed);
     var fx = ed.fx || (mdl ? mdl.fx : fam.fx);
     var bd = st.backdrops[fmt];
+    if (CORE_PURE) { // núcleo aprovado: recorte central 9:16 + ampliação para 1080x1920 (sem camadas de texto, CTA, botões ou selos)
+      if (bd) { var pSh = bd.height, pSw = Math.round(pSh * W / H), pSx = Math.round((bd.width - pSw) / 2); ctx.drawImage(bd, pSx, 0, pSw, pSh, 0, 0, W, H); }
+      return c;
+    }
     if (bd && st.boxes[fmt] === undefined) st.boxes[fmt] = detectBox(bd);
     var hasBen = !!(cr && cr.benefits && cr.benefits.length), box = st.boxes[fmt] || null, mode = null, plan = null, reframe = null, layer = null;
     var planFor = function (pb) { return E.planAdLayout(fmt, { seed: seed, productBox: pb, hasBenefits: hasBen }); };
@@ -746,7 +752,7 @@
       if (mIds.length > 5 || mConf.length) { say("msgRun", mIds.length > 5 ? "Escolha no máximo 5 comandos antes de gerar." : "Comandos incompatíveis escolhidos: " + mConf.join("; ") + ". Remova um deles (nada foi trocado automaticamente).", "err"); return; }
     }
     // V14 · produto rígido usa o motor híbrido (recorte transparente real). Sem recorte ⇒ bloqueio ANTES de qualquer cobrança.
-    if (!st.cutImg && E.chooseTechnique({ niche: nicheVal(), commandIds: commandIds() }).tecnica === "original") {
+    if (HYBRID_ENABLED && !st.cutImg && E.chooseTechnique({ niche: nicheVal(), commandIds: commandIds() }).tecnica === "original") {
       say("msgRun", "Produto rígido: envie um PNG com fundo transparente ou use um item da Biblioteca para preservar os pixels originais. Nada foi cobrado.", "err"); return;
     }
     st.style = $("style").value;
@@ -759,7 +765,7 @@
     for (var i = 0; i < fmts.length; i++) {
       var fk = fmts[i];
       var cmdUsed = commandIds(); // comandos desta imagem (automáticos rotacionam; manuais = escolha do usuário)
-      var hyb = E.chooseTechnique({ niche: nicheVal(), commandIds: cmdUsed }).tecnica === "original"; // produto rígido ⇒ motor híbrido
+      var hyb = HYBRID_ENABLED && E.chooseTechnique({ niche: nicheVal(), commandIds: cmdUsed }).tecnica === "original"; // produto rígido ⇒ motor híbrido
       if (hyb && !st.cutImg) { say("msgRun", "Produto rígido sem recorte transparente. Nada foi cobrado.", "err"); failed = true; break; }
       // chave preservada para os plates já existentes (sem campos novos); só o híbrido acrescenta a sua marca
       var kobj = { p: st.productSig, f: fk, s: st.style, d: dirs, c: manualCommandIds(), pal: paletteSeed(), n: nicheVal(), a: audienceVal(), pl: platformVal() };
