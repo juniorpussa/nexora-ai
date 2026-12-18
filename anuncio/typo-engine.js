@@ -9,6 +9,8 @@
 (function (root) {
   var MARGIN = { lat: 0.06, top: 0.10, band: 0.30 };
   var CAP = 0.72; // altura de maiúsculas em fração do corpo
+  // V25: arco UNIVERSAL ∩ — centro elevado em 1,5% da largura de cada linha (faixa aprovada 1%–2%)
+  var ARC_FRAC = 0.015;
 
   // Famílias reais. "fam" é o nome CSS; "file" é o WOFF2 em fonts/.
   var FACES = [
@@ -37,19 +39,19 @@
   var DIRECTIONS = {
     luxo_dourado: { titulo: "Luxo dourado", apoio: { fam: "NX Bodoni", w: 700, metal: "champagne", caps: true },
       gancho: { fam: "NX Bodoni", w: 800, metal: "gold", caps: true }, sub: { fam: "NX Cormorant", w: 600 },
-      tilt: -4, arco: 0.30, pincelada: { rgb: [40, 6, 14], alpha: 0.55, h: 0.9 }, sublinhado: true, ratioApoio: 0.66 },
+      tilt: -4, pincelada: { rgb: [40, 6, 14], alpha: 0.55, h: 0.9 }, sublinhado: true, ratioApoio: 0.66 },
     editorial_classico: { titulo: "Editorial clássico", apoio: { fam: "NX Playfair", w: 700, metal: "champagne", caps: true },
       gancho: { fam: "NX Playfair", w: 900, metal: "champagne", caps: true }, sub: { fam: "NX Cormorant", w: 500 },
-      tilt: -2, arco: 0.10, pincelada: null, sublinhado: false, ratioApoio: 0.70 },
+      tilt: -2, pincelada: null, sublinhado: false, ratioApoio: 0.70 },
     esportivo_impacto: { titulo: "Esportivo de impacto", apoio: { fam: "NX Oswald", w: 700, metal: "champagne", caps: true },
       gancho: { fam: "NX Montserrat", w: 800, metal: "gold", caps: true }, sub: { fam: "NX Oswald", w: 700 },
-      tilt: -6, arco: 0.0, pincelada: { rgb: [10, 10, 10], alpha: 0.7, h: 0.8 }, sublinhado: false, ratioApoio: 0.55 },
+      tilt: -6, pincelada: { rgb: [10, 10, 10], alpha: 0.7, h: 0.8 }, sublinhado: false, ratioApoio: 0.55 },
     moderno_tecnologia: { titulo: "Moderno tecnológico", apoio: { fam: "NX Montserrat", w: 800, metal: "champagne", caps: true },
       gancho: { fam: "NX Montserrat", w: 800, metal: "champagne", caps: true }, sub: { fam: "NX Montserrat", w: 800 },
-      tilt: 0, arco: 0.0, pincelada: null, sublinhado: false, ratioApoio: 0.75 },
+      tilt: 0, pincelada: null, sublinhado: false, ratioApoio: 0.75 },
     delicado_manuscrito: { titulo: "Delicado manuscrito", apoio: { fam: "NX Cinzel", w: 700, metal: "champagne", caps: true },
       gancho: { fam: "NX Pinyon", w: 400, metal: "gold", caps: false }, sub: { fam: "NX Cormorant", w: 500 },
-      tilt: -5, arco: 0.22, pincelada: null, sublinhado: true, ratioApoio: 0.72 }
+      tilt: -5, pincelada: null, sublinhado: true, ratioApoio: 0.72 }
   };
 
   // Seleção determinística por tags do produto/nicho (a IA não decide tipografia aqui).
@@ -146,10 +148,11 @@
     if (pass === 1) { ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = size * 0.35; ctx.shadowOffsetY = size * 0.07; }
     else { ctx.shadowColor = "rgba(0,0,0,0.85)"; ctx.shadowBlur = size * 0.05; ctx.shadowOffsetY = size * 0.02; }
   }
-  function arcLine(ctx, text, f, size, sagPx, fillFor) {
+  function arcLine(ctx, text, f, size, arcFrac, fillFor) {
     setFont(ctx, f, size);
     var total = ctx.measureText(text).width;
-    var R = sagPx > 0.5 ? ((total * total) / 4 + sagPx * sagPx) / (2 * sagPx) : 1e9;
+    var sag = arcFrac * total;
+    var R = sag > 0.5 ? ((total * total) / 4 + sag * sag) / (2 * sag) : 1e9;
     var fill = fillFor(size);
     for (var pass = 1; pass <= 2; pass++) {
       var acc = 0;
@@ -157,7 +160,7 @@
         var ch = text[i], cw = (setFont(ctx, f, size), ctx.measureText(ch).width);
         var x = acc + cw / 2 - total / 2; acc += cw;
         if (ch === " ") continue;
-        var th = x / R, px = R * Math.sin(th), py = -(R * (1 - Math.cos(th)));
+        var th = x / R, px = R * Math.sin(th), py = R * (1 - Math.cos(th)); // pontas descem: arco ∩
         ctx.save();
         ctx.translate(px, py); ctx.rotate(th);
         setFont(ctx, f, size); ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
@@ -204,7 +207,7 @@
       var topLocal = two ? -(CAP * sG + gap + CAP * sA) : -CAP * sG;
       var bottomLocal = (D.sublinhado ? S * 0.30 + S * 0.12 : S * 0.10);
       var tiltRad = D.tilt * Math.PI / 180;
-      var allowance = Math.max(10, S * D.arco) + Math.sin(Math.abs(tiltRad)) * (maxW / 2) + S * 0.05;
+      var allowance = Math.max(4, ARC_FRAC * maxW) + Math.sin(Math.abs(tiltRad)) * (maxW / 2) + S * 0.05;
       var blockH = allowance + (bottomLocal - topLocal) + allowance * 0.2;
       var subSize = 0;
       if (sub) {
@@ -239,7 +242,7 @@
     if (L.two) {
       var metalA = METAL[D.apoio.metal];
       ctx.save(); ctx.translate(0, yBaseApoio);
-      arcLine(ctx, L.lines[0], fApoio, L.sA, Math.max(6, L.S * D.arco * 0.7), function (sz) { return metalFill(ctx, metalA, -CAP * sz, sz * 0.12); });
+      arcLine(ctx, L.lines[0], fApoio, L.sA, ARC_FRAC, function (sz) { return metalFill(ctx, metalA, -CAP * sz, sz * 0.12); });
       ctx.restore();
     }
     // 3) frase de maior impacto comercial (gancho), com maior destaque
@@ -247,7 +250,7 @@
     var metalG = METAL[D.gancho.metal];
     var gBase = L.two ? yBaseGancho : yBaseGancho;
     ctx.save(); ctx.translate(0, gBase);
-    arcLine(ctx, gancho, fGancho, L.sG, Math.max(8, L.S * D.arco), function (sz) { return metalFill(ctx, metalG, -CAP * sz, sz * 0.12); });
+    arcLine(ctx, gancho, fGancho, L.sG, ARC_FRAC, function (sz) { return metalFill(ctx, metalG, -CAP * sz, sz * 0.12); });
     ctx.restore();
     // 4) sublinhado em bézier (direções que pedem)
     if (D.sublinhado) {
