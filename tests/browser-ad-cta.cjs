@@ -188,6 +188,29 @@ const server = http.createServer((req, res) => {
       if (g !== 1) throw new Error("verificação não pode gerar imagem (gerações: " + g + ")");
     });
 
+    await step("WhatsApp: número + mensagem personalizada geram wa.me e o CLIQUE REAL abre a conversa", async () => {
+      await ev(`(() => {
+        const s = document.getElementById('ctPlat'); s.value = 'whatsapp'; s.dispatchEvent(new Event('change'));
+        const c = document.getElementById('ctCc'); c.value = '55'; c.dispatchEvent(new Event('input'));
+        const n = document.getElementById('ctNum'); n.value = '(11) 91234-5678'; n.dispatchEvent(new Event('input'));
+        const m = document.getElementById('ctMsg'); m.value = 'Olá, quero o perfume'; m.dispatchEvent(new Event('input'));
+        return true; })()`);
+      await ev(`document.getElementById('aiGen').click()`);
+      if (!(await waitFor("document.getElementById('aiLink').style.display === 'block' && document.getElementById('aiOut').style.display === 'block'", 10000))) throw new Error("peça não exibida");
+      const esperado = "https://wa.me/5511912345678?text=" + encodeURIComponent("Olá, quero o perfume");
+      const href = await ev(`document.getElementById('aiLink').getAttribute('href')`);
+      if (href !== esperado) throw new Error("href = " + href);
+      const box = await ev(`(() => { const r = document.getElementById('aiOut').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+      const before = targets.length;
+      await S("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x, y: box.y, button: "left", clickCount: 1 });
+      await S("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x, y: box.y, button: "left", clickCount: 1 });
+      const t0 = Date.now(); let abriu = false;
+      // wa.me redireciona para api.whatsapp.com/send: conferimos número e mensagem DECODIFICADOS no destino final
+      const ehWhats = (u) => { try { const x = new URL(u); return /(^|\.)whatsapp\.com$|^wa\.me$/.test(x.hostname) && (x.searchParams.get("phone") === "5511912345678" || x.pathname.replace(/\//g, "") === "5511912345678") && (x.searchParams.get("text") === "Olá, quero o perfume" || x.pathname.includes("5511912345678")); } catch (_) { return false; } };
+      while (Date.now() - t0 < 10000) { if (targets.slice(before).some((u) => u && ehWhats(u))) { abriu = true; break; } await sleep(200); }
+      if (!abriu) throw new Error("aba do WhatsApp não abriu com número/mensagem corretos (abas: " + JSON.stringify(targets.slice(before)) + ")");
+    });
+
     if (BASE) {
       const recarregar = async () => {
         const p = new Promise((r) => listeners.push((m) => { if (m.sessionId === sessionId && m.method === "Page.loadEventFired") r(); }));
