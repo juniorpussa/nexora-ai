@@ -534,6 +534,12 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
     const sentP = calls.oai[0] ? String(calls.oai[0].form.get("prompt")) : "";
     ok("V14 servidor: ad sem híbrido segue o caminho anterior (hybrid=false, prompt de fidelidade)", r.status === 200 && r.json.hybrid === false && /PRODUCT FIDELITY/.test(sentP), { s: r.status });
   }
+  // ── V14.1: identificador do produto (biblioteca/upload) precisa passar na validação do histórico (sem ":" nem espaços) ──
+  {
+    const us = fs.readFileSync(path.join(ROOT, "studio-ui.js"), "utf8"), cs = fs.readFileSync(path.join(ROOT, "functions/api/creative-studio.js"), "utf8");
+    const re = /^[A-Za-z0-9_-]{8,128}$/, sample = ["lib-46ae92bc-0fdd-4876-9485-29b8bb4047c2", "up-20340-istockphoto-178973016-612x612_jpg".slice(0, 80)];
+    ok("V14.1: produtos da biblioteca e de upload geram productSig válido para o servidor (sem \":\")", /sig: "lib-" \+ id/.test(us) && /sig: "up-"/.test(us) && !/sig: "(lib|up):"/.test(us) && sample.every((x) => re.test(x)) && /PRODUTO_INVALIDO/.test(cs));
+  }
   // ── V6: enquadramento 16:9 de placa retrato e CTA sem colisão com benefícios ──
   {
     const src = fs.readFileSync(path.join(ROOT, "studio-ui.js"), "utf8");

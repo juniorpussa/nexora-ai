@@ -220,7 +220,7 @@
     var ref = await kvGet(cache + ":ref:" + refKind) || await urlToDataUrl(im[refKind].url).then(function (d) { return refKind === "transparent" ? flatten(d) : d; }).then(function (d) { kvPut(cache + ":ref:" + refKind, d); return d; });
     var cut = "";
     if (cutKind) cut = await kvGet(cache + ":transparent") || await urlToDataUrl(im.transparent.url).then(function (d) { kvPut(cache + ":transparent", d); return d; });
-    setProduct({ sig: "lib:" + id, name: r.item.name, refDataUrl: ref, cutDataUrl: cut });
+    setProduct({ sig: "lib-" + id, name: r.item.name, refDataUrl: ref, cutDataUrl: cut });
   }
   async function loadLibraryGrid() {
     say("msgProduct", "Carregando Biblioteca…");
@@ -243,7 +243,7 @@
     // referência ao motor de geração nunca é RGBA transparente (CLAUDE.md): achatada sobre cinza neutro
     var ref = await flatten(d);
     var cut = /^data:image\/png/.test(d) && await hasAlpha(d) ? d : "";
-    setProduct({ sig: "up:" + f.size + ":" + f.name, name: "", refDataUrl: ref, cutDataUrl: cut });
+    setProduct({ sig: "up-" + f.size + "-" + f.name.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80), name: "", refDataUrl: ref, cutDataUrl: cut });
   });
 
   /* ───── logotipo ───── */
