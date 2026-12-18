@@ -70,5 +70,88 @@
     return { x0: px, x1: px + pw, y0: py, y1: py + ph, textoX0: tx0, textoX1: tx1, size1: s1, size2: s2, logo: !!(opts.logo && opts.logo.naturalWidth) };
   }
 
-  root.NXCtaOverlay = { draw: draw, GEO: GEO, COR_PADRAO: COR_PADRAO };
+  /* ───── V22: texto SUPERIOR determinístico (headline + subheadline) ─────
+     Regras universais: margem lateral mínima 6%; margem superior mínima 10%; headline centralizada,
+     dimensionamento automático, máximo de 2 linhas; subheadline de até 12 palavras, uma linha;
+     tudo dentro da faixa superior (10%–30% da altura). Nada é cortado: se não couber, checkTop recusa. */
+  var TOP = { mx: 0.06, my: 0.10, band: 0.30, maxHeadWords: 8 };
+  var HEAD_MIN = 0.04, HEAD_MAX = 0.15, SUB_MIN_PX_RATIO = 0.035;
+  var LINE_H = 1.06;
+
+  function measure(ctx, text, size, bold) { ctx.font = (bold ? "bold " : "") + size + "px " + FONT; return ctx.measureText(text).width; }
+
+  // Quebra em no máximo 2 linhas equilibradas; retorna null se não couber em 2 linhas na largura dada.
+  function wrapTwo(ctx, text, maxW, size) {
+    var words = String(text).trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return null;
+    if (measure(ctx, words.join(" "), size, true) <= maxW) return [words.join(" ")];
+    var best = null;
+    for (var i = 1; i < words.length; i++) {
+      var a = words.slice(0, i).join(" "), b = words.slice(i).join(" ");
+      var wa = measure(ctx, a, size, true), wb = measure(ctx, b, size, true);
+      if (wa <= maxW && wb <= maxW) { var worst = Math.max(wa, wb); if (!best || worst < best.worst) best = { lines: [a, b], worst: worst }; }
+    }
+    return best ? best.lines : null;
+  }
+
+  // Maior tamanho de headline que cabe em ≤2 linhas dentro da largura e da faixa superior.
+  function fitHeadline(ctx, text, W, H) {
+    var maxW = W * (1 - 2 * TOP.mx), bandH = (TOP.band - TOP.my) * H;
+    for (var s = Math.floor(W * HEAD_MAX); s >= Math.floor(W * HEAD_MIN); s -= 2) {
+      var lines = wrapTwo(ctx, text, maxW, s);
+      if (lines && lines.length * s * LINE_H <= bandH * 0.66) return { size: s, lines: lines };
+    }
+    return null;
+  }
+
+  // Subheadline: até 12 palavras, uma linha, dentro da largura.
+  function fitSub(ctx, text, W, headSize) {
+    var maxW = W * (1 - 2 * TOP.mx), words = String(text).trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return { size: 0, text: "" };
+    for (var s = Math.floor(headSize * 0.46); s >= Math.floor(W * SUB_MIN_PX_RATIO); s -= 2) {
+      if (measure(ctx, words.join(" "), s, false) <= maxW) return { size: s, text: words.join(" ") };
+    }
+    return null;
+  }
+
+  // Verificação gratuita (antes de qualquer geração paga). Retorna { ok, motivo?, headSize, subSize }.
+  function checkTop(headline, subheadline) {
+    var words = String(subheadline || "").trim().split(/\s+/).filter(Boolean);
+    if (words.length > 12) return { ok: false, motivo: "subheadline com mais de 12 palavras (" + words.length + ")" };
+    if (!String(headline || "").trim()) return { ok: false, motivo: "headline vazia" };
+    var c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
+    var ctx = c.getContext("2d");
+    var fh = fitHeadline(ctx, headline, 1080, 1920);
+    if (!fh) return { ok: false, motivo: "headline não cabe em 2 linhas dentro das margens; encurte o texto" };
+    var fs = fitSub(ctx, subheadline || "", 1080, fh.size);
+    if (fs === null) return { ok: false, motivo: "subheadline não cabe em uma linha dentro das margens; encurte o texto" };
+    return { ok: true, headSize: fh.size, subSize: fs.size, linhas: fh.lines.length };
+  }
+
+  // Desenha headline e subheadline centralizadas na faixa superior. Retorna a geometria usada.
+  function drawTop(canvas, opts) {
+    opts = opts || {};
+    var W = canvas.width, H = canvas.height, ctx = canvas.getContext("2d");
+    var chk = checkTop(opts.headline, opts.subheadline);
+    if (!chk.ok) return { ok: false, motivo: chk.motivo };
+    var fh = fitHeadline(ctx, opts.headline, W, H);
+    var lineH = fh.size * LINE_H, subSize = chk.subSize, subGap = fh.size * 0.22;
+    var blockH = fh.lines.length * lineH + (subSize ? subGap + subSize : 0);
+    var top = TOP.my * H, cx = W / 2;
+    ctx.save();
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = fh.size * 0.10; ctx.shadowOffsetY = fh.size * 0.04;
+    var g = ctx.createLinearGradient(0, top, 0, top + blockH);
+    g.addColorStop(0, "#fff1c2"); g.addColorStop(0.5, "#d4af37"); g.addColorStop(1, "#9c7a24");
+    ctx.font = "bold " + fh.size + "px " + FONT; ctx.fillStyle = g;
+    fh.lines.forEach(function (ln, i) { ctx.fillText(ln, cx, top + i * lineH); });
+    if (subSize) {
+      ctx.font = subSize + "px " + FONT; ctx.fillStyle = "#fff6dc";
+      ctx.fillText(fitSub(ctx, opts.subheadline, W, fh.size).text, cx, top + fh.lines.length * lineH + subGap);
+    }
+    ctx.restore();
+    return { ok: true, top: top, bottom: top + blockH, headSize: fh.size, subSize: subSize, linhas: fh.lines.length, limiteInferior: TOP.band * H, margemLateral: TOP.mx * W };
+  }
+
+  root.NXCtaOverlay = { draw: draw, drawTop: drawTop, checkTop: checkTop, GEO: GEO, TOP: TOP, COR_PADRAO: COR_PADRAO };
 })(typeof window !== "undefined" ? window : globalThis);

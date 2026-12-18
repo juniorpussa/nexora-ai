@@ -286,6 +286,16 @@ const orOk = (sugestoes, cost) => () => new Response(JSON.stringify({ choices: [
     assert.strictEqual(v21.j.charged, 0); assert.strictEqual(v21.fake.rows.length, 0);
   });
 
+  await t("V22: a IA NÃO escreve headline/subheadline (sistema desenha o topo); faixa superior limpa; CTA determinística", async () => {
+    const noProv = { openrouter: () => { throw new Error("plan não pode chamar provedor"); }, openai: () => { throw new Error("x"); } };
+    const v22 = await call(H, { ...BASE, action: "plan", logos: [{ name: "WhatsApp", dataUrl: PNG }], copy: { headline: "PRESENÇA QUE DESPERTA DESEJO", complement: "Sofisticação em cada detalhe.", cta: "CHAME NO WHATSAPP" }, layout: "v22" }, ENV(), false, noProv);
+    assert.strictEqual(v22.status, 200); const pr = v22.j.prompt;
+    assert.ok(pr.includes("COMPOSITION V22") && pr.includes("NO letters"), "bloco V22 ausente");
+    assert.ok(!pr.includes("HEADLINE (largest") && !pr.includes("SUPPORTING TEXT") && !pr.includes("PRESENÇA QUE DESPERTA"), "a IA não pode receber o texto superior no V22");
+    assert.ok(!pr.includes("LOGO (mandatory)") && !pr.includes("CHAME NO WHATSAPP"), "logotipo e CTA ficam com o sistema");
+    assert.strictEqual(v22.j.charged, 0); assert.strictEqual(v22.fake.rows.length, 0);
+  });
+
   console.log(`\nad-ai: ${pass} ok, ${fail} falha(s)`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log("ERRO: " + (e.stack || e.message)); process.exit(1); });

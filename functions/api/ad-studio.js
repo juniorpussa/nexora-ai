@@ -168,9 +168,17 @@ function categoryOf(product) {
 function buildPrompt({ fmt, platform, product, texts, category, highlights, typo, logoName, layout }) {
   const hl = (highlights || []).slice(0, 2);
   // V2.1 (opt-in): composição por regiões. Sem layout="v21" o prompt aprovado fica idêntico.
-  const zoneBlock = layout === "v21" ? "COMPOSITION V2.1 (mandatory): three regions. TOP (about 10% to 30% of the height): only the headline and at most one short supporting line, nothing else. MIDDLE (about 30% to 75%): only the product and its photographic setting; no text of any kind over or under the product. BOTTOM (about 77% to 100%): completely clear background, no button, no text, no logo; the call-to-action is added by the system afterwards. Keep 10% top and 15% bottom safety margins and at least 30% of the frame free of advertising text. Do not add any other words." : "";
+  // V22: o texto superior (headline/subheadline) é desenhado pelo sistema (cta-overlay.js drawTop). A IA NÃO escreve texto.
+  const isV22 = layout === "v22";
+  const textLines = isV22 ? [] : [
+    "TEXT (mandatory): reproduce these Brazilian Portuguese texts EXACTLY, character for character, with correct accents, spelling and punctuation. Do not add any other words.",
+    `HEADLINE (largest, premium advertising typography): "${texts.headline}"`,
+    `SUPPORTING TEXT (smaller, elegant, integrated): "${texts.complement}"`
+  ];
+  const zoneV22 = "COMPOSITION V22 (mandatory): TOP (0% to 30% of the height): only a decorative brush-stroke banner in the premium style, with NO letters, NO words, NO ornaments and NO text of any kind; the system writes the headline there afterwards. MIDDLE (30% to 75%): only the product and its photographic setting, fully free of any text or overlay. BOTTOM (77% to 100%): completely clear background, no button, no text, no logo. Keep the product fully unobstructed and centred.";
+  const zoneBlock = isV22 ? zoneV22 : layout === "v21" ? "COMPOSITION V2.1 (mandatory): three regions. TOP (about 10% to 30% of the height): only the headline and at most one short supporting line, nothing else. MIDDLE (about 30% to 75%): only the product and its photographic setting; no text of any kind over or under the product. BOTTOM (about 77% to 100%): completely clear background, no button, no text, no logo; the call-to-action is added by the system afterwards. Keep 10% top and 15% bottom safety margins and at least 30% of the frame free of advertising text. Do not add any other words." : "";
   // V2.1: a CTA é desenhada de forma determinística pelo sistema (cta-overlay.js); a IA só faz o botão vazio.
-  const ctaLine = layout === "v21"
+  const ctaLine = (layout === "v21" || isV22)
     ? "CALL TO ACTION: none in this image. Keep the band from 77% to 100% of the height completely clear background: no button, no text, no logo, no object. The system adds the call-to-action on that band afterwards."
     : `CALL TO ACTION (premium button with depth, light and a fine border): "${texts.cta}"`;
   // Logotipo oficial enviado como 2ª referência (somente quando o cliente o incluiu; sem ele o prompt não muda)
@@ -182,9 +190,7 @@ function buildPrompt({ fmt, platform, product, texts, category, highlights, typo
     `Create one finished, professional social-media advertisement (${fmt}, ${platform || "social"} format) using the supplied product photograph as the only source of the product.`,
     "PRODUCT FIDELITY (mandatory): keep the product exactly as in the photograph: same shape, colours, materials, components and count. Do not redraw, duplicate, add, remove or distort any part, and do not invent logos, labels, prices, watermarks or any other text.",
     `ART DIRECTION: ${DIRECTION[category] || DIRECTION.generico} Harmonise the lighting, colour palette and contrast of the typography with the photograph. Commercial quality, sharp and clean.`,
-    "TEXT (mandatory): reproduce these Brazilian Portuguese texts EXACTLY, character for character, with correct accents, spelling and punctuation. Do not add any other words.",
-    `HEADLINE (largest, premium advertising typography): "${texts.headline}"`,
-    `SUPPORTING TEXT (smaller, elegant, integrated): "${texts.complement}"`,
+    ...textLines,
     ctaLine,
     hlLine,
     `PLACEMENT: put the texts only in free areas. Never cover any person's face, the product, its labels, markings or important details. Respect the platform safe areas: keep the headline and CTA away from the top 14% and bottom 27% of the frame.`,
@@ -225,7 +231,7 @@ function parseBody(body) {
   const typography =body.typography && typeof body.typography === "object"
     ? { typeface: clean(body.typography.typeface), finish: clean(body.typography.finish), direction: clean(body.typography.direction) }
     : null;
-  return { logos, typography, fmt, platform, destination, product, copy, whatsapp: String(body.whatsapp || ""), highlights:(Array.isArray(body.highlights) ? body.highlights : []).map((w) => clean(w).slice(0, 40)).filter(Boolean).slice(0, 2), stepKey: String(body.stepKey || ""), runId: String(body.runId || ""), ref: body.refDataUrl, layout: body.layout === "v21" ? "v21" : "" };
+  return { logos, typography, fmt, platform, destination, product, copy, whatsapp: String(body.whatsapp || ""), highlights:(Array.isArray(body.highlights) ? body.highlights : []).map((w) => clean(w).slice(0, 40)).filter(Boolean).slice(0, 2), stepKey: String(body.stepKey || ""), runId: String(body.runId || ""), ref: body.refDataUrl, layout: ["v21", "v22"].includes(body.layout) ? body.layout : "" };
 }
 
 /* ───── sugestão de textos por IA (modelo de linguagem do projeto via OpenRouter) ─────
@@ -418,7 +424,7 @@ export async function onRequestPost({ request, env }) {
   const typo = p.typography ? resolveTypography(p.typography) : null;
   const category = categoryOf(p.product);
   // V2.1: o logotipo e o botão são desenhados pelo sistema (cta-overlay.js); a IA NÃO recebe o logotipo.
-  const logosModel = p.layout === "v21" ? [] : p.logos;
+  const logosModel = (p.layout === "v21" || p.layout === "v22") ? [] : p.logos;
   const prompt = buildPrompt({ fmt: p.fmt, platform: p.platform, product: p.product, texts: v.texts, category, highlights: p.highlights, typo: p.typography, logoName: logosModel[0] ? logosModel[0].name : "", layout: p.layout });
   const size = sizeFor(p.fmt);
   const est = S.adUsd();

@@ -356,7 +356,7 @@
       copy: { headline: L.headline.text, complement: L.complement.text, cta: ctaSendText() },
       typography: typoSel(),
       logos: ctaLogos(),
-      layout: $("ctaOverlay").checked ? "v21" : ""
+      layout: $("ctaOverlay").checked ? "v22" : ""
     };
   }
   function aiCall(action, extra) {
@@ -380,6 +380,11 @@
   };
   $("aiGen").onclick = function () {
     if (!img || !state) return;
+    // V22: texto superior verificado ANTES de qualquer cobrança (margens, 2 linhas, até 12 palavras na subheadline)
+    if ($("ctaOverlay").checked && window.NXCtaOverlay) {
+      var ck = NXCtaOverlay.checkTop(state.layers.headline.text, state.layers.complement.text);
+      if (!ck.ok) { $("aiMsg").textContent = "Não gerado: " + ck.motivo + ". Nada foi cobrado."; return; }
+    }
     if (!confirm("Gerar a peça com a IA? Cobra créditos e custo estimado de até US$ 0,50 (sujeito ao orçamento do servidor). Confirme somente se os textos estiverem corretos.")) return;
     var stepKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
     var runKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
@@ -397,6 +402,7 @@
         var sz = D.sizeFor ? D.sizeFor(state.format) : A.sizeFor(state.format);
         var cvF = document.createElement("canvas");
         var fit = NXAdCover.renderFinalCover(cvF, raw, sz.w, sz.h); // sem faixas (padrão aprovado)
+        if ($("ctaOverlay").checked && window.NXCtaOverlay) NXCtaOverlay.drawTop(cvF, { headline: state.layers.headline.text, subheadline: state.layers.complement.text });
         // V2.1: CTA e número desenhados pelo sistema sobre o botão vazio (determinístico; só se o cliente marcou)
         if ($("ctaOverlay").checked && window.NXCtaOverlay) {
           var wv = waState();
