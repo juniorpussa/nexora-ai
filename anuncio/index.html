@@ -402,7 +402,12 @@
         var sz = D.sizeFor ? D.sizeFor(state.format) : A.sizeFor(state.format);
         var cvF = document.createElement("canvas");
         var fit = NXAdCover.renderFinalCover(cvF, raw, sz.w, sz.h); // sem faixas (padrão aprovado)
-        if ($("ctaOverlay").checked && window.NXCtaOverlay) NXCtaOverlay.drawTop(cvF, { headline: state.layers.headline.text, subheadline: state.layers.complement.text });
+        if ($("ctaOverlay").checked && window.NXCtaOverlay) {
+          // V22 opção 1: limpa a faixa superior (apaga texto/pincelada da IA) e só então desenha o título do sistema
+          var cl = NXCtaOverlay.clearTopBand(cvF, { ate: 0.245 });
+          window.__avisoTopo = cl.ok ? "" : " Aviso: " + cl.motivo + ".";
+          if (cl.ok) NXCtaOverlay.drawTop(cvF, { headline: state.layers.headline.text, subheadline: state.layers.complement.text });
+        }
         // V2.1: CTA e número desenhados pelo sistema sobre o botão vazio (determinístico; só se o cliente marcou)
         if ($("ctaOverlay").checked && window.NXCtaOverlay) {
           var wv = waState();
@@ -414,7 +419,7 @@
         var lk = $("aiLink"), destUrl = window.NXCta ? ctaMeta().url : null;
         lk.style.display = "block"; if (destUrl) lk.href = destUrl; else lk.removeAttribute("href");
         out.dataset.size = sz.w + "x" + sz.h; out.dataset.fit = JSON.stringify(fit.fg);
-        $("aiMsg").innerHTML = '<span class="ok">Peça gerada (' + sz.w + "×" + sz.h + ", sem corte nem deformação). Custo registrado: US$ " + Number(r.data.charged).toFixed(4) + " (" + r.data.chargedKind + ").</span>";
+        $("aiMsg").innerHTML = '<span class="ok">Peça gerada (' + sz.w + "×" + sz.h + ", sem corte nem deformação). Custo registrado: US$ " + Number(r.data.charged).toFixed(4) + " (" + r.data.chargedKind + ").</span>" + (window.__avisoTopo || "");
       };
       raw.src = r.data.imageDataUrl;
     }).catch(function () { $("aiGen").disabled = false; $("aiMsg").textContent = "Falha de rede na geração."; });

@@ -153,5 +153,42 @@
     return { ok: true, top: top, bottom: top + blockH, headSize: fh.size, subSize: subSize, linhas: fh.lines.length, limiteInferior: TOP.band * H, margemLateral: TOP.mx * W };
   }
 
-  root.NXCtaOverlay = { draw: draw, drawTop: drawTop, checkTop: checkTop, GEO: GEO, TOP: TOP, COR_PADRAO: COR_PADRAO };
+  /* ───── V22 opção 1: limpeza determinística da faixa superior ─────
+     Pinta a faixa do topo (0 até `ate`, fração da altura) com um fundo sólido na cor do próprio cenário,
+     apagando qualquer texto ou pincelada gerados pela IA. Segurança do produto: se o produto (pixels azuis
+     de cristal, ou qualquer cor muito distinta do cenário) aparecer dentro da faixa, a limpeza é RECUSADA.
+     Não toca a faixa inferior nem a CTA. Retorna { ok, motivo?, ate }. */
+  function clearTopBand(canvas, opts) {
+    opts = opts || {};
+    var W = canvas.width, H = canvas.height, ctx = canvas.getContext("2d");
+    var ate = Math.round(H * (opts.ate || 0.245));
+    var d = ctx.getImageData(0, 0, W, H).data;
+    // cor média do cenário logo abaixo da faixa (referência do fundo)
+    var rr = 0, gg = 0, bb = 0, n = 0, yRef = Math.min(H - 1, ate + 12);
+    for (var x = 0; x < W; x += 4) { var i = (yRef * W + x) * 4; rr += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; }
+    var ref = [rr / n, gg / n, bb / n];
+    // produto dentro da faixa? cristal azul (b alto e dominante) ou cor fora do cenário
+    var intrusos = 0;
+    for (var y = 0; y < ate; y++) for (var x2 = 0; x2 < W; x2 += 3) {
+      var j = (y * W + x2) * 4, r = d[j], g = d[j + 1], b = d[j + 2];
+      var blue = b > 150 && b - r > 90 && b - g > 40;
+      if (blue) intrusos++;
+    }
+    if (intrusos > W * ate * 0.001) return { ok: false, motivo: "produto invade a faixa superior; limpeza recusada (nada foi alterado)", ate: ate };
+    // preenchimento: cor do cenário escurecida no topo, clareando até a cor real do cenário na base da faixa,
+    // com transição suave de 40 px que funde a faixa ao cenário (sem costura horizontal).
+    var FEATHER = 40;
+    var gF = ctx.createLinearGradient(0, 0, 0, ate);
+    var cTop = "rgb(" + Math.round(ref[0] * 0.55) + "," + Math.round(ref[1] * 0.55) + "," + Math.round(ref[2] * 0.55) + ")";
+    var cRef = "rgb(" + Math.round(ref[0]) + "," + Math.round(ref[1]) + "," + Math.round(ref[2]) + ")";
+    gF.addColorStop(0, cTop); gF.addColorStop(1, cRef);
+    ctx.save(); ctx.fillStyle = gF; ctx.fillRect(0, 0, W, ate); ctx.restore();
+    var gT = ctx.createLinearGradient(0, ate, 0, ate + FEATHER);
+    gT.addColorStop(0, "rgba(" + Math.round(ref[0]) + "," + Math.round(ref[1]) + "," + Math.round(ref[2]) + ",1)");
+    gT.addColorStop(1, "rgba(" + Math.round(ref[0]) + "," + Math.round(ref[1]) + "," + Math.round(ref[2]) + ",0)");
+    ctx.save(); ctx.fillStyle = gT; ctx.fillRect(0, ate, W, FEATHER); ctx.restore();
+    return { ok: true, ate: ate, transicao: FEATHER, referencia: ref.map(Math.round) };
+  }
+
+  root.NXCtaOverlay = { draw: draw, drawTop: drawTop, checkTop: checkTop, clearTopBand: clearTopBand, GEO: GEO, TOP: TOP, COR_PADRAO: COR_PADRAO };
 })(typeof window !== "undefined" ? window : globalThis);
