@@ -550,6 +550,13 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
       { const mig = fs.readFileSync(path.join(ROOT, "supabase", "nx_studio_history.sql"), "utf8");
         ok("V9: migração do histórico preparada com RLS, sem policy pública e com rollback (não aplicada)", /enable row level security/.test(mig) && !/create policy/i.test(mig) && fs.existsSync(path.join(ROOT, "supabase", "nx_studio_history_rollback.sql"))); }
       ok("V9: auditoria não regenera nem chama serviço pago", E.auditBatch([{ id: "x", product: "p", requested: {}, observed: {} }]).regeneracaoAutomatica === false);
+      ok("V9.2 técnica: produto rígido (relógio, perfume, ferramenta) ⇒ preservar a fotografia original", ['relógio masculino','perfume','ferramentas alicate'].every((n) => E.chooseTechnique({ niche: n, commandIds: [] }).tecnica === "original"));
+      ok("V9.2 técnica: roupa, biquíni ou produto em uso ⇒ geração contextual", ['moda praia biquíni','lingerie','tênis esportivo'].every((n) => E.chooseTechnique({ niche: n, commandIds: [] }).tecnica === "contextual"));
+      ok("V9.2 técnica: escolha manual do usuário prevalece sobre a automática", E.chooseTechnique({ niche: 'relógio', choice: 'contextual' }).tecnica === 'contextual' && E.chooseTechnique({ niche: 'moda', choice: 'original' }).tecnica === 'original');
+      { const ra = E.auditBatch([{ id: 'a', product: 'p9', requested: { commandIds: ['GoldenHourRimLight'] }, observed: {} }, { id: 'b', product: 'p9', requested: { commandIds: ['GoldenHourRimLight'] }, observed: {} }]);
+        ok("V9.2 auditoria: iluminação repetida é alerta de atenção, nunca reprovação", ra.reprovadas === 0 && ra.results[1].verdict === 'atencao' && ra.results[1].atencao.some((x) => /ILUMINACAO_REPETIDA/.test(x)), ra.results[1]); }
+      { const hs = fs.readFileSync(path.join(ROOT, 'studio.html'), 'utf8'), us = fs.readFileSync(path.join(ROOT, 'studio-ui.js'), 'utf8');
+        ok("V9.2 interface: exportação bloqueada sem validação visual humana (botão de aprovação, bloqueio e reset por geração)", /id="btnVisualOk"/.test(hs) && /validação visual humana pendente/.test(us) && /st\.visualOk = false/.test(us) && /btnPng"\)\.disabled = !vok/.test(us)); }
       const aud = E.auditBatch([]);
       ok("V9: auditoria pura disponível e sem itens = sem reprovação", Array.isArray(aud.results) && aud.results.length === 0 && aud.reprovadas === 0);
     }

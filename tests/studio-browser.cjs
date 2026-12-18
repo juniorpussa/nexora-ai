@@ -122,7 +122,9 @@ const CHROME = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Pro
   ok("Vision AI devolve veredito", await waitFor("/APROVADO|REPROVADO|revisão humana/.test(document.getElementById('msgRun').textContent)", 30000), await evaluate("document.getElementById('msgRun').textContent"));
   ok("Vision chamada exatamente 1×", calls.vision.length === 1, calls.vision.length);
 
-  ok("exportação habilitada com copy e CTA válidos", await evaluate("!document.getElementById('btnPng').disabled && !document.getElementById('btnJpg').disabled"));
+  ok("V9.2 exportação BLOQUEADA antes da validação visual humana", await evaluate("document.getElementById('btnPng').disabled && document.getElementById('btnJpg').disabled"));
+  await evaluate("(document.getElementById('btnVisualOk').click(), true)");
+  ok("exportação habilitada após a validação visual humana (com copy e CTA válidos)", await evaluate("!document.getElementById('btnPng').disabled && !document.getElementById('btnJpg').disabled"));
   // CTA sem suporte comercial não é aceito (sacolinha)
   await evaluate(`(() => { const s=document.getElementById('ctaType'); s.value='sacolinha'; s.dispatchEvent(new Event('change')); return true; })()`);
   ok("sacolinha sem suporte comercial é recusada na interface", await waitFor("/sacolinha exige suporte/.test(document.getElementById('msgCta').textContent)", 5000));

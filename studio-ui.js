@@ -662,7 +662,7 @@
     if (hasArt(st.selFmt)) composeCanvas(st.selFmt, pv);
     else { var pc = pv.getContext("2d"); pc.fillStyle = "#111827"; pc.fillRect(0, 0, pv.width, pv.height); }
     var can = !!(subjectReady() && rc.copy && rc.cta && st.backdrops[st.selFmt]);
-    $("btnPng").disabled = !can; $("btnJpg").disabled = !can;
+    var vok = !!(can && st.visualOk); $("btnPng").disabled = !vok; $("btnJpg").disabled = !vok; $("btnVisualOk").disabled = !can || !!st.visualOk;
     $("exportInfo").textContent = can ? "Exporta " + fp.w + "×" + fp.h + " exatos" : "Gere o fundo e confirme copy/CTA para exportar";
   }
 
@@ -709,6 +709,7 @@
     if (!window.confirm("Gerar " + fmts.length + " imagem(ns) com OpenAI gpt-image? Custo estimado (teto de planejamento): " + fmtUsd(q.quote.totalUsd) + ". O custo real é o da fatura de tokens informada pela OpenAI. Headline e CTA podem ser editados depois sem nova geração.")) return;
     var dirs = directionIds().join(",");
     var failed = false;
+    st.visualOk = false; // nova geração ⇒ nova validação visual humana
     for (var i = 0; i < fmts.length; i++) {
       var fk = fmts[i];
       var key = E.hashKey({ p: st.productSig, f: fk, s: st.style, d: dirs, c: manualCommandIds(), pal: paletteSeed(), n: nicheVal(), a: audienceVal(), pl: platformVal() });
@@ -769,6 +770,8 @@
   /* ───── exportação exata ───── */
   function exportAs(type) {
     var rc = refreshCopy(); if (!rc.copy || !rc.cta || !st.backdrops[st.selFmt]) return;
+    // V9.2: exportação comercial exige validação visual HUMANA explícita (imagem não validada não sai)
+    if (!st.visualOk) { say("msgRun", "Exportação BLOQUEADA: validação visual humana pendente. Avalie a imagem e marque como aprovada.", "err"); return; }
     // V4: exportação bloqueada enquanto a composição estiver rejeitada (sem espaço para texto ou sem produto detectado)
     var c = composeCanvas(st.selFmt);
     var pl = st.plans[st.selFmt];
@@ -781,6 +784,7 @@
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
     }, mime, 0.95);
   }
+  $("btnVisualOk").addEventListener("click", function () { st.visualOk = true; say("msgRun", "Validação visual registrada pelo usuário. Exportação liberada.", "ok"); refreshAll(); });
   $("btnPng").addEventListener("click", function () { exportAs("png"); });
   $("btnJpg").addEventListener("click", function () { exportAs("jpg"); });
 

@@ -366,7 +366,7 @@
     var seen = {}; // por produto: cenários e ângulos já observados
     var results = list.map(function (it) {
       var rq = it.requested || {}, ob = it.observed || {}, key = String(it.product || ""), motivos = [], atencao = [];
-      seen[key] = seen[key] || { scenes: [], angles: [] };
+      seen[key] = seen[key] || { scenes: [], angles: [], lights: [] };
       var sc = photoSceneById(rq.sceneId || ""), pz = photoPoseById(rq.poseId || "");
       if (sc && ob.sceneId !== sc.id) motivos.push("DESOBEDIENCIA_CENARIO: pedido " + sc.id + ", observado " + (ob.sceneId || "outro cenário"));
       if (pz && !pz.people && ob.angle !== poseFamily(pz.id)) motivos.push("DESOBEDIENCIA_POSE: pedido ângulo " + poseFamily(pz.id) + ", observado " + (ob.angle || "outro"));
@@ -375,6 +375,9 @@
       if (!ob.people && ob.angle && seen[key].angles.indexOf(ob.angle) >= 0) motivos.push("REPETICAO_ANGULO: ângulo " + ob.angle + " já usado neste produto");
       if (Array.isArray(ob.fidelity) && ob.fidelity.length) atencao = atencao.concat(ob.fidelity.map(function (f) { return "FIDELIDADE: " + f; }));
       if (ob.textVisible) atencao.push("TEXTO_VISIVEL: conferir se é do produto original (nunca texto inventado)");
+      var lightFam = (rq.commandIds || []).filter(function (id) { return lightIds().indexOf(id) >= 0; })[0] || null;
+      if (lightFam && seen[key].lights.indexOf(lightFam) >= 0) atencao.push("ILUMINACAO_REPETIDA: " + lightFam + " já usado neste produto (alerta, não bloqueia)");
+      if (lightFam) seen[key].lights.push(lightFam);
       if (ob.sceneId) seen[key].scenes.push(ob.sceneId);
       if (!ob.people && ob.angle) seen[key].angles.push(ob.angle);
       var verdict = motivos.length ? "reprovada" : atencao.length ? "atencao" : "sem_pendencias_tecnicas";
@@ -382,6 +385,21 @@
     });
     return { results: results, reprovadas: results.filter(function (r) { return r.verdict === "reprovada"; }).length, atencao: results.filter(function (r) { return r.verdict === "atencao"; }).length, regeneracaoAutomatica: false, nota: "Sem pendências técnicas NÃO é aprovação: a homologação exige aprovação visual humana." };
   }
+  // ───────── V9.2 · escolha automática da técnica (pura). Hoje só DECIDE; a montagem com pixels originais ainda não está ligada. ─────────
+  var RIGID_RX = /rel[óo]g|eletr|tecnolog|ferrament|alicate|chave|perfume|frasco|cosm[eé]tic|batom|suplement|whey|creatina|pote|decora|vaso|caneca|garrafa|fone|caixa|cabo|carregador|livro|caneta/i;
+  var WEAR_RX = /moda|roupa|biqu[ií]|bikini|lingerie|vestido|camiseta|cal[çc]a|t[êe]nis|sapato|bolsa|acess[óo]rio|praia|sport|fitness|esporte|mochila|[óo]culos/i;
+  // opts: { niche, commandIds, choice: 'auto'|'original'|'contextual' }. Escolha manual do usuário SEMPRE prevalece.
+  function chooseTechnique(opts) {
+    opts = opts || {};
+    if (opts.choice === "original" || opts.choice === "contextual") return { tecnica: opts.choice, motivo: "escolha manual do usuário", manual: true };
+    var n = String(opts.niche || ""), ids = Array.isArray(opts.commandIds) ? opts.commandIds : [];
+    var ctx = ids.some(function (id) { return /UGC|POV|Lifestyle|Unboxing|SocialProof|Contextual/i.test(id); });
+    if (WEAR_RX.test(n)) return { tecnica: "contextual", motivo: "produto vestido ou em uso: geração contextual com referência visual e validação de fidelidade", manual: false };
+    if (ctx) return { tecnica: "contextual", motivo: "comandos de lifestyle/uso selecionados", manual: false };
+    if (RIGID_RX.test(n)) return { tecnica: "original", motivo: "produto rígido: preservar a fotografia original recortada (rótulos, logotipos, cores e detalhes) com cenário, sombra e reflexo", manual: false };
+    return { tecnica: "contextual", motivo: "sem regra específica para o nicho: geração contextual", manual: false };
+  }
+  function lightIds() { return CINE_COMMANDS.filter(function (c) { return c.cat === "luz"; }).map(function (c) { return c.id; }); }
   function zoneClause(comp, keepPlacement) {
     var pc = function (v) { return Math.round(v * 100); };
     var r = function (a) { return "x " + pc(a[0]) + "%-" + pc(a[0] + a[2]) + "%, y " + pc(a[1]) + "%-" + pc(a[1] + a[3]) + "%"; };
@@ -1077,7 +1095,7 @@
     AD_PALETTES: AD_PALETTES, paletteFor: paletteFor, AD_COMPOSITIONS: AD_COMPOSITIONS, compositionFor: compositionFor,
     familyFor: familyFor, AD_FAMILIES: AD_FAMILIES, typoById: typoById, AD_EFFECTS: AD_EFFECTS, buildSeal: buildSeal, REFRAME_OPTS: REFRAME_OPTS, transformBox: transformBox, segmentPlate: segmentPlate,
     AD_MODELS: AD_MODELS, AD_MODEL_CATEGORIES: AD_MODEL_CATEGORIES, modelById: modelById, humanFor: humanFor,
-    poseFamily: poseFamily, POSE_FAMILY: POSE_FAMILY, auditBatch: auditBatch, PHOTO_SCENES: PHOTO_SCENES, PHOTO_SCENES_DYN: PHOTO_SCENES_DYN, allPhotoScenes: allPhotoScenes, PHOTO_FIT: PHOTO_FIT,
+    poseFamily: poseFamily, POSE_FAMILY: POSE_FAMILY, auditBatch: auditBatch, chooseTechnique: chooseTechnique, PHOTO_SCENES: PHOTO_SCENES, PHOTO_SCENES_DYN: PHOTO_SCENES_DYN, allPhotoScenes: allPhotoScenes, PHOTO_FIT: PHOTO_FIT,
     CINE_PT: CINE_PT, CINE_CAT_PT: CINE_CAT_PT, commandPt: commandPt, commandCatPt: commandCatPt, commandConflicts: commandConflicts, autoCommandIds: autoCommandIds, CINE_EXCL: CINE_EXCL, PHOTO_POSES: PHOTO_POSES, photoSceneById: photoSceneById, photoPoseById: photoPoseById, photoRepeatIssue: photoRepeatIssue, pickPhotoScene: pickPhotoScene,
     CINE_COMMANDS: CINE_COMMANDS, CINE_IDS: CINE_IDS, commandsFor: commandsFor, cleanCommandIds: cleanCommandIds, commandPrompt: commandPrompt,
     AD_ICONS: AD_ICONS, AD_NETWORKS: AD_NETWORKS, CTA_ICON: CTA_ICON, buildContact: buildContact, extractPalette: extractPalette, suggestCtaColor: suggestCtaColor,
