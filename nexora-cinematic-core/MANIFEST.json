@@ -1,6 +1,6 @@
 {
   "nucleo": "NEXORA CINEMATIC CORE V1.0",
-  "status": "PADRÃO PROTEGIDO — não alterar sem autorização expressa do proprietário (v1.0.1: rotas e servidor reorganizados sem mudança de conteúdo)",
+  "status": "PADRÃO OFICIAL PROTEGIDO (V7/V8) — homologado pelo proprietário; não alterar sem autorização expressa",
   "aprovacao": {
     "fonte": "declaração do proprietário",
     "imagensV7V8Repositorio": 9,
@@ -161,6 +161,35 @@
       "sha256": "970fb634bf97e0d911a1bad6fa2e38c27145d6eb02bf75be29297f011d5262bb",
       "bytes": 612818,
       "origem": "REPROVADA (motor híbrido). Origem: studio-homolog/evidencia-hibrido-perfume/hibrido-preview-9x16.png — identificação presumida (ver observação)"
+    },
+    {
+      "path": "evidencia-homologacao/perfume-v8-aprovada-9.5-commit-5f22d70.png",
+      "sha256": "7f7be64723d43c4a665ceac11984bfc700b1445f1858c39910b04a99074e2026",
+      "bytes": 2959862,
+      "origem": "APROVADA pelo proprietário (9,5/10): geração real pelo botão, commit 5f22d70, custo US$ 0,0343"
+    },
+    {
+      "path": "evidencia-homologacao/perfume-original-images-7.jpg",
+      "sha256": "ee75617e940917fc79e3912623b1a7d91f9ee4a89ca12b5fa6f03532438e3d84",
+      "bytes": 28399,
+      "origem": "foto original do produto usada na homologação"
+    },
+    {
+      "path": "evidencia-homologacao/APROVACAO.md",
+      "sha256": "00c2260d3877c3e4f9f2f90dead014f7fdb3cc14c644acb46a676c1768b35525",
+      "bytes": 1755,
+      "origem": "registro da aprovação e limitações"
     }
-  ]
+  ],
+  "homologacaoFinal": {
+    "status": "APROVADO pelo proprietário (aprovação visual humana)",
+    "notaVisual": 9.5,
+    "commit": "5f22d70",
+    "caminho": "botão real Gerar -> /api/cinematic-core/v8 (núcleo V8 protegido)",
+    "modelo": "gpt-image-2.6-sunburst",
+    "custoEfetivoUsd": 0.0343,
+    "imagemAprovada": "evidencia-homologacao/perfume-v8-aprovada-9.5-commit-5f22d70.png",
+    "escopo": "aprovação desta imagem, deste caminho, no commit 5f22d70; não substitui a aprovação das nove referências V7/V8",
+    "observacao": "Registro da aprovação e consolidação do núcleo como padrão oficial protegido. Nenhuma nova geração paga nesta etapa."
+  }
 }
