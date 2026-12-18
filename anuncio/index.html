@@ -6,96 +6,119 @@
 <title>NEXORA Advertising Design Engine V1.0</title>
 <style>
   body{margin:0;font:14px Arial,Helvetica,sans-serif;background:#15161a;color:#eee;display:flex;min-height:100vh}
-  aside{width:360px;padding:16px;overflow:auto;background:#1d1f25;border-right:1px solid #2b2e37;box-sizing:border-box;max-height:100vh}
+  aside{width:380px;padding:16px;overflow:auto;background:#1d1f25;border-right:1px solid #2b2e37;box-sizing:border-box;max-height:100vh}
   main{flex:1;display:flex;flex-direction:column;align-items:center;padding:16px;gap:12px;overflow:auto}
   h1{font-size:15px;margin:0 0 4px} h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#9aa3b5;margin:16px 0 6px}
   label{display:block;margin:6px 0 2px;color:#b9c0ce;font-size:12px}
   input[type=text],select,textarea{width:100%;box-sizing:border-box;background:#101116;color:#eee;border:1px solid #3a3e4a;border-radius:6px;padding:6px}
-  textarea{min-height:52px}
+  textarea{min-height:48px}
   .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   button{background:#2c3140;color:#eee;border:1px solid #434857;border-radius:6px;padding:6px 10px;cursor:pointer}
   button:disabled{opacity:.4;cursor:default}
   button.primary{background:#d4a437;color:#1a1305;border-color:#d4a437;font-weight:bold}
   .tag{display:inline-block;font-size:10px;background:#3b3f4c;color:#ffd98a;border-radius:4px;padding:1px 5px;margin-left:4px}
+  .card{border:1px solid #2b2e37;border-radius:8px;padding:8px;margin:8px 0;font-size:12px}
+  .card.sel{border-color:#d4a437}
   .issue{color:#ff9b9b;font-size:12px;margin:2px 0}
   .ok{color:#9fe3a6;font-size:12px}
   .layer{border:1px solid #2b2e37;border-radius:8px;padding:8px;margin:8px 0}
   canvas{max-width:100%;height:auto;box-shadow:0 8px 30px rgba(0,0,0,.5);background:#000}
   .muted{color:#8b93a3;font-size:12px}
+  input[type=range]{width:100%}
 </style>
 </head>
 <body>
 <aside>
   <h1>NEXORA Advertising Design Engine V1.0</h1>
-  <div class="muted">Camada independente sobre a imagem cinematográfica. A foto de fundo nunca é alterada.</div>
+  <div class="muted">Camada independente sobre a fotografia cinematográfica. A fotografia nunca é alterada; textos e elementos ficam editáveis até a exportação.</div>
 
   <h2>Imagem de fundo</h2>
   <select id="src">
     <option value="">— escolher imagem aprovada —</option>
-    <option value="../nexora-cinematic-core/evidencia-homologacao/perfume-v8-aprovada-9.5-commit-5f22d70.png">Perfume (aprovado 9,5 · commit 5f22d70)</option>
-    <option value="../nexora-cinematic-core/references/v7/final-v7-relogio-1-1080x1920.png">Relógio (referência V7)</option>
-    <option value="../nexora-cinematic-core/references/v8/final-v8-biquini-1-1080x1920.png">Biquíni (referência V8)</option>
+    <option value="fotos/perfume.jpg">Perfume (aprovado 9,5 · commit 5f22d70)</option>
+    <option value="fotos/relogio.jpg">Relógio (referência V7)</option>
+    <option value="fotos/biquini.jpg">Biquíni (referência V8)</option>
   </select>
   <label>ou enviar outra imagem (somente fundo)</label>
   <input type="file" id="file" accept="image/*">
 
-  <h2>Produto (dados informados)</h2>
+  <h2>Produto (dados informados pelo cliente)</h2>
   <label>Nome do produto</label><input type="text" id="pName">
   <label>Benefícios reais (um por linha)</label><textarea id="pBen"></textarea>
   <label>Nicho / público</label><input type="text" id="pNiche">
-  <div class="muted">Alegações como "artesanal", "exclusivo", "conforto" só são aceitas se estiverem nesses dados.</div>
+  <div class="muted">Alegações como "artesanal", "conforto" só são usadas se estiverem nos dados acima.</div>
 
-  <h2>Formato, estilo e plataforma</h2>
+  <h2>Formato, plataforma e destino da CTA</h2>
   <div class="row">
     <select id="fmt" style="flex:1"><option value="9:16">9:16 · 1080×1920</option><option value="4:5">4:5 · 1080×1350</option><option value="1:1">1:1 · 1080×1080</option><option value="16:9">16:9 · 1280×720</option></select>
-    <select id="style" style="flex:1"></select>
+    <select id="platform" style="flex:1"></select>
   </div>
-  <label>Plataforma</label>
-  <select id="platform"></select>
+  <label>Destino comercial da CTA</label>
+  <select id="dest"><option value="loja">Loja / site</option><option value="whatsapp">WhatsApp do cliente</option><option value="link">Link (sem texto de atalho)</option><option value="perfil">Perfil</option><option value="tiktok_shop">TikTok Shop (sacolinha)</option></select>
 
   <h2>Sugestões da IA <span class="tag">SUGERIDO PELA IA</span></h2>
+  <div class="muted">Três composições textuais independentes. Textos editados manualmente nunca são substituídos.</div>
+  <div id="cards"></div>
   <div class="row">
-    <button id="regen">Regenerar sugestões</button>
+    <button id="regen">Nova rodada de sugestões</button>
     <button id="restore">Restaurar originais</button>
   </div>
-  <div class="muted">Regenerar não substitui textos editados manualmente.</div>
 
-  <div class="layer"><b>Título</b> <span id="tagH" class="tag"></span>
+  <h2>Estilo e direção de arte</h2>
+  <label>Família tipográfica e acabamento</label>
+  <select id="family"></select>
+  <label>Layout</label>
+  <select id="layout"></select>
+  <label>Fonte da headline</label>
+  <select id="hFont">
+    <option value="">(da família)</option>
+    <option value="Georgia, serif">Georgia</option><option value="Palatino Linotype, serif">Palatino</option>
+    <option value="Arial, sans-serif">Arial</option><option value="Verdana, sans-serif">Verdana</option>
+    <option value="Bahnschrift, Arial, sans-serif">Bahnschrift</option><option value="Segoe Script, cursive">Segoe Script</option>
+    <option value="Impact, Arial Black, sans-serif">Impact</option><option value="Trebuchet MS, sans-serif">Trebuchet MS</option>
+  </select>
+
+  <div class="layer"><b>Headline</b> <span id="tagH" class="tag"></span>
     <textarea id="hText"></textarea>
     <label>Palavras destacadas (separadas por vírgula)</label><input type="text" id="hHl">
-    <div class="row"><label style="margin:0"><input type="checkbox" id="hOn"> ativo</label><label style="margin:0"><input type="checkbox" id="hUp"> caixa alta</label></div>
-    <label>Tamanho (fração da largura)</label><input type="range" id="hSize" min="0.04" max="0.14" step="0.002">
+    <div class="row"><label style="margin:0"><input type="checkbox" id="hOn"> exibir</label><label style="margin:0"><input type="checkbox" id="hUp"> caixa alta</label>
+      <label style="margin:0">cor <input type="color" id="hColor"></label><label style="margin:0">destaque <input type="color" id="hAccent"></label></div>
+    <label>Tamanho</label><input type="range" id="hSize" min="0.04" max="0.14" step="0.002">
+    <label>Posição horizontal</label><input type="range" id="hX" min="0" max="1" step="0.01">
+    <label>Posição vertical</label><input type="range" id="hY" min="0" max="0.9" step="0.005">
   </div>
   <div class="layer"><b>Complemento</b> <span id="tagC" class="tag"></span>
     <textarea id="cText"></textarea>
-    <div class="row"><label style="margin:0"><input type="checkbox" id="cOn"> ativo</label></div>
+    <div class="row"><label style="margin:0"><input type="checkbox" id="cOn"> exibir</label>
+      <label style="margin:0">tamanho <input type="range" id="cSize" min="0.02" max="0.06" step="0.002" style="width:120px"></label></div>
   </div>
   <div class="layer"><b>Chamada (CTA)</b> <span id="tagK" class="tag"></span>
     <input type="text" id="kText">
-    <div class="row"><label style="margin:0"><input type="checkbox" id="kOn"> ativo</label></div>
+    <div class="row"><label style="margin:0"><input type="checkbox" id="kOn"> exibir</label>
+      <label style="margin:0">tamanho <input type="range" id="kSize" min="0.024" max="0.06" step="0.002" style="width:120px"></label>
+      <label style="margin:0">cor <input type="color" id="kColor"></label></div>
   </div>
 
   <h2>Contato e marca (somente dados do cliente)</h2>
-  <label>WhatsApp do cliente (somente se informado pelo cliente)</label>
-  <div class="row"><input type="text" id="waNum" placeholder="ex.: 5511999999999" style="flex:1"><label style="margin:0"><input type="checkbox" id="waOn"> ativo</label></div>
+  <label>WhatsApp comercial do cliente</label>
+  <div class="row"><input type="text" id="waNum" placeholder="ex.: 5511999999999" style="flex:1"><label style="margin:0"><input type="checkbox" id="waOn"> exibir</label></div>
   <label>Nome da marca</label>
-  <div class="row"><input type="text" id="brName" style="flex:1"><label style="margin:0"><input type="checkbox" id="brOn"> ativo</label></div>
+  <div class="row"><input type="text" id="brName" style="flex:1"><label style="margin:0"><input type="checkbox" id="brOn"> exibir</label></div>
   <label>Logotipo (PNG com transparência)</label>
-  <div class="row"><input type="file" id="logoFile" accept="image/png,image/*"><label style="margin:0"><input type="checkbox" id="lgOn"> ativo</label></div>
+  <div class="row"><input type="file" id="logoFile" accept="image/png,image/*"><label style="margin:0"><input type="checkbox" id="lgOn"> exibir</label></div>
   <label><input type="checkbox" id="ovOn"> sobreposição de legibilidade</label>
 
-  <h2>Verificação de qualidade</h2>
+  <h2>Verificação</h2>
   <div id="issues"></div>
-  <div class="muted" id="overflow"></div>
+  <div class="muted" id="design"></div>
 
   <h2>Edição</h2>
-  <div class="row">
-    <button id="undo">Desfazer</button><button id="redo">Refazer</button>
-  </div>
+  <div class="row"><button id="undo">Desfazer</button><button id="redo">Refazer</button></div>
   <h2>Exportar</h2>
   <div class="row">
-    <button class="primary" id="pngBtn">Baixar PNG</button>
-    <button id="jpgBtn">Baixar JPEG</button>
+    <button class="primary" id="pngBtn">Baixar PNG com textos</button>
+    <button id="jpgBtn">Baixar JPEG com textos</button>
+    <button id="cleanBtn">Baixar imagem pura (sem textos)</button>
     <button id="jsonBtn">Salvar estado (JSON)</button>
   </div>
   <div class="muted">O JSON guarda textos, posições e estilo, nunca a imagem.</div>
@@ -106,32 +129,49 @@
 </main>
 
 <script src="nx-ad-engine.js"></script>
+<script src="nx-ad-art.js"></script>
 <script src="nx-ad-render.js"></script>
 <script>
 (function () {
   "use strict";
-  var A = window.NXAd, R = window.NXAdRender;
+  var A = window.NXAd, R = window.NXAdRender, D = window.NXAdArt;
   var $ = function (id) { return document.getElementById(id); };
-  var img = null, logoImg = null, state = null, hist = null, seed = 0, lastReport = null;
+  var img = null, logoImg = null, state = null, hist = null, gr = null, faces = [], lastReport = null, grFmt = null;
+  var overrides = { family: "", layout: "" };
 
-  // Preenche selects
-  Object.keys(A.STYLES).forEach(function (k) { $("style").add(new Option(A.STYLES[k].label, k)); });
   A.PLATFORMS.forEach(function (p) { $("platform").add(new Option(p, p)); });
+  Object.keys(D.FAMILIES).forEach(function (k) { $("family").add(new Option(D.FAMILIES[k].label, k)); });
+  $("family").add(new Option("(automática por categoria)", ""), 0);
+  Object.keys(D.LAYOUTS).forEach(function (k) { $("layout").add(new Option(k, k)); });
+  $("layout").add(new Option("(automático, menor sobreposição)", ""), 0);
 
   function lines(t) { return String(t || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean); }
+  function productFromForm() { return { productName: $("pName").value, benefits: lines($("pBen").value), niche: $("pNiche").value, audience: "" }; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
-  function productFromForm() {
-    return { productName: $("pName").value, benefits: lines($("pBen").value), niche: $("pNiche").value, audience: "" };
+  function ensureGrid() {
+    if (!img) return null;
+    if (!gr || grFmt !== $("fmt").value) { gr = D.grid(img, $("fmt").value, 54); grFmt = $("fmt").value; }
+    return gr;
   }
 
-  // Atualiza campos a partir do estado (sem disparar eventos)
+  // Aplica direção de arte (família, layout, paleta) — usada ao carregar, trocar sugestão ou formato.
+  function design(next) {
+    ensureGrid();
+    return D.applyDesign(next, gr, { family: overrides.family, layout: overrides.layout, faces: faces });
+  }
+
   function fillForm() {
     var L = state.layers;
-    $("fmt").value = state.format; $("style").value = state.style; $("platform").value = state.platform;
+    $("fmt").value = state.format; $("platform").value = state.platform; $("dest").value = L.cta.dest || "loja";
+    $("family").value = overrides.family; $("layout").value = overrides.layout;
+    $("hFont").value = L.headline.fontOverride || "";
     $("hText").value = L.headline.text; $("hHl").value = (L.headline.highlights || []).join(", ");
-    $("hOn").checked = L.headline.enabled; $("hUp").checked = L.headline.upper; $("hSize").value = L.headline.size;
-    $("cText").value = L.complement.text; $("cOn").checked = L.complement.enabled;
-    $("kText").value = L.cta.text; $("kOn").checked = L.cta.enabled;
+    $("hOn").checked = L.headline.enabled; $("hUp").checked = L.headline.upper;
+    $("hSize").value = L.headline.size; $("hX").value = L.headline.x; $("hY").value = L.headline.y;
+    $("hColor").value = toHexSafe(L.headline.color); $("hAccent").value = toHexSafe(L.headline.hl);
+    $("cText").value = L.complement.text; $("cOn").checked = L.complement.enabled; $("cSize").value = L.complement.size;
+    $("kText").value = L.cta.text; $("kOn").checked = L.cta.enabled; $("kSize").value = L.cta.size; $("kColor").value = toHexSafe(L.cta.bg);
     $("waNum").value = L.whatsapp.number || ""; $("waOn").checked = L.whatsapp.enabled;
     $("brName").value = L.brand.name || ""; $("brOn").checked = L.brand.enabled;
     $("lgOn").checked = L.logo.enabled; $("ovOn").checked = L.overlay.enabled;
@@ -139,34 +179,52 @@
     $("tagC").textContent = L.complement.edited ? "EDITADO" : "SUGERIDO PELA IA";
     $("tagK").textContent = L.cta.edited ? "EDITADO" : "SUGERIDO PELA IA";
     $("undo").disabled = !hist.canUndo(); $("redo").disabled = !hist.canRedo();
+    renderCards();
+  }
+  function toHexSafe(c) { return /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#ffffff"; }
+
+  function renderCards() {
+    var box = $("cards"); box.innerHTML = "";
+    (state.sets || []).forEach(function (s, i) {
+      var d = document.createElement("div"); d.className = "card" + (i === state.setIndex ? " sel" : "");
+      d.innerHTML = "<b>Opção " + (i + 1) + "</b> <span class='tag'>SUGERIDO PELA IA</span><br>" +
+        "<span>" + esc(s.headline.text) + "</span><br><span class='muted'>" + esc(s.complement.text) + "</span><br>" +
+        "<span class='muted'>CTA: " + esc(s.cta.text) + " · " + esc(s.approach) + " · " + esc(s.structure) + "</span><br>";
+      var b = document.createElement("button"); b.textContent = i === state.setIndex ? "Em uso" : "Usar esta";
+      b.disabled = i === state.setIndex;
+      b.onclick = function () { commit(design(A.chooseSet(state, i))); };
+      d.appendChild(b); box.appendChild(d);
+    });
   }
 
   function commit(next) { hist.push(next); state = next; fillForm(); draw(); }
-
-  // Edição de uma camada (não destrutiva: gera novo estado)
   function edit(layer, patch) { commit(A.editLayer(state, layer, patch)); }
 
   function draw() {
-    if (!img) return;
+    if (!img || !state) return;
     lastReport = R.renderAd($("cv"), img, state, { logoImg: state.layers.logo.enabled ? logoImg : null });
     var issues = A.qualityIssues(state, state.product);
+    if (state.design && state.design.sobreposicao) issues.push({ layer: "composicao", type: "sobreposicao_sujeito", detail: "texto sobre área de maior detalhe; escolha outro layout ou reposicione" });
+    lastReport.overflow.forEach(function (o) { issues.push({ layer: "composicao", type: "ajustar", detail: o }); });
     $("issues").innerHTML = issues.length
-      ? issues.map(function (i) { return '<div class="issue">' + i.layer + " · " + i.type + ": " + esc(i.detail) + "</div>"; }).join("")
+      ? issues.map(function (i) { return '<div class="issue">' + esc(i.layer) + " · " + esc(i.type) + ": " + esc(i.detail) + "</div>"; }).join("")
       : '<div class="ok">Sem problemas nas checagens automáticas.</div>';
-    $("overflow").textContent = lastReport.overflow.length ? "Atenção, ajustar: " + lastReport.overflow.join(", ") : "";
+    var ds = state.design;
+    $("design").textContent = ds ? "Família: " + ds.familyLabel + " · layout: " + ds.layout + " · tom: " + ds.tone + " · destaque " + ds.accent + " · faces detectadas: " + (faces.length) : "";
     $("status").textContent = "Formato " + state.format + " · " + $("cv").width + "×" + $("cv").height;
   }
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   function newState(keepLayers) {
     var prod = productFromForm();
-    var base = A.createState(prod, { format: $("fmt").value, style: $("style").value, platform: $("platform").value, seed: seed });
-    if (keepLayers && state) { base.layers.whatsapp = state.layers.whatsapp; base.layers.brand = state.layers.brand; base.layers.logo = state.layers.logo; }
+    var base = A.createState(prod, { format: $("fmt").value, style: "editorial", platform: $("platform").value, whatsapp: $("waNum").value, destination: $("dest").value, setIndex: 0 });
+    if (keepLayers && state) { base.layers.whatsapp = state.layers.whatsapp; base.layers.brand = state.layers.brand; base.layers.logo = state.layers.logo; base.layers.overlay = state.layers.overlay; }
+    base = design(base);
     hist = A.History(base); state = base; fillForm(); draw();
   }
 
   function loadSrc(url) {
-    var i = new Image(); i.onload = function () { img = i; newState(false); $("status").textContent = "Imagem carregada: " + i.naturalWidth + "×" + i.naturalHeight; };
+    var i = new Image();
+    i.onload = function () { img = i; gr = null; faces = []; newState(false); D.detectFaces(img, $("fmt").value).then(function (d) { faces = d.faces; if (state) commit(design(state)); }); $("status").textContent = "Imagem carregada: " + i.naturalWidth + "×" + i.naturalHeight; };
     i.onerror = function () { $("status").textContent = "Não foi possível carregar a imagem."; };
     i.src = url;
   }
@@ -176,51 +234,74 @@
   $("file").onchange = function () { var f = this.files[0]; if (f) loadSrc(URL.createObjectURL(f)); };
   $("logoFile").onchange = function () { var f = this.files[0]; if (!f) return; var i = new Image(); i.onload = function () { logoImg = i; edit("logo", { enabled: true, dataUrl: null }); }; i.src = URL.createObjectURL(f); };
   ["pName", "pBen", "pNiche"].forEach(function (id) { $(id).onchange = function () { newState(true); }; });
-  $("fmt").onchange = function () { newState(true); };
-  $("style").onchange = function () { newState(true); };
-  $("platform").onchange = function () { newState(true); };
+  $("fmt").onchange = function () { gr = null; if (img) commit(design(state)); };
+  $("platform").onchange = function () { var n = A.clone(state); n.platform = $("platform").value; commit(design(n)); };
+  $("dest").onchange = function () { edit("cta", { dest: $("dest").value, kind: $("dest").value === "tiktok_shop" ? "tiktok_shop" : state.platform }); };
+  $("family").onchange = function () { overrides.family = $("family").value; commit(design(state)); };
+  $("layout").onchange = function () { overrides.layout = $("layout").value; commit(design(state)); };
+  $("regen").onclick = function () { commit(design(A.regenerateSuggestions(state, 0))); };
+  $("restore").onclick = function () { commit(design(A.restoreSuggestions(state))); };
   $("hText").oninput = function () { edit("headline", { text: this.value }); };
-  $("hHl").onchange = function () { edit("headline", { highlights: this.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean) }); };
+  $("hHl").onchange = function () { edit("headline", { highlights: this.value.split(",").map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean) }); };
   $("hOn").onchange = function () { edit("headline", { enabled: this.checked }); };
   $("hUp").onchange = function () { edit("headline", { upper: this.checked }); };
+  $("hFont").onchange = function () { edit("headline", { font: this.value || state.layers.headline.font, fontOverride: this.value }); };
   $("hSize").oninput = function () { edit("headline", { size: Number(this.value) }); };
+  $("hX").oninput = function () { edit("headline", { x: Number(this.value), manualPos: true }); };
+  $("hY").oninput = function () { edit("headline", { y: Number(this.value), manualPos: true }); };
+  $("hColor").oninput = function () { edit("headline", { color: this.value }); };
+  $("hAccent").oninput = function () { edit("headline", { hl: this.value }); };
   $("cText").oninput = function () { edit("complement", { text: this.value }); };
   $("cOn").onchange = function () { edit("complement", { enabled: this.checked }); };
+  $("cSize").oninput = function () { edit("complement", { size: Number(this.value) }); };
   $("kText").oninput = function () { edit("cta", { text: this.value }); };
   $("kOn").onchange = function () { edit("cta", { enabled: this.checked }); };
+  $("kSize").oninput = function () { edit("cta", { size: Number(this.value) }); };
+  $("kColor").oninput = function () { edit("cta", { bg: this.value, grad: [this.value, this.value] }); };
   $("waNum").oninput = function () { edit("whatsapp", { number: this.value.replace(/\D/g, "") }); };
   $("waOn").onchange = function () { edit("whatsapp", { enabled: this.checked }); };
   $("brName").oninput = function () { edit("brand", { name: this.value }); };
   $("brOn").onchange = function () { edit("brand", { enabled: this.checked }); };
   $("lgOn").onchange = function () { edit("logo", { enabled: this.checked }); };
   $("ovOn").onchange = function () { edit("overlay", { enabled: this.checked }); };
-  $("regen").onclick = function () { seed++; commit(A.regenerateSuggestions(state, seed)); };
-  $("restore").onclick = function () { seed = 0; commit(A.restoreSuggestions(state)); };
   $("undo").onclick = function () { state = hist.undo(); fillForm(); draw(); };
   $("redo").onclick = function () { state = hist.redo(); fillForm(); draw(); };
 
   function download(name, href) { var a = document.createElement("a"); a.download = name; a.href = href; document.body.appendChild(a); a.click(); a.remove(); }
-  $("pngBtn").onclick = function () { draw(); download("nexora-anuncio-" + state.format.replace(":", "x") + ".png", R.exportCanvas($("cv"), "png")); };
-  $("jpgBtn").onclick = function () { draw(); download("nexora-anuncio-" + state.format.replace(":", "x") + ".jpg", R.exportCanvas($("cv"), "jpeg")); };
+  var base = function () { return "nexora-anuncio-" + state.format.replace(":", "x"); };
+  $("pngBtn").onclick = function () { draw(); download(base() + ".png", R.exportCanvas($("cv"), "png")); };
+  $("jpgBtn").onclick = function () { draw(); download(base() + ".jpg", R.exportCanvas($("cv"), "jpeg")); };
+  $("cleanBtn").onclick = function () { R.renderAd($("cv"), img, state, { clean: true }); download(base() + "-pura.png", R.exportCanvas($("cv"), "png")); draw(); };
   $("jsonBtn").onclick = function () {
     var copy = A.clone(state); copy.layers.logo.dataUrl = null;
     download("nexora-anuncio-estado.json", "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(copy, null, 2)));
   };
 
-  // Ponte de homologação (usada pelo teste CDP; não envia nada à rede)
+  // Ponte de homologação (teste CDP; não envia nada à rede)
   window.NXAdHomolog = {
     load: function (url, product, opts) {
       return new Promise(function (ok, bad) {
-        var i = new Image(); i.onload = function () {
-          img = i; var base = A.createState(product, opts || {}); hist = A.History(base); state = base; fillForm();
-          ok(true);
-        }; i.onerror = function () { bad(new Error("imagem")); }; i.src = url;
+        var i = new Image();
+        i.onload = function () {
+          img = i; gr = null; faces = [];
+          var o = opts || {};
+          overrides.family = o.family || ""; overrides.layout = o.layout || "";
+          var s = A.createState(product, { format: o.format || "9:16", style: o.style || "editorial", platform: o.platform || "instagram", whatsapp: o.whatsapp || "", destination: o.destination || "loja", setIndex: o.setIndex || 0 });
+          s = design(s); hist = A.History(s); state = s; fillForm(); ok(true);
+        };
+        i.onerror = function () { bad(new Error("imagem")); };
+        i.src = url;
       });
     },
-    setLayers: function (patch) { state = A.clone(state); Object.keys(patch).forEach(function (k) { Object.assign(state.layers[k], patch[k]); }); draw(); },
+    chooseSet: function (idx) { commit(design(A.chooseSet(state, idx))); },
+    setLayers: function (patch) { var n = A.clone(state); Object.keys(patch).forEach(function (k) { Object.assign(n.layers[k], patch[k]); }); state = n; },
+    setText: function (layer, text) { commit(A.editLayer(state, layer, { text: text })); },
+    regenerate: function () { commit(design(A.regenerateSuggestions(state, 0))); },
     render: function () { draw(); return $("cv").toDataURL("image/png"); },
+    renderClean: function () { R.renderAd($("cv"), img, state, { clean: true }); return $("cv").toDataURL("image/png"); },
     state: function () { return A.clone(state); },
-    report: function () { return lastReport; }
+    report: function () { return lastReport; },
+    image: function () { return img; }
   };
   $("cv").width = 1080; $("cv").height = 1920;
 })();
