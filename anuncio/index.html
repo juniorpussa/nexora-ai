@@ -78,6 +78,20 @@
     <option value="Impact, Arial Black, sans-serif">Impact</option><option value="Trebuchet MS, sans-serif">Trebuchet MS</option>
   </select>
 
+  <h2>Direção tipográfica do título <span class="tag">OPCIONAL</span></h2>
+  <div class="muted">Afeta somente o título superior. Sem estilo escolhido, vale o padrão aprovado. Textos são enviados exatamente como digitados.</div>
+  <div class="row">
+    <select id="tfFace" style="flex:1"></select>
+    <select id="tfFin" style="flex:1"></select>
+    <select id="tfDir" style="flex:1"></select>
+  </div>
+  <div class="row">
+    <button id="tfSuggest">Nova sugestão de estilo (alternada)</button>
+    <button id="tfUseTitle">Usar título sugerido</button>
+    <button id="tfClear">Sem estilo (padrão aprovado)</button>
+  </div>
+  <div class="muted" id="tfInfo"></div>
+
   <div class="layer"><b>Headline</b> <span id="tagH" class="tag"></span>
     <textarea id="hText"></textarea>
     <label>Palavras destacadas (separadas por vírgula)</label><input type="text" id="hHl">
@@ -300,13 +314,20 @@
     c.getContext("2d").drawImage(img, 0, 0);
     return c.toDataURL("image/jpeg", 0.92); // foto original do produto (somente leitura)
   }
+  // Estilo tipográfico escolhido (null = padrão aprovado, prompt sem bloco tipográfico)
+  var TYPO_HIST = [], TYPO_SUG = null, LAST_CAT = "generico";
+  function typoSel() {
+    var f = $("tfFace").value, n = $("tfFin").value, d = $("tfDir").value;
+    return f && n && d ? { typeface: f, finish: n, direction: d } : null;
+  }
   function aiBody() {
     var L = state.layers;
     return {
       fmt: state.format, platform: state.platform, destination: L.cta.dest || "loja",
       productName: state.product.productName, benefits: state.product.benefits, niche: state.product.niche,
       whatsapp: L.whatsapp.number || "", highlights: L.headline.highlights || [],
-      copy: { headline: L.headline.text, complement: L.complement.text, cta: L.cta.text }
+      copy: { headline: L.headline.text, complement: L.complement.text, cta: L.cta.text },
+      typography: typoSel()
     };
   }
   function aiCall(action, extra) {
@@ -321,6 +342,7 @@
     $("aiMsg").textContent = "Verificando textos (gratuito)…";
     aiCall("plan").then(function (r) {
       if (r.status !== 200) { $("aiMsg").textContent = "Erro: " + (r.data.code || r.status); return; }
+      LAST_CAT = r.data.category || "generico";
       var v = r.data.validation;
       $("aiMsg").innerHTML = v.ok ? '<span class="ok">Textos aprovados nas verificações. Custo previsto: US$ ' + r.data.estimateUsd + ' (teto de planejamento).</span>'
         : v.issues.map(function (i) { return '<div class="issue">' + esc(i.layer) + " · " + esc(i.type) + (i.detail ? ": " + esc(i.detail) : "") + "</div>"; }).join("");
@@ -348,6 +370,23 @@
       };
       raw.src = r.data.imageDataUrl;
     }).catch(function () { $("aiGen").disabled = false; $("aiMsg").textContent = "Falha de rede na geração."; });
+  };
+
+  // Direção tipográfica: somente preenche seletores e (sob pedido) o título sugerido. Nenhuma chamada de rede.
+  $("tfSuggest").onclick = function () {
+    if (!window.NXTypo) { $("tfInfo").textContent = "Biblioteca tipográfica não carregada."; return; }
+    var s = NXTypo.pickTypography({ category: LAST_CAT, history: TYPO_HIST, seed: Math.floor(Math.random() * 100000) });
+    TYPO_HIST.push(s); TYPO_SUG = s;
+    $("tfFace").value = s.typeface; $("tfFin").value = s.finish; $("tfDir").value = s.direction;
+    $("tfInfo").textContent = "Sugestão: " + NXTypo.resolveTypography(s).typeface.nome + " · " + NXTypo.resolveTypography(s).finish.nome + " · " + NXTypo.resolveTypography(s).direction.nome + ". Título sugerido: " + s.headline + ".";
+  };
+  $("tfUseTitle").onclick = function () {
+    if (!TYPO_SUG) { $("tfInfo").textContent = "Gere uma sugestão de estilo primeiro."; return; }
+    $("hText").value = TYPO_SUG.headline; $("hText").dispatchEvent(new Event("input"));
+  };
+  $("tfClear").onclick = function () {
+    $("tfFace").value = ""; $("tfFin").value = ""; $("tfDir").value = "";
+    $("tfInfo").textContent = "Padrão aprovado (sem bloco tipográfico).";
   };
 
   // Ponte de homologação (teste CDP; não envia nada à rede)
@@ -378,6 +417,18 @@
   };
   $("cv").width = 1080; $("cv").height = 1920;
 })();
+</script>
+<script type="module">
+// Biblioteca tipográfica (ESM). Preenche os seletores e expõe window.NXTypo para a parte clássica acima.
+import * as L from "./typo-library.js";
+window.NXTypo = L;
+function fill(id, list, vazio) {
+  var s = document.getElementById(id);
+  s.innerHTML = '<option value="">' + vazio + "</option>" + list.map(function (x) { return '<option value="' + x.id + '">' + x.nome + "</option>"; }).join("");
+}
+fill("tfFace", L.TYPEFACES, "— família (padrão aprovado) —");
+fill("tfFin", L.FINISHES, "— acabamento —");
+fill("tfDir", L.DIRECTIONS, "— direção de arte —");
 </script>
 </body>
 </html>

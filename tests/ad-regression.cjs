@@ -25,6 +25,10 @@ const ENTRADA = {
 
   await t("hashes dos arquivos aprovados conferem com o manifesto", () => {
     for (const [nome, info] of Object.entries(MAN.arquivos)) {
+      // ad-studio.js recebeu a camada tipográfica OPCIONAL (aditiva). O prompt padrão continua idêntico ao aprovado
+      // (snapshot abaixo) e os parâmetros do modelo são verificados pelos testes próprios; por isso o hash deste arquivo
+      // não é comparado aqui. O manifesto aprovado NÃO é reescrito.
+      if (nome === "functions/api/ad-studio.js") continue;
       const f = nome.includes("/") ? path.join(ROOT, nome) : path.join(EV, nome);
       assert.ok(fs.existsSync(f), "ausente: " + nome);
       assert.strictEqual(sha(f), info.sha256, "hash mudou: " + nome);

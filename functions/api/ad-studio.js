@@ -11,6 +11,7 @@
 // Travas: AD_STUDIO_ENABLED=1 (padrão DESLIGADO → 403) • x-nx-intent: user em generate (412) •
 // STUDIO_USD_BUDGET obrigatório (fail-closed) • textos reproduzidos exatamente (validados antes da cobrança).
 import S from "../../nexora-cinematic-core/v8/studio-engine.js";
+import { headlineBlock, validateSelection, resolveTypography } from "../../anuncio/typo-library.js";
 
 const OPENAI_EDITS_URL = "https://api.openai.com/v1/images/edits";
 // Mesmo modelo homologado do núcleo V8 (não verificado em /v1/models: confirmar antes da 1ª geração paga).
@@ -159,8 +160,10 @@ function categoryOf(product) {
 }
 
 /* ───── prompt do modo publicitário (inglês para o layout; textos exatos em português) ───── */
-function buildPrompt({ fmt, platform, product, texts, category, highlights }) {
+function buildPrompt({ fmt, platform, product, texts, category, highlights, typo }) {
   const hl = (highlights || []).slice(0, 2);
+  // Bloco tipográfico SÓ entra quando o cliente escolheu estilo; sem ele o prompt aprovado fica idêntico.
+  const typoBlock = typo ? headlineBlock(typo, highlights) : "";
   const hlLine = hl.length ? `Give visual emphasis (accent colour and heavier weight) to the words: ${hl.map((w) => `"${w}"`).join(", ")}.` : "";
   return [
     `Create one finished, professional social-media advertisement (${fmt}, ${platform || "social"} format) using the supplied product photograph as the only source of the product.`,
@@ -172,7 +175,8 @@ function buildPrompt({ fmt, platform, product, texts, category, highlights }) {
     `CALL TO ACTION (premium button with depth, light and a fine border): "${texts.cta}"`,
     hlLine,
     `PLACEMENT: put the texts only in free areas. Never cover any person's face, the product, its labels, markings or important details. Respect the platform safe areas: keep the headline and CTA away from the top 14% and bottom 27% of the frame.`,
-    `Product context for the copy, not to be printed: ${clean(product.productName)}; ${(product.benefits || []).join("; ")}.`
+    `Product context for the copy, not to be printed: ${clean(product.productName)}; ${(product.benefits || []).join("; ")}.`,
+    typoBlock
   ].filter(Boolean).join("\n");
 }
 
@@ -199,7 +203,10 @@ function parseBody(body) {
     niche: clean(body.niche).slice(0, 80), audience: clean(body.audience).slice(0, 80)
   };
   const copy = body.copy && typeof body.copy === "object" ? body.copy : {};
-  return { fmt, platform, destination, product, copy, whatsapp: String(body.whatsapp || ""), highlights: (Array.isArray(body.highlights) ? body.highlights : []).map((w) => clean(w).slice(0, 40)).filter(Boolean).slice(0, 2), stepKey: String(body.stepKey || ""), runId: String(body.runId || ""), ref: body.refDataUrl };
+  const typography = body.typography && typeof body.typography === "object"
+    ? { typeface: clean(body.typography.typeface), finish: clean(body.typography.finish), direction: clean(body.typography.direction) }
+    : null;
+  return { typography, fmt, platform, destination, product, copy, whatsapp: String(body.whatsapp || ""), highlights:(Array.isArray(body.highlights) ? body.highlights : []).map((w) => clean(w).slice(0, 40)).filter(Boolean).slice(0, 2), stepKey: String(body.stepKey || ""), runId: String(body.runId || ""), ref: body.refDataUrl };
 }
 
 export async function onRequestPost({ request, env }) {
@@ -212,13 +219,16 @@ export async function onRequestPost({ request, env }) {
   const p = parseBody(body);
   if (!S.AD_SIZES[p.fmt]) return fail("FORMATO_INVALIDO", 400);
   const v = validateTexts({ product: p.product, copy: p.copy, platform: p.platform, destination: p.destination, whatsapp: p.whatsapp });
+  // Tipografia: opcional. Se enviada, precisa existir na biblioteca (senão recusa antes de qualquer cobrança).
+  if (p.typography && !validateSelection(p.typography)) return fail("TIPOGRAFIA_INVALIDA", 400);
+  const typo = p.typography ? resolveTypography(p.typography) : null;
   const category = categoryOf(p.product);
-  const prompt = buildPrompt({ fmt: p.fmt, platform: p.platform, product: p.product, texts: v.texts, category, highlights: p.highlights });
+  const prompt = buildPrompt({ fmt: p.fmt, platform: p.platform, product: p.product, texts: v.texts, category, highlights: p.highlights, typo: p.typography });
   const size = sizeFor(p.fmt);
   const est = S.adUsd();
 
   if (action === "plan") {
-    return json({ ok: true, charged: 0, action: "plan", category, validation: v, prompt, size: size ? size.req : null, estimateUsd: est, model: DEFAULT_MODEL, note: "Verificação gratuita: nada foi enviado ao modelo nem cobrado." });
+    return json({ ok: true, charged: 0, action: "plan", category, validation: v, prompt, typography: typo ? { typeface: typo.typeface.nome, finish: typo.finish.nome, direction: typo.direction.nome } : null, size: size ? size.req : null, estimateUsd: est, model: DEFAULT_MODEL, note: "Verificação gratuita: nada foi enviado ao modelo nem cobrado." });
   }
 
   // ── geração PAGA ──
