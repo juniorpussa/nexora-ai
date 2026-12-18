@@ -167,10 +167,12 @@ const base = (extra) => ({ action: "plan", fmt: "9:16", platform: "instagram", d
   await t("tipo gravado no livro-razão é aceito pela tabela (kind in backdrop/cutout/vision)", async () => {
     const srv = fs.readFileSync(FILE, "utf8");
     const sql = fs.readFileSync(path.join(__dirname, "..", "supabase", "nx_studio_ledger.sql"), "utf8");
-    const m = /body: JSON\.stringify\(\{ user_id: uid[^}]*kind: "([a-z_]+)"/.exec(srv);
-    assert.ok(m, "kind não encontrado no reserve");
+    // reserve recebe o tipo por parâmetro (padrão "backdrop"); a sugestão de texto usa "vision". Ambos devem ser aceitos pela tabela.
+    const m = /async function reserve\(env, uid, \{[^}]*kind = "([a-z_]+)"/.exec(srv);
+    assert.ok(m, "padrão de kind não encontrado no reserve");
+    assert.ok(srv.includes('kind: "vision"'), "tipo vision não usado");
     const allowed = /kind in \(([^)]*)\)/.exec(sql)[1].replace(/'/g, "").split(",").map((s) => s.trim());
-    assert.ok(allowed.includes(m[1]), "kind '" + m[1] + "' não aceito: " + allowed.join("/"));
+    for (const k of [m[1], "vision"]) assert.ok(allowed.includes(k), "kind '" + k + "' não aceito: " + allowed.join("/"));
   });
 
   console.log(`\nad-studio: ${pass} ok, ${fail} falha(s)`);

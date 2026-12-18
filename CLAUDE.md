@@ -163,3 +163,15 @@ SaaS de vídeos 9:16 para TikTok Shop. Front: `index.html` + `nexora-cinema-ui.j
 - Logotipos reutilizados de `studio-assets/icons/` (somente na interface e nos metadados; NÃO são desenhados na imagem, pois sobreposição por canvas/HTML é proibida).
 - Preferências (contato, link, plataforma) salvas só neste navegador (`localStorage nxCtaPrefs`), sem credenciais. Sincronização entre dispositivos depende de tabela própria (pendente).
 - Teste de link abre o endereço em nova aba (ação do usuário); não há verificação de rede do link pelo servidor (pendente).
+
+## Regras permanentes v10.3 — CTA + texto por IA + homologação tipográfica (AD Studio, Preview; prevalecem sobre instruções antigas em caso de conflito)
+- **Homologação oficial NEXORA-PREMIUM-TYPOGRAPHY-V1** (aprovada pelo proprietário em 2026-12-18): evidência, hashes e metodologia em `anuncio/evidencia-aprovada/premium-typography-v1/MANIFESTO.json`; proteção em `tests/ad-premium-v1.cjs` (hashes, dimensões e snapshot do prompt). Nenhuma nova geração foi feita para registrar isto.
+- **OCR local** (`tools/ocr-validate.cjs`, tesseract.js fora do repositório): resultado real INCONCLUSIVO (título estilizado não lido; complemento e CTA ok). Campo inconclusivo NUNCA é aprovado automaticamente.
+- **Sugestão de textos por IA** (`action: suggest`, OpenRouter, `google/gemini-2.5-flash`): exige `x-nx-intent: user`, orçamento reservado (tipo `vision`, estimativa US$ 0,01) antes do envio; sugestões passam pelas mesmas regras de texto; nada entra na peça sem o clique do cliente. Testada com provedor simulado; **não executada com o provedor real** (custo).
+- **Validação do texto renderizado por IA** (`action: verify`): visão, consultiva, estimativa US$ 0,02, mesma trava. Resultado `DIVERGENCIA` / `INCONCLUSIVO` / `APROVADO_IA`. **Não executada com o provedor real.**
+- **Logotipo como referência** (`logos`, PNG até 1 MB): enviado como 2ª imagem (`image[]`) somente quando o cliente incluir. **A sintaxe `image[]` com o modelo homologado NÃO foi verificada contra a API real**: validar antes de depender dela.
+- **Links seguros:** `validateTexts` bloqueia URL e telefone no texto da arte, e `sacolinha` fora do TikTok Shop (regras v7.5/v188 reforçadas).
+- **Preferências por cliente** (`functions/api/ad-prefs.js`, tabela `nx_ad_cta_prefs`): RLS por `auth.uid()`; o dono vem sempre do token. **O SQL `supabase/nx_ad_cta_prefs.sql` precisa ser aplicado no Supabase**; sem ele a rota responde 503 `PREFS_TABLE_MISSING` e o navegador guarda só localmente.
+- **Clique real:** a peça gerada fica dentro de um link para o destino (nova aba, sem URL visível). Testado no Chrome headless por `tests/browser-ad-cta.cjs` (`node tests/browser-ad-cta.cjs`).
+- Correção: `lastReport.overflow` sem guarda (erro de JS desde 4273b8a) corrigida; a imagem e o prompt aprovados não mudam (`ad-regression` 8/0).
+- **Pendências reais:** aplicar o SQL de preferências; validar `image[]` e a verificação por IA com uma chamada autorizada; confirmar `OPENROUTER_API_KEY` no Preview; validação de fidelidade do logotipo na imagem (exige geração autorizada).

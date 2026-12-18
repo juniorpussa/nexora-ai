@@ -60,7 +60,8 @@
   <div class="muted">Três composições textuais independentes. Textos editados manualmente nunca são substituídos.</div>
   <div id="cards"></div>
   <div class="row">
-    <button id="regen">Nova rodada de sugestões</button>
+    <button id="regen">Rascunho local (offline)</button>
+    <button id="aiSuggest">Sugerir textos com IA (custo estimado US$ 0,01)</button>
     <button id="restore">Restaurar originais</button>
   </div>
 
@@ -130,6 +131,7 @@
     <label>Link de destino (Instagram, Facebook, TikTok Shop, YouTube ou outro)</label>
     <input type="text" id="ctUrl" placeholder="https://">
   </div>
+  <label><input type="checkbox" id="ctLogoOn" checked> incluir o logotipo oficial da plataforma na peça (referência enviada ao modelo; próxima geração)</label>
   <div class="row"><button id="ctTest">Testar link</button><button id="ctSave">Salvar contato e link</button><button id="ctExport">Baixar metadados da CTA (JSON)</button></div>
   <div id="ctInfo" class="muted"></div>
 
@@ -144,7 +146,7 @@
 
   <h2>Peça publicitária com IA (modo principal)</h2>
   <div class="muted">O modelo de imagem incorpora os textos escolhidos à foto do produto. Verificação gratuita primeiro; a geração só acontece com confirmação e custo exibido.</div>
-  <div class="row"><button id="aiPlan">Verificar textos (gratuito)</button><button class="primary" id="aiGen">Gerar peça (cobra créditos)</button></div>
+  <div class="row"><button id="aiPlan">Verificar textos (gratuito)</button><button class="primary" id="aiGen">Gerar peça (cobra créditos)</button><button id="aiVerify">Verificar texto da peça com IA (custo)</button></div>
   <div id="aiMsg" class="muted"></div>
   <pre id="aiPrompt" class="muted" style="white-space:pre-wrap;display:none;max-height:200px;overflow:auto"></pre>
 
@@ -164,7 +166,8 @@
   <div class="muted">O JSON guarda textos, posições e estilo, nunca a imagem.</div>
 </aside>
 <main>
-  <img id="aiOut" alt="Peça publicitária gerada" style="max-width:100%;height:auto;display:none;box-shadow:0 8px 30px rgba(0,0,0,.5)">
+  <a id="aiLink" target="_blank" rel="noopener noreferrer" style="display:none;cursor:pointer"><img id="aiOut" alt="Peça publicitária gerada" style="max-width:100%;height:auto;display:none;box-shadow:0 8px 30px rgba(0,0,0,.5)"></a>
+  <div id="aiSugs"></div>
   <canvas id="cv" width="1080" height="1920" style="display:none"></canvas>
   <div class="muted" id="status">Escolha uma imagem para começar.</div>
 </main>
@@ -249,7 +252,8 @@
     if (LEGACY_CANVAS) lastReport = R.renderAd($("cv"), img, state, { logoImg: state.layers.logo.enabled ? logoImg : null });
     var issues = A.qualityIssues(state, state.product);
     if (state.design && state.design.sobreposicao) issues.push({ layer: "composicao", type: "sobreposicao_sujeito", detail: "texto sobre área de maior detalhe; escolha outro layout ou reposicione" });
-    lastReport.overflow.forEach(function (o) { issues.push({ layer: "composicao", type: "ajustar", detail: o }); });
+    // lastReport só existe com o canvas legado (desligado no fluxo de IA); sem ele não há overflow a reportar
+    ((lastReport && lastReport.overflow) || []).forEach(function (o) { issues.push({ layer: "composicao", type: "ajustar", detail: o }); });
     $("issues").innerHTML = issues.length
       ? issues.map(function (i) { return '<div class="issue">' + esc(i.layer) + " · " + esc(i.type) + ": " + esc(i.detail) + "</div>"; }).join("")
       : '<div class="ok">Sem problemas nas checagens automáticas.</div>';
@@ -347,13 +351,14 @@
       productName: state.product.productName, benefits: state.product.benefits, niche: state.product.niche,
       whatsapp: L.whatsapp.number || "", highlights: L.headline.highlights || [],
       copy: { headline: L.headline.text, complement: L.complement.text, cta: ctaSendText() },
-      typography: typoSel()
+      typography: typoSel(),
+      logos: ctaLogos()
     };
   }
   function aiCall(action, extra) {
     var b = Object.assign({ action: action }, aiBody(), extra || {});
     var headers = { "Content-Type": "application/json", Authorization: "Bearer " + token() };
-    if (action === "generate") headers["x-nx-intent"] = "user";
+    if (action === "generate" || action === "suggest" || action === "verify") headers["x-nx-intent"] = "user";
     return fetch("/api/ad-studio", { method: "POST", headers: headers, body: JSON.stringify(b) }).then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); });
   }
   function aiShowPrompt(text) { var p = $("aiPrompt"); p.style.display = "block"; p.textContent = text; }
@@ -385,6 +390,9 @@
         var cvF = document.createElement("canvas");
         var fit = NXAdFinal.renderFinal(cvF, raw, sz.w, sz.h);
         var out = $("aiOut"); out.src = cvF.toDataURL("image/png"); out.style.display = "block";
+        // Clique real: a peça abre o destino da CTA em nova aba. A URL não aparece na imagem nem como texto.
+        var lk = $("aiLink"), destUrl = window.NXCta ? ctaMeta().url : null;
+        lk.style.display = "block"; if (destUrl) lk.href = destUrl; else lk.removeAttribute("href");
         out.dataset.size = sz.w + "x" + sz.h; out.dataset.fit = JSON.stringify(fit.fg);
         $("aiMsg").innerHTML = '<span class="ok">Peça gerada (' + sz.w + "×" + sz.h + ", sem corte nem deformação). Custo registrado: US$ " + Number(r.data.charged).toFixed(4) + " (" + r.data.chargedKind + ").</span>";
       };
@@ -405,6 +413,13 @@
     return t.texto;
   }
   function ctaPlat() { return $("ctPlat").value || "whatsapp"; }
+  // Logotipo oficial já carregado do próprio site (studio-assets) como data URL PNG. Sem cache ⇒ não envia.
+  function ctaLogos() {
+    var p = ctaPlat(), cache = window.NXLogoCache || {};
+    if (!$("ctLogoOn").checked || !window.NXCta || !cache[p]) return [];
+    var meta = NXCta.PLATAFORMAS.filter(function (x) { return x.id === p; })[0];
+    return meta && meta.logo ? [{ name: meta.nome, dataUrl: cache[p] }] : [];
+  }
   function ctaUpdate() {
     if (!window.NXCta) return;
     var p = ctaPlat(), info = [];
@@ -428,6 +443,7 @@
     var p = ctaPlat(), meta = window.NXCta ? NXCta.PLATAFORMAS.filter(function (x) { return x.id === p; })[0] : null;
     $("ctLogo").src = meta && meta.logo ? meta.logo : ""; $("ctLogo").style.display = meta && meta.logo ? "block" : "none";
     var d = p === "whatsapp" ? "whatsapp" : (p === "tiktok_shop" ? "tiktok_shop" : "link");
+    if (window.NXCtaLoadLogo) NXCtaLoadLogo(p);
     if (state) { $("dest").value = d; edit("cta", { dest: d, kind: p === "tiktok_shop" ? "tiktok_shop" : state.platform }); }
     ctaUpdate();
   };
@@ -439,8 +455,18 @@
     $("ctInfo").textContent = "Endereço aberto em nova aba para teste. A imagem não foi alterada.";
   };
   $("ctSave").onclick = function () {
-    var saved = NXCta.savePrefs(localStorage, { plataforma: ctaPlat(), cc: $("ctCc").value, national: $("ctNum").value, mensagem: $("ctMsg").value, url: $("ctUrl").value });
-    $("ctInfo").textContent = "Contato e link salvos neste navegador (" + Object.keys(saved).length + " campo(s) válido(s)).";
+    var dados = { plataforma: ctaPlat(), cc: $("ctCc").value, national: $("ctNum").value, mensagem: $("ctMsg").value, url: $("ctUrl").value };
+    NXCta.savePrefs(localStorage, dados); // cache local sempre (campos inválidos são descartados)
+    var t = token();
+    if (!t) { $("ctInfo").textContent = "Salvo neste navegador. Entre na sua conta para usar em outros dispositivos."; return; }
+    fetch("/api/ad-prefs", { method: "PUT", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify(dados) })
+      .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
+      .then(function (x) {
+        if (x.status === 200) $("ctInfo").textContent = "Contato e link salvos na sua conta (disponíveis em outros dispositivos).";
+        else if (x.d.code === "PREFS_TABLE_MISSING") $("ctInfo").textContent = "Salvo neste navegador. A tabela de contatos ainda não foi criada no Supabase (aplicar supabase/nx_ad_cta_prefs.sql).";
+        else $("ctInfo").textContent = "Salvo neste navegador. Não foi possível gravar na conta (" + (x.d.code || x.status) + ").";
+      })
+      .catch(function () { $("ctInfo").textContent = "Salvo neste navegador. Falha de rede ao gravar na conta."; });
   };
   function ctaMeta() {
     var p = ctaPlat(), url = null, contato = null;
@@ -452,6 +478,44 @@
   $("ctExport").onclick = function () {
     if (!window.NXCta) return;
     download("nexora-cta-meta.json", "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(ctaMeta(), null, 2)));
+  };
+
+  // ───── Validação do texto renderizado por IA (custo; consultiva; autorizada pelo cliente) ─────
+  $("aiVerify").onclick = function () {
+    var out = $("aiOut");
+    if (!state || out.style.display !== "block" || !out.src) { $("aiMsg").textContent = "Gere a peça antes de verificar o texto."; return; }
+    if (!confirm("Verificar os textos da peça com IA? Custo estimado de até US$ 0,02. A verificação é consultiva e não altera a imagem.")) return;
+    $("aiMsg").textContent = "Verificando o texto renderizado…";
+    aiCall("verify", { stepKey: newKey(), runId: newKey(), imageDataUrl: out.src, copy: { headline: state.layers.headline.text, complement: state.layers.complement.text, cta: state.layers.cta.text } }).then(function (r) {
+      if (r.status !== 200) { $("aiMsg").textContent = "Verificação não concluída: " + (r.data.code || r.status) + "."; return; }
+      var c = r.data.campos || {}, lista = [];
+      ["headline", "complement", "cta"].forEach(function (k) { lista.push(k + ": " + (c[k] || "?")); });
+      $("aiMsg").textContent = "Resultado: " + r.data.resultado + " (" + lista.join(" · ") + "). " + (r.data.erros || []).join(" ") + " Custo registrado: US$ " + Number(r.data.charged).toFixed(4) + ".";
+    }).catch(function () { $("aiMsg").textContent = "Falha de rede na verificação."; });
+  };
+
+  // ───── Sugestões de texto por IA (custo; nada entra na peça sem o clique do cliente) ─────
+  var AVOID = [];
+  function newKey() { return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32); }
+  function setField(id, v) { $(id).value = v; $(id).dispatchEvent(new Event("input")); }
+  $("aiSuggest").onclick = function () {
+    if (!state) return;
+    if (!confirm("Pedir sugestões de textos à IA? Custo estimado de até US$ 0,01. Nenhum texto entra na peça sem você clicar em \"Usar estes textos\".")) return;
+    $("aiMsg").textContent = "Pedindo sugestões à IA…";
+    aiCall("suggest", { stepKey: newKey(), runId: newKey(), avoid: AVOID.slice(-12) }).then(function (r) {
+      if (r.status !== 200) { $("aiMsg").textContent = "Sugestões não obtidas: " + (r.data.code || r.status) + " (nenhum texto foi alterado)."; return; }
+      var box = $("aiSugs"); box.textContent = "";
+      r.data.sugestoes.forEach(function (s, i) {
+        var card = document.createElement("div"); card.className = "layer";
+        var h = document.createElement("b"); h.textContent = "Sugestão " + (i + 1); card.appendChild(h);
+        var txt = document.createElement("div"); txt.style.whiteSpace = "pre-line"; txt.textContent = s.headline + "\n" + s.complement + "\n" + s.cta; card.appendChild(txt);
+        var b = document.createElement("button"); b.textContent = "Usar estes textos";
+        b.onclick = function () { setField("hText", s.headline); setField("cText", s.complement); setField("kText", s.cta); };
+        card.appendChild(b); box.appendChild(card);
+        AVOID.push(s.headline);
+      });
+      $("aiMsg").textContent = "Sugestões recebidas (" + r.data.sugestoes.length + "). Custo registrado: US$ " + Number(r.data.charged).toFixed(4) + " (" + r.data.chargedKind + ").";
+    }).catch(function () { $("aiMsg").textContent = "Falha de rede ao pedir sugestões (nenhum texto foi alterado)."; });
   };
 
   // Direção tipográfica: somente preenche seletores e (sob pedido) o título sugerido. Nenhuma chamada de rede.
@@ -518,17 +582,48 @@ import * as C from "./cta-engine.js";
 window.NXCta = C;
 var sel = document.getElementById("ctPlat");
 sel.innerHTML = C.PLATAFORMAS.map(function (x) { return '<option value="' + x.id + '">' + x.nome + "</option>"; }).join("");
-var pr = C.loadPrefs(localStorage);
-if (pr.plataforma) sel.value = pr.plataforma;
-if (pr.cc) document.getElementById("ctCc").value = pr.cc;
-if (pr.national) document.getElementById("ctNum").value = pr.national;
-if (pr.mensagem) document.getElementById("ctMsg").value = pr.mensagem;
-if (pr.url) document.getElementById("ctUrl").value = pr.url;
-var meta = C.PLATAFORMAS.filter(function (x) { return x.id === sel.value; })[0];
-var logo = document.getElementById("ctLogo");
-if (meta && meta.logo) { logo.src = meta.logo; logo.style.display = "block"; }
-document.getElementById("ctWa").style.display = sel.value === "whatsapp" ? "block" : "none";
-document.getElementById("ctLink").style.display = sel.value === "whatsapp" ? "none" : "block";
+// Logotipo oficial da plataforma: lido do próprio site, convertido em PNG base64 e guardado para a geração.
+window.NXLogoCache = {};
+function loadLogo(p) {
+  var meta = C.PLATAFORMAS.filter(function (x) { return x.id === p; })[0];
+  if (!meta || !meta.logo || window.NXLogoCache[p]) return;
+  fetch(meta.logo).then(function (r) { return r.blob(); }).then(function (b) {
+    return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.readAsDataURL(b); });
+  }).then(function (d) { if (/^data:image\/png;base64,/.test(d)) window.NXLogoCache[p] = d; }).catch(function () {});
+}
+window.NXCtaLoadLogo = loadLogo;
+function syncCta() {
+  var meta = C.PLATAFORMAS.filter(function (x) { return x.id === sel.value; })[0];
+  var logo = document.getElementById("ctLogo");
+  if (meta && meta.logo) { logo.src = meta.logo; logo.style.display = "block"; } else { logo.style.display = "none"; }
+  document.getElementById("ctWa").style.display = sel.value === "whatsapp" ? "block" : "none";
+  document.getElementById("ctLink").style.display = sel.value === "whatsapp" ? "none" : "block";
+  loadLogo(sel.value);
+}
+function applyPrefs(pr) {
+  if (pr.plataforma) sel.value = pr.plataforma;
+  if (pr.cc) document.getElementById("ctCc").value = pr.cc;
+  if (pr.national) document.getElementById("ctNum").value = pr.national;
+  if (pr.mensagem) document.getElementById("ctMsg").value = pr.mensagem;
+  if (pr.url) document.getElementById("ctUrl").value = pr.url;
+  syncCta();
+}
+function tokenNow() {
+  for (var i = 0; i < localStorage.length; i++) {
+    var k = localStorage.key(i);
+    if (/^sb-.*-auth-token$/.test(k)) { try { return JSON.parse(localStorage.getItem(k)).access_token || ""; } catch (_) {} }
+  }
+  return "";
+}
+// 1) cache local imediato; 2) conta do cliente (se logado) prevalece quando disponível
+applyPrefs(C.loadPrefs(localStorage));
+var tk = tokenNow();
+if (tk) {
+  fetch("/api/ad-prefs", { headers: { Authorization: "Bearer " + tk } })
+    .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
+    .then(function (x) { if (x.status === 200 && x.d.ok && x.d.prefs) applyPrefs(x.d.prefs); })
+    .catch(function () {});
+}
 </script>
 </body>
 </html>

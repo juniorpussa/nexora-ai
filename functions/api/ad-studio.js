@@ -91,7 +91,7 @@ async function totals(env, uid, runId) {
   const rows = await ledgerRows(env);
   return { pool: spentOf(rows), run: spentOf(rows.filter((x) => x.user_id === uid && x.run_id === runId)) };
 }
-async function reserve(env, uid, { stepKey, runId, est }) {
+async function reserve(env, uid, { stepKey, runId, est, kind = "backdrop" }) {
   const cfg = budgetCfg(env);
   if (!cfg.capUsd) return { ok: false, code: "BUDGET_NOT_CONFIGURED", status: 402 };
   const t = await totals(env, uid, runId);
@@ -99,7 +99,7 @@ async function reserve(env, uid, { stepKey, runId, est }) {
   if (!dec.ok) return { ok: false, code: dec.code, status: dec.status };
   const ins = await fetch(`${env.SUPABASE_URL}/rest/v1/nx_studio_ledger`, {
     method: "POST", headers: sbH(env, { Prefer: "return=representation" }),
-    body: JSON.stringify({ user_id: uid, run_id: runId, step_key: stepKey, kind: "backdrop", model: DEFAULT_MODEL, usd_est: est, status: "reserved" }),
+    body: JSON.stringify({ user_id: uid, run_id: runId, step_key: stepKey, kind, model: kind === "vision" ? SUGGEST_MODEL : DEFAULT_MODEL, usd_est: est, status: "reserved" }),
   });
   if (ins.status === 409) return { ok: false, code: "STEP_ALREADY_EXISTS", status: 409 };
   if (!ins.ok) return { ok: false, code: "LEDGER_WRITE", status: 503 };
@@ -147,7 +147,12 @@ function validateTexts({ product, copy, platform, destination, whatsapp }) {
     if (S.claimIssues(texts[k]).length) issues.push({ layer: k, type: "alegacao_bloqueada", detail: S.claimIssues(texts[k])[0] });
     claimUnsupported(texts[k], product).forEach((c) => issues.push({ layer: k, type: "alegacao_nao_sustentada", detail: c }));
     if (/\d+([.,]\d+)?\s?(g|kg|mg|ml|l|cm|mm|w|v|gb|tb)\b/i.test(texts[k]) && k !== "cta") issues.push({ layer: k, type: "descricao_tecnica" });
+    // Links e telefones nunca no texto da arte (o destino fica nos metadados; o número da CTA só é autorizado à parte)
+    if (/https?:\/\/|www\.|\b[a-z0-9-]+\.(com|br|net|org|io|me)\b/i.test(texts[k])) issues.push({ layer: k, type: "url_proibida" });
+    if (k !== "cta" && /\(?\d{2}\)?\s?9?\d{4}-?\d{4}/.test(texts[k])) issues.push({ layer: k, type: "telefone_proibido" });
   });
+  // "sacolinha" só existe no modo TikTok Shop (regra v7.5/v188): proibida nos demais destinos, em qualquer camada
+  if (destination !== "tiktok_shop") Object.keys(texts).forEach((k) => { if (/sacolinha/i.test(texts[k])) issues.push({ layer: k, type: "sacolinha_fora_do_tiktok_shop" }); });
   if (destination === "tiktok_shop" && !["tiktok", "tiktok_shop"].includes(platform)) issues.push({ layer: "cta", type: "cta_incompativel", detail: "sacolinha só no TikTok Shop" });
   if (destination === "whatsapp" && !/^\d{12,13}$/.test(String(whatsapp || "").replace(/\D/g, ""))) issues.push({ layer: "cta", type: "cta_incompativel", detail: "WhatsApp sem número do cliente" });
   return { ok: issues.length === 0, issues, texts };
@@ -160,8 +165,10 @@ function categoryOf(product) {
 }
 
 /* ───── prompt do modo publicitário (inglês para o layout; textos exatos em português) ───── */
-function buildPrompt({ fmt, platform, product, texts, category, highlights, typo }) {
+function buildPrompt({ fmt, platform, product, texts, category, highlights, typo, logoName }) {
   const hl = (highlights || []).slice(0, 2);
+  // Logotipo oficial enviado como 2ª referência (somente quando o cliente o incluiu; sem ele o prompt não muda)
+  const logoBlock = logoName ? `LOGO (mandatory): the second reference image is the official ${logoName} logo. Incorporate it artistically into the call-to-action area as a small branded badge or icon. Keep its shape, proportions and official colours exactly; do not redraw, recolour, distort or add any text to the logo.` : "";
   // Bloco tipográfico SÓ entra quando o cliente escolheu estilo; sem ele o prompt aprovado fica idêntico.
   const typoBlock = typo ? headlineBlock(typo, highlights) : "";
   const hlLine = hl.length ? `Give visual emphasis (accent colour and heavier weight) to the words: ${hl.map((w) => `"${w}"`).join(", ")}.` : "";
@@ -176,6 +183,7 @@ function buildPrompt({ fmt, platform, product, texts, category, highlights, typo
     hlLine,
     `PLACEMENT: put the texts only in free areas. Never cover any person's face, the product, its labels, markings or important details. Respect the platform safe areas: keep the headline and CTA away from the top 14% and bottom 27% of the frame.`,
     `Product context for the copy, not to be printed: ${clean(product.productName)}; ${(product.benefits || []).join("; ")}.`,
+    logoBlock,
     typoBlock
   ].filter(Boolean).join("\n");
 }
@@ -203,27 +211,151 @@ function parseBody(body) {
     niche: clean(body.niche).slice(0, 80), audience: clean(body.audience).slice(0, 80)
   };
   const copy = body.copy && typeof body.copy === "object" ? body.copy : {};
-  const typography = body.typography && typeof body.typography === "object"
+  // Logotipo oficial (PNG, até 1 MB, 1 unidade). Qualquer outro formato ou tamanho é descartado.
+  const logos = (Array.isArray(body.logos) ? body.logos : []).slice(0, 1)
+    .filter((l) => l && typeof l.dataUrl === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(l.dataUrl) && l.dataUrl.length * 0.75 <= 1024 * 1024)
+    .map((l) => ({ name: clean(l.name).slice(0, 40) || "da plataforma", dataUrl: l.dataUrl }));
+  const typography =body.typography && typeof body.typography === "object"
     ? { typeface: clean(body.typography.typeface), finish: clean(body.typography.finish), direction: clean(body.typography.direction) }
     : null;
-  return { typography, fmt, platform, destination, product, copy, whatsapp: String(body.whatsapp || ""), highlights:(Array.isArray(body.highlights) ? body.highlights : []).map((w) => clean(w).slice(0, 40)).filter(Boolean).slice(0, 2), stepKey: String(body.stepKey || ""), runId: String(body.runId || ""), ref: body.refDataUrl };
+  return { logos, typography, fmt, platform, destination, product, copy, whatsapp: String(body.whatsapp || ""), highlights:(Array.isArray(body.highlights) ? body.highlights : []).map((w) => clean(w).slice(0, 40)).filter(Boolean).slice(0, 2), stepKey: String(body.stepKey || ""), runId: String(body.runId || ""), ref: body.refDataUrl };
+}
+
+/* ───── sugestão de textos por IA (modelo de linguagem do projeto via OpenRouter) ─────
+   Custa dinheiro: exige x-nx-intent: user, chave do OpenRouter, orçamento reservado ANTES da chamada (tipo "vision").
+   Nunca gera imagem. Cada sugestão passa pelas MESMAS regras de validateTexts; as reprovadas são descartadas. */
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const SUGGEST_MODEL = "google/gemini-2.5-flash";
+const SUGGEST_USD_EST = 0.01;
+const ANGLES = ["dor resolvida na hora", "desejo e presença", "praticidade no dia a dia", "sofisticação acessível", "sensação e memória", "diferencial real do produto", "autoconfiança ao usar", "presente que surpreende"];
+
+function parseSuggestions(content) {
+  try {
+    const raw = String(content).replace(/```(?:json)?/gi, "");
+    const ini = raw.indexOf("{"), fim = raw.lastIndexOf("}");
+    if (ini < 0 || fim <= ini) return [];
+    const obj = JSON.parse(raw.slice(ini, fim + 1));
+    const lista = Array.isArray(obj.sugestoes) ? obj.sugestoes : [];
+    return lista.filter((s) => s && typeof s === "object").map((s) => ({ headline: String(s.headline || ""), complement: String(s.complement || ""), cta: String(s.cta || "") }));
+  } catch (_) { return []; }
+}
+
+async function handleSuggest(env, request, uid, p, body) {
+  if (String(request.headers.get("x-nx-intent") || "") !== "user") return fail("PAID_NOT_AUTHORIZED", 412);
+  if (!env.OPENROUTER_API_KEY) return fail("TEXTO_IA_NAO_CONFIGURADO", 503);
+  if (!KEY_RX.test(p.stepKey) || !KEY_RX.test(p.runId)) return fail("CHAVE_INVALIDA", 400);
+  const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((x) => clean(x).slice(0, 80)).filter(Boolean).slice(0, 12);
+  const angle = clean(body.angle).slice(0, 60) || ANGLES[Math.floor(Math.random() * ANGLES.length)];
+  const category = categoryOf(p.product);
+  const rsv = await reserve(env, uid.id, { stepKey: p.stepKey, runId: p.runId, est: SUGGEST_USD_EST, kind: "vision" });
+  if (!rsv.ok) return fail(rsv.code, rsv.status);
+  const system = [
+    "Você é diretor de redação publicitária brasileiro. Escreva textos de anúncio em português do Brasil: claros, persuasivos, verdadeiros.",
+    "Use APENAS as informações fornecidas (produto, benefícios, nicho). Nunca invente desconto, oferta, escassez, depoimento, prêmio, número, garantia, preço, telefone ou link.",
+    "Proibido: 'artesanal', 'original', 'premium', 'exclusivo', 'importado', 'melhor do mundo', 'cura', 'milagre', 'carrinho', 'link na bio'.",
+    "Cada conjunto deve usar argumento e abordagem diferentes dos títulos a evitar.",
+    "Limites: headline até 6 palavras em CAIXA ALTA; complement até 110 caracteres; cta até 42 caracteres.",
+    "A palavra 'sacolinha' só pode aparecer se o destino for tiktok_shop, e então a CTA deve ser exatamente 'Clique na sacolinha aqui embaixo'.",
+    'Responda SOMENTE com JSON válido, sem texto fora dele: {"sugestoes":[{"headline":"...","complement":"...","cta":"..."},{...},{...}]}'
+  ].join("\n");
+  const user = JSON.stringify({
+    produto: p.product.productName, beneficios: p.product.benefits, nicho: p.product.niche, categoria: category,
+    plataforma: p.platform, destino: p.destination, angulo_desejado: angle, titulos_a_evitar: avoid
+  });
+  let r, data;
+  try {
+    r = await fetch(OPENROUTER_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: SUGGEST_MODEL, temperature: 0.9, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+      signal: AbortSignal.timeout(60000),
+    });
+    data = await r.json().catch(() => ({}));
+  } catch (_) { await settle(env, rsv.rowId, "failed"); return fail("TEXTO_IA_TIMEOUT", 504, { charged: SUGGEST_USD_EST }); }
+  const content = data?.choices?.[0]?.message?.content;
+  if (!r.ok || typeof content !== "string") { await settle(env, rsv.rowId, "failed"); return fail("TEXTO_IA_FALHOU", 502, { providerStatus: r.status, charged: SUGGEST_USD_EST }); }
+  const realCost = Number(data?.usage?.cost);
+  const usd = Number.isFinite(realCost) && realCost >= 0 ? realCost : SUGGEST_USD_EST;
+  await settle(env, rsv.rowId, "done", usd);
+  const lista = parseSuggestions(content);
+  const evitar = new Set(avoid.map(norm));
+  const validas = [];
+  for (const s of lista) {
+    const vv = validateTexts({ product: p.product, copy: s, platform: p.platform, destination: p.destination, whatsapp: p.whatsapp });
+    if (vv.ok && !evitar.has(norm(vv.texts.headline))) validas.push({ headline: vv.texts.headline, complement: vv.texts.complement, cta: vv.texts.cta });
+  }
+  if (!validas.length) return fail("SUGESTAO_INVALIDA", 502, { charged: usd, descartadas: lista.length });
+  return json({ ok: true, action: "suggest", charged: usd, chargedKind: Number.isFinite(realCost) ? "real" : "estimado", model: SUGGEST_MODEL, angle, category, sugestoes: validas.slice(0, 3), descartadas: lista.length - validas.length });
+}
+
+/* ───── validação de texto renderizado por IA (visão). AUTORIZADA e PAGA: intent do usuário + orçamento.
+   Não altera a imagem. Resultado consultivo: campo "divergente" ⇒ DIVERGENCIA; "ilegivel" ⇒ INCONCLUSIVO. */
+const VERIFY_USD_EST = 0.02;
+const FIELD_STATUS = ["ok", "divergente", "ilegivel"];
+async function handleVerify(env, request, uid, body) {
+  if (String(request.headers.get("x-nx-intent") || "") !== "user") return fail("PAID_NOT_AUTHORIZED", 412);
+  if (!env.OPENROUTER_API_KEY) return fail("VERIFICACAO_IA_NAO_CONFIGURADA", 503);
+  const stepKey = String(body.stepKey || ""), runId = String(body.runId || "");
+  if (!KEY_RX.test(stepKey) || !KEY_RX.test(runId)) return fail("CHAVE_INVALIDA", 400);
+  const img = body.imageDataUrl;
+  if (typeof img !== "string" || !DATA_RX.test(img)) return fail("IMAGEM_INVALIDA", 400);
+  if (img.length * 0.75 > MAX_OUT_BYTES) return fail("IMAGEM_GRANDE", 400);
+  const esperado = {
+    headline: clean(body.copy && body.copy.headline), complement: clean(body.copy && body.copy.complement), cta: clean(body.copy && body.copy.cta)
+  };
+  const rsv = await reserve(env, uid.id, { stepKey, runId, est: VERIFY_USD_EST, kind: "vision" });
+  if (!rsv.ok) return fail(rsv.code, rsv.status);
+  const system = [
+    "Você verifica textos já renderizados numa imagem publicitária, em português do Brasil.",
+    "Compare cada campo com o texto esperado (acentos e pontuação incluídos).",
+    'Responda SOMENTE JSON: {"headline":"ok|divergente|ilegivel","complement":"ok|divergente|ilegivel","cta":"ok|divergente|ilegivel","erros":["descrição curta"]}.',
+    "Use 'divergente' para palavra trocada, ausente ou com erro ortográfico; 'ilegivel' quando não der para ler com segurança. Nunca invente leitura."
+  ].join("\n");
+  let r, data;
+  try {
+    r = await fetch(OPENROUTER_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: SUGGEST_MODEL, temperature: 0, messages: [
+        { role: "system", content: system },
+        { role: "user", content: [{ type: "text", text: "Textos esperados: " + JSON.stringify(esperado) }, { type: "image_url", image_url: { url: img } }] }
+      ] }),
+      signal: AbortSignal.timeout(90000),
+    });
+    data = await r.json().catch(() => ({}));
+  } catch (_) { await settle(env, rsv.rowId, "failed"); return fail("VERIFICACAO_TIMEOUT", 504, { charged: VERIFY_USD_EST }); }
+  const content = data?.choices?.[0]?.message?.content;
+  if (!r.ok || typeof content !== "string") { await settle(env, rsv.rowId, "failed"); return fail("VERIFICACAO_FALHOU", 502, { providerStatus: r.status, charged: VERIFY_USD_EST }); }
+  const realCost = Number(data?.usage?.cost);
+  const usd = Number.isFinite(realCost) && realCost >= 0 ? realCost : VERIFY_USD_EST;
+  await settle(env, rsv.rowId, "done", usd);
+  let obj = null;
+  try { const raw = String(content).replace(/```(?:json)?/gi, ""); obj = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)); } catch (_) {}
+  if (!obj) return json({ ok: true, action: "verify", resultado: "INCONCLUSIVO", campos: {}, erros: ["resposta da verificação ilegível"], charged: usd });
+  const campos = {};
+  for (const k of ["headline", "complement", "cta"]) campos[k] = FIELD_STATUS.includes(obj[k]) ? obj[k] : "ilegivel";
+  const vals = Object.values(campos);
+  const resultado = vals.includes("divergente") ? "DIVERGENCIA" : vals.includes("ilegivel") ? "INCONCLUSIVO" : "APROVADO_IA";
+  return json({ ok: true, action: "verify", resultado, campos, erros: Array.isArray(obj.erros) ? obj.erros.slice(0, 6).map((x) => String(x).slice(0, 160)) : [], charged: usd, chargedKind: Number.isFinite(realCost) ? "real" : "estimado" });
 }
 
 export async function onRequestPost({ request, env }) {
   if (env.AD_STUDIO_ENABLED !== "1") return fail("AD_STUDIO_DISABLED", 403);
   let body;
   try { body = await request.json(); } catch (_) { return fail("JSON_INVALIDO", 400); }
-  const action = body.action === "generate" ? "generate" : "plan";
+  const action = body.action === "generate" ? "generate" : body.action === "suggest" ? "suggest" : body.action === "verify" ? "verify" : "plan";
+  if (action === "verify") { const uidV = await authUser(env, request); if (!uidV) return fail("NAO_AUTENTICADO", 401); return handleVerify(env, request, uidV, body); }
   const uid = await authUser(env, request);
   if (!uid) return fail("NAO_AUTENTICADO", 401);
   const p = parseBody(body);
+  if (action === "suggest") return handleSuggest(env, request, uid, p, body);
   if (!S.AD_SIZES[p.fmt]) return fail("FORMATO_INVALIDO", 400);
   const v = validateTexts({ product: p.product, copy: p.copy, platform: p.platform, destination: p.destination, whatsapp: p.whatsapp });
   // Tipografia: opcional. Se enviada, precisa existir na biblioteca (senão recusa antes de qualquer cobrança).
   if (p.typography && !validateSelection(p.typography)) return fail("TIPOGRAFIA_INVALIDA", 400);
   const typo = p.typography ? resolveTypography(p.typography) : null;
   const category = categoryOf(p.product);
-  const prompt = buildPrompt({ fmt: p.fmt, platform: p.platform, product: p.product, texts: v.texts, category, highlights: p.highlights, typo: p.typography });
+  const prompt = buildPrompt({ fmt: p.fmt, platform: p.platform, product: p.product, texts: v.texts, category, highlights: p.highlights, typo: p.typography, logoName: p.logos[0] ? p.logos[0].name : "" });
   const size = sizeFor(p.fmt);
   const est = S.adUsd();
 
@@ -244,7 +376,13 @@ export async function onRequestPost({ request, env }) {
   if (!rsv.ok) return fail(rsv.code, rsv.status);
   const form = new FormData();
   form.append("model", DEFAULT_MODEL); form.append("prompt", prompt); form.append("size", size.req); form.append("n", "1");
-  form.append("image", dataUrlToBlob(p.ref), "produto.png");
+  if (p.logos.length) {
+    // 2 referências: produto + logotipo oficial (sintaxe image[] para múltiplas imagens; NÃO verificada contra a API real)
+    form.append("image[]", dataUrlToBlob(p.ref), "produto.png");
+    form.append("image[]", dataUrlToBlob(p.logos[0].dataUrl), "logotipo.png");
+  } else {
+    form.append("image", dataUrlToBlob(p.ref), "produto.png");
+  }
   let r, data;
   try {
     r = await fetch(OPENAI_EDITS_URL, { method: "POST", headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}` }, body: form, signal: AbortSignal.timeout(180000) });

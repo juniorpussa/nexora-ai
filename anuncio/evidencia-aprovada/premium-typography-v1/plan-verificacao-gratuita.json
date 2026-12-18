@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "charged": 0,
+  "action": "plan",
+  "category": "perfume",
+  "validation": {
+    "ok": true,
+    "issues": [],
+    "texts": {
+      "headline": "PRESENÇA QUE DESPERTA DESEJO",
+      "complement": "Frasco de cristal azul, pensado para quem repara nos detalhes.",
+      "cta": "Garanta o seu agora"
+    }
+  },
+  "prompt": "Create one finished, professional social-media advertisement (9:16, instagram format) using the supplied product photograph as the only source of the product.\nPRODUCT FIDELITY (mandatory): keep the product exactly as in the photograph: same shape, colours, materials, components and count. Do not redraw, duplicate, add, remove or distort any part, and do not invent logos, labels, prices, watermarks or any other text.\nART DIRECTION: Luxury fragrance campaign: deep, cinematic, sophisticated; elegant italic serif headline; metallic gold gradient typography and fine gold hairline accents. Harmonise the lighting, colour palette and contrast of the typography with the photograph. Commercial quality, sharp and clean.\nTEXT (mandatory): reproduce these Brazilian Portuguese texts EXACTLY, character for character, with correct accents, spelling and punctuation. Do not add any other words.\nHEADLINE (largest, premium advertising typography): \"PRESENÇA QUE DESPERTA DESEJO\"\nSUPPORTING TEXT (smaller, elegant, integrated): \"Frasco de cristal azul, pensado para quem repara nos detalhes.\"\nCALL TO ACTION (premium button with depth, light and a fine border): \"Garanta o seu agora\"\nGive visual emphasis (accent colour and heavier weight) to the words: \"presença\", \"desejo\".\nPLACEMENT: put the texts only in free areas. Never cover any person's face, the product, its labels, markings or important details. Respect the platform safe areas: keep the headline and CTA away from the top 14% and bottom 27% of the frame.\nProduct context for the copy, not to be printed: Perfume; Frasco de cristal azul; Detalhes dourados artesanais.\nHEADLINE TYPOGRAPHY (applies ONLY to the top headline; keep the supporting text and call to action exactly as approved):\nSet the top headline in the aesthetic style of Bodoni (serifa de alto contraste; contraste extremo, editorial de luxo). This is a style reference for the generated lettering, not an exact font.\nFinish: dourado metálico tridimensional (ouro metálico com volume 3D e brilho espelhado).\nGive the strategic words \"presença\", \"desejo\" a three-dimensional metallic finish with depth and specular highlights.\nArt direction: luxo editorial noturno. Add a painterly artistic brush-stroke behind the headline, harmonised with the scene lighting, with refined shadows and cinematic depth.\nUse only the words of the headline given in the TEXT section, unchanged.",
+  "typography": {
+    "typeface": "Bodoni",
+    "finish": "dourado metálico tridimensional",
+    "direction": "luxo editorial noturno"
+  },
+  "size": "1024x1536",
+  "estimateUsd": 0.5,
+  "model": "gpt-image-2.6-sunburst",
+  "note": "Verificação gratuita: nada foi enviado ao modelo nem cobrado."
+}

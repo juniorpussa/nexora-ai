@@ -1,0 +1,50 @@
+{
+  "homologacao": "NEXORA PREMIUM TYPOGRAPHY V1.0",
+  "status": "APROVADA PELO PROPRIETÁRIO (referência oficial de qualidade publicitária do NEXORA Creative Studio)",
+  "aprovacaoRegistradaEm": "2026-12-18",
+  "imagemOficial": "NEXORA-PREMIUM-TYPOGRAPHY-V1.png",
+  "arquivos": {
+    "NEXORA-PREMIUM-TYPOGRAPHY-V1.png": { "sha256": "2d49dde7041321f3429b0cd219d15b36e7d23f89e5c2cbfbe53ec716fa337b7a", "dimensoes": "1080x1920 RGB", "papel": "imagem final aprovada" },
+    "bruta-1024x1536.png": { "sha256": "3bac070e59996c9b303c8a6c35d65ac337db0f4b4f3d61a6eae9993b1bd3db91", "dimensoes": "1024x1536", "papel": "saída bruta do modelo, antes do pós-processamento" },
+    "prompt-aprovado.txt": { "sha256": "835909da67ce70ea0321c6974e9b8fbede4c851ed3d63407dc122b05cdea3049", "papel": "prompt exato enviado ao modelo (inclui o bloco tipográfico)" },
+    "plan-verificacao-gratuita.json": { "sha256": "051d8fd691ed288d94c5a541ae1970c7d97406d001b43ac8f8376ff9f9e9056c", "papel": "verificação gratuita (action plan) com validação dos textos, cobrança zero" }
+  },
+  "metodologia": {
+    "modelo": "gpt-image-2.6-sunburst (mesmo modelo homologado do AD Studio; nenhuma troca)",
+    "endpoint": "images/edits, n=1, size=1024x1536, uma única chamada, sem novas tentativas automáticas",
+    "entradaImagem": "perfume-v8-aprovada-9.5-commit-5f22d70.png (referência do produto, somente leitura)",
+    "textos": {
+      "headline": "PRESENÇA QUE DESPERTA DESEJO",
+      "complemento": "Frasco de cristal azul, pensado para quem repara nos detalhes.",
+      "cta": "Garanta o seu agora"
+    },
+    "destaquesEstrategicos": ["presença", "desejo"],
+    "direcaoTipografica": {
+      "familiaReferencia": "Bodoni (t02) — referência estética, não fonte exata",
+      "acabamento": "dourado metálico tridimensional (f02)",
+      "direcaoArte": "luxo editorial noturno (d01)",
+      "pincelada": "pincelada artística vermelha atrás do título",
+      "profundidade": "profundidade cinematográfica e iluminação harmonizada"
+    },
+    "posProcessamento": "escala uniforme para 1920 de altura (lanczos) e corte de 100 px em cada lateral (1024 → 1280 → 1080). Sem faixas, sem desfoque, sem sobreposição por canvas ou HTML.",
+    "custoRealUsd": 0.050248,
+    "teto": "US$ 0,50 por geração",
+    "codigo": {
+      "geracao": "9d4a5bc (direção tipográfica do título)",
+      "checkpoint": "registrado no commit que cria esta pasta"
+    }
+  },
+  "protecoes": [
+    "Textos enviados exatamente como aprovados; o motor não reescreve.",
+    "Não sobrepor texto por canvas, CSS ou HTML na imagem final.",
+    "Bloco tipográfico só entra no prompt quando a tipografia é escolhida; o prompt padrão continua idêntico ao aprovado (tests/ad-regression.cjs)."
+  ],
+  "validacaoOcrLocal": {
+    "ferramenta": "tools/ocr-validate.cjs (tesseract.js 5.1.1, idioma por, executado localmente, sem IA paga)",
+    "resultado": "INCONCLUSIVO",
+    "detalhe": "complemento e CTA lidos corretamente; o título estilizado em dourado 3D NÃO foi lido pelo OCR local. Isto não prova erro: a leitura visual humana confirmou o título. O validador nunca aprova campo inconclusivo automaticamente.",
+    "arquivo": "ocr-resultado-local.json",
+    "sha256": "1cdd5ab90ffe2c23e3e98c289d487ebbebd3c078ad4c340118ac300334556088"
+  },
+  "validacaoIaPaga": "rota action=verify implementada (visão via OpenRouter, consultiva, exige x-nx-intent e orçamento). NÃO executada nesta homologação: depende de autorização explícita e de custo."
+}

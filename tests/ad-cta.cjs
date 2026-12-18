@@ -133,10 +133,12 @@ const memStorage = () => { const m = new Map(); return { getItem: (k) => (m.has(
   });
 
   await t("áreas de destino não disparam rede nem geração (handlers da CTA)", () => {
-    const i = html.indexOf("CTA inteligente (destino comercial)"), f = html.indexOf("Direção tipográfica: somente preenche");
+    const i = html.indexOf("CTA inteligente (destino comercial)"), f = html.indexOf("Validação do texto renderizado por IA");
     assert.ok(i > 0 && f > i, "bloco CTA não localizado");
     const bloco = html.slice(i, f);
-    assert.ok(!/aiCall|fetch\(/.test(bloco), "bloco da CTA chama rede");
+    // Único destino de rede permitido no bloco: a conta de preferências (/api/ad-prefs). Nunca geração (aiCall).
+    assert.ok(!/aiCall/.test(bloco), "bloco da CTA chama geração/sugestão");
+    assert.ok(!/fetch\((?!"\/api\/ad-prefs")/.test(bloco), "bloco da CTA chama rede além das preferências");
     assert.ok(bloco.includes('window.open(url, "_blank", "noopener")'), "teste de link deve abrir em nova aba");
   });
 

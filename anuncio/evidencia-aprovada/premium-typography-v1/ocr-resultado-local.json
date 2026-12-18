@@ -1,0 +1,47 @@
+{
+  "resultado": "INCONCLUSIVO",
+  "ok": false,
+  "issues": [
+    {
+      "campo": "headline",
+      "tipo": "palavra_ausente",
+      "palavras": [
+        "presenca",
+        "que",
+        "desperta",
+        "desejo"
+      ]
+    },
+    {
+      "campo": "headline",
+      "tipo": "ocr_nao_leu_o_campo",
+      "lidas": "0/4"
+    }
+  ],
+  "detalhes": {
+    "headline": {
+      "status": "inconclusivo",
+      "faltando": [
+        "presenca",
+        "que",
+        "desperta",
+        "desejo"
+      ],
+      "divergentes": [],
+      "fracaoLida": 0
+    },
+    "complement": {
+      "status": "ok",
+      "faltando": [],
+      "divergentes": [],
+      "fracaoLida": 1
+    },
+    "cta": {
+      "status": "ok",
+      "faltando": [],
+      "divergentes": [],
+      "fracaoLida": 1
+    }
+  },
+  "textoLido": "presen ca qt ff i 4 tn go or sns e as vare rs na ars odas o jon y z a i w tea e frasco de cristal azul pensado para quem repara nos detalhes aa e eugaranta o seu agora"
+}
