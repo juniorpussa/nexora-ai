@@ -1,0 +1,59 @@
+{
+  "aprovacao": {
+    "nota": "9,6/10",
+    "status": "APROVADO pelo proprietário",
+    "data": "2026-12-18"
+  },
+  "checkpoint": {
+    "commitCodigoGeracao": "5b7f873",
+    "commitDeployPreview": "be05f4b",
+    "branch": "v14-homologacao",
+    "ambiente": "Cloudflare Pages Preview (AD_STUDIO_ENABLED=1 apenas no Preview)"
+  },
+  "modelo": {
+    "id": "gpt-image-2.6-sunburst",
+    "endpoint": "https://api.openai.com/v1/images/edits",
+    "size": "1024x1536",
+    "n": 1,
+    "entradaImagem": "foto do perfume aprovado (commit 5f22d70), PNG, enviada como referência do produto"
+  },
+  "fluxo": [
+    "functions/api/ad-studio.js action=plan (gratuita): valida textos, CTA e destino; devolve prompt",
+    "functions/api/ad-studio.js action=generate (paga): x-nx-intent=user, reserva nx_studio_ledger kind=backdrop, uma chamada, custo real pelo usage",
+    "anuncio/nx-ad-final.js: escala uniforme 1024x1536 -> 1920 de altura, corte de 100 px laterais, sem desfoque (ffmpeg lanczos)"
+  ],
+  "custoEfetivoUsd": 0.048976,
+  "textosEnviados": {
+    "headline": "TODO MUNDO VAI PERGUNTAR ONDE COMPROU.",
+    "complemento": "Frasco de cristal azul, pensado para quem repara nos detalhes.",
+    "cta": "Garanta o seu agora",
+    "destaques": [
+      "cristal",
+      "dourados"
+    ]
+  },
+  "parametros": {
+    "fmt": "9:16",
+    "platform": "instagram",
+    "destination": "loja",
+    "categoria": "perfume"
+  },
+  "arquivos": {
+    "perfume-ia-aprovada-9.6-1080x1920.png": {
+      "sha256": "d97f8bff554cab4416f4129b23118bfddfedc1e51c8e9b278d7c7418db101eeb"
+    },
+    "perfume-ia-bruta-1024x1536.png": {
+      "sha256": "510f5747c19928331c2d6d1e63fa1f9b59c086bd0d264468594087eab174f2dc"
+    },
+    "prompt-aprovado.txt": {
+      "sha256": "4bc96cafc66274d2377f895e5905d81994c005a52dd16ff77f68def785b7f41c"
+    },
+    "functions/api/ad-studio.js": {
+      "sha256": "14c97e67bfe5f9f1859f3360706ed0c3e85e2300b23ca930a3be7264fb4dbdc3"
+    },
+    "anuncio/nx-ad-final.js": {
+      "sha256": "be053c49cbfc7c3d76739c5147db4ff804696751ab204ba4b2549b7764e75cd3"
+    }
+  },
+  "protecao": "Motor publicitário congelado: alterar ad-studio.js (DIRECTION/buildPrompt/validateTexts) ou nx-ad-final.js exige nova aprovação. tests/ad-studio-regression.cjs falha se o prompt ou os hashes mudarem."
+}
