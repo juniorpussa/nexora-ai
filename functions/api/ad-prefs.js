@@ -21,6 +21,10 @@ async function authUser(env, request) {
 
 const sbH = (env, extra) => ({ apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(extra || {}) });
 
+// Mensagem do provedor sem segredos: sem tokens/JWT e com tamanho limitado.
+function providerMsg(text) {
+  return String(text || "").replace(/eyJ[A-Za-z0-9._-]+/g, "[oculto]").replace(/sb_[A-Za-z0-9_-]+/g, "[oculto]").slice(0, 240);
+}
 // Tabela ausente ⇒ 503 explícito (não cai em silêncio).
 function missing(r, text) { return r.status === 404 || /PGRST205|42P01|does not exist/i.test(text); }
 
@@ -31,7 +35,7 @@ export async function onRequestGet({ request, env }) {
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/nx_ad_cta_prefs?user_id=eq.${u.id}&select=data`, { headers: sbH(env), signal: AbortSignal.timeout(8000) });
   const text = await r.text();
   if (missing(r, text)) return json({ ok: false, code: "PREFS_TABLE_MISSING" }, 503);
-  if (!r.ok) return json({ ok: false, code: "PREFS_LEITURA_FALHOU" }, 502);
+  if (!r.ok) return json({ ok: false, code: "PREFS_LEITURA_FALHOU", providerStatus: r.status, providerMessage: providerMsg(text) }, 502);
   const rows = JSON.parse(text || "[]");
   return json({ ok: true, prefs: sanitizePrefs((rows[0] && rows[0].data) || {}) });
 }
@@ -54,6 +58,6 @@ export async function onRequestPut({ request, env }) {
   });
   const text = r.ok ? "" : await r.text();
   if (!r.ok && missing(r, text)) return json({ ok: false, code: "PREFS_TABLE_MISSING" }, 503);
-  if (!r.ok) return json({ ok: false, code: "PREFS_GRAVACAO_FALHOU" }, 502);
+  if (!r.ok) return json({ ok: false, code: "PREFS_GRAVACAO_FALHOU", providerStatus: r.status, providerMessage: providerMsg(text) }, 502);
   return json({ ok: true, prefs });
 }
