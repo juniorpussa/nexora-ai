@@ -179,6 +179,7 @@
 <script src="nx-ad-final.js"></script>
 <script src="cta-overlay.js"></script>
 <script src="nx-ad-cover.js"></script>
+<script src="typo-engine.js"></script>
 <script>
 (function () {
   "use strict";
@@ -406,7 +407,11 @@
           // V22 opção 1: limpa a faixa superior (apaga texto/pincelada da IA) e só então desenha o título do sistema
           var cl = NXCtaOverlay.clearTopBand(cvF, { ate: 0.245 });
           window.__avisoTopo = cl.ok ? "" : " Aviso: " + cl.motivo + ".";
-          if (cl.ok) NXCtaOverlay.drawTop(cvF, { headline: state.layers.headline.text, subheadline: state.layers.complement.text });
+          if (cl.ok) {
+            // V23: motor tipográfico premium (determinístico); se recusar, cai no título V22 já validado
+            var tr = window.NXTypoEngine ? NXTypoEngine.drawHeadline(cvF, { headline: state.layers.headline.text, subheadline: state.layers.complement.text, tiltDeg: -4 }) : { ok: false };
+            if (!tr.ok) NXCtaOverlay.drawTop(cvF, { headline: state.layers.headline.text, subheadline: state.layers.complement.text });
+          }
         }
         // V2.1: CTA e número desenhados pelo sistema sobre o botão vazio (determinístico; só se o cliente marcou)
         if ($("ctaOverlay").checked && window.NXCtaOverlay) {
