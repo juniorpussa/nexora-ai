@@ -28,6 +28,7 @@ function makeFetch(opts = {}) {
     if (u.includes("/rest/v1/nx_studio_ledger") && init.method === "POST") return new Response(JSON.stringify([{ id: 42 }]), { status: 201 });
     if (u.includes("/rest/v1/nx_studio_ledger") && init.method === "PATCH") return new Response("", { status: 204 });
     if (u.includes("/rest/v1/nx_studio_ledger") && init.method === "DELETE") return new Response("", { status: 204 });
+    if (u.startsWith("https://api.openai.com/v1/models/")) return new Response("{}", { status: 200 }); // validação gratuita do modelo
     if (u === "https://api.openai.com/v1/images/edits") {
       if (opts.openaiFail) return new Response(JSON.stringify({ error: { message: "falha simulada" } }), { status: 500 });
       return new Response(JSON.stringify({ data: [{ b64_json: B64_OUT }], usage: { input_tokens: 1000, output_tokens: 500 } }), { status: 200 });
@@ -49,7 +50,7 @@ async function run(env, body, headers, fetchOpts) {
     return { status: res.status, data, calls };
   } finally { globalThis.fetch = real; }
 }
-const openaiCalls = (calls) => calls.filter((c) => c.url.includes("api.openai.com"));
+const openaiCalls = (calls) => calls.filter((c) => c.url.includes("api.openai.com") && !c.url.includes("/v1/models/")); // GET de modelo é gratuito
 const ledgerWrites = (calls) => calls.filter((c) => c.url.includes("nx_studio_ledger") && c.method !== "GET");
 
 const PRODUTO = { productName: "Perfume", benefits: ["Frasco de cristal azul", "Detalhes dourados artesanais"], niche: "perfume", audience: "" };

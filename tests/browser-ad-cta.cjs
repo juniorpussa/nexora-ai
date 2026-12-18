@@ -108,6 +108,7 @@ const server = http.createServer((req, res) => {
         if (String(url).includes('/api/ad-studio')) {
           const b = JSON.parse(init.body); window.__reqs.push(b);
           const J = (o) => Promise.resolve(new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } }));
+          if (b.action === 'suggest' && window.__forceSuggestFail) return Promise.resolve(new Response(JSON.stringify({ ok: false, code: 'TEXTO_IA_FALHOU', charged: 0, chargedKind: 'liberado' }), { status: 502, headers: { 'content-type': 'application/json' } }));
           if (b.action === 'suggest') return J({ ok: true, action: 'suggest', charged: 0.002, chargedKind: 'real', sugestoes: [
             { headline: 'PRESENÇA QUE DESPERTA DESEJO', complement: 'Frasco de cristal azul, pensado para quem repara nos detalhes.', cta: 'Garanta o seu agora' },
             { headline: 'UM DETALHE QUE CHAMA ATENÇÃO', complement: 'Dourados que valorizam cada gesto.', cta: 'Quero o meu' } ] });
@@ -126,6 +127,17 @@ const server = http.createServer((req, res) => {
       if (!(await waitFor("document.querySelectorAll('#aiSugs button').length === 2", 8000))) throw new Error("cartões não apareceram");
       const depois = await ev(`document.getElementById('hText').value`);
       if (antes !== depois) throw new Error("texto mudou sem clique do usuário");
+    });
+
+    await step("falha da sugestão (502) NÃO altera o texto do cliente e informa que nada mudou", async () => {
+      await ev(`window.__forceSuggestFail = true`);
+      const manual = "TEXTO PRÓPRIO DO CLIENTE";
+      await ev(`(() => { const h = document.getElementById('hText'); h.value = '${manual}'; h.dispatchEvent(new Event('input')); return true; })()`);
+      await ev(`document.getElementById('aiSuggest').click()`);
+      if (!(await waitFor("document.getElementById('aiMsg').textContent.includes('nenhum texto foi alterado')", 8000))) throw new Error("mensagem de falha não exibida");
+      const depois = await ev(`document.getElementById('hText').value`);
+      if (depois !== manual) throw new Error("texto próprio foi alterado pela falha: " + depois);
+      await ev(`window.__forceSuggestFail = false`);
     });
 
     await step("'Usar estes textos' preenche headline e CTA exatamente como sugeridos", async () => {

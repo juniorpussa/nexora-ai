@@ -225,8 +225,57 @@ function parseBody(body) {
    Custa dinheiro: exige x-nx-intent: user, chave do OpenRouter, orçamento reservado ANTES da chamada (tipo "vision").
    Nunca gera imagem. Cada sugestão passa pelas MESMAS regras de validateTexts; as reprovadas são descartadas. */
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const SUGGEST_MODEL = "google/gemini-2.5-flash";
+// Modelo de texto/visão: validado no catálogo do OpenRouter (entrada texto+imagem, saída texto) ANTES de qualquer reserva.
+const TEXT_MODEL = "google/gemini-3.1-flash-lite";
+const SUGGEST_MODEL = TEXT_MODEL;
+const VERIFY_MODEL = TEXT_MODEL;
 const SUGGEST_USD_EST = 0.01;
+const MODEL_TTL_MS = 10 * 60 * 1000;
+let MODEL_CACHE = { at: 0, catalog: null, openai: null, openaiAt: 0 };
+// Só para testes: limpa o cache de validação de modelos.
+export function _resetModelCache() { MODEL_CACHE = { at: 0, catalog: null, openai: null, openaiAt: 0 }; }
+const providerMsg = (t) => String(t || "").replace(/sk-[A-Za-z0-9_-]+/g, "[oculto]").replace(/eyJ[A-Za-z0-9._-]+/g, "[oculto]").slice(0, 300);
+
+// Validação GRATUITA dos modelos configurados (catálogo público do OpenRouter e lista de modelos da OpenAI).
+// Fail-closed: se não der para confirmar, a chamada paga NÃO acontece.
+async function openRouterCatalog() {
+  if (MODEL_CACHE.catalog && Date.now() - MODEL_CACHE.at < MODEL_TTL_MS) return MODEL_CACHE.catalog;
+  const r = await fetch("https://openrouter.ai/api/v1/models", { signal: AbortSignal.timeout(8000) }).catch(() => null);
+  if (!r || !r.ok) return null;
+  const j = await r.json().catch(() => null);
+  if (!j || !Array.isArray(j.data)) return null;
+  MODEL_CACHE.catalog = new Map(j.data.map((m) => [m.id, m])); MODEL_CACHE.at = Date.now();
+  return MODEL_CACHE.catalog;
+}
+async function checkTextModel(id, needImage) {
+  const cat = await openRouterCatalog();
+  if (!cat) return { id, ok: false, code: "CATALOGO_INDISPONIVEL" };
+  const m = cat.get(id);
+  if (!m) return { id, ok: false, code: "MODELO_INEXISTENTE" };
+  const arch = m.architecture || {}, inp = arch.input_modalities || [], out = arch.output_modalities || [];
+  if (!inp.includes("text") || !out.includes("text") || (needImage && !inp.includes("image"))) return { id, ok: false, code: "MODELO_INCOMPATIVEL" };
+  return { id, ok: true };
+}
+async function checkImageModel(env) {
+  const id = DEFAULT_MODEL;
+  if (!env.OPENAI_API_KEY) return { id, ok: false, code: "OPENAI_NAO_CONFIGURADO" };
+  if (MODEL_CACHE.openai && Date.now() - MODEL_CACHE.openaiAt < MODEL_TTL_MS) return MODEL_CACHE.openai;
+  const r = await fetch(`https://api.openai.com/v1/models/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}` }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+  let res;
+  if (!r) res = { id, ok: false, code: "MODELO_NAO_VERIFICADO" };
+  else if (r.status === 404) res = { id, ok: false, code: "MODELO_INEXISTENTE" };
+  else if (!r.ok) res = { id, ok: false, code: "MODELO_NAO_VERIFICADO", providerStatus: r.status };
+  else res = { id, ok: true };
+  if (res.ok) { MODEL_CACHE.openai = res; MODEL_CACHE.openaiAt = Date.now(); }
+  return res;
+}
+// Diagnóstico gratuito (GET): status dos modelos configurados. Não expõe chaves.
+export async function onRequestGet({ env }) {
+  return json({ ok: true, modelos: { texto: await checkTextModel(TEXT_MODEL, true), imagem: await checkImageModel(env) } });
+}
+// Liberação: falha com resposta HTTP do provedor = nenhuma cobrança ⇒ reserva liberada (usd_actual 0).
+// Timeout/resposta ilegível = faturamento desconhecido ⇒ a reserva fica contabilizada (conservador).
+const released = (r) => !!r && !r.ok;
 const ANGLES = ["dor resolvida na hora", "desejo e presença", "praticidade no dia a dia", "sofisticação acessível", "sensação e memória", "diferencial real do produto", "autoconfiança ao usar", "presente que surpreende"];
 
 function parseSuggestions(content) {
@@ -247,6 +296,8 @@ async function handleSuggest(env, request, uid, p, body) {
   const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((x) => clean(x).slice(0, 80)).filter(Boolean).slice(0, 12);
   const angle = clean(body.angle).slice(0, 60) || ANGLES[Math.floor(Math.random() * ANGLES.length)];
   const category = categoryOf(p.product);
+  const mt = await checkTextModel(SUGGEST_MODEL, false);
+  if (!mt.ok) return fail(mt.code, 503, { modelo: mt.id }); // nada reservado, nada cobrado
   const rsv = await reserve(env, uid.id, { stepKey: p.stepKey, runId: p.runId, est: SUGGEST_USD_EST, kind: "vision" });
   if (!rsv.ok) return fail(rsv.code, rsv.status);
   const system = [
@@ -271,9 +322,10 @@ async function handleSuggest(env, request, uid, p, body) {
       signal: AbortSignal.timeout(60000),
     });
     data = await r.json().catch(() => ({}));
-  } catch (_) { await settle(env, rsv.rowId, "failed"); return fail("TEXTO_IA_TIMEOUT", 504, { charged: SUGGEST_USD_EST }); }
+  } catch (_) { await settle(env, rsv.rowId, "failed"); return fail("TEXTO_IA_TIMEOUT", 504, { charged: SUGGEST_USD_EST, chargedKind: "desconhecido" }); }
   const content = data?.choices?.[0]?.message?.content;
-  if (!r.ok || typeof content !== "string") { await settle(env, rsv.rowId, "failed"); return fail("TEXTO_IA_FALHOU", 502, { providerStatus: r.status, charged: SUGGEST_USD_EST }); }
+  if (released(r)) { await settle(env, rsv.rowId, "failed", 0); return fail("TEXTO_IA_FALHOU", 502, { providerStatus: r.status, providerMessage: providerMsg(data?.error?.message), charged: 0, chargedKind: "liberado" }); }
+  if (typeof content !== "string") { await settle(env, rsv.rowId, "failed"); return fail("TEXTO_IA_FALHOU", 502, { providerStatus: r.status, charged: SUGGEST_USD_EST, chargedKind: "desconhecido" }); }
   const realCost = Number(data?.usage?.cost);
   const usd = Number.isFinite(realCost) && realCost >= 0 ? realCost : SUGGEST_USD_EST;
   await settle(env, rsv.rowId, "done", usd);
@@ -303,6 +355,8 @@ async function handleVerify(env, request, uid, body) {
   const esperado = {
     headline: clean(body.copy && body.copy.headline), complement: clean(body.copy && body.copy.complement), cta: clean(body.copy && body.copy.cta)
   };
+  const mv = await checkTextModel(VERIFY_MODEL, true);
+  if (!mv.ok) return fail(mv.code, 503, { modelo: mv.id }); // nada reservado, nada cobrado
   const rsv = await reserve(env, uid.id, { stepKey, runId, est: VERIFY_USD_EST, kind: "vision" });
   if (!rsv.ok) return fail(rsv.code, rsv.status);
   const system = [
@@ -316,16 +370,17 @@ async function handleVerify(env, request, uid, body) {
     r = await fetch(OPENROUTER_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: SUGGEST_MODEL, temperature: 0, messages: [
+      body: JSON.stringify({ model: VERIFY_MODEL, temperature: 0, messages: [
         { role: "system", content: system },
         { role: "user", content: [{ type: "text", text: "Textos esperados: " + JSON.stringify(esperado) }, { type: "image_url", image_url: { url: img } }] }
       ] }),
       signal: AbortSignal.timeout(90000),
     });
     data = await r.json().catch(() => ({}));
-  } catch (_) { await settle(env, rsv.rowId, "failed"); return fail("VERIFICACAO_TIMEOUT", 504, { charged: VERIFY_USD_EST }); }
+  } catch (_) { await settle(env, rsv.rowId, "failed"); return fail("VERIFICACAO_TIMEOUT", 504, { charged: VERIFY_USD_EST, chargedKind: "desconhecido" }); }
   const content = data?.choices?.[0]?.message?.content;
-  if (!r.ok || typeof content !== "string") { await settle(env, rsv.rowId, "failed"); return fail("VERIFICACAO_FALHOU", 502, { providerStatus: r.status, charged: VERIFY_USD_EST }); }
+  if (released(r)) { await settle(env, rsv.rowId, "failed", 0); return fail("VERIFICACAO_FALHOU", 502, { providerStatus: r.status, providerMessage: providerMsg(data?.error?.message), charged: 0, chargedKind: "liberado" }); }
+  if (typeof content !== "string") { await settle(env, rsv.rowId, "failed"); return fail("VERIFICACAO_FALHOU", 502, { providerStatus: r.status, charged: VERIFY_USD_EST, chargedKind: "desconhecido" }); }
   const realCost = Number(data?.usage?.cost);
   const usd = Number.isFinite(realCost) && realCost >= 0 ? realCost : VERIFY_USD_EST;
   await settle(env, rsv.rowId, "done", usd);
@@ -371,6 +426,8 @@ export async function onRequestPost({ request, env }) {
   if (!size) return fail("FORMATO_INVALIDO", 400);
   if (typeof p.ref !== "string" || !DATA_RX.test(p.ref)) return fail("REF_INVALIDA", 400);
   if (p.ref.length * 0.75 > MAX_IMG_BYTES) return fail("REF_GRANDE", 400);
+  const mi = await checkImageModel(env);
+  if (!mi.ok) return fail(mi.code, 503, { modelo: mi.id }); // nada reservado, nada cobrado
 
   const rsv = await reserve(env, uid.id, { stepKey: p.stepKey, runId: p.runId, est });
   if (!rsv.ok) return fail(rsv.code, rsv.status);
@@ -387,11 +444,16 @@ export async function onRequestPost({ request, env }) {
   try {
     r = await fetch(OPENAI_EDITS_URL, { method: "POST", headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}` }, body: form, signal: AbortSignal.timeout(180000) });
     data = await r.json().catch(() => ({}));
-  } catch (_) { await settle(env, rsv.rowId, "failed"); return fail("PROVEDOR_TIMEOUT", 504, { charged: est }); }
+  } catch (_) { await settle(env, rsv.rowId, "failed"); return fail("PROVEDOR_TIMEOUT", 504, { charged: est, chargedKind: "desconhecido" }); }
   const b64 = data?.data?.[0]?.b64_json;
-  if (!r.ok || typeof b64 !== "string" || !b64) {
+  if (released(r)) {
+    // Resposta HTTP de erro do provedor: nenhuma imagem cobrada ⇒ reserva liberada.
+    await settle(env, rsv.rowId, "failed", 0);
+    return fail("PROVEDOR_FALHOU", 502, { providerStatus: r.status, providerMessage: providerMsg(data?.error?.message), charged: 0, chargedKind: "liberado" });
+  }
+  if (typeof b64 !== "string" || !b64) {
     await settle(env, rsv.rowId, "failed");
-    return fail("PROVEDOR_FALHOU", 502, { providerStatus: r.status, providerMessage: String(data?.error?.message || "").replace(/sk-[A-Za-z0-9_-]+/g, "[oculto]").slice(0, 300), charged: est });
+    return fail("PROVEDOR_FALHOU", 502, { providerStatus: r.status, providerMessage: providerMsg(data?.error?.message), charged: est, chargedKind: "desconhecido" });
   }
   if (b64.length * 0.75 > MAX_OUT_BYTES) { await settle(env, rsv.rowId, "failed"); return fail("SAIDA_INVALIDA", 502, { charged: est }); }
   const real = S.adCostFromUsage(data.usage);

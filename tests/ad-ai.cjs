@@ -9,6 +9,7 @@ let pass = 0, fail = 0;
 async function t(name, fn) { try { await fn(); pass++; console.log("  ok  " + name); } catch (e) { fail++; console.log("  FALHOU " + name + " :: " + e.message); } }
 
 const USER = "11111111-2222-3333-4444-555555555555";
+const CATALOG = [{ id: "google/gemini-3.1-flash-lite", architecture: { input_modalities: ["text", "image", "video", "file", "audio"], output_modalities: ["text"] } }];
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 const JPG = "data:image/jpeg;base64,/9j/4AAQ";
 
@@ -24,6 +25,9 @@ function makeFake(scn) {
       if (m === "PATCH") { const id = new URL(u).searchParams.get("id").replace("eq.", ""); const r = rows.find((x) => x.id === id); Object.assign(r, JSON.parse(init.body)); return new Response("", { status: 204 }); }
       if (m === "DELETE") return new Response("", { status: 204 });
     }
+    // validação GRATUITA de modelos (catálogo / lista de modelos), antes de qualquer rota paga
+    if (u.endsWith("/api/v1/models")) return scn.catalog === null ? new Response("", { status: 503 }) : new Response(JSON.stringify({ data: scn.catalog || CATALOG }), { status: 200 });
+    if (u.includes("api.openai.com/v1/models/")) return new Response("{}", { status: scn.openaiModelStatus || 200 });
     if (u.includes("openrouter.ai")) return scn.openrouter(init);
     if (u.includes("api.openai.com")) return scn.openai(init);
     return new Response("", { status: 599 });
@@ -71,7 +75,7 @@ const orOk = (sugestoes, cost) => () => new Response(JSON.stringify({ choices: [
   await t("suggest sem orçamento configurado: 402 sem chamada ao provedor (fail-closed)", async () => {
     const env = ENV({ STUDIO_USD_BUDGET: "" });
     const r = await call(H, { ...BASE, action: "suggest", stepKey: "sug-00000003", runId: "run-00000003" }, env, true, { openrouter: () => { throw new Error("x"); }, openai: () => { throw new Error("x"); } });
-    assert.strictEqual(r.status, 402); assert.strictEqual(r.fake.calls.filter((c) => c.url.includes("openrouter")).length, 0);
+    assert.strictEqual(r.status, 402); assert.strictEqual(r.fake.calls.filter((c) => c.url.includes("chat/completions")).length, 0);
   });
 
   await t("suggest válido: reserva 'vision' ANTES da chamada; descarta sugestão com desconto; entrega as aprovadas", async () => {
@@ -206,6 +210,67 @@ const orOk = (sugestoes, cost) => () => new Response(JSON.stringify({ choices: [
   await t("verify: falha do provedor ⇒ 502 e reserva liquidada como failed", async () => {
     const r = await call(H, VER, ENV(), true, { openrouter: () => new Response("x", { status: 503 }), openai: () => { throw new Error("x"); } });
     assert.strictEqual(r.status, 502); assert.strictEqual(r.fake.rows[0].status, "failed");
+  });
+
+  // ── v14.1: validação prévia de modelos e contabilização correta das falhas ──
+  const noChat = (fk) => fk.calls.filter((c) => c.url.includes("chat/completions") || c.url.includes("images/edits")).length === 0;
+
+  await t("modelo inexistente no catálogo ⇒ 503 MODELO_INEXISTENTE, sem reserva e sem chamada paga", async () => {
+    H._resetModelCache();
+    const r = await call(H, { ...BASE, action: "suggest", stepKey: "sug-0000000a", runId: "run-0000000a" }, ENV(), true,
+      { catalog: [], openrouter: () => { throw new Error("não deveria chamar"); }, openai: () => { throw new Error("x"); } });
+    H._resetModelCache();
+    assert.strictEqual(r.status, 503); assert.strictEqual(r.j.code, "MODELO_INEXISTENTE"); assert.strictEqual(r.j.charged, 0);
+    assert.strictEqual(r.fake.rows.length, 0, "não pode reservar orçamento para modelo inválido"); assert.ok(noChat(r.fake));
+  });
+
+  await t("catálogo indisponível ⇒ 503 CATALOGO_INDISPONIVEL (fail-closed), sem reserva", async () => {
+    H._resetModelCache();
+    const r = await call(H, { ...BASE, action: "suggest", stepKey: "sug-0000000b", runId: "run-0000000b" }, ENV(), true,
+      { catalog: null, openrouter: () => { throw new Error("não deveria chamar"); }, openai: () => { throw new Error("x"); } });
+    H._resetModelCache();
+    assert.strictEqual(r.status, 503); assert.strictEqual(r.j.code, "CATALOGO_INDISPONIVEL");
+    assert.strictEqual(r.fake.rows.length, 0); assert.ok(noChat(r.fake));
+  });
+
+  await t("verificação com modelo SEM entrada de imagem ⇒ 503 MODELO_INCOMPATIVEL, sem reserva", async () => {
+    H._resetModelCache();
+    const semImagem = [{ id: "google/gemini-3.1-flash-lite", architecture: { input_modalities: ["text"], output_modalities: ["text"] } }];
+    const r = await call(H, VER, ENV(), true, { catalog: semImagem, openrouter: () => { throw new Error("não deveria chamar"); }, openai: () => { throw new Error("x"); } });
+    H._resetModelCache();
+    assert.strictEqual(r.status, 503); assert.strictEqual(r.j.code, "MODELO_INCOMPATIVEL");
+    assert.strictEqual(r.fake.rows.length, 0); assert.ok(noChat(r.fake));
+  });
+
+  await t("erro HTTP do provedor ⇒ reserva LIBERADA (usd_actual 0) e charged 0 (sem cobrança real)", async () => {
+    H._resetModelCache();
+    const r = await call(H, { ...BASE, action: "suggest", stepKey: "sug-0000000c", runId: "run-0000000c" }, ENV(), true,
+      { openrouter: () => new Response(JSON.stringify({ error: { message: "model not found sk-or-v1-SEGREDO" } }), { status: 404 }), openai: () => { throw new Error("x"); } });
+    assert.strictEqual(r.status, 502); assert.strictEqual(r.j.charged, 0); assert.strictEqual(r.j.chargedKind, "liberado");
+    assert.strictEqual(r.fake.rows[0].status, "failed"); assert.strictEqual(r.fake.rows[0].usd_actual, 0);
+    assert.ok(!JSON.stringify(r.j).includes("SEGREDO"), "mensagem do provedor não pode vazar chave");
+    assert.strictEqual(r.j.providerStatus, 404);
+  });
+
+  await t("timeout do provedor ⇒ faturamento DESCONHECIDO: reserva mantida (sem usd_actual)", async () => {
+    H._resetModelCache();
+    const r = await call(H, { ...BASE, action: "suggest", stepKey: "sug-0000000d", runId: "run-0000000d" }, ENV(), true,
+      { openrouter: () => { throw new Error("timeout simulado"); }, openai: () => { throw new Error("x"); } });
+    assert.strictEqual(r.j.code, "TEXTO_IA_TIMEOUT"); assert.strictEqual(r.j.chargedKind, "desconhecido");
+    assert.strictEqual(r.fake.rows[0].status, "failed"); assert.strictEqual(r.fake.rows[0].usd_actual, undefined);
+  });
+
+  await t("GET diagnóstico: status dos modelos (gratuito, sem chaves)", async () => {
+    H._resetModelCache();
+    const real = globalThis.fetch; const fk = makeFake({ openrouter: () => { throw new Error("x"); }, openai: () => { throw new Error("x"); } }); globalThis.fetch = fk.f;
+    try {
+      const res = await H.onRequestGet({ env: ENV() });
+      const j = await res.json();
+      assert.strictEqual(j.modelos.texto.ok, true); assert.strictEqual(j.modelos.texto.id, "google/gemini-3.1-flash-lite");
+      assert.strictEqual(j.modelos.imagem.ok, true);
+      assert.ok(!JSON.stringify(j).includes("oa-test") && !JSON.stringify(j).includes("or-test"), "não pode expor chave");
+      assert.ok(noChat(fk), "diagnóstico não pode gerar chamada paga");
+    } finally { globalThis.fetch = real; }
   });
 
   console.log(`\nad-ai: ${pass} ok, ${fail} falha(s)`);
