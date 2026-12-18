@@ -105,10 +105,16 @@ async function main() {
     ok("cenário inválido bloqueado antes da cobrança", cenInv.status === 400 && openaiForms.length === 0, "status " + cenInv.status);
   } finally { restoreFetch(); }
 
-  console.log("\n[5] Camadas públicas bloqueadas (núcleo não é servido como arquivo estático)");
-  const blk = await import(pathToFileURL(path.join(ROOT, "functions", "nexora-cinematic-core", "[[path]].js")).href);
-  const rb = await blk.onRequest();
-  ok("arquivo do núcleo: 404 + no-store", rb.status === 404 && /no-store/.test(rb.headers.get("cache-control") || ""));
+  console.log("\n[5] Bloqueio público de arquivos internos (middleware central)");
+  const mw = await import(pathToFileURL(path.join(ROOT, "functions", "_middleware.js")).href);
+  const bloqueados = ["/nexora-cinematic-core/MANIFEST.json", "/nexora-cinematic-core/v8/studio-engine.js", "/nexora-cinematic-core/v8/functions/api/creative-studio.js", "/nexora-cinematic-core/references/v8/final-v8-biquini-1-1080x1920.png", "/NEXORA-CINEMATIC-CORE/MANIFEST.json", "/nexora-cinematic-core/%2e%2e/MANIFEST.json", "/studio-samples/prompts.txt", "/supabase/nx_studio_ledger.sql", "/tools/predeploy.cjs", "/tests/studio.cjs", "/referencias-mestras/DECUPAGEM_VIDEOS_REFERENCIA.md", "/v14/gold.cjs", "/hidden-prompt-engine.js", "/hidden-aida-engine.js", "/hidden-narration-engine.js", "/test-hidden-prompt.js", "/.git/config", "/%2Egit/config", "/tests/..%2fstudio.cjs", "/api/../tests/studio.cjs", "//tests//studio.cjs"];
+  const liberados = ["/studio", "/studio.html", "/studio-ui.js?v=14i", "/studio-engine.js?v=14h", "/index.html", "/api/cinematic-core/v8", "/api/creative-studio", "/tracks/veo-x.mp3"];
+  ok("caminhos internos bloqueados (" + bloqueados.length + " casos, com travessia e codificação)", bloqueados.every((p) => mw.isBlockedPath(p)), bloqueados.filter((p) => !mw.isBlockedPath(p)).join(" "));
+  ok("páginas e rotas públicas liberadas", liberados.every((p) => !mw.isBlockedPath(p)), liberados.filter((p) => mw.isBlockedPath(p)).join(" "));
+  const rb = await mw.onRequest({ request: new Request("https://nexora.invalid/nexora-cinematic-core/MANIFEST.json"), next: async () => new Response("ESTATICO", { status: 200 }) });
+  ok("resposta bloqueada: 404 + no-store", rb.status === 404 && /no-store/.test(rb.headers.get("cache-control") || ""));
+  const seguiu = await mw.onRequest({ request: new Request("https://nexora.invalid/studio"), next: async () => new Response("ESTATICO", { status: 200 }) });
+  ok("caminho público segue para o estático (context.next)", seguiu.status === 200);
 
   console.log("\n[6] Integridade do núcleo (testes externos)");
   const it = cp.spawnSync(process.execPath, [path.join(CORE, "test-integridade.cjs")], { encoding: "utf8" });

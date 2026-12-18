@@ -31,7 +31,7 @@ V7 e V8 são arquivos diferentes em pastas separadas. Não há mistura de config
 2. **Interface** (`studio-ui.js`): `API = "/api/cinematic-core/v8"`. Todas as ações (quote, ad, vision, cutout) passam pela rota do núcleo.
 3. **Híbrido desligado** (`HYBRID_ENABLED = false`): código preservado, nunca usado automaticamente.
 4. **Imagem pura** (`CORE_PURE = true`): `composeAi` devolve só o cenário, com recorte central 9:16 e ampliação para 1080×1920. Nenhum texto, CTA, botão ou selo é desenhado.
-5. **Bloqueio público** (`functions/nexora-cinematic-core/[[path]].js`): qualquer caminho do núcleo responde 404 `no-store`. Isso impede a leitura do código, dos prompts e das referências pela web.
+5. **Bloqueio público** (`functions/_middleware.js`, central): qualquer caminho do núcleo responde 404 `no-store`, junto com os demais arquivos internos do repositório (SQL, amostras, testes, ferramentas, referências privadas, motores ocultos de prompt). Caminhos com travessia ou codificação são normalizados antes da checagem.
 
 ## Testes (offline, sem rede e sem chamadas pagas)
 
