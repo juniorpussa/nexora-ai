@@ -178,6 +178,7 @@
 <script src="nx-ad-render.js"></script>
 <script src="nx-ad-final.js"></script>
 <script src="cta-overlay.js"></script>
+<script src="nx-ad-cover.js"></script>
 <script>
 (function () {
   "use strict";
@@ -391,7 +392,7 @@
         // saída final no tamanho do formato, sem cortar nem deformar (ver nx-ad-final.js)
         var sz = D.sizeFor ? D.sizeFor(state.format) : A.sizeFor(state.format);
         var cvF = document.createElement("canvas");
-        var fit = NXAdFinal.renderFinal(cvF, raw, sz.w, sz.h);
+        var fit = NXAdCover.renderFinalCover(cvF, raw, sz.w, sz.h); // sem faixas (padrão aprovado)
         // V2.1: CTA e número desenhados pelo sistema sobre o botão vazio (determinístico; só se o cliente marcou)
         if ($("ctaOverlay").checked && window.NXCtaOverlay) {
           var wv = waState();
@@ -608,12 +609,18 @@ function syncCta() {
   document.getElementById("ctLink").style.display = sel.value === "whatsapp" ? "none" : "block";
   loadLogo(sel.value);
 }
+// Campos que o cliente já editou nesta sessão NUNCA são sobrescritos pelas preferências salvas (carregamento tardio).
+var PREF_TOUCHED = {};
+["ctPlat", "ctCc", "ctNum", "ctMsg", "ctUrl"].forEach(function (id) {
+  var el = document.getElementById(id);
+  if (el) { el.addEventListener("input", function () { PREF_TOUCHED[id] = true; }); el.addEventListener("change", function () { PREF_TOUCHED[id] = true; }); }
+});
 function applyPrefs(pr) {
-  if (pr.plataforma) sel.value = pr.plataforma;
-  if (pr.cc) document.getElementById("ctCc").value = pr.cc;
-  if (pr.national) document.getElementById("ctNum").value = pr.national;
-  if (pr.mensagem) document.getElementById("ctMsg").value = pr.mensagem;
-  if (pr.url) document.getElementById("ctUrl").value = pr.url;
+  if (pr.plataforma && !PREF_TOUCHED.ctPlat) sel.value = pr.plataforma;
+  if (pr.cc && !PREF_TOUCHED.ctCc) document.getElementById("ctCc").value = pr.cc;
+  if (pr.national && !PREF_TOUCHED.ctNum) document.getElementById("ctNum").value = pr.national;
+  if (pr.mensagem && !PREF_TOUCHED.ctMsg) document.getElementById("ctMsg").value = pr.mensagem;
+  if (pr.url && !PREF_TOUCHED.ctUrl) document.getElementById("ctUrl").value = pr.url;
   syncCta();
 }
 function tokenNow() {
