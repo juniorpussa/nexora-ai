@@ -1,0 +1,85 @@
+[
+ {
+  "id": "relogio-1",
+  "cenario": "titanio-escovado",
+  "posicao": "frontal-centrado",
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.033768,
+  "chargedKind": "real",
+  "sec": 26,
+  "arquivo": "real-v7-relogio-1.png"
+ },
+ {
+  "id": "relogio-2",
+  "cenario": "concreto-aparente",
+  "posicao": "tres-quartos",
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.033712,
+  "chargedKind": "real",
+  "sec": 23,
+  "arquivo": "real-v7-relogio-2.png"
+ },
+ {
+  "id": "relogio-3",
+  "cenario": "ardosia-molhada",
+  "posicao": "contrapicado",
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.03368,
+  "chargedKind": "real",
+  "sec": 24,
+  "arquivo": "real-v7-relogio-3.png"
+ },
+ {
+  "id": "perfume-1",
+  "cenario": "titanio-escovado",
+  "posicao": "frontal-centrado",
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.035488,
+  "chargedKind": "real",
+  "sec": 19,
+  "arquivo": "real-v7-perfume-1.png"
+ },
+ {
+  "id": "perfume-2",
+  "cenario": "veludo-noturno",
+  "posicao": "tres-quartos",
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.0354,
+  "chargedKind": "real",
+  "sec": 19,
+  "arquivo": "real-v7-perfume-2.png"
+ },
+ {
+  "id": "perfume-3",
+  "cenario": "ardosia-molhada",
+  "posicao": "contrapicado",
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.0354,
+  "chargedKind": "real",
+  "sec": 20,
+  "arquivo": "real-v7-perfume-3.png"
+ },
+ {
+  "id": "biquini-1",
+  "cenario": "praia-por-do-sol",
+  "posicao": "frontal-centrado",
+  "http": 402,
+  "ok": false,
+  "code": "BUDGET_POOL_EXCEEDED",
+  "charged": 0,
+  "chargedKind": null,
+  "sec": 0
+ }
+]
