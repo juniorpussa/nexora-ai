@@ -1,0 +1,57 @@
+[
+ {
+  "id": "biquini-1",
+  "modo": "auto",
+  "cenario": "praia-por-do-sol",
+  "pose": "vestido-em-uso",
+  "comandos": [
+   "GoldenHourRimLight",
+   "AtmosphericDepthOfField",
+   "LifestyleAspirational",
+   "CommercialCampaignVogue"
+  ],
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.032824,
+  "sec": 22,
+  "arquivo": "real-v8-biquini-1.png"
+ },
+ {
+  "id": "biquini-2",
+  "modo": "auto",
+  "cenario": "rooftop-cidade",
+  "pose": "interacao-caminhando",
+  "comandos": [
+   "LuxuryStudioLighting",
+   "ChiaroscuroGlow",
+   "CinematicVolumetricDust",
+   "NeonNoirGlow"
+  ],
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.032904,
+  "sec": 18,
+  "arquivo": "real-v8-biquini-2.png"
+ },
+ {
+  "id": "biquini-3",
+  "modo": "manual",
+  "cenario": "veludo-noturno",
+  "pose": "topo-30-graus",
+  "comandos": [
+   "SubtleBacklitMist",
+   "LifestyleAspirational",
+   "TiltShiftAesthetic",
+   "SymmetricalComposition",
+   "UGCAuthenticLux"
+  ],
+  "http": 200,
+  "ok": true,
+  "code": null,
+  "charged": 0.033,
+  "sec": 23,
+  "arquivo": "real-v8-biquini-3.png"
+ }
+]
