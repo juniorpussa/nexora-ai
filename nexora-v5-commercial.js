@@ -1921,7 +1921,7 @@
       if (!b || !b.enabled) return;
       var shortPool = b.remainingPool !== null && b.remainingPool < need.total - 1e-9, shortRun = b.remainingRun !== null && b.remainingRun < need.total - 1e-9;
       if (shortPool || shortRun) {
-        var er = new Error("Orçamento insuficiente para CONCLUIR esta produção — nada foi gasto. Pendente: " + need.items.join(", ") + ". Custo estimado US$ " + need.base.toFixed(2) + " + margem de regeneração US$ " + need.margin.toFixed(2) + " = US$ " + need.total.toFixed(2) + ". Disponível: pool US$ " + (b.remainingPool === null ? "—" : b.remainingPool.toFixed(2)) + (b.remainingRun !== null ? ", esta produção US$ " + b.remainingRun.toFixed(2) : "") + ". Para concluir, configure V5_USD_BUDGET ≥ US$ " + (b.spentPool + need.total).toFixed(2) + " (dono, no Cloudflare)."); er.code = "V5_USD_BUDGET"; er.need = need; er.budget = b; throw er;
+        var er = new Error("Orçamento insuficiente para CONCLUIR esta produção — nada foi gasto. Consulte o administrador ou verifique seus créditos."); er.code = "V5_USD_BUDGET"; er.need = need; er.budget = b; throw er;
       }
     };
     await preflightBudget();
@@ -2505,11 +2505,11 @@
   function afterArm(rr, msg) {
     var fb = document.getElementById("nxV83BtnFinalize"), okAll = rr.count === rr.total; if (fb) { fb.disabled = !okAll; fb.style.opacity = okAll ? "1" : ".55"; }
     var pl = pendingPlan(rr);
-    msg("<b>Retomada armada e salva (persiste após atualizar a página):</b> " + rr.count + "/" + rr.total + " clipes recuperados (0 créditos).<br><b>Recuperados:</b> " + (pl.recuperados.join(", ") || "nenhum") + "<br><b>Pendentes:</b> " + (pl.pendentes.join(", ") || "nenhum") + "<br><b>Recursos recuperados:</b> " + pl.recursos.join("; ") + "<br><b>Ausentes indispensáveis:</b> " + pl.ausentes.join("; ") + "<br><b>Custo adicional previsto:</b> US$ " + pl.usd.toFixed(2) + " + " + pl.creditos + " créditos" + (pl.itens.length ? " (" + pl.itens.join(", ") + ")" : "") + ". Nada é cobrado até você confirmar." +
+    msg("<b>Retomada armada e salva (persiste após atualizar a página):</b> " + rr.count + "/" + rr.total + " clipes recuperados (0 créditos).<br><b>Recuperados:</b> " + (pl.recuperados.join(", ") || "nenhum") + "<br><b>Pendentes:</b> " + (pl.pendentes.join(", ") || "nenhum") + "<br><b>Recursos recuperados:</b> " + pl.recursos.join("; ") + "<br><b>Ausentes indispensáveis:</b> " + pl.ausentes.join("; ") + "<br><b>Consumo adicional previsto:</b> " + pl.creditos + " créditos" + (pl.itens.length ? " (" + pl.itens.join(", ") + ")" : "") + ". Nada é cobrado até você confirmar." +
       (pl.pendentes.length ? '<br><button type="button" id="nxV85BtnPartial" style="margin-top:6px;width:100%;padding:8px;border-radius:8px;border:1px solid #22c55e;background:#052e16;color:#bbf7d0;font-weight:800;cursor:pointer">▶ RETOMAR SOMENTE ETAPAS PENDENTES</button>' : '<br>Todos os clipes estão prontos: use FINALIZAR MONTAGEM MP4.'));
     var pb = document.getElementById("nxV85BtnPartial"); if (pb) pb.addEventListener("click", function () {
       var cur = window.__nxV5ResumeRun; if (!cur) return; var p2 = pendingPlan(cur);
-      if (!window.confirm("Retomar SOMENTE as etapas pendentes (" + p2.pendentes.join(", ") + ").\nClipes já prontos NÃO serão gerados nem cobrados de novo.\nCusto adicional previsto: US$ " + p2.usd.toFixed(2) + " + " + p2.creditos + " créditos.\n" + (p2.snap ? "" : "Será pedido reenviar a mesma foto (higienização/recorte/mockup do pendente).\n") + "Continuar?")) { msg("Retomada parcial cancelada — nada foi gerado nem cobrado."); return; }
+      if (!window.confirm("Retomar SOMENTE as etapas pendentes (" + p2.pendentes.join(", ") + ").\nClipes já prontos NÃO serão gerados nem cobrados de novo.\nConsumo adicional previsto: " + p2.creditos + " créditos.\n" + (p2.snap ? "" : "Será pedido reenviar a mesma foto (higienização/recorte/mockup do pendente).\n") + "Continuar?")) { msg("Retomada parcial cancelada — nada foi gerado nem cobrado."); return; }
       try { applyResumeToUI(cur); } catch (e) {}
       window.__nxV5PartialGo = true; var bb = document.getElementById("btnBuild"); if (bb) bb.click();
     });
