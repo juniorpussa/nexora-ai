@@ -860,12 +860,12 @@
   function usdLedger() { var l = window.__nxUsd; if (!l || l.cap !== usdCap()) { l = window.__nxUsd = { cap: usdCap(), spent: l && l.cap === usdCap() ? l.spent : 0, passos: l && l.cap === usdCap() ? l.passos : [] }; } return l; }
   function usdGuard(name) {
     var l = usdLedger(); if (!l.cap) return; var base = String(name).split(":")[0], c = USD_STEP[base] || 0.05;
-    if (l.spent + c > l.cap + 1e-9) { var er = new Error("Orçamento de US$ " + l.cap.toFixed(2) + " protegido: gasto estimado US$ " + l.spent.toFixed(2) + " + passo " + name + " US$ " + c.toFixed(2) + " ultrapassaria o teto. Nenhuma chamada paga foi enviada neste passo."); er.code = "USD_BUDGET"; throw er; }
+    if (l.spent + c > l.cap + 1e-9) { var er = new Error("Orçamento de créditos") + " protegido: gasto estimado passo " + name + " créditos") + " ultrapassaria o teto. Nenhuma chamada paga foi enviada neste passo."); er.code = "USD_BUDGET"; throw er; }
   }
   function usdAdd(name) { var l = usdLedger(); if (!l.cap) return; var base = String(name).split(":")[0], c = USD_STEP[base] || 0.05; l.spent = Number((l.spent + c).toFixed(4)); l.passos.push({ passo: name, usd: c, acumulado: l.spent }); }
   // v8.3.2: custo estimado das etapas PENDENTES (mockups/stills só se ainda não existirem) + margem de 1 regeneração por clipe pendente (máx. 2)
   function usdMissing(bl, missing, cache) {
-    var items = [], base = 0, vids = 0, add = function (nm, c) { items.push(nm + " US$ " + c.toFixed(2)); base += c; };
+    var items = [], base = 0, vids = 0, add = function (nm, c) { items.push(nm + " créditos")); base += c; };
     if (missing && missing.length && !cache.cutData && !cache.cut) add("recorte", 0.04);
     (missing || []).forEach(function (i) {
       var b = bl[i]; if (!b) return; vids++;
@@ -912,7 +912,7 @@
     var ql = qualityLockGet(); if (!ql) return { permitido: true, motivo: "sem Quality Lock registrado (padrão ainda não homologado)" };
     var c = ch && ch.comparacao; if (!c || typeof c.notaAtual !== "number" || typeof c.notaNova !== "number") return { permitido: false, motivo: "Quality Lock ativo: troca exige comparação objetiva (notaAtual, notaNova, custoAtual, custoNovo) com aprovação humana" };
     if (c.notaNova + 1e-9 < c.notaAtual) return { permitido: false, motivo: "alternativa inferior (" + c.notaNova + " < " + c.notaAtual + ") — recusada pelo Quality Lock" };
-    return { permitido: true, motivo: "alternativa não inferior; economia US$ " + (Number(c.custoAtual) - Number(c.custoNovo)).toFixed(2) };
+    return { permitido: true, motivo: "alternativa não inferior; economia créditos") - Number(c.custoNovo)).toFixed(2) };
   }
   // v8.5.1: demonstração de PÓ — mede a área de "nuvem" (pixels claros, pouco saturados) por quadro e o salto entre quadros; salto súbito/nuvem grande ⇒ reprovada (derramamento/explosão). Heurística local: sem prova de aprovação.
   function demoPlausibility(frames, key) {
@@ -1880,7 +1880,7 @@
     var b = null; try { b = await api({ task: "v5_budget", token: await v82Token(rr.sec) }); } catch (e) { if (e && e.code === "V5_USD_BUDGET") b = null; else return { ok: true, pl: pl, unknown: true }; }
     if (!b || !b.enabled) return { ok: true, pl: pl, budget: b };
     var short = (b.remainingPool !== null && b.remainingPool !== undefined && b.remainingPool < pl.usd - 1e-9) || (b.remainingRun !== null && b.remainingRun !== undefined && b.remainingRun < pl.usd - 1e-9);
-    return { ok: !short, pl: pl, budget: b, message: short ? "Orçamento insuficiente para concluir as etapas pendentes (" + pl.pendentes.join(", ") + "): necessário US$ " + pl.usd.toFixed(2) + "; disponível: pool US$ " + (b.remainingPool === null ? "—" : Number(b.remainingPool).toFixed(2)) + (b.remainingRun !== null && b.remainingRun !== undefined ? ", esta produção US$ " + Number(b.remainingRun).toFixed(2) : "") + ". Nada foi gerado nem cobrado (nenhum crédito debitado)." : "" };
+    return { ok: !short, pl: pl, budget: b, message: short ? "Orçamento insuficiente para concluir as etapas pendentes (" + pl.pendentes.join(", ") + "): necessário créditos") + "; disponível: pool créditos").toFixed(2)) + (b.remainingRun !== null && b.remainingRun !== undefined ? ", esta produção créditos").toFixed(2) : "") + ". Nada foi gerado nem cobrado (nenhum crédito debitado)." : "" };
   }
   async function generateInner(o) {
     var sec = Number(o.sec) || 15, bl = blocks(sec), signal = o.signal, th = o.theme || theme(), dk = demoKey();
@@ -2500,7 +2500,7 @@
     var hig = (snapOk || !pen.length) ? 0 : 0.05, usd = Number((need.total + hig).toFixed(2)), cred = pen.reduce(function (s, x) { return s + (STEP_CREDITS["video_" + x.kind] || 0); }, 0) + ((snapOk || !pen.length) ? 0 : 1);
     var man = rr.manifest || {}, recursos = ["clipes concluídos (" + rec.length + "/" + bl.length + ")"]; if (man.nome) recursos.push("produto: " + man.nome); if (man.roteiro) recursos.push("roteiro (" + man.roteiro.length + " caracteres)"); if (man.voz) recursos.push("voz " + man.voz); if (snapOk) recursos.push("foto higienizada/Hero PNG e mockups salvos neste navegador");
     var aus = []; if (!snapOk && pen.length) aus.push("foto higienizada/Hero PNG e mockups (não foram persistidos nesta produção): será preciso reenviar a MESMA foto e refazer higienização (FLUX.2 Edit), recorte (birefnet) e o mockup do clipe pendente"); if (!man.roteiro) aus.push("roteiro"); aus.push("locução original (não guardada)");
-    return { recuperados: rec.map(function (x) { return x.label; }), pendentes: pen.map(function (x) { return x.label; }), recursos: recursos, ausentes: aus, usd: usd, creditos: cred, itens: need.items.concat(snapOk || !pen.length ? [] : ["higienização FLUX.2 + recorte (estimativa) US$ " + hig.toFixed(2)]), snap: snapOk };
+    return { recuperados: rec.map(function (x) { return x.label; }), pendentes: pen.map(function (x) { return x.label; }), recursos: recursos, ausentes: aus, usd: usd, creditos: cred, itens: need.items.concat(snapOk || !pen.length ? [] : ["higienização FLUX.2 + recorte (estimativa) créditos")]), snap: snapOk };
   }
   function afterArm(rr, msg) {
     var fb = document.getElementById("nxV83BtnFinalize"), okAll = rr.count === rr.total; if (fb) { fb.disabled = !okAll; fb.style.opacity = okAll ? "1" : ".55"; }
@@ -2528,7 +2528,7 @@
     var msg = function (h) { document.getElementById("nxV82Msg").innerHTML = h; };
     document.getElementById("nxV83BtnFinalize").addEventListener("click", function () {
       var rr = window.__nxV5ResumeRun; if (!rr) { msg("Arme a retomada primeiro (Retomar produção interrompida)."); return; }
-      if (rr.count < rr.total) { var falt = rr.urls.map(function (u, i) { return u ? null : blocks(rr.sec)[i].kind + ":" + blocks(rr.sec)[i].variant; }).filter(Boolean); msg("Faltam " + falt.length + " clipe(s): " + falt.join(", ") + ". A montagem só é liberada com todos os clipes obrigatórios — gerar os faltantes custa créditos e US$ (use Gerar Vídeo; o app calcula o custo antes)."); return; }
+      if (rr.count < rr.total) { var falt = rr.urls.map(function (u, i) { return u ? null : blocks(rr.sec)[i].kind + ":" + blocks(rr.sec)[i].variant; }).filter(Boolean); msg("Faltam " + falt.length + " clipe(s): " + falt.join(", ") + ". A montagem só é liberada com todos os clipes obrigatórios — gerar os faltantes custa créditos (clique em Gerar Vídeo para concluir)."); return; }
       var rep = applyResumeToUI(rr), voz = window.confirm("Locução: a original não foi guardada. Sintetizar de novo é um serviço PAGO (ElevenLabs/créditos da plataforma, fora do orçamento fal).\n\nOK = montar COM locução (paga)\nCancelar = montar SEM locução (sem custo)");
       var vt = document.getElementById("enableVideoVoiceover"); if (vt) { vt.checked = voz; try { vt.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) {} }
       window.__nxV5FinalizeGo = true;
@@ -2595,7 +2595,7 @@
       var pl = pendingPlan(rr), man = rr.manifest || {}, running = REC.state === "running";
       h += "<b>" + (man.nome || String(rr.runKey).split("|").slice(0, 2).join(" • ")) + "</b> — duração original <b>" + rr.sec + " s</b> — <b>" + rr.count + "/" + rr.total + "</b> clipes concluídos" + (pl.pendentes.length ? ", pendente(s): <b>" + pl.pendentes.join(", ") + "</b>" : " (todos prontos)") + ".<br>";
       h += "<b>Recuperados:</b> " + (pl.recuperados.join(", ") || "nenhum") + " · <b>Recursos:</b> " + pl.recursos.join("; ") + "<br><b>Ausentes indispensáveis:</b> " + pl.ausentes.join("; ") + "<br>";
-      h += "<b>Custo adicional previsto:</b> US$ " + pl.usd.toFixed(2) + " + " + pl.creditos + " crédito(s)" + (REC.budget && REC.budget.enabled ? " · orçamento restante: pool US$ " + (REC.budget.remainingPool === null ? "—" : Number(REC.budget.remainingPool).toFixed(2)) + (REC.budget.remainingRun !== null && REC.budget.remainingRun !== undefined ? " / produção US$ " + Number(REC.budget.remainingRun).toFixed(2) : "") + (recBudgetOk(pl) ? " (suficiente)" : " (INSUFICIENTE — não será iniciado)") : "") + "<br>";
+      h += "<b>Custo adicional previsto:</b> " + pl.creditos + " crédito(s)" + (REC.budget && REC.budget.enabled ? " · orçamento restante: pool créditos").toFixed(2)) + (REC.budget.remainingRun !== null && REC.budget.remainingRun !== undefined ? " / produção créditos").toFixed(2) : "") + (recBudgetOk(pl) ? " (suficiente)" : " (INSUFICIENTE — não será iniciado)") : "") + "<br>";
       if (REC.msg) h += '<span style="color:#fde68a">' + REC.msg + "</span><br>";
       if (pl.pendentes.length) h += '<button type="button" data-rec="resume" style="' + BTN + '">▶ RETOMAR SOMENTE ETAPAS PENDENTES</button>';
       else h += '<button type="button" data-rec="finalize" style="' + BTN + '">🎬 ' + (REC.reedit ? "FINALIZAR REEDIÇÃO MP4" : "FINALIZAR MONTAGEM MP4") + "</button>";
