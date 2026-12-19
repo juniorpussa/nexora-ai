@@ -181,7 +181,7 @@ test("native poster: no Canvas text renderer remains and retext edits only the t
   const ui=read("creative-intelligence-ui.mjs"),html=read("creative-intelligence.html");
   assert(!/drawCreative|fillText|strokeText|quadraticCurveTo|loadEditorialFonts/.test(ui),"UI draws no text/shapes");
   assert(/Gerar Criativo Agora/.test(html+ui)&&/Atualizar Texto na Arte/.test(html+ui)&&/Baixar PNG Full HD/.test(html));
-  for(const f of [html,ui]) assert(/\?v=7/.test(f),"cache-busting v=7");
+  for(const f of [html,ui]) assert(/\?v=8/.test(f),"cache-busting v=8");
   const c=await import("../creative-intelligence.mjs");
   const rp=c.retextPayload({format:"9:16",quality:"premium",image:PNG,texts:{headline:"Novo título",cta:"Compre já"}});
   assert.deepEqual(rp.image_urls,[PNG]);assert.deepEqual(rp.image_size,{width:1008,height:1792});

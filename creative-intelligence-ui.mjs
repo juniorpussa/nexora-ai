@@ -1,5 +1,5 @@
-import {FORMATS,specification,MODEL_LABEL,localCopy,copyIssue,COPY_ESTIMATE_USD,TOKENS,TOKEN_CATEGORIES,pickVariation,variationKey,parseBrief} from "./creative-intelligence.mjs?v=7";
-import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=7";
+import {FORMATS,specification,MODEL_LABEL,localCopy,copyIssue,COPY_ESTIMATE_USD,TOKENS,TOKEN_CATEGORIES,pickVariation,variationKey,parseBrief} from "./creative-intelligence.mjs?v=8";
+import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=8";
 const $=id=>document.getElementById(id);
 const form=$("form");let busy=false, sourceVersion=0;
 const msg=(message,kind="")=>{$("status").textContent=message;$("status").className=kind;};
