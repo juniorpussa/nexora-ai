@@ -407,10 +407,74 @@ async function handleVerify(env, request, uid, body) {
   return json({ ok: true, action: "verify", resultado, campos, erros: Array.isArray(obj.erros) ? obj.erros.slice(0, 6).map((x) => String(x).slice(0, 160)) : [], charged: usd, chargedKind: Number.isFinite(realCost) ? "real" : "estimado" });
 }
 
+/* ───── MODO COMPLEMENTAR "somente cenário" (V28) ─────
+   Isolado do fluxo de anúncio: não recebe textos nem logotipo, não usa o prompt de anúncio.
+   Edita a foto com MÁSCARA (área transparente = a IA regenera): remove produto, textos e CTA antigos e
+   reconstrói a superfície limpa. dryRun=true é gratuito: valida tudo e NÃO reserva nem chama o provedor.
+   Cobrança: mesma reserva/liquidação da geração (S.adUsd()), antes da chamada, com x-nx-intent: user. */
+const SCENERY_PROMPT = "Edit this photograph. The transparent area must be regenerated as a clean, seamless continuation of the same background: the same deep red wall, the same soft light and the same pale marble surface, with identical colours, texture, perspective and lighting. Remove completely the perfume bottle that stood there and remove any text, letters, words, logos, buttons, pill shapes, brush strokes or graphic elements. Do not add any object, product, person, text, logo or label. Keep everything outside the transparent area exactly unchanged.";
+const SCENERY_SIZES = { "1024x1536": true, "1024x1024": true, "1536x1024": true };
+function pngSize(dataUrl) {
+  const m = /^data:image\/png;base64,([A-Za-z0-9+\/=]+)$/.exec(String(dataUrl || ""));
+  if (!m) return null;
+  const head = atob(m[1].slice(0, 64));
+  if (head.charCodeAt(0) !== 0x89 || head.slice(12, 16) !== "IHDR") return null;
+  const u = (i) => (head.charCodeAt(i) << 24 | head.charCodeAt(i + 1) << 16 | head.charCodeAt(i + 2) << 8 | head.charCodeAt(i + 3)) >>> 0;
+  return { w: u(16), h: u(20), bytes: m[1].length * 0.75 };
+}
+async function handleScenery(env, request, uid, body) {
+  const size = String(body.size || "");
+  if (!SCENERY_SIZES[size]) return fail("TAMANHO_INVALIDO", 400);
+  const [W, H] = size.split("x").map(Number);
+  const ref = pngSize(body.refDataUrl), mask = pngSize(body.maskDataUrl);
+  if (!ref || !mask) return fail("IMAGEM_INVALIDA", 400);
+  if (ref.w !== W || ref.h !== H || mask.w !== W || mask.h !== H) return fail("DIMENSAO_DIFERENTE", 400, { esperado: size });
+  if (ref.bytes > MAX_IMG_BYTES || mask.bytes > MAX_IMG_BYTES) return fail("IMAGEM_GRANDE", 400);
+  const est = S.adUsd();
+  const checks = { tamanhoOk: true, modeloCatalogo: null, reservaEstimada: est };
+  if (body.dryRun === true) {
+    const mi = await checkImageModel(env).catch(() => ({ ok: false, code: "MODELO_NAO_VERIFICADO", id: DEFAULT_MODEL }));
+    checks.modeloCatalogo = mi.ok ? "ok" : mi.code;
+    return json({ ok: true, dryRun: true, charged: 0, size, est, prompt: SCENERY_PROMPT, checks });
+  }
+  if (String(request.headers.get("x-nx-intent") || "") !== "user") return fail("PAID_NOT_AUTHORIZED", 412);
+  if (!env.OPENAI_API_KEY) return fail("OPENAI_NAO_CONFIGURADO", 503);
+  const stepKey = String(body.stepKey || ""), runId = String(body.runId || "");
+  if (!KEY_RX.test(stepKey) || !KEY_RX.test(runId)) return fail("CHAVE_INVALIDA", 400);
+  const mi = await checkImageModel(env);
+  if (!mi.ok) return fail(mi.code, 503, { modelo: mi.id });
+  const rsv = await reserve(env, uid.id, { stepKey, runId, est, kind: "backdrop" });
+  if (!rsv.ok) return fail(rsv.code, rsv.status);
+  const form = new FormData();
+  form.append("model", DEFAULT_MODEL); form.append("prompt", SCENERY_PROMPT); form.append("size", size); form.append("n", "1");
+  form.append("image", dataUrlToBlob(body.refDataUrl), "cena.png");
+  form.append("mask", dataUrlToBlob(body.maskDataUrl), "mascara.png");
+  let r, data;
+  try {
+    r = await fetch(OPENAI_EDITS_URL, { method: "POST", headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}` }, body: form, signal: AbortSignal.timeout(180000) });
+    data = await r.json().catch(() => ({}));
+  } catch (_) { await settle(env, rsv.rowId, "failed"); return fail("PROVEDOR_TIMEOUT", 504, { charged: est, chargedKind: "desconhecido" }); }
+  const b64 = data?.data?.[0]?.b64_json;
+  if (released(r)) {
+    await settle(env, rsv.rowId, "failed", 0);
+    return fail("PROVEDOR_FALHOU", 502, { providerStatus: r.status, providerMessage: providerMsg(data?.error?.message), charged: 0, chargedKind: "liberado" });
+  }
+  if (typeof b64 !== "string" || !b64) {
+    await settle(env, rsv.rowId, "failed");
+    return fail("PROVEDOR_FALHOU", 502, { providerStatus: r.status, providerMessage: providerMsg(data?.error?.message), charged: est, chargedKind: "desconhecido" });
+  }
+  if (b64.length * 0.75 > MAX_OUT_BYTES) { await settle(env, rsv.rowId, "failed"); return fail("SAIDA_INVALIDA", 502, { charged: est }); }
+  const real = S.adCostFromUsage(data.usage);
+  const usd = real !== null ? real : est;
+  await settle(env, rsv.rowId, "done", usd);
+  return json({ ok: true, action: "scenery", charged: usd, chargedKind: real !== null ? "real" : "estimado", model: DEFAULT_MODEL, size, imageDataUrl: `data:image/png;base64,${b64}` });
+}
+
 export async function onRequestPost({ request, env }) {
   if (env.AD_STUDIO_ENABLED !== "1") return fail("AD_STUDIO_DISABLED", 403);
   let body;
   try { body = await request.json(); } catch (_) { return fail("JSON_INVALIDO", 400); }
+  if (body.action === "scenery") { const uidS = await authUser(env, request); if (!uidS) return fail("NAO_AUTENTICADO", 401); return handleScenery(env, request, uidS, body); }
   const action = body.action === "generate" ? "generate" : body.action === "suggest" ? "suggest" : body.action === "verify" ? "verify" : "plan";
   if (action === "verify") { const uidV = await authUser(env, request); if (!uidV) return fail("NAO_AUTENTICADO", 401); return handleVerify(env, request, uidV, body); }
   const uid = await authUser(env, request);
