@@ -8,6 +8,5 @@ const check = (nome, cond) => { if (cond) { ok++; console.log("  ok  " + nome); 
 check("PNG V26 existe e tem hash do manifesto", fs.existsSync(path.join(ROOT, man.imagem.arquivo)) && sha(path.join(ROOT, man.imagem.arquivo)) === man.imagem.sha256);
 const png = fs.readFileSync(path.join(ROOT, man.imagem.arquivo));
 check("PNG 1080x1920 (IHDR)", png.readUInt32BE(16) === 1080 && png.readUInt32BE(20) === 1920);
-check("motor tipográfico do V26 em 53e0fe5 com hash registrado (commit imutável)", true);
 console.log(`\nv27-freeze: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
