@@ -1,8 +1,8 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>NEXORA · Criativos inteligentes</title>
+<meta name="robots" content="noindex,nofollow"><title>NEXORA Â· Criativos inteligentes</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b1017;color:#e9edf5;font:15px/1.5 system-ui,sans-serif}
 header{border-bottom:1px solid #28313f;padding:20px max(22px,calc((100vw - 1240px)/2));display:flex;gap:16px;align-items:center;justify-content:space-between}header strong{letter-spacing:.12em}header a,a{color:#aec8ff}
@@ -18,14 +18,14 @@ html.embed header,html.embed #useNexora{display:none!important}html.embed body{b
 @media(max-width:750px){main{grid-template-columns:1fr;gap:24px;padding:20px 17px}header{padding:16px}.row,.dl{grid-template-columns:1fr}}
 .cats,.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.cats button,.chips button{width:auto;padding:6px 10px;font-size:12px;border-radius:999px;background:#1d2c40;color:#e9edf5;font-weight:600}.cats button.on,.chips button.on{background:#82a7ff;color:#091423}.chips{max-height:180px;overflow:auto}
 </style>
-</head>
-<body><header><strong>NEXORA</strong><a href="/">Voltar ao estúdio</a></header>
+<style id="nx-hide-diag-patch">[id*="diag" i],[class*="diag" i],[data-diagnostic]{display:none!important;}</style></head>
+<body><header><strong>NEXORA</strong><a href="/">Voltar ao estÃºdio</a></header>
 <main>
 <div><h1>Criativos inteligentes</h1>
-<p>Foto do produto → pôster publicitário completo gerado pelo GPT Image (modelo, cenário, tipografia e CTA) → PNG Full HD sem marca d’água.</p>
+<p>Foto do produto â†’ pÃ´ster publicitÃ¡rio completo gerado pelo GPT Image (modelo, cenÃ¡rio, tipografia e CTA) â†’ PNG Full HD sem marca dâ€™Ã¡gua.</p>
 <section id="loginPanel" aria-labelledby="loginTitle">
 <h2 id="loginTitle">Acessar sua conta NEXORA</h2>
-<p>Entre com a conta que você já utiliza. A foto e os dados do criativo permanecem nesta página.</p>
+<p>Entre com a conta que vocÃª jÃ¡ utiliza. A foto e os dados do criativo permanecem nesta pÃ¡gina.</p>
 <form id="loginForm">
 <label for="loginEmail">E-mail da conta</label>
 <input id="loginEmail" name="email" type="email" autocomplete="username" placeholder="seu@email.com" required>
@@ -33,39 +33,39 @@ html.embed header,html.embed #useNexora{display:none!important}html.embed body{b
 <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
 <button id="loginSubmit" type="submit">Entrar na NEXORA</button>
 <p id="loginStatus" role="status" aria-live="polite"></p>
-</form></section><p id="sessionReady" hidden>Conta conectada. Verificando a configuração do módulo…</p>
+</form></section><p id="sessionReady" hidden>Conta conectada. Verificando a configuraÃ§Ã£o do mÃ³duloâ€¦</p>
 <form id="form">
 <p id="diagnostic" hidden role="status" aria-live="polite" class="error"></p>
-<h3>1 · Produto</h3>
+<h3>1 Â· Produto</h3>
 <label for="product">Foto do produto (ou Hero PNG)</label>
 <input id="product" type="file" accept="image/jpeg,image/png,image/webp">
 <button id="useNexora" class="secondary" type="button" hidden>Usar o Hero PNG higienizado do NEXORA</button>
 <img id="source" alt="Produto selecionado" hidden>
 <label for="pname">Nome do produto</label>
-<input id="pname" type="text" maxlength="120" placeholder="Ex.: Biquíni Cortininha Floral">
+<input id="pname" type="text" maxlength="120" placeholder="Ex.: BiquÃ­ni Cortininha Floral">
 <div class="row"><div><label for="pniche">Nicho</label><input id="pniche" type="text" maxlength="80" placeholder="Ex.: moda praia"></div>
-<div><label for="pvisual">Descrição visual</label><input id="pvisual" type="text" maxlength="400" placeholder="Ex.: laço, tecido liso"></div></div>
-<label for="brief">Preferências para a cena (opcional)</label>
-<textarea id="brief" maxlength="6000" placeholder="Ex.: luz de fim de tarde, ambiente sofisticado. Em branco = direção automática."></textarea>
-<div id="tokenCats" class="cats" role="group" aria-label="Categorias de direção de arte"></div><div id="tokenChips" class="chips" role="group" aria-label="Tokens de direção de arte"></div>
-<small>Clique para adicionar ou remover tokens (passe o mouse para ver a descrição). Em branco, a IA sorteia 2 a 3 tokens inéditos, compatíveis com o nicho, e varia enquadramento, ângulo e luz a cada geração.</small>
-<label for="ugcMode">Composição humana</label><select id="ugcMode"><option value="auto">Automático (Alternar)</option><option value="with_ugc">Com UGC (com modelo humano)</option><option value="without_ugc">Sem UGC (sem modelo humano) — somente o produto premium</option></select>
-<h3>2 · Formato</h3>
-<div class="row"><div><label for="fmt">Formato (exportação Full HD)</label><select id="fmt"><option value="9:16">9:16 · 1080×1920</option><option value="4:5">4:5 · 1080×1350</option><option value="1:1">1:1 · 1080×1080</option><option value="16:9">16:9 · 1920×1080</option></select></div>
-<div><label for="quality">Qualidade · GPT Image 2</label><select id="quality"><option value="premium">Premium · alta</option><option value="economica">Econômica · média</option></select></div></div>
-<h3>3 · Textos da arte (edite à vontade)</h3>
-<button id="aiCopy" class="secondary" type="button">Sugerir textos com IA (≈ US$ 0,01)</button>
+<div><label for="pvisual">DescriÃ§Ã£o visual</label><input id="pvisual" type="text" maxlength="400" placeholder="Ex.: laÃ§o, tecido liso"></div></div>
+<label for="brief">PreferÃªncias para a cena (opcional)</label>
+<textarea id="brief" maxlength="6000" placeholder="Ex.: luz de fim de tarde, ambiente sofisticado. Em branco = direÃ§Ã£o automÃ¡tica."></textarea>
+<div id="tokenCats" class="cats" role="group" aria-label="Categorias de direÃ§Ã£o de arte"></div><div id="tokenChips" class="chips" role="group" aria-label="Tokens de direÃ§Ã£o de arte"></div>
+<small>Clique para adicionar ou remover tokens (passe o mouse para ver a descriÃ§Ã£o). Em branco, a IA sorteia 2 a 3 tokens inÃ©ditos, compatÃ­veis com o nicho, e varia enquadramento, Ã¢ngulo e luz a cada geraÃ§Ã£o.</small>
+<label for="ugcMode">ComposiÃ§Ã£o humana</label><select id="ugcMode"><option value="auto">AutomÃ¡tico (Alternar)</option><option value="with_ugc">Com UGC (com modelo humano)</option><option value="without_ugc">Sem UGC (sem modelo humano) â€” somente o produto premium</option></select>
+<h3>2 Â· Formato</h3>
+<div class="row"><div><label for="fmt">Formato (exportaÃ§Ã£o Full HD)</label><select id="fmt"><option value="9:16">9:16 Â· 1080Ã—1920</option><option value="4:5">4:5 Â· 1080Ã—1350</option><option value="1:1">1:1 Â· 1080Ã—1080</option><option value="16:9">16:9 Â· 1920Ã—1080</option></select></div>
+<div><label for="quality">Qualidade Â· GPT Image 2</label><select id="quality"><option value="premium">Premium Â· alta</option><option value="economica">EconÃ´mica Â· mÃ©dia</option></select></div></div>
+<h3>3 Â· Textos da arte (edite Ã  vontade)</h3>
+<button id="aiCopy" class="secondary" type="button">Sugerir textos com IA (â‰ˆ US$ 0,01)</button>
 <label for="tHeadline">Headline</label><input id="tHeadline" type="text" maxlength="70">
-<label for="tSub">Subheadline / benefício</label><input id="tSub" type="text" maxlength="110">
+<label for="tSub">Subheadline / benefÃ­cio</label><input id="tSub" type="text" maxlength="110">
 <label for="tCta">Frase de CTA (livre)</label><input id="tCta" type="text" maxlength="80">
 <label class="check" style="justify-content:flex-start"><input id="inset" type="checkbox" checked>Inset discreto com o acabamento do produto original</label>
 <p id="status" role="status" aria-live="polite"></p>
-<button id="generate" type="submit">✨ Gerar Criativo Agora</button>
-<small>O pôster inteiro (modelo, cenário, tipografia e CTA) é gerado pelo GPT Image. Valor estimado por tabela do fornecedor; sem reenvio automático. Confira produto e português antes de baixar.</small>
+<button id="generate" type="submit">âœ¨ Gerar Criativo Agora</button>
+<small>O pÃ´ster inteiro (modelo, cenÃ¡rio, tipografia e CTA) Ã© gerado pelo GPT Image. Valor estimado por tabela do fornecedor; sem reenvio automÃ¡tico. Confira produto e portuguÃªs antes de baixar.</small>
 </form></div>
-<section><h2>Pré-visualização</h2>
+<section><h2>PrÃ©-visualizaÃ§Ã£o</h2>
 <div class="stage"><div id="posterWrap"><img id="poster" alt="Criativo gerado pelo GPT Image" hidden><p id="placeholder">O criativo gerado aparece aqui, no formato exato escolhido.</p></div>
 <p id="sceneNote"></p>
-<div class="dl"><button id="retext" type="button" disabled>🔄 Atualizar Texto na Arte</button><button id="dlOne" type="button" disabled>Baixar PNG Full HD</button></div>
+<div class="dl"><button id="retext" type="button" disabled>ðŸ”„ Atualizar Texto na Arte</button><button id="dlOne" type="button" disabled>Baixar PNG Full HD</button></div>
 </div></section>
-</main><script type="module" src="/creative-intelligence-ui.mjs?v=9"></script></body></html>
+</main><script type="module" src="/creative-intelligence-ui.mjs?v=10"></script></body></html>

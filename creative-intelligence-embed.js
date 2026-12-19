@@ -1,4 +1,4 @@
-// NEXORA.AI -> 🎨 Creative Studio embutido na tela principal.
+﻿// NEXORA.AI -> ðŸŽ¨ Creative Studio embutido na tela principal.
 // Loaded by index.html with ONE <script> tag. It adds a tab to the existing mode bar and a full-width panel that hosts
 // /creative-intelligence.html (same origin, so the user's session is shared). It only READS the page:
 //   Hero PNG (window.__nxHeroPngDataUrl, once sanitized), the uploaded photo, #inlineProductName,
@@ -95,7 +95,7 @@
       lastSig = sig;
       frame.contentWindow.postMessage({ v: 1, type: "nx-ci-handoff", name: name, niche: n, visual: visual, image: data ? { data: data, kind: kind } : null }, location.origin);
       setInfo(data
-        ? "Herdado do NEXORA: " + (kind === "hero" ? "Hero PNG higienizado" : "foto original (o Hero ainda está processando — troca sozinho quando ficar pronto)") + (name ? " · " + name : "") + (n ? " · nicho: " + n : "") + (visual ? " · descrição visual" : "")
+        ? "Herdado do NEXORA: " + (kind === "hero" ? "Hero PNG higienizado" : "foto original (o Hero ainda estÃ¡ processando â€” troca sozinho quando ficar pronto)") + (name ? " Â· " + name : "") + (n ? " Â· nicho: " + n : "") + (visual ? " Â· descriÃ§Ã£o visual" : "")
         : "Envie a foto ou o link do produto na tela principal; os dados aparecem aqui automaticamente.");
     } catch (e) {} finally { busy = false; }
   }
@@ -123,11 +123,11 @@
     var style = document.createElement("style"); style.id = "nxCiStyle"; style.textContent = CSS; document.head.appendChild(style);
     tab = document.createElement("button");
     tab.type = "button"; tab.id = "nxCiTab"; tab.className = "nx-ci-tab";
-    tab.innerHTML = '<span class="nx-ci-new">NOVO</span><strong>🎨 Creative Studio</strong><small>Anúncio 9:16 • 4:5 • 1:1 • 16:9 com texto editável</small>';
+    tab.innerHTML = '<span class="nx-ci-new">NOVO</span><strong>ðŸŽ¨ Creative Studio</strong><small>AnÃºncio 9:16 â€¢ 4:5 â€¢ 1:1 â€¢ 16:9 com texto editÃ¡vel</small>';
     nav.appendChild(tab); nav.classList.add("nx-ci-six");
     panel = document.createElement("section");
     panel.id = "nxCiPanel"; panel.hidden = true; panel.setAttribute("aria-label", "Creative Studio");
-    panel.innerHTML = '<div class="nx-ci-bar"><strong>🎨 Creative Studio</strong><span class="nx-ci-info" id="nxCiInfo" role="status" aria-live="polite"></span><button type="button" id="nxCiBack">← Voltar ao estúdio de vídeo</button></div><iframe id="nxCiFrame" title="Creative Studio" loading="lazy" allow="clipboard-write"></iframe>';
+    panel.innerHTML = '<div class="nx-ci-bar"><strong>ðŸŽ¨ Creative Studio</strong><span class="nx-ci-info" id="nxCiInfo" role="status" aria-live="polite"></span><button type="button" id="nxCiBack">â† Voltar ao estÃºdio de vÃ­deo</button></div><iframe id="nxCiFrame" title="Creative Studio" loading="lazy" allow="clipboard-write"></iframe>';
     nav.insertAdjacentElement("afterend", panel);
     frame = $("nxCiFrame");
     tab.addEventListener("click", openStudio);
