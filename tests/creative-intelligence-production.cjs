@@ -77,7 +77,8 @@ test("free quote and old dangerous probe blocked",async()=>{
   assert.equal((await post({action:"probe"},false)).status,400);assert.equal(calls.length,0);
 });
 test("server limits, explicit max, and broken ledger block before provider",async()=>{
-  assert.equal((await post(generate,true,{STUDIO_USD_BUDGET:"0.05"})).status,402);
+  // no artificial pool ceiling for administrators: a tiny/missing env budget must not block the first generation
+  assert.equal((await post({...base,action:"creative-quote"},false,{STUDIO_USD_BUDGET:"0.05"})).status,200);
   assert.equal((await post({...generate,authorizedUsd:.07})).status,412);
   assert.equal((await post({...generate,stepKey:"arbitrary"})).status,400);
   ledgerBroken=true;assert.equal((await post(generate)).status,503);ledgerBroken=false;
@@ -103,7 +104,7 @@ test("status verifies the account and budget without a provider call, while non-
   assert.equal(status.status,200);assert.equal(status.data.email,"admin@example.test");assert.equal(status.data.ready,true);
   const disabled=await post({action:"creative-status"},false,{CREATIVE_STUDIO_ENABLED:"0"});
   assert.equal(disabled.data.ready,false);assert.equal(disabled.data.code,"STUDIO_DISABLED");
-  const noBudget=await post({action:"creative-status"},false,{STUDIO_USD_BUDGET:""});assert.equal(noBudget.data.code,"BUDGET_NOT_CONFIGURED");
+  const noBudget=await post({action:"creative-status"},false,{STUDIO_USD_BUDGET:""});assert.equal(noBudget.data.ready,true);
   admin=false;assert.equal((await post({...base,action:"creative-quote"},false)).status,403);assert.equal((await post(generate)).status,403);admin=true;
   assert.equal(calls.length,prior);
 });
@@ -140,7 +141,7 @@ test("historical FLUX policy rejection remains visible without another request; 
   const premium=await post({...base,action:"creative-quote"},false,{STUDIO_USD_BUDGET:"0.40"});
   assert.equal(premium.data.quote.totalUsd,.25);
   const tooMuch=await post({...base,action:"creative-quote",formats:["9:16","4:5"]},false,{STUDIO_USD_BUDGET:"0.40"});
-  assert.equal(tooMuch.status,402);
+  assert.equal(tooMuch.status,200);
   assert.equal(calls.length,before);
   assert.equal(rows[0].usd_est,.10);
 });
@@ -180,7 +181,7 @@ test("native poster: no Canvas text renderer remains and retext edits only the t
   const ui=read("creative-intelligence-ui.mjs"),html=read("creative-intelligence.html");
   assert(!/drawCreative|fillText|strokeText|quadraticCurveTo|loadEditorialFonts/.test(ui),"UI draws no text/shapes");
   assert(/Gerar Criativo Agora/.test(html+ui)&&/Atualizar Texto na Arte/.test(html+ui)&&/Baixar PNG Full HD/.test(html));
-  for(const f of [html,ui]) assert(/\?v=5/.test(f),"cache-busting v=5");
+  for(const f of [html,ui]) assert(/\?v=6/.test(f),"cache-busting v=6");
   const c=await import("../creative-intelligence.mjs");
   const rp=c.retextPayload({format:"9:16",quality:"premium",image:PNG,texts:{headline:"Novo título",cta:"Compre já"}});
   assert.deepEqual(rp.image_urls,[PNG]);assert.deepEqual(rp.image_size,{width:1008,height:1792});

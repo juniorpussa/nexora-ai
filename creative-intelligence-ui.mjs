@@ -1,5 +1,5 @@
-import {FORMATS,specification,MODEL_LABEL,localCopy,copyIssue,COPY_ESTIMATE_USD} from "./creative-intelligence.mjs?v=5";
-import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=5";
+import {FORMATS,specification,MODEL_LABEL,localCopy,copyIssue,COPY_ESTIMATE_USD} from "./creative-intelligence.mjs?v=6";
+import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=6";
 const $=id=>document.getElementById(id);
 const form=$("form");let busy=false, sourceVersion=0;
 const msg=(message,kind="")=>{$("status").textContent=message;$("status").className=kind;};

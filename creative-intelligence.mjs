@@ -8,7 +8,7 @@ export const GEN_SIZES = Object.freeze({"9:16":[1008,1792],"4:5":[1024,1280],"1:
 // Conservative per-image ceilings taken from the public fal price table for this endpoint
 // (1024x1024 high US$0.219 / medium US$0.061). The provider bill is never read back: values are ESTIMATES.
 export const QUALITY = Object.freeze({premium:{api:"high",label:"Premium · alta",cents:25},economica:{api:"medium",label:"Econômica · média",cents:7}});
-export const COPY_LIMITS = Object.freeze({headline:70,subheadline:110,caption:40,cta:32});
+export const COPY_LIMITS = Object.freeze({headline:70,subheadline:110,caption:40,cta:80});
 export const COPY_ESTIMATE_USD = 0.01;
 export function specification(formats, quality) {
   if (!Object.hasOwn(QUALITY,quality) || !Array.isArray(formats) || !formats.length || formats.length>4 ||
@@ -94,6 +94,6 @@ export function sanitizeCopy(raw) {
 // Free, deterministic fallback so the editor is never empty (no provider call).
 export function localCopy(product) {
   const name=productInfo(product).name;
-  return {headline:name?"Descubra "+name:"Feito para quem merece o melhor",
+  return {headline:name||"Feito para quem merece o melhor",
     subheadline:"Qualidade que você vê e sente em cada detalhe.",caption:"Detalhe do produto",cta:"Conheça agora"};
 }

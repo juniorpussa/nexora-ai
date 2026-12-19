@@ -21,12 +21,14 @@ async function authUser(env, request) {
 }
 
 const sbH = (env, extra) => ({ apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(extra || {}) });
-function budgetCfg(env) {
-  const cap = Number(env.STUDIO_USD_BUDGET), run = Number(env.STUDIO_USD_PER_RUN);
-  return { capUsd: cap > 0 ? cap : 0, perRunUsd: run > 0 ? run : 0 };
+// Every action here is already restricted to authenticated administrators (isAdmin), so there is no artificial
+// USD pool/per-run ceiling: the ledger still records each reservation and the per-step authorized value (approvedUsd)
+// still blocks duplicate or oversized charges.
+function budgetCfg(_env) {
+  return { capUsd: Infinity, perRunUsd: 0 };
 }
 function budgetDecision(o){
-  if(!Number.isFinite(o.capUsd)||o.capUsd<=0)return {ok:false,code:"BUDGET_NOT_CONFIGURED",status:402};
+  if(Number.isNaN(o.capUsd)||o.capUsd<=0)return {ok:false,code:"BUDGET_NOT_CONFIGURED",status:402};
   if(!Number.isFinite(o.estUsd)||o.estUsd<0)return {ok:false,code:"EST_INVALIDO",status:400};
   if(o.spentPoolUsd+o.estUsd>o.capUsd+1e-9)return {ok:false,code:"BUDGET_POOL_EXCEEDED",status:402};
   if(o.perRunUsd>0&&o.spentRunUsd+o.estUsd>o.perRunUsd+1e-9)return {ok:false,code:"BUDGET_RUN_EXCEEDED",status:402};
