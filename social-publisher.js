@@ -1,0 +1,263 @@
+// NEXORA.AI -> 📲 Publicar & Agendar (módulo isolado). Carregado pelo index.html com UMA tag <script>.
+// Adiciona uma aba na barra existente e um painel próprio. SOMENTE LÊ o que os estúdios já produziram:
+//   vídeo da Superprodução (#outPlayer.src) e último criativo do Creative Studio (IndexedDB "ci_scene_cache", somente leitura).
+// Nunca chama setMode, nunca altera o DOM/estado do vídeo ou do Creative Studio e nunca usa API paga: só /api/social.
+(function () {
+  "use strict";
+  var PLATS = [
+    { id: "youtube", icon: "▶️", name: "YouTube", sub: "Shorts / Vídeo", video: true, image: false },
+    { id: "instagram", icon: "📸", name: "Instagram", sub: "Reels / Feed", video: true, image: true },
+    { id: "facebook", icon: "👍", name: "Facebook", sub: "Página", video: true, image: true },
+    { id: "tiktok", icon: "🎵", name: "TikTok", sub: "Vídeo", video: true, image: false }
+  ];
+  var state = { cfg: {}, conns: {}, queue: [], media: null, opened: false, busy: false };
+  var panel, tab, nav;
+  function $(id) { return document.getElementById(id); }
+  function val(id) { var e = $(id); return e && typeof e.value === "string" ? e.value.trim() : ""; }
+
+  var CSS = [
+    ".nx-sp-tab{background:linear-gradient(155deg,rgba(56,189,248,.20),rgba(11,24,20,.96));border:1.5px solid #38bdf8;border-radius:var(--radius-md,12px);padding:12px 14px;cursor:pointer;text-align:left;color:#e0f2fe;display:flex;flex-direction:column;gap:3px;min-height:66px;font:inherit}",
+    ".nx-sp-tab strong{font-size:13.5px;font-weight:800;color:#fff}.nx-sp-tab small{font-size:11px;color:#7dd3fc;line-height:1.3}",
+    ".nx-sp-tab.active{box-shadow:0 0 0 1px rgba(56,189,248,.5),0 8px 24px rgba(56,189,248,.25)}",
+    "@media(min-width:1081px){.mode-switch.nx-sp-seven{grid-template-columns:repeat(7,1fr)}}",
+    "@media(max-width:750px){.nx-sp-tab{min-width:148px;flex:0 0 auto;scroll-snap-align:start;padding:10px 12px;min-height:58px}}",
+    "#nxSpPanel{background:var(--bg-surface,#0f1a17);border:1.5px solid #38bdf8;border-radius:14px;margin-bottom:18px;padding:14px;color:#e5eef2}",
+    "#nxSpPanel[hidden]{display:none!important}",
+    "#nxSpPanel h3{margin:0 0 4px;font-size:15px;color:#fff}#nxSpPanel .sp-hint{color:#7dd3fc;font-size:12.5px;margin:0 0 12px}",
+    ".sp-bar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}",
+    ".sp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px}",
+    ".sp-card{border:1px solid #2b4452;border-radius:12px;padding:11px;background:rgba(56,189,248,.05);display:flex;flex-direction:column;gap:7px}",
+    ".sp-card.on{border-color:#38bdf8}.sp-card strong{font-size:14px}.sp-card small{color:#9fb6c3}",
+    ".sp-badge{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:2px 9px;width:fit-content}",
+    ".sp-b-ok{background:#14532d;color:#bbf7d0}.sp-b-ready{background:#0c4a6e;color:#bae6fd}.sp-b-wait{background:#422006;color:#fed7aa}",
+    ".sp-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}",
+    "#nxSpPanel input[type=text],#nxSpPanel input[type=url],#nxSpPanel input[type=datetime-local],#nxSpPanel textarea,#nxSpPanel select{background:#0b1017;color:#e5eef2;border:1px solid #435167;border-radius:9px;padding:8px 10px;font:inherit;max-width:100%}",
+    "#nxSpPanel textarea{width:100%;min-height:96px;box-sizing:border-box}",
+    "#nxSpPanel button{background:#1d2c40;color:#e9edf5;border:1px solid #435167;border-radius:9px;padding:7px 12px;font-weight:700;cursor:pointer}",
+    "#nxSpPanel button.sp-main{background:#0369a1;border-color:#38bdf8;color:#fff}#nxSpPanel button:disabled{opacity:.5;cursor:not-allowed}",
+    ".sp-media{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}",
+    ".sp-media video,.sp-media img{max-height:220px;max-width:160px;border-radius:10px;background:#000}",
+    ".sp-msg{font-size:13px;margin:8px 0;padding:8px 10px;border-radius:9px;background:rgba(56,189,248,.1)}.sp-msg.err{background:rgba(239,68,68,.15);color:#fecaca}.sp-msg.ok{background:rgba(34,197,94,.15);color:#bbf7d0}",
+    ".sp-q{width:100%;border-collapse:collapse;font-size:12.5px}.sp-q th,.sp-q td{border-bottom:1px solid #243a46;padding:6px 8px;text-align:left;vertical-align:top}",
+    "body.nx-sp-open main.shell>:not(nav.mode-switch):not(#nxSpPanel){display:none!important}",
+    "body.nx-sp-open #nxMobileDock{display:none!important}",
+    "body.nx-sp-open .mode-btn.active{border-color:var(--border,#243230);background:var(--bg-surface,#0f1a17);box-shadow:none}"
+  ].join("\n");
+
+  function h(tag, props, kids) {
+    var e = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) {
+      if (k === "class") e.className = props[k]; else if (k === "text") e.textContent = props[k]; else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), props[k]); else e.setAttribute(k, props[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function token() {
+    try { var k = Object.keys(localStorage).find(function (x) { return x.indexOf("auth-token") >= 0; }); if (k) return JSON.parse(localStorage.getItem(k)).access_token || ""; } catch (e) {}
+    return "";
+  }
+  function api(body) {
+    var t = token();
+    if (!t) return Promise.reject(Object.assign(new Error("Entre na sua conta NEXORA para usar o módulo."), { code: "NAO_AUTENTICADO" }));
+    return fetch("/api/social", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify(body) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.ok) throw Object.assign(new Error(d.message || d.code || "Falha HTTP " + r.status), { code: d.code, data: d }); return d; });
+    });
+  }
+  var ERR = {
+    NAO_AUTENTICADO: "Entre na sua conta NEXORA para usar o módulo.", CHAVE_NAO_CONFIGURADA: "A chave de API desta rede ainda não foi configurada no servidor.",
+    AGENDAMENTO_NO_PASSADO: "Escolha uma data/hora de pelo menos 1 minuto no futuro.", MIDIA_PRECISA_DE_URL_PUBLICA: "Para agendar, informe uma URL pública https da mídia.",
+    LEGENDA_OBRIGATORIA: "Escreva ou gere a legenda antes de publicar.", REDE_INVALIDA: "Selecione ao menos uma rede.", STATE_INVALIDO: "A conexão expirou ou foi recusada por segurança. Tente conectar novamente.",
+    ACESSO_NEGADO: "Você cancelou a autorização na rede.", INSTAGRAM_PROFISSIONAL_NAO_ENCONTRADO: "Nenhuma conta Instagram Profissional vinculada a uma Página foi encontrada.", PAGINA_NAO_ENCONTRADA: "Nenhuma Página do Facebook encontrada nesta conta."
+  };
+  var errMsg = function (c) { return ERR[c] || c || "Erro inesperado."; };
+  function msg(text, kind) { var m = $("spMsg"); if (!m) return; m.textContent = text || ""; m.className = "sp-msg" + (kind ? " " + kind : ""); m.hidden = !text; }
+
+  // ---------- mídia herdada (somente leitura) ----------
+  function lastCreative() {
+    return new Promise(function (resolve) {
+      try {
+        var req = indexedDB.open("ci_scene_cache", 1);
+        req.onupgradeneeded = function () { try { req.transaction.abort(); } catch (e) {} };
+        req.onerror = function () { resolve(null); };
+        req.onsuccess = function () {
+          var db = req.result, best = null;
+          try {
+            var cur = db.transaction("posters").objectStore("posters").openCursor();
+            cur.onsuccess = function () { var c = cur.result; if (c) { if (c.value && c.value.data && (!best || c.value.ts > best.ts)) best = c.value; c.continue(); } else { db.close(); resolve(best); } };
+            cur.onerror = function () { db.close(); resolve(null); };
+          } catch (e) { db.close(); resolve(null); }
+        };
+      } catch (e) { resolve(null); }
+    });
+  }
+  function setMedia(m) { state.media = m; renderMedia(); }
+  function useVideo() {
+    var p = $("outPlayer"), src = p && p.getAttribute("src");
+    if (!src) { msg("Ainda não há vídeo gerado na Superprodução nesta sessão.", "err"); return; }
+    setMedia({ type: "video", src: src, source: "Superprodução", pub: /^https:/.test(src) ? src : "" });
+  }
+  function useCreative() {
+    lastCreative().then(function (r) {
+      if (!r) { msg("Nenhum criativo do Creative Studio encontrado neste navegador.", "err"); return; }
+      setMedia({ type: "image", src: r.data, source: "Creative Studio", pub: "" });
+    });
+  }
+  function useFile(ev) {
+    var f = ev.target.files && ev.target.files[0]; if (!f) return;
+    setMedia({ type: /^video\//.test(f.type) ? "video" : "image", src: URL.createObjectURL(f), source: "Arquivo: " + f.name, pub: "", name: f.name });
+  }
+  function useUrl() {
+    var u = val("spUrl");
+    if (!/^https:\/\/[^\s]+$/i.test(u)) { msg("Cole uma URL pública começando com https://", "err"); return; }
+    setMedia({ type: /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u) ? "video" : "image", src: u, source: "URL pública", pub: u });
+  }
+  function renderMedia() {
+    var box = $("spMedia"), m = state.media; box.textContent = "";
+    if (!m) { box.appendChild(h("span", { class: "sp-hint", text: "Nenhuma mídia selecionada. Use um dos botões acima." })); return; }
+    box.appendChild(m.type === "video" ? h("video", { src: m.src, controls: "", muted: "", playsinline: "" }) : h("img", { src: m.src, alt: "Prévia" }));
+    var typeSel = h("select", { id: "spType", onchange: function () { state.media.type = this.value; renderCards(); } }, [h("option", { value: "video", text: "Tipo: vídeo" }), h("option", { value: "image", text: "Tipo: imagem" })]);
+    typeSel.value = m.type;
+    box.appendChild(h("div", {}, [
+      h("div", { text: "Origem: " + m.source }),
+      h("div", { class: "sp-hint", text: m.pub ? "URL pública detectada: publicação automática e agendamento disponíveis." : "Mídia local (sem URL pública): gera o pacote pronto para publicar manualmente. Para publicar/agendar automaticamente, hospede a mídia e cole a URL https." }),
+      typeSel,
+      h("div", { class: "sp-row" }, [h("a", { href: m.src, download: m.name || (m.type === "video" ? "nexora-video.mp4" : "nexora-criativo.png"), text: "⬇️ Baixar mídia" })])
+    ]));
+    renderCards();
+  }
+
+  // ---------- legenda SEO + hashtags (local, grátis, sem inventar preço/promessa) ----------
+  function niche() { try { var p = window.NEXORA_GET_NICHE_PROFILE && window.NEXORA_GET_NICHE_PROFILE(); if (p && p.nome && !/universal/i.test(String(p.id || "") + p.nome)) return String(p.nome); } catch (e) {} return ""; }
+  function slug(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase(); }
+  function genSeo() {
+    var name = val("inlineProductName") || val("spProduct"), n = niche();
+    if (!name) { msg("Informe o nome do produto (campo abaixo) para gerar a legenda.", "err"); $("spProduct").focus(); return; }
+    var hooks = ["Olha esse achado: " + name + " 👀", "Você precisa conhecer: " + name + " ✨", name + " — veja em ação 🔥"];
+    var hook = hooks[Math.floor(Math.random() * hooks.length)];
+    $("spCaption").value = hook + "\n" + (n ? "Ideal para quem curte " + n.toLowerCase() + ". " : "") + "Praticidade e estilo no seu dia a dia.\n👉 Toque no link da bio para saber mais.";
+    var tags = [name.split(/\s+/).slice(0, 2).join(""), n, "achadinhos"].map(slug).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).slice(0, 3);
+    $("spTags").value = tags.map(function (t) { return "#" + t; }).join(" ");
+    msg("Legenda SEO gerada localmente (sem custo). Revise antes de publicar.", "ok");
+  }
+
+  // ---------- cartões das redes ----------
+  function selected() { return PLATS.filter(function (p) { var c = $("spChk_" + p.id); return c && c.checked && !c.disabled; }).map(function (p) { return p.id; }); }
+  function renderCards() {
+    var grid = $("spCards"); if (!grid) return;
+    var keep = selected(), first = !grid.children.length;
+    grid.textContent = "";
+    PLATS.forEach(function (p) {
+      var conn = state.conns[p.id], cfg = !!state.cfg[p.id];
+      var badge = conn ? ["Conectado" + (conn.account_name ? " · " + conn.account_name : ""), "sp-b-ok"] : cfg ? ["Pronto para conectar", "sp-b-ready"] : ["Aguardando chave API no servidor", "sp-b-wait"];
+      var okType = !state.media || (state.media.type === "video" ? p.video : p.image);
+      var chk = h("input", { type: "checkbox", id: "spChk_" + p.id });
+      chk.checked = first ? false : keep.indexOf(p.id) >= 0; chk.disabled = !okType;
+      var btn = conn ? h("button", { text: "Desconectar", onclick: function () { disconnect(p.id); } }) : h("button", { text: "Conectar", disabled: cfg ? null : "", onclick: function () { connect(p.id); } });
+      if (cfg) btn.removeAttribute("disabled");
+      grid.appendChild(h("div", { class: "sp-card" + (chk.checked ? " on" : "") }, [
+        h("strong", { text: p.icon + " " + p.name }), h("small", { text: p.sub }), h("span", { class: "sp-badge " + badge[1], text: badge[0] }),
+        h("label", {}, [chk, " Publicar aqui" + (okType ? "" : " (indisponível p/ este tipo)")]), btn
+      ]));
+    });
+  }
+  function connect(platform) {
+    msg("Abrindo autorização oficial da rede…");
+    api({ action: "oauth-start", platform: platform }).then(function (d) { location.href = d.url; }).catch(function (e) { msg(errMsg(e.code || e.message), "err"); });
+  }
+  function disconnect(platform) {
+    if (!confirm("Desconectar " + platform + "? Posts agendados dessa rede passarão a gerar o pacote manual.")) return;
+    api({ action: "disconnect", platform: platform }).then(function () { msg("Rede desconectada.", "ok"); refresh(); }).catch(function (e) { msg(errMsg(e.code || e.message), "err"); });
+  }
+
+  // ---------- publicar / agendar ----------
+  function toggleWhen() { $("spWhen").disabled = $("spMode").value !== "schedule"; }
+  function hashtagList() { return val("spTags").split(/[\s,]+/).filter(Boolean); }
+  function submit() {
+    if (state.busy) return;
+    var plats = selected(), m = state.media;
+    if (!m) { msg("Selecione a mídia (vídeo, criativo, arquivo ou URL).", "err"); return; }
+    if (!plats.length) { msg("Marque ao menos uma rede.", "err"); return; }
+    var schedule = $("spMode").value === "schedule", when = "";
+    if (schedule) {
+      if (!$("spWhen").value) { msg("Escolha a data e a hora do agendamento.", "err"); return; }
+      when = new Date($("spWhen").value).toISOString();
+    }
+    state.busy = true; $("spGo").disabled = true; msg(schedule ? "Agendando…" : "Publicando…");
+    api({ action: "publish-or-schedule", platforms: plats, mediaUrl: m.pub || "", mediaType: m.type, caption: val("spCaption"), hashtags: hashtagList(), scheduledFor: when || "now" })
+      .then(function (d) {
+        var lines = d.results.map(function (r) { return r.platform + ": " + ({ published: "publicado ✅", pending: "agendado ⏰", ready_manual: "pacote pronto 📦", failed: "falhou ❌" }[r.status] || r.status) + (r.message ? " — " + r.message : ""); });
+        var manual = d.results.some(function (r) { return r.status === "ready_manual"; });
+        msg(lines.join("\n") + (manual ? "\nUse “Baixar mídia” e “Copiar legenda” para publicar manualmente." : ""), d.results.every(function (r) { return r.status !== "failed"; }) ? "ok" : "err");
+        refresh();
+      })
+      .catch(function (e) { msg(errMsg(e.code || e.message), "err"); })
+      .then(function () { state.busy = false; $("spGo").disabled = false; });
+  }
+  function renderQueue() {
+    var box = $("spQueue"); box.textContent = "";
+    if (!state.queue.length) { box.appendChild(h("span", { class: "sp-hint", text: "Nenhuma publicação ainda." })); return; }
+    var L = { pending: "Agendado ⏰", published: "Publicado ✅", failed: "Falhou ❌", ready_manual: "Pacote pronto 📦" };
+    var tb = h("tbody");
+    state.queue.forEach(function (q) {
+      tb.appendChild(h("tr", {}, [h("td", { text: q.platform }), h("td", { text: L[q.status] || q.status }),
+        h("td", { text: q.scheduled_for ? new Date(q.scheduled_for).toLocaleString("pt-BR") : "" }), h("td", { text: (q.caption || "").slice(0, 60) + (q.error_message ? " · " + q.error_message : "") })]));
+    });
+    box.appendChild(h("table", { class: "sp-q" }, [h("thead", {}, [h("tr", {}, ["Rede", "Status", "Quando", "Detalhes"].map(function (t) { return h("th", { text: t }); }))]), tb]));
+  }
+  function refresh() {
+    return api({ action: "status" }).then(function (d) {
+      state.cfg = d.configured || {}; state.conns = {};
+      (d.connections || []).forEach(function (c) { if (c.status === "connected") state.conns[c.platform] = c; });
+      state.queue = d.queue || []; renderCards(); renderQueue();
+    }).catch(function (e) { renderCards(); renderQueue(); if (e.code !== "NAO_AUTENTICADO") msg(errMsg(e.code || e.message), "err"); else msg(errMsg(e.code), "err"); });
+  }
+
+  // ---------- painel ----------
+  function build() {
+    nav = document.querySelector("nav.mode-switch");
+    var shell = document.querySelector("main.shell");
+    if (!nav || !shell || $("nxSpTab")) return;
+    var st = document.createElement("style"); st.id = "nxSpStyle"; st.textContent = CSS; document.head.appendChild(st);
+    tab = h("button", { type: "button", id: "nxSpTab", class: "nx-sp-tab" });
+    tab.innerHTML = "<strong>📲 Publicar &amp; Agendar</strong><small>YouTube • Instagram • Facebook • TikTok</small>";
+    nav.appendChild(tab); nav.classList.add("nx-sp-seven");
+    panel = h("section", { id: "nxSpPanel", "aria-label": "Publicar e Agendar" });
+    panel.hidden = true;
+    panel.innerHTML =
+      '<div class="sp-bar"><div><h3>📲 Publicar &amp; Agendar</h3><p class="sp-hint">Publique ou agende o que você já produziu. Sem chave da rede, você recebe o pacote pronto + legenda SEO.</p></div><button type="button" id="spBack">← Voltar</button></div>' +
+      '<div class="sp-row"><button type="button" id="spUseVideo">🎬 Último vídeo da Superprodução</button><button type="button" id="spUseCreative">🎨 Último criativo do Creative Studio</button><label>📁 <input type="file" id="spFile" accept="video/*,image/*"></label></div>' +
+      '<div class="sp-row"><input type="url" id="spUrl" placeholder="https://… URL pública da mídia" style="flex:1;min-width:220px"><button type="button" id="spUseUrl">Usar URL</button></div>' +
+      '<div class="sp-media" id="spMedia"></div><div class="sp-grid" id="spCards"></div>' +
+      '<div class="sp-row"><input type="text" id="spProduct" placeholder="Nome do produto (opcional se já preenchido no estúdio)" style="flex:1;min-width:220px"><button type="button" id="spSeo">✨ Gerar Legenda SEO + Hashtags</button><button type="button" id="spCopy">📋 Copiar legenda</button></div>' +
+      '<textarea id="spCaption" maxlength="2200" placeholder="Legenda"></textarea><div class="sp-row" style="margin-top:8px"><input type="text" id="spTags" placeholder="#hashtag1 #hashtag2 #hashtag3" style="flex:1;min-width:220px"></div>' +
+      '<div class="sp-row"><select id="spMode"><option value="now">Publicar agora</option><option value="schedule">Agendar data/hora</option></select><input type="datetime-local" id="spWhen" disabled><button type="button" class="sp-main" id="spGo">📲 Confirmar</button></div>' +
+      '<div class="sp-msg" id="spMsg" hidden style="white-space:pre-line"></div>' +
+      '<div class="sp-bar" style="margin-top:14px"><h3>🗂️ Fila de Publicações</h3><button type="button" id="spRefresh">↻ Atualizar</button></div><div id="spQueue"></div>';
+    nav.insertAdjacentElement("afterend", panel);
+    $("spBack").onclick = close; tab.onclick = open;
+    $("spUseVideo").onclick = useVideo; $("spUseCreative").onclick = useCreative; $("spFile").onchange = useFile; $("spUseUrl").onclick = useUrl;
+    $("spSeo").onclick = genSeo; $("spMode").onchange = toggleWhen; $("spGo").onclick = submit; $("spRefresh").onclick = refresh;
+    $("spCopy").onclick = function () { var t = val("spCaption") + (val("spTags") ? "\n\n" + val("spTags") : ""); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg("Legenda copiada.", "ok"); }, function () { $("spCaption").select(); msg("Selecione e copie manualmente (Ctrl+C).", "err"); }); };
+    // Qualquer outra aba da barra apenas fecha este painel; o handler original dela continua intacto.
+    nav.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button"); if (b && b !== tab && state.opened) close(); }, true);
+    renderMedia(); toggleWhen();
+    var q = new URLSearchParams(location.search), ok = q.get("social_connected"), er = q.get("social_error");
+    if (ok || er) {
+      open();
+      msg(ok ? "Conta conectada: " + ok + " ✅" : "Não foi possível conectar: " + errMsg(decodeURIComponent(er)), ok ? "ok" : "err");
+      try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+    }
+    window.__nxSocialPublisher = { open: open, close: close };
+  }
+  function open() {
+    if (state.opened) return; state.opened = true;
+    document.body.classList.add("nx-sp-open"); panel.hidden = false; tab.classList.add("active");
+    if (!state.media) { var p = $("outPlayer"); if (p && p.getAttribute("src")) useVideo(); }
+    refresh(); try { panel.scrollIntoView({ block: "start" }); } catch (e) {}
+  }
+  function close() {
+    if (!state.opened) return; state.opened = false;
+    document.body.classList.remove("nx-sp-open"); panel.hidden = true; tab.classList.remove("active");
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
+})();

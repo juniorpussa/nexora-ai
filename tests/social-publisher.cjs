@@ -1,0 +1,192 @@
+// Testes GRATUITOS do módulo "Publicar & Agendar": nenhuma chamada de rede real (fetch totalmente simulado).
+const test = require("node:test"), assert = require("node:assert/strict");
+const U1 = "11111111-1111-1111-1111-111111111111", U2 = "22222222-2222-2222-2222-222222222222";
+const USERS = { t1: U1, t2: U2 };
+const ENV = { SUPABASE_URL: "https://db.example", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "service-secret", CRON_SECRET: "cron-secret",
+  YOUTUBE_CLIENT_ID: "yt-id", YOUTUBE_CLIENT_SECRET: "yt-sec", META_APP_ID: "meta-id", META_APP_SECRET: "meta-sec", TIKTOK_CLIENT_KEY: "tt-key", TIKTOK_CLIENT_SECRET: "tt-sec" };
+const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", ...h } });
+let tables, hits, nextId;
+const reset = () => { tables = { social_connections: [], scheduled_posts: [] }; hits = []; nextId = 1; };
+function matches(row, params) {
+  for (const [k, v] of params) {
+    if (["select", "order", "limit", "on_conflict"].includes(k)) continue;
+    if (k === "or") { const stale = /claimed_at\.lt\.([^,)]+)/.exec(v)?.[1]; if (!(row.claimed_at == null || (stale && row.claimed_at < stale))) return false; continue; }
+    if (v.startsWith("eq.")) { if (String(row[k]) !== v.slice(3)) return false; } else if (v.startsWith("lte.")) { if (!(row[k] <= v.slice(4))) return false; }
+  }
+  return true;
+}
+const realFetch = global.fetch;
+test.before(() => { global.fetch = async (url, o = {}) => {
+  const u = new URL(url), m = o.method || "GET";
+  if (u.pathname === "/auth/v1/user") { const id = USERS[String(o.headers.Authorization).replace("Bearer ", "")]; return id ? json({ id, email: id + "@x.test" }) : json({}, 401); }
+  const t = /^\/rest\/v1\/(social_connections|scheduled_posts)$/.exec(u.pathname);
+  if (u.hostname === "db.example" && t) {
+    const rows = tables[t[1]];
+    if (m === "GET") { const cols = (u.searchParams.get("select") || "*").split(","); return json(rows.filter((r) => matches(r, u.searchParams)).map((r) => (cols[0] === "*" ? { ...r } : Object.fromEntries(cols.map((c) => [c, r[c]]))))); }
+    if (m === "POST") {
+      const items = [].concat(JSON.parse(o.body)), out = [];
+      for (const it of items) {
+        if (t[1] === "social_connections") { const i = rows.findIndex((r) => r.user_id === it.user_id && r.platform === it.platform); if (i >= 0) { Object.assign(rows[i], it); out.push(rows[i]); continue; } }
+        const row = { id: "00000000-0000-0000-0000-" + String(nextId++).padStart(12, "0"), claimed_at: null, ...it }; rows.push(row); out.push(row);
+      }
+      return json(out, 201);
+    }
+    if (m === "PATCH") { const hit = rows.filter((r) => matches(r, u.searchParams)); hit.forEach((r) => Object.assign(r, JSON.parse(o.body))); return json(hit.map((r) => ({ ...r }))); }
+    if (m === "DELETE") { tables[t[1]] = rows.filter((r) => !matches(r, u.searchParams)); return json({}); }
+  }
+  hits.push(u.hostname + u.pathname);
+  if (u.hostname === "oauth2.googleapis.com" && u.pathname === "/token") return json({ access_token: "yt-access", refresh_token: "yt-refresh", expires_in: 3600 });
+  if (u.hostname === "oauth2.googleapis.com") return json({});
+  if (u.hostname === "www.googleapis.com" && u.pathname === "/youtube/v3/channels") return json({ items: [{ id: "UC1", snippet: { title: "Canal Teste" } }] });
+  if (u.hostname === "graph.facebook.com") {
+    if (u.pathname.endsWith("/oauth/access_token")) return json({ access_token: "meta-user-token" });
+    if (u.pathname.endsWith("/me/accounts")) return json({ data: [{ id: "PAGE1", name: "Minha Página", access_token: "page-token", instagram_business_account: { id: "IG1", username: "meuinsta" } }] });
+    if (u.pathname.endsWith("/IG1/media")) return json({ id: "CREATION1" });
+    if (u.pathname.endsWith("/CREATION1")) return json({ status_code: "FINISHED" });
+    if (u.pathname.endsWith("/IG1/media_publish")) return json({ id: "IGPOST1" });
+    if (u.pathname.endsWith("/PAGE1/videos")) return json({ id: "FBVID1" });
+  }
+  throw Error("Requisição inesperada (nenhuma rede real é permitida): " + url);
+}; });
+test.after(() => { global.fetch = realFetch; });
+test.beforeEach(reset);
+
+async function call(body, { token = "t1", env = {}, cookie = "" } = {}) {
+  const { onRequestPost } = await import("../functions/api/social.js");
+  const headers = { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}), ...(cookie ? { cookie } : {}) };
+  const r = await onRequestPost({ request: new Request("https://nexora-ai-czd.pages.dev/api/social", { method: "POST", headers, body: JSON.stringify(body) }), env: { ...ENV, ...env } });
+  return { status: r.status, data: await r.json(), cookie: r.headers.get("set-cookie") || "" };
+}
+async function get(qs, { cookie = "", headers = {}, env = {} } = {}) {
+  const { onRequestGet } = await import("../functions/api/social.js");
+  const r = await onRequestGet({ request: new Request("https://nexora-ai-czd.pages.dev/api/social?" + qs, { headers: { ...(cookie ? { cookie } : {}), ...headers } }), env: { ...ENV, ...env } });
+  return { status: r.status, location: r.headers.get("location") || "", data: r.status === 302 ? null : await r.json() };
+}
+async function start(platform, token = "t1") {
+  const r = await call({ action: "oauth-start", platform }, { token });
+  assert.equal(r.status, 200);
+  const url = new URL(r.data.url);
+  return { url, state: url.searchParams.get("state"), cookie: r.cookie.split(";")[0] };
+}
+
+test("URLs OAuth oficiais: escopos, redirect_uri e state por rede", async () => {
+  const yt = (await start("youtube")).url;
+  assert.equal(yt.origin + yt.pathname, "https://accounts.google.com/o/oauth2/v2/auth");
+  assert.equal(yt.searchParams.get("scope"), "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly");
+  assert.equal(yt.searchParams.get("redirect_uri"), "https://nexora-ai-czd.pages.dev/api/social?action=oauth-callback&platform=youtube");
+  assert.equal(yt.searchParams.get("client_id"), "yt-id"); assert.equal(yt.searchParams.get("access_type"), "offline");
+  for (const p of ["instagram", "facebook"]) {
+    const m = (await start(p)).url;
+    assert.equal(m.hostname, "www.facebook.com");
+    assert.equal(m.searchParams.get("scope"), "pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish");
+    assert.equal(m.searchParams.get("redirect_uri"), "https://nexora-ai-czd.pages.dev/api/social?action=oauth-callback&platform=" + p);
+    assert.equal(m.searchParams.get("client_id"), "meta-id");
+  }
+  const tt = (await start("tiktok")).url;
+  assert.equal(tt.hostname, "www.tiktok.com"); assert.equal(tt.searchParams.get("client_key"), "tt-key");
+  assert.equal(tt.searchParams.get("scope"), "user.info.basic,video.publish,video.upload");
+  assert(!tt.href.includes("secret") && !tt.href.includes("tt-sec"), "segredo nunca vai na URL");
+  assert.match((await call({ action: "oauth-start", platform: "youtube" })).cookie, /HttpOnly.*Secure|Secure.*HttpOnly/);
+});
+
+test("oauth-start exige login, rede válida e chave configurada", async () => {
+  assert.equal((await call({ action: "oauth-start", platform: "youtube" }, { token: "" })).status, 401);
+  assert.equal((await call({ action: "oauth-start", platform: "orkut" })).status, 400);
+  const r = await call({ action: "oauth-start", platform: "tiktok" }, { env: { TIKTOK_CLIENT_KEY: "" } });
+  assert.equal(r.status, 503); assert.equal(r.data.code, "CHAVE_NAO_CONFIGURADA");
+});
+
+test("callback válido troca o code, salva tokens do usuário do state e redireciona", async () => {
+  const s = await start("youtube");
+  const r = await get(`action=oauth-callback&platform=youtube&code=abc&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie });
+  assert.equal(r.status, 302); assert.equal(r.location, "/?social_connected=youtube");
+  assert.equal(tables.social_connections.length, 1);
+  const c = tables.social_connections[0];
+  assert.equal(c.user_id, U1); assert.equal(c.account_name, "Canal Teste"); assert.equal(c.access_token, "yt-access"); assert.equal(c.refresh_token, "yt-refresh");
+});
+
+test("anti-CSRF: state adulterado, expirado, de outra rede ou sem cookie é rejeitado sem trocar code", async () => {
+  const s = await start("youtube"), q = (st, p = "youtube") => `action=oauth-callback&platform=${p}&code=abc&state=${encodeURIComponent(st)}`;
+  const [body, sig] = s.state.split(".");
+  const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, "base64url")), u: U2 })).toString("base64url") + "." + sig;
+  const expired = await (async () => { // assina um state já vencido com o mesmo segredo
+    const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(ENV.SUPABASE_SERVICE_ROLE_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const b = Buffer.from(JSON.stringify({ u: U1, p: "youtube", n: s.cookie.split("=")[1], e: Date.now() - 1000 })).toString("base64url");
+    return b + "." + Buffer.from(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(b))).toString("base64url");
+  })();
+  const bad = [
+    [q(forged), s.cookie], [q(s.state + "x"), s.cookie], [q(expired), s.cookie], [q(s.state, "tiktok"), s.cookie],
+    [q(s.state), ""], [q(s.state), "nx_social_n=outro-nonce"], ["action=oauth-callback&platform=youtube&code=abc", s.cookie],
+  ];
+  for (const [qs, cookie] of bad) { const r = await get(qs, { cookie }); assert.equal(r.location, "/?social_error=STATE_INVALIDO", qs.slice(0, 80)); }
+  assert.equal(tables.social_connections.length, 0); assert.equal(hits.length, 0, "nenhum code foi trocado");
+});
+
+test("Meta: um login conecta Página (Facebook) e Instagram Profissional", async () => {
+  const s = await start("instagram", "t2");
+  const r = await get(`action=oauth-callback&platform=instagram&code=abc&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie });
+  assert.equal(r.location, "/?social_connected=instagram");
+  assert.deepEqual(tables.social_connections.map((c) => c.platform + ":" + c.account_id + ":" + c.user_id).sort(), ["facebook:PAGE1:" + U2, "instagram:IG1:" + U2]);
+});
+
+test("isolamento por usuário: status, desconexão e fila nunca cruzam contas e não expõem tokens", async () => {
+  for (const [t, p] of [["t1", "youtube"], ["t2", "instagram"]]) { const s = await start(p, t); await get(`action=oauth-callback&platform=${p}&code=c&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie }); }
+  await call({ action: "publish-or-schedule", platforms: ["tiktok"], mediaType: "video", mediaUrl: "https://cdn.example.com/a.mp4", caption: "do u2", scheduledFor: new Date(Date.now() + 3600e3).toISOString() }, { token: "t2" });
+  const s1 = await call({ action: "status" }, { token: "t1" });
+  assert.deepEqual(s1.data.connections.map((c) => c.platform), ["youtube"]); assert.equal(s1.data.queue.length, 0);
+  assert(!JSON.stringify(s1.data).includes("yt-access") && !JSON.stringify(s1.data).includes("refresh"));
+  assert.deepEqual(s1.data.configured, { youtube: true, instagram: true, facebook: true, tiktok: true });
+  const s2 = await call({ action: "status" }, { token: "t2" }); assert.equal(s2.data.queue.length, 1);
+  await call({ action: "disconnect", platform: "instagram" }, { token: "t1" }); // t1 não tem Instagram: não pode apagar o de t2
+  assert(tables.social_connections.some((c) => c.user_id === U2 && c.platform === "instagram"));
+  await call({ action: "disconnect", platform: "youtube" }, { token: "t1" });
+  assert(!tables.social_connections.some((c) => c.user_id === U1)); assert(tables.social_connections.some((c) => c.user_id === U2));
+  assert.equal((await call({ action: "status" }, { token: "" })).status, 401);
+});
+
+test("status informa chaves ausentes no servidor sem expor valores", async () => {
+  const r = await call({ action: "status" }, { env: { TIKTOK_CLIENT_KEY: "", META_APP_SECRET: "" } });
+  assert.deepEqual(r.data.configured, { youtube: true, instagram: false, facebook: false, tiktok: false });
+  assert(!JSON.stringify(r.data).includes("yt-sec"));
+});
+
+test("agendamento futuro grava pending; passado, sem URL pública ou sem legenda é recusado", async () => {
+  const base = { action: "publish-or-schedule", platforms: ["youtube", "instagram"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4", caption: "Legenda", hashtags: ["achadinhos", "#moda", "bad tag!"] };
+  const ok = await call({ ...base, scheduledFor: new Date(Date.now() + 7200e3).toISOString() });
+  assert.equal(ok.status, 200); assert.deepEqual(ok.data.results.map((r) => r.status), ["pending", "pending"]);
+  assert.equal(tables.scheduled_posts.length, 2); assert(tables.scheduled_posts.every((p) => p.user_id === U1 && p.status === "pending" && p.claimed_at == null));
+  assert.deepEqual(tables.scheduled_posts[0].hashtags, ["#achadinhos", "#moda"]);
+  assert.equal((await call({ ...base, scheduledFor: new Date(Date.now() - 1000).toISOString() })).data.code, "AGENDAMENTO_NO_PASSADO");
+  assert.equal((await call({ ...base, scheduledFor: "lixo" })).data.code, "DATA_INVALIDA");
+  assert.equal((await call({ ...base, mediaUrl: "blob:http://x/1", scheduledFor: new Date(Date.now() + 7200e3).toISOString() })).data.code, "MIDIA_PRECISA_DE_URL_PUBLICA");
+  assert.equal((await call({ ...base, mediaUrl: "https://localhost/x.mp4", scheduledFor: new Date(Date.now() + 7200e3).toISOString() })).data.code, "MIDIA_PRECISA_DE_URL_PUBLICA");
+  assert.equal((await call({ ...base, caption: " " })).data.code, "LEGENDA_OBRIGATORIA");
+  assert.equal(tables.scheduled_posts.length, 2);
+});
+
+test("publicação imediata: sem chave → ready_manual; sem conexão → ready_manual; conectada → publica via API oficial", async () => {
+  const body = { action: "publish-or-schedule", platforms: ["tiktok"], mediaType: "video", mediaUrl: "https://cdn.example.com/v.mp4", caption: "Oi" };
+  const noKey = await call(body, { env: { TIKTOK_CLIENT_KEY: "" } });
+  assert.equal(noKey.data.results[0].status, "ready_manual"); assert.match(noKey.data.results[0].message, /chave de API/i);
+  const noConn = await call(body); assert.equal(noConn.data.results[0].status, "ready_manual"); assert.match(noConn.data.results[0].message, /não está conectada/);
+  const local = await call({ ...body, mediaUrl: "" }); assert.equal(local.data.results[0].status, "ready_manual");
+  assert.equal(hits.length, 0, "nenhuma rede foi chamada");
+  const s = await start("instagram"); await get(`action=oauth-callback&platform=instagram&code=c&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie });
+  const pub = await call({ ...body, platforms: ["instagram", "facebook"] });
+  assert.deepEqual(pub.data.results.map((r) => r.status + ":" + r.externalPostId), ["published:IGPOST1", "published:FBVID1"]);
+  assert(tables.scheduled_posts.slice(-2).every((p) => p.status === "published"));
+  const img = await call({ ...body, platforms: ["youtube"], mediaType: "image" }); assert.equal(img.data.results[0].status, "ready_manual");
+});
+
+test("cron-dispatch: protegido por CRON_SECRET, processa só vencidos e não publica em duplicidade", async () => {
+  assert.equal((await get("action=cron-dispatch")).status, 401);
+  assert.equal((await get("action=cron-dispatch", { headers: { "x-cron-secret": "errado" } })).status, 401);
+  assert.equal((await get("action=cron-dispatch", { headers: { "x-cron-secret": "x" }, env: { CRON_SECRET: "" } })).status, 503);
+  const s = await start("instagram"); await get(`action=oauth-callback&platform=instagram&code=c&state=${encodeURIComponent(s.state)}`, { cookie: s.cookie });
+  const mk = (over) => tables.scheduled_posts.push({ id: "00000000-0000-0000-0000-" + String(nextId++).padStart(12, "0"), user_id: U1, platform: "facebook", media_type: "video", media_url: "https://cdn.example.com/v.mp4", caption: "Agendado", hashtags: [], scheduled_for: new Date(Date.now() - 60e3).toISOString(), status: "pending", claimed_at: null, ...over });
+  mk({}); mk({ scheduled_for: new Date(Date.now() + 3600e3).toISOString() });
+  const [a, b] = await Promise.all([get("action=cron-dispatch", { headers: { "x-cron-secret": "cron-secret" } }), get("action=cron-dispatch", { headers: { authorization: "Bearer cron-secret" } })]);
+  assert.equal(a.data.published + b.data.published, 1, "somente um worker publica");
+  assert.equal(hits.filter((h) => h.endsWith("/PAGE1/videos")).length, 1);
+  assert.deepEqual(tables.scheduled_posts.map((p) => p.status), ["published", "pending"]);
+});

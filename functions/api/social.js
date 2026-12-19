@@ -1,0 +1,361 @@
+// NEXORA — módulo isolado "Publicar & Agendar": OAuth 2.0 + publicação/agendamento em YouTube, Instagram, Facebook e TikTok.
+// Nenhuma dependência dos motores de vídeo / Creative Studio / checkout. Tokens ficam só no servidor (service role).
+const PLATFORMS = ["youtube", "instagram", "facebook", "tiktok"];
+const BASE_DEFAULT = "https://nexora-ai-czd.pages.dev";
+const KEYS = {
+  youtube: ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"],
+  instagram: ["META_APP_ID", "META_APP_SECRET"],
+  facebook: ["META_APP_ID", "META_APP_SECRET"],
+  tiktok: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
+};
+const GRAPH = "https://graph.facebook.com/v21.0";
+const SCOPES = {
+  youtube: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly",
+  meta: "pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish",
+  tiktok: "user.info.basic,video.publish,video.upload",
+};
+const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STATE_TTL_MS = 10 * 60 * 1000, CLAIM_TTL_MS = 15 * 60 * 1000, MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const enc = new TextEncoder();
+
+const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...h } });
+const fail = (code, status, extra) => json({ ok: false, code, ...(extra || {}) }, status);
+const fe = (code, message) => Object.assign(new Error(message || code), { code });
+const group = (p) => (p === "instagram" || p === "facebook" ? "meta" : p);
+const configured = (env, p) => KEYS[p].every((k) => String(env[k] || "").trim());
+const baseUrl = (env) => String(env.SOCIAL_BASE_URL || BASE_DEFAULT).replace(/\/+$/, "");
+const redirectUri = (env, p) => `${baseUrl(env)}/api/social?action=oauth-callback&platform=${p}`;
+const sbH = (env, extra) => ({ apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(extra || {}) });
+const sbUrl = (env, path) => `${env.SUPABASE_URL}/rest/v1/${path}`;
+
+// ---------- state assinado (anti-CSRF) ----------
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s) => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+async function hmacKey(env) {
+  const secret = String(env.SOCIAL_STATE_SECRET || env.SUPABASE_SERVICE_ROLE_KEY || "");
+  if (!secret) throw fe("SEGREDO_NAO_CONFIGURADO");
+  return crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+async function signState(env, payload) {
+  const body = b64u(enc.encode(JSON.stringify(payload)));
+  return body + "." + b64u(await crypto.subtle.sign("HMAC", await hmacKey(env), enc.encode(body)));
+}
+async function verifyState(env, state) {
+  const [body, sig] = String(state || "").split(".");
+  if (!body || !sig) return null;
+  let ok = false;
+  try { ok = await crypto.subtle.verify("HMAC", await hmacKey(env), unb64u(sig), enc.encode(body)); } catch (_) { return null; }
+  if (!ok) return null;
+  try {
+    const p = JSON.parse(new TextDecoder().decode(unb64u(body)));
+    return p && UUID_RX.test(p.u) && PLATFORMS.includes(p.p) && typeof p.n === "string" && Number(p.e) > Date.now() ? p : null;
+  } catch (_) { return null; }
+}
+function safeEqual(a, b) {
+  a = String(a || ""); b = String(b || "");
+  if (a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+const cookieOf = (request, name) => (request.headers.get("cookie") || "").split(/;\s*/).map((c) => c.split("=")).find((c) => c[0] === name)?.[1] || "";
+
+// ---------- usuário ----------
+async function authUser(env, request) {
+  const tok = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!tok || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return null;
+  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${tok}` } }).catch(() => null);
+  if (!r?.ok) return null;
+  const u = await r.json().catch(() => null);
+  return u && UUID_RX.test(String(u.id || "")) ? u : null;
+}
+
+// ---------- OAuth ----------
+function oauthUrl(env, platform, state) {
+  const g = group(platform), ru = redirectUri(env, platform);
+  if (g === "youtube") {
+    return "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: env.YOUTUBE_CLIENT_ID, redirect_uri: ru, response_type: "code", scope: SCOPES.youtube, access_type: "offline", prompt: "consent", include_granted_scopes: "true", state });
+  }
+  if (g === "meta") {
+    return "https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({ client_id: env.META_APP_ID, redirect_uri: ru, response_type: "code", scope: SCOPES.meta, state });
+  }
+  return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({ client_key: env.TIKTOK_CLIENT_KEY, redirect_uri: ru, response_type: "code", scope: SCOPES.tiktok, state });
+}
+const expiresIn = (s) => (Number(s) > 0 ? new Date(Date.now() + Number(s) * 1000).toISOString() : null);
+async function postForm(url, params) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params), signal: AbortSignal.timeout(15000) }).catch(() => null);
+  const d = await r?.json().catch(() => null);
+  if (!r?.ok || !d) throw fe("TROCA_DE_TOKEN_FALHOU");
+  return d;
+}
+async function getJson(url, headers) {
+  const r = await fetch(url, { headers, signal: AbortSignal.timeout(15000) }).catch(() => null);
+  return r?.ok ? await r.json().catch(() => null) : null;
+}
+// Troca o code pelos tokens oficiais; devolve as linhas de social_connections (sem user_id).
+async function exchangeCode(env, platform, code) {
+  const ru = redirectUri(env, platform), g = group(platform);
+  if (g === "youtube") {
+    const t = await postForm("https://oauth2.googleapis.com/token", { code, client_id: env.YOUTUBE_CLIENT_ID, client_secret: env.YOUTUBE_CLIENT_SECRET, redirect_uri: ru, grant_type: "authorization_code" });
+    if (!t.access_token) throw fe("TROCA_DE_TOKEN_FALHOU");
+    const ch = await getJson("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { Authorization: "Bearer " + t.access_token });
+    const c = ch?.items?.[0];
+    if (!c) throw fe("CANAL_NAO_ENCONTRADO");
+    return [{ platform: "youtube", account_name: String(c.snippet?.title || "").slice(0, 120), account_id: String(c.id), access_token: t.access_token, refresh_token: t.refresh_token || null, expires_at: expiresIn(t.expires_in) }];
+  }
+  if (g === "meta") {
+    const q = (o) => GRAPH + "/oauth/access_token?" + new URLSearchParams(o);
+    const t1 = await getJson(q({ client_id: env.META_APP_ID, client_secret: env.META_APP_SECRET, redirect_uri: ru, code }));
+    if (!t1?.access_token) throw fe("TROCA_DE_TOKEN_FALHOU");
+    const t2 = await getJson(q({ grant_type: "fb_exchange_token", client_id: env.META_APP_ID, client_secret: env.META_APP_SECRET, fb_exchange_token: t1.access_token }));
+    const user = t2?.access_token || t1.access_token;
+    const pages = await getJson(GRAPH + "/me/accounts?" + new URLSearchParams({ fields: "id,name,access_token,instagram_business_account{id,username}", access_token: user }));
+    const list = Array.isArray(pages?.data) ? pages.data.filter((p) => p?.id && p?.access_token) : [];
+    if (!list.length) throw fe("PAGINA_NAO_ENCONTRADA");
+    const page = list.find((p) => p.instagram_business_account?.id) || list[0];
+    const rows = [{ platform: "facebook", account_name: String(page.name || "").slice(0, 120), account_id: String(page.id), access_token: page.access_token, refresh_token: null, expires_at: null }];
+    const ig = page.instagram_business_account;
+    if (ig?.id) rows.push({ platform: "instagram", account_name: String(ig.username || page.name || "").slice(0, 120), account_id: String(ig.id), access_token: page.access_token, refresh_token: null, expires_at: null });
+    return rows;
+  }
+  const t = await postForm("https://open.tiktokapis.com/v2/oauth/token/", { client_key: env.TIKTOK_CLIENT_KEY, client_secret: env.TIKTOK_CLIENT_SECRET, code, grant_type: "authorization_code", redirect_uri: ru });
+  if (!t.access_token) throw fe("TROCA_DE_TOKEN_FALHOU");
+  const info = await getJson("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name", { Authorization: "Bearer " + t.access_token });
+  return [{ platform: "tiktok", account_name: String(info?.data?.user?.display_name || "TikTok").slice(0, 120), account_id: String(t.open_id || info?.data?.user?.open_id || ""), access_token: t.access_token, refresh_token: t.refresh_token || null, expires_at: expiresIn(t.expires_in) }];
+}
+async function saveConnections(env, uid, rows) {
+  const body = rows.map((r) => ({ ...r, user_id: uid, status: "connected", updated_at: new Date().toISOString() }));
+  const r = await fetch(sbUrl(env, "social_connections?on_conflict=user_id,platform"), { method: "POST", headers: sbH(env, { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify(body) }).catch(() => null);
+  if (!r?.ok) throw fe("SALVAR_CONEXAO_FALHOU");
+}
+async function oauthCallback(env, request) {
+  const url = new URL(request.url), platform = url.searchParams.get("platform") || "";
+  const back = (q) => new Response(null, { status: 302, headers: { Location: "/?" + q, "Cache-Control": "no-store", "Set-Cookie": "nx_social_n=; Path=/api/social; Max-Age=0; HttpOnly; Secure; SameSite=Lax" } });
+  if (url.searchParams.get("error")) return back("social_error=ACESSO_NEGADO");
+  const st = await verifyState(env, url.searchParams.get("state"));
+  // state precisa estar assinado, não expirado, ser da mesma rede e casar com o cookie do navegador que iniciou o fluxo.
+  if (!st || st.p !== platform || !safeEqual(cookieOf(request, "nx_social_n"), st.n)) return back("social_error=STATE_INVALIDO");
+  const code = url.searchParams.get("code");
+  if (!code || !configured(env, platform)) return back("social_error=" + (code ? "CHAVE_NAO_CONFIGURADA" : "CODE_AUSENTE"));
+  try {
+    const rows = await exchangeCode(env, platform, code);
+    if (!rows.some((r) => r.platform === platform)) throw fe(platform === "instagram" ? "INSTAGRAM_PROFISSIONAL_NAO_ENCONTRADO" : "CONTA_NAO_ENCONTRADA");
+    await saveConnections(env, st.u, rows);
+    return back("social_connected=" + platform);
+  } catch (e) { return back("social_error=" + encodeURIComponent(e?.code || "ERRO_INTERNO")); }
+}
+
+// ---------- tokens / publicação ----------
+async function loadConn(env, uid, platform) {
+  const r = await fetch(sbUrl(env, `social_connections?user_id=eq.${uid}&platform=eq.${platform}&select=*&limit=1`), { headers: sbH(env) }).catch(() => null);
+  const rows = r?.ok ? await r.json().catch(() => null) : null;
+  return Array.isArray(rows) && rows[0]?.status === "connected" ? rows[0] : null;
+}
+async function freshToken(env, conn) {
+  if (!conn.expires_at || Date.parse(conn.expires_at) - 60000 > Date.now()) return conn.access_token;
+  const g = group(conn.platform);
+  if (!conn.refresh_token || g === "meta") throw fe("TOKEN_EXPIRADO", "Conexão expirada. Reconecte a conta.");
+  const t = g === "youtube"
+    ? await postForm("https://oauth2.googleapis.com/token", { client_id: env.YOUTUBE_CLIENT_ID, client_secret: env.YOUTUBE_CLIENT_SECRET, refresh_token: conn.refresh_token, grant_type: "refresh_token" })
+    : await postForm("https://open.tiktokapis.com/v2/oauth/token/", { client_key: env.TIKTOK_CLIENT_KEY, client_secret: env.TIKTOK_CLIENT_SECRET, refresh_token: conn.refresh_token, grant_type: "refresh_token" });
+  if (!t.access_token) throw fe("TOKEN_EXPIRADO", "Conexão expirada. Reconecte a conta.");
+  const patch = { access_token: t.access_token, refresh_token: t.refresh_token || conn.refresh_token, expires_at: expiresIn(t.expires_in), updated_at: new Date().toISOString() };
+  await fetch(sbUrl(env, `social_connections?id=eq.${conn.id}&user_id=eq.${conn.user_id}`), { method: "PATCH", headers: sbH(env), body: JSON.stringify(patch) }).catch(() => {});
+  return patch.access_token;
+}
+const fullText = (post) => [post.caption, (post.hashtags || []).join(" ")].filter(Boolean).join("\n\n").slice(0, 2200);
+async function gfetch(url, init) {
+  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(25000) }).catch(() => null);
+  const d = await r?.json().catch(() => null);
+  if (!r?.ok || d?.error) throw fe("REDE_RECUSOU", "A rede recusou a publicação" + (d?.error?.message ? ": " + String(d.error.message).slice(0, 160) : r ? " (HTTP " + r.status + ")" : "."));
+  return d;
+}
+async function pubYoutube(env, conn, post) {
+  const token = await freshToken(env, conn);
+  const src = await fetch(post.media_url, { signal: AbortSignal.timeout(40000) }).catch(() => null);
+  if (!src?.ok) throw fe("MIDIA_INACESSIVEL", "Não foi possível baixar o vídeo da URL informada.");
+  if (Number(src.headers.get("content-length") || 0) > MAX_VIDEO_BYTES) throw fe("MIDIA_GRANDE", "Vídeo acima de 100 MB.");
+  const bytes = await src.arrayBuffer();
+  if (bytes.byteLength > MAX_VIDEO_BYTES) throw fe("MIDIA_GRANDE", "Vídeo acima de 100 MB.");
+  const mime = (src.headers.get("content-type") || "video/mp4").split(";")[0];
+  const text = fullText(post), title = (text.split("\n")[0].replace(/#\S+/g, "").trim() || "NEXORA").slice(0, 90) + " #Shorts";
+  const init = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
+    method: "POST", signal: AbortSignal.timeout(25000),
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": mime, "X-Upload-Content-Length": String(bytes.byteLength) },
+    body: JSON.stringify({ snippet: { title, description: text }, status: { privacyStatus: "public", selfDeclaredMadeForKids: false } }),
+  }).catch(() => null);
+  const loc = init?.ok ? init.headers.get("location") : null;
+  if (!loc) throw fe("REDE_RECUSOU", "O YouTube recusou iniciar o envio" + (init ? " (HTTP " + init.status + ")" : "."));
+  const up = await gfetch(loc, { method: "PUT", headers: { "Content-Type": mime }, body: bytes });
+  return String(up.id || "");
+}
+async function pubInstagram(env, conn, post) {
+  const isVideo = post.media_type === "video", tok = conn.access_token;
+  const media = await gfetch(`${GRAPH}/${conn.account_id}/media`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ ...(isVideo ? { media_type: "REELS", video_url: post.media_url } : { image_url: post.media_url }), caption: fullText(post), access_token: tok }) });
+  if (isVideo) {
+    let st = "";
+    for (let i = 0; i < 10 && st !== "FINISHED"; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 3000));
+      st = (await getJson(`${GRAPH}/${media.id}?` + new URLSearchParams({ fields: "status_code", access_token: tok })))?.status_code || "";
+      if (st === "ERROR" || st === "EXPIRED") throw fe("REDE_RECUSOU", "O Instagram não conseguiu processar o vídeo.");
+    }
+    if (st !== "FINISHED") throw fe("PROCESSANDO", "O Instagram ainda está processando o vídeo; tente novamente em alguns minutos.");
+  }
+  const pub = await gfetch(`${GRAPH}/${conn.account_id}/media_publish`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ creation_id: media.id, access_token: tok }) });
+  return String(pub.id || "");
+}
+async function pubFacebook(env, conn, post) {
+  const isVideo = post.media_type === "video";
+  const d = await gfetch(`${GRAPH}/${conn.account_id}/${isVideo ? "videos" : "photos"}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ ...(isVideo ? { file_url: post.media_url, description: fullText(post) } : { url: post.media_url, caption: fullText(post) }), access_token: conn.access_token }) });
+  return String(d.id || d.post_id || "");
+}
+async function pubTiktok(env, conn, post) {
+  const token = await freshToken(env, conn);
+  // Apps TikTok não auditados só podem postar em modo privado (SELF_ONLY); defina TIKTOK_PRIVACY_LEVEL após a auditoria.
+  const d = await gfetch("https://open.tiktokapis.com/v2/post/publish/video/init/", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json; charset=UTF-8" },
+    body: JSON.stringify({ post_info: { title: fullText(post).slice(0, 2200), privacy_level: String(env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY") }, source_info: { source: "PULL_FROM_URL", video_url: post.media_url } }) });
+  return String(d?.data?.publish_id || "");
+}
+const MANUAL = "Pacote pronto: baixe a mídia, copie a legenda com hashtags e publique manualmente na rede.";
+// Resultado: {status, external_post_id?, error_message?}. Nunca lança.
+async function dispatchPost(env, post) {
+  const manual = (why) => ({ status: "ready_manual", error_message: why + " " + MANUAL });
+  if (!configured(env, post.platform)) return manual("A chave de API desta rede ainda não está configurada no servidor.");
+  if (post.media_type === "image" && (post.platform === "youtube" || post.platform === "tiktok")) return manual("Esta rede aceita apenas vídeo nesta versão.");
+  if (!isPublicHttps(post.media_url)) return manual("A mídia é local (não possui URL pública https).");
+  const conn = await loadConn(env, post.user_id, post.platform);
+  if (!conn) return manual("A conta desta rede não está conectada.");
+  try {
+    const fn = { youtube: pubYoutube, instagram: pubInstagram, facebook: pubFacebook, tiktok: pubTiktok }[post.platform];
+    const id = await fn(env, conn, post);
+    return { status: "published", external_post_id: id || null, error_message: null };
+  } catch (e) { return { status: "failed", error_message: String(e?.message || "Falha ao publicar.").slice(0, 300) }; }
+}
+function isPublicHttps(v) {
+  try {
+    const u = new URL(String(v || ""));
+    const h = u.hostname.toLowerCase();
+    return u.protocol === "https:" && !u.username && !u.password && !u.port && h.includes(".") && !/^(localhost|.*\.local|.*\.internal)$/.test(h) && !/^[\d.]+$/.test(h) && !h.startsWith("[");
+  } catch (_) { return false; }
+}
+async function finishPost(env, id, uid, res) {
+  await fetch(sbUrl(env, `scheduled_posts?id=eq.${id}&user_id=eq.${uid}`), { method: "PATCH", headers: sbH(env), body: JSON.stringify({ status: res.status, external_post_id: res.external_post_id ?? null, error_message: res.error_message ?? null }) }).catch(() => {});
+}
+
+// ---------- ações ----------
+async function actStatus(env, user) {
+  const [c, q] = await Promise.all([
+    fetch(sbUrl(env, `social_connections?user_id=eq.${user.id}&select=platform,account_name,status,expires_at`), { headers: sbH(env) }).catch(() => null),
+    fetch(sbUrl(env, `scheduled_posts?user_id=eq.${user.id}&select=id,platform,media_type,caption,hashtags,scheduled_for,status,external_post_id,error_message,created_at&order=created_at.desc&limit=50`), { headers: sbH(env) }).catch(() => null),
+  ]);
+  const connections = c?.ok ? await c.json().catch(() => []) : [], queue = q?.ok ? await q.json().catch(() => []) : [];
+  return json({ ok: true, configured: Object.fromEntries(PLATFORMS.map((p) => [p, configured(env, p)])), connections, queue, cronConfigured: !!env.CRON_SECRET });
+}
+async function actOauthStart(env, user, body) {
+  const platform = String(body.platform || "");
+  if (!PLATFORMS.includes(platform)) return fail("REDE_INVALIDA", 400);
+  if (!configured(env, platform)) return fail("CHAVE_NAO_CONFIGURADA", 503, { keys: KEYS[platform] });
+  const nonce = b64u(crypto.getRandomValues(new Uint8Array(18)));
+  const state = await signState(env, { u: user.id, p: platform, n: nonce, e: Date.now() + STATE_TTL_MS });
+  return json({ ok: true, url: oauthUrl(env, platform, state) }, 200, { "Set-Cookie": `nx_social_n=${nonce}; Path=/api/social; Max-Age=600; HttpOnly; Secure; SameSite=Lax` });
+}
+async function actDisconnect(env, user, body) {
+  const platform = String(body.platform || "");
+  if (!PLATFORMS.includes(platform)) return fail("REDE_INVALIDA", 400);
+  const conn = await loadConn(env, user.id, platform);
+  if (conn) { // revogação best-effort (Google/TikTok); as demais redes são revogadas removendo o app na conta
+    if (platform === "youtube") await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: conn.refresh_token || conn.access_token }) }).catch(() => {});
+    if (platform === "tiktok") await postForm("https://open.tiktokapis.com/v2/oauth/revoke/", { client_key: env.TIKTOK_CLIENT_KEY, client_secret: env.TIKTOK_CLIENT_SECRET, token: conn.access_token }).catch(() => {});
+  }
+  const r = await fetch(sbUrl(env, `social_connections?user_id=eq.${user.id}&platform=eq.${platform}`), { method: "DELETE", headers: sbH(env) }).catch(() => null);
+  return r?.ok ? json({ ok: true }) : fail("DESCONECTAR_FALHOU", 502);
+}
+function cleanHashtags(v) {
+  const out = [];
+  for (const raw of Array.isArray(v) ? v : []) {
+    const t = String(raw || "").trim().replace(/^#+/, "");
+    if (/^[\p{L}\p{N}_]{1,60}$/u.test(t) && !out.includes("#" + t)) out.push("#" + t);
+  }
+  return out.slice(0, 30);
+}
+async function actPublish(env, user, body) {
+  const platforms = [...new Set(Array.isArray(body.platforms) ? body.platforms.map(String) : [])];
+  if (!platforms.length || platforms.length > 4 || platforms.some((p) => !PLATFORMS.includes(p))) return fail("REDE_INVALIDA", 400);
+  const mediaType = body.mediaType === "image" ? "image" : body.mediaType === "video" ? "video" : "";
+  if (!mediaType) return fail("TIPO_DE_MIDIA_INVALIDO", 400);
+  const mediaUrl = isPublicHttps(body.mediaUrl) ? String(body.mediaUrl).slice(0, 2000) : null;
+  const caption = String(body.caption || "").trim().slice(0, 2200);
+  if (!caption) return fail("LEGENDA_OBRIGATORIA", 400);
+  const hashtags = cleanHashtags(body.hashtags);
+  const sf = body.scheduledFor;
+  const immediate = sf == null || sf === "" || sf === "now";
+  let when = null;
+  if (!immediate) {
+    when = Date.parse(String(sf));
+    if (!Number.isFinite(when)) return fail("DATA_INVALIDA", 400);
+    if (when < Date.now() + 60000) return fail("AGENDAMENTO_NO_PASSADO", 400);
+    if (when > Date.now() + 366 * 86400000) return fail("AGENDAMENTO_DISTANTE", 400);
+    // Agendar exige URL pública: o servidor não tem acesso a arquivos locais do navegador no horário marcado.
+    if (!mediaUrl) return fail("MIDIA_PRECISA_DE_URL_PUBLICA", 400, { message: "Para agendar, informe uma URL pública https da mídia." });
+  }
+  const results = [];
+  for (const platform of platforms) {
+    const row = { user_id: user.id, platform, media_type: mediaType, media_url: mediaUrl, caption, hashtags, scheduled_for: immediate ? new Date().toISOString() : new Date(when).toISOString(), status: "pending", claimed_at: immediate ? new Date().toISOString() : null };
+    const ins = await fetch(sbUrl(env, "scheduled_posts"), { method: "POST", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify(row) }).catch(() => null);
+    const saved = ins?.ok ? (await ins.json().catch(() => []))?.[0] : null;
+    if (!saved?.id) { results.push({ platform, status: "failed", message: "Não foi possível salvar o post." }); continue; }
+    if (!immediate) { results.push({ platform, status: "pending", postId: saved.id, scheduledFor: row.scheduled_for }); continue; }
+    const res = await dispatchPost(env, saved);
+    await finishPost(env, saved.id, user.id, res);
+    results.push({ platform, status: res.status, postId: saved.id, externalPostId: res.external_post_id || null, message: res.error_message || null });
+  }
+  return json({ ok: true, scheduled: !immediate, results });
+}
+async function actCron(env, request) {
+  const secret = String(env.CRON_SECRET || "");
+  if (!secret) return fail("CRON_NAO_CONFIGURADO", 503);
+  const given = String(request.headers.get("x-cron-secret") || request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!safeEqual(given, secret)) return fail("NAO_AUTORIZADO", 401);
+  const now = new Date().toISOString(), stale = new Date(Date.now() - CLAIM_TTL_MS).toISOString();
+  const r = await fetch(sbUrl(env, `scheduled_posts?status=eq.pending&scheduled_for=lte.${encodeURIComponent(now)}&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})&select=id&order=scheduled_for.asc&limit=20`), { headers: sbH(env) }).catch(() => null);
+  const due = r?.ok ? await r.json().catch(() => []) : [];
+  let published = 0, failed = 0, manual = 0, skipped = 0;
+  for (const { id } of Array.isArray(due) ? due : []) {
+    // Reivindicação atômica: só um worker consegue mudar claimed_at de uma linha ainda livre/vencida.
+    const c = await fetch(sbUrl(env, `scheduled_posts?id=eq.${id}&status=eq.pending&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})`), { method: "PATCH", headers: sbH(env, { Prefer: "return=representation" }), body: JSON.stringify({ claimed_at: new Date().toISOString() }) }).catch(() => null);
+    const post = c?.ok ? (await c.json().catch(() => []))?.[0] : null;
+    if (!post) { skipped++; continue; }
+    const res = await dispatchPost(env, post);
+    await finishPost(env, post.id, post.user_id, res);
+    if (res.status === "published") published++; else if (res.status === "failed") failed++; else manual++;
+  }
+  return json({ ok: true, processed: published + failed + manual, published, failed, readyManual: manual, skipped });
+}
+
+export async function onRequestOptions() { return new Response(null, { status: 204 }); }
+async function handle({ request, env }) {
+  const url = new URL(request.url);
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return fail("SERVIDOR_NAO_CONFIGURADO", 503);
+  if (request.method === "GET") {
+    const a = url.searchParams.get("action");
+    if (a === "oauth-callback") return oauthCallback(env, request);
+    if (a === "cron-dispatch") return actCron(env, request);
+    return fail("ACAO_INVALIDA", 400);
+  }
+  if (request.method !== "POST") return fail("METODO_INVALIDO", 405);
+  let body;
+  try { const t = await request.text(); if (t.length > 64 * 1024) return fail("PAYLOAD_GRANDE", 413); body = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
+  const action = String(body?.action || "");
+  if (action === "cron-dispatch") return actCron(env, request);
+  if (!["status", "oauth-start", "disconnect", "publish-or-schedule"].includes(action)) return fail("ACAO_INVALIDA", 400);
+  try {
+    const user = await authUser(env, request);
+    if (!user) return fail("NAO_AUTENTICADO", 401);
+    if (action === "status") return await actStatus(env, user);
+    if (action === "oauth-start") return await actOauthStart(env, user, body);
+    if (action === "disconnect") return await actDisconnect(env, user, body);
+    return await actPublish(env, user, body);
+  } catch (e) { return fail(e?.code === "SEGREDO_NAO_CONFIGURADO" ? "SEGREDO_NAO_CONFIGURADO" : "ERRO_INTERNO", 500); }
+}
+export const onRequestGet = handle, onRequestPost = handle;
