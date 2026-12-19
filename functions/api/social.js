@@ -279,6 +279,29 @@ function cleanHashtags(v) {
   }
   return out.slice(0, 30);
 }
+// ---------- upload de mídia local -> Supabase Storage (bucket público) ----------
+const MEDIA_BUCKET = "nexora-social-media";
+const MEDIA_MAX = 50 * 1024 * 1024;
+const MEDIA_TYPES = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "image/png": "png", "image/jpeg": "jpg" };
+async function actUpload(env, user, request) {
+  const ct = String(request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const ext = MEDIA_TYPES[ct];
+  if (!ext) return fail("TIPO_DE_ARQUIVO_INVALIDO", 415, { message: "Envie MP4/MOV/WEBM ou PNG/JPG." });
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > MEDIA_MAX) return fail("ARQUIVO_GRANDE", 413, { message: "Arquivo acima de 50 MB." });
+  const buf = await request.arrayBuffer();
+  if (!buf.byteLength) return fail("ARQUIVO_VAZIO", 400);
+  if (buf.byteLength > MEDIA_MAX) return fail("ARQUIVO_GRANDE", 413, { message: "Arquivo acima de 50 MB." });
+  let name = "media";
+  try { name = decodeURIComponent(String(request.headers.get("x-file-name") || "media")); } catch (_) {}
+  name = name.replace(/\.[^.]*$/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "media";
+  const path = `${user.id}/${Date.now()}-${name}.${ext}`;
+  const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${MEDIA_BUCKET}/${path}`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": ct, "x-upsert": "false" }, body: buf }).catch(() => null);
+  if (!r?.ok) return fail("UPLOAD_FALHOU", 502, { message: "Não foi possível enviar a mídia. Confirme que o SQL social_publisher.sql (bucket) foi aplicado." });
+  const url = `${env.SUPABASE_URL}/storage/v1/object/public/${MEDIA_BUCKET}/${path}`;
+  if (!isPublicHttps(url)) return fail("URL_PUBLICA_INVALIDA", 502);
+  return json({ ok: true, url, path, bytes: buf.byteLength });
+}
 async function actPublish(env, user, body) {
   const platforms = [...new Set(Array.isArray(body.platforms) ? body.platforms.map(String) : [])];
   if (!platforms.length || platforms.length > 4 || platforms.some((p) => !PLATFORMS.includes(p))) return fail("REDE_INVALIDA", 400);
@@ -344,6 +367,13 @@ async function handle({ request, env }) {
     return fail("ACAO_INVALIDA", 400);
   }
   if (request.method !== "POST") return fail("METODO_INVALIDO", 405);
+  if (url.searchParams.get("action") === "upload-media") {
+    try {
+      const user = await authUser(env, request);
+      if (!user) return fail("NAO_AUTENTICADO", 401);
+      return await actUpload(env, user, request);
+    } catch (_) { return fail("ERRO_INTERNO", 500); }
+  }
   let body;
   try { const t = await request.text(); if (t.length > 64 * 1024) return fail("PAYLOAD_GRANDE", 413); body = JSON.parse(t); } catch (_) { return fail("JSON_INVALIDO", 400); }
   const action = String(body?.action || "");

@@ -190,3 +190,36 @@ test("cron-dispatch: protegido por CRON_SECRET, processa só vencidos e não pub
   assert.equal(hits.filter((h) => h.endsWith("/PAGE1/videos")).length, 1);
   assert.deepEqual(tables.scheduled_posts.map((p) => p.status), ["published", "pending"]);
 });
+
+test("upload-media: autentica, valida tipo/tamanho e devolve URL pública https do bucket", async () => {
+  const { onRequestPost } = await import("../functions/api/social.js");
+  let stored = null;
+  const prev = global.fetch;
+  global.fetch = async (url, o = {}) => {
+    const u = new URL(url);
+    if (u.pathname.startsWith("/storage/v1/object/nexora-social-media/")) { stored = { path: u.pathname, auth: o.headers.Authorization, ct: o.headers["Content-Type"], len: o.body.byteLength }; return json({ Key: "ok" }); }
+    return prev(url, o);
+  };
+  try {
+    const up = (headers, body = new Uint8Array([1, 2, 3, 4])) => onRequestPost({ request: new Request("https://nexora-ai-czd.pages.dev/api/social?action=upload-media", { method: "POST", headers, body }), env: { ...ENV } }).then(async (r) => ({ status: r.status, data: await r.json() }));
+    assert.equal((await up({ "content-type": "video/mp4" })).status, 401);
+    assert.equal((await up({ authorization: "Bearer t1", "content-type": "application/x-msdownload" })).status, 415);
+    assert.equal((await up({ authorization: "Bearer t1", "content-type": "video/mp4", "content-length": String(60 * 1024 * 1024) })).status, 413);
+    const ok = await up({ authorization: "Bearer t1", "content-type": "video/mp4", "x-file-name": encodeURIComponent("../Meu Vídeo!.mp4") });
+    assert.equal(ok.status, 200);
+    assert.match(ok.data.url, /^https:\/\/db\.example\/storage\/v1\/object\/public\/nexora-social-media\/11111111-1111-1111-1111-111111111111\/\d+-Meu-Video\.mp4$/);
+    assert.equal(stored.auth, "Bearer service-secret"); assert.equal(stored.len, 4);
+    assert.ok(!stored.path.includes(".."));
+    // a URL devolvida é aceita por publish-or-schedule (agendamento sem URL manual)
+    const sch = await call({ action: "publish-or-schedule", platforms: ["facebook"], mediaUrl: ok.data.url, mediaType: "video", caption: "x", scheduledFor: new Date(Date.now() + 3600e3).toISOString() });
+    assert.equal(sch.data.results[0].status, "pending");
+    assert.equal(tables.scheduled_posts[0].media_url, ok.data.url);
+  } finally { global.fetch = prev; }
+});
+
+test("front-end: mídia local é enviada automaticamente antes de publicar (sem URL manual)", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "social-publisher.js"), "utf8");
+  assert.match(src, /upload-media/); assert.match(src, /Enviando mídia para nuvem de publicação\.\.\./);
+  assert.ok(src.indexOf("uploadLocal(m)") < src.indexOf('action: "publish-or-schedule"'));
+  require("node:vm").Script && new (require("node:vm").Script)(src);
+});

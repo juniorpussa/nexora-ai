@@ -63,7 +63,19 @@
       return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.ok) throw Object.assign(new Error(d.message || d.code || "Falha HTTP " + r.status), { code: d.code, data: d }); return d; });
     });
   }
+  function uploadLocal(m) {
+    var t = token();
+    if (!t) return Promise.reject(Object.assign(new Error("Entre na sua conta NEXORA para usar o módulo."), { code: "NAO_AUTENTICADO" }));
+    return fetch(m.src).then(function (r) { return r.blob(); }).then(function (blob) {
+      var type = (blob.type || "").split(";")[0] || (m.type === "video" ? "video/mp4" : "image/png");
+      if (blob.size > 50 * 1024 * 1024) throw Object.assign(new Error("Arquivo acima de 50 MB."), { code: "ARQUIVO_GRANDE" });
+      return fetch("/api/social?action=upload-media", { method: "POST", headers: { "Content-Type": type, Authorization: "Bearer " + t, "x-file-name": encodeURIComponent(m.name || (m.type === "video" ? "nexora-video" : "nexora-criativo")) }, body: blob });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.ok || !/^https:\/\//.test(d.url || "")) throw Object.assign(new Error(d.message || d.code || "Falha no upload (HTTP " + r.status + ")"), { code: d.code }); return d.url; });
+    });
+  }
   var ERR = {
+    ARQUIVO_GRANDE: "Arquivo acima de 50 MB.", TIPO_DE_ARQUIVO_INVALIDO: "Formato não suportado. Use MP4/MOV/WEBM ou PNG/JPG.", UPLOAD_FALHOU: "Não foi possível enviar a mídia para a nuvem de publicação.",
     NAO_AUTENTICADO: "Entre na sua conta NEXORA para usar o módulo.", CHAVE_NAO_CONFIGURADA: "A chave de API desta rede ainda não foi configurada no servidor.",
     AGENDAMENTO_NO_PASSADO: "Escolha uma data/hora de pelo menos 1 minuto no futuro.", MIDIA_PRECISA_DE_URL_PUBLICA: "Para agendar, informe uma URL pública https da mídia.",
     LEGENDA_OBRIGATORIA: "Escreva ou gere a legenda antes de publicar.", REDE_INVALIDA: "Selecione ao menos uma rede.", STATE_INVALIDO: "A conexão expirou ou foi recusada por segurança. Tente conectar novamente.",
@@ -119,7 +131,7 @@
     typeSel.value = m.type;
     box.appendChild(h("div", {}, [
       h("div", { text: "Origem: " + m.source }),
-      h("div", { class: "sp-hint", text: m.pub ? "URL pública detectada: publicação automática e agendamento disponíveis." : "Mídia local (sem URL pública): gera o pacote pronto para publicar manualmente. Para publicar/agendar automaticamente, hospede a mídia e cole a URL https." }),
+      h("div", { class: "sp-hint", text: m.pub ? "URL pública detectada: publicação automática e agendamento disponíveis." : "Mídia local: será enviada automaticamente para a nuvem de publicação ao clicar em Publicar/Agendar (sem precisar de URL)." }),
       typeSel,
       h("div", { class: "sp-row" }, [h("a", { href: m.src, download: m.name || (m.type === "video" ? "nexora-video.mp4" : "nexora-criativo.png"), text: "⬇️ Baixar mídia" })])
     ]));
@@ -182,8 +194,11 @@
       if (!$("spWhen").value) { msg("Escolha a data e a hora do agendamento.", "err"); return; }
       when = new Date($("spWhen").value).toISOString();
     }
-    state.busy = true; $("spGo").disabled = true; msg(schedule ? "Agendando…" : "Publicando…");
-    api({ action: "publish-or-schedule", platforms: plats, mediaUrl: m.pub || "", mediaType: m.type, caption: val("spCaption"), hashtags: hashtagList(), scheduledFor: when || "now" })
+    state.busy = true; $("spGo").disabled = true;
+    var ready;
+    if (m.pub) { msg(schedule ? "Agendando…" : "Publicando…"); ready = Promise.resolve(m.pub); }
+    else { msg("Enviando mídia para nuvem de publicação..."); ready = uploadLocal(m).then(function (u) { m.pub = u; msg(schedule ? "Mídia enviada. Agendando…" : "Mídia enviada. Publicando…"); renderMedia(); return u; }); }
+    ready.then(function (pubUrl) { return api({ action: "publish-or-schedule", platforms: plats, mediaUrl: pubUrl, mediaType: m.type, caption: val("spCaption"), hashtags: hashtagList(), scheduledFor: when || "now" }); })
       .then(function (d) {
         var lines = d.results.map(function (r) { return r.platform + ": " + ({ published: "publicado ✅", pending: "agendado ⏰", ready_manual: "pacote pronto 📦", failed: "falhou ❌" }[r.status] || r.status) + (r.message ? " — " + r.message : ""); });
         var manual = d.results.some(function (r) { return r.status === "ready_manual"; });

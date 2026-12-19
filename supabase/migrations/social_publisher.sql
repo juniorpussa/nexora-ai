@@ -61,4 +61,11 @@ drop policy if exists scheduled_posts_owner_delete on public.scheduled_posts;
 create policy scheduled_posts_owner_delete on public.scheduled_posts
   for delete to authenticated using (auth.uid() = user_id);
 
+-- Bucket público para mídia local enviada pelo módulo (Instagram/TikTok/Facebook precisam baixar por https).
+-- Escrita somente via service role (servidor); leitura pública.
+insert into storage.buckets (id, name, public) values ('nexora-social-media', 'nexora-social-media', true) on conflict do nothing;
+drop policy if exists nexora_social_media_public_read on storage.objects;
+create policy nexora_social_media_public_read on storage.objects
+  for select to public using (bucket_id = 'nexora-social-media');
+
 commit;
