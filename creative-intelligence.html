@@ -6,13 +6,24 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b1017;color:#e9edf5;font:15px/1.5 system-ui,sans-serif}
 header{border-bottom:1px solid #28313f;padding:20px max(22px,calc((100vw - 1160px)/2));display:flex;gap:16px;align-items:center;justify-content:space-between}header strong{letter-spacing:.12em}header a,a{color:#aec8ff}
-main{max-width:1160px;margin:auto;padding:36px 22px;display:grid;grid-template-columns:minmax(290px,380px) 1fr;gap:35px}h1{font-size:27px;line-height:1.15;margin:0 0 20px}h2{font-size:19px;margin:0 0 15px}p{color:#b3bdce}label,legend{font-weight:600}input,textarea,select,button{font:inherit}textarea,input[type=text],select{display:block;width:100%;padding:12px;background:#101923;border:1px solid #435167;color:#e9edf5;border-radius:10px;margin:8px 0 18px}input[type=file]{max-width:100%;margin:8px 0}textarea{min-height:100px;resize:vertical}fieldset{border:0;padding:0;margin:0 0 18px}fieldset label{background:#151f2a;display:inline-flex;gap:6px;border:1px solid #364252;padding:10px 13px;border-radius:9px;margin:6px 4px 0 0;font-size:14px}input[type=checkbox]{accent-color:#7c9eff}button{background:#82a7ff;color:#091423;font-weight:700;border:0;width:100%;padding:15px;border-radius:10px;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}button.secondary{background:#1d2c40;color:#e9edf5;margin-top:10px}#source{max-height:170px;max-width:100%;display:block;margin:10px 0;border-radius:10px}#status{min-height:24px;white-space:pre-wrap;word-break:break-word}#results{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px}figure{margin:0;background:#141d29;padding:12px;border-radius:12px}figure img{width:100%;max-height:620px;object-fit:contain;display:block;border-radius:8px}figcaption{margin:10px 0;font-size:13px}small{color:#b3bdce;display:block}#empty{min-height:360px;border:1px dashed #3d4b60;border-radius:16px;display:grid;place-items:center;text-align:center;padding:30px;color:#b3bdce}.error{color:#ffb1b1}.ok{color:#b6edc2}#quote{font-size:18px;color:#fff}#consent{padding:12px;background:#151f2a;border-radius:10px}.hidden,[hidden]{display:none!important}@media(max-width:750px){main{grid-template-columns:1fr;gap:24px;padding:20px 17px}header{padding:16px}}
+main{max-width:1160px;margin:auto;padding:36px 22px;display:grid;grid-template-columns:minmax(290px,380px) 1fr;gap:35px}h1{font-size:27px;line-height:1.15;margin:0 0 20px}h2{font-size:19px;margin:0 0 15px}p{color:#b3bdce}label,legend{font-weight:600}input,textarea,select,button{font:inherit}textarea,input[type=text],input[type=email],input[type=password],select{display:block;width:100%;padding:12px;background:#101923;border:1px solid #435167;color:#e9edf5;border-radius:10px;margin:8px 0 18px}input[type=file]{max-width:100%;margin:8px 0}textarea{min-height:100px;resize:vertical}fieldset{border:0;padding:0;margin:0 0 18px}fieldset label{background:#151f2a;display:inline-flex;gap:6px;border:1px solid #364252;padding:10px 13px;border-radius:9px;margin:6px 4px 0 0;font-size:14px}input[type=checkbox]{accent-color:#7c9eff}button{background:#82a7ff;color:#091423;font-weight:700;border:0;width:100%;padding:15px;border-radius:10px;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}button.secondary{background:#1d2c40;color:#e9edf5;margin-top:10px}#source{max-height:170px;max-width:100%;display:block;margin:10px 0;border-radius:10px}#status{min-height:24px;white-space:pre-wrap;word-break:break-word}#results{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px}figure{margin:0;background:#141d29;padding:12px;border-radius:12px}figure img{width:100%;max-height:620px;object-fit:contain;display:block;border-radius:8px}figcaption{margin:10px 0;font-size:13px}small{color:#b3bdce;display:block}#empty{min-height:360px;border:1px dashed #3d4b60;border-radius:16px;display:grid;place-items:center;text-align:center;padding:30px;color:#b3bdce}.error{color:#ffb1b1}.ok{color:#b6edc2}#quote{font-size:18px;color:#fff}#loginPanel{background:#141d29;border:1px solid #435167;border-radius:12px;padding:16px;margin:0 0 20px}#loginPanel h2{margin:0 0 8px}#loginPanel p{margin:8px 0 12px}#loginStatus{margin:8px 0;min-height:24px}#sessionReady{margin:0 0 18px;color:#b6edc2;font-size:14px}input:focus-visible,button:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #82a7ff;outline-offset:3px}#consent{padding:12px;background:#151f2a;border-radius:10px}.hidden,[hidden]{display:none!important}@media(max-width:750px){main{grid-template-columns:1fr;gap:24px;padding:20px 17px}header{padding:16px}}
 </style>
 </head>
 <body><header><strong>NEXORA</strong><a href="/studio.html">Voltar ao estúdio</a></header>
 <main>
 <div><h1>Criativos inteligentes</h1>
 <p>Envie a foto do produto. O motor monta a peça publicitária completa, com direção visual e textos em português.</p>
+<section id="loginPanel" aria-labelledby="loginTitle">
+<h2 id="loginTitle">Acessar sua conta NEXORA</h2>
+<p>Entre com a conta que você já utiliza. A foto e os dados do criativo permanecem nesta página.</p>
+<form id="loginForm">
+<label for="loginEmail">E-mail da conta</label>
+<input id="loginEmail" name="email" type="email" autocomplete="username" placeholder="seu@email.com" required>
+<label for="loginPassword">Senha da conta</label>
+<input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+<button id="loginSubmit" type="submit">Entrar na NEXORA</button>
+<p id="loginStatus" role="status" aria-live="polite"></p>
+</form></section><p id="sessionReady" hidden>Conta conectada. Você já pode consultar o orçamento.</p>
 <form id="form">
 <label for="product">Foto original do produto</label>
 <input id="product" type="file" accept="image/jpeg,image/png,image/webp" required>
@@ -32,7 +43,7 @@ main{max-width:1160px;margin:auto;padding:36px 22px;display:grid;grid-template-c
 <p id="status" role="status" aria-live="polite"></p>
 <button id="generate" type="submit">Consultar orçamento</button>
 <div id="consent" hidden><p id="consentText"></p><button id="approve" type="button">Autorizar e gerar</button><button id="cancel" class="secondary" type="button">Cancelar</button></div>
-<small id="login" hidden>Sessão necessária. <a href="/index.html">Entrar na NEXORA</a> e retornar a esta página.</small>
+
 </form></div>
 <section><h2>Seus criativos</h2><div id="empty">As peças aparecem aqui após a geração. Confira os detalhes da foto, o texto e o contato antes de publicar.</div><div id="results"></div></section>
 </main><script type="module" src="/creative-intelligence-ui.mjs"></script></body></html>

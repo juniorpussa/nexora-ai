@@ -1,23 +1,68 @@
 import {FORMATS,specification} from "./creative-intelligence.mjs";
+import {createNexoraAuth} from "./creative-intelligence-auth.mjs";
 const $=id=>document.getElementById(id);
 const form=$("form");let current=null, busy=false, sourceVersion=0, objectUrls=[];
 const msg=(message,kind="")=>{$("status").textContent=message;$("status").className=kind;};
 const formats=()=>[...form.querySelectorAll("input[name=format]:checked")].map(x=>x.value);
 const usd=x=>"US$ "+x.toFixed(2).replace(".",",");
-function token(){
-  try{for(let i=0;i<localStorage.length;i++){
-    const k=localStorage.key(i);
-    if(/^sb-.*-auth-token$/.test(k)){
-      const s=JSON.parse(localStorage.getItem(k));if(s?.access_token)return s.access_token;
-    }
-  }}catch(_){}
-  return "";
+// Standalone auth: never navigate to the legacy modal or lose the selected photo.
+let loginBusy=false,needsReauth=false,sdkPromise=null,authRevision=0;
+function loadSdk(){
+  if(window.supabase?.createClient)return Promise.resolve(window.supabase);
+  if(!sdkPromise)sdkPromise=new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+    script.async=true;
+    const timeout=setTimeout(()=>{script.remove();reject(Error("A autenticação demorou demais para carregar."));},15000);
+    script.onload=()=>{clearTimeout(timeout);if(window.supabase?.createClient)resolve(window.supabase);else reject(Error("Autenticação indisponível."));};
+    script.onerror=()=>{clearTimeout(timeout);script.remove();reject(Error("Não foi possível carregar a autenticação."));};
+    document.head.append(script);
+  }).catch(error=>{sdkPromise=null;throw error;});
+  return sdkPromise;
+}
+const auth=createNexoraAuth({fetchImpl:(...args)=>fetch(...args),loadSdk});
+function loginStatus(message,kind=""){
+  $("loginStatus").textContent=message;$("loginStatus").className=kind;
+}
+function showLogin(message,focus=false){
+  needsReauth=true;
+  $("loginPanel").hidden=false;$("sessionReady").hidden=true;
+  if(message)loginStatus(message,"error");
+  if(focus)$("loginEmail").focus();
+}
+function connected(){
+  needsReauth=false;
+  $("loginPanel").hidden=true;$("sessionReady").hidden=false;
+  loginStatus("");
+}
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(loginBusy||busy)return;
+  const email=$("loginEmail").value.trim(),password=$("loginPassword").value;
+  if(!email||!password)return;
+  loginBusy=true;authRevision++;$("loginSubmit").disabled=true;$("generate").disabled=true;
+  loginStatus("Conectando à sua conta…");
+  // The password is retained only for the duration of this sign-in call.
+  $("loginPassword").value="";
+  try{
+    await auth.signIn(email,password);
+    connected();msg("Conta conectada. Consulte o orçamento quando estiver pronto.","ok");
+  }catch(error){showLogin(error.message,true);}
+  finally{loginBusy=false;$("loginSubmit").disabled=false;invalidate();}
+});
+async function restoreSession(){
+  const revision=authRevision;
+  try{
+    const access=await auth.getAccessToken();
+    if(revision!==authRevision)return;
+    if(access)connected();
+    else showLogin("");
+  }catch(error){if(revision===authRevision)showLogin(error.message);}
 }
 function invalidate(){
   current=null;$("consent").hidden=true;
   const spec=specification(formats(),$("quality").value);
   $("quote").textContent=spec?usd(spec.totalUsd)+" por "+spec.formats.length+" criativo(s)":"Selecione um formato.";
-  $("generate").disabled=!spec||busy;
+  $("generate").disabled=!spec||busy||loginBusy;
 }
 function lock(on){
   busy=on;
@@ -33,11 +78,14 @@ async function sourceData(file){
   return data;
 }
 async function request(body,paid=false){
-  const access=token();
-  if(!access){$("login").hidden=false;throw Error("Entre na sua conta NEXORA antes de continuar.");}
+  let access="";
+  if(!needsReauth){
+    try{access=await auth.getAccessToken();}catch(error){showLogin(error.message,true);throw error;}
+  }
+  if(!access){showLogin("Entre com sua conta NEXORA antes de continuar.",true);throw Error("Entre na sua conta NEXORA antes de continuar.");}
   const res=await fetch("/api/creative-studio",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access,...(paid?{"x-nx-intent":"user"}:{})},body:JSON.stringify(body)});
   const data=await res.json().catch(()=>({}));
-  if(res.status===401)$("login").hidden=false;
+  if(res.status===401)showLogin("Sua sessão expirou. Entre novamente.",true);
   if(!res.ok||!data.ok){const e=Error(data.code||"Falha HTTP "+res.status);e.estimate=data.charged;throw e;}
   return data;
 }
@@ -49,7 +97,7 @@ $("product").addEventListener("change",async()=>{
 form.addEventListener("input",invalidate);form.addEventListener("change",invalidate);
 $("cancel").onclick=()=>{invalidate();msg("Nenhuma geração enviada.");};
 form.addEventListener("submit",async e=>{
-  e.preventDefault();if(busy)return;
+  e.preventDefault();if(busy||loginBusy)return;
   const spec=specification(formats(),$("quality").value);if(!spec)return;
   lock(true);msg("Consultando a configuração e o limite da conta…");
   try{
@@ -110,3 +158,4 @@ $("approve").onclick=async()=>{
   lock(false);msg(finished+" peça(s) entregue(s). Estimativa de geração: "+usd(estimated)+". Revise produto, português e contato antes de publicar.","ok");
 };
 invalidate();
+restoreSession();
