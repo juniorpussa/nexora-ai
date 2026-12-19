@@ -57,11 +57,12 @@ test("exact export sizes, price presets and a text-free scene prompt with the ex
   for(const f of fmts){
     const [gw,gh]=c.GEN_SIZES[f],[w,h]=c.FORMATS[f];
     assert.equal(gw%16,0);assert.equal(gh%16,0);assert(Math.abs(gw/gh-w/h)<1e-3,f+" ratio");
-    const p=c.providerPayload({format:f,quality:"premium",reference:PNG,brief:"black",product:{name:"Tênis X"}});
+    const p=c.providerPayload({format:f,quality:"premium",reference:PNG,brief:"black",product:{name:"Tênis X"},texts:{headline:"Pisada de campeão",subheadline:"Conforto que acompanha você",cta:"Garanta o seu"},inset:true});
     assert.deepEqual(p.image_size,{width:gw,height:gh});assert.deepEqual(p.image_urls,[PNG]);assert.equal(p.quality,"high");assert.equal(p.num_images,1);assert.equal(p.background,"opaque");assert.equal(p.sync_mode,true);
     assert.equal(p.aspect_ratio,undefined);assert.equal(p.resolution,undefined);
-    assert.match(p.prompt,/NO TEXT/);assert.match(p.prompt,/Sony A7 IV/);assert.match(p.prompt,/85mm f\/1\.4/);assert.match(p.prompt,/never floats/);assert.match(p.prompt,/negative space/i);assert.match(p.prompt,/Tênis X/);
-    assert(!/whatsapp|call to action|headline typography:/i.test(p.prompt.replace(/headline typography/gi,"")),"no contact/CTA drawing in the image prompt");
+    assert.match(p.prompt,/Sony A7 IV/);assert.match(p.prompt,/85mm f\/1\.4/);assert.match(p.prompt,/never floats/);assert.match(p.prompt,/Tênis X/);
+    assert.match(p.prompt,/Pisada de campeão/);assert.match(p.prompt,/Conforto que acompanha você/);assert.match(p.prompt,/Garanta o seu/);assert.match(p.prompt,/INSET: include/);assert.match(p.prompt,/Brazilian Portuguese/);
+    assert(!/whatsapp|link na bio|NO TEXT/i.test(p.prompt),"native poster: no contact button, no text-free instruction");
   }
   assert.equal(c.providerPayload({format:"1:1",quality:"economica",reference:PNG}).quality,"medium");
 });
@@ -86,7 +87,7 @@ test("valid generation uses one request; duplicate cannot charge again",async()=
   const r=await post(generate);
   assert.equal(r.status,200,JSON.stringify(r.data));assert.equal(r.data.imageDataUrl,PNG);
   assert.equal(r.data.manualReviewRequired,true);assert.equal(r.data.chargedKind,"estimated_public_table");
-  assert.equal(calls.length,1);assert.equal(calls[0].url,"https://fal.run/openai/gpt-image-2/edit");assert.deepEqual(calls[0].body.image_size,{width:1008,height:1792});assert.equal(r.data.textFree,true);
+  assert.equal(calls.length,1);assert.equal(calls[0].url,"https://fal.run/openai/gpt-image-2/edit");assert.deepEqual(calls[0].body.image_size,{width:1008,height:1792});assert.equal(r.data.nativePoster,true);
   assert.equal(rows[0].status,"done");
   assert.notEqual((await post(generate)).status,200);assert.equal(calls.length,1);
 });
@@ -173,23 +174,31 @@ test("copy rules and local fallback",async()=>{
   assert.equal(good.headline.length,70);
   const l=c.localCopy({name:"Relógio Prime"});assert.match(l.headline,/Relógio Prime/);assert.equal(c.copyIssue(l.cta),"");
 });
-test("canvas layout: all formats, wrapping and fitting",async()=>{
-  const k=await import("../creative-intelligence-canvas.mjs");
-  for(const [f,[w,h]] of Object.entries({"9:16":[1080,1920],"4:5":[1080,1350],"1:1":[1080,1080],"16:9":[1920,1080]})){
-    const L=k.layoutFor(f);assert.equal(L.w,w);assert.equal(L.h,h);
-    assert(L.text.x>=w*.04&&L.text.x+L.text.w<=w*.96,f+" text margins");assert(L.text.y>=h*.05,f+" text top");
-    assert(L.card.x+L.card.w<w&&L.card.y+L.card.h<=h*.99,f+" card inside");
-    assert(L.text.y+L.text.h<L.card.y||f==="16:9","text above the card");
-  }
-  assert.equal(k.layoutFor("2:3"),null);
-  const m=t=>t.length*10,lines=k.wrapLines(m,"uma frase bem longa para quebrar",120);
-  assert(lines.length>=3&&lines.every(l=>m(l)<=120||!l.includes(" ")));
-  assert.deepEqual(k.wrapLines(m,"",100),[]);
-  // fitText shrinks until the block fits
-  const ctx={font:"",measureText(t){const size=Number(/(\d+)px/.exec(this.font)[1]);return {width:t.length*size*.6};}};
-  const fit=k.fitText(ctx,"HEADLINE PERSUASIVA MUITO LONGA DEMAIS",{weight:900,max:120,min:30,maxW:600,maxH:300,maxLines:3});
-  assert(fit.size<120&&fit.lines.length<=3&&fit.lines.length*fit.size*fit.lineHeight<=300);
-  assert.deepEqual(Object.keys(k.STYLES),["brush","box","glass","clean"]);
+test("native poster: no Canvas text renderer remains and retext edits only the typography",async()=>{
+  const fs=require("node:fs"),read=f=>fs.readFileSync(require.resolve("../"+f),"utf8");
+  assert(!fs.existsSync(require.resolve("../creative-intelligence.mjs").replace("creative-intelligence.mjs","creative-intelligence-canvas.mjs")),"canvas compositor removed");
+  const ui=read("creative-intelligence-ui.mjs"),html=read("creative-intelligence.html");
+  assert(!/drawCreative|fillText|strokeText|quadraticCurveTo|loadEditorialFonts/.test(ui),"UI draws no text/shapes");
+  assert(/Gerar Criativo Agora/.test(html+ui)&&/Atualizar Texto na Arte/.test(html+ui)&&/Baixar PNG Full HD/.test(html));
+  for(const f of [html,ui]) assert(/\?v=5/.test(f),"cache-busting v=5");
+  const c=await import("../creative-intelligence.mjs");
+  const rp=c.retextPayload({format:"9:16",quality:"premium",image:PNG,texts:{headline:"Novo título",cta:"Compre já"}});
+  assert.deepEqual(rp.image_urls,[PNG]);assert.deepEqual(rp.image_size,{width:1008,height:1792});
+  assert.match(rp.prompt,/Change ONLY the typography/);assert.match(rp.prompt,/Novo título/);assert.match(rp.prompt,/Compre já/);
+});
+test("retext: paid-intent, forbidden text and one provider call on the generated image",async()=>{
+  const runId="42345678-1234-1234-1234-123456789abc";
+  const rt={action:"creative-retext",quality:"premium",fmt:"9:16",runId,stepKey:runId+"_rt",authorizedUsd:.25,imageDataUrl:PNG,texts:{headline:"Novo título",subheadline:"",cta:"Compre já"}};
+  const before=calls.length;
+  assert.equal((await post(rt,false)).status,412);
+  assert.equal((await post({...rt,texts:{headline:"Só hoje R$ 9,90",cta:"x"}})).status,400);
+  assert.equal((await post({...rt,authorizedUsd:.07})).status,412);
+  assert.equal(calls.length,before);
+  failure=false;const ok=await post(rt);
+  assert.equal(ok.status,200,JSON.stringify(ok.data));assert.equal(calls.length,before+1);
+  assert.equal(calls[calls.length-1].url,"https://fal.run/openai/gpt-image-2/edit");
+  assert.deepEqual(calls[calls.length-1].body.image_urls,[PNG]);assert.match(calls[calls.length-1].body.prompt,/Change ONLY the typography/);
+  assert.notEqual((await post(rt)).status,200);assert.equal(calls.length,before+1);
 });
 
 test("bridge infers the niche locally from the product name (read-only, no network)",()=>{
@@ -199,16 +208,4 @@ test("bridge infers the niche locally from the product name (read-only, no netwo
   assert.equal(inferNiche("Produto Qualquer"),"");assert.equal(inferNiche(""),"");assert.equal(inferNiche(null),"");
   const src=require("node:fs").readFileSync(require.resolve("../creative-intelligence-bridge.js"),"utf8");
   assert(!/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket/.test(src),"bridge must not use the network");
-});
-test("editorial fonts are self-hosted, licensed and wired before the canvas draws",()=>{
-  const fs=require("node:fs"),read=f=>fs.readFileSync(require.resolve("../"+f),"utf8");
-  const css=read("fonts/fonts.css");
-  for(const fam of ["Montserrat","Playfair Display"]) assert(css.includes("font-family:'"+fam+"'"),fam);
-  for(const m of css.matchAll(/url\(([^)]+\.woff2)\)/g)) assert(fs.statSync(require.resolve("../fonts/"+m[1])).size>10000,m[1]);
-  assert(fs.existsSync(require.resolve("../fonts/LICENSE-OFL.txt")));
-  const html=read("creative-intelligence.html"),ui=read("creative-intelligence-ui.mjs"),cv=read("creative-intelligence-canvas.mjs");
-  assert(html.includes('href="/fonts/fonts.css'));assert(!/fonts\.googleapis|fonts\.gstatic/.test(html+ui+cv),"no third-party font host at runtime");
-  assert(/loadEditorialFonts/.test(ui)&&/await fontsReady/.test(ui),"export waits for fonts");
-  assert(/FONT_SERIF/.test(cv)&&/Playfair Display/.test(cv));
-  for(const f of [html,ui,cv]) assert(/\?v=4/.test(f),"cache-busting v=4");
 });

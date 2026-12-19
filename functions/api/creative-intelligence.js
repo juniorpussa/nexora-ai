@@ -1,6 +1,6 @@
 // NEXORA — isolated creative intelligence pilot for authorized administrators.
 // No edits to legacy studio, video, credit or checkout routes.
-import { MODEL as CI_MODEL, specification as ciSpec, creativeDetails, providerPayload, productInfo, sanitizeCopy, COPY_LIMITS, COPY_ESTIMATE_USD } from "../../creative-intelligence.mjs";
+import { MODEL as CI_MODEL, specification as ciSpec, creativeDetails, providerPayload, retextPayload, textsOf, copyIssue, productInfo, sanitizeCopy, COPY_LIMITS, COPY_ESTIMATE_USD } from "../../creative-intelligence.mjs";
 const FAL_BASE="https://fal.run";
 // Prior provider history stays readable; the only generation endpoint is CI_MODEL.
 const CREATIVE_HISTORY_MODELS=Object.freeze({"blackforestlabs/flux-3/edit-image":"blackforestlabs/flux-3","fal-ai/nano-banana-2/edit":"fal-ai/nano-banana-2",[CI_MODEL]:"openai/gpt-image-2"});
@@ -159,6 +159,7 @@ async function creativeDiagnostic(env,user){
 }
 async function creativeGenerate(env,uid,body) {
   const spec=ciSpec(body.formats,body.quality), details=creativeDetails(body);
+  if(Object.values(textsOf(body.texts)).some(copyIssue)) return fail("TEXTO_PROIBIDO",400);
   const runId=String(body.runId||""), stepKey=String(body.stepKey||"");
   if(!spec || !spec.formats.includes(body.fmt) || !details || !KEY_RX.test(runId) ||
      stepKey!==runId+"_"+spec.formats.indexOf(body.fmt) || !KEY_RX.test(stepKey)) return fail("BRIEF_INVALIDO",400);
@@ -173,7 +174,7 @@ async function creativeGenerate(env,uid,body) {
   let r,data;
   try{
     r=await fetch(FAL_BASE+"/"+CI_MODEL,{method:"POST",headers:{Authorization:"Key "+env.FAL_KEY,"Content-Type":"application/json"},
-      body:JSON.stringify(providerPayload({format:body.fmt,quality:body.quality,brief:details.brief,product:details.product,reference:ref.value})),signal:AbortSignal.timeout(180000)});
+      body:JSON.stringify(providerPayload({format:body.fmt,quality:body.quality,brief:details.brief,product:details.product,reference:ref.value,texts:textsOf(body.texts),inset:body.inset===true})),signal:AbortSignal.timeout(180000)});
     data=await r.json().catch(()=>null);
   }catch(_){await settle(env,rsv.rowId,"failed");return fail("PROVEDOR_TIMEOUT",504,uncertain);}
   // Provider errors can be ambiguous: reserve the estimate rather than claiming zero spend.
@@ -184,7 +185,7 @@ async function creativeGenerate(env,uid,body) {
   if(typeof returned==="string" && DATA_RX.test(returned) && returned.length*0.75<=MAX_OUT_BYTES){
     await settle(env,rsv.rowId,"done",est);
     return json({ok:true,charged:est,chargedKind:"estimated_public_table",model:CI_MODEL,fmt:body.fmt,
-      imageDataUrl:returned,manualReviewRequired:true,textFree:true,promptVersion:"intelligence-v3-scene"});
+      imageDataUrl:returned,manualReviewRequired:true,textFree:false,nativePoster:true,promptVersion:"intelligence-v4-native-poster"});
   }
   let url;
   try{url=new URL(returned);}catch(_){}
@@ -207,8 +208,62 @@ async function creativeGenerate(env,uid,body) {
   }catch(_){await settle(env,rsv.rowId,"failed");return fail("SAIDA_INVALIDA",502,uncertain);}
   await settle(env,rsv.rowId,"done",est);
   return json({ok:true,charged:est,chargedKind:"estimated_public_table",model:CI_MODEL,fmt:body.fmt,
-    imageDataUrl:image,manualReviewRequired:true,textFree:true,promptVersion:"intelligence-v3-scene"});
+    imageDataUrl:image,manualReviewRequired:true,textFree:false,nativePoster:true,promptVersion:"intelligence-v4-native-poster"});
 }
+
+async function creativeRetext(env,uid,body) {
+  const spec=ciSpec([body.fmt],body.quality);
+  if(Object.values(textsOf(body.texts)).some(copyIssue)) return fail("TEXTO_PROIBIDO",400);
+  const runId=String(body.runId||""), stepKey=String(body.stepKey||"");
+  if(!spec || !KEY_RX.test(runId) || !KEY_RX.test(stepKey) || stepKey===runId || !body.texts || typeof body.texts!=="object") return fail("BRIEF_INVALIDO",400);
+  if(typeof body.authorizedUsd!=="number" || body.authorizedUsd!==spec.totalUsd) return fail("APPROVED_LIMIT",412);
+  if(!env.FAL_KEY) return fail("FAL_NAO_CONFIGURADO",503);
+  const ref=parseImageInput(body.imageDataUrl,"IMG");
+  if(ref.error) return fail(ref.error,400);
+  const est=spec.perImageUsd;
+  const rsv=await reserve(env,uid,{stepKey,runId,kind:"retext",model:CI_MODEL,est,totalsFn:creativeTotals,approvedUsd:spec.totalUsd});
+  if(!rsv.ok) return fail(rsv.code,rsv.status);
+  const uncertain={charged:est,chargedKind:"estimated_reserved",retryAutomatically:false};
+  let r,data;
+  try{
+    r=await fetch(FAL_BASE+"/"+CI_MODEL,{method:"POST",headers:{Authorization:"Key "+env.FAL_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify(retextPayload({format:body.fmt,quality:body.quality,image:ref.value,texts:textsOf(body.texts)})),signal:AbortSignal.timeout(180000)});
+    data=await r.json().catch(()=>null);
+  }catch(_){await settle(env,rsv.rowId,"failed");return fail("PROVEDOR_TIMEOUT",504,uncertain);}
+  // Provider errors can be ambiguous: reserve the estimate rather than claiming zero spend.
+  if(!r.ok||!data?.images?.[0]?.url){
+    await settle(env,rsv.rowId,"failed");return fail("PROVEDOR_FALHOU",502,{...uncertain,providerStatus:r.status,errorType:providerErrorType(data,r.headers.get("x-fal-error-type"))});
+  }
+  const returned=data.images[0].url;
+  if(typeof returned==="string" && DATA_RX.test(returned) && returned.length*0.75<=MAX_OUT_BYTES){
+    await settle(env,rsv.rowId,"done",est);
+    return json({ok:true,charged:est,chargedKind:"estimated_public_table",model:CI_MODEL,fmt:body.fmt,
+      imageDataUrl:returned,manualReviewRequired:true,textFree:false,nativePoster:true,promptVersion:"intelligence-v4-retext"});
+  }
+  let url;
+  try{url=new URL(returned);}catch(_){}
+  if(!url || url.protocol!=="https:" || !(url.hostname==="fal.media"||url.hostname.endsWith(".fal.media")) ||
+    url.username || url.password || url.port){
+    await settle(env,rsv.rowId,"failed");return fail("SAIDA_INVALIDA",502,uncertain);
+  }
+  let image;
+  try{
+    const out=await fetch(url.href,{redirect:"error",signal:AbortSignal.timeout(45000)});
+    const mime=(out.headers.get("content-type")||"").split(";")[0];
+    if(!out.ok||!["image/png","image/jpeg","image/webp"].includes(mime)) throw Error("image");
+    const size=Number(out.headers.get("content-length")||0);
+    if(size>MAX_OUT_BYTES) throw Error("size");
+    const reader=out.body.getReader();let length=0;const chunks=[];
+    while(true){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>MAX_OUT_BYTES){await reader.cancel();throw Error("size");}chunks.push(value);}
+    if(!length)throw Error("empty");
+    const bytes=new Uint8Array(length);let i=0;for(const chunk of chunks){bytes.set(chunk,i);i+=chunk.length;}
+    image="data:"+mime+";base64,"+b64(bytes.buffer);
+  }catch(_){await settle(env,rsv.rowId,"failed");return fail("SAIDA_INVALIDA",502,uncertain);}
+  await settle(env,rsv.rowId,"done",est);
+  return json({ok:true,charged:est,chargedKind:"estimated_public_table",model:CI_MODEL,fmt:body.fmt,
+    imageDataUrl:image,manualReviewRequired:true,textFree:false,nativePoster:true,promptVersion:"intelligence-v4-retext"});
+}
+
 
 // AI copy (PT-BR) for the editable canvas text. Text only: the product image is never sent.
 const COPY_MODEL_DEFAULT="google/gemini-3.1-flash-lite";
@@ -270,7 +325,7 @@ export async function onRequestPost({request,env}){
   let body;
   try{const text=await request.text();if(text.length>MAX_REQ)return fail("PAYLOAD_GRANDE",413);body=JSON.parse(text);}catch(_){return fail("JSON_INVALIDO",400);}
   const action=String(body?.action||"");
-  if(!["creative-status","creative-quote","creative-generate","creative-diagnostic","creative-copy"].includes(action))return fail("ACAO_INVALIDA",400);
+  if(!["creative-status","creative-quote","creative-generate","creative-diagnostic","creative-copy","creative-retext"].includes(action))return fail("ACAO_INVALIDA",400);
   try{
     const user=await authUser(env,request);
     if(!user)return fail("NAO_AUTENTICADO",401);
@@ -278,9 +333,10 @@ export async function onRequestPost({request,env}){
     if(action==="creative-status")return await status(env,user);
     if(action==="creative-diagnostic")return await creativeDiagnostic(env,user);
     if(env.CREATIVE_STUDIO_ENABLED!=="1")return fail("STUDIO_DISABLED",403);
-    if((action==="creative-generate"||action==="creative-copy")&&request.headers.get("x-nx-intent")!=="user")return fail("PAID_NOT_AUTHORIZED",412);
+    if((action==="creative-generate"||action==="creative-copy"||action==="creative-retext")&&request.headers.get("x-nx-intent")!=="user")return fail("PAID_NOT_AUTHORIZED",412);
     if(action==="creative-quote")return await creativeQuote(env,user.id,body);
     if(action==="creative-copy")return await creativeCopy(env,user.id,body);
+    if(action==="creative-retext")return await creativeRetext(env,user.id,body);
     return await creativeGenerate(env,user.id,body);
   }catch(e){return fail(e?.code==="LEDGER_UNAVAILABLE"?"LEDGER_UNAVAILABLE":"ERRO_INTERNO",e?.code==="LEDGER_UNAVAILABLE"?503:500);}
 }

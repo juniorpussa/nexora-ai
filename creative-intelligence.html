@@ -3,9 +3,6 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>NEXORA · Criativos inteligentes</title>
-<link rel="preload" href="/fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/playfair-display-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/fonts/fonts.css?v=1">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b1017;color:#e9edf5;font:15px/1.5 system-ui,sans-serif}
 header{border-bottom:1px solid #28313f;padding:20px max(22px,calc((100vw - 1240px)/2));display:flex;gap:16px;align-items:center;justify-content:space-between}header strong{letter-spacing:.12em}header a,a{color:#aec8ff}
@@ -16,15 +13,15 @@ button{background:#82a7ff;color:#091423;font-weight:700;border:0;width:100%;padd
 #source{max-height:130px;max-width:100%;display:block;margin:8px 0;border-radius:10px;background:#fff}#status{min-height:24px;white-space:pre-wrap;word-break:break-word}small{color:#b3bdce;display:block}
 .error{color:#ffb1b1}.ok{color:#b6edc2}#quote{font-size:18px;color:#fff}#loginPanel{background:#141d29;border:1px solid #435167;border-radius:12px;padding:16px;margin:0 0 20px}#loginPanel h2{margin:0 0 8px}#loginPanel p{margin:8px 0 12px}#loginStatus{margin:8px 0;min-height:24px}#sessionReady{margin:0 0 18px;color:#b6edc2;font-size:14px}
 input:focus-visible,button:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #82a7ff;outline-offset:3px}#consent{padding:12px;background:#151f2a;border-radius:10px;margin-top:10px}.hidden,[hidden]{display:none!important}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stage{background:#141d29;border-radius:14px;padding:14px;text-align:center}#canvas{max-width:100%;max-height:74vh;width:auto;height:auto;border-radius:8px;background:#1b2432}#sceneNote{font-size:13px;min-height:20px}.dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.dl button{margin:0}.check{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;font-weight:600}.check input{width:auto;margin:0}
-html.embed header,html.embed #useNexora{display:none!important}html.embed body{background:#0b1017}html.embed main{padding:16px 16px 24px}html.embed #canvas{max-height:80vh}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stage{background:#141d29;border-radius:14px;padding:14px;text-align:center}#poster{max-width:100%;max-height:74vh;width:auto;height:auto;border-radius:8px;background:#1b2432}#placeholder{color:#8794a8;padding:60px 12px}#sceneNote{font-size:13px;min-height:20px}.dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.dl button{margin:0}.check{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;font-weight:600}.check input{width:auto;margin:0}
+html.embed header,html.embed #useNexora{display:none!important}html.embed body{background:#0b1017}html.embed main{padding:16px 16px 24px}html.embed #poster{max-height:80vh}
 @media(max-width:750px){main{grid-template-columns:1fr;gap:24px;padding:20px 17px}header{padding:16px}.row,.dl{grid-template-columns:1fr}}
 </style>
 </head>
 <body><header><strong>NEXORA</strong><a href="/">Voltar ao estúdio</a></header>
 <main>
 <div><h1>Criativos inteligentes</h1>
-<p>Foto do produto → cena publicitária (GPT Image) → textos persuasivos editáveis em tempo real → PNG Full HD sem marca d’água.</p>
+<p>Foto do produto → pôster publicitário completo gerado pelo GPT Image (modelo, cenário, tipografia e CTA) → PNG Full HD sem marca d’água.</p>
 <section id="loginPanel" aria-labelledby="loginTitle">
 <h2 id="loginTitle">Acessar sua conta NEXORA</h2>
 <p>Entre com a conta que você já utiliza. A foto e os dados do criativo permanecem nesta página.</p>
@@ -49,35 +46,22 @@ html.embed header,html.embed #useNexora{display:none!important}html.embed body{b
 <div><label for="pvisual">Descrição visual</label><input id="pvisual" type="text" maxlength="400" placeholder="Ex.: laço, tecido liso"></div></div>
 <label for="brief">Preferências para a cena (opcional)</label>
 <textarea id="brief" maxlength="6000" placeholder="Ex.: luz de fim de tarde, ambiente sofisticado. Em branco = direção automática."></textarea>
-<h3>2 · Cena (cobrança estimada)</h3>
-<fieldset><legend>Formatos (exportação exata)</legend>
-<label><input type="checkbox" name="format" value="9:16" checked>9:16 · 1080×1920</label>
-<label><input type="checkbox" name="format" value="4:5">4:5 · 1080×1350</label>
-<label><input type="checkbox" name="format" value="1:1">1:1 · 1080×1080</label>
-<label><input type="checkbox" name="format" value="16:9">16:9 · 1920×1080</label></fieldset>
-<label for="quality">Qualidade · GPT Image 2 via fal.ai</label>
-<select id="quality"><option value="premium">Premium · alta</option><option value="economica">Econômica · média</option></select>
-<p id="quote"></p><small>Estimativa por teto de tabela do fornecedor, uma geração por formato. A cena sai sem texto; editar textos depois não gera nova cobrança. Sem reenvios automáticos. A fidelidade do produto exige revisão visual.</small>
-<p id="status" role="status" aria-live="polite"></p>
-<button id="generate" type="submit">Consultar orçamento</button>
-<div id="consent" hidden><p id="consentText"></p><button id="approve" type="button">Autorizar e gerar</button><button id="cancel" class="secondary" type="button">Cancelar</button></div>
-<h3>3 · Textos (edição livre)</h3>
+<h3>2 · Formato</h3>
+<div class="row"><div><label for="fmt">Formato (exportação Full HD)</label><select id="fmt"><option value="9:16">9:16 · 1080×1920</option><option value="4:5">4:5 · 1080×1350</option><option value="1:1">1:1 · 1080×1080</option><option value="16:9">16:9 · 1920×1080</option></select></div>
+<div><label for="quality">Qualidade · GPT Image 2</label><select id="quality"><option value="premium">Premium · alta</option><option value="economica">Econômica · média</option></select></div></div>
+<h3>3 · Textos da arte (edite à vontade)</h3>
 <button id="aiCopy" class="secondary" type="button">Sugerir textos com IA (≈ US$ 0,01)</button>
 <label for="tHeadline">Headline</label><input id="tHeadline" type="text" maxlength="70">
-<label for="tSub">Subheadline</label><input id="tSub" type="text" maxlength="110">
-<label for="tCaption">Micro-legenda do inset</label><input id="tCaption" type="text" maxlength="40">
-<label for="tCta">Texto da CTA</label><input id="tCta" type="text" maxlength="32">
-<h3>4 · Estilo</h3>
-<div class="row"><div><label for="style">Destaque</label><select id="style"><option value="brush">Faixa Brush Stroke</option><option value="box">Caixa Editorial</option><option value="glass">Glassmorphism</option><option value="clean">Limpo</option></select></div>
-<div><label for="palette">Paleta</label><select id="palette"><option value="ouro">Ouro</option><option value="coral">Coral</option><option value="oceano">Oceano</option><option value="esmeralda">Esmeralda</option><option value="grafite">Grafite</option></select></div></div>
-<label class="check" style="justify-content:flex-start"><input id="inset" type="checkbox" checked>Card Inset com o produto original e seta</label>
+<label for="tSub">Subheadline / benefício</label><input id="tSub" type="text" maxlength="110">
+<label for="tCta">Frase de CTA (livre)</label><input id="tCta" type="text" maxlength="32">
+<label class="check" style="justify-content:flex-start"><input id="inset" type="checkbox" checked>Inset discreto com o acabamento do produto original</label>
+<p id="status" role="status" aria-live="polite"></p>
+<button id="generate" type="submit">✨ Gerar Criativo Agora</button>
+<small>O pôster inteiro (modelo, cenário, tipografia e CTA) é gerado pelo GPT Image. Valor estimado por tabela do fornecedor; sem reenvio automático. Confira produto e português antes de baixar.</small>
 </form></div>
-<section><h2>Pré-visualização em tempo real</h2>
-<div class="stage"><label for="viewFmt" style="display:block;text-align:left">Formato em edição</label>
-<select id="viewFmt"><option value="9:16">9:16</option><option value="4:5">4:5</option><option value="1:1">1:1</option><option value="16:9">16:9</option></select>
-<canvas id="canvas" width="1080" height="1920" aria-label="Pré-visualização do criativo"></canvas>
+<section><h2>Pré-visualização</h2>
+<div class="stage"><div id="posterWrap"><img id="poster" alt="Criativo gerado pelo GPT Image" hidden><p id="placeholder">O criativo gerado aparece aqui, no formato exato escolhido.</p></div>
 <p id="sceneNote"></p>
-<label class="check"><input id="reviewed" type="checkbox">Conferi produto, português e textos</label>
-<div class="dl"><button id="dlOne" type="button" disabled>Baixar PNG deste formato</button><button id="dlAll" class="secondary" type="button" disabled>Baixar todos os formatos</button></div>
+<div class="dl"><button id="retext" type="button" disabled>🔄 Atualizar Texto na Arte</button><button id="dlOne" type="button" disabled>Baixar PNG Full HD</button></div>
 </div></section>
-</main><script type="module" src="/creative-intelligence-ui.mjs?v=4"></script></body></html>
+</main><script type="module" src="/creative-intelligence-ui.mjs?v=5"></script></body></html>

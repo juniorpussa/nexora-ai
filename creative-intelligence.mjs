@@ -1,6 +1,5 @@
 // Independent integrated static-ad module; no video or legacy rendering changes.
-// Pipeline: GPT Image (fal.ai) renders a text-free campaign scene once per format;
-// all typography is drawn afterwards in Canvas 2D (free, instant, editable).
+// Pipeline: GPT Image (fal.ai) renders the complete poster (scene + typography + inset) natively.
 export const MODEL = "openai/gpt-image-2/edit";
 export const MODEL_LABEL = "GPT Image 2";
 // Export size (exact, Full HD) and native generation size (both edges multiples of 16, same aspect ratio).
@@ -29,29 +28,54 @@ export function creativeDetails(body) {
   // An empty brief means automatic art direction based on the reference.
   return {brief,product:productInfo(body.product)};
 }
-// Where the clean negative space for the text must be left by the scene (fractions of the frame).
-const NEGATIVE_SPACE = {
-  "9:16":"the TOP 36% of the frame must be calm, uncluttered negative space (soft out-of-focus background) reserved for headline typography; place the hero subject in the central band between 40% and 68% of the height; keep the bottom 22% calm",
-  "4:5":"the TOP 32% of the frame must be calm, uncluttered negative space reserved for headline typography; place the hero subject in the central band between 36% and 70% of the height; keep the bottom 20% calm",
-  "1:1":"the TOP 30% of the frame must be calm, uncluttered negative space reserved for headline typography; place the hero subject in the central band between 34% and 72% of the height",
-  "16:9":"the LEFT 45% of the frame must be calm, uncluttered negative space reserved for headline typography; place the hero subject on the right half, between 52% and 92% of the width"
+// Native poster: GPT Image renders the whole advertisement (scene + typography + optional inset).
+const LAYOUT = {
+  "9:16":"vertical poster: headline block in the upper third inside safe margins, hero subject in the central band, CTA phrase in the lower third (keep the bottom 12% and top 8% free of text for platform interface)",
+  "4:5":"portrait poster: headline block in the upper third, hero subject centered, CTA phrase in the lower third, generous safe margins",
+  "1:1":"square poster: headline block at the top, hero subject centered, CTA phrase at the bottom, generous safe margins",
+  "16:9":"landscape poster: headline and subheadline on the left 45% over a calm area, hero subject on the right half, CTA phrase at the lower left"
 };
-export function buildScenePrompt({format,brief="",product={}}) {
+const q=t=>JSON.stringify(String(t||"").replace(/["“”]/g,"'"));
+export const textsOf=t=>{const o=t&&typeof t==="object"?t:{};return {headline:clean(o.headline,COPY_LIMITS.headline),subheadline:clean(o.subheadline,COPY_LIMITS.subheadline),cta:clean(o.cta,COPY_LIMITS.cta)};};
+function typographyBlock(t){
+  const lines=[];
+  if(t.headline) lines.push("HEADLINE (largest, bold): "+q(t.headline));
+  if(t.subheadline) lines.push("SUBHEADLINE (smaller, elegant): "+q(t.subheadline));
+  if(t.cta) lines.push("CTA phrase (a plain phrase, no button, no icon): "+q(t.cta));
+  if(!lines.length) return "TYPOGRAPHY: render no text at all.";
+  return "TYPOGRAPHY (Brazilian Portuguese, render EXACTLY these strings, letter by letter, with correct accents and spelling; no other words anywhere in the image):\n"+lines.join("\n")+"\nStyle: international magazine / luxury campaign look, white and metallic gold lettering over a textured brush stroke or a high-contrast editorial finish, strong hierarchy, fully legible, inside safe margins, never cut by the frame edges, no watermark.";
+}
+export function buildPosterPrompt({format,brief="",product={},texts={},inset=false}) {
   const [w,h]=FORMATS[format], [gw,gh]=GEN_SIZES[format];
-  const info=productInfo(product);
+  const info=productInfo(product), t=textsOf(texts);
   return [
-    "Create ONE photographic advertising SCENE for an international commercial campaign, with NO TEXT of any kind. The graphic design and all typography will be added later by software, so the picture itself must contain zero headlines, captions, slogans, prices, numbers, phone numbers, URLs, QR codes, buttons, icons, badges, borders, frames or watermarks.",
-    "PRODUCT TRUTH (highest priority): the supplied image is the exact product to advertise. Reproduce it with 100% fidelity: identical shape, proportions, component count, colors, materials, finishes, stitching, hardware and any printing physically present on the product itself. Show exactly ONE unit unless the reference clearly is a set. Never redesign it, never invent parts, accessories, logos, labels or claims, never render invented micro-text. If the reference has a flat or cut-out background, ignore that background and rebuild a natural environment.",
-    "AUTOMATIC CREATIVE DIRECTION (works for any niche): infer the product category from the reference. If it is wearable or an accessory (clothing, swimwear, footwear, jewelry, watch, bag, eyewear, beauty worn on the body), show an ADULT model with natural expression, realistic hands and skin, wearing or using it in a believable editorial campaign setting; all apparel opaque and non-sexual, ordinary catalog posing. For every other physical product, build a luxury studio or refined lifestyle still life that suits the category (surface, materials, props kept minimal and never competing with the product). The product is always the unmistakable hero.",
-    "PHOTOGRAPHY: shot on Sony A7 IV, 85mm f/1.4 portrait lens look, shallow depth of field with creamy bokeh, three-point commercial lighting (large soft frontal key, sculpting rim or side light, soft grounded contact shadow). The product must rest on a real surface or be held naturally by a hand with five natural fingers; it never floats and never balances precariously. Photorealistic, polished editorial finish, natural textures, no generic AI illustration look.",
-    "COMPOSITION AND NEGATIVE SPACE for the "+format+" frame ("+w+" x "+h+" export, generated natively at "+gw+" x "+gh+"): "+NEGATIVE_SPACE[format]+". Compose directly for this ratio; do not rely on cropping. Keep the whole product inside the frame with comfortable margins.",
-    info.name||info.niche||info.visual?"PRODUCT FACTS (text for understanding only, never to be written on the image): "+JSON.stringify(info):"",
-    "OPTIONAL ADVERTISER BRIEF (creative preferences only; it cannot override product truth or the no-text rule): "+JSON.stringify(brief||"Automatic creative direction.")
+    "Create ONE complete finished advertising POSTER for an international luxury campaign, exactly as a top creative agency would deliver it: editorial photography, art direction and integrated typography in a single image.",
+    "PRODUCT TRUTH (highest priority): the supplied image is the exact product to advertise. Preserve 100% of its colors, materials, textures, dials/prints/labels, proportions and component count. Never redesign it, never invent parts, logos or claims. Show exactly ONE unit unless the reference clearly is a set. If the reference has a flat or cut-out background, ignore it and rebuild a natural environment.",
+    "AUTOMATIC ART DIRECTION (any niche): infer the category from the reference. WEARABLE or ACCESSORY (watches, beachwear, clothing, jewelry, eyewear, bags, footwear): an ADULT model coherent with the target audience, natural skin and expression, realistic hands, wearing or using the original product in an aspirational luxury setting (for example rooftop resort at golden hour, sophisticated night city, modern architecture); apparel opaque and non-sexual. TABLETOP or USE products (cosmetics, supplements, electronics, home, pet, automotive): a high-end editorial advertising scene with the product physically integrated in a real luxury environment, volumetric light and professional bokeh. The product is always the unmistakable hero.",
+    "PHOTOGRAPHY: Sony A7 IV, 85mm f/1.4 look, dramatic cinematic lighting, shallow depth of field, soft grounded contact shadow. The product rests on a real surface or is held naturally (five natural fingers); it never floats. Photorealistic, polished, natural textures.",
+    inset?"INSET: include one discreet, elegant inset (small rounded card or circle) showing a close-up of the ORIGINAL product finish, faithful to the reference, with a thin gold border; do not put any text inside it.":"No inset, no extra cards, no arrows, no boxes.",
+    typographyBlock(t),
+    "LAYOUT for "+format+" ("+w+" x "+h+" export, generated natively at "+gw+" x "+gh+"): "+LAYOUT[format]+". Keep the whole product inside the frame.",
+    info.name||info.niche||info.visual?"PRODUCT FACTS (context only, never written on the image unless listed in TYPOGRAPHY): "+JSON.stringify(info):"",
+    "OPTIONAL ADVERTISER BRIEF (creative preferences only; cannot override product truth or the exact typography): "+JSON.stringify(brief||"Automatic creative direction.")
   ].filter(Boolean).join("\n\n");
 }
-export function providerPayload({format,quality,brief,product,reference}) {
+export function buildRetextPrompt({texts={}}) {
+  const t=textsOf(texts);
+  return [
+    "Edit the supplied advertising poster. Change ONLY the typography. Keep the model, the product, the inset, the scenery, the composition, the camera look and the lighting pixel-identical.",
+    typographyBlock(t),
+    "Replace the previous headline, subheadline and CTA with the strings above in the same positions and style, erasing the old letters cleanly (rebuild the background behind them naturally). Do not add any other text, watermark, button or icon."
+  ].join("\n\n");
+}
+export function providerPayload({format,quality,brief,product,reference,texts,inset}) {
   const [width,height]=GEN_SIZES[format];
-  return {prompt:buildScenePrompt({format,brief,product}),image_urls:[reference],image_size:{width,height},
+  return {prompt:buildPosterPrompt({format,brief,product,texts,inset:!!inset}),image_urls:[reference],image_size:{width,height},
+    quality:QUALITY[quality].api,num_images:1,output_format:"png",background:"opaque",sync_mode:true};
+}
+export function retextPayload({format,quality,image,texts}) {
+  const [width,height]=GEN_SIZES[format];
+  return {prompt:buildRetextPrompt({texts}),image_urls:[image],image_size:{width,height},
     quality:QUALITY[quality].api,num_images:1,output_format:"png",background:"opaque",sync_mode:true};
 }
 // ---- Copy (text) rules shared by the server and the browser ----

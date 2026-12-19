@@ -1,8 +1,7 @@
-import {FORMATS,specification,MODEL_LABEL,localCopy,COPY_ESTIMATE_USD} from "./creative-intelligence.mjs?v=4";
-import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=4";
-import {drawCreative,loadEditorialFonts} from "./creative-intelligence-canvas.mjs?v=4";
+import {FORMATS,specification,MODEL_LABEL,localCopy,copyIssue,COPY_ESTIMATE_USD} from "./creative-intelligence.mjs?v=5";
+import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=5";
 const $=id=>document.getElementById(id);
-const form=$("form");let current=null, busy=false, sourceVersion=0, objectUrls=[];
+const form=$("form");let busy=false, sourceVersion=0;
 const msg=(message,kind="")=>{$("status").textContent=message;$("status").className=kind;};
 const formats=()=>[...form.querySelectorAll("input[name=format]:checked")].map(x=>x.value);
 const usd=x=>"US$ "+x.toFixed(2).replace(".",",");
@@ -113,10 +112,13 @@ async function restoreSession(){
   }catch(error){if(revision===authRevision)showLogin(error.message);}
 }
 function invalidate(){
-  current=null;$("consent").hidden=true;
-  const spec=specification(formats(),$("quality").value);
-  $("quote").textContent=spec?usd(spec.totalUsd)+" por "+spec.formats.length+" criativo(s)":"Selecione um formato.";
-  $("generate").disabled=!spec||busy||loginBusy||!accountReady;$("aiCopy").disabled=busy||loginBusy||!accountReady;
+  const spec=specification([$("fmt").value],$("quality").value);
+  $("generate").textContent="✨ Gerar Criativo Agora"+(spec?" · ≈ "+usd(spec.totalUsd):"");
+  $("generate").disabled=!spec||busy||loginBusy||!accountReady||!refData;$("aiCopy").disabled=busy||loginBusy||!accountReady;
+  const dirty=!!poster&&JSON.stringify(texts())!==JSON.stringify(poster.texts);
+  $("retext").textContent="🔄 Atualizar Texto na Arte"+(spec?" · ≈ "+usd(spec.perImageUsd):"");
+  $("retext").disabled=!(poster&&dirty)||busy||loginBusy||!accountReady;
+  $("dlOne").disabled=!poster||busy;
 }
 function lock(on){
   busy=on;
@@ -125,6 +127,18 @@ function lock(on){
 }
 const readFile=file=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(file);});
 const loadImage=src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src;});
+async function request(body,paid=false){
+  let access="";
+  if(!needsReauth){
+    try{access=await auth.getAccessToken();}catch(error){showLogin(error.message,true);throw error;}
+  }
+  if(!access){showLogin("Entre com sua conta NEXORA antes de continuar.",true);throw Error("Entre na sua conta NEXORA antes de continuar.");}
+  const res=await fetch("/api/creative-intelligence",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access,...(paid?{"x-nx-intent":"user"}:{})},body:JSON.stringify(body)});
+  const data=await res.json().catch(()=>({}));
+  if(res.status===401)showLogin("Sua sessão expirou. Entre novamente.",true);
+  if(!res.ok||!data.ok){const e=Error(data.code||"Falha HTTP "+res.status);e.estimate=data.charged;e.providerStatus=Number.isInteger(data.providerStatus)?data.providerStatus:null;e.errorType=typeof data.errorType==="string"?data.errorType:null;throw e;}
+  return data;
+}
 // ---- local stores (separate databases; names avoid the legacy studio cleanup pattern) ----
 function idb(name,store){
   return new Promise(resolve=>{
@@ -141,26 +155,21 @@ async function idbPut(name,store,key,value){
 }
 const sig=s=>{let h=2166136261;const n=s.length,step=Math.max(1,Math.floor(n/4000));for(let i=0;i<n;i+=step){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return n+"-"+h.toString(36);};
 // ---- state ----
-const bases={};let hero=null,refData=null,refSig="",active="9:16",copyRun=crypto.randomUUID(),copyCount=0,reviewed=false,copyTouched=false;
-const dims=f=>FORMATS[f];
-const texts=()=>({headline:$("tHeadline").value,subheadline:$("tSub").value,caption:$("tCaption").value,cta:$("tCta").value});
+let refData=null,refSig="",copyRun=crypto.randomUUID(),copyCount=0,copyTouched=false,poster=null;
+const texts=()=>({headline:$("tHeadline").value.trim(),subheadline:$("tSub").value.trim(),cta:$("tCta").value.trim()});
 const product=()=>({name:$("pname").value.trim(),niche:$("pniche").value.trim(),visual:$("pvisual").value.trim()});
-function setTexts(t){$("tHeadline").value=t.headline||"";$("tSub").value=t.subheadline||"";$("tCaption").value=t.caption||"";$("tCta").value=t.cta||"";}
-let raf=0;
-function redraw(){
-  cancelAnimationFrame(raf);
-  raf=requestAnimationFrame(()=>{
-    const c=$("canvas"),[w,h]=dims(active);
-    if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
-    drawCreative(c.getContext("2d"),{format:active,base:bases[active]||null,hero,texts:texts(),style:$("style").value,palette:$("palette").value,inset:$("inset").checked});
-    $("sceneNote").textContent=bases[active]?"Cena "+active+" pronta. Editar textos e estilo não gera cobrança.":"Cena "+active+" ainda não gerada (fundo provisório). O layout já mostra o espaço dos textos.";
-    const have=Object.keys(bases).length;
-    $("dlOne").disabled=!(bases[active]&&reviewed);$("dlAll").disabled=!(have&&reviewed);
-  });
+function setTexts(t){$("tHeadline").value=t.headline||"";$("tSub").value=t.subheadline||"";$("tCta").value=t.cta||"";}
+function autoTexts(){if(!copyTouched)setTexts(localCopy(product()));}
+function showPoster(){
+  const img=$("poster");
+  if(poster){img.src=poster.data;img.hidden=false;$("placeholder").hidden=true;}else{img.hidden=true;$("placeholder").hidden=false;}
+  const dirty=!!poster&&JSON.stringify(texts())!==JSON.stringify(poster.texts);
+  $("sceneNote").textContent=!poster?"":dirty?"Texto editado: clique em “Atualizar Texto na Arte” para o GPT Image regravar só as letras (modelo, produto e cenário permanecem).":"Criativo "+poster.fmt+" pronto. Confira produto e português antes de baixar.";
+  invalidate();
 }
-for(const id of ["tHeadline","tSub","tCaption","tCta","style","palette","inset","viewFmt"])$(id).addEventListener("input",()=>{if(id==="viewFmt")active=$("viewFmt").value;else if(id[0]==="t")copyTouched=true;redraw();});
-$("reviewed").addEventListener("change",()=>{reviewed=$("reviewed").checked;redraw();});
-const fontsReady=loadEditorialFonts().then(ok=>{redraw();if(!ok)msg("Fontes editoriais não carregaram por completo; o texto usa fontes alternativas.","error");return ok;});
+for(const id of ["tHeadline","tSub","tCta"])$(id).addEventListener("input",()=>{copyTouched=true;showPoster();});
+$("fmt").addEventListener("change",()=>{poster=null;showPoster();});
+$("quality").addEventListener("change",invalidate);
 // ---- source handling ----
 async function toReference(img){
   const max=1536,s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
@@ -169,31 +178,31 @@ async function toReference(img){
   let data=c.toDataURL("image/png");if(data.length*.75>7.5*1024*1024)data=c.toDataURL("image/jpeg",.92);
   return data;
 }
+// The server accepts inputs up to 8 MB: re-encode a generated poster only if needed (plain re-encode, nothing is drawn).
+async function fitForUpload(dataUrl){
+  if(dataUrl.length*.75<=7.5*1024*1024)return dataUrl;
+  const im=await loadImage(dataUrl),c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);
+  return c.toDataURL("image/jpeg",.94);
+}
 async function sourceFromData(data,name,niche){
   const image=await loadImage(data);
   if(image.naturalWidth<256||image.naturalHeight<256)throw Error("A foto precisa ter pelo menos 256 × 256 pixels.");
-  hero=image;refData=await toReference(image);refSig=sig(refData);
+  refData=await toReference(image);refSig=sig(refData);
   $("source").src=data;$("source").hidden=false;
   if(name&&!$("pname").value.trim())$("pname").value=name;
   if(niche&&!$("pniche").value.trim())$("pniche").value=niche;
-  if(!copyTouched)setTexts(localCopy(product()));
-  await restoreScenes();redraw();invalidate();
+  autoTexts();
+  poster=null;
+  const rec=await idbGet("ci_scene_cache","posters",refSig+"|"+$("fmt").value);
+  if(rec&&rec.data&&rec.texts&&Date.now()-rec.ts<7*864e5){poster={data:rec.data,texts:rec.texts,fmt:$("fmt").value};setTexts(rec.texts);copyTouched=true;msg("Criativo restaurado do cache local deste navegador (sem custo).","ok");}
+  showPoster();
 }
 async function sourceData(file){
   if(!file||file.size>8*1024*1024||!["image/png","image/jpeg","image/webp"].includes(file.type))throw Error("Envie uma foto PNG, JPEG ou WebP de até 8 MB.");
   return readFile(file);
 }
-async function restoreScenes(){
-  for(const f of Object.keys(bases))delete bases[f];
-  for(const f of Object.keys(FORMATS)){
-    const rec=await idbGet("ci_scene_cache","scenes",refSig+"|"+f);
-    if(rec&&rec.data&&Date.now()-rec.ts<7*864e5){try{bases[f]=await loadImage(rec.data);}catch(_){}}
-  }
-  const n=Object.keys(bases).length;
-  if(n)msg(n+" cena(s) restaurada(s) do cache local deste navegador (sem custo).","ok");
-}
 $("product").addEventListener("change",async()=>{
-  const version=++sourceVersion;invalidate();userPhoto=true;
+  const version=++sourceVersion;userPhoto=true;
   try{const data=await sourceData($("product").files[0]);if(version===sourceVersion){await sourceFromData(data,"");}}
   catch(e){if(version===sourceVersion)msg(e.message,"error");}
 });
@@ -210,37 +219,33 @@ async function offerHandoff(){if(embed)return;const rec=await handoff();if(rec)$
 // ---- embedded mode (index.html tab): live, read-only inheritance from the main NEXORA screen ----
 const embed=new URLSearchParams(location.search).get("embed")==="1"&&window.parent!==window;
 if(embed)document.documentElement.classList.add("embed");
-let userPhoto=false,lastHeroSig="",lastKind="";
-for(const id of ["pname","pniche","pvisual"])$(id).addEventListener("input",e=>{if(e.isTrusted)$(id).dataset.ciAuto="0";});
+let userPhoto=false,lastHeroSig="";
+for(const id of ["pname","pniche","pvisual"])$(id).addEventListener("input",e=>{if(e.isTrusted)$(id).dataset.ciAuto="0";autoTexts();showPoster();});
 function fillAuto(id,value,max){
   const el=$(id);if(!el||!value)return false;
   value=String(value).replace(/\s+/g," ").trim().slice(0,max);
   if(!value||(el.value.trim()&&el.dataset.ciAuto!=="1")||el.value===value)return false;
   el.value=value;el.dataset.ciAuto="1";return true;
 }
-// Same product, Hero PNG finished after the photo: keep the paid scenes on screen, only swap the inset and the reference.
-async function swapHero(data){
-  const image=await loadImage(data);
-  hero=image;refData=await toReference(image);$("source").src=data;redraw();invalidate();
-}
 async function applyHandoff(m){
   let changed=fillAuto("pname",m.name,120);
   changed=fillAuto("pniche",m.niche,80)||changed;
   changed=fillAuto("pvisual",m.visual,400)||changed;
-  if(changed){if(!copyTouched)setTexts(localCopy(product()));invalidate();}
+  if(changed)autoTexts();
   const img=m.image&&typeof m.image.data==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(m.image.data)?m.image:null;
   if(img&&!userPhoto){
     const s=sig(img.data);
     if(s!==lastHeroSig){
-      const upgrade=lastKind==="photo"&&img.kind==="hero"&&Object.keys(bases).length>0;
-      lastHeroSig=s;lastKind=img.kind==="hero"?"hero":"photo";
+      lastHeroSig=s;
       try{
-        if(upgrade)await swapHero(img.data);else await sourceFromData(img.data,"","");
+        // A newer Hero PNG replaces only the reference; an already generated (paid) poster stays on screen.
+        if(poster){const image=await loadImage(img.data);refData=await toReference(image);$("source").src=img.data;}
+        else await sourceFromData(img.data,"","");
         msg(img.kind==="hero"?"Hero PNG do NEXORA carregado automaticamente.":"Foto do produto carregada do NEXORA (o Hero PNG entra sozinho quando ficar pronto).","ok");
       }catch(e){msg(e.message,"error");}
     }
   }
-  redraw();
+  showPoster();
 }
 if(embed){
   window.addEventListener("message",ev=>{
@@ -252,10 +257,7 @@ if(embed){
   new ResizeObserver(reportHeight).observe(document.body);
   window.addEventListener("load",reportHeight);
 }
-$("quality").addEventListener("change",invalidate);
-form.querySelectorAll("input[name=format]").forEach(el=>el.addEventListener("change",invalidate));
-for(const id of ["brief","pname","pniche","pvisual"])$(id).addEventListener("input",invalidate);
-$("cancel").onclick=()=>{invalidate();msg("Nenhuma geração enviada.");};
+for(const id of ["brief","pname","pniche","pvisual","inset"])$(id).addEventListener("input",invalidate);
 // ---- AI copy (tiny paid call, explicit confirmation) ----
 $("aiCopy").onclick=async event=>{
   if(!event.isTrusted||busy||!accountReady)return;
@@ -264,57 +266,59 @@ $("aiCopy").onclick=async event=>{
   lock(true);msg("Gerando textos em português…");
   try{
     const res=await request({action:"creative-copy",runId:copyRun,copyKey:copyRun+"_copy_"+(++copyCount),product:p},true);
-    setTexts(res.copy);copyTouched=true;redraw();msg("Textos sugeridos (estimativa "+usd(res.charged)+"). Edite livremente.","ok");
+    setTexts(res.copy);copyTouched=true;showPoster();msg("Textos sugeridos (estimativa "+usd(res.charged)+"). Edite livremente.","ok");
   }catch(e){msg((e.message==="COPY_INVALIDA"?"A IA devolveu um texto fora das regras (preço, link ou contato). ":"")+(codeMessages[e.message]||e.message)+(e.estimate?" · cobrança estimada pendente: "+usd(e.estimate):""),"error");}
   finally{lock(false);}
 };
-// ---- scene generation (one paid call per format, after consent) ----
+function textIssue(t){for(const v of Object.values(t))if(copyIssue(v))return "Um dos textos cita preço, desconto, contato, link ou termo proibido.";return t.headline?"":"Informe a headline.";}
+async function savePoster(data,t,fmt){
+  poster={data,texts:t,fmt};
+  await idbPut("ci_scene_cache","posters",refSig+"|"+fmt,{data,texts:t,ts:Date.now()});
+  showPoster();
+}
+// ---- one click: the whole poster is generated natively by GPT Image (a single paid call) ----
 form.addEventListener("submit",async e=>{
-  e.preventDefault();if(busy||loginBusy||!accountReady)return;
-  const spec=specification(formats(),$("quality").value);if(!spec)return;
+  e.preventDefault();
+  if(busy||loginBusy||!accountReady)return;
+  const fmt=$("fmt").value,spec=specification([fmt],$("quality").value);if(!spec)return;
   if(!refData){msg("Envie a foto do produto ou use o Hero PNG do NEXORA.","error");return;}
-  lock(true);msg("Consultando a configuração e o limite da conta…");
+  const t=texts(),issue=textIssue(t);if(issue){msg(issue,"error");return;}
+  const runId=crypto.randomUUID();
+  lock(true);msg("Gerando o pôster completo com GPT Image (pode levar cerca de 1 minuto)…");
   try{
-    const runId=crypto.randomUUID();
-    const quote=await request({action:"creative-quote",formats:spec.formats,quality:spec.quality,runId});
-    if(quote.quote.totalUsd!==spec.totalUsd||quote.quote.model!==spec.model)throw Error("Tabela alterada; não foi gerada nenhuma imagem.");
-    const snapshot={...spec,runId,reference:refData,refSig,brief:$("brief").value.trim(),product:product()};
-    lock(false);current=snapshot;
-    $("consentText").textContent="Autorize até "+usd(spec.totalUsd)+" estimados para "+spec.formats.length+" cena(s) sem texto. Motor: "+MODEL_LABEL+". Uma falha pode deixar a cobrança pendente; não haverá repetição automática. Cenas geradas ficam no cache local e podem receber novos textos sem custo.";
-    $("consent").hidden=false;msg("Orçamento consultado. Nenhuma geração enviada.","ok");
-  }catch(e){lock(false);msg(codeMessages[e.message]||e.message,"error");}
-});
-$("approve").onclick=async event=>{
-  if(!event.isTrusted||busy||!current||!accountReady)return;
-  const plan=current;current=null;lock(true);$("consent").hidden=true;
-  let finished=0,estimated=0;
-  for(let i=0;i<plan.formats.length;i++){
-    const fmt=plan.formats[i];msg("Gerando cena "+fmt+" ("+(i+1)+"/"+plan.formats.length+")…");
-    try{
-      const result=await request({action:"creative-generate",formats:plan.formats,quality:plan.quality,fmt,runId:plan.runId,stepKey:plan.runId+"_"+i,authorizedUsd:plan.totalUsd,refDataUrl:plan.reference,brief:plan.brief,product:plan.product},true);
-      estimated+=result.charged;
-      bases[fmt]=await loadImage(result.imageDataUrl);
-      await idbPut("ci_scene_cache","scenes",plan.refSig+"|"+fmt,{data:result.imageDataUrl,ts:Date.now(),runId:plan.runId});
-      active=fmt;$("viewFmt").value=fmt;redraw();finished++;
-    }catch(e){
-      // If a browser/network failure lost the response do not retry or send later formats.
-      lock(false);msg(finished+" cena(s) pronta(s). Lote interrompido: "+e.message+(e.providerStatus?" ("+providerSummary(e.providerStatus,e.errorType)+")":"")+". Não houve reenvio automático. Confira a cobrança no provedor antes de nova tentativa."+(e.errorType==="content_policy_violation"?" Não reenvie esta referência; consulte o suporte do fornecedor.":""),"error");return;
-    }
+    const result=await request({action:"creative-generate",formats:[fmt],quality:spec.quality,fmt,runId,stepKey:runId+"_0",authorizedUsd:spec.totalUsd,refDataUrl:refData,brief:$("brief").value.trim(),product:product(),texts:t,inset:$("inset").checked},true);
+    await savePoster(result.imageDataUrl,t,fmt);
+    lock(false);msg("Criativo pronto (estimativa "+usd(result.charged)+"). Edite os textos e use “Atualizar Texto na Arte”, ou baixe o PNG.","ok");
+  }catch(err){
+    lock(false);msg("Geração interrompida: "+(codeMessages[err.message]||err.message)+(err.providerStatus?" ("+providerSummary(err.providerStatus,err.errorType)+")":"")+". Não houve reenvio automático. Confira a cobrança no provedor antes de nova tentativa."+(err.errorType==="content_policy_violation"?" Não reenvie esta referência; consulte o suporte do fornecedor.":""),"error");
   }
-  lock(false);msg(finished+" cena(s) pronta(s). Estimativa de geração: "+usd(estimated)+". Edite os textos livremente e confira o produto antes de baixar.","ok");
+});
+// ---- surgical text update: the generated poster itself goes to the edit endpoint ----
+$("retext").onclick=async event=>{
+  if(!event.isTrusted||busy||!accountReady||!poster)return;
+  const t=texts(),issue=textIssue(t);if(issue){msg(issue,"error");return;}
+  const spec=specification([poster.fmt],$("quality").value);if(!spec)return;
+  const runId=crypto.randomUUID(),base=poster;
+  lock(true);msg("Atualizando apenas o texto na arte…");
+  try{
+    const image=await fitForUpload(base.data);
+    const result=await request({action:"creative-retext",quality:spec.quality,fmt:base.fmt,runId,stepKey:runId+"_rt",authorizedUsd:spec.totalUsd,imageDataUrl:image,texts:t},true);
+    await savePoster(result.imageDataUrl,t,base.fmt);
+    lock(false);msg("Texto atualizado (estimativa "+usd(result.charged)+"). Confira o português antes de baixar.","ok");
+  }catch(err){
+    lock(false);msg("Atualização interrompida: "+(codeMessages[err.message]||err.message)+". O criativo anterior foi mantido. Não houve reenvio automático; confira a cobrança no provedor.","error");
+  }
 };
-// ---- export: exact format resolution, PNG, no watermark ----
-async function exportPng(fmt){
-  await fontsReady;
-  const [w,h]=dims(fmt),c=document.createElement("canvas");c.width=w;c.height=h;
-  drawCreative(c.getContext("2d"),{format:fmt,base:bases[fmt]||null,hero,texts:texts(),style:$("style").value,palette:$("palette").value,inset:$("inset").checked});
+// ---- export: exact Full HD resolution, PNG, no watermark (plain resize; no text or shapes are drawn) ----
+async function exportPng(){
+  const [w,h]=FORMATS[poster.fmt],im=await loadImage(poster.data),c=document.createElement("canvas");c.width=w;c.height=h;
+  const ctx=c.getContext("2d");ctx.imageSmoothingQuality="high";ctx.drawImage(im,0,0,w,h);
   const blob=await new Promise(r=>c.toBlob(r,"image/png"));if(!blob)throw Error("Falha na exportação PNG.");
-  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="nexora-"+fmt.replace(":","x")+"-"+w+"x"+h+".png";
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="nexora-"+poster.fmt.replace(":","x")+"-"+w+"x"+h+".png";
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
 }
-$("dlOne").onclick=()=>{if(bases[active]&&reviewed)exportPng(active).catch(e=>msg(e.message,"error"));};
-$("dlAll").onclick=async()=>{for(const f of Object.keys(bases)){if(!reviewed)return;try{await exportPng(f);}catch(e){msg(e.message,"error");return;}await new Promise(r=>setTimeout(r,350));}};
+$("dlOne").onclick=()=>{if(poster)exportPng().catch(e=>msg(e.message,"error"));};
 setTexts(localCopy(product()));
-invalidate();redraw();offerHandoff();
+showPoster();offerHandoff();
 restoreSession();
 if(embed)parent.postMessage({type:"nx-ci-ready"},location.origin);
