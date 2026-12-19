@@ -835,6 +835,15 @@
       const isGen = urlStr.includes("/api/generate");
       const isMe = urlStr.includes("/api/me");
       const isCheckout = urlStr.includes("/api/checkout");
+      // Background recovery checks must never steal focus or reopen the login modal.
+      let recoveryCheck = false;
+      if (isGen && typeof init.body === "string") {
+        try {
+          const task = JSON.parse(init.body)?.task;
+          recoveryCheck = ["v5_start", "v5_runs", "v5_jobs", "v5_manifest", "v5_budget"].includes(task);
+        } catch (_) {}
+      }
+      const sessionAtRequest = state.session?.access_token || null;
 
       if ((isGen || isMe || isCheckout) && state.session?.access_token) {
         const headers = new Headers(init.headers || {});
@@ -851,7 +860,10 @@
             state.credits = payload.credits;
             renderTopBar();
           }
-          if (resp.status === 401) openAuthModal("login");
+          // A stale unauthenticated response must not reopen or erase an active form.
+          const modalOpen = document.getElementById("nxExecOverlay")?.classList.contains("open");
+          if (resp.status === 401 && !recoveryCheck && !modalOpen &&
+              (state.session?.access_token || null) === sessionAtRequest) openAuthModal("login");
           // Modal "Planos e Recarga de Créditos" NUNCA abre automaticamente — apenas quando o usuário clicar em #nxExecBtnPlans!
         }).catch(() => {});
       }
@@ -1012,3 +1024,4 @@
   if (document.readyState==="loading")document.addEventListener("DOMContentLoaded",setup);
   else setup();
 })();
+

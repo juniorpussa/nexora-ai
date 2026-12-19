@@ -2,7 +2,7 @@ const test=require("node:test"), assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path");
 const config={publicConfig:{supabaseUrl:"https://project.example.supabase.co/",supabaseAnonKey:"test-anon"}};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json"}});
-async function setup({initial="",denied=false,configFailure=false,sessionError=false}={}){
+async function setup({initial="",denied=false,providerError=null,configFailure=false,sessionError=false}={}){
   const {createNexoraAuth}=await import("../creative-intelligence-auth.mjs");
   let token=initial,fetchCalls=0,clientCalls=0,signCalls=[];
   const auth=createNexoraAuth({
@@ -11,7 +11,7 @@ async function setup({initial="",denied=false,configFailure=false,sessionError=f
       clientCalls++;assert.equal(url,"https://project.example.supabase.co");assert.equal(key,"test-anon");assert.equal(options.auth.persistSession,true);
       return {auth:{
         getSession:async()=>sessionError?{error:Error("expired")}:{data:{session:token?{access_token:token}:null}},
-        signInWithPassword:async(input)=>{signCalls.push(input);if(denied)return {error:Error("denied")};token="mock-session";return {data:{session:{access_token:token}}};}
+        signInWithPassword:async(input)=>{signCalls.push(input);if(denied||providerError)return {error:providerError||Error("denied")};token="mock-session";return {data:{session:{access_token:token}}};}
       }};
     }})
   });
@@ -43,4 +43,12 @@ test("login is a separate accessible form and does not navigate or submit a crea
   assert.doesNotMatch(html,/href="\/index\.html"/);
   const login=ui.slice(ui.indexOf('$("loginForm").addEventListener'),ui.indexOf("async function restoreSession"));
   assert.match(login,/await auth\.signIn/);assert.doesNotMatch(login,/creative-generate|location\.|\.click\(/);
+});
+
+test("auth diagnostics distinguish credential rejection, throttling and connection errors without exposing provider messages",async()=>{
+  for(const [err,pattern] of [[{code:"invalid_credentials",message:"private payload"},/não reconhecidos/],[{code:"email_not_confirmed",message:"private payload"},/confirmado/],[{status:429,message:"private payload"},/Limite de tentativas/],[{name:"AuthRetryableFetchError",message:"private payload"},/temporariamente indisponível/]]){
+    const t=await setup({providerError:err});
+    await assert.rejects(t.auth.signIn("tester@example.com","test-only"),error=>pattern.test(error.message)&&!error.message.includes("private payload"));
+    assert.equal(await t.auth.getAccessToken(),"");
+  }
 });

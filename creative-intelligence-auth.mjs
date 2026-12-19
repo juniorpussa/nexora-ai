@@ -29,7 +29,16 @@ export function createNexoraAuth({fetchImpl, loadSdk}) {
     async signIn(email,password){
       const sb=await client();
       const {data,error}=await sb.auth.signInWithPassword({email,password});
-      if(error)throw Error("Não foi possível entrar. Confira o e-mail e a senha ou tente novamente mais tarde.");
+      if(error){
+        // Classify only allowlisted provider codes; never display raw auth text or credentials.
+        const code=String(error.code||"");
+        const status=Number(error.status||0);
+        if(code==="invalid_credentials")throw Error("E-mail ou senha não reconhecidos pela NEXORA. Use as credenciais da sua conta NEXORA, não necessariamente as do e-mail.");
+        if(code==="email_not_confirmed")throw Error("O e-mail da conta NEXORA ainda precisa ser confirmado.");
+        if(code==="over_request_rate_limit"||status===429)throw Error("Limite de tentativas de acesso atingido. Aguarde antes de tentar novamente.");
+        if(error.name==="AuthRetryableFetchError"||status>=500)throw Error("O serviço de autenticação está temporariamente indisponível. Nenhuma imagem foi gerada.");
+        throw Error("Não foi possível entrar. O serviço de autenticação não identificou a causa. Nenhuma imagem foi gerada.");
+      }
       if(!data?.session?.access_token)throw Error("A conta não retornou uma sessão válida.");
       return true;
     }
