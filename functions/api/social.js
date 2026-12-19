@@ -73,12 +73,12 @@ async function authUser(env, request) {
 function oauthUrl(env, platform, state) {
   const g = group(platform), ru = redirectUri(env, platform);
   if (g === "youtube") {
-    return "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: env.YOUTUBE_CLIENT_ID, redirect_uri: ru, response_type: "code", scope: SCOPES.youtube, access_type: "offline", prompt: "consent", include_granted_scopes: "true", state });
+    return "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: (env.YOUTUBE_CLIENT_ID||"").trim(), redirect_uri: ru, response_type: "code", scope: SCOPES.youtube, access_type: "offline", prompt: "consent", include_granted_scopes: "true", state });
   }
   if (g === "meta") {
-    return "https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({ client_id: env.META_APP_ID, redirect_uri: ru, response_type: "code", scope: SCOPES.meta, state });
+    return "https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({ client_id: (env.META_APP_ID||"").trim(), redirect_uri: ru, response_type: "code", scope: SCOPES.meta, state });
   }
-  return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({ client_key: env.TIKTOK_CLIENT_KEY, redirect_uri: ru, response_type: "code", scope: SCOPES.tiktok, state });
+  return "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({ client_key: (env.TIKTOK_CLIENT_KEY||"").trim(), redirect_uri: ru, response_type: "code", scope: SCOPES.tiktok, state });
 }
 const expiresIn = (s) => (Number(s) > 0 ? new Date(Date.now() + Number(s) * 1000).toISOString() : null);
 async function postForm(url, params) {
@@ -95,7 +95,7 @@ async function getJson(url, headers) {
 async function exchangeCode(env, platform, code) {
   const ru = redirectUri(env, platform), g = group(platform);
   if (g === "youtube") {
-    const t = await postForm("https://oauth2.googleapis.com/token", { code, client_id: env.YOUTUBE_CLIENT_ID, client_secret: env.YOUTUBE_CLIENT_SECRET, redirect_uri: ru, grant_type: "authorization_code" });
+    const t = await postForm("https://oauth2.googleapis.com/token", { code, client_id: (env.YOUTUBE_CLIENT_ID||"").trim(), client_secret: (env.YOUTUBE_CLIENT_SECRET||"").trim(), redirect_uri: ru, grant_type: "authorization_code" });
     if (!t.access_token) throw fe("TROCA_DE_TOKEN_FALHOU");
     const ch = await getJson("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { Authorization: "Bearer " + t.access_token });
     const c = ch?.items?.[0];
@@ -104,9 +104,9 @@ async function exchangeCode(env, platform, code) {
   }
   if (g === "meta") {
     const q = (o) => GRAPH + "/oauth/access_token?" + new URLSearchParams(o);
-    const t1 = await getJson(q({ client_id: env.META_APP_ID, client_secret: env.META_APP_SECRET, redirect_uri: ru, code }));
+    const t1 = await getJson(q({ client_id: (env.META_APP_ID||"").trim(), client_secret: (env.META_APP_SECRET||"").trim(), redirect_uri: ru, code }));
     if (!t1?.access_token) throw fe("TROCA_DE_TOKEN_FALHOU");
-    const t2 = await getJson(q({ grant_type: "fb_exchange_token", client_id: env.META_APP_ID, client_secret: env.META_APP_SECRET, fb_exchange_token: t1.access_token }));
+    const t2 = await getJson(q({ grant_type: "fb_exchange_token", client_id: (env.META_APP_ID||"").trim(), client_secret: (env.META_APP_SECRET||"").trim(), fb_exchange_token: t1.access_token }));
     const user = t2?.access_token || t1.access_token;
     const pages = await getJson(GRAPH + "/me/accounts?" + new URLSearchParams({ fields: "id,name,access_token,instagram_business_account{id,username}", access_token: user }));
     const list = Array.isArray(pages?.data) ? pages.data.filter((p) => p?.id && p?.access_token) : [];
@@ -117,7 +117,7 @@ async function exchangeCode(env, platform, code) {
     if (ig?.id) rows.push({ platform: "instagram", account_name: String(ig.username || page.name || "").slice(0, 120), account_id: String(ig.id), access_token: page.access_token, refresh_token: null, expires_at: null });
     return rows;
   }
-  const t = await postForm("https://open.tiktokapis.com/v2/oauth/token/", { client_key: env.TIKTOK_CLIENT_KEY, client_secret: env.TIKTOK_CLIENT_SECRET, code, grant_type: "authorization_code", redirect_uri: ru });
+  const t = await postForm("https://open.tiktokapis.com/v2/oauth/token/", { client_key: (env.TIKTOK_CLIENT_KEY||"").trim(), client_secret: (env.TIKTOK_CLIENT_SECRET||"").trim(), code, grant_type: "authorization_code", redirect_uri: ru });
   if (!t.access_token) throw fe("TROCA_DE_TOKEN_FALHOU");
   const info = await getJson("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name", { Authorization: "Bearer " + t.access_token });
   return [{ platform: "tiktok", account_name: String(info?.data?.user?.display_name || "TikTok").slice(0, 120), account_id: String(t.open_id || info?.data?.user?.open_id || ""), access_token: t.access_token, refresh_token: t.refresh_token || null, expires_at: expiresIn(t.expires_in) }];
@@ -155,8 +155,8 @@ async function freshToken(env, conn) {
   const g = group(conn.platform);
   if (!conn.refresh_token || g === "meta") throw fe("TOKEN_EXPIRADO", "Conexão expirada. Reconecte a conta.");
   const t = g === "youtube"
-    ? await postForm("https://oauth2.googleapis.com/token", { client_id: env.YOUTUBE_CLIENT_ID, client_secret: env.YOUTUBE_CLIENT_SECRET, refresh_token: conn.refresh_token, grant_type: "refresh_token" })
-    : await postForm("https://open.tiktokapis.com/v2/oauth/token/", { client_key: env.TIKTOK_CLIENT_KEY, client_secret: env.TIKTOK_CLIENT_SECRET, refresh_token: conn.refresh_token, grant_type: "refresh_token" });
+    ? await postForm("https://oauth2.googleapis.com/token", { client_id: (env.YOUTUBE_CLIENT_ID||"").trim(), client_secret: (env.YOUTUBE_CLIENT_SECRET||"").trim(), refresh_token: conn.refresh_token, grant_type: "refresh_token" })
+    : await postForm("https://open.tiktokapis.com/v2/oauth/token/", { client_key: (env.TIKTOK_CLIENT_KEY||"").trim(), client_secret: (env.TIKTOK_CLIENT_SECRET||"").trim(), refresh_token: conn.refresh_token, grant_type: "refresh_token" });
   if (!t.access_token) throw fe("TOKEN_EXPIRADO", "Conexão expirada. Reconecte a conta.");
   const patch = { access_token: t.access_token, refresh_token: t.refresh_token || conn.refresh_token, expires_at: expiresIn(t.expires_in), updated_at: new Date().toISOString() };
   await fetch(sbUrl(env, `social_connections?id=eq.${conn.id}&user_id=eq.${conn.user_id}`), { method: "PATCH", headers: sbH(env), body: JSON.stringify(patch) }).catch(() => {});
@@ -266,7 +266,7 @@ async function actDisconnect(env, user, body) {
   const conn = await loadConn(env, user.id, platform);
   if (conn) { // revogação best-effort (Google/TikTok); as demais redes são revogadas removendo o app na conta
     if (platform === "youtube") await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: conn.refresh_token || conn.access_token }) }).catch(() => {});
-    if (platform === "tiktok") await postForm("https://open.tiktokapis.com/v2/oauth/revoke/", { client_key: env.TIKTOK_CLIENT_KEY, client_secret: env.TIKTOK_CLIENT_SECRET, token: conn.access_token }).catch(() => {});
+    if (platform === "tiktok") await postForm("https://open.tiktokapis.com/v2/oauth/revoke/", { client_key: (env.TIKTOK_CLIENT_KEY||"").trim(), client_secret: (env.TIKTOK_CLIENT_SECRET||"").trim(), token: conn.access_token }).catch(() => {});
   }
   const r = await fetch(sbUrl(env, `social_connections?user_id=eq.${user.id}&platform=eq.${platform}`), { method: "DELETE", headers: sbH(env) }).catch(() => null);
   return r?.ok ? json({ ok: true }) : fail("DESCONECTAR_FALHOU", 502);
