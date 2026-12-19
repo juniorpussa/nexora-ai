@@ -60,6 +60,7 @@
       try { db.transaction("h", "readwrite").objectStore("h").put(rec, "latest"); } catch (e) {}
     });
   }
+  if (typeof window !== "undefined") window.__ciInferNiche = inferNiche; // fallback niche for the embedded Creative Studio tab
   if (typeof module !== "undefined" && module.exports) { module.exports = { inferNiche: inferNiche }; return; }
   setInterval(function () {
     try {

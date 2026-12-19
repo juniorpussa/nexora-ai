@@ -210,5 +210,5 @@ test("editorial fonts are self-hosted, licensed and wired before the canvas draw
   assert(html.includes('href="/fonts/fonts.css'));assert(!/fonts\.googleapis|fonts\.gstatic/.test(html+ui+cv),"no third-party font host at runtime");
   assert(/loadEditorialFonts/.test(ui)&&/await fontsReady/.test(ui),"export waits for fonts");
   assert(/FONT_SERIF/.test(cv)&&/Playfair Display/.test(cv));
-  for(const f of [html,ui,cv]) assert(/\?v=3/.test(f),"cache-busting v=3");
+  for(const f of [html,ui,cv]) assert(/\?v=4/.test(f),"cache-busting v=4");
 });

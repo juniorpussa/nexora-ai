@@ -1,6 +1,6 @@
-import {FORMATS,specification,MODEL_LABEL,localCopy,COPY_ESTIMATE_USD} from "./creative-intelligence.mjs?v=3";
-import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=3";
-import {drawCreative,loadEditorialFonts} from "./creative-intelligence-canvas.mjs?v=3";
+import {FORMATS,specification,MODEL_LABEL,localCopy,COPY_ESTIMATE_USD} from "./creative-intelligence.mjs?v=4";
+import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=4";
+import {drawCreative,loadEditorialFonts} from "./creative-intelligence-canvas.mjs?v=4";
 const $=id=>document.getElementById(id);
 const form=$("form");let current=null, busy=false, sourceVersion=0, objectUrls=[];
 const msg=(message,kind="")=>{$("status").textContent=message;$("status").className=kind;};
@@ -193,7 +193,7 @@ async function restoreScenes(){
   if(n)msg(n+" cena(s) restaurada(s) do cache local deste navegador (sem custo).","ok");
 }
 $("product").addEventListener("change",async()=>{
-  const version=++sourceVersion;invalidate();
+  const version=++sourceVersion;invalidate();userPhoto=true;
   try{const data=await sourceData($("product").files[0]);if(version===sourceVersion){await sourceFromData(data,"");}}
   catch(e){if(version===sourceVersion)msg(e.message,"error");}
 });
@@ -203,10 +203,55 @@ async function handoff(){
   return rec&&typeof rec.hero==="string"&&Date.now()-rec.ts<24*3600e3?rec:null;
 }
 $("useNexora").onclick=async()=>{
-  const rec=await handoff();if(!rec){msg("Nenhum Hero PNG recente encontrado no NEXORA. Higienize o produto no estúdio ou envie a foto.","error");return;}
+  userPhoto=false;const rec=await handoff();if(!rec){msg("Nenhum Hero PNG recente encontrado no NEXORA. Higienize o produto no estúdio ou envie a foto.","error");return;}
   try{await sourceFromData(rec.hero,rec.name,rec.niche);msg("Hero PNG do NEXORA carregado"+(rec.name?" · "+rec.name:"")+(rec.niche?" · nicho sugerido: "+rec.niche+" (editável)":"")+".","ok");}catch(e){msg(e.message,"error");}
 };
-async function offerHandoff(){const rec=await handoff();if(rec)$("useNexora").hidden=false;}
+async function offerHandoff(){if(embed)return;const rec=await handoff();if(rec)$("useNexora").hidden=false;}
+// ---- embedded mode (index.html tab): live, read-only inheritance from the main NEXORA screen ----
+const embed=new URLSearchParams(location.search).get("embed")==="1"&&window.parent!==window;
+if(embed)document.documentElement.classList.add("embed");
+let userPhoto=false,lastHeroSig="",lastKind="";
+for(const id of ["pname","pniche","pvisual"])$(id).addEventListener("input",e=>{if(e.isTrusted)$(id).dataset.ciAuto="0";});
+function fillAuto(id,value,max){
+  const el=$(id);if(!el||!value)return false;
+  value=String(value).replace(/\s+/g," ").trim().slice(0,max);
+  if(!value||(el.value.trim()&&el.dataset.ciAuto!=="1")||el.value===value)return false;
+  el.value=value;el.dataset.ciAuto="1";return true;
+}
+// Same product, Hero PNG finished after the photo: keep the paid scenes on screen, only swap the inset and the reference.
+async function swapHero(data){
+  const image=await loadImage(data);
+  hero=image;refData=await toReference(image);$("source").src=data;redraw();invalidate();
+}
+async function applyHandoff(m){
+  let changed=fillAuto("pname",m.name,120);
+  changed=fillAuto("pniche",m.niche,80)||changed;
+  changed=fillAuto("pvisual",m.visual,400)||changed;
+  if(changed){if(!copyTouched)setTexts(localCopy(product()));invalidate();}
+  const img=m.image&&typeof m.image.data==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(m.image.data)?m.image:null;
+  if(img&&!userPhoto){
+    const s=sig(img.data);
+    if(s!==lastHeroSig){
+      const upgrade=lastKind==="photo"&&img.kind==="hero"&&Object.keys(bases).length>0;
+      lastHeroSig=s;lastKind=img.kind==="hero"?"hero":"photo";
+      try{
+        if(upgrade)await swapHero(img.data);else await sourceFromData(img.data,"","");
+        msg(img.kind==="hero"?"Hero PNG do NEXORA carregado automaticamente.":"Foto do produto carregada do NEXORA (o Hero PNG entra sozinho quando ficar pronto).","ok");
+      }catch(e){msg(e.message,"error");}
+    }
+  }
+  redraw();
+}
+if(embed){
+  window.addEventListener("message",ev=>{
+    if(ev.origin!==location.origin||ev.source!==window.parent)return;
+    const m=ev.data;if(!m||typeof m!=="object"||m.type!=="nx-ci-handoff"||m.v!==1)return;
+    applyHandoff(m).catch(()=>{});
+  });
+  const reportHeight=()=>{const mn=document.querySelector("main");if(mn)parent.postMessage({type:"nx-ci-height",h:mn.getBoundingClientRect().height+16},location.origin);};
+  new ResizeObserver(reportHeight).observe(document.body);
+  window.addEventListener("load",reportHeight);
+}
 $("quality").addEventListener("change",invalidate);
 form.querySelectorAll("input[name=format]").forEach(el=>el.addEventListener("change",invalidate));
 for(const id of ["brief","pname","pniche","pvisual"])$(id).addEventListener("input",invalidate);
@@ -272,3 +317,4 @@ $("dlAll").onclick=async()=>{for(const f of Object.keys(bases)){if(!reviewed)ret
 setTexts(localCopy(product()));
 invalidate();redraw();offerHandoff();
 restoreSession();
+if(embed)parent.postMessage({type:"nx-ci-ready"},location.origin);
