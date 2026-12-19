@@ -2,11 +2,11 @@ const test=require("node:test"),assert=require("node:assert/strict");
 const UID="11111111-1111-1111-1111-111111111111";
 const RUN="12345678-1234-1234-1234-123456789abc";
 const PNG="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-const env={CREATIVE_STUDIO_ENABLED:"1",SUPABASE_URL:"https://db.example",SUPABASE_ANON_KEY:"anon",SUPABASE_SERVICE_ROLE_KEY:"secret",FAL_KEY:"test-secret",STUDIO_USD_BUDGET:"1",STUDIO_USD_PER_RUN:"0.3"};
+const env={CREATIVE_STUDIO_ENABLED:"1",SUPABASE_URL:"https://db.example",SUPABASE_ANON_KEY:"anon",SUPABASE_SERVICE_ROLE_KEY:"secret",FAL_KEY:"test-secret",OPENROUTER_API_KEY:"or-test",STUDIO_USD_BUDGET:"1",STUDIO_USD_PER_RUN:"0.3"};
 const base={formats:["9:16"],quality:"premium",runId:RUN};
-const generate={...base,action:"creative-generate",fmt:"9:16",stepKey:RUN+"_0",authorizedUsd:.12,refDataUrl:PNG,brief:"Fone de ouvido laranja",contact:"WhatsApp (11) 99999-9999"};
+const generate={...base,action:"creative-generate",fmt:"9:16",stepKey:RUN+"_0",authorizedUsd:.25,refDataUrl:PNG,brief:"Fone de ouvido laranja",product:{name:"Fone laranja",niche:"eletrônicos"}};
 const json=(o,status=200,headers={})=>new Response(JSON.stringify(o),{status,headers:{"Content-Type":"application/json",...headers}});
-let rows=[],calls=[],failure=false,ledgerBroken=false,admin=true,diagnosticReads=[],historyMode="match";
+let rows=[],calls=[],copyCalls=[],copyMode="ok",failure=false,ledgerBroken=false,admin=true,diagnosticReads=[],historyMode="match";
 const realFetch=global.fetch;
 test.before(()=>{global.fetch=async(url,options={})=>{
   const u=new URL(url),method=options.method||"GET";
@@ -25,13 +25,19 @@ test.before(()=>{global.fetch=async(url,options={})=>{
     diagnosticReads.push({url,method});assert.equal(method,"GET");
     if(u.pathname==="/v1/account/billing")return json({credits:{current_balance:1,currency:"USD"},username:"not-for-client"});
     if(u.pathname==="/v1/models/requests/by-endpoint"){
-      const endpoint=u.searchParams.get("endpoint_id");assert(["blackforestlabs/flux-3/edit-image","fal-ai/nano-banana-2/edit"].includes(endpoint));
+      const endpoint=u.searchParams.get("endpoint_id");assert(["blackforestlabs/flux-3/edit-image","fal-ai/nano-banana-2/edit","openai/gpt-image-2/edit"].includes(endpoint));
       const item={request_id:"44444444-4444-4444-4444-444444444444",endpoint_id:endpoint,sent_at:new Date(Date.now()-28000).toISOString(),status_code:422,json_input:{prompt:"not-for-client"}};
       if(historyMode==="denied")return json({},403);
       return json({items:historyMode==="ambiguous"?[item,item]:[item],has_more:false});
     }
   }
-  if(u.hostname==="queue.fal.run"){diagnosticReads.push({url,method});assert.equal(method,"GET");assert.match(u.pathname,/^\/(blackforestlabs\/flux-3|fal-ai\/nano-banana-2)\/requests\//);return json({detail:[{type:"content_policy_violation",input:"never-return-this"}]},422);}
+  if(u.hostname==="queue.fal.run"){diagnosticReads.push({url,method});assert.equal(method,"GET");assert.match(u.pathname,/^\/(blackforestlabs\/flux-3|fal-ai\/nano-banana-2|openai\/gpt-image-2)\/requests\//);return json({detail:[{type:"content_policy_violation",input:"never-return-this"}]},422);}
+  if(u.hostname==="openrouter.ai"){
+    const b=JSON.parse(options.body);copyCalls.push(b);
+    if(copyMode==="http")return json({error:"x"},500);
+    const content=copyMode==="bad"?"```json\n{\"headline\":\"Só R$ 19,90 hoje\",\"cta\":\"Clique no link\"}\n```":"```json\n{\"headline\":\"Seu som, do seu jeito\",\"subheadline\":\"Graves fortes e conforto o dia todo.\",\"caption\":\"Almofada macia\",\"cta\":\"Conheça agora\"}\n```";
+    return json({choices:[{message:{content}}]});
+  }
   if(u.hostname==="fal.run"){calls.push({url,body:JSON.parse(options.body)});return failure?json({detail:[{type:"content_policy_violation"}]},422):json({images:[{url:PNG}]});}
   throw Error("Unexpected request "+url);
 };});
@@ -41,12 +47,23 @@ async function post(body,paid=true,extra={},auth=true){
   const response=await onRequestPost({request:new Request("https://app.example/api/creative-intelligence",{method:"POST",headers:{"content-type":"application/json",...(auth?{authorization:"Bearer test"}:{}),...(paid?{"x-nx-intent":"user"}:{})},body:JSON.stringify(body)}),env:{...env,...extra}});
   return {status:response.status,data:await response.json()};
 }
-test("native ratios, price presets, prompt and exact reference",async()=>{
+test("exact export sizes, price presets and a text-free scene prompt with the exact reference",async()=>{
   const c=await import("../creative-intelligence.mjs"), fmts=Object.keys(c.FORMATS);
-  assert.equal(c.specification(fmts,"economica").totalUsd,.32);
-  assert.equal(c.specification(fmts,"premium").totalUsd,.48);
+  assert.deepEqual(c.FORMATS,{"9:16":[1080,1920],"4:5":[1080,1350],"1:1":[1080,1080],"16:9":[1920,1080]});
+  assert.equal(c.MODEL,"openai/gpt-image-2/edit");
+  assert.equal(c.specification(fmts,"economica").totalUsd,.28);
+  assert.equal(c.specification(fmts,"premium").totalUsd,1);
   assert.equal(c.specification(["9:16","9:16"],"premium"),null);
-  for(const f of fmts){const p=c.providerPayload({format:f,quality:"premium",reference:PNG,brief:"black",contact:"Exact"});assert.equal(p.aspect_ratio,f);assert.deepEqual(p.image_urls,[PNG]);assert.equal(p.resolution,"2K");assert.equal(p.num_images,1);assert.equal(p.limit_generations,true);assert.equal(p.enable_web_search,false);assert.equal(p.enable_image_search,false);assert.equal(p.safety_tolerance,undefined);assert.equal(p.sync_mode,true);assert.match(p.prompt,/photograph wins/);assert.match(p.prompt,/Exact/);}
+  for(const f of fmts){
+    const [gw,gh]=c.GEN_SIZES[f],[w,h]=c.FORMATS[f];
+    assert.equal(gw%16,0);assert.equal(gh%16,0);assert(Math.abs(gw/gh-w/h)<1e-3,f+" ratio");
+    const p=c.providerPayload({format:f,quality:"premium",reference:PNG,brief:"black",product:{name:"Tênis X"}});
+    assert.deepEqual(p.image_size,{width:gw,height:gh});assert.deepEqual(p.image_urls,[PNG]);assert.equal(p.quality,"high");assert.equal(p.num_images,1);assert.equal(p.background,"opaque");assert.equal(p.sync_mode,true);
+    assert.equal(p.aspect_ratio,undefined);assert.equal(p.resolution,undefined);
+    assert.match(p.prompt,/NO TEXT/);assert.match(p.prompt,/Sony A7 IV/);assert.match(p.prompt,/85mm f\/1\.4/);assert.match(p.prompt,/never floats/);assert.match(p.prompt,/negative space/i);assert.match(p.prompt,/Tênis X/);
+    assert(!/whatsapp|call to action|headline typography:/i.test(p.prompt.replace(/headline typography/gi,"")),"no contact/CTA drawing in the image prompt");
+  }
+  assert.equal(c.providerPayload({format:"1:1",quality:"economica",reference:PNG}).quality,"medium");
 });
 test("authentication and paid consent are mandatory",async()=>{
   assert.equal((await post(generate,false)).status,412);
@@ -55,12 +72,12 @@ test("authentication and paid consent are mandatory",async()=>{
 });
 test("free quote and old dangerous probe blocked",async()=>{
   const r=await post({...base,action:"creative-quote"},false);
-  assert.equal(r.status,200);assert.equal(r.data.quote.totalUsd,.12);assert.equal(r.data.charged,0);
+  assert.equal(r.status,200);assert.equal(r.data.quote.totalUsd,.25);assert.equal(r.data.charged,0);
   assert.equal((await post({action:"probe"},false)).status,400);assert.equal(calls.length,0);
 });
 test("server limits, explicit max, and broken ledger block before provider",async()=>{
   assert.equal((await post(generate,true,{STUDIO_USD_BUDGET:"0.05"})).status,402);
-  assert.equal((await post({...generate,authorizedUsd:.08})).status,412);
+  assert.equal((await post({...generate,authorizedUsd:.07})).status,412);
   assert.equal((await post({...generate,stepKey:"arbitrary"})).status,400);
   ledgerBroken=true;assert.equal((await post(generate)).status,503);ledgerBroken=false;
   assert.equal(calls.length,0);
@@ -69,14 +86,14 @@ test("valid generation uses one request; duplicate cannot charge again",async()=
   const r=await post(generate);
   assert.equal(r.status,200,JSON.stringify(r.data));assert.equal(r.data.imageDataUrl,PNG);
   assert.equal(r.data.manualReviewRequired,true);assert.equal(r.data.chargedKind,"estimated_public_table");
-  assert.equal(calls.length,1);assert.equal(calls[0].body.aspect_ratio,"9:16");assert.equal(calls[0].url,"https://fal.run/fal-ai/nano-banana-2/edit");
+  assert.equal(calls.length,1);assert.equal(calls[0].url,"https://fal.run/openai/gpt-image-2/edit");assert.deepEqual(calls[0].body.image_size,{width:1008,height:1792});assert.equal(r.data.textFree,true);
   assert.equal(rows[0].status,"done");
   assert.notEqual((await post(generate)).status,200);assert.equal(calls.length,1);
 });
 test("ambiguous failure preserves reservation without retry",async()=>{
   failure=true;const runId="22345678-1234-1234-1234-123456789abc";
   const r=await post({...generate,runId,stepKey:runId+"_0"});
-  assert.equal(r.status,502);assert.equal(r.data.charged,.12);assert.equal(r.data.retryAutomatically,false);assert.equal(r.data.errorType,"content_policy_violation");assert.equal(rows[1].status,"failed");assert.equal(calls.length,2);
+  assert.equal(r.status,502);assert.equal(r.data.charged,.25);assert.equal(r.data.retryAutomatically,false);assert.equal(r.data.errorType,"content_policy_violation");assert.equal(rows[1].status,"failed");assert.equal(calls.length,2);
 });
 
 test("status verifies the account and budget without a provider call, while non-admins are denied",async()=>{
@@ -94,7 +111,7 @@ test("diagnostics read matching previous failure without generating or exposing 
   const before=calls.length;
   const r=await post({action:"creative-diagnostic"},false);
   assert.equal(r.status,200);assert.equal(r.data.charged,0);
-  assert.equal(r.data.diagnostic.model,"fal-ai/nano-banana-2/edit");assert.equal(r.data.diagnostic.state,"matched_by_time");assert.equal(r.data.diagnostic.providerStatus,422);
+  assert.equal(r.data.diagnostic.model,"openai/gpt-image-2/edit");assert.equal(r.data.diagnostic.state,"matched_by_time");assert.equal(r.data.diagnostic.providerStatus,422);
   assert.equal(r.data.diagnostic.errorType,"content_policy_violation");
   assert.equal(r.data.diagnostic.billingState,"available");
   assert.equal(calls.length,before);assert.equal(diagnosticReads.length,3);
@@ -119,10 +136,58 @@ test("historical FLUX policy rejection remains visible without another request; 
   const r=await post({action:"creative-diagnostic"},false);
   assert.equal(r.data.diagnostic.model,"blackforestlabs/flux-3/edit-image");
   assert.equal(r.data.diagnostic.errorType,"content_policy_violation");
-  const premium=await post({...base,action:"creative-quote"},false,{STUDIO_USD_BUDGET:"0.30"});
-  assert.equal(premium.data.quote.totalUsd,.12);
-  const tooMuch=await post({...base,action:"creative-quote",formats:["9:16","4:5"]},false,{STUDIO_USD_BUDGET:"0.30"});
+  const premium=await post({...base,action:"creative-quote"},false,{STUDIO_USD_BUDGET:"0.40"});
+  assert.equal(premium.data.quote.totalUsd,.25);
+  const tooMuch=await post({...base,action:"creative-quote",formats:["9:16","4:5"]},false,{STUDIO_USD_BUDGET:"0.40"});
   assert.equal(tooMuch.status,402);
   assert.equal(calls.length,before);
   assert.equal(rows[0].usd_est,.10);
+});
+
+test("AI copy: paid-intent gate, fixed reservation, rule filter and no image sent",async()=>{
+  const runId="32345678-1234-1234-1234-123456789abc";
+  const body={action:"creative-copy",runId,copyKey:runId+"_copy_1",product:{name:"Fone laranja",niche:"eletrônicos"}};
+  const g=calls.length;
+  assert.equal((await post(body,false)).status,412);assert.equal(copyCalls.length,0);
+  const ok=await post(body);
+  assert.equal(ok.status,200,JSON.stringify(ok.data));assert.equal(ok.data.copy.headline,"Seu som, do seu jeito");assert.equal(ok.data.charged,.01);
+  assert.equal(copyCalls.length,1);assert(!JSON.stringify(copyCalls[0]).includes("data:image"));assert.equal(calls.length,g);
+  assert.equal(rows.find(r=>r.step_key===runId+"_copy_1").status,"done");
+  assert.notEqual((await post(body)).status,200);assert.equal(copyCalls.length,1);
+  copyMode="bad";const bad=await post({...body,copyKey:runId+"_copy_2"});
+  assert.equal(bad.status,502);assert.equal(bad.data.code,"COPY_INVALIDA");assert.equal(bad.data.charged,.01);
+  copyMode="http";const http=await post({...body,copyKey:runId+"_copy_3"});
+  assert.equal(http.status,502);assert.equal(http.data.charged,0);assert.equal(rows.find(r=>r.step_key===runId+"_copy_3").status,"void");
+  copyMode="ok";
+  assert.equal((await post({...body,copyKey:"x"})).status,400);
+  assert.equal((await post({...body,product:{}})).status,400);
+  assert.equal((await post(body,true,{OPENROUTER_API_KEY:""})).status,503);
+});
+test("copy rules and local fallback",async()=>{
+  const c=await import("../creative-intelligence.mjs");
+  assert.equal(c.sanitizeCopy({headline:"Leve por R$ 10",cta:"Compre"}),null);
+  assert.equal(c.sanitizeCopy({headline:"Veja agora",cta:"Clique no carrinho"}),null);
+  assert.equal(c.sanitizeCopy({headline:"Ok",cta:"Veja no link abaixo"}),null);
+  assert.equal(c.sanitizeCopy({headline:"Ok"}),null);
+  const good=c.sanitizeCopy({headline:"H".repeat(200),subheadline:"s",caption:"c",cta:"Conheça agora"});
+  assert.equal(good.headline.length,70);
+  const l=c.localCopy({name:"Relógio Prime"});assert.match(l.headline,/Relógio Prime/);assert.equal(c.copyIssue(l.cta),"");
+});
+test("canvas layout: all formats, wrapping and fitting",async()=>{
+  const k=await import("../creative-intelligence-canvas.mjs");
+  for(const [f,[w,h]] of Object.entries({"9:16":[1080,1920],"4:5":[1080,1350],"1:1":[1080,1080],"16:9":[1920,1080]})){
+    const L=k.layoutFor(f);assert.equal(L.w,w);assert.equal(L.h,h);
+    assert(L.text.x>=w*.04&&L.text.x+L.text.w<=w*.96,f+" text margins");assert(L.text.y>=h*.05,f+" text top");
+    assert(L.card.x+L.card.w<w&&L.card.y+L.card.h<=h*.99,f+" card inside");
+    assert(L.text.y+L.text.h<L.card.y||f==="16:9","text above the card");
+  }
+  assert.equal(k.layoutFor("2:3"),null);
+  const m=t=>t.length*10,lines=k.wrapLines(m,"uma frase bem longa para quebrar",120);
+  assert(lines.length>=3&&lines.every(l=>m(l)<=120||!l.includes(" ")));
+  assert.deepEqual(k.wrapLines(m,"",100),[]);
+  // fitText shrinks until the block fits
+  const ctx={font:"",measureText(t){const size=Number(/(\d+)px/.exec(this.font)[1]);return {width:t.length*size*.6};}};
+  const fit=k.fitText(ctx,"HEADLINE PERSUASIVA MUITO LONGA DEMAIS",{weight:900,max:120,min:30,maxW:600,maxH:300,maxLines:3});
+  assert(fit.size<120&&fit.lines.length<=3&&fit.lines.length*fit.size*fit.lineHeight<=300);
+  assert.deepEqual(Object.keys(k.STYLES),["brush","box","glass","clean"]);
 });

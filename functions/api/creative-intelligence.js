@@ -1,9 +1,9 @@
 // NEXORA — isolated creative intelligence pilot for authorized administrators.
 // No edits to legacy studio, video, credit or checkout routes.
-import { MODEL as CI_MODEL, specification as ciSpec, creativeDetails, providerPayload } from "../../creative-intelligence.mjs";
+import { MODEL as CI_MODEL, specification as ciSpec, creativeDetails, providerPayload, productInfo, sanitizeCopy, COPY_LIMITS, COPY_ESTIMATE_USD } from "../../creative-intelligence.mjs";
 const FAL_BASE="https://fal.run";
 // Prior provider history stays readable; the only generation endpoint is CI_MODEL.
-const CREATIVE_HISTORY_MODELS=Object.freeze({"blackforestlabs/flux-3/edit-image":"blackforestlabs/flux-3",[CI_MODEL]:"fal-ai/nano-banana-2"});
+const CREATIVE_HISTORY_MODELS=Object.freeze({"blackforestlabs/flux-3/edit-image":"blackforestlabs/flux-3","fal-ai/nano-banana-2/edit":"fal-ai/nano-banana-2",[CI_MODEL]:"openai/gpt-image-2"});
 const MAX_REQ=16*1024*1024, MAX_IMG_BYTES=8*1024*1024, MAX_OUT_BYTES=14*1024*1024;
 const DATA_RX=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const KEY_RX=/^[a-zA-Z0-9_-]{8,64}$/;
@@ -173,7 +173,7 @@ async function creativeGenerate(env,uid,body) {
   let r,data;
   try{
     r=await fetch(FAL_BASE+"/"+CI_MODEL,{method:"POST",headers:{Authorization:"Key "+env.FAL_KEY,"Content-Type":"application/json"},
-      body:JSON.stringify(providerPayload({format:body.fmt,quality:body.quality,...details,reference:ref.value})),signal:AbortSignal.timeout(180000)});
+      body:JSON.stringify(providerPayload({format:body.fmt,quality:body.quality,brief:details.brief,product:details.product,reference:ref.value})),signal:AbortSignal.timeout(180000)});
     data=await r.json().catch(()=>null);
   }catch(_){await settle(env,rsv.rowId,"failed");return fail("PROVEDOR_TIMEOUT",504,uncertain);}
   // Provider errors can be ambiguous: reserve the estimate rather than claiming zero spend.
@@ -184,7 +184,7 @@ async function creativeGenerate(env,uid,body) {
   if(typeof returned==="string" && DATA_RX.test(returned) && returned.length*0.75<=MAX_OUT_BYTES){
     await settle(env,rsv.rowId,"done",est);
     return json({ok:true,charged:est,chargedKind:"estimated_public_table",model:CI_MODEL,fmt:body.fmt,
-      imageDataUrl:returned,manualReviewRequired:true,promptVersion:"intelligence-v2"});
+      imageDataUrl:returned,manualReviewRequired:true,textFree:true,promptVersion:"intelligence-v3-scene"});
   }
   let url;
   try{url=new URL(returned);}catch(_){}
@@ -207,7 +207,37 @@ async function creativeGenerate(env,uid,body) {
   }catch(_){await settle(env,rsv.rowId,"failed");return fail("SAIDA_INVALIDA",502,uncertain);}
   await settle(env,rsv.rowId,"done",est);
   return json({ok:true,charged:est,chargedKind:"estimated_public_table",model:CI_MODEL,fmt:body.fmt,
-    imageDataUrl:image,manualReviewRequired:true,promptVersion:"intelligence-v2"});
+    imageDataUrl:image,manualReviewRequired:true,textFree:true,promptVersion:"intelligence-v3-scene"});
+}
+
+// AI copy (PT-BR) for the editable canvas text. Text only: the product image is never sent.
+const COPY_MODEL_DEFAULT="google/gemini-3.1-flash-lite";
+function parseLooseJson(t){
+  const s=String(t||"").replace(/```json|```/gi,"").trim(),a=s.indexOf("{"),b=s.lastIndexOf("}");
+  if(a<0||b<=a)return null;
+  try{return JSON.parse(s.slice(a,b+1));}catch(_){return null;}
+}
+async function creativeCopy(env,uid,body){
+  const product=productInfo(body.product), runId=String(body.runId||""), copyKey=String(body.copyKey||"");
+  if(!product.name||!KEY_RX.test(runId)||!KEY_RX.test(copyKey)||copyKey===runId)return fail("BRIEF_INVALIDO",400);
+  if(!env.OPENROUTER_API_KEY)return fail("OPENROUTER_NAO_CONFIGURADO",503);
+  const model=String(env.CREATIVE_COPY_MODEL||COPY_MODEL_DEFAULT);
+  const rsv=await reserve(env,uid,{stepKey:copyKey,runId,kind:"vision",model,est:COPY_ESTIMATE_USD,totalsFn:creativeTotals});
+  if(!rsv.ok)return fail(rsv.code,rsv.status);
+  const uncertain={charged:COPY_ESTIMATE_USD,chargedKind:"estimated_reserved",retryAutomatically:false};
+  const system="Você é redator publicitário sênior brasileiro. Responda SOMENTE um objeto JSON com as chaves headline (máx. "+COPY_LIMITS.headline+" caracteres), subheadline (máx. "+COPY_LIMITS.subheadline+"), caption (micro-legenda de um detalhe do produto, máx. "+COPY_LIMITS.caption+") e cta (chamada para ação curta, máx. "+COPY_LIMITS.cta+"). PT-BR coloquial e persuasivo, com acentuação correta. Não invente preço, desconto, porcentagem, escassez, depoimento, certificação, prazo ou benefício de saúde. Não cite carrinho, link, WhatsApp, @ nem telefone. Não descreva rótulo, embalagem ou ficha técnica.";
+  let r,data;
+  try{
+    r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+env.OPENROUTER_API_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({model,temperature:0.8,max_tokens:400,messages:[{role:"system",content:system},{role:"user",content:"Produto: "+JSON.stringify(product)+(body.tone?" Tom: "+JSON.stringify(String(body.tone).slice(0,60)):"")}]}),signal:AbortSignal.timeout(30000)});
+    data=await r.json().catch(()=>null);
+  }catch(_){await settle(env,rsv.rowId,"failed");return fail("PROVEDOR_TIMEOUT",504,uncertain);}
+  // A definite provider rejection before generation is released (void); anything ambiguous stays reserved.
+  if(!r.ok){await settle(env,rsv.rowId,"void");return fail("PROVEDOR_FALHOU",502,{charged:0,providerStatus:r.status});}
+  const copy=sanitizeCopy(parseLooseJson(data?.choices?.[0]?.message?.content));
+  await settle(env,rsv.rowId,"done",COPY_ESTIMATE_USD);
+  if(!copy)return fail("COPY_INVALIDA",502,uncertain);
+  return json({ok:true,charged:COPY_ESTIMATE_USD,chargedKind:"estimated_public_table",copy,model});
 }
 
 // Server-side identity and role checks use the same authenticated profiles as the subscribed studio.
@@ -240,7 +270,7 @@ export async function onRequestPost({request,env}){
   let body;
   try{const text=await request.text();if(text.length>MAX_REQ)return fail("PAYLOAD_GRANDE",413);body=JSON.parse(text);}catch(_){return fail("JSON_INVALIDO",400);}
   const action=String(body?.action||"");
-  if(!["creative-status","creative-quote","creative-generate","creative-diagnostic"].includes(action))return fail("ACAO_INVALIDA",400);
+  if(!["creative-status","creative-quote","creative-generate","creative-diagnostic","creative-copy"].includes(action))return fail("ACAO_INVALIDA",400);
   try{
     const user=await authUser(env,request);
     if(!user)return fail("NAO_AUTENTICADO",401);
@@ -248,8 +278,9 @@ export async function onRequestPost({request,env}){
     if(action==="creative-status")return await status(env,user);
     if(action==="creative-diagnostic")return await creativeDiagnostic(env,user);
     if(env.CREATIVE_STUDIO_ENABLED!=="1")return fail("STUDIO_DISABLED",403);
-    if(action==="creative-generate"&&request.headers.get("x-nx-intent")!=="user")return fail("PAID_NOT_AUTHORIZED",412);
+    if((action==="creative-generate"||action==="creative-copy")&&request.headers.get("x-nx-intent")!=="user")return fail("PAID_NOT_AUTHORIZED",412);
     if(action==="creative-quote")return await creativeQuote(env,user.id,body);
+    if(action==="creative-copy")return await creativeCopy(env,user.id,body);
     return await creativeGenerate(env,user.id,body);
   }catch(e){return fail(e?.code==="LEDGER_UNAVAILABLE"?"LEDGER_UNAVAILABLE":"ERRO_INTERNO",e?.code==="LEDGER_UNAVAILABLE"?503:500);}
 }

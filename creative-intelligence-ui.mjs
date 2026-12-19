@@ -1,5 +1,6 @@
-import {FORMATS,specification,MODEL_LABEL} from "./creative-intelligence.mjs";
-import {createNexoraAuth} from "./creative-intelligence-auth.mjs";
+import {FORMATS,specification,MODEL_LABEL,localCopy,COPY_ESTIMATE_USD} from "./creative-intelligence.mjs?v=2";
+import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=2";
+import {drawCreative} from "./creative-intelligence-canvas.mjs?v=2";
 const $=id=>document.getElementById(id);
 const form=$("form");let current=null, busy=false, sourceVersion=0, objectUrls=[];
 const msg=(message,kind="")=>{$("status").textContent=message;$("status").className=kind;};
@@ -37,6 +38,7 @@ const codeMessages={
   LEDGER_UNAVAILABLE:"O controle de orçamento está indisponível. Nenhuma geração foi iniciada.",
   BUDGET_POOL_EXCEEDED:"O orçamento global do módulo está insuficiente.",
   BUDGET_RUN_EXCEEDED:"O orçamento desta produção é insuficiente.",
+  OPENROUTER_NAO_CONFIGURADO:"O provedor de textos não está configurado. Nenhum custo foi gerado.",
   ACESSO_RESTRITO:"Piloto disponível apenas para a conta administrativa.",
 };
 let accountReady=false;
@@ -59,7 +61,7 @@ async function diagnoseLastAttempt(){
     const d=response.diagnostic;
     if(!d||d.state==="no_failed_attempt"){$("diagnostic").hidden=true;return;}
     const notes=["Diagnóstico gratuito da última tentativa:"];
-    if(d.state==="matched_by_time")notes.push("Registro compatível no histórico fal ("+(d.model==="blackforestlabs/flux-3/edit-image"?"FLUX 3":d.model==="fal-ai/nano-banana-2/edit"?MODEL_LABEL:"motor anterior")+"): "+providerSummary(d.providerStatus,d.errorType)+".");
+    if(d.state==="matched_by_time")notes.push("Registro compatível no histórico fal ("+(d.model==="blackforestlabs/flux-3/edit-image"?"FLUX 3":d.model==="openai/gpt-image-2/edit"?MODEL_LABEL:d.model==="fal-ai/nano-banana-2/edit"?"Nano Banana 2":"motor anterior")+"): "+providerSummary(d.providerStatus,d.errorType)+".");
     else if(d.state==="history_unavailable")notes.push("O histórico do fornecedor não pôde ser consultado"+(d.historyHttp?" (HTTP "+d.historyHttp+")":"")+".");
     else if(d.state==="ambiguous")notes.push("Mais de uma solicitação no período; não é possível associar com certeza.");
     else notes.push("Não foi localizado registro correspondente no histórico do fornecedor.");
@@ -114,7 +116,7 @@ function invalidate(){
   current=null;$("consent").hidden=true;
   const spec=specification(formats(),$("quality").value);
   $("quote").textContent=spec?usd(spec.totalUsd)+" por "+spec.formats.length+" criativo(s)":"Selecione um formato.";
-  $("generate").disabled=!spec||busy||loginBusy||!accountReady;
+  $("generate").disabled=!spec||busy||loginBusy||!accountReady;$("aiCopy").disabled=busy||loginBusy||!accountReady;
 }
 function lock(on){
   busy=on;
@@ -123,91 +125,148 @@ function lock(on){
 }
 const readFile=file=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(file);});
 const loadImage=src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src;});
+// ---- local stores (separate databases; names avoid the legacy studio cleanup pattern) ----
+function idb(name,store){
+  return new Promise(resolve=>{
+    try{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>r.result.createObjectStore(store);r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null);}catch(_){resolve(null);}
+  });
+}
+async function idbGet(name,store,key){
+  const db=await idb(name,store);if(!db)return null;
+  return new Promise(res=>{try{const q=db.transaction(store).objectStore(store).get(key);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null);}catch(_){res(null);}});
+}
+async function idbPut(name,store,key,value){
+  const db=await idb(name,store);if(!db)return;
+  await new Promise(res=>{try{const t=db.transaction(store,"readwrite");t.objectStore(store).put(value,key);t.oncomplete=()=>res();t.onerror=()=>res();}catch(_){res();}});
+}
+const sig=s=>{let h=2166136261;const n=s.length,step=Math.max(1,Math.floor(n/4000));for(let i=0;i<n;i+=step){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return n+"-"+h.toString(36);};
+// ---- state ----
+const bases={};let hero=null,refData=null,refSig="",active="9:16",copyRun=crypto.randomUUID(),copyCount=0,reviewed=false,copyTouched=false;
+const dims=f=>FORMATS[f];
+const texts=()=>({headline:$("tHeadline").value,subheadline:$("tSub").value,caption:$("tCaption").value,cta:$("tCta").value});
+const product=()=>({name:$("pname").value.trim(),niche:$("pniche").value.trim(),visual:$("pvisual").value.trim()});
+function setTexts(t){$("tHeadline").value=t.headline||"";$("tSub").value=t.subheadline||"";$("tCaption").value=t.caption||"";$("tCta").value=t.cta||"";}
+let raf=0;
+function redraw(){
+  cancelAnimationFrame(raf);
+  raf=requestAnimationFrame(()=>{
+    const c=$("canvas"),[w,h]=dims(active);
+    if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+    drawCreative(c.getContext("2d"),{format:active,base:bases[active]||null,hero,texts:texts(),style:$("style").value,palette:$("palette").value,inset:$("inset").checked});
+    $("sceneNote").textContent=bases[active]?"Cena "+active+" pronta. Editar textos e estilo não gera cobrança.":"Cena "+active+" ainda não gerada (fundo provisório). O layout já mostra o espaço dos textos.";
+    const have=Object.keys(bases).length;
+    $("dlOne").disabled=!(bases[active]&&reviewed);$("dlAll").disabled=!(have&&reviewed);
+  });
+}
+for(const id of ["tHeadline","tSub","tCaption","tCta","style","palette","inset","viewFmt"])$(id).addEventListener("input",()=>{if(id==="viewFmt")active=$("viewFmt").value;else if(id[0]==="t")copyTouched=true;redraw();});
+$("reviewed").addEventListener("change",()=>{reviewed=$("reviewed").checked;redraw();});
+document.fonts?.ready?.then(redraw);
+// ---- source handling ----
+async function toReference(img){
+  const max=1536,s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+  const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
+  const ctx=c.getContext("2d");ctx.fillStyle="#f1f1f1";ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingQuality="high";ctx.drawImage(img,0,0,c.width,c.height);
+  let data=c.toDataURL("image/png");if(data.length*.75>7.5*1024*1024)data=c.toDataURL("image/jpeg",.92);
+  return data;
+}
+async function sourceFromData(data,name){
+  const image=await loadImage(data);
+  if(image.naturalWidth<256||image.naturalHeight<256)throw Error("A foto precisa ter pelo menos 256 × 256 pixels.");
+  hero=image;refData=await toReference(image);refSig=sig(refData);
+  $("source").src=data;$("source").hidden=false;
+  if(name&&!$("pname").value.trim())$("pname").value=name;
+  if(!copyTouched)setTexts(localCopy(product()));
+  await restoreScenes();redraw();invalidate();
+}
 async function sourceData(file){
   if(!file||file.size>8*1024*1024||!["image/png","image/jpeg","image/webp"].includes(file.type))throw Error("Envie uma foto PNG, JPEG ou WebP de até 8 MB.");
-  const data=await readFile(file),image=await loadImage(data);
-  if(image.naturalWidth<256||image.naturalHeight<256)throw Error("A foto precisa ter pelo menos 256 × 256 pixels.");
-  return data;
+  return readFile(file);
 }
-async function request(body,paid=false){
-  let access="";
-  if(!needsReauth){
-    try{access=await auth.getAccessToken();}catch(error){showLogin(error.message,true);throw error;}
+async function restoreScenes(){
+  for(const f of Object.keys(bases))delete bases[f];
+  for(const f of Object.keys(FORMATS)){
+    const rec=await idbGet("ci_scene_cache","scenes",refSig+"|"+f);
+    if(rec&&rec.data&&Date.now()-rec.ts<7*864e5){try{bases[f]=await loadImage(rec.data);}catch(_){}}
   }
-  if(!access){showLogin("Entre com sua conta NEXORA antes de continuar.",true);throw Error("Entre na sua conta NEXORA antes de continuar.");}
-  const res=await fetch("/api/creative-intelligence",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access,...(paid?{"x-nx-intent":"user"}:{})},body:JSON.stringify(body)});
-  const data=await res.json().catch(()=>({}));
-  if(res.status===401)showLogin("Sua sessão expirou. Entre novamente.",true);
-  if(!res.ok||!data.ok){const e=Error(data.code||"Falha HTTP "+res.status);e.estimate=data.charged;e.providerStatus=Number.isInteger(data.providerStatus)?data.providerStatus:null;e.errorType=typeof data.errorType==="string"?data.errorType:null;throw e;}
-  return data;
+  const n=Object.keys(bases).length;
+  if(n)msg(n+" cena(s) restaurada(s) do cache local deste navegador (sem custo).","ok");
 }
 $("product").addEventListener("change",async()=>{
-  const version=++sourceVersion;invalidate();$("source").hidden=true;
-  try{const data=await sourceData($("product").files[0]);if(version===sourceVersion){$("source").src=data;$("source").hidden=false;msg("");}}
+  const version=++sourceVersion;invalidate();
+  try{const data=await sourceData($("product").files[0]);if(version===sourceVersion){await sourceFromData(data,"");}}
   catch(e){if(version===sourceVersion)msg(e.message,"error");}
 });
-form.addEventListener("input",invalidate);form.addEventListener("change",invalidate);
+// Read-only handoff from index.html (written by creative-intelligence-bridge.js); never a paid call.
+async function handoff(){
+  const rec=await idbGet("ci_handoff","h","latest");
+  return rec&&typeof rec.hero==="string"&&Date.now()-rec.ts<24*3600e3?rec:null;
+}
+$("useNexora").onclick=async()=>{
+  const rec=await handoff();if(!rec){msg("Nenhum Hero PNG recente encontrado no NEXORA. Higienize o produto no estúdio ou envie a foto.","error");return;}
+  try{await sourceFromData(rec.hero,rec.name);msg("Hero PNG do NEXORA carregado"+(rec.name?" · "+rec.name:"")+".","ok");}catch(e){msg(e.message,"error");}
+};
+async function offerHandoff(){const rec=await handoff();if(rec)$("useNexora").hidden=false;}
+$("quality").addEventListener("change",invalidate);
+form.querySelectorAll("input[name=format]").forEach(el=>el.addEventListener("change",invalidate));
+for(const id of ["brief","pname","pniche","pvisual"])$(id).addEventListener("input",invalidate);
 $("cancel").onclick=()=>{invalidate();msg("Nenhuma geração enviada.");};
+// ---- AI copy (tiny paid call, explicit confirmation) ----
+$("aiCopy").onclick=async event=>{
+  if(!event.isTrusted||busy||!accountReady)return;
+  const p=product();if(!p.name){msg("Informe o nome do produto para sugerir textos.","error");return;}
+  if(!confirm("Gerar textos com IA? Custo estimado: "+usd(COPY_ESTIMATE_USD)+". Você pode editar tudo depois, sem custo."))return;
+  lock(true);msg("Gerando textos em português…");
+  try{
+    const res=await request({action:"creative-copy",runId:copyRun,copyKey:copyRun+"_copy_"+(++copyCount),product:p},true);
+    setTexts(res.copy);copyTouched=true;redraw();msg("Textos sugeridos (estimativa "+usd(res.charged)+"). Edite livremente.","ok");
+  }catch(e){msg((e.message==="COPY_INVALIDA"?"A IA devolveu um texto fora das regras (preço, link ou contato). ":"")+(codeMessages[e.message]||e.message)+(e.estimate?" · cobrança estimada pendente: "+usd(e.estimate):""),"error");}
+  finally{lock(false);}
+};
+// ---- scene generation (one paid call per format, after consent) ----
 form.addEventListener("submit",async e=>{
   e.preventDefault();if(busy||loginBusy||!accountReady)return;
   const spec=specification(formats(),$("quality").value);if(!spec)return;
+  if(!refData){msg("Envie a foto do produto ou use o Hero PNG do NEXORA.","error");return;}
   lock(true);msg("Consultando a configuração e o limite da conta…");
   try{
-    const reference=await sourceData($("product").files[0]);
     const runId=crypto.randomUUID();
     const quote=await request({action:"creative-quote",formats:spec.formats,quality:spec.quality,runId});
     if(quote.quote.totalUsd!==spec.totalUsd||quote.quote.model!==spec.model)throw Error("Tabela alterada; não foi gerada nenhuma imagem.");
-    const snapshot={...spec,runId,reference,brief:$("brief").value.trim(),contact:$("contact").value.trim()};
+    const snapshot={...spec,runId,reference:refData,refSig,brief:$("brief").value.trim(),product:product()};
     lock(false);current=snapshot;
-    $("consentText").textContent="Autorize até "+usd(spec.totalUsd)+" estimados para "+spec.formats.length+" peça(s). Motor: "+MODEL_LABEL+". Não reenvie referências já rejeitadas por política de conteúdo. Uma falha pode deixar a cobrança pendente; não haverá repetição automática.";
+    $("consentText").textContent="Autorize até "+usd(spec.totalUsd)+" estimados para "+spec.formats.length+" cena(s) sem texto. Motor: "+MODEL_LABEL+". Uma falha pode deixar a cobrança pendente; não haverá repetição automática. Cenas geradas ficam no cache local e podem receber novos textos sem custo.";
     $("consent").hidden=false;msg("Orçamento consultado. Nenhuma geração enviada.","ok");
   }catch(e){lock(false);msg(codeMessages[e.message]||e.message,"error");}
 });
-async function show(result,format){
-  const im=await loadImage(result.imageDataUrl),[w,h]=FORMATS[format];
-  const iw=im.naturalWidth,ih=im.naturalHeight;
-  const ratioOk=Math.abs((iw/ih)/(w/h)-1)<=.01;
-  let blob, label;
-  if(ratioOk){
-    const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
-    const ctx=canvas.getContext("2d");ctx.imageSmoothingQuality="high";ctx.drawImage(im,0,0,w,h);
-    blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("Falha na exportação PNG.");
-    label=format+" · "+w+" × "+h+(iw<w||ih<h?" · ampliado na exportação":"");
-  }else{
-    blob=await (await fetch(result.imageDataUrl)).blob();
-    label=format+" · proporção divergente: "+iw+" × "+ih+" · original para revisão";
-  }
-  const url=URL.createObjectURL(blob);objectUrls.push(url);
-  const fig=document.createElement("figure"),image=document.createElement("img"),caption=document.createElement("figcaption"),anchor=document.createElement("a");
-  image.src=url;image.alt="Criativo gerado "+format;caption.textContent=label+" · "+usd(result.charged)+" estimados";
-  anchor.href=url;anchor.download="nexora-"+format.replace(":","x")+(ratioOk?".png":"-original."+blob.type.split("/")[1]);anchor.textContent=ratioOk?"Baixar PNG":"Baixar original para revisar";
-  fig.append(image,caption);
-  if(ratioOk){
-    anchor.hidden=true;
-    const approve=document.createElement("button");
-    approve.type="button";approve.className="secondary";approve.textContent="Conferi produto e texto";
-    approve.onclick=()=>{anchor.hidden=false;approve.hidden=true;};
-    fig.append(approve);
-  }
-  fig.append(anchor);$("results").append(fig);$("empty").hidden=true;
-}
-$("approve").onclick=async(event)=>{
+$("approve").onclick=async event=>{
   if(!event.isTrusted||busy||!current||!accountReady)return;
   const plan=current;current=null;lock(true);$("consent").hidden=true;
-  // Preserve previous previews until another authorized batch is started.
-  for(const url of objectUrls)URL.revokeObjectURL(url);objectUrls=[];$("results").replaceChildren();$("empty").hidden=false;
-  let finished=0;let estimated=0;
+  let finished=0,estimated=0;
   for(let i=0;i<plan.formats.length;i++){
-    const fmt=plan.formats[i];msg("Gerando "+fmt+" ("+(i+1)+"/"+plan.formats.length+")…");
+    const fmt=plan.formats[i];msg("Gerando cena "+fmt+" ("+(i+1)+"/"+plan.formats.length+")…");
     try{
-      const result=await request({action:"creative-generate",formats:plan.formats,quality:plan.quality,fmt,runId:plan.runId,stepKey:plan.runId+"_"+i,authorizedUsd:plan.totalUsd,refDataUrl:plan.reference,brief:plan.brief,contact:plan.contact},true);
-      estimated+=result.charged;await show(result,fmt);finished++;
+      const result=await request({action:"creative-generate",formats:plan.formats,quality:plan.quality,fmt,runId:plan.runId,stepKey:plan.runId+"_"+i,authorizedUsd:plan.totalUsd,refDataUrl:plan.reference,brief:plan.brief,product:plan.product},true);
+      estimated+=result.charged;
+      bases[fmt]=await loadImage(result.imageDataUrl);
+      await idbPut("ci_scene_cache","scenes",plan.refSig+"|"+fmt,{data:result.imageDataUrl,ts:Date.now(),runId:plan.runId});
+      active=fmt;$("viewFmt").value=fmt;redraw();finished++;
     }catch(e){
       // If a browser/network failure lost the response do not retry or send later formats.
-      lock(false);msg(finished+" peça(s) pronta(s). Lote interrompido: "+e.message+(e.providerStatus?" ("+providerSummary(e.providerStatus,e.errorType)+")":"")+". Não houve reenvio automático. Confira a cobrança no provedor antes de nova tentativa."+(e.errorType==="content_policy_violation"?" Não reenvie esta referência; consulte o suporte do fornecedor.":""),"error");return;
+      lock(false);msg(finished+" cena(s) pronta(s). Lote interrompido: "+e.message+(e.providerStatus?" ("+providerSummary(e.providerStatus,e.errorType)+")":"")+". Não houve reenvio automático. Confira a cobrança no provedor antes de nova tentativa."+(e.errorType==="content_policy_violation"?" Não reenvie esta referência; consulte o suporte do fornecedor.":""),"error");return;
     }
   }
-  lock(false);msg(finished+" peça(s) entregue(s). Estimativa de geração: "+usd(estimated)+". Revise produto, português e contato antes de publicar.","ok");
+  lock(false);msg(finished+" cena(s) pronta(s). Estimativa de geração: "+usd(estimated)+". Edite os textos livremente e confira o produto antes de baixar.","ok");
 };
-invalidate();
+// ---- export: exact format resolution, PNG, no watermark ----
+async function exportPng(fmt){
+  const [w,h]=dims(fmt),c=document.createElement("canvas");c.width=w;c.height=h;
+  drawCreative(c.getContext("2d"),{format:fmt,base:bases[fmt]||null,hero,texts:texts(),style:$("style").value,palette:$("palette").value,inset:$("inset").checked});
+  const blob=await new Promise(r=>c.toBlob(r,"image/png"));if(!blob)throw Error("Falha na exportação PNG.");
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="nexora-"+fmt.replace(":","x")+"-"+w+"x"+h+".png";
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+$("dlOne").onclick=()=>{if(bases[active]&&reviewed)exportPng(active).catch(e=>msg(e.message,"error"));};
+$("dlAll").onclick=async()=>{for(const f of Object.keys(bases)){if(!reviewed)return;try{await exportPng(f);}catch(e){msg(e.message,"error");return;}await new Promise(r=>setTimeout(r,350));}};
+setTexts(localCopy(product()));
+invalidate();redraw();offerHandoff();
 restoreSession();
