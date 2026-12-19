@@ -1,0 +1,23 @@
+{
+  "nome": "NEXORA CREATIVE STUDIO — REFERÊNCIA VISUAL V1.0 (V26)",
+  "status": "congelada; avaliação estética de 9,69/10 declarada pelo proprietário (registro do proprietário, não verificada pelo sistema)",
+  "commits": { "conteudo": "53e0fe5", "repeticaoBuild": "ab494e7", "branch": "v14-homologacao" },
+  "tag": "nexora-studio-v26-referencia-visual-v1.0",
+  "imagem": { "arquivo": "anuncio/evidencia-v26/v26-final-9x16-1080x1920.png", "formato": "PNG", "resolucao": "1080x1920", "sha256": "c65ff034f8ce3f7d758b4da9152228101e1b5bae4bb5a37dd1373145aac2f9f4" },
+  "arquivosDoMotor_em_53e0fe5": {
+    "anuncio/typo-engine.js": "3288f5ddcef96914b6f9d920fc5d3157f4f947a6341b47afbcc8e407fdeb0b04",
+    "anuncio/cta-overlay.js": "a74e5d5059c13a9333c8d704a8c026757407dbdc6aa12f10e3f7b8eb813ec292",
+    "anuncio/nx-ad-cover.js": "a09518678618d1ad00757c381c1ef4850c36a2524158989a538ac94eaf061986",
+    "anuncio/index.html": "f8528754aa7ee934adc58384a861437e85d9fc4f9ac3b119a69c7ecc99a5fb18"
+  },
+  "parametros": {
+    "fontes": ["NX Bodoni 700/800", "NX Bodoni 400 italic", "NX Cormorant 500/600 italic"],
+    "direcao": "luxo_dourado",
+    "headline": { "linha1": "PRESENÇA QUE", "linha2": "DESPERTA DESEJO", "tamanhosPx": [64, 94], "inclinacaoGraus": -4, "arcoFracao": 0.015, "respiroEntreLinhasPx": 18, "larguraUtil": 0.87 },
+    "subheadline": { "texto": "Sofisticação em cada detalhe.", "tamanhoPx": 32 },
+    "cta": { "linha1": "CHAME NO WHATSAPP", "linha2": "(11) 98727-8977", "logotipo": "studio-assets/icons/whatsapp.png" },
+    "margens": { "laterais": "≥ 6%", "topo": "≥ 10%", "faixaTexto": "30% da altura", "base": "CTA 77%–85%" }
+  },
+  "imagemBase": "studio-homolog/ad-run/v22-final-1080x1920.png (bruta da IA, fora do Git)",
+  "proibidoAlterar": "qualquer característica visual desta imagem; o 9:16 aprovado não é reexportado nas versões seguintes"
+}
