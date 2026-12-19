@@ -1,0 +1,206 @@
+// NEXORA — isolated creative intelligence pilot for authorized administrators.
+// No edits to legacy studio, video, credit or checkout routes.
+import { MODEL as CI_MODEL, specification as ciSpec, creativeDetails, providerPayload } from "../../creative-intelligence.mjs";
+const FAL_BASE="https://fal.run";
+const MAX_REQ=16*1024*1024, MAX_IMG_BYTES=8*1024*1024, MAX_OUT_BYTES=14*1024*1024;
+const DATA_RX=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const KEY_RX=/^[a-zA-Z0-9_-]{8,64}$/;
+const UUID_RX=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const json=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
+const fail=(code,status,extra)=>json({ok:false,code,charged:0,...(extra||{})},status);
+export async function onRequestOptions(){return new Response(null,{status:204});}
+async function authUser(env, request) {
+  const tok = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!tok || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return null;
+  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${tok}` } });
+  if (!r.ok) return null;
+  const u = await r.json().catch(() => null);
+  return u && UUID_RX.test(String(u.id || "")) ? u : null;
+}
+
+const sbH = (env, extra) => ({ apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json", ...(extra || {}) });
+function budgetCfg(env) {
+  const cap = Number(env.STUDIO_USD_BUDGET), run = Number(env.STUDIO_USD_PER_RUN);
+  return { capUsd: cap > 0 ? cap : 0, perRunUsd: run > 0 ? run : 0 };
+}
+function budgetDecision(o){
+  if(!Number.isFinite(o.capUsd)||o.capUsd<=0)return {ok:false,code:"BUDGET_NOT_CONFIGURED",status:402};
+  if(!Number.isFinite(o.estUsd)||o.estUsd<0)return {ok:false,code:"EST_INVALIDO",status:400};
+  if(o.spentPoolUsd+o.estUsd>o.capUsd+1e-9)return {ok:false,code:"BUDGET_POOL_EXCEEDED",status:402};
+  if(o.perRunUsd>0&&o.spentRunUsd+o.estUsd>o.perRunUsd+1e-9)return {ok:false,code:"BUDGET_RUN_EXCEEDED",status:402};
+  return {ok:true};
+}
+async function reserve(env, uid, { stepKey, runId, kind, model, est, totalsFn = creativeTotals, approvedUsd = Infinity }) {
+  const cfg = budgetCfg(env);
+  if (!cfg.capUsd) return { ok: false, code: "BUDGET_NOT_CONFIGURED", status: 402 };
+  const t = await totalsFn(env, uid, runId);
+  if (t.run + est > approvedUsd + 1e-9) return { ok: false, code: "APPROVED_LIMIT", status: 402 };
+  const dec = budgetDecision({ capUsd: cfg.capUsd, perRunUsd: cfg.perRunUsd, spentPoolUsd: t.pool, spentRunUsd: t.run, estUsd: est });
+  if (!dec.ok) return { ok: false, code: dec.code, status: dec.status };
+  const ins = await fetch(`${env.SUPABASE_URL}/rest/v1/nx_studio_ledger`, {
+    method: "POST", headers: sbH(env, { Prefer: "return=representation" }),
+    body: JSON.stringify({ user_id: uid, run_id: runId, step_key: stepKey, kind, model, usd_est: est, status: "reserved" }),
+  });
+  if (ins.status === 409) return { ok: false, code: "STEP_ALREADY_EXISTS", status: 409 };
+  if (!ins.ok) return { ok: false, code: "LEDGER_WRITE", status: 503 };
+  const row = ((await ins.json().catch(() => [])) || [])[0];
+  // revalidação após gravar (protege contra duas requisições simultâneas que passaram na mesma verificação)
+  if (!row || !row.id) return { ok: false, code: "LEDGER_WRITE", status: 503 };
+  const after = await totalsFn(env, uid, runId).catch(() => null);
+  if (!after || after.pool > cfg.capUsd + 1e-9 || after.run > approvedUsd + 1e-9 || (cfg.perRunUsd > 0 && after.run > cfg.perRunUsd + 1e-9)) {
+    await fetch(`${env.SUPABASE_URL}/rest/v1/nx_studio_ledger?id=eq.${row.id}`, { method: "DELETE", headers: sbH(env) }).catch(() => {});
+    return { ok: false, code: "BUDGET_CONCURRENT", status: 402 };
+  }
+  return { ok: true, rowId: row.id };
+}
+async function settle(env, rowId, status, usdActual) {
+  const body = { status };
+  if (Number.isFinite(usdActual)) body.usd_actual = usdActual;
+  await fetch(`${env.SUPABASE_URL}/rest/v1/nx_studio_ledger?id=eq.${rowId}`, { method: "PATCH", headers: sbH(env), body: JSON.stringify(body) }).catch(() => {});
+}
+function b64(buf) {
+  const u8 = new Uint8Array(buf); let s = "";
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function parseImageInput(v, name) {
+  const s = String(v || "");
+  if (!DATA_RX.test(s)) return { error: `${name}_INVALIDA` };
+  if (s.length * 0.75 > MAX_IMG_BYTES) return { error: `${name}_GRANDE` };
+  return { value: s };
+}
+
+// Integrated creative pilot. The provider performs composition once per native aspect.
+// Fail closed on an unreadable/truncated ledger; no paid diagnostics or automatic retries.
+async function creativeTotals(env, uid, runId) {
+  const bad = () => Object.assign(new Error("LEDGER_READ"), { code: "LEDGER_UNAVAILABLE" });
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) throw bad();
+  let pool=0, run=0, offset=0, count=null;
+  while (true) {
+    const r=await fetch(env.SUPABASE_URL+"/rest/v1/nx_studio_ledger?select=id,user_id,run_id,usd_est,usd_actual&status=neq.void&order=id.asc&limit=500&offset="+offset,
+      {headers:sbH(env,{Prefer:"count=exact"}),signal:AbortSignal.timeout(8000)}).catch(()=>null);
+    if (!r || !r.ok) throw bad();
+    const m=/\/(\d+)$/.exec(r.headers.get("content-range")||"");
+    const rows=await r.json().catch(()=>null);
+    if (!m || !Array.isArray(rows)) throw bad();
+    const total=Number(m[1]);
+    if (count!==null && count!==total) throw bad();
+    count=total;
+    if (count>100000 || offset+rows.length>count || (!rows.length&&offset<count)) throw bad();
+    for (const row of rows) {
+      const raw=row.usd_actual??row.usd_est;
+      const n=Number(raw);
+      if (raw==null || !Number.isFinite(n) || n<0) throw bad();
+      pool+=n;
+      if(row.user_id===uid&&row.run_id===runId) run+=n;
+    }
+    offset+=rows.length;
+    if(offset===count) return {pool,run};
+  }
+}
+async function creativeQuote(env,uid,body) {
+  const spec=ciSpec(body.formats,body.quality);
+  if(!spec || !KEY_RX.test(String(body.runId||""))) return fail("FORMATO_INVALIDO",400);
+  if(!env.FAL_KEY) return fail("FAL_NAO_CONFIGURADO",503);
+  const cfg=budgetCfg(env);
+  if(!cfg.capUsd) return fail("BUDGET_NOT_CONFIGURED",402);
+  const t=await creativeTotals(env,uid,body.runId);
+  const decision=budgetDecision({capUsd:cfg.capUsd,perRunUsd:cfg.perRunUsd,spentPoolUsd:t.pool,spentRunUsd:t.run,estUsd:spec.totalUsd});
+  if(!decision.ok) return fail(decision.code,decision.status);
+  return json({ok:true,charged:0,quote:spec,pricing:"estimated_public_table",credentialConfigured:true});
+}
+async function creativeGenerate(env,uid,body) {
+  const spec=ciSpec(body.formats,body.quality), details=creativeDetails(body);
+  const runId=String(body.runId||""), stepKey=String(body.stepKey||"");
+  if(!spec || !spec.formats.includes(body.fmt) || !details || !KEY_RX.test(runId) ||
+     stepKey!==runId+"_"+spec.formats.indexOf(body.fmt) || !KEY_RX.test(stepKey)) return fail("BRIEF_INVALIDO",400);
+  if(typeof body.authorizedUsd!=="number" || body.authorizedUsd!==spec.totalUsd) return fail("APPROVED_LIMIT",412);
+  if(!env.FAL_KEY) return fail("FAL_NAO_CONFIGURADO",503);
+  const ref=parseImageInput(body.refDataUrl,"REF");
+  if(ref.error) return fail(ref.error,400);
+  const est=spec.perImageUsd;
+  const rsv=await reserve(env,uid,{stepKey,runId,kind:"backdrop",model:CI_MODEL,est,totalsFn:creativeTotals,approvedUsd:spec.totalUsd});
+  if(!rsv.ok) return fail(rsv.code,rsv.status);
+  const uncertain={charged:est,chargedKind:"estimated_reserved",retryAutomatically:false};
+  let r,data;
+  try{
+    r=await fetch(FAL_BASE+"/"+CI_MODEL,{method:"POST",headers:{Authorization:"Key "+env.FAL_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify(providerPayload({format:body.fmt,quality:body.quality,...details,reference:ref.value})),signal:AbortSignal.timeout(180000)});
+    data=await r.json().catch(()=>null);
+  }catch(_){await settle(env,rsv.rowId,"failed");return fail("PROVEDOR_TIMEOUT",504,uncertain);}
+  // Provider errors can be ambiguous: reserve the estimate rather than claiming zero spend.
+  if(!r.ok||!data?.images?.[0]?.url){
+    await settle(env,rsv.rowId,"failed");return fail("PROVEDOR_FALHOU",502,{...uncertain,providerStatus:r.status});
+  }
+  const returned=data.images[0].url;
+  if(typeof returned==="string" && DATA_RX.test(returned) && returned.length*0.75<=MAX_OUT_BYTES){
+    await settle(env,rsv.rowId,"done",est);
+    return json({ok:true,charged:est,chargedKind:"estimated_public_table",model:CI_MODEL,fmt:body.fmt,
+      imageDataUrl:returned,manualReviewRequired:true,promptVersion:"intelligence-v1"});
+  }
+  let url;
+  try{url=new URL(returned);}catch(_){}
+  if(!url || url.protocol!=="https:" || !(url.hostname==="fal.media"||url.hostname.endsWith(".fal.media")) ||
+    url.username || url.password || url.port){
+    await settle(env,rsv.rowId,"failed");return fail("SAIDA_INVALIDA",502,uncertain);
+  }
+  let image;
+  try{
+    const out=await fetch(url.href,{redirect:"error",signal:AbortSignal.timeout(45000)});
+    const mime=(out.headers.get("content-type")||"").split(";")[0];
+    if(!out.ok||!["image/png","image/jpeg","image/webp"].includes(mime)) throw Error("image");
+    const size=Number(out.headers.get("content-length")||0);
+    if(size>MAX_OUT_BYTES) throw Error("size");
+    const reader=out.body.getReader();let length=0;const chunks=[];
+    while(true){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>MAX_OUT_BYTES){await reader.cancel();throw Error("size");}chunks.push(value);}
+    if(!length)throw Error("empty");
+    const bytes=new Uint8Array(length);let i=0;for(const chunk of chunks){bytes.set(chunk,i);i+=chunk.length;}
+    image="data:"+mime+";base64,"+b64(bytes.buffer);
+  }catch(_){await settle(env,rsv.rowId,"failed");return fail("SAIDA_INVALIDA",502,uncertain);}
+  await settle(env,rsv.rowId,"done",est);
+  return json({ok:true,charged:est,chargedKind:"estimated_public_table",model:CI_MODEL,fmt:body.fmt,
+    imageDataUrl:image,manualReviewRequired:true,promptVersion:"intelligence-v1"});
+}
+
+// Server-side identity and role checks use the same authenticated profiles as the subscribed studio.
+// No service role key, token, or admin list is ever returned to the client.
+async function isAdmin(env,user){
+  if(!env.SUPABASE_SERVICE_ROLE_KEY)return false;
+  const r=await fetch(env.SUPABASE_URL+"/rest/v1/profiles?id=eq."+encodeURIComponent(user.id)+"&select=is_admin",
+    {headers:sbH(env),signal:AbortSignal.timeout(8000)}).catch(()=>null);
+  if(!r?.ok)return false;
+  const rows=await r.json().catch(()=>[]);
+  return Array.isArray(rows)&&rows.length===1&&rows[0].is_admin===true;
+}
+async function status(env,user){
+  let code="";
+  if(env.CREATIVE_STUDIO_ENABLED!=="1")code="STUDIO_DISABLED";
+  else if(!env.FAL_KEY)code="FAL_NAO_CONFIGURADO";
+  else if(!budgetCfg(env).capUsd)code="BUDGET_NOT_CONFIGURED";
+  else{
+    try{
+      const t=await creativeTotals(env,user.id,"status-read-only");
+      const decision=budgetDecision({capUsd:budgetCfg(env).capUsd,perRunUsd:budgetCfg(env).perRunUsd,spentPoolUsd:t.pool,spentRunUsd:0,estUsd:.07});
+      if(!decision.ok)code=decision.code;
+    }catch(_){code="LEDGER_UNAVAILABLE";}
+  }
+  return json({ok:true,charged:0,email:String(user.email||""),ready:!code,code:code||null});
+}
+export async function onRequestPost({request,env}){
+  const declared=Number(request.headers.get("content-length")||0);
+  if(declared>MAX_REQ)return fail("PAYLOAD_GRANDE",413);
+  let body;
+  try{const text=await request.text();if(text.length>MAX_REQ)return fail("PAYLOAD_GRANDE",413);body=JSON.parse(text);}catch(_){return fail("JSON_INVALIDO",400);}
+  const action=String(body?.action||"");
+  if(!["creative-status","creative-quote","creative-generate"].includes(action))return fail("ACAO_INVALIDA",400);
+  try{
+    const user=await authUser(env,request);
+    if(!user)return fail("NAO_AUTENTICADO",401);
+    if(!await isAdmin(env,user))return fail("ACESSO_RESTRITO",403);
+    if(action==="creative-status")return await status(env,user);
+    if(env.CREATIVE_STUDIO_ENABLED!=="1")return fail("STUDIO_DISABLED",403);
+    if(action==="creative-generate"&&request.headers.get("x-nx-intent")!=="user")return fail("PAID_NOT_AUTHORIZED",412);
+    if(action==="creative-quote")return await creativeQuote(env,user.id,body);
+    return await creativeGenerate(env,user.id,body);
+  }catch(e){return fail(e?.code==="LEDGER_UNAVAILABLE"?"LEDGER_UNAVAILABLE":"ERRO_INTERNO",e?.code==="LEDGER_UNAVAILABLE"?503:500);}
+}
