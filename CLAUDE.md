@@ -196,3 +196,17 @@ Toda correção que produzir uma imagem termina OBRIGATORIAMENTE com: (1) geraç
 - 4:5, 1:1 e 16:9 só são homologados quando passarem em avaliação visual humana. Emendas de fundo, faixas artificiais, caixas de foto, produto pequeno demais ou moldura de borda são reprovação.
 - Sem máscara confiável do produto independente de cor (ou extensão generativa autorizada), a composição por posicionamento NÃO elimina emendas. Essas limitações ficam registradas em `anuncio/evidencia-v27/MANIFESTO.json`.
 - Segmentação por cor do produto é proibida como critério de homologação.
+
+## EXECUTION MASTER V1.0 — protocolo permanente de execução (prevalece sobre instruções antigas em caso de conflito)
+1. Investigar previamente requisitos, dependências, acessos, sessões, credenciais e custos de cada tarefa.
+2. Identificar impedimentos possíveis antes de começar e preparar alternativas seguras.
+3. Executar autonomamente todas as etapas dentro do escopo autorizado.
+4. Resolver falhas técnicas, executar testes e fazer autocorreções sem depender de novos comandos do proprietário.
+5. Reutilizar recursos existentes e evitar chamadas pagas redundantes.
+6. Preservar integralmente funcionalidades e referências aprovadas (V26 congelada).
+7. Não interromper por problemas que possam ser resolvidos autonomamente.
+8. Quando a intervenção humana for indispensável, reunir todas as pendências numa única solicitação objetiva.
+9. Não repetir tentativas improdutivas nem consumir recursos indefinidamente.
+10. Entregar automaticamente os resultados finais: links verificados, commits, testes, custos e limitações.
+- Teto financeiro é verificado ANTES da chamada: reserva estimada acima do teto autorizado bloqueia a chamada (não se gasta para testar).
+- Sessões: só a conta de teste dedicada do staging, renovada pelo procedimento existente (`studio-homolog/refresh-session.cjs`), e só para homologação autorizada. Nunca conta real, credenciais de cliente ou produção. Tokens nunca são impressos.

@@ -46,8 +46,9 @@
     "registro": "notas informadas pelo proprietário; não verificadas pelo sistema"
   },
   "v28": {
-    "status": "BLOQUEADA",
+    "status": "BLOQUEADA (rev. 2)",
     "motivo": "Não há máscara/placa de fundo limpa sem geração. Inpainting local (TELEA e NS) deixou blocos claros sob o frasco e faixas no topo; piorou o 4:5 em relação à V27. A segmentação por BiRefNet não foi executada: não há FAL_KEY no ambiente nem sessão de usuário para a rota de corte. A segmentação local por GrabCut com guia de silhueta ficou boa (frasco inteiro, sem halo), mas a placa de fundo continua sem solução local.",
-    "gastoEfetivo": "US$ 0,00"
+    "gastoEfetivo": "US$ 0,01 estimado (1 corte BiRefNet pela rota do app, conta de teste do staging). Nenhuma geração de fundo.",
+    "bloqueioAtual": "A geração de fundo pelas rotas aprovadas reserva US$ 0,15 a US$ 0,50 por chamada (estimativa do motor). O teto autorizado restante é US$ 0,09. A rota legada de fundo (FLUX) só roda com flag de produção (STUDIO_LEGACY_FLUX=1), que não altero sem autorização. Reconstrução local da placa (inpainting, textura e parede copiada) gerou costuras visíveis; não publicada."
   }
 }
