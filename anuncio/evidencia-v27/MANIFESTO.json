@@ -1,0 +1,13 @@
+{
+  "versao": "V27 — homologação multiformato (composição por posicionamento; sem IA; sem chamadas pagas)",
+  "status": "NENHUM formato homologado. Os três arquivos são evidência de estado atual, não aprovação.",
+  "referenciaCongelada": { "versao": "V26 — NEXORA CREATIVE STUDIO — REFERÊNCIA VISUAL V1.0", "commit": "2e2c501 (congelamento)", "conteudo": "53e0fe5", "tag": "nexora-studio-v26-referencia-visual-v1.0", "imagem9x16": "anuncio/evidencia-v26/v26-final-9x16-1080x1920.png", "sha256": "c65ff034f8ce3f7d758b4da9152228101e1b5bae4bb5a37dd1373145aac2f9f4" },
+  "formatos": {
+    "4:5 (1080x1350)": { "arquivo": "v27-4x5-1080x1350-NAO-HOMOLOGADA.png", "status": "melhor candidato; NÃO homologado", "defeitosConhecidos": ["placa clara de mármore sob o frasco com borda inferior visível", "transição lateral ainda perceptível"] },
+    "1:1 (1080x1080)": { "arquivo": "v27-1x1-1080x1080-NAO-HOMOLOGADA.png", "status": "NÃO homologado", "defeitosConhecidos": ["caixa clara da foto visível (bordas verticais e base)", "produto pequeno (378 px de altura em 1080)"] },
+    "16:9 (1280x720)": { "arquivo": "v27-16x9-1280x720-NAO-HOMOLOGADA.png", "status": "NÃO aceitável", "defeitosConhecidos": ["produto muito pequeno (223 px)", "moldura cinza nas bordas vinda das faixas laterais", "produto apertado entre o texto e a CTA"] }
+  },
+  "causaRaiz": "Não há máscara confiável do produto. O GrabCut (inicialização geométrica) incluiu parede e mármore e excluiu a tampa azul, por isso não foi usado. Sem máscara ou extensão generativa, a foto reduzida mantém emendas visíveis.",
+  "caminhoParaHomologar": "(a) máscara de produto independente de cor (segmentação por modelo, paga, exige autorização) e placa de fundo limpa; ou (b) extensão generativa do fundo (paga, exige autorização, custo apresentado antes). Sem isso, não há homologação multiformato.",
+  "custoEfetivo": "US$ 0,00 (nenhuma chamada paga)"
+}

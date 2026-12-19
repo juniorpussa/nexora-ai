@@ -180,3 +180,19 @@ Toda correção que produzir uma imagem termina OBRIGATORIAMENTE com: (1) geraç
 - **Motor tipográfico (`anuncio/typo-engine.js`, V26):** arco universal ∩ (1,5% da largura), inclinação −4°, espaçamento entre linhas proporcional (`gap = S·0.49`, medido ≥ 15 px), headline 64/94 px no 9:16, largura útil 87% (margem lateral ≥ 6%), topo do texto ≥ 10%. Fontes reais verificadas antes do desenho (`fonts/`, OFL).
 - **Validação de composição (gratuita):** `studio-homolog/ad-run/render-v24.cjs final` mede margens, espaço entre linhas e faixas de tinta em pixels. Cópia de evidência em `anuncio/evidencia-vNN/`.
 - **Atualização (validação real no Preview):** migração e GRANT aplicados no staging. Leitura, gravação, atualização e releitura de `/api/ad-prefs` retornam 200 com o token de teste; WhatsApp, DDI, DDD, mensagem, plataforma e URL persistem e voltam após recarregar (`NX_BASE=<preview> node tests/browser-ad-cta.cjs`, 16/16). Isolamento real entre clientes: **pendente** (não há segunda conta de teste disponível).
+
+## REGRA SUPREMA DA NEXORA (V27; prevalece sobre instruções antigas em caso de conflito)
+- A NEXORA tem como objetivo ser a melhor plataforma de inteligência e produção publicitária do planeta. Toda implementação persegue excelência visual, diversidade criativa, universalidade, inteligência comercial, estabilidade e eficiência operacional.
+- Meta criativa interna: 12/10. Meta estética mínima: 9,5/10, sujeita à avaliação humana do proprietário.
+- Excelência visual e excelência comercial são avaliações INDEPENDENTES. Conversão, CTR, retenção, CPA, ROAS e desempenho comercial só são afirmados com dados reais, testes A/B e benchmarking competitivo.
+- Antes do lançamento comercial é obrigatória a AUDITORIA FINAL DE EXCELÊNCIA MUNDIAL, com correção das deficiências e submissão à aprovação definitiva do proprietário.
+- É proibido declarar superioridade mundial, nota ou homologação sem evidências. Nenhuma nota é inventada pelo sistema; notas citadas pelo proprietário são registradas como declaração dele.
+
+## Referência visual congelada (V26 — NEXORA CREATIVE STUDIO — REFERÊNCIA VISUAL V1.0)
+- Checkpoint: commit `2e2c501` (congelamento), tag `nexora-studio-v26-referencia-visual-v1.0`; conteúdo em `53e0fe5`. Manifesto com hashes: `anuncio/evidencia-v26/MANIFESTO.json`; teste de integridade: `node tests/v27-freeze.cjs`.
+- Proibido alterar qualquer característica visual aprovada da V26 (9:16). Formatos novos não reexportam o 9:16.
+
+## Multiformato (V27)
+- 4:5, 1:1 e 16:9 só são homologados quando passarem em avaliação visual humana. Emendas de fundo, faixas artificiais, caixas de foto, produto pequeno demais ou moldura de borda são reprovação.
+- Sem máscara confiável do produto independente de cor (ou extensão generativa autorizada), a composição por posicionamento NÃO elimina emendas. Essas limitações ficam registradas em `anuncio/evidencia-v27/MANIFESTO.json`.
+- Segmentação por cor do produto é proibida como critério de homologação.
