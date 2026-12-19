@@ -1,0 +1,26 @@
+[35mfunctions/api/checkout.js[m[36m:[m[32m82[m[36m:[m    const [1;31mstripe[mKey = String(env.STRIPE_SECRET_KEY || "").trim();
+[35mfunctions/api/checkout.js[m[36m:[m[32m83[m[36m:[m    if (![1;31mstripe[mKey) {
+[35mfunctions/api/checkout.js[m[36m:[m[32m130[m[36m:[m    const [1;31mstripe[mRes = await fetch("https://api.[1;31mstripe[m.com/v1/[1;31mcheckout[m/sessions", {
+[35mfunctions/api/checkout.js[m[36m:[m[32m133[m[36m:[m        Authorization: `Bearer ${[1;31mstripe[mKey}`,
+[35mfunctions/api/checkout.js[m[36m:[m[32m139[m[36m:[m    const [1;31mstripe[mData = await [1;31mstripe[mRes.json().catch(() => ({}));
+[35mfunctions/api/checkout.js[m[36m:[m[32m141[m[36m:[m    if (![1;31mstripe[mRes.ok || ![1;31mstripe[mData?.url) {
+[35mfunctions/api/checkout.js[m[36m:[m[32m143[m[36m:[m        [1;31mstripe[mData?.error?.message ||
+[35mfunctions/api/checkout.js[m[36m:[m[32m144[m[36m:[m        `HTTP ${[1;31mstripe[mRes.status}: ${JSON.stringify([1;31mstripe[mData).slice(0, 150)}`;
+[35mfunctions/api/checkout.js[m[36m:[m[32m150[m[36m:[m      sessionId: [1;31mstripe[mData.id,
+[35mfunctions/api/checkout.js[m[36m:[m[32m151[m[36m:[m      [1;31mcheckout[mUrl: [1;31mstripe[mData.url,
+[35mfunctions/api/checkout.js[m[36m:[m[32m152[m[36m:[m      init_point: [1;31mstripe[mData.url,
+[35mfunctions/api/checkout.js[m[36m:[m[32m153[m[36m:[m      url: [1;31mstripe[mData.url,
+[35mfunctions/api/checkout.js[m[36m:[m[32m162[m[36m:[m    return jsonResponse({ error: "Erro ao criar [1;31mcheckout[m Stripe: " + (err?.message || "erro interno") }, 500);
+[35mfunctions/api/creative-intelligence.js[m[36m:[m[32m2[m[36m:[m// No edits to legacy studio, video, credit or [1;31mcheckout[m routes.
+[35mfunctions/api/generate.js[m[36m:[m[32m5230[m[36m:[m// Sem débito de créditos do usuário (custo do dono): exige login + e-mail em env.[1;31mHOMOLOG_ADMIN[m_EMAILS (lista separada por vírgula).
+[35mfunctions/api/generate.js[m[36m:[m[32m5262[m[36m:[m  const list = String(env?.[1;31mHOMOLOG_ADMIN[m_EMAILS || "").toLowerCase().split(/[,;\s]+/).filter(Boolean);
+[35mfunctions/api/generate.js[m[36m:[m[32m5312[m[36m:[m    return jsonResponse({ error: "Modo de homologação restrito: defina [1;31mHOMOLOG_ADMIN[m_EMAILS (e-mails autorizados, separados por vírgula) nas variáveis do Cloudflare Pages.", code: "HOMOLOG_FORBIDDEN" }, 403);
+[35mfunctions/api/prompts-database.js[m[36m:[m[32m9[m[36m:[m  "STRICTLY PROHIBITED inventing or adding any color, accent, button, [1;31mstripe[m, or detail not present on the original product (keep exact real colors and finishes). " +
+[35mfunctions/api/webhook.js[m[36m:[m[32m88[m[36m:[m  return jsonResponse({ ok: true, service: "nexora-[1;31mstripe[m-webhook" }, 200);
+[35mfunctions/api/webhook.js[m[36m:[m[32m118[m[36m:[m    if (event.type !== "[1;31mcheckout[m.session.completed") {
+[35mfunctions/api/webhook.js[m[36m:[m[32m141[m[36m:[m    const referenceId = `[1;31mstripe[m_${sessionId}`;
+[35mfunctions/api/webhook.js[m[36m:[m[32m208[m[36m:[m            task: "[1;31mstripe[m_purchase",
+[35mfunctions/api/webhook.js[m[36m:[m[32m264[m[36m:[m        task: "[1;31mstripe[m_purchase",
+[35mindex.html[m[36m:[m[32m16331[m[36m:[m     NÃƒO altera visual, login (Supabase) nem [1;31mcheckout[m.
+[35mindex.html[m[36m:[m[32m16730[m[36m:[m     NÃ£o altera layout, Supabase, kit 6 Ã¢ngulos, prÃ©via 4s nem [1;31mcheckout[m.
+[35mindex.html[m[36m:[m[32m18218[m[36m:[m     MantÃ©m intactos: Kit no Supabase, classificador 13 nichos, SFX, [1;31mcheckout[m, crÃ©ditos.
