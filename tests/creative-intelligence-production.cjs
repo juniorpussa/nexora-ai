@@ -6,12 +6,18 @@ const env={CREATIVE_STUDIO_ENABLED:"1",SUPABASE_URL:"https://db.example",SUPABAS
 const base={formats:["9:16"],quality:"premium",runId:RUN};
 const generate={...base,action:"creative-generate",fmt:"9:16",stepKey:RUN+"_0",authorizedUsd:.25,refDataUrl:PNG,brief:"Fone de ouvido laranja",product:{name:"Fone laranja",niche:"eletrônicos"}};
 const json=(o,status=200,headers={})=>new Response(JSON.stringify(o),{status,headers:{"Content-Type":"application/json",...headers}});
-let rows=[],calls=[],copyCalls=[],copyMode="ok",failure=false,ledgerBroken=false,admin=true,diagnosticReads=[],historyMode="match";
+let rows=[],calls=[],copyCalls=[],copyMode="ok",failure=false,ledgerBroken=false,admin=true,diagnosticReads=[],historyMode="match",balance=0,rpcLog=[],rpcDown=false;
 const realFetch=global.fetch;
 test.before(()=>{global.fetch=async(url,options={})=>{
   const u=new URL(url),method=options.method||"GET";
   if(u.pathname==="/auth/v1/user")return json({id:UID,email:"admin@example.test"});
-  if(u.pathname==="/rest/v1/profiles")return json([{is_admin:admin}]);
+  if(u.pathname==="/rest/v1/profiles")return json([{is_admin:admin,credits:balance}]);
+  if(u.pathname==="/rest/v1/rpc/deduct_credits"||u.pathname==="/rest/v1/rpc/add_credits"){
+    const b=JSON.parse(options.body),debit=u.pathname.endsWith("deduct_credits");rpcLog.push({op:debit?"debit":"refund",amount:b.p_amount,ref:b.p_reference_id});
+    if(rpcDown)return json({},500);
+    if(debit){if(balance<b.p_amount)return json([{ok:false,new_balance:balance}]);balance-=b.p_amount;return json([{ok:true,new_balance:balance}]);}
+    balance+=b.p_amount;return json([{ok:true,new_balance:balance}]);
+  }
   if(u.hostname==="db.example"&&u.pathname==="/rest/v1/nx_studio_ledger"){
     if(method==="GET"){if(u.searchParams.get("status")==="eq.failed"){const matching=rows.filter(x=>x.status==="failed").slice(-1);return json(matching.map(x=>({...x,created_at:new Date(Date.now()-30000).toISOString()})));}if(ledgerBroken)return json(rows);return json(rows,200,{"content-range":rows.length?"0-"+(rows.length-1)+"/"+rows.length:"*/0"});}
     if(method==="POST"){const data=JSON.parse(options.body);
@@ -105,7 +111,7 @@ test("status verifies the account and budget without a provider call, while non-
   const disabled=await post({action:"creative-status"},false,{CREATIVE_STUDIO_ENABLED:"0"});
   assert.equal(disabled.data.ready,false);assert.equal(disabled.data.code,"STUDIO_DISABLED");
   const noBudget=await post({action:"creative-status"},false,{STUDIO_USD_BUDGET:""});assert.equal(noBudget.data.ready,true);
-  admin=false;assert.equal((await post({...base,action:"creative-quote"},false)).status,403);assert.equal((await post(generate)).status,403);admin=true;
+  admin=false;assert.equal((await post({action:"creative-diagnostic"},false)).status,403);admin=true;
   assert.equal(calls.length,prior);
 });
 
@@ -181,7 +187,7 @@ test("native poster: no Canvas text renderer remains and retext edits only the t
   const ui=read("creative-intelligence-ui.mjs"),html=read("creative-intelligence.html");
   assert(!/drawCreative|fillText|strokeText|quadraticCurveTo|loadEditorialFonts/.test(ui),"UI draws no text/shapes");
   assert(/Gerar Criativo Agora/.test(html+ui)&&/Atualizar Texto na Arte/.test(html+ui)&&/Baixar PNG Full HD/.test(html));
-  for(const f of [html,ui]) assert(/\?v=9/.test(f),"cache-busting v=9");
+  for(const f of [html,ui]) assert(/\?v=\d+/.test(f),"cache-busting ?v=");
   const c=await import("../creative-intelligence.mjs");
   const rp=c.retextPayload({format:"9:16",quality:"premium",image:PNG,texts:{headline:"Novo título",cta:"Compre já"}});
   assert.deepEqual(rp.image_urls,[PNG]);assert.deepEqual(rp.image_size,{width:1008,height:1792});
@@ -256,4 +262,66 @@ test("subheadline is always a complete closed sentence of at most 65 characters"
   }
   assert.equal(c.localCopy({name:"R",visual:"Apresenta um visor digital"}).subheadline,"Com visor digital.");
   const ai=c.sanitizeCopy({headline:"H",cta:"Ok",subheadline:"Graves fortes e conforto o dia todo sem cansar os ouvidos"});assert(/[.!]$/.test(ai.subheadline));
+});
+
+// ---- commercial release: client credits (debit / insufficient balance / refund / admin exemption) ----
+const uid=()=>crypto.randomUUID();
+const gen=(run,over={})=>({...generate,runId:run,stepKey:run+"_0",...over});
+test("unauthenticated callers are blocked before any credit or provider activity",async()=>{
+  admin=false;balance=10;rpcLog=[];const before=calls.length;
+  const r=await post(gen(uid()),true,{},false);
+  assert.equal(r.status,401);assert.equal(r.data.code,"NAO_AUTENTICADO");
+  assert.equal(calls.length,before);assert.equal(rpcLog.length,0);admin=true;
+});
+test("client with enough credits is debited atomically and receives the image",async()=>{
+  admin=false;balance=10;rpcLog=[];const before=calls.length;
+  const run=uid(),r=await post(gen(run,{quality:"economica",authorizedUsd:.07,formats:["9:16"]}));
+  assert.equal(r.status,200);assert.equal(r.data.ok,true);assert(r.data.imageDataUrl);
+  assert.equal(calls.length,before+1);
+  assert.deepEqual(rpcLog.map(x=>x.op),["debit"]);assert.equal(rpcLog[0].amount,1);assert.equal(rpcLog[0].ref,"ci_"+run+"_0");
+  assert.equal(balance,9);assert.equal(r.data.credits.charged,1);assert.equal(r.data.credits.balance,9);assert.equal(r.data.credits.refunded,false);
+  const p=await post(gen(uid()));assert.equal(p.status,200);assert.equal(balance,5);assert.equal(p.data.credits.cost,4);
+  admin=true;
+});
+test("client without credits gets a clear error and the paid API is never called",async()=>{
+  admin=false;balance=3;rpcLog=[];const before=calls.length,rowsBefore=rows.length;
+  const r=await post(gen(uid()));
+  assert.equal(r.status,402);assert.equal(r.data.code,"SALDO_INSUFICIENTE");assert.equal(r.data.credits,3);assert.equal(r.data.required,4);
+  assert.equal(calls.length,before);assert.equal(rpcLog.length,0);assert.equal(balance,3);assert.equal(rows.length,rowsBefore);
+  const rt=await post({action:"creative-retext",quality:"premium",fmt:"9:16",runId:uid(),stepKey:uid(),authorizedUsd:.25,imageDataUrl:PNG,texts:{headline:"Oi"}});
+  assert.equal(rt.status,402);assert.equal(calls.length,before);
+  balance=0;const copyBefore=copyCalls.length;const cp=await post({action:"creative-copy",runId:uid(),copyKey:uid(),product:{name:"Fone"}});
+  assert.equal(cp.status,402);assert.equal(copyCalls.length,copyBefore);
+  admin=true;
+});
+test("provider failure refunds the client's credits automatically",async()=>{
+  admin=false;balance=10;rpcLog=[];failure=true;
+  const r=await post(gen(uid()));
+  failure=false;
+  assert.equal(r.status,502);assert.equal(r.data.code,"PROVEDOR_FALHOU");
+  assert.deepEqual(rpcLog.map(x=>x.op),["debit","refund"]);assert.equal(rpcLog[1].amount,4);
+  assert.equal(balance,10);assert.equal(r.data.credits.refunded,true);assert.equal(r.data.credits.charged,0);assert.equal(r.data.credits.balance,10);
+  admin=true;
+});
+test("a failed debit RPC fails closed without calling the provider",async()=>{
+  admin=false;balance=10;rpcLog=[];rpcDown=true;const before=calls.length;
+  const r=await post(gen(uid()));
+  rpcDown=false;
+  assert.equal(r.status,503);assert.equal(r.data.code,"CREDITOS_INDISPONIVEIS");assert.equal(calls.length,before);assert.equal(balance,10);
+  admin=true;
+});
+test("client status and quote expose balance and credit cost; copy is included",async()=>{
+  admin=false;balance=7;
+  const s=await post({action:"creative-status"},false);
+  assert.equal(s.status,200);assert.equal(s.data.credits.admin,false);assert.equal(s.data.credits.balance,7);assert.equal(s.data.credits.costs.premium,4);
+  const q=await post({...base,action:"creative-quote",formats:["9:16","1:1"]},false);
+  assert.equal(q.status,200);assert.equal(q.data.credits.balance,7);assert.equal(q.data.credits.cost,8);
+  rpcLog=[];const c=await post({action:"creative-copy",runId:uid(),copyKey:uid(),product:{name:"Fone"}});
+  assert.equal(c.status,200);assert.equal(rpcLog.length,0);assert.equal(balance,7);
+  admin=true;
+});
+test("admin is exempt from credit debit",async()=>{
+  admin=true;balance=0;rpcLog=[];const before=calls.length;
+  const r=await post(gen(uid()));
+  assert.equal(r.status,200);assert.equal(calls.length,before+1);assert.equal(rpcLog.length,0);assert.equal(balance,0);assert.equal(r.data.credits,undefined);
 });

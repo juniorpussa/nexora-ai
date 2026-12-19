@@ -4,6 +4,12 @@ const $=id=>document.getElementById(id);
 const form=$("form");let busy=false, sourceVersion=0;
 const msg=(message,kind="")=>{$("status").textContent=message;$("status").className=kind;};
 const formats=()=>[...form.querySelectorAll("input[name=format]:checked")].map(x=>x.value);
+let credit={admin:true,balance:null,costs:null};
+const creditsLabel=n=>n+(n===1?" crédito":" créditos");
+const isClient=()=>!credit.admin&&!!credit.costs;
+const creditCost=q=>isClient()&&credit.costs[q]!=null?credit.costs[q]:null;
+function takeCredits(c){if(c&&c.admin===false){credit.admin=false;if(Number.isFinite(c.balance))credit.balance=c.balance;showBalance();}}
+function showBalance(){const el=$("sessionReady");if(!el||!isClient()||el.hidden)return;el.textContent=el.textContent.replace(/ · Saldo:.*$/,"")+" · Saldo: "+(credit.balance==null?"indisponível":creditsLabel(credit.balance));}
 const usd=x=>"US$ "+x.toFixed(2).replace(".",",");
 // Standalone auth: never navigate to the legacy modal or lose the selected photo.
 let loginBusy=false,needsReauth=false,sdkPromise=null,authRevision=0;
@@ -38,7 +44,9 @@ const codeMessages={
   BUDGET_POOL_EXCEEDED:"O orçamento global do módulo está insuficiente.",
   BUDGET_RUN_EXCEEDED:"O orçamento desta produção é insuficiente.",
   OPENROUTER_NAO_CONFIGURADO:"O provedor de textos não está configurado. Nenhum custo foi gerado.",
-  ACESSO_RESTRITO:"Piloto disponível apenas para a conta administrativa.",
+  ACESSO_RESTRITO:"Recurso disponível apenas para a conta administrativa.",
+  SALDO_INSUFICIENTE:"Saldo de créditos insuficiente. Recarregue seu saldo ou assine um plano. Nenhum crédito foi cobrado.",
+  CREDITOS_INDISPONIVEIS:"Não foi possível consultar seu saldo de créditos agora. Nenhum crédito foi cobrado.",
 };
 let accountReady=false;
 const errorTypeLabel={content_policy_violation:"entrada rejeitada pela política de conteúdo",image_too_small:"foto pequena demais",image_too_large:"foto grande demais",image_load_error:"erro ao carregar a foto",image_download_error:"erro ao baixar a foto",value_error:"parâmetro inválido",input_value_error:"entrada inválida",missing:"parâmetro obrigatório ausente",insufficient_credits:"saldo insuficiente",billing_error:"problema de faturamento",concurrent_requests_limit:"limite de solicitações simultâneas"};
@@ -76,10 +84,11 @@ async function checkAccount(){
   accountReady=false;invalidate();
   try{
     const data=await request({action:"creative-status"});
-    $("sessionReady").textContent="Conta verificada: "+data.email;
+    credit={admin:data.credits?.admin!==false,balance:data.credits?.balance??null,costs:data.credits?.costs||null};
+    $("sessionReady").textContent="Conta verificada: "+data.email;showBalance();
     if(!data.ready){const reason=codeMessages[data.code]||"O módulo ainda não está pronto. Nenhuma geração enviada.";$("sessionReady").textContent+=" · "+reason;msg(reason,"error");return;}
     accountReady=true;msg("Motor habilitado. Envie a foto e consulte o orçamento.","ok");
-    await diagnoseLastAttempt();
+    if(credit.admin)await diagnoseLastAttempt();
   }catch(e){msg(codeMessages[e.message]||e.message,"error");}
   finally{invalidate();}
 }
@@ -113,10 +122,11 @@ async function restoreSession(){
 }
 function invalidate(){
   const spec=specification([$("fmt").value],$("quality").value);
-  $("generate").textContent="✨ Gerar Criativo Agora"+(spec?" · ≈ "+usd(spec.totalUsd):"");
+  const gc=creditCost($("quality").value),price=gc!=null?creditsLabel(gc):spec?"≈ "+usd(spec.totalUsd):"";
+  $("generate").textContent="✨ Gerar Criativo Agora"+(price?" · "+price:"");
   $("generate").disabled=!spec||busy||loginBusy||!accountReady||!refData;$("aiCopy").disabled=busy||loginBusy||!accountReady;
   const dirty=!!poster&&JSON.stringify(texts())!==JSON.stringify(poster.texts);
-  $("retext").textContent="🔄 Atualizar Texto na Arte"+(spec?" · ≈ "+usd(spec.perImageUsd):"");
+  $("retext").textContent="🔄 Atualizar Texto na Arte"+(gc!=null?" · "+creditsLabel(gc):spec?" · ≈ "+usd(spec.perImageUsd):"");
   $("retext").disabled=!(poster&&dirty)||busy||loginBusy||!accountReady;
   $("dlOne").disabled=!poster||busy;
 }
@@ -136,7 +146,7 @@ async function request(body,paid=false){
   const res=await fetch("/api/creative-intelligence",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access,...(paid?{"x-nx-intent":"user"}:{})},body:JSON.stringify(body)});
   const data=await res.json().catch(()=>({}));
   if(res.status===401)showLogin("Sua sessão expirou. Entre novamente.",true);
-  if(!res.ok||!data.ok){const e=Error(data.code||"Falha HTTP "+res.status);e.estimate=data.charged;e.providerStatus=Number.isInteger(data.providerStatus)?data.providerStatus:null;e.errorType=typeof data.errorType==="string"?data.errorType:null;throw e;}
+  if(!res.ok||!data.ok){const e=Error(data.code||"Falha HTTP "+res.status);e.estimate=data.charged;e.credits=data.credits;if(data.code==="SALDO_INSUFICIENTE"&&Number.isFinite(data.credits)&&!credit.admin){credit.balance=data.credits;showBalance();}takeCredits(typeof data.credits==="object"?data.credits:null);e.providerStatus=Number.isInteger(data.providerStatus)?data.providerStatus:null;e.errorType=typeof data.errorType==="string"?data.errorType:null;throw e;}
   return data;
 }
 // ---- local stores (separate databases; names avoid the legacy studio cleanup pattern) ----
@@ -293,12 +303,12 @@ function nextVariation(){
 $("aiCopy").onclick=async event=>{
   if(!event.isTrusted||busy||!accountReady)return;
   const p=product();if(!p.name){msg("Informe o nome do produto para sugerir textos.","error");return;}
-  if(!confirm("Gerar textos com IA? Custo estimado: "+usd(COPY_ESTIMATE_USD)+". Você pode editar tudo depois, sem custo."))return;
+  if(!confirm("Gerar textos com IA? "+(isClient()?"Incluído, sem cobrança de créditos.":"Custo estimado: "+usd(COPY_ESTIMATE_USD)+".")+" Você pode editar tudo depois, sem custo."))return;
   lock(true);msg("Gerando textos em português…");
   try{
     const res=await request({action:"creative-copy",runId:copyRun,copyKey:copyRun+"_copy_"+(++copyCount),product:p},true);
-    setTexts(res.copy);copyTouched=true;showPoster();msg("Textos sugeridos (estimativa "+usd(res.charged)+"). Edite livremente.","ok");
-  }catch(e){msg((e.message==="COPY_INVALIDA"?"A IA devolveu um texto fora das regras (preço, link ou contato). ":"")+(codeMessages[e.message]||e.message)+(e.estimate?" · cobrança estimada pendente: "+usd(e.estimate):""),"error");}
+    setTexts(res.copy);copyTouched=true;showPoster();takeCredits(res.credits);msg("Textos sugeridos ("+(res.credits?"incluído no seu plano":"estimativa "+usd(res.charged))+"). Edite livremente.","ok");
+  }catch(e){msg((e.message==="COPY_INVALIDA"?"A IA devolveu um texto fora das regras (preço, link ou contato). ":"")+(codeMessages[e.message]||e.message)+(e.estimate&&!isClient()?" · cobrança estimada pendente: "+usd(e.estimate):""),"error");}
   finally{lock(false);}
 };
 function textIssue(t){for(const v of Object.values(t))if(copyIssue(v))return "Um dos textos cita preço, desconto, contato, link ou termo proibido.";return t.headline?"":"Informe a headline.";}
@@ -319,9 +329,9 @@ form.addEventListener("submit",async e=>{
   try{
     const result=await request({action:"creative-generate",formats:[fmt],quality:spec.quality,fmt,runId,stepKey:runId+"_0",authorizedUsd:spec.totalUsd,refDataUrl:refData,brief:$("brief").value.trim(),product:product(),texts:t,inset:$("inset").checked,ugcMode:$("ugcMode").value,...(()=>{const v=nextVariation();return $("brief").value.trim()?{humanAlt:v.human}:{variation:v};})()},true);
     await savePoster(result.imageDataUrl,t,fmt);
-    lock(false);msg("Criativo pronto (estimativa "+usd(result.charged)+"). Edite os textos e use “Atualizar Texto na Arte”, ou baixe o PNG.","ok");
+    takeCredits(result.credits);lock(false);msg("Criativo pronto ("+(result.credits?creditsLabel(result.credits.charged)+" debitado"+(result.credits.charged===1?"":"s")+" · saldo: "+creditsLabel(result.credits.balance??0):"estimativa "+usd(result.charged))+"). Edite os textos e use “Atualizar Texto na Arte”, ou baixe o PNG.","ok");
   }catch(err){
-    lock(false);msg("Geração interrompida: "+(codeMessages[err.message]||err.message)+(err.providerStatus?" ("+providerSummary(err.providerStatus,err.errorType)+")":"")+". Não houve reenvio automático. Confira a cobrança no provedor antes de nova tentativa."+(err.errorType==="content_policy_violation"?" Não reenvie esta referência; consulte o suporte do fornecedor.":""),"error");
+    lock(false);msg("Geração interrompida: "+(codeMessages[err.message]||err.message)+(err.providerStatus?" ("+providerSummary(err.providerStatus,err.errorType)+")":"")+". Não houve reenvio automático."+(err.credits?.refunded?" Seus créditos foram estornados automaticamente.":isClient()?"":" Confira a cobrança no provedor antes de nova tentativa.")+(err.errorType==="content_policy_violation"?" Não reenvie esta referência; consulte o suporte do fornecedor.":""),"error");
   }
 });
 // ---- surgical text update: the generated poster itself goes to the edit endpoint ----
@@ -335,9 +345,9 @@ $("retext").onclick=async event=>{
     const image=await fitForUpload(base.data);
     const result=await request({action:"creative-retext",quality:spec.quality,fmt:base.fmt,runId,stepKey:runId+"_rt",authorizedUsd:spec.totalUsd,imageDataUrl:image,texts:t},true);
     await savePoster(result.imageDataUrl,t,base.fmt);
-    lock(false);msg("Texto atualizado (estimativa "+usd(result.charged)+"). Confira o português antes de baixar.","ok");
+    takeCredits(result.credits);lock(false);msg("Texto atualizado ("+(result.credits?creditsLabel(result.credits.charged)+" debitado"+(result.credits.charged===1?"":"s"):"estimativa "+usd(result.charged))+"). Confira o português antes de baixar.","ok");
   }catch(err){
-    lock(false);msg("Atualização interrompida: "+(codeMessages[err.message]||err.message)+". O criativo anterior foi mantido. Não houve reenvio automático; confira a cobrança no provedor.","error");
+    lock(false);msg("Atualização interrompida: "+(codeMessages[err.message]||err.message)+". O criativo anterior foi mantido. Não houve reenvio automático."+(err.credits?.refunded?" Seus créditos foram estornados automaticamente.":isClient()?"":" Confira a cobrança no provedor."),"error");
   }
 };
 // ---- export: exact Full HD resolution, PNG, no watermark (plain resize; no text or shapes are drawn) ----

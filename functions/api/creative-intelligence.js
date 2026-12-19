@@ -1,5 +1,5 @@
-// NEXORA — isolated creative intelligence pilot for authorized administrators.
-// No edits to legacy studio, video, credit or checkout routes.
+// NEXORA — Creative Studio. Open to authenticated clients with credit billing (admins exempt); diagnostics stay admin-only.
+// No edits to legacy studio, video or checkout routes.
 import { MODEL as CI_MODEL, specification as ciSpec, creativeDetails, providerPayload, retextPayload, textsOf, copyIssue, productInfo, sanitizeCopy, COPY_LIMITS, COPY_ESTIMATE_USD } from "../../creative-intelligence.mjs";
 const FAL_BASE="https://fal.run";
 // Prior provider history stays readable; the only generation endpoint is CI_MODEL.
@@ -159,7 +159,42 @@ async function creativeDiagnostic(env,user){
   }
   return json({ok:true,charged:0,diagnostic:out});
 }
-async function creativeGenerate(env,uid,body) {
+// ---- Commercial credit layer (same RPCs as functions/api/generate.js: deduct_credits / add_credits) ----
+// Admins are exempt. Clients: balance pre-check (no provider call without funds) -> atomic debit after the ledger
+// reservation -> automatic full refund on ANY non-ok outcome. Cost per paid image by quality; AI copy is included.
+const CREDIT_COSTS=Object.freeze({economica:1,premium:4,copy:0});
+const creditCostOf=(quality,kind)=>kind==="copy"?CREDIT_COSTS.copy:(Object.hasOwn(CREDIT_COSTS,quality)&&quality!=="copy"?CREDIT_COSTS[quality]:null);
+async function readCredits(env,uid){
+  if(!env.SUPABASE_SERVICE_ROLE_KEY)return null;
+  const r=await fetch(env.SUPABASE_URL+"/rest/v1/profiles?id=eq."+encodeURIComponent(uid)+"&select=credits",{headers:sbH(env),signal:AbortSignal.timeout(8000)}).catch(()=>null);
+  if(!r?.ok)return null;
+  const rows=await r.json().catch(()=>null),n=Number(rows?.[0]?.credits);
+  return Array.isArray(rows)&&rows.length===1&&Number.isFinite(n)?n:null;
+}
+async function debitCredits(env,uid,amount,task,ref){
+  const r=await fetch(env.SUPABASE_URL+"/rest/v1/rpc/deduct_credits",{method:"POST",headers:sbH(env),signal:AbortSignal.timeout(8000),
+    body:JSON.stringify({p_user_id:uid,p_amount:amount,p_task:task,p_description:"Creative Studio ("+task+")",p_reference_id:"ci_"+ref})}).catch(()=>null);
+  if(!r?.ok)return {ok:false,error:true};
+  const d=await r.json().catch(()=>null),row=Array.isArray(d)?d[0]:d;
+  return {ok:row?.ok===true,balance:Number(row?.new_balance??row?.remaining_credits??row?.credits)};
+}
+async function refundCredits(env,uid,amount,task,ref){
+  const rpc=await fetch(env.SUPABASE_URL+"/rest/v1/rpc/add_credits",{method:"POST",headers:sbH(env),signal:AbortSignal.timeout(8000),
+    body:JSON.stringify({p_user_id:uid,p_amount:amount,p_task:task+"_refund",p_description:"Estorno automático: falha no Creative Studio",p_reference_id:"ci_refund_"+ref})}).catch(()=>null);
+  if(rpc?.ok)return true;
+  const cur=await readCredits(env,uid);
+  if(cur===null)return false;
+  const p=await fetch(env.SUPABASE_URL+"/rest/v1/profiles?id=eq."+encodeURIComponent(uid),{method:"PATCH",headers:sbH(env),signal:AbortSignal.timeout(8000),body:JSON.stringify({credits:cur+amount})}).catch(()=>null);
+  return !!p?.ok;
+}
+// cc = {admin, cost, task, ref, debited}; called by each paid handler right after the ledger reservation.
+async function chargeClient(env,uid,cc){
+  if(cc.admin||!(cc.cost>0))return {ok:true};
+  const d=await debitCredits(env,uid,cc.cost,cc.task,cc.ref);
+  if(d.ok){cc.debited=cc.cost;cc.balance=d.balance;return {ok:true};}
+  return {ok:false,res:d.error?fail("CREDITOS_INDISPONIVEIS",503):fail("SALDO_INSUFICIENTE",402,{credits:Number.isFinite(d.balance)?d.balance:undefined,required:cc.cost})};
+}
+async function creativeGenerate(env,uid,body,cc) {
   const spec=ciSpec(body.formats,body.quality), details=creativeDetails(body);
   if(Object.values(textsOf(body.texts)).some(copyIssue)) return fail("TEXTO_PROIBIDO",400);
   const runId=String(body.runId||""), stepKey=String(body.stepKey||"");
@@ -172,6 +207,8 @@ async function creativeGenerate(env,uid,body) {
   const est=spec.perImageUsd;
   const rsv=await reserve(env,uid,{stepKey,runId,kind:"backdrop",model:CI_MODEL,est,totalsFn:creativeTotals,approvedUsd:spec.totalUsd});
   if(!rsv.ok) return fail(rsv.code,rsv.status);
+  const chg=await chargeClient(env,uid,cc);
+  if(!chg.ok){await settle(env,rsv.rowId,"void");return chg.res;}
   const uncertain={charged:est,chargedKind:"estimated_reserved",retryAutomatically:false};
   let r,data;
   try{
@@ -213,7 +250,7 @@ async function creativeGenerate(env,uid,body) {
     imageDataUrl:image,manualReviewRequired:true,textFree:false,nativePoster:true,promptVersion:"intelligence-v4-native-poster"});
 }
 
-async function creativeRetext(env,uid,body) {
+async function creativeRetext(env,uid,body,cc) {
   const spec=ciSpec([body.fmt],body.quality);
   if(Object.values(textsOf(body.texts)).some(copyIssue)) return fail("TEXTO_PROIBIDO",400);
   const runId=String(body.runId||""), stepKey=String(body.stepKey||"");
@@ -225,6 +262,8 @@ async function creativeRetext(env,uid,body) {
   const est=spec.perImageUsd;
   const rsv=await reserve(env,uid,{stepKey,runId,kind:"retext",model:CI_MODEL,est,totalsFn:creativeTotals,approvedUsd:spec.totalUsd});
   if(!rsv.ok) return fail(rsv.code,rsv.status);
+  const chg=await chargeClient(env,uid,cc);
+  if(!chg.ok){await settle(env,rsv.rowId,"void");return chg.res;}
   const uncertain={charged:est,chargedKind:"estimated_reserved",retryAutomatically:false};
   let r,data;
   try{
@@ -307,7 +346,7 @@ async function isAdmin(env,user){
   const rows=await r.json().catch(()=>[]);
   return Array.isArray(rows)&&rows.length===1&&rows[0].is_admin===true;
 }
-async function status(env,user){
+async function status(env,user,admin){
   let code="";
   if(env.CREATIVE_STUDIO_ENABLED!=="1")code="STUDIO_DISABLED";
   else if(!env.FAL_KEY)code="FAL_NAO_CONFIGURADO";
@@ -319,7 +358,23 @@ async function status(env,user){
       if(!decision.ok)code=decision.code;
     }catch(_){code="LEDGER_UNAVAILABLE";}
   }
-  return json({ok:true,charged:0,email:String(user.email||""),ready:!code,code:code||null});
+  const balance=admin?null:await readCredits(env,user.id);
+  return json({ok:true,charged:0,email:String(user.email||""),ready:!code,code:code||null,
+    credits:{admin,balance,costs:{economica:CREDIT_COSTS.economica,premium:CREDIT_COSTS.premium,copy:CREDIT_COSTS.copy}}});
+}
+// Adds the credit summary to a handler response and refunds automatically when a debited action did not succeed.
+async function settleCredits(env,uid,cc,res,balance){
+  if(cc.admin)return res;
+  let refunded=false;
+  if(!res.ok&&cc.debited>0){
+    refunded=await refundCredits(env,uid,cc.debited,cc.task,cc.ref);
+    if(refunded)cc.balance=(Number.isFinite(cc.balance)?cc.balance:balance-cc.debited)+cc.debited;
+  }
+  const data=await res.clone().json().catch(()=>null);
+  if(!data)return res;
+  const charged=res.ok||!refunded?cc.debited:0;
+  const bal=cc.debited>0?cc.balance:balance;
+  return json({...data,credits:{admin:false,charged,refunded,refundPending:!res.ok&&cc.debited>0&&!refunded,balance:Number.isFinite(bal)?bal:null,cost:cc.cost}},res.status);
 }
 export async function onRequestPost({request,env}){
   const declared=Number(request.headers.get("content-length")||0);
@@ -331,14 +386,37 @@ export async function onRequestPost({request,env}){
   try{
     const user=await authUser(env,request);
     if(!user)return fail("NAO_AUTENTICADO",401);
-    if(!await isAdmin(env,user))return fail("ACESSO_RESTRITO",403);
-    if(action==="creative-status")return await status(env,user);
-    if(action==="creative-diagnostic")return await creativeDiagnostic(env,user);
+    const admin=await isAdmin(env,user);
+    if(action==="creative-status")return await status(env,user,admin);
+    // Provider/billing diagnostics expose operator data: administrators only.
+    if(action==="creative-diagnostic")return admin?await creativeDiagnostic(env,user):fail("ACESSO_RESTRITO",403);
     if(env.CREATIVE_STUDIO_ENABLED!=="1")return fail("STUDIO_DISABLED",403);
-    if((action==="creative-generate"||action==="creative-copy"||action==="creative-retext")&&request.headers.get("x-nx-intent")!=="user")return fail("PAID_NOT_AUTHORIZED",412);
-    if(action==="creative-quote")return await creativeQuote(env,user.id,body);
-    if(action==="creative-copy")return await creativeCopy(env,user.id,body);
-    if(action==="creative-retext")return await creativeRetext(env,user.id,body);
-    return await creativeGenerate(env,user.id,body);
+    const paid=action==="creative-generate"||action==="creative-copy"||action==="creative-retext";
+    if(paid&&request.headers.get("x-nx-intent")!=="user")return fail("PAID_NOT_AUTHORIZED",412);
+    const kind=action==="creative-copy"?"copy":"image";
+    const cc={admin,task:"creative_"+action.slice(9),ref:String(body.stepKey||body.copyKey||"").slice(0,64),cost:0,debited:0,balance:NaN};
+    let balance=null;
+    if(!admin){
+      cc.cost=(paid||action==="creative-quote")?(creditCostOf(body.quality,kind)??0):0;
+      if(action==="creative-quote"&&ciSpec(body.formats,body.quality))cc.cost*=body.formats.length;
+      if(paid){
+        balance=await readCredits(env,user.id);
+        if(balance===null)return fail("CREDITOS_INDISPONIVEIS",503);
+        // AI copy is included, but still requires a funded account so it cannot be farmed for free.
+        const need=Math.max(cc.cost,1);
+        if(balance<need)return fail("SALDO_INSUFICIENTE",402,{credits:balance,required:need});
+      }else if(action==="creative-quote")balance=await readCredits(env,user.id);
+    }
+    let res;
+    try{
+      if(action==="creative-quote")res=await creativeQuote(env,user.id,body);
+      else if(action==="creative-copy")res=await creativeCopy(env,user.id,body);
+      else if(action==="creative-retext")res=await creativeRetext(env,user.id,body,cc);
+      else res=await creativeGenerate(env,user.id,body,cc);
+    }catch(e){
+      if(cc.debited>0)await refundCredits(env,user.id,cc.debited,cc.task,cc.ref);
+      throw e;
+    }
+    return await settleCredits(env,user.id,cc,res,balance);
   }catch(e){return fail(e?.code==="LEDGER_UNAVAILABLE"?"LEDGER_UNAVAILABLE":"ERRO_INTERNO",e?.code==="LEDGER_UNAVAILABLE"?503:500);}
 }
