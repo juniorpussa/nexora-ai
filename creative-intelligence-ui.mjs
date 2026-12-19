@@ -40,6 +40,36 @@ const codeMessages={
   ACESSO_RESTRITO:"Piloto disponível apenas para a conta administrativa.",
 };
 let accountReady=false;
+const errorTypeLabel={content_policy_violation:"entrada rejeitada pela política de conteúdo",image_too_small:"foto pequena demais",image_too_large:"foto grande demais",image_load_error:"erro ao carregar a foto",image_download_error:"erro ao baixar a foto",value_error:"parâmetro inválido",input_value_error:"entrada inválida",missing:"parâmetro obrigatório ausente",insufficient_credits:"saldo insuficiente",billing_error:"problema de faturamento",concurrent_requests_limit:"limite de solicitações simultâneas"};
+function providerSummary(status,type){
+  if(type&&errorTypeLabel[type])return "HTTP "+status+" — "+errorTypeLabel[type];
+  if(status===401)return "HTTP 401 — credencial recusada";
+  if(status===402)return "HTTP 402 — pagamento ou saldo";
+  if(status===403)return "HTTP 403 — acesso recusado";
+  if(status===404)return "HTTP 404 — solicitação ou motor não encontrado";
+  if(status===422)return "HTTP 422 — entrada rejeitada pelo fornecedor";
+  if(status===429)return "HTTP 429 — limite de solicitações";
+  if(status>=500)return "HTTP "+status+" — falha do fornecedor";
+  if(status)return "HTTP "+status+(type?" — "+type:"");
+  return "sem código HTTP confirmado";
+}
+async function diagnoseLastAttempt(){
+  try{
+    const response=await request({action:"creative-diagnostic"});
+    const d=response.diagnostic;
+    if(!d||d.state==="no_failed_attempt"){$("diagnostic").hidden=true;return;}
+    const notes=["Diagnóstico gratuito da última tentativa:"];
+    if(d.state==="matched_by_time")notes.push("Registro compatível no histórico fal: "+providerSummary(d.providerStatus,d.errorType)+".");
+    else if(d.state==="history_unavailable")notes.push("O histórico do fornecedor não pôde ser consultado"+(d.historyHttp?" (HTTP "+d.historyHttp+")":"")+".");
+    else if(d.state==="ambiguous")notes.push("Mais de uma solicitação no período; não é possível associar com certeza.");
+    else notes.push("Não foi localizado registro correspondente no histórico do fornecedor.");
+    if(d.billingState==="insufficient")notes.push("Saldo do fornecedor insuficiente para a peça Premium.");
+    else if(d.billingState==="available")notes.push("Saldo consultado: suficiente para a estimativa de US$ 0,10.");
+    else notes.push("Saldo não verificável pela chave atual"+(d.billingHttp?" (HTTP "+d.billingHttp+")":"")+".");
+    notes.push("Nenhum novo envio ou cobrança foi iniciado pelo diagnóstico.");
+    $("diagnostic").textContent=notes.join(" ");$("diagnostic").hidden=false;
+  }catch(e){$("diagnostic").textContent="Diagnóstico gratuito indisponível. Nenhuma geração enviada.";$("diagnostic").hidden=false;}
+}
 async function checkAccount(){
   accountReady=false;invalidate();
   try{
@@ -47,6 +77,7 @@ async function checkAccount(){
     $("sessionReady").textContent="Conta verificada: "+data.email;
     if(!data.ready){const reason=codeMessages[data.code]||"O módulo ainda não está pronto. Nenhuma geração enviada.";$("sessionReady").textContent+=" · "+reason;msg(reason,"error");return;}
     accountReady=true;msg("Motor habilitado. Envie a foto e consulte o orçamento.","ok");
+    await diagnoseLastAttempt();
   }catch(e){msg(codeMessages[e.message]||e.message,"error");}
   finally{invalidate();}
 }
@@ -106,7 +137,7 @@ async function request(body,paid=false){
   const res=await fetch("/api/creative-intelligence",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access,...(paid?{"x-nx-intent":"user"}:{})},body:JSON.stringify(body)});
   const data=await res.json().catch(()=>({}));
   if(res.status===401)showLogin("Sua sessão expirou. Entre novamente.",true);
-  if(!res.ok||!data.ok){const e=Error(data.code||"Falha HTTP "+res.status);e.estimate=data.charged;throw e;}
+  if(!res.ok||!data.ok){const e=Error(data.code||"Falha HTTP "+res.status);e.estimate=data.charged;e.providerStatus=Number.isInteger(data.providerStatus)?data.providerStatus:null;e.errorType=typeof data.errorType==="string"?data.errorType:null;throw e;}
   return data;
 }
 $("product").addEventListener("change",async()=>{
@@ -172,7 +203,7 @@ $("approve").onclick=async(event)=>{
       estimated+=result.charged;await show(result,fmt);finished++;
     }catch(e){
       // If a browser/network failure lost the response do not retry or send later formats.
-      lock(false);msg(finished+" peça(s) pronta(s). Lote interrompido: "+e.message+". Não houve reenvio automático. Confira a cobrança no provedor antes de nova tentativa.","error");return;
+      lock(false);msg(finished+" peça(s) pronta(s). Lote interrompido: "+e.message+(e.providerStatus?" ("+providerSummary(e.providerStatus,e.errorType)+")":"")+". Não houve reenvio automático. Confira a cobrança no provedor antes de nova tentativa.","error");return;
     }
   }
   lock(false);msg(finished+" peça(s) entregue(s). Estimativa de geração: "+usd(estimated)+". Revise produto, português e contato antes de publicar.","ok");

@@ -6,14 +6,14 @@ const env={CREATIVE_STUDIO_ENABLED:"1",SUPABASE_URL:"https://db.example",SUPABAS
 const base={formats:["9:16"],quality:"premium",runId:RUN};
 const generate={...base,action:"creative-generate",fmt:"9:16",stepKey:RUN+"_0",authorizedUsd:.1,refDataUrl:PNG,brief:"Biquíni laranja",contact:"WhatsApp (11) 99999-9999"};
 const json=(o,status=200,headers={})=>new Response(JSON.stringify(o),{status,headers:{"Content-Type":"application/json",...headers}});
-let rows=[],calls=[],failure=false,ledgerBroken=false,admin=true;
+let rows=[],calls=[],failure=false,ledgerBroken=false,admin=true,diagnosticReads=[],historyMode="match";
 const realFetch=global.fetch;
 test.before(()=>{global.fetch=async(url,options={})=>{
   const u=new URL(url),method=options.method||"GET";
   if(u.pathname==="/auth/v1/user")return json({id:UID,email:"admin@example.test"});
   if(u.pathname==="/rest/v1/profiles")return json([{is_admin:admin}]);
   if(u.hostname==="db.example"&&u.pathname==="/rest/v1/nx_studio_ledger"){
-    if(method==="GET"){if(ledgerBroken)return json(rows);return json(rows,200,{"content-range":rows.length?"0-"+(rows.length-1)+"/"+rows.length:"*/0"});}
+    if(method==="GET"){if(u.searchParams.get("status")==="eq.failed"){const matching=rows.filter(x=>x.status==="failed").slice(-1);return json(matching.map(x=>({...x,created_at:new Date(Date.now()-30000).toISOString()})));}if(ledgerBroken)return json(rows);return json(rows,200,{"content-range":rows.length?"0-"+(rows.length-1)+"/"+rows.length:"*/0"});}
     if(method==="POST"){const data=JSON.parse(options.body);
       if(rows.some(x=>x.step_key===data.step_key&&x.user_id===data.user_id))return json({},409);
       const row={id:rows.length+1,...data};rows.push(row);return json([row],201);}
@@ -21,6 +21,17 @@ test.before(()=>{global.fetch=async(url,options={})=>{
     if(method==="PATCH"){Object.assign(rows.find(r=>r.id===id),JSON.parse(options.body));return json({});}
     if(method==="DELETE"){rows=rows.filter(r=>r.id!==id);return json({});}
   }
+  if(u.hostname==="api.fal.ai"){
+    diagnosticReads.push({url,method});assert.equal(method,"GET");
+    if(u.pathname==="/v1/account/billing")return json({credits:{current_balance:1,currency:"USD"},username:"not-for-client"});
+    if(u.pathname==="/v1/models/requests/by-endpoint"){
+      assert.equal(u.searchParams.get("endpoint_id"),"blackforestlabs/flux-3/edit-image");
+      const item={request_id:"44444444-4444-4444-4444-444444444444",endpoint_id:"blackforestlabs/flux-3/edit-image",sent_at:new Date(Date.now()-28000).toISOString(),status_code:422,json_input:{prompt:"not-for-client"}};
+      if(historyMode==="denied")return json({},403);
+      return json({items:historyMode==="ambiguous"?[item,item]:[item],has_more:false});
+    }
+  }
+  if(u.hostname==="queue.fal.run"){diagnosticReads.push({url,method});assert.equal(method,"GET");return json({detail:[{type:"content_policy_violation",input:"never-return-this"}]},422);}
   if(u.hostname==="fal.run"){calls.push({url,body:JSON.parse(options.body)});return failure?json({},500):json({images:[{url:PNG}]});}
   throw Error("Unexpected request "+url);
 };});
@@ -77,4 +88,27 @@ test("status verifies the account and budget without a provider call, while non-
   const noBudget=await post({action:"creative-status"},false,{STUDIO_USD_BUDGET:""});assert.equal(noBudget.data.code,"BUDGET_NOT_CONFIGURED");
   admin=false;assert.equal((await post({...base,action:"creative-quote"},false)).status,403);assert.equal((await post(generate)).status,403);admin=true;
   assert.equal(calls.length,prior);
+});
+
+test("diagnostics read matching previous failure without generating or exposing raw account/image payloads",async()=>{
+  const before=calls.length;
+  const r=await post({action:"creative-diagnostic"},false);
+  assert.equal(r.status,200);assert.equal(r.data.charged,0);
+  assert.equal(r.data.diagnostic.state,"matched_by_time");assert.equal(r.data.diagnostic.providerStatus,422);
+  assert.equal(r.data.diagnostic.errorType,"content_policy_violation");
+  assert.equal(r.data.diagnostic.billingState,"available");
+  assert.equal(calls.length,before);assert.equal(diagnosticReads.length,3);
+  assert(!JSON.stringify(r.data).includes("not-for-client"));assert(!JSON.stringify(r.data).includes("never-return-this"));
+  admin=false;
+  assert.equal((await post({action:"creative-diagnostic"},false)).status,403);
+  admin=true;
+  assert.equal(diagnosticReads.length,3);
+});
+test("failed or ambiguous history never invents a provider status or triggers inference",async()=>{
+  const before=calls.length;
+  historyMode="denied";
+  const den=await post({action:"creative-diagnostic"},false);assert.equal(den.data.diagnostic.state,"history_unavailable");assert.equal(den.data.diagnostic.providerStatus,null);
+  historyMode="ambiguous";
+  const amb=await post({action:"creative-diagnostic"},false);assert.equal(amb.data.diagnostic.state,"ambiguous");assert.equal(amb.data.diagnostic.providerStatus,null);
+  assert.equal(calls.length,before);historyMode="match";
 });

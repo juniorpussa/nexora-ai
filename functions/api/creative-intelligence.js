@@ -109,6 +109,51 @@ async function creativeQuote(env,uid,body) {
   if(!decision.ok) return fail(decision.code,decision.status);
   return json({ok:true,charged:0,quote:spec,pricing:"estimated_public_table",credentialConfigured:true});
 }
+// Read-only diagnosis; never submit a model call, expose raw input, output, keys or URLs.
+const FAL_ERRORS=new Set(["content_policy_violation","image_too_small","image_too_large","image_load_error","image_download_error","value_error","input_value_error","missing","validation_error","authorization_error","concurrent_requests_limit","rate_limited","server_error","runner_error","request_timeout","timeout","model_error","insufficient_credits","billing_error"]);
+function providerErrorType(data,header){
+  const candidates=[header,data?.error_type,data?.type,data?.error?.type,...(Array.isArray(data?.detail)?data.detail.slice(0,10).map(x=>x?.type):[])];
+  return candidates.find(x=>typeof x==="string"&&FAL_ERRORS.has(x))||null;
+}
+function statusCode(value){return Number.isInteger(value)&&value>=100&&value<=599?value:null;}
+async function falRead(env, endpoint){
+  const r=await fetch("https://api.fal.ai/v1/"+endpoint,{method:"GET",headers:{Authorization:"Key "+env.FAL_KEY,Accept:"application/json"},signal:AbortSignal.timeout(12000)}).catch(()=>null);
+  if(!r)return {status:null,data:null};
+  if(!r.ok)return {status:r.status,data:null};
+  // No input or output payload from a model is ever exposed to the browser.
+  return {status:r.status,data:await r.json().catch(()=>null)};
+}
+async function creativeDiagnostic(env,user){
+  if(!env.FAL_KEY)return fail("FAL_NAO_CONFIGURADO",503);
+  const rowUrl=env.SUPABASE_URL+"/rest/v1/nx_studio_ledger?select=created_at,status,usd_est,usd_actual&user_id=eq."+encodeURIComponent(user.id)+"&model=eq."+encodeURIComponent(CI_MODEL)+"&status=eq.failed&order=created_at.desc&limit=1";
+  const response=await fetch(rowUrl,{headers:sbH(env),signal:AbortSignal.timeout(8000)}).catch(()=>null);
+  if(!response?.ok)return fail("LEDGER_UNAVAILABLE",503);
+  const rows=await response.json().catch(()=>null);
+  if(!Array.isArray(rows))return fail("LEDGER_UNAVAILABLE",503);
+  const row=rows[0];
+  if(!row)return json({ok:true,charged:0,diagnostic:{state:"no_failed_attempt"}});
+  const created=Date.parse(row.created_at);
+  if(!Number.isFinite(created))return fail("LEDGER_UNAVAILABLE",503);
+  const start=new Date(created-15000).toISOString(),end=new Date(Math.min(Date.now()+1000,created+240000)).toISOString();
+  const query=new URLSearchParams({endpoint_id:CI_MODEL,start,end,limit:"5"});
+  const [history,billing]=await Promise.all([falRead(env,"models/requests/by-endpoint?"+query),falRead(env,"account/billing?expand=credits")]);
+  const bal=billing.data?.credits?.current_balance;
+  const billingState=typeof bal==="number"&&Number.isFinite(bal)&&billing.data?.credits?.currency==="USD"?(bal<.1?"insufficient":"available"):"unknown";
+  const candidates=Array.isArray(history.data?.items)?history.data.items.filter(x=>x?.endpoint_id===CI_MODEL&&Number.isFinite(Date.parse(x.sent_at))&&Date.parse(x.sent_at)>=created-15000&&Date.parse(x.sent_at)<=created+240000):[];
+  const out={state:"no_match",historyHttp:statusCode(history.status),billingHttp:statusCode(billing.status),billingState,providerStatus:null,errorType:null};
+  if(history.status!==200)out.state="history_unavailable";
+  else if(!Array.isArray(history.data?.items))out.state="history_unavailable";
+  else if(candidates.length>1||history.data.has_more===true)out.state="ambiguous";
+  else if(candidates.length===1){
+    const c=candidates[0];out.state="matched_by_time";out.providerStatus=statusCode(c.status_code);
+    // Fetch the existing request result, not a new generation. Only its structured error type is read.
+    if(out.providerStatus>=400&&UUID_RX.test(String(c.request_id||""))){
+      const r=await fetch("https://queue.fal.run/blackforestlabs/flux-3/requests/"+c.request_id,{method:"GET",headers:{Authorization:"Key "+env.FAL_KEY,Accept:"application/json"},signal:AbortSignal.timeout(10000)}).catch(()=>null);
+      if(r&&r.status===out.providerStatus){const data=await r.json().catch(()=>null);out.errorType=providerErrorType(data,r.headers.get("x-fal-error-type"));}
+    }
+  }
+  return json({ok:true,charged:0,diagnostic:out});
+}
 async function creativeGenerate(env,uid,body) {
   const spec=ciSpec(body.formats,body.quality), details=creativeDetails(body);
   const runId=String(body.runId||""), stepKey=String(body.stepKey||"");
@@ -130,7 +175,7 @@ async function creativeGenerate(env,uid,body) {
   }catch(_){await settle(env,rsv.rowId,"failed");return fail("PROVEDOR_TIMEOUT",504,uncertain);}
   // Provider errors can be ambiguous: reserve the estimate rather than claiming zero spend.
   if(!r.ok||!data?.images?.[0]?.url){
-    await settle(env,rsv.rowId,"failed");return fail("PROVEDOR_FALHOU",502,{...uncertain,providerStatus:r.status});
+    await settle(env,rsv.rowId,"failed");return fail("PROVEDOR_FALHOU",502,{...uncertain,providerStatus:r.status,errorType:providerErrorType(data,r.headers.get("x-fal-error-type"))});
   }
   const returned=data.images[0].url;
   if(typeof returned==="string" && DATA_RX.test(returned) && returned.length*0.75<=MAX_OUT_BYTES){
@@ -192,12 +237,13 @@ export async function onRequestPost({request,env}){
   let body;
   try{const text=await request.text();if(text.length>MAX_REQ)return fail("PAYLOAD_GRANDE",413);body=JSON.parse(text);}catch(_){return fail("JSON_INVALIDO",400);}
   const action=String(body?.action||"");
-  if(!["creative-status","creative-quote","creative-generate"].includes(action))return fail("ACAO_INVALIDA",400);
+  if(!["creative-status","creative-quote","creative-generate","creative-diagnostic"].includes(action))return fail("ACAO_INVALIDA",400);
   try{
     const user=await authUser(env,request);
     if(!user)return fail("NAO_AUTENTICADO",401);
     if(!await isAdmin(env,user))return fail("ACESSO_RESTRITO",403);
     if(action==="creative-status")return await status(env,user);
+    if(action==="creative-diagnostic")return await creativeDiagnostic(env,user);
     if(env.CREATIVE_STUDIO_ENABLED!=="1")return fail("STUDIO_DISABLED",403);
     if(action==="creative-generate"&&request.headers.get("x-nx-intent")!=="user")return fail("PAID_NOT_AUTHORIZED",412);
     if(action==="creative-quote")return await creativeQuote(env,user.id,body);
