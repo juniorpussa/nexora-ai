@@ -2040,7 +2040,7 @@
     // 4 direções complementares (0 supergancho • 1 lateral • 2 detalhe • 3 hero final). Fidelidade auditada por visão (original × gerado); reprovou 2x ⇒ volta ao quadro composto protegido. Desligável: localStorage nxPremiumMockup = "0".
     var lazyP = function (fn) { var p = null; return function () { return p || (p = fn()); }; }; // v8.1: execução preguiçosa (só gasta se for realmente necessária)
     var premiumOn = function () { try { return window.__nxPremiumMockup !== false && localStorage.getItem("nxPremiumMockup") !== "0"; } catch (e) { return true; } };
-    // v8.1: mockups APROVADOS (fidelidade ok e NÃO inconclusivos) persistem 24 h por produto (hash do Hero) — regenerar/recarregar não paga de novo US$ 0,15 por imagem
+    // v8.1: mockups APROVADOS (fidelidade ok e NÃO inconclusivos) persistem 24 h por produto (hash do Hero) — regenerar/recarregar não paga de novo  por imagem
     var MC_KEY = "nxMockCache", MC_TTL = 24 * 3600 * 1000;
     var mockCacheAll = function () { try { return JSON.parse(localStorage.getItem(MC_KEY) || "{}"); } catch (e) { return {}; } };
     var mockCacheGet = function (h, d, sl) { var e = mockCacheAll()[h + "|" + d + "|" + sl]; return e && Date.now() - e.t < MC_TTL ? e.f : null; };
@@ -2124,7 +2124,7 @@
           await getCut();
           var pk = "plat" + b.variant + "s" + salt;
           var fk = "bpFrame" + b.variant + "s" + salt;
-          if (!cache[fk] && salt && cache["bpFrame" + b.variant + "s0"]) cache[fk] = cache["bpFrame" + b.variant + "s0"]; /* v8.3: regeneração reaproveita o mockup JÁ APROVADO (fidelidade ok) e só muda a semente do vídeo — economiza 1 mockup (US$ 0,15) + auditoria + ~1 min por regeneração (CSV: 2 mockups às 02:27 antes dos 2 bp extras) */
+          if (!cache[fk] && salt && cache["bpFrame" + b.variant + "s0"]) cache[fk] = cache["bpFrame" + b.variant + "s0"]; /* v8.3: regeneração reaproveita o mockup JÁ APROVADO (fidelidade ok) e só muda a semente do vídeo — economiza 1 mockup () + auditoria + ~1 min por regeneração (CSV: 2 mockups às 02:27 antes dos 2 bp extras) */
           if (!cache[fk]) cache[fk] = await premiumFrame(1 + (b.variant % 2), [i], salt + 2 * Math.floor(b.variant / 2)); // v8.0: direção 2 (lateral) / 3 (detalhe) alternadas
           if (!cache[fk]) { var plat = cache[pk] || (cache[pk] = await imgStep("still_platform:" + b.variant, salt ? { salt: salt } : {}, "plataforma premium " + (b.variant + 1), [i])); cache[fk] = await compose(await urlToBlob(plat), cache.cutData, 0.44, 0.67); }
           var extra = { imageUrl: cache[fk], salt: salt }; if (regenToken) extra.regenToken = regenToken;
@@ -2627,7 +2627,7 @@
     var pl = pendingPlan(rr); if (!pl.pendentes.length) { REC.lastClick = 0; return recFinalize(); }
     await recBudget(rr.sec); recRender(); /* verificação de TODAS as etapas pendentes antes de iniciar qualquer uma */
     if (!recBudgetOk(pl)) { recSet("blocked", "Orçamento insuficiente para concluir TODAS as etapas pendentes — nada foi iniciado nem cobrado."); return; }
-    if (!window.confirm("Retomar SOMENTE as etapas pendentes (" + pl.pendentes.join(", ") + ") da produção de " + rr.sec + " s.\nClipes já prontos (" + rr.count + ") NÃO serão gerados nem cobrados de novo.\nCusto adicional previsto: US$ " + pl.usd.toFixed(2) + " + " + pl.creditos + " créditos.\n" + (pl.snap ? "" : "Será preciso reenviar a MESMA foto (higienização/recorte/mockup do clipe pendente).\n") + "Continuar?")) { recSet("ready", "Cancelado — nada foi gerado nem cobrado."); return; }
+    if (!window.confirm("Retomar SOMENTE as etapas pendentes (" + pl.pendentes.join(", ") + ") da produção de " + rr.sec + " s.\nClipes já prontos (" + rr.count + ") NÃO serão gerados nem cobrados de novo.\nConsumo adicional previsto: " + pl.creditos + " créditos.\n" + (pl.snap ? "" : "Será preciso reenviar a MESMA foto (higienização/recorte/mockup do clipe pendente).\n") + "Continuar?")) { recSet("ready", "Cancelado — nada foi gerado nem cobrado."); return; }
     var vozR = window.confirm("Locução: a original não foi guardada. Sintetizar de novo é um serviço PAGO (créditos de voz).\n\nOK = com locução (paga)\nCancelar = sem locução (sem custo)");
     if (window.NX_PAID && window.NX_PAID.explicit) window.NX_PAID.explicit(45);
     armRun(rr); try { applyResumeToUI(rr); } catch (e) {}
