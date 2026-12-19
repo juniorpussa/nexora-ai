@@ -89,6 +89,7 @@ section("Rota /api/creative-studio (fetch simulado, sem rede)");
 const src = fs.readFileSync(path.join(ROOT, "functions/api/creative-studio.js"), "utf8");
 const cjs = src
   .replace('import S from "../../studio-engine.js";', `const S = require(${JSON.stringify(path.join(ROOT, "studio-engine.js"))});`)
+  .replace('import { MODEL as CI_MODEL, specification as ciSpec, creativeDetails, providerPayload } from "../../creative-intelligence.mjs";', `const { MODEL: CI_MODEL, specification: ciSpec, creativeDetails, providerPayload } = require(${JSON.stringify(path.join(ROOT, "creative-intelligence.mjs"))});`)
   .replace(/export async function onRequestPost/, "async function onRequestPost")
   .replace(/export async function onRequestOptions/, "async function onRequestOptions")
   + "\nmodule.exports = { onRequestPost, onRequestOptions };\n";
@@ -387,10 +388,7 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   reset();
   openai.status = 400;
   r = await call({ action: "probe" }, { intent: false, env: OAI_ENV });
-  ok("probe: diagnóstico sem geração, sem livro-razão e sem custo", r.status === 200 && r.json.charged === 0 && r.json.providerStatus === 400 && r.json.producedImage === false && ledger.length === 0 && calls.oai.length === 1, r.json);
-  reset();
-  r = await call({ action: "probe" }, { intent: false, env: OAI_ENV });
-  ok("probe: se o fornecedor GERAR imagem, o servidor sinaliza para conferir a cobrança", r.status === 500 && r.json.code === "PROBE_GEROU_IMAGEM_CONFERIR_COBRANCA", r.json);
+  ok("probe: bloqueado preventivamente; nenhum pedido de imagem sem reserva", r.status === 410 && r.json.code === "PROBE_DISABLED_USE_MODELS" && r.json.charged === 0 && ledger.length === 0 && calls.oai.length === 0, r.json);
   r = await call({ action: "models" }, { env: { OPENAI_API_KEY: "" } });
   ok("models: sem chave configurada ⇒ 503 sem chamada", r.status === 503 && r.json.code === "OPENAI_NAO_CONFIGURADO" && !calls.oaiModels);
 
@@ -634,3 +632,4 @@ const backdropBody = (over) => ({ action: "backdrop", stepKey: "bdkey00000001", 
   try { fs.unlinkSync(tmp); } catch (_) {}
   process.exit(fail ? 1 : 0);
 })();
+
