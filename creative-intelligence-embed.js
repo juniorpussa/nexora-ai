@@ -7,7 +7,7 @@
 // pure CSS (body.nx-ci-open), so any running video job and every field keep their state.
 (function () {
   "use strict";
-  var FRAME_SRC = "/creative-intelligence.html?embed=1&v=8";
+  var FRAME_SRC = "/creative-intelligence.html?embed=1&v=9";
   var frame = null, panel = null, tab = null, nav = null, ready = false, opened = false, timer = 0, lastSig = "", lastInfo = "";
   function $(id) { return document.getElementById(id); }
   function val(id) { var e = $(id); return e && typeof e.value === "string" ? e.value.trim() : ""; }

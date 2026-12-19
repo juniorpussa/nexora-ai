@@ -1,5 +1,5 @@
-import {FORMATS,specification,MODEL_LABEL,localCopy,copyIssue,COPY_ESTIMATE_USD,TOKENS,TOKEN_CATEGORIES,pickVariation,variationKey,parseBrief} from "./creative-intelligence.mjs?v=8";
-import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=8";
+import {FORMATS,specification,MODEL_LABEL,localCopy,copyIssue,COPY_ESTIMATE_USD,TOKENS,TOKEN_CATEGORIES,pickVariation,variationKey,parseBrief} from "./creative-intelligence.mjs?v=9";
+import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=9";
 const $=id=>document.getElementById(id);
 const form=$("form");let busy=false, sourceVersion=0;
 const msg=(message,kind="")=>{$("status").textContent=message;$("status").className=kind;};
@@ -277,12 +277,15 @@ function renderTokens(){
 }
 $("brief").addEventListener("input",renderTokens);renderTokens();
 // ---- anti-repetition: remember the variations already used for this product (this browser) ----
-const SEEDS_KEY="usedCreativeSeeds";
+const SEEDS_KEY="usedCreativeSeeds";let lastVariation=null;
 function usedSeeds(){try{const o=JSON.parse(localStorage.getItem(SEEDS_KEY)||"{}");return o&&typeof o==="object"?o:{};}catch(_){return {};}}
 function nextVariation(){
   const all=usedSeeds(),list=Array.isArray(all[refSig])?all[refSig]:[];
-  const v=pickVariation($("pniche").value,list);
+  const lastH=typeof all.__h==="object"&&all.__h?all.__h[refSig]:undefined;
+  const v=pickVariation($("pniche").value,list,Math.random,typeof lastH==="boolean"?lastH:undefined);
+  all.__h={...(all.__h||{}),[refSig]:v.human};
   all[refSig]=[...list,variationKey(v)].slice(-60);
+  lastVariation=v;
   try{localStorage.setItem(SEEDS_KEY,JSON.stringify(all));}catch(_){}
   return v;
 }
@@ -314,7 +317,7 @@ form.addEventListener("submit",async e=>{
   const runId=crypto.randomUUID();
   lock(true);msg("Gerando o pôster completo com GPT Image (pode levar cerca de 1 minuto)…");
   try{
-    const result=await request({action:"creative-generate",formats:[fmt],quality:spec.quality,fmt,runId,stepKey:runId+"_0",authorizedUsd:spec.totalUsd,refDataUrl:refData,brief:$("brief").value.trim(),product:product(),texts:t,inset:$("inset").checked,...($("brief").value.trim()?{}:{variation:nextVariation()})},true);
+    const result=await request({action:"creative-generate",formats:[fmt],quality:spec.quality,fmt,runId,stepKey:runId+"_0",authorizedUsd:spec.totalUsd,refDataUrl:refData,brief:$("brief").value.trim(),product:product(),texts:t,inset:$("inset").checked,ugcMode:$("ugcMode").value,...(()=>{const v=nextVariation();return $("brief").value.trim()?{humanAlt:v.human}:{variation:v};})()},true);
     await savePoster(result.imageDataUrl,t,fmt);
     lock(false);msg("Criativo pronto (estimativa "+usd(result.charged)+"). Edite os textos e use “Atualizar Texto na Arte”, ou baixe o PNG.","ok");
   }catch(err){

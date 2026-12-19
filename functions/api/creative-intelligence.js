@@ -176,7 +176,7 @@ async function creativeGenerate(env,uid,body) {
   let r,data;
   try{
     r=await fetch(FAL_BASE+"/"+CI_MODEL,{method:"POST",headers:{Authorization:"Key "+env.FAL_KEY,"Content-Type":"application/json"},
-      body:JSON.stringify(providerPayload({format:body.fmt,quality:body.quality,brief:details.brief,product:details.product,reference:ref.value,texts:textsOf(body.texts),inset:body.inset===true,variation:details.variation})),signal:AbortSignal.timeout(180000)});
+      body:JSON.stringify(providerPayload({format:body.fmt,quality:body.quality,brief:details.brief,product:details.product,reference:ref.value,texts:textsOf(body.texts),inset:body.inset===true,variation:details.variation,ugc:details.ugc})),signal:AbortSignal.timeout(180000)});
     data=await r.json().catch(()=>null);
   }catch(_){await settle(env,rsv.rowId,"failed");return fail("PROVEDOR_TIMEOUT",504,uncertain);}
   // Provider errors can be ambiguous: reserve the estimate rather than claiming zero spend.
@@ -282,7 +282,7 @@ async function creativeCopy(env,uid,body){
   const rsv=await reserve(env,uid,{stepKey:copyKey,runId,kind:"vision",model,est:COPY_ESTIMATE_USD,totalsFn:creativeTotals});
   if(!rsv.ok)return fail(rsv.code,rsv.status);
   const uncertain={charged:COPY_ESTIMATE_USD,chargedKind:"estimated_reserved",retryAutomatically:false};
-  const system="Você é redator publicitário sênior brasileiro. Responda SOMENTE um objeto JSON com as chaves headline (máx. "+COPY_LIMITS.headline+" caracteres), subheadline (máx. "+COPY_LIMITS.subheadline+"), caption (micro-legenda de um detalhe do produto, máx. "+COPY_LIMITS.caption+") e cta (chamada para ação curta, máx. "+COPY_LIMITS.cta+"). PT-BR coloquial e persuasivo, com acentuação correta. Não invente preço, desconto, porcentagem, escassez, depoimento, certificação, prazo ou benefício de saúde. Não cite carrinho, link, WhatsApp, @ nem telefone. Não descreva rótulo, embalagem ou ficha técnica. A subheadline deve usar diferenciais reais citados na descrição visual do produto (funções, materiais, acabamentos); se não houver, seja neutro e não invente.";
+  const system="Você é redator publicitário sênior brasileiro. Responda SOMENTE um objeto JSON com as chaves headline (máx. "+COPY_LIMITS.headline+" caracteres), subheadline (máx. "+COPY_LIMITS.subheadline+"), caption (micro-legenda de um detalhe do produto, máx. "+COPY_LIMITS.caption+") e cta (chamada para ação curta, máx. "+COPY_LIMITS.cta+"). PT-BR coloquial e persuasivo, com acentuação correta. Não invente preço, desconto, porcentagem, escassez, depoimento, certificação, prazo ou benefício de saúde. Não cite carrinho, link, WhatsApp, @ nem telefone. Não descreva rótulo, embalagem ou ficha técnica. A subheadline deve ser uma frase comercial completa e fechada (máx. 65 caracteres, terminada em ponto ou exclamação, nunca cortada) e usar diferenciais reais citados na descrição visual do produto (funções, materiais, acabamentos); se não houver, seja neutro e não invente.";
   let r,data;
   try{
     r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+env.OPENROUTER_API_KEY,"Content-Type":"application/json"},

@@ -181,7 +181,7 @@ test("native poster: no Canvas text renderer remains and retext edits only the t
   const ui=read("creative-intelligence-ui.mjs"),html=read("creative-intelligence.html");
   assert(!/drawCreative|fillText|strokeText|quadraticCurveTo|loadEditorialFonts/.test(ui),"UI draws no text/shapes");
   assert(/Gerar Criativo Agora/.test(html+ui)&&/Atualizar Texto na Arte/.test(html+ui)&&/Baixar PNG Full HD/.test(html));
-  for(const f of [html,ui]) assert(/\?v=8/.test(f),"cache-busting v=8");
+  for(const f of [html,ui]) assert(/\?v=9/.test(f),"cache-busting v=9");
   const c=await import("../creative-intelligence.mjs");
   const rp=c.retextPayload({format:"9:16",quality:"premium",image:PNG,texts:{headline:"Novo título",cta:"Compre já"}});
   assert.deepEqual(rp.image_urls,[PNG]);assert.deepEqual(rp.image_size,{width:1008,height:1792});
@@ -233,4 +233,27 @@ test("anti-repetition: automatic direction never repeats a used combination and 
   const r=await post({...generate,runId,stepKey:runId+"_0",brief:"",variation:{tokens:["/NeonNoirGlow","/Fake"],frame:2,pose:99,light:1}});
   assert.equal(r.status,200,JSON.stringify(r.data));
   const prompt=calls[before].body.prompt;assert.match(prompt,/night noir mood/);assert.match(prompt,/UNIQUE VARIATION/);assert(!/Fake/.test(prompt));
+});
+
+test("ugcMode: with/without human, auto alternation, and product-only wins over human tokens",async()=>{
+  const c=await import("../creative-intelligence.mjs");
+  const mk=ugc=>c.providerPayload({format:"9:16",quality:"premium",reference:PNG,brief:"/POVHandsOnLuxury /GoldenHourRimLight",product:{name:"X"},texts:{headline:"H"},ugc}).prompt;
+  const w=mk("with_ugc"),n=mk("without_ugc");
+  assert.match(w,/MUST include ONE adult model/);assert.match(w,/first-person POV/);
+  assert.match(n,/NO humans, NO people, NO faces/);assert.match(n,/NO hands/);assert.match(n,/product-only commercial still life/i);assert(!/first-person POV/.test(n),"human token dropped");assert(!/five natural fingers/.test(n));assert.match(n,/golden hour/);
+  assert.equal(c.resolveUgc("auto",true),"with_ugc");assert.equal(c.resolveUgc("auto",false),"without_ugc");assert.equal(c.resolveUgc("bogus"),"auto");
+  let last;const seq=[];for(let i=0;i<4;i++){const v=c.pickVariation("suplementos",[],Math.random,last);last=v.human;seq.push(v.human);if(!v.human)assert(v.tokens.every(t=>!c.HUMAN_TOKENS.includes(t)));}
+  assert(seq[0]!==seq[1]&&seq[1]!==seq[2]);
+  const runId="72345678-1234-1234-1234-123456789abc",before=calls.length;failure=false;
+  const r=await post({...generate,runId,stepKey:runId+"_0",ugcMode:"without_ugc"});assert.equal(r.status,200);
+  assert.match(calls[before].body.prompt,/NO humans, NO people/);
+});
+test("subheadline is always a complete closed sentence of at most 65 characters",async()=>{
+  const c=await import("../creative-intelligence.mjs");
+  for(const visual of ["Apresenta um visor digital, pulseira de aço inox","Apresenta um visor com tela AMOLED de 1,4 polegadas e moldura de alumínio resistente à água, bateria de longa duração e muito mais recursos","","Tem 3 modos de uso"]){
+    const s=c.localCopy({name:"R",visual}).subheadline;
+    assert(s.length<=65&&/[.!]$/.test(s),JSON.stringify(s));assert(!/^e |\be$/i.test(s));assert(!/^Apresenta/i.test(s));
+  }
+  assert.equal(c.localCopy({name:"R",visual:"Apresenta um visor digital"}).subheadline,"Com visor digital.");
+  const ai=c.sanitizeCopy({headline:"H",cta:"Ok",subheadline:"Graves fortes e conforto o dia todo sem cansar os ouvidos"});assert(/[.!]$/.test(ai.subheadline));
 });

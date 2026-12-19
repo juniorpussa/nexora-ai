@@ -49,6 +49,7 @@ html.embed header,html.embed #useNexora{display:none!important}html.embed body{b
 <textarea id="brief" maxlength="6000" placeholder="Ex.: luz de fim de tarde, ambiente sofisticado. Em branco = direção automática."></textarea>
 <div id="tokenCats" class="cats" role="group" aria-label="Categorias de direção de arte"></div><div id="tokenChips" class="chips" role="group" aria-label="Tokens de direção de arte"></div>
 <small>Clique para adicionar ou remover tokens (passe o mouse para ver a descrição). Em branco, a IA sorteia 2 a 3 tokens inéditos, compatíveis com o nicho, e varia enquadramento, ângulo e luz a cada geração.</small>
+<label for="ugcMode">Composição humana</label><select id="ugcMode"><option value="auto">Automático (Alternar)</option><option value="with_ugc">Com UGC (com modelo humano)</option><option value="without_ugc">Sem UGC (sem modelo humano) — somente o produto premium</option></select>
 <h3>2 · Formato</h3>
 <div class="row"><div><label for="fmt">Formato (exportação Full HD)</label><select id="fmt"><option value="9:16">9:16 · 1080×1920</option><option value="4:5">4:5 · 1080×1350</option><option value="1:1">1:1 · 1080×1080</option><option value="16:9">16:9 · 1920×1080</option></select></div>
 <div><label for="quality">Qualidade · GPT Image 2</label><select id="quality"><option value="premium">Premium · alta</option><option value="economica">Econômica · média</option></select></div></div>
@@ -67,4 +68,4 @@ html.embed header,html.embed #useNexora{display:none!important}html.embed body{b
 <p id="sceneNote"></p>
 <div class="dl"><button id="retext" type="button" disabled>🔄 Atualizar Texto na Arte</button><button id="dlOne" type="button" disabled>Baixar PNG Full HD</button></div>
 </div></section>
-</main><script type="module" src="/creative-intelligence-ui.mjs?v=8"></script></body></html>
+</main><script type="module" src="/creative-intelligence-ui.mjs?v=9"></script></body></html>
