@@ -2,6 +2,8 @@
 // No edits to legacy studio, video, credit or checkout routes.
 import { MODEL as CI_MODEL, specification as ciSpec, creativeDetails, providerPayload } from "../../creative-intelligence.mjs";
 const FAL_BASE="https://fal.run";
+// Prior provider history stays readable; the only generation endpoint is CI_MODEL.
+const CREATIVE_HISTORY_MODELS=Object.freeze({"blackforestlabs/flux-3/edit-image":"blackforestlabs/flux-3",[CI_MODEL]:"fal-ai/nano-banana-2"});
 const MAX_REQ=16*1024*1024, MAX_IMG_BYTES=8*1024*1024, MAX_OUT_BYTES=14*1024*1024;
 const DATA_RX=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const KEY_RX=/^[a-zA-Z0-9_-]{8,64}$/;
@@ -125,22 +127,23 @@ async function falRead(env, endpoint){
 }
 async function creativeDiagnostic(env,user){
   if(!env.FAL_KEY)return fail("FAL_NAO_CONFIGURADO",503);
-  const rowUrl=env.SUPABASE_URL+"/rest/v1/nx_studio_ledger?select=created_at,status,usd_est,usd_actual&user_id=eq."+encodeURIComponent(user.id)+"&model=eq."+encodeURIComponent(CI_MODEL)+"&status=eq.failed&order=created_at.desc&limit=1";
+  const rowUrl=env.SUPABASE_URL+"/rest/v1/nx_studio_ledger?select=created_at,status,usd_est,usd_actual,model&user_id=eq."+encodeURIComponent(user.id)+"&model=in.("+Object.keys(CREATIVE_HISTORY_MODELS).map(encodeURIComponent).join(",")+")"+"&status=eq.failed&order=created_at.desc&limit=1";
   const response=await fetch(rowUrl,{headers:sbH(env),signal:AbortSignal.timeout(8000)}).catch(()=>null);
   if(!response?.ok)return fail("LEDGER_UNAVAILABLE",503);
   const rows=await response.json().catch(()=>null);
   if(!Array.isArray(rows))return fail("LEDGER_UNAVAILABLE",503);
   const row=rows[0];
   if(!row)return json({ok:true,charged:0,diagnostic:{state:"no_failed_attempt"}});
-  const created=Date.parse(row.created_at);
+  const created=Date.parse(row.created_at), model=row.model;
+  if(!Object.hasOwn(CREATIVE_HISTORY_MODELS,model))return fail("LEDGER_UNAVAILABLE",503);
   if(!Number.isFinite(created))return fail("LEDGER_UNAVAILABLE",503);
   const start=new Date(created-15000).toISOString(),end=new Date(Math.min(Date.now()+1000,created+240000)).toISOString();
-  const query=new URLSearchParams({endpoint_id:CI_MODEL,start,end,limit:"5"});
+  const query=new URLSearchParams({endpoint_id:model,start,end,limit:"5"});
   const [history,billing]=await Promise.all([falRead(env,"models/requests/by-endpoint?"+query),falRead(env,"account/billing?expand=credits")]);
   const bal=billing.data?.credits?.current_balance;
-  const billingState=typeof bal==="number"&&Number.isFinite(bal)&&billing.data?.credits?.currency==="USD"?(bal<.1?"insufficient":"available"):"unknown";
-  const candidates=Array.isArray(history.data?.items)?history.data.items.filter(x=>x?.endpoint_id===CI_MODEL&&Number.isFinite(Date.parse(x.sent_at))&&Date.parse(x.sent_at)>=created-15000&&Date.parse(x.sent_at)<=created+240000):[];
-  const out={state:"no_match",historyHttp:statusCode(history.status),billingHttp:statusCode(billing.status),billingState,providerStatus:null,errorType:null};
+  const billingState=typeof bal==="number"&&Number.isFinite(bal)&&billing.data?.credits?.currency==="USD"?(bal<ciSpec(["9:16"],"premium").perImageUsd?"insufficient":"available"):"unknown";
+  const candidates=Array.isArray(history.data?.items)?history.data.items.filter(x=>x?.endpoint_id===model&&Number.isFinite(Date.parse(x.sent_at))&&Date.parse(x.sent_at)>=created-15000&&Date.parse(x.sent_at)<=created+240000):[];
+  const out={model,state:"no_match",historyHttp:statusCode(history.status),billingHttp:statusCode(billing.status),billingState,providerStatus:null,errorType:null};
   if(history.status!==200)out.state="history_unavailable";
   else if(!Array.isArray(history.data?.items))out.state="history_unavailable";
   else if(candidates.length>1||history.data.has_more===true)out.state="ambiguous";
@@ -148,7 +151,7 @@ async function creativeDiagnostic(env,user){
     const c=candidates[0];out.state="matched_by_time";out.providerStatus=statusCode(c.status_code);
     // Fetch the existing request result, not a new generation. Only its structured error type is read.
     if(out.providerStatus>=400&&UUID_RX.test(String(c.request_id||""))){
-      const r=await fetch("https://queue.fal.run/blackforestlabs/flux-3/requests/"+c.request_id,{method:"GET",headers:{Authorization:"Key "+env.FAL_KEY,Accept:"application/json"},signal:AbortSignal.timeout(10000)}).catch(()=>null);
+      const r=await fetch("https://queue.fal.run/"+CREATIVE_HISTORY_MODELS[model]+"/requests/"+c.request_id,{method:"GET",headers:{Authorization:"Key "+env.FAL_KEY,Accept:"application/json"},signal:AbortSignal.timeout(10000)}).catch(()=>null);
       if(r&&r.status===out.providerStatus){const data=await r.json().catch(()=>null);out.errorType=providerErrorType(data,r.headers.get("x-fal-error-type"));}
     }
   }
@@ -181,7 +184,7 @@ async function creativeGenerate(env,uid,body) {
   if(typeof returned==="string" && DATA_RX.test(returned) && returned.length*0.75<=MAX_OUT_BYTES){
     await settle(env,rsv.rowId,"done",est);
     return json({ok:true,charged:est,chargedKind:"estimated_public_table",model:CI_MODEL,fmt:body.fmt,
-      imageDataUrl:returned,manualReviewRequired:true,promptVersion:"intelligence-v1"});
+      imageDataUrl:returned,manualReviewRequired:true,promptVersion:"intelligence-v2"});
   }
   let url;
   try{url=new URL(returned);}catch(_){}
@@ -204,7 +207,7 @@ async function creativeGenerate(env,uid,body) {
   }catch(_){await settle(env,rsv.rowId,"failed");return fail("SAIDA_INVALIDA",502,uncertain);}
   await settle(env,rsv.rowId,"done",est);
   return json({ok:true,charged:est,chargedKind:"estimated_public_table",model:CI_MODEL,fmt:body.fmt,
-    imageDataUrl:image,manualReviewRequired:true,promptVersion:"intelligence-v1"});
+    imageDataUrl:image,manualReviewRequired:true,promptVersion:"intelligence-v2"});
 }
 
 // Server-side identity and role checks use the same authenticated profiles as the subscribed studio.
@@ -225,7 +228,7 @@ async function status(env,user){
   else{
     try{
       const t=await creativeTotals(env,user.id,"status-read-only");
-      const decision=budgetDecision({capUsd:budgetCfg(env).capUsd,perRunUsd:budgetCfg(env).perRunUsd,spentPoolUsd:t.pool,spentRunUsd:0,estUsd:.07});
+      const decision=budgetDecision({capUsd:budgetCfg(env).capUsd,perRunUsd:budgetCfg(env).perRunUsd,spentPoolUsd:t.pool,spentRunUsd:0,estUsd:ciSpec(["9:16"],"economica").perImageUsd});
       if(!decision.ok)code=decision.code;
     }catch(_){code="LEDGER_UNAVAILABLE";}
   }

@@ -4,7 +4,7 @@ const RUN="12345678-1234-1234-1234-123456789abc";
 const PNG="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const env={CREATIVE_STUDIO_ENABLED:"1",SUPABASE_URL:"https://db.example",SUPABASE_ANON_KEY:"anon",SUPABASE_SERVICE_ROLE_KEY:"secret",FAL_KEY:"test-secret",STUDIO_USD_BUDGET:"1",STUDIO_USD_PER_RUN:"0.3"};
 const base={formats:["9:16"],quality:"premium",runId:RUN};
-const generate={...base,action:"creative-generate",fmt:"9:16",stepKey:RUN+"_0",authorizedUsd:.1,refDataUrl:PNG,brief:"Biquíni laranja",contact:"WhatsApp (11) 99999-9999"};
+const generate={...base,action:"creative-generate",fmt:"9:16",stepKey:RUN+"_0",authorizedUsd:.12,refDataUrl:PNG,brief:"Fone de ouvido laranja",contact:"WhatsApp (11) 99999-9999"};
 const json=(o,status=200,headers={})=>new Response(JSON.stringify(o),{status,headers:{"Content-Type":"application/json",...headers}});
 let rows=[],calls=[],failure=false,ledgerBroken=false,admin=true,diagnosticReads=[],historyMode="match";
 const realFetch=global.fetch;
@@ -25,14 +25,14 @@ test.before(()=>{global.fetch=async(url,options={})=>{
     diagnosticReads.push({url,method});assert.equal(method,"GET");
     if(u.pathname==="/v1/account/billing")return json({credits:{current_balance:1,currency:"USD"},username:"not-for-client"});
     if(u.pathname==="/v1/models/requests/by-endpoint"){
-      assert.equal(u.searchParams.get("endpoint_id"),"blackforestlabs/flux-3/edit-image");
-      const item={request_id:"44444444-4444-4444-4444-444444444444",endpoint_id:"blackforestlabs/flux-3/edit-image",sent_at:new Date(Date.now()-28000).toISOString(),status_code:422,json_input:{prompt:"not-for-client"}};
+      const endpoint=u.searchParams.get("endpoint_id");assert(["blackforestlabs/flux-3/edit-image","fal-ai/nano-banana-2/edit"].includes(endpoint));
+      const item={request_id:"44444444-4444-4444-4444-444444444444",endpoint_id:endpoint,sent_at:new Date(Date.now()-28000).toISOString(),status_code:422,json_input:{prompt:"not-for-client"}};
       if(historyMode==="denied")return json({},403);
       return json({items:historyMode==="ambiguous"?[item,item]:[item],has_more:false});
     }
   }
-  if(u.hostname==="queue.fal.run"){diagnosticReads.push({url,method});assert.equal(method,"GET");return json({detail:[{type:"content_policy_violation",input:"never-return-this"}]},422);}
-  if(u.hostname==="fal.run"){calls.push({url,body:JSON.parse(options.body)});return failure?json({},500):json({images:[{url:PNG}]});}
+  if(u.hostname==="queue.fal.run"){diagnosticReads.push({url,method});assert.equal(method,"GET");assert.match(u.pathname,/^\/(blackforestlabs\/flux-3|fal-ai\/nano-banana-2)\/requests\//);return json({detail:[{type:"content_policy_violation",input:"never-return-this"}]},422);}
+  if(u.hostname==="fal.run"){calls.push({url,body:JSON.parse(options.body)});return failure?json({detail:[{type:"content_policy_violation"}]},422):json({images:[{url:PNG}]});}
   throw Error("Unexpected request "+url);
 };});
 test.after(()=>{global.fetch=realFetch;});
@@ -43,10 +43,10 @@ async function post(body,paid=true,extra={},auth=true){
 }
 test("native ratios, price presets, prompt and exact reference",async()=>{
   const c=await import("../creative-intelligence.mjs"), fmts=Object.keys(c.FORMATS);
-  assert.equal(c.specification(fmts,"economica").totalUsd,.28);
-  assert.equal(c.specification(fmts,"premium").totalUsd,.4);
+  assert.equal(c.specification(fmts,"economica").totalUsd,.32);
+  assert.equal(c.specification(fmts,"premium").totalUsd,.48);
   assert.equal(c.specification(["9:16","9:16"],"premium"),null);
-  for(const f of fmts){const p=c.providerPayload({format:f,quality:"premium",reference:PNG,brief:"black",contact:"Exact"});assert.equal(p.aspect_ratio,f);assert.deepEqual(p.image_urls,[PNG]);assert.equal(p.resolution,"2k");assert.equal(p.sync_mode,true);assert.match(p.prompt,/photograph wins/);assert.match(p.prompt,/Exact/);}
+  for(const f of fmts){const p=c.providerPayload({format:f,quality:"premium",reference:PNG,brief:"black",contact:"Exact"});assert.equal(p.aspect_ratio,f);assert.deepEqual(p.image_urls,[PNG]);assert.equal(p.resolution,"2K");assert.equal(p.num_images,1);assert.equal(p.limit_generations,true);assert.equal(p.enable_web_search,false);assert.equal(p.enable_image_search,false);assert.equal(p.safety_tolerance,undefined);assert.equal(p.sync_mode,true);assert.match(p.prompt,/photograph wins/);assert.match(p.prompt,/Exact/);}
 });
 test("authentication and paid consent are mandatory",async()=>{
   assert.equal((await post(generate,false)).status,412);
@@ -55,12 +55,12 @@ test("authentication and paid consent are mandatory",async()=>{
 });
 test("free quote and old dangerous probe blocked",async()=>{
   const r=await post({...base,action:"creative-quote"},false);
-  assert.equal(r.status,200);assert.equal(r.data.quote.totalUsd,.1);assert.equal(r.data.charged,0);
+  assert.equal(r.status,200);assert.equal(r.data.quote.totalUsd,.12);assert.equal(r.data.charged,0);
   assert.equal((await post({action:"probe"},false)).status,400);assert.equal(calls.length,0);
 });
 test("server limits, explicit max, and broken ledger block before provider",async()=>{
   assert.equal((await post(generate,true,{STUDIO_USD_BUDGET:"0.05"})).status,402);
-  assert.equal((await post({...generate,authorizedUsd:.07})).status,412);
+  assert.equal((await post({...generate,authorizedUsd:.08})).status,412);
   assert.equal((await post({...generate,stepKey:"arbitrary"})).status,400);
   ledgerBroken=true;assert.equal((await post(generate)).status,503);ledgerBroken=false;
   assert.equal(calls.length,0);
@@ -69,14 +69,14 @@ test("valid generation uses one request; duplicate cannot charge again",async()=
   const r=await post(generate);
   assert.equal(r.status,200,JSON.stringify(r.data));assert.equal(r.data.imageDataUrl,PNG);
   assert.equal(r.data.manualReviewRequired,true);assert.equal(r.data.chargedKind,"estimated_public_table");
-  assert.equal(calls.length,1);assert.equal(calls[0].body.aspect_ratio,"9:16");
+  assert.equal(calls.length,1);assert.equal(calls[0].body.aspect_ratio,"9:16");assert.equal(calls[0].url,"https://fal.run/fal-ai/nano-banana-2/edit");
   assert.equal(rows[0].status,"done");
   assert.notEqual((await post(generate)).status,200);assert.equal(calls.length,1);
 });
 test("ambiguous failure preserves reservation without retry",async()=>{
   failure=true;const runId="22345678-1234-1234-1234-123456789abc";
   const r=await post({...generate,runId,stepKey:runId+"_0"});
-  assert.equal(r.status,502);assert.equal(r.data.charged,.1);assert.equal(r.data.retryAutomatically,false);assert.equal(rows[1].status,"failed");assert.equal(calls.length,2);
+  assert.equal(r.status,502);assert.equal(r.data.charged,.12);assert.equal(r.data.retryAutomatically,false);assert.equal(r.data.errorType,"content_policy_violation");assert.equal(rows[1].status,"failed");assert.equal(calls.length,2);
 });
 
 test("status verifies the account and budget without a provider call, while non-admins are denied",async()=>{
@@ -94,7 +94,7 @@ test("diagnostics read matching previous failure without generating or exposing 
   const before=calls.length;
   const r=await post({action:"creative-diagnostic"},false);
   assert.equal(r.status,200);assert.equal(r.data.charged,0);
-  assert.equal(r.data.diagnostic.state,"matched_by_time");assert.equal(r.data.diagnostic.providerStatus,422);
+  assert.equal(r.data.diagnostic.model,"fal-ai/nano-banana-2/edit");assert.equal(r.data.diagnostic.state,"matched_by_time");assert.equal(r.data.diagnostic.providerStatus,422);
   assert.equal(r.data.diagnostic.errorType,"content_policy_violation");
   assert.equal(r.data.diagnostic.billingState,"available");
   assert.equal(calls.length,before);assert.equal(diagnosticReads.length,3);
@@ -111,4 +111,18 @@ test("failed or ambiguous history never invents a provider status or triggers in
   historyMode="ambiguous";
   const amb=await post({action:"creative-diagnostic"},false);assert.equal(amb.data.diagnostic.state,"ambiguous");assert.equal(amb.data.diagnostic.providerStatus,null);
   assert.equal(calls.length,before);historyMode="match";
+});
+
+test("historical FLUX policy rejection remains visible without another request; its estimate still counts",async()=>{
+  rows=[{id:1,user_id:UID,run_id:"old-run",step_key:"old-run_0",kind:"backdrop",model:"blackforestlabs/flux-3/edit-image",usd_est:.10,status:"failed"}];
+  const before=calls.length;
+  const r=await post({action:"creative-diagnostic"},false);
+  assert.equal(r.data.diagnostic.model,"blackforestlabs/flux-3/edit-image");
+  assert.equal(r.data.diagnostic.errorType,"content_policy_violation");
+  const premium=await post({...base,action:"creative-quote"},false,{STUDIO_USD_BUDGET:"0.30"});
+  assert.equal(premium.data.quote.totalUsd,.12);
+  const tooMuch=await post({...base,action:"creative-quote",formats:["9:16","4:5"]},false,{STUDIO_USD_BUDGET:"0.30"});
+  assert.equal(tooMuch.status,402);
+  assert.equal(calls.length,before);
+  assert.equal(rows[0].usd_est,.10);
 });

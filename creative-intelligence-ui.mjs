@@ -1,4 +1,4 @@
-import {FORMATS,specification} from "./creative-intelligence.mjs";
+import {FORMATS,specification,MODEL_LABEL} from "./creative-intelligence.mjs";
 import {createNexoraAuth} from "./creative-intelligence-auth.mjs";
 const $=id=>document.getElementById(id);
 const form=$("form");let current=null, busy=false, sourceVersion=0, objectUrls=[];
@@ -59,13 +59,14 @@ async function diagnoseLastAttempt(){
     const d=response.diagnostic;
     if(!d||d.state==="no_failed_attempt"){$("diagnostic").hidden=true;return;}
     const notes=["Diagnóstico gratuito da última tentativa:"];
-    if(d.state==="matched_by_time")notes.push("Registro compatível no histórico fal: "+providerSummary(d.providerStatus,d.errorType)+".");
+    if(d.state==="matched_by_time")notes.push("Registro compatível no histórico fal ("+(d.model==="blackforestlabs/flux-3/edit-image"?"FLUX 3":d.model==="fal-ai/nano-banana-2/edit"?MODEL_LABEL:"motor anterior")+"): "+providerSummary(d.providerStatus,d.errorType)+".");
     else if(d.state==="history_unavailable")notes.push("O histórico do fornecedor não pôde ser consultado"+(d.historyHttp?" (HTTP "+d.historyHttp+")":"")+".");
     else if(d.state==="ambiguous")notes.push("Mais de uma solicitação no período; não é possível associar com certeza.");
     else notes.push("Não foi localizado registro correspondente no histórico do fornecedor.");
     if(d.billingState==="insufficient")notes.push("Saldo do fornecedor insuficiente para a peça Premium.");
-    else if(d.billingState==="available")notes.push("Saldo consultado: suficiente para a estimativa de US$ 0,10.");
+    else if(d.billingState==="available")notes.push("Saldo consultado: suficiente para a estimativa de uma peça Premium.");
     else notes.push("Saldo não verificável pela chave atual"+(d.billingHttp?" (HTTP "+d.billingHttp+")":"")+".");
+    if(d.errorType==="content_policy_violation")notes.push("Não reenvie a referência rejeitada. Para contestar a decisão, consulte o suporte do fornecedor. Valide o motor com outro produto permitido.");
     notes.push("Nenhum novo envio ou cobrança foi iniciado pelo diagnóstico.");
     $("diagnostic").textContent=notes.join(" ");$("diagnostic").hidden=false;
   }catch(e){$("diagnostic").textContent="Diagnóstico gratuito indisponível. Nenhuma geração enviada.";$("diagnostic").hidden=false;}
@@ -158,7 +159,7 @@ form.addEventListener("submit",async e=>{
     if(quote.quote.totalUsd!==spec.totalUsd||quote.quote.model!==spec.model)throw Error("Tabela alterada; não foi gerada nenhuma imagem.");
     const snapshot={...spec,runId,reference,brief:$("brief").value.trim(),contact:$("contact").value.trim()};
     lock(false);current=snapshot;
-    $("consentText").textContent="Autorize até "+usd(spec.totalUsd)+" estimados para "+spec.formats.length+" peça(s). O provedor ainda não foi testado com esta foto. Uma falha pode deixar a cobrança pendente; não haverá repetição automática.";
+    $("consentText").textContent="Autorize até "+usd(spec.totalUsd)+" estimados para "+spec.formats.length+" peça(s). Motor: "+MODEL_LABEL+". Não reenvie referências já rejeitadas por política de conteúdo. Uma falha pode deixar a cobrança pendente; não haverá repetição automática.";
     $("consent").hidden=false;msg("Orçamento consultado. Nenhuma geração enviada.","ok");
   }catch(e){lock(false);msg(codeMessages[e.message]||e.message,"error");}
 });
@@ -203,7 +204,7 @@ $("approve").onclick=async(event)=>{
       estimated+=result.charged;await show(result,fmt);finished++;
     }catch(e){
       // If a browser/network failure lost the response do not retry or send later formats.
-      lock(false);msg(finished+" peça(s) pronta(s). Lote interrompido: "+e.message+(e.providerStatus?" ("+providerSummary(e.providerStatus,e.errorType)+")":"")+". Não houve reenvio automático. Confira a cobrança no provedor antes de nova tentativa.","error");return;
+      lock(false);msg(finished+" peça(s) pronta(s). Lote interrompido: "+e.message+(e.providerStatus?" ("+providerSummary(e.providerStatus,e.errorType)+")":"")+". Não houve reenvio automático. Confira a cobrança no provedor antes de nova tentativa."+(e.errorType==="content_policy_violation"?" Não reenvie esta referência; consulte o suporte do fornecedor.":""),"error");return;
     }
   }
   lock(false);msg(finished+" peça(s) entregue(s). Estimativa de geração: "+usd(estimated)+". Revise produto, português e contato antes de publicar.","ok");
