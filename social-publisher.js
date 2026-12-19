@@ -79,9 +79,11 @@
     NAO_AUTENTICADO: "Entre na sua conta NEXORA para usar o módulo.", CHAVE_NAO_CONFIGURADA: "A chave de API desta rede ainda não foi configurada no servidor.",
     AGENDAMENTO_NO_PASSADO: "Escolha uma data/hora de pelo menos 1 minuto no futuro.", MIDIA_PRECISA_DE_URL_PUBLICA: "Para agendar, informe uma URL pública https da mídia.",
     LEGENDA_OBRIGATORIA: "Escreva ou gere a legenda antes de publicar.", REDE_INVALIDA: "Selecione ao menos uma rede.", STATE_INVALIDO: "A conexão expirou ou foi recusada por segurança. Tente conectar novamente.",
-    ACESSO_NEGADO: "Você cancelou a autorização na rede.", INSTAGRAM_PROFISSIONAL_NAO_ENCONTRADO: "Nenhuma conta Instagram Profissional vinculada a uma Página foi encontrada.", PAGINA_NAO_ENCONTRADA: "Nenhuma Página do Facebook encontrada nesta conta."
+    ACESSO_NEGADO: "Você cancelou a autorização na rede.", INSTAGRAM_PROFISSIONAL_NAO_ENCONTRADO: "Nenhuma conta Instagram Profissional vinculada a uma Página foi encontrada.", PAGINA_NAO_ENCONTRADA: "Nenhuma Página do Facebook encontrada nesta conta.",
+    TROCA_DE_TOKEN_FALHOU: "A rede recusou a troca do código por token.", SALVAR_CONEXAO_FALHOU: "Autorizado, mas o banco recusou salvar a conexão.", CODE_AUSENTE: "A rede não devolveu o código de autorização."
   };
   var errMsg = function (c) { return ERR[c] || c || "Erro inesperado."; };
+  function banner(text, kind) { var b = $("spBanner"); if (!b) return; b.textContent = text || ""; b.className = "sp-msg" + (kind ? " " + kind : ""); b.hidden = !text; }
   function msg(text, kind) { var m = $("spMsg"); if (!m) return; m.textContent = text || ""; m.className = "sp-msg" + (kind ? " " + kind : ""); m.hidden = !text; }
 
   // ---------- mídia herdada (somente leitura) ----------
@@ -239,7 +241,7 @@
     panel = h("section", { id: "nxSpPanel", "aria-label": "Publicar e Agendar" });
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="sp-bar"><div><h3>📲 Publicar &amp; Agendar</h3><p class="sp-hint">Publique ou agende o que você já produziu. Sem chave da rede, você recebe o pacote pronto + legenda SEO.</p></div><button type="button" id="spBack">← Voltar</button></div>' +
+      '<div class="sp-msg" id="spBanner" hidden style="white-space:pre-line;font-weight:700"></div><div class="sp-bar"><div><h3>📲 Publicar &amp; Agendar</h3><p class="sp-hint">Publique ou agende o que você já produziu. Sem chave da rede, você recebe o pacote pronto + legenda SEO.</p></div><button type="button" id="spBack">← Voltar</button></div>' +
       '<div class="sp-row"><button type="button" id="spUseVideo">🎬 Último vídeo da Superprodução</button><button type="button" id="spUseCreative">🎨 Último criativo do Creative Studio</button><label>📁 <input type="file" id="spFile" accept="video/*,image/*"></label></div>' +
       '<div class="sp-row"><input type="url" id="spUrl" placeholder="https://… URL pública da mídia" style="flex:1;min-width:220px"><button type="button" id="spUseUrl">Usar URL</button></div>' +
       '<div class="sp-media" id="spMedia"></div><div class="sp-grid" id="spCards"></div>' +
@@ -256,10 +258,11 @@
     // Qualquer outra aba da barra apenas fecha este painel; o handler original dela continua intacto.
     nav.addEventListener("click", function (ev) { var b = ev.target && ev.target.closest && ev.target.closest("button"); if (b && b !== tab && state.opened) close(); }, true);
     renderMedia(); toggleWhen();
-    var q = new URLSearchParams(location.search), ok = q.get("social_connected"), er = q.get("social_error");
+    var q = new URLSearchParams(location.search), ok = q.get("social_connected"), er = q.get("social_error"), det = q.get("social_detail");
     if (ok || er) {
       open();
-      msg(ok ? "Conta conectada: " + ok + " ✅" : "Não foi possível conectar: " + errMsg(decodeURIComponent(er)), ok ? "ok" : "err");
+      banner(ok ? "✅ Conta conectada com sucesso: " + ok : "❌ Não foi possível conectar: " + errMsg(er) + (er ? " [" + er + "]" : "") + (det ? "\nDetalhe: " + det : ""), ok ? "ok" : "err");
+      try { panel.scrollIntoView({ block: "start" }); } catch (e) {}
       try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
     }
     window.__nxSocialPublisher = { open: open, close: close };

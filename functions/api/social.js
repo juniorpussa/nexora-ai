@@ -20,7 +20,8 @@ const enc = new TextEncoder();
 
 const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...h } });
 const fail = (code, status, extra) => json({ ok: false, code, ...(extra || {}) }, status);
-const fe = (code, message) => Object.assign(new Error(message || code), { code });
+const fe = (code, message, detail) => Object.assign(new Error(message || code), { code, detail: detail ? String(detail).slice(0, 300) : "" });
+const redact = (t) => String(t || "").replace(/(access_token|refresh_token|client_secret|apikey|Bearer)["'=:\s]+[A-Za-z0-9._~+\/-]{8,}/gi, "$1=***").replace(/\s+/g, " ").trim();
 const group = (p) => (p === "instagram" || p === "facebook" ? "meta" : p);
 const configured = (env, p) => KEYS[p].every((k) => String(env[k] || "").trim());
 const baseUrl = (env) => String(env.SOCIAL_BASE_URL || BASE_DEFAULT).replace(/\/+$/, "");
@@ -82,9 +83,14 @@ function oauthUrl(env, platform, state) {
 }
 const expiresIn = (s) => (Number(s) > 0 ? new Date(Date.now() + Number(s) * 1000).toISOString() : null);
 async function postForm(url, params) {
-  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params), signal: AbortSignal.timeout(15000) }).catch(() => null);
+  let netErr = "";
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params), signal: AbortSignal.timeout(15000) }).catch((e) => { netErr = e?.message || "rede"; return null; });
   const d = await r?.json().catch(() => null);
-  if (!r?.ok || !d) throw fe("TROCA_DE_TOKEN_FALHOU");
+  if (!r?.ok || !d) {
+    // Corpo real do erro do provedor (ex.: Google: invalid_grant / redirect_uri_mismatch / invalid_client) — sem mascarar.
+    const why = d ? [d.error, d.error_description || (typeof d.error === "object" ? d.error?.message : "")].filter(Boolean).join(": ") : netErr;
+    throw fe("TROCA_DE_TOKEN_FALHOU", "", redact(`HTTP ${r?.status || "sem resposta"} ${why}`));
+  }
   return d;
 }
 async function getJson(url, headers) {
@@ -124,12 +130,16 @@ async function exchangeCode(env, platform, code) {
 }
 async function saveConnections(env, uid, rows) {
   const body = rows.map((r) => ({ ...r, user_id: uid, status: "connected", updated_at: new Date().toISOString() }));
-  const r = await fetch(sbUrl(env, "social_connections?on_conflict=user_id,platform"), { method: "POST", headers: sbH(env, { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify(body) }).catch(() => null);
-  if (!r?.ok) throw fe("SALVAR_CONEXAO_FALHOU");
+  let netErr = "";
+  const r = await fetch(sbUrl(env, "social_connections?on_conflict=user_id,platform"), { method: "POST", headers: sbH(env, { Prefer: "resolution=merge-duplicates,return=representation" }), body: JSON.stringify(body) }).catch((e) => { netErr = e?.message || "rede"; return null; });
+  if (!r?.ok) {
+    const txt = r ? await r.text().catch(() => "") : netErr;
+    throw fe("SALVAR_CONEXAO_FALHOU", "", redact(`Supabase HTTP ${r?.status || "sem resposta"} ${txt}`));
+  }
 }
 async function oauthCallback(env, request) {
   const url = new URL(request.url), platform = url.searchParams.get("platform") || "";
-  const back = (q) => new Response(null, { status: 302, headers: { Location: "/?" + q, "Cache-Control": "no-store", "Set-Cookie": "nx_social_n=; Path=/api/social; Max-Age=0; HttpOnly; Secure; SameSite=Lax" } });
+  const back = (q, detail) => new Response(null, { status: 302, headers: { Location: "/?" + q + (detail ? "&social_detail=" + encodeURIComponent(detail) : ""), "Cache-Control": "no-store", "Set-Cookie": "nx_social_n=; Path=/api/social; Max-Age=0; HttpOnly; Secure; SameSite=Lax" } });
   if (url.searchParams.get("error")) return back("social_error=ACESSO_NEGADO");
   const st = await verifyState(env, url.searchParams.get("state"));
   // state precisa estar assinado, não expirado, ser da mesma rede e casar com o cookie do navegador que iniciou o fluxo.
@@ -141,7 +151,7 @@ async function oauthCallback(env, request) {
     if (!rows.some((r) => r.platform === platform)) throw fe(platform === "instagram" ? "INSTAGRAM_PROFISSIONAL_NAO_ENCONTRADO" : "CONTA_NAO_ENCONTRADA");
     await saveConnections(env, st.u, rows);
     return back("social_connected=" + platform);
-  } catch (e) { return back("social_error=" + encodeURIComponent(e?.code || "ERRO_INTERNO")); }
+  } catch (e) { return back("social_error=" + encodeURIComponent(e?.code || "ERRO_INTERNO"), e?.detail || ""); }
 }
 
 // ---------- tokens / publicação ----------
