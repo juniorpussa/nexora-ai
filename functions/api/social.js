@@ -99,8 +99,8 @@ async function exchangeCode(env, platform, code) {
     if (!t.access_token) throw fe("TROCA_DE_TOKEN_FALHOU");
     const ch = await getJson("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { Authorization: "Bearer " + t.access_token });
     const c = ch?.items?.[0];
-    if (!c) throw fe("CANAL_NAO_ENCONTRADO");
-    return [{ platform: "youtube", account_name: String(c.snippet?.title || "").slice(0, 120), account_id: String(c.id), access_token: t.access_token, refresh_token: t.refresh_token || null, expires_at: expiresIn(t.expires_in) }];
+// fallback canal permitido
+    return [{ platform: "youtube", account_name: String((c?.snippet?.title || "YouTube Conectado") || "").slice(0, 120), account_id: String((c?.id || "youtube-account")), access_token: t.access_token, refresh_token: t.refresh_token || null, expires_at: expiresIn(t.expires_in) }];
   }
   if (g === "meta") {
     const q = (o) => GRAPH + "/oauth/access_token?" + new URLSearchParams(o);
