@@ -1,5 +1,5 @@
-import {FORMATS,specification,MODEL_LABEL,localCopy,copyIssue,COPY_ESTIMATE_USD} from "./creative-intelligence.mjs?v=6";
-import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=6";
+import {FORMATS,specification,MODEL_LABEL,localCopy,copyIssue,COPY_ESTIMATE_USD,TOKENS,TOKEN_CATEGORIES,pickVariation,variationKey,parseBrief} from "./creative-intelligence.mjs?v=7";
+import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=7";
 const $=id=>document.getElementById(id);
 const form=$("form");let busy=false, sourceVersion=0;
 const msg=(message,kind="")=>{$("status").textContent=message;$("status").className=kind;};
@@ -258,6 +258,34 @@ if(embed){
   window.addEventListener("load",reportHeight);
 }
 for(const id of ["brief","pname","pniche","pvisual","inset"])$(id).addEventListener("input",invalidate);
+// ---- art-direction token catalog (50 tokens, 5 categories): click a chip to add/remove it in the brief ----
+let tokenCat="all";
+function renderTokens(){
+  const bar=$("tokenCats"),box=$("tokenChips");if(!bar||!box)return;
+  const used=new Set(parseBrief($("brief").value).tokens.map(t=>t.name));
+  bar.replaceChildren(...[{id:"all",label:"Todas (50)"},...TOKEN_CATEGORIES].map(c=>{
+    const b=document.createElement("button");b.type="button";b.className="cat"+(c.id===tokenCat?" on":"");b.textContent=c.label;b.setAttribute("aria-pressed",String(c.id===tokenCat));
+    b.onclick=()=>{tokenCat=c.id;renderTokens();};return b;}));
+  box.replaceChildren(...TOKENS.filter(t=>tokenCat==="all"||t.cat===tokenCat).map(t=>{
+    const b=document.createElement("button");b.type="button";b.className="chip"+(used.has(t.name)?" on":"");b.textContent=t.name;b.title=t.pt;b.setAttribute("aria-pressed",String(used.has(t.name)));
+    b.onclick=()=>{
+      const ta=$("brief"),has=parseBrief(ta.value).tokens.some(x=>x.name===t.name);
+      if(has)ta.value=ta.value.replace(new RegExp(t.name.replace("/","\\/")+"(?![A-Za-z0-9])","gi")," ").replace(/\s{2,}/g," ").trim();
+      else ta.value=(ta.value.trim()+" "+t.name).trim();
+      renderTokens();invalidate();};
+    return b;}));
+}
+$("brief").addEventListener("input",renderTokens);renderTokens();
+// ---- anti-repetition: remember the variations already used for this product (this browser) ----
+const SEEDS_KEY="usedCreativeSeeds";
+function usedSeeds(){try{const o=JSON.parse(localStorage.getItem(SEEDS_KEY)||"{}");return o&&typeof o==="object"?o:{};}catch(_){return {};}}
+function nextVariation(){
+  const all=usedSeeds(),list=Array.isArray(all[refSig])?all[refSig]:[];
+  const v=pickVariation($("pniche").value,list);
+  all[refSig]=[...list,variationKey(v)].slice(-60);
+  try{localStorage.setItem(SEEDS_KEY,JSON.stringify(all));}catch(_){}
+  return v;
+}
 // ---- AI copy (tiny paid call, explicit confirmation) ----
 $("aiCopy").onclick=async event=>{
   if(!event.isTrusted||busy||!accountReady)return;
@@ -286,7 +314,7 @@ form.addEventListener("submit",async e=>{
   const runId=crypto.randomUUID();
   lock(true);msg("Gerando o pôster completo com GPT Image (pode levar cerca de 1 minuto)…");
   try{
-    const result=await request({action:"creative-generate",formats:[fmt],quality:spec.quality,fmt,runId,stepKey:runId+"_0",authorizedUsd:spec.totalUsd,refDataUrl:refData,brief:$("brief").value.trim(),product:product(),texts:t,inset:$("inset").checked},true);
+    const result=await request({action:"creative-generate",formats:[fmt],quality:spec.quality,fmt,runId,stepKey:runId+"_0",authorizedUsd:spec.totalUsd,refDataUrl:refData,brief:$("brief").value.trim(),product:product(),texts:t,inset:$("inset").checked,...($("brief").value.trim()?{}:{variation:nextVariation()})},true);
     await savePoster(result.imageDataUrl,t,fmt);
     lock(false);msg("Criativo pronto (estimativa "+usd(result.charged)+"). Edite os textos e use “Atualizar Texto na Arte”, ou baixe o PNG.","ok");
   }catch(err){

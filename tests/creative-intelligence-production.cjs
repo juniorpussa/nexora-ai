@@ -181,7 +181,7 @@ test("native poster: no Canvas text renderer remains and retext edits only the t
   const ui=read("creative-intelligence-ui.mjs"),html=read("creative-intelligence.html");
   assert(!/drawCreative|fillText|strokeText|quadraticCurveTo|loadEditorialFonts/.test(ui),"UI draws no text/shapes");
   assert(/Gerar Criativo Agora/.test(html+ui)&&/Atualizar Texto na Arte/.test(html+ui)&&/Baixar PNG Full HD/.test(html));
-  for(const f of [html,ui]) assert(/\?v=6/.test(f),"cache-busting v=6");
+  for(const f of [html,ui]) assert(/\?v=7/.test(f),"cache-busting v=7");
   const c=await import("../creative-intelligence.mjs");
   const rp=c.retextPayload({format:"9:16",quality:"premium",image:PNG,texts:{headline:"Novo título",cta:"Compre já"}});
   assert.deepEqual(rp.image_urls,[PNG]);assert.deepEqual(rp.image_size,{width:1008,height:1792});
@@ -209,4 +209,28 @@ test("bridge infers the niche locally from the product name (read-only, no netwo
   assert.equal(inferNiche("Produto Qualquer"),"");assert.equal(inferNiche(""),"");assert.equal(inferNiche(null),"");
   const src=require("node:fs").readFileSync(require.resolve("../creative-intelligence-bridge.js"),"utf8");
   assert(!/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket/.test(src),"bridge must not use the network");
+});
+
+test("50 art-direction tokens, PT-BR tooltips and English expansion in the prompt",async()=>{
+  const c=await import("../creative-intelligence.mjs");
+  assert.equal(c.TOKENS.length,50);assert.equal(new Set(c.TOKENS.map(t=>t.name)).size,50);
+  for(const cat of c.TOKEN_CATEGORIES) assert.equal(c.TOKENS.filter(t=>t.cat===cat.id).length,10,cat.id);
+  assert(c.TOKENS.every(t=>t.pt&&t.en&&/^\/[A-Za-z0-9]+$/.test(t.name)));
+  const pay=c.providerPayload({format:"9:16",quality:"premium",reference:PNG,brief:"luz suave /GoldenHourRimLight /LowAngleHeroShot",product:{name:"X"},texts:{headline:"H",cta:"GARANTA O SEU AGORA!"}});
+  assert.match(pay.prompt,/golden hour sunlight as a warm rim light/);assert.match(pay.prompt,/low angle hero shot/);assert(!/\/GoldenHourRimLight/.test(pay.prompt));assert.match(pay.prompt,/luz suave/);
+  assert.match(pay.prompt,/15% more visual presence/);assert.match(pay.prompt,/between 82% and 86%/);assert.match(pay.prompt,/at least 14%/);assert.match(pay.prompt,/ABSOLUTE FIDELITY/);
+  assert.equal(c.localCopy({name:"Relógio"}).cta,"GARANTA O SEU AGORA!");assert(!/^Descubra/.test(c.localCopy({name:"Relógio"}).headline));
+  assert.match(c.localCopy({name:"R",visual:"Pulseira de aço inox, vidro de safira"}).subheadline,/aço inox/);
+});
+test("anti-repetition: automatic direction never repeats a used combination and respects the niche",async()=>{
+  const c=await import("../creative-intelligence.mjs");let seed=7;const rng=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+  const used=[];for(let i=0;i<300;i++){const v=c.pickVariation("suplementos",used,rng),k=c.variationKey(v);assert(!used.includes(k),"repeat at "+i);used.push(k);
+    assert(v.tokens.length>=2&&v.tokens.length<=3);for(const n of v.tokens){const t=c.TOKENS.find(x=>x.name===n);assert(t.kind!=="w"||c.nicheKind("suplementos")==="w");}}
+  const w=c.pickVariation("moda praia",[],rng);assert.equal(c.nicheKind("moda praia"),"w");assert(w.tokens.length>=2);
+  // server: variation reaches the provider only as validated tokens/indices
+  const runId="62345678-1234-1234-1234-123456789abc";
+  const before=calls.length;failure=false;
+  const r=await post({...generate,runId,stepKey:runId+"_0",brief:"",variation:{tokens:["/NeonNoirGlow","/Fake"],frame:2,pose:99,light:1}});
+  assert.equal(r.status,200,JSON.stringify(r.data));
+  const prompt=calls[before].body.prompt;assert.match(prompt,/night noir mood/);assert.match(prompt,/UNIQUE VARIATION/);assert(!/Fake/.test(prompt));
 });
