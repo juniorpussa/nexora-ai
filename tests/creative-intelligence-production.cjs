@@ -191,3 +191,24 @@ test("canvas layout: all formats, wrapping and fitting",async()=>{
   assert(fit.size<120&&fit.lines.length<=3&&fit.lines.length*fit.size*fit.lineHeight<=300);
   assert.deepEqual(Object.keys(k.STYLES),["brush","box","glass","clean"]);
 });
+
+test("bridge infers the niche locally from the product name (read-only, no network)",()=>{
+  const {inferNiche}=require("../creative-intelligence-bridge.js");
+  const cases={"Biquíni Cortininha Floral":"moda praia","Tênis Esportivo Masculino":"calçados","Perfume Árabe 100ml":"perfumaria","Whey Protein 900g":"suplementos e fitness","Air Fryer 5L":"cozinha","Coleira Pet Ajustável":"pet","Fone Bluetooth Gamer":"eletrônicos"};
+  for(const [name,niche] of Object.entries(cases)) assert.equal(inferNiche(name),niche,name);
+  assert.equal(inferNiche("Produto Qualquer"),"");assert.equal(inferNiche(""),"");assert.equal(inferNiche(null),"");
+  const src=require("node:fs").readFileSync(require.resolve("../creative-intelligence-bridge.js"),"utf8");
+  assert(!/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket/.test(src),"bridge must not use the network");
+});
+test("editorial fonts are self-hosted, licensed and wired before the canvas draws",()=>{
+  const fs=require("node:fs"),read=f=>fs.readFileSync(require.resolve("../"+f),"utf8");
+  const css=read("fonts/fonts.css");
+  for(const fam of ["Montserrat","Playfair Display"]) assert(css.includes("font-family:'"+fam+"'"),fam);
+  for(const m of css.matchAll(/url\(([^)]+\.woff2)\)/g)) assert(fs.statSync(require.resolve("../fonts/"+m[1])).size>10000,m[1]);
+  assert(fs.existsSync(require.resolve("../fonts/LICENSE-OFL.txt")));
+  const html=read("creative-intelligence.html"),ui=read("creative-intelligence-ui.mjs"),cv=read("creative-intelligence-canvas.mjs");
+  assert(html.includes('href="/fonts/fonts.css'));assert(!/fonts\.googleapis|fonts\.gstatic/.test(html+ui+cv),"no third-party font host at runtime");
+  assert(/loadEditorialFonts/.test(ui)&&/await fontsReady/.test(ui),"export waits for fonts");
+  assert(/FONT_SERIF/.test(cv)&&/Playfair Display/.test(cv));
+  for(const f of [html,ui,cv]) assert(/\?v=3/.test(f),"cache-busting v=3");
+});

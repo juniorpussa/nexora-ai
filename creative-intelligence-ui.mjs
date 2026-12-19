@@ -1,6 +1,6 @@
-import {FORMATS,specification,MODEL_LABEL,localCopy,COPY_ESTIMATE_USD} from "./creative-intelligence.mjs?v=2";
-import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=2";
-import {drawCreative} from "./creative-intelligence-canvas.mjs?v=2";
+import {FORMATS,specification,MODEL_LABEL,localCopy,COPY_ESTIMATE_USD} from "./creative-intelligence.mjs?v=3";
+import {createNexoraAuth} from "./creative-intelligence-auth.mjs?v=3";
+import {drawCreative,loadEditorialFonts} from "./creative-intelligence-canvas.mjs?v=3";
 const $=id=>document.getElementById(id);
 const form=$("form");let current=null, busy=false, sourceVersion=0, objectUrls=[];
 const msg=(message,kind="")=>{$("status").textContent=message;$("status").className=kind;};
@@ -160,7 +160,7 @@ function redraw(){
 }
 for(const id of ["tHeadline","tSub","tCaption","tCta","style","palette","inset","viewFmt"])$(id).addEventListener("input",()=>{if(id==="viewFmt")active=$("viewFmt").value;else if(id[0]==="t")copyTouched=true;redraw();});
 $("reviewed").addEventListener("change",()=>{reviewed=$("reviewed").checked;redraw();});
-document.fonts?.ready?.then(redraw);
+const fontsReady=loadEditorialFonts().then(ok=>{redraw();if(!ok)msg("Fontes editoriais não carregaram por completo; o texto usa fontes alternativas.","error");return ok;});
 // ---- source handling ----
 async function toReference(img){
   const max=1536,s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
@@ -169,12 +169,13 @@ async function toReference(img){
   let data=c.toDataURL("image/png");if(data.length*.75>7.5*1024*1024)data=c.toDataURL("image/jpeg",.92);
   return data;
 }
-async function sourceFromData(data,name){
+async function sourceFromData(data,name,niche){
   const image=await loadImage(data);
   if(image.naturalWidth<256||image.naturalHeight<256)throw Error("A foto precisa ter pelo menos 256 × 256 pixels.");
   hero=image;refData=await toReference(image);refSig=sig(refData);
   $("source").src=data;$("source").hidden=false;
   if(name&&!$("pname").value.trim())$("pname").value=name;
+  if(niche&&!$("pniche").value.trim())$("pniche").value=niche;
   if(!copyTouched)setTexts(localCopy(product()));
   await restoreScenes();redraw();invalidate();
 }
@@ -203,7 +204,7 @@ async function handoff(){
 }
 $("useNexora").onclick=async()=>{
   const rec=await handoff();if(!rec){msg("Nenhum Hero PNG recente encontrado no NEXORA. Higienize o produto no estúdio ou envie a foto.","error");return;}
-  try{await sourceFromData(rec.hero,rec.name);msg("Hero PNG do NEXORA carregado"+(rec.name?" · "+rec.name:"")+".","ok");}catch(e){msg(e.message,"error");}
+  try{await sourceFromData(rec.hero,rec.name,rec.niche);msg("Hero PNG do NEXORA carregado"+(rec.name?" · "+rec.name:"")+(rec.niche?" · nicho sugerido: "+rec.niche+" (editável)":"")+".","ok");}catch(e){msg(e.message,"error");}
 };
 async function offerHandoff(){const rec=await handoff();if(rec)$("useNexora").hidden=false;}
 $("quality").addEventListener("change",invalidate);
@@ -259,6 +260,7 @@ $("approve").onclick=async event=>{
 };
 // ---- export: exact format resolution, PNG, no watermark ----
 async function exportPng(fmt){
+  await fontsReady;
   const [w,h]=dims(fmt),c=document.createElement("canvas");c.width=w;c.height=h;
   drawCreative(c.getContext("2d"),{format:fmt,base:bases[fmt]||null,hero,texts:texts(),style:$("style").value,palette:$("palette").value,inset:$("inset").checked});
   const blob=await new Promise(r=>c.toBlob(r,"image/png"));if(!blob)throw Error("Falha na exportação PNG.");
