@@ -31,7 +31,8 @@
     if (!line1) return null;
     var W = canvas.width, H = canvas.height, ctx = canvas.getContext("2d");
     var cor = opts.cor || COR_PADRAO;
-    var px = GEO.x0 * W, pw = (GEO.x1 - GEO.x0) * W, py = GEO.y0 * H, ph = (GEO.y1 - GEO.y0) * H, r = ph / 2;
+    var G = opts.geo || GEO; // V28: geometria opcional (layouts horizontais); padrão = GEO V21 inalterado
+    var px = G.x0 * W, pw = (G.x1 - G.x0) * W, py = G.y0 * H, ph = (G.y1 - G.y0) * H, r = ph / 2;
     ctx.save();
     // sombra de contato e corpo da pílula (gradiente vertical)
     ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = ph * 0.22; ctx.shadowOffsetY = ph * 0.10;

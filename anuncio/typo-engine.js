@@ -188,9 +188,11 @@
     if (sub && sub.split(/\s+/).filter(Boolean).length > 12) return { ok: false, motivo: "subheadline com mais de 12 palavras" };
     if (D.apoio.caps) head = head.toUpperCase();
     // V26: largura útil 87% (margem lateral 6,5%, acima do mínimo de 6%) para a headline maior
-    var maxW = W * 0.87;
+    // V28: área opcional (layouts horizontais): {x0,x1,y0,y1} em frações; sem área ⇒ comportamento V26 idêntico
+    var A = opts.area || null;
+    var maxW = A ? (A.x1 - A.x0) * W : W * 0.87;
     // faixa de texto: 30% no 9:16 e 4:5; formatos quadrados/horizontais podem pedir faixa maior (opts.faixa)
-    var bandTop = MARGIN.top * H, bandBottom = (opts.faixa || MARGIN.band) * H;
+    var bandTop = A ? A.y0 * H : MARGIN.top * H, bandBottom = A ? A.y1 * H : (opts.faixa || MARGIN.band) * H;
     var fGancho = D.gancho, fApoio = D.apoio, fSub = D.sub;
     var explicit = opts.linhas && opts.linhas.length ? opts.linhas.map(function (l) { return String(l).toUpperCase(); }) : null;
     if (explicit && explicit.length > 2) return { ok: false, motivo: "no máximo 2 linhas" };
@@ -227,7 +229,7 @@
     }
     if (!layout) return { ok: false, motivo: "headline não cabe nas margens da faixa superior (com corpo mínimo)" };
 
-    var L = layout, cx = W / 2;
+    var L = layout, cx = A ? ((A.x0 + A.x1) / 2) * W : W / 2;
     var oy = bandTop + L.allowance - L.topLocal; // tinta real começa abaixo da margem de 10%
     var seed = opts.seed || 20260101, rnd = rng(seed);
     var geo = { direcao: dirKey, linhas: L.lines, S: L.S, tamanhos: L.two ? [L.sA, L.sG] : [L.sG], tiltDeg: D.tilt, cx: cx, oy: oy };
@@ -238,7 +240,7 @@
     var yBaseApoio = L.two ? -(CAP * L.sG + L.gap) : null;
     // 1) pincelada com cerdas atrás do bloco (só se a direção pedir)
     if (D.pincelada) {
-      var pw = W * 0.80, cy = yBaseGancho - L.sG * 0.20;
+      var pw = A ? maxW * 0.92 : W * 0.80, cy = yBaseGancho - L.sG * 0.20;
       bristleBrush(ctx, -pw / 2, pw / 2, cy, L.sG * D.pincelada.h * 1.6, rnd, { rgb: D.pincelada.rgb, alpha: D.pincelada.alpha });
     }
     // 2) linha de apoio
