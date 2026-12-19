@@ -1,9 +1,6 @@
 // Reuse the same Supabase project and auth SDK as the main NEXORA studio.
-// No password is sent to the creative route or stored by this module.
-export function createNexoraAuth({fetchImpl, loadSdk}) {
-  let clientPromise=null;
-  function client() {
-    if(!clientPromise)clientPromise=(async()=>{
+// Passwords are sent only to the authentication provider via its official SDK.
+async function loadConfigAndSdk(fetchImpl,loadSdk){
       const response=await fetchImpl("/api/me",{method:"GET",cache:"no-store"});
       const body=await response.json().catch(()=>null);
       if(!response.ok||!body?.publicConfig?.supabaseUrl||!body?.publicConfig?.supabaseAnonKey)
@@ -14,8 +11,15 @@ export function createNexoraAuth({fetchImpl, loadSdk}) {
         throw Error("Configuração de acesso inválida.");
       const sdk=await loadSdk();
       if(typeof sdk?.createClient!=="function")throw Error("Não foi possível carregar a autenticação.");
-      return sdk.createClient(url.href.replace(/\/+$/,""),String(config.supabaseAnonKey).trim(),
-        {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+      return {sdk,url:url.href.replace(/\/+$/,""),key:String(config.supabaseAnonKey).trim()};
+}
+
+export function createNexoraAuth({fetchImpl, loadSdk}) {
+  let clientPromise=null;
+  function client() {
+    if(!clientPromise)clientPromise=(async()=>{
+      const {sdk,url,key}=await loadConfigAndSdk(fetchImpl,loadSdk);
+      return sdk.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
     })().catch(error=>{clientPromise=null;throw error;});
     return clientPromise;
   }
@@ -40,6 +44,56 @@ export function createNexoraAuth({fetchImpl, loadSdk}) {
         throw Error("Não foi possível entrar. O serviço de autenticação não identificou a causa. Nenhuma imagem foi gerada.");
       }
       if(!data?.session?.access_token)throw Error("A conta não retornou uma sessão válida.");
+      return true;
+    }
+  };
+}
+
+// Isolated recovery flow. Only the provider's verified PASSWORD_RECOVERY event
+// opens the password form, never a normal login or a query-string flag.
+export function createNexoraRecovery({fetchImpl,loadSdk,origin,onRecovery}){
+  const redirectTo=new URL("/nexora-password-recovery",origin).href;
+  let clientPromise=null,recoveryUser=null;
+  function client(){
+    if(!clientPromise)clientPromise=(async()=>{
+      const {sdk,url,key}=await loadConfigAndSdk(fetchImpl,loadSdk);
+      // Implicit recovery links can be opened in the user's normal browser,
+      // even when the request originated in a different browser.
+      const sb=sdk.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"implicit"}});
+      sb.auth.onAuthStateChange((event,session)=>{
+        if(event==="PASSWORD_RECOVERY"&&session?.user?.id&&session?.access_token){
+          recoveryUser=session.user.id;onRecovery?.(true);
+        }else if(event==="SIGNED_OUT"||(recoveryUser&&session?.user?.id!==recoveryUser)){
+          recoveryUser=null;onRecovery?.(false);
+        }
+        // No asynchronous provider call from inside the auth callback.
+      });
+      return sb;
+    })().catch(error=>{clientPromise=null;throw error;});
+    return clientPromise;
+  }
+  return {
+    async prepare(){await client();},
+    async send(email){
+      const sb=await client();
+      const {error}=await sb.auth.resetPasswordForEmail(email.trim(),{redirectTo});
+      if(error){
+        if(error.status===429||error.code==="over_email_send_rate_limit"||error.code==="over_request_rate_limit")
+          throw Error("Limite de envios atingido. Aguarde; não haverá novo envio automático.");
+        throw Error("O serviço de autenticação não confirmou o envio. Nenhuma nova tentativa será feita automaticamente.");
+      }
+      return true; // Provider acceptance does not establish account existence or mail delivery.
+    },
+    async update(password,confirmation){
+      if(!recoveryUser)throw Error("Abra o link válido de recuperação recebido por e-mail.");
+      if(password!==confirmation||password.length<12)throw Error("Escolha uma nova senha de pelo menos 12 caracteres e confirme-a.");
+      const sb=await client();
+      const {data,error:sessionError}=await sb.auth.getSession();
+      if(sessionError||data?.session?.user?.id!==recoveryUser||!data.session.access_token)
+        throw Error("Link de recuperação inválido ou sessão expirada. Não foi alterada nenhuma senha.");
+      const {error}=await sb.auth.updateUser({password});
+      if(error)throw Error("A nova senha não foi confirmada. Confira os requisitos ou obtenha um novo link.");
+      recoveryUser=null;
       return true;
     }
   };
