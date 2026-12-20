@@ -95,10 +95,10 @@
   function openStudio() {
     var sw = doc.querySelector(".layout");
     if (!logged && window.NexoraSaas && window.NexoraSaas.openAuthModal) { try { window.NexoraSaas.openAuthModal("login"); } catch (e) {} }
-    if (logged) { forced = false; applyLanding(); }
+    if (logged) { vt(function () { forced = false; applyLanding(); }); }
     if (sw && sw.scrollIntoView) sw.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }
-  function showLanding() { forced = true; applyLanding(); try { window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); } catch (e) { window.scrollTo(0, 0); } }
+  function showLanding() { vt(function () { forced = true; applyLanding(); }); try { window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); } catch (e) { window.scrollTo(0, 0); } }
   function landing() {
     if (doc.getElementById("nxLanding")) return;
     var main = doc.querySelector("main.shell, main"); if (!main) return;
@@ -117,12 +117,18 @@
       '<div class="nx-land-logo"><svg viewBox="0 0 44 44" fill="none" aria-hidden="true"><defs><linearGradient id="nxLandGrad" x1="4" y1="4" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#7C3AED"/><stop offset="100%" stop-color="#00F0FF"/></linearGradient></defs>' +
       '<rect x="2" y="2" width="40" height="40" rx="12" fill="#0B1324" stroke="url(#nxLandGrad)" stroke-width="2.2"/><path d="M13 30V14L23.5 26.5V14" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.5 16.5L34.5 22L27.5 27.5V16.5Z" fill="url(#nxLandGrad)"/></svg></div>' +
       '<div class="nx-land-brand">NEXORA.AI</div>' +
-      '<h2 class="nx-land-title">Transforme produtos em <em class="nx-serif">campanhas.</em></h2>' +
+      '<h2 class="nx-land-title">Transforme produtos em <em class="nx-serif">campanhas extraordinárias.</em></h2>' +
       '<p class="nx-land-sub">Da foto do produto ao comercial pronto e publicado: vídeo, criativos e distribuição em um só estúdio.</p>' +
       '<div class="nx-hero-cta"><button type="button" class="btn-generate nx-cin-cta nx-land-cta" id="nxLandCta">Começar Agora</button><button type="button" class="nx-btn-glass" id="nxLandDemo">Ver Demo de 15s</button><button type="button" class="nx-land-close" id="nxLandClose">Voltar ao Estúdio</button></div>' +
       '</div><div class="nx-mock" aria-hidden="true"><div class="nx-mock-bar"><i></i><i></i><i></i></div><div class="nx-mock-body"><div class="nx-mock-side"><b></b><b></b><b></b><b></b></div><div class="nx-mock-phone"><span class="nx-mock-play"></span></div><div class="nx-mock-panel"><b></b><b></b><b class="s"></b><u></u></div></div><div class="nx-mock-tl"><i></i><i></i><i></i></div></div>' +
       '<div class="nx-viewer" id="nxViewer" role="img" aria-label="Estúdio 3D interativo"><canvas id="nxViewerCanvas"></canvas><div class="nx-viewer-hint">Arraste para girar</div></div></section>' +
       '<section class="nx-cred" aria-label="NEXORA.AI"><div><b class="nx-mono">1080×1920 Full HD · 30 FPS</b></div><div><b>12 formatos publicitários</b></div><div><b>Higienização fiel do produto</b></div><div><b>Publicação em 4 redes</b></div></section>' +
+      '<section class="nx-story" id="nxStory" aria-label="Do produto à campanha"><div class="nx-story-sticky"><h3 class="nx-fold-title">Do produto à campanha</h3><div class="nx-story-steps">' +
+      '<div class="nx-sstep"><span class="n">01</span><b>Fotografia Original</b><small>Seu produto, exatamente como ele é.</small></div>' +
+      '<div class="nx-sstep"><span class="n">02</span><b>Inteligência Artificial</b><small>Higieniza, roteiriza e dirige a cena.</small></div>' +
+      '<div class="nx-sstep"><span class="n">03</span><b>Criativo Cinematográfico</b><small>Vídeo 9:16 e criativos prontos.</small></div>' +
+      '<div class="nx-sstep"><span class="n">04</span><b>Campanha Publicitária</b><small>Publique ou agende em 4 redes.</small></div>' +
+      '</div><div class="nx-story-bar"><i></i></div></div></section>' +
       '<section class="nx-fold nx-fold2"><h3 class="nx-fold-title">Tudo o que sua campanha precisa</h3><div class="nx-bento nx-bento6">' +
       '<div class="nx-bcard c4"><span class="ico">🎬</span><h3>Cinema Engine</h3><em>Vídeos 9:16</em><p>Comerciais 9:16 em Full HD com cenas 3D por nicho, narração em português, trilha e legendas na zona segura.</p></div>' +
       '<div class="nx-bcard c1"><span class="ico">📥</span><h3>Importação</h3><p>Envie a foto ou cole o link do produto. Importe também vídeos prontos para adicionar voz e legenda.</p></div>' +
@@ -149,8 +155,8 @@
     main.insertBefore(L, main.firstChild);
     L.querySelector("#nxLandCta").addEventListener("click", openStudio);
     L.querySelector("#nxLandDemo").addEventListener("click", function () { var c = doc.getElementById("nxCmpSection"); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }); });
-    L.querySelector("#nxLandClose").addEventListener("click", function () { forced = false; applyLanding(); var sw = doc.querySelector(".layout"); if (sw && sw.scrollIntoView) sw.scrollIntoView({ block: "start" }); });
-    compare(L); tabsInit(L); bento(L); viewer(L); thumbbar(); tilt(L.querySelector(".nx-mock"));
+    L.querySelector("#nxLandClose").addEventListener("click", function () { vt(function () { forced = false; applyLanding(); }); var sw = doc.querySelector(".layout"); if (sw && sw.scrollIntoView) sw.scrollIntoView({ block: "start" }); });
+    compare(L); story(L); showcase(L); tabsInit(L); bento(L); viewer(L); thumbbar(); tilt(L.querySelector(".nx-mock"));
     logged = loggedHint(); applyLanding();
     watchSession() || retry(watchSession, 300, 40);
     // botão "Apresentação" ao lado da logo + clique na logo reabrem a landing
@@ -188,24 +194,24 @@
     "  return max(o, h) * sc * .8;",
     "}",
     "float map(vec3 p){",
-    "  float d = crystal(p, vec3(1.1,.1,0.), 1.25, 0., 1.);",
-    "  d = min(d, crystal(p, vec3(2.7,-.6,-.8), .8, 2.1, -1.3));",
-    "  d = min(d, crystal(p, vec3(-.1,.85,-1.4), .55, 4., 1.7));",
-    "  d = min(d, crystal(p, vec3(2.1,1.15,.4), .38, 1., -.8));",
-    "  d = min(d, crystal(p, vec3(.3,-.95,.8), .42, 5., 1.1));",
+    "  float d = crystal(p, vec3(2.0,.05,0.), .72, 0., 1.);",
+    "  d = min(d, crystal(p, vec3(3.3,-.95,-.8), .42, 2.1, -1.3));",
+    "  d = min(d, crystal(p, vec3(.9,1.05,-1.4), .32, 4., 1.7));",
+    "  d = min(d, crystal(p, vec3(3.0,1.25,.5), .24, 1., -.8));",
+    "  d = min(d, crystal(p, vec3(1.1,-1.1,.7), .28, 5., 1.1));",
     "  return d;",
     "}",
     "vec3 nrm(vec3 p){ vec2 e=vec2(.002,0.); return normalize(vec3(map(p+e.xyy)-map(p-e.xyy), map(p+e.yxy)-map(p-e.yxy), map(p+e.yyx)-map(p-e.yyx))); }",
-    "vec3 CY = vec3(0.,.941,1.), BL = vec3(.231,.510,.965), VI = vec3(.486,.227,.929);",
+    "vec3 CY = vec3(.149,.875,.961), BL = vec3(.196,.482,1.), VI = vec3(.506,.361,1.), CH = vec3(.839,.722,.478);",
     "vec3 env(vec3 d){",
     "  vec3 L1 = normalize(vec3(-.6,.7,.5)), L2 = normalize(vec3(.8,-.3,.6));",
     "  float b = .5 + .5*sin(d.y*6. + d.x*4. + uTime*.25);",
-    "  return vec3(.008,.012,.035) + CY*pow(max(dot(d,L1),0.),7.)*1.5 + VI*pow(max(dot(d,L2),0.),5.)*1.3 + BL*b*b*.5 + vec3(1.)*pow(max(dot(d,L1),0.),60.)*.8;",
+    "  return vec3(.02,.03,.07) + CY*pow(max(dot(d,L1),0.),5.)*2.0 + VI*pow(max(dot(d,L2),0.),3.5)*1.8 + BL*(.35+b*b*.9) + CH*pow(max(dot(d,normalize(vec3(.2,.9,.4))),0.),24.)*.9 + vec3(1.)*pow(max(dot(d,L1),0.),50.)*1.1;",
     "}",
     "void main(){",
     "  vec2 uv = (gl_FragCoord.xy - .5*uRes) / min(uRes.x, uRes.y);",
     "  bool portrait = uRes.x < uRes.y*1.1;",
-    "  vec3 ro = vec3(uMouse.x*.35 + (portrait ? 1.2 : 0.), uMouse.y*.25, 5.8), rd = normalize(vec3(uv, -1.5));",
+    "  vec3 ro = vec3(uMouse.x*.35 + (portrait ? 2.0 : 0.), uMouse.y*.25, 5.8), rd = normalize(vec3(uv, -1.5));",
     "  float t = 0., d = 1., glow = 0.; bool hit = false;",
     "  for(int i=0;i<64;i++){ vec3 p = ro + rd*t; d = map(p); glow += .0016/(.05 + d*d); if(d < .002){ hit = true; break; } t += d*.95; if(t > 14.) break; }",
     "  vec3 col; float a;",
@@ -240,7 +246,7 @@
     var loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     var U = function (n) { return gl.getUniformLocation(prog, n); }, uRes = U("uRes"), uTime = U("uTime"), uMouse = U("uMouse"), uSpin = U("uSpin"), uKick = U("uKick");
     cv.id = "nxViewerCanvas"; cv.setAttribute("aria-hidden", "true"); old.parentNode.replaceChild(cv, old);
-    var q = Math.min(window.devicePixelRatio || 1, 1.5) * .7, spin = .6, vel = reduce ? 0 : .0035, mx = 0, my = 0, tmx = 0, tmy = 0, kickV = 0;
+    var q = Math.min(window.devicePixelRatio || 1, 1.25) * .9, spin = .6, vel = reduce ? 0 : .0035, mx = 0, my = 0, tmx = 0, tmy = 0, kickV = 0;
     var drag = false, lx = 0, raf = 0, vis = true, t0 = performance.now(), lastY = window.pageYOffset || 0, sv = 0;
     function size() { var r = box.getBoundingClientRect(); cv.width = Math.max(2, Math.round(r.width * q)); cv.height = Math.max(2, Math.round(r.height * q)); gl.viewport(0, 0, cv.width, cv.height); }
     function draw(now) {
@@ -370,7 +376,7 @@
         if (s === "wa") window.open("https://wa.me/?text=" + encodeURIComponent(m + " " + u), "_blank", "noopener");
         else if (s === "tg") window.open("https://t.me/share/url?url=" + encodeURIComponent(u) + "&text=" + encodeURIComponent(m), "_blank", "noopener");
         else if (s === "native") { try { navigator.share({ title: "NEXORA.AI", text: m, url: u }); } catch (x) {} }
-        else if (s === "copy") { var old = b.textContent; copyText(u).then(function () { b.textContent = "Link copiado!"; setTimeout(function () { b.textContent = old; }, 1800); }, function () { b.textContent = u; }); }
+        else if (s === "copy") { var old = b.textContent; copyText(u).then(function () { b.textContent = "Link copiado!"; toast("Link de convite copiado", "ok"); setTimeout(function () { b.textContent = old; }, 1800); }, function () { b.textContent = u; }); }
       });
       doc.body.appendChild(p);
     }
@@ -384,6 +390,7 @@
     left.appendChild(b); return true;
   }
   function celebrate() {
+    play("success");
     try { var last = Number(localStorage.getItem("nxCinShareAt") || 0); if (Date.now() - last < 10 * 60 * 1000) return; localStorage.setItem("nxCinShareAt", String(Date.now())); } catch (e) {}
     var p = sharePop(true); setTimeout(function () { p.classList.add("open"); }, 1200);
   }
@@ -507,6 +514,91 @@
     tl.innerHTML = '<div class="nx-tl-track">' + ticks + '<span class="nx-tl-head"></span></div><div class="nx-tl-clips"><b></b><b></b><b></b><b></b></div>';
     st.parentNode.insertBefore(tl, st.nextSibling); st.parentNode.classList.add("nx-monitor"); return true;
   }
-  function init() { try { fonts(); background(); spotlight(); hero(); landing(); sidebar() || retry(sidebar, 400, 40); commandPalette(); cmdButton() || retry(cmdButton, 400, 40); skeletons() || retry(skeletons, 600, 60); studioChrome() || retry(studioChrome, 400, 25); magnetic(); shareButton() || retry(shareButton, 400, 40); watchDone(); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
+  // ================= SPATIAL 2027 =================
+  // Toasts elegantes (API global leve: window.nxToast(msg, "ok"|"err"|""))
+  function toast(msg, kind) {
+    var box = doc.getElementById("nxToasts"); if (!box) { box = doc.createElement("div"); box.id = "nxToasts"; box.className = "nx-toasts"; box.setAttribute("aria-live", "polite"); doc.body.appendChild(box); }
+    var t = doc.createElement("div"); t.className = "nx-toast" + (kind ? " " + kind : ""); t.textContent = msg; box.appendChild(t); setTimeout(function () { t.remove(); }, 3600);
+  }
+  window.nxToast = toast;
+  // View Transitions (progressivo): troca landing <-> estúdio com transição suave quando o navegador suporta
+  function vt(fn) { if (!reduce && doc.startViewTransition) { try { doc.startViewTransition(fn); return; } catch (e) {} } fn(); }
+  // ---- Identidade sonora própria (sintetizada via WebAudio, sem arquivos): desligada por padrão, com ativação e volume; contexto separado do áudio dos comerciais ----
+  var snd = { on: false, vol: .5, ctx: null };
+  try { var sv = JSON.parse(localStorage.getItem("nxSnd") || "null"); if (sv) { snd.on = !!sv.on; snd.vol = Math.max(0, Math.min(1, Number(sv.vol) || 0)); } } catch (e) {}
+  function sndSave() { try { localStorage.setItem("nxSnd", JSON.stringify({ on: snd.on, vol: snd.vol })); } catch (e) {} }
+  function sndCtx() { if (!snd.ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; snd.ctx = new C(); } if (snd.ctx.state === "suspended") snd.ctx.resume(); return snd.ctx; }
+  var SND = { click: [[1500, 0, .035, "sine", .45]], select: [[880, 0, .05, "triangle", .5], [1320, .045, .07, "triangle", .4]], start: [[392, 0, .12, "sine", .6], [587, .1, .18, "sine", .6]],
+    success: [[523, 0, .14, "sine", .7], [659, .1, .14, "sine", .7], [784, .2, .3, "sine", .7]], error: [[196, 0, .2, "triangle", .5]], signature: [[262, 0, .3, "sine", .5], [392, .12, .35, "sine", .5], [523, .26, .55, "sine", .5]] };
+  function play(kind) {
+    if (!snd.on || snd.vol <= 0) return; var c = sndCtx(); if (!c) return;
+    (SND[kind] || []).forEach(function (n) {
+      var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + n[1];
+      o.type = n[3]; o.frequency.setValueAtTime(n[0], t); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.0003, n[4] * snd.vol * .22), t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + n[2]);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + n[2] + .03);
+    });
+  }
+  function soundUI() {
+    var right = doc.querySelector(".nx-exec-right"); if (!right) return false; if (right.querySelector(".nx-snd-btn")) return true;
+    var b = doc.createElement("button"); b.type = "button"; b.className = "nx-snd-btn"; b.setAttribute("data-tip", "Som da interface"); b.setAttribute("aria-label", "Som da interface");
+    function paint() { b.textContent = snd.on ? "🔊" : "🔈"; b.setAttribute("aria-pressed", snd.on ? "true" : "false"); } paint();
+    var pop = doc.createElement("div"); pop.className = "nx-share-pop nx-snd-pop"; pop.innerHTML = '<h4>Som da interface</h4><p>Cliques, confirmações e avisos discretos. Não afeta o áudio dos comerciais.</p><label><input type="checkbox" id="nxSndOn"><span>Ativar sons</span></label><label><span>Volume</span><input type="range" id="nxSndVol" min="0" max="100" step="5" aria-label="Volume"></label>';
+    doc.body.appendChild(pop);
+    var on = pop.querySelector("#nxSndOn"), vol = pop.querySelector("#nxSndVol"); on.checked = snd.on; vol.value = Math.round(snd.vol * 100);
+    on.addEventListener("change", function () { snd.on = on.checked; sndSave(); paint(); if (snd.on) play("signature"); });
+    vol.addEventListener("input", function () { snd.vol = vol.value / 100; sndSave(); });
+    vol.addEventListener("change", function () { play("select"); });
+    b.addEventListener("click", function () { if (pop.classList.contains("open")) { pop.classList.remove("open"); return; } var r = b.getBoundingClientRect(); pop.style.left = Math.max(12, Math.min(r.left - 120, window.innerWidth - 352)) + "px"; pop.style.top = (r.bottom + 8) + "px"; pop.classList.add("open"); });
+    doc.addEventListener("pointerdown", function (e) { if (pop.classList.contains("open") && !pop.contains(e.target) && e.target !== b) pop.classList.remove("open"); });
+    right.insertBefore(b, right.firstChild); return true;
+  }
+  function soundHooks() {
+    doc.addEventListener("click", function (e) {
+      if (!snd.on || !e.target.closest) return; var b = e.target.closest("button, a, [role=tab]"); if (!b || b.disabled) return;
+      if (b.id === "btnBuildMirror" || b.id === "btnDockBuild" || b.id === "btnBuild") play("start");
+      else if (b.classList.contains("mode-btn") || b.closest("nav.mode-switch") || b.classList.contains("nx-tab") || b.classList.contains("nx-chip")) play("select");
+      else play("click");
+    }, true);
+  }
+  // ---- Scrollytelling: Do produto à campanha (progresso ligado à rolagem; só calcula enquanto visível) ----
+  function story(L) {
+    var sec = L.querySelector("#nxStory"); if (!sec) return;
+    var steps = sec.querySelectorAll(".nx-sstep"), vis = false, ticking = false;
+    function calc() {
+      ticking = false; var r = sec.getBoundingClientRect(), range = Math.max(1, r.height - window.innerHeight + 72), p = Math.max(0, Math.min(1, -(r.top - 72) / range));
+      if (window.innerWidth <= 900 || reduce) p = 1; sec.style.setProperty("--p", p.toFixed(3));
+      var n = Math.min(steps.length - 1, Math.floor(p * steps.length * .999)); Array.prototype.forEach.call(steps, function (s, i) { s.classList.toggle("on", i <= n); });
+    }
+    function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(calc); } }
+    if (window.IntersectionObserver) new IntersectionObserver(function (en) { vis = en[0].isIntersecting; if (vis) { window.addEventListener("scroll", onScroll, { passive: true }); calc(); } else window.removeEventListener("scroll", onScroll); }, { rootMargin: "100px" }).observe(sec); else calc();
+    calc();
+  }
+  // ---- Vitrine REAL: se existir showcase/manifest.json (pares antes/depois aprovados), substitui a ilustração; sem arquivos, mantém a ilustração rotulada ----
+  function showcase(L) {
+    var box = L.querySelector(".nx-cmp"); if (!box || !window.fetch) return;
+    fetch("./showcase/manifest.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (list) {
+      if (!Array.isArray(list) || !list.length) return;
+      var layers = box.querySelectorAll(".nx-cmp-layer"), note = L.querySelector(".nx-fold-note"), chips = doc.createElement("div"); chips.className = "nx-chips";
+      function show(i) { var it = list[i]; layers[0].innerHTML = '<img loading="lazy" decoding="async" alt="" src="' + encodeURI(it.before) + '">'; layers[1].innerHTML = '<img loading="lazy" decoding="async" alt="" src="' + encodeURI(it.after) + '">'; Array.prototype.forEach.call(chips.children, function (c, k) { c.classList.toggle("on", k === i); }); }
+      list.forEach(function (it, i) { var c = doc.createElement("button"); c.type = "button"; c.className = "nx-chip"; c.textContent = String(it.niche || "Nicho " + (i + 1)); c.setAttribute("data-nx-i18n", "off"); c.addEventListener("click", function () { show(i); }); chips.appendChild(c); });
+      box.parentNode.insertBefore(chips, box); show(0); if (note) note.hidden = true;
+    }).catch(function () {});
+  }
+  // ---- Atalhos de teclado (Alt+1…8 abrem as ferramentas), link de pular ao conteúdo e dicas contextuais ----
+  function shortcuts() {
+    doc.addEventListener("keydown", function (e) {
+      if (!e.altKey || e.ctrlKey || e.metaKey || cmdOpen) return; var n = parseInt(e.key, 10); if (!(n >= 1 && n <= 8)) return;
+      var it = cmdItems()[n - 1]; if (it) { e.preventDefault(); try { it[4](); } catch (x) {} }
+    });
+  }
+  function skipLink() {
+    if (doc.querySelector(".nx-skip")) return; var main = doc.querySelector("main"); if (!main) return; if (!main.id) main.id = "nxMain";
+    var a = doc.createElement("a"); a.className = "nx-skip"; a.href = "#" + main.id; a.textContent = "Pular para o conteúdo"; doc.body.insertBefore(a, doc.body.firstChild);
+  }
+  function tips() {
+    var map = [[".nx-cmd-btn", "Busca e comandos"], ["#nxExecBtnPlans", "Planos e recarga de créditos"], [".nx-share-btn", "Indique a NEXORA.AI"], [".nx-apres-btn", "Voltar à apresentação"]];
+    map.forEach(function (m) { var e = doc.querySelector(m[0]); if (e && !e.getAttribute("data-tip")) e.setAttribute("data-tip", m[1]); });
+  }
+  function init() { try { fonts(); background(); spotlight(); hero(); skipLink(); landing(); sidebar() || retry(sidebar, 400, 40); commandPalette(); cmdButton() || retry(cmdButton, 400, 40); skeletons() || retry(skeletons, 600, 60); studioChrome() || retry(studioChrome, 400, 25); magnetic(); shareButton() || retry(shareButton, 400, 40); watchDone(); soundHooks(); shortcuts(); soundUI() || retry(soundUI, 400, 40); tips(); retry(function () { tips(); return false; }, 1500, 6); unifyHeader() || retry(unifyHeader, 300, 40); moveAdvanced() || retry(moveAdvanced, 500, 40); } catch (e) { if (window.console) console.warn("nexora-cinema-skin:", e); } }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init); else init();
 })();

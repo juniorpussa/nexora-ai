@@ -772,7 +772,26 @@
     ["Cancelar", "Cancel", "Cancelar"],
     ["Validações individuais V5.2 (antes do render completo)", "Individual validations V5.2 (before the full render)", "Validaciones individuales V5.2 (antes del render completo)"],
     ["VALIDAR Locução + Roteiro + Trilha + Whooshes (15s)", "VALIDATE Voiceover + Script + Soundtrack + Whooshes (15s)", "VALIDAR Locución + Guion + Banda Sonora + Whooshes (15s)"],
-    ["VALIDAR Multi-Planos & Movimento Hero (sem créditos)", "VALIDATE Multi-Shots & Hero Motion (no credits)", "VALIDAR Multiplanos y Movimiento Hero (sin créditos)"]
+    ["VALIDAR Multi-Planos & Movimento Hero (sem créditos)", "VALIDATE Multi-Shots & Hero Motion (no credits)", "VALIDAR Multiplanos y Movimiento Hero (sin créditos)"],
+    ["campanhas extraordinárias.", "extraordinary campaigns.", "campañas extraordinarias."],
+    ["Do produto à campanha", "From product to campaign", "Del producto a la campaña"],
+    ["Fotografia Original", "Original Photo", "Fotografía Original"],
+    ["Inteligência Artificial", "Artificial Intelligence", "Inteligencia Artificial"],
+    ["Criativo Cinematográfico", "Cinematic Creative", "Creativo Cinematográfico"],
+    ["Campanha Publicitária", "Advertising Campaign", "Campaña Publicitaria"],
+    ["Seu produto, exatamente como ele é.", "Your product, exactly as it is.", "Tu producto, exactamente como es."],
+    ["Higieniza, roteiriza e dirige a cena.", "Cleans, scripts and directs the scene.", "Limpia, guioniza y dirige la escena."],
+    ["Vídeo 9:16 e criativos prontos.", "9:16 video and creatives, ready.", "Video 9:16 y creativos listos."],
+    ["Publique ou agende em 4 redes.", "Publish or schedule on 4 networks.", "Publica o programa en 4 redes."],
+    ["Som da interface", "Interface sound", "Sonido de la interfaz"],
+    ["Cliques, confirmações e avisos discretos. Não afeta o áudio dos comerciais.", "Discreet clicks, confirmations and alerts. Does not affect commercial audio.", "Clics, confirmaciones y avisos discretos. No afecta el audio de los comerciales."],
+    ["Ativar sons", "Enable sounds", "Activar sonidos"],
+    ["Volume", "Volume", "Volumen"],
+    ["Pular para o conteúdo", "Skip to content", "Saltar al contenido"],
+    ["Busca e comandos", "Search and commands", "Búsqueda y comandos"],
+    ["Indique a NEXORA.AI", "Refer NEXORA.AI", "Recomienda NEXORA.AI"],
+    ["Voltar à apresentação", "Back to presentation", "Volver a la presentación"],
+    ["Link de convite copiado", "Invite link copied", "Enlace de invitación copiado"]
   ];
 
   // ---------- glossário (palavras/frases PT -> EN/ES) para textos dinâmicos fora do dicionário ----------
